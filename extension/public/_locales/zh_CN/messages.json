@@ -195,7 +195,7 @@
     "message": "正在准备你的记忆库"
   },
   "cold_start_stage_idle_body": {
-    "message": "正在启动本机准备，马上开始整理。"
+    "message": "正在启动本机准备。"
   },
   "cold_start_stage_import_title": {
     "message": "正在准备记忆库"
@@ -234,9 +234,6 @@
       }
     }
   },
-  "cold_start_detail_import_indeterminate": {
-    "message": "正在等待书签…"
-  },
   "cold_start_detail_rules": {
     "message": "已扫描 $scanned$ 项 · 已更新 $updated$",
     "placeholders": {
@@ -267,9 +264,6 @@
       }
     }
   },
-  "cold_start_detail_ai_indeterminate": {
-    "message": "正在改进模糊找东西…"
-  },
   "cold_start_detail_enrichment": {
     "message": "已将 $queued$ 项加入更智能匹配队列",
     "placeholders": {
@@ -280,13 +274,13 @@
     }
   },
   "cold_start_step_import": {
-    "message": "1 · 准备书签"
+    "message": "书签"
   },
   "cold_start_step_rules": {
-    "message": "2 · 准备记忆库"
+    "message": "记忆库准备"
   },
   "cold_start_step_ai": {
-    "message": "3 · 改进模糊找东西（尽力而为）"
+    "message": "模糊找东西改进（尽力而为）"
   },
   "cold_start_post_release_banner": {
     "message": "现在就能找东西了——但还没到最佳状态。我们仍在后台充实你的记忆库。再等几分钟就好。"
@@ -367,6 +361,64 @@
   },
   "sidepanel_cloud_prep_failed": {
     "message": "云端未就绪，本机功能照常可用。"
+  },
+  "sidepanel_bookmark_import_title": {
+    "message": "要导入 Chrome 书签吗？"
+  },
+  "sidepanel_bookmark_import_body": {
+    "message": "可选。一次性导入到这台设备的本机库，不会开启持续同步；也可以跳过，自己保存内容。"
+  },
+  "sidepanel_bookmark_import_agree": {
+    "message": "同意并导入"
+  },
+  "sidepanel_bookmark_import_skip": {
+    "message": "先跳过"
+  },
+  "sidepanel_bookmark_import_skipped": {
+    "message": "已跳过书签导入。之后可在设置里导入。"
+  },
+  "sidepanel_bookmark_import_import_later": {
+    "message": "导入书签"
+  },
+  "sidepanel_bookmark_import_importing": {
+    "message": "正在导入书签…"
+  },
+  "sidepanel_bookmark_import_progress_detail": {
+    "message": "$imported$ / $total$",
+    "placeholders": {
+      "imported": {
+        "content": "$1",
+        "example": "12"
+      },
+      "total": {
+        "content": "$2",
+        "example": "120"
+      }
+    }
+  },
+  "sidepanel_bookmark_import_waiting": {
+    "message": "书签导入已开启，还没有可显示的进度。"
+  },
+  "sidepanel_bookmark_import_done": {
+    "message": "已导入 $count$ 条书签",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "sidepanel_bookmark_import_done_empty": {
+    "message": "Chrome 里没有可导入的书签，已导入 0 条。"
+  },
+  "sidepanel_bookmark_import_retry": {
+    "message": "再次尝试导入"
+  },
+  "sidepanel_bookmark_import_start_failed": {
+    "message": "刚才没能开始。请再试一次。"
+  },
+  "sidepanel_bookmark_import_progress_aria": {
+    "message": "书签导入进度"
   },
   "sidepanel_account_website_mismatch": {
     "message": "官网当前登录的是另一个账号"

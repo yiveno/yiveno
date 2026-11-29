@@ -167,6 +167,12 @@ export function getRecallShellIdleEmptyCopy(
     /** 空库燃料分流；缺省按未开灌库（双路径引导）。 */
     bookmarkFuel?: RecallShellBookmarkFuel
     /**
+     * 首存正文导入态：仅 decision==='importing' 用 importing 文案；
+     * pending 不再冒充 importing（燃料态 fuel 在其它路径仍可用）。
+     */
+    bookmarkImportDecision?:
+      'not_chosen' | 'skipped' | 'waiting' | 'importing' | 'completed' | 'failed'
+    /**
      * 朋友式欢迎问候（有名/时段）；首存引导标题优先用它，缺失时回退既有 title key。
      */
     greeting?: string
@@ -187,7 +193,7 @@ export function getRecallShellIdleEmptyCopy(
     return {
       title: greetingTitle ?? translate('popup_first_save_title'),
       body:
-        bookmarkFuel === 'importing'
+        options.bookmarkImportDecision === 'importing'
           ? translate('popup_first_save_body_importing')
           : translate('popup_first_save_body')
     }

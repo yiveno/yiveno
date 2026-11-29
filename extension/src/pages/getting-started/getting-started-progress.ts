@@ -7,6 +7,33 @@ import {
 /** Getting Started 库侧三态：导入中 / 可召 / 空书签。 */
 export type GettingStartedLibraryPhase = 'importing' | 'ready' | 'empty'
 
+/** 授权卡 UI 阶段：征求 → 导入中 → 已授权 → 失败可重试。 */
+export type GettingStartedConsentUiPhase =
+  | 'need_consent' // 尚未同意导入
+  | 'importing' // 已同意，导入未完成
+  | 'authorized' // 已同意且导入 completed
+  | 'failed' // 导入失败
+
+/**
+ * 授权卡 UI 阶段：仅 completed 才 authorized；
+ * 已同意但 status 为 null/pending/running → importing。
+ */
+export function resolveGettingStartedConsentUiPhase(input: {
+  bookmarkConsent: boolean
+  importStatus?: 'pending' | 'running' | 'completed' | 'failed' | null
+}): GettingStartedConsentUiPhase {
+  if (!input.bookmarkConsent) {
+    return 'need_consent'
+  }
+  if (input.importStatus === 'failed') {
+    return 'failed'
+  }
+  if (input.importStatus === 'completed') {
+    return 'authorized'
+  }
+  return 'importing'
+}
+
 export interface GettingStartedProgress {
   /** 库侧已有书签可召 */
   canRecall: boolean

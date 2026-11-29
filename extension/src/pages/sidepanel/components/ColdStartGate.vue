@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
  * Side Panel 冷启动全屏门禁：分阶段真实进度（library align → rules → AI 尽力）。
- * 书签 bulk 用户主进度在 Getting Started；本门禁 import 步为等待/对齐，非二次导入课。
+ * 书签 bulk 用户主进度在 Getting Started / 首存决策卡；本门禁 import 步仅在真实导入时出现。
  * P1-18：停滞可跳过、读失败可重试（不重启 pipeline）。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import type { CloudPreparationStatus } from '@/core/identity/anonymous-captcha-retry'
+import type { ColdStartImportStepState } from '@/core/memory/chrome-bookmark-import-decision'
 import {
-  getColdStartProgressDisplay,
   type ColdStartPipelineState,
   type ColdStartStage
 } from '@/core/memory/cold-start-pipeline-state'
@@ -20,6 +20,8 @@ defineOptions({ name: 'ColdStartGate' })
 
 const props = defineProps<{
   state: ColdStartPipelineState
+  /** Gate import 步：hidden 不渲染；active/done 按值标态 */
+  importStepState: ColdStartImportStepState
   /** 可见 ≥30s 且无进展 */
   stalled?: boolean
   /** 连续读状态失败 */
@@ -60,16 +62,6 @@ onBeforeUnmount(() => {
   setColdStartGateOutsideInert(gateRootRef.value, false)
 })
 
-/** idle/pending / import 无总量 → indeterminate，避免假 0%。 */
-const progressDisplay = computed(() => getColdStartProgressDisplay(props.state))
-/** determinate 才绑 value；省略 prop → AppLinearProgress indeterminate。 */
-const progressBarBind = computed(() =>
-  progressDisplay.value.mode === 'determinate' ? { value: progressDisplay.value.percent / 100 } : {}
-)
-const percentLabel = computed(() =>
-  progressDisplay.value.mode === 'determinate' ? `${progressDisplay.value.percent}%` : null
-)
-
 const stageTitleKey = computed(() => {
   const stage: ColdStartStage = props.state.stage
   switch (stage) {
@@ -102,16 +94,14 @@ const stageBodyKey = computed(() => {
   }
 })
 
+/** 仅有真实计数源时才出 detail；无计数则空串（不写 indeterminate 假文案）。 */
 const detailLine = computed(() => {
   const s = props.state
-  if (s.stage === 'import') {
-    if (s.importTotalCount && s.importTotalCount > 0) {
-      return t('cold_start_detail_import', [
-        String(s.importImportedCount),
-        String(s.importTotalCount)
-      ])
-    }
-    return t('cold_start_detail_import_indeterminate')
+  if (s.stage === 'import' && s.importTotalCount && s.importTotalCount > 0) {
+    return t('cold_start_detail_import', [
+      String(s.importImportedCount),
+      String(s.importTotalCount)
+    ])
   }
   if (s.stage === 'rules' && s.rulesScanned > 0) {
     return t('cold_start_detail_rules', [String(s.rulesScanned), String(s.rulesUpdated)])
@@ -127,9 +117,20 @@ const detailLine = computed(() => {
     if (s.aiLlmEnqueued > 0) {
       return t('cold_start_detail_enrichment', [String(s.aiLlmEnqueued)])
     }
-    return t('cold_start_detail_ai_indeterminate')
   }
   return ''
+})
+
+/** rules 步：pipeline 进入 rules/ai/done 才渲染。 */
+const showRulesStep = computed(() => {
+  const stage = props.state.stage
+  return stage === 'rules' || stage === 'ai' || stage === 'done'
+})
+
+/** ai 步：pipeline 进入 ai/done 才渲染。 */
+const showAiStep = computed(() => {
+  const stage = props.state.stage
+  return stage === 'ai' || stage === 'done'
 })
 </script>
 
@@ -140,24 +141,24 @@ const detailLine = computed(() => {
       <h1 class="cold-start-gate__title">{{ t(stageTitleKey) }}</h1>
       <p class="cold-start-gate__body">{{ t(stageBodyKey) }}</p>
       <p v-if="detailLine" class="cold-start-gate__detail">{{ detailLine }}</p>
-      <AppLinearProgress
-        class="cold-start-gate__bar"
-        v-bind="progressBarBind"
-        :aria-label="t('cold_start_progress_aria')"
-      />
-      <p v-if="percentLabel" class="cold-start-gate__percent">{{ percentLabel }}</p>
-      <ol class="cold-start-gate__steps" aria-hidden="true">
+      <AppLinearProgress class="cold-start-gate__bar" :aria-label="t('cold_start_progress_aria')" />
+      <ol
+        v-if="importStepState !== 'hidden' || showRulesStep || showAiStep"
+        class="cold-start-gate__steps"
+        aria-hidden="true"
+      >
         <li
+          v-if="importStepState !== 'hidden'"
           class="cold-start-gate__step"
           :class="{
-            'cold-start-gate__step--active': state.stage === 'import',
-            'cold-start-gate__step--done':
-              state.stage === 'rules' || state.stage === 'ai' || state.stage === 'done'
+            'cold-start-gate__step--active': importStepState === 'active',
+            'cold-start-gate__step--done': importStepState === 'done'
           }"
         >
           {{ t('cold_start_step_import') }}
         </li>
         <li
+          v-if="showRulesStep"
           class="cold-start-gate__step"
           :class="{
             'cold-start-gate__step--active': state.stage === 'rules',
@@ -167,6 +168,7 @@ const detailLine = computed(() => {
           {{ t('cold_start_step_rules') }}
         </li>
         <li
+          v-if="showAiStep"
           class="cold-start-gate__step"
           :class="{
             'cold-start-gate__step--active': state.stage === 'ai',
@@ -273,13 +275,6 @@ const detailLine = computed(() => {
 
 .cold-start-gate__bar {
   margin-top: var(--space-2xs);
-}
-
-.cold-start-gate__percent {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--on-surface-muted);
 }
 
 .cold-start-gate__steps {

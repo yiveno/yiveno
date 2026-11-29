@@ -187,12 +187,31 @@ describe('recall-shell-empty-copy', () => {
     expect(zh.popup_first_save_body.message).not.toMatch(/搜索|已熟悉/)
   })
 
-  it('首存引导 + importing：用 importing 正文', () => {
+  it('首存引导 + decision importing：用 importing 正文', () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
       firstSaveGuidance: true,
-      bookmarkFuel: 'importing'
+      bookmarkImportDecision: 'importing'
     })
     expect(copy?.body).toMatch(/importing/i)
+  })
+
+  it('首存引导 + fuel importing 但 decision 非 importing：不用 importing 正文', () => {
+    const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
+      firstSaveGuidance: true,
+      bookmarkFuel: 'importing',
+      bookmarkImportDecision: 'waiting'
+    })
+    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body'))
+    expect(copy?.body).not.toMatch(/importing/i)
+  })
+
+  it('首存引导 + pending 燃料态：不用 importing 正文', () => {
+    const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
+      firstSaveGuidance: true,
+      bookmarkFuel: 'importing',
+      bookmarkImportDecision: 'not_chosen'
+    })
+    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body'))
   })
 
   it('首次有数据鼓励：ready + firstDataEncouragement 返回鼓励文案', () => {

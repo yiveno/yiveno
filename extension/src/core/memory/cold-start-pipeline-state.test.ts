@@ -54,7 +54,7 @@ describe('cold-start-pipeline-state', () => {
     ).toBe(83)
   })
 
-  it('getColdStartProgressDisplay：idle/无总量 indeterminate；有进度 determinate', () => {
+  it('getColdStartProgressDisplay：仅 ready/done determinate；其余 indeterminate', () => {
     expect(getColdStartProgressDisplay(base({ status: 'pending', stage: 'idle' }))).toEqual({
       mode: 'indeterminate'
     })
@@ -74,10 +74,9 @@ describe('cold-start-pipeline-state', () => {
           importTotalCount: 100
         })
       )
-    ).toEqual({ mode: 'determinate', percent: 20 })
+    ).toEqual({ mode: 'indeterminate' })
     expect(getColdStartProgressDisplay(base({ stage: 'rules', rulesScanned: 10 }))).toEqual({
-      mode: 'determinate',
-      percent: 55
+      mode: 'indeterminate'
     })
     expect(getColdStartProgressDisplay(base({ status: 'ready', stage: 'done' }))).toEqual({
       mode: 'determinate',
@@ -110,7 +109,7 @@ describe('shouldShowColdStartPostReleaseBanner', () => {
     ).toBe(false)
   })
 
-  it('local_ready 且有 LLM 入队、TTL 内 → 展示', () => {
+  it('无 enrichmentBatch 时即使 enqueued/timeout 亦不展示', () => {
     expect(
       shouldShowColdStartPostReleaseBanner({
         state: base({
@@ -122,10 +121,7 @@ describe('shouldShowColdStartPostReleaseBanner', () => {
         }),
         nowMs: readyMs + 60_000
       })
-    ).toBe(true)
-  })
-
-  it('ai_best_effort_timeout 即使 enqueued=0 → 展示', () => {
+    ).toBe(false)
     expect(
       shouldShowColdStartPostReleaseBanner({
         state: base({
@@ -137,36 +133,10 @@ describe('shouldShowColdStartPostReleaseBanner', () => {
         }),
         nowMs: readyMs + 30_000
       })
-    ).toBe(true)
+    ).toBe(false)
   })
 
-  it('migrated_existing / TTL 过期 / 已 dismiss → 不展示', () => {
-    expect(
-      shouldShowColdStartPostReleaseBanner({
-        state: base({
-          status: 'ready',
-          stage: 'done',
-          readyAt,
-          releaseReason: 'migrated_existing',
-          aiLlmEnqueued: 10
-        }),
-        nowMs: readyMs + 1_000
-      })
-    ).toBe(false)
-
-    expect(
-      shouldShowColdStartPostReleaseBanner({
-        state: base({
-          status: 'ready',
-          stage: 'done',
-          readyAt,
-          releaseReason: 'local_ready',
-          aiLlmEnqueued: 5
-        }),
-        nowMs: readyMs + 6 * 60_000
-      })
-    ).toBe(false)
-
+  it('已 dismiss → 不展示', () => {
     expect(
       shouldShowColdStartPostReleaseBanner({
         state: base({
@@ -177,12 +147,19 @@ describe('shouldShowColdStartPostReleaseBanner', () => {
           aiLlmEnqueued: 5
         }),
         nowMs: readyMs + 1_000,
-        dismissedReadyAt: readyAt
+        dismissedReadyAt: readyAt,
+        enrichmentBatch: {
+          batchId: 'b1',
+          total: 5,
+          settled: 2,
+          status: 'running',
+          updatedAt: readyAt
+        }
       })
     ).toBe(false)
   })
 
-  it('有 running 批次时即使超过 TTL 仍展示', () => {
+  it('有 running 批次 → 展示', () => {
     expect(
       shouldShowColdStartPostReleaseBanner({
         state: base({

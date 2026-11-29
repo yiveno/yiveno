@@ -195,7 +195,7 @@
     "message": "Getting your library ready"
   },
   "cold_start_stage_idle_body": {
-    "message": "Starting local setup. Preparation will begin in a moment."
+    "message": "Starting local setup."
   },
   "cold_start_stage_import_title": {
     "message": "Preparing your library"
@@ -234,9 +234,6 @@
       }
     }
   },
-  "cold_start_detail_import_indeterminate": {
-    "message": "Waiting for bookmarks…"
-  },
   "cold_start_detail_rules": {
     "message": "Scanned $scanned$ items · updated $updated$",
     "placeholders": {
@@ -267,9 +264,6 @@
       }
     }
   },
-  "cold_start_detail_ai_indeterminate": {
-    "message": "Improving fuzzy find…"
-  },
   "cold_start_detail_enrichment": {
     "message": "Queued $queued$ for smarter matching",
     "placeholders": {
@@ -280,13 +274,13 @@
     }
   },
   "cold_start_step_import": {
-    "message": "1 · Preparing bookmarks"
+    "message": "Bookmarks"
   },
   "cold_start_step_rules": {
-    "message": "2 · Prepare library"
+    "message": "Library preparation"
   },
   "cold_start_step_ai": {
-    "message": "3 · Improve fuzzy find (best effort)"
+    "message": "Fuzzy-find polish (best effort)"
   },
   "cold_start_post_release_banner": {
     "message": "You can find things now—but it’s not at its best yet. We’re still enriching your library in the background. Give it a few minutes."
@@ -367,6 +361,64 @@
   },
   "sidepanel_cloud_prep_failed": {
     "message": "Cloud features aren't ready yet. On-device features work as usual."
+  },
+  "sidepanel_bookmark_import_title": {
+    "message": "Import your Chrome bookmarks?"
+  },
+  "sidepanel_bookmark_import_body": {
+    "message": "Optional. One-time import into this device's library. It does not turn on ongoing sync, and you can skip it and save lines yourself instead."
+  },
+  "sidepanel_bookmark_import_agree": {
+    "message": "Agree and import"
+  },
+  "sidepanel_bookmark_import_skip": {
+    "message": "Skip for now"
+  },
+  "sidepanel_bookmark_import_skipped": {
+    "message": "Bookmark import skipped. You can import later from Settings."
+  },
+  "sidepanel_bookmark_import_import_later": {
+    "message": "Import bookmarks"
+  },
+  "sidepanel_bookmark_import_importing": {
+    "message": "Importing bookmarks…"
+  },
+  "sidepanel_bookmark_import_progress_detail": {
+    "message": "$imported$ of $total$",
+    "placeholders": {
+      "imported": {
+        "content": "$1",
+        "example": "12"
+      },
+      "total": {
+        "content": "$2",
+        "example": "120"
+      }
+    }
+  },
+  "sidepanel_bookmark_import_waiting": {
+    "message": "Bookmark import is on. No progress to show yet."
+  },
+  "sidepanel_bookmark_import_done": {
+    "message": "$count$ bookmarks imported",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "sidepanel_bookmark_import_done_empty": {
+    "message": "No bookmarks to import in Chrome. Imported 0."
+  },
+  "sidepanel_bookmark_import_retry": {
+    "message": "Try importing again"
+  },
+  "sidepanel_bookmark_import_start_failed": {
+    "message": "Couldn’t start that just now. Try again."
+  },
+  "sidepanel_bookmark_import_progress_aria": {
+    "message": "Bookmark import progress"
   },
   "sidepanel_account_website_mismatch": {
     "message": "The website is signed in with a different account"

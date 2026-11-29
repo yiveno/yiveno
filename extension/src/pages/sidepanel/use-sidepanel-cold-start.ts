@@ -31,6 +31,12 @@ export function getStatusPollDelayMs(baseIntervalMs: number, consecutiveFailures
 }
 
 import {
+  resolveChromeBookmarkImportDecision,
+  resolveColdStartImportStepState,
+  type ChromeBookmarkImportDecisionState,
+  type ColdStartImportStepState
+} from '@/core/memory/chrome-bookmark-import-decision'
+import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   type ChromeBookmarkImportState
 } from '@/core/memory/chrome-bookmark-import-state'
@@ -72,8 +78,14 @@ import {
   fetchChromeBookmarkImportStatus,
   fetchColdStartStatus,
   fetchUserSettings,
-  listMemoryItems
+  listMemoryItems,
+  updateUserSettings
 } from '@/infrastructure/messaging/background-client'
+import {
+  BOOKMARK_IMPORT_DECISION_LOCAL_KEY,
+  readBookmarkImportSkipped,
+  writeBookmarkImportSkipped
+} from '@/infrastructure/storage/bookmark-import-decision-storage'
 import {
   consumeRecallPrefill,
   EXCERPT_CAPTURE_COUNT_LOCAL_KEY,
@@ -148,6 +160,18 @@ export type UseSidepanelColdStartOptions = {
 export type UseSidepanelColdStartResult = {
   importState: Ref<ChromeBookmarkImportState | null>
   bookmarkIngestEnabled: Ref<boolean>
+  /** 用户是否已跳过书签导入（storage 标记）。 */
+  bookmarkImportSkipped: Ref<boolean>
+  /** 首存决策卡派生态。 */
+  bookmarkImportDecision: ComputedRef<ChromeBookmarkImportDecisionState>
+  /** Gate import 步可见性。 */
+  coldStartImportStepState: ComputedRef<ColdStartImportStepState>
+  /** 同意导入进行中防重入。 */
+  bookmarkImportActionBusy: Ref<boolean>
+  /** 同意导入失败可见提示。 */
+  bookmarkImportActionError: Ref<boolean>
+  agreeBookmarkImport: () => Promise<void>
+  skipBookmarkImport: () => Promise<void>
   coldStartState: Ref<ColdStartPipelineState | null>
   coldStartEnrichmentBatch: Ref<ColdStartEnrichmentBatch | null>
   coldStartPostReleaseDismissedReadyAt: Ref<string | null>
@@ -214,6 +238,8 @@ export type UseSidepanelColdStartResult = {
   /** 同步关时未进库书签数；探测失败为 null。 */
   unsyncedBookmarkCount: Ref<number | null>
   refreshBookmarkIngestSetting: () => Promise<void>
+  /** 刷新书签导入跳过标记。 */
+  refreshBookmarkImportSkipped: () => Promise<void>
   startImportPolling: () => void
   stopImportPolling: () => void
   startColdStartPolling: () => void
@@ -234,6 +260,12 @@ export function useSidepanelColdStart(
   const importState = ref<ChromeBookmarkImportState | null>(null)
   /** 书签灌库开关（空库文案分流；默认关与 UserSettings 一致）。 */
   const bookmarkIngestEnabled = ref(false)
+  /** 书签导入「先跳过」持久标记。 */
+  const bookmarkImportSkipped = ref(false)
+  /** 同意导入动作防重入。 */
+  const bookmarkImportActionBusy = ref(false)
+  /** 同意导入失败可见提示。 */
+  const bookmarkImportActionError = ref(false)
   const coldStartState = ref<ColdStartPipelineState | null>(null)
   /** 本轮冷启动 LLM enrichment 批次进度。 */
   const coldStartEnrichmentBatch = ref<ColdStartEnrichmentBatch | null>(null)
@@ -475,7 +507,9 @@ export function useSidepanelColdStart(
     const membershipTouched =
       EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes || MEMORY_LIBRARY_REVISION_LOCAL_KEY in changes
     const settingsOrImportTouched =
-      USER_SETTINGS_STORAGE_KEY in changes || CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes
+      USER_SETTINGS_STORAGE_KEY in changes ||
+      CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes ||
+      BOOKMARK_IMPORT_DECISION_LOCAL_KEY in changes
     if (!membershipTouched && !settingsOrImportTouched) {
       return
     }
@@ -489,6 +523,7 @@ export function useSidepanelColdStart(
     if (settingsOrImportTouched) {
       // 一次性导入可能已 completed：须直接 startImportPolling 读最新 importedCount，
       // 不能只靠 refreshBookmarkIngestSetting（终态不会启轮询）。
+      void refreshBookmarkImportSkipped()
       void refreshBookmarkIngestSetting()
       startImportPolling()
       void probeMemoryLibrary()
@@ -611,6 +646,23 @@ export function useSidepanelColdStart(
     })
   )
 
+  /** 首存决策卡：开关 × 导入状态 × 跳过标记。 */
+  const bookmarkImportDecision = computed((): ChromeBookmarkImportDecisionState =>
+    resolveChromeBookmarkImportDecision({
+      ingestEnabled: bookmarkIngestEnabled.value,
+      importStatus: importState.value?.status ?? null,
+      skipped: bookmarkImportSkipped.value
+    })
+  )
+
+  /** Gate import 步：仅真实 import 阶段或已完成导入才可见。 */
+  const coldStartImportStepState = computed((): ColdStartImportStepState =>
+    resolveColdStartImportStepState({
+      pipelineStage: coldStartGateState.value?.stage ?? null,
+      importStatus: importState.value?.status ?? null
+    })
+  )
+
   /**
    * 书签库存：优先导入计数，其次 probe 读到的 bookmarkCount；
    * 库已 ready 且无摘录计数时视为至少有书签可召（防首存引导误伤）。
@@ -649,6 +701,7 @@ export function useSidepanelColdStart(
       firstSaveGuidance: firstSaveGuidanceMode.value,
       gettingStartedOpen: gettingStartedTabOpen.value,
       bookmarkFuel: bookmarkFuel.value,
+      bookmarkImportDecision: bookmarkImportDecision.value,
       greeting: idleGreeting.value,
       firstDataEncouragement: showFirstDataEncouragement.value
     })
@@ -819,6 +872,50 @@ export function useSidepanelColdStart(
       }
     } catch {
       // 忽略：缺省关，文案走 ingest_off
+    }
+  }
+
+  /** 读取书签导入跳过标记；失败保持现值。 */
+  async function refreshBookmarkImportSkipped(): Promise<void> {
+    try {
+      bookmarkImportSkipped.value = await readBookmarkImportSkipped()
+    } catch {
+      // 忽略：缺省未跳过
+    }
+  }
+
+  /** 首存决策卡：同意并开启一次性导入。 */
+  async function agreeBookmarkImport(): Promise<void> {
+    if (bookmarkImportActionBusy.value) {
+      return
+    }
+    bookmarkImportActionBusy.value = true
+    bookmarkImportActionError.value = false
+    try {
+      const response = await updateUserSettings({ chromeBookmarkIngestEnabled: true })
+      if (!response.ok) {
+        bookmarkImportActionError.value = true
+        return
+      }
+      bookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
+      bookmarkImportSkipped.value = false
+      startImportPolling()
+      void probeMemoryLibrary()
+    } catch {
+      bookmarkImportActionError.value = true
+    } finally {
+      bookmarkImportActionBusy.value = false
+    }
+  }
+
+  /** 首存决策卡：跳过书签导入。 */
+  async function skipBookmarkImport(): Promise<void> {
+    try {
+      await writeBookmarkImportSkipped()
+      bookmarkImportSkipped.value = true
+    } catch {
+      // 写失败仍本地置 true，避免卡在未选态
+      bookmarkImportSkipped.value = true
     }
   }
 
@@ -1086,6 +1183,13 @@ export function useSidepanelColdStart(
   return {
     importState,
     bookmarkIngestEnabled,
+    bookmarkImportSkipped,
+    bookmarkImportDecision,
+    coldStartImportStepState,
+    bookmarkImportActionBusy,
+    bookmarkImportActionError,
+    agreeBookmarkImport,
+    skipBookmarkImport,
     coldStartState,
     coldStartEnrichmentBatch,
     coldStartPostReleaseDismissedReadyAt,
@@ -1129,6 +1233,7 @@ export function useSidepanelColdStart(
     handleOpenAccountSettings,
     probeMemoryLibrary,
     refreshBookmarkIngestSetting,
+    refreshBookmarkImportSkipped,
     startImportPolling,
     stopImportPolling,
     startColdStartPolling,

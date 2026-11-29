@@ -4,6 +4,7 @@ import {
   deriveGettingStartedExcerptPhase,
   deriveGettingStartedProgress,
   isGettingStartedInventorySettling,
+  resolveGettingStartedConsentUiPhase,
   shouldRefreshGettingStartedProgress
 } from '@/pages/getting-started/getting-started-progress'
 import {
@@ -118,5 +119,55 @@ describe('getting-started-progress', () => {
       shouldRefreshGettingStartedProgress({ 'yiveno.userSettings': { newValue: {} } }, 'local')
     ).toBe(true)
     expect(shouldRefreshGettingStartedProgress({}, 'session')).toBe(false)
+  })
+})
+
+describe('resolveGettingStartedConsentUiPhase', () => {
+  it('未同意 → need_consent', () => {
+    expect(
+      resolveGettingStartedConsentUiPhase({
+        bookmarkConsent: false,
+        importStatus: 'completed'
+      })
+    ).toBe('need_consent')
+  })
+
+  it('已同意 + completed → authorized', () => {
+    expect(
+      resolveGettingStartedConsentUiPhase({
+        bookmarkConsent: true,
+        importStatus: 'completed'
+      })
+    ).toBe('authorized')
+  })
+
+  it('已同意 + null/pending/running → importing', () => {
+    expect(
+      resolveGettingStartedConsentUiPhase({
+        bookmarkConsent: true,
+        importStatus: null
+      })
+    ).toBe('importing')
+    expect(
+      resolveGettingStartedConsentUiPhase({
+        bookmarkConsent: true,
+        importStatus: 'pending'
+      })
+    ).toBe('importing')
+    expect(
+      resolveGettingStartedConsentUiPhase({
+        bookmarkConsent: true,
+        importStatus: 'running'
+      })
+    ).toBe('importing')
+  })
+
+  it('已同意 + failed → failed', () => {
+    expect(
+      resolveGettingStartedConsentUiPhase({
+        bookmarkConsent: true,
+        importStatus: 'failed'
+      })
+    ).toBe('failed')
   })
 })

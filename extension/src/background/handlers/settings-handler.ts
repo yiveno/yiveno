@@ -17,6 +17,10 @@ import {
   getUserSettings,
   updateUserSettings
 } from '@/infrastructure/settings/user-settings-service'
+import {
+  clearBookmarkImportDecision,
+  writeBookmarkImportSkipped
+} from '@/infrastructure/storage/bookmark-import-decision-storage'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -111,11 +115,21 @@ export async function handleUpdateUserSettings(
     }
     // 一次性导入授权：只跑 bulk，不挂持续监听（同批开 sync 时由下方 sync 分支 ensure）
     if (typeof patch.chromeBookmarkIngestEnabled === 'boolean') {
-      if (patch.chromeBookmarkIngestEnabled && patch.chromeBookmarkSyncEnabled !== true) {
-        void ensureChromeBookmarksImported().catch(error => {
-          logger.warn('Settings', '开启书签导入授权后导入失败', error)
+      if (patch.chromeBookmarkIngestEnabled) {
+        // 同意导入：清跳过标记（与首存决策卡 / GS skip 对齐）
+        void clearBookmarkImportDecision().catch(error => {
+          logger.warn('Settings', '清除书签导入跳过标记失败', error)
         })
-      } else if (!patch.chromeBookmarkIngestEnabled) {
+        if (patch.chromeBookmarkSyncEnabled !== true) {
+          void ensureChromeBookmarksImported().catch(error => {
+            logger.warn('Settings', '开启书签导入授权后导入失败', error)
+          })
+        }
+      } else {
+        // 关 ingest：记为跳过，避免 Side Panel 再弹未选决策卡
+        void writeBookmarkImportSkipped().catch(error => {
+          logger.warn('Settings', '写入书签导入跳过标记失败', error)
+        })
         logger.info('Settings', '已关闭书签导入授权（不删已导入条目）')
       }
     }

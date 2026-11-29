@@ -185,11 +185,7 @@ function stopImportProgressPolling(): void {
 async function runImportStage(): Promise<{ failed: boolean; error?: string }> {
   const settings = await getUserSettings()
   if (!settings.chromeBookmarkIngestEnabled) {
-    await patchState({
-      status: 'running',
-      stage: 'import',
-      version: COLD_START_PIPELINE_VERSION
-    })
+    // ingest 关：不落盘假 import 阶段（外层已直进 rules；此处兜底直接返回）
     return { failed: false }
   }
 

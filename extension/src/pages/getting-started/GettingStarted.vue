@@ -7,6 +7,7 @@ import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 import { fetchUserSettings } from '@/infrastructure/messaging/background-client'
 import { readExcerptCaptureCount } from '@/infrastructure/storage/first-recall-onboarding-storage'
+import { writeBookmarkImportSkipped } from '@/infrastructure/storage/bookmark-import-decision-storage'
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
@@ -85,6 +86,16 @@ async function handleContinue(): Promise<void> {
   }
 }
 
+/** 授权卡「不导入，继续」：先记跳过，再走原 Continue。 */
+async function handleSkipContinue(): Promise<void> {
+  try {
+    await writeBookmarkImportSkipped()
+  } catch {
+    // 写失败仍继续开壳，避免卡在 GS
+  }
+  await handleContinue()
+}
+
 function handleStorageChanged(
   changes: Record<string, chrome.storage.StorageChange>,
   areaName: string
@@ -136,7 +147,7 @@ onUnmounted(() => {
           v-if="activeTab === 'bookmarks'"
           :skip-continue-label="hasLibrarySeed ? '' : t('getting_started_continue_without')"
           :skip-continue-busy="continueBusy"
-          @skip-continue="handleContinue"
+          @skip-continue="handleSkipContinue"
           @show-excerpts="onTabUpdate('excerpts')"
         />
         <GettingStartedExcerptsPanel v-else />

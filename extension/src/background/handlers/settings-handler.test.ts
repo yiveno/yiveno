@@ -9,7 +9,9 @@ const {
   ensureLinkStatusSweepAlarmMock,
   fetchHostedQuotaMock,
   getWorkerApiAccessTokenMock,
-  readBrowserOnlineMock
+  readBrowserOnlineMock,
+  clearBookmarkImportDecisionMock,
+  writeBookmarkImportSkippedMock
 } = vi.hoisted(() => ({
   getUserSettingsMock: vi.fn(),
   updateUserSettingsMock: vi.fn(),
@@ -19,7 +21,9 @@ const {
   ensureLinkStatusSweepAlarmMock: vi.fn(async () => undefined),
   fetchHostedQuotaMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
-  readBrowserOnlineMock: vi.fn(() => true)
+  readBrowserOnlineMock: vi.fn(() => true),
+  clearBookmarkImportDecisionMock: vi.fn(async () => undefined),
+  writeBookmarkImportSkippedMock: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
@@ -53,6 +57,11 @@ vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
 
 vi.mock('@/infrastructure/browser/browser-online', () => ({
   readBrowserOnline: readBrowserOnlineMock
+}))
+
+vi.mock('@/infrastructure/storage/bookmark-import-decision-storage', () => ({
+  clearBookmarkImportDecision: clearBookmarkImportDecisionMock,
+  writeBookmarkImportSkipped: writeBookmarkImportSkippedMock
 }))
 
 import {
@@ -119,7 +128,7 @@ describe('settings-handler', () => {
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
   })
 
-  it('开启书签导入授权时只跑导入不挂监听、不开启 sync', async () => {
+  it('开启书签导入授权时只跑导入不挂监听、不开启 sync，并清跳过标记', async () => {
     updateUserSettingsMock.mockResolvedValue({
       ...fullSettings,
       chromeBookmarkIngestEnabled: true,
@@ -136,8 +145,24 @@ describe('settings-handler', () => {
       'chromeBookmarkSyncEnabled'
     )
     expect(ensureChromeBookmarksImportedMock).toHaveBeenCalledTimes(1)
+    expect(clearBookmarkImportDecisionMock).toHaveBeenCalledTimes(1)
+    expect(writeBookmarkImportSkippedMock).not.toHaveBeenCalled()
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
     expect(response.settings.chromeBookmarkSyncEnabled).toBe(false)
+  })
+
+  it('关闭书签导入授权时写跳过标记且不触发导入', async () => {
+    updateUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      chromeBookmarkIngestEnabled: false
+    })
+
+    const response = await handleUpdateUserSettings({ chromeBookmarkIngestEnabled: false })
+    expect(response.ok).toBe(true)
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({ chromeBookmarkIngestEnabled: false })
+    expect(writeBookmarkImportSkippedMock).toHaveBeenCalledTimes(1)
+    expect(clearBookmarkImportDecisionMock).not.toHaveBeenCalled()
+    expect(ensureChromeBookmarksImportedMock).not.toHaveBeenCalled()
   })
 
   it('开启书签同步时挂监听并 ensure；若 ingest 未开则一并置 ingest', async () => {

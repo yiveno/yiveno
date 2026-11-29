@@ -34,6 +34,7 @@ import { shouldShowChromeBookmarkSyncSuggestion } from '@/pages/getting-started/
 import {
   deriveGettingStartedProgress,
   isGettingStartedInventorySettling,
+  resolveGettingStartedConsentUiPhase,
   shouldRefreshGettingStartedProgress,
   type GettingStartedLibraryPhase
 } from '@/pages/getting-started/getting-started-progress'
@@ -113,22 +114,12 @@ const consentFailedBody = computed(() => {
   return t('getting_started_consent_failed_body')
 })
 
-const consentUiPhase = computed(() => {
-  if (!bookmarkConsent.value) {
-    return 'need_consent' as const
-  }
-  if (importState.value?.status === 'failed') {
-    return 'failed' as const
-  }
-  if (
-    libraryPhase.value === 'importing' ||
-    importState.value?.status === 'running' ||
-    importState.value?.status === 'pending'
-  ) {
-    return 'importing' as const
-  }
-  return 'authorized' as const
-})
+const consentUiPhase = computed(() =>
+  resolveGettingStartedConsentUiPhase({
+    bookmarkConsent: bookmarkConsent.value,
+    importStatus: importState.value?.status ?? null
+  })
+)
 
 const showRecall = computed(
   () =>
