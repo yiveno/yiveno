@@ -11,14 +11,18 @@ const EN: Record<string, string> = {
   popup_empty_no_memory_body:
     'Sync your bookmarks, or highlight a line to save. Then come back and find it in your own words.',
   popup_empty_no_memory_body_ingest_on_empty:
-    'Bookmark sync is on, but your library is still empty. Save a highlight (or open Getting Started), then find it in your own words.',
+    'Save a highlight, or check bookmark import and sync in Settings.',
   popup_empty_import_bookmarks: 'Sync bookmarks',
   popup_empty_import_bookmarks_aria: 'Open Settings to turn on bookmark sync',
-  popup_capture_first_title: 'Save a line first',
-  popup_capture_first_body:
-    'Highlight a sentence on any page—or save the demo line on Getting Started—then find it in your own words.',
-  popup_capture_first_body_importing:
-    'Your bookmarks are syncing in. Save one excerpt first—it is the fastest way to see how Find works.',
+  popup_first_save_title: 'Save a line first',
+  popup_first_save_body:
+    'Highlight a sentence on any page, then come back and find it in your own words.',
+  popup_first_save_body_importing:
+    'Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words.',
+  popup_getting_started_quiet_title: 'Your library is still empty',
+  popup_getting_started_quiet_body:
+    'Getting Started is open, so this panel will stay quiet for now. Close it and the first-save guidance will come back here.',
+  popup_open_bookmark_settings: 'Open bookmark settings',
   popup_empty_library_empty_title: 'Nothing saved yet',
   popup_empty_library_empty_body_prefix: 'Your library is empty. ',
   popup_empty_library_empty_body_suffix:

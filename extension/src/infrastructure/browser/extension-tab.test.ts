@@ -4,7 +4,8 @@ import {
   buildExtensionPageTabQueryPattern,
   focusOrOpenGettingStartedTab,
   focusOrOpenLibraryTab,
-  focusOrOpenSettingsTab
+  focusOrOpenSettingsTab,
+  hasOpenGettingStartedTab
 } from '@/infrastructure/browser/extension-tab'
 import { createMockTabsCreate, createMockTabsGet, createMockTabsQuery } from '@/tests/chrome-mock'
 
@@ -15,12 +16,14 @@ describe('extension-tab', () => {
   const tabsCreate = createMockTabsCreate()
   const tabsUpdate = vi.fn(async () => undefined)
   const windowsUpdate = vi.fn(async () => undefined)
+  const windowsGetCurrent = vi.fn(async () => ({ id: 1 }) as chrome.windows.Window)
 
   beforeEach(() => {
     sessionStore.clear()
     vi.clearAllMocks()
     tabsQuery.mockResolvedValue([])
     tabsCreate.mockResolvedValue({ id: 42 } as chrome.tabs.Tab)
+    windowsGetCurrent.mockResolvedValue({ id: 1 } as chrome.windows.Window)
 
     vi.stubGlobal('chrome', {
       runtime: {
@@ -50,7 +53,8 @@ describe('extension-tab', () => {
         create: tabsCreate
       },
       windows: {
-        update: windowsUpdate
+        update: windowsUpdate,
+        getCurrent: windowsGetCurrent
       }
     })
   })
@@ -210,5 +214,40 @@ describe('extension-tab', () => {
     expect(tabsCreate).not.toHaveBeenCalled()
     expect(tabsUpdate).toHaveBeenCalledWith(91, { active: true })
     expect(sessionStore.get('yiveno.gettingStartedTabId')).toBe(91)
+  })
+
+  it('hasOpenGettingStartedTab：同窗口 GS tab → true', async () => {
+    windowsGetCurrent.mockResolvedValue({ id: 7 } as chrome.windows.Window)
+    tabsQuery.mockResolvedValue([
+      {
+        id: 11,
+        windowId: 7,
+        url: 'chrome-extension://test/getting-started.html'
+      } as chrome.tabs.Tab
+    ])
+
+    await expect(hasOpenGettingStartedTab()).resolves.toBe(true)
+    expect(tabsQuery).toHaveBeenCalledWith({
+      url: 'chrome-extension://test/getting-started.html*',
+      windowId: 7
+    })
+  })
+
+  it('hasOpenGettingStartedTab：异窗口无 GS → false', async () => {
+    windowsGetCurrent.mockResolvedValue({ id: 7 } as chrome.windows.Window)
+    tabsQuery.mockResolvedValue([])
+
+    await expect(hasOpenGettingStartedTab()).resolves.toBe(false)
+    expect(tabsQuery).toHaveBeenCalledWith({
+      url: 'chrome-extension://test/getting-started.html*',
+      windowId: 7
+    })
+  })
+
+  it('hasOpenGettingStartedTab：查询失败 fail-open → false', async () => {
+    windowsGetCurrent.mockResolvedValue({ id: 7 } as chrome.windows.Window)
+    tabsQuery.mockRejectedValue(new Error('query denied'))
+
+    await expect(hasOpenGettingStartedTab()).resolves.toBe(false)
   })
 })

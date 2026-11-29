@@ -1,12 +1,12 @@
 /**
  * §5.8 冷启动 Recall 壳契约（自动化 must）。
- * 手工真机步骤仍见产品文档 §5.8 A/B/C；此处锁文案与 Capture-first 闸门。
+ * 手工真机步骤仍见产品文档 §5.8 A/B/C；此处锁文案与首存引导闸门。
  */
 import { describe, expect, it } from 'vitest'
 
 import {
   shouldOpenGettingStartedOnInstall,
-  shouldShowCaptureFirstRecallShell
+  shouldShowFirstSaveGuidance
 } from '@/core/capture/install-onboarding'
 import { testTranslateEn } from '@/core/i18n/test-translate-en'
 import {
@@ -26,10 +26,14 @@ function allColdStartCopyStrings(): string[] {
     getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'ingest_off' }),
     getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'importing' }),
     getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'ingest_on_empty' }),
-    getRecallShellIdleEmptyCopy('ready', testTranslateEn, { captureFirst: true }),
+    getRecallShellIdleEmptyCopy('ready', testTranslateEn, { firstSaveGuidance: true }),
     getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
-      captureFirst: true,
+      firstSaveGuidance: true,
       bookmarkFuel: 'importing'
+    }),
+    getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
+      firstSaveGuidance: true,
+      gettingStartedOpen: true
     })
   ].filter((copy): copy is NonNullable<typeof copy> => copy !== null)
 
@@ -79,19 +83,19 @@ describe('cold-start-shell-contract §5.8', () => {
     expect(`${copy.title} ${copy.body}`).not.toMatch(FORBIDDEN_NO_MATCH_RESCUE)
   })
 
-  it('must：Capture-first 闸门与空态文案一致（§5.8 安装引导）', () => {
-    const showCaptureFirst = shouldShowCaptureFirstRecallShell({
+  it('must：首存引导闸门与空态文案一致（§5.8）', () => {
+    const showFirstSave = shouldShowFirstSaveGuidance({
       excerptCaptureCount: 0,
-      bookmarkCount: 0,
-      installOnboardingDone: false
+      bookmarkCount: 0
     })
-    expect(showCaptureFirst).toBe(true)
+    expect(showFirstSave).toBe(true)
 
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
-      captureFirst: showCaptureFirst
+      firstSaveGuidance: showFirstSave
     })
     expect(copy?.title).toBe('Save a line first')
-    expect(copy?.body).toMatch(/getting started|highlight/i)
+    expect(copy?.body).toMatch(/highlight/i)
+    expect(copy?.body).not.toMatch(/Getting Started|demo|Skip for now/i)
   })
 
   it('must：install 才打开 Getting Started，update 不自动打开', () => {
@@ -99,26 +103,17 @@ describe('cold-start-shell-contract §5.8', () => {
     expect(shouldOpenGettingStartedOnInstall('update')).toBe(false)
   })
 
-  it('must：有书签或有摘录或引导完成后不再 Capture-first', () => {
+  it('must：有书签或有摘录时不再首存引导', () => {
     expect(
-      shouldShowCaptureFirstRecallShell({
+      shouldShowFirstSaveGuidance({
         excerptCaptureCount: 0,
-        bookmarkCount: 5,
-        installOnboardingDone: false
+        bookmarkCount: 5
       })
     ).toBe(false)
     expect(
-      shouldShowCaptureFirstRecallShell({
+      shouldShowFirstSaveGuidance({
         excerptCaptureCount: 1,
-        bookmarkCount: 0,
-        installOnboardingDone: false
-      })
-    ).toBe(false)
-    expect(
-      shouldShowCaptureFirstRecallShell({
-        excerptCaptureCount: 0,
-        bookmarkCount: 0,
-        installOnboardingDone: true
+        bookmarkCount: 0
       })
     ).toBe(false)
   })

@@ -41,17 +41,19 @@ import {
   coldStartEnrichmentBatchProgressRatio,
   type ColdStartEnrichmentBatch
 } from '@/core/memory/cold-start-enrichment-batch'
-import { shouldShowCaptureFirstRecallShell } from '@/core/capture/install-onboarding'
+import { shouldShowFirstSaveGuidance } from '@/core/capture/install-onboarding'
 import {
   getRecallShellIdleEmptyCopy,
   resolveRecallShellBookmarkFuel,
   shouldShowRecallEmptyImportCta,
-  shouldShowRecallEmptySetupCta,
+  shouldShowRecallEmptyBookmarkSettingsCta,
   type RecallShellLibraryState
 } from '@/core/recall/recall-shell-empty-copy'
 import { getTimeOfDayGreeting } from '@/core/recall/time-of-day-greeting'
-import { openGettingStartedPage } from '@/infrastructure/browser/extension-pages'
-import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
+import {
+  focusOrOpenSettingsTab,
+  hasOpenGettingStartedTab
+} from '@/infrastructure/browser/extension-tab'
 import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
@@ -76,11 +78,6 @@ import {
   RECALL_PREFILL_SESSION_KEY
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { MEMORY_LIBRARY_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-library-revision-storage'
-import {
-  INSTALL_ONBOARDING_DONE_LOCAL_KEY,
-  markInstallOnboardingDone,
-  readInstallOnboardingDone
-} from '@/infrastructure/storage/install-onboarding-storage'
 import { showAppToast } from '@/infrastructure/ui/use-app-toast'
 
 /**
@@ -151,8 +148,8 @@ export type UseSidepanelColdStartResult = {
   pendingGsPrefillRecall: Ref<string | null>
   libraryState: Ref<RecallShellLibraryState>
   excerptCaptureCount: Ref<number>
-  installOnboardingDone: Ref<boolean>
-  skipOnboardingBusy: Ref<boolean>
+  /** 同窗 Getting Started 是否开着（首存引导避让）。 */
+  gettingStartedTabOpen: Ref<boolean>
   showColdStartGate: ComputedRef<boolean>
   coldStartGateState: ComputedRef<ColdStartPipelineState | null>
   /** 门禁可见 ≥30s 且无进展。 */
@@ -166,10 +163,10 @@ export type UseSidepanelColdStartResult = {
   coldStartPostReleaseBannerLabel: ComputedRef<string>
   showColdStartEnrichmentProgressBar: ComputedRef<boolean>
   bookmarkFuel: ComputedRef<ReturnType<typeof resolveRecallShellBookmarkFuel>>
-  captureFirstMode: ComputedRef<boolean>
+  firstSaveGuidanceMode: ComputedRef<boolean>
   idleEmptyCopy: ComputedRef<ReturnType<typeof getRecallShellIdleEmptyCopy>>
   showEmptyImportCta: ComputedRef<boolean>
-  showEmptySetupCta: ComputedRef<boolean>
+  showEmptyBookmarkSettingsCta: ComputedRef<boolean>
   idleGreeting: ComputedRef<string>
   tryFlushPendingGsPrefillRecall: () => void
   applyRecallPrefillClue: (prefill: string, options?: { autoSubmit?: boolean }) => void
@@ -181,9 +178,8 @@ export type UseSidepanelColdStartResult = {
     changes: Record<string, chrome.storage.StorageChange>,
     areaName: string
   ) => void
-  loadOnboardingState: () => Promise<void>
-  handleSkipOnboarding: () => Promise<void>
-  handleOpenGettingStarted: () => void
+  loadFirstSaveState: () => Promise<void>
+  refreshGettingStartedTabOpen: () => Promise<void>
   handleOpenBookmarkIngestSettings: () => void
   /** miss 降级段：打开 Settings AI 分区。 */
   handleOpenAiSettings: () => void
@@ -247,8 +243,8 @@ export function useSidepanelColdStart(
   const aiFeaturesEnabled = ref<boolean | null>(null)
   const unsyncedBookmarkCount = ref<number | null>(null)
   const excerptCaptureCount = ref(0)
-  const installOnboardingDone = ref(true)
-  const skipOnboardingBusy = ref(false)
+  /** 同窗 GS 开着时首存引导让位安静文案。 */
+  const gettingStartedTabOpen = ref(false)
 
   /** 导入状态轮询：setTimeout 链；generation 使 stop 后旧响应失效。 */
   let importPollTimer: ReturnType<typeof setTimeout> | null = null
@@ -287,11 +283,7 @@ export function useSidepanelColdStart(
     if (shouldShowColdStartGate(coldStartState.value)) {
       return true
     }
-    // 首次引导未完成且门禁未就绪：pipeline 尚未落盘时也先挡主壳（修复重装后只见 Capture-first）
-    if (!installOnboardingDone.value && coldStartState.value === null) {
-      return true
-    }
-    // pipeline 尚未落盘时：导入已在跑则仍挡主壳
+    // pipeline 尚未落盘时：导入已在跑则仍挡主壳（与 GS 完成标记无关）
     const importStatus = importState.value?.status
     return (
       coldStartState.value === null && (importStatus === 'running' || importStatus === 'pending')
@@ -453,7 +445,7 @@ export function useSidepanelColdStart(
 
   /**
    * 库成员变更信号：划存 bump `excerptCaptureCount` / `memoryLibraryRevision`；删除 / 清库 bump revision。
-   * Panel 一直开着时无 visibilitychange，须靠此把空态 / Capture-first 对齐到最新库态。
+   * Panel 一直开着时无 visibilitychange，须靠此把空态 / 首存引导对齐到最新库态。
    * 仅可见时刷 DOM（与 ADR-019 可见门禁同向）；不可见留给回前台 probe。
    */
   function handleLibraryMembershipStorageChanged(
@@ -464,16 +456,14 @@ export function useSidepanelColdStart(
       return
     }
     const membershipTouched =
-      EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes ||
-      MEMORY_LIBRARY_REVISION_LOCAL_KEY in changes ||
-      INSTALL_ONBOARDING_DONE_LOCAL_KEY in changes
+      EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes || MEMORY_LIBRARY_REVISION_LOCAL_KEY in changes
     if (!membershipTouched) {
       return
     }
     if (document.visibilityState !== 'visible') {
       return
     }
-    void loadOnboardingState()
+    void loadFirstSaveState()
     void probeMemoryLibrary()
   }
 
@@ -593,8 +583,8 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 书签库存：导入计数；库已 ready 且无摘录计数时视为至少有书签可召（防 Capture-first 误伤）。 */
-  const captureFirstBookmarkCount = computed(() => {
+  /** 书签库存：导入计数；库已 ready 且无摘录计数时视为至少有书签可召（防首存引导误伤）。 */
+  const firstSaveBookmarkCount = computed(() => {
     const imported = importState.value?.importedCount ?? 0
     if (imported > 0) {
       return imported
@@ -605,17 +595,17 @@ export function useSidepanelColdStart(
     return 0
   })
 
-  const captureFirstMode = computed(() =>
-    shouldShowCaptureFirstRecallShell({
+  const firstSaveGuidanceMode = computed(() =>
+    shouldShowFirstSaveGuidance({
       excerptCaptureCount: excerptCaptureCount.value,
-      bookmarkCount: captureFirstBookmarkCount.value,
-      installOnboardingDone: installOnboardingDone.value
+      bookmarkCount: firstSaveBookmarkCount.value
     })
   )
 
   const idleEmptyCopy = computed(() =>
     getRecallShellIdleEmptyCopy(libraryState.value, t, {
-      captureFirst: captureFirstMode.value,
+      firstSaveGuidance: firstSaveGuidanceMode.value,
+      gettingStartedOpen: gettingStartedTabOpen.value,
       bookmarkFuel: bookmarkFuel.value
     })
   )
@@ -624,16 +614,16 @@ export function useSidepanelColdStart(
   const showEmptyImportCta = computed(() =>
     shouldShowRecallEmptyImportCta({
       library: libraryState.value,
-      captureFirst: captureFirstMode.value,
+      firstSaveGuidance: firstSaveGuidanceMode.value,
       bookmarkFuel: bookmarkFuel.value
     })
   )
 
-  /** 空库 + 已开灌库但仍空：Idle 回 GS 软后路。 */
-  const showEmptySetupCta = computed(() =>
-    shouldShowRecallEmptySetupCta({
+  /** 空库 + 已开灌库但仍空：Idle 打开书签设置软后路。 */
+  const showEmptyBookmarkSettingsCta = computed(() =>
+    shouldShowRecallEmptyBookmarkSettingsCta({
       library: libraryState.value,
-      captureFirst: captureFirstMode.value,
+      firstSaveGuidance: firstSaveGuidanceMode.value,
       bookmarkFuel: bookmarkFuel.value
     })
   )
@@ -645,34 +635,22 @@ export function useSidepanelColdStart(
     })
   )
 
-  async function loadOnboardingState(): Promise<void> {
+  async function loadFirstSaveState(): Promise<void> {
     try {
-      const [captureCount, onboardingDone] = await Promise.all([
-        readExcerptCaptureCount(),
-        readInstallOnboardingDone()
-      ])
-      excerptCaptureCount.value = captureCount
-      installOnboardingDone.value = onboardingDone
+      excerptCaptureCount.value = await readExcerptCaptureCount()
     } catch {
-      // 忽略：默认不展示 Capture-first，避免阻塞 Side Panel 首屏
+      // 忽略：默认不展示首存引导，避免阻塞 Side Panel 首屏
     }
   }
 
-  async function handleSkipOnboarding(): Promise<void> {
-    if (skipOnboardingBusy.value) {
-      return
-    }
-    skipOnboardingBusy.value = true
+  /** 刷新同窗 Getting Started 开闭态（首存引导避让）。 */
+  async function refreshGettingStartedTabOpen(): Promise<void> {
     try {
-      await markInstallOnboardingDone()
-      installOnboardingDone.value = true
-    } finally {
-      skipOnboardingBusy.value = false
+      gettingStartedTabOpen.value = await hasOpenGettingStartedTab()
+    } catch {
+      // fail-open：查询失败仍显示首存引导
+      gettingStartedTabOpen.value = false
     }
-  }
-
-  function handleOpenGettingStarted(): void {
-    void openGettingStartedPage()
   }
 
   /** 空库「导入书签」→ Settings 保存分区书签灌库开关。 */
@@ -1042,8 +1020,7 @@ export function useSidepanelColdStart(
     aiFeaturesEnabled,
     unsyncedBookmarkCount,
     excerptCaptureCount,
-    installOnboardingDone,
-    skipOnboardingBusy,
+    gettingStartedTabOpen,
     showColdStartGate,
     coldStartGateState,
     coldStartGateStalled,
@@ -1055,18 +1032,17 @@ export function useSidepanelColdStart(
     coldStartPostReleaseBannerLabel,
     showColdStartEnrichmentProgressBar,
     bookmarkFuel,
-    captureFirstMode,
+    firstSaveGuidanceMode,
     idleEmptyCopy,
     showEmptyImportCta,
-    showEmptySetupCta,
+    showEmptyBookmarkSettingsCta,
     idleGreeting,
     tryFlushPendingGsPrefillRecall,
     applyRecallPrefillClue,
     handleRecallPrefillStorageChanged,
     handleLibraryMembershipStorageChanged,
-    loadOnboardingState,
-    handleSkipOnboarding,
-    handleOpenGettingStarted,
+    loadFirstSaveState,
+    refreshGettingStartedTabOpen,
     handleOpenBookmarkIngestSettings,
     handleOpenBehaviorImportSettings,
     handleOpenAiSettings,

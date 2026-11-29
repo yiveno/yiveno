@@ -40,12 +40,9 @@ vi.mock('@/infrastructure/ui/use-app-toast', () => ({
   showAppToast: vi.fn()
 }))
 
-vi.mock('@/infrastructure/browser/extension-pages', () => ({
-  openGettingStartedPage: vi.fn()
-}))
-
 vi.mock('@/infrastructure/browser/extension-tab', () => ({
-  focusOrOpenSettingsTab: vi.fn()
+  focusOrOpenSettingsTab: vi.fn(),
+  hasOpenGettingStartedTab: vi.fn(async () => false)
 }))
 
 vi.mock('@/infrastructure/storage/cold-start-post-release-banner-storage', () => ({
@@ -59,12 +56,6 @@ vi.mock('@/infrastructure/storage/first-recall-onboarding-storage', () => ({
   parseRecallPrefillStorageValue: vi.fn(),
   readExcerptCaptureCount: vi.fn(async () => 0),
   RECALL_PREFILL_SESSION_KEY: 'recall_prefill'
-}))
-
-vi.mock('@/infrastructure/storage/install-onboarding-storage', () => ({
-  INSTALL_ONBOARDING_DONE_LOCAL_KEY: 'install_onboarding_done',
-  markInstallOnboardingDone: vi.fn(async () => undefined),
-  readInstallOnboardingDone: vi.fn(async () => true)
 }))
 
 function completedImport(partial?: Partial<ChromeBookmarkImportState>): ChromeBookmarkImportState {

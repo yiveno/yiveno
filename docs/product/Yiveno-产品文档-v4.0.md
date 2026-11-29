@@ -1301,16 +1301,16 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 **安装引导 · 产品口径与实现（Normative · 2026-09-14 · 启动设置双源 tab）：**
 
 - **页面定位（Normative）：** Getting Started = **首次启动设置页**（first-run setup），**不是**产品演示/导览页。类比 App 开机须先完成必要决定，再进入真正产品（Side Panel Recall）。
-- **双源 tab（Normative）：** 默认 **Bookmarks**；同级 **Excerpts**。同意只在 Bookmarks tab 内；Excerpts 永远可进。页眉叙事：_Give Yiveno something to remember_（非终态 Recall 口号）；Tab 随时可切换（非逐步锁定）。未授权软出口在书签授权卡旁「不导入，继续」；**摘录 tab 无页底 Continue**；有库种后页底 _Continue to Yiveno_（`markInstallOnboardingDone` + 开 Side Panel）。主 Magic Moment 仍靠书签 _Try it_ 或摘录定稿 clue _Try it_。关页签亦可离场（未授权则灌库保持关）。
+- **双源 tab（Normative）：** 默认 **Bookmarks**；同级 **Excerpts**。同意只在 Bookmarks tab 内；Excerpts 永远可进。页眉叙事：_Give Yiveno something to remember_（非终态 Recall 口号）；Tab 随时可切换（非逐步锁定）。未授权软出口在书签授权卡旁「不导入，继续」；同区可切摘录试演示句（`showExcerpts`，**不** mark done）；**摘录 tab 无页底 Continue**；有库种后页底 _Continue to Yiveno_（`markInstallOnboardingDone` + 开 Side Panel）。主 Magic Moment 仍靠书签 _Try it_ 或摘录定稿 clue _Try it_。关页签亦可离场（未授权则灌库保持关）。**GS 只做引导 / 演示 / Settings 同设置捷径，不得托管首存、导入、同步、冷启动或设置变更的推进前提。**
 - **Bookmarks tab：** 未授权时标题 _Import your Chrome bookmarks_（**无**卡内 framing 叠句）、正文下四行详细授权（读什么 / 仅本机 / 一次性 / 可删不碰 Chrome）、主按钮 _Agree and import_ /「同意并导入」与同卡旁软出口「不导入，继续」（非 Settings 式 sync toggle；页底 Continue 在未授权书签 tab 时隐藏）。一点仅写入 `chromeBookmarkIngestEnabled=true` 并 **一次性 bulk**（**不**开 `chromeBookmarkSyncEnabled`、**不**挂 `bookmarks.on*`）。**用户可见主进度 UI 仅在此**（`AppLinearProgress` + imported/total）；空 Chrome 树可 fast-path `completed`（0/0）。导入完成后（ready / empty）可出现 **同步建议卡**（写明原因；开启 → `chromeBookmarkSyncEnabled=true`；「不用了」→ 持久 dismissal；已开同步或不出现）。完成后 _Your bookmarks are ready_ + LLM 示意 clue + _Try it_。**示意 clue（Normative）：** 库 ready 后自动一次 LLM（`GENERATE_GETTING_STARTED_CLUE_SAMPLES` / Worker `POST /api/ai/gs-clue-samples/complete`）对**一条**真实书签生成 **4** 条英文口语 clue；UI 只展示当前 1 条 + 随机切换图标 + _Try it_（`writeRecallPrefill` + 扩展页直调 Side Panel → 自动提交 + 结束引导）。**书签 tab 不展示页内 composer / Find it**（与 Try it 开壳重复）。输入仅 title/url/可选公开 description（**不抓网页正文**；**不得**上传 `clues.note` 附注）；关 AI → 模板回退且不写 session 缓存（同会话开 AI 仍可一次 LLM）；配额 / 失败 → 标题模板回退并写 session 缓存，避免重复烧配额。持续同步仅 Settings / 建议卡。Chrome 无书签时诚实 empty。
 - **Excerpts tab（Normative · 移植预书签定稿流程）：** **无** framing /「还没有内容」空态标题；两句紧挨引导（何时划存 + 选中后浮层保存）+ 固定文学微段 **Things we miss**（`getting_started_passage_line_*`）→ **Select this passage**（主色 filled）→ 真划词浮层 Save（`captureEntry: getting_started`）。**不**在段下落「保存后侧边栏试线索」hint；**不**在摘录 tab 展示页底「不导入，继续」。存后展示**定稿示意 clue**（`getting_started_sample_clue`：意义/感觉印象，非细节拼盘）+ _Try it_（`writeRecallPrefill` + 扩展页直调 Side Panel → 自动提交 + 结束引导）。**不**用 LLM / 不从用户其它摘录动态生成样句；**不**展示页内 composer / Find it。禁止种假摘录。
 - **两种来源：** 书签与摘录对召回引擎等价；差别在时间与资产，见 §0.1.1。
 - **完成：** 书签或摘录 _Try it_、或页底 _Continue…_ → 引导结束（`installOnboardingDone` / `firstRecallOpenDone`）；尽量关 GS 页签。
 - **实现：** 首次 `install` 打开 `getting-started.html`；`AppSectionTabs`；Getting Started bundle 打入划词脚本（扩展页不可 `executeScript`）。
-- **Capture-first 空态：** 仅当引导未完成且**无可召库存**（无书签且无摘录）时展示；**仅有书签**时走普通 Idle。
-- **书签 bulk 入口（Normative · 2026-09-14 · 2026-11-16 拆同步）：** **主路径** = GS Bookmarks 一次性授权（`chromeBookmarkIngestEnabled`）；**后路** = Settings 开 `chromeBookmarkSyncEnabled`（文案已披露会导入并保持同步；未授权 ingest 时一并置 ingest）或「重新导入」消息 `ENSURE_CHROME_BOOKMARKS_IMPORTED`。Side Panel **不再**展示书签 bulk 导入顶栏细条。冷启动门禁 Import 阶段 = 工程等待/幂等 `ensure` 对齐，**不是**二次授权导入课。
-- **空库燃料反馈（Normative · 2026-10-28）：** Side Panel 在 **库空** 时按 `chromeBookmarkIngestEnabled` × 导入状态分流 Idle / 空库 `no_match` 文案（未授权导入 / 导入中 / 已授权仍空）；未授权时正文 **「同步书签 / Sync bookmarks」为可点链接**（及 Idle CTA）→ Settings 保存分区 `#chrome-bookmark-sync`（锚点 id；开关 = **`chromeBookmarkSyncEnabled` 持续同步**）；GS 主路径 CTA = _Agree and import_（一次性同意，与 sync 分开）。**禁止**静默灌库；**禁止**有库 `no_match` 误说「请先导入/同步」；**禁止**把 Side Panel 做成 bulk 进度课；**禁止**与云记忆 sync 文案混淆。实现：`resolveRecallShellBookmarkFuel` + `recall-shell-empty-copy` + `focusOrOpenSettingsTab({ hash })`。
-- **空库态可见刷新（Normative · 2026-11-06）：** Side Panel **可见**且开着时，库成员变化须立刻重探库空/非空并刷新 Capture-first / 空态文案——含 **划存入库存** 与 **删光 / 清库变空**；**禁止**依赖关壳重开或 `visibilitychange` 才更新。实现：`chrome.storage.onChanged` 听 `yiveno.excerptCaptureCount`（划存）与 `yiveno.memoryLibraryRevision`（划存 / 删摘录 / `CLEAR_LOCAL_MEMORY`）；**不**另造库变更总线。灌库完成 / 冷启动 ready 仍走既有轮询 → `probeMemoryLibrary`。
+- **首存引导空态（Normative · 2026-11-29）：** 仅当**无可召库存**（无书签且无摘录）时展示；**仅有书签**时走普通 Idle。**不**读 `installOnboardingDone`。同窗 Getting Started 开着时 Side Panel 只显示安静文案（避让）；关掉 GS 后已开 Panel 不重开即可恢复首存引导。首存态**无** Open Getting Started / Skip for now CTA。
+- **书签 bulk 入口（Normative · 2026-09-14 · 2026-11-16 拆同步 · 2026-11-29 Settings 一次性导入）：** **捷径** = GS Bookmarks 一次性授权（`chromeBookmarkIngestEnabled`，不自动开 sync）；**Settings** = 始终可见的一次性「导入现有书签」（ingest=false 时只开 ingest 并触发导入；ingest=true 时 re-import）；持续同步开关 `chromeBookmarkSyncEnabled` **独立**（ADR-024；开 sync 且未 ingest 时才连带 ingest）。Side Panel **不再**展示书签 bulk 导入顶栏细条。冷启动门禁 Import 阶段 = 工程等待/幂等 `ensure` 对齐，**不是**二次授权导入课；存量迁移只看 import `completed` + 无 pipeline 状态，**不**读 GS 完成标记。
+- **空库燃料反馈（Normative · 2026-10-28 · 2026-11-29）：** Side Panel 在 **库空** 时按 `chromeBookmarkIngestEnabled` × 导入状态分流 Idle / 空库 `no_match` 文案（未授权导入 / 导入中 / 已授权仍空）；未授权时正文 **「同步书签 / Sync bookmarks」为可点链接**（及 Idle CTA）→ Settings 保存分区 `#chrome-bookmark-sync`；已授权仍空时 CTA / 正文指向 Settings（检查导入与同步），**不再**导向 Getting Started。GS 捷径 CTA = _Agree and import_（一次性同意，与 sync 分开）。**禁止**静默灌库；**禁止**有库 `no_match` 误说「请先导入/同步」；**禁止**把 Side Panel 做成 bulk 进度课；**禁止**与云记忆 sync 文案混淆。实现：`resolveRecallShellBookmarkFuel` + `recall-shell-empty-copy` + `focusOrOpenSettingsTab({ hash })`。
+- **空库态可见刷新（Normative · 2026-11-06）：** Side Panel **可见**且开着时，库成员变化须立刻重探库空/非空并刷新首存引导 / 空态文案——含 **划存入库存** 与 **删光 / 清库变空**；**禁止**依赖关壳重开或 `visibilitychange` 才更新。实现：`chrome.storage.onChanged` 听 `yiveno.excerptCaptureCount`（划存）与 `yiveno.memoryLibraryRevision`（划存 / 删摘录 / `CLEAR_LOCAL_MEMORY`）；**不**另造库变更总线。灌库完成 / 冷启动 ready 仍走既有轮询 → `probeMemoryLibrary`。回前台 `visibilitychange` 仍补读首存库存（P1-17）。
 - **记忆库列表可见刷新（Normative · 2026-11-06）：** Library **可见**时摘录列表须跟进划存/删除（切回页签或页仍开着）；回前台 `visibilitychange` **静默重拉当前 Tab**（摘录重拉 / 书签树仍防抖）；并听 `yiveno.memoryLibraryRevision`。**禁止**仅依赖整页刷新才看到新摘录；**禁止**回前台只刷书签树、摘录 Tab 仍陈旧。
 
 #### 5.8.1 冷启动双表面与进度门禁（Normative · 2026-08）
@@ -1342,7 +1342,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 **实现：** `cold-start-enrichment-batch` + `scheduleAsyncMemoryLlmEnrichment({ coldStartBatchId })`；`GET_COLD_START_STATUS.enrichmentBatch`；UI Side Panel 放行后轻条。
 
-**实现：** `application/onboarding/cold-start-pipeline-service.ts`；状态 `core/memory/cold-start-pipeline-state.ts`（含 `shouldShowColdStartPostReleaseBanner`）；UI `ColdStartGate.vue` + Side Panel 放行后轻条；消息 `GET_COLD_START_STATUS`。存量已完成书签导入**且**安装引导已完成的用户迁移为 `ready`（`migrated_existing`），**不**重弹门禁。**首次 install / 重装**（引导未完成）绝不迁移，Side Panel 在 pipeline 落盘前也先显示门禁占位。
+**实现：** `application/onboarding/cold-start-pipeline-service.ts`；状态 `core/memory/cold-start-pipeline-state.ts`（含 `shouldShowColdStartPostReleaseBanner`）；UI `ColdStartGate.vue` + Side Panel 放行后轻条；消息 `GET_COLD_START_STATUS`。存量书签导入已 `completed` 且尚无冷启动状态 → 迁移为 `ready`（`migrated_existing`），**不**重弹门禁；**不**读 `installOnboardingDone`。pipeline 尚未落盘时：仅当导入 running/pending（或 pipeline 自身应挡）才挡主壳。
 
 #### A. 空库诚实（不得编造）
 
@@ -1351,7 +1351,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 3. 输入口语如「我以前最喜欢听的歌」并发送：
    - 期望：空库 `no_match` 文案（含同步/划存双路径）；**无** Top Pick；**无**虚构条目；**无**时间/类型追问芯片。
    - 正文导向补燃料或诚实终局，而非偏好建档闲聊、缺槽问卷。
-4. （分流抽测）打开灌库且同步中：Idle/提交文案须说 **syncing**，**不要**再催「请先同步」；同步完成仍空：文案须导向划存 / 打开 GS，**不要**假装已有可找内容。
+4. （分流抽测）打开灌库且同步中：Idle/提交文案须说 **syncing**，**不要**再催「请先同步」；同步完成仍空：文案须导向划存 / Settings 检查导入与同步，**不要**假装已有可找内容。
 
 #### B. 最短「存 → 找」闭环
 

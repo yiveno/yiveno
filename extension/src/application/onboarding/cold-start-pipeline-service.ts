@@ -29,7 +29,6 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
-import { readInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import {
   readChromeStorageLocal,
   writeChromeStorageLocal
@@ -122,8 +121,8 @@ export async function readColdStartPipelineState(): Promise<ColdStartPipelineSta
 }
 
 /**
- * 存量迁移：书签导入已完成、引导已走过、且尚无冷启动状态 → ready，不重弹门禁。
- * **首次 install / 重装**（`installOnboardingDone === false`）绝不迁移，必须走全屏门禁。
+ * 存量迁移：书签导入已完成、且尚无冷启动状态 → ready，不重弹门禁。
+ * 与 Getting Started 完成标记无关——GS 不托管冷启动推进。
  */
 async function migrateExistingIfEligible(): Promise<ColdStartPipelineState | null> {
   const existing = await readColdStartPipelineState()
@@ -138,15 +137,6 @@ async function migrateExistingIfEligible(): Promise<ColdStartPipelineState | nul
   const importDone = importState?.status === 'completed'
 
   if (!importDone || existing !== null) {
-    return null
-  }
-
-  // 重装 / 首装：引导未完成 → 强制走门禁（即便 import 状态残留 completed）
-  const onboardingDone = await readInstallOnboardingDone()
-  if (!onboardingDone) {
-    logger.info('ColdStart', '首次引导未完成，跳过存量迁移，走全屏门禁', {
-      importedCount: importState.importedCount
-    })
     return null
   }
 

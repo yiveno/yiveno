@@ -2419,7 +2419,7 @@
     "message": "Sync your bookmarks, or highlight a line to save. Then come back and find it in your own words."
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
-    "message": "Bookmark sync is on, but your library is still empty. Save a highlight (or open Getting Started), then find it in your own words."
+    "message": "Save a highlight, or check bookmark import and sync in Settings."
   },
   "popup_empty_library_empty_title": {
     "message": "Nothing saved yet"
@@ -2445,20 +2445,26 @@
   "popup_empty_import_bookmarks_aria": {
     "message": "Open Settings to turn on bookmark sync"
   },
-  "popup_capture_first_title": {
+  "popup_first_save_title": {
     "message": "Save a line first"
   },
-  "popup_capture_first_body": {
-    "message": "Highlight a sentence on any page—or save the demo line on Getting Started—then find it in your own words."
+  "popup_first_save_body": {
+    "message": "Highlight a sentence on any page, then come back and find it in your own words."
   },
-  "popup_capture_first_body_importing": {
-    "message": "Your bookmarks are importing. Save one excerpt first—it is the fastest way to see how Find works."
+  "popup_first_save_body_importing": {
+    "message": "Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words."
   },
-  "popup_open_getting_started": {
-    "message": "Open Getting Started"
+  "popup_getting_started_quiet_title": {
+    "message": "Your library is still empty"
   },
-  "popup_skip_onboarding": {
-    "message": "Skip for now"
+  "popup_getting_started_quiet_body": {
+    "message": "Getting Started is open, so this panel will stay quiet for now. Close it and the first-save guidance will come back here."
+  },
+  "popup_open_bookmark_settings": {
+    "message": "Open bookmark settings"
+  },
+  "getting_started_try_demo_line": {
+    "message": "Save a demo line first"
   },
   "getting_started_eyebrow": {
     "message": "Setup"
@@ -3147,8 +3153,14 @@
   "settings_toggle_chrome_bookmark_sync": {
     "message": "Sync Chrome bookmarks to the local library"
   },
-  "settings_chrome_bookmark_reimport_title": {
-    "message": "Chrome bookmarks"
+  "settings_chrome_bookmark_import_title": {
+    "message": "Import existing bookmarks"
+  },
+  "settings_chrome_bookmark_import_hint": {
+    "message": "One-time import only. It does not turn on ongoing sync."
+  },
+  "settings_action_import_chrome_bookmarks": {
+    "message": "Import bookmarks"
   },
   "settings_action_reimport_chrome_bookmarks": {
     "message": "Re-import bookmarks"

@@ -105,6 +105,32 @@ export async function focusOrOpenGettingStartedTab(): Promise<boolean> {
   return focusOrCreateExtensionPage('getting-started.html', GETTING_STARTED_TAB_SESSION_KEY)
 }
 
+/**
+ * 当前窗口（取不到则任意窗口）是否已有 Getting Started 标签页。
+ * 查询失败 fail-open 返回 false，让 Side Panel 仍可显示首存引导。
+ */
+export async function hasOpenGettingStartedTab(): Promise<boolean> {
+  const urlPattern = buildExtensionPageTabQueryPattern('getting-started.html')
+  try {
+    let windowId: number | undefined
+    try {
+      const currentWindow = await chrome.windows.getCurrent()
+      if (typeof currentWindow.id === 'number') {
+        windowId = currentWindow.id
+      }
+    } catch {
+      // 取不到当前窗口：回退任意 GS tab
+    }
+
+    const tabs = await chrome.tabs.query(
+      windowId === undefined ? { url: urlPattern } : { url: urlPattern, windowId }
+    )
+    return tabs.some(tab => typeof tab.id === 'number')
+  } catch {
+    return false
+  }
+}
+
 /** Library / Side Panel：打开或切到 Dreaming 每日回顾页。 */
 export async function focusOrOpenReviewTab(): Promise<boolean> {
   return focusOrCreateExtensionPage('review.html', REVIEW_TAB_SESSION_KEY)

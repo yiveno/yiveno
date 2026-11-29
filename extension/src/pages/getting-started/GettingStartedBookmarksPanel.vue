@@ -57,6 +57,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   /** 授权卡旁软出口：不导入并继续进产品 */
   skipContinue: []
+  /** 切到摘录 tab 试演示句（不 mark done、不 skip continue） */
+  showExcerpts: []
 }>()
 
 /** 书签一次性导入授权（与 settings.chromeBookmarkIngestEnabled 同步）。 */
@@ -505,6 +507,15 @@ onUnmounted(() => {
               @click="emit('skipContinue')"
             >
               {{ props.skipContinueLabel }}
+            </AppButton>
+            <AppButton
+              type="button"
+              variant="text"
+              class="gs-bookmarks__consent-demo"
+              :disabled="consentBusy || props.skipContinueBusy"
+              @click="emit('showExcerpts')"
+            >
+              {{ t('getting_started_try_demo_line') }}
             </AppButton>
           </div>
         </div>

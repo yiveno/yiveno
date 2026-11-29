@@ -2416,7 +2416,7 @@
     "message": "可以先同步书签，或划存一段文字。有了内容，再用自己的话找到。"
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
-    "message": "已开启书签同步，但库里还没有内容。先划存一段，或打开开始使用看看，再用自己的话找到。"
+    "message": "保存一条摘录，或到设置里检查书签导入与同步。"
   },
   "popup_empty_library_empty_title": {
     "message": "还没有任何保存"
@@ -2442,20 +2442,26 @@
   "popup_empty_import_bookmarks_aria": {
     "message": "打开设置，开启书签同步"
   },
-  "popup_capture_first_title": {
+  "popup_first_save_title": {
     "message": "先保存一行"
   },
-  "popup_capture_first_body": {
-    "message": "在任意页面划存一句——或在「开始使用」保存演示句——再用自己的话找到。"
+  "popup_first_save_body": {
+    "message": "在任意页面划存一句，再回来用自己的话找到。"
   },
-  "popup_capture_first_body_importing": {
-    "message": "书签正在导入。先保存一条摘录——这是最快看到找东西怎么工作的方式。"
+  "popup_first_save_body_importing": {
+    "message": "书签正在导入。你也可以先划存一句，保存后就能用自己的话找到。"
   },
-  "popup_open_getting_started": {
-    "message": "打开开始使用"
+  "popup_getting_started_quiet_title": {
+    "message": "记忆库还是空的"
   },
-  "popup_skip_onboarding": {
-    "message": "暂时跳过"
+  "popup_getting_started_quiet_body": {
+    "message": "开始使用页开着，这里先不重复提示。关掉它后，这里会继续带你保存第一行。"
+  },
+  "popup_open_bookmark_settings": {
+    "message": "打开书签设置"
+  },
+  "getting_started_try_demo_line": {
+    "message": "先存一句演示"
   },
   "getting_started_eyebrow": {
     "message": "设置"
@@ -3147,8 +3153,14 @@
   "settings_toggle_chrome_bookmark_sync": {
     "message": "同步 Chrome 书签到本机记忆库"
   },
-  "settings_chrome_bookmark_reimport_title": {
-    "message": "Chrome 书签"
+  "settings_chrome_bookmark_import_title": {
+    "message": "导入现有书签"
+  },
+  "settings_chrome_bookmark_import_hint": {
+    "message": "只做一次导入，不会开启持续同步。"
+  },
+  "settings_action_import_chrome_bookmarks": {
+    "message": "导入书签"
   },
   "settings_action_reimport_chrome_bookmarks": {
     "message": "重新导入书签"

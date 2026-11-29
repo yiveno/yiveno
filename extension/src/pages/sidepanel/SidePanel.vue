@@ -199,7 +199,6 @@ let autoSubmitPrefillClue: (clueText: string) => void = () => {}
 
 const {
   libraryState,
-  skipOnboardingBusy,
   showColdStartGate,
   coldStartGateState,
   coldStartGateStalled,
@@ -215,17 +214,15 @@ const {
   signedIn,
   aiFeaturesEnabled,
   unsyncedBookmarkCount,
-  captureFirstMode,
   idleEmptyCopy,
   showEmptyImportCta,
-  showEmptySetupCta,
+  showEmptyBookmarkSettingsCta,
   idleGreeting,
   applyRecallPrefillClue,
   handleRecallPrefillStorageChanged,
   handleLibraryMembershipStorageChanged,
-  loadOnboardingState,
-  handleSkipOnboarding,
-  handleOpenGettingStarted,
+  loadFirstSaveState,
+  refreshGettingStartedTabOpen,
   handleOpenBookmarkIngestSettings,
   handleOpenBehaviorImportSettings,
   handleOpenAiSettings,
@@ -1835,12 +1832,38 @@ function handleSidePanelVisibilityChange(): void {
   if (document.visibilityState !== 'visible') {
     return
   }
-  // 回前台补读引导态：storage 监听可见性门禁可能丢掉 GS Continue 瞬时不可见窗口内的 done 事件
-  void loadOnboardingState()
+  // 回前台补读首存库存 + GS 同屏避让（P1-17）
+  void loadFirstSaveState()
+  void refreshGettingStartedTabOpen()
   void loadGreetingIdentity()
   void refreshPageContextDomain()
   void refreshBookmarkIngestSetting()
   void probeMemoryLibrary()
+}
+
+/** GS 标签开闭：同屏避让首存引导。 */
+function handleGettingStartedTabCreated(): void {
+  void refreshGettingStartedTabOpen()
+}
+
+function handleGettingStartedTabRemoved(): void {
+  void refreshGettingStartedTabOpen()
+}
+
+/** onUpdated：仅 url 变化、GS url、或 status=complete 时刷新。 */
+function handleGettingStartedTabUpdated(
+  _tabId: number,
+  changeInfo: { url?: string; status?: string },
+  tab: chrome.tabs.Tab
+): void {
+  const urlChanged = typeof changeInfo.url === 'string'
+  const isGettingStartedUrl =
+    typeof tab.url === 'string' && tab.url.includes('getting-started.html')
+  const loadComplete = changeInfo.status === 'complete'
+  if (!urlChanged && !isGettingStartedUrl && !loadComplete) {
+    return
+  }
+  void refreshGettingStartedTabOpen()
 }
 
 function handleRecallVisibleProgressPush(message: unknown): void {
@@ -1886,7 +1909,6 @@ onMounted(() => {
   void maybeUploadDualThreadSketch().catch(() => {
     // 忽略：上传失败不挡找东西
   })
-  void loadOnboardingState()
   void loadGreetingIdentity()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
     void loadGreetingIdentity()
@@ -1898,6 +1920,9 @@ onMounted(() => {
     void refreshWebsiteUiDerivedBanners()
   })
   document.addEventListener('visibilitychange', handleSidePanelVisibilityChange)
+  chrome.tabs.onCreated.addListener(handleGettingStartedTabCreated)
+  chrome.tabs.onRemoved.addListener(handleGettingStartedTabRemoved)
+  chrome.tabs.onUpdated.addListener(handleGettingStartedTabUpdated)
   void (async () => {
     try {
       // 语音快捷键交接优先于普通 prefill（mount 时；运行中靠 storage.onChanged）
@@ -1916,6 +1941,8 @@ onMounted(() => {
       // 忽略：无预填不阻塞 Side Panel
     }
   })()
+  void loadFirstSaveState()
+  void refreshGettingStartedTabOpen()
   void probeMemoryLibrary()
   void refreshBookmarkIngestSetting()
   void refreshPageContextDomain()
@@ -1939,6 +1966,9 @@ onUnmounted(() => {
   stopWatchWebsiteAuthUi?.()
   stopWatchWebsiteAuthUi = null
   document.removeEventListener('visibilitychange', handleSidePanelVisibilityChange)
+  chrome.tabs.onCreated.removeListener(handleGettingStartedTabCreated)
+  chrome.tabs.onRemoved.removeListener(handleGettingStartedTabRemoved)
+  chrome.tabs.onUpdated.removeListener(handleGettingStartedTabUpdated)
   detachPageContextTabListeners()
   stopBrowserOnline?.()
   stopBrowserOnline = null
@@ -2200,27 +2230,14 @@ onUnmounted(() => {
               </template>
               <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
             </p>
-            <div v-if="captureFirstMode" class="recall-empty-actions">
-              <AppButton type="button" variant="tonal" @click="handleOpenGettingStarted">
-                {{ t('popup_open_getting_started') }}
-              </AppButton>
-              <AppButton
-                type="button"
-                :disabled="skipOnboardingBusy"
-                variant="text"
-                @click="handleSkipOnboarding"
-              >
-                {{ t('popup_skip_onboarding') }}
-              </AppButton>
-            </div>
-            <div v-else-if="showEmptyImportCta" class="recall-empty-actions">
+            <div v-if="showEmptyImportCta" class="recall-empty-actions">
               <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
                 {{ t('popup_empty_import_bookmarks') }}
               </AppButton>
             </div>
-            <div v-else-if="showEmptySetupCta" class="recall-empty-actions">
-              <AppButton type="button" variant="tonal" @click="handleOpenGettingStarted">
-                {{ t('popup_open_getting_started') }}
+            <div v-else-if="showEmptyBookmarkSettingsCta" class="recall-empty-actions">
+              <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
+                {{ t('popup_open_bookmark_settings') }}
               </AppButton>
             </div>
           </div>

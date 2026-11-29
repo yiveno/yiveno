@@ -2,43 +2,33 @@ import { describe, expect, it } from 'vitest'
 
 import {
   shouldOpenGettingStartedOnInstall,
-  shouldShowCaptureFirstRecallShell
+  shouldShowFirstSaveGuidance
 } from '@/core/capture/install-onboarding'
 
 describe('install-onboarding', () => {
-  it('Capture-first：未完成引导且无书签无摘录时展示', () => {
+  it('首存引导：无书签无摘录时展示', () => {
     expect(
-      shouldShowCaptureFirstRecallShell({
+      shouldShowFirstSaveGuidance({
         excerptCaptureCount: 0,
-        bookmarkCount: 0,
-        installOnboardingDone: false
+        bookmarkCount: 0
       })
     ).toBe(true)
   })
 
-  it('Capture-first：仅有书签时不展示（勿误伤书签首召）', () => {
+  it('首存引导：仅有书签时不展示（勿误伤书签首召）', () => {
     expect(
-      shouldShowCaptureFirstRecallShell({
+      shouldShowFirstSaveGuidance({
         excerptCaptureCount: 0,
-        bookmarkCount: 12,
-        installOnboardingDone: false
+        bookmarkCount: 12
       })
     ).toBe(false)
   })
 
-  it('Capture-first：已有摘录或已完成引导时不展示', () => {
+  it('首存引导：已有摘录时不展示', () => {
     expect(
-      shouldShowCaptureFirstRecallShell({
+      shouldShowFirstSaveGuidance({
         excerptCaptureCount: 1,
-        bookmarkCount: 0,
-        installOnboardingDone: false
-      })
-    ).toBe(false)
-    expect(
-      shouldShowCaptureFirstRecallShell({
-        excerptCaptureCount: 0,
-        bookmarkCount: 0,
-        installOnboardingDone: true
+        bookmarkCount: 0
       })
     ).toBe(false)
   })

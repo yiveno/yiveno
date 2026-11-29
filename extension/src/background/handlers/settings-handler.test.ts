@@ -119,17 +119,25 @@ describe('settings-handler', () => {
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
   })
 
-  it('开启书签导入授权时只跑导入不挂监听', async () => {
+  it('开启书签导入授权时只跑导入不挂监听、不开启 sync', async () => {
     updateUserSettingsMock.mockResolvedValue({
       ...fullSettings,
-      chromeBookmarkIngestEnabled: true
+      chromeBookmarkIngestEnabled: true,
+      chromeBookmarkSyncEnabled: false
     })
 
     const response = await handleUpdateUserSettings({ chromeBookmarkIngestEnabled: true })
     expect(response.ok).toBe(true)
+    if (!response.ok) {
+      return
+    }
     expect(updateUserSettingsMock).toHaveBeenCalledWith({ chromeBookmarkIngestEnabled: true })
+    expect(updateUserSettingsMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      'chromeBookmarkSyncEnabled'
+    )
     expect(ensureChromeBookmarksImportedMock).toHaveBeenCalledTimes(1)
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
+    expect(response.settings.chromeBookmarkSyncEnabled).toBe(false)
   })
 
   it('开启书签同步时挂监听并 ensure；若 ingest 未开则一并置 ingest', async () => {

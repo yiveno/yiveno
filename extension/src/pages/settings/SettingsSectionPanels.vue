@@ -53,7 +53,7 @@ const {
   handleContentExtractToggle,
   handleLinkStatusSweepToggle,
   handleChromeBookmarkSyncToggle,
-  handleReimportChromeBookmarks,
+  handleImportChromeBookmarks,
   handleImportBehaviorHistory,
   handleClearBehaviorHistory,
   handleSignIn,
@@ -243,10 +243,13 @@ const {
               >
                 {{ chromeBookmarkImportStatusCopy }}
               </p>
-              <div v-if="chromeBookmarkIngestEnabled" class="settings-toggle">
+              <div class="settings-toggle">
                 <div class="settings-toggle-copy">
                   <span class="settings-toggle-title">{{
-                    t('settings_chrome_bookmark_reimport_title')
+                    t('settings_chrome_bookmark_import_title')
+                  }}</span>
+                  <span class="settings-toggle-hint">{{
+                    t('settings_chrome_bookmark_import_hint')
                   }}</span>
                   <span
                     v-if="reimportChromeBookmarksDone"
@@ -259,10 +262,16 @@ const {
                 <AppButton
                   type="button"
                   variant="tonal"
-                  :disabled="reimportChromeBookmarksBusy"
-                  @click="handleReimportChromeBookmarks"
+                  :disabled="
+                    reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
+                  "
+                  @click="handleImportChromeBookmarks"
                 >
-                  {{ t('settings_action_reimport_chrome_bookmarks') }}
+                  {{
+                    chromeBookmarkIngestEnabled
+                      ? t('settings_action_reimport_chrome_bookmarks')
+                      : t('settings_action_import_chrome_bookmarks')
+                  }}
                 </AppButton>
               </div>
             </div>

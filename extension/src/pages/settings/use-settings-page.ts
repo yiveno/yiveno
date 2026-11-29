@@ -737,9 +737,12 @@ export function useSettingsPage() {
     }
   }
 
-  /** 重新导入 Chrome 书签（一次性 ensure；尊重墓碑）。 */
-  async function handleReimportChromeBookmarks() {
-    if (reimportChromeBookmarksBusy.value || !chromeBookmarkIngestEnabled.value) {
+  /**
+   * 一次性导入 / 重新导入 Chrome 书签。
+   * ingest=false 时只开 ingest（不改 sync）；已开则走 ensure 重导。
+   */
+  async function handleImportChromeBookmarks() {
+    if (reimportChromeBookmarksBusy.value) {
       return
     }
     reimportChromeBookmarksBusy.value = true
@@ -751,6 +754,22 @@ export function useSettingsPage() {
     }
 
     try {
+      if (!chromeBookmarkIngestEnabled.value) {
+        const response = await updateUserSettings({ chromeBookmarkIngestEnabled: true })
+        if (!response.ok) {
+          settingsError.value = t('settings_error_update')
+          return
+        }
+        chromeBookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
+        chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+        await loadChromeBookmarkImportStatus()
+        const status = chromeBookmarkImportState.value?.status
+        if (status === 'running' || status === 'pending') {
+          startBookmarkImportPolling()
+        }
+        return
+      }
+
       const response = await ensureChromeBookmarksImportedMessage()
       if (!response.ok) {
         settingsError.value = t('settings_error_update')
@@ -772,6 +791,11 @@ export function useSettingsPage() {
     } finally {
       reimportChromeBookmarksBusy.value = false
     }
+  }
+
+  /** @deprecated 兼容旧名；UI 统一走 {@link handleImportChromeBookmarks}。 */
+  async function handleReimportChromeBookmarks() {
+    await handleImportChromeBookmarks()
   }
 
   function stopBehaviorImportPolling(): void {
@@ -2247,6 +2271,7 @@ export function useSettingsPage() {
     handleContentExtractToggle,
     handleLinkStatusSweepToggle,
     handleChromeBookmarkSyncToggle,
+    handleImportChromeBookmarks,
     handleReimportChromeBookmarks,
     handleImportBehaviorHistory,
     handleClearBehaviorHistory,

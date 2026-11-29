@@ -6,7 +6,7 @@ import {
   getRecallShellNoMatchCopy,
   resolveRecallShellBookmarkFuel,
   shouldShowRecallEmptyImportCta,
-  shouldShowRecallEmptySetupCta
+  shouldShowRecallEmptyBookmarkSettingsCta
 } from '@/core/recall/recall-shell-empty-copy'
 
 /** Cold-start copy must not drift into assistant-style profiling. */
@@ -71,7 +71,7 @@ describe('recall-shell-empty-copy', () => {
     expect(
       shouldShowRecallEmptyImportCta({
         library: 'empty',
-        captureFirst: false,
+        firstSaveGuidance: false,
         bookmarkFuel: 'ingest_off'
       })
     ).toBe(true)
@@ -87,22 +87,23 @@ describe('recall-shell-empty-copy', () => {
     expect(
       shouldShowRecallEmptyImportCta({
         library: 'empty',
-        captureFirst: false,
+        firstSaveGuidance: false,
         bookmarkFuel: 'importing'
       })
     ).toBe(false)
   })
 
-  it('empty library idle · ingest_on_empty: 已开仍空，导向划存/设置', () => {
+  it('empty library idle · ingest_on_empty: 正文指向 Settings，不提 Getting Started', () => {
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
       bookmarkFuel: 'ingest_on_empty'
     })
-    expect(copy?.body).toMatch(/empty|highlight|save|getting started/i)
+    expect(copy?.body).toMatch(/Settings/i)
+    expect(copy?.body).not.toMatch(/Getting Started/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(
-      shouldShowRecallEmptySetupCta({
+      shouldShowRecallEmptyBookmarkSettingsCta({
         library: 'empty',
-        captureFirst: false,
+        firstSaveGuidance: false,
         bookmarkFuel: 'ingest_on_empty'
       })
     ).toBe(true)
@@ -120,21 +121,49 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).not.toMatch(FORBIDDEN)
   })
 
-  it('capture-first idle shows even when library is ready', () => {
+  it('首存引导：正文不含 Getting Started / demo / Skip / Open Getting Started', () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
-      captureFirst: true
+      firstSaveGuidance: true
     })
     expect(copy?.title).toBe('Save a line first')
-    expect(copy?.body).toMatch(/getting started|highlight/i)
+    expect(copy?.body).toMatch(/highlight/i)
+    expect(copy?.body).not.toMatch(/Getting Started/i)
+    expect(copy?.body).not.toMatch(/demo/i)
+    expect(copy?.body).not.toMatch(/Skip for now/i)
+    expect(copy?.body).not.toMatch(/Open Getting Started/i)
+    expect(copy?.body).not.toMatch(FORBIDDEN)
+    expect(
+      shouldShowRecallEmptyImportCta({
+        library: 'empty',
+        firstSaveGuidance: true,
+        bookmarkFuel: 'ingest_off'
+      })
+    ).toBe(false)
+    expect(
+      shouldShowRecallEmptyBookmarkSettingsCta({
+        library: 'empty',
+        firstSaveGuidance: true,
+        bookmarkFuel: 'ingest_on_empty'
+      })
+    ).toBe(false)
+  })
+
+  it('首存引导 + GS 同屏：返回安静文案', () => {
+    const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
+      firstSaveGuidance: true,
+      gettingStartedOpen: true
+    })
+    expect(copy?.title).toBe('Your library is still empty')
+    expect(copy?.body).toMatch(/Getting Started is open/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
   })
 
-  it('capture-first idle while importing uses syncing body', () => {
+  it('首存引导 + importing：用 importing 正文', () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
-      captureFirst: true,
+      firstSaveGuidance: true,
       bookmarkFuel: 'importing'
     })
-    expect(copy?.body).toMatch(/syncing/i)
+    expect(copy?.body).toMatch(/importing/i)
   })
 
   it('empty library no_match · ingest_off: 诚实空库 + 双路径 + 导入深链', () => {

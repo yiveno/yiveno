@@ -72,23 +72,27 @@ export function resolveRecallShellBookmarkFuel(input: {
   return 'ingest_on_empty'
 }
 
-/** 空库 Idle：未开灌库时展示「导入书签」CTA（非 Capture-first）。 */
+/** 空库 Idle：未开灌库时展示「导入书签」CTA（非首存引导）。 */
 export function shouldShowRecallEmptyImportCta(input: {
   library: RecallShellLibraryState
-  captureFirst: boolean
-  bookmarkFuel: RecallShellBookmarkFuel
-}): boolean {
-  return input.library === 'empty' && !input.captureFirst && input.bookmarkFuel === 'ingest_off'
-}
-
-/** 空库 Idle：已开灌库但仍空时，提供回 GS 的软后路（划存 / 看导入）。 */
-export function shouldShowRecallEmptySetupCta(input: {
-  library: RecallShellLibraryState
-  captureFirst: boolean
+  firstSaveGuidance: boolean
   bookmarkFuel: RecallShellBookmarkFuel
 }): boolean {
   return (
-    input.library === 'empty' && !input.captureFirst && input.bookmarkFuel === 'ingest_on_empty'
+    input.library === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'ingest_off'
+  )
+}
+
+/** 空库 Idle：已开灌库但仍空时，提供打开书签设置的软后路。 */
+export function shouldShowRecallEmptyBookmarkSettingsCta(input: {
+  library: RecallShellLibraryState
+  firstSaveGuidance: boolean
+  bookmarkFuel: RecallShellBookmarkFuel
+}): boolean {
+  return (
+    input.library === 'empty' &&
+    !input.firstSaveGuidance &&
+    input.bookmarkFuel === 'ingest_on_empty'
   )
 }
 
@@ -152,25 +156,33 @@ function noMatchEmptyBodyForFuel(
   return { body: translate('popup_empty_library_empty_body_ingest_on_empty') }
 }
 
-/** idle 区引导（有库时不展示额外空态块，除非仍在安装引导 Capture-first 阶段）。 */
+/** idle 区引导（有库时不展示额外空态块，除非仍在首存引导阶段）。 */
 export function getRecallShellIdleEmptyCopy(
   library: RecallShellLibraryState,
   translate: TranslateFn,
   options: {
-    captureFirst?: boolean
+    firstSaveGuidance?: boolean
+    /** GS 同窗开着：首存引导让位安静文案，避免双屏重复提示。 */
+    gettingStartedOpen?: boolean
     /** 空库燃料分流；缺省按未开灌库（双路径引导）。 */
     bookmarkFuel?: RecallShellBookmarkFuel
   } = {}
 ): RecallShellEmptyCopy | null {
   const bookmarkFuel = options.bookmarkFuel ?? 'ingest_off'
 
-  if (options.captureFirst) {
+  if (options.firstSaveGuidance) {
+    if (options.gettingStartedOpen) {
+      return {
+        title: translate('popup_getting_started_quiet_title'),
+        body: translate('popup_getting_started_quiet_body')
+      }
+    }
     return {
-      title: translate('popup_capture_first_title'),
+      title: translate('popup_first_save_title'),
       body:
         bookmarkFuel === 'importing'
-          ? translate('popup_capture_first_body_importing')
-          : translate('popup_capture_first_body')
+          ? translate('popup_first_save_body_importing')
+          : translate('popup_first_save_body')
     }
   }
 

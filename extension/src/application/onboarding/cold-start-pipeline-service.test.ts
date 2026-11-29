@@ -12,8 +12,7 @@ const {
   getUserSettingsMock,
   listByOwnerMock,
   readChromeStorageLocalMock,
-  writeChromeStorageLocalMock,
-  readInstallOnboardingDoneMock
+  writeChromeStorageLocalMock
 } = vi.hoisted(() => ({
   ensureChromeBookmarksImportedMock: vi.fn(),
   getChromeBookmarkImportStatusMock: vi.fn(),
@@ -26,8 +25,7 @@ const {
   getUserSettingsMock: vi.fn(),
   listByOwnerMock: vi.fn(),
   readChromeStorageLocalMock: vi.fn(),
-  writeChromeStorageLocalMock: vi.fn(),
-  readInstallOnboardingDoneMock: vi.fn()
+  writeChromeStorageLocalMock: vi.fn()
 }))
 
 vi.mock('@/application/capture/import-chrome-bookmarks-service', () => ({
@@ -68,10 +66,6 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
   writeChromeStorageLocal: writeChromeStorageLocalMock
 }))
 
-vi.mock('@/infrastructure/storage/install-onboarding-storage', () => ({
-  readInstallOnboardingDone: readInstallOnboardingDoneMock
-}))
-
 vi.mock('@/core/memory/should-request-llm-memory-enrichment', () => ({
   shouldRequestLlmMemoryEnrichment: () => true
 }))
@@ -105,10 +99,9 @@ describe('runColdStartPipeline', () => {
     })
     listByOwnerMock.mockResolvedValue([])
     getWorkerApiAccessTokenMock.mockResolvedValue('tok')
-    readInstallOnboardingDoneMock.mockResolvedValue(true)
   })
 
-  it('存量已导入且引导已完成 → migrated_existing；门禁跳过但仍会话补洞', async () => {
+  it('存量已导入（import completed + 无 pipeline 状态）→ migrated_existing；门禁跳过但仍会话补洞', async () => {
     readChromeStorageLocalMock.mockResolvedValue(null)
     getChromeBookmarkImportStatusMock.mockResolvedValue({
       status: 'completed',
@@ -162,8 +155,24 @@ describe('runColdStartPipeline', () => {
     )
   })
 
-  it('首装引导未完成时即使 import completed 也不迁移，走门禁流水线', async () => {
-    readInstallOnboardingDoneMock.mockResolvedValue(false)
+  it('import completed 时即便 installOnboardingDone=false 仍可 migrated_existing', async () => {
+    readChromeStorageLocalMock.mockResolvedValue(null)
+    getChromeBookmarkImportStatusMock.mockResolvedValue({
+      status: 'completed',
+      importedCount: 12,
+      totalCount: 12
+    })
+
+    const promise = runColdStartPipeline()
+    await vi.runAllTimersAsync()
+    const state = await promise
+
+    expect(state.status).toBe('ready')
+    expect(state.releaseReason).toBe('migrated_existing')
+    expect(ensureChromeBookmarksImportedMock).not.toHaveBeenCalled()
+  })
+
+  it('import 未完成时不迁移，走门禁流水线', async () => {
     let stored: Record<string, unknown> | null = null
     readChromeStorageLocalMock.mockImplementation(async () => stored)
     writeChromeStorageLocalMock.mockImplementation(
@@ -173,8 +182,8 @@ describe('runColdStartPipeline', () => {
       }
     )
     getChromeBookmarkImportStatusMock.mockResolvedValue({
-      status: 'completed',
-      importedCount: 12,
+      status: 'running',
+      importedCount: 3,
       totalCount: 12
     })
     ensureChromeBookmarksImportedMock.mockResolvedValue({
@@ -218,9 +227,8 @@ describe('runColdStartPipeline', () => {
     expect(state.status).toBe('ready')
   })
 
-  it('灌库开启：幂等调用 ensure 作对齐/等待兜底', async () => {
+  it('灌库开启且 import 未完成：幂等调用 ensure 作对齐/等待兜底', async () => {
     getUserSettingsMock.mockResolvedValue({ chromeBookmarkIngestEnabled: true })
-    readInstallOnboardingDoneMock.mockResolvedValue(false)
     let stored: Record<string, unknown> | null = null
     readChromeStorageLocalMock.mockImplementation(async () => stored)
     writeChromeStorageLocalMock.mockImplementation(
@@ -230,9 +238,8 @@ describe('runColdStartPipeline', () => {
       }
     )
     getChromeBookmarkImportStatusMock.mockResolvedValue({
-      status: 'completed',
-      importedCount: 5,
-      totalCount: 5
+      status: 'pending',
+      importedCount: 0
     })
     ensureChromeBookmarksImportedMock.mockResolvedValue({
       status: 'completed',
@@ -247,6 +254,7 @@ describe('runColdStartPipeline', () => {
     expect(ensureChromeBookmarksImportedMock).toHaveBeenCalledTimes(1)
     expect(state.status).toBe('ready')
     expect(state.releaseReason).not.toBe('ingest_disabled')
+    expect(state.releaseReason).not.toBe('migrated_existing')
   })
 
   it('未登录：规则后进 AI 阶段，LLM 入队、无 embed，local_ready 放行', async () => {

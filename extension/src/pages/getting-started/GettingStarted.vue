@@ -137,6 +137,7 @@ onUnmounted(() => {
           :skip-continue-label="hasLibrarySeed ? '' : t('getting_started_continue_without')"
           :skip-continue-busy="continueBusy"
           @skip-continue="handleContinue"
+          @show-excerpts="onTabUpdate('excerpts')"
         />
         <GettingStartedExcerptsPanel v-else />
       </section>

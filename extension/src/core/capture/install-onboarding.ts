@@ -4,18 +4,15 @@
  */
 
 /**
- * Side Panel 是否应展示 Capture-first 空态。
- * 仅当引导未完成且库无可召库存（无书签且无摘录）时；
+ * Side Panel 是否应展示首存引导空态。
+ * 仅当库无可召库存（无书签且无摘录）时；
  * 仅有书签时走普通 Idle，勿误伤书签首召。
+ * 与 Getting Started 完成标记无关——GS 只做引导，不托管首存门禁。
  */
-export function shouldShowCaptureFirstRecallShell(input: {
+export function shouldShowFirstSaveGuidance(input: {
   excerptCaptureCount: number
   bookmarkCount: number
-  installOnboardingDone: boolean
 }): boolean {
-  if (input.installOnboardingDone) {
-    return false
-  }
   return input.excerptCaptureCount === 0 && input.bookmarkCount === 0
 }
 
