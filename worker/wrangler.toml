@@ -63,8 +63,7 @@ EVAL_MINT_USER_EMAIL = "retrieval-ablation-local@yiveno.dev"
 binding = "AI_USAGE_KV"
 id = "7e3a0b3f52654b7194ed21015f1779c5"
 preview_id = "1bc22ced5a424d55ad14ca9f748ba900"
-# 开发：连 preview KV（配额/用量与线上一致）；生产 deploy 忽略此字段
-remote = true
+# 开发：本地 KV 模拟（wrangler dev 本地持久化，零账号写入）；生产见 [env.production.kv_namespaces]，deploy 不受影响
 
 [ai]
 binding = "AI"

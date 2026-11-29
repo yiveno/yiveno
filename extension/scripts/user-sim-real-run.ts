@@ -9,6 +9,7 @@
  *   RETRIEVAL_ABLATION_ACCESS_TOKEN，或
  *   RETRIEVAL_ABLATION_MINT_TOKEN → POST /api/eval/mint-session
  * API 基址：RETRIEVAL_ABLATION_API_BASE / VITE_API_BASE_URL / http://localhost:8787
+ *   （默认只许 localhost / 127.0.0.1 / ::1；远程须 YIVENO_EVAL_ALLOW_REMOTE_API=1，否则抛 eval_remote_api_blocked）
  *
  * 用法：
  *   cd extension && bun run user-sim:real
@@ -123,11 +124,25 @@ async function mintAccessTokenViaSupabaseAdmin(): Promise<string> {
 }
 
 function resolveApiBase(): string {
-  const raw =
+  const raw = (
     process.env.RETRIEVAL_ABLATION_API_BASE?.trim() ||
     process.env.VITE_API_BASE_URL?.trim() ||
     'http://localhost:8787'
-  return raw.replace(/\/$/, '')
+  ).replace(/\/$/, '')
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    throw new Error('eval_api_base_invalid:' + raw)
+  }
+  const host = parsed.hostname
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1'
+  if (!isLocal && process.env.YIVENO_EVAL_ALLOW_REMOTE_API !== '1') {
+    throw new Error(
+      `eval_remote_api_blocked: hostname=${host}; 评测默认只许本地 Worker（localhost/127.0.0.1/::1）。远程基址会消耗 Cloudflare 账号级 KV 写预算；确需远程请设 YIVENO_EVAL_ALLOW_REMOTE_API=1`
+    )
+  }
+  return raw
 }
 
 async function resolveAccessToken(apiBase: string): Promise<string> {
