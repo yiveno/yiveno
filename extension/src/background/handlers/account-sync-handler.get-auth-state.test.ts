@@ -15,7 +15,9 @@ const {
   ensureDeviceSessionReadyMock,
   clearAuthValidationTimestampMock,
   clearExtensionUninstallRevokeMock,
-  openWebsiteLoginPageMock
+  openWebsiteLoginPageMock,
+  isAnonymousCaptchaRetryNeededMock,
+  clearAnonymousCaptchaRetryNeededMock
 } = vi.hoisted(() => ({
   clearAuthSessionMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -31,7 +33,9 @@ const {
   ensureDeviceSessionReadyMock: vi.fn(),
   clearAuthValidationTimestampMock: vi.fn(),
   clearExtensionUninstallRevokeMock: vi.fn(),
-  openWebsiteLoginPageMock: vi.fn()
+  openWebsiteLoginPageMock: vi.fn(),
+  isAnonymousCaptchaRetryNeededMock: vi.fn(),
+  clearAnonymousCaptchaRetryNeededMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
@@ -48,6 +52,13 @@ vi.mock('@/infrastructure/identity/device-session-service', () => ({
 
 vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
   ensureDeviceSessionReady: ensureDeviceSessionReadyMock
+}))
+
+vi.mock('@/infrastructure/auth/turnstile-token-provider', () => ({
+  isAnonymousCaptchaRetryNeeded: isAnonymousCaptchaRetryNeededMock,
+  clearAnonymousCaptchaRetryNeeded: clearAnonymousCaptchaRetryNeededMock,
+  getTurnstileToken: vi.fn(),
+  markAnonymousCaptchaRetryNeeded: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
@@ -158,7 +169,9 @@ describe('handleGetAuthState · refresh 作废', () => {
       boundAt: '2026-08-01T00:00:00.000Z'
     })
     getDeviceSessionMock.mockResolvedValue(null)
-    ensureDeviceSessionReadyMock.mockResolvedValue({ device: null, note: 'no_legacy' })
+    ensureDeviceSessionReadyMock.mockResolvedValue({ device: null, note: 'no_anonymous_passive' })
+    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
+    clearAnonymousCaptchaRetryNeededMock.mockResolvedValue(undefined)
     getAuthSessionMock.mockResolvedValue({
       accessToken: 'at',
       refreshToken: 'rt',
@@ -318,5 +331,64 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.isAnonymous).toBe(false)
     expect(result.email).toBe('u@example.com')
     expect(clearDeviceSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('passive ensure：不创建匿名会话；无凭证无 binding → anonymousSessionPending', async () => {
+    getAccountBindingMock.mockResolvedValue(null)
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue(null)
+    ensureDeviceSessionReadyMock.mockResolvedValue({
+      device: null,
+      note: 'no_anonymous_passive'
+    })
+    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
+
+    const result = await handleGetAuthState()
+
+    expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(false)
+    expect(result.anonymousSessionPending).toBe(true)
+    expect(result.anonymousCaptchaRetryNeeded).toBeUndefined()
+  })
+
+  it('有 binding 无凭证（孤儿）时 anonymousSessionPending 不为 true', async () => {
+    getAccountBindingMock.mockResolvedValue({
+      accountId,
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue(null)
+    ensureDeviceSessionReadyMock.mockResolvedValue({
+      device: null,
+      note: 'no_anonymous_passive'
+    })
+    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
+
+    const result = await handleGetAuthState()
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(false)
+    expect(result.anonymousSessionPending).toBeUndefined()
+  })
+
+  it('持久化失败态下 anonymousCaptchaRetryNeeded 为 true', async () => {
+    getAccountBindingMock.mockResolvedValue(null)
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue(null)
+    ensureDeviceSessionReadyMock.mockResolvedValue({
+      device: null,
+      note: 'no_anonymous_passive'
+    })
+    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(true)
+
+    const result = await handleGetAuthState()
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.anonymousCaptchaRetryNeeded).toBe(true)
+    expect(result.anonymousSessionPending).toBe(true)
   })
 })

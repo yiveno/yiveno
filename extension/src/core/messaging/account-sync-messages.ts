@@ -235,6 +235,8 @@ export type GetAuthStateResponse =
       isAnonymous?: boolean
       /** Turnstile 曾失败，Settings 可前景重试 */
       anonymousCaptchaRetryNeeded?: boolean
+      /** 未登录且尚无匿名会话（懒创建 pending）；孤儿 binding 不为 true */
+      anonymousSessionPending?: boolean
       syncPrefs: SyncPrefs
     }
   | {

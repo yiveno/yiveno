@@ -12,13 +12,14 @@ function flags(partial: Partial<SidepanelBannerFlags>): SidepanelBannerFlags {
     website_mismatch: false,
     sign_out_remap: false,
     website_connect: false,
+    cloud_check: false,
     post_release: false,
     ...partial
   }
 }
 
 describe('resolveSidepanelBannerStack', () => {
-  it('5 条全出：按优先级 offline > mismatch > remap > connect > post_release', () => {
+  it('全量活跃：offline > mismatch > remap > connect > cloud_check > post_release', () => {
     expect(
       resolveSidepanelBannerStack(
         flags({
@@ -26,21 +27,41 @@ describe('resolveSidepanelBannerStack', () => {
           website_mismatch: true,
           sign_out_remap: true,
           website_connect: true,
+          cloud_check: true,
           post_release: true
         })
       )
-    ).toEqual(['offline', 'website_mismatch', 'sign_out_remap', 'website_connect', 'post_release'])
+    ).toEqual([
+      'offline',
+      'website_mismatch',
+      'sign_out_remap',
+      'website_connect',
+      'cloud_check',
+      'post_release'
+    ])
+  })
+
+  it('cloud_check 在 website_connect 之后、post_release 之前', () => {
+    expect(
+      resolveSidepanelBannerStack(
+        flags({
+          website_connect: true,
+          cloud_check: true,
+          post_release: true
+        })
+      )
+    ).toEqual(['website_connect', 'cloud_check', 'post_release'])
   })
 
   it('只出低优先级：保持相对序，不含未活跃条', () => {
     expect(
       resolveSidepanelBannerStack(
         flags({
-          website_connect: true,
+          cloud_check: true,
           post_release: true
         })
       )
-    ).toEqual(['website_connect', 'post_release'])
+    ).toEqual(['cloud_check', 'post_release'])
   })
 
   it('只出 1 条', () => {
@@ -49,19 +70,20 @@ describe('resolveSidepanelBannerStack', () => {
 })
 
 describe('splitSidepanelBannerStack', () => {
-  it('全出时 visible 最多 2，其余进 overflow', () => {
+  it('全出时 visible 最多 2，其余进 overflow（含 cloud_check）', () => {
     const active = resolveSidepanelBannerStack(
       flags({
         offline: true,
         website_mismatch: true,
         sign_out_remap: true,
         website_connect: true,
+        cloud_check: true,
         post_release: true
       })
     )
     expect(splitSidepanelBannerStack(active)).toEqual({
       visible: ['offline', 'website_mismatch'],
-      overflow: ['sign_out_remap', 'website_connect', 'post_release']
+      overflow: ['sign_out_remap', 'website_connect', 'cloud_check', 'post_release']
     })
   })
 

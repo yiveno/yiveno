@@ -16,8 +16,9 @@ vi.mock('@/infrastructure/auth/ensure-anonymous-device-session', () => ({
 
 vi.mock('@/infrastructure/auth/turnstile-token-provider', () => ({
   getTurnstileToken: getTurnstileTokenMock,
-  isAnonymousCaptchaRetryNeeded: vi.fn(() => true),
-  clearAnonymousCaptchaRetryNeeded: clearAnonymousCaptchaRetryNeededMock
+  isAnonymousCaptchaRetryNeeded: vi.fn(async () => true),
+  clearAnonymousCaptchaRetryNeeded: clearAnonymousCaptchaRetryNeededMock,
+  markAnonymousCaptchaRetryNeeded: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({

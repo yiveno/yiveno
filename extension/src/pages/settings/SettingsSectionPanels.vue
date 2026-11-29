@@ -146,6 +146,7 @@ const {
   settingsError,
   settingsState,
   showAnonymousCaptchaRetry,
+  anonymousCaptchaRetryHintKey,
   retryingAnonymousCaptcha,
   signedIn,
   signingIn,
@@ -537,9 +538,7 @@ const {
             <span id="settings-anonymous-captcha-heading" class="settings-toggle-title">{{
               t('settings_anonymous_captcha_retry_title')
             }}</span>
-            <span class="settings-toggle-hint">{{
-              t('settings_anonymous_captcha_retry_hint')
-            }}</span>
+            <span class="settings-toggle-hint">{{ t(anonymousCaptchaRetryHintKey) }}</span>
           </div>
           <AppButton
             type="button"

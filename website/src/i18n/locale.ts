@@ -92,3 +92,25 @@ export function getWebsiteEffectiveUiLocale(
 export function toWebsiteBcp47LangTag(locale: WebsiteUiLocaleId): string {
   return locale === 'zh_CN' ? 'zh-CN' : 'en'
 }
+
+/**
+ * 解析扩展桥页 `locale` 查询参数（BCP 47，如 zh-CN / en）。
+ * zh 开头 → zh_CN；en 开头 → en；其余 → null（回落站点偏好）。
+ * 不写入 localStorage。
+ */
+export function parseTurnstileBridgeLocaleParam(value: unknown): WebsiteUiLocaleId | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const normalized = value.trim().toLowerCase().replace(/_/g, '-')
+  if (!normalized) {
+    return null
+  }
+  if (normalized === 'zh' || normalized.startsWith('zh-')) {
+    return 'zh_CN'
+  }
+  if (normalized === 'en' || normalized.startsWith('en-')) {
+    return 'en'
+  }
+  return null
+}

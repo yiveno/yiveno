@@ -84,8 +84,9 @@ async function bootstrapBackground(): Promise<void> {
     // Set-based listener，不会重复注册（SW 重启不会累积）
     onSubscriptionChanged(handleSubscriptionChanged)
 
-    // 先 ensure device（migrate / 匿名）；exchange 完成前不得挂 hosted AI
-    await ensureDeviceSessionReady().catch(error => {
+    // passive ensure：已有 device / legacy migrate；匿名会话改懒创建（首次云端需求）
+    // exchange 完成前不得挂 hosted AI —— 仍由 refreshClueLlmCompleter 的 bearer 检查保证
+    await ensureDeviceSessionReady({ createAnonymous: false }).catch(error => {
       logger.warn('Background', 'ensure device session 失败（fail-open）', error)
     })
 

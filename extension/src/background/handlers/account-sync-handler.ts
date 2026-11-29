@@ -434,7 +434,7 @@ export async function handleAuthSignOut(
 export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
   const startedAt = flowStart('Auth', 'GET_AUTH_STATE')
   try {
-    await ensureDeviceSessionReady()
+    await ensureDeviceSessionReady({ createAnonymous: false })
     const [binding, syncPrefs, deviceSession] = await Promise.all([
       getAccountBinding(),
       getSyncPrefs(),
@@ -588,13 +588,15 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
 
     const signedIn = Boolean(stillBound && hasCredential)
     if (signedIn) {
-      clearAnonymousCaptchaRetryNeeded()
+      await clearAnonymousCaptchaRetryNeeded()
     }
 
     const profileEmail = latestDevice?.email ?? latestLegacy?.email
     const profileAvatar = latestDevice?.avatarUrl ?? latestLegacy?.avatarUrl
     const profileName = latestDevice?.displayName ?? latestLegacy?.displayName
-    const captchaRetry = !signedIn && isAnonymousCaptchaRetryNeeded()
+    const captchaRetry = !signedIn && (await isAnonymousCaptchaRetryNeeded())
+    // 无凭证、无 binding：匿名会话尚未创建（懒创建 pending）
+    const anonymousSessionPending = !signedIn && !latestDevice && !latestLegacy && !stillBound
 
     flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
       signedIn,
@@ -602,6 +604,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       hasAvatar: Boolean(profileAvatar),
       isAnonymous: latestDevice?.isAnonymous ?? false,
       anonymousCaptchaRetryNeeded: captchaRetry,
+      anonymousSessionPending,
       credential: latestDevice ? 'device' : latestLegacy ? 'legacy' : 'none'
     })
     return {
@@ -613,7 +616,8 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       ...(profileAvatar ? { avatarUrl: profileAvatar } : {}),
       ...(profileName ? { displayName: profileName } : {}),
       ...(latestDevice ? { isAnonymous: latestDevice.isAnonymous } : {}),
-      ...(captchaRetry ? { anonymousCaptchaRetryNeeded: true } : {})
+      ...(captchaRetry ? { anonymousCaptchaRetryNeeded: true } : {}),
+      ...(anonymousSessionPending ? { anonymousSessionPending: true } : {})
     }
   } catch (error) {
     flowFail('Auth', 'GET_AUTH_STATE', startedAt, error)
@@ -877,7 +881,7 @@ export async function handleRetryAnonymousCaptcha(): Promise<RetryAnonymousCaptc
       ignoreBackoff: true
     })
     if (result.status === 'created' || result.status === 'already') {
-      clearAnonymousCaptchaRetryNeeded()
+      await clearAnonymousCaptchaRetryNeeded()
       flowOk('Auth', 'RETRY_ANONYMOUS_CAPTCHA', startedAt, { outcome: result.status })
       return { ok: true, outcome: result.status }
     }

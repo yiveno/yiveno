@@ -350,6 +350,15 @@
   "sidepanel_website_connect_dismiss_aria": {
     "message": "Close website connect notice"
   },
+  "sidepanel_cloud_check_banner": {
+    "message": "Cloud features are waiting on a quick bot check. Local features keep working."
+  },
+  "sidepanel_cloud_check_cta": {
+    "message": "Complete check"
+  },
+  "sidepanel_cloud_check_cta_busy": {
+    "message": "Waiting for check…"
+  },
   "sidepanel_account_website_mismatch": {
     "message": "The website is signed in with a different account"
   },
@@ -1564,6 +1573,9 @@
   },
   "settings_anonymous_captcha_retry_hint": {
     "message": "A quick bot check is needed before anonymous tryout can start. If the background check did not finish (timeout or follow-up failure), use this button to complete it in a new tab. If it still fails, you stay signed out — nothing breaks."
+  },
+  "settings_anonymous_captcha_pending_hint": {
+    "message": "Cloud features need a quick bot check first. Everything on this device keeps working either way — run the check whenever you're ready."
   },
   "settings_anonymous_captcha_retry_action": {
     "message": "Complete bot check"

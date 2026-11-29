@@ -186,6 +186,8 @@ export function useSettingsPage() {
   const isAnonymous = ref(false)
   /** Turnstile 曾失败 → Settings 前景重试 */
   const anonymousCaptchaRetryNeeded = ref(false)
+  /** 匿名会话尚未创建（懒创建 pending） */
+  const anonymousSessionPending = ref(false)
   const retryingAnonymousCaptcha = ref(false)
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
   const accountId = ref<string | null>(null)
@@ -205,8 +207,15 @@ export function useSettingsPage() {
     shouldShowAnonymousCaptchaRetry({
       signedIn: signedIn.value,
       isAnonymous: isAnonymous.value,
-      anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value
+      anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value,
+      anonymousSessionPending: anonymousSessionPending.value
     })
+  )
+  /** Settings 卡片 hint：failed vs pending 二选一 */
+  const anonymousCaptchaRetryHintKey = computed(() =>
+    anonymousCaptchaRetryNeeded.value
+      ? ('settings_anonymous_captcha_retry_hint' as const)
+      : ('settings_anonymous_captcha_pending_hint' as const)
   )
 
   const syncEnabled = ref(false)
@@ -545,6 +554,7 @@ export function useSettingsPage() {
       }
       if (response.outcome === 'created' || response.outcome === 'already') {
         anonymousCaptchaRetryNeeded.value = false
+        anonymousSessionPending.value = false
         await loadSyncContext()
         return
       }
@@ -1300,6 +1310,7 @@ export function useSettingsPage() {
       accountDisplayName.value = response.displayName?.trim() ?? ''
       isAnonymous.value = nextIsAnonymous
       anonymousCaptchaRetryNeeded.value = response.anonymousCaptchaRetryNeeded === true
+      anonymousSessionPending.value = response.anonymousSessionPending === true
       accountId.value = nextAccountId
       syncEnabled.value = response.syncPrefs.enabled
       await refreshWebsiteAuthMismatch()
@@ -2408,6 +2419,7 @@ export function useSettingsPage() {
     signOutFlushFailed,
     signOutLocalCount,
     showAnonymousCaptchaRetry,
+    anonymousCaptchaRetryHintKey,
     retryingAnonymousCaptcha,
     signedIn,
     signingIn,

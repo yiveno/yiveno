@@ -350,6 +350,15 @@
   "sidepanel_website_connect_dismiss_aria": {
     "message": "关闭网站连接提示"
   },
+  "sidepanel_cloud_check_banner": {
+    "message": "云端功能在等一次快速验证，本机功能照常可用。"
+  },
+  "sidepanel_cloud_check_cta": {
+    "message": "去完成验证"
+  },
+  "sidepanel_cloud_check_cta_busy": {
+    "message": "等待验证中…"
+  },
   "sidepanel_account_website_mismatch": {
     "message": "官网当前登录的是另一个账号"
   },
@@ -1561,6 +1570,9 @@
   },
   "settings_anonymous_captcha_retry_hint": {
     "message": "匿名试用开始前需要一次人机验证。若后台没完成（超时或后续步骤失败），点这里在新标签里手动过验证。仍失败就保持未登录，不会弄坏现有数据。"
+  },
+  "settings_anonymous_captcha_pending_hint": {
+    "message": "云端功能需要先过一次快速验证。本机功能不受影响，想启用时点这里完成验证即可。"
   },
   "settings_anonymous_captcha_retry_action": {
     "message": "去完成验证"

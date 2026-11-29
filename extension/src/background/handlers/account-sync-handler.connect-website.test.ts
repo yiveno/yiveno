@@ -83,9 +83,10 @@ vi.mock('@/infrastructure/auth/ensure-anonymous-device-session', () => ({
   ensureAnonymousDeviceSession: vi.fn()
 }))
 vi.mock('@/infrastructure/auth/turnstile-token-provider', () => ({
-  clearAnonymousCaptchaRetryNeeded: vi.fn(),
+  clearAnonymousCaptchaRetryNeeded: vi.fn(async () => undefined),
   getTurnstileToken: vi.fn(),
-  isAnonymousCaptchaRetryNeeded: vi.fn(() => false)
+  isAnonymousCaptchaRetryNeeded: vi.fn(async () => false),
+  markAnonymousCaptchaRetryNeeded: vi.fn(async () => undefined)
 }))
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
   clearExtensionUninstallRevoke: vi.fn()

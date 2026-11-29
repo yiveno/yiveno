@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   isChineseBrowserLanguage,
+  parseTurnstileBridgeLocaleParam,
   parseWebsiteUiLocalePreference,
   resolveWebsiteUiLocale,
   toWebsiteBcp47LangTag
@@ -26,5 +27,15 @@ describe('website ui locale', () => {
     expect(parseWebsiteUiLocalePreference('zh_CN')).toBe('zh_CN')
     expect(parseWebsiteUiLocalePreference('nope')).toBe('system')
     expect(toWebsiteBcp47LangTag('zh_CN')).toBe('zh-CN')
+  })
+
+  test('Turnstile 桥页 locale 参数：zh-CN→zh_CN、en-US→en、非法→null', () => {
+    expect(parseTurnstileBridgeLocaleParam('zh-CN')).toBe('zh_CN')
+    expect(parseTurnstileBridgeLocaleParam('zh')).toBe('zh_CN')
+    expect(parseTurnstileBridgeLocaleParam('en-US')).toBe('en')
+    expect(parseTurnstileBridgeLocaleParam('en')).toBe('en')
+    expect(parseTurnstileBridgeLocaleParam('fr')).toBeNull()
+    expect(parseTurnstileBridgeLocaleParam('')).toBeNull()
+    expect(parseTurnstileBridgeLocaleParam(null)).toBeNull()
   })
 })

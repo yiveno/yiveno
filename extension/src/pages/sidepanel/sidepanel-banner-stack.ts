@@ -9,6 +9,7 @@ export type SidepanelBannerId =
   | 'website_mismatch' // 官网账号与扩展不一致
   | 'sign_out_remap' // 退登回迁提示
   | 'website_connect' // 官网已登录 → Connect 扩展
+  | 'cloud_check' // 匿名 Turnstile 失败 → 前景完成验证
   | 'post_release' // 冷启动放行后轻条
 
 /** 高→低；全量活跃时按此序取前 cap 条。 */
@@ -17,6 +18,7 @@ export const SIDEPANEL_BANNER_PRIORITY: readonly SidepanelBannerId[] = [
   'website_mismatch',
   'sign_out_remap',
   'website_connect',
+  'cloud_check',
   'post_release'
 ] as const
 

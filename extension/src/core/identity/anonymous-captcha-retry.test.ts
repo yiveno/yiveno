@@ -12,11 +12,31 @@ describe('shouldShowAnonymousCaptchaRetry', () => {
     ).toBe(true)
   })
 
-  it('未失败不出现', () => {
+  it('未失败且非 pending 不出现', () => {
     expect(
       shouldShowAnonymousCaptchaRetry({
         signedIn: false,
         anonymousCaptchaRetryNeeded: false
+      })
+    ).toBe(false)
+  })
+
+  it('pending 且未登录时出现', () => {
+    expect(
+      shouldShowAnonymousCaptchaRetry({
+        signedIn: false,
+        anonymousCaptchaRetryNeeded: false,
+        anonymousSessionPending: true
+      })
+    ).toBe(true)
+  })
+
+  it('孤儿态（有 binding 语义：非 pending）不因 pending 显示', () => {
+    expect(
+      shouldShowAnonymousCaptchaRetry({
+        signedIn: false,
+        anonymousCaptchaRetryNeeded: false,
+        anonymousSessionPending: false
       })
     ).toBe(false)
   })
@@ -39,5 +59,15 @@ describe('shouldShowAnonymousCaptchaRetry', () => {
         anonymousCaptchaRetryNeeded: true
       })
     ).toBe(true)
+  })
+
+  it('pending 但已登录不出现', () => {
+    expect(
+      shouldShowAnonymousCaptchaRetry({
+        signedIn: true,
+        anonymousCaptchaRetryNeeded: false,
+        anonymousSessionPending: true
+      })
+    ).toBe(false)
   })
 })

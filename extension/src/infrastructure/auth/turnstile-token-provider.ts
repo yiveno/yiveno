@@ -3,9 +3,17 @@
  * 一次性凭证：立即消费、不持久化、日志不打 token 内容。
  *
  * 页生命周期：开前清扫 + 页面自关 + SW 启动清扫（AN4），不依赖 SW 活过整个等待。
+ * 失败态持久化到 `yiveno:anonymous_captcha_state`；后台路径受 24h 冷却。
  */
 
+import { ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/pending-anonymous-session'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
+import { getUILanguage } from '@/infrastructure/i18n/t'
+import {
+  clearAnonymousCaptchaState,
+  getAnonymousCaptchaState,
+  recordAnonymousCaptchaFailure
+} from '@/infrastructure/identity/anonymous-captcha-state-service'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** 等待桥消息超时（后台交互挑战用户看不到 → fail-open）。 */
@@ -36,22 +44,39 @@ type TurnstileWaiter = {
 let turnstileWaiter: TurnstileWaiter | null = null
 let turnstileTabId: number | null = null
 let inflight: Promise<string | null> | null = null
-/** 后台曾失败、需前景交互时置位；避免反复开后台 tab 卡 30s。 */
+/** 同 SW 内镜像；以持久化状态为准，storage 失败时 fail-open 保留本值。 */
 let captchaRetryNeeded = false
 
-/** Settings：是否展示「前景重试验证」入口。 */
-export function isAnonymousCaptchaRetryNeeded(): boolean {
-  return captchaRetryNeeded
+/** Settings / GET_AUTH_STATE：是否展示「前景重试验证」入口（异步，以持久化为准）。 */
+export async function isAnonymousCaptchaRetryNeeded(): Promise<boolean> {
+  try {
+    const state = await getAnonymousCaptchaState()
+    captchaRetryNeeded = state != null
+    return captchaRetryNeeded
+  } catch (error) {
+    logger.warn('Auth', '读匿名 captcha 失败态失败（fail-open 用内存镜像）', error)
+    return captchaRetryNeeded
+  }
 }
 
-/** 匿名会话建成（或已登录）后清除重试标记。 */
-export function clearAnonymousCaptchaRetryNeeded(): void {
+/** 匿名会话建成（或已登录）后清除重试标记与持久化状态。 */
+export async function clearAnonymousCaptchaRetryNeeded(): Promise<void> {
   captchaRetryNeeded = false
+  try {
+    await clearAnonymousCaptchaState()
+  } catch (error) {
+    logger.warn('Auth', '清匿名 captcha 失败态失败（fail-open）', error)
+  }
 }
 
 /** ensure 失败（含 captcha 后 signup/exchange 失败）时置位，供 Settings 前景重试。 */
-export function markAnonymousCaptchaRetryNeeded(): void {
+export async function markAnonymousCaptchaRetryNeeded(): Promise<void> {
   captchaRetryNeeded = true
+  try {
+    await recordAnonymousCaptchaFailure()
+  } catch (error) {
+    logger.warn('Auth', '写匿名 captcha 失败态失败（fail-open 保留内存镜像）', error)
+  }
 }
 
 /** 测试用。 */
@@ -141,17 +166,46 @@ async function closeTurnstileTab(): Promise<void> {
   }
 }
 
+/** 后台路径：冷却内不开 tab；读 storage 失败 fail-open 继续。 */
+async function shouldSkipBackgroundTurnstileForCooldown(): Promise<boolean> {
+  try {
+    const state = await getAnonymousCaptchaState()
+    if (!state) {
+      return false
+    }
+    captchaRetryNeeded = true
+    const failedAtMs = Date.parse(state.lastFailedAt)
+    if (!Number.isFinite(failedAtMs)) {
+      return false
+    }
+    const elapsed = Date.now() - failedAtMs
+    if (elapsed < ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS) {
+      logger.info('Auth', 'Turnstile：跳过后台重试（冷却中）', {
+        lastFailedAt: state.lastFailedAt,
+        count: state.count,
+        cooldownMs: ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS
+      })
+      return true
+    }
+    // 冷却已过：允许一次新尝试
+    return false
+  } catch (error) {
+    logger.warn('Auth', '读 captcha 冷却失败（fail-open 继续开 tab）', error)
+    return false
+  }
+}
+
 async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<string | null> {
   const foreground = options.foreground === true
 
-  // 已判定需交互：后台路径立刻 fail-open，等 Settings 前景重试
-  if (!foreground && captchaRetryNeeded) {
-    logger.info('Auth', 'Turnstile：跳过后台重试（需前景验证）')
+  // 后台：冷却内立刻 fail-open；前景不受冷却限制
+  if (!foreground && (await shouldSkipBackgroundTurnstileForCooldown())) {
     return null
   }
 
   const url = new URL('/auth/turnstile', `${getWebsiteBaseUrl()}/`)
   url.searchParams.set('extension_id', chrome.runtime.id)
+  url.searchParams.set('locale', getUILanguage())
 
   try {
     // 开前清扫：single-flight 下 turnstileTabId 在上一次 finally 后已为 null
@@ -193,11 +247,11 @@ async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<
       return token
     }
 
-    captchaRetryNeeded = true
+    await markAnonymousCaptchaRetryNeeded()
     logger.info('Auth', 'Turnstile 桥未拿到 token', { foreground })
     return null
   } catch (error) {
-    captchaRetryNeeded = true
+    await markAnonymousCaptchaRetryNeeded()
     logger.warn('Auth', '打开 Turnstile 页失败', error)
     return null
   } finally {

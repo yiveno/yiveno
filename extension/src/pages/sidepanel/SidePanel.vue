@@ -62,7 +62,8 @@ import {
   portraitApproveFact,
   portraitDeclineFact,
   probeWebsiteSignedIn,
-  recallWithClue
+  recallWithClue,
+  retryAnonymousCaptcha
 } from '@/infrastructure/messaging/background-client'
 import {
   clearSignOutRemapNotice,
@@ -175,6 +176,10 @@ const showWebsiteConnectBanner = ref(false)
 const websiteConnectBusy = ref(false)
 /** Connect 失败/超时短提示（成功则条消失）。 */
 const websiteConnectError = ref('')
+/** Turnstile 失败 → 云端验证横幅（仅 failed，不含 pending） */
+const anonymousCaptchaRetryNeeded = ref(false)
+const cloudCheckBusy = ref(false)
+const cloudCheckError = ref('')
 /** invalid 退登后：全量回迁提示（flush 成败分文案） */
 const signOutRemapNotice = ref<SignOutRemapNotice | null>(null)
 const signOutRemapExportBusy = ref(false)
@@ -252,6 +257,7 @@ const activeBannerStack = computed(() =>
     website_mismatch: showWebsiteAccountMismatch.value,
     sign_out_remap: Boolean(signOutRemapNotice.value),
     website_connect: showWebsiteConnectBanner.value,
+    cloud_check: anonymousCaptchaRetryNeeded.value && signedIn.value !== true,
     post_release: showColdStartPostReleaseBanner.value
   })
 )
@@ -747,6 +753,7 @@ async function loadGreetingIdentity(): Promise<void> {
       accountDisplayName.value = ''
       extensionAccountId.value = null
       extensionIsAnonymous.value = false
+      anonymousCaptchaRetryNeeded.value = false
       showWebsiteAccountMismatch.value = false
       void refreshWebsiteConnectBanner(false)
       void refreshSignOutRemapNotice()
@@ -755,6 +762,7 @@ async function loadGreetingIdentity(): Promise<void> {
     signedIn.value = response.signedIn
     extensionAccountId.value = response.binding?.accountId?.trim() || null
     extensionIsAnonymous.value = response.isAnonymous === true
+    anonymousCaptchaRetryNeeded.value = response.anonymousCaptchaRetryNeeded === true
     void refreshWebsiteConnectBanner(response.signedIn)
     void refreshWebsiteAccountMismatch(response.signedIn)
     void refreshSignOutRemapNotice()
@@ -780,7 +788,33 @@ async function loadGreetingIdentity(): Promise<void> {
     accountDisplayName.value = ''
     extensionAccountId.value = null
     extensionIsAnonymous.value = false
+    anonymousCaptchaRetryNeeded.value = false
     showWebsiteAccountMismatch.value = false
+  }
+}
+
+/** Side Panel：前景完成 Turnstile 验证（复用 RETRY_ANONYMOUS_CAPTCHA）。 */
+async function completeCloudCheckFromBanner(): Promise<void> {
+  if (cloudCheckBusy.value) {
+    return
+  }
+  cloudCheckBusy.value = true
+  cloudCheckError.value = ''
+  try {
+    const response = await retryAnonymousCaptcha()
+    if (!response.ok) {
+      cloudCheckError.value = t('settings_anonymous_captcha_retry_failed')
+      return
+    }
+    if (response.outcome === 'created' || response.outcome === 'already') {
+      await loadGreetingIdentity()
+      return
+    }
+    cloudCheckError.value = t('settings_anonymous_captcha_retry_failed')
+  } catch {
+    cloudCheckError.value = t('settings_anonymous_captcha_retry_failed')
+  } finally {
+    cloudCheckBusy.value = false
   }
 }
 
@@ -2132,6 +2166,35 @@ onUnmounted(() => {
         </AppButton>
         <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
           {{ websiteConnectError }}
+        </p>
+      </section>
+
+      <section
+        v-if="isBannerRendered('cloud_check')"
+        class="recall-website-connect"
+        role="status"
+        aria-live="polite"
+      >
+        <p class="recall-website-connect-label">{{ t('sidepanel_cloud_check_banner') }}</p>
+        <AppButton
+          type="button"
+          variant="text"
+          class="recall-website-connect-cta"
+          :disabled="cloudCheckBusy"
+          :title="
+            cloudCheckBusy ? t('sidepanel_cloud_check_cta_busy') : t('sidepanel_cloud_check_cta')
+          "
+          :aria-label="
+            cloudCheckBusy ? t('sidepanel_cloud_check_cta_busy') : t('sidepanel_cloud_check_cta')
+          "
+          @click="completeCloudCheckFromBanner"
+        >
+          {{
+            cloudCheckBusy ? t('sidepanel_cloud_check_cta_busy') : t('sidepanel_cloud_check_cta')
+          }}
+        </AppButton>
+        <p v-if="cloudCheckError" class="recall-website-connect-error" role="alert">
+          {{ cloudCheckError }}
         </p>
       </section>
 

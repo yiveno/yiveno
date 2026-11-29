@@ -150,6 +150,28 @@ describe('ensureAnonymousDeviceSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetTurnstileTokenProviderForTests()
+    const localStore: Record<string, unknown> = {}
+    vi.stubGlobal('chrome', {
+      runtime: { id: 'ext-anon-test' },
+      storage: {
+        local: {
+          get: vi.fn(async (key: string | string[]) => {
+            const keys = typeof key === 'string' ? [key] : key
+            const out: Record<string, unknown> = {}
+            for (const k of keys) {
+              if (localStore[k] !== undefined) out[k] = localStore[k]
+            }
+            return out
+          }),
+          set: vi.fn(async (items: Record<string, unknown>) => {
+            Object.assign(localStore, items)
+          }),
+          remove: vi.fn(async (key: string | string[]) => {
+            for (const k of Array.isArray(key) ? key : [key]) delete localStore[k]
+          })
+        }
+      }
+    })
     getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
     getPendingAnonymousSessionMock.mockResolvedValue(null)
@@ -187,7 +209,7 @@ describe('ensureAnonymousDeviceSession', () => {
     expect(result).toEqual({ status: 'failed', error: 'captcha_unavailable' })
     expect(setDeviceSessionMock).not.toHaveBeenCalled()
     expect(registerDeviceViaSessionExchangeMock).not.toHaveBeenCalled()
-    expect(isAnonymousCaptchaRetryNeeded()).toBe(true)
+    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
   })
 
   it('exchange 失败时 fail-open、标记重试，并持久化待交换会话', async () => {
@@ -202,7 +224,7 @@ describe('ensureAnonymousDeviceSession', () => {
     })
     expect(result).toEqual({ status: 'failed', error: 'Failed to fetch' })
     expect(setDeviceSessionMock).not.toHaveBeenCalled()
-    expect(isAnonymousCaptchaRetryNeeded()).toBe(true)
+    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
     expect(setPendingAnonymousSessionMock).toHaveBeenCalled()
     const firstWrite = setPendingAnonymousSessionMock.mock.calls[0]?.[0] as {
       accessToken: string
@@ -273,7 +295,7 @@ describe('ensureAnonymousDeviceSession', () => {
       callOrder.push('setDevice')
     })
 
-    markAnonymousCaptchaRetryNeeded()
+    await markAnonymousCaptchaRetryNeeded()
     const result = await ensureAnonymousDeviceSession({
       getTurnstileToken: async () => 'captcha-token',
       onBeforeExchange: () => {
@@ -285,7 +307,7 @@ describe('ensureAnonymousDeviceSession', () => {
     })
 
     expect(result.status).toBe('created')
-    expect(isAnonymousCaptchaRetryNeeded()).toBe(false)
+    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(false)
     expect(callOrder).toEqual(['signup', 'beforeExchange', 'exchange', 'setDevice', 'afterStored'])
     expect(clearPendingAnonymousSessionMock).toHaveBeenCalled()
     expect(clearAnonExchange401BackoffMock).toHaveBeenCalled()
@@ -295,7 +317,7 @@ describe('ensureAnonymousDeviceSession', () => {
       boundAt: expect.any(String)
     })
     expect(remapOwnerIdMock).toHaveBeenCalledWith(localProfileId, userId)
-    clearAnonymousCaptchaRetryNeeded()
+    await clearAnonymousCaptchaRetryNeeded()
   })
 
   it('过期 → refresh 成功 → 用新 token exchange', async () => {

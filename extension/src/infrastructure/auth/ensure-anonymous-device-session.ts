@@ -264,7 +264,7 @@ async function finishCreatedDeviceSession(
   await setDeviceSession(deviceSession)
   await clearPendingAnonymousSession()
   await clearAnonExchange401Backoff()
-  clearAnonymousCaptchaRetryNeeded()
+  await clearAnonymousCaptchaRetryNeeded()
   deps.onAfterDeviceStored?.()
 
   // 确认未误写旧键
@@ -324,7 +324,7 @@ async function attemptExchange(
   }
 
   await touchPendingExchangeAttempt(pending)
-  markAnonymousCaptchaRetryNeeded()
+  await markAnonymousCaptchaRetryNeeded()
   flowFail('Auth', 'ensure anonymous device session', startedAt, new Error(exchange.error), {
     failOpen: true,
     phase: 'exchange',
@@ -339,7 +339,7 @@ async function runFreshSignup(
 ): Promise<EnsureAnonymousResult> {
   const captcha = await deps.getTurnstileToken()
   if (!captcha) {
-    markAnonymousCaptchaRetryNeeded()
+    await markAnonymousCaptchaRetryNeeded()
     flowOk('Auth', 'ensure anonymous device session', startedAt, {
       outcome: 'fail_open',
       reason: 'captcha_unavailable'
@@ -349,7 +349,7 @@ async function runFreshSignup(
 
   const signup = await signupAnonymousWithGoTrue(captcha)
   if (!signup.ok) {
-    markAnonymousCaptchaRetryNeeded()
+    await markAnonymousCaptchaRetryNeeded()
     flowFail('Auth', 'ensure anonymous device session', startedAt, new Error(signup.error), {
       failOpen: true
     })
@@ -371,7 +371,7 @@ async function runFreshSignup(
   if ('kind' in outcome) {
     // 全新 signup 后仍 401：保留 pending + 熔断；fail-open，禁止同次再 signup
     if (outcome.kind === 'auth_invalid') {
-      markAnonymousCaptchaRetryNeeded()
+      await markAnonymousCaptchaRetryNeeded()
       flowFail(
         'Auth',
         'ensure anonymous device session',
@@ -444,7 +444,7 @@ export async function ensureAnonymousDeviceSession(
         return { status: 'failed', error: outcome.error }
       }
       // auth_invalid（401）：pending 保留 + 熔断已写 → fail-open，禁止同次全新 signup
-      markAnonymousCaptchaRetryNeeded()
+      await markAnonymousCaptchaRetryNeeded()
       flowFail(
         'Auth',
         'ensure anonymous device session',

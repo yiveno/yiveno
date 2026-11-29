@@ -12,10 +12,14 @@ export const zh = {
 
   /** 扩展匿名 signup：/auth/turnstile 最小页（无登录要求） */
   'turnstile.meta.title': '人机验证 · Yiveno',
-  'turnstile.status.loading': '正在准备人机验证…',
-  'turnstile.status.ready': '如需点选验证请完成——完成后可关闭本页。',
-  'turnstile.status.done': '验证完成。可以关闭本页。',
-  'turnstile.status.unavailable': '人机验证暂不可用。可以关闭本页。',
+  'turnstile.status.loading': '正在准备快速验证…',
+  'turnstile.status.ready':
+    'Yiveno 正在做一次快速验证，验证通过后云端功能就能用了。这个标签页会在验证完成后自动关闭。',
+  'turnstile.status.done': '验证完成，可以回到 Yiveno 了。这个标签页正在关闭。',
+  'turnstile.status.timeout':
+    '验证没有完成。可以关掉这个标签页——Yiveno 在本机照常可用，云端功能会等验证通过后再启用。之后可以在 Yiveno 设置里再试一次。',
+  'turnstile.status.unavailable':
+    '验证没能运行。可以关掉这个标签页——Yiveno 在本机照常可用，云端功能会等验证通过后再启用。之后可以在 Yiveno 设置里再试一次。',
 
   'login.title': '登录 Yiveno',
   'login.hint.redirecting': '正在进入你的账户…',

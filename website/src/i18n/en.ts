@@ -11,10 +11,14 @@ export const en = {
 
   /** 扩展匿名 signup：/auth/turnstile 最小页（无登录要求） */
   'turnstile.meta.title': 'Bot check · Yiveno',
-  'turnstile.status.loading': 'Preparing bot check…',
-  'turnstile.status.ready': 'Complete the check if asked — this tab can close after.',
-  'turnstile.status.done': 'Check complete. You can close this tab.',
-  'turnstile.status.unavailable': 'Bot check unavailable. You can close this tab.',
+  'turnstile.status.loading': 'Preparing a quick check…',
+  'turnstile.status.ready':
+    'Yiveno is running a quick check so its cloud features can work. This tab closes on its own when the check finishes.',
+  'turnstile.status.done': 'Done — you can go back to Yiveno. This tab is closing.',
+  'turnstile.status.timeout':
+    "The check didn't finish. You can close this tab — Yiveno keeps working on this device, and cloud features will wait until the check passes. You can try again from Yiveno's settings.",
+  'turnstile.status.unavailable':
+    "The check couldn't run. You can close this tab — Yiveno keeps working on this device, and cloud features will wait until the check passes. You can try again from Yiveno's settings.",
 
   'login.title': 'Sign in to Yiveno',
   'login.hint.redirecting': 'Taking you to your account…',

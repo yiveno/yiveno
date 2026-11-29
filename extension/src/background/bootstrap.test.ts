@@ -10,7 +10,9 @@ const {
   registerContextMenuListenersMock,
   registerOmniboxListenersMock,
   registerCommandListenersMock,
-  registerSelectionToolbarKeepaliveListenerMock
+  registerSelectionToolbarKeepaliveListenerMock,
+  ensureDeviceSessionReadyMock,
+  tabsCreateMock
 } = vi.hoisted(() => ({
   scheduleColdStartPipelineMock: vi.fn(),
   ensureSidePanelOpensOnActionClickMock: vi.fn(async () => undefined),
@@ -25,7 +27,12 @@ const {
   registerContextMenuListenersMock: vi.fn(),
   registerOmniboxListenersMock: vi.fn(),
   registerCommandListenersMock: vi.fn(),
-  registerSelectionToolbarKeepaliveListenerMock: vi.fn()
+  registerSelectionToolbarKeepaliveListenerMock: vi.fn(),
+  ensureDeviceSessionReadyMock: vi.fn(async () => ({
+    device: null,
+    note: 'no_anonymous_passive'
+  })),
+  tabsCreateMock: vi.fn()
 }))
 
 vi.mock('@/application/onboarding/cold-start-pipeline-service', () => ({
@@ -81,6 +88,10 @@ vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
   ensureExtensionUninstallFeedbackUrl: vi.fn(async () => undefined)
 }))
 
+vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
+  ensureDeviceSessionReady: ensureDeviceSessionReadyMock
+}))
+
 import {
   ensureBackgroundBootstrapped,
   resetBackgroundBootstrapForTests
@@ -90,6 +101,14 @@ describe('ensureBackgroundBootstrapped', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetBackgroundBootstrapForTests()
+    vi.stubGlobal('chrome', {
+      tabs: { create: tabsCreateMock },
+      runtime: { id: 'ext-bootstrap-test' },
+      storage: {
+        local: { get: vi.fn(async () => ({})), set: vi.fn(), remove: vi.fn() }
+      },
+      i18n: { getUILanguage: () => 'en', getMessage: () => '' }
+    })
   })
 
   it('并发调用只 bootstrap 一次', async () => {
@@ -107,6 +126,12 @@ describe('ensureBackgroundBootstrapped', () => {
   it('启动时调度冷启动 pipeline', async () => {
     await ensureBackgroundBootstrapped()
     expect(scheduleColdStartPipelineMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('无会话时 bootstrap 完成且 passive ensure，不打开 Turnstile 页', async () => {
+    await ensureBackgroundBootstrapped()
+    expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+    expect(tabsCreateMock).not.toHaveBeenCalled()
   })
 
   it('bootstrap 失败后清空 promise，下次调用可重试', async () => {

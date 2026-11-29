@@ -47,6 +47,25 @@ export const AnonExchange401BackoffSchema = z.object({
 
 export type AnonExchange401Backoff = z.infer<typeof AnonExchange401BackoffSchema>
 
+/**
+ * 匿名 Turnstile 失败态（跨 SW 重启）。
+ * 仅记时间与次数；禁止写入 captcha token。
+ */
+export const ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY = 'yiveno:anonymous_captcha_state' as const
+
+/** 后台自动开 Turnstile 页的冷却窗口（24 小时）。 */
+export const ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS = 24 * 60 * 60 * 1000
+
+/** 匿名 captcha 失败态持久化形状。 */
+export const AnonymousCaptchaStateSchema = z.object({
+  /** 最近一次失败时间（ISO） */
+  lastFailedAt: z.string().datetime(),
+  /** 累计失败次数（本机；成功清零） */
+  count: z.number().int().positive()
+})
+
+export type AnonymousCaptchaState = z.infer<typeof AnonymousCaptchaStateSchema>
+
 /** access 过期判定的时钟偏差余量。 */
 export const PENDING_ANON_ACCESS_CLOCK_SKEW_MS = 60_000
 
