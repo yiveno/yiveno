@@ -4,7 +4,6 @@
  */
 
 import {
-  focusOrOpenGettingStartedTab,
   focusOrOpenLibraryTab,
   focusOrOpenReviewTab,
   focusOrOpenSettingsTab
@@ -29,13 +28,6 @@ export async function openExtensionLibraryPage(): Promise<void> {
   if (!ok) {
     throw new Error('OPEN_LIBRARY_FAILED')
   }
-}
-
-/**
- * 打开或聚焦 Getting Started 页（与安装引导同路径）。
- */
-export async function openGettingStartedPage(): Promise<void> {
-  await focusOrOpenGettingStartedTab()
 }
 
 /**
