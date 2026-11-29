@@ -121,16 +121,18 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).not.toMatch(FORBIDDEN)
   })
 
-  it('首存引导：正文不含 Getting Started / demo / Skip / Open Getting Started', () => {
-    const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
-      firstSaveGuidance: true
+  it('首存引导（GS 关）：问候作标题 + 直接开始正文；无 familiar / Close it', () => {
+    const greeting = "Hi Alex, how's your day going?"
+    const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
+      firstSaveGuidance: true,
+      greeting
     })
-    expect(copy?.title).toBe('Save a line first')
-    expect(copy?.body).toMatch(/highlight/i)
-    expect(copy?.body).not.toMatch(/Getting Started/i)
-    expect(copy?.body).not.toMatch(/demo/i)
-    expect(copy?.body).not.toMatch(/Skip for now/i)
-    expect(copy?.body).not.toMatch(/Open Getting Started/i)
+    expect(copy?.title).toBe(greeting)
+    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body'))
+    expect(copy?.body).toMatch(/start right here|Save a line|Help/i)
+    expect(copy?.body).not.toMatch(/familiar|already know|已熟悉/i)
+    expect(copy?.body).not.toMatch(/Close it|关掉它/i)
+    expect(copy?.body).not.toMatch(/\bSearch\b/)
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(
       shouldShowRecallEmptyImportCta({
@@ -148,27 +150,41 @@ describe('recall-shell-empty-copy', () => {
     ).toBe(false)
   })
 
-  it('首存引导 + GS 同屏：返回安静态落点文案（非关 GS 指示）', async () => {
-    const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
-      firstSaveGuidance: true,
-      gettingStartedOpen: true
+  it('首存引导缺 greeting：回退既有 title key', () => {
+    const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
+      firstSaveGuidance: true
     })
-    expect(copy?.title).toBe(testTranslateEn('popup_getting_started_quiet_title'))
+    expect(copy?.title).toBe(testTranslateEn('popup_first_save_title'))
+  })
+
+  it('首存引导 + GS 同屏：问候作标题 + 先看介绍正文；无关 GS / 已熟悉', async () => {
+    const greeting = 'Good evening'
+    const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
+      firstSaveGuidance: true,
+      gettingStartedOpen: true,
+      greeting
+    })
+    expect(copy?.title).toBe(greeting)
     expect(copy?.body).toBe(testTranslateEn('popup_getting_started_quiet_body'))
-    expect(copy?.body).not.toMatch(/Close it|stay quiet|关掉它|开始使用页开着/i)
+    expect(copy?.body).toMatch(/Getting Started|nothing here yet/i)
+    expect(copy?.body).not.toMatch(/Close it|stay quiet|关掉它|开始使用页开着|familiar|已熟悉/i)
     expect(copy?.body).not.toMatch(/\bSearch\b/)
     expect(copy?.body).not.toMatch(FORBIDDEN)
 
     const zh = (await import('../../../public/_locales/zh_CN/messages.json')).default as {
-      popup_getting_started_quiet_title: { message: string }
       popup_getting_started_quiet_body: { message: string }
+      popup_first_save_body: { message: string }
     }
-    expect(zh.popup_getting_started_quiet_title.message).toBe('保存后会出现在这里')
     expect(zh.popup_getting_started_quiet_body.message).toBe(
-      '在开始使用页导入书签，或先存一句演示。之后，你可以在这里用自己的话找到它们。'
+      '这里还没有任何数据。先看看开始使用页的介绍吧，导入书签或存一句演示都可以。'
     )
-    expect(zh.popup_getting_started_quiet_body.message).not.toMatch(/关掉它|开始使用页开着|搜索/)
-    expect(zh.popup_getting_started_quiet_title.message).not.toMatch(/搜索/)
+    expect(zh.popup_first_save_body.message).toBe(
+      '好，我们直接开始。先保存一行试试。有不懂的，可以查看帮助。'
+    )
+    expect(zh.popup_getting_started_quiet_body.message).not.toMatch(
+      /关掉它|开始使用页开着|搜索|已熟悉/
+    )
+    expect(zh.popup_first_save_body.message).not.toMatch(/搜索|已熟悉/)
   })
 
   it('首存引导 + importing：用 importing 正文', () => {
@@ -177,6 +193,24 @@ describe('recall-shell-empty-copy', () => {
       bookmarkFuel: 'importing'
     })
     expect(copy?.body).toMatch(/importing/i)
+  })
+
+  it('首次有数据鼓励：ready + firstDataEncouragement 返回鼓励文案', () => {
+    const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
+      firstDataEncouragement: true
+    })
+    expect(copy?.title).toBe(testTranslateEn('popup_first_data_title'))
+    expect(copy?.body).toBe(testTranslateEn('popup_first_data_body'))
+    expect(copy?.body).not.toMatch(/familiar|已熟悉|Close it|关掉它|\bSearch\b/)
+    expect(copy?.body).not.toMatch(FORBIDDEN)
+  })
+
+  it('首次有数据鼓励：非 ready 不抢空库文案', () => {
+    const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
+      firstDataEncouragement: true,
+      bookmarkFuel: 'ingest_off'
+    })
+    expect(copy?.title).toBe(testTranslateEn('popup_empty_no_memory_title'))
   })
 
   it('empty library no_match · ingest_off: 诚实空库 + 双路径 + 导入深链', () => {

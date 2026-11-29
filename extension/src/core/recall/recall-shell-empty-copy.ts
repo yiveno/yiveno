@@ -166,23 +166,38 @@ export function getRecallShellIdleEmptyCopy(
     gettingStartedOpen?: boolean
     /** 空库燃料分流；缺省按未开灌库（双路径引导）。 */
     bookmarkFuel?: RecallShellBookmarkFuel
+    /**
+     * 朋友式欢迎问候（有名/时段）；首存引导标题优先用它，缺失时回退既有 title key。
+     */
+    greeting?: string
+    /** 首次有数据鼓励：只出现一次，标题/正文走 popup_first_data_*。 */
+    firstDataEncouragement?: boolean
   } = {}
 ): RecallShellEmptyCopy | null {
   const bookmarkFuel = options.bookmarkFuel ?? 'ingest_off'
+  const greetingTitle = options.greeting?.trim() || undefined
 
   if (options.firstSaveGuidance) {
     if (options.gettingStartedOpen) {
       return {
-        title: translate('popup_getting_started_quiet_title'),
+        title: greetingTitle ?? translate('popup_getting_started_quiet_title'),
         body: translate('popup_getting_started_quiet_body')
       }
     }
     return {
-      title: translate('popup_first_save_title'),
+      title: greetingTitle ?? translate('popup_first_save_title'),
       body:
         bookmarkFuel === 'importing'
           ? translate('popup_first_save_body_importing')
           : translate('popup_first_save_body')
+    }
+  }
+
+  // 首次有数据鼓励：库已 ready、首存已退，覆盖默认「无空态块」
+  if (options.firstDataEncouragement && library === 'ready') {
+    return {
+      title: translate('popup_first_data_title'),
+      body: translate('popup_first_data_body')
     }
   }
 

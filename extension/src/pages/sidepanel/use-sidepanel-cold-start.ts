@@ -77,8 +77,10 @@ import {
 import {
   consumeRecallPrefill,
   EXCERPT_CAPTURE_COUNT_LOCAL_KEY,
+  markFirstDataEncouragementShown,
   parseRecallPrefillStorageValue,
   readExcerptCaptureCount,
+  readFirstDataEncouragementShown,
   RECALL_PREFILL_SESSION_KEY
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { MEMORY_LIBRARY_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-library-revision-storage'
@@ -171,6 +173,10 @@ export type UseSidepanelColdStartResult = {
   idleEmptyCopy: ComputedRef<ReturnType<typeof getRecallShellIdleEmptyCopy>>
   showEmptyImportCta: ComputedRef<boolean>
   showEmptyBookmarkSettingsCta: ComputedRef<boolean>
+  /** 首存引导且 GS 未开：展示「查看帮助」按钮。 */
+  showFirstSaveHelpCta: ComputedRef<boolean>
+  /** 首次有数据鼓励是否正在展示。 */
+  showFirstDataEncouragement: Ref<boolean>
   idleGreeting: ComputedRef<string>
   tryFlushPendingGsPrefillRecall: () => void
   applyRecallPrefillClue: (prefill: string, options?: { autoSubmit?: boolean }) => void
@@ -185,6 +191,10 @@ export type UseSidepanelColdStartResult = {
   loadFirstSaveState: () => Promise<void>
   refreshGettingStartedTabOpen: () => Promise<void>
   handleOpenBookmarkIngestSettings: () => void
+  /** 首存帮助：打开 Settings 帮助与法律区。 */
+  handleOpenHelpSettings: () => void
+  /** 用户提交线索时收起首次有数据鼓励。 */
+  dismissFirstDataEncouragement: () => void
   /** miss 降级段：打开 Settings AI 分区。 */
   handleOpenAiSettings: () => void
   /** miss 降级段：打开 Settings 账户与同步分区。 */
@@ -249,6 +259,8 @@ export function useSidepanelColdStart(
   const excerptCaptureCount = ref(0)
   /** 同窗 GS 开着时首存引导让位安静文案。 */
   const gettingStartedTabOpen = ref(false)
+  /** 首次有数据鼓励（首存退场后展示一次）。 */
+  const showFirstDataEncouragement = ref(false)
 
   /** 导入状态轮询：setTimeout 链；generation 使 stop 后旧响应失效。 */
   let importPollTimer: ReturnType<typeof setTimeout> | null = null
@@ -625,11 +637,20 @@ export function useSidepanelColdStart(
     })
   )
 
+  /** 空线程时占位问候：按时段，有名则带名。 */
+  const idleGreeting = computed(() =>
+    getTimeOfDayGreeting(t, {
+      ...(accountDisplayName.value ? { displayName: accountDisplayName.value } : {})
+    })
+  )
+
   const idleEmptyCopy = computed(() =>
     getRecallShellIdleEmptyCopy(libraryState.value, t, {
       firstSaveGuidance: firstSaveGuidanceMode.value,
       gettingStartedOpen: gettingStartedTabOpen.value,
-      bookmarkFuel: bookmarkFuel.value
+      bookmarkFuel: bookmarkFuel.value,
+      greeting: idleGreeting.value,
+      firstDataEncouragement: showFirstDataEncouragement.value
     })
   )
 
@@ -651,12 +672,39 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 空线程时占位问候：按时段，有名则带名。 */
-  const idleGreeting = computed(() =>
-    getTimeOfDayGreeting(t, {
-      ...(accountDisplayName.value ? { displayName: accountDisplayName.value } : {})
-    })
+  /** 首存引导且 GS 未同窗打开：展示「查看帮助」。 */
+  const showFirstSaveHelpCta = computed(
+    () => firstSaveGuidanceMode.value && !gettingStartedTabOpen.value
   )
+
+  /**
+   * 首存引导 true→false 且库存已有种子时，若鼓励未展示过则亮一次并立即 mark。
+   */
+  watch(firstSaveGuidanceMode, (now, was) => {
+    if (was !== true || now !== false) {
+      return
+    }
+    const hasSeed = excerptCaptureCount.value > 0 || firstSaveBookmarkCount.value > 0
+    if (!hasSeed) {
+      return
+    }
+    void (async () => {
+      try {
+        if (await readFirstDataEncouragementShown()) {
+          return
+        }
+        showFirstDataEncouragement.value = true
+        await markFirstDataEncouragementShown()
+      } catch {
+        // 忽略：鼓励失败不阻塞主路径
+      }
+    })()
+  })
+
+  /** 用户提交线索后收起鼓励（本会话）；storage 已 mark，刷新也不会再出。 */
+  function dismissFirstDataEncouragement(): void {
+    showFirstDataEncouragement.value = false
+  }
 
   async function loadFirstSaveState(): Promise<void> {
     try {
@@ -684,6 +732,11 @@ export function useSidepanelColdStart(
   /** 偏好空态「导入浏览记录」→ Settings 保存分区行为导入。 */
   function handleOpenBehaviorImportSettings(): void {
     void focusOrOpenSettingsTab({ hash: SETTINGS_HASH_BEHAVIOR_IMPORT })
+  }
+
+  /** 首存「查看帮助」→ Settings 帮助与法律区。 */
+  function handleOpenHelpSettings(): void {
+    void focusOrOpenSettingsTab({ section: 'help_legal' })
   }
 
   function handleOpenAiSettings(): void {
@@ -1059,6 +1112,8 @@ export function useSidepanelColdStart(
     idleEmptyCopy,
     showEmptyImportCta,
     showEmptyBookmarkSettingsCta,
+    showFirstSaveHelpCta,
+    showFirstDataEncouragement,
     idleGreeting,
     tryFlushPendingGsPrefillRecall,
     applyRecallPrefillClue,
@@ -1067,6 +1122,8 @@ export function useSidepanelColdStart(
     loadFirstSaveState,
     refreshGettingStartedTabOpen,
     handleOpenBookmarkIngestSettings,
+    handleOpenHelpSettings,
+    dismissFirstDataEncouragement,
     handleOpenBehaviorImportSettings,
     handleOpenAiSettings,
     handleOpenAccountSettings,

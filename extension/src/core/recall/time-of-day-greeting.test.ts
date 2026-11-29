@@ -23,13 +23,19 @@ describe('getTimeOfDayGreeting', () => {
     )
   })
 
-  it('有展示名时带入问候', () => {
+  it('有展示名时带入问候（全时段统一朋友式）', () => {
     expect(
       getTimeOfDayGreeting(testTranslateEn, {
         displayName: 'Alex',
         now: new Date(2026, 0, 1, 19, 0)
       })
-    ).toBe('Good evening, Alex')
+    ).toBe("Hi Alex, how's your day going?")
+    expect(
+      getTimeOfDayGreeting(testTranslateEn, {
+        displayName: 'Alex',
+        now: new Date(2026, 0, 1, 8, 0)
+      })
+    ).toBe("Hi Alex, how's your day going?")
   })
 
   it('空白展示名视为无名', () => {

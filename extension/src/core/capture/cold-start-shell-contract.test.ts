@@ -94,8 +94,8 @@ describe('cold-start-shell-contract §5.8', () => {
       firstSaveGuidance: showFirstSave
     })
     expect(copy?.title).toBe('Save a line first')
-    expect(copy?.body).toMatch(/highlight/i)
-    expect(copy?.body).not.toMatch(/Getting Started|demo|Skip for now/i)
+    expect(copy?.body).toMatch(/start right here|Save a line|Help/i)
+    expect(copy?.body).not.toMatch(/Skip for now|familiar|已熟悉/i)
   })
 
   it('must：install 才打开 Getting Started，update 不自动打开', () => {

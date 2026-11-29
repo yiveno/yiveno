@@ -53,11 +53,18 @@ vi.mock('@/infrastructure/storage/cold-start-post-release-banner-storage', () =>
   writeColdStartPostReleaseBannerDismissedReadyAt: vi.fn(async () => undefined)
 }))
 
+const readFirstDataEncouragementShownMock = vi.hoisted(() => vi.fn(async () => false))
+const markFirstDataEncouragementShownMock = vi.hoisted(() => vi.fn(async () => undefined))
+
 vi.mock('@/infrastructure/storage/first-recall-onboarding-storage', () => ({
   consumeRecallPrefill: vi.fn(async () => null),
   EXCERPT_CAPTURE_COUNT_LOCAL_KEY: 'excerpt_capture_count',
   parseRecallPrefillStorageValue: vi.fn(),
   readExcerptCaptureCount: vi.fn(async () => 0),
+  readFirstDataEncouragementShown: (...args: unknown[]) =>
+    readFirstDataEncouragementShownMock(...args),
+  markFirstDataEncouragementShown: (...args: unknown[]) =>
+    markFirstDataEncouragementShownMock(...args),
   RECALL_PREFILL_SESSION_KEY: 'recall_prefill'
 }))
 
@@ -159,6 +166,10 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     fetchBookmarkSyncStalenessMock.mockReset()
     fetchChromeBookmarkImportStatusMock.mockReset()
     fetchColdStartStatusMock.mockReset()
+    readFirstDataEncouragementShownMock.mockReset()
+    markFirstDataEncouragementShownMock.mockReset()
+    readFirstDataEncouragementShownMock.mockResolvedValue(false)
+    markFirstDataEncouragementShownMock.mockResolvedValue(undefined)
 
     listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 1 })
     fetchBookmarkSyncStalenessMock.mockResolvedValue({ ok: true, unsyncedCount: 0 })
@@ -376,6 +387,70 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     expect(harness.api.importState.value?.importedCount).toBe(42)
     expect(harness.api.firstSaveGuidanceMode.value).toBe(false)
     expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('首存 true→false 且有库存：鼓励只触发一次并 mark', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+    })
+    listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({
+      ok: true,
+      state: completedImport({ importedCount: 0, totalCount: 0 })
+    })
+
+    harness = mountColdStart()
+    harness.api.importState.value = completedImport({ importedCount: 0, totalCount: 0 })
+    harness.api.libraryState.value = 'empty'
+    harness.api.bookmarkCount.value = 0
+    expect(harness.api.firstSaveGuidanceMode.value).toBe(true)
+    expect(harness.api.showFirstDataEncouragement.value).toBe(false)
+
+    // 模拟导入完成：库存有种子 → 首存退场
+    harness.api.importState.value = completedImport({ importedCount: 12 })
+    harness.api.libraryState.value = 'ready'
+    harness.api.bookmarkCount.value = 12
+    await flushMicrotasks(12)
+
+    expect(harness.api.firstSaveGuidanceMode.value).toBe(false)
+    expect(harness.api.showFirstDataEncouragement.value).toBe(true)
+    expect(markFirstDataEncouragementShownMock).toHaveBeenCalledTimes(1)
+    expect(harness.api.idleEmptyCopy.value?.title).toBe('popup_first_data_title')
+    expect(harness.api.idleEmptyCopy.value?.body).toBe('popup_first_data_body')
+    expect(harness.api.idleEmptyCopy.value?.body).not.toMatch(/familiar|已熟悉|Close it|关掉它/i)
+
+    // 同会话再切一次不会二次 mark（已展示中）
+    harness.api.dismissFirstDataEncouragement()
+    expect(harness.api.showFirstDataEncouragement.value).toBe(false)
+  })
+
+  it('首存 true→false 但鼓励已展示过：不再触发', async () => {
+    readFirstDataEncouragementShownMock.mockResolvedValue(true)
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+    })
+    listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({
+      ok: true,
+      state: completedImport({ importedCount: 0, totalCount: 0 })
+    })
+
+    harness = mountColdStart()
+    harness.api.importState.value = completedImport({ importedCount: 0, totalCount: 0 })
+    harness.api.libraryState.value = 'empty'
+    harness.api.bookmarkCount.value = 0
+    expect(harness.api.firstSaveGuidanceMode.value).toBe(true)
+
+    harness.api.importState.value = completedImport({ importedCount: 8 })
+    harness.api.libraryState.value = 'ready'
+    harness.api.bookmarkCount.value = 8
+    await flushMicrotasks(12)
+
+    expect(harness.api.firstSaveGuidanceMode.value).toBe(false)
+    expect(harness.api.showFirstDataEncouragement.value).toBe(false)
+    expect(markFirstDataEncouragementShownMock).not.toHaveBeenCalled()
   })
 
   it('已开 Panel：USER_SETTINGS_STORAGE_KEY 变更会刷新 ingest 并启动导入状态读取', async () => {

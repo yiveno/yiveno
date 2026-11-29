@@ -220,9 +220,11 @@ const {
   signedIn,
   aiFeaturesEnabled,
   unsyncedBookmarkCount,
+  firstSaveGuidanceMode,
   idleEmptyCopy,
   showEmptyImportCta,
   showEmptyBookmarkSettingsCta,
+  showFirstSaveHelpCta,
   idleGreeting,
   applyRecallPrefillClue,
   handleRecallPrefillStorageChanged,
@@ -230,6 +232,8 @@ const {
   loadFirstSaveState,
   refreshGettingStartedTabOpen,
   handleOpenBookmarkIngestSettings,
+  handleOpenHelpSettings,
+  dismissFirstDataEncouragement,
   handleOpenBehaviorImportSettings,
   handleOpenAiSettings,
   handleOpenAccountSettings,
@@ -1526,6 +1530,8 @@ async function handleSendTurn(
   if (!trimmed) {
     return
   }
+  // 提交线索时收起首次有数据鼓励（只出现一次；storage 已 mark）
+  dismissFirstDataEncouragement()
   // 出口条开着时先按 skip 结算并重置会话，再继续本轮发送（线索不丢）
   if (showOutcomeExitStrip.value) {
     await completeNewFindSession('exit_skip')
@@ -2252,7 +2258,10 @@ onUnmounted(() => {
         @scroll="recallShellScrollListener"
       >
         <section v-if="conversationTurns.length === 0" class="recall-empty" aria-live="polite">
-          <div v-if="libraryState === 'ready'" class="recall-greeting-slot">
+          <div
+            v-if="libraryState === 'ready' && !firstSaveGuidanceMode"
+            class="recall-greeting-slot"
+          >
             <p class="recall-greeting">{{ idleGreeting }}</p>
           </div>
           <div class="recall-empty-main">
@@ -2300,7 +2309,12 @@ onUnmounted(() => {
               </template>
               <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
             </p>
-            <div v-if="showEmptyImportCta" class="recall-empty-actions">
+            <div v-if="showFirstSaveHelpCta" class="recall-empty-actions">
+              <AppButton type="button" variant="tonal" @click="handleOpenHelpSettings">
+                {{ t('popup_first_save_help') }}
+              </AppButton>
+            </div>
+            <div v-else-if="showEmptyImportCta" class="recall-empty-actions">
               <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
                 {{ t('popup_empty_import_bookmarks') }}
               </AppButton>

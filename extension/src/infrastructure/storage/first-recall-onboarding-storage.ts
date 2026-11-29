@@ -12,6 +12,8 @@ const LEGACY_POPUP_RECALL_PREFILL_SESSION_KEY = 'yiveno.popupRecallPrefill'
 
 export const EXCERPT_CAPTURE_COUNT_LOCAL_KEY = 'yiveno.excerptCaptureCount'
 export const FIRST_RECALL_OPEN_DONE_LOCAL_KEY = 'yiveno.firstRecallOpenDone'
+/** 首次有数据鼓励是否已展示（只出现一次）。 */
+export const FIRST_DATA_ENCOURAGEMENT_SHOWN_LOCAL_KEY = 'yiveno.firstDataEncouragementShown'
 
 /**
  * 预填载荷。
@@ -137,4 +139,15 @@ export async function readFirstRecallOpenDone(): Promise<boolean> {
 export async function markFirstRecallOpenDone(): Promise<void> {
   await chrome.storage.local.set({ [FIRST_RECALL_OPEN_DONE_LOCAL_KEY]: true })
   await markInstallOnboardingDone()
+}
+
+/** 首次有数据鼓励是否已展示过。 */
+export async function readFirstDataEncouragementShown(): Promise<boolean> {
+  const result = await chrome.storage.local.get(FIRST_DATA_ENCOURAGEMENT_SHOWN_LOCAL_KEY)
+  return result[FIRST_DATA_ENCOURAGEMENT_SHOWN_LOCAL_KEY] === true
+}
+
+/** 标记首次有数据鼓励已展示（刷新面板后不再出现）。 */
+export async function markFirstDataEncouragementShown(): Promise<void> {
+  await chrome.storage.local.set({ [FIRST_DATA_ENCOURAGEMENT_SHOWN_LOCAL_KEY]: true })
 }
