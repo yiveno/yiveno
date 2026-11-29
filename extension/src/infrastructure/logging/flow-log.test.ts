@@ -26,4 +26,19 @@ describe('formatFlowError', () => {
       message: 'plain'
     })
   })
+
+  it('透传 Error 上的 failureKind 与 url', () => {
+    const error = Object.assign(new Error('hosted_quota_fetch_failed'), {
+      failureKind: 'network',
+      url: 'http://localhost:8787/api/ai/hosted/quota',
+      detail: '网络不可达：http://localhost:8787/api/ai/hosted/quota'
+    })
+    expect(formatFlowError(error)).toEqual({
+      name: 'Error',
+      message: 'hosted_quota_fetch_failed',
+      detail: '网络不可达：http://localhost:8787/api/ai/hosted/quota',
+      failureKind: 'network',
+      url: 'http://localhost:8787/api/ai/hosted/quota'
+    })
+  })
 })

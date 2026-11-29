@@ -6,14 +6,20 @@ const {
   ensureChromeBookmarksImportedMock,
   refreshClueLlmCompleterFromDevConfigMock,
   syncChromeBookmarkSyncListenersWithSyncSettingMock,
-  ensureLinkStatusSweepAlarmMock
+  ensureLinkStatusSweepAlarmMock,
+  fetchHostedQuotaMock,
+  getWorkerApiAccessTokenMock,
+  readBrowserOnlineMock
 } = vi.hoisted(() => ({
   getUserSettingsMock: vi.fn(),
   updateUserSettingsMock: vi.fn(),
   ensureChromeBookmarksImportedMock: vi.fn(async () => undefined),
   refreshClueLlmCompleterFromDevConfigMock: vi.fn(async () => undefined),
   syncChromeBookmarkSyncListenersWithSyncSettingMock: vi.fn(async () => undefined),
-  ensureLinkStatusSweepAlarmMock: vi.fn(async () => undefined)
+  ensureLinkStatusSweepAlarmMock: vi.fn(async () => undefined),
+  fetchHostedQuotaMock: vi.fn(),
+  getWorkerApiAccessTokenMock: vi.fn(),
+  readBrowserOnlineMock: vi.fn(() => true)
 }))
 
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
@@ -37,7 +43,20 @@ vi.mock('@/infrastructure/sync/link-status-sweep-alarm', () => ({
   ensureLinkStatusSweepAlarm: ensureLinkStatusSweepAlarmMock
 }))
 
+vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
+  fetchHostedQuota: fetchHostedQuotaMock
+}))
+
+vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
+  getWorkerApiAccessToken: getWorkerApiAccessTokenMock
+}))
+
+vi.mock('@/infrastructure/browser/browser-online', () => ({
+  readBrowserOnline: readBrowserOnlineMock
+}))
+
 import {
+  handleGetAiHostedQuota,
   handleGetUserSettings,
   handleUpdateUserSettings
 } from '@/background/handlers/settings-handler'
@@ -57,10 +76,23 @@ const fullSettings = {
   voiceRecallOpenEnabled: true
 }
 
+const hostedQuotaSnapshot = {
+  model: 'm',
+  tier: 'free' as const,
+  used: 1,
+  limit: 60,
+  remaining: 59,
+  dailyUsed: 1,
+  dailyLimit: 20,
+  dailyRemaining: 19,
+  monthKey: '2026-11'
+}
+
 describe('settings-handler', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getUserSettingsMock.mockResolvedValue(fullSettings)
+    readBrowserOnlineMock.mockReturnValue(true)
   })
 
   it('handleGetUserSettings 返回当前设置', async () => {
@@ -153,5 +185,46 @@ describe('settings-handler', () => {
     })
     expect(refreshClueLlmCompleterFromDevConfigMock).not.toHaveBeenCalled()
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
+  })
+
+  describe('handleGetAiHostedQuota', () => {
+    it('无 token → AI_HOSTED_QUOTA_AUTH_REQUIRED', async () => {
+      getWorkerApiAccessTokenMock.mockResolvedValue(null)
+      const response = await handleGetAiHostedQuota()
+      expect(response).toEqual({ ok: false, errorCode: 'AI_HOSTED_QUOTA_AUTH_REQUIRED' })
+      expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
+    })
+
+    it('成功 → ok 与 quota', async () => {
+      getWorkerApiAccessTokenMock.mockResolvedValue('tok')
+      fetchHostedQuotaMock.mockResolvedValue(hostedQuotaSnapshot)
+      const response = await handleGetAiHostedQuota()
+      expect(response).toEqual({ ok: true, quota: hostedQuotaSnapshot })
+      expect(fetchHostedQuotaMock).toHaveBeenCalledWith('tok')
+    })
+
+    it('client 拒绝且在线 → AI_HOSTED_QUOTA_FAILED', async () => {
+      getWorkerApiAccessTokenMock.mockResolvedValue('tok')
+      readBrowserOnlineMock.mockReturnValue(true)
+      fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
+      const response = await handleGetAiHostedQuota()
+      expect(response).toEqual({
+        ok: false,
+        errorCode: 'AI_HOSTED_QUOTA_FAILED',
+        error: 'network_error'
+      })
+    })
+
+    it('client 拒绝且离线 → AI_HOSTED_QUOTA_OFFLINE', async () => {
+      getWorkerApiAccessTokenMock.mockResolvedValue('tok')
+      readBrowserOnlineMock.mockReturnValue(false)
+      fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
+      const response = await handleGetAiHostedQuota()
+      expect(response).toEqual({
+        ok: false,
+        errorCode: 'AI_HOSTED_QUOTA_OFFLINE',
+        error: 'network_error'
+      })
+    })
   })
 })

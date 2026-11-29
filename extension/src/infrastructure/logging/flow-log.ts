@@ -53,6 +53,8 @@ export function formatFlowError(error: unknown): Record<string, unknown> | strin
       status?: unknown
       code?: unknown
       requestId?: unknown
+      failureKind?: unknown
+      url?: unknown
     }
     return {
       name: error.name,
@@ -66,7 +68,11 @@ export function formatFlowError(error: unknown): Record<string, unknown> | strin
         : {}),
       ...(typeof record.requestId === 'string' && record.requestId.trim()
         ? { requestId: record.requestId.trim() }
-        : {})
+        : {}),
+      ...(typeof record.failureKind === 'string' && record.failureKind.trim()
+        ? { failureKind: record.failureKind.trim() }
+        : {}),
+      ...(typeof record.url === 'string' && record.url.trim() ? { url: record.url.trim() } : {})
     }
   }
   if (typeof error === 'string') {
@@ -80,7 +86,11 @@ export function formatFlowError(error: unknown): Record<string, unknown> | strin
       ...(typeof record.detail === 'string' ? { detail: record.detail } : {}),
       ...(typeof record.code === 'string' ? { code: record.code } : {}),
       ...(typeof record.status === 'number' ? { status: record.status } : {}),
-      ...(typeof record.requestId === 'string' ? { requestId: record.requestId } : {})
+      ...(typeof record.requestId === 'string' ? { requestId: record.requestId } : {}),
+      ...(typeof record.failureKind === 'string' && record.failureKind.trim()
+        ? { failureKind: record.failureKind.trim() }
+        : {}),
+      ...(typeof record.url === 'string' && record.url.trim() ? { url: record.url.trim() } : {})
     }
   }
   return String(error)

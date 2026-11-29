@@ -167,7 +167,7 @@ export async function handleGetAiHostedQuota(): Promise<GetAiHostedQuotaResponse
     })
     return { ok: true, quota }
   } catch (error) {
-    flowFail('Settings', '读取托管配额', startedAt, error)
+    // client 已记录分类失败（含 url / failureKind），此处不重复记行
     const debug = toErrorPayload(error)
     const errorCode = readBrowserOnline() ? 'AI_HOSTED_QUOTA_FAILED' : 'AI_HOSTED_QUOTA_OFFLINE'
     return {
