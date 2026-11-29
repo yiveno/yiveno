@@ -109,14 +109,11 @@ let savedRegionThumbEl: HTMLImageElement | null = null
 let savedUndoButton: HTMLButtonElement | null = null
 let savedHintEl: HTMLElement | null = null
 let savedRecallButton: HTMLButtonElement | null = null
-/** 框选保存前确认层（缩略图 + 可编辑正文）。 */
+/** 框选确认编辑区（工具条下方：缩略图 + 可编辑正文；与划词同线）。 */
 let regionConfirmPanel: HTMLElement | null = null
-let regionConfirmTitleEl: HTMLElement | null = null
 let regionConfirmThumbEl: HTMLImageElement | null = null
 let regionConfirmInput: HTMLTextAreaElement | null = null
 let regionConfirmEmptyEl: HTMLElement | null = null
-let regionConfirmSaveButton: HTMLButtonElement | null = null
-let regionConfirmCancelButton: HTMLButtonElement | null = null
 let saveButton: HTMLButtonElement | null = null
 /** 划选「用这段来找」：选区当 clue 预填 composer，不要求先存。 */
 let findButton: HTMLButtonElement | null = null
@@ -140,6 +137,10 @@ let regionCaptureInFlight = false
 let regionConfirmResolve: ((value: NormalizedTextExcerptSelection | null) => void) | null = null
 /** 框选确认层打开时持有的提取上下文（保存时原样带入） */
 let regionConfirmExtracted: RegionCaptureExtracted | null = null
+/** 框选确认后附注（附注面板保存时写入，供随后 persistExcerptCapture 读取） */
+let regionConfirmNote: string | undefined = undefined
+/** 框选确认层锚点（附注取消后回到确认态时重定位） */
+let regionConfirmAnchor: { top: number; left: number; width: number; height: number } | null = null
 /** 鼠标按下中（拖拽选词过程中 selectionchange 不评估展示） */
 let mouseDown = false
 /** 最近一次选区类按键时间（键盘唤出守卫） */
@@ -544,22 +545,15 @@ function ensureToolbarHost(): void {
     savedRecallButton
   )
 
+  // 框选确认编辑区：与 note-panel 同级，挂在划词工具条下方（无自带保存/取消）
   regionConfirmPanel = document.createElement('div')
   regionConfirmPanel.className = 'region-confirm'
-  regionConfirmTitleEl = document.createElement('p')
-  regionConfirmTitleEl.className = 'region-confirm-title'
-  regionConfirmTitleEl.textContent =
-    safeT('region_capture_confirm_title') ?? 'Review the text to save'
   regionConfirmThumbEl = document.createElement('img')
   regionConfirmThumbEl.className = 'region-confirm-thumb is-hidden'
   regionConfirmThumbEl.alt = ''
   regionConfirmInput = document.createElement('textarea')
   regionConfirmInput.className = 'region-confirm-input'
   regionConfirmInput.rows = 4
-  regionConfirmInput.setAttribute(
-    'aria-label',
-    safeT('region_capture_confirm_title') ?? 'Review the text to save'
-  )
   regionConfirmInput.addEventListener('mousedown', event => {
     event.stopPropagation()
   })
@@ -571,47 +565,19 @@ function ensureToolbarHost(): void {
     if (event.key === 'Escape') {
       event.preventDefault()
       resolveRegionConfirm(null)
+      hideToolbar()
       return
     }
-    // Cmd/Ctrl+Enter 保存；普通 Enter 换行；IME 合成中不触发
+    // Cmd/Ctrl+Enter 保存（等同点工具条 save）；普通 Enter 换行；IME 合成中不触发
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
       event.preventDefault()
-      void submitRegionConfirm()
+      void handleSaveClick()
     }
   })
   regionConfirmEmptyEl = document.createElement('p')
   regionConfirmEmptyEl.className = 'region-confirm-empty is-hidden'
   regionConfirmEmptyEl.textContent = safeT('region_capture_confirm_empty') ?? 'No text to save'
-  const regionConfirmActions = document.createElement('div')
-  regionConfirmActions.className = 'note-actions'
-  regionConfirmSaveButton = document.createElement('button')
-  regionConfirmSaveButton.type = 'button'
-  regionConfirmSaveButton.className = 'note-action-button note-action-button--primary'
-  regionConfirmSaveButton.textContent = safeT('selection_toolbar_note_save') ?? 'Save'
-  regionConfirmSaveButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
-  regionConfirmSaveButton.addEventListener('click', event => {
-    event.preventDefault()
-    event.stopPropagation()
-    void submitRegionConfirm()
-  })
-  regionConfirmCancelButton = document.createElement('button')
-  regionConfirmCancelButton.type = 'button'
-  regionConfirmCancelButton.className = 'note-action-button'
-  regionConfirmCancelButton.textContent = safeT('selection_toolbar_note_cancel') ?? 'Cancel'
-  regionConfirmCancelButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
-  regionConfirmCancelButton.addEventListener('click', event => {
-    event.preventDefault()
-    event.stopPropagation()
-    resolveRegionConfirm(null)
-  })
-  regionConfirmActions.append(regionConfirmSaveButton, regionConfirmCancelButton)
-  regionConfirmPanel.append(
-    regionConfirmTitleEl,
-    regionConfirmThumbEl,
-    regionConfirmInput,
-    regionConfirmEmptyEl,
-    regionConfirmActions
-  )
+  regionConfirmPanel.append(regionConfirmThumbEl, regionConfirmInput, regionConfirmEmptyEl)
 
   shellElement = document.createElement('div')
   shellElement.className = 'shell'
@@ -638,7 +604,12 @@ function syncFindButtonVisibility(): void {
     return
   }
   findButton.classList.remove('is-hidden')
-  if (afterFindDivider instanceof HTMLElement && buttonState === 'idle' && uiMode === 'actions') {
+  // actions / region_confirm 同线都展示分隔；status 态由 showStatus 自行隐藏
+  if (
+    afterFindDivider instanceof HTMLElement &&
+    buttonState === 'idle' &&
+    (uiMode === 'actions' || uiMode === 'region_confirm')
+  ) {
     afterFindDivider.classList.remove('is-hidden')
   }
 }
@@ -655,6 +626,10 @@ function setBusy(busy: boolean): void {
   }
   if (noteInput) {
     noteInput.disabled = busy
+  }
+  // 解除 busy 后若仍在确认同线态，按编辑框空态重新同步 save/find
+  if (!busy && uiMode === 'region_confirm') {
+    syncRegionConfirmSaveEnabled()
   }
 }
 
@@ -814,6 +789,34 @@ async function handleFindWithSelectionClick(): Promise<void> {
   }
 
   clearHideTimer()
+
+  // 框选确认同线：clue 来自编辑框规范文本；空文本与 save 同步不触发
+  if (regionConfirmExtracted && regionConfirmInput && regionConfirmResolve) {
+    const built = buildRegionConfirmSelection(regionConfirmInput.value, {
+      ...(regionConfirmExtracted.contextBefore
+        ? { contextBefore: regionConfirmExtracted.contextBefore }
+        : {}),
+      ...(regionConfirmExtracted.contextAfter
+        ? { contextAfter: regionConfirmExtracted.contextAfter }
+        : {})
+    })
+    if (!built) {
+      syncRegionConfirmSaveEnabled()
+      return
+    }
+    const prefill = buildRecallPrefillClue(built.selectedText)
+    if (!prefill) {
+      return
+    }
+    findButton.disabled = true
+    const ok = await openRecallWithPrefill(prefill)
+    // 开壳成功会 hideToolbar → 取消确认（不落库）；失败则恢复禁用态
+    if (!ok && findButton) {
+      syncRegionConfirmSaveEnabled()
+    }
+    return
+  }
+
   capturePendingSelection()
   const selectedText = pendingCapture?.selectedText || getSelectedText()
   const prefill = buildRecallPrefillClue(selectedText)
@@ -885,8 +888,8 @@ function hideSavedFeedback(): void {
 }
 
 function resetActionsView(): void {
-  // 确认层打开时被收起 → 视为取消（不落库）
-  if (uiMode === 'region_confirm' && regionConfirmResolve) {
+  // 确认同线打开时被收起 → 视为取消（不落库）；附注子态下 resolve 仍在则一并取消
+  if (regionConfirmResolve) {
     resolveRegionConfirm(null)
   }
   buttonState = 'idle'
@@ -939,8 +942,36 @@ function openNotePanel(): void {
     return
   }
 
-  // 必须在 textarea.focus() 之前快照：聚焦会清掉页内选区
-  capturePendingSelection()
+  // 框选确认同线：正文来自编辑框；空文本不打开附注
+  if (regionConfirmExtracted && regionConfirmInput && regionConfirmResolve) {
+    const text = regionConfirmInput.value.trim()
+    if (!text) {
+      syncRegionConfirmSaveEnabled()
+      regionConfirmInput.focus()
+      return
+    }
+    const anchor = regionConfirmAnchor ?? {
+      top: 80,
+      left: 80,
+      width: 40,
+      height: 20
+    }
+    pendingCapture = {
+      selectedText: text,
+      anchorRect: anchor,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      ...(regionConfirmExtracted.contextBefore
+        ? { contextBefore: regionConfirmExtracted.contextBefore }
+        : {}),
+      ...(regionConfirmExtracted.contextAfter
+        ? { contextAfter: regionConfirmExtracted.contextAfter }
+        : {})
+    }
+  } else {
+    // 必须在 textarea.focus() 之前快照：聚焦会清掉页内选区
+    capturePendingSelection()
+  }
   if (!pendingCapture?.selectedText) {
     const gone = safeT('selection_toolbar_selection_gone')
     if (gone !== null) {
@@ -972,6 +1003,27 @@ function openNotePanel(): void {
 
 function closeNotePanel(): void {
   if (buttonState === 'saving') {
+    return
+  }
+  // 从框选确认打开的附注：取消附注后回到确认同线（不取消整次框选）
+  if (regionConfirmResolve && regionConfirmExtracted && regionConfirmPanel) {
+    if (noteInput && shouldStashNoteDraft(noteInput.value)) {
+      pendingNoteDraft = {
+        selectedText: pendingCapture?.selectedText ?? '',
+        note: noteInput.value
+      }
+    }
+    if (noteInput) {
+      noteInput.value = ''
+    }
+    notePanel?.classList.remove('is-open')
+    uiMode = 'region_confirm'
+    regionConfirmPanel.classList.add('is-open')
+    const anchor = regionConfirmAnchor ??
+      pendingCapture?.anchorRect ?? { top: 80, left: 80, width: 40, height: 20 }
+    positionToolbar(anchor, 200)
+    syncRegionConfirmSaveEnabled()
+    regionConfirmInput?.focus()
     return
   }
   resetActionsView()
@@ -1193,6 +1245,21 @@ async function handleSaveClick(
     return false
   }
 
+  // 框选确认同线（含从确认打开的附注）：正文走编辑框 → submitRegionConfirm → 随后 persist
+  if (regionConfirmExtracted && regionConfirmResolve) {
+    if (options.withNote) {
+      const raw = noteInput?.value.trim() ?? ''
+      if (!raw) {
+        noteInput?.focus()
+        return false
+      }
+      regionConfirmNote = raw.slice(0, NOTE_MAX_LENGTH)
+    } else {
+      regionConfirmNote = undefined
+    }
+    return submitRegionConfirm()
+  }
+
   const capture = resolveCaptureForSave()
   const selectedText = capture?.selectedText ?? ''
   if (!selectedText) {
@@ -1283,13 +1350,18 @@ async function handleRegionCaptureUndo(): Promise<void> {
   }
 }
 
-/** 确认层：空文本时禁用保存并显示提示。 */
+/** 确认同线：空文本时禁用工具条 save/find 并显示空文本提示。 */
 function syncRegionConfirmSaveEnabled(): void {
-  if (!regionConfirmInput || !regionConfirmSaveButton) {
+  if (!regionConfirmInput) {
     return
   }
   const empty = regionConfirmInput.value.trim().length === 0
-  regionConfirmSaveButton.disabled = empty
+  if (saveButton) {
+    saveButton.disabled = empty
+  }
+  if (findButton) {
+    findButton.disabled = empty
+  }
   if (regionConfirmEmptyEl) {
     if (empty) {
       regionConfirmEmptyEl.classList.remove('is-hidden')
@@ -1299,7 +1371,7 @@ function syncRegionConfirmSaveEnabled(): void {
   }
 }
 
-/** 仅拆确认层 DOM 态（不 resolve Promise；resolve 由调用方负责）。 */
+/** 仅拆确认编辑区 DOM 态（不 resolve Promise；resolve 由调用方负责）。 */
 function hideRegionConfirmUi(): void {
   if (regionConfirmPanel) {
     regionConfirmPanel.classList.remove('is-open')
@@ -1314,30 +1386,44 @@ function hideRegionConfirmUi(): void {
   if (regionConfirmEmptyEl) {
     regionConfirmEmptyEl.classList.add('is-hidden')
   }
-  if (regionConfirmSaveButton) {
-    regionConfirmSaveButton.disabled = false
-  }
   regionConfirmExtracted = null
+  regionConfirmAnchor = null
   if (actionsRow) {
     actionsRow.classList.remove('is-hidden')
   }
+  // 恢复工具条按钮可用（非 busy 时）
+  if (buttonState === 'idle') {
+    if (saveButton) {
+      saveButton.disabled = false
+    }
+    if (findButton) {
+      findButton.disabled = false
+    }
+  }
 }
 
-/** 结束确认层：resolve 等待中的 Promise，并收起面板。 */
+/** 结束确认同线：resolve 等待中的 Promise，并收起编辑区。 */
 function resolveRegionConfirm(value: NormalizedTextExcerptSelection | null): void {
   const resolve = regionConfirmResolve
   regionConfirmResolve = null
-  if (uiMode === 'region_confirm') {
+  if (uiMode === 'region_confirm' || uiMode === 'note') {
     uiMode = 'actions'
+  }
+  // 取消时清附注旁路；确认保存时旁路留给随后 persist 读取
+  if (value === null) {
+    regionConfirmNote = undefined
   }
   hideRegionConfirmUi()
   resolve?.(value)
 }
 
-/** 确认层点保存 / Cmd+Enter：规范文本后 resolve；空文本则留在面板。 */
-function submitRegionConfirm(): void {
+/**
+ * 工具条保存 / Cmd+Enter：规范编辑框文本后 resolve；空文本则留在同线态。
+ * @returns 是否已提交（false = 空文本或未就绪）
+ */
+function submitRegionConfirm(): boolean {
   if (!regionConfirmInput || !regionConfirmExtracted || buttonState === 'saving') {
-    return
+    return false
   }
   const built = buildRegionConfirmSelection(regionConfirmInput.value, {
     ...(regionConfirmExtracted.contextBefore
@@ -1350,14 +1436,15 @@ function submitRegionConfirm(): void {
   if (!built) {
     syncRegionConfirmSaveEnabled()
     regionConfirmInput.focus()
-    return
+    return false
   }
-  // 先取出几何，再 resolve（resolve 会清 regionConfirmExtracted）
+  // 先取出规范结果，再 resolve（resolve 会清 regionConfirmExtracted）
   resolveRegionConfirm(built)
+  return true
 }
 
 /**
- * 打开框选确认层；返回校对后的选区，或 null（取消）。
+ * 打开框选确认同线（工具条 + 下方编辑区）；返回校对后的选区，或 null（取消）。
  * 打开期间 regionCaptureInFlight 由调用方保持 true。
  */
 function openRegionConfirmPanel(input: {
@@ -1365,7 +1452,7 @@ function openRegionConfirmPanel(input: {
   previewDataUrl?: string
   anchor: { top: number; left: number; width: number; height: number }
 }): Promise<NormalizedTextExcerptSelection | null> {
-  // 若上一次确认层未结束，先取消
+  // 若上一次确认未结束，先取消
   if (regionConfirmResolve) {
     resolveRegionConfirm(null)
   }
@@ -1379,19 +1466,34 @@ function openRegionConfirmPanel(input: {
   if (notePanel) {
     notePanel.classList.remove('is-open')
   }
+  // 同线：工具条保持可见（不再隐藏 actionsRow）
   if (actionsRow) {
-    actionsRow.classList.add('is-hidden')
+    actionsRow.classList.remove('is-hidden')
+  }
+  if (saveButton) {
+    saveButton.classList.remove('is-hidden')
+  }
+  if (noteButton) {
+    noteButton.classList.remove('is-hidden')
   }
   if (statusButton) {
     statusButton.classList.add('is-hidden')
+    statusButton.classList.remove('status-button--saved', 'status-button--error')
+    statusButton.textContent = ''
+  }
+  buttonState = 'idle'
+  if (actionsRow) {
+    for (const divider of actionsRow.querySelectorAll('.divider')) {
+      if (divider instanceof HTMLElement) {
+        divider.classList.remove('is-hidden')
+      }
+    }
   }
 
   regionConfirmExtracted = input.extracted
+  regionConfirmAnchor = input.anchor
+  regionConfirmNote = undefined
   regionConfirmInput.value = input.extracted.selectedText
-  if (regionConfirmTitleEl) {
-    regionConfirmTitleEl.textContent =
-      safeT('region_capture_confirm_title') ?? 'Review the text to save'
-  }
   if (regionConfirmThumbEl) {
     if (input.previewDataUrl) {
       regionConfirmThumbEl.src = input.previewDataUrl
@@ -1401,20 +1503,15 @@ function openRegionConfirmPanel(input: {
       regionConfirmThumbEl.classList.add('is-hidden')
     }
   }
-  if (regionConfirmSaveButton) {
-    regionConfirmSaveButton.textContent = safeT('selection_toolbar_note_save') ?? 'Save'
-  }
-  if (regionConfirmCancelButton) {
-    regionConfirmCancelButton.textContent = safeT('selection_toolbar_note_cancel') ?? 'Cancel'
-  }
   if (regionConfirmEmptyEl) {
     regionConfirmEmptyEl.textContent = safeT('region_capture_confirm_empty') ?? 'No text to save'
   }
-  syncRegionConfirmSaveEnabled()
 
   uiMode = 'region_confirm'
+  syncFindButtonVisibility()
+  syncRegionConfirmSaveEnabled()
   regionConfirmPanel.classList.add('is-open')
-  positionToolbar(input.anchor, 36)
+  positionToolbar(input.anchor, 200)
   const len = regionConfirmInput.value.length
   regionConfirmInput.focus()
   regionConfirmInput.setSelectionRange(len, len)
@@ -1500,14 +1597,20 @@ async function handleStartRegionCapture(): Promise<ContentStartRegionCaptureResp
       return { ok: true }
     }
     if (!confirmed) {
+      regionConfirmNote = undefined
       hideToolbar()
       return { ok: true }
     }
+
+    // 附注旁路：从确认同线附注面板带入（无附注则为 undefined）
+    const noteFromConfirm = regionConfirmNote
+    regionConfirmNote = undefined
 
     await persistExcerptCapture({
       selectedText: confirmed.selectedText,
       ...(confirmed.contextBefore ? { contextBefore: confirmed.contextBefore } : {}),
       ...(confirmed.contextAfter ? { contextAfter: confirmed.contextAfter } : {}),
+      ...(noteFromConfirm === undefined ? {} : { note: noteFromConfirm }),
       captureEntry: 'region_capture',
       regionCapture: outcome.extracted.regionCapture,
       regionMode: true
@@ -2066,13 +2169,12 @@ function teardown(): void {
   savedHintEl = null
   savedRecallButton = null
   regionConfirmPanel = null
-  regionConfirmTitleEl = null
   regionConfirmThumbEl = null
   regionConfirmInput = null
   regionConfirmEmptyEl = null
-  regionConfirmSaveButton = null
-  regionConfirmCancelButton = null
   regionConfirmExtracted = null
+  regionConfirmNote = undefined
+  regionConfirmAnchor = null
   saveButton = null
   findButton = null
   noteButton = null

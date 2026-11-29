@@ -125,9 +125,6 @@
   "region_capture_empty": {
     "message": "框内没有可保存的文字"
   },
-  "region_capture_confirm_title": {
-    "message": "确认要保存的文字"
-  },
   "region_capture_confirm_empty": {
     "message": "没有可保存的文字"
   },

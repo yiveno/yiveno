@@ -212,9 +212,10 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     cursor: not-allowed;
     opacity: var(--disabled-opacity);
   }
+  /* 框选确认编辑区：与 note-panel 同级，挂在划词工具条下方 */
   .region-confirm {
     display: none;
-    min-width: 240px;
+    min-width: 220px;
     max-width: min(320px, calc(100vw - 16px));
     padding: 8px;
     border: 1px solid var(--border);
@@ -225,12 +226,6 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   .region-confirm.is-open {
     display: grid;
     gap: 6px;
-  }
-  .region-confirm-title {
-    margin: 0;
-    font: 600 12px/1.3 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
-    color: var(--sage-dark);
   }
   .region-confirm-thumb {
     display: block;
