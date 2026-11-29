@@ -208,6 +208,60 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   .note-action-button--primary:hover:not(:disabled) {
     background: var(--accent-hover);
   }
+  .note-action-button:disabled {
+    cursor: not-allowed;
+    opacity: var(--disabled-opacity);
+  }
+  .region-confirm {
+    display: none;
+    min-width: 240px;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-accent-soft);
+    box-shadow: var(--shadow-ink-sm);
+  }
+  .region-confirm.is-open {
+    display: grid;
+    gap: 6px;
+  }
+  .region-confirm-title {
+    margin: 0;
+    font: 600 12px/1.3 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
+    color: var(--sage-dark);
+  }
+  .region-confirm-thumb {
+    display: block;
+    max-width: 100%;
+    max-height: 96px;
+    border-radius: var(--radius);
+    object-fit: cover;
+  }
+  .region-confirm-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 72px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    resize: vertical;
+    font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: var(--on-surface);
+    background: var(--surface-white);
+  }
+  .region-confirm-input:focus {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+  .region-confirm-empty {
+    margin: 0;
+    font: 500 11px/1.3 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
+    color: var(--yiveno-semantic-error);
+  }
   .is-hidden {
     display: none !important;
   }

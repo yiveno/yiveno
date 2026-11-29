@@ -19,6 +19,7 @@ import type {
 } from '@/core/messaging/import-messages'
 import type { McpBackgroundMessage, McpBackgroundResponse } from '@/core/messaging/mcp-messages'
 import type {
+  CaptureRegionPreviewResponse,
   MemoryBackgroundMessage,
   MemoryBackgroundResponse
 } from '@/core/messaging/memory-messages'
@@ -86,6 +87,7 @@ export type BackgroundMessage =
 export type BackgroundMessageResponse =
   | PingBackgroundResponse
   | MemoryBackgroundResponse
+  | CaptureRegionPreviewResponse
   | RecallBackgroundResponse
   | RecallCancelResponse
   | GetRecallPageContextResponse

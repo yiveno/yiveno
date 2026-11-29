@@ -81,6 +81,8 @@ import type {
   RecordRecallDismissMessage,
   RecordRecallSettleMessage,
   ExportDetailExportMessage,
+  CaptureRegionPreviewMessage,
+  CaptureRegionPreviewResponse,
   CaptureTextExcerptMessage,
   MemoryBackgroundResponse
 } from '@/core/messaging/memory-messages'
@@ -196,6 +198,18 @@ export async function captureTextExcerpt(
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）。 */
+export async function captureRegionPreview(
+  payload: CaptureRegionPreviewMessage['payload']
+): Promise<CaptureRegionPreviewResponse> {
+  const message: CaptureRegionPreviewMessage = {
+    scope: 'background',
+    type: 'CAPTURE_REGION_PREVIEW',
+    payload
+  }
+  return sendBackgroundMessage<CaptureRegionPreviewResponse>(message)
 }
 
 /** 按 id 读取 MemoryItem。 */

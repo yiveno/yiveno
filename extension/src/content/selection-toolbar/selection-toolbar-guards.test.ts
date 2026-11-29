@@ -23,6 +23,15 @@ describe('selection-toolbar-guards', () => {
     ).toBe(false)
   })
 
+  it('shouldDismissToolbarOnScroll 框选确认层不收起', () => {
+    expect(
+      shouldDismissToolbarOnScroll({
+        statusLocked: false,
+        uiMode: 'region_confirm'
+      })
+    ).toBe(false)
+  })
+
   it('shouldDismissToolbarOnScroll 状态锁定时不收起', () => {
     expect(
       shouldDismissToolbarOnScroll({

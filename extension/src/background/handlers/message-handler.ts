@@ -64,6 +64,7 @@ import { parseGetBookmarkLibraryTreePayload } from '@/core/messaging/import-mess
 import { handleMcpRecallEvidence } from '@/background/handlers/mcp-handler'
 import {
   handleCaptureBookmark,
+  handleCaptureRegionPreview,
   handleCaptureTextExcerpt,
   handleDeleteMemoryItem,
   handleGetMemoryItem,
@@ -233,6 +234,8 @@ async function dispatchBackgroundMessage(
       return handleGetPagePreview(message.payload)
     case 'GET_REGION_PREVIEW':
       return handleGetRegionPreview(message.payload)
+    case 'CAPTURE_REGION_PREVIEW':
+      return handleCaptureRegionPreview(mergeCapturePreviewTabContext(message.payload, sender))
     case 'RECALL_WITH_CLUE':
       return handleRecallWithClue(message.payload)
     case 'PORTRAIT_PROMOTE_ON_CONFIRM':

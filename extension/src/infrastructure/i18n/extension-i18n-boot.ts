@@ -64,6 +64,8 @@ export const SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS: readonly MessageKey[] = [
   'selection_toolbar_saved_hint_generic',
   'region_capture_hint',
   'region_capture_empty',
+  'region_capture_confirm_title',
+  'region_capture_confirm_empty',
   'region_capture_undo',
   'region_capture_undone',
   /** 语音页内横幅关闭按钮 */

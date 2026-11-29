@@ -1190,6 +1190,7 @@ Side Panel 内：有命中时**告知相关总数 N**，按符合度排序，**�
 | `PING`                                    | 探活                                                                                          |
 | `CAPTURE_BOOKMARK`                        | 写入书签记忆（sync/内部）                                                                     |
 | `CAPTURE_TEXT_EXCERPT`                    | 写入摘录                                                                                      |
+| `CAPTURE_REGION_PREVIEW`                  | 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）                                          |
 | `LIST_MEMORY_ITEMS`                       | 列表                                                                                          |
 | `GET_MEMORY_ITEM`                         | 按 id 读取单条 MemoryItem                                                                     |
 | `DELETE_MEMORY_ITEM`                      | 软删 MemoryItem（摘录 / 书签；书签仅删 Yiveno 记忆，不动 Chrome，墓碑防同步重导入 · ADR-023） |

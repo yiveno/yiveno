@@ -125,6 +125,12 @@
   "region_capture_empty": {
     "message": "No text to save in that region"
   },
+  "region_capture_confirm_title": {
+    "message": "Review the text to save"
+  },
+  "region_capture_confirm_empty": {
+    "message": "No text to save"
+  },
   "region_capture_undo": {
     "message": "Undo"
   },

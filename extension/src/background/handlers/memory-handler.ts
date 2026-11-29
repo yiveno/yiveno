@@ -13,10 +13,15 @@ import {
 } from '@/application/recall/export-detail-export-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
-import type { MemoryBackgroundResponse, MemoryErrorCode } from '@/core/messaging/memory-messages'
+import type {
+  CaptureRegionPreviewResponse,
+  MemoryBackgroundResponse,
+  MemoryErrorCode
+} from '@/core/messaging/memory-messages'
 import {
   MemoryErrorCodeSchema,
   parseCaptureBookmarkPayload,
+  parseCaptureRegionPreviewPayload,
   parseCaptureTextExcerptPayload,
   parseDeleteMemoryItemPayload,
   parseGetMemoryItemPayload,
@@ -417,6 +422,40 @@ export async function handleGetRegionPreview(payload: unknown): Promise<MemoryBa
   } catch (error) {
     flowFail('RegionPreview', '读取框选裁剪', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/**
+ * 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）。
+ * 失败返回 crop 分类 reason；调用方失败不挡确认层。
+ */
+export async function handleCaptureRegionPreview(
+  payload: unknown
+): Promise<CaptureRegionPreviewResponse> {
+  const startedAt = flowStart('RegionPreview', '框选确认层预览裁剪')
+  try {
+    const input = parseCaptureRegionPreviewPayload(payload)
+    const crop = await captureVisibleTabRegionJpeg({
+      rect: input.rect,
+      viewport: input.viewport,
+      expectedUrl: input.expectedUrl,
+      ...optionalProp('windowId', input.windowId)
+    })
+    if (crop.ok) {
+      flowOk('RegionPreview', '框选确认层预览裁剪', startedAt, {
+        width: crop.preview.width,
+        height: crop.preview.height
+      })
+      return { ok: true, dataUrl: crop.preview.dataUrl }
+    }
+    flowOk('RegionPreview', '框选确认层预览裁剪', startedAt, {
+      ok: false,
+      reason: crop.reason
+    })
+    return { ok: false, reason: crop.reason }
+  } catch (error) {
+    flowFail('RegionPreview', '框选确认层预览裁剪', startedAt, error)
+    return { ok: false, reason: 'capture_empty' }
   }
 }
 

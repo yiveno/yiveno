@@ -1,5 +1,5 @@
 /** 划词浮层 UI 模式（与 main.ts 对齐）。 */
-export type SelectionToolbarUiMode = 'actions' | 'note'
+export type SelectionToolbarUiMode = 'actions' | 'note' | 'region_confirm' // 框选保存前确认
 
 /** 划词浮层主按钮状态（与 main.ts 对齐）。 */
 export type SelectionToolbarButtonState = 'idle' | 'saving' | 'saved' | 'error'
@@ -20,7 +20,7 @@ export function shouldDismissToolbarOnScroll(input: {
   if (input.statusLocked) {
     return false
   }
-  if (input.uiMode === 'note') {
+  if (input.uiMode === 'note' || input.uiMode === 'region_confirm') {
     return false
   }
   return true

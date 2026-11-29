@@ -105,6 +105,30 @@ const getRegionPreviewPayloadSchema = z.object({
   memoryItemId: z.uuid()
 })
 
+/**
+ * 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）。
+ * 几何字段与 CAPTURE_TEXT_EXCERPT.regionCapture 一致；expectedUrl 为当前页 URL。
+ */
+const captureRegionPreviewPayloadSchema = z.object({
+  rect: regionCaptureGeometrySchema.shape.rect,
+  viewport: regionCaptureGeometrySchema.shape.viewport,
+  devicePixelRatio: regionCaptureGeometrySchema.shape.devicePixelRatio,
+  expectedUrl: z.string().min(1),
+  ...capturePreviewTabContextSchema
+})
+
+/** 框选确认层预览裁剪失败原因（与 captureVisibleTabRegionJpeg 分类对齐）。 */
+export const CaptureRegionPreviewFailureReasonSchema = z.enum([
+  'uncapturable', // 期望 URL 不可截
+  'gate_mismatch', // 活动 tab URL 与期望不符
+  'capture_empty', // captureVisibleTab 未返回 data URL
+  'resize_error' // createImageBitmap / OffscreenCanvas 链失败
+])
+
+export type CaptureRegionPreviewFailureReason = z.infer<
+  typeof CaptureRegionPreviewFailureReasonSchema
+>
+
 /** Memory 操作面向 UI 的稳定错误码。 */
 export const MemoryErrorCodeSchema = z.enum([
   'MEMORY_NOT_FOUND', // 条目不存在
@@ -211,9 +235,17 @@ export type GetRegionPreviewMessage = {
   payload: z.infer<typeof getRegionPreviewPayloadSchema>
 }
 
+/** 框选确认层：保存前裁剪预览（只回传，不入库）。 */
+export type CaptureRegionPreviewMessage = {
+  scope: BackgroundMessageScope
+  type: 'CAPTURE_REGION_PREVIEW'
+  payload: z.infer<typeof captureRegionPreviewPayloadSchema>
+}
+
 export type MemoryBackgroundMessage =
   | CaptureBookmarkMessage
   | CaptureTextExcerptMessage
+  | CaptureRegionPreviewMessage
   | ListMemoryItemsMessage
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
@@ -273,6 +305,25 @@ export type PagePreviewSuccessResponse = {
   width: number
   height: number
 }
+
+/** 框选确认层预览裁剪成功（仅 dataUrl；不入库）。 */
+export type CaptureRegionPreviewSuccessResponse = {
+  ok: true
+  dataUrl: string
+}
+
+/** 框选确认层预览裁剪失败（reason 沿用 crop 失败分类；不挡确认层）。 */
+export type CaptureRegionPreviewFailureResponse = {
+  ok: false
+  reason: CaptureRegionPreviewFailureReason
+}
+
+/**
+ * 框选确认层预览响应（独立于 MemoryBackgroundResponse）。
+ * 失败用 reason 而非 errorCode，避免污染 Memory 错误收窄。
+ */
+export type CaptureRegionPreviewResponse =
+  CaptureRegionPreviewSuccessResponse | CaptureRegionPreviewFailureResponse
 
 export type MemoryItemErrorResponse = {
   ok: false
@@ -336,4 +387,8 @@ export function parseGetPagePreviewPayload(value: unknown) {
 
 export function parseGetRegionPreviewPayload(value: unknown) {
   return getRegionPreviewPayloadSchema.parse(value)
+}
+
+export function parseCaptureRegionPreviewPayload(value: unknown) {
+  return captureRegionPreviewPayloadSchema.parse(value)
 }

@@ -1,4 +1,6 @@
 import type { CaptureEntry } from '@/core/memory/capture-entry'
+import { buildRegionConfirmSelection } from '@/core/capture/region-confirm'
+import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { buildCaptureSavedPreview, buildRecallPrefillClue } from '@/core/recall/build-prefill-clue'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
 import {
@@ -6,11 +8,15 @@ import {
   isSavablePageUrl
 } from '@/infrastructure/browser/active-tab-reader'
 import {
+  captureRegionPreview,
   captureTextExcerpt,
   deleteMemoryItem,
   openRecallShell
 } from '@/infrastructure/messaging/background-client'
-import { startRegionCaptureOverlay } from '@/content/selection-toolbar/region-capture'
+import {
+  startRegionCaptureOverlay,
+  type RegionCaptureExtracted
+} from '@/content/selection-toolbar/region-capture'
 import {
   computeSelectionToolbarAnchor,
   matchNoteDraft,
@@ -71,6 +77,7 @@ const SAVED_FEEDBACK_HIDE_MS = 5000
 type ToolbarUiMode =
   | 'actions' // 操作按钮
   | 'note' // 附注输入
+  | 'region_confirm' // 框选保存前确认
 
 /** 划词浮层主按钮状态。 */
 type ToolbarButtonState = SelectionToolbarButtonState
@@ -102,6 +109,14 @@ let savedRegionThumbEl: HTMLImageElement | null = null
 let savedUndoButton: HTMLButtonElement | null = null
 let savedHintEl: HTMLElement | null = null
 let savedRecallButton: HTMLButtonElement | null = null
+/** 框选保存前确认层（缩略图 + 可编辑正文）。 */
+let regionConfirmPanel: HTMLElement | null = null
+let regionConfirmTitleEl: HTMLElement | null = null
+let regionConfirmThumbEl: HTMLImageElement | null = null
+let regionConfirmInput: HTMLTextAreaElement | null = null
+let regionConfirmEmptyEl: HTMLElement | null = null
+let regionConfirmSaveButton: HTMLButtonElement | null = null
+let regionConfirmCancelButton: HTMLButtonElement | null = null
 let saveButton: HTMLButtonElement | null = null
 /** 划选「用这段来找」：选区当 clue 预填 composer，不要求先存。 */
 let findButton: HTMLButtonElement | null = null
@@ -121,6 +136,10 @@ let lastSavedSelectionText: string | null = null
 let lastSavedItemId: string | null = null
 /** 框选进行中：禁止并发第二次 START_REGION_CAPTURE */
 let regionCaptureInFlight = false
+/** 框选确认层：等待用户保存/取消的 Promise resolve */
+let regionConfirmResolve: ((value: NormalizedTextExcerptSelection | null) => void) | null = null
+/** 框选确认层打开时持有的提取上下文（保存时原样带入） */
+let regionConfirmExtracted: RegionCaptureExtracted | null = null
 /** 鼠标按下中（拖拽选词过程中 selectionchange 不评估展示） */
 let mouseDown = false
 /** 最近一次选区类按键时间（键盘唤出守卫） */
@@ -525,9 +544,78 @@ function ensureToolbarHost(): void {
     savedRecallButton
   )
 
+  regionConfirmPanel = document.createElement('div')
+  regionConfirmPanel.className = 'region-confirm'
+  regionConfirmTitleEl = document.createElement('p')
+  regionConfirmTitleEl.className = 'region-confirm-title'
+  regionConfirmTitleEl.textContent =
+    safeT('region_capture_confirm_title') ?? 'Review the text to save'
+  regionConfirmThumbEl = document.createElement('img')
+  regionConfirmThumbEl.className = 'region-confirm-thumb is-hidden'
+  regionConfirmThumbEl.alt = ''
+  regionConfirmInput = document.createElement('textarea')
+  regionConfirmInput.className = 'region-confirm-input'
+  regionConfirmInput.rows = 4
+  regionConfirmInput.setAttribute(
+    'aria-label',
+    safeT('region_capture_confirm_title') ?? 'Review the text to save'
+  )
+  regionConfirmInput.addEventListener('mousedown', event => {
+    event.stopPropagation()
+  })
+  regionConfirmInput.addEventListener('input', () => {
+    syncRegionConfirmSaveEnabled()
+  })
+  regionConfirmInput.addEventListener('keydown', event => {
+    event.stopPropagation()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      resolveRegionConfirm(null)
+      return
+    }
+    // Cmd/Ctrl+Enter 保存；普通 Enter 换行；IME 合成中不触发
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+      event.preventDefault()
+      void submitRegionConfirm()
+    }
+  })
+  regionConfirmEmptyEl = document.createElement('p')
+  regionConfirmEmptyEl.className = 'region-confirm-empty is-hidden'
+  regionConfirmEmptyEl.textContent = safeT('region_capture_confirm_empty') ?? 'No text to save'
+  const regionConfirmActions = document.createElement('div')
+  regionConfirmActions.className = 'note-actions'
+  regionConfirmSaveButton = document.createElement('button')
+  regionConfirmSaveButton.type = 'button'
+  regionConfirmSaveButton.className = 'note-action-button note-action-button--primary'
+  regionConfirmSaveButton.textContent = safeT('selection_toolbar_note_save') ?? 'Save'
+  regionConfirmSaveButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
+  regionConfirmSaveButton.addEventListener('click', event => {
+    event.preventDefault()
+    event.stopPropagation()
+    void submitRegionConfirm()
+  })
+  regionConfirmCancelButton = document.createElement('button')
+  regionConfirmCancelButton.type = 'button'
+  regionConfirmCancelButton.className = 'note-action-button'
+  regionConfirmCancelButton.textContent = safeT('selection_toolbar_note_cancel') ?? 'Cancel'
+  regionConfirmCancelButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
+  regionConfirmCancelButton.addEventListener('click', event => {
+    event.preventDefault()
+    event.stopPropagation()
+    resolveRegionConfirm(null)
+  })
+  regionConfirmActions.append(regionConfirmSaveButton, regionConfirmCancelButton)
+  regionConfirmPanel.append(
+    regionConfirmTitleEl,
+    regionConfirmThumbEl,
+    regionConfirmInput,
+    regionConfirmEmptyEl,
+    regionConfirmActions
+  )
+
   shellElement = document.createElement('div')
   shellElement.className = 'shell'
-  shellElement.append(actionsRow, notePanel, savedFeedbackPanel)
+  shellElement.append(actionsRow, notePanel, regionConfirmPanel, savedFeedbackPanel)
   shadowRoot.append(style, shellElement)
   document.documentElement.appendChild(hostElement)
   uiMode = 'actions'
@@ -797,10 +885,15 @@ function hideSavedFeedback(): void {
 }
 
 function resetActionsView(): void {
+  // 确认层打开时被收起 → 视为取消（不落库）
+  if (uiMode === 'region_confirm' && regionConfirmResolve) {
+    resolveRegionConfirm(null)
+  }
   buttonState = 'idle'
   uiMode = 'actions'
   setBusy(false)
   hideSavedFeedback()
+  hideRegionConfirmUi()
 
   if (saveButton) {
     saveButton.classList.remove('is-hidden')
@@ -809,6 +902,7 @@ function resetActionsView(): void {
     noteButton.classList.remove('is-hidden')
   }
   if (actionsRow) {
+    actionsRow.classList.remove('is-hidden')
     for (const divider of actionsRow.querySelectorAll('.divider')) {
       if (divider instanceof HTMLElement) {
         divider.classList.remove('is-hidden')
@@ -1189,7 +1283,148 @@ async function handleRegionCaptureUndo(): Promise<void> {
   }
 }
 
-/** SW → START_REGION_CAPTURE：挂浮层 → 提取 → 两帧后保存。 */
+/** 确认层：空文本时禁用保存并显示提示。 */
+function syncRegionConfirmSaveEnabled(): void {
+  if (!regionConfirmInput || !regionConfirmSaveButton) {
+    return
+  }
+  const empty = regionConfirmInput.value.trim().length === 0
+  regionConfirmSaveButton.disabled = empty
+  if (regionConfirmEmptyEl) {
+    if (empty) {
+      regionConfirmEmptyEl.classList.remove('is-hidden')
+    } else {
+      regionConfirmEmptyEl.classList.add('is-hidden')
+    }
+  }
+}
+
+/** 仅拆确认层 DOM 态（不 resolve Promise；resolve 由调用方负责）。 */
+function hideRegionConfirmUi(): void {
+  if (regionConfirmPanel) {
+    regionConfirmPanel.classList.remove('is-open')
+  }
+  if (regionConfirmThumbEl) {
+    regionConfirmThumbEl.removeAttribute('src')
+    regionConfirmThumbEl.classList.add('is-hidden')
+  }
+  if (regionConfirmInput) {
+    regionConfirmInput.value = ''
+  }
+  if (regionConfirmEmptyEl) {
+    regionConfirmEmptyEl.classList.add('is-hidden')
+  }
+  if (regionConfirmSaveButton) {
+    regionConfirmSaveButton.disabled = false
+  }
+  regionConfirmExtracted = null
+  if (actionsRow) {
+    actionsRow.classList.remove('is-hidden')
+  }
+}
+
+/** 结束确认层：resolve 等待中的 Promise，并收起面板。 */
+function resolveRegionConfirm(value: NormalizedTextExcerptSelection | null): void {
+  const resolve = regionConfirmResolve
+  regionConfirmResolve = null
+  if (uiMode === 'region_confirm') {
+    uiMode = 'actions'
+  }
+  hideRegionConfirmUi()
+  resolve?.(value)
+}
+
+/** 确认层点保存 / Cmd+Enter：规范文本后 resolve；空文本则留在面板。 */
+function submitRegionConfirm(): void {
+  if (!regionConfirmInput || !regionConfirmExtracted || buttonState === 'saving') {
+    return
+  }
+  const built = buildRegionConfirmSelection(regionConfirmInput.value, {
+    ...(regionConfirmExtracted.contextBefore
+      ? { contextBefore: regionConfirmExtracted.contextBefore }
+      : {}),
+    ...(regionConfirmExtracted.contextAfter
+      ? { contextAfter: regionConfirmExtracted.contextAfter }
+      : {})
+  })
+  if (!built) {
+    syncRegionConfirmSaveEnabled()
+    regionConfirmInput.focus()
+    return
+  }
+  // 先取出几何，再 resolve（resolve 会清 regionConfirmExtracted）
+  resolveRegionConfirm(built)
+}
+
+/**
+ * 打开框选确认层；返回校对后的选区，或 null（取消）。
+ * 打开期间 regionCaptureInFlight 由调用方保持 true。
+ */
+function openRegionConfirmPanel(input: {
+  extracted: RegionCaptureExtracted
+  previewDataUrl?: string
+  anchor: { top: number; left: number; width: number; height: number }
+}): Promise<NormalizedTextExcerptSelection | null> {
+  // 若上一次确认层未结束，先取消
+  if (regionConfirmResolve) {
+    resolveRegionConfirm(null)
+  }
+  ensureToolbarHost()
+  if (!regionConfirmPanel || !regionConfirmInput) {
+    return Promise.resolve(null)
+  }
+
+  clearHideTimer()
+  hideSavedFeedback()
+  if (notePanel) {
+    notePanel.classList.remove('is-open')
+  }
+  if (actionsRow) {
+    actionsRow.classList.add('is-hidden')
+  }
+  if (statusButton) {
+    statusButton.classList.add('is-hidden')
+  }
+
+  regionConfirmExtracted = input.extracted
+  regionConfirmInput.value = input.extracted.selectedText
+  if (regionConfirmTitleEl) {
+    regionConfirmTitleEl.textContent =
+      safeT('region_capture_confirm_title') ?? 'Review the text to save'
+  }
+  if (regionConfirmThumbEl) {
+    if (input.previewDataUrl) {
+      regionConfirmThumbEl.src = input.previewDataUrl
+      regionConfirmThumbEl.classList.remove('is-hidden')
+    } else {
+      regionConfirmThumbEl.removeAttribute('src')
+      regionConfirmThumbEl.classList.add('is-hidden')
+    }
+  }
+  if (regionConfirmSaveButton) {
+    regionConfirmSaveButton.textContent = safeT('selection_toolbar_note_save') ?? 'Save'
+  }
+  if (regionConfirmCancelButton) {
+    regionConfirmCancelButton.textContent = safeT('selection_toolbar_note_cancel') ?? 'Cancel'
+  }
+  if (regionConfirmEmptyEl) {
+    regionConfirmEmptyEl.textContent = safeT('region_capture_confirm_empty') ?? 'No text to save'
+  }
+  syncRegionConfirmSaveEnabled()
+
+  uiMode = 'region_confirm'
+  regionConfirmPanel.classList.add('is-open')
+  positionToolbar(input.anchor, 36)
+  const len = regionConfirmInput.value.length
+  regionConfirmInput.focus()
+  regionConfirmInput.setSelectionRange(len, len)
+
+  return new Promise(resolve => {
+    regionConfirmResolve = resolve
+  })
+}
+
+/** SW → START_REGION_CAPTURE：挂浮层 → 提取 → 确认层 → 用户确认后保存。 */
 async function handleStartRegionCapture(): Promise<ContentStartRegionCaptureResponse> {
   if (!ensureLiveContext()) {
     return { ok: true }
@@ -1226,26 +1461,53 @@ async function handleStartRegionCapture(): Promise<ContentStartRegionCaptureResp
       return { ok: true }
     }
 
+    // 浮层已拆除后再截图，避免拍进框选遮罩
     await waitTwoAnimationFrames()
     if (!ensureLiveContext()) {
       return { ok: true }
     }
 
-    ensureToolbarHost()
+    let previewDataUrl: string | undefined
+    try {
+      const preview = await captureRegionPreview({
+        rect: outcome.extracted.regionCapture.rect,
+        viewport: outcome.extracted.regionCapture.viewport,
+        devicePixelRatio: outcome.extracted.regionCapture.devicePixelRatio,
+        expectedUrl: window.location.href
+      })
+      if (preview?.ok) {
+        previewDataUrl = preview.dataUrl
+      }
+    } catch {
+      // 预览失败不挡确认层
+    }
+    if (!ensureLiveContext()) {
+      return { ok: true }
+    }
+
     const anchor = {
       top: Math.max(16, outcome.extracted.regionCapture.rect.y),
       left: Math.max(16, outcome.extracted.regionCapture.rect.x),
       width: Math.max(40, outcome.extracted.regionCapture.rect.width),
       height: 20
     }
-    positionToolbar(anchor, 36)
+    const confirmed = await openRegionConfirmPanel({
+      extracted: outcome.extracted,
+      ...(previewDataUrl ? { previewDataUrl } : {}),
+      anchor
+    })
+    if (!ensureLiveContext()) {
+      return { ok: true }
+    }
+    if (!confirmed) {
+      hideToolbar()
+      return { ok: true }
+    }
 
     await persistExcerptCapture({
-      selectedText: outcome.extracted.selectedText,
-      ...(outcome.extracted.contextBefore
-        ? { contextBefore: outcome.extracted.contextBefore }
-        : {}),
-      ...(outcome.extracted.contextAfter ? { contextAfter: outcome.extracted.contextAfter } : {}),
+      selectedText: confirmed.selectedText,
+      ...(confirmed.contextBefore ? { contextBefore: confirmed.contextBefore } : {}),
+      ...(confirmed.contextAfter ? { contextAfter: confirmed.contextAfter } : {}),
       captureEntry: 'region_capture',
       regionCapture: outcome.extracted.regionCapture,
       regionMode: true
@@ -1527,6 +1789,11 @@ function handleKeyDown(event: KeyboardEvent): void {
     if (isStatusFeedbackLocked()) {
       return
     }
+    if (uiMode === 'region_confirm') {
+      resolveRegionConfirm(null)
+      hideToolbar()
+      return
+    }
     if (uiMode === 'note') {
       closeNotePanel()
       return
@@ -1537,8 +1804,8 @@ function handleKeyDown(event: KeyboardEvent): void {
 
 function handleSelectionChange(): void {
   runGuarded(() => {
-    // 附注输入聚焦时 selectionchange 可能抖动；有打开的附注面板时不因空选区立刻关掉
-    if (uiMode === 'note') {
+    // 附注 / 框选确认层聚焦时 selectionchange 可能抖动；不因空选区立刻关掉
+    if (uiMode === 'note' || uiMode === 'region_confirm') {
       return
     }
     if (isStatusFeedbackLocked()) {
@@ -1781,6 +2048,11 @@ function teardown(): void {
     listenersRegistered = false
   }
 
+  if (regionConfirmResolve) {
+    const resolve = regionConfirmResolve
+    regionConfirmResolve = null
+    resolve(null)
+  }
   hostElement?.remove()
   hostElement = null
   shadowRoot = null
@@ -1793,6 +2065,14 @@ function teardown(): void {
   savedUndoButton = null
   savedHintEl = null
   savedRecallButton = null
+  regionConfirmPanel = null
+  regionConfirmTitleEl = null
+  regionConfirmThumbEl = null
+  regionConfirmInput = null
+  regionConfirmEmptyEl = null
+  regionConfirmSaveButton = null
+  regionConfirmCancelButton = null
+  regionConfirmExtracted = null
   saveButton = null
   findButton = null
   noteButton = null

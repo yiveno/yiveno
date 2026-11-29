@@ -50,6 +50,8 @@ export const MESSAGE_KEYS = [
   'selection_toolbar_saved_duplicate',
   'region_capture_hint',
   'region_capture_empty',
+  'region_capture_confirm_title',
+  'region_capture_confirm_empty',
   'region_capture_undo',
   'region_capture_undone',
   'selection_toolbar_saved_hint',
