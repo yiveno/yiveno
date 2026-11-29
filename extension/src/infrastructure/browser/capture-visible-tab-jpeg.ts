@@ -1,14 +1,20 @@
 /**
  * 将活动标签可见区域截为 320px 宽 JPEG Blob（OffscreenCanvas；SW 可用）。
+ * 另提供框选区域裁剪 JPEG（captureVisibleTabRegionJpeg）。
  * 不访问目标站点网络——仅 chrome.tabs.captureVisibleTab。
  */
 
+import { cssRectToDeviceRect, type CssViewportRect } from '@/core/capture/region-geometry'
 import {
   isCapturablePagePreviewUrl,
   normalizePagePreviewUrlKey,
   PAGE_PREVIEW_JPEG_QUALITY,
   PAGE_PREVIEW_TARGET_WIDTH_PX
 } from '@/infrastructure/indexeddb/page-preview-types'
+import {
+  REGION_PREVIEW_JPEG_QUALITY,
+  REGION_PREVIEW_MAX_WIDTH_PX
+} from '@/infrastructure/indexeddb/region-preview-types'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type CapturedPagePreviewJpeg = {
@@ -202,4 +208,190 @@ function safeHost(url: string): string | null {
   } catch {
     return null
   }
+}
+
+export type CapturedRegionJpeg = CapturedPagePreviewJpeg & {
+  dataUrl: string
+}
+
+export type CaptureVisibleTabRegionResult =
+  | { ok: true; preview: CapturedRegionJpeg }
+  | {
+      ok: false
+      reason: CaptureVisibleTabFailureReason
+      expectedHost?: string | null
+      activeHost?: string | null
+      error?: string
+    }
+
+/**
+ * 截取可见标签后按 CSS viewport 矩形裁剪为 JPEG。
+ * 复用 expectedUrl 门禁与失败细分；换算走 cssRectToDeviceRect（禁止 DPR 直乘）。
+ */
+export async function captureVisibleTabRegionJpeg(input: {
+  windowId?: number
+  expectedUrl?: string
+  rect: CssViewportRect
+  viewport: { width: number; height: number }
+}): Promise<CaptureVisibleTabRegionResult> {
+  if (input.expectedUrl && !isCapturablePagePreviewUrl(input.expectedUrl)) {
+    return { ok: false, reason: 'uncapturable', expectedHost: safeHost(input.expectedUrl) }
+  }
+
+  const windowId = input.windowId
+  const queryFilter: chrome.tabs.QueryInfo = {
+    active: true,
+    ...(windowId !== undefined ? { windowId } : { currentWindow: true })
+  }
+
+  try {
+    if (input.expectedUrl) {
+      const tabs = await chrome.tabs.query(queryFilter)
+      const active = tabs[0]
+      if (!active?.url || !urlsMatchForPreview(active.url, input.expectedUrl)) {
+        const expectedHost = safeHost(input.expectedUrl)
+        const activeHost = active?.url ? safeHost(active.url) : null
+        logger.info('RegionPreview', '跳过框选截图：活动 tab URL 与期望不符', {
+          expectedHost,
+          activeHost,
+          hasWindowId: windowId !== undefined
+        })
+        return {
+          ok: false,
+          reason: 'gate_mismatch',
+          expectedHost,
+          activeHost
+        }
+      }
+      if (!isCapturablePagePreviewUrl(active.url)) {
+        return {
+          ok: false,
+          reason: 'uncapturable',
+          expectedHost: safeHost(input.expectedUrl),
+          activeHost: safeHost(active.url)
+        }
+      }
+    }
+
+    let dataUrl: string
+    try {
+      dataUrl = await chrome.tabs.captureVisibleTab(windowId ?? chrome.windows.WINDOW_ID_CURRENT, {
+        format: 'jpeg',
+        quality: 80
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      logger.info('RegionPreview', 'captureVisibleTab 失败（框选裁剪跳过）', {
+        error: message,
+        hasWindowId: windowId !== undefined
+      })
+      return {
+        ok: false,
+        reason: 'capture_empty',
+        expectedHost: input.expectedUrl ? safeHost(input.expectedUrl) : null,
+        error: message
+      }
+    }
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      return {
+        ok: false,
+        reason: 'capture_empty',
+        expectedHost: input.expectedUrl ? safeHost(input.expectedUrl) : null
+      }
+    }
+
+    try {
+      const response = await fetch(dataUrl)
+      const rawBlob = await response.blob()
+      const bitmap = await createImageBitmap(rawBlob)
+      try {
+        const deviceRect = cssRectToDeviceRect(input.rect, input.viewport, {
+          width: bitmap.width,
+          height: bitmap.height
+        })
+        if (!deviceRect) {
+          return {
+            ok: false,
+            reason: 'resize_error',
+            expectedHost: input.expectedUrl ? safeHost(input.expectedUrl) : null,
+            error: 'device_rect_null'
+          }
+        }
+
+        let outWidth = deviceRect.width
+        let outHeight = deviceRect.height
+        if (outWidth > REGION_PREVIEW_MAX_WIDTH_PX) {
+          const scale = REGION_PREVIEW_MAX_WIDTH_PX / outWidth
+          outWidth = REGION_PREVIEW_MAX_WIDTH_PX
+          outHeight = Math.max(1, Math.round(outHeight * scale))
+        }
+
+        const canvas = new OffscreenCanvas(outWidth, outHeight)
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          throw new Error('OffscreenCanvas 2d 不可用')
+        }
+        ctx.drawImage(
+          bitmap,
+          deviceRect.x,
+          deviceRect.y,
+          deviceRect.width,
+          deviceRect.height,
+          0,
+          0,
+          outWidth,
+          outHeight
+        )
+        const blob = await canvas.convertToBlob({
+          type: 'image/jpeg',
+          quality: REGION_PREVIEW_JPEG_QUALITY
+        })
+        const croppedDataUrl = await blobToDataUrl(blob)
+        return {
+          ok: true,
+          preview: {
+            blob,
+            width: outWidth,
+            height: outHeight,
+            byteSize: blob.size,
+            dataUrl: croppedDataUrl
+          }
+        }
+      } finally {
+        bitmap.close()
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      logger.info('RegionPreview', '框选裁剪失败', {
+        error: message,
+        hasWindowId: windowId !== undefined
+      })
+      return {
+        ok: false,
+        reason: 'resize_error',
+        expectedHost: input.expectedUrl ? safeHost(input.expectedUrl) : null,
+        error: message
+      }
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return {
+      ok: false,
+      reason: 'capture_empty',
+      expectedHost: input.expectedUrl ? safeHost(input.expectedUrl) : null,
+      error: message
+    }
+  }
+}
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  const buffer = await blob.arrayBuffer()
+  const CHUNK = 0x8000
+  const view = new Uint8Array(buffer)
+  let binary = ''
+  for (let offset = 0; offset < view.length; offset += CHUNK) {
+    const end = Math.min(offset + CHUNK, view.length)
+    binary += String.fromCharCode.apply(null, view.subarray(offset, end) as unknown as number[])
+  }
+  return `data:${blob.type || 'image/jpeg'};base64,${btoa(binary)}`
 }

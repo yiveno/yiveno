@@ -11,6 +11,9 @@
   "context_menu_save_selection": {
     "message": "保存到 Yiveno"
   },
+  "context_menu_region_capture": {
+    "message": "框选保存到 Yiveno"
+  },
   "omnibox_default_suggestion": {
     "message": "提示：标题、站点或附注关键词。模糊线索 → 侧边栏"
   },
@@ -62,6 +65,9 @@
   "command_save_selection_with_note": {
     "message": "保存选中文本并加附注"
   },
+  "command_region_capture": {
+    "message": "框选保存到 Yiveno"
+  },
   "nav_aria_label": {
     "message": "页面导航"
   },
@@ -112,6 +118,18 @@
   },
   "selection_toolbar_saved_duplicate": {
     "message": "已经保存过了"
+  },
+  "region_capture_hint": {
+    "message": "拖动框住要保存的内容，Esc 取消"
+  },
+  "region_capture_empty": {
+    "message": "框内没有可保存的文字"
+  },
+  "region_capture_undo": {
+    "message": "撤销"
+  },
+  "region_capture_undone": {
+    "message": "已撤销"
   },
   "selection_toolbar_saved_hint": {
     "message": "用这段来找：「$1」— 打开后可先改再发",

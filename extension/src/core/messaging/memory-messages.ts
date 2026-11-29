@@ -25,6 +25,21 @@ const captureBookmarkPayloadSchema = z.object({
   ...capturePreviewTabContextSchema
 })
 
+/** 框选几何：CSS viewport 矩形 + viewport 尺寸 + DPR（裁剪换算用；禁止 DPR 直乘位图）。 */
+const regionCaptureGeometrySchema = z.object({
+  rect: z.object({
+    x: z.number(),
+    y: z.number(),
+    width: z.number().positive(),
+    height: z.number().positive()
+  }),
+  viewport: z.object({
+    width: z.number().positive(),
+    height: z.number().positive()
+  }),
+  devicePixelRatio: z.number().positive()
+})
+
 const captureTextExcerptPayloadSchema = z.object({
   selectedText: z.string().min(1),
   sourceUrl: z.url(),
@@ -34,6 +49,8 @@ const captureTextExcerptPayloadSchema = z.object({
   /** 用户附注（写入 clues.note；非独立 note 类型）。 */
   note: z.string().trim().max(500).optional(),
   captureEntry: CaptureEntrySchema.optional(),
+  /** 框选保存：携带裁剪几何；无此字段时行为与划词保存一致。 */
+  regionCapture: regionCaptureGeometrySchema.optional(),
   ...capturePreviewTabContextSchema
 })
 
@@ -81,6 +98,11 @@ const recordRecallSettlePayloadSchema = z.object({
 /** 悬停浮层：按库内 URL 取本机预览（回传 data URL；IDB 仍存 ArrayBuffer）。 */
 const getPagePreviewPayloadSchema = z.object({
   url: z.url()
+})
+
+/** 框选裁剪预览：按 memoryItemId 取本机 JPEG（回传 data URL）。 */
+const getRegionPreviewPayloadSchema = z.object({
+  memoryItemId: z.uuid()
 })
 
 /** Memory 操作面向 UI 的稳定错误码。 */
@@ -182,6 +204,13 @@ export type GetPagePreviewMessage = {
   payload: z.infer<typeof getPagePreviewPayloadSchema>
 }
 
+/** 读取本机框选裁剪预览（无则 PAGE_PREVIEW_NOT_FOUND）。 */
+export type GetRegionPreviewMessage = {
+  scope: BackgroundMessageScope
+  type: 'GET_REGION_PREVIEW'
+  payload: z.infer<typeof getRegionPreviewPayloadSchema>
+}
+
 export type MemoryBackgroundMessage =
   | CaptureBookmarkMessage
   | CaptureTextExcerptMessage
@@ -195,12 +224,15 @@ export type MemoryBackgroundMessage =
   | BackfillMemoryEmbeddingsMessage
   | ExportDetailExportMessage
   | GetPagePreviewMessage
+  | GetRegionPreviewMessage
 
 export type MemoryItemSuccessResponse = {
   ok: true
   item: MemoryItem
   /** 摘录保存去重命中已存未删条目时为 true（可选，后向兼容） */
   duplicate?: boolean
+  /** 框选裁剪 JPEG data URL（有 regionCapture 时尽力返回；duplicate 也返回但不落 store） */
+  regionPreviewDataUrl?: string
 }
 
 export type MemoryItemListSuccessResponse = {
@@ -300,4 +332,8 @@ export function parseExportDetailExportPayload(value: unknown) {
 
 export function parseGetPagePreviewPayload(value: unknown) {
   return getPagePreviewPayloadSchema.parse(value)
+}
+
+export function parseGetRegionPreviewPayload(value: unknown) {
+  return getRegionPreviewPayloadSchema.parse(value)
 }

@@ -162,6 +162,83 @@ describe('memory-handler', () => {
     expect(response.item.clues.note).toBe('want to revisit this')
   })
 
+  it('框选 regionCapture：截图失败不挡保存', async () => {
+    const crop = await import('@/infrastructure/browser/capture-visible-tab-jpeg')
+    const spy = vi.spyOn(crop, 'captureVisibleTabRegionJpeg').mockResolvedValue({
+      ok: false,
+      reason: 'capture_empty'
+    })
+
+    const response = await handleCaptureTextExcerpt({
+      selectedText: 'region capture text without crop',
+      sourceUrl: 'https://example.com/region-no-crop',
+      pageTitle: 'Region',
+      captureEntry: 'region_capture',
+      regionCapture: {
+        rect: { x: 10, y: 20, width: 100, height: 50 },
+        viewport: { width: 800, height: 600 },
+        devicePixelRatio: 2
+      }
+    })
+
+    expect(spy).toHaveBeenCalled()
+    expect(response.ok).toBe(true)
+    if (!response.ok || !('item' in response)) {
+      return
+    }
+    expect(response.item.clues.captureEntry).toBe('region_capture')
+    expect(response.regionPreviewDataUrl).toBeUndefined()
+    spy.mockRestore()
+  })
+
+  it('框选与划词同文本同 URL 命中 duplicate', async () => {
+    const crop = await import('@/infrastructure/browser/capture-visible-tab-jpeg')
+    const spy = vi.spyOn(crop, 'captureVisibleTabRegionJpeg').mockResolvedValue({
+      ok: false,
+      reason: 'capture_empty'
+    })
+
+    const payload = {
+      selectedText: 'same text same url for region dup',
+      sourceUrl: 'https://example.com/region-dup',
+      pageTitle: 'Dup Region'
+    }
+    const first = await handleCaptureTextExcerpt({
+      ...payload,
+      captureEntry: 'selection_toolbar'
+    })
+    expect(first.ok).toBe(true)
+
+    const second = await handleCaptureTextExcerpt({
+      ...payload,
+      captureEntry: 'region_capture',
+      regionCapture: {
+        rect: { x: 1, y: 1, width: 40, height: 40 },
+        viewport: { width: 800, height: 600 },
+        devicePixelRatio: 1
+      }
+    })
+    expect(second.ok).toBe(true)
+    if (!second.ok || !('item' in second)) {
+      return
+    }
+    expect(second.duplicate).toBe(true)
+    spy.mockRestore()
+  })
+
+  it('handleCaptureTextExcerpt 不可存页返回 CAPTURE_UNSAVABLE_PAGE', async () => {
+    const response = await handleCaptureTextExcerpt({
+      selectedText: 'cannot save chrome page',
+      sourceUrl: 'chrome://extensions',
+      pageTitle: 'Extensions'
+    })
+    expect(response.ok).toBe(false)
+    if (response.ok) {
+      return
+    }
+    expect(response.errorCode).toBe('CAPTURE_UNSAVABLE_PAGE')
+  })
+
   it('handleCaptureTextExcerpt 重复响应带 duplicate 且不闪 success badge', async () => {
     const payload = {
       selectedText: 'duplicate capture excerpt for badge skip',

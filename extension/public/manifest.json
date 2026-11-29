@@ -82,6 +82,9 @@
         "mac": "Alt+Shift+N"
       },
       "description": "__MSG_command_save_selection_with_note__"
+    },
+    "region_capture": {
+      "description": "__MSG_command_region_capture__"
     }
   },
   "action": {

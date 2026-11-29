@@ -57,6 +57,9 @@ export function getExtensionCommandDisplayTitle(
   if (command.name === 'save_selection_with_note') {
     return translate('command_title_save_selection_with_note')
   }
+  if (command.name === 'region_capture') {
+    return translate('command_region_capture')
+  }
   if (command.description && command.description !== command.name) {
     return command.description
   }

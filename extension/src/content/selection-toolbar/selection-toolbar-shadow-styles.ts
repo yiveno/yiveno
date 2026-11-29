@@ -100,6 +100,33 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     overflow: hidden;
     overflow-wrap: anywhere;
   }
+  .saved-region-thumb {
+    display: block;
+    max-width: 100%;
+    max-height: 96px;
+    margin: 2px 0 0;
+    border-radius: var(--radius);
+    object-fit: cover;
+  }
+  .saved-undo-button {
+    justify-self: start;
+    margin: 2px 0 0;
+    padding: 4px 10px;
+    border: none;
+    border-radius: var(--radius-full);
+    font: 600 12px/1.2 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
+    color: var(--accent-hover);
+    background: transparent;
+    cursor: pointer;
+  }
+  .saved-undo-button:hover:not(:disabled) {
+    background: var(--yiveno-primary-alpha-10);
+  }
+  .saved-undo-button:disabled {
+    cursor: wait;
+    opacity: var(--disabled-opacity);
+  }
   .saved-hint {
     margin: 0;
     font: 500 11px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',

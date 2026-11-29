@@ -33,7 +33,7 @@ type StorageMap = Record<string, unknown>
 
 function createChromeMock(initial: StorageMap = {}) {
   const store: StorageMap = { ...initial }
-  let menuExists = false
+  const existingMenuIds = new Set<string>()
   let lastError: { message: string } | undefined
   let onClickedHandler: ((info: unknown, tab?: unknown) => void) | null = null
 
@@ -65,16 +65,18 @@ function createChromeMock(initial: StorageMap = {}) {
       }
     },
     contextMenus: {
-      update: vi.fn((_id: string, _props: unknown, done?: () => void) => {
-        if (!menuExists) {
+      update: vi.fn((id: string, _props: unknown, done?: () => void) => {
+        if (!existingMenuIds.has(id)) {
           lastError = { message: 'No matching item' }
         } else {
           lastError = undefined
         }
         done?.()
       }),
-      create: vi.fn((_props: unknown, done?: () => void) => {
-        menuExists = true
+      create: vi.fn((props: { id?: string }, done?: () => void) => {
+        if (typeof props.id === 'string') {
+          existingMenuIds.add(props.id)
+        }
         lastError = undefined
         done?.()
       }),
@@ -103,7 +105,11 @@ function createChromeMock(initial: StorageMap = {}) {
       ])
     },
     __setMenuExists(value: boolean) {
-      menuExists = value
+      existingMenuIds.clear()
+      if (value) {
+        existingMenuIds.add(CONTEXT_MENU_SAVE_SELECTION_ID)
+        existingMenuIds.add('yiveno-region-capture')
+      }
     },
     __getOnClickedHandler() {
       return onClickedHandler
@@ -137,7 +143,7 @@ describe('context-menu listener', () => {
     }
   })
 
-  it('registerContextMenuItems 首次 create 选区菜单', async () => {
+  it('registerContextMenuItems 首次 create 选区与框选菜单', async () => {
     await registerContextMenuItems()
 
     expect(chrome.contextMenus.update).toHaveBeenCalled()
@@ -146,6 +152,14 @@ describe('context-menu listener', () => {
         id: CONTEXT_MENU_SAVE_SELECTION_ID,
         title: 'Save to Yiveno',
         contexts: ['selection']
+      },
+      expect.any(Function)
+    )
+    expect(chrome.contextMenus.create).toHaveBeenCalledWith(
+      {
+        id: 'yiveno-region-capture',
+        title: 'Save to Yiveno',
+        contexts: ['page', 'image', 'link']
       },
       expect.any(Function)
     )
@@ -161,10 +175,11 @@ describe('context-menu listener', () => {
     expect(chrome.contextMenus.create).not.toHaveBeenCalled()
   })
 
-  it('registerContextMenuItems 并发调用只执行一次', async () => {
+  it('registerContextMenuItems 并发调用只执行一次注册飞行', async () => {
     await Promise.all([registerContextMenuItems(), registerContextMenuItems()])
 
-    expect(chrome.contextMenus.create).toHaveBeenCalledTimes(1)
+    // 一次飞行内 upsert 两个菜单项（选区 + 框选）
+    expect(chrome.contextMenus.create).toHaveBeenCalledTimes(2)
   })
 
   it('handleContextMenuClick 保存选区为 Text Excerpt', async () => {

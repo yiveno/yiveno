@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseContentSelectionCommandMessage,
   parseContentSelectionErrorMessage,
+  parseContentStartRegionCaptureMessage,
   parseContentVoiceFeedbackMessage,
   isContentScopedMessage
 } from '@/core/messaging/content-messages'
@@ -85,6 +86,21 @@ describe('content-messages', () => {
         scope: 'background',
         type: 'SHOW_VOICE_FEEDBACK',
         message: 'x'
+      })
+    ).toBeNull()
+  })
+
+  it('解析 START_REGION_CAPTURE', () => {
+    expect(
+      parseContentStartRegionCaptureMessage({
+        scope: 'content',
+        type: 'START_REGION_CAPTURE'
+      })
+    ).toEqual({ scope: 'content', type: 'START_REGION_CAPTURE' })
+    expect(
+      parseContentStartRegionCaptureMessage({
+        scope: 'background',
+        type: 'START_REGION_CAPTURE'
       })
     ).toBeNull()
   })

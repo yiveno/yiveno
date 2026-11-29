@@ -5,7 +5,12 @@ import {
   isGettingStartedPageUrl,
   isSavablePageUrl
 } from '@/infrastructure/browser/active-tab-reader'
-import { captureTextExcerpt, openRecallShell } from '@/infrastructure/messaging/background-client'
+import {
+  captureTextExcerpt,
+  deleteMemoryItem,
+  openRecallShell
+} from '@/infrastructure/messaging/background-client'
+import { startRegionCaptureOverlay } from '@/content/selection-toolbar/region-capture'
 import {
   computeSelectionToolbarAnchor,
   matchNoteDraft,
@@ -25,11 +30,13 @@ import { createSelectionToolbarScrollDismissHandler } from '@/content/selection-
 import {
   parseContentSelectionCommandMessage,
   parseContentSelectionErrorMessage,
+  parseContentStartRegionCaptureMessage,
   parseContentVoiceFeedbackMessage,
   SELECTION_TOOLBAR_KEEPALIVE_PORT,
   SELECTION_TOOLBAR_PAGE_API_KEY,
   type ContentSelectionCommandResponse,
   type ContentSelectionErrorResponse,
+  type ContentStartRegionCaptureResponse,
   type ContentVoiceFeedbackResponse,
   type SelectionToolbarCommandType,
   type SelectionToolbarPageApi
@@ -91,6 +98,8 @@ let notePanel: HTMLElement | null = null
 /** 存成后的抓住感面板（预览 + 「用这段来找」入口）。 */
 let savedFeedbackPanel: HTMLElement | null = null
 let savedPreviewEl: HTMLElement | null = null
+let savedRegionThumbEl: HTMLImageElement | null = null
+let savedUndoButton: HTMLButtonElement | null = null
 let savedHintEl: HTMLElement | null = null
 let savedRecallButton: HTMLButtonElement | null = null
 let saveButton: HTMLButtonElement | null = null
@@ -108,6 +117,10 @@ let pendingCapture: PendingSelectionCapture | null = null
 let pendingNoteDraft: { selectedText: string; note: string } | null = null
 /** 存成后「用这段来找」用的正文（保存成功后已清页内选区） */
 let lastSavedSelectionText: string | null = null
+/** 框选保存成功后的条目 id（撤销用；duplicate 不设） */
+let lastSavedItemId: string | null = null
+/** 框选进行中：禁止并发第二次 START_REGION_CAPTURE */
+let regionCaptureInFlight = false
 /** 鼠标按下中（拖拽选词过程中 selectionchange 不评估展示） */
 let mouseDown = false
 /** 最近一次选区类按键时间（键盘唤出守卫） */
@@ -478,6 +491,19 @@ function ensureToolbarHost(): void {
   savedFeedbackPanel.className = 'saved-feedback'
   savedPreviewEl = document.createElement('p')
   savedPreviewEl.className = 'saved-preview'
+  savedRegionThumbEl = document.createElement('img')
+  savedRegionThumbEl.className = 'saved-region-thumb is-hidden'
+  savedRegionThumbEl.alt = ''
+  savedUndoButton = document.createElement('button')
+  savedUndoButton.type = 'button'
+  savedUndoButton.className = 'saved-undo-button is-hidden'
+  savedUndoButton.textContent = safeT('region_capture_undo') ?? 'Undo'
+  savedUndoButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
+  savedUndoButton.addEventListener('click', event => {
+    event.preventDefault()
+    event.stopPropagation()
+    void handleRegionCaptureUndo()
+  })
   savedHintEl = document.createElement('p')
   savedHintEl.className = 'saved-hint'
   savedHintEl.classList.add('is-hidden')
@@ -491,7 +517,13 @@ function ensureToolbarHost(): void {
     event.stopPropagation()
     void handleSavedRecallClick()
   })
-  savedFeedbackPanel.append(savedPreviewEl, savedHintEl, savedRecallButton)
+  savedFeedbackPanel.append(
+    savedPreviewEl,
+    savedRegionThumbEl,
+    savedUndoButton,
+    savedHintEl,
+    savedRecallButton
+  )
 
   shellElement = document.createElement('div')
   shellElement.className = 'shell'
@@ -574,10 +606,18 @@ function showStatus(state: 'saving' | 'saved' | 'error', label: string): void {
 }
 
 /**
- * 展示存成抓住感：预览正文 + 存成后「用这段来找」入口（预填开 Side Panel，不自动发）。
+ * 展示存成抓住感：预览正文 + 可选框选缩略图/撤销 + 存成后「用这段来找」。
  * GS 页例外：hint/按钮隐藏（试找走独立 Step 2）。
  */
-function showSavedFeedback(input: { preview: string; savedText?: string }): void {
+function showSavedFeedback(input: {
+  preview: string
+  savedText?: string
+  regionPreviewDataUrl?: string
+  /** 非 duplicate 时传入；显示撤销按钮 */
+  undoItemId?: string
+  /** 框选保存时隐藏「用这段来找」（本批以撤销为主） */
+  hideTryRecall?: boolean
+}): void {
   if (!savedFeedbackPanel || !savedPreviewEl || !savedHintEl) {
     return
   }
@@ -585,9 +625,29 @@ function showSavedFeedback(input: { preview: string; savedText?: string }): void
   const onGettingStarted = isGettingStartedPageUrl(window.location.href)
   const textForPrefill = input.savedText ?? input.preview
   lastSavedSelectionText = input.savedText ?? textForPrefill
+  lastSavedItemId = input.undoItemId ?? null
   const prefill = buildRecallPrefillClue(textForPrefill)
 
-  if (onGettingStarted || !savedRecallButton) {
+  if (savedRegionThumbEl) {
+    if (input.regionPreviewDataUrl) {
+      savedRegionThumbEl.src = input.regionPreviewDataUrl
+      savedRegionThumbEl.classList.remove('is-hidden')
+    } else {
+      savedRegionThumbEl.removeAttribute('src')
+      savedRegionThumbEl.classList.add('is-hidden')
+    }
+  }
+  if (savedUndoButton) {
+    if (input.undoItemId) {
+      savedUndoButton.classList.remove('is-hidden')
+      savedUndoButton.disabled = false
+      savedUndoButton.textContent = safeT('region_capture_undo') ?? 'Undo'
+    } else {
+      savedUndoButton.classList.add('is-hidden')
+    }
+  }
+
+  if (onGettingStarted || !savedRecallButton || input.hideTryRecall) {
     savedHintEl.textContent = ''
     savedHintEl.classList.add('is-hidden')
     if (savedRecallButton) {
@@ -714,6 +774,14 @@ function hideSavedFeedback(): void {
   if (savedPreviewEl) {
     savedPreviewEl.textContent = ''
   }
+  if (savedRegionThumbEl) {
+    savedRegionThumbEl.removeAttribute('src')
+    savedRegionThumbEl.classList.add('is-hidden')
+  }
+  if (savedUndoButton) {
+    savedUndoButton.classList.add('is-hidden')
+    savedUndoButton.disabled = false
+  }
   if (savedHintEl) {
     savedHintEl.textContent = ''
     savedHintEl.classList.add('is-hidden')
@@ -725,6 +793,7 @@ function hideSavedFeedback(): void {
     savedRecallButton.removeAttribute('aria-label')
   }
   lastSavedSelectionText = null
+  lastSavedItemId = null
 }
 
 function resetActionsView(): void {
@@ -891,42 +960,31 @@ function scheduleHideToolbar(delayMs = 0): void {
   }, delayMs)
 }
 
-async function handleSaveClick(
-  options: {
-    withNote?: boolean
-    captureEntry?: CaptureEntry
-  } = {}
-): Promise<boolean> {
+type PersistExcerptInput = {
+  selectedText: string
+  contextBefore?: string
+  contextAfter?: string
+  note?: string
+  captureEntry: CaptureEntry
+  regionCapture?: {
+    rect: { x: number; y: number; width: number; height: number }
+    viewport: { width: number; height: number }
+    devicePixelRatio: number
+  }
+  /** 框选：显示缩略图 + 撤销；隐藏 try-recall */
+  regionMode?: boolean
+}
+
+/**
+ * 划词与框选共用的保存链（禁止复制一份保存代码）。
+ * @returns true 表示保存响应 ok（含 duplicate）
+ */
+async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolean> {
   if (!ensureLiveContext() || buttonState === 'saving') {
     return false
   }
 
   try {
-    const capture = resolveCaptureForSave()
-    const selectedText = capture?.selectedText ?? ''
-    if (!selectedText) {
-      const gone = safeT('selection_toolbar_selection_gone')
-      if (gone === null) {
-        return false
-      }
-      if (notePanel) {
-        notePanel.classList.remove('is-open')
-      }
-      showStatus('error', gone)
-      scheduleHideToolbar(1600)
-      return false
-    }
-
-    let note: string | undefined
-    if (options.withNote) {
-      const raw = noteInput?.value.trim() ?? ''
-      if (!raw) {
-        noteInput?.focus()
-        return false
-      }
-      note = raw.slice(0, NOTE_MAX_LENGTH)
-    }
-
     const saving = safeT('selection_toolbar_saving')
     if (saving === null) {
       return false
@@ -937,15 +995,14 @@ async function handleSaveClick(
     showStatus('saving', saving)
 
     const response = await captureTextExcerpt({
-      selectedText,
+      selectedText: input.selectedText,
       sourceUrl: window.location.href,
       pageTitle: document.title,
-      ...(capture?.contextBefore ? { contextBefore: capture.contextBefore } : {}),
-      ...(capture?.contextAfter ? { contextAfter: capture.contextAfter } : {}),
-      ...(note === undefined ? {} : { note }),
-      captureEntry:
-        options.captureEntry ??
-        (isGettingStartedPageUrl(window.location.href) ? 'getting_started' : 'selection_toolbar')
+      ...(input.contextBefore ? { contextBefore: input.contextBefore } : {}),
+      ...(input.contextAfter ? { contextAfter: input.contextAfter } : {}),
+      ...(input.note === undefined ? {} : { note: input.note }),
+      captureEntry: input.captureEntry,
+      ...(input.regionCapture ? { regionCapture: input.regionCapture } : {})
     })
 
     if (!ensureLiveContext()) {
@@ -980,24 +1037,38 @@ async function handleSaveClick(
     if (saved === null) {
       return false
     }
-    // 保存成功：先清附注输入，避免 resetActionsView stash 已存附注
     if (noteInput) {
       noteInput.value = ''
     }
-    // 先切到 saved 态再清选区，避免 selectionchange 在 idle 时立刻 hideToolbar
     showStatus('saved', saved)
 
-    const preview = buildCaptureSavedPreview(selectedText)
+    const preview = buildCaptureSavedPreview(input.selectedText)
     try {
-      // Getting Started：清预填，避免误带进 Side Panel；试找走独立 Step 2
       if (isGettingStartedPageUrl(window.location.href)) {
         await writeRecallPrefill('')
       }
     } catch {
       // storage 失败不影响抓住感主文案
     }
-    // 存成后给「用这段来找」入口（预填开 Side Panel，不自动发）
-    showSavedFeedback({ preview, savedText: selectedText })
+
+    const regionPreviewDataUrl =
+      response &&
+      'regionPreviewDataUrl' in response &&
+      typeof response.regionPreviewDataUrl === 'string'
+        ? response.regionPreviewDataUrl
+        : undefined
+    const undoItemId =
+      !isDuplicate && input.regionMode && response && 'item' in response
+        ? response.item.id
+        : undefined
+
+    showSavedFeedback({
+      preview,
+      savedText: input.selectedText,
+      ...(regionPreviewDataUrl ? { regionPreviewDataUrl } : {}),
+      ...(undoItemId ? { undoItemId } : {}),
+      ...(input.regionMode ? { hideTryRecall: true } : {})
+    })
 
     clearPageSelection()
     clearPendingCapture()
@@ -1015,6 +1086,173 @@ async function handleSaveClick(
     showStatus('error', failed)
     scheduleHideToolbar(1800)
     return false
+  }
+}
+
+async function handleSaveClick(
+  options: {
+    withNote?: boolean
+    captureEntry?: CaptureEntry
+  } = {}
+): Promise<boolean> {
+  if (!ensureLiveContext() || buttonState === 'saving') {
+    return false
+  }
+
+  const capture = resolveCaptureForSave()
+  const selectedText = capture?.selectedText ?? ''
+  if (!selectedText) {
+    const gone = safeT('selection_toolbar_selection_gone')
+    if (gone === null) {
+      return false
+    }
+    if (notePanel) {
+      notePanel.classList.remove('is-open')
+    }
+    showStatus('error', gone)
+    scheduleHideToolbar(1600)
+    return false
+  }
+
+  let note: string | undefined
+  if (options.withNote) {
+    const raw = noteInput?.value.trim() ?? ''
+    if (!raw) {
+      noteInput?.focus()
+      return false
+    }
+    note = raw.slice(0, NOTE_MAX_LENGTH)
+  }
+
+  return persistExcerptCapture({
+    selectedText,
+    ...(capture?.contextBefore ? { contextBefore: capture.contextBefore } : {}),
+    ...(capture?.contextAfter ? { contextAfter: capture.contextAfter } : {}),
+    ...(note === undefined ? {} : { note }),
+    captureEntry:
+      options.captureEntry ??
+      (isGettingStartedPageUrl(window.location.href) ? 'getting_started' : 'selection_toolbar')
+  })
+}
+
+function waitTwoAnimationFrames(): Promise<void> {
+  return new Promise(resolve => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        resolve()
+      })
+    })
+  })
+}
+
+/** 框选保存成功后的撤销（DELETE_MEMORY_ITEM；绝不用于 duplicate）。 */
+async function handleRegionCaptureUndo(): Promise<void> {
+  if (!ensureLiveContext() || !lastSavedItemId) {
+    return
+  }
+  const itemId = lastSavedItemId
+  if (savedUndoButton) {
+    savedUndoButton.disabled = true
+  }
+  try {
+    const response = await deleteMemoryItem({ id: itemId })
+    if (!ensureLiveContext()) {
+      return
+    }
+    if (!response?.ok) {
+      let message = safeT('selection_toolbar_failed') ?? 'Failed'
+      if (response && 'errorCode' in response && isMemoryErrorCode(response.errorCode)) {
+        try {
+          message = tMemoryError(response.errorCode)
+        } catch {
+          // keep fallback
+        }
+      }
+      showStatus('error', message)
+      scheduleHideToolbar(1800)
+      return
+    }
+    const undone = safeT('region_capture_undone') ?? 'Undone'
+    showStatus('saved', undone)
+    hideSavedFeedback()
+    scheduleHideToolbar(1600)
+  } catch (error) {
+    if (isContextInvalidatedError(error) || !isExtensionContextValid()) {
+      teardown()
+      return
+    }
+    const failed = safeT('selection_toolbar_failed')
+    if (failed !== null) {
+      showStatus('error', failed)
+      scheduleHideToolbar(1800)
+    }
+  }
+}
+
+/** SW → START_REGION_CAPTURE：挂浮层 → 提取 → 两帧后保存。 */
+async function handleStartRegionCapture(): Promise<ContentStartRegionCaptureResponse> {
+  if (!ensureLiveContext()) {
+    return { ok: true }
+  }
+  if (regionCaptureInFlight) {
+    return { ok: true }
+  }
+  if (!isSavablePageUrl(window.location.href)) {
+    handleShowSelectionError('CAPTURE_UNSAVABLE_PAGE')
+    return { ok: true }
+  }
+
+  regionCaptureInFlight = true
+  try {
+    const outcome = await startRegionCaptureOverlay()
+    if (!ensureLiveContext()) {
+      return { ok: true }
+    }
+    if (outcome.status === 'cancelled') {
+      return { ok: true }
+    }
+    if (outcome.status === 'empty') {
+      ensureToolbarHost()
+      const empty = safeT('region_capture_empty') ?? 'No text to save in that region'
+      const anchor = {
+        top: 80,
+        left: Math.max(40, window.innerWidth / 2 - 80),
+        width: 40,
+        height: 20
+      }
+      positionToolbar(anchor, 36)
+      showStatus('error', empty)
+      scheduleHideToolbar(1800)
+      return { ok: true }
+    }
+
+    await waitTwoAnimationFrames()
+    if (!ensureLiveContext()) {
+      return { ok: true }
+    }
+
+    ensureToolbarHost()
+    const anchor = {
+      top: Math.max(16, outcome.extracted.regionCapture.rect.y),
+      left: Math.max(16, outcome.extracted.regionCapture.rect.x),
+      width: Math.max(40, outcome.extracted.regionCapture.rect.width),
+      height: 20
+    }
+    positionToolbar(anchor, 36)
+
+    await persistExcerptCapture({
+      selectedText: outcome.extracted.selectedText,
+      ...(outcome.extracted.contextBefore
+        ? { contextBefore: outcome.extracted.contextBefore }
+        : {}),
+      ...(outcome.extracted.contextAfter ? { contextAfter: outcome.extracted.contextAfter } : {}),
+      captureEntry: 'region_capture',
+      regionCapture: outcome.extracted.regionCapture,
+      regionMode: true
+    })
+    return { ok: true }
+  } finally {
+    regionCaptureInFlight = false
   }
 }
 
@@ -1116,7 +1354,10 @@ function handleRuntimeMessage(
   _sender: chrome.runtime.MessageSender,
   sendResponse: (
     response:
-      ContentSelectionCommandResponse | ContentSelectionErrorResponse | ContentVoiceFeedbackResponse
+      | ContentSelectionCommandResponse
+      | ContentSelectionErrorResponse
+      | ContentVoiceFeedbackResponse
+      | ContentStartRegionCaptureResponse
   ) => void
 ): boolean {
   const voiceFeedback = parseContentVoiceFeedbackMessage(message)
@@ -1131,6 +1372,18 @@ function handleRuntimeMessage(
     const shown = handleShowSelectionError(errorMessage.errorCode)
     sendResponse({ shown })
     return false
+  }
+
+  const regionStart = parseContentStartRegionCaptureMessage(message)
+  if (regionStart) {
+    void handleStartRegionCapture()
+      .then(response => {
+        sendResponse(response)
+      })
+      .catch(() => {
+        sendResponse({ ok: true })
+      })
+    return true
   }
 
   const command = parseContentSelectionCommandMessage(message)
@@ -1536,6 +1789,8 @@ function teardown(): void {
   notePanel = null
   savedFeedbackPanel = null
   savedPreviewEl = null
+  savedRegionThumbEl = null
+  savedUndoButton = null
   savedHintEl = null
   savedRecallButton = null
   saveButton = null
@@ -1549,6 +1804,8 @@ function teardown(): void {
   buttonState = 'idle'
   pendingNoteDraft = null
   lastSavedSelectionText = null
+  lastSavedItemId = null
+  regionCaptureInFlight = false
   mouseDown = false
   lastSelectionKeyDownAt = null
   clearPendingCapture()

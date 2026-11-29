@@ -25,6 +25,10 @@ vi.mock('@/infrastructure/browser/selection-toolbar-command', () => ({
   dispatchSelectionToolbarCommand: vi.fn().mockResolvedValue({ status: 'ok' })
 }))
 
+vi.mock('@/infrastructure/browser/region-capture-command', () => ({
+  startRegionCaptureForTab: vi.fn().mockResolvedValue(undefined)
+}))
+
 vi.mock('@/infrastructure/browser/action-badge', () => ({
   flashActionBadge: vi.fn().mockResolvedValue(undefined)
 }))
@@ -56,6 +60,9 @@ describe('command listeners', () => {
     vi.stubGlobal('chrome', {
       commands: {
         onCommand: { addListener: onCommandAddListener }
+      },
+      tabs: {
+        query: vi.fn().mockResolvedValue([{ id: 1, url: 'https://example.com', windowId: 1 }])
       }
     })
   })

@@ -25,11 +25,14 @@ import {
   BEHAVIOR_STATS_INDEX_BY_OWNER_LAST_VISIT,
   BEHAVIOR_STATS_INDEX_BY_OWNER_VISIT_COUNT,
   PORTRAIT_FACTS_STORE,
-  PORTRAIT_FACTS_INDEX_BY_OWNER
+  PORTRAIT_FACTS_INDEX_BY_OWNER,
+  MEMORY_REGION_PREVIEW_STORE,
+  MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
+  MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED
 } from '@/infrastructure/indexeddb/constants'
 import type { IndexedDBDefinition } from '@/infrastructure/indexeddb/manager'
 
-/** 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实。 */
+/** 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪。 */
 function upgradeMemoryDatabase(
   database: IDBDatabase,
   transaction: IDBTransaction,
@@ -161,6 +164,21 @@ function upgradeMemoryDatabase(
         keyPath: 'id'
       })
       portraitStore.createIndex(PORTRAIT_FACTS_INDEX_BY_OWNER, 'ownerId', { unique: false })
+    }
+  }
+
+  // v11：框选裁剪截图（本地-only；不进 Backup / 云同步；build-only + contains guard）。
+  if (oldVersion < 11) {
+    if (!database.objectStoreNames.contains(MEMORY_REGION_PREVIEW_STORE)) {
+      const regionStore = database.createObjectStore(MEMORY_REGION_PREVIEW_STORE, {
+        keyPath: 'id'
+      })
+      regionStore.createIndex(MEMORY_REGION_PREVIEW_INDEX_BY_OWNER, 'ownerId', { unique: false })
+      regionStore.createIndex(
+        MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
+        ['ownerId', 'capturedAt'],
+        { unique: false }
+      )
     }
   }
 }

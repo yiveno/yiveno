@@ -47,6 +47,18 @@ export type ContentSelectionErrorResponse = {
   shown: boolean
 }
 
+const contentStartRegionCaptureSchema = z.object({
+  scope: z.literal(CONTENT_MESSAGE_SCOPE),
+  type: z.literal('START_REGION_CAPTURE')
+})
+
+/** SW → content：启动框选浮层（右键菜单 / region_capture 命令）。 */
+export type ContentStartRegionCaptureMessage = z.infer<typeof contentStartRegionCaptureSchema>
+
+export type ContentStartRegionCaptureResponse = {
+  ok: true
+}
+
 const contentVoiceFeedbackSchema = z.object({
   scope: z.literal(CONTENT_MESSAGE_SCOPE),
   type: z.literal('SHOW_VOICE_FEEDBACK'),
@@ -103,6 +115,13 @@ export function parseContentVoiceFeedbackMessage(
   value: unknown
 ): ContentVoiceFeedbackMessage | null {
   const parsed = contentVoiceFeedbackSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
+export function parseContentStartRegionCaptureMessage(
+  value: unknown
+): ContentStartRegionCaptureMessage | null {
+  const parsed = contentStartRegionCaptureSchema.safeParse(value)
   return parsed.success ? parsed.data : null
 }
 

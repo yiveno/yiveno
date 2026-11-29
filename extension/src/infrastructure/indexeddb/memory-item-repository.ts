@@ -40,6 +40,7 @@ import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dre
 import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
+import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { normalizePagePreviewUrlKey } from '@/infrastructure/indexeddb/page-preview-types'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
@@ -1074,6 +1075,7 @@ export class MemoryItemRepository {
     await dreamingDuplicateGroupRepository.clearOwnerGroups(ownerId)
     await memoryLinkStatusRepository.clearOwner(ownerId)
     await pagePreviewRepository.clearOwner(ownerId)
+    await regionPreviewRepository.clearOwner(ownerId)
     await portraitFactsRepository.clearByOwner(ownerId)
 
     return items.filter(item => item.ownerId === ownerId).length

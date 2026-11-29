@@ -68,6 +68,7 @@ import {
   handleDeleteMemoryItem,
   handleGetMemoryItem,
   handleGetPagePreview,
+  handleGetRegionPreview,
   handleListMemoryItems,
   handleBackfillMemoryEmbeddings,
   handleExportDetailExport,
@@ -230,6 +231,8 @@ async function dispatchBackgroundMessage(
       return handleExportDetailExport(message.payload)
     case 'GET_PAGE_PREVIEW':
       return handleGetPagePreview(message.payload)
+    case 'GET_REGION_PREVIEW':
+      return handleGetRegionPreview(message.payload)
     case 'RECALL_WITH_CLUE':
       return handleRecallWithClue(message.payload)
     case 'PORTRAIT_PROMOTE_ON_CONFIRM':

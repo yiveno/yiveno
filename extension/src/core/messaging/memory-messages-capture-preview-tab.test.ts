@@ -38,6 +38,29 @@ describe('CAPTURE payload tabId/windowId', () => {
     })
   })
 
+  it('parseCaptureTextExcerptPayload 接受 regionCapture 几何', () => {
+    expect(
+      parseCaptureTextExcerptPayload({
+        selectedText: 'framed',
+        sourceUrl: 'https://example.com/r',
+        pageTitle: 'R',
+        captureEntry: 'region_capture',
+        regionCapture: {
+          rect: { x: 1, y: 2, width: 30, height: 40 },
+          viewport: { width: 800, height: 600 },
+          devicePixelRatio: 2
+        }
+      })
+    ).toMatchObject({
+      captureEntry: 'region_capture',
+      regionCapture: {
+        rect: { x: 1, y: 2, width: 30, height: 40 },
+        viewport: { width: 800, height: 600 },
+        devicePixelRatio: 2
+      }
+    })
+  })
+
   it('parseCaptureBookmarkPayload 接受 windowId', () => {
     expect(
       parseCaptureBookmarkPayload({

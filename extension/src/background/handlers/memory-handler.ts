@@ -21,6 +21,7 @@ import {
   parseDeleteMemoryItemPayload,
   parseGetMemoryItemPayload,
   parseGetPagePreviewPayload,
+  parseGetRegionPreviewPayload,
   parseListMemoryItemsPayload,
   parseRecordRecallDismissPayload,
   parseRecordRecallSettlePayload,
@@ -29,11 +30,13 @@ import {
 } from '@/core/messaging/memory-messages'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
+import { captureVisibleTabRegionJpeg } from '@/infrastructure/browser/capture-visible-tab-jpeg'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import {
   bytesToDataUrl,
   normalizePagePreviewUrlKey
 } from '@/infrastructure/indexeddb/page-preview-types'
+import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { flowFail, flowOk, flowStart, previewText } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -116,6 +119,39 @@ export async function handleCaptureTextExcerpt(
       })
       return toErrorResponse('CAPTURE_UNSAVABLE_PAGE')
     }
+
+    // 框选：先裁剪截图（失败不挡保存），再走原保存链
+    let regionPreviewDataUrl: string | undefined
+    let regionPreviewBytes: ArrayBuffer | undefined
+    let regionPreviewMeta:
+      | {
+          width: number
+          height: number
+          byteSize: number
+          mimeType: string
+        }
+      | undefined
+    if (input.regionCapture) {
+      const crop = await captureVisibleTabRegionJpeg({
+        rect: input.regionCapture.rect,
+        viewport: input.regionCapture.viewport,
+        expectedUrl: input.sourceUrl,
+        ...optionalProp('windowId', input.windowId)
+      })
+      if (crop.ok) {
+        regionPreviewDataUrl = crop.preview.dataUrl
+        regionPreviewBytes = await crop.preview.blob.arrayBuffer()
+        regionPreviewMeta = {
+          width: crop.preview.width,
+          height: crop.preview.height,
+          byteSize: crop.preview.byteSize,
+          mimeType: crop.preview.blob.type || 'image/jpeg'
+        }
+      } else {
+        logger.info('RegionPreview', '框选裁剪失败不挡保存', { reason: crop.reason })
+      }
+    }
+
     const { item, duplicate } = await memoryItemService.captureTextExcerpt({
       payload: {
         selectedText: input.selectedText,
@@ -141,7 +177,9 @@ export async function handleCaptureTextExcerpt(
       entry: input.captureEntry ?? 'context_menu',
       textPreview: previewText(input.selectedText),
       hasNote: Boolean(input.note),
-      duplicate
+      duplicate,
+      hasRegionCapture: Boolean(input.regionCapture),
+      hasRegionPreview: Boolean(regionPreviewDataUrl)
     })
     if (!duplicate) {
       void capturePagePreviewOnSave({
@@ -151,7 +189,42 @@ export async function handleCaptureTextExcerpt(
         logger.warn('PagePreview', '保存摘录后截图失败', error)
       })
     }
-    return duplicate ? { ok: true, item, duplicate: true } : { ok: true, item }
+
+    // 非 duplicate 且裁剪成功 → 落 memory_region_previews；duplicate 只回传 dataUrl
+    if (
+      !duplicate &&
+      input.regionCapture &&
+      regionPreviewBytes &&
+      regionPreviewMeta &&
+      regionPreviewDataUrl
+    ) {
+      try {
+        const ownerId = await getCurrentOwnerId()
+        await regionPreviewRepository.put({
+          id: item.id,
+          ownerId,
+          memoryItemId: item.id,
+          bytes: regionPreviewBytes,
+          mimeType: regionPreviewMeta.mimeType,
+          byteSize: regionPreviewMeta.byteSize,
+          width: regionPreviewMeta.width,
+          height: regionPreviewMeta.height,
+          capturedAt: new Date().toISOString(),
+          rectCss: input.regionCapture.rect,
+          viewport: input.regionCapture.viewport,
+          devicePixelRatio: input.regionCapture.devicePixelRatio
+        })
+      } catch (error) {
+        logger.warn('RegionPreview', '框选裁剪入库失败', error)
+      }
+    }
+
+    return {
+      ok: true,
+      item,
+      ...(duplicate ? { duplicate: true as const } : {}),
+      ...(regionPreviewDataUrl ? { regionPreviewDataUrl } : {})
+    }
   } catch (error) {
     flowFail('Capture', '捕获摘录', startedAt, error)
     void flashActionBadge('error')
@@ -235,6 +308,10 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
     void bumpMemoryLibraryRevision().catch(error => {
       logger.warn('Memory', '库修订信号更新失败', error)
     })
+    // 框选裁剪：best-effort 顺带删，失败不挡删除响应
+    void regionPreviewRepository.deleteByMemoryItemId(item.id).catch(error => {
+      logger.warn('RegionPreview', '删除条目后清框选裁剪失败', error)
+    })
     flowOk('Memory', '删除条目', startedAt, { id: item.id, type: item.type })
     return { ok: true, item }
   } catch (error) {
@@ -306,6 +383,39 @@ export async function handleGetPagePreview(payload: unknown): Promise<MemoryBack
     }
   } catch (error) {
     flowFail('PagePreview', '读取预览', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 读取本机框选裁剪预览（无则 PAGE_PREVIEW_NOT_FOUND）。 */
+export async function handleGetRegionPreview(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('RegionPreview', '读取框选裁剪')
+  try {
+    const input = parseGetRegionPreviewPayload(payload)
+    const ownerId = await getCurrentOwnerId()
+    const record = await regionPreviewRepository.getByMemoryItemId(ownerId, input.memoryItemId)
+    if (!record) {
+      flowOk('RegionPreview', '读取框选裁剪', startedAt, {
+        memoryItemId: input.memoryItemId,
+        found: false
+      })
+      return toErrorResponse('PAGE_PREVIEW_NOT_FOUND')
+    }
+    const dataUrl = bytesToDataUrl(record.bytes, record.mimeType)
+    flowOk('RegionPreview', '读取框选裁剪', startedAt, {
+      memoryItemId: input.memoryItemId,
+      found: true,
+      width: record.width,
+      height: record.height
+    })
+    return {
+      ok: true,
+      dataUrl,
+      width: record.width,
+      height: record.height
+    }
+  } catch (error) {
+    flowFail('RegionPreview', '读取框选裁剪', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

@@ -1088,7 +1088,7 @@ Side Panel 内：有命中时**告知相关总数 N**，按符合度排序，**�
 `id`, `ownerId`, `sourceLocalProfileId`, `clues`, `createdAt`, `updatedAt`, `deletedAt?`
 
 - `ownerId` = `accountId ?? localProfileId`
-- `CaptureEntry` = `popup`（**遗留枚举 id**，原 Action Popup 时代默认 capture 来源；≠ 现行找东西主壳）| `context_menu` | `selection_toolbar` | `omnibox` | `shortcut` | `sync` | `import`
+- `CaptureEntry` = `popup`（**遗留枚举 id**，原 Action Popup 时代默认 capture 来源；≠ 现行找东西主壳）| `context_menu` | `selection_toolbar` | `omnibox` | `shortcut` | `sync` | `import` | `getting_started` | `region_capture`（框选保存）
 
 ### 2.3 Payload（必填摘要）
 

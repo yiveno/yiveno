@@ -9,6 +9,7 @@ import {
   focusOrOpenLibraryTab,
   focusOrOpenSettingsTab
 } from '@/infrastructure/browser/extension-tab'
+import { startRegionCaptureForTab } from '@/infrastructure/browser/region-capture-command'
 import { dispatchSelectionToolbarCommand } from '@/infrastructure/browser/selection-toolbar-command'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -68,6 +69,15 @@ export function registerCommandListeners(): void {
   // 须在同步前缀前完成 handler 注册；预载缓存异步、不挡注册
   registerExtensionCommandHandler('voice_recall_open', async () => {
     await handleVoiceRecallOpenCommand()
+  })
+
+  registerExtensionCommandHandler('region_capture', async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (!tab) {
+      await flashActionBadge('error')
+      return
+    }
+    await startRegionCaptureForTab(tab)
   })
 
   chrome.commands.onCommand.addListener(command => {

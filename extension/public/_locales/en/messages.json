@@ -11,6 +11,9 @@
   "context_menu_save_selection": {
     "message": "Save to Yiveno"
   },
+  "context_menu_region_capture": {
+    "message": "Save region to Yiveno"
+  },
   "omnibox_default_suggestion": {
     "message": "Tip: Title, site, or note keyword. Fuzzy → Side Panel"
   },
@@ -62,6 +65,9 @@
   "command_save_selection_with_note": {
     "message": "Save selected text with a note"
   },
+  "command_region_capture": {
+    "message": "Save region to Yiveno"
+  },
   "nav_aria_label": {
     "message": "Page navigation"
   },
@@ -112,6 +118,18 @@
   },
   "selection_toolbar_saved_duplicate": {
     "message": "Already saved to Yiveno"
+  },
+  "region_capture_hint": {
+    "message": "Drag to frame what to save. Esc to cancel."
+  },
+  "region_capture_empty": {
+    "message": "No text to save in that region"
+  },
+  "region_capture_undo": {
+    "message": "Undo"
+  },
+  "region_capture_undone": {
+    "message": "Undone"
   },
   "selection_toolbar_saved_hint": {
     "message": "Find with this: “$1” — edit before sending",

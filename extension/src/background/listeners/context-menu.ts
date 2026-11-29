@@ -7,6 +7,7 @@ import { ensureBackgroundBootstrapped } from '@/background/bootstrap-ready'
 import { resolveMemoryErrorCode } from '@/background/handlers/memory-handler'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
+import { startRegionCaptureForTab } from '@/infrastructure/browser/region-capture-command'
 import { notifySelectionToolbarError } from '@/infrastructure/browser/selection-toolbar-command'
 import { initUiLocaleFromSettings, t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
@@ -14,8 +15,15 @@ import { logger } from '@/infrastructure/logging/logger'
 /** 右键菜单：保存选区到 Yiveno。 */
 export const CONTEXT_MENU_SAVE_SELECTION_ID = 'yiveno-save-selection' as const
 
-function getContextMenuTitle(): string {
+/** 右键菜单：框选保存到 Yiveno。 */
+export const CONTEXT_MENU_REGION_CAPTURE_ID = 'yiveno-region-capture' as const
+
+function getSaveSelectionTitle(): string {
   return t('context_menu_save_selection')
+}
+
+function getRegionCaptureTitle(): string {
+  return t('context_menu_region_capture')
 }
 
 let listenersRegistered = false
@@ -35,17 +43,17 @@ function promisifyContextMenuAction(action: (done: () => void) => void): Promise
   })
 }
 
-/** 创建或更新单个菜单项（先 update，不存在再 create）。 */
-async function upsertContextMenuItem(): Promise<void> {
-  const title = getContextMenuTitle()
+type ContextMenuContexts = NonNullable<chrome.contextMenus.CreateProperties['contexts']>
 
+/** 创建或更新单个菜单项（先 update，不存在再 create）。 */
+async function upsertContextMenuItem(input: {
+  id: string
+  title: string
+  contexts: ContextMenuContexts
+}): Promise<void> {
   try {
     await promisifyContextMenuAction(done => {
-      chrome.contextMenus.update(
-        CONTEXT_MENU_SAVE_SELECTION_ID,
-        { title, contexts: ['selection'] },
-        done
-      )
+      chrome.contextMenus.update(input.id, { title: input.title, contexts: input.contexts }, done)
     })
     return
   } catch (error) {
@@ -58,22 +66,33 @@ async function upsertContextMenuItem(): Promise<void> {
   await promisifyContextMenuAction(done => {
     chrome.contextMenus.create(
       {
-        id: CONTEXT_MENU_SAVE_SELECTION_ID,
-        title,
-        contexts: ['selection']
+        id: input.id,
+        title: input.title,
+        contexts: input.contexts
       },
       done
     )
   })
 }
 
-/** 创建或更新右键选区菜单项；并发调用会合并为一次。仅在 chrome.runtime.onInstalled 中调用。 */
+/** 创建或更新右键菜单项；并发调用会合并为一次。仅在 chrome.runtime.onInstalled 中调用。 */
 export async function registerContextMenuItems(): Promise<void> {
   if (registerMenuInFlight) {
     return registerMenuInFlight
   }
 
-  registerMenuInFlight = upsertContextMenuItem()
+  registerMenuInFlight = (async () => {
+    await upsertContextMenuItem({
+      id: CONTEXT_MENU_SAVE_SELECTION_ID,
+      title: getSaveSelectionTitle(),
+      contexts: ['selection']
+    })
+    await upsertContextMenuItem({
+      id: CONTEXT_MENU_REGION_CAPTURE_ID,
+      title: getRegionCaptureTitle(),
+      contexts: ['page', 'image', 'link']
+    })
+  })()
     .catch(error => {
       logger.error('ContextMenu', '注册右键菜单失败', error)
       throw error
@@ -85,11 +104,20 @@ export async function registerContextMenuItems(): Promise<void> {
   return registerMenuInFlight
 }
 
-/** 处理右键菜单点击：保存 Text Excerpt。 */
+/** 处理右键菜单点击：保存 Text Excerpt 或启动框选。 */
 export async function handleContextMenuClick(
   info: chrome.contextMenus.OnClickData,
   tab?: chrome.tabs.Tab
 ): Promise<void> {
+  if (info.menuItemId === CONTEXT_MENU_REGION_CAPTURE_ID) {
+    if (!tab) {
+      await flashActionBadge('error')
+      return
+    }
+    await startRegionCaptureForTab(tab)
+    return
+  }
+
   if (info.menuItemId !== CONTEXT_MENU_SAVE_SELECTION_ID) {
     return
   }
