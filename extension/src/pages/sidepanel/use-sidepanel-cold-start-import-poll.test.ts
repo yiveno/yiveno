@@ -61,10 +61,8 @@ vi.mock('@/infrastructure/storage/first-recall-onboarding-storage', () => ({
   EXCERPT_CAPTURE_COUNT_LOCAL_KEY: 'excerpt_capture_count',
   parseRecallPrefillStorageValue: vi.fn(),
   readExcerptCaptureCount: vi.fn(async () => 0),
-  readFirstDataEncouragementShown: (...args: unknown[]) =>
-    readFirstDataEncouragementShownMock(...args),
-  markFirstDataEncouragementShown: (...args: unknown[]) =>
-    markFirstDataEncouragementShownMock(...args),
+  readFirstDataEncouragementShown: () => readFirstDataEncouragementShownMock(),
+  markFirstDataEncouragementShown: () => markFirstDataEncouragementShownMock(),
   RECALL_PREFILL_SESSION_KEY: 'recall_prefill'
 }))
 
