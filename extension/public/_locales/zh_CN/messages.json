@@ -2464,10 +2464,10 @@
     "message": "书签正在导入。你也可以先划存一句，保存后就能用自己的话找到。"
   },
   "popup_getting_started_quiet_title": {
-    "message": "记忆库还是空的"
+    "message": "保存后会出现在这里"
   },
   "popup_getting_started_quiet_body": {
-    "message": "开始使用页开着，这里先不重复提示。关掉它后，这里会继续带你保存第一行。"
+    "message": "在开始使用页导入书签，或先存一句演示。之后，你可以在这里用自己的话找到它们。"
   },
   "popup_open_bookmark_settings": {
     "message": "打开书签设置"

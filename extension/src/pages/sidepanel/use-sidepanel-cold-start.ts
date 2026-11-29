@@ -30,13 +30,17 @@ export function getStatusPollDelayMs(baseIntervalMs: number, consecutiveFailures
   )
 }
 
-import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
+import {
+  CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
+  type ChromeBookmarkImportState
+} from '@/core/memory/chrome-bookmark-import-state'
 import {
   shouldShowColdStartGate,
   shouldShowColdStartPostReleaseBanner,
   COLD_START_POST_RELEASE_BANNER_TTL_MS,
   type ColdStartPipelineState
 } from '@/core/memory/cold-start-pipeline-state'
+import { USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import {
   coldStartEnrichmentBatchProgressRatio,
   type ColdStartEnrichmentBatch
@@ -444,7 +448,8 @@ export function useSidepanelColdStart(
   }
 
   /**
-   * 库成员变更信号：划存 bump `excerptCaptureCount` / `memoryLibraryRevision`；删除 / 清库 bump revision。
+   * 库成员 / 设置 / 书签导入变更信号：划存 bump `excerptCaptureCount` / `memoryLibraryRevision`；
+   * Settings 一次性导入写 `chrome_bookmark_import`；设置变更写 `userSettings`。
    * Panel 一直开着时无 visibilitychange，须靠此把空态 / 首存引导对齐到最新库态。
    * 仅可见时刷 DOM（与 ADR-019 可见门禁同向）；不可见留给回前台 probe。
    */
@@ -457,14 +462,25 @@ export function useSidepanelColdStart(
     }
     const membershipTouched =
       EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes || MEMORY_LIBRARY_REVISION_LOCAL_KEY in changes
-    if (!membershipTouched) {
+    const settingsOrImportTouched =
+      USER_SETTINGS_STORAGE_KEY in changes || CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes
+    if (!membershipTouched && !settingsOrImportTouched) {
       return
     }
     if (document.visibilityState !== 'visible') {
       return
     }
-    void loadFirstSaveState()
-    void probeMemoryLibrary()
+    if (membershipTouched) {
+      void loadFirstSaveState()
+      void probeMemoryLibrary()
+    }
+    if (settingsOrImportTouched) {
+      // 一次性导入可能已 completed：须直接 startImportPolling 读最新 importedCount，
+      // 不能只靠 refreshBookmarkIngestSetting（终态不会启轮询）。
+      void refreshBookmarkIngestSetting()
+      startImportPolling()
+      void probeMemoryLibrary()
+    }
   }
 
   watch(showColdStartGate, (blocked, wasBlocked) => {
@@ -583,11 +599,18 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 书签库存：导入计数；库已 ready 且无摘录计数时视为至少有书签可召（防首存引导误伤）。 */
+  /**
+   * 书签库存：优先导入计数，其次 probe 读到的 bookmarkCount；
+   * 库已 ready 且无摘录计数时视为至少有书签可召（防首存引导误伤）。
+   */
   const firstSaveBookmarkCount = computed(() => {
     const imported = importState.value?.importedCount ?? 0
     if (imported > 0) {
       return imported
+    }
+    const probed = bookmarkCount.value ?? 0
+    if (probed > 0) {
+      return probed
     }
     if (libraryState.value === 'ready' && excerptCaptureCount.value === 0) {
       return 1

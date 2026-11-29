@@ -148,14 +148,27 @@ describe('recall-shell-empty-copy', () => {
     ).toBe(false)
   })
 
-  it('首存引导 + GS 同屏：返回安静文案', () => {
+  it('首存引导 + GS 同屏：返回安静态落点文案（非关 GS 指示）', async () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
       firstSaveGuidance: true,
       gettingStartedOpen: true
     })
-    expect(copy?.title).toBe('Your library is still empty')
-    expect(copy?.body).toMatch(/Getting Started is open/i)
+    expect(copy?.title).toBe(testTranslateEn('popup_getting_started_quiet_title'))
+    expect(copy?.body).toBe(testTranslateEn('popup_getting_started_quiet_body'))
+    expect(copy?.body).not.toMatch(/Close it|stay quiet|关掉它|开始使用页开着/i)
+    expect(copy?.body).not.toMatch(/\bSearch\b/)
     expect(copy?.body).not.toMatch(FORBIDDEN)
+
+    const zh = (await import('../../../public/_locales/zh_CN/messages.json')).default as {
+      popup_getting_started_quiet_title: { message: string }
+      popup_getting_started_quiet_body: { message: string }
+    }
+    expect(zh.popup_getting_started_quiet_title.message).toBe('保存后会出现在这里')
+    expect(zh.popup_getting_started_quiet_body.message).toBe(
+      '在开始使用页导入书签，或先存一句演示。之后，你可以在这里用自己的话找到它们。'
+    )
+    expect(zh.popup_getting_started_quiet_body.message).not.toMatch(/关掉它|开始使用页开着|搜索/)
+    expect(zh.popup_getting_started_quiet_title.message).not.toMatch(/搜索/)
   })
 
   it('首存引导 + importing：用 importing 正文', () => {

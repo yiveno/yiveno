@@ -2467,10 +2467,10 @@
     "message": "Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words."
   },
   "popup_getting_started_quiet_title": {
-    "message": "Your library is still empty"
+    "message": "What you save will appear here"
   },
   "popup_getting_started_quiet_body": {
-    "message": "Getting Started is open, so this panel will stay quiet for now. Close it and the first-save guidance will come back here."
+    "message": "Import bookmarks on Getting Started, or save a demo line first. Then find them here in your own words."
   },
   "popup_open_bookmark_settings": {
     "message": "Open bookmark settings"

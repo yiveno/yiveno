@@ -6,9 +6,12 @@
 import { effectScope, ref, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
+import {
+  CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
+  type ChromeBookmarkImportState
+} from '@/core/memory/chrome-bookmark-import-state'
 import type { ColdStartPipelineState } from '@/core/memory/cold-start-pipeline-state'
-import { DEFAULT_USER_SETTINGS } from '@/core/settings/user-settings'
+import { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import {
   COLD_START_POLL_INTERVAL_MS,
   CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS,
@@ -325,6 +328,97 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     await flushMicrotasks()
     expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBe(callsAtCompleted)
     expect(listMemoryItemsMock.mock.calls.length).toBe(2)
+  })
+
+  it('已开 Panel：CHROME_BOOKMARK_IMPORT_STORAGE_KEY 变更后退出首存引导且不重挂载', async () => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible'
+    })
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+    })
+    // 初始空库 + 旧 completed(0)；storage 变更后读到新 importedCount
+    listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({
+      ok: true,
+      state: completedImport({ importedCount: 0, totalCount: 0 })
+    })
+
+    harness = mountColdStart()
+    const mountedApi = harness.api
+    harness.api.importState.value = completedImport({ importedCount: 0, totalCount: 0 })
+    harness.api.libraryState.value = 'empty'
+    harness.api.bookmarkCount.value = 0
+    expect(harness.api.firstSaveGuidanceMode.value).toBe(true)
+
+    fetchChromeBookmarkImportStatusMock.mockClear()
+    fetchUserSettingsMock.mockClear()
+    listMemoryItemsMock.mockClear()
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({
+      ok: true,
+      state: completedImport({ importedCount: 42 })
+    })
+    listMemoryItemsMock.mockResolvedValue({ ok: true, items: [{}], total: 42 })
+
+    harness.api.handleLibraryMembershipStorageChanged(
+      {
+        [CHROME_BOOKMARK_IMPORT_STORAGE_KEY]: {
+          newValue: completedImport({ importedCount: 42 })
+        }
+      },
+      'local'
+    )
+    await flushMicrotasks(12)
+
+    expect(harness.api).toBe(mountedApi)
+    expect(harness.api.importState.value?.importedCount).toBe(42)
+    expect(harness.api.firstSaveGuidanceMode.value).toBe(false)
+    expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('已开 Panel：USER_SETTINGS_STORAGE_KEY 变更会刷新 ingest 并启动导入状态读取', async () => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible'
+    })
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+    })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({
+      ok: true,
+      state: completedImport({ importedCount: 0, totalCount: 0 })
+    })
+    listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
+
+    harness = mountColdStart()
+    await flushMicrotasks()
+    fetchUserSettingsMock.mockClear()
+    fetchChromeBookmarkImportStatusMock.mockClear()
+
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+    })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({
+      ok: true,
+      state: completedImport({ importedCount: 0, totalCount: 0 })
+    })
+
+    harness.api.handleLibraryMembershipStorageChanged(
+      {
+        [USER_SETTINGS_STORAGE_KEY]: {
+          newValue: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+        }
+      },
+      'local'
+    )
+    await flushMicrotasks(12)
+
+    expect(fetchUserSettingsMock.mock.calls.length).toBeGreaterThanOrEqual(1)
+    expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBeGreaterThanOrEqual(1)
   })
 })
 

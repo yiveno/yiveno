@@ -19,9 +19,9 @@ const EN: Record<string, string> = {
     'Highlight a sentence on any page, then come back and find it in your own words.',
   popup_first_save_body_importing:
     'Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words.',
-  popup_getting_started_quiet_title: 'Your library is still empty',
+  popup_getting_started_quiet_title: 'What you save will appear here',
   popup_getting_started_quiet_body:
-    'Getting Started is open, so this panel will stay quiet for now. Close it and the first-save guidance will come back here.',
+    'Import bookmarks on Getting Started, or save a demo line first. Then find them here in your own words.',
   popup_open_bookmark_settings: 'Open bookmark settings',
   popup_empty_library_empty_title: 'Nothing saved yet',
   popup_empty_library_empty_body_prefix: 'Your library is empty. ',
