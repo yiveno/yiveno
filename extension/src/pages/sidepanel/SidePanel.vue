@@ -92,6 +92,7 @@ import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import {
   resolveSidepanelBannerStack,
+  shouldShowCloudCheckBanner,
   splitSidepanelBannerStack,
   type SidepanelBannerId
 } from '@/pages/sidepanel/sidepanel-banner-stack'
@@ -257,7 +258,13 @@ const activeBannerStack = computed(() =>
     website_mismatch: showWebsiteAccountMismatch.value,
     sign_out_remap: Boolean(signOutRemapNotice.value),
     website_connect: showWebsiteConnectBanner.value,
-    cloud_check: anonymousCaptchaRetryNeeded.value && signedIn.value !== true,
+    // 准备阶段（库未就绪 / 冷启动门禁）抑制 cloud_check，避免与首存引导抢注意力
+    cloud_check: shouldShowCloudCheckBanner({
+      anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value,
+      signedIn: signedIn.value,
+      libraryState: libraryState.value,
+      coldStartGateVisible: showColdStartGate.value
+    }),
     post_release: showColdStartPostReleaseBanner.value
   })
 )

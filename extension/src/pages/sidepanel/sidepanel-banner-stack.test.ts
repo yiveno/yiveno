@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   resolveSidepanelBannerStack,
+  shouldShowCloudCheckBanner,
   splitSidepanelBannerStack,
   type SidepanelBannerFlags
 } from '@/pages/sidepanel/sidepanel-banner-stack'
@@ -92,5 +93,40 @@ describe('splitSidepanelBannerStack', () => {
       visible: ['post_release'],
       overflow: []
     })
+  })
+})
+
+describe('shouldShowCloudCheckBanner', () => {
+  const readyNoGate = {
+    anonymousCaptchaRetryNeeded: true,
+    signedIn: false as boolean | null,
+    libraryState: 'ready' as const,
+    coldStartGateVisible: false
+  }
+
+  it('ready 且无门禁且 retryNeeded 且未登录 → true', () => {
+    expect(shouldShowCloudCheckBanner(readyNoGate)).toBe(true)
+  })
+
+  it("libraryState 为 'empty' → false", () => {
+    expect(shouldShowCloudCheckBanner({ ...readyNoGate, libraryState: 'empty' })).toBe(false)
+  })
+
+  it("libraryState 为 'unknown' → false", () => {
+    expect(shouldShowCloudCheckBanner({ ...readyNoGate, libraryState: 'unknown' })).toBe(false)
+  })
+
+  it('coldStartGateVisible 为 true → false', () => {
+    expect(shouldShowCloudCheckBanner({ ...readyNoGate, coldStartGateVisible: true })).toBe(false)
+  })
+
+  it('signedIn 为 true → false', () => {
+    expect(shouldShowCloudCheckBanner({ ...readyNoGate, signedIn: true })).toBe(false)
+  })
+
+  it('anonymousCaptchaRetryNeeded 为 false → false', () => {
+    expect(shouldShowCloudCheckBanner({ ...readyNoGate, anonymousCaptchaRetryNeeded: false })).toBe(
+      false
+    )
   })
 })

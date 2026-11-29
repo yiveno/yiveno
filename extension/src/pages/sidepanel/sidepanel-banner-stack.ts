@@ -3,6 +3,8 @@
  * 纯函数：输入各条显示条件 → 有序活跃列表；同屏最多 2 条，其余进展开行。
  */
 
+import type { RecallShellLibraryState } from '@/core/recall/recall-shell-empty-copy'
+
 /** 横幅身份（按优先级高→低顺序枚举成员即默认序）。 */
 export type SidepanelBannerId =
   | 'offline' // 离线状态条
@@ -49,4 +51,22 @@ export function splitSidepanelBannerStack(
     visible: active.slice(0, safeCap),
     overflow: active.slice(safeCap)
   }
+}
+
+/**
+ * 是否展示 cloud_check 横幅。
+ * 仅库已就绪且冷启动门禁未挡时才出；准备阶段（探测中 / 空库 / 门禁）抑制，避免与首存引导抢注意力。
+ */
+export function shouldShowCloudCheckBanner(input: {
+  anonymousCaptchaRetryNeeded: boolean
+  signedIn: boolean | null
+  libraryState: RecallShellLibraryState
+  coldStartGateVisible: boolean
+}): boolean {
+  return (
+    input.anonymousCaptchaRetryNeeded === true &&
+    input.signedIn !== true &&
+    input.libraryState === 'ready' &&
+    input.coldStartGateVisible === false
+  )
 }
