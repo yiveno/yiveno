@@ -29,3 +29,27 @@ export function shouldShowAnonymousCaptchaRetry(state: {
 
   return false
 }
+
+/** 准备阶段云端验证状态（Gate / 首存空态共用）。 */
+export type CloudPreparationStatus = 'preparing' | 'ready' | 'failed'
+
+/**
+ * 由鉴权快照派生准备阶段云端状态行。
+ * signedIn 未知 → null（不渲染）；失败优先于 pending。
+ */
+export function resolveCloudPreparationStatus(input: {
+  signedIn: boolean | null
+  anonymousSessionPending: boolean
+  anonymousCaptchaRetryNeeded: boolean
+}): CloudPreparationStatus | null {
+  if (input.signedIn === null) {
+    return null
+  }
+  if (input.anonymousCaptchaRetryNeeded) {
+    return 'failed'
+  }
+  if (input.anonymousSessionPending) {
+    return 'preparing'
+  }
+  return 'ready'
+}

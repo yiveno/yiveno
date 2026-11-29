@@ -28,6 +28,7 @@ import {
   handleBindVerifyCode,
   handleConvertAnonymousAccount,
   handleRetryAnonymousCaptcha,
+  handleEnsureAnonymousSessionBackground,
   handleGetSubscriptionStatus,
   handleGetSyncStatus,
   handleRefreshAuthProfile,
@@ -164,6 +165,8 @@ async function dispatchBackgroundMessage(
       return handleProbeWebsiteSignedIn()
     case 'RETRY_ANONYMOUS_CAPTCHA':
       return handleRetryAnonymousCaptcha()
+    case 'ENSURE_ANONYMOUS_SESSION_BACKGROUND':
+      return handleEnsureAnonymousSessionBackground()
     case 'BIND_REQUEST_CODE':
       return handleBindRequestCode(message.payload)
     case 'BIND_VERIFY_CODE':

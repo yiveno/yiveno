@@ -22,6 +22,7 @@ import type {
   BindVerifyCodeResponse,
   ConvertAnonymousAccountResponse,
   RetryAnonymousCaptchaResponse,
+  EnsureAnonymousSessionBackgroundResponse,
   ResolveLoginMigrationResponse,
   GetSubscriptionStatusResponse,
   GetSyncStatusResponse,
@@ -582,6 +583,14 @@ export async function retryAnonymousCaptcha(): Promise<RetryAnonymousCaptchaResp
   return sendBackgroundMessage<RetryAnonymousCaptchaResponse>({
     scope: 'background',
     type: 'RETRY_ANONYMOUS_CAPTCHA'
+  })
+}
+
+/** Side Panel：准备阶段补触发后台匿名会话（fire-and-forget）。 */
+export async function ensureAnonymousSessionBackground(): Promise<EnsureAnonymousSessionBackgroundResponse> {
+  return sendBackgroundMessage<EnsureAnonymousSessionBackgroundResponse>({
+    scope: 'background',
+    type: 'ENSURE_ANONYMOUS_SESSION_BACKGROUND'
   })
 }
 

@@ -359,6 +359,15 @@
   "sidepanel_cloud_check_cta_busy": {
     "message": "等待验证中…"
   },
+  "sidepanel_cloud_prep_preparing": {
+    "message": "云端准备中…"
+  },
+  "sidepanel_cloud_prep_ready": {
+    "message": "云端已就绪"
+  },
+  "sidepanel_cloud_prep_failed": {
+    "message": "云端未就绪，本机功能照常可用。"
+  },
   "sidepanel_account_website_mismatch": {
     "message": "官网当前登录的是另一个账号"
   },

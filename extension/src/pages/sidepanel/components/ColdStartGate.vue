@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import type { CloudPreparationStatus } from '@/core/identity/anonymous-captcha-retry'
 import {
   getColdStartProgressDisplay,
   type ColdStartPipelineState,
@@ -23,7 +24,22 @@ const props = defineProps<{
   stalled?: boolean
   /** 连续读状态失败 */
   readFailed?: boolean
+  /** 云端验证准备态；null 不渲染 */
+  cloudStatus?: CloudPreparationStatus | null
 }>()
+
+const cloudStatusCopyKey = computed(() => {
+  switch (props.cloudStatus) {
+    case 'preparing':
+      return 'sidepanel_cloud_prep_preparing'
+    case 'ready':
+      return 'sidepanel_cloud_prep_ready'
+    case 'failed':
+      return 'sidepanel_cloud_prep_failed'
+    default:
+      return null
+  }
+})
 
 const emit = defineEmits<{
   skip: []
@@ -160,6 +176,17 @@ const detailLine = computed(() => {
           {{ t('cold_start_step_ai') }}
         </li>
       </ol>
+      <p
+        v-if="cloudStatusCopyKey"
+        class="cold-start-gate__cloud-status"
+        :class="{
+          'cold-start-gate__cloud-status--failed': cloudStatus === 'failed',
+          'cold-start-gate__cloud-status--ready': cloudStatus === 'ready'
+        }"
+        role="status"
+      >
+        {{ t(cloudStatusCopyKey) }}
+      </p>
       <p v-if="readFailed" class="cold-start-gate__error" role="alert">
         {{ t('cold_start_gate_read_failed') }}
       </p>
@@ -278,6 +305,21 @@ const detailLine = computed(() => {
 .cold-start-gate__step--done {
   color: var(--on-surface);
   opacity: 0.85;
+}
+
+.cold-start-gate__cloud-status {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.cold-start-gate__cloud-status--ready {
+  color: var(--on-surface);
+}
+
+.cold-start-gate__cloud-status--failed {
+  color: var(--on-surface);
 }
 
 .cold-start-gate__error {

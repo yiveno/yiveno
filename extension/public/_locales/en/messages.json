@@ -359,6 +359,15 @@
   "sidepanel_cloud_check_cta_busy": {
     "message": "Waiting for check…"
   },
+  "sidepanel_cloud_prep_preparing": {
+    "message": "Preparing cloud features…"
+  },
+  "sidepanel_cloud_prep_ready": {
+    "message": "Cloud features ready"
+  },
+  "sidepanel_cloud_prep_failed": {
+    "message": "Cloud features aren't ready yet. On-device features work as usual."
+  },
   "sidepanel_account_website_mismatch": {
     "message": "The website is signed in with a different account"
   },

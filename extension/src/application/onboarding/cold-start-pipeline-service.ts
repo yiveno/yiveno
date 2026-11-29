@@ -4,6 +4,7 @@
  * Getting Started 可跳过；本 pipeline 是 Side Panel 全屏进度的工程门禁。
  */
 
+import { requestAnonymousSessionForCloudNeed } from '@/application/auth/request-anonymous-session-for-cloud'
 import {
   ensureChromeBookmarksImported,
   getChromeBookmarkImportStatus,
@@ -408,6 +409,9 @@ export async function runColdStartPipeline(): Promise<ColdStartPipelineState> {
         version: COLD_START_PIPELINE_VERSION,
         startedAt: new Date().toISOString()
       })
+
+      // 准备阶段默认后台拉匿名会话（fire-and-forget；不挡 pipeline 放行）
+      requestAnonymousSessionForCloudNeed('cold_start_preparation')
 
       const settings = await getUserSettings()
       if (!settings.chromeBookmarkIngestEnabled) {

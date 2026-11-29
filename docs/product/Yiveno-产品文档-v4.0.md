@@ -1344,6 +1344,8 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 **实现：** `application/onboarding/cold-start-pipeline-service.ts`；状态 `core/memory/cold-start-pipeline-state.ts`（含 `shouldShowColdStartPostReleaseBanner`）；UI `ColdStartGate.vue` + Side Panel 放行后轻条；消息 `GET_COLD_START_STATUS`。存量书签导入已 `completed` 且尚无冷启动状态 → 迁移为 `ready`（`migrated_existing`），**不**重弹门禁；**不**读 `installOnboardingDone`。pipeline 尚未落盘时：仅当导入 running/pending（或 pipeline 自身应挡）才挡主壳。
 
+**云端验证准备（Normative · 体验）：** 非迁移 / 非已 ready 的 pipeline 在落盘 `running` 后**默认后台**触发匿名 Turnstile 会话（`requestAnonymousSessionForCloudNeed('cold_start_preparation')`；fire-and-forget）。Side Panel 挂载时若仍 `anonymousSessionPending`，经 `ENSURE_ANONYMOUS_SESSION_BACKGROUND` 补触发一次。状态行（preparing / ready / failed）显示在 ColdStartGate 与首存空态（门禁未挡且库未 ready）；**失败不挡** `local_ready` 放行；手动前景重试仍走 `RETRY_ANONYMOUS_CAPTCHA`（库 ready 后的 `cloud_check` 横幅条件与文案不变）。
+
 #### A. 空库诚实（不得编造）
 
 1. 使用空记忆库配置档（或 Settings → 数据 → 清除本机记忆；**确认不删 Chrome 原生书签**）；确认书签灌库开关关。
@@ -2817,6 +2819,7 @@ RecallOutcomeEvent {
 
 | 日期       | 变更                                                                                                                                                                                                                                                                                                                                                                                |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-30 | **云端验证准备默认后台：** 冷启动 pipeline 落盘 running 后 fire-and-forget 匿名会话；Side Panel `ENSURE_ANONYMOUS_SESSION_BACKGROUND` 补触发；Gate/首存空态状态行；失败不挡 `local_ready`；§5.8.1                                                                                                                                                                                   |
 | 2026-11-25 | **结果卡悬停预览 · 滚动收起 + 停稳重武装：** 一滚即收；停稳且仍悬停再延迟出层；禁止锁滚动；§7 形态表；与 §5.9 **分计**                                                                                                                                                                                                                                                              |
 | 2026-11-25 | **C1 条件可信度（A 层）：** 解析抽 `hedge                                                                                                                                                                                                                                                                                                                                           | neutral | firm`；会话 `conditions` 确定性计分；检索加权 boost 永不硬过滤；B 层/晋升/可查性留给 C2；§7.0 补切片 |
 | 2026-11-20 | **匿名认证收尾（ADR-028 / O1）：** 方案 C 试用 + D device token；转正同 userId；周日 cron 清理超期匿名（90 天 / dry-run / 每轮 ≤500）；§登录态对齐 + AUTH_GUIDE 生命周期                                                                                                                                                                                                            |

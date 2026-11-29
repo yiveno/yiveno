@@ -9,6 +9,8 @@ import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 
+import { resolveCloudPreparationStatus } from '@/core/identity/anonymous-captcha-retry'
+import { ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/pending-anonymous-session'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
@@ -63,7 +65,8 @@ import {
   portraitDeclineFact,
   probeWebsiteSignedIn,
   recallWithClue,
-  retryAnonymousCaptcha
+  retryAnonymousCaptcha,
+  ensureAnonymousSessionBackground
 } from '@/infrastructure/messaging/background-client'
 import {
   clearSignOutRemapNotice,
@@ -179,6 +182,10 @@ const websiteConnectBusy = ref(false)
 const websiteConnectError = ref('')
 /** Turnstile 失败 → 云端验证横幅（仅 failed，不含 pending） */
 const anonymousCaptchaRetryNeeded = ref(false)
+/** 未登录且尚无匿名会话（懒创建 pending） */
+const anonymousSessionPending = ref(false)
+/** 本挂载周期至多补触发一次后台匿名会话 */
+const ensureAnonymousBackgroundOnce = ref(false)
 const cloudCheckBusy = ref(false)
 const cloudCheckError = ref('')
 /** invalid 退登后：全量回迁提示（flush 成败分文案） */
@@ -253,6 +260,23 @@ const {
   onAutoSubmitPrefill: clueText => {
     autoSubmitPrefillClue(clueText)
   }
+})
+
+/** 准备阶段云端验证状态行 */
+const cloudPreparationStatus = computed(() =>
+  resolveCloudPreparationStatus({
+    signedIn: signedIn.value,
+    anonymousSessionPending: anonymousSessionPending.value,
+    anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value
+  })
+)
+/** 门禁未挡 + 库未就绪时在首存空态展示 preparing/failed */
+const showCloudPrepInEmpty = computed(() => {
+  if (showColdStartGate.value || libraryState.value === 'ready') {
+    return false
+  }
+  const status = cloudPreparationStatus.value
+  return status === 'preparing' || status === 'failed'
 })
 
 /** header 横幅：按优先级有序；同屏最多 2 条，其余进展开行。 */
@@ -745,7 +769,7 @@ function handleVoiceRecallHandoffStorageChanged(
   })()
 }
 
-/** Side Panel 共用的 storage.onChanged：session 预填 + local 库成员信号 + 语音 handoff。 */
+/** Side Panel 共用的 storage.onChanged：session 预填 + local 库成员信号 + 语音 handoff + captcha 失败态。 */
 function handleSidePanelStorageChanged(
   changes: Record<string, chrome.storage.StorageChange>,
   areaName: string
@@ -753,6 +777,9 @@ function handleSidePanelStorageChanged(
   handleRecallPrefillStorageChanged(changes, areaName)
   handleLibraryMembershipStorageChanged(changes, areaName)
   handleVoiceRecallHandoffStorageChanged(changes, areaName)
+  if (areaName === 'local' && ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY in changes) {
+    void loadGreetingIdentity()
+  }
 }
 
 /** 读取展示名供空态问候；无展示名时用邮箱本地段。失败不阻塞主路径。 */
@@ -765,6 +792,7 @@ async function loadGreetingIdentity(): Promise<void> {
       extensionAccountId.value = null
       extensionIsAnonymous.value = false
       anonymousCaptchaRetryNeeded.value = false
+      anonymousSessionPending.value = false
       showWebsiteAccountMismatch.value = false
       void refreshWebsiteConnectBanner(false)
       void refreshSignOutRemapNotice()
@@ -774,6 +802,7 @@ async function loadGreetingIdentity(): Promise<void> {
     extensionAccountId.value = response.binding?.accountId?.trim() || null
     extensionIsAnonymous.value = response.isAnonymous === true
     anonymousCaptchaRetryNeeded.value = response.anonymousCaptchaRetryNeeded === true
+    anonymousSessionPending.value = response.anonymousSessionPending === true
     void refreshWebsiteConnectBanner(response.signedIn)
     void refreshWebsiteAccountMismatch(response.signedIn)
     void refreshSignOutRemapNotice()
@@ -800,6 +829,7 @@ async function loadGreetingIdentity(): Promise<void> {
     extensionAccountId.value = null
     extensionIsAnonymous.value = false
     anonymousCaptchaRetryNeeded.value = false
+    anonymousSessionPending.value = false
     showWebsiteAccountMismatch.value = false
   }
 }
@@ -1956,7 +1986,16 @@ onMounted(() => {
   void maybeUploadDualThreadSketch().catch(() => {
     // 忽略：上传失败不挡找东西
   })
-  void loadGreetingIdentity()
+  void (async () => {
+    await loadGreetingIdentity()
+    // pending 时补触发后台匿名会话（每挂载至多一次；自动失败后再走前景 CTA）
+    if (anonymousSessionPending.value && !ensureAnonymousBackgroundOnce.value) {
+      ensureAnonymousBackgroundOnce.value = true
+      void ensureAnonymousSessionBackground().catch(() => {
+        // 忽略：后台触发失败不挡主路径；状态行仍可由 GET_AUTH_STATE 刷新
+      })
+    }
+  })()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
     void loadGreetingIdentity()
   })
@@ -2048,6 +2087,7 @@ onUnmounted(() => {
       :state="coldStartGateState"
       :stalled="coldStartGateStalled"
       :read-failed="coldStartStatusReadFailed"
+      :cloud-status="cloudPreparationStatus"
       @skip="skipColdStartGateForSession"
       @retry="retryColdStartStatusRefresh"
     />
@@ -2309,6 +2349,45 @@ onUnmounted(() => {
               </template>
               <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
             </p>
+            <p
+              v-if="showCloudPrepInEmpty && cloudPreparationStatus === 'preparing'"
+              class="recall-empty-cloud-status"
+              role="status"
+            >
+              {{ t('sidepanel_cloud_prep_preparing') }}
+            </p>
+            <div
+              v-else-if="showCloudPrepInEmpty && cloudPreparationStatus === 'failed'"
+              class="recall-empty-cloud-status recall-empty-cloud-status--failed"
+              role="status"
+            >
+              <span>{{ t('sidepanel_cloud_prep_failed') }}</span>
+              <button
+                type="button"
+                class="recall-empty-inline-link"
+                :disabled="cloudCheckBusy"
+                :title="
+                  cloudCheckBusy
+                    ? t('sidepanel_cloud_check_cta_busy')
+                    : t('sidepanel_cloud_check_cta')
+                "
+                :aria-label="
+                  cloudCheckBusy
+                    ? t('sidepanel_cloud_check_cta_busy')
+                    : t('sidepanel_cloud_check_cta')
+                "
+                @click="completeCloudCheckFromBanner"
+              >
+                {{
+                  cloudCheckBusy
+                    ? t('sidepanel_cloud_check_cta_busy')
+                    : t('sidepanel_cloud_check_cta')
+                }}
+              </button>
+              <p v-if="cloudCheckError" class="recall-empty-cloud-status-error" role="alert">
+                {{ cloudCheckError }}
+              </p>
+            </div>
             <div v-if="showFirstSaveHelpCta" class="recall-empty-actions">
               <AppButton type="button" variant="tonal" @click="handleOpenHelpSettings">
                 {{ t('popup_first_save_help') }}
@@ -3080,6 +3159,26 @@ onUnmounted(() => {
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
   text-wrap: pretty;
+}
+
+.recall-empty-cloud-status {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.recall-empty-cloud-status--failed {
+  color: var(--on-surface);
+}
+
+.recall-empty-cloud-status-error {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--error, var(--on-surface));
 }
 
 .recall-empty-inline-link {

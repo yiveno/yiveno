@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { shouldShowAnonymousCaptchaRetry } from '@/core/identity/anonymous-captcha-retry'
+import {
+  resolveCloudPreparationStatus,
+  shouldShowAnonymousCaptchaRetry
+} from '@/core/identity/anonymous-captcha-retry'
 
 describe('shouldShowAnonymousCaptchaRetry', () => {
   it('仅 captcha 失败且未登录时出现', () => {
@@ -69,5 +72,54 @@ describe('shouldShowAnonymousCaptchaRetry', () => {
         anonymousSessionPending: true
       })
     ).toBe(false)
+  })
+})
+
+describe('resolveCloudPreparationStatus', () => {
+  it('signedIn 未知 → null', () => {
+    expect(
+      resolveCloudPreparationStatus({
+        signedIn: null,
+        anonymousSessionPending: true,
+        anonymousCaptchaRetryNeeded: true
+      })
+    ).toBeNull()
+  })
+
+  it('captcha 失败 → failed（优先于 pending）', () => {
+    expect(
+      resolveCloudPreparationStatus({
+        signedIn: false,
+        anonymousSessionPending: true,
+        anonymousCaptchaRetryNeeded: true
+      })
+    ).toBe('failed')
+  })
+
+  it('pending 且未失败 → preparing', () => {
+    expect(
+      resolveCloudPreparationStatus({
+        signedIn: false,
+        anonymousSessionPending: true,
+        anonymousCaptchaRetryNeeded: false
+      })
+    ).toBe('preparing')
+  })
+
+  it('已有会话且未失败 → ready', () => {
+    expect(
+      resolveCloudPreparationStatus({
+        signedIn: true,
+        anonymousSessionPending: false,
+        anonymousCaptchaRetryNeeded: false
+      })
+    ).toBe('ready')
+    expect(
+      resolveCloudPreparationStatus({
+        signedIn: false,
+        anonymousSessionPending: false,
+        anonymousCaptchaRetryNeeded: false
+      })
+    ).toBe('ready')
   })
 })

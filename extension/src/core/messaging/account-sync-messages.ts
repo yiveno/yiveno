@@ -264,6 +264,20 @@ export type RetryAnonymousCaptchaResponse =
       error?: string
     }
 
+/** Side Panel：准备阶段补触发后台匿名会话（fire-and-forget）。 */
+export type EnsureAnonymousSessionBackgroundMessage = {
+  scope: BackgroundMessageScope
+  type: 'ENSURE_ANONYMOUS_SESSION_BACKGROUND'
+}
+
+export type EnsureAnonymousSessionBackgroundResponse =
+  | { ok: true }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
 /** Settings / Side Panel：发绑定 OTP。 */
 export type BindRequestCodeMessage = {
   scope: BackgroundMessageScope
@@ -700,6 +714,7 @@ export type AccountSyncBackgroundMessage =
   | GetAuthStateMessage
   | ProbeWebsiteSignedInMessage
   | RetryAnonymousCaptchaMessage
+  | EnsureAnonymousSessionBackgroundMessage
   | BindRequestCodeMessage
   | BindVerifyCodeMessage
   | ConvertAnonymousAccountMessage
@@ -730,6 +745,7 @@ export type AccountSyncBackgroundResponse =
   | GetAuthStateResponse
   | ProbeWebsiteSignedInResponse
   | RetryAnonymousCaptchaResponse
+  | EnsureAnonymousSessionBackgroundResponse
   | BindRequestCodeResponse
   | BindVerifyCodeResponse
   | ConvertAnonymousAccountResponse

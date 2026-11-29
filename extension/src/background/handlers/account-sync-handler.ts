@@ -12,6 +12,7 @@ import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookm
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
+import { requestAnonymousSessionForCloudNeed } from '@/application/auth/request-anonymous-session-for-cloud'
 import type {
   AccountSyncErrorCode,
   AuthConnectWebsiteResponse,
@@ -21,6 +22,7 @@ import type {
   BindRequestCodeResponse,
   BindVerifyCodeResponse,
   ConvertAnonymousAccountResponse,
+  EnsureAnonymousSessionBackgroundResponse,
   GetAuthStateResponse,
   ProbeWebsiteSignedInResponse,
   RetryAnonymousCaptchaResponse,
@@ -902,6 +904,17 @@ export async function handleRetryAnonymousCaptcha(): Promise<RetryAnonymousCaptc
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }
+}
+
+/**
+ * ENSURE_ANONYMOUS_SESSION_BACKGROUND — Side Panel 准备阶段补触发后台匿名会话。
+ * fire-and-forget：不 await 建成；手动前景重试仍走 RETRY_ANONYMOUS_CAPTCHA。
+ */
+export function handleEnsureAnonymousSessionBackground(): EnsureAnonymousSessionBackgroundResponse {
+  const startedAt = flowStart('Auth', 'ENSURE_ANONYMOUS_SESSION_BACKGROUND')
+  requestAnonymousSessionForCloudNeed('sidepanel_preparation')
+  flowOk('Auth', 'ENSURE_ANONYMOUS_SESSION_BACKGROUND', startedAt, { outcome: 'triggered' })
+  return { ok: true }
 }
 
 /**
