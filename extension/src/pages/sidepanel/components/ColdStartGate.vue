@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import {
-  getColdStartOverallPercent,
+  getColdStartProgressDisplay,
   type ColdStartPipelineState,
   type ColdStartStage
 } from '@/core/memory/cold-start-pipeline-state'
@@ -44,7 +44,15 @@ onBeforeUnmount(() => {
   setColdStartGateOutsideInert(gateRootRef.value, false)
 })
 
-const percent = computed(() => getColdStartOverallPercent(props.state))
+/** idle/pending / import 无总量 → indeterminate，避免假 0%。 */
+const progressDisplay = computed(() => getColdStartProgressDisplay(props.state))
+/** determinate 才绑 value；省略 prop → AppLinearProgress indeterminate。 */
+const progressBarBind = computed(() =>
+  progressDisplay.value.mode === 'determinate' ? { value: progressDisplay.value.percent / 100 } : {}
+)
+const percentLabel = computed(() =>
+  progressDisplay.value.mode === 'determinate' ? `${progressDisplay.value.percent}%` : null
+)
 
 const stageTitleKey = computed(() => {
   const stage: ColdStartStage = props.state.stage
@@ -118,10 +126,10 @@ const detailLine = computed(() => {
       <p v-if="detailLine" class="cold-start-gate__detail">{{ detailLine }}</p>
       <AppLinearProgress
         class="cold-start-gate__bar"
-        :value="percent / 100"
+        v-bind="progressBarBind"
         :aria-label="t('cold_start_progress_aria')"
       />
-      <p class="cold-start-gate__percent">{{ percent }}%</p>
+      <p v-if="percentLabel" class="cold-start-gate__percent">{{ percentLabel }}</p>
       <ol class="cold-start-gate__steps" aria-hidden="true">
         <li
           class="cold-start-gate__step"

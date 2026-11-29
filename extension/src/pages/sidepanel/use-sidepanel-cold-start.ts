@@ -9,6 +9,26 @@ import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue'
 export const COLD_START_GATE_STALL_MS = 30_000
 /** 连续 `fetchColdStartStatus` 失败达到此次数 → 读失败态 + 重试。 */
 export const COLD_START_STATUS_READ_FAIL_THRESHOLD = 3
+/** 冷启动状态轮询基准间隔（ms）；上一轮 settle 后再调度。 */
+export const COLD_START_POLL_INTERVAL_MS = 400
+/** Chrome 书签导入状态轮询基准间隔（ms）。 */
+export const CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS = 500
+/** 状态轮询失败退避上限（ms）。 */
+export const STATUS_POLL_MAX_BACKOFF_MS = 5000
+
+/**
+ * 状态轮询下一轮延迟：成功（failures≤0）用基准间隔；
+ * 失败按 2^min(failures,4) 指数退避，封顶 STATUS_POLL_MAX_BACKOFF_MS。
+ */
+export function getStatusPollDelayMs(baseIntervalMs: number, consecutiveFailures: number): number {
+  if (consecutiveFailures <= 0) {
+    return baseIntervalMs
+  }
+  return Math.min(
+    STATUS_POLL_MAX_BACKOFF_MS,
+    baseIntervalMs * 2 ** Math.min(consecutiveFailures, 4)
+  )
+}
 
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
 import {
@@ -230,8 +250,17 @@ export function useSidepanelColdStart(
   const installOnboardingDone = ref(true)
   const skipOnboardingBusy = ref(false)
 
-  let importPollTimer: ReturnType<typeof setInterval> | null = null
-  let coldStartPollTimer: ReturnType<typeof setInterval> | null = null
+  /** 导入状态轮询：setTimeout 链；generation 使 stop 后旧响应失效。 */
+  let importPollTimer: ReturnType<typeof setTimeout> | null = null
+  let importPollGeneration = 0
+  let importPollActive = false
+  let importPollInFlight = false
+  let importStatusReadFailCount = 0
+  /** 冷启动状态轮询：同上单飞 + generation。 */
+  let coldStartPollTimer: ReturnType<typeof setTimeout> | null = null
+  let coldStartPollGeneration = 0
+  let coldStartPollActive = false
+  let coldStartPollInFlight = false
   /** 上次已触发 probe 的冷启动签名；相同则跳过，止轮询刷屏。 */
   let lastColdStartProbeSig: string | null = null
   /** 上次已因 import completed 触发的 probe 签名；相同则跳过。 */
@@ -335,9 +364,23 @@ export function useSidepanelColdStart(
     })
   }
 
-  /** 仅重跑状态刷新；不重启 pipeline。 */
+  /**
+   * 仅重跑状态刷新；不重启 pipeline。
+   * 已有请求在途不重复发；等待退避 timer 时取消并立即跑一轮；轮询未活跃则启动。
+   */
   function retryColdStartStatusRefresh(): void {
-    void refreshColdStartStatus()
+    if (coldStartPollInFlight) {
+      return
+    }
+    if (!coldStartPollActive) {
+      startColdStartPolling()
+      return
+    }
+    if (coldStartPollTimer) {
+      clearTimeout(coldStartPollTimer)
+      coldStartPollTimer = null
+    }
+    void runColdStartPollTick(coldStartPollGeneration)
   }
 
   /** 门禁已放行时冲刷 GS / Omnibox 预填自动 Recall。 */
@@ -681,7 +724,7 @@ export function useSidepanelColdStart(
         // 仅 running/pending 启轮询；completed/failed/无记录为终态，禁止与 refresh 互重启
         if (
           bookmarkIngestEnabled.value &&
-          !importPollTimer &&
+          !importPollActive &&
           isChromeBookmarkImportInProgress(importState.value)
         ) {
           startImportPolling()
@@ -714,7 +757,7 @@ export function useSidepanelColdStart(
       bookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
       aiFeaturesEnabled.value = response.settings.aiFeaturesEnabled
       // 用户在 GS 刚打开开关时，确保导入轮询已启动（终态 completed/failed 不启）
-      if (bookmarkIngestEnabled.value && !importPollTimer) {
+      if (bookmarkIngestEnabled.value && !importPollActive) {
         const status = importState.value?.status
         if (status !== 'completed' && status !== 'failed') {
           startImportPolling()
@@ -725,79 +768,177 @@ export function useSidepanelColdStart(
     }
   }
 
-  async function refreshImportStatus() {
-    const response = await fetchChromeBookmarkImportStatus()
-    if (!response.ok) {
+  function clearImportPollTimer(): void {
+    if (importPollTimer) {
+      clearTimeout(importPollTimer)
+      importPollTimer = null
+    }
+  }
+
+  function scheduleImportPoll(generation: number, delayMs: number): void {
+    if (!importPollActive || generation !== importPollGeneration) {
       return
     }
-    importState.value = response.state
+    clearImportPollTimer()
+    importPollTimer = setTimeout(() => {
+      importPollTimer = null
+      void runImportPollTick(generation)
+    }, delayMs)
+  }
 
-    // 无持久化记录视为终态：从未启动过导入 / 外部清掉 storage 都不该让 Side Panel 持续敲
-    if (
-      !response.state ||
-      response.state.status === 'completed' ||
-      response.state.status === 'failed'
-    ) {
-      stopImportPolling()
-      if (response.state?.status === 'completed') {
-        // 同一 completed 快照只 probe 一次，切断与 startImportPolling 的互重启
-        const nextSig = chromeBookmarkImportProbeSignature(response.state)
-        if (nextSig !== lastImportCompletedProbeSig) {
-          lastImportCompletedProbeSig = nextSig
-          void probeMemoryLibrary()
+  /** 导入状态单飞一轮：settle 后再按退避/基准间隔调度下一轮。 */
+  async function runImportPollTick(generation: number): Promise<void> {
+    if (!importPollActive || generation !== importPollGeneration || importPollInFlight) {
+      return
+    }
+    importPollInFlight = true
+    let scheduleDelayMs = CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS
+    let shouldContinue = true
+    try {
+      const response = await fetchChromeBookmarkImportStatus()
+      if (generation !== importPollGeneration) {
+        return
+      }
+      if (!response.ok) {
+        importStatusReadFailCount += 1
+        scheduleDelayMs = getStatusPollDelayMs(
+          CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS,
+          importStatusReadFailCount
+        )
+        return
+      }
+      importStatusReadFailCount = 0
+      importState.value = response.state
+
+      // 无持久化记录视为终态：从未启动过导入 / 外部清掉 storage 都不该让 Side Panel 持续敲
+      if (
+        !response.state ||
+        response.state.status === 'completed' ||
+        response.state.status === 'failed'
+      ) {
+        shouldContinue = false
+        stopImportPolling()
+        if (response.state?.status === 'completed') {
+          // 同一 completed 快照只 probe 一次，切断与 startImportPolling 的互重启
+          const nextSig = chromeBookmarkImportProbeSignature(response.state)
+          if (nextSig !== lastImportCompletedProbeSig) {
+            lastImportCompletedProbeSig = nextSig
+            void probeMemoryLibrary()
+          }
         }
+      }
+    } catch {
+      if (generation !== importPollGeneration) {
+        return
+      }
+      importStatusReadFailCount += 1
+      scheduleDelayMs = getStatusPollDelayMs(
+        CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS,
+        importStatusReadFailCount
+      )
+    } finally {
+      importPollInFlight = false
+      if (shouldContinue && importPollActive && generation === importPollGeneration) {
+        scheduleImportPoll(generation, scheduleDelayMs)
       }
     }
   }
 
   function startImportPolling() {
-    if (importPollTimer) {
+    if (importPollActive) {
       return
     }
-    void refreshImportStatus()
-    importPollTimer = setInterval(() => {
-      void refreshImportStatus()
-    }, 500)
+    importPollActive = true
+    void runImportPollTick(importPollGeneration)
   }
 
   function stopImportPolling() {
-    if (importPollTimer) {
-      clearInterval(importPollTimer)
-      importPollTimer = null
+    importPollActive = false
+    importPollGeneration += 1
+    clearImportPollTimer()
+  }
+
+  function clearColdStartPollTimer(): void {
+    if (coldStartPollTimer) {
+      clearTimeout(coldStartPollTimer)
+      coldStartPollTimer = null
     }
   }
 
-  async function refreshColdStartStatus() {
-    const response = await fetchColdStartStatus()
-    if (!response.ok) {
+  function scheduleColdStartPoll(generation: number, delayMs: number): void {
+    if (!coldStartPollActive || generation !== coldStartPollGeneration) {
+      return
+    }
+    clearColdStartPollTimer()
+    coldStartPollTimer = setTimeout(() => {
+      coldStartPollTimer = null
+      void runColdStartPollTick(generation)
+    }, delayMs)
+  }
+
+  /** 冷启动状态单飞一轮：失败退避；ready/failed 且 enrichment 不活跃时终止。 */
+  async function runColdStartPollTick(generation: number): Promise<void> {
+    if (!coldStartPollActive || generation !== coldStartPollGeneration || coldStartPollInFlight) {
+      return
+    }
+    coldStartPollInFlight = true
+    let scheduleDelayMs = COLD_START_POLL_INTERVAL_MS
+    let shouldContinue = true
+    try {
+      const response = await fetchColdStartStatus()
+      if (generation !== coldStartPollGeneration) {
+        return
+      }
+      if (!response.ok) {
+        coldStartStatusReadFailCount += 1
+        if (coldStartStatusReadFailCount >= COLD_START_STATUS_READ_FAIL_THRESHOLD) {
+          coldStartStatusReadFailed.value = true
+        }
+        scheduleDelayMs = getStatusPollDelayMs(
+          COLD_START_POLL_INTERVAL_MS,
+          coldStartStatusReadFailCount
+        )
+        return
+      }
+      coldStartStatusReadFailCount = 0
+      coldStartStatusReadFailed.value = false
+      coldStartState.value = response.state
+      coldStartEnrichmentBatch.value = response.enrichmentBatch
+      scheduleColdStartPostReleaseBannerExpiry()
+      tryFlushPendingGsPrefillRecall()
+      const batchActive =
+        response.enrichmentBatch?.status === 'running' &&
+        response.enrichmentBatch.settled < response.enrichmentBatch.total
+      if (response.state?.status === 'ready' || response.state?.status === 'failed') {
+        if (!batchActive) {
+          shouldContinue = false
+          stopColdStartPolling()
+        }
+        if (response.state.status === 'ready') {
+          // 签名未变则跳过：enrichment 活跃时轮询不停，避免每轮打 4 条 SW 消息刷屏
+          const nextSig = coldStartProbeSignature(response.state, response.enrichmentBatch)
+          if (nextSig !== lastColdStartProbeSig) {
+            lastColdStartProbeSig = nextSig
+            void probeMemoryLibrary()
+          }
+        }
+      }
+    } catch {
+      if (generation !== coldStartPollGeneration) {
+        return
+      }
       coldStartStatusReadFailCount += 1
       if (coldStartStatusReadFailCount >= COLD_START_STATUS_READ_FAIL_THRESHOLD) {
         coldStartStatusReadFailed.value = true
       }
-      return
-    }
-    coldStartStatusReadFailCount = 0
-    coldStartStatusReadFailed.value = false
-    coldStartState.value = response.state
-    coldStartEnrichmentBatch.value = response.enrichmentBatch
-    scheduleColdStartPostReleaseBannerExpiry()
-    tryFlushPendingGsPrefillRecall()
-    const batchActive =
-      response.enrichmentBatch?.status === 'running' &&
-      response.enrichmentBatch.settled < response.enrichmentBatch.total
-    if (response.state?.status === 'ready' || response.state?.status === 'failed') {
-      if (!batchActive) {
-        stopColdStartPolling()
-      } else if (!coldStartPollTimer) {
-        startColdStartPolling()
-      }
-      if (response.state.status === 'ready') {
-        // 签名未变则跳过：enrichment 活跃时 400ms 轮询不停，避免每轮打 4 条 SW 消息刷屏
-        const nextSig = coldStartProbeSignature(response.state, response.enrichmentBatch)
-        if (nextSig !== lastColdStartProbeSig) {
-          lastColdStartProbeSig = nextSig
-          void probeMemoryLibrary()
-        }
+      scheduleDelayMs = getStatusPollDelayMs(
+        COLD_START_POLL_INTERVAL_MS,
+        coldStartStatusReadFailCount
+      )
+    } finally {
+      coldStartPollInFlight = false
+      if (shouldContinue && coldStartPollActive && generation === coldStartPollGeneration) {
+        scheduleColdStartPoll(generation, scheduleDelayMs)
       }
     }
   }
@@ -864,20 +1005,17 @@ export function useSidepanelColdStart(
   }
 
   function startColdStartPolling() {
-    if (coldStartPollTimer) {
+    if (coldStartPollActive) {
       return
     }
-    void refreshColdStartStatus()
-    coldStartPollTimer = setInterval(() => {
-      void refreshColdStartStatus()
-    }, 400)
+    coldStartPollActive = true
+    void runColdStartPollTick(coldStartPollGeneration)
   }
 
   function stopColdStartPolling() {
-    if (coldStartPollTimer) {
-      clearInterval(coldStartPollTimer)
-      coldStartPollTimer = null
-    }
+    coldStartPollActive = false
+    coldStartPollGeneration += 1
+    clearColdStartPollTimer()
     clearColdStartGateStallTimer()
   }
 

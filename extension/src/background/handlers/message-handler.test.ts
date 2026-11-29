@@ -22,9 +22,24 @@ const handleImportLocalMemoryMock = vi.hoisted(() =>
     })
   )
 )
+const handleGetColdStartStatusMock = vi.hoisted(() =>
+  vi.fn(async () => ({ ok: true as const, state: null, enrichmentBatch: null }))
+)
+const handleGetChromeBookmarkImportStatusMock = vi.hoisted(() =>
+  vi.fn(async () => ({ ok: true as const, state: null }))
+)
+const flowStartMock = vi.hoisted(() => vi.fn(() => 1_700_000_000_000))
+const flowOkMock = vi.hoisted(() => vi.fn())
+const flowFailMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/background/bootstrap-ready', () => ({
   ensureBackgroundBootstrapped: ensureBackgroundBootstrappedMock
+}))
+
+vi.mock('@/infrastructure/logging/flow-log', () => ({
+  flowStart: flowStartMock,
+  flowOk: flowOkMock,
+  flowFail: flowFailMock
 }))
 
 vi.mock('@/background/handlers/commands-handler', async () => {
@@ -43,7 +58,9 @@ vi.mock('@/background/handlers/import-handler', async () => {
   )
   return {
     ...actual,
-    handleImportLocalMemory: handleImportLocalMemoryMock
+    handleImportLocalMemory: handleImportLocalMemoryMock,
+    handleGetColdStartStatus: handleGetColdStartStatusMock,
+    handleGetChromeBookmarkImportStatus: handleGetChromeBookmarkImportStatusMock
   }
 })
 
@@ -56,6 +73,13 @@ describe('handleBackgroundMessage', () => {
     vi.clearAllMocks()
     ensureBackgroundBootstrappedMock.mockResolvedValue(undefined)
     handleOpenRecallShellMock.mockResolvedValue({ ok: true })
+    handleGetColdStartStatusMock.mockResolvedValue({
+      ok: true,
+      state: null,
+      enrichmentBatch: null
+    })
+    handleGetChromeBookmarkImportStatusMock.mockResolvedValue({ ok: true, state: null })
+    flowStartMock.mockReturnValue(1_700_000_000_000)
   })
 
   it('非 background scope 返回 false 且不调用 sendResponse', () => {
@@ -193,5 +217,70 @@ describe('handleBackgroundMessage', () => {
       errorCode: 'LOCAL_IMPORT_INVALID_FORMAT',
       error: 'LOCAL_IMPORT_INVALID_FORMAT'
     })
+  })
+
+  it('GET_COLD_START_STATUS / GET_CHROME_BOOKMARK_IMPORT_STATUS 成功跳过 Msg flowStart/flowOk', async () => {
+    const sendCold = vi.fn()
+    const sendImport = vi.fn()
+    expect(
+      handleBackgroundMessage(
+        { scope: BACKGROUND_MESSAGE_SCOPE, type: 'GET_COLD_START_STATUS' },
+        sendCold
+      )
+    ).toBe(true)
+    expect(
+      handleBackgroundMessage(
+        { scope: BACKGROUND_MESSAGE_SCOPE, type: 'GET_CHROME_BOOKMARK_IMPORT_STATUS' },
+        sendImport
+      )
+    ).toBe(true)
+    await vi.waitFor(() => {
+      expect(sendCold).toHaveBeenCalledTimes(1)
+      expect(sendImport).toHaveBeenCalledTimes(1)
+    })
+    expect(handleGetColdStartStatusMock).toHaveBeenCalledTimes(1)
+    expect(handleGetChromeBookmarkImportStatusMock).toHaveBeenCalledTimes(1)
+    expect(flowStartMock).not.toHaveBeenCalled()
+    expect(flowOkMock).not.toHaveBeenCalled()
+    expect(flowFailMock).not.toHaveBeenCalled()
+    expect(sendCold.mock.calls[0]?.[0]).toEqual({
+      ok: true,
+      state: null,
+      enrichmentBatch: null
+    })
+    expect(sendImport.mock.calls[0]?.[0]).toEqual({ ok: true, state: null })
+  })
+
+  it('状态消息 dispatch 抛错仍 flowFail 且 MESSAGE_DISPATCH_FAILED', async () => {
+    handleGetColdStartStatusMock.mockRejectedValueOnce(new Error('status boom'))
+    const sendResponse = vi.fn()
+    handleBackgroundMessage(
+      { scope: BACKGROUND_MESSAGE_SCOPE, type: 'GET_COLD_START_STATUS' },
+      sendResponse
+    )
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledTimes(1)
+    })
+    expect(flowStartMock).not.toHaveBeenCalled()
+    expect(flowOkMock).not.toHaveBeenCalled()
+    expect(flowFailMock).toHaveBeenCalledTimes(1)
+    expect(flowFailMock.mock.calls[0]?.[0]).toBe('Msg')
+    expect(sendResponse.mock.calls[0]?.[0]).toEqual({
+      ok: false,
+      errorCode: 'MESSAGE_DISPATCH_FAILED',
+      error: 'status boom'
+    })
+  })
+
+  it('PING 等非静默消息仍调用 flowStart/flowOk', async () => {
+    const sendResponse = vi.fn()
+    handleBackgroundMessage({ scope: BACKGROUND_MESSAGE_SCOPE, type: 'PING' }, sendResponse)
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith({ ok: true })
+    })
+    expect(flowStartMock).toHaveBeenCalledTimes(1)
+    expect(flowStartMock.mock.calls[0]?.slice(0, 2)).toEqual(['Msg', 'background 消息'])
+    expect(flowOkMock).toHaveBeenCalledTimes(1)
+    expect(flowFailMock).not.toHaveBeenCalled()
   })
 })

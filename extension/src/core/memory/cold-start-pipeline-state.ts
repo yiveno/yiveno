@@ -77,6 +77,7 @@ export function shouldShowColdStartGate(state: ColdStartPipelineState | null): b
 /**
  * 综合进度 0–100（阶段权重占位：import 40 / rules 30 / ai 30）。
  * AI 阶段在超时前可不到 100；ready 时恒为 100。
+ * idle/pending 仍返回 0；UI 应优先用 getColdStartProgressDisplay，避免与卡住假 0% 混淆。
  */
 export function getColdStartOverallPercent(state: ColdStartPipelineState): number {
   if (state.status === 'ready' || state.stage === 'done') {
@@ -116,6 +117,32 @@ export function getColdStartOverallPercent(state: ColdStartPipelineState): numbe
   }
 
   return 0
+}
+
+/** 冷启动门禁进度条展示：确定百分比或不确定动画。 */
+export type ColdStartProgressDisplay =
+  { mode: 'determinate'; percent: number } | { mode: 'indeterminate' }
+
+/**
+ * 门禁进度条展示：启动中 / 尚无总量时用 indeterminate，避免 idle 假 0%。
+ * getColdStartOverallPercent 数值契约不变。
+ */
+export function getColdStartProgressDisplay(
+  state: ColdStartPipelineState
+): ColdStartProgressDisplay {
+  if (state.status === 'ready' || state.stage === 'done') {
+    return { mode: 'determinate', percent: 100 }
+  }
+  if (state.status === 'pending' || state.stage === 'idle') {
+    return { mode: 'indeterminate' }
+  }
+  if (state.stage === 'import') {
+    const total = state.importTotalCount
+    if (!total || total <= 0) {
+      return { mode: 'indeterminate' }
+    }
+  }
+  return { mode: 'determinate', percent: getColdStartOverallPercent(state) }
 }
 
 /** 放行后轻条默认可见窗口（自 readyAt 起）。 */

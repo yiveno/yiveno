@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getColdStartOverallPercent,
+  getColdStartProgressDisplay,
   shouldShowColdStartGate,
   shouldShowColdStartPostReleaseBanner,
   type ColdStartPipelineState
@@ -51,6 +52,37 @@ describe('cold-start-pipeline-state', () => {
         })
       )
     ).toBe(83)
+  })
+
+  it('getColdStartProgressDisplay：idle/无总量 indeterminate；有进度 determinate', () => {
+    expect(getColdStartProgressDisplay(base({ status: 'pending', stage: 'idle' }))).toEqual({
+      mode: 'indeterminate'
+    })
+    expect(getColdStartProgressDisplay(base({ status: 'running', stage: 'idle' }))).toEqual({
+      mode: 'indeterminate'
+    })
+    expect(
+      getColdStartProgressDisplay(
+        base({ stage: 'import', importImportedCount: 0, importTotalCount: undefined })
+      )
+    ).toEqual({ mode: 'indeterminate' })
+    expect(
+      getColdStartProgressDisplay(
+        base({
+          stage: 'import',
+          importImportedCount: 50,
+          importTotalCount: 100
+        })
+      )
+    ).toEqual({ mode: 'determinate', percent: 20 })
+    expect(getColdStartProgressDisplay(base({ stage: 'rules', rulesScanned: 10 }))).toEqual({
+      mode: 'determinate',
+      percent: 55
+    })
+    expect(getColdStartProgressDisplay(base({ status: 'ready', stage: 'done' }))).toEqual({
+      mode: 'determinate',
+      percent: 100
+    })
   })
 })
 

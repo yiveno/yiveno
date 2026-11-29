@@ -195,7 +195,7 @@
     "message": "Getting your library ready"
   },
   "cold_start_stage_idle_body": {
-    "message": "Yiveno is preparing your bookmarks so you can find them with fuzzy clues."
+    "message": "Starting local setup. Preparation will begin in a moment."
   },
   "cold_start_stage_import_title": {
     "message": "Preparing your library"

@@ -357,16 +357,23 @@ export function handleBackgroundMessage(
   }
 
   const typed = message as BackgroundMessage
-  const startedAt = flowStart('Msg', 'background 消息', { type: typed.type })
+  // 冷启动 / 书签导入状态轮询高频成功读不打 Msg start/ok，失败仍 flowFail
+  const quietStatusPoll =
+    typed.type === 'GET_COLD_START_STATUS' || typed.type === 'GET_CHROME_BOOKMARK_IMPORT_STATUS'
+  const startedAt = quietStatusPoll
+    ? Date.now()
+    : flowStart('Msg', 'background 消息', { type: typed.type })
 
   void dispatchBackgroundMessage(typed, sender)
     .then(response => {
-      const ok = 'ok' in response ? response.ok : undefined
-      flowOk('Msg', 'background 消息', startedAt, {
-        type: typed.type,
-        ok,
-        ...(!ok && 'errorCode' in response ? { errorCode: response.errorCode } : {})
-      })
+      if (!quietStatusPoll) {
+        const ok = 'ok' in response ? response.ok : undefined
+        flowOk('Msg', 'background 消息', startedAt, {
+          type: typed.type,
+          ok,
+          ...(!ok && 'errorCode' in response ? { errorCode: response.errorCode } : {})
+        })
+      }
       sendResponse(response)
     })
     .catch(error => {

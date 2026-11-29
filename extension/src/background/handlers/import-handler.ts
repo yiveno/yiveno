@@ -137,18 +137,13 @@ export async function handleClearBehaviorHistory(): Promise<ClearBehaviorHistory
   }
 }
 
-/** 返回 Chrome 书签导入进度。 */
+/** 返回 Chrome 书签导入进度（成功路径静默；轮询高频，避免刷屏）。 */
 export async function handleGetChromeBookmarkImportStatus(): Promise<ChromeBookmarkImportStatusResponse> {
-  const startedAt = flowStart('Import', '读取书签导入状态')
+  const startedAt = Date.now()
   try {
     const state = await getChromeBookmarkImportStatus()
     // Side Panel / GS 读状态时顺便会话级补洞（灌库开且 Memory 被掏空后的 completed 残留）
     scheduleEnsureChromeBookmarksImportedIfNeeded('import_status_read')
-    flowOk('Import', '读取书签导入状态', startedAt, {
-      status: state?.status ?? null,
-      importedCount: state?.importedCount ?? null,
-      totalCount: state?.totalCount ?? null
-    })
     return { ok: true, state }
   } catch (error) {
     flowFail('Import', '读取书签导入状态', startedAt, error)
@@ -160,21 +155,14 @@ export async function handleGetChromeBookmarkImportStatus(): Promise<ChromeBookm
   }
 }
 
-/** 返回冷启动三阶段门禁进度。 */
+/** 返回冷启动三阶段门禁进度（成功路径静默；轮询高频，避免刷屏）。 */
 export async function handleGetColdStartStatus(): Promise<ColdStartStatusResponse> {
-  const startedAt = flowStart('ColdStart', '读取冷启动门禁状态')
+  const startedAt = Date.now()
   try {
     const [state, enrichmentBatch] = await Promise.all([
       readColdStartPipelineState(),
       readColdStartEnrichmentBatch()
     ])
-    flowOk('ColdStart', '读取冷启动门禁状态', startedAt, {
-      status: state?.status ?? null,
-      stage: state?.stage ?? null,
-      enrichmentSettled: enrichmentBatch?.settled ?? null,
-      enrichmentTotal: enrichmentBatch?.total ?? null,
-      enrichmentStatus: enrichmentBatch?.status ?? null
-    })
     return { ok: true, state, enrichmentBatch }
   } catch (error) {
     flowFail('ColdStart', '读取冷启动门禁状态', startedAt, error)

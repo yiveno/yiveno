@@ -195,7 +195,7 @@
     "message": "正在准备你的记忆库"
   },
   "cold_start_stage_idle_body": {
-    "message": "Yiveno 正在整理你的书签，好让你用模糊线索也能找到。"
+    "message": "正在启动本机准备，马上开始整理。"
   },
   "cold_start_stage_import_title": {
     "message": "正在准备记忆库"

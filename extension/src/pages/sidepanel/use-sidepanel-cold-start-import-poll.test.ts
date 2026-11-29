@@ -1,13 +1,21 @@
 /**
- * 书签导入轮询 ↔ probe 互重启死循环回归。
- * 断言：终态不启轮询、completed 签名去重、running 正常、ingest 关不变。
+ * 书签导入 / 冷启动状态轮询：单飞、退避、终态停、probe 去重。
+ * 断言：终态不启轮询、completed 签名去重、running 正常、ingest 关不变；
+ * 未 resolve 时不堆叠；失败指数退避；stop 后旧响应失效。
  */
 import { effectScope, ref, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
+import type { ColdStartPipelineState } from '@/core/memory/cold-start-pipeline-state'
 import { DEFAULT_USER_SETTINGS } from '@/core/settings/user-settings'
-import { useSidepanelColdStart, type UseSidepanelColdStartResult } from './use-sidepanel-cold-start'
+import {
+  COLD_START_POLL_INTERVAL_MS,
+  CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS,
+  getStatusPollDelayMs,
+  useSidepanelColdStart,
+  type UseSidepanelColdStartResult
+} from './use-sidepanel-cold-start'
 
 const listMemoryItemsMock = vi.hoisted(() => vi.fn())
 const fetchUserSettingsMock = vi.hoisted(() => vi.fn())
@@ -105,6 +113,47 @@ async function flushMicrotasks(times = 6): Promise<void> {
     await Promise.resolve()
   }
 }
+
+function deferred<T>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (reason?: unknown) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function runningColdStart(partial?: Partial<ColdStartPipelineState>): ColdStartPipelineState {
+  return {
+    version: 1,
+    status: 'running',
+    stage: 'rules',
+    importImportedCount: 0,
+    rulesScanned: 1,
+    rulesUpdated: 0,
+    aiEmbedAttempted: 0,
+    aiEmbedWritten: 0,
+    aiLlmEnqueued: 0,
+    ...partial
+  }
+}
+
+describe('getStatusPollDelayMs', () => {
+  it('失败 ≤0 用基准；否则指数退避封顶 5000', () => {
+    expect(getStatusPollDelayMs(400, 0)).toBe(400)
+    expect(getStatusPollDelayMs(400, 1)).toBe(800)
+    expect(getStatusPollDelayMs(400, 2)).toBe(1600)
+    expect(getStatusPollDelayMs(400, 3)).toBe(3200)
+    expect(getStatusPollDelayMs(400, 4)).toBe(5000)
+    expect(getStatusPollDelayMs(400, 5)).toBe(5000)
+    expect(getStatusPollDelayMs(500, 1)).toBe(1000)
+  })
+})
 
 describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
   let harness: Harness | null = null
@@ -226,5 +275,202 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
 
     expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBe(0)
     expect(harness.api.bookmarkIngestEnabled.value).toBe(false)
+  })
+
+  it('导入：请求未 resolve 时推进不堆叠；resolve 后按 500ms 调度', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: true }
+    })
+    const first = deferred<{ ok: true; state: ChromeBookmarkImportState }>()
+    fetchChromeBookmarkImportStatusMock
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ ok: true, state: runningImport({ importedCount: 4 }) })
+
+    harness = mountColdStart()
+    harness.api.startImportPolling()
+    await flushMicrotasks()
+    expect(fetchChromeBookmarkImportStatusMock).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushMicrotasks()
+    expect(fetchChromeBookmarkImportStatusMock).toHaveBeenCalledTimes(1)
+
+    first.resolve({ ok: true, state: runningImport() })
+    await flushMicrotasks()
+    expect(harness.api.importState.value?.status).toBe('running')
+
+    await vi.advanceTimersByTimeAsync(CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS - 1)
+    await flushMicrotasks()
+    expect(fetchChromeBookmarkImportStatusMock).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await flushMicrotasks()
+    expect(fetchChromeBookmarkImportStatusMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('导入：completed 后停止且同一快照只 probe 一次', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: true }
+    })
+    fetchChromeBookmarkImportStatusMock
+      .mockResolvedValueOnce({ ok: true, state: runningImport() })
+      .mockResolvedValue({ ok: true, state: completedImport() })
+
+    harness = mountColdStart()
+    harness.api.startImportPolling()
+    await flushMicrotasks()
+    expect(harness.api.importState.value?.status).toBe('running')
+
+    listMemoryItemsMock.mockClear()
+    await vi.advanceTimersByTimeAsync(CHROME_BOOKMARK_IMPORT_POLL_INTERVAL_MS)
+    await flushMicrotasks()
+    expect(harness.api.importState.value?.status).toBe('completed')
+    expect(listMemoryItemsMock.mock.calls.length).toBe(2)
+
+    const callsAtCompleted = fetchChromeBookmarkImportStatusMock.mock.calls.length
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushMicrotasks()
+    expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBe(callsAtCompleted)
+    expect(listMemoryItemsMock.mock.calls.length).toBe(2)
+  })
+})
+
+describe('useSidepanelColdStart · 冷启动状态轮询单飞 / 退避', () => {
+  let harness: Harness | null = null
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    listMemoryItemsMock.mockReset()
+    fetchUserSettingsMock.mockReset()
+    fetchBookmarkSyncStalenessMock.mockReset()
+    fetchChromeBookmarkImportStatusMock.mockReset()
+    fetchColdStartStatusMock.mockReset()
+
+    listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 1 })
+    fetchBookmarkSyncStalenessMock.mockResolvedValue({ ok: true, unsyncedCount: 0 })
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+    })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({ ok: true, state: null })
+  })
+
+  afterEach(() => {
+    harness?.api.stopImportPolling()
+    harness?.api.stopColdStartPolling()
+    harness?.scope.stop()
+    harness = null
+    vi.useRealTimers()
+  })
+
+  it('冷启动：请求未 resolve 时推进 5000ms 仍只调用 1 次；resolve 后再按 400ms 调度', async () => {
+    const first = deferred<{
+      ok: true
+      state: ColdStartPipelineState
+      enrichmentBatch: null
+    }>()
+    fetchColdStartStatusMock.mockReturnValueOnce(first.promise).mockResolvedValue({
+      ok: true,
+      state: runningColdStart({ rulesScanned: 2 }),
+      enrichmentBatch: null
+    })
+
+    harness = mountColdStart()
+    harness.api.startColdStartPolling()
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
+
+    first.resolve({
+      ok: true,
+      state: runningColdStart(),
+      enrichmentBatch: null
+    })
+    await flushMicrotasks()
+    expect(harness.api.coldStartState.value?.stage).toBe('rules')
+
+    await vi.advanceTimersByTimeAsync(COLD_START_POLL_INTERVAL_MS - 1)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('冷启动：连续失败第二轮 800ms、第三轮再隔 1600ms，第三次后 readFailed', async () => {
+    fetchColdStartStatusMock.mockResolvedValue({
+      ok: false,
+      errorCode: 'COLD_START_STATUS_READ_FAILED'
+    })
+
+    harness = mountColdStart()
+    harness.api.startColdStartPolling()
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
+    expect(harness.api.coldStartStatusReadFailed.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(getStatusPollDelayMs(COLD_START_POLL_INTERVAL_MS, 1) - 1)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(getStatusPollDelayMs(COLD_START_POLL_INTERVAL_MS, 2) - 1)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(1)
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(3)
+    expect(harness.api.coldStartStatusReadFailed.value).toBe(true)
+  })
+
+  it('冷启动：stop 后旧请求 resolve 不得 probe 或继续调用', async () => {
+    const pending = deferred<{
+      ok: true
+      state: ColdStartPipelineState
+      enrichmentBatch: null
+    }>()
+    fetchColdStartStatusMock.mockReturnValueOnce(pending.promise)
+
+    harness = mountColdStart()
+    harness.api.startColdStartPolling()
+    await flushMicrotasks()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
+
+    listMemoryItemsMock.mockClear()
+    harness.api.stopColdStartPolling()
+
+    pending.resolve({
+      ok: true,
+      state: {
+        version: 1,
+        status: 'ready',
+        stage: 'done',
+        importImportedCount: 0,
+        rulesScanned: 0,
+        rulesUpdated: 0,
+        aiEmbedAttempted: 0,
+        aiEmbedWritten: 0,
+        aiLlmEnqueued: 0,
+        readyAt: '2026-11-29T00:00:00.000Z'
+      },
+      enrichmentBatch: null
+    })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushMicrotasks()
+
+    expect(harness.api.coldStartState.value).toBeNull()
+    expect(listMemoryItemsMock).not.toHaveBeenCalled()
+    expect(fetchColdStartStatusMock).toHaveBeenCalledTimes(1)
   })
 })
