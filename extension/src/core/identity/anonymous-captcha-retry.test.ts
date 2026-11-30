@@ -1,77 +1,30 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  resolveCloudPreparationStatus,
-  shouldShowAnonymousCaptchaRetry
+  msUntilCaptchaRetry,
+  resolveCloudPrepFailedCopyKey,
+  resolveCloudPreparationStatus
 } from '@/core/identity/anonymous-captcha-retry'
+import { AnonymousCaptchaStateSchema } from '@/core/identity/pending-anonymous-session'
 
-describe('shouldShowAnonymousCaptchaRetry', () => {
-  it('仅 captcha 失败且未登录时出现', () => {
+describe('AnonymousCaptchaStateSchema reason 兼容', () => {
+  it('无 reason 的旧状态可解析', () => {
     expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: false,
-        anonymousCaptchaRetryNeeded: true
-      })
-    ).toBe(true)
+      AnonymousCaptchaStateSchema.parse({
+        lastFailedAt: '2026-11-30T00:00:00.000Z',
+        count: 1
+      }).reason
+    ).toBeUndefined()
   })
 
-  it('未失败且非 pending 不出现', () => {
+  it('带 reason 可解析', () => {
     expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: false,
-        anonymousCaptchaRetryNeeded: false
-      })
-    ).toBe(false)
-  })
-
-  it('pending 且未登录时出现', () => {
-    expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: false,
-        anonymousCaptchaRetryNeeded: false,
-        anonymousSessionPending: true
-      })
-    ).toBe(true)
-  })
-
-  it('孤儿态（有 binding 语义：非 pending）不因 pending 显示', () => {
-    expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: false,
-        anonymousCaptchaRetryNeeded: false,
-        anonymousSessionPending: false
-      })
-    ).toBe(false)
-  })
-
-  it('正式账号已登录不出现', () => {
-    expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: true,
-        isAnonymous: false,
-        anonymousCaptchaRetryNeeded: true
-      })
-    ).toBe(false)
-  })
-
-  it('匿名已登录且仍标需重试时出现', () => {
-    expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: true,
-        isAnonymous: true,
-        anonymousCaptchaRetryNeeded: true
-      })
-    ).toBe(true)
-  })
-
-  it('pending 但已登录不出现', () => {
-    expect(
-      shouldShowAnonymousCaptchaRetry({
-        signedIn: true,
-        anonymousCaptchaRetryNeeded: false,
-        anonymousSessionPending: true
-      })
-    ).toBe(false)
+      AnonymousCaptchaStateSchema.parse({
+        lastFailedAt: '2026-11-30T00:00:00.000Z',
+        count: 2,
+        reason: 'timeout'
+      }).reason
+    ).toBe('timeout')
   })
 })
 
@@ -121,5 +74,37 @@ describe('resolveCloudPreparationStatus', () => {
         anonymousCaptchaRetryNeeded: false
       })
     ).toBe('ready')
+  })
+})
+
+describe('resolveCloudPrepFailedCopyKey', () => {
+  it('timeout → timeout key', () => {
+    expect(resolveCloudPrepFailedCopyKey('timeout')).toBe('sidepanel_cloud_prep_failed_timeout')
+  })
+
+  it('unreachable / 缺省 / null → unreachable key', () => {
+    expect(resolveCloudPrepFailedCopyKey('unreachable')).toBe(
+      'sidepanel_cloud_prep_failed_unreachable'
+    )
+    expect(resolveCloudPrepFailedCopyKey(undefined)).toBe('sidepanel_cloud_prep_failed_unreachable')
+    expect(resolveCloudPrepFailedCopyKey(null)).toBe('sidepanel_cloud_prep_failed_unreachable')
+  })
+})
+
+describe('msUntilCaptchaRetry', () => {
+  const now = Date.parse('2026-11-30T12:00:00.000Z')
+
+  it('未来时间 → 正剩余毫秒', () => {
+    expect(msUntilCaptchaRetry('2026-11-30T12:00:05.000Z', now)).toBe(5_000)
+  })
+
+  it('已到期 → 0', () => {
+    expect(msUntilCaptchaRetry('2026-11-30T11:59:00.000Z', now)).toBe(0)
+    expect(msUntilCaptchaRetry('2026-11-30T12:00:00.000Z', now)).toBe(0)
+  })
+
+  it('无效 ISO → null', () => {
+    expect(msUntilCaptchaRetry('not-a-date', now)).toBeNull()
+    expect(msUntilCaptchaRetry('', now)).toBeNull()
   })
 })

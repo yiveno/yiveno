@@ -21,7 +21,6 @@ import type {
   BindRequestCodeResponse,
   BindVerifyCodeResponse,
   ConvertAnonymousAccountResponse,
-  RetryAnonymousCaptchaResponse,
   EnsureAnonymousSessionBackgroundResponse,
   ResolveLoginMigrationResponse,
   GetSubscriptionStatusResponse,
@@ -575,14 +574,6 @@ export async function probeWebsiteSignedIn(): Promise<ProbeWebsiteSignedInRespon
   return sendBackgroundMessage<ProbeWebsiteSignedInResponse>({
     scope: 'background',
     type: 'PROBE_WEBSITE_SIGNED_IN'
-  })
-}
-
-/** Settings：前景 Turnstile 后重试匿名设备会话。 */
-export async function retryAnonymousCaptcha(): Promise<RetryAnonymousCaptchaResponse> {
-  return sendBackgroundMessage<RetryAnonymousCaptchaResponse>({
-    scope: 'background',
-    type: 'RETRY_ANONYMOUS_CAPTCHA'
   })
 }
 

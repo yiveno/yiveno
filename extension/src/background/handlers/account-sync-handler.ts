@@ -25,7 +25,6 @@ import type {
   EnsureAnonymousSessionBackgroundResponse,
   GetAuthStateResponse,
   ProbeWebsiteSignedInResponse,
-  RetryAnonymousCaptchaResponse,
   GetSyncStatusResponse,
   RefreshAuthProfileResponse,
   RunIncrementalMemorySyncResponse,
@@ -42,13 +41,14 @@ import {
   revalidateAuthSession
 } from '@/infrastructure/auth/auth-session-revalidate'
 import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
-import { ensureAnonymousDeviceSession } from '@/infrastructure/auth/ensure-anonymous-device-session'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import {
   clearAnonymousCaptchaRetryNeeded,
   getTurnstileToken,
   isAnonymousCaptchaRetryNeeded
 } from '@/infrastructure/auth/turnstile-token-provider'
+import { getAnonymousCaptchaState } from '@/infrastructure/identity/anonymous-captcha-state-service'
+import { ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/pending-anonymous-session'
 import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import { probeWebsiteSignedIn } from '@/infrastructure/auth/website-auth-probe'
 import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
@@ -600,12 +600,27 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     // 无凭证、无 binding：匿名会话尚未创建（懒创建 pending）
     const anonymousSessionPending = !signedIn && !latestDevice && !latestLegacy && !stillBound
 
+    let anonymousCaptchaFailureReason: 'timeout' | 'unreachable' | undefined
+    let anonymousCaptchaRetryAt: string | undefined
+    if (captchaRetry) {
+      const captchaState = await getAnonymousCaptchaState()
+      anonymousCaptchaFailureReason = captchaState?.reason ?? 'unreachable'
+      const failedAtMs = captchaState ? Date.parse(captchaState.lastFailedAt) : Number.NaN
+      if (Number.isFinite(failedAtMs)) {
+        anonymousCaptchaRetryAt = new Date(
+          failedAtMs + ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS
+        ).toISOString()
+      }
+    }
+
     flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
       signedIn,
       syncEnabled: syncPrefs.enabled,
       hasAvatar: Boolean(profileAvatar),
       isAnonymous: latestDevice?.isAnonymous ?? false,
       anonymousCaptchaRetryNeeded: captchaRetry,
+      anonymousCaptchaFailureReason,
+      anonymousCaptchaRetryAt,
       anonymousSessionPending,
       credential: latestDevice ? 'device' : latestLegacy ? 'legacy' : 'none'
     })
@@ -619,6 +634,8 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       ...(profileName ? { displayName: profileName } : {}),
       ...(latestDevice ? { isAnonymous: latestDevice.isAnonymous } : {}),
       ...(captchaRetry ? { anonymousCaptchaRetryNeeded: true } : {}),
+      ...(anonymousCaptchaFailureReason ? { anonymousCaptchaFailureReason } : {}),
+      ...(anonymousCaptchaRetryAt ? { anonymousCaptchaRetryAt } : {}),
       ...(anonymousSessionPending ? { anonymousSessionPending: true } : {})
     }
   } catch (error) {
@@ -872,43 +889,8 @@ export async function handleConvertAnonymousAccount(input: {
 }
 
 /**
- * RETRY_ANONYMOUS_CAPTCHA — Settings 前景打开 Turnstile 后复用 ensure 匿名流程。
- */
-export async function handleRetryAnonymousCaptcha(): Promise<RetryAnonymousCaptchaResponse> {
-  const startedAt = flowStart('Auth', 'RETRY_ANONYMOUS_CAPTCHA')
-  try {
-    const result = await ensureAnonymousDeviceSession({
-      getTurnstileToken: () => getTurnstileToken({ foreground: true }),
-      // 用户主动点重试：不得被 15 分钟 exchange 退避静默吞掉
-      ignoreBackoff: true
-    })
-    if (result.status === 'created' || result.status === 'already') {
-      await clearAnonymousCaptchaRetryNeeded()
-      flowOk('Auth', 'RETRY_ANONYMOUS_CAPTCHA', startedAt, { outcome: result.status })
-      return { ok: true, outcome: result.status }
-    }
-    if (result.status === 'skipped_has_legacy') {
-      flowOk('Auth', 'RETRY_ANONYMOUS_CAPTCHA', startedAt, { outcome: 'skipped_has_legacy' })
-      return { ok: true, outcome: 'skipped_has_legacy' }
-    }
-    flowOk('Auth', 'RETRY_ANONYMOUS_CAPTCHA', startedAt, {
-      outcome: 'failed',
-      error: result.error
-    })
-    return { ok: true, outcome: 'failed', error: result.error }
-  } catch (error) {
-    flowFail('Auth', 'RETRY_ANONYMOUS_CAPTCHA', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'AUTH_STATE_READ_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/**
- * ENSURE_ANONYMOUS_SESSION_BACKGROUND — Side Panel 准备阶段补触发后台匿名会话。
- * fire-and-forget：不 await 建成；手动前景重试仍走 RETRY_ANONYMOUS_CAPTCHA。
+ * ENSURE_ANONYMOUS_SESSION_BACKGROUND — Side Panel 准备阶段 / 冷却到期补触发后台匿名会话。
+ * fire-and-forget：不 await 建成；冷却由 provider 把关。
  */
 export function handleEnsureAnonymousSessionBackground(): EnsureAnonymousSessionBackgroundResponse {
   const startedAt = flowStart('Auth', 'ENSURE_ANONYMOUS_SESSION_BACKGROUND')

@@ -102,7 +102,7 @@ describe('getTurnstileToken', () => {
     await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(false)
   })
 
-  it('超时返回 null 且关 tab，标记需前景重试并写入持久化（无 token）', async () => {
+  it('超时返回 null 且关 tab，标记需重试并写入 reason=timeout', async () => {
     vi.useFakeTimers()
     const pending = getTurnstileToken()
     await flushTabOpen(tabsCreate)
@@ -113,22 +113,24 @@ describe('getTurnstileToken', () => {
     const persisted = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
       lastFailedAt: string
       count: number
+      reason?: string
     }
     // 真实失败只由 provider 记一次；ensure 不得因 null 再 mark（旧双记会变 2）
-    expect(persisted).toMatchObject({ count: 1 })
+    expect(persisted).toMatchObject({ count: 1, reason: 'timeout' })
     expect(persisted.lastFailedAt).toMatch(/^\d{4}-/)
     expect(JSON.stringify(persisted)).not.toMatch(/tok-|token/i)
   })
 
-  it('开页失败返回 null 且 count 只 +1', async () => {
+  it('开页失败返回 null 且 reason=unreachable、count 只 +1', async () => {
     tabsCreate.mockRejectedValueOnce(new Error('create failed'))
     await expect(getTurnstileToken()).resolves.toBeNull()
     await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
     const persisted = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
       lastFailedAt: string
       count: number
+      reason?: string
     }
-    expect(persisted).toMatchObject({ count: 1 })
+    expect(persisted).toMatchObject({ count: 1, reason: 'unreachable' })
     expect(persisted.lastFailedAt).toMatch(/^\d{4}-/)
   })
 

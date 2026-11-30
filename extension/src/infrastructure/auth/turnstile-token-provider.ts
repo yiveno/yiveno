@@ -8,7 +8,10 @@
  * 冷却跳过直接 return null、不写失败态。ensure 不得因 null 再 mark。
  */
 
-import { ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/pending-anonymous-session'
+import {
+  ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS,
+  type AnonymousCaptchaFailureReason
+} from '@/core/identity/pending-anonymous-session'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import {
@@ -34,7 +37,7 @@ const TURNSTILE_HOSTNAMES = new Set([
 ])
 
 export type GetTurnstileTokenOptions = {
-  /** true：前景打开 tab，供 Settings 手动完成交互式验证 */
+  /** true：前景打开 tab（绑定发码等知情授权路径） */
   foreground?: boolean
 }
 
@@ -49,7 +52,7 @@ let inflight: Promise<string | null> | null = null
 /** 同 SW 内镜像；以持久化状态为准，storage 失败时 fail-open 保留本值。 */
 let captchaRetryNeeded = false
 
-/** Settings / GET_AUTH_STATE：是否展示「前景重试验证」入口（异步，以持久化为准）。 */
+/** GET_AUTH_STATE / 自愈：是否存在匿名 captcha 失败态（异步，以持久化为准）。 */
 export async function isAnonymousCaptchaRetryNeeded(): Promise<boolean> {
   try {
     const state = await getAnonymousCaptchaState()
@@ -71,11 +74,16 @@ export async function clearAnonymousCaptchaRetryNeeded(): Promise<void> {
   }
 }
 
-/** ensure 失败（含 captcha 后 signup/exchange 失败）时置位，供 Settings 前景重试。 */
-export async function markAnonymousCaptchaRetryNeeded(): Promise<void> {
+/**
+ * ensure / Turnstile 真实失败时置位，供自愈冷却与次级状态行。
+ * @param reason 默认 unreachable（signup/exchange/开页失败）；桥超时传 timeout
+ */
+export async function markAnonymousCaptchaRetryNeeded(
+  reason: AnonymousCaptchaFailureReason = 'unreachable'
+): Promise<void> {
   captchaRetryNeeded = true
   try {
-    await recordAnonymousCaptchaFailure()
+    await recordAnonymousCaptchaFailure(reason)
   } catch (error) {
     logger.warn('Auth', '写匿名 captcha 失败态失败（fail-open 保留内存镜像）', error)
   }
@@ -219,6 +227,7 @@ async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<
     })
     turnstileTabId = typeof tab.id === 'number' ? tab.id : null
 
+    let timedOut = false
     const token = await new Promise<string | null>(resolve => {
       const finish = (value: string | null): void => {
         if (turnstileWaiter) {
@@ -231,6 +240,7 @@ async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<
       turnstileWaiter = {
         resolve: finish,
         timer: setTimeout(() => {
+          timedOut = true
           logger.warn('Auth', 'Turnstile 桥超时，fail-open', {
             foreground,
             timeoutMs: TURNSTILE_TIMEOUT_MS
@@ -249,11 +259,11 @@ async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<
       return token
     }
 
-    await markAnonymousCaptchaRetryNeeded()
-    logger.info('Auth', 'Turnstile 桥未拿到 token', { foreground })
+    await markAnonymousCaptchaRetryNeeded(timedOut ? 'timeout' : 'unreachable')
+    logger.info('Auth', 'Turnstile 桥未拿到 token', { foreground, timedOut })
     return null
   } catch (error) {
-    await markAnonymousCaptchaRetryNeeded()
+    await markAnonymousCaptchaRetryNeeded('unreachable')
     logger.warn('Auth', '打开 Turnstile 页失败', error)
     return null
   } finally {

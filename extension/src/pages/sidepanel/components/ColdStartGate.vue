@@ -7,7 +7,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import type { CloudPreparationStatus } from '@/core/identity/anonymous-captcha-retry'
+import {
+  resolveCloudPrepFailedCopyKey,
+  type CloudPreparationStatus
+} from '@/core/identity/anonymous-captcha-retry'
+import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session'
 import type { ColdStartImportStepState } from '@/core/memory/chrome-bookmark-import-decision'
 import {
   type ColdStartPipelineState,
@@ -28,6 +32,8 @@ const props = defineProps<{
   readFailed?: boolean
   /** 云端验证准备态；null 不渲染 */
   cloudStatus?: CloudPreparationStatus | null
+  /** 失败原因；旧状态无 reason 按 unreachable */
+  cloudFailureReason?: AnonymousCaptchaFailureReason | null
 }>()
 
 const cloudStatusCopyKey = computed(() => {
@@ -37,7 +43,7 @@ const cloudStatusCopyKey = computed(() => {
     case 'ready':
       return 'sidepanel_cloud_prep_ready'
     case 'failed':
-      return 'sidepanel_cloud_prep_failed'
+      return resolveCloudPrepFailedCopyKey(props.cloudFailureReason)
     default:
       return null
   }

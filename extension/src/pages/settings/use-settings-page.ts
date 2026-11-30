@@ -6,7 +6,6 @@ import {
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
 import type { AuthSignOutMode } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
-import { shouldShowAnonymousCaptchaRetry } from '@/core/identity/anonymous-captcha-retry'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import {
   DEFAULT_SETTINGS_SECTION,
@@ -33,7 +32,6 @@ import {
   importBehaviorHistoryMessage,
   exportOrphanOwners,
   fetchAuthState,
-  retryAnonymousCaptcha,
   fetchChromeBookmarkImportStatus,
   fetchExtensionCommands,
   fetchSubscriptionStatus,
@@ -184,11 +182,6 @@ export function useSettingsPage() {
   const accountDisplayName = ref('')
   /** device session 匿名试用 */
   const isAnonymous = ref(false)
-  /** Turnstile 曾失败 → Settings 前景重试 */
-  const anonymousCaptchaRetryNeeded = ref(false)
-  /** 匿名会话尚未创建（懒创建 pending） */
-  const anonymousSessionPending = ref(false)
-  const retryingAnonymousCaptcha = ref(false)
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
   const accountId = ref<string | null>(null)
   /** 官网 UI 桥登录态 userId（无桥行则为 null） */
@@ -202,20 +195,6 @@ export function useSettingsPage() {
       websiteUserId: websiteAuthUserId.value,
       isAnonymous: isAnonymous.value
     })
-  )
-  const showAnonymousCaptchaRetry = computed(() =>
-    shouldShowAnonymousCaptchaRetry({
-      signedIn: signedIn.value,
-      isAnonymous: isAnonymous.value,
-      anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value,
-      anonymousSessionPending: anonymousSessionPending.value
-    })
-  )
-  /** Settings 卡片 hint：failed vs pending 二选一 */
-  const anonymousCaptchaRetryHintKey = computed(() =>
-    anonymousCaptchaRetryNeeded.value
-      ? ('settings_anonymous_captcha_retry_hint' as const)
-      : ('settings_anonymous_captcha_pending_hint' as const)
   )
 
   const syncEnabled = ref(false)
@@ -537,33 +516,6 @@ export function useSettingsPage() {
     if (bookmarkImportPollTimer !== null) {
       clearInterval(bookmarkImportPollTimer)
       bookmarkImportPollTimer = null
-    }
-  }
-
-  /** 前景打开 Turnstile 页，重试匿名 ensure。 */
-  async function handleRetryAnonymousCaptcha(): Promise<void> {
-    if (retryingAnonymousCaptcha.value || !showAnonymousCaptchaRetry.value) {
-      return
-    }
-    retryingAnonymousCaptcha.value = true
-    try {
-      const response = await retryAnonymousCaptcha()
-      if (!response.ok) {
-        showToastError(t('settings_anonymous_captcha_retry_failed'))
-        return
-      }
-      if (response.outcome === 'created' || response.outcome === 'already') {
-        anonymousCaptchaRetryNeeded.value = false
-        anonymousSessionPending.value = false
-        await loadSyncContext()
-        return
-      }
-      showToastError(t('settings_anonymous_captcha_retry_failed'))
-      anonymousCaptchaRetryNeeded.value = true
-    } catch {
-      showToastError(t('settings_anonymous_captcha_retry_failed'))
-    } finally {
-      retryingAnonymousCaptcha.value = false
     }
   }
 
@@ -1309,8 +1261,6 @@ export function useSettingsPage() {
       accountEmail.value = response.email?.trim() ?? ''
       accountDisplayName.value = response.displayName?.trim() ?? ''
       isAnonymous.value = nextIsAnonymous
-      anonymousCaptchaRetryNeeded.value = response.anonymousCaptchaRetryNeeded === true
-      anonymousSessionPending.value = response.anonymousSessionPending === true
       accountId.value = nextAccountId
       syncEnabled.value = response.syncPrefs.enabled
       await refreshWebsiteAuthMismatch()
@@ -2310,7 +2260,6 @@ export function useSettingsPage() {
     handleRestoreLatestSyncBackup,
     handleRunIncrementalSync,
     handleSelectionToolbarToggle,
-    handleRetryAnonymousCaptcha,
     handleSignIn,
     handleSyncToggle,
     handleUiLocalePreferenceChange,
@@ -2418,9 +2367,6 @@ export function useSettingsPage() {
     signOutError,
     signOutFlushFailed,
     signOutLocalCount,
-    showAnonymousCaptchaRetry,
-    anonymousCaptchaRetryHintKey,
-    retryingAnonymousCaptcha,
     signedIn,
     signingIn,
     signingOut,

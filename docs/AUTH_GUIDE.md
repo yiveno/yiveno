@@ -350,7 +350,7 @@ flowchart TD
 
 | 路径                           | 策略                                                                                  | 理由                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **匿名 signup**（扩展 ensure） | 拿不到 captcha → **fail-open**（保持未登录，可前景重试）                              | 冷启动试用不可因桥超时永久锁死；失败代价是「暂无试用」                         |
+| **匿名 signup**（扩展 ensure） | 拿不到 captcha → **fail-open**（保持未登录；冷却后系统自愈重试，无用户操作入口）      | 冷启动试用不可因桥超时永久锁死；失败代价是「暂无试用」                         |
 | **官网登录 OTP**               | Supabase Attack Protection 持 secret；官网只出 site token                             | Secret **不**进 Worker / 官网 bundle                                           |
 | **绑定发码**（`bind-code`）    | Worker `TURNSTILE_SECRET_KEY` **siteverify fail-closed**；扩展拿不到 token **不发码** | 绑定可占邮箱；缺 secret → **503** `captcha_not_configured`，宁可不可用也不裸发 |
 

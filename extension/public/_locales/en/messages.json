@@ -344,23 +344,17 @@
   "sidepanel_website_connect_dismiss_aria": {
     "message": "Close website connect notice"
   },
-  "sidepanel_cloud_check_banner": {
-    "message": "Cloud features are waiting on a quick bot check. Local features keep working."
-  },
-  "sidepanel_cloud_check_cta": {
-    "message": "Complete check"
-  },
-  "sidepanel_cloud_check_cta_busy": {
-    "message": "Waiting for check…"
-  },
   "sidepanel_cloud_prep_preparing": {
     "message": "Preparing cloud features…"
   },
   "sidepanel_cloud_prep_ready": {
     "message": "Cloud features ready"
   },
-  "sidepanel_cloud_prep_failed": {
-    "message": "Cloud features aren't ready yet. On-device features work as usual."
+  "sidepanel_cloud_prep_failed_timeout": {
+    "message": "Connecting to the cloud timed out. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
+  },
+  "sidepanel_cloud_prep_failed_unreachable": {
+    "message": "We couldn't reach the cloud just now. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
   },
   "sidepanel_bookmark_import_title": {
     "message": "Import your Chrome bookmarks?"
@@ -1629,23 +1623,8 @@
   "settings_account_sign_in_hint": {
     "message": "Not signed in. Sign in to manage sync and cloud memories."
   },
-  "settings_anonymous_captcha_retry_title": {
-    "message": "Finish bot check"
-  },
-  "settings_anonymous_captcha_retry_hint": {
-    "message": "A quick bot check is needed before anonymous tryout can start. If the background check did not finish (timeout or follow-up failure), use this button to complete it in a new tab. If it still fails, you stay signed out — nothing breaks."
-  },
   "settings_anonymous_captcha_pending_hint": {
     "message": "Cloud features need a quick bot check first. Everything on this device keeps working either way — run the check whenever you're ready."
-  },
-  "settings_anonymous_captcha_retry_action": {
-    "message": "Complete bot check"
-  },
-  "settings_anonymous_captcha_retry_working": {
-    "message": "Waiting for bot check…"
-  },
-  "settings_anonymous_captcha_retry_failed": {
-    "message": "Bot check did not finish. You can try again."
   },
   "settings_trial_account_title": {
     "message": "Trial account"

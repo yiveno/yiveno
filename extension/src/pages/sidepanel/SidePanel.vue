@@ -9,8 +9,15 @@ import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 
-import { resolveCloudPreparationStatus } from '@/core/identity/anonymous-captcha-retry'
-import { ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/pending-anonymous-session'
+import {
+  msUntilCaptchaRetry,
+  resolveCloudPrepFailedCopyKey,
+  resolveCloudPreparationStatus
+} from '@/core/identity/anonymous-captcha-retry'
+import {
+  ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY,
+  type AnonymousCaptchaFailureReason
+} from '@/core/identity/pending-anonymous-session'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
@@ -65,7 +72,6 @@ import {
   portraitDeclineFact,
   probeWebsiteSignedIn,
   recallWithClue,
-  retryAnonymousCaptcha,
   ensureAnonymousSessionBackground
 } from '@/infrastructure/messaging/background-client'
 import {
@@ -95,7 +101,6 @@ import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import {
   resolveSidepanelBannerStack,
-  shouldShowCloudCheckBanner,
   splitSidepanelBannerStack,
   type SidepanelBannerId
 } from '@/pages/sidepanel/sidepanel-banner-stack'
@@ -180,14 +185,18 @@ const showWebsiteConnectBanner = ref(false)
 const websiteConnectBusy = ref(false)
 /** Connect 失败/超时短提示（成功则条消失）。 */
 const websiteConnectError = ref('')
-/** Turnstile 失败 → 云端验证横幅（仅 failed，不含 pending） */
+/** Turnstile 失败 → 次级状态行（仅 failed，不含 pending） */
 const anonymousCaptchaRetryNeeded = ref(false)
+/** 最近一次失败原因；旧状态无 reason 按 unreachable 呈现 */
+const anonymousCaptchaFailureReason = ref<AnonymousCaptchaFailureReason | null>(null)
+/** 冷却到期时刻 ISO；用于自愈定时器 */
+const anonymousCaptchaRetryAt = ref<string | null>(null)
 /** 未登录且尚无匿名会话（懒创建 pending） */
 const anonymousSessionPending = ref(false)
 /** 本挂载周期至多补触发一次后台匿名会话 */
 const ensureAnonymousBackgroundOnce = ref(false)
-const cloudCheckBusy = ref(false)
-const cloudCheckError = ref('')
+/** 冷却到期补触发定时器；新状态 / 卸载时清理 */
+let captchaRetryTimer: ReturnType<typeof setTimeout> | null = null
 /** invalid 退登后：全量回迁提示（flush 成败分文案） */
 const signOutRemapNotice = ref<SignOutRemapNotice | null>(null)
 const signOutRemapExportBusy = ref(false)
@@ -279,6 +288,10 @@ const cloudPreparationStatus = computed(() =>
     anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value
   })
 )
+/** 失败态次级文案 key（timeout / unreachable） */
+const cloudPrepFailedCopyKey = computed(() =>
+  resolveCloudPrepFailedCopyKey(anonymousCaptchaFailureReason.value)
+)
 /** 门禁未挡 + 库未就绪时在首存空态展示 preparing/failed */
 const showCloudPrepInEmpty = computed(() => {
   if (showColdStartGate.value || libraryState.value === 'ready') {
@@ -295,13 +308,6 @@ const activeBannerStack = computed(() =>
     website_mismatch: showWebsiteAccountMismatch.value,
     sign_out_remap: Boolean(signOutRemapNotice.value),
     website_connect: showWebsiteConnectBanner.value,
-    // 准备阶段（库未就绪 / 冷启动门禁）抑制 cloud_check，避免与首存引导抢注意力
-    cloud_check: shouldShowCloudCheckBanner({
-      anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value,
-      signedIn: signedIn.value,
-      libraryState: libraryState.value,
-      coldStartGateVisible: showColdStartGate.value
-    }),
     post_release: showColdStartPostReleaseBanner.value
   })
 )
@@ -791,6 +797,39 @@ function handleSidePanelStorageChanged(
   }
 }
 
+/** 清理冷却到期补触发定时器。 */
+function clearCaptchaRetryTimer(): void {
+  if (captchaRetryTimer !== null) {
+    clearTimeout(captchaRetryTimer)
+    captchaRetryTimer = null
+  }
+}
+
+/**
+ * failed 且 retryAt 在未来时设定时器；到期发一次 ensure。
+ * 已到期（ms=0）立即触发；无效 ISO 跳过。
+ */
+function scheduleCaptchaRetryIfNeeded(): void {
+  clearCaptchaRetryTimer()
+  if (cloudPreparationStatus.value !== 'failed') {
+    return
+  }
+  const retryAt = anonymousCaptchaRetryAt.value
+  if (!retryAt) {
+    return
+  }
+  const ms = msUntilCaptchaRetry(retryAt, Date.now())
+  if (ms === null) {
+    return
+  }
+  captchaRetryTimer = setTimeout(() => {
+    captchaRetryTimer = null
+    void ensureAnonymousSessionBackground().catch(() => {
+      // 忽略：后台触发失败不挡主路径
+    })
+  }, ms)
+}
+
 /** 读取展示名供空态问候；无展示名时用邮箱本地段。失败不阻塞主路径。 */
 async function loadGreetingIdentity(): Promise<void> {
   try {
@@ -801,8 +840,11 @@ async function loadGreetingIdentity(): Promise<void> {
       extensionAccountId.value = null
       extensionIsAnonymous.value = false
       anonymousCaptchaRetryNeeded.value = false
+      anonymousCaptchaFailureReason.value = null
+      anonymousCaptchaRetryAt.value = null
       anonymousSessionPending.value = false
       showWebsiteAccountMismatch.value = false
+      clearCaptchaRetryTimer()
       void refreshWebsiteConnectBanner(false)
       void refreshSignOutRemapNotice()
       return
@@ -811,7 +853,14 @@ async function loadGreetingIdentity(): Promise<void> {
     extensionAccountId.value = response.binding?.accountId?.trim() || null
     extensionIsAnonymous.value = response.isAnonymous === true
     anonymousCaptchaRetryNeeded.value = response.anonymousCaptchaRetryNeeded === true
+    anonymousCaptchaFailureReason.value =
+      response.anonymousCaptchaFailureReason === 'timeout' ||
+      response.anonymousCaptchaFailureReason === 'unreachable'
+        ? response.anonymousCaptchaFailureReason
+        : null
+    anonymousCaptchaRetryAt.value = response.anonymousCaptchaRetryAt?.trim() || null
     anonymousSessionPending.value = response.anonymousSessionPending === true
+    scheduleCaptchaRetryIfNeeded()
     void refreshWebsiteConnectBanner(response.signedIn)
     void refreshWebsiteAccountMismatch(response.signedIn)
     void refreshSignOutRemapNotice()
@@ -838,33 +887,11 @@ async function loadGreetingIdentity(): Promise<void> {
     extensionAccountId.value = null
     extensionIsAnonymous.value = false
     anonymousCaptchaRetryNeeded.value = false
+    anonymousCaptchaFailureReason.value = null
+    anonymousCaptchaRetryAt.value = null
     anonymousSessionPending.value = false
     showWebsiteAccountMismatch.value = false
-  }
-}
-
-/** Side Panel：前景完成 Turnstile 验证（复用 RETRY_ANONYMOUS_CAPTCHA）。 */
-async function completeCloudCheckFromBanner(): Promise<void> {
-  if (cloudCheckBusy.value) {
-    return
-  }
-  cloudCheckBusy.value = true
-  cloudCheckError.value = ''
-  try {
-    const response = await retryAnonymousCaptcha()
-    if (!response.ok) {
-      cloudCheckError.value = t('settings_anonymous_captcha_retry_failed')
-      return
-    }
-    if (response.outcome === 'created' || response.outcome === 'already') {
-      await loadGreetingIdentity()
-      return
-    }
-    cloudCheckError.value = t('settings_anonymous_captcha_retry_failed')
-  } catch {
-    cloudCheckError.value = t('settings_anonymous_captcha_retry_failed')
-  } finally {
-    cloudCheckBusy.value = false
+    clearCaptchaRetryTimer()
   }
 }
 
@@ -1998,8 +2025,11 @@ onMounted(() => {
   })
   void (async () => {
     await loadGreetingIdentity()
-    // pending 时补触发后台匿名会话（每挂载至多一次；自动失败后再走前景 CTA）
-    if (anonymousSessionPending.value && !ensureAnonymousBackgroundOnce.value) {
+    // pending 或失败态：挂载补触发后台匿名会话（每挂载至多一次；冷却由 provider 把关）
+    if (
+      (anonymousSessionPending.value || anonymousCaptchaRetryNeeded.value) &&
+      !ensureAnonymousBackgroundOnce.value
+    ) {
       ensureAnonymousBackgroundOnce.value = true
       void ensureAnonymousSessionBackground().catch(() => {
         // 忽略：后台触发失败不挡主路径；状态行仍可由 GET_AUTH_STATE 刷新
@@ -2051,6 +2081,7 @@ onMounted(() => {
 onUnmounted(() => {
   chrome.runtime.onMessage.removeListener(handleRecallVisibleProgressPush)
   chrome.storage.onChanged.removeListener(handleSidePanelStorageChanged)
+  clearCaptchaRetryTimer()
   clearRecallVisibleProgressUi()
   clearColdStartPostReleaseBannerExpiry()
   void handlePanelCloseOutcome()
@@ -2100,6 +2131,7 @@ onUnmounted(() => {
       :stalled="coldStartGateStalled"
       :read-failed="coldStartStatusReadFailed"
       :cloud-status="cloudPreparationStatus"
+      :cloud-failure-reason="anonymousCaptchaFailureReason"
       @skip="skipColdStartGateForSession"
       @retry="retryColdStartStatusRefresh"
     />
@@ -2231,35 +2263,6 @@ onUnmounted(() => {
         </AppButton>
         <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
           {{ websiteConnectError }}
-        </p>
-      </section>
-
-      <section
-        v-if="isBannerRendered('cloud_check')"
-        class="recall-website-connect"
-        role="status"
-        aria-live="polite"
-      >
-        <p class="recall-website-connect-label">{{ t('sidepanel_cloud_check_banner') }}</p>
-        <AppButton
-          type="button"
-          variant="text"
-          class="recall-website-connect-cta"
-          :disabled="cloudCheckBusy"
-          :title="
-            cloudCheckBusy ? t('sidepanel_cloud_check_cta_busy') : t('sidepanel_cloud_check_cta')
-          "
-          :aria-label="
-            cloudCheckBusy ? t('sidepanel_cloud_check_cta_busy') : t('sidepanel_cloud_check_cta')
-          "
-          @click="completeCloudCheckFromBanner"
-        >
-          {{
-            cloudCheckBusy ? t('sidepanel_cloud_check_cta_busy') : t('sidepanel_cloud_check_cta')
-          }}
-        </AppButton>
-        <p v-if="cloudCheckError" class="recall-website-connect-error" role="alert">
-          {{ cloudCheckError }}
         </p>
       </section>
 
@@ -2481,38 +2484,13 @@ onUnmounted(() => {
             >
               {{ t('sidepanel_cloud_prep_preparing') }}
             </p>
-            <div
+            <p
               v-else-if="showCloudPrepInEmpty && cloudPreparationStatus === 'failed'"
               class="recall-empty-cloud-status recall-empty-cloud-status--failed"
               role="status"
             >
-              <span>{{ t('sidepanel_cloud_prep_failed') }}</span>
-              <button
-                type="button"
-                class="recall-empty-inline-link"
-                :disabled="cloudCheckBusy"
-                :title="
-                  cloudCheckBusy
-                    ? t('sidepanel_cloud_check_cta_busy')
-                    : t('sidepanel_cloud_check_cta')
-                "
-                :aria-label="
-                  cloudCheckBusy
-                    ? t('sidepanel_cloud_check_cta_busy')
-                    : t('sidepanel_cloud_check_cta')
-                "
-                @click="completeCloudCheckFromBanner"
-              >
-                {{
-                  cloudCheckBusy
-                    ? t('sidepanel_cloud_check_cta_busy')
-                    : t('sidepanel_cloud_check_cta')
-                }}
-              </button>
-              <p v-if="cloudCheckError" class="recall-empty-cloud-status-error" role="alert">
-                {{ cloudCheckError }}
-              </p>
-            </div>
+              {{ t(cloudPrepFailedCopyKey) }}
+            </p>
             <div v-if="showFirstSaveHelpCta" class="recall-empty-actions">
               <AppButton type="button" variant="tonal" @click="handleOpenHelpSettings">
                 {{ t('popup_first_save_help') }}

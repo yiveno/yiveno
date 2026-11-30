@@ -58,7 +58,6 @@ const {
   handleClearBehaviorHistory,
   handleSignIn,
   openBindOtpModal,
-  handleRetryAnonymousCaptcha,
   isAnonymous,
   trialEmbedLimit,
   trialEmbedRemaining,
@@ -145,9 +144,6 @@ const {
   uiLocalePreference,
   settingsError,
   settingsState,
-  showAnonymousCaptchaRetry,
-  anonymousCaptchaRetryHintKey,
-  retryingAnonymousCaptcha,
   signedIn,
   signingIn,
   signingOut,
@@ -527,32 +523,6 @@ const {
               {{ t('bind_otp_modal_trigger') }}
             </AppButton>
           </div>
-        </div>
-
-        <div
-          v-if="showAnonymousCaptchaRetry"
-          class="settings-card-stack"
-          aria-labelledby="settings-anonymous-captcha-heading"
-        >
-          <div class="settings-toggle-copy">
-            <span id="settings-anonymous-captcha-heading" class="settings-toggle-title">{{
-              t('settings_anonymous_captcha_retry_title')
-            }}</span>
-            <span class="settings-toggle-hint">{{ t(anonymousCaptchaRetryHintKey) }}</span>
-          </div>
-          <AppButton
-            type="button"
-            variant="outlined"
-            :disabled="retryingAnonymousCaptcha || signingIn"
-            :title="t('settings_anonymous_captcha_retry_action')"
-            @click="handleRetryAnonymousCaptcha"
-          >
-            {{
-              retryingAnonymousCaptcha
-                ? t('settings_anonymous_captcha_retry_working')
-                : t('settings_anonymous_captcha_retry_action')
-            }}
-          </AppButton>
         </div>
 
         <section class="settings-group" :aria-label="t('settings_tab_account_sync')">

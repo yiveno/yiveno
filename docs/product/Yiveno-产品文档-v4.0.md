@@ -1344,7 +1344,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 **实现：** `application/onboarding/cold-start-pipeline-service.ts`；状态 `core/memory/cold-start-pipeline-state.ts`（含 `shouldShowColdStartPostReleaseBanner`）；UI `ColdStartGate.vue` + Side Panel 放行后轻条；消息 `GET_COLD_START_STATUS`。存量书签导入已 `completed` 且尚无冷启动状态 → 迁移为 `ready`（`migrated_existing`），**不**重弹门禁；**不**读 `installOnboardingDone`。pipeline 尚未落盘时：仅当导入 running/pending（或 pipeline 自身应挡）才挡主壳。
 
-**云端验证准备（Normative · 体验）：** 非迁移 / 非已 ready 的 pipeline 在落盘 `running` 后**默认后台**触发匿名 Turnstile 会话（`requestAnonymousSessionForCloudNeed('cold_start_preparation')`；fire-and-forget）。Side Panel 挂载时若仍 `anonymousSessionPending`，经 `ENSURE_ANONYMOUS_SESSION_BACKGROUND` 补触发一次。状态行（preparing / ready / failed）显示在 ColdStartGate 与首存空态（门禁未挡且库未 ready）；**失败不挡** `local_ready` 放行；手动前景重试仍走 `RETRY_ANONYMOUS_CAPTCHA`（库 ready 后的 `cloud_check` 横幅条件与文案不变）。
+**云端验证准备（Normative · 生效）：** 非迁移 / 非已 ready 的 pipeline 在落盘 `running` 后**默认后台**触发匿名 Turnstile 会话（`requestAnonymousSessionForCloudNeed('cold_start_preparation')`；fire-and-forget）。Side Panel 挂载时若仍 `anonymousSessionPending` **或** `anonymousCaptchaRetryNeeded`，经 `ENSURE_ANONYMOUS_SESSION_BACKGROUND` 补触发一次（冷却由 provider 把关，跳过不刷新失败时间）；失败态另按 `anonymousCaptchaRetryAt` 冷却到期再补触发一次。次级状态行（preparing / ready / failed）显示在 ColdStartGate 与首存空态（门禁未挡且库未 ready）；failed 按真实原因（timeout / unreachable）说明受影响能力（模糊找东西与云同步暂不可用、本机找东西照常），并标明稍后自动重试；**失败不挡** `local_ready` 放行。**禁止**主区横幅 / Settings 卡片 / 按钮等要求用户理解并点击的「去完成验证」类入口；验证恢复只靠系统自愈。
 
 #### A. 空库诚实（不得编造）
 

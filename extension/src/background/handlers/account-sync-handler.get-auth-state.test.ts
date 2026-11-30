@@ -17,7 +17,8 @@ const {
   clearExtensionUninstallRevokeMock,
   openWebsiteLoginPageMock,
   isAnonymousCaptchaRetryNeededMock,
-  clearAnonymousCaptchaRetryNeededMock
+  clearAnonymousCaptchaRetryNeededMock,
+  getAnonymousCaptchaStateMock
 } = vi.hoisted(() => ({
   clearAuthSessionMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -35,7 +36,8 @@ const {
   clearExtensionUninstallRevokeMock: vi.fn(),
   openWebsiteLoginPageMock: vi.fn(),
   isAnonymousCaptchaRetryNeededMock: vi.fn(),
-  clearAnonymousCaptchaRetryNeededMock: vi.fn()
+  clearAnonymousCaptchaRetryNeededMock: vi.fn(),
+  getAnonymousCaptchaStateMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
@@ -59,6 +61,12 @@ vi.mock('@/infrastructure/auth/turnstile-token-provider', () => ({
   clearAnonymousCaptchaRetryNeeded: clearAnonymousCaptchaRetryNeededMock,
   getTurnstileToken: vi.fn(),
   markAnonymousCaptchaRetryNeeded: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/anonymous-captcha-state-service', () => ({
+  getAnonymousCaptchaState: getAnonymousCaptchaStateMock,
+  recordAnonymousCaptchaFailure: vi.fn(),
+  clearAnonymousCaptchaState: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
@@ -172,6 +180,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     ensureDeviceSessionReadyMock.mockResolvedValue({ device: null, note: 'no_anonymous_passive' })
     isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
     clearAnonymousCaptchaRetryNeededMock.mockResolvedValue(undefined)
+    getAnonymousCaptchaStateMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue({
       accessToken: 'at',
       refreshToken: 'rt',
@@ -351,6 +360,8 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.signedIn).toBe(false)
     expect(result.anonymousSessionPending).toBe(true)
     expect(result.anonymousCaptchaRetryNeeded).toBeUndefined()
+    expect(result.anonymousCaptchaFailureReason).toBeUndefined()
+    expect(result.anonymousCaptchaRetryAt).toBeUndefined()
   })
 
   it('有 binding 无凭证（孤儿）时 anonymousSessionPending 不为 true', async () => {
@@ -374,7 +385,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.anonymousSessionPending).toBeUndefined()
   })
 
-  it('持久化失败态下 anonymousCaptchaRetryNeeded 为 true', async () => {
+  it('持久化失败态下带 anonymousCaptchaFailureReason 与 anonymousCaptchaRetryAt', async () => {
     getAccountBindingMock.mockResolvedValue(null)
     getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
@@ -383,12 +394,42 @@ describe('handleGetAuthState · refresh 作废', () => {
       note: 'no_anonymous_passive'
     })
     isAnonymousCaptchaRetryNeededMock.mockResolvedValue(true)
+    getAnonymousCaptchaStateMock.mockResolvedValue({
+      lastFailedAt: '2026-11-30T00:00:00.000Z',
+      count: 1,
+      reason: 'timeout'
+    })
 
     const result = await handleGetAuthState()
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.anonymousCaptchaRetryNeeded).toBe(true)
+    expect(result.anonymousCaptchaFailureReason).toBe('timeout')
+    expect(result.anonymousCaptchaRetryAt).toBe('2026-12-01T00:00:00.000Z')
     expect(result.anonymousSessionPending).toBe(true)
+  })
+
+  it('失败态无 reason 时 anonymousCaptchaFailureReason 为 unreachable', async () => {
+    getAccountBindingMock.mockResolvedValue(null)
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue(null)
+    ensureDeviceSessionReadyMock.mockResolvedValue({
+      device: null,
+      note: 'no_anonymous_passive'
+    })
+    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(true)
+    getAnonymousCaptchaStateMock.mockResolvedValue({
+      lastFailedAt: '2026-11-30T12:00:00.000Z',
+      count: 2
+    })
+
+    const result = await handleGetAuthState()
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.anonymousCaptchaRetryNeeded).toBe(true)
+    expect(result.anonymousCaptchaFailureReason).toBe('unreachable')
+    expect(result.anonymousCaptchaRetryAt).toBe('2026-12-01T12:00:00.000Z')
   })
 })

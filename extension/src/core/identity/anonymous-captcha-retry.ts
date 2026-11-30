@@ -1,34 +1,9 @@
 /**
- * Settings：是否展示匿名试用 Turnstile 前景重试 / 待验证入口。
- * - failed：anonymousCaptchaRetryNeeded
- * - pending：匿名会话尚未创建（懒创建）
- * captcha 失败时无 device session（signedIn=false）；isAnonymous 仅在已建成匿名会话时为 true。
- * 孤儿态（binding 存在但无凭证）不显示。
+ * 匿名试用云端准备态：派生准备行 + 失败文案 key + 冷却倒计时。
+ * 失败态靠系统自愈重试；UI 只作次级状态说明，不要求用户操作。
  */
 
-export function shouldShowAnonymousCaptchaRetry(state: {
-  signedIn: boolean
-  isAnonymous?: boolean
-  anonymousCaptchaRetryNeeded: boolean
-  /** 未登录且尚无匿名会话（无 binding / 无凭证） */
-  anonymousSessionPending?: boolean
-}): boolean {
-  // failed 态：既有规则
-  if (state.anonymousCaptchaRetryNeeded) {
-    if (!state.signedIn) {
-      return true
-    }
-    // 已登录且为匿名（防御：仍标需重试时可见）
-    return state.isAnonymous === true
-  }
-
-  // pending 态：未登录且会话尚未创建
-  if (state.anonymousSessionPending === true && !state.signedIn) {
-    return true
-  }
-
-  return false
-}
+import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session'
 
 /** 准备阶段云端验证状态（Gate / 首存空态共用）。 */
 export type CloudPreparationStatus = 'preparing' | 'ready' | 'failed'
@@ -52,4 +27,28 @@ export function resolveCloudPreparationStatus(input: {
     return 'preparing'
   }
   return 'ready'
+}
+
+/**
+ * 失败态次级文案 key：旧状态无 reason 按 unreachable。
+ */
+export function resolveCloudPrepFailedCopyKey(
+  reason: AnonymousCaptchaFailureReason | null | undefined
+): 'sidepanel_cloud_prep_failed_timeout' | 'sidepanel_cloud_prep_failed_unreachable' {
+  if (reason === 'timeout') {
+    return 'sidepanel_cloud_prep_failed_timeout'
+  }
+  return 'sidepanel_cloud_prep_failed_unreachable'
+}
+
+/**
+ * 距下次可自愈重试的剩余毫秒。
+ * 已到期 → 0；ISO 无效 → null。
+ */
+export function msUntilCaptchaRetry(retryAtIso: string, nowMs: number): number | null {
+  const retryAtMs = Date.parse(retryAtIso)
+  if (!Number.isFinite(retryAtMs)) {
+    return null
+  }
+  return Math.max(0, retryAtMs - nowMs)
 }

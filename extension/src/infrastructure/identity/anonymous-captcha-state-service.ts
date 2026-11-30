@@ -1,11 +1,12 @@
 /**
  * 匿名 Turnstile 失败态读写（`yiveno:anonymous_captcha_state`）。
- * 仅记 lastFailedAt / count；禁止持久化 token。
+ * 仅记 lastFailedAt / count / 可选 reason；禁止持久化 token。
  */
 
 import {
   ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY,
   AnonymousCaptchaStateSchema,
+  type AnonymousCaptchaFailureReason,
   type AnonymousCaptchaState
 } from '@/core/identity/pending-anonymous-session'
 import {
@@ -19,12 +20,15 @@ export async function getAnonymousCaptchaState(): Promise<AnonymousCaptchaState 
   return readChromeStorageLocal(ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY, AnonymousCaptchaStateSchema)
 }
 
-/** 写入 / 累加一次失败记录。 */
-export async function recordAnonymousCaptchaFailure(): Promise<AnonymousCaptchaState> {
+/** 写入 / 累加一次失败记录（默认原因 unreachable）。 */
+export async function recordAnonymousCaptchaFailure(
+  reason: AnonymousCaptchaFailureReason = 'unreachable'
+): Promise<AnonymousCaptchaState> {
   const existing = await getAnonymousCaptchaState()
   const next: AnonymousCaptchaState = {
     lastFailedAt: new Date().toISOString(),
-    count: (existing?.count ?? 0) + 1
+    count: (existing?.count ?? 0) + 1,
+    reason
   }
   const parsed = AnonymousCaptchaStateSchema.parse(next)
   await writeChromeStorageLocal(ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY, parsed)

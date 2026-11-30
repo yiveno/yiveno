@@ -233,30 +233,15 @@ export type GetAuthStateResponse =
       displayName?: string
       /** 来自 device session；匿名试用为 true */
       isAnonymous?: boolean
-      /** Turnstile 曾失败，Settings 可前景重试 */
+      /** Turnstile 曾失败，等待自愈重试 */
       anonymousCaptchaRetryNeeded?: boolean
+      /** 最近一次失败原因；无失败态时不带；旧状态无 reason 时为 unreachable */
+      anonymousCaptchaFailureReason?: 'timeout' | 'unreachable'
+      /** 冷却到期时刻（lastFailedAt + 冷却时长 ISO）；无失败态时不带 */
+      anonymousCaptchaRetryAt?: string
       /** 未登录且尚无匿名会话（懒创建 pending）；孤儿 binding 不为 true */
       anonymousSessionPending?: boolean
       syncPrefs: SyncPrefs
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
-/** Settings：前景打开 Turnstile 页后重试匿名 ensure。 */
-export type RetryAnonymousCaptchaMessage = {
-  scope: BackgroundMessageScope
-  type: 'RETRY_ANONYMOUS_CAPTCHA'
-}
-
-export type RetryAnonymousCaptchaResponse =
-  | {
-      ok: true
-      /** ensure 结果摘要 */
-      outcome: 'created' | 'already' | 'failed' | 'skipped_has_legacy'
-      error?: string
     }
   | {
       ok: false
@@ -713,7 +698,6 @@ export type AccountSyncBackgroundMessage =
   | AuthSignOutMessage
   | GetAuthStateMessage
   | ProbeWebsiteSignedInMessage
-  | RetryAnonymousCaptchaMessage
   | EnsureAnonymousSessionBackgroundMessage
   | BindRequestCodeMessage
   | BindVerifyCodeMessage
@@ -744,7 +728,6 @@ export type AccountSyncBackgroundResponse =
   | AuthSignOutResponse
   | GetAuthStateResponse
   | ProbeWebsiteSignedInResponse
-  | RetryAnonymousCaptchaResponse
   | EnsureAnonymousSessionBackgroundResponse
   | BindRequestCodeResponse
   | BindVerifyCodeResponse

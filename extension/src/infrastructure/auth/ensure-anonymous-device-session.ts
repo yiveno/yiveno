@@ -328,7 +328,7 @@ async function attemptExchange(
   }
 
   await touchPendingExchangeAttempt(pending)
-  await markAnonymousCaptchaRetryNeeded()
+  await markAnonymousCaptchaRetryNeeded('unreachable')
   flowFail('Auth', 'ensure anonymous device session', startedAt, new Error(exchange.error), {
     failOpen: true,
     phase: 'exchange',
@@ -354,7 +354,7 @@ async function runFreshSignup(
 
   const signup = await signupAnonymousWithGoTrue(captcha)
   if (!signup.ok) {
-    await markAnonymousCaptchaRetryNeeded()
+    await markAnonymousCaptchaRetryNeeded('unreachable')
     flowFail('Auth', 'ensure anonymous device session', startedAt, new Error(signup.error), {
       failOpen: true
     })
@@ -376,7 +376,7 @@ async function runFreshSignup(
   if ('kind' in outcome) {
     // 全新 signup 后仍 401：保留 pending + 熔断；fail-open，禁止同次再 signup
     if (outcome.kind === 'auth_invalid') {
-      await markAnonymousCaptchaRetryNeeded()
+      await markAnonymousCaptchaRetryNeeded('unreachable')
       flowFail(
         'Auth',
         'ensure anonymous device session',
@@ -449,7 +449,7 @@ export async function ensureAnonymousDeviceSession(
         return { status: 'failed', error: outcome.error }
       }
       // auth_invalid（401）：pending 保留 + 熔断已写 → fail-open，禁止同次全新 signup
-      await markAnonymousCaptchaRetryNeeded()
+      await markAnonymousCaptchaRetryNeeded('unreachable')
       flowFail(
         'Auth',
         'ensure anonymous device session',
