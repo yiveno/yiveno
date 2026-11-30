@@ -26,13 +26,14 @@ export type RecallShellBookmarkFuel =
   | 'importing' // 已开且导入进行中
   | 'ingest_on_empty' // 已开但库仍空
 
-/** 空态正文片段：可内嵌「打开 Settings 书签开关」链接。 */
+/** 空态正文片段：可内嵌「打开 Settings 书签开关 / 帮助区」等链接。 */
 export type RecallShellTextSegment =
   | { kind: 'text'; text: string }
   | { kind: 'open_bookmark_ingest_settings'; text: string }
   | { kind: 'open_behavior_import_settings'; text: string }
   | { kind: 'open_ai_settings'; text: string }
   | { kind: 'open_account_settings'; text: string }
+  | { kind: 'open_help_settings'; text: string }
 
 export interface RecallShellEmptyCopy {
   title: string
@@ -190,12 +191,25 @@ export function getRecallShellIdleEmptyCopy(
         body: translate('popup_getting_started_quiet_body')
       }
     }
+    // 导入进行中：纯文本（无帮助内联链）
+    if (options.bookmarkImportDecision === 'importing') {
+      return {
+        title: greetingTitle ?? translate('popup_first_save_title'),
+        body: translate('popup_first_save_body_importing')
+      }
+    }
+    // 首存引导：正文内联「帮助」链到 Settings 帮助与法律区
+    const firstSaveSegments: RecallShellTextSegment[] = []
+    pushTextSegment(firstSaveSegments, translate('popup_first_save_body_prefix'))
+    firstSaveSegments.push({
+      kind: 'open_help_settings',
+      text: translate('popup_first_save_help_link')
+    })
+    pushTextSegment(firstSaveSegments, translate('popup_first_save_body_suffix'))
     return {
       title: greetingTitle ?? translate('popup_first_save_title'),
-      body:
-        options.bookmarkImportDecision === 'importing'
-          ? translate('popup_first_save_body_importing')
-          : translate('popup_first_save_body')
+      body: joinTextSegments(firstSaveSegments),
+      bodySegments: firstSaveSegments
     }
   }
 

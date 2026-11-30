@@ -15,11 +15,12 @@ const EN: Record<string, string> = {
   popup_empty_import_bookmarks: 'Sync bookmarks',
   popup_empty_import_bookmarks_aria: 'Open Settings to turn on bookmark sync',
   popup_first_save_title: 'Save a line first',
-  popup_first_save_body:
-    "Let's start right here. Save a line first. If anything's unclear, check Help.",
+  popup_first_save_body_prefix:
+    "Let's start right here. Save a line first. If anything's unclear, check ",
+  popup_first_save_help_link: 'Help',
+  popup_first_save_body_suffix: '.',
   popup_first_save_body_importing:
     'Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words.',
-  popup_first_save_help: 'View help',
   popup_getting_started_quiet_title: 'What you save will appear here',
   popup_getting_started_quiet_body:
     "There's nothing here yet. Start with the Getting Started guide—import your bookmarks or save a demo line.",

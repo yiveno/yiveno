@@ -350,64 +350,6 @@
   "sidepanel_cloud_prep_failed_unreachable": {
     "message": "We couldn't reach the cloud just now. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
   },
-  "sidepanel_bookmark_import_title": {
-    "message": "Import your Chrome bookmarks?"
-  },
-  "sidepanel_bookmark_import_body": {
-    "message": "Optional. One-time import into this device's library. It does not turn on ongoing sync, and you can skip it and save lines yourself instead."
-  },
-  "sidepanel_bookmark_import_agree": {
-    "message": "Agree and import"
-  },
-  "sidepanel_bookmark_import_skip": {
-    "message": "Skip for now"
-  },
-  "sidepanel_bookmark_import_skipped": {
-    "message": "Bookmark import skipped. You can import later from Settings."
-  },
-  "sidepanel_bookmark_import_import_later": {
-    "message": "Import bookmarks"
-  },
-  "sidepanel_bookmark_import_importing": {
-    "message": "Importing bookmarks…"
-  },
-  "sidepanel_bookmark_import_progress_detail": {
-    "message": "$imported$ of $total$",
-    "placeholders": {
-      "imported": {
-        "content": "$1",
-        "example": "12"
-      },
-      "total": {
-        "content": "$2",
-        "example": "120"
-      }
-    }
-  },
-  "sidepanel_bookmark_import_waiting": {
-    "message": "Bookmark import is on. No progress to show yet."
-  },
-  "sidepanel_bookmark_import_done": {
-    "message": "$count$ bookmarks imported",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "sidepanel_bookmark_import_done_empty": {
-    "message": "No bookmarks to import in Chrome. Imported 0."
-  },
-  "sidepanel_bookmark_import_retry": {
-    "message": "Try importing again"
-  },
-  "sidepanel_bookmark_import_start_failed": {
-    "message": "Couldn’t start that just now. Try again."
-  },
-  "sidepanel_bookmark_import_progress_aria": {
-    "message": "Bookmark import progress"
-  },
   "sidepanel_account_website_mismatch": {
     "message": "The website is signed in with a different account"
   },
@@ -2491,14 +2433,17 @@
   "popup_first_save_title": {
     "message": "Save a line first"
   },
-  "popup_first_save_body": {
-    "message": "Let's start right here. Save a line first. If anything's unclear, check Help."
+  "popup_first_save_body_prefix": {
+    "message": "Let's start right here. Save a line first. If anything's unclear, check "
+  },
+  "popup_first_save_help_link": {
+    "message": "Help"
+  },
+  "popup_first_save_body_suffix": {
+    "message": "."
   },
   "popup_first_save_body_importing": {
     "message": "Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words."
-  },
-  "popup_first_save_help": {
-    "message": "View help"
   },
   "popup_getting_started_quiet_title": {
     "message": "What you save will appear here"

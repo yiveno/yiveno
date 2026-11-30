@@ -350,64 +350,6 @@
   "sidepanel_cloud_prep_failed_unreachable": {
     "message": "刚才没连上云端，模糊找东西和云同步暂时用不了；本机找东西照常。稍后会自动重试。"
   },
-  "sidepanel_bookmark_import_title": {
-    "message": "要导入 Chrome 书签吗？"
-  },
-  "sidepanel_bookmark_import_body": {
-    "message": "可选。一次性导入到这台设备的本机库，不会开启持续同步；也可以跳过，自己保存内容。"
-  },
-  "sidepanel_bookmark_import_agree": {
-    "message": "同意并导入"
-  },
-  "sidepanel_bookmark_import_skip": {
-    "message": "先跳过"
-  },
-  "sidepanel_bookmark_import_skipped": {
-    "message": "已跳过书签导入。之后可在设置里导入。"
-  },
-  "sidepanel_bookmark_import_import_later": {
-    "message": "导入书签"
-  },
-  "sidepanel_bookmark_import_importing": {
-    "message": "正在导入书签…"
-  },
-  "sidepanel_bookmark_import_progress_detail": {
-    "message": "$imported$ / $total$",
-    "placeholders": {
-      "imported": {
-        "content": "$1",
-        "example": "12"
-      },
-      "total": {
-        "content": "$2",
-        "example": "120"
-      }
-    }
-  },
-  "sidepanel_bookmark_import_waiting": {
-    "message": "书签导入已开启，还没有可显示的进度。"
-  },
-  "sidepanel_bookmark_import_done": {
-    "message": "已导入 $count$ 条书签",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "42"
-      }
-    }
-  },
-  "sidepanel_bookmark_import_done_empty": {
-    "message": "Chrome 里没有可导入的书签，已导入 0 条。"
-  },
-  "sidepanel_bookmark_import_retry": {
-    "message": "再次尝试导入"
-  },
-  "sidepanel_bookmark_import_start_failed": {
-    "message": "刚才没能开始。请再试一次。"
-  },
-  "sidepanel_bookmark_import_progress_aria": {
-    "message": "书签导入进度"
-  },
   "sidepanel_account_website_mismatch": {
     "message": "官网当前登录的是另一个账号"
   },
@@ -2488,14 +2430,17 @@
   "popup_first_save_title": {
     "message": "先保存一行"
   },
-  "popup_first_save_body": {
-    "message": "好，我们直接开始。先保存一行试试。有不懂的，可以查看帮助。"
+  "popup_first_save_body_prefix": {
+    "message": "好，我们直接开始。先保存一行试试。有不懂的，可以查看"
+  },
+  "popup_first_save_help_link": {
+    "message": "帮助"
+  },
+  "popup_first_save_body_suffix": {
+    "message": "。"
   },
   "popup_first_save_body_importing": {
     "message": "书签正在导入。你也可以先划存一句，保存后就能用自己的话找到。"
-  },
-  "popup_first_save_help": {
-    "message": "查看帮助"
   },
   "popup_getting_started_quiet_title": {
     "message": "保存后会出现在这里"

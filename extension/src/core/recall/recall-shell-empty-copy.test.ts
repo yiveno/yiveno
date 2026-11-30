@@ -121,14 +121,26 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).not.toMatch(FORBIDDEN)
   })
 
-  it('首存引导（GS 关）：问候作标题 + 直接开始正文；无 familiar / Close it', () => {
+  it('首存引导（GS 关）：问候作标题 + 三段正文含帮助内联链；无 familiar / Close it', () => {
     const greeting = "Hi Alex, how's your day going?"
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
       firstSaveGuidance: true,
       greeting
     })
     expect(copy?.title).toBe(greeting)
-    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body'))
+    const expectedBody =
+      testTranslateEn('popup_first_save_body_prefix') +
+      testTranslateEn('popup_first_save_help_link') +
+      testTranslateEn('popup_first_save_body_suffix')
+    expect(copy?.body).toBe(expectedBody)
+    expect(copy?.body).toBe(
+      "Let's start right here. Save a line first. If anything's unclear, check Help."
+    )
+    expect(copy?.bodySegments).toEqual([
+      { kind: 'text', text: testTranslateEn('popup_first_save_body_prefix') },
+      { kind: 'open_help_settings', text: testTranslateEn('popup_first_save_help_link') },
+      { kind: 'text', text: testTranslateEn('popup_first_save_body_suffix') }
+    ])
     expect(copy?.body).toMatch(/start right here|Save a line|Help/i)
     expect(copy?.body).not.toMatch(/familiar|already know|已熟悉/i)
     expect(copy?.body).not.toMatch(/Close it|关掉它/i)
@@ -173,45 +185,61 @@ describe('recall-shell-empty-copy', () => {
 
     const zh = (await import('../../../public/_locales/zh_CN/messages.json')).default as {
       popup_getting_started_quiet_body: { message: string }
-      popup_first_save_body: { message: string }
+      popup_first_save_body_prefix: { message: string }
+      popup_first_save_help_link: { message: string }
+      popup_first_save_body_suffix: { message: string }
     }
     expect(zh.popup_getting_started_quiet_body.message).toBe(
       '这里还没有任何数据。先看看开始使用页的介绍吧，导入书签或存一句演示都可以。'
     )
-    expect(zh.popup_first_save_body.message).toBe(
-      '好，我们直接开始。先保存一行试试。有不懂的，可以查看帮助。'
-    )
+    const zhFirstSaveBody =
+      zh.popup_first_save_body_prefix.message +
+      zh.popup_first_save_help_link.message +
+      zh.popup_first_save_body_suffix.message
+    expect(zhFirstSaveBody).toBe('好，我们直接开始。先保存一行试试。有不懂的，可以查看帮助。')
     expect(zh.popup_getting_started_quiet_body.message).not.toMatch(
       /关掉它|开始使用页开着|搜索|已熟悉/
     )
-    expect(zh.popup_first_save_body.message).not.toMatch(/搜索|已熟悉/)
+    expect(zhFirstSaveBody).not.toMatch(/搜索|已熟悉/)
   })
 
-  it('首存引导 + decision importing：用 importing 正文', () => {
+  it('首存引导 + decision importing：用 importing 纯文本，无 bodySegments', () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
       firstSaveGuidance: true,
       bookmarkImportDecision: 'importing'
     })
+    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body_importing'))
     expect(copy?.body).toMatch(/importing/i)
+    expect(copy?.bodySegments).toBeUndefined()
   })
 
-  it('首存引导 + fuel importing 但 decision 非 importing：不用 importing 正文', () => {
+  it('首存引导 + fuel importing 但 decision 非 importing：三段帮助链，不用 importing 正文', () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
       firstSaveGuidance: true,
       bookmarkFuel: 'importing',
       bookmarkImportDecision: 'waiting'
     })
-    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body'))
+    const expectedBody =
+      testTranslateEn('popup_first_save_body_prefix') +
+      testTranslateEn('popup_first_save_help_link') +
+      testTranslateEn('popup_first_save_body_suffix')
+    expect(copy?.body).toBe(expectedBody)
+    expect(copy?.bodySegments?.some(s => s.kind === 'open_help_settings')).toBe(true)
     expect(copy?.body).not.toMatch(/importing/i)
   })
 
-  it('首存引导 + pending 燃料态：不用 importing 正文', () => {
+  it('首存引导 + pending 燃料态：三段帮助链，不用 importing 正文', () => {
     const copy = getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
       firstSaveGuidance: true,
       bookmarkFuel: 'importing',
       bookmarkImportDecision: 'not_chosen'
     })
-    expect(copy?.body).toBe(testTranslateEn('popup_first_save_body'))
+    const expectedBody =
+      testTranslateEn('popup_first_save_body_prefix') +
+      testTranslateEn('popup_first_save_help_link') +
+      testTranslateEn('popup_first_save_body_suffix')
+    expect(copy?.body).toBe(expectedBody)
+    expect(copy?.bodySegments?.some(s => s.kind === 'open_help_settings')).toBe(true)
   })
 
   it('首次有数据鼓励：ready + firstDataEncouragement 返回鼓励文案', () => {

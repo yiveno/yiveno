@@ -42,7 +42,7 @@ import {
   resolveRecallThrownCopy
 } from '@/pages/sidepanel/resolve-recall-failed-copy'
 import { parseRecallVisibleProgressMessage } from '@/core/messaging/ui-messages'
-import { tChromeBookmarkImportError, tRecallError } from '@/infrastructure/i18n/background-error'
+import { tRecallError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { commitRecallOutcome } from '@/application/recall/commit-recall-outcome'
 import { generatePortraitClusters } from '@/application/portrait/generate-portrait-clusters'
@@ -233,22 +233,14 @@ const {
   showColdStartEnrichmentProgressBar,
   bookmarkFuel,
   bookmarkCount,
-  importState,
-  bookmarkImportDecision,
   coldStartImportStepState,
-  bookmarkImportActionBusy,
-  bookmarkImportActionError,
-  agreeBookmarkImport,
-  skipBookmarkImport,
   signedIn,
   aiFeaturesEnabled,
   unsyncedBookmarkCount,
   firstSaveGuidanceMode,
-  gettingStartedTabOpen,
   idleEmptyCopy,
   showEmptyImportCta,
   showEmptyBookmarkSettingsCta,
-  showFirstSaveHelpCta,
   idleGreeting,
   applyRecallPrefillClue,
   handleRecallPrefillStorageChanged,
@@ -2358,124 +2350,22 @@ onUnmounted(() => {
                   >
                     {{ segment.text }}
                   </button>
+                  <button
+                    v-else-if="segment.kind === 'open_help_settings'"
+                    :key="`help-${segmentIndex}`"
+                    type="button"
+                    class="recall-empty-inline-link"
+                    :title="segment.text"
+                    :aria-label="segment.text"
+                    @click="handleOpenHelpSettings"
+                  >
+                    {{ segment.text }}
+                  </button>
                   <span v-else :key="`text-${segmentIndex}`">{{ segment.text }}</span>
                 </template>
               </template>
               <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
             </p>
-            <div
-              v-if="firstSaveGuidanceMode && !gettingStartedTabOpen"
-              class="recall-bookmark-import-card"
-            >
-              <template v-if="bookmarkImportDecision === 'not_chosen'">
-                <p class="recall-bookmark-import-card__title">
-                  {{ t('sidepanel_bookmark_import_title') }}
-                </p>
-                <p class="recall-bookmark-import-card__body">
-                  {{ t('sidepanel_bookmark_import_body') }}
-                </p>
-                <div class="recall-bookmark-import-card__actions">
-                  <AppButton
-                    type="button"
-                    variant="filled"
-                    :disabled="bookmarkImportActionBusy"
-                    @click="agreeBookmarkImport"
-                  >
-                    {{ t('sidepanel_bookmark_import_agree') }}
-                  </AppButton>
-                  <AppButton
-                    type="button"
-                    variant="text"
-                    :disabled="bookmarkImportActionBusy"
-                    @click="skipBookmarkImport"
-                  >
-                    {{ t('sidepanel_bookmark_import_skip') }}
-                  </AppButton>
-                </div>
-                <p
-                  v-if="bookmarkImportActionError"
-                  class="recall-bookmark-import-card__error"
-                  role="alert"
-                >
-                  {{ t('sidepanel_bookmark_import_start_failed') }}
-                </p>
-              </template>
-              <template v-else-if="bookmarkImportDecision === 'skipped'">
-                <p class="recall-bookmark-import-card__body">
-                  {{ t('sidepanel_bookmark_import_skipped') }}
-                </p>
-                <div class="recall-bookmark-import-card__actions">
-                  <AppButton
-                    type="button"
-                    variant="tonal"
-                    :disabled="bookmarkImportActionBusy"
-                    @click="agreeBookmarkImport"
-                  >
-                    {{ t('sidepanel_bookmark_import_import_later') }}
-                  </AppButton>
-                </div>
-              </template>
-              <template v-else-if="bookmarkImportDecision === 'waiting'">
-                <p class="recall-bookmark-import-card__body">
-                  {{ t('sidepanel_bookmark_import_waiting') }}
-                </p>
-              </template>
-              <template v-else-if="bookmarkImportDecision === 'importing'">
-                <p class="recall-bookmark-import-card__body">
-                  {{ t('sidepanel_bookmark_import_importing') }}
-                </p>
-                <AppLinearProgress
-                  class="recall-bookmark-import-card__bar"
-                  v-bind="
-                    importState?.totalCount && importState.totalCount > 0
-                      ? { value: importState.importedCount / importState.totalCount }
-                      : {}
-                  "
-                  :aria-label="t('sidepanel_bookmark_import_progress_aria')"
-                />
-                <p
-                  v-if="importState?.totalCount && importState.totalCount > 0"
-                  class="recall-bookmark-import-card__detail"
-                >
-                  {{
-                    t('sidepanel_bookmark_import_progress_detail', [
-                      String(importState.importedCount),
-                      String(importState.totalCount)
-                    ])
-                  }}
-                </p>
-              </template>
-              <template v-else-if="bookmarkImportDecision === 'completed'">
-                <p class="recall-bookmark-import-card__body">
-                  {{
-                    (importState?.importedCount ?? 0) > 0
-                      ? t('sidepanel_bookmark_import_done', [
-                          String(importState?.importedCount ?? 0)
-                        ])
-                      : t('sidepanel_bookmark_import_done_empty')
-                  }}
-                </p>
-              </template>
-              <template v-else-if="bookmarkImportDecision === 'failed'">
-                <p class="recall-bookmark-import-card__body" role="alert">
-                  {{
-                    importState?.errorCode
-                      ? tChromeBookmarkImportError(importState.errorCode)
-                      : t('getting_started_consent_failed_body')
-                  }}
-                </p>
-                <div class="recall-bookmark-import-card__actions">
-                  <AppButton
-                    type="button"
-                    variant="tonal"
-                    :disabled="bookmarkImportActionBusy"
-                    @click="agreeBookmarkImport"
-                  >
-                    {{ t('sidepanel_bookmark_import_retry') }}
-                  </AppButton>
-                </div>
-              </template>
-            </div>
             <p
               v-if="showCloudFailureInEmpty"
               class="recall-empty-cloud-status recall-empty-cloud-status--failed"
@@ -2483,12 +2373,7 @@ onUnmounted(() => {
             >
               {{ t(cloudPrepFailedCopyKey) }}
             </p>
-            <div v-if="showFirstSaveHelpCta" class="recall-empty-actions">
-              <AppButton type="button" variant="tonal" @click="handleOpenHelpSettings">
-                {{ t('popup_first_save_help') }}
-              </AppButton>
-            </div>
-            <div v-else-if="showEmptyImportCta" class="recall-empty-actions">
+            <div v-if="showEmptyImportCta" class="recall-empty-actions">
               <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
                 {{ t('popup_empty_import_bookmarks') }}
               </AppButton>
@@ -3300,56 +3185,6 @@ onUnmounted(() => {
   border-radius: 2px;
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-.recall-bookmark-import-card {
-  display: grid;
-  gap: var(--space-sm);
-  max-width: 32ch;
-  margin-top: var(--space-sm);
-  padding: var(--space-sm);
-  border: 1px solid color-mix(in srgb, var(--on-surface) 12%, transparent);
-  border-radius: var(--radius-md, 8px);
-  background: color-mix(in srgb, var(--surface) 96%, var(--on-surface));
-}
-
-.recall-bookmark-import-card__title {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  color: var(--on-surface);
-}
-
-.recall-bookmark-import-card__body {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
-.recall-bookmark-import-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}
-
-.recall-bookmark-import-card__bar {
-  margin: 0;
-}
-
-.recall-bookmark-import-card__detail {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--on-surface-muted);
-}
-
-.recall-bookmark-import-card__error {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--error, var(--on-surface));
 }
 
 .recall-empty-actions {

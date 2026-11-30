@@ -78,13 +78,11 @@ import {
   fetchChromeBookmarkImportStatus,
   fetchColdStartStatus,
   fetchUserSettings,
-  listMemoryItems,
-  updateUserSettings
+  listMemoryItems
 } from '@/infrastructure/messaging/background-client'
 import {
   BOOKMARK_IMPORT_DECISION_LOCAL_KEY,
-  readBookmarkImportSkipped,
-  writeBookmarkImportSkipped
+  readBookmarkImportSkipped
 } from '@/infrastructure/storage/bookmark-import-decision-storage'
 import {
   consumeRecallPrefill,
@@ -166,12 +164,6 @@ export type UseSidepanelColdStartResult = {
   bookmarkImportDecision: ComputedRef<ChromeBookmarkImportDecisionState>
   /** Gate import 步可见性。 */
   coldStartImportStepState: ComputedRef<ColdStartImportStepState>
-  /** 同意导入进行中防重入。 */
-  bookmarkImportActionBusy: Ref<boolean>
-  /** 同意导入失败可见提示。 */
-  bookmarkImportActionError: Ref<boolean>
-  agreeBookmarkImport: () => Promise<void>
-  skipBookmarkImport: () => Promise<void>
   coldStartState: Ref<ColdStartPipelineState | null>
   coldStartEnrichmentBatch: Ref<ColdStartEnrichmentBatch | null>
   coldStartPostReleaseDismissedReadyAt: Ref<string | null>
@@ -197,8 +189,6 @@ export type UseSidepanelColdStartResult = {
   idleEmptyCopy: ComputedRef<ReturnType<typeof getRecallShellIdleEmptyCopy>>
   showEmptyImportCta: ComputedRef<boolean>
   showEmptyBookmarkSettingsCta: ComputedRef<boolean>
-  /** 首存引导且 GS 未开：展示「查看帮助」按钮。 */
-  showFirstSaveHelpCta: ComputedRef<boolean>
   /** 首次有数据鼓励是否正在展示。 */
   showFirstDataEncouragement: Ref<boolean>
   idleGreeting: ComputedRef<string>
@@ -262,10 +252,6 @@ export function useSidepanelColdStart(
   const bookmarkIngestEnabled = ref(false)
   /** 书签导入「先跳过」持久标记。 */
   const bookmarkImportSkipped = ref(false)
-  /** 同意导入动作防重入。 */
-  const bookmarkImportActionBusy = ref(false)
-  /** 同意导入失败可见提示。 */
-  const bookmarkImportActionError = ref(false)
   const coldStartState = ref<ColdStartPipelineState | null>(null)
   /** 本轮冷启动 LLM enrichment 批次进度。 */
   const coldStartEnrichmentBatch = ref<ColdStartEnrichmentBatch | null>(null)
@@ -725,11 +711,6 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 首存引导且 GS 未同窗打开：展示「查看帮助」。 */
-  const showFirstSaveHelpCta = computed(
-    () => firstSaveGuidanceMode.value && !gettingStartedTabOpen.value
-  )
-
   /**
    * 首存引导 true→false 且库存已有种子时，若鼓励未展示过则亮一次并立即 mark。
    */
@@ -881,41 +862,6 @@ export function useSidepanelColdStart(
       bookmarkImportSkipped.value = await readBookmarkImportSkipped()
     } catch {
       // 忽略：缺省未跳过
-    }
-  }
-
-  /** 首存决策卡：同意并开启一次性导入。 */
-  async function agreeBookmarkImport(): Promise<void> {
-    if (bookmarkImportActionBusy.value) {
-      return
-    }
-    bookmarkImportActionBusy.value = true
-    bookmarkImportActionError.value = false
-    try {
-      const response = await updateUserSettings({ chromeBookmarkIngestEnabled: true })
-      if (!response.ok) {
-        bookmarkImportActionError.value = true
-        return
-      }
-      bookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
-      bookmarkImportSkipped.value = false
-      startImportPolling()
-      void probeMemoryLibrary()
-    } catch {
-      bookmarkImportActionError.value = true
-    } finally {
-      bookmarkImportActionBusy.value = false
-    }
-  }
-
-  /** 首存决策卡：跳过书签导入。 */
-  async function skipBookmarkImport(): Promise<void> {
-    try {
-      await writeBookmarkImportSkipped()
-      bookmarkImportSkipped.value = true
-    } catch {
-      // 写失败仍本地置 true，避免卡在未选态
-      bookmarkImportSkipped.value = true
     }
   }
 
@@ -1186,10 +1132,6 @@ export function useSidepanelColdStart(
     bookmarkImportSkipped,
     bookmarkImportDecision,
     coldStartImportStepState,
-    bookmarkImportActionBusy,
-    bookmarkImportActionError,
-    agreeBookmarkImport,
-    skipBookmarkImport,
     coldStartState,
     coldStartEnrichmentBatch,
     coldStartPostReleaseDismissedReadyAt,
@@ -1216,7 +1158,6 @@ export function useSidepanelColdStart(
     idleEmptyCopy,
     showEmptyImportCta,
     showEmptyBookmarkSettingsCta,
-    showFirstSaveHelpCta,
     showFirstDataEncouragement,
     idleGreeting,
     tryFlushPendingGsPrefillRecall,
