@@ -344,12 +344,6 @@
   "sidepanel_website_connect_dismiss_aria": {
     "message": "Close website connect notice"
   },
-  "sidepanel_cloud_prep_preparing": {
-    "message": "Preparing cloud features…"
-  },
-  "sidepanel_cloud_prep_ready": {
-    "message": "Cloud features ready"
-  },
   "sidepanel_cloud_prep_failed_timeout": {
     "message": "Connecting to the cloud timed out. Fuzzy finding and cloud sync are unavailable for now; finding on this device works as usual. We'll retry automatically."
   },

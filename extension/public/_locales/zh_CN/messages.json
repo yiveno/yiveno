@@ -344,12 +344,6 @@
   "sidepanel_website_connect_dismiss_aria": {
     "message": "关闭网站连接提示"
   },
-  "sidepanel_cloud_prep_preparing": {
-    "message": "云端准备中…"
-  },
-  "sidepanel_cloud_prep_ready": {
-    "message": "云端已就绪"
-  },
   "sidepanel_cloud_prep_failed_timeout": {
     "message": "刚才连接云端超时了，模糊找东西和云同步暂时用不了；本机找东西照常。稍后会自动重试。"
   },

@@ -105,8 +105,6 @@ export const MESSAGE_KEYS = [
   'sidepanel_website_connect_failed',
   'sidepanel_website_connect_failed_timeout',
   'sidepanel_website_connect_dismiss_aria',
-  'sidepanel_cloud_prep_preparing',
-  'sidepanel_cloud_prep_ready',
   'sidepanel_cloud_prep_failed_timeout',
   'sidepanel_cloud_prep_failed_unreachable',
   'sidepanel_bookmark_import_title',

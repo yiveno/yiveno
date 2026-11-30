@@ -292,13 +292,12 @@ const cloudPreparationStatus = computed(() =>
 const cloudPrepFailedCopyKey = computed(() =>
   resolveCloudPrepFailedCopyKey(anonymousCaptchaFailureReason.value)
 )
-/** 门禁未挡 + 库未就绪时在首存空态展示 preparing/failed */
-const showCloudPrepInEmpty = computed(() => {
+/** 门禁未挡 + 库未就绪时在首存空态仅展示 failed 次级文案 */
+const showCloudFailureInEmpty = computed(() => {
   if (showColdStartGate.value || libraryState.value === 'ready') {
     return false
   }
-  const status = cloudPreparationStatus.value
-  return status === 'preparing' || status === 'failed'
+  return cloudPreparationStatus.value === 'failed'
 })
 
 /** header 横幅：按优先级有序；同屏最多 2 条，其余进展开行。 */
@@ -2478,14 +2477,7 @@ onUnmounted(() => {
               </template>
             </div>
             <p
-              v-if="showCloudPrepInEmpty && cloudPreparationStatus === 'preparing'"
-              class="recall-empty-cloud-status"
-              role="status"
-            >
-              {{ t('sidepanel_cloud_prep_preparing') }}
-            </p>
-            <p
-              v-else-if="showCloudPrepInEmpty && cloudPreparationStatus === 'failed'"
+              v-if="showCloudFailureInEmpty"
               class="recall-empty-cloud-status recall-empty-cloud-status--failed"
               role="status"
             >

@@ -30,23 +30,18 @@ const props = defineProps<{
   stalled?: boolean
   /** 连续读状态失败 */
   readFailed?: boolean
-  /** 云端验证准备态；null 不渲染 */
+  /** 云端准备态（内部仍派生 preparing/ready/failed）；仅 failed 渲染文案 */
   cloudStatus?: CloudPreparationStatus | null
   /** 失败原因；旧状态无 reason 按 unreachable */
   cloudFailureReason?: AnonymousCaptchaFailureReason | null
 }>()
 
-const cloudStatusCopyKey = computed(() => {
-  switch (props.cloudStatus) {
-    case 'preparing':
-      return 'sidepanel_cloud_prep_preparing'
-    case 'ready':
-      return 'sidepanel_cloud_prep_ready'
-    case 'failed':
-      return resolveCloudPrepFailedCopyKey(props.cloudFailureReason)
-    default:
-      return null
+/** 仅 failed 出次级文案；preparing/ready 不展示内部进程状态 */
+const cloudFailureCopyKey = computed(() => {
+  if (props.cloudStatus !== 'failed') {
+    return null
   }
+  return resolveCloudPrepFailedCopyKey(props.cloudFailureReason)
 })
 
 const emit = defineEmits<{
@@ -185,15 +180,11 @@ const showAiStep = computed(() => {
         </li>
       </ol>
       <p
-        v-if="cloudStatusCopyKey"
-        class="cold-start-gate__cloud-status"
-        :class="{
-          'cold-start-gate__cloud-status--failed': cloudStatus === 'failed',
-          'cold-start-gate__cloud-status--ready': cloudStatus === 'ready'
-        }"
+        v-if="cloudFailureCopyKey"
+        class="cold-start-gate__cloud-status cold-start-gate__cloud-status--failed"
         role="status"
       >
-        {{ t(cloudStatusCopyKey) }}
+        {{ t(cloudFailureCopyKey) }}
       </p>
       <p v-if="readFailed" class="cold-start-gate__error" role="alert">
         {{ t('cold_start_gate_read_failed') }}
@@ -313,10 +304,6 @@ const showAiStep = computed(() => {
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
-}
-
-.cold-start-gate__cloud-status--ready {
-  color: var(--on-surface);
 }
 
 .cold-start-gate__cloud-status--failed {
