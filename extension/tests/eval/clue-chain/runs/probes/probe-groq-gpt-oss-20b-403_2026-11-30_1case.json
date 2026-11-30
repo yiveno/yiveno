@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "kind": "clue-chain-parse",
+  "head": "108285d80e2ff05dccb590cc15100ef755271a0e",
+  "startedAt": "2026-11-30T11:16:04.823Z",
+  "finishedAt": "2026-11-30T11:16:12.702Z",
+  "fixtureFiles": [
+    "extension/tests/eval/clue-chain/fixtures/clue20_expected.json",
+    "extension/tests/eval/clue-chain/fixtures/clue50_phase1_fixed.json"
+  ],
+  "llm": {
+    "parseCompat": "groq",
+    "parseModel": "groq/openai/gpt-oss-20b",
+    "judgeModel": "groq/openai/gpt-oss-20b",
+    "direct": false
+  },
+  "summary": {
+    "totalCases": 1,
+    "parseOk": 1,
+    "parseFailed": 0,
+    "timedOut": 0,
+    "skipped": 0,
+    "core": {
+      "scored": 1,
+      "passed": 0,
+      "rate": 0
+    },
+    "intent": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "topic": {
+      "scored": 1,
+      "passed": 0,
+      "rate": 0
+    },
+    "topicCategoryA": {
+      "scored": 1,
+      "passed": 0,
+      "rate": 0
+    },
+    "intentCategoryC": {
+      "scored": 0,
+      "passed": 0,
+      "rate": 1
+    },
+    "time": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "type": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "entities": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "gates": {
+      "intentCategoryC": true,
+      "topicCategoryA": false,
+      "topicOverall": false,
+      "allPassed": false
+    }
+  },
+  "clusters": [
+    {
+      "key": "A::内容大意召回 + 否定排除（不是水煮的）::topic",
+      "category": "A",
+      "note": "内容大意召回 + 否定排除（不是水煮的）",
+      "count": 1,
+      "ids": ["01"],
+      "fields": ["topic"]
+    }
+  ],
+  "worst10": [
+    {
+      "id": "01",
+      "category": "A",
+      "clue": "之前刷到过一个教做鸡胸肉的视频，不是那种水煮的，说是做出来很嫩，好像用什么腌一下再煎的，忘记收藏了。",
+      "note": "内容大意召回 + 否定排除（不是水煮的）",
+      "failedFields": ["topic"],
+      "details": ["judge 异常: Forbidden"]
+    }
+  ],
+  "cases": [
+    {
+      "run": {
+        "id": "01",
+        "category": "A",
+        "clue": "之前刷到过一个教做鸡胸肉的视频，不是那种水煮的，说是做出来很嫩，好像用什么腌一下再煎的，忘记收藏了。",
+        "note": "内容大意召回 + 否定排除（不是水煮的）",
+        "difficulty": "easy",
+        "expected": {
+          "intent": "recall",
+          "topic": "嫩鸡胸肉的做法（腌制后煎，非水煮）",
+          "time": "之前",
+          "time_certainty": "low",
+          "type": "视频",
+          "entities": [],
+          "behavior": "忘记收藏",
+          "certainty": "low"
+        },
+        "parsed": {
+          "raw": "之前刷到过一个教做鸡胸肉的视频，不是那种水煮的，说是做出来很嫩，好像用什么腌一下再煎的，忘记收藏了。",
+          "timeRange": {
+            "from": "2026-06-25T00:00:00.000Z",
+            "to": "2026-07-21T23:59:59.999Z",
+            "label": "a_while_ago"
+          },
+          "timeConfidence": "low",
+          "objectTypes": ["video"],
+          "contentTerms": [
+            "刷到过一个教做鸡胸肉的",
+            "不是那种水煮的",
+            "说是做出来很嫩",
+            "好像用什么腌一下再煎的",
+            "忘记收藏了"
+          ],
+          "confidence": "high"
+        },
+        "source": "rules_fallback",
+        "intentActual": "recall",
+        "topicTermsActual": [
+          "刷到过一个教做鸡胸肉的",
+          "不是那种水煮的",
+          "说是做出来很嫩",
+          "好像用什么腌一下再煎的",
+          "忘记收藏了"
+        ],
+        "timeLabelActual": "a_while_ago",
+        "timeConfidenceActual": "low",
+        "objectTypesActual": ["video"],
+        "objectTypeOtherActual": null,
+        "contentTermsActual": [
+          "刷到过一个教做鸡胸肉的",
+          "不是那种水煮的",
+          "说是做出来很嫩",
+          "好像用什么腌一下再煎的",
+          "忘记收藏了"
+        ],
+        "excludeContentTermsActual": [],
+        "confidenceActual": "high",
+        "durationMs": 4457,
+        "attempts": 1,
+        "error": null,
+        "timedOut": false,
+        "skipped": false
+      },
+      "score": {
+        "id": "01",
+        "category": "A",
+        "note": "内容大意召回 + 否定排除（不是水煮的）",
+        "corePassed": false,
+        "fields": [
+          {
+            "field": "intent",
+            "scored": true,
+            "passed": true,
+            "detail": "期望 recall，实际 recall"
+          },
+          {
+            "field": "topic",
+            "scored": true,
+            "passed": false,
+            "detail": "judge 异常: Forbidden"
+          },
+          {
+            "field": "time",
+            "scored": true,
+            "passed": true,
+            "detail": "期望模糊过去「之前」，实际 a_while_ago"
+          },
+          {
+            "field": "type",
+            "scored": true,
+            "passed": true,
+            "detail": "期望 视频 → [video]，实际 [video]"
+          },
+          {
+            "field": "entities",
+            "scored": true,
+            "passed": true,
+            "detail": "期望无实体"
+          }
+        ],
+        "certaintyRecord": {
+          "expected": "low",
+          "actual": "high"
+        }
+      },
+      "topicJudge": {
+        "match": false,
+        "reason": "judge 异常: Forbidden"
+      }
+    }
+  ],
+  "compatEval": {
+    "arm": "groq",
+    "label": "candidate-groq-gpt-oss-20b",
+    "model": "groq/openai/gpt-oss-20b",
+    "bodyCompat": "groq",
+    "endpointKind": "cloudflare-ai-gateway-compat",
+    "skipCacheHeader": true,
+    "parseCacheCleared": true,
+    "temperature": 0,
+    "nowMs": 1784980800000,
+    "maxCompletionTokens": 1024,
+    "maxRpm": 2,
+    "maxTpmBudget": 7000,
+    "groqRequestBody": {
+      "reasoning_effort": "low",
+      "include_reasoning": false,
+      "max_completion_tokens": 1024,
+      "vsOtherArmsMaxTokens": 400,
+      "note": "GPT-OSS 官方无 reasoning_effort=none；最小为 low。completion 抬到 1024 以免低 reasoning 占满 400 截断 JSON。"
+    },
+    "glmRequestBody": null,
+    "httpCalls": 2,
+    "retries429": 0,
+    "rateLimitEvents": [],
+    "jsonParseFailures": 1,
+    "jsonEmptyOrFail": 0,
+    "latencyMs": {
+      "count": 2,
+      "p50": 3413,
+      "p95": 4450,
+      "max": 4450
+    },
+    "tokens": {
+      "prompt": 0,
+      "completion": 0,
+      "total": 0,
+      "usageMissingCalls": 0
+    },
+    "summary": {
+      "totalCases": 1,
+      "parseOk": 1,
+      "parseFailed": 0,
+      "timedOut": 0,
+      "skipped": 0,
+      "core": {
+        "scored": 1,
+        "passed": 0,
+        "rate": 0
+      },
+      "intent": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "topic": {
+        "scored": 1,
+        "passed": 0,
+        "rate": 0
+      },
+      "topicCategoryA": {
+        "scored": 1,
+        "passed": 0,
+        "rate": 0
+      },
+      "intentCategoryC": {
+        "scored": 0,
+        "passed": 0,
+        "rate": 1
+      },
+      "time": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "type": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "entities": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "gates": {
+        "intentCategoryC": true,
+        "topicCategoryA": false,
+        "topicOverall": false,
+        "allPassed": false
+      }
+    },
+    "clusters": [
+      {
+        "key": "A::内容大意召回 + 否定排除（不是水煮的）::topic",
+        "category": "A",
+        "note": "内容大意召回 + 否定排除（不是水煮的）",
+        "count": 1,
+        "ids": ["01"],
+        "fields": ["topic"]
+      }
+    ]
+  }
+}
