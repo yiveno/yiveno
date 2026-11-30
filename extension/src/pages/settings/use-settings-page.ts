@@ -37,6 +37,7 @@ import {
   fetchSubscriptionStatus,
   fetchSyncStatus,
   fetchUserSettings,
+  listMemoryItems,
   openChromeShortcutsPage,
   fetchAiHostedQuota,
   fetchDualThreadLearningStatus,
@@ -77,7 +78,10 @@ import {
   tSettingsError,
   tThirdPartyImportError
 } from '@/infrastructure/i18n/background-error'
-import { resolveChromeBookmarkImportStatusView } from '@/pages/settings/chrome-bookmark-import-status-copy'
+import {
+  resolveChromeBookmarkImportEntryVisible,
+  resolveChromeBookmarkImportStatusView
+} from '@/pages/settings/chrome-bookmark-import-status-copy'
 import {
   resolveThirdPartyDeleteMode,
   resolveThirdPartySourceStatusView,
@@ -125,9 +129,11 @@ export function useSettingsPage() {
   const selectionToolbarEnabled = ref(true)
   const voiceRecallOpenEnabled = ref(true)
   const savingVoiceRecallOpen = ref(false)
-  /** 只读：是否已授权一次性导入（控制「重新导入」显隐）。 */
+  /** 只读：是否已授权一次性导入（导入动作分支用；入口显隐改绑库存）。 */
   const chromeBookmarkIngestEnabled = ref(false)
   const chromeBookmarkSyncEnabled = ref(false)
+  /** 库内活跃书签条数；null=未知（未加载/失败）。入口显隐与 completed 文案绑此值。 */
+  const bookmarkInventoryCount = ref<number | null>(null)
   const aiFeaturesEnabled = ref(true)
   const contentExtractEnabled = ref(false)
   const linkStatusSweepEnabled = ref(true)
@@ -435,7 +441,21 @@ export function useSettingsPage() {
     })
   }
 
-  /** 查询 Chrome 书签导入状态；失败时置 queryFailed。 */
+  /** 读库内活跃书签库存；失败置 null，不弹错、不写 settingsError。 */
+  async function loadBookmarkInventoryCount(): Promise<void> {
+    try {
+      const response = await listMemoryItems({ type: 'bookmark', limit: 1 })
+      if (response.ok && 'total' in response) {
+        bookmarkInventoryCount.value = response.total
+        return
+      }
+      bookmarkInventoryCount.value = null
+    } catch {
+      bookmarkInventoryCount.value = null
+    }
+  }
+
+  /** 查询 Chrome 书签导入状态；失败时置 queryFailed；随后刷新库存（互不影响）。 */
   async function loadChromeBookmarkImportStatus(): Promise<void> {
     try {
       const response = await fetchChromeBookmarkImportStatus()
@@ -443,27 +463,40 @@ export function useSettingsPage() {
         chromeBookmarkImportState.value = null
         chromeBookmarkImportQueryFailed.value = true
         chromeBookmarkImportErrorCode.value = response.errorCode
-        return
+      } else {
+        chromeBookmarkImportState.value = response.state
+        chromeBookmarkImportQueryFailed.value = false
+        chromeBookmarkImportErrorCode.value = null
       }
-      chromeBookmarkImportState.value = response.state
-      chromeBookmarkImportQueryFailed.value = false
-      chromeBookmarkImportErrorCode.value = null
     } catch {
       chromeBookmarkImportState.value = null
       chromeBookmarkImportQueryFailed.value = true
       chromeBookmarkImportErrorCode.value = null
     }
+    await loadBookmarkInventoryCount()
   }
 
   const chromeBookmarkImportStatusView = computed(() =>
     resolveChromeBookmarkImportStatusView(
       chromeBookmarkImportState.value,
       !chromeBookmarkImportQueryFailed.value,
-      chromeBookmarkImportErrorCode.value ?? undefined
+      chromeBookmarkImportErrorCode.value ?? undefined,
+      bookmarkInventoryCount.value
     )
   )
 
   const chromeBookmarkImportStatusKind = computed(() => chromeBookmarkImportStatusView.value.kind)
+
+  /** 导入入口整行可见性：绑真实库存，不绑 ingest 一次性标记。 */
+  const showChromeBookmarkImportEntry = computed(() =>
+    resolveChromeBookmarkImportEntryVisible({
+      inventoryCount: bookmarkInventoryCount.value,
+      statusKind: chromeBookmarkImportStatusKind.value
+    })
+  )
+
+  /** 按钮文案：有库存 → 重新导入；未知/空库 → 导入。 */
+  const chromeBookmarkImportIsReimport = computed(() => (bookmarkInventoryCount.value ?? 0) > 0)
 
   /** 书签导入状态行文案（none → 空串；模板靠 kind 决定是否渲染）。 */
   const chromeBookmarkImportStatusCopy = computed(() => {
@@ -484,7 +517,7 @@ export function useSettingsPage() {
       return t('settings_chrome_bookmark_import_progress_unknown')
     }
     if (view.kind === 'completed') {
-      return t('settings_chrome_bookmark_import_done', [String(view.importedCount)])
+      return t('settings_chrome_bookmark_import_done', [String(view.bookmarkCount)])
     }
     return tChromeBookmarkImportError(view.errorCode ?? 'BOOKMARK_IMPORT_FAILED')
   })
@@ -740,6 +773,7 @@ export function useSettingsPage() {
       chromeBookmarkImportState.value = response.state
       chromeBookmarkImportQueryFailed.value = false
       chromeBookmarkImportErrorCode.value = null
+      await loadBookmarkInventoryCount()
       reimportChromeBookmarksDone.value = true
       reimportDoneTimer = setTimeout(() => {
         reimportChromeBookmarksDone.value = false
@@ -1403,6 +1437,9 @@ export function useSettingsPage() {
   function handleDocumentVisibilityChange() {
     refreshCommandsIfReturnedFromShortcuts()
     refreshSyncContextOnVisible()
+    if (document.visibilityState === 'visible' && activeSection.value === 'capture') {
+      void loadChromeBookmarkImportStatus()
+    }
   }
 
   async function handleSyncToggle(nextValue: boolean) {
@@ -2191,9 +2228,11 @@ export function useSettingsPage() {
     contentExtractEnabled,
     awaitingShortcutsReturn,
     chromeBookmarkIngestEnabled,
+    chromeBookmarkImportIsReimport,
     chromeBookmarkImportStatusCopy,
     chromeBookmarkImportStatusKind,
     chromeBookmarkSyncEnabled,
+    showChromeBookmarkImportEntry,
     linkStatusSweepEnabled,
     closeConfirmDialog,
     closeDeleteAccountDialog,

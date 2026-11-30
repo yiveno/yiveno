@@ -40,10 +40,11 @@ const {
   aiFeaturesEnabled,
   contentExtractEnabled,
   linkStatusSweepEnabled,
-  chromeBookmarkIngestEnabled,
+  chromeBookmarkImportIsReimport,
   chromeBookmarkImportStatusCopy,
   chromeBookmarkImportStatusKind,
   chromeBookmarkSyncEnabled,
+  showChromeBookmarkImportEntry,
   commandRows,
   commandsError,
   commandsState,
@@ -240,7 +241,7 @@ const {
               >
                 {{ chromeBookmarkImportStatusCopy }}
               </p>
-              <div class="settings-toggle">
+              <div v-if="showChromeBookmarkImportEntry" class="settings-toggle">
                 <div class="settings-toggle-copy">
                   <span class="settings-toggle-title">{{
                     t('settings_chrome_bookmark_import_title')
@@ -265,7 +266,7 @@ const {
                   @click="handleImportChromeBookmarks"
                 >
                   {{
-                    chromeBookmarkIngestEnabled
+                    chromeBookmarkImportIsReimport
                       ? t('settings_action_reimport_chrome_bookmarks')
                       : t('settings_action_import_chrome_bookmarks')
                   }}
