@@ -1623,9 +1623,6 @@
   "settings_account_sign_in_hint": {
     "message": "Not signed in. Sign in to manage sync and cloud memories."
   },
-  "settings_anonymous_captcha_pending_hint": {
-    "message": "Cloud features need a quick bot check first. Everything on this device keeps working either way — run the check whenever you're ready."
-  },
   "settings_trial_account_title": {
     "message": "Trial account"
   },

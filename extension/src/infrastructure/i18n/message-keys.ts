@@ -462,7 +462,6 @@ export const MESSAGE_KEYS = [
   'settings_command_selection_hint',
   'settings_opening_shortcuts',
   'settings_account_sign_in_hint',
-  'settings_anonymous_captcha_pending_hint',
   'settings_trial_account_title',
   'settings_trial_account_hint',
   'settings_trial_quota_llm',

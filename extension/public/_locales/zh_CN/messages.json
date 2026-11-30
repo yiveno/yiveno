@@ -1620,9 +1620,6 @@
   "settings_account_sign_in_hint": {
     "message": "未登录。登录后可管理同步与云端记忆。"
   },
-  "settings_anonymous_captcha_pending_hint": {
-    "message": "云端功能需要先过一次快速验证。本机功能不受影响，想启用时点这里完成验证即可。"
-  },
   "settings_trial_account_title": {
     "message": "试用账号"
   },
