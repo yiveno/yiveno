@@ -1,122 +1,112 @@
 ---
 title: 2026-11-30 候选 eval 第二轮（glm-4.7-flash + gpt-oss-20b）
 created: 2026-11-30 19:19 +0800
-updated: 2026-11-30 19:19 +0800
+updated: 2026-11-30 22:13 +0800
 author: agent:cursor
 scope: 只评测；Stage 1 70 条 harness；候选 Workers AI glm-4.7-flash 与 Groq gpt-oss-20b；不改产品代码、不改生产配置、不扩展 Worker adapter
-status: blocked
+status: complete
 upstream:
   - extension/scripts/clue-chain-gateway-compat-eval.ts
   - extension/tests/eval/clue-chain/
   - docs/audits/2026-11-27-gateway-compat-eval.md
-  - HEAD 108285d8
+  - HEAD 73384051（续跑开工）→ 本提交
 downstream:
-  - 人工补齐 GROQ_API_KEY（有效）与 CLOUDFLARE_API_TOKEN 后续跑
+  - 生产模型切换讨论（GLM 因 p95 未过门槛，不建议进入切换；Groq 已放弃）
 ---
 
 # 2026-11-30 候选 eval 第二轮（glm-4.7-flash + gpt-oss-20b）
 
-## 1. Step 0（实测）
+## 1. Step 0（续跑实测 · HEAD 73384051）
 
-| 项                      | 实测                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| HEAD                    | `108285d80e2ff05dccb590cc15100ef755271a0e`（`test(eval): 新增 exact-vs-bridge 翻转计数评测脚本`）                  |
-| git status（开工）      | 干净                                                                                                               |
-| worker test             | **479 pass / 0 fail**（73 files）                                                                                  |
-| extension typecheck     | **通过**（`vue-tsc -b --noEmit`）                                                                                  |
-| 可比性 `6465e312..HEAD` | `build-llm-parse-prompt.ts` + `clue20_expected.json` + `clue50_phase1_fixed.json` → **空 diff**                    |
-| 对照门槛基线            | 沿用既有 deepseek：core **70/70**、p95 **2119 ms** → 门槛 core≥69、intent 70/70、JSON 失败率≤1%、p95≤**3178.5 ms** |
-| `GROQ_API_KEY`          | **present**（`.env.shared.local`；不读值）                                                                         |
-| `CLOUDFLARE_API_TOKEN`  | **absent**（env-manifest 未登记；本地 env 无）                                                                     |
-| `AI_GATEWAY_TOKEN`      | **absent**                                                                                                         |
-| Gateway 账号/id         | 可从 `worker/wrangler.toml` `[vars]` 读取（非凭据）；DeepSeek 经 Gateway 探针 **200**                              |
+| 项                     | 实测                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| HEAD（续跑开工）       | `73384051690abecd95b3b962be07d84c6fa27551`（`docs(eval): glm/groq20b 第二轮评测阻塞报告`）              |
+| git status（开工）     | 干净                                                                                                    |
+| worker test            | **479 pass / 0 fail**（73 files）                                                                       |
+| extension typecheck    | **通过**（`vue-tsc -b --noEmit`）                                                                       |
+| 对照门槛基线           | 沿用 deepseek：core **70/70**、p95 **2119 ms** → core≥69、intent 70/70、JSON≤1%、p95≤**3178.5 ms**      |
+| `CLOUDFLARE_API_TOKEN` | **present**（`.env.shared.local`；帐户令牌 · Workers AI Read；不读值）                                  |
+| `GROQ_API_KEY`         | present 但本批 **放弃**（见 §3）                                                                        |
+| env-manifest           | `CLOUDFLARE_API_TOKEN` 已登记 `SHARED_OPTIONAL_KEYS`（**不**进 `WORKER_KEYS`）；`env:contract:check` OK |
 
-## 2. GLM 路由核实（官方文档 · 2026-11-30）
+## 2. GLM 路由与参数（沿用上一轮核实）
 
-| 项                                  | 结论                                                                                                                                                            |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 模型                                | Workers AI `@cf/zai-org/glm-4.7-flash`                                                                                                                          |
-| Gateway Unified API（compat）模型串 | `workers-ai/@cf/zai-org/glm-4.7-flash`（官方 [Unified API](https://developers.cloudflare.com/ai-gateway/usage/chat-completion/) 示例格式 `workers-ai/@cf/...`） |
-| 鉴权                                | `Authorization: Bearer <CLOUDFLARE_API_TOKEN>`；权限 **Account → Workers AI → Read**（官方 REST / Workers AI 文档）                                             |
-| 思考开关                            | 类型默认 `chat_template_kwargs.enable_thinking: true`；本批最小思考拟发 **`enable_thinking: false`**                                                            |
-| max tokens                          | `max_completion_tokens: 1024`（官方 schema 支持；`max_tokens` 标 deprecated）                                                                                   |
-| Neurons                             | 免费额度约 10,000/日；本轮估算约 2.4K（未开跑）                                                                                                                 |
-| 阻塞                                | **缺 `CLOUDFLARE_API_TOKEN`**。按提示词：不注册账号、不创建 token、不读 wrangler 凭据 → **停跑 GLM**                                                            |
+| 项          | 值                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| 模型串      | `workers-ai/@cf/zai-org/glm-4.7-flash`                                                     |
+| 鉴权        | `Authorization: Bearer CLOUDFLARE_API_TOKEN`                                               |
+| 思考        | `chat_template_kwargs.enable_thinking: false`（官方默认 true；本批最小思考）               |
+| max tokens  | `max_completion_tokens: 1024`                                                              |
+| temperature | **0**                                                                                      |
+| 固定时钟    | `nowMs=1784980800000`                                                                      |
+| 缓存        | `cf-aig-skip-cache: true` + 开跑 `clearLlmParseCache()`                                    |
+| 冒烟        | 原始 Gateway HTTP **200**（可解析）；harness `CLUE_CHAIN_LIMIT=1` → `src=llm`、judge match |
 
-eval CLI 已加 `--arm=glm`；缺 token 时早退并打印所需键名与权限（实测已触发）。
+## 3. Groq 组 · 放弃
 
-## 3. Groq 组执行结果（阻塞）
+| 项         | 结论                                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 状态       | **放弃**；本批不重试                                                                                                                |
+| 原因       | `console.groq.com/keys` 页面本身返回 **Forbidden**（地区/账号级封锁）；此前 API 直连与 Gateway 亦一律 403                           |
+| 证据       | 早期探针 `extension/tests/eval/clue-chain/runs/probes/probe-groq-gpt-oss-20b-403_2026-11-30_1case.json`；用户确认控制台页 Forbidden |
+| 正式 70 条 | **未跑**                                                                                                                            |
 
-| 项         | 实测                                                                                                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 目标模型   | `groq/openai/gpt-oss-20b`                                                                                                                                                                        |
-| 请求体     | 复用既有 groq arm：`reasoning_effort=low`、`include_reasoning=false`、`max_completion_tokens=1024`；`temperature=0`；`cf-aig-skip-cache: true`；开跑 `clearLlmParseCache`；`nowMs=1784980800000` |
-| 限速       | ≤2 RPM；分钟 token 预算 ≤7K；429 退避最多 2 次                                                                                                                                                   |
-| Key        | present，但 **全端点 HTTP 403 Forbidden**                                                                                                                                                        |
-| 探针       | Gateway compat（20b/120b）、直连 `api.groq.com` chat + models → 一律 `{"error":{"message":"Forbidden"}}`                                                                                         |
-| 对照       | 同机 `DEEPSEEK_API_KEY` 直连与 Gateway → **200**（排除本机/网络/Gateway 全局故障）                                                                                                               |
-| 完整 70 条 | **未开跑**（鉴权失败；凑分重跑无意义）                                                                                                                                                           |
+## 4. GLM 组指标（70 条）
 
-冒烟 1 条曾误落盘；已移出正式 `latest`，保留探针：
+| 指标                              |                                   实测 |
+| --------------------------------- | -------------------------------------: |
+| core                              |                     **69/70**（98.6%） |
+| intent                            |                              **70/70** |
+| topic                             |                                  61/62 |
+| time                              |                                  62/62 |
+| type                              |                                  62/62 |
+| entities                          |      57/62（不入预注册硬门槛；记残差） |
+| JSON 解析失败数（rules_fallback） | **0**（失败率 **0%**；全部 `src=llm`） |
+| 延迟 p50 / p95（ms，HTTP 墙钟）   |                       5041 / **19059** |
+| prompt / completion tokens        |                         168488 / 18012 |
+| HTTP 调用数                       |                                    140 |
+| retries429                        |                                      0 |
 
-`extension/tests/eval/clue-chain/runs/probes/probe-groq-gpt-oss-20b-403_2026-11-30_1case.json`
+### 产物
 
-`latest-compat-groq.json` 已恢复为上一轮 gpt-oss-120b 正式 70 条指针（避免被冒烟覆盖）。
+- run：`extension/tests/eval/clue-chain/runs/run-compat-candidate-workers-ai-glm-4.7-flash_2026-11-30_14-12-35_73384051.json`
+- 指针：`extension/tests/eval/clue-chain/runs/latest-compat-glm.json`
+- 冒烟 1 条：`extension/tests/eval/clue-chain/runs/probes/smoke-glm-1case_2026-11-30.json`
 
-## 4. 两组指标
+## 5. 失败聚类（GLM）
 
-| 指标                              | 候选 A glm-4.7-flash |        候选 B gpt-oss-20b |
-| --------------------------------- | -------------------: | ------------------------: |
-| core                              |            —（未跑） |                 —（未跑） |
-| intent                            |                    — |                         — |
-| topic / time / type / entities    |                    — |                         — |
-| JSON 解析失败数（rules_fallback） |                    — |                         — |
-| p50 / p95                         |                    — |                         — |
-| prompt / completion tokens        |                    — |                         — |
-| HTTP 调用数                       |                    0 |        探针若干（均 403） |
-| 429 次数                          |                    — | 0（未进入限速，直接 403） |
+| 聚类                                              | 条数 | ids   | 失败字段           |
+| ------------------------------------------------- | ---: | ----- | ------------------ |
+| D · 极度缺乏信息——应诚实空主题，却抽出「收藏/说」 |    1 | `D02` | topic（拖垮 core） |
 
-## 5. 失败聚类
+entities 未过但未拖垮 core：`03`（缺「拼多多」字面）、`11`（缺「周杰伦」）、`19`（缺「明朝」）、`A15`（缺「小米」）、`D07`（缺「小米/美的」）——多为拉丁转写/拼音残留，与上一轮 groq-120b 同类。
 
-无正式 70 条结果。不做 prompt 调参、不重跑凑分。
+不调 prompt、不重跑凑分。
 
-## 6. 门槛判读
+## 6. 门槛判读（预注册）
 
-| 门槛         | glm  | groq-20b |
-| ------------ | ---- | -------- |
-| core ≥69     | 未测 | 未测     |
-| intent 70/70 | 未测 | 未测     |
-| JSON ≤1%     | 未测 | 未测     |
-| p95 ≤3178.5  | 未测 | 未测     |
+| 门槛           | 实测       | 结果     |
+| -------------- | ---------- | -------- |
+| core ≥69       | 69         | **过**   |
+| intent 70/70   | 70/70      | **过**   |
+| JSON ≤1%       | 0%（0/70） | **过**   |
+| p95 ≤3178.5 ms | **19059**  | **不过** |
 
-**结论：两候选本批均未完成评测，无法判过/不过预注册门槛。**
-
-阻塞优先级：
-
-1. **Groq**：更新本地 `.env.shared.local` 中有效的 `GROQ_API_KEY`（当前 present 但 403；疑似作废/禁用）。
-2. **GLM**：人工创建并写入 `CLOUDFLARE_API_TOKEN`（Workers AI Read）；建议同步登记 env-manifest（本批未改 manifest，避免越权扩配置）。
-
-续跑命令（补齐密钥后）：
-
-```bash
-cd extension && bun scripts/clue-chain-gateway-compat-eval.mjs --arm=groq
-cd extension && bun scripts/clue-chain-gateway-compat-eval.mjs --arm=glm
-# 中断后续跑：CLUE_CHAIN_RESUME=1
-```
+**结论：候选 `workers-ai/@cf/zai-org/glm-4.7-flash` 预注册门槛不过（p95）。** Groq gpt-oss-20b 已放弃，无门槛判读。两者均不进入生产切换讨论。生产默认仍为 deepseek 原生 provider。
 
 ## 7. 费用
 
-| 模型                | 本轮实际                  | 付费参照（未跑）                                                                                                                                                   |
-| ------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| glm-4.7-flash       | **$0**（未调用）          | $0.0605 / $0.40 per 1M（来源：[Workers AI 模型页](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/)，核实 **2026-11-30**）；免费 Neurons 层记 $0 |
-| gpt-oss-20b（Groq） | **$0**（403，无计费用量） | $0.075 / $0.30 per 1M（来源：[Groq 模型页](https://console.groq.com/docs/model/openai/gpt-oss-20b)，核实 **2026-11-30**）；免费层记 $0                             |
+| 模型          | 本轮实际                 | 付费参照                                                                                                                                                                                                     |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| glm-4.7-flash | 免费 Neurons 层记 **$0** | $0.0605 / $0.40 per 1M → 付费切换成本参照 **≈ $0.0174**（168488×0.0605 + 18012×0.40）/1e6；来源 [Workers AI 模型页](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/)，核实 **2026-11-30** |
+| gpt-oss-20b   | **$0**（放弃，无计费）   | —                                                                                                                                                                                                            |
 
-## 8. eval CLI 改动摘要
+Neurons：本轮 usage total tokens **186500**（HTTP 计量）；免费额度日限以 Cloudflare Dashboard 为准（未中途耗尽）。
 
-恢复并扩展休眠删除的 `extension/scripts/clue-chain-gateway-compat-eval.{ts,mjs}`：
+## 8. 本批工程改动
 
-- groq 默认模型改为 `groq/openai/gpt-oss-20b`（label `candidate-groq-gpt-oss-20b`）
-- 新增 `--arm=glm`：`workers-ai/@cf/zai-org/glm-4.7-flash`；body `max_completion_tokens=1024` + `chat_template_kwargs.enable_thinking=false`
-- 缺 `CLOUDFLARE_API_TOKEN` 早退（不发请求）
+- `scripts/env-manifest.mjs`：`CLOUDFLARE_API_TOKEN` → `SHARED_OPTIONAL_KEYS` + KEY_META（secret；**不**进 `WORKER_KEYS`）
+- `.env.example` / `docs/ENVIRONMENT.md`：随 `env:docs:sync` 对齐
+- 报告与 run / latest-compat-glm 指针
 
 未改产品代码、生产配置、Worker adapter。

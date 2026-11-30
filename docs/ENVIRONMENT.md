@@ -113,73 +113,74 @@ bun run env:docs:sync
 
 <!-- env-manifest:start -->
 
-| Key                                        | Category | Targets                                    | Authority                                                                                |
-| ------------------------------------------ | -------- | ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `AI_CLUE_DAILY_LIMIT`                      | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_DREAMING_FREE_DAILY_CAP`               | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_DREAMING_FREE_MONTHLY_QUOTA`           | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_DREAMING_PRO_DAILY_CAP`                | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_DREAMING_PRO_MONTHLY_QUOTA`            | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EMBED_ANONYMOUS_LIFETIME_LIMIT`        | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EMBED_DAILY_LIMIT`                     | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EMBED_FREE_DAILY_LIMIT`                | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_ENRICHMENT_DAILY_LIMIT`                | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_ENRICHMENT_PROXY_ENABLED`              | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EXTRACT_FREE_DAILY_CAP`                | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EXTRACT_FREE_MONTHLY_QUOTA`            | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EXTRACT_PRO_DAILY_CAP`                 | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_EXTRACT_PRO_MONTHLY_QUOTA`             | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_GATEWAY_TOKEN`                         | secret   | worker optional / production secret        | 可选；Authenticated Gateway 时需要                                                       |
-| `AI_GS_CLUE_SAMPLES_DAILY_LIMIT`           | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_GS_CLUE_SAMPLES_PROXY_ENABLED`         | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_ANONYMOUS_LIFETIME_QUOTA`       | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_DAILY_CAP`                      | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_FREE_DAILY_CAP`                 | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_FREE_MONTHLY_QUOTA`             | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_MODEL_ENRICHMENT`               | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_MODEL_EXTRACT`                  | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_MODEL_GS_SAMPLES`               | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_MODEL_NLG`                      | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_MODEL_NLU`                      | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `AI_HOSTED_QUOTA_EXEMPT_USER_IDS`          | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `AI_ROUTING_MODE`                          | config   | worker/.dev.vars.local（可选）             | 本地覆盖层；勿手改生成的 .dev.vars                                                       |
-| `ALIYUN_DM_ACCESS_KEY_ID`                  | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `ALIYUN_DM_ACCESS_KEY_SECRET`              | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `ALIYUN_DM_ACCOUNT_NAME`                   | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `ALIYUN_DM_ENDPOINT`                       | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `ALIYUN_DM_FROM_ALIAS`                     | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `ALIYUN_DM_REGION_ID`                      | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `ALIYUN_DM_REPLY_ADDRESS`                  | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `BILLING_FOUNDING_ENABLED`                 | config   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
-| `DEEPSEEK_API_KEY`                         | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `DODO_PAYMENTS_API_KEY`                    | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `DODO_PAYMENTS_ENVIRONMENT`                | config   | shared → worker；wrangler production.vars  | 生产以 wrangler [env.production.vars] 为权威；dev-env 校验 API key 前缀                  |
-| `DODO_PAYMENTS_WEBHOOK_KEY`                | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `DODO_PRODUCT_ID_FOUNDING_ANNUAL`          | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `DODO_PRODUCT_ID_FOUNDING_MONTHLY`         | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `DODO_PRODUCT_ID_PRO_ANNUAL`               | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `DODO_PRODUCT_ID_PRO_MONTHLY`              | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `EVAL_MINT_TOKEN`                          | secret   | shared optional → worker production secret | 可选；Actions 评测 mint；缺失时 mint 端点 503                                            |
-| `GOOGLE_AI_API_KEY`                        | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `GROQ_API_KEY`                             | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `OPENAI_API_KEY`                           | secret   | shared/profile → worker                    | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
-| `PUBLIC_API_BASE_URL`                      | public   | website                                    | 本地源文件 → 生成文件                                                                    |
-| `PUBLIC_SUPABASE_ANON_KEY`                 | public   | website                                    | 本地源文件 → 生成文件                                                                    |
-| `PUBLIC_SUPABASE_URL`                      | public   | website                                    | 本地源文件 → 生成文件                                                                    |
-| `PUBLIC_TURNSTILE_SITE_KEY`                | public   | shared → website                           | 公开 sitekey；同步 website/.env / Pages                                                  |
-| `PUBLIC_WEBSITE_URL`                       | public   | website                                    | 本地源文件 → 生成文件                                                                    |
-| `SUBSCRIPTION_RECONCILE_SCHEDULED_ENABLED` | config   | worker/.dev.vars.local → worker/.dev.vars  | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
-| `SUPABASE_ANON_KEY`                        | public   | shared → extension/worker/website          | Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配；须为 publishable/anon |
-| `SUPABASE_SERVICE_ROLE_KEY`                | secret   | shared → worker                            | 仅 Worker secret / 本地 shared；禁止进扩展与官网                                         |
-| `SUPABASE_URL`                             | public   | shared → extension/worker/website          | Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配                        |
-| `TURNSTILE_SECRET_KEY`                     | secret   | shared → worker                            | Worker 必需 secret；与 Supabase Attack Protection 使用同一 secret                        |
-| `VITE_API_BASE_URL`                        | public   | extension runtime                          | 本地源文件 → 生成文件                                                                    |
-| `VITE_CLOUDFLARE_WORKER_URL`               | public   | extension runtime                          | 本地源文件 → 生成文件                                                                    |
-| `VITE_RUNTIME_ENV`                         | public   | extension runtime                          | 本地源文件 → 生成文件                                                                    |
-| `VITE_SUPABASE_ANON_KEY`                   | public   | extension runtime                          | 本地源文件 → 生成文件                                                                    |
-| `VITE_SUPABASE_URL`                        | public   | extension runtime                          | 本地源文件 → 生成文件                                                                    |
-| `VITE_WEBSITE_URL`                         | public   | extension runtime                          | 本地源文件 → 生成文件                                                                    |
-| `WEBSITE_URL`                              | public   | shared/profile → worker                    | 本地源文件 → 生成文件                                                                    |
+| Key                                        | Category | Targets                                                         | Authority                                                                                |
+| ------------------------------------------ | -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `AI_CLUE_DAILY_LIMIT`                      | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_DREAMING_FREE_DAILY_CAP`               | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_DREAMING_FREE_MONTHLY_QUOTA`           | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_DREAMING_PRO_DAILY_CAP`                | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_DREAMING_PRO_MONTHLY_QUOTA`            | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EMBED_ANONYMOUS_LIFETIME_LIMIT`        | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EMBED_DAILY_LIMIT`                     | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EMBED_FREE_DAILY_LIMIT`                | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_ENRICHMENT_DAILY_LIMIT`                | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_ENRICHMENT_PROXY_ENABLED`              | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EXTRACT_FREE_DAILY_CAP`                | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EXTRACT_FREE_MONTHLY_QUOTA`            | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EXTRACT_PRO_DAILY_CAP`                 | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_EXTRACT_PRO_MONTHLY_QUOTA`             | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_GATEWAY_TOKEN`                         | secret   | worker optional / production secret                             | 可选；Authenticated Gateway 时需要                                                       |
+| `AI_GS_CLUE_SAMPLES_DAILY_LIMIT`           | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_GS_CLUE_SAMPLES_PROXY_ENABLED`         | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_ANONYMOUS_LIFETIME_QUOTA`       | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_DAILY_CAP`                      | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_FREE_DAILY_CAP`                 | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_FREE_MONTHLY_QUOTA`             | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_MODEL_ENRICHMENT`               | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_MODEL_EXTRACT`                  | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_MODEL_GS_SAMPLES`               | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_MODEL_NLG`                      | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_MODEL_NLU`                      | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `AI_HOSTED_QUOTA_EXEMPT_USER_IDS`          | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `AI_ROUTING_MODE`                          | config   | worker/.dev.vars.local（可选）                                  | 本地覆盖层；勿手改生成的 .dev.vars                                                       |
+| `ALIYUN_DM_ACCESS_KEY_ID`                  | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `ALIYUN_DM_ACCESS_KEY_SECRET`              | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `ALIYUN_DM_ACCOUNT_NAME`                   | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `ALIYUN_DM_ENDPOINT`                       | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `ALIYUN_DM_FROM_ALIAS`                     | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `ALIYUN_DM_REGION_ID`                      | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `ALIYUN_DM_REPLY_ADDRESS`                  | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `BILLING_FOUNDING_ENABLED`                 | config   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
+| `CLOUDFLARE_API_TOKEN`                     | secret   | shared optional（eval / Workers AI 本地调用；不进 WORKER_KEYS） | 本地源文件；Workers AI Read；eval harness 用，不进生产 Worker secrets                    |
+| `DEEPSEEK_API_KEY`                         | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `DODO_PAYMENTS_API_KEY`                    | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `DODO_PAYMENTS_ENVIRONMENT`                | config   | shared → worker；wrangler production.vars                       | 生产以 wrangler [env.production.vars] 为权威；dev-env 校验 API key 前缀                  |
+| `DODO_PAYMENTS_WEBHOOK_KEY`                | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `DODO_PRODUCT_ID_FOUNDING_ANNUAL`          | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `DODO_PRODUCT_ID_FOUNDING_MONTHLY`         | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `DODO_PRODUCT_ID_PRO_ANNUAL`               | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `DODO_PRODUCT_ID_PRO_MONTHLY`              | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `EVAL_MINT_TOKEN`                          | secret   | shared optional → worker production secret                      | 可选；Actions 评测 mint；缺失时 mint 端点 503                                            |
+| `GOOGLE_AI_API_KEY`                        | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `GROQ_API_KEY`                             | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `OPENAI_API_KEY`                           | secret   | shared/profile → worker                                         | 本地源文件 → 生成 / Worker secrets（永不入库）                                           |
+| `PUBLIC_API_BASE_URL`                      | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
+| `PUBLIC_SUPABASE_ANON_KEY`                 | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
+| `PUBLIC_SUPABASE_URL`                      | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
+| `PUBLIC_TURNSTILE_SITE_KEY`                | public   | shared → website                                                | 公开 sitekey；同步 website/.env / Pages                                                  |
+| `PUBLIC_WEBSITE_URL`                       | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
+| `SUBSCRIPTION_RECONCILE_SCHEDULED_ENABLED` | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
+| `SUPABASE_ANON_KEY`                        | public   | shared → extension/worker/website                               | Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配；须为 publishable/anon |
+| `SUPABASE_SERVICE_ROLE_KEY`                | secret   | shared → worker                                                 | 仅 Worker secret / 本地 shared；禁止进扩展与官网                                         |
+| `SUPABASE_URL`                             | public   | shared → extension/worker/website                               | Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配                        |
+| `TURNSTILE_SECRET_KEY`                     | secret   | shared → worker                                                 | Worker 必需 secret；与 Supabase Attack Protection 使用同一 secret                        |
+| `VITE_API_BASE_URL`                        | public   | extension runtime                                               | 本地源文件 → 生成文件                                                                    |
+| `VITE_CLOUDFLARE_WORKER_URL`               | public   | extension runtime                                               | 本地源文件 → 生成文件                                                                    |
+| `VITE_RUNTIME_ENV`                         | public   | extension runtime                                               | 本地源文件 → 生成文件                                                                    |
+| `VITE_SUPABASE_ANON_KEY`                   | public   | extension runtime                                               | 本地源文件 → 生成文件                                                                    |
+| `VITE_SUPABASE_URL`                        | public   | extension runtime                                               | 本地源文件 → 生成文件                                                                    |
+| `VITE_WEBSITE_URL`                         | public   | extension runtime                                               | 本地源文件 → 生成文件                                                                    |
+| `WEBSITE_URL`                              | public   | shared/profile → worker                                         | 本地源文件 → 生成文件                                                                    |
 
 <!-- env-manifest:end -->
 

@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "kind": "clue-chain-parse",
+  "head": "73384051690abecd95b3b962be07d84c6fa27551",
+  "startedAt": "2026-11-30T13:46:25.327Z",
+  "finishedAt": "2026-11-30T13:46:40.218Z",
+  "fixtureFiles": [
+    "extension/tests/eval/clue-chain/fixtures/clue20_expected.json",
+    "extension/tests/eval/clue-chain/fixtures/clue50_phase1_fixed.json"
+  ],
+  "llm": {
+    "parseCompat": "workers-ai-glm",
+    "parseModel": "workers-ai/@cf/zai-org/glm-4.7-flash",
+    "judgeModel": "workers-ai/@cf/zai-org/glm-4.7-flash",
+    "direct": false
+  },
+  "summary": {
+    "totalCases": 1,
+    "parseOk": 1,
+    "parseFailed": 0,
+    "timedOut": 0,
+    "skipped": 0,
+    "core": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "intent": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "topic": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "topicCategoryA": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "intentCategoryC": {
+      "scored": 0,
+      "passed": 0,
+      "rate": 1
+    },
+    "time": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "type": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "entities": {
+      "scored": 1,
+      "passed": 1,
+      "rate": 1
+    },
+    "gates": {
+      "intentCategoryC": true,
+      "topicCategoryA": true,
+      "topicOverall": true,
+      "allPassed": true
+    }
+  },
+  "clusters": [],
+  "worst10": [],
+  "cases": [
+    {
+      "run": {
+        "id": "01",
+        "category": "A",
+        "clue": "之前刷到过一个教做鸡胸肉的视频，不是那种水煮的，说是做出来很嫩，好像用什么腌一下再煎的，忘记收藏了。",
+        "note": "内容大意召回 + 否定排除（不是水煮的）",
+        "difficulty": "easy",
+        "expected": {
+          "intent": "recall",
+          "topic": "嫩鸡胸肉的做法（腌制后煎，非水煮）",
+          "time": "之前",
+          "time_certainty": "low",
+          "type": "视频",
+          "entities": [],
+          "behavior": "忘记收藏",
+          "certainty": "low"
+        },
+        "parsed": {
+          "raw": "之前刷到过一个教做鸡胸肉的视频，不是那种水煮的，说是做出来很嫩，好像用什么腌一下再煎的，忘记收藏了。",
+          "timeRange": {
+            "from": "2026-06-25T00:00:00.000Z",
+            "to": "2026-07-21T23:59:59.999Z",
+            "label": "a_while_ago"
+          },
+          "timeConfidence": "low",
+          "objectTypes": ["video"],
+          "contentTerms": ["chicken", "breast", "video", "fry", "marinate", "tender"],
+          "excludeContentTerms": ["boiled", "water"],
+          "confidence": "high",
+          "certainty": {
+            "timeRange": "hedge",
+            "contentTerms": {
+              "chicken": "hedge",
+              "breast": "hedge",
+              "video": "hedge",
+              "fry": "hedge",
+              "marinate": "hedge",
+              "tender": "hedge"
+            },
+            "objectTypes": {
+              "video": "hedge"
+            }
+          }
+        },
+        "source": "llm",
+        "intentActual": "recall",
+        "topicTermsActual": ["chicken", "breast", "video", "fry", "marinate", "tender"],
+        "timeLabelActual": "a_while_ago",
+        "timeConfidenceActual": "low",
+        "objectTypesActual": ["video"],
+        "objectTypeOtherActual": null,
+        "contentTermsActual": ["chicken", "breast", "video", "fry", "marinate", "tender"],
+        "excludeContentTermsActual": ["boiled", "water"],
+        "confidenceActual": "high",
+        "durationMs": 13747,
+        "attempts": 1,
+        "error": null,
+        "timedOut": false,
+        "skipped": false
+      },
+      "score": {
+        "id": "01",
+        "category": "A",
+        "note": "内容大意召回 + 否定排除（不是水煮的）",
+        "corePassed": true,
+        "fields": [
+          {
+            "field": "intent",
+            "scored": true,
+            "passed": true,
+            "detail": "期望 recall，实际 recall"
+          },
+          {
+            "field": "topic",
+            "scored": true,
+            "passed": true,
+            "detail": "Actual terms accurately describe the cooking method and texture goal of the expected topic."
+          },
+          {
+            "field": "time",
+            "scored": true,
+            "passed": true,
+            "detail": "期望模糊过去「之前」，实际 a_while_ago"
+          },
+          {
+            "field": "type",
+            "scored": true,
+            "passed": true,
+            "detail": "期望 视频 → [video]，实际 [video]"
+          },
+          {
+            "field": "entities",
+            "scored": true,
+            "passed": true,
+            "detail": "期望无实体"
+          }
+        ],
+        "certaintyRecord": {
+          "expected": "low",
+          "actual": "high"
+        }
+      },
+      "topicJudge": {
+        "match": true,
+        "reason": "Actual terms accurately describe the cooking method and texture goal of the expected topic.",
+        "raw": "{\"match\":true,\"reason\":\"Actual terms accurately describe the cooking method and texture goal of the expected topic.\"}"
+      }
+    }
+  ],
+  "compatEval": {
+    "arm": "glm",
+    "label": "candidate-workers-ai-glm-4.7-flash",
+    "model": "workers-ai/@cf/zai-org/glm-4.7-flash",
+    "bodyCompat": "workers-ai-glm",
+    "endpointKind": "cloudflare-ai-gateway-compat",
+    "skipCacheHeader": true,
+    "parseCacheCleared": true,
+    "temperature": 0,
+    "nowMs": 1784980800000,
+    "maxCompletionTokens": 1024,
+    "maxRpm": null,
+    "maxTpmBudget": null,
+    "groqRequestBody": null,
+    "glmRequestBody": {
+      "max_completion_tokens": 1024,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "note": "Workers AI GLM-4.7-flash 默认 enable_thinking=true；本批显式 false 作最小思考。鉴权用 CLOUDFLARE_API_TOKEN。"
+    },
+    "httpCalls": 2,
+    "retries429": 0,
+    "rateLimitEvents": [],
+    "jsonParseFailures": 0,
+    "jsonEmptyOrFail": 0,
+    "latencyMs": {
+      "count": 2,
+      "p50": 1140,
+      "p95": 13736,
+      "max": 13736
+    },
+    "tokens": {
+      "prompt": 2359,
+      "completion": 271,
+      "total": 2630,
+      "usageMissingCalls": 0
+    },
+    "summary": {
+      "totalCases": 1,
+      "parseOk": 1,
+      "parseFailed": 0,
+      "timedOut": 0,
+      "skipped": 0,
+      "core": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "intent": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "topic": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "topicCategoryA": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "intentCategoryC": {
+        "scored": 0,
+        "passed": 0,
+        "rate": 1
+      },
+      "time": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "type": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "entities": {
+        "scored": 1,
+        "passed": 1,
+        "rate": 1
+      },
+      "gates": {
+        "intentCategoryC": true,
+        "topicCategoryA": true,
+        "topicOverall": true,
+        "allPassed": true
+      }
+    },
+    "clusters": []
+  }
+}

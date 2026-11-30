@@ -18,6 +18,7 @@ export const SHARED_OPTIONAL_KEYS = Object.freeze([
   'OPENAI_API_KEY',
   'GOOGLE_AI_API_KEY',
   'GROQ_API_KEY',
+  'CLOUDFLARE_API_TOKEN',
   'TURNSTILE_SECRET_KEY',
   'AI_HOSTED_QUOTA_EXEMPT_USER_IDS',
   'ALIYUN_DM_ACCESS_KEY_ID',
@@ -268,6 +269,11 @@ const KEY_META_OVERRIDES = Object.freeze({
     category: 'secret',
     targets: 'worker optional / production secret',
     authority: '可选；Authenticated Gateway 时需要'
+  },
+  CLOUDFLARE_API_TOKEN: {
+    category: 'secret',
+    targets: 'shared optional（eval / Workers AI 本地调用；不进 WORKER_KEYS）',
+    authority: '本地源文件；Workers AI Read；eval harness 用，不进生产 Worker secrets'
   }
 })
 
