@@ -246,6 +246,10 @@ export function buildRecallFramingFacts(
     if (result.emptyKind === 'chitchat') {
       return null
     }
+    // 空库门禁：无 Framing（专属空库文案由 UI 消费 emptyKind）
+    if (result.emptyKind === 'library_empty') {
+      return null
+    }
     // 画像可查性：专属摘要由 UI 消费 portraitSummary
     if (result.emptyKind === 'portrait_inspect') {
       return null

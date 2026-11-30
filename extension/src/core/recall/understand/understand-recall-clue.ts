@@ -47,12 +47,14 @@ export const MAX_RECALL_CLUE_LENGTH = 2000
  * - llm：LLM 成功
  * - rules_fallback：LLM 失败后降级规则
  * - rejected_noise：网关拒绝，未理解
+ * - not_run：理解层未跑（如空库门禁短路）
  */
 export type ClueUnderstandingSource =
   | 'rules' // 规则
   | 'llm' // LLM
   | 'rules_fallback' // LLM 失败降级规则
   | 'rejected_noise' // 网关拒绝噪音
+  | 'not_run' // 理解层未跑（空库门禁等）
 
 export interface UnderstandRecallClueResult {
   /** 网关结论：reject 时下游应跳过扫库。 */

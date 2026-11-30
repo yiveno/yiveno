@@ -2000,7 +2000,7 @@ Chrome API / 选区
    1a. **芯片展示门禁（Normative · 2026-10-29 · P0）：** 仅当本轮邻域互异组 **≥2** 才挂 LLM / 环境追问芯片（`totalRankedCount` 优先）。**≤1** → 不挂芯片（可留「都不是这些」+ 自由补线索）。每枚芯片须对当前候选有**切割力**（类型/host/字面等：命中部分而非全部）；**禁止**「I don't remember / not sure」类无切割元芯片。门禁在 Framing NLG 映射后强制执行（prompt 亦约束）。气泡润色可保留。
 2. 「都不是这些」：否定**本轮排序池全量**（含未展开的候选，非仅可见切片）；写 `RECORD_RECALL_DISMISS` + 会话 `dismissedIds` 并集；**保留** `accumulated`；本会话 Filter **硬排除** dismissedIds。**禁止**伪造用户气泡「都不是」；随后助手轮以系统轻提示行说明已排除全部 N 条，再请补线索。
    2a. **快速反馈区布局（Normative · 2026-10-29）：** 有白名单芯片和/或可点「都不是这些」时，二者落在结果列表下**同一反馈条**（可 wrap）。顺序：芯片在前 →「都不是这些」在**末尾**。**同区异形：** 芯片 = pill；「都不是这些」= 弱化文字钮，**禁止**做成同款 pill（避免读成又一条收窄 clue）。无芯片时否定控件仍可单独出现在该条。
-   2b. **`no_match` 细化芯片（Normative · 2026-11-10）：** 有 `relatedGuess` 且非 `missing_topic` / `rejected_noise` / `chitchat` 时，可从猜卡 title/excerpt/note/subtitle 抽 1–2 个拉丁词作「加上「X」」芯片（value = 原线索 + 空格 + 词）；抽不出（含中文-only）则 **fail-open 不挂芯片**；**禁止**编无 grounded 来源的方向。
+   2b. **`no_match` 细化芯片（Normative · 2026-11-10）：** 有 `relatedGuess` 且非 `missing_topic` / `rejected_noise` / `chitchat` / `library_empty` 时，可从猜卡 title/excerpt/note/subtitle 抽 1–2 个拉丁词作「加上「X」」芯片（value = 原线索 + 空格 + 词）；抽不出（含中文-only）则 **fail-open 不挂芯片**；**禁止**编无 grounded 来源的方向。
 3. ~~**缩短再试**~~（**已废 · 2026-08-21**）：`no_match` 诚实终局后**不得**再提示「缩短线索再试」——会与「没有对上」矛盾，暗示检索仍可救。用户若要换说法，自行在 composer 续打或点 New find。
 4. 会话态：找东西主壳（Side Panel）**组件内**持有；**关闭 Side Panel 即丢弃**（P0 不持久化）。**新会话**亦丢弃并清空气泡。
 5. **禁止**缺槽规则问卷（`buildRecallFollowUpPlan` 类时间/类型填表已废除）。有候选时的追问由 LLM NLG（失败则静态「不够确定」文案、**无**固定芯片银行）；合并后 `parsed` 仍只服务检索，不驱动问卷。
@@ -2280,11 +2280,13 @@ Chrome API / 选区
 | **缺主题**（`no_match` · `missing_topic`）      | clue 无主题锚     | **未进检索**；明示缺主题 + 只问一问（R11 长版同一句；Framing / miss 层不分流短版）；**无**猜测卡 |
 | **噪音拒绝**（`no_match` · `rejected_noise`）   | Gate A 判定硬噪音 | **未进理解/检索**；专属提示，不回显原 clue；**无**猜测卡                                         |
 | **闲聊**（`no_match` · `chitchat`）             | 意图非找东西      | **未进检索**；自然回复并引回找东西；**无**猜测卡；不计入 no_match 结算                           |
+| **空库**（`no_match` · `library_empty`）        | 库存计数确认为 0  | **未进理解/检索**；空库引导（导入书签 / 划存）；**无**猜测卡；不计入 no_match 结算；不消耗配额   |
 
 **流水线：**
 
 ```text
 本轮 clue + context（priorUserUtterances / accumulated / dismissedIds）
+  → 空库门禁（库存计数为 0 且非噪音 / 非规则可识别非召回 / 非行为偏好会话）→ emptyKind=library_empty；未理解、未检索、不计结算、不消耗配额；计数失败或未知 → 不谎报空库，继续下行
   → 网关对本轮（硬噪音仍拒）
   → understand(本轮) → ParsedRecallClue_current（同次 LLM 含意图）
   → 意图为非召回（chitchat / question / instruction）→ 第二次调用生成自然回复（temperature 0.8；解析仍为同次调用 temperature 0），短路返回（emptyKind=chitchat），不进检索、不计结算

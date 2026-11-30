@@ -251,7 +251,8 @@ export function useRecallOutcomeSession(
     if (input.emptyKind === 'behavior_exhausted' && input.assistantReply?.trim()) {
       return { text: input.assistantReply.trim() }
     }
-    if (input.library === 'empty') {
+    // SW 空库门禁真相源：不依赖 UI libraryState 当前值
+    if (input.emptyKind === 'library_empty' || input.library === 'empty') {
       const copy = getRecallShellNoMatchCopy(
         { library: 'empty', clue: input.clue, bookmarkFuel: bookmarkFuel.value },
         t

@@ -60,14 +60,14 @@ describe('recall-shell-empty-copy', () => {
       bookmarkFuel: 'ingest_off'
     })
     expect(copy?.title).toBe('Nothing in your library yet')
-    expect(copy?.body).toMatch(/sync.*bookmark|bookmark.*sync/i)
+    expect(copy?.body).toMatch(/import.*bookmark|bookmark.*import/i)
     expect(copy?.body).toMatch(/highlight|save/i)
     expect(copy?.body).toMatch(/find/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(copy?.bodySegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
     // en 前缀为故意单空格；不得被 pushTextSegment 当「空白」丢弃
     expect(copy?.bodySegments?.[0]).toEqual({ kind: 'text', text: ' ' })
-    expect(copy?.body.startsWith(' Sync bookmarks')).toBe(true)
+    expect(copy?.body.startsWith(' Import bookmarks')).toBe(true)
     expect(
       shouldShowRecallEmptyImportCta({
         library: 'empty',
@@ -77,12 +77,12 @@ describe('recall-shell-empty-copy', () => {
     ).toBe(true)
   })
 
-  it('empty library idle · importing: 同步中仍鼓励划存', () => {
+  it('empty library idle · importing: 导入中仍鼓励划存', () => {
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
       bookmarkFuel: 'importing'
     })
     expect(copy?.title).toBe('Nothing in your library yet')
-    expect(copy?.body).toMatch(/syncing/i)
+    expect(copy?.body).toMatch(/importing/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(
       shouldShowRecallEmptyImportCta({
@@ -273,13 +273,13 @@ describe('recall-shell-empty-copy', () => {
     expect(copy.body).toMatch(/empty|import|excerpt|bookmark/i)
     expect(copy.body).not.toMatch(FORBIDDEN)
     const link = copy.bodySegments?.find(s => s.kind === 'open_bookmark_ingest_settings')
-    expect(link?.text).toBe('Sync bookmarks')
+    expect(link?.text).toBe('Import bookmarks')
     // 前缀尾空格须保留，否则链钮会贴上句号
     expect(copy.bodySegments?.[0]).toEqual({
       kind: 'text',
       text: 'Your library is empty. '
     })
-    expect(copy.body).toContain('empty. Sync bookmarks or')
+    expect(copy.body).toContain('empty. Import bookmarks or')
   })
 
   it('empty library no_match · importing / ingest_on_empty 分流', () => {
@@ -287,7 +287,7 @@ describe('recall-shell-empty-copy', () => {
       { library: 'empty', clue: 'x', bookmarkFuel: 'importing' },
       testTranslateEn
     )
-    expect(importing.body).toMatch(/syncing/i)
+    expect(importing.body).toMatch(/importing/i)
 
     const onEmpty = getRecallShellNoMatchCopy(
       { library: 'empty', clue: 'x', bookmarkFuel: 'ingest_on_empty' },

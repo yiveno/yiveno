@@ -83,6 +83,7 @@ import {
   mergeRecallDialogTurn
 } from '@/core/recall/merge-recall-dialog-turn'
 import { enrichEmptyRecallResult } from '@/core/recall/enrich-empty-recall-result'
+import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import {
   applyParsedClueScoreBoosts,
   buildFilterClueFromParsed,
@@ -92,6 +93,8 @@ import {
   shouldRecallByConstraintNeighborhood,
   shouldSkipRecallAsZeroAnchor
 } from '@/core/recall/orchestrate-keyword-recall'
+import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
+import { selectClueProcessingDisposition } from '@/core/recall/understand/select-clue-processing-disposition'
 import {
   hasRecallTopicAnchor,
   withRecallTopic,
@@ -1074,6 +1077,54 @@ export class HybridRecallBackend implements RecallBackend {
       pageContextMode,
       currentTabDomain: currentTabDomain ?? null
     })
+
+    // 空库门禁：在 understanding / 匿名会话 / LLM 之前；噪音与规则可识别非召回意图不拦截。
+    // 已知近似：规则意图未覆盖的问候语（如「你好」）在空库走 library_empty 而非闲聊——
+    // 属 classifyRulesClueIntent fail-open 既定取舍，本批不扩词表。
+    const noiseDisposition = selectClueProcessingDisposition(normalizedClue)
+    if (noiseDisposition.disposition !== 'reject_noise') {
+      const bypassEmptyGateForPreferenceSession = Boolean(accumulated?.preferenceOperator)
+      const bypassEmptyGateForRulesNonRecall =
+        !isOmniboxEntry &&
+        !bypassEmptyGateForPreferenceSession &&
+        classifyRulesClueIntent(normalizedClue, parseRecallClue(normalizedClue)) !== null
+      if (!bypassEmptyGateForPreferenceSession && !bypassEmptyGateForRulesNonRecall) {
+        let libraryCount: number | null = null
+        try {
+          libraryCount = await memoryItemService.countActive()
+        } catch (error) {
+          // 计数失败 = 未知：不得谎报空库
+          trace('warn', 'Hybrid Recall：库存计数失败，跳过空库门禁', { error })
+          libraryCount = null
+        }
+        if (libraryCount === 0) {
+          const totalMs = Date.now() - pipelineStartedAt
+          trace('info', 'Hybrid Recall：空库短路（未理解 / 未检索 / 不消耗配额）', {
+            entry,
+            clue: normalizedClue,
+            libraryCount: 0,
+            totalMs
+          })
+          return {
+            outcome: 'no_match',
+            topPick: null,
+            alsoPossible: [],
+            totalRankedCount: 0,
+            clue: normalizedClue,
+            emptyKind: 'library_empty',
+            pipelineTiming: {
+              understandMs: 0,
+              candidateLoadMs: 0,
+              retrieveMs: 0,
+              totalMs,
+              understandSource: 'not_run'
+            },
+            understandSource: 'not_run',
+            visibleProgressStages: []
+          }
+        }
+      }
+    }
 
     // Omnibox：本机快跳，从不挂线索 LLM。Side Panel：仅 navigator 断网时薄适配省略 LLM（ADR-021），避免空等云端
     const browserOnline = readBrowserOnline()

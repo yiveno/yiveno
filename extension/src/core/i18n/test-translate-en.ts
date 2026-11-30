@@ -4,16 +4,16 @@ import type { TranslateFn } from '@/core/i18n/translate'
 const EN: Record<string, string> = {
   popup_empty_no_memory_title: 'Nothing in your library yet',
   popup_empty_no_memory_body_importing:
-    'Your bookmarks are syncing in. You can also highlight a line to keep—once it’s saved, find it in your own words.',
+    'Your bookmarks are still importing. You can also highlight a line to keep—once it’s saved, find it in your own words.',
   popup_empty_no_memory_body_prefix: ' ',
   popup_empty_no_memory_body_suffix:
     ', or highlight a line to save. Then come back and find it in your own words.',
   popup_empty_no_memory_body:
-    'Sync your bookmarks, or highlight a line to save. Then come back and find it in your own words.',
+    'Import your bookmarks, or highlight a line to save. Then come back and find it in your own words.',
   popup_empty_no_memory_body_ingest_on_empty:
     'Save a highlight, or check bookmark import and sync in Settings.',
-  popup_empty_import_bookmarks: 'Sync bookmarks',
-  popup_empty_import_bookmarks_aria: 'Open Settings to turn on bookmark sync',
+  popup_empty_import_bookmarks: 'Import bookmarks',
+  popup_empty_import_bookmarks_aria: 'Open Settings to import bookmarks',
   popup_first_save_title: 'Save a line first',
   popup_first_save_body_prefix:
     "Let's start right here. Save a line first. If anything's unclear, check ",
@@ -32,9 +32,9 @@ const EN: Record<string, string> = {
   popup_empty_library_empty_body_suffix:
     ' or save an excerpt first, then try again in your own words.',
   popup_empty_library_empty_body:
-    'Your library is empty. Sync bookmarks or save an excerpt first, then try again in your own words.',
+    'Your library is empty. Import bookmarks or save an excerpt first, then try again in your own words.',
   popup_empty_library_empty_body_importing:
-    'Your bookmarks are still syncing in. Save an excerpt if you want something to find right away.',
+    'Your bookmarks are still importing. Save an excerpt if you want something to find right away.',
   popup_empty_library_empty_body_ingest_on_empty:
     'Your library is still empty. Save a highlight, then come back with any clue in your own words.',
   popup_no_match_title_with_clue: 'No match for "$1"',

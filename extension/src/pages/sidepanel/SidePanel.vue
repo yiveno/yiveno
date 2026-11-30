@@ -1219,9 +1219,10 @@ async function runRecall(
       }
     } else if (
       response.result.emptyKind === 'chitchat' ||
-      response.result.emptyKind === 'portrait_inspect'
+      response.result.emptyKind === 'portrait_inspect' ||
+      response.result.emptyKind === 'library_empty'
     ) {
-      // 闲聊 / 画像可查性：不是一次没找到的 recall，不计入 no_match 结算
+      // 闲聊 / 画像 / 空库门禁：不是一次没找到的 recall，不计入 no_match 结算
       outcomeSession.value = {
         ...outcomeSession.value,
         effectiveClue: highlightClue,
@@ -1424,6 +1425,7 @@ async function runRecall(
         missEmptyKind === 'missing_topic' ||
         missEmptyKind === 'rejected_noise' ||
         missEmptyKind === 'chitchat' ||
+        missEmptyKind === 'library_empty' ||
         missEmptyKind === 'portrait_inspect'
       const missNarrowWords =
         relatedGuessCard && !missNarrowBlocked

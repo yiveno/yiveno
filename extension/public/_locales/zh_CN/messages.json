@@ -2389,7 +2389,7 @@
     "message": "记忆库还是空的"
   },
   "popup_empty_no_memory_body_importing": {
-    "message": "书签正在同步。你也可以先划存一行——保存后，用自己的话就能找到。"
+    "message": "书签正在导入。你也可以先划存一行——保存后，用自己的话就能找到。"
   },
   "popup_empty_no_memory_body_prefix": {
     "message": "可以先"
@@ -2398,7 +2398,7 @@
     "message": "，或划存一段文字。有了内容，再用自己的话找到。"
   },
   "popup_empty_no_memory_body": {
-    "message": "可以先同步书签，或划存一段文字。有了内容，再用自己的话找到。"
+    "message": "可以先导入书签，或划存一段文字。有了内容，再用自己的话找到。"
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
     "message": "保存一条摘录，或到设置里检查书签导入与同步。"
@@ -2413,19 +2413,19 @@
     "message": "或保存一条摘录，再用自己的话试试。"
   },
   "popup_empty_library_empty_body": {
-    "message": "记忆库是空的。请先同步书签或保存一条摘录，再用自己的话试试。"
+    "message": "记忆库是空的。请先导入书签或保存一条摘录，再用自己的话试试。"
   },
   "popup_empty_library_empty_body_importing": {
-    "message": "书签还在同步中。想马上找东西的话，可以先划存一条摘录。"
+    "message": "书签还在导入中。想马上找东西的话，可以先划存一条摘录。"
   },
   "popup_empty_library_empty_body_ingest_on_empty": {
     "message": "记忆库还是空的。先划存一段文字，再用自己的线索回来找。"
   },
   "popup_empty_import_bookmarks": {
-    "message": "同步书签"
+    "message": "导入书签"
   },
   "popup_empty_import_bookmarks_aria": {
-    "message": "打开设置，开启书签同步"
+    "message": "打开设置，导入书签"
   },
   "popup_first_save_title": {
     "message": "先保存一行"

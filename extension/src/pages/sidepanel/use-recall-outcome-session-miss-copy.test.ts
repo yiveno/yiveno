@@ -208,3 +208,45 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
     expect(copy.text).not.toContain('Nothing saved yet')
   })
 })
+
+describe('resolveMissAssistantCopy · library_empty', () => {
+  beforeEach(() => {
+    setUiLocaleCatalogForTests('en', {
+      popup_empty_library_empty_title: { message: 'Nothing saved yet' },
+      popup_empty_library_empty_body: {
+        message: 'Your library is empty. Import bookmarks or save an excerpt first.'
+      },
+      popup_empty_library_empty_body_prefix: { message: 'Your library is empty. ' },
+      popup_empty_library_empty_body_suffix: {
+        message: ' or save an excerpt first, then try again in your own words.'
+      },
+      popup_empty_import_bookmarks: { message: 'Import bookmarks' },
+      popup_empty_import_bookmarks_aria: { message: 'Open Settings to import bookmarks' },
+      popup_reply_miss: { message: 'Nothing close enough turned up.' }
+    })
+  })
+
+  it('emptyKind=library_empty：即使 UI library=ready 也走空库文案且含导入链接片段', () => {
+    const { resolveMissAssistantCopy } = useRecallOutcomeSession({
+      bookmarkFuel: ref('ingest_off'),
+      bookmarkCount: ref(null),
+      unsyncedBookmarkCount: ref(null),
+      recallTelemetry: {
+        recordUserConfirmed: vi.fn()
+      } as never,
+      onCompleteNewFindSession: vi.fn()
+    })
+
+    const copy = resolveMissAssistantCopy({
+      emptyKind: 'library_empty',
+      hasRelatedGuess: false,
+      library: 'ready',
+      clue: 'tech related bookmarks'
+    })
+
+    expect(copy.text).toContain('Nothing saved yet')
+    expect(copy.text).toContain('Import bookmarks')
+    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
+    expect(copy.text).not.toBe('Nothing close enough turned up.')
+  })
+})

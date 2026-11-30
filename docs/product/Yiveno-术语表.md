@@ -180,11 +180,12 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 | `need_a_clue` | Need a clue / Add one more clue | 需补线索 / 弱命中 | 有弱候选但把握不够；请 refine clue 或否定 |
 | `no_match`    | No match                        | 无命中            | 库里无对上痕迹；**诚实终局**              |
 
-| 子类               | 英文                | 含义                          |
-| ------------------ | ------------------- | ----------------------------- |
-| `constrained_none` | constrained empty   | 强约束下库内确无痕迹          |
-| `unconstrained`    | unconstrained empty | 约束不足或无法判定            |
-| `missing_topic`    | missing topic       | 无主题锚（H-topic）→ 未进检索 |
+| 子类               | 英文                | 含义                                       |
+| ------------------ | ------------------- | ------------------------------------------ |
+| `constrained_none` | constrained empty   | 强约束下库内确无痕迹                       |
+| `unconstrained`    | unconstrained empty | 约束不足或无法判定                         |
+| `missing_topic`    | missing topic       | 无主题锚（H-topic）→ 未进检索              |
+| `library_empty`    | library empty       | 库存计数确认为 0 → 未进理解/检索；空库引导 |
 
 ### 5.3 结果结构
 
