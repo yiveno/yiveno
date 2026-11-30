@@ -53,6 +53,10 @@ import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type EnsureAnonymousDeviceSessionDeps = {
+  /**
+   * 取得 Turnstile captcha token。
+   * 实现方负责记录真实 token 失败；返回 null 时 ensure 不再 mark（冷却跳过亦不记）。
+   */
   getTurnstileToken: () => Promise<string | null>
   /** Settings 手动重试：绕过 exchange 退避 */
   ignoreBackoff?: boolean
@@ -339,7 +343,8 @@ async function runFreshSignup(
 ): Promise<EnsureAnonymousResult> {
   const captcha = await deps.getTurnstileToken()
   if (!captcha) {
-    await markAnonymousCaptchaRetryNeeded()
+    // token 获取的真实失败已由 provider 记录；冷却跳过不记录。
+    // ensure 不得再 mark，否则会刷新 lastFailedAt、把冷却跳过当成新失败。
     flowOk('Auth', 'ensure anonymous device session', startedAt, {
       outcome: 'fail_open',
       reason: 'captcha_unavailable'

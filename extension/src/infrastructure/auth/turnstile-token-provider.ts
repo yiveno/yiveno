@@ -4,6 +4,8 @@
  *
  * 页生命周期：开前清扫 + 页面自关 + SW 启动清扫（AN4），不依赖 SW 活过整个等待。
  * 失败态持久化到 `yiveno:anonymous_captcha_state`；后台路径受 24h 冷却。
+ * 本模块是 token 成败记录的唯一责任方：真实失败（超时/开页失败）才 mark；
+ * 冷却跳过直接 return null、不写失败态。ensure 不得因 null 再 mark。
  */
 
 import { ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/pending-anonymous-session'
@@ -198,7 +200,7 @@ async function shouldSkipBackgroundTurnstileForCooldown(): Promise<boolean> {
 async function runGetTurnstileToken(options: GetTurnstileTokenOptions): Promise<string | null> {
   const foreground = options.foreground === true
 
-  // 后台：冷却内立刻 fail-open；前景不受冷却限制
+  // 后台：冷却内立刻 fail-open（不记失败、不刷新 lastFailedAt）；前景不受冷却限制
   if (!foreground && (await shouldSkipBackgroundTurnstileForCooldown())) {
     return null
   }

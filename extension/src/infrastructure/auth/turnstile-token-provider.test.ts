@@ -114,9 +114,22 @@ describe('getTurnstileToken', () => {
       lastFailedAt: string
       count: number
     }
+    // 真实失败只由 provider 记一次；ensure 不得因 null 再 mark（旧双记会变 2）
     expect(persisted).toMatchObject({ count: 1 })
     expect(persisted.lastFailedAt).toMatch(/^\d{4}-/)
     expect(JSON.stringify(persisted)).not.toMatch(/tok-|token/i)
+  })
+
+  it('开页失败返回 null 且 count 只 +1', async () => {
+    tabsCreate.mockRejectedValueOnce(new Error('create failed'))
+    await expect(getTurnstileToken()).resolves.toBeNull()
+    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
+    const persisted = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+      lastFailedAt: string
+      count: number
+    }
+    expect(persisted).toMatchObject({ count: 1 })
+    expect(persisted.lastFailedAt).toMatch(/^\d{4}-/)
   })
 
   it('并发 single-flight 只开一 tab', async () => {
@@ -148,12 +161,23 @@ describe('getTurnstileToken', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await first
     await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
+    const beforeSkip = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+      lastFailedAt: string
+      count: number
+    }
+    expect(beforeSkip).toMatchObject({ count: 1 })
     // 模拟 SW 重启：仅清内存镜像
     resetTurnstileTokenProviderForTests()
     tabsCreate.mockClear()
     tabsQuery.mockClear()
     await expect(getTurnstileToken()).resolves.toBeNull()
     expect(tabsCreate).not.toHaveBeenCalled()
+    const afterSkip = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+      lastFailedAt: string
+      count: number
+    }
+    expect(afterSkip.lastFailedAt).toBe(beforeSkip.lastFailedAt)
+    expect(afterSkip.count).toBe(beforeSkip.count)
   })
 
   it('冷却过后后台可再尝试一次', async () => {

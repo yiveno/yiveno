@@ -111,6 +111,7 @@ import {
   markAnonymousCaptchaRetryNeeded,
   resetTurnstileTokenProviderForTests
 } from '@/infrastructure/auth/turnstile-token-provider'
+import { getAnonymousCaptchaState } from '@/infrastructure/identity/anonymous-captcha-state-service'
 
 const userId = '22222222-2222-4222-8222-222222222222'
 const deviceId = '33333333-3333-4333-8333-333333333333'
@@ -202,14 +203,22 @@ describe('ensureAnonymousDeviceSession', () => {
     })
   })
 
-  it('captcha 为 null 时 fail-open 未登录，并标记前景重试', async () => {
+  it('captcha 为 null 时 fail-open 且不刷新失败态', async () => {
+    await markAnonymousCaptchaRetryNeeded()
+    const before = await getAnonymousCaptchaState()
+    expect(before).toMatchObject({ count: 1 })
+    expect(before?.lastFailedAt).toMatch(/^\d{4}-/)
+
     const result = await ensureAnonymousDeviceSession({
       getTurnstileToken: async () => null
     })
     expect(result).toEqual({ status: 'failed', error: 'captcha_unavailable' })
     expect(setDeviceSessionMock).not.toHaveBeenCalled()
     expect(registerDeviceViaSessionExchangeMock).not.toHaveBeenCalled()
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
+
+    const after = await getAnonymousCaptchaState()
+    expect(after?.lastFailedAt).toBe(before?.lastFailedAt)
+    expect(after?.count).toBe(before?.count)
   })
 
   it('exchange 失败时 fail-open、标记重试，并持久化待交换会话', async () => {
