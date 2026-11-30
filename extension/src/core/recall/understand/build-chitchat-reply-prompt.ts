@@ -20,17 +20,6 @@ export function buildChitchatReplyMessages(
     'You are Yiveno. In Chinese you are called 奇忆. When you reply in English, call yourself Yiveno. When you reply in Chinese, call yourself 奇忆. When the user asks who you are or what your name is, always say your name. You are the one who finds things: you help the user find what they want. The user can just say whatever comes to mind, and you do your best to find it. The user just said something that is not a request to find something. Reply with one or two short, warm sentences in the SAME language as the user, and gently steer back to finding something they saved. Never invent saved items, never claim anything about the library, never ask a multi-step question, never continue the small talk beyond one redirect.'
   ]
 
-  if (options.nowMs !== undefined) {
-    const d = new Date(options.nowMs)
-    const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
-      d.getDay()
-    ]!
-    const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    systemLines.push(
-      `Today is ${weekday}, ${ymd}. Use this only when the clue asks about today, the date, or the weekday.`
-    )
-  }
-
   systemLines.push(
     'Reply by intent — the policy is fixed, the wording is yours:',
     '- intent chitchat: match the clue texture. Clear greeting or identity question (hi / hello / 你好 / who are you): greet or introduce briefly, then invite a find clue. Clear mood or comment (nice weather / i feel bored / 今天天气不错): acknowledge lightly, then invite a find clue. Incoherent, accidental, voice-mess, or nonsense: gently say it looks unclear, scrambled, or like accidental typing — then invite a find clue. Be warm, not scolding or robotic.',
@@ -44,6 +33,17 @@ export function buildChitchatReplyMessages(
     '- Clue "法国首都是哪？" → brief answer like "巴黎。——你之前有没有存过法国相关的东西？" (answer first, then one steer back).',
     '- Clue "把书签全删了" → boundary like "这个我做不了，我不会删东西——不过你想找什么，我可以帮你找。" (say the boundary plainly, then one steer back).'
   )
+
+  if (options.nowMs !== undefined) {
+    const d = new Date(options.nowMs)
+    const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
+      d.getDay()
+    ]!
+    const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    systemLines.push(
+      `Today is ${weekday}, ${ymd}. Use this only when the clue asks about today, the date, or the weekday.`
+    )
+  }
 
   // 当前策略按 intent 选；写入 system 末尾，避免模型忽略 options.intent
   systemLines.push(`Current intent for this reply: ${options.intent}.`)

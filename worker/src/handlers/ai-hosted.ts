@@ -263,6 +263,8 @@ export async function handleHostedComplete(
       tokensUsed: result.tokensUsed ?? null,
       promptTokens: result.promptTokens ?? null,
       completionTokens: result.completionTokens ?? null,
+      promptCacheHitTokens: result.promptCacheHitTokens ?? null,
+      promptCacheMissTokens: result.promptCacheMissTokens ?? null,
       textLength: result.text.length,
       outcome: 'ok'
     })

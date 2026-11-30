@@ -18,7 +18,13 @@ function createEnv(overrides: Record<string, unknown> = {}): Env {
 
 function okResponse(
   text: string,
-  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    total_tokens?: number
+    prompt_cache_hit_tokens?: number
+    prompt_cache_miss_tokens?: number
+  }
 ): Response {
   return new Response(
     JSON.stringify({
@@ -323,7 +329,9 @@ describe('gatewayCompatAiChatProvider · 响应与 usage', () => {
       okResponse('usage-ok', {
         prompt_tokens: 11,
         completion_tokens: 7,
-        total_tokens: 18
+        total_tokens: 18,
+        prompt_cache_hit_tokens: 9,
+        prompt_cache_miss_tokens: 2
       })
     )
     const originalFetch = globalThis.fetch
@@ -339,6 +347,8 @@ describe('gatewayCompatAiChatProvider · 响应与 usage', () => {
       expect(result.promptTokens).toBe(11)
       expect(result.completionTokens).toBe(7)
       expect(result.tokensUsed).toBe(18)
+      expect(result.promptCacheHitTokens).toBe(9)
+      expect(result.promptCacheMissTokens).toBe(2)
     } finally {
       globalThis.fetch = originalFetch
     }
@@ -356,6 +366,8 @@ describe('gatewayCompatAiChatProvider · 响应与 usage', () => {
       expect(result.tokensUsed).toBeUndefined()
       expect(result.promptTokens).toBeUndefined()
       expect(result.completionTokens).toBeUndefined()
+      expect(result.promptCacheHitTokens).toBeUndefined()
+      expect(result.promptCacheMissTokens).toBeUndefined()
     } finally {
       globalThis.fetch = originalFetch
     }

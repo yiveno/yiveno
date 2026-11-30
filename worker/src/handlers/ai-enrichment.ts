@@ -259,6 +259,8 @@ export async function handleEnrichmentComplete(
       providerId: result.providerId,
       model: result.model || resolveHostedModel(env),
       tokensUsed: result.tokensUsed,
+      promptCacheHitTokens: result.promptCacheHitTokens ?? null,
+      promptCacheMissTokens: result.promptCacheMissTokens ?? null,
       keywordCount: proposal.keywords?.length ?? 0,
       entityCount: proposal.entities?.length ?? 0,
       hasSummary: Boolean(proposal.summary),

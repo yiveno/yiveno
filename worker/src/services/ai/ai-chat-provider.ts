@@ -57,6 +57,10 @@ export type AiChatCompleteResult = {
   promptTokens?: number
   /** completion 侧 token；上游未返回则缺省。 */
   completionTokens?: number
+  /** prompt 缓存命中 token；上游未返回则缺省。仅内部观测，不计配额。 */
+  promptCacheHitTokens?: number
+  /** prompt 缓存未命中 token；上游未返回则缺省。仅内部观测，不计配额。 */
+  promptCacheMissTokens?: number
   /** 路由尝试次数（Batch 2；single 缺省可不填） */
   attempts?: number
   /** 回退原因（Batch 2 quota 模式预留） */

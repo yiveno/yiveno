@@ -94,6 +94,8 @@ export async function handleDreamingComplete(
     tokensUsed?: number
     promptTokens?: number
     completionTokens?: number
+    promptCacheHitTokens?: number
+    promptCacheMissTokens?: number
   } = {}
   try {
     const completion = await completer.complete(env, {
@@ -114,6 +116,12 @@ export async function handleDreamingComplete(
       ...(completion.promptTokens !== undefined ? { promptTokens: completion.promptTokens } : {}),
       ...(completion.completionTokens !== undefined
         ? { completionTokens: completion.completionTokens }
+        : {}),
+      ...(completion.promptCacheHitTokens !== undefined
+        ? { promptCacheHitTokens: completion.promptCacheHitTokens }
+        : {}),
+      ...(completion.promptCacheMissTokens !== undefined
+        ? { promptCacheMissTokens: completion.promptCacheMissTokens }
         : {})
     }
   } catch (error) {
@@ -174,7 +182,9 @@ export async function handleDreamingComplete(
     limit: snapshot.limit,
     tokensUsed: completionUsage.tokensUsed ?? null,
     promptTokens: completionUsage.promptTokens ?? null,
-    completionTokens: completionUsage.completionTokens ?? null
+    completionTokens: completionUsage.completionTokens ?? null,
+    promptCacheHitTokens: completionUsage.promptCacheHitTokens ?? null,
+    promptCacheMissTokens: completionUsage.promptCacheMissTokens ?? null
   })
 
   return okJson(

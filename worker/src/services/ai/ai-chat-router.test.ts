@@ -130,7 +130,9 @@ describe('resolveAiChatCompleter / routedComplete · single / shadow', () => {
         providerId: 'deepseek',
         tokensUsed: 42,
         promptTokens: 20,
-        completionTokens: 22
+        completionTokens: 22,
+        promptCacheHitTokens: 15,
+        promptCacheMissTokens: 5
       }
     })
 
@@ -154,6 +156,8 @@ describe('resolveAiChatCompleter / routedComplete · single / shadow', () => {
     expect(result.text).toBe('shadow-ok')
     expect(result.attempts).toBe(1)
     expect(result.providerId).toBe('deepseek')
+    expect(result.promptCacheHitTokens).toBe(15)
+    expect(result.promptCacheMissTokens).toBe(5)
     expect(completeCalls).toHaveLength(1)
     expect(ledger.reserves).toHaveLength(1)
     expect(ledger.reserves[0]?.candidateId).toBe('deepseek-flash')

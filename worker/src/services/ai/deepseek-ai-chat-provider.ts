@@ -48,6 +48,8 @@ interface DeepSeekChatResponse {
     prompt_tokens?: number
     completion_tokens?: number
     total_tokens?: number
+    prompt_cache_hit_tokens?: number
+    prompt_cache_miss_tokens?: number
   }
   error?: {
     message?: string
@@ -393,6 +395,14 @@ export const deepseekAiChatProvider: AiChatProvider = {
       ...(usage?.prompt_tokens !== undefined ? { promptTokens: usage.prompt_tokens } : {}),
       ...(usage?.completion_tokens !== undefined
         ? { completionTokens: usage.completion_tokens }
+        : {}),
+      ...(typeof usage?.prompt_cache_hit_tokens === 'number' &&
+      Number.isFinite(usage.prompt_cache_hit_tokens)
+        ? { promptCacheHitTokens: usage.prompt_cache_hit_tokens }
+        : {}),
+      ...(typeof usage?.prompt_cache_miss_tokens === 'number' &&
+      Number.isFinite(usage.prompt_cache_miss_tokens)
+        ? { promptCacheMissTokens: usage.prompt_cache_miss_tokens }
         : {})
     }
   }
@@ -417,6 +427,8 @@ export async function completeWithDeepSeek(
   tokensUsed?: number
   promptTokens?: number
   completionTokens?: number
+  promptCacheHitTokens?: number
+  promptCacheMissTokens?: number
 }> {
   const result = await deepseekAiChatProvider.complete(env, {
     prompt,
@@ -430,6 +442,12 @@ export async function completeWithDeepSeek(
     model: result.model,
     ...(result.tokensUsed !== undefined ? { tokensUsed: result.tokensUsed } : {}),
     ...(result.promptTokens !== undefined ? { promptTokens: result.promptTokens } : {}),
-    ...(result.completionTokens !== undefined ? { completionTokens: result.completionTokens } : {})
+    ...(result.completionTokens !== undefined ? { completionTokens: result.completionTokens } : {}),
+    ...(result.promptCacheHitTokens !== undefined
+      ? { promptCacheHitTokens: result.promptCacheHitTokens }
+      : {}),
+    ...(result.promptCacheMissTokens !== undefined
+      ? { promptCacheMissTokens: result.promptCacheMissTokens }
+      : {})
   }
 }

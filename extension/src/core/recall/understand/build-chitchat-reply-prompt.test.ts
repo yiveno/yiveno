@@ -1,0 +1,50 @@
+/**
+ * chitchat system 消息段顺序：策略段 → 日期行 → intent → previousReply。
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import { buildChitchatReplyMessages } from '@/core/recall/understand/build-chitchat-reply-prompt'
+
+describe('buildChitchatReplyMessages · system 段顺序', () => {
+  it('有 nowMs：策略段 < Today is < Current intent，且日期行形态正确', () => {
+    const dayA = Date.UTC(2026, 0, 15) // Thursday
+    const dayB = Date.UTC(2026, 5, 1) // Monday
+
+    for (const nowMs of [dayA, dayB]) {
+      const messages = buildChitchatReplyMessages('hello', { intent: 'chitchat', nowMs })
+      const system = messages[0]!.content
+      const policyIdx = system.indexOf('Reply by intent')
+      const todayIdx = system.indexOf('Today is')
+      const intentIdx = system.indexOf('Current intent for this reply:')
+      expect(policyIdx).toBeGreaterThanOrEqual(0)
+      expect(todayIdx).toBeGreaterThan(policyIdx)
+      expect(intentIdx).toBeGreaterThan(todayIdx)
+      expect(system).toMatch(
+        /Today is (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), \d{4}-\d{2}-\d{2}\./
+      )
+    }
+  })
+
+  it('无 nowMs：无 Today is，且策略段在 intent 之前', () => {
+    const messages = buildChitchatReplyMessages('hello', { intent: 'question' })
+    const system = messages[0]!.content
+    expect(system).not.toContain('Today is')
+    const policyIdx = system.indexOf('Reply by intent')
+    const intentIdx = system.indexOf('Current intent for this reply:')
+    expect(policyIdx).toBeGreaterThanOrEqual(0)
+    expect(intentIdx).toBeGreaterThan(policyIdx)
+  })
+
+  it('有 previousReply：intent 下标小于 Previous reply', () => {
+    const messages = buildChitchatReplyMessages('hello', {
+      intent: 'chitchat',
+      previousReply: 'Hi — looking for something saved?'
+    })
+    const system = messages[0]!.content
+    const intentIdx = system.indexOf('Current intent for this reply:')
+    const previousIdx = system.indexOf('Previous reply')
+    expect(intentIdx).toBeGreaterThanOrEqual(0)
+    expect(previousIdx).toBeGreaterThan(intentIdx)
+  })
+})

@@ -67,6 +67,8 @@ interface CompatChatResponse {
     prompt_tokens?: number
     completion_tokens?: number
     total_tokens?: number
+    prompt_cache_hit_tokens?: number
+    prompt_cache_miss_tokens?: number
   }
   error?: CompatUpstreamErrorBody | CompatUpstreamErrorBody[]
   /** AI Gateway 自身校验错误时可能出现 */
@@ -410,6 +412,14 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
       ...(usage?.prompt_tokens !== undefined ? { promptTokens: usage.prompt_tokens } : {}),
       ...(usage?.completion_tokens !== undefined
         ? { completionTokens: usage.completion_tokens }
+        : {}),
+      ...(typeof usage?.prompt_cache_hit_tokens === 'number' &&
+      Number.isFinite(usage.prompt_cache_hit_tokens)
+        ? { promptCacheHitTokens: usage.prompt_cache_hit_tokens }
+        : {}),
+      ...(typeof usage?.prompt_cache_miss_tokens === 'number' &&
+      Number.isFinite(usage.prompt_cache_miss_tokens)
+        ? { promptCacheMissTokens: usage.prompt_cache_miss_tokens }
         : {})
     }
   }

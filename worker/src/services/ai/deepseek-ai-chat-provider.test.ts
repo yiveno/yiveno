@@ -14,10 +14,20 @@ function createEnv(overrides: Record<string, unknown> = {}): Env {
   } as unknown as Env
 }
 
-function okResponse(text: string): Response {
+function okResponse(
+  text: string,
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    total_tokens?: number
+    prompt_cache_hit_tokens?: number
+    prompt_cache_miss_tokens?: number
+  }
+): Response {
   return new Response(
     JSON.stringify({
-      choices: [{ message: { content: text }, finish_reason: 'stop' }]
+      choices: [{ message: { content: text }, finish_reason: 'stop' }],
+      ...(usage ? { usage } : {})
     }),
     { status: 200, headers: { 'content-type': 'application/json' } }
   )
@@ -349,6 +359,55 @@ describe('deepseekAiChatProvider · 401 回退日志与原因区分（S6）', ()
         expect(e.status).toBe(503)
         expect(JSON.stringify(e.details)).toContain('direct')
       }
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+})
+
+describe('deepseekAiChatProvider · prompt cache usage 透传', () => {
+  test('usage 含缓存字段 → 结果透传且既有 token 字段不变', async () => {
+    const fetchMock = mock(async () =>
+      okResponse('cache-ok', {
+        prompt_tokens: 100,
+        completion_tokens: 20,
+        total_tokens: 120,
+        prompt_cache_hit_tokens: 80,
+        prompt_cache_miss_tokens: 20
+      })
+    )
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    try {
+      const result = await deepseekAiChatProvider.complete(createEnv(), { prompt: 'hello' })
+      expect(result.text).toBe('cache-ok')
+      expect(result.promptTokens).toBe(100)
+      expect(result.completionTokens).toBe(20)
+      expect(result.tokensUsed).toBe(120)
+      expect(result.promptCacheHitTokens).toBe(80)
+      expect(result.promptCacheMissTokens).toBe(20)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  test('usage 无缓存字段 → 两字段为 undefined（不是 0）', async () => {
+    const fetchMock = mock(async () =>
+      okResponse('no-cache', {
+        prompt_tokens: 10,
+        completion_tokens: 5,
+        total_tokens: 15
+      })
+    )
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    try {
+      const result = await deepseekAiChatProvider.complete(createEnv(), { prompt: 'hello' })
+      expect(result.promptTokens).toBe(10)
+      expect(result.completionTokens).toBe(5)
+      expect(result.tokensUsed).toBe(15)
+      expect(result.promptCacheHitTokens).toBeUndefined()
+      expect(result.promptCacheMissTokens).toBeUndefined()
     } finally {
       globalThis.fetch = originalFetch
     }
