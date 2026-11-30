@@ -57,11 +57,14 @@ import { t } from '@/infrastructure/i18n/t'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 
-/** Settings「重新导入」：跑 ensure（ingest 已开时 bulk / completed 时 finalize）。 */
+/**
+ * Settings「重新导入」：跑 ensure（ingest 已开时 bulk；
+ * completed 且库存 0 时重跑 bulk；其余 completed 时 finalize）。
+ */
 export async function handleEnsureChromeBookmarksImported(): Promise<EnsureChromeBookmarksImportedResponse> {
   const startedAt = flowStart('Import', '重新导入 Chrome 书签')
   try {
-    const state = await ensureChromeBookmarksImported()
+    const state = await ensureChromeBookmarksImported({ rerunWhenInventoryEmpty: true })
     flowOk('Import', '重新导入 Chrome 书签', startedAt, {
       status: state.status,
       importedCount: state.importedCount,

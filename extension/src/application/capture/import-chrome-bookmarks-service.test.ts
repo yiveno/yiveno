@@ -11,11 +11,13 @@ import {
 import * as bulkImport from '@/application/capture/chrome-bookmark-bulk-import'
 import { resetPendingChromeBookmarkSyncForTests } from '@/application/capture/chrome-bookmark-sync-service'
 import * as alignmentCache from '@/application/memory/bookmark-sync-alignment-cache'
+import { memoryItemService } from '@/application/memory/memory-item-service'
 import { CHROME_BOOKMARK_IMPORT_STORAGE_KEY } from '@/core/memory/chrome-bookmark-import-state'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
+import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 
 type StorageMap = Record<string, unknown>
 
@@ -456,6 +458,142 @@ describe('import-chrome-bookmarks-service', () => {
       expect(bulkSpy).toHaveBeenCalledTimes(1)
       expect((await bulkImport.readChromeBookmarkImportState())?.status).toBe('completed')
     } finally {
+      bulkSpy.mockRestore()
+    }
+  })
+
+  it('completed 且库存 0 + 显式标记 → 重跑 bulk 并回填', async () => {
+    await ensureChromeBookmarksImported()
+    const existing = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+    expect(existing).toHaveLength(1)
+    await memoryItemRepository.hardDeleteMany(existing.map(item => item.id))
+    expect(await memoryItemService.countActive('bookmark')).toBe(0)
+
+    const bulkSpy = vi.spyOn(bulkImport, 'bulkPutChromeBookmarkLeaves')
+    try {
+      const state = await ensureChromeBookmarksImported({ rerunWhenInventoryEmpty: true })
+      expect(state.status).toBe('completed')
+      expect(bulkSpy).toHaveBeenCalled()
+      expect(await memoryItemRepository.listByOwner({ type: 'bookmark' })).toHaveLength(1)
+      expect((await bulkImport.readChromeBookmarkImportState())?.status).toBe('completed')
+    } finally {
+      bulkSpy.mockRestore()
+    }
+  })
+
+  it('completed 且库存 >0 + 显式标记 → 不调 bulk（finalize）', async () => {
+    await ensureChromeBookmarksImported()
+    expect(await memoryItemService.countActive('bookmark')).toBeGreaterThan(0)
+
+    const bulkSpy = vi.spyOn(bulkImport, 'bulkPutChromeBookmarkLeaves')
+    try {
+      const state = await ensureChromeBookmarksImported({ rerunWhenInventoryEmpty: true })
+      expect(state.status).toBe('completed')
+      expect(bulkSpy).not.toHaveBeenCalled()
+    } finally {
+      bulkSpy.mockRestore()
+    }
+  })
+
+  it('completed 且库存 0 无标记 → 不调 bulk（补洞语义）', async () => {
+    await ensureChromeBookmarksImported()
+    const existing = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+    await memoryItemRepository.hardDeleteMany(existing.map(item => item.id))
+    expect(await memoryItemService.countActive('bookmark')).toBe(0)
+
+    const bulkSpy = vi.spyOn(bulkImport, 'bulkPutChromeBookmarkLeaves')
+    try {
+      const state = await ensureChromeBookmarksImported()
+      expect(state.status).toBe('completed')
+      expect(bulkSpy).not.toHaveBeenCalled()
+      expect(await memoryItemRepository.listByOwner({ type: 'bookmark' })).toHaveLength(0)
+    } finally {
+      bulkSpy.mockRestore()
+    }
+  })
+
+  it('completed 库存 0 + 墓碑：显式重跑不复活墓碑书签，其余回填', async () => {
+    vi.stubGlobal(
+      'chrome',
+      createChromeMock({
+        [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
+        [USER_SETTINGS_STORAGE_KEY]: {
+          ...DEFAULT_USER_SETTINGS,
+          chromeBookmarkIngestEnabled: true
+        }
+      })
+    )
+    ;(chrome.bookmarks.getTree as ReturnType<typeof vi.fn>).mockResolvedValue([
+      {
+        id: '0',
+        title: '',
+        children: [
+          {
+            id: '1',
+            title: 'Bookmarks bar',
+            children: [
+              {
+                id: '10',
+                title: 'Keep me',
+                url: 'https://example.com/keep',
+                parentId: '1',
+                dateAdded: Date.parse('2026-01-01T00:00:00.000Z')
+              },
+              {
+                id: '12',
+                title: 'Tombstone me',
+                url: 'https://example.com/tomb',
+                parentId: '1',
+                dateAdded: Date.parse('2026-01-02T00:00:00.000Z')
+              }
+            ]
+          }
+        ]
+      }
+    ])
+
+    await ensureChromeBookmarksImported()
+    const before = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+    expect(before).toHaveLength(2)
+
+    await addChromeBookmarkDeleteTombstone('12')
+    await memoryItemRepository.hardDeleteMany(before.map(item => item.id))
+    expect(await memoryItemService.countActive('bookmark')).toBe(0)
+
+    const bulkSpy = vi.spyOn(bulkImport, 'bulkPutChromeBookmarkLeaves')
+    try {
+      const state = await ensureChromeBookmarksImported({ rerunWhenInventoryEmpty: true })
+      expect(state.status).toBe('completed')
+      expect(bulkSpy).toHaveBeenCalled()
+
+      const after = await memoryItemRepository.listByOwner({ type: 'bookmark' })
+      const chromeIds = after
+        .filter(item => item.type === 'bookmark')
+        .map(item => item.payload.chromeBookmarkId)
+        .sort()
+      expect(chromeIds).toEqual(['10'])
+      expect(chromeIds).not.toContain('12')
+    } finally {
+      bulkSpy.mockRestore()
+    }
+  })
+
+  it('计数失败（未知库存）+ 显式标记 → 不调 bulk，返回既有 completed', async () => {
+    await ensureChromeBookmarksImported()
+    const existingState = await bulkImport.readChromeBookmarkImportState()
+    expect(existingState?.status).toBe('completed')
+
+    const countSpy = vi
+      .spyOn(memoryItemService, 'countActive')
+      .mockRejectedValue(new Error('count boom'))
+    const bulkSpy = vi.spyOn(bulkImport, 'bulkPutChromeBookmarkLeaves')
+    try {
+      const state = await ensureChromeBookmarksImported({ rerunWhenInventoryEmpty: true })
+      expect(state.status).toBe('completed')
+      expect(state.importedCount).toBe(existingState?.importedCount)
+      expect(bulkSpy).not.toHaveBeenCalled()
+    } finally {
+      countSpy.mockRestore()
       bulkSpy.mockRestore()
     }
   })

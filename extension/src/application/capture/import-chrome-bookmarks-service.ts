@@ -8,9 +8,21 @@ import {
 } from '@/application/capture/chrome-bookmark-bulk-import'
 import { finalizeChromeBookmarkSyncAfterImport } from '@/application/capture/chrome-bookmark-sync-service'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { memoryItemService } from '@/application/memory/memory-item-service'
 import { readChromeBookmarkLeaves } from '@/infrastructure/browser/chrome-bookmark-reader'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { logger } from '@/infrastructure/logging/logger'
+
+/**
+ * 读取当前 owner 未软删的 bookmark 条数；失败返回 null（库存未知，不误触发重跑）。
+ */
+async function countActiveBookmarkInventoryOrNull(): Promise<number | null> {
+  try {
+    return await memoryItemService.countActive('bookmark')
+  } catch {
+    return null
+  }
+}
 
 function yieldToEventLoop(): Promise<void> {
   return new Promise(resolve => {
@@ -105,9 +117,12 @@ export async function resetChromeBookmarkImportAfterLocalClear(): Promise<void> 
 
 /**
  * 确保 Chrome 书签已导入到 IndexedDB。
- * 首次 bulk putMany；续传 upsert 防重复；完成后跳过。
+ * 首次 bulk putMany；续传 upsert 防重复；完成后跳过（可选：库存确认为 0 时显式重跑）。
  */
-export async function ensureChromeBookmarksImported(): Promise<ChromeBookmarkImportState> {
+export async function ensureChromeBookmarksImported(options?: {
+  /** Settings 显式导入：completed 且库存确认为 0 时清状态后重跑 bulk（缺省 false）。 */
+  rerunWhenInventoryEmpty?: boolean
+}): Promise<ChromeBookmarkImportState> {
   const settings = await getUserSettings()
   if (!settings.chromeBookmarkIngestEnabled) {
     const existing = await readChromeBookmarkImportState()
@@ -126,17 +141,30 @@ export async function ensureChromeBookmarksImported(): Promise<ChromeBookmarkImp
   }
 
   const existing = await readChromeBookmarkImportState()
+  let resumeState = existing
   if (existing?.status === 'completed') {
-    // 已完成后仍 flush + reconcile，堵住 SW 丢事件 / pending 丢失造成的永久缺口
-    await finalizeChromeBookmarkSyncAfterImport()
-    return existing
+    const inventoryCount =
+      options?.rerunWhenInventoryEmpty === true ? await countActiveBookmarkInventoryOrNull() : null
+    // 仅显式标记 + 计数确认为 0 才重跑；>0 / null（未知）/ 无标记 → finalize 后返回
+    if (options?.rerunWhenInventoryEmpty === true && inventoryCount === 0) {
+      logger.info('ChromeBookmarkImport', 'completed 但库存为 0，显式重跑', {
+        previousImportedCount: existing.importedCount,
+        previousTotalCount: existing.totalCount ?? null
+      })
+      await clearChromeBookmarkImportState()
+      resumeState = null
+    } else {
+      // 已完成后仍 flush + reconcile，堵住 SW 丢事件 / pending 丢失造成的永久缺口
+      await finalizeChromeBookmarkSyncAfterImport()
+      return existing
+    }
   }
 
   if (importInFlight) {
     return importInFlight
   }
 
-  importInFlight = runChromeBookmarkImport(existing).finally(() => {
+  importInFlight = runChromeBookmarkImport(resumeState).finally(() => {
     importInFlight = null
   })
 

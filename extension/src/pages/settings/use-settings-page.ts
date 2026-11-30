@@ -522,14 +522,13 @@ export function useSettingsPage() {
     return tChromeBookmarkImportError(view.errorCode ?? 'BOOKMARK_IMPORT_FAILED')
   })
 
-  /** 重新导入完成提示（带条数）；未完成时为空。 */
+  /** 重新导入完成提示（带条数）；优先真实库存，缺省回退 import state。 */
   const reimportChromeBookmarksDoneText = computed(() => {
     if (!reimportChromeBookmarksDone.value || chromeBookmarkImportState.value == null) {
       return ''
     }
-    return t('settings_reimport_chrome_bookmarks_done_count', [
-      String(chromeBookmarkImportState.value.importedCount)
-    ])
+    const count = bookmarkInventoryCount.value ?? chromeBookmarkImportState.value.importedCount
+    return t('settings_reimport_chrome_bookmarks_done_count', [String(count)])
   })
 
   /** 仅在 capture 且导入进行中时轮询（1500ms）。 */
