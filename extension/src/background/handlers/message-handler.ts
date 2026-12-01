@@ -16,11 +16,9 @@ import {
   handleAckPrivacyNotice,
   handleClearLocalMemory,
   handleClearLocalRecallAdaptation,
-  handleClearOrphanOwners,
   handleDeleteCloudMemory,
   handleDeleteAccount,
   handleExportLocalMemory,
-  handleExportOrphanOwners,
   handleGetAuthState,
   handleGetLoginMigrationStatus,
   handleProbeWebsiteSignedIn,
@@ -190,10 +188,6 @@ async function dispatchBackgroundMessage(
       return handleSyncReplaceWithLocal()
     case 'SYNC_REPLACE_WITH_REMOTE':
       return handleSyncReplaceWithRemote()
-    case 'EXPORT_ORPHAN_OWNERS':
-      return handleExportOrphanOwners()
-    case 'CLEAR_ORPHAN_OWNERS':
-      return handleClearOrphanOwners()
     case 'ACK_PRIVACY_NOTICE':
       return handleAckPrivacyNotice()
     case 'DELETE_CLOUD_MEMORY':

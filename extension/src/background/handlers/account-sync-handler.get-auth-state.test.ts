@@ -122,6 +122,10 @@ vi.mock('@/infrastructure/storage/sign-out-remap-notice-storage', () => ({
   writeSignOutRemapNotice: writeSignOutRemapNoticeMock
 }))
 
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  recordResidualProvenance: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
   clearSubscriptionSnapshot: clearSubscriptionSnapshotMock,
   getSubscriptionSnapshot: vi.fn(),

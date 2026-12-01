@@ -22,7 +22,6 @@ import {
   authSignOut,
   clearLocalMemory,
   clearLocalRecallAdaptation,
-  clearOrphanOwners,
   deleteAccount,
   deleteCloudMemory,
   clearBehaviorHistoryMessage,
@@ -30,7 +29,6 @@ import {
   exportLocalMemory,
   fetchBehaviorHistoryImportStatus,
   importBehaviorHistoryMessage,
-  exportOrphanOwners,
   fetchAuthState,
   fetchChromeBookmarkImportStatus,
   fetchExtensionCommands,
@@ -212,9 +210,6 @@ export function useSettingsPage() {
   const syncAccountOwnerCount = ref(0)
   const syncLocalProfileOwnerCount = ref(0)
   const syncRemoteCount = ref(0)
-  const orphanBucketCount = ref(0)
-  const orphanActiveCount = ref(0)
-  const orphanWorking = ref(false)
   const savingSync = ref(false)
   const runningIncrementalSync = ref(false)
   const syncLastPulledAt = ref<string | null>(null)
@@ -266,7 +261,6 @@ export function useSettingsPage() {
     | 'clear_local'
     | 'clear_recall_adaptation'
     | 'delete_cloud'
-    | 'clear_orphans'
     | 'privacy_sync'
     | 'delete_third_party'
     | 'delete_dual_thread_contributed'
@@ -285,7 +279,6 @@ export function useSettingsPage() {
 
   const {
     dismissDeleteAfterExport,
-    dismissLoginMigration,
     loginMigrationAction,
     loginMigrationBookmarkCount,
     loginMigrationDeleteAfterExportOpen,
@@ -293,6 +286,7 @@ export function useSettingsPage() {
     loginMigrationExcerptCount,
     loginMigrationLoading,
     loginMigrationOpen,
+    loginMigrationRecommendedAction,
     refreshLoginMigrationGate,
     runLoginMigrationDelete,
     runLoginMigrationExport,
@@ -303,8 +297,6 @@ export function useSettingsPage() {
   const signOutLocalCount = computed(
     () => syncAccountOwnerCount.value + syncLocalProfileOwnerCount.value
   )
-
-  const hasOrphanOwners = computed(() => orphanBucketCount.value > 0)
 
   /** Pro 且同步曾开启：主按钮先 flush 再留库 */
   const showSignOutFlushAction = computed(
@@ -1320,8 +1312,6 @@ export function useSettingsPage() {
     syncAccountOwnerCount.value = response.accountOwnerCount
     syncLocalProfileOwnerCount.value = response.localProfileOwnerCount
     syncRemoteCount.value = response.remoteCount
-    orphanBucketCount.value = response.orphanBucketCount
-    orphanActiveCount.value = response.orphanActiveCount
     syncLastPulledAt.value = response.lastPulledAt ?? null
     privacyNoticeAcked.value = response.privacyNoticeAcked
   }
@@ -1345,7 +1335,6 @@ export function useSettingsPage() {
       syncEnabled.value = response.syncPrefs.enabled
       await refreshWebsiteAuthMismatch()
 
-      // 未登录也要盘点孤儿桶（换号退出后残留仍可见）
       await refreshSyncStatus()
       await loadSubscriptionStatus()
       if (response.signedIn) {
@@ -1372,22 +1361,6 @@ export function useSettingsPage() {
     } catch {
       showToastError(t('settings_error_subscription_status'))
     }
-  }
-
-  /** 下载孤儿桶 JSON 备份。 */
-  function downloadOrphanExportJson(items: unknown[]): void {
-    const blob = new Blob(
-      [JSON.stringify({ exportedAt: new Date().toISOString(), items }, null, 2)],
-      {
-        type: 'application/json'
-      }
-    )
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `yiveno-orphan-owners-${new Date().toISOString().slice(0, 10)}.json`
-    anchor.click()
-    URL.revokeObjectURL(url)
   }
 
   /** 下载当前 owner 本机记忆 JSON（含 L3；formatVersion 仅文件信封，不进 SW 响应）。 */
@@ -1420,55 +1393,6 @@ export function useSettingsPage() {
     anchor.download = `yiveno-memory-export-${new Date().toISOString().slice(0, 10)}.json`
     anchor.click()
     URL.revokeObjectURL(url)
-  }
-
-  async function handleExportOrphans() {
-    orphanWorking.value = true
-    try {
-      const response = await exportOrphanOwners()
-      if (!response.ok) {
-        showToastError(tAccountSyncError(response.errorCode))
-        return
-      }
-      downloadOrphanExportJson(response.items)
-      showToastSuccess(t('settings_orphan_exported', [String(response.items.length)]))
-    } catch {
-      showToastError(t('settings_error_orphan_export'))
-    } finally {
-      orphanWorking.value = false
-    }
-  }
-
-  async function handleClearOrphans() {
-    if (orphanWorking.value || signingOut.value || savingSync.value) {
-      return
-    }
-    confirmDialogError.value = ''
-    confirmDialogAction.value = 'clear_orphans'
-  }
-
-  async function executeClearOrphans(): Promise<boolean> {
-    orphanWorking.value = true
-    try {
-      const response = await clearOrphanOwners()
-      if (!response.ok) {
-        confirmDialogError.value = tAccountSyncError(response.errorCode)
-        return false
-      }
-      showToastSuccess(
-        t('settings_orphan_cleared', [
-          String(response.clearedBuckets),
-          String(response.clearedItems)
-        ])
-      )
-      await refreshSyncStatus()
-      return true
-    } catch {
-      confirmDialogError.value = t('settings_error_orphan_clear')
-      return false
-    } finally {
-      orphanWorking.value = false
-    }
   }
 
   /** 从其它标签（如官网登录）返回时刷新同步相关登录态。 */
@@ -1612,8 +1536,6 @@ export function useSettingsPage() {
         return t('settings_data_clear_recall_adaptation')
       case 'delete_cloud':
         return t('settings_privacy_delete_cloud')
-      case 'clear_orphans':
-        return t('settings_orphan_clear')
       case 'privacy_sync':
         return t('settings_sync_toggle')
       case 'delete_third_party':
@@ -1637,11 +1559,6 @@ export function useSettingsPage() {
         return t('settings_data_clear_recall_adaptation_confirm')
       case 'delete_cloud':
         return t('settings_privacy_delete_cloud_confirm')
-      case 'clear_orphans':
-        return t('settings_orphan_clear_confirm', [
-          String(orphanBucketCount.value),
-          String(orphanActiveCount.value)
-        ])
       case 'privacy_sync':
         return t('settings_privacy_sync_confirm')
       case 'delete_third_party': {
@@ -1667,7 +1584,6 @@ export function useSettingsPage() {
     return action === 'clear_local' ||
       action === 'clear_recall_adaptation' ||
       action === 'delete_cloud' ||
-      action === 'clear_orphans' ||
       action === 'delete_third_party' ||
       action === 'delete_dual_thread_contributed' ||
       action === 'clear_behavior'
@@ -1681,8 +1597,6 @@ export function useSettingsPage() {
       case 'clear_recall_adaptation':
       case 'delete_cloud':
         return dataWorking.value
-      case 'clear_orphans':
-        return orphanWorking.value
       case 'privacy_sync':
         return savingSync.value
       case 'delete_third_party':
@@ -1764,9 +1678,6 @@ export function useSettingsPage() {
         break
       case 'delete_cloud':
         ok = await executeDeleteCloudMemory()
-        break
-      case 'clear_orphans':
-        ok = await executeClearOrphans()
         break
       case 'privacy_sync':
         ok = await executePrivacySyncEnable()
@@ -2331,10 +2242,8 @@ export function useSettingsPage() {
     dataWorking,
     deleteAccountDialogOpen,
     downloadLocalMemoryExportJson,
-    downloadOrphanExportJson,
     executeClearLocalMemory,
     executeClearLocalRecallAdaptation,
-    executeClearOrphans,
     executeDeleteCloudMemory,
     executePrivacySyncEnable,
     exportWorking,
@@ -2349,13 +2258,11 @@ export function useSettingsPage() {
     handleClearBehaviorHistory,
     handleClearLocalMemory,
     handleClearLocalRecallAdaptation,
-    handleClearOrphans,
     handleDeleteThirdPartyCorpus,
     handleRecallOutcomePairSoftAdjustToggle,
     handleDeleteCloudMemory,
     handleDocumentVisibilityChange,
     handleExportLocalMemory,
-    handleExportOrphans,
     handleMcpReadOnlyToggle,
     handleDualThreadLocalLearningToggle,
     handleDualThreadContributeToggle,
@@ -2374,7 +2281,6 @@ export function useSettingsPage() {
     handleSyncToggle,
     handleUiLocalePreferenceChange,
     hasCompletedInitialSectionSync,
-    hasOrphanOwners,
     bindOtpModalOpen,
     openBindOtpModal,
     closeBindOtpModal,
@@ -2410,9 +2316,6 @@ export function useSettingsPage() {
     openShortcutsError,
     openSignOutDialog,
     openingShortcuts,
-    orphanActiveCount,
-    orphanBucketCount,
-    orphanWorking,
     pendingSyncEnable,
     pendingThirdPartyDeleteSource,
     pocketFileInputRef,
@@ -2461,7 +2364,6 @@ export function useSettingsPage() {
     settingsSectionTabsId,
     settingsState,
     dismissDeleteAfterExport,
-    dismissLoginMigration,
     loginMigrationAction,
     loginMigrationBookmarkCount,
     loginMigrationDeleteAfterExportOpen,
@@ -2469,6 +2371,7 @@ export function useSettingsPage() {
     loginMigrationExcerptCount,
     loginMigrationLoading,
     loginMigrationOpen,
+    loginMigrationRecommendedAction,
     runLoginMigrationDelete,
     runLoginMigrationExport,
     runLoginMigrationImport,

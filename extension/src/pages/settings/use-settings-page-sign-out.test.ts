@@ -22,7 +22,6 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   authSignOut: (...args: unknown[]) => authSignOutMock(...args),
   clearLocalMemory: vi.fn(),
   clearLocalRecallAdaptation: vi.fn(),
-  clearOrphanOwners: vi.fn(),
   deleteAccount: vi.fn(),
   deleteCloudMemory: vi.fn(),
   clearBehaviorHistoryMessage: vi.fn(),
@@ -31,7 +30,6 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   fetchBehaviorHistoryImportStatus: (...args: unknown[]) =>
     fetchBehaviorHistoryImportStatusMock(...args),
   importBehaviorHistoryMessage: vi.fn(),
-  exportOrphanOwners: vi.fn(),
   fetchAuthState: (...args: unknown[]) => fetchAuthStateMock(...args),
   fetchChromeBookmarkImportStatus: (...args: unknown[]) =>
     fetchChromeBookmarkImportStatusMock(...args),
@@ -146,8 +144,6 @@ describe('openSignOutDialog 重入守卫', () => {
       accountOwnerCount: 2,
       localProfileOwnerCount: 0,
       remoteCount: 0,
-      orphanBucketCount: 0,
-      orphanActiveCount: 0,
       lastPulledAt: null,
       privacyNoticeAcked: true
     })
@@ -159,7 +155,8 @@ describe('openSignOutDialog 重入守卫', () => {
       ok: true,
       pending: false,
       excerptCount: 0,
-      localBookmarkCount: 0
+      bookmarkCount: 0,
+      recommendedAction: 'import'
     })
     fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
   })
@@ -219,8 +216,6 @@ describe('clear_local 二次确认', () => {
       accountOwnerCount: 2,
       localProfileOwnerCount: 0,
       remoteCount: 0,
-      orphanBucketCount: 0,
-      orphanActiveCount: 0,
       lastPulledAt: null,
       privacyNoticeAcked: true
     })
@@ -232,7 +227,8 @@ describe('clear_local 二次确认', () => {
       ok: true,
       pending: false,
       excerptCount: 0,
-      localBookmarkCount: 0
+      bookmarkCount: 0,
+      recommendedAction: 'import'
     })
     fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
     authSignOutMock.mockResolvedValue({ ok: true })

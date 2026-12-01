@@ -9,11 +9,9 @@ import type {
   AuthSignOutResponse,
   ClearLocalMemoryResponse,
   ClearLocalRecallAdaptationResponse,
-  ClearOrphanOwnersResponse,
   DeleteAccountResponse,
   DeleteCloudMemoryResponse,
   ExportLocalMemoryResponse,
-  ExportOrphanOwnersResponse,
   GetAuthStateResponse,
   GetLoginMigrationStatusResponse,
   LoginMigrationAction,
@@ -728,22 +726,6 @@ export async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySy
   return sendBackgroundMessage<RunIncrementalMemorySyncResponse>({
     scope: 'background',
     type: 'RUN_INCREMENTAL_MEMORY_SYNC'
-  })
-}
-
-/** 导出本机换号残留（孤儿 owner）桶。 */
-export async function exportOrphanOwners(): Promise<ExportOrphanOwnersResponse> {
-  return sendBackgroundMessage<ExportOrphanOwnersResponse>({
-    scope: 'background',
-    type: 'EXPORT_ORPHAN_OWNERS'
-  })
-}
-
-/** 清除本机换号残留（孤儿 owner）桶。 */
-export async function clearOrphanOwners(): Promise<ClearOrphanOwnersResponse> {
-  return sendBackgroundMessage<ClearOrphanOwnersResponse>({
-    scope: 'background',
-    type: 'CLEAR_ORPHAN_OWNERS'
   })
 }
 

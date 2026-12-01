@@ -68,11 +68,9 @@ const {
   trialLlmRemaining,
   handleClearLocalMemory,
   handleClearLocalRecallAdaptation,
-  handleClearOrphans,
   handleRecallOutcomePairSoftAdjustToggle,
   handleDeleteCloudMemory,
   handleExportLocalMemory,
-  handleExportOrphans,
   handleMcpReadOnlyToggle,
   handleDualThreadLocalLearningToggle,
   handleDualThreadContributeToggle,
@@ -89,7 +87,6 @@ const {
   handleVoiceRecallOpenToggle,
   handleSyncToggle,
   handleUiLocalePreferenceChange,
-  hasOrphanOwners,
   hostedQuotaError,
   hostedQuotaLoading,
   hostedQuotaText,
@@ -111,9 +108,6 @@ const {
   openSignOutDialog,
   openingSignOut,
   openingShortcuts,
-  orphanActiveCount,
-  orphanBucketCount,
-  orphanWorking,
   faqUrl,
   pricingUrl,
   privacyPolicyUrl,
@@ -620,7 +614,7 @@ const {
             type="button"
             :busy="runningIncrementalSync"
             :busy-label="t('settings_sync_now_working')"
-            :disabled="savingSync || signingOut || orphanWorking"
+            :disabled="savingSync || signingOut"
             :title="t('settings_sync_now')"
             variant="outlined"
             @click="handleRunIncrementalSync"
@@ -634,37 +628,6 @@ const {
           />
         </div>
 
-        <div v-if="hasOrphanOwners" class="settings-orphan">
-          <p class="settings-orphan-title">{{ t('settings_orphan_title') }}</p>
-          <p class="settings-section-copy settings-orphan-copy">
-            {{ t('settings_orphan_copy', [String(orphanBucketCount), String(orphanActiveCount)]) }}
-          </p>
-          <div class="settings-actions">
-            <AppButton
-              type="button"
-              :busy="orphanWorking"
-              :busy-label="t('settings_orphan_working')"
-              :disabled="signingOut || savingSync"
-              :title="t('settings_orphan_export')"
-              variant="outlined"
-              @click="handleExportOrphans"
-            >
-              {{ t('settings_orphan_export') }}
-            </AppButton>
-            <AppButton
-              type="button"
-              :busy="orphanWorking"
-              :busy-label="t('settings_orphan_working')"
-              :disabled="signingOut || savingSync"
-              :title="t('settings_orphan_clear')"
-              variant="outlined"
-              @click="handleClearOrphans"
-            >
-              {{ t('settings_orphan_clear') }}
-            </AppButton>
-          </div>
-        </div>
-
         <div v-if="signedIn && !isAnonymous" class="settings-actions">
           <AppButton
             type="button"
@@ -672,7 +635,7 @@ const {
             :busy-label="
               openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
             "
-            :disabled="savingSync || orphanWorking"
+            :disabled="savingSync"
             :title="t('settings_account_sign_out')"
             variant="outlined"
             @click="openSignOutDialog"

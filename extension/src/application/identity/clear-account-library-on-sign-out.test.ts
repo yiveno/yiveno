@@ -18,6 +18,10 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getOrCreateLocalProfile: getOrCreateLocalProfileMock
 }))
 
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  writeSignOutRemapMarker: vi.fn()
+}))
+
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     remapOwnerId: remapOwnerIdMock,

@@ -246,8 +246,7 @@
   clip-path: inset(50%);
 }
 
-.settings-toggle,
-.settings-orphan {
+.settings-toggle {
   padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -544,17 +543,6 @@
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
-}
-
-.settings-orphan-title {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-}
-
-.settings-orphan-copy {
-  margin: var(--space-2xs) 0 var(--space-sm);
 }
 
 .settings-sync-counts {

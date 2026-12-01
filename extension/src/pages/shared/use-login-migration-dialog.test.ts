@@ -127,4 +127,23 @@ describe('useLoginMigrationDialog action 置位', () => {
 
     expect(harness.api.loginMigrationAction.value).toBeNull()
   })
+
+  it('pending 恒 open，recommendedAction 透传', async () => {
+    fetchLoginMigrationStatusMock.mockResolvedValue({
+      ok: true,
+      pending: true,
+      excerptCount: 2,
+      bookmarkCount: 1,
+      sourceOwnerIds: ['local'],
+      recommendedAction: 'export'
+    })
+    harness = mountDialog()
+
+    await harness.api.refreshLoginMigrationGate()
+
+    expect(harness.api.loginMigrationOpen.value).toBe(true)
+    expect(harness.api.loginMigrationExcerptCount.value).toBe(2)
+    expect(harness.api.loginMigrationBookmarkCount.value).toBe(1)
+    expect(harness.api.loginMigrationRecommendedAction.value).toBe('export')
+  })
 })

@@ -1,6 +1,6 @@
 /**
- * 登录迁移门闸 UI（ADR-018）：Import / Export / Delete。
- * Settings 与 Side Panel 共用。
+ * 登录残留一次决策 UI（ADR-018）：Import / Export / Delete。
+ * Settings 与 Side Panel 共用；无「稍后再说」。
  */
 
 import { ref } from 'vue'
@@ -11,6 +11,7 @@ import {
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
 
 /** 当前进行中的迁移动作（供分按钮 busy） */
 export type LoginMigrationAction = 'import' | 'export' | 'delete'
@@ -24,28 +25,24 @@ export function useLoginMigrationDialog() {
   const loginMigrationError = ref('')
   const loginMigrationExcerptCount = ref(0)
   const loginMigrationBookmarkCount = ref(0)
+  const loginMigrationRecommendedAction = ref<LoginMigrationRecommendedAction>('import')
   /** Export 后提示是否删除未导入副本 */
   const loginMigrationDeleteAfterExportOpen = ref(false)
-  /**
-   * 本页内存态：用户点「稍后再说」/ Esc 后本会话不再弹。
-   * composable 随页面挂载重建 → Side Panel 与设置页各有一份，进设置会再提醒。
-   */
-  const loginMigrationDismissed = ref(false)
 
   function downloadMigrationExportJson(items: unknown[]): void {
     const blob = new Blob(
-      [JSON.stringify({ kind: 'yiveno-login-migration-excerpts', items }, null, 2)],
+      [JSON.stringify({ exportedAt: new Date().toISOString(), items }, null, 2)],
       { type: 'application/json' }
     )
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `yiveno-login-migration-${new Date().toISOString().slice(0, 10)}.json`
+    anchor.download = `yiveno-residual-backup-${new Date().toISOString().slice(0, 10)}.json`
     anchor.click()
     URL.revokeObjectURL(url)
   }
 
-  /** 已登录时盘点；有未归属摘录则弹窗（本页已 dismiss 则不重开）。 */
+  /** 已登录时盘点；有残留则恒弹窗（不可稍后再说）。 */
   async function refreshLoginMigrationGate(): Promise<void> {
     try {
       const response = await fetchLoginMigrationStatus()
@@ -53,24 +50,17 @@ export function useLoginMigrationDialog() {
         return
       }
       loginMigrationExcerptCount.value = response.excerptCount
-      loginMigrationBookmarkCount.value = response.localBookmarkCount
+      loginMigrationBookmarkCount.value = response.bookmarkCount
+      loginMigrationRecommendedAction.value = response.recommendedAction
       if (response.pending) {
         loginMigrationError.value = ''
-        if (!loginMigrationDismissed.value) {
-          loginMigrationOpen.value = true
-        }
+        loginMigrationOpen.value = true
       } else {
         loginMigrationOpen.value = false
       }
     } catch {
       // 门闸失败不阻断主 UI
     }
-  }
-
-  /** 稍后再说 / Esc：关本次；下次进 Side Panel 或设置页再提醒。 */
-  function dismissLoginMigration(): void {
-    loginMigrationOpen.value = false
-    loginMigrationDismissed.value = true
   }
 
   async function runLoginMigrationImport(): Promise<void> {
@@ -168,7 +158,6 @@ export function useLoginMigrationDialog() {
 
   return {
     dismissDeleteAfterExport,
-    dismissLoginMigration,
     loginMigrationAction,
     loginMigrationBookmarkCount,
     loginMigrationDeleteAfterExportOpen,
@@ -176,6 +165,7 @@ export function useLoginMigrationDialog() {
     loginMigrationExcerptCount,
     loginMigrationLoading,
     loginMigrationOpen,
+    loginMigrationRecommendedAction,
     refreshLoginMigrationGate,
     runLoginMigrationDelete,
     runLoginMigrationExport,

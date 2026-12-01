@@ -2,18 +2,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   setDeviceSessionMock,
+  getDeviceSessionMock,
   clearAuthSessionMock,
   setAccountBindingMock,
-  markAuthValidatedNowMock
+  getAccountBindingMock,
+  markAuthValidatedNowMock,
+  recordResidualProvenanceMock
 } = vi.hoisted(() => ({
   setDeviceSessionMock: vi.fn(),
+  getDeviceSessionMock: vi.fn(),
   clearAuthSessionMock: vi.fn(),
   setAccountBindingMock: vi.fn(),
-  markAuthValidatedNowMock: vi.fn()
+  getAccountBindingMock: vi.fn(),
+  markAuthValidatedNowMock: vi.fn(),
+  recordResidualProvenanceMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
-  setDeviceSession: setDeviceSessionMock
+  setDeviceSession: setDeviceSessionMock,
+  getDeviceSession: getDeviceSessionMock
 }))
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
@@ -21,7 +28,12 @@ vi.mock('@/infrastructure/identity/auth-session-service', () => ({
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
-  setAccountBinding: setAccountBindingMock
+  setAccountBinding: setAccountBindingMock,
+  getAccountBinding: getAccountBindingMock
+}))
+
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  recordResidualProvenance: recordResidualProvenanceMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
@@ -39,13 +51,18 @@ const session = {
   createdAt: '2026-11-22T08:00:00.000Z'
 }
 
+const prevAccountId = '22222222-2222-4222-8222-222222222222'
+
 describe('applyIncomingDeviceSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setDeviceSessionMock.mockResolvedValue(undefined)
+    getDeviceSessionMock.mockResolvedValue(null)
     clearAuthSessionMock.mockResolvedValue(undefined)
     setAccountBindingMock.mockResolvedValue(undefined)
+    getAccountBindingMock.mockResolvedValue(null)
     markAuthValidatedNowMock.mockResolvedValue(undefined)
+    recordResidualProvenanceMock.mockResolvedValue(undefined)
   })
 
   it('换账号：按序 setDevice → clearAuth → setBinding → markValidated', async () => {
@@ -73,6 +90,26 @@ describe('applyIncomingDeviceSession', () => {
       accountId: session.userId,
       boundAt: expect.any(String)
     })
+    expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
+  })
+
+  it('换账号且有旧 binding：写入 provenance', async () => {
+    getAccountBindingMock.mockResolvedValue({
+      accountId: prevAccountId,
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+    getDeviceSessionMock.mockResolvedValue({
+      ...session,
+      userId: prevAccountId,
+      isAnonymous: true
+    })
+
+    await applyIncomingDeviceSession({
+      deviceSession: session,
+      bindAccountId: session.userId
+    })
+
+    expect(recordResidualProvenanceMock).toHaveBeenCalledWith(prevAccountId, 'anonymous')
   })
 
   it('同账号覆盖：不写 binding', async () => {
@@ -81,5 +118,6 @@ describe('applyIncomingDeviceSession', () => {
     expect(clearAuthSessionMock).toHaveBeenCalled()
     expect(setAccountBindingMock).not.toHaveBeenCalled()
     expect(markAuthValidatedNowMock).toHaveBeenCalled()
+    expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
   })
 })

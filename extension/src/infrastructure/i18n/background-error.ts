@@ -43,8 +43,6 @@ const ACCOUNT_SYNC_ERROR_MESSAGE_KEYS: Record<AccountSyncErrorCode, MessageKey> 
   LOCAL_EXPORT_FAILED: 'settings_error_local_export',
   LOCAL_CLEAR_FAILED: 'settings_error_local_clear',
   LOCAL_RECALL_ADAPTATION_CLEAR_FAILED: 'settings_error_local_recall_adaptation_clear',
-  ORPHAN_EXPORT_FAILED: 'settings_error_orphan_export',
-  ORPHAN_CLEAR_FAILED: 'settings_error_orphan_clear',
   LOGIN_MIGRATION_STATUS_FAILED: 'settings_error_login_migration_status',
   LOGIN_MIGRATION_FAILED: 'settings_error_login_migration',
   SUBSCRIPTION_STATUS_FAILED: 'settings_error_subscription_status',

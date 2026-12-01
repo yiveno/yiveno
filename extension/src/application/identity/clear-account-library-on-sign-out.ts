@@ -5,6 +5,7 @@
  */
 
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
+import { writeSignOutRemapMarker } from '@/infrastructure/identity/residual-provenance-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -64,6 +65,7 @@ export async function remapAccountLibraryToLocalProfile(
       if (clearedCount > 0) {
         await memoryItemRepository.replaceOwnerItems(accountId, [])
       }
+      await writeSignOutRemapMarker(accountId)
       flowOk('Identity', '账号桶回迁本地档', startedAt, {
         clearedCount,
         remappedBookmarks,
@@ -84,6 +86,7 @@ export async function remapAccountLibraryToLocalProfile(
     if (before.length > 0) {
       await memoryItemRepository.remapOwnerId(accountId, profile.localProfileId)
     }
+    await writeSignOutRemapMarker(accountId)
     flowOk('Identity', '账号桶回迁本地档', startedAt, {
       clearedCount: 0,
       remappedBookmarks,

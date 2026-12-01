@@ -34,8 +34,6 @@ export const AccountSyncErrorCodeSchema = z.enum([
   'CLOUD_DELETE_FAILED', // 删除云端记忆失败
   'ACCOUNT_DELETE_FAILED', // 删除账号失败
   'LOCAL_EXPORT_FAILED', // 导出本机记忆失败
-  'ORPHAN_EXPORT_FAILED', // 导出孤儿桶失败
-  'ORPHAN_CLEAR_FAILED', // 清除孤儿桶失败
   'LOCAL_CLEAR_FAILED', // 清除本机记忆失败
   'LOCAL_RECALL_ADAPTATION_CLEAR_FAILED', // 清除本机 Recall 适应信号失败
   'LOGIN_MIGRATION_STATUS_FAILED', // 读取登录迁移门闸失败
@@ -161,7 +159,9 @@ export type GetLoginMigrationStatusResponse =
       pending: boolean
       excerptCount: number
       sourceOwnerIds: string[]
-      localBookmarkCount: number
+      bookmarkCount: number
+      /** 推荐动作：全部源 local/anonymous → import；任一 account/unknown → export */
+      recommendedAction: 'import' | 'export'
     }
   | {
       ok: false
@@ -372,10 +372,6 @@ export type GetSyncStatusResponse =
       latestRemoteUpdatedAt: string | null
       /** @deprecated 开同步已改为自动并集；恒为 false，保留字段兼容旧客户端 */
       needsConflictChoice: boolean
-      /** 保留集外的历史账号桶个数 */
-      orphanBucketCount: number
-      /** 孤儿桶未软删条数之和 */
-      orphanActiveCount: number
       /** 上次成功增量 pull 水位 */
       lastPulledAt?: string
       /** 上次成功增量 push 水位 */
@@ -476,42 +472,6 @@ export type SyncReplaceWithRemoteResponse =
   | {
       ok: true
       written: number
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
-/** 导出本机孤儿 owner 桶（换号残留），供设置页下载 JSON。 */
-export type ExportOrphanOwnersMessage = {
-  scope: BackgroundMessageScope
-  type: 'EXPORT_ORPHAN_OWNERS'
-}
-
-export type ExportOrphanOwnersResponse =
-  | {
-      ok: true
-      orphanBucketCount: number
-      items: MemoryItem[]
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
-/** 硬删本机孤儿 owner 桶（不动当前账号与 localProfile）。 */
-export type ClearOrphanOwnersMessage = {
-  scope: BackgroundMessageScope
-  type: 'CLEAR_ORPHAN_OWNERS'
-}
-
-export type ClearOrphanOwnersResponse =
-  | {
-      ok: true
-      clearedBuckets: number
-      clearedItems: number
     }
   | {
       ok: false
@@ -691,8 +651,6 @@ export type AccountSyncBackgroundMessage =
   | RunIncrementalMemorySyncMessage
   | SyncReplaceWithLocalMessage
   | SyncReplaceWithRemoteMessage
-  | ExportOrphanOwnersMessage
-  | ClearOrphanOwnersMessage
   | AckPrivacyNoticeMessage
   | DeleteCloudMemoryMessage
   | DeleteAccountMessage
@@ -720,8 +678,6 @@ export type AccountSyncBackgroundResponse =
   | RunIncrementalMemorySyncResponse
   | SyncReplaceWithLocalResponse
   | SyncReplaceWithRemoteResponse
-  | ExportOrphanOwnersResponse
-  | ClearOrphanOwnersResponse
   | AckPrivacyNoticeResponse
   | DeleteCloudMemoryResponse
   | DeleteAccountResponse

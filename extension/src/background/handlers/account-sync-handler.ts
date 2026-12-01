@@ -3,11 +3,11 @@
  * 登录主路径：打开官网 → external handoff 写入 session（扩展不做 OAuth）。
  */
 
-import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import {
   clearAccountLibraryOnSignOut,
   remapAccountLibraryToLocalProfile
 } from '@/application/identity/clear-account-library-on-sign-out'
+import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
@@ -58,6 +58,7 @@ import {
   setAuthSession
 } from '@/infrastructure/identity/auth-session-service'
 import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
+import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
 import {
   claimByOtpApi,
   requestBindCodeApi,
@@ -459,6 +460,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       if (revalidated.status === 'invalid') {
         if (deviceSession.isAnonymous) {
           // 匿名：不 flush、不清数据、不远程释放；仅清会话 + binding → 孤儿桶
+          await recordResidualProvenance(binding.accountId, 'anonymous')
           await clearDeviceSession()
           await clearAccountBinding()
           await clearSubscriptionSnapshot()
@@ -954,11 +956,10 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
 export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
   const startedAt = flowStart('MemorySync', 'GET_SYNC_STATUS')
   try {
-    const [binding, syncPrefs, profile, orphans, privacyPrefs] = await Promise.all([
+    const [binding, syncPrefs, profile, privacyPrefs] = await Promise.all([
       getAccountBinding(),
       getSyncPrefs(),
       getOrCreateLocalProfile(),
-      summarizeOrphanOwnerBuckets(),
       getPrivacyPrefs()
     ])
     const privacyNoticeAcked = hasAckedCurrentPrivacyNotice(privacyPrefs)
@@ -979,8 +980,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: false,
-        localCount,
-        orphanBucketCount: orphans.orphanBucketCount
+        localCount
       })
       return {
         ok: true,
@@ -992,8 +992,6 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         remoteCount: 0,
         latestRemoteUpdatedAt: null,
         needsConflictChoice: false,
-        orphanBucketCount: orphans.orphanBucketCount,
-        orphanActiveCount: orphans.orphanActiveCount,
         privacyNoticeAcked,
         ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
         ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
@@ -1013,7 +1011,6 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       localCount,
       remoteCount: remote.remoteCount,
       needsConflictChoice,
-      orphanBucketCount: orphans.orphanBucketCount,
       privacyNoticeAcked
     })
 
@@ -1027,8 +1024,6 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       remoteCount: remote.remoteCount,
       latestRemoteUpdatedAt: remote.latestUpdatedAt,
       needsConflictChoice,
-      orphanBucketCount: orphans.orphanBucketCount,
-      orphanActiveCount: orphans.orphanActiveCount,
       privacyNoticeAcked,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
@@ -1202,7 +1197,7 @@ export async function handleSyncMergeLocalAndRemote(): Promise<
     }
 
     const remoteStatus = await fetchRemoteSyncStatus(token.accessToken)
-    await memoryItemRepository.remapOwnerId(profile.localProfileId, binding.accountId)
+    await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
     const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -1306,7 +1301,7 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
       }
     }
 
-    await memoryItemRepository.remapOwnerId(profile.localProfileId, binding.accountId)
+    await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
     const localBefore = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -1415,7 +1410,7 @@ export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocal
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
 
-    await memoryItemRepository.remapOwnerId(profile.localProfileId, binding.accountId)
+    await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
     const items = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -1476,7 +1471,10 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
 
-    await memoryItemRepository.remapOwnerId(profile.localProfileId, binding.accountId)
+    const localRemap = await remapLocalProfileToAccountIfNoPendingExcerpts(
+      profile.localProfileId,
+      binding.accountId
+    )
     const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
     })
@@ -1515,7 +1513,13 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
     const merged = mergeMemoryItemsByUpdatedAt(localItems, remoteItems, binding.accountId)
 
-    await memoryItemRepository.replaceOwnerItems(profile.localProfileId, [])
+    // 有 pending 摘录时不得静默清空 localProfile 桶
+    if (
+      profile.localProfileId !== binding.accountId &&
+      (localRemap.remapped || localRemap.activeExcerptCount === 0)
+    ) {
+      await memoryItemRepository.replaceOwnerItems(profile.localProfileId, [])
+    }
     const written = await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
     const now = new Date().toISOString()
     // 水位取云端同步面最大 updatedAt；无同步面条目时写墙钟
@@ -1551,8 +1555,6 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
 export {
   handleGetLoginMigrationStatus,
   handleResolveLoginMigration,
-  handleExportOrphanOwners,
-  handleClearOrphanOwners,
   handleAckPrivacyNotice,
   handleDeleteCloudMemory,
   handleDeleteAccount,

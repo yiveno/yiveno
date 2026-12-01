@@ -1,22 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const {
-  getOrCreateLocalProfileMock,
-  getAccountBindingMock,
-  listOwnerBucketSummariesMock,
-  listAllByOwnerIdMock,
-  replaceOwnerItemsMock,
-  resetChromeBookmarkImportAfterLocalClearMock,
-  invalidateBookmarkSyncAlignmentCacheMock
-} = vi.hoisted(() => ({
-  getOrCreateLocalProfileMock: vi.fn(),
-  getAccountBindingMock: vi.fn(),
-  listOwnerBucketSummariesMock: vi.fn(),
-  listAllByOwnerIdMock: vi.fn(),
-  replaceOwnerItemsMock: vi.fn(),
-  resetChromeBookmarkImportAfterLocalClearMock: vi.fn(),
-  invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
-}))
+const { getOrCreateLocalProfileMock, getAccountBindingMock, listOwnerBucketSummariesMock } =
+  vi.hoisted(() => ({
+    getOrCreateLocalProfileMock: vi.fn(),
+    getAccountBindingMock: vi.fn(),
+    listOwnerBucketSummariesMock: vi.fn()
+  }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getOrCreateLocalProfile: getOrCreateLocalProfileMock,
@@ -25,18 +14,8 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
-    listOwnerBucketSummaries: listOwnerBucketSummariesMock,
-    listAllByOwnerId: listAllByOwnerIdMock,
-    replaceOwnerItems: replaceOwnerItemsMock
+    listOwnerBucketSummaries: listOwnerBucketSummariesMock
   }
-}))
-
-vi.mock('@/application/capture/import-chrome-bookmarks-service', () => ({
-  resetChromeBookmarkImportAfterLocalClear: resetChromeBookmarkImportAfterLocalClearMock
-}))
-
-vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
-  invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -45,11 +24,7 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
-import {
-  clearOrphanOwnerBuckets,
-  exportOrphanOwnerBuckets,
-  summarizeOrphanOwnerBuckets
-} from '@/application/identity/orphan-owner-buckets'
+import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 
 const localProfileId = '11111111-1111-4111-8111-111111111111'
 const accountId = '22222222-2222-4222-8222-222222222222'
@@ -95,65 +70,5 @@ describe('orphan-owner-buckets', () => {
     expect(summary.orphanBucketCount).toBe(1)
     expect(summary.orphanOwnerIds).toEqual([accountId])
     expect(summary.orphanActiveCount).toBe(3)
-  })
-
-  it('导出只拉孤儿桶条目', async () => {
-    listOwnerBucketSummariesMock.mockResolvedValue([
-      { ownerId: accountId, activeCount: 1, totalCount: 1 },
-      { ownerId: orphanId, activeCount: 1, totalCount: 1 }
-    ])
-    listAllByOwnerIdMock.mockResolvedValue([{ id: 'o1', ownerId: orphanId }])
-
-    const items = await exportOrphanOwnerBuckets()
-    expect(listAllByOwnerIdMock).toHaveBeenCalledWith(orphanId, { includeDeleted: true })
-    expect(items).toEqual([{ id: 'o1', ownerId: orphanId }])
-  })
-
-  it('清除只删孤儿桶、不动保留集', async () => {
-    listOwnerBucketSummariesMock.mockResolvedValue([
-      { ownerId: accountId, activeCount: 2, totalCount: 2 },
-      { ownerId: orphanId, activeCount: 1, totalCount: 2 }
-    ])
-    listAllByOwnerIdMock.mockResolvedValue([
-      { id: 'a', type: 'text_excerpt' },
-      { id: 'b', type: 'text_excerpt' }
-    ])
-    replaceOwnerItemsMock.mockResolvedValue(0)
-
-    const result = await clearOrphanOwnerBuckets()
-    expect(result).toEqual({ clearedBuckets: 1, clearedItems: 2 })
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith(orphanId, [])
-    expect(replaceOwnerItemsMock).not.toHaveBeenCalledWith(accountId, [])
-    expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
-    expect(resetChromeBookmarkImportAfterLocalClearMock).not.toHaveBeenCalled()
-  })
-
-  it('孤儿桶含书签行 → 清空后重置导入状态并失效对齐缓存', async () => {
-    listOwnerBucketSummariesMock.mockResolvedValue([
-      { ownerId: orphanId, activeCount: 1, totalCount: 1 }
-    ])
-    listAllByOwnerIdMock.mockResolvedValue([{ id: 'bm', type: 'bookmark' }])
-    replaceOwnerItemsMock.mockResolvedValue(0)
-    resetChromeBookmarkImportAfterLocalClearMock.mockResolvedValue(undefined)
-
-    const result = await clearOrphanOwnerBuckets()
-    expect(result.clearedItems).toBe(1)
-    expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
-    expect(resetChromeBookmarkImportAfterLocalClearMock).toHaveBeenCalledOnce()
-  })
-
-  it('孤儿桶仅摘录 → 失效对齐缓存但不重置导入状态', async () => {
-    listOwnerBucketSummariesMock.mockResolvedValue([
-      { ownerId: orphanId, activeCount: 2, totalCount: 2 }
-    ])
-    listAllByOwnerIdMock.mockResolvedValue([
-      { id: 'e1', type: 'text_excerpt' },
-      { id: 'e2', type: 'text_excerpt' }
-    ])
-    replaceOwnerItemsMock.mockResolvedValue(0)
-
-    await clearOrphanOwnerBuckets()
-    expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
-    expect(resetChromeBookmarkImportAfterLocalClearMock).not.toHaveBeenCalled()
   })
 })

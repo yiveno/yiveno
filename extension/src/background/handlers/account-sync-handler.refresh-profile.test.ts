@@ -64,8 +64,6 @@ vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
 }))
 
 vi.mock('@/application/identity/orphan-owner-buckets', () => ({
-  clearOrphanOwnerBuckets: vi.fn(),
-  exportOrphanOwnerBuckets: vi.fn(),
   summarizeOrphanOwnerBuckets: vi.fn()
 }))
 

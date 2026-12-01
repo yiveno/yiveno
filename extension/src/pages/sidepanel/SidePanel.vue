@@ -146,7 +146,6 @@ defineOptions({ name: 'SidePanelPage' })
 
 const {
   dismissDeleteAfterExport,
-  dismissLoginMigration,
   loginMigrationAction,
   loginMigrationBookmarkCount,
   loginMigrationDeleteAfterExportOpen,
@@ -154,6 +153,7 @@ const {
   loginMigrationExcerptCount,
   loginMigrationLoading,
   loginMigrationOpen,
+  loginMigrationRecommendedAction,
   refreshLoginMigrationGate,
   runLoginMigrationDelete,
   runLoginMigrationExport,
@@ -2269,11 +2269,11 @@ onUnmounted(() => {
     :error="loginMigrationError"
     :excerpt-count="loginMigrationExcerptCount"
     :bookmark-count="loginMigrationBookmarkCount"
+    :recommended-action="loginMigrationRecommendedAction"
     :delete-after-export-open="loginMigrationDeleteAfterExportOpen"
     @import="runLoginMigrationImport"
     @export="runLoginMigrationExport"
     @delete="runLoginMigrationDelete"
-    @later="dismissLoginMigration"
     @dismiss-delete-after-export="dismissDeleteAfterExport"
     @confirm-delete-after-export="runLoginMigrationDelete"
   />

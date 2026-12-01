@@ -177,9 +177,13 @@ describe('handleSyncReplaceWithRemote', () => {
     const remoteNewerId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const olderAt = '2026-02-01T00:00:00.000Z'
     const newerAt = '2026-03-15T12:00:00.000Z'
-    listAllByOwnerIdMock.mockResolvedValue([
-      excerpt(localId, accountId, '2026-02-10T00:00:00.000Z', 'local-only')
-    ])
+    const localOnly = excerpt(localId, accountId, '2026-02-10T00:00:00.000Z', 'local-only')
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) {
+        return []
+      }
+      return [localOnly]
+    })
     pullRemoteMemoryItemsMock.mockResolvedValue([
       excerpt(remoteOlderId, accountId, olderAt, 'remote-old'),
       excerpt(remoteNewerId, accountId, newerAt, 'remote-new')
@@ -222,5 +226,27 @@ describe('handleSyncReplaceWithRemote', () => {
     const pulledMs = Date.parse(prefsArg.lastPulledAt)
     expect(pulledMs).toBeGreaterThanOrEqual(before)
     expect(pulledMs).toBeLessThanOrEqual(after)
+  })
+
+  it('localProfile 有 pending 摘录时不 remap、不清空桶', async () => {
+    const pending = excerpt(
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      localProfileId,
+      '2026-02-01T00:00:00.000Z',
+      'pending-local'
+    )
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) {
+        return [pending]
+      }
+      return []
+    })
+    pullRemoteMemoryItemsMock.mockResolvedValue([])
+    fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0, latestUpdatedAt: null })
+
+    const result = await handleSyncReplaceWithRemote()
+    expect(result).toEqual({ ok: true, written: 0 })
+    expect(remapOwnerIdMock).not.toHaveBeenCalled()
+    expect(replaceOwnerItemsMock).not.toHaveBeenCalledWith(localProfileId, [])
   })
 })

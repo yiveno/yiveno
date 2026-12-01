@@ -1,185 +1,316 @@
 /**
- * 登录迁移门闸（ADR-018）：禁止静默 absorb。
- * 无主摘录 = 写在 localProfile 桶的 text_excerpt（含未登录创造，以及退出全量回迁后的摘录）。
- * 重登录时门闸照常弹出；用户选导入即重新归属。
+ * 登录残留一次决策（ADR-018）：禁止静默 absorb。
+ * 源桶 = localProfile（仅当有 active 摘录）+ 全部孤儿桶；
+ * 弹窗三选一 Import / Export / Delete；同账号回迁可自动恢复。
  */
 
+import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
+import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
+import {
+  clearResidualProvenanceForOwners,
+  clearSignOutRemapMarker,
+  getResidualProvenanceMap,
+  getSignOutRemapMarker
+} from '@/infrastructure/identity/residual-provenance-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+
+/** 残留决策推荐动作。 */
+export type LoginMigrationRecommendedAction = 'import' | 'export'
 
 export interface LoginMigrationSummary {
   /** 是否需要弹窗 */
   pending: boolean
-  /** 无主摘录条数（仅未软删） */
+  /** 全部源桶 active 摘录合计 */
   excerptCount: number
-  /** 含无主摘录的 ownerId（仅可能为 localProfileId） */
+  /** 全部源桶 active 书签合计 */
+  bookmarkCount: number
+  /** 源桶 ownerId（localProfile 与/或孤儿） */
   sourceOwnerIds: string[]
-  /**
-   * 本地档上的书签条数（Import 时一并迁入本机工作库归属，不上云——ADR-017）。
-   */
-  localBookmarkCount: number
+  /** 推荐动作：全部源 local/anonymous → import；任一 account/unknown → export */
+  recommendedAction: LoginMigrationRecommendedAction
 }
 
-/** 仅盘点本地档无主摘录（未登录创造）。 */
-async function collectUnownedLocalExcerpts(accountId: string): Promise<{
+function emptySummary(
+  recommendedAction: LoginMigrationRecommendedAction = 'import'
+): LoginMigrationSummary {
+  return {
+    pending: false,
+    excerptCount: 0,
+    bookmarkCount: 0,
+    sourceOwnerIds: [],
+    recommendedAction
+  }
+}
+
+/**
+ * 盘点源桶：localProfile（active 摘录>0 才入源，书签一并计）+ 孤儿桶（totalCount>0）。
+ */
+async function collectResidualSources(accountId: string): Promise<{
   sourceOwnerIds: string[]
   excerptCount: number
-  localBookmarkCount: number
+  bookmarkCount: number
+  localProfileId: string
 }> {
   const profile = await getOrCreateLocalProfile()
-  if (profile.localProfileId === accountId) {
-    return { sourceOwnerIds: [], excerptCount: 0, localBookmarkCount: 0 }
+  const sourceOwnerIds: string[] = []
+  let excerptCount = 0
+  let bookmarkCount = 0
+
+  if (profile.localProfileId !== accountId) {
+    const localItems = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
+      includeDeleted: false
+    })
+    const excerpts = localItems.filter(item => item.type === 'text_excerpt')
+    const bookmarks = localItems.filter(item => item.type === 'bookmark')
+    if (excerpts.length > 0) {
+      sourceOwnerIds.push(profile.localProfileId)
+      excerptCount += excerpts.length
+      bookmarkCount += bookmarks.length
+    }
   }
 
-  const localItems = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
-    includeDeleted: false
-  })
-  const excerpts = localItems.filter(item => item.type === 'text_excerpt')
-  const bookmarks = localItems.filter(item => item.type === 'bookmark')
+  const orphans = await summarizeOrphanOwnerBuckets()
+  for (const ownerId of orphans.orphanOwnerIds) {
+    sourceOwnerIds.push(ownerId)
+    const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
+      includeDeleted: false
+    })
+    excerptCount += items.filter(item => item.type === 'text_excerpt').length
+    bookmarkCount += items.filter(item => item.type === 'bookmark').length
+  }
 
   return {
-    sourceOwnerIds: excerpts.length > 0 ? [profile.localProfileId] : [],
-    excerptCount: excerpts.length,
-    localBookmarkCount: bookmarks.length
+    sourceOwnerIds,
+    excerptCount,
+    bookmarkCount,
+    localProfileId: profile.localProfileId
   }
 }
 
-/** 盘点登录后是否须弹迁移门闸。 */
-export async function summarizeLoginMigration(accountId: string): Promise<LoginMigrationSummary> {
-  const startedAt = flowStart('Identity', '盘点登录迁移门闸', { accountId })
-  try {
-    const { sourceOwnerIds, excerptCount, localBookmarkCount } =
-      await collectUnownedLocalExcerpts(accountId)
-    const result: LoginMigrationSummary = {
-      pending: excerptCount > 0,
-      excerptCount,
-      sourceOwnerIds,
-      localBookmarkCount
+/** 按 provenance 决定推荐：localProfile 恒 local；无记录 = unknown → export。 */
+async function resolveRecommendedAction(
+  sourceOwnerIds: string[],
+  localProfileId: string
+): Promise<LoginMigrationRecommendedAction> {
+  if (sourceOwnerIds.length === 0) {
+    return 'import'
+  }
+  const provenance = await getResidualProvenanceMap()
+  for (const ownerId of sourceOwnerIds) {
+    if (ownerId === localProfileId) {
+      continue
     }
-    flowOk('Identity', '盘点登录迁移门闸', startedAt, {
+    const entry = provenance[ownerId]
+    if (!entry || entry.origin === 'account') {
+      return 'export'
+    }
+  }
+  return 'import'
+}
+
+/** 处置成功后清 provenance 与回迁标记。 */
+async function clearDispositionMeta(sourceOwnerIds: string[]): Promise<void> {
+  await clearResidualProvenanceForOwners(sourceOwnerIds)
+  await clearSignOutRemapMarker()
+}
+
+/** 盘点登录后是否须弹残留决策门闸。 */
+export async function summarizeLoginMigration(accountId: string): Promise<LoginMigrationSummary> {
+  const startedAt = flowStart('Identity', '盘点登录残留决策', { accountId })
+  try {
+    const { sourceOwnerIds, excerptCount, bookmarkCount, localProfileId } =
+      await collectResidualSources(accountId)
+    const recommendedAction = await resolveRecommendedAction(sourceOwnerIds, localProfileId)
+    const result: LoginMigrationSummary = {
+      pending: sourceOwnerIds.length > 0,
+      excerptCount,
+      bookmarkCount,
+      sourceOwnerIds,
+      recommendedAction
+    }
+    flowOk('Identity', '盘点登录残留决策', startedAt, {
       pending: result.pending,
       excerptCount: result.excerptCount,
+      bookmarkCount: result.bookmarkCount,
       sourceOwnerCount: result.sourceOwnerIds.length,
-      localBookmarkCount: result.localBookmarkCount
+      recommendedAction: result.recommendedAction
     })
     return result
   } catch (error) {
-    flowFail('Identity', '盘点登录迁移门闸', startedAt, error)
+    flowFail('Identity', '盘点登录残留决策', startedAt, error)
     throw error
   }
 }
 
 /**
- * Import：本地档无主摘录 → 当前账号；本地档书签一并归属（本机连续，不上云）。
+ * Import：每个源桶全部类型 remap 到当前 accountId。
+ * 返回字段名保持 importedExcerpts / remappedLocalBookmarks（值为全部源合计）。
  */
 export async function importLoginMigration(accountId: string): Promise<{
   importedExcerpts: number
   remappedLocalBookmarks: number
 }> {
-  const startedAt = flowStart('Identity', '登录迁移 Import', { accountId })
+  const startedAt = flowStart('Identity', '登录残留 Import', { accountId })
   try {
-    const profile = await getOrCreateLocalProfile()
-    const { sourceOwnerIds } = await collectUnownedLocalExcerpts(accountId)
-
+    const { sourceOwnerIds } = await collectResidualSources(accountId)
     let importedExcerpts = 0
-    for (const ownerId of sourceOwnerIds) {
-      importedExcerpts += await memoryItemRepository.remapOwnerIdByType(
-        ownerId,
-        accountId,
-        'text_excerpt'
-      )
-    }
-
     let remappedLocalBookmarks = 0
-    if (profile.localProfileId !== accountId) {
-      remappedLocalBookmarks = await memoryItemRepository.remapOwnerIdByType(
-        profile.localProfileId,
-        accountId,
-        'bookmark'
-      )
+
+    for (const ownerId of sourceOwnerIds) {
+      const before = await memoryItemRepository.listAllByOwnerId(ownerId, {
+        includeDeleted: true
+      })
+      importedExcerpts += before.filter(item => item.type === 'text_excerpt').length
+      remappedLocalBookmarks += before.filter(item => item.type === 'bookmark').length
+      await memoryItemRepository.remapOwnerId(ownerId, accountId)
     }
 
-    flowOk('Identity', '登录迁移 Import', startedAt, {
+    await clearDispositionMeta(sourceOwnerIds)
+
+    flowOk('Identity', '登录残留 Import', startedAt, {
       importedExcerpts,
       remappedLocalBookmarks,
       sourceOwnerCount: sourceOwnerIds.length
     })
     return { importedExcerpts, remappedLocalBookmarks }
   } catch (error) {
-    flowFail('Identity', '登录迁移 Import', startedAt, error)
+    flowFail('Identity', '登录残留 Import', startedAt, error)
     throw error
   }
 }
 
-/** Export：导出本地档无主摘录（含软删，便于完整备份）。 */
+/** Export：全部源桶全部条目（含软删）。 */
 export async function exportLoginMigrationExcerpts(accountId: string): Promise<MemoryItem[]> {
-  const startedAt = flowStart('Identity', '登录迁移 Export', { accountId })
+  const startedAt = flowStart('Identity', '登录残留 Export', { accountId })
   try {
-    const profile = await getOrCreateLocalProfile()
-    if (profile.localProfileId === accountId) {
-      flowOk('Identity', '登录迁移 Export', startedAt, { itemCount: 0 })
-      return []
+    const { sourceOwnerIds } = await collectResidualSources(accountId)
+    const items: MemoryItem[] = []
+    for (const ownerId of sourceOwnerIds) {
+      const bucket = await memoryItemRepository.listAllByOwnerId(ownerId, {
+        includeDeleted: true
+      })
+      items.push(...bucket)
     }
-    const bucket = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
-      includeDeleted: true
+    await clearDispositionMeta(sourceOwnerIds)
+    flowOk('Identity', '登录残留 Export', startedAt, {
+      itemCount: items.length,
+      sourceOwnerCount: sourceOwnerIds.length
     })
-    const items = bucket.filter(item => item.type === 'text_excerpt')
-    flowOk('Identity', '登录迁移 Export', startedAt, { itemCount: items.length })
     return items
   } catch (error) {
-    flowFail('Identity', '登录迁移 Export', startedAt, error)
+    flowFail('Identity', '登录残留 Export', startedAt, error)
     throw error
   }
 }
 
 /**
- * Delete：硬删本地档无主摘录（含软删行；不动书签壳）。
- * 不用 hardDeleteMany（其按当前 owner=accountId 过滤，删不到本地档）。
+ * Delete：每个源桶硬清空；若删了书签行则失效对齐缓存并重置导入状态。
  */
 export async function deleteLoginMigrationExcerpts(accountId: string): Promise<{
   deletedCount: number
 }> {
-  const startedAt = flowStart('Identity', '登录迁移 Delete', { accountId })
+  const startedAt = flowStart('Identity', '登录残留 Delete', { accountId })
   try {
-    const profile = await getOrCreateLocalProfile()
-    if (profile.localProfileId === accountId) {
-      flowOk('Identity', '登录迁移 Delete', startedAt, { deletedCount: 0 })
-      return { deletedCount: 0 }
+    const { sourceOwnerIds } = await collectResidualSources(accountId)
+    let deletedCount = 0
+    let deletedBookmarkRows = 0
+
+    for (const ownerId of sourceOwnerIds) {
+      const before = await memoryItemRepository.listAllByOwnerId(ownerId, {
+        includeDeleted: true
+      })
+      deletedBookmarkRows += before.filter(item => item.type === 'bookmark').length
+      deletedCount += before.length
+      await memoryItemRepository.replaceOwnerItems(ownerId, [])
     }
-    const localItems = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
-      includeDeleted: true
+
+    if (deletedBookmarkRows > 0) {
+      invalidateBookmarkSyncAlignmentCache()
+      await resetChromeBookmarkImportAfterLocalClear()
+    }
+
+    await clearDispositionMeta(sourceOwnerIds)
+
+    flowOk('Identity', '登录残留 Delete', startedAt, {
+      deletedCount,
+      deletedBookmarkRows,
+      sourceOwnerCount: sourceOwnerIds.length
     })
-    const remaining = localItems.filter(item => item.type !== 'text_excerpt')
-    const deletedCount = localItems.length - remaining.length
-    if (deletedCount > 0) {
-      await memoryItemRepository.replaceOwnerItems(profile.localProfileId, remaining)
-    }
-    flowOk('Identity', '登录迁移 Delete', startedAt, { deletedCount })
     return { deletedCount }
   } catch (error) {
-    flowFail('Identity', '登录迁移 Delete', startedAt, error)
+    flowFail('Identity', '登录残留 Delete', startedAt, error)
     throw error
   }
 }
 
 /**
+ * Sync 静默吸收封堵：localProfile 桶 active 摘录==0 时才 remap 到 binding，否则跳过。
+ */
+export async function remapLocalProfileToAccountIfNoPendingExcerpts(
+  localProfileId: string,
+  accountId: string
+): Promise<{ remapped: boolean; activeExcerptCount: number }> {
+  if (localProfileId === accountId) {
+    return { remapped: false, activeExcerptCount: 0 }
+  }
+  const items = await memoryItemRepository.listAllByOwnerId(localProfileId, {
+    includeDeleted: false
+  })
+  const activeExcerptCount = items.filter(item => item.type === 'text_excerpt').length
+  if (activeExcerptCount > 0) {
+    return { remapped: false, activeExcerptCount }
+  }
+  await memoryItemRepository.remapOwnerId(localProfileId, accountId)
+  return { remapped: true, activeExcerptCount: 0 }
+}
+
+/**
  * 在已登录前提下盘点门闸（无 binding 则不 pending）。
- * 供 GET_LOGIN_MIGRATION_STATUS 使用。
+ * 同账号回迁标记满足条件时自动 remap localProfile → account，pending=false。
  */
 export async function summarizeLoginMigrationForCurrentBinding(): Promise<LoginMigrationSummary> {
   const binding = await getAccountBinding()
   if (!binding) {
-    return {
-      pending: false,
-      excerptCount: 0,
-      sourceOwnerIds: [],
-      localBookmarkCount: 0
+    return emptySummary()
+  }
+
+  const marker = await getSignOutRemapMarker()
+  if (marker && marker.accountId === binding.accountId) {
+    const orphans = await summarizeOrphanOwnerBuckets()
+    if (orphans.orphanBucketCount === 0) {
+      const profile = await getOrCreateLocalProfile()
+      const localActive = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
+        includeDeleted: false
+      })
+      const hasNewerExcerpts = localActive.some(
+        item => item.type === 'text_excerpt' && item.createdAt > marker.remappedAt
+      )
+      if (!hasNewerExcerpts) {
+        const startedAt = flowStart('Identity', '同账号回迁自动恢复', {
+          accountId: binding.accountId
+        })
+        try {
+          await memoryItemRepository.remapOwnerId(profile.localProfileId, binding.accountId)
+          await clearSignOutRemapMarker()
+          flowOk('Identity', '同账号回迁自动恢复', startedAt, {
+            fromOwnerId: profile.localProfileId,
+            toOwnerId: binding.accountId
+          })
+          return emptySummary()
+        } catch (error) {
+          flowFail('Identity', '同账号回迁自动恢复', startedAt, error)
+          throw error
+        }
+      }
     }
   }
+
   return summarizeLoginMigration(binding.accountId)
 }

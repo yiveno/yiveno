@@ -35,7 +35,6 @@ const {
   dataWorking,
   deleteAccountDialogOpen,
   dismissDeleteAfterExport,
-  dismissLoginMigration,
   exportBeforeSignOutAfterFlushFail,
   exportWorking,
   handleBindOtpSuccess,
@@ -46,6 +45,7 @@ const {
   loginMigrationExcerptCount,
   loginMigrationLoading,
   loginMigrationOpen,
+  loginMigrationRecommendedAction,
   requestSignOutClearConfirm,
   runConfirmDialog,
   runLoginMigrationDelete,
@@ -74,11 +74,11 @@ const {
     :error="loginMigrationError"
     :excerpt-count="loginMigrationExcerptCount"
     :bookmark-count="loginMigrationBookmarkCount"
+    :recommended-action="loginMigrationRecommendedAction"
     :delete-after-export-open="loginMigrationDeleteAfterExportOpen"
     @import="runLoginMigrationImport"
     @export="runLoginMigrationExport"
     @delete="runLoginMigrationDelete"
-    @later="dismissLoginMigration"
     @dismiss-delete-after-export="dismissDeleteAfterExport"
     @confirm-delete-after-export="runLoginMigrationDelete"
   />

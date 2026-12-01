@@ -1762,13 +1762,13 @@
     "message": "同时移除此账号在本机绑定的书签（不会重映射）。若从未同步则无法恢复。"
   },
   "settings_login_migration_title": {
-    "message": "把本机保存并入此账号？"
+    "message": "处理本机上的其他保存？"
   },
   "settings_login_migration_copy": {
-    "message": "你在未登录时保存过一些摘录。请选择如何处理 — 我们不会悄悄合并。"
+    "message": "这台设备上还有属于其他账号、或未登录时留下的保存，当前账号看不到它们。请选择如何处理 — 我们不会悄悄合并或删除。"
   },
   "settings_login_migration_counts_excerpts": {
-    "message": "待决定的未登录摘录：$EXCERPTS$",
+    "message": "待决定的摘录：$EXCERPTS$",
     "placeholders": {
       "EXCERPTS": {
         "content": "$1"
@@ -1776,7 +1776,7 @@
     }
   },
   "settings_login_migration_counts_bookmarks": {
-    "message": "导入将保留在记忆库中的本机书签：$BOOKMARKS$",
+    "message": "待决定的书签记录：$BOOKMARKS$",
     "placeholders": {
       "BOOKMARKS": {
         "content": "$1"
@@ -1784,28 +1784,25 @@
     }
   },
   "settings_login_migration_import": {
-    "message": "导入此账号"
+    "message": "合并到此账号"
   },
   "settings_login_migration_import_hint": {
-    "message": "将摘录移入此账号（本机）。书签仍留本机；云同步仍需 Pro。"
+    "message": "把这些保存移入当前账号（仍在本机）。书签记录一并归属；云同步仍需 Pro。"
   },
   "settings_login_migration_export": {
     "message": "导出备份"
   },
   "settings_login_migration_export_hint": {
-    "message": "下载 JSON 备份，再选择是否删除未导入副本"
+    "message": "下载 JSON 备份，然后删除本机副本"
   },
   "settings_login_migration_delete": {
     "message": "删除"
   },
   "settings_login_migration_delete_hint": {
-    "message": "丢弃这些本机摘录；书签不动"
-  },
-  "settings_login_migration_later": {
-    "message": "稍后再说"
+    "message": "删除这些本机保存；浏览器里的书签本身不受影响"
   },
   "settings_login_migration_import_done": {
-    "message": "已导入 $1 条摘录，并保留 $2 个本机书签在记忆库中",
+    "message": "已合并 $1 条摘录与 $2 条书签记录到此账号",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1816,7 +1813,7 @@
     }
   },
   "settings_login_migration_export_done": {
-    "message": "已导出 $1 条摘录",
+    "message": "已导出 $1 条保存",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1824,7 +1821,7 @@
     }
   },
   "settings_login_migration_delete_done": {
-    "message": "已删除 $1 条摘录",
+    "message": "已删除 $1 条保存",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1832,10 +1829,10 @@
     }
   },
   "settings_login_migration_delete_confirm_title": {
-    "message": "删除这些摘录？"
+    "message": "删除这些保存？"
   },
   "settings_login_migration_delete_confirm_body": {
-    "message": "这会立即删除本机 $1 条摘录。你的书签不受影响。",
+    "message": "这会删除本机 $1 条保存（含摘录与书签记录）。浏览器里的书签本身不受影响。",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1843,13 +1840,13 @@
     }
   },
   "settings_login_migration_delete_after_export_title": {
-    "message": "删除未导入的副本？"
+    "message": "删除本机副本？"
   },
   "settings_login_migration_delete_after_export_body": {
-    "message": "备份已下载。要移除仍未进入此账号的摘录吗？"
+    "message": "备份已下载。删除本机副本后，这次选择就完成了。"
   },
   "settings_login_migration_keep_copies": {
-    "message": "保留副本"
+    "message": "返回选择"
   },
   "settings_error_login_migration": {
     "message": "无法完成该记忆库选择"
@@ -1949,12 +1946,6 @@
   "settings_error_sync_merge": {
     "message": "无法在本机与云端之间合并记忆"
   },
-  "settings_error_orphan_export": {
-    "message": "无法导出残留账号数据"
-  },
-  "settings_error_orphan_clear": {
-    "message": "无法清空残留账号数据"
-  },
   "settings_error_subscription_status": {
     "message": "无法加载订阅状态"
   },
@@ -1993,59 +1984,6 @@
       },
       "DAILY_LIMIT": {
         "content": "$5"
-      }
-    }
-  },
-  "settings_orphan_title": {
-    "message": "其他账号的残留数据"
-  },
-  "settings_orphan_copy": {
-    "message": "$BUCKETS$ 个残留账号，约 $ITEMS$ 条记忆。对当前账号不可见。请先导出备份，再清空。",
-    "placeholders": {
-      "BUCKETS": {
-        "content": "$1"
-      },
-      "ITEMS": {
-        "content": "$2"
-      }
-    }
-  },
-  "settings_orphan_export": {
-    "message": "导出残留"
-  },
-  "settings_orphan_clear": {
-    "message": "清空残留"
-  },
-  "settings_orphan_clear_confirm": {
-    "message": "永久删除本机 $BUCKETS$ 个残留账号（约 $ITEMS$ 条）。从未同步到云端的数据无法恢复。当前账号与登录前保存不受影响。",
-    "placeholders": {
-      "BUCKETS": {
-        "content": "$1"
-      },
-      "ITEMS": {
-        "content": "$2"
-      }
-    }
-  },
-  "settings_orphan_working": {
-    "message": "处理中…"
-  },
-  "settings_orphan_cleared": {
-    "message": "已清空 $BUCKETS$ 个残留账号（$ITEMS$ 条）",
-    "placeholders": {
-      "BUCKETS": {
-        "content": "$1"
-      },
-      "ITEMS": {
-        "content": "$2"
-      }
-    }
-  },
-  "settings_orphan_exported": {
-    "message": "已导出 $COUNT$ 条",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
       }
     }
   },
@@ -3957,5 +3895,8 @@
   },
   "portrait_pending_close": {
     "message": "关闭"
+  },
+  "settings_login_migration_recommended": {
+    "message": "（推荐）"
   }
 }

@@ -1765,13 +1765,13 @@
     "message": "Also removes bookmarks tied to this account on this device (not remapped). Cannot recover if never synced."
   },
   "settings_login_migration_title": {
-    "message": "Bring local saves into this account?"
+    "message": "Decide on other saves on this device?"
   },
   "settings_login_migration_copy": {
-    "message": "You saved some excerpts while signed out. Choose what to do with them for this account — we won’t merge them quietly."
+    "message": "This device still holds saves from another account, or from before you signed in. The current account can't see them. Choose what happens — we won't quietly merge or delete anything."
   },
   "settings_login_migration_counts_excerpts": {
-    "message": "Signed-out excerpts to decide: $EXCERPTS$",
+    "message": "Excerpts to decide on: $EXCERPTS$",
     "placeholders": {
       "EXCERPTS": {
         "content": "$1"
@@ -1779,7 +1779,7 @@
     }
   },
   "settings_login_migration_counts_bookmarks": {
-    "message": "Local bookmarks that Import will keep with your library: $BOOKMARKS$",
+    "message": "Bookmark records to decide on: $BOOKMARKS$",
     "placeholders": {
       "BOOKMARKS": {
         "content": "$1"
@@ -1787,28 +1787,25 @@
     }
   },
   "settings_login_migration_import": {
-    "message": "Import into this account"
+    "message": "Merge into this account"
   },
   "settings_login_migration_import_hint": {
-    "message": "Move excerpts into this account on this device. Bookmarks stay local; cloud sync still needs Pro."
+    "message": "Move these saves into the current account (they stay on this device). Bookmark records move too; cloud sync still needs Pro."
   },
   "settings_login_migration_export": {
     "message": "Export backup"
   },
   "settings_login_migration_export_hint": {
-    "message": "Download a JSON backup, then choose whether to delete the unimported copies"
+    "message": "Download a JSON backup, then remove the copies on this device"
   },
   "settings_login_migration_delete": {
     "message": "Delete"
   },
   "settings_login_migration_delete_hint": {
-    "message": "Discard these excerpts on this device; bookmarks are left alone"
-  },
-  "settings_login_migration_later": {
-    "message": "Decide later"
+    "message": "Remove these saves from this device; bookmarks in your browser are untouched"
   },
   "settings_login_migration_import_done": {
-    "message": "Imported $1 excerpts and kept $2 local bookmarks with your library",
+    "message": "Merged $1 excerpts and $2 bookmark records into this account",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1819,7 +1816,7 @@
     }
   },
   "settings_login_migration_export_done": {
-    "message": "Exported $1 excerpts",
+    "message": "Exported $1 saves",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1827,7 +1824,7 @@
     }
   },
   "settings_login_migration_delete_done": {
-    "message": "Deleted $1 excerpts",
+    "message": "Deleted $1 saves",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1835,10 +1832,10 @@
     }
   },
   "settings_login_migration_delete_confirm_title": {
-    "message": "Delete these excerpts?"
+    "message": "Delete these saves?"
   },
   "settings_login_migration_delete_confirm_body": {
-    "message": "This deletes $1 excerpts on this device right away. Your bookmarks stay untouched.",
+    "message": "This removes $1 saves from this device (excerpts and bookmark records). Bookmarks in your browser are untouched.",
     "placeholders": {
       "1": {
         "content": "$1"
@@ -1846,13 +1843,13 @@
     }
   },
   "settings_login_migration_delete_after_export_title": {
-    "message": "Delete the unimported copies?"
+    "message": "Remove the copies on this device?"
   },
   "settings_login_migration_delete_after_export_body": {
-    "message": "Your backup downloaded. Remove the excerpts that still aren’t in this account?"
+    "message": "Your backup is downloaded. Removing the copies finishes this choice."
   },
   "settings_login_migration_keep_copies": {
-    "message": "Keep copies"
+    "message": "Back to choices"
   },
   "settings_error_login_migration": {
     "message": "Couldn’t finish that library choice"
@@ -1952,12 +1949,6 @@
   "settings_error_sync_merge": {
     "message": "Could not merge memories between this device and the cloud"
   },
-  "settings_error_orphan_export": {
-    "message": "Could not export leftover account data"
-  },
-  "settings_error_orphan_clear": {
-    "message": "Could not clear leftover account data"
-  },
   "settings_error_subscription_status": {
     "message": "Couldn’t load subscription status"
   },
@@ -1996,59 +1987,6 @@
       },
       "DAILY_LIMIT": {
         "content": "$5"
-      }
-    }
-  },
-  "settings_orphan_title": {
-    "message": "Leftover data from other accounts"
-  },
-  "settings_orphan_copy": {
-    "message": "$BUCKETS$ leftover account(s), about $ITEMS$ memories. They’re hidden from the current account. Export a backup first, then clear.",
-    "placeholders": {
-      "BUCKETS": {
-        "content": "$1"
-      },
-      "ITEMS": {
-        "content": "$2"
-      }
-    }
-  },
-  "settings_orphan_export": {
-    "message": "Export leftovers"
-  },
-  "settings_orphan_clear": {
-    "message": "Clear leftovers"
-  },
-  "settings_orphan_clear_confirm": {
-    "message": "Permanently delete $BUCKETS$ leftover account(s) (~$ITEMS$ items) on this device. Data never synced to the cloud cannot be recovered. Your current account and pre-login saves are unchanged.",
-    "placeholders": {
-      "BUCKETS": {
-        "content": "$1"
-      },
-      "ITEMS": {
-        "content": "$2"
-      }
-    }
-  },
-  "settings_orphan_working": {
-    "message": "Working…"
-  },
-  "settings_orphan_cleared": {
-    "message": "Cleared $BUCKETS$ leftover account(s) ($ITEMS$ items)",
-    "placeholders": {
-      "BUCKETS": {
-        "content": "$1"
-      },
-      "ITEMS": {
-        "content": "$2"
-      }
-    }
-  },
-  "settings_orphan_exported": {
-    "message": "Exported $COUNT$ item(s)",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
       }
     }
   },
@@ -3957,5 +3895,8 @@
   },
   "portrait_pending_close": {
     "message": "Close"
+  },
+  "settings_login_migration_recommended": {
+    "message": " (Recommended)"
   }
 }

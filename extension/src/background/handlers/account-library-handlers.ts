@@ -8,21 +8,15 @@ import {
   importLoginMigration,
   summarizeLoginMigrationForCurrentBinding
 } from '@/application/identity/login-migration'
-import {
-  clearOrphanOwnerBuckets,
-  exportOrphanOwnerBuckets
-} from '@/application/identity/orphan-owner-buckets'
 import { clearBehaviorHistoryData } from '@/application/behavior/import-behavior-history-service'
 import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import type {
   ClearLocalMemoryResponse,
   ClearLocalRecallAdaptationResponse,
-  ClearOrphanOwnersResponse,
   DeleteAccountResponse,
   DeleteCloudMemoryResponse,
   ExportLocalMemoryResponse,
-  ExportOrphanOwnersResponse,
   GetLoginMigrationStatusResponse,
   LoginMigrationAction,
   ResolveLoginMigrationResponse,
@@ -81,7 +75,8 @@ export async function handleGetLoginMigrationStatus(): Promise<GetLoginMigration
       pending: summary.pending,
       excerptCount: summary.excerptCount,
       sourceOwnerIds: summary.sourceOwnerIds,
-      localBookmarkCount: summary.localBookmarkCount
+      bookmarkCount: summary.bookmarkCount,
+      recommendedAction: summary.recommendedAction
     }
   } catch (error) {
     flowFail('Identity', 'GET_LOGIN_MIGRATION_STATUS', startedAt, error)
@@ -126,48 +121,6 @@ export async function handleResolveLoginMigration(
     return {
       ok: false,
       errorCode: 'LOGIN_MIGRATION_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/** EXPORT_ORPHAN_OWNERS — 导出换号残留桶（含软删） */
-export async function handleExportOrphanOwners(): Promise<ExportOrphanOwnersResponse> {
-  const startedAt = flowStart('Identity', 'EXPORT_ORPHAN_OWNERS')
-  try {
-    const items = await exportOrphanOwnerBuckets()
-    const orphanBucketCount = new Set(items.map(item => item.ownerId)).size
-    flowOk('Identity', 'EXPORT_ORPHAN_OWNERS', startedAt, {
-      orphanBucketCount,
-      itemCount: items.length
-    })
-    return {
-      ok: true,
-      orphanBucketCount,
-      items
-    }
-  } catch (error) {
-    flowFail('Identity', 'EXPORT_ORPHAN_OWNERS', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'ORPHAN_EXPORT_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/** CLEAR_ORPHAN_OWNERS — 硬删换号残留桶 */
-export async function handleClearOrphanOwners(): Promise<ClearOrphanOwnersResponse> {
-  const startedAt = flowStart('Identity', 'CLEAR_ORPHAN_OWNERS')
-  try {
-    const result = await clearOrphanOwnerBuckets()
-    flowOk('Identity', 'CLEAR_ORPHAN_OWNERS', startedAt, result)
-    return { ok: true, ...result }
-  } catch (error) {
-    flowFail('Identity', 'CLEAR_ORPHAN_OWNERS', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'ORPHAN_CLEAR_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }

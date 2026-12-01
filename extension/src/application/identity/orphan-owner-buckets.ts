@@ -1,12 +1,9 @@
 /**
- * 本机多 owner 孤儿桶：换号后残留的其它 accountId（及异常 owner）。
+ * 本机多 owner 孤儿桶盘点：换号后残留的其它 accountId（及异常 owner）。
  * 保留集 = localProfileId ∪ 当前 AccountBinding.accountId（若已登录）。
- * 禁止静默删除；盘点 / 导出 / 清除由设置页显式触发。
+ * 处置入口已并入登录残留一次决策（login-migration）；本模块仅 summarize。
  */
 
-import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
-import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
-import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   getAccountBinding,
   getOrCreateLocalProfile
@@ -19,7 +16,7 @@ export interface OrphanOwnerBucketSummary {
   orphanBucketCount: number
   /** 孤儿桶未软删条数之和（UI 展示） */
   orphanActiveCount: number
-  /** 孤儿桶含软删总条数（清除 / 导出用） */
+  /** 孤儿桶含软删总条数 */
   orphanTotalCount: number
   orphanOwnerIds: string[]
 }
@@ -56,76 +53,6 @@ export async function summarizeOrphanOwnerBuckets(): Promise<OrphanOwnerBucketSu
     return result
   } catch (error) {
     flowFail('Identity', '盘点孤儿 owner 桶', startedAt, error)
-    throw error
-  }
-}
-
-/** 导出孤儿桶全部条目（含软删），供用户备份后再清。 */
-export async function exportOrphanOwnerBuckets(): Promise<MemoryItem[]> {
-  const startedAt = flowStart('Identity', '导出孤儿 owner 桶')
-  try {
-    const summary = await summarizeOrphanOwnerBuckets()
-    const items: MemoryItem[] = []
-    for (const ownerId of summary.orphanOwnerIds) {
-      const bucket = await memoryItemRepository.listAllByOwnerId(ownerId, {
-        includeDeleted: true
-      })
-      items.push(...bucket)
-    }
-    flowOk('Identity', '导出孤儿 owner 桶', startedAt, {
-      orphanBucketCount: summary.orphanBucketCount,
-      itemCount: items.length
-    })
-    return items
-  } catch (error) {
-    flowFail('Identity', '导出孤儿 owner 桶', startedAt, error)
-    throw error
-  }
-}
-
-/**
- * 硬删全部孤儿桶（不动保留集）。
- * @returns 清除的桶数与条目数
- */
-export async function clearOrphanOwnerBuckets(): Promise<{
-  clearedBuckets: number
-  clearedItems: number
-}> {
-  const startedAt = flowStart('Identity', '清除孤儿 owner 桶')
-  try {
-    const summary = await summarizeOrphanOwnerBuckets()
-    let clearedItems = 0
-    let clearedBookmarkRows = 0
-    for (const ownerId of summary.orphanOwnerIds) {
-      const before = await memoryItemRepository.listAllByOwnerId(ownerId, {
-        includeDeleted: true
-      })
-      clearedBookmarkRows += before.filter(item => item.type === 'bookmark').length
-      await memoryItemRepository.replaceOwnerItems(ownerId, [])
-      clearedItems += before.length
-    }
-
-    // 清掉 ≥1 行后对齐缓存失效（书签「未进入记忆」依赖此缓存）
-    if (clearedItems > 0) {
-      invalidateBookmarkSyncAlignmentCache()
-    }
-
-    // 删了书签行却不碰导入状态 → Settings 仍显示「已导入 N 条」假陈述；与 CLEAR_LOCAL_MEMORY 同语义
-    if (clearedBookmarkRows > 0) {
-      await resetChromeBookmarkImportAfterLocalClear()
-    }
-
-    const result = {
-      clearedBuckets: summary.orphanOwnerIds.length,
-      clearedItems
-    }
-    flowOk('Identity', '清除孤儿 owner 桶', startedAt, {
-      ...result,
-      clearedBookmarkRows
-    })
-    return result
-  } catch (error) {
-    flowFail('Identity', '清除孤儿 owner 桶', startedAt, error)
     throw error
   }
 }
