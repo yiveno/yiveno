@@ -13,7 +13,8 @@ describe('account-device-list-reload', () => {
       signedIn: true,
       devicesLoading: false,
       deviceActionId: null as string | null,
-      msSinceLastReload: null as number | null
+      msSinceLastReload: null as number | null,
+      hasPendingTrailing: false
     }
 
     it('已登录且空闲 → reload', () => {
@@ -27,15 +28,19 @@ describe('account-device-list-reload', () => {
       })
     })
 
-    it('列表加载中 → skip loading', () => {
-      expect(decideDeviceListReload({ ...base, devicesLoading: true })).toEqual({
+    it('列表加载中 → skip loading（不排尾随）', () => {
+      expect(
+        decideDeviceListReload({ ...base, devicesLoading: true, msSinceLastReload: 0 })
+      ).toEqual({
         action: 'skip',
         reason: 'loading'
       })
     })
 
-    it('改名/撤销进行中 → skip action_in_progress', () => {
-      expect(decideDeviceListReload({ ...base, deviceActionId: 'dev-1' })).toEqual({
+    it('改名/撤销进行中 → skip action_in_progress（不排尾随）', () => {
+      expect(
+        decideDeviceListReload({ ...base, deviceActionId: 'dev-1', msSinceLastReload: 0 })
+      ).toEqual({
         action: 'skip',
         reason: 'action_in_progress'
       })
@@ -44,34 +49,55 @@ describe('account-device-list-reload', () => {
       })
     })
 
-    it('同一秒内多次 → 仅首次 reload，其余 debounced', () => {
+    it('窗口内事件 → schedule_trailing（剩余 delay）', () => {
       expect(decideDeviceListReload({ ...base, msSinceLastReload: null })).toEqual({
         action: 'reload'
       })
       expect(decideDeviceListReload({ ...base, msSinceLastReload: 0 })).toEqual({
-        action: 'skip',
-        reason: 'debounced'
+        action: 'schedule_trailing',
+        delayMs: DEVICE_LIST_RELOAD_DEBOUNCE_MS
       })
+      expect(
+        decideDeviceListReload({
+          ...base,
+          msSinceLastReload: 200
+        })
+      ).toEqual({ action: 'schedule_trailing', delayMs: DEVICE_LIST_RELOAD_DEBOUNCE_MS - 200 })
       expect(
         decideDeviceListReload({
           ...base,
           msSinceLastReload: DEVICE_LIST_RELOAD_DEBOUNCE_MS - 1
         })
-      ).toEqual({ action: 'skip', reason: 'debounced' })
+      ).toEqual({ action: 'schedule_trailing', delayMs: 1 })
+    })
+
+    it('尾随到期（窗口已过）→ reload', () => {
       expect(
         decideDeviceListReload({
           ...base,
-          msSinceLastReload: DEVICE_LIST_RELOAD_DEBOUNCE_MS
+          msSinceLastReload: DEVICE_LIST_RELOAD_DEBOUNCE_MS,
+          hasPendingTrailing: false
         })
       ).toEqual({ action: 'reload' })
     })
 
-    it('操作中优先于防抖原因', () => {
+    it('多次事件只排一个尾随 → 已有待重试则 trailing_pending', () => {
+      expect(
+        decideDeviceListReload({
+          ...base,
+          msSinceLastReload: 100,
+          hasPendingTrailing: true
+        })
+      ).toEqual({ action: 'skip', reason: 'trailing_pending' })
+    })
+
+    it('操作中优先于尾随', () => {
       expect(
         decideDeviceListReload({
           ...base,
           deviceActionId: 'x',
-          msSinceLastReload: 0
+          msSinceLastReload: 0,
+          hasPendingTrailing: false
         })
       ).toEqual({ action: 'skip', reason: 'action_in_progress' })
     })

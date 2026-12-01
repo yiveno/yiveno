@@ -385,20 +385,41 @@ let lastDeviceListReloadAt = 0
 /** 本会话已为「探测缺失」触发过一次重载的 deviceId */
 let alreadyReloadedForMissingDeviceId: string | null = null
 let unsubscribeExtensionAuth: (() => void) | null = null
+/** 防抖尾随重试定时器（合并，不叠加） */
+let deviceListReloadTrailingTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearDeviceListReloadTrailing(): void {
+  if (deviceListReloadTrailingTimer) {
+    clearTimeout(deviceListReloadTrailingTimer)
+    deviceListReloadTrailingTimer = null
+  }
+}
 
 /**
- * 扩展 Connect / 可见性 / focus 共用：防抖合并，操作中跳过。
+ * 扩展 Connect / 可见性 / focus 共用：防抖尾随合并，操作中跳过。
  */
 function scheduleDeviceListReload(): void {
   const decision = decideDeviceListReload({
     signedIn: Boolean(accessToken.value?.trim() && user.value),
     devicesLoading: devicesLoading.value,
     deviceActionId: deviceActionId.value,
-    msSinceLastReload: lastDeviceListReloadAt === 0 ? null : Date.now() - lastDeviceListReloadAt
+    msSinceLastReload: lastDeviceListReloadAt === 0 ? null : Date.now() - lastDeviceListReloadAt,
+    hasPendingTrailing: deviceListReloadTrailingTimer !== null
   })
-  if (decision.action !== 'reload') return
-  lastDeviceListReloadAt = Date.now()
-  void loadDevices()
+  if (decision.action === 'reload') {
+    clearDeviceListReloadTrailing()
+    lastDeviceListReloadAt = Date.now()
+    void loadDevices()
+    return
+  }
+  if (decision.action === 'schedule_trailing') {
+    deviceListReloadTrailingTimer = setTimeout(() => {
+      deviceListReloadTrailingTimer = null
+      // 到期后再过同一门禁（可能仍 loading / action → skip）
+      scheduleDeviceListReload()
+    }, decision.delayMs)
+  }
+  // skip：loading / action_in_progress / trailing_pending / not_signed_in — 不另排尾随
 }
 
 function onExtensionAuthChanged(payload: ExtensionAuthChangedPayload): void {
@@ -512,7 +533,14 @@ onMounted(async () => {
   document.addEventListener('keydown', onAccountDialogKeydown)
   document.addEventListener('visibilitychange', onDocumentVisibilityChange)
   window.addEventListener('focus', onWindowFocus)
+  // 订阅前后显式建 Port；失败静默，不挡账户页
+  void ensureUiBridgeConnected().catch(error => {
+    console.warn('[AccountPage] ui-bridge connect (before subscribe) failed', error)
+  })
   unsubscribeExtensionAuth = subscribeExtensionAuthChanged(onExtensionAuthChanged)
+  void ensureUiBridgeConnected().catch(error => {
+    console.warn('[AccountPage] ui-bridge connect (after subscribe) failed', error)
+  })
   const becamePro = await loadSubscription()
   // 已是 Pro：不必再挂「核对中」；失败提示保留到用户 Dismiss
   if (becamePro && checkoutReturnHint.value === 'pending') {
@@ -564,6 +592,7 @@ onUnmounted(() => {
   document.removeEventListener('keydown', onAccountDialogKeydown)
   unsubscribeExtensionAuth?.()
   unsubscribeExtensionAuth = null
+  clearDeviceListReloadTrailing()
   if (checkoutPollTimer) {
     clearTimeout(checkoutPollTimer)
     checkoutPollTimer = null

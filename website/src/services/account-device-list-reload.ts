@@ -3,33 +3,39 @@
  * 扩展 Connect / 可见性 / focus / 当前设备探测缺失 → 是否拉列表。
  */
 
-/** 同一秒内多次触发合并为一次拉取 */
+/** 同一秒内多次触发合并为一次拉取（尾随） */
 export const DEVICE_LIST_RELOAD_DEBOUNCE_MS = 1000
 
 export type DeviceListReloadSkipReason =
-  'not_signed_in' | 'loading' | 'action_in_progress' | 'debounced'
+  'not_signed_in' | 'loading' | 'action_in_progress' | 'trailing_pending'
 
 export type DeviceListReloadDecision =
-  { action: 'reload' } | { action: 'skip'; reason: DeviceListReloadSkipReason }
+  | { action: 'reload' }
+  | { action: 'skip'; reason: DeviceListReloadSkipReason }
+  | { action: 'schedule_trailing'; delayMs: number }
 
 export type DeviceListReloadGateInput = {
   /** 官网账户页已登录（有 session） */
   signedIn: boolean
   /** 设备列表正在加载 */
   devicesLoading: boolean
-  /** 改名 / 撤销进行中的 deviceId；非空则跳过 */
+  /** 改名 / 撤销进行中的 deviceId；非空则跳过（不排尾随） */
   deviceActionId: string | null | undefined
   /**
    * 距上次实际发起重载的毫秒数。
    * `null` = 本页尚未经门禁发起过重载。
    */
   msSinceLastReload: number | null
+  /** 是否已有待执行的尾随重试（有则合并，不再叠加） */
+  hasPendingTrailing?: boolean
   /** 默认 {@link DEVICE_LIST_RELOAD_DEBOUNCE_MS} */
   debounceMs?: number
 }
 
 /**
- * 判定是否应发起设备列表重载（防抖合并 + 操作中跳过）。
+ * 判定是否应发起设备列表重载（防抖尾随合并 + 操作中跳过）。
+ * - 窗口内 → schedule_trailing（已有待重试则 skip trailing_pending）
+ * - loading / action_in_progress → skip，不排尾随
  */
 export function decideDeviceListReload(input: DeviceListReloadGateInput): DeviceListReloadDecision {
   if (!input.signedIn) {
@@ -48,7 +54,11 @@ export function decideDeviceListReload(input: DeviceListReloadGateInput): Device
     Number.isFinite(input.msSinceLastReload) &&
     input.msSinceLastReload < debounceMs
   ) {
-    return { action: 'skip', reason: 'debounced' }
+    if (input.hasPendingTrailing) {
+      return { action: 'skip', reason: 'trailing_pending' }
+    }
+    const delayMs = Math.max(0, debounceMs - input.msSinceLastReload)
+    return { action: 'schedule_trailing', delayMs }
   }
   return { action: 'reload' }
 }
