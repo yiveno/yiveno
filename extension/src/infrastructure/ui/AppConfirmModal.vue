@@ -15,7 +15,7 @@ withDefaults(
     title: string
     /** 标题下副文案（aria-describedby） */
     description?: string | undefined
-    /** 正文（与 default slot 二选一） */
+    /** 正文（可与 default slot 并存） */
     body?: string | undefined
     /** 正文下方外链 href（可选；与 bodyLinkLabel 成对） */
     bodyLinkHref?: string | undefined
@@ -35,6 +35,8 @@ withDefaults(
     cancelVariant?: 'outlined' | 'text'
     /** 进行中：禁止关闭 */
     loading?: boolean
+    /** 额外禁用确认按钮（如未勾选同意） */
+    confirmDisabled?: boolean
     /** 错误文案（显示在 actions 上方） */
     error?: string | undefined
     /** Esc 关闭 */
@@ -45,6 +47,7 @@ withDefaults(
     confirmVariant: 'outlined',
     cancelVariant: 'outlined',
     loading: false,
+    confirmDisabled: false,
     closeOnEscape: true
   }
 )
@@ -65,7 +68,6 @@ const emit = defineEmits<{
     @close="emit('close')"
   >
     <p v-if="body" class="app-confirm-modal__body">{{ body }}</p>
-    <slot v-else />
     <a
       v-if="bodyLinkHref && bodyLinkLabel"
       class="app-confirm-modal__body-link"
@@ -74,6 +76,7 @@ const emit = defineEmits<{
       rel="noopener noreferrer"
       >{{ bodyLinkLabel }}</a
     >
+    <slot />
 
     <template v-if="error" #error>{{ error }}</template>
 
@@ -90,7 +93,7 @@ const emit = defineEmits<{
       <AppButton
         type="button"
         :tone="confirmTone"
-        :disabled="loading"
+        :disabled="loading || confirmDisabled"
         :title="confirmLabel"
         :variant="confirmVariant"
         @click="emit('confirm')"

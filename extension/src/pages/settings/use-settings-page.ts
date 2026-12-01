@@ -265,6 +265,8 @@ export function useSettingsPage() {
 
   const confirmDialogAction = ref<SettingsConfirmAction | null>(null)
   const confirmDialogError = ref('')
+  /** privacy_sync：显式勾选「已阅读并同意隐私政策」 */
+  const privacySyncConsentChecked = ref(false)
   /** privacy_sync 确认后继续执行的开关目标值 */
   const pendingSyncEnable = ref<boolean | null>(null)
   const signingOut = ref(false)
@@ -1453,6 +1455,7 @@ export function useSettingsPage() {
       if (nextValue && !privacyNoticeAcked.value) {
         pendingSyncEnable.value = nextValue
         confirmDialogError.value = ''
+        privacySyncConsentChecked.value = false
         confirmDialogAction.value = 'privacy_sync'
         return
       }
@@ -1631,6 +1634,11 @@ export function useSettingsPage() {
     }
   })
 
+  /** privacy_sync 未勾选同意时禁用确认按钮；其它确认弹窗不限制 */
+  const confirmDialogConfirmDisabled = computed(
+    () => confirmDialogAction.value === 'privacy_sync' && !privacySyncConsentChecked.value
+  )
+
   function closeConfirmDialog() {
     if (confirmDialogLoading.value) {
       return
@@ -1638,6 +1646,7 @@ export function useSettingsPage() {
     confirmDialogAction.value = null
     confirmDialogError.value = ''
     pendingSyncEnable.value = null
+    privacySyncConsentChecked.value = false
     pendingThirdPartyDeleteSource.value = null
     pendingThirdPartyDeleteMode.value = null
   }
@@ -1675,6 +1684,10 @@ export function useSettingsPage() {
 
   async function runConfirmDialog() {
     if (!confirmDialogAction.value || confirmDialogLoading.value) {
+      return
+    }
+    // 第二道守卫：未勾选同意不得走 privacy_sync 开启路径
+    if (confirmDialogAction.value === 'privacy_sync' && !privacySyncConsentChecked.value) {
       return
     }
 
@@ -2205,11 +2218,13 @@ export function useSettingsPage() {
     confirmDialogBody,
     confirmDialogBodyLinkHref,
     confirmDialogBodyLinkLabel,
+    confirmDialogConfirmDisabled,
     confirmDialogError,
     confirmDialogLoading,
     confirmDialogOpen,
     confirmDialogTitle,
     confirmDialogTone,
+    privacySyncConsentChecked,
     confirmSignOut,
     dataError,
     dataWorking,

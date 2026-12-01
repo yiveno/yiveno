@@ -1387,7 +1387,10 @@
     "message": "无法将 MCP 开关同步到云端。本机设置已保存——联网后再试。"
   },
   "settings_privacy_sync_confirm": {
-    "message": "开启云同步会将本机摘录与账号对齐（可能上传）。已同步摘录存储在美国（美东 / 俄亥俄）。书签仍留在本机浏览器。请确认已阅读隐私政策。继续？"
+    "message": "开启云同步会将本机摘录与你的 Yiveno 云端账号对齐，本地摘录将按需上传。书签仍留在本机浏览器。"
+  },
+  "settings_privacy_sync_consent_label": {
+    "message": "我已阅读并同意《隐私政策》"
   },
   "settings_privacy_open_policy": {
     "message": "阅读完整隐私政策"

@@ -1,0 +1,103 @@
+/**
+ * AppConfirmModal：confirmDisabled 与 body+slot 并存。
+ * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
+ */
+
+import { createApp, h, nextTick, type App } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
+
+type MountResult = {
+  app: App
+  root: HTMLElement
+  onClose: ReturnType<typeof vi.fn>
+  onConfirm: ReturnType<typeof vi.fn>
+}
+
+function mountConfirmModal(options: {
+  confirmDisabled?: boolean
+  body?: string
+  slotText?: string
+}): MountResult {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const onClose = vi.fn()
+  const onConfirm = vi.fn()
+  const app = createApp({
+    render() {
+      return h(
+        AppConfirmModal,
+        {
+          open: true,
+          title: 'Confirm title',
+          body: options.body,
+          confirmLabel: 'Confirm',
+          cancelLabel: 'Cancel',
+          confirmDisabled: options.confirmDisabled ?? false,
+          onClose,
+          onConfirm
+        },
+        options.slotText
+          ? {
+              default: () => h('div', { class: 'slot-probe' }, options.slotText)
+            }
+          : undefined
+      )
+    }
+  })
+  app.mount(root)
+  return { app, root, onClose, onConfirm }
+}
+
+function findConfirmButton(root: HTMLElement): HTMLButtonElement {
+  const buttons = [...root.querySelectorAll('button')]
+  const confirm = buttons.find(button => button.textContent?.trim() === 'Confirm')
+  expect(confirm).toBeTruthy()
+  return confirm as HTMLButtonElement
+}
+
+describe('AppConfirmModal confirmDisabled / slot', () => {
+  const mounts: MountResult[] = []
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('confirmDisabled=true 时确认按钮 disabled 且点击不 emit confirm', async () => {
+    const m = mountConfirmModal({ confirmDisabled: true })
+    mounts.push(m)
+    await nextTick()
+
+    const confirm = findConfirmButton(m.root)
+    expect(confirm.disabled).toBe(true)
+    confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(m.onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('confirmDisabled=false 时点击 emit confirm', async () => {
+    const m = mountConfirmModal({ confirmDisabled: false })
+    mounts.push(m)
+    await nextTick()
+
+    const confirm = findConfirmButton(m.root)
+    expect(confirm.disabled).toBe(false)
+    confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(m.onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('有 body 时 slot 内容仍渲染', async () => {
+    const m = mountConfirmModal({
+      body: 'Body copy',
+      slotText: 'Consent slot'
+    })
+    mounts.push(m)
+    await nextTick()
+
+    expect(m.root.textContent).toContain('Body copy')
+    expect(m.root.querySelector('.slot-probe')?.textContent).toBe('Consent slot')
+  })
+})

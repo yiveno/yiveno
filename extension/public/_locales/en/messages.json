@@ -1390,7 +1390,10 @@
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
   },
   "settings_privacy_sync_confirm": {
-    "message": "Turning on cloud sync aligns excerpts on this device with your account (and may upload). Synced excerpts are stored in the United States (East US / Ohio). Bookmarks stay local from this browser. Confirm you have read the privacy policy. Continue?"
+    "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts as needed. Bookmarks stay local from this browser."
+  },
+  "settings_privacy_sync_consent_label": {
+    "message": "I have read and agree to the privacy policy"
   },
   "settings_privacy_open_policy": {
     "message": "Read full privacy policy"

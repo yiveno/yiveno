@@ -17,15 +17,18 @@ const {
   closeDeleteAccountDialog,
   closeSignOutDialog,
   confirmDeleteAccount,
+  confirmDialogAction,
   confirmDialogBody,
   confirmDialogBodyLinkHref,
   confirmDialogBodyLinkLabel,
+  confirmDialogConfirmDisabled,
   confirmDialogError,
   confirmDialogLoading,
   confirmDialogOpen,
   confirmDialogTitle,
   confirmDialogTone,
   confirmSignOut,
+  privacySyncConsentChecked,
   confirmSignOutAnywayAfterFlushFail,
   dataError,
   dataWorking,
@@ -197,11 +200,17 @@ const {
     :cancel-label="t('settings_sign_out_cancel')"
     :confirm-label="confirmDialogTitle"
     :confirm-tone="confirmDialogTone"
+    :confirm-disabled="confirmDialogConfirmDisabled"
     :error="confirmDialogError || undefined"
     :loading="confirmDialogLoading"
     @close="closeConfirmDialog"
     @confirm="runConfirmDialog"
-  />
+  >
+    <label v-if="confirmDialogAction === 'privacy_sync'" class="settings-privacy-sync-consent">
+      <input v-model="privacySyncConsentChecked" type="checkbox" :disabled="confirmDialogLoading" />
+      <span>{{ t('settings_privacy_sync_consent_label') }}</span>
+    </label>
+  </AppConfirmModal>
 </template>
 
 <style scoped>
@@ -216,6 +225,21 @@ const {
 }
 
 .settings-sign-out-opt-in input {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.settings-privacy-sync-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-snug);
+  cursor: pointer;
+}
+
+.settings-privacy-sync-consent input {
   flex-shrink: 0;
   margin-top: 0.15rem;
 }

@@ -388,6 +388,7 @@ export const MESSAGE_KEYS = [
   'settings_mcp_toggle_hint',
   'settings_mcp_remote_sync_failed',
   'settings_privacy_sync_confirm',
+  'settings_privacy_sync_consent_label',
   'settings_privacy_open_policy',
   'settings_help_link_faq',
   'settings_help_link_support',
