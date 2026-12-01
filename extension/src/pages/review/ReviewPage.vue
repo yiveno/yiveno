@@ -17,6 +17,8 @@ import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
+import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import { shouldSkipOpenAiSettings } from '@/pages/review/open-ai-settings-guard'
 
 defineOptions({ name: 'ReviewPage' })
 
@@ -27,6 +29,8 @@ const SOURCE_QUOTE_MAX = 120
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const review = ref<Extract<GetDailyReviewResponse, { ok: true }> | null>(null)
+const openingAiSettings = ref(false)
+const { error: showToastError } = useAppToast()
 
 const detailPageUrl = chrome.runtime.getURL('detail.html')
 
@@ -107,14 +111,20 @@ async function loadReview(): Promise<void> {
 }
 
 async function openAiSettings(): Promise<void> {
+  if (shouldSkipOpenAiSettings(openingAiSettings.value)) {
+    return
+  }
+  openingAiSettings.value = true
   try {
     await focusOrOpenSettingsTab({ section: 'ai' })
   } catch {
     try {
       await openExtensionOptionsPage()
     } catch {
-      // 入口失败时保持页内空态，不抛到控制台以外
+      showToastError(t('error_open_settings'))
     }
+  } finally {
+    openingAiSettings.value = false
   }
 }
 
@@ -161,7 +171,7 @@ onMounted(() => {
   <AppToastHost />
   <main class="review-shell">
     <header class="review-header">
-      <AppPageHeader current="none" class="review-header-top" />
+      <AppPageHeader current="none" class="review-header-top" @navigate-error="showToastError" />
       <h1 class="review-title">{{ t('review_title') }}</h1>
       <p class="review-subtitle">{{ t('review_subtitle') }}</p>
     </header>
@@ -185,7 +195,13 @@ onMounted(() => {
     <section v-else-if="showDreamingOff" class="review-empty" role="status">
       <p class="review-empty-title">{{ t('review_empty_dreaming_off_title') }}</p>
       <p class="review-empty-copy">{{ t('review_empty_dreaming_off_body') }}</p>
-      <AppButton type="button" variant="tonal" @click="openAiSettings">
+      <AppButton
+        type="button"
+        variant="tonal"
+        :busy="openingAiSettings"
+        :busy-label="t('settings_privacy_working')"
+        @click="openAiSettings"
+      >
         {{ t('review_empty_dreaming_off_open_settings') }}
       </AppButton>
     </section>

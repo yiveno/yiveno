@@ -56,6 +56,8 @@ const props = defineProps<{
   selectedDetailExportIds?: Set<string>
   /** 为 true 时结果卡才显示 detail export 勾选框 */
   detailExportSelectionActive?: boolean
+  /** 画像批准/忽略进行中的 factId（父级 busy 真相） */
+  portraitBusyFactIds?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -909,6 +911,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             type="button"
             variant="text"
             class="assistant-turn-retry"
+            :disabled="pending"
             :title="t('action_retry')"
             :aria-label="t('action_retry')"
             @click="emit('retryTurn', { clue: turn.retryClue })"
@@ -1011,6 +1014,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <AppButton
             type="button"
             variant="text"
+            :busy="cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))"
+            :busy-label="t('settings_privacy_working')"
             :title="t('portrait_approve')"
             :aria-label="t('portrait_approve')"
             @click="
@@ -1025,6 +1030,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <AppButton
             type="button"
             variant="text"
+            :busy="cluster.items.some(item => (portraitBusyFactIds ?? []).includes(item.factId))"
+            :busy-label="t('settings_privacy_working')"
             :title="t('portrait_decline')"
             :aria-label="t('portrait_decline')"
             @click="
@@ -1062,6 +1069,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               <AppButton
                 type="button"
                 variant="text"
+                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :busy-label="t('settings_privacy_working')"
                 :title="t('portrait_approve')"
                 :aria-label="t('portrait_approve')"
                 @click="emit('portraitApprove', item.factId)"
@@ -1071,6 +1080,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               <AppButton
                 type="button"
                 variant="text"
+                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :busy-label="t('settings_privacy_working')"
                 :title="t('portrait_decline')"
                 :aria-label="t('portrait_decline')"
                 @click="emit('portraitDecline', item.factId)"
@@ -1103,6 +1114,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               <AppButton
                 type="button"
                 variant="text"
+                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :busy-label="t('settings_privacy_working')"
                 :title="t('portrait_approve')"
                 :aria-label="t('portrait_approve')"
                 @click="emit('portraitApprove', item.factId)"
@@ -1112,6 +1125,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               <AppButton
                 type="button"
                 variant="text"
+                :busy="(portraitBusyFactIds ?? []).includes(item.factId)"
+                :busy-label="t('settings_privacy_working')"
                 :title="t('portrait_decline')"
                 :aria-label="t('portrait_decline')"
                 @click="emit('portraitDecline', item.factId)"
@@ -1125,6 +1140,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           type="button"
           variant="text"
           class="portrait-pending-modal__ignore-all"
+          :busy="
+            pendingClustersModalView.hiddenPendingItems.some(item =>
+              (portraitBusyFactIds ?? []).includes(item.factId)
+            )
+          "
+          :busy-label="t('settings_privacy_working')"
           :title="t('portrait_pending_ignore_all')"
           :aria-label="t('portrait_pending_ignore_all')"
           @click="

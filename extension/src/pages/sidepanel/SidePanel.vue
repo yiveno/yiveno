@@ -60,6 +60,11 @@ import {
   buildPortraitSummaryViewModel,
   type PortraitSummaryViewModel
 } from '@/core/portrait/render-portrait-summary'
+import {
+  portraitActionFailureToastKey,
+  selectIdlePortraitFactIds,
+  shouldSkipPortraitFactAction
+} from '@/pages/sidepanel/portrait-action-busy'
 import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import {
   authConnectWebsite,
@@ -201,6 +206,9 @@ let captchaRetryTimer: ReturnType<typeof setTimeout> | null = null
 /** invalid 退登后：全量回迁提示（flush 成败分文案） */
 const signOutRemapNotice = ref<SignOutRemapNotice | null>(null)
 const signOutRemapExportBusy = ref(false)
+/** 画像批准/忽略进行中的 factId（pending 唯一真相）。 */
+const portraitBusyFactIdSet = ref<ReadonlySet<string>>(new Set())
+const portraitBusyFactIds = computed(() => [...portraitBusyFactIdSet.value])
 /** 扩展已登录且官网 UI 桥为另一账号 */
 const showWebsiteAccountMismatch = ref(false)
 /** 壳级断网薄适配（ADR-021）：本机库可读、云端理解不可用（不可 dismiss；恢复在线自动隐） */
@@ -939,6 +947,7 @@ async function exportAfterSignOutRemap(): Promise<void> {
   try {
     const response = await exportLocalMemory()
     if (!response.ok) {
+      showToastError(t('sidepanel_sign_out_remap_export_failed'))
       return
     }
     const blob = new Blob(
@@ -964,7 +973,7 @@ async function exportAfterSignOutRemap(): Promise<void> {
     anchor.click()
     URL.revokeObjectURL(url)
   } catch {
-    // 忽略：用户可再试
+    showToastError(t('sidepanel_sign_out_remap_export_failed'))
   } finally {
     signOutRemapExportBusy.value = false
   }
@@ -1798,119 +1807,183 @@ function schedulePortraitNarrativeRefresh(turnId: string, view: PortraitSummaryV
   })
 }
 
+function addPortraitBusyFactIds(factIds: readonly string[]): void {
+  const next = new Set(portraitBusyFactIdSet.value)
+  for (const factId of factIds) {
+    next.add(factId)
+  }
+  portraitBusyFactIdSet.value = next
+}
+
+function removePortraitBusyFactIds(factIds: readonly string[]): void {
+  const next = new Set(portraitBusyFactIdSet.value)
+  for (const factId of factIds) {
+    next.delete(factId)
+  }
+  portraitBusyFactIdSet.value = next
+}
+
 /** 画像推断项：批准 → 本地视图移出 pending，行文案改 direct 措辞。 */
 async function handlePortraitApprove(factId: string): Promise<void> {
-  const response = await portraitApproveFact(factId).catch(() => null)
-  if (!response?.ok) {
+  if (shouldSkipPortraitFactAction(portraitBusyFactIdSet.value, factId)) {
     return
   }
-  let targetTurnId: string | null = null
-  conversationTurns.value = conversationTurns.value.map(turn => {
-    if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-      return turn
+  addPortraitBusyFactIds([factId])
+  try {
+    const response = await portraitApproveFact(factId).catch(() => null)
+    if (!response?.ok) {
+      showToastError(t('portrait_action_failed'))
+      return
     }
-    targetTurnId = turn.id
-    return {
-      ...turn,
-      portraitSummaryView: applyPortraitApproveToView(turn.portraitSummaryView, factId, t)
+    let targetTurnId: string | null = null
+    conversationTurns.value = conversationTurns.value.map(turn => {
+      if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
+        return turn
+      }
+      targetTurnId = turn.id
+      return {
+        ...turn,
+        portraitSummaryView: applyPortraitApproveToView(turn.portraitSummaryView, factId, t)
+      }
+    })
+    const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
+    if (updated?.role === 'assistant' && updated.portraitSummaryView) {
+      schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
     }
-  })
-  const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-  if (updated?.role === 'assistant' && updated.portraitSummaryView) {
-    schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
+  } finally {
+    removePortraitBusyFactIds([factId])
   }
 }
 
 /** 整簇批准：依次写库后一次性更新视图。 */
 async function handlePortraitApproveCluster(factIds: string[]): Promise<void> {
-  const okIds: string[] = []
-  for (const factId of factIds) {
-    const response = await portraitApproveFact(factId).catch(() => null)
-    if (response?.ok) {
-      okIds.push(factId)
-    }
-  }
-  if (okIds.length === 0) {
+  const idleIds = selectIdlePortraitFactIds(portraitBusyFactIdSet.value, factIds)
+  if (idleIds.length === 0) {
     return
   }
-  let targetTurnId: string | null = null
-  conversationTurns.value = conversationTurns.value.map(turn => {
-    if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-      return turn
+  addPortraitBusyFactIds(idleIds)
+  try {
+    const okIds: string[] = []
+    let failCount = 0
+    for (const factId of idleIds) {
+      const response = await portraitApproveFact(factId).catch(() => null)
+      if (response?.ok) {
+        okIds.push(factId)
+      } else {
+        failCount += 1
+      }
     }
-    targetTurnId = turn.id
-    return {
-      ...turn,
-      portraitSummaryView: applyPortraitApproveClusterToView(turn.portraitSummaryView, okIds, t)
+    if (okIds.length > 0) {
+      let targetTurnId: string | null = null
+      conversationTurns.value = conversationTurns.value.map(turn => {
+        if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
+          return turn
+        }
+        targetTurnId = turn.id
+        return {
+          ...turn,
+          portraitSummaryView: applyPortraitApproveClusterToView(turn.portraitSummaryView, okIds, t)
+        }
+      })
+      const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
+      if (updated?.role === 'assistant' && updated.portraitSummaryView) {
+        schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
+      }
     }
-  })
-  const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-  if (updated?.role === 'assistant' && updated.portraitSummaryView) {
-    schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
+    const toastKey = portraitActionFailureToastKey(okIds.length, failCount)
+    if (toastKey) {
+      showToastError(t(toastKey))
+    }
+  } finally {
+    removePortraitBusyFactIds(idleIds)
   }
 }
 
 /** 画像推断项：忽略 → 本地视图移除。 */
 async function handlePortraitDecline(factId: string): Promise<void> {
-  const response = await portraitDeclineFact(factId).catch(() => null)
-  if (!response?.ok) {
+  if (shouldSkipPortraitFactAction(portraitBusyFactIdSet.value, factId)) {
     return
   }
-  let targetTurnId: string | null = null
-  conversationTurns.value = conversationTurns.value.map(turn => {
-    if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-      return turn
+  addPortraitBusyFactIds([factId])
+  try {
+    const response = await portraitDeclineFact(factId).catch(() => null)
+    if (!response?.ok) {
+      showToastError(t('portrait_action_failed'))
+      return
     }
-    targetTurnId = turn.id
-    const nextView = applyPortraitDeclineToView(turn.portraitSummaryView, factId, t)
-    return {
-      ...turn,
-      text: nextView.empty ? t('portrait_empty') : turn.text,
-      portraitSummaryView: nextView
+    let targetTurnId: string | null = null
+    conversationTurns.value = conversationTurns.value.map(turn => {
+      if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
+        return turn
+      }
+      targetTurnId = turn.id
+      const nextView = applyPortraitDeclineToView(turn.portraitSummaryView, factId, t)
+      return {
+        ...turn,
+        text: nextView.empty ? t('portrait_empty') : turn.text,
+        portraitSummaryView: nextView
+      }
+    })
+    const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
+    if (
+      updated?.role === 'assistant' &&
+      updated.portraitSummaryView &&
+      !updated.portraitSummaryView.empty
+    ) {
+      schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
     }
-  })
-  const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-  if (
-    updated?.role === 'assistant' &&
-    updated.portraitSummaryView &&
-    !updated.portraitSummaryView.empty
-  ) {
-    schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
+  } finally {
+    removePortraitBusyFactIds([factId])
   }
 }
 
 /** 整簇忽略。 */
 async function handlePortraitDeclineCluster(factIds: string[]): Promise<void> {
-  const okIds: string[] = []
-  for (const factId of factIds) {
-    const response = await portraitDeclineFact(factId).catch(() => null)
-    if (response?.ok) {
-      okIds.push(factId)
-    }
-  }
-  if (okIds.length === 0) {
+  const idleIds = selectIdlePortraitFactIds(portraitBusyFactIdSet.value, factIds)
+  if (idleIds.length === 0) {
     return
   }
-  let targetTurnId: string | null = null
-  conversationTurns.value = conversationTurns.value.map(turn => {
-    if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-      return turn
+  addPortraitBusyFactIds(idleIds)
+  try {
+    const okIds: string[] = []
+    let failCount = 0
+    for (const factId of idleIds) {
+      const response = await portraitDeclineFact(factId).catch(() => null)
+      if (response?.ok) {
+        okIds.push(factId)
+      } else {
+        failCount += 1
+      }
     }
-    targetTurnId = turn.id
-    const nextView = applyPortraitDeclineClusterToView(turn.portraitSummaryView, okIds, t)
-    return {
-      ...turn,
-      text: nextView.empty ? t('portrait_empty') : turn.text,
-      portraitSummaryView: nextView
+    if (okIds.length > 0) {
+      let targetTurnId: string | null = null
+      conversationTurns.value = conversationTurns.value.map(turn => {
+        if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
+          return turn
+        }
+        targetTurnId = turn.id
+        const nextView = applyPortraitDeclineClusterToView(turn.portraitSummaryView, okIds, t)
+        return {
+          ...turn,
+          text: nextView.empty ? t('portrait_empty') : turn.text,
+          portraitSummaryView: nextView
+        }
+      })
+      const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
+      if (
+        updated?.role === 'assistant' &&
+        updated.portraitSummaryView &&
+        !updated.portraitSummaryView.empty
+      ) {
+        schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
+      }
     }
-  })
-  const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-  if (
-    updated?.role === 'assistant' &&
-    updated.portraitSummaryView &&
-    !updated.portraitSummaryView.empty
-  ) {
-    schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
+    const toastKey = portraitActionFailureToastKey(okIds.length, failCount)
+    if (toastKey) {
+      showToastError(t(toastKey))
+    }
+  } finally {
+    removePortraitBusyFactIds(idleIds)
   }
 }
 
@@ -2208,7 +2281,8 @@ onUnmounted(() => {
           type="button"
           variant="text"
           class="recall-website-connect-cta"
-          :disabled="signOutRemapExportBusy"
+          :busy="signOutRemapExportBusy"
+          :busy-label="t('settings_privacy_working')"
           :title="t('sidepanel_sign_out_remap_export')"
           :aria-label="t('sidepanel_sign_out_remap_export')"
           @click="exportAfterSignOutRemap"
@@ -2400,6 +2474,7 @@ onUnmounted(() => {
           :pending="isRecallRefreshing"
           :pendingLabel="recallPendingLabel"
           :pendingSteps="recallPendingSteps"
+          :portrait-busy-fact-ids="portraitBusyFactIds"
           :selected-detail-export-ids="selectedDetailExportIds"
           :detail-export-selection-active="detailExportMode"
           @open="handleCardOpen"

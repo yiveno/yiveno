@@ -29,12 +29,15 @@ const props = withDefaults(
     clueInputId?: string
     /** section aria-label（经 t()） */
     sectionAriaLabel?: string
+    /** Try it 开壳 busy（父级真相） */
+    trySidePanelBusy?: boolean
   }>(),
   {
     clueInputId: 'gs-recall-clue',
     oralClues: () => [],
     oralCluesGenerating: false,
-    showComposer: true
+    showComposer: true,
+    trySidePanelBusy: false
   }
 )
 
@@ -122,7 +125,7 @@ function handleShuffleOral(): void {
 
 function handleTrySidePanel(): void {
   const clue = (currentOralClue.value || clueDraft.value).trim()
-  if (!clue || props.libraryPhase !== 'ready') {
+  if (!clue || props.libraryPhase !== 'ready' || props.trySidePanelBusy) {
     return
   }
   emit('trySidePanel', clue)
@@ -206,6 +209,8 @@ defineExpose({
             type="button"
             variant="filled"
             class="gs-recall__oral-try"
+            :busy="trySidePanelBusy"
+            :busy-label="t('getting_started_opening_side_panel')"
             @click="handleTrySidePanel"
           >
             {{ t('getting_started_oral_sample_try') }}

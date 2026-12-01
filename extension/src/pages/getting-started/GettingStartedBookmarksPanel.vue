@@ -72,6 +72,10 @@ const trySidePanelError = ref('')
 const bookmarkSyncEnabled = ref(false)
 const syncSuggestionDismissed = ref(false)
 const syncSuggestBusy = ref(false)
+/** 开启同步建议失败时的可见错误行 */
+const syncSuggestError = ref('')
+/** Try it 开壳 busy（防重复） */
+const trySidePanelBusy = ref(false)
 /** 未同意前不展示召回区。 */
 const libraryPhase = ref<GettingStartedLibraryPhase>('ready')
 const oralClues = ref<string[]>([])
@@ -224,9 +228,11 @@ async function handleEnableSyncSuggestion(): Promise<void> {
     return
   }
   syncSuggestBusy.value = true
+  syncSuggestError.value = ''
   try {
     const response = await updateUserSettings({ chromeBookmarkSyncEnabled: true })
     if (!response.ok) {
+      syncSuggestError.value = t('getting_started_sync_suggest_failed')
       logger.warn('Onboarding', '开启书签同步失败', { errorCode: response.errorCode })
       return
     }
@@ -234,6 +240,7 @@ async function handleEnableSyncSuggestion(): Promise<void> {
     bookmarkConsent.value = response.settings.chromeBookmarkIngestEnabled
     logger.info('Onboarding', 'GS 已开启书签同步', { enabled: bookmarkSyncEnabled.value })
   } catch (error) {
+    syncSuggestError.value = t('getting_started_sync_suggest_failed')
     logger.warn('Onboarding', '开启书签同步异常', { error })
   } finally {
     syncSuggestBusy.value = false
@@ -372,9 +379,10 @@ async function loadOralCluesIfNeeded(): Promise<void> {
 
 async function handleTrySidePanel(clue: string): Promise<void> {
   const trimmed = clue.trim()
-  if (!trimmed) {
+  if (!trimmed || trySidePanelBusy.value) {
     return
   }
+  trySidePanelBusy.value = true
   trySidePanelError.value = ''
   try {
     // 先开火开壳，再落 done + 预填（禁止先 await storage 丢手势）
@@ -390,6 +398,8 @@ async function handleTrySidePanel(clue: string): Promise<void> {
   } catch (error) {
     logger.warn('Onboarding', 'GS Try it 开壳失败', { error })
     trySidePanelError.value = t('getting_started_open_side_panel_failed')
+  } finally {
+    trySidePanelBusy.value = false
   }
 }
 
@@ -484,7 +494,9 @@ onUnmounted(() => {
               type="button"
               variant="filled"
               class="gs-bookmarks__consent-cta"
-              :disabled="consentBusy || props.skipContinueBusy"
+              :busy="consentBusy"
+              :busy-label="t('settings_privacy_working')"
+              :disabled="props.skipContinueBusy"
               @click="handleAuthorize"
             >
               {{ t('getting_started_consent_cta') }}
@@ -494,7 +506,9 @@ onUnmounted(() => {
               type="button"
               variant="text"
               class="gs-bookmarks__consent-skip"
-              :disabled="consentBusy || props.skipContinueBusy"
+              :busy="props.skipContinueBusy"
+              :busy-label="t('getting_started_opening_side_panel')"
+              :disabled="consentBusy"
               @click="emit('skipContinue')"
             >
               {{ props.skipContinueLabel }}
@@ -545,7 +559,8 @@ onUnmounted(() => {
             type="button"
             variant="tonal"
             class="gs-bookmarks__consent-cta"
-            :disabled="consentBusy"
+            :busy="consentBusy"
+            :busy-label="t('settings_privacy_working')"
             @click="handleAuthorize"
           >
             {{ t('getting_started_consent_retry') }}
@@ -573,11 +588,15 @@ onUnmounted(() => {
       <div class="gs-bookmarks__consent-copy">
         <h2 class="gs-bookmarks__consent-title">{{ t('getting_started_sync_suggest_title') }}</h2>
         <p class="gs-bookmarks__consent-body">{{ t('getting_started_sync_suggest_body') }}</p>
+        <p v-if="syncSuggestError" class="gs-bookmarks__consent-error" role="alert">
+          {{ syncSuggestError }}
+        </p>
         <div class="gs-bookmarks__sync-suggest-actions">
           <AppButton
             type="button"
             variant="filled"
-            :disabled="syncSuggestBusy"
+            :busy="syncSuggestBusy"
+            :busy-label="t('settings_sync_working')"
             @click="handleEnableSyncSuggestion"
           >
             {{ t('getting_started_sync_suggest_enable') }}
@@ -609,6 +628,7 @@ onUnmounted(() => {
         :secondary-card="secondaryCard"
         :recall-done="recallDone"
         :empty-kind="emptyKind"
+        :try-side-panel-busy="trySidePanelBusy"
         @submit="handleSubmitClue"
         @open-card="handleOpenCard"
         @found-yes="handleFoundYes"

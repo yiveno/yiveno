@@ -45,6 +45,7 @@ import {
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
+import { shouldClearExcerptListLoading } from '@/pages/library/library-excerpt-list-loading'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import BookmarkLibraryTree from '@/pages/library/BookmarkLibraryTree.vue'
@@ -113,6 +114,8 @@ const debouncedQuery = ref('')
 const sort = ref<LibraryListSort>('newest')
 /** 摘录 LIST 竞态守卫：只采纳最新一次请求。 */
 let excerptListRequestToken = 0
+/** 摘录重拉 pending（ready 态下列表保留，仅状态行变化）。 */
+const excerptListLoading = ref(false)
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 /** 书签树过滤后可见行数（含文件夹）；搜索无命中空态用。 */
 const bookmarkVisibleRowCount = ref(0)
@@ -729,31 +732,38 @@ function handleLibraryRevisionStorageChanged(
 
 async function loadExcerptList() {
   const requestToken = ++excerptListRequestToken
-  const response = await listMemoryItems(buildExcerptListPayload(LIBRARY_LIST_LIMIT, 0))
-  if (requestToken !== excerptListRequestToken) {
-    return
-  }
-  if (!response.ok) {
-    loadState.value = 'error'
-    errorMessage.value = tMemoryError(response.errorCode)
-    items.value = []
-    excerptTotal.value = 0
-    listRows.value = []
-    return
-  }
-  if (!('items' in response)) {
-    loadState.value = 'error'
-    errorMessage.value = t('library_invalid_response')
-    items.value = []
-    excerptTotal.value = 0
-    listRows.value = []
-    return
-  }
+  excerptListLoading.value = true
+  try {
+    const response = await listMemoryItems(buildExcerptListPayload(LIBRARY_LIST_LIMIT, 0))
+    if (requestToken !== excerptListRequestToken) {
+      return
+    }
+    if (!response.ok) {
+      loadState.value = 'error'
+      errorMessage.value = tMemoryError(response.errorCode)
+      items.value = []
+      excerptTotal.value = 0
+      listRows.value = []
+      return
+    }
+    if (!('items' in response)) {
+      loadState.value = 'error'
+      errorMessage.value = t('library_invalid_response')
+      items.value = []
+      excerptTotal.value = 0
+      listRows.value = []
+      return
+    }
 
-  items.value = response.items
-  excerptTotal.value = response.total
-  rebuildListRows()
-  loadState.value = 'ready'
+    items.value = response.items
+    excerptTotal.value = response.total
+    rebuildListRows()
+    loadState.value = 'ready'
+  } finally {
+    if (shouldClearExcerptListLoading(requestToken, excerptListRequestToken)) {
+      excerptListLoading.value = false
+    }
+  }
 }
 
 async function loadPanel() {
@@ -1010,7 +1020,11 @@ onUnmounted(() => {
   <AppToastHost />
   <main class="library-shell">
     <header class="library-header">
-      <AppPageHeader current="library" class="library-header-top" />
+      <AppPageHeader
+        current="library"
+        class="library-header-top"
+        @navigate-error="showToastError"
+      />
       <h1 class="library-title">{{ t('library_title') }}</h1>
       <p class="library-subtitle">{{ t('library_subtitle') }}</p>
       <p class="library-review-entry">
@@ -1085,6 +1099,14 @@ onUnmounted(() => {
               </select>
             </label>
           </div>
+
+          <p
+            v-if="excerptListLoading && loadState === 'ready'"
+            class="library-status"
+            role="status"
+          >
+            {{ t('library_loading') }}
+          </p>
 
           <p v-if="loadState === 'loading'" class="library-status" role="status">
             {{ t('library_loading') }}
@@ -1265,7 +1287,13 @@ onUnmounted(() => {
         >
           {{ t('selection_toolbar_note_cancel') }}
         </AppButton>
-        <AppButton type="button" :disabled="noteEditorSaving" variant="filled" @click="saveNote">
+        <AppButton
+          type="button"
+          variant="filled"
+          :busy="noteEditorSaving"
+          :busy-label="t('selection_toolbar_note_saving')"
+          @click="saveNote"
+        >
           {{ t('selection_toolbar_note_save') }}
         </AppButton>
       </template>
@@ -1280,6 +1308,7 @@ onUnmounted(() => {
       confirm-tone="danger"
       :error="deleteConfirmError || undefined"
       :loading="deletingId !== null"
+      :confirm-loading-label="t('detail_deleting')"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteMemoryItem"
     />

@@ -746,6 +746,8 @@ function showSavedFeedback(input: {
 
 /** 预填开 Side Panel（不自动发）；成功收起浮层，失败报错。 */
 async function openRecallWithPrefill(prefill: string): Promise<boolean> {
+  const openFailedLabel =
+    safeT('selection_toolbar_open_recall_failed') ?? 'Could not open the side panel.'
   try {
     // 预填交给 SW：先开火开壳再写 session（content 先 await storage 会丢手势且与 Panel mount 竞态）。
     const response = await openRecallShell({ clue: prefill, autoSubmit: false })
@@ -756,10 +758,7 @@ async function openRecallWithPrefill(prefill: string): Promise<boolean> {
       hideToolbar()
       return true
     }
-    const failed = safeT('selection_toolbar_open_recall_failed')
-    if (failed !== null) {
-      showStatus('error', failed)
-    }
+    showStatus('error', openFailedLabel)
     scheduleHideToolbar(3200)
     return false
   } catch (error) {
@@ -767,10 +766,7 @@ async function openRecallWithPrefill(prefill: string): Promise<boolean> {
       teardown()
       return false
     }
-    const failed = safeT('selection_toolbar_open_recall_failed')
-    if (failed !== null) {
-      showStatus('error', failed)
-    }
+    showStatus('error', openFailedLabel)
     scheduleHideToolbar(3200)
     return false
   }
@@ -806,12 +802,23 @@ async function handleFindWithSelectionClick(): Promise<void> {
     }
     const prefill = buildRecallPrefillClue(built.selectedText)
     if (!prefill) {
+      showStatus('error', safeT('selection_toolbar_selection_gone') ?? 'Selection is gone')
+      scheduleHideToolbar(1600)
       return
     }
+    const openingLabel = safeT('selection_toolbar_opening_recall') ?? 'Opening…'
+    const previousTitle = findButton.title
+    const previousAria = findButton.getAttribute('aria-label') ?? previousTitle
     findButton.disabled = true
+    findButton.title = openingLabel
+    findButton.setAttribute('aria-label', openingLabel)
+    findButton.setAttribute('aria-busy', 'true')
     const ok = await openRecallWithPrefill(prefill)
     // 开壳成功会 hideToolbar → 取消确认（不落库）；失败则恢复禁用态
     if (!ok && findButton) {
+      findButton.title = previousTitle
+      findButton.setAttribute('aria-label', previousAria)
+      findButton.removeAttribute('aria-busy')
       syncRegionConfirmSaveEnabled()
     }
     return
@@ -821,18 +828,24 @@ async function handleFindWithSelectionClick(): Promise<void> {
   const selectedText = pendingCapture?.selectedText || getSelectedText()
   const prefill = buildRecallPrefillClue(selectedText)
   if (!prefill) {
-    const gone = safeT('selection_toolbar_selection_gone')
-    if (gone !== null) {
-      showStatus('error', gone)
-      scheduleHideToolbar(1600)
-    }
+    showStatus('error', safeT('selection_toolbar_selection_gone') ?? 'Selection is gone')
+    scheduleHideToolbar(1600)
     return
   }
 
+  const openingLabel = safeT('selection_toolbar_opening_recall') ?? 'Opening…'
+  const previousTitle = findButton.title
+  const previousAria = findButton.getAttribute('aria-label') ?? previousTitle
   findButton.disabled = true
+  findButton.title = openingLabel
+  findButton.setAttribute('aria-label', openingLabel)
+  findButton.setAttribute('aria-busy', 'true')
   const ok = await openRecallWithPrefill(prefill)
   if (!ok && findButton) {
     findButton.disabled = false
+    findButton.title = previousTitle
+    findButton.setAttribute('aria-label', previousAria)
+    findButton.removeAttribute('aria-busy')
   }
 }
 
@@ -843,18 +856,26 @@ async function handleSavedRecallClick(): Promise<void> {
   }
   const text = lastSavedSelectionText
   if (!text) {
+    showStatus('error', safeT('selection_toolbar_selection_gone') ?? 'Selection is gone')
+    scheduleHideToolbar(1600)
     return
   }
   const prefill = buildRecallPrefillClue(text)
   if (!prefill) {
+    showStatus('error', safeT('selection_toolbar_selection_gone') ?? 'Selection is gone')
+    scheduleHideToolbar(1600)
     return
   }
+  const openingLabel = safeT('selection_toolbar_opening_recall') ?? 'Opening…'
+  const previousLabel = savedRecallButton?.textContent ?? ''
   if (savedRecallButton) {
     savedRecallButton.disabled = true
+    savedRecallButton.textContent = openingLabel
   }
   const ok = await openRecallWithPrefill(prefill)
   if (!ok && savedRecallButton) {
     savedRecallButton.disabled = false
+    savedRecallButton.textContent = previousLabel
   }
 }
 
@@ -1312,8 +1333,11 @@ async function handleRegionCaptureUndo(): Promise<void> {
     return
   }
   const itemId = lastSavedItemId
+  const undoLabel = safeT('region_capture_undo') ?? 'Undo'
+  const undoingLabel = safeT('region_capture_undoing') ?? 'Undoing…'
   if (savedUndoButton) {
     savedUndoButton.disabled = true
+    savedUndoButton.textContent = undoingLabel
   }
   try {
     const response = await deleteMemoryItem({ id: itemId })
@@ -1321,6 +1345,10 @@ async function handleRegionCaptureUndo(): Promise<void> {
       return
     }
     if (!response?.ok) {
+      if (savedUndoButton) {
+        savedUndoButton.disabled = false
+        savedUndoButton.textContent = undoLabel
+      }
       let message = safeT('selection_toolbar_failed') ?? 'Failed'
       if (response && 'errorCode' in response && isMemoryErrorCode(response.errorCode)) {
         try {
@@ -1342,11 +1370,12 @@ async function handleRegionCaptureUndo(): Promise<void> {
       teardown()
       return
     }
-    const failed = safeT('selection_toolbar_failed')
-    if (failed !== null) {
-      showStatus('error', failed)
-      scheduleHideToolbar(1800)
+    if (savedUndoButton) {
+      savedUndoButton.disabled = false
+      savedUndoButton.textContent = undoLabel
     }
+    showStatus('error', safeT('selection_toolbar_failed') ?? 'Failed')
+    scheduleHideToolbar(1800)
   }
 }
 

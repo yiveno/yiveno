@@ -18,6 +18,8 @@ import {
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
 import { openExtensionLibraryPage } from '@/infrastructure/browser/extension-pages'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
+import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
+import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import {
   buildAutoExtractUrlIndex,
@@ -44,6 +46,7 @@ const noteEditing = ref(false)
 const noteSaving = ref(false)
 const noteDraft = ref('')
 const noteError = ref('')
+const { error: showToastError } = useAppToast()
 
 const excerpt = computed((): TextExcerptMemoryItem | null => {
   const current = item.value
@@ -276,9 +279,10 @@ onMounted(() => {
 </script>
 
 <template>
+  <AppToastHost />
   <main class="detail-shell">
     <header class="detail-header">
-      <AppPageHeader class="detail-header-top" />
+      <AppPageHeader class="detail-header-top" @navigate-error="showToastError" />
       <h1 class="detail-title">{{ t('detail_title') }}</h1>
       <p class="detail-subtitle">{{ t('detail_subtitle') }}</p>
     </header>
@@ -400,7 +404,13 @@ onMounted(() => {
             >
               {{ t('selection_toolbar_note_cancel') }}
             </AppButton>
-            <AppButton type="button" variant="filled" :disabled="noteSaving" @click="saveNote">
+            <AppButton
+              type="button"
+              variant="filled"
+              :busy="noteSaving"
+              :busy-label="t('selection_toolbar_note_saving')"
+              @click="saveNote"
+            >
               {{ t('selection_toolbar_note_save') }}
             </AppButton>
           </div>

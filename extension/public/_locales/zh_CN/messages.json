@@ -134,6 +134,9 @@
   "region_capture_undone": {
     "message": "已撤销"
   },
+  "region_capture_undoing": {
+    "message": "正在撤销…"
+  },
   "selection_toolbar_saved_hint": {
     "message": "用这段来找：「$1」— 打开后可先改再发",
     "placeholders": {
@@ -164,6 +167,9 @@
   "selection_toolbar_open_recall_failed": {
     "message": "打不开侧边栏。请点一下 Yiveno 图标。"
   },
+  "selection_toolbar_opening_recall": {
+    "message": "正在打开…"
+  },
   "selection_toolbar_failed": {
     "message": "保存失败"
   },
@@ -181,6 +187,9 @@
   },
   "selection_toolbar_note_save": {
     "message": "保存"
+  },
+  "selection_toolbar_note_saving": {
+    "message": "正在保存…"
   },
   "popup_import_failed_fallback": {
     "message": "书签导入失败。请重新加载扩展后再试。"
@@ -364,6 +373,9 @@
   },
   "sidepanel_sign_out_remap_export": {
     "message": "导出备份"
+  },
+  "sidepanel_sign_out_remap_export_failed": {
+    "message": "导出没成功，再试一次。"
   },
   "sidepanel_sign_out_remap_dismiss_aria": {
     "message": "关闭资料已保留说明"
@@ -2206,6 +2218,9 @@
       }
     }
   },
+  "detail_export_exporting": {
+    "message": "正在导出…"
+  },
   "detail_export_copy": {
     "message": "复制"
   },
@@ -3111,6 +3126,12 @@
   "getting_started_sync_suggest_dismiss": {
     "message": "不用了"
   },
+  "getting_started_sync_suggest_failed": {
+    "message": "同步没开启，再试一次。"
+  },
+  "getting_started_opening_side_panel": {
+    "message": "正在打开…"
+  },
   "settings_chrome_bookmark_import_done": {
     "message": "已导入 $COUNT$ 条书签",
     "placeholders": {
@@ -3732,6 +3753,12 @@
   },
   "portrait_decline": {
     "message": "忽略"
+  },
+  "portrait_action_failed": {
+    "message": "这条偏好没更新上，再试一次。"
+  },
+  "portrait_action_partial_failed": {
+    "message": "有几条偏好没更新上，再试一次。"
   },
   "portrait_narrative_verified": {
     "message": "你喜欢 $1。",

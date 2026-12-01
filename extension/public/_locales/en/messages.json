@@ -134,6 +134,9 @@
   "region_capture_undone": {
     "message": "Undone"
   },
+  "region_capture_undoing": {
+    "message": "Undoing…"
+  },
   "selection_toolbar_saved_hint": {
     "message": "Find with this: “$1” — edit before sending",
     "placeholders": {
@@ -164,6 +167,9 @@
   "selection_toolbar_open_recall_failed": {
     "message": "Could not open the side panel. Click the Yiveno icon."
   },
+  "selection_toolbar_opening_recall": {
+    "message": "Opening…"
+  },
   "selection_toolbar_failed": {
     "message": "Save failed"
   },
@@ -181,6 +187,9 @@
   },
   "selection_toolbar_note_save": {
     "message": "Save"
+  },
+  "selection_toolbar_note_saving": {
+    "message": "Saving…"
   },
   "popup_import_failed_fallback": {
     "message": "Bookmark import failed. Reload the extension and try again."
@@ -364,6 +373,9 @@
   },
   "sidepanel_sign_out_remap_export": {
     "message": "Export backup"
+  },
+  "sidepanel_sign_out_remap_export_failed": {
+    "message": "Couldn’t export. Try again."
   },
   "sidepanel_sign_out_remap_dismiss_aria": {
     "message": "Dismiss library kept notice"
@@ -2209,6 +2221,9 @@
       }
     }
   },
+  "detail_export_exporting": {
+    "message": "Exporting…"
+  },
   "detail_export_copy": {
     "message": "Copy"
   },
@@ -3111,6 +3126,12 @@
   "getting_started_sync_suggest_dismiss": {
     "message": "No thanks"
   },
+  "getting_started_sync_suggest_failed": {
+    "message": "Couldn’t turn on sync. Try again."
+  },
+  "getting_started_opening_side_panel": {
+    "message": "Opening…"
+  },
   "settings_chrome_bookmark_import_done": {
     "message": "$COUNT$ bookmarks imported",
     "placeholders": {
@@ -3732,6 +3753,12 @@
   },
   "portrait_decline": {
     "message": "Ignore"
+  },
+  "portrait_action_failed": {
+    "message": "Couldn’t update that preference. Try again."
+  },
+  "portrait_action_partial_failed": {
+    "message": "Some preferences couldn’t be updated. Try again."
   },
   "portrait_narrative_verified": {
     "message": "You like $1.",

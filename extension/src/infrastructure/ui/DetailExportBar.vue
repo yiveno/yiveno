@@ -41,7 +41,9 @@ const exportReady = computed(() => props.selectedCount >= DETAIL_EXPORT_MIN_ITEM
 const menuDisabled = computed(() => !exportReady.value || props.exporting === true)
 
 const statusLabel = computed(() =>
-  t('detail_export_selection_status', [String(props.selectedCount)])
+  props.exporting
+    ? t('detail_export_exporting')
+    : t('detail_export_selection_status', [String(props.selectedCount)])
 )
 
 const formatMenuItems = computed(() => [
@@ -94,7 +96,8 @@ function handleDownloadSelect(id: string): void {
         variant="outlined"
         :title="bulkHint"
         :aria-label="bulkLabel"
-        :disabled="exporting"
+        :busy="exporting"
+        :busy-label="t('detail_export_exporting')"
         @click="emit('bulk')"
       >
         <span class="detail-export-bar__bulk-inner">

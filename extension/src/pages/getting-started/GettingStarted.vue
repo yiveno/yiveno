@@ -165,7 +165,8 @@ onUnmounted(() => {
         type="button"
         :variant="hasLibrarySeed ? 'tonal' : 'text'"
         class="getting-started__continue"
-        :disabled="continueBusy"
+        :busy="continueBusy"
+        :busy-label="t('getting_started_opening_side_panel')"
         @click="handleContinue"
       >
         {{ continueLabel }}
