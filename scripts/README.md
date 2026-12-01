@@ -154,7 +154,7 @@ bunx knip -D . --no-exit-code       # 全量报告，不 exit 1
 
 - `.env.runtime/.env.development` → `extension/vite` 构建时读取
 - `worker/.dev.vars` → Wrangler 本地开发
-- `website/.env` → Astro 构建
+- `website/.env.development` / `website/.env.production` → Astro 按 mode 读取
 
 **运行：**
 

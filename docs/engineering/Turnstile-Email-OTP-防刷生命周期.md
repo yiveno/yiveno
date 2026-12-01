@@ -173,7 +173,7 @@ flowchart LR
 
 | 环境             | sitekey 去向                                                                                       |
 | ---------------- | -------------------------------------------------------------------------------------------------- |
-| 本机             | `.env.shared.local` → `bun run env:sync:dev` → `website/.env`                                      |
+| 本机             | `.env.shared.local` → `bun run env:sync:dev` → `website/.env.development`                          |
 | Cloudflare Pages | `yiveno-website` production/preview 环境变量 `PUBLIC_TURNSTILE_SITE_KEY`（**下次部署**才进静态包） |
 
 ---

@@ -248,7 +248,7 @@ const KEY_META_OVERRIDES = Object.freeze({
   PUBLIC_TURNSTILE_SITE_KEY: {
     category: 'public',
     targets: 'shared → website',
-    authority: '公开 sitekey；同步 website/.env / Pages'
+    authority: '公开 sitekey；同步 website/.env.development / .env.production / Pages'
   },
   DODO_PAYMENTS_ENVIRONMENT: {
     category: 'config',

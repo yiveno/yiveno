@@ -426,6 +426,6 @@ cd extension && bun run build   # 含 vue-tsc -b（与 typecheck / IDE 同图）
 
 - 规则文档：`docs/ENVIRONMENT.md`
 - 只维护：`.env.shared.local`、`.env.development.local`、`.env.production.local`。
-- **禁止**手改生成物：`.env.runtime/*`、`worker/.dev.vars`、`website/.env`。
+- **禁止**手改生成物：`.env.runtime/*`、`worker/.dev.vars`、`website/.env.development` / `website/.env.production`。
 - 修改环境变量后运行：`bun run env:sync:dev && bun run env:check:dev`。
 - 发布前运行：`bun run env:sync:prod && bun run env:check:prod`。

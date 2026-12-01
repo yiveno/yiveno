@@ -85,7 +85,7 @@ brew install mprocs
 - `.env.runtime/.env.development`
 - `.env.runtime/.env.production`
 - `worker/.dev.vars`
-- `website/.env`
+- `website/.env.development` / `website/.env.production`
 
 常用命令：
 

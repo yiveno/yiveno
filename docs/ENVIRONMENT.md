@@ -22,7 +22,7 @@
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - （官网 Email OTP）Supabase 启用 Email、模板含 `{{ .Token }}`、Redirect 含 `/auth/callback`；生产 SMTP = **阿里云 DirectMail**（见 `docs/AUTH_GUIDE.md`）
-- `PUBLIC_TURNSTILE_SITE_KEY`（共享源文件；同步到 `website/.env` / Pages）— Cloudflare Turnstile **公开 sitekey**
+- `PUBLIC_TURNSTILE_SITE_KEY`（共享源文件；同步到 `website/.env.development` / `website/.env.production` / Pages）— Cloudflare Turnstile **公开 sitekey**
 - `TURNSTILE_SECRET_KEY`（共享源文件 → Worker 必需 secret；与 **Supabase Attack Protection** 使用**同一 secret**）
 - `DODO_PAYMENTS_API_KEY`（checkout / 对账；生产必配；test 前缀 `dodo_test_`，live 前缀 `dodo_live_`；dev-env 按环境校验前缀；`live_mode` 下无 `dodo_live_` 标签 → ERR）
 - `DODO_PAYMENTS_WEBHOOK_KEY`（Standard Webhooks signing secret，须以 `whsec_` 开头）
@@ -70,7 +70,7 @@
 - `.env.runtime/.env.development`
 - `.env.runtime/.env.production`
 - `worker/.dev.vars`（生成后权限 **0600**；机密文件）
-- `website/.env`
+- `website/.env.development` / `website/.env.production`（按 profile 拆分；勿再用遗留 `website/.env`）
 
 本地 Worker 调参（配额 / `AI_ROUTING_MODE` 等）写 **`worker/.dev.vars.local`**（仅 `WORKER_OPTIONAL_KEYS`；`sync` **永不**写入该文件）。覆盖层出现 `WORKER_KEYS` 或未知键 → `env:check` 失败。
 
@@ -167,7 +167,7 @@ bun run env:docs:sync
 | `PUBLIC_API_BASE_URL`                      | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
 | `PUBLIC_SUPABASE_ANON_KEY`                 | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
 | `PUBLIC_SUPABASE_URL`                      | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
-| `PUBLIC_TURNSTILE_SITE_KEY`                | public   | shared → website                                                | 公开 sitekey；同步 website/.env / Pages                                                  |
+| `PUBLIC_TURNSTILE_SITE_KEY`                | public   | shared → website                                                | 公开 sitekey；同步 website/.env.development / .env.production / Pages                    |
 | `PUBLIC_WEBSITE_URL`                       | public   | website                                                         | 本地源文件 → 生成文件                                                                    |
 | `SUBSCRIPTION_RECONCILE_SCHEDULED_ENABLED` | config   | worker/.dev.vars.local → worker/.dev.vars                       | 本地 worker/.dev.vars.local 覆盖；生成产物 .dev.vars                                     |
 | `SUPABASE_ANON_KEY`                        | public   | shared → extension/worker/website                               | Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配；须为 publishable/anon |
@@ -216,7 +216,7 @@ bun run env:docs:sync
     - Capture enrichment：`POST /api/ai/enrichment/complete`；可选 `AI_ENRICHMENT_PROXY_ENABLED=false` 关闭；`AI_ENRICHMENT_DAILY_LIMIT`（默认 80，按 IP）
     - Getting Started 示意 clue：`POST /api/ai/gs-clue-samples/complete`；可选 `AI_GS_CLUE_SAMPLES_PROXY_ENABLED=false` 关闭；`AI_GS_CLUE_SAMPLES_DAILY_LIMIT`（默认 40，按 IP）
 - `website`
-  - 本地读取 `website/.env`（由 `env:sync:dev` 生成）
+  - 本地读取 `website/.env.development`（由 `env:sync:dev` 生成；production 同步写 `website/.env.production`，互不覆盖）
   - **Cloudflare Pages（`yiveno-website` · Git 连 `main`）**
     - 根目录留空（monorepo 根，才能读到 `bun.lock`）；勿再设 `website` 为 root（会触发 `npm install` → `workspace:*` 失败）
     - Build command：`bun install --frozen-lockfile && bun run --cwd website build:prod`
@@ -312,7 +312,7 @@ BGE 消融要打 **Yiveno Worker** `POST /api/ai/embed`（鉴权后才出真实�
 ## 禁止事项
 
 - 禁止手改 `worker/.dev.vars`（纯生成；本地调参用 `worker/.dev.vars.local`）
-- 禁止手改 `website/.env`
+- 禁止手改 `website/.env.development` / `website/.env.production`
 - 禁止把生产域名写进 `.env.development.local`
 - 禁止把 `localhost` 写进 `.env.production.local`
 - 禁止把真实密钥提交进仓库
