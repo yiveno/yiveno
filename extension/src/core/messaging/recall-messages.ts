@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import type { PortraitSummary } from '@/core/portrait/build-portrait-summary'
 import { ScoredConditionSchema } from '@/core/recall/condition-credibility'
 import { ParsedRecallClueSchema } from '@/core/recall/parse-recall-clue-types'
 import { PAGE_CONTEXT_MODES } from '@/core/recall/page-context-mode'
@@ -247,6 +248,12 @@ export type PortraitDeclineFactMessage = {
   payload: { factId: string }
 }
 
+/** Side Panel 常驻入口直达画像摘要（本机确定性，不经意图解析）。 */
+export type GetPortraitSummaryMessage = {
+  scope: BackgroundMessageScope
+  type: 'GET_PORTRAIT_SUMMARY'
+}
+
 export type PortraitOkResponse = { ok: true }
 export type PortraitErrorResponse = {
   ok: false
@@ -254,6 +261,9 @@ export type PortraitErrorResponse = {
   error?: string
 }
 export type PortraitMutationResponse = PortraitOkResponse | PortraitErrorResponse
+
+export type GetPortraitSummaryResponse =
+  { ok: true; summary: PortraitSummary } | PortraitErrorResponse
 
 export type RecallBackgroundMessage =
   | RecallWithClueMessage
@@ -264,6 +274,7 @@ export type RecallBackgroundMessage =
   | PortraitRefuteOnDismissMessage
   | PortraitApproveFactMessage
   | PortraitDeclineFactMessage
+  | GetPortraitSummaryMessage
 
 const portraitPromotePayloadSchema = z.object({
   conditions: z.array(ScoredConditionSchema).max(40)

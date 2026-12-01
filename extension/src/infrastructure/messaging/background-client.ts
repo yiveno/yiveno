@@ -86,6 +86,7 @@ import type {
   MemoryBackgroundResponse
 } from '@/core/messaging/memory-messages'
 import type {
+  GetPortraitSummaryResponse,
   GetRecallPageContextResponse,
   PortraitMutationResponse,
   PortraitPromoteOnConfirmMessage,
@@ -308,6 +309,14 @@ export async function portraitDeclineFact(factId: string): Promise<PortraitMutat
     scope: 'background',
     type: 'PORTRAIT_DECLINE_FACT',
     payload: { factId }
+  })
+}
+
+/** 画像常驻入口：本机直达摘要，不经意图解析。 */
+export async function getPortraitSummary(): Promise<GetPortraitSummaryResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'GET_PORTRAIT_SUMMARY'
   })
 }
 

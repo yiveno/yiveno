@@ -3910,6 +3910,15 @@
       }
     }
   },
+  "portrait_entry_open": {
+    "message": "我对你的了解"
+  },
+  "portrait_entry_busy": {
+    "message": "读取中…"
+  },
+  "portrait_entry_failed": {
+    "message": "没能读出我对你的了解，再试一次。"
+  },
   "command_voice_recall_open": {
     "message": "语音找并打开（请在快捷键页自行绑定）"
   },

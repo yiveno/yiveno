@@ -960,7 +960,10 @@ export const MESSAGE_KEYS = [
   'portrait_summary_lead',
   'portrait_summary_lead_more',
   'portrait_summary_pending_count',
-  'portrait_summary_contested_count'
+  'portrait_summary_contested_count',
+  'portrait_entry_open',
+  'portrait_entry_busy',
+  'portrait_entry_failed'
 ] as const
 
 /** Chrome `_locales` message key。 */

@@ -83,6 +83,7 @@ import {
   handleRecallWithClue
 } from '@/background/handlers/recall-handler'
 import {
+  handleGetPortraitSummary,
   handlePortraitApproveFact,
   handlePortraitDeclineFact,
   handlePortraitPromoteOnConfirm,
@@ -243,6 +244,8 @@ async function dispatchBackgroundMessage(
       return handlePortraitApproveFact(message.payload)
     case 'PORTRAIT_DECLINE_FACT':
       return handlePortraitDeclineFact(message.payload)
+    case 'GET_PORTRAIT_SUMMARY':
+      return handleGetPortraitSummary()
     case 'RECALL_CANCEL':
       return handleRecallCancel(message.payload)
     case 'GET_RECALL_PAGE_CONTEXT':

@@ -71,6 +71,7 @@ import {
   cancelRecall,
   exportLocalMemory,
   fetchAuthState,
+  getPortraitSummary,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
   portraitApproveFact,
@@ -209,6 +210,8 @@ const signOutRemapExportBusy = ref(false)
 /** 画像批准/忽略进行中的 factId（pending 唯一真相）。 */
 const portraitBusyFactIdSet = ref<ReadonlySet<string>>(new Set())
 const portraitBusyFactIds = computed(() => [...portraitBusyFactIdSet.value])
+/** 画像常驻入口 pending（busy 唯一真相）。 */
+const portraitEntryBusy = ref(false)
 /** 扩展已登录且官网 UI 桥为另一账号 */
 const showWebsiteAccountMismatch = ref(false)
 /** 壳级断网薄适配（ADR-021）：本机库可读、云端理解不可用（不可 dismiss；恢复在线自动隐） */
@@ -1591,6 +1594,36 @@ async function openDailyReview(): Promise<void> {
   }
 }
 
+/** Side Panel 常驻入口：本机直达画像摘要（不经意图解析 / Recall）。 */
+async function openPortraitSummary(): Promise<void> {
+  if (portraitEntryBusy.value) {
+    return
+  }
+  portraitEntryBusy.value = true
+  stickToBottom.value = true
+  try {
+    const response = await getPortraitSummary().catch(() => null)
+    if (!response || !response.ok) {
+      showToastError(t('portrait_entry_failed'))
+      return
+    }
+    const portraitView = buildPortraitSummaryViewModel(response.summary, t)
+    const turnId = nextTurnId()
+    conversationTurns.value.push(
+      createAssistantTurn({
+        id: turnId,
+        tone: 'confident',
+        text: portraitView.empty ? portraitView.emptyText : portraitView.introText,
+        portraitSummaryView: portraitView,
+        allowDismiss: false
+      })
+    )
+    schedulePortraitClusterThenNarrative(turnId, response.summary, portraitView)
+  } finally {
+    portraitEntryBusy.value = false
+  }
+}
+
 async function handleSendTurn(
   overrideClue?: string,
   options?: { skipPivotCheck?: boolean }
@@ -2228,6 +2261,15 @@ onUnmounted(() => {
       <p class="recall-review-entry">
         <AppButton type="button" variant="text" @click="openDailyReview">
           {{ t('review_nav_open') }}
+        </AppButton>
+        <AppButton
+          type="button"
+          variant="text"
+          :busy="portraitEntryBusy"
+          :busy-label="t('portrait_entry_busy')"
+          @click="openPortraitSummary"
+        >
+          {{ t('portrait_entry_open') }}
         </AppButton>
       </p>
 
@@ -2896,6 +2938,8 @@ onUnmounted(() => {
 }
 
 .recall-review-entry {
+  display: flex;
+  gap: var(--space-xs);
   margin: 0;
 }
 

@@ -3910,6 +3910,15 @@
       }
     }
   },
+  "portrait_entry_open": {
+    "message": "What I know about you"
+  },
+  "portrait_entry_busy": {
+    "message": "Loading…"
+  },
+  "portrait_entry_failed": {
+    "message": "Couldn’t load what I’ve picked up about you. Try again."
+  },
   "command_voice_recall_open": {
     "message": "Voice find and open (bind in shortcuts)"
   },
