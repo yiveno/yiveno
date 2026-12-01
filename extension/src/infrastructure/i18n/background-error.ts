@@ -34,7 +34,6 @@ const ACCOUNT_SYNC_ERROR_MESSAGE_KEYS: Record<AccountSyncErrorCode, MessageKey> 
   SYNC_REPLACE_LOCAL_EMPTY: 'settings_error_sync_replace_local_empty',
   SYNC_REPLACE_REMOTE_FAILED: 'settings_error_sync_replace_remote',
   SYNC_MERGE_FAILED: 'settings_error_sync_merge',
-  SYNC_RESTORE_BACKUP_FAILED: 'settings_error_sync_restore_backup',
   SYNC_INCREMENTAL_FAILED: 'settings_error_sync_incremental',
   SYNC_INCREMENTAL_OFFLINE: 'settings_error_sync_incremental_offline',
   PRIVACY_NOTICE_REQUIRED: 'settings_error_privacy_notice_required',

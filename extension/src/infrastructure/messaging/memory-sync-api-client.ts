@@ -246,25 +246,3 @@ export async function deleteRemoteAccount(
     throw error
   }
 }
-
-/** 用该账号最近一次 replace 前备份恢复云端。 */
-export async function restoreRemoteFromLatestBackup(
-  accessToken: string
-): Promise<{ backupId: string; restored: number; safetyBackupId: string }> {
-  const startedAt = flowStart('MemorySync', 'restore 最近备份')
-  try {
-    const data = await memorySyncFetch<{
-      backupId: string
-      restored: number
-      safetyBackupId: string
-    }>('/restore-latest-backup', accessToken, {
-      method: 'POST',
-      body: '{}'
-    })
-    flowOk('MemorySync', 'restore 最近备份', startedAt, data)
-    return data
-  } catch (error) {
-    flowFail('MemorySync', 'restore 最近备份', startedAt, error)
-    throw error
-  }
-}

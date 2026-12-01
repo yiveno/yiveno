@@ -92,8 +92,7 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: vi.fn(),
   pullRemoteMemoryItems: vi.fn(),
   pushRemoteMemoryItems: vi.fn(),
-  replaceRemoteWithLocalItems: vi.fn(),
-  restoreRemoteFromLatestBackup: vi.fn()
+  replaceRemoteWithLocalItems: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/extension-oauth', () => ({

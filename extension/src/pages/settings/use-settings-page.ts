@@ -42,7 +42,6 @@ import {
   fetchAiHostedQuota,
   fetchDualThreadLearningStatus,
   deleteDualThreadContributedSketches,
-  restoreLatestSyncBackup,
   setSyncEnabled,
   setMcpReadOnly,
   runIncrementalMemorySync,
@@ -213,7 +212,6 @@ export function useSettingsPage() {
   const orphanWorking = ref(false)
   const savingSync = ref(false)
   const runningIncrementalSync = ref(false)
-  const restoringSyncBackup = ref(false)
   const syncLastPulledAt = ref<string | null>(null)
   const privacyNoticeAcked = ref(false)
   const dataWorking = ref(false)
@@ -263,7 +261,6 @@ export function useSettingsPage() {
     | 'delete_cloud'
     | 'clear_orphans'
     | 'privacy_sync'
-    | 'restore_backup'
     | 'delete_third_party'
 
   const confirmDialogAction = ref<SettingsConfirmAction | null>(null)
@@ -1568,8 +1565,6 @@ export function useSettingsPage() {
         return t('settings_orphan_clear')
       case 'privacy_sync':
         return t('settings_sync_toggle')
-      case 'restore_backup':
-        return t('settings_sync_restore_backup')
       case 'delete_third_party':
         return pendingThirdPartyDeleteMode.value === 'record'
           ? t('settings_third_party_clear_record')
@@ -1594,8 +1589,6 @@ export function useSettingsPage() {
         ])
       case 'privacy_sync':
         return t('settings_privacy_sync_confirm')
-      case 'restore_backup':
-        return t('settings_sync_restore_backup_confirm')
       case 'delete_third_party': {
         const source = pendingThirdPartyDeleteSource.value
         const sourceLabel = source === 'pocket' ? 'Pocket' : 'Raindrop'
@@ -1631,8 +1624,6 @@ export function useSettingsPage() {
         return orphanWorking.value
       case 'privacy_sync':
         return savingSync.value
-      case 'restore_backup':
-        return restoringSyncBackup.value
       case 'delete_third_party':
         return thirdPartyDeleteWorking.value
       default:
@@ -1704,9 +1695,6 @@ export function useSettingsPage() {
         break
       case 'privacy_sync':
         ok = await executePrivacySyncEnable()
-        break
-      case 'restore_backup':
-        ok = await executeRestoreLatestSyncBackup()
         break
       case 'delete_third_party':
         ok = await executeDeleteThirdPartyCorpus()
@@ -2021,36 +2009,6 @@ export function useSettingsPage() {
     }
   }
 
-  /** 用云端最近一次 replace 前备份救回，并拉回本机。 */
-  function handleRestoreLatestSyncBackup() {
-    if (!signedIn.value || restoringSyncBackup.value) {
-      return
-    }
-    confirmDialogError.value = ''
-    confirmDialogAction.value = 'restore_backup'
-  }
-
-  async function executeRestoreLatestSyncBackup(): Promise<boolean> {
-    restoringSyncBackup.value = true
-    try {
-      const response = await restoreLatestSyncBackup()
-      if (!response.ok) {
-        confirmDialogError.value = response.error
-          ? `${tAccountSyncError(response.errorCode)}（${response.error}）`
-          : tAccountSyncError(response.errorCode)
-        return false
-      }
-      showToastSuccess(t('settings_sync_restore_backup_done', [String(response.restored)]))
-      await refreshSyncStatus()
-      return true
-    } catch {
-      confirmDialogError.value = t('settings_error_sync_restore_backup')
-      return false
-    } finally {
-      restoringSyncBackup.value = false
-    }
-  }
-
   async function refreshWebsiteAuthMismatch(): Promise<void> {
     try {
       const ui = await readWebsiteAuthUiState()
@@ -2263,7 +2221,6 @@ export function useSettingsPage() {
     executeClearOrphans,
     executeDeleteCloudMemory,
     executePrivacySyncEnable,
-    executeRestoreLatestSyncBackup,
     exportWorking,
     restoreWorking,
     handleAiFeaturesToggle,
@@ -2295,7 +2252,6 @@ export function useSettingsPage() {
     handleRestoreBackupFileSelected,
     handlePopState,
     handleRaindropFileSelected,
-    handleRestoreLatestSyncBackup,
     handleRunIncrementalSync,
     handleSelectionToolbarToggle,
     handleSignIn,
@@ -2354,7 +2310,6 @@ export function useSettingsPage() {
     refreshCommandsIfReturnedFromShortcuts,
     refreshSyncContextOnVisible,
     refreshSyncStatus,
-    restoringSyncBackup,
     runConfirmDialog,
     runThirdPartyCorpusImport,
     runningIncrementalSync,

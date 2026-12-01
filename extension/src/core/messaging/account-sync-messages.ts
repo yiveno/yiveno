@@ -27,7 +27,6 @@ export const AccountSyncErrorCodeSchema = z.enum([
   'SYNC_REPLACE_LOCAL_EMPTY', // 本机空库禁止盖云
   'SYNC_REPLACE_REMOTE_FAILED', // 云端覆盖本机失败
   'SYNC_MERGE_FAILED', // 本机与云端并集合并失败
-  'SYNC_RESTORE_BACKUP_FAILED', // 从云端备份恢复失败
   'SYNC_INCREMENTAL_FAILED', // 增量/定时同步失败
   'SYNC_INCREMENTAL_OFFLINE', // 增量同步时浏览器离线
   'PRIVACY_NOTICE_REQUIRED', // 开同步前须确认隐私说明
@@ -520,25 +519,6 @@ export type ClearOrphanOwnersResponse =
       error?: string
     }
 
-/** 用最近一次云端 replace 备份恢复，并拉回本机。 */
-export type RestoreLatestSyncBackupMessage = {
-  scope: BackgroundMessageScope
-  type: 'RESTORE_LATEST_SYNC_BACKUP'
-}
-
-export type RestoreLatestSyncBackupResponse =
-  | {
-      ok: true
-      backupId: string
-      restored: number
-      localWritten: number
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
 /** 确认当前版本隐私说明（开同步门禁）。 */
 export type AckPrivacyNoticeMessage = {
   scope: BackgroundMessageScope
@@ -713,7 +693,6 @@ export type AccountSyncBackgroundMessage =
   | SyncReplaceWithRemoteMessage
   | ExportOrphanOwnersMessage
   | ClearOrphanOwnersMessage
-  | RestoreLatestSyncBackupMessage
   | AckPrivacyNoticeMessage
   | DeleteCloudMemoryMessage
   | DeleteAccountMessage
@@ -743,7 +722,6 @@ export type AccountSyncBackgroundResponse =
   | SyncReplaceWithRemoteResponse
   | ExportOrphanOwnersResponse
   | ClearOrphanOwnersResponse
-  | RestoreLatestSyncBackupResponse
   | AckPrivacyNoticeResponse
   | DeleteCloudMemoryResponse
   | DeleteAccountResponse

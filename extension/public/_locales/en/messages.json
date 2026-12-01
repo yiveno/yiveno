@@ -1842,9 +1842,6 @@
   "settings_error_login_migration_status": {
     "message": "Couldn’t check for local saves to import"
   },
-  "settings_section_advanced": {
-    "message": "Advanced"
-  },
   "settings_sync_toggle": {
     "message": "Sync memories to the cloud"
   },
@@ -1933,26 +1930,6 @@
   },
   "settings_error_sync_merge": {
     "message": "Could not merge memories between this device and the cloud"
-  },
-  "settings_error_sync_restore_backup": {
-    "message": "Could not restore the latest cloud backup"
-  },
-  "settings_sync_restore_backup": {
-    "message": "Restore from cloud backup"
-  },
-  "settings_sync_restore_backup_action": {
-    "message": "Restore"
-  },
-  "settings_sync_restore_backup_confirm": {
-    "message": "Overwrite the cloud with the largest sync backup, then bring it to this device. Continue?"
-  },
-  "settings_sync_restore_backup_done": {
-    "message": "Restored $COUNT$ item(s) to the cloud and this device",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
   },
   "settings_error_orphan_export": {
     "message": "Could not export leftover account data"

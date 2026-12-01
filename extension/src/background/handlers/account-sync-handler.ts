@@ -31,8 +31,7 @@ import type {
   SetSyncEnabledResponse,
   SetMcpReadOnlyResponse,
   SyncReplaceWithLocalResponse,
-  SyncReplaceWithRemoteResponse,
-  RestoreLatestSyncBackupResponse
+  SyncReplaceWithRemoteResponse
 } from '@/core/messaging/account-sync-messages'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
@@ -108,8 +107,7 @@ import {
   fetchRemoteSyncStatus,
   pullRemoteMemoryItems,
   pushRemoteMemoryItems,
-  replaceRemoteWithLocalItems,
-  restoreRemoteFromLatestBackup
+  replaceRemoteWithLocalItems
 } from '@/infrastructure/messaging/memory-sync-api-client'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
@@ -1475,7 +1473,33 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
       includeDeleted: true
     })
     const remoteRaw = await pullRemoteMemoryItems(token.accessToken)
-    const remoteParsed = parseCloudItems(remoteRaw).map(item => ({
+    const remoteStatus = await fetchRemoteSyncStatus(token.accessToken)
+    const remoteParsedRaw = parseCloudItems(remoteRaw)
+
+    // status 有数但 Zod 解析为空 → 禁止写本机（与 merge / 增量全量 pull 对齐）
+    if (remoteStatus.remoteCount > 0 && remoteParsedRaw.length === 0) {
+      flowFail(
+        'MemorySync',
+        'SYNC_REPLACE_WITH_REMOTE',
+        startedAt,
+        new Error('pull_empty_mismatch')
+      )
+      return {
+        ok: false,
+        errorCode: 'SYNC_REPLACE_REMOTE_FAILED',
+        error: 'pull_empty_mismatch'
+      }
+    }
+    if (remoteRaw.length > 0 && remoteParsedRaw.length < remoteRaw.length) {
+      flowFail('MemorySync', 'SYNC_REPLACE_WITH_REMOTE', startedAt, new Error('pull_parse_dropped'))
+      return {
+        ok: false,
+        errorCode: 'SYNC_REPLACE_REMOTE_FAILED',
+        error: `pull_parse_dropped:${remoteRaw.length - remoteParsedRaw.length}`
+      }
+    }
+
+    const remoteParsed = remoteParsedRaw.map(item => ({
       ...item,
       ownerId: binding.accountId
     }))
@@ -1485,15 +1509,25 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
 
     await memoryItemRepository.replaceOwnerItems(profile.localProfileId, [])
     const written = await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
+    const now = new Date().toISOString()
+    // 水位取云端同步面最大 updatedAt；无同步面条目时写墙钟
+    const lastPulledAt =
+      remoteItems.length > 0
+        ? remoteItems.reduce(
+            (max, item) => (item.updatedAt > max ? item.updatedAt : max),
+            remoteItems[0]!.updatedAt
+          )
+        : now
     await patchSyncPrefs({
       enabled: true,
-      lastPulledAt: new Date().toISOString()
+      lastPulledAt
     })
 
     flowOk('MemorySync', 'SYNC_REPLACE_WITH_REMOTE', startedAt, {
       written,
       remoteSyncable: remoteItems.length,
-      remoteParsed: remoteParsed.length
+      remoteParsed: remoteParsed.length,
+      lastPulledAt
     })
     return { ok: true, written }
   } catch (error) {
@@ -1501,51 +1535,6 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
     return {
       ok: false,
       errorCode: 'SYNC_REPLACE_REMOTE_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/**
- * RESTORE_LATEST_SYNC_BACKUP — 恢复云端最近一次 replace 前快照，再拉回本机。
- * 用于误开同步把云端盖小后的自救。
- * 留在本文件：依赖 {@link handleSyncReplaceWithRemote}，避免与 library 模块循环引用。
- */
-export async function handleRestoreLatestSyncBackup(): Promise<RestoreLatestSyncBackupResponse> {
-  const startedAt = flowStart('MemorySync', 'RESTORE_LATEST_SYNC_BACKUP')
-  try {
-    const [binding, token] = await Promise.all([getAccountBinding(), requireAccessToken()])
-    if (!binding || !token) {
-      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
-    }
-
-    const restored = await restoreRemoteFromLatestBackup(token.accessToken)
-    const pulled = await handleSyncReplaceWithRemote()
-    if (!pulled.ok) {
-      flowFail('MemorySync', 'RESTORE_LATEST_SYNC_BACKUP', startedAt, new Error(pulled.errorCode))
-      return {
-        ok: false,
-        errorCode: pulled.errorCode,
-        ...(pulled.error ? { error: pulled.error } : {})
-      }
-    }
-
-    flowOk('MemorySync', 'RESTORE_LATEST_SYNC_BACKUP', startedAt, {
-      backupId: restored.backupId,
-      restored: restored.restored,
-      localWritten: pulled.written
-    })
-    return {
-      ok: true,
-      backupId: restored.backupId,
-      restored: restored.restored,
-      localWritten: pulled.written
-    }
-  } catch (error) {
-    flowFail('MemorySync', 'RESTORE_LATEST_SYNC_BACKUP', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'SYNC_RESTORE_BACKUP_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }

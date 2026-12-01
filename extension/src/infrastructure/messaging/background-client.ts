@@ -26,7 +26,6 @@ import type {
   GetSubscriptionStatusResponse,
   GetSyncStatusResponse,
   RefreshAuthProfileResponse,
-  RestoreLatestSyncBackupResponse,
   AckPrivacyNoticeResponse,
   RunIncrementalMemorySyncResponse,
   SetSyncEnabledResponse,
@@ -736,14 +735,6 @@ export async function clearOrphanOwners(): Promise<ClearOrphanOwnersResponse> {
   return sendBackgroundMessage<ClearOrphanOwnersResponse>({
     scope: 'background',
     type: 'CLEAR_ORPHAN_OWNERS'
-  })
-}
-
-/** 从云端最近一次 replace 备份恢复，并拉回本机。 */
-export async function restoreLatestSyncBackup(): Promise<RestoreLatestSyncBackupResponse> {
-  return sendBackgroundMessage<RestoreLatestSyncBackupResponse>({
-    scope: 'background',
-    type: 'RESTORE_LATEST_SYNC_BACKUP'
   })
 }
 

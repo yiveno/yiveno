@@ -1839,9 +1839,6 @@
   "settings_error_login_migration_status": {
     "message": "无法检查可导入的本机保存"
   },
-  "settings_section_advanced": {
-    "message": "高级"
-  },
   "settings_sync_toggle": {
     "message": "将记忆同步到云端"
   },
@@ -1930,26 +1927,6 @@
   },
   "settings_error_sync_merge": {
     "message": "无法在本机与云端之间合并记忆"
-  },
-  "settings_error_sync_restore_backup": {
-    "message": "无法恢复最近的云端备份"
-  },
-  "settings_sync_restore_backup": {
-    "message": "从云端备份恢复"
-  },
-  "settings_sync_restore_backup_action": {
-    "message": "恢复"
-  },
-  "settings_sync_restore_backup_confirm": {
-    "message": "用最大的同步备份覆盖云端，再拉回本机。继续？"
-  },
-  "settings_sync_restore_backup_done": {
-    "message": "已恢复 $COUNT$ 条到云端与本机",
-    "placeholders": {
-      "COUNT": {
-        "content": "$1"
-      }
-    }
   },
   "settings_error_orphan_export": {
     "message": "无法导出残留账号数据"

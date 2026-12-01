@@ -32,7 +32,6 @@ import {
   handleGetSyncStatus,
   handleRefreshAuthProfile,
   handleResolveLoginMigration,
-  handleRestoreLatestSyncBackup,
   handleIncrementalMemorySync,
   handleSetSyncEnabled,
   handleSetMcpReadOnly,
@@ -194,8 +193,6 @@ async function dispatchBackgroundMessage(
       return handleExportOrphanOwners()
     case 'CLEAR_ORPHAN_OWNERS':
       return handleClearOrphanOwners()
-    case 'RESTORE_LATEST_SYNC_BACKUP':
-      return handleRestoreLatestSyncBackup()
     case 'ACK_PRIVACY_NOTICE':
       return handleAckPrivacyNotice()
     case 'DELETE_CLOUD_MEMORY':

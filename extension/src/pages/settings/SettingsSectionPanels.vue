@@ -82,7 +82,6 @@ const {
   handlePocketFileSelected,
   handleRaindropFileSelected,
   handleRestoreBackupFileSelected,
-  handleRestoreLatestSyncBackup,
   handleRunIncrementalSync,
   handleSelectionToolbarToggle,
   handleVoiceRecallOpenToggle,
@@ -117,7 +116,6 @@ const {
   privacyPolicyUrl,
   restoreWorking,
   supportUrl,
-  restoringSyncBackup,
   runningIncrementalSync,
   savingAiFeatures,
   savingContentExtract,
@@ -595,39 +593,6 @@ const {
           >
             {{ runningIncrementalSync ? t('settings_sync_now_working') : t('settings_sync_now') }}
           </AppButton>
-        </div>
-
-        <div
-          v-if="signedIn"
-          class="settings-subsection"
-          aria-labelledby="settings-advanced-heading"
-        >
-          <h3 id="settings-advanced-heading" class="settings-subsection-title">
-            {{ t('settings_section_advanced') }}
-          </h3>
-          <div class="settings-card-stack">
-            <SettingsActionRow :title="t('settings_sync_restore_backup')">
-              <AppButton
-                type="button"
-                :disabled="
-                  restoringSyncBackup ||
-                  savingSync ||
-                  signingOut ||
-                  orphanWorking ||
-                  runningIncrementalSync
-                "
-                :title="t('settings_sync_restore_backup')"
-                variant="outlined"
-                @click="handleRestoreLatestSyncBackup"
-              >
-                {{
-                  restoringSyncBackup
-                    ? t('settings_orphan_working')
-                    : t('settings_sync_restore_backup_action')
-                }}
-              </AppButton>
-            </SettingsActionRow>
-          </div>
         </div>
 
         <div v-if="hasOrphanOwners" class="settings-orphan">
