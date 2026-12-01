@@ -1129,12 +1129,6 @@ onUnmounted(() => {
               <p class="library-empty-copy">{{ t('library_bookmark_importing_body') }}</p>
               <p class="library-import-detail">{{ bookmarkImportDetailLine }}</p>
               <AppLinearProgress
-                v-if="bookmarkImportPercent === undefined"
-                class="library-import-bar"
-                :aria-label="t('library_bookmark_import_progress_aria')"
-              />
-              <AppLinearProgress
-                v-else
                 class="library-import-bar"
                 :value="bookmarkImportPercent"
                 :aria-label="t('library_bookmark_import_progress_aria')"
@@ -1167,12 +1161,6 @@ onUnmounted(() => {
               <div v-if="showBookmarkImportProgress" class="library-import-banner" role="status">
                 <p class="library-import-detail">{{ bookmarkImportDetailLine }}</p>
                 <AppLinearProgress
-                  v-if="bookmarkImportPercent === undefined"
-                  class="library-import-bar"
-                  :aria-label="t('library_bookmark_import_progress_aria')"
-                />
-                <AppLinearProgress
-                  v-else
                   class="library-import-bar"
                   :value="bookmarkImportPercent"
                   :aria-label="t('library_bookmark_import_progress_aria')"

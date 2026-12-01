@@ -5,9 +5,11 @@
 defineOptions({ name: 'AppLinearProgress' })
 
 defineProps<{
-  /** 0–1；不传则 indeterminate */
-  value?: number
-  ariaLabel?: string
+  /**
+   * 0–1；不传或显式 undefined 均为不确定态（exactOptionalPropertyTypes 需写 `| undefined`）。
+   */
+  value?: number | undefined
+  ariaLabel?: string | undefined
 }>()
 </script>
 
@@ -65,6 +67,15 @@ defineProps<{
   100% {
     width: 20%;
     margin-left: 100%;
+  }
+}
+
+/** 减少动效：停不定动画，改为静态半宽条 */
+@media (prefers-reduced-motion: reduce) {
+  .app-linear-progress__bar--indeterminate {
+    width: 50%;
+    margin-left: 0;
+    animation: none;
   }
 }
 </style>

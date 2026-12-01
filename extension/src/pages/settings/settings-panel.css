@@ -151,6 +151,29 @@
   border-top: 1px solid var(--border);
 }
 
+/** 长任务进度条：贴在状态行 / 动作区下方，无假百分比 */
+.settings-long-running-progress {
+  margin: 0 var(--space-md) var(--space-sm);
+  width: calc(100% - 2 * var(--space-md));
+  max-width: 100%;
+}
+
+.settings-long-running-progress--inline {
+  margin: var(--space-sm) 0 0;
+  width: 100%;
+}
+
+.settings-group__card .settings-group__status + .settings-long-running-progress,
+.settings-group__card .settings-third-party-status + .settings-long-running-progress {
+  margin-top: calc(-1 * var(--space-xs));
+}
+
+.settings-group__card .settings-long-running-progress + .settings-toggle,
+.settings-group__card .settings-long-running-progress + .settings-action-row--embedded,
+.settings-group__card .settings-long-running-progress + .settings-third-party-status {
+  border-top: 1px solid var(--border);
+}
+
 .settings-group__card .settings-status-strip {
   border: none;
   border-radius: 0;

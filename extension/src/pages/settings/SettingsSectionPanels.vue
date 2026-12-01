@@ -6,6 +6,7 @@ import {
 } from '@/core/settings/settings-sections'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
@@ -43,6 +44,7 @@ const {
   chromeBookmarkImportIsReimport,
   chromeBookmarkImportStatusCopy,
   chromeBookmarkImportStatusKind,
+  chromeBookmarkImportProgressValue,
   chromeBookmarkSyncEnabled,
   showChromeBookmarkImportEntry,
   commandRows,
@@ -132,6 +134,8 @@ const {
   behaviorClearBusy,
   behaviorClearDone,
   behaviorImportStatusCopy,
+  showBehaviorImportProgress,
+  syncProgressSlot,
   savingMcpReadOnly,
   savingRecallOutcomeSoftAdjust,
   savingDualThreadLocalLearning,
@@ -241,6 +245,12 @@ const {
               >
                 {{ chromeBookmarkImportStatusCopy }}
               </p>
+              <AppLinearProgress
+                v-if="chromeBookmarkImportProgressValue !== null"
+                class="settings-long-running-progress"
+                :value="chromeBookmarkImportProgressValue ?? undefined"
+                :aria-label="chromeBookmarkImportStatusCopy"
+              />
               <div v-if="showChromeBookmarkImportEntry" class="settings-toggle">
                 <div class="settings-toggle-copy">
                   <span class="settings-toggle-title">{{
@@ -302,6 +312,13 @@ const {
                     {{ t('settings_behavior_import_action') }}
                   </AppButton>
                 </div>
+                <AppLinearProgress
+                  v-if="showBehaviorImportProgress"
+                  class="settings-long-running-progress"
+                  :aria-label="
+                    behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
+                  "
+                />
                 <div class="settings-toggle">
                   <div class="settings-toggle-copy">
                     <span class="settings-toggle-title">{{
@@ -547,6 +564,11 @@ const {
             <p v-if="savingSync" class="settings-status settings-group__status" role="status">
               {{ t('settings_sync_working') }}
             </p>
+            <AppLinearProgress
+              v-if="syncProgressSlot === 'saving'"
+              class="settings-long-running-progress"
+              :aria-label="t('settings_sync_working')"
+            />
             <p
               v-if="signedIn && !subscriptionIsPro"
               class="settings-status settings-group__status"
@@ -605,6 +627,11 @@ const {
           >
             {{ t('settings_sync_now') }}
           </AppButton>
+          <AppLinearProgress
+            v-if="syncProgressSlot === 'incremental'"
+            class="settings-long-running-progress settings-long-running-progress--inline"
+            :aria-label="t('settings_sync_now_working')"
+          />
         </div>
 
         <div v-if="hasOrphanOwners" class="settings-orphan">

@@ -82,6 +82,11 @@ import {
   resolveChromeBookmarkImportStatusView
 } from '@/pages/settings/chrome-bookmark-import-status-copy'
 import {
+  resolveChromeBookmarkImportProgressValue,
+  resolveSyncProgressSlot,
+  shouldShowBehaviorImportProgress
+} from '@/pages/settings/settings-long-running-progress'
+import {
   resolveThirdPartyDeleteMode,
   resolveThirdPartySourceStatusView,
   type ThirdPartyCorpusSummaryView,
@@ -528,6 +533,13 @@ export function useSettingsPage() {
     return tChromeBookmarkImportError(view.errorCode ?? 'BOOKMARK_IMPORT_FAILED')
   })
 
+  /**
+   * 书签导入进度条派生：running + 有总量 → 0–1；running 无总量 → undefined；非 running → null（不渲染）。
+   */
+  const chromeBookmarkImportProgressValue = computed(() =>
+    resolveChromeBookmarkImportProgressValue(chromeBookmarkImportStatusView.value)
+  )
+
   /** 重新导入完成提示（带条数）；优先真实库存，缺省回退 import state。 */
   const reimportChromeBookmarksDoneText = computed(() => {
     if (!reimportChromeBookmarksDone.value || chromeBookmarkImportState.value == null) {
@@ -852,6 +864,16 @@ export function useSettingsPage() {
     }
     return ''
   })
+
+  /** 浏览记录导入进度条：busy 或 running → 不确定态。 */
+  const showBehaviorImportProgress = computed(() =>
+    shouldShowBehaviorImportProgress(behaviorImportBusy.value, behaviorImportState.value?.status)
+  )
+
+  /** 云同步进度槽：savingSync 优先，与立即同步不同时叠同一条。 */
+  const syncProgressSlot = computed(() =>
+    resolveSyncProgressSlot(savingSync.value, runningIncrementalSync.value)
+  )
 
   /** 导入浏览记录（含可选 history 权限请求）。 */
   async function handleImportBehaviorHistory() {
@@ -2277,6 +2299,7 @@ export function useSettingsPage() {
     chromeBookmarkImportIsReimport,
     chromeBookmarkImportStatusCopy,
     chromeBookmarkImportStatusKind,
+    chromeBookmarkImportProgressValue,
     chromeBookmarkSyncEnabled,
     showChromeBookmarkImportEntry,
     linkStatusSweepEnabled,
@@ -2417,6 +2440,8 @@ export function useSettingsPage() {
     behaviorClearBusy,
     behaviorClearDone,
     behaviorImportStatusCopy,
+    showBehaviorImportProgress,
+    syncProgressSlot,
     savingMcpReadOnly,
     savingRecallOutcomeSoftAdjust,
     savingDualThreadLocalLearning,

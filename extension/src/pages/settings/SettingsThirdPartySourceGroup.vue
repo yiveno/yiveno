@@ -2,6 +2,7 @@
 import { computed, inject, type ComponentPublicInstance } from 'vue'
 import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
@@ -71,6 +72,11 @@ const deleteActionLabel = computed(() =>
       >
         {{ t('settings_third_party_importing') }}
       </p>
+      <AppLinearProgress
+        v-if="thirdPartyImportWorking"
+        class="settings-long-running-progress"
+        :aria-label="t('settings_third_party_importing')"
+      />
       <p class="settings-section-copy settings-third-party-status" role="status">
         {{ thirdPartySourceStatusCopy(source) }}
       </p>
