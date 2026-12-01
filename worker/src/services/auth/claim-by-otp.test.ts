@@ -59,7 +59,14 @@ describe('claimByOtp', () => {
 
     const result = await claimByOtp(
       createEnv(kv),
-      { anonUserId, claimToken, deviceLabel: 'Mac', platform: 'macOS' },
+      {
+        anonUserId,
+        claimToken,
+        deviceLabel: 'Mac',
+        platform: 'macOS',
+        installId: '11111111-1111-4111-8111-111111111111',
+        browserVersion: 'Chrome 131'
+      },
       {
         kv,
         getUserById: async () => ({
@@ -80,6 +87,8 @@ describe('claimByOtp', () => {
         userId: string
         deviceLabel?: string
         platform?: string
+        installId?: string
+        browserVersion?: string
         isAnonymous: boolean
       }
     ]
@@ -87,6 +96,8 @@ describe('claimByOtp', () => {
     expect(issuedArg.userId).toBe(targetUserId)
     expect(issuedArg.deviceLabel).toBe('Mac')
     expect(issuedArg.platform).toBe('macOS')
+    expect(issuedArg.installId).toBe('11111111-1111-4111-8111-111111111111')
+    expect(issuedArg.browserVersion).toBe('Chrome 131')
     expect(issuedArg.isAnonymous).toBe(false)
   })
 

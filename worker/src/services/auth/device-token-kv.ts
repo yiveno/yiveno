@@ -18,6 +18,9 @@ export const DEVICE_LABEL_MAX_LEN = 64 as const
 /** 浏览器版本整串字段长度上限（trim 后；如 Chrome 131） */
 export const BROWSER_VERSION_MAX_LEN = 32 as const
 
+/** 列表自愈：lastSeen 超过此毫秒数的设备行自动撤销（180 天） */
+export const DEVICE_STALE_REVOKE_MS = 180 * 24 * 60 * 60 * 1000
+
 const DEVTOK_PREFIX = 'devtok:' as const
 const USER_DEVS_PREFIX = 'user_devs:' as const
 const USER_META_PREFIX = 'user_meta:' as const
@@ -300,9 +303,16 @@ export async function revokeAllDevicesForUser(env: Env, userId: string): Promise
   }
 }
 
+/** ISO 时间戳解析为 ms；不可解析返回 null（坏数据不参与过期判定）。 */
+function parseTimestampMs(iso: string): number | null {
+  const ms = Date.parse(iso)
+  return Number.isFinite(ms) ? ms : null
+}
+
 /**
  * 列出用户设备：从 user_devs 取 id 后逐个核对 `devtok:` 存在性；
  * 索引漂移（无对应 token）的行不返回，并尽力从索引剔除。
+ * 再按固定顺序自愈：先过期撤销（lastSeen > 180 天），再同 installId 折叠。
  */
 export async function listDevicesForUser(
   env: Env,
@@ -310,10 +320,14 @@ export async function listDevicesForUser(
 ): Promise<{ ok: true; devices: DeviceListItem[] } | { ok: false; error: 'kv_unavailable' }> {
   if (!env.AI_USAGE_KV) return { ok: false, error: 'kv_unavailable' }
   const index = await getUserDevicesIndex(env, userId)
-  const devices: DeviceListItem[] = []
   const kept: UserDeviceIndexEntry[] = []
+  const records: DeviceTokenRecord[] = []
   let drifted = false
+  let staleRevoked = false
+  let folded = false
+  const healedDeviceIds: string[] = []
 
+  // 1) 漂移清理：token 缺失 / 已撤销 / userId 不符
   for (const entry of index.devices) {
     const token = entry.deviceToken?.trim()
     if (!token) {
@@ -341,11 +355,83 @@ export async function listDevicesForUser(
       createdAt: record.createdAt,
       deviceToken: token
     })
-    devices.push(toDeviceListItem(record))
+    records.push(record)
   }
 
-  if (drifted) {
-    await putUserDevicesIndex(env, userId, { devices: kept })
+  // 2) 过期撤销：lastSeen 可解析且早于 now - 180 天
+  const now = Date.now()
+  const afterStaleKept: UserDeviceIndexEntry[] = []
+  const afterStaleRecords: DeviceTokenRecord[] = []
+  for (let i = 0; i < kept.length; i++) {
+    const entry = kept[i]!
+    const record = records[i]!
+    const lastSeenMs = parseTimestampMs(record.lastSeenAt)
+    if (lastSeenMs !== null && lastSeenMs < now - DEVICE_STALE_REVOKE_MS) {
+      staleRevoked = true
+      healedDeviceIds.push(record.deviceId)
+      const token = entry.deviceToken?.trim()
+      if (token) await deleteDeviceTokenRecord(env, token)
+      continue
+    }
+    afterStaleKept.push(entry)
+    afterStaleRecords.push(record)
+  }
+
+  // 3) 同 installId 折叠：保留 lastSeen 最新（并列保留 createdAt 最新）；无 installId 不参与
+  const survivors = new Set<number>()
+  const byInstallId = new Map<string, number[]>()
+  for (let i = 0; i < afterStaleRecords.length; i++) {
+    const installId = afterStaleRecords[i]!.installId?.trim()
+    if (!installId) {
+      survivors.add(i)
+      continue
+    }
+    const group = byInstallId.get(installId)
+    if (group) group.push(i)
+    else byInstallId.set(installId, [i])
+  }
+
+  for (const indices of byInstallId.values()) {
+    let best = indices[0]!
+    for (let j = 1; j < indices.length; j++) {
+      const idx = indices[j]!
+      const bestRec = afterStaleRecords[best]!
+      const cand = afterStaleRecords[idx]!
+      const bestSeen = parseTimestampMs(bestRec.lastSeenAt) ?? 0
+      const candSeen = parseTimestampMs(cand.lastSeenAt) ?? 0
+      if (candSeen > bestSeen) {
+        best = idx
+        continue
+      }
+      if (candSeen === bestSeen) {
+        const bestCreated = parseTimestampMs(bestRec.createdAt) ?? 0
+        const candCreated = parseTimestampMs(cand.createdAt) ?? 0
+        if (candCreated > bestCreated) best = idx
+      }
+    }
+    survivors.add(best)
+    for (const idx of indices) {
+      if (idx === best) continue
+      folded = true
+      healedDeviceIds.push(afterStaleRecords[idx]!.deviceId)
+      const token = afterStaleKept[idx]!.deviceToken?.trim()
+      if (token) await deleteDeviceTokenRecord(env, token)
+    }
+  }
+
+  const finalKept: UserDeviceIndexEntry[] = []
+  const devices: DeviceListItem[] = []
+  for (let i = 0; i < afterStaleKept.length; i++) {
+    if (!survivors.has(i)) continue
+    finalKept.push(afterStaleKept[i]!)
+    devices.push(toDeviceListItem(afterStaleRecords[i]!))
+  }
+
+  if (drifted || staleRevoked || folded) {
+    if (healedDeviceIds.length > 0) {
+      warn('[DeviceAuth] listDevices 自愈撤销', { userId, revokedDeviceIds: healedDeviceIds })
+    }
+    await putUserDevicesIndex(env, userId, { devices: finalKept })
   }
 
   return { ok: true, devices }

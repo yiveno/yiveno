@@ -333,7 +333,7 @@ export type ExtensionAuthStatusProbeResult =
 
 /**
  * 探测本机扩展登录态（Connect 前短路 / 冲突检测）。
- * 探测失败 / 未装扩展 → unreachable（可继续 register）。
+ * 探测失败 / 未装扩展 → unreachable（registerAndHandoff 会短等重试；仍失败则中止）。
  */
 export async function probeExtensionAuthStatus(
   extensionId: string,
@@ -471,7 +471,19 @@ export async function registerAndHandoffDeviceToExtension(input: {
     return { status: 'failed', error: 'missing_connect_pending' }
   }
 
-  const probed = await probeExtensionAuthStatus(extensionId, input.userId)
+  let probed = await probeExtensionAuthStatus(extensionId, input.userId)
+  // unreachable：与 handoff 唤醒同节奏，400ms 后再探一次；仍不可达则禁止无 installId 注册
+  if (probed.kind === 'unreachable') {
+    console.warn('[ExtensionHandoff] 首次 probe unreachable，400ms 后重试')
+    await new Promise<void>(resolve => {
+      window.setTimeout(resolve, 400)
+    })
+    probed = await probeExtensionAuthStatus(extensionId, input.userId)
+    if (probed.kind === 'unreachable') {
+      console.warn('[ExtensionHandoff] 二次 probe 仍 unreachable，中止 register')
+      return { status: 'failed', error: 'extension_unreachable' }
+    }
+  }
   if (probed.kind === 'same_account') {
     console.warn('[ExtensionHandoff] 扩展已是同一账号，跳过 device-register')
     rememberConnectedExtensionId(extensionId)
@@ -492,10 +504,9 @@ export async function registerAndHandoffDeviceToExtension(input: {
     })
   }
 
-  const registerApiBase =
-    probed.kind !== 'unreachable' && probed.apiBaseUrl ? probed.apiBaseUrl : undefined
-  const registerInstallId =
-    probed.kind !== 'unreachable' && probed.installId ? probed.installId : undefined
+  // 可达但旧版扩展无 installId：保持兼容，继续注册（豁免幂等）
+  const registerApiBase = probed.apiBaseUrl ? probed.apiBaseUrl : undefined
+  const registerInstallId = probed.installId ? probed.installId : undefined
 
   const registered = await registerDeviceFromWebsite(input.websiteAccessToken, {
     extensionId,

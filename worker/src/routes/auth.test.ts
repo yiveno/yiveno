@@ -556,7 +556,9 @@ describe('auth routes', () => {
         body: JSON.stringify({
           claimToken: 's'.repeat(64),
           deviceLabel: 'Chrome',
-          platform: 'macOS'
+          platform: 'macOS',
+          installId: '11111111-1111-4111-8111-111111111111',
+          browserVersion: 'Chrome 131'
         })
       },
       env
@@ -572,9 +574,49 @@ describe('auth routes', () => {
       anonUserId: issued.userId,
       claimToken: 's'.repeat(64),
       deviceLabel: 'Chrome',
-      platform: 'macOS'
+      platform: 'macOS',
+      installId: '11111111-1111-4111-8111-111111111111',
+      browserVersion: 'Chrome 131'
     })
     okSpy.mockRestore()
+
+    // 非法 installId / browserVersion → 按未传（null），不拒绝请求
+    const illegalSpy = spyOn(claimByOtpMod, 'claimByOtp').mockResolvedValue({
+      ok: true,
+      data: {
+        deviceToken: 'ydt_' + '3'.repeat(64),
+        deviceId: 'dev-illegal',
+        userId: 'target-user',
+        email: 't@ex.com',
+        displayName: null,
+        avatarUrl: null,
+        isAnonymous: false,
+        uninstallRevokeToken: null
+      }
+    })
+    const illegalRes = await app.request(
+      '/api/auth/claim-by-otp',
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${issued.deviceToken}`
+        },
+        body: JSON.stringify({
+          claimToken: 't'.repeat(64),
+          installId: '',
+          browserVersion: 'X'.repeat(33)
+        })
+      },
+      env
+    )
+    expect(illegalRes.status).toBe(200)
+    expect(illegalSpy.mock.calls[0]?.[1]).toMatchObject({
+      claimToken: 't'.repeat(64),
+      installId: null,
+      browserVersion: null
+    })
+    illegalSpy.mockRestore()
 
     const failSpy = spyOn(claimByOtpMod, 'claimByOtp').mockResolvedValue({
       ok: false,

@@ -314,4 +314,68 @@ describe('registerAndHandoffDeviceToExtension：按扩展基址注册 + token �
     expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
     expect(rollbackSpy).toHaveBeenCalledWith('ydt_' + 'a'.repeat(64), 'http://127.0.0.1:8787')
   })
+
+  it('两次 unreachable → registerDeviceFromWebsite 零调用且返回 failed', async () => {
+    stubChromeResponses([null, null])
+    const registerSpy = vi.spyOn(registerDevice, 'registerDeviceFromWebsite')
+    const result = await registerAndHandoffDeviceToExtension({
+      websiteAccessToken: 'website-at',
+      userId: '22222222-2222-4222-8222-222222222222'
+    })
+    expect(result).toEqual({ status: 'failed', error: 'extension_unreachable' })
+    expect(registerSpy).not.toHaveBeenCalled()
+  })
+
+  it('首次 unreachable、二次 signed_out 带 installId → 正常注册并透传', async () => {
+    stubChromeResponses([
+      null,
+      {
+        ok: true,
+        signedIn: false,
+        apiBaseUrl: 'http://127.0.0.1:8787',
+        installId: '11111111-1111-4111-8111-111111111111'
+      },
+      // wake probe for handoff
+      {
+        ok: true,
+        signedIn: false,
+        apiBaseUrl: 'http://127.0.0.1:8787',
+        installId: '11111111-1111-4111-8111-111111111111'
+      },
+      // handoff ok
+      { ok: true }
+    ])
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            deviceToken: 'ydt_' + 'a'.repeat(64),
+            deviceId: '33333333-3333-4333-8333-333333333333',
+            userId: '22222222-2222-4222-8222-222222222222',
+            email: null,
+            displayName: null,
+            avatarUrl: null,
+            isAnonymous: false,
+            uninstallRevokeToken: null
+          }
+        }),
+        { status: 200 }
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await registerAndHandoffDeviceToExtension({
+      websiteAccessToken: 'website-at',
+      userId: '22222222-2222-4222-8222-222222222222'
+    })
+    expect(result).toEqual({ status: 'ok' })
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:8787/api/auth/device-register',
+      expect.objectContaining({ method: 'POST' })
+    )
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))
+    expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
+  })
 })

@@ -4,9 +4,11 @@ import type { Env } from '../../types/env'
 import {
   createDeviceToken,
   DEVICE_CAP_PER_USER,
+  DEVICE_STALE_REVOKE_MS,
   DEVICE_TOKEN_PREFIX,
   deviceTokenKvKey,
   getDeviceTokenRecord,
+  getUserDevicesIndex,
   getUserMeta,
   isDeviceTokenFormat,
   issueDeviceToken,
@@ -108,7 +110,8 @@ describe('device token 生成与 KV', () => {
         deviceId: liveId,
         userId,
         createdAt: '2026-01-01T00:00:00.000Z',
-        lastSeenAt: '2026-01-02T00:00:00.000Z',
+        // 须在 180 天窗口内，否则会被列表自愈过期撤销
+        lastSeenAt: new Date().toISOString(),
         deviceLabel: 'Live',
         platform: 'macOS',
         isAnonymousAtIssue: false
@@ -120,7 +123,7 @@ describe('device token 生成与 KV', () => {
             deviceLabel: 'Live',
             platform: 'macOS',
             createdAt: '2026-01-01T00:00:00.000Z',
-            lastSeenAt: '2026-01-02T00:00:00.000Z',
+            lastSeenAt: new Date().toISOString(),
             tokenKeySuffix: liveToken.slice(-8),
             deviceToken: liveToken
           },
@@ -129,7 +132,7 @@ describe('device token 生成与 KV', () => {
             deviceLabel: 'Ghost',
             platform: 'macOS',
             createdAt: '2026-01-01T00:00:00.000Z',
-            lastSeenAt: '2026-01-01T00:00:00.000Z',
+            lastSeenAt: new Date().toISOString(),
             tokenKeySuffix: 'deadbeef',
             deviceToken: `ydt_${'d'.repeat(64)}`
           }
@@ -411,5 +414,124 @@ describe('device token 生成与 KV', () => {
     if (!third.ok) return
     const updated = await getDeviceTokenRecord(env, third.deviceToken)
     expect(updated?.browserVersion).toBe('Chrome 131')
+  })
+
+  test('listDevices 同 installId 两行只留 lastSeen 最新且旧 devtok 已删', async () => {
+    const kv = createKvMock()
+    const env = createEnv(kv)
+    const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const installId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const older = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      deviceLabel: 'Old'
+    })
+    expect(older.ok).toBe(true)
+    if (!older.ok) return
+    // 绕过同 installId 替换：直接再签一条无 installId，再手工改成同 installId + 更新 lastSeen
+    const newer = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      deviceLabel: 'New'
+    })
+    expect(newer.ok).toBe(true)
+    if (!newer.ok) return
+
+    const olderRec = await getDeviceTokenRecord(env, older.deviceToken)
+    const newerRec = await getDeviceTokenRecord(env, newer.deviceToken)
+    expect(olderRec).toBeTruthy()
+    expect(newerRec).toBeTruthy()
+    if (!olderRec || !newerRec) return
+
+    const oldSeen = new Date(Date.now() - 60_000).toISOString()
+    const newSeen = new Date().toISOString()
+    await kv.put(
+      deviceTokenKvKey(older.deviceToken),
+      JSON.stringify({ ...olderRec, lastSeenAt: oldSeen, installId })
+    )
+    await kv.put(
+      deviceTokenKvKey(newer.deviceToken),
+      JSON.stringify({ ...newerRec, lastSeenAt: newSeen, installId })
+    )
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    expect(listed.devices).toHaveLength(1)
+    expect(listed.devices[0]?.deviceId).toBe(newer.deviceId)
+    expect(await getDeviceTokenRecord(env, older.deviceToken)).toBeNull()
+    expect(await getDeviceTokenRecord(env, newer.deviceToken)).toBeTruthy()
+  })
+
+  test('listDevices lastSeen 181 天撤销、179 天保留；不可解析保留', async () => {
+    const kv = createKvMock()
+    const env = createEnv(kv)
+    const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const stale = await issueDeviceToken(env, { userId, isAnonymous: false, deviceLabel: 'Stale' })
+    const fresh = await issueDeviceToken(env, { userId, isAnonymous: false, deviceLabel: 'Fresh' })
+    const bad = await issueDeviceToken(env, { userId, isAnonymous: false, deviceLabel: 'Bad' })
+    expect(stale.ok && fresh.ok && bad.ok).toBe(true)
+    if (!stale.ok || !fresh.ok || !bad.ok) return
+
+    const staleRec = await getDeviceTokenRecord(env, stale.deviceToken)
+    const freshRec = await getDeviceTokenRecord(env, fresh.deviceToken)
+    const badRec = await getDeviceTokenRecord(env, bad.deviceToken)
+    if (!staleRec || !freshRec || !badRec) return
+
+    const day = 24 * 60 * 60 * 1000
+    await kv.put(
+      deviceTokenKvKey(stale.deviceToken),
+      JSON.stringify({
+        ...staleRec,
+        lastSeenAt: new Date(Date.now() - DEVICE_STALE_REVOKE_MS - day).toISOString()
+      })
+    )
+    await kv.put(
+      deviceTokenKvKey(fresh.deviceToken),
+      JSON.stringify({
+        ...freshRec,
+        lastSeenAt: new Date(Date.now() - DEVICE_STALE_REVOKE_MS + day).toISOString()
+      })
+    )
+    await kv.put(
+      deviceTokenKvKey(bad.deviceToken),
+      JSON.stringify({ ...badRec, lastSeenAt: 'not-a-date' })
+    )
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    const ids = listed.devices.map(d => d.deviceId).sort()
+    expect(ids).toEqual([bad.deviceId, fresh.deviceId].sort())
+    expect(await getDeviceTokenRecord(env, stale.deviceToken)).toBeNull()
+    expect(await getDeviceTokenRecord(env, fresh.deviceToken)).toBeTruthy()
+    expect(await getDeviceTokenRecord(env, bad.deviceToken)).toBeTruthy()
+  })
+
+  test('listDevices 不同 installId 与无 installId 行不受折叠影响', async () => {
+    const env = createEnv()
+    const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const a = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId: '11111111-1111-4111-8111-111111111111'
+    })
+    const b = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId: '22222222-2222-4222-8222-222222222222'
+    })
+    const c = await issueDeviceToken(env, { userId, isAnonymous: false })
+    const d = await issueDeviceToken(env, { userId, isAnonymous: false })
+    expect(a.ok && b.ok && c.ok && d.ok).toBe(true)
+    if (!a.ok || !b.ok || !c.ok || !d.ok) return
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    expect(listed.devices).toHaveLength(4)
+    const index = await getUserDevicesIndex(env, userId)
+    expect(index.devices).toHaveLength(4)
   })
 })

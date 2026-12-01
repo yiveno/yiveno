@@ -9,7 +9,15 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
 }))
 
 vi.mock('@/infrastructure/auth/device-label', () => ({
-  getDeviceLabelAndPlatform: () => ({ deviceLabel: 'Chrome on macOS', platform: 'macOS' })
+  getDeviceLabelAndPlatform: () => ({
+    deviceLabel: 'Chrome on macOS',
+    platform: 'macOS',
+    browserVersion: 'Chrome 131'
+  })
+}))
+
+vi.mock('@/infrastructure/auth/extension-install-id', () => ({
+  getOrCreateExtensionInstallId: vi.fn(async () => '11111111-1111-4111-8111-111111111111')
 }))
 
 describe('bind-otp-api-client', () => {
@@ -91,5 +99,41 @@ describe('bind-otp-api-client', () => {
       claimToken: 'c'.repeat(64)
     })
     expect(result).toEqual({ ok: true, data })
+    const body = JSON.parse(String((vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit).body))
+    expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
+    expect(body.browserVersion).toBe('Chrome 131')
+    expect(body.deviceLabel).toBe('Chrome on macOS')
+    expect(body.platform).toBe('macOS')
+  })
+
+  it('claimByOtpApi 显式 label 时 browserVersion 仍从 helper 取', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            deviceToken: 'ydt_' + 'b'.repeat(64),
+            deviceId: '11111111-1111-4111-8111-111111111111',
+            userId: '22222222-2222-4222-8222-222222222222',
+            email: null,
+            displayName: null,
+            avatarUrl: null,
+            isAnonymous: false
+          }
+        }),
+        { status: 200 }
+      )
+    )
+    await claimByOtpApi({
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      claimToken: 'c'.repeat(64),
+      deviceLabel: 'Custom',
+      platform: 'Linux'
+    })
+    const body = JSON.parse(String((vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit).body))
+    expect(body.deviceLabel).toBe('Custom')
+    expect(body.platform).toBe('Linux')
+    expect(body.browserVersion).toBe('Chrome 131')
+    expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
   })
 })

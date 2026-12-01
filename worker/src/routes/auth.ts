@@ -16,6 +16,7 @@ import { supabaseAuth } from '../middleware/supabase-auth'
 import { consumeExtensionUninstallRevoke } from '../services/auth/consume-extension-uninstall-revoke'
 import { handleDeviceRegister } from '../services/auth/device-register'
 import {
+  BROWSER_VERSION_MAX_LEN,
   DEVICE_LABEL_MAX_LEN,
   listDevicesForUser,
   renameDeviceById,
@@ -400,6 +401,8 @@ authRouter.post('/claim-by-otp', deviceAuth(), async c => {
   let claimToken = ''
   let deviceLabel: string | null = null
   let platform: string | null = null
+  let installId: string | null = null
+  let browserVersion: string | null = null
   try {
     const parsed = await c.req.json().catch(() => null)
     if (typeof parsed === 'object' && parsed !== null) {
@@ -407,6 +410,8 @@ authRouter.post('/claim-by-otp', deviceAuth(), async c => {
         claimToken?: unknown
         deviceLabel?: unknown
         platform?: unknown
+        installId?: unknown
+        browserVersion?: unknown
       }
       if (typeof body.claimToken === 'string') claimToken = body.claimToken
       if (typeof body.deviceLabel === 'string' && body.deviceLabel.trim()) {
@@ -415,6 +420,16 @@ authRouter.post('/claim-by-otp', deviceAuth(), async c => {
       if (typeof body.platform === 'string' && body.platform.trim()) {
         platform = body.platform.trim()
       }
+      // installId：1..64 才取用；非法按未传，不拒绝请求（与 device-register 同口径）
+      const installIdRaw = typeof body.installId === 'string' ? body.installId.trim() : ''
+      installId = installIdRaw.length >= 1 && installIdRaw.length <= 64 ? installIdRaw : null
+      // browserVersion：1..上限才取用；非法按未传
+      const browserVersionRaw =
+        typeof body.browserVersion === 'string' ? body.browserVersion.trim() : ''
+      browserVersion =
+        browserVersionRaw.length >= 1 && browserVersionRaw.length <= BROWSER_VERSION_MAX_LEN
+          ? browserVersionRaw
+          : null
     }
   } catch {
     claimToken = ''
@@ -425,7 +440,9 @@ authRouter.post('/claim-by-otp', deviceAuth(), async c => {
       anonUserId: userId,
       claimToken,
       deviceLabel,
-      platform
+      platform,
+      installId,
+      browserVersion
     })
     if (!result.ok) {
       return c.json({ error: result.error }, result.status)

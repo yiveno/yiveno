@@ -22,6 +22,10 @@ export type ClaimByOtpInput = {
   deviceLabel?: string | null
   platform?: string | null
   extensionId?: string | null
+  /** 扩展安装 id（同安装幂等；非法/缺失由签发核忽略） */
+  installId?: string | null
+  /** 浏览器版本整串（如 Chrome 131）；非法/缺失由签发核忽略 */
+  browserVersion?: string | null
 }
 
 export type ClaimByOtpResult =
@@ -139,7 +143,9 @@ export async function claimByOtp(
     isAnonymous: false,
     ...(input.deviceLabel ? { deviceLabel: input.deviceLabel } : {}),
     ...(input.platform ? { platform: input.platform } : {}),
-    ...(input.extensionId ? { extensionId: input.extensionId } : {})
+    ...(input.extensionId ? { extensionId: input.extensionId } : {}),
+    ...(input.installId ? { installId: input.installId } : {}),
+    ...(input.browserVersion ? { browserVersion: input.browserVersion } : {})
   })
 
   if (!issued.ok) {

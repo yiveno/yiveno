@@ -6,6 +6,7 @@
 
 import type { DeviceRegisterResponseData } from '@/infrastructure/auth/device-register-api-client'
 import { getDeviceLabelAndPlatform } from '@/infrastructure/auth/device-label'
+import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
 import { maskEmailForLog } from '@/infrastructure/auth/promote-anonymous-api-client'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -174,10 +175,14 @@ export async function claimByOtpApi(input: {
 }): Promise<ClaimByOtpApiResult> {
   const startedAt = flowStart('Auth', 'claim-by-otp')
   try {
+    // browserVersion 始终从 helper 取；显式 label/platform 分支不得丢掉版本字段
+    const helperLabels = getDeviceLabelAndPlatform()
     const labels =
       input.deviceLabel !== undefined || input.platform !== undefined
         ? { deviceLabel: input.deviceLabel ?? '', platform: input.platform ?? '' }
-        : getDeviceLabelAndPlatform()
+        : { deviceLabel: helperLabels.deviceLabel, platform: helperLabels.platform }
+    const browserVersion = helperLabels.browserVersion
+    const installId = await getOrCreateExtensionInstallId()
     const url = `${getApiBaseUrl()}/api/auth/claim-by-otp`
     const response = await fetch(url, {
       method: 'POST',
@@ -187,8 +192,10 @@ export async function claimByOtpApi(input: {
       },
       body: JSON.stringify({
         claimToken: input.claimToken,
+        installId,
         ...(labels.deviceLabel ? { deviceLabel: labels.deviceLabel } : {}),
-        ...(labels.platform ? { platform: labels.platform } : {})
+        ...(labels.platform ? { platform: labels.platform } : {}),
+        ...(browserVersion ? { browserVersion } : {})
       })
     })
     const body: unknown = await response.json().catch(() => null)

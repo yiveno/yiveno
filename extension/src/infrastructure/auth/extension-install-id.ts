@@ -16,18 +16,37 @@ const ExtensionInstallIdRecordSchema = z.object({
   installId: z.string().uuid() // 本机安装 uuid
 })
 
+/** 模块级单飞：并发首调共用同一 promise，避免读-改-写双 id */
+let inflightGetOrCreate: Promise<string> | null = null
+
 /**
  * 读取或生成扩展 installId（持久；签出路径不得清除此键）。
+ * 并发调用共用单飞 promise；生成后重读 storage 收敛跨上下文 last-writer。
  */
 export async function getOrCreateExtensionInstallId(): Promise<string> {
-  const existing = await readChromeStorageLocal(
-    EXTENSION_INSTALL_ID_STORAGE_KEY,
-    ExtensionInstallIdRecordSchema
-  )
-  if (existing?.installId) {
-    return existing.installId
+  if (!inflightGetOrCreate) {
+    inflightGetOrCreate = (async () => {
+      const existing = await readChromeStorageLocal(
+        EXTENSION_INSTALL_ID_STORAGE_KEY,
+        ExtensionInstallIdRecordSchema
+      )
+      if (existing?.installId) {
+        return existing.installId
+      }
+      const generated = crypto.randomUUID()
+      await writeChromeStorageLocal(EXTENSION_INSTALL_ID_STORAGE_KEY, { installId: generated })
+      // 跨上下文 last-writer：写后再读，合法则用重读值
+      const reread = await readChromeStorageLocal(
+        EXTENSION_INSTALL_ID_STORAGE_KEY,
+        ExtensionInstallIdRecordSchema
+      )
+      if (reread?.installId) {
+        return reread.installId
+      }
+      return generated
+    })().finally(() => {
+      inflightGetOrCreate = null
+    })
   }
-  const installId = crypto.randomUUID()
-  await writeChromeStorageLocal(EXTENSION_INSTALL_ID_STORAGE_KEY, { installId })
-  return installId
+  return inflightGetOrCreate
 }
