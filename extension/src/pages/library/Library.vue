@@ -1285,7 +1285,7 @@ onUnmounted(() => {
           variant="outlined"
           @click="closeNoteEditor"
         >
-          {{ t('selection_toolbar_note_cancel') }}
+          {{ t('common_cancel') }}
         </AppButton>
         <AppButton
           type="button"
@@ -1303,7 +1303,7 @@ onUnmounted(() => {
       :open="deleteConfirmOpen"
       :title="deleteConfirmTitle"
       :body="deleteConfirmBody"
-      :cancel-label="t('selection_toolbar_note_cancel')"
+      :cancel-label="t('common_cancel')"
       :confirm-label="deleteConfirmTitle"
       confirm-tone="danger"
       :error="deleteConfirmError || undefined"

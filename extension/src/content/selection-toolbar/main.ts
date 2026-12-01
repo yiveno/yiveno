@@ -496,7 +496,7 @@ function ensureToolbarHost(): void {
   noteCancelButton = document.createElement('button')
   noteCancelButton.type = 'button'
   noteCancelButton.className = 'note-action-button'
-  noteCancelButton.textContent = safeT('selection_toolbar_note_cancel') ?? 'Cancel'
+  noteCancelButton.textContent = safeT('common_cancel') ?? 'Cancel'
   noteCancelButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   noteCancelButton.addEventListener('click', event => {
     event.preventDefault()

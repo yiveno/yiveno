@@ -402,7 +402,7 @@ onMounted(() => {
               :disabled="noteSaving"
               @click="cancelNoteEdit"
             >
-              {{ t('selection_toolbar_note_cancel') }}
+              {{ t('common_cancel') }}
             </AppButton>
             <AppButton
               type="button"
@@ -451,7 +451,7 @@ onMounted(() => {
       :open="deleteConfirmOpen"
       :title="t('detail_delete')"
       :body="t('detail_delete_confirm')"
-      :cancel-label="t('selection_toolbar_note_cancel')"
+      :cancel-label="t('common_cancel')"
       :confirm-label="t('detail_delete')"
       :confirm-loading-label="t('detail_deleting')"
       confirm-tone="danger"

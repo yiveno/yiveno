@@ -129,7 +129,7 @@ function confirmDelete(): void {
     :open="deleteConfirmOpen"
     :title="t('settings_login_migration_delete_confirm_title')"
     :body="t('settings_login_migration_delete_confirm_body', [String(excerptCount)])"
-    :cancel-label="t('settings_sign_out_cancel')"
+    :cancel-label="t('common_cancel')"
     :confirm-label="t('settings_login_migration_delete')"
     :confirm-loading-label="t('settings_privacy_working')"
     confirm-tone="danger"

@@ -182,9 +182,6 @@
   "selection_toolbar_note_placeholder": {
     "message": "加一句附注，方便以后找到…"
   },
-  "selection_toolbar_note_cancel": {
-    "message": "取消"
-  },
   "selection_toolbar_note_save": {
     "message": "保存"
   },
@@ -1763,9 +1760,6 @@
   },
   "settings_sign_out_clear_local_hint": {
     "message": "同时移除此账号在本机绑定的书签（不会重映射）。若从未同步则无法恢复。"
-  },
-  "settings_sign_out_cancel": {
-    "message": "取消"
   },
   "settings_login_migration_title": {
     "message": "把本机保存并入此账号？"
@@ -3945,5 +3939,23 @@
   },
   "settings_voice_recall_privacy": {
     "message": "语音由浏览器的语音服务转写。音频不会发到 Yiveno 服务器。"
+  },
+  "common_cancel": {
+    "message": "取消"
+  },
+  "settings_sign_out_clear_confirm_title": {
+    "message": "退出并清空此账号记忆库？"
+  },
+  "settings_sign_out_clear_confirm_body": {
+    "message": "这会清空此账号在本机的记忆库，包括此账号绑定的书签。从未同步过的内容无法恢复。云端数据不受影响。"
+  },
+  "settings_dual_thread_delete_contributed_confirm": {
+    "message": "这会删除你已贡献的匿名汇总，无法撤销。"
+  },
+  "settings_behavior_clear_confirm": {
+    "message": "这会清除本机这个账号下的访问统计，不会改 Chrome 浏览记录。"
+  },
+  "portrait_pending_close": {
+    "message": "关闭"
   }
 }

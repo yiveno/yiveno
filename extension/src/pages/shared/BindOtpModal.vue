@@ -311,7 +311,7 @@ const sendLabel = computed(() => {
       </template>
       <template v-else>
         <AppButton type="button" variant="text" :disabled="loading" @click="requestClose">
-          {{ t('settings_sign_out_cancel') }}
+          {{ t('common_cancel') }}
         </AppButton>
       </template>
     </template>

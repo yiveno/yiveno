@@ -249,6 +249,8 @@ export function useSettingsPage() {
   const supportUrl = `${websiteBaseUrl}/faq#contact`
 
   const signOutDialogOpen = ref(false)
+  /** 退出并清空：二次确认弹窗（与退出选项弹窗互斥） */
+  const signOutClearConfirmOpen = ref(false)
   /** 退出时 opt-in：删本机账号桶摘录（默认不勾选） */
   const signOutDeleteLocalExcerpts = ref(false)
   /** flush_then_keep 失败后展示导出 / 仍退出 */
@@ -262,6 +264,8 @@ export function useSettingsPage() {
     | 'clear_orphans'
     | 'privacy_sync'
     | 'delete_third_party'
+    | 'delete_dual_thread_contributed'
+    | 'clear_behavior'
 
   const confirmDialogAction = ref<SettingsConfirmAction | null>(null)
   const confirmDialogError = ref('')
@@ -881,10 +885,16 @@ export function useSettingsPage() {
     }
   }
 
-  /** 清除当前 owner 行为数据。 */
-  async function handleClearBehaviorHistory() {
+  /** 打开清除行为数据确认。 */
+  function handleClearBehaviorHistory() {
+    confirmDialogError.value = ''
+    confirmDialogAction.value = 'clear_behavior'
+  }
+
+  /** 清除当前 owner 行为数据（确认后执行）。 */
+  async function executeClearBehaviorHistory(): Promise<boolean> {
     if (behaviorClearBusy.value) {
-      return
+      return false
     }
     behaviorClearBusy.value = true
     behaviorClearDone.value = false
@@ -896,8 +906,8 @@ export function useSettingsPage() {
     try {
       const response = await clearBehaviorHistoryMessage()
       if (!response.ok) {
-        settingsError.value = tImportError(response.errorCode)
-        return
+        confirmDialogError.value = tImportError(response.errorCode)
+        return false
       }
       behaviorImportState.value = null
       behaviorClearDone.value = true
@@ -905,8 +915,10 @@ export function useSettingsPage() {
         behaviorClearDone.value = false
         behaviorClearDoneTimer = null
       }, 2500)
+      return true
     } catch {
-      settingsError.value = t('settings_error_update')
+      confirmDialogError.value = t('settings_error_update')
+      return false
     } finally {
       behaviorClearBusy.value = false
     }
@@ -1091,26 +1103,39 @@ export function useSettingsPage() {
     }
   }
 
-  /** 删除已贡献的匿名汇总。 */
-  async function handleDeleteDualThreadContributedSketches() {
+  /** 打开删除已贡献匿名汇总确认。 */
+  function handleDeleteDualThreadContributedSketches() {
+    dualThreadDeleteError.value = ''
+    confirmDialogError.value = ''
+    confirmDialogAction.value = 'delete_dual_thread_contributed'
+  }
+
+  /** 删除已贡献的匿名汇总（确认后执行）。 */
+  async function executeDeleteDualThreadContributedSketches(): Promise<boolean> {
     dualThreadDeleteWorking.value = true
     dualThreadDeleteError.value = ''
     try {
       const response = await deleteDualThreadContributedSketches()
       if (!response.ok) {
-        dualThreadDeleteError.value =
+        const message =
           response.errorCode === 'DUAL_THREAD_DELETE_AUTH_REQUIRED'
             ? t('settings_dual_thread_delete_auth_required')
             : t('settings_dual_thread_delete_failed')
-        return
+        dualThreadDeleteError.value = message
+        confirmDialogError.value = message
+        return false
       }
       dualThreadUploadState.value = {
         lastSuccessAtIso: null,
         lastAttemptFailed: false
       }
       showToastSuccess(t('settings_dual_thread_delete_contributed_done'))
+      return true
     } catch {
-      dualThreadDeleteError.value = t('settings_dual_thread_delete_failed')
+      const message = t('settings_dual_thread_delete_failed')
+      dualThreadDeleteError.value = message
+      confirmDialogError.value = message
+      return false
     } finally {
       dualThreadDeleteWorking.value = false
     }
@@ -1573,6 +1598,10 @@ export function useSettingsPage() {
         return pendingThirdPartyDeleteMode.value === 'record'
           ? t('settings_third_party_clear_record')
           : t('settings_third_party_delete_all')
+      case 'delete_dual_thread_contributed':
+        return t('settings_dual_thread_delete_contributed')
+      case 'clear_behavior':
+        return t('settings_behavior_clear_title')
       default:
         return ''
     }
@@ -1602,6 +1631,10 @@ export function useSettingsPage() {
         const count = source ? (thirdPartyCorpusSummary.value?.[source]?.count ?? 0) : 0
         return t('settings_third_party_delete_confirm', [String(count), sourceLabel])
       }
+      case 'delete_dual_thread_contributed':
+        return t('settings_dual_thread_delete_contributed_confirm')
+      case 'clear_behavior':
+        return t('settings_behavior_clear_confirm')
       default:
         return ''
     }
@@ -1613,7 +1646,9 @@ export function useSettingsPage() {
       action === 'clear_recall_adaptation' ||
       action === 'delete_cloud' ||
       action === 'clear_orphans' ||
-      action === 'delete_third_party'
+      action === 'delete_third_party' ||
+      action === 'delete_dual_thread_contributed' ||
+      action === 'clear_behavior'
       ? 'danger'
       : 'default'
   })
@@ -1630,6 +1665,10 @@ export function useSettingsPage() {
         return savingSync.value
       case 'delete_third_party':
         return thirdPartyDeleteWorking.value
+      case 'delete_dual_thread_contributed':
+        return dualThreadDeleteWorking.value
+      case 'clear_behavior':
+        return behaviorClearBusy.value
       default:
         return false
     }
@@ -1712,6 +1751,12 @@ export function useSettingsPage() {
         break
       case 'delete_third_party':
         ok = await executeDeleteThirdPartyCorpus()
+        break
+      case 'delete_dual_thread_contributed':
+        ok = await executeDeleteDualThreadContributedSketches()
+        break
+      case 'clear_behavior':
+        ok = await executeClearBehaviorHistory()
         break
       default:
         break
@@ -2071,6 +2116,26 @@ export function useSettingsPage() {
     signOutDeleteLocalExcerpts.value = false
   }
 
+  /** 退出弹窗 → 关闭选项层并打开清空二次确认。 */
+  function requestSignOutClearConfirm() {
+    if (signingOut.value || !showSignOutClearAction.value) {
+      return
+    }
+    signOutError.value = ''
+    signOutDialogOpen.value = false
+    signOutClearConfirmOpen.value = true
+  }
+
+  /** 取消清空二次确认 → 重开退出选项弹窗（保留 opt-in 勾选）。 */
+  function closeSignOutClearConfirm() {
+    if (signingOut.value) {
+      return
+    }
+    signOutClearConfirmOpen.value = false
+    signOutError.value = ''
+    signOutDialogOpen.value = true
+  }
+
   async function confirmSignOut(mode: AuthSignOutMode) {
     if (signingOut.value) {
       return
@@ -2099,6 +2164,7 @@ export function useSettingsPage() {
         return
       }
       signOutDialogOpen.value = false
+      signOutClearConfirmOpen.value = false
       signOutFlushFailed.value = false
       signedIn.value = false
       accountEmail.value = ''
@@ -2216,9 +2282,11 @@ export function useSettingsPage() {
     linkStatusSweepEnabled,
     closeConfirmDialog,
     closeDeleteAccountDialog,
+    closeSignOutClearConfirm,
     closeSignOutDialog,
     confirmSignOutAnywayAfterFlushFail,
     exportBeforeSignOutAfterFlushFail,
+    requestSignOutClearConfirm,
     commandRows,
     commands,
     commandsError,
@@ -2381,6 +2449,7 @@ export function useSettingsPage() {
     runLoginMigrationImport,
     showSignOutClearAction,
     showSignOutFlushAction,
+    signOutClearConfirmOpen,
     signOutDeleteLocalExcerpts,
     signOutDialogOpen,
     signOutError,

@@ -130,7 +130,13 @@ function openPendingClustersModal(turnId: string): void {
   expandedPendingClusterIds.value = new Set()
 }
 
-function closePendingClustersModal(): void {
+/** 打开回合内任一画像动作进行中（复用父级 busy 集合）。 */
+const portraitPendingModalBusy = computed(() => (props.portraitBusyFactIds ?? []).length > 0)
+
+function closePendingClustersModal(options?: { force?: boolean }): void {
+  if (!options?.force && portraitPendingModalBusy.value) {
+    return
+  }
   pendingClustersModalTurnId.value = null
   expandedPendingClusterIds.value = new Set()
 }
@@ -172,7 +178,7 @@ watch(
   },
   count => {
     if (pendingClustersModalTurnId.value && count === 0) {
-      closePendingClustersModal()
+      closePendingClustersModal({ force: true })
     }
   }
 )
@@ -996,6 +1002,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
     "
     :title="t('portrait_pending_inferences')"
     size="md"
+    :loading="portraitPendingModalBusy"
     @close="closePendingClustersModal"
   >
     <div v-if="pendingClustersModalView" class="portrait-pending-modal">
@@ -1160,8 +1167,13 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
       </section>
     </div>
     <template #actions>
-      <AppButton type="button" variant="outlined" @click="closePendingClustersModal">
-        {{ t('selection_toolbar_note_cancel') }}
+      <AppButton
+        type="button"
+        variant="outlined"
+        :disabled="portraitPendingModalBusy"
+        @click="closePendingClustersModal"
+      >
+        {{ t('portrait_pending_close') }}
       </AppButton>
     </template>
   </AppModal>

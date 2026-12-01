@@ -50,7 +50,7 @@ export const SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS: readonly MessageKey[] = [
   'context_menu_save_selection',
   'selection_toolbar_add_note',
   'selection_toolbar_note_placeholder',
-  'selection_toolbar_note_cancel',
+  'common_cancel',
   'selection_toolbar_note_save',
   'selection_toolbar_try_recall',
   'selection_toolbar_try_recall_aria',

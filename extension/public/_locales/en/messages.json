@@ -182,9 +182,6 @@
   "selection_toolbar_note_placeholder": {
     "message": "Add a note to find it later…"
   },
-  "selection_toolbar_note_cancel": {
-    "message": "Cancel"
-  },
   "selection_toolbar_note_save": {
     "message": "Save"
   },
@@ -1766,9 +1763,6 @@
   },
   "settings_sign_out_clear_local_hint": {
     "message": "Also removes bookmarks tied to this account on this device (not remapped). Cannot recover if never synced."
-  },
-  "settings_sign_out_cancel": {
-    "message": "Cancel"
   },
   "settings_login_migration_title": {
     "message": "Bring local saves into this account?"
@@ -3945,5 +3939,23 @@
   },
   "settings_voice_recall_privacy": {
     "message": "Speech is transcribed by your browser’s speech service. Audio is not sent to Yiveno servers."
+  },
+  "common_cancel": {
+    "message": "Cancel"
+  },
+  "settings_sign_out_clear_confirm_title": {
+    "message": "Sign out and wipe this library?"
+  },
+  "settings_sign_out_clear_confirm_body": {
+    "message": "This wipes this account's library on this device, including bookmarks tied to this account. Anything never synced cannot be recovered. Your cloud data is not changed."
+  },
+  "settings_dual_thread_delete_contributed_confirm": {
+    "message": "This deletes the anonymized summaries you contributed. It can't be undone."
+  },
+  "settings_behavior_clear_confirm": {
+    "message": "This clears browsing activity stats for this account on this device. Chrome history is not changed."
+  },
+  "portrait_pending_close": {
+    "message": "Close"
   }
 }

@@ -195,3 +195,94 @@ describe('openSignOutDialog 重入守卫', () => {
     expect(harness.api.signOutDialogOpen.value).toBe(true)
   })
 })
+
+describe('clear_local 二次确认', () => {
+  let harness: Harness | null = null
+
+  beforeEach(() => {
+    fetchAuthStateMock.mockReset()
+    fetchSyncStatusMock.mockReset()
+    fetchSubscriptionStatusMock.mockReset()
+    fetchUserSettingsMock.mockReset()
+    fetchExtensionCommandsMock.mockReset()
+    fetchChromeBookmarkImportStatusMock.mockReset()
+    fetchBehaviorHistoryImportStatusMock.mockReset()
+    fetchThirdPartyCorpusSummaryMock.mockReset()
+    fetchLoginMigrationStatusMock.mockReset()
+    fetchAiHostedQuotaMock.mockReset()
+    authSignOutMock.mockReset()
+
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: false,
+      localCount: 2,
+      accountOwnerCount: 2,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      orphanBucketCount: 0,
+      orphanActiveCount: 0,
+      lastPulledAt: null,
+      privacyNoticeAcked: true
+    })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: false }
+    })
+    fetchLoginMigrationStatusMock.mockResolvedValue({
+      ok: true,
+      pending: false,
+      excerptCount: 0,
+      localBookmarkCount: 0
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
+    authSignOutMock.mockResolvedValue({ ok: true })
+  })
+
+  afterEach(() => {
+    harness?.scope.stop()
+    harness = null
+  })
+
+  it('requestSignOutClearConfirm 不调用 authSignOut，并打开二次确认', () => {
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    harness.api.syncAccountOwnerCount.value = 2
+    harness.api.signOutDialogOpen.value = true
+
+    harness.api.requestSignOutClearConfirm()
+
+    expect(authSignOutMock).not.toHaveBeenCalled()
+    expect(harness.api.signOutDialogOpen.value).toBe(false)
+    expect(harness.api.signOutClearConfirmOpen.value).toBe(true)
+  })
+
+  it('确认后才调用 authSignOut(clear_local)', async () => {
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    harness.api.syncAccountOwnerCount.value = 2
+    harness.api.signOutClearConfirmOpen.value = true
+
+    await harness.api.confirmSignOut('clear_local')
+
+    expect(authSignOutMock).toHaveBeenCalledTimes(1)
+    expect(authSignOutMock).toHaveBeenCalledWith('clear_local', {
+      deleteLocalExcerpts: false
+    })
+    expect(harness.api.signOutClearConfirmOpen.value).toBe(false)
+  })
+
+  it('取消二次确认重开退出弹窗且不调用 authSignOut', () => {
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    harness.api.syncAccountOwnerCount.value = 2
+    harness.api.signOutDeleteLocalExcerpts.value = true
+    harness.api.signOutClearConfirmOpen.value = true
+
+    harness.api.closeSignOutClearConfirm()
+
+    expect(authSignOutMock).not.toHaveBeenCalled()
+    expect(harness.api.signOutClearConfirmOpen.value).toBe(false)
+    expect(harness.api.signOutDialogOpen.value).toBe(true)
+    expect(harness.api.signOutDeleteLocalExcerpts.value).toBe(true)
+  })
+})

@@ -15,6 +15,7 @@ const {
   closeBindOtpModal,
   closeConfirmDialog,
   closeDeleteAccountDialog,
+  closeSignOutClearConfirm,
   closeSignOutDialog,
   confirmDeleteAccount,
   confirmDialogAction,
@@ -45,12 +46,14 @@ const {
   loginMigrationExcerptCount,
   loginMigrationLoading,
   loginMigrationOpen,
+  requestSignOutClearConfirm,
   runConfirmDialog,
   runLoginMigrationDelete,
   runLoginMigrationExport,
   runLoginMigrationImport,
   showSignOutClearAction,
   showSignOutFlushAction,
+  signOutClearConfirmOpen,
   signOutDeleteLocalExcerpts,
   signOutDialogOpen,
   signOutError,
@@ -144,7 +147,8 @@ const {
           :busy="signingOut"
           :busy-label="t('settings_account_signing_out')"
           variant="outlined"
-          @click="confirmSignOut('clear_local')"
+          tone="danger"
+          @click="requestSignOutClearConfirm"
         >
           {{ t('settings_sign_out_clear_local') }}
         </AppButton>
@@ -179,17 +183,31 @@ const {
         </AppButton>
       </template>
       <AppButton type="button" :disabled="signingOut" variant="text" @click="closeSignOutDialog">
-        {{ t('settings_sign_out_cancel') }}
+        {{ t('common_cancel') }}
       </AppButton>
     </template>
   </AppModal>
+
+  <AppConfirmModal
+    :open="signOutClearConfirmOpen"
+    :title="t('settings_sign_out_clear_confirm_title')"
+    :body="t('settings_sign_out_clear_confirm_body')"
+    :cancel-label="t('common_cancel')"
+    :confirm-label="t('settings_sign_out_clear_local')"
+    :confirm-loading-label="t('settings_account_signing_out')"
+    confirm-tone="danger"
+    :error="signOutError || undefined"
+    :loading="signingOut"
+    @close="closeSignOutClearConfirm"
+    @confirm="confirmSignOut('clear_local')"
+  />
 
   <AppConfirmModal
     :open="deleteAccountDialogOpen"
     :title="t('settings_privacy_delete_account')"
     :description="t('settings_privacy_delete_account_hint')"
     :body="t('settings_privacy_delete_account_confirm')"
-    :cancel-label="t('settings_sign_out_cancel')"
+    :cancel-label="t('common_cancel')"
     :confirm-label="t('settings_privacy_delete_account')"
     :confirm-loading-label="t('settings_privacy_working')"
     confirm-tone="danger"
@@ -205,7 +223,7 @@ const {
     :body="confirmDialogBody"
     :body-link-href="confirmDialogBodyLinkHref"
     :body-link-label="confirmDialogBodyLinkLabel"
-    :cancel-label="t('settings_sign_out_cancel')"
+    :cancel-label="t('common_cancel')"
     :confirm-label="confirmDialogTitle"
     :confirm-loading-label="t('settings_privacy_working')"
     :confirm-tone="confirmDialogTone"
