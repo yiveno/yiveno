@@ -35,10 +35,11 @@ export const SubscriptionSnapshotSchema = z.object({
   isPro: z.boolean(),
   tier: SubscriptionTierSchema,
   status: SubscriptionStatusSchema,
-  currentPeriodEnd: z.string().datetime().nullable(),
+  // offset: true — Worker 透传 Supabase timestamptz 常带 +00:00；默认 datetime() 会拒，读存储失败 → 误判非 Pro
+  currentPeriodEnd: z.string().datetime({ offset: true }).nullable(),
   cancelAtPeriodEnd: z.boolean(),
   /** 上次成功拉取时间（ISO）。 */
-  fetchedAt: z.string().datetime()
+  fetchedAt: z.string().datetime({ offset: true })
 })
 
 export type SubscriptionSnapshot = z.infer<typeof SubscriptionSnapshotSchema>
