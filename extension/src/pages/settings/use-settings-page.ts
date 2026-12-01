@@ -270,11 +270,14 @@ export function useSettingsPage() {
   /** privacy_sync 确认后继续执行的开关目标值 */
   const pendingSyncEnable = ref<boolean | null>(null)
   const signingOut = ref(false)
+  /** 打开退出弹窗前（含 loadSyncContext）防重复点击 */
+  const openingSignOut = ref(false)
   const signOutError = ref('')
 
   const {
     dismissDeleteAfterExport,
     dismissLoginMigration,
+    loginMigrationAction,
     loginMigrationBookmarkCount,
     loginMigrationDeleteAfterExportOpen,
     loginMigrationError,
@@ -1120,11 +1123,9 @@ export function useSettingsPage() {
     })
   )
 
+  /** 门禁阻断（不含 saving：saving 走 AppSwitch busy） */
   const dualThreadContributeDisabled = computed(
-    () =>
-      dualThreadContributeBlockReason.value != null ||
-      savingDualThreadContribute.value ||
-      settingsState.value !== 'ready'
+    () => dualThreadContributeBlockReason.value != null || settingsState.value !== 'ready'
   )
 
   const dualThreadContributeGateText = computed(() => {
@@ -2042,13 +2043,22 @@ export function useSettingsPage() {
     if (!signedIn.value) {
       return
     }
-    await loadSyncContext()
-    // 本机无数 → 直接 keep_local 退出
-    if (signOutLocalCount.value === 0) {
-      await confirmSignOut('keep_local')
+    // 打开中或退出中：防重复（须在首个 await 之前）
+    if (openingSignOut.value || signingOut.value) {
       return
     }
-    signOutDialogOpen.value = true
+    openingSignOut.value = true
+    try {
+      await loadSyncContext()
+      // 本机无数 → 直接 keep_local 退出
+      if (signOutLocalCount.value === 0) {
+        await confirmSignOut('keep_local')
+        return
+      }
+      signOutDialogOpen.value = true
+    } finally {
+      openingSignOut.value = false
+    }
   }
 
   function closeSignOutDialog() {
@@ -2359,6 +2369,7 @@ export function useSettingsPage() {
     settingsState,
     dismissDeleteAfterExport,
     dismissLoginMigration,
+    loginMigrationAction,
     loginMigrationBookmarkCount,
     loginMigrationDeleteAfterExportOpen,
     loginMigrationError,
@@ -2378,6 +2389,7 @@ export function useSettingsPage() {
     signedIn,
     signingIn,
     signingOut,
+    openingSignOut,
     subscriptionIsPro,
     syncAccountOwnerCount,
     syncActiveSectionToUrl,

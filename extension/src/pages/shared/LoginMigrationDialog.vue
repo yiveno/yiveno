@@ -5,17 +5,25 @@ import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import { t } from '@/infrastructure/i18n/t'
+import type { LoginMigrationAction } from '@/pages/shared/use-login-migration-dialog'
 
 defineOptions({ name: 'LoginMigrationDialog' })
 
-const props = defineProps<{
-  open: boolean
-  loading: boolean
-  error: string
-  excerptCount: number
-  bookmarkCount: number
-  deleteAfterExportOpen: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    loading: boolean
+    /** 当前进行中的动作；配合 loading 分按钮 busy */
+    action?: LoginMigrationAction | null
+    error: string
+    excerptCount: number
+    bookmarkCount: number
+    deleteAfterExportOpen: boolean
+  }>(),
+  {
+    action: null
+  }
+)
 
 const emit = defineEmits<{
   import: []
@@ -73,17 +81,38 @@ function confirmDelete(): void {
     </p>
 
     <div class="settings-sign-out-options">
-      <AppButton type="button" :disabled="loading" variant="filled" @click="emit('import')">
+      <AppButton
+        type="button"
+        :busy="loading && action === 'import'"
+        :busy-label="t('settings_privacy_working')"
+        :disabled="loading"
+        variant="filled"
+        @click="emit('import')"
+      >
         {{ t('settings_login_migration_import') }}
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_import_hint') }}</p>
 
-      <AppButton type="button" :disabled="loading" variant="outlined" @click="emit('export')">
+      <AppButton
+        type="button"
+        :busy="loading && action === 'export'"
+        :busy-label="t('settings_privacy_working')"
+        :disabled="loading"
+        variant="outlined"
+        @click="emit('export')"
+      >
         {{ t('settings_login_migration_export') }}
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_export_hint') }}</p>
 
-      <AppButton type="button" :disabled="loading" variant="outlined" @click="openDeleteConfirm">
+      <AppButton
+        type="button"
+        :busy="loading && action === 'delete'"
+        :busy-label="t('settings_privacy_working')"
+        :disabled="loading"
+        variant="outlined"
+        @click="openDeleteConfirm"
+      >
         {{ t('settings_login_migration_delete') }}
       </AppButton>
       <p class="settings-sign-out-option-hint">{{ t('settings_login_migration_delete_hint') }}</p>
@@ -102,6 +131,7 @@ function confirmDelete(): void {
     :body="t('settings_login_migration_delete_confirm_body', [String(excerptCount)])"
     :cancel-label="t('settings_sign_out_cancel')"
     :confirm-label="t('settings_login_migration_delete')"
+    :confirm-loading-label="t('settings_privacy_working')"
     confirm-tone="danger"
     :loading="loading"
     @close="dismissDeleteConfirm"
@@ -114,6 +144,7 @@ function confirmDelete(): void {
     :body="t('settings_login_migration_delete_after_export_body')"
     :cancel-label="t('settings_login_migration_keep_copies')"
     :confirm-label="t('settings_login_migration_delete')"
+    :confirm-loading-label="t('settings_privacy_working')"
     confirm-tone="danger"
     :loading="loading"
     @close="emit('dismissDeleteAfterExport')"

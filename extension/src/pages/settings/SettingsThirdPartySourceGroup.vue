@@ -54,18 +54,14 @@ const deleteActionLabel = computed(() =>
         />
         <AppButton
           type="button"
-          :disabled="
-            thirdPartyImportWorking || restoreWorking || dataWorking || exportWorking || signingOut
-          "
+          :busy="thirdPartyImportWorking"
+          :busy-label="t('settings_privacy_working')"
+          :disabled="restoreWorking || dataWorking || exportWorking || signingOut"
           :title="t(titleKey)"
           variant="outlined"
           @click="onPickFile"
         >
-          {{
-            thirdPartyImportWorking
-              ? t('settings_privacy_working')
-              : t('settings_data_import_action')
-          }}
+          {{ t('settings_data_import_action') }}
         </AppButton>
       </SettingsActionRow>
       <p
@@ -82,17 +78,13 @@ const deleteActionLabel = computed(() =>
         <AppButton
           type="button"
           variant="outlined"
-          :disabled="
-            deleteMode === 'none' ||
-            thirdPartyDeleteWorking ||
-            thirdPartyImportWorking ||
-            dataWorking ||
-            signingOut
-          "
+          :busy="thirdPartyDeleteWorking"
+          :busy-label="t('settings_privacy_working')"
+          :disabled="deleteMode === 'none' || thirdPartyImportWorking || dataWorking || signingOut"
           :title="deleteActionLabel"
           @click="handleDeleteThirdPartyCorpus(source)"
         >
-          {{ thirdPartyDeleteWorking ? t('settings_privacy_working') : deleteActionLabel }}
+          {{ deleteActionLabel }}
         </AppButton>
       </SettingsActionRow>
     </div>

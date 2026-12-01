@@ -38,6 +38,7 @@ const {
   exportBeforeSignOutAfterFlushFail,
   exportWorking,
   handleBindOtpSuccess,
+  loginMigrationAction,
   loginMigrationBookmarkCount,
   loginMigrationDeleteAfterExportOpen,
   loginMigrationError,
@@ -66,6 +67,7 @@ const {
   <LoginMigrationDialog
     :open="loginMigrationOpen"
     :loading="loginMigrationLoading"
+    :action="loginMigrationAction"
     :error="loginMigrationError"
     :excerpt-count="loginMigrationExcerptCount"
     :bookmark-count="loginMigrationBookmarkCount"
@@ -114,7 +116,8 @@ const {
       <AppButton
         v-if="showSignOutFlushAction"
         type="button"
-        :disabled="signingOut"
+        :busy="signingOut"
+        :busy-label="t('settings_account_signing_out')"
         variant="filled"
         @click="confirmSignOut('flush_then_keep')"
       >
@@ -126,7 +129,8 @@ const {
 
       <AppButton
         type="button"
-        :disabled="signingOut"
+        :busy="signingOut"
+        :busy-label="t('settings_account_signing_out')"
         :variant="showSignOutFlushAction ? 'outlined' : 'filled'"
         @click="confirmSignOut('keep_local')"
       >
@@ -137,7 +141,8 @@ const {
       <template v-if="showSignOutClearAction">
         <AppButton
           type="button"
-          :disabled="signingOut"
+          :busy="signingOut"
+          :busy-label="t('settings_account_signing_out')"
           variant="outlined"
           @click="confirmSignOut('clear_local')"
         >
@@ -155,7 +160,9 @@ const {
       <template v-if="signOutFlushFailed">
         <AppButton
           type="button"
-          :disabled="signingOut || exportWorking"
+          :busy="exportWorking"
+          :busy-label="t('settings_privacy_working')"
+          :disabled="signingOut"
           variant="outlined"
           @click="exportBeforeSignOutAfterFlushFail"
         >
@@ -163,7 +170,8 @@ const {
         </AppButton>
         <AppButton
           type="button"
-          :disabled="signingOut"
+          :busy="signingOut"
+          :busy-label="t('settings_account_signing_out')"
           variant="filled"
           @click="confirmSignOutAnywayAfterFlushFail"
         >
@@ -199,6 +207,7 @@ const {
     :body-link-label="confirmDialogBodyLinkLabel"
     :cancel-label="t('settings_sign_out_cancel')"
     :confirm-label="confirmDialogTitle"
+    :confirm-loading-label="t('settings_privacy_working')"
     :confirm-tone="confirmDialogTone"
     :confirm-disabled="confirmDialogConfirmDisabled"
     :error="confirmDialogError || undefined"

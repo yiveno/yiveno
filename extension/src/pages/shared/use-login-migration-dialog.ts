@@ -12,10 +12,15 @@ import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 
+/** 当前进行中的迁移动作（供分按钮 busy） */
+export type LoginMigrationAction = 'import' | 'export' | 'delete'
+
 export function useLoginMigrationDialog() {
   const { success: showToastSuccess } = useAppToast()
   const loginMigrationOpen = ref(false)
   const loginMigrationLoading = ref(false)
+  /** 与 loading 同步：标明哪颗按钮 busy */
+  const loginMigrationAction = ref<LoginMigrationAction | null>(null)
   const loginMigrationError = ref('')
   const loginMigrationExcerptCount = ref(0)
   const loginMigrationBookmarkCount = ref(0)
@@ -73,6 +78,7 @@ export function useLoginMigrationDialog() {
       return
     }
     loginMigrationLoading.value = true
+    loginMigrationAction.value = 'import'
     loginMigrationError.value = ''
     try {
       const response = await resolveLoginMigration('import')
@@ -95,6 +101,7 @@ export function useLoginMigrationDialog() {
       loginMigrationError.value = t('settings_error_login_migration')
     } finally {
       loginMigrationLoading.value = false
+      loginMigrationAction.value = null
     }
   }
 
@@ -103,6 +110,7 @@ export function useLoginMigrationDialog() {
       return
     }
     loginMigrationLoading.value = true
+    loginMigrationAction.value = 'export'
     loginMigrationError.value = ''
     try {
       const response = await resolveLoginMigration('export')
@@ -121,6 +129,7 @@ export function useLoginMigrationDialog() {
       loginMigrationError.value = t('settings_error_login_migration')
     } finally {
       loginMigrationLoading.value = false
+      loginMigrationAction.value = null
     }
   }
 
@@ -129,6 +138,7 @@ export function useLoginMigrationDialog() {
       return
     }
     loginMigrationLoading.value = true
+    loginMigrationAction.value = 'delete'
     loginMigrationError.value = ''
     try {
       const response = await resolveLoginMigration('delete')
@@ -147,6 +157,7 @@ export function useLoginMigrationDialog() {
       loginMigrationError.value = t('settings_error_login_migration')
     } finally {
       loginMigrationLoading.value = false
+      loginMigrationAction.value = null
     }
   }
 
@@ -158,6 +169,7 @@ export function useLoginMigrationDialog() {
   return {
     dismissDeleteAfterExport,
     dismissLoginMigration,
+    loginMigrationAction,
     loginMigrationBookmarkCount,
     loginMigrationDeleteAfterExportOpen,
     loginMigrationError,

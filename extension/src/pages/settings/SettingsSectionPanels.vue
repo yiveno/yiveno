@@ -107,6 +107,7 @@ const {
   openDeleteAccountDialog,
   openShortcutsError,
   openSignOutDialog,
+  openingSignOut,
   openingShortcuts,
   orphanActiveCount,
   orphanBucketCount,
@@ -134,6 +135,7 @@ const {
   savingMcpReadOnly,
   savingRecallOutcomeSoftAdjust,
   savingDualThreadLocalLearning,
+  savingDualThreadContribute,
   savingSelectionToolbar,
   savingSync,
   savingUiLocale,
@@ -198,7 +200,7 @@ const {
                 <AppSwitch
                   :aria-label="t('settings_toggle_selection_toolbar')"
                   :model-value="selectionToolbarEnabled"
-                  :disabled="savingSelectionToolbar"
+                  :busy="savingSelectionToolbar"
                   @update:model-value="handleSelectionToolbarToggle"
                 />
               </div>
@@ -217,7 +219,7 @@ const {
                 <AppSwitch
                   :aria-label="t('settings_toggle_chrome_bookmark_sync')"
                   :model-value="chromeBookmarkSyncEnabled"
-                  :disabled="savingChromeBookmarkSync"
+                  :busy="savingChromeBookmarkSync"
                   @update:model-value="handleChromeBookmarkSyncToggle"
                 />
               </div>
@@ -258,7 +260,7 @@ const {
                 <AppButton
                   type="button"
                   variant="tonal"
-                  :disabled="
+                  :busy="
                     reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
                   "
                   @click="handleImportChromeBookmarks"
@@ -294,7 +296,7 @@ const {
                   <AppButton
                     type="button"
                     variant="tonal"
-                    :disabled="behaviorImportBusy"
+                    :busy="behaviorImportBusy"
                     @click="handleImportBehaviorHistory"
                   >
                     {{ t('settings_behavior_import_action') }}
@@ -315,7 +317,8 @@ const {
                   <AppButton
                     type="button"
                     variant="tonal"
-                    :disabled="behaviorClearBusy"
+                    :busy="behaviorClearBusy"
+                    :busy-label="t('settings_privacy_working')"
                     @click="handleClearBehaviorHistory"
                   >
                     {{ t('settings_behavior_clear_action') }}
@@ -436,7 +439,7 @@ const {
                 </div>
                 <AppSwitch
                   :model-value="voiceRecallOpenEnabled"
-                  :disabled="savingVoiceRecallOpen"
+                  :busy="savingVoiceRecallOpen"
                   @update:model-value="handleVoiceRecallOpenToggle"
                 />
               </div>
@@ -444,16 +447,13 @@ const {
               <SettingsActionRow surface="embedded" :title="t('settings_open_shortcuts')">
                 <AppButton
                   type="button"
-                  :disabled="openingShortcuts"
+                  :busy="openingShortcuts"
+                  :busy-label="t('settings_opening_shortcuts')"
                   :title="t('settings_open_shortcuts')"
                   variant="outlined"
                   @click="handleOpenShortcutsPage"
                 >
-                  {{
-                    openingShortcuts
-                      ? t('settings_opening_shortcuts')
-                      : t('settings_open_shortcuts_action')
-                  }}
+                  {{ t('settings_open_shortcuts_action') }}
                 </AppButton>
               </SettingsActionRow>
             </div>
@@ -477,7 +477,13 @@ const {
       <div class="settings-card-stack">
         <div v-if="!signedIn" class="settings-sign-in-row">
           <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
-          <AppButton type="button" variant="tonal" :disabled="signingIn" @click="handleSignIn">
+          <AppButton
+            type="button"
+            variant="tonal"
+            :busy="signingIn"
+            :busy-label="t('settings_account_signing_in')"
+            @click="handleSignIn"
+          >
             {{ t('nav_sign_in') }}
           </AppButton>
         </div>
@@ -533,10 +539,14 @@ const {
               <AppSwitch
                 :aria-label="t('settings_sync_toggle')"
                 :model-value="syncEnabled"
-                :disabled="savingSync || !signedIn || !subscriptionIsPro"
+                :busy="savingSync"
+                :disabled="!signedIn || !subscriptionIsPro"
                 @update:model-value="handleSyncToggle"
               />
             </div>
+            <p v-if="savingSync" class="settings-status settings-group__status" role="status">
+              {{ t('settings_sync_working') }}
+            </p>
             <p
               v-if="signedIn && !subscriptionIsPro"
               class="settings-status settings-group__status"
@@ -586,12 +596,14 @@ const {
         <div v-if="signedIn && syncEnabled" class="settings-actions">
           <AppButton
             type="button"
-            :disabled="runningIncrementalSync || savingSync || signingOut || orphanWorking"
+            :busy="runningIncrementalSync"
+            :busy-label="t('settings_sync_now_working')"
+            :disabled="savingSync || signingOut || orphanWorking"
             :title="t('settings_sync_now')"
             variant="outlined"
             @click="handleRunIncrementalSync"
           >
-            {{ runningIncrementalSync ? t('settings_sync_now_working') : t('settings_sync_now') }}
+            {{ t('settings_sync_now') }}
           </AppButton>
         </div>
 
@@ -603,21 +615,25 @@ const {
           <div class="settings-actions">
             <AppButton
               type="button"
-              :disabled="orphanWorking || signingOut || savingSync"
+              :busy="orphanWorking"
+              :busy-label="t('settings_orphan_working')"
+              :disabled="signingOut || savingSync"
               :title="t('settings_orphan_export')"
               variant="outlined"
               @click="handleExportOrphans"
             >
-              {{ orphanWorking ? t('settings_orphan_working') : t('settings_orphan_export') }}
+              {{ t('settings_orphan_export') }}
             </AppButton>
             <AppButton
               type="button"
-              :disabled="orphanWorking || signingOut || savingSync"
+              :busy="orphanWorking"
+              :busy-label="t('settings_orphan_working')"
+              :disabled="signingOut || savingSync"
               :title="t('settings_orphan_clear')"
               variant="outlined"
               @click="handleClearOrphans"
             >
-              {{ orphanWorking ? t('settings_orphan_working') : t('settings_orphan_clear') }}
+              {{ t('settings_orphan_clear') }}
             </AppButton>
           </div>
         </div>
@@ -625,12 +641,16 @@ const {
         <div v-if="signedIn && !isAnonymous" class="settings-actions">
           <AppButton
             type="button"
-            :disabled="signingOut || savingSync || orphanWorking"
+            :busy="openingSignOut || signingOut"
+            :busy-label="
+              openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
+            "
+            :disabled="savingSync || orphanWorking"
             :title="t('settings_account_sign_out')"
             variant="outlined"
             @click="openSignOutDialog"
           >
-            {{ signingOut ? t('settings_account_signing_out') : t('settings_account_sign_out') }}
+            {{ t('settings_account_sign_out') }}
           </AppButton>
         </div>
       </div>
@@ -655,7 +675,8 @@ const {
               </div>
               <AppSwitch
                 :model-value="aiFeaturesEnabled"
-                :disabled="savingAiFeatures || settingsState !== 'ready'"
+                :busy="savingAiFeatures"
+                :disabled="settingsState !== 'ready'"
                 :aria-label="t('settings_ai_toggle')"
                 @update:model-value="handleAiFeaturesToggle"
               />
@@ -675,12 +696,8 @@ const {
               </div>
               <AppSwitch
                 :model-value="contentExtractEnabled"
-                :disabled="
-                  !aiFeaturesEnabled ||
-                  savingContentExtract ||
-                  savingAiFeatures ||
-                  settingsState !== 'ready'
-                "
+                :busy="savingContentExtract"
+                :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
                 :aria-label="t('settings_content_extract_toggle')"
                 @update:model-value="handleContentExtractToggle"
               />
@@ -693,7 +710,8 @@ const {
               </div>
               <AppSwitch
                 :model-value="linkStatusSweepEnabled"
-                :disabled="savingLinkStatusSweep || settingsState !== 'ready'"
+                :busy="savingLinkStatusSweep"
+                :disabled="settingsState !== 'ready'"
                 :aria-label="t('settings_link_sweep_toggle')"
                 @update:model-value="handleLinkStatusSweepToggle"
               />
@@ -786,11 +804,15 @@ const {
           </div>
           <AppSwitch
             :model-value="mcpReadOnlyEnabled"
-            :disabled="savingMcpReadOnly || settingsState !== 'ready'"
+            :busy="savingMcpReadOnly"
+            :disabled="settingsState !== 'ready'"
             :aria-label="t('settings_mcp_toggle')"
             @update:model-value="handleMcpReadOnlyToggle"
           />
         </div>
+        <p v-if="savingMcpReadOnly" class="settings-status settings-group__status" role="status">
+          {{ t('settings_privacy_working') }}
+        </p>
 
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
 
@@ -801,22 +823,14 @@ const {
               <SettingsActionRow surface="embedded" :title="t('settings_privacy_export')">
                 <AppButton
                   type="button"
-                  :disabled="
-                    exportWorking ||
-                    restoreWorking ||
-                    dataWorking ||
-                    thirdPartyImportWorking ||
-                    signingOut
-                  "
+                  :busy="exportWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="restoreWorking || dataWorking || thirdPartyImportWorking || signingOut"
                   :title="t('settings_privacy_export')"
                   variant="outlined"
                   @click="handleExportLocalMemory"
                 >
-                  {{
-                    exportWorking
-                      ? t('settings_privacy_working')
-                      : t('settings_privacy_export_action')
-                  }}
+                  {{ t('settings_privacy_export_action') }}
                 </AppButton>
               </SettingsActionRow>
               <SettingsActionRow surface="embedded" :title="t('settings_privacy_restore')">
@@ -830,22 +844,14 @@ const {
                 />
                 <AppButton
                   type="button"
-                  :disabled="
-                    restoreWorking ||
-                    exportWorking ||
-                    dataWorking ||
-                    thirdPartyImportWorking ||
-                    signingOut
-                  "
+                  :busy="restoreWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="exportWorking || dataWorking || thirdPartyImportWorking || signingOut"
                   :title="t('settings_privacy_restore')"
                   variant="outlined"
                   @click="handlePickRestoreBackupFile"
                 >
-                  {{
-                    restoreWorking
-                      ? t('settings_privacy_working')
-                      : t('settings_privacy_restore_action')
-                  }}
+                  {{ t('settings_privacy_restore_action') }}
                 </AppButton>
               </SettingsActionRow>
             </div>
@@ -865,9 +871,8 @@ const {
                 </div>
                 <AppSwitch
                   :model-value="recallOutcomePairSoftAdjustEnabled"
-                  :disabled="
-                    savingRecallOutcomeSoftAdjust || dataWorking || settingsState !== 'ready'
-                  "
+                  :busy="savingRecallOutcomeSoftAdjust"
+                  :disabled="dataWorking || settingsState !== 'ready'"
                   :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
                   @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
                 />
@@ -883,9 +888,8 @@ const {
                   </div>
                   <AppSwitch
                     :model-value="dualThreadLocalLearningEnabled"
-                    :disabled="
-                      savingDualThreadLocalLearning || dataWorking || settingsState !== 'ready'
-                    "
+                    :busy="savingDualThreadLocalLearning"
+                    :disabled="dataWorking || settingsState !== 'ready'"
                     :aria-label="t('settings_dual_thread_local_learning_toggle')"
                     @update:model-value="handleDualThreadLocalLearningToggle"
                   />
@@ -1001,6 +1005,7 @@ const {
                   </div>
                   <AppSwitch
                     :model-value="dualThreadContributeAggregatesEnabled"
+                    :busy="savingDualThreadContribute"
                     :disabled="dualThreadContributeDisabled"
                     :aria-label="t('settings_dual_thread_contribute_toggle')"
                     @update:model-value="handleDualThreadContributeToggle"
@@ -1027,22 +1032,14 @@ const {
                 >
                   <AppButton
                     type="button"
-                    :disabled="
-                      !signedIn ||
-                      dualThreadDeleteWorking ||
-                      dataWorking ||
-                      signingOut ||
-                      settingsState !== 'ready'
-                    "
+                    :busy="dualThreadDeleteWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="!signedIn || dataWorking || signingOut || settingsState !== 'ready'"
                     :title="t('settings_dual_thread_delete_contributed')"
                     variant="outlined"
                     @click="handleDeleteDualThreadContributedSketches"
                   >
-                    {{
-                      dualThreadDeleteWorking
-                        ? t('settings_privacy_working')
-                        : t('settings_dual_thread_delete_contributed_action')
-                    }}
+                    {{ t('settings_dual_thread_delete_contributed_action') }}
                   </AppButton>
                 </SettingsActionRow>
                 <p v-if="dualThreadDeleteError" class="settings-error" role="alert">

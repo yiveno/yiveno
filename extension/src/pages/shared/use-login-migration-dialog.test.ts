@@ -1,0 +1,130 @@
+/**
+ * LoginMigration：分动作 action 与 loading 同步置位/清除。
+ */
+import { effectScope, type EffectScope } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const resolveLoginMigrationMock = vi.hoisted(() => vi.fn())
+const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
+const showToastSuccessMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/infrastructure/messaging/background-client', () => ({
+  resolveLoginMigration: (...args: unknown[]) => resolveLoginMigrationMock(...args),
+  fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args)
+}))
+
+vi.mock('@/infrastructure/i18n/t', () => ({
+  t: (key: string) => key
+}))
+
+vi.mock('@/infrastructure/i18n/background-error', () => ({
+  tAccountSyncError: (code: string) => code
+}))
+
+vi.mock('@/infrastructure/ui/use-app-toast', () => ({
+  useAppToast: () => ({
+    success: showToastSuccessMock,
+    error: vi.fn()
+  })
+}))
+
+import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
+
+type Harness = {
+  api: ReturnType<typeof useLoginMigrationDialog>
+  scope: EffectScope
+}
+
+function mountDialog(): Harness {
+  const scope = effectScope()
+  const api = scope.run(() => useLoginMigrationDialog())!
+  return { api, scope }
+}
+
+describe('useLoginMigrationDialog action 置位', () => {
+  let harness: Harness | null = null
+
+  beforeEach(() => {
+    resolveLoginMigrationMock.mockReset()
+    fetchLoginMigrationStatusMock.mockReset()
+    showToastSuccessMock.mockReset()
+  })
+
+  afterEach(() => {
+    harness?.scope.stop()
+    harness = null
+  })
+
+  it('import 进行中 action=import，结束后清 null', async () => {
+    let resolveImport!: (value: unknown) => void
+    resolveLoginMigrationMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveImport = resolve
+      })
+    )
+    harness = mountDialog()
+
+    const pending = harness.api.runLoginMigrationImport()
+    expect(harness.api.loginMigrationLoading.value).toBe(true)
+    expect(harness.api.loginMigrationAction.value).toBe('import')
+
+    resolveImport({
+      ok: true,
+      action: 'import',
+      importedExcerpts: 1,
+      remappedLocalBookmarks: 0
+    })
+    await pending
+
+    expect(harness.api.loginMigrationLoading.value).toBe(false)
+    expect(harness.api.loginMigrationAction.value).toBeNull()
+  })
+
+  it('export 进行中 action=export，结束后清 null', async () => {
+    let resolveExport!: (value: unknown) => void
+    resolveLoginMigrationMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveExport = resolve
+      })
+    )
+    harness = mountDialog()
+
+    // download 路径会点 a；jsdom 下可忽略
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    const pending = harness.api.runLoginMigrationExport()
+    expect(harness.api.loginMigrationAction.value).toBe('export')
+
+    resolveExport({
+      ok: true,
+      action: 'export',
+      items: [{ id: '1' }]
+    })
+    await pending
+
+    expect(harness.api.loginMigrationAction.value).toBeNull()
+    clickSpy.mockRestore()
+  })
+
+  it('delete 进行中 action=delete，结束后清 null', async () => {
+    let resolveDelete!: (value: unknown) => void
+    resolveLoginMigrationMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveDelete = resolve
+      })
+    )
+    harness = mountDialog()
+
+    const pending = harness.api.runLoginMigrationDelete()
+    expect(harness.api.loginMigrationAction.value).toBe('delete')
+
+    resolveDelete({
+      ok: true,
+      action: 'delete',
+      deletedCount: 2
+    })
+    await pending
+
+    expect(harness.api.loginMigrationAction.value).toBeNull()
+  })
+})

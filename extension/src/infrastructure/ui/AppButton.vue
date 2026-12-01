@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
  * 自研按钮：filled / tonal / outlined / text；可选 href 渲染为链接。
+ * busy 时禁用并可选替换文案（防重复锁契约）。
  * 样式仅消费 Brand Roles；交互态无几何变换。
  */
+import { computed } from 'vue'
+
 defineOptions({ name: 'AppButton' })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** filled=主强调；tonal=次强调；outlined=描边；text=文字按钮 */
     variant?: 'filled' | 'tonal' | 'outlined' | 'text'
@@ -13,24 +16,32 @@ withDefaults(
     tone?: 'default' | 'danger'
     type?: 'button' | 'submit' | 'reset'
     disabled?: boolean
-    href?: string
-    title?: string
+    /** 异步进行中：禁用并 aria-busy；可配 busyLabel 替换文案 */
+    busy?: boolean
+    /** busy 时展示的进行中文案；缺省保留默认 slot */
+    busyLabel?: string | undefined
+    href?: string | undefined
+    title?: string | undefined
     /** 仅 href 模式 */
-    target?: string
-    rel?: string
+    target?: string | undefined
+    rel?: string | undefined
   }>(),
   {
     variant: 'filled',
     tone: 'default',
     type: 'button',
-    disabled: false
+    disabled: false,
+    busy: false
   }
 )
+
+/** disabled 或 busy 均不可点；href 模式亦据此改渲染 button */
+const isDisabled = computed(() => props.disabled || props.busy)
 </script>
 
 <template>
   <a
-    v-if="href && !disabled"
+    v-if="href && !isDisabled"
     class="app-button"
     :class="[`app-button--${variant}`, { 'app-button--danger': tone === 'danger' }]"
     :href="href"
@@ -43,12 +54,20 @@ withDefaults(
   <button
     v-else
     class="app-button"
-    :class="[`app-button--${variant}`, { 'app-button--danger': tone === 'danger' }]"
+    :class="[
+      `app-button--${variant}`,
+      {
+        'app-button--danger': tone === 'danger',
+        'app-button--busy': busy
+      }
+    ]"
     :type="type"
-    :disabled="disabled"
+    :disabled="isDisabled"
+    :aria-busy="busy ? 'true' : undefined"
     :title="title"
   >
-    <slot />
+    <template v-if="busy && busyLabel">{{ busyLabel }}</template>
+    <slot v-else />
   </button>
 </template>
 

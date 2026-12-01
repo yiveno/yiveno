@@ -1638,6 +1638,9 @@
   "settings_bind_verifying": {
     "message": "验证中…"
   },
+  "settings_bind_sending": {
+    "message": "发送中…"
+  },
   "settings_bind_resend": {
     "message": "重新发送"
   },
@@ -1692,6 +1695,9 @@
   },
   "settings_account_signing_out": {
     "message": "正在退出…"
+  },
+  "settings_account_signing_in": {
+    "message": "登录中…"
   },
   "settings_account_website_mismatch": {
     "message": "官网当前登录的是另一个账号"
@@ -1847,6 +1853,9 @@
   },
   "settings_sync_toggle": {
     "message": "将记忆同步到云端"
+  },
+  "settings_sync_working": {
+    "message": "正在更新同步…"
   },
   "settings_sync_now": {
     "message": "立即同步"

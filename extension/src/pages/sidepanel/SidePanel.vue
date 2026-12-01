@@ -136,6 +136,7 @@ defineOptions({ name: 'SidePanelPage' })
 const {
   dismissDeleteAfterExport,
   dismissLoginMigration,
+  loginMigrationAction,
   loginMigrationBookmarkCount,
   loginMigrationDeleteAfterExportOpen,
   loginMigrationError,
@@ -2105,6 +2106,7 @@ onUnmounted(() => {
   <LoginMigrationDialog
     :open="loginMigrationOpen"
     :loading="loginMigrationLoading"
+    :action="loginMigrationAction"
     :error="loginMigrationError"
     :excerpt-count="loginMigrationExcerptCount"
     :bookmark-count="loginMigrationBookmarkCount"

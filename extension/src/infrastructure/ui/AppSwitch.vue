@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
  * 自研开关：受控 modelValue；失败回滚由父组件保持旧值即可。
+ * busy 时不可切换，thumb 呼吸动画提示进行中。
  */
 defineOptions({ name: 'AppSwitch' })
 
@@ -8,10 +9,13 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     disabled?: boolean
+    /** 异步写设置进行中：阻切换 + aria-busy + thumb 脉冲 */
+    busy?: boolean
     ariaLabel?: string
   }>(),
   {
-    disabled: false
+    disabled: false,
+    busy: false
   }
 )
 
@@ -20,7 +24,7 @@ const emit = defineEmits<{
 }>()
 
 function onToggle() {
-  if (props.disabled) {
+  if (props.disabled || props.busy) {
     return
   }
   emit('update:modelValue', !props.modelValue)
@@ -30,9 +34,11 @@ function onToggle() {
 <template>
   <button
     class="app-switch"
+    :class="{ 'app-switch--busy': busy }"
     type="button"
     role="switch"
     :aria-checked="modelValue"
+    :aria-busy="busy ? 'true' : undefined"
     :aria-label="ariaLabel"
     :disabled="disabled"
     @click="onToggle"
@@ -92,5 +98,26 @@ function onToggle() {
 
 .app-switch[aria-checked='true'] .app-switch__thumb {
   transform: translateX(20px);
+}
+
+/* busy：thumb 呼吸，提示写设置进行中（不改布局） */
+.app-switch--busy .app-switch__thumb {
+  animation: app-switch-busy-pulse 1.1s var(--motion-easing-standard) infinite;
+}
+
+@keyframes app-switch-busy-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-switch--busy .app-switch__thumb {
+    animation: none;
+  }
 }
 </style>

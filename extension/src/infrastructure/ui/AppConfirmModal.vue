@@ -93,12 +93,14 @@ const emit = defineEmits<{
       <AppButton
         type="button"
         :tone="confirmTone"
-        :disabled="loading || confirmDisabled"
+        :busy="loading"
+        :busy-label="confirmLoadingLabel"
+        :disabled="confirmDisabled"
         :title="confirmLabel"
         :variant="confirmVariant"
         @click="emit('confirm')"
       >
-        {{ loading && confirmLoadingLabel ? confirmLoadingLabel : confirmLabel }}
+        {{ confirmLabel }}
       </AppButton>
     </template>
   </AppModal>

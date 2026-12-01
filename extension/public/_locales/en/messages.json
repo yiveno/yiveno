@@ -1641,6 +1641,9 @@
   "settings_bind_verifying": {
     "message": "Verifying…"
   },
+  "settings_bind_sending": {
+    "message": "Sending…"
+  },
   "settings_bind_resend": {
     "message": "Resend code"
   },
@@ -1695,6 +1698,9 @@
   },
   "settings_account_signing_out": {
     "message": "Signing out…"
+  },
+  "settings_account_signing_in": {
+    "message": "Signing in…"
   },
   "settings_account_website_mismatch": {
     "message": "The website is signed in with a different account"
@@ -1850,6 +1856,9 @@
   },
   "settings_sync_toggle": {
     "message": "Sync memories to the cloud"
+  },
+  "settings_sync_working": {
+    "message": "Updating sync…"
   },
   "settings_sync_now": {
     "message": "Sync now"

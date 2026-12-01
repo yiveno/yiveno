@@ -267,6 +267,8 @@ const sendLabel = computed(() => {
         <AppButton
           type="button"
           variant="outlined"
+          :busy="state.phase === 'code_sending'"
+          :busy-label="t('settings_bind_sending')"
           :disabled="sendDisabled"
           :title="sendLabel"
           @click="handleSendCode()"
@@ -276,20 +278,20 @@ const sendLabel = computed(() => {
         <AppButton
           type="button"
           variant="tonal"
+          :busy="state.phase === 'verifying' || state.phase === 'confirming'"
+          :busy-label="t('settings_bind_verifying')"
           :disabled="verifyDisabled"
           :title="t('settings_bind_verify')"
           @click="handleVerifyCode"
         >
-          {{
-            state.phase === 'verifying' || state.phase === 'confirming'
-              ? t('settings_bind_verifying')
-              : t('settings_bind_verify')
-          }}
+          {{ t('settings_bind_verify') }}
         </AppButton>
         <AppButton
           v-if="state.captchaRetryNeeded"
           type="button"
           variant="outlined"
+          :busy="state.phase === 'code_sending'"
+          :busy-label="t('settings_bind_sending')"
           :disabled="loading"
           :title="t('settings_bind_captcha_retry')"
           @click="handleSendCode({ foreground: true })"
