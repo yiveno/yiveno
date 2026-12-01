@@ -104,6 +104,11 @@ const {
   min-height: 0;
 }
 
+/* 侧栏轨道随内容收缩，勿被右栏高度拉成整列空壳 */
+.settings-section-tabs {
+  align-self: start;
+}
+
 .settings-panel {
   min-width: 0;
   min-height: 0;

@@ -146,6 +146,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   /* 侧栏分区列表：项间紧、轨道边距薄，避免 8 项被撑成「大按钮墙」 */
   gap: var(--space-2xs);
   padding: var(--space-2xs);
+  /* 父列 stretch 时勿把 auto 行均分拉高（Settings 682px 列 → 每项曾 ~80px） */
+  align-content: start;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);

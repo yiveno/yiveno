@@ -370,7 +370,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **语义：** WAI-ARIA Tabs（`tablist` / `tab` / `tabpanel`）；**不叫 Nav**——Nav 保留给应用级跨页导航。
 
-**布局：** `layout="responsive"`（默认）= 宽屏侧栏竖排、≤640px 顶栏横排 chips；`side` / `top` 固定方向。
+**布局：** `layout="responsive"`（默认）= 宽屏侧栏竖排、≤640px 顶栏横排 chips；`side` / `top` 固定方向。竖排轨道 `align-content: start`（项高随文案 + `--space-xs`/`--space-sm` padding）；父列 stretch 时**禁止**把 auto 行均分拉高。Settings 侧栏另 `align-self: start`，轨道盒子随内容收缩。
 
 **选中态：** 轨道 `--surface-raised`；当前项 `--surface-accent-soft` + `--on-surface`。禁止纯 `#fff` 块（与纸色底反差过强）；右侧面板仍用 `--surface-white`。
 
