@@ -298,6 +298,8 @@ onUnmounted(() => {
         }}</span>
       </component>
     </div>
+    <!-- Side Panel 空闲：无品牌无会话标题时仍保留唯一 h1（视觉隐藏，布局不变） -->
+    <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
     <nav v-if="showNav" class="app-page-header__nav" :aria-label="t('nav_aria_label')">
       <AppIconButton
         v-if="showNewFind"
@@ -501,5 +503,18 @@ onUnmounted(() => {
   padding: 2px;
   object-fit: contain;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* 空闲 Side Panel：仅 a11y 文档大纲用，不占布局、不可见 */
+.app-page-header__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 </style>

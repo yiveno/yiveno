@@ -111,4 +111,18 @@ describe('AppPageHeader titleHeading', () => {
       'Find something'
     )
   })
+
+  it('titleHeading + 无品牌无会话标题时恰好一个 visually-hidden h1（app_name）', async () => {
+    const m = mountHeader({
+      showBrand: false,
+      showNav: false,
+      titleHeading: true
+    })
+    mounts.push(m)
+    await nextTick()
+    const headings = m.root.querySelectorAll('h1')
+    expect(headings).toHaveLength(1)
+    expect(headings[0]!.classList.contains('app-page-header__visually-hidden')).toBe(true)
+    expect(headings[0]!.textContent).toBe('app_name')
+  })
 })
