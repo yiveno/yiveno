@@ -251,6 +251,32 @@ describe('login-migration', () => {
 
     const items = await exportLoginMigrationExcerpts(accountId)
     expect(items.map(item => item.id).sort()).toEqual(['e0', 'e0d', 'e1', 'e1d'])
+    // 导出非终态：不得提前清 provenance / remap marker
+    expect(clearResidualProvenanceForOwnersMock).not.toHaveBeenCalled()
+    expect(clearSignOutRemapMarkerMock).not.toHaveBeenCalled()
+  })
+
+  it('匿名 provenance 孤儿桶导出后推荐仍为 import', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: orphanId, activeCount: 1, totalCount: 1 }
+    ])
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) return []
+      return [{ id: 'e1', type: 'text_excerpt', ownerId }]
+    })
+    getResidualProvenanceMapMock.mockResolvedValue({
+      [orphanId]: { origin: 'anonymous', since: '2026-08-01T00:00:00.000Z' }
+    })
+
+    await exportLoginMigrationExcerpts(accountId)
+    expect(clearResidualProvenanceForOwnersMock).not.toHaveBeenCalled()
+    expect(clearSignOutRemapMarkerMock).not.toHaveBeenCalled()
+
+    await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
+      pending: true,
+      sourceOwnerIds: [orphanId],
+      recommendedAction: 'import'
+    })
   })
 
   it('Delete 清桶且书签副作用触发', async () => {

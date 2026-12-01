@@ -198,7 +198,7 @@ export async function exportLoginMigrationExcerpts(accountId: string): Promise<M
       })
       items.push(...bucket)
     }
-    await clearDispositionMeta(sourceOwnerIds)
+    // 导出非终态（用户可「返回选择」）；不清 provenance / remap marker
     flowOk('Identity', '登录残留 Export', startedAt, {
       itemCount: items.length,
       sourceOwnerCount: sourceOwnerIds.length
