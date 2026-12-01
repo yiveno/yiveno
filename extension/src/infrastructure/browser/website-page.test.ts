@@ -11,6 +11,33 @@ vi.mock('@/infrastructure/auth/website-auth-ui-storage', () => ({
   readWebsiteAuthUiState: readWebsiteAuthUiStateMock
 }))
 
+/** focusOrOpenTab 现写 session tabId；测试需提供 storage.session。 */
+function stubChromeTabs(partial: {
+  runtimeId?: string
+  query?: ReturnType<typeof vi.fn>
+  create?: ReturnType<typeof vi.fn>
+  update?: ReturnType<typeof vi.fn>
+  windowsUpdate?: ReturnType<typeof vi.fn>
+}) {
+  vi.stubGlobal('chrome', {
+    runtime: { id: partial.runtimeId ?? 'ext-id-1', lastError: undefined },
+    tabs: {
+      query: partial.query ?? vi.fn().mockResolvedValue([]),
+      create: partial.create ?? vi.fn().mockResolvedValue({ id: 1 }),
+      update: partial.update ?? vi.fn().mockResolvedValue({}),
+      get: vi.fn()
+    },
+    windows: { update: partial.windowsUpdate ?? vi.fn().mockResolvedValue({}) },
+    storage: {
+      session: {
+        get: vi.fn().mockResolvedValue({}),
+        set: vi.fn().mockResolvedValue(undefined),
+        remove: vi.fn().mockResolvedValue(undefined)
+      }
+    }
+  })
+}
+
 describe('openWebsiteAccountPage', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -37,15 +64,7 @@ describe('openWebsiteAccountPage', () => {
       at: Date.now()
     })
     const tabsCreate = vi.fn().mockResolvedValue({ id: 1 })
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1' },
-      tabs: {
-        query: vi.fn().mockResolvedValue([]),
-        update: vi.fn(),
-        create: tabsCreate
-      },
-      windows: { update: vi.fn() }
-    })
+    stubChromeTabs({ create: tabsCreate })
 
     const { openWebsiteAccountPage } = await import('@/infrastructure/browser/website-page')
     await openWebsiteAccountPage()
@@ -62,15 +81,7 @@ describe('openWebsiteAccountPage', () => {
       at: Date.now()
     })
     const tabsCreate = vi.fn().mockResolvedValue({ id: 1 })
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1' },
-      tabs: {
-        query: vi.fn().mockResolvedValue([]),
-        update: vi.fn(),
-        create: tabsCreate
-      },
-      windows: { update: vi.fn() }
-    })
+    stubChromeTabs({ create: tabsCreate })
 
     const { openWebsiteAccountPage } = await import('@/infrastructure/browser/website-page')
     await openWebsiteAccountPage()
@@ -81,6 +92,32 @@ describe('openWebsiteAccountPage', () => {
     })
   })
 
+  it('反向接通已落到 /login?next=/account → 只激活，不新建', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: false,
+      at: Date.now()
+    })
+    const tabsUpdate = vi.fn().mockResolvedValue({})
+    const tabsCreate = vi.fn()
+    stubChromeTabs({
+      query: vi.fn().mockResolvedValue([
+        {
+          id: 21,
+          windowId: 2,
+          url: 'http://localhost:3001/login/?next=%2Faccount'
+        }
+      ]),
+      update: tabsUpdate,
+      create: tabsCreate
+    })
+
+    const { openWebsiteAccountPage } = await import('@/infrastructure/browser/website-page')
+    await openWebsiteAccountPage()
+
+    expect(tabsCreate).not.toHaveBeenCalled()
+    expect(tabsUpdate).toHaveBeenCalledWith(21, { active: true })
+  })
+
   it('同账号已在 /account → 只激活', async () => {
     readWebsiteAuthUiStateMock.mockResolvedValue({
       signedIn: true,
@@ -88,20 +125,16 @@ describe('openWebsiteAccountPage', () => {
       at: Date.now()
     })
     const tabsUpdate = vi.fn().mockResolvedValue({})
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1' },
-      tabs: {
-        query: vi.fn().mockResolvedValue([
-          {
-            id: 3,
-            windowId: 2,
-            url: 'http://localhost:3001/account?extension_id=ext-id-1'
-          }
-        ]),
-        update: tabsUpdate,
-        create: vi.fn()
-      },
-      windows: { update: vi.fn().mockResolvedValue({}) }
+    stubChromeTabs({
+      query: vi.fn().mockResolvedValue([
+        {
+          id: 3,
+          windowId: 2,
+          url: 'http://localhost:3001/account?extension_id=ext-id-1'
+        }
+      ]),
+      update: tabsUpdate,
+      create: vi.fn()
     })
 
     const { openWebsiteAccountPage } = await import('@/infrastructure/browser/website-page')
@@ -123,14 +156,8 @@ describe('openWebsiteAccountConnectPage', () => {
   })
 
   it('打开账户页并带 connect_extension', async () => {
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1', lastError: undefined },
-      tabs: {
-        query: vi.fn(async () => []),
-        create: vi.fn(async () => ({ id: 1 })),
-        update: vi.fn()
-      },
-      windows: { update: vi.fn() }
+    stubChromeTabs({
+      create: vi.fn(async () => ({ id: 1 }))
     })
 
     const { openWebsiteAccountConnectPage } = await import('@/infrastructure/browser/website-page')
@@ -158,20 +185,17 @@ describe('openWebsiteLoginPage', () => {
     const tabsUpdate = vi.fn().mockResolvedValue({})
     const windowsUpdate = vi.fn().mockResolvedValue({})
     const tabsCreate = vi.fn()
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1' },
-      tabs: {
-        query: vi.fn().mockResolvedValue([
-          {
-            id: 11,
-            windowId: 3,
-            url: 'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1'
-          }
-        ]),
-        update: tabsUpdate,
-        create: tabsCreate
-      },
-      windows: { update: windowsUpdate }
+    stubChromeTabs({
+      query: vi.fn().mockResolvedValue([
+        {
+          id: 11,
+          windowId: 3,
+          url: 'http://localhost:3001/login?connect_extension=1&extension_id=ext-id-1'
+        }
+      ]),
+      update: tabsUpdate,
+      create: tabsCreate,
+      windowsUpdate
     })
 
     const { openWebsiteLoginPage } = await import('@/infrastructure/browser/website-page')
@@ -186,20 +210,16 @@ describe('openWebsiteLoginPage', () => {
 
   it('已有纯 /login 时 Connect 入口改址补参', async () => {
     const tabsUpdate = vi.fn().mockResolvedValue({})
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1' },
-      tabs: {
-        query: vi.fn().mockResolvedValue([
-          {
-            id: 12,
-            windowId: 1,
-            url: 'http://localhost:3001/login'
-          }
-        ]),
-        update: tabsUpdate,
-        create: vi.fn()
-      },
-      windows: { update: vi.fn().mockResolvedValue({}) }
+    stubChromeTabs({
+      query: vi.fn().mockResolvedValue([
+        {
+          id: 12,
+          windowId: 1,
+          url: 'http://localhost:3001/login'
+        }
+      ]),
+      update: tabsUpdate,
+      create: vi.fn()
     })
 
     const { openWebsiteLoginPage } = await import('@/infrastructure/browser/website-page')
@@ -215,14 +235,9 @@ describe('openWebsiteLoginPage', () => {
 
   it('无登录标签则 create', async () => {
     const tabsCreate = vi.fn().mockResolvedValue({ id: 1 })
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-id-1' },
-      tabs: {
-        query: vi.fn().mockResolvedValue([{ id: 1, url: 'http://localhost:3001/' }]),
-        update: vi.fn(),
-        create: tabsCreate
-      },
-      windows: { update: vi.fn() }
+    stubChromeTabs({
+      query: vi.fn().mockResolvedValue([{ id: 1, url: 'http://localhost:3001/' }]),
+      create: tabsCreate
     })
 
     const { openWebsiteLoginPage } = await import('@/infrastructure/browser/website-page')

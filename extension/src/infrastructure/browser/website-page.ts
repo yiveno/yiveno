@@ -1,17 +1,39 @@
 /**
  * 官网产品页打开：login / account 走 {@link focusOrOpenTab}（有则聚焦，无则新建）。
  * logout：例外——不抢焦点，优先改址任一官网页。
+ *
+ * 账户/登录复用同一 session tabId：反向接通常会落到 `/login`，若只认
+ * `/auth/from-extension` 会每次新建，堆出多份「Sign in」。
  */
 
-import { focusOrOpenTab, isSameOriginPathTabUrl } from '@/infrastructure/browser/focus-or-open-tab'
+import {
+  focusOrOpenTab,
+  isSameOriginPathTabUrl,
+  normalizeUrlPathname
+} from '@/infrastructure/browser/focus-or-open-tab'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { getAuthSession } from '@/infrastructure/identity/auth-session-service'
 import { logger } from '@/infrastructure/logging/logger'
+
+/** 官网账户/登录流共用：from-extension → login/account 跳转后仍聚焦同一标签。 */
+const WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY = 'yiveno.websiteAccountAuthTabId'
 
 /** 从官网环境读取站点根 URL。 */
 export function getWebsiteBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_WEBSITE_URL?.trim()
   return fromEnv ? fromEnv.replace(/\/$/, '') : 'https://yiveno.com'
+}
+
+/**
+ * 账户接通相关页：from-extension / login / account（同 origin）。
+ * from-extension 失败或需转正时常 `replace` 到 `/login?next=/account`。
+ */
+export function isWebsiteAccountAuthFlowTabUrl(tabUrl: string, originBase: string): boolean {
+  return (
+    isSameOriginPathTabUrl(tabUrl, originBase, '/auth/from-extension') ||
+    isSameOriginPathTabUrl(tabUrl, originBase, '/login') ||
+    isSameOriginPathTabUrl(tabUrl, originBase, '/account')
+  )
 }
 
 /**
@@ -40,9 +62,17 @@ export async function openWebsiteAccountPage(): Promise<void> {
       targetUrl: url.toString(),
       match: {
         kind: 'predicate',
-        match: tabUrl => isSameOriginPathTabUrl(tabUrl, base, '/account')
+        match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
       },
-      canKeepExistingUrl: current => current.searchParams.get('extension_id') === extensionId,
+      canKeepExistingUrl: current => {
+        const path = normalizeUrlPathname(current.pathname)
+        if (path === '/account') {
+          return current.searchParams.get('extension_id') === extensionId
+        }
+        // 已落在 login / from-extension：只聚焦，避免反复改址再堆 Tab
+        return path === '/login' || path === '/auth/from-extension'
+      },
+      sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
       logScope: 'Auth'
     })
     return
@@ -56,9 +86,20 @@ export async function openWebsiteAccountPage(): Promise<void> {
     targetUrl: url.toString(),
     match: {
       kind: 'predicate',
-      match: tabUrl => isSameOriginPathTabUrl(tabUrl, base, '/auth/from-extension')
+      match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
     },
-    canKeepExistingUrl: current => current.searchParams.get('extension_id') === extensionId,
+    canKeepExistingUrl: current => {
+      const path = normalizeUrlPathname(current.pathname)
+      if (path === '/auth/from-extension') {
+        return current.searchParams.get('extension_id') === extensionId
+      }
+      if (path === '/account') {
+        return current.searchParams.get('extension_id') === extensionId
+      }
+      // 已跳到 /login（铸会话失败 / email_required 等）：复用，勿再开新 from-extension
+      return path === '/login'
+    },
+    sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
     logScope: 'Auth'
   })
 }
@@ -78,11 +119,13 @@ export async function openWebsiteAccountConnectPage(): Promise<void> {
     targetUrl: target,
     match: {
       kind: 'predicate',
-      match: tabUrl => isSameOriginPathTabUrl(tabUrl, base, '/account')
+      match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
     },
     canKeepExistingUrl: current =>
+      normalizeUrlPathname(current.pathname) === '/account' &&
       current.searchParams.get('connect_extension') === '1' &&
       current.searchParams.get('extension_id') === chrome.runtime.id,
+    sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
     logScope: 'Auth'
   })
 }
@@ -115,9 +158,15 @@ export async function openWebsiteLoginPage(url?: string): Promise<void> {
     targetUrl: target,
     match: {
       kind: 'predicate',
-      match: tabUrl => isSameOriginPathTabUrl(tabUrl, base, '/login')
+      // 与账户流共用：头像反向接通落到 /login 后，未登录入口也应复用同一标签
+      match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
     },
     canKeepExistingUrl: current => {
+      const path = normalizeUrlPathname(current.pathname)
+      if (path !== '/login') {
+        // 已在 from-extension / account：改址到目标 login（补 connect 参）
+        return false
+      }
       if (wantConnect && current.searchParams.get('connect_extension') !== '1') {
         return false
       }
@@ -126,6 +175,7 @@ export async function openWebsiteLoginPage(url?: string): Promise<void> {
       }
       return true
     },
+    sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
     logScope: 'Auth'
   })
 }
