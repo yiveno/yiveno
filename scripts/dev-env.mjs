@@ -19,6 +19,7 @@ import {
   WEBSITE_KEYS,
   LEGACY_SHARED_FALLBACK_KEYS,
   LEGACY_PROFILE_KEYS,
+  SUPABASE_PROFILE_KEYS,
   PROCESS_ENV_SOURCE_KEYS,
   WORKER_OPTIONAL_KEYS,
   PRODUCTION_SECRET_GROUPS
@@ -255,25 +256,64 @@ function pickProcessEnvOverrides() {
 }
 
 /**
+ * 从 env 中剔除 Supabase profile 专属三键（shared / process 泄漏防护）。
+ * @param {Record<string, string>} env
+ */
+function omitSupabaseProfileKeys(env) {
+  /** @type {Record<string, string>} */
+  const result = { ...env }
+  for (const key of SUPABASE_PROFILE_KEYS) {
+    delete result[key]
+  }
+  return result
+}
+
+/**
  * @param {'development' | 'production'} profile
  * @param {{ applyProcessEnv?: boolean }} [options]
  */
 async function loadSourceEnv(profile, options = {}) {
   const applyProcessEnv = options.applyProcessEnv !== false
   const legacyEnv = await readEnvFile(envLegacyDevPath)
+  const sharedFileEnv = omitSupabaseProfileKeys(await readEnvFile(envSharedPath))
   const sharedEnv = {
     ...pickEnv(legacyEnv, LEGACY_SHARED_FALLBACK_KEYS),
-    ...(await readEnvFile(envSharedPath))
+    ...sharedFileEnv
   }
+  const profilePath = getProfileSourcePath(profile)
+  const profileFileEnv = await readEnvFile(profilePath)
   const profileEnv = {
     ...pickEnv(legacyEnv, LEGACY_PROFILE_KEYS[profile]),
-    ...(await readEnvFile(getProfileSourcePath(profile)))
+    ...profileFileEnv
   }
+
+  // Supabase 三键只认本 profile 源文件；shared / legacy 一律忽略
+  for (const key of SUPABASE_PROFILE_KEYS) {
+    delete sharedEnv[key]
+    if (profileFileEnv[key]) profileEnv[key] = profileFileEnv[key]
+    else delete profileEnv[key]
+  }
+
+  /** @type {Record<string, string>} */
+  let processOverrides = applyProcessEnv ? pickProcessEnvOverrides() : {}
+  if (profile === 'development') {
+    // development 禁止 process.env 代填 / 覆盖 Supabase 三键
+    processOverrides = omitSupabaseProfileKeys(processOverrides)
+  } else if (profile === 'production') {
+    // Pages 无本地 profile 文件时允许 process.env 作为 production 来源；有本地文件则以文件为准
+    const hasLocalProfileFile = await pathExists(profilePath)
+    if (hasLocalProfileFile) {
+      for (const key of SUPABASE_PROFILE_KEYS) {
+        if (profileFileEnv[key]) delete processOverrides[key]
+      }
+    }
+  }
+
   // 文件在前，process.env 非空覆盖——供 Pages Git 构建无本地 env 文件时注入
   return {
     ...sharedEnv,
     ...profileEnv,
-    ...(applyProcessEnv ? pickProcessEnvOverrides() : {})
+    ...processOverrides
   }
 }
 
@@ -546,7 +586,7 @@ function validateWorkerOptionalOverlay(overlay) {
  * 公开键角色门 / Turnstile / Dodo / Supabase wrangler 权威。
  * 只输出键名与结论，绝不打印值。
  * @param {Record<string, string>} env
- * @param {{ target: string, profile: string, wranglerTopVars?: Record<string, string> | null, wranglerError?: string | null }} options
+ * @param {{ target: string, profile: string, wranglerAuthorityVars?: Record<string, string> | null, wranglerError?: string | null }} options
  * @returns {boolean}
  */
 function printSecurityGates(env, options) {
@@ -597,16 +637,18 @@ function printSecurityGates(env, options) {
     ok = false
   }
 
-  // Supabase 权威门：合并后值须匹配 wrangler [vars]（只报键名）
+  // Supabase 权威门：development→顶层 [vars]；production→[env.production.vars]（只报键名）
   if (options.wranglerError) {
     console.log(`ERR wrangler authority: ${options.wranglerError}`)
     ok = false
-  } else if (options.wranglerTopVars) {
+  } else if (options.wranglerAuthorityVars) {
+    const authorityLabel =
+      options.profile === 'production' ? 'wrangler [env.production.vars]' : 'wrangler [vars]'
     for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
-      const expected = (options.wranglerTopVars[key] || '').trim()
+      const expected = (options.wranglerAuthorityVars[key] || '').trim()
       const actual = (env[key] || '').trim()
       if (actual && expected && actual !== expected) {
-        console.log(`ERR ${key} does not match wrangler authority`)
+        console.log(`ERR ${key} does not match ${authorityLabel}`)
         ok = false
       }
     }
@@ -693,7 +735,7 @@ function printCheck(profile, env, options = {}) {
   const securityOk = printSecurityGates(env, {
     target,
     profile,
-    wranglerTopVars: options.wranglerTopVars,
+    wranglerAuthorityVars: options.wranglerAuthorityVars,
     wranglerError: options.wranglerError
   })
 
@@ -874,14 +916,15 @@ async function runCheck(options) {
   printProcessEnvOverrides(overrideKeys)
 
   /** @type {Record<string, string> | null} */
-  let wranglerTopVars = null
+  let wranglerAuthorityVars = null
   /** @type {string | null} */
   let wranglerError = null
   /** @type {string} */
   let productionDodoEnvironment = ''
   try {
     const authority = await loadWranglerAuthority()
-    wranglerTopVars = authority.topVars
+    wranglerAuthorityVars =
+      options.profile === 'production' ? authority.productionVars : authority.topVars
     productionDodoEnvironment = authority.productionVars.DODO_PAYMENTS_ENVIRONMENT || ''
   } catch (error) {
     wranglerError = error instanceof Error ? error.message : String(error)
@@ -909,13 +952,26 @@ async function runCheck(options) {
     }
   }
 
+  // shared 残留 Supabase 三键 → 报错提示迁移（值已忽略，但仍须清源文件）
+  let sharedLeakOk = true
+  if (await pathExists(envSharedPath)) {
+    const sharedRaw = await readEnvFile(envSharedPath)
+    const leaked = SUPABASE_PROFILE_KEYS.filter(key => Boolean(sharedRaw[key]))
+    if (leaked.length) {
+      console.log(
+        `ERR ${leaked.join(', ')} must not remain in .env.shared.local; move to .env.development.local / .env.production.local`
+      )
+      sharedLeakOk = false
+    }
+  }
+
   const staleOk = await verifyGeneratedFiles(options, fileOnlyNormalized, optionalOverlay)
   const checkOk = printCheck(options.profile, normalizedEnv, {
     target: options.target,
-    wranglerTopVars,
+    wranglerAuthorityVars,
     wranglerError
   })
-  return overlayOk && staleOk && checkOk
+  return overlayOk && sharedLeakOk && staleOk && checkOk
 }
 
 async function main() {

@@ -35,8 +35,8 @@ head_sampling_rate = 0
 # name 必须是 yiveno：`--env production` → 脚本名 yiveno-production。
 # 若写成 yiveno-production 再加 --env production，会变成 yiveno-production-production。
 [vars]
-SUPABASE_URL = "https://ugxgxytykxblctsyulsg.supabase.co"
-SUPABASE_ANON_KEY = "sb_publishable_2FY9uDfqNbLwUYXxgcu8lw_qQ8SEbXo"
+SUPABASE_URL = "https://pfajoyapensvjcddxesx.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_MqlHmAYFYE8II0wvLdyvsA__lPHwRg9"
 AI_HOSTED_MODEL = "deepseek-flash"
 AI_HOSTED_MODEL_DREAMING = "deepseek-flash"
 AI_HOSTED_MONTHLY_QUOTA = "1000"

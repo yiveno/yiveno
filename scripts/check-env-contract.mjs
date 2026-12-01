@@ -17,6 +17,7 @@ import {
   WEBSITE_KEYS,
   LEGACY_SHARED_FALLBACK_KEYS,
   LEGACY_PROFILE_KEYS,
+  SUPABASE_PROFILE_KEYS,
   WORKER_OPTIONAL_KEYS,
   WORKER_BINDINGS,
   LEGACY_ENV_KEYS,
@@ -32,6 +33,9 @@ const exampleEnvPath = path.join(repoRoot, '.env.example')
 const envTsPath = path.join(repoRoot, 'worker', 'src', 'types', 'env.ts')
 const workerConfigDtsPath = path.join(repoRoot, 'worker', 'worker-configuration.d.ts')
 const defaultWranglerPath = path.join(repoRoot, 'worker', 'wrangler.toml')
+const envSharedPath = path.join(repoRoot, '.env.shared.local')
+const envDevelopmentPath = path.join(repoRoot, '.env.development.local')
+const envProductionPath = path.join(repoRoot, '.env.production.local')
 
 const MARKER_START = '<!-- env-manifest:start -->'
 const MARKER_END = '<!-- env-manifest:end -->'
@@ -174,6 +178,113 @@ function checkWranglerDualSets() {
 
   // 供声明键检查复用（顶层 ∪ production，含 productionOnly allowlist 键）
   checkWranglerDualSets._wranglerVarKeys = new Set([...topKeys, ...prodKeys])
+  checkWranglerDualSets._topVars = topVars
+  checkWranglerDualSets._prodVars = prodVars
+}
+
+/**
+ * 解析本地 .env 源文件（只取键值；调用方勿打印 secret）。
+ * @param {string} filePath
+ * @returns {Record<string, string>}
+ */
+function readLocalEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return {}
+  /** @type {Record<string, string>} */
+  const result = {}
+  for (const line of fs.readFileSync(filePath, 'utf8').split(/\r?\n/u)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    const index = trimmed.indexOf('=')
+    if (index < 0) continue
+    const key = trimmed.slice(0, index).trim()
+    let value = trimmed.slice(index + 1).trim()
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1)
+    }
+    result[key] = value
+  }
+  return result
+}
+
+/**
+ * shared 不得残留 Supabase 三键；本地 profile 与 wrangler 双集对齐；两 profile URL 不得相同。
+ * 无本地源文件时跳过值对拍（CI / 无密钥机器）。
+ */
+function checkSupabaseProfileSplit() {
+  for (const key of SUPABASE_PROFILE_KEYS) {
+    if (LEGACY_SHARED_FALLBACK_KEYS.includes(key)) {
+      fail(`LEGACY_SHARED_FALLBACK_KEYS must not include ${key} (profile-only)`)
+    }
+    if (!LEGACY_PROFILE_KEYS.development.includes(key)) {
+      fail(`LEGACY_PROFILE_KEYS.development must include ${key}`)
+    }
+    if (!LEGACY_PROFILE_KEYS.production.includes(key)) {
+      fail(`LEGACY_PROFILE_KEYS.production must include ${key}`)
+    }
+  }
+
+  if (fs.existsSync(envSharedPath)) {
+    const shared = readLocalEnvFile(envSharedPath)
+    const leaked = SUPABASE_PROFILE_KEYS.filter(key => Boolean(shared[key]))
+    if (leaked.length) {
+      fail(
+        `${leaked.join(', ')} must not remain in .env.shared.local; move to .env.development.local / .env.production.local`
+      )
+    }
+  }
+
+  /** @type {Record<string, string> | undefined} */
+  const topVars = checkWranglerDualSets._topVars
+  /** @type {Record<string, string> | undefined} */
+  const prodVars = checkWranglerDualSets._prodVars
+  if (!topVars || !prodVars) return
+
+  const development = readLocalEnvFile(envDevelopmentPath)
+  const production = readLocalEnvFile(envProductionPath)
+  const hasDev = Boolean(development.SUPABASE_URL && development.SUPABASE_ANON_KEY)
+  const hasProd = Boolean(production.SUPABASE_URL && production.SUPABASE_ANON_KEY)
+
+  if (!hasDev && !hasProd) {
+    notes.push('skip Supabase profile↔wrangler value checks (no local profile SUPABASE keys)')
+    return
+  }
+
+  if (hasDev) {
+    for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
+      if ((development[key] || '').trim() !== (topVars[key] || '').trim()) {
+        fail(`${key}: .env.development.local must equal wrangler [vars]`)
+      }
+    }
+  } else {
+    notes.push('skip development Supabase↔wrangler check (profile keys missing)')
+  }
+
+  if (hasProd) {
+    for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
+      if ((production[key] || '').trim() !== (prodVars[key] || '').trim()) {
+        fail(`${key}: .env.production.local must equal wrangler [env.production.vars]`)
+      }
+    }
+  } else {
+    notes.push('skip production Supabase↔wrangler check (profile keys missing)')
+  }
+
+  if (hasDev && hasProd) {
+    if ((development.SUPABASE_URL || '').trim() === (production.SUPABASE_URL || '').trim()) {
+      fail('SUPABASE_URL must differ between development and production profiles')
+    }
+  }
+
+  if (
+    (topVars.SUPABASE_URL || '').trim() &&
+    (prodVars.SUPABASE_URL || '').trim() &&
+    (topVars.SUPABASE_URL || '').trim() === (prodVars.SUPABASE_URL || '').trim()
+  ) {
+    fail('wrangler SUPABASE_URL must differ between [vars] and [env.production.vars]')
+  }
 }
 
 /**
@@ -418,6 +529,7 @@ function main() {
 
   checkTableSelfConsistency()
   checkWranglerDualSets()
+  checkSupabaseProfileSplit()
   checkWorkerDeclaredKeys()
   checkOrWriteDocsTable()
   checkEnvExample()

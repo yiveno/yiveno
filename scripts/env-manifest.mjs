@@ -81,11 +81,15 @@ export const WEBSITE_KEYS = Object.freeze([
   ['PUBLIC_TURNSTILE_SITE_KEY', 'PUBLIC_TURNSTILE_SITE_KEY']
 ])
 
-/** @type {readonly string[]} */
-export const LEGACY_SHARED_FALLBACK_KEYS = Object.freeze([
+/** Supabase 三键：profile 专属（development→dev 项目 / production→prod 项目）；禁止 shared 回落。 */
+export const SUPABASE_PROFILE_KEYS = Object.freeze([
   'SUPABASE_URL',
   'SUPABASE_ANON_KEY',
-  'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY'
+])
+
+/** @type {readonly string[]} */
+export const LEGACY_SHARED_FALLBACK_KEYS = Object.freeze([
   'DODO_PAYMENTS_API_KEY',
   'DODO_PAYMENTS_WEBHOOK_KEY',
   'DODO_PAYMENTS_ENVIRONMENT',
@@ -109,9 +113,16 @@ export const LEGACY_PROFILE_KEYS = Object.freeze({
     'WEBSITE_URL',
     'VITE_WEBSITE_URL',
     'VITE_API_BASE_URL',
-    'VITE_CLOUDFLARE_WORKER_URL'
+    'VITE_CLOUDFLARE_WORKER_URL',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_SERVICE_ROLE_KEY'
   ]),
-  production: Object.freeze([])
+  production: Object.freeze([
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_SERVICE_ROLE_KEY'
+  ])
 })
 
 /** 允许从 process.env 读入的源键（Pages Git 构建无本地 env 文件时用）。 */
@@ -207,13 +218,11 @@ export const PRODUCTION_SECRET_NAME_SET = Object.freeze(
 
 export const WRANGLER_VAR_DIFF_ALLOWLIST = Object.freeze({
   productionOnly: Object.freeze(['AI_CLUE_PROXY_ENABLED']),
-  valueDiffs: Object.freeze([])
+  valueDiffs: Object.freeze(['SUPABASE_URL', 'SUPABASE_ANON_KEY'])
 })
 
 /** @type {readonly string[]} */
 export const CRITICAL_WRANGLER_EQUAL_KEYS = Object.freeze([
-  'SUPABASE_URL',
-  'SUPABASE_ANON_KEY',
   'DODO_PAYMENTS_ENVIRONMENT',
   'AI_PROVIDER',
   'AI_HOSTED_MODEL',
@@ -227,18 +236,21 @@ export const CRITICAL_WRANGLER_EQUAL_KEYS = Object.freeze([
 const KEY_META_OVERRIDES = Object.freeze({
   SUPABASE_URL: {
     category: 'public',
-    targets: 'shared → extension/worker/website',
-    authority: 'Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配'
+    targets: 'profile → extension/worker/website',
+    authority:
+      'profile 专属：development→dev 项目、production→prod 项目；Worker 顶层 [vars]=dev、[env.production.vars]=prod；禁止 shared 回落'
   },
   SUPABASE_ANON_KEY: {
     category: 'public',
-    targets: 'shared → extension/worker/website',
-    authority: 'Worker 以 wrangler [vars] 为权威；本地 shared 与 Pages 机密须匹配；须为 publishable/anon'
+    targets: 'profile → extension/worker/website',
+    authority:
+      'profile 专属：development→dev、production→prod；wrangler 顶层=dev / production vars=prod；须为 publishable/anon；禁止 shared 回落'
   },
   SUPABASE_SERVICE_ROLE_KEY: {
     category: 'secret',
-    targets: 'shared → worker',
-    authority: '仅 Worker secret / 本地 shared；禁止进扩展与官网'
+    targets: 'profile → worker',
+    authority:
+      'profile 专属：development→dev、production→prod（Worker secret / 本地 profile）；禁止进扩展与官网；禁止 shared 回落'
   },
   TURNSTILE_SECRET_KEY: {
     category: 'secret',
@@ -334,7 +346,7 @@ function defaultTargets(key) {
  */
 function defaultAuthority(key) {
   if (key === 'SUPABASE_URL' || key === 'SUPABASE_ANON_KEY') {
-    return 'wrangler [vars]（Worker）；本地 shared / Pages 须匹配'
+    return 'profile 专属 + wrangler（顶层=dev / production vars=prod）'
   }
   if (key === 'DODO_PAYMENTS_ENVIRONMENT') {
     return 'wrangler [env.production.vars]（生产）；development 默认 test_mode'
