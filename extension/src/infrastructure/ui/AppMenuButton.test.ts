@@ -3,10 +3,23 @@
  * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import AppMenuButton from '@/infrastructure/ui/AppMenuButton.vue'
+
+describe('AppMenuButton 样式契约（F3/F6）', () => {
+  it('菜单项 min-height 40px；面板限宽；label 可截断', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppMenuButton.vue'), 'utf8')
+    expect(source).toMatch(/\.app-menu-button__item\s*\{[\s\S]*?min-height:\s*40px/)
+    expect(source).toContain('max-width: min(20rem, calc(100vw - 2 * var(--space-md)))')
+    expect(source).toMatch(/\.app-menu-button__label\s*\{[\s\S]*?min-width:\s*0/)
+    expect(source).toMatch(/\.app-menu-button__label\s*\{[\s\S]*?text-overflow:\s*ellipsis/)
+    expect(source).toMatch(/\.app-menu-button__item\s*\{[\s\S]*?white-space:\s*normal/)
+  })
+})
 
 type MountResult = {
   app: App

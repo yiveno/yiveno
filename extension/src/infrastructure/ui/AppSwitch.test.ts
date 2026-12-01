@@ -22,6 +22,13 @@ describe('AppSwitch 样式契约', () => {
     expect(source).toContain('app-switch--busy')
     expect(source).toContain('prefers-reduced-motion: reduce')
   })
+
+  it('按钮触达 min-height 40px；track 仍为 52x32', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSwitch.vue'), 'utf8')
+    expect(source).toMatch(/\.app-switch\s*\{[\s\S]*?min-height:\s*40px/)
+    expect(source).toMatch(/\.app-switch__track\s*\{[\s\S]*?width:\s*52px/)
+    expect(source).toMatch(/\.app-switch__track\s*\{[\s\S]*?height:\s*32px/)
+  })
 })
 
 type MountResult = {

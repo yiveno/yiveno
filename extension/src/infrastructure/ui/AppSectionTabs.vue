@@ -165,7 +165,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 .app-section-tabs__tab {
   margin: 0;
-  /* 纵向 xs / 横向 sm：可点区够用，视觉高度跟正文行对齐 */
+  /* 触达 ≥40px；视觉仍跟正文行对齐 */
+  min-height: 40px;
   padding: var(--space-xs) var(--space-sm);
   border: none;
   border-radius: var(--radius-sm);

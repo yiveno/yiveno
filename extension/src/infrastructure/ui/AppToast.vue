@@ -97,8 +97,8 @@ function handleDismiss(): void {
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   margin: 0;
   padding: 0;
   border: 0;

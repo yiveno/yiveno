@@ -142,43 +142,43 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 3.3 产品角色冻结表（v1 · 可外推）
 
-| 角色 token                    | 语义                 | 初值 / 派生                                   |
-| ----------------------------- | -------------------- | --------------------------------------------- |
-| `--surface`                   | 默认浅表面           | Paper                                         |
-| `--surface-2`                 | 次级浅表面           | Paper Dim                                     |
-| `--surface-ink`               | 深门面               | Ink                                           |
-| `--surface-raised`            | 浅抬升面（卡/toast） | `color-mix(paper 72%, white)`                 |
-| `--surface-white`             | mock 控件底          | `#ffffff`                                     |
-| `--surface-chrome`            | mock 窗框条          | `color-mix(paper, paper-dim)`                 |
-| `--surface-accent-soft`       | Closest / 强调浅底   | `color-mix(sage 14%, paper)`                  |
-| `--on-surface`                | 浅底主文字           | Charcoal                                      |
-| `--on-surface-muted`          | 浅底次文字           | Muted                                         |
-| `--on-ink`                    | 深底主文字           | Hero FG                                       |
-| `--on-ink-muted`              | 深底次文字           | Hero Muted                                    |
-| `--accent`                    | 主操作 / 强调        | Sage                                          |
-| `--accent-hover`              | 强调悬停             | Sage Dark                                     |
-| `--on-accent`                 | 强调上前景           | Sage On                                       |
-| `--border`                    | 分割线               | Border                                        |
-| `--border-strong`             | 控件描边             | `color-mix(border 62%, charcoal)`             |
-| `--danger`                    | 错误                 | Danger                                        |
-| `--focus-ring`                | 焦点环               | `color-mix(accent 45%, transparent)`          |
-| `--danger-ring`               | 错误焦点环           | `color-mix(danger 45%, transparent)`          |
-| `--shadow-ink-sm`             | 小抬升阴影（Ink 相） | 多层 `color-mix(ink …)`                       |
-| `--shadow-ink-md`             | 中抬升阴影           | 多层 `color-mix(ink …)`                       |
-| `--disabled-opacity`          | 禁用透明度           | `0.55`                                        |
-| `--space-2xs` … `--space-3xl` | 间距阶梯             | 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px        |
-| `--radius-xs` … `--radius-xl` | 圆角                 | 4 / 8 / 10 / 12 / 16 px（另 `--radius-full`） |
-| `--text-display`              | 页级标题字号         | 28px（语义档 display，§4.5）                  |
-| `--text-title`                | 分区标题字号         | 20px（语义档 title）                          |
-| `--text-body`                 | 正文 / 卡片标题字号  | 14px（语义档 heading / label）                |
-| `--text-meta`                 | 说明 / 状态字号      | 13px（语义档 meta）                           |
-| `--text-caption`              | 提示 / eyebrow 字号  | 12px（语义档 caption / eyebrow）              |
-| `--font-weight-regular`       | 正文字重             | 400                                           |
-| `--font-weight-medium`        | 可交互标签字重       | 500                                           |
-| `--font-weight-semibold`      | 内容标题字重（上限） | 600（扩展 UI 最大字重；不设 700）             |
-| `--leading-tight`             | 紧凑行高             | 1.3（页/分区标题）                            |
-| `--leading-snug`              | 常用行高             | 1.4（卡片标题 / 标签 / 提示）                 |
-| `--leading-relaxed`           | 宽松行高             | 1.5（分区说明等正文）                         |
+| 角色 token                    | 语义                 | 初值 / 派生                                         |
+| ----------------------------- | -------------------- | --------------------------------------------------- |
+| `--surface`                   | 默认浅表面           | Paper                                               |
+| `--surface-2`                 | 次级浅表面           | Paper Dim                                           |
+| `--surface-ink`               | 深门面               | Ink                                                 |
+| `--surface-raised`            | 浅抬升面（卡/toast） | `color-mix(paper 72%, white)`                       |
+| `--surface-white`             | mock 控件底          | `#ffffff`                                           |
+| `--surface-chrome`            | mock 窗框条          | `color-mix(paper, paper-dim)`                       |
+| `--surface-accent-soft`       | Closest / 强调浅底   | `color-mix(sage 14%, paper)`                        |
+| `--on-surface`                | 浅底主文字           | Charcoal                                            |
+| `--on-surface-muted`          | 浅底次文字           | Muted                                               |
+| `--on-ink`                    | 深底主文字           | Hero FG                                             |
+| `--on-ink-muted`              | 深底次文字           | Hero Muted                                          |
+| `--accent`                    | 主操作 / 强调        | Sage                                                |
+| `--accent-hover`              | 强调悬停             | Sage Dark                                           |
+| `--on-accent`                 | 强调上前景           | Sage On                                             |
+| `--border`                    | 分割线               | Border                                              |
+| `--border-strong`             | 控件描边             | `color-mix(border 62%, charcoal)`                   |
+| `--danger`                    | 错误                 | Danger                                              |
+| `--focus-ring`                | 焦点环               | `color-mix(accent 68%, transparent)`（非文本 ≥3:1） |
+| `--danger-ring`               | 错误焦点环           | `color-mix(danger 75%, transparent)`（非文本 ≥3:1） |
+| `--shadow-ink-sm`             | 小抬升阴影（Ink 相） | 多层 `color-mix(ink …)`                             |
+| `--shadow-ink-md`             | 中抬升阴影           | 多层 `color-mix(ink …)`                             |
+| `--disabled-opacity`          | 禁用透明度           | `0.55`                                              |
+| `--space-2xs` … `--space-3xl` | 间距阶梯             | 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px              |
+| `--radius-xs` … `--radius-xl` | 圆角                 | 4 / 8 / 10 / 12 / 16 px（另 `--radius-full`）       |
+| `--text-display`              | 页级标题字号         | 28px（语义档 display，§4.5）                        |
+| `--text-title`                | 分区标题字号         | 20px（语义档 title）                                |
+| `--text-body`                 | 正文 / 卡片标题字号  | 14px（语义档 heading / label）                      |
+| `--text-meta`                 | 说明 / 状态字号      | 13px（语义档 meta）                                 |
+| `--text-caption`              | 提示 / eyebrow 字号  | 12px（语义档 caption / eyebrow）                    |
+| `--font-weight-regular`       | 正文字重             | 400                                                 |
+| `--font-weight-medium`        | 可交互标签字重       | 500                                                 |
+| `--font-weight-semibold`      | 内容标题字重（上限） | 600（扩展 UI 最大字重；不设 700）                   |
+| `--leading-tight`             | 紧凑行高             | 1.3（页/分区标题）                                  |
+| `--leading-snug`              | 常用行高             | 1.4（卡片标题 / 标签 / 提示）                       |
+| `--leading-relaxed`           | 宽松行高             | 1.5（分区说明等正文）                               |
 
 **场景覆盖（不升为跨产品角色）：** `--nav-*` 仅官网 Nav 深/浅切换。首页以 `data-nav-over-hero` 为准：采样**顶栏背后**是否落在 Ink（`#hero` / `.home-sec--ink`）——是则浅色字 + `logo-mark-on-dark.svg`，否则深色字 + `logo-mark.svg`（`home-page.ts` scroll/resize；勿用「视口内任意 ink」以免 Paper 顶栏被下方深段误切）。
 

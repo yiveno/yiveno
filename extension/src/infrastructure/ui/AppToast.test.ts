@@ -1,7 +1,9 @@
 /**
- * AppToast：error 用 role=alert；其余 status + aria-live=polite。
+ * AppToast：error 用 role=alert；其余 status + aria-live=polite；关闭钮触达 40px。
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -45,6 +47,14 @@ function mountToast(tone: AppToastTone): MountResult {
   app.mount(root)
   return { app, root }
 }
+
+describe('AppToast 样式契约（F3）', () => {
+  it('关闭钮触达 40x40', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppToast.vue'), 'utf8')
+    expect(source).toMatch(/\.app-toast__dismiss\s*\{[\s\S]*?width:\s*40px/)
+    expect(source).toMatch(/\.app-toast__dismiss\s*\{[\s\S]*?height:\s*40px/)
+  })
+})
 
 describe('AppToast 无障碍角色', () => {
   const mounts: MountResult[] = []

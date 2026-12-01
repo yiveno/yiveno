@@ -48,6 +48,11 @@ const props = withDefaults(
     detailExportEnabled?: boolean
     /** 导出入口 title / aria（如 Export）。 */
     detailExportLabel?: string
+    /**
+     * 为 true 时品牌文案 / 会话标题渲染为 h1（视觉 class 不变）。
+     * Side Panel 主壳传 true；其它页保持默认，避免重复 h1。
+     */
+    titleHeading?: boolean
   }>(),
   {
     current: 'none',
@@ -60,7 +65,8 @@ const props = withDefaults(
     sessionTitleAria: null,
     showDetailExport: false,
     detailExportEnabled: false,
-    detailExportLabel: ''
+    detailExportLabel: '',
+    titleHeading: false
   }
 )
 
@@ -273,19 +279,24 @@ onUnmounted(() => {
         height="20"
         decoding="async"
       />
-      <p class="app-page-header__brand">{{ t('app_name') }}</p>
+      <component :is="titleHeading ? 'h1' : 'p'" class="app-page-header__brand">{{
+        t('app_name')
+      }}</component>
     </div>
     <div v-else-if="showSessionTitle" class="app-page-header__session">
-      <p
+      <component
+        :is="titleHeading ? 'h1' : 'p'"
         class="app-page-header__session-heading"
-        role="status"
+        :role="titleHeading ? undefined : 'status'"
         :aria-label="sessionTitleAria || undefined"
       >
         <span v-if="sessionTitleLabel" class="app-page-header__session-label">
           {{ sessionTitleLabel }}
         </span>
-        <span class="app-page-header__session-title">{{ sessionTitle }}</span>
-      </p>
+        <span class="app-page-header__session-title" :title="sessionTitle || undefined">{{
+          sessionTitle
+        }}</span>
+      </component>
     </div>
     <nav v-if="showNav" class="app-page-header__nav" :aria-label="t('nav_aria_label')">
       <AppIconButton

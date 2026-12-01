@@ -2,10 +2,19 @@
  * AppSectionTabs：responsive 布局下 aria-orientation 随 matchMedia。
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
+
+describe('AppSectionTabs 样式契约（F3）', () => {
+  it('tab min-height 40px', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    expect(source).toMatch(/\.app-section-tabs__tab\s*\{[\s\S]*?min-height:\s*40px/)
+  })
+})
 
 type MountResult = {
   app: App

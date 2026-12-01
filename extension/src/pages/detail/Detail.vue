@@ -358,9 +358,13 @@ onMounted(() => {
         >
           {{ t('library_extracted_badge') }}
         </button>
-        <span v-if="excerpt.payload.pageTitle.trim()" class="detail-page">{{
-          excerpt.payload.pageTitle
-        }}</span>
+        <span
+          v-if="excerpt.payload.pageTitle.trim()"
+          class="detail-page"
+          :title="excerpt.payload.pageTitle"
+        >
+          {{ excerpt.payload.pageTitle }}
+        </span>
         <span class="detail-domain">{{ excerpt.payload.domain }}</span>
         <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
       </div>
@@ -556,9 +560,13 @@ onMounted(() => {
   cursor: pointer;
 }
 
-.detail-extracted-badge:hover,
+.detail-extracted-badge:hover {
+  text-decoration: underline;
+}
+
 .detail-extracted-badge:focus-visible {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
   text-decoration: underline;
 }
 

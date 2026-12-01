@@ -5,7 +5,11 @@
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { resolveOutcomeExitPickIndex } from '@/pages/sidepanel/outcome-exit-picks-keyboard'
+import {
+  resolveOutcomeExitCurrentIndex,
+  resolveOutcomeExitPickIndex,
+  resolveOutcomeExitTabbableIndex
+} from '@/pages/sidepanel/outcome-exit-picks-keyboard'
 
 describe('resolveOutcomeExitPickIndex', () => {
   const last = 2
@@ -23,14 +27,27 @@ describe('resolveOutcomeExitPickIndex', () => {
   })
 })
 
+describe('resolveOutcomeExitTabbableIndex', () => {
+  const ids = ['a', 'b', 'c'] as const
+
+  it('选中在候选内用其下标；否则与 null 均回退 0', () => {
+    expect(resolveOutcomeExitTabbableIndex({ selectedId: 'b', candidateIds: ids })).toBe(1)
+    expect(resolveOutcomeExitTabbableIndex({ selectedId: null, candidateIds: ids })).toBe(0)
+    expect(resolveOutcomeExitTabbableIndex({ selectedId: 'missing', candidateIds: ids })).toBe(0)
+  })
+})
+
 type MountResult = {
   app: App
   root: HTMLElement
   selectedId: ReturnType<typeof ref<string | null>>
 }
 
-/** 镜像 SidePanel outcome-exit picks：listbox + aria-selected，无 aria-pressed。 */
-function mountExitPicks(): MountResult {
+/**
+ * 镜像 SidePanel outcome-exit picks：listbox + aria-selected；
+ * tabindex 用可 Tab 下标；方向键 currentIndex 以焦点 option 为准。
+ */
+function mountExitPicks(initialSelected: string | null = 'a'): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
   const candidates = [
@@ -38,13 +55,20 @@ function mountExitPicks(): MountResult {
     { id: 'b', title: 'Beta' },
     { id: 'c', title: 'Gamma' }
   ]
-  const selectedId = ref<string | null>('a')
+  const selectedId = ref<string | null>(initialSelected)
 
   function onKeyDown(event: KeyboardEvent): void {
-    const currentIndex = Math.max(
-      0,
-      candidates.findIndex(candidate => candidate.id === selectedId.value)
-    )
+    const listbox = event.currentTarget
+    if (!(listbox instanceof HTMLElement)) {
+      return
+    }
+    const candidateIds = candidates.map(candidate => candidate.id)
+    const currentIndex = resolveOutcomeExitCurrentIndex({
+      eventTarget: event.target,
+      listbox,
+      selectedId: selectedId.value,
+      candidateIds
+    })
     const nextIndex = resolveOutcomeExitPickIndex({
       key: event.key,
       currentIndex,
@@ -59,24 +83,25 @@ function mountExitPicks(): MountResult {
       return
     }
     selectedId.value = next.id
-    const target = event.currentTarget
-    if (!(target instanceof HTMLElement)) {
-      return
-    }
-    target.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]?.focus()
+    listbox.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]?.focus()
   }
 
   const app = createApp({
     setup() {
-      return () =>
-        h(
+      return () => {
+        const candidateIds = candidates.map(candidate => candidate.id)
+        const tabbableIndex = resolveOutcomeExitTabbableIndex({
+          selectedId: selectedId.value,
+          candidateIds
+        })
+        return h(
           'div',
           {
             class: 'recall-outcome-exit__picks',
             role: 'listbox',
             onKeydown: onKeyDown
           },
-          candidates.map(candidate =>
+          candidates.map((candidate, index) =>
             h(
               'button',
               {
@@ -85,7 +110,7 @@ function mountExitPicks(): MountResult {
                 class: 'recall-outcome-exit__pick',
                 role: 'option',
                 'aria-selected': selectedId.value === candidate.id,
-                tabindex: selectedId.value === candidate.id ? 0 : -1,
+                tabindex: index === tabbableIndex ? 0 : -1,
                 onClick: () => {
                   selectedId.value = candidate.id
                 }
@@ -94,6 +119,7 @@ function mountExitPicks(): MountResult {
             )
           )
         )
+      }
     }
   })
   app.mount(root)
@@ -137,5 +163,45 @@ describe('outcome-exit picks listbox 语义', () => {
     listbox!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
     await nextTick()
     expect(m.selectedId.value).toBe('c')
+  })
+
+  it('选中为 null 时首项 tabindex=0，ArrowDown 选中第二项', async () => {
+    const m = mountExitPicks(null)
+    mounts.push(m)
+    await nextTick()
+
+    const options = [...m.root.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+    expect(options.map(option => option.tabIndex)).toEqual([0, -1, -1])
+    expect(options.every(option => option.getAttribute('aria-selected') === 'false')).toBe(true)
+
+    const listbox = m.root.querySelector('[role="listbox"]')!
+    options[0]!.focus()
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    expect(m.selectedId.value).toBe('b')
+    const refreshed = [...m.root.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+    expect(refreshed.map(option => option.tabIndex)).toEqual([-1, 0, -1])
+    expect(refreshed[1]!.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('选中不在可展示候选内时首项 tabindex=0，ArrowDown 选中第二项', async () => {
+    const m = mountExitPicks('not-in-list')
+    mounts.push(m)
+    await nextTick()
+
+    const options = [...m.root.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+    expect(options.map(option => option.tabIndex)).toEqual([0, -1, -1])
+    expect(options.every(option => option.getAttribute('aria-selected') === 'false')).toBe(true)
+
+    const listbox = m.root.querySelector('[role="listbox"]')!
+    options[0]!.focus()
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    expect(m.selectedId.value).toBe('b')
+    const refreshed = [...m.root.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+    expect(refreshed.map(option => option.tabIndex)).toEqual([-1, 0, -1])
+    expect(refreshed[1]!.getAttribute('aria-selected')).toBe('true')
   })
 })

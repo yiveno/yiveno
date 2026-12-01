@@ -1255,7 +1255,7 @@ onUnmounted(() => {
       :loading="noteEditorSaving"
       @close="closeNoteEditor"
     >
-      <p class="library-note-dialog-target">{{ noteEditorTitle }}</p>
+      <p class="library-note-dialog-target" :title="noteEditorTitle">{{ noteEditorTitle }}</p>
       <AppTextarea
         v-model="noteEditorDraft"
         :maxlength="NOTE_MAX_LENGTH"

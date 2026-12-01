@@ -136,7 +136,11 @@ import {
   resolveListReplyText,
   toMatchCard
 } from '@/pages/sidepanel/recall-result-card-helpers'
-import { resolveOutcomeExitPickIndex } from '@/pages/sidepanel/outcome-exit-picks-keyboard'
+import {
+  resolveOutcomeExitCurrentIndex,
+  resolveOutcomeExitPickIndex,
+  resolveOutcomeExitTabbableIndex
+} from '@/pages/sidepanel/outcome-exit-picks-keyboard'
 
 defineOptions({ name: 'SidePanelPage' })
 
@@ -442,6 +446,14 @@ const showOutcomeExitPickList = computed(() => {
   return all.length >= 2 && displayable.length > 0
 })
 
+/** 可 Tab 进入的出口选项下标（选中不在展示候选内时回退首项）。 */
+const outcomeExitTabbableIndex = computed(() =>
+  resolveOutcomeExitTabbableIndex({
+    selectedId: selectedExitFoundId.value,
+    candidateIds: outcomeExitDisplayCandidates.value.map(candidate => candidate.id)
+  })
+)
+
 /**
  * 岔路出口 listbox：方向键 / Home / End 移动焦点并同步选中；Tab 不拦截。
  */
@@ -451,10 +463,17 @@ function handleOutcomeExitPicksKeyDown(event: KeyboardEvent): void {
     return
   }
 
-  const currentIndex = Math.max(
-    0,
-    candidates.findIndex(candidate => candidate.id === selectedExitFoundId.value)
-  )
+  const listbox = event.currentTarget
+  if (!(listbox instanceof HTMLElement)) {
+    return
+  }
+
+  const currentIndex = resolveOutcomeExitCurrentIndex({
+    eventTarget: event.target,
+    listbox,
+    selectedId: selectedExitFoundId.value,
+    candidateIds: candidates.map(candidate => candidate.id)
+  })
   const nextIndex = resolveOutcomeExitPickIndex({
     key: event.key,
     currentIndex,
@@ -470,11 +489,7 @@ function handleOutcomeExitPicksKeyDown(event: KeyboardEvent): void {
     return
   }
   selectedExitFoundId.value = next.id
-  const target = event.currentTarget
-  if (!(target instanceof HTMLElement)) {
-    return
-  }
-  const option = target.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]
+  const option = listbox.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]
   option?.focus()
 }
 
@@ -2279,6 +2294,7 @@ onUnmounted(() => {
       <AppPageHeader
         class="recall-header-top"
         :show-brand="false"
+        title-heading
         show-new-find
         :new-find-enabled="hasActiveFindSession && !isRecallRefreshing"
         :session-title="threadFindTitleDisplay"
@@ -2626,13 +2642,13 @@ onUnmounted(() => {
             @keydown="handleOutcomeExitPicksKeyDown"
           >
             <button
-              v-for="candidate in outcomeExitDisplayCandidates"
+              v-for="(candidate, index) in outcomeExitDisplayCandidates"
               :key="candidate.id"
               type="button"
               class="recall-outcome-exit__pick"
               role="option"
               :aria-selected="selectedExitFoundId === candidate.id"
-              :tabindex="selectedExitFoundId === candidate.id ? 0 : -1"
+              :tabindex="index === outcomeExitTabbableIndex ? 0 : -1"
               @click="selectedExitFoundId = candidate.id"
             >
               {{ candidate.title }}
@@ -3067,9 +3083,14 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.recall-banner-more:hover,
+.recall-banner-more:hover {
+  color: var(--on-surface);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
 .recall-banner-more:focus-visible {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
   color: var(--on-surface);
   background: color-mix(in srgb, var(--on-surface) 6%, transparent);
 }

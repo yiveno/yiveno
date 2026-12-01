@@ -35,8 +35,8 @@ roles:
   border: '{colors.border}'
   border-strong: 'color-mix(border 62%, charcoal)'
   danger: '{colors.danger}'
-  focus-ring: 'color-mix(accent 45%, transparent)'
-  danger-ring: 'color-mix(danger 45%, transparent)'
+  focus-ring: 'color-mix(accent 68%, transparent)'
+  danger-ring: 'color-mix(danger 75%, transparent)'
   disabled-opacity: '0.55'
 typography:
   display:

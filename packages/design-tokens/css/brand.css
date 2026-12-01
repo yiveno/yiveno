@@ -43,8 +43,9 @@
   --accent-hover: var(--sage-dark);
   --on-accent: var(--sage-on);
   --border-strong: color-mix(in srgb, var(--border) 62%, var(--charcoal));
-  --focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
-  --danger-ring: color-mix(in srgb, var(--danger) 45%, transparent);
+  /* 非文本焦点环 ≥3:1（相对 paper / surface / surface-raised / surface-white） */
+  --focus-ring: color-mix(in srgb, var(--accent) 68%, transparent);
+  --danger-ring: color-mix(in srgb, var(--danger) 75%, transparent);
   --voice-meter-bar: color-mix(in srgb, var(--on-surface-muted) 72%, var(--accent) 28%);
   --disabled-opacity: 0.55;
   --shadow-ink-sm:

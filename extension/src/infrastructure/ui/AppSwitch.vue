@@ -53,6 +53,8 @@ function onToggle() {
 .app-switch {
   display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  min-height: 40px;
   padding: 0;
   border: none;
   background: transparent;

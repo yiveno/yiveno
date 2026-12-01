@@ -363,7 +363,10 @@ onBeforeUnmount(() => {
 }
 
 .app-menu-button__label {
+  min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app-menu-button__chevron {
@@ -401,6 +404,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   min-width: 9.5rem;
+  max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
   padding: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -412,7 +416,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 var(--space-sm);
   border: none;
   border-radius: var(--radius-sm);
@@ -420,6 +424,8 @@ onBeforeUnmount(() => {
   font-size: var(--text-body);
   line-height: var(--leading-tight);
   text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--on-surface);
   background: transparent;
   cursor: pointer;
