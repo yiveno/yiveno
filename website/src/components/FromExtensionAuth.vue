@@ -2,6 +2,7 @@
 /**
  * 扩展 → 官网反向接通（G1-b；RV1 修订）。
  * 同账号短路；官网未登录时加载即自动铸会话（点扩展头像即是手势）；官网已登录不同账号时仍需用户确认才切换。
+ * 扩展匿名占位：官网已登录则直接接通；未登录则带 connect 参数去登录（不当真实异账号）。
  */
 import { computed, onMounted, ref } from 'vue'
 import { t } from '../i18n/t'
@@ -12,6 +13,7 @@ import {
   rememberConnectedExtensionId,
   rememberFromExtensionSignInArrival
 } from '../services/extension-auth-handoff'
+import { runExtensionConnectFromWebsite } from '../services/run-extension-connect'
 import { decideFromExtensionAuthPhase } from './from-extension-auth-phase'
 
 defineOptions({ name: 'FromExtensionAuth' })
@@ -78,22 +80,49 @@ function readProbeUser(probe: unknown): {
   userId: string
   email: string
   displayName: string
+  isAnonymous: boolean
 } {
   if (typeof probe !== 'object' || probe === null || (probe as { ok?: unknown }).ok !== true) {
-    return { signedIn: false, userId: '', email: '', displayName: '' }
+    return { signedIn: false, userId: '', email: '', displayName: '', isAnonymous: false }
   }
   const row = probe as {
     signedIn?: unknown
     userId?: unknown
     email?: unknown
     displayName?: unknown
+    isAnonymous?: unknown
   }
   return {
     signedIn: row.signedIn === true,
     userId: typeof row.userId === 'string' ? row.userId.trim() : '',
     email: typeof row.email === 'string' ? row.email.trim() : '',
-    displayName: typeof row.displayName === 'string' ? row.displayName.trim() : ''
+    displayName: typeof row.displayName === 'string' ? row.displayName.trim() : '',
+    isAnonymous: row.isAnonymous === true
   }
+}
+
+/**
+ * 扩展匿名 + 官网已登录：用官网会话接通扩展（与 AuthCallback connect 收尾口径一致）。
+ */
+async function connectAnonymousExtension(extensionId: string): Promise<void> {
+  phase.value = 'working'
+  status.value = t('login.status.connectingExtension')
+  const connectStatus = await runExtensionConnectFromWebsite(extensionId)
+  if (connectStatus === 'ok') {
+    window.location.replace('/account?extension_connected=1')
+    return
+  }
+  if (connectStatus === 'account_mismatch') {
+    status.value = t('login.status.connectAccountMismatch')
+    window.setTimeout(() => {
+      window.location.replace('/account?extension_connected=0&connect_error=account_mismatch')
+    }, 3200)
+    return
+  }
+  status.value = t('login.status.connectFailed')
+  window.setTimeout(() => {
+    window.location.replace('/account?extension_connected=0')
+  }, 2800)
 }
 
 const extensionAccountLabel = computed(() => {
@@ -235,7 +264,8 @@ onMounted(async () => {
     extensionId,
     extensionSignedIn: extension.signedIn,
     extensionUserId: extension.userId,
-    websiteUserId: websiteId
+    websiteUserId: websiteId,
+    extensionIsAnonymous: extension.isAnonymous
   })
 
   if (decided === 'error_missing_extension') {
@@ -246,6 +276,16 @@ onMounted(async () => {
   if (decided === 'error_extension_unsigned') {
     phase.value = 'error'
     status.value = t('from_extension.extension_not_signed_in')
+    return
+  }
+  if (decided === 'connect_anonymous') {
+    await connectAnonymousExtension(extensionId)
+    return
+  }
+  if (decided === 'login_for_connect') {
+    window.location.replace(
+      `/login?connect_extension=1&extension_id=${encodeURIComponent(extensionId)}&next=${encodeURIComponent(nextPath)}`
+    )
     return
   }
   if (decided === 'redirect_same') {

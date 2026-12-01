@@ -204,21 +204,24 @@ function readProbeUser(probe: unknown): {
   userId: string
   email: string
   displayName: string
+  isAnonymous: boolean
 } {
   if (typeof probe !== 'object' || probe === null || (probe as { ok?: unknown }).ok !== true) {
-    return { signedIn: false, userId: '', email: '', displayName: '' }
+    return { signedIn: false, userId: '', email: '', displayName: '', isAnonymous: false }
   }
   const row = probe as {
     signedIn?: unknown
     userId?: unknown
     email?: unknown
     displayName?: unknown
+    isAnonymous?: unknown
   }
   return {
     signedIn: row.signedIn === true,
     userId: typeof row.userId === 'string' ? row.userId.trim() : '',
     email: typeof row.email === 'string' ? row.email.trim() : '',
-    displayName: typeof row.displayName === 'string' ? row.displayName.trim() : ''
+    displayName: typeof row.displayName === 'string' ? row.displayName.trim() : '',
+    isAnonymous: row.isAnonymous === true
   }
 }
 
@@ -271,7 +274,8 @@ function onAccountDialogKeydown(event: KeyboardEvent): void {
 }
 
 /**
- * URL 带 extension_switch=1 时探测扩展账号；异账号则弹确认，否则只清参数。
+ * URL 带 extension_switch=1 时探测扩展账号；真实异账号则弹确认。
+ * 扩展匿名占位不当异账号：清参数后直接用官网会话接通。
  */
 async function maybePromptExtensionSwitch(websiteUserId: string): Promise<void> {
   const params = new URLSearchParams(window.location.search)
@@ -287,7 +291,22 @@ async function maybePromptExtensionSwitch(websiteUserId: string): Promise<void> 
     payload: {}
   })
   const extension = readProbeUser(probe)
-  if (!extension.signedIn || !extension.userId || extension.userId === websiteUserId) {
+  if (!extension.signedIn || !extension.userId) {
+    clearExtensionSwitchParams()
+    return
+  }
+
+  // 匿名占位：不弹切换确认，直接接通
+  if (extension.isAnonymous) {
+    clearExtensionSwitchParams()
+    const connectStatus = await runExtensionConnectFromWebsite(extensionId)
+    if (connectStatus === 'ok') {
+      void loadDevices()
+    }
+    return
+  }
+
+  if (extension.userId === websiteUserId) {
     clearExtensionSwitchParams()
     return
   }
