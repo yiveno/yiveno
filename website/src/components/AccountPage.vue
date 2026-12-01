@@ -36,13 +36,23 @@ import {
   resolveDeviceEnvKind,
   sortDevicesForAccountDisplay
 } from '../services/account-device-display'
+import {
+  decideDeviceListReload,
+  decideProbedDevicePresence,
+  shouldReloadDevicesOnExtensionAuth
+} from '../services/account-device-list-reload'
 import { createCheckoutSession, createPortalSession } from '../services/billing'
 import {
   startWebsiteAuthLiveness,
   type WebsiteAuthLivenessStop
 } from '../services/auth-session-liveness'
 import { clearNavIsProCache, writeNavIsProCacheOnVerified } from '../services/nav-pro-badge-cache'
-import { ensureUiBridgeConnected, publishWebsiteAuthChanged } from '../services/ui-bridge'
+import {
+  ensureUiBridgeConnected,
+  publishWebsiteAuthChanged,
+  subscribeExtensionAuthChanged,
+  type ExtensionAuthChangedPayload
+} from '../services/ui-bridge'
 import { buildLoginHref } from '../services/auth-return'
 import { t, tFormat } from '../i18n/t'
 
@@ -372,6 +382,44 @@ function refreshSubscriptionOnVisible(): void {
   void loadSubscription({ silent: true })
 }
 
+/** 经门禁的设备列表重载：上次实际发起时间（epoch ms）；0 = 尚未经门禁发起 */
+let lastDeviceListReloadAt = 0
+/** 本会话已为「探测缺失」触发过一次重载的 deviceId */
+let alreadyReloadedForMissingDeviceId: string | null = null
+let unsubscribeExtensionAuth: (() => void) | null = null
+
+/**
+ * 扩展 Connect / 可见性 / focus 共用：防抖合并，操作中跳过。
+ */
+function scheduleDeviceListReload(): void {
+  const decision = decideDeviceListReload({
+    signedIn: Boolean(accessToken.value?.trim() && user.value),
+    devicesLoading: devicesLoading.value,
+    deviceActionId: deviceActionId.value,
+    msSinceLastReload: lastDeviceListReloadAt === 0 ? null : Date.now() - lastDeviceListReloadAt
+  })
+  if (decision.action !== 'reload') return
+  lastDeviceListReloadAt = Date.now()
+  void loadDevices()
+}
+
+function onExtensionAuthChanged(payload: ExtensionAuthChangedPayload): void {
+  if (!shouldReloadDevicesOnExtensionAuth(payload)) return
+  scheduleDeviceListReload()
+}
+
+/** 回前台：订阅静默刷新 + 设备列表重载 */
+function onDocumentVisibilityChange(): void {
+  refreshSubscriptionOnVisible()
+  if (document.visibilityState === 'visible') {
+    scheduleDeviceListReload()
+  }
+}
+
+function onWindowFocus(): void {
+  scheduleDeviceListReload()
+}
+
 async function startMonthlyCheckout(): Promise<void> {
   if (!accessToken.value) return
   checkoutError.value = ''
@@ -464,7 +512,9 @@ onMounted(async () => {
   }
   void maybePromptExtensionSwitch(data.session.user.id)
   document.addEventListener('keydown', onAccountDialogKeydown)
-  document.addEventListener('visibilitychange', refreshSubscriptionOnVisible)
+  document.addEventListener('visibilitychange', onDocumentVisibilityChange)
+  window.addEventListener('focus', onWindowFocus)
+  unsubscribeExtensionAuth = subscribeExtensionAuthChanged(onExtensionAuthChanged)
   const becamePro = await loadSubscription()
   // 已是 Pro：不必再挂「核对中」；失败提示保留到用户 Dismiss
   if (becamePro && checkoutReturnHint.value === 'pending') {
@@ -511,8 +561,11 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('visibilitychange', refreshSubscriptionOnVisible)
+  document.removeEventListener('visibilitychange', onDocumentVisibilityChange)
+  window.removeEventListener('focus', onWindowFocus)
   document.removeEventListener('keydown', onAccountDialogKeydown)
+  unsubscribeExtensionAuth?.()
+  unsubscribeExtensionAuth = null
   if (checkoutPollTimer) {
     clearTimeout(checkoutPollTimer)
     checkoutPollTimer = null
@@ -536,16 +589,26 @@ async function handleSignOut() {
   window.location.href = '/login'
 }
 
+type ResolveCurrentDeviceResult = {
+  currentDeviceId: string | null
+  /** 探到 id 不在列表：本轮结束后再拉一次（仅一次） */
+  chainReloadForMissing: boolean
+}
+
 /**
  * 对候选扩展 id 探测本机会话；同账号且带回 deviceId → 标为当前设备。
+ * 探到但不在列表 → 标记链式重载一次；已重载过仍不在 → 放弃。
  * 探测失败 / 无会话 → 不标任何行、不报错。
  */
 async function resolveCurrentDeviceId(
   listed: AccountDevice[],
   websiteUserId: string
-): Promise<string | null> {
+): Promise<ResolveCurrentDeviceResult> {
   const expectedUserId = websiteUserId.trim()
-  if (!expectedUserId) return null
+  if (!expectedUserId) {
+    return { currentDeviceId: null, chainReloadForMissing: false }
+  }
+  const listedIds = listed.map(d => d.deviceId)
   const candidates = collectCandidateExtensionIds({
     pendingExtensionId: getPendingExtensionId(),
     lastConnectedExtensionId: getLastConnectedExtensionId(),
@@ -555,14 +618,27 @@ async function resolveCurrentDeviceId(
     try {
       const probe = await probeExtensionAuthStatus(extensionId, expectedUserId)
       if (probe.kind === 'same_account' && probe.deviceId?.trim()) {
-        const id = probe.deviceId.trim()
-        if (listed.some(d => d.deviceId === id)) return id
+        const presence = decideProbedDevicePresence({
+          probedDeviceId: probe.deviceId,
+          listedDeviceIds: listedIds,
+          alreadyReloadedForMissingDeviceId
+        })
+        if (!presence) continue
+        if (presence.kind === 'present') {
+          return { currentDeviceId: presence.deviceId, chainReloadForMissing: false }
+        }
+        if (presence.kind === 'missing_reload') {
+          alreadyReloadedForMissingDeviceId = presence.deviceId
+          return { currentDeviceId: null, chainReloadForMissing: true }
+        }
+        // missing_give_up：不循环
+        return { currentDeviceId: null, chainReloadForMissing: false }
       }
     } catch {
       // 探测失败不挡列表
     }
   }
-  return null
+  return { currentDeviceId: null, chainReloadForMissing: false }
 }
 
 async function loadDevices(): Promise<void> {
@@ -570,12 +646,15 @@ async function loadDevices(): Promise<void> {
   if (!token) return
   devicesLoading.value = true
   devicesError.value = ''
+  let chainReloadForMissing = false
   try {
     const result = await listAccountDevices(token)
     if (result.status === 'ok') {
       devices.value = result.devices
       const websiteUserId = user.value?.id?.trim() ?? ''
-      currentDeviceId.value = await resolveCurrentDeviceId(result.devices, websiteUserId)
+      const resolved = await resolveCurrentDeviceId(result.devices, websiteUserId)
+      currentDeviceId.value = resolved.currentDeviceId
+      chainReloadForMissing = resolved.chainReloadForMissing
       return
     }
     if (result.status === 'unauthorized') {
@@ -585,6 +664,10 @@ async function loadDevices(): Promise<void> {
     devicesError.value = t('account.devices_load_error')
   } finally {
     devicesLoading.value = false
+  }
+  // 探测到 deviceId 却不在本轮列表：结束后再拉一次（alreadyReloaded 防循环）
+  if (chainReloadForMissing) {
+    void loadDevices()
   }
 }
 
