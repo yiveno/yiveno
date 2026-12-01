@@ -1,13 +1,15 @@
 /**
- * 计费路由：checkout、Customer Portal。
- * 不授 Pro；Pro 只来自已验签的 Dodo webhook / 对账。
+ * 计费路由：checkout、回跳复核、Customer Portal。
+ * Checkout / Portal 不授 Pro；回跳复核经 Dodo API 校验后按 dodo_verify 投影。
  */
 
 import { Hono } from 'hono'
 import { createDodoCheckout, createDodoPortalSession } from '../services/billing/dodo-client'
+import { verifyCheckoutSubscription } from '../services/billing/checkout-verify'
 import { parseBillingPlanId, resolveDodoProductId } from '../services/billing/plans'
 import { getLatestUserSubscriptionRow } from '../data-access/supabase'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
+import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
 import { supabaseAuth } from '../middleware/supabase-auth'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -18,6 +20,7 @@ type BillingVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
+    deviceIsAnonymous?: boolean
   }
 }
 
@@ -29,6 +32,7 @@ function websiteBase(env: Env): string {
 
 billingRouter.use('/checkout-session', supabaseAuth())
 billingRouter.use('/portal-session', supabaseAuth())
+billingRouter.use('/checkout/verify', deviceAuthOrSupabaseAuth())
 
 /** POST /api/billing/checkout-session */
 billingRouter.post('/checkout-session', async c => {
@@ -85,6 +89,43 @@ billingRouter.post('/checkout-session', async c => {
     )
   }
   return c.json({ success: true, data: { checkoutUrl: result.checkoutUrl } })
+})
+
+/**
+ * POST /api/billing/checkout/verify
+ * 结账回跳复核：body.subscriptionId → Dodo API；metadata 与当前用户一致且 active 才投影。
+ * 不信任回跳参数本身；幂等。
+ */
+billingRouter.post('/checkout/verify', async c => {
+  const userId = c.get('supabaseUserId')
+  let body: unknown
+  try {
+    body = await c.req.json()
+  } catch {
+    return c.json({ error: 'invalid_json' }, 400)
+  }
+  const subscriptionId =
+    body && typeof body === 'object' && 'subscriptionId' in body
+      ? (body as { subscriptionId: unknown }).subscriptionId
+      : null
+  if (typeof subscriptionId !== 'string' || !subscriptionId.trim()) {
+    return c.json({ error: 'invalid_subscription_id' }, 400)
+  }
+
+  info('[Billing] checkout/verify 请求', { userId, subscriptionId: subscriptionId.trim() })
+  const result = await verifyCheckoutSubscription(c.env, userId, subscriptionId)
+  if (!result.ok) {
+    const status =
+      result.reason === 'not_configured'
+        ? 503
+        : result.reason === 'not_found' || result.reason === 'invalid_subscription_id'
+          ? 404
+          : result.reason === 'metadata_mismatch' || result.reason === 'not_active'
+            ? 403
+            : 502
+    return c.json({ error: result.reason }, status)
+  }
+  return c.json({ success: true, data: { reason: result.reason } })
 })
 
 /** POST /api/billing/portal-session */

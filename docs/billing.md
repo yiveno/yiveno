@@ -16,7 +16,7 @@ Dodo → POST /api/webhooks/dodo（Standard Webhooks 验签）
     →（仅首次授 Pro / applied）异步产品欢迎信
 ```
 
-Refresh / 账户页 / Cron 用 `DODO_PAYMENTS_API_KEY` 拉 `GET /subscriptions/{id}` 对账。扩展不嵌 Dodo checkout：升级 → `/pricing`（Worker 创建 Checkout Session 后跳转 hosted 页；`return_url` → `/account?checkout=return`），管理 → `/account` → Customer Portal。Dodo 在回跳 URL 追加 `status`（如 `succeeded` / `active` / `failed`）；账户页仅作 UI 分流（失败提示 / 核对中），**授 Pro 只信 webhook 投影**。支付成功确认归 Dodo；产品欢迎信归 Yiveno（§A.3）。
+Refresh / 账户页 / Cron 用 `DODO_PAYMENTS_API_KEY` 拉 `GET /subscriptions/{id}` 对账。扩展不嵌 Dodo checkout：升级 → `/pricing`（Worker 创建 Checkout Session 后跳转 hosted 页；`return_url` → `/account?checkout=return`），管理 → `/account` → Customer Portal。Dodo 在回跳 URL 追加 `status` / `subscription_id`（如 `succeeded` / `active` / `failed`）；账户页仅作 UI 分流（失败提示 / 核对中），**绝不把 URL 参数本身当授 Pro 依据**。回跳若带 `subscription_id`，账户页调 `POST /api/billing/checkout/verify`：Worker 用 Dodo API 拉订阅，校验 `metadata.yiveno_user_id` = 当前用户且状态 active 后按 `dodo_verify` 投影（补 localhost / 收不到 webhook 的缺口；幂等）。生产仍以 webhook 为主路径。支付成功确认归 Dodo；产品欢迎信归 Yiveno（§A.3）。
 
 ## 结账币种（Adaptive Currency · Normative）
 
@@ -46,7 +46,8 @@ Dashboard **Adaptive Currency** 开启后：支持国默认本地币（中国 �
 
 ## 授 Pro / 收回
 
-- **开通**：签名有效 + UUID `metadata.yiveno_user_id` + 真实 Dodo `sub_` 订阅 ID；Dodo `active`（含 trial）视为有效。
+- **开通（webhook）**：签名有效 + UUID `metadata.yiveno_user_id` + 真实 Dodo `sub_` 订阅 ID；**且**该 user 存在于当前 env 的 Supabase 项目（查 `profiles`）；否则 `skip_reason=unknown_user`，不写 `subscriptions` / `payment_records`，webhook 仍 200（防 test webhook 污染异环境库）。Dodo `active`（含 trial）视为有效。
+- **开通（checkout 回跳复核）**：已登录 `POST /api/billing/checkout/verify` + `subscriptionId` → `GET` Dodo 订阅；`metadata.yiveno_user_id` 须等于当前认证用户且本地映射后为 active，才 `source=dodo_verify` upsert；metadata 不一致 / 非 active → 拒绝不写行。幂等。
 - **周期结束取消**：`cancel_at_next_billing_date=true` → 投影 `cancel_at_period_end`，**仍 Pro** 至周期结束。
 - **立刻收回**：`cancelled`（立即）/ `on_hold` / `failed` / `expired`；当前周期**全额**退款。
 - **部分退款**：维持 Pro，除非订阅本身已取消。

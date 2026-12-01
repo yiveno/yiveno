@@ -29,3 +29,19 @@ describe('POST /api/billing/checkout-session', () => {
     expect(response.status).toBe(401)
   })
 })
+
+describe('POST /api/billing/checkout/verify', () => {
+  test('未登录 → 401', async () => {
+    const app = createApp()
+    const response = await app.request(
+      '/api/billing/checkout/verify',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ subscriptionId: 'sub_Iuaq622bbmmfOGrVTqdXv' })
+      },
+      env()
+    )
+    expect(response.status).toBe(401)
+  })
+})

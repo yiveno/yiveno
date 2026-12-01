@@ -38,6 +38,12 @@ const existingRow: Subscription = {
   provider_subscription_id: SUB_ID
 }
 
+/** 默认：当前项目存在该用户（跨环境防护放行） */
+async function mockKnownUser(exists = true): Promise<void> {
+  const supabase = await import('../../data-access/supabase')
+  jest.spyOn(supabase, 'userExistsInProject').mockResolvedValue(exists)
+}
+
 describe('projectDodoWebhook', () => {
   afterEach(() => {
     jest.restoreAllMocks()
@@ -70,9 +76,27 @@ describe('projectDodoWebhook', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
+  test('未知用户 → rejected 且不写行（skip_reason=unknown_user）', async () => {
+    const supabase = await import('../../data-access/supabase')
+    jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    const update = jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    await mockKnownUser(false)
+    const upsert = jest.spyOn(supabase, 'upsertSubscription').mockResolvedValue(existingRow)
+
+    const result = await projectDodoWebhook(env, subscriptionEvent(), '{}')
+    expect(result).toEqual({ outcome: 'rejected', reason: 'unknown_user' })
+    expect(upsert).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledWith(
+      env,
+      'evt_01proj00000000000000000001',
+      expect.objectContaining({ result: 'rejected', skip_reason: 'unknown_user', user_id: USER_ID })
+    )
+  })
+
   test('subscription.active 写入 active 投影', async () => {
     const supabase = await import('../../data-access/supabase')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue(null)
     const upsert = jest.spyOn(supabase, 'upsertSubscription').mockResolvedValue(existingRow)
 
@@ -88,6 +112,7 @@ describe('projectDodoWebhook', () => {
   test('周期结束取消：仍投影 active + cancel_at_period_end', async () => {
     const supabase = await import('../../data-access/supabase')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue(null)
     const upsert = jest.spyOn(supabase, 'upsertSubscription').mockResolvedValue(existingRow)
 
@@ -115,6 +140,7 @@ describe('projectDodoWebhook', () => {
     const dodo = await import('./dodo-client')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
     jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue(existingRow)
     jest.spyOn(dodo, 'cancelDodoSubscriptionImmediate').mockResolvedValue({ ok: true })
     const upsert = jest.spyOn(supabase, 'upsertSubscription').mockResolvedValue({
@@ -156,6 +182,7 @@ describe('projectDodoWebhook', () => {
     const dodo = await import('./dodo-client')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
     jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getPaymentRecordByProviderTransactionId').mockResolvedValue({
       user_id: USER_ID,
       provider_subscription_id: SUB_ID,
@@ -198,6 +225,7 @@ describe('projectDodoWebhook', () => {
     const supabase = await import('../../data-access/supabase')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
     jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue(existingRow)
     const upsert = jest.spyOn(supabase, 'upsertSubscription').mockResolvedValue(existingRow)
     jest.spyOn(supabase, 'insertPaymentRecord').mockImplementation(async (_env, payment) => payment)
@@ -226,6 +254,7 @@ describe('projectDodoWebhook', () => {
     const dodo = await import('./dodo-client')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
     jest.spyOn(supabase, 'updateBillingEventResult').mockResolvedValue(undefined)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getPaymentRecordByProviderTransactionId').mockResolvedValue({
       user_id: USER_ID,
       provider_subscription_id: SUB_ID,
@@ -303,6 +332,7 @@ describe('projectDodoWebhook', () => {
   test('投影失败会删除 event 占位', async () => {
     const supabase = await import('../../data-access/supabase')
     jest.spyOn(supabase, 'insertBillingEvent').mockResolvedValue(true)
+    await mockKnownUser(true)
     jest.spyOn(supabase, 'getSubscriptionByProviderId').mockResolvedValue(null)
     jest.spyOn(supabase, 'upsertSubscription').mockRejectedValue(new Error('db down'))
     const del = jest.spyOn(supabase, 'deleteBillingEvent').mockResolvedValue()

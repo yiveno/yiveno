@@ -63,3 +63,28 @@ export async function createPortalSession(accessToken: string): Promise<string |
   const body = (await res.json()) as { success?: boolean; data?: { portalUrl?: string } }
   return body.data?.portalUrl ?? null
 }
+
+/**
+ * 结账回跳复核：用 Dodo subscriptionId 向 Worker 拉 API 投影。
+ * 不信任 URL 本身；成功后调用方再刷新订阅状态。
+ */
+export type VerifyCheckoutResult =
+  | { status: 'ok' } // 投影已写入（或幂等再写）
+  | { status: 'failed' } // 拒绝 / API 失败
+
+export async function verifyCheckoutSubscription(
+  accessToken: string,
+  subscriptionId: string
+): Promise<VerifyCheckoutResult> {
+  const res = await fetch(`${API_BASE}/api/billing/checkout/verify`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify({ subscriptionId })
+  })
+  if (!res.ok) return { status: 'failed' }
+  const body = (await res.json().catch(() => null)) as { success?: boolean } | null
+  return body?.success ? { status: 'ok' } : { status: 'failed' }
+}

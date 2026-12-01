@@ -2716,10 +2716,10 @@ RecallOutcomeEvent {
 1. Dodo 建 Pro Monthly / Annual 订阅商品；展示锚点与 checkout 尽量一致。test / live 各一套 Product ID，不可混用。
 2. Webhook → 生产 `POST https://api.yiveno.com/api/webhooks/dodo`（及 staging 若有）；须校验 Standard Webhooks 签名。
 3. 环境：`DODO_PAYMENTS_API_KEY`、`DODO_PAYMENTS_WEBHOOK_KEY`、`DODO_PAYMENTS_ENVIRONMENT`、`DODO_PRODUCT_ID_PRO_MONTHLY`、`DODO_PRODUCT_ID_PRO_ANNUAL`；`bun run env:sync:prod && bun run env:check:prod`。
-4. Checkout 只经 Worker `POST /api/billing/checkout-session` 跳转 hosted 页；官网不持有 Dodo 密钥。`return_url` → `/account?checkout=return`（中性标记；Dodo 追加 `status`；账户页：`failed`/`expired` → 失败提示，其它 →「核对中」；已是 Pro 则收起；**禁止**「Payment received」式 URL 断言；授 Pro 只信投影）。**不**用独立 Welcome 页叠 Dodo 成功态；产品致谢见欢迎信。旧 `/welcome` 301 → `/account?checkout=return`；仍兼容历史 `checkout=success` 查询参数。
-5. 手测：付款 → webhook 写 `subscriptions`（`verification_status=verified`）→ 回扩展/账户页自动对账 → 同步/hosted Pro 配额生效。
+4. Checkout 只经 Worker `POST /api/billing/checkout-session` 跳转 hosted 页；官网不持有 Dodo 密钥。`return_url` → `/account?checkout=return`（中性标记；Dodo 追加 `status` / `subscription_id`；账户页：`failed`/`expired` → 失败提示，其它 →「核对中」；带 `subscription_id` 时调 `POST /api/billing/checkout/verify`（Dodo API 复核 `metadata.yiveno_user_id` + active 后 `dodo_verify` 投影；**禁止**把 URL 参数本身当授 Pro）；已是 Pro 则收起；**禁止**「Payment received」式 URL 断言；授 Pro 只信投影（webhook 或回跳复核））。**不**用独立 Welcome 页叠 Dodo 成功态；产品致谢见欢迎信。旧 `/welcome` 301 → `/account?checkout=return`；仍兼容历史 `checkout=success` 查询参数。
+5. 手测：付款 → webhook 写 `subscriptions`（`verification_status=verified`）→ 回扩展/账户页自动对账 → 同步/hosted Pro 配额生效；**dev**：localhost 收不到 webhook 时，回跳带 `subscription_id` → verify 投影后账户页呈 Pro。
 6. 手测：Dodo `cancelled`（立即）/ `on_hold` / 非 `active` → 立刻降级 Free；非真实 `sub_` 订阅 ID 不得授 Pro。
-7. 手测：缺 `metadata.yiveno_user_id` 的付款 → **不开 Pro**，但 `billing_events` 可观测（孤立付款告警）。
+7. 手测：缺 `metadata.yiveno_user_id` 的付款 → **不开 Pro**，但 `billing_events` 可观测（孤立付款告警）；异环境 user UUID（不在当前项目 `profiles`）→ `unknown_user` 跳过写入，webhook 仍 200。
 8. 欢迎信：DirectMail 发信域名/`hello@yiveno.com` 已验证；Worker Secrets 含 `ALIYUN_DM_ACCESS_KEY_ID` / `ALIYUN_DM_ACCESS_KEY_SECRET`（可选 Account/Reply）。（卸载反馈若仍用 CF Email Sending，另见 ENVIRONMENT 勾选项。）
 9. 手测：真机开通 Pro → 欢迎信送达（From=`hello@`）；同一 webhook 重放不重发；发信故障时 webhook 仍 200、权益已写入。
 
@@ -2737,7 +2737,7 @@ RecallOutcomeEvent {
 
 **投影字段（可维护性）：** `source`（`dodo_webhook` / `dodo_verify` / `admin_grant`）、`last_verified_at`、`verification_status`（`verified` / `unverified` / `mismatch` / `stale`）、`provider_status`。入站另有 `billing_events` 幂等事件账（`provider` + `provider_event_id`，id 取 `webhook-id`）。
 
-**授 Pro 硬门槛（webhook 写 `active`）：** Standard Webhooks 签名有效 + 合法 `metadata.yiveno_user_id`（UUID）+ 真实 Dodo `sub_` 订阅 ID。Webhook 成功写入即标记 `verified` + `last_verified_at=now`。
+**授 Pro 硬门槛（webhook 写 `active`）：** Standard Webhooks 签名有效 + 合法 `metadata.yiveno_user_id`（UUID）+ 该 user 存在于**当前** Supabase 项目（`profiles`）+ 真实 Dodo `sub_` 订阅 ID。跨项目 UUID → `unknown_user` 跳过写入、webhook 仍 200。Webhook 成功写入即标记 `verified` + `last_verified_at=now`。结账回跳复核（`POST /api/billing/checkout/verify`）另走 Dodo API + `dodo_verify`，同样要求 metadata 用户与当前认证用户一致。
 
 **敏感门禁：**
 
@@ -2769,7 +2769,7 @@ RecallOutcomeEvent {
 
 **全额退款 webhook：** Dodo `refund.succeeded` payload 常无 `subscription_id`；Worker 经 `payment_id` → `payment_records` / `GET /payments/{id}` 反查后 expire，并尽力立即取消 Dodo 订阅。详见 `docs/billing.md`。
 
-**实时性：** Webhook 为开通/收回主路径（秒级）；进页 / 回焦时服务端强制对账（无用户手动刷新按钮）；Worker Cron 小时级扫过期 `last_verified_at` 的 active 行兜底。产品欢迎信见 §A.3（DirectMail）；发信不得阻塞或失败投影。
+**实时性：** Webhook 为开通/收回主路径（秒级）；结账回跳带 `subscription_id` 时 `checkout/verify` 经 Dodo API 补投影（dev / 收不到 webhook 场景；生产仍以 webhook 为主）；进页 / 回焦时服务端强制对账（无用户手动刷新按钮）；Worker Cron 小时级扫过期 `last_verified_at` 的 active 行兜底。投影写入前校验 `user_id` 属于当前 Supabase 项目。产品欢迎信见 §A.3（DirectMail）；发信不得阻塞或失败投影。
 
 **运维：** 禁止生产 `admin_grant` 无审计长期 Pro；开发自测须短 `period_end` + 可识别 source。细节与 env 见 `docs/ENVIRONMENT.md`。
 
@@ -2821,6 +2821,7 @@ RecallOutcomeEvent {
 
 | 日期       | 变更                                                                                                                                                                                                                                                                                                                                                                                |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-01 | **Checkout 回跳复核 + 投影跨环境防护：** `POST /api/billing/checkout/verify`（Dodo API 校验 metadata + active → `dodo_verify`）；投影写前查 `profiles`，异环境 user → `unknown_user` 跳过；`billing.md` / §A.3.1 / §A.3.2                                                                                                                                                           |
 | 2026-11-30 | **云端验证准备默认后台：** 冷启动 pipeline 落盘 running 后 fire-and-forget 匿名会话；Side Panel `ENSURE_ANONYMOUS_SESSION_BACKGROUND` 补触发；Gate/首存空态状态行；失败不挡 `local_ready`；§5.8.1                                                                                                                                                                                   |
 | 2026-11-25 | **结果卡悬停预览 · 滚动收起 + 停稳重武装：** 一滚即收；停稳且仍悬停再延迟出层；禁止锁滚动；§7 形态表；与 §5.9 **分计**                                                                                                                                                                                                                                                              |
 | 2026-11-25 | **C1 条件可信度（A 层）：** 解析抽 `hedge                                                                                                                                                                                                                                                                                                                                           | neutral | firm`；会话 `conditions` 确定性计分；检索加权 boost 永不硬过滤；B 层/晋升/可查性留给 C2；§7.0 补切片 |

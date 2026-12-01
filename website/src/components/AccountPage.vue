@@ -39,7 +39,11 @@ import {
   decideProbedDevicePresence,
   shouldReloadDevicesOnExtensionAuth
 } from '../services/account-device-list-reload'
-import { createCheckoutSession, createPortalSession } from '../services/billing'
+import {
+  createCheckoutSession,
+  createPortalSession,
+  verifyCheckoutSubscription
+} from '../services/billing'
 import {
   startWebsiteAuthLiveness,
   type WebsiteAuthLivenessStop
@@ -127,18 +131,21 @@ function isFailedCheckoutStatus(status: string | null): boolean {
 /**
  * 消费结账回跳 query（含 Dodo 追加的 id/status），避免刷新重复提示。
  * 兼容旧 `checkout=success`（历史 return_url / `/welcome` 301）。
+ * 返回的 subscriptionId 供回跳复核；绝不把 URL 本身当授 Pro 依据。
  */
 function consumeCheckoutReturnParams(): {
   fromCheckout: boolean
   dodoStatus: string | null
+  subscriptionId: string | null
 } {
   const params = new URLSearchParams(window.location.search)
   const checkout = params.get('checkout')
   const fromMarker = checkout === 'return' || checkout === 'success'
   const hasDodoIds = params.has('payment_id') || params.has('subscription_id')
   const dodoStatus = params.get('status')?.trim().toLowerCase() || null
+  const subscriptionId = params.get('subscription_id')?.trim() || null
   if (!fromMarker && !hasDodoIds) {
-    return { fromCheckout: false, dodoStatus: null }
+    return { fromCheckout: false, dodoStatus: null, subscriptionId: null }
   }
   const clean = new URL(window.location.href)
   for (const key of [
@@ -152,7 +159,7 @@ function consumeCheckoutReturnParams(): {
     clean.searchParams.delete(key)
   }
   window.history.replaceState({}, '', clean.pathname + clean.search)
-  return { fromCheckout: true, dodoStatus }
+  return { fromCheckout: true, dodoStatus, subscriptionId }
 }
 
 function dismissCheckoutReturnHint(): void {
@@ -477,7 +484,7 @@ let stopAuthLiveness: WebsiteAuthLivenessStop | null = null
 
 onMounted(async () => {
   captureExtensionConnectParamsFromUrl()
-  const { fromCheckout, dodoStatus } = consumeCheckoutReturnParams()
+  const { fromCheckout, dodoStatus, subscriptionId } = consumeCheckoutReturnParams()
   if (fromCheckout) {
     checkoutReturnHint.value = isFailedCheckoutStatus(dodoStatus) ? 'failed' : 'pending'
   }
@@ -504,12 +511,13 @@ onMounted(async () => {
       window.location.replace(`/login?${login.toString()}`)
       return
     }
-    // 结账回跳丢会话：带回中性 checkout 标记，登完仍落到账户页
+    // 结账回跳丢会话：带回中性 checkout 标记（保留 subscription_id 供复核），登完仍落到账户页
     if (fromCheckout) {
-      const next = isFailedCheckoutStatus(dodoStatus)
-        ? '/account?checkout=return&status=failed'
-        : '/account?checkout=return'
-      window.location.replace(buildLoginHref(next))
+      const next = new URLSearchParams()
+      next.set('checkout', 'return')
+      if (isFailedCheckoutStatus(dodoStatus)) next.set('status', 'failed')
+      if (subscriptionId) next.set('subscription_id', subscriptionId)
+      window.location.replace(buildLoginHref(`/account?${next.toString()}`))
       return
     }
     window.location.replace('/login')
@@ -541,12 +549,25 @@ onMounted(async () => {
   void ensureUiBridgeConnected().catch(error => {
     console.warn('[AccountPage] ui-bridge connect (after subscribe) failed', error)
   })
+  // 回跳带 subscription_id：先经 Dodo API 复核投影（dev 无 webhook 时开通 Pro）；再拉订阅
+  if (
+    fromCheckout &&
+    subscriptionId &&
+    accessToken.value &&
+    checkoutReturnHint.value === 'pending'
+  ) {
+    const verified = await verifyCheckoutSubscription(accessToken.value, subscriptionId)
+    if (verified.status === 'failed') {
+      console.warn('[Account] checkout verify failed', { subscriptionId })
+      checkoutReturnHint.value = 'failed'
+    }
+  }
   const becamePro = await loadSubscription()
   // 已是 Pro：不必再挂「核对中」；失败提示保留到用户 Dismiss
   if (becamePro && checkoutReturnHint.value === 'pending') {
     checkoutReturnHint.value = null
   }
-  // webhook 可能晚几秒：仅非失败回跳再对账一次
+  // webhook / 复核可能晚几秒：仅非失败回跳再对账一次
   if (fromCheckout && !becamePro && checkoutReturnHint.value === 'pending') {
     checkoutPollTimer = setTimeout(() => {
       checkoutPollTimer = null

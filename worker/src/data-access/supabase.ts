@@ -60,6 +60,33 @@ export function hasSupabase(env: Env): boolean {
 }
 
 /**
+ * 当前 env 的 Supabase 项目是否存在该用户（查 profiles；与 auth.users 同步创建）。
+ * 用于 webhook 投影跨环境防护：dev 用户 UUID 不得写入 prod 投影。
+ */
+export async function userExistsInProject(env: Env, userId: string): Promise<boolean> {
+  if (!hasSupabase(env)) return false
+  const supabase = createSupabaseClient(env)
+  if (!supabase) return false
+  const id = userId.trim()
+  if (!id) return false
+
+  try {
+    const { data, error } = await supabase.from('profiles').select('id').eq('id', id).maybeSingle()
+    if (error) {
+      logErrorMessage('[Supabase] 查 profiles 存在性失败', {
+        detail: toLogError(error),
+        userId: id
+      })
+      return false
+    }
+    return Boolean(data?.id)
+  } catch (err) {
+    logErrorMessage('[Supabase] 查 profiles 存在性异常', { detail: toLogError(err), userId: id })
+    return false
+  }
+}
+
+/**
  * 获取用户当前订阅状态
  *
  * @param {Env} env - Cloudflare Worker 环境对象

@@ -10,7 +10,8 @@ import {
   insertBillingEvent,
   insertPaymentRecord,
   updateBillingEventResult,
-  upsertSubscription
+  upsertSubscription,
+  userExistsInProject
 } from '../../data-access/supabase'
 import type { Env } from '../../types/env'
 import { error as logErrorMessage, info, warn } from '../../utils/logger'
@@ -57,6 +58,25 @@ function readAmount(record: Record<string, unknown> | null): number {
     return Number.isFinite(n) ? n : 0
   }
   return 0
+}
+
+/**
+ * 跨环境防护：user_id 须存在于当前 Supabase 项目，否则跳过写入。
+ * webhook 仍 200；skip_reason=unknown_user。
+ */
+async function rejectIfUnknownUser(
+  env: Env,
+  userId: string,
+  context: { eventType: string; kind: 'subscription' | 'payment' | 'refund' | 'dispute' }
+): Promise<{ reason: string; userId: string; rejected: true } | null> {
+  const exists = await userExistsInProject(env, userId)
+  if (exists) return null
+  warn('[Billing] 投影跳过：user 不在当前项目', {
+    eventType: context.eventType,
+    kind: context.kind,
+    userId
+  })
+  return { reason: 'unknown_user', userId, rejected: true }
 }
 
 export type ProjectWebhookResult = {
@@ -107,6 +127,12 @@ async function applySubscriptionEvent(
     return { reason: 'missing_user_id', userId: null, rejected: true }
   }
 
+  const unknown = await rejectIfUnknownUser(env, userId, {
+    eventType: event.eventType,
+    kind: 'subscription'
+  })
+  if (unknown) return unknown
+
   const existing = await getSubscriptionByProviderId(env, snapshot.id)
   if (
     existing?.last_verified_at &&
@@ -149,6 +175,12 @@ async function applyPaymentEvent(
   if (!resolvedUserId || !isValidYivenoUserId(resolvedUserId)) {
     return { reason: 'missing_user_id', userId: null, rejected: true }
   }
+
+  const unknown = await rejectIfUnknownUser(env, resolvedUserId, {
+    eventType: event.eventType,
+    kind: 'payment'
+  })
+  if (unknown) return unknown
 
   const payment: PaymentRecord = {
     user_id: resolvedUserId,
@@ -269,6 +301,12 @@ async function applyRefundEvent(
     return { reason: 'missing_user_id', userId: null, rejected: true }
   }
 
+  const unknown = await rejectIfUnknownUser(env, userId, {
+    eventType: event.eventType,
+    kind: 'refund'
+  })
+  if (unknown) return unknown
+
   // 唯一键用 refund_id，避免与原 payment.succeeded 的 provider_transaction_id=payment_id 撞 23505
   const refundId = readString(data, 'refund_id') || readString(data, 'id')
   await insertPaymentRecord(env, {
@@ -347,6 +385,12 @@ async function applyDisputeRevokeEvent(
     })
     return { reason: 'missing_user_id', userId: null, rejected: true }
   }
+
+  const unknown = await rejectIfUnknownUser(env, userId, {
+    eventType: event.eventType,
+    kind: 'dispute'
+  })
+  if (unknown) return unknown
 
   const disputeId = readString(data, 'dispute_id') || readString(data, 'id')
   await insertPaymentRecord(env, {
