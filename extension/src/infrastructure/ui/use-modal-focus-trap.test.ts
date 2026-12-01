@@ -69,6 +69,32 @@ describe('use-modal-focus-trap', () => {
     expect(document.activeElement).toBe(first)
   })
 
+  it('焦点在容器外时 Tab 拉回首项；Shift+Tab 拉回末项', () => {
+    const outside = document.createElement('button')
+    outside.type = 'button'
+    outside.textContent = 'outside'
+    document.body.appendChild(outside)
+
+    const container = document.createElement('div')
+    container.innerHTML = '<button type="button">A</button><button type="button">B</button>'
+    document.body.appendChild(container)
+    const [first, last] = getFocusableElements(container)
+
+    outside.focus()
+    const tabIn = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+    const preventTab = vi.spyOn(tabIn, 'preventDefault')
+    handleTabTrap(tabIn, container)
+    expect(preventTab).toHaveBeenCalled()
+    expect(document.activeElement).toBe(first)
+
+    outside.focus()
+    const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })
+    const preventShift = vi.spyOn(shiftTab, 'preventDefault')
+    handleTabTrap(shiftTab, container)
+    expect(preventShift).toHaveBeenCalled()
+    expect(document.activeElement).toBe(last)
+  })
+
   it('bindModalFocusTrap 关闭后还原焦点', () => {
     const trigger = document.createElement('button')
     trigger.type = 'button'
@@ -85,5 +111,55 @@ describe('use-modal-focus-trap', () => {
 
     release()
     expect(document.activeElement).toBe(trigger)
+  })
+
+  it('嵌套 Modal：内层关闭只还原到外层打开前记录的对应层', () => {
+    const outerTrigger = document.createElement('button')
+    outerTrigger.type = 'button'
+    outerTrigger.textContent = 'outer-trigger'
+    document.body.appendChild(outerTrigger)
+    outerTrigger.focus()
+
+    const outer = document.createElement('div')
+    outer.innerHTML = '<button type="button">outer-a</button><button type="button">outer-b</button>'
+    document.body.appendChild(outer)
+    const releaseOuter = bindModalFocusTrap(outer)
+    const outerFirst = getFocusableElements(outer)[0]
+    expect(document.activeElement).toBe(outerFirst)
+
+    const innerTrigger = getFocusableElements(outer)[1]
+    innerTrigger?.focus()
+
+    const inner = document.createElement('div')
+    inner.innerHTML = '<button type="button">inner</button>'
+    document.body.appendChild(inner)
+    const releaseInner = bindModalFocusTrap(inner)
+    expect(document.activeElement?.textContent).toBe('inner')
+
+    releaseInner()
+    expect(document.activeElement).toBe(innerTrigger)
+
+    releaseOuter()
+    expect(document.activeElement).toBe(outerTrigger)
+  })
+
+  it('bind 后 document Tab 在焦点逃出时拉回容器', () => {
+    const outside = document.createElement('button')
+    outside.type = 'button'
+    outside.textContent = 'outside'
+    document.body.appendChild(outside)
+
+    const container = document.createElement('div')
+    container.innerHTML = '<button type="button">A</button><button type="button">B</button>'
+    document.body.appendChild(container)
+
+    const release = bindModalFocusTrap(container)
+    const [first] = getFocusableElements(container)
+    outside.focus()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(document.activeElement).toBe(first)
+
+    release()
   })
 })

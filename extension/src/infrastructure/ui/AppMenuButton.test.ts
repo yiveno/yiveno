@@ -1,0 +1,163 @@
+/**
+ * AppMenuButton 键盘：方向键打开/移动/循环、Esc/选中回焦。
+ * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
+ */
+
+import { createApp, h, nextTick, type App } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import AppMenuButton from '@/infrastructure/ui/AppMenuButton.vue'
+
+type MountResult = {
+  app: App
+  root: HTMLElement
+  onSelect: ReturnType<typeof vi.fn>
+}
+
+function mountMenu(options?: { items?: Array<{ id: string; label: string }> }): MountResult {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const onSelect = vi.fn()
+  const app = createApp({
+    render() {
+      return h(AppMenuButton, {
+        label: 'Export',
+        items: options?.items ?? [
+          { id: 'md', label: 'Markdown' },
+          { id: 'json', label: 'JSON' },
+          { id: 'csv', label: 'CSV' }
+        ],
+        onSelect
+      })
+    }
+  })
+  app.mount(root)
+  return { app, root, onSelect }
+}
+
+function trigger(root: HTMLElement): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>('.app-menu-button__trigger')
+  expect(button).toBeTruthy()
+  return button!
+}
+
+function menuItems(root: HTMLElement): HTMLButtonElement[] {
+  return [...root.querySelectorAll<HTMLButtonElement>('.app-menu-button__item')]
+}
+
+describe('AppMenuButton 键盘与回焦', () => {
+  const mounts: MountResult[] = []
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('ArrowDown 打开并聚焦第一项；ArrowUp 打开并聚焦最后一项', async () => {
+    const m = mountMenu()
+    mounts.push(m)
+    await nextTick()
+
+    const btn = trigger(m.root)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    let items = menuItems(m.root)
+    expect(items).toHaveLength(3)
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(items[0])
+
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(menuItems(m.root)).toHaveLength(0)
+    expect(document.activeElement).toBe(btn)
+
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    await nextTick()
+    items = menuItems(m.root)
+    expect(document.activeElement).toBe(items[2])
+  })
+
+  it('菜单内 ArrowDown/ArrowUp 循环；Home/End 到首尾', async () => {
+    const m = mountMenu()
+    mounts.push(m)
+    await nextTick()
+
+    const btn = trigger(m.root)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    const items = menuItems(m.root)
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(items[1])
+
+    items[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(items[2])
+
+    items[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(items[0])
+
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    expect(document.activeElement).toBe(items[2])
+
+    items[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    expect(document.activeElement).toBe(items[0])
+
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    expect(document.activeElement).toBe(items[2])
+  })
+
+  it('Esc 关闭后焦点回触发器', async () => {
+    const m = mountMenu()
+    mounts.push(m)
+    await nextTick()
+
+    const btn = trigger(m.root)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+
+    expect(menuItems(m.root)).toHaveLength(0)
+    expect(document.activeElement).toBe(btn)
+  })
+
+  it('选中项后关闭并回焦触发器', async () => {
+    const m = mountMenu()
+    mounts.push(m)
+    await nextTick()
+
+    const btn = trigger(m.root)
+    btn.focus()
+    btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    const items = menuItems(m.root)
+    items[1]!.click()
+    await nextTick()
+
+    expect(m.onSelect).toHaveBeenCalledWith('json')
+    expect(menuItems(m.root)).toHaveLength(0)
+    expect(document.activeElement).toBe(btn)
+  })
+
+  it('点击打开不自动抢焦点进菜单', async () => {
+    const m = mountMenu()
+    mounts.push(m)
+    await nextTick()
+
+    const btn = trigger(m.root)
+    btn.focus()
+    btn.click()
+    await nextTick()
+
+    expect(menuItems(m.root)).toHaveLength(3)
+    expect(document.activeElement).toBe(btn)
+  })
+})

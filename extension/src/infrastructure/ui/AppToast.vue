@@ -28,8 +28,8 @@ function handleDismiss(): void {
   <div
     class="app-toast"
     :class="`app-toast--${props.tone}`"
-    role="status"
-    :aria-live="props.tone === 'error' ? 'assertive' : 'polite'"
+    :role="props.tone === 'error' ? 'alert' : 'status'"
+    :aria-live="props.tone === 'error' ? undefined : 'polite'"
   >
     <AppIcon class="app-toast__icon" :name="iconByTone[props.tone]" size="18px" />
     <p class="app-toast__message">{{ props.message }}</p>

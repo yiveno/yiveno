@@ -2,7 +2,8 @@
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-let previousFocus: HTMLElement | null = null
+/** 嵌套 Modal：每层 bind 入栈，cleanup 出栈还原对应层打开前焦点 */
+const previousFocusStack: Array<HTMLElement | null> = []
 
 /** 元素是否应参与 Modal 焦点陷阱。 */
 export function isElementFocusableVisible(element: HTMLElement): boolean {
@@ -27,7 +28,7 @@ export function focusFirstElement(container: HTMLElement): void {
   getFocusableElements(container)[0]?.focus()
 }
 
-/** Tab / Shift+Tab 在容器内循环 */
+/** Tab / Shift+Tab 在容器内循环；焦点在容器外时拉回首/末项 */
 export function handleTabTrap(event: KeyboardEvent, container: HTMLElement): void {
   if (event.key !== 'Tab') {
     return
@@ -45,16 +46,17 @@ export function handleTabTrap(event: KeyboardEvent, container: HTMLElement): voi
     return
   }
   const active = document.activeElement
+  const outside = !(active instanceof Node) || !container.contains(active)
 
   if (event.shiftKey) {
-    if (active === first || !container.contains(active)) {
+    if (active === first || outside) {
       event.preventDefault()
       last.focus()
     }
     return
   }
 
-  if (active === last) {
+  if (active === last || outside) {
     event.preventDefault()
     first.focus()
   }
@@ -62,28 +64,31 @@ export function handleTabTrap(event: KeyboardEvent, container: HTMLElement): voi
 
 /** 绑定 Modal 焦点陷阱；返回清理函数 */
 export function bindModalFocusTrap(container: HTMLElement): () => void {
-  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  previousFocusStack.push(
+    document.activeElement instanceof HTMLElement ? document.activeElement : null
+  )
 
   const onKeyDown = (event: KeyboardEvent) => {
     handleTabTrap(event, container)
   }
 
-  container.addEventListener('keydown', onKeyDown)
+  // 绑 document：焦点逃出容器时仍能拦截 Tab 拉回
+  document.addEventListener('keydown', onKeyDown)
   focusFirstElement(container)
 
   return () => {
-    container.removeEventListener('keydown', onKeyDown)
+    document.removeEventListener('keydown', onKeyDown)
     restoreFocus()
   }
 }
 
-/** 关闭 Modal 后将焦点还原到打开前的元素 */
+/** 关闭 Modal 后将焦点还原到本层打开前的元素（出栈） */
 export function restoreFocus(): void {
-  previousFocus?.focus()
-  previousFocus = null
+  const previous = previousFocusStack.pop() ?? null
+  previous?.focus()
 }
 
-/** 测试用：重置模块内保存的焦点 */
+/** 测试用：清空焦点还原栈 */
 export function resetModalFocusStateForTest(): void {
-  previousFocus = null
+  previousFocusStack.length = 0
 }

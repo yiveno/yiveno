@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * 带弹出菜单的按钮：hover 预展开 + click 切换；支持键盘 Esc 关闭与点击外部关闭。
+ * 带弹出菜单的按钮：hover 预展开 + click 切换；支持键盘导航、Esc 关闭与点击外部关闭。
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
@@ -45,6 +45,7 @@ export type AppMenuButtonItem = {
 
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
 let openTimer: ReturnType<typeof setTimeout> | null = null
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -62,12 +63,41 @@ function clearTimers(): void {
   }
 }
 
+function getMenuItems(): HTMLButtonElement[] {
+  const root = rootRef.value
+  if (!root) {
+    return []
+  }
+  return [...root.querySelectorAll<HTMLButtonElement>('.app-menu-button__item')]
+}
+
+function focusMenuItem(index: number): void {
+  const items = getMenuItems()
+  if (items.length === 0) {
+    return
+  }
+  const clamped = ((index % items.length) + items.length) % items.length
+  items[clamped]?.focus()
+}
+
+function focusTriggerIfPresent(): void {
+  triggerRef.value?.focus()
+}
+
 function setOpen(next: boolean): void {
   if (props.disabled) {
     open.value = false
     return
   }
   open.value = next
+}
+
+/** 关闭菜单并把焦点还回触发器（触发器仍在 DOM 时）。 */
+function closeAndRestoreFocus(): void {
+  setOpen(false)
+  void nextTick(() => {
+    focusTriggerIfPresent()
+  })
 }
 
 function scheduleOpen(): void {
@@ -101,7 +131,77 @@ function handleTriggerClick(): void {
 
 function handleItemClick(id: string): void {
   emit('select', id)
-  setOpen(false)
+  closeAndRestoreFocus()
+}
+
+/** 键盘打开菜单并移焦；hover / 点击打开不走此路径。 */
+function openViaKeyboard(focusTarget: 'first' | 'last'): void {
+  if (props.disabled) {
+    return
+  }
+  clearTimers()
+  setOpen(true)
+  void nextTick(() => {
+    const items = getMenuItems()
+    if (focusTarget === 'first') {
+      items[0]?.focus()
+    } else {
+      items[items.length - 1]?.focus()
+    }
+  })
+}
+
+function handleTriggerKeyDown(event: KeyboardEvent): void {
+  if (props.disabled) {
+    return
+  }
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    openViaKeyboard('first')
+    return
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    openViaKeyboard('last')
+  }
+}
+
+/** 菜单项方向键 / Home / End；Enter/Space 交给原生 button 点击。 */
+function handleItemKeyDown(event: KeyboardEvent, index: number): void {
+  const items = getMenuItems()
+  if (items.length === 0) {
+    return
+  }
+
+  switch (event.key) {
+    case 'ArrowDown': {
+      event.preventDefault()
+      focusMenuItem(index + 1)
+      return
+    }
+    case 'ArrowUp': {
+      event.preventDefault()
+      focusMenuItem(index - 1)
+      return
+    }
+    case 'Home': {
+      event.preventDefault()
+      focusMenuItem(0)
+      return
+    }
+    case 'End': {
+      event.preventDefault()
+      focusMenuItem(items.length - 1)
+      return
+    }
+    case 'Escape': {
+      event.preventDefault()
+      closeAndRestoreFocus()
+      return
+    }
+    default:
+      break
+  }
 }
 
 function onDocumentPointerDown(event: PointerEvent): void {
@@ -110,14 +210,14 @@ function onDocumentPointerDown(event: PointerEvent): void {
     return
   }
   if (!root.contains(event.target as Node)) {
-    setOpen(false)
+    closeAndRestoreFocus()
   }
 }
 
 function onDocumentKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && open.value) {
     event.preventDefault()
-    setOpen(false)
+    closeAndRestoreFocus()
   }
 }
 
@@ -163,6 +263,7 @@ onBeforeUnmount(() => {
     @pointerleave="handlePointerLeave"
   >
     <button
+      ref="triggerRef"
       type="button"
       class="app-menu-button__trigger"
       :class="[`app-menu-button__trigger--${variant}`, { 'app-menu-button__trigger--open': open }]"
@@ -172,6 +273,7 @@ onBeforeUnmount(() => {
       aria-haspopup="menu"
       :aria-expanded="open"
       @click="handleTriggerClick"
+      @keydown="handleTriggerKeyDown"
     >
       <AppIcon v-if="icon" :name="icon" size="18px" aria-hidden="true" />
       <span class="app-menu-button__label">{{ label }}</span>
@@ -181,12 +283,13 @@ onBeforeUnmount(() => {
     <div v-if="open" class="app-menu-button__flyout">
       <div class="app-menu-button__panel" role="menu" :aria-label="label">
         <button
-          v-for="item in items"
+          v-for="(item, index) in items"
           :key="item.id"
           type="button"
           class="app-menu-button__item"
           role="menuitem"
           @click="handleItemClick(item.id)"
+          @keydown="handleItemKeyDown($event, index)"
         >
           {{ item.label }}
         </button>

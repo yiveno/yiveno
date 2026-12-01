@@ -1,0 +1,79 @@
+/**
+ * AppToast：error 用 role=alert；其余 status + aria-live=polite。
+ */
+
+import { createApp, h, nextTick, type App } from 'vue'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import AppToast from '@/infrastructure/ui/AppToast.vue'
+import type { AppToastTone } from '@/infrastructure/ui/use-app-toast'
+
+vi.mock('@/infrastructure/ui/use-app-toast', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/infrastructure/ui/use-app-toast')>()
+  return {
+    ...actual,
+    dismissToast: vi.fn()
+  }
+})
+
+beforeAll(() => {
+  vi.stubGlobal('chrome', {
+    i18n: {
+      getMessage: (key: string) => key,
+      getUILanguage: () => 'en'
+    }
+  })
+})
+
+type MountResult = {
+  app: App
+  root: HTMLElement
+}
+
+function mountToast(tone: AppToastTone): MountResult {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const app = createApp({
+    render() {
+      return h(AppToast, {
+        id: 1,
+        tone,
+        message: 'Toast message'
+      })
+    }
+  })
+  app.mount(root)
+  return { app, root }
+}
+
+describe('AppToast 无障碍角色', () => {
+  const mounts: MountResult[] = []
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('tone=error 时 role=alert 且无 aria-live', async () => {
+    const m = mountToast('error')
+    mounts.push(m)
+    await nextTick()
+
+    const toast = m.root.querySelector('.app-toast')
+    expect(toast?.getAttribute('role')).toBe('alert')
+    expect(toast?.hasAttribute('aria-live')).toBe(false)
+  })
+
+  it('其余 tone 为 role=status + aria-live=polite', async () => {
+    for (const tone of ['info', 'success', 'warning'] as const) {
+      const m = mountToast(tone)
+      mounts.push(m)
+      await nextTick()
+      const toast = m.root.querySelector('.app-toast')
+      expect(toast?.getAttribute('role')).toBe('status')
+      expect(toast?.getAttribute('aria-live')).toBe('polite')
+    }
+  })
+})

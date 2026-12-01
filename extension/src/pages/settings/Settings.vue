@@ -48,7 +48,6 @@ const {
         role="tabpanel"
         :aria-labelledby="settingsActiveTabId"
         :aria-label="activeSectionLabel"
-        tabindex="0"
       >
         <SettingsSectionPanels />
       </section>

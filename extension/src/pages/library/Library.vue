@@ -1051,7 +1051,6 @@ onUnmounted(() => {
         role="tabpanel"
         :aria-labelledby="libraryActiveTabId"
         :aria-label="activeTab.label"
-        tabindex="0"
       >
         <header
           v-if="loadState === 'ready' && hasExportableLibraryItems"

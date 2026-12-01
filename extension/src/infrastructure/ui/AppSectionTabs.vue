@@ -3,7 +3,7 @@
  * 页内分区 Tab（侧栏 / 窄屏顶栏 chips）；WAI-ARIA Tabs 模式。
  * 跨页导航用 AppPageHeader nav，不用本组件。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { resolveAppSectionTabIndex } from '@/infrastructure/ui/app-section-tabs-keyboard'
 
@@ -38,6 +38,34 @@ export interface AppSectionTabItem {
   label: string
 }
 
+/** 与 CSS `@media (width <= 640px)` 对齐；无 matchMedia 时按宽屏（vertical） */
+const NARROW_VIEWPORT_MQ = '(width <= 640px)'
+const isNarrowViewport = ref(false)
+let narrowMediaQuery: MediaQueryList | null = null
+
+function syncNarrowViewport(matches: boolean): void {
+  isNarrowViewport.value = matches
+}
+
+function onNarrowMediaChange(event: MediaQueryListEvent): void {
+  syncNarrowViewport(event.matches)
+}
+
+onMounted(() => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    syncNarrowViewport(false)
+    return
+  }
+  narrowMediaQuery = window.matchMedia(NARROW_VIEWPORT_MQ)
+  syncNarrowViewport(narrowMediaQuery.matches)
+  narrowMediaQuery.addEventListener('change', onNarrowMediaChange)
+})
+
+onBeforeUnmount(() => {
+  narrowMediaQuery?.removeEventListener('change', onNarrowMediaChange)
+  narrowMediaQuery = null
+})
+
 const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
   if (props.layout === 'top') {
     return 'horizontal'
@@ -45,7 +73,8 @@ const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
   if (props.layout === 'side') {
     return 'vertical'
   }
-  return 'vertical'
+  // responsive：窄屏横排，宽屏竖排；无 matchMedia 回退 vertical
+  return isNarrowViewport.value ? 'horizontal' : 'vertical'
 })
 
 function tabButtonId(itemId: string): string {
@@ -114,8 +143,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 <style scoped>
 .app-section-tabs {
   display: grid;
-  gap: var(--space-xs);
-  padding: var(--space-xs);
+  /* 侧栏分区列表：项间紧、轨道边距薄，避免 8 项被撑成「大按钮墙」 */
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
@@ -133,12 +163,14 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 .app-section-tabs__tab {
   margin: 0;
-  padding: var(--space-sm);
+  /* 纵向 xs / 横向 sm：可点区够用，视觉高度跟正文行对齐 */
+  padding: var(--space-xs) var(--space-sm);
   border: none;
   border-radius: var(--radius-sm);
   font: inherit;
   font-size: var(--text-body);
   font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
   text-align: left;
   color: var(--on-surface-muted);
   background: transparent;

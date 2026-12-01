@@ -136,6 +136,7 @@ import {
   resolveListReplyText,
   toMatchCard
 } from '@/pages/sidepanel/recall-result-card-helpers'
+import { resolveOutcomeExitPickIndex } from '@/pages/sidepanel/outcome-exit-picks-keyboard'
 
 defineOptions({ name: 'SidePanelPage' })
 
@@ -440,6 +441,43 @@ const showOutcomeExitPickList = computed(() => {
   const displayable = outcomeExitDisplayCandidates.value
   return all.length >= 2 && displayable.length > 0
 })
+
+/**
+ * 岔路出口 listbox：方向键 / Home / End 移动焦点并同步选中；Tab 不拦截。
+ */
+function handleOutcomeExitPicksKeyDown(event: KeyboardEvent): void {
+  const candidates = outcomeExitDisplayCandidates.value
+  if (candidates.length === 0) {
+    return
+  }
+
+  const currentIndex = Math.max(
+    0,
+    candidates.findIndex(candidate => candidate.id === selectedExitFoundId.value)
+  )
+  const nextIndex = resolveOutcomeExitPickIndex({
+    key: event.key,
+    currentIndex,
+    lastIndex: candidates.length - 1
+  })
+  if (nextIndex === null) {
+    return
+  }
+
+  event.preventDefault()
+  const next = candidates[nextIndex]
+  if (!next) {
+    return
+  }
+  selectedExitFoundId.value = next.id
+  const target = event.currentTarget
+  if (!(target instanceof HTMLElement)) {
+    return
+  }
+  const option = target.querySelectorAll<HTMLElement>('[role="option"]')[nextIndex]
+  option?.focus()
+}
+
 let turnSeq = 0
 
 const {
@@ -2585,6 +2623,7 @@ onUnmounted(() => {
             class="recall-outcome-exit__picks"
             role="listbox"
             :aria-label="t('popup_outcome_exit_pick_prompt')"
+            @keydown="handleOutcomeExitPicksKeyDown"
           >
             <button
               v-for="candidate in outcomeExitDisplayCandidates"
@@ -2592,8 +2631,8 @@ onUnmounted(() => {
               type="button"
               class="recall-outcome-exit__pick"
               role="option"
-              :aria-pressed="selectedExitFoundId === candidate.id"
               :aria-selected="selectedExitFoundId === candidate.id"
+              :tabindex="selectedExitFoundId === candidate.id ? 0 : -1"
               @click="selectedExitFoundId = candidate.id"
             >
               {{ candidate.title }}
@@ -2869,7 +2908,7 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-.recall-outcome-exit__pick[aria-pressed='true'] {
+.recall-outcome-exit__pick[aria-selected='true'] {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   background: var(--yiveno-primary-alpha-10);
 }
