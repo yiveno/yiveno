@@ -52,7 +52,7 @@ describe('registerDeviceFromWebsite', () => {
     vi.spyOn(deviceLabel, 'getDeviceLabelAndPlatform').mockReturnValue({
       deviceLabel: 'Chrome on macOS',
       platform: 'macOS',
-      browserVersion: '131'
+      browserVersion: 'Chrome 131'
     })
     const fetchMock = vi
       .fn()
@@ -68,7 +68,7 @@ describe('registerDeviceFromWebsite', () => {
       extensionId: 'ext-a',
       deviceLabel: 'Chrome on macOS',
       platform: 'macOS',
-      browserVersion: '131'
+      browserVersion: 'Chrome 131'
     })
   })
 

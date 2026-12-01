@@ -280,25 +280,22 @@ function parseProbedInstallId(value: unknown): string | undefined {
 type ProbeEnvFields = {
   apiBaseUrl?: string
   installId?: string
-  /** 当前 device session 的 deviceId（有则带回；官网标「当前设备」） */
-  deviceId?: string
 }
 
+/** 从 STATUS_PROBE 响应解析 deviceId（1..64；signed_out / unreachable 不挂此字段）。 */
 function parseProbedDeviceId(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
-  if (!trimmed) return undefined
+  if (trimmed.length < 1 || trimmed.length > 64) return undefined
   return trimmed
 }
 
 function readProbeEnvFields(response: object): ProbeEnvFields {
   const apiBaseUrl = parseProbedApiBaseUrl((response as { apiBaseUrl?: unknown }).apiBaseUrl)
   const installId = parseProbedInstallId((response as { installId?: unknown }).installId)
-  const deviceId = parseProbedDeviceId((response as { deviceId?: unknown }).deviceId)
   return {
     ...(apiBaseUrl ? { apiBaseUrl } : {}),
-    ...(installId ? { installId } : {}),
-    ...(deviceId ? { deviceId } : {})
+    ...(installId ? { installId } : {})
   }
 }
 
@@ -322,12 +319,17 @@ async function sendToExtensionWakingRaw(
   return sendToExtensionRaw(extensionId, message)
 }
 
+/** 有会话分支可带回 deviceId（官网标「当前设备」） */
+type ProbeAccountFields = ProbeEnvFields & {
+  deviceId?: string
+}
+
 export type ExtensionAuthStatusProbeResult =
   | { kind: 'unreachable' }
   | ({ kind: 'signed_out' } & ProbeEnvFields)
-  | ({ kind: 'same_account'; userId: string } & ProbeEnvFields)
-  | ({ kind: 'other_account'; userId: string } & ProbeEnvFields)
-  | ({ kind: 'anonymous_placeholder'; userId: string } & ProbeEnvFields)
+  | ({ kind: 'same_account'; userId: string } & ProbeAccountFields)
+  | ({ kind: 'other_account'; userId: string } & ProbeAccountFields)
+  | ({ kind: 'anonymous_placeholder'; userId: string } & ProbeAccountFields)
 
 /**
  * 探测本机扩展登录态（Connect 前短路 / 冲突检测）。
@@ -353,23 +355,29 @@ export async function probeExtensionAuthStatus(
     return { kind: 'unreachable' }
   }
   const envFields = readProbeEnvFields(response)
+  const deviceId = parseProbedDeviceId((response as { deviceId?: unknown }).deviceId)
+  const accountFields: ProbeAccountFields = {
+    ...envFields,
+    ...(deviceId ? { deviceId } : {})
+  }
   const signedIn = (response as { signedIn?: unknown }).signedIn === true
   const responseUserId =
     typeof (response as { userId?: unknown }).userId === 'string'
       ? (response as { userId: string }).userId.trim()
       : ''
   const responseIsAnonymous = (response as { isAnonymous?: unknown }).isAnonymous === true
+  // signed_out / unreachable 不带 deviceId
   if (!signedIn || !responseUserId) {
     return { kind: 'signed_out', ...envFields }
   }
   if (responseUserId === expected) {
-    return { kind: 'same_account', userId: responseUserId, ...envFields }
+    return { kind: 'same_account', userId: responseUserId, ...accountFields }
   }
   // AN5：扩展是匿名占位（非真实账号），允许官网真实账号 Connect 覆盖
   if (responseIsAnonymous) {
-    return { kind: 'anonymous_placeholder', userId: responseUserId, ...envFields }
+    return { kind: 'anonymous_placeholder', userId: responseUserId, ...accountFields }
   }
-  return { kind: 'other_account', userId: responseUserId, ...envFields }
+  return { kind: 'other_account', userId: responseUserId, ...accountFields }
 }
 
 export type HandoffDeviceToExtensionResult = { ok: true } | { ok: false; error?: string }

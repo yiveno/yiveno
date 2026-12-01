@@ -13,10 +13,9 @@ import {
   clearExtensionConnectParams,
   consumeFromExtensionSignInArrival,
   extractProfileFromUserMetadata,
-  getLastConnectedExtensionId,
-  getPendingExtensionId,
   probeExtensionAuthStatus,
-  rememberConnectedExtensionId
+  rememberConnectedExtensionId,
+  resolveExtensionHandoffTargetId
 } from '../services/extension-auth-handoff'
 import SoftToastHost from './SoftToastHost.vue'
 import { useSoftToast } from '../composables/use-soft-toast'
@@ -30,9 +29,8 @@ import {
 import {
   buildDeviceMetaSegments,
   buildRevokeConfirmSummary,
-  collectCandidateExtensionIds,
   deviceEnvUnknownSuffix,
-  formatDeviceRelativeTime,
+  formatDeviceLastSeenDisplay,
   resolveDeviceEnvKind,
   sortDevicesForAccountDisplay
 } from '../services/account-device-display'
@@ -596,9 +594,9 @@ type ResolveCurrentDeviceResult = {
 }
 
 /**
- * 对候选扩展 id 探测本机会话；同账号且带回 deviceId → 标为当前设备。
- * 探到但不在列表 → 标记链式重载一次；已重载过仍不在 → 放弃。
- * 探测失败 / 无会话 → 不标任何行、不报错。
+ * 对 handoff 目标扩展探测本机会话；同账号且 deviceId 在列表 → 标当前设备。
+ * extensionId 取 resolveExtensionHandoffTargetId（pending 优先）；为 null 则跳过。
+ * 探到但不在列表 → 链式重载一次；已重载过仍不在 → 放弃。
  */
 async function resolveCurrentDeviceId(
   listed: AccountDevice[],
@@ -608,35 +606,34 @@ async function resolveCurrentDeviceId(
   if (!expectedUserId) {
     return { currentDeviceId: null, chainReloadForMissing: false }
   }
+  const extensionId = resolveExtensionHandoffTargetId()
+  if (!extensionId) {
+    return { currentDeviceId: null, chainReloadForMissing: false }
+  }
   const listedIds = listed.map(d => d.deviceId)
-  const candidates = collectCandidateExtensionIds({
-    pendingExtensionId: getPendingExtensionId(),
-    lastConnectedExtensionId: getLastConnectedExtensionId(),
-    deviceExtensionIds: listed.map(d => d.extensionId)
-  })
-  for (const extensionId of candidates) {
-    try {
-      const probe = await probeExtensionAuthStatus(extensionId, expectedUserId)
-      if (probe.kind === 'same_account' && probe.deviceId?.trim()) {
-        const presence = decideProbedDevicePresence({
-          probedDeviceId: probe.deviceId,
-          listedDeviceIds: listedIds,
-          alreadyReloadedForMissingDeviceId
-        })
-        if (!presence) continue
-        if (presence.kind === 'present') {
-          return { currentDeviceId: presence.deviceId, chainReloadForMissing: false }
-        }
-        if (presence.kind === 'missing_reload') {
-          alreadyReloadedForMissingDeviceId = presence.deviceId
-          return { currentDeviceId: null, chainReloadForMissing: true }
-        }
-        // missing_give_up：不循环
+  try {
+    const probe = await probeExtensionAuthStatus(extensionId, expectedUserId)
+    if (probe.kind === 'same_account' && probe.deviceId?.trim()) {
+      const presence = decideProbedDevicePresence({
+        probedDeviceId: probe.deviceId,
+        listedDeviceIds: listedIds,
+        alreadyReloadedForMissingDeviceId
+      })
+      if (!presence) {
         return { currentDeviceId: null, chainReloadForMissing: false }
       }
-    } catch {
-      // 探测失败不挡列表
+      if (presence.kind === 'present') {
+        return { currentDeviceId: presence.deviceId, chainReloadForMissing: false }
+      }
+      if (presence.kind === 'missing_reload') {
+        alreadyReloadedForMissingDeviceId = presence.deviceId
+        return { currentDeviceId: null, chainReloadForMissing: true }
+      }
+      // missing_give_up：不循环
+      return { currentDeviceId: null, chainReloadForMissing: false }
     }
+  } catch {
+    // 探测失败不挡列表
   }
   return { currentDeviceId: null, chainReloadForMissing: false }
 }
@@ -758,7 +755,7 @@ function formatDeviceTime(iso: string): string {
 }
 
 function formatDeviceLastSeen(iso: string): string {
-  return formatDeviceRelativeTime(iso, Date.now(), formatDeviceTime, {
+  return formatDeviceLastSeenDisplay(iso, Date.now(), formatDeviceTime, {
     justNow: t('account.time.just_now'),
     minutesAgo: n => tFormat('account.time.minutes_ago', { count: n }),
     hoursAgo: n => tFormat('account.time.hours_ago', { count: n }),

@@ -8,6 +8,7 @@ import {
   collectCandidateExtensionIds,
   deviceEnvUnknownSuffix,
   formatBrowserVersionPart,
+  formatDeviceLastSeenDisplay,
   formatDeviceRelativeTime,
   formatDeviceShortCode,
   resolveDeviceEnvKind,
@@ -28,10 +29,11 @@ describe('account-device-display', () => {
     expect(formatDeviceShortCode('abcdef12-3456-7890-abcd-ef1234567890')).toBe('ABCDEF')
   })
 
-  it('浏览器版本呈现：有名前缀 / 仅版本', () => {
-    expect(formatBrowserVersionPart('Chrome on macOS', '131')).toBe('Chrome 131')
-    expect(formatBrowserVersionPart('My laptop', '131')).toBe('v131')
-    expect(formatBrowserVersionPart('Chrome on macOS', '')).toBeNull()
+  it('版本片段直接显示存库整串；空则跳过', () => {
+    expect(formatBrowserVersionPart('Chrome 131')).toBe('Chrome 131')
+    expect(formatBrowserVersionPart('  Edge 120  ')).toBe('Edge 120')
+    expect(formatBrowserVersionPart('')).toBeNull()
+    expect(formatBrowserVersionPart(null)).toBeNull()
   })
 
   it('当前设备置顶；其余按 lastSeenAt 倒序', () => {
@@ -62,10 +64,10 @@ describe('account-device-display', () => {
     expect(
       buildDeviceMetaSegments({
         platform: 'macOS',
-        name: 'Chrome on macOS',
-        browserVersion: '131',
+        name: 'My laptop',
+        browserVersion: 'Chrome 131',
         deviceId: 'abcdef12-3456',
-        lastSeenLabel: '2 hours ago',
+        lastSeenLabel: 'Feb 1, 2026, 12:00 PM (2 hours ago)',
         createdLabel: 'November 20, 2026, 03:00 PM',
         lastSeenPrefix: 'Last active',
         createdPrefix: 'Created'
@@ -74,7 +76,7 @@ describe('account-device-display', () => {
       'macOS',
       'Chrome 131',
       '#ABCDEF',
-      'Last active 2 hours ago',
+      'Last active Feb 1, 2026, 12:00 PM (2 hours ago)',
       'Created November 20, 2026, 03:00 PM'
     ])
 
@@ -101,5 +103,21 @@ describe('account-device-display', () => {
     expect(formatDeviceRelativeTime('2026-02-01T09:00:00.000Z', now, abs, copy)).toBe('3h')
     expect(formatDeviceRelativeTime('2026-01-30T12:00:00.000Z', now, abs, copy)).toBe('2d')
     expect(formatDeviceRelativeTime('2025-12-01T12:00:00.000Z', now, abs, copy)).toBe('ABS')
+  })
+
+  it('最后活跃：日期+时分（相对）；超窗仅绝对', () => {
+    const now = Date.parse('2026-02-01T12:00:00.000Z')
+    const copy = {
+      justNow: 'Just now',
+      minutesAgo: (n: number) => `${n}m`,
+      hoursAgo: (n: number) => `${n}h`,
+      daysAgo: (n: number) => `${n}d`
+    }
+    const abs = () => 'ABS'
+    expect(formatDeviceLastSeenDisplay('2026-02-01T11:59:30.000Z', now, abs, copy)).toBe(
+      'ABS (Just now)'
+    )
+    expect(formatDeviceLastSeenDisplay('2026-02-01T09:00:00.000Z', now, abs, copy)).toBe('ABS (3h)')
+    expect(formatDeviceLastSeenDisplay('2025-12-01T12:00:00.000Z', now, abs, copy)).toBe('ABS')
   })
 })

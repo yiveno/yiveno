@@ -32,28 +32,12 @@ export function formatDeviceShortCode(deviceId: string): string {
 }
 
 /**
- * 从设备名取浏览器前缀（`Chrome on macOS` → `Chrome`）。
- * 自定义名无 ` on ` 时返回空串。
+ * 次行版本片段：直接显示存库整串（如 Chrome 131）；禁止从 name 反推浏览器名。
+ * 空 → null（跳过该片段）。
  */
-export function extractBrowserNameFromDeviceName(name: string): string {
-  const trimmed = name.trim()
-  const sep = ' on '
-  const idx = trimmed.indexOf(sep)
-  if (idx <= 0) return ''
-  return trimmed.slice(0, idx).trim()
-}
-
-/**
- * 浏览器主版本展示：有名则「Chrome 131」；无名则「v131」；无版本 → null。
- */
-export function formatBrowserVersionPart(
-  name: string,
-  browserVersion: string | null | undefined
-): string | null {
+export function formatBrowserVersionPart(browserVersion: string | null | undefined): string | null {
   const version = browserVersion?.trim() ?? ''
-  if (!version) return null
-  const browserName = extractBrowserNameFromDeviceName(name)
-  return browserName ? `${browserName} ${version}` : `v${version}`
+  return version || null
 }
 
 /** 候选扩展 id：pending / last / 列表中非空 extensionId，去重保序。 */
@@ -106,20 +90,22 @@ export function sortDevicesForAccountDisplay<T extends { deviceId: string; lastS
 
 const RELATIVE_MAX_DAYS = 30
 
+export type DeviceRelativeTimeCopy = {
+  justNow: string
+  minutesAgo: (n: number) => string
+  hoursAgo: (n: number) => string
+  daysAgo: (n: number) => string
+}
+
 /**
  * 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前；超过 30 天回退绝对时间。
- * @param formatAbsolute 超过阈值时回退（通常为日期+时分）
+ * @param formatAbsolute 超过窗口时回退（通常为日期+时分）
  */
 export function formatDeviceRelativeTime(
   iso: string,
   nowMs: number,
   formatAbsolute: (iso: string) => string,
-  copy: {
-    justNow: string
-    minutesAgo: (n: number) => string
-    hoursAgo: (n: number) => string
-    daysAgo: (n: number) => string
-  }
+  copy: DeviceRelativeTimeCopy
 ): string {
   const then = Date.parse(iso)
   if (!Number.isFinite(then)) return formatAbsolute(iso)
@@ -133,6 +119,21 @@ export function formatDeviceRelativeTime(
   const days = Math.floor(diffMs / dayMs)
   if (days <= RELATIVE_MAX_DAYS) return copy.daysAgo(days)
   return formatAbsolute(iso)
+}
+
+/**
+ * 最后活跃展示：日期+时分（相对时间）；超过相对窗口仅日期+时分。
+ */
+export function formatDeviceLastSeenDisplay(
+  iso: string,
+  nowMs: number,
+  formatAbsolute: (iso: string) => string,
+  copy: DeviceRelativeTimeCopy
+): string {
+  const absolute = formatAbsolute(iso)
+  const relative = formatDeviceRelativeTime(iso, nowMs, () => '', copy)
+  if (!relative) return absolute
+  return `${absolute} (${relative})`
 }
 
 /** 次行片段（平台 · 版本 · 短码 · 活跃 · 创建）；空片段跳过。 */
@@ -149,7 +150,7 @@ export function buildDeviceMetaSegments(input: {
   const segments: string[] = []
   const platform = input.platform.trim()
   if (platform) segments.push(platform)
-  const versionPart = formatBrowserVersionPart(input.name, input.browserVersion)
+  const versionPart = formatBrowserVersionPart(input.browserVersion)
   if (versionPart) segments.push(versionPart)
   segments.push(`#${formatDeviceShortCode(input.deviceId)}`)
   segments.push(`${input.lastSeenPrefix} ${input.lastSeenLabel}`)

@@ -4,7 +4,7 @@ vi.mock('@/infrastructure/auth/device-label', () => ({
   getDeviceLabelAndPlatform: vi.fn(() => ({
     deviceLabel: 'Chrome on macOS',
     platform: 'macOS',
-    browserVersion: '131'
+    browserVersion: 'Chrome 131'
   }))
 }))
 
@@ -72,7 +72,7 @@ describe('registerDeviceViaSessionExchange', () => {
       installId: '11111111-1111-4111-8111-111111111111',
       deviceLabel: 'Chrome on macOS',
       platform: 'macOS',
-      browserVersion: '131'
+      browserVersion: 'Chrome 131'
     })
   })
 })

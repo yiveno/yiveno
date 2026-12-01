@@ -5,7 +5,13 @@
 
 import type { Env } from '../../types/env'
 import { verifySupabaseAccessToken } from './verify-supabase-access-token'
-import { getUserMeta, issueDeviceToken, putUserMeta, type UserMetaRecord } from './device-token-kv'
+import {
+  BROWSER_VERSION_MAX_LEN,
+  getUserMeta,
+  issueDeviceToken,
+  putUserMeta,
+  type UserMetaRecord
+} from './device-token-kv'
 import {
   createExtensionUninstallRevokeToken,
   putExtensionUninstallRevokeToken
@@ -210,9 +216,12 @@ export async function handleDeviceRegister(
     typeof body.deviceLabel === 'string' && body.deviceLabel.trim() ? body.deviceLabel.trim() : null
   const platform =
     typeof body.platform === 'string' && body.platform.trim() ? body.platform.trim() : null
+  // browserVersion：string 且 1..上限才取用；非 string / 超长按未传，不拒绝注册
+  const browserVersionRaw =
+    typeof body.browserVersion === 'string' ? body.browserVersion.trim() : ''
   const browserVersion =
-    typeof body.browserVersion === 'string' && body.browserVersion.trim()
-      ? body.browserVersion.trim()
+    browserVersionRaw.length >= 1 && browserVersionRaw.length <= BROWSER_VERSION_MAX_LEN
+      ? browserVersionRaw
       : null
   // installId：1..64 才取用；非法不拒绝请求（等同未传）
   const installIdRaw = typeof body.installId === 'string' ? body.installId.trim() : ''

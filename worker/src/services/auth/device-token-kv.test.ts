@@ -161,13 +161,15 @@ describe('device token 生成与 KV', () => {
     expect(await getDeviceTokenRecord(env, issued.deviceToken)).not.toBeNull()
   })
 
-  test('renameDeviceById 空名 → invalid_name；合法改名成功', async () => {
+  test('renameDeviceById 空名 → invalid_name；合法改名成功并带回 extensionId/browserVersion', async () => {
     const env = createEnv()
     const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     const issued = await issueDeviceToken(env, {
       userId,
       isAnonymous: false,
-      deviceLabel: 'Old'
+      deviceLabel: 'Old',
+      extensionId: 'npaopcapgknadgooegpkondgfhphkjld',
+      browserVersion: 'Chrome 131'
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
@@ -181,6 +183,8 @@ describe('device token 生成与 KV', () => {
     expect(ok.ok).toBe(true)
     if (!ok.ok || !('device' in ok)) return
     expect(ok.device.name).toBe('New Name')
+    expect(ok.device.extensionId).toBe('npaopcapgknadgooegpkondgfhphkjld')
+    expect(ok.device.browserVersion).toBe('Chrome 131')
     const record = await getDeviceTokenRecord(env, issued.deviceToken)
     expect(record?.deviceLabel).toBe('New Name')
   })
@@ -328,7 +332,7 @@ describe('device token 生成与 KV', () => {
       deviceLabel: 'Chrome on macOS',
       platform: 'macOS',
       extensionId: 'npaopcapgknadgooegpkondgfhphkjld',
-      browserVersion: '131',
+      browserVersion: 'Chrome 131',
       installId: '11111111-1111-4111-8111-111111111111'
     })
     expect(issued.ok).toBe(true)
@@ -340,24 +344,34 @@ describe('device token 生成与 KV', () => {
     expect(listed.devices).toHaveLength(1)
     const row = listed.devices[0]!
     expect(row.extensionId).toBe('npaopcapgknadgooegpkondgfhphkjld')
-    expect(row.browserVersion).toBe('131')
+    expect(row.browserVersion).toBe('Chrome 131')
     expect(row).not.toHaveProperty('installId')
     expect(JSON.stringify(row)).not.toContain('installId')
     expect(JSON.stringify(row)).not.toContain(issued.deviceToken)
   })
 
-  test('注册存 browserVersion', async () => {
+  test('注册存 browserVersion；超长按未传', async () => {
     const env = createEnv()
     const userId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
     const issued = await issueDeviceToken(env, {
       userId,
       isAnonymous: false,
-      browserVersion: ' 142 '
+      browserVersion: ' Chrome 142 '
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
     const record = await getDeviceTokenRecord(env, issued.deviceToken)
-    expect(record?.browserVersion).toBe('142')
+    expect(record?.browserVersion).toBe('Chrome 142')
+
+    const tooLong = await issueDeviceToken(env, {
+      userId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef',
+      isAnonymous: false,
+      browserVersion: 'X'.repeat(33)
+    })
+    expect(tooLong.ok).toBe(true)
+    if (!tooLong.ok) return
+    const skipped = await getDeviceTokenRecord(env, tooLong.deviceToken)
+    expect(skipped?.browserVersion).toBeUndefined()
   })
 
   test('同 installId 替换：无新 browserVersion 保留旧值', async () => {
@@ -368,7 +382,7 @@ describe('device token 生成与 KV', () => {
       userId,
       isAnonymous: false,
       installId,
-      browserVersion: '130',
+      browserVersion: 'Chrome 130',
       extensionId: 'iagoaebpfopfhidcimjehlokhoadphcd'
     })
     expect(first.ok).toBe(true)
@@ -384,18 +398,18 @@ describe('device token 生成与 KV', () => {
     if (!second.ok) return
 
     const record = await getDeviceTokenRecord(env, second.deviceToken)
-    expect(record?.browserVersion).toBe('130')
+    expect(record?.browserVersion).toBe('Chrome 130')
     expect(record?.extensionId).toBe('iagoaebpfopfhidcimjehlokhoadphcd')
 
     const third = await issueDeviceToken(env, {
       userId,
       isAnonymous: false,
       installId,
-      browserVersion: '131'
+      browserVersion: 'Chrome 131'
     })
     expect(third.ok).toBe(true)
     if (!third.ok) return
     const updated = await getDeviceTokenRecord(env, third.deviceToken)
-    expect(updated?.browserVersion).toBe('131')
+    expect(updated?.browserVersion).toBe('Chrome 131')
   })
 })

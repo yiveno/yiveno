@@ -15,8 +15,8 @@ export const DEVICE_CAP_PER_USER = 20 as const
 /** 设备展示名长度上限（trim 后） */
 export const DEVICE_LABEL_MAX_LEN = 64 as const
 
-/** 浏览器主版本字段长度上限（trim 后） */
-export const BROWSER_VERSION_MAX_LEN = 16 as const
+/** 浏览器版本整串字段长度上限（trim 后；如 Chrome 131） */
+export const BROWSER_VERSION_MAX_LEN = 32 as const
 
 const DEVTOK_PREFIX = 'devtok:' as const
 const USER_DEVS_PREFIX = 'user_devs:' as const
@@ -62,15 +62,15 @@ export type DeviceListItem = {
   createdAt: string
   /** 注册时的扩展 id；旧记录可空 */
   extensionId: string | null
-  /** 浏览器主版本；旧记录可空 */
+  /** 浏览器版本整串（如 Chrome 131）；旧记录可空 */
   browserVersion: string | null
 }
 
-/** trim 后非空且 ≤ 上限才返回；超长截断。 */
+/** trim 后 1..上限才返回；超长按未传（null），不截断。 */
 export function normalizeBrowserVersion(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim() ?? ''
-  if (!trimmed) return null
-  return trimmed.slice(0, BROWSER_VERSION_MAX_LEN)
+  if (trimmed.length < 1 || trimmed.length > BROWSER_VERSION_MAX_LEN) return null
+  return trimmed
 }
 
 /** 列表行：从 DeviceTokenRecord 投影（永不带 installId / token）。 */

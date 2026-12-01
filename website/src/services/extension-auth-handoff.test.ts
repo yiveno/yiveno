@@ -136,6 +136,56 @@ describe('AN5：probeExtensionAuthStatus 匿名豁免', () => {
     })
   })
 
+  it('有会话分支带回合法 deviceId；signed_out 不带；非法长度丢弃', async () => {
+    const deviceId = '33333333-3333-4333-8333-333333333333'
+    stubSendMessage({
+      ok: true,
+      signedIn: true,
+      userId: 'same',
+      isAnonymous: false,
+      deviceId
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'same')).resolves.toEqual({
+      kind: 'same_account',
+      userId: 'same',
+      deviceId
+    })
+
+    stubSendMessage({
+      ok: true,
+      signedIn: true,
+      userId: 'A',
+      isAnonymous: true,
+      deviceId: `  ${deviceId}  `
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
+      kind: 'anonymous_placeholder',
+      userId: 'A',
+      deviceId
+    })
+
+    stubSendMessage({
+      ok: true,
+      signedIn: true,
+      userId: 'A',
+      isAnonymous: false,
+      deviceId: 'x'.repeat(65)
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
+      kind: 'other_account',
+      userId: 'A'
+    })
+
+    stubSendMessage({
+      ok: true,
+      signedIn: false,
+      deviceId
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
+      kind: 'signed_out'
+    })
+  })
+
   it('解析合法 apiBaseUrl / installId；拒绝非法基址', async () => {
     stubSendMessage({
       ok: true,

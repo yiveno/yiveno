@@ -63,19 +63,22 @@ function extractMajorVersion(ua: string, token: string): string {
 }
 
 /**
- * 浏览器主版本：判断顺序与 {@link resolveBrowser} 一致。
- * Edge 取 Edg/（勿取同串 Chrome/）；Safari 取 Version/。
+ * 浏览器版本整串「{浏览器} {主版本}」（如 Chrome 131）。
+ * 先 {@link resolveBrowser}，再按已判定浏览器取版本 token；判不出 → 空串。
+ * Brave 取 Chrome/（Chromium 主版本，非 Brave/ 产品号）。
  */
 function resolveBrowserVersion(ua: string): string {
-  if (ua.includes('Edg/')) return extractMajorVersion(ua, 'Edg/')
-  if (ua.includes('Brave')) return extractMajorVersion(ua, 'Brave/')
-  if (ua.includes('Firefox/')) return extractMajorVersion(ua, 'Firefox/')
-  if (ua.includes('OPR/')) return extractMajorVersion(ua, 'OPR/')
-  if (ua.includes('Chrome/')) return extractMajorVersion(ua, 'Chrome/')
-  if (ua.includes('Safari/') && !ua.includes('Chrome/')) {
-    return extractMajorVersion(ua, 'Version/')
-  }
-  return ''
+  const browser = resolveBrowser(ua)
+  if (!browser) return ''
+  let major = ''
+  if (browser === 'Edge') major = extractMajorVersion(ua, 'Edg/')
+  else if (browser === 'Opera') major = extractMajorVersion(ua, 'OPR/')
+  else if (browser === 'Firefox') major = extractMajorVersion(ua, 'Firefox/')
+  else if (browser === 'Safari') major = extractMajorVersion(ua, 'Version/')
+  else if (browser === 'Chrome') major = extractMajorVersion(ua, 'Chrome/')
+  else if (browser === 'Brave') major = extractMajorVersion(ua, 'Chrome/')
+  if (!major) return ''
+  return `${browser} ${major}`
 }
 
 /**
