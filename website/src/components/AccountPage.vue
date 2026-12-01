@@ -78,8 +78,8 @@ const devices = ref<AccountDevice[]>([])
 const devicesLoading = ref(false)
 const devicesError = ref('')
 const deviceActionId = ref<string | null>(null)
-/** 两段式撤销：首次点击进入确认态，再次点击才执行（不用 window.confirm） */
-const pendingRevokeDeviceId = ref<string | null>(null)
+/** 撤销确认弹窗：点「撤销」打开；确认前不调 Worker */
+const pendingRevokeDevice = ref<AccountDevice | null>(null)
 const renamingDeviceId = ref<string | null>(null)
 const renameDraft = ref('')
 const renameError = ref('')
@@ -266,6 +266,10 @@ function onAccountDialogKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
   if (showSignOutConfirm.value) {
     closeSignOutConfirm()
+    return
+  }
+  if (pendingRevokeDevice.value) {
+    closeRevokeConfirm()
     return
   }
   if (showExtensionSwitchConfirm.value) {
@@ -581,14 +585,19 @@ async function saveRename(deviceId: string): Promise<void> {
   }
 }
 
-async function revokeDevice(device: AccountDevice): Promise<void> {
+function openRevokeConfirm(device: AccountDevice): void {
+  pendingRevokeDevice.value = device
+}
+
+function closeRevokeConfirm(): void {
+  pendingRevokeDevice.value = null
+}
+
+async function confirmRevokeDevice(): Promise<void> {
+  const device = pendingRevokeDevice.value
   const token = accessToken.value?.trim()
-  if (!token) return
-  if (pendingRevokeDeviceId.value !== device.deviceId) {
-    pendingRevokeDeviceId.value = device.deviceId
-    return
-  }
-  pendingRevokeDeviceId.value = null
+  if (!device || !token) return
+  pendingRevokeDevice.value = null
   deviceActionId.value = device.deviceId
   devicesError.value = ''
   try {
@@ -816,26 +825,14 @@ function formatDeviceTime(iso: string): string {
                 <button
                   type="button"
                   class="ui-btn"
-                  :class="{ 'ui-btn--primary': pendingRevokeDeviceId === device.deviceId }"
                   :disabled="deviceActionId === device.deviceId"
-                  :title="
-                    pendingRevokeDeviceId === device.deviceId
-                      ? t('account.devices_revoke_confirm')
-                      : undefined
-                  "
-                  :aria-label="
-                    pendingRevokeDeviceId === device.deviceId
-                      ? t('account.devices_revoke_confirm')
-                      : t('account.devices_revoke')
-                  "
-                  @click="revokeDevice(device)"
+                  :aria-label="t('account.devices_revoke')"
+                  @click="openRevokeConfirm(device)"
                 >
                   {{
                     deviceActionId === device.deviceId
                       ? t('account.devices_revoke_busy')
-                      : pendingRevokeDeviceId === device.deviceId
-                        ? t('account.devices_revoke_confirm')
-                        : t('account.devices_revoke')
+                      : t('account.devices_revoke')
                   }}
                 </button>
               </div>
@@ -865,6 +862,32 @@ function formatDeviceTime(iso: string): string {
         </button>
         <button type="button" class="ui-btn ui-btn--primary" @click="confirmSignOut">
           {{ t('account.sign_out') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 撤销设备确认：与退出弹窗共用 overlay/card；确认才调 Worker -->
+  <div
+    v-if="pendingRevokeDevice"
+    class="account__dialog-overlay"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="t('account.devices_revoke')"
+    @click.self="closeRevokeConfirm"
+  >
+    <div class="account__dialog-card">
+      <h2 class="account__dialog-title">{{ t('account.devices_revoke') }}</h2>
+      <p class="account__dialog-body">{{ t('account.devices_revoke_confirm') }}</p>
+      <p v-if="pendingRevokeDevice.name" class="account__dialog-body">
+        {{ pendingRevokeDevice.name }}
+      </p>
+      <div class="account__dialog-actions">
+        <button type="button" class="ui-btn ui-btn--ghost" @click="closeRevokeConfirm">
+          {{ t('account.cancel') }}
+        </button>
+        <button type="button" class="ui-btn ui-btn--primary" @click="confirmRevokeDevice">
+          {{ t('account.devices_revoke') }}
         </button>
       </div>
     </div>
