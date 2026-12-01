@@ -46,13 +46,19 @@ function readNullableString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
+function resolveRegisterApiBase(apiBaseUrl?: string): string {
+  const trimmed = apiBaseUrl?.trim()
+  return trimmed ? trimmed.replace(/\/$/, '') : API_BASE
+}
+
 /**
  * POST /api/auth/device-register · website_connect。
  * Bearer = 官网 access；成功返回 register data。
+ * 可选 `apiBaseUrl`：按扩展 probe 回传基址注册（防跨环境死令牌）。
  */
 export async function registerDeviceFromWebsite(
   websiteAccessToken: string,
-  options: { extensionId?: string } = {}
+  options: { extensionId?: string; installId?: string; apiBaseUrl?: string } = {}
 ): Promise<RegisterDeviceFromWebsiteResult> {
   const token = websiteAccessToken.trim()
   if (!token) {
@@ -61,7 +67,9 @@ export async function registerDeviceFromWebsite(
 
   try {
     const { deviceLabel, platform } = getDeviceLabelAndPlatform()
-    const res = await fetch(`${API_BASE}/api/auth/device-register`, {
+    const apiBase = resolveRegisterApiBase(options.apiBaseUrl)
+    const installId = options.installId?.trim()
+    const res = await fetch(`${apiBase}/api/auth/device-register`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${token}`,
@@ -70,6 +78,7 @@ export async function registerDeviceFromWebsite(
       body: JSON.stringify({
         mode: 'website_connect',
         ...(options.extensionId?.trim() ? { extensionId: options.extensionId.trim() } : {}),
+        ...(installId ? { installId } : {}),
         ...(deviceLabel ? { deviceLabel } : {}),
         ...(platform ? { platform } : {})
       })
@@ -137,13 +146,17 @@ export async function registerDeviceFromWebsite(
  * handoff 失败时尽力撤刚发的 device token（防幽灵设备行）。
  * 用 register 响应里的 deviceToken 调 device-revoke-self；失败不抛。
  */
-export async function rollbackIssuedDeviceToken(deviceToken: string | undefined): Promise<boolean> {
+export async function rollbackIssuedDeviceToken(
+  deviceToken: string | undefined,
+  apiBaseUrl?: string
+): Promise<boolean> {
   const trimmed = typeof deviceToken === 'string' ? deviceToken.trim() : ''
   if (!trimmed) {
     return false
   }
   try {
-    const res = await fetch(`${API_BASE}/api/auth/device-revoke-self`, {
+    const apiBase = resolveRegisterApiBase(apiBaseUrl)
+    const res = await fetch(`${apiBase}/api/auth/device-revoke-self`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${trimmed}`,

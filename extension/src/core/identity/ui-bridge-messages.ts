@@ -79,7 +79,8 @@ export const WebsiteConnectResultSchema = z.object({
       'failed', // register/handoff 失败
       'account_mismatch', // 扩展已是其它账号，拒绝覆盖
       'no_session', // 官网无会话
-      'busy' // 已有 Connect 在飞
+      'busy', // 已有 Connect 在飞
+      'device_token_rejected' // 扩展环境拒绝刚签令牌（基址错位等）
     ])
   })
 })

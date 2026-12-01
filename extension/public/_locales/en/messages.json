@@ -341,6 +341,9 @@
   "sidepanel_website_connect_failed_timeout": {
     "message": "Couldn't connect — the website didn't respond in time. Try again."
   },
+  "sidepanel_website_connect_failed_token_rejected": {
+    "message": "Couldn't connect: the extension rejected the sign-in token. This site and the extension may be using different servers."
+  },
   "sidepanel_website_connect_dismiss_aria": {
     "message": "Close website connect notice"
   },

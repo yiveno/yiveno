@@ -246,32 +246,77 @@ function isExtensionOkResponse(response: unknown): boolean {
   )
 }
 
-function sendToExtension(extensionId: string, message: unknown): Promise<boolean> {
-  return sendToExtensionRaw(extensionId, message).then(isExtensionOkResponse)
+/** 从 STATUS_PROBE 响应解析可信任的扩展 API 基址。 */
+function parseProbedApiBaseUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim().replace(/\/$/, '')
+  if (!trimmed || trimmed.length > 200) return undefined
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    return undefined
+  }
+  if (parsed.protocol === 'https:') {
+    return trimmed
+  }
+  if (
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+  ) {
+    return trimmed
+  }
+  return undefined
 }
 
-/** 先 probe 唤醒 SW，失败再短等重试一次（handoff 专用）。 */
-async function sendToExtensionWaking(extensionId: string, message: unknown): Promise<boolean> {
+/** 从 STATUS_PROBE 响应解析 installId（1..64）。 */
+function parseProbedInstallId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (trimmed.length < 1 || trimmed.length > 64) return undefined
+  return trimmed
+}
+
+type ProbeEnvFields = {
+  apiBaseUrl?: string
+  installId?: string
+}
+
+function readProbeEnvFields(response: object): ProbeEnvFields {
+  const apiBaseUrl = parseProbedApiBaseUrl((response as { apiBaseUrl?: unknown }).apiBaseUrl)
+  const installId = parseProbedInstallId((response as { installId?: unknown }).installId)
+  return {
+    ...(apiBaseUrl ? { apiBaseUrl } : {}),
+    ...(installId ? { installId } : {})
+  }
+}
+
+/** 先 probe 唤醒 SW，失败再短等重试一次；带回原始响应（handoff 专用）。 */
+async function sendToExtensionWakingRaw(
+  extensionId: string,
+  message: unknown
+): Promise<unknown | null> {
   await sendToExtensionRaw(extensionId, {
     type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE',
     payload: {}
   })
-  if (await sendToExtension(extensionId, message)) {
-    return true
+  const first = await sendToExtensionRaw(extensionId, message)
+  if (isExtensionOkResponse(first)) {
+    return first
   }
   console.warn('[ExtensionHandoff] 首次 handoff 未成功，400ms 后重试')
   await new Promise<void>(resolve => {
     window.setTimeout(resolve, 400)
   })
-  return sendToExtension(extensionId, message)
+  return sendToExtensionRaw(extensionId, message)
 }
 
 export type ExtensionAuthStatusProbeResult =
   | { kind: 'unreachable' }
-  | { kind: 'signed_out' }
-  | { kind: 'same_account'; userId: string }
-  | { kind: 'other_account'; userId: string }
-  | { kind: 'anonymous_placeholder'; userId: string }
+  | ({ kind: 'signed_out' } & ProbeEnvFields)
+  | ({ kind: 'same_account'; userId: string } & ProbeEnvFields)
+  | ({ kind: 'other_account'; userId: string } & ProbeEnvFields)
+  | ({ kind: 'anonymous_placeholder'; userId: string } & ProbeEnvFields)
 
 /**
  * 探测本机扩展登录态（Connect 前短路 / 冲突检测）。
@@ -296,6 +341,7 @@ export async function probeExtensionAuthStatus(
   ) {
     return { kind: 'unreachable' }
   }
+  const envFields = readProbeEnvFields(response)
   const signedIn = (response as { signedIn?: unknown }).signedIn === true
   const responseUserId =
     typeof (response as { userId?: unknown }).userId === 'string'
@@ -303,26 +349,30 @@ export async function probeExtensionAuthStatus(
       : ''
   const responseIsAnonymous = (response as { isAnonymous?: unknown }).isAnonymous === true
   if (!signedIn || !responseUserId) {
-    return { kind: 'signed_out' }
+    return { kind: 'signed_out', ...envFields }
   }
   if (responseUserId === expected) {
-    return { kind: 'same_account', userId: responseUserId }
+    return { kind: 'same_account', userId: responseUserId, ...envFields }
   }
   // AN5：扩展是匿名占位（非真实账号），允许官网真实账号 Connect 覆盖
   if (responseIsAnonymous) {
-    return { kind: 'anonymous_placeholder', userId: responseUserId }
+    return { kind: 'anonymous_placeholder', userId: responseUserId, ...envFields }
   }
-  return { kind: 'other_account', userId: responseUserId }
+  return { kind: 'other_account', userId: responseUserId, ...envFields }
 }
+
+export type HandoffDeviceToExtensionResult = { ok: true } | { ok: false; error?: string }
 
 /**
  * 将 device-register 结果回传扩展（外部消息通道）。
- * @returns true 表示扩展确认 ok
+ * 扩展 ok:true → 成功；对象且 error 为字符串 → 带回该 error。
  */
-export function handoffDeviceToExtension(payload: ExtensionDeviceHandoffPayload): Promise<boolean> {
+export async function handoffDeviceToExtension(
+  payload: ExtensionDeviceHandoffPayload
+): Promise<HandoffDeviceToExtensionResult> {
   const extensionId = resolveExtensionHandoffTargetId()
   if (!extensionId) {
-    return Promise.resolve(false)
+    return { ok: false, error: 'missing_extension_id' }
   }
 
   const message = {
@@ -341,13 +391,21 @@ export function handoffDeviceToExtension(payload: ExtensionDeviceHandoffPayload)
     }
   }
 
-  return sendToExtensionWaking(extensionId, message).then(ok => {
-    if (ok) {
-      rememberConnectedExtensionId(extensionId)
-      clearExtensionConnectParams()
-    }
-    return ok
-  })
+  const response = await sendToExtensionWakingRaw(extensionId, message)
+  if (isExtensionOkResponse(response)) {
+    rememberConnectedExtensionId(extensionId)
+    clearExtensionConnectParams()
+    return { ok: true }
+  }
+  if (
+    typeof response === 'object' &&
+    response !== null &&
+    typeof (response as { error?: unknown }).error === 'string' &&
+    (response as { error: string }).error.trim()
+  ) {
+    return { ok: false, error: (response as { error: string }).error.trim() }
+  }
+  return { ok: false, error: 'handoff_failed' }
 }
 
 function deviceHandoffPayloadFromRegister(
@@ -415,7 +473,16 @@ export async function registerAndHandoffDeviceToExtension(input: {
     })
   }
 
-  const registered = await registerDeviceFromWebsite(input.websiteAccessToken, { extensionId })
+  const registerApiBase =
+    probed.kind !== 'unreachable' && probed.apiBaseUrl ? probed.apiBaseUrl : undefined
+  const registerInstallId =
+    probed.kind !== 'unreachable' && probed.installId ? probed.installId : undefined
+
+  const registered = await registerDeviceFromWebsite(input.websiteAccessToken, {
+    extensionId,
+    ...(registerInstallId ? { installId: registerInstallId } : {}),
+    ...(registerApiBase ? { apiBaseUrl: registerApiBase } : {})
+  })
   if (registered.status === 'unauthorized') {
     console.warn('[ExtensionHandoff] device-register 401', registered.error)
     return { status: 'failed', error: registered.error }
@@ -427,7 +494,7 @@ export async function registerAndHandoffDeviceToExtension(input: {
 
   if (registered.data.userId !== input.userId) {
     console.warn('[ExtensionHandoff] register userId 与官网不一致，回滚')
-    await rollbackIssuedDeviceToken(registered.data.deviceToken)
+    await rollbackIssuedDeviceToken(registered.data.deviceToken, registerApiBase)
     return { status: 'failed', error: 'user_id_mismatch' }
   }
 
@@ -437,9 +504,14 @@ export async function registerAndHandoffDeviceToExtension(input: {
     ...(input.displayName ? { displayName: input.displayName } : {})
   })
   const handed = await handoffDeviceToExtension(payload)
-  if (!handed) {
-    console.warn('[ExtensionHandoff] device handoff 失败，回滚刚发的 device token')
-    await rollbackIssuedDeviceToken(registered.data.deviceToken)
+  if (!handed.ok) {
+    console.warn('[ExtensionHandoff] device handoff 失败，回滚刚发的 device token', {
+      error: handed.error
+    })
+    await rollbackIssuedDeviceToken(registered.data.deviceToken, registerApiBase)
+    if (handed.error === 'device_token_rejected') {
+      return { status: 'failed', error: 'device_token_rejected' }
+    }
     return { status: 'failed', error: 'handoff_failed' }
   }
   return { status: 'ok' }

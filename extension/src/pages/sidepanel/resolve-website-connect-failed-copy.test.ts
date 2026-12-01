@@ -20,6 +20,12 @@ describe('resolveWebsiteConnectFailedMessageKey', () => {
     expect(resolveWebsiteConnectFailedMessageKey({})).toBe('sidepanel_website_connect_failed')
   })
 
+  it('device_token_rejected → 专属 token rejected key', () => {
+    expect(resolveWebsiteConnectFailedMessageKey({ error: 'device_token_rejected' })).toBe(
+      'sidepanel_website_connect_failed_token_rejected'
+    )
+  })
+
   it('cancelled → null（不产生错误文案）', () => {
     expect(resolveWebsiteConnectFailedMessageKey({ cancelled: true })).toBeNull()
     expect(resolveWebsiteConnectFailedMessageKey({ cancelled: true, error: 'timeout' })).toBeNull()

@@ -18,7 +18,8 @@ export type DeviceRevalidateResult =
   | { status: 'invalid'; reason: string }
   | { status: 'uncertain'; reason: string }
 
-function getApiBaseUrl(): string {
+/** 扩展实际调用的 Worker 基址（Connect probe 回传官网，避免跨环境签令牌）。 */
+export function getExtensionApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
   return fromEnv ? fromEnv.replace(/\/$/, '') : 'http://localhost:8787'
 }
@@ -28,12 +29,13 @@ let deviceRevalidateInflight: {
   promise: Promise<DeviceRevalidateResult>
 } | null = null
 
-async function probeDeviceSessionAlive(deviceToken: string): Promise<{
+/** 轻量探测 device token 是否仍被当前 API 基址接受（401 → invalid）。 */
+export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   kind: 'alive' | 'invalid' | 'uncertain'
   reason: string
 }> {
   try {
-    const url = `${getApiBaseUrl()}/api/account/subscription`
+    const url = `${getExtensionApiBaseUrl()}/api/account/subscription`
     const response = await fetch(url, {
       method: 'GET',
       headers: {

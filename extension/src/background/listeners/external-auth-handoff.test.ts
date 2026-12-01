@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const ensureBackgroundBootstrappedMock = vi.hoisted(() => vi.fn(async () => undefined))
+const probeDeviceSessionAliveMock = vi.hoisted(() =>
+  vi.fn(async (): Promise<{ kind: 'alive' | 'invalid' | 'uncertain'; reason: string }> => ({
+    kind: 'alive',
+    reason: 'ok'
+  }))
+)
+const getExtensionApiBaseUrlMock = vi.hoisted(() => vi.fn(() => 'http://localhost:8787'))
 
 vi.mock('@/background/bootstrap-ready', () => ({
   ensureBackgroundBootstrapped: ensureBackgroundBootstrappedMock
@@ -10,9 +17,16 @@ vi.mock('@/application/memory/ensure-memory-embedding-maintenance', () => ({
   scheduleSilentMemoryEmbeddingMaintenance: vi.fn()
 }))
 
+vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
+  getExtensionApiBaseUrl: getExtensionApiBaseUrlMock,
+  probeDeviceSessionAlive: probeDeviceSessionAliveMock,
+  revalidateDeviceSession: vi.fn()
+}))
+
 import {
   applyExternalAuthDeviceHandoff,
   applyExternalAuthHandoff,
+  applyExtensionAuthStatusProbe,
   isExternalAuthHandoffListenerRegistered,
   registerExternalAuthHandoffListener,
   resetExternalAuthHandoffListenerForTests
@@ -90,6 +104,10 @@ describe('external auth handoff（device）', () => {
     resetExternalAuthHandoffListenerForTests()
     ensureBackgroundBootstrappedMock.mockClear()
     vi.mocked(scheduleSilentMemoryEmbeddingMaintenance).mockClear()
+    probeDeviceSessionAliveMock.mockReset()
+    probeDeviceSessionAliveMock.mockResolvedValue({ kind: 'alive', reason: 'ok' })
+    getExtensionApiBaseUrlMock.mockReset()
+    getExtensionApiBaseUrlMock.mockReturnValue('http://localhost:8787')
     vi.stubGlobal('chrome', createChromeStorageMock())
   })
 
@@ -322,15 +340,28 @@ describe('external auth handoff（device）', () => {
     })
   })
 
-  it('扩展登录态探测：未登录 → signedIn false', async () => {
-    const result = await applyExternalAuthHandoff({
+  it('扩展登录态探测：未登录 → signedIn false，带回 apiBaseUrl + installId', async () => {
+    const result = await applyExtensionAuthStatusProbe({
       type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE',
       payload: { expectedUserId: USER_A }
     })
-    expect(result).toEqual({ ok: true, signedIn: false })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(false)
+    expect(result.apiBaseUrl).toBe('http://localhost:8787')
+    expect(typeof result.installId).toBe('string')
+    expect(result.installId?.length).toBeGreaterThan(0)
+
+    const again = await applyExtensionAuthStatusProbe({
+      type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE',
+      payload: { expectedUserId: USER_A }
+    })
+    expect(again.ok).toBe(true)
+    if (!again.ok) return
+    expect(again.installId).toBe(result.installId)
   })
 
-  it('扩展登录态探测：已有 device session → 回传 userId', async () => {
+  it('扩展登录态探测：已有 device session → 回传 userId + deviceId + apiBaseUrl + installId', async () => {
     vi.stubGlobal(
       'chrome',
       createChromeStorageMock({
@@ -345,17 +376,22 @@ describe('external auth handoff（device）', () => {
         }
       })
     )
-    const result = await applyExternalAuthHandoff({
+    const result = await applyExtensionAuthStatusProbe({
       type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE'
     })
-    expect(result).toEqual({
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result).toMatchObject({
       ok: true,
       signedIn: true,
       userId: USER_A,
       isAnonymous: false,
       email: 'u@example.com',
-      displayName: 'User'
+      displayName: 'User',
+      apiBaseUrl: 'http://localhost:8787',
+      deviceId: DEVICE_A
     })
+    expect(typeof result.installId).toBe('string')
   })
 
   it('AN5：STATUS_PROBE 匿名会话 → isAnonymous true；真实会话 → false', async () => {
@@ -371,14 +407,18 @@ describe('external auth handoff（device）', () => {
         }
       })
     )
-    const anonProbe = await applyExternalAuthHandoff({
+    const anonProbe = await applyExtensionAuthStatusProbe({
       type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE'
     })
-    expect(anonProbe).toEqual({
+    expect(anonProbe.ok).toBe(true)
+    if (!anonProbe.ok) return
+    expect(anonProbe).toMatchObject({
       ok: true,
       signedIn: true,
       userId: USER_A,
-      isAnonymous: true
+      isAnonymous: true,
+      apiBaseUrl: 'http://localhost:8787',
+      deviceId: DEVICE_A
     })
 
     vi.stubGlobal(
@@ -393,15 +433,63 @@ describe('external auth handoff（device）', () => {
         }
       })
     )
-    const realProbe = await applyExternalAuthHandoff({
+    const realProbe = await applyExtensionAuthStatusProbe({
       type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE'
     })
-    expect(realProbe).toEqual({
+    expect(realProbe.ok).toBe(true)
+    if (!realProbe.ok) return
+    expect(realProbe).toMatchObject({
       ok: true,
       signedIn: true,
       userId: USER_B,
-      isAnonymous: false
+      isAnonymous: false,
+      apiBaseUrl: 'http://localhost:8787',
+      deviceId: DEVICE_A
     })
+  })
+
+  it('probeDeviceSessionAlive invalid → device_token_rejected 且不写 session', async () => {
+    const chromeMock = createChromeStorageMock({
+      [DEVICE_SESSION_STORAGE_KEY]: {
+        deviceToken: 'ydt_' + 'b'.repeat(64),
+        deviceId: DEVICE_B,
+        userId: USER_A,
+        isAnonymous: true,
+        createdAt: '2026-01-01T00:00:00.000Z'
+      }
+    })
+    vi.stubGlobal('chrome', chromeMock)
+    probeDeviceSessionAliveMock.mockResolvedValue({
+      kind: 'invalid',
+      reason: 'device_token_unauthorized'
+    })
+
+    const result = await applyExternalAuthDeviceHandoff(devicePayload())
+    expect(result).toEqual({ ok: false, error: 'device_token_rejected' })
+    expect(chromeMock.store[DEVICE_SESSION_STORAGE_KEY]).toEqual({
+      deviceToken: 'ydt_' + 'b'.repeat(64),
+      deviceId: DEVICE_B,
+      userId: USER_A,
+      isAnonymous: true,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    })
+    expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
+  })
+
+  it('probeDeviceSessionAlive uncertain → 仍落盘 ok', async () => {
+    probeDeviceSessionAliveMock.mockResolvedValue({
+      kind: 'uncertain',
+      reason: 'http_503'
+    })
+    const result = await applyExternalAuthDeviceHandoff(devicePayload())
+    expect(result).toEqual({ ok: true })
+    const setCalls = vi.mocked(chrome.storage.local.set).mock.calls
+    expect(
+      setCalls.some(call => {
+        const items = call[0] as StorageMap
+        return DEVICE_SESSION_STORAGE_KEY in items
+      })
+    ).toBe(true)
   })
 
   it('官网会话请求：扩展未登录 → 失败', async () => {

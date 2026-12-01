@@ -15,5 +15,8 @@ export function resolveWebsiteConnectFailedMessageKey(input: {
   if (input.error === 'timeout') {
     return 'sidepanel_website_connect_failed_timeout'
   }
+  if (input.error === 'device_token_rejected') {
+    return 'sidepanel_website_connect_failed_token_rejected'
+  }
   return 'sidepanel_website_connect_failed'
 }

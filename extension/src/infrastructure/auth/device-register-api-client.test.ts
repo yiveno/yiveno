@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/infrastructure/auth/device-label', () => ({
   getDeviceLabelAndPlatform: vi.fn(() => ({
@@ -7,17 +7,34 @@ vi.mock('@/infrastructure/auth/device-label', () => ({
   }))
 }))
 
+vi.mock('@/infrastructure/auth/extension-install-id', () => ({
+  getOrCreateExtensionInstallId: vi.fn(async () => '11111111-1111-4111-8111-111111111111')
+}))
+
 import { registerDeviceViaSessionExchange } from './device-register-api-client'
 
 const originalFetch = globalThis.fetch
 
+beforeEach(() => {
+  vi.stubGlobal('chrome', {
+    storage: {
+      local: {
+        get: vi.fn(async () => ({})),
+        set: vi.fn(async () => undefined),
+        remove: vi.fn(async () => undefined)
+      }
+    }
+  })
+})
+
 afterEach(() => {
   globalThis.fetch = originalFetch
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('registerDeviceViaSessionExchange', () => {
-  it('POST body 含 mode + deviceLabel + platform', async () => {
+  it('POST body 含 mode + installId + deviceLabel + platform', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -51,6 +68,7 @@ describe('registerDeviceViaSessionExchange', () => {
     const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))
     expect(body).toEqual({
       mode: 'session_exchange',
+      installId: '11111111-1111-4111-8111-111111111111',
       deviceLabel: 'Chrome on macOS',
       platform: 'macOS'
     })

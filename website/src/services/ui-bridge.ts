@@ -27,7 +27,7 @@ export type RequestExtensionConnectPayload = {
 }
 
 export type WebsiteConnectResultStatus =
-  'ok' | 'failed' | 'account_mismatch' | 'no_session' | 'busy'
+  'ok' | 'failed' | 'account_mismatch' | 'no_session' | 'busy' | 'device_token_rejected'
 
 type ChromePort = {
   name: string

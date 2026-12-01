@@ -469,7 +469,12 @@ onMounted(async () => {
   // Connect 回退路径：账户页原地 device-register（不进登录壳）；与 UI 桥零导航共用 runExtensionConnect
   if (wantConnect && extensionId) {
     void runExtensionConnectFromWebsite(extensionId, { announceViaBridge: true }).then(status => {
-      if (status === 'ok' || status === 'account_mismatch' || status === 'failed') {
+      if (
+        status === 'ok' ||
+        status === 'account_mismatch' ||
+        status === 'failed' ||
+        status === 'device_token_rejected'
+      ) {
         const clean = new URL(window.location.href)
         clean.searchParams.delete('connect_extension')
         clean.searchParams.delete('extension_id')

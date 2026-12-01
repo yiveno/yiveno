@@ -77,6 +77,8 @@ export async function issueForAuthenticatedUser(
     extensionId?: string | null
     deviceLabel?: string | null
     platform?: string | null
+    /** 扩展安装 id（同安装替换；非法/缺失不挡签发） */
+    installId?: string | null
   }
 ): Promise<DeviceRegisterResult> {
   const metaEnsured = await ensureUserMeta(env, input.userId, input.isAnonymous, input.email)
@@ -90,7 +92,8 @@ export async function issueForAuthenticatedUser(
     email: metaEnsured.meta.email ?? input.email,
     ...(input.deviceLabel ? { deviceLabel: input.deviceLabel } : {}),
     ...(input.platform ? { platform: input.platform } : {}),
-    ...(input.extensionId ? { extensionId: input.extensionId } : {})
+    ...(input.extensionId ? { extensionId: input.extensionId } : {}),
+    ...(input.installId ? { installId: input.installId } : {})
   })
   if (!issued.ok) {
     if (issued.error === 'device_limit_reached') {
@@ -179,6 +182,7 @@ export type DeviceRegisterBody = {
   extensionId?: unknown
   deviceLabel?: unknown
   platform?: unknown
+  installId?: unknown
 }
 
 /**
@@ -202,6 +206,9 @@ export async function handleDeviceRegister(
     typeof body.deviceLabel === 'string' && body.deviceLabel.trim() ? body.deviceLabel.trim() : null
   const platform =
     typeof body.platform === 'string' && body.platform.trim() ? body.platform.trim() : null
+  // installId：1..64 才取用；非法不拒绝请求（等同未传）
+  const installIdRaw = typeof body.installId === 'string' ? body.installId.trim() : ''
+  const installId = installIdRaw.length >= 1 && installIdRaw.length <= 64 ? installIdRaw : null
 
   // website_connect | session_exchange：须 Supabase Bearer；不撤销旧会话
   const auth = await requireSupabaseUser(
@@ -217,7 +224,8 @@ export async function handleDeviceRegister(
     mode,
     userId: auth.userId,
     isAnonymous: auth.isAnonymous,
-    hasExtensionId: Boolean(extensionId)
+    hasExtensionId: Boolean(extensionId),
+    hasInstallId: Boolean(installId)
   })
 
   return issueForAuthenticatedUser(env, {
@@ -226,6 +234,7 @@ export async function handleDeviceRegister(
     isAnonymous: auth.isAnonymous,
     extensionId,
     deviceLabel,
-    platform
+    platform,
+    installId
   })
 }

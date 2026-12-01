@@ -250,6 +250,14 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
           })
           return
         }
+        if (status === 'device_token_rejected') {
+          finish({
+            ok: false,
+            errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
+            error: 'device_token_rejected'
+          })
+          return
+        }
         finish({
           ok: false,
           errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',

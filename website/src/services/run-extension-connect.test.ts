@@ -72,4 +72,19 @@ describe('runExtensionConnectFromWebsite', () => {
     expect(clearPendingMock).toHaveBeenCalled()
     expect(publishResultMock).toHaveBeenCalledWith('account_mismatch')
   })
+
+  it('device_token_rejected → 透传专属状态', async () => {
+    getSessionMock.mockResolvedValue({
+      access_token: 'at',
+      user: { id: '11111111-1111-4111-8111-111111111111' }
+    })
+    mintAndHandoffMock.mockResolvedValue({
+      status: 'failed',
+      error: 'device_token_rejected'
+    })
+    const status = await runExtensionConnectFromWebsite('ext-id-1')
+    expect(status).toBe('device_token_rejected')
+    expect(clearPendingMock).toHaveBeenCalled()
+    expect(publishResultMock).toHaveBeenCalledWith('device_token_rejected')
+  })
 })

@@ -5,6 +5,7 @@
 
 import { maskDeviceTokenForLog, type DeviceSession } from '@/core/identity/device-session'
 import { getDeviceLabelAndPlatform } from '@/infrastructure/auth/device-label'
+import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -37,6 +38,7 @@ export async function registerDeviceViaSessionExchange(
   const startedAt = flowStart('Auth', 'device-register session_exchange')
   try {
     const { deviceLabel, platform } = getDeviceLabelAndPlatform()
+    const installId = await getOrCreateExtensionInstallId()
     const url = `${getApiBaseUrl()}/api/auth/device-register`
     const response = await fetch(url, {
       method: 'POST',
@@ -46,6 +48,7 @@ export async function registerDeviceViaSessionExchange(
       },
       body: JSON.stringify({
         mode: 'session_exchange',
+        installId,
         ...(deviceLabel ? { deviceLabel } : {}),
         ...(platform ? { platform } : {})
       })

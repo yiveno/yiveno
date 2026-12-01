@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   consumeFromExtensionSignInArrival,
   probeExtensionAuthStatus,
+  registerAndHandoffDeviceToExtension,
   rememberFromExtensionSignInArrival
 } from './extension-auth-handoff'
+import * as registerDevice from './register-device-from-website'
 
 /** Map stub：website vitest 默认 node 无 sessionStorage */
 function createStubStorage(): Storage {
@@ -132,5 +134,134 @@ describe('AN5：probeExtensionAuthStatus 匿名豁免', () => {
       kind: 'same_account',
       userId: 'same'
     })
+  })
+
+  it('解析合法 apiBaseUrl / installId；拒绝非法基址', async () => {
+    stubSendMessage({
+      ok: true,
+      signedIn: false,
+      apiBaseUrl: 'http://localhost:8787/',
+      installId: '11111111-1111-4111-8111-111111111111'
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
+      kind: 'signed_out',
+      apiBaseUrl: 'http://localhost:8787',
+      installId: '11111111-1111-4111-8111-111111111111'
+    })
+
+    stubSendMessage({
+      ok: true,
+      signedIn: false,
+      apiBaseUrl: 'http://evil.example/api',
+      installId: ''
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
+      kind: 'signed_out'
+    })
+
+    stubSendMessage({
+      ok: true,
+      signedIn: false,
+      apiBaseUrl: 'not a url',
+      installId: 'x'.repeat(65)
+    })
+    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
+      kind: 'signed_out'
+    })
+  })
+})
+
+describe('registerAndHandoffDeviceToExtension：按扩展基址注册 + token 拒绝', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function stubChromeResponses(responses: unknown[]): void {
+    let call = 0
+    const session = createStubStorage()
+    const local = createStubStorage()
+    session.setItem('yiveno_connect_extension', '1')
+    session.setItem('yiveno_connect_extension_id', 'ext-id')
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('localStorage', local)
+    vi.stubGlobal('chrome', {
+      runtime: {
+        sendMessage: (
+          _extensionId: string,
+          _message: unknown,
+          responseCallback?: (response: unknown) => void
+        ) => {
+          const next = responses[Math.min(call, responses.length - 1)]
+          call += 1
+          responseCallback?.(next)
+        }
+      }
+    })
+    vi.stubGlobal('window', {
+      // 仅立刻跑 handoff 400ms 重试；勿触发 sendMessage 的 8s 超时回调
+      setTimeout: (fn: () => void, ms?: number) => {
+        if (ms === 400) {
+          fn()
+        }
+        return 1 as unknown as ReturnType<typeof setTimeout>
+      },
+      clearTimeout: () => undefined
+    })
+  }
+
+  it('用 probed 基址发 register 且 body 带 installId；handoff device_token_rejected 时回滚', async () => {
+    const probeResponse = {
+      ok: true,
+      signedIn: true,
+      userId: 'anon',
+      isAnonymous: true,
+      apiBaseUrl: 'http://127.0.0.1:8787',
+      installId: '11111111-1111-4111-8111-111111111111'
+    }
+    stubChromeResponses([
+      probeResponse,
+      // wake probe
+      probeResponse,
+      // handoff
+      { ok: false, error: 'device_token_rejected' }
+    ])
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            deviceToken: 'ydt_' + 'a'.repeat(64),
+            deviceId: '33333333-3333-4333-8333-333333333333',
+            userId: '22222222-2222-4222-8222-222222222222',
+            email: null,
+            displayName: null,
+            avatarUrl: null,
+            isAnonymous: false,
+            uninstallRevokeToken: null
+          }
+        }),
+        { status: 200 }
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const rollbackSpy = vi
+      .spyOn(registerDevice, 'rollbackIssuedDeviceToken')
+      .mockResolvedValue(true)
+
+    const result = await registerAndHandoffDeviceToExtension({
+      websiteAccessToken: 'website-at',
+      userId: '22222222-2222-4222-8222-222222222222'
+    })
+
+    expect(result).toEqual({ status: 'failed', error: 'device_token_rejected' })
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:8787/api/auth/device-register',
+      expect.objectContaining({ method: 'POST' })
+    )
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))
+    expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
+    expect(rollbackSpy).toHaveBeenCalledWith('ydt_' + 'a'.repeat(64), 'http://127.0.0.1:8787')
   })
 })

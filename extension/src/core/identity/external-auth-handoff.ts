@@ -74,6 +74,12 @@ export type ExternalAuthHandoffResponse =
       /** STATUS_PROBE / WEBSITE_SESSION_REQUEST：展示用 */
       email?: string
       displayName?: string
+      /** STATUS_PROBE：扩展实际 API 基址（官网按此注册 device；禁止回传 token） */
+      apiBaseUrl?: string
+      /** STATUS_PROBE：本机安装 id（同安装幂等） */
+      installId?: string
+      /** STATUS_PROBE：当前 deviceId（有 device session 时） */
+      deviceId?: string
       /** 仅 WEBSITE_SESSION_REQUEST 成功时 */
       accessToken?: string
       refreshToken?: string

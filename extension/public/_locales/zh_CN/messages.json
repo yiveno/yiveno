@@ -341,6 +341,9 @@
   "sidepanel_website_connect_failed_timeout": {
     "message": "连接失败——网站没有及时响应。请再试一次。"
   },
+  "sidepanel_website_connect_failed_token_rejected": {
+    "message": "连接失败：扩展拒绝了登录令牌，本站与扩展可能不在同一服务器环境。"
+  },
   "sidepanel_website_connect_dismiss_aria": {
     "message": "关闭网站连接提示"
   },

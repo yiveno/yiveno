@@ -28,6 +28,8 @@ export type DeviceTokenRecord = {
   deviceLabel: string
   platform: string
   extensionId?: string
+  /** 扩展安装 id（同安装重复 Connect 替换而非新增） */
+  installId?: string
   /** 签发时是否匿名（审计冗余；权威以 user_meta 为准） */
   isAnonymousAtIssue: boolean
   revokedAt?: string
@@ -328,6 +330,7 @@ export async function listDevicesForUser(
 
 /**
  * 签发一条 device token：写 devtok + 追加 user_devs（不挤掉其它设备）。
+ * 同 `installId` 已有存活设备 → 替换旧 token（不占新槽、不触发 cap）。
  * 已达 {@link DEVICE_CAP_PER_USER}（按存活设备计）→ `device_limit_reached`。
  */
 export async function issueDeviceToken(
@@ -339,6 +342,7 @@ export async function issueDeviceToken(
     deviceLabel?: string
     platform?: string
     extensionId?: string | null
+    installId?: string | null
   }
 ): Promise<
   | {
@@ -356,6 +360,109 @@ export async function issueDeviceToken(
   // 先列存活设备再判 cap（顺带清漂移索引）
   const listed = await listDevicesForUser(env, input.userId)
   if (!listed.ok) return listed
+
+  const installId = input.installId?.trim() || null
+  const now = new Date().toISOString()
+  const deviceLabel = input.deviceLabel?.trim() || 'Unknown device'
+  const platform = input.platform?.trim() || 'unknown'
+  const email = input.email?.trim() || null
+
+  // 同安装幂等：找到已有 installId 则替换 token，不新增设备槽
+  if (installId) {
+    const index = await getUserDevicesIndex(env, input.userId)
+    for (const entry of index.devices) {
+      const existingToken = entry.deviceToken?.trim()
+      if (!existingToken) continue
+      let existingRecord: DeviceTokenRecord | null
+      try {
+        existingRecord = await getDeviceTokenRecord(env, existingToken)
+      } catch (err) {
+        if (isDeviceTokenKvUnavailableError(err)) {
+          return { ok: false, error: 'kv_unavailable' }
+        }
+        throw err
+      }
+      if (
+        !existingRecord ||
+        existingRecord.revokedAt ||
+        existingRecord.userId !== input.userId ||
+        existingRecord.installId !== installId
+      ) {
+        continue
+      }
+
+      const deviceToken = createDeviceToken()
+      const record: DeviceTokenRecord = {
+        deviceId: existingRecord.deviceId,
+        userId: input.userId,
+        createdAt: existingRecord.createdAt,
+        lastSeenAt: now,
+        deviceLabel,
+        platform,
+        isAnonymousAtIssue: input.isAnonymous,
+        installId,
+        ...(input.extensionId?.trim()
+          ? { extensionId: input.extensionId.trim() }
+          : existingRecord.extensionId
+            ? { extensionId: existingRecord.extensionId }
+            : {})
+      }
+      const putTok = await putDeviceTokenRecord(env, deviceToken, record)
+      if (!putTok.ok) return putTok
+
+      await deleteDeviceTokenRecord(env, existingToken)
+      const nextIndex = await getUserDevicesIndex(env, input.userId)
+      const entryIdx = nextIndex.devices.findIndex(d => d.deviceId === existingRecord.deviceId)
+      if (entryIdx >= 0) {
+        nextIndex.devices[entryIdx] = {
+          ...nextIndex.devices[entryIdx]!,
+          deviceLabel,
+          platform,
+          lastSeenAt: now,
+          tokenKeySuffix: deviceToken.slice(-8),
+          deviceToken
+        }
+      } else {
+        nextIndex.devices.push({
+          deviceId: existingRecord.deviceId,
+          deviceLabel,
+          platform,
+          createdAt: existingRecord.createdAt,
+          lastSeenAt: now,
+          tokenKeySuffix: deviceToken.slice(-8),
+          deviceToken
+        })
+      }
+      const putIdx = await putUserDevicesIndex(env, input.userId, nextIndex)
+      if (!putIdx.ok) {
+        await deleteDeviceTokenRecord(env, deviceToken)
+        return putIdx
+      }
+
+      const existingMeta = await getUserMeta(env, input.userId)
+      const isAnonymous = existingMeta?.isAnonymous ?? input.isAnonymous
+      const metaEmail = email ?? existingMeta?.email ?? null
+      const metaPut = await putUserMeta(env, input.userId, {
+        isAnonymous,
+        ...(metaEmail ? { email: metaEmail } : {}),
+        updatedAt: now
+      })
+      if (!metaPut.ok) {
+        await deleteDeviceTokenRecord(env, deviceToken)
+        return metaPut
+      }
+
+      return {
+        ok: true,
+        deviceToken,
+        deviceId: existingRecord.deviceId,
+        userId: input.userId,
+        isAnonymous,
+        email: metaEmail
+      }
+    }
+  }
+
   if (listed.devices.length >= DEVICE_CAP_PER_USER) {
     warn('[DeviceAuth] 设备数已达上限，拒绝签发', {
       userId: input.userId,
@@ -367,10 +474,6 @@ export async function issueDeviceToken(
 
   const deviceToken = createDeviceToken()
   const deviceId = crypto.randomUUID()
-  const now = new Date().toISOString()
-  const deviceLabel = input.deviceLabel?.trim() || 'Unknown device'
-  const platform = input.platform?.trim() || 'unknown'
-  const email = input.email?.trim() || null
 
   const record: DeviceTokenRecord = {
     deviceId,
@@ -380,7 +483,8 @@ export async function issueDeviceToken(
     deviceLabel,
     platform,
     isAnonymousAtIssue: input.isAnonymous,
-    ...(input.extensionId?.trim() ? { extensionId: input.extensionId.trim() } : {})
+    ...(input.extensionId?.trim() ? { extensionId: input.extensionId.trim() } : {}),
+    ...(installId ? { installId } : {})
   }
 
   const putTok = await putDeviceTokenRecord(env, deviceToken, record)

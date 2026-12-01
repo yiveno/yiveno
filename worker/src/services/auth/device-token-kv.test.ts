@@ -205,4 +205,117 @@ describe('device token 生成与 KV', () => {
     if (over.ok) return
     expect(over.error).toBe('device_limit_reached')
   })
+
+  test('同 installId 连签两次 → 仍 1 台、deviceId 不变、旧 token 失效', async () => {
+    const env = createEnv()
+    const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const installId = '11111111-1111-4111-8111-111111111111'
+    const first = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      deviceLabel: 'Chrome A'
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+
+    const second = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      deviceLabel: 'Chrome B'
+    })
+    expect(second.ok).toBe(true)
+    if (!second.ok) return
+
+    expect(second.deviceId).toBe(first.deviceId)
+    expect(second.deviceToken).not.toBe(first.deviceToken)
+    expect(await getDeviceTokenRecord(env, first.deviceToken)).toBeNull()
+    expect(await getDeviceTokenRecord(env, second.deviceToken)).not.toBeNull()
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    expect(listed.devices).toHaveLength(1)
+    expect(listed.devices[0]?.deviceId).toBe(first.deviceId)
+    expect(listed.devices[0]?.name).toBe('Chrome B')
+  })
+
+  test('不同 installId → 2 台；无 installId 行为不变（每次新增）', async () => {
+    const env = createEnv()
+    const userId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const a = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    })
+    const b = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    })
+    expect(a.ok && b.ok).toBe(true)
+    if (!a.ok || !b.ok) return
+    expect(a.deviceId).not.toBe(b.deviceId)
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    expect(listed.devices).toHaveLength(2)
+
+    const noId1 = await issueDeviceToken(env, { userId, isAnonymous: false })
+    const noId2 = await issueDeviceToken(env, { userId, isAnonymous: false })
+    expect(noId1.ok && noId2.ok).toBe(true)
+    if (!noId1.ok || !noId2.ok) return
+    expect(noId1.deviceId).not.toBe(noId2.deviceId)
+    const listed2 = await listDevicesForUser(env, userId)
+    expect(listed2.ok).toBe(true)
+    if (!listed2.ok) return
+    expect(listed2.devices).toHaveLength(4)
+  })
+
+  test('已达 cap 时同 installId 替换仍成功', async () => {
+    const env = createEnv()
+    const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const installId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const first = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      deviceLabel: 'Keep'
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+
+    for (let i = 0; i < DEVICE_CAP_PER_USER - 1; i++) {
+      const issued = await issueDeviceToken(env, {
+        userId,
+        isAnonymous: false,
+        deviceLabel: `Fill${i}`
+      })
+      expect(issued.ok).toBe(true)
+    }
+
+    const listedFull = await listDevicesForUser(env, userId)
+    expect(listedFull.ok).toBe(true)
+    if (!listedFull.ok) return
+    expect(listedFull.devices).toHaveLength(DEVICE_CAP_PER_USER)
+
+    const replaced = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      deviceLabel: 'Replaced'
+    })
+    expect(replaced.ok).toBe(true)
+    if (!replaced.ok) return
+    expect(replaced.deviceId).toBe(first.deviceId)
+    expect(await getDeviceTokenRecord(env, first.deviceToken)).toBeNull()
+    expect(await getDeviceTokenRecord(env, replaced.deviceToken)).not.toBeNull()
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    expect(listed.devices).toHaveLength(DEVICE_CAP_PER_USER)
+  })
 })

@@ -12,7 +12,12 @@ import {
 } from '@/core/identity/external-auth-handoff'
 import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
 import { deviceSessionFromRegisterData } from '@/infrastructure/auth/device-register-api-client'
+import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
 import { registerExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
+import {
+  getExtensionApiBaseUrl,
+  probeDeviceSessionAlive
+} from '@/infrastructure/auth/device-session-revalidate'
 import { requestWebsiteSessionFromExtension } from '@/infrastructure/auth/website-session-from-extension'
 import { resolveWebsiteAuthProbeFromExternal } from '@/infrastructure/auth/website-auth-probe'
 import { clearAnonExchange401Backoff } from '@/infrastructure/identity/anon-exchange-401-backoff-service'
@@ -89,6 +94,16 @@ export async function applyExternalAuthDeviceHandoff(
       displayName: registerFields.displayName ?? null,
       avatarUrl: registerFields.avatarUrl ?? null
     })
+    // 落盘前用扩展当前 API 基址验令牌；拒绝则不写 session、不清旧会话（防跨环境死令牌）
+    const alive = await probeDeviceSessionAlive(registerFields.deviceToken)
+    if (alive.kind === 'invalid') {
+      flowFail('Auth', '官网 device handoff', startedAt, new Error('device_token_rejected'), {
+        reason: alive.reason,
+        deviceId: registerFields.deviceId,
+        tokenProbe: alive.kind
+      })
+      return { ok: false, error: 'device_token_rejected' }
+    }
     // 与 claim 共用 applyIncomingDeviceSession（setDevice → clearAuth → binding? → markValidated）
     await applyIncomingDeviceSession({
       deviceSession,
@@ -123,7 +138,8 @@ export async function applyExternalAuthDeviceHandoff(
       tokenSuffix: maskDeviceTokenForLog(registerFields.deviceToken),
       sameAccount,
       absorbDeferred: false,
-      loginMigrationPendingUi: !sameAccount
+      loginMigrationPendingUi: !sameAccount,
+      tokenProbe: alive.kind
     })
     return { ok: true }
   } catch (error) {
@@ -147,6 +163,8 @@ export async function applyExtensionAuthStatusProbe(
     return { ok: false, error: 'invalid_status_probe' }
   }
   try {
+    const apiBaseUrl = getExtensionApiBaseUrl()
+    const installId = await getOrCreateExtensionInstallId()
     const device = await getDeviceSession()
     if (device?.userId?.trim()) {
       return {
@@ -154,6 +172,9 @@ export async function applyExtensionAuthStatusProbe(
         signedIn: true,
         userId: device.userId.trim(),
         isAnonymous: device.isAnonymous === true,
+        apiBaseUrl,
+        installId,
+        deviceId: device.deviceId,
         ...(device.email?.trim() ? { email: device.email.trim() } : {}),
         ...(device.displayName?.trim() ? { displayName: device.displayName.trim() } : {})
       }
@@ -161,7 +182,7 @@ export async function applyExtensionAuthStatusProbe(
     const session = await getAuthSession()
     const userId = session?.userId?.trim()
     if (!session || !userId) {
-      return { ok: true, signedIn: false }
+      return { ok: true, signedIn: false, apiBaseUrl, installId }
     }
     // 旧 Supabase 会话回退：均为真实账号
     return {
@@ -169,6 +190,8 @@ export async function applyExtensionAuthStatusProbe(
       signedIn: true,
       userId,
       isAnonymous: false,
+      apiBaseUrl,
+      installId,
       ...(session.email?.trim() ? { email: session.email.trim() } : {}),
       ...(session.displayName?.trim() ? { displayName: session.displayName.trim() } : {})
     }

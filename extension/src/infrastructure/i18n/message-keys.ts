@@ -104,6 +104,7 @@ export const MESSAGE_KEYS = [
   'sidepanel_website_connect_cta_busy_aria',
   'sidepanel_website_connect_failed',
   'sidepanel_website_connect_failed_timeout',
+  'sidepanel_website_connect_failed_token_rejected',
   'sidepanel_website_connect_dismiss_aria',
   'sidepanel_cloud_prep_failed_timeout',
   'sidepanel_cloud_prep_failed_unreachable',

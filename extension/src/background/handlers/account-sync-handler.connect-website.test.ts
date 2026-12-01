@@ -214,4 +214,29 @@ describe('handleAuthConnectWebsite（AN5 三态）', () => {
     expect(result).toEqual({ ok: true, path: 'bridge' })
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
+
+  it('onResult device_token_rejected → 失败带回 error，不设 cancelled', async () => {
+    getDeviceSessionMock.mockResolvedValue({
+      userId: 'anon-user',
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      deviceId: 'dev-anon',
+      isAnonymous: true,
+      createdAt: new Date().toISOString()
+    })
+    getAuthSessionMock.mockResolvedValue(null)
+
+    beginUiBridgeConnectWaitMock.mockImplementation(
+      (handlers: { onResult: (status: string) => void }) => {
+        queueMicrotask(() => handlers.onResult('device_token_rejected'))
+      }
+    )
+
+    const result = await handleAuthConnectWebsite()
+    expect(result).toEqual({
+      ok: false,
+      errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
+      error: 'device_token_rejected'
+    })
+    expect(result.ok === false && result.cancelled).toBeFalsy()
+  })
 })

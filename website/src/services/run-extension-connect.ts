@@ -12,7 +12,8 @@ import {
 } from './extension-auth-handoff'
 import { publishWebsiteConnectAck, publishWebsiteConnectResult } from './ui-bridge'
 
-export type ExtensionConnectStatus = 'ok' | 'failed' | 'account_mismatch' | 'no_session' | 'busy'
+export type ExtensionConnectStatus =
+  'ok' | 'failed' | 'account_mismatch' | 'no_session' | 'busy' | 'device_token_rejected'
 
 let connectInFlight = false
 
@@ -78,6 +79,12 @@ export async function runExtensionConnectFromWebsite(
 
     if (result.status !== 'ok') {
       clearExtensionConnectParams()
+      if (result.status === 'failed' && result.error === 'device_token_rejected') {
+        if (announce) {
+          publishWebsiteConnectResult('device_token_rejected')
+        }
+        return 'device_token_rejected'
+      }
       if (announce) {
         publishWebsiteConnectResult('failed')
       }
