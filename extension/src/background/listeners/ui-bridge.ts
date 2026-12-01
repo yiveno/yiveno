@@ -4,6 +4,7 @@
  */
 
 import { AUTH_SESSION_STORAGE_KEY } from '@/core/identity/auth-session'
+import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import { isExternallyConnectableOrigin } from '@/core/extension/externally-connectable-origins'
 import {
   UI_BRIDGE_PORT_NAME,
@@ -15,6 +16,7 @@ import {
 import { resolveTurnstileTokenFromUiBridge } from '@/infrastructure/auth/turnstile-token-provider'
 import { writeWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { getAuthSession, setAuthSession } from '@/infrastructure/identity/auth-session-service'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { logger } from '@/infrastructure/logging/logger'
 
 const ports = new Set<chrome.runtime.Port>()
@@ -35,7 +37,30 @@ function broadcast(msg: UiBridgeInnerMessage): void {
   }
 }
 
+/**
+ * 广播用登录态：以 device session 为准（ADR-019 / device handoff）。
+ * 有 device session 且非匿名 → signedIn；匿名或无会话 → false；
+ * 无 device session 时回退旧 `yiveno:auth_session`（兼容迁移窗口）。
+ */
 async function buildExtensionAuthChangedMessage(): Promise<UiBridgeInnerMessage> {
+  const deviceSession = await getDeviceSession()
+  if (deviceSession) {
+    if (deviceSession.isAnonymous) {
+      return { type: 'extension_auth_changed', payload: { signedIn: false } }
+    }
+    return {
+      type: 'extension_auth_changed',
+      payload: {
+        signedIn: true,
+        userId: deviceSession.userId,
+        ...(deviceSession.displayName?.trim()
+          ? { displayName: deviceSession.displayName.trim() }
+          : {}),
+        ...(deviceSession.avatarUrl?.trim() ? { avatarUrl: deviceSession.avatarUrl.trim() } : {})
+      }
+    }
+  }
+
   const session = await getAuthSession()
   if (!session?.userId) {
     return { type: 'extension_auth_changed', payload: { signedIn: false } }
@@ -226,7 +251,10 @@ function registerStorageBroadcast(): void {
   }
   storageWatchRegistered = true
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !(AUTH_SESSION_STORAGE_KEY in changes)) {
+    if (area !== 'local') {
+      return
+    }
+    if (!(DEVICE_SESSION_STORAGE_KEY in changes) && !(AUTH_SESSION_STORAGE_KEY in changes)) {
       return
     }
     void buildExtensionAuthChangedMessage().then(msg => {

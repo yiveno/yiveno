@@ -5,17 +5,24 @@ vi.mock('@/infrastructure/identity/auth-session-service', () => ({
   setAuthSession: vi.fn(async () => undefined)
 }))
 
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: vi.fn(async () => null)
+}))
+
 import {
   applyUiBridgeEnvelopeForTests,
   getUiBridgePortCountForTests,
   registerUiBridgeListener,
   resetUiBridgeListenerForTests
 } from '@/background/listeners/ui-bridge'
+import { AUTH_SESSION_STORAGE_KEY } from '@/core/identity/auth-session'
+import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import {
   WEBSITE_AUTH_UI_SESSION_KEY,
   wrapUiBridgeMessage
 } from '@/core/identity/ui-bridge-messages'
 import { getAuthSession, setAuthSession } from '@/infrastructure/identity/auth-session-service'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 
 type StorageMap = Record<string, unknown>
@@ -64,12 +71,51 @@ function createChromeMock(initialSession: StorageMap = {}) {
   }
 }
 
+const USER_ID = '11111111-1111-4111-8111-111111111111'
+
+function createBridgePort(postMessage = vi.fn()) {
+  let onDisconnect: (() => void) | undefined
+  const port = {
+    name: 'yiveno-ui-bridge',
+    sender: { url: 'http://localhost:3001/account' },
+    onMessage: { addListener: vi.fn() },
+    onDisconnect: {
+      addListener: (handler: () => void) => {
+        onDisconnect = handler
+      }
+    },
+    postMessage,
+    disconnect: vi.fn()
+  } as unknown as chrome.runtime.Port
+  return { port, getOnDisconnect: () => onDisconnect }
+}
+
+function getConnectHandler() {
+  return vi.mocked(chrome.runtime.onConnectExternal.addListener).mock.calls[0]?.[0] as
+    ((port: chrome.runtime.Port) => void) | undefined
+}
+
+function getStorageChangedHandler() {
+  return vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0]?.[0] as
+    ((changes: Record<string, chrome.storage.StorageChange>, area: string) => void) | undefined
+}
+
+function findAuthChangedPayload(postMessage: ReturnType<typeof vi.fn>) {
+  const call = postMessage.mock.calls
+    .map(args => args[0] as { msg?: { type?: string; payload?: unknown } })
+    .find(envelope => envelope?.msg?.type === 'extension_auth_changed')
+  return call?.msg?.payload as
+    { signedIn: boolean; userId?: string; displayName?: string; avatarUrl?: string } | undefined
+}
+
 describe('ui bridge listener', () => {
   beforeEach(() => {
     resetUiBridgeListenerForTests()
     vi.mocked(getAuthSession).mockReset()
     vi.mocked(setAuthSession).mockReset()
+    vi.mocked(getDeviceSession).mockReset()
     vi.mocked(getAuthSession).mockResolvedValue(null)
+    vi.mocked(getDeviceSession).mockResolvedValue(null)
     vi.stubGlobal('chrome', createChromeMock())
   })
 
@@ -93,30 +139,156 @@ describe('ui bridge listener', () => {
     vi.stubGlobal('chrome', chromeMock)
 
     registerUiBridgeListener()
-    const connectHandler = vi.mocked(chrome.runtime.onConnectExternal.addListener).mock
-      .calls[0]?.[0] as ((port: chrome.runtime.Port) => void) | undefined
+    const connectHandler = getConnectHandler()
     expect(connectHandler).toBeTypeOf('function')
 
-    let onDisconnect: (() => void) | undefined
-    const port = {
-      name: 'yiveno-ui-bridge',
-      sender: { url: 'http://localhost:3001/account' },
-      onMessage: { addListener: vi.fn() },
-      onDisconnect: {
-        addListener: (handler: () => void) => {
-          onDisconnect = handler
-        }
-      },
-      postMessage: vi.fn(),
-      disconnect: vi.fn()
-    } as unknown as chrome.runtime.Port
-
+    const { port, getOnDisconnect } = createBridgePort()
     await Promise.resolve(connectHandler?.(port))
     expect(getUiBridgePortCountForTests()).toBe(1)
-    onDisconnect?.()
+    getOnDisconnect()?.()
     // 访问过即视为已消费
     lastError = undefined
     expect(getUiBridgePortCountForTests()).toBe(0)
+  })
+
+  it('device session 非匿名 → Port 初始广播 signedIn:true 带 userId', async () => {
+    vi.mocked(getDeviceSession).mockResolvedValue({
+      deviceToken: 'ydt_' + 'a'.repeat(32),
+      deviceId: '22222222-2222-4222-8222-222222222222',
+      userId: USER_ID,
+      displayName: 'Ada',
+      avatarUrl: 'https://example.com/a.png',
+      isAnonymous: false,
+      createdAt: '2026-03-01T00:00:00.000Z'
+    })
+    registerUiBridgeListener()
+    const postMessage = vi.fn()
+    const { port } = createBridgePort(postMessage)
+    await Promise.resolve(getConnectHandler()?.(port))
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({
+        signedIn: true,
+        userId: USER_ID,
+        displayName: 'Ada',
+        avatarUrl: 'https://example.com/a.png'
+      })
+    })
+    expect(getAuthSession).not.toHaveBeenCalled()
+  })
+
+  it('device session 匿名 → Port 初始广播 signedIn:false', async () => {
+    vi.mocked(getDeviceSession).mockResolvedValue({
+      deviceToken: 'ydt_' + 'b'.repeat(32),
+      deviceId: '22222222-2222-4222-8222-222222222222',
+      userId: USER_ID,
+      isAnonymous: true,
+      createdAt: '2026-03-01T00:00:00.000Z'
+    })
+    vi.mocked(getAuthSession).mockResolvedValue({
+      userId: USER_ID,
+      accessToken: 'a',
+      refreshToken: 'r',
+      expiresAt: Date.now() + 60_000
+    } as never)
+    registerUiBridgeListener()
+    const postMessage = vi.fn()
+    const { port } = createBridgePort(postMessage)
+    await Promise.resolve(getConnectHandler()?.(port))
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({ signedIn: false })
+    })
+    expect(getAuthSession).not.toHaveBeenCalled()
+  })
+
+  it('无 device session 时回退旧 auth_session 判定', async () => {
+    vi.mocked(getDeviceSession).mockResolvedValue(null)
+    vi.mocked(getAuthSession).mockResolvedValue({
+      userId: USER_ID,
+      accessToken: 'a',
+      refreshToken: 'r',
+      expiresAt: Date.now() + 60_000,
+      displayName: 'Legacy'
+    } as never)
+    registerUiBridgeListener()
+    const postMessage = vi.fn()
+    const { port } = createBridgePort(postMessage)
+    await Promise.resolve(getConnectHandler()?.(port))
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({
+        signedIn: true,
+        userId: USER_ID,
+        displayName: 'Legacy'
+      })
+    })
+  })
+
+  it('device_session 键变化触发广播', async () => {
+    vi.mocked(getDeviceSession).mockResolvedValue(null)
+    registerUiBridgeListener()
+    const postMessage = vi.fn()
+    const { port } = createBridgePort(postMessage)
+    await Promise.resolve(getConnectHandler()?.(port))
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({ signedIn: false })
+    })
+
+    postMessage.mockClear()
+    vi.mocked(getDeviceSession).mockResolvedValue({
+      deviceToken: 'ydt_' + 'c'.repeat(32),
+      deviceId: '22222222-2222-4222-8222-222222222222',
+      userId: USER_ID,
+      isAnonymous: false,
+      createdAt: '2026-03-01T00:00:00.000Z'
+    })
+    getStorageChangedHandler()?.(
+      {
+        [DEVICE_SESSION_STORAGE_KEY]: {
+          newValue: { userId: USER_ID },
+          oldValue: undefined
+        }
+      },
+      'local'
+    )
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({
+        signedIn: true,
+        userId: USER_ID
+      })
+    })
+  })
+
+  it('auth_session 键变化仍触发广播（兼容旧路径）', async () => {
+    vi.mocked(getDeviceSession).mockResolvedValue(null)
+    registerUiBridgeListener()
+    const postMessage = vi.fn()
+    const { port } = createBridgePort(postMessage)
+    await Promise.resolve(getConnectHandler()?.(port))
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({ signedIn: false })
+    })
+
+    postMessage.mockClear()
+    vi.mocked(getAuthSession).mockResolvedValue({
+      userId: USER_ID,
+      accessToken: 'a',
+      refreshToken: 'r',
+      expiresAt: Date.now() + 60_000
+    } as never)
+    getStorageChangedHandler()?.(
+      {
+        [AUTH_SESSION_STORAGE_KEY]: {
+          newValue: { userId: USER_ID },
+          oldValue: undefined
+        }
+      },
+      'local'
+    )
+    await vi.waitFor(() => {
+      expect(findAuthChangedPayload(postMessage)).toEqual({
+        signedIn: true,
+        userId: USER_ID
+      })
+    })
   })
 
   it('website_auth_changed signedIn=true 写入 session', async () => {
