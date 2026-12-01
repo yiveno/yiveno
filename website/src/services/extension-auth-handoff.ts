@@ -280,14 +280,25 @@ function parseProbedInstallId(value: unknown): string | undefined {
 type ProbeEnvFields = {
   apiBaseUrl?: string
   installId?: string
+  /** 当前 device session 的 deviceId（有则带回；官网标「当前设备」） */
+  deviceId?: string
+}
+
+function parseProbedDeviceId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  return trimmed
 }
 
 function readProbeEnvFields(response: object): ProbeEnvFields {
   const apiBaseUrl = parseProbedApiBaseUrl((response as { apiBaseUrl?: unknown }).apiBaseUrl)
   const installId = parseProbedInstallId((response as { installId?: unknown }).installId)
+  const deviceId = parseProbedDeviceId((response as { deviceId?: unknown }).deviceId)
   return {
     ...(apiBaseUrl ? { apiBaseUrl } : {}),
-    ...(installId ? { installId } : {})
+    ...(installId ? { installId } : {}),
+    ...(deviceId ? { deviceId } : {})
   }
 }
 

@@ -15,6 +15,9 @@ export const DEVICE_CAP_PER_USER = 20 as const
 /** 设备展示名长度上限（trim 后） */
 export const DEVICE_LABEL_MAX_LEN = 64 as const
 
+/** 浏览器主版本字段长度上限（trim 后） */
+export const BROWSER_VERSION_MAX_LEN = 16 as const
+
 const DEVTOK_PREFIX = 'devtok:' as const
 const USER_DEVS_PREFIX = 'user_devs:' as const
 const USER_META_PREFIX = 'user_meta:' as const
@@ -28,6 +31,8 @@ export type DeviceTokenRecord = {
   deviceLabel: string
   platform: string
   extensionId?: string
+  /** 浏览器主版本（如 131）；可选 */
+  browserVersion?: string
   /** 扩展安装 id（同安装重复 Connect 替换而非新增） */
   installId?: string
   /** 签发时是否匿名（审计冗余；权威以 user_meta 为准） */
@@ -48,13 +53,37 @@ type UserDeviceIndexEntry = {
   deviceToken?: string
 }
 
-/** 对官网/扩展暴露的设备列表行（无 token） */
+/** 对官网/扩展暴露的设备列表行（无 token / installId） */
 export type DeviceListItem = {
   deviceId: string
   name: string
   platform: string
   lastSeenAt: string
   createdAt: string
+  /** 注册时的扩展 id；旧记录可空 */
+  extensionId: string | null
+  /** 浏览器主版本；旧记录可空 */
+  browserVersion: string | null
+}
+
+/** trim 后非空且 ≤ 上限才返回；超长截断。 */
+export function normalizeBrowserVersion(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim() ?? ''
+  if (!trimmed) return null
+  return trimmed.slice(0, BROWSER_VERSION_MAX_LEN)
+}
+
+/** 列表行：从 DeviceTokenRecord 投影（永不带 installId / token）。 */
+function toDeviceListItem(record: DeviceTokenRecord): DeviceListItem {
+  return {
+    deviceId: record.deviceId,
+    name: record.deviceLabel,
+    platform: record.platform,
+    lastSeenAt: record.lastSeenAt,
+    createdAt: record.createdAt,
+    extensionId: record.extensionId?.trim() || null,
+    browserVersion: record.browserVersion?.trim() || null
+  }
 }
 
 export type UserDevicesIndex = {
@@ -312,13 +341,7 @@ export async function listDevicesForUser(
       createdAt: record.createdAt,
       deviceToken: token
     })
-    devices.push({
-      deviceId: record.deviceId,
-      name: record.deviceLabel,
-      platform: record.platform,
-      lastSeenAt: record.lastSeenAt,
-      createdAt: record.createdAt
-    })
+    devices.push(toDeviceListItem(record))
   }
 
   if (drifted) {
@@ -342,6 +365,7 @@ export async function issueDeviceToken(
     deviceLabel?: string
     platform?: string
     extensionId?: string | null
+    browserVersion?: string | null
     installId?: string | null
   }
 ): Promise<
@@ -366,6 +390,7 @@ export async function issueDeviceToken(
   const deviceLabel = input.deviceLabel?.trim() || 'Unknown device'
   const platform = input.platform?.trim() || 'unknown'
   const email = input.email?.trim() || null
+  const browserVersion = normalizeBrowserVersion(input.browserVersion)
 
   // 同安装幂等：找到已有 installId 则替换 token，不新增设备槽
   if (installId) {
@@ -405,6 +430,12 @@ export async function issueDeviceToken(
           ? { extensionId: input.extensionId.trim() }
           : existingRecord.extensionId
             ? { extensionId: existingRecord.extensionId }
+            : {}),
+        // 新值优先；无新值保留旧 browserVersion（与 extensionId 同口径）
+        ...(browserVersion
+          ? { browserVersion }
+          : existingRecord.browserVersion
+            ? { browserVersion: existingRecord.browserVersion }
             : {})
       }
       const putTok = await putDeviceTokenRecord(env, deviceToken, record)
@@ -484,6 +515,7 @@ export async function issueDeviceToken(
     platform,
     isAnonymousAtIssue: input.isAnonymous,
     ...(input.extensionId?.trim() ? { extensionId: input.extensionId.trim() } : {}),
+    ...(browserVersion ? { browserVersion } : {}),
     ...(installId ? { installId } : {})
   }
 
@@ -635,13 +667,7 @@ export async function renameDeviceById(
 
   return {
     ok: true,
-    device: {
-      deviceId: updated.deviceId,
-      name: updated.deviceLabel,
-      platform: updated.platform,
-      lastSeenAt: updated.lastSeenAt,
-      createdAt: updated.createdAt
-    }
+    device: toDeviceListItem(updated)
   }
 }
 

@@ -37,7 +37,7 @@ export async function registerDeviceViaSessionExchange(
 ): Promise<DeviceRegisterResult> {
   const startedAt = flowStart('Auth', 'device-register session_exchange')
   try {
-    const { deviceLabel, platform } = getDeviceLabelAndPlatform()
+    const { deviceLabel, platform, browserVersion } = getDeviceLabelAndPlatform()
     const installId = await getOrCreateExtensionInstallId()
     const url = `${getApiBaseUrl()}/api/auth/device-register`
     const response = await fetch(url, {
@@ -50,7 +50,8 @@ export async function registerDeviceViaSessionExchange(
         mode: 'session_exchange',
         installId,
         ...(deviceLabel ? { deviceLabel } : {}),
-        ...(platform ? { platform } : {})
+        ...(platform ? { platform } : {}),
+        ...(browserVersion ? { browserVersion } : {})
       })
     })
     const body: unknown = await response.json().catch(() => null)

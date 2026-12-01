@@ -26,7 +26,8 @@ describe('registerDeviceFromWebsite', () => {
   it('成功映射 register data', async () => {
     vi.spyOn(deviceLabel, 'getDeviceLabelAndPlatform').mockReturnValue({
       deviceLabel: '',
-      platform: ''
+      platform: '',
+      browserVersion: ''
     })
     const fetchMock = vi
       .fn()
@@ -47,10 +48,11 @@ describe('registerDeviceFromWebsite', () => {
     expect(body).toEqual({ mode: 'website_connect', extensionId: 'ext-a' })
   })
 
-  it('POST body 含 deviceLabel + platform', async () => {
+  it('POST body 含 deviceLabel + platform + browserVersion', async () => {
     vi.spyOn(deviceLabel, 'getDeviceLabelAndPlatform').mockReturnValue({
       deviceLabel: 'Chrome on macOS',
-      platform: 'macOS'
+      platform: 'macOS',
+      browserVersion: '131'
     })
     const fetchMock = vi
       .fn()
@@ -65,7 +67,8 @@ describe('registerDeviceFromWebsite', () => {
       mode: 'website_connect',
       extensionId: 'ext-a',
       deviceLabel: 'Chrome on macOS',
-      platform: 'macOS'
+      platform: 'macOS',
+      browserVersion: '131'
     })
   })
 

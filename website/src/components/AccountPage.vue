@@ -13,6 +13,9 @@ import {
   clearExtensionConnectParams,
   consumeFromExtensionSignInArrival,
   extractProfileFromUserMetadata,
+  getLastConnectedExtensionId,
+  getPendingExtensionId,
+  probeExtensionAuthStatus,
   rememberConnectedExtensionId
 } from '../services/extension-auth-handoff'
 import SoftToastHost from './SoftToastHost.vue'
@@ -24,6 +27,15 @@ import {
   revokeAccountDevice,
   type AccountDevice
 } from '../services/account-devices'
+import {
+  buildDeviceMetaSegments,
+  buildRevokeConfirmSummary,
+  collectCandidateExtensionIds,
+  deviceEnvUnknownSuffix,
+  formatDeviceRelativeTime,
+  resolveDeviceEnvKind,
+  sortDevicesForAccountDisplay
+} from '../services/account-device-display'
 import { createCheckoutSession, createPortalSession } from '../services/billing'
 import {
   startWebsiteAuthLiveness,
@@ -78,11 +90,18 @@ const devices = ref<AccountDevice[]>([])
 const devicesLoading = ref(false)
 const devicesError = ref('')
 const deviceActionId = ref<string | null>(null)
+/** 本机扩展 probe 命中的 deviceId；探测失败则为 null（不标当前设备） */
+const currentDeviceId = ref<string | null>(null)
 /** 撤销确认弹窗：点「撤销」打开；确认前不调 Worker */
 const pendingRevokeDevice = ref<AccountDevice | null>(null)
 const renamingDeviceId = ref<string | null>(null)
 const renameDraft = ref('')
 const renameError = ref('')
+
+/** 展示序：当前设备置顶，其余 lastSeenAt 倒序 */
+const displayDevices = computed(() =>
+  sortDevicesForAccountDisplay(devices.value, currentDeviceId.value)
+)
 /**
  * 结账回跳提示：中性 `?checkout=return` + Dodo 追加的 `status`。
  * 禁止把 URL 里的 success 字样当成「已付款」；授 Pro 只信投影。
@@ -517,6 +536,35 @@ async function handleSignOut() {
   window.location.href = '/login'
 }
 
+/**
+ * 对候选扩展 id 探测本机会话；同账号且带回 deviceId → 标为当前设备。
+ * 探测失败 / 无会话 → 不标任何行、不报错。
+ */
+async function resolveCurrentDeviceId(
+  listed: AccountDevice[],
+  websiteUserId: string
+): Promise<string | null> {
+  const expectedUserId = websiteUserId.trim()
+  if (!expectedUserId) return null
+  const candidates = collectCandidateExtensionIds({
+    pendingExtensionId: getPendingExtensionId(),
+    lastConnectedExtensionId: getLastConnectedExtensionId(),
+    deviceExtensionIds: listed.map(d => d.extensionId)
+  })
+  for (const extensionId of candidates) {
+    try {
+      const probe = await probeExtensionAuthStatus(extensionId, expectedUserId)
+      if (probe.kind === 'same_account' && probe.deviceId?.trim()) {
+        const id = probe.deviceId.trim()
+        if (listed.some(d => d.deviceId === id)) return id
+      }
+    } catch {
+      // 探测失败不挡列表
+    }
+  }
+  return null
+}
+
 async function loadDevices(): Promise<void> {
   const token = accessToken.value?.trim()
   if (!token) return
@@ -526,6 +574,8 @@ async function loadDevices(): Promise<void> {
     const result = await listAccountDevices(token)
     if (result.status === 'ok') {
       devices.value = result.devices
+      const websiteUserId = user.value?.id?.trim() ?? ''
+      currentDeviceId.value = await resolveCurrentDeviceId(result.devices, websiteUserId)
       return
     }
     if (result.status === 'unauthorized') {
@@ -604,6 +654,9 @@ async function confirmRevokeDevice(): Promise<void> {
     const result = await revokeAccountDevice(token, device.deviceId)
     if (result.status === 'ok' || result.status === 'not_found') {
       devices.value = devices.value.filter(d => d.deviceId !== device.deviceId)
+      if (currentDeviceId.value === device.deviceId) {
+        currentDeviceId.value = null
+      }
       return
     }
     if (result.status === 'unauthorized') {
@@ -616,8 +669,55 @@ async function confirmRevokeDevice(): Promise<void> {
   }
 }
 
+/** 设备时间：日期 + 时分 */
 function formatDeviceTime(iso: string): string {
-  return formatDate(iso)
+  return formatDateTime(iso)
+}
+
+function formatDeviceLastSeen(iso: string): string {
+  return formatDeviceRelativeTime(iso, Date.now(), formatDeviceTime, {
+    justNow: t('account.time.just_now'),
+    minutesAgo: n => tFormat('account.time.minutes_ago', { count: n }),
+    hoursAgo: n => tFormat('account.time.hours_ago', { count: n }),
+    daysAgo: n => tFormat('account.time.days_ago', { count: n })
+  })
+}
+
+function isCurrentDevice(deviceId: string): boolean {
+  return Boolean(currentDeviceId.value && currentDeviceId.value === deviceId)
+}
+
+function deviceEnvBadgeLabel(extensionId: string | null | undefined): string | null {
+  const kind = resolveDeviceEnvKind(extensionId)
+  if (kind === 'dev') return t('account.devices_env_dev')
+  if (kind === 'prod') return t('account.devices_env_prod')
+  if (kind === 'unknown' && extensionId?.trim()) {
+    return tFormat('account.devices_env_unknown', {
+      suffix: deviceEnvUnknownSuffix(extensionId)
+    })
+  }
+  return null
+}
+
+function deviceMetaLine(device: AccountDevice): string {
+  return buildDeviceMetaSegments({
+    platform: device.platform,
+    name: device.name,
+    browserVersion: device.browserVersion,
+    deviceId: device.deviceId,
+    lastSeenLabel: formatDeviceLastSeen(device.lastSeenAt),
+    createdLabel: formatDeviceTime(device.createdAt),
+    lastSeenPrefix: t('account.devices_last_seen'),
+    createdPrefix: t('account.devices_created')
+  }).join(' · ')
+}
+
+function revokeConfirmSummary(device: AccountDevice): string {
+  return buildRevokeConfirmSummary({
+    name: device.name,
+    deviceId: device.deviceId,
+    createdLabel: formatDeviceTime(device.createdAt)
+  })
 }
 </script>
 
@@ -762,11 +862,11 @@ function formatDeviceTime(iso: string): string {
         {{ t('account.devices_loading') }}
       </div>
       <p v-else-if="devicesError" class="account__error" role="alert">{{ devicesError }}</p>
-      <p v-else-if="devices.length === 0" class="account__devices-status">
+      <p v-else-if="displayDevices.length === 0" class="account__devices-status">
         {{ t('account.devices_empty') }}
       </p>
       <ul v-else class="account__device-list">
-        <li v-for="device in devices" :key="device.deviceId" class="account__device-row">
+        <li v-for="device in displayDevices" :key="device.deviceId" class="account__device-row">
           <div class="account__device-main">
             <template v-if="renamingDeviceId === device.deviceId">
               <label class="account__device-rename">
@@ -800,19 +900,19 @@ function formatDeviceTime(iso: string): string {
               </div>
             </template>
             <template v-else>
-              <p class="account__device-name">{{ device.name }}</p>
-              <p class="account__device-meta">
-                <span>{{ device.platform }}</span>
-                <span class="account__dot" aria-hidden="true">·</span>
+              <div class="account__device-title">
+                <p class="account__device-name">{{ device.name }}</p>
                 <span
-                  >{{ t('account.devices_last_seen') }}
-                  {{ formatDeviceTime(device.lastSeenAt) }}</span
+                  v-if="isCurrentDevice(device.deviceId)"
+                  class="account__device-badge account__device-badge--current"
                 >
-                <span class="account__dot" aria-hidden="true">·</span>
-                <span
-                  >{{ t('account.devices_created') }} {{ formatDeviceTime(device.createdAt) }}</span
-                >
-              </p>
+                  {{ t('account.devices_current') }}
+                </span>
+                <span v-if="deviceEnvBadgeLabel(device.extensionId)" class="account__device-badge">
+                  {{ deviceEnvBadgeLabel(device.extensionId) }}
+                </span>
+              </div>
+              <p class="account__device-meta">{{ deviceMetaLine(device) }}</p>
               <div class="account__device-actions">
                 <button
                   type="button"
@@ -879,8 +979,12 @@ function formatDeviceTime(iso: string): string {
     <div class="account__dialog-card">
       <h2 class="account__dialog-title">{{ t('account.devices_revoke') }}</h2>
       <p class="account__dialog-body">{{ t('account.devices_revoke_confirm') }}</p>
-      <p v-if="pendingRevokeDevice.name" class="account__dialog-body">
-        {{ pendingRevokeDevice.name }}
+      <p class="account__dialog-body">{{ revokeConfirmSummary(pendingRevokeDevice) }}</p>
+      <p
+        v-if="isCurrentDevice(pendingRevokeDevice.deviceId)"
+        class="account__dialog-body account__dialog-body--warn"
+      >
+        {{ t('account.devices_revoke_confirm_current') }}
       </p>
       <div class="account__dialog-actions">
         <button type="button" class="ui-btn ui-btn--ghost" @click="closeRevokeConfirm">
@@ -979,6 +1083,13 @@ function formatDeviceTime(iso: string): string {
   background: color-mix(in srgb, var(--paper-dim) 55%, transparent);
 }
 
+.account__device-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 .account__device-name {
   margin: 0;
   font-size: var(--text-body);
@@ -986,13 +1097,30 @@ function formatDeviceTime(iso: string): string {
   color: var(--ink);
 }
 
+.account__device-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.3;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--paper-dim) 70%, transparent);
+}
+
+.account__device-badge--current {
+  border-color: color-mix(in srgb, var(--sage) 35%, var(--border));
+  color: var(--charcoal);
+  background: color-mix(in srgb, var(--sage) 12%, var(--paper));
+}
+
 .account__device-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 0.35em;
   margin: var(--space-xs) 0 0;
   font-size: var(--text-meta);
   color: var(--muted);
+  line-height: var(--leading-relaxed);
 }
 
 .account__device-actions {
@@ -1195,6 +1323,10 @@ function formatDeviceTime(iso: string): string {
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--charcoal);
+}
+
+.account__dialog-body--warn {
+  color: var(--ink);
 }
 
 .account__dialog-accounts {

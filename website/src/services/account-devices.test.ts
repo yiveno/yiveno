@@ -23,7 +23,9 @@ describe('account-devices', () => {
                 name: 'Chrome · macOS',
                 platform: 'macOS',
                 lastSeenAt: '2026-11-20T00:00:00.000Z',
-                createdAt: '2026-11-19T00:00:00.000Z'
+                createdAt: '2026-11-19T00:00:00.000Z',
+                extensionId: 'npaopcapgknadgooegpkondgfhphkjld',
+                browserVersion: '131'
               }
             ]
           }
@@ -35,6 +37,8 @@ describe('account-devices', () => {
     if (result.status !== 'ok') return
     expect(result.devices).toHaveLength(1)
     expect(result.devices[0]?.name).toBe('Chrome · macOS')
+    expect(result.devices[0]?.extensionId).toBe('npaopcapgknadgooegpkondgfhphkjld')
+    expect(result.devices[0]?.browserVersion).toBe('131')
   })
 
   it('revokeAccountDevice 成功', async () => {

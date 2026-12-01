@@ -13,6 +13,10 @@ export type AccountDevice = {
   platform: string
   lastSeenAt: string
   createdAt: string
+  /** 注册时的扩展 id；旧记录可空 */
+  extensionId: string | null
+  /** 浏览器主版本；旧记录可空 */
+  browserVersion: string | null
 }
 
 export type ListDevicesResult =
@@ -34,6 +38,13 @@ function authHeaders(accessToken: string): HeadersInit {
   }
 }
 
+function readOptionalNullableString(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
 function parseDevice(raw: unknown): AccountDevice | null {
   if (typeof raw !== 'object' || raw === null) return null
   const row = raw as Record<string, unknown>
@@ -51,7 +62,9 @@ function parseDevice(raw: unknown): AccountDevice | null {
     name: row.name,
     platform: row.platform,
     lastSeenAt: row.lastSeenAt,
-    createdAt: row.createdAt
+    createdAt: row.createdAt,
+    extensionId: readOptionalNullableString(row.extensionId),
+    browserVersion: readOptionalNullableString(row.browserVersion)
   }
 }
 

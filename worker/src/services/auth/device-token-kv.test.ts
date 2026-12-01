@@ -318,4 +318,84 @@ describe('device token 生成与 KV', () => {
     if (!listed.ok) return
     expect(listed.devices).toHaveLength(DEVICE_CAP_PER_USER)
   })
+
+  test('listDevicesForUser 回填 extensionId / browserVersion；不含 installId', async () => {
+    const env = createEnv()
+    const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const issued = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      deviceLabel: 'Chrome on macOS',
+      platform: 'macOS',
+      extensionId: 'npaopcapgknadgooegpkondgfhphkjld',
+      browserVersion: '131',
+      installId: '11111111-1111-4111-8111-111111111111'
+    })
+    expect(issued.ok).toBe(true)
+    if (!issued.ok) return
+
+    const listed = await listDevicesForUser(env, userId)
+    expect(listed.ok).toBe(true)
+    if (!listed.ok) return
+    expect(listed.devices).toHaveLength(1)
+    const row = listed.devices[0]!
+    expect(row.extensionId).toBe('npaopcapgknadgooegpkondgfhphkjld')
+    expect(row.browserVersion).toBe('131')
+    expect(row).not.toHaveProperty('installId')
+    expect(JSON.stringify(row)).not.toContain('installId')
+    expect(JSON.stringify(row)).not.toContain(issued.deviceToken)
+  })
+
+  test('注册存 browserVersion', async () => {
+    const env = createEnv()
+    const userId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const issued = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      browserVersion: ' 142 '
+    })
+    expect(issued.ok).toBe(true)
+    if (!issued.ok) return
+    const record = await getDeviceTokenRecord(env, issued.deviceToken)
+    expect(record?.browserVersion).toBe('142')
+  })
+
+  test('同 installId 替换：无新 browserVersion 保留旧值', async () => {
+    const env = createEnv()
+    const userId = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+    const installId = '22222222-2222-4222-8222-222222222222'
+    const first = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      browserVersion: '130',
+      extensionId: 'iagoaebpfopfhidcimjehlokhoadphcd'
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+
+    const second = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      deviceLabel: 'Chrome on macOS'
+    })
+    expect(second.ok).toBe(true)
+    if (!second.ok) return
+
+    const record = await getDeviceTokenRecord(env, second.deviceToken)
+    expect(record?.browserVersion).toBe('130')
+    expect(record?.extensionId).toBe('iagoaebpfopfhidcimjehlokhoadphcd')
+
+    const third = await issueDeviceToken(env, {
+      userId,
+      isAnonymous: false,
+      installId,
+      browserVersion: '131'
+    })
+    expect(third.ok).toBe(true)
+    if (!third.ok) return
+    const updated = await getDeviceTokenRecord(env, third.deviceToken)
+    expect(updated?.browserVersion).toBe('131')
+  })
 })

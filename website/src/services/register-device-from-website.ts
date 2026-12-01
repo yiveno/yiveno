@@ -66,7 +66,7 @@ export async function registerDeviceFromWebsite(
   }
 
   try {
-    const { deviceLabel, platform } = getDeviceLabelAndPlatform()
+    const { deviceLabel, platform, browserVersion } = getDeviceLabelAndPlatform()
     const apiBase = resolveRegisterApiBase(options.apiBaseUrl)
     const installId = options.installId?.trim()
     const res = await fetch(`${apiBase}/api/auth/device-register`, {
@@ -80,7 +80,8 @@ export async function registerDeviceFromWebsite(
         ...(options.extensionId?.trim() ? { extensionId: options.extensionId.trim() } : {}),
         ...(installId ? { installId } : {}),
         ...(deviceLabel ? { deviceLabel } : {}),
-        ...(platform ? { platform } : {})
+        ...(platform ? { platform } : {}),
+        ...(browserVersion ? { browserVersion } : {})
       })
     })
 

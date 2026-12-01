@@ -223,8 +223,18 @@ export const en = {
   'account.devices_revoke': 'Revoke',
   'account.devices_revoke_confirm':
     'Revoke this device? The extension on that browser will sign out next time it talks to Yiveno.',
+  'account.devices_revoke_confirm_current':
+    'This is the device your browser is using right now. Revoking it will sign the extension out on this computer.',
   'account.devices_revoke_busy': 'Revoking…',
   'account.devices_revoke_error': "Couldn't revoke that device. Try again.",
+  'account.devices_current': 'This device',
+  'account.devices_env_dev': 'Development',
+  'account.devices_env_prod': 'Production',
+  'account.devices_env_unknown': 'Extension ·{suffix}',
+  'account.time.just_now': 'Just now',
+  'account.time.minutes_ago': '{count} minutes ago',
+  'account.time.hours_ago': '{count} hours ago',
+  'account.time.days_ago': '{count} days ago',
   'account.checking_plan': 'Checking your plan…',
   'account.plan.pro': 'Pro',
   'account.plan.free': 'Free',

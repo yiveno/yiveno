@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/infrastructure/auth/device-label', () => ({
   getDeviceLabelAndPlatform: vi.fn(() => ({
     deviceLabel: 'Chrome on macOS',
-    platform: 'macOS'
+    platform: 'macOS',
+    browserVersion: '131'
   }))
 }))
 
@@ -34,7 +35,7 @@ afterEach(() => {
 })
 
 describe('registerDeviceViaSessionExchange', () => {
-  it('POST body 含 mode + installId + deviceLabel + platform', async () => {
+  it('POST body 含 mode + installId + deviceLabel + platform + browserVersion', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -70,7 +71,8 @@ describe('registerDeviceViaSessionExchange', () => {
       mode: 'session_exchange',
       installId: '11111111-1111-4111-8111-111111111111',
       deviceLabel: 'Chrome on macOS',
-      platform: 'macOS'
+      platform: 'macOS',
+      browserVersion: '131'
     })
   })
 })

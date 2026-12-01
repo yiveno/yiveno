@@ -77,6 +77,8 @@ export async function issueForAuthenticatedUser(
     extensionId?: string | null
     deviceLabel?: string | null
     platform?: string | null
+    /** 浏览器主版本（如 131）；非法/空不挡签发 */
+    browserVersion?: string | null
     /** 扩展安装 id（同安装替换；非法/缺失不挡签发） */
     installId?: string | null
   }
@@ -93,6 +95,7 @@ export async function issueForAuthenticatedUser(
     ...(input.deviceLabel ? { deviceLabel: input.deviceLabel } : {}),
     ...(input.platform ? { platform: input.platform } : {}),
     ...(input.extensionId ? { extensionId: input.extensionId } : {}),
+    ...(input.browserVersion ? { browserVersion: input.browserVersion } : {}),
     ...(input.installId ? { installId: input.installId } : {})
   })
   if (!issued.ok) {
@@ -182,6 +185,7 @@ export type DeviceRegisterBody = {
   extensionId?: unknown
   deviceLabel?: unknown
   platform?: unknown
+  browserVersion?: unknown
   installId?: unknown
 }
 
@@ -206,6 +210,10 @@ export async function handleDeviceRegister(
     typeof body.deviceLabel === 'string' && body.deviceLabel.trim() ? body.deviceLabel.trim() : null
   const platform =
     typeof body.platform === 'string' && body.platform.trim() ? body.platform.trim() : null
+  const browserVersion =
+    typeof body.browserVersion === 'string' && body.browserVersion.trim()
+      ? body.browserVersion.trim()
+      : null
   // installId：1..64 才取用；非法不拒绝请求（等同未传）
   const installIdRaw = typeof body.installId === 'string' ? body.installId.trim() : ''
   const installId = installIdRaw.length >= 1 && installIdRaw.length <= 64 ? installIdRaw : null
@@ -225,7 +233,8 @@ export async function handleDeviceRegister(
     userId: auth.userId,
     isAnonymous: auth.isAnonymous,
     hasExtensionId: Boolean(extensionId),
-    hasInstallId: Boolean(installId)
+    hasInstallId: Boolean(installId),
+    hasBrowserVersion: Boolean(browserVersion)
   })
 
   return issueForAuthenticatedUser(env, {
@@ -235,6 +244,7 @@ export async function handleDeviceRegister(
     extensionId,
     deviceLabel,
     platform,
+    browserVersion,
     installId
   })
 }
