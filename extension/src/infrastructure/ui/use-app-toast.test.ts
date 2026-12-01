@@ -98,4 +98,36 @@ describe('useAppToast', () => {
     vi.advanceTimersByTime(1)
     expect(toasts.value).toHaveLength(0)
   })
+
+  it('同文案同 tone 第二次调用去重并返回同一 id', () => {
+    const { toasts } = useAppToast()
+    const firstId = showAppToast({ tone: 'error', message: 'Import failed' })
+    const secondId = showAppToast({ tone: 'error', message: 'Import failed' })
+
+    expect(secondId).toBe(firstId)
+    expect(toasts.value).toHaveLength(1)
+    expect(toasts.value[0]?.id).toBe(firstId)
+  })
+
+  it('同文案不同 tone 新增一条', () => {
+    const { toasts } = useAppToast()
+    showAppToast({ tone: 'error', message: 'Import failed' })
+    showAppToast({ tone: 'warning', message: 'Import failed' })
+
+    expect(toasts.value).toHaveLength(2)
+    expect(toasts.value.map(item => item.tone)).toEqual(['error', 'warning'])
+  })
+
+  it('去重后计时重置：推进旧时长仍在、推进新时长后消失', () => {
+    const { toasts } = useAppToast()
+    showAppToast({ tone: 'success', message: 'Saved', durationMs: 2000 })
+    vi.advanceTimersByTime(1500)
+    showAppToast({ tone: 'success', message: 'Saved', durationMs: 2000 })
+
+    vi.advanceTimersByTime(1500)
+    expect(toasts.value).toHaveLength(1)
+
+    vi.advanceTimersByTime(500)
+    expect(toasts.value).toHaveLength(0)
+  })
 })

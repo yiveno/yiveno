@@ -189,7 +189,7 @@
     "message": "正在保存…"
   },
   "popup_import_failed_fallback": {
-    "message": "书签导入失败。请重新加载扩展后再试。"
+    "message": "书签导入失败。请再试一次；若反复失败，重新加载扩展后再试。"
   },
   "cold_start_eyebrow": {
     "message": "首次设置"

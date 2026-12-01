@@ -6,7 +6,7 @@ import {
   type ChromeBookmarkImportState
 } from '@/core/memory/chrome-bookmark-import-state'
 import { parseChromeBookmarkTreeChangedMessage } from '@/core/messaging/ui-messages'
-import { tChromeBookmarkImportError } from '@/infrastructure/i18n/background-error'
+import { tChromeBookmarkImportError, tSettingsError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -203,7 +203,7 @@ async function handleAuthorize(): Promise<void> {
   try {
     const response = await updateUserSettings({ chromeBookmarkIngestEnabled: true })
     if (!response.ok) {
-      consentError.value = t('getting_started_consent_failed')
+      consentError.value = tSettingsError(response.errorCode)
       logger.warn('Onboarding', '写入导入同意失败', { errorCode: response.errorCode })
       return
     }

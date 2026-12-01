@@ -50,11 +50,18 @@ function scheduleDismiss(id: number, durationMs: number): void {
   dismissTimers.set(id, timer)
 }
 
-/** 展示一条页内 toast（须页面已挂载 `AppToastHost`）。 */
+/** 展示一条页内 toast（须页面已挂载 `AppToastHost`）。同 tone+message 去重并重置计时。 */
 export function showAppToast(input: AppToastShowInput): number {
   const message = input.message.trim()
   if (!message) {
     return -1
+  }
+
+  const durationMs = resolveDurationMs(input.tone, input.durationMs)
+  const existing = toasts.value.find(item => item.tone === input.tone && item.message === message)
+  if (existing) {
+    scheduleDismiss(existing.id, durationMs)
+    return existing.id
   }
 
   const id = ++nextToastId
@@ -64,7 +71,7 @@ export function showAppToast(input: AppToastShowInput): number {
     message
   }
   toasts.value = [...toasts.value, item].slice(-MAX_VISIBLE_TOASTS)
-  scheduleDismiss(id, resolveDurationMs(input.tone, input.durationMs))
+  scheduleDismiss(id, durationMs)
   return id
 }
 

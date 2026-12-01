@@ -189,7 +189,7 @@
     "message": "Saving…"
   },
   "popup_import_failed_fallback": {
-    "message": "Bookmark import failed. Reload the extension and try again."
+    "message": "Bookmark import failed. Try again. If it keeps failing, reload the extension and try again."
   },
   "cold_start_eyebrow": {
     "message": "First-time setup"
