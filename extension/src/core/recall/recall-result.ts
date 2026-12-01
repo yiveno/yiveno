@@ -87,8 +87,8 @@ export type RecallOutcome =
  * - rejected_noise：Gate A 拒绝的硬噪音；未进理解/检索，直接给专属提示
  * - chitchat：闲聊 / 寒暄；未进检索，自然回复并引回找东西
  * - library_empty：库存计数确认为 0；未进理解/检索，空库引导
- * - behavior_not_imported：偏好问题但尚未导入浏览记录
- * - behavior_empty：已导入但无可统计访问
+ * - behavior_not_imported：偏好问题但尚未开启浏览习惯参考
+ * - behavior_empty：已开启但无可统计访问
  * - behavior_topic_unsupported：偏好 + 主题筛选尚未支持
  * - behavior_exhausted：行为候选轮换已到顶
  */
@@ -99,8 +99,8 @@ export type RecallEmptyKind =
   | 'rejected_noise' // Gate A 拒绝的硬噪音；未进理解/检索，直接给专属提示
   | 'chitchat' // 闲聊意图短路；未进检索
   | 'library_empty' // 库存确认为空；未进理解/检索
-  | 'behavior_not_imported' // 未导入浏览记录
-  | 'behavior_empty' // 已导入但 0 行
+  | 'behavior_not_imported' // 未开启浏览习惯参考
+  | 'behavior_empty' // 已开启但 0 行
   | 'behavior_topic_unsupported' // 还不能按主题筛行为
   | 'behavior_exhausted' // 行为轮换到顶
   | 'portrait_inspect' // 画像可查性（「你了解我多少」）

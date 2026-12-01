@@ -3415,26 +3415,17 @@
   "settings_behavior_group_label": {
     "message": "Browsing activity"
   },
-  "settings_behavior_import_title": {
-    "message": "Import browsing history"
+  "settings_behavior_toggle_title": {
+    "message": "Use my browsing habits"
   },
-  "settings_behavior_import_hint": {
-    "message": "Reads URLs, visit counts, and timestamps from Chrome history for the last 90 days. Stored only on this device. You can clear it anytime."
+  "settings_behavior_toggle_hint": {
+    "message": "When this is on, I read URLs, visit counts, and timestamps from your Chrome history for the last 90 days. It stays on this device and helps me answer questions like “which site do I visit most?” and judge your preferences more accurately. You can turn it off or clear it anytime."
   },
-  "settings_behavior_import_action": {
-    "message": "Import browsing history"
+  "settings_behavior_off_status": {
+    "message": "Off. Your browsing history isn’t read."
   },
-  "settings_behavior_import_progress": {
-    "message": "Importing… $1 pages scanned",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "1200"
-      }
-    }
-  },
-  "settings_behavior_import_done": {
-    "message": "Imported $1 URLs covering the last 90 days",
+  "settings_behavior_off_with_data_status": {
+    "message": "Off. No new history is read. Stats for $1 sites from before are still on this device; clear them below if you want.",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -3442,11 +3433,32 @@
       }
     }
   },
+  "settings_behavior_permission_missing_status": {
+    "message": "The browsing history permission is gone, so this is off. Stats from before are still here and can be cleared below; turn the switch on again to re-enable."
+  },
+  "settings_behavior_on_status": {
+    "message": "On · Last 90 days covered, $1 sites counted",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "842"
+      }
+    }
+  },
+  "settings_behavior_import_progress": {
+    "message": "Working… $1 pages scanned",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "1200"
+      }
+    }
+  },
   "settings_behavior_import_permission_denied": {
-    "message": "Permission wasn’t granted. Nothing was imported. You can try again anytime."
+    "message": "Permission wasn’t granted, so this stayed off. Turn the switch on again whenever you’re ready."
   },
   "settings_behavior_import_failed": {
-    "message": "Import didn’t finish. You can try again."
+    "message": "Couldn’t finish turning this on. You can try again."
   },
   "settings_behavior_clear_title": {
     "message": "Clear browsing activity data"
@@ -3551,10 +3563,10 @@
     "message": "That’s all I have from your browsing activity for this."
   },
   "behavior_pref_not_imported": {
-    "message": "Browsing history isn’t imported yet."
+    "message": "Browsing habits are off."
   },
   "behavior_pref_not_imported_link": {
-    "message": "Import it in Settings"
+    "message": "Turn it on in Settings"
   },
   "behavior_pref_empty": {
     "message": "No countable visits in the imported browsing history."
@@ -3563,10 +3575,10 @@
     "message": "Not this one? Say “try another”."
   },
   "error_behavior_import_status_read_failed": {
-    "message": "Couldn’t read browsing import status"
+    "message": "Couldn’t read browsing habits status"
   },
   "error_behavior_import_start_failed": {
-    "message": "Couldn’t start browsing history import"
+    "message": "Couldn’t start reading browsing history"
   },
   "error_behavior_clear_failed": {
     "message": "Couldn’t clear browsing activity data"

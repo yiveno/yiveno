@@ -9,6 +9,8 @@ import { resumeAsyncMemoryEmbeddingAfterAuth } from '@/application/memory/schedu
 import { resumeAsyncMemoryLlmEnrichmentAfterQuota } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { refreshClueLlmCompleterFromDevConfig } from '@/application/recall/refresh-clue-llm-completer'
 import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/listeners/chrome-bookmark-sync'
+import { cancelBehaviorHistoryImport } from '@/application/behavior/import-behavior-history-service'
+import { ensureBehaviorHistoryRefreshAlarm } from '@/infrastructure/sync/behavior-history-refresh-alarm'
 import { ensureLinkStatusSweepAlarm } from '@/infrastructure/sync/link-status-sweep-alarm'
 import { fetchHostedQuota } from '@/infrastructure/ai/hosted-quota-api-client'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
@@ -94,6 +96,15 @@ export async function handleUpdateUserSettings(
     if (typeof parsed.dualThreadContributeAggregatesEnabled === 'boolean') {
       patch.dualThreadContributeAggregatesEnabled = parsed.dualThreadContributeAggregatesEnabled
     }
+    if (typeof parsed.behaviorHistoryEnabled === 'boolean') {
+      if (parsed.behaviorHistoryEnabled) {
+        // 置 true：须已有 history 权限；未授予则保持 false 且不挂闹钟
+        const granted = await chrome.permissions.contains({ permissions: ['history'] })
+        patch.behaviorHistoryEnabled = granted
+      } else {
+        patch.behaviorHistoryEnabled = false
+      }
+    }
     if (parsed.uiLocalePreference !== undefined) {
       patch.uiLocalePreference = parsed.uiLocalePreference
     }
@@ -112,6 +123,14 @@ export async function handleUpdateUserSettings(
     if (typeof patch.linkStatusSweepEnabled === 'boolean') {
       // 巡检开关：挂/卸独立闹钟（不联动 AI）
       await ensureLinkStatusSweepAlarm(patch.linkStatusSweepEnabled)
+    }
+    if (typeof patch.behaviorHistoryEnabled === 'boolean') {
+      if (patch.behaviorHistoryEnabled) {
+        await ensureBehaviorHistoryRefreshAlarm(true)
+      } else {
+        await ensureBehaviorHistoryRefreshAlarm(false)
+        await cancelBehaviorHistoryImport()
+      }
     }
     // 一次性导入授权：只跑 bulk，不挂持续监听（同批开 sync 时由下方 sync 分支 ensure）
     if (typeof patch.chromeBookmarkIngestEnabled === 'boolean') {
@@ -150,7 +169,8 @@ export async function handleUpdateUserSettings(
       aiFeaturesEnabled: settings.aiFeaturesEnabled,
       chromeBookmarkIngestEnabled: settings.chromeBookmarkIngestEnabled,
       chromeBookmarkSyncEnabled: settings.chromeBookmarkSyncEnabled,
-      mcpReadOnlyEnabled: settings.mcpReadOnlyEnabled
+      mcpReadOnlyEnabled: settings.mcpReadOnlyEnabled,
+      behaviorHistoryEnabled: settings.behaviorHistoryEnabled
     })
     return { ok: true, settings }
   } catch (error) {

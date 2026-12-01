@@ -763,7 +763,7 @@ export function useSidepanelColdStart(
     void focusOrOpenSettingsTab({ hash: SETTINGS_HASH_CHROME_BOOKMARK_SYNC })
   }
 
-  /** 偏好空态「导入浏览记录」→ Settings 保存分区行为导入。 */
+  /** 偏好空态「开启浏览习惯」→ Settings 保存分区行为开关。 */
   function handleOpenBehaviorImportSettings(): void {
     void focusOrOpenSettingsTab({ hash: SETTINGS_HASH_BEHAVIOR_IMPORT })
   }

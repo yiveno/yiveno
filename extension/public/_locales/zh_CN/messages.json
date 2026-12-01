@@ -3415,26 +3415,17 @@
   "settings_behavior_group_label": {
     "message": "浏览行为"
   },
-  "settings_behavior_import_title": {
-    "message": "导入浏览记录"
+  "settings_behavior_toggle_title": {
+    "message": "参考浏览习惯"
   },
-  "settings_behavior_import_hint": {
-    "message": "会读取 Chrome 过去 90 天浏览记录里的网址、访问次数和时间戳。只存在本机，随时可清除。"
+  "settings_behavior_toggle_hint": {
+    "message": "开启后，我会读取 Chrome 过去 90 天浏览记录里的网址、访问次数和时间戳，只存在这台设备上，用来更准地回答「我最常看哪个网站」这类问题，也让画像里的偏好判断更有依据。随时可以关掉或清除。"
   },
-  "settings_behavior_import_action": {
-    "message": "导入浏览记录"
+  "settings_behavior_off_status": {
+    "message": "已关闭，不会读取浏览记录。"
   },
-  "settings_behavior_import_progress": {
-    "message": "导入中… 已扫描 $1 个页面",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "1200"
-      }
-    }
-  },
-  "settings_behavior_import_done": {
-    "message": "已导入 $1 个网址，覆盖过去 90 天",
+  "settings_behavior_off_with_data_status": {
+    "message": "已关闭，不会再读取浏览记录。之前统计的 $1 个网址还留在这台设备上，可以在下面清除。",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -3442,11 +3433,32 @@
       }
     }
   },
+  "settings_behavior_permission_missing_status": {
+    "message": "浏览记录权限已不在了，所以这个开关已关闭。之前统计的数据还留着，可以在下面清除；想重新开启就再打开开关。"
+  },
+  "settings_behavior_on_status": {
+    "message": "已开启 · 覆盖过去 90 天，共统计 $1 个网址",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "842"
+      }
+    }
+  },
+  "settings_behavior_import_progress": {
+    "message": "正在处理… 已扫描 $1 个页面",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "1200"
+      }
+    }
+  },
   "settings_behavior_import_permission_denied": {
-    "message": "未获得权限，未导入任何记录。随时可以再试。"
+    "message": "没有拿到权限，所以没有开启。想开的话再打开开关就行。"
   },
   "settings_behavior_import_failed": {
-    "message": "导入没完成，可以再试一次。"
+    "message": "开启没完成，可以再试一次。"
   },
   "settings_behavior_clear_title": {
     "message": "清除行为数据"
@@ -3551,10 +3563,10 @@
     "message": "就这几个了。"
   },
   "behavior_pref_not_imported": {
-    "message": "还没导入浏览记录。"
+    "message": "还没开启浏览习惯参考。"
   },
   "behavior_pref_not_imported_link": {
-    "message": "去设置里导入"
+    "message": "去设置里开启"
   },
   "behavior_pref_empty": {
     "message": "浏览记录里没有可统计的访问。"
@@ -3563,10 +3575,10 @@
     "message": "不是这个？说「换一个」。"
   },
   "error_behavior_import_status_read_failed": {
-    "message": "读不到浏览记录导入状态"
+    "message": "读不到浏览习惯状态"
   },
   "error_behavior_import_start_failed": {
-    "message": "没法开始导入浏览记录"
+    "message": "没法开始读取浏览记录"
   },
   "error_behavior_clear_failed": {
     "message": "清除行为数据失败"

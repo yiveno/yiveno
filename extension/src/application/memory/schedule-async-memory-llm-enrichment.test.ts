@@ -56,6 +56,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       recallOutcomePairSoftAdjustEnabled: true,
       dualThreadLocalLearningEnabled: false,
       dualThreadContributeAggregatesEnabled: false,
+      behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       voiceRecallOpenEnabled: true
     })
@@ -73,6 +74,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       recallOutcomePairSoftAdjustEnabled: true,
       dualThreadLocalLearningEnabled: false,
       dualThreadContributeAggregatesEnabled: false,
+      behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       voiceRecallOpenEnabled: true
     })

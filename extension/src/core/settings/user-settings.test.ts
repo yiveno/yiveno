@@ -7,7 +7,7 @@ import {
 } from '@/core/settings/user-settings'
 
 describe('user-settings', () => {
-  it('默认开启划词浮层与 AI；内容提炼默认关；书签导入与同步默认关', () => {
+  it('默认开启划词浮层与 AI；内容提炼默认关；书签导入与同步默认关；浏览习惯默认关', () => {
     expect(DEFAULT_USER_SETTINGS.selectionToolbarEnabled).toBe(true)
     expect(DEFAULT_USER_SETTINGS.aiFeaturesEnabled).toBe(true)
     expect(DEFAULT_USER_SETTINGS.contentExtractEnabled).toBe(false)
@@ -17,6 +17,7 @@ describe('user-settings', () => {
     expect(DEFAULT_USER_SETTINGS.recallOutcomePairSoftAdjustEnabled).toBe(true)
     expect(DEFAULT_USER_SETTINGS.dualThreadLocalLearningEnabled).toBe(false)
     expect(DEFAULT_USER_SETTINGS.dualThreadContributeAggregatesEnabled).toBe(false)
+    expect(DEFAULT_USER_SETTINGS.behaviorHistoryEnabled).toBe(false)
     expect(DEFAULT_USER_SETTINGS.voiceRecallOpenEnabled).toBe(true)
   })
 
@@ -32,6 +33,7 @@ describe('user-settings', () => {
       recallOutcomePairSoftAdjustEnabled: true,
       dualThreadLocalLearningEnabled: false,
       dualThreadContributeAggregatesEnabled: false,
+      behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       voiceRecallOpenEnabled: true
     })
@@ -49,6 +51,7 @@ describe('user-settings', () => {
       recallOutcomePairSoftAdjustEnabled: true,
       dualThreadLocalLearningEnabled: false,
       dualThreadContributeAggregatesEnabled: false,
+      behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       voiceRecallOpenEnabled: true
     })
@@ -56,10 +59,18 @@ describe('user-settings', () => {
     expect(parseUserSettings({ uiLocalePreference: 'zh_CN' }).uiLocalePreference).toBe('zh_CN')
   })
 
-  it('暗线同意 flag 与内容提炼缺省为 false', () => {
+  it('暗线同意 flag 与内容提炼、浏览习惯缺省为 false', () => {
     expect(parseUserSettings({}).dualThreadLocalLearningEnabled).toBe(false)
     expect(parseUserSettings({}).dualThreadContributeAggregatesEnabled).toBe(false)
     expect(parseUserSettings({}).contentExtractEnabled).toBe(false)
+    expect(parseUserSettings({}).behaviorHistoryEnabled).toBe(false)
+  })
+
+  it('mergeUserSettings 可打开浏览习惯开关', () => {
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { behaviorHistoryEnabled: true })
+        .behaviorHistoryEnabled
+    ).toBe(true)
   })
 
   it('存量缺 sync 且 ingest 开 → sync 真', () => {

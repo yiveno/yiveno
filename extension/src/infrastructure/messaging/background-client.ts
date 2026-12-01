@@ -372,7 +372,7 @@ export async function ensureChromeBookmarksImportedMessage(): Promise<EnsureChro
   return sendBackgroundMessage<EnsureChromeBookmarksImportedResponse>(message)
 }
 
-/** 查询浏览记录导入进度。 */
+/** 查询浏览习惯开关态与读取进度。 */
 export async function fetchBehaviorHistoryImportStatus(): Promise<BehaviorHistoryImportStatusResponse> {
   const message: GetBehaviorHistoryImportStatusMessage = {
     scope: 'background',
@@ -381,7 +381,7 @@ export async function fetchBehaviorHistoryImportStatus(): Promise<BehaviorHistor
   return sendBackgroundMessage<BehaviorHistoryImportStatusResponse>(message)
 }
 
-/** Settings：导入浏览记录（含可选 history 权限）。 */
+/** Settings：触发浏览习惯读取（权限须已在页面手势内 request）。 */
 export async function importBehaviorHistoryMessage(): Promise<ImportBehaviorHistoryResponse> {
   const message: ImportBehaviorHistoryMessage = {
     scope: 'background',

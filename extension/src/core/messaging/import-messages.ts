@@ -17,8 +17,8 @@ export const ImportErrorCodeSchema = z.enum([
   'LIBRARY_TREE_READ_FAILED', // 读取书签树失败
   'COLD_START_STATUS_READ_FAILED', // 读取冷启动门禁状态失败
   'GS_CLUE_SAMPLES_FAILED', // Getting Started 示意 clue 生成失败
-  'BEHAVIOR_IMPORT_STATUS_READ_FAILED', // 读取浏览记录导入状态失败
-  'BEHAVIOR_IMPORT_START_FAILED', // 启动浏览记录导入失败
+  'BEHAVIOR_IMPORT_STATUS_READ_FAILED', // 读取浏览习惯状态失败
+  'BEHAVIOR_IMPORT_START_FAILED', // 启动浏览习惯读取失败
   'BEHAVIOR_CLEAR_FAILED' // 清除行为数据失败
 ])
 
@@ -36,19 +36,19 @@ export type EnsureChromeBookmarksImportedMessage = {
   type: 'ENSURE_CHROME_BOOKMARKS_IMPORTED'
 }
 
-/** 查询浏览记录导入进度。 */
+/** 查询浏览习惯开关态与读取进度。 */
 export type GetBehaviorHistoryImportStatusMessage = {
   scope: BackgroundMessageScope
   type: 'GET_BEHAVIOR_HISTORY_IMPORT_STATUS'
 }
 
-/** 启动浏览记录一次性导入（含可选 history 权限请求）。 */
+/** 启动浏览习惯读取（权限须页面侧已 request）。 */
 export type ImportBehaviorHistoryMessage = {
   scope: BackgroundMessageScope
   type: 'IMPORT_BEHAVIOR_HISTORY'
 }
 
-/** 清除当前 owner 行为统计 + 导入状态。 */
+/** 清除当前 owner 行为统计 + 读取状态。 */
 export type ClearBehaviorHistoryMessage = {
   scope: BackgroundMessageScope
   type: 'CLEAR_BEHAVIOR_HISTORY'
@@ -57,6 +57,14 @@ export type ClearBehaviorHistoryMessage = {
 export type BehaviorHistoryImportStatusSuccessResponse = {
   ok: true
   state: BehaviorHistoryImportState | null
+  /** 有效开关态 = intent && permissionGranted */
+  enabled: boolean
+  /** 用户意图（字段缺失时按已有行为行推断） */
+  intent: boolean
+  /** chrome.permissions.contains({ history }) */
+  permissionGranted: boolean
+  /** 当前 owner 的 behavior_stats 真实行数 */
+  statsCount: number
 }
 
 export type BehaviorHistoryImportStatusErrorResponse = {

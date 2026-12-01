@@ -80,7 +80,7 @@ const emit = defineEmits<{
   toggleDetailExportSelection: [memoryItemId: string]
   /** 空库「导入书签」→ Settings 书签灌库开关 */
   openBookmarkIngestSettings: []
-  /** 偏好空态「导入浏览记录」→ Settings 行为分区 */
+  /** 偏好空态「开启浏览习惯」→ Settings 行为分区 */
   openBehaviorImportSettings: []
   /** 画像推断：批准 */
   portraitApprove: [factId: string]

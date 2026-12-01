@@ -7,6 +7,8 @@ const {
   refreshClueLlmCompleterFromDevConfigMock,
   syncChromeBookmarkSyncListenersWithSyncSettingMock,
   ensureLinkStatusSweepAlarmMock,
+  ensureBehaviorHistoryRefreshAlarmMock,
+  cancelBehaviorHistoryImportMock,
   fetchHostedQuotaMock,
   getWorkerApiAccessTokenMock,
   readBrowserOnlineMock,
@@ -19,6 +21,8 @@ const {
   refreshClueLlmCompleterFromDevConfigMock: vi.fn(async () => undefined),
   syncChromeBookmarkSyncListenersWithSyncSettingMock: vi.fn(async () => undefined),
   ensureLinkStatusSweepAlarmMock: vi.fn(async () => undefined),
+  ensureBehaviorHistoryRefreshAlarmMock: vi.fn(async () => undefined),
+  cancelBehaviorHistoryImportMock: vi.fn(async () => null),
   fetchHostedQuotaMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
   readBrowserOnlineMock: vi.fn(() => true),
@@ -45,6 +49,14 @@ vi.mock('@/background/listeners/chrome-bookmark-sync', () => ({
 
 vi.mock('@/infrastructure/sync/link-status-sweep-alarm', () => ({
   ensureLinkStatusSweepAlarm: ensureLinkStatusSweepAlarmMock
+}))
+
+vi.mock('@/infrastructure/sync/behavior-history-refresh-alarm', () => ({
+  ensureBehaviorHistoryRefreshAlarm: ensureBehaviorHistoryRefreshAlarmMock
+}))
+
+vi.mock('@/application/behavior/import-behavior-history-service', () => ({
+  cancelBehaviorHistoryImport: cancelBehaviorHistoryImportMock
 }))
 
 vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
@@ -81,6 +93,7 @@ const fullSettings = {
   recallOutcomePairSoftAdjustEnabled: true,
   dualThreadLocalLearningEnabled: false,
   dualThreadContributeAggregatesEnabled: false,
+  behaviorHistoryEnabled: false,
   uiLocalePreference: 'system' as const,
   voiceRecallOpenEnabled: true
 }
@@ -218,6 +231,51 @@ describe('settings-handler', () => {
     })
     expect(refreshClueLlmCompleterFromDevConfigMock).not.toHaveBeenCalled()
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
+  })
+
+  it('置 true 未授权不持久化 true 且不挂闹钟', async () => {
+    vi.stubGlobal('chrome', {
+      permissions: { contains: vi.fn(async () => false) }
+    })
+    updateUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      behaviorHistoryEnabled: false
+    })
+
+    const response = await handleUpdateUserSettings({ behaviorHistoryEnabled: true })
+    expect(response.ok).toBe(true)
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({ behaviorHistoryEnabled: false })
+    expect(ensureBehaviorHistoryRefreshAlarmMock).toHaveBeenCalledWith(false)
+    expect(cancelBehaviorHistoryImportMock).toHaveBeenCalled()
+  })
+
+  it('置 true 已授权挂闹钟', async () => {
+    vi.stubGlobal('chrome', {
+      permissions: { contains: vi.fn(async () => true) }
+    })
+    updateUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      behaviorHistoryEnabled: true
+    })
+
+    const response = await handleUpdateUserSettings({ behaviorHistoryEnabled: true })
+    expect(response.ok).toBe(true)
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({ behaviorHistoryEnabled: true })
+    expect(ensureBehaviorHistoryRefreshAlarmMock).toHaveBeenCalledWith(true)
+    expect(cancelBehaviorHistoryImportMock).not.toHaveBeenCalled()
+  })
+
+  it('置 false 清闹钟并取消在途', async () => {
+    updateUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      behaviorHistoryEnabled: false
+    })
+
+    const response = await handleUpdateUserSettings({ behaviorHistoryEnabled: false })
+    expect(response.ok).toBe(true)
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({ behaviorHistoryEnabled: false })
+    expect(ensureBehaviorHistoryRefreshAlarmMock).toHaveBeenCalledWith(false)
+    expect(cancelBehaviorHistoryImportMock).toHaveBeenCalled()
   })
 
   describe('handleGetAiHostedQuota', () => {

@@ -26,7 +26,7 @@ import {
 import { countUnsyncedChromeBookmarkLeaves } from '@/application/capture/chrome-bookmark-sync-staleness'
 import {
   clearBehaviorHistoryData,
-  getBehaviorHistoryImportStatus,
+  getBehaviorHistorySwitchStatus,
   importBehaviorHistory
 } from '@/application/behavior/import-behavior-history-service'
 import {
@@ -81,18 +81,29 @@ export async function handleEnsureChromeBookmarksImported(): Promise<EnsureChrom
   }
 }
 
-/** 返回浏览记录导入进度。 */
+/** 返回浏览习惯开关态与读取进度。 */
 export async function handleGetBehaviorHistoryImportStatus(): Promise<BehaviorHistoryImportStatusResponse> {
-  const startedAt = flowStart('Import', '读取浏览记录导入状态')
+  const startedAt = flowStart('Import', '读取浏览习惯状态')
   try {
-    const state = await getBehaviorHistoryImportStatus()
-    flowOk('Import', '读取浏览记录导入状态', startedAt, {
-      status: state?.status ?? null,
-      importedCount: state?.importedCount ?? null
+    const status = await getBehaviorHistorySwitchStatus()
+    flowOk('Import', '读取浏览习惯状态', startedAt, {
+      enabled: status.enabled,
+      intent: status.intent,
+      permissionGranted: status.permissionGranted,
+      statsCount: status.statsCount,
+      status: status.state?.status ?? null,
+      importedCount: status.state?.importedCount ?? null
     })
-    return { ok: true, state }
+    return {
+      ok: true,
+      state: status.state,
+      enabled: status.enabled,
+      intent: status.intent,
+      permissionGranted: status.permissionGranted,
+      statsCount: status.statsCount
+    }
   } catch (error) {
-    flowFail('Import', '读取浏览记录导入状态', startedAt, error)
+    flowFail('Import', '读取浏览习惯状态', startedAt, error)
     return {
       ok: false,
       errorCode: 'BEHAVIOR_IMPORT_STATUS_READ_FAILED',
@@ -101,12 +112,12 @@ export async function handleGetBehaviorHistoryImportStatus(): Promise<BehaviorHi
   }
 }
 
-/** 启动浏览记录一次性导入。 */
+/** 启动浏览习惯读取（90 天聚合 / 增量刷新）。 */
 export async function handleImportBehaviorHistory(): Promise<ImportBehaviorHistoryResponse> {
-  const startedAt = flowStart('Import', '导入浏览记录')
+  const startedAt = flowStart('Import', '读取浏览习惯')
   try {
     const state = await importBehaviorHistory()
-    flowOk('Import', '导入浏览记录', startedAt, {
+    flowOk('Import', '读取浏览习惯', startedAt, {
       status: state.status,
       importedCount: state.importedCount,
       skippedCount: state.skippedCount,
@@ -114,7 +125,7 @@ export async function handleImportBehaviorHistory(): Promise<ImportBehaviorHisto
     })
     return { ok: true, state }
   } catch (error) {
-    flowFail('Import', '导入浏览记录', startedAt, error)
+    flowFail('Import', '读取浏览习惯', startedAt, error)
     return {
       ok: false,
       errorCode: 'BEHAVIOR_IMPORT_START_FAILED',

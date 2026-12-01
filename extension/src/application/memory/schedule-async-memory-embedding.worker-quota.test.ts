@@ -111,6 +111,7 @@ function defaultSettings() {
     recallOutcomePairSoftAdjustEnabled: true,
     dualThreadLocalLearningEnabled: false,
     dualThreadContributeAggregatesEnabled: false,
+    behaviorHistoryEnabled: false,
     uiLocalePreference: 'system' as const,
     voiceRecallOpenEnabled: true
   }

@@ -80,7 +80,7 @@ export async function resolveBehaviorPreferenceRecall(
 
   const importState = await getBehaviorHistoryImportStatus()
   if (!importState || importState.status !== 'completed') {
-    logger.info('BehaviorRecall', '尚未导入浏览记录', {
+    logger.info('BehaviorRecall', '尚未开启浏览习惯参考', {
       importStatus: importState?.status ?? null
     })
     return buildBehaviorPreferenceEmptyResult({

@@ -54,6 +54,11 @@ export const UserSettingsSchema = z.object({
    */
   dualThreadContributeAggregatesEnabled: z.boolean().default(false),
   /**
+   * 是否参考浏览习惯（读 Chrome history 做本地聚合）。
+   * 默认关；关只停读取、不删已聚合数据；有效态见 effectiveEnabled = intent && permissionGranted。
+   */
+  behaviorHistoryEnabled: z.boolean().default(false),
+  /**
    * 界面语言偏好：system 跟浏览器；en / zh_CN 强制。
    * 只影响 UI 文案，不改变 Recall 线索理解语言策略。
    */
@@ -81,6 +86,7 @@ export const UserSettingsPatchSchema = z.object({
   recallOutcomePairSoftAdjustEnabled: z.boolean().optional(),
   dualThreadLocalLearningEnabled: z.boolean().optional(),
   dualThreadContributeAggregatesEnabled: z.boolean().optional(),
+  behaviorHistoryEnabled: z.boolean().optional(),
   uiLocalePreference: z.enum(['system', 'en', 'zh_CN']).optional(),
   voiceRecallOpenEnabled: z.boolean().optional()
 })
@@ -99,6 +105,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   recallOutcomePairSoftAdjustEnabled: true,
   dualThreadLocalLearningEnabled: false,
   dualThreadContributeAggregatesEnabled: false,
+  behaviorHistoryEnabled: false,
   uiLocalePreference: 'system' satisfies UiLocalePreference,
   voiceRecallOpenEnabled: true
 }

@@ -75,6 +75,7 @@ import {
   tSettingsError,
   tThirdPartyImportError
 } from '@/infrastructure/i18n/background-error'
+import { resolveBehaviorHistoryStatusView } from '@/pages/settings/behavior-history-status-copy'
 import {
   resolveChromeBookmarkImportEntryVisible,
   resolveChromeBookmarkImportStatusView
@@ -160,6 +161,11 @@ export function useSettingsPage() {
   const reimportChromeBookmarksBusy = ref(false)
   const reimportChromeBookmarksDone = ref(false)
   const behaviorImportState = ref<BehaviorHistoryImportState | null>(null)
+  const behaviorHistoryEnabled = ref(false)
+  const behaviorHistoryIntent = ref(false)
+  const behaviorHistoryPermissionGranted = ref(false)
+  const behaviorHistoryStatsCount = ref(0)
+  const savingBehaviorHistory = ref(false)
   const behaviorImportBusy = ref(false)
   const behaviorClearBusy = ref(false)
   const behaviorClearDone = ref(false)
@@ -824,6 +830,10 @@ export function useSettingsPage() {
         return
       }
       behaviorImportState.value = response.state
+      behaviorHistoryEnabled.value = response.enabled
+      behaviorHistoryIntent.value = response.intent
+      behaviorHistoryPermissionGranted.value = response.permissionGranted
+      behaviorHistoryStatsCount.value = response.statsCount
       if (response.state?.status === 'running') {
         if (behaviorImportPollTimer === null) {
           startBehaviorImportPolling()
@@ -838,28 +848,40 @@ export function useSettingsPage() {
   }
 
   const behaviorImportStatusCopy = computed(() => {
-    const state = behaviorImportState.value
-    if (!state) {
-      return ''
-    }
-    if (state.status === 'running') {
-      return t('settings_behavior_import_progress', [String(state.scannedCount ?? 0)])
-    }
-    if (state.status === 'completed') {
-      return t('settings_behavior_import_done', [String(state.importedCount)])
-    }
-    if (state.status === 'failed') {
-      if (state.errorCode === 'BEHAVIOR_IMPORT_PERMISSION_DENIED') {
+    const view = resolveBehaviorHistoryStatusView({
+      enabled: behaviorHistoryEnabled.value,
+      intent: behaviorHistoryIntent.value,
+      permissionGranted: behaviorHistoryPermissionGranted.value,
+      statsCount: behaviorHistoryStatsCount.value,
+      state: behaviorImportState.value,
+      busy: savingBehaviorHistory.value || behaviorImportBusy.value
+    })
+    switch (view.kind) {
+      case 'off':
+        return t('settings_behavior_off_status')
+      case 'off_with_data':
+        return t('settings_behavior_off_with_data_status', [String(view.count)])
+      case 'permission_missing':
+        return t('settings_behavior_permission_missing_status')
+      case 'working':
+        return t('settings_behavior_import_progress', [String(view.count)])
+      case 'on':
+        return t('settings_behavior_on_status', [String(view.count)])
+      case 'denied':
         return t('settings_behavior_import_permission_denied')
-      }
-      return t('settings_behavior_import_failed')
+      case 'failed':
+        return t('settings_behavior_import_failed')
+      default:
+        return ''
     }
-    return ''
   })
 
-  /** 浏览记录导入进度条：busy 或 running → 不确定态。 */
+  /** 浏览习惯进度条：busy 或 running → 不确定态。 */
   const showBehaviorImportProgress = computed(() =>
-    shouldShowBehaviorImportProgress(behaviorImportBusy.value, behaviorImportState.value?.status)
+    shouldShowBehaviorImportProgress(
+      savingBehaviorHistory.value || behaviorImportBusy.value,
+      behaviorImportState.value?.status
+    )
   )
 
   /** 云同步进度槽：savingSync 优先，与立即同步不同时叠同一条。 */
@@ -867,35 +889,60 @@ export function useSettingsPage() {
     resolveSyncProgressSlot(savingSync.value, runningIncrementalSync.value)
   )
 
-  /** 导入浏览记录（含可选 history 权限请求）。 */
-  async function handleImportBehaviorHistory() {
-    if (behaviorImportBusy.value) {
+  /**
+   * 浏览习惯开关。
+   * 开启：手势内 request history → 持久化 → 触发读取；关闭：持久化并停读取。
+   */
+  async function handleBehaviorHistoryToggle(nextValue: boolean) {
+    if (savingBehaviorHistory.value || behaviorImportBusy.value) {
       return
     }
-    behaviorImportBusy.value = true
+    savingBehaviorHistory.value = true
     settingsError.value = ''
     try {
-      // 第一个 await 必须是 permissions.request：用户手势只活到本 handler 的首个 await；
-      // 若先发 IMPORT_BEHAVIOR_HISTORY，SW 内 await bootstrap 后再 request 会丢手势、永不弹窗。
-      if (chrome.permissions?.request) {
-        await chrome.permissions.request({ permissions: ['history'] })
-      }
-      // 无论授权/拒绝都发消息：已授权则 SW request 直通；拒绝则 SW 写 failed + PERMISSION_DENIED
-      const response = await importBehaviorHistoryMessage()
-      if (!response.ok) {
-        settingsError.value = tImportError(response.errorCode)
-        behaviorImportBusy.value = false
+      if (nextValue) {
+        // 第一个 await 必须是 permissions.request：用户手势只活到本 handler 的首个 await；
+        // 若先发消息 / 写 settings，SW 内再 request 会丢手势、永不弹窗。
+        let granted = false
+        if (chrome.permissions?.request) {
+          granted = await chrome.permissions.request({ permissions: ['history'] })
+        }
+        if (granted) {
+          const settingsResponse = await updateUserSettings({ behaviorHistoryEnabled: true })
+          if (!settingsResponse.ok) {
+            settingsError.value = tSettingsError(settingsResponse.errorCode)
+            return
+          }
+        }
+        // 无论授权/拒绝都发消息：拒绝则 SW 写 failed + PERMISSION_DENIED，状态行报真实原因
+        behaviorImportBusy.value = true
+        const response = await importBehaviorHistoryMessage()
+        if (!response.ok) {
+          settingsError.value = tImportError(response.errorCode)
+          behaviorImportBusy.value = false
+          await refreshBehaviorImportStatus()
+          return
+        }
+        behaviorImportState.value = response.state
+        if (response.state.status === 'running') {
+          startBehaviorImportPolling()
+        } else {
+          behaviorImportBusy.value = false
+        }
+        await refreshBehaviorImportStatus()
         return
       }
-      behaviorImportState.value = response.state
-      if (response.state.status === 'running') {
-        startBehaviorImportPolling()
-      } else {
-        behaviorImportBusy.value = false
+
+      const settingsResponse = await updateUserSettings({ behaviorHistoryEnabled: false })
+      if (!settingsResponse.ok) {
+        settingsError.value = tSettingsError(settingsResponse.errorCode)
+        return
       }
+      await refreshBehaviorImportStatus()
     } catch {
       settingsError.value = t('settings_error_update')
-      behaviorImportBusy.value = false
+    } finally {
+      savingBehaviorHistory.value = false
     }
   }
 
@@ -924,6 +971,7 @@ export function useSettingsPage() {
         return false
       }
       behaviorImportState.value = null
+      await refreshBehaviorImportStatus()
       behaviorClearDone.value = true
       behaviorClearDoneTimer = setTimeout(() => {
         behaviorClearDone.value = false
@@ -2254,7 +2302,7 @@ export function useSettingsPage() {
     handleChromeBookmarkSyncToggle,
     handleImportChromeBookmarks,
     handleReimportChromeBookmarks,
-    handleImportBehaviorHistory,
+    handleBehaviorHistoryToggle,
     handleClearBehaviorHistory,
     handleClearLocalMemory,
     handleClearLocalRecallAdaptation,
@@ -2339,6 +2387,11 @@ export function useSettingsPage() {
     reimportChromeBookmarksBusy,
     reimportChromeBookmarksDone,
     reimportChromeBookmarksDoneText,
+    behaviorHistoryEnabled,
+    behaviorHistoryIntent,
+    behaviorHistoryPermissionGranted,
+    behaviorHistoryStatsCount,
+    savingBehaviorHistory,
     behaviorImportBusy,
     behaviorClearBusy,
     behaviorClearDone,

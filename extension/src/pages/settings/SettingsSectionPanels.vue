@@ -57,7 +57,7 @@ const {
   handleLinkStatusSweepToggle,
   handleChromeBookmarkSyncToggle,
   handleImportChromeBookmarks,
-  handleImportBehaviorHistory,
+  handleBehaviorHistoryToggle,
   handleClearBehaviorHistory,
   handleSignIn,
   openBindOtpModal,
@@ -124,7 +124,8 @@ const {
   reimportChromeBookmarksBusy,
   reimportChromeBookmarksDone,
   reimportChromeBookmarksDoneText,
-  behaviorImportBusy,
+  behaviorHistoryEnabled,
+  savingBehaviorHistory,
   behaviorClearBusy,
   behaviorClearDone,
   behaviorImportStatusCopy,
@@ -284,10 +285,10 @@ const {
                 <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-toggle">
                   <div class="settings-toggle-copy">
                     <span class="settings-toggle-title">{{
-                      t('settings_behavior_import_title')
+                      t('settings_behavior_toggle_title')
                     }}</span>
                     <span class="settings-toggle-hint">{{
-                      t('settings_behavior_import_hint')
+                      t('settings_behavior_toggle_hint')
                     }}</span>
                     <span
                       v-if="behaviorImportStatusCopy"
@@ -297,14 +298,12 @@ const {
                       {{ behaviorImportStatusCopy }}
                     </span>
                   </div>
-                  <AppButton
-                    type="button"
-                    variant="tonal"
-                    :busy="behaviorImportBusy"
-                    @click="handleImportBehaviorHistory"
-                  >
-                    {{ t('settings_behavior_import_action') }}
-                  </AppButton>
+                  <AppSwitch
+                    :aria-label="t('settings_behavior_toggle_title')"
+                    :model-value="behaviorHistoryEnabled"
+                    :busy="savingBehaviorHistory"
+                    @update:model-value="handleBehaviorHistoryToggle"
+                  />
                 </div>
                 <AppLinearProgress
                   v-if="showBehaviorImportProgress"
