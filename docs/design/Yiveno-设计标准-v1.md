@@ -427,15 +427,17 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **插槽排版：** `vault-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
 
-**行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（91；算式：26 + max(14×1.4×2, 40) + 8 + 16.8）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。Vault 壳宽与设置页对齐（`max-width: 960px`、侧栏 `160px`、≤640px 单列）。
+**主标识：** 书签标题与摘录正文均为**单行**（`nowrap` + ellipsis）；标题 `flex: 1 1 auto` + `min-width: 0`，其后附注/已提炼等标记与操作项 `flex-shrink: 0`，与标题留 gap，标题不压标记。
 
-**卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。
+**行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（71；算式：26 + 14×1.4 + 8 + 16.8）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。Vault 壳宽与设置页对齐（`max-width: 960px`、侧栏 `160px`、≤640px 单列）。
+
+**卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。悬浮操作层高度贴齐首行（钮缩至首行高），**禁止**溢出卡片。
 
 **操作钮显隐：** 指针设备（`hover: hover`）默认隐藏 `#actions`，悬停条目或 `focus-within` 时淡入；触屏无 hover 时保持常显。detail export 多选模式仍不渲染操作钮。
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**平铺无缝加载（Normative · 2026-12-03）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部状态：加载中用 `vault_loading`；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。首屏 `loading` 用 `AppSkeleton` 拼卡片骨架列（同 91px 行高与 `--space-xs` 间距）；**静默刷新（`listRefreshing`）不闪骨架**，仅保留 status 文案。
+**平铺无缝加载（Normative · 2026-12-03）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部状态：加载中用 `vault_loading`；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。首屏 `loading` 用 `AppSkeleton` 拼卡片骨架列（同 71px 行高与 `--space-xs` 间距）；**静默刷新（`listRefreshing`）不闪骨架**，仅保留 status 文案。
 
 **资产面板查找入口（Normative · 2026-12-03）：** 工具栏右侧、导出左侧；**单容器形变**——收起=圆形描边按钮（边框同导出 `border-strong` + accent 图标）；展开=同容器向左加宽、圆角由 `--radius-full` → `--radius-sm`，查找图标留左，输入与清除钮淡入。宽/圆角/淡入约 **220ms** `--motion-easing-standard`；`prefers-reduced-motion` 直接切换。行为：空失焦收回、有字保持、Esc 清空收回、清除保焦；`aria-expanded` 反映状态。
 

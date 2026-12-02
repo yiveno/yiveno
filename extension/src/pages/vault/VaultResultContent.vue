@@ -278,7 +278,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  min-height: 40px;
+  min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
 .vault-visually-hidden {

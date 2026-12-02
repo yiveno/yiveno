@@ -9,7 +9,7 @@ import {
 
 /**
  * 摘录卡片虚拟行 stride（统一行高）。
- * 内容高 = BOOKMARK_VAULT_ROW_HEIGHT（91）；stride = 内容高 + BOOKMARK_VAULT_ROW_GAP_PX（8）。
+ * 内容高 = BOOKMARK_VAULT_ROW_HEIGHT（71）；stride = 内容高 + BOOKMARK_VAULT_ROW_GAP_PX（8）。
  */
 export function getExcerptVaultRowStride(): number {
   return BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX

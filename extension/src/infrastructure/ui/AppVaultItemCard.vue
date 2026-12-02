@@ -127,6 +127,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
     top: 0;
     right: 0;
     z-index: 1;
+    height: 100%;
     margin: 0;
     padding-left: var(--space-sm);
     background: linear-gradient(
@@ -199,9 +200,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   overflow: hidden;
 }
 
-/* 首行不低于 40px actions 覆盖层；与 BOOKMARK_VAULT_ROW_HEIGHT=91 定额首行 min 对齐 */
+/* 首行与单行标题对齐；悬浮操作层 height:100% 贴齐，见 BOOKMARK_VAULT_ROW_HEIGHT=71 */
 .app-vault-item-card__body > .lib-item-row--split:first-of-type {
-  min-height: 40px;
+  min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
 /* 短内容时页脚贴底，与多行卡对齐（fill 行高时生效） */
@@ -257,21 +258,24 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   align-items: center;
   width: 20px;
   height: 20px;
-  margin-top: 1px;
   color: var(--accent);
 }
 
 .app-vault-item-card__title {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .lib-item-actions {
   display: flex;
   flex-shrink: 0;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2xs);
-  margin-top: -2px;
-  margin-right: -2px;
+}
+
+/* 操作钮缩至首行高度，避免 40×40 覆盖层溢出单行卡 */
+.lib-item-actions :deep(.app-icon-button) {
+  width: 20px;
+  height: 20px;
 }
 </style>
