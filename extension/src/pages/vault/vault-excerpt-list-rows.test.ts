@@ -31,13 +31,15 @@ describe('vault-excerpt-list-rows', () => {
       },
       clues: { note: 'n' },
       createdAt: '2026-01-15T10:00:00.000Z',
-      updatedAt: '2026-01-15T10:00:00.000Z'
+      updatedAt: '2026-01-16T10:00:00.000Z'
     } as MemoryItem
 
     const rows = buildExcerptVaultListRows([item])
     expect(rows[0]?.savedAtLabel).toBeTruthy()
     expect(rows[0]?.note).toBe('n')
     expect(rows[0]?.kind).toBe('text_excerpt')
+    expect(rows[0]?.updatedAt).toBe('2026-01-16T10:00:00.000Z')
+    expect(rows[0]?.domain).toBe('example.com')
   })
 
   it('收集书签 export id', () => {

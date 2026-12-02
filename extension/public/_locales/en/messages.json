@@ -2151,6 +2151,30 @@
   "vault_folder_unnamed": {
     "message": "Unnamed folder"
   },
+  "vault_hover_detail_aria": {
+    "message": "Item details"
+  },
+  "vault_hover_label_saved_at": {
+    "message": "Saved"
+  },
+  "vault_hover_label_bookmarked_at": {
+    "message": "Bookmarked"
+  },
+  "vault_hover_label_updated_at": {
+    "message": "Updated"
+  },
+  "vault_hover_label_source": {
+    "message": "Source"
+  },
+  "vault_hover_label_folder": {
+    "message": "Folder"
+  },
+  "vault_hover_label_note": {
+    "message": "Note"
+  },
+  "vault_hover_excerpt_truncated_hint": {
+    "message": "Full text is on the detail page"
+  },
   "vault_add_note_aria": {
     "message": "Add note"
   },

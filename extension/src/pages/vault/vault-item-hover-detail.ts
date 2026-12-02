@@ -1,0 +1,383 @@
+/**
+ * Vault 资产卡悬浮详情：延迟出层 / 移出宽限 / 视口定位 / 字段组装。
+ * 纯逻辑，便于单测；不拦点击（浮层 pointer-events: none）。
+ */
+
+import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
+import { extractDomainFromUrl } from '@/core/memory/payload'
+import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+
+/** 悬停多久后出详情卡（避免快速划过闪烁）。 */
+export const VAULT_HOVER_DETAIL_SHOW_DELAY_MS = 280
+
+/** 移出后多久才真正收起（短抖动宽限）。 */
+export const VAULT_HOVER_DETAIL_LEAVE_GRACE_MS = 120
+
+/** 详情卡目标宽。 */
+export const VAULT_HOVER_DETAIL_WIDTH_PX = 360
+
+/** 摘录正文展示上限（字面；过长截断 + 省略提示）。 */
+export const VAULT_HOVER_EXCERPT_MAX_CHARS = 600
+
+export type VaultHoverDetailPlacement = {
+  top: number
+  left: number
+  width: number
+  maxHeight: number
+  /** 相对锚点：下方或上方 */
+  side: 'below' | 'above'
+}
+
+/** 时间行标签 i18n key（存入于 / 收藏于 / 更新于）。 */
+export type VaultHoverTimeLabelKey =
+  'vault_hover_label_saved_at' | 'vault_hover_label_bookmarked_at' | 'vault_hover_label_updated_at'
+
+/** 悬浮详情只读字段（空字段在 UI 整行隐藏）。 */
+export type VaultHoverDetailFields = {
+  kind: 'bookmark' | 'text_excerpt'
+  /** 内容主文：摘录全文或书签标题 */
+  contentText: string | null
+  contentTruncated: boolean
+  note: string | null
+  /** 有框选裁剪时传 memoryItemId，组件异步拉图；无则 null */
+  regionPreviewMemoryItemId: string | null
+  domain: string | null
+  url: string | null
+  folderPath: string | null
+  primaryTimeLabelKey: Extract<
+    VaultHoverTimeLabelKey,
+    'vault_hover_label_saved_at' | 'vault_hover_label_bookmarked_at'
+  >
+  primaryTimeValue: string | null
+  updatedTimeValue: string | null
+}
+
+export type VaultHoverDetailSourceInput = {
+  kind: 'bookmark' | 'text_excerpt'
+  /** 书签标题 */
+  title?: string | null
+  /** 摘录正文 */
+  excerpt?: string | null
+  note?: string | null
+  url?: string | null
+  domain?: string | null
+  folderPath?: string | null
+  /** 存入 / 收藏 ISO */
+  savedAtIso?: string | null
+  /** 更新 ISO；与存入不同才展示 */
+  updatedAtIso?: string | null
+  /**
+   * 可查框选裁剪的 memoryItemId。
+   * 合成书签 / 无 UUID 的条目传 null。
+   */
+  regionPreviewMemoryItemId?: string | null
+  /** chromeOnly 合成书签：不查框选图 */
+  chromeOnly?: boolean
+}
+
+/** 截断过长正文；保留截断标志供「全文见详情」提示。 */
+export function truncateVaultHoverContent(
+  text: string,
+  maxChars: number = VAULT_HOVER_EXCERPT_MAX_CHARS
+): { text: string; truncated: boolean } {
+  const trimmed = text.trim()
+  if (!trimmed) {
+    return { text: '', truncated: false }
+  }
+  if (trimmed.length <= maxChars) {
+    return { text: trimmed, truncated: false }
+  }
+  return { text: `${trimmed.slice(0, maxChars).trimEnd()}…`, truncated: true }
+}
+
+/** 存入与更新是否视为不同（精确到秒即可；同秒不展示更新行）。 */
+export function shouldShowVaultHoverUpdatedAt(
+  savedAtIso: string | null | undefined,
+  updatedAtIso: string | null | undefined
+): boolean {
+  const saved = savedAtIso?.trim()
+  const updated = updatedAtIso?.trim()
+  if (!saved || !updated) {
+    return false
+  }
+  const savedMs = Date.parse(saved)
+  const updatedMs = Date.parse(updated)
+  if (Number.isNaN(savedMs) || Number.isNaN(updatedMs)) {
+    return saved !== updated
+  }
+  return updatedMs !== savedMs
+}
+
+/**
+ * 由书签索引父链现算文件夹路径（如「书签栏 / Study」）。
+ * 从叶子的 parent 向上；无名文件夹用 unnamedLabel。
+ */
+export function resolveBookmarkFolderPath(
+  nodeById: ReadonlyMap<string, Pick<BookmarkVaultIndexNode, 'parentId' | 'kind' | 'title'>>,
+  bookmarkChromeId: string,
+  unnamedLabel: string
+): string | null {
+  const leaf = nodeById.get(bookmarkChromeId)
+  if (!leaf || leaf.kind !== 'bookmark') {
+    return null
+  }
+  const parts: string[] = []
+  const seen = new Set<string>()
+  let parentId = leaf.parentId
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId)
+    const parent = nodeById.get(parentId)
+    if (!parent || parent.kind !== 'folder') {
+      break
+    }
+    const title = parent.title.trim() || unnamedLabel
+    parts.unshift(title)
+    parentId = parent.parentId
+  }
+  return parts.length > 0 ? parts.join(' / ') : null
+}
+
+function resolveDomain(
+  url: string | null | undefined,
+  domain: string | null | undefined
+): string | null {
+  const direct = domain?.trim()
+  if (direct) {
+    return direct
+  }
+  const rawUrl = url?.trim()
+  if (!rawUrl) {
+    return null
+  }
+  try {
+    return extractDomainFromUrl(rawUrl)
+  } catch {
+    return null
+  }
+}
+
+/** 组装悬浮详情字段；空字段保持 null（UI 整行不渲染）。 */
+export function buildVaultHoverDetailFields(
+  input: VaultHoverDetailSourceInput
+): VaultHoverDetailFields {
+  const kind = input.kind
+  let contentText: string | null = null
+  let contentTruncated = false
+  if (kind === 'text_excerpt') {
+    const excerpt = input.excerpt?.trim() || ''
+    if (excerpt) {
+      const clipped = truncateVaultHoverContent(excerpt)
+      contentText = clipped.text
+      contentTruncated = clipped.truncated
+    }
+  } else {
+    const title = input.title?.trim() || ''
+    contentText = title || null
+  }
+
+  const note = input.note?.trim() || null
+  const url = input.url?.trim() || null
+  const domain = resolveDomain(url, input.domain)
+  const folderPath = kind === 'bookmark' ? input.folderPath?.trim() || null : null
+
+  const savedAtIso = input.savedAtIso?.trim() || null
+  const primaryTimeValue = savedAtIso ? formatVaultSavedAt(savedAtIso) || null : null
+  const primaryTimeLabelKey =
+    kind === 'bookmark' ? 'vault_hover_label_bookmarked_at' : 'vault_hover_label_saved_at'
+
+  const showUpdated = shouldShowVaultHoverUpdatedAt(savedAtIso, input.updatedAtIso)
+  const updatedTimeValue =
+    showUpdated && input.updatedAtIso ? formatVaultSavedAt(input.updatedAtIso.trim()) || null : null
+
+  const canPreviewRegion =
+    kind === 'text_excerpt' &&
+    input.chromeOnly !== true &&
+    Boolean(input.regionPreviewMemoryItemId?.trim())
+
+  return {
+    kind,
+    contentText,
+    contentTruncated,
+    note,
+    regionPreviewMemoryItemId: canPreviewRegion
+      ? (input.regionPreviewMemoryItemId?.trim() ?? null)
+      : null,
+    domain,
+    url,
+    folderPath,
+    primaryTimeLabelKey,
+    primaryTimeValue,
+    updatedTimeValue
+  }
+}
+
+/**
+ * 视口内摆放详情卡：优先锚点下方，不够则上方；水平贴左（避开右上操作钮），夹紧不溢出。
+ * 坐标相对 viewport（position: fixed）。
+ */
+export function placeVaultHoverDetailCard(input: {
+  anchor: DOMRect
+  viewport: Pick<DOMRect, 'top' | 'left' | 'right' | 'bottom' | 'width' | 'height'>
+  cardWidth?: number
+  cardHeightEstimate?: number
+  gap?: number
+  /** 右侧操作区预留，避免与卡体重叠时盖住操作钮 */
+  actionSafeRightPx?: number
+}): VaultHoverDetailPlacement {
+  const gap = input.gap ?? 8
+  const actionSafe = input.actionSafeRightPx ?? 48
+  const width = Math.min(
+    input.cardWidth ?? VAULT_HOVER_DETAIL_WIDTH_PX,
+    Math.max(160, input.viewport.width - 16)
+  )
+  const estimate = input.cardHeightEstimate ?? 280
+  const spaceBelow = input.viewport.bottom - input.anchor.bottom - gap
+  const spaceAbove = input.anchor.top - input.viewport.top - gap
+  const preferBelow = spaceBelow >= Math.min(estimate, 140) || spaceBelow >= spaceAbove
+
+  let top: number
+  let maxHeight: number
+  let side: 'below' | 'above'
+  if (preferBelow) {
+    side = 'below'
+    top = input.anchor.bottom + gap
+    maxHeight = Math.max(96, input.viewport.bottom - top - 8)
+  } else {
+    side = 'above'
+    maxHeight = Math.max(96, Math.min(estimate, spaceAbove))
+    top = input.anchor.top - gap - Math.min(estimate, maxHeight)
+    if (top < input.viewport.top + 8) {
+      top = input.viewport.top + 8
+      maxHeight = Math.max(96, input.anchor.top - gap - top)
+    }
+  }
+
+  // 贴锚点左侧；若锚点很宽则避开右侧操作区
+  const preferredLeft = Math.min(input.anchor.left, input.anchor.right - actionSafe - width)
+  const minLeft = input.viewport.left + 8
+  const maxLeft = input.viewport.right - width - 8
+  const left = Math.min(Math.max(preferredLeft, minLeft), Math.max(minLeft, maxLeft))
+
+  return { top, left, width, maxHeight, side }
+}
+
+type TimerHandle = ReturnType<typeof setTimeout>
+
+/**
+ * 延迟显示 + 移出宽限控制器（同一时间只服务一张卡）。
+ * leave 后 graceMs 内再 enter 同卡 → 保持显示 / 续上待显示，不闪烁。
+ */
+export function createVaultHoverDetailController(options?: {
+  showDelayMs?: number
+  leaveGraceMs?: number
+  schedule?: (fn: () => void, ms: number) => TimerHandle
+  cancel?: (id: TimerHandle) => void
+}) {
+  const showDelayMs = options?.showDelayMs ?? VAULT_HOVER_DETAIL_SHOW_DELAY_MS
+  const leaveGraceMs = options?.leaveGraceMs ?? VAULT_HOVER_DETAIL_LEAVE_GRACE_MS
+  const schedule = options?.schedule ?? ((fn, ms) => setTimeout(fn, ms))
+  const cancelTimer = options?.cancel ?? ((id: TimerHandle) => clearTimeout(id))
+
+  let showTimer: TimerHandle | null = null
+  let leaveTimer: TimerHandle | null = null
+  let activeCardId: string | null = null
+  let visibleCardId: string | null = null
+
+  function clearShowTimer(): void {
+    if (showTimer !== null) {
+      cancelTimer(showTimer)
+      showTimer = null
+    }
+  }
+
+  function clearLeaveTimer(): void {
+    if (leaveTimer !== null) {
+      cancelTimer(leaveTimer)
+      leaveTimer = null
+    }
+  }
+
+  return {
+    /** 指针进入 / 键盘聚焦：delay 后 onShow；换卡取消上一计时。 */
+    enter(cardId: string, onShow: () => void): void {
+      clearLeaveTimer()
+      if (visibleCardId === cardId && showTimer === null) {
+        activeCardId = cardId
+        return
+      }
+      if (activeCardId === cardId && showTimer !== null) {
+        return
+      }
+      clearShowTimer()
+      activeCardId = cardId
+      showTimer = schedule(() => {
+        showTimer = null
+        visibleCardId = cardId
+        onShow()
+      }, showDelayMs)
+    },
+    /** 指针离开 / 失焦：取消待显示；已显示则 grace 后 onHide。 */
+    leave(cardId: string, onHide: () => void): void {
+      if (activeCardId !== cardId && visibleCardId !== cardId) {
+        return
+      }
+      clearShowTimer()
+      clearLeaveTimer()
+      leaveTimer = schedule(() => {
+        leaveTimer = null
+        if (activeCardId === cardId) {
+          activeCardId = null
+        }
+        if (visibleCardId === cardId) {
+          visibleCardId = null
+          onHide()
+        }
+      }, leaveGraceMs)
+    },
+    /** 强制取消（滚动 / 卸载 / 导出模式）。 */
+    cancelAll(onHide?: () => void): void {
+      clearShowTimer()
+      clearLeaveTimer()
+      const wasVisible = visibleCardId !== null
+      activeCardId = null
+      visibleCardId = null
+      if (wasVisible) {
+        onHide?.()
+      }
+    },
+    getActiveCardId(): string | null {
+      return activeCardId
+    },
+    getVisibleCardId(): string | null {
+      return visibleCardId
+    }
+  }
+}
+
+/** 滚动根：Vault 列表容器。 */
+export function resolveVaultHoverDetailScrollRoot(from: Element | null): HTMLElement | null {
+  if (!from) {
+    return null
+  }
+  return (
+    (from.closest('.excerpt-vault-scroll') as HTMLElement | null) ??
+    (from.closest('.bookmark-tree-scroll') as HTMLElement | null)
+  )
+}
+
+/** 绑定滚动即收起。 */
+export function bindVaultHoverDetailScrollDismiss(
+  scrollRoot: EventTarget | null,
+  onDismiss: () => void
+): () => void {
+  if (!scrollRoot) {
+    return () => {}
+  }
+  const handler = (): void => {
+    onDismiss()
+  }
+  scrollRoot.addEventListener('scroll', handler, { passive: true })
+  return () => {
+    scrollRoot.removeEventListener('scroll', handler)
+  }
+}

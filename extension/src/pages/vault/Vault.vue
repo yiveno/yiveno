@@ -9,6 +9,7 @@ import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import {
+  buildBookmarkVaultNodeMap,
   computeBookmarkVaultStructureHash,
   patchBookmarkNoteInIndex
 } from '@/core/memory/bookmark-vault-index'
@@ -132,6 +133,10 @@ let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 /** 书签树过滤后可见行数（含文件夹）；仅书签浏览态用。 */
 const bookmarkVisibleRowCount = ref(0)
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
+/** 书签索引节点表（悬浮详情文件夹路径；随 index 重建）。 */
+const bookmarkNodeById = computed(() =>
+  bookmarkIndex.value ? buildBookmarkVaultNodeMap(bookmarkIndex.value) : null
+)
 const bookmarkStructureHash = ref('')
 const bookmarkSyncReady = ref(false)
 /** Chrome 书签导入状态（与树并行拉取；storage 事件驱动刷新）。 */
@@ -1454,6 +1459,7 @@ onUnmounted(() => {
                 :detail-export-selection-revision="detailExportSelectionRevision"
                 :deleting-id="deletingId"
                 :auto-extract-index="autoExtractIndex"
+                :bookmark-node-by-id="bookmarkNodeById"
                 @activate="handleVaultRowActivate"
                 @edit-note="openNoteEditor"
                 @delete-excerpt="handleDeleteExcerpt"

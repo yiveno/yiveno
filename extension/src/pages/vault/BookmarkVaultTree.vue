@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, markRaw, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
-import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
+import type {
+  BookmarkVaultIndex,
+  BookmarkVaultVisibleRow
+} from '@/core/memory/bookmark-vault-index'
 import {
   buildBookmarkVaultNodeMap,
   collectDefaultExpandedFolderIdsFromIndex,
   flattenBookmarkVaultVisibleRows
 } from '@/core/memory/bookmark-vault-index'
+import { extractDomainFromUrl } from '@/core/memory/payload'
 import { flattenBookmarkVaultSearchVisibleRows } from '@/core/memory/bookmark-vault-tree-search'
 import {
   buildBookmarkVaultRowMetrics,
   resolveBookmarkVaultVisibleSlice
 } from '@/core/memory/bookmark-vault-virtual-list'
+import { t } from '@/infrastructure/i18n/t'
 import {
   readBookmarkVaultTreeExpandedSession,
   schedulePersistBookmarkVaultTreeExpanded
@@ -20,6 +25,13 @@ import { buildBookmarkVaultRowMemoDeps } from '@/pages/vault/bookmark-vault-tree
 import BookmarkVaultTreeRow from '@/pages/vault/BookmarkVaultTreeRow.vue'
 import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
 import { resolveAutoExtractEntryForUrl } from '@/pages/vault/vault-auto-extract-index'
+import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue'
+import {
+  buildVaultHoverDetailFields,
+  resolveBookmarkFolderPath,
+  type VaultHoverDetailFields
+} from '@/pages/vault/vault-item-hover-detail'
+import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
 
 defineOptions({ name: 'BookmarkVaultTree' })
@@ -179,11 +191,65 @@ function toggleFolder(chromeId: string, depth: number): void {
 
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
+const {
+  hoverVisible,
+  hoverFields,
+  hoverPlacement,
+  onCardPointerEnter,
+  onCardPointerLeave,
+  onCardFocusIn,
+  onCardFocusOut,
+  dismissHover
+} = useVaultItemHoverDetail({
+  isDisabled: () => props.showDetailExportSelection === true
+})
+
+watch(
+  () => props.showDetailExportSelection === true,
+  active => {
+    if (active) {
+      dismissHover()
+    }
+  }
+)
+
 function bookmarkExtractHref(row: (typeof renderedRows.value)[number]): string | null {
   if (row.kind !== 'bookmark' || !props.autoExtractIndex) {
     return null
   }
   return resolveAutoExtractEntryForUrl(props.autoExtractIndex, row.url)?.href ?? null
+}
+
+function buildHoverFieldsForBookmarkRow(
+  row: BookmarkVaultVisibleRow
+): VaultHoverDetailFields | null {
+  if (row.kind !== 'bookmark') {
+    return null
+  }
+  let domain: string | null = null
+  if (row.url) {
+    try {
+      domain = extractDomainFromUrl(row.url)
+    } catch {
+      domain = null
+    }
+  }
+  const folderPath = resolveBookmarkFolderPath(
+    nodeById.value,
+    row.chromeId,
+    t('vault_folder_unnamed')
+  )
+  return buildVaultHoverDetailFields({
+    kind: 'bookmark',
+    title: row.title,
+    note: row.note ?? null,
+    url: row.url ?? null,
+    domain,
+    folderPath,
+    savedAtIso: row.savedAt ?? null,
+    updatedAtIso: null,
+    chromeOnly: !row.memoryItemId
+  })
 }
 
 function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[] {
@@ -224,14 +290,24 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
           :deleting-id="deletingId"
           :extracted-detail-href="bookmarkExtractHref(row)"
+          :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
           @toggle-folder="toggleFolder"
           @edit-note="$emit('editNote', $event)"
           @open-bookmark="$emit('openBookmark', $event)"
           @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
           @delete-bookmark="$emit('deleteBookmark', $event)"
+          @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
+          @hover-leave="onCardPointerLeave"
+          @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
+          @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"
         />
       </div>
     </div>
+    <VaultItemHoverDetailCard
+      :visible="hoverVisible"
+      :fields="hoverFields"
+      :placement="hoverPlacement"
+    />
   </div>
 </template>
 

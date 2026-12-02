@@ -73,6 +73,7 @@ import type {
   SearchVaultItemsMessage,
   GetMemoryItemMessage,
   GetPagePreviewMessage,
+  GetRegionPreviewMessage,
   DeleteMemoryItemMessage,
   UpdateMemoryNoteMessage,
   RecordMemoryOpenMessage,
@@ -362,6 +363,18 @@ export async function getPagePreview(
   const message: GetPagePreviewMessage = {
     scope: 'background',
     type: 'GET_PAGE_PREVIEW',
+    payload
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** Vault 悬浮详情：按 memoryItemId 取本机框选裁剪 JPEG（回传 data URL）。 */
+export async function getRegionPreview(
+  payload: GetRegionPreviewMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  const message: GetRegionPreviewMessage = {
+    scope: 'background',
+    type: 'GET_REGION_PREVIEW',
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)

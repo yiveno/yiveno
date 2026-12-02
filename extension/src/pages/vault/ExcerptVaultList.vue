@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
+import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
   getExcerptVaultRowStride
@@ -16,6 +17,13 @@ import {
   type AutoExtractIndexEntry
 } from '@/pages/vault/vault-auto-extract-index'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
+import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue'
+import {
+  buildVaultHoverDetailFields,
+  resolveBookmarkFolderPath,
+  type VaultHoverDetailFields
+} from '@/pages/vault/vault-item-hover-detail'
+import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
 
 defineOptions({ name: 'ExcerptVaultList' })
@@ -29,6 +37,8 @@ const props = defineProps<{
   deletingId: string | null
   /** 本 owner auto_extract URL 索引（徽标）。 */
   autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
+  /** 书签索引节点表（文件夹路径现算；可空）。 */
+  bookmarkNodeById?: ReadonlyMap<string, BookmarkVaultIndexNode> | null
 }>()
 
 const emit = defineEmits<{
@@ -86,6 +96,28 @@ const renderedRows = computed(() =>
 
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
+const {
+  hoverVisible,
+  hoverFields,
+  hoverPlacement,
+  onCardPointerEnter,
+  onCardPointerLeave,
+  onCardFocusIn,
+  onCardFocusOut,
+  dismissHover
+} = useVaultItemHoverDetail({
+  isDisabled: () => props.detailExportMode
+})
+
+watch(
+  () => props.detailExportMode,
+  active => {
+    if (active) {
+      dismissHover()
+    }
+  }
+)
+
 let resizeObserver: ResizeObserver | null = null
 
 onMounted(() => {
@@ -115,6 +147,51 @@ function excerptRowStyle(row: ExcerptVaultListRow): { height: string } {
 
 function isDetailExportSelected(id: string): boolean {
   return props.selectedDetailExportIds.has(id)
+}
+
+function buildHoverFieldsForRow(row: ExcerptVaultListRow): VaultHoverDetailFields {
+  const folderPath =
+    row.kind === 'bookmark' && row.chromeBookmarkId && props.bookmarkNodeById
+      ? resolveBookmarkFolderPath(
+          props.bookmarkNodeById,
+          row.chromeBookmarkId,
+          t('vault_folder_unnamed')
+        )
+      : null
+  return buildVaultHoverDetailFields({
+    kind: row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt',
+    title: row.title,
+    excerpt: row.excerpt,
+    note: row.note,
+    url: row.sourceUrl ?? null,
+    domain: row.domain ?? null,
+    folderPath,
+    savedAtIso: row.savedAt,
+    updatedAtIso: row.chromeOnly ? null : row.updatedAt,
+    regionPreviewMemoryItemId: row.kind === 'text_excerpt' && !row.chromeOnly ? row.id : null,
+    chromeOnly: row.chromeOnly === true
+  })
+}
+
+function hoverAnchorFromEvent(event: Event): HTMLElement | null {
+  const current = event.currentTarget
+  return current instanceof HTMLElement ? current : null
+}
+
+function handleRowPointerEnter(row: ExcerptVaultListRow, event: PointerEvent): void {
+  onCardPointerEnter(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row))
+}
+
+function handleRowPointerLeave(row: ExcerptVaultListRow): void {
+  onCardPointerLeave(row.id)
+}
+
+function handleRowFocusIn(row: ExcerptVaultListRow, event: FocusEvent): void {
+  onCardFocusIn(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row))
+}
+
+function handleRowFocusOut(row: ExcerptVaultListRow, event: FocusEvent): void {
+  onCardFocusOut(row.id, event.relatedTarget, hoverAnchorFromEvent(event))
 }
 
 function excerptExtractHref(row: ExcerptVaultListRow): string | null {
@@ -174,6 +251,10 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
           class="excerpt-vault-item"
           role="listitem"
           :style="excerptRowStyle(row)"
+          @pointerenter="handleRowPointerEnter(row, $event)"
+          @pointerleave="handleRowPointerLeave(row)"
+          @focusin="handleRowFocusIn(row, $event)"
+          @focusout="handleRowFocusOut(row, $event)"
         >
           <AppVaultItemCard
             :href="row.href"
@@ -251,6 +332,11 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
         </div>
       </div>
     </div>
+    <VaultItemHoverDetailCard
+      :visible="hoverVisible"
+      :fields="hoverFields"
+      :placement="hoverPlacement"
+    />
   </div>
 </template>
 

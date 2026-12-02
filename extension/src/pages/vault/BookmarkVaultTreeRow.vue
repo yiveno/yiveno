@@ -12,6 +12,7 @@ import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { resolveBookmarkActivateAction } from '@/pages/vault/bookmark-vault-activate'
+import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
 
 defineOptions({ name: 'BookmarkVaultTreeRow' })
 
@@ -26,6 +27,8 @@ const props = defineProps<{
   deletingId?: string | null | undefined
   /** 已提炼摘要详情页 href；有则显示徽标 */
   extractedDetailHref?: string | null | undefined
+  /** 悬浮详情字段（仅书签行；文件夹行不传） */
+  hoverDetailFields?: VaultHoverDetailFields | null
 }>()
 
 const emit = defineEmits<{
@@ -46,6 +49,12 @@ const emit = defineEmits<{
   ]
   toggleDetailExportSelection: [memoryItemId: string]
   deleteBookmark: [memoryItemId: string]
+  hoverEnter: [payload: { cardId: string; anchorEl: HTMLElement; fields: VaultHoverDetailFields }]
+  hoverLeave: [cardId: string]
+  hoverFocusIn: [payload: { cardId: string; anchorEl: HTMLElement; fields: VaultHoverDetailFields }]
+  hoverFocusOut: [
+    payload: { cardId: string; relatedTarget: EventTarget | null; cardRoot: Element | null }
+  ]
 }>()
 
 /** 行高留给虚拟列表 stride；缩进步长交给 CSS（--vault-tree-indent-step × --tree-depth）。 */
@@ -153,6 +162,47 @@ function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
     ...(memoryItemId ? { memoryItemId } : {})
   })
 }
+
+function hoverCardId(): string {
+  return props.row.chromeId
+}
+
+function emitHoverEnter(event: Event): void {
+  const fields = props.hoverDetailFields
+  const current = event.currentTarget
+  if (!fields || !(current instanceof HTMLElement)) {
+    return
+  }
+  emit('hoverEnter', { cardId: hoverCardId(), anchorEl: current, fields })
+}
+
+function emitHoverLeave(): void {
+  if (!props.hoverDetailFields) {
+    return
+  }
+  emit('hoverLeave', hoverCardId())
+}
+
+function emitHoverFocusIn(event: FocusEvent): void {
+  const fields = props.hoverDetailFields
+  const current = event.currentTarget
+  if (!fields || !(current instanceof HTMLElement)) {
+    return
+  }
+  emit('hoverFocusIn', { cardId: hoverCardId(), anchorEl: current, fields })
+}
+
+function emitHoverFocusOut(event: FocusEvent): void {
+  if (!props.hoverDetailFields) {
+    return
+  }
+  const current = event.currentTarget
+  emit('hoverFocusOut', {
+    cardId: hoverCardId(),
+    relatedTarget: event.relatedTarget,
+    cardRoot: current instanceof Element ? current : null
+  })
+}
 </script>
 
 <template>
@@ -161,6 +211,10 @@ function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
     role="listitem"
     :class="row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder'"
     :style="rowStyle"
+    @pointerenter="emitHoverEnter"
+    @pointerleave="emitHoverLeave"
+    @focusin="emitHoverFocusIn"
+    @focusout="emitHoverFocusOut"
   >
     <template v-if="row.kind === 'folder'">
       <button
