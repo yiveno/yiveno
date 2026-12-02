@@ -99,6 +99,7 @@ import type { RecallResult } from '@/core/recall/recall-result'
 import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
 import { readBrowserOnline, subscribeBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { subscribeActiveTabNavigation } from '@/infrastructure/browser/subscribe-active-tab-navigation'
+import { subscribeGettingStartedTabOpen } from '@/infrastructure/browser/subscribe-getting-started-tab-open'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import DetailExportBar from '@/infrastructure/ui/DetailExportBar.vue'
 import DetailExportBarDock from '@/infrastructure/ui/DetailExportBarDock.vue'
@@ -756,6 +757,8 @@ const needsLivePageContextDomain = computed(
 /** 取消活动标签导航订阅（页面上下文域名刷新）。 */
 let stopPageContextTabNavigation: (() => void) | null = null
 let pageContextDomainRefreshTimer: ReturnType<typeof setTimeout> | null = null
+/** 取消 GS 标签开闭订阅（同屏避让首存引导）。 */
+let stopGettingStartedTabOpen: (() => void) | null = null
 
 function scheduleRefreshPageContextDomain(): void {
   if (pageContextDomainRefreshTimer !== null) {
@@ -2108,31 +2111,6 @@ function handleSidePanelVisibilityChange(): void {
   void probeMemoryLibrary()
 }
 
-/** GS 标签开闭：同屏避让首存引导。 */
-function handleGettingStartedTabCreated(): void {
-  void refreshGettingStartedTabOpen()
-}
-
-function handleGettingStartedTabRemoved(): void {
-  void refreshGettingStartedTabOpen()
-}
-
-/** onUpdated：仅 url 变化、GS url、或 status=complete 时刷新。 */
-function handleGettingStartedTabUpdated(
-  _tabId: number,
-  changeInfo: { url?: string; status?: string },
-  tab: chrome.tabs.Tab
-): void {
-  const urlChanged = typeof changeInfo.url === 'string'
-  const isGettingStartedUrl =
-    typeof tab.url === 'string' && tab.url.includes('getting-started.html')
-  const loadComplete = changeInfo.status === 'complete'
-  if (!urlChanged && !isGettingStartedUrl && !loadComplete) {
-    return
-  }
-  void refreshGettingStartedTabOpen()
-}
-
 function handleRecallVisibleProgressPush(message: unknown): void {
   const parsed = parseRecallVisibleProgressMessage(message)
   if (!parsed) {
@@ -2199,9 +2177,9 @@ onMounted(() => {
     void refreshWebsiteUiDerivedBanners()
   })
   document.addEventListener('visibilitychange', handleSidePanelVisibilityChange)
-  chrome.tabs.onCreated.addListener(handleGettingStartedTabCreated)
-  chrome.tabs.onRemoved.addListener(handleGettingStartedTabRemoved)
-  chrome.tabs.onUpdated.addListener(handleGettingStartedTabUpdated)
+  stopGettingStartedTabOpen = subscribeGettingStartedTabOpen(() => {
+    void refreshGettingStartedTabOpen()
+  })
   void (async () => {
     try {
       // 语音快捷键交接优先于普通 prefill（mount 时；运行中靠 storage.onChanged）
@@ -2247,9 +2225,8 @@ onUnmounted(() => {
   stopWatchWebsiteAuthUi?.()
   stopWatchWebsiteAuthUi = null
   document.removeEventListener('visibilitychange', handleSidePanelVisibilityChange)
-  chrome.tabs.onCreated.removeListener(handleGettingStartedTabCreated)
-  chrome.tabs.onRemoved.removeListener(handleGettingStartedTabRemoved)
-  chrome.tabs.onUpdated.removeListener(handleGettingStartedTabUpdated)
+  stopGettingStartedTabOpen?.()
+  stopGettingStartedTabOpen = null
   detachPageContextTabListeners()
   stopBrowserOnline?.()
   stopBrowserOnline = null

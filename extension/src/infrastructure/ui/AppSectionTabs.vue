@@ -143,11 +143,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 <style scoped>
 .app-section-tabs {
   display: grid;
+
+  /* 父列 stretch 时勿把 auto 行均分拉高（Settings 682px 列 → 每项曾 ~80px） */
+  align-content: start;
+
   /* 侧栏分区列表：项间紧、轨道边距薄，避免 8 项被撑成「大按钮墙」 */
   gap: var(--space-2xs);
   padding: var(--space-2xs);
-  /* 父列 stretch 时勿把 auto 行均分拉高（Settings 682px 列 → 每项曾 ~80px） */
-  align-content: start;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
@@ -164,12 +166,14 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 .app-section-tabs__tab {
-  margin: 0;
   /* 触达 ≥40px；视觉仍跟正文行对齐 */
   min-height: 40px;
+  margin: 0;
   padding: var(--space-xs) var(--space-sm);
   border: none;
   border-radius: var(--radius-sm);
+
+  /* font 简写须在 longhand 之前，否则 inherit 会冲掉字号/字重/行高 */
   font: inherit;
   font-size: var(--text-body);
   font-weight: var(--font-weight-medium);

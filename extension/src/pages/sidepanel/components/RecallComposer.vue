@@ -1171,7 +1171,9 @@ defineExpose({ focus, startVoiceDictation })
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 3px;
+
+  /* 3px = --space-2xs(4) - 1px 发丝；数值不变 */
+  gap: calc(var(--space-2xs) - 1px);
   box-sizing: border-box;
   width: auto;
   min-width: 72px;

@@ -9,8 +9,16 @@
 @import url('@yiveno/design-tokens/css/semantic-colors.css');
 @import url('@yiveno/design-tokens/css/motion.css');
 
+/*
+ * 全局细滚动条：默认拇指透明；容器 :hover 或 .is-scrolling（滚动中 JS 类）时显示。
+ * 停止滚动约 800ms 后由 bind-scrolling-scrollbar 移除 .is-scrolling。
+ * 标准属性 + WebKit 伪元素；色值只用既有 token（--border）。
+ * （:root / * 与上方壳变量、box-sizing 合并为单块，避免 duplicate-selectors）
+ */
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: transparent var(--scrollbar-track);
 }
 
 :root {
@@ -19,6 +27,11 @@
   --page-shell-padding-x: var(--space-lg);
   --page-shell-padding-bottom: calc(var(--space-xl) + var(--space-xs));
   --page-shell-padding-bottom-compact: var(--space-lg);
+
+  /* 滚动条 token（原第二段 :root） */
+  --scrollbar-size: 6px;
+  --scrollbar-thumb: var(--border);
+  --scrollbar-track: transparent;
 
   color-scheme: light;
   font-family: var(--font-sans);
@@ -50,22 +63,6 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-white);
-}
-
-/*
- * 全局细滚动条：默认拇指透明；容器 :hover 或 .is-scrolling（滚动中 JS 类）时显示。
- * 停止滚动约 800ms 后由 bind-scrolling-scrollbar 移除 .is-scrolling。
- * 标准属性 + WebKit 伪元素；色值只用既有 token（--border）。
- */
-:root {
-  --scrollbar-size: 6px;
-  --scrollbar-thumb: var(--border);
-  --scrollbar-track: transparent;
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: transparent var(--scrollbar-track);
 }
 
 *:hover,

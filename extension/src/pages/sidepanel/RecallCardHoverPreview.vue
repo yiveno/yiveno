@@ -298,7 +298,9 @@ onUnmounted(() => {
 .recall-card-hover-preview__meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+
+  /* 6px = --space-2xs(4) + 2px 发丝；数值不变 */
+  gap: calc(var(--space-2xs) + 2px);
   min-width: 0;
 }
 

@@ -147,7 +147,6 @@ function loadLocalEnvFiles(): void {
   const names = ['.env.shared.local', '.env.development.local', '.env.local', 'worker/.dev.vars']
   for (const root of roots) {
     for (const name of names) {
-      const path = resolve(root === repoRoot ? repoRoot : root, name)
       // worker/.dev.vars 相对 repoRoot
       const full =
         name.startsWith('worker/') && root === repoRoot

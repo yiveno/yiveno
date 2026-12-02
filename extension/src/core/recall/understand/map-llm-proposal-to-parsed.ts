@@ -210,15 +210,19 @@ export function mapLlmProposalToParsedClue(
   const bridgeSeen = new Set<string>()
   const bridgeTerms: string[] = []
   for (const term of extractContentTerms((proposal.bridgeTerms ?? []).join(' '))) {
-    const normalized = normalizeRecallText(term)
-    if (!normalized || contentTermNorm.has(normalized) || excludeTermNorm.has(normalized)) {
+    const bridgeNormalized = normalizeRecallText(term)
+    if (
+      !bridgeNormalized ||
+      contentTermNorm.has(bridgeNormalized) ||
+      excludeTermNorm.has(bridgeNormalized)
+    ) {
       continue
     }
-    if (bridgeSeen.has(normalized)) {
+    if (bridgeSeen.has(bridgeNormalized)) {
       continue
     }
-    bridgeSeen.add(normalized)
-    bridgeTerms.push(normalized)
+    bridgeSeen.add(bridgeNormalized)
+    bridgeTerms.push(bridgeNormalized)
     if (bridgeTerms.length >= BRIDGE_TERMS_MAX) {
       break
     }

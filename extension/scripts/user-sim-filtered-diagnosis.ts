@@ -63,11 +63,7 @@ import { HYBRID_FAKE_EMBEDDING_DIM, makeFakeEmbedding } from '../tests/eval/hybr
 import { runStage2Case } from '../tests/eval/clue-chain/stage2/run-case'
 import type { Stage2Task } from '../tests/eval/clue-chain/stage2/types'
 import { USER_SIM_PERSONAS } from '../tests/eval/user-sim/personas'
-import {
-  generateUserSimDataset,
-  type UserSimClueType,
-  type UserSimDataset
-} from '../tests/eval/user-sim/generate'
+import { generateUserSimDataset, type UserSimClueType } from '../tests/eval/user-sim/generate'
 import { validateUserSimDataset } from '../tests/eval/user-sim/validate'
 import { toStage2Tasks } from '../tests/eval/user-sim/to-stage2'
 
@@ -79,7 +75,6 @@ const runsDir = resolve(extensionRoot, 'tests/eval/user-sim/runs')
 const END_ISO = '2026-11-28'
 const NOW_MS = Date.parse(`${END_ISO}T12:00:00Z`)
 const SEED = 42
-const COLLAPSE74_LIMIT = RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA
 
 type LossReason =
   | 'not_in_any_pool'

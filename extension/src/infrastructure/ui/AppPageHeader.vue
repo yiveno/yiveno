@@ -470,8 +470,8 @@ onUnmounted(() => {
 
 .app-page-header__nav {
   display: flex;
-  flex: 0 0 auto;
   flex-wrap: nowrap;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-2xs);
   margin-left: auto;
@@ -512,9 +512,11 @@ onUnmounted(() => {
   height: 1px;
   margin: -1px;
   padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
   border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+
+  /* sr-only：clip 已弃用，与 settings-file-input 同口径 */
+  clip-path: inset(50%);
 }
 </style>

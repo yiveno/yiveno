@@ -36,6 +36,11 @@ const props = defineProps<{
   cloudFailureReason?: AnonymousCaptchaFailureReason | null
 }>()
 
+const emit = defineEmits<{
+  skip: []
+  retry: []
+}>()
+
 /** 仅 failed 出次级文案；preparing/ready 不展示内部进程状态 */
 const cloudFailureCopyKey = computed(() => {
   if (props.cloudStatus !== 'failed') {
@@ -43,11 +48,6 @@ const cloudFailureCopyKey = computed(() => {
   }
   return resolveCloudPrepFailedCopyKey(props.cloudFailureReason)
 })
-
-const emit = defineEmits<{
-  skip: []
-  retry: []
-}>()
 
 /** Gate 根：inert 排除锚点 */
 const gateRootRef = ref<HTMLElement | null>(null)

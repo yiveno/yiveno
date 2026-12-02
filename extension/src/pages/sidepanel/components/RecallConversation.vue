@@ -1448,8 +1448,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .portrait-pending-cluster__item {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--space-2xs) var(--space-xs);
   min-width: 0;
   font-size: var(--text-meta);

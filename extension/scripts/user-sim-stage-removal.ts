@@ -827,10 +827,9 @@ export async function run(): Promise<void> {
     }
   }
 
-  let poolLenSum: Record<ArmId, number> = Object.fromEntries(ARM_IDS.map(id => [id, 0])) as Record<
-    ArmId,
-    number
-  >
+  const poolLenSum: Record<ArmId, number> = Object.fromEntries(
+    ARM_IDS.map(id => [id, 0])
+  ) as Record<ArmId, number>
   let totalCases = 0
   let rankedIdsMatchFull = 0
 
@@ -1061,8 +1060,8 @@ export async function run(): Promise<void> {
         for (const arm of ARM_IDS) {
           const agg = armAggs[arm]
           agg.positiveCount += 1
-          let rank = armsOut[arm].rank
-          let adj = armsOut[arm].adjustedRank
+          const rank = armsOut[arm].rank
+          const adj = armsOut[arm].adjustedRank
 
           // COARSE 邻域存在性按 unionIds；指标 R@k 仍用 coarseRankedIds 位次
           const nbStrict = arm === 'COARSE' ? coarse.unionIds.includes(targetId) : rank !== null
