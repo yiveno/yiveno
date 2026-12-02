@@ -4,6 +4,7 @@ import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
+import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
@@ -29,6 +30,7 @@ import {
   buildVaultTypeLocationSearch,
   isVaultBookmarkTreeBrowse,
   VAULT_LIST_LIMIT,
+  VAULT_TYPE_FILTERS,
   parseVaultTypeFromLocationSearch,
   resolveVaultTypeFilter,
   shouldShowVaultListCapNote,
@@ -38,8 +40,6 @@ import {
 import {
   collapseVaultCriteriaOnEscape,
   expandVaultCriteriaOnEntryActivate,
-  isVaultFilterChipId,
-  listVaultFilterChipIds,
   resolveVaultCriteriaExpandedOnPointerDown
 } from '@/pages/vault/vault-search-criteria'
 import {
@@ -312,13 +312,6 @@ function onDocumentPointerDownForCriteria(event: PointerEvent): void {
   )
 }
 
-function onVaultFilterChipClick(filter: string): void {
-  if (!isVaultFilterChipId(filter)) {
-    return
-  }
-  activeFilter.value = filter
-}
-
 function clearVaultQuery(): void {
   searchText.value = ''
   if (searchDebounceTimer !== null) {
@@ -500,18 +493,16 @@ const activeTab = computed(() => {
   }
 })
 
+const vaultSectionTabsId = useId()
 const vaultSortSelectId = useId()
 const vaultCriteriaPanelId = useId()
-const vaultFilterChipsId = useId()
-
-const vaultFilterChipItems = computed(() =>
-  listVaultFilterChipIds().map(filter => {
-    const def = resolveVaultTypeFilter(filter)
-    return {
-      filter,
-      label: t(def.labelKey)
-    }
-  })
+const vaultPanelId = `${vaultSectionTabsId}-panel`
+const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeFilter.value}`)
+const vaultTypeTabItems = computed(() =>
+  VAULT_TYPE_FILTERS.map(tab => ({
+    id: tab.filter,
+    label: t(tab.labelKey)
+  }))
 )
 
 /** 浏览态显示时间排序；搜索态按分数；书签树无排序。 */
@@ -1390,24 +1381,6 @@ onUnmounted(() => {
           />
         </div>
       </div>
-      <div
-        :id="vaultFilterChipsId"
-        class="vault-filter-chips"
-        role="group"
-        :aria-label="t('vault_tabs_aria')"
-      >
-        <button
-          v-for="chip in vaultFilterChipItems"
-          :key="chip.filter"
-          type="button"
-          class="vault-filter-chip"
-          :class="{ 'vault-filter-chip--active': activeFilter === chip.filter }"
-          :aria-pressed="activeFilter === chip.filter ? 'true' : 'false'"
-          @click="onVaultFilterChipClick(chip.filter)"
-        >
-          {{ chip.label }}
-        </button>
-      </div>
       <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
       <p class="vault-review-entry">
         <AppButton type="button" variant="text" @click="openDailyReview">
@@ -1451,7 +1424,23 @@ onUnmounted(() => {
     </div>
 
     <div class="vault-layout">
-      <section class="vault-panel surface-panel-white" role="region" :aria-label="activeTab.label">
+      <AppSectionTabs
+        v-model="activeFilter"
+        :items="vaultTypeTabItems"
+        :ariaLabel="t('vault_tabs_aria')"
+        :panel-id="vaultPanelId"
+        :id-prefix="vaultSectionTabsId"
+        layout="side"
+        class="vault-tabs"
+      />
+
+      <section
+        :id="vaultPanelId"
+        class="vault-panel surface-panel-white"
+        role="tabpanel"
+        :aria-labelledby="vaultActiveTabId"
+        :aria-label="activeTab.label"
+      >
         <header
           v-if="loadState === 'ready' && (hasExportableVaultItems || showAssetTotal)"
           class="vault-panel-header"
@@ -1649,47 +1638,6 @@ onUnmounted(() => {
   max-width: 24rem;
 }
 
-.vault-filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-  margin-bottom: var(--space-xs);
-}
-
-.vault-filter-chip {
-  box-sizing: border-box;
-  min-height: 40px;
-  margin: 0;
-  padding: var(--space-2xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: var(--text-caption);
-  line-height: var(--leading-snug);
-  color: var(--on-surface);
-  background: var(--surface-white);
-  cursor: pointer;
-}
-
-.vault-filter-chip:hover:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
-}
-
-.vault-filter-chip:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.vault-filter-chip--active {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface-white));
-}
-
 .vault-subtitle {
   margin: 0;
   font-size: var(--text-body);
@@ -1722,16 +1670,30 @@ onUnmounted(() => {
 }
 
 .vault-layout {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  align-items: stretch;
+  grid-template-columns: minmax(10.5rem, 12rem) minmax(0, 1fr);
   min-height: 0;
   border-top: 1px solid var(--border);
 }
 
+.vault-tabs {
+  align-self: stretch;
+  align-content: start;
+  grid-auto-flow: row;
+  width: 100%;
+  min-height: 0;
+  padding: var(--space-sm);
+  border: none;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  overflow-y: auto;
+}
+
 .vault-panel {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -1847,6 +1809,16 @@ onUnmounted(() => {
   .vault-search-entry {
     flex: 1 1 100%;
     max-width: none;
+  }
+
+  .vault-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .vault-tabs {
+    min-height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
   }
 }
 </style>

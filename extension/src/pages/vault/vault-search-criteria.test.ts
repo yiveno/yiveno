@@ -4,8 +4,6 @@ import { VAULT_TYPE_FILTERS } from '@/core/memory/vault-tabs'
 import {
   collapseVaultCriteriaOnEscape,
   expandVaultCriteriaOnEntryActivate,
-  isVaultFilterChipId,
-  listVaultFilterChipIds,
   resolveVaultCriteriaExpandedOnPointerDown
 } from '@/pages/vault/vault-search-criteria'
 
@@ -22,12 +20,10 @@ describe('vault-search-criteria 面板展开收起', () => {
   })
 })
 
-describe('vault filter chips 与 activeFilter 同源', () => {
-  it('chip id 列表与 VAULT_TYPE_FILTERS 顺序一致', () => {
-    expect([...listVaultFilterChipIds()]).toEqual(VAULT_TYPE_FILTERS.map(def => def.filter))
-    expect(isVaultFilterChipId('all')).toBe(true)
-    expect(isVaultFilterChipId('text_excerpt')).toBe(true)
-    expect(isVaultFilterChipId('bookmark')).toBe(true)
-    expect(isVaultFilterChipId('nope')).toBe(false)
+describe('vault 类型选项卡与 activeFilter 同源', () => {
+  it('AppSectionTabs items.id 与 VAULT_TYPE_FILTERS 顺序一致（绑定 activeFilter）', () => {
+    /** 与 Vault.vue vaultTypeTabItems 同源接法（id = filter）。 */
+    const tabItemIds = VAULT_TYPE_FILTERS.map(tab => tab.filter)
+    expect(tabItemIds).toEqual(['all', 'text_excerpt', 'bookmark'])
   })
 })
