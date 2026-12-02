@@ -4,7 +4,7 @@
  * 禁止冒充 §5.9。
  */
 
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { RECALL_PROBE_PERSONA_ORDER, type RecallProbePersonaId } from '../corpus/index'
 import { DEFAULT_PROBE_FILLER_SEED } from '../corpus/prng'
@@ -86,6 +86,8 @@ type CleanupPreviewView = {
 }
 const cleanupConfirmOpen = ref(false)
 const cleanupPreview = ref<CleanupPreviewView | null>(null)
+/** 预览时锁定的 payload；确认执行只用此快照，避免与面板计数脱节 */
+const cleanupPreviewPayload = ref<ProbeCleanupPayload | null>(null)
 
 /** 批量探针跑分区 */
 const runBusy = ref(false)
@@ -413,23 +415,48 @@ function currentCleanupPayload(): ProbeCleanupPayload {
   }
 }
 
+/** 关闭确认面板并清空预览/快照（不改复选框）。 */
+function clearCleanupPreviewState(): void {
+  cleanupConfirmOpen.value = false
+  cleanupPreview.value = null
+  cleanupPreviewPayload.value = null
+}
+
 /** 执行结束（成功或失败）后回安全态。 */
 function resetCleanupSafeState(): void {
+  // 先清快照，避免下方复位复选框触发「选项已变更」覆盖完成文案
+  clearCleanupPreviewState()
   cleanNoiseOrDiversity.value = false
   cleanCuratedProbe.value = false
   cleanAllMemory.value = false
   cleanRemoveProbeFolder.value = false
   cleanWipeChromeChildren.value = false
   cleanTypes.value = 'all'
-  cleanupConfirmOpen.value = false
-  cleanupPreview.value = null
 }
 
 function cancelCleanupConfirm(): void {
-  cleanupConfirmOpen.value = false
-  cleanupPreview.value = null
+  clearCleanupPreviewState()
   setStatus('已取消清理预览（选项未改）')
 }
+
+/** 面板打开期间改任一清理选项 → 作废预览，须重新预览。 */
+watch(
+  [
+    cleanNoiseOrDiversity,
+    cleanCuratedProbe,
+    cleanAllMemory,
+    cleanTypes,
+    cleanRemoveProbeFolder,
+    cleanWipeChromeChildren
+  ],
+  () => {
+    if (!cleanupConfirmOpen.value && cleanupPreviewPayload.value == null) {
+      return
+    }
+    clearCleanupPreviewState()
+    setStatus('选项已变更，请重新预览')
+  }
+)
 
 /** 预设按钮只勾选，不执行。 */
 function applyCleanupNoisePreset(): void {
@@ -438,8 +465,7 @@ function applyCleanupNoisePreset(): void {
   cleanAllMemory.value = false
   cleanRemoveProbeFolder.value = true
   cleanWipeChromeChildren.value = false
-  cleanupConfirmOpen.value = false
-  cleanupPreview.value = null
+  clearCleanupPreviewState()
   setStatus('已选择预设「清除半仿真与干扰」，尚未执行。点「按选项清理」先预览计数。')
 }
 
@@ -449,8 +475,7 @@ function applyCleanupAllProbePreset(): void {
   cleanAllMemory.value = false
   cleanRemoveProbeFolder.value = true
   cleanWipeChromeChildren.value = false
-  cleanupConfirmOpen.value = false
-  cleanupPreview.value = null
+  clearCleanupPreviewState()
   setStatus('已选择预设「清除全部测试条目」，尚未执行。点「按选项清理」先预览计数。')
 }
 
@@ -460,8 +485,7 @@ function applyCleanupAllMemoryPreset(): void {
   cleanAllMemory.value = true
   cleanRemoveProbeFolder.value = false
   cleanWipeChromeChildren.value = true
-  cleanupConfirmOpen.value = false
-  cleanupPreview.value = null
+  clearCleanupPreviewState()
   setStatus('已选择预设「清空整库」，尚未执行。点「按选项清理」先预览计数。')
 }
 
@@ -484,6 +508,7 @@ async function runCleanupCustom(): Promise<void> {
       setStatus('预览失败：响应非 dryRun')
       return
     }
+    cleanupPreviewPayload.value = { ...payload }
     cleanupPreview.value = {
       wouldPurgeBookmarkCount: res.wouldPurgeBookmarkCount,
       wouldPurgeExcerptCount: res.wouldPurgeExcerptCount,
@@ -499,12 +524,12 @@ async function runCleanupCustom(): Promise<void> {
   }
 }
 
-/** 确认面板「确认清理」：同 payload 实执行。 */
+/** 确认面板「确认清理」：仅执行预览快照 payload。 */
 async function confirmCleanupExecute(): Promise<void> {
-  const payload = currentCleanupPayload()
-  if (!payload.allMemory && !payload.noiseOrDiversity && !payload.curatedProbe) {
-    setStatus('至少选一类：半仿真与干扰、手写精选测试条目，或整库')
-    resetCleanupSafeState()
+  const payload = cleanupPreviewPayload.value
+  if (payload == null) {
+    clearCleanupPreviewState()
+    setStatus('尚未预览或预览已失效，请重新预览')
     return
   }
   busy.value = true
@@ -1035,11 +1060,13 @@ onUnmounted(() => {
               }}
             </li>
           </ul>
-          <p v-if="cleanWipeChromeChildren" class="pc-cleanup-warn">
+          <p v-if="cleanupPreviewPayload?.wipeChromeBookmarkChildren" class="pc-cleanup-warn">
             警告：将清空书签栏全部子树（当前顶层子项 {{ cleanupPreview.bookmarkBarChildCount }}
             个，含真实书签）。
           </p>
-          <p v-if="cleanAllMemory" class="pc-cleanup-warn">警告：将删除当前账号全部 Memory。</p>
+          <p v-if="cleanupPreviewPayload?.allMemory" class="pc-cleanup-warn">
+            警告：将删除当前账号全部 Memory。
+          </p>
           <div class="pc-actions">
             <button type="button" class="pc-btn" :disabled="busy" @click="confirmCleanupExecute">
               确认清理
