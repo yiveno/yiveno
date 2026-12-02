@@ -13,11 +13,10 @@ import {
 } from '@/pages/sidepanel/recall-card-hover-preview'
 
 describe('placeHoverPreviewInPanel', () => {
-  it('窄 panel 内夹紧宽度与水平位置', () => {
+  it('窄 panel 内按指针右下摆放并夹紧', () => {
     const panel = new DOMRect(0, 0, 360, 800)
-    const anchor = new DOMRect(20, 100, 320, 80)
     const placed = placeHoverPreviewInPanel({
-      anchor,
+      point: { x: 40, y: 120 },
       panel,
       previewWidth: RECALL_CARD_PREVIEW_WIDTH_PX,
       previewHeightEstimate: 200
@@ -26,6 +25,7 @@ describe('placeHoverPreviewInPanel', () => {
     expect(placed.left).toBeGreaterThanOrEqual(panel.left + 8)
     expect(placed.left + placed.width).toBeLessThanOrEqual(panel.right - 8 + 0.5)
     expect(placed.top).toBeGreaterThanOrEqual(panel.top)
+    expect(placed.top).toBeGreaterThan(120)
   })
 })
 

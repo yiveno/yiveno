@@ -119,6 +119,14 @@ watch(
   }
 )
 
+/** 行集变化（检索空结果 / 换页）时收起；卡片已从 DOM 移除但 Teleport 悬浮层仍在。 */
+watch(
+  () => props.rows.map(row => row.id).join('\0'),
+  () => {
+    dismissHover()
+  }
+)
+
 let resizeObserver: ResizeObserver | null = null
 
 onMounted(() => {
@@ -186,7 +194,10 @@ function hoverAnchorFromEvent(event: Event): HTMLElement | null {
 }
 
 function handleRowPointerEnter(row: ExcerptVaultListRow, event: PointerEvent): void {
-  onCardPointerEnter(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row))
+  onCardPointerEnter(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row), {
+    x: event.clientX,
+    y: event.clientY
+  })
 }
 
 function handleRowPointerLeave(row: ExcerptVaultListRow): void {

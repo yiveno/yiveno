@@ -14,7 +14,8 @@ import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import {
   placeHoverPreviewInPanel,
-  type HoverPreviewPlacement
+  type HoverPreviewPlacement,
+  type Point2D
 } from '@/pages/sidepanel/recall-card-hover-preview'
 
 defineOptions({ name: 'RecallCardHoverPreview' })
@@ -22,6 +23,8 @@ defineOptions({ name: 'RecallCardHoverPreview' })
 const props = defineProps<{
   card: RecallCardModel
   visible: boolean
+  /** 指针点；缺省则用 anchorRect 合成 */
+  pointerPoint: Point2D | null
   anchorRect: DOMRect | null
   panelRect: DOMRect | null
 }>()
@@ -91,13 +94,18 @@ function revokeObjectUrl(): void {
 }
 
 function recomputePlacement(): void {
-  if (!props.anchorRect || !props.panelRect) {
+  if (!props.panelRect) {
+    placement.value = null
+    return
+  }
+  if (!props.pointerPoint && !props.anchorRect) {
     placement.value = null
     return
   }
   placement.value = placeHoverPreviewInPanel({
-    anchor: props.anchorRect,
-    panel: props.panelRect
+    panel: props.panelRect,
+    ...(props.pointerPoint ? { point: props.pointerPoint } : {}),
+    ...(props.anchorRect ? { anchor: props.anchorRect } : {})
   })
 }
 
@@ -172,7 +180,8 @@ async function loadPreview(): Promise<void> {
 }
 
 watch(
-  () => [props.visible, props.card.id, props.anchorRect, props.panelRect] as const,
+  () =>
+    [props.visible, props.card.id, props.pointerPoint, props.anchorRect, props.panelRect] as const,
   ([visible]) => {
     if (!visible) {
       revokeObjectUrl()

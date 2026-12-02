@@ -41,6 +41,11 @@ const props = withDefaults(
     index: BookmarkVaultIndex
     /** 全库搜索词；空=完整树 + 用户展开态 */
     query?: string
+    /**
+     * 外壳是否把树表面当作可见（保活宿主 v-show）。
+     * 隐藏时须收起 Teleport 悬浮卡，否则切平铺/检索后卡片仍留在 body。
+     */
+    surfaceActive?: boolean
     /** 全量导入完成后才展示「未同步」 */
     showUnsyncedFlags?: boolean
     /** detail export 多选 id 集合 */
@@ -55,7 +60,8 @@ const props = withDefaults(
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
   }>(),
   {
-    query: ''
+    query: '',
+    surfaceActive: true
   }
 )
 
@@ -213,6 +219,15 @@ watch(
   }
 )
 
+watch(
+  () => props.surfaceActive,
+  active => {
+    if (!active) {
+      dismissHover()
+    }
+  }
+)
+
 function bookmarkExtractHref(row: (typeof renderedRows.value)[number]): string | null {
   if (row.kind !== 'bookmark' || !props.autoExtractIndex) {
     return null
@@ -296,7 +311,9 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           @open-bookmark="$emit('openBookmark', $event)"
           @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
           @delete-bookmark="$emit('deleteBookmark', $event)"
-          @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
+          @hover-enter="
+            onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields, $event.point)
+          "
           @hover-leave="onCardPointerLeave"
           @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
           @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"

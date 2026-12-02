@@ -181,4 +181,22 @@ describe('书签树保活判定', () => {
     )
     expect(isBookmarkTreeHostVisible(tree)).toBe(true)
   })
+
+  it('首屏已在树浏览：session 须立即置位，否则宿主可见却不挂树（空白共 N 项）', () => {
+    // 模拟 URL ?type=bookmark 落地：showing 初始即为 true（对应 watch immediate）
+    const sessionEntered = resolveTreeBrowseSessionEntered(false, true)
+    const index = stubIndex(2)
+    expect(sessionEntered).toBe(true)
+    expect(shouldKeepBookmarkTreeMounted(index, sessionEntered)).toBe(true)
+    expect(shouldKeepBookmarkTreeMounted(index, false)).toBe(false)
+
+    const tree = deriveVaultResultView(
+      baseInput({
+        showingBookmarkTreeBrowse: true,
+        bookmarkIndex: index,
+        listTotal: 16
+      })
+    )
+    expect(isBookmarkTreeHostVisible(tree)).toBe(true)
+  })
 })

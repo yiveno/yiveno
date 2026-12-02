@@ -273,9 +273,19 @@ function onVaultSearchInput(event: Event): void {
   }
   searchText.value = target.value
   scheduleVaultSearchDebounce(target.value)
+  // 有字才展开清除条；清空则收起，避免空条件面板横线
+  criteriaPanelExpanded.value = target.value.trim().length > 0
 }
 
+/** 条件面板是否有可操作内容（现仅清除查找；无内容则不展开，避免空壳横线）。 */
+const criteriaPanelHasContent = computed(
+  () => hasActiveVaultQuery.value || searchText.value.trim().length > 0
+)
+
 function expandCriteriaPanel(): void {
+  if (!criteriaPanelHasContent.value) {
+    return
+  }
   criteriaPanelExpanded.value = expandVaultCriteriaOnEntryActivate()
 }
 
@@ -319,14 +329,7 @@ function clearVaultQuery(): void {
     searchDebounceTimer = null
   }
   debouncedQuery.value = ''
-}
-
-function onVaultSortChange(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) {
-    return
-  }
-  sort.value = target.value === 'oldest' ? 'oldest' : 'newest'
+  criteriaPanelExpanded.value = false
 }
 
 function handleBookmarkVisibleRowCountChange(count: number): void {
@@ -494,7 +497,6 @@ const activeTab = computed(() => {
 })
 
 const vaultSectionTabsId = useId()
-const vaultSortSelectId = useId()
 const vaultCriteriaPanelId = useId()
 const vaultPanelId = `${vaultSectionTabsId}-panel`
 const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeFilter.value}`)
@@ -503,16 +505,6 @@ const vaultTypeTabItems = computed(() =>
     id: tab.filter,
     label: t(tab.labelKey)
   }))
-)
-
-/** 浏览态显示时间排序；搜索态按分数；书签树无排序。 */
-const showVaultSortControl = computed(
-  () => !showingBookmarkTreeBrowse.value && !hasActiveVaultQuery.value
-)
-
-/** 搜索态条件面板内「按相关性」说明。 */
-const showVaultRelevanceSortNote = computed(
-  () => hasActiveVaultQuery.value && !showingBookmarkTreeBrowse.value
 )
 
 const vaultResultView = computed((): VaultResultView =>
@@ -1312,12 +1304,20 @@ watch(
   { immediate: true }
 )
 
-watch(showingBookmarkTreeBrowse, showing => {
-  treeBrowseSessionEntered.value = resolveTreeBrowseSessionEntered(
-    treeBrowseSessionEntered.value,
-    showing
-  )
-})
+/**
+ * 须 immediate：URL/首屏已在书签树浏览时 showing 不会从 false→true，
+ * 若漏跑则 treeBrowseSessionEntered 一直 false → 宿主可见但树不挂载（空白「共 N 项」）。
+ */
+watch(
+  showingBookmarkTreeBrowse,
+  showing => {
+    treeBrowseSessionEntered.value = resolveTreeBrowseSessionEntered(
+      treeBrowseSessionEntered.value,
+      showing
+    )
+  },
+  { immediate: true }
+)
 
 /** query / sort 变化：搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
 watch([debouncedQuery, sort], () => {
@@ -1371,7 +1371,7 @@ onUnmounted(() => {
             :value="searchText"
             :placeholder="t('vault_search_placeholder')"
             :aria-label="t('vault_search_aria')"
-            :aria-expanded="criteriaPanelExpanded ? 'true' : 'false'"
+            :aria-expanded="criteriaPanelExpanded && criteriaPanelHasContent ? 'true' : 'false'"
             :aria-controls="vaultCriteriaPanelId"
             maxlength="200"
             @input="onVaultSearchInput"
@@ -1390,7 +1390,7 @@ onUnmounted(() => {
     </header>
 
     <div
-      v-show="criteriaPanelExpanded"
+      v-show="criteriaPanelExpanded && criteriaPanelHasContent"
       :id="vaultCriteriaPanelId"
       ref="vaultCriteriaPanelRef"
       class="vault-criteria-panel"
@@ -1398,27 +1398,7 @@ onUnmounted(() => {
       :aria-label="t('vault_criteria_panel_aria')"
       @keydown="onVaultCriteriaEscapeKeydown"
     >
-      <label v-if="showVaultSortControl" class="vault-sort-label" :for="vaultSortSelectId">
-        <span class="vault-sort-label-text">{{ t('vault_sort_label') }}</span>
-        <select
-          :id="vaultSortSelectId"
-          class="vault-sort-select"
-          :value="sort"
-          @change="onVaultSortChange"
-        >
-          <option value="newest">{{ t('vault_sort_newest') }}</option>
-          <option value="oldest">{{ t('vault_sort_oldest') }}</option>
-        </select>
-      </label>
-      <p v-else-if="showVaultRelevanceSortNote" class="vault-relevance-note" role="status">
-        {{ t('vault_sort_by_relevance') }}
-      </p>
-      <AppButton
-        v-if="hasActiveVaultQuery || searchText.trim().length > 0"
-        type="button"
-        variant="outlined"
-        @click="clearVaultQuery"
-      >
+      <AppButton type="button" variant="outlined" @click="clearVaultQuery">
         {{ t('vault_clear_query') }}
       </AppButton>
     </div>
@@ -1662,13 +1642,6 @@ onUnmounted(() => {
   background: var(--surface);
 }
 
-.vault-relevance-note {
-  margin: 0;
-  font-size: var(--text-caption);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
 .vault-layout {
   display: grid;
   flex: 1;
@@ -1733,35 +1706,6 @@ onUnmounted(() => {
 }
 
 .vault-search-input:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.vault-sort-label {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--space-2xs);
-  font-size: var(--text-caption);
-  color: var(--on-surface-muted);
-}
-
-.vault-sort-label-text {
-  white-space: nowrap;
-}
-
-.vault-sort-select {
-  margin: 0;
-  padding: var(--space-2xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: var(--text-body);
-  color: var(--on-surface);
-  background: var(--surface-white);
-}
-
-.vault-sort-select:focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }

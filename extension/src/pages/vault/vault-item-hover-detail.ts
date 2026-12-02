@@ -6,6 +6,11 @@
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import {
+  placeNearPoint,
+  pointFromAnchorRect,
+  type Point2D
+} from '@/infrastructure/ui/place-near-point'
 
 /** 悬停多久后出详情卡（避免快速划过闪烁）。 */
 export const VAULT_HOVER_DETAIL_SHOW_DELAY_MS = 280
@@ -24,9 +29,11 @@ export type VaultHoverDetailPlacement = {
   left: number
   width: number
   maxHeight: number
-  /** 相对锚点：下方或上方 */
+  /** 相对指针点：下方系或上方系（由 placeNearPoint.corner 映射） */
   side: 'below' | 'above'
 }
+
+export type { Point2D }
 
 /** 时间行标签 i18n key（存入于 / 收藏于 / 更新于）。 */
 export type VaultHoverTimeLabelKey =
@@ -256,53 +263,40 @@ export function buildVaultHoverDetailFields(
 }
 
 /**
- * 视口内摆放详情卡：优先锚点下方，不够则上方；水平贴左（避开右上操作钮），夹紧不溢出。
+ * 视口内摆放详情卡：默认指针右下；越界翻角夹紧。
+ * - 传 point：鼠标 client 坐标（悬停主路径）
+ * - 仅传 anchor：键盘聚焦回退（由锚点合成虚拟点）
  * 坐标相对 viewport（position: fixed）。
  */
 export function placeVaultHoverDetailCard(input: {
-  anchor: DOMRect
   viewport: Pick<DOMRect, 'top' | 'left' | 'right' | 'bottom' | 'width' | 'height'>
+  /** 指针点；缺省则用 anchor 合成 */
+  point?: Point2D
+  /** 键盘聚焦等无指针时的锚点矩形 */
+  anchor?: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
   cardWidth?: number
   cardHeightEstimate?: number
-  gap?: number
-  /** 右侧操作区预留，避免与卡体重叠时盖住操作钮 */
-  actionSafeRightPx?: number
 }): VaultHoverDetailPlacement {
-  const gap = input.gap ?? 8
-  const actionSafe = input.actionSafeRightPx ?? 48
-  const width = Math.min(
-    input.cardWidth ?? VAULT_HOVER_DETAIL_WIDTH_PX,
-    Math.max(160, input.viewport.width - 16)
-  )
-  const estimate = input.cardHeightEstimate ?? 280
-  const spaceBelow = input.viewport.bottom - input.anchor.bottom - gap
-  const spaceAbove = input.anchor.top - input.viewport.top - gap
-  const preferBelow = spaceBelow >= Math.min(estimate, 140) || spaceBelow >= spaceAbove
+  const point =
+    input.point ??
+    (input.anchor
+      ? pointFromAnchorRect(input.anchor, 'bottom-start')
+      : { x: input.viewport.left + 24, y: input.viewport.top + 24 })
 
-  let top: number
-  let maxHeight: number
-  let side: 'below' | 'above'
-  if (preferBelow) {
-    side = 'below'
-    top = input.anchor.bottom + gap
-    maxHeight = Math.max(96, input.viewport.bottom - top - 8)
-  } else {
-    side = 'above'
-    maxHeight = Math.max(96, Math.min(estimate, spaceAbove))
-    top = input.anchor.top - gap - Math.min(estimate, maxHeight)
-    if (top < input.viewport.top + 8) {
-      top = input.viewport.top + 8
-      maxHeight = Math.max(96, input.anchor.top - gap - top)
-    }
+  const placed = placeNearPoint({
+    point,
+    bounds: input.viewport,
+    width: input.cardWidth ?? VAULT_HOVER_DETAIL_WIDTH_PX,
+    heightEstimate: input.cardHeightEstimate ?? 280
+  })
+
+  return {
+    top: placed.top,
+    left: placed.left,
+    width: placed.width,
+    maxHeight: placed.maxHeight,
+    side: placed.corner.startsWith('top') ? 'above' : 'below'
   }
-
-  // 贴锚点左侧；若锚点很宽则避开右侧操作区
-  const preferredLeft = Math.min(input.anchor.left, input.anchor.right - actionSafe - width)
-  const minLeft = input.viewport.left + 8
-  const maxLeft = input.viewport.right - width - 8
-  const left = Math.min(Math.max(preferredLeft, minLeft), Math.max(minLeft, maxLeft))
-
-  return { top, left, width, maxHeight, side }
 }
 
 type TimerHandle = ReturnType<typeof setTimeout>

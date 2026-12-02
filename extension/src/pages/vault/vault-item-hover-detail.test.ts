@@ -208,43 +208,48 @@ describe('buildVaultHoverDetailFields', () => {
 })
 
 describe('placeVaultHoverDetailCard', () => {
-  it('下方空间足够 → below，水平夹紧不溢出', () => {
+  it('指针右下有空间 → below，不溢出视口', () => {
     const viewport = { top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600 }
-    const anchor = new DOMRect(40, 80, 400, 100)
     const placed = placeVaultHoverDetailCard({
-      anchor,
+      point: { x: 100, y: 80 },
       viewport,
       cardHeightEstimate: 200
     })
     expect(placed.side).toBe('below')
-    expect(placed.top).toBeGreaterThanOrEqual(anchor.bottom)
+    expect(placed.top).toBeGreaterThan(80)
+    expect(placed.left).toBeGreaterThan(100)
     expect(placed.left).toBeGreaterThanOrEqual(8)
     expect(placed.left + placed.width).toBeLessThanOrEqual(800 - 8 + 0.5)
   })
 
   it('贴底时翻转到上方', () => {
     const viewport = { top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600 }
-    const anchor = new DOMRect(20, 520, 360, 70)
     const placed = placeVaultHoverDetailCard({
-      anchor,
+      point: { x: 40, y: 560 },
       viewport,
       cardHeightEstimate: 240
     })
     expect(placed.side).toBe('above')
-    expect(placed.top + 1).toBeLessThanOrEqual(anchor.top)
+    expect(placed.top).toBeLessThan(560)
     expect(placed.top).toBeGreaterThanOrEqual(8)
   })
 
-  it('贴右边缘时左移不溢出', () => {
+  it('贴右边缘时翻到左侧不溢出；无 point 时用 anchor 合成', () => {
     const viewport = { top: 0, left: 0, right: 400, bottom: 700, width: 400, height: 700 }
-    const anchor = new DOMRect(280, 100, 100, 80)
     const placed = placeVaultHoverDetailCard({
-      anchor,
+      point: { x: 360, y: 100 },
       viewport,
       cardWidth: 360
     })
     expect(placed.left + placed.width).toBeLessThanOrEqual(400 - 8 + 0.5)
     expect(placed.width).toBeLessThanOrEqual(400 - 16)
+
+    const fromAnchor = placeVaultHoverDetailCard({
+      anchor: new DOMRect(40, 80, 200, 60),
+      viewport
+    })
+    expect(fromAnchor.left).toBeGreaterThanOrEqual(8)
+    expect(fromAnchor.left + fromAnchor.width).toBeLessThanOrEqual(400 - 8 + 0.5)
   })
 })
 

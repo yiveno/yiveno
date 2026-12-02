@@ -40,6 +40,7 @@ function baseCard(
 type PreviewProps = {
   card: RecallCardModel
   visible: boolean
+  pointerPoint: { x: number; y: number } | null
   anchorRect: DOMRect | null
   panelRect: DOMRect | null
 }
@@ -50,6 +51,7 @@ function mountPreview(initial: Partial<PreviewProps> & { card: RecallCardModel }
   const state = reactive<PreviewProps>({
     card: initial.card,
     visible: initial.visible ?? false,
+    pointerPoint: initial.pointerPoint ?? { x: 40, y: 120 },
     anchorRect: initial.anchorRect ?? new DOMRect(20, 100, 320, 80),
     panelRect: initial.panelRect ?? new DOMRect(0, 0, 360, 800)
   })
@@ -61,6 +63,7 @@ function mountPreview(initial: Partial<PreviewProps> & { card: RecallCardModel }
         h(RecallCardHoverPreview, {
           card: state.card,
           visible: state.visible,
+          pointerPoint: state.pointerPoint,
           anchorRect: state.anchorRect,
           panelRect: state.panelRect
         })

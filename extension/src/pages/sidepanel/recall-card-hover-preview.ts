@@ -1,7 +1,14 @@
 /**
  * 结果卡悬停预览：延迟显示 / 离开取消；纯逻辑便于单测。
+ * 摆放委托 infrastructure/ui/place-near-point（默认指针右下，panel 内夹紧）。
  * 不触发任何网络或标签导航。
  */
+
+import {
+  placeNearPoint,
+  pointFromAnchorRect,
+  type Point2D
+} from '@/infrastructure/ui/place-near-point'
 
 /** 悬停多久后出浮层（避免划过闪烁）。 */
 export const RECALL_CARD_PREVIEW_HOVER_DELAY_MS = 250
@@ -16,46 +23,40 @@ export type HoverPreviewPlacement = {
   maxHeight: number
 }
 
+export type { Point2D }
+
 /**
- * 将 320px 浮层摆进 panel 内：优先卡下方，不够则上方；水平夹紧。
+ * 将浮层摆进 panel 内：默认指针右下；越界翻角夹紧。
+ * - point：鼠标 client 坐标（悬停主路径）
+ * - 仅 anchor：键盘 / 无指针时合成虚拟点
  * 坐标相对 viewport（position: fixed）。
  */
 export function placeHoverPreviewInPanel(input: {
-  anchor: DOMRect
   panel: DOMRect
+  point?: Point2D
+  anchor?: DOMRect
   previewWidth?: number
   previewHeightEstimate?: number
-  gap?: number
 }): HoverPreviewPlacement {
-  const width = Math.min(
-    input.previewWidth ?? RECALL_CARD_PREVIEW_WIDTH_PX,
-    Math.max(120, input.panel.width - 16)
-  )
-  const gap = input.gap ?? 8
-  const estimate = input.previewHeightEstimate ?? 280
-  const spaceBelow = input.panel.bottom - input.anchor.bottom - gap
-  const spaceAbove = input.anchor.top - input.panel.top - gap
-  const preferBelow = spaceBelow >= Math.min(estimate, 160) || spaceBelow >= spaceAbove
-  let top: number
-  let maxHeight: number
-  if (preferBelow) {
-    top = input.anchor.bottom + gap
-    maxHeight = Math.max(120, input.panel.bottom - top - 8)
-  } else {
-    maxHeight = Math.max(120, Math.min(estimate, spaceAbove))
-    top = input.anchor.top - gap - Math.min(estimate, maxHeight)
-    if (top < input.panel.top + 8) {
-      top = input.panel.top + 8
-      maxHeight = Math.max(120, input.anchor.top - gap - top)
-    }
+  const point =
+    input.point ??
+    (input.anchor
+      ? pointFromAnchorRect(input.anchor, 'bottom-start')
+      : { x: input.panel.left + 24, y: input.panel.top + 24 })
+
+  const placed = placeNearPoint({
+    point,
+    bounds: input.panel,
+    width: input.previewWidth ?? RECALL_CARD_PREVIEW_WIDTH_PX,
+    heightEstimate: input.previewHeightEstimate ?? 280
+  })
+
+  return {
+    top: placed.top,
+    left: placed.left,
+    width: placed.width,
+    maxHeight: placed.maxHeight
   }
-
-  let left = input.anchor.left
-  const maxLeft = input.panel.right - width - 8
-  const minLeft = input.panel.left + 8
-  left = Math.min(Math.max(left, minLeft), Math.max(minLeft, maxLeft))
-
-  return { top, left, width, maxHeight }
 }
 
 /**

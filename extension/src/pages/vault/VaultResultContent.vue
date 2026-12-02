@@ -220,6 +220,7 @@ const showListRefreshing = computed(() => {
       v-if="keepTreeMounted && treeKeepaliveIndex"
       :index="treeKeepaliveIndex"
       query=""
+      :surface-active="treeHostVisible"
       :show-unsynced-flags="treeSyncReady"
       :show-detail-export-selection="detailExportMode"
       :selected-detail-export-ids="selectedDetailExportIds"

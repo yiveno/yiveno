@@ -194,10 +194,14 @@ let stopEvidenceObserver: (() => void) | undefined
 const hoverPreviewVisible = ref(false)
 const hoverAnchorRect = ref<DOMRect | null>(null)
 const hoverPanelRect = ref<DOMRect | null>(null)
+/** 出层用的指针点（悬停路径）；离开清空 */
+const hoverPointerPoint = ref<{ x: number; y: number } | null>(null)
 const hoverPreviewController = createHoverPreviewDelayController()
 const hoverPreviewScrollRearm = createHoverPreviewScrollRearm()
 /** 指针是否仍在本卡（scroll 收起不清除；leave 才清） */
 let hoverPointerInside = false
+/** 延迟出层前持续更新，保证用最新鼠标位置 */
+let lastHoverClientPoint: { x: number; y: number } | null = null
 /** 解绑会话区 scroll → 收起预览 */
 let stopHoverPreviewScrollDismiss: (() => void) | undefined
 
@@ -223,6 +227,7 @@ function hideHoverPreviewLayer(): void {
   hoverPreviewVisible.value = false
   hoverAnchorRect.value = null
   hoverPanelRect.value = null
+  hoverPointerPoint.value = null
 }
 
 function scheduleHoverPreviewShow(): void {
@@ -236,6 +241,7 @@ function scheduleHoverPreviewShow(): void {
     }
     hoverAnchorRect.value = rects.anchor
     hoverPanelRect.value = rects.panel
+    hoverPointerPoint.value = lastHoverClientPoint
     hoverPreviewVisible.value = true
   })
 }
@@ -265,20 +271,29 @@ function attachHoverPreviewScrollDismiss(): void {
 /** 真正离开 / 卸载：清标记、取消重武装、解绑 scroll、藏层。 */
 function dismissHoverPreviewFully(): void {
   hoverPointerInside = false
+  lastHoverClientPoint = null
   hoverPreviewScrollRearm.cancel()
   detachHoverPreviewScrollDismiss()
   hideHoverPreviewLayer()
 }
 
-function handlePreviewPointerEnter(): void {
+function handlePreviewPointerEnter(event: PointerEvent): void {
   if (props.showDetailExportSelection) {
     return
   }
   hoverPointerInside = true
+  lastHoverClientPoint = { x: event.clientX, y: event.clientY }
   hoverPreviewScrollRearm.cancel()
   // 延迟未出层时滚动也要取消：进入即绑 scroll
   attachHoverPreviewScrollDismiss()
   scheduleHoverPreviewShow()
+}
+
+function handlePreviewPointerMove(event: PointerEvent): void {
+  if (!hoverPointerInside) {
+    return
+  }
+  lastHoverClientPoint = { x: event.clientX, y: event.clientY }
 }
 
 function handlePreviewPointerLeave(event: PointerEvent): void {
@@ -429,6 +444,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         'is-keyboard-selected': keyboardSelected
       }"
       @pointerenter="handlePreviewPointerEnter"
+      @pointermove="handlePreviewPointerMove"
       @pointerleave="handlePreviewPointerLeave"
     >
       <span
@@ -754,6 +770,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
       <RecallCardHoverPreview
         :card="card"
         :visible="hoverPreviewVisible"
+        :pointer-point="hoverPointerPoint"
         :anchor-rect="hoverAnchorRect"
         :panel-rect="hoverPanelRect"
       />

@@ -49,7 +49,14 @@ const emit = defineEmits<{
   ]
   toggleDetailExportSelection: [memoryItemId: string]
   deleteBookmark: [memoryItemId: string]
-  hoverEnter: [payload: { cardId: string; anchorEl: HTMLElement; fields: VaultHoverDetailFields }]
+  hoverEnter: [
+    payload: {
+      cardId: string
+      anchorEl: HTMLElement
+      fields: VaultHoverDetailFields
+      point: { x: number; y: number }
+    }
+  ]
   hoverLeave: [cardId: string]
   hoverFocusIn: [payload: { cardId: string; anchorEl: HTMLElement; fields: VaultHoverDetailFields }]
   hoverFocusOut: [
@@ -167,13 +174,18 @@ function hoverCardId(): string {
   return props.row.chromeId
 }
 
-function emitHoverEnter(event: Event): void {
+function emitHoverEnter(event: PointerEvent): void {
   const fields = props.hoverDetailFields
   const current = event.currentTarget
   if (!fields || !(current instanceof HTMLElement)) {
     return
   }
-  emit('hoverEnter', { cardId: hoverCardId(), anchorEl: current, fields })
+  emit('hoverEnter', {
+    cardId: hoverCardId(),
+    anchorEl: current,
+    fields,
+    point: { x: event.clientX, y: event.clientY }
+  })
 }
 
 function emitHoverLeave(): void {
