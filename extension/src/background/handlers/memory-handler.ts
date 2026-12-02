@@ -4,6 +4,7 @@ import { isChromeBookmarkIngestEnabled } from '@/application/capture/chrome-book
 import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers/import-handler'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
+import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
 import { backfillMissingMemoryEmbeddings } from '@/application/memory/schedule-async-memory-embedding'
@@ -28,6 +29,7 @@ import {
   parseGetPagePreviewPayload,
   parseGetRegionPreviewPayload,
   parseListMemoryItemsPayload,
+  parseSearchVaultItemsPayload,
   parseRecordRecallDismissPayload,
   parseRecordRecallSettlePayload,
   parseExportDetailExportPayload,
@@ -264,6 +266,35 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
     return { ok: true, items, total }
   } catch (error) {
     flowFail('Memory', '列出条目', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/**
+ * Vault 全局关键词检索（Omnibox 本机打分线路）。
+ * 打分得全集后再按 offset/limit 切片；total = 过滤后全集数。
+ */
+export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '金库关键词检索')
+  try {
+    const input = parseSearchVaultItemsPayload(payload)
+    const result = await searchVaultByOmniboxKeyword({
+      query: input.query,
+      ...optionalProp('type', input.type),
+      limit: input.limit,
+      offset: input.offset
+    })
+    flowOk('Memory', '金库关键词检索', startedAt, {
+      count: result.items.length,
+      total: result.total,
+      type: input.type ?? null,
+      limit: input.limit,
+      offset: input.offset,
+      query: previewText(input.query)
+    })
+    return { ok: true, items: result.items, total: result.total }
+  } catch (error) {
+    flowFail('Memory', '金库关键词检索', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

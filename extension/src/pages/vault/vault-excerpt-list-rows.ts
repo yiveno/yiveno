@@ -1,13 +1,16 @@
 import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
 
-/** 摘录列表虚拟行（展示字段在加载时预计算，避免滚动/多选时重复 format）。 */
+/** 金库资产流虚拟行（摘录 / 书签平铺；展示字段预计算）。 */
 export interface ExcerptVaultListRow {
   id: string
+  /** 条目类型（混排流用卡片标记区分）。 */
+  kind: SupportedMemoryItemType
   title: string
   subtitle: string
   excerpt: string | null
@@ -20,7 +23,7 @@ export interface ExcerptVaultListRow {
   isAutoExtract?: boolean
 }
 
-/** 从 MemoryItem 构建摘录列表行视图。 */
+/** 从 MemoryItem 构建金库资产列表行（摘录 / 书签均可）。 */
 export function buildExcerptVaultListRows(items: readonly MemoryItem[]): ExcerptVaultListRow[] {
   const detailPageUrl = chrome.runtime.getURL('detail.html')
   return items.map(item => {
@@ -28,8 +31,15 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
     const savedAt = resolveMemoryItemSavedAtIso(item)
     const isAutoExtract =
       item.type === 'text_excerpt' && item.payload.origin === 'auto_extract' ? true : undefined
+    const sourceUrl =
+      item.type === 'text_excerpt'
+        ? item.payload.sourceUrl
+        : item.type === 'bookmark'
+          ? item.payload.url
+          : undefined
     return {
       id: item.id,
+      kind: item.type,
       title: display.title,
       subtitle: display.subtitle,
       excerpt: display.excerpt ?? null,
@@ -37,7 +47,7 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       href: getMemoryItemOpenHref(item, { detailPageUrl }),
       savedAt,
       savedAtLabel: formatVaultSavedAt(savedAt),
-      ...(item.type === 'text_excerpt' ? { sourceUrl: item.payload.sourceUrl } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
       ...(isAutoExtract ? { isAutoExtract: true } : {})
     }
   })

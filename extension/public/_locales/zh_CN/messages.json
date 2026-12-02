@@ -2008,11 +2008,29 @@
   "vault_tabs_aria": {
     "message": "内容类型"
   },
+  "vault_filter_all": {
+    "message": "全部"
+  },
   "vault_tab_bookmarks": {
     "message": "书签"
   },
   "vault_tab_excerpts": {
     "message": "摘录"
+  },
+  "vault_asset_total": {
+    "message": "共 $1 项",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "vault_empty_all_title": {
+    "message": "还没有内容"
+  },
+  "vault_empty_all_body": {
+    "message": "存一条摘录，或导入书签，混排资产流会出现在这里。"
   },
   "vault_empty_bookmarks_title": {
     "message": "还没有书签"

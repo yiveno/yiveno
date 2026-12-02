@@ -37,6 +37,7 @@ describe('vault-excerpt-list-rows', () => {
     const rows = buildExcerptVaultListRows([item])
     expect(rows[0]?.savedAtLabel).toBeTruthy()
     expect(rows[0]?.note).toBe('n')
+    expect(rows[0]?.kind).toBe('text_excerpt')
   })
 
   it('收集书签 export id', () => {

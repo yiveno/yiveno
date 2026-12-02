@@ -68,6 +68,7 @@ import {
   handleGetPagePreview,
   handleGetRegionPreview,
   handleListMemoryItems,
+  handleSearchVaultItems,
   handleBackfillMemoryEmbeddings,
   handleExportDetailExport,
   handleRecordMemoryOpen,
@@ -206,6 +207,8 @@ async function dispatchBackgroundMessage(
       return handleCaptureTextExcerpt(mergeCapturePreviewTabContext(message.payload, sender))
     case 'LIST_MEMORY_ITEMS':
       return handleListMemoryItems(message.payload)
+    case 'SEARCH_VAULT_ITEMS':
+      return handleSearchVaultItems(message.payload)
     case 'GET_MEMORY_ITEM':
       return handleGetMemoryItem(message.payload)
     case 'DELETE_MEMORY_ITEM':

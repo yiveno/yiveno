@@ -41,7 +41,24 @@ const emit = defineEmits<{
     }
   ]
   deleteExcerpt: [memoryItemId: string]
+  deleteBookmark: [memoryItemId: string]
 }>()
+
+function typeBadgeLabel(row: ExcerptVaultListRow): string {
+  return row.kind === 'bookmark' ? t('omnibox_type_bookmark') : t('omnibox_type_excerpt')
+}
+
+function deleteAria(row: ExcerptVaultListRow): string {
+  return row.kind === 'bookmark' ? t('vault_delete_bookmark_aria') : t('vault_delete_excerpt_aria')
+}
+
+function emitDelete(row: ExcerptVaultListRow): void {
+  if (row.kind === 'bookmark') {
+    emit('deleteBookmark', row.id)
+    return
+  }
+  emit('deleteExcerpt', row.id)
+}
 
 const VIRTUAL_OVERSCAN = 8
 
@@ -167,12 +184,19 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
             @activate="emit('activate', $event, row)"
           >
             <template v-if="row.sourceUrl" #leading>
-              <AppVaultItemFavicon :page-url="row.sourceUrl" fallback-icon="format_quote" />
+              <AppVaultItemFavicon
+                :page-url="row.sourceUrl"
+                :fallback-icon="row.kind === 'bookmark' ? 'bookmark' : 'format_quote'"
+              />
             </template>
             <template #title>
               <span class="lib-item-title-with-flag">
-                <p v-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
+                <p v-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
+                  {{ row.title }}
+                </p>
+                <p v-else-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
                 <p v-else-if="row.title" class="lib-item-title">{{ row.title }}</p>
+                <span class="lib-item-flag" aria-hidden="true">{{ typeBadgeLabel(row) }}</span>
                 <button
                   v-if="excerptExtractHref(row)"
                   type="button"
@@ -215,10 +239,10 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
               <AppIconButton
                 type="button"
                 tone="danger"
-                :title="t('vault_delete_excerpt_aria')"
-                :aria-label="t('vault_delete_excerpt_aria')"
+                :title="deleteAria(row)"
+                :aria-label="deleteAria(row)"
                 :disabled="deletingId === row.id"
-                @click="emit('deleteExcerpt', row.id)"
+                @click="emitDelete(row)"
               >
                 <AppIcon name="delete" size="20px" />
               </AppIconButton>

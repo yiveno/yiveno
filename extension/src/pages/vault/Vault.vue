@@ -19,14 +19,16 @@ import {
   type ChromeBookmarkImportState
 } from '@/core/memory/chrome-bookmark-import-state'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import {
   buildVaultTypeLocationSearch,
+  isVaultBookmarkTreeBrowse,
   VAULT_LIST_LIMIT,
-  VAULT_TYPE_TABS,
+  VAULT_TYPE_FILTERS,
   parseVaultTypeFromLocationSearch,
-  resolveVaultTypeTab,
-  shouldShowVaultListCapNote
+  resolveVaultTypeFilter,
+  shouldShowVaultListCapNote,
+  vaultFilterToListType,
+  type VaultTypeFilter
 } from '@/core/memory/vault-tabs'
 import { parseChromeBookmarkTreeChangedMessage } from '@/core/messaging/ui-messages'
 import { tChromeBookmarkImportError, tImportError } from '@/infrastructure/i18n/background-error'
@@ -40,6 +42,7 @@ import {
   fetchUserSettings,
   listMemoryItems,
   recordMemoryOpen,
+  searchVaultItems,
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
@@ -93,31 +96,29 @@ const VAULT_SEARCH_DEBOUNCE_MS = 300
 
 type VaultListSort = 'newest' | 'oldest'
 
-const activeType = ref<SupportedMemoryItemType>(
-  parseVaultTypeFromLocationSearch(window.location.search)
-)
+const activeFilter = ref<VaultTypeFilter>(parseVaultTypeFromLocationSearch(window.location.search))
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const items = shallowRef<MemoryItem[]>([])
-/** 摘录 Tab：LIST 返回的全库活条目总数（可大于已加载条数）。 */
-const excerptTotal = ref(0)
+/** 当前列表 / 检索命中全集总数（可大于已加载条数）。 */
+const listTotal = ref(0)
 const listRows = shallowRef<ExcerptVaultListRow[]>([])
 /** 本 owner auto_extract 摘录 URL 索引（徽标；批量一次，禁止逐卡查库）。 */
 const autoExtractIndex = shallowRef<ReadonlyMap<string, AutoExtractIndexEntry>>(new Map())
-/** 摘录「加载更多」busy（防连点）。 */
+/** 「加载更多」busy（防连点）。 */
 const loadingMoreExcerpts = ref(false)
-/** 搜索框即时输入；两 Tab 共用，切 Tab 不清空。 */
+/** 搜索框即时输入；切筛选不清空。 */
 const searchText = ref('')
-/** 防抖后的生效 query（LIST / 书签树过滤）。 */
+/** 防抖后的生效 query（浏览 LIST / Omnibox 检索）。 */
 const debouncedQuery = ref('')
-/** 摘录 Tab 排序；书签树不排序。 */
+/** 浏览态排序；搜索态按分数；书签树不排序。 */
 const sort = ref<VaultListSort>('newest')
-/** 摘录 LIST 竞态守卫：只采纳最新一次请求。 */
+/** 列表请求竞态守卫：只采纳最新一次请求。 */
 let excerptListRequestToken = 0
-/** 摘录重拉 pending（ready 态下列表保留，仅状态行变化）。 */
+/** 列表重拉 pending（ready 态下列表保留，仅状态行变化）。 */
 const excerptListLoading = ref(false)
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
-/** 书签树过滤后可见行数（含文件夹）；搜索无命中空态用。 */
+/** 书签树过滤后可见行数（含文件夹）；仅书签浏览态用。 */
 const bookmarkVisibleRowCount = ref(0)
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
 const bookmarkStructureHash = ref('')
@@ -159,14 +160,14 @@ const detailExportSelectedCount = computed(() => selectedDetailExportIds.value.s
 const showDetailExportBar = computed(() => detailExportMode.value)
 
 const hasExportableVaultItems = computed(() => {
-  if (showingBookmarkTree.value) {
+  if (showingBookmarkTreeBrowse.value) {
     return (bookmarkIndex.value?.bookmarkCount ?? 0) > 0
   }
   return listRows.value.length > 0
 })
 
 const exportableDetailExportIds = computed(() => {
-  if (showingBookmarkTree.value) {
+  if (showingBookmarkTreeBrowse.value) {
     return bookmarkExportableIds.value
   }
   return listRows.value.map(row => row.id)
@@ -206,20 +207,27 @@ async function refreshAutoExtractIndex(): Promise<void> {
 
 const hasActiveVaultQuery = computed(() => debouncedQuery.value.trim().length > 0)
 
-const showExcerptSearchNoResults = computed(
-  () => hasActiveVaultQuery.value && listRows.value.length === 0
+/** 书签树仅在「书签筛选 + 无 query」浏览态使用；搜索态一律平铺命中集。 */
+const showingBookmarkTreeBrowse = computed(
+  () => isVaultBookmarkTreeBrowse(activeFilter.value) && !hasActiveVaultQuery.value
 )
 
-const showBookmarkSearchNoResults = computed(
-  () =>
-    hasActiveVaultQuery.value &&
-    (bookmarkIndex.value?.bookmarkCount ?? 0) > 0 &&
-    bookmarkVisibleRowCount.value === 0
+const showFlatListSearchNoResults = computed(
+  () => hasActiveVaultQuery.value && listRows.value.length === 0 && loadState.value === 'ready'
 )
 
 const showExcerptListCapNote = computed(() =>
-  shouldShowVaultListCapNote(excerptTotal.value, listRows.value.length)
+  shouldShowVaultListCapNote(listTotal.value, listRows.value.length)
 )
+
+const showAssetTotal = computed(() => listTotal.value > 0 && loadState.value === 'ready')
+
+const assetTotalLabel = computed(() => {
+  if (!showAssetTotal.value) {
+    return ''
+  }
+  return t('vault_asset_total', [String(listTotal.value)])
+})
 
 function scheduleVaultSearchDebounce(nextText: string): void {
   if (searchDebounceTimer !== null) {
@@ -252,14 +260,25 @@ function handleBookmarkVisibleRowCountChange(count: number): void {
   bookmarkVisibleRowCount.value = count
 }
 
-/** 摘录 LIST 共用 query/sort（三处调用点必须一致）。 */
-function buildExcerptListPayload(limit: number, offset: number) {
+/** 浏览态 LIST payload（全部不传 type；搜索态不走此路径）。 */
+function buildBrowseListPayload(limit: number, offset: number) {
+  const type = vaultFilterToListType(activeFilter.value)
   return {
-    type: 'text_excerpt' as const,
+    ...(type ? { type } : {}),
     limit,
     offset,
-    sort: sort.value,
-    ...(debouncedQuery.value.trim() ? { query: debouncedQuery.value.trim() } : {})
+    sort: sort.value
+  }
+}
+
+/** 搜索态 SEARCH_VAULT_ITEMS payload（类型筛选作用于命中集）。 */
+function buildSearchVaultPayload(limit: number, offset: number) {
+  const type = vaultFilterToListType(activeFilter.value)
+  return {
+    query: debouncedQuery.value.trim(),
+    ...(type ? { type } : {}),
+    limit,
+    offset
   }
 }
 
@@ -267,10 +286,7 @@ const excerptListCapNoteLabel = computed(() => {
   if (!showExcerptListCapNote.value) {
     return ''
   }
-  return t('vault_list_visible_cap_note', [
-    String(listRows.value.length),
-    String(excerptTotal.value)
-  ])
+  return t('vault_list_visible_cap_note', [String(listRows.value.length), String(listTotal.value)])
 })
 
 const bookmarkImporting = computed(() =>
@@ -393,11 +409,11 @@ function handleDetailExportHeaderAction(): void {
   bumpDetailExportSelectionRevision()
 }
 
-const activeTabDef = computed(() => resolveVaultTypeTab(activeType.value))
+const activeFilterDef = computed(() => resolveVaultTypeFilter(activeFilter.value))
 const activeTab = computed(() => {
-  const def = activeTabDef.value
+  const def = activeFilterDef.value
   return {
-    type: def.type,
+    filter: def.filter,
     label: t(def.labelKey),
     emptyTitle: t(def.emptyTitleKey),
     emptyBody: t(def.emptyBodyKey)
@@ -407,22 +423,25 @@ const activeTab = computed(() => {
 const vaultSectionTabsId = useId()
 const vaultSortSelectId = useId()
 const vaultPanelId = `${vaultSectionTabsId}-panel`
-const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeType.value}`)
+const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeFilter.value}`)
 const vaultTypeTabItems = computed(() =>
-  VAULT_TYPE_TABS.map(tab => ({
-    id: tab.type,
+  VAULT_TYPE_FILTERS.map(tab => ({
+    id: tab.filter,
     label: t(tab.labelKey)
   }))
 )
 
-const showingBookmarkTree = computed(() => activeType.value === 'bookmark')
+/** 浏览态显示时间排序；搜索态按分数；书签树无排序。 */
+const showVaultSortControl = computed(
+  () => !showingBookmarkTreeBrowse.value && !hasActiveVaultQuery.value
+)
 
 /** 列表由子组件内部滚动时，外层 panel 不再叠第二层 overflow。 */
 const vaultPanelUsesInnerScroll = computed(() => {
   if (loadState.value !== 'ready') {
     return false
   }
-  if (showingBookmarkTree.value) {
+  if (showingBookmarkTreeBrowse.value) {
     return (bookmarkIndex.value?.bookmarkCount ?? 0) > 0
   }
   return listRows.value.length > 0
@@ -538,13 +557,14 @@ async function loadBookmarkTree(options: { silent?: boolean } = {}) {
   bookmarkStructureHash.value = response.structureHash
   bookmarkSyncReady.value = response.syncReady
   bookmarkExportableIds.value = collectBookmarkExportableMemoryIds(response.index.nodes)
+  listTotal.value = response.index.bookmarkCount
   loadState.value = 'ready'
   errorMessage.value = ''
 }
 
-/** 防抖重拉书签树（仅当前在书签 Tab 时）。 */
+/** 防抖重拉书签树（仅当前在书签树浏览态时）。 */
 function scheduleBookmarkTreeRefresh(): void {
-  if (!showingBookmarkTree.value) {
+  if (!showingBookmarkTreeBrowse.value) {
     return
   }
   if (bookmarkTreeRefreshTimer !== null) {
@@ -557,7 +577,7 @@ function scheduleBookmarkTreeRefresh(): void {
 }
 
 async function runSilentBookmarkTreeRefresh(): Promise<void> {
-  if (!showingBookmarkTree.value) {
+  if (!showingBookmarkTreeBrowse.value) {
     return
   }
   if (bookmarkTreeRefreshInFlight) {
@@ -586,7 +606,7 @@ function handleUiPushMessage(message: unknown): void {
 }
 
 /**
- * 可见时静默对齐当前 Tab（摘录重拉 / 书签树防抖刷新）。
+ * 可见时静默对齐当前面板（资产流重拉 / 书签树防抖刷新）。
  * 划存后切回 Vault、或页仍开着时靠 revision 信号；勿只刷书签树。
  */
 function refreshVisibleVaultPanel(): void {
@@ -594,23 +614,27 @@ function refreshVisibleVaultPanel(): void {
     return
   }
   void refreshAutoExtractIndex()
-  if (showingBookmarkTree.value) {
+  if (showingBookmarkTreeBrowse.value) {
     scheduleBookmarkTreeRefresh()
     return
   }
-  void refreshExcerptListSilent()
+  void refreshFlatListSilent()
 }
 
-/** 摘录 Tab 静默重拉：不闪 loading，失败保留旧列表；窗口同步到已加载条数。 */
-async function refreshExcerptListSilent(): Promise<void> {
-  if (showingBookmarkTree.value) {
+/** 平铺列表静默重拉：不闪 loading，失败保留旧列表；窗口同步到已加载条数。 */
+async function refreshFlatListSilent(): Promise<void> {
+  if (showingBookmarkTreeBrowse.value) {
     return
   }
   const requestToken = ++excerptListRequestToken
   try {
-    const response = await listMemoryItems(
-      buildExcerptListPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
-    )
+    const response = hasActiveVaultQuery.value
+      ? await searchVaultItems(
+          buildSearchVaultPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
+        )
+      : await listMemoryItems(
+          buildBrowseListPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
+        )
     if (requestToken !== excerptListRequestToken) {
       return
     }
@@ -618,7 +642,7 @@ async function refreshExcerptListSilent(): Promise<void> {
       return
     }
     items.value = response.items
-    excerptTotal.value = response.total
+    listTotal.value = response.total
     rebuildListRows()
     if (loadState.value !== 'ready') {
       loadState.value = 'ready'
@@ -629,20 +653,20 @@ async function refreshExcerptListSilent(): Promise<void> {
   }
 }
 
-/** 摘录「加载更多」：offset 分页追加；busy 中连点直接返回。 */
+/** 「加载更多」：offset 分页追加；busy 中连点直接返回。 */
 async function loadMoreExcerpts(): Promise<void> {
-  if (loadingMoreExcerpts.value || showingBookmarkTree.value) {
+  if (loadingMoreExcerpts.value || showingBookmarkTreeBrowse.value) {
     return
   }
-  if (!shouldShowVaultListCapNote(excerptTotal.value, listRows.value.length)) {
+  if (!shouldShowVaultListCapNote(listTotal.value, listRows.value.length)) {
     return
   }
   loadingMoreExcerpts.value = true
   const requestToken = ++excerptListRequestToken
   try {
-    const response = await listMemoryItems(
-      buildExcerptListPayload(VAULT_LIST_LIMIT, listRows.value.length)
-    )
+    const response = hasActiveVaultQuery.value
+      ? await searchVaultItems(buildSearchVaultPayload(VAULT_LIST_LIMIT, listRows.value.length))
+      : await listMemoryItems(buildBrowseListPayload(VAULT_LIST_LIMIT, listRows.value.length))
     if (requestToken !== excerptListRequestToken) {
       return
     }
@@ -655,7 +679,7 @@ async function loadMoreExcerpts(): Promise<void> {
       return
     }
     items.value = [...items.value, ...response.items]
-    excerptTotal.value = response.total
+    listTotal.value = response.total
     rebuildListRows()
   } catch {
     showToastError(tMemoryError('MEMORY_OPERATION_FAILED'))
@@ -720,7 +744,7 @@ function handleVaultRevisionStorageChanged(
     } else {
       void refreshBookmarkImportState()
     }
-    if (showingBookmarkTree.value) {
+    if (showingBookmarkTreeBrowse.value) {
       scheduleBookmarkTreeRefresh()
     }
   }
@@ -730,11 +754,13 @@ function handleVaultRevisionStorageChanged(
   refreshVisibleVaultPanel()
 }
 
-async function loadExcerptList() {
+async function loadFlatAssetList() {
   const requestToken = ++excerptListRequestToken
   excerptListLoading.value = true
   try {
-    const response = await listMemoryItems(buildExcerptListPayload(VAULT_LIST_LIMIT, 0))
+    const response = hasActiveVaultQuery.value
+      ? await searchVaultItems(buildSearchVaultPayload(VAULT_LIST_LIMIT, 0))
+      : await listMemoryItems(buildBrowseListPayload(VAULT_LIST_LIMIT, 0))
     if (requestToken !== excerptListRequestToken) {
       return
     }
@@ -742,7 +768,7 @@ async function loadExcerptList() {
       loadState.value = 'error'
       errorMessage.value = tMemoryError(response.errorCode)
       items.value = []
-      excerptTotal.value = 0
+      listTotal.value = 0
       listRows.value = []
       return
     }
@@ -750,13 +776,13 @@ async function loadExcerptList() {
       loadState.value = 'error'
       errorMessage.value = t('vault_invalid_response')
       items.value = []
-      excerptTotal.value = 0
+      listTotal.value = 0
       listRows.value = []
       return
     }
 
     items.value = response.items
-    excerptTotal.value = response.total
+    listTotal.value = response.total
     rebuildListRows()
     loadState.value = 'ready'
   } finally {
@@ -772,16 +798,16 @@ async function loadPanel() {
 
   try {
     void refreshAutoExtractIndex()
-    if (showingBookmarkTree.value) {
+    if (showingBookmarkTreeBrowse.value) {
       await loadBookmarkTree()
       return
     }
-    await loadExcerptList()
+    await loadFlatAssetList()
   } catch {
     loadState.value = 'error'
     errorMessage.value = t('vault_load_failed')
     items.value = []
-    excerptTotal.value = 0
+    listTotal.value = 0
     listRows.value = []
     bookmarkIndex.value = null
     bookmarkStructureHash.value = ''
@@ -789,8 +815,8 @@ async function loadPanel() {
   }
 }
 
-function syncActiveTypeToUrl(type: SupportedMemoryItemType) {
-  const nextSearch = buildVaultTypeLocationSearch(type, window.location.search)
+function syncActiveFilterToUrl(filter: VaultTypeFilter) {
+  const nextSearch = buildVaultTypeLocationSearch(filter, window.location.search)
   const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`
   const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`
   if (nextUrl !== currentUrl) {
@@ -844,10 +870,10 @@ const deleteConfirmBody = computed(() =>
     : t('vault_delete_confirm')
 )
 
-/** 从本地摘录列表静默移除一行（删成功 / NOT_FOUND）。 */
+/** 从本地平铺列表静默移除一行（删成功 / NOT_FOUND）。 */
 function removeExcerptRowLocally(id: string): void {
   items.value = items.value.filter(item => item.id !== id)
-  excerptTotal.value = Math.max(0, excerptTotal.value - 1)
+  listTotal.value = Math.max(0, listTotal.value - 1)
   rebuildListRows()
 }
 
@@ -865,7 +891,7 @@ async function confirmDeleteMemoryItem() {
     if (!response.ok) {
       // 首点已删成、弹窗未关时再点：服务端 NOT_FOUND；列表已空，应关框而非卡死再报错
       if (response.errorCode === 'MEMORY_NOT_FOUND') {
-        if (kind === 'excerpt') {
+        if (kind === 'excerpt' || !showingBookmarkTreeBrowse.value) {
           removeExcerptRowLocally(id)
         } else {
           scheduleBookmarkTreeRefresh()
@@ -876,7 +902,7 @@ async function confirmDeleteMemoryItem() {
       deleteConfirmError.value = tMemoryError(response.errorCode)
       return
     }
-    if (kind === 'excerpt') {
+    if (kind === 'excerpt' || !showingBookmarkTreeBrowse.value) {
       removeExcerptRowLocally(id)
     } else {
       // 墓碑已写入；重拉树以隐藏行（revision 信号也会触发，这里主动一把更稳）
@@ -975,24 +1001,25 @@ async function saveNote() {
 }
 
 watch(
-  activeType,
-  type => {
+  activeFilter,
+  filter => {
     exitDetailExportMode()
-    syncActiveTypeToUrl(type)
+    syncActiveFilterToUrl(filter)
     void loadPanel()
   },
   { immediate: true }
 )
 
-/** query / sort 变化：摘录从 offset 0 重拉（书签树仅靠 prop 过滤）。 */
+/** query / sort 变化：搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
 watch([debouncedQuery, sort], () => {
-  if (showingBookmarkTree.value) {
+  if (isVaultBookmarkTreeBrowse(activeFilter.value) && !debouncedQuery.value.trim()) {
+    void loadPanel()
     return
   }
   if (loadState.value === 'loading') {
     return
   }
-  void loadExcerptList()
+  void loadFlatAssetList()
 })
 
 onMounted(() => {
@@ -1032,7 +1059,7 @@ onUnmounted(() => {
 
     <div class="vault-layout">
       <AppSectionTabs
-        v-model="activeType"
+        v-model="activeFilter"
         :items="vaultTypeTabItems"
         :ariaLabel="t('vault_tabs_aria')"
         :panel-id="vaultPanelId"
@@ -1048,8 +1075,15 @@ onUnmounted(() => {
         :aria-labelledby="vaultActiveTabId"
         :aria-label="activeTab.label"
       >
-        <header v-if="loadState === 'ready' && hasExportableVaultItems" class="vault-panel-header">
+        <header
+          v-if="loadState === 'ready' && (hasExportableVaultItems || showAssetTotal)"
+          class="vault-panel-header"
+        >
+          <p v-if="showAssetTotal" class="vault-asset-total" role="status">
+            {{ assetTotalLabel }}
+          </p>
           <AppIconButton
+            v-if="hasExportableVaultItems"
             type="button"
             class="vault-detail-export-header-btn"
             :title="detailExportHeaderTitle"
@@ -1074,7 +1108,7 @@ onUnmounted(() => {
               maxlength="200"
               @input="onVaultSearchInput"
             />
-            <label v-if="!showingBookmarkTree" class="vault-sort-label" :for="vaultSortSelectId">
+            <label v-if="showVaultSortControl" class="vault-sort-label" :for="vaultSortSelectId">
               <span class="vault-sort-label-text">{{ t('vault_sort_label') }}</span>
               <select
                 :id="vaultSortSelectId"
@@ -1108,7 +1142,7 @@ onUnmounted(() => {
             </AppIconButton>
           </div>
 
-          <template v-else-if="showingBookmarkTree">
+          <template v-else-if="showingBookmarkTreeBrowse">
             <div v-if="showBookmarkImportWaiting" class="vault-empty" role="status">
               <p class="vault-empty-title">{{ t('vault_bookmark_importing_title') }}</p>
               <p class="vault-empty-copy">{{ t('vault_bookmark_importing_body') }}</p>
@@ -1170,14 +1204,9 @@ onUnmounted(() => {
                   }}
                 </AppButton>
               </div>
-              <div v-if="showBookmarkSearchNoResults" class="vault-empty" role="status">
-                <p class="vault-empty-title">{{ t('vault_search_no_results_title') }}</p>
-                <p class="vault-empty-copy">{{ t('vault_search_no_results_body') }}</p>
-              </div>
               <BookmarkVaultTree
-                v-show="!showBookmarkSearchNoResults"
                 :index="bookmarkIndex"
-                :query="debouncedQuery"
+                query=""
                 :show-unsynced-flags="bookmarkSyncReady"
                 :show-detail-export-selection="detailExportMode"
                 :selected-detail-export-ids="selectedDetailExportIds"
@@ -1197,7 +1226,7 @@ onUnmounted(() => {
             <p v-if="showExcerptListCapNote" class="vault-list-cap-note" role="status">
               {{ excerptListCapNoteLabel }}
             </p>
-            <div v-if="showExcerptSearchNoResults" class="vault-empty" role="status">
+            <div v-if="showFlatListSearchNoResults" class="vault-empty" role="status">
               <p class="vault-empty-title">{{ t('vault_search_no_results_title') }}</p>
               <p class="vault-empty-copy">{{ t('vault_search_no_results_body') }}</p>
             </div>
@@ -1217,6 +1246,7 @@ onUnmounted(() => {
                 @activate="handleVaultRowActivate"
                 @edit-note="openNoteEditor"
                 @delete-excerpt="handleDeleteExcerpt"
+                @delete-bookmark="handleDeleteBookmark"
               />
             </div>
             <div v-if="showExcerptListCapNote" class="vault-load-more">
@@ -1350,6 +1380,14 @@ onUnmounted(() => {
   margin-bottom: var(--space-2xs);
 }
 
+.vault-asset-total {
+  margin: 0;
+  margin-right: auto;
+  font-size: var(--text-label);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
 .vault-title {
   margin: 0 0 var(--space-xs);
   font-size: var(--text-display);
@@ -1405,6 +1443,8 @@ onUnmounted(() => {
   display: flex;
   flex-shrink: 0;
   justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
 }

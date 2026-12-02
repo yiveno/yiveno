@@ -70,6 +70,7 @@ import type {
 } from '@/core/messaging/import-messages'
 import type {
   ListMemoryItemsMessage,
+  SearchVaultItemsMessage,
   GetMemoryItemMessage,
   GetPagePreviewMessage,
   DeleteMemoryItemMessage,
@@ -182,6 +183,18 @@ export async function listMemoryItems(
     scope: 'background',
     type: 'LIST_MEMORY_ITEMS',
     ...(payload === undefined ? {} : { payload })
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** Vault 全局关键词检索（Omnibox 本机打分；分页切片 + 全集 total）。 */
+export async function searchVaultItems(
+  payload: SearchVaultItemsMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  const message: SearchVaultItemsMessage = {
+    scope: 'background',
+    type: 'SEARCH_VAULT_ITEMS',
+    payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
 }

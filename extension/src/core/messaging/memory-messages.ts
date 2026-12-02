@@ -67,6 +67,17 @@ const listMemoryItemsPayloadSchema = z
   })
   .optional()
 
+/**
+ * Vault 全局关键词检索（Omnibox 本机打分线路；打分后全集再切片）。
+ * type 缺省 = 全部类型混排命中。
+ */
+const searchVaultItemsPayloadSchema = z.object({
+  query: z.string().trim().min(1).max(200),
+  type: SupportedMemoryItemTypeSchema.optional(),
+  limit: z.number().int().positive().max(500).default(200),
+  offset: z.number().int().nonnegative().default(0)
+})
+
 const getMemoryItemPayloadSchema = z.object({
   id: z.uuid()
 })
@@ -166,6 +177,13 @@ export type ListMemoryItemsMessage = {
   payload?: z.infer<typeof listMemoryItemsPayloadSchema>
 }
 
+/** Vault 全局关键词检索（Omnibox 本机离线打分；返回分页切片 + 全集 total）。 */
+export type SearchVaultItemsMessage = {
+  scope: BackgroundMessageScope
+  type: 'SEARCH_VAULT_ITEMS'
+  payload: z.infer<typeof searchVaultItemsPayloadSchema>
+}
+
 /** 按 id 读取单条 MemoryItem。 */
 export type GetMemoryItemMessage = {
   scope: BackgroundMessageScope
@@ -247,6 +265,7 @@ export type MemoryBackgroundMessage =
   | CaptureTextExcerptMessage
   | CaptureRegionPreviewMessage
   | ListMemoryItemsMessage
+  | SearchVaultItemsMessage
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
   | UpdateMemoryNoteMessage
@@ -351,6 +370,10 @@ export function parseCaptureTextExcerptPayload(value: unknown) {
 
 export function parseListMemoryItemsPayload(value: unknown) {
   return listMemoryItemsPayloadSchema.parse(value)
+}
+
+export function parseSearchVaultItemsPayload(value: unknown) {
+  return searchVaultItemsPayloadSchema.parse(value)
 }
 
 export function parseGetMemoryItemPayload(value: unknown) {
