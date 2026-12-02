@@ -2047,9 +2047,6 @@
   "vault_search_placeholder": {
     "message": "在金库里找…"
   },
-  "vault_search_aria": {
-    "message": "在金库中查找"
-  },
   "vault_sort_label": {
     "message": "排序"
   },
@@ -2064,9 +2061,6 @@
   },
   "vault_clear_query": {
     "message": "清除查找文字"
-  },
-  "vault_criteria_panel_aria": {
-    "message": "查找条件"
   },
   "vault_search_no_results_title": {
     "message": "没有找到匹配的内容"

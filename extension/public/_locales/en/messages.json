@@ -2050,9 +2050,6 @@
   "vault_search_placeholder": {
     "message": "Find in your vault…"
   },
-  "vault_search_aria": {
-    "message": "Find in vault"
-  },
   "vault_sort_label": {
     "message": "Sort"
   },
@@ -2067,9 +2064,6 @@
   },
   "vault_clear_query": {
     "message": "Clear find text"
-  },
-  "vault_criteria_panel_aria": {
-    "message": "Find filters"
   },
   "vault_search_no_results_title": {
     "message": "No matches"

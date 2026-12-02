@@ -2,21 +2,22 @@ import { describe, expect, it } from 'vitest'
 
 import { VAULT_TYPE_FILTERS } from '@/core/memory/vault-tabs'
 import {
-  collapseVaultCriteriaOnEscape,
-  expandVaultCriteriaOnEntryActivate,
-  resolveVaultCriteriaExpandedOnPointerDown
+  isVaultToolbarSearchExpanded,
+  resolveVaultToolbarSearchExpandedOnBlur
 } from '@/pages/vault/vault-search-criteria'
 
-describe('vault-search-criteria 面板展开收起', () => {
-  it('聚焦/点击入口展开；Esc 收起', () => {
-    expect(expandVaultCriteriaOnEntryActivate()).toBe(true)
-    expect(collapseVaultCriteriaOnEscape()).toBe(false)
+describe('vault 工具栏查找展开态', () => {
+  it('点开或有字即展开；空且未点开则收起', () => {
+    expect(isVaultToolbarSearchExpanded('', false)).toBe(false)
+    expect(isVaultToolbarSearchExpanded('', true)).toBe(true)
+    expect(isVaultToolbarSearchExpanded('  note  ', false)).toBe(true)
+    expect(isVaultToolbarSearchExpanded('   ', false)).toBe(false)
   })
 
-  it('点击面板外收起；点入口/面板内保持展开', () => {
-    expect(resolveVaultCriteriaExpandedOnPointerDown(true, false)).toBe(false)
-    expect(resolveVaultCriteriaExpandedOnPointerDown(true, true)).toBe(true)
-    expect(resolveVaultCriteriaExpandedOnPointerDown(false, false)).toBe(false)
+  it('失焦：有字保持展开；空收回', () => {
+    expect(resolveVaultToolbarSearchExpandedOnBlur('clue')).toBe(true)
+    expect(resolveVaultToolbarSearchExpandedOnBlur('')).toBe(false)
+    expect(resolveVaultToolbarSearchExpandedOnBlur('   ')).toBe(false)
   })
 })
 

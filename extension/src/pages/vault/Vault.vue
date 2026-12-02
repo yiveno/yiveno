@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, markRaw, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue'
+import {
+  computed,
+  markRaw,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  useId,
+  watch
+} from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
@@ -38,9 +48,8 @@ import {
   type VaultTypeFilter
 } from '@/core/memory/vault-tabs'
 import {
-  collapseVaultCriteriaOnEscape,
-  expandVaultCriteriaOnEntryActivate,
-  resolveVaultCriteriaExpandedOnPointerDown
+  isVaultToolbarSearchExpanded,
+  resolveVaultToolbarSearchExpandedOnBlur
 } from '@/pages/vault/vault-search-criteria'
 import {
   deriveVaultResultView,
@@ -108,8 +117,8 @@ type DetailExportBulkAction = 'selectAll' | 'invert'
 const BOOKMARK_TREE_REFRESH_DEBOUNCE_MS = 300
 /** 金库搜索框防抖：输入停 300ms 后生效。 */
 const VAULT_SEARCH_DEBOUNCE_MS = 300
-
-type VaultListSort = 'newest' | 'oldest'
+/** 浏览列表固定最新优先（无排序控件）。 */
+const VAULT_BROWSE_SORT = 'newest' as const
 
 const activeFilter = ref<VaultTypeFilter>(parseVaultTypeFromLocationSearch(window.location.search))
 const loadState = ref<LoadState>('loading')
@@ -131,8 +140,6 @@ const loadingMoreExcerpts = ref(false)
 const searchText = ref('')
 /** 防抖后的生效 query（浏览 LIST / Omnibox 检索）。 */
 const debouncedQuery = ref('')
-/** 浏览态排序；搜索态按分数；书签树不排序。 */
-const sort = ref<VaultListSort>('newest')
 /** 列表请求竞态守卫：只采纳最新一次请求。 */
 let excerptListRequestToken = 0
 /** 列表重拉 pending（ready 态下列表保留，仅状态行变化）。 */
@@ -142,11 +149,13 @@ let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 const bookmarkVisibleRowCount = ref(0)
 /** 本会话是否进过书签树浏览（树保活门闩，只升不降）。 */
 const treeBrowseSessionEntered = ref(false)
-/** 页头搜索条件面板展开（不驱动加载；收起不重置条件）。 */
-const criteriaPanelExpanded = ref(false)
-const vaultSearchEntryRef = ref<HTMLElement | null>(null)
-const vaultCriteriaPanelRef = ref<HTMLElement | null>(null)
+/** 工具栏查找：用户点开后的展开意图（有字时即使失焦也保持展开）。 */
+const searchManuallyExpanded = ref(false)
 const vaultSearchInputRef = ref<HTMLInputElement | null>(null)
+/** 工具栏查找展开态（图标 ↔ 输入框）。 */
+const isSearchUiExpanded = computed(() =>
+  isVaultToolbarSearchExpanded(searchText.value, searchManuallyExpanded.value)
+)
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
 /** 书签索引节点表（悬浮详情文件夹路径；随 index 重建）。 */
 const bookmarkNodeById = computed(() =>
@@ -271,55 +280,31 @@ function onVaultSearchInput(event: Event): void {
   }
   searchText.value = target.value
   scheduleVaultSearchDebounce(target.value)
-  // 有字才展开清除条；清空则收起，避免空条件面板横线
-  criteriaPanelExpanded.value = target.value.trim().length > 0
 }
 
-/** 条件面板是否有可操作内容（现仅清除查找；无内容则不展开，避免空壳横线）。 */
-const criteriaPanelHasContent = computed(
-  () => hasActiveVaultQuery.value || searchText.value.trim().length > 0
-)
-
-function expandCriteriaPanel(): void {
-  if (!criteriaPanelHasContent.value) {
-    return
-  }
-  criteriaPanelExpanded.value = expandVaultCriteriaOnEntryActivate()
+/** 点击查找图标 → 展开输入框并聚焦。 */
+function expandVaultToolbarSearch(): void {
+  searchManuallyExpanded.value = true
+  void nextTick(() => {
+    vaultSearchInputRef.value?.focus()
+  })
 }
 
-function collapseCriteriaPanelAndFocusEntry(): void {
-  criteriaPanelExpanded.value = collapseVaultCriteriaOnEscape()
-  vaultSearchInputRef.value?.focus()
+/** 输入为空时失焦 → 收回图标；有字保持展开。 */
+function onVaultSearchInputBlur(): void {
+  searchManuallyExpanded.value = resolveVaultToolbarSearchExpandedOnBlur(searchText.value)
 }
 
-function onVaultSearchEntryFocus(): void {
-  expandCriteriaPanel()
-}
-
-function onVaultCriteriaEscapeKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !criteriaPanelExpanded.value) {
+/** Esc：清空查询并收回图标。 */
+function onVaultSearchEscapeKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !isSearchUiExpanded.value) {
     return
   }
   event.preventDefault()
-  collapseCriteriaPanelAndFocusEntry()
+  clearVaultQuery()
 }
 
-function onDocumentPointerDownForCriteria(event: PointerEvent): void {
-  if (!criteriaPanelExpanded.value) {
-    return
-  }
-  const target = event.target
-  if (!(target instanceof Node)) {
-    return
-  }
-  const insideEntry = vaultSearchEntryRef.value?.contains(target) === true
-  const insidePanel = vaultCriteriaPanelRef.value?.contains(target) === true
-  criteriaPanelExpanded.value = resolveVaultCriteriaExpandedOnPointerDown(
-    true,
-    insideEntry || insidePanel
-  )
-}
-
+/** 清空查询（收回展开；清除钮另走 keep-focus）。 */
 function clearVaultQuery(): void {
   searchText.value = ''
   if (searchDebounceTimer !== null) {
@@ -327,7 +312,21 @@ function clearVaultQuery(): void {
     searchDebounceTimer = null
   }
   debouncedQuery.value = ''
-  criteriaPanelExpanded.value = false
+  searchManuallyExpanded.value = false
+}
+
+/** 展开态内清除：清空查询并保持聚焦（仍展开）。 */
+function clearVaultQueryKeepFocus(): void {
+  searchText.value = ''
+  if (searchDebounceTimer !== null) {
+    clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+  }
+  debouncedQuery.value = ''
+  searchManuallyExpanded.value = true
+  void nextTick(() => {
+    vaultSearchInputRef.value?.focus()
+  })
 }
 
 function handleBookmarkVisibleRowCountChange(count: number): void {
@@ -341,7 +340,7 @@ function buildBrowseListPayload(limit: number, offset: number) {
     ...(type ? { type } : {}),
     limit,
     offset,
-    sort: sort.value
+    sort: VAULT_BROWSE_SORT
   }
 }
 
@@ -495,7 +494,6 @@ const activeTab = computed(() => {
 })
 
 const vaultSectionTabsId = useId()
-const vaultCriteriaPanelId = useId()
 const vaultPanelId = `${vaultSectionTabsId}-panel`
 const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeFilter.value}`)
 const vaultTypeTabItems = computed(() =>
@@ -754,7 +752,7 @@ async function listAllMemoryItemsForBrowseUnion(): Promise<MemoryItem[]> {
       ...(type ? { type } : {}),
       limit: pageSize,
       offset,
-      sort: sort.value
+      sort: VAULT_BROWSE_SORT
     })
     if (!response.ok || !('items' in response)) {
       throw new Error(response.ok ? 'invalid_list' : response.errorCode)
@@ -782,7 +780,7 @@ async function refreshBrowseUnionFromLoadedSources(): Promise<void> {
     const leaves = collectChromeBookmarkLeavesFromIndex(bookmarkIndex.value)
     const unioned = sortVaultAssetsBySavedAt(
       unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, leaves),
-      sort.value
+      VAULT_BROWSE_SORT
     )
     browseUnionAssets.value = unioned
     listTotal.value = unioned.length
@@ -1030,7 +1028,7 @@ async function loadFlatAssetList() {
       const leaves = collectChromeBookmarkLeavesFromIndex(bookmarkIndex.value)
       const unioned = sortVaultAssetsBySavedAt(
         unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, leaves),
-        sort.value
+        VAULT_BROWSE_SORT
       )
       browseUnionAssets.value = unioned
       listTotal.value = unioned.length
@@ -1294,8 +1292,8 @@ watch(
   { immediate: true }
 )
 
-/** query / sort 变化：搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
-watch([debouncedQuery, sort], () => {
+/** query 变化：搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
+watch(debouncedQuery, () => {
   if (isVaultBookmarkTreeBrowse(activeFilter.value) && !debouncedQuery.value.trim()) {
     void loadPanel()
     return
@@ -1310,16 +1308,12 @@ onMounted(() => {
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   chrome.storage.onChanged.addListener(handleVaultRevisionStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
-  document.addEventListener('pointerdown', onDocumentPointerDownForCriteria, true)
-  document.addEventListener('keydown', onVaultCriteriaEscapeKeydown, true)
 })
 
 onUnmounted(() => {
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   chrome.storage.onChanged.removeListener(handleVaultRevisionStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
-  document.removeEventListener('pointerdown', onDocumentPointerDownForCriteria, true)
-  document.removeEventListener('keydown', onVaultCriteriaEscapeKeydown, true)
   if (bookmarkTreeRefreshTimer !== null) {
     clearTimeout(bookmarkTreeRefreshTimer)
     bookmarkTreeRefreshTimer = null
@@ -1338,23 +1332,6 @@ onUnmounted(() => {
       <AppPageHeader current="vault" class="vault-header-top" @navigate-error="showToastError" />
       <div class="vault-title-row">
         <h1 class="vault-title">{{ t('vault_title') }}</h1>
-        <div ref="vaultSearchEntryRef" class="vault-search-entry">
-          <input
-            ref="vaultSearchInputRef"
-            class="vault-search-input"
-            type="search"
-            :value="searchText"
-            :placeholder="t('vault_search_placeholder')"
-            :aria-label="t('vault_search_aria')"
-            :aria-expanded="criteriaPanelExpanded && criteriaPanelHasContent ? 'true' : 'false'"
-            :aria-controls="vaultCriteriaPanelId"
-            maxlength="200"
-            @input="onVaultSearchInput"
-            @focus="onVaultSearchEntryFocus"
-            @click="expandCriteriaPanel"
-            @keydown="onVaultCriteriaEscapeKeydown"
-          />
-        </div>
       </div>
       <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
       <p class="vault-review-entry">
@@ -1363,20 +1340,6 @@ onUnmounted(() => {
         </AppButton>
       </p>
     </header>
-
-    <div
-      v-show="criteriaPanelExpanded && criteriaPanelHasContent"
-      :id="vaultCriteriaPanelId"
-      ref="vaultCriteriaPanelRef"
-      class="vault-criteria-panel"
-      role="region"
-      :aria-label="t('vault_criteria_panel_aria')"
-      @keydown="onVaultCriteriaEscapeKeydown"
-    >
-      <AppButton type="button" variant="outlined" @click="clearVaultQuery">
-        {{ t('vault_clear_query') }}
-      </AppButton>
-    </div>
 
     <div class="vault-layout">
       <AppSectionTabs
@@ -1396,23 +1359,62 @@ onUnmounted(() => {
         :aria-labelledby="vaultActiveTabId"
         :aria-label="activeTab.label"
       >
-        <header
-          v-if="loadState === 'ready' && (hasExportableVaultItems || showAssetTotal)"
-          class="vault-panel-header"
-        >
+        <header class="vault-panel-header">
           <p v-if="showAssetTotal" class="vault-asset-total" role="status">
             {{ assetTotalLabel }}
           </p>
-          <AppIconButton
-            v-if="hasExportableVaultItems"
-            type="button"
-            class="vault-detail-export-header-btn"
-            :title="detailExportHeaderTitle"
-            :aria-label="detailExportHeaderAriaLabel"
-            @click="handleDetailExportHeaderAction"
-          >
-            <AppIcon :name="detailExportHeaderIcon" size="22px" />
-          </AppIconButton>
+          <div class="vault-panel-header-actions">
+            <div
+              class="vault-toolbar-search"
+              :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
+            >
+              <AppIconButton
+                v-show="!isSearchUiExpanded"
+                type="button"
+                class="vault-toolbar-search-trigger"
+                :title="t('vault_search_placeholder')"
+                :aria-label="t('vault_search_placeholder')"
+                :aria-expanded="isSearchUiExpanded ? 'true' : 'false'"
+                @click="expandVaultToolbarSearch"
+              >
+                <AppIcon name="search" size="22px" />
+              </AppIconButton>
+              <div v-show="isSearchUiExpanded" class="vault-toolbar-search-field">
+                <input
+                  ref="vaultSearchInputRef"
+                  class="vault-toolbar-search-input"
+                  type="search"
+                  :value="searchText"
+                  :placeholder="t('vault_search_placeholder')"
+                  :aria-label="t('vault_search_placeholder')"
+                  maxlength="200"
+                  @input="onVaultSearchInput"
+                  @blur="onVaultSearchInputBlur"
+                  @keydown="onVaultSearchEscapeKeydown"
+                />
+                <AppIconButton
+                  type="button"
+                  class="vault-toolbar-search-clear"
+                  :title="t('vault_clear_query')"
+                  :aria-label="t('vault_clear_query')"
+                  @mousedown.prevent
+                  @click="clearVaultQueryKeepFocus"
+                >
+                  <AppIcon name="close" size="16px" />
+                </AppIconButton>
+              </div>
+            </div>
+            <AppIconButton
+              v-if="loadState === 'ready' && hasExportableVaultItems"
+              type="button"
+              class="vault-detail-export-header-btn"
+              :title="detailExportHeaderTitle"
+              :aria-label="detailExportHeaderAriaLabel"
+              @click="handleDetailExportHeaderAction"
+            >
+              <AppIcon :name="detailExportHeaderIcon" size="22px" />
+            </AppIconButton>
+          </div>
         </header>
 
         <div
@@ -1588,12 +1590,6 @@ onUnmounted(() => {
   line-height: var(--leading-tight);
 }
 
-.vault-search-entry {
-  flex: 1 1 14rem;
-  min-width: min(100%, 14rem);
-  max-width: 24rem;
-}
-
 .vault-subtitle {
   margin: 0;
   font-size: var(--text-body);
@@ -1603,19 +1599,6 @@ onUnmounted(() => {
 
 .vault-review-entry {
   margin: var(--space-xs) 0 0;
-}
-
-.vault-criteria-panel {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-sm);
-  margin: 0 0 var(--space-sm);
-  padding: var(--space-sm) 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .vault-layout {
@@ -1662,28 +1645,80 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border);
 }
 
-.vault-search-input {
+.vault-panel-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+/* 右缘锚定：加宽时向左生长，导出钮位置不动 */
+.vault-toolbar-search {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  min-width: 40px;
+  transition: width 200ms var(--motion-easing-standard);
+  overflow: hidden;
+}
+
+.vault-toolbar-search--expanded {
+  width: min(16rem, 42vw);
+  min-width: min(16rem, 42vw);
+}
+
+.vault-toolbar-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding-left: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-white);
+}
+
+.vault-toolbar-search-field:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.vault-toolbar-search-input {
+  flex: 1 1 auto;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
   font-family: inherit;
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: transparent;
 }
 
-.vault-search-input::placeholder {
+.vault-toolbar-search-input::placeholder {
   color: var(--on-surface-muted);
 }
 
-.vault-search-input:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+/* 隐藏 type=search 原生清除，统一用工具栏清除钮 */
+.vault-toolbar-search-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.vault-toolbar-search-clear {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
 }
 
 .vault-detail-export-header-btn {
@@ -1698,6 +1733,12 @@ onUnmounted(() => {
     var(--accent) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-toolbar-search {
+    transition: none;
+  }
 }
 
 .vault-panel-body {
@@ -1726,9 +1767,9 @@ onUnmounted(() => {
 }
 
 @media (width <= 640px) {
-  .vault-search-entry {
-    flex: 1 1 100%;
-    max-width: none;
+  .vault-toolbar-search--expanded {
+    width: min(14rem, 55vw);
+    min-width: min(14rem, 55vw);
   }
 
   .vault-layout {

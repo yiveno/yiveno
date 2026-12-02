@@ -41,6 +41,7 @@ export const APP_ICON_NAMES = [
   'package',
   'radio_unchecked',
   'refresh',
+  'search',
   'shuffle',
   'settings',
   'shield_user',
@@ -90,6 +91,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   package: 'Package',
   radio_unchecked: 'Circle',
   refresh: 'RefreshCw',
+  search: 'Search',
   shuffle: 'Shuffle',
   settings: 'Settings',
   shield_user: 'ShieldUser',
@@ -316,6 +318,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M21 3v5h-5' }],
     ['path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }],
     ['path', { d: 'M8 16H3v5' }]
+  ] as const,
+  // Lucide Search：金库工具栏查找入口
+  search: [
+    ['circle', { cx: '11', cy: '11', r: '8' }],
+    ['path', { d: 'm21 21-4.3-4.3' }]
   ] as const,
   shuffle: [
     ['path', { d: 'm18 14 4 4-4 4' }],
