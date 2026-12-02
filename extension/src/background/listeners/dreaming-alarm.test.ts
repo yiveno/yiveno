@@ -79,7 +79,7 @@ describe('dreaming-alarm listener', () => {
     expect(isDreamingAlarmListenerRegistered()).toBe(true)
   })
 
-  it('注册时挂载每日周期闹钟', async () => {
+  it('注册时挂载周期闹钟', async () => {
     registerDreamingAlarmListener()
 
     await vi.waitFor(() => {
@@ -96,7 +96,7 @@ describe('dreaming-alarm listener', () => {
     onAlarm({
       name: DREAMING_ALARM_NAME,
       scheduledTime: Date.now(),
-      periodInMinutes: 1440,
+      periodInMinutes: 30,
       persistAcrossSessions: true
     })
 
@@ -116,7 +116,7 @@ describe('dreaming-alarm listener', () => {
     onAlarm({
       name: DREAMING_ALARM_NAME,
       scheduledTime: Date.now(),
-      periodInMinutes: 1440,
+      periodInMinutes: 30,
       persistAcrossSessions: true
     })
 

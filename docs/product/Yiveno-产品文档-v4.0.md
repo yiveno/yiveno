@@ -2328,7 +2328,7 @@ Chrome API / 选区
 | **同步**     | **v1 本地-only**，不进云同步面（ADR-017 工作集仍仅 `text_excerpt` MemoryItem）；**云同步换机**后本地重算。**Backup 恢复**命题随文件回来、不重算（§5.5.1）；向量恢复后回填。若要云同步命题须另开 ADR |
 | **引用门**   | 每命题必须带 `sourceMemoryItemId` + 行内 `sourceQuote` 或合法 `sourceSpan`；无引用不入库                                                                                                            |
 | **硬约束**   | dreaming **只写派生表**，永不改用户原文；增量-only；命题不参与 `hasRecallTopicAnchor`；默认不进 Omnibox 候选；命题文本**不得**进 `collectFilterIndexFields`                                         |
-| **触发语义** | `chrome.alarms` 周期 1440 分钟（自创建起计，**无**固定墙钟）；浏览器关闭时不跑（ADR-021 薄本机维护，非第二套离线产品）                                                                              |
+| **触发语义** | `chrome.alarms` 周期 30 分钟（狗食测试期设置；上线前复评；自创建起计，**无**固定墙钟）；浏览器关闭时不跑（ADR-021 薄本机维护，非第二套离线产品）                                                    |
 
 **现状（2026-11-16）：** store / meta / 游标 / 闹钟脚手架已接线；**夜间编译暗线已接线**（`dreaming` taskKind + `/api/ai/dreaming/complete` peek-then-commit 批 8；独立配额 Free 5/日·20/月、Pro 30/日·300/月；超 cap 延后；关 AI / 未登录跳过；孤儿扫）。**Backup 现含 L3**（`EXPORT_LOCAL_MEMORY` 导出 `memory_notes` + `memory_notes_meta`；**不含** `memory_note_embeddings`）+ **恢复已上线**（`IMPORT_LOCAL_MEMORY` · merge/upsert · 游标重置 · 跨 owner 重归属；见 §5.5.1）。**Recall 优先读尚未进主路径**（`DREAMING_PREFER_READ_ENABLED=false`）。
 

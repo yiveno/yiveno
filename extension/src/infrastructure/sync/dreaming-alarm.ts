@@ -1,5 +1,5 @@
 /**
- * Dreaming 夜间批处理闹钟（chrome.alarms）。
+ * Dreaming 批处理周期闹钟（chrome.alarms）。
  * 周期从创建时刻起计，无固定墙钟；浏览器关闭时不触发。
  */
 
@@ -11,7 +11,7 @@ import { logger } from '@/infrastructure/logging/logger'
 
 export { DREAMING_ALARM_NAME, DREAMING_ALARM_PERIOD_MINUTES }
 
-/** 创建或清除每日 dreaming 周期闹钟。 */
+/** 创建或清除 dreaming 周期闹钟。 */
 export async function ensureDreamingAlarm(enabled: boolean): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.alarms) {
     logger.warn('Dreaming', 'chrome.alarms 不可用，跳过 dreaming 闹钟挂载', { enabled })
@@ -29,6 +29,6 @@ export async function ensureDreamingAlarm(enabled: boolean): Promise<void> {
   })
   logger.info('Dreaming', '已挂载 dreaming 定时闹钟', {
     periodInMinutes: DREAMING_ALARM_PERIOD_MINUTES,
-    wallClock: 'none（自创建起每 1440 分钟）'
+    wallClock: 'none（自创建起每 30 分钟）'
   })
 }

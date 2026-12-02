@@ -22,12 +22,12 @@ describe('ensureDreamingAlarm', () => {
     expect(chrome.alarms.create).not.toHaveBeenCalled()
   })
 
-  it('enabled=true 时创建 1440 分钟周期闹钟', async () => {
+  it('enabled=true 时创建 30 分钟周期闹钟', async () => {
     await ensureDreamingAlarm(true)
     expect(chrome.alarms.create).toHaveBeenCalledWith(DREAMING_ALARM_NAME, {
       periodInMinutes: DREAMING_ALARM_PERIOD_MINUTES
     })
     expect(chrome.alarms.clear).not.toHaveBeenCalled()
-    expect(DREAMING_ALARM_PERIOD_MINUTES).toBe(1440)
+    expect(DREAMING_ALARM_PERIOD_MINUTES).toBe(30)
   })
 })

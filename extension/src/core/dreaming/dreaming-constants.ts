@@ -7,10 +7,10 @@
 export const DREAMING_ALARM_NAME = 'yiveno.dreaming' as const
 
 /**
- * 周期（分钟）。每日一次；Chrome 周期闹钟从创建时刻起计，
- * **无**固定墙钟语义（不是「每天 03:00」）。
+ * 周期（分钟）。当前 30 分钟（狗食测试期设置；上线前复评）。
+ * Chrome 周期闹钟从创建时刻起计，**无**固定墙钟语义（不是「每天 03:00」）。
  */
-export const DREAMING_ALARM_PERIOD_MINUTES = 1440 as const
+export const DREAMING_ALARM_PERIOD_MINUTES = 30 as const
 
 /** `memory_notes` / meta 的 schema 版本；升版强制重建命题。 */
 export const DREAMING_SCHEMA_VERSION = 1 as const
