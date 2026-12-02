@@ -416,14 +416,14 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **条目壳：** `AppVaultItemCard` 只承担**识别**（统一行高）；详情归悬浮卡。
 
-1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`）——主标识、类型图标、附注标记（有附注时小图标，不展开全文）、已提炼 / 未同步徽标
+1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`）——主标识、（仅「全部」混排）类型图标、附注标记（有附注时小图标，不展开全文）、已提炼 / 未同步徽标
 2. **域名**（`#footer`，可选；无域名不渲染）
 
 **下沉悬浮卡（Normative）：** 附注全文、创建/收藏时刻、摘录页面标题（`sourceTitle`）等不在列表卡上展开。时间仍经 `formatVaultSavedAt()`；摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。悬浮卡描边 `--border-strong`、投影 `--shadow-ink-md`（比列表卡高一档）。
 
 **注意力聚焦（Normative · 悬浮详情可见期间）：** 锚定卡边框 `--border-strong` + 底色 `--surface-chrome`；其余行 opacity ≈ 0.82（`--motion-duration-short` 过渡；`prefers-reduced-motion` 无过渡）。换卡时列表降对比态连续保持（不经熄灭）。**禁止**全屏蒙版。
 
-**行首图标（Normative）：** `#leading` 为源站 favicon（`getChromeFaviconUrl` / Chrome `/_favicon/` 缓存）。摘录用 `sourceUrl`，失败回退 Lucide `format_quote`；书签用 `url`，失败回退 `bookmark`。标题行类型标记同用 `bookmark` / `format_quote` 图标。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变）。
+**行首图标（Normative）：** `#leading` 为源站 favicon（`getChromeFaviconUrl` / Chrome `/_favicon/` 缓存）。摘录用 `sourceUrl`，失败回退 Lucide `format_quote`；书签用 `url`，失败回退 `bookmark`。标题行**类型标记**（`bookmark` / `format_quote`）仅「全部」混排渲染；摘录、书签单类型视图不渲染（类型已由选项卡表达）。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变）。
 
 **插槽排版：** `vault-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
 

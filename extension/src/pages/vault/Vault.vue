@@ -1421,6 +1421,7 @@ onUnmounted(() => {
             :bookmark-sync-ready="bookmarkSyncReady"
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
+            :show-type-mark="activeFilter === 'all'"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
             @load-more="loadMoreExcerpts"

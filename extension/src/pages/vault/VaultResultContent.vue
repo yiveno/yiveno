@@ -40,6 +40,11 @@ const props = defineProps<{
   bookmarkSyncReady: boolean
   retryingBookmarkImport: boolean
   loadingMoreExcerpts: boolean
+  /**
+   * 平铺列表是否显示类型图标；仅「全部」混排为 true。
+   * 摘录/书签单类型视图不传或传 false。
+   */
+  showTypeMark?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -179,6 +184,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         :has-more="result.hasMore"
         :loading-more="loadingMoreExcerpts"
         :show-end-note="result.showEndNote"
+        :show-type-mark="showTypeMark === true"
         @activate="(event, row) => emit('activate', event, row)"
         @edit-note="payload => emit('editNote', payload)"
         @delete-excerpt="id => emit('deleteExcerpt', id)"

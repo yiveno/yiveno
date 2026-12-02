@@ -52,11 +52,17 @@ const props = withDefaults(
     loadingMore?: boolean
     /** 已加载全部 → 显示到底文案。 */
     showEndNote?: boolean
+    /**
+     * 是否渲染标题行类型图标（bookmark / format_quote）。
+     * 仅「全部」混排为 true；摘录/书签单类型视图为 false。
+     */
+    showTypeMark?: boolean
   }>(),
   {
     hasMore: false,
     loadingMore: false,
-    showEndNote: false
+    showEndNote: false,
+    showTypeMark: false
   }
 )
 
@@ -388,7 +394,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 </p>
                 <p v-else-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
                 <p v-else-if="row.title" class="lib-item-title">{{ row.title }}</p>
-                <span class="lib-item-flag" aria-hidden="true">
+                <span v-if="showTypeMark" class="lib-item-flag" aria-hidden="true">
                   <AppIcon
                     :name="row.kind === 'bookmark' ? 'bookmark' : 'format_quote'"
                     size="14px"
