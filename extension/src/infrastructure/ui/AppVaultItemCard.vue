@@ -195,7 +195,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   overflow: hidden;
 }
 
-/* 首行不低于 40px actions 覆盖层；与 bookmark-vault-index 行高定额首行 min 对齐 */
+/* 首行不低于 40px actions 覆盖层；与 BOOKMARK_VAULT_ROW_HEIGHT=91 定额首行 min 对齐 */
 .app-vault-item-card__body > .lib-item-row--split:first-of-type {
   min-height: 40px;
 }

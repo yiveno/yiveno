@@ -12,9 +12,9 @@ import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-v
 
 /** 与 vault-item-card-content.css / AppVaultItemCard 排版对齐的内容高上限（px） */
 function clampCeilingContentHeight(): number {
-  const cardChrome = 26 // padding 24 + border 2
-  const titleOrExcerptLine = 15 * 1.35
-  const footer = 18
+  const cardChrome = 26 // padding --space-sm×2=24 + border 2
+  const titleOrExcerptLine = 14 * 1.4 // --text-body × --leading-snug
+  const footer = 12 * 1.4 // --text-caption × --leading-snug
   const gap = BOOKMARK_VAULT_ROW_GAP_PX
   const firstRowMin = 40 // AppIconButton 40×40 覆盖层
   const excerptBlock = Math.max(titleOrExcerptLine * 2, firstRowMin)

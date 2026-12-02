@@ -425,7 +425,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **插槽排版：** `vault-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
 
-**行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（93）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。
+**行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（91；算式：26 + max(14×1.4×2, 40) + 8 + 16.8）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。Vault 壳宽与设置页对齐（`max-width: 960px`、侧栏 `160px`、≤640px 单列）。
 
 **卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。
 

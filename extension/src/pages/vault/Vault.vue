@@ -1521,10 +1521,13 @@ onUnmounted(() => {
 
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   width: 100%;
+  max-width: 960px;
   height: 100vh;
   min-height: 100vh;
-  padding: var(--page-shell-padding-top) 0 0;
+  margin: 0 auto;
+  padding: var(--page-shell-padding-top) var(--page-shell-padding-x) 0;
   color: var(--on-surface);
   overflow: hidden;
 }
@@ -1556,7 +1559,6 @@ onUnmounted(() => {
 .vault-header {
   flex-shrink: 0;
   margin-bottom: var(--space-md);
-  padding-inline: var(--space-md);
 }
 
 .vault-header-top {
@@ -1610,7 +1612,7 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-sm);
   margin: 0 0 var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) 0;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -1620,7 +1622,7 @@ onUnmounted(() => {
   display: grid;
   flex: 1;
   align-items: stretch;
-  grid-template-columns: minmax(10.5rem, 12rem) minmax(0, 1fr);
+  grid-template-columns: 160px minmax(0, 1fr);
   min-height: 0;
   border-top: 1px solid var(--border);
 }

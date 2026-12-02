@@ -44,7 +44,7 @@
   font-weight: var(--font-weight-medium);
   overflow: hidden;
 
-  /* 2 行上限；行高定额见 bookmark-vault-index BOOKMARK_VAULT_ROW_HEIGHT */
+  /* 2 行上限（14×1.4×2）；行高定额见 bookmark-vault-index BOOKMARK_VAULT_ROW_HEIGHT=91 */
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }

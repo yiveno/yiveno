@@ -283,8 +283,8 @@ function emitHoverFocusOut(event: FocusEvent): void {
   overflow: visible;
   content-visibility: auto;
 
-  /* 无附注卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 93+8 */
-  contain-intrinsic-size: auto 101px;
+  /* 统一卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 91+8 */
+  contain-intrinsic-size: auto 99px;
 }
 
 .tree-row--folder {
