@@ -20,6 +20,12 @@ import {
 } from '@/core/memory/chrome-bookmark-import-state'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
+  collectChromeBookmarkLeavesFromIndex,
+  paginateVaultUnionAssets,
+  sortVaultAssetsBySavedAt,
+  unionMemoryItemsWithChromeBookmarkLeaves
+} from '@/core/memory/vault-asset-union'
+import {
   buildVaultTypeLocationSearch,
   isVaultBookmarkTreeBrowse,
   VAULT_LIST_LIMIT,
@@ -100,6 +106,11 @@ const activeFilter = ref<VaultTypeFilter>(parseVaultTypeFromLocationSearch(windo
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const items = shallowRef<MemoryItem[]>([])
+/**
+ * 浏览「全部」混排全集（Memory ∪ 书签树叶子，已去重排序）；
+ * 分页从本数组切片，避免只靠 LIST 漏掉未入库书签。
+ */
+const browseUnionAssets = shallowRef<MemoryItem[]>([])
 /** 当前列表 / 检索命中全集总数（可大于已加载条数）。 */
 const listTotal = ref(0)
 const listRows = shallowRef<ExcerptVaultListRow[]>([])
@@ -170,7 +181,7 @@ const exportableDetailExportIds = computed(() => {
   if (showingBookmarkTreeBrowse.value) {
     return bookmarkExportableIds.value
   }
-  return listRows.value.map(row => row.id)
+  return listRows.value.filter(row => !row.chromeOnly).map(row => row.id)
 })
 
 function rebuildListRows(): void {
@@ -454,10 +465,14 @@ function handleToggleDetailExportSelection(id: string): void {
 
 function handleVaultRowActivate(
   event: MouseEvent | KeyboardEvent,
-  row: { id: string; href: string }
+  row: { id: string; href: string; chromeOnly?: boolean }
 ): void {
   if (detailExportMode.value) {
     event.preventDefault()
+    // 合成树条目不可导出
+    if (row.chromeOnly) {
+      return
+    }
     handleToggleDetailExportSelection(row.id)
     return
   }
@@ -538,6 +553,10 @@ async function loadBookmarkTree(options: { silent?: boolean } = {}) {
 
   if ('unchanged' in response && response.unchanged) {
     bookmarkSyncReady.value = response.syncReady
+    // 从「全部/摘录」切到书签树时可能命中 unchanged：仍须用已缓存索引刷新页头总数
+    if (showingBookmarkTreeBrowse.value && bookmarkIndex.value) {
+      listTotal.value = bookmarkIndex.value.bookmarkCount
+    }
     if (loadState.value !== 'ready') {
       loadState.value = 'ready'
     }
@@ -557,14 +576,24 @@ async function loadBookmarkTree(options: { silent?: boolean } = {}) {
   bookmarkStructureHash.value = response.structureHash
   bookmarkSyncReady.value = response.syncReady
   bookmarkExportableIds.value = collectBookmarkExportableMemoryIds(response.index.nodes)
-  listTotal.value = response.index.bookmarkCount
+  if (showingBookmarkTreeBrowse.value) {
+    listTotal.value = response.index.bookmarkCount
+  }
   loadState.value = 'ready'
   errorMessage.value = ''
 }
 
-/** 防抖重拉书签树（仅当前在书签树浏览态时）。 */
+/** 全部混排 / 书签树 / 搜索都可能依赖书签索引；无 query 的摘录筛选不拉树。 */
+function needsBookmarkIndexForCurrentView(): boolean {
+  if (hasActiveVaultQuery.value) {
+    return true
+  }
+  return activeFilter.value === 'all' || activeFilter.value === 'bookmark'
+}
+
+/** 防抖重拉书签树（混排 / 书签树浏览依赖索引）。 */
 function scheduleBookmarkTreeRefresh(): void {
-  if (!showingBookmarkTreeBrowse.value) {
+  if (!needsBookmarkIndexForCurrentView()) {
     return
   }
   if (bookmarkTreeRefreshTimer !== null) {
@@ -577,7 +606,7 @@ function scheduleBookmarkTreeRefresh(): void {
 }
 
 async function runSilentBookmarkTreeRefresh(): Promise<void> {
-  if (!showingBookmarkTreeBrowse.value) {
+  if (!needsBookmarkIndexForCurrentView()) {
     return
   }
   if (bookmarkTreeRefreshInFlight) {
@@ -587,6 +616,10 @@ async function runSilentBookmarkTreeRefresh(): Promise<void> {
   bookmarkTreeRefreshInFlight = true
   try {
     await loadBookmarkTree({ silent: true })
+    // 浏览「全部」混排依赖树叶子；树变更后重算并集（搜索走 SW，不在此刷）
+    if (activeFilter.value === 'all' && !hasActiveVaultQuery.value) {
+      void refreshBrowseUnionFromLoadedSources()
+    }
   } catch {
     // 静默刷新失败保留旧树，避免打断浏览
   } finally {
@@ -621,6 +654,68 @@ function refreshVisibleVaultPanel(): void {
   void refreshFlatListSilent()
 }
 
+/** 拉齐书签索引（全部混排 / 搜索依赖；失败不抛，保留旧索引）。 */
+async function ensureBookmarkIndexLoaded(options: { silent?: boolean } = {}): Promise<void> {
+  if (bookmarkIndex.value) {
+    return
+  }
+  await loadBookmarkTree({ silent: options.silent ?? true })
+}
+
+/** 分页拉全量 Memory（浏览并集用；不带 query）。 */
+async function listAllMemoryItemsForBrowseUnion(): Promise<MemoryItem[]> {
+  const pageSize = 500
+  const collected: MemoryItem[] = []
+  let offset = 0
+  for (;;) {
+    const type = vaultFilterToListType(activeFilter.value)
+    const response = await listMemoryItems({
+      ...(type ? { type } : {}),
+      limit: pageSize,
+      offset,
+      sort: sort.value
+    })
+    if (!response.ok || !('items' in response)) {
+      throw new Error(response.ok ? 'invalid_list' : response.errorCode)
+    }
+    collected.push(...response.items)
+    if (response.items.length < pageSize || collected.length >= response.total) {
+      break
+    }
+    offset += response.items.length
+  }
+  return collected
+}
+
+/** 用当前 bookmarkIndex + Memory 重算浏览全部并集并刷新首屏切片。 */
+async function refreshBrowseUnionFromLoadedSources(): Promise<void> {
+  if (activeFilter.value !== 'all' || hasActiveVaultQuery.value) {
+    return
+  }
+  const requestToken = ++excerptListRequestToken
+  try {
+    const memoryItems = await listAllMemoryItemsForBrowseUnion()
+    if (requestToken !== excerptListRequestToken) {
+      return
+    }
+    const leaves = collectChromeBookmarkLeavesFromIndex(bookmarkIndex.value)
+    const unioned = sortVaultAssetsBySavedAt(
+      unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, leaves),
+      sort.value
+    )
+    browseUnionAssets.value = unioned
+    listTotal.value = unioned.length
+    items.value = paginateVaultUnionAssets(
+      unioned,
+      0,
+      Math.max(VAULT_LIST_LIMIT, items.value.length)
+    )
+    rebuildListRows()
+  } catch {
+    // 忽略：并集静默刷新失败不打断浏览
+  }
+}
+
 /** 平铺列表静默重拉：不闪 loading，失败保留旧列表；窗口同步到已加载条数。 */
 async function refreshFlatListSilent(): Promise<void> {
   if (showingBookmarkTreeBrowse.value) {
@@ -628,22 +723,41 @@ async function refreshFlatListSilent(): Promise<void> {
   }
   const requestToken = ++excerptListRequestToken
   try {
-    const response = hasActiveVaultQuery.value
-      ? await searchVaultItems(
-          buildSearchVaultPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
-        )
-      : await listMemoryItems(
-          buildBrowseListPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
-        )
-    if (requestToken !== excerptListRequestToken) {
-      return
+    if (hasActiveVaultQuery.value) {
+      const response = await searchVaultItems(
+        buildSearchVaultPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
+      )
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (!response.ok || !('items' in response)) {
+        return
+      }
+      browseUnionAssets.value = []
+      items.value = response.items
+      listTotal.value = response.total
+      rebuildListRows()
+    } else if (activeFilter.value === 'all') {
+      await ensureBookmarkIndexLoaded({ silent: true })
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      await refreshBrowseUnionFromLoadedSources()
+    } else {
+      const response = await listMemoryItems(
+        buildBrowseListPayload(Math.max(VAULT_LIST_LIMIT, items.value.length), 0)
+      )
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (!response.ok || !('items' in response)) {
+        return
+      }
+      browseUnionAssets.value = []
+      items.value = response.items
+      listTotal.value = response.total
+      rebuildListRows()
     }
-    if (!response.ok || !('items' in response)) {
-      return
-    }
-    items.value = response.items
-    listTotal.value = response.total
-    rebuildListRows()
     if (loadState.value !== 'ready') {
       loadState.value = 'ready'
     }
@@ -664,9 +778,42 @@ async function loadMoreExcerpts(): Promise<void> {
   loadingMoreExcerpts.value = true
   const requestToken = ++excerptListRequestToken
   try {
-    const response = hasActiveVaultQuery.value
-      ? await searchVaultItems(buildSearchVaultPayload(VAULT_LIST_LIMIT, listRows.value.length))
-      : await listMemoryItems(buildBrowseListPayload(VAULT_LIST_LIMIT, listRows.value.length))
+    if (hasActiveVaultQuery.value) {
+      const response = await searchVaultItems(
+        buildSearchVaultPayload(VAULT_LIST_LIMIT, listRows.value.length)
+      )
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (!response.ok) {
+        showToastError(tMemoryError(response.errorCode))
+        return
+      }
+      if (!('items' in response)) {
+        showToastError(t('vault_invalid_response'))
+        return
+      }
+      items.value = [...items.value, ...response.items]
+      listTotal.value = response.total
+      rebuildListRows()
+      return
+    }
+
+    if (activeFilter.value === 'all' && browseUnionAssets.value.length > 0) {
+      const next = paginateVaultUnionAssets(
+        browseUnionAssets.value,
+        listRows.value.length,
+        VAULT_LIST_LIMIT
+      )
+      items.value = [...items.value, ...next]
+      listTotal.value = browseUnionAssets.value.length
+      rebuildListRows()
+      return
+    }
+
+    const response = await listMemoryItems(
+      buildBrowseListPayload(VAULT_LIST_LIMIT, listRows.value.length)
+    )
     if (requestToken !== excerptListRequestToken) {
       return
     }
@@ -758,9 +905,62 @@ async function loadFlatAssetList() {
   const requestToken = ++excerptListRequestToken
   excerptListLoading.value = true
   try {
-    const response = hasActiveVaultQuery.value
-      ? await searchVaultItems(buildSearchVaultPayload(VAULT_LIST_LIMIT, 0))
-      : await listMemoryItems(buildBrowseListPayload(VAULT_LIST_LIMIT, 0))
+    if (hasActiveVaultQuery.value) {
+      const response = await searchVaultItems(buildSearchVaultPayload(VAULT_LIST_LIMIT, 0))
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      if (!response.ok) {
+        loadState.value = 'error'
+        errorMessage.value = tMemoryError(response.errorCode)
+        items.value = []
+        listTotal.value = 0
+        listRows.value = []
+        browseUnionAssets.value = []
+        return
+      }
+      if (!('items' in response)) {
+        loadState.value = 'error'
+        errorMessage.value = t('vault_invalid_response')
+        items.value = []
+        listTotal.value = 0
+        listRows.value = []
+        browseUnionAssets.value = []
+        return
+      }
+      browseUnionAssets.value = []
+      items.value = response.items
+      listTotal.value = response.total
+      rebuildListRows()
+      loadState.value = 'ready'
+      return
+    }
+
+    if (activeFilter.value === 'all') {
+      // silent：勿让 loadBookmarkTree 抢先把 loadState 置 ready（并集尚未算完）
+      await ensureBookmarkIndexLoaded({ silent: true })
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      const memoryItems = await listAllMemoryItemsForBrowseUnion()
+      if (requestToken !== excerptListRequestToken) {
+        return
+      }
+      const leaves = collectChromeBookmarkLeavesFromIndex(bookmarkIndex.value)
+      const unioned = sortVaultAssetsBySavedAt(
+        unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, leaves),
+        sort.value
+      )
+      browseUnionAssets.value = unioned
+      listTotal.value = unioned.length
+      items.value = paginateVaultUnionAssets(unioned, 0, VAULT_LIST_LIMIT)
+      rebuildListRows()
+      loadState.value = 'ready'
+      errorMessage.value = ''
+      return
+    }
+
+    const response = await listMemoryItems(buildBrowseListPayload(VAULT_LIST_LIMIT, 0))
     if (requestToken !== excerptListRequestToken) {
       return
     }
@@ -770,6 +970,7 @@ async function loadFlatAssetList() {
       items.value = []
       listTotal.value = 0
       listRows.value = []
+      browseUnionAssets.value = []
       return
     }
     if (!('items' in response)) {
@@ -778,13 +979,22 @@ async function loadFlatAssetList() {
       items.value = []
       listTotal.value = 0
       listRows.value = []
+      browseUnionAssets.value = []
       return
     }
 
+    browseUnionAssets.value = []
     items.value = response.items
     listTotal.value = response.total
     rebuildListRows()
     loadState.value = 'ready'
+  } catch {
+    loadState.value = 'error'
+    errorMessage.value = t('vault_load_failed')
+    items.value = []
+    listTotal.value = 0
+    listRows.value = []
+    browseUnionAssets.value = []
   } finally {
     if (shouldClearExcerptListLoading(requestToken, excerptListRequestToken)) {
       excerptListLoading.value = false
@@ -809,6 +1019,7 @@ async function loadPanel() {
     items.value = []
     listTotal.value = 0
     listRows.value = []
+    browseUnionAssets.value = []
     bookmarkIndex.value = null
     bookmarkStructureHash.value = ''
     bookmarkExportableIds.value = []

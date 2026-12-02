@@ -178,7 +178,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
           <AppVaultItemCard
             :href="row.href"
             :activate-aria-label="row.excerpt || row.title || row.subtitle"
-            :detail-export-active="detailExportMode"
+            :detail-export-active="detailExportMode && !row.chromeOnly"
             :detail-export-selected="isDetailExportSelected(row.id)"
             fill-height
             @activate="emit('activate', $event, row)"
@@ -221,7 +221,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
             <template #time>
               <p class="lib-item-time">{{ row.savedAtLabel }}</p>
             </template>
-            <template #actions>
+            <template v-if="!row.chromeOnly" #actions>
               <AppIconButton
                 type="button"
                 :title="row.note ? t('vault_edit_note_aria') : t('vault_add_note_aria')"

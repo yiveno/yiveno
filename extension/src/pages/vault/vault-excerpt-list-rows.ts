@@ -1,6 +1,7 @@
 import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
+import { isVaultSyntheticBookmarkItem } from '@/core/memory/vault-asset-union'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
@@ -21,9 +22,13 @@ export interface ExcerptVaultListRow {
   sourceUrl?: string
   /** 是否为打开页自动提炼摘要（自身不再叠「已提炼」徽标）。 */
   isAutoExtract?: boolean
+  /**
+   * 仅书签树呈现、未入 Memory（合成项）：可打开链接，不可删/改附注/导出。
+   */
+  chromeOnly?: boolean
 }
 
-/** 从 MemoryItem 构建金库资产列表行（摘录 / 书签均可）。 */
+/** 从 MemoryItem 构建金库资产列表行（摘录 / 书签 / 树合成书签均可）。 */
 export function buildExcerptVaultListRows(items: readonly MemoryItem[]): ExcerptVaultListRow[] {
   const detailPageUrl = chrome.runtime.getURL('detail.html')
   return items.map(item => {
@@ -31,6 +36,7 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
     const savedAt = resolveMemoryItemSavedAtIso(item)
     const isAutoExtract =
       item.type === 'text_excerpt' && item.payload.origin === 'auto_extract' ? true : undefined
+    const chromeOnly = isVaultSyntheticBookmarkItem(item) ? true : undefined
     const sourceUrl =
       item.type === 'text_excerpt'
         ? item.payload.sourceUrl
@@ -48,7 +54,8 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       savedAt,
       savedAtLabel: formatVaultSavedAt(savedAt),
       ...(sourceUrl ? { sourceUrl } : {}),
-      ...(isAutoExtract ? { isAutoExtract: true } : {})
+      ...(isAutoExtract ? { isAutoExtract: true } : {}),
+      ...(chromeOnly ? { chromeOnly: true } : {})
     }
   })
 }
