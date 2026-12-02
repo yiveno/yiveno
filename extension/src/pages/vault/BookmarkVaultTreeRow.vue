@@ -249,12 +249,7 @@ function emitHoverFocusOut(event: FocusEvent): void {
       <template #title>
         <span class="lib-item-title-with-flag">
           <span class="lib-item-title lib-item-title--single-line">{{ bookmarkTitleDisplay }}</span>
-          <span
-            v-if="row.note"
-            class="lib-item-flag"
-            :title="t('detail_note_label')"
-            aria-hidden="true"
-          >
+          <span v-if="row.note" class="lib-item-flag" aria-hidden="true">
             <AppIcon name="edit_note" size="14px" />
           </span>
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
@@ -264,7 +259,6 @@ function emitHoverFocusOut(event: FocusEvent): void {
             v-if="extractedDetailHref"
             type="button"
             class="lib-item-flag lib-item-flag--button"
-            :title="t('vault_extracted_badge')"
             :aria-label="t('vault_extracted_badge')"
             @click="openExtractDetail"
           >

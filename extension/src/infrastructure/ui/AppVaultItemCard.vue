@@ -8,9 +8,7 @@ const props = withDefaults(
   defineProps<{
     /** 非多选模式下的跳转链接（由 @activate 侧处理打开） */
     href?: string | undefined
-    /** 原生 title（书签悬停等） */
-    linkTitle?: string | undefined
-    /** 可激活用 aria-label（标题文本；role=button 所需） */
+    /** 可激活用 aria-label（标题文本；role=button 所需）。完整真相走悬浮详情卡，不挂原生 title。 */
     activateAriaLabel?: string | undefined
     /** detail export 多选模式 */
     detailExportActive?: boolean
@@ -57,7 +55,6 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       'app-vault-item-card--selected':
         props.detailExportActive === true && props.detailExportSelected === true
     }"
-    :title="props.linkTitle"
     role="group"
   >
     <div
@@ -67,7 +64,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
           props.detailExportActive === true || Boolean(props.href)
       }"
       role="button"
-      :aria-label="props.activateAriaLabel || props.linkTitle || undefined"
+      :aria-label="props.activateAriaLabel || undefined"
       :aria-pressed="
         props.detailExportActive === true ? props.detailExportSelected === true : undefined
       "
