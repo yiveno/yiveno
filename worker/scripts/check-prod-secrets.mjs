@@ -59,7 +59,7 @@ function parseSecretNames(stdout) {
       continue
     if (/^name\b/iu.test(trimmed) || /^Secret Name/iu.test(trimmed)) continue
     // 表格行：│ NAME │ 或纯名称
-    const cell = trimmed.replace(/^\│\s*/u, '').replace(/\s*│.*$/u, '').trim()
+    const cell = trimmed.replace(/^│\s*/u, '').replace(/\s*│.*$/u, '').trim()
     if (!cell || cell === 'Type' || cell === 'digest') continue
     // 跳过明显非 secret 名的装饰
     if (/^[-=+|]+$/u.test(cell)) continue

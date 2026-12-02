@@ -18,11 +18,7 @@ export const ExtractCompleteRequestSchema = z.object({
   text: z.string().min(1).max(EXTRACT_TEXT_MAX_CHARS)
 })
 
-const ExtractLlmPayloadSchema = z.object({
-  summary: z.string().min(EXTRACT_SUMMARY_MIN_CHARS).max(EXTRACT_SUMMARY_MAX_CHARS)
-})
-
-type ExtractLlmPayload = z.infer<typeof ExtractLlmPayloadSchema>
+type ExtractLlmPayload = { summary: string }
 
 export function buildExtractSummarySystemPrompt(): string {
   return [

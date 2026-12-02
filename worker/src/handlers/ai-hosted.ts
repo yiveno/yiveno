@@ -11,7 +11,7 @@ import type { AIHostedCompleteRequest } from '../types/ai'
 import { okJson, errorJson } from '../utils/response'
 import { resolveHostedModel } from '../config/ai-hosted'
 import { resolveHostedMaxTokensForTask, resolveHostedModelForTask } from '../config/ai-task-kind'
-import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/ai/ai-chat-provider'
+import { isAiChatProviderConfigured } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
 import { peekAnonymousEmbedQuota } from './ai-embed'
 import {
