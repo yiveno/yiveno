@@ -55,6 +55,13 @@ async function findProbeSeedFolderIds(): Promise<string[]> {
     .map(node => node.id)
 }
 
+/** 书签栏顶层子项数（含真实书签；供 wipe 预览警告）。 */
+async function countBookmarkBarChildren(): Promise<number> {
+  const tree = await chrome.bookmarks.getTree()
+  const bar = tree[0]?.children?.[0]
+  return bar?.children?.length ?? 0
+}
+
 /** 全部画像精选书签/摘录 URL（清理精选层用）。 */
 export function buildCuratedProbeUrlSet(): Set<string> {
   const urls = new Set<string>()
@@ -79,7 +86,118 @@ function matchesTypeFilter(item: MemoryItem, types: ProbeCleanupPayload['types']
   return item.type === 'text_excerpt'
 }
 
-export type ProbeCleanupResult = {
+/** 预览与执行共用的清理计划（选中集合 + 计数；无写入）。 */
+export type ProbeCleanupPlan = {
+  scannedCount: number
+  toPurge: MemoryItem[]
+  toKeep: MemoryItem[]
+  wouldPurgeBookmarkCount: number
+  wouldPurgeExcerptCount: number
+  keptCount: number
+  seedFolderIds: string[]
+  seedSubtreeIds: Set<string>
+  probeFolderNodeCount: number
+  bookmarkBarChildCount: number
+  wouldRemoveProbeFolder: boolean
+}
+
+/**
+ * 按 payload 计算清理计划：选中集合、按类型计数、保留数、种库文件夹节点与书签栏顶层子项。
+ * 预览（dryRun）与执行必须调用本函数，禁止另写一份过滤逻辑。
+ */
+export async function buildProbeCleanupPlan(
+  payload: ProbeCleanupPayload
+): Promise<ProbeCleanupPlan> {
+  if (!payload.allMemory && !payload.noiseOrDiversity && !payload.curatedProbe) {
+    throw new Error('须至少选择一类：半仿真与干扰、手写精选测试条目或整库')
+  }
+
+  const ownerId = await getCurrentOwnerId()
+  const allItems = await memoryItemRepository.listAllByOwnerId(ownerId)
+  const activeItems = allItems.filter(item => item.deletedAt == null)
+
+  const seedFolderIds = await findProbeSeedFolderIds()
+  const seedSubtreeIds = new Set<string>()
+  for (const folderId of seedFolderIds) {
+    const ids = await collectBookmarkSubtreeIds(folderId)
+    for (const id of ids) {
+      seedSubtreeIds.add(id)
+    }
+  }
+  const curatedUrls = buildCuratedProbeUrlSet()
+  const bookmarkBarChildCount = await countBookmarkBarChildren()
+
+  const toPurge = activeItems.filter(item => {
+    if (!matchesTypeFilter(item, payload.types)) {
+      return false
+    }
+    if (payload.allMemory) {
+      return true
+    }
+    if (payload.noiseOrDiversity && isProbeNoiseOrDiversityItem(item)) {
+      return true
+    }
+    if (
+      payload.curatedProbe &&
+      isCuratedProbeItem(item, {
+        curatedUrls,
+        probeChromeIds: seedSubtreeIds
+      })
+    ) {
+      return true
+    }
+    return false
+  })
+
+  const purgeIds = new Set(toPurge.map(item => item.id))
+  const toKeep = activeItems.filter(item => !purgeIds.has(item.id))
+
+  let wouldPurgeBookmarkCount = 0
+  let wouldPurgeExcerptCount = 0
+  for (const item of toPurge) {
+    if (item.type === 'text_excerpt') {
+      wouldPurgeExcerptCount += 1
+    } else {
+      wouldPurgeBookmarkCount += 1
+    }
+  }
+
+  // 与执行路径一致：wipe 开启时走清空子树，不单独 removeTree 种库夹
+  const wouldRemoveProbeFolder =
+    payload.removeProbeFolder === true &&
+    payload.wipeChromeBookmarkChildren !== true &&
+    seedFolderIds.length > 0
+
+  return {
+    scannedCount: activeItems.length,
+    toPurge,
+    toKeep,
+    wouldPurgeBookmarkCount,
+    wouldPurgeExcerptCount,
+    keptCount: toKeep.length,
+    seedFolderIds,
+    seedSubtreeIds,
+    probeFolderNodeCount: seedSubtreeIds.size,
+    bookmarkBarChildCount,
+    wouldRemoveProbeFolder
+  }
+}
+
+/** dryRun 预览结果：只含计划计数，零写入。 */
+export type ProbeCleanupDryRunResult = {
+  dryRun: true
+  scannedCount: number
+  wouldPurgeBookmarkCount: number
+  wouldPurgeExcerptCount: number
+  keptCount: number
+  probeFolderNodeCount: number
+  bookmarkBarChildCount: number
+  wouldRemoveProbeFolder: boolean
+}
+
+/** 实际执行结果（既有字段 + dryRun: false）。 */
+export type ProbeCleanupExecuteResult = {
+  dryRun: false
   scannedCount: number
   purgedExcerptCount: number
   purgedBookmarkCount: number
@@ -91,8 +209,11 @@ export type ProbeCleanupResult = {
   indexRebuilt: boolean
 }
 
+export type ProbeCleanupResult = ProbeCleanupDryRunResult | ProbeCleanupExecuteResult
+
 /**
  * 按 payload 批量 soft-delete；可选移除种库主题文件夹或清空书签栏子树。
+ * dryRun=true 时只返回计划计数，零写入。
  */
 export async function cleanupProbeLibrary(
   payload: ProbeCleanupPayload
@@ -105,52 +226,30 @@ export async function cleanupProbeLibrary(
     allMemory: payload.allMemory,
     noiseOrDiversity: payload.noiseOrDiversity,
     curatedProbe: payload.curatedProbe,
-    types: payload.types
+    types: payload.types,
+    dryRun: payload.dryRun === true
   })
 
   try {
-    if (!payload.allMemory && !payload.noiseOrDiversity && !payload.curatedProbe) {
-      throw new Error('须至少选择一类：半仿真与干扰、手写精选测试条目或整库')
+    const plan = await buildProbeCleanupPlan(payload)
+
+    if (payload.dryRun === true) {
+      const dryResult: ProbeCleanupDryRunResult = {
+        dryRun: true,
+        scannedCount: plan.scannedCount,
+        wouldPurgeBookmarkCount: plan.wouldPurgeBookmarkCount,
+        wouldPurgeExcerptCount: plan.wouldPurgeExcerptCount,
+        keptCount: plan.keptCount,
+        probeFolderNodeCount: plan.probeFolderNodeCount,
+        bookmarkBarChildCount: plan.bookmarkBarChildCount,
+        wouldRemoveProbeFolder: plan.wouldRemoveProbeFolder
+      }
+      flowOk('DevProbe', '批量清理', startedAt, dryResult)
+      return dryResult
     }
 
-    const ownerId = await getCurrentOwnerId()
-    const allItems = await memoryItemRepository.listAllByOwnerId(ownerId)
-    const activeItems = allItems.filter(item => item.deletedAt == null)
-
-    const seedFolderIds = await findProbeSeedFolderIds()
-    const seedSubtreeIds = new Set<string>()
-    for (const folderId of seedFolderIds) {
-      const ids = await collectBookmarkSubtreeIds(folderId)
-      for (const id of ids) {
-        seedSubtreeIds.add(id)
-      }
-    }
-    const curatedUrls = buildCuratedProbeUrlSet()
-
-    const toPurge = activeItems.filter(item => {
-      if (!matchesTypeFilter(item, payload.types)) {
-        return false
-      }
-      if (payload.allMemory) {
-        return true
-      }
-      if (payload.noiseOrDiversity && isProbeNoiseOrDiversityItem(item)) {
-        return true
-      }
-      if (
-        payload.curatedProbe &&
-        isCuratedProbeItem(item, {
-          curatedUrls,
-          probeChromeIds: seedSubtreeIds
-        })
-      ) {
-        return true
-      }
-      return false
-    })
-
+    const { toPurge, toKeep, seedFolderIds, seedSubtreeIds } = plan
     const purgeIds = new Set(toPurge.map(item => item.id))
-    const toKeep = activeItems.filter(item => !purgeIds.has(item.id))
 
     // 删文件夹前：保留的书签若仍挂在种库主题夹内，先断链，避免 sync 软删
     let detached = 0
@@ -213,13 +312,15 @@ export async function cleanupProbeLibrary(
       await pruneProbeKeyIdMapByMemoryIds(purgeIds)
     }
 
+    const ownerId = await getCurrentOwnerId()
     const indexReady = await keywordIndexRepository.ensureReadyForOwner(ownerId)
 
-    const result: ProbeCleanupResult = {
-      scannedCount: activeItems.length,
+    const result: ProbeCleanupExecuteResult = {
+      dryRun: false,
+      scannedCount: plan.scannedCount,
       purgedExcerptCount,
       purgedBookmarkCount,
-      keptCount: toKeep.length,
+      keptCount: plan.keptCount,
       removedChromeProbeFolder,
       removedChromeBookmarkNodes,
       wipedChromeFolders,

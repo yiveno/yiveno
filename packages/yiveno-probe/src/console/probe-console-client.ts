@@ -45,11 +45,14 @@ export type ProbeCleanupPayload = {
   removeProbeFolder?: boolean
   /** 清空 Chrome 书签根下全部子树 */
   wipeChromeBookmarkChildren?: boolean
+  /** true=只预览计划计数，零写入 */
+  dryRun?: boolean
 }
 
 export type ProbeCleanupResponse =
   | {
       ok: true
+      dryRun: false
       scannedCount: number
       purgedExcerptCount: number
       purgedBookmarkCount: number
@@ -59,6 +62,17 @@ export type ProbeCleanupResponse =
       wipedChromeFolders: number
       clearedAllMemory: boolean
       indexRebuilt: boolean
+    }
+  | {
+      ok: true
+      dryRun: true
+      scannedCount: number
+      wouldPurgeBookmarkCount: number
+      wouldPurgeExcerptCount: number
+      keptCount: number
+      probeFolderNodeCount: number
+      bookmarkBarChildCount: number
+      wouldRemoveProbeFolder: boolean
     }
   | FailResponse
 

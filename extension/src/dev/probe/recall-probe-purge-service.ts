@@ -5,16 +5,16 @@
 
 import {
   cleanupProbeLibrary,
-  type ProbeCleanupResult
+  type ProbeCleanupExecuteResult
 } from '@/dev/probe/recall-probe-cleanup-service'
 
-export type PurgeProbeNoiseResult = ProbeCleanupResult
+export type PurgeProbeNoiseResult = ProbeCleanupExecuteResult
 
 /**
  * 清除半仿真 / 无关干扰 Memory；保留手写精选；移除种库 Chrome 主题文件夹。
  */
 export async function purgeProbeNoiseFromLibrary(): Promise<PurgeProbeNoiseResult> {
-  return cleanupProbeLibrary({
+  const result = await cleanupProbeLibrary({
     noiseOrDiversity: true,
     curatedProbe: false,
     allMemory: false,
@@ -22,4 +22,9 @@ export async function purgeProbeNoiseFromLibrary(): Promise<PurgeProbeNoiseResul
     removeProbeFolder: true,
     wipeChromeBookmarkChildren: false
   })
+  // 本路径从不传 dryRun；收窄为执行结果供 DEV_PURGE_PROBE_NOISE 响应。
+  if (result.dryRun) {
+    throw new Error('purgeProbeNoiseFromLibrary 不应返回 dryRun 预览')
+  }
+  return result
 }

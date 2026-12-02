@@ -67,13 +67,25 @@ const lastRecipeCompare = ref<ProbeRecipeCompareReport | null>(null)
 const activeRecipeLabel = ref('')
 const showJsonPanel = ref(false)
 
-/** 清理选项 */
-const cleanNoiseOrDiversity = ref(true)
+/** 清理选项（初始全部未勾选 = 安全态） */
+const cleanNoiseOrDiversity = ref(false)
 const cleanCuratedProbe = ref(false)
 const cleanAllMemory = ref(false)
 const cleanTypes = ref<'all' | 'bookmark' | 'text_excerpt'>('all')
-const cleanRemoveProbeFolder = ref(true)
+const cleanRemoveProbeFolder = ref(false)
 const cleanWipeChromeChildren = ref(false)
+
+/** 清理二次确认面板（dryRun 预览） */
+type CleanupPreviewView = {
+  wouldPurgeBookmarkCount: number
+  wouldPurgeExcerptCount: number
+  keptCount: number
+  probeFolderNodeCount: number
+  bookmarkBarChildCount: number
+  wouldRemoveProbeFolder: boolean
+}
+const cleanupConfirmOpen = ref(false)
+const cleanupPreview = ref<CleanupPreviewView | null>(null)
 
 /** 批量探针跑分区 */
 const runBusy = ref(false)
@@ -357,7 +369,7 @@ async function runSeedWithPayload(
           : ' · 对照有偏差'
     const replaceHint = payload.replace === true ? ' · 已先清空' : ''
     setStatus(
-      `${options.label}完成 · 书签 ${res.bookmarkCount} · 摘录 ${res.excerptCount} · 半仿真 ${res.diversityBookmarkCount}/${res.diversityExcerptCount} · 干扰 ${res.noiseBookmarkCount}/${res.noiseExcerptCount} · 混淆组 ${res.clusterBookmarkCount ?? 0}/${res.clusterExcerptCount ?? 0} · 精选键 ${res.probeKeys.length} · 映射 ${res.mappedCount}${compareHint}${replaceHint}`
+      `${options.label}完成 · 书签 ${res.bookmarkCount} · 摘录 ${res.excerptCount} · 半仿真 书签 ${res.diversityBookmarkCount} · 摘录 ${res.diversityExcerptCount} · 干扰 书签 ${res.noiseBookmarkCount} · 摘录 ${res.noiseExcerptCount} · 混淆组 书签 ${res.clusterBookmarkCount ?? 0} · 摘录 ${res.clusterExcerptCount ?? 0} · 精选键 ${res.probeKeys.length} · 映射 ${res.mappedCount}${compareHint}${replaceHint}`
     )
   } finally {
     busy.value = false
@@ -401,56 +413,123 @@ function currentCleanupPayload(): ProbeCleanupPayload {
   }
 }
 
-async function runCleanupWithPayload(payload: ProbeCleanupPayload, label: string): Promise<void> {
+/** 执行结束（成功或失败）后回安全态。 */
+function resetCleanupSafeState(): void {
+  cleanNoiseOrDiversity.value = false
+  cleanCuratedProbe.value = false
+  cleanAllMemory.value = false
+  cleanRemoveProbeFolder.value = false
+  cleanWipeChromeChildren.value = false
+  cleanTypes.value = 'all'
+  cleanupConfirmOpen.value = false
+  cleanupPreview.value = null
+}
+
+function cancelCleanupConfirm(): void {
+  cleanupConfirmOpen.value = false
+  cleanupPreview.value = null
+  setStatus('已取消清理预览（选项未改）')
+}
+
+/** 预设按钮只勾选，不执行。 */
+function applyCleanupNoisePreset(): void {
+  cleanNoiseOrDiversity.value = true
+  cleanCuratedProbe.value = false
+  cleanAllMemory.value = false
+  cleanRemoveProbeFolder.value = true
+  cleanWipeChromeChildren.value = false
+  cleanupConfirmOpen.value = false
+  cleanupPreview.value = null
+  setStatus('已选择预设「清除半仿真与干扰」，尚未执行。点「按选项清理」先预览计数。')
+}
+
+function applyCleanupAllProbePreset(): void {
+  cleanNoiseOrDiversity.value = true
+  cleanCuratedProbe.value = true
+  cleanAllMemory.value = false
+  cleanRemoveProbeFolder.value = true
+  cleanWipeChromeChildren.value = false
+  cleanupConfirmOpen.value = false
+  cleanupPreview.value = null
+  setStatus('已选择预设「清除全部测试条目」，尚未执行。点「按选项清理」先预览计数。')
+}
+
+function applyCleanupAllMemoryPreset(): void {
+  cleanNoiseOrDiversity.value = false
+  cleanCuratedProbe.value = false
+  cleanAllMemory.value = true
+  cleanRemoveProbeFolder.value = false
+  cleanWipeChromeChildren.value = true
+  cleanupConfirmOpen.value = false
+  cleanupPreview.value = null
+  setStatus('已选择预设「清空整库」，尚未执行。点「按选项清理」先预览计数。')
+}
+
+/** 「按选项清理」：先 dryRun 预览，再出确认面板。 */
+async function runCleanupCustom(): Promise<void> {
+  const payload = currentCleanupPayload()
   if (!payload.allMemory && !payload.noiseOrDiversity && !payload.curatedProbe) {
     setStatus('至少选一类：半仿真与干扰、手写精选测试条目，或整库')
     return
   }
   busy.value = true
-  setStatus(`清理中：${label}…`)
+  setStatus('预览清理计数…')
+  try {
+    const res = await probeCleanup({ ...payload, dryRun: true })
+    if (!res.ok) {
+      setStatus(`预览失败：${res.errorCode} ${res.error ?? ''}`)
+      return
+    }
+    if (!res.dryRun) {
+      setStatus('预览失败：响应非 dryRun')
+      return
+    }
+    cleanupPreview.value = {
+      wouldPurgeBookmarkCount: res.wouldPurgeBookmarkCount,
+      wouldPurgeExcerptCount: res.wouldPurgeExcerptCount,
+      keptCount: res.keptCount,
+      probeFolderNodeCount: res.probeFolderNodeCount,
+      bookmarkBarChildCount: res.bookmarkBarChildCount,
+      wouldRemoveProbeFolder: res.wouldRemoveProbeFolder
+    }
+    cleanupConfirmOpen.value = true
+    setStatus('已预览计数，请确认后执行')
+  } finally {
+    busy.value = false
+  }
+}
+
+/** 确认面板「确认清理」：同 payload 实执行。 */
+async function confirmCleanupExecute(): Promise<void> {
+  const payload = currentCleanupPayload()
+  if (!payload.allMemory && !payload.noiseOrDiversity && !payload.curatedProbe) {
+    setStatus('至少选一类：半仿真与干扰、手写精选测试条目，或整库')
+    resetCleanupSafeState()
+    return
+  }
+  busy.value = true
+  setStatus('清理中：按选项清理…')
   try {
     const res = await probeCleanup(payload)
     if (!res.ok) {
       setStatus(`清理失败：${res.errorCode} ${res.error ?? ''}`)
       return
     }
+    if (res.dryRun) {
+      setStatus('清理失败：响应为 dryRun，未执行写入')
+      return
+    }
+    const wipeHint =
+      res.wipedChromeFolders > 0
+        ? `清空书签栏子树：${res.wipedChromeFolders} 个顶层子项`
+        : '清空书签栏子树：未清空'
     setStatus(
-      `${label}完成 · 已删书签 ${res.purgedBookmarkCount} · 已删摘录 ${res.purgedExcerptCount} · 保留 ${res.keptCount} · 移除种库主题文件夹 ${res.removedChromeProbeFolder} · 清空书签栏子树 ${res.wipedChromeFolders}`
+      `按选项清理完成 · 已删书签 ${res.purgedBookmarkCount} · 已删摘录 ${res.purgedExcerptCount} · 保留 ${res.keptCount} · 移除种库主题文件夹：${res.removedChromeProbeFolder ? '是' : '否'} · ${wipeHint}`
     )
   } finally {
+    resetCleanupSafeState()
     busy.value = false
   }
-}
-
-async function runCleanupCustom(): Promise<void> {
-  await runCleanupWithPayload(currentCleanupPayload(), '按选项清理')
-}
-
-async function runCleanupNoise(): Promise<void> {
-  cleanNoiseOrDiversity.value = true
-  cleanCuratedProbe.value = false
-  cleanAllMemory.value = false
-  cleanRemoveProbeFolder.value = true
-  cleanWipeChromeChildren.value = false
-  await runCleanupWithPayload(currentCleanupPayload(), '清除半仿真与干扰')
-}
-
-async function runCleanupAllProbe(): Promise<void> {
-  cleanNoiseOrDiversity.value = true
-  cleanCuratedProbe.value = true
-  cleanAllMemory.value = false
-  cleanRemoveProbeFolder.value = true
-  cleanWipeChromeChildren.value = false
-  await runCleanupWithPayload(currentCleanupPayload(), '清除全部测试条目')
-}
-
-async function runCleanupAllMemory(): Promise<void> {
-  cleanNoiseOrDiversity.value = false
-  cleanCuratedProbe.value = false
-  cleanAllMemory.value = true
-  cleanRemoveProbeFolder.value = false
-  cleanWipeChromeChildren.value = true
-  await runCleanupWithPayload(currentCleanupPayload(), '清空整库')
 }
 
 function stopProgressPoll(): void {
@@ -867,16 +946,24 @@ onUnmounted(() => {
 
     <section class="pc-card" aria-labelledby="pc-clean">
       <h2 id="pc-clean">清理</h2>
-      <p class="pc-hint">按类别删除测试数据；「清空整库」会 soft-delete 当前账号下全部 Memory。</p>
+      <p class="pc-hint">
+        按类别删除测试数据；预设只勾选选项，须点「按选项清理」预览后再确认。「清空整库」会
+        soft-delete 当前账号下全部 Memory。
+      </p>
 
       <div class="pc-chips">
-        <button type="button" class="pc-chip" :disabled="busy" @click="runCleanupNoise">
+        <button type="button" class="pc-chip" :disabled="busy" @click="applyCleanupNoisePreset">
           清除半仿真与干扰
         </button>
-        <button type="button" class="pc-chip" :disabled="busy" @click="runCleanupAllProbe">
+        <button type="button" class="pc-chip" :disabled="busy" @click="applyCleanupAllProbePreset">
           清除全部测试条目
         </button>
-        <button type="button" class="pc-chip danger" :disabled="busy" @click="runCleanupAllMemory">
+        <button
+          type="button"
+          class="pc-chip danger"
+          :disabled="busy"
+          @click="applyCleanupAllMemoryPreset"
+        >
           清空整库
         </button>
       </div>
@@ -886,15 +973,19 @@ onUnmounted(() => {
         <fieldset class="pc-fieldset">
           <legend>删除范围</legend>
           <label class="pc-check">
-            <input v-model="cleanNoiseOrDiversity" type="checkbox" :disabled="cleanAllMemory" />
+            <input
+              v-model="cleanNoiseOrDiversity"
+              type="checkbox"
+              :disabled="busy || cleanAllMemory"
+            />
             半仿真与无关干扰条目
           </label>
           <label class="pc-check">
-            <input v-model="cleanCuratedProbe" type="checkbox" :disabled="cleanAllMemory" />
+            <input v-model="cleanCuratedProbe" type="checkbox" :disabled="busy || cleanAllMemory" />
             手写精选测试条目（语料 URL / 种库主题文件夹）
           </label>
           <label class="pc-check danger">
-            <input v-model="cleanAllMemory" type="checkbox" />
+            <input v-model="cleanAllMemory" type="checkbox" :disabled="busy" />
             当前库全部 Memory
           </label>
         </fieldset>
@@ -902,7 +993,7 @@ onUnmounted(() => {
         <div class="pc-row">
           <label class="pc-inline">
             类型
-            <select v-model="cleanTypes" class="pc-input narrow">
+            <select v-model="cleanTypes" class="pc-input narrow" :disabled="busy">
               <option value="all">全部</option>
               <option value="bookmark">仅书签</option>
               <option value="text_excerpt">仅摘录</option>
@@ -916,12 +1007,12 @@ onUnmounted(() => {
             <input
               v-model="cleanRemoveProbeFolder"
               type="checkbox"
-              :disabled="cleanWipeChromeChildren"
+              :disabled="busy || cleanWipeChromeChildren"
             />
             移除种库主题文件夹（Research / Dev docs 等；含旧 Yiveno Probe）
           </label>
           <label class="pc-check danger">
-            <input v-model="cleanWipeChromeChildren" type="checkbox" />
+            <input v-model="cleanWipeChromeChildren" type="checkbox" :disabled="busy" />
             清空书签栏全部子树
           </label>
         </fieldset>
@@ -930,6 +1021,38 @@ onUnmounted(() => {
           <button type="button" class="pc-btn" :disabled="busy" @click="runCleanupCustom">
             按选项清理
           </button>
+        </div>
+
+        <div v-if="cleanupConfirmOpen && cleanupPreview" class="pc-cleanup-confirm" role="region">
+          <p class="pc-cleanup-confirm-title">确认清理</p>
+          <ul class="pc-list">
+            <li>将删除书签 {{ cleanupPreview.wouldPurgeBookmarkCount }}</li>
+            <li>将删除摘录 {{ cleanupPreview.wouldPurgeExcerptCount }}</li>
+            <li>将保留 {{ cleanupPreview.keptCount }}</li>
+            <li>
+              种库主题文件夹节点 {{ cleanupPreview.probeFolderNodeCount }} · 是否移除：{{
+                cleanupPreview.wouldRemoveProbeFolder ? '是' : '否'
+              }}
+            </li>
+          </ul>
+          <p v-if="cleanWipeChromeChildren" class="pc-cleanup-warn">
+            警告：将清空书签栏全部子树（当前顶层子项 {{ cleanupPreview.bookmarkBarChildCount }}
+            个，含真实书签）。
+          </p>
+          <p v-if="cleanAllMemory" class="pc-cleanup-warn">警告：将删除当前账号全部 Memory。</p>
+          <div class="pc-actions">
+            <button type="button" class="pc-btn" :disabled="busy" @click="confirmCleanupExecute">
+              确认清理
+            </button>
+            <button
+              type="button"
+              class="pc-btn ghost"
+              :disabled="busy"
+              @click="cancelCleanupConfirm"
+            >
+              取消
+            </button>
+          </div>
         </div>
       </details>
     </section>
@@ -1161,6 +1284,28 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   margin: 10px 0;
+}
+
+.pc-cleanup-confirm {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+
+.pc-cleanup-confirm-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.pc-cleanup-warn {
+  margin: 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b91c1c;
 }
 
 .pc-textarea {

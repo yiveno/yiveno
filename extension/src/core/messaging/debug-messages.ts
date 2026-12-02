@@ -107,19 +107,34 @@ export type DevPurgeProbeNoiseMessage = {
   type: 'DEV_PURGE_PROBE_NOISE'
 }
 
+/** 清理执行成功字段（既有字段 + dryRun: false）。 */
+type ProbeCleanupExecuteOkFields = {
+  dryRun: false
+  scannedCount: number
+  purgedExcerptCount: number
+  purgedBookmarkCount: number
+  keptCount: number
+  removedChromeProbeFolder: boolean
+  removedChromeBookmarkNodes: number
+  wipedChromeFolders: number
+  clearedAllMemory: boolean
+  indexRebuilt: boolean
+}
+
+/** 清理 dryRun 预览成功字段（零写入）。 */
+type ProbeCleanupDryRunOkFields = {
+  dryRun: true
+  scannedCount: number
+  wouldPurgeBookmarkCount: number
+  wouldPurgeExcerptCount: number
+  keptCount: number
+  probeFolderNodeCount: number
+  bookmarkBarChildCount: number
+  wouldRemoveProbeFolder: boolean
+}
+
 export type DevPurgeProbeNoiseResponse =
-  | {
-      ok: true
-      scannedCount: number
-      purgedExcerptCount: number
-      purgedBookmarkCount: number
-      keptCount: number
-      removedChromeProbeFolder: boolean
-      removedChromeBookmarkNodes: number
-      wipedChromeFolders: number
-      clearedAllMemory: boolean
-      indexRebuilt: boolean
-    }
+  | ({ ok: true } & ProbeCleanupExecuteOkFields)
   | {
       ok: false
       errorCode: 'DEV_ONLY' | 'DEV_PURGE_FAILED' // DEV_ONLY=生产构建拒绝；DEV_PURGE_FAILED=清除异常
@@ -145,7 +160,9 @@ const probeCleanupPayloadSchema = z
     /** 移除种库主题文件夹（含历史「Yiveno Probe」；wipe 开启时可不设） */
     removeProbeFolder: z.boolean().default(false),
     /** 清空 Chrome 各书签根下全部子树（危险；整库清理常用） */
-    wipeChromeBookmarkChildren: z.boolean().default(false)
+    wipeChromeBookmarkChildren: z.boolean().default(false),
+    /** true=只预览计划计数，零写入 */
+    dryRun: z.boolean().optional()
   })
   .superRefine((value, ctx) => {
     if (!value.allMemory && !value.noiseOrDiversity && !value.curatedProbe) {
@@ -165,7 +182,14 @@ export type DevProbeCleanupMessage = {
   payload: Partial<ProbeCleanupPayload>
 }
 
-export type DevProbeCleanupResponse = DevPurgeProbeNoiseResponse
+export type DevProbeCleanupResponse =
+  | ({ ok: true } & ProbeCleanupExecuteOkFields)
+  | ({ ok: true } & ProbeCleanupDryRunOkFields)
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'DEV_PURGE_FAILED'
+      error?: string
+    }
 
 const backdateMemorySavedAtPayloadSchema = z
   .object({
