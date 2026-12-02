@@ -311,9 +311,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           @open-bookmark="$emit('openBookmark', $event)"
           @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
           @delete-bookmark="$emit('deleteBookmark', $event)"
-          @hover-enter="
-            onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields, $event.point)
-          "
+          @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
           @hover-leave="onCardPointerLeave"
           @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
           @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"

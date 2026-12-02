@@ -1,10 +1,9 @@
 /**
  * Vault 列表共用：悬浮 / 聚焦出详情卡；滚动收起；导出模式关闭。
- * 悬停用指针坐标摆放；键盘聚焦回退锚点矩形。
+ * 显示时现读锚点 getBoundingClientRect 摆放（悬停与键盘同路径）。
  */
 import { onUnmounted, shallowRef, type Ref, type ShallowRef } from 'vue'
 
-import type { Point2D } from '@/infrastructure/ui/place-near-point'
 import type {
   VaultHoverDetailFields,
   VaultHoverDetailPlacement
@@ -26,8 +25,7 @@ export function useVaultItemHoverDetail(options: {
   onCardPointerEnter: (
     cardId: string,
     anchorEl: HTMLElement | null,
-    fields: VaultHoverDetailFields,
-    point: Point2D
+    fields: VaultHoverDetailFields
   ) => void
   onCardPointerLeave: (cardId: string) => void
   onCardFocusIn: (
@@ -72,49 +70,41 @@ export function useVaultItemHoverDetail(options: {
     return new DOMRect(0, 0, window.innerWidth, window.innerHeight)
   }
 
-  function showFor(
-    anchorEl: HTMLElement | null,
-    fields: VaultHoverDetailFields,
-    point: Point2D | null
-  ): void {
+  function showFor(anchorEl: HTMLElement | null, fields: VaultHoverDetailFields): void {
     if (options.isDisabled()) {
       return
     }
-    if (!anchorEl && !point) {
+    if (!anchorEl) {
       return
     }
     const placement = placeVaultHoverDetailCard({
       viewport: readViewportRect(),
-      ...(point ? { point } : {}),
-      ...(anchorEl ? { anchor: anchorEl.getBoundingClientRect() } : {})
+      anchor: anchorEl.getBoundingClientRect()
     })
     hoverFields.value = fields
     hoverPlacement.value = placement
     hoverVisible.value = true
 
     detachScrollDismiss()
-    if (anchorEl) {
-      stopScrollDismiss = bindVaultHoverDetailScrollDismiss(
-        resolveVaultHoverDetailScrollRoot(anchorEl),
-        () => {
-          dismissHover()
-        }
-      )
-    }
+    stopScrollDismiss = bindVaultHoverDetailScrollDismiss(
+      resolveVaultHoverDetailScrollRoot(anchorEl),
+      () => {
+        dismissHover()
+      }
+    )
   }
 
   function scheduleShow(
     cardId: string,
     anchorEl: HTMLElement | null,
-    fields: VaultHoverDetailFields,
-    point: Point2D | null
+    fields: VaultHoverDetailFields
   ): void {
     if (options.isDisabled()) {
       dismissHover()
       return
     }
     controller.enter(cardId, () => {
-      showFor(anchorEl, fields, point)
+      showFor(anchorEl, fields)
     })
   }
 
@@ -128,10 +118,9 @@ export function useVaultItemHoverDetail(options: {
   function onCardPointerEnter(
     cardId: string,
     anchorEl: HTMLElement | null,
-    fields: VaultHoverDetailFields,
-    point: Point2D
+    fields: VaultHoverDetailFields
   ): void {
-    scheduleShow(cardId, anchorEl, fields, point)
+    scheduleShow(cardId, anchorEl, fields)
   }
 
   function onCardPointerLeave(cardId: string): void {
@@ -143,8 +132,7 @@ export function useVaultItemHoverDetail(options: {
     anchorEl: HTMLElement | null,
     fields: VaultHoverDetailFields
   ): void {
-    // 键盘无指针：仅用锚点合成虚拟点
-    scheduleShow(cardId, anchorEl, fields, null)
+    scheduleShow(cardId, anchorEl, fields)
   }
 
   function onCardFocusOut(

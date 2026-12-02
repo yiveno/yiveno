@@ -53,7 +53,6 @@ const emit = defineEmits<{
       cardId: string
       anchorEl: HTMLElement
       fields: VaultHoverDetailFields
-      point: { x: number; y: number }
     }
   ]
   hoverLeave: [cardId: string]
@@ -69,15 +68,7 @@ const rowStyle = computed(() => ({
   '--tree-depth': String(props.row.depth)
 }))
 
-/** 悬停完整真相：优先完整 URL（契约）；无 URL 才用标题字面。 */
-const bookmarkTooltip = computed(() => {
-  if (props.row.kind !== 'bookmark') {
-    return ''
-  }
-  return props.row.url?.trim() || props.row.title.trim()
-})
-
-/** 主标题可见面：URL 标题缩短；契约 title/url 不改。 */
+/** 主标题可见面：URL 标题缩短；契约 title/url 不改。完整 URL 归悬浮卡，勿挂原生 title。 */
 const bookmarkTitleDisplay = computed(() => {
   if (props.row.kind !== 'bookmark') {
     return ''
@@ -182,8 +173,7 @@ function emitHoverEnter(event: PointerEvent): void {
   emit('hoverEnter', {
     cardId: hoverCardId(),
     anchorEl: current,
-    fields,
-    point: { x: event.clientX, y: event.clientY }
+    fields
   })
 }
 
@@ -248,7 +238,6 @@ function emitHoverFocusOut(event: FocusEvent): void {
       v-else
       fill-height
       :href="row.url"
-      :link-title="bookmarkTooltip"
       :activate-aria-label="bookmarkTitleDisplay"
       :detail-export-active="showDetailExportSelection === true && Boolean(row.memoryItemId)"
       :detail-export-selected="detailExportSelected === true"

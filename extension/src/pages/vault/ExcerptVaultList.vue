@@ -189,10 +189,7 @@ function hoverAnchorFromEvent(event: Event): HTMLElement | null {
 }
 
 function handleRowPointerEnter(row: ExcerptVaultListRow, event: PointerEvent): void {
-  onCardPointerEnter(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row), {
-    x: event.clientX,
-    y: event.clientY
-  })
+  onCardPointerEnter(row.id, hoverAnchorFromEvent(event), buildHoverFieldsForRow(row))
 }
 
 function handleRowPointerLeave(row: ExcerptVaultListRow): void {

@@ -213,48 +213,60 @@ describe('buildVaultHoverDetailFields', () => {
 })
 
 describe('placeVaultHoverDetailCard', () => {
-  it('指针右下有空间 → below，不溢出视口', () => {
-    const viewport = { top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600 }
+  const viewport = { top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600 }
+
+  it('下方空间足够 → below；top = anchor.bottom + 8；left 对齐锚点', () => {
     const placed = placeVaultHoverDetailCard({
-      point: { x: 100, y: 80 },
       viewport,
+      anchor: new DOMRect(100, 80, 220, 48),
       cardHeightEstimate: 200
     })
     expect(placed.side).toBe('below')
-    expect(placed.top).toBeGreaterThan(80)
-    expect(placed.left).toBeGreaterThan(100)
+    expect(placed.top).toBe(80 + 48 + 8)
+    expect(placed.bottom).toBeUndefined()
+    expect(placed.left).toBe(100)
     expect(placed.left).toBeGreaterThanOrEqual(8)
+    expect(placed.left + placed.width).toBeLessThanOrEqual(800 - 8 + 0.5)
+    expect(placed.arrowOffsetX).toBe(24)
+  })
+
+  it('下方不够且上方更大 → above；用 bottom 定位', () => {
+    const placed = placeVaultHoverDetailCard({
+      viewport,
+      anchor: new DOMRect(40, 520, 200, 48),
+      cardHeightEstimate: 280
+    })
+    expect(placed.side).toBe('above')
+    expect(placed.top).toBeUndefined()
+    expect(placed.bottom).toBe(600 - 520 + 8)
+    expect(placed.maxHeight).toBeGreaterThan(0)
+    expect(placed.left).toBeGreaterThanOrEqual(8)
+  })
+
+  it('贴左边缘时 left 夹紧到视口内', () => {
+    const placed = placeVaultHoverDetailCard({
+      viewport,
+      anchor: new DOMRect(-40, 100, 180, 40),
+      cardWidth: 360
+    })
+    expect(placed.side).toBe('below')
+    expect(placed.left).toBe(8)
     expect(placed.left + placed.width).toBeLessThanOrEqual(800 - 8 + 0.5)
   })
 
-  it('贴底时翻转到上方', () => {
-    const viewport = { top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600 }
+  it('贴右边缘时 left 夹紧不溢出', () => {
+    const narrow = { top: 0, left: 0, right: 400, bottom: 700, width: 400, height: 700 }
     const placed = placeVaultHoverDetailCard({
-      point: { x: 40, y: 560 },
-      viewport,
-      cardHeightEstimate: 240
-    })
-    expect(placed.side).toBe('above')
-    expect(placed.top).toBeLessThan(560)
-    expect(placed.top).toBeGreaterThanOrEqual(8)
-  })
-
-  it('贴右边缘时翻到左侧不溢出；无 point 时用 anchor 合成', () => {
-    const viewport = { top: 0, left: 0, right: 400, bottom: 700, width: 400, height: 700 }
-    const placed = placeVaultHoverDetailCard({
-      point: { x: 360, y: 100 },
-      viewport,
+      viewport: narrow,
+      anchor: new DOMRect(300, 100, 180, 40),
       cardWidth: 360
     })
+    expect(placed.left).toBeGreaterThanOrEqual(8)
     expect(placed.left + placed.width).toBeLessThanOrEqual(400 - 8 + 0.5)
     expect(placed.width).toBeLessThanOrEqual(400 - 16)
-
-    const fromAnchor = placeVaultHoverDetailCard({
-      anchor: new DOMRect(40, 80, 200, 60),
-      viewport
-    })
-    expect(fromAnchor.left).toBeGreaterThanOrEqual(8)
-    expect(fromAnchor.left + fromAnchor.width).toBeLessThanOrEqual(400 - 8 + 0.5)
+    // 夹紧后箭头相对卡左缘仍落在卡内
+    expect(placed.arrowOffsetX).toBeGreaterThanOrEqual(8)
+    expect(placed.arrowOffsetX).toBeLessThanOrEqual(placed.width - 8)
   })
 })
 
@@ -306,6 +318,30 @@ describe('createVaultHoverDetailController', () => {
     controller.leave('focus-card', onHide)
     vi.advanceTimersByTime(50)
     expect(onHide).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('已有卡 visible 时换卡立即 onShow，不重走 delay', () => {
+    vi.useFakeTimers()
+    const onShowA = vi.fn()
+    const onShowB = vi.fn()
+    const controller = createVaultHoverDetailController({
+      showDelayMs: VAULT_HOVER_DETAIL_SHOW_DELAY_MS,
+      leaveGraceMs: VAULT_HOVER_DETAIL_LEAVE_GRACE_MS
+    })
+
+    controller.enter('card-a', onShowA)
+    vi.advanceTimersByTime(VAULT_HOVER_DETAIL_SHOW_DELAY_MS)
+    expect(onShowA).toHaveBeenCalledTimes(1)
+    expect(controller.getVisibleCardId()).toBe('card-a')
+
+    // 换到 B：立即显示，不推进定时器
+    controller.enter('card-b', onShowB)
+    expect(onShowB).toHaveBeenCalledTimes(1)
+    expect(controller.getVisibleCardId()).toBe('card-b')
+    vi.advanceTimersByTime(VAULT_HOVER_DETAIL_SHOW_DELAY_MS)
+    expect(onShowB).toHaveBeenCalledTimes(1)
+
     vi.useRealTimers()
   })
 })

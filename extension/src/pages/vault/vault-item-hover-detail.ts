@@ -6,11 +6,6 @@
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
-import {
-  placeNearPoint,
-  pointFromAnchorRect,
-  type Point2D
-} from '@/infrastructure/ui/place-near-point'
 
 /** 悬停多久后出详情卡（避免快速划过闪烁）。 */
 export const VAULT_HOVER_DETAIL_SHOW_DELAY_MS = 280
@@ -21,19 +16,34 @@ export const VAULT_HOVER_DETAIL_LEAVE_GRACE_MS = 120
 /** 详情卡目标宽。 */
 export const VAULT_HOVER_DETAIL_WIDTH_PX = 360
 
+/** 详情卡与锚点卡片的间距。 */
+export const VAULT_HOVER_DETAIL_GAP_PX = 8
+
+/** 与视口边缘的最小间距。 */
+export const VAULT_HOVER_DETAIL_EDGE_PADDING_PX = 8
+
+/** 箭头相对锚点左缘的理想偏移。 */
+export const VAULT_HOVER_DETAIL_ARROW_INSET_PX = 24
+
 /** 摘录正文展示上限（字面；过长截断 + 省略提示）。 */
 export const VAULT_HOVER_EXCERPT_MAX_CHARS = 600
 
 export type VaultHoverDetailPlacement = {
-  top: number
+  /**
+   * 下方摆放时用 top（position: fixed）。
+   * 上方摆放时不设 top，改用 bottom，避免依赖真实卡高。
+   */
+  top?: number
+  /** 上方摆放：相对视口底边的距离（= viewport.height - anchor.top + gap）。 */
+  bottom?: number
   left: number
   width: number
   maxHeight: number
-  /** 相对指针点：下方系或上方系（由 placeNearPoint.corner 映射） */
+  /** 相对锚点卡片：下方系或上方系 */
   side: 'below' | 'above'
+  /** 箭头相对详情卡左缘的偏移（随 left 夹紧修正）。 */
+  arrowOffsetX: number
 }
-
-export type { Point2D }
 
 /** 时间行标签 i18n key（存入于 / 收藏于 / 更新于）。 */
 export type VaultHoverTimeLabelKey =
@@ -269,39 +279,58 @@ export function buildVaultHoverDetailFields(
 }
 
 /**
- * 视口内摆放详情卡：默认指针右下；越界翻角夹紧。
- * - 传 point：鼠标 client 坐标（悬停主路径）
- * - 仅传 anchor：键盘聚焦回退（由锚点合成虚拟点）
- * 坐标相对 viewport（position: fixed）。
+ * 视口内相对锚点矩形摆放详情卡（position: fixed）。
+ * 默认锚点下方、left 对齐锚点左缘后夹紧；下方不够且上方更大时翻到上方（用 bottom 定位）。
  */
 export function placeVaultHoverDetailCard(input: {
   viewport: Pick<DOMRect, 'top' | 'left' | 'right' | 'bottom' | 'width' | 'height'>
-  /** 指针点；缺省则用 anchor 合成 */
-  point?: Point2D
-  /** 键盘聚焦等无指针时的锚点矩形 */
-  anchor?: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
+  /** 触发行 / 卡片的 getBoundingClientRect */
+  anchor: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
   cardWidth?: number
   cardHeightEstimate?: number
 }): VaultHoverDetailPlacement {
-  const point =
-    input.point ??
-    (input.anchor
-      ? pointFromAnchorRect(input.anchor, 'bottom-start')
-      : { x: input.viewport.left + 24, y: input.viewport.top + 24 })
+  const pad = VAULT_HOVER_DETAIL_EDGE_PADDING_PX
+  const gap = VAULT_HOVER_DETAIL_GAP_PX
+  const estimate = input.cardHeightEstimate ?? 280
+  const viewport = input.viewport
+  const anchor = input.anchor
 
-  const placed = placeNearPoint({
-    point,
-    bounds: input.viewport,
-    width: input.cardWidth ?? VAULT_HOVER_DETAIL_WIDTH_PX,
-    heightEstimate: input.cardHeightEstimate ?? 280
-  })
+  const width = Math.min(
+    input.cardWidth ?? VAULT_HOVER_DETAIL_WIDTH_PX,
+    Math.max(120, viewport.width - pad * 2)
+  )
+
+  const spaceBelow = viewport.bottom - anchor.bottom - gap
+  const spaceAbove = anchor.top - viewport.top - gap
+  const side: 'below' | 'above' =
+    spaceBelow < estimate && spaceAbove > spaceBelow ? 'above' : 'below'
+
+  const minLeft = viewport.left + pad
+  const maxLeft = viewport.right - width - pad
+  const left = Math.min(Math.max(anchor.left, minLeft), Math.max(minLeft, maxLeft))
+
+  const idealArrowX = anchor.left + VAULT_HOVER_DETAIL_ARROW_INSET_PX
+  const arrowOffsetX = Math.min(Math.max(idealArrowX - left, pad), Math.max(pad, width - pad))
+
+  if (side === 'below') {
+    const top = anchor.bottom + gap
+    return {
+      top,
+      left,
+      width,
+      maxHeight: Math.max(96, viewport.bottom - top - pad),
+      side,
+      arrowOffsetX
+    }
+  }
 
   return {
-    top: placed.top,
-    left: placed.left,
-    width: placed.width,
-    maxHeight: placed.maxHeight,
-    side: placed.corner.startsWith('top') ? 'above' : 'below'
+    bottom: viewport.height - anchor.top + gap,
+    left,
+    width,
+    maxHeight: Math.max(96, spaceAbove - pad),
+    side,
+    arrowOffsetX
   }
 }
 
@@ -342,7 +371,10 @@ export function createVaultHoverDetailController(options?: {
   }
 
   return {
-    /** 指针进入 / 键盘聚焦：delay 后 onShow；换卡取消上一计时。 */
+    /**
+     * 指针进入 / 键盘聚焦：首次 delay 后 onShow；
+     * 已有其它卡 visible 时换卡立即 onShow（不重走 delay）。
+     */
     enter(cardId: string, onShow: () => void): void {
       clearLeaveTimer()
       if (visibleCardId === cardId && showTimer === null) {
@@ -354,6 +386,12 @@ export function createVaultHoverDetailController(options?: {
       }
       clearShowTimer()
       activeCardId = cardId
+      // 换卡直切：当前已有其它卡可见 → 立即切换内容，避免 280ms 空白闪烁
+      if (visibleCardId !== null && visibleCardId !== cardId) {
+        visibleCardId = cardId
+        onShow()
+        return
+      }
       showTimer = schedule(() => {
         showTimer = null
         visibleCardId = cardId
