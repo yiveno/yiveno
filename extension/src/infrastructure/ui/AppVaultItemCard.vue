@@ -15,9 +15,12 @@ const props = withDefaults(
     detailExportSelected?: boolean
     /** 虚拟列表行内填满高度（书签树） */
     fillHeight?: boolean
+    /** 悬浮详情锚定本卡：边框 + 底色强调（注意力聚焦） */
+    hoverFocusActive?: boolean
   }>(),
   {
-    fillHeight: false
+    fillHeight: false,
+    hoverFocusActive: false
   }
 )
 
@@ -53,7 +56,8 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       'app-vault-item-card--fill': props.fillHeight,
       'app-vault-item-card--detail-export': props.detailExportActive === true,
       'app-vault-item-card--selected':
-        props.detailExportActive === true && props.detailExportSelected === true
+        props.detailExportActive === true && props.detailExportSelected === true,
+      'app-vault-item-card--hover-focus': props.hoverFocusActive === true
     }"
     role="group"
   >
@@ -210,6 +214,12 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 }
 
 .app-vault-item-card:hover .app-vault-item-card__body {
+  background: var(--surface-chrome);
+}
+
+/* 悬浮详情锚定：描边 + 底色强调（弱于多选选中） */
+.app-vault-item-card--hover-focus .app-vault-item-card__body {
+  border-color: var(--border-strong);
   background: var(--surface-chrome);
 }
 

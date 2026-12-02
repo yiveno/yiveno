@@ -88,6 +88,7 @@ const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
 const {
   hoverVisible,
+  hoverActiveCardId,
   hoverFields,
   hoverPlacement,
   onCardPointerEnter,
@@ -232,7 +233,8 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     props.detailExportSelectionRevision,
     isDetailExportSelected(row.id),
     props.deletingId === row.id,
-    excerptExtractHref(row)
+    excerptExtractHref(row),
+    hoverActiveCardId.value === row.id
   ]
 }
 </script>
@@ -241,6 +243,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   <div
     ref="scrollContainerRef"
     class="excerpt-vault-scroll"
+    :class="{ 'excerpt-vault-scroll--hover-focus': hoverVisible }"
     role="list"
     :aria-label="t('vault_tab_excerpts')"
     @scroll="handleScroll"
@@ -255,6 +258,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
           :key="row.id"
           v-memo="excerptRowMemoDeps(row)"
           class="excerpt-vault-item"
+          :class="{ 'excerpt-vault-item--hover-active': hoverActiveCardId === row.id }"
           role="listitem"
           :style="excerptRowStyle()"
           @pointerenter="handleRowPointerEnter(row, $event)"
@@ -267,6 +271,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
             :activate-aria-label="row.excerpt || row.title || row.subtitle"
             :detail-export-active="detailExportMode && !row.chromeOnly"
             :detail-export-selected="isDetailExportSelected(row.id)"
+            :hover-focus-active="hoverActiveCardId === row.id"
             fill-height
             @activate="emit('activate', $event, row)"
           >
@@ -353,6 +358,24 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* 悬浮详情可见：其余卡降对比；换卡时父级类保持，不闪 */
+.excerpt-vault-scroll--hover-focus .excerpt-vault-item:not(.excerpt-vault-item--hover-active) {
+  opacity: 0.82;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.excerpt-vault-scroll--hover-focus .excerpt-vault-item--hover-active {
+  opacity: 1;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .excerpt-vault-scroll--hover-focus .excerpt-vault-item:not(.excerpt-vault-item--hover-active),
+  .excerpt-vault-scroll--hover-focus .excerpt-vault-item--hover-active {
+    transition: none;
+  }
 }
 
 .excerpt-vault-spacer {

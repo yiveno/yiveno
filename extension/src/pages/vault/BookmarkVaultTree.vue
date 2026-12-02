@@ -196,6 +196,7 @@ const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
 const {
   hoverVisible,
+  hoverActiveCardId,
   hoverFields,
   hoverPlacement,
   onCardPointerEnter,
@@ -274,13 +275,20 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     detailExportSelectionRevision: props.detailExportSelectionRevision ?? 0,
     exportSelected,
     showUnsyncedFlags: props.showUnsyncedFlags === true,
-    extractedHref: bookmarkExtractHref(row)
+    extractedHref: bookmarkExtractHref(row),
+    hoverFocusActive: hoverActiveCardId.value === row.chromeId
   })
 }
 </script>
 
 <template>
-  <div ref="scrollContainerRef" class="bookmark-tree-scroll" role="list" @scroll="handleScroll">
+  <div
+    ref="scrollContainerRef"
+    class="bookmark-tree-scroll"
+    :class="{ 'bookmark-tree-scroll--hover-focus': hoverVisible }"
+    role="list"
+    @scroll="handleScroll"
+  >
     <div class="bookmark-tree-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
       <div
         class="bookmark-tree-window"
@@ -301,6 +309,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
           :extracted-detail-href="bookmarkExtractHref(row)"
           :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
+          :hover-focus-active="hoverActiveCardId === row.chromeId"
           @toggle-folder="toggleFolder"
           @edit-note="$emit('editNote', $event)"
           @open-bookmark="$emit('openBookmark', $event)"
@@ -328,6 +337,24 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* 悬浮详情可见：其余行降对比；换卡时父级类保持，不闪 */
+.bookmark-tree-scroll--hover-focus .tree-row:not(.tree-row--hover-active) {
+  opacity: 0.82;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.bookmark-tree-scroll--hover-focus .tree-row--hover-active {
+  opacity: 1;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookmark-tree-scroll--hover-focus .tree-row:not(.tree-row--hover-active),
+  .bookmark-tree-scroll--hover-focus .tree-row--hover-active {
+    transition: none;
+  }
 }
 
 .bookmark-tree-spacer {

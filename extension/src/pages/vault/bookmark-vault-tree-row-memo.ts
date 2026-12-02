@@ -8,11 +8,13 @@ export type BookmarkVaultRowMemoContext = {
   showUnsyncedFlags: boolean
   /** 已提炼徽标详情 href；无则 null。 */
   extractedHref?: string | null
+  /** 悬浮详情锚定本行。 */
+  hoverFocusActive?: boolean
 }
 
 /**
- * 书签树行 v-memo 依赖（14 项）。
- * 缺项会导致展开/附注/标题等变更时行跳过更新。
+ * 书签树行 v-memo 依赖（15 项）。
+ * 缺项会导致展开/附注/标题/注意力聚焦等变更时行跳过更新。
  */
 export function buildBookmarkVaultRowMemoDeps(
   row: BookmarkVaultVisibleRow,
@@ -32,6 +34,7 @@ export function buildBookmarkVaultRowMemoDeps(
     ctx.detailExportSelectionRevision,
     ctx.exportSelected,
     ctx.showUnsyncedFlags,
-    ctx.extractedHref ?? null
+    ctx.extractedHref ?? null,
+    ctx.hoverFocusActive === true
   ]
 }

@@ -26,6 +26,8 @@ const props = defineProps<{
   extractedDetailHref?: string | null | undefined
   /** 悬浮详情字段（仅书签行；文件夹行不传） */
   hoverDetailFields?: VaultHoverDetailFields | null
+  /** 悬浮详情锚定本行：注意力聚焦强调 */
+  hoverFocusActive?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -198,7 +200,10 @@ function emitHoverFocusOut(event: FocusEvent): void {
   <div
     class="tree-row"
     role="listitem"
-    :class="row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder'"
+    :class="[
+      row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder',
+      { 'tree-row--hover-active': hoverFocusActive === true }
+    ]"
     :style="rowStyle"
     @pointerenter="emitHoverEnter"
     @pointerleave="emitHoverLeave"
@@ -229,6 +234,7 @@ function emitHoverFocusOut(event: FocusEvent): void {
       :activate-aria-label="bookmarkTitleDisplay"
       :detail-export-active="showDetailExportSelection === true && Boolean(row.memoryItemId)"
       :detail-export-selected="detailExportSelected === true"
+      :hover-focus-active="hoverFocusActive === true"
       @activate="handleBookmarkActivate"
     >
       <template v-if="row.url" #leading>

@@ -20,6 +20,8 @@ export function useVaultItemHoverDetail(options: {
   isDisabled: () => boolean
 }): {
   hoverVisible: Ref<boolean>
+  /** 详情卡当前锚定的条目 id；换卡时连续更新、不经 null，供列表降对比不闪。 */
+  hoverActiveCardId: Ref<string | null>
   hoverFields: ShallowRef<VaultHoverDetailFields | null>
   hoverPlacement: ShallowRef<VaultHoverDetailPlacement | null>
   onCardPointerEnter: (
@@ -41,6 +43,7 @@ export function useVaultItemHoverDetail(options: {
   dismissHover: () => void
 } {
   const hoverVisible = shallowRef(false)
+  const hoverActiveCardId = shallowRef<string | null>(null)
   const hoverFields = shallowRef<VaultHoverDetailFields | null>(null)
   const hoverPlacement = shallowRef<VaultHoverDetailPlacement | null>(null)
 
@@ -54,6 +57,7 @@ export function useVaultItemHoverDetail(options: {
 
   function hideLayer(): void {
     hoverVisible.value = false
+    hoverActiveCardId.value = null
     hoverFields.value = null
     hoverPlacement.value = null
   }
@@ -70,7 +74,11 @@ export function useVaultItemHoverDetail(options: {
     return new DOMRect(0, 0, window.innerWidth, window.innerHeight)
   }
 
-  function showFor(anchorEl: HTMLElement | null, fields: VaultHoverDetailFields): void {
+  function showFor(
+    cardId: string,
+    anchorEl: HTMLElement | null,
+    fields: VaultHoverDetailFields
+  ): void {
     if (options.isDisabled()) {
       return
     }
@@ -81,6 +89,7 @@ export function useVaultItemHoverDetail(options: {
       viewport: readViewportRect(),
       anchor: anchorEl.getBoundingClientRect()
     })
+    hoverActiveCardId.value = cardId
     hoverFields.value = fields
     hoverPlacement.value = placement
     hoverVisible.value = true
@@ -104,7 +113,7 @@ export function useVaultItemHoverDetail(options: {
       return
     }
     controller.enter(cardId, () => {
-      showFor(anchorEl, fields)
+      showFor(cardId, anchorEl, fields)
     })
   }
 
@@ -152,6 +161,7 @@ export function useVaultItemHoverDetail(options: {
 
   return {
     hoverVisible,
+    hoverActiveCardId,
     hoverFields,
     hoverPlacement,
     onCardPointerEnter,

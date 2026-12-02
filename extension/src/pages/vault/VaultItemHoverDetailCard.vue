@@ -305,7 +305,7 @@ const showRegionShot = computed(
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   color: var(--on-surface);
   background: var(--surface);
@@ -317,7 +317,7 @@ const showRegionShot = computed(
 
   /* 外层 visible，避免箭头被 overflow 裁切；滚动交给 __body */
   overflow: visible;
-  box-shadow: var(--elevation-2, 0 8px 24px color-mix(in srgb, var(--on-surface) 16%, transparent));
+  box-shadow: var(--shadow-ink-md);
 }
 
 .vault-hover-detail__body {
@@ -365,7 +365,7 @@ const showRegionShot = computed(
   box-sizing: border-box;
   width: 10px;
   height: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   transform: translateX(-50%) rotate(45deg);
 }
