@@ -56,6 +56,7 @@ downstream:
 | `AppVaultItemCard`   | `…/AppVaultItemCard.vue`                                           |
 | `AppTextarea`        | `…/AppTextarea.vue`                                                |
 | `AppLinearProgress`  | `…/AppLinearProgress.vue`                                          |
+| `AppSkeleton`        | `…/AppSkeleton.vue`                                                |
 | `AppPageHeader`      | `…/AppPageHeader.vue`                                              |
 | `AppHoverTip`        | `…/AppHoverTip.vue`                                                |
 | `AppMenuButton`      | `…/AppMenuButton.vue`                                              |

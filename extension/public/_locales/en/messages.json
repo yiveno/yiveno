@@ -2074,21 +2074,8 @@
   "vault_loading": {
     "message": "Loading…"
   },
-  "vault_load_more": {
-    "message": "Load more"
-  },
-  "vault_list_visible_cap_note": {
-    "message": "Showing the first $1 of $2.",
-    "placeholders": {
-      "visible": {
-        "content": "$1",
-        "example": "200"
-      },
-      "total": {
-        "content": "$2",
-        "example": "320"
-      }
-    }
+  "vault_list_end": {
+    "message": "That's everything."
   },
   "vault_retry": {
     "message": "Retry"

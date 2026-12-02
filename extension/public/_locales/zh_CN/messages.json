@@ -2071,21 +2071,8 @@
   "vault_loading": {
     "message": "加载中…"
   },
-  "vault_load_more": {
-    "message": "加载更多"
-  },
-  "vault_list_visible_cap_note": {
-    "message": "仅显示前 $1 条，共 $2 条。",
-    "placeholders": {
-      "visible": {
-        "content": "$1",
-        "example": "200"
-      },
-      "total": {
-        "content": "$2",
-        "example": "320"
-      }
-    }
+  "vault_list_end": {
+    "message": "已经到底了"
   },
   "vault_retry": {
     "message": "重试"

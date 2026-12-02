@@ -6,10 +6,12 @@
 import { computed } from 'vue'
 
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
+import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
 import { t } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import BookmarkVaultTree from '@/pages/vault/BookmarkVaultTree.vue'
 import ExcerptVaultList from '@/pages/vault/ExcerptVaultList.vue'
@@ -37,7 +39,6 @@ const props = defineProps<{
   bookmarkNodeById: ReadonlyMap<string, BookmarkVaultIndexNode> | null
   bookmarkSyncReady: boolean
   retryingBookmarkImport: boolean
-  capNoteLabel: string
   loadingMoreExcerpts: boolean
 }>()
 
@@ -65,6 +66,9 @@ const emit = defineEmits<{
   visibleRowCountChange: [count: number]
 }>()
 
+/** 首屏加载骨架卡片条数（约一屏）。 */
+const VAULT_LOADING_SKELETON_COUNT = 6
+
 const keepTreeMounted = computed(() =>
   shouldKeepBookmarkTreeMounted(props.treeKeepaliveIndex, props.treeBrowseSessionEntered)
 )
@@ -81,6 +85,8 @@ const showListRefreshing = computed(() => {
   const result = props.result
   return (result.kind === 'flat' || result.kind === 'tree') && result.listRefreshing
 })
+
+const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, (_, i) => i)
 </script>
 
 <template>
@@ -88,9 +94,25 @@ const showListRefreshing = computed(() => {
     {{ t('vault_loading') }}
   </p>
 
-  <p v-if="result.kind === 'loading'" class="vault-status" role="status">
-    {{ t('vault_loading') }}
-  </p>
+  <template v-if="result.kind === 'loading'">
+    <p class="vault-status" role="status">
+      {{ t('vault_loading') }}
+    </p>
+    <ul class="vault-skeleton-list" aria-hidden="true">
+      <li
+        v-for="index in skeletonRowIndexes"
+        :key="index"
+        class="vault-skeleton-card"
+        :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+      >
+        <div class="vault-skeleton-card__main">
+          <AppSkeleton width="20px" height="20px" radius="var(--radius-sm)" />
+          <AppSkeleton width="62%" height="14px" />
+        </div>
+        <AppSkeleton width="28%" height="12px" />
+      </li>
+    </ul>
+  </template>
 
   <div v-else-if="result.kind === 'error'" class="vault-error-block" role="alert">
     <p class="vault-error">{{ result.message }}</p>
@@ -138,9 +160,6 @@ const showListRefreshing = computed(() => {
   </template>
 
   <template v-else-if="result.kind === 'flat'">
-    <p v-if="result.showCapNote" class="vault-list-cap-note" role="status">
-      {{ capNoteLabel }}
-    </p>
     <div v-if="result.showSearchNoResults" class="vault-empty" role="status">
       <p class="vault-empty-title">{{ t('vault_search_no_results_title') }}</p>
       <p class="vault-empty-copy">{{ t('vault_search_no_results_body') }}</p>
@@ -158,20 +177,14 @@ const showListRefreshing = computed(() => {
         :deleting-id="deletingId"
         :auto-extract-index="autoExtractIndex"
         :bookmark-node-by-id="bookmarkNodeById"
+        :has-more="result.hasMore"
+        :loading-more="loadingMoreExcerpts"
+        :show-end-note="result.showEndNote"
         @activate="(event, row) => emit('activate', event, row)"
         @edit-note="payload => emit('editNote', payload)"
         @delete-excerpt="id => emit('deleteExcerpt', id)"
+        @load-more="emit('loadMore')"
       />
-    </div>
-    <div v-if="result.showCapNote" class="vault-load-more">
-      <AppButton
-        type="button"
-        variant="tonal"
-        :disabled="loadingMoreExcerpts"
-        @click="emit('loadMore')"
-      >
-        {{ loadingMoreExcerpts ? t('vault_loading') : t('vault_load_more') }}
-      </AppButton>
     </div>
   </template>
 
@@ -241,12 +254,32 @@ const showListRefreshing = computed(() => {
   min-height: 0;
 }
 
-.vault-list-cap-note {
-  flex-shrink: 0;
-  margin: 0 0 var(--space-sm);
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+.vault-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vault-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.vault-skeleton-card__main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 40px;
 }
 
 .vault-status,
@@ -291,13 +324,6 @@ const showListRefreshing = computed(() => {
   gap: var(--space-xs);
   margin-bottom: var(--space-sm);
   justify-items: start;
-}
-
-.vault-load-more {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: center;
-  margin-top: var(--space-sm);
 }
 
 .vault-import-detail {

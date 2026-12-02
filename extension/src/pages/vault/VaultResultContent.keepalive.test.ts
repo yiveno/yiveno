@@ -106,7 +106,6 @@ describe('VaultResultContent 树保活', () => {
             bookmarkNodeById: null,
             bookmarkSyncReady: true,
             retryingBookmarkImport: false,
-            capNoteLabel: '',
             loadingMoreExcerpts: false
           })
       }

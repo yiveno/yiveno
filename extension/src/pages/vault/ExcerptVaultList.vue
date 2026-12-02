@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
@@ -17,6 +17,10 @@ import {
   type AutoExtractIndexEntry
 } from '@/pages/vault/vault-auto-extract-index'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
+import {
+  isVaultLoadSentinelInRange,
+  VAULT_FLAT_LIST_LOAD_ROOT_MARGIN_PX
+} from '@/pages/vault/vault-flat-list-infinite'
 import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue'
 import {
   buildVaultHoverDetailFields,
@@ -29,18 +33,31 @@ import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual
 
 defineOptions({ name: 'ExcerptVaultList' })
 
-const props = defineProps<{
-  rows: readonly ExcerptVaultListRow[]
-  detailExportMode: boolean
-  selectedDetailExportIds: Set<string>
-  /** 多选变更时递增，配合 v-memo 避免无关行重绘。 */
-  detailExportSelectionRevision: number
-  deletingId: string | null
-  /** 本 owner auto_extract URL 索引（徽标）。 */
-  autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
-  /** 书签索引节点表（文件夹路径现算；可空）。 */
-  bookmarkNodeById?: ReadonlyMap<string, BookmarkVaultIndexNode> | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    rows: readonly ExcerptVaultListRow[]
+    detailExportMode: boolean
+    selectedDetailExportIds: Set<string>
+    /** 多选变更时递增，配合 v-memo 避免无关行重绘。 */
+    detailExportSelectionRevision: number
+    deletingId: string | null
+    /** 本 owner auto_extract URL 索引（徽标）。 */
+    autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
+    /** 书签索引节点表（文件夹路径现算；可空）。 */
+    bookmarkNodeById?: ReadonlyMap<string, BookmarkVaultIndexNode> | null
+    /** 尚有未加载条目 → 启用底部哨兵预取。 */
+    hasMore?: boolean
+    /** loadMore 进行中（忙碌守卫由父级维护）。 */
+    loadingMore?: boolean
+    /** 已加载全部 → 显示到底文案。 */
+    showEndNote?: boolean
+  }>(),
+  {
+    hasMore: false,
+    loadingMore: false,
+    showEndNote: false
+  }
+)
 
 const emit = defineEmits<{
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
@@ -52,6 +69,7 @@ const emit = defineEmits<{
     }
   ]
   deleteExcerpt: [memoryItemId: string]
+  loadMore: []
 }>()
 
 /** 仅摘录行可删；书签管理归 Chrome。 */
@@ -118,6 +136,83 @@ watch(
 )
 
 let resizeObserver: ResizeObserver | null = null
+/** 底部预取哨兵（无缝 loadMore）。 */
+const loadSentinelRef = shallowRef<HTMLElement | null>(null)
+let loadMoreObserver: IntersectionObserver | null = null
+
+/** 有余量且非忙碌时向上抛 loadMore。 */
+function tryEmitLoadMore(): void {
+  if (!props.hasMore || props.loadingMore) {
+    return
+  }
+  emit('loadMore')
+}
+
+function disconnectLoadMoreObserver(): void {
+  loadMoreObserver?.disconnect()
+  loadMoreObserver = null
+}
+
+/** 绑定 IO：root = 列表滚动容器；rootMargin ≈ 600px。 */
+function bindLoadMoreObserver(): void {
+  disconnectLoadMoreObserver()
+  const root = scrollContainerRef.value
+  const sentinel = loadSentinelRef.value
+  if (!props.hasMore || !root || !sentinel) {
+    return
+  }
+  loadMoreObserver = new IntersectionObserver(
+    entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        tryEmitLoadMore()
+      }
+    },
+    {
+      root,
+      rootMargin: `${VAULT_FLAT_LIST_LOAD_ROOT_MARGIN_PX}px`,
+      threshold: 0
+    }
+  )
+  loadMoreObserver.observe(sentinel)
+}
+
+/**
+ * 一轮 loadMore 结束后：若哨兵仍在外扩可视区内，再触发一次
+ *（IO 对持续相交不会重复回调）。
+ */
+function maybeLoadMoreAfterBusy(): void {
+  void nextTick(() => {
+    const root = scrollContainerRef.value
+    const sentinel = loadSentinelRef.value
+    if (!root || !sentinel || !props.hasMore || props.loadingMore) {
+      return
+    }
+    if (
+      isVaultLoadSentinelInRange(sentinel.getBoundingClientRect(), root.getBoundingClientRect())
+    ) {
+      tryEmitLoadMore()
+    }
+  })
+}
+
+watch(
+  [() => props.hasMore, loadSentinelRef, scrollContainerRef],
+  () => {
+    void nextTick(() => {
+      bindLoadMoreObserver()
+    })
+  },
+  { flush: 'post' }
+)
+
+watch(
+  () => props.loadingMore,
+  (busy, wasBusy) => {
+    if (wasBusy === true && busy === false) {
+      maybeLoadMoreAfterBusy()
+    }
+  }
+)
 
 onMounted(() => {
   const container = scrollContainerRef.value
@@ -133,11 +228,15 @@ onMounted(() => {
     }
   })
   resizeObserver.observe(container)
+  void nextTick(() => {
+    bindLoadMoreObserver()
+  })
 })
 
 onUnmounted(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
+  disconnectLoadMoreObserver()
 })
 
 function excerptRowStyle(): { height: string } {
@@ -342,6 +441,19 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
         </div>
       </div>
     </div>
+    <!-- 无缝预取哨兵：须在滚动容器内，root=本列表 -->
+    <div
+      v-if="hasMore"
+      ref="loadSentinelRef"
+      class="excerpt-vault-load-sentinel"
+      aria-hidden="true"
+    />
+    <p v-if="loadingMore" class="excerpt-vault-load-status" role="status">
+      {{ t('vault_loading') }}
+    </p>
+    <p v-else-if="showEndNote" class="excerpt-vault-load-status" role="status">
+      {{ t('vault_list_end') }}
+    </p>
     <VaultItemHoverDetailCard
       :visible="hoverVisible"
       :fields="hoverFields"
@@ -400,5 +512,22 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
 
   /* 统一卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 91+8 */
   contain-intrinsic-size: auto 99px;
+}
+
+.excerpt-vault-load-sentinel {
+  flex-shrink: 0;
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}
+
+.excerpt-vault-load-status {
+  flex-shrink: 0;
+  margin: var(--space-sm) 0 0;
+  padding-bottom: var(--space-sm);
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  text-align: center;
+  color: var(--on-surface-muted);
 }
 </style>

@@ -330,7 +330,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 6.2 Chrome 扩展（Operate）
 
-- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` 等）
+- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` 等）
 - 密度高于官网；图标优先（Lucide 内联）+ `title`/`aria-label`
 - 术语：Filter / Recall，禁止 Search
 - Closest / 邻域列表的视觉层级必须可读
@@ -435,7 +435,9 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue`。
+**平铺无缝加载（Normative · 2026-12-03）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部状态：加载中用 `vault_loading`；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。首屏 `loading` 用 `AppSkeleton` 拼卡片骨架列（同 91px 行高与 `--space-xs` 间距）；**静默刷新（`listRefreshing`）不闪骨架**，仅保留 status 文案。
+
+**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue`。
 
 #### 6.2.6 Recall 邻域结果卡壳（类型区分）
 
@@ -466,6 +468,18 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | 何时有芯片 | 产品 §7.0 交互 1a：互异组 ≥2 且芯片有切割力；设计层不另造触发                                                            |
 
 **实现：** `RecallConversation.vue`（`.assistant-turn-quick-feedback`）。
+
+#### 6.2.8 骨架占位（`AppSkeleton`）
+
+**何时用：** 扩展页首屏或区块整页加载、需要保留布局轮廓时（如 Vault 内容区 loading）。
+
+**何时不用：** 静默刷新 / 局部 busy（用 status 文案或既有 progress）；按钮 busy（`AppButton` busy）；不确定进度条（`AppLinearProgress`）。
+
+**原语：** 单块占位——`width` / `height` / `radius` 可配（默认宽 `100%`、高 `1rem`、圆角 `--radius-sm`）。微光扫过；`prefers-reduced-motion: reduce` 时取消动画，保留静态底。`aria-hidden`（可访问名由外层 `role="status"` 文案承担）。
+
+**组合：** 业务页用多块 `AppSkeleton` 拼出卡片/列表轮廓；Vault 骨架卡 = 图标方块 + 标题条 + 域名条，行高对齐 `BOOKMARK_VAULT_ROW_HEIGHT`。
+
+**实现：** `extension/src/infrastructure/ui/AppSkeleton.vue`。
 
 ### 6.3 Logo 与图标物料
 
@@ -568,6 +582,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                      |
 | ------ | ---------- | ----------------------------------------------------------------------------------------- |
+| v1.16  | 2026-12-03 | §6.2.8 `AppSkeleton`；§6.2.5 Vault 平铺无缝加载 + loading 骨架（刷新不闪）                |
 | v1.15  | 2026-11-21 | §4.5 扩展 UI 字号阶梯语义档冻结；§3.3 增补 `--text-*` / `--font-weight-*` / `--leading-*` |
 | v1.14  | 2026-11-02 | §6.2.6 Top Pick：细描边+浅底 wash，禁左侧加粗轨                                           |
 | v1.13  | 2026-11-02 | §5.4 Side Panel 结果卡 opacity stagger / sibling 淡入（已接线）                           |

@@ -58,7 +58,10 @@ export type VaultResultView =
       kind: 'flat' // 平铺命中 / 浏览列表
       rows: readonly ExcerptVaultListRow[]
       total: number
-      showCapNote: boolean
+      /** 尚有未加载条目（触发无缝 loadMore）。 */
+      hasMore: boolean
+      /** 已加载全部且列表非空 → 到底状态文案。 */
+      showEndNote: boolean
       showSearchNoResults: boolean
       emptyTitle: string
       emptyBody: string
@@ -120,11 +123,13 @@ export function deriveVaultResultView(input: DeriveVaultResultViewInput): VaultR
     }
   }
 
+  const hasMore = shouldShowVaultListCapNote(input.listTotal, input.listRows.length)
   return {
     kind: 'flat',
     rows: input.listRows,
     total: input.listTotal,
-    showCapNote: shouldShowVaultListCapNote(input.listTotal, input.listRows.length),
+    hasMore,
+    showEndNote: input.listRows.length > 0 && !hasMore,
     showSearchNoResults: input.hasActiveVaultQuery && input.listRows.length === 0,
     emptyTitle: input.emptyTitle,
     emptyBody: input.emptyBody,

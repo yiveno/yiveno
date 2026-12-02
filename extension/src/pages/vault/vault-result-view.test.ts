@@ -90,9 +90,23 @@ describe('deriveVaultResultView', () => {
     }
     expect(flat.rows).toBe(rows)
     expect(flat.total).toBe(5)
-    expect(flat.showCapNote).toBe(true)
+    expect(flat.hasMore).toBe(true)
+    expect(flat.showEndNote).toBe(false)
     expect(flat.showSearchNoResults).toBe(false)
     expect(flat.listRefreshing).toBe(true)
+
+    const allLoaded = deriveVaultResultView(
+      baseInput({
+        listRows: rows,
+        listTotal: 2,
+        hasActiveVaultQuery: false
+      })
+    )
+    expect(allLoaded.kind).toBe('flat')
+    if (allLoaded.kind === 'flat') {
+      expect(allLoaded.hasMore).toBe(false)
+      expect(allLoaded.showEndNote).toBe(true)
+    }
 
     const noHits = deriveVaultResultView(
       baseInput({

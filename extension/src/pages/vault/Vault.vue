@@ -250,10 +250,6 @@ const showingBookmarkTreeBrowse = computed(
   () => isVaultBookmarkTreeBrowse(activeFilter.value) && !hasActiveVaultQuery.value
 )
 
-const showExcerptListCapNote = computed(() =>
-  shouldShowVaultListCapNote(listTotal.value, listRows.value.length)
-)
-
 const showAssetTotal = computed(() => listTotal.value > 0 && loadState.value === 'ready')
 
 const assetTotalLabel = computed(() => {
@@ -354,13 +350,6 @@ function buildSearchVaultPayload(limit: number, offset: number) {
     offset
   }
 }
-
-const excerptListCapNoteLabel = computed(() => {
-  if (!showExcerptListCapNote.value) {
-    return ''
-  }
-  return t('vault_list_visible_cap_note', [String(listRows.value.length), String(listTotal.value)])
-})
 
 const bookmarkImporting = computed(() =>
   isVaultBookmarkImporting(bookmarkImportState.value?.status)
@@ -1433,7 +1422,6 @@ onUnmounted(() => {
             :bookmark-node-by-id="bookmarkNodeById"
             :bookmark-sync-ready="bookmarkSyncReady"
             :retrying-bookmark-import="retryingBookmarkImport"
-            :cap-note-label="excerptListCapNoteLabel"
             :loading-more-excerpts="loadingMoreExcerpts"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
