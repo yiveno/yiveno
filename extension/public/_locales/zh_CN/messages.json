@@ -2000,10 +2000,10 @@
     "message": "无法更新设置"
   },
   "vault_title": {
-    "message": "记忆"
+    "message": "金库"
   },
   "vault_subtitle": {
-    "message": "浏览你存过的内容。需要时，按你记得的方式说出来就能找到。"
+    "message": "你存下的全部内容，都在这里。"
   },
   "vault_tabs_aria": {
     "message": "内容类型"

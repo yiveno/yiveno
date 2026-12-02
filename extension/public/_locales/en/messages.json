@@ -2003,10 +2003,10 @@
     "message": "Could not update settings"
   },
   "vault_title": {
-    "message": "Memory"
+    "message": "Vault"
   },
   "vault_subtitle": {
-    "message": "Browse what you've saved. When you need it back, just say how you remember it."
+    "message": "Everything you've saved, in one place."
   },
   "vault_tabs_aria": {
     "message": "Content type"

@@ -71,7 +71,6 @@ import {
   searchVaultItems,
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
-import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import { shouldClearExcerptListLoading } from '@/pages/vault/vault-excerpt-list-loading'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
@@ -1128,14 +1127,6 @@ function dismissDeleteConfirmAfterSuccess(): void {
   deleteConfirmError.value = ''
 }
 
-async function openDailyReview(): Promise<void> {
-  try {
-    await openExtensionReviewPage()
-  } catch {
-    showToastError(t('error_open_review'))
-  }
-}
-
 const deleteConfirmTitle = computed(() => t('vault_delete_excerpt_aria'))
 
 const deleteConfirmBody = computed(() => t('vault_delete_confirm'))
@@ -1323,11 +1314,6 @@ onUnmounted(() => {
         <h1 class="vault-title">{{ t('vault_title') }}</h1>
       </div>
       <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
-      <p class="vault-review-entry">
-        <AppButton type="button" variant="text" @click="openDailyReview">
-          {{ t('review_nav_open') }}
-        </AppButton>
-      </p>
     </header>
 
     <div class="vault-layout">
@@ -1517,7 +1503,7 @@ onUnmounted(() => {
   height: 100vh;
   min-height: 100vh;
   margin: 0 auto;
-  padding: var(--page-shell-padding-top) var(--page-shell-padding-x) 0;
+  padding: var(--space-sm) var(--page-shell-padding-x) var(--page-shell-padding-bottom-compact);
   color: var(--on-surface);
   overflow: hidden;
 }
@@ -1585,28 +1571,24 @@ onUnmounted(() => {
   color: var(--on-surface-muted);
 }
 
-.vault-review-entry {
-  margin: var(--space-xs) 0 0;
-}
-
 .vault-layout {
   display: grid;
   flex: 1;
   align-items: stretch;
+  gap: var(--space-lg);
   grid-template-columns: 160px minmax(0, 1fr);
   min-height: 0;
-  border-top: 1px solid var(--border);
 }
 
+/* 侧栏轨道随内容收缩，勿被右栏高度拉成整列空壳（对齐 Settings） */
 .vault-tabs {
-  align-self: stretch;
+  align-self: start;
   align-content: start;
   grid-auto-flow: row;
   width: 100%;
   min-height: 0;
   padding: var(--space-sm);
   border: none;
-  border-right: 1px solid var(--border);
   border-radius: 0;
   background: var(--surface);
   overflow-y: auto;
@@ -1820,12 +1802,11 @@ onUnmounted(() => {
 
   .vault-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .vault-tabs {
     min-height: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
   }
 }
 </style>
