@@ -3,6 +3,7 @@
  * 工作台目标 1：把测试数据组成控住——参数明确、可保存、可对照。
  */
 
+import type { ResolvedProbeGenParams } from '../corpus/diversity'
 import type { ProbeSeedPayload } from '../presets/seed-payload'
 import type { RecallProbePersonaId } from '../corpus/types'
 
@@ -75,4 +76,6 @@ export type ProbeRecipeFormState = {
   enrichCurated: boolean
   /** diversity / noise / cluster 过程随机种子 */
   fillerSeed: number
+  /** diversity 过程参数（完整缺省已合并） */
+  genParams: ResolvedProbeGenParams
 }

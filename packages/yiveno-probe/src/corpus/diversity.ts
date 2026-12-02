@@ -10,10 +10,66 @@ import { DEFAULT_PROBE_FILLER_SEED, rngForFillerItem, type SeededRng } from './p
 import type { RecallProbePersonaId } from './types'
 import type { RecallProbeBookmarkSeed, RecallProbeExcerptSeed } from './types'
 
+/**
+ * diversity 过程参数（均可选覆盖；未传字段用 DEFAULT_PROBE_GEN_PARAMS）。
+ * `| undefined` 显式写出以兼容 exactOptionalPropertyTypes + Zod infer。
+ */
+export type ProbeGenParams = {
+  /** 书签弱标题率；缺省 0.07 */
+  weakTitleRateBookmark?: number | undefined
+  /** 摘录弱页名率；缺省 0.1 */
+  weakTitleRateExcerpt?: number | undefined
+  /** 书签附注率（弱标题强制附注之外）；缺省 0.16 */
+  noteRateBookmark?: number | undefined
+  /** 摘录附注率（弱页强制附注之外）；缺省 0.18 */
+  noteRateExcerpt?: number | undefined
+  /** 摘录拼接段数：1=opener；2=opener+middle；3=三段；缺省 3 */
+  excerptSegments?: 1 | 2 | 3 | undefined
+  /** Zipf 指数：权重 1/(rank+1)^exponent；缺省 1；0=均匀 */
+  subjectConcentration?: number | undefined
+}
+
+/** 已合并缺省后的完整过程参数（seedContext / 对照用）。 */
+export type ResolvedProbeGenParams = {
+  weakTitleRateBookmark: number
+  weakTitleRateExcerpt: number
+  noteRateBookmark: number
+  noteRateExcerpt: number
+  excerptSegments: 1 | 2 | 3
+  subjectConcentration: number
+}
+
+/** diversity 过程参数缺省（与历史写死常量一致；同 seed 输出回归锚）。 */
+export const DEFAULT_PROBE_GEN_PARAMS: ResolvedProbeGenParams = {
+  weakTitleRateBookmark: 0.07,
+  weakTitleRateExcerpt: 0.1,
+  noteRateBookmark: 0.16,
+  noteRateExcerpt: 0.18,
+  excerptSegments: 3,
+  subjectConcentration: 1
+}
+
+/** 合并缺省；缺省时返回 DEFAULT_PROBE_GEN_PARAMS 完整值。 */
+export function resolveProbeGenParams(partial?: ProbeGenParams | null): ResolvedProbeGenParams {
+  return {
+    weakTitleRateBookmark:
+      partial?.weakTitleRateBookmark ?? DEFAULT_PROBE_GEN_PARAMS.weakTitleRateBookmark,
+    weakTitleRateExcerpt:
+      partial?.weakTitleRateExcerpt ?? DEFAULT_PROBE_GEN_PARAMS.weakTitleRateExcerpt,
+    noteRateBookmark: partial?.noteRateBookmark ?? DEFAULT_PROBE_GEN_PARAMS.noteRateBookmark,
+    noteRateExcerpt: partial?.noteRateExcerpt ?? DEFAULT_PROBE_GEN_PARAMS.noteRateExcerpt,
+    excerptSegments: partial?.excerptSegments ?? DEFAULT_PROBE_GEN_PARAMS.excerptSegments,
+    subjectConcentration:
+      partial?.subjectConcentration ?? DEFAULT_PROBE_GEN_PARAMS.subjectConcentration
+  }
+}
+
 export type ProbeDiversityBuildOptions = {
   keyPrefix?: string
   /** 过程随机种子；缺省用 DEFAULT_PROBE_FILLER_SEED */
   seed?: number
+  /** 过程参数；缺省用 DEFAULT_PROBE_GEN_PARAMS */
+  genParams?: ProbeGenParams
 }
 
 export type DiversityHostPack = {
@@ -535,23 +591,42 @@ function resolveOptions(
   keyPrefixOrOptions: string | ProbeDiversityBuildOptions | undefined,
   maybeOptions: ProbeDiversityBuildOptions | undefined,
   defaultPrefix: string
-): { keyPrefix: string; seed: number } {
+): { keyPrefix: string; seed: number; genParams: ResolvedProbeGenParams } {
   if (typeof keyPrefixOrOptions === 'string') {
     return {
       keyPrefix: keyPrefixOrOptions,
-      seed: maybeOptions?.seed ?? DEFAULT_PROBE_FILLER_SEED
+      seed: maybeOptions?.seed ?? DEFAULT_PROBE_FILLER_SEED,
+      genParams: resolveProbeGenParams(maybeOptions?.genParams)
     }
   }
   if (keyPrefixOrOptions && typeof keyPrefixOrOptions === 'object') {
     return {
       keyPrefix: keyPrefixOrOptions.keyPrefix ?? defaultPrefix,
-      seed: keyPrefixOrOptions.seed ?? DEFAULT_PROBE_FILLER_SEED
+      seed: keyPrefixOrOptions.seed ?? DEFAULT_PROBE_FILLER_SEED,
+      genParams: resolveProbeGenParams(keyPrefixOrOptions.genParams)
     }
   }
   return {
     keyPrefix: defaultPrefix,
-    seed: maybeOptions?.seed ?? DEFAULT_PROBE_FILLER_SEED
+    seed: maybeOptions?.seed ?? DEFAULT_PROBE_FILLER_SEED,
+    genParams: resolveProbeGenParams(maybeOptions?.genParams)
   }
+}
+
+/** 按段数拼接；rng 仍先 pick opener/middle/closer 三次，避免段数改变流漂移。 */
+function joinExcerptSegments(
+  opener: string,
+  middle: string,
+  closer: string,
+  segments: 1 | 2 | 3
+): string {
+  if (segments === 1) {
+    return opener
+  }
+  if (segments === 2) {
+    return `${opener} ${middle}`
+  }
+  return `${opener} ${middle} ${closer}`
 }
 
 function pathSlug(rng: SeededRng, index: number): string {
@@ -568,7 +643,11 @@ export function buildDiversityBookmarkSeeds(
   keyPrefixOrOptions?: string | ProbeDiversityBuildOptions,
   maybeOptions?: ProbeDiversityBuildOptions
 ): RecallProbeBookmarkSeed[] {
-  const { keyPrefix, seed } = resolveOptions(keyPrefixOrOptions, maybeOptions, `div-bm-${persona}`)
+  const { keyPrefix, seed, genParams } = resolveOptions(
+    keyPrefixOrOptions,
+    maybeOptions,
+    `div-bm-${persona}`
+  )
   const pack = DIVERSITY_PACKS[persona]
   const daysPlan = planDaysAgoSequence(seed, 'days-bm', persona, count)
   const out: RecallProbeBookmarkSeed[] = []
@@ -576,10 +655,10 @@ export function buildDiversityBookmarkSeeds(
     const rng = rngForFillerItem(seed, 'div-bm', i, persona)
     const host = rng.pick(pack.hosts)
     const prefix = rng.pick(pack.titlePrefixes)
-    const subject = pickZipfWeighted(rng, pack.subjects)
+    const subject = pickZipfWeighted(rng, pack.subjects, genParams.subjectConcentration)
     const daysAgo = daysPlan[i]!
-    const weak = rng.next() < 0.07
-    const withNote = weak || rng.next() < 0.16
+    const weak = rng.next() < genParams.weakTitleRateBookmark
+    const withNote = weak || rng.next() < genParams.noteRateBookmark
     let note: string | undefined
     let noteHint: string | undefined
     if (withNote) {
@@ -623,7 +702,11 @@ export function buildDiversityExcerptSeeds(
   keyPrefixOrOptions?: string | ProbeDiversityBuildOptions,
   maybeOptions?: ProbeDiversityBuildOptions
 ): RecallProbeExcerptSeed[] {
-  const { keyPrefix, seed } = resolveOptions(keyPrefixOrOptions, maybeOptions, `div-ex-${persona}`)
+  const { keyPrefix, seed, genParams } = resolveOptions(
+    keyPrefixOrOptions,
+    maybeOptions,
+    `div-ex-${persona}`
+  )
   const pack = DIVERSITY_PACKS[persona]
   const daysPlan = planDaysAgoSequence(seed, 'days-ex', persona, count)
   const out: RecallProbeExcerptSeed[] = []
@@ -633,10 +716,10 @@ export function buildDiversityExcerptSeeds(
     const opener = rng.pick(pack.excerptSnippets)
     const middle = rng.pick(pack.excerptMiddles)
     const closer = rng.pick(pack.excerptClosers)
-    const selectedText = `${opener} ${middle} ${closer}`
+    const selectedText = joinExcerptSegments(opener, middle, closer, genParams.excerptSegments)
     const daysAgo = daysPlan[i]!
-    const weakPage = rng.next() < 0.1
-    const withNote = weakPage || rng.next() < 0.18
+    const weakPage = rng.next() < genParams.weakTitleRateExcerpt
+    const withNote = weakPage || rng.next() < genParams.noteRateExcerpt
     let note: string | undefined
     let noteHint: string | undefined
     if (withNote) {
@@ -651,7 +734,7 @@ export function buildDiversityExcerptSeeds(
       pageTitle = rng.pick(WEAK_TITLES)
     } else {
       const prefix = rng.pick(pack.titlePrefixes)
-      subject = pickZipfWeighted(rng, pack.subjects)
+      subject = pickZipfWeighted(rng, pack.subjects, genParams.subjectConcentration)
       pageTitle = `${prefix} ${subject}`
     }
     const clues = generateDiversityClues({

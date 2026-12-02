@@ -27,7 +27,14 @@ export { STUDENT_PROBE_CORPUS } from './student'
 export {
   buildDiversityBookmarkSeeds,
   buildDiversityExcerptSeeds,
-  DIVERSITY_PACKS
+  DEFAULT_PROBE_GEN_PARAMS,
+  DIVERSITY_PACKS,
+  resolveProbeGenParams
+} from './diversity'
+export type {
+  ProbeDiversityBuildOptions,
+  ProbeGenParams,
+  ResolvedProbeGenParams
 } from './diversity'
 export { buildNoiseBookmarkSeeds, buildNoiseExcerptSeeds } from './noise'
 export {

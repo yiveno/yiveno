@@ -86,7 +86,15 @@ describe('probe data recipe', () => {
         clusterExcerptCount: 0,
         chromeBookmarkSync: 'curated_only',
         enrichCurated: false,
-        fillerSeed: 20260906
+        fillerSeed: 20260906,
+        genParams: {
+          weakTitleRateBookmark: 0.07,
+          weakTitleRateExcerpt: 0.1,
+          noteRateBookmark: 0.16,
+          noteRateExcerpt: 0.18,
+          excerptSegments: 3,
+          subjectConcentration: 1
+        }
       }
     })
     expect(draft.source).toBe('custom')

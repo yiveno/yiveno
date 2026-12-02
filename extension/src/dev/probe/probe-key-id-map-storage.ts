@@ -15,6 +15,15 @@ import { logger } from '@/infrastructure/logging/logger'
 
 export const PROBE_KEY_ID_MAP_STORAGE_KEY = 'yiveno.dev.probeKeyIdMap.v1'
 
+const resolvedProbeGenParamsSchema = z.object({
+  weakTitleRateBookmark: z.number().min(0).max(1), // 书签弱标题率
+  weakTitleRateExcerpt: z.number().min(0).max(1), // 摘录弱页名率
+  noteRateBookmark: z.number().min(0).max(1), // 书签附注率
+  noteRateExcerpt: z.number().min(0).max(1), // 摘录附注率
+  excerptSegments: z.union([z.literal(1), z.literal(2), z.literal(3)]), // 摘录段数
+  subjectConcentration: z.number().min(0) // Zipf 指数
+})
+
 const seedContextSchema = z.object({
   recipeId: z.string().optional(),
   personas: z.array(RecallProbePersonaSchema).min(1).max(5),
@@ -26,7 +35,9 @@ const seedContextSchema = z.object({
   /** 每画像混淆组书签组数；optional 兼容 M1 映射 */
   clusterBookmarkCount: z.number().int().min(0).optional(),
   /** 每画像混淆组摘录组数 */
-  clusterExcerptCount: z.number().int().min(0).optional()
+  clusterExcerptCount: z.number().int().min(0).optional(),
+  /** 生效的 diversity 过程参数（完整值）；旧映射可缺 */
+  genParams: resolvedProbeGenParamsSchema.optional()
 })
 
 const probeKeyIdMapSchema = z.object({

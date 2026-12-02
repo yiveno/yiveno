@@ -15,6 +15,7 @@ import {
   buildNoiseExcerptSeeds,
   DEFAULT_PROBE_FILLER_SEED,
   resolveProbeCorpora,
+  resolveProbeGenParams,
   splitCountAcrossPersonas,
   type RecallProbeBookmarkSeed,
   type RecallProbeExcerptSeed,
@@ -373,6 +374,7 @@ export async function seedRecallProbeCorpus(payload: SeedRecallProbePayload): Pr
   }
 
   const fillerSeed = payload.fillerSeed ?? DEFAULT_PROBE_FILLER_SEED
+  const genParams = resolveProbeGenParams(payload.genParams)
   const startedAt = flowStart('DevProbe', '种入召回探针语料', {
     personas: payload.personas,
     replace: payload.replace,
@@ -383,7 +385,8 @@ export async function seedRecallProbeCorpus(payload: SeedRecallProbePayload): Pr
     noiseExcerptCount: payload.noiseExcerptCount,
     clusterBookmarkCount: payload.clusterBookmarkCount,
     clusterExcerptCount: payload.clusterExcerptCount,
-    fillerSeed
+    fillerSeed,
+    genParams
   })
 
   try {
@@ -445,10 +448,16 @@ export async function seedRecallProbeCorpus(payload: SeedRecallProbePayload): Pr
     for (let i = 0; i < personaIds.length; i += 1) {
       const persona = personaIds[i]!
       diversityBookmarks.push(
-        ...buildDiversityBookmarkSeeds(persona, bmSplits[i] ?? 0, { seed: fillerSeed })
+        ...buildDiversityBookmarkSeeds(persona, bmSplits[i] ?? 0, {
+          seed: fillerSeed,
+          genParams
+        })
       )
       diversityExcerpts.push(
-        ...buildDiversityExcerptSeeds(persona, exSplits[i] ?? 0, { seed: fillerSeed })
+        ...buildDiversityExcerptSeeds(persona, exSplits[i] ?? 0, {
+          seed: fillerSeed,
+          genParams
+        })
       )
     }
 
@@ -520,7 +529,8 @@ export async function seedRecallProbeCorpus(payload: SeedRecallProbePayload): Pr
       noiseBookmarkCount: noiseBookmarks.length,
       noiseExcerptCount: noiseExcerpts.length,
       clusterBookmarkCount,
-      clusterExcerptCount
+      clusterExcerptCount,
+      genParams
     }
     const mapStore = payload.replace
       ? await replaceProbeKeyIdMap({ entries, seedContext })

@@ -61,6 +61,20 @@ const seedRecallProbePayloadSchema = z.object({
    */
   fillerSeed: z.number().int().min(0).max(0xffff_ffff).optional(),
   /**
+   * diversity 过程参数（弱标题率 / 附注率 / 摘录段数 / 主题集中度）。
+   * 缺省由 seeder 使用 DEFAULT_PROBE_GEN_PARAMS；仅影响 diversity。
+   */
+  genParams: z
+    .object({
+      weakTitleRateBookmark: z.number().min(0).max(1).optional(), // 书签弱标题率
+      weakTitleRateExcerpt: z.number().min(0).max(1).optional(), // 摘录弱页名率
+      noteRateBookmark: z.number().min(0).max(1).optional(), // 书签附注率
+      noteRateExcerpt: z.number().min(0).max(1).optional(), // 摘录附注率
+      excerptSegments: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), // 摘录段数
+      subjectConcentration: z.number().min(0).optional() // Zipf 指数；0=均匀
+    })
+    .optional(),
+  /**
    * 可选配方 id（Probe Console 写入；写入 key→id 映射的 seedContext，供 runner 历史对账）。
    */
   recipeId: z.string().min(1).max(120).optional()

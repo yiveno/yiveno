@@ -2,6 +2,12 @@
  * 配方纯函数：解析 / 序列化 / 表单互转 / 种库结果对照。
  */
 
+import {
+  DEFAULT_PROBE_GEN_PARAMS,
+  resolveProbeGenParams,
+  type ProbeGenParams,
+  type ResolvedProbeGenParams
+} from '../corpus/diversity'
 import { DEFAULT_PROBE_FILLER_SEED } from '../corpus/prng'
 import { resolveProbeCorpora } from '../corpus/index'
 import type { RecallProbePersonaId } from '../corpus/types'
@@ -34,6 +40,56 @@ function asNonNegInt(value: unknown, fallback: number): number {
   return Math.max(0, Math.floor(value))
 }
 
+function asUnitRate(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback
+  }
+  return Math.min(1, Math.max(0, value))
+}
+
+function asNonNegNumber(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback
+  }
+  return Math.max(0, value)
+}
+
+function asExcerptSegments(value: unknown, fallback: 1 | 2 | 3): 1 | 2 | 3 {
+  if (value === 1 || value === 2 || value === 3) {
+    return value
+  }
+  return fallback
+}
+
+/** 旧 JSON 无 genParams 时按缺省补齐，不报错。 */
+function parseGenParams(raw: unknown): ResolvedProbeGenParams {
+  if (raw === null || typeof raw !== 'object') {
+    return { ...DEFAULT_PROBE_GEN_PARAMS }
+  }
+  const value = raw as Record<string, unknown>
+  const partial: ProbeGenParams = {
+    weakTitleRateBookmark: asUnitRate(
+      value.weakTitleRateBookmark,
+      DEFAULT_PROBE_GEN_PARAMS.weakTitleRateBookmark
+    ),
+    weakTitleRateExcerpt: asUnitRate(
+      value.weakTitleRateExcerpt,
+      DEFAULT_PROBE_GEN_PARAMS.weakTitleRateExcerpt
+    ),
+    noteRateBookmark: asUnitRate(value.noteRateBookmark, DEFAULT_PROBE_GEN_PARAMS.noteRateBookmark),
+    noteRateExcerpt: asUnitRate(value.noteRateExcerpt, DEFAULT_PROBE_GEN_PARAMS.noteRateExcerpt),
+    excerptSegments: asExcerptSegments(
+      value.excerptSegments,
+      DEFAULT_PROBE_GEN_PARAMS.excerptSegments
+    ),
+    subjectConcentration: asNonNegNumber(
+      value.subjectConcentration,
+      DEFAULT_PROBE_GEN_PARAMS.subjectConcentration
+    )
+  }
+  return resolveProbeGenParams(partial)
+}
+
 /** 从表单状态组装配方 seed。 */
 export function formStateToSeedPayload(form: ProbeRecipeFormState): ProbeSeedPayload {
   return {
@@ -47,7 +103,8 @@ export function formStateToSeedPayload(form: ProbeRecipeFormState): ProbeSeedPay
     clusterExcerptCount: form.clusterExcerptCount,
     chromeBookmarkSync: form.chromeBookmarkSync,
     enrichCurated: form.enrichCurated,
-    fillerSeed: form.fillerSeed
+    fillerSeed: form.fillerSeed,
+    genParams: { ...form.genParams }
   }
 }
 
@@ -66,7 +123,8 @@ export function recipeToFormState(recipe: ProbeDataRecipe): ProbeRecipeFormState
     clusterExcerptCount: asNonNegInt(seed.clusterExcerptCount, 0),
     chromeBookmarkSync: seed.chromeBookmarkSync === 'all' ? 'all' : 'curated_only',
     enrichCurated: seed.enrichCurated === true,
-    fillerSeed: asNonNegInt(seed.fillerSeed, DEFAULT_PROBE_FILLER_SEED)
+    fillerSeed: asNonNegInt(seed.fillerSeed, DEFAULT_PROBE_FILLER_SEED),
+    genParams: parseGenParams(seed.genParams)
   }
 }
 
@@ -233,7 +291,8 @@ export function parseProbeDataRecipe(raw: unknown): ProbeDataRecipe {
     clusterExcerptCount: asNonNegInt(seedRaw.clusterExcerptCount, 0),
     chromeBookmarkSync: seedRaw.chromeBookmarkSync === 'all' ? 'all' : 'curated_only',
     enrichCurated: seedRaw.enrichCurated === true,
-    fillerSeed: asNonNegInt(seedRaw.fillerSeed, DEFAULT_PROBE_FILLER_SEED)
+    fillerSeed: asNonNegInt(seedRaw.fillerSeed, DEFAULT_PROBE_FILLER_SEED),
+    genParams: parseGenParams(seedRaw.genParams)
   }
 
   const recipe: ProbeDataRecipe = {

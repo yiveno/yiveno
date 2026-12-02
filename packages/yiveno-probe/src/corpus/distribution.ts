@@ -27,20 +27,21 @@ export function sampleSkewedDaysAgo(rng: SeededRng): number {
 }
 
 /**
- * 按下标秩 Zipf 权重 `1 / (rank + 1)` 抽取（rank 从 0 起）。
+ * 按下标秩 Zipf 权重 `1 / (rank + 1)^exponent` 抽取（rank 从 0 起）。
  * 列表序即热度序：越靠前越热门。
+ * @param exponent 缺省 1（与历史 `1/(rank+1)` 逐字节一致）；0 = 均匀。
  */
-export function pickZipfWeighted<T>(rng: SeededRng, list: readonly T[]): T {
+export function pickZipfWeighted<T>(rng: SeededRng, list: readonly T[], exponent = 1): T {
   if (list.length === 0) {
     throw new Error('pickZipfWeighted: 空列表')
   }
   let weightSum = 0
   for (let i = 0; i < list.length; i += 1) {
-    weightSum += 1 / (i + 1)
+    weightSum += 1 / (i + 1) ** exponent
   }
   let cursor = rng.next() * weightSum
   for (let i = 0; i < list.length; i += 1) {
-    cursor -= 1 / (i + 1)
+    cursor -= 1 / (i + 1) ** exponent
     if (cursor <= 0) {
       return list[i]!
     }

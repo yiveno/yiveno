@@ -6,7 +6,12 @@
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { RECALL_PROBE_PERSONA_ORDER, type RecallProbePersonaId } from '../corpus/index'
+import {
+  DEFAULT_PROBE_GEN_PARAMS,
+  RECALL_PROBE_PERSONA_ORDER,
+  type RecallProbePersonaId,
+  type ResolvedProbeGenParams
+} from '../corpus/index'
 import { DEFAULT_PROBE_FILLER_SEED } from '../corpus/prng'
 import {
   BUILTIN_PROBE_DATA_RECIPES,
@@ -57,6 +62,38 @@ const clusterExcerptCount = ref(2)
 const chromeBookmarkSync = ref<'all' | 'curated_only'>('all')
 const enrichCurated = ref(false)
 const fillerSeed = ref(DEFAULT_PROBE_FILLER_SEED)
+/** diversity 过程参数（初值 = 缺省） */
+const weakTitleRateBookmark = ref(DEFAULT_PROBE_GEN_PARAMS.weakTitleRateBookmark)
+const weakTitleRateExcerpt = ref(DEFAULT_PROBE_GEN_PARAMS.weakTitleRateExcerpt)
+const noteRateBookmark = ref(DEFAULT_PROBE_GEN_PARAMS.noteRateBookmark)
+const noteRateExcerpt = ref(DEFAULT_PROBE_GEN_PARAMS.noteRateExcerpt)
+const excerptSegments = ref<1 | 2 | 3>(DEFAULT_PROBE_GEN_PARAMS.excerptSegments)
+const subjectConcentration = ref(DEFAULT_PROBE_GEN_PARAMS.subjectConcentration)
+
+function currentGenParams(): ResolvedProbeGenParams {
+  const segmentsRaw = Number(excerptSegments.value)
+  const segments: 1 | 2 | 3 =
+    segmentsRaw === 1 || segmentsRaw === 2 || segmentsRaw === 3
+      ? segmentsRaw
+      : DEFAULT_PROBE_GEN_PARAMS.excerptSegments
+  return {
+    weakTitleRateBookmark: weakTitleRateBookmark.value,
+    weakTitleRateExcerpt: weakTitleRateExcerpt.value,
+    noteRateBookmark: noteRateBookmark.value,
+    noteRateExcerpt: noteRateExcerpt.value,
+    excerptSegments: segments,
+    subjectConcentration: subjectConcentration.value
+  }
+}
+
+function applyGenParams(params: ResolvedProbeGenParams): void {
+  weakTitleRateBookmark.value = params.weakTitleRateBookmark
+  weakTitleRateExcerpt.value = params.weakTitleRateExcerpt
+  noteRateBookmark.value = params.noteRateBookmark
+  noteRateExcerpt.value = params.noteRateExcerpt
+  excerptSegments.value = params.excerptSegments
+  subjectConcentration.value = params.subjectConcentration
+}
 
 const recipeCatalog = ref<ProbeDataRecipe[]>([...BUILTIN_PROBE_DATA_RECIPES])
 const selectedRecipeId = ref('curated-clean')
@@ -164,7 +201,8 @@ function currentFormState() {
     clusterExcerptCount: clusterExcerptCount.value,
     chromeBookmarkSync: chromeBookmarkSync.value,
     enrichCurated: enrichCurated.value,
-    fillerSeed: fillerSeed.value
+    fillerSeed: fillerSeed.value,
+    genParams: currentGenParams()
   }
 }
 
@@ -180,6 +218,7 @@ function applyFormState(form: ReturnType<typeof currentFormState>): void {
   chromeBookmarkSync.value = form.chromeBookmarkSync
   enrichCurated.value = form.enrichCurated
   fillerSeed.value = form.fillerSeed
+  applyGenParams(form.genParams)
 }
 
 function setStatus(text: string): void {
@@ -229,6 +268,7 @@ async function runSelectedRecipe(): Promise<void> {
     ...recipe.seed,
     ...(personasOverride !== undefined ? { personas: personasOverride } : {}),
     fillerSeed: fillerSeed.value,
+    genParams: currentGenParams(),
     recipeId: recipe.id
   }
   await runSeedWithPayload(payload, {
@@ -391,7 +431,8 @@ async function runCustomSeed(): Promise<void> {
       clusterExcerptCount: clusterExcerptCount.value,
       chromeBookmarkSync: chromeBookmarkSync.value,
       enrichCurated: enrichCurated.value,
-      fillerSeed: fillerSeed.value
+      fillerSeed: fillerSeed.value,
+      genParams: currentGenParams()
     },
     {
       label: '按参数写入'
@@ -799,6 +840,75 @@ onUnmounted(() => {
           <button type="button" class="pc-btn ghost" :disabled="busy" @click="reshuffleFillerSeed">
             换随机种子
           </button>
+        </div>
+
+        <div class="pc-counts">
+          <label>
+            弱标题率·书签
+            <input
+              v-model.number="weakTitleRateBookmark"
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              title="书签弱标题概率；缺省 0.07"
+            />
+          </label>
+          <label>
+            弱标题率·摘录
+            <input
+              v-model.number="weakTitleRateExcerpt"
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              title="摘录弱页名概率；缺省 0.1"
+            />
+          </label>
+          <label>
+            附注率·书签
+            <input
+              v-model.number="noteRateBookmark"
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              title="书签附注概率（弱标题强制附注之外）；缺省 0.16"
+            />
+          </label>
+          <label>
+            附注率·摘录
+            <input
+              v-model.number="noteRateExcerpt"
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              title="摘录附注概率（弱页强制附注之外）；缺省 0.18"
+            />
+          </label>
+          <label>
+            摘录段数
+            <select
+              v-model.number="excerptSegments"
+              class="pc-input narrow"
+              title="1=opener；2=+middle；3=+closer"
+            >
+              <option :value="1">1</option>
+              <option :value="2">2</option>
+              <option :value="3">3</option>
+            </select>
+          </label>
+          <label>
+            主题集中度
+            <input
+              v-model.number="subjectConcentration"
+              type="number"
+              min="0"
+              step="0.1"
+              title="Zipf 指数；缺省 1；0=均匀"
+            />
+          </label>
         </div>
 
         <div class="pc-actions">
