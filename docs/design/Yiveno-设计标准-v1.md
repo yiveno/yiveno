@@ -437,7 +437,9 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **平铺无缝加载（Normative · 2026-12-03）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部状态：加载中用 `vault_loading`；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。首屏 `loading` 用 `AppSkeleton` 拼卡片骨架列（同 91px 行高与 `--space-xs` 间距）；**静默刷新（`listRefreshing`）不闪骨架**，仅保留 status 文案。
 
-**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue`。
+**资产面板查找入口（Normative · 2026-12-03）：** 工具栏右侧、导出左侧；**单容器形变**——收起=圆形描边按钮（边框同导出 `border-strong` + accent 图标）；展开=同容器向左加宽、圆角由 `--radius-full` → `--radius-sm`，查找图标留左，输入与清除钮淡入。宽/圆角/淡入约 **220ms** `--motion-easing-standard`；`prefers-reduced-motion` 直接切换。行为：空失焦收回、有字保持、Esc 清空收回、清除保焦；`aria-expanded` 反映状态。
+
+**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue` · `Vault.vue`（工具栏查找）。
 
 #### 6.2.6 Recall 邻域结果卡壳（类型区分）
 
@@ -582,6 +584,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                      |
 | ------ | ---------- | ----------------------------------------------------------------------------------------- |
+| v1.17  | 2026-12-03 | §6.2.5 资产面板查找入口单容器形变（圆→输入框）                                            |
 | v1.16  | 2026-12-03 | §6.2.8 `AppSkeleton`；§6.2.5 Vault 平铺无缝加载 + loading 骨架（刷新不闪）                |
 | v1.15  | 2026-11-21 | §4.5 扩展 UI 字号阶梯语义档冻结；§3.3 增补 `--text-*` / `--font-weight-*` / `--leading-*` |
 | v1.14  | 2026-11-02 | §6.2.6 Top Pick：细描边+浅底 wash，禁左侧加粗轨                                           |

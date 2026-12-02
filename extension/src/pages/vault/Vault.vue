@@ -1357,41 +1357,41 @@ onUnmounted(() => {
               class="vault-toolbar-search"
               :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
             >
-              <AppIconButton
-                v-show="!isSearchUiExpanded"
+              <button
                 type="button"
-                class="vault-toolbar-search-trigger"
+                class="vault-toolbar-search-icon-btn"
                 :title="t('vault_search_placeholder')"
                 :aria-label="t('vault_search_placeholder')"
                 :aria-expanded="isSearchUiExpanded ? 'true' : 'false'"
+                :tabindex="isSearchUiExpanded ? -1 : 0"
                 @click="expandVaultToolbarSearch"
               >
                 <AppIcon name="search" size="22px" />
+              </button>
+              <input
+                ref="vaultSearchInputRef"
+                class="vault-toolbar-search-input"
+                type="search"
+                :value="searchText"
+                :placeholder="t('vault_search_placeholder')"
+                :aria-label="t('vault_search_placeholder')"
+                :tabindex="isSearchUiExpanded ? 0 : -1"
+                maxlength="200"
+                @input="onVaultSearchInput"
+                @blur="onVaultSearchInputBlur"
+                @keydown="onVaultSearchEscapeKeydown"
+              />
+              <AppIconButton
+                type="button"
+                class="vault-toolbar-search-clear"
+                :title="t('vault_clear_query')"
+                :aria-label="t('vault_clear_query')"
+                :tabindex="isSearchUiExpanded ? 0 : -1"
+                @mousedown.prevent
+                @click="clearVaultQueryKeepFocus"
+              >
+                <AppIcon name="close" size="16px" />
               </AppIconButton>
-              <div v-show="isSearchUiExpanded" class="vault-toolbar-search-field">
-                <input
-                  ref="vaultSearchInputRef"
-                  class="vault-toolbar-search-input"
-                  type="search"
-                  :value="searchText"
-                  :placeholder="t('vault_search_placeholder')"
-                  :aria-label="t('vault_search_placeholder')"
-                  maxlength="200"
-                  @input="onVaultSearchInput"
-                  @blur="onVaultSearchInputBlur"
-                  @keydown="onVaultSearchEscapeKeydown"
-                />
-                <AppIconButton
-                  type="button"
-                  class="vault-toolbar-search-clear"
-                  :title="t('vault_clear_query')"
-                  :aria-label="t('vault_clear_query')"
-                  @mousedown.prevent
-                  @click="clearVaultQueryKeepFocus"
-                >
-                  <AppIcon name="close" size="16px" />
-                </AppIconButton>
-              </div>
             </div>
             <AppIconButton
               v-if="loadState === 'ready' && hasExportableVaultItems"
@@ -1641,40 +1641,80 @@ onUnmounted(() => {
   margin-left: auto;
 }
 
-/* 右缘锚定：加宽时向左生长，导出钮位置不动 */
+/*
+ * 查找入口单容器形变：收起=圆形描边（同导出边框）；展开=同容器向左加宽、圆角→输入框、图标留左、输入淡入。
+ */
 .vault-toolbar-search {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   box-sizing: border-box;
   width: 40px;
   min-width: 40px;
-  transition: width 200ms var(--motion-easing-standard);
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  color: var(--accent);
+  background: transparent;
+  transition:
+    width 220ms var(--motion-easing-standard),
+    min-width 220ms var(--motion-easing-standard),
+    border-radius 220ms var(--motion-easing-standard),
+    background-color 220ms var(--motion-easing-standard);
   overflow: hidden;
+}
+
+.vault-toolbar-search:hover {
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
 }
 
 .vault-toolbar-search--expanded {
   width: min(16rem, 42vw);
   min-width: min(16rem, 42vw);
-}
-
-.vault-toolbar-search-field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  padding-left: var(--space-sm);
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  color: var(--on-surface-muted);
   background: var(--surface-white);
 }
 
-.vault-toolbar-search-field:focus-within {
+.vault-toolbar-search--expanded:hover {
+  background: var(--surface-white);
+}
+
+.vault-toolbar-search--expanded:focus-within {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
+}
+
+.vault-toolbar-search-icon-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vault-toolbar-search-icon-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.vault-toolbar-search--expanded .vault-toolbar-search-icon-btn {
+  cursor: default;
+}
+
+.vault-toolbar-search--expanded .vault-toolbar-search-icon-btn:focus-visible {
+  outline: none;
 }
 
 .vault-toolbar-search-input {
@@ -1692,6 +1732,14 @@ onUnmounted(() => {
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
   background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--motion-easing-standard);
+}
+
+.vault-toolbar-search--expanded .vault-toolbar-search-input {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .vault-toolbar-search-input::placeholder {
@@ -1707,6 +1755,14 @@ onUnmounted(() => {
   flex-shrink: 0;
   width: 32px;
   height: 32px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--motion-easing-standard);
+}
+
+.vault-toolbar-search--expanded .vault-toolbar-search-clear {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .vault-detail-export-header-btn {
@@ -1724,7 +1780,9 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vault-toolbar-search {
+  .vault-toolbar-search,
+  .vault-toolbar-search-input,
+  .vault-toolbar-search-clear {
     transition: none;
   }
 }
