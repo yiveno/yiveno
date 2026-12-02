@@ -309,14 +309,15 @@ const showRegionShot = computed(
   border-radius: var(--radius-lg);
   color: var(--on-surface);
   background: var(--surface);
-  pointer-events: none;
-  /* 外层 visible，避免箭头被 overflow 裁切；滚动交给 __body */
-  overflow: visible;
-  box-shadow: var(--elevation-2, 0 8px 24px color-mix(in srgb, var(--on-surface) 16%, transparent));
   opacity: 0;
+  pointer-events: none;
   transition:
     opacity 140ms ease,
     transform 140ms ease;
+
+  /* 外层 visible，避免箭头被 overflow 裁切；滚动交给 __body */
+  overflow: visible;
+  box-shadow: var(--elevation-2, 0 8px 24px color-mix(in srgb, var(--on-surface) 16%, transparent));
 }
 
 .vault-hover-detail__body {
@@ -326,8 +327,8 @@ const showRegionShot = computed(
   box-sizing: border-box;
   max-height: var(--vault-hover-max-h, 280px);
   padding: var(--space-sm) var(--space-md);
-  overflow: auto;
   border-radius: inherit;
+  overflow: auto;
 }
 
 .vault-hover-detail--below {
@@ -361,9 +362,9 @@ const showRegionShot = computed(
 .vault-hover-detail__arrow {
   position: absolute;
   left: var(--vault-hover-arrow-x, 24px);
+  box-sizing: border-box;
   width: 10px;
   height: 10px;
-  box-sizing: border-box;
   border: 1px solid var(--border);
   background: var(--surface);
   transform: translateX(-50%) rotate(45deg);
@@ -377,15 +378,15 @@ const showRegionShot = computed(
 
 .vault-hover-detail--above .vault-hover-detail__arrow {
   bottom: -6px;
-  border-left: none;
   border-top: none;
+  border-left: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .vault-hover-detail,
   .vault-hover-detail--leaving {
-    transition: opacity 110ms ease;
     transform: none;
+    transition: opacity 110ms ease;
   }
 
   .vault-hover-detail--below,
