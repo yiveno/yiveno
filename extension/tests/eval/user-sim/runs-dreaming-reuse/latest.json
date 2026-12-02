@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "kind": "dreaming-reuse",
-  "head": "dfefe98f3b2b3a5824332dbd55ada27bc527529f",
-  "startedAt": "2026-12-02T10:20:47.979Z",
-  "finishedAt": "2026-12-02T10:21:25.100Z",
+  "head": "c3c7f139f0f5cfc16465bbc9df8cb987fead860b",
+  "startedAt": "2026-12-02T10:26:39.657Z",
+  "finishedAt": "2026-12-02T10:27:16.558Z",
   "seed": 42,
   "endIso": "2026-11-28",
   "frozenDreamingRun": {
@@ -94,7 +94,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 0
-        }
+        },
+        "mcnemarExactP": 1
       },
       "allPositive": {
         "n": 68,
@@ -110,7 +111,8 @@
         "discordant": {
           "offOnly": 1,
           "onOnly": 0
-        }
+        },
+        "mcnemarExactP": 1
       },
       "negative": {
         "n": 12,
@@ -134,7 +136,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "paraphrase": {
           "n": 3,
@@ -150,7 +153,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "associative": {
           "n": 4,
@@ -166,7 +170,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "temporal": {
           "n": 2,
@@ -182,7 +187,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "vague": {
           "n": 2,
@@ -198,12 +204,16 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         }
       },
       "harm": {
         "expiredHarm": 0,
         "wrongPropositionHarm": 3,
+        "allPositiveCorrectDisplacement": 1,
+        "allPositiveWrongChurn": 9,
+        "negativePropositionFalseHit": 0,
         "staleInteraction": 0,
         "staleInteractionNote": "死链交互归 O-04；本批不构造 linkStatus，固定报 0"
       },
@@ -286,7 +296,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 1
-        }
+        },
+        "mcnemarExactP": 1
       },
       "allPositive": {
         "n": 68,
@@ -302,7 +313,8 @@
         "discordant": {
           "offOnly": 1,
           "onOnly": 1
-        }
+        },
+        "mcnemarExactP": 1
       },
       "negative": {
         "n": 12,
@@ -326,7 +338,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 1
-          }
+          },
+          "mcnemarExactP": 1
         },
         "paraphrase": {
           "n": 2,
@@ -342,7 +355,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "associative": {
           "n": 3,
@@ -358,7 +372,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "temporal": {
           "n": 1,
@@ -374,12 +389,16 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         }
       },
       "harm": {
         "expiredHarm": 0,
         "wrongPropositionHarm": 1,
+        "allPositiveCorrectDisplacement": 1,
+        "allPositiveWrongChurn": 14,
+        "negativePropositionFalseHit": 1,
         "staleInteraction": 0,
         "staleInteractionNote": "死链交互归 O-04；本批不构造 linkStatus，固定报 0"
       },
@@ -462,7 +481,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 1
-        }
+        },
+        "mcnemarExactP": 1
       },
       "allPositive": {
         "n": 68,
@@ -478,7 +498,8 @@
         "discordant": {
           "offOnly": 1,
           "onOnly": 1
-        }
+        },
+        "mcnemarExactP": 1
       },
       "negative": {
         "n": 12,
@@ -502,7 +523,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "paraphrase": {
           "n": 4,
@@ -518,7 +540,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 1
-          }
+          },
+          "mcnemarExactP": 1
         },
         "associative": {
           "n": 7,
@@ -534,7 +557,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "temporal": {
           "n": 1,
@@ -550,7 +574,8 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         },
         "vague": {
           "n": 1,
@@ -566,12 +591,16 @@
           "discordant": {
             "offOnly": 0,
             "onOnly": 0
-          }
+          },
+          "mcnemarExactP": 1
         }
       },
       "harm": {
         "expiredHarm": 0,
         "wrongPropositionHarm": 5,
+        "allPositiveCorrectDisplacement": 1,
+        "allPositiveWrongChurn": 18,
+        "negativePropositionFalseHit": 0,
         "staleInteraction": 0,
         "staleInteractionNote": "死链交互归 O-04；本批不构造 linkStatus，固定报 0"
       },
@@ -593,7 +622,8 @@
       "discordant": {
         "offOnly": 0,
         "onOnly": 2
-      }
+      },
+      "mcnemarExactP": 0.5
     },
     "allPositive": {
       "n": 204,
@@ -609,7 +639,13 @@
       "discordant": {
         "offOnly": 3,
         "onOnly": 2
-      }
+      },
+      "mcnemarExactP": 1
+    },
+    "allPositiveGuard": {
+      "deltaHitAt1": -0.004901960784313722,
+      "regressionRate": 0.2,
+      "pass": false
     },
     "negative": {
       "n": 36,
@@ -621,6 +657,9 @@
     "harm": {
       "expiredHarm": 0,
       "wrongPropositionHarm": 9,
+      "allPositiveCorrectDisplacement": 3,
+      "allPositiveWrongChurn": 41,
+      "negativePropositionFalseHit": 1,
       "staleInteraction": 0,
       "staleInteractionNote": "死链交互归 O-04；本批不构造 linkStatus，固定报 0"
     },
@@ -645,7 +684,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 1
-        }
+        },
+        "mcnemarExactP": 1
       },
       "paraphrase": {
         "n": 9,
@@ -661,7 +701,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 1
-        }
+        },
+        "mcnemarExactP": 1
       },
       "associative": {
         "n": 14,
@@ -677,7 +718,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 0
-        }
+        },
+        "mcnemarExactP": 1
       },
       "temporal": {
         "n": 4,
@@ -693,7 +735,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 0
-        }
+        },
+        "mcnemarExactP": 1
       },
       "vague": {
         "n": 3,
@@ -709,7 +752,8 @@
         "discordant": {
           "offOnly": 0,
           "onOnly": 0
-        }
+        },
+        "mcnemarExactP": 1
       }
     }
   },

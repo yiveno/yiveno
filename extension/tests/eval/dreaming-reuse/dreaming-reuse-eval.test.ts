@@ -17,8 +17,13 @@ import { HYBRID_FAKE_EMBEDDING_DIM, makeFakeEmbedding } from '../hybrid-fake-emb
 import {
   buildLiteralNoteMatchSetForTask,
   computePairMetrics,
+  judgeAllPositiveGuard,
   judgeDreamingReuseVerdict,
+  mcnemarExactTwoSidedP,
+  measureAllPositiveCorrectDisplacement,
+  measureAllPositiveWrongChurn,
   measureExpiredHarm,
+  measureNegativePropositionFalseHit,
   measureWrongPropositionHarm
 } from './run-dreaming-reuse-eval'
 import type { Stage2Task } from '../clue-chain/stage2/types'
@@ -117,6 +122,48 @@ describe('dreaming-reuse-eval · 指标', () => {
     expect(metrics.deltaHitAt1).toBe(0)
     expect(metrics.regressionRate).toBe(0.5)
     expect(metrics.discordant).toEqual({ offOnly: 1, onOnly: 1 })
+    expect(metrics.mcnemarExactP).toBe(mcnemarExactTwoSidedP(1, 1))
+  })
+
+  it('mcnemarExactTwoSidedP：discordant 空 → 1；对称双侧', () => {
+    expect(mcnemarExactTwoSidedP(0, 0)).toBe(1)
+    expect(mcnemarExactTwoSidedP(1, 1)).toBe(1)
+    expect(mcnemarExactTwoSidedP(0, 3)).toBeCloseTo(0.25, 10)
+  })
+
+  it('judgeAllPositiveGuard：pass 门槛', () => {
+    expect(
+      judgeAllPositiveGuard({
+        n: 10,
+        hitAt1Off: 0.5,
+        hitAt1On: 0.5,
+        hitAt5Off: 0.7,
+        hitAt5On: 0.7,
+        deltaHitAt1: 0,
+        deltaHitAt5: 0,
+        regressionRate: 0.05,
+        wrongTop1Off: 0.2,
+        wrongTop1On: 0.2,
+        discordant: { offOnly: 0, onOnly: 0 },
+        mcnemarExactP: 1
+      }).pass
+    ).toBe(true)
+    expect(
+      judgeAllPositiveGuard({
+        n: 10,
+        hitAt1Off: 0.5,
+        hitAt1On: 0.4,
+        hitAt5Off: 0.7,
+        hitAt5On: 0.6,
+        deltaHitAt1: -0.1,
+        deltaHitAt5: -0.1,
+        regressionRate: 0.02,
+        wrongTop1Off: 0.2,
+        wrongTop1On: 0.3,
+        discordant: { offOnly: 1, onOnly: 0 },
+        mcnemarExactP: 1
+      }).pass
+    ).toBe(false)
   })
 
   it('judgeDreamingReuseVerdict：三档边界', () => {
@@ -132,7 +179,8 @@ describe('dreaming-reuse-eval · 指标', () => {
         regressionRate: 0.04,
         wrongTop1Off: 0.3,
         wrongTop1On: 0.2,
-        discordant: { offOnly: 0, onOnly: 2 }
+        discordant: { offOnly: 0, onOnly: 2 },
+        mcnemarExactP: 0.5
       })
     ).toBe('positive')
 
@@ -148,7 +196,8 @@ describe('dreaming-reuse-eval · 指标', () => {
         regressionRate: 0.02,
         wrongTop1Off: 0.2,
         wrongTop1On: 0.3,
-        discordant: { offOnly: 1, onOnly: 0 }
+        discordant: { offOnly: 1, onOnly: 0 },
+        mcnemarExactP: 1
       })
     ).toBe('negative')
 
@@ -164,7 +213,8 @@ describe('dreaming-reuse-eval · 指标', () => {
         regressionRate: 0.08,
         wrongTop1Off: 0.2,
         wrongTop1On: 0.2,
-        discordant: { offOnly: 1, onOnly: 2 }
+        discordant: { offOnly: 1, onOnly: 2 },
+        mcnemarExactP: 1
       })
     ).toBe('not_significant')
   })
@@ -266,6 +316,74 @@ describe('dreaming-reuse-eval · 错误命题位移', () => {
         offRankedIds: [wrongId],
         onRankedIds: [wrongId],
         noteMatches
+      })
+    ).toBe(0)
+  })
+
+  it('非 eligible 回归计入 allPositiveCorrectDisplacement', () => {
+    const wrongId = '22222222-2222-4222-8222-222222222203'
+    expect(
+      measureAllPositiveCorrectDisplacement({
+        targetId: SOURCE_ID,
+        offHitAt1: true,
+        onHitAt1: false,
+        onRankedIds: [wrongId],
+        noteMatchSourceIds: [wrongId]
+      })
+    ).toBe(1)
+    // 非回归（仍 hit）不计
+    expect(
+      measureAllPositiveCorrectDisplacement({
+        targetId: SOURCE_ID,
+        offHitAt1: true,
+        onHitAt1: true,
+        onRankedIds: [SOURCE_ID],
+        noteMatchSourceIds: [wrongId]
+      })
+    ).toBe(0)
+  })
+
+  it('wrong-to-wrong 计入 allPositiveWrongChurn 而不计 displacement', () => {
+    const offWrong = '22222222-2222-4222-8222-222222222204'
+    const onWrong = '33333333-3333-4333-8333-333333333305'
+    expect(
+      measureAllPositiveWrongChurn({
+        targetId: SOURCE_ID,
+        offHitAt1: false,
+        wrongTop1On: true,
+        offRankedIds: [offWrong],
+        onRankedIds: [onWrong],
+        noteMatchSourceIds: [onWrong]
+      })
+    ).toBe(1)
+    expect(
+      measureAllPositiveCorrectDisplacement({
+        targetId: SOURCE_ID,
+        offHitAt1: false,
+        onHitAt1: false,
+        onRankedIds: [onWrong],
+        noteMatchSourceIds: [onWrong]
+      })
+    ).toBe(0)
+  })
+
+  it('负例命题误命中计入 negativePropositionFalseHit', () => {
+    const onWrong = '22222222-2222-4222-8222-222222222206'
+    expect(
+      measureNegativePropositionFalseHit({
+        targetId: null,
+        offRankedIds: [],
+        onRankedIds: [onWrong],
+        noteMatchSourceIds: [onWrong]
+      })
+    ).toBe(1)
+    // OFF/ON 同一 top1 → 不计
+    expect(
+      measureNegativePropositionFalseHit({
+        targetId: null,
+        offRankedIds: [onWrong],
+        onRankedIds: [onWrong],
+        noteMatchSourceIds: [onWrong]
       })
     ).toBe(0)
   })
