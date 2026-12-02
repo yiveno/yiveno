@@ -25,6 +25,7 @@ import {
   type DevListProbeRunsResponse,
   type DevProbeCleanupResponse,
   type DevProbeLibrarySnapshotResponse,
+  type DevProbeSeedAssertResponse,
   type DevPurgeProbeNoiseResponse,
   type DevProbeBatchReportDto,
   type DevRunProbeBatchResponse,
@@ -45,6 +46,7 @@ import {
   getProbeRunRecord,
   listProbeRunHistorySummaries
 } from '@/dev/probe/probe-run-history-storage'
+import { runProbeSeedAssertions } from '@/dev/probe/recall-probe-assert-service'
 import { cleanupProbeLibrary } from '@/dev/probe/recall-probe-cleanup-service'
 import { purgeProbeNoiseFromLibrary } from '@/dev/probe/recall-probe-purge-service'
 import { seedRecallProbeCorpus } from '@/dev/probe/recall-probe-seed-service'
@@ -320,6 +322,24 @@ export async function handleDebugBackgroundMessage(
         const failed: DevDiffProbeRunsResponse = {
           ok: false,
           errorCode: 'DEV_PROBE_DIFF_FAILED',
+          ...(error instanceof Error ? { error: error.message } : {})
+        }
+        return failed
+      }
+    }
+    case 'DEV_PROBE_SEED_ASSERT': {
+      try {
+        const result = await runProbeSeedAssertions()
+        const ok: DevProbeSeedAssertResponse = {
+          ok: true,
+          pass: result.pass,
+          items: result.items
+        }
+        return ok
+      } catch (error) {
+        const failed: DevProbeSeedAssertResponse = {
+          ok: false,
+          errorCode: 'DEV_PROBE_SEED_ASSERT_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
         return failed

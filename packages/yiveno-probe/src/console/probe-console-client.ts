@@ -304,3 +304,26 @@ export async function probeDiffRuns(
     payload: { beforeRunId, afterRunId }
   })
 }
+
+export type ProbeSeedAssertItemView = {
+  id: string
+  label: string
+  pass: boolean
+  detail: string
+}
+
+export type ProbeSeedAssertResponse =
+  | {
+      ok: true
+      pass: boolean
+      items: ProbeSeedAssertItemView[]
+    }
+  | FailResponse
+
+/** 种库后轻量断言（读映射 + 抽检；不写库）。 */
+export async function probeSeedAssert(): Promise<ProbeSeedAssertResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_SEED_ASSERT'
+  })
+}

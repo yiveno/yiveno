@@ -34,12 +34,14 @@ import {
   probeGetRun,
   probeListRuns,
   probeRunBatch,
+  probeSeedAssert,
   probeSeedRecall,
   type ProbeBatchProgressView,
   type ProbeBatchReportView,
   type ProbeCleanupPayload,
   type ProbeDiffRow,
-  type ProbeRunHistorySummary
+  type ProbeRunHistorySummary,
+  type ProbeSeedAssertItemView
 } from './probe-console-client'
 
 defineOptions({ name: 'ProbeConsole' })
@@ -49,6 +51,24 @@ const PERSONA_ORDER = RECALL_PROBE_PERSONA_ORDER
 const busy = ref(false)
 const statusLine = ref('就绪')
 const lastProbeKeys = ref<string[]>([])
+
+/** 种库断言结果（仅 Console；不作产品证据） */
+const assertBusy = ref(false)
+const assertItems = ref<ProbeSeedAssertItemView[]>([])
+const assertPass = ref<boolean | null>(null)
+
+const assertSummary = computed(() => {
+  if (assertPass.value === null || assertItems.value.length === 0) {
+    return ''
+  }
+  const passed = assertItems.value.filter(item => item.pass).length
+  const total = assertItems.value.length
+  if (assertPass.value) {
+    return `断言 ${passed}/${total} 通过`
+  }
+  const failed = total - passed
+  return `断言 ${passed}/${total} 通过 · ${failed} 项失败`
+})
 
 const seedPersonas = ref<string[]>(['researcher', 'creator', 'developer'])
 const seedReplace = ref(false)
@@ -413,8 +433,40 @@ async function runSeedWithPayload(
     setStatus(
       `${options.label}完成 · 书签 ${res.bookmarkCount} · 摘录 ${res.excerptCount} · 半仿真 书签 ${res.diversityBookmarkCount} · 摘录 ${res.diversityExcerptCount} · 干扰 书签 ${res.noiseBookmarkCount} · 摘录 ${res.noiseExcerptCount} · 混淆组 书签 ${res.clusterBookmarkCount ?? 0} · 摘录 ${res.clusterExcerptCount ?? 0} · 精选键 ${res.probeKeys.length} · 映射 ${res.mappedCount}${compareHint}${replaceHint}`
     )
+    // 播种成功后自动跑轻量断言（失败不回滚种库）
+    await runSeedAssertions({ statusPrefix: options.label })
   } finally {
     busy.value = false
+  }
+}
+
+/** 种库断言：busy 禁用；状态行跟随等待态口径。 */
+async function runSeedAssertions(options?: { statusPrefix?: string }): Promise<void> {
+  if (assertBusy.value) {
+    return
+  }
+  assertBusy.value = true
+  const prefix = options?.statusPrefix ? `${options.statusPrefix} · ` : ''
+  setStatus(`${prefix}断言中…`)
+  try {
+    const res = await probeSeedAssert()
+    if (!res.ok) {
+      assertPass.value = false
+      assertItems.value = []
+      setStatus(`${prefix}断言失败：${res.errorCode ?? ''} ${res.error ?? ''}`.trim())
+      return
+    }
+    assertPass.value = res.pass
+    assertItems.value = res.items
+    const passed = res.items.filter(item => item.pass).length
+    const total = res.items.length
+    setStatus(
+      res.pass
+        ? `${prefix}断言 ${passed}/${total} 通过`
+        : `${prefix}断言 ${passed}/${total} 通过 · ${total - passed} 项失败`
+    )
+  } finally {
+    assertBusy.value = false
   }
 }
 
@@ -965,6 +1017,37 @@ onUnmounted(() => {
       <p v-if="lastProbeKeys.length" class="pc-keys">精选键：{{ lastProbeKeys.join(', ') }}</p>
     </section>
 
+    <section class="pc-card" aria-labelledby="pc-assert">
+      <h2 id="pc-assert">种库断言</h2>
+      <p class="pc-hint">播种后自动跑轻量五项；仅 DEV 对账，不作产品证据。失败不回滚种库。</p>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="busy || assertBusy || runBusy"
+          @click="runSeedAssertions()"
+        >
+          {{ assertBusy ? '断言中…' : '重新断言' }}
+        </button>
+      </div>
+      <p v-if="assertSummary" class="pc-assert-summary" :data-ok="assertPass ? '1' : '0'">
+        {{ assertSummary }}
+      </p>
+      <ul v-if="assertItems.length" class="pc-assert-list">
+        <li
+          v-for="item in assertItems"
+          :key="item.id"
+          class="pc-assert-item"
+          :data-ok="item.pass ? '1' : '0'"
+        >
+          <span class="pc-assert-badge">{{ item.pass ? '通过' : '失败' }}</span>
+          <strong>{{ item.label }}</strong>
+          <span class="pc-muted">（{{ item.id }}）</span>
+          <p class="pc-assert-detail">{{ item.detail }}</p>
+        </li>
+      </ul>
+    </section>
+
     <section class="pc-card" aria-labelledby="pc-run">
       <h2 id="pc-run">运行探针</h2>
       <p class="pc-hint">
@@ -976,7 +1059,7 @@ onUnmounted(() => {
         <button
           type="button"
           class="pc-btn"
-          :disabled="busy || runBusy"
+          :disabled="busy || assertBusy || runBusy"
           @click="runProbeBatchFromForm"
         >
           运行探针
@@ -984,7 +1067,7 @@ onUnmounted(() => {
         <button
           type="button"
           class="pc-btn ghost"
-          :disabled="busy || runBusy"
+          :disabled="busy || assertBusy || runBusy"
           @click="refreshRunHistory"
         >
           刷新历史
@@ -1488,6 +1571,66 @@ onUnmounted(() => {
   margin-right: 4px;
   font-weight: 600;
   color: #b45309;
+}
+
+.pc-assert-summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pc-assert-summary[data-ok='1'] {
+  color: #047857;
+}
+
+.pc-assert-summary[data-ok='0'] {
+  color: #b91c1c;
+}
+
+.pc-assert-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-assert-item {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.pc-assert-item[data-ok='0'] {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.pc-assert-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pc-assert-item[data-ok='1'] .pc-assert-badge {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.pc-assert-item[data-ok='0'] .pc-assert-badge {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.pc-assert-detail {
+  margin: 4px 0 0;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: #4b5563;
+  word-break: break-word;
 }
 
 .pc-keys {

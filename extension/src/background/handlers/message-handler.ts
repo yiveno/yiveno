@@ -314,7 +314,8 @@ async function dispatchBackgroundMessage(
     case 'DEV_GET_PROBE_BATCH_PROGRESS':
     case 'DEV_LIST_PROBE_RUNS':
     case 'DEV_GET_PROBE_RUN':
-    case 'DEV_DIFF_PROBE_RUNS': {
+    case 'DEV_DIFF_PROBE_RUNS':
+    case 'DEV_PROBE_SEED_ASSERT': {
       // 扩展 SW 禁止动态 import()（HTML 规范）；须静态 import + prod stub。
       if (!import.meta.env.DEV) {
         return {

@@ -591,6 +591,31 @@ export type DevDiffProbeRunsResponse =
       error?: string
     }
 
+/** DEV：种库后轻量断言（读映射 + 抽检 recall；不写库）。 */
+export type DevProbeSeedAssertMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_SEED_ASSERT'
+}
+
+export type DevProbeSeedAssertItemDto = {
+  id: string
+  label: string
+  pass: boolean
+  detail: string
+}
+
+export type DevProbeSeedAssertResponse =
+  | {
+      ok: true
+      pass: boolean
+      items: DevProbeSeedAssertItemDto[]
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'DEV_PROBE_SEED_ASSERT_FAILED'
+      error?: string
+    }
+
 export type DebugBackgroundMessage =
   | DevSeedRecallProbeMessage
   | DevPurgeProbeNoiseMessage
@@ -605,6 +630,7 @@ export type DebugBackgroundMessage =
   | DevListProbeRunsMessage
   | DevGetProbeRunMessage
   | DevDiffProbeRunsMessage
+  | DevProbeSeedAssertMessage
 export type DebugBackgroundResponse =
   | DevSeedRecallProbeResponse
   | DevPurgeProbeNoiseResponse
@@ -619,6 +645,7 @@ export type DebugBackgroundResponse =
   | DevListProbeRunsResponse
   | DevGetProbeRunResponse
   | DevDiffProbeRunsResponse
+  | DevProbeSeedAssertResponse
 
 export function parseSeedRecallProbePayload(value: unknown): SeedRecallProbePayload {
   return seedRecallProbePayloadSchema.parse(value ?? {})
