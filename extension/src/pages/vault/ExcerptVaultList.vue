@@ -9,6 +9,7 @@ import {
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
+import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
@@ -448,9 +449,10 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
       class="excerpt-vault-load-sentinel"
       aria-hidden="true"
     />
-    <p v-if="loadingMore" class="excerpt-vault-load-status" role="status">
-      {{ t('vault_loading') }}
-    </p>
+    <template v-if="loadingMore">
+      <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+      <AppLinearProgress class="excerpt-vault-load-progress" :aria-label="t('vault_loading')" />
+    </template>
     <p v-else-if="showEndNote" class="excerpt-vault-load-status" role="status">
       {{ t('vault_list_end') }}
     </p>
@@ -519,6 +521,24 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   width: 100%;
   height: 1px;
   pointer-events: none;
+}
+
+.excerpt-vault-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.excerpt-vault-load-progress {
+  flex-shrink: 0;
+  width: 100%;
+  margin: var(--space-sm) 0;
 }
 
 .excerpt-vault-load-status {

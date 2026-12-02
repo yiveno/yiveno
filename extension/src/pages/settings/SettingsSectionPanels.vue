@@ -7,6 +7,7 @@ import {
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
@@ -169,9 +170,42 @@ const {
         </h2>
       </div>
 
-      <p v-if="settingsState === 'loading'" class="settings-status" role="status">
-        {{ t('settings_loading') }}
-      </p>
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div
+                v-for="index in 3"
+                :key="`capture-skel-${index}`"
+                class="settings-skeleton-toggle"
+              >
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="42%" height="14px" />
+                  <AppSkeleton width="78%" height="12px" />
+                </div>
+                <AppSkeleton width="40px" height="24px" radius="999px" />
+              </div>
+            </div>
+          </section>
+          <section class="settings-group">
+            <AppSkeleton width="28%" height="12px" />
+            <div class="settings-group__card">
+              <div
+                v-for="index in 2"
+                :key="`behavior-skel-${index}`"
+                class="settings-skeleton-toggle"
+              >
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="48%" height="14px" />
+                  <AppSkeleton width="72%" height="12px" />
+                </div>
+                <AppSkeleton width="40px" height="24px" radius="999px" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
       <template v-else-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
@@ -394,9 +428,40 @@ const {
         </h2>
       </div>
 
-      <p v-if="commandsState === 'loading'" class="settings-status" role="status">
-        {{ t('settings_commands_loading') }}
-      </p>
+      <template v-if="commandsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_commands_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <ul class="settings-command-list">
+                <li
+                  v-for="index in 5"
+                  :key="`command-skel-${index}`"
+                  class="settings-skeleton-command-row"
+                >
+                  <div class="settings-skeleton-toggle__copy">
+                    <AppSkeleton width="52%" height="14px" />
+                    <AppSkeleton width="36%" height="12px" />
+                  </div>
+                  <AppSkeleton width="72px" height="28px" radius="var(--radius-sm)" />
+                </li>
+              </ul>
+              <div class="settings-skeleton-toggle">
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="44%" height="14px" />
+                  <AppSkeleton width="80%" height="12px" />
+                  <AppSkeleton width="64%" height="12px" />
+                </div>
+                <AppSkeleton width="40px" height="24px" radius="999px" />
+              </div>
+              <div class="settings-skeleton-action-row">
+                <AppSkeleton width="46%" height="14px" />
+                <AppSkeleton width="96px" height="32px" radius="var(--radius-sm)" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
       <template v-else-if="commandsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
@@ -738,9 +803,15 @@ const {
           v-if="hostedQuotaLoading || hostedQuotaText || hostedQuotaError"
           class="settings-status-strip"
         >
-          <p v-if="hostedQuotaLoading" class="settings-status-strip__line" role="status">
-            {{ t('settings_ai_quota_loading') }}
-          </p>
+          <template v-if="hostedQuotaLoading">
+            <p class="settings-visually-hidden" role="status">
+              {{ t('settings_ai_quota_loading') }}
+            </p>
+            <div class="settings-quota-skeleton" aria-hidden="true">
+              <AppSkeleton width="58%" height="12px" />
+              <AppSkeleton width="36%" height="12px" />
+            </div>
+          </template>
           <p v-else-if="hostedQuotaText" class="settings-status-strip__line" role="status">
             {{ hostedQuotaText }}
           </p>

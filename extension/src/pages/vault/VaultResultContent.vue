@@ -90,14 +90,13 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
 </script>
 
 <template>
-  <p v-if="showListRefreshing" class="vault-status" role="status">
-    {{ t('vault_loading') }}
-  </p>
+  <template v-if="showListRefreshing">
+    <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+    <AppLinearProgress class="vault-refresh-progress" :aria-label="t('vault_loading')" />
+  </template>
 
   <template v-if="result.kind === 'loading'">
-    <p class="vault-status" role="status">
-      {{ t('vault_loading') }}
-    </p>
+    <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
     <ul class="vault-skeleton-list" aria-hidden="true">
       <li
         v-for="index in skeletonRowIndexes"
@@ -282,14 +281,28 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   min-height: 40px;
 }
 
-.vault-status,
+.vault-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.vault-refresh-progress {
+  flex-shrink: 0;
+  width: 100%;
+  margin-bottom: var(--space-sm);
+}
+
 .vault-error {
   margin: 0;
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
-}
-
-.vault-error {
   color: var(--danger);
 }
 

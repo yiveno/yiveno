@@ -246,6 +246,50 @@
   clip-path: inset(50%);
 }
 
+/** 加载态 aria 文案：视觉隐藏，保留读屏 */
+.settings-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/** Capture / Shortcuts 加载骨架：贴合 toggle / command-row 真实几何 */
+.settings-skeleton-toggle,
+.settings-skeleton-command-row,
+.settings-skeleton-action-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.settings-group__card > .settings-skeleton-toggle + .settings-skeleton-toggle,
+.settings-command-list > .settings-skeleton-command-row + .settings-skeleton-command-row,
+.settings-group__card > .settings-command-list + .settings-skeleton-toggle,
+.settings-group__card > .settings-skeleton-toggle + .settings-skeleton-action-row {
+  border-top: 1px solid var(--border);
+}
+
+.settings-skeleton-toggle__copy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.settings-quota-skeleton {
+  display: grid;
+  gap: var(--space-2xs);
+  padding-block: 2px;
+}
+
 .settings-toggle {
   display: flex;
   justify-content: space-between;

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { MemoryItem, TextExcerptMemoryItem } from '@/core/memory/memory-item'
@@ -287,9 +288,23 @@ onMounted(() => {
       <p class="detail-subtitle">{{ t('detail_subtitle') }}</p>
     </header>
 
-    <p v-if="viewState === 'loading'" class="detail-status" role="status">
-      {{ t('detail_loading') }}
-    </p>
+    <template v-if="viewState === 'loading'">
+      <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
+      <article class="detail-article detail-skeleton" aria-hidden="true">
+        <div class="detail-skeleton__meta">
+          <AppSkeleton width="72px" height="12px" />
+          <AppSkeleton width="38%" height="12px" />
+          <AppSkeleton width="96px" height="12px" />
+        </div>
+        <AppSkeleton width="92%" height="14px" />
+        <AppSkeleton width="100%" height="88px" radius="var(--radius)" />
+        <AppSkeleton width="84%" height="14px" />
+        <div class="detail-skeleton__note">
+          <AppSkeleton width="64px" height="14px" />
+          <AppSkeleton width="100%" height="48px" radius="var(--radius-sm)" />
+        </div>
+      </article>
+    </template>
 
     <section v-else-if="viewState === 'missing_id'" class="detail-empty" role="alert">
       <p class="detail-empty-title">{{ t('detail_missing_id_title') }}</p>
@@ -497,10 +512,32 @@ onMounted(() => {
   color: var(--on-surface-muted);
 }
 
-.detail-status {
-  margin: 0;
-  font-size: var(--text-body);
-  color: var(--on-surface-muted);
+.detail-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.detail-skeleton {
+  gap: var(--space-md);
+}
+
+.detail-skeleton__meta,
+.detail-skeleton__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.detail-skeleton__note {
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .detail-empty {

@@ -15,6 +15,7 @@ import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
@@ -176,9 +177,33 @@ onMounted(() => {
       <p class="review-subtitle">{{ t('review_subtitle') }}</p>
     </header>
 
-    <p v-if="loadState === 'loading'" class="review-status" role="status">
-      {{ t('review_loading') }}
-    </p>
+    <template v-if="loadState === 'loading'">
+      <p class="review-visually-hidden" role="status">{{ t('review_loading') }}</p>
+      <div class="review-body review-skeleton" aria-hidden="true">
+        <section class="review-section">
+          <AppSkeleton width="36%" height="18px" />
+          <article
+            v-for="index in 2"
+            :key="`review-group-skel-${index}`"
+            class="review-group surface-panel-white review-skeleton-card"
+          >
+            <AppSkeleton width="28%" height="12px" />
+            <AppSkeleton width="92%" height="14px" />
+            <AppSkeleton width="78%" height="14px" />
+            <AppSkeleton width="44%" height="12px" />
+          </article>
+        </section>
+        <section class="review-section">
+          <AppSkeleton width="32%" height="18px" />
+          <article class="review-featured surface-panel-white review-skeleton-card">
+            <AppSkeleton width="88%" height="14px" />
+            <AppSkeleton width="70%" height="14px" />
+            <AppSkeleton width="40%" height="12px" />
+            <AppSkeleton width="56%" height="12px" />
+          </article>
+        </section>
+      </div>
+    </template>
 
     <div v-else-if="loadState === 'error'" class="review-error-block" role="alert">
       <p class="review-error">{{ errorMessage }}</p>
@@ -339,7 +364,32 @@ onMounted(() => {
   color: var(--on-surface-muted);
 }
 
-.review-status,
+.review-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.review-skeleton {
+  gap: var(--space-xl);
+}
+
+.review-skeleton .review-section {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.review-skeleton-card {
+  display: grid;
+  gap: var(--space-sm);
+}
+
 .review-error,
 .review-empty-title,
 .review-empty-copy,
