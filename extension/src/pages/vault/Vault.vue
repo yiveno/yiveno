@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, markRaw, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
@@ -428,7 +427,7 @@ function bumpDetailExportSelectionRevision(): void {
 
 const detailExportHeaderIcon = computed((): AppIconName => {
   if (!detailExportMode.value) {
-    return 'package'
+    return 'download'
   }
   return detailExportBulkAction.value === 'selectAll' ? 'list_checks' : 'flip_vertical'
 })
@@ -1403,16 +1402,19 @@ onUnmounted(() => {
           <p v-if="showAssetTotal" class="vault-asset-total" role="status">
             {{ assetTotalLabel }}
           </p>
-          <AppIconButton
+          <AppButton
             v-if="hasExportableVaultItems"
             type="button"
+            variant="outlined"
             class="vault-detail-export-header-btn"
+            :class="{ 'vault-detail-export-header-btn--icon-only': detailExportMode }"
             :title="detailExportHeaderTitle"
             :aria-label="detailExportHeaderAriaLabel"
             @click="handleDetailExportHeaderAction"
           >
-            <AppIcon :name="detailExportHeaderIcon" size="22px" />
-          </AppIconButton>
+            <AppIcon :name="detailExportHeaderIcon" size="18px" />
+            <span v-if="!detailExportMode">{{ t('detail_export_start') }}</span>
+          </AppButton>
         </header>
 
         <div
@@ -1686,18 +1688,11 @@ onUnmounted(() => {
   outline-offset: 1px;
 }
 
-.vault-detail-export-header-btn {
-  border: 1px solid var(--border-strong);
-  color: var(--accent);
-}
-
-.vault-detail-export-header-btn:hover:not(:disabled) {
-  color: var(--accent);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
+/* outlined 基色已是 accent + border-strong；导出态仅图标时收成方钮 */
+.vault-detail-export-header-btn--icon-only {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
 }
 
 .vault-panel-body {
