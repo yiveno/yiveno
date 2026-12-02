@@ -1624,7 +1624,7 @@ onUnmounted(() => {
 }
 
 /*
- * 查找入口单容器形变：收起=圆形描边（同导出边框）；展开=同容器向左加宽、圆角→输入框、图标留左、输入淡入。
+ * 查找入口单容器形变：收起=圆形描边（同导出边框）；展开=同容器向左加宽（圆角恒定 --radius-full）、图标留左、输入淡入。
  */
 .vault-toolbar-search {
   display: flex;
@@ -1640,7 +1640,6 @@ onUnmounted(() => {
   transition:
     width 220ms var(--motion-easing-standard),
     min-width 220ms var(--motion-easing-standard),
-    border-radius 220ms var(--motion-easing-standard),
     background-color 220ms var(--motion-easing-standard);
   overflow: hidden;
 }
@@ -1656,7 +1655,6 @@ onUnmounted(() => {
 .vault-toolbar-search--expanded {
   width: min(16rem, 42vw);
   min-width: min(16rem, 42vw);
-  border-radius: var(--radius-sm);
   color: var(--on-surface-muted);
   background: var(--surface-white);
 }
