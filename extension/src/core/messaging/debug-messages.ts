@@ -616,6 +616,38 @@ export type DevProbeSeedAssertResponse =
       error?: string
     }
 
+const probeUsersimImportPayloadSchema = z.object({
+  /** visible/memory-items.json 解析后的 JSON（必填） */
+  memoryItems: z.unknown(),
+  /** visible/behavior-stats.json 解析后的 JSON（可选） */
+  behaviorStats: z.unknown().optional()
+})
+
+export type ProbeUsersimImportPayload = z.infer<typeof probeUsersimImportPayloadSchema>
+
+/** DEV：导入 user-sim 可见包到当前库（仅机制验证夹具）。 */
+export type DevProbeUsersimImportMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_PROBE_USERSIM_IMPORT'
+  payload: ProbeUsersimImportPayload
+}
+
+export type DevProbeUsersimImportResponse =
+  | {
+      ok: true
+      importedBookmarks: number
+      importedExcerpts: number
+      skippedDeleted: number
+      skippedExisting: number
+      mappedAdded: number
+      behaviorStatsImported: number
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'DEV_PROBE_USERSIM_IMPORT_FAILED'
+      error?: string
+    }
+
 export type DebugBackgroundMessage =
   | DevSeedRecallProbeMessage
   | DevPurgeProbeNoiseMessage
@@ -631,6 +663,7 @@ export type DebugBackgroundMessage =
   | DevGetProbeRunMessage
   | DevDiffProbeRunsMessage
   | DevProbeSeedAssertMessage
+  | DevProbeUsersimImportMessage
 export type DebugBackgroundResponse =
   | DevSeedRecallProbeResponse
   | DevPurgeProbeNoiseResponse
@@ -646,6 +679,7 @@ export type DebugBackgroundResponse =
   | DevGetProbeRunResponse
   | DevDiffProbeRunsResponse
   | DevProbeSeedAssertResponse
+  | DevProbeUsersimImportResponse
 
 export function parseSeedRecallProbePayload(value: unknown): SeedRecallProbePayload {
   return seedRecallProbePayloadSchema.parse(value ?? {})
@@ -673,4 +707,8 @@ export function parseGetProbeRunPayload(value: unknown): GetProbeRunPayload {
 
 export function parseDiffProbeRunsPayload(value: unknown): DiffProbeRunsPayload {
   return diffProbeRunsPayloadSchema.parse(value)
+}
+
+export function parseProbeUsersimImportPayload(value: unknown): ProbeUsersimImportPayload {
+  return probeUsersimImportPayloadSchema.parse(value)
 }

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   wipeAllChromeBookmarkChildren: vi.fn(),
   clearProbeKeyIdMap: vi.fn(),
   pruneProbeKeyIdMapByMemoryIds: vi.fn(),
+  readProbeKeyIdMap: vi.fn(),
   ensureReadyForOwner: vi.fn(),
   getCurrentOwnerId: vi.fn(),
   removeTree: vi.fn(),
@@ -40,7 +41,8 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
 
 vi.mock('@/dev/probe/probe-key-id-map-storage', () => ({
   clearProbeKeyIdMap: mocks.clearProbeKeyIdMap,
-  pruneProbeKeyIdMapByMemoryIds: mocks.pruneProbeKeyIdMapByMemoryIds
+  pruneProbeKeyIdMapByMemoryIds: mocks.pruneProbeKeyIdMapByMemoryIds,
+  readProbeKeyIdMap: mocks.readProbeKeyIdMap
 }))
 
 vi.mock('@/dev/probe/recall-probe-seed-service', async importOriginal => {
@@ -208,6 +210,12 @@ describe('cleanupProbeLibrary', () => {
     mocks.wipeAllChromeBookmarkChildren.mockResolvedValue(2)
     mocks.clearProbeKeyIdMap.mockResolvedValue(undefined)
     mocks.pruneProbeKeyIdMapByMemoryIds.mockResolvedValue(undefined)
+    mocks.readProbeKeyIdMap.mockResolvedValue({
+      version: 1,
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+      seedContext: null,
+      entries: {}
+    })
     mocks.ensureReadyForOwner.mockResolvedValue({ rebuilt: true })
     stubChromeBookmarkTree()
     vi.stubGlobal('chrome', {
@@ -295,5 +303,47 @@ describe('cleanupProbeLibrary', () => {
     expect(mocks.softDelete).toHaveBeenCalled()
     expect(mocks.removeTree).toHaveBeenCalled()
     expect(mocks.wipeAllChromeBookmarkChildren).not.toHaveBeenCalled()
+  })
+
+  it('usersim 映射条目在 noiseOrDiversity 的 dryRun 计划中被纳入删除集', async () => {
+    const usersimBookmark = bookmark({
+      id: '22222222-2222-4222-8222-222222222201',
+      url: 'https://news.example.com/real-shape',
+      title: 'Real-shaped user-sim bookmark'
+    })
+    mocks.listAllByOwnerId.mockResolvedValue([
+      noiseBookmark,
+      noiseExcerpt,
+      keptBookmark,
+      usersimBookmark
+    ])
+    mocks.readProbeKeyIdMap.mockResolvedValue({
+      version: 1,
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+      seedContext: null,
+      entries: {
+        'usersim:orig-sim-1': usersimBookmark.id
+      }
+    })
+
+    const preview = await cleanupProbeLibrary({
+      noiseOrDiversity: true,
+      curatedProbe: false,
+      allMemory: false,
+      types: 'all',
+      removeProbeFolder: false,
+      wipeChromeBookmarkChildren: false,
+      dryRun: true
+    })
+
+    expect(preview.dryRun).toBe(true)
+    if (!preview.dryRun) {
+      throw new Error('expected dryRun')
+    }
+    // 指纹噪声 1 书签 + 1 摘录 + usersim 映射 1 书签
+    expect(preview.wouldPurgeBookmarkCount).toBe(2)
+    expect(preview.wouldPurgeExcerptCount).toBe(1)
+    expect(preview.keptCount).toBe(1)
+    expect(mocks.softDelete).not.toHaveBeenCalled()
   })
 })

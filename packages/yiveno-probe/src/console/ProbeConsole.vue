@@ -36,6 +36,7 @@ import {
   probeRunBatch,
   probeSeedAssert,
   probeSeedRecall,
+  probeUsersimImport,
   type ProbeBatchProgressView,
   type ProbeBatchReportView,
   type ProbeCleanupPayload,
@@ -145,6 +146,13 @@ const cleanupConfirmOpen = ref(false)
 const cleanupPreview = ref<CleanupPreviewView | null>(null)
 /** 预览时锁定的 payload；确认执行只用此快照，避免与面板计数脱节 */
 const cleanupPreviewPayload = ref<ProbeCleanupPayload | null>(null)
+
+/** user-sim 可见包导入（仅 DEV 机制验证；不作产品证据） */
+const usersimMemoryFileName = ref('')
+const usersimBehaviorFileName = ref('')
+const usersimMemoryJson = ref<unknown | null>(null)
+const usersimBehaviorJson = ref<unknown | null>(null)
+const usersimImportResultLine = ref('')
 
 /** 批量探针跑分区 */
 const runBusy = ref(false)
@@ -646,6 +654,93 @@ async function confirmCleanupExecute(): Promise<void> {
     )
   } finally {
     resetCleanupSafeState()
+    busy.value = false
+  }
+}
+
+function readJsonFile(file: File): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        resolve(JSON.parse(String(reader.result)))
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    }
+    reader.onerror = () => {
+      reject(new Error(`读取文件失败：${file.name}`))
+    }
+    reader.readAsText(file)
+  })
+}
+
+async function onUsersimMemoryFileChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  usersimImportResultLine.value = ''
+  if (!file) {
+    usersimMemoryFileName.value = ''
+    usersimMemoryJson.value = null
+    return
+  }
+  try {
+    usersimMemoryJson.value = await readJsonFile(file)
+    usersimMemoryFileName.value = file.name
+    setStatus(`已载入 memory-items：${file.name}`)
+  } catch (error) {
+    usersimMemoryJson.value = null
+    usersimMemoryFileName.value = ''
+    setStatus(`memory-items 解析失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+async function onUsersimBehaviorFileChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  usersimImportResultLine.value = ''
+  if (!file) {
+    usersimBehaviorFileName.value = ''
+    usersimBehaviorJson.value = null
+    return
+  }
+  try {
+    usersimBehaviorJson.value = await readJsonFile(file)
+    usersimBehaviorFileName.value = file.name
+    setStatus(`已载入 behavior-stats：${file.name}`)
+  } catch (error) {
+    usersimBehaviorJson.value = null
+    usersimBehaviorFileName.value = ''
+    setStatus(`behavior-stats 解析失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** 导入 user-sim 可见包；busy 防重复。 */
+async function runUsersimImport(): Promise<void> {
+  if (busy.value || runBusy.value || assertBusy.value) {
+    return
+  }
+  if (usersimMemoryJson.value == null) {
+    setStatus('请先选择 visible/memory-items.json')
+    return
+  }
+  busy.value = true
+  usersimImportResultLine.value = ''
+  setStatus('导入 user-sim 可见包…')
+  try {
+    const res = await probeUsersimImport({
+      memoryItems: usersimMemoryJson.value,
+      ...(usersimBehaviorJson.value != null ? { behaviorStats: usersimBehaviorJson.value } : {})
+    })
+    if (!res.ok) {
+      const err = res.error ?? res.errorCode ?? '未知错误'
+      usersimImportResultLine.value = `导入失败：${err}`
+      setStatus(`user-sim 导入失败：${err}`)
+      return
+    }
+    usersimImportResultLine.value = `书签 ${res.importedBookmarks} · 摘录 ${res.importedExcerpts} · 跳过已删 ${res.skippedDeleted} · 跳过已有 ${res.skippedExisting} · 映射新增 ${res.mappedAdded} · 行为统计 ${res.behaviorStatsImported}`
+    setStatus(`user-sim 导入完成 · ${usersimImportResultLine.value}`)
+  } finally {
     busy.value = false
   }
 }
@@ -1160,6 +1255,49 @@ onUnmounted(() => {
           </li>
         </ul>
       </details>
+    </section>
+
+    <section class="pc-card" aria-labelledby="pc-usersim">
+      <h2 id="pc-usersim">导入 user-sim 可见包</h2>
+      <p class="pc-hint">
+        仅导入 visible/memory-items.json（必填）与 visible/behavior-stats.json（可选）。禁止导入
+        ground-truth；导入数据只作机制验证，不作产品证据。勾选「半仿真与干扰」清理时可删掉本批映射条目。
+      </p>
+      <div class="pc-row">
+        <label class="pc-inline">
+          memory-items（必填）
+          <input
+            type="file"
+            accept="application/json,.json"
+            :disabled="busy || assertBusy || runBusy"
+            @change="onUsersimMemoryFileChange"
+          />
+        </label>
+        <span v-if="usersimMemoryFileName" class="pc-muted">{{ usersimMemoryFileName }}</span>
+      </div>
+      <div class="pc-row">
+        <label class="pc-inline">
+          behavior-stats（可选）
+          <input
+            type="file"
+            accept="application/json,.json"
+            :disabled="busy || assertBusy || runBusy"
+            @change="onUsersimBehaviorFileChange"
+          />
+        </label>
+        <span v-if="usersimBehaviorFileName" class="pc-muted">{{ usersimBehaviorFileName }}</span>
+      </div>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="busy || assertBusy || runBusy || usersimMemoryJson == null"
+          @click="runUsersimImport"
+        >
+          {{ busy ? '导入中…' : '导入' }}
+        </button>
+      </div>
+      <p v-if="usersimImportResultLine" class="pc-estimate">{{ usersimImportResultLine }}</p>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-clean">

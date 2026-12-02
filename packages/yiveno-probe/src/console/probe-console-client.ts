@@ -327,3 +327,31 @@ export async function probeSeedAssert(): Promise<ProbeSeedAssertResponse> {
     type: 'DEV_PROBE_SEED_ASSERT'
   })
 }
+
+export type ProbeUsersimImportPayload = {
+  memoryItems: unknown
+  behaviorStats?: unknown
+}
+
+export type ProbeUsersimImportResponse =
+  | {
+      ok: true
+      importedBookmarks: number
+      importedExcerpts: number
+      skippedDeleted: number
+      skippedExisting: number
+      mappedAdded: number
+      behaviorStatsImported: number
+    }
+  | FailResponse
+
+/** 导入 user-sim 可见包（memory-items 必填；behavior-stats 可选）。 */
+export async function probeUsersimImport(
+  payload: ProbeUsersimImportPayload
+): Promise<ProbeUsersimImportResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_PROBE_USERSIM_IMPORT',
+    payload
+  })
+}

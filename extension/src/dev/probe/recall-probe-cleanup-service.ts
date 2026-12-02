@@ -7,7 +7,8 @@ import { RECALL_PROBE_PERSONA_ORDER, resolveProbeCorpora } from '@yiveno/probe'
 import type { ProbeCleanupPayload } from '@/core/messaging/debug-messages'
 import {
   clearProbeKeyIdMap,
-  pruneProbeKeyIdMapByMemoryIds
+  pruneProbeKeyIdMapByMemoryIds,
+  readProbeKeyIdMap
 } from '@/dev/probe/probe-key-id-map-storage'
 import {
   isCuratedProbeItem,
@@ -127,6 +128,17 @@ export async function buildProbeCleanupPlan(
   const curatedUrls = buildCuratedProbeUrlSet()
   const bookmarkBarChildCount = await countBookmarkBarChildren()
 
+  // noiseOrDiversity：指纹命中 + usersim: 映射登记条目一并纳入
+  const usersimMappedIds = new Set<string>()
+  if (payload.noiseOrDiversity && !payload.allMemory) {
+    const mapStore = await readProbeKeyIdMap()
+    for (const [key, memoryId] of Object.entries(mapStore.entries)) {
+      if (key.startsWith('usersim:')) {
+        usersimMappedIds.add(memoryId)
+      }
+    }
+  }
+
   const toPurge = activeItems.filter(item => {
     if (!matchesTypeFilter(item, payload.types)) {
       return false
@@ -134,7 +146,10 @@ export async function buildProbeCleanupPlan(
     if (payload.allMemory) {
       return true
     }
-    if (payload.noiseOrDiversity && isProbeNoiseOrDiversityItem(item)) {
+    if (
+      payload.noiseOrDiversity &&
+      (isProbeNoiseOrDiversityItem(item) || usersimMappedIds.has(item.id))
+    ) {
       return true
     }
     if (

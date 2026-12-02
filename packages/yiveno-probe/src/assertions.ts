@@ -127,6 +127,10 @@ export function countProbeMapEntriesByLayer(
   }
 
   for (const key of Object.keys(entries)) {
+    // user-sim 导入映射不计入任一层，避免污染种库断言 counts
+    if (key.startsWith('usersim:')) {
+      continue
+    }
     if (key.startsWith('noise-bm-')) {
       counts.noiseBookmark += 1
       continue

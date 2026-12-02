@@ -12,6 +12,7 @@ import {
   parseGetProbeRunPayload,
   parseListProbeFixturesPayload,
   parseProbeCleanupPayload,
+  parseProbeUsersimImportPayload,
   parseRunProbeBatchPayload,
   parseSeedRecallProbePayload,
   type DebugBackgroundResponse,
@@ -26,6 +27,7 @@ import {
   type DevProbeCleanupResponse,
   type DevProbeLibrarySnapshotResponse,
   type DevProbeSeedAssertResponse,
+  type DevProbeUsersimImportResponse,
   type DevPurgeProbeNoiseResponse,
   type DevProbeBatchReportDto,
   type DevRunProbeBatchResponse,
@@ -50,6 +52,7 @@ import { runProbeSeedAssertions } from '@/dev/probe/recall-probe-assert-service'
 import { cleanupProbeLibrary } from '@/dev/probe/recall-probe-cleanup-service'
 import { purgeProbeNoiseFromLibrary } from '@/dev/probe/recall-probe-purge-service'
 import { seedRecallProbeCorpus } from '@/dev/probe/recall-probe-seed-service'
+import { importUserSimVisiblePackage } from '@/dev/probe/recall-probe-usersim-import-service'
 
 /** 处理全部 DEV_* 消息。 */
 export async function handleDebugBackgroundMessage(
@@ -340,6 +343,21 @@ export async function handleDebugBackgroundMessage(
         const failed: DevProbeSeedAssertResponse = {
           ok: false,
           errorCode: 'DEV_PROBE_SEED_ASSERT_FAILED',
+          ...(error instanceof Error ? { error: error.message } : {})
+        }
+        return failed
+      }
+    }
+    case 'DEV_PROBE_USERSIM_IMPORT': {
+      try {
+        const parsed = parseProbeUsersimImportPayload(message.payload)
+        const result = await importUserSimVisiblePackage(parsed)
+        const ok: DevProbeUsersimImportResponse = { ok: true, ...result }
+        return ok
+      } catch (error) {
+        const failed: DevProbeUsersimImportResponse = {
+          ok: false,
+          errorCode: 'DEV_PROBE_USERSIM_IMPORT_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})
         }
         return failed
