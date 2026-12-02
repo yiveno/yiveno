@@ -178,4 +178,63 @@ describe('probe-run-history-storage M2 fields', () => {
     expect(read!.report.aggregates.clusters?.anyHitRate).toBe(1)
     expect(read!.report.aggregates.negatives?.rejectedCount).toBe(1)
   })
+
+  it('append → get 保留 corpusVersion / genParams / assertionSummary', async () => {
+    const { appendProbeRunRecord, getProbeRunRecord, listProbeRunHistorySummaries } =
+      await import('@/dev/probe/probe-run-history-storage')
+
+    const report: ProbeBatchReport = {
+      recipeId: 'corpus-meta-roundtrip',
+      fillerSeed: 20261202,
+      startedAtIso: '2026-12-02T00:00:00.000Z',
+      finishedAtIso: '2026-12-02T00:01:00.000Z',
+      cases: [],
+      aggregates: {
+        total: 0,
+        judged: 0,
+        top1Count: 0,
+        inTopkCount: 0,
+        missCount: 0,
+        unmappedCount: 0,
+        errorCount: 0,
+        top1Rate: 0,
+        inTop3Rate: 0,
+        missRate: 0,
+        byPersona: {},
+        bySource: {},
+        latencyMs: { p50: 0, p95: 0 }
+      }
+    }
+
+    const genParams = {
+      weakTitleRateBookmark: 0.2,
+      weakTitleRateExcerpt: 0.3,
+      noteRateBookmark: 0.4,
+      noteRateExcerpt: 0.5,
+      excerptSegments: 2 as const,
+      subjectConcentration: 1.1
+    }
+    const assertionSummary = {
+      passed: 4,
+      total: 5,
+      failedKeys: ['counts']
+    }
+
+    const written = await appendProbeRunRecord(report, {
+      corpusVersion: '2026-12-02.1',
+      genParams,
+      assertionSummary
+    })
+    const read = await getProbeRunRecord(written.runId)
+    expect(read).not.toBeNull()
+    expect(read!.corpusVersion).toBe('2026-12-02.1')
+    expect(read!.fillerSeed).toBe(20261202)
+    expect(read!.genParams).toEqual(genParams)
+    expect(read!.assertionSummary).toEqual(assertionSummary)
+
+    const summaries = await listProbeRunHistorySummaries()
+    const summary = summaries.find(row => row.runId === written.runId)
+    expect(summary?.corpusVersion).toBe('2026-12-02.1')
+    expect(summary?.fillerSeed).toBe(20261202)
+  })
 })

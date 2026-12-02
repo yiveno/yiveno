@@ -20,6 +20,7 @@ import {
   type DevColdMemoryImpactResponse,
   type DevColdMemoryLatencyResponse,
   type DevDiffProbeRunsResponse,
+  type DevExportProbeRunHistoryResponse,
   type DevGetProbeBatchProgressResponse,
   type DevGetProbeRunResponse,
   type DevListProbeFixturesResponse,
@@ -46,7 +47,8 @@ import {
 import { buildProbeLibrarySnapshot } from '@/dev/probe/probe-library-snapshot'
 import {
   getProbeRunRecord,
-  listProbeRunHistorySummaries
+  listProbeRunHistorySummaries,
+  listProbeRunRecords
 } from '@/dev/probe/probe-run-history-storage'
 import { runProbeSeedAssertions } from '@/dev/probe/recall-probe-assert-service'
 import { cleanupProbeLibrary } from '@/dev/probe/recall-probe-cleanup-service'
@@ -268,6 +270,35 @@ export async function handleDebugBackgroundMessage(
         return failed
       }
     }
+    case 'DEV_EXPORT_PROBE_RUN_HISTORY': {
+      try {
+        const records = await listProbeRunRecords()
+        const ok: DevExportProbeRunHistoryResponse = {
+          ok: true,
+          runs: records.map(record => ({
+            runId: record.runId,
+            recipeId: record.recipeId,
+            fillerSeed: record.fillerSeed,
+            startedAtIso: record.startedAtIso,
+            finishedAtIso: record.finishedAtIso,
+            report: record.report as DevProbeBatchReportDto,
+            ...(record.corpusVersion !== undefined ? { corpusVersion: record.corpusVersion } : {}),
+            ...(record.genParams !== undefined ? { genParams: record.genParams } : {}),
+            ...(record.assertionSummary !== undefined
+              ? { assertionSummary: record.assertionSummary }
+              : {})
+          }))
+        }
+        return ok
+      } catch (error) {
+        const failed: DevExportProbeRunHistoryResponse = {
+          ok: false,
+          errorCode: 'DEV_PROBE_RUNS_FAILED',
+          ...(error instanceof Error ? { error: error.message } : {})
+        }
+        return failed
+      }
+    }
     case 'DEV_GET_PROBE_RUN': {
       try {
         const parsed = parseGetProbeRunPayload(message.payload)
@@ -336,7 +367,8 @@ export async function handleDebugBackgroundMessage(
         const ok: DevProbeSeedAssertResponse = {
           ok: true,
           pass: result.pass,
-          items: result.items
+          items: result.items,
+          corpusVersion: result.corpusVersion
         }
         return ok
       } catch (error) {

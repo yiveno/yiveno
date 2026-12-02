@@ -21,7 +21,11 @@ import {
   writeProbeBatchProgress
 } from '@/dev/probe/probe-batch-progress-storage'
 import { readProbeKeyIdMap } from '@/dev/probe/probe-key-id-map-storage'
-import { appendProbeRunRecord } from '@/dev/probe/probe-run-history-storage'
+import {
+  appendProbeRunRecord,
+  type ProbeRunAssertionSummary
+} from '@/dev/probe/probe-run-history-storage'
+import { runProbeSeedAssertions } from '@/dev/probe/recall-probe-assert-service'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -81,6 +85,27 @@ export async function runProbeBatch(input: RunProbeBatchInput = {}): Promise<{
     const includeNegatives = input.includeNegatives ?? true
     const recipeId = input.recipeId ?? ctx?.recipeId ?? 'adhoc'
 
+    // 运行前种库断言：失败不阻断，摘要如实写入历史
+    let assertionSummary: ProbeRunAssertionSummary | undefined
+    try {
+      const assertResult = await runProbeSeedAssertions()
+      assertionSummary = {
+        passed: assertResult.items.filter(item => item.pass).length,
+        total: assertResult.items.length,
+        failedKeys: assertResult.items.filter(item => !item.pass).map(item => item.id)
+      }
+      logger.info('DevProbe', '批量探针运行前种库断言', {
+        pass: assertResult.pass,
+        passed: assertionSummary.passed,
+        total: assertionSummary.total,
+        failedKeys: assertionSummary.failedKeys
+      })
+    } catch (error) {
+      logger.warn('DevProbe', '批量探针运行前种库断言抛错（不阻断运行）', {
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+
     const plan = buildProbeBatchCasePlan({
       personas,
       fillerSeed,
@@ -108,7 +133,8 @@ export async function runProbeBatch(input: RunProbeBatchInput = {}): Promise<{
       recipeId,
       fillerSeed,
       clusterBookmarkCount,
-      clusterExcerptCount
+      clusterExcerptCount,
+      corpusVersion: ctx?.corpusVersion ?? null
     })
 
     const rawResults: ProbeBatchCaseResult[] = []
@@ -334,7 +360,11 @@ export async function runProbeBatch(input: RunProbeBatchInput = {}): Promise<{
       }
     }
 
-    const record = await appendProbeRunRecord(report)
+    const record = await appendProbeRunRecord(report, {
+      corpusVersion: ctx?.corpusVersion ?? null,
+      ...(ctx?.genParams !== undefined ? { genParams: ctx.genParams } : {}),
+      ...(assertionSummary !== undefined ? { assertionSummary } : {})
+    })
     await writeProbeBatchProgress({
       runId: record.runId,
       phase: 'done',

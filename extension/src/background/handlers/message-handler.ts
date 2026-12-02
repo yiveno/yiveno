@@ -313,6 +313,7 @@ async function dispatchBackgroundMessage(
     case 'DEV_RUN_PROBE_BATCH':
     case 'DEV_GET_PROBE_BATCH_PROGRESS':
     case 'DEV_LIST_PROBE_RUNS':
+    case 'DEV_EXPORT_PROBE_RUN_HISTORY':
     case 'DEV_GET_PROBE_RUN':
     case 'DEV_DIFF_PROBE_RUNS':
     case 'DEV_PROBE_SEED_ASSERT':

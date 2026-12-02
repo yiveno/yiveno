@@ -30,6 +30,7 @@ import type { ProbeSeedPayload } from '../presets/seed-payload'
 import {
   probeCleanup,
   probeDiffRuns,
+  probeExportRunHistory,
   probeGetBatchProgress,
   probeGetRun,
   probeListRuns,
@@ -57,6 +58,8 @@ const lastProbeKeys = ref<string[]>([])
 const assertBusy = ref(false)
 const assertItems = ref<ProbeSeedAssertItemView[]>([])
 const assertPass = ref<boolean | null>(null)
+/** 断言结果带出的语料版本；null=未记录；undefined=尚未跑过断言 */
+const assertCorpusVersion = ref<string | null | undefined>(undefined)
 
 const assertSummary = computed(() => {
   if (assertPass.value === null || assertItems.value.length === 0) {
@@ -69,6 +72,16 @@ const assertSummary = computed(() => {
   }
   const failed = total - passed
   return `断言 ${passed}/${total} 通过 · ${failed} 项失败`
+})
+
+const assertCorpusVersionLine = computed(() => {
+  if (assertCorpusVersion.value === undefined) {
+    return ''
+  }
+  if (assertCorpusVersion.value === null) {
+    return '语料版本：未记录'
+  }
+  return `语料版本：${assertCorpusVersion.value}`
 })
 
 const seedPersonas = ref<string[]>(['researcher', 'creator', 'developer'])
@@ -462,11 +475,13 @@ async function runSeedAssertions(options?: { statusPrefix?: string }): Promise<v
     if (!res.ok) {
       assertPass.value = false
       assertItems.value = []
+      assertCorpusVersion.value = undefined
       setStatus(`${prefix}断言失败：${res.errorCode ?? ''} ${res.error ?? ''}`.trim())
       return
     }
     assertPass.value = res.pass
     assertItems.value = res.items
+    assertCorpusVersion.value = res.corpusVersion
     const passed = res.items.filter(item => item.pass).length
     const total = res.items.length
     setStatus(
@@ -779,6 +794,35 @@ async function refreshRunHistory(): Promise<void> {
   if (!diffAfterRunId.value && res.runs[0]) {
     diffAfterRunId.value = res.runs[0].runId
   }
+}
+
+function formatHistoryCorpusVersion(version: string | null | undefined): string {
+  return version && version.length > 0 ? version : '—'
+}
+
+function formatHistorySeed(seed: number | null | undefined): string {
+  return typeof seed === 'number' && Number.isFinite(seed) ? String(seed) : '—'
+}
+
+/** 下载全部运行历史为 probe-run-history.json。 */
+async function exportRunHistory(): Promise<void> {
+  if (runHistory.value.length === 0) {
+    return
+  }
+  setStatus('导出运行记录中…')
+  const res = await probeExportRunHistory()
+  if (!res.ok) {
+    setStatus(`导出运行记录失败：${res.errorCode} ${res.error ?? ''}`)
+    return
+  }
+  const blob = new Blob([JSON.stringify(res.runs, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = 'probe-run-history.json'
+  anchor.click()
+  URL.revokeObjectURL(url)
+  setStatus(`已导出运行记录 ${res.runs.length} 条`)
 }
 
 async function runProbeBatchFromForm(): Promise<void> {
@@ -1130,6 +1174,7 @@ onUnmounted(() => {
       <p v-if="assertSummary" class="pc-assert-summary" :data-ok="assertPass ? '1' : '0'">
         {{ assertSummary }}
       </p>
+      <p v-if="assertCorpusVersionLine" class="pc-muted">{{ assertCorpusVersionLine }}</p>
       <ul v-if="assertItems.length" class="pc-assert-list">
         <li
           v-for="item in assertItems"
@@ -1220,8 +1265,11 @@ onUnmounted(() => {
             <button type="button" class="pc-link" @click="loadHistoryRun(run.runId)">
               {{ run.runId }}
             </button>
-            · top1 {{ formatRate(run.top1Rate) }} · in3 {{ formatRate(run.inTop3Rate) }} · miss
-            {{ formatRate(run.missRate) }} · n={{ run.total }}
+            · 语料 {{ formatHistoryCorpusVersion(run.corpusVersion) }} · seed
+            {{ formatHistorySeed(run.fillerSeed) }} · top1 {{ formatRate(run.top1Rate) }} · in3
+            {{ formatRate(run.inTop3Rate) }} · miss {{ formatRate(run.missRate) }} · n={{
+              run.total
+            }}
           </li>
         </ul>
         <p v-else class="pc-hint">尚无运行记录</p>
@@ -1247,6 +1295,14 @@ onUnmounted(() => {
           </label>
           <button type="button" class="pc-btn ghost" :disabled="runBusy" @click="runSelectedDiff">
             对比指标
+          </button>
+          <button
+            type="button"
+            class="pc-btn ghost"
+            :disabled="runBusy || runHistory.length === 0"
+            @click="exportRunHistory"
+          >
+            导出运行记录
           </button>
         </div>
 

@@ -95,10 +95,15 @@ function baseInput(overrides: Partial<ProbeSeedAssertionInput> = {}): ProbeSeedA
 
 describe('evaluateProbeSeedAssertions', () => {
   it('全对齐输入 → 5/5 pass', () => {
-    const result = evaluateProbeSeedAssertions(baseInput())
+    const result = evaluateProbeSeedAssertions(
+      baseInput({
+        seedContext: baseSeedContext({ corpusVersion: '2026-12-02.1' })
+      })
+    )
     expect(result.pass).toBe(true)
     expect(result.items).toHaveLength(5)
     expect(result.items.every(item => item.pass)).toBe(true)
+    expect(result.corpusVersion).toBe('2026-12-02.1')
     expect(result.items.map(item => item.id)).toEqual([
       'counts',
       'mapping-integrity',

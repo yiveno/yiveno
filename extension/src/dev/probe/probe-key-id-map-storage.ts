@@ -37,7 +37,9 @@ const seedContextSchema = z.object({
   /** 每画像混淆组摘录组数 */
   clusterExcerptCount: z.number().int().min(0).optional(),
   /** 生效的 diversity 过程参数（完整值）；旧映射可缺 */
-  genParams: resolvedProbeGenParamsSchema.optional()
+  genParams: resolvedProbeGenParamsSchema.optional(),
+  /** 语料版本（PROBE_CORPUS_VERSION）；旧映射可缺 */
+  corpusVersion: z.string().min(1).optional()
 })
 
 const probeKeyIdMapSchema = z.object({

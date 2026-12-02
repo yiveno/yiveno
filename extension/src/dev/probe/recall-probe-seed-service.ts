@@ -14,6 +14,7 @@ import {
   buildNoiseBookmarkSeeds,
   buildNoiseExcerptSeeds,
   DEFAULT_PROBE_FILLER_SEED,
+  PROBE_CORPUS_VERSION,
   resolveProbeCorpora,
   resolveProbeGenParams,
   splitCountAcrossPersonas,
@@ -530,7 +531,8 @@ export async function seedRecallProbeCorpus(payload: SeedRecallProbePayload): Pr
       noiseExcerptCount: noiseExcerpts.length,
       clusterBookmarkCount,
       clusterExcerptCount,
-      genParams
+      genParams,
+      corpusVersion: PROBE_CORPUS_VERSION
     }
     const mapStore = payload.replace
       ? await replaceProbeKeyIdMap({ entries, seedContext })

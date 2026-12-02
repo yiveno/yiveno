@@ -25,6 +25,8 @@ export type ProbeSeedAssertionItem = {
 export type ProbeSeedAssertionResult = {
   pass: boolean
   items: ProbeSeedAssertionItem[]
+  /** 种库 seedContext.corpusVersion；无上下文或旧映射为 null */
+  corpusVersion: string | null
 }
 
 /** 映射 entries 按层分类计数（书签 / 摘录拆开）。 */
@@ -57,6 +59,8 @@ export type ProbeSeedAssertionSeedContext = {
   clusterBookmarkCount?: number
   clusterExcerptCount?: number
   genParams?: ResolvedProbeGenParams
+  /** 语料版本；旧映射可缺 */
+  corpusVersion?: string
 }
 
 export type ProbeSeedAssertionInput = {
@@ -102,7 +106,8 @@ export function emptyProbeSeedAssertionResult(detail = '尚未播种'): ProbeSee
       label,
       pass: false,
       detail
-    }))
+    })),
+    corpusVersion: null
   }
 }
 
@@ -215,7 +220,8 @@ export function evaluateProbeSeedAssertions(
   const items = [countsItem, mappingItem, curatedItem, negativesItem, genParamsItem]
   return {
     pass: items.every(item => item.pass),
-    items
+    items,
+    corpusVersion: input.seedContext?.corpusVersion ?? null
   }
 }
 

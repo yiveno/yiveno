@@ -530,6 +530,50 @@ export type DevListProbeRunsResponse =
         unmappedCount: number
         latencyP50: number
         latencyP95: number
+        /** 语料版本；旧记录为 null */
+        corpusVersion: string | null
+      }>
+    }
+  | {
+      ok: false
+      errorCode: 'DEV_ONLY' | 'DEV_PROBE_RUNS_FAILED'
+      error?: string
+    }
+
+/** DEV：导出全部运行历史记录（完整 JSON 数组）。 */
+export type DevExportProbeRunHistoryMessage = {
+  scope: BackgroundMessageScope
+  type: 'DEV_EXPORT_PROBE_RUN_HISTORY'
+}
+
+export type DevExportProbeRunHistoryResponse =
+  | {
+      ok: true
+      runs: Array<{
+        runId: string
+        recipeId: string
+        fillerSeed: number
+        startedAtIso: string
+        finishedAtIso: string
+        report: DevProbeBatchReportDto
+        corpusVersion?: string | undefined
+        genParams?:
+          | {
+              weakTitleRateBookmark: number
+              weakTitleRateExcerpt: number
+              noteRateBookmark: number
+              noteRateExcerpt: number
+              excerptSegments: 1 | 2 | 3
+              subjectConcentration: number
+            }
+          | undefined
+        assertionSummary?:
+          | {
+              passed: number
+              total: number
+              failedKeys: string[]
+            }
+          | undefined
       }>
     }
   | {
@@ -613,6 +657,8 @@ export type DevProbeSeedAssertResponse =
       ok: true
       pass: boolean
       items: DevProbeSeedAssertItemDto[]
+      /** 语料版本；无 seedContext 或旧映射为 null */
+      corpusVersion: string | null
     }
   | {
       ok: false
@@ -665,6 +711,7 @@ export type DebugBackgroundMessage =
   | DevRunProbeBatchMessage
   | DevGetProbeBatchProgressMessage
   | DevListProbeRunsMessage
+  | DevExportProbeRunHistoryMessage
   | DevGetProbeRunMessage
   | DevDiffProbeRunsMessage
   | DevProbeSeedAssertMessage
@@ -681,6 +728,7 @@ export type DebugBackgroundResponse =
   | DevRunProbeBatchResponse
   | DevGetProbeBatchProgressResponse
   | DevListProbeRunsResponse
+  | DevExportProbeRunHistoryResponse
   | DevGetProbeRunResponse
   | DevDiffProbeRunsResponse
   | DevProbeSeedAssertResponse

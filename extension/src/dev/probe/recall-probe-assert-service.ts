@@ -110,7 +110,8 @@ export async function runProbeSeedAssertions(): Promise<ProbeSeedAssertionResult
         ...(ctx.clusterExcerptCount !== undefined
           ? { clusterExcerptCount: ctx.clusterExcerptCount }
           : {}),
-        ...(ctx.genParams !== undefined ? { genParams: ctx.genParams } : {})
+        ...(ctx.genParams !== undefined ? { genParams: ctx.genParams } : {}),
+        ...(ctx.corpusVersion !== undefined ? { corpusVersion: ctx.corpusVersion } : {})
       },
       entryCounts,
       entries: map.entries,
@@ -121,6 +122,7 @@ export async function runProbeSeedAssertions(): Promise<ProbeSeedAssertionResult
 
     logger.info('DevProbe', '种库断言完成', {
       pass: result.pass,
+      corpusVersion: result.corpusVersion,
       failed: result.items.filter(item => !item.pass).map(item => item.id)
     })
     flowOk('DevProbe', '种库断言', startedAt, {

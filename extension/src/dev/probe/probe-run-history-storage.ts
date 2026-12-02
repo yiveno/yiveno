@@ -1,7 +1,7 @@
 /**
  * DEV-only：探针批量运行历史（chrome.storage.local）。
  * 键按 recipeId + fillerSeed + 时间戳；供 Console 列表与 diff。
- * M2 新字段一律 optional，历史键不升版，兼容 M1 记录。
+ * M2 / 语料版本等新字段一律 optional，历史键不升版，兼容旧记录。
  */
 
 import { z } from 'zod'
@@ -11,7 +11,7 @@ import {
   writeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 import { logger } from '@/infrastructure/logging/logger'
-import type { ProbeBatchReport } from '@yiveno/probe'
+import type { ProbeBatchReport, ResolvedProbeGenParams } from '@yiveno/probe'
 
 export const PROBE_RUN_HISTORY_STORAGE_KEY = 'yiveno.dev.probeRunHistory.v1'
 
@@ -97,6 +97,21 @@ const reportSchema = z.object({
   aggregates: aggregatesSchema
 })
 
+const resolvedProbeGenParamsSchema = z.object({
+  weakTitleRateBookmark: z.number().min(0).max(1),
+  weakTitleRateExcerpt: z.number().min(0).max(1),
+  noteRateBookmark: z.number().min(0).max(1),
+  noteRateExcerpt: z.number().min(0).max(1),
+  excerptSegments: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  subjectConcentration: z.number().min(0)
+})
+
+const assertionSummarySchema = z.object({
+  passed: z.number().int().min(0),
+  total: z.number().int().min(0),
+  failedKeys: z.array(z.string())
+})
+
 const runRecordSchema = z.object({
   /** `${recipeId}__${fillerSeed}__${timestampMs}` */
   runId: z.string(),
@@ -104,7 +119,13 @@ const runRecordSchema = z.object({
   fillerSeed: z.number().int(),
   startedAtIso: z.string(),
   finishedAtIso: z.string(),
-  report: reportSchema
+  report: reportSchema,
+  /** 语料版本；旧记录可缺 */
+  corpusVersion: z.string().min(1).optional(),
+  /** 播种时 genParams 快照；旧记录可缺 */
+  genParams: resolvedProbeGenParamsSchema.optional(),
+  /** 运行前种库断言摘要；旧记录可缺；断言失败仍如实写入 */
+  assertionSummary: assertionSummarySchema.optional()
 })
 
 const historyStoreSchema = z.object({
@@ -114,6 +135,14 @@ const historyStoreSchema = z.object({
 
 export type ProbeRunRecord = z.infer<typeof runRecordSchema>
 export type ProbeRunHistoryStore = z.infer<typeof historyStoreSchema>
+
+export type ProbeRunAssertionSummary = z.infer<typeof assertionSummarySchema>
+
+export type AppendProbeRunRecordMeta = {
+  corpusVersion?: string | null | undefined
+  genParams?: ResolvedProbeGenParams | undefined
+  assertionSummary?: ProbeRunAssertionSummary | undefined
+}
 
 export type ProbeRunHistorySummary = {
   runId: string
@@ -128,6 +157,8 @@ export type ProbeRunHistorySummary = {
   unmappedCount: number
   latencyP50: number
   latencyP95: number
+  /** 语料版本；旧记录为 null */
+  corpusVersion: string | null
 }
 
 function toSummary(run: ProbeRunRecord): ProbeRunHistorySummary {
@@ -143,7 +174,8 @@ function toSummary(run: ProbeRunRecord): ProbeRunHistorySummary {
     missRate: run.report.aggregates.missRate,
     unmappedCount: run.report.aggregates.unmappedCount,
     latencyP50: run.report.aggregates.latencyMs.p50,
-    latencyP95: run.report.aggregates.latencyMs.p95
+    latencyP95: run.report.aggregates.latencyMs.p95,
+    corpusVersion: run.corpusVersion ?? null
   }
 }
 
@@ -165,20 +197,30 @@ export function buildProbeRunId(input: {
   return `${safeRecipe}__${input.fillerSeed}__${input.startedAtMs}`
 }
 
-export async function appendProbeRunRecord(report: ProbeBatchReport): Promise<ProbeRunRecord> {
+export async function appendProbeRunRecord(
+  report: ProbeBatchReport,
+  meta?: AppendProbeRunRecordMeta
+): Promise<ProbeRunRecord> {
   const startedAtMs = Date.parse(report.startedAtIso) || Date.now()
   const runId = buildProbeRunId({
     recipeId: report.recipeId,
     fillerSeed: report.fillerSeed,
     startedAtMs
   })
+  const corpusVersion =
+    typeof meta?.corpusVersion === 'string' && meta.corpusVersion.length > 0
+      ? meta.corpusVersion
+      : undefined
   const record: ProbeRunRecord = {
     runId,
     recipeId: report.recipeId,
     fillerSeed: report.fillerSeed,
     startedAtIso: report.startedAtIso,
     finishedAtIso: report.finishedAtIso,
-    report
+    report,
+    ...(corpusVersion !== undefined ? { corpusVersion } : {}),
+    ...(meta?.genParams !== undefined ? { genParams: meta.genParams } : {}),
+    ...(meta?.assertionSummary !== undefined ? { assertionSummary: meta.assertionSummary } : {})
   }
   const store = await readStore()
   const nextRuns = [record, ...store.runs.filter(item => item.runId !== runId)].slice(0, MAX_RUNS)
@@ -189,7 +231,8 @@ export async function appendProbeRunRecord(report: ProbeBatchReport): Promise<Pr
   logger.info('DevProbe', '已持久化探针运行记录', {
     runId,
     total: report.aggregates.total,
-    top1Rate: report.aggregates.top1Rate
+    top1Rate: report.aggregates.top1Rate,
+    corpusVersion: record.corpusVersion ?? null
   })
   return record
 }
@@ -197,6 +240,12 @@ export async function appendProbeRunRecord(report: ProbeBatchReport): Promise<Pr
 export async function listProbeRunHistorySummaries(): Promise<ProbeRunHistorySummary[]> {
   const store = await readStore()
   return store.runs.map(toSummary)
+}
+
+/** 全部运行记录（供 Console 导出 JSON）。 */
+export async function listProbeRunRecords(): Promise<ProbeRunRecord[]> {
+  const store = await readStore()
+  return [...store.runs]
 }
 
 export async function getProbeRunRecord(runId: string): Promise<ProbeRunRecord | null> {

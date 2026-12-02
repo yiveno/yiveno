@@ -187,9 +187,37 @@ export type ProbeRunHistorySummary = {
   unmappedCount: number
   latencyP50: number
   latencyP95: number
+  /** 语料版本；旧记录为 null */
+  corpusVersion: string | null
 }
 
 export type ProbeListRunsResponse = { ok: true; runs: ProbeRunHistorySummary[] } | FailResponse
+
+export type ProbeRunHistoryExportRecord = {
+  runId: string
+  recipeId: string
+  fillerSeed: number
+  startedAtIso: string
+  finishedAtIso: string
+  report: ProbeBatchReportView
+  corpusVersion?: string
+  genParams?: {
+    weakTitleRateBookmark: number
+    weakTitleRateExcerpt: number
+    noteRateBookmark: number
+    noteRateExcerpt: number
+    excerptSegments: 1 | 2 | 3
+    subjectConcentration: number
+  }
+  assertionSummary?: {
+    passed: number
+    total: number
+    failedKeys: string[]
+  }
+}
+
+export type ProbeExportRunHistoryResponse =
+  { ok: true; runs: ProbeRunHistoryExportRecord[] } | FailResponse
 
 export type ProbeGetRunResponse =
   { ok: true; runId: string; report: ProbeBatchReportView } | FailResponse
@@ -286,6 +314,14 @@ export async function probeListRuns(): Promise<ProbeListRunsResponse> {
   })
 }
 
+/** 导出全部运行历史记录（完整数组）。 */
+export async function probeExportRunHistory(): Promise<ProbeExportRunHistoryResponse> {
+  return sendProbeMessage({
+    scope: 'background',
+    type: 'DEV_EXPORT_PROBE_RUN_HISTORY'
+  })
+}
+
 /** 读取单次运行报告。 */
 export async function probeGetRun(runId: string): Promise<ProbeGetRunResponse> {
   return sendProbeMessage({
@@ -319,6 +355,7 @@ export type ProbeSeedAssertResponse =
       ok: true
       pass: boolean
       items: ProbeSeedAssertItemView[]
+      corpusVersion: string | null
     }
   | FailResponse
 

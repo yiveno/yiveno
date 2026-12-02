@@ -46,6 +46,7 @@ export {
 export type { ProbeClusterMeta } from './clusters'
 export { PROBE_NEGATIVE_CLUES } from './negatives'
 export type { ProbeNegativeClue } from './negatives'
+export { PROBE_CORPUS_VERSION } from './version'
 export {
   contentWordIntersection,
   contentWords,
