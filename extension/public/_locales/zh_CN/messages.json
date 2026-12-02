@@ -2059,6 +2059,15 @@
   "vault_sort_oldest": {
     "message": "最早在前"
   },
+  "vault_sort_by_relevance": {
+    "message": "按相关性排序"
+  },
+  "vault_clear_query": {
+    "message": "清除查找文字"
+  },
+  "vault_criteria_panel_aria": {
+    "message": "查找条件"
+  },
   "vault_search_no_results_title": {
     "message": "没有找到匹配的内容"
   },

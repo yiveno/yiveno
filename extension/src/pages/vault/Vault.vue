@@ -4,7 +4,6 @@ import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
-import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
@@ -30,13 +29,24 @@ import {
   buildVaultTypeLocationSearch,
   isVaultBookmarkTreeBrowse,
   VAULT_LIST_LIMIT,
-  VAULT_TYPE_FILTERS,
   parseVaultTypeFromLocationSearch,
   resolveVaultTypeFilter,
   shouldShowVaultListCapNote,
   vaultFilterToListType,
   type VaultTypeFilter
 } from '@/core/memory/vault-tabs'
+import {
+  collapseVaultCriteriaOnEscape,
+  expandVaultCriteriaOnEntryActivate,
+  isVaultFilterChipId,
+  listVaultFilterChipIds,
+  resolveVaultCriteriaExpandedOnPointerDown
+} from '@/pages/vault/vault-search-criteria'
+import {
+  deriveVaultResultView,
+  resolveTreeBrowseSessionEntered,
+  type VaultResultView
+} from '@/pages/vault/vault-result-view'
 import { parseChromeBookmarkTreeChangedMessage } from '@/core/messaging/ui-messages'
 import { tChromeBookmarkImportError, tImportError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
@@ -52,14 +62,12 @@ import {
   searchVaultItems,
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import { shouldClearExcerptListLoading } from '@/pages/vault/vault-excerpt-list-loading'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
-import BookmarkVaultTree from '@/pages/vault/BookmarkVaultTree.vue'
-import ExcerptVaultList from '@/pages/vault/ExcerptVaultList.vue'
+import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
 import {
   isVaultBookmarkImportFailed,
   isVaultBookmarkImporting,
@@ -132,6 +140,13 @@ const excerptListLoading = ref(false)
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 /** 书签树过滤后可见行数（含文件夹）；仅书签浏览态用。 */
 const bookmarkVisibleRowCount = ref(0)
+/** 本会话是否进过书签树浏览（树保活门闩，只升不降）。 */
+const treeBrowseSessionEntered = ref(false)
+/** 页头搜索条件面板展开（不驱动加载；收起不重置条件）。 */
+const criteriaPanelExpanded = ref(false)
+const vaultSearchEntryRef = ref<HTMLElement | null>(null)
+const vaultCriteriaPanelRef = ref<HTMLElement | null>(null)
+const vaultSearchInputRef = ref<HTMLInputElement | null>(null)
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
 /** 书签索引节点表（悬浮详情文件夹路径；随 index 重建）。 */
 const bookmarkNodeById = computed(() =>
@@ -228,10 +243,6 @@ const showingBookmarkTreeBrowse = computed(
   () => isVaultBookmarkTreeBrowse(activeFilter.value) && !hasActiveVaultQuery.value
 )
 
-const showFlatListSearchNoResults = computed(
-  () => hasActiveVaultQuery.value && listRows.value.length === 0 && loadState.value === 'ready'
-)
-
 const showExcerptListCapNote = computed(() =>
   shouldShowVaultListCapNote(listTotal.value, listRows.value.length)
 )
@@ -262,6 +273,59 @@ function onVaultSearchInput(event: Event): void {
   }
   searchText.value = target.value
   scheduleVaultSearchDebounce(target.value)
+}
+
+function expandCriteriaPanel(): void {
+  criteriaPanelExpanded.value = expandVaultCriteriaOnEntryActivate()
+}
+
+function collapseCriteriaPanelAndFocusEntry(): void {
+  criteriaPanelExpanded.value = collapseVaultCriteriaOnEscape()
+  vaultSearchInputRef.value?.focus()
+}
+
+function onVaultSearchEntryFocus(): void {
+  expandCriteriaPanel()
+}
+
+function onVaultCriteriaEscapeKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !criteriaPanelExpanded.value) {
+    return
+  }
+  event.preventDefault()
+  collapseCriteriaPanelAndFocusEntry()
+}
+
+function onDocumentPointerDownForCriteria(event: PointerEvent): void {
+  if (!criteriaPanelExpanded.value) {
+    return
+  }
+  const target = event.target
+  if (!(target instanceof Node)) {
+    return
+  }
+  const insideEntry = vaultSearchEntryRef.value?.contains(target) === true
+  const insidePanel = vaultCriteriaPanelRef.value?.contains(target) === true
+  criteriaPanelExpanded.value = resolveVaultCriteriaExpandedOnPointerDown(
+    true,
+    insideEntry || insidePanel
+  )
+}
+
+function onVaultFilterChipClick(filter: string): void {
+  if (!isVaultFilterChipId(filter)) {
+    return
+  }
+  activeFilter.value = filter
+}
+
+function clearVaultQuery(): void {
+  searchText.value = ''
+  if (searchDebounceTimer !== null) {
+    clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+  }
+  debouncedQuery.value = ''
 }
 
 function onVaultSortChange(event: Event): void {
@@ -436,20 +500,51 @@ const activeTab = computed(() => {
   }
 })
 
-const vaultSectionTabsId = useId()
 const vaultSortSelectId = useId()
-const vaultPanelId = `${vaultSectionTabsId}-panel`
-const vaultActiveTabId = computed(() => `${vaultSectionTabsId}-tab-${activeFilter.value}`)
-const vaultTypeTabItems = computed(() =>
-  VAULT_TYPE_FILTERS.map(tab => ({
-    id: tab.filter,
-    label: t(tab.labelKey)
-  }))
+const vaultCriteriaPanelId = useId()
+const vaultFilterChipsId = useId()
+
+const vaultFilterChipItems = computed(() =>
+  listVaultFilterChipIds().map(filter => {
+    const def = resolveVaultTypeFilter(filter)
+    return {
+      filter,
+      label: t(def.labelKey)
+    }
+  })
 )
 
 /** 浏览态显示时间排序；搜索态按分数；书签树无排序。 */
 const showVaultSortControl = computed(
   () => !showingBookmarkTreeBrowse.value && !hasActiveVaultQuery.value
+)
+
+/** 搜索态条件面板内「按相关性」说明。 */
+const showVaultRelevanceSortNote = computed(
+  () => hasActiveVaultQuery.value && !showingBookmarkTreeBrowse.value
+)
+
+const vaultResultView = computed((): VaultResultView =>
+  deriveVaultResultView({
+    loadState: loadState.value,
+    errorMessage: errorMessage.value,
+    showingBookmarkTreeBrowse: showingBookmarkTreeBrowse.value,
+    listRows: listRows.value,
+    listTotal: listTotal.value,
+    hasActiveVaultQuery: hasActiveVaultQuery.value,
+    emptyTitle: activeTab.value.emptyTitle,
+    emptyBody: activeTab.value.emptyBody,
+    listRefreshing: excerptListLoading.value && loadState.value === 'ready',
+    bookmarkIndex: bookmarkIndex.value,
+    showBookmarkImportWaiting: showBookmarkImportWaiting.value,
+    showBookmarkImportFailedEmpty: showBookmarkImportFailedEmpty.value,
+    showBookmarkImportProgress: showBookmarkImportProgress.value,
+    showBookmarkImportFailedBanner: showBookmarkImportFailedBanner.value,
+    bookmarkImportDetailLine: bookmarkImportDetailLine.value,
+    bookmarkImportPercent: bookmarkImportPercent.value,
+    bookmarkImportFailedReason: bookmarkImportFailedReason.value,
+    bookmarkSyncReady: bookmarkSyncReady.value
+  })
 )
 
 /** 列表由子组件内部滚动时，外层 panel 不再叠第二层 overflow。 */
@@ -1226,6 +1321,13 @@ watch(
   { immediate: true }
 )
 
+watch(showingBookmarkTreeBrowse, showing => {
+  treeBrowseSessionEntered.value = resolveTreeBrowseSessionEntered(
+    treeBrowseSessionEntered.value,
+    showing
+  )
+})
+
 /** query / sort 变化：搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
 watch([debouncedQuery, sort], () => {
   if (isVaultBookmarkTreeBrowse(activeFilter.value) && !debouncedQuery.value.trim()) {
@@ -1242,12 +1344,16 @@ onMounted(() => {
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   chrome.storage.onChanged.addListener(handleVaultRevisionStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
+  document.addEventListener('pointerdown', onDocumentPointerDownForCriteria, true)
+  document.addEventListener('keydown', onVaultCriteriaEscapeKeydown, true)
 })
 
 onUnmounted(() => {
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   chrome.storage.onChanged.removeListener(handleVaultRevisionStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
+  document.removeEventListener('pointerdown', onDocumentPointerDownForCriteria, true)
+  document.removeEventListener('keydown', onVaultCriteriaEscapeKeydown, true)
   if (bookmarkTreeRefreshTimer !== null) {
     clearTimeout(bookmarkTreeRefreshTimer)
     bookmarkTreeRefreshTimer = null
@@ -1264,7 +1370,44 @@ onUnmounted(() => {
   <main class="vault-shell">
     <header class="vault-header">
       <AppPageHeader current="vault" class="vault-header-top" @navigate-error="showToastError" />
-      <h1 class="vault-title">{{ t('vault_title') }}</h1>
+      <div class="vault-title-row">
+        <h1 class="vault-title">{{ t('vault_title') }}</h1>
+        <div ref="vaultSearchEntryRef" class="vault-search-entry">
+          <input
+            ref="vaultSearchInputRef"
+            class="vault-search-input"
+            type="search"
+            :value="searchText"
+            :placeholder="t('vault_search_placeholder')"
+            :aria-label="t('vault_search_aria')"
+            :aria-expanded="criteriaPanelExpanded ? 'true' : 'false'"
+            :aria-controls="vaultCriteriaPanelId"
+            maxlength="200"
+            @input="onVaultSearchInput"
+            @focus="onVaultSearchEntryFocus"
+            @click="expandCriteriaPanel"
+            @keydown="onVaultCriteriaEscapeKeydown"
+          />
+        </div>
+      </div>
+      <div
+        :id="vaultFilterChipsId"
+        class="vault-filter-chips"
+        role="group"
+        :aria-label="t('vault_tabs_aria')"
+      >
+        <button
+          v-for="chip in vaultFilterChipItems"
+          :key="chip.filter"
+          type="button"
+          class="vault-filter-chip"
+          :class="{ 'vault-filter-chip--active': activeFilter === chip.filter }"
+          :aria-pressed="activeFilter === chip.filter ? 'true' : 'false'"
+          @click="onVaultFilterChipClick(chip.filter)"
+        >
+          {{ chip.label }}
+        </button>
+      </div>
       <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
       <p class="vault-review-entry">
         <AppButton type="button" variant="text" @click="openDailyReview">
@@ -1273,24 +1416,42 @@ onUnmounted(() => {
       </p>
     </header>
 
-    <div class="vault-layout">
-      <AppSectionTabs
-        v-model="activeFilter"
-        :items="vaultTypeTabItems"
-        :ariaLabel="t('vault_tabs_aria')"
-        :panel-id="vaultPanelId"
-        :id-prefix="vaultSectionTabsId"
-        layout="side"
-        class="vault-tabs"
-      />
-
-      <section
-        :id="vaultPanelId"
-        class="vault-panel surface-panel-white"
-        role="tabpanel"
-        :aria-labelledby="vaultActiveTabId"
-        :aria-label="activeTab.label"
+    <div
+      v-show="criteriaPanelExpanded"
+      :id="vaultCriteriaPanelId"
+      ref="vaultCriteriaPanelRef"
+      class="vault-criteria-panel"
+      role="region"
+      :aria-label="t('vault_criteria_panel_aria')"
+      @keydown="onVaultCriteriaEscapeKeydown"
+    >
+      <label v-if="showVaultSortControl" class="vault-sort-label" :for="vaultSortSelectId">
+        <span class="vault-sort-label-text">{{ t('vault_sort_label') }}</span>
+        <select
+          :id="vaultSortSelectId"
+          class="vault-sort-select"
+          :value="sort"
+          @change="onVaultSortChange"
+        >
+          <option value="newest">{{ t('vault_sort_newest') }}</option>
+          <option value="oldest">{{ t('vault_sort_oldest') }}</option>
+        </select>
+      </label>
+      <p v-else-if="showVaultRelevanceSortNote" class="vault-relevance-note" role="status">
+        {{ t('vault_sort_by_relevance') }}
+      </p>
+      <AppButton
+        v-if="hasActiveVaultQuery || searchText.trim().length > 0"
+        type="button"
+        variant="outlined"
+        @click="clearVaultQuery"
       >
+        {{ t('vault_clear_query') }}
+      </AppButton>
+    </div>
+
+    <div class="vault-layout">
+      <section class="vault-panel surface-panel-white" role="region" :aria-label="activeTab.label">
         <header
           v-if="loadState === 'ready' && (hasExportableVaultItems || showAssetTotal)"
           class="vault-panel-header"
@@ -1314,169 +1475,31 @@ onUnmounted(() => {
           class="vault-panel-body"
           :class="{ 'vault-panel-body--inner-scroll': vaultPanelUsesInnerScroll }"
         >
-          <div class="vault-toolbar" role="search">
-            <input
-              class="vault-search-input"
-              type="search"
-              :value="searchText"
-              :placeholder="t('vault_search_placeholder')"
-              :aria-label="t('vault_search_aria')"
-              maxlength="200"
-              @input="onVaultSearchInput"
-            />
-            <label v-if="showVaultSortControl" class="vault-sort-label" :for="vaultSortSelectId">
-              <span class="vault-sort-label-text">{{ t('vault_sort_label') }}</span>
-              <select
-                :id="vaultSortSelectId"
-                class="vault-sort-select"
-                :value="sort"
-                @change="onVaultSortChange"
-              >
-                <option value="newest">{{ t('vault_sort_newest') }}</option>
-                <option value="oldest">{{ t('vault_sort_oldest') }}</option>
-              </select>
-            </label>
-          </div>
-
-          <p v-if="excerptListLoading && loadState === 'ready'" class="vault-status" role="status">
-            {{ t('vault_loading') }}
-          </p>
-
-          <p v-if="loadState === 'loading'" class="vault-status" role="status">
-            {{ t('vault_loading') }}
-          </p>
-
-          <div v-else-if="loadState === 'error'" class="vault-error-block" role="alert">
-            <p class="vault-error">{{ errorMessage }}</p>
-            <AppIconButton
-              type="button"
-              :title="t('vault_retry')"
-              :aria-label="t('vault_retry')"
-              @click="loadPanel"
-            >
-              <AppIcon name="refresh" size="22px" />
-            </AppIconButton>
-          </div>
-
-          <template v-else-if="showingBookmarkTreeBrowse">
-            <div v-if="showBookmarkImportWaiting" class="vault-empty" role="status">
-              <p class="vault-empty-title">{{ t('vault_bookmark_importing_title') }}</p>
-              <p class="vault-empty-copy">{{ t('vault_bookmark_importing_body') }}</p>
-              <p class="vault-import-detail">{{ bookmarkImportDetailLine }}</p>
-              <AppLinearProgress
-                class="vault-import-bar"
-                :value="bookmarkImportPercent"
-                :aria-label="t('vault_bookmark_import_progress_aria')"
-              />
-            </div>
-            <div v-else-if="showBookmarkImportFailedEmpty" class="vault-empty" role="alert">
-              <p class="vault-empty-title">{{ t('vault_bookmark_import_failed_title') }}</p>
-              <p class="vault-empty-copy">{{ bookmarkImportFailedReason }}</p>
-              <AppButton
-                type="button"
-                variant="tonal"
-                :disabled="retryingBookmarkImport"
-                @click="retryBookmarkImport"
-              >
-                {{
-                  retryingBookmarkImport
-                    ? t('vault_bookmark_import_progress_indeterminate')
-                    : t('vault_bookmark_import_retry')
-                }}
-              </AppButton>
-            </div>
-            <div
-              v-else-if="!bookmarkIndex || bookmarkIndex.bookmarkCount === 0"
-              class="vault-empty"
-            >
-              <p class="vault-empty-title">{{ activeTab.emptyTitle }}</p>
-              <p class="vault-empty-copy">{{ activeTab.emptyBody }}</p>
-            </div>
-            <div v-else class="vault-bookmark-tree-host">
-              <div v-if="showBookmarkImportProgress" class="vault-import-banner" role="status">
-                <p class="vault-import-detail">{{ bookmarkImportDetailLine }}</p>
-                <AppLinearProgress
-                  class="vault-import-bar"
-                  :value="bookmarkImportPercent"
-                  :aria-label="t('vault_bookmark_import_progress_aria')"
-                />
-              </div>
-              <div
-                v-else-if="showBookmarkImportFailedBanner"
-                class="vault-import-banner vault-import-banner--failed"
-                role="alert"
-              >
-                <p class="vault-import-detail">{{ bookmarkImportFailedReason }}</p>
-                <AppButton
-                  type="button"
-                  variant="tonal"
-                  :disabled="retryingBookmarkImport"
-                  @click="retryBookmarkImport"
-                >
-                  {{
-                    retryingBookmarkImport
-                      ? t('vault_bookmark_import_progress_indeterminate')
-                      : t('vault_bookmark_import_retry')
-                  }}
-                </AppButton>
-              </div>
-              <BookmarkVaultTree
-                :index="bookmarkIndex"
-                query=""
-                :show-unsynced-flags="bookmarkSyncReady"
-                :show-detail-export-selection="detailExportMode"
-                :selected-detail-export-ids="selectedDetailExportIds"
-                :detail-export-selection-revision="detailExportSelectionRevision"
-                :deleting-id="deletingId"
-                :auto-extract-index="autoExtractIndex"
-                @edit-note="openNoteEditor"
-                @open-bookmark="handleOpenBookmark"
-                @toggle-detail-export-selection="handleToggleDetailExportSelection"
-                @delete-bookmark="handleDeleteBookmark"
-                @visible-row-count-change="handleBookmarkVisibleRowCountChange"
-              />
-            </div>
-          </template>
-
-          <template v-else>
-            <p v-if="showExcerptListCapNote" class="vault-list-cap-note" role="status">
-              {{ excerptListCapNoteLabel }}
-            </p>
-            <div v-if="showFlatListSearchNoResults" class="vault-empty" role="status">
-              <p class="vault-empty-title">{{ t('vault_search_no_results_title') }}</p>
-              <p class="vault-empty-copy">{{ t('vault_search_no_results_body') }}</p>
-            </div>
-            <div v-else-if="listRows.length === 0" class="vault-empty">
-              <p class="vault-empty-title">{{ activeTab.emptyTitle }}</p>
-              <p class="vault-empty-copy">{{ activeTab.emptyBody }}</p>
-            </div>
-
-            <div v-else class="vault-list-scroll-host">
-              <ExcerptVaultList
-                :rows="listRows"
-                :detail-export-mode="detailExportMode"
-                :selected-detail-export-ids="selectedDetailExportIds"
-                :detail-export-selection-revision="detailExportSelectionRevision"
-                :deleting-id="deletingId"
-                :auto-extract-index="autoExtractIndex"
-                :bookmark-node-by-id="bookmarkNodeById"
-                @activate="handleVaultRowActivate"
-                @edit-note="openNoteEditor"
-                @delete-excerpt="handleDeleteExcerpt"
-                @delete-bookmark="handleDeleteBookmark"
-              />
-            </div>
-            <div v-if="showExcerptListCapNote" class="vault-load-more">
-              <AppButton
-                type="button"
-                variant="tonal"
-                :disabled="loadingMoreExcerpts"
-                @click="loadMoreExcerpts"
-              >
-                {{ loadingMoreExcerpts ? t('vault_loading') : t('vault_load_more') }}
-              </AppButton>
-            </div>
-          </template>
+          <VaultResultContent
+            :result="vaultResultView"
+            :tree-keepalive-index="bookmarkIndex"
+            :tree-browse-session-entered="treeBrowseSessionEntered"
+            :detail-export-mode="detailExportMode"
+            :selected-detail-export-ids="selectedDetailExportIds"
+            :detail-export-selection-revision="detailExportSelectionRevision"
+            :deleting-id="deletingId"
+            :auto-extract-index="autoExtractIndex"
+            :bookmark-node-by-id="bookmarkNodeById"
+            :bookmark-sync-ready="bookmarkSyncReady"
+            :retrying-bookmark-import="retryingBookmarkImport"
+            :cap-note-label="excerptListCapNoteLabel"
+            :loading-more-excerpts="loadingMoreExcerpts"
+            @retry="loadPanel"
+            @retry-bookmark-import="retryBookmarkImport"
+            @load-more="loadMoreExcerpts"
+            @activate="handleVaultRowActivate"
+            @edit-note="openNoteEditor"
+            @delete-excerpt="handleDeleteExcerpt"
+            @delete-bookmark="handleDeleteBookmark"
+            @open-bookmark="handleOpenBookmark"
+            @toggle-detail-export-selection="handleToggleDetailExportSelection"
+            @visible-row-count-change="handleBookmarkVisibleRowCountChange"
+          />
         </div>
       </section>
     </div>
@@ -1605,10 +1628,66 @@ onUnmounted(() => {
   color: var(--on-surface-muted);
 }
 
+.vault-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+
 .vault-title {
-  margin: 0 0 var(--space-xs);
+  flex: 1 1 auto;
+  margin: 0;
   font-size: var(--text-display);
   line-height: var(--leading-tight);
+}
+
+.vault-search-entry {
+  flex: 1 1 14rem;
+  min-width: min(100%, 14rem);
+  max-width: 24rem;
+}
+
+.vault-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-xs);
+}
+
+.vault-filter-chip {
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 0;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--on-surface);
+  background: var(--surface-white);
+  cursor: pointer;
+}
+
+.vault-filter-chip:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.vault-filter-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.vault-filter-chip--active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-white));
 }
 
 .vault-subtitle {
@@ -1622,31 +1701,37 @@ onUnmounted(() => {
   margin: var(--space-xs) 0 0;
 }
 
+.vault-criteria-panel {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.vault-relevance-note {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
 .vault-layout {
-  display: grid;
+  display: flex;
   flex: 1;
-  align-items: stretch;
-  grid-template-columns: minmax(10.5rem, 12rem) minmax(0, 1fr);
+  flex-direction: column;
   min-height: 0;
   border-top: 1px solid var(--border);
 }
 
-.vault-tabs {
-  align-self: stretch;
-  align-content: start;
-  grid-auto-flow: row;
-  width: 100%;
-  min-height: 0;
-  padding: var(--space-sm);
-  border: none;
-  border-right: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--surface);
-  overflow-y: auto;
-}
-
 .vault-panel {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -1666,18 +1751,9 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border);
 }
 
-.vault-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-sm);
-}
-
 .vault-search-input {
-  flex: 1 1 12rem;
   box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   margin: 0;
   padding: var(--space-sm);
@@ -1757,85 +1833,6 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-.vault-bookmark-tree-host,
-.vault-list-scroll-host {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-
-.vault-list-cap-note {
-  flex-shrink: 0;
-  margin: 0 0 var(--space-sm);
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
-.vault-status,
-.vault-error {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-}
-
-.vault-error {
-  color: var(--danger);
-}
-
-.vault-error-block {
-  display: grid;
-  gap: var(--space-xs);
-  justify-items: start;
-}
-
-.vault-empty {
-  display: grid;
-  gap: var(--space-xs);
-  padding: var(--space-lg) var(--space-xs);
-}
-
-.vault-empty-title {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-}
-
-.vault-empty-copy {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
-.vault-import-banner {
-  display: grid;
-  flex-shrink: 0;
-  gap: var(--space-xs);
-  margin-bottom: var(--space-sm);
-  justify-items: start;
-}
-
-.vault-load-more {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: center;
-  margin-top: var(--space-sm);
-}
-
-.vault-import-detail {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-}
-
-.vault-import-bar {
-  width: 100%;
-  max-width: 20rem;
-}
-
 .vault-note-dialog-target {
   margin: 0;
   font-size: var(--text-meta);
@@ -1847,14 +1844,9 @@ onUnmounted(() => {
 }
 
 @media (width <= 640px) {
-  .vault-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .vault-tabs {
-    min-height: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
+  .vault-search-entry {
+    flex: 1 1 100%;
+    max-width: none;
   }
 }
 </style>

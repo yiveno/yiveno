@@ -2062,6 +2062,15 @@
   "vault_sort_oldest": {
     "message": "Oldest first"
   },
+  "vault_sort_by_relevance": {
+    "message": "Sorted by relevance"
+  },
+  "vault_clear_query": {
+    "message": "Clear find text"
+  },
+  "vault_criteria_panel_aria": {
+    "message": "Find filters"
+  },
   "vault_search_no_results_title": {
     "message": "No matches"
   },

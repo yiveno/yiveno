@@ -1,0 +1,198 @@
+/**
+ * 金库结果视图状态：由加载态 + 筛选/浏览形态汇合派生的判别联合。
+ * 展示组件只消费本状态，不持有 query / 筛选。
+ */
+
+import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
+import { shouldShowVaultListCapNote } from '@/core/memory/vault-tabs'
+import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
+
+/** 页面级加载态（与 Vault.vue LoadState 对齐）。 */
+export type VaultResultLoadState = 'loading' | 'ready' | 'error'
+
+/**
+ * 书签树导入 / 空态表面。
+ * - waiting：导入中且尚无可见书签
+ * - failed_empty：导入失败且树空
+ * - empty：无导入忙碌、树空
+ * - content：有书签可渲染（可选进度/失败横幅）
+ */
+export type VaultTreeImportSurface =
+  | {
+      type: 'waiting' // 导入等待空态
+      detailLine: string
+      percent: number | undefined
+    }
+  | {
+      type: 'failed_empty' // 导入失败空态
+      reason: string
+    }
+  | {
+      type: 'empty' // 无书签空态
+    }
+  | {
+      type: 'content' // 树内容 + 可选横幅
+      banner:
+        | { kind: 'none' } // 无横幅
+        | {
+            kind: 'progress' // 导入进度横幅
+            detailLine: string
+            percent: number | undefined
+          }
+        | {
+            kind: 'failed' // 导入失败横幅（树仍可见）
+            reason: string
+          }
+    }
+
+/**
+ * 统一结果状态（内容区渲染契约）。
+ * - loading / error：状态面
+ * - flat：平铺列表（含搜索无结果 / 空态 / 分页提示）
+ * - tree：书签树（含导入表面）
+ */
+export type VaultResultView =
+  | { kind: 'loading' } // 整页加载
+  | { kind: 'error'; message: string } // 错误态
+  | {
+      kind: 'flat' // 平铺命中 / 浏览列表
+      rows: readonly ExcerptVaultListRow[]
+      total: number
+      showCapNote: boolean
+      showSearchNoResults: boolean
+      emptyTitle: string
+      emptyBody: string
+      /** ready 态下列表静默重拉时的状态行。 */
+      listRefreshing: boolean
+    }
+  | {
+      kind: 'tree' // 书签树浏览态
+      index: BookmarkVaultIndex | null
+      total: number
+      emptyTitle: string
+      emptyBody: string
+      syncReady: boolean
+      importSurface: VaultTreeImportSurface
+      listRefreshing: boolean
+    }
+
+/** deriveVaultResultView 输入（容器已算好的布尔与文案）。 */
+export interface DeriveVaultResultViewInput {
+  loadState: VaultResultLoadState
+  errorMessage: string
+  showingBookmarkTreeBrowse: boolean
+  listRows: readonly ExcerptVaultListRow[]
+  listTotal: number
+  hasActiveVaultQuery: boolean
+  emptyTitle: string
+  emptyBody: string
+  listRefreshing: boolean
+  bookmarkIndex: BookmarkVaultIndex | null
+  showBookmarkImportWaiting: boolean
+  showBookmarkImportFailedEmpty: boolean
+  showBookmarkImportProgress: boolean
+  showBookmarkImportFailedBanner: boolean
+  bookmarkImportDetailLine: string
+  bookmarkImportPercent: number | undefined
+  bookmarkImportFailedReason: string
+  bookmarkSyncReady: boolean
+}
+
+/** 由容器输入派生统一结果状态（纯函数，无副作用）。 */
+export function deriveVaultResultView(input: DeriveVaultResultViewInput): VaultResultView {
+  if (input.loadState === 'loading') {
+    return { kind: 'loading' }
+  }
+  if (input.loadState === 'error') {
+    return { kind: 'error', message: input.errorMessage }
+  }
+
+  if (input.showingBookmarkTreeBrowse) {
+    return {
+      kind: 'tree',
+      index: input.bookmarkIndex,
+      total: input.listTotal,
+      emptyTitle: input.emptyTitle,
+      emptyBody: input.emptyBody,
+      syncReady: input.bookmarkSyncReady,
+      importSurface: deriveTreeImportSurface(input),
+      listRefreshing: input.listRefreshing
+    }
+  }
+
+  return {
+    kind: 'flat',
+    rows: input.listRows,
+    total: input.listTotal,
+    showCapNote: shouldShowVaultListCapNote(input.listTotal, input.listRows.length),
+    showSearchNoResults: input.hasActiveVaultQuery && input.listRows.length === 0,
+    emptyTitle: input.emptyTitle,
+    emptyBody: input.emptyBody,
+    listRefreshing: input.listRefreshing
+  }
+}
+
+function deriveTreeImportSurface(input: DeriveVaultResultViewInput): VaultTreeImportSurface {
+  if (input.showBookmarkImportWaiting) {
+    return {
+      type: 'waiting',
+      detailLine: input.bookmarkImportDetailLine,
+      percent: input.bookmarkImportPercent
+    }
+  }
+  if (input.showBookmarkImportFailedEmpty) {
+    return {
+      type: 'failed_empty',
+      reason: input.bookmarkImportFailedReason
+    }
+  }
+  if (!input.bookmarkIndex || input.bookmarkIndex.bookmarkCount === 0) {
+    return { type: 'empty' }
+  }
+  if (input.showBookmarkImportProgress) {
+    return {
+      type: 'content',
+      banner: {
+        kind: 'progress',
+        detailLine: input.bookmarkImportDetailLine,
+        percent: input.bookmarkImportPercent
+      }
+    }
+  }
+  if (input.showBookmarkImportFailedBanner) {
+    return {
+      type: 'content',
+      banner: {
+        kind: 'failed',
+        reason: input.bookmarkImportFailedReason
+      }
+    }
+  }
+  return { type: 'content', banner: { kind: 'none' } }
+}
+
+/**
+ * 树组件是否应保持挂载。
+ * - 须有可渲染书签索引
+ * - 且本会话已进入过树浏览（避免「全部」混排仅因拉索引就挂树）
+ * 显隐由 isBookmarkTreeHostVisible 控制；打字切平铺不卸载。
+ */
+export function shouldKeepBookmarkTreeMounted(
+  index: BookmarkVaultIndex | null,
+  sessionEnteredTreeBrowse: boolean
+): boolean {
+  return sessionEnteredTreeBrowse && index !== null && index.bookmarkCount > 0
+}
+
+/** 书签树宿主是否可见（仅树 content 表面）。 */
+export function isBookmarkTreeHostVisible(result: VaultResultView): boolean {
+  return result.kind === 'tree' && result.importSurface.type === 'content'
+}
+
+/** 进入书签树浏览后置位会话保活标志（只升不降，直到页卸载）。 */
+export function resolveTreeBrowseSessionEntered(
+  previouslyEntered: boolean,
+  showingBookmarkTreeBrowse: boolean
+): boolean {
+  return previouslyEntered || showingBookmarkTreeBrowse
+}
