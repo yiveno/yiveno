@@ -339,11 +339,15 @@ function evaluateNegatives(
       detail: `${results.length}/${results.length} 通过`
     }
   }
+  const parts = failed.map(row => {
+    const title = row.topPickTitle?.trim()
+    return title ? `${row.key}（topPick: ${title}）` : row.key
+  })
   return {
     id: meta.id,
     label: meta.label,
     pass: false,
-    detail: `未通过：${failed.map(row => row.key).join('；')}`
+    detail: `未通过：${parts.join('；')}`
   }
 }
 

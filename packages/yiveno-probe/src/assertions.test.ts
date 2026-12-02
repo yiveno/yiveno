@@ -151,6 +151,7 @@ describe('evaluateProbeSeedAssertions', () => {
     const negatives = result.items.find(item => item.id === 'negatives')!
     expect(negatives.pass).toBe(false)
     expect(negatives.detail).toContain('neg-hit-probe')
+    expect(negatives.detail).toContain('Probe Hit')
     expect(result.items.filter(item => item.id !== 'negatives').every(item => item.pass)).toBe(true)
   })
 })
