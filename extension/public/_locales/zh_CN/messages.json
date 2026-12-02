@@ -2111,12 +2111,6 @@
   "vault_delete_excerpt_aria": {
     "message": "删除摘录"
   },
-  "vault_delete_bookmark_aria": {
-    "message": "从 Yiveno 移除"
-  },
-  "vault_delete_bookmark_confirm": {
-    "message": "从 Yiveno 记忆中移除这条书签？Chrome 里的书签不会动。本机不会再把它导回来。"
-  },
   "vault_bookmark_importing_title": {
     "message": "正在导入书签…"
   },
@@ -3098,7 +3092,7 @@
     "message": "这是一次性导入；之后新增的书签不会自动进来，除非另外开启同步。"
   },
   "getting_started_consent_detail_control": {
-    "message": "随时可以在 Yiveno 里删除已导入的书签，不动 Chrome 里的原书签。"
+    "message": "书签仍在 Chrome 里管理；Yiveno 只在本机保留只读索引，方便你找。"
   },
   "getting_started_sync_suggest_title": {
     "message": "建议开启同步，让书签库保持最新"

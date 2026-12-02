@@ -52,16 +52,11 @@ const emit = defineEmits<{
     }
   ]
   deleteExcerpt: [memoryItemId: string]
-  deleteBookmark: [memoryItemId: string]
 }>()
 
-function deleteAria(row: ExcerptVaultListRow): string {
-  return row.kind === 'bookmark' ? t('vault_delete_bookmark_aria') : t('vault_delete_excerpt_aria')
-}
-
-function emitDelete(row: ExcerptVaultListRow): void {
+/** 仅摘录行可删；书签管理归 Chrome。 */
+function emitDeleteExcerpt(row: ExcerptVaultListRow): void {
   if (row.kind === 'bookmark') {
-    emit('deleteBookmark', row.id)
     return
   }
   emit('deleteExcerpt', row.id)
@@ -327,12 +322,13 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 <AppIcon name="edit_note" size="20px" />
               </AppIconButton>
               <AppIconButton
+                v-if="row.kind !== 'bookmark'"
                 type="button"
                 tone="danger"
-                :title="deleteAria(row)"
-                :aria-label="deleteAria(row)"
+                :title="t('vault_delete_excerpt_aria')"
+                :aria-label="t('vault_delete_excerpt_aria')"
                 :disabled="deletingId === row.id"
-                @click="emitDelete(row)"
+                @click="emitDeleteExcerpt(row)"
               >
                 <AppIcon name="delete" size="20px" />
               </AppIconButton>

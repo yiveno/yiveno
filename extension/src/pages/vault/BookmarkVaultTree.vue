@@ -54,8 +54,6 @@ const props = withDefaults(
     showDetailExportSelection?: boolean
     /** 多选 revision，配合 v-memo 减少无关行重绘。 */
     detailExportSelectionRevision?: number
-    /** 正在删除的 MemoryItem id */
-    deletingId?: string | null | undefined
     /** 本 owner auto_extract URL 索引（徽标）。 */
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
   }>(),
@@ -81,7 +79,6 @@ const emit = defineEmits<{
     }
   ]
   toggleDetailExportSelection: [memoryItemId: string]
-  deleteBookmark: [memoryItemId: string]
   /** 过滤后可见行数（含文件夹行）；父组件用于搜索无命中空态 */
   visibleRowCountChange: [count: number]
 }>()
@@ -276,7 +273,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     showDetailExportSelection: props.showDetailExportSelection === true,
     detailExportSelectionRevision: props.detailExportSelectionRevision ?? 0,
     exportSelected,
-    deletingId: props.deletingId ?? null,
     showUnsyncedFlags: props.showUnsyncedFlags === true,
     extractedHref: bookmarkExtractHref(row)
   })
@@ -303,14 +299,12 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
               : false
           "
           :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
-          :deleting-id="deletingId"
           :extracted-detail-href="bookmarkExtractHref(row)"
           :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
           @toggle-folder="toggleFolder"
           @edit-note="$emit('editNote', $event)"
           @open-bookmark="$emit('openBookmark', $event)"
           @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
-          @delete-bookmark="$emit('deleteBookmark', $event)"
           @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
           @hover-leave="onCardPointerLeave"
           @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"

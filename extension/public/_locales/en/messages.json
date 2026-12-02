@@ -2114,12 +2114,6 @@
   "vault_delete_excerpt_aria": {
     "message": "Delete excerpt"
   },
-  "vault_delete_bookmark_aria": {
-    "message": "Remove from Yiveno"
-  },
-  "vault_delete_bookmark_confirm": {
-    "message": "Remove this bookmark from Yiveno memory? Your Chrome bookmark stays. Yiveno won’t import it again on this device."
-  },
   "vault_bookmark_importing_title": {
     "message": "Importing bookmarks…"
   },
@@ -3098,7 +3092,7 @@
     "message": "This is a one-time import. Bookmarks you add later won't come in automatically unless you turn on sync."
   },
   "getting_started_consent_detail_control": {
-    "message": "You can delete imported bookmarks from Yiveno at any time — that won't touch your Chrome bookmarks."
+    "message": "Bookmarks stay managed in Chrome. Yiveno keeps a read-only index on this device so you can find them."
   },
   "getting_started_sync_suggest_title": {
     "message": "Keep your bookmarks in sync?"

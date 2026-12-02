@@ -22,8 +22,6 @@ const props = defineProps<{
   detailExportSelectionDisabled?: boolean
   /** 为 true 时点书签行切换 detail export 选中 */
   showDetailExportSelection?: boolean
-  /** 正在删除的 MemoryItem id（禁用删钮） */
-  deletingId?: string | null | undefined
   /** 已提炼摘要详情页 href；有则显示徽标 */
   extractedDetailHref?: string | null | undefined
   /** 悬浮详情字段（仅书签行；文件夹行不传） */
@@ -47,7 +45,6 @@ const emit = defineEmits<{
     }
   ]
   toggleDetailExportSelection: [memoryItemId: string]
-  deleteBookmark: [memoryItemId: string]
   hoverEnter: [
     payload: {
       cardId: string
@@ -115,15 +112,6 @@ function openExtractDetail(event: Event): void {
     return
   }
   window.open(href, '_blank', 'noopener,noreferrer')
-}
-
-function handleDeleteBookmark(event: Event) {
-  event.preventDefault()
-  event.stopPropagation()
-  if (props.row.kind !== 'bookmark' || !props.row.memoryItemId) {
-    return
-  }
-  emit('deleteBookmark', props.row.memoryItemId)
 }
 
 function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
@@ -277,16 +265,6 @@ function emitHoverFocusOut(event: FocusEvent): void {
           @click="handleEditNote"
         >
           <AppIcon name="edit_note" size="20px" />
-        </AppIconButton>
-        <AppIconButton
-          type="button"
-          tone="danger"
-          :title="t('vault_delete_bookmark_aria')"
-          :aria-label="t('vault_delete_bookmark_aria')"
-          :disabled="deletingId === row.memoryItemId"
-          @click="handleDeleteBookmark"
-        >
-          <AppIcon name="delete" size="20px" />
         </AppIconButton>
       </template>
     </AppVaultItemCard>

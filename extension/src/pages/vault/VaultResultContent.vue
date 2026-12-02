@@ -54,7 +54,6 @@ const emit = defineEmits<{
     }
   ]
   deleteExcerpt: [memoryItemId: string]
-  deleteBookmark: [memoryItemId: string]
   openBookmark: [
     payload: {
       url: string
@@ -162,7 +161,6 @@ const showListRefreshing = computed(() => {
         @activate="(event, row) => emit('activate', event, row)"
         @edit-note="payload => emit('editNote', payload)"
         @delete-excerpt="id => emit('deleteExcerpt', id)"
-        @delete-bookmark="id => emit('deleteBookmark', id)"
       />
     </div>
     <div v-if="result.showCapNote" class="vault-load-more">
@@ -225,12 +223,10 @@ const showListRefreshing = computed(() => {
       :show-detail-export-selection="detailExportMode"
       :selected-detail-export-ids="selectedDetailExportIds"
       :detail-export-selection-revision="detailExportSelectionRevision"
-      :deleting-id="deletingId"
       :auto-extract-index="autoExtractIndex"
       @edit-note="payload => emit('editNote', payload)"
       @open-bookmark="payload => emit('openBookmark', payload)"
       @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"
-      @delete-bookmark="id => emit('deleteBookmark', id)"
       @visible-row-count-change="count => emit('visibleRowCountChange', count)"
     />
   </div>

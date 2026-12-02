@@ -172,8 +172,6 @@ const noteEditorTitle = ref('')
 const noteEditorDraft = ref('')
 const deleteConfirmOpen = ref(false)
 const pendingDeleteId = ref<string | null>(null)
-/** 确认框文案：摘录 vs 书签（仅删 Yiveno 记忆）。 */
-const pendingDeleteKind = ref<'excerpt' | 'bookmark'>('excerpt')
 const deleteConfirmError = ref('')
 
 const selectedDetailExportIds = shallowRef<Set<string>>(new Set())
@@ -1118,12 +1116,11 @@ function syncActiveFilterToUrl(filter: VaultTypeFilter) {
   }
 }
 
-function openDeleteConfirm(id: string, kind: 'excerpt' | 'bookmark') {
+function openDeleteConfirm(id: string) {
   if (deletingId.value) {
     return
   }
   pendingDeleteId.value = id
-  pendingDeleteKind.value = kind
   deleteConfirmError.value = ''
   deleteConfirmOpen.value = true
 }
@@ -1152,17 +1149,9 @@ async function openDailyReview(): Promise<void> {
   }
 }
 
-const deleteConfirmTitle = computed(() =>
-  pendingDeleteKind.value === 'bookmark'
-    ? t('vault_delete_bookmark_aria')
-    : t('vault_delete_excerpt_aria')
-)
+const deleteConfirmTitle = computed(() => t('vault_delete_excerpt_aria'))
 
-const deleteConfirmBody = computed(() =>
-  pendingDeleteKind.value === 'bookmark'
-    ? t('vault_delete_bookmark_confirm')
-    : t('vault_delete_confirm')
-)
+const deleteConfirmBody = computed(() => t('vault_delete_confirm'))
 
 /** 从本地平铺列表静默移除一行（删成功 / NOT_FOUND）。 */
 function removeExcerptRowLocally(id: string): void {
@@ -1173,7 +1162,6 @@ function removeExcerptRowLocally(id: string): void {
 
 async function confirmDeleteMemoryItem() {
   const id = pendingDeleteId.value
-  const kind = pendingDeleteKind.value
   if (!id || deletingId.value) {
     return
   }
@@ -1185,23 +1173,14 @@ async function confirmDeleteMemoryItem() {
     if (!response.ok) {
       // 首点已删成、弹窗未关时再点：服务端 NOT_FOUND；列表已空，应关框而非卡死再报错
       if (response.errorCode === 'MEMORY_NOT_FOUND') {
-        if (kind === 'excerpt' || !showingBookmarkTreeBrowse.value) {
-          removeExcerptRowLocally(id)
-        } else {
-          scheduleBookmarkTreeRefresh()
-        }
+        removeExcerptRowLocally(id)
         dismissDeleteConfirmAfterSuccess()
         return
       }
       deleteConfirmError.value = tMemoryError(response.errorCode)
       return
     }
-    if (kind === 'excerpt' || !showingBookmarkTreeBrowse.value) {
-      removeExcerptRowLocally(id)
-    } else {
-      // 墓碑已写入；重拉树以隐藏行（revision 信号也会触发，这里主动一把更稳）
-      scheduleBookmarkTreeRefresh()
-    }
+    removeExcerptRowLocally(id)
     dismissDeleteConfirmAfterSuccess()
   } catch {
     deleteConfirmError.value = t('vault_delete_failed')
@@ -1211,11 +1190,7 @@ async function confirmDeleteMemoryItem() {
 }
 
 async function handleDeleteExcerpt(id: string) {
-  openDeleteConfirm(id, 'excerpt')
-}
-
-function handleDeleteBookmark(id: string) {
-  openDeleteConfirm(id, 'bookmark')
+  openDeleteConfirm(id)
 }
 
 function openNoteEditor(payload: { memoryItemId: string; title: string; note: string }) {
@@ -1464,7 +1439,6 @@ onUnmounted(() => {
             @activate="handleVaultRowActivate"
             @edit-note="openNoteEditor"
             @delete-excerpt="handleDeleteExcerpt"
-            @delete-bookmark="handleDeleteBookmark"
             @open-bookmark="handleOpenBookmark"
             @toggle-detail-export-selection="handleToggleDetailExportSelection"
             @visible-row-count-change="handleBookmarkVisibleRowCountChange"

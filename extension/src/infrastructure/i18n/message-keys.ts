@@ -591,8 +591,6 @@ export const MESSAGE_KEYS = [
   'vault_delete_confirm',
   'vault_delete_failed',
   'vault_delete_excerpt_aria',
-  'vault_delete_bookmark_aria',
-  'vault_delete_bookmark_confirm',
   'vault_bookmark_importing_title',
   'vault_bookmark_importing_body',
   'vault_bookmark_import_progress_detail',

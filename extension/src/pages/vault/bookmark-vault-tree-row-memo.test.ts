@@ -27,7 +27,6 @@ const baseCtx: BookmarkVaultRowMemoContext = {
   showDetailExportSelection: false,
   detailExportSelectionRevision: 0,
   exportSelected: false,
-  deletingId: null,
   showUnsyncedFlags: true
 }
 
@@ -58,13 +57,10 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     expect(a).not.toEqual(b)
   })
 
-  it('deletingId 命中该行 → 依赖数组变化', () => {
+  it('exportSelected 变化 → 依赖数组变化', () => {
     const row = baseBookmarkRow()
-    const a = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, deletingId: null })
-    const b = buildBookmarkVaultRowMemoDeps(row, {
-      ...baseCtx,
-      deletingId: row.memoryItemId ?? null
-    })
+    const a = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, exportSelected: false })
+    const b = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, exportSelected: true })
     expect(a).not.toEqual(b)
   })
 
@@ -72,7 +68,7 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     const row = baseBookmarkRow()
     const a = buildBookmarkVaultRowMemoDeps(row, baseCtx)
     const b = buildBookmarkVaultRowMemoDeps(row, baseCtx)
-    expect(a).toHaveLength(15)
+    expect(a).toHaveLength(14)
     expect(a).toEqual(b)
   })
 })
