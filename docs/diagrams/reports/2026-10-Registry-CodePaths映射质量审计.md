@@ -32,23 +32,23 @@ downstream:
 
 图例：**优** = 入口准、宽度可控；**良** = 主入口齐、有可接受宽匹配或小漏；**中** = 明显误报或漏报需下阶段改；**概览** = 故意稀疏。
 
-| id                                    | cps | 文件 | 目录 | 质量     | 主要漏报风险                                           | 主要误报风险                                             | 建议                                                             |
-| ------------------------------------- | --- | ---- | ---- | -------- | ------------------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `turnstile.captcha-token-lifecycle`   | 3   | 3    | 0    | **优**   | 低                                                     | 与 Turnstile 兄弟图同命中（合理）                        | 保留                                                             |
-| `turnstile.captcha-token-state`       | 2   | 2    | 0    | **优**   | 低                                                     | 同上                                                     | 保留                                                             |
-| `turnstile.email-otp-e2e`             | 3   | 3    | 0    | **优**   | 低                                                     | 同上                                                     | 保留                                                             |
-| `turnstile.secrets-split`             | 1   | 1    | 0    | **优**   | 低                                                     | 改 `turnstile.ts` 会连带其它 Turnstile 图                | 保留                                                             |
-| `turnstile.china-dual-region-target`  | 2   | 2    | 0    | **优**   | planned 本就未接线                                     | 与 world 路径共享（notes 已声明）                        | 保留                                                             |
-| `runtime.system-overview`             | 3   | 3    | 0    | **概览** | 域细节本就不挂                                         | 低                                                       | 保留稀疏；靠跨图导航                                             |
-| `runtime.capture-excerpt-sequence`    | 7   | 6    | 1    | **良**   | **漏** `capture-text-excerpt-service.ts`（右键真入口） | `selection-toolbar/` ~9 文件（样式/滚动亦命中）          | 补 service 文件；目录可保留或收窄到 `main.ts`                    |
-| `runtime.recall-sidepanel-sequence`   | 5   | 4    | 1    | **良**   | Hybrid 内算法文件故意不挂（可接受）                    | `pages/sidepanel/` ~22 文件                              | 长期可收为 `SidePanel.vue`+关键卡面；暂可留                      |
-| `runtime.open-record-sequence`        | 6   | 3    | 3    | **良**   | repository 未单挂（经 service）                        | sidepanel/library/detail 三目录；sidepanel 杂项命中 open | 可保留目录；sidepanel 与 dismiss/recall 重叠需知悉               |
-| `runtime.dismiss-feedback-sequence`   | 4   | 2    | 2    | **中**   | repository 仅靠宽目录                                  | **`application/memory` 整目录**；sidepanel 整目录        | **优先收窄** memory → `memory-item-service`（+ 可选 repository） |
-| `auth.extension-session-mint-handoff` | 15  | 15   | 0    | **优**   | 登录迁移未挂（图范围故意排除）                         | `LoginForm` 与 Turnstile 同命中（合理）                  | 保留                                                             |
-| `sync.excerpt-cloud-pro-gate`         | 12  | 12   | 0    | **优**   | 低                                                     | `account-sync-handler` 与 Auth 同命中（合理）            | 保留                                                             |
-| `recall.outcome-settlement-channels`  | 8   | 8    | 0    | **优**   | 低                                                     | `memory-handler` / `background-client` 多图共享          | **范例**：`SidePanel.vue` 用文件非整目录                         |
-| `runtime.omnibox-offline-recall`      | 6   | 6    | 0    | **优**   | 低                                                     | 与 open 共享 `omnibox.ts`（对照合理）                    | 保留                                                             |
-| `runtime.bookmark-chrome-ingest`      | 10  | 10   | 0    | **良**   | **漏** `chrome-bookmark-sync-pending.ts`               | `memory-item-service` 多图命中（合理）                   | 补 pending；保留其余                                             |
+| id                                    | cps | 文件 | 目录 | 质量     | 主要漏报风险                                           | 主要误报风险                                           | 建议                                                             |
+| ------------------------------------- | --- | ---- | ---- | -------- | ------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| `turnstile.captcha-token-lifecycle`   | 3   | 3    | 0    | **优**   | 低                                                     | 与 Turnstile 兄弟图同命中（合理）                      | 保留                                                             |
+| `turnstile.captcha-token-state`       | 2   | 2    | 0    | **优**   | 低                                                     | 同上                                                   | 保留                                                             |
+| `turnstile.email-otp-e2e`             | 3   | 3    | 0    | **优**   | 低                                                     | 同上                                                   | 保留                                                             |
+| `turnstile.secrets-split`             | 1   | 1    | 0    | **优**   | 低                                                     | 改 `turnstile.ts` 会连带其它 Turnstile 图              | 保留                                                             |
+| `turnstile.china-dual-region-target`  | 2   | 2    | 0    | **优**   | planned 本就未接线                                     | 与 world 路径共享（notes 已声明）                      | 保留                                                             |
+| `runtime.system-overview`             | 3   | 3    | 0    | **概览** | 域细节本就不挂                                         | 低                                                     | 保留稀疏；靠跨图导航                                             |
+| `runtime.capture-excerpt-sequence`    | 7   | 6    | 1    | **良**   | **漏** `capture-text-excerpt-service.ts`（右键真入口） | `selection-toolbar/` ~9 文件（样式/滚动亦命中）        | 补 service 文件；目录可保留或收窄到 `main.ts`                    |
+| `runtime.recall-sidepanel-sequence`   | 5   | 4    | 1    | **良**   | Hybrid 内算法文件故意不挂（可接受）                    | `pages/sidepanel/` ~22 文件                            | 长期可收为 `SidePanel.vue`+关键卡面；暂可留                      |
+| `runtime.open-record-sequence`        | 6   | 3    | 3    | **良**   | repository 未单挂（经 service）                        | sidepanel/vault/detail 三目录；sidepanel 杂项命中 open | 可保留目录；sidepanel 与 dismiss/recall 重叠需知悉               |
+| `runtime.dismiss-feedback-sequence`   | 4   | 2    | 2    | **中**   | repository 仅靠宽目录                                  | **`application/memory` 整目录**；sidepanel 整目录      | **优先收窄** memory → `memory-item-service`（+ 可选 repository） |
+| `auth.extension-session-mint-handoff` | 15  | 15   | 0    | **优**   | 登录迁移未挂（图范围故意排除）                         | `LoginForm` 与 Turnstile 同命中（合理）                | 保留                                                             |
+| `sync.excerpt-cloud-pro-gate`         | 12  | 12   | 0    | **优**   | 低                                                     | `account-sync-handler` 与 Auth 同命中（合理）          | 保留                                                             |
+| `recall.outcome-settlement-channels`  | 8   | 8    | 0    | **优**   | 低                                                     | `memory-handler` / `background-client` 多图共享        | **范例**：`SidePanel.vue` 用文件非整目录                         |
+| `runtime.omnibox-offline-recall`      | 6   | 6    | 0    | **优**   | 低                                                     | 与 open 共享 `omnibox.ts`（对照合理）                  | 保留                                                             |
+| `runtime.bookmark-chrome-ingest`      | 10  | 10   | 0    | **良**   | **漏** `chrome-bookmark-sync-pending.ts`               | `memory-item-service` 多图命中（合理）                 | 补 pending；保留其余                                             |
 
 **合计：** codePaths 条目 **87**；其中 **目录 7 处 / 涉及 4 张图**；**缺失路径 0**。
 
@@ -60,7 +60,7 @@ downstream:
 | --------------------------- | -------- | ----------------------- | ----------------------------------------------------------------------------------------- |
 | `content/selection-toolbar` | ~9       | capture                 | **中低**：同域 UI；改 shadow CSS 也会触发 Capture 复核                                    |
 | `pages/sidepanel`           | ~22      | recall / open / dismiss | **中高**：改滚动/卡面/测试也会三图齐中；Outcome **刻意**用 `SidePanel.vue` 文件，对照鲜明 |
-| `pages/library`             | ~11      | open                    | **中**：库树 UI 非 open messaging 也会中                                                  |
+| `pages/vault`               | ~11      | open                    | **中**：库树 UI 非 open messaging 也会中                                                  |
 | `pages/detail`              | ~2       | open                    | **低**                                                                                    |
 | `application/memory`        | ~17      | **仅 dismiss**          | **高**：embedding / enrichment / quota / alignment cache 等与 dismiss **无关**仍命中      |
 
@@ -118,7 +118,7 @@ downstream:
 | ----------------------------------- | ------------------------------- |
 | `omnibox.ts` / `omnibox-suggest.ts` | omnibox（+ open 对 omnibox.ts） |
 | `chrome-bookmark-sync-service.ts`   | bookmark                        |
-| `Library.vue` / `Detail.vue`        | open（目录前缀）                |
+| `Vault.vue` / `Detail.vue`          | open（目录前缀）                |
 | `turnstile.ts`                      | 全部 Turnstile 图               |
 | `package.json`                      | unmatched                       |
 
@@ -146,7 +146,7 @@ downstream:
 | -------- | --------------------------------------- | ------------------------------------------------------------------------------- |
 | **P2-1** | `pages/sidepanel` 三图共用目录          | 可选：对齐 Outcome，改为 `SidePanel.vue` + 少数文件；或接受「壳层变更多图复核」 |
 | **P2-2** | `selection-toolbar` 目录                | 可选收为 `main.ts`；收益一般                                                    |
-| **P2-3** | `library`/`detail` 目录挂 open          | 可保留；或改为具体 `.vue`                                                       |
+| **P2-3** | `vault`/`detail` 目录挂 open            | 可保留；或改为具体 `.vue`                                                       |
 | **P2-4** | overview 故意稀疏                       | **不**为覆盖率堆路径                                                            |
 | **P2-5** | docPaths 含 reports（Omnibox/Bookmark） | 卫生项；非 codePaths；另案                                                      |
 
@@ -180,13 +180,13 @@ downstream:
 
 ## 8. 后续实施优先级
 
-| 序  | 动作                                                       | 对应 |
-| --- | ---------------------------------------------------------- | ---- |
-| 1   | 收窄 dismiss `application/memory` 目录                     | P1-1 |
-| 2   | 补 capture `capture-text-excerpt-service.ts`               | P1-2 |
-| 3   | 补 bookmark `chrome-bookmark-sync-pending.ts`              | P1-3 |
-| 4   | （可选）sidepanel / selection-toolbar / library 目录收文件 | P2   |
-| —   | **禁止**本阶段改 registry（Brief 已禁）；实施须新 Brief    | —    |
+| 序  | 动作                                                     | 对应 |
+| --- | -------------------------------------------------------- | ---- |
+| 1   | 收窄 dismiss `application/memory` 目录                   | P1-1 |
+| 2   | 补 capture `capture-text-excerpt-service.ts`             | P1-2 |
+| 3   | 补 bookmark `chrome-bookmark-sync-pending.ts`            | P1-3 |
+| 4   | （可选）sidepanel / selection-toolbar / vault 目录收文件 | P2   |
+| —   | **禁止**本阶段改 registry（Brief 已禁）；实施须新 Brief  | —    |
 
 ---
 

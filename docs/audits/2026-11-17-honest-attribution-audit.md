@@ -74,7 +74,7 @@ downstream: extension i18n / background-error / Side Panel miss / deeper-reading
 | `settings_error_auth_*`（sign_in/out/state…）                             | account-sync              | 多为「无法…」无 HTTP/原因           | 接 Auth API 稳定 error 字段                          |
 | `settings_error_sync_*`（merge/replace/status…）                          | account-sync              | 除 incremental 外未拆离线           | 同模式加 OFFLINE 或网络 kind                         |
 | `settings_error_cloud_delete` / `account_delete` / `local_*`              | Settings 数据分区         | 服务端/本机失败未分                 | 按响应 status 拆                                     |
-| `error_open_settings` / `library` / `account`                             | 打开页失败                | 仅 chrome.tabs 失败                 | 低优：权限拒绝 vs 其它                               |
+| `error_open_settings` / `vault` / `account`                               | 打开页失败                | 仅 chrome.tabs 失败                 | 低优：权限拒绝 vs 其它                               |
 | `popup_navigate_tab_failed`                                               | 打开原文                  | 同左                                | 低优                                                 |
 | `getting_started_consent_failed`                                          | 写同意失败                | 非导入树失败                        | 可映射 SETTINGS_UPDATE                               |
 | `getting_started_recall_failed` / `open_result_failed`                    | GS 页内 Recall            | 同 RECALL_FAILED 粗粒度             | 复用离线分流                                         |

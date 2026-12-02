@@ -16,7 +16,7 @@ upstream:
   - extension/src/application/memory/memory-item-service.ts
   - extension/src/pages/sidepanel/SidePanel.vue
   - extension/src/pages/detail/Detail.vue
-  - extension/src/pages/library/Library.vue
+  - extension/src/pages/vault/Vault.vue
   - extension/src/background/listeners/omnibox.ts
 downstream:
   - bun run docs:check-diagrams
@@ -66,7 +66,7 @@ downstream:
 | 消息分发        | `message-handler.ts` · `memory-handler.ts`（`CAPTURE_UNSAVABLE_PAGE` 早退）                                                              |
 | 落库 + 异步     | `memory-item-service.captureTextExcerpt` → `createTextExcerpt` + **双调度** enrichment / embedding                                       |
 | enrichment 跳过 | `schedule-async-memory-llm-enrichment.ts`（关 AI / 配额 / `shouldRequestLlmMemoryEnrichment` / 失败降级）                                |
-| Open UI         | `SidePanel.vue`（`detail.html` **跳过** record）、`Library.vue`、`Detail.vue`（仅 `text_excerpt`）                                       |
+| Open UI         | `SidePanel.vue`（`detail.html` **跳过** record）、`Vault.vue`、`Detail.vue`（仅 `text_excerpt`）                                         |
 | Open Omnibox    | `omnibox.ts` `recordOpenBestEffort` → **直调** `memoryItemService.recordOpen`                                                            |
 | 单测            | `memory-item-service.test.ts`、`capture-text-excerpt-service.test.ts`、`schedule-async-memory-llm-enrichment.test.ts`、`omnibox.test.ts` |
 
@@ -146,13 +146,13 @@ downstream:
 
 ## 5. 尚未确认 / 刻意折叠
 
-| 项                                                                | 状态                                                                                    |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| enrichment / embed 入队后 Worker 配额与 auth 熔断细节             | **折叠**；以 schedule 模块为准，不进 Capture 时序                                       |
-| Side Panel `outcomeSession.opens` 与 IDB `openCount` 的会话内关系 | **未画**；telemetry / Outcome 会话态，非 `RECORD_MEMORY_OPEN` 本体                      |
-| Getting Started 页划词是否另有旁路（非 toolbar messaging）        | **已确认**同走 `captureTextExcerpt` + `captureEntry: getting_started`                   |
-| 是否存在第二处 UI 打开摘录却既不经 Detail 也不 record             | **本轮未全仓穷尽**；以 Side Panel / Library / Detail / Omnibox 四落点为准；不确定不扩边 |
-| 书签 ingest 端到端                                                | **故意不画**（盘点 P1-2 候选）                                                          |
+| 项                                                                | 状态                                                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| enrichment / embed 入队后 Worker 配额与 auth 熔断细节             | **折叠**；以 schedule 模块为准，不进 Capture 时序                                     |
+| Side Panel `outcomeSession.opens` 与 IDB `openCount` 的会话内关系 | **未画**；telemetry / Outcome 会话态，非 `RECORD_MEMORY_OPEN` 本体                    |
+| Getting Started 页划词是否另有旁路（非 toolbar messaging）        | **已确认**同走 `captureTextExcerpt` + `captureEntry: getting_started`                 |
+| 是否存在第二处 UI 打开摘录却既不经 Detail 也不 record             | **本轮未全仓穷尽**；以 Side Panel / Vault / Detail / Omnibox 四落点为准；不确定不扩边 |
+| 书签 ingest 端到端                                                | **故意不画**（盘点 P1-2 候选）                                                        |
 
 ---
 

@@ -34,13 +34,13 @@ downstream:
 
 ## 文件表
 
-| 文件                   | fileKey                  | URL                                                         | 内容                                                                                                       |
-| ---------------------- | ------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **00 Brand**           | `1AcC2OyAcjLETPYKpVKoYe` | [打开](https://www.figma.com/design/1AcC2OyAcjLETPYKpVKoYe) | Variables；Assets；Usage；页 **Library publish**（人工 Publish 指引 · MCP 不能发库）                       |
-| **10 Marketing**       | `GnC15EbugKqB8uJxprPwDC` | [打开](https://www.figma.com/design/GnC15EbugKqB8uJxprPwDC) | §6.1 七屏布局；页 **Auth shells**（Login / Account）；Roles 镜像                                           |
-| **20 Extension comps** | `nlYZA0xo20vHcUNmITbMHI` | [打开](https://www.figma.com/design/nlYZA0xo20vHcUNmITbMHI) | Key screens 中保真：Side Panel / Capture / Library / GS / **Settings** / **Detail+export**；App\* + Roles  |
-| **30 Store listing**   | `iPlCypzn5NJrYmtKpByxWh` | [打开](https://www.figma.com/design/iPlCypzn5NJrYmtKpByxWh) | CWS 框；promo；**产品 UI 截图** Side Panel / Library / Settings（+ GS 占 Capture 槽）；Design sources 大图 |
-| **90 Archive**         | `IoHg86NsZmcpacjXJTlj89` | [打开](https://www.figma.com/design/IoHg86NsZmcpacjXJTlj89) | 废弃探索                                                                                                   |
+| 文件                   | fileKey                  | URL                                                         | 内容                                                                                                     |
+| ---------------------- | ------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **00 Brand**           | `1AcC2OyAcjLETPYKpVKoYe` | [打开](https://www.figma.com/design/1AcC2OyAcjLETPYKpVKoYe) | Variables；Assets；Usage；页 **Library publish**（人工 Publish 指引 · MCP 不能发库）                     |
+| **10 Marketing**       | `GnC15EbugKqB8uJxprPwDC` | [打开](https://www.figma.com/design/GnC15EbugKqB8uJxprPwDC) | §6.1 七屏布局；页 **Auth shells**（Login / Account）；Roles 镜像                                         |
+| **20 Extension comps** | `nlYZA0xo20vHcUNmITbMHI` | [打开](https://www.figma.com/design/nlYZA0xo20vHcUNmITbMHI) | Key screens 中保真：Side Panel / Capture / Vault / GS / **Settings** / **Detail+export**；App\* + Roles  |
+| **30 Store listing**   | `iPlCypzn5NJrYmtKpByxWh` | [打开](https://www.figma.com/design/iPlCypzn5NJrYmtKpByxWh) | CWS 框；promo；**产品 UI 截图** Side Panel / Vault / Settings（+ GS 占 Capture 槽）；Design sources 大图 |
+| **90 Archive**         | `IoHg86NsZmcpacjXJTlj89` | [打开](https://www.figma.com/design/IoHg86NsZmcpacjXJTlj89) | 废弃探索                                                                                                 |
 
 ## 组件 ↔ 代码对照（20 Extension · App\*）
 
@@ -53,7 +53,7 @@ downstream:
 | `AppModal / size=sm` | `…/AppModal.vue`                                                   |
 | `AppConfirmModal`    | `…/AppConfirmModal.vue`                                            |
 | `AppSectionTabs`     | `…/AppSectionTabs.vue`                                             |
-| `AppLibraryItemCard` | `…/AppLibraryItemCard.vue`                                         |
+| `AppVaultItemCard`   | `…/AppVaultItemCard.vue`                                           |
 | `AppTextarea`        | `…/AppTextarea.vue`                                                |
 | `AppLinearProgress`  | `…/AppLinearProgress.vue`                                          |
 | `AppPageHeader`      | `…/AppPageHeader.vue`                                              |
@@ -61,7 +61,7 @@ downstream:
 | `AppMenuButton`      | `…/AppMenuButton.vue`                                              |
 | `DetailExportBar`    | `…/DetailExportBar.vue`                                            |
 
-未移植（仍以代码为准）：`AppToastHost`（宿主壳）、`DetailExportBarDock`、`AppLibraryItemFavicon`、全量 `AppIcon` 闭集。
+未移植（仍以代码为准）：`AppToastHost`（宿主壳）、`DetailExportBarDock`、`AppVaultItemFavicon`、全量 `AppIcon` 闭集。
 
 ## Brand Assets 页对照（00）
 

@@ -102,7 +102,7 @@ const JSON_SHAPE = `{
 /** 系统提示：只允许结构化 JSON，服务库内可问。 */
 export function buildEnrichmentSystemPrompt(): string {
   return [
-    'You enrich a saved personal memory for later recall inside a private library.',
+    'You enrich a saved personal memory for later recall inside a private vault.',
     'Return ONLY one JSON object. No markdown. No commentary.',
     'Use English canonical tokens for tags, keywords, entities, objectType.',
     'Do NOT invent URLs, ids, or write commands. Do NOT include note or embedding.',

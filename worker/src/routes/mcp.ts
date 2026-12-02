@@ -37,7 +37,7 @@ const toolDescriptors = [
   {
     name: MCP_TOOL_NAME,
     description:
-      'Recall personal traces from the user Yiveno cloud library as a scoped detail export (1–5 items). Read-only. Never dumps the full library. Cloud path is keyword-only (not Hybrid).',
+      'Recall personal traces from the user Yiveno cloud vault as a scoped detail export (1–5 items). Read-only. Never dumps the full vault. Cloud path is keyword-only (not Hybrid).',
     inputSchema: {
       type: 'object',
       properties: {

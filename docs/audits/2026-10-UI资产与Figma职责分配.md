@@ -56,7 +56,7 @@ FigJam 仅作可选协作白板；**不当** UI 或品牌权威。
 | 色板参考图              | `docs/design/brand/color-palette.png`                                | 参考物料                                         | **00** Assets 参考图（Variables 仍权威）            |
 | 扩展 App\* 控件         | `extension/src/infrastructure/ui/*`（Button/Modal/Toast/Tabs/Card…） | 代码即实现                                       | **核心已迁**（见 figma-index 对照表）               |
 | 扩展图标路径            | `AppIcon` + `icon-paths`（非外链 Lucide 包）                         | 内联 path 闭集                                   | 否（Figma 仅占位字形）                              |
-| 产品主壳                | Side Panel / Getting Started / Library / Detail / Settings           | 大 Vue 面                                        | **20** 中保真（含 Settings / Detail；真机截图暂缓） |
+| 产品主壳                | Side Panel / Getting Started / Vault / Detail / Settings             | 大 Vue 面                                        | **20** 中保真（含 Settings / Detail；真机截图暂缓） |
 | 官网营销 7 屏           | `website/src/pages` + 设计标准 §6.1                                  | 代码实现 IA                                      | **10** 布局级 comps（实现仍 Astro）                 |
 | 官网账号/登录           | LoginForm / Account / Pricing 等                                     | 代码                                             | **10 Auth shells**（Login / Account；Pricing 未开） |
 | 业务流程图              | MD Mermaid + `docs/diagrams/registry.json`                           | 工程单源已定                                     | **明确不进 Figma**                                  |
@@ -89,11 +89,11 @@ FigJam 仅作可选协作白板；**不当** UI 或品牌权威。
    → Figma 管布局与静帧 mock；**实现仍以 Astro/Vue 为准**。
 
 4. **扩展关键屏 comps（少而硬）**  
-   仅：Side Panel 结果邻域、Capture 划存浮层、Getting Started 双 tab、Library 列表卡。  
+   仅：Side Panel 结果邻域、Capture 划存浮层、Getting Started 双 tab、Vault 列表卡。  
    → 给评审与商店截图同源；**不**为每个 Settings 开关开板。
 
 5. **（可选）组件视觉库**  
-   与 `AppButton` / `AppModal` / `AppLibraryItemCard` / Toast 等一一对应的 Figma Components。  
+   与 `AppButton` / `AppModal` / `AppVaultItemCard` / Toast 等一一对应的 Figma Components。  
    → 意图源；**实现与 token 仍以代码 + `brand.css` 为准**（防双真相）。
 
 ### B. 保持 Git / 代码权威（Figma 不抢）
@@ -150,15 +150,15 @@ Yiveno 当前是 **代码优先 + 文档 Normative** 产品；Figma 补的是 **
 
 ## 5. 建议落地顺序（确认后再做）
 
-| 优先级 | 动作                                                                        | 落点                                                                                   |
-| ------ | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| P0     | 在 folder `639346673` 建 Figma 项目结构                                     | `00 Brand` · `10 Marketing` · `20 Extension comps` · `30 Store listing` · `90 Archive` |
-| P0     | Logo + Brand Core 从现有 SVG/token **导入** Figma（反哺，非重画）           | Brand 文件 + Variables 对齐 `brand.css`                                                |
-| P1     | Store listing：真实 Side Panel / Capture / Library 构图 → 替换 interim 截图 | 导出 → `chrome-web-store/`                                                             |
-| P1     | 官网七屏关键帧 comps（与 §6.1 对齐）                                        | Marketing 文件                                                                         |
-| P2     | App\* 组件库 8–12 个核心组件                                                | Extension DS 文件；链到代码路径注释                                                    |
-| P2     | 仓内短索引 `docs/design/figma-index.md`                                     | 主题 → file URL → 对应母本/代码（MCP 不能扫 folder）                                   |
-| —      | **不做**                                                                    | 把 Mermaid 业务图迁 FigJam；把 Roles 唯一权威改成 Figma Variables                      |
+| 优先级 | 动作                                                                      | 落点                                                                                   |
+| ------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| P0     | 在 folder `639346673` 建 Figma 项目结构                                   | `00 Brand` · `10 Marketing` · `20 Extension comps` · `30 Store listing` · `90 Archive` |
+| P0     | Logo + Brand Core 从现有 SVG/token **导入** Figma（反哺，非重画）         | Brand 文件 + Variables 对齐 `brand.css`                                                |
+| P1     | Store listing：真实 Side Panel / Capture / Vault 构图 → 替换 interim 截图 | 导出 → `chrome-web-store/`                                                             |
+| P1     | 官网七屏关键帧 comps（与 §6.1 对齐）                                      | Marketing 文件                                                                         |
+| P2     | App\* 组件库 8–12 个核心组件                                              | Extension DS 文件；链到代码路径注释                                                    |
+| P2     | 仓内短索引 `docs/design/figma-index.md`                                   | 主题 → file URL → 对应母本/代码（MCP 不能扫 folder）                                   |
+| —      | **不做**                                                                  | 把 Mermaid 业务图迁 FigJam；把 Roles 唯一权威改成 Figma Variables                      |
 
 ---
 
@@ -185,7 +185,7 @@ Yiveno 当前是 **代码优先 + 文档 Normative** 产品；Figma 补的是 **
 已做：
 
 - **10 Marketing**：七屏文案 comps 齐；官网 live 分节参考已进 Figma（仓内 `_captures/*.png` 已清，仅留再生脚本）
-- **20 Extension comps**：关键屏线框（Side Panel / Capture / Library / GS）
+- **20 Extension comps**：关键屏线框（Side Panel / Capture / Vault / GS）
 - **30 Store listing**：promo 母本已入框；截图框叠官网 Capture/Recall mock（非扩展真机）
 - **索引**已刷新：[`figma-index.md`](../design/figma-index.md)
 
@@ -193,7 +193,7 @@ Yiveno 当前是 **代码优先 + 文档 Normative** 产品；Figma 补的是 **
 
 - **截图波次暂缓** → 不抢真机商店截图 / 定稿导出
 - MCP 无法打开 `chrome-extension://` → 真机截图另议
-- Library 商店框仍临时用 hero；未导出替换 `chrome-web-store/` 发版母本
+- Vault 商店框仍临时用 hero；未导出替换 `chrome-web-store/` 发版母本
 - `AppIcon` 全量闭集、`AppToastHost` / `DetailExportBarDock` / Favicon 微件不迁（代码权威）
 - Brand Variables 未 Publish 为 team library（20 内镜像 Roles）
 - `website/public/og-image.jpg` 未单独导入（可跟 applications 同源）
@@ -203,7 +203,7 @@ Yiveno 当前是 **代码优先 + 文档 Normative** 产品；Figma 补的是 **
 已做：
 
 - **00 Brand**：`Assets · ship masters` — logo 深浅 + Components；chrome-extension SVG + **尺码梯 16–512**；**applications** product-hero / social / packaging；页 `Usage` dos/donts
-- **20 Extension**：`App* components` — Roles 镜像 + Button / Switch / IconButton / Toast / Modal / ConfirmModal / SectionTabs / LibraryItemCard / Textarea / LinearProgress / PageHeader / HoverTip / MenuButton / DetailExportBar
+- **20 Extension**：`App* components` — Roles 镜像 + Button / Switch / IconButton / Toast / Modal / ConfirmModal / SectionTabs / VaultItemCard / Textarea / LinearProgress / PageHeader / HoverTip / MenuButton / DetailExportBar
 - **索引**：[`figma-index.md`](../design/figma-index.md) 组件与 Assets 对照齐
 
 未改 `extension/public` / `website/public` 运行时。
@@ -230,7 +230,7 @@ Yiveno 当前是 **代码优先 + 文档 Normative** 产品；Figma 补的是 **
 
 ### Extension 中保真 + Marketing Roles（2026-10-31）
 
-- **20 Key screens**：Side Panel / Capture / Library / Getting Started 升中保真，复用 App\* 实例
+- **20 Key screens**：Side Panel / Capture / Vault / Getting Started 升中保真，复用 App\* 实例
 - **10**：补本地 Product Roles Variables 镜像（Publish 前过渡）
 
 ### 收口补丁（同日续）
@@ -251,7 +251,7 @@ Yiveno 当前是 **代码优先 + 文档 Normative** 产品；Figma 补的是 **
 
 ### 截图解冻（2026-10-31 · partial）
 
-- Playwright `shot-extension-store.mjs` 加载仓库 `dist/`，截 Side Panel / Library / Settings / Getting Started @1280×800
-- 母本：`screenshot-01-sidepanel-recall` · `02-library` · `03-settings`（旧品牌 hero → `archive-*`）
+- Playwright `shot-extension-store.mjs` 加载仓库 `dist/`，截 Side Panel / Vault / Settings / Getting Started @1280×800
+- 母本：`screenshot-01-sidepanel-recall` · `02-vault` · `03-settings`（旧品牌 hero → `archive-*`）
 - 契约 + `CHROMEWEBSTORE.md` + 单测已对齐；**30 Store** 帧已替换
 - **诚实边界：** 独立空 Profile，非日常库邻域；Capture 划存浮层未截；上架前建议真实库重拍

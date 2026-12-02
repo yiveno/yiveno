@@ -91,11 +91,11 @@ export const en = {
 
   'uninstall.meta.title': 'Quick note · Yiveno',
   'uninstall.meta.description':
-    'Optional note after removing the Yiveno extension. Website login and your library stay put.',
+    'Optional note after removing the Yiveno extension. Website login and your vault stay put.',
 
   'uninstall.feedback.title': 'What made you leave?',
   'uninstall.feedback.lede':
-    'Totally optional. A quick note helps us get better at finding what you saved — your website login and library stay put.',
+    'Totally optional. A quick note helps us get better at finding what you saved — your website login and vault stay put.',
   'uninstall.feedback.supportHintBefore': 'Bug or account snag?',
   'uninstall.feedback.supportHintLink': 'Email support@yiveno.com',
   'uninstall.feedback.supportHintAfter': '— we write back there.',
@@ -123,7 +123,7 @@ export const en = {
   'uninstall.feedback.error.sendFailed': "Couldn't send that — try once more?",
 
   'uninstall.feedback.revokeFailed':
-    "Couldn't finish a quiet sign-out in the background. Your website login and library are unchanged.",
+    "Couldn't finish a quiet sign-out in the background. Your website login and vault are unchanged.",
 
   'uninstall.done.title': 'Thanks — that helps',
   'uninstall.done.lede': "We'll use it to make finding things better.",
@@ -147,10 +147,10 @@ export const en = {
     'Listed prices are in USD. At checkout, your total may show in a local currency converted from this price.',
   'pricing.meta.title': 'Pricing · Yiveno',
   'pricing.meta.description':
-    'Yiveno Free and Pro: same find quality on your device. Pro adds library sync and more room for cloud help with your clues. Prices in USD.',
+    'Yiveno Free and Pro: same find quality on your device. Pro adds vault sync and more room for cloud help with your clues. Prices in USD.',
   'pricing.title': 'Pricing',
   'pricing.lede':
-    'Find what you saved: capture lightly, get a short list of closest fits — you pick. Free and Pro find just as well on your device; Pro syncs your library and gives you more room for cloud help with your clues.',
+    'Find what you saved: capture lightly, get a short list of closest fits — you pick. Free and Pro find just as well on your device; Pro syncs your vault and gives you more room for cloud help with your clues.',
   'pricing.cycle.aria': 'Pro billing period',
   'pricing.cycle.month': 'Monthly',
   'pricing.cycle.year': 'Yearly',
@@ -160,7 +160,7 @@ export const en = {
   'pricing.free.desc': 'Find from what you saved — on your device. No cloud sync.',
   'pricing.free.f1': 'Capture excerpts & bookmarks',
   'pricing.free.f2': 'Find closest fits on your device',
-  'pricing.free.f3': 'Local library, notes, export',
+  'pricing.free.f3': 'Local vault, notes, export',
   'pricing.free.f4': 'Sign in: a little cloud clue help each month',
   'pricing.free.cta': 'Sign in',
   'pricing.pro.tier': 'Pro',
@@ -405,7 +405,7 @@ export const en = {
     'You type a clue in everyday language — you do not need the exact title. Yiveno ranks a neighborhood of saved things that best match what you remember. Top pick is a suggestion; you decide which item is right.',
   'faq.data.q': 'Where is my data stored?',
   'faq.data.a':
-    'By default, what you Capture stays on your device (local IndexedDB). Signing in does not by itself upload your library. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.',
+    'By default, what you Capture stays on your device (local IndexedDB). Signing in does not by itself upload your vault. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.',
   'faq.pricing.q': 'What is Free vs Pro?',
   'faq.pricing.a':
     'Find quality on your device is the same on Free and Pro. Free is $0. Pro display anchors are $7.99/month or $59.99/year (USD) and add excerpt sync across devices plus higher limits for cloud help with your clues. Checkout uses USD anchors; local currency on the receipt may reflect exchange rates.',

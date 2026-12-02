@@ -109,11 +109,11 @@ $ bun run docs:diagram-impact --paths <七路径> --json
 
 ## 5. 尚存 P2（本轮不处理）
 
-| 项                                              | 说明                                                   |
-| ----------------------------------------------- | ------------------------------------------------------ |
-| `pages/sidepanel` 目录                          | recall / open / dismiss 仍共用；改壳层杂项可能三图齐中 |
-| `selection-toolbar` / `library` / `detail` 目录 | Capture/Open 可接受宽匹配                              |
-| docPaths 含 reports                             | 卫生项，非本轮                                         |
+| 项                                            | 说明                                                   |
+| --------------------------------------------- | ------------------------------------------------------ |
+| `pages/sidepanel` 目录                        | recall / open / dismiss 仍共用；改壳层杂项可能三图齐中 |
+| `selection-toolbar` / `vault` / `detail` 目录 | Capture/Open 可接受宽匹配                              |
+| docPaths 含 reports                           | 卫生项，非本轮                                         |
 
 ---
 

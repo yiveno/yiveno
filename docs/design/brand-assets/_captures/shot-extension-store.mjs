@@ -89,7 +89,7 @@ try {
 
     const files = []
     files.push(await shot('screenshot-sidepanel-recall', 'sidepanel.html'))
-    files.push(await shot('screenshot-library', 'library.html'))
+    files.push(await shot('screenshot-vault', 'vault.html'))
     files.push(await shot('screenshot-settings', 'settings.html'))
     files.push(await shot('screenshot-getting-started', 'getting-started.html'))
 

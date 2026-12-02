@@ -123,7 +123,7 @@
       "doc": "docs/architecture/Yiveno-运行时架构流程-v1.md",
       "codePaths": [
         "extension/src/pages/sidepanel",
-        "extension/src/pages/library",
+        "extension/src/pages/vault",
         "extension/src/pages/detail",
         "extension/src/background/handlers/memory-handler.ts",
         "extension/src/application/memory/memory-item-service.ts",

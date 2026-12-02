@@ -910,7 +910,7 @@ export default [
     files: [
       '**/pages/settings/Settings.vue',
       '**/pages/detail/Detail.vue',
-      '**/pages/library/Library.vue'
+      '**/pages/vault/Vault.vue'
     ],
     rules: {
       'no-alert': 'off'

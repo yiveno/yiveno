@@ -111,7 +111,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   {
     question: 'Where is my data stored?',
     answer:
-      'By default, what you Capture stays on your device (local IndexedDB). Signing in does not by itself upload your library. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.'
+      'By default, what you Capture stays on your device (local IndexedDB). Signing in does not by itself upload your vault. Cloud sync of text excerpts is optional and account-scoped. We do not sell your collection or use your saved content to train public models.'
   },
   {
     question: 'What is Free vs Pro?',
