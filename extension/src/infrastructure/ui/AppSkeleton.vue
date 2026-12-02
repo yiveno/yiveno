@@ -42,14 +42,14 @@ withDefaults(
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--on-surface) 8%, transparent) 45%,
-    color-mix(in srgb, var(--on-surface) 14%, transparent) 50%,
-    color-mix(in srgb, var(--on-surface) 8%, transparent) 55%,
+    color-mix(in srgb, var(--on-surface) 12%, transparent) 45%,
+    color-mix(in srgb, var(--on-surface) 22%, transparent) 50%,
+    color-mix(in srgb, var(--on-surface) 12%, transparent) 55%,
     transparent 100%
   );
   background-repeat: no-repeat;
   background-size: 200% 100%;
-  animation: app-skeleton-shimmer 1.4s var(--motion-easing-standard) infinite;
+  animation: app-skeleton-shimmer 1.6s var(--motion-easing-standard) infinite;
 }
 
 @keyframes app-skeleton-shimmer {
