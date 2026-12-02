@@ -109,8 +109,24 @@ export function shouldShowVaultHoverUpdatedAt(
 }
 
 /**
+ * Chrome 无标题顶层根（映射后 title 常为 unnamedLabel、parentId 为 null）。
+ * 不计入文件夹路径（避免「未命名文件夹 / 书签栏」）。
+ */
+function isChromeInvisibleBookmarkRoot(
+  node: Pick<BookmarkVaultIndexNode, 'parentId' | 'kind' | 'title'>,
+  unnamedLabel: string
+): boolean {
+  if (node.kind !== 'folder' || node.parentId !== null) {
+    return false
+  }
+  const title = node.title.trim()
+  return title.length === 0 || title === unnamedLabel
+}
+
+/**
  * 由书签索引父链现算文件夹路径（如「书签栏 / Study」）。
- * 从叶子的 parent 向上；无名文件夹用 unnamedLabel。
+ * 从叶子的 parent 向上；跳过 Chrome 无标题顶层根；无名真实文件夹用 unnamedLabel。
+ * 跳过根后无真实文件夹祖先 → null（整行隐藏）。
  */
 export function resolveBookmarkFolderPath(
   nodeById: ReadonlyMap<string, Pick<BookmarkVaultIndexNode, 'parentId' | 'kind' | 'title'>>,
@@ -130,11 +146,39 @@ export function resolveBookmarkFolderPath(
     if (!parent || parent.kind !== 'folder') {
       break
     }
-    const title = parent.title.trim() || unnamedLabel
-    parts.unshift(title)
+    if (!isChromeInvisibleBookmarkRoot(parent, unnamedLabel)) {
+      const title = parent.title.trim() || unnamedLabel
+      parts.unshift(title)
+    }
     parentId = parent.parentId
   }
   return parts.length > 0 ? parts.join(' / ') : null
+}
+
+/**
+ * 混排/搜索书签行：优先 payload.chromeBookmarkId；缺失或索引无此节点时，
+ * 用 memoryItemId 在索引中对齐到叶子 chromeId；仍无则 null。
+ */
+export function resolveChromeIdForVaultFolderPath(
+  nodeById: ReadonlyMap<string, Pick<BookmarkVaultIndexNode, 'kind' | 'memoryItemId'>>,
+  input: {
+    chromeBookmarkId?: string | null
+    memoryItemId?: string | null
+  }
+): string | null {
+  const fromPayload = input.chromeBookmarkId?.trim() || null
+  if (fromPayload && nodeById.has(fromPayload)) {
+    return fromPayload
+  }
+  const memoryItemId = input.memoryItemId?.trim() || null
+  if (memoryItemId) {
+    for (const [chromeId, node] of nodeById) {
+      if (node.kind === 'bookmark' && node.memoryItemId === memoryItemId) {
+        return chromeId
+      }
+    }
+  }
+  return null
 }
 
 function resolveDomain(

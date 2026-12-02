@@ -21,6 +21,7 @@ import VaultItemHoverDetailCard from '@/pages/vault/VaultItemHoverDetailCard.vue
 import {
   buildVaultHoverDetailFields,
   resolveBookmarkFolderPath,
+  resolveChromeIdForVaultFolderPath,
   type VaultHoverDetailFields
 } from '@/pages/vault/vault-item-hover-detail'
 import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
@@ -150,14 +151,20 @@ function isDetailExportSelected(id: string): boolean {
 }
 
 function buildHoverFieldsForRow(row: ExcerptVaultListRow): VaultHoverDetailFields {
-  const folderPath =
-    row.kind === 'bookmark' && row.chromeBookmarkId && props.bookmarkNodeById
-      ? resolveBookmarkFolderPath(
-          props.bookmarkNodeById,
-          row.chromeBookmarkId,
-          t('vault_folder_unnamed')
-        )
-      : null
+  let folderPath: string | null = null
+  if (row.kind === 'bookmark' && props.bookmarkNodeById) {
+    const chromeId = resolveChromeIdForVaultFolderPath(props.bookmarkNodeById, {
+      chromeBookmarkId: row.chromeBookmarkId ?? null,
+      memoryItemId: row.chromeOnly ? null : row.id
+    })
+    if (chromeId) {
+      folderPath = resolveBookmarkFolderPath(
+        props.bookmarkNodeById,
+        chromeId,
+        t('vault_folder_unnamed')
+      )
+    }
+  }
   return buildVaultHoverDetailFields({
     kind: row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt',
     title: row.title,

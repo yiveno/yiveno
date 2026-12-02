@@ -5,6 +5,7 @@ import {
   createVaultHoverDetailController,
   placeVaultHoverDetailCard,
   resolveBookmarkFolderPath,
+  resolveChromeIdForVaultFolderPath,
   shouldShowVaultHoverUpdatedAt,
   truncateVaultHoverContent,
   VAULT_HOVER_DETAIL_LEAVE_GRACE_MS,
@@ -40,33 +41,96 @@ describe('shouldShowVaultHoverUpdatedAt', () => {
 })
 
 describe('resolveBookmarkFolderPath', () => {
-  it('嵌套文件夹路径正确', () => {
+  const unnamed = 'Unnamed folder'
+
+  it('嵌套文件夹路径完整且顺序正确；跳过 Chrome 无标题顶层根', () => {
     const nodeById = new Map([
-      ['root', { parentId: null, kind: 'folder' as const, title: 'Bookmarks Bar' }],
-      ['study', { parentId: 'root', kind: 'folder' as const, title: 'Study' }],
+      ['0', { parentId: null, kind: 'folder' as const, title: unnamed }],
+      ['bar', { parentId: '0', kind: 'folder' as const, title: 'Bookmarks Bar' }],
+      ['study', { parentId: 'bar', kind: 'folder' as const, title: 'Study' }],
       ['deep', { parentId: 'study', kind: 'folder' as const, title: 'Papers' }],
-      [
-        'bm1',
-        {
-          parentId: 'deep',
-          kind: 'bookmark' as const,
-          title: 'Paper'
-        }
-      ]
+      ['bm1', { parentId: 'deep', kind: 'bookmark' as const, title: 'Paper' }]
     ])
-    expect(resolveBookmarkFolderPath(nodeById, 'bm1', 'Unnamed folder')).toBe(
+    expect(resolveBookmarkFolderPath(nodeById, 'bm1', unnamed)).toBe(
       'Bookmarks Bar / Study / Papers'
     )
   })
 
-  it('无名文件夹用 fallback；非书签返回 null', () => {
+  it('根节点不出现在路径中；仅下一层真实文件夹', () => {
     const nodeById = new Map([
-      ['root', { parentId: null, kind: 'folder' as const, title: '' }],
-      ['bm', { parentId: 'root', kind: 'bookmark' as const, title: 'X' }],
-      ['folder', { parentId: null, kind: 'folder' as const, title: 'F' }]
+      ['0', { parentId: null, kind: 'folder' as const, title: '' }],
+      ['bar', { parentId: '0', kind: 'folder' as const, title: '书签栏' }],
+      ['bm', { parentId: 'bar', kind: 'bookmark' as const, title: 'X' }]
     ])
-    expect(resolveBookmarkFolderPath(nodeById, 'bm', 'Unnamed folder')).toBe('Unnamed folder')
-    expect(resolveBookmarkFolderPath(nodeById, 'folder', 'Unnamed folder')).toBeNull()
+    expect(resolveBookmarkFolderPath(nodeById, 'bm', unnamed)).toBe('书签栏')
+  })
+
+  it('叶子直接挂在 Chrome 根下、无真实文件夹祖先 → null', () => {
+    const nodeById = new Map([
+      ['0', { parentId: null, kind: 'folder' as const, title: unnamed }],
+      ['bm', { parentId: '0', kind: 'bookmark' as const, title: 'orphan' }]
+    ])
+    expect(resolveBookmarkFolderPath(nodeById, 'bm', unnamed)).toBeNull()
+  })
+
+  it('无名真实文件夹（非顶层根）仍用 unnamed 标签', () => {
+    const nodeById = new Map([
+      ['0', { parentId: null, kind: 'folder' as const, title: unnamed }],
+      ['bar', { parentId: '0', kind: 'folder' as const, title: '书签栏' }],
+      ['anon', { parentId: 'bar', kind: 'folder' as const, title: '' }],
+      ['bm', { parentId: 'anon', kind: 'bookmark' as const, title: 'Y' }]
+    ])
+    expect(resolveBookmarkFolderPath(nodeById, 'bm', unnamed)).toBe(`书签栏 / ${unnamed}`)
+  })
+
+  it('非书签返回 null', () => {
+    const nodeById = new Map([['folder', { parentId: null, kind: 'folder' as const, title: 'F' }]])
+    expect(resolveBookmarkFolderPath(nodeById, 'folder', unnamed)).toBeNull()
+  })
+})
+
+describe('resolveChromeIdForVaultFolderPath', () => {
+  it('payload 有 chromeBookmarkId 且在索引中 → 直接用', () => {
+    const nodeById = new Map([['c1', { kind: 'bookmark' as const, memoryItemId: 'm1' }]])
+    expect(
+      resolveChromeIdForVaultFolderPath(nodeById, {
+        chromeBookmarkId: 'c1',
+        memoryItemId: 'm1'
+      })
+    ).toBe('c1')
+  })
+
+  it('payload 无 chromeBookmarkId 但索引 memoryItemId 对齐 → 回退 chromeId', () => {
+    const nodeById = new Map([
+      ['bar', { kind: 'folder' as const }],
+      ['c9', { kind: 'bookmark' as const, memoryItemId: 'mem-aligned' }]
+    ])
+    expect(
+      resolveChromeIdForVaultFolderPath(nodeById, {
+        chromeBookmarkId: null,
+        memoryItemId: 'mem-aligned'
+      })
+    ).toBe('c9')
+  })
+
+  it('payload chromeBookmarkId 不在索引时仍可按 memoryItemId 对齐', () => {
+    const nodeById = new Map([['real', { kind: 'bookmark' as const, memoryItemId: 'm-real' }]])
+    expect(
+      resolveChromeIdForVaultFolderPath(nodeById, {
+        chromeBookmarkId: 'stale-id',
+        memoryItemId: 'm-real'
+      })
+    ).toBe('real')
+  })
+
+  it('无对齐 → null（文件夹行隐藏）', () => {
+    const nodeById = new Map([['c1', { kind: 'bookmark' as const, memoryItemId: 'other' }]])
+    expect(
+      resolveChromeIdForVaultFolderPath(nodeById, {
+        chromeBookmarkId: null,
+        memoryItemId: 'missing'
+      })
+    ).toBeNull()
   })
 })
 
