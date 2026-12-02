@@ -24,8 +24,8 @@ import { timeConfidenceForRelativeLabel } from '@/core/recall/parse-recall-clue'
 
 /**
  * 弱偏好/发令残留：可进 contentTerms，但不得当 Filter 词面，也不得单独撑过佐证门。
- * `effectiveContentTermsForRecall` 是本模块唯一导出源；调用方统一从此处 import，避免
- * 多文件 re-export 让 reviewer 误判为「同源多路径」（历史上曾如此，现已收敛）。
+ * 检索/佐证统一经 {@link retrievalContentTerms}；展示侧用 {@link effectiveContentTermsForRecall}。
+ * 调用方从此处 import，避免多文件 re-export 让 reviewer 误判为「同源多路径」。
  *
  * 注意：情绪词/状态词（如 bored、tired）常是真实主题词（如标题 The joy of being bored），
  * 不得进本表。助手发令类由 `shouldSkipRecallAsZeroAnchor` + `ASSISTANT_IMPERATIVE_SURFACES`
@@ -56,8 +56,9 @@ const WEAK_PREFERENCE_RESIDUAL_TERMS = new Set([
 ])
 
 /**
- * 检索/佐证用内容词：剥掉弱偏好残留。
- * Filter 与佐证门必须同源，禁止 `like`/`good` 等放行弱 embedding。
+ * 展示/理解回声用内容词：仅 `contentTerms`，剥掉弱偏好残留。
+ * **不含** `bridgeTerms`（跨语言桥接仅检索用，禁止进 UI「理解成」）。
+ * Filter / 佐证门请用 {@link retrievalContentTerms}，禁止调用方自行拼接 bridgeTerms。
  */
 export function effectiveContentTermsForRecall(parsed: ParsedRecallClue): string[] {
   return parsed.contentTerms.filter(term => {
@@ -67,6 +68,18 @@ export function effectiveContentTermsForRecall(parsed: ParsedRecallClue): string
     }
     return !WEAK_PREFERENCE_RESIDUAL_TERMS.has(normalized)
   })
+}
+
+/**
+ * 检索/佐证词集：`contentTerms ∪ bridgeTerms`（剥弱残留、去重、归一化）。
+ * 交付层硬佐证、Hybrid soft penalty、keyword Filter、topic 派生 tokens 统一经此收敛。
+ * 禁止各调用点自行拼接；UI 展示继续用 {@link effectiveContentTermsForRecall} / 原始 contentTerms。
+ */
+export function retrievalContentTerms(parsed: ParsedRecallClue): string[] {
+  return normalizeContentTermsForCorroboration([
+    ...parsed.contentTerms,
+    ...(parsed.bridgeTerms ?? [])
+  ])
 }
 
 /** 与 orchestrate.resolveEffectiveTimeConfidence 对齐（避免循环依赖）。 */
@@ -249,7 +262,7 @@ export function shouldAttemptTimeSoftReopen(
   if (corroboratedCount > 0) {
     return false
   }
-  if (normalizeContentTermsForCorroboration(parsed.contentTerms).length === 0) {
+  if (retrievalContentTerms(parsed).length === 0) {
     return false
   }
   const hasTimeConstraint =

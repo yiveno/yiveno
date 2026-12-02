@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { rankIdsByCosineToQuery } from '@/core/recall/hybrid-fusion'
-import { effectiveContentTermsForRecall } from '@/core/recall/content-term-corroboration'
+import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { buildFilterClueFromParsed } from '@/core/recall/orchestrate-keyword-recall'
 const FIXED_NOW = '2026-07-22T06:00:00.000Z'
@@ -62,7 +62,7 @@ describe('EXPERIMENT 1: Cold Memory (RECALL_SCAN_LIMIT = 20000)', () => {
     const parsed = parseRecallClue('novel deployment architecture', {
       nowMs: Date.parse(FIXED_NOW)
     })
-    const contentTerms = effectiveContentTermsForRecall(parsed)
+    const contentTerms = retrievalContentTerms(parsed)
     expect(contentTerms).toContain('novel')
     expect(contentTerms).toContain('deployment')
     expect(contentTerms).toContain('architecture')
@@ -282,12 +282,12 @@ describe('EXPERIMENT 3: Content Term Corroboration', () => {
       contentTerms: ['library', '30'] // 错误词
     }
 
-    const terms = effectiveContentTermsForRecall(wrongParsed)
+    const terms = retrievalContentTerms(wrongParsed)
     expect(terms).toContain('library')
     expect(terms).toContain('30')
 
     // corroboration 检查：target 字段不含 library 或 30
-    const corroborates = effectiveContentTermsForRecall(parsed)
+    const corroborates = retrievalContentTerms(parsed)
     expect(corroborates).toContain('ai')
 
     // 核心问题：当 contentTerms = ['library', '30'] 时

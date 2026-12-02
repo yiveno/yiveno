@@ -16,7 +16,7 @@ import {
 import { buildClueEmbeddingText } from '@/core/recall/build-clue-embedding-text'
 import { collapseRecallMatches } from '@/core/recall/collapse-recall-duplicates'
 import {
-  effectiveContentTermsForRecall,
+  retrievalContentTerms,
   softPenalizeMatchesByContentTermCorroboration
 } from '@/core/recall/content-term-corroboration'
 import {
@@ -601,7 +601,7 @@ function runHybridStrategyMatches(
     parsed: goldParsed,
     pageContextMode: 'none'
   })
-  const corroborationTerms = effectiveContentTermsForRecall(goldParsed)
+  const corroborationTerms = retrievalContentTerms(goldParsed)
   const corroborated = softPenalizeMatchesByContentTermCorroboration(fused, corroborationTerms)
   return collapseRecallMatches(corroborated, {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA

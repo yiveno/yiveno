@@ -15,7 +15,7 @@ import { fuseKeywordAndSemanticPools } from '@/application/recall/backends/hybri
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterKeywordMatchesBeforeCollapse } from '@/core/recall/build-recall-result'
 import { collapseRecallMatches } from '@/core/recall/collapse-recall-duplicates'
-import { effectiveContentTermsForRecall } from '@/core/recall/content-term-corroboration'
+import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 import {
   HYBRID_KEYWORD_POOL,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT,
@@ -319,7 +319,7 @@ function buildKeywordPool(input: {
   unexplainedItemIds: string[]
   keywordLeader: KeywordLeader
 } {
-  const corroborationTerms = effectiveContentTermsForRecall(input.parsed)
+  const corroborationTerms = retrievalContentTerms(input.parsed)
   const beforeCollapse = filterKeywordMatchesBeforeCollapse(input.items, input.filterClue, {})
     .map(match => applyParsedClueScoreBoosts(match, input.parsed))
     .filter(match => !isGenericOnlyHitAgainstSpecificClue(input.filterClue, match.item))

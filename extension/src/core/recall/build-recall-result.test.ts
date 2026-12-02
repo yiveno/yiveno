@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
+import {
+  createBookmarkMemoryItem,
+  createTextExcerptMemoryItem
+} from '@/core/memory/create-memory-item'
 import {
   RECALL_RESULT_POOL_LIMIT,
   buildRankedRecallPool,
@@ -12,7 +15,9 @@ import {
   getRecallDuplicateKey,
   serializeRecallDuplicateKey
 } from '@/core/recall/collapse-recall-duplicates'
+import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 import { RECALL_TOP_PICK_MIN_SCORE } from '@/core/recall/keyword-filter'
+import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch } from '@/core/recall/recall-result'
 
 const baseContext = {
@@ -297,5 +302,83 @@ describe('build-recall-result Top/Also 互斥', () => {
     expect(merged.some(m => m.item.id === exactJs.id)).toBe(true)
     // 无 js→javascript 字典时，仅靠形态：文档侧有 JavaScript→js 才可能命中；本条仅测不靠字典满分冲榜
     expect(merged[0]?.item.id).toBe(exactJs.id)
+  })
+})
+
+describe('buildRecallResult · bridgeTerms 跨语言交付佐证', () => {
+  const enExcerpt = createTextExcerptMemoryItem({
+    ...baseContext,
+    payload: {
+      selectedText:
+        'The Intersection Observer API provides a way to asynchronously observe changes in the intersection of a target element with an ancestor.',
+      sourceUrl: 'https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API',
+      pageTitle: 'Intersection Observer API - MDN'
+    }
+  })
+
+  const zhExcerpt = createTextExcerptMemoryItem({
+    ...baseContext,
+    payload: {
+      selectedText: '元素可见性异步观察接口用于监听目标与祖先的交叉变化。',
+      sourceUrl: 'https://example.com/zh/visibility-observer',
+      pageTitle: '可见性观察接口文档'
+    }
+  })
+
+  it('中→英：仅 contentTerms 硬滤空；含 bridgeTerms 的检索词集放行英文摘录', () => {
+    const matches: RecallMatch[] = [
+      { item: enExcerpt, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['embedding'] }
+    ]
+    const zhOnly: ParsedRecallClue = {
+      raw: '那个讲元素可见性异步观察的接口文档',
+      contentTerms: ['可见性', '异步', '观察', '接口'],
+      confidence: 'medium'
+    }
+    const empty = buildRecallResult(zhOnly.raw, matches, {
+      contentTerms: retrievalContentTerms(zhOnly)
+    })
+    expect(empty.outcome).toBe('no_match')
+
+    const withBridge: ParsedRecallClue = {
+      ...zhOnly,
+      bridgeTerms: ['visibility', 'asynchronous', 'observer', 'intersection']
+    }
+    const hit = buildRecallResult(withBridge.raw, matches, {
+      contentTerms: retrievalContentTerms(withBridge)
+    })
+    expect(hit.outcome).toBe('top_pick')
+    expect(hit.topPick?.item.id).toBe(enExcerpt.id)
+  })
+
+  it('英→中：bridgeTerms 放行中文摘录；同语言英文线索不回归', () => {
+    const zhMatches: RecallMatch[] = [
+      { item: zhExcerpt, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['embedding'] }
+    ]
+    const enClue: ParsedRecallClue = {
+      raw: 'async visibility observer interface docs',
+      contentTerms: ['async', 'visibility', 'observer', 'interface'],
+      bridgeTerms: ['异步', '可见性', '观察', '接口'],
+      confidence: 'medium'
+    }
+    const zhHit = buildRecallResult(enClue.raw, zhMatches, {
+      contentTerms: retrievalContentTerms(enClue)
+    })
+    expect(zhHit.outcome).toBe('top_pick')
+    expect(zhHit.topPick?.item.id).toBe(zhExcerpt.id)
+
+    // 同语言：英文线索 + 英文条目（无 bridge 也过）
+    const enMatches: RecallMatch[] = [
+      { item: enExcerpt, score: RECALL_TOP_PICK_MIN_SCORE + 10, matchedFields: ['embedding'] }
+    ]
+    const sameLang: ParsedRecallClue = {
+      raw: 'intersection observer asynchronously',
+      contentTerms: ['intersection', 'observer', 'asynchronously'],
+      confidence: 'medium'
+    }
+    const sameHit = buildRecallResult(sameLang.raw, enMatches, {
+      contentTerms: retrievalContentTerms(sameLang)
+    })
+    expect(sameHit.outcome).toBe('top_pick')
+    expect(sameHit.topPick?.item.id).toBe(enExcerpt.id)
   })
 })

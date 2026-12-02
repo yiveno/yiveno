@@ -9,7 +9,7 @@
  * - `withRecallTopic` 是幂等回填（同步，不改已有 topic）；`withRecallTopicAsync` 异步补 embedding（Gap 5）。
  */
 
-import { effectiveContentTermsForRecall } from '@/core/recall/content-term-corroboration'
+import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import type {
   EmbeddingVector,
@@ -144,7 +144,7 @@ export function isGenericTopicTerm(term: string): boolean {
  * 无主题（仅来源/时间/行为/感受/泛词）→ null（候选集无法缩小，返回什么都是错的）。
  */
 export function deriveRecallTopic(parsed: ParsedRecallClue): RecallTopic | null {
-  const terms = effectiveContentTermsForRecall(parsed).filter(term => !isGenericTopicTerm(term))
+  const terms = retrievalContentTerms(parsed).filter(term => !isGenericTopicTerm(term))
   if (terms.length > 0) {
     return { terms, source: 'content', strength: 'strong' }
   }

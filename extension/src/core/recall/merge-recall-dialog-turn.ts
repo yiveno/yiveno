@@ -165,6 +165,18 @@ export function mergeParsedRecallClues(
   })
   const contentTerms = reconciled.contentTerms
   const excludeContentTerms = reconciled.excludeContentTerms
+  // bridgeTerms：多轮并集；剔除已并入 contentTerms / exclude 的词（exclude 优先）
+  const contentNorm = new Set(contentTerms.map(term => normalizeRecallText(term)).filter(Boolean))
+  const excludeNorm = new Set(
+    excludeContentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
+  )
+  const bridgeTerms = unionUniqueStrings(
+    accumulated.bridgeTerms ?? [],
+    current.bridgeTerms ?? []
+  ).filter(term => {
+    const normalized = normalizeRecallText(term)
+    return Boolean(normalized) && !contentNorm.has(normalized) && !excludeNorm.has(normalized)
+  })
   const timeRange = current.timeRange ?? accumulated.timeRange
   const timeConfidence = current.timeRange ? current.timeConfidence : accumulated.timeConfidence
   const objectTypes: RecallObjectType[] | undefined =
@@ -204,6 +216,7 @@ export function mergeParsedRecallClues(
     ...(preferenceTarget ? { preferenceTarget } : {}),
     ...(noteHint ? { noteHint } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
+    ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
     ...(certainty ? { certainty } : {})
   })
 }

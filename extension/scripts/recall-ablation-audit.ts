@@ -32,7 +32,7 @@ import {
 import { buildClueEmbeddingText } from '../src/core/recall/build-clue-embedding-text'
 import { collapseRecallMatches } from '../src/core/recall/collapse-recall-duplicates'
 import {
-  effectiveContentTermsForRecall,
+  retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   softPenalizeMatchesByContentTermCorroboration
 } from '../src/core/recall/content-term-corroboration'
@@ -680,7 +680,7 @@ function runHybridVariant(
       if (!flags.skipCorroboration) {
         matches = softPenalizeMatchesByContentTermCorroboration(
           matches,
-          effectiveContentTermsForRecall(goldParsed)
+          retrievalContentTerms(goldParsed)
         )
       }
       matches = collapseRecallMatches(matches, {
@@ -715,7 +715,7 @@ function runHybridVariant(
     // 若生产 fuse 已含 leader，而我们要关 leader 已在上面分支处理。
     // scoreSum 分支无 leader；需要显式 leader 的 scoreSum+leader 不在本矩阵。
 
-    const corroborationTerms = effectiveContentTermsForRecall(goldParsed)
+    const corroborationTerms = retrievalContentTerms(goldParsed)
     let ranked = fused
     if (!flags.skipCorroboration) {
       ranked = softPenalizeMatchesByContentTermCorroboration(ranked, corroborationTerms)

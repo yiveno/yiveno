@@ -79,6 +79,12 @@ export const LlmParsedClueProposalSchema = z.object({
   /** 内容检索词（模型提议；经 map 再落地）；畸形仍整单抛错，走规则降级 */
   contentTerms: z.array(z.string()),
   /**
+   * 跨语言桥接词（retrieval-only）：每个 contentTerm 的跨语言等价词。
+   * 仅进检索/佐证词集，**不**进 UI「理解成」展示；禁止合并进 contentTerms。
+   * null/缺省 = 模型未填（map 层不写字段）；畸形 → 置空本字段不丢整单。
+   */
+  bridgeTerms: z.array(z.string()).nullable().optional().catch(undefined),
+  /**
    * 用户明确要求排除的内容词（与 contentTerms 互斥）。
    * null/缺省 = 无线索内排除；禁止把 not sure / don't remember 等不确定表达写入本槽。
    * 畸形仍整单抛错（与 contentTerms 同：规则从原文重提更好）。

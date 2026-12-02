@@ -101,7 +101,7 @@ import {
   withRecallTopicAsync
 } from '@/core/recall/recall-topic'
 import {
-  effectiveContentTermsForRecall,
+  retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
   shouldAttemptTimeSoftReopen,
@@ -298,7 +298,7 @@ async function finalizeKeywordResult(
     (parsed.timeConfidence === 'high' ||
       (Boolean(parsed.behaviorHints?.includes('recently_saved')) &&
         parsed.timeConfidence !== 'low')) &&
-    effectiveContentTermsForRecall(parsed).length > 0
+    retrievalContentTerms(parsed).length > 0
   const matches = applyPageContextToMatches(
     [...(base.topPick ? [base.topPick] : []), ...base.alsoPossible],
     {
@@ -314,7 +314,7 @@ async function finalizeKeywordResult(
   })
   // §7.2 P3：本机 Outcome 对软调整（正例须内容佐证）。
   // Omnibox 模式（ADR-007）：单次命中即走，无多轮 Outcome 历史，跳过以省内存 + IDB 读。
-  const corroborationTerms = effectiveContentTermsForRecall(effectiveParsed)
+  const corroborationTerms = retrievalContentTerms(effectiveParsed)
   const withPairs = options?.skipOutcomePairs
     ? matches
     : await applyStoredOutcomePairsToMatches(matches, pairClue, {
@@ -848,7 +848,7 @@ export async function fuseHybridMatches(input: {
     return null
   }
 
-  const corroborationTerms = effectiveContentTermsForRecall(input.parsed)
+  const corroborationTerms = retrievalContentTerms(input.parsed)
   const evalOverrides = input.evalOverrides
 
   // 先全量打分再折叠到 Hybrid 关键词池，避免重复书签占满 HYBRID_KEYWORD_POOL
@@ -1494,7 +1494,7 @@ export class HybridRecallBackend implements RecallBackend {
       : await mergeNoteMatchesForRecall({
           listedItems,
           listedSource: listedResult.source,
-          contentTerms: effectiveContentTermsForRecall(merged),
+          contentTerms: retrievalContentTerms(merged),
           preferReadEnabled: DREAMING_PREFER_READ_ENABLED,
           ...(queryVector ? { queryVector } : {})
         })

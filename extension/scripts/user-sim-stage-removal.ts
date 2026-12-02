@@ -31,7 +31,7 @@ import {
   serializeRecallDuplicateKey
 } from '@/core/recall/collapse-recall-duplicates'
 import {
-  effectiveContentTermsForRecall,
+  retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   itemCorroboratesContentTerms,
   parsedClueForTimeSoftReopen,
@@ -446,7 +446,7 @@ function buildSharedPools(input: {
   const parsed = parseRecallClue(input.clue, { nowMs: NOW_MS })
   const contentTerms = [...(parsed.contentTerms ?? [])]
   const filterClue = contentTerms.join(' ').trim() || parsed.raw
-  const corroborationTerms = effectiveContentTermsForRecall(parsed)
+  const corroborationTerms = retrievalContentTerms(parsed)
   const queryVector = makeFakeEmbedding(input.task.embeddingAnchor, HYBRID_FAKE_EMBEDDING_DIM)
   const itemsById = new Map(input.items.map(item => [item.id, item]))
 

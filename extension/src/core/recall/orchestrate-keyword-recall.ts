@@ -29,7 +29,7 @@ import {
   looksLikeNonRecallLifeRequest
 } from '@/core/recall/non-recall-clue-surfaces'
 import {
-  effectiveContentTermsForRecall,
+  retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   parsedClueForTimeSoftReopen,
   shouldAttemptTimeSoftReopen
@@ -152,7 +152,7 @@ export function shouldSkipRecallAsZeroAnchor(clue: string, parsed: ParsedRecallC
   if (looksLikeNonRecallLifeRequest(clue)) {
     return true
   }
-  const effectiveTerms = effectiveContentTermsForRecall(parsed)
+  const effectiveTerms = retrievalContentTerms(parsed)
   // 助手发令优先：无有效内容词时不得放行扫库。情绪词（如 bored）若是唯一内容词，
   // 按正常召回处理（有相关条目就找，没有就诚实 no_match），不再为单个词单列集合。
   if (looksLikeAssistantImperativeClue(clue) && effectiveTerms.length === 0) {
@@ -173,7 +173,7 @@ export function shouldSkipRecallAsZeroAnchor(clue: string, parsed: ParsedRecallC
  * - contentTerms 走关键词检索（本函数）
  */
 export function buildFilterClueFromParsed(parsed: ParsedRecallClue): string {
-  const contentTerms = effectiveContentTermsForRecall(parsed)
+  const contentTerms = retrievalContentTerms(parsed)
   if (contentTerms.length > 0) {
     return contentTerms.join(' ')
   }
@@ -360,8 +360,8 @@ export function memoryItemMatchesObjectType(
  * 不可与「零锚点助手发令」混淆；后者走 `shouldSkipRecallAsZeroAnchor`。
  */
 export function shouldRecallByConstraintNeighborhood(parsed: ParsedRecallClue): boolean {
-  // 用检索有效内容词：play/like 等弱残留不得挡约束邻域（R0 助手发令）
-  if (effectiveContentTermsForRecall(parsed).length > 0) {
+  // 用检索有效内容词（含 bridgeTerms）：play/like 等弱残留不得挡约束邻域（R0 助手发令）
+  if (retrievalContentTerms(parsed).length > 0) {
     return false
   }
   const hasType = Boolean(parsed.objectTypes && parsed.objectTypes.length > 0)
@@ -548,7 +548,7 @@ export function applyTimeFilterThenContentCorroborationWithSoftReopen(
   timeSoftReopen: boolean
 } {
   const hardTimed = filterMatchesByParsedTimeRange(scoredMatches, parsed, nowMs)
-  const corroborationTerms = effectiveContentTermsForRecall(parsed)
+  const corroborationTerms = retrievalContentTerms(parsed)
   let corroborated = filterMatchesByContentTermCorroboration(
     hardTimed,
     corroborationTerms,
@@ -721,10 +721,10 @@ export function recallByKeywordWithParsedClue(
 
   const collapsed = collapseRecallMatches(rescored, {
     limit: poolLimit + RECALL_COLLAPSE_BACKFILL_EXTRA,
-    ...(effectiveNoteMatches ? { noteMatchTerms: effectiveContentTermsForRecall(parsed) } : {})
+    ...(effectiveNoteMatches ? { noteMatchTerms: retrievalContentTerms(parsed) } : {})
   })
   const result = buildRecallResult(raw, collapsed, {
-    contentTerms: effectiveContentTermsForRecall(parsed),
+    contentTerms: retrievalContentTerms(parsed),
     ...(effectiveNoteMatches ? { noteMatches: effectiveNoteMatches } : {})
   })
   const withTopic = injectTopic(result, parsed)

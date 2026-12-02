@@ -315,3 +315,112 @@ describe('C2 · portraitQuery 透传', () => {
     expect(dropped.portraitQuery).toBeUndefined()
   })
 })
+
+describe('bridgeTerms · 跨语言桥接（retrieval-only）', () => {
+  it('prompt 含 bridgeTerms 跨语言等价指令', () => {
+    const system = buildLlmParseClueMessages('clue').find(m => m.role === 'system')?.content ?? ''
+    expect(system).toContain('bridgeTerms')
+    expect(system).toMatch(/cross-language|retrieval-only/i)
+  })
+
+  it('提取 bridgeTerms；与 contentTerms 去重', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '那个讲异步观察的接口',
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: ['异步', '观察', '接口'],
+        bridgeTerms: ['asynchronous', 'observer', 'interface', '异步'],
+        confidence: 'low'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(parsed.contentTerms).toEqual(expect.arrayContaining(['异步', '观察', '接口']))
+    expect(parsed.bridgeTerms).toEqual(
+      expect.arrayContaining(['asynchronous', 'observer', 'interface'])
+    )
+    expect(parsed.bridgeTerms).not.toContain('异步')
+  })
+
+  it('与 excludeContentTerms 冲突时剔除（exclude 优先）', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      '讲可见性的文档 不要 checklist',
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: ['可见性'],
+        bridgeTerms: ['visibility', 'checklist'],
+        excludeContentTerms: ['checklist'],
+        confidence: 'low'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(parsed.bridgeTerms).toEqual(['visibility'])
+    expect(parsed.bridgeTerms).not.toContain('checklist')
+  })
+
+  it('上限截断为 12', () => {
+    const many = Array.from({ length: 20 }, (_, i) => `bridge${i}`)
+    const parsed = mapLlmProposalToParsedClue(
+      'topic',
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: ['topic'],
+        bridgeTerms: many,
+        confidence: 'low'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(parsed.bridgeTerms).toHaveLength(12)
+  })
+
+  it('缺省 / 空数组不写 bridgeTerms 字段', () => {
+    const omitted = mapLlmProposalToParsedClue(
+      'plain clue',
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: ['plain'],
+        confidence: 'low'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(omitted.bridgeTerms).toBeUndefined()
+
+    const empty = mapLlmProposalToParsedClue(
+      'plain clue',
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: ['plain'],
+        bridgeTerms: [],
+        confidence: 'low'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    expect(empty.bridgeTerms).toBeUndefined()
+  })
+
+  it('规则路径不产 bridgeTerms', () => {
+    const rules = parseRecallClue('那个讲元素可见性的接口', { nowMs: PARSE_GOLD_NOW_MS })
+    expect(rules.bridgeTerms).toBeUndefined()
+  })
+
+  it('hasContent / confidence 不因 bridgeTerms 抬高', () => {
+    const parsed = mapLlmProposalToParsedClue(
+      'hello',
+      {
+        timeLabel: null,
+        objectTypes: null,
+        contentTerms: [],
+        bridgeTerms: ['hello'],
+        confidence: 'high'
+      },
+      PARSE_GOLD_NOW_MS
+    )
+    // contentTerms 空 → hasContent false；bridge 不得抬置信度；空 bridge 经去重后若无 content 也不写
+    expect(parsed.contentTerms).toEqual([])
+    expect(parsed.confidence).toBe('low')
+  })
+})

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
+  effectiveContentTermsForRecall,
   fieldCorroboratesTerm,
   filterMatchesByContentTermCorroboration,
   HYBRID_CORROBORATION_SOFT_PENALTY,
   itemCorroboratesContentTerms,
   normalizeContentTermsForCorroboration,
   parsedClueForTimeSoftReopen,
+  retrievalContentTerms,
   shouldAttemptTimeSoftReopen,
   softPenalizeMatchesByContentTermCorroboration
 } from '@/core/recall/content-term-corroboration'
@@ -242,5 +244,77 @@ describe('content-term-corroboration', () => {
     const standup = softPenalized.find(p => p.item.id === standupScrap.id)
     expect(standup?.score).toBe(91 - HYBRID_CORROBORATION_SOFT_PENALTY)
     expect(standup?.score).toBeGreaterThan(retentionArticle.clues.openCount ?? 0) // 软排序而非硬删
+  })
+})
+
+describe('bridgeTerms · retrievalContentTerms 跨语言佐证', () => {
+  const intersectionObserverDoc = excerptItem({
+    id: '33333333-3333-4333-8333-333333333333',
+    selectedText:
+      'The Intersection Observer API provides a way to asynchronously observe changes in the intersection of a target element with an ancestor.',
+    pageTitle: 'Intersection Observer API - MDN',
+    sourceUrl: 'https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API'
+  })
+
+  const zhVisibilityDoc = excerptItem({
+    id: '44444444-4444-4444-8444-444444444444',
+    selectedText: '元素可见性异步观察接口用于监听目标与祖先的交叉变化。',
+    pageTitle: '可见性观察接口文档',
+    sourceUrl: 'https://example.com/zh/visibility-observer'
+  })
+
+  it('中文 contentTerms + 英文 bridgeTerms → 佐证英文条目通过', () => {
+    const parsed: ParsedRecallClue = {
+      raw: '那个讲元素可见性异步观察的接口文档',
+      contentTerms: ['可见性', '异步', '观察', '接口'],
+      bridgeTerms: ['visibility', 'asynchronous', 'observer', 'intersection'],
+      confidence: 'medium'
+    }
+    const terms = retrievalContentTerms(parsed)
+    expect(terms).toEqual(
+      expect.arrayContaining(['可见性', 'asynchronous', 'observer', 'intersection'])
+    )
+    expect(itemCorroboratesContentTerms(intersectionObserverDoc, terms)).toBe(true)
+  })
+
+  it('无 bridgeTerms 时同一英文条目不通过', () => {
+    const parsed: ParsedRecallClue = {
+      raw: '那个讲元素可见性异步观察的接口文档',
+      contentTerms: ['可见性', '异步', '观察', '接口'],
+      confidence: 'medium'
+    }
+    expect(
+      itemCorroboratesContentTerms(intersectionObserverDoc, retrievalContentTerms(parsed))
+    ).toBe(false)
+  })
+
+  it('英文 contentTerms + 中文 bridgeTerms → 佐证中文条目通过（Hybrid soft 不罚）', () => {
+    const parsed: ParsedRecallClue = {
+      raw: 'async visibility observer interface docs',
+      contentTerms: ['async', 'visibility', 'observer', 'interface'],
+      bridgeTerms: ['异步', '可见性', '观察', '接口'],
+      confidence: 'medium'
+    }
+    const terms = retrievalContentTerms(parsed)
+    expect(itemCorroboratesContentTerms(zhVisibilityDoc, terms)).toBe(true)
+    const matches: RecallMatch[] = [
+      { item: zhVisibilityDoc, score: 50, matchedFields: ['embedding'] }
+    ]
+    const soft = softPenalizeMatchesByContentTermCorroboration(matches, terms)
+    expect(soft[0]?.score).toBe(50)
+  })
+
+  it('bridgeTerms 不影响弱残留剥离；展示侧不含 bridge', () => {
+    const parsed: ParsedRecallClue = {
+      raw: 'something fun about retention',
+      contentTerms: ['like', 'fun', 'retention'],
+      bridgeTerms: ['good', '保留'],
+      confidence: 'low'
+    }
+    // 展示：仅 contentTerms，剥弱残留 → retention
+    expect(effectiveContentTermsForRecall(parsed)).toEqual(['retention'])
+    // 检索：content ∪ bridge，剥弱残留（good/like/fun 进 WEAK 表）→ retention + 保留
+    expect(retrievalContentTerms(parsed)).toEqual(['retention', '保留'])
+    expect(normalizeContentTermsForCorroboration(['like', 'good', 'fun', '保留'])).toEqual(['保留'])
   })
 })

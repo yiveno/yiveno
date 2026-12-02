@@ -105,13 +105,17 @@ const CONSTRAINT_SLOT_NOISE_TERMS = new Set([
   'now'
 ])
 
+/** bridgeTerms 写入 Parsed 的上限（与检索侧去重后截断一致）。 */
+const BRIDGE_TERMS_MAX = 12
+
 /**
  * 将 LLM 提议映射为编排层可消费的 ParsedRecallClue（确定性）。
  * - contentTerms：短语拆 token（正向）
+ * - bridgeTerms：跨语言桥接（retrieval-only）；与 contentTerms 去重、与 exclude 冲突剔除、上限 12
  * - excludeContentTerms：明确排除；与正词冲突时消解
  * - objectTypes / behaviorHints：须在线索中有词面支撑
  * - objectTypeOther：未知类型原文词 → 去重追加进 contentTerms，永不进 objectTypes 硬筛
- * - confidence：按槽位重算（忽略模型自评）
+ * - confidence：按槽位重算（忽略模型自评；hasContent 仍只看 contentTerms）
  * - certainty：措辞确定度透传（不落地、不参与 grounding；与 preferenceOperator 同理）
  */
 export function mapLlmProposalToParsedClue(
@@ -196,10 +200,35 @@ export function mapLlmProposalToParsedClue(
   contentTerms = reconciled.contentTerms
   const excludeContentTerms = reconciled.excludeContentTerms
 
+  // bridgeTerms：仅检索用；与 contentTerms 去重；与 exclude 冲突时 exclude 优先；上限 12
+  const contentTermNorm = new Set(
+    contentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
+  )
+  const excludeTermNorm = new Set(
+    excludeContentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
+  )
+  const bridgeSeen = new Set<string>()
+  const bridgeTerms: string[] = []
+  for (const term of extractContentTerms((proposal.bridgeTerms ?? []).join(' '))) {
+    const normalized = normalizeRecallText(term)
+    if (!normalized || contentTermNorm.has(normalized) || excludeTermNorm.has(normalized)) {
+      continue
+    }
+    if (bridgeSeen.has(normalized)) {
+      continue
+    }
+    bridgeSeen.add(normalized)
+    bridgeTerms.push(normalized)
+    if (bridgeTerms.length >= BRIDGE_TERMS_MAX) {
+      break
+    }
+  }
+
   const hasTime = Boolean(timeRange)
   const hasObject = objectTypes.length > 0
   const hasBehavior = behaviorHints.length > 0
   const hasNote = noteHint === true
+  // confidence / certainty：hasContent 仍只看 contentTerms（bridgeTerms 不抬置信度）
   const hasContent = contentTerms.length > 0
   const certainty = mapProposalCertainty(proposal)
 
@@ -232,6 +261,7 @@ export function mapLlmProposalToParsedClue(
     ...(noteHint ? { noteHint } : {}),
     ...(portraitQuery ? { portraitQuery } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
+    ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
     ...(certainty ? { certainty } : {}),
     ...(resolvedIntent && resolvedIntent !== 'recall' ? { intent: resolvedIntent } : {}),
     ...(resolvedIntent && resolvedIntent !== 'recall' && proposal.assistantReply?.trim()

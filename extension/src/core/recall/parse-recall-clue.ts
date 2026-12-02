@@ -315,7 +315,10 @@ export function resolveRecallClueConfidence(input: {
   return 'low'
 }
 
-/** 解析口语线索为结构化约束。 */
+/**
+ * 规则路径解析口语线索为结构化约束。
+ * 不产 `bridgeTerms`（跨语言桥接仅 LLM 路径；规则降级行为不变）。
+ */
 export function parseRecallClue(
   clue: string,
   options: ParseRecallClueOptions = {}

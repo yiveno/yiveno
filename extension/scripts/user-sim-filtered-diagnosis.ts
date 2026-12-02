@@ -28,7 +28,7 @@ import {
   serializeRecallDuplicateKey
 } from '@/core/recall/collapse-recall-duplicates'
 import {
-  effectiveContentTermsForRecall,
+  retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
   itemCorroboratesContentTerms,
   parsedClueForTimeSoftReopen,
@@ -301,7 +301,7 @@ async function replicateFuseHybridMatches(input: {
   const parsed = parseRecallClue(input.clue, { nowMs: NOW_MS })
   const contentTerms = [...(parsed.contentTerms ?? [])]
   const filterClue = contentTerms.join(' ').trim() || parsed.raw
-  const corroborationTerms = effectiveContentTermsForRecall(parsed)
+  const corroborationTerms = retrievalContentTerms(parsed)
   const queryVector = makeFakeEmbedding(input.task.embeddingAnchor, HYBRID_FAKE_EMBEDDING_DIM)
 
   const keywordBeforeCollapse = filterKeywordMatchesBeforeCollapse(input.items, filterClue, {})
