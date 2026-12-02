@@ -1,11 +1,55 @@
 import { describe, expect, it } from 'vitest'
 
-import { shouldClearExcerptListLoading } from './vault-excerpt-list-loading'
+import {
+  shouldClearExcerptListLoading,
+  shouldSetLoadStateReadyAfterBookmarkTree,
+  shouldShowVaultListRefreshing
+} from './vault-excerpt-list-loading'
 
 describe('vault-excerpt-list-loading token 守卫', () => {
   it('仅当前 token 匹配时清除 loading', () => {
     expect(shouldClearExcerptListLoading(3, 3)).toBe(true)
     expect(shouldClearExcerptListLoading(2, 3)).toBe(false)
     expect(shouldClearExcerptListLoading(4, 3)).toBe(false)
+  })
+})
+
+describe('shouldSetLoadStateReadyAfterBookmarkTree', () => {
+  it('silent 不置 ready；非 silent 可置 ready', () => {
+    expect(shouldSetLoadStateReadyAfterBookmarkTree(true)).toBe(false)
+    expect(shouldSetLoadStateReadyAfterBookmarkTree(false)).toBe(true)
+  })
+})
+
+describe('shouldShowVaultListRefreshing', () => {
+  it('仅 ready + 列表已有内容 + excerpt 重拉中才显示', () => {
+    expect(
+      shouldShowVaultListRefreshing({
+        excerptListLoading: true,
+        loadState: 'ready',
+        listRowCount: 3
+      })
+    ).toBe(true)
+    expect(
+      shouldShowVaultListRefreshing({
+        excerptListLoading: true,
+        loadState: 'ready',
+        listRowCount: 0
+      })
+    ).toBe(false)
+    expect(
+      shouldShowVaultListRefreshing({
+        excerptListLoading: true,
+        loadState: 'loading',
+        listRowCount: 3
+      })
+    ).toBe(false)
+    expect(
+      shouldShowVaultListRefreshing({
+        excerptListLoading: false,
+        loadState: 'ready',
+        listRowCount: 3
+      })
+    ).toBe(false)
   })
 })

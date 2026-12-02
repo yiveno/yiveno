@@ -72,7 +72,11 @@ import {
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import { shouldClearExcerptListLoading } from '@/pages/vault/vault-excerpt-list-loading'
+import {
+  shouldClearExcerptListLoading,
+  shouldSetLoadStateReadyAfterBookmarkTree,
+  shouldShowVaultListRefreshing
+} from '@/pages/vault/vault-excerpt-list-loading'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
@@ -501,7 +505,11 @@ const vaultResultView = computed((): VaultResultView =>
     hasActiveVaultQuery: hasActiveVaultQuery.value,
     emptyTitle: activeTab.value.emptyTitle,
     emptyBody: activeTab.value.emptyBody,
-    listRefreshing: excerptListLoading.value && loadState.value === 'ready',
+    listRefreshing: shouldShowVaultListRefreshing({
+      excerptListLoading: excerptListLoading.value,
+      loadState: loadState.value,
+      listRowCount: listRows.value.length
+    }),
     bookmarkIndex: bookmarkIndex.value,
     showBookmarkImportWaiting: showBookmarkImportWaiting.value,
     showBookmarkImportFailedEmpty: showBookmarkImportFailedEmpty.value,
@@ -624,7 +632,8 @@ async function loadBookmarkTree(options: { silent?: boolean } = {}) {
     if (showingBookmarkTreeBrowse.value && bookmarkIndex.value) {
       listTotal.value = bookmarkIndex.value.bookmarkCount
     }
-    if (loadState.value !== 'ready') {
+    // silent：首屏平铺仍等摘录/并集；勿因树先返回就切 ready 拆掉骨架
+    if (shouldSetLoadStateReadyAfterBookmarkTree(Boolean(options.silent))) {
       loadState.value = 'ready'
     }
     errorMessage.value = ''
@@ -646,7 +655,10 @@ async function loadBookmarkTree(options: { silent?: boolean } = {}) {
   if (showingBookmarkTreeBrowse.value) {
     listTotal.value = response.index.bookmarkCount
   }
-  loadState.value = 'ready'
+  // silent：同上，ready 由 loadFlatAssetList 在列表就绪后置位
+  if (shouldSetLoadStateReadyAfterBookmarkTree(Boolean(options.silent))) {
+    loadState.value = 'ready'
+  }
   errorMessage.value = ''
 }
 
@@ -1004,7 +1016,7 @@ async function loadFlatAssetList() {
     }
 
     if (activeFilter.value === 'all') {
-      // silent：勿让 loadBookmarkTree 抢先把 loadState 置 ready（并集尚未算完）
+      // silent：书签树先完成不得切 ready；并集算完后再置 ready（见 shouldSetLoadStateReadyAfterBookmarkTree）
       await ensureBookmarkIndexLoaded({ silent: true })
       if (requestToken !== excerptListRequestToken) {
         return
