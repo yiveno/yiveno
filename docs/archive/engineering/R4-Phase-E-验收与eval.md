@@ -147,7 +147,7 @@ RecallTelemetryEventSchema = z.discriminatedUnion('type', [
 
 | 步骤 | Library 摘录                                       | Library 书签树       | Side Panel Recall                            |
 | ---- | -------------------------------------------------- | -------------------- | -------------------------------------------- |
-| 1    | 打开 `library.html` → 摘录 Tab                     | 书签 Tab             | 提交 clue 出结果                             |
+| 1    | 打开 `vault.html` → 摘录 Tab                       | 书签 Tab             | 提交 clue 出结果                             |
 | 2    | 点头像区 **Detail export** 图标进入多选            | 同左                 | 点结果区 **Detail export** 图标              |
 | 3    | **点条目卡片**切换选中（无左侧勾选列、列表不横跳） | **点书签行**切换选中 | **点结果卡**切换选中；展开集合后可点 sibling |
 | 4    | 选中态 = 描边 + 角标勾；再点取消                   | 同左                 | 同左                                         |

@@ -22,7 +22,7 @@
 1. **构建：** `cd extension && bun run build` → `chrome://extensions` 重新加载 Yiveno（记下扩展 ID）。
 2. **埋点自检：** Side Panel 提交一条 clue → DevTools → Application → `chrome.storage.local` → `yiveno.recallTelemetry`  
    或 SW Console：`await yiveno.listRecallTelemetryEvents()`
-3. **挑 gold 源：** 打开 `library.html`，选 **10 条** Memory（冷却 ≥14 天 ≥5 条；含 2+ 带附注；覆盖 checklist §5 五类任务至少 3 类）。  
+3. **挑 gold 源：** 打开 `vault.html`，选 **10 条** Memory（冷却 ≥14 天 ≥5 条；含 2+ 带附注；覆盖 checklist §5 五类任务至少 3 类）。  
    **探针清库（可选）：** SW Console `await yiveno.purgeProbeNoise()` — 清噪声/多样性层，保留精选语料；移除 Chrome「Yiveno Probe」文件夹。
 4. **复制模板：** `gold-cards/_TEMPLATE.md` → `P001-T01.md` … `P001-T10.md`；填 id、fuzzy clue、key anchor。
 5. **版本行：** `report-vX.Y-beta.md` 填扩展 `manifest.json` 版本（当前 4.0.0）。
@@ -183,7 +183,7 @@ await yiveno.backdateMemorySavedAt({
 
 | 日期（约）      | 检查                                                                |
 | --------------- | ------------------------------------------------------------------- |
-| **D+0（今天）** | 记 baseline：`library.html` 摘录数；开始第 1 条真实 Capture         |
+| **D+0（今天）** | 记 baseline：`vault.html` 摘录数；开始第 1 条真实 Capture           |
 | **D+7**         | 摘录 ≥7；附注 ≥3；快速扫一眼能否写出 3 条 fuzzy clue                |
 | **D+14**        | ≥5 条 `保存天数 ≥ 14` → 重选 10 gold（替换 T01 + 逐步换掉探针条目） |
 | **D+14+**       | 按 §2 手跑 10 任务批 + `user_confirmed` / ECS                       |

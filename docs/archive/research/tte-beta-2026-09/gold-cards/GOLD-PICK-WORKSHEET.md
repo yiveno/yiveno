@@ -1,6 +1,6 @@
 # Gold 选题工作表（P001 · 真实库）
 
-> 在 `library.html` 浏览你的库，按下面 10 格各选 **1 条** Memory。复制 `_TEMPLATE.md` 填 `P001-T01` … `P001-T10`。  
+> 在 `vault.html` 浏览你的库，按下面 10 格各选 **1 条** Memory。复制 `_TEMPLATE.md` 填 `P001-T01` … `P001-T10`。  
 > **勿 commit** 填好后的 gold card（含真实 id / 摘录片段）。
 
 ## 分布要求（checklist §5）
