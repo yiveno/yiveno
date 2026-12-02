@@ -90,13 +90,6 @@ export type DreamingReuseCaseRow = {
   noteMatchSourceIds: string[]
 }
 
-export type DreamingReuseArmMetrics = {
-  n: number
-  hitAt1: number
-  hitAt5: number
-  wrongTop1: number
-}
-
 export type DreamingReusePairMetrics = {
   n: number
   hitAt1Off: number
