@@ -95,7 +95,7 @@ describe('observeEvalFailure', () => {
       passed: false,
       expectationKind: 'top1',
       expectedId: 'gold',
-      goldInLibrary: false,
+      goldInVault: false,
       result: resultWithIds(['a'])
     })
     expect(obs.observedStage).toBe('not_captured')

@@ -8,7 +8,7 @@ import { ensureChromeBookmarkRepairAlarm } from '@/infrastructure/sync/chrome-bo
 import { ensureBackgroundBootstrapped } from '@/background/bootstrap-ready'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { logger } from '@/infrastructure/logging/logger'
-import { invalidateBookmarkLibraryTreeOnChromeChange } from '@/background/handlers/import-handler'
+import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers/import-handler'
 import { notifyChromeBookmarkTreeChanged } from '@/infrastructure/messaging/notify-chrome-bookmark-tree-changed'
 
 let listenersRegistered = false
@@ -21,9 +21,9 @@ async function ensureBootstrapReady(): Promise<void> {
   await ensureBackgroundBootstrapped()
 }
 
-/** Chrome 书签树结构/对齐可能变化：失效 SW 缓存并通知记忆库 UI。 */
-function notifyBookmarkLibraryTreeRefresh(): void {
-  invalidateBookmarkLibraryTreeOnChromeChange()
+/** Chrome 书签树结构/对齐可能变化：失效 SW 缓存并通知金库 UI。 */
+function notifyBookmarkVaultTreeRefresh(): void {
+  invalidateBookmarkVaultTreeOnChromeChange()
   notifyChromeBookmarkTreeChanged()
 }
 
@@ -40,8 +40,8 @@ function onBookmarkCreated(id: string, bookmark: chrome.bookmarks.BookmarkTreeNo
       void flashActionBadge('error')
     })
     .finally(() => {
-      // 目录改名等不进 Memory，仍须刷新记忆库只读树（仅同步开启时本监听才挂着）
-      notifyBookmarkLibraryTreeRefresh()
+      // 目录改名等不进 Memory，仍须刷新金库只读树（仅同步开启时本监听才挂着）
+      notifyBookmarkVaultTreeRefresh()
     })
 }
 
@@ -52,7 +52,7 @@ function onBookmarkChanged(id: string, changeInfo: { title?: string; url?: strin
       logger.error('ChromeBookmarkSync', 'onChanged 同步失败', { id, changeInfo, error })
     })
     .finally(() => {
-      notifyBookmarkLibraryTreeRefresh()
+      notifyBookmarkVaultTreeRefresh()
     })
 }
 
@@ -66,7 +66,7 @@ function onBookmarkRemoved(
       logger.error('ChromeBookmarkSync', 'onRemoved 同步失败', { id, removeInfo, error })
     })
     .finally(() => {
-      notifyBookmarkLibraryTreeRefresh()
+      notifyBookmarkVaultTreeRefresh()
     })
 }
 
@@ -80,7 +80,7 @@ function onBookmarkMoved(
       logger.error('ChromeBookmarkSync', 'onMoved 同步失败', { id, moveInfo, error })
     })
     .finally(() => {
-      notifyBookmarkLibraryTreeRefresh()
+      notifyBookmarkVaultTreeRefresh()
     })
 }
 
@@ -113,7 +113,7 @@ export function registerChromeBookmarkSyncListeners(): void {
 
 /**
  * 卸载书签增量监听：关闭持续同步后调用。
- * 卸载后不再处理新增/变更，也不再推送记忆库热更新。
+ * 卸载后不再处理新增/变更，也不再推送金库热更新。
  */
 export function unregisterChromeBookmarkSyncListeners(): void {
   if (!listenersRegistered) {

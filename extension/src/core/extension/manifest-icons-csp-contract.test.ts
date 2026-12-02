@@ -55,7 +55,7 @@ const EXTENSION_PAGE_HTML_PATHS = [
   'sidepanel/index.html',
   'settings/index.html',
   'detail/index.html',
-  'library/index.html',
+  'vault/index.html',
   'review/index.html',
   'getting-started/index.html'
 ] as const

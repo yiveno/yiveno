@@ -47,7 +47,7 @@ import {
   handleDeleteThirdPartyCorpusBySource,
   handleEnsureChromeBookmarksImported,
   handleGetBehaviorHistoryImportStatus,
-  handleGetBookmarkLibraryTree,
+  handleGetBookmarkVaultTree,
   handleGetChromeBookmarkImportStatus,
   handleGetColdStartStatus,
   handleGenerateGettingStartedClueSamples,
@@ -57,7 +57,7 @@ import {
   handleImportLocalMemory,
   handleImportThirdPartyCorpus
 } from '@/background/handlers/import-handler'
-import { parseGetBookmarkLibraryTreePayload } from '@/core/messaging/import-messages'
+import { parseGetBookmarkVaultTreePayload } from '@/core/messaging/import-messages'
 import { handleMcpRecallEvidence } from '@/background/handlers/mcp-handler'
 import {
   handleCaptureBookmark,
@@ -272,8 +272,8 @@ async function dispatchBackgroundMessage(
       return handleGetBookmarkSyncStaleness()
     case 'DELETE_THIRD_PARTY_CORPUS_BY_SOURCE':
       return handleDeleteThirdPartyCorpusBySource(message.payload)
-    case 'GET_BOOKMARK_LIBRARY_TREE':
-      return handleGetBookmarkLibraryTree(parseGetBookmarkLibraryTreePayload(message.payload))
+    case 'GET_BOOKMARK_VAULT_TREE':
+      return handleGetBookmarkVaultTree(parseGetBookmarkVaultTreePayload(message.payload))
     case 'GET_EXTENSION_COMMANDS':
       return handleGetExtensionCommands()
     case 'OPEN_CHROME_SHORTCUTS_PAGE':
@@ -306,7 +306,7 @@ async function dispatchBackgroundMessage(
     case 'DEV_PURGE_PROBE_NOISE':
     case 'DEV_PROBE_CLEANUP':
     case 'DEV_BACKDATE_MEMORY_SAVED_AT':
-    case 'DEV_PROBE_LIBRARY_SNAPSHOT':
+    case 'DEV_PROBE_VAULT_SNAPSHOT':
     case 'DEV_LIST_PROBE_FIXTURES':
     case 'DEV_COLD_MEMORY_IMPACT':
     case 'DEV_COLD_MEMORY_LATENCY':

@@ -2,7 +2,7 @@ import type { TranslateFn } from '@/core/i18n/translate'
 
 /** Unit-test English table aligned with a subset of en messages. */
 const EN: Record<string, string> = {
-  popup_empty_no_memory_title: 'Nothing in your library yet',
+  popup_empty_no_memory_title: 'Nothing in your vault yet',
   popup_empty_no_memory_body_importing:
     'Your bookmarks are still importing. You can also highlight a line to keep—once it’s saved, find it in your own words.',
   popup_empty_no_memory_body_prefix: ' ',
@@ -27,23 +27,23 @@ const EN: Record<string, string> = {
   popup_first_data_title: 'Nice work',
   popup_first_data_body: 'Your first memories are in. Ask me whenever you want to find something.',
   popup_open_bookmark_settings: 'Open bookmark settings',
-  popup_empty_library_empty_title: 'Nothing saved yet',
-  popup_empty_library_empty_body_prefix: 'Your library is empty. ',
-  popup_empty_library_empty_body_suffix:
+  popup_empty_vault_empty_title: 'Nothing saved yet',
+  popup_empty_vault_empty_body_prefix: 'Your vault is empty. ',
+  popup_empty_vault_empty_body_suffix:
     ' or save an excerpt first, then try again in your own words.',
-  popup_empty_library_empty_body:
-    'Your library is empty. Import bookmarks or save an excerpt first, then try again in your own words.',
-  popup_empty_library_empty_body_importing:
+  popup_empty_vault_empty_body:
+    'Your vault is empty. Import bookmarks or save an excerpt first, then try again in your own words.',
+  popup_empty_vault_empty_body_importing:
     'Your bookmarks are still importing. Save an excerpt if you want something to find right away.',
-  popup_empty_library_empty_body_ingest_on_empty:
-    'Your library is still empty. Save a highlight, then come back with any clue in your own words.',
+  popup_empty_vault_empty_body_ingest_on_empty:
+    'Your vault is still empty. Save a highlight, then come back with any clue in your own words.',
   popup_no_match_title_with_clue: 'No match for "$1"',
   popup_no_match_title: 'No matching memory yet',
   popup_no_match_body: 'Nothing close enough turned up. Try another detail that stuck with you.',
   popup_welcome_title: 'What are you looking for?',
   popup_welcome_body: 'Just say whatever comes to mind.',
-  popup_library_unknown_title: 'Checking your library…',
-  popup_library_unknown_body: 'Hang on—looking at what’s in your library.',
+  popup_vault_unknown_title: 'Checking your vault…',
+  popup_vault_unknown_body: 'Hang on—looking at what’s in your vault.',
   popup_greeting_morning: 'Good morning',
   popup_greeting_afternoon: 'Good afternoon',
   popup_greeting_evening: 'Good evening',
@@ -83,7 +83,7 @@ const EN: Record<string, string> = {
   explain_field_short_constraint_neighborhood: 'type',
   explain_field_short_behavior_preference: 'activity',
   explain_content_related: 'Related to your clue',
-  explain_reason_constraint_neighborhood: 'Fits this type in your library',
+  explain_reason_constraint_neighborhood: 'Fits this type in your vault',
   explain_reason_behavior_preference: 'Ranked from your browsing activity',
   explain_reason_field_contains: 'Found “$2” in $1',
   explain_reason_field_related: 'Related via $1',
@@ -109,7 +109,7 @@ const EN: Record<string, string> = {
   recall_card_saved_just_now: 'Just saved',
   recall_card_match_reason_aria: 'Why this fits: $1',
   command_title_open_recall: 'Open Find (side panel)',
-  command_title_open_library: 'Open Library',
+  command_title_open_vault: 'Open Vault',
   command_title_open_settings: 'Open Settings',
   command_title_save_selection: 'Save Selected Text',
   command_title_save_selection_with_note: 'Save Selected Text With Note',

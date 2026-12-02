@@ -138,7 +138,7 @@ export function useDetailExport(options: UseDetailExportOptions): UseDetailExpor
     )
   }
 
-  /** 全选 ↔ 反选（与 Library 同规则；操作对象 = 当前结果集可导出 id）。 */
+  /** 全选 ↔ 反选（与 Vault 同规则；操作对象 = 当前结果集可导出 id）。 */
   function handleDetailExportBulk(): void {
     const ids = exportableDetailExportIds.value
     if (detailExportBulkAction.value === 'selectAll') {

@@ -10,7 +10,7 @@ export function createBuildInput(options: { includeProbeConsole?: boolean } = {}
     sidepanel: resolve(SRC_DIR, 'pages/sidepanel/index.html'),
     settings: resolve(SRC_DIR, 'pages/settings/index.html'),
     detail: resolve(SRC_DIR, 'pages/detail/index.html'),
-    library: resolve(SRC_DIR, 'pages/library/index.html'),
+    vault: resolve(SRC_DIR, 'pages/vault/index.html'),
     review: resolve(SRC_DIR, 'pages/review/index.html'),
     getting_started: resolve(SRC_DIR, 'pages/getting-started/index.html'),
     background: resolve(SRC_DIR, 'background/main.ts'),

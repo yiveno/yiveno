@@ -252,7 +252,7 @@ async function runChromeBookmarkImport(
       importedCount = await bulkPutChromeBookmarkLeaves(leaves, 0, onProgress)
     }
 
-    // 写阶段已落库：失效对齐缓存，避免 Library「未进入记忆」要重载扩展才更新
+    // 写阶段已落库：失效对齐缓存，避免 Vault「未进入记忆」要重载扩展才更新
     invalidateBookmarkSyncAlignmentCache()
 
     const completed: ChromeBookmarkImportState = {

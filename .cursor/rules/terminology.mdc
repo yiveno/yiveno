@@ -39,7 +39,7 @@ MemoryItem.clues.note   →  附注（Capture 时/事后写的提示）
 
 ## 沟通纪律
 
-- **产品面文案**：UI 可为 en / zh_CN；用 clue / Recall / library / evidence；中文 UI 用 **找 / 找到 / 找东西**，禁止「搜索」，禁止默认「找回」。
+- **产品面文案**：UI 可为 en / zh_CN；用 clue / Recall / vault / evidence；中文 UI 用 **找 / 找到 / 找东西**，禁止「搜索」，禁止默认「找回」。
 - **Recall 线索**：主路径仍美式英语；勿把中文线索当已上线 P0。
 - **开发者讨论**：中文 OK；核心概念首次出现可括号标注英文标识符；新写用「找 / Recall」，勿再默认「找回」。
 - **改术语**：先改 `Yiveno-术语表.md` → 再同步产品文档、设计标准、代码、i18n。

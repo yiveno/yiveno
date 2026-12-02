@@ -36,7 +36,7 @@ describe('recall-eval', () => {
     const report = runRecallEval(
       [
         {
-          id: 'r0-empty-library-favorite-song',
+          id: 'r0-empty-vault-favorite-song',
           clue: 'the song I used to like most',
           clueClass: 'negative',
           gate: 'must',

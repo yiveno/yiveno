@@ -16,7 +16,7 @@ import {
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
 import { isOpenableExternalSourceUrl } from '@/infrastructure/browser/active-tab-reader'
-import { openExtensionLibraryPage } from '@/infrastructure/browser/extension-pages'
+import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
@@ -25,7 +25,7 @@ import {
   buildAutoExtractUrlIndex,
   resolveAutoExtractEntryForUrl,
   type AutoExtractIndexEntry
-} from '@/pages/library/library-auto-extract-index'
+} from '@/pages/vault/vault-auto-extract-index'
 
 defineOptions({ name: 'DetailPage' })
 
@@ -38,7 +38,7 @@ const item = ref<MemoryItem | null>(null)
 const deleting = ref(false)
 const deleteConfirmOpen = ref(false)
 const deleteConfirmError = ref('')
-const libraryOpenError = ref('')
+const vaultOpenError = ref('')
 
 /** 附注编辑（仅 clues.note，不改正文）。 */
 const NOTE_MAX_LENGTH = 500
@@ -95,12 +95,12 @@ function readMemoryIdFromLocation(): string | null {
   return id && id.length > 0 ? id : null
 }
 
-async function handleOpenLibrary() {
-  libraryOpenError.value = ''
+async function handleOpenVault() {
+  vaultOpenError.value = ''
   try {
-    await openExtensionLibraryPage()
+    await openExtensionVaultPage()
   } catch {
-    libraryOpenError.value = t('error_open_library')
+    vaultOpenError.value = t('error_open_vault')
   }
 }
 
@@ -306,14 +306,14 @@ onMounted(() => {
       <p class="detail-empty-copy">{{ t('detail_deleted_body') }}</p>
       <AppButton
         type="button"
-        :title="t('detail_open_library')"
+        :title="t('detail_open_vault')"
         variant="outlined"
-        @click="handleOpenLibrary"
+        @click="handleOpenVault"
       >
         <AppIcon name="library_books" size="18px" />
-        {{ t('detail_open_library') }}
+        {{ t('detail_open_vault') }}
       </AppButton>
-      <p v-if="libraryOpenError" class="detail-empty-copy" role="alert">{{ libraryOpenError }}</p>
+      <p v-if="vaultOpenError" class="detail-empty-copy" role="alert">{{ vaultOpenError }}</p>
     </section>
 
     <section v-else-if="viewState === 'error'" class="detail-empty" role="alert">
@@ -352,11 +352,11 @@ onMounted(() => {
           v-if="showExtractedBadge"
           type="button"
           class="detail-extracted-badge"
-          :title="t('library_extracted_badge')"
-          :aria-label="t('library_extracted_badge')"
+          :title="t('vault_extracted_badge')"
+          :aria-label="t('vault_extracted_badge')"
           @click="openExtractDetail"
         >
-          {{ t('library_extracted_badge') }}
+          {{ t('vault_extracted_badge') }}
         </button>
         <span
           v-if="excerpt.payload.pageTitle.trim()"

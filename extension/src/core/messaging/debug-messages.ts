@@ -247,12 +247,12 @@ export type DevBackdateMemorySavedAtResponse =
     }
 
 /** DEV：当前库盘点快照（Probe Console）。 */
-export type DevProbeLibrarySnapshotMessage = {
+export type DevProbeVaultSnapshotMessage = {
   scope: BackgroundMessageScope
-  type: 'DEV_PROBE_LIBRARY_SNAPSHOT'
+  type: 'DEV_PROBE_VAULT_SNAPSHOT'
 }
 
-export type DevProbeLibrarySnapshotResponse =
+export type DevProbeVaultSnapshotResponse =
   | {
       ok: true
       scannedCount: number
@@ -704,7 +704,7 @@ export type DebugBackgroundMessage =
   | DevPurgeProbeNoiseMessage
   | DevProbeCleanupMessage
   | DevBackdateMemorySavedAtMessage
-  | DevProbeLibrarySnapshotMessage
+  | DevProbeVaultSnapshotMessage
   | DevListProbeFixturesMessage
   | DevColdMemoryImpactMessage
   | DevColdMemoryLatencyMessage
@@ -721,7 +721,7 @@ export type DebugBackgroundResponse =
   | DevPurgeProbeNoiseResponse
   | DevProbeCleanupResponse
   | DevBackdateMemorySavedAtResponse
-  | DevProbeLibrarySnapshotResponse
+  | DevProbeVaultSnapshotResponse
   | DevListProbeFixturesResponse
   | DevColdMemoryImpactResponse
   | DevColdMemoryLatencyResponse

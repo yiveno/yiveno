@@ -154,7 +154,7 @@ export function renderDetailExportMarkdown(pack: DetailExport): string {
     '',
     `Exported: ${formatIsoForMarkdown(pack.exportedAt)}`,
     '',
-    'Selected traces only — not a full library export.',
+    'Selected traces only — not a full vault export.',
     ''
   ]
   const body = pack.items.map((item, index) => {

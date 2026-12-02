@@ -14,10 +14,10 @@ import {
   mapGettingStartedRecallCard,
   type GettingStartedRecallCard
 } from '@/pages/getting-started/map-getting-started-recall-card'
-import type { GettingStartedLibraryPhase } from '@/pages/getting-started/getting-started-progress'
+import type { GettingStartedVaultPhase } from '@/pages/getting-started/getting-started-progress'
 
 export function useGettingStartedInPageRecall(options: {
-  libraryPhase: Ref<GettingStartedLibraryPhase>
+  vaultPhase: Ref<GettingStartedVaultPhase>
   /** 当前源是否可提交（书签须同意；摘录恒 true） */
   sourceUnlocked: Ref<boolean> | ComputedRef<boolean>
   logLabel: string
@@ -52,11 +52,7 @@ export function useGettingStartedInPageRecall(options: {
   }
 
   async function handleSubmitClue(clue: string): Promise<void> {
-    if (
-      !options.sourceUnlocked.value ||
-      recallBusy.value ||
-      options.libraryPhase.value !== 'ready'
-    ) {
+    if (!options.sourceUnlocked.value || recallBusy.value || options.vaultPhase.value !== 'ready') {
       return
     }
     recallBusy.value = true

@@ -1,7 +1,7 @@
 import { CodedError } from '@/core/common/coded-error'
 import { optionalProp } from '@/core/common/optional-props'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
-import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-library-tree'
+import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-vault-tree'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import {
   createBookmarkMemoryItem,
@@ -54,7 +54,7 @@ import {
 } from '@/core/recall/extract-document-index-tokens'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 
-/** 记忆库列表排序：newest=updatedAt 倒序（默认）· oldest=正序。 */
+/** 金库列表排序：newest=updatedAt 倒序（默认）· oldest=正序。 */
 export type ListMemoryItemsSort = 'newest' | 'oldest'
 
 export interface ListMemoryItemsOptions {
@@ -70,10 +70,10 @@ export interface ListMemoryItemsOptions {
 }
 
 /**
- * 记忆库 LIST query 命中：归一化后子串包含（OR）。
+ * 金库 LIST query 命中：归一化后子串包含（OR）。
  * 字段：标题 / 摘录正文 / 附注 / URL 全文。
  */
-function memoryItemMatchesLibraryQuery(item: MemoryItem, normalizedQuery: string): boolean {
+function memoryItemMatchesVaultQuery(item: MemoryItem, normalizedQuery: string): boolean {
   if (!normalizedQuery) {
     return true
   }
@@ -514,7 +514,7 @@ export class MemoryItemRepository {
           if (
             item &&
             (includeDeleted || item.deletedAt == null) &&
-            memoryItemMatchesLibraryQuery(item, normalizedQuery)
+            memoryItemMatchesVaultQuery(item, normalizedQuery)
           ) {
             if (skipped < offset) {
               skipped += 1
@@ -540,7 +540,7 @@ export class MemoryItemRepository {
 
   /**
    * 构建书签同步对齐表（全量，不受列表 UI limit 限制）。
-   * 供记忆库目录树标记是否已写入 Memory。
+   * 供金库目录树标记是否已写入 Memory。
    */
   async listBookmarkSyncAlignment(): Promise<BookmarkSyncAlignment> {
     const items = await this.listByOwner({
@@ -609,7 +609,7 @@ export class MemoryItemRepository {
   }
 
   /**
-   * 列出当前 owner 全部未软删的 auto_extract 摘录（Library 徽标批量索引用）。
+   * 列出当前 owner 全部未软删的 auto_extract 摘录（Vault 徽标批量索引用）。
    */
   async listAutoExtractExcerpts(ownerId?: string): Promise<MemoryItem[]> {
     const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())

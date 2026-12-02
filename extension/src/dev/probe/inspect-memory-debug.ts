@@ -70,7 +70,7 @@ export async function inspectMemoryByUrlOrTitle(input: { needle: string }): Prom
     )
   })
   return {
-    totalLibrary: all.length,
+    totalVault: all.length,
     needle,
     matched: matches.map((m: MemoryItem) => {
       const { title, url } = displayFields(m)

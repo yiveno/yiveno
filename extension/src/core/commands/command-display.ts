@@ -45,8 +45,8 @@ export function getExtensionCommandDisplayTitle(
   if (command.name === '_execute_action') {
     return translate('command_title_open_recall')
   }
-  if (command.name === 'open_library') {
-    return translate('command_title_open_library')
+  if (command.name === 'open_vault') {
+    return translate('command_title_open_vault')
   }
   if (command.name === 'open_settings') {
     return translate('command_title_open_settings')

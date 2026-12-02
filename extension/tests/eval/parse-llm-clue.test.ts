@@ -161,18 +161,18 @@ describe('mapLlmProposalToParsedClue', () => {
 
   it('词典命中 few months back 时纠偏错误 LLM timeLabel', () => {
     const parsed = mapLlmProposalToParsedClue(
-      'something about public libraries i saved a few months back',
+      'something about public archives i saved a few months back',
       {
         timeLabel: 'a_while_ago',
         objectTypes: null,
         behaviorHints: null,
-        contentTerms: ['public', 'libraries'],
+        contentTerms: ['public', 'archives'],
         confidence: 'medium'
       },
       PARSE_GOLD_NOW_MS
     )
     expect(parsed.timeRange?.label).toBe('few_months_ago')
-    expect(parsed.contentTerms).toEqual(expect.arrayContaining(['public', 'libraries']))
+    expect(parsed.contentTerms).toEqual(expect.arrayContaining(['public', 'archives']))
   })
 
   it('chitchat 提议 → intent 为 chitchat，assistantReply 原样透传', () => {

@@ -1079,7 +1079,7 @@ export class HybridRecallBackend implements RecallBackend {
     })
 
     // 空库门禁：在 understanding / 匿名会话 / LLM 之前；噪音与规则可识别非召回意图不拦截。
-    // 已知近似：规则意图未覆盖的问候语（如「你好」）在空库走 library_empty 而非闲聊——
+    // 已知近似：规则意图未覆盖的问候语（如「你好」）在空库走 vault_empty 而非闲聊——
     // 属 classifyRulesClueIntent fail-open 既定取舍，本批不扩词表。
     const noiseDisposition = selectClueProcessingDisposition(normalizedClue)
     if (noiseDisposition.disposition !== 'reject_noise') {
@@ -1089,20 +1089,20 @@ export class HybridRecallBackend implements RecallBackend {
         !bypassEmptyGateForPreferenceSession &&
         classifyRulesClueIntent(normalizedClue, parseRecallClue(normalizedClue)) !== null
       if (!bypassEmptyGateForPreferenceSession && !bypassEmptyGateForRulesNonRecall) {
-        let libraryCount: number | null = null
+        let vaultCount: number | null = null
         try {
-          libraryCount = await memoryItemService.countActive()
+          vaultCount = await memoryItemService.countActive()
         } catch (error) {
           // 计数失败 = 未知：不得谎报空库
           trace('warn', 'Hybrid Recall：库存计数失败，跳过空库门禁', { error })
-          libraryCount = null
+          vaultCount = null
         }
-        if (libraryCount === 0) {
+        if (vaultCount === 0) {
           const totalMs = Date.now() - pipelineStartedAt
           trace('info', 'Hybrid Recall：空库短路（未理解 / 未检索 / 不消耗配额）', {
             entry,
             clue: normalizedClue,
-            libraryCount: 0,
+            vaultCount: 0,
             totalMs
           })
           return {
@@ -1111,7 +1111,7 @@ export class HybridRecallBackend implements RecallBackend {
             alsoPossible: [],
             totalRankedCount: 0,
             clue: normalizedClue,
-            emptyKind: 'library_empty',
+            emptyKind: 'vault_empty',
             pipelineTiming: {
               understandMs: 0,
               candidateLoadMs: 0,

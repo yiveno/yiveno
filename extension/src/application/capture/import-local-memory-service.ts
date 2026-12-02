@@ -22,7 +22,7 @@ import {
 } from '@/infrastructure/indexeddb/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
-import { bumpMemoryLibraryRevision } from '@/infrastructure/storage/memory-library-revision-storage'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 export class LocalMemoryImportError extends Error {
   readonly errorCode: LocalMemoryImportErrorCode
@@ -216,7 +216,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
     }
 
     invalidateBookmarkSyncAlignmentCache()
-    void bumpMemoryLibraryRevision().catch(error => {
+    void bumpMemoryVaultRevision().catch(error => {
       logger.warn('Import', '库修订信号更新失败', error)
     })
 

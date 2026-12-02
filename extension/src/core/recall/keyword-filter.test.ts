@@ -591,7 +591,7 @@ describe('keyword-filter', () => {
     const weekly = createTextExcerptMemoryItem({
       ...baseContext,
       payload: {
-        selectedText: 'This week: popup empty-state tiers and library browse.',
+        selectedText: 'This week: popup empty-state tiers and vault browse.',
         sourceUrl: 'https://notes.example.com/weekly-review',
         pageTitle: 'Weekly review'
       }
@@ -624,7 +624,7 @@ describe('keyword-filter', () => {
     const weekly = createTextExcerptMemoryItem({
       ...baseContext,
       payload: {
-        selectedText: 'This week: popup empty-state tiers and library browse.',
+        selectedText: 'This week: popup empty-state tiers and vault browse.',
         sourceUrl: 'https://notes.example.com/weekly-review',
         pageTitle: 'Weekly review'
       }

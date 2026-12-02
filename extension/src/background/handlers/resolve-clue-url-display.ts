@@ -18,13 +18,13 @@ import {
 } from '@/core/messaging/recall-messages'
 
 /** ownerId → URL lookupKey → title */
-let libraryTitleCache: Map<string, string> | null = null
-let libraryTitleCacheOwnerId: string | null = null
+let vaultTitleCache: Map<string, string> | null = null
+let vaultTitleCacheOwnerId: string | null = null
 
 /** 测试用：清空 SW 级库标题缓存。 */
-export function clearClueUrlDisplayLibraryCacheForTests(): void {
-  libraryTitleCache = null
-  libraryTitleCacheOwnerId = null
+export function clearClueUrlDisplayVaultCacheForTests(): void {
+  vaultTitleCache = null
+  vaultTitleCacheOwnerId = null
 }
 
 function titleFromMemoryItem(item: MemoryItem): string | null {
@@ -57,10 +57,10 @@ function urlFromMemoryItem(item: MemoryItem): string | null {
   return null
 }
 
-async function ensureLibraryTitleCache(): Promise<Map<string, string>> {
+async function ensureVaultTitleCache(): Promise<Map<string, string>> {
   const ownerId = await getCurrentOwnerId()
-  if (libraryTitleCache && libraryTitleCacheOwnerId === ownerId) {
-    return libraryTitleCache
+  if (vaultTitleCache && vaultTitleCacheOwnerId === ownerId) {
+    return vaultTitleCache
   }
 
   const items = await memoryItemRepository.listAllByOwnerId(ownerId, { includeDeleted: false })
@@ -77,8 +77,8 @@ async function ensureLibraryTitleCache(): Promise<Map<string, string>> {
       map.set(key, title)
     }
   }
-  libraryTitleCache = map
-  libraryTitleCacheOwnerId = ownerId
+  vaultTitleCache = map
+  vaultTitleCacheOwnerId = ownerId
   logger.info('Recall', 'URL 芯片库标题缓存已建', { ownerId, size: map.size })
   return map
 }
@@ -114,14 +114,14 @@ export async function handleResolveClueUrlDisplay(
   const startedAt = flowStart('Recall', '解析 URL 芯片标题')
   try {
     const input = parseResolveClueUrlDisplayPayload(payload)
-    const libraryMap = await ensureLibraryTitleCache()
+    const vaultMap = await ensureVaultTitleCache()
     const entries: ResolveClueUrlDisplayEntry[] = []
 
     for (const url of input.urls) {
       const key = clueUrlLookupKey(url)
-      const libraryTitle = libraryMap.get(key)?.trim() || null
-      if (libraryTitle) {
-        entries.push({ url, title: libraryTitle, source: 'library' satisfies ClueUrlDisplaySource })
+      const vaultTitle = vaultMap.get(key)?.trim() || null
+      if (vaultTitle) {
+        entries.push({ url, title: vaultTitle, source: 'vault' satisfies ClueUrlDisplaySource })
         continue
       }
       const tabTitle = await titleFromOpenTabs(key)
@@ -134,7 +134,7 @@ export async function handleResolveClueUrlDisplay(
 
     flowOk('Recall', '解析 URL 芯片标题', startedAt, {
       count: entries.length,
-      libraryHits: entries.filter(e => e.source === 'library').length,
+      vaultHits: entries.filter(e => e.source === 'vault').length,
       tabHits: entries.filter(e => e.source === 'tab').length
     })
     return { ok: true, entries }

@@ -12,7 +12,7 @@ import type { BehaviorPreferenceRankingMeta } from '@/core/behavior/build-behavi
 describe('formatRankedReplyText', () => {
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
-      popup_reply_confident: { message: 'Here’s what fits best in your library:' },
+      popup_reply_confident: { message: 'Here’s what fits best in your vault:' },
       popup_reply_ranked_all: {
         message: '$total$ related items:',
         placeholders: { total: { content: '$1' } }
@@ -90,7 +90,7 @@ describe('resolveListReplyText', () => {
     setUiLocaleCatalogForTests('en', {
       framing_list_sep: { message: ', ' },
       framing_p1_object_types: {
-        message: 'Looking for $1 in your library.',
+        message: 'Looking for $1 in your vault.',
         placeholders: { types: { content: '$1' } }
       },
       framing_object_page: { message: 'page' },

@@ -8,7 +8,7 @@ describe('understandRecallClue · rules_fallback 失败 kind 透传', () => {
     const complete = vi.fn(async () => {
       throw new HostedCompleteError('network', 'hosted_complete_network')
     })
-    const result = await understandRecallClue('that poem about libraries', {
+    const result = await understandRecallClue('that poem about archives', {
       complete,
       skipNoiseGateway: true
     })

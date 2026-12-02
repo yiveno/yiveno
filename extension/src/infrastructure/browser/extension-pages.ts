@@ -1,10 +1,10 @@
 /**
- * 打开扩展 HTML 页的薄封装（设置 / 记忆库 / Getting Started）。
- * 由原 options-page / library-page / getting-started-page 机械合并。
+ * 打开扩展 HTML 页的薄封装（设置 / 金库 / Getting Started）。
+ * 由原 options-page / vault-page / getting-started-page 机械合并。
  */
 
 import {
-  focusOrOpenLibraryTab,
+  focusOrOpenVaultTab,
   focusOrOpenReviewTab,
   focusOrOpenSettingsTab
 } from '@/infrastructure/browser/extension-tab'
@@ -20,13 +20,13 @@ export async function openExtensionOptionsPage(): Promise<void> {
 }
 
 /**
- * 打开扩展记忆库页（轻浏览）。
- * 与快捷键同一路径：已有 library 标签则聚焦，否则新建。
+ * 打开扩展金库页（轻浏览）。
+ * 与快捷键同一路径：已有 vault 标签则聚焦，否则新建。
  */
-export async function openExtensionLibraryPage(): Promise<void> {
-  const ok = await focusOrOpenLibraryTab()
+export async function openExtensionVaultPage(): Promise<void> {
+  const ok = await focusOrOpenVaultTab()
   if (!ok) {
-    throw new Error('OPEN_LIBRARY_FAILED')
+    throw new Error('OPEN_VAULT_FAILED')
   }
 }
 

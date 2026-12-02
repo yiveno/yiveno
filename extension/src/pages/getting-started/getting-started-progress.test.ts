@@ -24,7 +24,7 @@ describe('getting-started-progress', () => {
       canRecall: true,
       recallDone: true,
       allDone: true,
-      libraryPhase: 'ready'
+      vaultPhase: 'ready'
     })
   })
 
@@ -39,7 +39,7 @@ describe('getting-started-progress', () => {
       canRecall: true,
       recallDone: false,
       allDone: false,
-      libraryPhase: 'ready'
+      vaultPhase: 'ready'
     })
   })
 
@@ -49,7 +49,7 @@ describe('getting-started-progress', () => {
         bookmarkCount: 0,
         firstRecallOpenDone: false,
         inventorySettling: true
-      }).libraryPhase
+      }).vaultPhase
     ).toBe('importing')
   })
 
@@ -59,7 +59,7 @@ describe('getting-started-progress', () => {
         bookmarkCount: 0,
         firstRecallOpenDone: false,
         inventorySettling: false
-      }).libraryPhase
+      }).vaultPhase
     ).toBe('empty')
   })
 

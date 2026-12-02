@@ -55,11 +55,11 @@ describe('resolveRecallShellBookmarkFuel', () => {
 })
 
 describe('recall-shell-empty-copy', () => {
-  it('empty library idle · ingest_off: 双路径（书签或划存）+ 导入深链片段', () => {
+  it('empty vault idle · ingest_off: 双路径（书签或划存）+ 导入深链片段', () => {
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
       bookmarkFuel: 'ingest_off'
     })
-    expect(copy?.title).toBe('Nothing in your library yet')
+    expect(copy?.title).toBe('Nothing in your vault yet')
     expect(copy?.body).toMatch(/import.*bookmark|bookmark.*import/i)
     expect(copy?.body).toMatch(/highlight|save/i)
     expect(copy?.body).toMatch(/find/i)
@@ -70,30 +70,30 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body.startsWith(' Import bookmarks')).toBe(true)
     expect(
       shouldShowRecallEmptyImportCta({
-        library: 'empty',
+        vault: 'empty',
         firstSaveGuidance: false,
         bookmarkFuel: 'ingest_off'
       })
     ).toBe(true)
   })
 
-  it('empty library idle · importing: 导入中仍鼓励划存', () => {
+  it('empty vault idle · importing: 导入中仍鼓励划存', () => {
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
       bookmarkFuel: 'importing'
     })
-    expect(copy?.title).toBe('Nothing in your library yet')
+    expect(copy?.title).toBe('Nothing in your vault yet')
     expect(copy?.body).toMatch(/importing/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(
       shouldShowRecallEmptyImportCta({
-        library: 'empty',
+        vault: 'empty',
         firstSaveGuidance: false,
         bookmarkFuel: 'importing'
       })
     ).toBe(false)
   })
 
-  it('empty library idle · ingest_on_empty: 正文指向 Settings，不提 Getting Started', () => {
+  it('empty vault idle · ingest_on_empty: 正文指向 Settings，不提 Getting Started', () => {
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {
       bookmarkFuel: 'ingest_on_empty'
     })
@@ -102,21 +102,21 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(
       shouldShowRecallEmptyBookmarkSettingsCta({
-        library: 'empty',
+        vault: 'empty',
         firstSaveGuidance: false,
         bookmarkFuel: 'ingest_on_empty'
       })
     ).toBe(true)
   })
 
-  it('ready library idle does not show the empty-state block', () => {
+  it('ready vault idle does not show the empty-state block', () => {
     expect(getRecallShellIdleEmptyCopy('ready', testTranslateEn)).toBeNull()
   })
 
-  it('unknown library idle: 中性确认中文案，不承诺可以找', () => {
+  it('unknown vault idle: 中性确认中文案，不承诺可以找', () => {
     const copy = getRecallShellIdleEmptyCopy('unknown', testTranslateEn)
-    expect(copy?.title).toBe('Checking your library…')
-    expect(copy?.body).toMatch(/hang on|looking|library/i)
+    expect(copy?.title).toBe('Checking your vault…')
+    expect(copy?.body).toMatch(/hang on|looking|vault/i)
     expect(copy?.body).not.toMatch(/what are you looking for|find it|ready/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
   })
@@ -148,14 +148,14 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).not.toMatch(FORBIDDEN)
     expect(
       shouldShowRecallEmptyImportCta({
-        library: 'empty',
+        vault: 'empty',
         firstSaveGuidance: true,
         bookmarkFuel: 'ingest_off'
       })
     ).toBe(false)
     expect(
       shouldShowRecallEmptyBookmarkSettingsCta({
-        library: 'empty',
+        vault: 'empty',
         firstSaveGuidance: true,
         bookmarkFuel: 'ingest_on_empty'
       })
@@ -260,10 +260,10 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.title).toBe(testTranslateEn('popup_empty_no_memory_title'))
   })
 
-  it('empty library no_match · ingest_off: 诚实空库 + 双路径 + 导入深链', () => {
+  it('empty vault no_match · ingest_off: 诚实空库 + 双路径 + 导入深链', () => {
     const copy = getRecallShellNoMatchCopy(
       {
-        library: 'empty',
+        vault: 'empty',
         clue: 'the song I used to love',
         bookmarkFuel: 'ingest_off'
       },
@@ -277,30 +277,30 @@ describe('recall-shell-empty-copy', () => {
     // 前缀尾空格须保留，否则链钮会贴上句号
     expect(copy.bodySegments?.[0]).toEqual({
       kind: 'text',
-      text: 'Your library is empty. '
+      text: 'Your vault is empty. '
     })
     expect(copy.body).toContain('empty. Import bookmarks or')
   })
 
-  it('empty library no_match · importing / ingest_on_empty 分流', () => {
+  it('empty vault no_match · importing / ingest_on_empty 分流', () => {
     const importing = getRecallShellNoMatchCopy(
-      { library: 'empty', clue: 'x', bookmarkFuel: 'importing' },
+      { vault: 'empty', clue: 'x', bookmarkFuel: 'importing' },
       testTranslateEn
     )
     expect(importing.body).toMatch(/importing/i)
 
     const onEmpty = getRecallShellNoMatchCopy(
-      { library: 'empty', clue: 'x', bookmarkFuel: 'ingest_on_empty' },
+      { vault: 'empty', clue: 'x', bookmarkFuel: 'ingest_on_empty' },
       testTranslateEn
     )
     expect(onEmpty.body).toMatch(/highlight|save|empty/i)
   })
 
-  it('ready library no_match: 诚实终局，不暗示缩短再试；线索全文保留', () => {
-    const clue = 'a very long clue about retention analysis for public libraries'
+  it('ready vault no_match: 诚实终局，不暗示缩短再试；线索全文保留', () => {
+    const clue = 'a very long clue about retention analysis for public archives'
     const copy = getRecallShellNoMatchCopy(
       {
-        library: 'ready',
+        vault: 'ready',
         clue
       },
       testTranslateEn

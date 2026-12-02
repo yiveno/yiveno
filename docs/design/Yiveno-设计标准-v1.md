@@ -16,7 +16,7 @@
 本标准定义 Yiveno **视觉与交互气质的统一约束**，用于后续所有：
 
 - 官网与营销落地页
-- Chrome 扩展（Side Panel 找东西主壳 / 记忆库 / 设置 / 详情等）
+- Chrome 扩展（Side Panel 找东西主壳 / 金库 / 设置 / 详情等）
 - Logo、favicon、OG、商店图、邮件、幻灯、印刷与社交物料
 - 设计令牌（**自研 Brand Core + 产品角色**；不以第三方主题生成器为标准）
 - 对内演示、对招聘/合作方的视觉呈现
@@ -232,7 +232,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 语义档  | 字号 | 字重 | 行高 | 角色与用例                                                        |
 | ------- | ---- | ---- | ---- | ----------------------------------------------------------------- |
-| display | 28px | 600  | 1.3  | 页级 h1（设置、Library 等整页标题）                               |
+| display | 28px | 600  | 1.3  | 页级 h1（设置、Vault 等整页标题）                                 |
 | title   | 20px | 600  | 1.3  | 分区 h2（面板内一级标题）                                         |
 | heading | 14px | 600  | 1.4  | 卡片内容标题（toggle / 命令 / 操作行 / 孤儿 / 语言选项 / banner） |
 | label   | 14px | 500  | 1.4  | 可交互标签（按钮、链接行标题、折叠摘要、未选中 tab）              |
@@ -364,7 +364,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 #### 6.2.2 页内分区 Tab（`AppSectionTabs`）
 
-**何时用：** 同一整页内切换右侧面板（Settings 分区、Library 类型 Tab 等）。
+**何时用：** 同一整页内切换右侧面板（Settings 分区、Vault 类型 Tab 等）。
 
 **何时不用：** 跨页跳转（`AppPageHeader` nav）；Modal 内分段；纯装饰分组标题。
 
@@ -394,17 +394,17 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **实现：** `AppToast.vue` · `AppToastHost.vue` · `use-app-toast.ts`。
 
-**已接入（P0）：** Library / Side Panel Detail export（copy & download）；Settings 导出/导入/同步/清库等操作完成反馈。
+**已接入（P0）：** Vault / Side Panel Detail export（copy & download）；Settings 导出/导入/同步/清库等操作完成反馈。
 
 #### 6.2.4 Detail export 多选（条目即选择器）
 
 **交互：** 进入多选后点**条目主体**切换选中；**禁止**左侧插入勾选列导致布局横跳。选中态 = 描边/浅底 + 角标勾（overlay，不占流式宽度）。退出多选恢复「点即打开」。附注/删除/展开集合等行内钮仍独立可点。
 
-**范围：** Library 摘录列表 · 书签树 · Side Panel Recall 结果卡（含 sibling）。
+**范围：** Vault 摘录列表 · 书签树 · Side Panel Recall 结果卡（含 sibling）。
 
 **底栏动效：** 进入多选时 `DetailExportBar` 经 `DetailExportBarDock` **自下而上滑入**（~280ms emphasized easing）；Cancel 离场 **向下滑出**（~220ms）。`prefers-reduced-motion` 时仅 opacity 淡入淡出。
 
-**Side Panel 底栏 chrome（Normative）：** 多选时导出条属**底部 chrome 栈**（在 composer 之上：导出条 → 可选离线 hint → composer）。须**预留完整高度**（`flex-shrink: 0`），禁止被父 flex 压矮裁切；与 composer 纵向间距 ≥ `--space-sm`；`DetailExportBarDock` 稳态 `overflow: visible`，格式菜单（向上弹出）不得被 dock 裁切。Library 仍用页面底槽固定高度，规则不变。
+**Side Panel 底栏 chrome（Normative）：** 多选时导出条属**底部 chrome 栈**（在 composer 之上：导出条 → 可选离线 hint → composer）。须**预留完整高度**（`flex-shrink: 0`），禁止被父 flex 压矮裁切；与 composer 纵向间距 ≥ `--space-sm`；`DetailExportBarDock` 稳态 `overflow: visible`，格式菜单（向上弹出）不得被 dock 裁切。Vault 仍用页面底槽固定高度，规则不变。
 
 **Side Panel 壳高 / composer 长高（Normative · Chromium 双店）：** `html`/`body`/`#app`/`.recall-shell` 锁在视口内（`height/max-height: 100%` + `overflow: hidden`），禁止文档被 focus 滚出。clue 输入为 **contenteditable**（非 textarea）；**不用** `field-sizing: content`（空态按长 placeholder 撑高 → 首字回落会在 Edge 窄栏触发整页下移）；空态固定单行 + `data-placeholder`，有字仅 JS `scrollHeight` 长高；`focus({ preventScroll: true })`。URL 原子芯片（favicon + 缩短 host/path，可异步换成库内/tab 标题）可内联于编辑器与用户气泡，**禁止**用几何 `transform` 做 hover；标题切换允许文案替换、不做位移动画。
 
@@ -412,29 +412,29 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **Side Panel 会话滚动跳转（Normative · 2026-11-02）：** composer 属底栏 chrome，**不**随会话内容滚走。可滚时在会话滚动区下缘中央浮出**同一枚**圆形图标钮（白底 + `--border` + 轻阴影；仅 icon + 随朝向切换的 `title`/`aria-label`）。箭头基态 ↓＝到底；贴底后 `rotate(180deg)` → ↑＝置顶（方向态过渡；**不是** hover 反馈）。hover/focus/active 只用背景 / opacity / outline（**禁止**在这些态上再加 translate/scale/rotate）。`prefers-reduced-motion`：取消旋转过渡（可瞬间切朝向）；滚动是否平滑由 UA/`scroll-behavior` 处理。
 
-#### 6.2.5 Library 列表 rhythm（摘录 + 书签）
+#### 6.2.5 Vault 列表 rhythm（摘录 + 书签）
 
-**条目壳：** `AppLibraryItemCard` 固定**三行**：
+**条目壳：** `AppVaultItemCard` 固定**三行**：
 
 1. **标题 + 操作**（`space-between`；`#title` + `#actions`）
 2. **附注**（`#note`，可选）
 3. **来源等信息 + 时间**（`space-between`；`#footer` + `#time`；书签第三行展示域名 + **保存时间**）
 
-**保存时间（Normative）：** 摘录与书签列表均展示 **创建/收藏时刻**（非 `updatedAt`）。摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。格式化经 `formatLibrarySavedAt()`。
+**保存时间（Normative）：** 摘录与书签列表均展示 **创建/收藏时刻**（非 `updatedAt`）。摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。格式化经 `formatVaultSavedAt()`。
 
 **行首图标（Normative）：** `#leading` 为源站 favicon（`getChromeFaviconUrl` / Chrome `/_favicon/` 缓存）。摘录用 `sourceUrl`，失败回退 Lucide `format_quote`；书签用 `url`，失败回退 `bookmark`。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变）。
 
-**插槽排版：** `library-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
+**插槽排版：** `vault-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
 
-**行间距：** `--library-list-row-gap` = `--space-xs`（摘录 `grid gap`；书签虚拟列表 stride 含同等间距）。
+**行间距：** `--vault-list-row-gap` = `--space-xs`（摘录 `grid gap`；书签虚拟列表 stride 含同等间距）。
 
 **卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。
 
 **操作钮显隐：** 指针设备（`hover: hover`）默认隐藏 `#actions`，悬停条目或 `focus-within` 时淡入；触屏无 hover 时保持常显。detail export 多选模式仍不渲染操作钮。
 
-**圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppLibraryItemCard`。
+**圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**实现：** `AppLibraryItemCard.vue` · `library-item-card-content.css` · `bookmark-library-index.ts`。
+**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts`。
 
 #### 6.2.6 Recall 邻域结果卡壳（类型区分）
 

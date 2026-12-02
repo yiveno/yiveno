@@ -11,12 +11,12 @@ describe('resolveMissAssistantCopy · rejected_noise', () => {
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
       popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
-      popup_empty_library_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_library_empty_body: {
-        message: 'Your library is empty. Sync bookmarks or save an excerpt first.'
+      popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
+      popup_empty_vault_empty_body: {
+        message: 'Your vault is empty. Sync bookmarks or save an excerpt first.'
       },
-      popup_empty_library_empty_body_prefix: { message: 'Your library is empty. ' },
-      popup_empty_library_empty_body_suffix: {
+      popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
+      popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
       popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
@@ -40,7 +40,7 @@ describe('resolveMissAssistantCopy · rejected_noise', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'rejected_noise',
       hasRelatedGuess: false,
-      library: 'empty',
+      vault: 'empty',
       clue
     })
 
@@ -54,12 +54,12 @@ describe('resolveMissAssistantCopy · chitchat', () => {
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
       popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
-      popup_empty_library_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_library_empty_body: {
-        message: 'Your library is empty. Sync bookmarks or save an excerpt first.'
+      popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
+      popup_empty_vault_empty_body: {
+        message: 'Your vault is empty. Sync bookmarks or save an excerpt first.'
       },
-      popup_empty_library_empty_body_prefix: { message: 'Your library is empty. ' },
-      popup_empty_library_empty_body_suffix: {
+      popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
+      popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
       popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
@@ -84,7 +84,7 @@ describe('resolveMissAssistantCopy · chitchat', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'chitchat',
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue,
       assistantReply: reply
     })
@@ -108,7 +108,7 @@ describe('resolveMissAssistantCopy · chitchat', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'chitchat',
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: '今天天气不错'
     })
 
@@ -120,12 +120,12 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
       popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
-      popup_empty_library_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_library_empty_body: {
-        message: 'Your library is empty. Sync bookmarks or save an excerpt first.'
+      popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
+      popup_empty_vault_empty_body: {
+        message: 'Your vault is empty. Sync bookmarks or save an excerpt first.'
       },
-      popup_empty_library_empty_body_prefix: { message: 'Your library is empty. ' },
-      popup_empty_library_empty_body_suffix: {
+      popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
+      popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
       popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
@@ -153,7 +153,7 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'missing_topic',
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue
     })
 
@@ -178,7 +178,7 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'missing_topic',
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'that thingy',
       usedRulesFallback: true
     })
@@ -200,7 +200,7 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'missing_topic',
       hasRelatedGuess: false,
-      library: 'empty',
+      vault: 'empty',
       clue: 'that thingy'
     })
 
@@ -209,15 +209,15 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
   })
 })
 
-describe('resolveMissAssistantCopy · library_empty', () => {
+describe('resolveMissAssistantCopy · vault_empty', () => {
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
-      popup_empty_library_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_library_empty_body: {
-        message: 'Your library is empty. Import bookmarks or save an excerpt first.'
+      popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
+      popup_empty_vault_empty_body: {
+        message: 'Your vault is empty. Import bookmarks or save an excerpt first.'
       },
-      popup_empty_library_empty_body_prefix: { message: 'Your library is empty. ' },
-      popup_empty_library_empty_body_suffix: {
+      popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
+      popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
       popup_empty_import_bookmarks: { message: 'Import bookmarks' },
@@ -226,7 +226,7 @@ describe('resolveMissAssistantCopy · library_empty', () => {
     })
   })
 
-  it('emptyKind=library_empty：即使 UI library=ready 也走空库文案且含导入链接片段', () => {
+  it('emptyKind=vault_empty：即使 UI vault=ready 也走空库文案且含导入链接片段', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
       bookmarkFuel: ref('ingest_off'),
       bookmarkCount: ref(null),
@@ -238,9 +238,9 @@ describe('resolveMissAssistantCopy · library_empty', () => {
     })
 
     const copy = resolveMissAssistantCopy({
-      emptyKind: 'library_empty',
+      emptyKind: 'vault_empty',
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'tech related bookmarks'
     })
 

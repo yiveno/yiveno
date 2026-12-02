@@ -63,7 +63,7 @@ export const RecallFailureAttributionSchema = z.object({
   /** 短备注（禁止贴私人 clue / URL；≤200） */
   detailNotes: z.string().max(200).optional(),
   /** 是否已知 gold 在库内 */
-  goldInLibrary: z.boolean().optional(),
+  goldInVault: z.boolean().optional(),
   /** 是否已知 gold 曾出现在结果邻域 */
   goldInNeighborhood: z.boolean().optional()
 })
@@ -114,7 +114,7 @@ export interface KnownGoldRecallGapInput {
   /** 金标 MemoryItem id */
   goldId: string
   /** 金标是否在本机库内（事先或事后扫描） */
-  goldInLibrary: boolean
+  goldInVault: boolean
   /**
    * 本轮进入候选池的 id（若可知）。
    * 未知时省略 → 无法区分 candidate_miss vs 仅邻域裁剪。
@@ -154,7 +154,7 @@ export function assessKnownGoldRecallGap(input: KnownGoldRecallGapInput): KnownG
   const firstScreenSize = input.firstScreenSize ?? 5
   const goldId = input.goldId
 
-  if (!input.goldInLibrary) {
+  if (!input.goldInVault) {
     return {
       stage: 'not_captured',
       detailCodes: ['no_signal'],
@@ -231,7 +231,7 @@ export function attributionDraftFromGoldGap(
     detailCodes: gap.detailCodes,
     confidence: 'medium',
     detailNotes: gap.summaryZh.slice(0, 200),
-    goldInLibrary: gap.stage !== 'not_captured',
+    goldInVault: gap.stage !== 'not_captured',
     goldInNeighborhood: gap.inNeighborhood
   })
 }

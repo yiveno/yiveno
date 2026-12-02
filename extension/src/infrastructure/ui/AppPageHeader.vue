@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { SUBSCRIPTION_SNAPSHOT_STORAGE_KEY } from '@/core/identity/subscription-snapshot'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
-import { openExtensionLibraryPage } from '@/infrastructure/browser/extension-pages'
+import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pages'
 import { openWebsiteAccountPage } from '@/infrastructure/browser/website-page'
 import { t } from '@/infrastructure/i18n/t'
@@ -21,13 +21,13 @@ defineOptions({ name: 'AppPageHeader' })
 const props = withDefaults(
   defineProps<{
     /** 当前页面对应导航项；该入口不展示，避免自跳。 */
-    current?: 'library' | 'settings' | 'none'
+    current?: 'vault' | 'settings' | 'none'
     /** Side Panel：展示「新找一轮」入口（图标 + title/aria）。 */
     showNewFind?: boolean
     /** 有活动线程时可点；空壳时禁用。 */
     newFindEnabled?: boolean
     /**
-     * 是否展示右侧导航（账号 / 记忆库 / 设置 / DEV）。
+     * 是否展示右侧导航（账号 / 金库 / 设置 / DEV）。
      * Getting Started 等首跑激活页可关，避免首屏 chrome 抢注意力。
      */
     showNav?: boolean
@@ -71,7 +71,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  /** 打开记忆库或设置失败时通知父级。 */
+  /** 打开金库或设置失败时通知父级。 */
   navigateError: [message: string]
   /** 用户显式开新找回线程。 */
   newFind: []
@@ -88,7 +88,7 @@ const avatarBroken = ref(false)
 /** 有效 Pro：头像 1px Sage 环（档位区分，非会员虚荣装饰）。 */
 const isPro = ref(false)
 
-const showLibrary = computed(() => props.current !== 'library')
+const showVault = computed(() => props.current !== 'vault')
 const showSettings = computed(() => props.current !== 'settings')
 /** DEV-only：测试工作台入口；生产构建为 false，按钮不渲染。 */
 const showProbeConsole = import.meta.env.DEV
@@ -173,11 +173,11 @@ async function refreshAuthChip() {
   }
 }
 
-async function handleOpenLibrary() {
+async function handleOpenVault() {
   try {
-    await openExtensionLibraryPage()
+    await openExtensionVaultPage()
   } catch {
-    emit('navigateError', t('error_open_library'))
+    emit('navigateError', t('error_open_vault'))
   }
 }
 
@@ -353,10 +353,10 @@ onUnmounted(() => {
         </span>
       </AppIconButton>
       <AppIconButton
-        v-if="showLibrary"
-        :title="t('nav_library')"
-        :aria-label="t('nav_library')"
-        @click="handleOpenLibrary"
+        v-if="showVault"
+        :title="t('nav_vault')"
+        :aria-label="t('nav_vault')"
+        @click="handleOpenVault"
       >
         <AppIcon name="library_books" size="22px" />
       </AppIconButton>

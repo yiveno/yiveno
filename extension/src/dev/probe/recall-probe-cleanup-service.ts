@@ -247,11 +247,9 @@ export type ProbeCleanupResult = ProbeCleanupDryRunResult | ProbeCleanupExecuteR
  * 按 payload 批量 soft-delete；可选移除种库主题文件夹或清空书签栏子树。
  * dryRun=true 时只返回计划计数，零写入。
  */
-export async function cleanupProbeLibrary(
-  payload: ProbeCleanupPayload
-): Promise<ProbeCleanupResult> {
+export async function cleanupProbeVault(payload: ProbeCleanupPayload): Promise<ProbeCleanupResult> {
   if (!import.meta.env.DEV) {
-    throw new Error('cleanupProbeLibrary 仅允许 DEV 构建')
+    throw new Error('cleanupProbeVault 仅允许 DEV 构建')
   }
 
   const startedAt = flowStart('DevProbe', '批量清理', {

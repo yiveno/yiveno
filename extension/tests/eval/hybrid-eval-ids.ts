@@ -1,5 +1,5 @@
 /**
- * Hybrid eval 记忆库稳定 ID。
+ * Hybrid eval 金库稳定 ID。
  *
  * 与 `RECALL_EVAL_IDS`（`1111...`）命名空间独立；Hybrid eval corpus 全部用 `2222...` 前缀，
  * 避免与现有关键词 eval、TTE gold 之间在断言时混淆。

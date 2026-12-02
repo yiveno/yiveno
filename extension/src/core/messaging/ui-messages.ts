@@ -1,5 +1,5 @@
 /**
- * SW → 扩展页（记忆库等）推送消息 scope。
+ * SW → 扩展页（金库等）推送消息 scope。
  */
 import { z } from 'zod'
 
@@ -8,14 +8,14 @@ import {
   type RecallVisibleProgressStage
 } from '@/core/recall/visible-progress'
 
-/** SW → 扩展页（记忆库等）推送消息 scope。 */
+/** SW → 扩展页（金库等）推送消息 scope。 */
 export const UI_MESSAGE_SCOPE = 'ui' as const
 
 export type UiMessageScope = typeof UI_MESSAGE_SCOPE
 
 /**
  * SW 通知：Chrome 书签树已变（增删改移/改名）。
- * 记忆库应重拉 GET_BOOKMARK_LIBRARY_TREE；与 Memory 灌库成败无关。
+ * 金库应重拉 GET_BOOKMARK_VAULT_TREE；与 Memory 灌库成败无关。
  */
 export type ChromeBookmarkTreeChangedMessage = {
   scope: UiMessageScope

@@ -14,7 +14,7 @@ import { openGettingStartedRecallShell } from '@/pages/getting-started/getting-s
 import {
   deriveGettingStartedExcerptPhase,
   shouldRefreshGettingStartedProgress,
-  type GettingStartedLibraryPhase
+  type GettingStartedVaultPhase
 } from '@/pages/getting-started/getting-started-progress'
 import GettingStartedPassage from '@/pages/getting-started/GettingStartedPassage.vue'
 import GettingStartedRecallPanel from '@/pages/getting-started/GettingStartedRecallPanel.vue'
@@ -22,7 +22,7 @@ import { useGettingStartedInPageRecall } from '@/pages/getting-started/use-getti
 
 defineOptions({ name: 'GettingStartedExcerptsPanel' })
 
-const libraryPhase = ref<GettingStartedLibraryPhase>('empty')
+const vaultPhase = ref<GettingStartedVaultPhase>('empty')
 /** Try it 开壳失败时的可见提示 */
 const trySidePanelError = ref('')
 /** 定稿示意 clue（Things we miss · 意义/感觉印象，非细节拼盘） */
@@ -44,7 +44,7 @@ const {
   handleOpenCard,
   handleFoundYes
 } = useGettingStartedInPageRecall({
-  libraryPhase,
+  vaultPhase,
   sourceUnlocked,
   logLabel: '摘录'
 })
@@ -65,7 +65,7 @@ async function refreshExcerpts(): Promise<void> {
     logger.warn('Onboarding', '摘录库存探测失败（保持上一帧）', { error })
   }
 
-  libraryPhase.value = deriveGettingStartedExcerptPhase(excerptCount)
+  vaultPhase.value = deriveGettingStartedExcerptPhase(excerptCount)
   await syncRecallDoneFlag()
 }
 
@@ -114,7 +114,7 @@ onMounted(() => {
   chrome.storage.onChanged.addListener(handleStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
   pollTimer = setInterval(() => {
-    if (libraryPhase.value === 'empty') {
+    if (vaultPhase.value === 'empty') {
       void refreshExcerpts()
     }
   }, 2000)
@@ -132,14 +132,14 @@ onUnmounted(() => {
 
 <template>
   <div class="gs-excerpts">
-    <GettingStartedPassage v-if="libraryPhase === 'empty'" />
+    <GettingStartedPassage v-if="vaultPhase === 'empty'" />
 
     <template v-else>
       <GettingStartedRecallPanel
         v-model:clue="clueDraft"
         clue-input-id="gs-recall-clue-excerpts"
         :section-aria-label="t('getting_started_excerpt_recall_aria')"
-        :library-phase="libraryPhase"
+        :vault-phase="vaultPhase"
         :suggestions="[]"
         :oral-clues="oralClues"
         :busy="recallBusy"

@@ -10,7 +10,7 @@ import { tChromeBookmarkImportError, tSettingsError } from '@/infrastructure/i18
 import { t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 import {
-  fetchBookmarkLibraryTree,
+  fetchBookmarkVaultTree,
   fetchChromeBookmarkImportStatus,
   fetchColdStartStatus,
   fetchUserSettings,
@@ -36,7 +36,7 @@ import {
   isGettingStartedInventorySettling,
   resolveGettingStartedConsentUiPhase,
   shouldRefreshGettingStartedProgress,
-  type GettingStartedLibraryPhase
+  type GettingStartedVaultPhase
 } from '@/pages/getting-started/getting-started-progress'
 import GettingStartedRecallPanel from '@/pages/getting-started/GettingStartedRecallPanel.vue'
 import { useGettingStartedInPageRecall } from '@/pages/getting-started/use-getting-started-in-page-recall'
@@ -77,7 +77,7 @@ const syncSuggestError = ref('')
 /** Try it 开壳 busy（防重复） */
 const trySidePanelBusy = ref(false)
 /** 未同意前不展示召回区。 */
-const libraryPhase = ref<GettingStartedLibraryPhase>('ready')
+const vaultPhase = ref<GettingStartedVaultPhase>('ready')
 const oralClues = ref<string[]>([])
 const oralCluesGenerating = ref(false)
 const importState = ref<ChromeBookmarkImportState | null>(null)
@@ -91,7 +91,7 @@ const consentDetailKeys = [
 
 let inventoryPollTimer: ReturnType<typeof setInterval> | null = null
 let oralCluesRequestId = 0
-let lastOralCluesPhase: GettingStartedLibraryPhase | null = null
+let lastOralCluesPhase: GettingStartedVaultPhase | null = null
 
 const sourceUnlocked = computed(() => bookmarkConsent.value)
 
@@ -136,7 +136,7 @@ const showSyncSuggestion = computed(() =>
     importCompleted: importState.value?.status === 'completed',
     syncEnabled: bookmarkSyncEnabled.value,
     dismissed: syncSuggestionDismissed.value,
-    libraryPhase: libraryPhase.value
+    vaultPhase: vaultPhase.value
   })
 )
 
@@ -174,7 +174,7 @@ const {
   handleOpenCard,
   handleFoundYes
 } = useGettingStartedInPageRecall({
-  libraryPhase,
+  vaultPhase,
   sourceUnlocked,
   logLabel: '书签'
 })
@@ -211,7 +211,7 @@ async function handleAuthorize(): Promise<void> {
     bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
     logger.info('Onboarding', '书签导入已授权，开始一次性导入', { enabled: bookmarkConsent.value })
     if (bookmarkConsent.value) {
-      libraryPhase.value = 'importing'
+      vaultPhase.value = 'importing'
       void refreshInventory()
     }
   } catch (error) {
@@ -268,7 +268,7 @@ async function refreshInventory(): Promise<void> {
   if (!bookmarkConsent.value) {
     oralClues.value = []
     oralCluesGenerating.value = false
-    libraryPhase.value = 'ready'
+    vaultPhase.value = 'ready'
     importState.value = null
     lastOralCluesPhase = null
     return
@@ -281,7 +281,7 @@ async function refreshInventory(): Promise<void> {
 
   try {
     const [treeRes, coldRes, importRes] = await Promise.all([
-      fetchBookmarkLibraryTree(),
+      fetchBookmarkVaultTree(),
       fetchColdStartStatus(),
       fetchChromeBookmarkImportStatus()
     ])
@@ -322,14 +322,14 @@ async function refreshInventory(): Promise<void> {
     })
   })
   recallDone.value = progress.recallDone
-  libraryPhase.value = progress.libraryPhase
+  vaultPhase.value = progress.vaultPhase
 
-  if (progress.libraryPhase === 'ready') {
+  if (progress.vaultPhase === 'ready') {
     void loadOralCluesIfNeeded()
   } else {
     oralClues.value = []
     oralCluesGenerating.value = false
-    lastOralCluesPhase = progress.libraryPhase
+    lastOralCluesPhase = progress.vaultPhase
   }
 }
 
@@ -438,7 +438,7 @@ function startInventoryPolling(): void {
     if (!bookmarkConsent.value) {
       return
     }
-    if (consentUiPhase.value === 'importing' || libraryPhase.value === 'importing') {
+    if (consentUiPhase.value === 'importing' || vaultPhase.value === 'importing') {
       void refreshInventory()
     }
   }, 800)
@@ -618,7 +618,7 @@ onUnmounted(() => {
         v-model:clue="clueDraft"
         clue-input-id="gs-recall-clue-bookmarks"
         :section-aria-label="t('getting_started_recall_card_aria')"
-        :library-phase="libraryPhase"
+        :vault-phase="vaultPhase"
         :suggestions="[]"
         :oral-clues="oralClues"
         :oral-clues-generating="oralCluesGenerating"

@@ -39,18 +39,18 @@ function allColdStartCopyStrings(): string[] {
 
   const noMatchVariants = [
     getRecallShellNoMatchCopy(
-      { library: 'empty', clue: 'the song I used to love', bookmarkFuel: 'ingest_off' },
+      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'ingest_off' },
       testTranslateEn
     ),
     getRecallShellNoMatchCopy(
-      { library: 'empty', clue: 'the song I used to love', bookmarkFuel: 'importing' },
+      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'importing' },
       testTranslateEn
     ),
     getRecallShellNoMatchCopy(
-      { library: 'empty', clue: 'the song I used to love', bookmarkFuel: 'ingest_on_empty' },
+      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'ingest_on_empty' },
       testTranslateEn
     ),
-    getRecallShellNoMatchCopy({ library: 'ready', clue: 'poem I saved yesterday' }, testTranslateEn)
+    getRecallShellNoMatchCopy({ vault: 'ready', clue: 'poem I saved yesterday' }, testTranslateEn)
   ]
 
   const welcome = [testTranslateEn('popup_welcome_title'), testTranslateEn('popup_welcome_body')]
@@ -72,7 +72,7 @@ describe('cold-start-shell-contract §5.8', () => {
   it('must：空库 no_match 诚实终局，无缩短再试类补救；含灌库分流', () => {
     const copy = getRecallShellNoMatchCopy(
       {
-        library: 'empty',
+        vault: 'empty',
         clue: 'the song I used to love',
         bookmarkFuel: 'ingest_off'
       },

@@ -57,7 +57,7 @@ select {
   font: inherit;
 }
 
-/** 白底内容面板（Library / Settings 主区等） */
+/** 白底内容面板（Vault / Settings 主区等） */
 .surface-panel-white {
   padding: var(--space-md);
   border: 1px solid var(--border);

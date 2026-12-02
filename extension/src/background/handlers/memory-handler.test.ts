@@ -15,7 +15,7 @@ import {
 } from '@/background/handlers/memory-handler'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 import { EXCERPT_CAPTURE_COUNT_LOCAL_KEY } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import { MEMORY_LIBRARY_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-library-revision-storage'
+import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 type StorageMap = Record<string, unknown>
 
@@ -253,7 +253,7 @@ describe('memory-handler', () => {
       const bumpCalls = vi.mocked(chrome.storage.local.set).mock.calls.filter(([items]) => {
         const record = items as Record<string, unknown>
         return (
-          EXCERPT_CAPTURE_COUNT_LOCAL_KEY in record || MEMORY_LIBRARY_REVISION_LOCAL_KEY in record
+          EXCERPT_CAPTURE_COUNT_LOCAL_KEY in record || MEMORY_VAULT_REVISION_LOCAL_KEY in record
         )
       })
       expect(bumpCalls.length).toBeGreaterThan(0)
@@ -278,9 +278,7 @@ describe('memory-handler', () => {
     })
     const bumpOnDuplicate = vi.mocked(chrome.storage.local.set).mock.calls.filter(([items]) => {
       const record = items as Record<string, unknown>
-      return (
-        EXCERPT_CAPTURE_COUNT_LOCAL_KEY in record || MEMORY_LIBRARY_REVISION_LOCAL_KEY in record
-      )
+      return EXCERPT_CAPTURE_COUNT_LOCAL_KEY in record || MEMORY_VAULT_REVISION_LOCAL_KEY in record
     })
     expect(bumpOnDuplicate).toHaveLength(0)
   })
@@ -349,7 +347,7 @@ describe('memory-handler', () => {
     const alignmentCache = await import('@/application/memory/bookmark-sync-alignment-cache')
     const importHandler = await import('@/background/handlers/import-handler')
     const alignmentSpy = vi.spyOn(alignmentCache, 'invalidateBookmarkSyncAlignmentCache')
-    const treeSpy = vi.spyOn(importHandler, 'invalidateBookmarkLibraryTreeOnChromeChange')
+    const treeSpy = vi.spyOn(importHandler, 'invalidateBookmarkVaultTreeOnChromeChange')
 
     const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const item = await memoryItemService.upsertBookmarkFromChrome({

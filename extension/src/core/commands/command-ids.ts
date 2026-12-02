@@ -15,7 +15,7 @@ export const OPEN_RECALL_ACTION_COMMAND = '_execute_action' as const
  * 新增自定义命令时：先追加本数组与 manifest，再 `registerExtensionCommandHandler`。
  */
 export const EXTENSION_COMMAND_IDS = [
-  'open_library',
+  'open_vault',
   'open_settings',
   'save_selection',
   'save_selection_with_note',

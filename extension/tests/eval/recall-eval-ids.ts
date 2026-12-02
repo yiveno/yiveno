@@ -1,5 +1,5 @@
 /**
- * Eval 记忆库固定 ID。
+ * Eval 金库固定 ID。
  * 用例通过这些 ID 断言期望命中，避免依赖随机 UUID。
  */
 export const RECALL_EVAL_IDS = {

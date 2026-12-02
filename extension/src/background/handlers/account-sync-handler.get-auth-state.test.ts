@@ -88,12 +88,12 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 const {
   listAllByOwnerIdMock,
   replaceRemoteWithLocalItemsMock,
-  remapAccountLibraryToLocalProfileMock,
+  remapAccountVaultToLocalProfileMock,
   writeSignOutRemapNoticeMock
 } = vi.hoisted(() => ({
   listAllByOwnerIdMock: vi.fn(async () => [] as unknown[]),
   replaceRemoteWithLocalItemsMock: vi.fn(),
-  remapAccountLibraryToLocalProfileMock: vi.fn(async () => ({
+  remapAccountVaultToLocalProfileMock: vi.fn(async () => ({
     clearedCount: 0,
     remappedBookmarks: 0,
     remappedExcerpts: 0
@@ -109,13 +109,13 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   }
 }))
 
-vi.mock('@/application/identity/clear-account-library-on-sign-out', () => ({
-  clearAccountLibraryOnSignOut: vi.fn(async () => ({
+vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
+  clearAccountVaultOnSignOut: vi.fn(async () => ({
     clearedCount: 0,
     remappedBookmarks: 0,
     remappedExcerpts: 0
   })),
-  remapAccountLibraryToLocalProfile: remapAccountLibraryToLocalProfileMock
+  remapAccountVaultToLocalProfile: remapAccountVaultToLocalProfileMock
 }))
 
 vi.mock('@/infrastructure/storage/sign-out-remap-notice-storage', () => ({
@@ -201,7 +201,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     clearExtensionUninstallRevokeMock.mockResolvedValue(false)
     openWebsiteLoginPageMock.mockResolvedValue(undefined)
     listAllByOwnerIdMock.mockResolvedValue([])
-    remapAccountLibraryToLocalProfileMock.mockResolvedValue({
+    remapAccountVaultToLocalProfileMock.mockResolvedValue({
       clearedCount: 0,
       remappedBookmarks: 0,
       remappedExcerpts: 0
@@ -223,7 +223,7 @@ describe('handleGetAuthState · refresh 作废', () => {
       binding: null,
       syncPrefs: { enabled: true }
     })
-    expect(remapAccountLibraryToLocalProfileMock).toHaveBeenCalledWith(accountId)
+    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
     expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(true)
     expect(clearAuthSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
@@ -245,7 +245,7 @@ describe('handleGetAuthState · refresh 作废', () => {
 
     await handleGetAuthState()
 
-    expect(remapAccountLibraryToLocalProfileMock).toHaveBeenCalledWith(accountId)
+    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
     expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(false)
     expect(clearAuthSessionMock).toHaveBeenCalled()
   })
@@ -288,7 +288,7 @@ describe('handleGetAuthState · refresh 作废', () => {
       binding: null,
       syncPrefs: { enabled: true }
     })
-    expect(remapAccountLibraryToLocalProfileMock).toHaveBeenCalledWith(accountId)
+    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
     expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(true)
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
@@ -313,7 +313,7 @@ describe('handleGetAuthState · refresh 作废', () => {
 
     await handleGetAuthState()
 
-    expect(remapAccountLibraryToLocalProfileMock).not.toHaveBeenCalled()
+    expect(remapAccountVaultToLocalProfileMock).not.toHaveBeenCalled()
     expect(writeSignOutRemapNoticeMock).not.toHaveBeenCalled()
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()

@@ -17,7 +17,7 @@ vi.mock('@/infrastructure/auth/watch-auth-session-storage', () => ({
 }))
 
 vi.mock('@/infrastructure/browser/extension-pages', () => ({
-  openExtensionLibraryPage: vi.fn(),
+  openExtensionVaultPage: vi.fn(),
   openExtensionOptionsPage: vi.fn()
 }))
 

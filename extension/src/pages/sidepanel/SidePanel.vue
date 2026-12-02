@@ -238,7 +238,7 @@ const extensionIsAnonymous = ref(false)
 let autoSubmitPrefillClue: (clueText: string) => void = () => {}
 
 const {
-  libraryState,
+  vaultState,
   showColdStartGate,
   coldStartGateState,
   coldStartGateStalled,
@@ -262,7 +262,7 @@ const {
   idleGreeting,
   applyRecallPrefillClue,
   handleRecallPrefillStorageChanged,
-  handleLibraryMembershipStorageChanged,
+  handleVaultMembershipStorageChanged,
   loadFirstSaveState,
   refreshGettingStartedTabOpen,
   handleOpenBookmarkIngestSettings,
@@ -271,7 +271,7 @@ const {
   handleOpenBehaviorImportSettings,
   handleOpenAiSettings,
   handleOpenAccountSettings,
-  probeMemoryLibrary,
+  probeMemoryVault,
   refreshBookmarkIngestSetting,
   refreshBookmarkImportSkipped,
   startImportPolling,
@@ -304,7 +304,7 @@ const cloudPrepFailedCopyKey = computed(() =>
 )
 /** 门禁未挡 + 库未就绪时在首存空态仅展示 failed 次级文案 */
 const showCloudFailureInEmpty = computed(() => {
-  if (showColdStartGate.value || libraryState.value === 'ready') {
+  if (showColdStartGate.value || vaultState.value === 'ready') {
     return false
   }
   return cloudPreparationStatus.value === 'failed'
@@ -849,7 +849,7 @@ function handleSidePanelStorageChanged(
   areaName: string
 ): void {
   handleRecallPrefillStorageChanged(changes, areaName)
-  handleLibraryMembershipStorageChanged(changes, areaName)
+  handleVaultMembershipStorageChanged(changes, areaName)
   handleVoiceRecallHandoffStorageChanged(changes, areaName)
   if (areaName === 'local' && ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY in changes) {
     void loadGreetingIdentity()
@@ -1289,7 +1289,7 @@ async function runRecall(
     } else if (
       response.result.emptyKind === 'chitchat' ||
       response.result.emptyKind === 'portrait_inspect' ||
-      response.result.emptyKind === 'library_empty'
+      response.result.emptyKind === 'vault_empty'
     ) {
       // 闲聊 / 画像 / 空库门禁：不是一次没找到的 recall，不计入 no_match 结算
       outcomeSession.value = {
@@ -1456,7 +1456,7 @@ async function runRecall(
           ? { emptyKind: response.result.emptyKind }
           : {}),
         hasRelatedGuess: relatedGuess !== null,
-        library: libraryState.value,
+        vault: vaultState.value,
         clue: highlightClue,
         usedRulesFallback,
         ...(response.result.assistantReply !== undefined
@@ -1494,7 +1494,7 @@ async function runRecall(
         missEmptyKind === 'missing_topic' ||
         missEmptyKind === 'rejected_noise' ||
         missEmptyKind === 'chitchat' ||
-        missEmptyKind === 'library_empty' ||
+        missEmptyKind === 'vault_empty' ||
         missEmptyKind === 'portrait_inspect'
       const missNarrowWords =
         relatedGuessCard && !missNarrowBlocked
@@ -1589,7 +1589,7 @@ async function runRecall(
       }
     }
 
-    void probeMemoryLibrary()
+    void probeMemoryVault()
     void nextTick(() => {
       clueInputRef.value?.focus()
     })
@@ -2108,7 +2108,7 @@ function handleSidePanelVisibilityChange(): void {
   void refreshPageContextDomain()
   void refreshBookmarkIngestSetting()
   void refreshBookmarkImportSkipped()
-  void probeMemoryLibrary()
+  void probeMemoryVault()
 }
 
 function handleRecallVisibleProgressPush(message: unknown): void {
@@ -2200,7 +2200,7 @@ onMounted(() => {
   })()
   void loadFirstSaveState()
   void refreshGettingStartedTabOpen()
-  void probeMemoryLibrary()
+  void probeMemoryVault()
   void refreshBookmarkIngestSetting()
   void refreshBookmarkImportSkipped()
   void refreshPageContextDomain()
@@ -2455,10 +2455,7 @@ onUnmounted(() => {
         @scroll="recallShellScrollListener"
       >
         <section v-if="conversationTurns.length === 0" class="recall-empty" aria-live="polite">
-          <div
-            v-if="libraryState === 'ready' && !firstSaveGuidanceMode"
-            class="recall-greeting-slot"
-          >
+          <div v-if="vaultState === 'ready' && !firstSaveGuidanceMode" class="recall-greeting-slot">
             <p class="recall-greeting">{{ idleGreeting }}</p>
           </div>
           <div class="recall-empty-main">

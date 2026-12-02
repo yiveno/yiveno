@@ -18,7 +18,7 @@ import {
 import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
-import { bumpMemoryLibraryRevision } from '@/infrastructure/storage/memory-library-revision-storage'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 /** 送 Worker 的正文截断上限（与 Worker Zod 一致）。 */
 export const PAGE_CONTENT_EXTRACT_TEXT_MAX_CHARS = 12_000
@@ -148,8 +148,8 @@ async function runContentExtract(input: {
       summary: llm.summary
     })
     scheduleAsyncMemoryEmbedding(upserted.item.id)
-    void bumpMemoryLibraryRevision().catch(error => {
-      logger.warn('ContentExtract', '提炼后 bump library revision 失败', error)
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('ContentExtract', '提炼后 bump vault revision 失败', error)
     })
 
     flowOk('ContentExtract', '打开提炼', startedAt, {

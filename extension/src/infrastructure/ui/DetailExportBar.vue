@@ -16,7 +16,7 @@ const props = withDefaults(
     exporting?: boolean
     /** 格式菜单弹出方向；底栏默认向上 */
     menuPlacement?: AppMenuPlacement
-    /** 是否显示全选/反选入口（Side Panel 用；Library 不传） */
+    /** 是否显示全选/反选入口（Side Panel 用；Vault 不传） */
     showBulkAction?: boolean
     /** 当前 bulk 动作 */
     bulkAction?: 'selectAll' | 'invert'

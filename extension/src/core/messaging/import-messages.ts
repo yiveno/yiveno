@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { BehaviorHistoryImportState } from '@/core/behavior/behavior-history-import-state'
-import type { BookmarkLibraryIndex } from '@/core/memory/bookmark-library-index'
+import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
 import type { ColdStartEnrichmentBatch } from '@/core/memory/cold-start-enrichment-batch'
 import type { ColdStartPipelineState } from '@/core/memory/cold-start-pipeline-state'
@@ -14,7 +14,7 @@ import type { BackgroundMessageScope } from '@/core/messaging/constants'
 /** Import / 书签树面向 UI 的稳定错误码。 */
 export const ImportErrorCodeSchema = z.enum([
   'IMPORT_STATUS_READ_FAILED', // 读取导入状态失败
-  'LIBRARY_TREE_READ_FAILED', // 读取书签树失败
+  'VAULT_TREE_READ_FAILED', // 读取书签树失败
   'COLD_START_STATUS_READ_FAILED', // 读取冷启动门禁状态失败
   'GS_CLUE_SAMPLES_FAILED', // Getting Started 示意 clue 生成失败
   'BEHAVIOR_IMPORT_STATUS_READ_FAILED', // 读取浏览习惯状态失败
@@ -132,17 +132,17 @@ export type ChromeBookmarkImportStatusErrorResponse = {
 export type ChromeBookmarkImportStatusResponse =
   ChromeBookmarkImportStatusSuccessResponse | ChromeBookmarkImportStatusErrorResponse
 
-/** 读取记忆库用的 Chrome 书签目录树（只读）。 */
-export type GetBookmarkLibraryTreeMessage = {
+/** 读取金库用的 Chrome 书签目录树（只读）。 */
+export type GetBookmarkVaultTreeMessage = {
   scope: BackgroundMessageScope
-  type: 'GET_BOOKMARK_LIBRARY_TREE'
+  type: 'GET_BOOKMARK_VAULT_TREE'
   payload?: {
     /** UI 缓存的结构 hash；一致时 SW 可返回 unchanged。 */
     clientHash?: string
   }
 }
 
-export type GetBookmarkLibraryTreeUnchangedResponse = {
+export type GetBookmarkVaultTreeUnchangedResponse = {
   ok: true
   unchanged: true
   structureHash: string
@@ -151,25 +151,25 @@ export type GetBookmarkLibraryTreeUnchangedResponse = {
   syncReady: boolean
 }
 
-export type GetBookmarkLibraryTreeDataResponse = {
+export type GetBookmarkVaultTreeDataResponse = {
   ok: true
-  index: BookmarkLibraryIndex
+  index: BookmarkVaultIndex
   structureHash: string
   bookmarkCount: number
   syncReady: boolean
 }
 
-export type GetBookmarkLibraryTreeSuccessResponse =
-  GetBookmarkLibraryTreeUnchangedResponse | GetBookmarkLibraryTreeDataResponse
+export type GetBookmarkVaultTreeSuccessResponse =
+  GetBookmarkVaultTreeUnchangedResponse | GetBookmarkVaultTreeDataResponse
 
-export type GetBookmarkLibraryTreeErrorResponse = {
+export type GetBookmarkVaultTreeErrorResponse = {
   ok: false
   errorCode: ImportErrorCode
   error?: string
 }
 
-export type GetBookmarkLibraryTreeResponse =
-  GetBookmarkLibraryTreeSuccessResponse | GetBookmarkLibraryTreeErrorResponse
+export type GetBookmarkVaultTreeResponse =
+  GetBookmarkVaultTreeSuccessResponse | GetBookmarkVaultTreeErrorResponse
 
 /** 查询冷启动三阶段门禁进度。 */
 export type GetColdStartStatusMessage = {
@@ -365,7 +365,7 @@ export type ImportBackgroundMessage =
   | GetBehaviorHistoryImportStatusMessage
   | ImportBehaviorHistoryMessage
   | ClearBehaviorHistoryMessage
-  | GetBookmarkLibraryTreeMessage
+  | GetBookmarkVaultTreeMessage
   | GetColdStartStatusMessage
   | GenerateGettingStartedClueSamplesMessage
   | ImportThirdPartyCorpusMessage
@@ -380,7 +380,7 @@ export type ImportBackgroundResponse =
   | BehaviorHistoryImportStatusResponse
   | ImportBehaviorHistoryResponse
   | ClearBehaviorHistoryResponse
-  | GetBookmarkLibraryTreeResponse
+  | GetBookmarkVaultTreeResponse
   | ColdStartStatusResponse
   | GenerateGettingStartedClueSamplesResponse
   | ImportThirdPartyCorpusResponse
@@ -410,19 +410,19 @@ export function parseGenerateGettingStartedClueSamplesPayload(value: unknown): {
   return generateGettingStartedClueSamplesPayloadSchema.parse(value) as { fallbackClue?: string }
 }
 
-const getBookmarkLibraryTreePayloadSchema = z
+const getBookmarkVaultTreePayloadSchema = z
   .object({
     /** UI 缓存的结构 hash；一致时 SW 可返回 unchanged。 */
     clientHash: z.string().min(1).optional()
   })
   .strict()
 
-/** 解析 GET_BOOKMARK_LIBRARY_TREE payload；非法 shape 抛 ZodError。 */
-export function parseGetBookmarkLibraryTreePayload(value: unknown): {
+/** 解析 GET_BOOKMARK_VAULT_TREE payload；非法 shape 抛 ZodError。 */
+export function parseGetBookmarkVaultTreePayload(value: unknown): {
   clientHash?: string
 } {
   if (value === undefined) {
     return {}
   }
-  return getBookmarkLibraryTreePayloadSchema.parse(value) as { clientHash?: string }
+  return getBookmarkVaultTreePayloadSchema.parse(value) as { clientHash?: string }
 }

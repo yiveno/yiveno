@@ -32,11 +32,11 @@ vi.mock('@/infrastructure/storage/gs-clue-samples-storage', async () => {
 })
 
 import { generateGettingStartedClueSamples } from '@/application/onboarding/generate-getting-started-clue-samples'
-import type { BookmarkLibraryIndexNode } from '@/core/memory/bookmark-library-index'
+import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 
 function bookmark(
-  partial: Partial<BookmarkLibraryIndexNode> & { chromeId: string; title: string }
-): BookmarkLibraryIndexNode {
+  partial: Partial<BookmarkVaultIndexNode> & { chromeId: string; title: string }
+): BookmarkVaultIndexNode {
   return {
     parentId: null,
     kind: 'bookmark',

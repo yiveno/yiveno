@@ -184,12 +184,12 @@ export type ResolveClueUrlDisplayMessage = {
 
 /**
  * 单条解析来源。
- * - library：本机 Memory（书签 title / 摘录 pageTitle）
+ * - vault：本机 Memory（书签 title / 摘录 pageTitle）
  * - tab：当前浏览器已打开标签的 title
  * - none：未命中（UI 保持缩短 host/path）
  */
 export type ClueUrlDisplaySource =
-  | 'library' // 本机库标题
+  | 'vault' // 本机库标题
   | 'tab' // 打开中的标签标题
   | 'none' // 无标题，回退缩短 URL
 

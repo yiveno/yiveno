@@ -10,7 +10,7 @@ import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types
 const translate = (key: string, subs?: string | string[]) => {
   const table: Record<string, string> = {
     framing_list_sep: ', ',
-    framing_p1_object_types: 'Looking for $1 in your library.',
+    framing_p1_object_types: 'Looking for $1 in your vault.',
     framing_p1_time: 'Within $1,',
     framing_p1_time_soft: 'Around $1,',
     framing_time_few_months_ago: 'a few months ago',
@@ -23,8 +23,8 @@ const translate = (key: string, subs?: string | string[]) => {
     popup_reply_miss_missing_topic:
       "I don't know what to look for yet. What's this about? Tell me a topic or a name, and I'll look for it.",
     popup_followup_miss_constrained_empty_with_guess:
-      'Nothing in your library matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer.',
-    framing_guess_unconstrained: 'Nothing close enough turned up in your library.',
+      'Nothing in your vault matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer.',
+    framing_guess_unconstrained: 'Nothing close enough turned up in your vault.',
     framing_guess_disclaimer: 'The item below is only a guess — not the answer.'
   }
   let text = table[key] ?? key
@@ -85,7 +85,7 @@ describe('renderRecallFraming', () => {
       kind: 'candidates',
       understood: {
         objectTypes: [],
-        contentTerms: ['libraries'],
+        contentTerms: ['archives'],
         behaviorHints: [],
         noteHint: false,
         timeLabel: 'few_months_ago',
@@ -171,7 +171,7 @@ describe('renderRecallFraming', () => {
       { omitUnderstood: true }
     )
     expect(text).toBe(
-      'Nothing in your library matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer.'
+      'Nothing in your vault matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer.'
     )
     expect(text).not.toContain('The item below is only a guess')
     expect(text.match(/a guess, not the answer/g)?.length ?? 0).toBe(1)

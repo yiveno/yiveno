@@ -9,8 +9,8 @@ import type { TranslateFn } from '@/core/i18n/translate'
 /** 空态标题插值病态安全上限（非布局宽度）。 */
 const NO_MATCH_CLUE_SAFETY_MAX = 200
 
-/** Recall 壳侧记忆库是否已有可检内容。 */
-export type RecallShellLibraryState =
+/** Recall 壳侧金库是否已有可检内容。 */
+export type RecallShellVaultState =
   | 'unknown' // 尚未判定
   | 'empty' // 空库
   | 'ready' // 有条目可找回
@@ -75,25 +75,21 @@ export function resolveRecallShellBookmarkFuel(input: {
 
 /** 空库 Idle：未开灌库时展示「导入书签」CTA（非首存引导）。 */
 export function shouldShowRecallEmptyImportCta(input: {
-  library: RecallShellLibraryState
+  vault: RecallShellVaultState
   firstSaveGuidance: boolean
   bookmarkFuel: RecallShellBookmarkFuel
 }): boolean {
-  return (
-    input.library === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'ingest_off'
-  )
+  return input.vault === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'ingest_off'
 }
 
 /** 空库 Idle：已开灌库但仍空时，提供打开书签设置的软后路。 */
 export function shouldShowRecallEmptyBookmarkSettingsCta(input: {
-  library: RecallShellLibraryState
+  vault: RecallShellVaultState
   firstSaveGuidance: boolean
   bookmarkFuel: RecallShellBookmarkFuel
 }): boolean {
   return (
-    input.library === 'empty' &&
-    !input.firstSaveGuidance &&
-    input.bookmarkFuel === 'ingest_on_empty'
+    input.vault === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'ingest_on_empty'
   )
 }
 
@@ -120,12 +116,12 @@ function idleIngestOffSegments(translate: TranslateFn): RecallShellTextSegment[]
 /** 未开灌库：空库 no_match 正文（同上链接）。 */
 function noMatchIngestOffSegments(translate: TranslateFn): RecallShellTextSegment[] {
   const segments: RecallShellTextSegment[] = []
-  pushTextSegment(segments, translate('popup_empty_library_empty_body_prefix'))
+  pushTextSegment(segments, translate('popup_empty_vault_empty_body_prefix'))
   segments.push({
     kind: 'open_bookmark_ingest_settings',
     text: translate('popup_empty_import_bookmarks')
   })
-  pushTextSegment(segments, translate('popup_empty_library_empty_body_suffix'))
+  pushTextSegment(segments, translate('popup_empty_vault_empty_body_suffix'))
   return segments
 }
 
@@ -152,14 +148,14 @@ function noMatchEmptyBodyForFuel(
     return { body: joinTextSegments(bodySegments), bodySegments }
   }
   if (fuel === 'importing') {
-    return { body: translate('popup_empty_library_empty_body_importing') }
+    return { body: translate('popup_empty_vault_empty_body_importing') }
   }
-  return { body: translate('popup_empty_library_empty_body_ingest_on_empty') }
+  return { body: translate('popup_empty_vault_empty_body_ingest_on_empty') }
 }
 
 /** idle 区引导（有库时不展示额外空态块，除非仍在首存引导阶段）。 */
 export function getRecallShellIdleEmptyCopy(
-  library: RecallShellLibraryState,
+  vault: RecallShellVaultState,
   translate: TranslateFn,
   options: {
     firstSaveGuidance?: boolean
@@ -214,7 +210,7 @@ export function getRecallShellIdleEmptyCopy(
   }
 
   // 首次有数据鼓励：库已 ready、首存已退，覆盖默认「无空态块」
-  if (options.firstDataEncouragement && library === 'ready') {
+  if (options.firstDataEncouragement && vault === 'ready') {
     return {
       title: translate('popup_first_data_title'),
       body: translate('popup_first_data_body')
@@ -222,15 +218,15 @@ export function getRecallShellIdleEmptyCopy(
   }
 
   // 库态未知：中性等待文案，不承诺「可以找」、不给找入口（模板勿再 fallback 到 popup_welcome_*）
-  if (library === 'unknown') {
+  if (vault === 'unknown') {
     return {
-      title: translate('popup_library_unknown_title'),
-      body: translate('popup_library_unknown_body')
+      title: translate('popup_vault_unknown_title'),
+      body: translate('popup_vault_unknown_body')
     }
   }
 
   // ready：无额外空态块，模板走 popup_welcome_* 问候
-  if (library !== 'empty') {
+  if (vault !== 'empty') {
     return null
   }
 
@@ -249,7 +245,7 @@ export function getRecallShellIdleEmptyCopy(
  */
 export function getRecallShellNoMatchCopy(
   input: {
-    library: RecallShellLibraryState
+    vault: RecallShellVaultState
     clue: string
     /** 空库燃料分流；缺省按未开灌库。 */
     bookmarkFuel?: RecallShellBookmarkFuel
@@ -259,10 +255,10 @@ export function getRecallShellNoMatchCopy(
   const clueLabel = normalizeClueForCopy(input.clue)
   const bookmarkFuel = input.bookmarkFuel ?? 'ingest_off'
 
-  if (input.library === 'empty') {
+  if (input.vault === 'empty') {
     const bodyPart = noMatchEmptyBodyForFuel(bookmarkFuel, translate)
     return {
-      title: translate('popup_empty_library_empty_title'),
+      title: translate('popup_empty_vault_empty_title'),
       body: bodyPart.body,
       ...(bodyPart.bodySegments ? { bodySegments: bodyPart.bodySegments } : {})
     }

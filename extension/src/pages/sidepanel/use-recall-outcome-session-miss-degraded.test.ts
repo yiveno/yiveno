@@ -47,10 +47,10 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
       },
       popup_empty_import_bookmarks: { message: BOOKMARK_LINK },
       popup_empty_import_bookmarks_aria: { message: 'Open Settings for bookmarks' },
-      popup_empty_library_empty_title: { message: 'Empty' },
-      popup_empty_library_empty_body: { message: 'Empty body' },
-      popup_empty_library_empty_body_prefix: { message: 'Your library is empty. ' },
-      popup_empty_library_empty_body_suffix: {
+      popup_empty_vault_empty_title: { message: 'Empty' },
+      popup_empty_vault_empty_body: { message: 'Empty body' },
+      popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
+      popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first.'
       }
     })
@@ -60,7 +60,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({})
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'that thing',
       degradedReason: 'ai_off'
     })
@@ -72,7 +72,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({})
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'that thing',
       degradedReason: 'not_signed_in'
     })
@@ -84,7 +84,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({ unsynced: 3 })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'new bookmark'
     })
     expect(copy.text).toBe(`${BASE_MISS} Also: 3 new bookmarks. Please ${BOOKMARK_LINK}${SUFFIX}`)
@@ -95,7 +95,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({ unsynced: 2 })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'x',
       degradedReason: 'ai_off'
     })
@@ -109,7 +109,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({ unsynced: 0 })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'x'
     })
     expect(copy.text).toBe(BASE_MISS)
@@ -120,7 +120,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({ unsynced: null })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'x'
     })
     expect(copy.text).toBe(BASE_MISS)
@@ -130,7 +130,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({ bookmarkCount: 0, fuel: 'ingest_off' })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'empty',
+      vault: 'empty',
       clue: 'x',
       degradedReason: 'ai_off'
     })
@@ -142,7 +142,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const copy = resolveMissAssistantCopy({
       emptyKind: 'missing_topic',
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'x',
       degradedReason: 'ai_off'
     })
@@ -157,7 +157,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'youtube'
     })
     expect(copy.text).toContain(NOT_IMPORTED_PREFIX)

@@ -14,7 +14,7 @@
 
 | 层                | 语言                   | 用途                                                                                                                          | 示例                                       |
 | ----------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| **产品面 UI**     | en + 简体中文（zh_CN） | 扩展 / 官网壳与已接线页（含 Pricing·Account·FAQ Contact·法律页译本）；默认跟浏览器，可切换；八项轴见 `Yiveno-国际化-CN-NA.md` | clue · Recall · library · **找** / 找东西  |
+| **产品面 UI**     | en + 简体中文（zh_CN） | 扩展 / 官网壳与已接线页（含 Pricing·Account·FAQ Contact·法律页译本）；默认跟浏览器，可切换；八项轴见 `Yiveno-国际化-CN-NA.md` | clue · Recall · vault · **找** / 找东西    |
 | **产品面 Recall** | 美式英语线索为主       | must / parser / 验收语料仍以英语为主                                                                                          | yesterday · poem · contentTerms            |
 | **工程面**        | 英文标识符 + 中文注释  | 代码、Zod、消息 type、日志 scope                                                                                              | `clue` · `MemoryItem` · `RECALL_WITH_CLUE` |
 | **开发者讨论**    | 中文 OK                | 对话、commit、工程文档备注                                                                                                    | 线索 · **找** / Recall · 邻域 · 附注       |
@@ -120,12 +120,12 @@ Recall（找）   →  clue 输入  →  理解  →  Filter/Hybrid  →  邻域
 
 ### 4.1 库与条目
 
-| 概念            | 英文            | 中文            | 定义                                                             |
-| --------------- | --------------- | --------------- | ---------------------------------------------------------------- |
-| **个人痕迹**    | personal trace  | 个人痕迹        | 用户附着在原文上的私有内容；Yiveno 核心资产                      |
-| **记忆库 / 库** | library         | 记忆库 / 库     | 用户全部可找条目的集合                                           |
-| **记忆条目**    | `MemoryItem`    | 记忆条目 / 条目 | IndexedDB 中一条可找对象；有稳定 `id`（对内身份，非对外 slogan） |
-| **事实源**      | source of truth | 事实源          | 本地 IndexedDB `MemoryItem`；模型输出不是事实源                  |
+| 概念         | 英文            | 中文            | 定义                                                             |
+| ------------ | --------------- | --------------- | ---------------------------------------------------------------- |
+| **个人痕迹** | personal trace  | 个人痕迹        | 用户附着在原文上的私有内容；Yiveno 核心资产                      |
+| **金库**     | vault           | 金库            | 用户全部可找条目的集合                                           |
+| **记忆条目** | `MemoryItem`    | 记忆条目 / 条目 | IndexedDB 中一条可找对象；有稳定 `id`（对内身份，非对外 slogan） |
+| **事实源**   | source of truth | 事实源          | 本地 IndexedDB `MemoryItem`；模型输出不是事实源                  |
 
 ### 4.2 条目类型（MVP 可写）
 
@@ -180,12 +180,12 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 | `need_a_clue` | Need a clue / Add one more clue | 需补线索 / 弱命中 | 有弱候选但把握不够；请 refine clue 或否定 |
 | `no_match`    | No match                        | 无命中            | 库里无对上痕迹；**诚实终局**              |
 
-| 子类               | 英文                | 含义                                       |
-| ------------------ | ------------------- | ------------------------------------------ |
-| `constrained_none` | constrained empty   | 强约束下库内确无痕迹                       |
-| `unconstrained`    | unconstrained empty | 约束不足或无法判定                         |
-| `missing_topic`    | missing topic       | 无主题锚（H-topic）→ 未进检索              |
-| `library_empty`    | library empty       | 库存计数确认为 0 → 未进理解/检索；空库引导 |
+| 子类               | 英文                | 含义                                         |
+| ------------------ | ------------------- | -------------------------------------------- |
+| `constrained_none` | constrained empty   | 强约束下库内确无痕迹                         |
+| `unconstrained`    | unconstrained empty | 约束不足或无法判定                           |
+| `missing_topic`    | missing topic       | 无主题锚（H-topic）→ 未进检索                |
+| `vault_empty`      | vault empty         | 金库计数确认为 0 → 未进理解/检索；空金库引导 |
 
 ### 5.3 结果结构
 
@@ -218,10 +218,10 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 
 ### 5.5 Detail export（详情导出）
 
-| 概念              | 英文                        | 中文     | 定义                                                                                                                                               |
-| ----------------- | --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Detail export** | detail export               | 详情导出 | Library / Recall 多选 MemoryItem → **复制**或**下载**带来源的 Markdown/JSON；至少 1 条；**不预设**下游用途；**禁止**整库 dump（§5.10.4 · ADR-008） |
-| ~~Evidence pack~~ | evidence pack（deprecated） | 旧称     | 仅协议/MCP 历史文档；产品面改用 **Detail export**                                                                                                  |
+| 概念              | 英文                        | 中文     | 定义                                                                                                                                             |
+| ----------------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Detail export** | detail export               | 详情导出 | Vault / Recall 多选 MemoryItem → **复制**或**下载**带来源的 Markdown/JSON；至少 1 条；**不预设**下游用途；**禁止**整库 dump（§5.10.4 · ADR-008） |
+| ~~Evidence pack~~ | evidence pack（deprecated） | 旧称     | 仅协议/MCP 历史文档；产品面改用 **Detail export**                                                                                                |
 
 **与 ECS「证据」区分：** Detail export 是**功能名**；**证据**（evidence）仍是 Explain 层可验证单元（§5.3）。
 
@@ -298,7 +298,7 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 | query（产品名词）                              | clue                                                           | 描述用户输入                       |
 | prompt（产品名词）                             | clue / understanding                                           | 非 LLM 实现讨论                    |
 | 笔记（指附注时）                               | note / 附注 / `clues.note`                                     | 避免与 `note` 类型混淆             |
-| 知识库                                         | library / your saves                                           | 对外心智                           |
+| 知识库                                         | vault / your saves                                             | 对外心智                           |
 | 助理 / 聊天                                    | Recall / find what you saved                                   | 品类定位                           |
 | 唯一答案 / 押中                                | neighborhood / suggestion                                      | 体验承诺                           |
 | 输入（作领域名）                               | clue                                                           | 领域讨论                           |
@@ -344,7 +344,7 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 | `clueSubmittedAt`                              | 遥测任务 t0 时间戳（`beginClue`）                                               |
 | `beginClue`                                    | Side Panel 提交 clue 时开启 TTE 任务                                            |
 | `recall-shell-empty-copy`                      | Recall 壳空态 / no_match 文案纯函数模块                                         |
-| `RecallShellLibraryState`                      | Recall 壳侧记忆库空/就绪状态                                                    |
+| `RecallShellVaultState`                        | Recall 壳侧金库空/就绪状态                                                      |
 | `shouldShowFirstSaveGuidance`                  | Side Panel 首存引导空态门禁（仅无可召库存：无书签且无摘录；与 GS 完成标记无关） |
 | `popup_clue_*` / `popup_*`（i18n）             | **遗留 i18n key 前缀**（语义为 clue / 空态）                                    |
 | `URLSearchParams` / `location.search`          | URL 查询参数（与 Recall clue 无关）                                             |

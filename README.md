@@ -152,7 +152,7 @@ yiveno/                             # Monorepo 根目录
 │   │   ├── application/           # 应用服务（Recall / Capture 等）
 │   │   ├── core/                  # 领域模型与消息契约
 │   │   ├── infrastructure/        # IndexedDB、browser、messaging client
-│   │   ├── pages/                 # sidepanel / settings / library / detail / getting-started
+│   │   ├── pages/                 # sidepanel / settings / vault / detail / getting-started
 │   │   ├── content/               # content scripts（划词浮层等）
 │   │   ├── offscreen/             # Offscreen 占位（manifest 未注册 permission）
 │   │   └── styles/

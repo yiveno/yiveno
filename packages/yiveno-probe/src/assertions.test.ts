@@ -81,12 +81,12 @@ function baseInput(overrides: Partial<ProbeSeedAssertionInput> = {}): ProbeSeedA
   const seedContext = baseSeedContext()
   const entryCounts = alignedEntryCounts(seedContext)
   const entries = makeEntriesFromCounts(entryCounts)
-  const libraryIds = new Set(Object.values(entries))
+  const vaultIds = new Set(Object.values(entries))
   return {
     seedContext,
     entryCounts,
     entries,
-    libraryIds,
+    vaultIds,
     curatedCaseResults: passCases(['c1', 'c2', 'c3', 'c4', 'c5', 'c6']),
     negativeCaseResults: passCases(['n1', 'n2', 'n3', 'n4']),
     ...overrides
@@ -132,7 +132,7 @@ describe('evaluateProbeSeedAssertions', () => {
     const input = baseInput()
     const firstKey = Object.keys(input.entries)[0]!
     input.entries = { ...input.entries, [firstKey]: 'dangling-id-missing' }
-    // libraryIds 不含悬空 id
+    // vaultIds 不含悬空 id
     const result = evaluateProbeSeedAssertions(input)
     expect(result.pass).toBe(false)
     const mapping = result.items.find(item => item.id === 'mapping-integrity')!

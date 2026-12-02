@@ -10,10 +10,37 @@ import {
 } from '@/core/settings/settings-sections'
 import { focusOrOpenTab } from '@/infrastructure/browser/focus-or-open-tab'
 
-const LIBRARY_TAB_SESSION_KEY = 'yiveno.libraryTabId'
+export const VAULT_TAB_SESSION_KEY = 'yiveno.vaultTabId'
+/**
+ * Vault 改名前的 session key（读旧写新删旧）。
+ * 字面值保留供迁移与 grep 例外对账；勿作新写入目标。
+ */
+export const LEGACY_VAULT_TAB_SESSION_PRE_VAULT_KEY = 'yiveno.libraryTabId'
 const SETTINGS_TAB_SESSION_KEY = 'yiveno.settingsTabId'
 const GETTING_STARTED_TAB_SESSION_KEY = 'yiveno.gettingStartedTabId'
 const REVIEW_TAB_SESSION_KEY = 'yiveno.reviewTabId'
+
+/** 若仅有旧 tabId key：拷到新 key 并删除旧 key。 */
+export async function migrateVaultTabSessionKey(): Promise<void> {
+  const result = await chrome.storage.session.get([
+    VAULT_TAB_SESSION_KEY,
+    LEGACY_VAULT_TAB_SESSION_PRE_VAULT_KEY
+  ])
+  const current = result[VAULT_TAB_SESSION_KEY]
+  const legacy = result[LEGACY_VAULT_TAB_SESSION_PRE_VAULT_KEY]
+  if (typeof current === 'number' && Number.isInteger(current)) {
+    if (legacy !== undefined) {
+      await chrome.storage.session.remove(LEGACY_VAULT_TAB_SESSION_PRE_VAULT_KEY)
+    }
+    return
+  }
+  if (typeof legacy === 'number' && Number.isInteger(legacy)) {
+    await chrome.storage.session.set({ [VAULT_TAB_SESSION_KEY]: legacy })
+    await chrome.storage.session.remove(LEGACY_VAULT_TAB_SESSION_PRE_VAULT_KEY)
+  } else if (legacy !== undefined) {
+    await chrome.storage.session.remove(LEGACY_VAULT_TAB_SESSION_PRE_VAULT_KEY)
+  }
+}
 
 /** chrome.tabs.query url 过滤：匹配扩展页及其 query/hash 变体，避免全量 tabs.query({})。 */
 export function buildExtensionPageTabQueryPattern(path: string): string {
@@ -31,7 +58,7 @@ async function focusOrCreateExtensionPage(path: string, sessionKey: string): Pro
 }
 
 /**
- * 打开或聚焦扩展包内任意 HTML 页（记忆库 / 设置 / DEV probe-console 等）。
+ * 打开或聚焦扩展包内任意 HTML 页（金库 / 设置 / DEV probe-console 等）。
  * sessionKey 用于记住 tabId，避免重复堆 Tab。
  */
 export async function focusOrOpenExtensionHtmlPage(
@@ -41,14 +68,15 @@ export async function focusOrOpenExtensionHtmlPage(
   return focusOrCreateExtensionPage(path, sessionKey)
 }
 
-/** 快捷键 / 顶栏：打开或切到记忆库页。 */
-export async function focusOrOpenLibraryTab(): Promise<boolean> {
-  return focusOrCreateExtensionPage('library.html', LIBRARY_TAB_SESSION_KEY)
+/** 快捷键 / 顶栏：打开或切到金库页。 */
+export async function focusOrOpenVaultTab(): Promise<boolean> {
+  await migrateVaultTabSessionKey()
+  return focusOrCreateExtensionPage('vault.html', VAULT_TAB_SESSION_KEY)
 }
 
 /**
  * 快捷键 / 顶栏 / 空库「导入」：打开或切到设置页。
- * 与记忆库同路径：session → URL 扫描 → 新建；避免 openOptionsPage 重复开 Tab。
+ * 与金库同路径：session → URL 扫描 → 新建；避免 openOptionsPage 重复开 Tab。
  * @param options.hash 不含 `#`；有则改址并对齐深链（滚到书签开关等）
  * @param options.section Settings 分区 id（`?section=`）；与 hash 互斥时优先 section
  */
@@ -131,7 +159,7 @@ export async function hasOpenGettingStartedTab(): Promise<boolean> {
   }
 }
 
-/** Library / Side Panel：打开或切到 Dreaming 每日回顾页。 */
+/** Vault / Side Panel：打开或切到 Dreaming 每日回顾页。 */
 export async function focusOrOpenReviewTab(): Promise<boolean> {
   return focusOrCreateExtensionPage('review.html', REVIEW_TAB_SESSION_KEY)
 }

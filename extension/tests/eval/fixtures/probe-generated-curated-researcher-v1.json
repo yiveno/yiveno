@@ -89,10 +89,10 @@
       "daysAgo": 30
     },
     {
-      "key": "jstor-library",
+      "key": "jstor-vault",
       "kind": "bookmark",
       "persona": "researcher",
-      "title": "Public Libraries and Civic Life",
+      "title": "Public Archives and Civic Life",
       "url": "https://www.jstor.org/stable/10.1086/000000",
       "daysAgo": 90
     },
@@ -199,13 +199,13 @@
       "selectedText": "Retrieving then reading remains competitive when the reader is strong and the corpus is noisy."
     },
     {
-      "key": "excerpt-libraries",
+      "key": "excerpt-archives",
       "kind": "excerpt",
       "persona": "researcher",
-      "title": "Public Libraries and Civic Life",
+      "title": "Public Archives and Civic Life",
       "url": "https://www.jstor.org/stable/10.1086/000000",
       "daysAgo": 88,
-      "selectedText": "The library desk remains one of the last places where a stranger can ask a hard question for free.",
+      "selectedText": "The vault desk remains one of the last places where a stranger can ask a hard question for free.",
       "note": "civic infrastructure angle"
     },
     {
@@ -383,19 +383,19 @@
       "kind": "bookmark"
     },
     {
-      "caseId": "jstor-library#0",
-      "clue": "jstor article on public libraries",
+      "caseId": "jstor-vault#0",
+      "clue": "jstor article on public archives",
       "clueType": "verbatim",
-      "expectedKey": "jstor-library",
+      "expectedKey": "jstor-vault",
       "persona": "researcher",
       "source": "curated",
       "kind": "bookmark"
     },
     {
-      "caseId": "jstor-library#1",
-      "clue": "academic paper about libraries and civic life",
+      "caseId": "jstor-vault#1",
+      "clue": "academic paper about archives and civic life",
       "clueType": "verbatim",
-      "expectedKey": "jstor-library",
+      "expectedKey": "jstor-vault",
       "persona": "researcher",
       "source": "curated",
       "kind": "bookmark"
@@ -599,19 +599,19 @@
       "kind": "excerpt"
     },
     {
-      "caseId": "excerpt-libraries#0",
-      "clue": "jstor excerpt about library desk and hard questions",
+      "caseId": "excerpt-archives#0",
+      "clue": "jstor excerpt about vault desk and hard questions",
       "clueType": "paraphrase",
-      "expectedKey": "excerpt-libraries",
+      "expectedKey": "excerpt-archives",
       "persona": "researcher",
       "source": "curated",
       "kind": "excerpt"
     },
     {
-      "caseId": "excerpt-libraries#1",
-      "clue": "clip about civic infrastructure and libraries",
+      "caseId": "excerpt-archives#1",
+      "clue": "clip about civic infrastructure and archives",
       "clueType": "note",
-      "expectedKey": "excerpt-libraries",
+      "expectedKey": "excerpt-archives",
       "persona": "researcher",
       "source": "curated",
       "kind": "excerpt"

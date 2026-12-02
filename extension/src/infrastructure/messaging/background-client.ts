@@ -53,10 +53,10 @@ import type {
   GenerateGettingStartedClueSamplesMessage,
   GenerateGettingStartedClueSamplesResponse,
   GetBehaviorHistoryImportStatusMessage,
-  GetBookmarkLibraryTreeResponse,
+  GetBookmarkVaultTreeResponse,
   GetChromeBookmarkImportStatusMessage,
   GetColdStartStatusMessage,
-  GetBookmarkLibraryTreeMessage,
+  GetBookmarkVaultTreeMessage,
   GetBookmarkSyncStalenessMessage,
   GetThirdPartyCorpusSummaryMessage,
   ImportBehaviorHistoryMessage,
@@ -474,16 +474,16 @@ export async function generateGettingStartedClueSamplesMessage(options?: {
   return sendBackgroundMessage<GenerateGettingStartedClueSamplesResponse>(message)
 }
 
-/** 读取记忆库书签目录树（Chrome 结构 + Memory 对齐）。 */
-export async function fetchBookmarkLibraryTree(options?: {
+/** 读取金库书签目录树（Chrome 结构 + Memory 对齐）。 */
+export async function fetchBookmarkVaultTree(options?: {
   clientHash?: string | undefined
-}): Promise<GetBookmarkLibraryTreeResponse> {
-  const message: GetBookmarkLibraryTreeMessage = {
+}): Promise<GetBookmarkVaultTreeResponse> {
+  const message: GetBookmarkVaultTreeMessage = {
     scope: 'background',
-    type: 'GET_BOOKMARK_LIBRARY_TREE',
+    type: 'GET_BOOKMARK_VAULT_TREE',
     ...(options?.clientHash ? { payload: { clientHash: options.clientHash } } : {})
   }
-  return sendBackgroundMessage<GetBookmarkLibraryTreeResponse>(message)
+  return sendBackgroundMessage<GetBookmarkVaultTreeResponse>(message)
 }
 
 /** 读取扩展命令与当前快捷键。 */

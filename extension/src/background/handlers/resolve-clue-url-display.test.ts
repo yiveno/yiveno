@@ -21,13 +21,13 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import {
-  clearClueUrlDisplayLibraryCacheForTests,
+  clearClueUrlDisplayVaultCacheForTests,
   handleResolveClueUrlDisplay
 } from '@/background/handlers/resolve-clue-url-display'
 
 describe('handleResolveClueUrlDisplay', () => {
   beforeEach(() => {
-    clearClueUrlDisplayLibraryCacheForTests()
+    clearClueUrlDisplayVaultCacheForTests()
     vi.clearAllMocks()
     vi.stubGlobal('chrome', {
       tabs: {
@@ -59,7 +59,7 @@ describe('handleResolveClueUrlDisplay', () => {
     if (!result.ok) {
       return
     }
-    expect(result.entries[0]?.source).toBe('library')
+    expect(result.entries[0]?.source).toBe('vault')
     expect(result.entries[0]?.title).toContain('Hydration')
   })
 

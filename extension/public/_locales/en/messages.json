@@ -53,8 +53,8 @@
   "command_open_recall": {
     "message": "Open Yiveno Find (side panel)"
   },
-  "command_open_library": {
-    "message": "Open Yiveno Library"
+  "command_open_vault": {
+    "message": "Open Yiveno Vault"
   },
   "command_open_settings": {
     "message": "Open Yiveno Settings"
@@ -74,7 +74,7 @@
   "nav_new_find": {
     "message": "New find"
   },
-  "nav_library": {
+  "nav_vault": {
     "message": "Memory"
   },
   "nav_settings": {
@@ -86,8 +86,8 @@
   "nav_sign_in": {
     "message": "Sign in"
   },
-  "error_open_library": {
-    "message": "Could not open the library"
+  "error_open_vault": {
+    "message": "Could not open the vault"
   },
   "error_open_settings": {
     "message": "Could not open Settings"
@@ -101,8 +101,8 @@
   "page_title_settings": {
     "message": "Yiveno Settings"
   },
-  "page_title_library": {
-    "message": "Yiveno Library"
+  "page_title_vault": {
+    "message": "Yiveno Vault"
   },
   "page_title_detail": {
     "message": "Yiveno Excerpt"
@@ -198,19 +198,19 @@
     "message": "First-time setup progress"
   },
   "cold_start_stage_idle_title": {
-    "message": "Getting your library ready"
+    "message": "Getting your vault ready"
   },
   "cold_start_stage_idle_body": {
     "message": "Starting local setup."
   },
   "cold_start_stage_import_title": {
-    "message": "Preparing your library"
+    "message": "Preparing your vault"
   },
   "cold_start_stage_import_body": {
-    "message": "Making sure bookmarks you already authorized are ready in your local library."
+    "message": "Making sure bookmarks you already authorized are ready in your local vault."
   },
   "cold_start_stage_rules_title": {
-    "message": "Making your library easier to find"
+    "message": "Making your vault easier to find"
   },
   "cold_start_stage_rules_body": {
     "message": "Preparing tags and keywords on this device so exact words and sites turn up quickly."
@@ -219,13 +219,13 @@
     "message": "Helping with fuzzier clues"
   },
   "cold_start_stage_ai_body": {
-    "message": "Optional AI polish so vaguer clues work better—no sign-in required for this step. Sign in later for richer matching. Large libraries may finish in the background."
+    "message": "Optional AI polish so vaguer clues work better—no sign-in required for this step. Sign in later for richer matching. Large vaults may finish in the background."
   },
   "cold_start_stage_done_title": {
     "message": "Ready to find"
   },
   "cold_start_stage_done_body": {
-    "message": "Your library is ready. Sign in later if you want richer fuzzy matching."
+    "message": "Your vault is ready. Sign in later if you want richer fuzzy matching."
   },
   "cold_start_detail_import": {
     "message": "Ready $imported$ of $total$ bookmarks",
@@ -283,16 +283,16 @@
     "message": "Bookmarks"
   },
   "cold_start_step_rules": {
-    "message": "Library preparation"
+    "message": "Vault preparation"
   },
   "cold_start_step_ai": {
     "message": "Fuzzy-find polish (best effort)"
   },
   "cold_start_post_release_banner": {
-    "message": "You can find things now—but it’s not at its best yet. We’re still enriching your library in the background. Give it a few minutes."
+    "message": "You can find things now—but it’s not at its best yet. We’re still enriching your vault in the background. Give it a few minutes."
   },
   "cold_start_post_release_banner_progress": {
-    "message": "You can find things now—but it’s not at its best yet. Enriching your library… $DONE$ of $TOTAL$.",
+    "message": "You can find things now—but it’s not at its best yet. Enriching your vault… $DONE$ of $TOTAL$.",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -305,7 +305,7 @@
     }
   },
   "cold_start_post_release_banner_paused": {
-    "message": "You can find things now. Library enrichment paused at $DONE$ of $TOTAL$ (daily AI limit). It’ll resume later.",
+    "message": "You can find things now. Vault enrichment paused at $DONE$ of $TOTAL$ (daily AI limit). It’ll resume later.",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -318,7 +318,7 @@
     }
   },
   "cold_start_post_release_progress_aria": {
-    "message": "Library enrichment progress"
+    "message": "Vault enrichment progress"
   },
   "cold_start_post_release_dismiss": {
     "message": "Dismiss"
@@ -363,7 +363,7 @@
     "message": "The website is signed in with a different account"
   },
   "sidepanel_sign_out_remap_flush_ok": {
-    "message": "You were signed out here. Excerpts were synced to the cloud, and your library stayed on this device."
+    "message": "You were signed out here. Excerpts were synced to the cloud, and your vault stayed on this device."
   },
   "sidepanel_sign_out_remap_flush_failed": {
     "message": "You were signed out here. Sync failed — excerpts stayed only on this device (not in the cloud). Export a backup if you need one."
@@ -375,7 +375,7 @@
     "message": "Couldn’t export. Try again."
   },
   "sidepanel_sign_out_remap_dismiss_aria": {
-    "message": "Dismiss library kept notice"
+    "message": "Dismiss vault kept notice"
   },
   "sidepanel_offline_banner": {
     "message": "You're offline — finding in what you saved on this device."
@@ -401,11 +401,11 @@
   "popup_welcome_body": {
     "message": "Just say whatever comes to mind."
   },
-  "popup_library_unknown_title": {
-    "message": "Checking your library…"
+  "popup_vault_unknown_title": {
+    "message": "Checking your vault…"
   },
-  "popup_library_unknown_body": {
-    "message": "Hang on—looking at what’s in your library."
+  "popup_vault_unknown_body": {
+    "message": "Hang on—looking at what’s in your vault."
   },
   "sidepanel_banner_more_hints": {
     "message": "More tips ($1)",
@@ -420,7 +420,7 @@
     "message": "Skip for now — start finding"
   },
   "cold_start_gate_skip_toast": {
-    "message": "Library is still preparing in the background. Finding is available."
+    "message": "Vault is still preparing in the background. Finding is available."
   },
   "cold_start_gate_read_failed": {
     "message": "Couldn’t read startup status."
@@ -634,13 +634,13 @@
     "message": "Excerpts"
   },
   "sidepanel_recall_source_excerpts_hint": {
-    "message": "Only passages you saved. Bookmarks stay out. If nothing is close enough, you'll see that — it won't open the rest of your library."
+    "message": "Only passages you saved. Bookmarks stay out. If nothing is close enough, you'll see that — it won't open the rest of your vault."
   },
   "sidepanel_recall_source_bookmarks": {
     "message": "Bookmarks"
   },
   "sidepanel_recall_source_bookmarks_hint": {
-    "message": "Only bookmarks. Saved passages stay out. If nothing is close enough, you'll see that — it won't open the rest of your library."
+    "message": "Only bookmarks. Saved passages stay out. If nothing is close enough, you'll see that — it won't open the rest of your vault."
   },
   "popup_submit": {
     "message": "Start finding"
@@ -721,7 +721,7 @@
     "message": "Couldn't get a deeper reading — used a simpler on-device pass."
   },
   "popup_recall_progress_narrowing": {
-    "message": "Narrowing down your library…"
+    "message": "Narrowing down your vault…"
   },
   "popup_recall_progress_checking": {
     "message": "Checking the closest matches…"
@@ -844,7 +844,7 @@
     "message": "Dismiss"
   },
   "popup_reply_confident": {
-    "message": "Here’s what fits best in your library:"
+    "message": "Here’s what fits best in your vault:"
   },
   "popup_reply_ranked_all": {
     "message": "$total$ related items:",
@@ -971,10 +971,10 @@
     "message": "Okay, let's try a different angle. Add the site, a quote, or something you wrote."
   },
   "popup_followup_miss_constrained_empty": {
-    "message": "Nothing in your library matches that time and type. If the day might be wrong, try another time."
+    "message": "Nothing in your vault matches that time and type. If the day might be wrong, try another time."
   },
   "popup_followup_miss_constrained_empty_with_guess": {
-    "message": "Nothing in your library matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer."
+    "message": "Nothing in your vault matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer."
   },
   "popup_related_guess_label": {
     "message": "Guess (not the answer)"
@@ -1244,7 +1244,7 @@
     "message": "Clear"
   },
   "settings_data_clear_local_confirm": {
-    "message": "This permanently clears Yiveno’s local library and will not change browser bookmarks. Bookmark import will turn off; if sync is on it will turn off too. On-device recall ranking signals are cleared as well. Export first if you need a backup. Continue?"
+    "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Bookmark import will turn off; if sync is on it will turn off too. On-device recall ranking signals are cleared as well. Export first if you need a backup. Continue?"
   },
   "settings_data_clear_local_done": {
     "message": "Cleared $COUNT$ local items (browser bookmarks unchanged)",
@@ -1375,7 +1375,7 @@
     "message": "Clear signals"
   },
   "settings_data_clear_recall_adaptation_confirm": {
-    "message": "This clears on-device Outcome ranking pairs and local timing diagnostics only. Your library, bookmarks, and sync settings stay. Continue?"
+    "message": "This clears on-device Outcome ranking pairs and local timing diagnostics only. Your vault, bookmarks, and sync settings stay. Continue?"
   },
   "settings_data_clear_recall_adaptation_done": {
     "message": "On-device recall adaptation signals cleared"
@@ -1396,7 +1396,7 @@
     "message": "Read-only MCP (beta)"
   },
   "settings_mcp_toggle_hint": {
-    "message": "External AI assistants can only read and look up items in your library. They cannot change or delete anything."
+    "message": "External AI assistants can only read and look up items in your vault. They cannot change or delete anything."
   },
   "settings_mcp_remote_sync_failed": {
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
@@ -1529,7 +1529,7 @@
   "settings_content_extract_ai_required_hint": {
     "message": "Turn on AI features first."
   },
-  "library_extracted_badge": {
+  "vault_extracted_badge": {
     "message": "Summarized"
   },
   "settings_link_sweep_toggle": {
@@ -1548,7 +1548,7 @@
     "message": "When you save: occasional background suggestions; we validate them before writing, and never overwrite your note."
   },
   "settings_ai_bullet_boundary": {
-    "message": "We don’t send your entire library to a model by default; models can’t directly change your library."
+    "message": "We don’t send your entire vault to a model by default; models can’t directly change your vault."
   },
   "settings_loading": {
     "message": "Loading settings…"
@@ -1718,7 +1718,7 @@
     "message": "Sign out"
   },
   "settings_sign_out_dialog_copy": {
-    "message": "Signing out keeps this account’s library on this device (moved to your local profile). Sign in again and you’ll be asked whether to bring those saves into the account. A full wipe is optional and needs a second confirmation."
+    "message": "Signing out keeps this account’s vault on this device (moved to your local profile). Sign in again and you’ll be asked whether to bring those saves into the account. A full wipe is optional and needs a second confirmation."
   },
   "settings_sign_out_dialog_counts": {
     "message": "This account on device: $ACCOUNT$. Other local saves: $LOCAL$. Cloud: $REMOTE$.",
@@ -1741,16 +1741,16 @@
     "message": "Recommended — keeps excerpts and bookmarks on this device under your local profile. Next sign-in can import them into the account."
   },
   "settings_sign_out_delete_excerpts_opt_in": {
-    "message": "Also delete this account’s excerpts on this device (bookmarks still stay; not the same as wiping the whole library)"
+    "message": "Also delete this account’s excerpts on this device (bookmarks still stay; not the same as wiping the whole vault)"
   },
   "settings_sign_out_flush_then_keep": {
     "message": "Sync excerpts, then sign out"
   },
   "settings_sign_out_flush_then_keep_hint": {
-    "message": "Upload excerpts to the cloud first, then keep the full library on this device under your local profile"
+    "message": "Upload excerpts to the cloud first, then keep the full vault on this device under your local profile"
   },
   "settings_sign_out_flush_failed_keep_anyway": {
-    "message": "Sync failed — excerpts stay only on this device and were not uploaded. Export a backup first if you need one, or sign out anyway (library stays locally)."
+    "message": "Sync failed — excerpts stay only on this device and were not uploaded. Export a backup first if you need one, or sign out anyway (vault stays locally)."
   },
   "settings_sign_out_flush_failed_export": {
     "message": "Export backup first"
@@ -1759,7 +1759,7 @@
     "message": "Sign out anyway"
   },
   "settings_sign_out_clear_local": {
-    "message": "Sign out and wipe this account’s library on device"
+    "message": "Sign out and wipe this account’s vault on device"
   },
   "settings_sign_out_clear_local_hint": {
     "message": "Also removes bookmarks tied to this account on this device (not remapped). Cannot recover if never synced."
@@ -1852,7 +1852,7 @@
     "message": "Back to choices"
   },
   "settings_error_login_migration": {
-    "message": "Couldn’t finish that library choice"
+    "message": "Couldn’t finish that vault choice"
   },
   "settings_error_login_migration_status": {
     "message": "Couldn’t check for local saves to import"
@@ -1941,7 +1941,7 @@
     "message": "Could not replace cloud with this device"
   },
   "settings_error_sync_replace_local_empty": {
-    "message": "This device has no memories; cannot overwrite the cloud with an empty library"
+    "message": "This device has no memories; cannot overwrite the cloud with an empty vault"
   },
   "settings_error_sync_replace_remote": {
     "message": "Could not replace this device with the cloud"
@@ -2002,61 +2002,61 @@
   "settings_error_update": {
     "message": "Could not update settings"
   },
-  "library_title": {
+  "vault_title": {
     "message": "Memory"
   },
-  "library_subtitle": {
+  "vault_subtitle": {
     "message": "Browse what you've saved. When you need it back, just say how you remember it."
   },
-  "library_tabs_aria": {
+  "vault_tabs_aria": {
     "message": "Content type"
   },
-  "library_tab_bookmarks": {
+  "vault_tab_bookmarks": {
     "message": "Bookmarks"
   },
-  "library_tab_excerpts": {
+  "vault_tab_excerpts": {
     "message": "Excerpts"
   },
-  "library_empty_bookmarks_title": {
+  "vault_empty_bookmarks_title": {
     "message": "No bookmarks yet"
   },
-  "library_empty_bookmarks_body": {
+  "vault_empty_bookmarks_body": {
     "message": "Bookmarks you add in this browser show up in this tree; once synced to Yiveno you can find them."
   },
-  "library_empty_excerpts_title": {
+  "vault_empty_excerpts_title": {
     "message": "No text excerpts yet"
   },
-  "library_empty_excerpts_body": {
+  "vault_empty_excerpts_body": {
     "message": "Select text on a page to save, or use “Save to Yiveno”. Those personal saves are what Find works best on."
   },
-  "library_search_placeholder": {
-    "message": "Find in your library…"
+  "vault_search_placeholder": {
+    "message": "Find in your vault…"
   },
-  "library_search_aria": {
-    "message": "Find in library"
+  "vault_search_aria": {
+    "message": "Find in vault"
   },
-  "library_sort_label": {
+  "vault_sort_label": {
     "message": "Sort"
   },
-  "library_sort_newest": {
+  "vault_sort_newest": {
     "message": "Newest first"
   },
-  "library_sort_oldest": {
+  "vault_sort_oldest": {
     "message": "Oldest first"
   },
-  "library_search_no_results_title": {
+  "vault_search_no_results_title": {
     "message": "No matches"
   },
-  "library_search_no_results_body": {
-    "message": "Try different keywords. Your library itself isn't empty."
+  "vault_search_no_results_body": {
+    "message": "Try different keywords. Your vault itself isn't empty."
   },
-  "library_loading": {
+  "vault_loading": {
     "message": "Loading…"
   },
-  "library_load_more": {
+  "vault_load_more": {
     "message": "Load more"
   },
-  "library_list_visible_cap_note": {
+  "vault_list_visible_cap_note": {
     "message": "Showing the first $1 of $2.",
     "placeholders": {
       "visible": {
@@ -2069,37 +2069,37 @@
       }
     }
   },
-  "library_retry": {
+  "vault_retry": {
     "message": "Retry"
   },
-  "library_load_failed": {
-    "message": "Could not load the library"
+  "vault_load_failed": {
+    "message": "Could not load the vault"
   },
-  "library_invalid_response": {
+  "vault_invalid_response": {
     "message": "Something went wrong loading this. Try again."
   },
-  "library_delete_confirm": {
+  "vault_delete_confirm": {
     "message": "Delete this excerpt? You will not be able to find it afterward."
   },
-  "library_delete_failed": {
+  "vault_delete_failed": {
     "message": "Could not delete"
   },
-  "library_delete_excerpt_aria": {
+  "vault_delete_excerpt_aria": {
     "message": "Delete excerpt"
   },
-  "library_delete_bookmark_aria": {
+  "vault_delete_bookmark_aria": {
     "message": "Remove from Yiveno"
   },
-  "library_delete_bookmark_confirm": {
+  "vault_delete_bookmark_confirm": {
     "message": "Remove this bookmark from Yiveno memory? Your Chrome bookmark stays. Yiveno won’t import it again on this device."
   },
-  "library_bookmark_importing_title": {
+  "vault_bookmark_importing_title": {
     "message": "Importing bookmarks…"
   },
-  "library_bookmark_importing_body": {
-    "message": "Yiveno is bringing your Chrome bookmarks into this library. This can take a moment on a large set."
+  "vault_bookmark_importing_body": {
+    "message": "Yiveno is bringing your Chrome bookmarks into this vault. This can take a moment on a large set."
   },
-  "library_bookmark_import_progress_detail": {
+  "vault_bookmark_import_progress_detail": {
     "message": "$imported$ / $total$",
     "placeholders": {
       "imported": {
@@ -2112,37 +2112,37 @@
       }
     }
   },
-  "library_bookmark_import_progress_indeterminate": {
+  "vault_bookmark_import_progress_indeterminate": {
     "message": "Working on it…"
   },
-  "library_bookmark_import_progress_aria": {
+  "vault_bookmark_import_progress_aria": {
     "message": "Bookmark import progress"
   },
-  "library_bookmark_import_failed_title": {
+  "vault_bookmark_import_failed_title": {
     "message": "Bookmark import failed"
   },
-  "library_bookmark_import_retry": {
+  "vault_bookmark_import_retry": {
     "message": "Re-import"
   },
-  "library_bookmark_import_ingest_off": {
+  "vault_bookmark_import_ingest_off": {
     "message": "Chrome bookmark import is off. Turn it on in Settings → Capture, then try re-importing."
   },
-  "library_bookmark_unsynced": {
+  "vault_bookmark_unsynced": {
     "message": "Not in memory"
   },
-  "library_folder_unnamed": {
+  "vault_folder_unnamed": {
     "message": "Unnamed folder"
   },
-  "library_add_note_aria": {
+  "vault_add_note_aria": {
     "message": "Add note"
   },
-  "library_edit_note_aria": {
+  "vault_edit_note_aria": {
     "message": "Edit note"
   },
-  "library_note_dialog_title": {
+  "vault_note_dialog_title": {
     "message": "Note"
   },
-  "library_note_save_failed": {
+  "vault_note_save_failed": {
     "message": "Could not save note"
   },
   "detail_export_selection_status": {
@@ -2241,10 +2241,10 @@
     "message": "Deleted"
   },
   "detail_deleted_body": {
-    "message": "This excerpt was removed from your library and will not appear in Find results."
+    "message": "This excerpt was removed from your vault and will not appear in Find results."
   },
-  "detail_open_library": {
-    "message": "Open library"
+  "detail_open_vault": {
+    "message": "Open vault"
   },
   "detail_error_title": {
     "message": "Could not load"
@@ -2313,7 +2313,7 @@
     "message": "Selection is empty. Select text again, then save."
   },
   "error_bookmark_ingest_disabled": {
-    "message": "“Sync browser bookmarks to your local library” is off. Turn it on in Settings → Capture."
+    "message": "“Sync browser bookmarks to your local vault” is off. Turn it on in Settings → Capture."
   },
   "error_import_status_read_failed": {
     "message": "Could not read bookmark import status"
@@ -2328,7 +2328,7 @@
     "message": "Retry"
   },
   "popup_empty_no_memory_title": {
-    "message": "Nothing in your library yet"
+    "message": "Nothing in your vault yet"
   },
   "popup_empty_no_memory_body_importing": {
     "message": "Your bookmarks are still importing. You can also highlight a line to keep—once it’s saved, find it in your own words."
@@ -2345,23 +2345,23 @@
   "popup_empty_no_memory_body_ingest_on_empty": {
     "message": "Save a highlight, or check bookmark import and sync in Settings."
   },
-  "popup_empty_library_empty_title": {
+  "popup_empty_vault_empty_title": {
     "message": "Nothing saved yet"
   },
-  "popup_empty_library_empty_body_prefix": {
-    "message": "Your library is empty. "
+  "popup_empty_vault_empty_body_prefix": {
+    "message": "Your vault is empty. "
   },
-  "popup_empty_library_empty_body_suffix": {
+  "popup_empty_vault_empty_body_suffix": {
     "message": " or save an excerpt first, then try again in your own words."
   },
-  "popup_empty_library_empty_body": {
-    "message": "Your library is empty. Import bookmarks or save an excerpt first, then try again in your own words."
+  "popup_empty_vault_empty_body": {
+    "message": "Your vault is empty. Import bookmarks or save an excerpt first, then try again in your own words."
   },
-  "popup_empty_library_empty_body_importing": {
+  "popup_empty_vault_empty_body_importing": {
     "message": "Your bookmarks are still importing. Save an excerpt if you want something to find right away."
   },
-  "popup_empty_library_empty_body_ingest_on_empty": {
-    "message": "Your library is still empty. Save a highlight, then come back with any clue in your own words."
+  "popup_empty_vault_empty_body_ingest_on_empty": {
+    "message": "Your vault is still empty. Save a highlight, then come back with any clue in your own words."
   },
   "popup_empty_import_bookmarks": {
     "message": "Import bookmarks"
@@ -2473,7 +2473,7 @@
     "message": "Continue without importing"
   },
   "getting_started_tabs_aria": {
-    "message": "Library sources"
+    "message": "Vault sources"
   },
   "getting_started_tab_bookmarks": {
     "message": "Bookmarks"
@@ -2704,7 +2704,7 @@
     "message": "Related to your clue"
   },
   "explain_reason_constraint_neighborhood": {
-    "message": "Fits this type in your library"
+    "message": "Fits this type in your vault"
   },
   "explain_reason_behavior_preference": {
     "message": "Ranked from your browsing activity"
@@ -2768,7 +2768,7 @@
     "message": ", "
   },
   "framing_p1_object_types": {
-    "message": "Looking for $1 in your library.",
+    "message": "Looking for $1 in your vault.",
     "placeholders": {
       "types": {
         "content": "$1",
@@ -2960,7 +2960,7 @@
     }
   },
   "framing_guess_unconstrained": {
-    "message": "Nothing in your library matched this clue."
+    "message": "Nothing in your vault matched this clue."
   },
   "framing_guess_disclaimer": {
     "message": "The item below is only a guess — not the answer."
@@ -3019,8 +3019,8 @@
   "command_title_open_recall": {
     "message": "Open Find (side panel)"
   },
-  "command_title_open_library": {
-    "message": "Open Library"
+  "command_title_open_vault": {
+    "message": "Open Vault"
   },
   "command_title_open_settings": {
     "message": "Open Settings"
@@ -3035,7 +3035,7 @@
     "message": "Not set"
   },
   "getting_started_consent_detail_what": {
-    "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) and imports them into the library on this device."
+    "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) and imports them into the vault on this device."
   },
   "getting_started_consent_detail_local": {
     "message": "Your bookmarks stay on this device. They are never uploaded or shared with anyone."
@@ -3087,13 +3087,13 @@
     "message": "Importing bookmarks…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "Turn this on to import your existing Chrome bookmarks into the library on this device and keep new ones in sync. Bookmarks stay on this device and are never uploaded."
+    "message": "Turn this on to import your existing Chrome bookmarks into the vault on this device and keep new ones in sync. Bookmarks stay on this device and are never uploaded."
   },
   "settings_chrome_bookmark_sync_off_note": {
-    "message": "Turning sync off keeps your imported bookmarks in the library."
+    "message": "Turning sync off keeps your imported bookmarks in the vault."
   },
   "settings_toggle_chrome_bookmark_sync": {
-    "message": "Sync Chrome bookmarks to the local library"
+    "message": "Sync Chrome bookmarks to the local vault"
   },
   "settings_chrome_bookmark_import_title": {
     "message": "Import existing bookmarks"
@@ -3251,7 +3251,7 @@
     "message": "None of these"
   },
   "settings_dual_thread_learning_confirm_absent": {
-    "message": "Not in library"
+    "message": "Not in vault"
   },
   "settings_dual_thread_learning_confirm_unknown": {
     "message": "Unknown"
@@ -3894,10 +3894,10 @@
     "message": "Cancel"
   },
   "settings_sign_out_clear_confirm_title": {
-    "message": "Sign out and wipe this library?"
+    "message": "Sign out and wipe this vault?"
   },
   "settings_sign_out_clear_confirm_body": {
-    "message": "This wipes this account's library on this device, including bookmarks tied to this account. Anything never synced cannot be recovered. Your cloud data is not changed."
+    "message": "This wipes this account's vault on this device, including bookmarks tied to this account. Anything never synced cannot be recovered. Your cloud data is not changed."
   },
   "settings_dual_thread_delete_contributed_confirm": {
     "message": "This deletes the anonymized summaries you contributed. It can't be undone."

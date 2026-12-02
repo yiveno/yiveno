@@ -18,7 +18,7 @@ export const LlmFollowUpChipProposalSchema = z.object({
 
 /**
  * LLM 追问完整提议。
- * - reply：助手下一句（同用户语言；谈记忆库，不谈现实生活）
+ * - reply：助手下一句（同用户语言；谈金库，不谈现实生活）
  * - chips：0–5 枚；可为空（仅文案）
  */
 export const LlmFollowUpProposalSchema = z.object({

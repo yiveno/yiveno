@@ -24,7 +24,7 @@ defineOptions({ name: 'GettingStartedPage' })
 
 const activeTab = ref<GettingStartedTabId>(DEFAULT_GETTING_STARTED_TAB)
 /** 已授权书签灌库或已有摘录 → 强出口文案；否则弱出口 */
-const hasLibrarySeed = ref(false)
+const hasVaultSeed = ref(false)
 const continueBusy = ref(false)
 /** Continue 开壳失败时的可见提示（footer 与 skip-continue 共用） */
 const continueError = ref('')
@@ -39,7 +39,7 @@ const tabItems = computed<AppSectionTabItem[]>(() => [
 ])
 
 const continueLabel = computed(() =>
-  hasLibrarySeed.value ? t('getting_started_continue') : t('getting_started_continue_without')
+  hasVaultSeed.value ? t('getting_started_continue') : t('getting_started_continue_without')
 )
 
 function onTabUpdate(id: string): void {
@@ -55,7 +55,7 @@ async function refreshContinueState(): Promise<void> {
       readExcerptCaptureCount()
     ])
     const bookmarksOn = settingsRes.ok ? settingsRes.settings.chromeBookmarkIngestEnabled : false
-    hasLibrarySeed.value = bookmarksOn || excerptCount > 0
+    hasVaultSeed.value = bookmarksOn || excerptCount > 0
   } catch (error) {
     logger.warn('Onboarding', 'GS Continue 状态探测失败（保持上一帧）', { error })
   }
@@ -75,7 +75,7 @@ async function handleContinue(): Promise<void> {
       markDone: () => markInstallOnboardingDone()
     })
     logger.info('Onboarding', 'GS Continue 已开 Side Panel', {
-      hasLibrarySeed: hasLibrarySeed.value
+      hasVaultSeed: hasVaultSeed.value
     })
     window.close()
   } catch (error) {
@@ -145,7 +145,7 @@ onUnmounted(() => {
       >
         <GettingStartedBookmarksPanel
           v-if="activeTab === 'bookmarks'"
-          :skip-continue-label="hasLibrarySeed ? '' : t('getting_started_continue_without')"
+          :skip-continue-label="hasVaultSeed ? '' : t('getting_started_continue_without')"
           :skip-continue-busy="continueBusy"
           @skip-continue="handleSkipContinue"
           @show-excerpts="onTabUpdate('excerpts')"
@@ -160,10 +160,10 @@ onUnmounted(() => {
     </p>
 
     <!-- 书签未授权：软出口在授权卡内；摘录 tab 不放页底 Continue；有库种后页底强出口 -->
-    <footer v-if="hasLibrarySeed" class="getting-started__footer">
+    <footer v-if="hasVaultSeed" class="getting-started__footer">
       <AppButton
         type="button"
-        :variant="hasLibrarySeed ? 'tonal' : 'text'"
+        :variant="hasVaultSeed ? 'tonal' : 'text'"
         class="getting-started__continue"
         :busy="continueBusy"
         :busy-label="t('getting_started_opening_side_panel')"

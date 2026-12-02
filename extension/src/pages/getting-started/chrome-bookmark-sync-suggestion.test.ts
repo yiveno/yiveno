@@ -9,7 +9,7 @@ describe('shouldShowChromeBookmarkSyncSuggestion', () => {
         importCompleted: true,
         syncEnabled: false,
         dismissed: false,
-        libraryPhase: 'ready'
+        vaultPhase: 'ready'
       })
     ).toBe(true)
     expect(
@@ -17,7 +17,7 @@ describe('shouldShowChromeBookmarkSyncSuggestion', () => {
         importCompleted: true,
         syncEnabled: false,
         dismissed: false,
-        libraryPhase: 'empty'
+        vaultPhase: 'empty'
       })
     ).toBe(true)
   })
@@ -28,7 +28,7 @@ describe('shouldShowChromeBookmarkSyncSuggestion', () => {
         importCompleted: false,
         syncEnabled: false,
         dismissed: false,
-        libraryPhase: 'ready'
+        vaultPhase: 'ready'
       })
     ).toBe(false)
     expect(
@@ -36,7 +36,7 @@ describe('shouldShowChromeBookmarkSyncSuggestion', () => {
         importCompleted: true,
         syncEnabled: true,
         dismissed: false,
-        libraryPhase: 'ready'
+        vaultPhase: 'ready'
       })
     ).toBe(false)
     expect(
@@ -44,7 +44,7 @@ describe('shouldShowChromeBookmarkSyncSuggestion', () => {
         importCompleted: true,
         syncEnabled: false,
         dismissed: true,
-        libraryPhase: 'ready'
+        vaultPhase: 'ready'
       })
     ).toBe(false)
     expect(
@@ -52,7 +52,7 @@ describe('shouldShowChromeBookmarkSyncSuggestion', () => {
         importCompleted: true,
         syncEnabled: false,
         dismissed: false,
-        libraryPhase: 'importing'
+        vaultPhase: 'importing'
       })
     ).toBe(false)
   })

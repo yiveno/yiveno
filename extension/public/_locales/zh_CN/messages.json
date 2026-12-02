@@ -53,8 +53,8 @@
   "command_open_recall": {
     "message": "打开 Yiveno 找东西（侧边栏）"
   },
-  "command_open_library": {
-    "message": "打开 Yiveno 记忆库"
+  "command_open_vault": {
+    "message": "打开 Yiveno 金库"
   },
   "command_open_settings": {
     "message": "打开 Yiveno 设置"
@@ -74,8 +74,8 @@
   "nav_new_find": {
     "message": "新找"
   },
-  "nav_library": {
-    "message": "记忆库"
+  "nav_vault": {
+    "message": "金库"
   },
   "nav_settings": {
     "message": "设置"
@@ -86,8 +86,8 @@
   "nav_sign_in": {
     "message": "登录"
   },
-  "error_open_library": {
-    "message": "无法打开记忆库"
+  "error_open_vault": {
+    "message": "无法打开金库"
   },
   "error_open_settings": {
     "message": "无法打开设置"
@@ -101,8 +101,8 @@
   "page_title_settings": {
     "message": "Yiveno 设置"
   },
-  "page_title_library": {
-    "message": "Yiveno 记忆库"
+  "page_title_vault": {
+    "message": "Yiveno 金库"
   },
   "page_title_detail": {
     "message": "Yiveno 摘录"
@@ -198,19 +198,19 @@
     "message": "首次设置进度"
   },
   "cold_start_stage_idle_title": {
-    "message": "正在准备你的记忆库"
+    "message": "正在准备你的金库"
   },
   "cold_start_stage_idle_body": {
     "message": "正在启动本机准备。"
   },
   "cold_start_stage_import_title": {
-    "message": "正在准备记忆库"
+    "message": "正在准备金库"
   },
   "cold_start_stage_import_body": {
-    "message": "确认你已授权的书签都已就绪，写入本机记忆库。"
+    "message": "确认你已授权的书签都已就绪，写入本机金库。"
   },
   "cold_start_stage_rules_title": {
-    "message": "让记忆库更好找"
+    "message": "让金库更好找"
   },
   "cold_start_stage_rules_body": {
     "message": "在本机准备标签和关键词，精确词和站点会更快出现。"
@@ -225,7 +225,7 @@
     "message": "可以开始找东西了"
   },
   "cold_start_stage_done_body": {
-    "message": "记忆库已就绪。若想要更丰富的模糊匹配，稍后登录即可。"
+    "message": "金库已就绪。若想要更丰富的模糊匹配，稍后登录即可。"
   },
   "cold_start_detail_import": {
     "message": "已就绪 $imported$ / $total$ 个书签",
@@ -283,16 +283,16 @@
     "message": "书签"
   },
   "cold_start_step_rules": {
-    "message": "记忆库准备"
+    "message": "金库准备"
   },
   "cold_start_step_ai": {
     "message": "模糊找东西改进（尽力而为）"
   },
   "cold_start_post_release_banner": {
-    "message": "现在就能找东西了——但还没到最佳状态。我们仍在后台充实你的记忆库。再等几分钟就好。"
+    "message": "现在就能找东西了——但还没到最佳状态。我们仍在后台充实你的金库。再等几分钟就好。"
   },
   "cold_start_post_release_banner_progress": {
-    "message": "现在就能找东西了——但还没到最佳状态。正在充实记忆库… $DONE$ / $TOTAL$。",
+    "message": "现在就能找东西了——但还没到最佳状态。正在充实金库… $DONE$ / $TOTAL$。",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -305,7 +305,7 @@
     }
   },
   "cold_start_post_release_banner_paused": {
-    "message": "现在就能找东西了。记忆库充实已暂停在 $DONE$ / $TOTAL$（今日 AI 限额）。稍后会继续。",
+    "message": "现在就能找东西了。金库充实已暂停在 $DONE$ / $TOTAL$（今日 AI 限额）。稍后会继续。",
     "placeholders": {
       "done": {
         "content": "$1",
@@ -318,7 +318,7 @@
     }
   },
   "cold_start_post_release_progress_aria": {
-    "message": "记忆库充实进度"
+    "message": "金库充实进度"
   },
   "cold_start_post_release_dismiss": {
     "message": "关闭"
@@ -401,10 +401,10 @@
   "popup_welcome_body": {
     "message": "想到什么就说什么。"
   },
-  "popup_library_unknown_title": {
+  "popup_vault_unknown_title": {
     "message": "正在确认你的库…"
   },
-  "popup_library_unknown_body": {
+  "popup_vault_unknown_body": {
     "message": "稍等一下，正在看看你的库里有什么。"
   },
   "sidepanel_banner_more_hints": {
@@ -721,7 +721,7 @@
     "message": "没拿到更深层理解 — 已改用更简单的本机处理。"
   },
   "popup_recall_progress_narrowing": {
-    "message": "正在缩小记忆库范围…"
+    "message": "正在缩小金库范围…"
   },
   "popup_recall_progress_checking": {
     "message": "正在核对最接近的匹配…"
@@ -844,7 +844,7 @@
     "message": "关闭"
   },
   "popup_reply_confident": {
-    "message": "记忆库里最贴合的是这些："
+    "message": "金库里最贴合的是这些："
   },
   "popup_reply_ranked_all": {
     "message": "共 $total$ 条相关：",
@@ -971,10 +971,10 @@
     "message": "好，换个角度。补上站点、一句原文，或你写过的话。"
   },
   "popup_followup_miss_constrained_empty": {
-    "message": "记忆库里没有同时符合该时间和类型的条目。如果日期可能不对，换个时间再试。"
+    "message": "金库里没有同时符合该时间和类型的条目。如果日期可能不对，换个时间再试。"
   },
   "popup_followup_miss_constrained_empty_with_guess": {
-    "message": "记忆库里没有同时符合该时间和类型的条目。如果你可能记错了日期，这是最近一条类似保存——只是猜测，不是答案。"
+    "message": "金库里没有同时符合该时间和类型的条目。如果你可能记错了日期，这是最近一条类似保存——只是猜测，不是答案。"
   },
   "popup_related_guess_label": {
     "message": "猜测（不是答案）"
@@ -1241,7 +1241,7 @@
     "message": "清空"
   },
   "settings_data_clear_local_confirm": {
-    "message": "这将永久清空 Yiveno 的本机记忆库，不会改动本浏览器书签。书签导入会关闭；若同步已开启也会关闭。本机 Recall 排序信号一并清除。需要备份请先导出。继续？"
+    "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。书签导入会关闭；若同步已开启也会关闭。本机 Recall 排序信号一并清除。需要备份请先导出。继续？"
   },
   "settings_data_clear_local_done": {
     "message": "已清空 $COUNT$ 条本机条目（本浏览器书签未改动）",
@@ -1372,7 +1372,7 @@
     "message": "清除信号"
   },
   "settings_data_clear_recall_adaptation_confirm": {
-    "message": "仅清除本机 Outcome 排序对与本地计时诊断。记忆库、书签与同步设置不变。继续？"
+    "message": "仅清除本机 Outcome 排序对与本地计时诊断。金库、书签与同步设置不变。继续？"
   },
   "settings_data_clear_recall_adaptation_done": {
     "message": "已清除本机 Recall 适应信号"
@@ -1393,7 +1393,7 @@
     "message": "只读 MCP（beta）"
   },
   "settings_mcp_toggle_hint": {
-    "message": "外部 AI 助手只能读取、查阅你的记忆库，不能修改或删除任何内容。"
+    "message": "外部 AI 助手只能读取、查阅你的金库，不能修改或删除任何内容。"
   },
   "settings_mcp_remote_sync_failed": {
     "message": "无法将 MCP 开关同步到云端。本机设置已保存——联网后再试。"
@@ -1526,7 +1526,7 @@
   "settings_content_extract_ai_required_hint": {
     "message": "须先开启 AI 功能。"
   },
-  "library_extracted_badge": {
+  "vault_extracted_badge": {
     "message": "已提炼"
   },
   "settings_link_sweep_toggle": {
@@ -1545,7 +1545,7 @@
     "message": "保存时：偶尔有后台建议；写入前会校验，且绝不会覆盖你的附注。"
   },
   "settings_ai_bullet_boundary": {
-    "message": "默认不会把整库发给模型；模型不能直接改你的记忆库。"
+    "message": "默认不会把整库发给模型；模型不能直接改你的金库。"
   },
   "settings_loading": {
     "message": "正在加载设置…"
@@ -1756,7 +1756,7 @@
     "message": "仍退出"
   },
   "settings_sign_out_clear_local": {
-    "message": "退出并清空此账号本机记忆库"
+    "message": "退出并清空此账号本机金库"
   },
   "settings_sign_out_clear_local_hint": {
     "message": "同时移除此账号在本机绑定的书签（不会重映射）。若从未同步则无法恢复。"
@@ -1849,7 +1849,7 @@
     "message": "返回选择"
   },
   "settings_error_login_migration": {
-    "message": "无法完成该记忆库选择"
+    "message": "无法完成该金库选择"
   },
   "settings_error_login_migration_status": {
     "message": "无法检查可导入的本机保存"
@@ -1999,61 +1999,61 @@
   "settings_error_update": {
     "message": "无法更新设置"
   },
-  "library_title": {
+  "vault_title": {
     "message": "记忆"
   },
-  "library_subtitle": {
+  "vault_subtitle": {
     "message": "浏览你存过的内容。需要时，按你记得的方式说出来就能找到。"
   },
-  "library_tabs_aria": {
+  "vault_tabs_aria": {
     "message": "内容类型"
   },
-  "library_tab_bookmarks": {
+  "vault_tab_bookmarks": {
     "message": "书签"
   },
-  "library_tab_excerpts": {
+  "vault_tab_excerpts": {
     "message": "摘录"
   },
-  "library_empty_bookmarks_title": {
+  "vault_empty_bookmarks_title": {
     "message": "还没有书签"
   },
-  "library_empty_bookmarks_body": {
+  "vault_empty_bookmarks_body": {
     "message": "你在本浏览器添加的书签会出现在此树中；同步到 Yiveno 后即可找到。"
   },
-  "library_empty_excerpts_title": {
+  "vault_empty_excerpts_title": {
     "message": "还没有文本摘录"
   },
-  "library_empty_excerpts_body": {
+  "vault_empty_excerpts_body": {
     "message": "在页面上选中文字保存，或用「保存到 Yiveno」。这些个人保存是找东西效果最好的材料。"
   },
-  "library_search_placeholder": {
-    "message": "在记忆库里找…"
+  "vault_search_placeholder": {
+    "message": "在金库里找…"
   },
-  "library_search_aria": {
-    "message": "在记忆库中查找"
+  "vault_search_aria": {
+    "message": "在金库中查找"
   },
-  "library_sort_label": {
+  "vault_sort_label": {
     "message": "排序"
   },
-  "library_sort_newest": {
+  "vault_sort_newest": {
     "message": "最新在前"
   },
-  "library_sort_oldest": {
+  "vault_sort_oldest": {
     "message": "最早在前"
   },
-  "library_search_no_results_title": {
+  "vault_search_no_results_title": {
     "message": "没有找到匹配的内容"
   },
-  "library_search_no_results_body": {
-    "message": "换个关键词试试，你的记忆库本身不是空的。"
+  "vault_search_no_results_body": {
+    "message": "换个关键词试试，你的金库本身不是空的。"
   },
-  "library_loading": {
+  "vault_loading": {
     "message": "加载中…"
   },
-  "library_load_more": {
+  "vault_load_more": {
     "message": "加载更多"
   },
-  "library_list_visible_cap_note": {
+  "vault_list_visible_cap_note": {
     "message": "仅显示前 $1 条，共 $2 条。",
     "placeholders": {
       "visible": {
@@ -2066,37 +2066,37 @@
       }
     }
   },
-  "library_retry": {
+  "vault_retry": {
     "message": "重试"
   },
-  "library_load_failed": {
-    "message": "无法加载记忆库"
+  "vault_load_failed": {
+    "message": "无法加载金库"
   },
-  "library_invalid_response": {
+  "vault_invalid_response": {
     "message": "加载出错了。请再试一次。"
   },
-  "library_delete_confirm": {
+  "vault_delete_confirm": {
     "message": "删除这条摘录？之后将无法再找到它。"
   },
-  "library_delete_failed": {
+  "vault_delete_failed": {
     "message": "无法删除"
   },
-  "library_delete_excerpt_aria": {
+  "vault_delete_excerpt_aria": {
     "message": "删除摘录"
   },
-  "library_delete_bookmark_aria": {
+  "vault_delete_bookmark_aria": {
     "message": "从 Yiveno 移除"
   },
-  "library_delete_bookmark_confirm": {
+  "vault_delete_bookmark_confirm": {
     "message": "从 Yiveno 记忆中移除这条书签？Chrome 里的书签不会动。本机不会再把它导回来。"
   },
-  "library_bookmark_importing_title": {
+  "vault_bookmark_importing_title": {
     "message": "正在导入书签…"
   },
-  "library_bookmark_importing_body": {
-    "message": "Yiveno 正在把 Chrome 书签写入本记忆库。书签很多时可能要一会儿。"
+  "vault_bookmark_importing_body": {
+    "message": "Yiveno 正在把 Chrome 书签写入本金库。书签很多时可能要一会儿。"
   },
-  "library_bookmark_import_progress_detail": {
+  "vault_bookmark_import_progress_detail": {
     "message": "$imported$ / $total$",
     "placeholders": {
       "imported": {
@@ -2109,37 +2109,37 @@
       }
     }
   },
-  "library_bookmark_import_progress_indeterminate": {
+  "vault_bookmark_import_progress_indeterminate": {
     "message": "正在处理…"
   },
-  "library_bookmark_import_progress_aria": {
+  "vault_bookmark_import_progress_aria": {
     "message": "书签导入进度"
   },
-  "library_bookmark_import_failed_title": {
+  "vault_bookmark_import_failed_title": {
     "message": "书签导入失败"
   },
-  "library_bookmark_import_retry": {
+  "vault_bookmark_import_retry": {
     "message": "重新导入"
   },
-  "library_bookmark_import_ingest_off": {
+  "vault_bookmark_import_ingest_off": {
     "message": "Chrome 书签导入未开启。请在设置 → 保存中开启导入，然后再点重新导入。"
   },
-  "library_bookmark_unsynced": {
+  "vault_bookmark_unsynced": {
     "message": "未进入记忆"
   },
-  "library_folder_unnamed": {
+  "vault_folder_unnamed": {
     "message": "未命名文件夹"
   },
-  "library_add_note_aria": {
+  "vault_add_note_aria": {
     "message": "添加附注"
   },
-  "library_edit_note_aria": {
+  "vault_edit_note_aria": {
     "message": "编辑附注"
   },
-  "library_note_dialog_title": {
+  "vault_note_dialog_title": {
     "message": "附注"
   },
-  "library_note_save_failed": {
+  "vault_note_save_failed": {
     "message": "无法保存附注"
   },
   "detail_export_selection_status": {
@@ -2238,10 +2238,10 @@
     "message": "已删除"
   },
   "detail_deleted_body": {
-    "message": "此摘录已从记忆库移除，不会再出现在找东西的结果里。"
+    "message": "此摘录已从金库移除，不会再出现在找东西的结果里。"
   },
-  "detail_open_library": {
-    "message": "打开记忆库"
+  "detail_open_vault": {
+    "message": "打开金库"
   },
   "detail_error_title": {
     "message": "无法加载"
@@ -2310,7 +2310,7 @@
     "message": "选区为空。请重新选中文字后再保存。"
   },
   "error_bookmark_ingest_disabled": {
-    "message": "「同步本浏览器书签到本机记忆库」已关闭。请在设置 → 保存 中开启。"
+    "message": "「同步本浏览器书签到本机金库」已关闭。请在设置 → 保存 中开启。"
   },
   "error_import_status_read_failed": {
     "message": "无法读取书签导入状态"
@@ -2325,7 +2325,7 @@
     "message": "重试"
   },
   "popup_empty_no_memory_title": {
-    "message": "记忆库还是空的"
+    "message": "金库还是空的"
   },
   "popup_empty_no_memory_body_importing": {
     "message": "书签正在导入。你也可以先划存一行——保存后，用自己的话就能找到。"
@@ -2342,23 +2342,23 @@
   "popup_empty_no_memory_body_ingest_on_empty": {
     "message": "保存一条摘录，或到设置里检查书签导入与同步。"
   },
-  "popup_empty_library_empty_title": {
+  "popup_empty_vault_empty_title": {
     "message": "还没有任何保存"
   },
-  "popup_empty_library_empty_body_prefix": {
-    "message": "记忆库是空的。请先"
+  "popup_empty_vault_empty_body_prefix": {
+    "message": "金库是空的。请先"
   },
-  "popup_empty_library_empty_body_suffix": {
+  "popup_empty_vault_empty_body_suffix": {
     "message": "或保存一条摘录，再用自己的话试试。"
   },
-  "popup_empty_library_empty_body": {
-    "message": "记忆库是空的。请先导入书签或保存一条摘录，再用自己的话试试。"
+  "popup_empty_vault_empty_body": {
+    "message": "金库是空的。请先导入书签或保存一条摘录，再用自己的话试试。"
   },
-  "popup_empty_library_empty_body_importing": {
+  "popup_empty_vault_empty_body_importing": {
     "message": "书签还在导入中。想马上找东西的话，可以先划存一条摘录。"
   },
-  "popup_empty_library_empty_body_ingest_on_empty": {
-    "message": "记忆库还是空的。先划存一段文字，再用自己的线索回来找。"
+  "popup_empty_vault_empty_body_ingest_on_empty": {
+    "message": "金库还是空的。先划存一段文字，再用自己的线索回来找。"
   },
   "popup_empty_import_bookmarks": {
     "message": "导入书签"
@@ -2470,7 +2470,7 @@
     "message": "不导入，继续"
   },
   "getting_started_tabs_aria": {
-    "message": "记忆库来源"
+    "message": "金库来源"
   },
   "getting_started_tab_bookmarks": {
     "message": "书签"
@@ -2701,7 +2701,7 @@
     "message": "与你的线索相关"
   },
   "explain_reason_constraint_neighborhood": {
-    "message": "符合记忆库中的此类型"
+    "message": "符合金库中的此类型"
   },
   "explain_reason_behavior_preference": {
     "message": "按你的浏览习惯排的"
@@ -2765,7 +2765,7 @@
     "message": "、"
   },
   "framing_p1_object_types": {
-    "message": "在记忆库中找$1。",
+    "message": "在金库中找$1。",
     "placeholders": {
       "types": {
         "content": "$1",
@@ -2957,7 +2957,7 @@
     }
   },
   "framing_guess_unconstrained": {
-    "message": "记忆库中没有匹配此线索的条目。"
+    "message": "金库中没有匹配此线索的条目。"
   },
   "framing_guess_disclaimer": {
     "message": "下方条目只是猜测 — 不是答案。"
@@ -3016,8 +3016,8 @@
   "command_title_open_recall": {
     "message": "打开找东西（侧边栏）"
   },
-  "command_title_open_library": {
-    "message": "打开记忆库"
+  "command_title_open_vault": {
+    "message": "打开金库"
   },
   "command_title_open_settings": {
     "message": "打开设置"
@@ -3093,7 +3093,7 @@
     "message": "关闭同步后，已导入的书签仍保留在库中。"
   },
   "settings_toggle_chrome_bookmark_sync": {
-    "message": "同步 Chrome 书签到本机记忆库"
+    "message": "同步 Chrome 书签到本机金库"
   },
   "settings_chrome_bookmark_import_title": {
     "message": "导入现有书签"
@@ -3894,10 +3894,10 @@
     "message": "取消"
   },
   "settings_sign_out_clear_confirm_title": {
-    "message": "退出并清空此账号记忆库？"
+    "message": "退出并清空此账号金库？"
   },
   "settings_sign_out_clear_confirm_body": {
-    "message": "这会清空此账号在本机的记忆库，包括此账号绑定的书签。从未同步过的内容无法恢复。云端数据不受影响。"
+    "message": "这会清空此账号在本机的金库，包括此账号绑定的书签。从未同步过的内容无法恢复。云端数据不受影响。"
   },
   "settings_dual_thread_delete_contributed_confirm": {
     "message": "这会删除你已贡献的匿名汇总，无法撤销。"

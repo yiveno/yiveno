@@ -19,7 +19,7 @@ function withStableIdentity(item: MemoryItem, id: string, updatedAt: string): Me
 }
 
 /**
- * 固定记忆库（corpus）。
+ * 固定金库（corpus）。
  * 模拟用户真实书签 + 摘录；后续调 Filter 只用同一库，避免用例漂移。
  */
 export function buildRecallEvalCorpus(): MemoryItem[] {
@@ -158,7 +158,7 @@ export function buildRecallEvalCorpus(): MemoryItem[] {
         sourceLocalProfileId,
         payload: {
           selectedText:
-            'This week: popup empty-state tiers, excerpt detail page, and lightweight library browse.',
+            'This week: popup empty-state tiers, excerpt detail page, and lightweight vault browse.',
           sourceUrl: 'https://notes.example.com/weekly-review',
           pageTitle: 'Weekly review'
         },

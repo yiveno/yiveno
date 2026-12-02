@@ -9,7 +9,7 @@
 | 商店槽位             | 母本文件                                      | 尺寸     | 说明                                                 |
 | -------------------- | --------------------------------------------- | -------- | ---------------------------------------------------- |
 | Screenshot 1（必填） | `screenshot-01-sidepanel-recall-1280x800.png` | 1280×800 | 产品 UI · Side Panel 冷启动空态（Playwright `dist`） |
-| Screenshot 2（推荐） | `screenshot-02-library-1280x800.png`          | 1280×800 | 产品 UI · Library 空摘录态                           |
+| Screenshot 2（推荐） | `screenshot-02-vault-1280x800.png`            | 1280×800 | 产品 UI · Vault 空摘录态                             |
 | Screenshot 3（推荐） | `screenshot-03-settings-1280x800.png`         | 1280×800 | 产品 UI · Settings                                   |
 | Small promo（推荐）  | `chrome-web-store-small-promo-440x280.png`    | 440×280  | 已合规                                               |
 | Marquee promo        | `chrome-web-store-marquee-1400x560.png`       | 1400×560 | 已合规                                               |
@@ -18,7 +18,7 @@
 
 1. **Recall** — 日常真实库 · 非空邻域（clue + ≥2 卡）
 2. **Capture** — 划词工具条 / 上下文菜单保存
-3. **Library** — 有条目的列表/书签树
+3. **Vault** — 有条目的列表/书签树
 
 **再生（空 Profile 产品壳）：**
 

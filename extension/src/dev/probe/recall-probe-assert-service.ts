@@ -24,7 +24,7 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
-const LIBRARY_SCAN_LIMIT = 20000
+const VAULT_SCAN_LIMIT = 20000
 const CURATED_SPOT_CHECK_LIMIT = 6
 const NEGATIVE_SPOT_CHECK_LIMIT = 4
 
@@ -65,8 +65,8 @@ export async function runProbeSeedAssertions(): Promise<ProbeSeedAssertionResult
     const entryCounts = countProbeMapEntriesByLayer(map.entries, personas)
 
     await getCurrentOwnerId()
-    const libraryItems = await memoryItemRepository.listByOwner({ limit: LIBRARY_SCAN_LIMIT })
-    const libraryIds = new Set(libraryItems.map(item => item.id))
+    const vaultItems = await memoryItemRepository.listByOwner({ limit: VAULT_SCAN_LIMIT })
+    const vaultIds = new Set(vaultItems.map(item => item.id))
 
     const plan = buildProbeBatchCasePlan({
       personas,
@@ -115,7 +115,7 @@ export async function runProbeSeedAssertions(): Promise<ProbeSeedAssertionResult
       },
       entryCounts,
       entries: map.entries,
-      libraryIds,
+      vaultIds,
       curatedCaseResults,
       negativeCaseResults
     })

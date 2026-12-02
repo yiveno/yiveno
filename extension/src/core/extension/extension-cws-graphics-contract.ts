@@ -30,7 +30,7 @@ export const CHROMEWEBSTORE_GRAPHICS: readonly ChromeWebStoreGraphicSpec[] = [
     requiredForListing: true
   },
   {
-    filename: 'screenshot-02-library-1280x800.png',
+    filename: 'screenshot-02-vault-1280x800.png',
     width: 1280,
     height: 800,
     kind: 'screenshot',

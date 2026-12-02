@@ -8,7 +8,7 @@ describe('truncateThreadFindTitle', () => {
   })
 
   it('默认安全上限内不截断（布局省略交给 CSS）', () => {
-    const mid = 'JSTOR public libraries / civic infrastructure for communities'
+    const mid = 'JSTOR public archives / civic infrastructure for communities'
     expect(truncateThreadFindTitle(mid)).toBe(mid)
   })
 
@@ -38,7 +38,7 @@ describe('resolveThreadFindTitle', () => {
   })
 
   it('中长首轮句保留全文（不固定 40 字截断）', () => {
-    const clue = 'JSTOR public libraries / civic infrastructure for communities'
+    const clue = 'JSTOR public archives / civic infrastructure for communities'
     expect(
       resolveThreadFindTitle({
         priorUserUtterances: [clue],

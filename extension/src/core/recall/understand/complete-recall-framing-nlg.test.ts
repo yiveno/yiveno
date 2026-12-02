@@ -36,7 +36,7 @@ describe('completeRecallFramingNlgWithLlm', () => {
       parsed,
       outcome: 'need_a_clue',
       facts: baseFacts,
-      rulesBaseline: 'Looking for video in your library.',
+      rulesBaseline: 'Looking for video in your vault.',
       weakCandidateTitles: ['Design systems talk', 'Figma tips'],
       complete
     })
@@ -53,10 +53,10 @@ describe('completeRecallFramingNlgWithLlm', () => {
       parsed,
       outcome: 'top_pick',
       facts: baseFacts,
-      rulesBaseline: 'Looking for video in your library.',
+      rulesBaseline: 'Looking for video in your vault.',
       complete: async () =>
         JSON.stringify({
-          reply: 'These are video-related saves from your library.',
+          reply: 'These are video-related saves from your vault.',
           chips: [{ label: 'YouTube', value: 'YouTube' }]
         })
     })

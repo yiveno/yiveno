@@ -86,7 +86,7 @@ export interface ObserveEvalFailureInput {
    * 金标是否在本轮 corpus 内。
    * eval 合成库默认 true（有 expectedId 时）；未知可传 false 仅当故意测未入库。
    */
-  goldInLibrary?: boolean
+  goldInVault?: boolean
   /** 首屏条数；默认 RECALL_RESULT_PAGE_SIZE */
   firstScreenSize?: number
 }
@@ -159,10 +159,10 @@ export function observeEvalFailure(input: ObserveEvalFailureInput): EvalFailureO
   }
 
   const neighborhoodIds = rankedIdsFromRecallResult(input.result)
-  const goldInLibrary = input.goldInLibrary ?? true
+  const goldInVault = input.goldInVault ?? true
   const gap = assessKnownGoldRecallGap({
     goldId: expectedId,
-    goldInLibrary,
+    goldInVault,
     neighborhoodIds,
     firstScreenSize: input.firstScreenSize ?? RECALL_RESULT_PAGE_SIZE
     // 故意不传 candidateIds → 不触发 weak_index 细码

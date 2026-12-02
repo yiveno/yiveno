@@ -1,7 +1,7 @@
 import { isCodedError } from '@/core/common/coded-error'
 import { optionalProp } from '@/core/common/optional-props'
 import { isChromeBookmarkIngestEnabled } from '@/application/capture/chrome-bookmark-sync-service'
-import { invalidateBookmarkLibraryTreeOnChromeChange } from '@/background/handlers/import-handler'
+import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers/import-handler'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
@@ -46,7 +46,7 @@ import { flowFail, flowOk, flowStart, previewText } from '@/infrastructure/loggi
 import { logger } from '@/infrastructure/logging/logger'
 import { addChromeBookmarkDeleteTombstone } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import { bumpExcerptCaptureCount } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import { bumpMemoryLibraryRevision } from '@/infrastructure/storage/memory-library-revision-storage'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 /** 将未知错误归约为 MemoryErrorCode（右键失败页内反馈等复用）。 */
 export function resolveMemoryErrorCode(error: unknown, fallback: MemoryErrorCode): MemoryErrorCode {
@@ -173,7 +173,7 @@ export async function handleCaptureTextExcerpt(
       void bumpExcerptCaptureCount().catch(error => {
         logger.warn('Capture', '摘录计数更新失败', error)
       })
-      void bumpMemoryLibraryRevision().catch(error => {
+      void bumpMemoryVaultRevision().catch(error => {
         logger.warn('Capture', '库修订信号更新失败', error)
       })
     }
@@ -309,8 +309,8 @@ export async function handleDeleteMemoryItem(payload: unknown): Promise<MemoryBa
     }
 
     invalidateBookmarkSyncAlignmentCache()
-    invalidateBookmarkLibraryTreeOnChromeChange()
-    void bumpMemoryLibraryRevision().catch(error => {
+    invalidateBookmarkVaultTreeOnChromeChange()
+    void bumpMemoryVaultRevision().catch(error => {
       logger.warn('Memory', '库修订信号更新失败', error)
     })
     // 框选裁剪：best-effort 顺带删，失败不挡删除响应
@@ -336,7 +336,7 @@ export async function handleUpdateMemoryNote(payload: unknown): Promise<MemoryBa
       return toErrorResponse('MEMORY_NOT_FOUND')
     }
     invalidateBookmarkSyncAlignmentCache()
-    invalidateBookmarkLibraryTreeOnChromeChange()
+    invalidateBookmarkVaultTreeOnChromeChange()
     flowOk('Memory', '更新附注', startedAt, {
       id: item.id,
       noteLength: input.note.trim().length

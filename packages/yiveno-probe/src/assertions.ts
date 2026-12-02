@@ -71,8 +71,8 @@ export type ProbeSeedAssertionInput = {
   entryCounts: ProbeSeedAssertionEntryCounts
   /** key → memoryItemId */
   entries: Record<string, string>
-  /** 当前库快照中的 MemoryItem id 集合 */
-  libraryIds: ReadonlySet<string>
+  /** 当前金库快照中的 MemoryItem id 集合 */
+  vaultIds: ReadonlySet<string>
   curatedCaseResults: readonly ProbeSeedAssertionCaseResult[]
   negativeCaseResults: readonly ProbeSeedAssertionCaseResult[]
 }
@@ -280,7 +280,7 @@ function evaluateMappingIntegrity(input: ProbeSeedAssertionInput): ProbeSeedAsse
     if (next === 2) {
       duplicateIds += 1
     }
-    if (!input.libraryIds.has(memoryId)) {
+    if (!input.vaultIds.has(memoryId)) {
       dangling += 1
     }
   }

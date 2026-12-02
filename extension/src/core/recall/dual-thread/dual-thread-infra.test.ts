@@ -40,17 +40,17 @@ describe('assessKnownGoldRecallGap', () => {
   it('未入库 → not_captured', () => {
     const gap = assessKnownGoldRecallGap({
       goldId,
-      goldInLibrary: false,
+      goldInVault: false,
       neighborhoodIds: []
     })
     expect(gap.stage).toBe('not_captured')
-    expect(attributionDraftFromGoldGap(gap).goldInLibrary).toBe(false)
+    expect(attributionDraftFromGoldGap(gap).goldInVault).toBe(false)
   })
 
   it('库有未进候选 → candidate_miss', () => {
     const gap = assessKnownGoldRecallGap({
       goldId,
-      goldInLibrary: true,
+      goldInVault: true,
       candidateIds: ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'],
       neighborhoodIds: []
     })
@@ -62,7 +62,7 @@ describe('assessKnownGoldRecallGap', () => {
     const others = Array.from({ length: 6 }, (_, i) => `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb${i}`)
     const gap = assessKnownGoldRecallGap({
       goldId,
-      goldInLibrary: true,
+      goldInVault: true,
       candidateIds: [...others, goldId],
       neighborhoodIds: [...others, goldId],
       firstScreenSize: 5
@@ -75,7 +75,7 @@ describe('assessKnownGoldRecallGap', () => {
   it('首屏命中 → unknown（非召回漏）', () => {
     const gap = assessKnownGoldRecallGap({
       goldId,
-      goldInLibrary: true,
+      goldInVault: true,
       candidateIds: [goldId],
       neighborhoodIds: [goldId]
     })

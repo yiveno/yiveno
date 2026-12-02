@@ -18,12 +18,12 @@ import {
   type SeedRecallProbePayload
 } from '@/core/messaging/debug-messages'
 import { runProbeBatch } from '@/dev/probe/probe-batch-runner'
-import { cleanupProbeLibrary } from '@/dev/probe/recall-probe-cleanup-service'
+import { cleanupProbeVault } from '@/dev/probe/recall-probe-cleanup-service'
 import {
   PROBE_OMNIBOX_COPY_PASTE_LINES,
   runProbeOmniboxSmoke
 } from '@/dev/probe/recall-probe-omnibox-smoke'
-import { purgeProbeNoiseFromLibrary } from '@/dev/probe/recall-probe-purge-service'
+import { purgeProbeNoiseFromVault } from '@/dev/probe/recall-probe-purge-service'
 import { seedRecallProbeCorpus } from '@/dev/probe/recall-probe-seed-service'
 import {
   inspectMemoryByUrlOrTitle,
@@ -36,10 +36,10 @@ type ProbeDebugHost = {
     seedRecallProbe?: (
       payload?: Partial<SeedRecallProbePayload>
     ) => Promise<Awaited<ReturnType<typeof seedRecallProbeCorpus>>>
-    purgeProbeNoise?: () => Promise<Awaited<ReturnType<typeof purgeProbeNoiseFromLibrary>>>
+    purgeProbeNoise?: () => Promise<Awaited<ReturnType<typeof purgeProbeNoiseFromVault>>>
     cleanupProbe?: (
       payload?: Partial<ProbeCleanupPayload>
-    ) => Promise<Awaited<ReturnType<typeof cleanupProbeLibrary>>>
+    ) => Promise<Awaited<ReturnType<typeof cleanupProbeVault>>>
     runProbeOmniboxSmoke?: () => Promise<Awaited<ReturnType<typeof runProbeOmniboxSmoke>>>
     /** 数据驱动批量探针（精选 + diversity 带线索）；≠ 11 条 smoke */
     runProbeBatch?: (
@@ -84,13 +84,13 @@ export function exposeRecallProbeSeedDebug(): void {
       return result
     },
     purgeProbeNoise: async () => {
-      const result = await purgeProbeNoiseFromLibrary()
+      const result = await purgeProbeNoiseFromVault()
       console.info('[yiveno] 探针噪声层已清除', result)
       return result
     },
     cleanupProbe: async (payload?: Partial<ProbeCleanupPayload>) => {
       const parsed = parseProbeCleanupPayload(payload ?? {})
-      const result = await cleanupProbeLibrary(parsed)
+      const result = await cleanupProbeVault(parsed)
       console.info('[yiveno] 探针清理完成', result)
       return result
     },

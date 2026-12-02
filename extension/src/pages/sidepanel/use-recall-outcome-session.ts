@@ -10,7 +10,7 @@ import type { RecallDegradedReason } from '@/core/recall/resolve-recall-degraded
 import {
   getRecallShellNoMatchCopy,
   type RecallShellBookmarkFuel,
-  type RecallShellLibraryState,
+  type RecallShellVaultState,
   type RecallShellTextSegment
 } from '@/core/recall/recall-shell-empty-copy'
 import { t } from '@/infrastructure/i18n/t'
@@ -64,7 +64,7 @@ export type UseRecallOutcomeSessionResult = {
   resolveMissAssistantCopy: (input: {
     emptyKind?: string
     hasRelatedGuess: boolean
-    library: RecallShellLibraryState
+    vault: RecallShellVaultState
     clue: string
     usedRulesFallback?: boolean
     /** intent=chitchat 时的模型原文回复；有则直接渲染 */
@@ -205,7 +205,7 @@ export function useRecallOutcomeSession(
   function resolveMissAssistantCopy(input: {
     emptyKind?: string
     hasRelatedGuess: boolean
-    library: RecallShellLibraryState
+    vault: RecallShellVaultState
     clue: string
     /** 本轮 LLM 理解失败已降级规则时，空结果须绑定「简化理解」以免像单纯没找着 */
     usedRulesFallback?: boolean
@@ -251,10 +251,10 @@ export function useRecallOutcomeSession(
     if (input.emptyKind === 'behavior_exhausted' && input.assistantReply?.trim()) {
       return { text: input.assistantReply.trim() }
     }
-    // SW 空库门禁真相源：不依赖 UI libraryState 当前值
-    if (input.emptyKind === 'library_empty' || input.library === 'empty') {
+    // SW 空库门禁真相源：不依赖 UI vaultState 当前值
+    if (input.emptyKind === 'vault_empty' || input.vault === 'empty') {
       const copy = getRecallShellNoMatchCopy(
-        { library: 'empty', clue: input.clue, bookmarkFuel: bookmarkFuel.value },
+        { vault: 'empty', clue: input.clue, bookmarkFuel: bookmarkFuel.value },
         t
       )
       const titleAndBody: RecallShellTextSegment[] = [
@@ -271,8 +271,8 @@ export function useRecallOutcomeSession(
       ? t('popup_reply_miss_after_simpler_pass')
       : t('popup_reply_miss')
 
-    // 通用 miss 追加段（仅 library ready）；降级 + 未导入/stale
-    if (input.library !== 'ready') {
+    // 通用 miss 追加段（仅 vault ready）；降级 + 未导入/stale
+    if (input.vault !== 'ready') {
       return { text: baseText }
     }
 

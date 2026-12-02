@@ -209,7 +209,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     fetchChromeBookmarkImportStatusMock.mockClear()
 
     for (let i = 0; i < 5; i += 1) {
-      await harness.api.probeMemoryLibrary()
+      await harness.api.probeMemoryVault()
       await flushMicrotasks()
       await vi.advanceTimersByTimeAsync(2500)
       await flushMicrotasks()
@@ -271,7 +271,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     harness = mountColdStart()
     // 即便缓存里曾有 running，ingest 关时 probe 也不该启轮询
     harness.api.importState.value = runningImport()
-    await harness.api.probeMemoryLibrary()
+    await harness.api.probeMemoryVault()
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(2000)
     await flushMicrotasks()
@@ -358,7 +358,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     harness = mountColdStart()
     const mountedApi = harness.api
     harness.api.importState.value = completedImport({ importedCount: 0, totalCount: 0 })
-    harness.api.libraryState.value = 'empty'
+    harness.api.vaultState.value = 'empty'
     harness.api.bookmarkCount.value = 0
     expect(harness.api.firstSaveGuidanceMode.value).toBe(true)
 
@@ -371,7 +371,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     })
     listMemoryItemsMock.mockResolvedValue({ ok: true, items: [{}], total: 42 })
 
-    harness.api.handleLibraryMembershipStorageChanged(
+    harness.api.handleVaultMembershipStorageChanged(
       {
         [CHROME_BOOKMARK_IMPORT_STORAGE_KEY]: {
           newValue: completedImport({ importedCount: 42 })
@@ -400,14 +400,14 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
 
     harness = mountColdStart()
     harness.api.importState.value = completedImport({ importedCount: 0, totalCount: 0 })
-    harness.api.libraryState.value = 'empty'
+    harness.api.vaultState.value = 'empty'
     harness.api.bookmarkCount.value = 0
     expect(harness.api.firstSaveGuidanceMode.value).toBe(true)
     expect(harness.api.showFirstDataEncouragement.value).toBe(false)
 
     // 模拟导入完成：库存有种子 → 首存退场
     harness.api.importState.value = completedImport({ importedCount: 12 })
-    harness.api.libraryState.value = 'ready'
+    harness.api.vaultState.value = 'ready'
     harness.api.bookmarkCount.value = 12
     await flushMicrotasks(12)
 
@@ -437,12 +437,12 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
 
     harness = mountColdStart()
     harness.api.importState.value = completedImport({ importedCount: 0, totalCount: 0 })
-    harness.api.libraryState.value = 'empty'
+    harness.api.vaultState.value = 'empty'
     harness.api.bookmarkCount.value = 0
     expect(harness.api.firstSaveGuidanceMode.value).toBe(true)
 
     harness.api.importState.value = completedImport({ importedCount: 8 })
-    harness.api.libraryState.value = 'ready'
+    harness.api.vaultState.value = 'ready'
     harness.api.bookmarkCount.value = 8
     await flushMicrotasks(12)
 
@@ -480,7 +480,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
       state: completedImport({ importedCount: 0, totalCount: 0 })
     })
 
-    harness.api.handleLibraryMembershipStorageChanged(
+    harness.api.handleVaultMembershipStorageChanged(
       {
         [USER_SETTINGS_STORAGE_KEY]: {
           newValue: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }

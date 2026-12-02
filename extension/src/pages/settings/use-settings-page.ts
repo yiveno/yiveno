@@ -61,7 +61,7 @@ import type { BehaviorHistoryImportState } from '@/core/behavior/behavior-histor
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
 import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import type { ImportErrorCode } from '@/core/messaging/import-messages'
-import { formatLibrarySavedAt } from '@/infrastructure/i18n/format-library-saved-at'
+import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
@@ -430,9 +430,7 @@ export function useSettingsPage() {
     }
     const parts = [t('settings_third_party_count', [String(view.count)])]
     if (view.lastImport) {
-      const dateLabel = formatLibrarySavedAt(
-        view.lastImport.finishedAt ?? view.lastImport.startedAt
-      )
+      const dateLabel = formatVaultSavedAt(view.lastImport.finishedAt ?? view.lastImport.startedAt)
       if (dateLabel) {
         parts.push(
           t('settings_third_party_last_import', [dateLabel, String(view.lastImport.importedCount)])

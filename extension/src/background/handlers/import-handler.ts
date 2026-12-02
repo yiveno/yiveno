@@ -1,7 +1,7 @@
 import {
-  computeBookmarkLibraryStructureHash,
-  mapChromeBookmarkTreeToLibraryIndex
-} from '@/core/memory/bookmark-library-index'
+  computeBookmarkVaultStructureHash,
+  mapChromeBookmarkTreeToVaultIndex
+} from '@/core/memory/bookmark-vault-index'
 import type {
   BehaviorHistoryImportStatusResponse,
   BookmarkSyncStalenessResponse,
@@ -11,7 +11,7 @@ import type {
   DeleteThirdPartyCorpusBySourceResponse,
   EnsureChromeBookmarksImportedResponse,
   GenerateGettingStartedClueSamplesResponse,
-  GetBookmarkLibraryTreeResponse,
+  GetBookmarkVaultTreeResponse,
   ImportBehaviorHistoryResponse,
   ImportLocalMemoryResponse,
   ImportThirdPartyCorpusResponse,
@@ -48,10 +48,10 @@ import { generateGettingStartedClueSamples } from '@/application/onboarding/gene
 import { readColdStartEnrichmentBatch } from '@/application/onboarding/cold-start-enrichment-batch-store'
 import { readColdStartPipelineState } from '@/application/onboarding/cold-start-pipeline-service'
 import {
-  getLastBuiltBookmarkLibraryTree,
-  invalidateBookmarkLibraryTreeCache,
-  rememberBookmarkLibraryTreeBuild
-} from '@/application/memory/bookmark-library-tree-cache'
+  getLastBuiltBookmarkVaultTree,
+  invalidateBookmarkVaultTreeCache,
+  rememberBookmarkVaultTreeBuild
+} from '@/application/memory/bookmark-vault-tree-cache'
 import { getBookmarkSyncAlignmentCached } from '@/application/memory/bookmark-sync-alignment-cache'
 import { t } from '@/infrastructure/i18n/t'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
@@ -195,10 +195,10 @@ export async function handleGenerateGettingStartedClueSamples(
   const startedAt = flowStart('Onboarding', '生成 GS 示意 clue')
   try {
     const parsed = parseGenerateGettingStartedClueSamplesPayload(payload)
-    const tree = await handleGetBookmarkLibraryTree({})
+    const tree = await handleGetBookmarkVaultTree({})
     if (!tree.ok || !('index' in tree) || !tree.index) {
-      flowFail('Onboarding', '生成 GS 示意 clue', startedAt, new Error('library_tree_unavailable'))
-      return { ok: false, errorCode: 'LIBRARY_TREE_READ_FAILED' }
+      flowFail('Onboarding', '生成 GS 示意 clue', startedAt, new Error('vault_tree_unavailable'))
+      return { ok: false, errorCode: 'VAULT_TREE_READ_FAILED' }
     }
 
     const result = await generateGettingStartedClueSamples({
@@ -248,14 +248,14 @@ function toChromeTreeInput(node: chrome.bookmarks.BookmarkTreeNode): {
   }
 }
 
-export interface GetBookmarkLibraryTreeOptions {
+export interface GetBookmarkVaultTreeOptions {
   clientHash?: string | undefined
 }
 
 /** 读取 Chrome 书签扁平索引并与 Memory 对齐（只读）。 */
-export async function handleGetBookmarkLibraryTree(
-  options: GetBookmarkLibraryTreeOptions = {}
-): Promise<GetBookmarkLibraryTreeResponse> {
+export async function handleGetBookmarkVaultTree(
+  options: GetBookmarkVaultTreeOptions = {}
+): Promise<GetBookmarkVaultTreeResponse> {
   const startedAt = flowStart('Import', '读取书签目录树')
   try {
     const [chromeTree, alignment, importState, tombstonedChromeBookmarkIds] = await Promise.all([
@@ -265,11 +265,11 @@ export async function handleGetBookmarkLibraryTree(
       readChromeBookmarkDeleteTombstoneIds()
     ])
 
-    const index = mapChromeBookmarkTreeToLibraryIndex(
+    const index = mapChromeBookmarkTreeToVaultIndex(
       chromeTree.map(node => toChromeTreeInput(node)),
       alignment.byChromeBookmarkId,
       {
-        unnamedFolderTitle: t('library_folder_unnamed'),
+        unnamedFolderTitle: t('vault_folder_unnamed'),
         memoryIdByUrl: alignment.byUrl,
         noteByMemoryId: alignment.noteByMemoryId,
         savedAtByMemoryId: alignment.savedAtByMemoryId,
@@ -277,11 +277,11 @@ export async function handleGetBookmarkLibraryTree(
       }
     )
 
-    const structureHash = computeBookmarkLibraryStructureHash(index)
+    const structureHash = computeBookmarkVaultStructureHash(index)
     const syncReady = importState?.status === 'completed'
 
     if (options.clientHash && options.clientHash === structureHash) {
-      const last = getLastBuiltBookmarkLibraryTree()
+      const last = getLastBuiltBookmarkVaultTree()
       if (last && last.structureHash === structureHash) {
         flowOk('Import', '读取书签目录树', startedAt, {
           bookmarkCount: index.bookmarkCount,
@@ -298,7 +298,7 @@ export async function handleGetBookmarkLibraryTree(
       }
     }
 
-    rememberBookmarkLibraryTreeBuild(index, structureHash)
+    rememberBookmarkVaultTreeBuild(index, structureHash)
 
     flowOk('Import', '读取书签目录树', startedAt, {
       bookmarkCount: index.bookmarkCount,
@@ -314,18 +314,18 @@ export async function handleGetBookmarkLibraryTree(
     }
   } catch (error) {
     flowFail('Import', '读取书签目录树', startedAt, error)
-    invalidateBookmarkLibraryTreeCache()
+    invalidateBookmarkVaultTreeCache()
     return {
       ok: false,
-      errorCode: 'LIBRARY_TREE_READ_FAILED',
+      errorCode: 'VAULT_TREE_READ_FAILED',
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }
 }
 
 /** Chrome 书签树结构变更：失效 SW 侧索引缓存。 */
-export function invalidateBookmarkLibraryTreeOnChromeChange(): void {
-  invalidateBookmarkLibraryTreeCache()
+export function invalidateBookmarkVaultTreeOnChromeChange(): void {
+  invalidateBookmarkVaultTreeCache()
 }
 
 /** 导入 Raindrop / Pocket 导出（§5.10.6）。 */
@@ -340,7 +340,7 @@ export async function handleImportThirdPartyCorpus(
       content: input.content,
       ...(input.format ? { format: input.format } : {})
     })
-    invalidateBookmarkLibraryTreeOnChromeChange()
+    invalidateBookmarkVaultTreeOnChromeChange()
     flowOk('Import', '第三方语料导入', startedAt, {
       source: input.source,
       importedCount: result.importedCount
@@ -368,7 +368,7 @@ export async function handleImportLocalMemory(
   try {
     const input = parseImportLocalMemoryPayload(payload)
     const result = await importLocalMemoryBackup({ content: input.content })
-    invalidateBookmarkLibraryTreeOnChromeChange()
+    invalidateBookmarkVaultTreeOnChromeChange()
     flowOk('Import', '本地 Backup 恢复', startedAt, result)
     return { ok: true, ...result }
   } catch (error) {
@@ -430,7 +430,7 @@ export async function handleDeleteThirdPartyCorpusBySource(
   try {
     const input = parseDeleteThirdPartyCorpusBySourcePayload(payload)
     const result = await deleteThirdPartyCorpusBySource(input.source)
-    invalidateBookmarkLibraryTreeOnChromeChange()
+    invalidateBookmarkVaultTreeOnChromeChange()
     flowOk('Import', '按来源删除第三方语料', startedAt, {
       source: input.source,
       deletedCount: result.deletedCount

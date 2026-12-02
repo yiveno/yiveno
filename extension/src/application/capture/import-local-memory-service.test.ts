@@ -9,7 +9,7 @@ const {
   countByOwnerMock,
   putMetaMock,
   invalidateBookmarkSyncAlignmentCacheMock,
-  bumpMemoryLibraryRevisionMock
+  bumpMemoryVaultRevisionMock
 } = vi.hoisted(() => ({
   getCurrentOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
@@ -19,7 +19,7 @@ const {
   countByOwnerMock: vi.fn(),
   putMetaMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
-  bumpMemoryLibraryRevisionMock: vi.fn()
+  bumpMemoryVaultRevisionMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -51,8 +51,8 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
-vi.mock('@/infrastructure/storage/memory-library-revision-storage', () => ({
-  bumpMemoryLibraryRevision: bumpMemoryLibraryRevisionMock
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
 }))
 
 import {
@@ -152,7 +152,7 @@ describe('importLocalMemoryBackup', () => {
     putNoteRecordMock.mockImplementation(async (record: unknown) => record)
     countByOwnerMock.mockResolvedValue(1)
     putMetaMock.mockResolvedValue(undefined)
-    bumpMemoryLibraryRevisionMock.mockResolvedValue(1)
+    bumpMemoryVaultRevisionMock.mockResolvedValue(1)
   })
 
   it('有效文件恢复条目+命题+meta（计数精确）', async () => {

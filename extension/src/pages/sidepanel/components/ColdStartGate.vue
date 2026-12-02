@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Side Panel 冷启动全屏门禁：分阶段真实进度（library align → rules → AI 尽力）。
+ * Side Panel 冷启动全屏门禁：分阶段真实进度（vault align → rules → AI 尽力）。
  * 书签 bulk 用户主进度在 Getting Started / 首存决策卡；本门禁 import 步仅在真实导入时出现。
  * P1-18：停滞可跳过、读失败可重试（不重启 pipeline）。
  */

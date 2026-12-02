@@ -12,6 +12,6 @@ describe('getting-started-tabs', () => {
     expect(GETTING_STARTED_TAB_IDS).toEqual(['bookmarks', 'excerpts'])
     expect(isGettingStartedTabId('bookmarks')).toBe(true)
     expect(isGettingStartedTabId('excerpts')).toBe(true)
-    expect(isGettingStartedTabId('library')).toBe(false)
+    expect(isGettingStartedTabId('vault')).toBe(false)
   })
 })

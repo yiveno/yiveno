@@ -273,31 +273,31 @@ describe('EXPERIMENT 3: Content Term Corroboration', () => {
    */
   it('CONFIRMED: corroboration hard-filter correct semantic candidate when contentTerms mismatch', () => {
     // 构造场景：语义相关（semantic rank 10），但 contentTerms 不匹配
-    // 模拟 LLM 解析错误：["library", "30"]（原文不含这些词）
+    // 模拟 LLM 解析错误：["vault", "30"]（原文不含这些词）
     const parsed = parseRecallClue('AI agent memory', { nowMs: Date.parse(FIXED_NOW) })
     // 正常解析：contentTerms = ['ai', 'agent', 'memory'] → 命中
     // 错误解析模拟：parsed.contentTerms 手动替换
     const wrongParsed = {
       ...parsed,
-      contentTerms: ['library', '30'] // 错误词
+      contentTerms: ['vault', '30'] // 错误词
     }
 
     const terms = retrievalContentTerms(wrongParsed)
-    expect(terms).toContain('library')
+    expect(terms).toContain('vault')
     expect(terms).toContain('30')
 
-    // corroboration 检查：target 字段不含 library 或 30
+    // corroboration 检查：target 字段不含 vault 或 30
     const corroborates = retrievalContentTerms(parsed)
     expect(corroborates).toContain('ai')
 
-    // 核心问题：当 contentTerms = ['library', '30'] 时
-    // - itemCorroboratesContentTerms 检查：any field 含 "library" or "30"
-    // - target 字段无 "library" → false → filter out
+    // 核心问题：当 contentTerms = ['vault', '30'] 时
+    // - itemCorroboratesContentTerms 检查：any field 含 "vault" or "30"
+    // - target 字段无 "vault" → false → filter out
     // - target 在 RRF fusion 后被 corroboration 删除
 
-    // 验证：fieldCorroboratesTerm 对 "library" 检查 target 字段
+    // 验证：fieldCorroboratesTerm 对 "vault" 检查 target 字段
     // title = "AI Agent Memory Architecture"
-    // fieldCorroboratesTerm(title, "library") → false
+    // fieldCorroboratesTerm(title, "vault") → false
     // → itemCorroboratesContentTerms → false → target 被过滤
 
     // 关键条件：wrongParsed 有 time constraint 吗？

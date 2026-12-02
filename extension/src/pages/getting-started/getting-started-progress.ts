@@ -5,7 +5,7 @@ import {
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 
 /** Getting Started 库侧三态：导入中 / 可召 / 空书签。 */
-export type GettingStartedLibraryPhase = 'importing' | 'ready' | 'empty'
+export type GettingStartedVaultPhase = 'importing' | 'ready' | 'empty'
 
 /** 授权卡 UI 阶段：征求 → 导入中 → 已授权 → 失败可重试。 */
 export type GettingStartedConsentUiPhase =
@@ -42,7 +42,7 @@ export interface GettingStartedProgress {
   /** 引导完成 = 召回成功 */
   allDone: boolean
   /** 主区三态 */
-  libraryPhase: GettingStartedLibraryPhase
+  vaultPhase: GettingStartedVaultPhase
 }
 
 /**
@@ -57,19 +57,19 @@ export function deriveGettingStartedProgress(input: {
 }): GettingStartedProgress {
   const canRecall = input.bookmarkCount > 0
   const recallDone = input.firstRecallOpenDone
-  let libraryPhase: GettingStartedLibraryPhase
+  let vaultPhase: GettingStartedVaultPhase
   if (canRecall) {
-    libraryPhase = 'ready'
+    vaultPhase = 'ready'
   } else if (input.inventorySettling) {
-    libraryPhase = 'importing'
+    vaultPhase = 'importing'
   } else {
-    libraryPhase = 'empty'
+    vaultPhase = 'empty'
   }
   return {
     canRecall,
     recallDone,
     allDone: recallDone,
-    libraryPhase
+    vaultPhase
   }
 }
 
@@ -105,7 +105,7 @@ export function isGettingStartedInventorySettling(input: {
 /**
  * 从摘录条数推导库侧 phase（无 settling；空=诚实未存过）。
  */
-export function deriveGettingStartedExcerptPhase(excerptCount: number): GettingStartedLibraryPhase {
+export function deriveGettingStartedExcerptPhase(excerptCount: number): GettingStartedVaultPhase {
   return excerptCount > 0 ? 'ready' : 'empty'
 }
 

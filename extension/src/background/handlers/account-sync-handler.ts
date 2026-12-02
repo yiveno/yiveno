@@ -4,9 +4,9 @@
  */
 
 import {
-  clearAccountLibraryOnSignOut,
-  remapAccountLibraryToLocalProfile
-} from '@/application/identity/clear-account-library-on-sign-out'
+  clearAccountVaultOnSignOut,
+  remapAccountVaultToLocalProfile
+} from '@/application/identity/clear-account-vault-on-sign-out'
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
@@ -398,13 +398,13 @@ export async function handleAuthSignOut(
         }
       }
       {
-        const cleared = await clearAccountLibraryOnSignOut(binding.accountId, remapOptions)
+        const cleared = await clearAccountVaultOnSignOut(binding.accountId, remapOptions)
         clearedCount = cleared.clearedCount
         releasedToLocalCount = cleared.remappedBookmarks + cleared.remappedExcerpts
       }
     } else if (mode === 'keep_local') {
       {
-        const cleared = await clearAccountLibraryOnSignOut(binding.accountId, remapOptions)
+        const cleared = await clearAccountVaultOnSignOut(binding.accountId, remapOptions)
         clearedCount = cleared.clearedCount
         releasedToLocalCount = cleared.remappedBookmarks + cleared.remappedExcerpts
       }
@@ -491,7 +491,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
           logger.warn('Auth', 'device invalid 退登前 flush 失败（仍全量回迁）', error)
         }
         try {
-          await remapAccountLibraryToLocalProfile(displacedAccountId)
+          await remapAccountVaultToLocalProfile(displacedAccountId)
         } catch (error) {
           logger.warn('Auth', 'device invalid 退登回迁账号桶失败', error)
         }
@@ -511,7 +511,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
           reason: 'device_revalidate_invalid',
           detail: revalidated.reason,
           flushOk,
-          remappedLibrary: true
+          remappedVault: true
         })
         return {
           ok: true,
@@ -544,7 +544,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
           logger.warn('Auth', '会话作废退登前 flush 失败（仍全量回迁保留本机）', error)
         }
         try {
-          await remapAccountLibraryToLocalProfile(displacedAccountId)
+          await remapAccountVaultToLocalProfile(displacedAccountId)
         } catch (error) {
           logger.warn('Auth', '会话作废退登回迁账号桶失败', error)
         }
@@ -572,7 +572,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
           detail: revalidated.reason,
           flushOk,
           openedLogin: false,
-          remappedLibrary: true
+          remappedVault: true
         })
         return {
           ok: true,
@@ -1562,4 +1562,4 @@ export {
   handleClearLocalMemory,
   handleClearLocalRecallAdaptation,
   handleGetSubscriptionStatus
-} from '@/background/handlers/account-library-handlers'
+} from '@/background/handlers/account-vault-handlers'

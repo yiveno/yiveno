@@ -1,5 +1,5 @@
 /**
- * 冷启动三阶段门禁编排：library align → 规则 enrichment 全量 → embed/LLM 尽力。
+ * 冷启动三阶段门禁编排：vault align → 规则 enrichment 全量 → embed/LLM 尽力。
  * 书签 bulk 用户主进度在 Getting Started；本 pipeline 的 import 阶段仅为等待/幂等对齐。
  * Getting Started 可跳过；本 pipeline 是 Side Panel 全屏进度的工程门禁。
  */

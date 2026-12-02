@@ -82,7 +82,7 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
-import { cleanupProbeLibrary } from '@/dev/probe/recall-probe-cleanup-service'
+import { cleanupProbeVault } from '@/dev/probe/recall-probe-cleanup-service'
 
 const OWNER_ID = '00000000-0000-4000-8000-000000000099'
 
@@ -193,7 +193,7 @@ function stubChromeBookmarkTree(): void {
   mocks.removeTree.mockResolvedValue(undefined)
 }
 
-describe('cleanupProbeLibrary', () => {
+describe('cleanupProbeVault', () => {
   const noiseBookmark = bookmark({
     id: '11111111-1111-4111-8111-111111111101',
     url: 'https://www.nytimes.com/probe/bm/1',
@@ -250,7 +250,7 @@ describe('cleanupProbeLibrary', () => {
 
   it('未选任何类别时报错', async () => {
     await expect(
-      cleanupProbeLibrary({
+      cleanupProbeVault({
         noiseOrDiversity: false,
         curatedProbe: false,
         allMemory: false,
@@ -262,7 +262,7 @@ describe('cleanupProbeLibrary', () => {
   })
 
   it('dryRun 返回与计划一致的计数且零写入', async () => {
-    const preview = await cleanupProbeLibrary({
+    const preview = await cleanupProbeVault({
       noiseOrDiversity: true,
       curatedProbe: false,
       allMemory: false,
@@ -304,13 +304,13 @@ describe('cleanupProbeLibrary', () => {
       wipeChromeBookmarkChildren: false
     }
 
-    const preview = await cleanupProbeLibrary({ ...payload, dryRun: true })
+    const preview = await cleanupProbeVault({ ...payload, dryRun: true })
     expect(preview.dryRun).toBe(true)
     if (!preview.dryRun) {
       throw new Error('expected dryRun')
     }
 
-    const executed = await cleanupProbeLibrary(payload)
+    const executed = await cleanupProbeVault(payload)
     expect(executed.dryRun).toBe(false)
     if (executed.dryRun) {
       throw new Error('expected execute')
@@ -348,7 +348,7 @@ describe('cleanupProbeLibrary', () => {
       }
     })
 
-    const preview = await cleanupProbeLibrary({
+    const preview = await cleanupProbeVault({
       noiseOrDiversity: true,
       curatedProbe: false,
       allMemory: false,
@@ -377,7 +377,7 @@ describe('cleanupProbeLibrary', () => {
       urls: ['https://example.com/a', 'https://example.com/b']
     })
 
-    const preview = await cleanupProbeLibrary({
+    const preview = await cleanupProbeVault({
       noiseOrDiversity: true,
       curatedProbe: false,
       allMemory: false,

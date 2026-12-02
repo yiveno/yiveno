@@ -127,9 +127,9 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
 vi.mock('@/application/identity/orphan-owner-buckets', () => ({
   summarizeOrphanOwnerBuckets: vi.fn()
 }))
-vi.mock('@/application/identity/clear-account-library-on-sign-out', () => ({
-  clearAccountLibraryOnSignOut: vi.fn(),
-  remapAccountLibraryToLocalProfile: vi.fn()
+vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
+  clearAccountVaultOnSignOut: vi.fn(),
+  remapAccountVaultToLocalProfile: vi.fn()
 }))
 vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: vi.fn()

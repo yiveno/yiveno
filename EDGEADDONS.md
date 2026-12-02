@@ -18,11 +18,11 @@ Save what matters. Find it later.
 
 Yiveno helps you find what you already saved on the web — highlights, snippets, and bookmarks you captured with a light touch.
 
-Capture while you browse: select text and save it in one step, or pull in bookmarks when you want them in your library. Add a short note if it helps future-you remember why it mattered.
+Capture while you browse: select text and save it in one step, or pull in bookmarks when you want them in your vault. Add a short note if it helps future-you remember why it mattered.
 
-When you only remember a fragment — a phrase, a site name, a rough topic — open Find in the side panel and describe what you're looking for in your own words. Yiveno surfaces a short neighborhood of closest matches from your library. You pick the right one; nothing claims to be the only answer.
+When you only remember a fragment — a phrase, a site name, a rough topic — open Find in the side panel and describe what you're looking for in your own words. Yiveno surfaces a short neighborhood of closest matches from your vault. You pick the right one; nothing claims to be the only answer.
 
-You can also type `yi` in the address bar for a quick jump when you remember a keyword, open your full Library to browse what you saved, and adjust settings when you want cloud sync or account features.
+You can also type `yi` in the address bar for a quick jump when you remember a keyword, open your full Vault to browse what you saved, and adjust settings when you want cloud sync or account features.
 
 Your saves stay on this device by default. Cloud sync and sign-in are optional and off until you turn them on. Yiveno does not read your full browsing history or upload pages you never chose to save.
 
@@ -50,7 +50,7 @@ Edge Add-ons requires at least a **logo** and **small promotional tile**. Reuse 
 | Small Promo Tile       | 440×280             | Ready (interim) | `docs/design/brand-assets/chrome-web-store/chrome-web-store-small-promo-440x280.png` |
 | Screenshot 1           | 1280×800 or 640×400 | Ready (interim) | `docs/design/brand-assets/chrome-web-store/screenshot-01-brand-focus-1280x800.png`   |
 | Screenshot 2           | 1280×800 or 640×400 | Ready (interim) | `docs/design/brand-assets/chrome-web-store/screenshot-02-brand-connect-1280x800.png` |
-| Product UI screenshots | same                | Pending         | Find Side Panel / Capture / Library — see `CHROMEWEBSTORE.md` Screenshot Notes       |
+| Product UI screenshots | same                | Pending         | Find Side Panel / Capture / Vault — see `CHROMEWEBSTORE.md` Screenshot Notes         |
 
 **双店共用：** 母本目录 `docs/design/brand-assets/chrome-web-store/`（不进扩展包）；Edge 提交可直接上传同批图，无需第二套品牌方向。
 
@@ -130,7 +130,7 @@ https://yiveno.com/privacy
 
 - Same MV3 ZIP as Chrome Web Store submission (`bun run --cwd extension build:prod` strips localhost Worker host).
 - Do not claim “Chrome-only” in Edge listing copy.
-- Local-first library; neighborhood Find, not oracle single answer.
+- Local-first vault; neighborhood Find, not oracle single answer.
 - Manual ZIP sideload is **not** the mainland primary path (ADR-020).
 
 ### Rejection History

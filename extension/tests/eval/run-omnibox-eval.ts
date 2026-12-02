@@ -84,7 +84,7 @@ export async function runOmniboxEval(
       expectationKind: expectation.kind,
       ...(expectation.kind !== 'no_match' ? { expectedId: expectation.expectedId } : {}),
       result,
-      goldInLibrary: true
+      goldInVault: true
     })
     caseResults.push({
       caseId: evalCase.id,

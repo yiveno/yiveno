@@ -6,13 +6,13 @@ import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { t } from '@/infrastructure/i18n/t'
 import type { GettingStartedRecallCard } from '@/pages/getting-started/map-getting-started-recall-card'
-import type { GettingStartedLibraryPhase } from '@/pages/getting-started/getting-started-progress'
+import type { GettingStartedVaultPhase } from '@/pages/getting-started/getting-started-progress'
 
 defineOptions({ name: 'GettingStartedRecallPanel' })
 
 const props = withDefaults(
   defineProps<{
-    libraryPhase: GettingStartedLibraryPhase
+    vaultPhase: GettingStartedVaultPhase
     suggestions: GettingStartedSuggestion[]
     /** 书签 tab：LLM/模板示意 clue（单条展示 + 随机切换） */
     oralClues?: string[]
@@ -60,7 +60,7 @@ const oralIndex = ref(0)
 
 const showOralSample = computed(
   () =>
-    props.libraryPhase === 'ready' &&
+    props.vaultPhase === 'ready' &&
     (props.oralCluesGenerating || props.oralClues.length > 0) &&
     !props.primaryCard &&
     !props.busy
@@ -95,7 +95,7 @@ watch(currentOralClue, clue => {
 })
 
 const canSubmit = computed(
-  () => props.libraryPhase === 'ready' && !props.busy && clueDraft.value.trim().length > 0
+  () => props.vaultPhase === 'ready' && !props.busy && clueDraft.value.trim().length > 0
 )
 
 function handleSubmit(): void {
@@ -125,7 +125,7 @@ function handleShuffleOral(): void {
 
 function handleTrySidePanel(): void {
   const clue = (currentOralClue.value || clueDraft.value).trim()
-  if (!clue || props.libraryPhase !== 'ready' || props.trySidePanelBusy) {
+  if (!clue || props.vaultPhase !== 'ready' || props.trySidePanelBusy) {
     return
   }
   emit('trySidePanel', clue)
@@ -143,12 +143,12 @@ defineExpose({
     class="gs-recall"
     :aria-label="sectionAriaLabel ?? t('getting_started_recall_card_aria')"
   >
-    <template v-if="libraryPhase === 'importing'">
+    <template v-if="vaultPhase === 'importing'">
       <p class="gs-recall__status-title">{{ t('getting_started_importing_title') }}</p>
       <p class="gs-recall__status-body">{{ t('getting_started_importing_body') }}</p>
     </template>
 
-    <template v-else-if="libraryPhase === 'empty'">
+    <template v-else-if="vaultPhase === 'empty'">
       <p class="gs-recall__status-title">{{ t('getting_started_empty_title') }}</p>
       <p class="gs-recall__status-body">{{ t('getting_started_empty_body') }}</p>
     </template>

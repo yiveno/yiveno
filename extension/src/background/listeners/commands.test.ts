@@ -10,14 +10,11 @@ import {
   resetCommandListenersForTests
 } from '@/background/listeners/commands'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
-import {
-  focusOrOpenLibraryTab,
-  focusOrOpenSettingsTab
-} from '@/infrastructure/browser/extension-tab'
+import { focusOrOpenVaultTab, focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { dispatchSelectionToolbarCommand } from '@/infrastructure/browser/selection-toolbar-command'
 
 vi.mock('@/infrastructure/browser/extension-tab', () => ({
-  focusOrOpenLibraryTab: vi.fn().mockResolvedValue(true),
+  focusOrOpenVaultTab: vi.fn().mockResolvedValue(true),
   focusOrOpenSettingsTab: vi.fn().mockResolvedValue(true)
 }))
 
@@ -81,11 +78,11 @@ describe('command listeners', () => {
     }
   })
 
-  it('open_library 打开失败时闪 error badge', async () => {
-    vi.mocked(focusOrOpenLibraryTab).mockResolvedValueOnce(false)
+  it('open_vault 打开失败时闪 error badge', async () => {
+    vi.mocked(focusOrOpenVaultTab).mockResolvedValueOnce(false)
     registerCommandListeners()
 
-    await dispatchExtensionCommand('open_library')
+    await dispatchExtensionCommand('open_vault')
 
     expect(flashActionBadge).toHaveBeenCalledWith('error')
   })

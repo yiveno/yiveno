@@ -29,7 +29,7 @@
 | **运行探针**     | `DEV_RUN_PROBE_BATCH`：精选全部 suggestedClues + 已种库 diversity 带线索条目；`entry=omnibox`；`judgeProbeNeighborhood(k=3)`；历史与两次运行指标 diff                                 |
 | **清理**         | 一键：清除半仿真与干扰 · 清除全部测试条目 · 清空整库；选项可组合范围 / 类型 / Chrome → `DEV_PROBE_CLEANUP`（同步剪枝 key→id 映射）                                                    |
 
-盘点（`DEV_PROBE_LIBRARY_SNAPSHOT`）/ 夹具列表（`DEV_LIST_PROBE_FIXTURES`）/ 回溯等仍在 DEV 消息与 SW 辅入口；**不在 Console UI**。11 条 Omnibox smoke（`runProbeOmniboxSmoke`）保留作手测对齐，**不是**数据驱动 runner。
+盘点（`DEV_PROBE_VAULT_SNAPSHOT`）/ 夹具列表（`DEV_LIST_PROBE_FIXTURES`）/ 回溯等仍在 DEV 消息与 SW 辅入口；**不在 Console UI**。11 条 Omnibox smoke（`runProbeOmniboxSmoke`）保留作手测对齐，**不是**数据驱动 runner。
 
 `DEV_PURGE_PROBE_NOISE` 仍可用（等价于清除半仿真与无关干扰 + 移除 Probe 文件夹）。
 
@@ -88,7 +88,7 @@
 
 **门禁：** 上表全部仅 DEV；`vite build --mode production` 不挂载、不产出 Probe Console。
 
-**消息（Console / sendMessage）：** `DEV_SEED_RECALL_PROBE` · `DEV_PROBE_CLEANUP` · `DEV_PURGE_PROBE_NOISE` · `DEV_RUN_PROBE_BATCH` · `DEV_GET_PROBE_BATCH_PROGRESS` · `DEV_LIST_PROBE_RUNS` · `DEV_GET_PROBE_RUN` · `DEV_DIFF_PROBE_RUNS` · `DEV_BACKDATE_MEMORY_SAVED_AT` · `DEV_PROBE_LIBRARY_SNAPSHOT` · `DEV_LIST_PROBE_FIXTURES`
+**消息（Console / sendMessage）：** `DEV_SEED_RECALL_PROBE` · `DEV_PROBE_CLEANUP` · `DEV_PURGE_PROBE_NOISE` · `DEV_RUN_PROBE_BATCH` · `DEV_GET_PROBE_BATCH_PROGRESS` · `DEV_LIST_PROBE_RUNS` · `DEV_GET_PROBE_RUN` · `DEV_DIFF_PROBE_RUNS` · `DEV_BACKDATE_MEMORY_SAVED_AT` · `DEV_PROBE_VAULT_SNAPSHOT` · `DEV_LIST_PROBE_FIXTURES`
 
 **SW 硬约束：** Service Worker 禁止动态 `import()`。bootstrap 门闩在 `bootstrap-ready.ts`；listeners / DEV handler 须**静态** import（勿再为「破环」写 `await import(...)`）。
 
@@ -206,7 +206,7 @@ const sketch = await yiveno.exportDualThreadAggregateSketch()
 
 const gap = yiveno.assessKnownGoldRecallGap({
   goldId: '…',
-  goldInLibrary: true,
+  goldInVault: true,
   candidateIds: ['…'], // 可选
   neighborhoodIds: ['…'],
   firstScreenSize: 5
@@ -275,7 +275,7 @@ await yiveno.backdateMemorySavedAt({
 | `DEV_GET_PROBE_RUN`            | `{ runId }`                       | `DevGetProbeRunResponse`           | 单次完整报告                                      |
 | `DEV_DIFF_PROBE_RUNS`          | `{ beforeRunId, afterRunId }`     | `DevDiffProbeRunsResponse`         | 两次聚合指标 diff                                 |
 | `DEV_BACKDATE_MEMORY_SAVED_AT` | `BackdateMemorySavedAtPayload`    | `DevBackdateMemorySavedAtResponse` | 与 `yiveno.backdateMemorySavedAt` 同实现          |
-| `DEV_PROBE_LIBRARY_SNAPSHOT`   | —                                 | `DevProbeLibrarySnapshotResponse`  | Probe Console 库盘点                              |
+| `DEV_PROBE_VAULT_SNAPSHOT`     | —                                 | `DevProbeVaultSnapshotResponse`    | Probe Console 库盘点                              |
 | `DEV_LIST_PROBE_FIXTURES`      | `{ personas? }`                   | `DevListProbeFixturesResponse`     | 精选夹具目录（不写库）                            |
 
 生产构建：`errorCode: 'DEV_ONLY'`。

@@ -7,7 +7,7 @@ export function shouldShowChromeBookmarkSyncSuggestion(input: {
   syncEnabled: boolean
   dismissed: boolean
   /** ready / empty 两态展示；importing 等不展示 */
-  libraryPhase: 'importing' | 'ready' | 'empty'
+  vaultPhase: 'importing' | 'ready' | 'empty'
 }): boolean {
   if (!input.importCompleted) {
     return false
@@ -18,5 +18,5 @@ export function shouldShowChromeBookmarkSyncSuggestion(input: {
   if (input.dismissed) {
     return false
   }
-  return input.libraryPhase === 'ready' || input.libraryPhase === 'empty'
+  return input.vaultPhase === 'ready' || input.vaultPhase === 'empty'
 }

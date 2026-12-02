@@ -132,7 +132,7 @@ describe('parseRecallClue', () => {
 
   it('a few months back / last month → month 级标签（勿并入 a_while_ago）', () => {
     expect(
-      parseRecallClue('something about public libraries i saved a few months back', {
+      parseRecallClue('something about public archives i saved a few months back', {
         nowMs: NOW_MS
       }).timeRange?.label
     ).toBe('few_months_ago')

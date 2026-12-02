@@ -118,7 +118,7 @@ describe('completeRecallFramingNlgWithLlm usage 计量', () => {
       parsed,
       outcome: 'need_a_clue',
       facts: baseFacts,
-      rulesBaseline: 'Looking for video in your library.',
+      rulesBaseline: 'Looking for video in your vault.',
       complete: async () => {
         throw new Error('should use detailed')
       },

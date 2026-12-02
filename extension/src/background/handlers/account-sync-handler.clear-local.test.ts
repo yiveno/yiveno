@@ -174,7 +174,7 @@ describe('handleClearLocalRecallAdaptation', () => {
     clearRecallTelemetryEventsMock.mockResolvedValue(undefined)
   })
 
-  it('仅清 Outcome 对与 TTE 环，不碰记忆库', async () => {
+  it('仅清 Outcome 对与 TTE 环，不碰金库', async () => {
     const response = await handleClearLocalRecallAdaptation()
     expect(response).toEqual({
       ok: true,

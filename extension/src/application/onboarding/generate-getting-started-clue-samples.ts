@@ -2,7 +2,7 @@
  * Getting Started：挑一条真实书签 → LLM 一次 4 条口语 clue（失败回退标题模板）。
  */
 
-import type { BookmarkLibraryIndexNode } from '@/core/memory/bookmark-library-index'
+import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import type { GsClueSamplesOrigin } from '@/core/onboarding/gs-clue-samples'
 import { resolveGettingStartedSampleSuggestions } from '@/core/onboarding/pick-getting-started-bookmark-sample'
 import { requestGettingStartedClueSamples } from '@/infrastructure/ai/gs-clue-samples-api-client'
@@ -25,8 +25,8 @@ export type GenerateGettingStartedClueSamplesResult = {
 }
 
 function pickBookmarkSource(
-  nodes: readonly BookmarkLibraryIndexNode[]
-): BookmarkLibraryIndexNode | null {
+  nodes: readonly BookmarkVaultIndexNode[]
+): BookmarkVaultIndexNode | null {
   const bookmarks = nodes
     .filter(node => node.kind === 'bookmark' && node.title.trim().length > 0)
     .sort((a, b) => {
@@ -49,7 +49,7 @@ function pickBookmarkSource(
 }
 
 function templateCluesFromNodes(
-  nodes: readonly BookmarkLibraryIndexNode[],
+  nodes: readonly BookmarkVaultIndexNode[],
   fallbackClue: string
 ): string[] {
   const samples = resolveGettingStartedSampleSuggestions(nodes, fallbackClue)
@@ -60,7 +60,7 @@ function templateCluesFromNodes(
  * 生成示意 clue：缓存命中直接返回；关 AI / 失败 → 标题模板。
  */
 export async function generateGettingStartedClueSamples(input: {
-  nodes: readonly BookmarkLibraryIndexNode[]
+  nodes: readonly BookmarkVaultIndexNode[]
   fallbackClue: string
 }): Promise<GenerateGettingStartedClueSamplesResult | null> {
   const startedAt = flowStart('Onboarding', 'GS 示意 clue 生成')

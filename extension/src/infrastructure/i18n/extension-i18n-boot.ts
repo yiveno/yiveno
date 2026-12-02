@@ -5,7 +5,7 @@ import { logger } from '@/infrastructure/logging/logger'
 
 /** 扩展 HTML 页面入口 id（与 Vite 多页入口一一对应）。 */
 export type ExtensionPageId =
-  'sidepanel' | 'settings' | 'library' | 'detail' | 'getting_started' | 'review'
+  'sidepanel' | 'settings' | 'vault' | 'detail' | 'getting_started' | 'review'
 
 /** Content script bundle id（独立入口，无 document title）。 */
 export type ContentScriptBundleId = 'selection_toolbar'
@@ -13,7 +13,7 @@ export type ContentScriptBundleId = 'selection_toolbar'
 const EXTENSION_PAGE_TITLE_KEYS: Record<ExtensionPageId, MessageKey> = {
   sidepanel: 'page_title_sidepanel',
   settings: 'page_title_settings',
-  library: 'page_title_library',
+  vault: 'page_title_vault',
   detail: 'page_title_detail',
   getting_started: 'page_title_getting_started',
   review: 'page_title_review'
@@ -32,7 +32,7 @@ const CRITICAL_MESSAGE_KEYS_BY_PAGE: Record<ExtensionPageId, readonly MessageKey
     'nav_aria_label'
   ],
   settings: ['settings_title', 'settings_tabs_aria', 'nav_aria_label'],
-  library: ['library_title', 'library_tabs_aria', 'nav_aria_label'],
+  vault: ['vault_title', 'vault_tabs_aria', 'nav_aria_label'],
   detail: ['detail_title', 'nav_aria_label'],
   getting_started: [
     'getting_started_eyebrow',

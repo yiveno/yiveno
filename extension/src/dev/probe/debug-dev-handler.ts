@@ -26,7 +26,7 @@ import {
   type DevListProbeFixturesResponse,
   type DevListProbeRunsResponse,
   type DevProbeCleanupResponse,
-  type DevProbeLibrarySnapshotResponse,
+  type DevProbeVaultSnapshotResponse,
   type DevProbeSeedAssertResponse,
   type DevProbeUsersimImportResponse,
   type DevPurgeProbeNoiseResponse,
@@ -44,15 +44,15 @@ import {
   PROBE_COLD_MEMORY_CLUE,
   measureRecallFallbackLatency
 } from '@/dev/probe/probe-cold-memory-latency'
-import { buildProbeLibrarySnapshot } from '@/dev/probe/probe-library-snapshot'
+import { buildProbeVaultSnapshot } from '@/dev/probe/probe-vault-snapshot'
 import {
   getProbeRunRecord,
   listProbeRunHistorySummaries,
   listProbeRunRecords
 } from '@/dev/probe/probe-run-history-storage'
 import { runProbeSeedAssertions } from '@/dev/probe/recall-probe-assert-service'
-import { cleanupProbeLibrary } from '@/dev/probe/recall-probe-cleanup-service'
-import { purgeProbeNoiseFromLibrary } from '@/dev/probe/recall-probe-purge-service'
+import { cleanupProbeVault } from '@/dev/probe/recall-probe-cleanup-service'
+import { purgeProbeNoiseFromVault } from '@/dev/probe/recall-probe-purge-service'
 import { seedRecallProbeCorpus } from '@/dev/probe/recall-probe-seed-service'
 import { importUserSimVisiblePackage } from '@/dev/probe/recall-probe-usersim-import-service'
 
@@ -86,7 +86,7 @@ export async function handleDebugBackgroundMessage(
     }
     case 'DEV_PURGE_PROBE_NOISE': {
       try {
-        const result = await purgeProbeNoiseFromLibrary()
+        const result = await purgeProbeNoiseFromVault()
         const ok: DevPurgeProbeNoiseResponse = { ok: true, ...result }
         return ok
       } catch (error) {
@@ -101,7 +101,7 @@ export async function handleDebugBackgroundMessage(
     case 'DEV_PROBE_CLEANUP': {
       try {
         const parsed = parseProbeCleanupPayload(message.payload)
-        const result = await cleanupProbeLibrary(parsed)
+        const result = await cleanupProbeVault(parsed)
         const ok: DevProbeCleanupResponse = { ok: true, ...result }
         return ok
       } catch (error) {
@@ -134,13 +134,13 @@ export async function handleDebugBackgroundMessage(
         return failed
       }
     }
-    case 'DEV_PROBE_LIBRARY_SNAPSHOT': {
+    case 'DEV_PROBE_VAULT_SNAPSHOT': {
       try {
-        const snapshot = await buildProbeLibrarySnapshot()
-        const ok: DevProbeLibrarySnapshotResponse = { ok: true, ...snapshot }
+        const snapshot = await buildProbeVaultSnapshot()
+        const ok: DevProbeVaultSnapshotResponse = { ok: true, ...snapshot }
         return ok
       } catch (error) {
-        const failed: DevProbeLibrarySnapshotResponse = {
+        const failed: DevProbeVaultSnapshotResponse = {
           ok: false,
           errorCode: 'DEV_SNAPSHOT_FAILED',
           ...(error instanceof Error ? { error: error.message } : {})

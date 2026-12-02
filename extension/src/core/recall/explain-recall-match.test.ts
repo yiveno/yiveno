@@ -118,7 +118,7 @@ describe('explain-recall-match', () => {
       },
       testTranslateEn
     )
-    expect(explanation.primary).toBe('Fits this type in your library')
+    expect(explanation.primary).toBe('Fits this type in your vault')
     expect(explanation.primary).not.toMatch(/containing/)
     expect(explanation.secondary).toContain('outcomePair')
     expect(getRecallMatchFieldShortLabel('constraint_neighborhood', testTranslateEn)).toBe('type')

@@ -146,7 +146,7 @@ function finalizeExtensionDist() {
   flattenPageHtml('sidepanel')
   flattenPageHtml('settings')
   flattenPageHtml('detail')
-  flattenPageHtml('library')
+  flattenPageHtml('vault')
   flattenPageHtml('review')
   flattenPageHtml('getting-started')
 
@@ -177,7 +177,7 @@ function finalizeExtensionDist() {
     'sidepanel.html',
     'settings.html',
     'detail.html',
-    'library.html',
+    'vault.html',
     'review.html',
     'getting-started.html',
     'manifest.json'

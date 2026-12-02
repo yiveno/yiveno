@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   getThirdPartyCorpusSummaryMock,
   deleteThirdPartyCorpusBySourceMock,
-  invalidateBookmarkLibraryTreeCacheMock
+  invalidateBookmarkVaultTreeCacheMock
 } = vi.hoisted(() => ({
   getThirdPartyCorpusSummaryMock: vi.fn(),
   deleteThirdPartyCorpusBySourceMock: vi.fn(),
-  invalidateBookmarkLibraryTreeCacheMock: vi.fn()
+  invalidateBookmarkVaultTreeCacheMock: vi.fn()
 }))
 
 vi.mock('@/application/capture/import-third-party-corpus-service', () => ({
@@ -17,10 +17,10 @@ vi.mock('@/application/capture/import-third-party-corpus-service', () => ({
   importThirdPartyCorpusExport: vi.fn()
 }))
 
-vi.mock('@/application/memory/bookmark-library-tree-cache', () => ({
-  getLastBuiltBookmarkLibraryTree: vi.fn(),
-  invalidateBookmarkLibraryTreeCache: invalidateBookmarkLibraryTreeCacheMock,
-  rememberBookmarkLibraryTreeBuild: vi.fn()
+vi.mock('@/application/memory/bookmark-vault-tree-cache', () => ({
+  getLastBuiltBookmarkVaultTree: vi.fn(),
+  invalidateBookmarkVaultTreeCache: invalidateBookmarkVaultTreeCacheMock,
+  rememberBookmarkVaultTreeBuild: vi.fn()
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -66,6 +66,6 @@ describe('import-handler 第三方摘要与按来源删除', () => {
     const response = await handleDeleteThirdPartyCorpusBySource({ source: 'pocket' })
     expect(response).toEqual({ ok: true, deletedCount: 4 })
     expect(deleteThirdPartyCorpusBySourceMock).toHaveBeenCalledWith('pocket')
-    expect(invalidateBookmarkLibraryTreeCacheMock).toHaveBeenCalled()
+    expect(invalidateBookmarkVaultTreeCacheMock).toHaveBeenCalled()
   })
 })

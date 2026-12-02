@@ -57,7 +57,7 @@ import {
   resolveRecallShellBookmarkFuel,
   shouldShowRecallEmptyImportCta,
   shouldShowRecallEmptyBookmarkSettingsCta,
-  type RecallShellLibraryState
+  type RecallShellVaultState
 } from '@/core/recall/recall-shell-empty-copy'
 import { getTimeOfDayGreeting } from '@/core/recall/time-of-day-greeting'
 import {
@@ -93,7 +93,7 @@ import {
   readFirstDataEncouragementShown,
   RECALL_PREFILL_SESSION_KEY
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import { MEMORY_LIBRARY_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-library-revision-storage'
+import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
 import { showAppToast } from '@/infrastructure/ui/use-app-toast'
 
 /**
@@ -168,7 +168,7 @@ export type UseSidepanelColdStartResult = {
   coldStartEnrichmentBatch: Ref<ColdStartEnrichmentBatch | null>
   coldStartPostReleaseDismissedReadyAt: Ref<string | null>
   pendingGsPrefillRecall: Ref<string | null>
-  libraryState: Ref<RecallShellLibraryState>
+  vaultState: Ref<RecallShellVaultState>
   excerptCaptureCount: Ref<number>
   /** 同窗 Getting Started 是否开着（首存引导避让）。 */
   gettingStartedTabOpen: Ref<boolean>
@@ -198,7 +198,7 @@ export type UseSidepanelColdStartResult = {
     changes: Record<string, chrome.storage.StorageChange>,
     areaName: string
   ) => void
-  handleLibraryMembershipStorageChanged: (
+  handleVaultMembershipStorageChanged: (
     changes: Record<string, chrome.storage.StorageChange>,
     areaName: string
   ) => void
@@ -215,7 +215,7 @@ export type UseSidepanelColdStartResult = {
   handleOpenAccountSettings: () => void
   /** 行为空态：打开 Settings 浏览记录导入锚点。 */
   handleOpenBehaviorImportSettings: () => void
-  probeMemoryLibrary: () => Promise<void>
+  probeMemoryVault: () => Promise<void>
   /** 本机书签语料条数；探测失败为 null。 */
   bookmarkCount: Ref<number | null>
   /**
@@ -264,9 +264,9 @@ export function useSidepanelColdStart(
    * Getting Started Try it 预填：门禁未放行时挂起，ready 后再自动提交（§5.8.1 首召质量）。
    */
   const pendingGsPrefillRecall = ref<string | null>(null)
-  const libraryState = ref<RecallShellLibraryState>('unknown')
+  const vaultState = ref<RecallShellVaultState>('unknown')
   /**
-   * 本机书签 Memory 条数（与 libraryState 分开：库可因摘录非空，但书签语料仍为 0）。
+   * 本机书签 Memory 条数（与 vaultState 分开：库可因摘录非空，但书签语料仍为 0）。
    * `null` = 未探测或失败。
    */
   const bookmarkCount = ref<number | null>(null)
@@ -478,12 +478,12 @@ export function useSidepanelColdStart(
   }
 
   /**
-   * 库成员 / 设置 / 书签导入变更信号：划存 bump `excerptCaptureCount` / `memoryLibraryRevision`；
+   * 库成员 / 设置 / 书签导入变更信号：划存 bump `excerptCaptureCount` / `memoryVaultRevision`；
    * Settings 一次性导入写 `chrome_bookmark_import`；设置变更写 `userSettings`。
    * Panel 一直开着时无 visibilitychange，须靠此把空态 / 首存引导对齐到最新库态。
    * 仅可见时刷 DOM（与 ADR-019 可见门禁同向）；不可见留给回前台 probe。
    */
-  function handleLibraryMembershipStorageChanged(
+  function handleVaultMembershipStorageChanged(
     changes: Record<string, chrome.storage.StorageChange>,
     areaName: string
   ): void {
@@ -491,7 +491,7 @@ export function useSidepanelColdStart(
       return
     }
     const membershipTouched =
-      EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes || MEMORY_LIBRARY_REVISION_LOCAL_KEY in changes
+      EXCERPT_CAPTURE_COUNT_LOCAL_KEY in changes || MEMORY_VAULT_REVISION_LOCAL_KEY in changes
     const settingsOrImportTouched =
       USER_SETTINGS_STORAGE_KEY in changes ||
       CHROME_BOOKMARK_IMPORT_STORAGE_KEY in changes ||
@@ -504,7 +504,7 @@ export function useSidepanelColdStart(
     }
     if (membershipTouched) {
       void loadFirstSaveState()
-      void probeMemoryLibrary()
+      void probeMemoryVault()
     }
     if (settingsOrImportTouched) {
       // 一次性导入可能已 completed：须直接 startImportPolling 读最新 importedCount，
@@ -512,7 +512,7 @@ export function useSidepanelColdStart(
       void refreshBookmarkImportSkipped()
       void refreshBookmarkIngestSetting()
       startImportPolling()
-      void probeMemoryLibrary()
+      void probeMemoryVault()
     }
   }
 
@@ -662,7 +662,7 @@ export function useSidepanelColdStart(
     if (probed > 0) {
       return probed
     }
-    if (libraryState.value === 'ready' && excerptCaptureCount.value === 0) {
+    if (vaultState.value === 'ready' && excerptCaptureCount.value === 0) {
       return 1
     }
     return 0
@@ -683,7 +683,7 @@ export function useSidepanelColdStart(
   )
 
   const idleEmptyCopy = computed(() =>
-    getRecallShellIdleEmptyCopy(libraryState.value, t, {
+    getRecallShellIdleEmptyCopy(vaultState.value, t, {
       firstSaveGuidance: firstSaveGuidanceMode.value,
       gettingStartedOpen: gettingStartedTabOpen.value,
       bookmarkFuel: bookmarkFuel.value,
@@ -696,7 +696,7 @@ export function useSidepanelColdStart(
   /** 空库 + 未开灌库：Idle 展示导入书签 CTA。 */
   const showEmptyImportCta = computed(() =>
     shouldShowRecallEmptyImportCta({
-      library: libraryState.value,
+      vault: vaultState.value,
       firstSaveGuidance: firstSaveGuidanceMode.value,
       bookmarkFuel: bookmarkFuel.value
     })
@@ -705,7 +705,7 @@ export function useSidepanelColdStart(
   /** 空库 + 已开灌库但仍空：Idle 打开书签设置软后路。 */
   const showEmptyBookmarkSettingsCta = computed(() =>
     shouldShowRecallEmptyBookmarkSettingsCta({
-      library: libraryState.value,
+      vault: vaultState.value,
       firstSaveGuidance: firstSaveGuidanceMode.value,
       bookmarkFuel: bookmarkFuel.value
     })
@@ -781,7 +781,7 @@ export function useSidepanelColdStart(
     void focusOrOpenSettingsTab({ section: 'account_sync' })
   }
 
-  async function probeMemoryLibrary() {
+  async function probeMemoryVault() {
     // 并发合并：已有一次未完成则直接返回，不排队
     if (probeInFlight) {
       return
@@ -796,9 +796,9 @@ export function useSidepanelColdStart(
           fetchBookmarkSyncStaleness()
         ])
       if (!allResponse.ok || !('total' in allResponse)) {
-        libraryState.value = 'unknown'
+        vaultState.value = 'unknown'
       } else {
-        libraryState.value = allResponse.total > 0 ? 'ready' : 'empty'
+        vaultState.value = allResponse.total > 0 ? 'ready' : 'empty'
       }
       // 书签计数失败不阻塞库态；miss 文案按「未知」跳过书签段
       if (!bookmarkResponse.ok || !('total' in bookmarkResponse)) {
@@ -826,7 +826,7 @@ export function useSidepanelColdStart(
         unsyncedBookmarkCount.value = null
       }
     } catch {
-      libraryState.value = 'unknown'
+      vaultState.value = 'unknown'
       bookmarkCount.value = null
       aiFeaturesEnabled.value = null
       unsyncedBookmarkCount.value = null
@@ -920,7 +920,7 @@ export function useSidepanelColdStart(
           const nextSig = chromeBookmarkImportProbeSignature(response.state)
           if (nextSig !== lastImportCompletedProbeSig) {
             lastImportCompletedProbeSig = nextSig
-            void probeMemoryLibrary()
+            void probeMemoryVault()
           }
         }
       }
@@ -1016,7 +1016,7 @@ export function useSidepanelColdStart(
           const nextSig = coldStartProbeSignature(response.state, response.enrichmentBatch)
           if (nextSig !== lastColdStartProbeSig) {
             lastColdStartProbeSig = nextSig
-            void probeMemoryLibrary()
+            void probeMemoryVault()
           }
         }
       }
@@ -1136,7 +1136,7 @@ export function useSidepanelColdStart(
     coldStartEnrichmentBatch,
     coldStartPostReleaseDismissedReadyAt,
     pendingGsPrefillRecall,
-    libraryState,
+    vaultState,
     bookmarkCount,
     signedIn,
     aiFeaturesEnabled,
@@ -1163,7 +1163,7 @@ export function useSidepanelColdStart(
     tryFlushPendingGsPrefillRecall,
     applyRecallPrefillClue,
     handleRecallPrefillStorageChanged,
-    handleLibraryMembershipStorageChanged,
+    handleVaultMembershipStorageChanged,
     loadFirstSaveState,
     refreshGettingStartedTabOpen,
     handleOpenBookmarkIngestSettings,
@@ -1172,7 +1172,7 @@ export function useSidepanelColdStart(
     handleOpenBehaviorImportSettings,
     handleOpenAiSettings,
     handleOpenAccountSettings,
-    probeMemoryLibrary,
+    probeMemoryVault,
     refreshBookmarkIngestSetting,
     refreshBookmarkImportSkipped,
     startImportPolling,

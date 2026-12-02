@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseGetBookmarkLibraryTreePayload } from '@/core/messaging/import-messages'
+import { parseGetBookmarkVaultTreePayload } from '@/core/messaging/import-messages'
 
-describe('parseGetBookmarkLibraryTreePayload', () => {
+describe('parseGetBookmarkVaultTreePayload', () => {
   it('undefined 视为空 payload', () => {
-    expect(parseGetBookmarkLibraryTreePayload(undefined)).toEqual({})
+    expect(parseGetBookmarkVaultTreePayload(undefined)).toEqual({})
   })
 
   it('解析 clientHash', () => {
-    expect(parseGetBookmarkLibraryTreePayload({ clientHash: 'abc' })).toEqual({
+    expect(parseGetBookmarkVaultTreePayload({ clientHash: 'abc' })).toEqual({
       clientHash: 'abc'
     })
   })
 
   it('非法 shape 抛错', () => {
-    expect(() => parseGetBookmarkLibraryTreePayload({ clientHash: 1 })).toThrow()
-    expect(() => parseGetBookmarkLibraryTreePayload({ extra: 'x' })).toThrow()
+    expect(() => parseGetBookmarkVaultTreePayload({ clientHash: 1 })).toThrow()
+    expect(() => parseGetBookmarkVaultTreePayload({ extra: 'x' })).toThrow()
   })
 })

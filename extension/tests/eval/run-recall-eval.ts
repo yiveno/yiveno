@@ -131,7 +131,7 @@ export function parseDialogTurnsToMerged(
 /**
  * 对线索集跑一轮 Recall eval（对齐线上主路径：口语解析 + 可选多轮 merge + 关键词 Filter）。
  * @param cases 用例；默认由调用方传入 RECALL_EVAL_CASES
- * @param corpus 记忆库；默认 buildRecallEvalCorpus()
+ * @param corpus 金库；默认 buildRecallEvalCorpus()
  * @param options.noteMatchesByCase 按用例 id 注入命题命中集（Dreaming Phase 4 eval；缺省不传）
  */
 export function runRecallEval(
@@ -167,7 +167,7 @@ export function runRecallEval(
       result,
       // 合成 eval 库：有金标 id 即视为在库（dismiss 后仍可能「库有但不在本轮 items」——
       // Phase A 不细分 dismiss；观察仅基于结果邻域位置）
-      goldInLibrary: true
+      goldInVault: true
     })
     return {
       caseId: evalCase.id,

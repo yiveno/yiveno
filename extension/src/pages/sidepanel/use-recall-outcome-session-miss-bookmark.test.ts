@@ -32,7 +32,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'youtube'
     })
     expect(copy.text).toBe(`${BASE_MISS} ${PREFIX}${LINK}${SUFFIX}`)
@@ -49,7 +49,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'youtube'
     })
     expect(copy.text).toBe(`${BASE_MISS} ${IMPORTING}`)
@@ -66,7 +66,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'youtube'
     })
     expect(copy.text).toBe(BASE_MISS)
@@ -83,7 +83,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'youtube'
     })
     expect(copy.text).toBe(BASE_MISS)
@@ -100,7 +100,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
-      library: 'ready',
+      vault: 'ready',
       clue: 'youtube'
     })
     expect(copy.text).toBe(BASE_MISS)

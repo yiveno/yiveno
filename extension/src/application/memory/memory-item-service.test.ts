@@ -422,7 +422,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     // 模拟库内 30K 条；老条目在 updatedAt DESC 排序的末尾
-    const bigLibrary = Array.from({ length: 30000 }, (_, i) => ({
+    const bigVault = Array.from({ length: 30000 }, (_, i) => ({
       ...createBookmarkMemoryItem({
         ownerId: 'o',
         sourceLocalProfileId: 'p',
@@ -431,7 +431,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       id: `filler-${i}`
     }))
     // 把老条目放在排序末尾（updatedAt 最早）
-    bigLibrary.push(oldBookmark)
+    bigVault.push(oldBookmark)
 
     vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
       ids: [],
@@ -441,7 +441,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       if (options?.type === 'text_excerpt') {
         return []
       }
-      return bigLibrary
+      return bigVault
     })
     const service = new MemoryItemService(memoryItemRepository)
     const parsed = parseRecallClue('Gregory Peck million pound')
@@ -458,7 +458,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
    * 若真实库 > 100K → 超出部分截断（与之前 RECALL_SCAN_LIMIT 同样的语义但更宽松）。
    */
   it('fallback：库内 > 100K 时按 RECALL_FALLBACK_SCAN_LIMIT 截断', async () => {
-    const bigLibrary = Array.from({ length: 100500 }, (_, i) => ({
+    const bigVault = Array.from({ length: 100500 }, (_, i) => ({
       ...createBookmarkMemoryItem({
         ownerId: 'o',
         sourceLocalProfileId: 'p',
@@ -477,7 +477,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       }
       // 模拟 repository 按 limit 截断
       const limit = options?.limit ?? 100
-      return bigLibrary.slice(0, limit)
+      return bigVault.slice(0, limit)
     })
     const service = new MemoryItemService(memoryItemRepository)
     const parsed = parseRecallClue('foo')

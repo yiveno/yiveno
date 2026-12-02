@@ -92,13 +92,13 @@ downstream:
 | R8  | Heard as / Framing 正文       | 槽位芯片；不嵌完整长 URL 当主句                 | parsed / Filter 字面完整       | ✅（既有；无 URL 主路径） |
 | R9  | 可见进展等待文案              | 不回显完整长 clue URL                           | 遥测可用 preview 截断          | ✅（既有）                |
 
-### 4.1 Library / Detail / Settings · 第二波核查表（2026-11-02）
+### 4.1 Vault / Detail / Settings · 第二波核查表（2026-11-02）
 
 | #   | 表面                                 | 可见面期望                                           | 契约面期望                       | 状态                |
 | --- | ------------------------------------ | ---------------------------------------------------- | -------------------------------- | ------------------- |
-| L1  | Library 书签树主标题                 | 人读标题原样；标题若为 URL → host/path；悬停完整 URL | Chrome/Memory title·url 字面不变 | ✅                  |
-| L2  | Library 书签副文                     | domain                                               | href 导航完整                    | ✅（既有）          |
-| L3  | Library 摘录列表                     | 正文 + 出处（页名·domain）                           | sourceUrl / href 完整            | ✅（既有）          |
+| L1  | Vault 书签树主标题                   | 人读标题原样；标题若为 URL → host/path；悬停完整 URL | Chrome/Memory title·url 字面不变 | ✅                  |
+| L2  | Vault 书签副文                       | domain                                               | href 导航完整                    | ✅（既有）          |
+| L3  | Vault 摘录列表                       | 正文 + 出处（页名·domain）                           | sourceUrl / href 完整            | ✅（既有）          |
 | L4  | Detail 摘录页                        | pageTitle + domain；打开源按钮文案非裸 URL           | sourceUrl href 完整              | ✅（既有）          |
 | L5  | Recall/库共用 `getMemoryItemDisplay` | 书签 URL 标题缩短                                    | payload 不变                     | ✅                  |
 | S1  | Settings 隐私/条款行                 | 本地化动作文案；href 外链                            | URL 常量完整                     | ✅（既有 · 无缺口） |
@@ -118,7 +118,7 @@ downstream:
 | W5  | `llms.txt` / sitemap / robots | （agent 读）                                              | 绝对 canonical 页列表；与公开路由一致                           | ✅（既有 · 无缺口） |
 | W6  | FAQ Contact / Privacy / Terms | 动作/页名或联系邮箱（控件职责即出示联系方式）             | `mailto:` / `/faq#contact` / 绝对外链完整；旧 `/support` 软跳   | ✅（既有 · 无缺口） |
 
-**本波不做：** 官网营销大段重写；不把 Library 行做成 URL 芯片；不把 `llms.txt` 绝对 URL「缩短」进 UI。
+**本波不做：** 官网营销大段重写；不把 Vault 行做成 URL 芯片；不把 `llms.txt` 绝对 URL「缩短」进 UI。
 
 ---
 
@@ -146,8 +146,8 @@ downstream:
 
 ## 7. 修订
 
-| 日期       | 变更                                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------------------------- |
-| 2026-11-02 | 第三波：官网营销/GEO W1–W6 核查（无代码缺口）；原则 §4.2；GEO 文档交叉锚                              |
-| 2026-11-02 | 第二波：Library 书签 URL 标题可见缩短（`formatSavedTitleForUserDisplay`）；Settings/Detail 核查无缺口 |
-| 2026-11-02 | 初版：可见/契约两面硬规则；URL 样板；Recall 核心首波核查表                                            |
+| 日期       | 变更                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| 2026-11-02 | 第三波：官网营销/GEO W1–W6 核查（无代码缺口）；原则 §4.2；GEO 文档交叉锚                            |
+| 2026-11-02 | 第二波：Vault 书签 URL 标题可见缩短（`formatSavedTitleForUserDisplay`）；Settings/Detail 核查无缺口 |
+| 2026-11-02 | 初版：可见/契约两面硬规则；URL 样板；Recall 核心首波核查表                                          |

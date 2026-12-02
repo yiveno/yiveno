@@ -63,12 +63,12 @@ describe('probe-cold-memory-impact', () => {
   })
 
   it('格式化：噪声占比 > 真实 Capture 2× → 提示先净化', () => {
-    const noisyLibrary: ColdMemoryImpactReport = {
+    const noisyVault: ColdMemoryImpactReport = {
       ...sampleReport,
       totalCount: 5000,
       byLayer: { probe_noise_or_diversity: 4000, other: 1000 }
     }
-    const out = formatColdMemoryImpactReport(noisyLibrary)
+    const out = formatColdMemoryImpactReport(noisyVault)
     expect(out).toContain('噪声占主导，先 §5.9 种子研究净化库后再量化')
   })
 

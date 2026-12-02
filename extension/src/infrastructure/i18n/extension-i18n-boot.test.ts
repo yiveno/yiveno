@@ -76,18 +76,14 @@ describe('extension-i18n-boot', () => {
   })
 
   it('findMissingExtensionMessages 仅返回未解析 key', () => {
-    getMessage.mockImplementation((key: string) =>
-      key === 'library_title' ? '' : `resolved:${key}`
-    )
-    expect(findMissingExtensionMessages(['library_title', 'nav_aria_label'])).toEqual([
-      'library_title'
-    ])
+    getMessage.mockImplementation((key: string) => (key === 'vault_title' ? '' : `resolved:${key}`))
+    expect(findMissingExtensionMessages(['vault_title', 'nav_aria_label'])).toEqual(['vault_title'])
   })
 
   it('文案齐全时不告警', () => {
     getMessage.mockImplementation((key: string) => `resolved:${key}`)
     const warnSpy = vi.spyOn(logger, 'warn')
-    warnIfExtensionPageMessagesMissing('library')
+    warnIfExtensionPageMessagesMissing('vault')
     expect(warnSpy).not.toHaveBeenCalled()
   })
 

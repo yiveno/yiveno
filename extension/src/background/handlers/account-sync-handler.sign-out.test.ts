@@ -19,7 +19,7 @@ const {
   revokeOwnDeviceTokenMock,
   clearSubscriptionSnapshotMock,
   ensureMemoryCloudSyncAlarmMock,
-  clearAccountLibraryOnSignOutMock,
+  clearAccountVaultOnSignOutMock,
   clearExtensionUninstallRevokeMock,
   invalidateBookmarkSyncAlignmentCacheMock
 } = vi.hoisted(() => ({
@@ -41,7 +41,7 @@ const {
   revokeOwnDeviceTokenMock: vi.fn(),
   clearSubscriptionSnapshotMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
-  clearAccountLibraryOnSignOutMock: vi.fn(),
+  clearAccountVaultOnSignOutMock: vi.fn(),
   clearExtensionUninstallRevokeMock: vi.fn(async () => true),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
 }))
@@ -84,8 +84,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   }
 }))
 
-vi.mock('@/application/identity/clear-account-library-on-sign-out', () => ({
-  clearAccountLibraryOnSignOut: clearAccountLibraryOnSignOutMock
+vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
+  clearAccountVaultOnSignOut: clearAccountVaultOnSignOutMock
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -154,7 +154,7 @@ describe('handleAuthSignOut', () => {
     clearAccountBindingMock.mockResolvedValue(undefined)
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     remapOwnerIdMock.mockResolvedValue(0)
-    clearAccountLibraryOnSignOutMock.mockResolvedValue({
+    clearAccountVaultOnSignOutMock.mockResolvedValue({
       clearedCount: 0,
       remappedBookmarks: 3,
       remappedExcerpts: 2
@@ -183,7 +183,7 @@ describe('handleAuthSignOut', () => {
       syncedCount: 0,
       releasedToLocalCount: 5
     })
-    expect(clearAccountLibraryOnSignOutMock).toHaveBeenCalledWith(accountId, {
+    expect(clearAccountVaultOnSignOutMock).toHaveBeenCalledWith(accountId, {
       deleteLocalExcerpts: false
     })
     expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({
@@ -194,7 +194,7 @@ describe('handleAuthSignOut', () => {
   })
 
   it('keep_local + deleteLocalExcerpts 走旧口径 A', async () => {
-    clearAccountLibraryOnSignOutMock.mockResolvedValue({
+    clearAccountVaultOnSignOutMock.mockResolvedValue({
       clearedCount: 2,
       remappedBookmarks: 3,
       remappedExcerpts: 0
@@ -207,7 +207,7 @@ describe('handleAuthSignOut', () => {
       syncedCount: 0,
       releasedToLocalCount: 3
     })
-    expect(clearAccountLibraryOnSignOutMock).toHaveBeenCalledWith(accountId, {
+    expect(clearAccountVaultOnSignOutMock).toHaveBeenCalledWith(accountId, {
       deleteLocalExcerpts: true
     })
   })
@@ -227,7 +227,7 @@ describe('handleAuthSignOut', () => {
       clearedCount: 0
     })
     expect(replaceRemoteWithLocalItemsMock).toHaveBeenCalled()
-    expect(clearAccountLibraryOnSignOutMock).toHaveBeenCalledWith(accountId, {
+    expect(clearAccountVaultOnSignOutMock).toHaveBeenCalledWith(accountId, {
       deleteLocalExcerpts: false
     })
   })
@@ -242,7 +242,7 @@ describe('handleAuthSignOut', () => {
       expect(result.flushFailed).toBe(true)
     }
     expect(clearAuthSessionMock).not.toHaveBeenCalled()
-    expect(clearAccountLibraryOnSignOutMock).not.toHaveBeenCalled()
+    expect(clearAccountVaultOnSignOutMock).not.toHaveBeenCalled()
   })
 
   it('clear_local 删除当前账号桶后退出', async () => {
@@ -257,7 +257,7 @@ describe('handleAuthSignOut', () => {
     })
     expect(replaceOwnerItemsMock).toHaveBeenCalledWith(accountId, [])
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
-    expect(clearAccountLibraryOnSignOutMock).not.toHaveBeenCalled()
+    expect(clearAccountVaultOnSignOutMock).not.toHaveBeenCalled()
   })
 
   it('device 会话退出调 revoke-self，不走 uninstall revoke', async () => {

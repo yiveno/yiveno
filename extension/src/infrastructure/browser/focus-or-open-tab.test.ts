@@ -72,12 +72,12 @@ describe('focusOrOpenTab', () => {
 
   it('urlPatterns 命中则激活且不 create', async () => {
     tabsQuery.mockResolvedValue([
-      { id: 7, windowId: 1, url: 'chrome-extension://x/library.html' }
+      { id: 7, windowId: 1, url: 'chrome-extension://x/vault.html' }
     ] as chrome.tabs.Tab[])
 
     const result = await focusOrOpenTab({
-      targetUrl: 'chrome-extension://x/library.html',
-      match: { kind: 'urlPatterns', patterns: 'chrome-extension://x/library.html*' },
+      targetUrl: 'chrome-extension://x/vault.html',
+      match: { kind: 'urlPatterns', patterns: 'chrome-extension://x/vault.html*' },
       logScope: 'ExtensionTab'
     })
 

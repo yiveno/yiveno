@@ -50,7 +50,7 @@
 flowchart LR
   subgraph Input["输入入口（浏览器侧）"]
     I1["Chrome API：书签 / 页面 / 事件<br/>（划词、右键、书签灌库、导入）"]
-    I2["用户交互：Side Panel / Getting Started<br/>Library / Detail / Settings / 划词浮层 / 快捷键 / Omnibox"]
+    I2["用户交互：Side Panel / Getting Started<br/>Vault / Detail / Settings / 划词浮层 / 快捷键 / Omnibox"]
     I3["可选：MCP 只读 beta（不对用户主宣传）"]
   end
 
@@ -68,7 +68,7 @@ flowchart LR
   end
 
   subgraph UI["Vue UI（pages/* / content/*）"]
-    U1["Side Panel / Getting Started / Library / Detail / Settings"]
+    U1["Side Panel / Getting Started / Vault / Detail / Settings"]
     U2["content/selection-toolbar：划词浮层"]
     U3["background-client.ts：UI → Background 唯一客户端"]
   end
@@ -453,12 +453,12 @@ sequenceDiagram
 
 **常见落点**
 
-| 入口                                 | 谁写 open                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------ |
-| Side Panel 打开命中                  | 非 Detail URL：`recordMemoryOpen`；进 `detail.html`：**本步不写**，交给 Detail |
-| Library 打开带 `memoryItemId` 的书签 | `Library.vue` 先 record 再 `window.open`                                       |
-| Detail 打开摘录                      | `Detail.vue` 在 `text_excerpt` ready 时 record；**bookmark 详情不写**          |
-| Omnibox 打开书签                     | listener 直调 `recordOpen`；摘录进 Detail 由详情页写                           |
+| 入口                               | 谁写 open                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| Side Panel 打开命中                | 非 Detail URL：`recordMemoryOpen`；进 `detail.html`：**本步不写**，交给 Detail |
+| Vault 打开带 `memoryItemId` 的书签 | `Vault.vue` 先 record 再 `window.open`                                         |
+| Detail 打开摘录                    | `Detail.vue` 在 `text_excerpt` ready 时 record；**bookmark 详情不写**          |
+| Omnibox 打开书签                   | listener 直调 `recordOpen`；摘录进 Detail 由详情页写                           |
 
 > **本图范围：** UI → `RECORD_MEMORY_OPEN` messaging。Omnibox 书签落点 = listener **直调** `memoryItemService.recordOpen`（不经本图）。**open ≠ settled**（§7.2 / `RECORD_RECALL_SETTLE` 分计）。
 
@@ -468,7 +468,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  participant UI as Side Panel / Library / Detail
+  participant UI as Side Panel / Vault / Detail
   participant BC as background-client
   participant MH as handlers/message-handler
   participant MHB as handlers/memory-handler
@@ -478,7 +478,7 @@ sequenceDiagram
 
   alt Side Panel 打开进 Detail 页
     Note over UI: openUrl 含 detail.html → 本步不发 RECORD_MEMORY_OPEN<br/>由 Detail 在 text_excerpt ready 时写 open
-  else Library 书签 / Side Panel 非 Detail / Detail 摘录 ready
+  else Vault 书签 / Side Panel 非 Detail / Detail 摘录 ready
     UI->>BC: RECORD_MEMORY_OPEN {id}
     BC->>MH: sendMessage
     MH->>MHB: handleRecordMemoryOpen
@@ -685,10 +685,10 @@ sequenceDiagram
 
 ### 3.6 快捷键命令入口（开壳/激活功能）
 
-用户的「打开 Recall Side Panel / 打开记忆库 / 打开设置 / 保存选区」分两层：
+用户的「打开 Recall Side Panel / 打开金库 / 打开设置 / 保存选区」分两层：
 
 1. **开 Side Panel（非自定义 command）：** 工具栏 action + `sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`（`ensureSidePanelOpensOnActionClick`）；Chrome 保留命令 `_execute_action`（`OPEN_RECALL_ACTION_COMMAND`）**不**进 `onCommand`。另有消息型开壳（如 `handleOpenRecallShell`）供其它入口调用，**不是** `EXTENSION_COMMAND_IDS` 成员。
-2. **自定义 commands（白名单）：** `open_library` / `open_settings` / `save_selection` / `save_selection_with_note`（见 `command-ids.ts` + manifest）
+2. **自定义 commands（白名单）：** `open_vault` / `open_settings` / `save_selection` / `save_selection_with_note`（见 `command-ids.ts` + manifest）
 
 **代码链路**
 
@@ -697,7 +697,7 @@ sequenceDiagram
   - `save_selection` / `save_selection_with_note` → `dispatchSelectionToolbarCommand(...)`
 - `extension/src/core/commands/command-ids.ts`：白名单权威；新增须先改此处 + manifest
 
-### 3.7 Library / Detail / Side Panel（行为记录落点）
+### 3.7 Vault / Detail / Side Panel（行为记录落点）
 
 为避免重复计数，**打开落点由页面（或 Omnibox listener）负责**（与 §3.3 表一致）：
 
@@ -706,11 +706,11 @@ sequenceDiagram
 - `extension/src/pages/sidepanel/SidePanel.vue`：用户打开命中卡 → `recordMemoryOpen`
 - 关 Panel 丢会话（ADR-001）；**New find** 清线程
 
-**Library**
+**Vault**
 
-- `extension/src/pages/library/Library.vue`
+- `extension/src/pages/vault/Vault.vue`
   - 摘录列表：`listMemoryItems({ type: 'text_excerpt', limit: ... })`
-  - 书签树：`fetchBookmarkLibraryTree()` → `GET_BOOKMARK_LIBRARY_TREE`
+  - 书签树：`fetchBookmarkVaultTree()` → `GET_BOOKMARK_VAULT_TREE`
   - 打开带 `memoryItemId` 的书签：先 `recordMemoryOpen`，再 `window.open`
 
 **Detail**
@@ -718,7 +718,7 @@ sequenceDiagram
 - `extension/src/pages/detail/Detail.vue`
   - `getMemoryItem({id})`
   - `text_excerpt` → ready + `recordMemoryOpen`
-  - `bookmark` → **不**在 Detail 写 open（只展示打开链接）；由 Library / Omnibox / Side Panel 等打开点负责
+  - `bookmark` → **不**在 Detail 写 open（只展示打开链接）；由 Vault / Omnibox / Side Panel 等打开点负责
 
 **Getting Started（冷启动 · §5.8）**
 
@@ -811,7 +811,7 @@ Listener 直调（无 UI messaging）仍算运行时入口：`omnibox` / `contex
 | 列出 / 详情 / 附注 / 删摘录 | list / get / updateNote / delete              | memory-handler 对应项                                        | memory-item-service                                     | 读或写 MemoryItem           |
 | 捕获摘录                    | `captureTextExcerpt` / 右键 listener          | handler 或 `captureTextExcerptFromContextMenu`               | `captureTextExcerpt` + 异步 enrichment / embedding      | 写 MemoryItem               |
 | 书签入库（主）              | Chrome 原生书签                               | `chrome-bookmark-sync` listener                              | bookmark-sync-service（**灌库** ingest 门禁；≠ 云同步） | 写 / 软删书签 Memory        |
-| 书签库树                    | `fetchBookmarkLibraryTree()`                  | import-handler 树接口                                        | 书签林只读视图                                          | 读                          |
+| 书签库树                    | `fetchBookmarkVaultTree()`                    | import-handler 树接口                                        | 书签林只读视图                                          | 读                          |
 | 开 Side Panel               | `openRecallShell` / 工具栏 action             | `OPEN_RECALL_SHELL` / `setPanelBehavior`                     | commands-handler / side-panel                           | 无 IDB                      |
 
 > 函数封装：`background-client.ts`。完整 type ↔ handler ↔ 产品文档对照以 **registry + doc:check** 为准。
@@ -925,5 +925,5 @@ Listener 直调（无 UI messaging）仍算运行时入口：`omnibox` / `contex
 - UI 主入口：
   - `pages/sidepanel/SidePanel.vue`
   - `pages/getting-started/`（§5.8 冷启动）
-  - `pages/library/Library.vue` / `pages/detail/Detail.vue` / `pages/settings/Settings.vue`
+  - `pages/vault/Vault.vue` / `pages/detail/Detail.vue` / `pages/settings/Settings.vue`
   - `content/selection-toolbar/main.ts`

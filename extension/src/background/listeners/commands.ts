@@ -5,10 +5,7 @@ import {
 } from '@/background/commands/registry'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { ensureVoiceCommandCacheWarm } from '@/infrastructure/browser/voice-command-cache'
-import {
-  focusOrOpenLibraryTab,
-  focusOrOpenSettingsTab
-} from '@/infrastructure/browser/extension-tab'
+import { focusOrOpenVaultTab, focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { startRegionCaptureForTab } from '@/infrastructure/browser/region-capture-command'
 import { dispatchSelectionToolbarCommand } from '@/infrastructure/browser/selection-toolbar-command'
 import { logger } from '@/infrastructure/logging/logger'
@@ -18,7 +15,7 @@ let listenersRegistered = false
 /** 打开库/设置失败时闪 action badge，与划词 no_receiver 一致。 */
 async function runOpenExtensionPageCommand(
   openPage: () => Promise<boolean>,
-  commandId: 'open_library' | 'open_settings'
+  commandId: 'open_vault' | 'open_settings'
 ): Promise<void> {
   const ok = await openPage()
   if (ok) {
@@ -39,8 +36,8 @@ export function registerCommandListeners(): void {
   }
   listenersRegistered = true
 
-  registerExtensionCommandHandler('open_library', async () => {
-    await runOpenExtensionPageCommand(focusOrOpenLibraryTab, 'open_library')
+  registerExtensionCommandHandler('open_vault', async () => {
+    await runOpenExtensionPageCommand(focusOrOpenVaultTab, 'open_vault')
   })
 
   registerExtensionCommandHandler('open_settings', async () => {
