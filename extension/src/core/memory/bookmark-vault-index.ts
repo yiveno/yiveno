@@ -57,13 +57,11 @@ export interface BookmarkVaultVisibleRow {
  *   = 92.5 → 93。
  * clamp 上限见 `vault-item-card-content.css`（摘录 2 / 附注 2）。
  */
-export const BOOKMARK_VAULT_ROW_HEIGHT = 93
 /**
- * 书签/摘录卡片虚拟行内容高（有附注）。
- * 算式：26 + 2 行摘录 40.5 + gap 8 + 2 行附注 13×1.45×2=37.7 + gap 8 + 页脚 18
- *   = 138.2 → 139。
+ * 书签/摘录卡片虚拟行内容高（统一；附注全文下沉悬浮卡，行高不再按 hasNote 分支）。
+ * 算式：26 + max(2×摘录行, 40) + gap 8 + 页脚 18 ≈ 93。
  */
-export const BOOKMARK_VAULT_ROW_HEIGHT_WITH_NOTE = 139
+export const BOOKMARK_VAULT_ROW_HEIGHT = 93
 /** 文件夹行内容高（树节点，非卡片） */
 export const BOOKMARK_VAULT_FOLDER_ROW_HEIGHT = 32
 /**
@@ -319,13 +317,10 @@ export function flattenBookmarkVaultVisibleRows(
   return rows
 }
 
-/** 虚拟列表行高：文件夹紧凑行；有附注的书签更高（不含行间距）。 */
+/** 虚拟列表行高：文件夹紧凑行；书签一律基础卡片高（不含行间距）。 */
 export function getBookmarkVaultRowHeight(row: BookmarkVaultVisibleRow): number {
   if (row.kind === 'folder') {
     return BOOKMARK_VAULT_FOLDER_ROW_HEIGHT
-  }
-  if (row.note) {
-    return BOOKMARK_VAULT_ROW_HEIGHT_WITH_NOTE
   }
   return BOOKMARK_VAULT_ROW_HEIGHT
 }

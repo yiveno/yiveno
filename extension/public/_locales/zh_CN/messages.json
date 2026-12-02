@@ -2172,6 +2172,9 @@
   "vault_hover_label_source": {
     "message": "来源"
   },
+  "vault_hover_label_source_title": {
+    "message": "页面标题"
+  },
   "vault_hover_label_folder": {
     "message": "文件夹"
   },

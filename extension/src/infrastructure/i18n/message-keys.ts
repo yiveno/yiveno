@@ -608,6 +608,7 @@ export const MESSAGE_KEYS = [
   'vault_hover_label_bookmarked_at',
   'vault_hover_label_updated_at',
   'vault_hover_label_source',
+  'vault_hover_label_source_title',
   'vault_hover_label_folder',
   'vault_hover_label_note',
   'vault_hover_excerpt_truncated_hint',

@@ -414,19 +414,18 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 #### 6.2.5 Vault 列表 rhythm（摘录 + 书签）
 
-**条目壳：** `AppVaultItemCard` 固定**三行**：
+**条目壳：** `AppVaultItemCard` 只承担**识别**（统一行高）；详情归悬浮卡。
 
-1. **标题 + 操作**（`space-between`；`#title` + `#actions`）
-2. **附注**（`#note`，可选）
-3. **来源等信息 + 时间**（`space-between`；`#footer` + `#time`；书签第三行展示域名 + **保存时间**）
+1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`）——主标识、类型图标、附注标记（有附注时小图标，不展开全文）、已提炼 / 未同步徽标
+2. **域名**（`#footer`，可选；无域名不渲染）
 
-**保存时间（Normative）：** 摘录与书签列表均展示 **创建/收藏时刻**（非 `updatedAt`）。摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。格式化经 `formatVaultSavedAt()`。
+**下沉悬浮卡（Normative）：** 附注全文、创建/收藏时刻、摘录页面标题（`sourceTitle`）等不在列表卡上展开。时间仍经 `formatVaultSavedAt()`；摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。
 
-**行首图标（Normative）：** `#leading` 为源站 favicon（`getChromeFaviconUrl` / Chrome `/_favicon/` 缓存）。摘录用 `sourceUrl`，失败回退 Lucide `format_quote`；书签用 `url`，失败回退 `bookmark`。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变）。
+**行首图标（Normative）：** `#leading` 为源站 favicon（`getChromeFaviconUrl` / Chrome `/_favicon/` 缓存）。摘录用 `sourceUrl`，失败回退 Lucide `format_quote`；书签用 `url`，失败回退 `bookmark`。标题行类型标记同用 `bookmark` / `format_quote` 图标。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变）。
 
 **插槽排版：** `vault-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
 
-**行间距：** `--vault-list-row-gap` = `--space-xs`（摘录 `grid gap`；书签虚拟列表 stride 含同等间距）。
+**行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（93）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。
 
 **卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。
 
@@ -434,7 +433,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts`。
+**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue`。
 
 #### 6.2.6 Recall 邻域结果卡壳（类型区分）
 

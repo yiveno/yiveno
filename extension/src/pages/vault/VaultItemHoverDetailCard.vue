@@ -118,10 +118,14 @@ const showRegionShot = computed(
 
       <!-- 来源组 -->
       <section
-        v-if="fields.domain || fields.url || fields.folderPath"
+        v-if="fields.sourceTitle || fields.domain || fields.url || fields.folderPath"
         class="vault-hover-detail__group"
       >
         <p class="vault-hover-detail__group-label">{{ t('vault_hover_label_source') }}</p>
+        <p v-if="fields.sourceTitle" class="vault-hover-detail__row">
+          <span class="vault-hover-detail__label">{{ t('vault_hover_label_source_title') }}</span>
+          <span class="vault-hover-detail__value">{{ fields.sourceTitle }}</span>
+        </p>
         <p v-if="fields.domain" class="vault-hover-detail__row">
           <span class="vault-hover-detail__value vault-hover-detail__value--muted">{{
             fields.domain

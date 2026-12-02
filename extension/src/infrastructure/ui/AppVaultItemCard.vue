@@ -84,7 +84,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
         <AppIcon name="check_circle" size="16px" />
       </span>
 
-      <!-- 第一行：标题区 + 操作（space-between） -->
+      <!-- 标题区 + 操作（space-between）；附注/时间下沉悬浮卡 -->
       <div class="lib-item-row lib-item-row--split">
         <div class="lib-item-row__start">
           <span v-if="$slots.leading" class="app-vault-item-card__leading">
@@ -104,21 +104,10 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
         </div>
       </div>
 
-      <!-- 第二行：附注 -->
-      <div v-if="$slots.note" class="lib-item-row lib-item-row--note">
-        <slot name="note" />
-      </div>
-
-      <!-- 第三行：来源等信息 + 时间（space-between） -->
-      <div
-        v-if="$slots.footer || $slots.time"
-        class="lib-item-row lib-item-row--split lib-item-row--footer"
-      >
+      <!-- 页脚：域名等来源短标识 -->
+      <div v-if="$slots.footer" class="lib-item-row lib-item-row--split lib-item-row--footer">
         <div class="lib-item-row__start">
           <slot name="footer" />
-        </div>
-        <div v-if="$slots.time" class="lib-item-row__end">
-          <slot name="time" />
         </div>
       </div>
     </div>

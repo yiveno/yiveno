@@ -144,7 +144,7 @@ describe('buildVaultHoverDetailFields', () => {
     })
   })
 
-  it('摘录：空字段整行隐藏；时间带存入于标签；截断标记', () => {
+  it('摘录：空字段整行隐藏；时间带存入于标签；截断标记；含页面标题', () => {
     const long = 'x'.repeat(VAULT_HOVER_EXCERPT_MAX_CHARS + 10)
     const fields = buildVaultHoverDetailFields({
       kind: 'text_excerpt',
@@ -152,6 +152,7 @@ describe('buildVaultHoverDetailFields', () => {
       note: null,
       url: 'https://example.com/a',
       domain: 'example.com',
+      sourceTitle: '  Example Page  ',
       savedAtIso: '2026-06-01T12:00:00.000Z',
       updatedAtIso: '2026-06-01T12:00:00.000Z',
       regionPreviewMemoryItemId: '11111111-1111-4111-8111-111111111111'
@@ -160,6 +161,7 @@ describe('buildVaultHoverDetailFields', () => {
     expect(fields.contentTruncated).toBe(true)
     expect(fields.note).toBeNull()
     expect(fields.folderPath).toBeNull()
+    expect(fields.sourceTitle).toBe('Example Page')
     expect(fields.domain).toBe('example.com')
     expect(fields.url).toBe('https://example.com/a')
     expect(fields.primaryTimeLabelKey).toBe('vault_hover_label_saved_at')
@@ -168,12 +170,13 @@ describe('buildVaultHoverDetailFields', () => {
     expect(fields.regionPreviewMemoryItemId).toBe('11111111-1111-4111-8111-111111111111')
   })
 
-  it('书签：标题 + 文件夹 + 收藏于；更新不同时显示更新于', () => {
+  it('书签：标题 + 文件夹 + 收藏于；更新不同时显示更新于；sourceTitle 恒 null', () => {
     const fields = buildVaultHoverDetailFields({
       kind: 'bookmark',
       title: 'My bookmark',
       note: 'why saved',
       url: 'https://docs.example.com/path',
+      sourceTitle: 'should ignore',
       folderPath: 'Bookmarks Bar / Study',
       savedAtIso: '2026-03-01T08:00:00.000Z',
       updatedAtIso: '2026-03-10T08:00:00.000Z'
@@ -181,6 +184,7 @@ describe('buildVaultHoverDetailFields', () => {
     expect(fields.contentText).toBe('My bookmark')
     expect(fields.contentTruncated).toBe(false)
     expect(fields.note).toBe('why saved')
+    expect(fields.sourceTitle).toBeNull()
     expect(fields.folderPath).toBe('Bookmarks Bar / Study')
     expect(fields.primaryTimeLabelKey).toBe('vault_hover_label_bookmarked_at')
     expect(fields.updatedTimeValue).toBeTruthy()
@@ -200,6 +204,7 @@ describe('buildVaultHoverDetailFields', () => {
     })
     expect(fields.contentText).toBe('Chrome only')
     expect(fields.note).toBe('aligned note')
+    expect(fields.sourceTitle).toBeNull()
     expect(fields.folderPath).toBe('Other Bookmarks / Inbox')
     expect(fields.domain).toBe('chrome-only.example')
     expect(fields.primaryTimeLabelKey).toBe('vault_hover_label_bookmarked_at')

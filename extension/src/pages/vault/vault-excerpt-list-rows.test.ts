@@ -19,7 +19,7 @@ describe('vault-excerpt-list-rows', () => {
     })
   })
 
-  it('预计算 savedAtLabel', () => {
+  it('预计算 savedAtLabel 与 pageTitle', () => {
     const item = {
       id: 'm1',
       type: 'text_excerpt',
@@ -40,6 +40,7 @@ describe('vault-excerpt-list-rows', () => {
     expect(rows[0]?.kind).toBe('text_excerpt')
     expect(rows[0]?.updatedAt).toBe('2026-01-16T10:00:00.000Z')
     expect(rows[0]?.domain).toBe('example.com')
+    expect(rows[0]?.pageTitle).toBe('Example')
   })
 
   it('收集书签 export id', () => {

@@ -48,6 +48,8 @@ export type VaultHoverDetailFields = {
   note: string | null
   /** 有框选裁剪时传 memoryItemId，组件异步拉图；无则 null */
   regionPreviewMemoryItemId: string | null
+  /** 摘录出处页标题；书签恒 null */
+  sourceTitle: string | null
   domain: string | null
   url: string | null
   folderPath: string | null
@@ -68,6 +70,8 @@ export type VaultHoverDetailSourceInput = {
   note?: string | null
   url?: string | null
   domain?: string | null
+  /** 摘录出处页标题（仅 text_excerpt 使用） */
+  sourceTitle?: string | null
   folderPath?: string | null
   /** 存入 / 收藏 ISO */
   savedAtIso?: string | null
@@ -230,6 +234,7 @@ export function buildVaultHoverDetailFields(
   const url = input.url?.trim() || null
   const domain = resolveDomain(url, input.domain)
   const folderPath = kind === 'bookmark' ? input.folderPath?.trim() || null : null
+  const sourceTitle = kind === 'text_excerpt' ? input.sourceTitle?.trim() || null : null
 
   const savedAtIso = input.savedAtIso?.trim() || null
   const primaryTimeValue = savedAtIso ? formatVaultSavedAt(savedAtIso) || null : null
@@ -253,6 +258,7 @@ export function buildVaultHoverDetailFields(
     regionPreviewMemoryItemId: canPreviewRegion
       ? (input.regionPreviewMemoryItemId?.trim() ?? null)
       : null,
+    sourceTitle,
     domain,
     url,
     folderPath,

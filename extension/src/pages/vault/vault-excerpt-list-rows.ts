@@ -22,8 +22,10 @@ export interface ExcerptVaultListRow {
   /** 最近更新 ISO（悬浮详情「更新于」；与 savedAt 不同才展示）。 */
   updatedAt: string
   sourceUrl?: string
-  /** 域名（悬浮详情来源组）。 */
+  /** 域名（卡片 footer / 悬浮详情来源组）。 */
   domain?: string
+  /** 摘录出处页标题（悬浮详情；书签无）。 */
+  pageTitle?: string
   /** Chrome 书签节点 id（文件夹路径现算；合成书签亦有）。 */
   chromeBookmarkId?: string
   /** 是否为打开页自动提炼摘要（自身不再叠「已提炼」徽标）。 */
@@ -51,6 +53,8 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
           : undefined
     const domain =
       item.type === 'text_excerpt' || item.type === 'bookmark' ? item.payload.domain : undefined
+    const pageTitle =
+      item.type === 'text_excerpt' ? item.payload.pageTitle.trim() || undefined : undefined
     const chromeBookmarkId =
       item.type === 'bookmark' ? item.payload.chromeBookmarkId?.trim() || undefined : undefined
     return {
@@ -66,6 +70,7 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       updatedAt: item.updatedAt,
       ...(sourceUrl ? { sourceUrl } : {}),
       ...(domain ? { domain } : {}),
+      ...(pageTitle ? { pageTitle } : {}),
       ...(chromeBookmarkId ? { chromeBookmarkId } : {}),
       ...(isAutoExtract ? { isAutoExtract: true } : {}),
       ...(chromeOnly ? { chromeOnly: true } : {})

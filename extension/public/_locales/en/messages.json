@@ -2175,6 +2175,9 @@
   "vault_hover_label_source": {
     "message": "Source"
   },
+  "vault_hover_label_source_title": {
+    "message": "Page title"
+  },
   "vault_hover_label_folder": {
     "message": "Folder"
   },

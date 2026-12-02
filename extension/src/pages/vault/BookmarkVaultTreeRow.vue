@@ -6,7 +6,6 @@ import type { BookmarkVaultVisibleRow } from '@/core/memory/bookmark-vault-index
 import { getBookmarkVaultRowStride } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { formatSavedTitleForUserDisplay } from '@/core/recall/clue-plain-url'
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
 import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
@@ -261,6 +260,14 @@ function emitHoverFocusOut(event: FocusEvent): void {
       <template #title>
         <span class="lib-item-title-with-flag">
           <span class="lib-item-title lib-item-title--single-line">{{ bookmarkTitleDisplay }}</span>
+          <span
+            v-if="row.note"
+            class="lib-item-flag"
+            :title="t('detail_note_label')"
+            aria-hidden="true"
+          >
+            <AppIcon name="edit_note" size="14px" />
+          </span>
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
             t('vault_bookmark_unsynced')
           }}</span>
@@ -276,17 +283,8 @@ function emitHoverFocusOut(event: FocusEvent): void {
           </button>
         </span>
       </template>
-      <template v-if="row.note" #note>
-        <p class="lib-item-note">
-          <span class="lib-item-note-label">{{ t('detail_note_label') }}</span>
-          {{ row.note }}
-        </p>
-      </template>
       <template v-if="bookmarkDomain" #footer>
         <p class="lib-item-subtitle">{{ bookmarkDomain }}</p>
-      </template>
-      <template v-if="row.savedAt" #time>
-        <p class="lib-item-time">{{ formatVaultSavedAt(row.savedAt) }}</p>
       </template>
       <template v-if="row.memoryItemId" #actions>
         <AppIconButton

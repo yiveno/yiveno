@@ -175,7 +175,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Toast:** Non-blocking feedback (`copy`/`download` done, etc.) via `AppToastHost` + `useAppToast()`; see §6.2.3.
 - **Detail export selection:** Tap row/card to toggle (no checkbox column); see design standard §6.2.4.
 - **Recall quick feedback:** Follow-up chips + None of these share one strip (chips first; dismiss last, not a pill); chips only when neighborhood ≥2 with cut power (product §7.0 · 1a); see §6.2.7.
-- **Vault item card:** `AppVaultItemCard` + `AppVaultItemFavicon` (`#leading`); row actions on hover; saved time via `resolveMemoryItemSavedAtIso()`; see §6.2.5.
+- **Vault item card:** `AppVaultItemCard` + `AppVaultItemFavicon` (`#leading`); identify-only (domain footer + note/type marks); note/time/page title on hover detail; row actions on hover; see §6.2.5.
 - Old multi-presets: removed.
 
 ## Typography

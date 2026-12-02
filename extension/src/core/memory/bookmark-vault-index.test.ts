@@ -187,7 +187,7 @@ describe('bookmark-vault-index', () => {
     expect(flattenMs).toBeLessThan(200)
   })
 
-  it('书签 stride 含与摘录列表一致的行间距', () => {
+  it('书签 stride 含与摘录列表一致的行间距；有无附注行高相同', () => {
     expect(BOOKMARK_VAULT_ROW_GAP_PX).toBe(8)
     const bookmarkRow = {
       kind: 'bookmark' as const,
@@ -197,6 +197,8 @@ describe('bookmark-vault-index', () => {
       url: 'https://example.com',
       hasNote: false
     }
+    const withNote = { ...bookmarkRow, hasNote: true, note: 'why' }
+    expect(getBookmarkVaultRowHeight(bookmarkRow)).toBe(getBookmarkVaultRowHeight(withNote))
     expect(getBookmarkVaultRowStride(bookmarkRow)).toBe(
       getBookmarkVaultRowHeight(bookmarkRow) + BOOKMARK_VAULT_ROW_GAP_PX
     )

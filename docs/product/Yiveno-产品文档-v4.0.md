@@ -1097,7 +1097,7 @@ Side Panel 内：有命中时**告知相关总数 N**，按符合度排序，**�
   - **召回**：与摘录共用 `clues.note` 强线索权重。
   - **第三方导入（§5.10.6）**：Settings → 第三方数据 → Raindrop / Pocket 导出文件；`captureEntry: import`；upsert 保留 note / 行为字段；按来源可硬删本机副本。
 - **TextExcerpt**：`selectedText`, `sourceUrl`, `pageTitle`, `domain`；可选 contextBefore/After；捕获可选 `note` → `clues.note`（附注，≠ 独立 `note` 类型）；亦可事后 `UPDATE_MEMORY_NOTE`
-  - **展示（Normative）**：无强制标题；`selectedText` 为主内容；有附注时列表/详情在正文与出处之间展示 `clues.note`；`pageTitle` / `domain` 仅作出处。用户自拟附注标题属后续能力，未上线前不得用页名冒充标题。
+  - **展示（Normative）**：无强制标题；`selectedText` 为主内容；Vault 列表卡只承担识别（有附注时标题行附注标记，不展开全文；域名作 footer）；附注全文 / `pageTitle` / 时间下沉悬浮卡与详情页。用户自拟附注标题属后续能力，未上线前不得用页名冒充标题。
   - **召回（Normative）**：`clues.note` 为强线索字段（权重大于标题，计入主文命中加成）。
 
 ### 2.4 Clues

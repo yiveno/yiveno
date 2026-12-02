@@ -55,10 +55,6 @@ const emit = defineEmits<{
   deleteBookmark: [memoryItemId: string]
 }>()
 
-function typeBadgeLabel(row: ExcerptVaultListRow): string {
-  return row.kind === 'bookmark' ? t('omnibox_type_bookmark') : t('omnibox_type_excerpt')
-}
-
 function deleteAria(row: ExcerptVaultListRow): string {
   return row.kind === 'bookmark' ? t('vault_delete_bookmark_aria') : t('vault_delete_excerpt_aria')
 }
@@ -77,9 +73,7 @@ const scrollContainerRef = shallowRef<HTMLElement | null>(null)
 const scrollTop = shallowRef(0)
 const viewportHeight = shallowRef(480)
 
-const hasNoteFlags = computed(() => props.rows.map(row => Boolean(row.note)))
-
-const rowMetrics = computed(() => buildExcerptVaultRowMetrics(hasNoteFlags.value))
+const rowMetrics = computed(() => buildExcerptVaultRowMetrics(props.rows.length))
 
 const visibleSlice = computed(() =>
   resolveBookmarkVaultVisibleSlice(
@@ -150,8 +144,8 @@ onUnmounted(() => {
   resizeObserver = null
 })
 
-function excerptRowStyle(row: ExcerptVaultListRow): { height: string } {
-  return { height: `${getExcerptVaultRowStride(Boolean(row.note))}px` }
+function excerptRowStyle(): { height: string } {
+  return { height: `${getExcerptVaultRowStride()}px` }
 }
 
 function isDetailExportSelected(id: string): boolean {
@@ -180,6 +174,7 @@ function buildHoverFieldsForRow(row: ExcerptVaultListRow): VaultHoverDetailField
     note: row.note,
     url: row.sourceUrl ?? null,
     domain: row.domain ?? null,
+    sourceTitle: row.kind === 'text_excerpt' ? (row.pageTitle ?? null) : null,
     folderPath,
     savedAtIso: row.savedAt,
     updatedAtIso: row.chromeOnly ? null : row.updatedAt,
@@ -236,10 +231,11 @@ function openExtractDetail(event: Event, href: string): void {
 function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   return [
     row.id,
-    row.savedAtLabel,
     row.note,
     row.excerpt,
     row.title,
+    row.domain,
+    row.pageTitle,
     props.detailExportMode,
     props.detailExportSelectionRevision,
     isDetailExportSelected(row.id),
@@ -268,7 +264,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
           v-memo="excerptRowMemoDeps(row)"
           class="excerpt-vault-item"
           role="listitem"
-          :style="excerptRowStyle(row)"
+          :style="excerptRowStyle()"
           @pointerenter="handleRowPointerEnter(row, $event)"
           @pointerleave="handleRowPointerLeave(row)"
           @focusin="handleRowFocusIn(row, $event)"
@@ -295,7 +291,20 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 </p>
                 <p v-else-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
                 <p v-else-if="row.title" class="lib-item-title">{{ row.title }}</p>
-                <span class="lib-item-flag" aria-hidden="true">{{ typeBadgeLabel(row) }}</span>
+                <span class="lib-item-flag" aria-hidden="true">
+                  <AppIcon
+                    :name="row.kind === 'bookmark' ? 'bookmark' : 'format_quote'"
+                    size="14px"
+                  />
+                </span>
+                <span
+                  v-if="row.note"
+                  class="lib-item-flag"
+                  :title="t('detail_note_label')"
+                  aria-hidden="true"
+                >
+                  <AppIcon name="edit_note" size="14px" />
+                </span>
                 <button
                   v-if="excerptExtractHref(row)"
                   type="button"
@@ -308,17 +317,8 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 </button>
               </span>
             </template>
-            <template v-if="row.note" #note>
-              <p class="lib-item-note">
-                <span class="lib-item-note-label">{{ t('detail_note_label') }}</span>
-                {{ row.note }}
-              </p>
-            </template>
-            <template #footer>
-              <p class="lib-item-subtitle">{{ row.subtitle }}</p>
-            </template>
-            <template #time>
-              <p class="lib-item-time">{{ row.savedAtLabel }}</p>
+            <template v-if="row.domain" #footer>
+              <p class="lib-item-subtitle">{{ row.domain }}</p>
             </template>
             <template v-if="!row.chromeOnly" #actions>
               <AppIconButton
@@ -388,7 +388,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   padding-bottom: var(--vault-list-row-gap, var(--space-xs));
   content-visibility: auto;
 
-  /* 无附注卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 93+8 */
+  /* 统一卡片 stride = BOOKMARK_VAULT_ROW_HEIGHT + GAP = 93+8 */
   contain-intrinsic-size: auto 101px;
 }
 </style>
