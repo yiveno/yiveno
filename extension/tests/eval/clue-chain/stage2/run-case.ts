@@ -5,6 +5,7 @@
 
 import { fuseHybridMatches } from '@/application/recall/backends/hybrid-recall-backend'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { NoteMatchSet } from '@/core/recall/note-match'
 import { CLUE_CHAIN_STAGE2_NOW_MS } from './constants'
 import type { Stage2CaseResult, Stage2FailStage, Stage2Task } from './types'
 import { HYBRID_FAKE_EMBEDDING_DIM, makeFakeEmbedding } from '../../hybrid-fake-embedding'
@@ -92,6 +93,11 @@ export async function runStage2Case(input: {
   /** 真实 embedding 轨覆盖：外部预计算的 clue 向量与向量文本；缺省走 fake anchor。 */
   queryVectorOverride?: number[]
   clueEmbeddingTextOverride?: string
+  /**
+   * 可选命题命中集（Dreaming 复用评测 ON 臂注入）。
+   * 缺省不传 → 与既有 Stage2 / user-sim 路径逐字节一致。
+   */
+  noteMatches?: NoteMatchSet
 }): Promise<Stage2CaseResult> {
   const nowMs = input.nowMs ?? CLUE_CHAIN_STAGE2_NOW_MS
   const started = Date.now()
@@ -114,7 +120,8 @@ export async function runStage2Case(input: {
       clueEmbeddingText: input.clueEmbeddingTextOverride ?? input.task.embeddingAnchor,
       queryVector,
       trace: () => {},
-      ...(input.evalOverrides ? { evalOverrides: input.evalOverrides } : {})
+      ...(input.evalOverrides ? { evalOverrides: input.evalOverrides } : {}),
+      ...(input.noteMatches ? { noteMatches: input.noteMatches } : {})
     })
 
     const result = fused?.result ?? null
