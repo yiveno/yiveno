@@ -141,6 +141,7 @@ type CleanupPreviewView = {
   probeFolderNodeCount: number
   bookmarkBarChildCount: number
   wouldRemoveProbeFolder: boolean
+  wouldPurgeBehaviorStatsCount: number
 }
 const cleanupConfirmOpen = ref(false)
 const cleanupPreview = ref<CleanupPreviewView | null>(null)
@@ -616,7 +617,8 @@ async function runCleanupCustom(): Promise<void> {
       keptCount: res.keptCount,
       probeFolderNodeCount: res.probeFolderNodeCount,
       bookmarkBarChildCount: res.bookmarkBarChildCount,
-      wouldRemoveProbeFolder: res.wouldRemoveProbeFolder
+      wouldRemoveProbeFolder: res.wouldRemoveProbeFolder,
+      wouldPurgeBehaviorStatsCount: res.wouldPurgeBehaviorStatsCount
     }
     cleanupConfirmOpen.value = true
     setStatus('已预览计数，请确认后执行')
@@ -738,7 +740,7 @@ async function runUsersimImport(): Promise<void> {
       setStatus(`user-sim 导入失败：${err}`)
       return
     }
-    usersimImportResultLine.value = `书签 ${res.importedBookmarks} · 摘录 ${res.importedExcerpts} · 跳过已删 ${res.skippedDeleted} · 跳过已有 ${res.skippedExisting} · 映射新增 ${res.mappedAdded} · 行为统计 ${res.behaviorStatsImported}`
+    usersimImportResultLine.value = `书签 ${res.importedBookmarks} · 摘录 ${res.importedExcerpts} · 跳过已删 ${res.skippedDeleted} · 跳过已有 ${res.skippedExisting} · 映射新增 ${res.mappedAdded} · 行为统计写入 ${res.behaviorStatsImported} · 行为统计跳过 ${res.behaviorStatsSkipped}`
     setStatus(`user-sim 导入完成 · ${usersimImportResultLine.value}`)
   } finally {
     busy.value = false
@@ -1384,6 +1386,7 @@ onUnmounted(() => {
           <ul class="pc-list">
             <li>将删除书签 {{ cleanupPreview.wouldPurgeBookmarkCount }}</li>
             <li>将删除摘录 {{ cleanupPreview.wouldPurgeExcerptCount }}</li>
+            <li>将删除行为统计 {{ cleanupPreview.wouldPurgeBehaviorStatsCount }}</li>
             <li>将保留 {{ cleanupPreview.keptCount }}</li>
             <li>
               种库主题文件夹节点 {{ cleanupPreview.probeFolderNodeCount }} · 是否移除：{{

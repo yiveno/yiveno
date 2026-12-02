@@ -133,6 +133,8 @@ type ProbeCleanupExecuteOkFields = {
   wipedChromeFolders: number
   clearedAllMemory: boolean
   indexRebuilt: boolean
+  /** noiseOrDiversity 时实际删除的 user-sim 行为统计行数 */
+  purgedBehaviorStatsCount: number
 }
 
 /** 清理 dryRun 预览成功字段（零写入）。 */
@@ -145,6 +147,8 @@ type ProbeCleanupDryRunOkFields = {
   probeFolderNodeCount: number
   bookmarkBarChildCount: number
   wouldRemoveProbeFolder: boolean
+  /** noiseOrDiversity 时清单中将删的行为统计行数 */
+  wouldPurgeBehaviorStatsCount: number
 }
 
 export type DevPurgeProbeNoiseResponse =
@@ -641,6 +645,7 @@ export type DevProbeUsersimImportResponse =
       skippedExisting: number
       mappedAdded: number
       behaviorStatsImported: number
+      behaviorStatsSkipped: number
     }
   | {
       ok: false

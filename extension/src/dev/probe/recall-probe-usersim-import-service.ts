@@ -23,6 +23,7 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { readProbeKeyIdMap, writeProbeKeyIdMap } from '@/dev/probe/probe-key-id-map-storage'
+import { mergeProbeUsersimBehaviorUrls } from '@/dev/probe/probe-usersim-behavior-urls-storage'
 
 /** usersim 映射键前缀（清理 / 断言分层共用）。 */
 export const USERSIM_PROBE_KEY_PREFIX = 'usersim:' as const
@@ -39,6 +40,7 @@ export type UserSimImportResult = {
   skippedExisting: number
   mappedAdded: number
   behaviorStatsImported: number
+  behaviorStatsSkipped: number
 }
 
 function yieldToEventLoop(): Promise<void> {
@@ -191,18 +193,37 @@ export async function importUserSimVisiblePackage(
     }
 
     let behaviorStatsImported = 0
+    let behaviorStatsSkipped = 0
     if (behaviorRows !== null) {
       await behaviorStatsRepository.ensureReady()
-      const upsertResult = await behaviorStatsRepository.upsertMany(
-        behaviorRows.map(row => ({
-          ownerId,
-          url: row.url,
-          visitCount: row.visitCount,
-          lastVisitTime: row.lastVisitTime,
-          totalDwellMs: row.totalDwellMs
-        }))
-      )
-      behaviorStatsImported = upsertResult.written
+      // 逐条 upsert：收集成功写入的规范化 URL，供清理清单登记
+      const writtenUrls: string[] = []
+      for (const row of behaviorRows) {
+        try {
+          const written = await behaviorStatsRepository.upsert({
+            ownerId,
+            url: row.url,
+            visitCount: row.visitCount,
+            lastVisitTime: row.lastVisitTime,
+            totalDwellMs: row.totalDwellMs
+          })
+          if (written) {
+            behaviorStatsImported += 1
+            writtenUrls.push(written.url)
+          } else {
+            behaviorStatsSkipped += 1
+          }
+        } catch (error) {
+          behaviorStatsSkipped += 1
+          logger.warn('DevProbe', 'user-sim 行为统计单条写入失败，已跳过', {
+            urlPreview: row.url.slice(0, 80),
+            error: error instanceof Error ? error.message : String(error)
+          })
+        }
+      }
+      if (writtenUrls.length > 0) {
+        await mergeProbeUsersimBehaviorUrls(writtenUrls)
+      }
     }
 
     const mappedEntries: Record<string, string> = {}
@@ -228,7 +249,8 @@ export async function importUserSimVisiblePackage(
       skippedDeleted: normalized.skippedDeleted,
       skippedExisting,
       mappedAdded: Object.keys(mappedEntries).length,
-      behaviorStatsImported
+      behaviorStatsImported,
+      behaviorStatsSkipped
     }
     flowOk('DevProbe', '导入 user-sim 可见包', startedAt, result)
     return result

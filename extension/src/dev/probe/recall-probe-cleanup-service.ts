@@ -11,6 +11,10 @@ import {
   readProbeKeyIdMap
 } from '@/dev/probe/probe-key-id-map-storage'
 import {
+  clearProbeUsersimBehaviorUrls,
+  readProbeUsersimBehaviorUrls
+} from '@/dev/probe/probe-usersim-behavior-urls-storage'
+import {
   isCuratedProbeItem,
   isProbeNoiseOrDiversityItem
 } from '@/dev/probe/recall-probe-purge-classify'
@@ -20,6 +24,7 @@ import {
 } from '@/dev/probe/recall-probe-seed-service'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
@@ -100,6 +105,9 @@ export type ProbeCleanupPlan = {
   probeFolderNodeCount: number
   bookmarkBarChildCount: number
   wouldRemoveProbeFolder: boolean
+  /** noiseOrDiversity：user-sim 行为统计 URL 清单（将删行并清空清单） */
+  usersimBehaviorUrls: string[]
+  wouldPurgeBehaviorStatsCount: number
 }
 
 /**
@@ -130,13 +138,18 @@ export async function buildProbeCleanupPlan(
 
   // noiseOrDiversity：指纹命中 + usersim: 映射登记条目一并纳入
   const usersimMappedIds = new Set<string>()
-  if (payload.noiseOrDiversity && !payload.allMemory) {
-    const mapStore = await readProbeKeyIdMap()
-    for (const [key, memoryId] of Object.entries(mapStore.entries)) {
-      if (key.startsWith('usersim:')) {
-        usersimMappedIds.add(memoryId)
+  let usersimBehaviorUrls: string[] = []
+  if (payload.noiseOrDiversity) {
+    if (!payload.allMemory) {
+      const mapStore = await readProbeKeyIdMap()
+      for (const [key, memoryId] of Object.entries(mapStore.entries)) {
+        if (key.startsWith('usersim:')) {
+          usersimMappedIds.add(memoryId)
+        }
       }
     }
+    const behaviorStore = await readProbeUsersimBehaviorUrls()
+    usersimBehaviorUrls = [...behaviorStore.urls]
   }
 
   const toPurge = activeItems.filter(item => {
@@ -194,7 +207,9 @@ export async function buildProbeCleanupPlan(
     seedSubtreeIds,
     probeFolderNodeCount: seedSubtreeIds.size,
     bookmarkBarChildCount,
-    wouldRemoveProbeFolder
+    wouldRemoveProbeFolder,
+    usersimBehaviorUrls,
+    wouldPurgeBehaviorStatsCount: usersimBehaviorUrls.length
   }
 }
 
@@ -208,6 +223,7 @@ export type ProbeCleanupDryRunResult = {
   probeFolderNodeCount: number
   bookmarkBarChildCount: number
   wouldRemoveProbeFolder: boolean
+  wouldPurgeBehaviorStatsCount: number
 }
 
 /** 实际执行结果（既有字段 + dryRun: false）。 */
@@ -222,6 +238,7 @@ export type ProbeCleanupExecuteResult = {
   wipedChromeFolders: number
   clearedAllMemory: boolean
   indexRebuilt: boolean
+  purgedBehaviorStatsCount: number
 }
 
 export type ProbeCleanupResult = ProbeCleanupDryRunResult | ProbeCleanupExecuteResult
@@ -257,13 +274,14 @@ export async function cleanupProbeLibrary(
         keptCount: plan.keptCount,
         probeFolderNodeCount: plan.probeFolderNodeCount,
         bookmarkBarChildCount: plan.bookmarkBarChildCount,
-        wouldRemoveProbeFolder: plan.wouldRemoveProbeFolder
+        wouldRemoveProbeFolder: plan.wouldRemoveProbeFolder,
+        wouldPurgeBehaviorStatsCount: plan.wouldPurgeBehaviorStatsCount
       }
       flowOk('DevProbe', '批量清理', startedAt, dryResult)
       return dryResult
     }
 
-    const { toPurge, toKeep, seedFolderIds, seedSubtreeIds } = plan
+    const { toPurge, toKeep, seedFolderIds, seedSubtreeIds, usersimBehaviorUrls } = plan
     const purgeIds = new Set(toPurge.map(item => item.id))
 
     // 删文件夹前：保留的书签若仍挂在种库主题夹内，先断链，避免 sync 软删
@@ -328,6 +346,22 @@ export async function cleanupProbeLibrary(
     }
 
     const ownerId = await getCurrentOwnerId()
+    let purgedBehaviorStatsCount = 0
+    if (payload.noiseOrDiversity && usersimBehaviorUrls.length > 0) {
+      purgedBehaviorStatsCount = await behaviorStatsRepository.deleteByOwnerUrls(
+        ownerId,
+        usersimBehaviorUrls
+      )
+      await clearProbeUsersimBehaviorUrls()
+      logger.info('DevProbe', '已清理 user-sim 行为统计行并清空清单', {
+        requested: usersimBehaviorUrls.length,
+        purgedBehaviorStatsCount
+      })
+    } else if (payload.noiseOrDiversity) {
+      // 清单为空仍清空键，避免残留空壳
+      await clearProbeUsersimBehaviorUrls()
+    }
+
     const indexReady = await keywordIndexRepository.ensureReadyForOwner(ownerId)
 
     const result: ProbeCleanupExecuteResult = {
@@ -340,7 +374,8 @@ export async function cleanupProbeLibrary(
       removedChromeBookmarkNodes,
       wipedChromeFolders,
       clearedAllMemory: payload.allMemory,
-      indexRebuilt: indexReady.rebuilt
+      indexRebuilt: indexReady.rebuilt,
+      purgedBehaviorStatsCount
     }
 
     flowOk('DevProbe', '批量清理', startedAt, result)

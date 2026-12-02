@@ -1,6 +1,6 @@
 /**
  * `behavior_stats` 读写：按 owner+url upsert（max 合并）、按 owner 读全表 / 清空。
- * 只写行为事实，永不删行（除显式清除）。
+ * 只写行为事实；删除仅限显式清除（clearByOwner / deleteByOwnerUrls）。
  */
 
 import { BEHAVIOR_STATS_STORE } from '@/infrastructure/indexeddb/constants'
@@ -127,6 +127,43 @@ export class BehaviorStatsRepository {
         .filter((row): row is BehaviorStatsRecord => row != null && row.ownerId === ownerId)
       return rows
     })
+  }
+
+  /**
+   * 按 owner + URL 列表逐条删行（复合主键）；非法 URL 跳过。
+   * @returns 实际删除条数
+   */
+  async deleteByOwnerUrls(ownerId: string, urls: readonly string[]): Promise<number> {
+    if (urls.length === 0) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      BEHAVIOR_STATS_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(BEHAVIOR_STATS_STORE)
+        let deleted = 0
+        for (const url of urls) {
+          const normalized = normalizeBehaviorUrl(url)
+          if (!normalized) {
+            continue
+          }
+          const existing = await requestToPromise(store.get([ownerId, normalized]))
+          if (existing == null) {
+            continue
+          }
+          await requestToPromise(store.delete([ownerId, normalized]))
+          deleted += 1
+        }
+        logger.info('BehaviorStats', '已按 URL 列表删除行为行', {
+          ownerId,
+          requested: urls.length,
+          deleted
+        })
+        return deleted
+      }
+    )
   }
 
   /** 删当前 owner 全部行为行（清除行为数据入口）。 */

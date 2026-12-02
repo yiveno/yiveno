@@ -62,6 +62,7 @@ export type ProbeCleanupResponse =
       wipedChromeFolders: number
       clearedAllMemory: boolean
       indexRebuilt: boolean
+      purgedBehaviorStatsCount: number
     }
   | {
       ok: true
@@ -73,6 +74,7 @@ export type ProbeCleanupResponse =
       probeFolderNodeCount: number
       bookmarkBarChildCount: number
       wouldRemoveProbeFolder: boolean
+      wouldPurgeBehaviorStatsCount: number
     }
   | FailResponse
 
@@ -342,6 +344,7 @@ export type ProbeUsersimImportResponse =
       skippedExisting: number
       mappedAdded: number
       behaviorStatsImported: number
+      behaviorStatsSkipped: number
     }
   | FailResponse
 

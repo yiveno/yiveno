@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   clearProbeKeyIdMap: vi.fn(),
   pruneProbeKeyIdMapByMemoryIds: vi.fn(),
   readProbeKeyIdMap: vi.fn(),
+  readProbeUsersimBehaviorUrls: vi.fn(),
+  clearProbeUsersimBehaviorUrls: vi.fn(),
+  deleteByOwnerUrls: vi.fn(),
   ensureReadyForOwner: vi.fn(),
   getCurrentOwnerId: vi.fn(),
   removeTree: vi.fn(),
@@ -43,6 +46,17 @@ vi.mock('@/dev/probe/probe-key-id-map-storage', () => ({
   clearProbeKeyIdMap: mocks.clearProbeKeyIdMap,
   pruneProbeKeyIdMapByMemoryIds: mocks.pruneProbeKeyIdMapByMemoryIds,
   readProbeKeyIdMap: mocks.readProbeKeyIdMap
+}))
+
+vi.mock('@/dev/probe/probe-usersim-behavior-urls-storage', () => ({
+  readProbeUsersimBehaviorUrls: mocks.readProbeUsersimBehaviorUrls,
+  clearProbeUsersimBehaviorUrls: mocks.clearProbeUsersimBehaviorUrls
+}))
+
+vi.mock('@/infrastructure/indexeddb/behavior-stats-repository', () => ({
+  behaviorStatsRepository: {
+    deleteByOwnerUrls: mocks.deleteByOwnerUrls
+  }
 }))
 
 vi.mock('@/dev/probe/recall-probe-seed-service', async importOriginal => {
@@ -216,6 +230,13 @@ describe('cleanupProbeLibrary', () => {
       seedContext: null,
       entries: {}
     })
+    mocks.readProbeUsersimBehaviorUrls.mockResolvedValue({
+      version: 1,
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+      urls: []
+    })
+    mocks.clearProbeUsersimBehaviorUrls.mockResolvedValue(undefined)
+    mocks.deleteByOwnerUrls.mockResolvedValue(0)
     mocks.ensureReadyForOwner.mockResolvedValue({ rebuilt: true })
     stubChromeBookmarkTree()
     vi.stubGlobal('chrome', {
@@ -259,6 +280,7 @@ describe('cleanupProbeLibrary', () => {
     expect(preview.wouldPurgeBookmarkCount).toBe(1)
     expect(preview.wouldPurgeExcerptCount).toBe(1)
     expect(preview.keptCount).toBe(1)
+    expect(preview.wouldPurgeBehaviorStatsCount).toBe(0)
     expect(preview.probeFolderNodeCount).toBeGreaterThan(0)
     expect(preview.bookmarkBarChildCount).toBe(2)
     expect(preview.wouldRemoveProbeFolder).toBe(true)
@@ -344,6 +366,33 @@ describe('cleanupProbeLibrary', () => {
     expect(preview.wouldPurgeBookmarkCount).toBe(2)
     expect(preview.wouldPurgeExcerptCount).toBe(1)
     expect(preview.keptCount).toBe(1)
+    expect(preview.wouldPurgeBehaviorStatsCount).toBe(0)
     expect(mocks.softDelete).not.toHaveBeenCalled()
+  })
+
+  it('登记清单中的行为行在 noiseOrDiversity 的 dryRun 计划中被纳入', async () => {
+    mocks.readProbeUsersimBehaviorUrls.mockResolvedValue({
+      version: 1,
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+      urls: ['https://example.com/a', 'https://example.com/b']
+    })
+
+    const preview = await cleanupProbeLibrary({
+      noiseOrDiversity: true,
+      curatedProbe: false,
+      allMemory: false,
+      types: 'all',
+      removeProbeFolder: false,
+      wipeChromeBookmarkChildren: false,
+      dryRun: true
+    })
+
+    expect(preview.dryRun).toBe(true)
+    if (!preview.dryRun) {
+      throw new Error('expected dryRun')
+    }
+    expect(preview.wouldPurgeBehaviorStatsCount).toBe(2)
+    expect(mocks.deleteByOwnerUrls).not.toHaveBeenCalled()
+    expect(mocks.clearProbeUsersimBehaviorUrls).not.toHaveBeenCalled()
   })
 })
