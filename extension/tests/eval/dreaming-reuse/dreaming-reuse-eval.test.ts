@@ -17,6 +17,7 @@ import { HYBRID_FAKE_EMBEDDING_DIM, makeFakeEmbedding } from '../hybrid-fake-emb
 import {
   buildLiteralNoteMatchSetForTask,
   computePairMetrics,
+  filterNoteMatchSetByVariant,
   judgeAllPositiveGuard,
   judgeDreamingReuseVerdict,
   mcnemarExactTwoSidedP,
@@ -26,6 +27,7 @@ import {
   measureNegativePropositionFalseHit,
   measureWrongPropositionHarm
 } from './run-dreaming-reuse-eval'
+import type { NoteProvenance } from '@/core/recall/recall-result'
 import type { Stage2Task } from '../clue-chain/stage2/types'
 
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -386,6 +388,89 @@ describe('dreaming-reuse-eval · 错误命题位移', () => {
         noteMatchSourceIds: [onWrong]
       })
     ).toBe(0)
+  })
+})
+
+describe('dreaming-reuse-eval · 命题门变体过滤', () => {
+  const singleTermSole: NoteProvenance = {
+    noteId: 'n-single',
+    sourceMemoryItemId: 'src-single',
+    matchedTerms: ['wasm'],
+    soleCorroboration: true,
+    propositionText: 'single term sole',
+    topicAnchor: ['wasm'],
+    propositionIndex: 0,
+    matchKind: 'literal'
+  }
+  const multiTermSole: NoteProvenance = {
+    noteId: 'n-multi-sole',
+    sourceMemoryItemId: 'src-multi-sole',
+    matchedTerms: ['wasm', 'bundle'],
+    soleCorroboration: true,
+    propositionText: 'multi sole',
+    topicAnchor: ['wasm'],
+    propositionIndex: 0,
+    matchKind: 'literal'
+  }
+  const fullCoverNoSole: NoteProvenance = {
+    noteId: 'n-full',
+    sourceMemoryItemId: 'src-full',
+    matchedTerms: ['Wasm', 'Bundle', 'Size'],
+    soleCorroboration: false,
+    propositionText: 'full cover',
+    topicAnchor: ['wasm'],
+    propositionIndex: 0,
+    matchKind: 'literal'
+  }
+  const partialNoSole: NoteProvenance = {
+    noteId: 'n-partial',
+    sourceMemoryItemId: 'src-partial',
+    matchedTerms: ['wasm'],
+    soleCorroboration: false,
+    propositionText: 'partial',
+    topicAnchor: ['wasm'],
+    propositionIndex: 0,
+    matchKind: 'literal'
+  }
+
+  const noteMatches = new Map<string, NoteProvenance>([
+    [singleTermSole.sourceMemoryItemId, singleTermSole],
+    [multiTermSole.sourceMemoryItemId, multiTermSole],
+    [fullCoverNoSole.sourceMemoryItemId, fullCoverNoSole],
+    [partialNoSole.sourceMemoryItemId, partialNoSole]
+  ])
+  const contentTerms = ['wasm', 'bundle', 'size']
+
+  it('v0_current：过滤结果与原集相同（同引用）', () => {
+    const filtered = filterNoteMatchSetByVariant(noteMatches, 'v0_current', contentTerms)
+    expect(filtered).toBe(noteMatches)
+    expect(filtered.size).toBe(4)
+  })
+
+  it('v1_min2：滤掉单 term provenance', () => {
+    const filtered = filterNoteMatchSetByVariant(noteMatches, 'v1_min2', contentTerms)
+    expect([...filtered.keys()].sort()).toEqual(
+      [multiTermSole.sourceMemoryItemId, fullCoverNoSole.sourceMemoryItemId].sort()
+    )
+  })
+
+  it('v2_full_coverage：只留全覆盖；contentTerms 空时保留全部', () => {
+    const filtered = filterNoteMatchSetByVariant(noteMatches, 'v2_full_coverage', contentTerms)
+    expect([...filtered.keys()]).toEqual([fullCoverNoSole.sourceMemoryItemId])
+    const keepAll = filterNoteMatchSetByVariant(noteMatches, 'v2_full_coverage', [])
+    expect(keepAll.size).toBe(4)
+  })
+
+  it('v3_no_sole：滤掉 soleCorroboration', () => {
+    const filtered = filterNoteMatchSetByVariant(noteMatches, 'v3_no_sole', contentTerms)
+    expect([...filtered.keys()].sort()).toEqual(
+      [fullCoverNoSole.sourceMemoryItemId, partialNoSole.sourceMemoryItemId].sort()
+    )
+  })
+
+  it('v4_min2_no_sole：为 v1 ∩ v3', () => {
+    const filtered = filterNoteMatchSetByVariant(noteMatches, 'v4_min2_no_sole', contentTerms)
+    expect([...filtered.keys()]).toEqual([fullCoverNoSole.sourceMemoryItemId])
   })
 })
 

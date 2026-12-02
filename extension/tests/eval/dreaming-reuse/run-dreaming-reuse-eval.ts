@@ -6,11 +6,13 @@
 
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { retrievalContentTerms } from '@/core/recall/content-term-corroboration'
+import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
   buildNoteMatchSet,
   findNoteMatchesForQuery,
   type NoteMatchSet
 } from '@/core/recall/note-match'
+import type { NoteProvenance } from '@/core/recall/recall-result'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
@@ -72,6 +74,27 @@ export type FrozenDreamingReport = {
 
 export type DreamingReuseVerdict = 'positive' | 'negative' | 'not_significant'
 
+/** harness 内命题门变体 id（只过滤 NoteMatchSet，不改产品逻辑）。 */
+export type DreamingReuseGateVariantId =
+  'v0_current' | 'v1_min2' | 'v2_full_coverage' | 'v3_no_sole' | 'v4_min2_no_sole'
+
+/** 变体扫描顺序（含 V0 对照）。 */
+export const DREAMING_REUSE_GATE_VARIANTS: readonly DreamingReuseGateVariantId[] = [
+  'v0_current',
+  'v1_min2',
+  'v2_full_coverage',
+  'v3_no_sole',
+  'v4_min2_no_sole'
+] as const
+
+/** 单变体在单条 task 上的 ON 切片。 */
+export type DreamingReuseVariantCaseSlice = {
+  rankedIds: string[]
+  hitAt1: boolean
+  hitAt5: boolean
+  noteMatchSourceIds: string[]
+}
+
 export type DreamingReuseCaseRow = {
   persona: string
   taskId: string
@@ -88,6 +111,8 @@ export type DreamingReuseCaseRow = {
   wrongTop1Off: boolean
   wrongTop1On: boolean
   noteMatchSourceIds: string[]
+  /** 各变体 ON 结果；顶层 on* 字段固定为 V0。 */
+  variants: Record<DreamingReuseGateVariantId, DreamingReuseVariantCaseSlice>
 }
 
 export type DreamingReusePairMetrics = {
@@ -166,6 +191,21 @@ export type DreamingReusePersonaReport = {
   verdict: DreamingReuseVerdict
 }
 
+/** 单变体聚合（harm.expiredHarm 沿用 V0，变体不重测过期过滤）。 */
+export type DreamingReuseVariantAggregate = {
+  eligiblePositive: DreamingReusePairMetrics
+  allPositive: DreamingReusePairMetrics
+  allPositiveGuard: DreamingReuseAllPositiveGuard
+  harm: DreamingReuseHarmBuckets
+  /** 变体不改变过期过滤；expiredHarm 沿用 V0。 */
+  expiredHarmNote: string
+  /** eligible 臂 discordant.onOnly（救援保留数）。 */
+  rescuesPreserved: number
+  verdict: DreamingReuseVerdict
+  /** verdict 为 positive 且 allPositiveGuard.pass。 */
+  candidate: boolean
+}
+
 export type DreamingReuseAggregate = {
   eligiblePositive: DreamingReusePairMetrics
   allPositive: DreamingReusePairMetrics
@@ -182,6 +222,10 @@ export type DreamingReuseAggregate = {
   verdict: DreamingReuseVerdict
   byPersona: Record<string, DreamingReuseVerdict>
   byClueType: Partial<Record<UserSimClueType, DreamingReusePairMetrics>>
+  /** 命题门变体扫描（含 v0_current）。 */
+  variants: Record<DreamingReuseGateVariantId, DreamingReuseVariantAggregate>
+  /** 按 allPositive.deltaHitAt1 降序，再按 eligiblePositive.deltaHitAt1 降序。 */
+  variantRanking: DreamingReuseGateVariantId[]
 }
 
 export type DreamingReuseSemanticArm = {
@@ -539,6 +583,130 @@ export async function buildLiteralNoteMatchSetForTask(input: {
   return buildNoteMatchSet(candidates, itemsById, contentTerms)
 }
 
+/** provenance 是否通过指定命题门变体（仅看 matchedTerms / soleCorroboration）。 */
+function provenancePassesVariant(
+  provenance: NoteProvenance,
+  variant: DreamingReuseGateVariantId,
+  normalizedContentTerms: readonly string[]
+): boolean {
+  const matchedNorm = new Set(
+    provenance.matchedTerms.map(term => normalizeRecallText(term)).filter(Boolean)
+  )
+  const min2 = provenance.matchedTerms.length >= 2
+  const fullCoverage =
+    normalizedContentTerms.length === 0 ||
+    normalizedContentTerms.every(term => matchedNorm.has(term))
+  const noSole = provenance.soleCorroboration !== true
+
+  switch (variant) {
+    case 'v0_current':
+      return true
+    case 'v1_min2':
+      return min2
+    case 'v2_full_coverage':
+      return fullCoverage
+    case 'v3_no_sole':
+      return noSole
+    case 'v4_min2_no_sole':
+      return min2 && noSole
+  }
+}
+
+/**
+ * harness 内按变体过滤 NoteMatchSet（不改产品入集逻辑）。
+ * v0_current 返回原集引用；其余返回新 Map。
+ */
+export function filterNoteMatchSetByVariant(
+  noteMatches: NoteMatchSet,
+  variant: DreamingReuseGateVariantId,
+  contentTerms: readonly string[]
+): NoteMatchSet {
+  if (variant === 'v0_current') return noteMatches
+  const normalizedContentTerms = contentTerms.map(term => normalizeRecallText(term)).filter(Boolean)
+  const filtered = new Map<string, NoteProvenance>()
+  for (const [sourceId, provenance] of noteMatches) {
+    if (provenancePassesVariant(provenance, variant, normalizedContentTerms)) {
+      filtered.set(sourceId, provenance)
+    }
+  }
+  return filtered
+}
+
+type VariantHarmAccum = {
+  wrongPropositionHarm: number
+  allPositiveCorrectDisplacement: number
+  allPositiveWrongChurn: number
+  negativePropositionFalseHit: number
+}
+
+function emptyVariantHarmAccum(): VariantHarmAccum {
+  return {
+    wrongPropositionHarm: 0,
+    allPositiveCorrectDisplacement: 0,
+    allPositiveWrongChurn: 0,
+    negativePropositionFalseHit: 0
+  }
+}
+
+/** 从 case 行按变体切片重算配对指标输入。 */
+function pairRowForVariant(
+  row: DreamingReuseCaseRow,
+  variantId: DreamingReuseGateVariantId
+): {
+  offHitAt1: boolean
+  onHitAt1: boolean
+  offHitAt5: boolean
+  onHitAt5: boolean
+  wrongTop1Off: boolean
+  wrongTop1On: boolean
+} {
+  const slice = row.variants[variantId]
+  return {
+    offHitAt1: row.offHitAt1,
+    onHitAt1: slice.hitAt1,
+    offHitAt5: row.offHitAt5,
+    onHitAt5: slice.hitAt5,
+    wrongTop1Off: row.wrongTop1Off,
+    wrongTop1On: wrongTop1(slice.rankedIds, row.targetId)
+  }
+}
+
+function buildVariantAggregate(input: {
+  cases: readonly DreamingReuseCaseRow[]
+  variantId: DreamingReuseGateVariantId
+  harmAccum: VariantHarmAccum
+  expiredHarm: number
+}): DreamingReuseVariantAggregate {
+  const eligibleRows = input.cases
+    .filter(c => c.eligible)
+    .map(c => pairRowForVariant(c, input.variantId))
+  const allPositiveRows = input.cases
+    .filter(c => c.targetId != null)
+    .map(c => pairRowForVariant(c, input.variantId))
+  const eligiblePositive = computePairMetrics(eligibleRows)
+  const allPositive = computePairMetrics(allPositiveRows)
+  const allPositiveGuard = judgeAllPositiveGuard(allPositive)
+  const verdict = judgeDreamingReuseVerdict(eligiblePositive)
+  return {
+    eligiblePositive,
+    allPositive,
+    allPositiveGuard,
+    harm: {
+      expiredHarm: input.expiredHarm,
+      wrongPropositionHarm: input.harmAccum.wrongPropositionHarm,
+      allPositiveCorrectDisplacement: input.harmAccum.allPositiveCorrectDisplacement,
+      allPositiveWrongChurn: input.harmAccum.allPositiveWrongChurn,
+      negativePropositionFalseHit: input.harmAccum.negativePropositionFalseHit,
+      staleInteraction: 0,
+      staleInteractionNote: '死链交互归 O-04；本批不构造 linkStatus，固定报 0'
+    },
+    expiredHarmNote: '变体不改变过期过滤；expiredHarm 沿用 V0',
+    rescuesPreserved: eligiblePositive.discordant.onOnly,
+    verdict,
+    candidate: verdict === 'positive' && allPositiveGuard.pass
+  }
+}
+
 function mergeHarm(parts: DreamingReuseHarmBuckets[]): DreamingReuseHarmBuckets {
   return {
     expiredHarm: parts.reduce((s, p) => s + p.expiredHarm, 0),
@@ -562,6 +730,13 @@ export async function runDreamingReuseEval(
   const personaIds = Object.keys(input.frozenReport.personas)
   const allCases: DreamingReuseCaseRow[] = []
   const personas: Record<string, DreamingReusePersonaReport> = {}
+  const variantHarmAccums: Record<DreamingReuseGateVariantId, VariantHarmAccum> = {
+    v0_current: emptyVariantHarmAccum(),
+    v1_min2: emptyVariantHarmAccum(),
+    v2_full_coverage: emptyVariantHarmAccum(),
+    v3_no_sole: emptyVariantHarmAccum(),
+    v4_min2_no_sole: emptyVariantHarmAccum()
+  }
 
   for (const personaId of personaIds) {
     const frozen = input.frozenReport.personas[personaId]!
@@ -607,7 +782,8 @@ export async function runDreamingReuseEval(
         throw new Error(`missing groundTruth query for task ${task.id}`)
       }
 
-      const noteMatches = await buildLiteralNoteMatchSetForTask({
+      // V0 NoteMatchSet 与 OFF 各只构建一次；变体只过滤 V0 集再跑 ON
+      const noteMatchesV0 = await buildLiteralNoteMatchSetForTask({
         task,
         notes,
         corpus: data.memoryItems,
@@ -615,24 +791,77 @@ export async function runDreamingReuseEval(
         ownerId
         // 首轮字面臂：不注入 semanticInjection（即便外层有也只进 semanticArm 报告）
       })
+      const contentTerms = retrievalContentTerms(parseRecallClue(task.clue.trim(), { nowMs }))
 
       const off = await runStage2Case({
         task,
         corpus: data.memoryItems,
         nowMs
       })
-      const on = await runStage2Case({
-        task,
-        corpus: data.memoryItems,
-        nowMs,
-        noteMatches
-      })
 
       const eligible = task.targetId != null && compiledSet.has(task.targetId)
-      const noteMatchSourceIds = [...noteMatches.keys()]
       const offHitAt1 = hitAt1(off.rankedIds, task.targetId)
-      const onHitAt1 = hitAt1(on.rankedIds, task.targetId)
-      const wrongTop1On = wrongTop1(on.rankedIds, task.targetId)
+      const offHitAt5 = hitAt5(off.rankedIds, task.targetId)
+      const wrongTop1Off = wrongTop1(off.rankedIds, task.targetId)
+
+      const variantSlices = {} as Record<DreamingReuseGateVariantId, DreamingReuseVariantCaseSlice>
+
+      for (const variantId of DREAMING_REUSE_GATE_VARIANTS) {
+        const noteMatches = filterNoteMatchSetByVariant(noteMatchesV0, variantId, contentTerms)
+        const on = await runStage2Case({
+          task,
+          corpus: data.memoryItems,
+          nowMs,
+          noteMatches
+        })
+        const noteMatchSourceIds = [...noteMatches.keys()]
+        const onHitAt1 = hitAt1(on.rankedIds, task.targetId)
+        const onHitAt5 = hitAt5(on.rankedIds, task.targetId)
+        const wrongTop1On = wrongTop1(on.rankedIds, task.targetId)
+
+        variantSlices[variantId] = {
+          rankedIds: on.rankedIds,
+          hitAt1: onHitAt1,
+          hitAt5: onHitAt5,
+          noteMatchSourceIds
+        }
+
+        const harmAccum = variantHarmAccums[variantId]
+        harmAccum.allPositiveCorrectDisplacement += measureAllPositiveCorrectDisplacement({
+          targetId: task.targetId,
+          offHitAt1,
+          onHitAt1,
+          onRankedIds: on.rankedIds,
+          noteMatchSourceIds
+        })
+        harmAccum.allPositiveWrongChurn += measureAllPositiveWrongChurn({
+          targetId: task.targetId,
+          offHitAt1,
+          wrongTop1On,
+          offRankedIds: off.rankedIds,
+          onRankedIds: on.rankedIds,
+          noteMatchSourceIds
+        })
+        harmAccum.negativePropositionFalseHit += measureNegativePropositionFalseHit({
+          targetId: task.targetId,
+          offRankedIds: off.rankedIds,
+          onRankedIds: on.rankedIds,
+          noteMatchSourceIds
+        })
+        if (eligible) {
+          harmAccum.wrongPropositionHarm += measureWrongPropositionHarm({
+            targetId: task.targetId!,
+            offRankedIds: off.rankedIds,
+            onRankedIds: on.rankedIds,
+            noteMatches
+          })
+        }
+      }
+
+      const v0 = variantSlices.v0_current
+      const onHitAt1 = v0.hitAt1
+      const wrongTop1On = wrongTop1(v0.rankedIds, task.targetId)
+      const noteMatchSourceIds = v0.noteMatchSourceIds
 
       const row: DreamingReuseCaseRow = {
         persona: personaId,
@@ -642,22 +871,24 @@ export async function runDreamingReuseEval(
         targetId: task.targetId,
         eligible,
         offRankedIds: off.rankedIds,
-        onRankedIds: on.rankedIds,
+        onRankedIds: v0.rankedIds,
         offHitAt1,
         onHitAt1,
-        offHitAt5: hitAt5(off.rankedIds, task.targetId),
-        onHitAt5: hitAt5(on.rankedIds, task.targetId),
-        wrongTop1Off: wrongTop1(off.rankedIds, task.targetId),
+        offHitAt5,
+        onHitAt5: v0.hitAt5,
+        wrongTop1Off,
         wrongTop1On,
-        noteMatchSourceIds
+        noteMatchSourceIds,
+        variants: variantSlices
       }
       personaCases.push(row)
 
+      // persona harm 仍只记 V0（与 Batch 1.1 顶层字段一致）
       allPositiveCorrectDisplacement += measureAllPositiveCorrectDisplacement({
         targetId: task.targetId,
         offHitAt1,
         onHitAt1,
-        onRankedIds: on.rankedIds,
+        onRankedIds: v0.rankedIds,
         noteMatchSourceIds
       })
       allPositiveWrongChurn += measureAllPositiveWrongChurn({
@@ -665,13 +896,13 @@ export async function runDreamingReuseEval(
         offHitAt1,
         wrongTop1On,
         offRankedIds: off.rankedIds,
-        onRankedIds: on.rankedIds,
+        onRankedIds: v0.rankedIds,
         noteMatchSourceIds
       })
       negativePropositionFalseHit += measureNegativePropositionFalseHit({
         targetId: task.targetId,
         offRankedIds: off.rankedIds,
-        onRankedIds: on.rankedIds,
+        onRankedIds: v0.rankedIds,
         noteMatchSourceIds
       })
 
@@ -687,8 +918,8 @@ export async function runDreamingReuseEval(
         wrongPropositionHarm += measureWrongPropositionHarm({
           targetId: task.targetId!,
           offRankedIds: off.rankedIds,
-          onRankedIds: on.rankedIds,
-          noteMatches
+          onRankedIds: v0.rankedIds,
+          noteMatches: noteMatchesV0
         })
       }
     }
@@ -784,6 +1015,21 @@ export async function runDreamingReuseEval(
         note: '首轮不提供真实命题向量；fake embedding 不可解释，语义臂指标置 null'
       }
 
+  const variants = {} as Record<DreamingReuseGateVariantId, DreamingReuseVariantAggregate>
+  for (const variantId of DREAMING_REUSE_GATE_VARIANTS) {
+    variants[variantId] = buildVariantAggregate({
+      cases: allCases,
+      variantId,
+      harmAccum: variantHarmAccums[variantId],
+      expiredHarm: aggregateHarm.expiredHarm
+    })
+  }
+  const variantRanking = [...DREAMING_REUSE_GATE_VARIANTS].sort((a, b) => {
+    const deltaAll = variants[b].allPositive.deltaHitAt1 - variants[a].allPositive.deltaHitAt1
+    if (deltaAll !== 0) return deltaAll
+    return variants[b].eligiblePositive.deltaHitAt1 - variants[a].eligiblePositive.deltaHitAt1
+  })
+
   return {
     schemaVersion: 1,
     kind: 'dreaming-reuse',
@@ -815,7 +1061,9 @@ export async function runDreamingReuseEval(
       harm: aggregateHarm,
       verdict: aggregateVerdict,
       byPersona: Object.fromEntries(Object.entries(personas).map(([id, p]) => [id, p.verdict])),
-      byClueType: byClueTypeAgg
+      byClueType: byClueTypeAgg,
+      variants,
+      variantRanking
     },
     cases: allCases
   }
