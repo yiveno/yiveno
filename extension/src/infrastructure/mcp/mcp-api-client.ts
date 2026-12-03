@@ -2,6 +2,8 @@
  * 只读 MCP 偏好同步到 Worker（AI_USAGE_KV）。
  */
 
+import { classifyFetchFailure, type FetchFailureKind } from '@/infrastructure/logging/fetch-failure'
+
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
   return fromEnv && fromEnv.length > 0 ? fromEnv.replace(/\/$/, '') : 'http://localhost:8787'
@@ -10,9 +12,12 @@ function getApiBaseUrl(): string {
 export async function putMcpReadOnlyRemote(input: {
   accessToken: string
   enabled: boolean
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<
+  { ok: true } | { ok: false; error: string; failureKind?: FetchFailureKind; url?: string }
+> {
+  const url = `${getApiBaseUrl()}/api/account/mcp`
   try {
-    const response = await fetch(`${getApiBaseUrl()}/api/account/mcp`, {
+    const response = await fetch(url, {
       method: 'PUT',
       headers: {
         'content-type': 'application/json',
@@ -22,10 +27,21 @@ export async function putMcpReadOnlyRemote(input: {
     })
     if (!response.ok) {
       const text = await response.text()
-      return { ok: false, error: text || `http_${response.status}` }
+      return {
+        ok: false,
+        error: text || `http_${response.status}`,
+        failureKind: 'http',
+        url
+      }
     }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    const classified = classifyFetchFailure(error, url)
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }

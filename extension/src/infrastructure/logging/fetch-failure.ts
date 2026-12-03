@@ -1,0 +1,143 @@
+/**
+ * 网络 fetch 失败分类与错误类型（开发者日志用）。
+ * detail 供 logger 首行展示；message 保留调用方原 code / 原文，避免匹配语义漂移。
+ */
+
+/** 网络失败类别。 */
+export type FetchFailureKind =
+  | 'network' // 网络不可达（TypeError）
+  | 'timeout' // 超时（TimeoutError）
+  | 'aborted' // 中止（AbortError）
+  | 'http' // HTTP 非 2xx
+  | 'invalid_response' // 响应体格式异常
+  | 'unknown' // 其余
+
+/**
+ * 日志用 URL：只留 origin + pathname，剥 query / hash。
+ * 解析失败时手动剥 `?` / `#` 之后部分。
+ */
+export function sanitizeUrlForLog(url: string): string {
+  const trimmed = url.trim()
+  if (!trimmed) {
+    return trimmed
+  }
+  try {
+    const parsed = new URL(trimmed)
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    const withoutHash = trimmed.split('#')[0] ?? trimmed
+    const q = withoutHash.indexOf('?')
+    return q >= 0 ? withoutHash.slice(0, q) : withoutHash
+  }
+}
+
+/**
+ * 按 Error.name / 类型分类（不做 message 字符串嗅探）。
+ */
+export function classifyFetchFailureKind(error: unknown): FetchFailureKind {
+  const name = error instanceof Error ? error.name : undefined
+  if (name === 'TimeoutError') {
+    return 'timeout'
+  }
+  if (name === 'AbortError') {
+    return 'aborted'
+  }
+  if (error instanceof TypeError) {
+    return 'network'
+  }
+  return 'unknown'
+}
+
+/**
+ * 中文类别文案 + 地址（开发者日志；不走 i18n）。
+ */
+export function buildFetchFailureDetail(
+  kind: FetchFailureKind,
+  url: string,
+  status?: number
+): string {
+  switch (kind) {
+    case 'network':
+      return `网络不可达：${url}`
+    case 'timeout':
+      return `请求超时：${url}`
+    case 'aborted':
+      return `请求中止：${url}`
+    case 'http':
+      return status !== undefined ? `HTTP ${status}：${url}` : `HTTP：${url}`
+    case 'invalid_response':
+      return `响应格式异常：${url}`
+    case 'unknown':
+      return `请求失败：${url}`
+  }
+}
+
+/** 带 failureKind / url / detail 的网络失败错误。 */
+export class FetchFailureError extends Error {
+  readonly failureKind: FetchFailureKind
+  /** 已 sanitize 的目标地址 */
+  readonly url: string
+  readonly detail: string
+  readonly status?: number
+
+  constructor(input: {
+    failureKind: FetchFailureKind
+    url: string
+    message: string
+    detail?: string
+    status?: number
+  }) {
+    super(input.message)
+    this.name = 'FetchFailureError'
+    this.failureKind = input.failureKind
+    this.url = input.url
+    this.detail =
+      input.detail ?? buildFetchFailureDetail(input.failureKind, input.url, input.status)
+    if (input.status !== undefined) {
+      this.status = input.status
+    }
+  }
+}
+
+/**
+ * 将未知错误分类为 FetchFailureError；message 保留原 error.message。
+ */
+export function classifyFetchFailure(error: unknown, url: string): FetchFailureError {
+  const sanitized = sanitizeUrlForLog(url)
+  const kind = classifyFetchFailureKind(error)
+  const message = error instanceof Error && error.message.trim() ? error.message : 'fetch_failed'
+  return new FetchFailureError({
+    failureKind: kind,
+    url: sanitized,
+    message,
+    detail: buildFetchFailureDetail(kind, sanitized)
+  })
+}
+
+/** HTTP 非 2xx 工厂；message 通常为 errorCode。 */
+export function httpFetchFailure(url: string, status: number, message: string): FetchFailureError {
+  const sanitized = sanitizeUrlForLog(url)
+  return new FetchFailureError({
+    failureKind: 'http',
+    url: sanitized,
+    message,
+    status,
+    detail: buildFetchFailureDetail('http', sanitized, status)
+  })
+}
+
+/** 响应格式异常工厂。 */
+export function invalidResponseFetchFailure(
+  url: string,
+  status: number,
+  message: string
+): FetchFailureError {
+  const sanitized = sanitizeUrlForLog(url)
+  return new FetchFailureError({
+    failureKind: 'invalid_response',
+    url: sanitized,
+    message,
+    status,
+    detail: buildFetchFailureDetail('invalid_response', sanitized, status)
+  })
+}

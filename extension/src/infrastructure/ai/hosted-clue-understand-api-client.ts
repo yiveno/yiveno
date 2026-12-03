@@ -121,7 +121,8 @@ async function requestHostedCompleteDetailed(
         taskKind,
         durationMs,
         timeoutMs: CLUE_LLM_COMPLETE_TIMEOUT_MS,
-        outcome: 'timeout'
+        outcome: 'timeout',
+        failureKind: 'timeout'
       })
       throw new HostedCompleteError('timeout', 'hosted_complete_timeout')
     }
@@ -130,6 +131,7 @@ async function requestHostedCompleteDetailed(
       taskKind,
       durationMs,
       outcome: 'network_error',
+      failureKind: 'network',
       error: error instanceof Error ? error.message : String(error)
     })
     // 网络失败显式标 network；不经 classify 猜（无 status 时 classify 只给 unknown）
@@ -178,7 +180,8 @@ async function requestHostedCompleteDetailed(
       taskKind,
       status: response.status,
       durationMs: Date.now() - startedAt,
-      model: payload.model
+      model: payload.model,
+      failureKind: 'invalid_response'
     })
     throw new HostedCompleteError('empty_response', 'hosted_complete_empty', {
       status: response.status

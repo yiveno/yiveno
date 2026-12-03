@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { DREAMING_COMPILE_BATCH_SIZE } from '@/core/dreaming/dreaming-constants'
 import { parseLlmChatUsage, type LlmChatUsage } from '@/core/recall/understand/llm-chat-usage'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
+import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** Worker 过滤后的 source 行状态（与 dreaming-compile-proposal 对齐）。 */
@@ -126,7 +127,10 @@ export async function requestDreamingCompileBatch(
       signal: AbortSignal.timeout(60_000)
     })
   } catch (error) {
+    const failureKind = classifyFetchFailureKind(error)
     logger.warn('Dreaming', '编译网络失败（不重试）', {
+      url,
+      failureKind,
       error: error instanceof Error ? error.message : String(error)
     })
     return { ok: false, deferred: false, errorCode: 'network_error' }
@@ -144,6 +148,8 @@ export async function requestDreamingCompileBatch(
   if (!response.ok) {
     const errorCode = typeof raw.error === 'string' ? raw.error : `http_${response.status}`
     logger.warn('Dreaming', '编译失败（不重试、不扣本地游标）', {
+      url,
+      failureKind: 'http',
       status: response.status,
       errorCode
     })
@@ -153,6 +159,8 @@ export async function requestDreamingCompileBatch(
   const parsed = DreamingCompleteResponseSchema.safeParse(raw)
   if (!parsed.success) {
     logger.warn('Dreaming', '编译响应 schema 失败', {
+      url,
+      failureKind: 'invalid_response',
       issues: parsed.error.issues.slice(0, 3)
     })
     return { ok: false, deferred: false, errorCode: 'invalid_response' }

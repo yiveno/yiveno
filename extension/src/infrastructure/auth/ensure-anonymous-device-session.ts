@@ -24,6 +24,11 @@ import {
 import { refreshAuthSessionDetailed } from '@/infrastructure/auth/extension-oauth'
 import { getSupabasePublicConfig } from '@/infrastructure/auth/supabase-client'
 import {
+  classifyFetchFailure,
+  type FetchFailureKind,
+  sanitizeUrlForLog
+} from '@/infrastructure/logging/fetch-failure'
+import {
   clearAnonymousCaptchaRetryNeeded,
   getTurnstileToken,
   markAnonymousCaptchaRetryNeeded
@@ -93,14 +98,22 @@ type ExchangeAttemptOutcome =
  * 裸 fetch GoTrue 匿名 signup（captcha 在 gotrue_meta_security 内）。
  * 成功返回 access / refresh / expires_in / userId；调用方写入待交换键（非 legacy auth_session）。
  */
-export async function signupAnonymousWithGoTrue(
-  captchaToken: string
-): Promise<GoTrueSignupOk | { ok: false; error: string }> {
+export async function signupAnonymousWithGoTrue(captchaToken: string): Promise<
+  | GoTrueSignupOk
+  | {
+      ok: false
+      error: string
+      failureKind?: FetchFailureKind
+      url?: string
+      status?: number
+    }
+> {
   const config = getSupabasePublicConfig()
   if (!config) {
     return { ok: false, error: 'supabase_config_missing' }
   }
   const url = `${config.url.replace(/\/$/, '')}/auth/v1/signup`
+  const sanitizedUrl = sanitizeUrlForLog(url)
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -128,14 +141,32 @@ export async function signupAnonymousWithGoTrue(
               typeof (body as { msg: unknown }).msg === 'string'
             ? (body as { msg: string }).msg
             : `http_${response.status}`
-      return { ok: false, error }
+      return {
+        ok: false,
+        error,
+        failureKind: 'http',
+        url: sanitizedUrl,
+        status: response.status
+      }
     }
     const data = body as GoTrueSignupSuccess
     if (typeof data.access_token !== 'string' || !data.access_token) {
-      return { ok: false, error: 'signup_missing_access_token' }
+      return {
+        ok: false,
+        error: 'signup_missing_access_token',
+        failureKind: 'invalid_response',
+        url: sanitizedUrl,
+        status: response.status
+      }
     }
     if (typeof data.user?.id !== 'string' || !data.user.id) {
-      return { ok: false, error: 'signup_missing_user_id' }
+      return {
+        ok: false,
+        error: 'signup_missing_user_id',
+        failureKind: 'invalid_response',
+        url: sanitizedUrl,
+        status: response.status
+      }
     }
     const expiresIn =
       typeof data.expires_in === 'number' && data.expires_in > 0 ? data.expires_in : 3600
@@ -149,9 +180,12 @@ export async function signupAnonymousWithGoTrue(
         : {})
     }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'signup_threw'
+      error: error instanceof Error ? error.message : 'signup_threw',
+      failureKind: classified.failureKind,
+      url: classified.url
     }
   }
 }
@@ -332,7 +366,9 @@ async function attemptExchange(
   flowFail('Auth', 'ensure anonymous device session', startedAt, new Error(exchange.error), {
     failOpen: true,
     phase: 'exchange',
-    status: exchange.status
+    status: exchange.status,
+    ...(exchange.url !== undefined ? { url: exchange.url } : {}),
+    ...(exchange.failureKind !== undefined ? { failureKind: exchange.failureKind } : {})
   })
   return { kind: 'exchange_failed', error: exchange.error }
 }
@@ -356,7 +392,10 @@ async function runFreshSignup(
   if (!signup.ok) {
     await markAnonymousCaptchaRetryNeeded('unreachable')
     flowFail('Auth', 'ensure anonymous device session', startedAt, new Error(signup.error), {
-      failOpen: true
+      failOpen: true,
+      ...(signup.url !== undefined ? { url: signup.url } : {}),
+      ...(signup.failureKind !== undefined ? { failureKind: signup.failureKind } : {}),
+      ...(signup.status !== undefined ? { status: signup.status } : {})
     })
     return { status: 'failed', error: signup.error }
   }

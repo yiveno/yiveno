@@ -3,6 +3,7 @@
  * device Bearer + email + claimToken → 绑邮箱转正；不重发 token。
  */
 
+import { classifyFetchFailure, type FetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 function getApiBaseUrl(): string {
@@ -27,6 +28,8 @@ export type PromoteAnonymousApiResult =
       ok: false
       status: number
       error: string
+      failureKind?: FetchFailureKind
+      url?: string
     }
 
 /**
@@ -39,8 +42,8 @@ export async function promoteAnonymousViaApi(
   claimToken: string
 ): Promise<PromoteAnonymousApiResult> {
   const startedAt = flowStart('Auth', 'promote anonymous')
+  const url = `${getApiBaseUrl()}/api/auth/promote`
   try {
-    const url = `${getApiBaseUrl()}/api/auth/promote`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -60,9 +63,11 @@ export async function promoteAnonymousViaApi(
           : `http_${response.status}`
       flowFail('Auth', 'promote anonymous', startedAt, new Error(error), {
         status: response.status,
+        url,
+        failureKind: 'http',
         emailMasked: maskEmailForLog(email)
       })
-      return { ok: false, status: response.status, error }
+      return { ok: false, status: response.status, error, failureKind: 'http', url }
     }
     if (
       typeof body !== 'object' ||
@@ -71,8 +76,18 @@ export async function promoteAnonymousViaApi(
       typeof (body as { data?: unknown }).data !== 'object' ||
       (body as { data?: unknown }).data === null
     ) {
-      flowFail('Auth', 'promote anonymous', startedAt, new Error('invalid_promote_response'))
-      return { ok: false, status: 500, error: 'invalid_promote_response' }
+      flowFail('Auth', 'promote anonymous', startedAt, new Error('invalid_promote_response'), {
+        status: response.status,
+        url,
+        failureKind: 'invalid_response'
+      })
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_promote_response',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     const data = (body as { data: { userId: string; email: string; isAnonymous: boolean } }).data
     if (
@@ -80,7 +95,18 @@ export async function promoteAnonymousViaApi(
       typeof data.email !== 'string' ||
       data.isAnonymous !== false
     ) {
-      return { ok: false, status: 500, error: 'invalid_promote_data' }
+      flowFail('Auth', 'promote anonymous', startedAt, new Error('invalid_promote_data'), {
+        status: 500,
+        url,
+        failureKind: 'invalid_response'
+      })
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_promote_data',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     flowOk('Auth', 'promote anonymous', startedAt, {
       userId: data.userId,
@@ -91,8 +117,19 @@ export async function promoteAnonymousViaApi(
       data: { userId: data.userId, email: data.email, isAnonymous: false }
     }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'promote_network'
-    flowFail('Auth', 'promote anonymous', startedAt, error)
-    return { ok: false, status: 0, error: message }
+    flowFail('Auth', 'promote anonymous', startedAt, classified, {
+      url: classified.url,
+      failureKind: classified.failureKind,
+      status: 0
+    })
+    return {
+      ok: false,
+      status: 0,
+      error: message,
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }

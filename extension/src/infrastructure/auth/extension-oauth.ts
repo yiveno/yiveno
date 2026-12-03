@@ -4,6 +4,11 @@ import {
   extractDisplayNameFromUserMetadata
 } from '@/core/identity/auth-user-profile'
 import { getSupabasePublicConfig } from '@/infrastructure/auth/supabase-client'
+import {
+  classifyFetchFailure,
+  type FetchFailureKind,
+  sanitizeUrlForLog
+} from '@/infrastructure/logging/fetch-failure'
 import { logger, tagExternalServiceMessage } from '@/infrastructure/logging/logger'
 
 /** Supabase Auth（GoTrue）原文错误前缀 */
@@ -79,8 +84,20 @@ export function parseOAuthRedirectTokens(redirectUrl: string): {
  */
 export type RefreshAuthSessionResult =
   | { status: 'ok'; session: AuthSession }
-  | { status: 'invalid'; reason: string }
-  | { status: 'transient'; reason: string }
+  | {
+      status: 'invalid'
+      reason: string
+      failureKind?: FetchFailureKind
+      url?: string
+      statusCode?: number
+    }
+  | {
+      status: 'transient'
+      reason: string
+      failureKind?: FetchFailureKind
+      url?: string
+      statusCode?: number
+    }
 
 /** 从 Supabase / fetch 错误判断是否应清登录态。默认偏 transient，避免偶发网络误踢。 */
 export function classifyAuthRefreshFailure(error: unknown): 'invalid' | 'transient' {
@@ -161,11 +178,16 @@ type RefreshTokenApiResponse = {
  * Service Worker 安全：不经 @supabase/supabase-js（其 GoTrue 会在 init 路径碰 window）。
  * 直接 POST /auth/v1/token?grant_type=refresh_token。
  */
-async function refreshSessionViaFetch(
-  refreshToken: string
-): Promise<
+async function refreshSessionViaFetch(refreshToken: string): Promise<
   | { ok: true; session: SupabaseAuthSessionLike }
-  | { ok: false; kind: 'invalid' | 'transient'; reason: string }
+  | {
+      ok: false
+      kind: 'invalid' | 'transient'
+      reason: string
+      failureKind?: FetchFailureKind
+      url?: string
+      status?: number
+    }
 > {
   const config = getSupabasePublicConfig()
   if (!config) {
@@ -173,6 +195,7 @@ async function refreshSessionViaFetch(
   }
 
   const url = `${config.url.replace(/\/$/, '')}/auth/v1/token?grant_type=refresh_token`
+  const sanitizedUrl = sanitizeUrlForLog(url)
   let response: Response
   try {
     response = await fetch(url, {
@@ -185,11 +208,14 @@ async function refreshSessionViaFetch(
       body: JSON.stringify({ refresh_token: refreshToken })
     })
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     const raw = error instanceof Error ? error.message : 'refresh_network_error'
     return {
       ok: false,
       kind: 'transient',
-      reason: tagExternalServiceMessage(SUPABASE_AUTH_SERVICE, raw)
+      reason: tagExternalServiceMessage(SUPABASE_AUTH_SERVICE, raw),
+      failureKind: classified.failureKind,
+      url: classified.url
     }
   }
 
@@ -209,7 +235,10 @@ async function refreshSessionViaFetch(
     return {
       ok: false,
       kind,
-      reason: tagExternalServiceMessage(SUPABASE_AUTH_SERVICE, raw)
+      reason: tagExternalServiceMessage(SUPABASE_AUTH_SERVICE, raw),
+      failureKind: 'http',
+      url: sanitizedUrl,
+      status: response.status
     }
   }
 
@@ -269,7 +298,13 @@ export async function refreshAuthSessionDetailed(
     try {
       const result = await refreshSessionViaFetch(token)
       if (!result.ok) {
-        return { status: result.kind, reason: result.reason }
+        return {
+          status: result.kind,
+          reason: result.reason,
+          ...(result.failureKind !== undefined ? { failureKind: result.failureKind } : {}),
+          ...(result.url !== undefined ? { url: result.url } : {}),
+          ...(result.status !== undefined ? { statusCode: result.status } : {})
+        }
       }
       return {
         status: 'ok',
@@ -319,8 +354,9 @@ export async function refreshAuthProfileFields(session: AuthSession): Promise<Au
     return null
   }
 
+  const url = `${config.url.replace(/\/$/, '')}/auth/v1/user`
+  const sanitizedUrl = sanitizeUrlForLog(url)
   try {
-    const url = `${config.url.replace(/\/$/, '')}/auth/v1/user`
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -329,6 +365,11 @@ export async function refreshAuthProfileFields(session: AuthSession): Promise<Au
       }
     })
     if (!response.ok) {
+      logger.warn('Auth', '刷新资料字段失败', {
+        failureKind: 'http',
+        status: response.status,
+        url: sanitizedUrl
+      })
       return null
     }
     const user = (await response.json().catch(() => null)) as SupabaseUserResponse | null
@@ -352,8 +393,12 @@ export async function refreshAuthProfileFields(session: AuthSession): Promise<Au
       ...(displayName ? { displayName } : {})
     }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     logger.warn('Auth', '刷新资料字段失败', {
-      error: error instanceof Error ? error.message : String(error)
+      failureKind: classified.failureKind,
+      url: classified.url,
+      detail: classified.detail,
+      error: classified.message
     })
     return null
   }

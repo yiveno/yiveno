@@ -77,7 +77,9 @@ describe('bind-otp-api-client', () => {
       ok: false,
       status: 400,
       error: 'invalid_code',
-      remainingAttempts: 3
+      remainingAttempts: 3,
+      failureKind: 'http',
+      url: 'http://localhost:8787/api/auth/bind-verify'
     })
   })
 

@@ -6,6 +6,7 @@
 import { maskDeviceTokenForLog, type DeviceSession } from '@/core/identity/device-session'
 import { getDeviceLabelAndPlatform } from '@/infrastructure/auth/device-label'
 import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
+import { classifyFetchFailure, type FetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -26,7 +27,14 @@ export type DeviceRegisterResponseData = {
 }
 
 export type DeviceRegisterResult =
-  { ok: true; data: DeviceRegisterResponseData } | { ok: false; status: number; error: string }
+  | { ok: true; data: DeviceRegisterResponseData }
+  | {
+      ok: false
+      status: number
+      error: string
+      failureKind?: FetchFailureKind
+      url?: string
+    }
 
 /**
  * POST /api/auth/device-register（session_exchange）。
@@ -36,10 +44,10 @@ export async function registerDeviceViaSessionExchange(
   supabaseAccessToken: string
 ): Promise<DeviceRegisterResult> {
   const startedAt = flowStart('Auth', 'device-register session_exchange')
+  const url = `${getApiBaseUrl()}/api/auth/device-register`
   try {
     const { deviceLabel, platform, browserVersion } = getDeviceLabelAndPlatform()
     const installId = await getOrCreateExtensionInstallId()
-    const url = `${getApiBaseUrl()}/api/auth/device-register`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -64,9 +72,11 @@ export async function registerDeviceViaSessionExchange(
           ? (body as { error: string }).error
           : `http_${response.status}`
       flowFail('Auth', 'device-register session_exchange', startedAt, new Error(error), {
-        status: response.status
+        status: response.status,
+        url,
+        failureKind: 'http'
       })
-      return { ok: false, status: response.status, error }
+      return { ok: false, status: response.status, error, failureKind: 'http', url }
     }
     if (
       typeof body !== 'object' ||
@@ -81,9 +91,16 @@ export async function registerDeviceViaSessionExchange(
         'Auth',
         'device-register session_exchange',
         startedAt,
-        new Error('invalid_device_register_response')
+        new Error('invalid_device_register_response'),
+        { status: response.status, url, failureKind: 'invalid_response' }
       )
-      return { ok: false, status: 500, error: 'invalid_device_register_response' }
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_device_register_response',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     const data = (body as { data: DeviceRegisterResponseData }).data
     if (
@@ -92,7 +109,20 @@ export async function registerDeviceViaSessionExchange(
       typeof data.userId !== 'string' ||
       typeof data.isAnonymous !== 'boolean'
     ) {
-      return { ok: false, status: 500, error: 'invalid_device_register_data' }
+      flowFail(
+        'Auth',
+        'device-register session_exchange',
+        startedAt,
+        new Error('invalid_device_register_data'),
+        { status: 500, url, failureKind: 'invalid_response' }
+      )
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_device_register_data',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     flowOk('Auth', 'device-register session_exchange', startedAt, {
       userId: data.userId,
@@ -102,9 +132,20 @@ export async function registerDeviceViaSessionExchange(
     })
     return { ok: true, data }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'device_register_threw'
-    flowFail('Auth', 'device-register session_exchange', startedAt, error)
-    return { ok: false, status: 0, error: message }
+    flowFail('Auth', 'device-register session_exchange', startedAt, classified, {
+      url: classified.url,
+      failureKind: classified.failureKind,
+      status: 0
+    })
+    return {
+      ok: false,
+      status: 0,
+      error: message,
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }
 
@@ -131,8 +172,8 @@ export function deviceSessionFromRegisterData(
  */
 export async function revokeOwnDeviceToken(deviceToken: string): Promise<boolean> {
   const startedAt = flowStart('Auth', 'device-revoke-self')
+  const url = `${getApiBaseUrl()}/api/auth/device-revoke-self`
   try {
-    const url = `${getApiBaseUrl()}/api/auth/device-revoke-self`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -144,9 +185,15 @@ export async function revokeOwnDeviceToken(deviceToken: string): Promise<boolean
     if (!response.ok) {
       logger.warn('Auth', 'device-revoke-self 失败（不挡退出）', {
         status: response.status,
+        url,
+        failureKind: 'http',
         tokenSuffix: maskDeviceTokenForLog(deviceToken)
       })
-      flowFail('Auth', 'device-revoke-self', startedAt, new Error(`http_${response.status}`))
+      flowFail('Auth', 'device-revoke-self', startedAt, new Error(`http_${response.status}`), {
+        status: response.status,
+        url,
+        failureKind: 'http'
+      })
       return false
     }
     flowOk('Auth', 'device-revoke-self', startedAt, {
@@ -154,8 +201,13 @@ export async function revokeOwnDeviceToken(deviceToken: string): Promise<boolean
     })
     return true
   } catch (error) {
-    logger.warn('Auth', 'device-revoke-self 异常（不挡退出）', error)
-    flowFail('Auth', 'device-revoke-self', startedAt, error)
+    const classified = classifyFetchFailure(error, url)
+    logger.warn('Auth', 'device-revoke-self 异常（不挡退出）', classified)
+    flowFail('Auth', 'device-revoke-self', startedAt, classified, {
+      url: classified.url,
+      failureKind: classified.failureKind,
+      status: 0
+    })
     return false
   }
 }

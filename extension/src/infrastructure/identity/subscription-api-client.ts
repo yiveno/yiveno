@@ -3,6 +3,12 @@
  */
 
 import type { SubscriptionSnapshot } from '@/core/identity/subscription-snapshot'
+import {
+  classifyFetchFailure,
+  FetchFailureError,
+  httpFetchFailure,
+  invalidResponseFetchFailure
+} from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 function getApiBaseUrl(): string {
@@ -25,8 +31,8 @@ export async function fetchRemoteSubscriptionStatus(
   accessToken: string
 ): Promise<Omit<SubscriptionSnapshot, 'fetchedAt'>> {
   const startedAt = flowStart('Subscription', '拉取云端订阅')
+  const url = `${getApiBaseUrl()}/api/account/subscription`
   try {
-    const url = `${getApiBaseUrl()}/api/account/subscription`
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -43,7 +49,7 @@ export async function fetchRemoteSubscriptionStatus(
         typeof (body as { error: unknown }).error === 'string'
           ? (body as { error: string }).error
           : `http_${response.status}`
-      throw new Error(errorCode)
+      throw httpFetchFailure(url, response.status, errorCode)
     }
     if (
       typeof body !== 'object' ||
@@ -52,7 +58,7 @@ export async function fetchRemoteSubscriptionStatus(
       (body as { success: unknown }).success !== true ||
       !('data' in body)
     ) {
-      throw new Error('invalid_subscription_response')
+      throw invalidResponseFetchFailure(url, response.status, 'invalid_subscription_response')
     }
     const data = (body as { data: ApiSubscriptionData }).data
     flowOk('Subscription', '拉取云端订阅', startedAt, {
@@ -67,7 +73,8 @@ export async function fetchRemoteSubscriptionStatus(
       cancelAtPeriodEnd: Boolean(data.cancelAtPeriodEnd)
     }
   } catch (error) {
-    flowFail('Subscription', '拉取云端订阅', startedAt, error)
-    throw error
+    const classified = error instanceof FetchFailureError ? error : classifyFetchFailure(error, url)
+    flowFail('Subscription', '拉取云端订阅', startedAt, classified)
+    throw classified
   }
 }

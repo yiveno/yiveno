@@ -3,6 +3,11 @@
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import {
+  classifyFetchFailure,
+  httpFetchFailure,
+  invalidResponseFetchFailure
+} from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 function getApiBaseUrl(): string {
@@ -41,14 +46,19 @@ async function memorySyncFetch<T>(
   init?: RequestInit
 ): Promise<T> {
   const url = `${getApiBaseUrl()}/api/memory/sync${path}`
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${accessToken}`,
-      ...(init?.headers ?? {})
-    }
-  })
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${accessToken}`,
+        ...(init?.headers ?? {})
+      }
+    })
+  } catch (error) {
+    throw classifyFetchFailure(error, url)
+  }
 
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
@@ -59,7 +69,7 @@ async function memorySyncFetch<T>(
       typeof (body as { error: unknown }).error === 'string'
         ? (body as { error: string }).error
         : `http_${response.status}`
-    throw new Error(errorCode)
+    throw httpFetchFailure(url, response.status, errorCode)
   }
 
   if (
@@ -69,7 +79,7 @@ async function memorySyncFetch<T>(
     (body as { success: unknown }).success !== true ||
     !('data' in body)
   ) {
-    throw new Error('invalid_sync_response')
+    throw invalidResponseFetchFailure(url, response.status, 'invalid_sync_response')
   }
 
   return (body as ApiSuccess<T>).data
@@ -205,16 +215,21 @@ export async function deleteRemoteAccount(
   accessToken: string
 ): Promise<{ deletedItems: number; deletedBackups: number }> {
   const startedAt = flowStart('Account', 'delete 账号')
+  const url = `${getApiBaseUrl()}/api/account/delete`
   try {
-    const url = `${getApiBaseUrl()}/api/account/delete`
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${accessToken}`
-      },
-      body: '{}'
-    })
+    let response: Response
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${accessToken}`
+        },
+        body: '{}'
+      })
+    } catch (error) {
+      throw classifyFetchFailure(error, url)
+    }
 
     const body: unknown = await response.json().catch(() => null)
     if (!response.ok) {
@@ -225,7 +240,7 @@ export async function deleteRemoteAccount(
         typeof (body as { error: unknown }).error === 'string'
           ? (body as { error: string }).error
           : `http_${response.status}`
-      throw new Error(errorCode)
+      throw httpFetchFailure(url, response.status, errorCode)
     }
 
     if (
@@ -235,7 +250,7 @@ export async function deleteRemoteAccount(
       (body as { success: unknown }).success !== true ||
       !('data' in body)
     ) {
-      throw new Error('invalid_account_delete_response')
+      throw invalidResponseFetchFailure(url, response.status, 'invalid_account_delete_response')
     }
 
     const data = (body as ApiSuccess<{ deletedItems: number; deletedBackups: number }>).data

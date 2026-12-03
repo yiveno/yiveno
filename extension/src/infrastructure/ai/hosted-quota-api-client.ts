@@ -5,11 +5,8 @@
 
 import { z } from 'zod'
 
-import {
-  parseWorkerErrorResponse,
-  WorkerApiError,
-  type WorkerApiErrorOptions
-} from '@/infrastructure/ai/worker-api-error'
+import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import {
   readChromeStorageSession,
@@ -87,43 +84,26 @@ export function computeHostedQuotaBackoffMs(consecutiveFailures: number): number
 }
 
 /**
- * 按 Error.name / 类型分类失败（不做 message 字符串嗅探）。
- * detail 为开发者日志中文，含目标 url。
+ * 按共享 classifyFetchFailureKind 分类（不做 message 字符串嗅探）。
+ * detail 文案保持本链路既有口径（含「请求超时（10 秒）」）。
  */
 export function classifyHostedQuotaFailure(error: unknown, url: string): HostedQuotaFetchError {
-  const name = error instanceof Error ? error.name : undefined
   const message =
     error instanceof Error && error.message.trim() ? error.message : 'hosted_quota_fetch_failed'
-
-  if (name === 'TimeoutError') {
-    return new HostedQuotaFetchError({
-      failureKind: 'timeout',
-      url,
-      message,
-      detail: `请求超时（10 秒）：${url}`
-    })
-  }
-  if (name === 'AbortError') {
-    return new HostedQuotaFetchError({
-      failureKind: 'aborted',
-      url,
-      message,
-      detail: `请求中止：${url}`
-    })
-  }
-  if (error instanceof TypeError) {
-    return new HostedQuotaFetchError({
-      failureKind: 'network',
-      url,
-      message,
-      detail: `网络不可达：${url}`
-    })
-  }
+  const failureKind = classifyFetchFailureKind(error)
+  const detail =
+    failureKind === 'timeout'
+      ? `请求超时（10 秒）：${url}`
+      : failureKind === 'aborted'
+        ? `请求中止：${url}`
+        : failureKind === 'network'
+          ? `网络不可达：${url}`
+          : `请求失败：${url}`
   return new HostedQuotaFetchError({
-    failureKind: 'unknown',
+    failureKind,
     url,
     message,
-    detail: `请求失败：${url}`
+    detail
   })
 }
 
@@ -181,23 +161,6 @@ async function clearBackoffState(): Promise<void> {
 /** 单测用：清内存与 session 退避键。 */
 export async function resetHostedQuotaBackoffForTests(): Promise<void> {
   await clearBackoffState()
-}
-
-function enrichWorkerApiErrorDetail(error: WorkerApiError, url: string): WorkerApiError {
-  const detail = error.detail ? `${error.detail}；${url}` : `HTTP ${error.status ?? 0}：${url}`
-  const options: WorkerApiErrorOptions = { detail }
-  if (error.status !== undefined) options.status = error.status
-  if (error.cause !== undefined) options.cause = error.cause
-  if (error.reason !== undefined) options.reason = error.reason
-  if (error.requestId !== undefined) options.requestId = error.requestId
-  if (error.tier !== undefined) options.tier = error.tier
-  if (error.used !== undefined) options.used = error.used
-  if (error.limit !== undefined) options.limit = error.limit
-  if (error.remaining !== undefined) options.remaining = error.remaining
-  if (error.dailyUsed !== undefined) options.dailyUsed = error.dailyUsed
-  if (error.dailyLimit !== undefined) options.dailyLimit = error.dailyLimit
-  if (error.dailyRemaining !== undefined) options.dailyRemaining = error.dailyRemaining
-  return new WorkerApiError(error.code, options)
 }
 
 function flowFailData(
@@ -293,8 +256,7 @@ export async function fetchHostedQuota(accessToken: string): Promise<HostedQuota
 
     const body: unknown = await response.json().catch(() => null)
     if (!response.ok) {
-      const parsed = parseWorkerErrorResponse(response, body)
-      const error = enrichWorkerApiErrorDetail(parsed, url)
+      const error = parseWorkerErrorResponse(response, body, url)
       flowFail(
         'ClueLlm',
         '读取托管配额',

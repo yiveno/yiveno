@@ -5,6 +5,7 @@
 
 import { WebsiteAuthProbeHandoffSchema } from '@/core/identity/external-auth-handoff'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
+import { sanitizeUrlForLog } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 
 const PROBE_TIMEOUT_MS = 4500
@@ -55,6 +56,7 @@ export async function probeWebsiteSignedIn(): Promise<boolean> {
   probeInflight = (async () => {
     const url = new URL('/auth/extension-session-probe', `${getWebsiteBaseUrl()}/`)
     url.searchParams.set('extension_id', chrome.runtime.id)
+    const sanitizedUrl = sanitizeUrlForLog(url.toString())
 
     try {
       const tab = await chrome.tabs.create({ url: url.toString(), active: false })
@@ -72,7 +74,7 @@ export async function probeWebsiteSignedIn(): Promise<boolean> {
         probeWaiter = {
           resolve: finish,
           timer: setTimeout(() => {
-            logger.warn('Auth', '官网登录探测超时，视为未登录')
+            logger.warn('Auth', '官网登录探测超时，视为未登录', { url: sanitizedUrl })
             finish(false)
           }, PROBE_TIMEOUT_MS)
         }
@@ -80,7 +82,10 @@ export async function probeWebsiteSignedIn(): Promise<boolean> {
 
       return signedIn
     } catch (error) {
-      logger.warn('Auth', '打开官网登录探测页失败', error)
+      logger.warn('Auth', '打开官网登录探测页失败', {
+        url: sanitizedUrl,
+        error: error instanceof Error ? error.message : String(error)
+      })
       return false
     } finally {
       await closeProbeTab()

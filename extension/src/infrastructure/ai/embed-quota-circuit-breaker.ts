@@ -13,6 +13,7 @@ import {
   fetchHostedQuota,
   type HostedQuotaSnapshot
 } from '@/infrastructure/ai/hosted-quota-api-client'
+import { formatFlowError } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import {
   readChromeStorageLocal,
@@ -253,7 +254,7 @@ export async function gateWorkerEmbedRequest(input: {
     } catch (error) {
       // 配额请求失败 → fail-open
       logger.info('Embed', 'embed 预查配额失败（fail-open）', {
-        error: error instanceof Error ? error.message : String(error)
+        error: formatFlowError(error)
       })
       return { allow: true }
     }

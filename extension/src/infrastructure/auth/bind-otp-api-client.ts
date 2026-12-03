@@ -8,6 +8,7 @@ import type { DeviceRegisterResponseData } from '@/infrastructure/auth/device-re
 import { getDeviceLabelAndPlatform } from '@/infrastructure/auth/device-label'
 import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
 import { maskEmailForLog } from '@/infrastructure/auth/promote-anonymous-api-client'
+import { classifyFetchFailure, type FetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 function getApiBaseUrl(): string {
@@ -29,22 +30,26 @@ function readApiError(body: unknown, fallback: string): string {
 
 export type BindBranch = 'promote' | 'claim'
 
-export type RequestBindCodeApiResult = { ok: true } | { ok: false; status: number; error: string }
+type ApiFailFields = {
+  ok: false
+  status: number
+  error: string
+  failureKind?: FetchFailureKind
+  url?: string
+}
+
+export type RequestBindCodeApiResult = { ok: true } | ApiFailFields
 
 export type VerifyBindCodeApiResult =
   | {
       ok: true
       data: { branch: BindBranch; claimToken: string }
     }
-  | {
-      ok: false
-      status: number
-      error: string
+  | (ApiFailFields & {
       remainingAttempts?: number
-    }
+    })
 
-export type ClaimByOtpApiResult =
-  { ok: true; data: DeviceRegisterResponseData } | { ok: false; status: number; error: string }
+export type ClaimByOtpApiResult = { ok: true; data: DeviceRegisterResponseData } | ApiFailFields
 
 /** POST /api/auth/bind-code */
 export async function requestBindCodeApi(input: {
@@ -54,8 +59,8 @@ export async function requestBindCodeApi(input: {
   locale: 'en' | 'zh'
 }): Promise<RequestBindCodeApiResult> {
   const startedAt = flowStart('Auth', 'bind-code')
+  const url = `${getApiBaseUrl()}/api/auth/bind-code`
   try {
-    const url = `${getApiBaseUrl()}/api/auth/bind-code`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -73,18 +78,31 @@ export async function requestBindCodeApi(input: {
       const error = readApiError(body, `http_${response.status}`)
       flowFail('Auth', 'bind-code', startedAt, new Error(error), {
         status: response.status,
+        url,
+        failureKind: 'http',
         emailMasked: maskEmailForLog(input.email)
       })
-      return { ok: false, status: response.status, error }
+      return { ok: false, status: response.status, error, failureKind: 'http', url }
     }
     flowOk('Auth', 'bind-code', startedAt, {
       emailMasked: maskEmailForLog(input.email)
     })
     return { ok: true }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'bind_code_network'
-    flowFail('Auth', 'bind-code', startedAt, error)
-    return { ok: false, status: 0, error: message }
+    flowFail('Auth', 'bind-code', startedAt, classified, {
+      url: classified.url,
+      failureKind: classified.failureKind,
+      status: 0
+    })
+    return {
+      ok: false,
+      status: 0,
+      error: message,
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }
 
@@ -95,8 +113,8 @@ export async function verifyBindCodeApi(input: {
   code: string
 }): Promise<VerifyBindCodeApiResult> {
   const startedAt = flowStart('Auth', 'bind-verify')
+  const url = `${getApiBaseUrl()}/api/auth/bind-verify`
   try {
-    const url = `${getApiBaseUrl()}/api/auth/bind-verify`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -120,6 +138,8 @@ export async function verifyBindCodeApi(input: {
           : undefined
       flowFail('Auth', 'bind-verify', startedAt, new Error(error), {
         status: response.status,
+        url,
+        failureKind: 'http',
         emailMasked: maskEmailForLog(input.email),
         ...(remainingAttempts !== undefined ? { remainingAttempts } : {})
       })
@@ -127,6 +147,8 @@ export async function verifyBindCodeApi(input: {
         ok: false,
         status: response.status,
         error,
+        failureKind: 'http',
+        url,
         ...(remainingAttempts !== undefined ? { remainingAttempts } : {})
       }
     }
@@ -137,8 +159,18 @@ export async function verifyBindCodeApi(input: {
       typeof (body as { data?: unknown }).data !== 'object' ||
       (body as { data?: unknown }).data === null
     ) {
-      flowFail('Auth', 'bind-verify', startedAt, new Error('invalid_bind_verify_response'))
-      return { ok: false, status: 500, error: 'invalid_bind_verify_response' }
+      flowFail('Auth', 'bind-verify', startedAt, new Error('invalid_bind_verify_response'), {
+        status: response.status,
+        url,
+        failureKind: 'invalid_response'
+      })
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_bind_verify_response',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     const data = (body as { data: { branch: unknown; claimToken: unknown } }).data
     if (
@@ -146,7 +178,18 @@ export async function verifyBindCodeApi(input: {
       typeof data.claimToken !== 'string' ||
       !data.claimToken
     ) {
-      return { ok: false, status: 500, error: 'invalid_bind_verify_data' }
+      flowFail('Auth', 'bind-verify', startedAt, new Error('invalid_bind_verify_data'), {
+        status: 500,
+        url,
+        failureKind: 'invalid_response'
+      })
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_bind_verify_data',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     flowOk('Auth', 'bind-verify', startedAt, {
       emailMasked: maskEmailForLog(input.email),
@@ -157,9 +200,20 @@ export async function verifyBindCodeApi(input: {
       data: { branch: data.branch, claimToken: data.claimToken }
     }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'bind_verify_network'
-    flowFail('Auth', 'bind-verify', startedAt, error)
-    return { ok: false, status: 0, error: message }
+    flowFail('Auth', 'bind-verify', startedAt, classified, {
+      url: classified.url,
+      failureKind: classified.failureKind,
+      status: 0
+    })
+    return {
+      ok: false,
+      status: 0,
+      error: message,
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }
 
@@ -174,6 +228,7 @@ export async function claimByOtpApi(input: {
   platform?: string
 }): Promise<ClaimByOtpApiResult> {
   const startedAt = flowStart('Auth', 'claim-by-otp')
+  const url = `${getApiBaseUrl()}/api/auth/claim-by-otp`
   try {
     // browserVersion 始终从 helper 取；显式 label/platform 分支不得丢掉版本字段
     const helperLabels = getDeviceLabelAndPlatform()
@@ -183,7 +238,6 @@ export async function claimByOtpApi(input: {
         : { deviceLabel: helperLabels.deviceLabel, platform: helperLabels.platform }
     const browserVersion = helperLabels.browserVersion
     const installId = await getOrCreateExtensionInstallId()
-    const url = `${getApiBaseUrl()}/api/auth/claim-by-otp`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -202,9 +256,11 @@ export async function claimByOtpApi(input: {
     if (!response.ok) {
       const error = readApiError(body, `http_${response.status}`)
       flowFail('Auth', 'claim-by-otp', startedAt, new Error(error), {
-        status: response.status
+        status: response.status,
+        url,
+        failureKind: 'http'
       })
-      return { ok: false, status: response.status, error }
+      return { ok: false, status: response.status, error, failureKind: 'http', url }
     }
     if (
       typeof body !== 'object' ||
@@ -213,8 +269,18 @@ export async function claimByOtpApi(input: {
       typeof (body as { data?: unknown }).data !== 'object' ||
       (body as { data?: unknown }).data === null
     ) {
-      flowFail('Auth', 'claim-by-otp', startedAt, new Error('invalid_claim_response'))
-      return { ok: false, status: 500, error: 'invalid_claim_response' }
+      flowFail('Auth', 'claim-by-otp', startedAt, new Error('invalid_claim_response'), {
+        status: response.status,
+        url,
+        failureKind: 'invalid_response'
+      })
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_claim_response',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     const data = (body as { data: DeviceRegisterResponseData }).data
     if (
@@ -223,7 +289,18 @@ export async function claimByOtpApi(input: {
       typeof data.userId !== 'string' ||
       typeof data.isAnonymous !== 'boolean'
     ) {
-      return { ok: false, status: 500, error: 'invalid_claim_data' }
+      flowFail('Auth', 'claim-by-otp', startedAt, new Error('invalid_claim_data'), {
+        status: 500,
+        url,
+        failureKind: 'invalid_response'
+      })
+      return {
+        ok: false,
+        status: 500,
+        error: 'invalid_claim_data',
+        failureKind: 'invalid_response',
+        url
+      }
     }
     flowOk('Auth', 'claim-by-otp', startedAt, {
       userId: data.userId,
@@ -231,8 +308,19 @@ export async function claimByOtpApi(input: {
     })
     return { ok: true, data }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'claim_network'
-    flowFail('Auth', 'claim-by-otp', startedAt, error)
-    return { ok: false, status: 0, error: message }
+    flowFail('Auth', 'claim-by-otp', startedAt, classified, {
+      url: classified.url,
+      failureKind: classified.failureKind,
+      status: 0
+    })
+    return {
+      ok: false,
+      status: 0,
+      error: message,
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }

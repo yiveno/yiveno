@@ -72,6 +72,7 @@ export async function requestMemoryEnrichmentProposal(
   } catch (error) {
     logger.error('MemoryEnrichment', '提议请求网络失败', {
       url,
+      failureKind: 'network',
       durationMs: Date.now() - startedAt,
       error: error instanceof Error ? error.message : String(error)
     })
@@ -82,6 +83,7 @@ export async function requestMemoryEnrichmentProposal(
   if (!response.ok) {
     logger.warn('MemoryEnrichment', '提议请求非 2xx', {
       url,
+      failureKind: 'http',
       status: response.status,
       durationMs: Date.now() - startedAt,
       error: payload.error ?? response.statusText
@@ -93,6 +95,7 @@ export async function requestMemoryEnrichmentProposal(
   if (!proposal) {
     logger.warn('MemoryEnrichment', '提议响应未通过 Zod', {
       url,
+      failureKind: 'invalid_response',
       durationMs: Date.now() - startedAt,
       model: payload.model
     })

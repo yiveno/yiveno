@@ -83,7 +83,8 @@ async function requestClueCompleteDetailed(
         taskKind,
         durationMs,
         timeoutMs: CLUE_LLM_COMPLETE_TIMEOUT_MS,
-        outcome: 'timeout'
+        outcome: 'timeout',
+        failureKind: 'timeout'
       })
       throw new HostedCompleteError('timeout', 'clue_complete_timeout')
     }
@@ -92,6 +93,7 @@ async function requestClueCompleteDetailed(
       taskKind,
       durationMs,
       outcome: 'network_error',
+      failureKind: 'network',
       error: error instanceof Error ? error.message : String(error)
     })
     // 网络失败显式标 network；不经 classify 猜（无 status 时 classify 只给 unknown）
@@ -140,7 +142,8 @@ async function requestClueCompleteDetailed(
       status: response.status,
       durationMs: Date.now() - startedAt,
       model: payload.model,
-      keys: Object.keys(payload)
+      keys: Object.keys(payload),
+      failureKind: 'invalid_response'
     })
     throw new HostedCompleteError('empty_response', 'clue_complete_empty', {
       status: response.status

@@ -6,6 +6,12 @@ import {
   type UiLocalePreference
 } from '@/core/i18n/ui-locale'
 import { formatChromeI18nMessage } from '@/infrastructure/i18n/format-chrome-i18n-message'
+import {
+  classifyFetchFailure,
+  FetchFailureError,
+  httpFetchFailure,
+  invalidResponseFetchFailure
+} from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 
@@ -55,13 +61,22 @@ function isWebPageContentScriptContext(): boolean {
 /** 读取 `_locales/<id>/messages.json`（扩展包内相对路径）。 */
 async function loadLocaleCatalog(locale: UiLocaleId): Promise<LocaleCatalog> {
   const url = chrome.runtime.getURL(`_locales/${locale}/messages.json`)
-  const response = await fetch(url)
+  let response: Response
+  try {
+    response = await fetch(url)
+  } catch (error) {
+    throw classifyFetchFailure(error, url)
+  }
   if (!response.ok) {
-    throw new Error(`加载 locale 目录失败: ${locale} HTTP ${response.status}`)
+    throw httpFetchFailure(
+      url,
+      response.status,
+      `加载 locale 目录失败: ${locale} HTTP ${response.status}`
+    )
   }
   const json: unknown = await response.json()
   if (!json || typeof json !== 'object' || Array.isArray(json)) {
-    throw new Error(`locale 目录 JSON 无效: ${locale}`)
+    throw invalidResponseFetchFailure(url, response.status, `locale 目录 JSON 无效: ${locale}`)
   }
   return json as LocaleCatalog
 }
@@ -100,9 +115,18 @@ export async function initUiLocaleFromSettings(): Promise<UiLocaleId> {
     try {
       catalog = await loadLocaleCatalog(nextLocale)
     } catch (error) {
+      const classified =
+        error instanceof FetchFailureError
+          ? error
+          : classifyFetchFailure(
+              error,
+              chrome.runtime.getURL(`_locales/${nextLocale}/messages.json`)
+            )
       logger.warn('i18n', '加载文案目录失败，回退 chrome.i18n', {
         locale: nextLocale,
-        error: error instanceof Error ? error.message : String(error)
+        failureKind: classified.failureKind,
+        url: classified.url,
+        detail: classified.detail
       })
       catalog = null
     }

@@ -9,6 +9,11 @@ import {
   markAuthValidatedNow,
   shouldRevalidateAuthSession
 } from '@/infrastructure/auth/auth-session-revalidate'
+import {
+  classifyFetchFailure,
+  type FetchFailureKind,
+  sanitizeUrlForLog
+} from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -33,9 +38,11 @@ let deviceRevalidateInflight: {
 export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   kind: 'alive' | 'invalid' | 'uncertain'
   reason: string
+  failureKind?: FetchFailureKind
+  url?: string
 }> {
+  const url = sanitizeUrlForLog(`${getExtensionApiBaseUrl()}/api/account/subscription`)
   try {
-    const url = `${getExtensionApiBaseUrl()}/api/account/subscription`
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -44,16 +51,24 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
       }
     })
     if (response.status === 401) {
-      return { kind: 'invalid', reason: 'device_token_unauthorized' }
+      return { kind: 'invalid', reason: 'device_token_unauthorized', failureKind: 'http', url }
     }
     if (!response.ok) {
-      return { kind: 'uncertain', reason: `http_${response.status}` }
+      return {
+        kind: 'uncertain',
+        reason: `http_${response.status}`,
+        failureKind: 'http',
+        url
+      }
     }
     return { kind: 'alive', reason: 'ok' }
   } catch (error) {
+    const classified = classifyFetchFailure(error, url)
     return {
       kind: 'uncertain',
-      reason: error instanceof Error ? error.message : 'device_probe_threw'
+      reason: error instanceof Error ? error.message : 'device_probe_threw',
+      failureKind: classified.failureKind,
+      url: classified.url
     }
   }
 }
@@ -74,16 +89,22 @@ async function runRevalidateDeviceSession(session: DeviceSession): Promise<Devic
     await markAuthValidatedNow()
     flowFail('Auth', 'revalidate device session', startedAt, new Error(probe.reason), {
       outcome: 'invalid',
-      deviceId: session.deviceId
+      deviceId: session.deviceId,
+      ...(probe.url !== undefined ? { url: probe.url } : {}),
+      ...(probe.failureKind !== undefined ? { failureKind: probe.failureKind } : {})
     })
     return { status: 'invalid', reason: probe.reason }
   }
   logger.warn('Auth', 'revalidate device session：瞬时失败，保留登录态', {
     reason: probe.reason,
-    deviceId: session.deviceId
+    deviceId: session.deviceId,
+    ...(probe.url !== undefined ? { url: probe.url } : {}),
+    ...(probe.failureKind !== undefined ? { failureKind: probe.failureKind } : {})
   })
   flowFail('Auth', 'revalidate device session', startedAt, new Error(probe.reason), {
-    outcome: 'uncertain'
+    outcome: 'uncertain',
+    ...(probe.url !== undefined ? { url: probe.url } : {}),
+    ...(probe.failureKind !== undefined ? { failureKind: probe.failureKind } : {})
   })
   return { status: 'uncertain', reason: probe.reason }
 }

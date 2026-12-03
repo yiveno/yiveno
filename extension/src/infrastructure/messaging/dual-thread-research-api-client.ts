@@ -3,6 +3,11 @@
  */
 
 import type { DualThreadAggregateSketch } from '@/core/recall/dual-thread/dual-thread-aggregate'
+import {
+  classifyFetchFailure,
+  httpFetchFailure,
+  invalidResponseFetchFailure
+} from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 function getApiBaseUrl(): string {
@@ -17,14 +22,19 @@ interface ApiSuccess<T> {
 
 async function researchFetch<T>(path: string, accessToken: string, init?: RequestInit): Promise<T> {
   const url = `${getApiBaseUrl()}/api/research${path}`
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${accessToken}`,
-      ...(init?.headers ?? {})
-    }
-  })
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${accessToken}`,
+        ...(init?.headers ?? {})
+      }
+    })
+  } catch (error) {
+    throw classifyFetchFailure(error, url)
+  }
 
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
@@ -35,7 +45,7 @@ async function researchFetch<T>(path: string, accessToken: string, init?: Reques
       typeof (body as { error: unknown }).error === 'string'
         ? (body as { error: string }).error
         : `http_${response.status}`
-    throw new Error(errorCode)
+    throw httpFetchFailure(url, response.status, errorCode)
   }
 
   if (
@@ -45,7 +55,7 @@ async function researchFetch<T>(path: string, accessToken: string, init?: Reques
     (body as { success: unknown }).success !== true ||
     !('data' in body)
   ) {
-    throw new Error('invalid_research_response')
+    throw invalidResponseFetchFailure(url, response.status, 'invalid_research_response')
   }
 
   return (body as ApiSuccess<T>).data

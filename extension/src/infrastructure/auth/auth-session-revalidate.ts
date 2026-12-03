@@ -151,7 +151,10 @@ async function runRevalidateAuthSession(
   if (refreshed.status === 'invalid') {
     await markAuthValidatedNow()
     flowFail('Auth', 'revalidate session', startedAt, new Error(refreshed.reason), {
-      outcome: 'invalid'
+      outcome: 'invalid',
+      ...(refreshed.url !== undefined ? { url: refreshed.url } : {}),
+      ...(refreshed.failureKind !== undefined ? { failureKind: refreshed.failureKind } : {}),
+      ...(refreshed.statusCode !== undefined ? { status: refreshed.statusCode } : {})
     })
     return { status: 'invalid', reason: refreshed.reason }
   }
@@ -172,7 +175,10 @@ async function runRevalidateAuthSession(
     await markAuthValidatedNow()
     flowFail('Auth', 'revalidate session', startedAt, new Error(refreshed.reason), {
       outcome: 'invalid',
-      detail: 'already_used_unrecoverable'
+      detail: 'already_used_unrecoverable',
+      ...(refreshed.url !== undefined ? { url: refreshed.url } : {}),
+      ...(refreshed.failureKind !== undefined ? { failureKind: refreshed.failureKind } : {}),
+      ...(refreshed.statusCode !== undefined ? { status: refreshed.statusCode } : {})
     })
     return { status: 'invalid', reason: refreshed.reason }
   }
@@ -180,11 +186,16 @@ async function runRevalidateAuthSession(
   if (isRateLimitReason(refreshed.reason)) {
     logger.warn('Auth', 'revalidate session：限流，保留登录态', {
       reason: refreshed.reason,
-      durationMs: Date.now() - startedAt
+      durationMs: Date.now() - startedAt,
+      ...(refreshed.url !== undefined ? { url: refreshed.url } : {}),
+      ...(refreshed.failureKind !== undefined ? { failureKind: refreshed.failureKind } : {})
     })
   } else {
     flowFail('Auth', 'revalidate session', startedAt, new Error(refreshed.reason), {
-      outcome: 'uncertain'
+      outcome: 'uncertain',
+      ...(refreshed.url !== undefined ? { url: refreshed.url } : {}),
+      ...(refreshed.failureKind !== undefined ? { failureKind: refreshed.failureKind } : {}),
+      ...(refreshed.statusCode !== undefined ? { status: refreshed.statusCode } : {})
     })
   }
   return { status: 'uncertain', reason: refreshed.reason }

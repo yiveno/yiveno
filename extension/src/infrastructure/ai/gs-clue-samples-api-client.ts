@@ -80,6 +80,7 @@ export async function requestGettingStartedClueSamples(
   } catch (error) {
     logger.error('Onboarding', '示意 clue 网络失败', {
       url,
+      failureKind: 'network',
       durationMs: Date.now() - startedAt,
       error: error instanceof Error ? error.message : String(error)
     })
@@ -90,6 +91,7 @@ export async function requestGettingStartedClueSamples(
   if (!response.ok) {
     logger.warn('Onboarding', '示意 clue 非 2xx', {
       url,
+      failureKind: 'http',
       status: response.status,
       durationMs: Date.now() - startedAt,
       error: payload.error ?? response.statusText
@@ -101,6 +103,7 @@ export async function requestGettingStartedClueSamples(
   if (!clues) {
     logger.warn('Onboarding', '示意 clue 响应未通过校验', {
       url,
+      failureKind: 'invalid_response',
       durationMs: Date.now() - startedAt,
       model: payload.model
     })

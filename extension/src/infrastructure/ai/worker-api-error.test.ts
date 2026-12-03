@@ -104,6 +104,40 @@ describe('parseWorkerErrorResponse', () => {
     expect(err.status).toBe(502)
   })
 
+  it('传入 url 时挂 failureKind=http、sanitize 地址并拼 detail', () => {
+    const withDetail = parseWorkerErrorResponse(
+      new Response('{}', { status: 429 }),
+      {
+        error: 'quota_exceeded',
+        tier: 'free',
+        used: 100,
+        limit: 100
+      },
+      'https://api.example/api/ai/embed?x=1'
+    )
+    expect(withDetail.failureKind).toBe('http')
+    expect(withDetail.url).toBe('https://api.example/api/ai/embed')
+    expect(withDetail.detail).toBe(
+      'free，今日 100/100，UTC 午夜重置；https://api.example/api/ai/embed'
+    )
+
+    const withoutBuiltDetail = parseWorkerErrorResponse(
+      new Response('{}', { status: 502 }),
+      {},
+      'https://api.example/x?t=1'
+    )
+    expect(withoutBuiltDetail.failureKind).toBe('http')
+    expect(withoutBuiltDetail.url).toBe('https://api.example/x')
+    expect(withoutBuiltDetail.detail).toBe('HTTP 502：https://api.example/x')
+  })
+
+  it('不传 url 时行为与现状一致（无 failureKind/url）', () => {
+    const err = parseWorkerErrorResponse(new Response('{}', { status: 502 }), {})
+    expect(err.failureKind).toBeUndefined()
+    expect(err.url).toBeUndefined()
+    expect(err.detail).toBeUndefined()
+  })
+
   it('requestId：body 优先，header 兜底', () => {
     const withBody = parseWorkerErrorResponse(
       new Response('{}', {

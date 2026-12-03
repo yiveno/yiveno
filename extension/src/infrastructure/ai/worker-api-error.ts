@@ -3,6 +3,8 @@
  * 细化原因放独立字段供日志首行展示。
  */
 
+import { sanitizeUrlForLog } from '@/infrastructure/logging/fetch-failure'
+
 export type WorkerApiErrorQuotaFields = {
   tier?: string
   used?: number
@@ -20,6 +22,10 @@ export type WorkerApiErrorOptions = {
   cause?: string
   reason?: string
   requestId?: string
+  /** 目标地址（已 sanitize）；HTTP 失败时填 */
+  url?: string
+  /** 失败类别；HTTP 路径固定为 http */
+  failureKind?: 'http'
 } & WorkerApiErrorQuotaFields
 
 export class WorkerApiError extends Error {
@@ -31,6 +37,8 @@ export class WorkerApiError extends Error {
   override readonly cause?: string
   readonly reason?: string
   readonly requestId?: string
+  readonly url?: string
+  readonly failureKind?: 'http'
   readonly tier?: string
   readonly used?: number
   readonly limit?: number
@@ -48,6 +56,8 @@ export class WorkerApiError extends Error {
     if (options.cause !== undefined) this.cause = options.cause
     if (options.reason !== undefined) this.reason = options.reason
     if (options.requestId !== undefined) this.requestId = options.requestId
+    if (options.url !== undefined) this.url = options.url
+    if (options.failureKind !== undefined) this.failureKind = options.failureKind
     if (options.tier !== undefined) this.tier = options.tier
     if (options.used !== undefined) this.used = options.used
     if (options.limit !== undefined) this.limit = options.limit
@@ -150,8 +160,13 @@ export function buildWorkerApiErrorDetail(input: {
 /**
  * 将 Worker !ok 响应解析为 WorkerApiError。
  * requestId：body.requestId 优先，其次响应头 x-request-id。
+ * 可选第三参 url：传入时挂 sanitize 后地址、failureKind=http，并拼进 detail。
  */
-export function parseWorkerErrorResponse(response: Response, body: unknown): WorkerApiError {
+export function parseWorkerErrorResponse(
+  response: Response,
+  body: unknown,
+  url?: string
+): WorkerApiError {
   const record =
     typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null
   const code =
@@ -176,7 +191,11 @@ export function parseWorkerErrorResponse(response: Response, body: unknown): Wor
   if (quota.used !== undefined) detailInput.used = quota.used
   if (quota.limit !== undefined) detailInput.limit = quota.limit
 
-  const detail = buildWorkerApiErrorDetail(detailInput)
+  let detail = buildWorkerApiErrorDetail(detailInput)
+  const sanitizedUrl = url !== undefined ? sanitizeUrlForLog(url) : undefined
+  if (sanitizedUrl !== undefined) {
+    detail = detail ? `${detail}；${sanitizedUrl}` : `HTTP ${response.status}：${sanitizedUrl}`
+  }
 
   const options: WorkerApiErrorOptions = {
     status: response.status,
@@ -186,6 +205,10 @@ export function parseWorkerErrorResponse(response: Response, body: unknown): Wor
   if (cause !== undefined) options.cause = cause
   if (reason !== undefined) options.reason = reason
   if (requestId !== undefined) options.requestId = requestId
+  if (sanitizedUrl !== undefined) {
+    options.url = sanitizedUrl
+    options.failureKind = 'http'
+  }
 
   return new WorkerApiError(code, options)
 }

@@ -51,7 +51,13 @@ describe('promoteAnonymousViaApi', () => {
     ) as typeof fetch
 
     const result = await promoteAnonymousViaApi('ydt_' + 'a'.repeat(64), 'taken@x.com', 'claim')
-    expect(result).toEqual({ ok: false, status: 409, error: 'email_conflict' })
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      error: 'email_conflict',
+      failureKind: 'http',
+      url: 'http://localhost:8787/api/auth/promote'
+    })
   })
 
   it('网络失败 → status 0', async () => {

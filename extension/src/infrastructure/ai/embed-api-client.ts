@@ -9,7 +9,12 @@
  * - 不缓存失败；超时剔除避免雪崩。
  */
 
-import { parseWorkerErrorResponse } from '@/infrastructure/ai/worker-api-error'
+import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import {
+  classifyFetchFailure,
+  FetchFailureError,
+  invalidResponseFetchFailure
+} from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 /** 与 Worker `EMBEDDING_MODEL` 对齐。 */
@@ -173,8 +178,8 @@ export async function requestWorkerEmbeddings(
     cacheHit: cacheHitCount,
     fetchCount: missTexts.length
   })
+  const url = `${getApiBaseUrl()}/api/ai/embed`
   try {
-    const url = `${getApiBaseUrl()}/api/ai/embed`
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -185,10 +190,10 @@ export async function requestWorkerEmbeddings(
     })
     const body: unknown = await response.json().catch(() => null)
     if (!response.ok) {
-      throw parseWorkerErrorResponse(response, body)
+      throw parseWorkerErrorResponse(response, body, url)
     }
     if (!isEmbedApiEnvelope(body)) {
-      throw new Error('invalid_embed_response')
+      throw invalidResponseFetchFailure(url, response.status, 'invalid_embed_response')
     }
 
     // A2：写入缓存 + 按原顺序填回结果
@@ -221,7 +226,11 @@ export async function requestWorkerEmbeddings(
       embeddings: merged
     }
   } catch (error) {
-    flowFail('Embed', 'Worker embed 请求', startedAt, error)
-    throw error
+    const classified =
+      error instanceof WorkerApiError || error instanceof FetchFailureError
+        ? error
+        : classifyFetchFailure(error, url)
+    flowFail('Embed', 'Worker embed 请求', startedAt, classified)
+    throw classified
   }
 }
