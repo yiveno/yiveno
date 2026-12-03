@@ -28,8 +28,8 @@
   "dependencies": {
     "@yiveno/types": "workspace:*",
     "@supabase/supabase-js": "^2.117.3",
-    "hono": "^4.13.13",
-    "zod": "^4.6.5"
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
   },
   "engines": {
     "bun": ">=1.0.0"

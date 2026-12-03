@@ -23,10 +23,10 @@
     "deploy": "bun run build:prod && bunx wrangler pages deploy dist --project-name yiveno-website --branch main --commit-dirty=true"
   },
   "dependencies": {
-    "@astrojs/vue": "^7.0.3",
+    "@astrojs/vue": "^7.1.6",
     "@supabase/supabase-js": "^2.117.3",
     "@yiveno/design-tokens": "workspace:*",
-    "astro": "^7.3.8",
+    "astro": "^7.4.14",
     "vue": "^3.5.43"
   },
   "devDependencies": {
