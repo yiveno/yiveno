@@ -1614,8 +1614,9 @@ onUnmounted(() => {
   min-height: 0;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   background: var(--surface-white);
+  overflow: hidden;
 }
 
 .vault-panel-header {
