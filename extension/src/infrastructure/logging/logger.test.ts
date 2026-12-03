@@ -74,6 +74,79 @@ describe('summarizeLogError', () => {
   it('reads numeric status only → HTTP status', () => {
     expect(summarizeLogError({ status: 502 })).toBe('HTTP 502')
   })
+
+  it('flowFail 形态：nested error 带 failureKind/url → 合成 detail', () => {
+    expect(
+      summarizeLogError({
+        error: {
+          name: 'Error',
+          message: 'Failed to fetch',
+          failureKind: 'network',
+          url: 'http://localhost:8787/api/account/subscription'
+        }
+      })
+    ).toBe('Failed to fetch（网络不可达：http://localhost:8787/api/account/subscription）')
+  })
+
+  it('warn 形态：reason + failureKind/url → reason（detail）', () => {
+    expect(
+      summarizeLogError({
+        reason: 'Failed to fetch',
+        failureKind: 'network',
+        url: 'http://localhost:8787/api/account/subscription'
+      })
+    ).toBe('Failed to fetch（网络不可达：http://localhost:8787/api/account/subscription）')
+  })
+
+  it('已有 detail 时不被 failureKind/url 合成覆盖', () => {
+    expect(
+      summarizeLogError({
+        error: {
+          message: 'quota_exceeded',
+          detail: 'free，今日 100/100，UTC 午夜重置',
+          failureKind: 'http',
+          url: 'http://localhost:8787/api/ai/embed'
+        }
+      })
+    ).toBe('quota_exceeded（free，今日 100/100，UTC 午夜重置）')
+  })
+
+  it('http 类别带 status → detail 含 HTTP status', () => {
+    expect(
+      summarizeLogError({
+        error: {
+          message: 'http_500',
+          failureKind: 'http',
+          status: 500,
+          url: 'http://localhost:8787/api/account/subscription'
+        }
+      })
+    ).toBe('http_500（HTTP 500：http://localhost:8787/api/account/subscription）')
+  })
+
+  it('无 failureKind/url 时输出与改前一致（裸 message）', () => {
+    expect(
+      summarizeLogError({
+        error: { name: 'Error', message: 'Failed to fetch' }
+      })
+    ).toBe('Failed to fetch')
+  })
+
+  it('无 failureKind/url 时输出与改前一致（裸 reason）', () => {
+    expect(summarizeLogError({ reason: 'Failed to fetch' })).toBe('Failed to fetch')
+  })
+
+  it('flowFail data 旁路 failureKind/url（与 device-session-revalidate 一致）', () => {
+    expect(
+      summarizeLogError({
+        durationMs: 12,
+        error: { name: 'Error', message: 'Failed to fetch' },
+        outcome: 'uncertain',
+        failureKind: 'network',
+        url: 'http://localhost:8787/api/account/subscription'
+      })
+    ).toBe('Failed to fetch（网络不可达：http://localhost:8787/api/account/subscription）')
+  })
 })
 
 describe('logger.error', () => {

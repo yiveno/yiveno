@@ -1,4 +1,9 @@
 import type { LogScope } from '@/infrastructure/logging/log-scopes'
+import {
+  buildFetchFailureDetail,
+  sanitizeUrlForLog,
+  type FetchFailureKind
+} from '@/infrastructure/logging/fetch-failure'
 
 /** Service Worker 与页面均可使用的轻量日志接口。 */
 type LogData = unknown
@@ -21,6 +26,15 @@ type LogDedupEntry = {
 
 /** 纯内存；SW 重启丢计数可接受。 */
 const logDedupByKey = new Map<string, LogDedupEntry>()
+
+const FETCH_FAILURE_KINDS = new Set<string>([
+  'network',
+  'timeout',
+  'aborted',
+  'http',
+  'invalid_response',
+  'unknown'
+])
 
 /** 测试用：清空去重窗口态。 */
 export function resetLogDedupForTests(): void {
@@ -59,16 +73,37 @@ export function tagExternalServiceMessage(service: string, detail: string): stri
 }
 
 /**
+ * 从一个 record 读失败 detail：优先已有非空 detail；
+ * 否则用 failureKind + url（+ 可选 status）合成。
+ */
+function resolveFailureDetailFromRecord(record: Record<string, unknown>): string {
+  if (typeof record.detail === 'string' && record.detail.trim()) {
+    return record.detail.trim()
+  }
+  const kindRaw = typeof record.failureKind === 'string' ? record.failureKind.trim() : ''
+  const urlRaw = typeof record.url === 'string' ? record.url.trim() : ''
+  if (!kindRaw || !FETCH_FAILURE_KINDS.has(kindRaw) || !urlRaw) {
+    return ''
+  }
+  const kind = kindRaw as FetchFailureKind
+  const status =
+    typeof record.status === 'number' && Number.isFinite(record.status) ? record.status : undefined
+  return buildFetchFailureDetail(kind, sanitizeUrlForLog(urlRaw), status)
+}
+
+/** Error 实例：已有 detail，或从 failureKind/url/status 合成。 */
+function resolveFailureDetailFromError(error: Error): string {
+  return resolveFailureDetailFromRecord(error as unknown as Record<string, unknown>)
+}
+
+/**
  * 从第二参数提取可读错误摘要。
  * chrome://extensions 错误页只展示 console 首行字符串；对象第二参会变成 [object Object]。
  */
 export function summarizeLogError(data: unknown): string | undefined {
   if (data instanceof Error) {
     const message = data.message.trim()
-    const detail =
-      'detail' in data && typeof (data as { detail?: unknown }).detail === 'string'
-        ? (data as { detail: string }).detail.trim()
-        : ''
+    const detail = resolveFailureDetailFromError(data)
     if (message && detail) {
       return `${message}（${detail}）`
     }
@@ -83,21 +118,30 @@ export function summarizeLogError(data: unknown): string | undefined {
   }
   const record = data as Record<string, unknown>
   if (typeof record.message === 'string' && record.message.trim()) {
-    const detail =
-      typeof record.detail === 'string' && record.detail.trim() ? record.detail.trim() : ''
+    let detail = resolveFailureDetailFromRecord(record)
+    if (!detail) {
+      const nested = record.error
+      if (nested instanceof Error) {
+        detail = resolveFailureDetailFromError(nested)
+      } else if (nested && typeof nested === 'object') {
+        detail = resolveFailureDetailFromRecord(nested as Record<string, unknown>)
+      }
+    }
     return detail ? `${record.message.trim()}（${detail}）` : record.message.trim()
   }
   // Auth / API 路径常用 reason 承载外部服务原文（可已带 [supabase_auth] 等前缀）
   if (typeof record.reason === 'string' && record.reason.trim()) {
-    return record.reason.trim()
+    const reason = record.reason.trim()
+    const detail = resolveFailureDetailFromRecord(record)
+    return detail ? `${reason}（${detail}）` : reason
   }
   const nested = record.error
   if (nested instanceof Error) {
     const message = nested.message.trim()
-    const detail =
-      'detail' in nested && typeof (nested as { detail?: unknown }).detail === 'string'
-        ? (nested as { detail: string }).detail.trim()
-        : ''
+    let detail = resolveFailureDetailFromError(nested)
+    if (!detail) {
+      detail = resolveFailureDetailFromRecord(record)
+    }
     if (message && detail) {
       return `${message}（${detail}）`
     }
@@ -109,10 +153,10 @@ export function summarizeLogError(data: unknown): string | undefined {
   if (nested && typeof nested === 'object') {
     const nestedRecord = nested as Record<string, unknown>
     if (typeof nestedRecord.message === 'string' && nestedRecord.message.trim()) {
-      const detail =
-        typeof nestedRecord.detail === 'string' && nestedRecord.detail.trim()
-          ? nestedRecord.detail.trim()
-          : ''
+      let detail = resolveFailureDetailFromRecord(nestedRecord)
+      if (!detail) {
+        detail = resolveFailureDetailFromRecord(record)
+      }
       return detail ? `${nestedRecord.message.trim()}（${detail}）` : nestedRecord.message.trim()
     }
     if (typeof nestedRecord.name === 'string' && nestedRecord.name.trim()) {
