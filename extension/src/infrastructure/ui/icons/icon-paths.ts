@@ -31,6 +31,7 @@ export const APP_ICON_NAMES = [
   'funnel',
   'globe',
   'highlighter',
+  'inbox',
   'info',
   'library_books',
   'list_checks',
@@ -44,6 +45,7 @@ export const APP_ICON_NAMES = [
   'radio_unchecked',
   'refresh',
   'search',
+  'search_x',
   'shuffle',
   'settings',
   'shield_user',
@@ -83,6 +85,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   funnel: 'Funnel',
   globe: 'Globe',
   highlighter: 'Highlighter',
+  inbox: 'Inbox',
   info: 'Info',
   library_books: 'Library',
   list_checks: 'ListChecks',
@@ -96,6 +99,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   radio_unchecked: 'Circle',
   refresh: 'RefreshCw',
   search: 'Search',
+  search_x: 'SearchX',
   shuffle: 'Shuffle',
   settings: 'Settings',
   shield_user: 'ShieldUser',
@@ -266,6 +270,16 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'm9 11-6 6v3h9l3-3' }],
     ['path', { d: 'm22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4' }]
   ] as const,
+  // Lucide Inbox：空库 / 空列表通识
+  inbox: [
+    ['polyline', { points: '22 12 16 12 14 15 10 15 8 12 2 12' }],
+    [
+      'path',
+      {
+        d: 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'
+      }
+    ]
+  ] as const,
   info: [
     ['circle', { cx: '12', cy: '12', r: '10' }],
     ['path', { d: 'M12 16v-4' }],
@@ -330,6 +344,13 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   ] as const,
   // Lucide Search：金库工具栏查找入口
   search: [
+    ['circle', { cx: '11', cy: '11', r: '8' }],
+    ['path', { d: 'm21 21-4.3-4.3' }]
+  ] as const,
+  // Lucide SearchX：搜索无结果
+  search_x: [
+    ['path', { d: 'm13.5 8.5-5 5' }],
+    ['path', { d: 'm8.5 8.5 5 5' }],
     ['circle', { cx: '11', cy: '11', r: '8' }],
     ['path', { d: 'm21 21-4.3-4.3' }]
   ] as const,

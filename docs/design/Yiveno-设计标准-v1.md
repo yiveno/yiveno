@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.20
+# Yiveno 设计标准 v1.21
 
 | 项                      | 内容                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -345,7 +345,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 6.2 Chrome 扩展（Operate）
 
-- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` / `AppAnimatedNumber` 等）
+- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` / `AppAnimatedNumber` / `AppEmptyState` 等）
 - 密度高于官网；图标优先（Lucide 内联）+ `title`/`aria-label`
 - 术语：Filter / Recall，禁止 Search
 - Closest / 邻域列表的视觉层级必须可读
@@ -516,6 +516,20 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **实现：** `extension/src/infrastructure/ui/AppAnimatedNumber.vue` · `app-animated-number.ts`。
 
+#### 6.2.10 空状态（`AppEmptyState`）
+
+**何时用：** 列表/面板**无内容**或**关键字检索无命中**等终态说明（空库、搜索无结果等）。
+
+**硬规则：** 空状态**一律**走 `AppEmptyState`；**禁止**页面自拼标题+描述空态布局（导入等待/失败等带进度或主按钮的专用面除外，可继续自有结构）。
+
+**结构：** 居中纵向——柔和圆形底（surface-muted 合成底 + `--border`）内 **48px** 线性 `AppIcon`（默认 `inbox`；搜索无结果用 `search_x`）→ **semibold** 标题 → 可选 muted 描述（`max-width` ≈ 320px）→ 可选 `#action` 插槽。上下留白充足，**禁止**把空态 flex 撑满整块面板。
+
+**无障碍：** 默认 `role="status"`；调用方可覆盖。图标井 `aria-hidden`；标题/描述为可读文本。
+
+**已接线：** Vault 空库（`importSurface empty` / 平铺 rows=0）· 搜索无结果。
+
+**实现：** `extension/src/infrastructure/ui/AppEmptyState.vue`。
+
 ### 6.3 Logo 与图标物料
 
 - 主色：Ink / Sage；浅底用 Ink 或 Sage；深底用 Sage On / Paper 系浅色
@@ -617,6 +631,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                      |
 | ------ | ---------- | ----------------------------------------------------------------------------------------- |
+| v1.21  | 2026-12-03 | §6.2.10 `AppEmptyState`；Vault 空库/搜索无结果接线；`inbox`/`search_x` 图标               |
 | v1.20  | 2026-12-03 | §5.5 布局稳定硬原则；§6.2.5 Vault 工具栏总数/导出 ready 恒占位                            |
 | v1.19  | 2026-12-03 | §6.2.5 关键字检索气质：Vault/Omnibox 全字符匹配、与 Side Panel Recall 分轨                |
 | v1.18  | 2026-12-03 | §6.2.9 `AppAnimatedNumber`（Vault 总数等整数滚动；reduced-motion / a11y）                 |

@@ -9,6 +9,7 @@ import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/b
 import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
 import { t } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
@@ -165,21 +166,27 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         }}
       </AppButton>
     </div>
-    <div v-else-if="result.importSurface.type === 'empty'" class="vault-empty">
-      <p class="vault-empty-title">{{ result.emptyTitle }}</p>
-      <p class="vault-empty-copy">{{ result.emptyBody }}</p>
-    </div>
+    <AppEmptyState
+      v-else-if="result.importSurface.type === 'empty'"
+      icon="inbox"
+      :title="result.emptyTitle"
+      :description="result.emptyBody"
+    />
   </template>
 
   <template v-else-if="result.kind === 'flat'">
-    <div v-if="result.showSearchNoResults" class="vault-empty" role="status">
-      <p class="vault-empty-title">{{ t('vault_search_no_results_title') }}</p>
-      <p class="vault-empty-copy">{{ t('vault_search_no_results_body') }}</p>
-    </div>
-    <div v-else-if="result.rows.length === 0" class="vault-empty">
-      <p class="vault-empty-title">{{ result.emptyTitle }}</p>
-      <p class="vault-empty-copy">{{ result.emptyBody }}</p>
-    </div>
+    <AppEmptyState
+      v-if="result.showSearchNoResults"
+      icon="search_x"
+      :title="t('vault_search_no_results_title')"
+      :description="t('vault_search_no_results_body')"
+    />
+    <AppEmptyState
+      v-else-if="result.rows.length === 0"
+      icon="inbox"
+      :title="result.emptyTitle"
+      :description="result.emptyBody"
+    />
     <div v-else class="vault-list-scroll-host">
       <ExcerptVaultList
         :rows="result.rows"
@@ -332,6 +339,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   justify-items: start;
 }
 
+/* 仅导入等待 / 导入失败专用面（空库与搜索无结果已迁 AppEmptyState） */
 .vault-empty {
   display: grid;
   gap: var(--space-xs);
