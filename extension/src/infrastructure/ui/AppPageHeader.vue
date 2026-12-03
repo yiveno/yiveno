@@ -124,6 +124,14 @@ const identityState = computed(() =>
   })
 )
 
+/**
+ * 页头签展示态：槽位定宽，unknown/未就绪默认按试用（匿名）出文案，
+ * 仅文字在 trial / free / pro 间切换，不挪位置、不塌槽。
+ */
+const headerIdentityState = computed(() =>
+  identityState.value === 'unknown' ? 'trial' : identityState.value
+)
+
 /** 扩展包内 logo mark（构建后位于 dist/images/）。 */
 const brandLogoUrl = chrome.runtime.getURL('images/logo-mark.svg')
 
@@ -330,102 +338,97 @@ onUnmounted(() => {
     </div>
     <!-- Side Panel 空闲：无品牌无会话标题时仍保留唯一 h1（视觉隐藏，布局不变） -->
     <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
-    <nav v-if="showNav" class="app-page-header__nav" :aria-label="t('nav_aria_label')">
-      <AppIconButton
-        v-if="showNewFind"
-        :title="t('nav_new_find')"
-        :aria-label="t('nav_new_find')"
-        :disabled="!newFindEnabled"
-        @click="handleNewFind"
-      >
-        <AppIcon name="message_circle_plus" size="22px" />
-      </AppIconButton>
-      <AppIconButton
-        v-if="showDetailExport"
-        :title="detailExportLabel || t('detail_export_start')"
-        :aria-label="detailExportLabel || t('detail_export_start')"
-        :disabled="!detailExportEnabled"
-        @click="handleDetailExport"
-      >
-        <AppIcon name="download" size="22px" />
-      </AppIconButton>
-      <AppIconButton
-        :title="accountTitle"
-        :aria-label="accountTitle"
-        :disabled="accountBusy"
-        @click="handleOpenAccount"
-      >
-        <span class="app-page-header__avatar-wrap">
-          <img
-            v-if="showAvatarImage"
-            class="app-page-header__avatar"
-            :src="avatarUrl"
-            alt=""
-            width="22"
-            height="22"
-            referrerpolicy="no-referrer"
-            @error="avatarBroken = true"
-          />
-          <!-- 已登录无头像：品牌标；未登录仍用 account 图标作入口暗示 -->
-          <img
-            v-else-if="signedIn"
-            class="app-page-header__avatar app-page-header__avatar--brand"
-            :src="brandLogoUrl"
-            alt=""
-            width="22"
-            height="22"
-            decoding="async"
-          />
-          <AppIcon v-else name="account_circle" size="22px" />
-        </span>
-      </AppIconButton>
-      <AppIconButton
-        v-if="showVault"
-        :title="t('nav_vault')"
-        :aria-label="t('nav_vault')"
-        @click="handleOpenVault"
-      >
-        <AppIcon name="library_books" size="22px" />
-      </AppIconButton>
-      <AppIconButton
-        v-if="showSettings"
-        :title="t('nav_settings')"
-        :aria-label="t('nav_settings')"
-        @click="handleOpenSettings"
-      >
-        <AppIcon name="settings" size="22px" />
-      </AppIconButton>
-      <AppIconButton
-        v-if="showProbeConsole"
-        title="Test workbench (DEV)"
-        aria-label="Test workbench (DEV)"
-        @click="handleOpenProbeConsole"
-      >
-        <AppIcon name="package" size="22px" />
-      </AppIconButton>
-    </nav>
-    <!-- 页头右上绝对定位身份签：恒定贴顶右，不随会话标题行换位 -->
-    <AppAccountIdentityChip
-      v-if="showNav"
-      class="app-page-header__identity-chip"
-      :state="identityState"
-      variant="tab"
-    />
+    <!-- 导航 + 身份签捆成工具行：有会话标题换行时签仍跟 icon 同行，不跟标题跑 -->
+    <div v-if="showNav" class="app-page-header__tools">
+      <nav class="app-page-header__nav" :aria-label="t('nav_aria_label')">
+        <AppIconButton
+          v-if="showNewFind"
+          :title="t('nav_new_find')"
+          :aria-label="t('nav_new_find')"
+          :disabled="!newFindEnabled"
+          @click="handleNewFind"
+        >
+          <AppIcon name="message_circle_plus" size="22px" />
+        </AppIconButton>
+        <AppIconButton
+          v-if="showDetailExport"
+          :title="detailExportLabel || t('detail_export_start')"
+          :aria-label="detailExportLabel || t('detail_export_start')"
+          :disabled="!detailExportEnabled"
+          @click="handleDetailExport"
+        >
+          <AppIcon name="download" size="22px" />
+        </AppIconButton>
+        <AppIconButton
+          :title="accountTitle"
+          :aria-label="accountTitle"
+          :disabled="accountBusy"
+          @click="handleOpenAccount"
+        >
+          <span class="app-page-header__avatar-wrap">
+            <img
+              v-if="showAvatarImage"
+              class="app-page-header__avatar"
+              :src="avatarUrl"
+              alt=""
+              width="22"
+              height="22"
+              referrerpolicy="no-referrer"
+              @error="avatarBroken = true"
+            />
+            <!-- 已登录无头像：品牌标；未登录仍用 account 图标作入口暗示 -->
+            <img
+              v-else-if="signedIn"
+              class="app-page-header__avatar app-page-header__avatar--brand"
+              :src="brandLogoUrl"
+              alt=""
+              width="22"
+              height="22"
+              decoding="async"
+            />
+            <AppIcon v-else name="account_circle" size="22px" />
+          </span>
+        </AppIconButton>
+        <AppIconButton
+          v-if="showVault"
+          :title="t('nav_vault')"
+          :aria-label="t('nav_vault')"
+          @click="handleOpenVault"
+        >
+          <AppIcon name="library_books" size="22px" />
+        </AppIconButton>
+        <AppIconButton
+          v-if="showSettings"
+          :title="t('nav_settings')"
+          :aria-label="t('nav_settings')"
+          @click="handleOpenSettings"
+        >
+          <AppIcon name="settings" size="22px" />
+        </AppIconButton>
+        <AppIconButton
+          v-if="showProbeConsole"
+          title="Test workbench (DEV)"
+          aria-label="Test workbench (DEV)"
+          @click="handleOpenProbeConsole"
+        >
+          <AppIcon name="package" size="22px" />
+        </AppIconButton>
+      </nav>
+      <div class="app-page-header__identity-chip">
+        <AppAccountIdentityChip :state="headerIdentityState" variant="tab" />
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .app-page-header {
-  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-sm);
   min-width: 0;
   max-width: 100%;
-
-  /* 预留身份签槽位，避免标题/导航与绝对定位签重叠 */
-  padding-right: calc(3.5rem - var(--app-header-edge-bleed, 0px));
 }
 
 /* 无品牌、无会话：整行工具条靠右 */
@@ -433,7 +436,7 @@ onUnmounted(() => {
   justify-content: flex-end;
 }
 
-/* 无品牌、有会话标题：标题吃左侧剩余宽，导航靠右；窄宽时整组换行 */
+/* 无品牌、有会话标题：标题吃左侧剩余宽，工具行靠右；窄宽时标题与工具行整组换行 */
 .app-page-header--with-session {
   flex-wrap: wrap;
   justify-content: space-between;
@@ -461,11 +464,20 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-/* 身份签：绝对贴页头顶右；可经 --app-header-edge-bleed 出血到壳边 */
+/* 导航 + 身份签：同一行；可经 --app-header-edge-bleed 让签出血贴壳边 */
+.app-page-header__tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-right: calc(-1 * var(--app-header-edge-bleed, 0px));
+  margin-left: auto;
+}
+
 .app-page-header__identity-chip {
-  position: absolute;
-  top: 0;
-  right: calc(-1 * var(--app-header-edge-bleed, 0px));
+  display: flex;
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 40px;
 }
 
 .app-page-header__session-heading {
@@ -519,7 +531,6 @@ onUnmounted(() => {
   flex: 0 0 auto;
   align-items: center;
   gap: var(--space-2xs);
-  margin-left: auto;
 }
 
 .app-page-header__avatar-wrap {

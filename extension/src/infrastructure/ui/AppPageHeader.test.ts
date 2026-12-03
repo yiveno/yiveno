@@ -253,7 +253,7 @@ describe('AppPageHeader identity chip', () => {
     expect(hasProAvatarRing(m.root)).toBe(false)
   })
 
-  it('unknown 时槽位存在且文字为空，且无 Pro 头像环类', async () => {
+  it('unknown / 未登录：页头签默认出试用文案（定槽不塌），无 Pro 头像环类', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -264,12 +264,61 @@ describe('AppPageHeader identity chip', () => {
     await flushAuth()
     const chip = m.root.querySelector('.app-account-identity-chip')
     expect(chip).toBeTruthy()
-    expect(chip!.textContent?.trim()).toBe('')
-    expect(chip!.getAttribute('aria-hidden')).toBe('true')
+    expect(chip!.textContent?.trim()).toBe('account_identity_trial')
+    expect(chip!.getAttribute('aria-hidden')).toBeNull()
+    expect(chip!.classList.contains('app-account-identity-chip--unknown')).toBe(false)
     expect(hasProAvatarRing(m.root)).toBe(false)
   })
 
-  it('brand 模式：chip 为 header 直接子元素、不在 nav/session 内，且带 tab 修饰类', async () => {
+  it('挂载瞬间（auth 未回）已出试用默认文案', async () => {
+    let resolveAuth!: (value: { ok: boolean; signedIn: boolean; isAnonymous: boolean }) => void
+    fetchAuthStateMock.mockImplementation(
+      () =>
+        new Promise<{ ok: boolean; signedIn: boolean; isAnonymous: boolean }>(resolve => {
+          resolveAuth = resolve
+        })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot()
+    })
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await nextTick()
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip?.textContent?.trim()).toBe('account_identity_trial')
+    resolveAuth!({ ok: true, signedIn: true, isAnonymous: false })
+    await flushAuth({ expectSubscription: true })
+    await vi.waitFor(() => {
+      expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
+        'settings_subscription_tier_free'
+      )
+    })
+  })
+
+  /** 身份签与 nav 同在 tools 行；不在 session 内；仅一个 tab 签。 */
+  function expectIdentityWithTools(root: HTMLElement): HTMLElement {
+    const header = root.querySelector('.app-page-header')
+    const tools = root.querySelector('.app-page-header__tools')
+    const nav = root.querySelector('.app-page-header__nav')
+    expect(header).toBeTruthy()
+    expect(tools).toBeTruthy()
+    expect(nav).toBeTruthy()
+    expect(tools!.parentElement).toBe(header)
+    expect(nav!.parentElement).toBe(tools)
+    expect(root.querySelector('.app-page-header__session .app-account-identity-chip')).toBeNull()
+    const slots = root.querySelectorAll('.app-page-header__identity-chip')
+    expect(slots).toHaveLength(1)
+    expect(slots[0]!.parentElement).toBe(tools)
+    const chips = root.querySelectorAll('.app-account-identity-chip')
+    expect(chips).toHaveLength(1)
+    const chip = chips[0]
+    expect(chip).toBeInstanceOf(HTMLElement)
+    expect(chip!.classList.contains('app-account-identity-chip--tab')).toBe(true)
+    return chip as HTMLElement
+  }
+
+  it('brand 模式：chip 与 nav 同在 tools 行，且带 tab 修饰类', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -278,20 +327,10 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader({ showBrand: true, showNav: true })
     mounts.push(m)
     await flushAuth()
-    const header = m.root.querySelector('.app-page-header')
-    const nav = m.root.querySelector('.app-page-header__nav')
-    expect(header).toBeTruthy()
-    expect(nav).toBeTruthy()
-    expect(nav!.querySelector('.app-account-identity-chip')).toBeNull()
-    expect(m.root.querySelector('.app-page-header__session .app-account-identity-chip')).toBeNull()
-    const chips = m.root.querySelectorAll('.app-account-identity-chip')
-    expect(chips).toHaveLength(1)
-    const chip = chips[0]!
-    expect(chip.parentElement).toBe(header)
-    expect(chip.classList.contains('app-account-identity-chip--tab')).toBe(true)
+    expectIdentityWithTools(m.root)
   })
 
-  it('session 模式：chip 为 header 直接子元素、不在 nav/session 内，且带 tab 修饰类', async () => {
+  it('session 模式：chip 与 nav 同在 tools 行，不跟会话标题，且带 tab 修饰类', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -304,21 +343,11 @@ describe('AppPageHeader identity chip', () => {
     })
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
-    const header = m.root.querySelector('.app-page-header')
-    const nav = m.root.querySelector('.app-page-header__nav')
-    expect(header).toBeTruthy()
-    expect(nav).toBeTruthy()
-    expect(nav!.querySelector('.app-account-identity-chip')).toBeNull()
-    expect(m.root.querySelector('.app-page-header__session .app-account-identity-chip')).toBeNull()
-    const chips = m.root.querySelectorAll('.app-account-identity-chip')
-    expect(chips).toHaveLength(1)
-    const chip = chips[0]!
-    expect(chip.parentElement).toBe(header)
-    expect(chip.classList.contains('app-account-identity-chip--tab')).toBe(true)
+    const chip = expectIdentityWithTools(m.root)
     expect(chip.textContent?.trim()).toBe('account_identity_trial')
   })
 
-  it('nav-only 模式：仅渲染一个 chip，且为 header 直接子元素', async () => {
+  it('nav-only 模式：仅渲染一个 chip，且与 nav 同在 tools 行', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -327,13 +356,7 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader({ showBrand: false, showNav: true })
     mounts.push(m)
     await flushAuth()
-    const header = m.root.querySelector('.app-page-header')
-    const chips = m.root.querySelectorAll('.app-account-identity-chip')
-    expect(chips).toHaveLength(1)
-    expect(chips[0]!.parentElement).toBe(header)
-    expect(chips[0]!.classList.contains('app-account-identity-chip--tab')).toBe(true)
-    expect(m.root.querySelector('.app-page-header__nav .app-account-identity-chip')).toBeNull()
-    expect(m.root.querySelector('.app-page-header__session .app-account-identity-chip')).toBeNull()
+    expectIdentityWithTools(m.root)
   })
 })
 

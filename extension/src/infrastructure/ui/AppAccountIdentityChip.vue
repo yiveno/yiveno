@@ -20,9 +20,20 @@ const props = withDefaults(
   }
 )
 
-/** 已知态文案；unknown 为空。 */
+/**
+ * 展示态：pill 的 unknown 仍空占位；tab（页头）unknown 默认按试用，
+ * 避免鉴权回包前顶栏空白。
+ */
+const displayState = computed(() => {
+  if (props.variant === 'tab' && props.state === 'unknown') {
+    return 'trial'
+  }
+  return props.state
+})
+
+/** 已知态 / tab 默认试用文案；pill+unknown 为空。 */
 const label = computed(() => {
-  switch (props.state) {
+  switch (displayState.value) {
     case 'trial':
       return t('account_identity_trial')
     case 'free':
@@ -34,7 +45,8 @@ const label = computed(() => {
   }
 })
 
-const isUnknown = computed(() => props.state === 'unknown')
+/** 仅 pill 的 unknown 走透明占位；tab 已映射为 trial，不透明。 */
+const isUnknown = computed(() => displayState.value === 'unknown')
 const isTab = computed(() => props.variant === 'tab')
 </script>
 

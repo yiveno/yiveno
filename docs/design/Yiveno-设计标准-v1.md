@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.22
+# Yiveno 设计标准 v1.23
 
 | 项                      | 内容                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -345,7 +345,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 6.2 Chrome 扩展（Operate）
 
-- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` / `AppAnimatedNumber` / `AppEmptyState` 等）
+- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` / `AppAnimatedNumber` / `AppEmptyState` / `AppAccountIdentityChip` 等）
 - 密度高于官网；图标优先（Lucide 内联）+ `title`/`aria-label`
 - 术语：Filter / Recall，禁止 Search
 - Closest / 邻域列表的视觉层级必须可读
@@ -549,6 +549,24 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 **已接线：** Vault `VaultResultContent` 静默刷新。
 
 **实现：** `extension/src/pages/vault/VaultResultContent.vue` · 图标 `loader_circle`（Lucide LoaderCircle）。
+
+#### 6.2.12 账号身份签（`AppAccountIdentityChip`）
+
+**用途：** 中性展示账号档位（Trial / Free / Pro）；**不是** CTA、**不是** Pro 营销角标。行为契约见产品文档 §2.5.1。
+
+| 变体               | 外观                                                                 | 用在哪                         |
+| ------------------ | -------------------------------------------------------------------- | ------------------------------ |
+| **`pill`（默认）** | 全圆角；高 22px；`min-width: 3.5rem`                                 | Settings 账号区标题旁          |
+| **`tab`**          | 左圆右方贴边页签；定宽 `3.5rem`、定高 `40px`（对齐 `AppIconButton`） | `AppPageHeader` 与导航同工具行 |
+
+**页头（tab）硬规则：**
+
+- 与导航捆在同一行；有会话标题时**禁止**签跟标题换到上一行。
+- Side Panel 可经 `--app-header-edge-bleed` 出血贴壳边；其它页贴页头内容边。
+- 鉴权未回 / 解析 `unknown` → **必须**先显示试用文案（有底有字）；**禁止**透明空槽。就绪后只换 Trial / Free / Pro 文字，槽位不动。
+- **禁止**用头像环 / 第二色块再标一档 Pro。
+
+**Settings（pill）：** `unknown` 可透明占位（与页头分计）；底色 / 字色与 tab 同源中性 muted。
 
 ### 6.3 Logo 与图标物料
 
