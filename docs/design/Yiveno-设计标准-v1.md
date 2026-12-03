@@ -416,7 +416,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **条目壳：** `AppVaultItemCard` 只承担**识别**（统一行高）；详情归悬浮卡。
 
-1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`）——主标识、（仅「全部」混排）类型图标、附注标记（有附注时小图标，不展开全文）、已提炼 / 未同步徽标
+1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`）——主标识、（仅「全部」混排）类型图标、附注标记（有附注时 Lucide Notebook / `note`，与编辑钮 `edit_note`·NotebookPen 区分）、已提炼 / 未同步徽标
 2. **域名**（`#footer`，可选；无域名不渲染）
 
 **下沉悬浮卡（Normative）：** 附注全文、创建/收藏时刻、摘录页面标题（`sourceTitle`）等不在列表卡上展开。时间仍经 `formatVaultSavedAt()`；摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。悬浮卡描边 `--border-strong`、投影 `--shadow-ink-md`（比列表卡高一档）。

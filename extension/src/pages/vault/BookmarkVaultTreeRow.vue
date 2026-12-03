@@ -244,7 +244,7 @@ function emitHoverFocusOut(event: FocusEvent): void {
         <span class="lib-item-title-with-flag">
           <span class="lib-item-title lib-item-title--single-line">{{ bookmarkTitleDisplay }}</span>
           <span v-if="row.note" class="lib-item-flag" aria-hidden="true">
-            <AppIcon name="edit_note" size="14px" />
+            <AppIcon name="note" size="14px" />
           </span>
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
             t('vault_bookmark_unsynced')

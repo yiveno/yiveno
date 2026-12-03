@@ -401,7 +401,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                   />
                 </span>
                 <span v-if="row.note" class="lib-item-flag" aria-hidden="true">
-                  <AppIcon name="edit_note" size="14px" />
+                  <AppIcon name="note" size="14px" />
                 </span>
                 <button
                   v-if="excerptExtractHref(row)"

@@ -37,6 +37,7 @@ export const APP_ICON_NAMES = [
   'looks_two',
   'message_circle_plus',
   'mic',
+  'note',
   'open_in_new',
   'package',
   'radio_unchecked',
@@ -87,6 +88,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   looks_two: 'custom-step-2',
   message_circle_plus: 'MessageCirclePlus',
   mic: 'Mic',
+  note: 'Notebook',
   open_in_new: 'ExternalLink',
   package: 'Package',
   radio_unchecked: 'Circle',
@@ -336,6 +338,14 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 19v3' }],
     ['path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }],
     ['rect', { x: '9', y: '2', width: '6', height: '13', rx: '3' }]
+  ] as const,
+  note: [
+    ['path', { d: 'M2 6h4' }],
+    ['path', { d: 'M2 10h4' }],
+    ['path', { d: 'M2 14h4' }],
+    ['path', { d: 'M2 18h4' }],
+    ['rect', { width: '16', height: '20', x: '4', y: '2', rx: '2' }],
+    ['path', { d: 'M16 2v20' }]
   ] as const,
   settings: [
     [
