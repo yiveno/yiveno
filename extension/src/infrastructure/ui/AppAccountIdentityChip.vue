@@ -71,8 +71,10 @@ const isTab = computed(() => props.variant === 'tab')
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
 }
 
-/* 页头贴边页签：内侧（左）圆角，靠边（右）方角 */
+/* 页头贴边页签：定宽定高对齐图标行；内侧（左）圆角，靠边（右）方角 */
 .app-account-identity-chip--tab {
+  width: 3.5rem;
+  height: 40px;
   border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 

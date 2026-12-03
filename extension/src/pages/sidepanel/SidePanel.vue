@@ -2794,6 +2794,9 @@ onUnmounted(() => {
 }
 
 .recall-shell {
+  /* 页头身份签出血贴面板边（壳左右 padding = space-md） */
+  --app-header-edge-bleed: var(--space-md);
+
   position: relative;
   display: flex;
   flex-direction: column;
