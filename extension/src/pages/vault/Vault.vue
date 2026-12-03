@@ -77,6 +77,13 @@ import {
   shouldSetLoadStateReadyAfterBookmarkTree,
   shouldShowVaultListRefreshing
 } from '@/pages/vault/vault-excerpt-list-loading'
+import {
+  buildBrowseFlatSliceFromUnionCache,
+  canSyncApplyBrowseFlatFromUnionCache,
+  canSyncShowBookmarkTree,
+  filterBrowseUnionToExcerptAssets,
+  shouldSetLoadStateLoadingOnPanelLoad
+} from '@/pages/vault/vault-panel-tab-switch'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
@@ -832,7 +839,7 @@ async function refreshFlatListSilent(): Promise<void> {
       if (!response.ok || !('items' in response)) {
         return
       }
-      browseUnionAssets.value = []
+      // 保留并集缓存，避免切 tab 再闪异步重查
       items.value = response.items
       listTotal.value = response.total
       rebuildListRows()
@@ -886,6 +893,16 @@ async function loadMoreExcerpts(): Promise<void> {
       )
       items.value = [...items.value, ...next]
       listTotal.value = browseUnionAssets.value.length
+      rebuildListRows()
+      return
+    }
+
+    // 摘录 tab：并集已在时继续从缓存切片，口径与首屏同步派生一致
+    if (activeFilter.value === 'text_excerpt' && browseUnionAssets.value.length > 0) {
+      const excerpts = filterBrowseUnionToExcerptAssets(browseUnionAssets.value)
+      const next = paginateVaultUnionAssets(excerpts, listRows.value.length, VAULT_LIST_LIMIT)
+      items.value = [...items.value, ...next]
+      listTotal.value = excerpts.length
       rebuildListRows()
       return
     }
@@ -980,6 +997,19 @@ function handleVaultRevisionStorageChanged(
   refreshVisibleVaultPanel()
 }
 
+/** 平铺加载失败：非 ready 才切 error 并清空；ready 保留旧列表。 */
+function failFlatAssetListLoad(message: string): void {
+  if (loadState.value === 'ready') {
+    return
+  }
+  loadState.value = 'error'
+  errorMessage.value = message
+  items.value = []
+  listTotal.value = 0
+  listRows.value = []
+  browseUnionAssets.value = []
+}
+
 async function loadFlatAssetList() {
   const requestToken = ++excerptListRequestToken
   excerptListLoading.value = true
@@ -990,21 +1020,11 @@ async function loadFlatAssetList() {
         return
       }
       if (!response.ok) {
-        loadState.value = 'error'
-        errorMessage.value = tMemoryError(response.errorCode)
-        items.value = []
-        listTotal.value = 0
-        listRows.value = []
-        browseUnionAssets.value = []
+        failFlatAssetListLoad(tMemoryError(response.errorCode))
         return
       }
       if (!('items' in response)) {
-        loadState.value = 'error'
-        errorMessage.value = t('vault_invalid_response')
-        items.value = []
-        listTotal.value = 0
-        listRows.value = []
-        browseUnionAssets.value = []
+        failFlatAssetListLoad(t('vault_invalid_response'))
         return
       }
       browseUnionAssets.value = []
@@ -1044,36 +1064,21 @@ async function loadFlatAssetList() {
       return
     }
     if (!response.ok) {
-      loadState.value = 'error'
-      errorMessage.value = tMemoryError(response.errorCode)
-      items.value = []
-      listTotal.value = 0
-      listRows.value = []
-      browseUnionAssets.value = []
+      failFlatAssetListLoad(tMemoryError(response.errorCode))
       return
     }
     if (!('items' in response)) {
-      loadState.value = 'error'
-      errorMessage.value = t('vault_invalid_response')
-      items.value = []
-      listTotal.value = 0
-      listRows.value = []
-      browseUnionAssets.value = []
+      failFlatAssetListLoad(t('vault_invalid_response'))
       return
     }
 
-    browseUnionAssets.value = []
+    // 摘录 / 单类型浏览：保留并集缓存，供切回「全部」或摘录同步派生
     items.value = response.items
     listTotal.value = response.total
     rebuildListRows()
     loadState.value = 'ready'
   } catch {
-    loadState.value = 'error'
-    errorMessage.value = t('vault_load_failed')
-    items.value = []
-    listTotal.value = 0
-    listRows.value = []
-    browseUnionAssets.value = []
+    failFlatAssetListLoad(t('vault_load_failed'))
   } finally {
     if (shouldClearExcerptListLoading(requestToken, excerptListRequestToken)) {
       excerptListLoading.value = false
@@ -1081,27 +1086,76 @@ async function loadFlatAssetList() {
   }
 }
 
+/**
+ * 浏览态从并集缓存同步替换平铺列表（全部 / 摘录）。
+ * 成功则返回 true；调用方再后台静默刷新。
+ */
+function applyBrowseFlatFromUnionCacheSync(): boolean {
+  if (
+    !canSyncApplyBrowseFlatFromUnionCache({
+      hasActiveVaultQuery: hasActiveVaultQuery.value,
+      activeFilter: activeFilter.value,
+      browseUnionAssetsLength: browseUnionAssets.value.length
+    })
+  ) {
+    return false
+  }
+  if (activeFilter.value !== 'all' && activeFilter.value !== 'text_excerpt') {
+    return false
+  }
+  const slice = buildBrowseFlatSliceFromUnionCache({
+    activeFilter: activeFilter.value,
+    browseUnionAssets: browseUnionAssets.value
+  })
+  listTotal.value = slice.total
+  items.value = slice.items
+  rebuildListRows()
+  return true
+}
+
 async function loadPanel() {
-  loadState.value = 'loading'
+  const keepVisible = !shouldSetLoadStateLoadingOnPanelLoad(loadState.value)
+  if (!keepVisible) {
+    loadState.value = 'loading'
+  }
   errorMessage.value = ''
 
   try {
     void refreshAutoExtractIndex()
     if (showingBookmarkTreeBrowse.value) {
-      await loadBookmarkTree()
+      if (
+        canSyncShowBookmarkTree({
+          loadState: keepVisible ? 'ready' : loadState.value,
+          showingBookmarkTreeBrowse: true,
+          hasBookmarkIndex: Boolean(bookmarkIndex.value)
+        })
+      ) {
+        listTotal.value = bookmarkIndex.value!.bookmarkCount
+        void loadBookmarkTree({ silent: true })
+        return
+      }
+      // ready 但树未在：静默拉树，保持旧列表可见直至索引就绪
+      await loadBookmarkTree({ silent: keepVisible })
+      return
+    }
+    // 并集已在：同步切平铺，再后台静默刷新（不闪骨架）
+    if (keepVisible && applyBrowseFlatFromUnionCacheSync()) {
+      void refreshFlatListSilent()
       return
     }
     await loadFlatAssetList()
   } catch {
-    loadState.value = 'error'
-    errorMessage.value = t('vault_load_failed')
-    items.value = []
-    listTotal.value = 0
-    listRows.value = []
-    browseUnionAssets.value = []
-    bookmarkIndex.value = null
-    bookmarkStructureHash.value = ''
-    bookmarkExportableIds.value = []
+    if (!keepVisible) {
+      loadState.value = 'error'
+      errorMessage.value = t('vault_load_failed')
+      items.value = []
+      listTotal.value = 0
+      listRows.value = []
+      browseUnionAssets.value = []
+      bookmarkIndex.value = null
+      bookmarkStructureHash.value = ''
+      bookmarkExportableIds.value = []
+    }
   }
 }
 
