@@ -18,7 +18,7 @@ export interface OmniboxEvalCase {
   note: string
 }
 
-/** Omnibox must：规则 parse + 关键词 Filter；与 `run-omnibox-eval` 对齐。 */
+/** Omnibox must：全字符匹配入选；与 `run-omnibox-eval` / Vault 同口径。 */
 export const OMNIBOX_EVAL_CASES: OmniboxEvalCase[] = [
   {
     id: 'omnibox-concrete-mv3',
@@ -32,7 +32,7 @@ export const OMNIBOX_EVAL_CASES: OmniboxEvalCase[] = [
     clue: 'i18n:check',
     clueClass: 'concrete',
     expectation: { kind: 'top1', expectedId: RECALL_EVAL_IDS.deployChecklistExcerpt },
-    note: '摘录独特 token'
+    note: '摘录独特 token（标点切分后各词项均须子串命中）'
   },
   {
     id: 'omnibox-concrete-github-path',
@@ -60,7 +60,7 @@ export const OMNIBOX_EVAL_CASES: OmniboxEvalCase[] = [
     clue: 'retention analysis',
     clueClass: 'concrete',
     expectation: { kind: 'top1', expectedId: RECALL_EVAL_IDS.retentionFramework },
-    note: '标题关键词'
+    note: '标题关键词（全部词项须命中）'
   },
   {
     id: 'omnibox-concrete-product-doc',
@@ -81,7 +81,7 @@ export const OMNIBOX_EVAL_CASES: OmniboxEvalCase[] = [
     clue: 'gi',
     clueClass: 'concrete',
     expectation: { kind: 'in_topk', expectedId: RECALL_EVAL_IDS.githubRepo, k: 5 },
-    note: '2 字符域名前缀；地址栏每键即候选用例（最小 token 长度）'
+    note: '2 字符域名前缀；地址栏每键即候选用例'
   },
   {
     id: 'omnibox-prefix-rottentomatoes',
@@ -92,61 +92,60 @@ export const OMNIBOX_EVAL_CASES: OmniboxEvalCase[] = [
   },
   {
     id: 'omnibox-semi-note-deploy',
-    clue: 'page where I left a note about deploy',
-    clueClass: 'semi_fuzzy',
+    clue: 'deploy',
+    clueClass: 'concrete',
     expectation: { kind: 'in_topk', expectedId: RECALL_EVAL_IDS.deployNoteExcerpt, k: 3 },
-    note: '附注字面 deploy；规则层应进 top-3（无 LLM）'
+    note: '附注字面 deploy（自然语言口语归 Side Panel，不在 Omnibox must）'
   },
   {
     id: 'omnibox-negative-songs',
     clue: 'play some songs I like',
     clueClass: 'negative',
     expectation: { kind: 'no_match' },
-    note: '零锚点口语 → 诚实空；引导 Side Panel'
+    note: '口语多词无法全字符命中 → 诚实空；引导 Side Panel'
   },
   {
     id: 'omnibox-negative-summarize',
     clue: 'summarize the latest news for me',
     clueClass: 'negative',
     expectation: { kind: 'no_match' },
-    note: '助手摘要非找回'
+    note: '助手摘要非关键字快跳'
   },
   {
     id: 'omnibox-negative-bored-pick',
-    // 与 recall-eval r0 对齐：去掉 bored 内容词，只锁纯发令零锚
     clue: 'pick something fun for me',
     clueClass: 'negative',
     expectation: { kind: 'no_match' },
-    note: '纯助手发令零锚非找回（bored 作内容词时按正常召回）'
+    note: '纯助手发令 → 全字符无命中'
   },
   {
     id: 'omnibox-negative-zh-only',
     clue: '红白',
     clueClass: 'negative',
     expectation: { kind: 'no_match' },
-    note: '语料无中文文本；Omnibox 纯词面无翻译 → 诚实 no_match（锁不崩、不幻觉）'
+    note: '语料无中文文本；Omnibox 纯词面无翻译 → 诚实 no_match'
   },
   {
-    id: 'omnibox-mixed-zh-deep-red',
-    clue: '红白 deep red',
+    id: 'omnibox-concrete-deep-red',
+    clue: 'deep red',
     clueClass: 'concrete',
     expectation: {
       kind: 'in_topk',
       expectedId: RECALL_EVAL_IDS.excerptMatchEmbedded,
       k: 3
     },
-    note: '中英混合：中文 token 不破坏拉丁 deep red 匹配；期望夹心摘录进 top-3'
+    note: '多词全字符：deep + red 均须子串命中'
   },
   {
-    id: 'omnibox-mixed-zh-deploy',
-    clue: '关于 deploy',
-    clueClass: 'semi_fuzzy',
+    id: 'omnibox-concrete-deploy-checklist',
+    clue: 'deploy checklist',
+    clueClass: 'concrete',
     expectation: {
       kind: 'in_topk',
       expectedId: RECALL_EVAL_IDS.deployNoteExcerpt,
       k: 3
     },
-    note: '中英混合附注锚：中文前缀不破坏 deploy 字面；与 deep-red 用例覆盖不同锚点'
+    note: '附注短语：全部词项命中 + 短语连贯优先'
   }
 ]
 

@@ -14,7 +14,7 @@ describe('omnibox-eval', () => {
     expect(OMNIBOX_EVAL_EXPECTED_IDS).toContain(RECALL_EVAL_IDS.chromeExtensionMv3)
   })
 
-  it('omnibox_must 全部通过（规则 parse + 关键词 Filter）', async () => {
+  it('omnibox_must 全部通过（全字符匹配）', async () => {
     const report = await runOmniboxEval(OMNIBOX_EVAL_CASES)
 
     if (report.must.failed.length > 0) {
@@ -30,7 +30,7 @@ describe('omnibox-eval', () => {
     expect(report.must.total).toBe(OMNIBOX_EVAL_CASES.length)
   })
 
-  it('Omnibox 轨理解来源为 rules（非 LLM）', async () => {
+  it('Omnibox 轨走 keyword_conformance（非 LLM / 非 Recall Filter）', async () => {
     const report = await runOmniboxEval(OMNIBOX_EVAL_CASES)
     const violations = assertOmniboxUnderstandSourceRules(OMNIBOX_EVAL_CASES, report)
     expect(violations).toEqual([])

@@ -89,7 +89,7 @@ function bookmarkIndexNodeToLeaf(node: BookmarkVaultIndexNode): VaultChromeBookm
 }
 
 /**
- * 将未入库书签叶子适配为 MemoryItem 形态，供 omnibox 关键词打分复用（禁止另写权重）。
+ * 将未入库书签叶子适配为 MemoryItem 形态，供 Vault/Omnibox 全字符匹配复用。
  */
 export function chromeBookmarkLeafToSyntheticMemoryItem(leaf: VaultChromeBookmarkLeaf): MemoryItem {
   const savedAt = leaf.savedAt

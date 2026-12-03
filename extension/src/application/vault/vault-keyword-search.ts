@@ -6,10 +6,7 @@ import {
   paginateVaultUnionAssets,
   unionMemoryItemsWithChromeBookmarkLeaves
 } from '@/core/memory/vault-asset-union'
-import {
-  parseOmniboxLocalKeywordClue,
-  rankMemoryItemsForOmniboxLocalKeyword
-} from '@/core/recall/omnibox-local-keyword-rank'
+import { rankMemoryItemsByKeywordConformance } from '@/core/search/keyword-conformance'
 
 export interface SearchVaultByKeywordInput {
   /** 用户输入的检索词（非空）。 */
@@ -32,9 +29,30 @@ export interface SearchVaultByKeywordResult {
 }
 
 /**
- * Vault 全局检索：Memory 候选 + 书签树叶子并集，再走 Omnibox 本机打分。
- * 规则 parse → listForKeywordRecall ∪ chrome leaves → omnibox 档打分 → 切片。
- * **不**调 LLM、**不**耗配额、**不**因检索入库。
+ * 分页拉全量本机 Memory（与 Vault 浏览并集同一口径；不带 query、不走 Recall 候选裁剪）。
+ */
+async function listAllLocalMemoryItemsForKeywordSearch(): Promise<MemoryItem[]> {
+  const pageSize = 500
+  const collected: MemoryItem[] = []
+  let offset = 0
+  for (;;) {
+    const page = await memoryItemService.list({
+      limit: pageSize,
+      offset,
+      sort: 'newest'
+    })
+    collected.push(...page)
+    if (page.length < pageSize) {
+      break
+    }
+    offset += page.length
+  }
+  return collected
+}
+
+/**
+ * Vault 全局检索：全量本机 Memory ∪ 书签树叶子，再走全字符匹配（与 Omnibox 同入选、Vault 档排序）。
+ * **不**调 LLM、**不**耗配额、**不**因检索入库、**不**走 Recall `listForKeywordRecall`。
  */
 export async function searchVaultByOmniboxKeyword(
   input: SearchVaultByKeywordInput
@@ -44,23 +62,19 @@ export async function searchVaultByOmniboxKeyword(
     return { items: [], total: 0 }
   }
 
-  const parsed = parseOmniboxLocalKeywordClue(query)
-  const [listed, chromeLeaves] = await Promise.all([
-    memoryItemService.listForKeywordRecall({
-      rawClue: query,
-      parsed
-    }),
+  const [memoryItems, chromeLeaves] = await Promise.all([
+    listAllLocalMemoryItemsForKeywordSearch(),
     input.chromeBookmarkLeaves
       ? Promise.resolve([...input.chromeBookmarkLeaves])
       : loadChromeBookmarkLeavesForVault()
   ])
 
-  let candidates = unionMemoryItemsWithChromeBookmarkLeaves(listed.items, chromeLeaves)
+  let candidates = unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, chromeLeaves)
   if (input.type) {
     candidates = candidates.filter(item => item.type === input.type)
   }
 
-  const ranked = rankMemoryItemsForOmniboxLocalKeyword(candidates, query, parsed)
+  const ranked = rankMemoryItemsByKeywordConformance(candidates, query, { profile: 'vault' })
   const allHits = ranked.map(match => match.item)
   return {
     items: paginateVaultUnionAssets(allHits, input.offset, input.limit),

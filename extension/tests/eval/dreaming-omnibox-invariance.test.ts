@@ -32,7 +32,7 @@ describe('dreaming-omnibox-invariance', () => {
     const baseline = await runOmniboxEval(OMNIBOX_EVAL_CASES, corpus)
 
     // 非空集：用 Dreaming fixture 命题构造（与 Omnibox 主 corpus 条目 id 可不重叠；
-    // 关键是集非空且会传入 recallByKeywordWithParsedClue，由 omnibox 档位忽略）。
+    // 关键是集非空；全字符匹配线路忽略 noteMatches）。
     const dreamingCorpus = buildDreamingEvalCorpus()
     const noteMatches: NoteMatchSet = buildDreamingDn1NoteMatches(dreamingCorpus)
     expect(noteMatches.size).toBeGreaterThan(0)

@@ -6,17 +6,16 @@ import { RECALL_EVAL_NOW_MS } from './recall-eval-now'
 import type { OmniboxEvalCase } from './omnibox-eval-cases'
 import { toRecallEvalMustCase } from './omnibox-eval-cases'
 import type { MemoryItem } from '@/core/memory/memory-item'
-import { excludeDismissedMemoryItems } from '@/core/recall/merge-recall-dialog-turn'
 import type { NoteMatchSet } from '@/core/recall/note-match'
+import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 import {
-  recallByKeywordWithParsedClue,
-  shouldSkipRecallAsZeroAnchor
-} from '@/core/recall/orchestrate-keyword-recall'
-import type { RecallResult } from '@/core/recall/recall-result'
-import { understandRecallClue } from '@/core/recall/understand/understand-recall-clue'
+  rankMemoryItemsByKeywordConformance,
+  type KeywordConformanceMatch
+} from '@/core/search/keyword-conformance'
 
-/** Omnibox 单条 eval 结果（含理解层来源）。 */
+/** Omnibox 单条 eval 结果（含检索线路标记）。 */
 export interface OmniboxEvalCaseResult extends RecallEvalCaseResult {
+  /** 固定为 keyword_conformance（全字符匹配；无 LLM / 无 Recall Filter）。 */
   understandSource: string
 }
 
@@ -31,16 +30,38 @@ function emptyNoMatch(clue: string): RecallResult {
     topPick: null,
     alsoPossible: [],
     totalRankedCount: 0,
+    clue,
+    emptyKind: 'unconstrained'
+  }
+}
+
+function toRecallMatch(match: KeywordConformanceMatch): RecallMatch {
+  return {
+    item: match.item,
+    score: match.score,
+    matchedFields: match.matchedFields
+  }
+}
+
+function buildResultFromMatches(clue: string, matches: KeywordConformanceMatch[]): RecallResult {
+  if (matches.length === 0) {
+    return emptyNoMatch(clue)
+  }
+  const ranked = matches.map(toRecallMatch)
+  return {
+    outcome: 'top_pick',
+    topPick: ranked[0]!,
+    alsoPossible: ranked.slice(1),
+    totalRankedCount: ranked.length,
     clue
   }
 }
 
 /**
- * 跑 Omnibox 本机快跳轨 eval（对齐 ADR-007 · ADR-021）：
- * - `understandRecallClue` + `forceMode: lexical`（无 LLM completer）
+ * 跑 Omnibox 全字符匹配轨 eval（与 Vault 同入选；omnibox 档可叠行为排序）：
+ * - 不走 understandRecallClue / keyword-filter / Hybrid
  * - 单轮、无 context / framing
- * - 关键词 Filter（与 HybridRecallBackend Omnibox 分支同契约；无静态缩写字典）
- * @param options.noteMatches 命题命中集（Dreaming Phase 4）；Omnibox 档位下会被忽略（不变性测）
+ * @param options.noteMatches 命题命中集；Omnibox 全字符匹配**忽略**（不变性测）
  */
 export async function runOmniboxEval(
   cases: OmniboxEvalCase[],
@@ -48,34 +69,16 @@ export async function runOmniboxEval(
   options?: { noteMatches?: NoteMatchSet }
 ): Promise<OmniboxEvalReport> {
   const caseResults: OmniboxEvalCaseResult[] = []
+  // noteMatches 故意不参与：全字符匹配与 Dreaming 命题剥离
+  void options?.noteMatches
 
   for (const evalCase of cases) {
     const clue = evalCase.clue.trim()
-    const understood = await understandRecallClue(clue, {
-      forceMode: 'lexical',
+    const matches = rankMemoryItemsByKeywordConformance(corpus, clue, {
+      profile: 'omnibox',
       nowMs: RECALL_EVAL_NOW_MS
     })
-
-    let result: RecallResult
-    if (understood.disposition === 'reject_noise') {
-      result = emptyNoMatch(clue)
-    } else if (shouldSkipRecallAsZeroAnchor(clue, understood.parsed)) {
-      result = emptyNoMatch(clue)
-    } else {
-      const items = excludeDismissedMemoryItems(corpus, undefined)
-      result = recallByKeywordWithParsedClue(items, clue, {
-        nowMs: RECALL_EVAL_NOW_MS,
-        parsed: understood.parsed,
-        behaviorProfile: 'omnibox',
-        ...(options?.noteMatches ? { noteMatches: options.noteMatches } : {})
-      })
-      result = {
-        ...result,
-        clue,
-        parsed: understood.parsed,
-        effectiveClue: understood.filterClue
-      }
-    }
+    const result = buildResultFromMatches(clue, matches)
 
     const judged = judgeRecallEvalCase(toRecallEvalMustCase(evalCase), result)
     const expectation = evalCase.expectation
@@ -94,7 +97,7 @@ export async function runOmniboxEval(
       detail: judged.detail,
       result,
       failureObservation,
-      understandSource: understood.source
+      understandSource: 'keyword_conformance'
     })
   }
 
@@ -109,7 +112,7 @@ export async function runOmniboxEval(
   }
 }
 
-/** 门禁：Omnibox proceed 用例理解来源须为 rules（非 LLM）。 */
+/** 门禁：Omnibox 正例必须走全字符匹配线路（非 LLM / 非 Recall Filter）。 */
 export function assertOmniboxUnderstandSourceRules(
   cases: OmniboxEvalCase[],
   report: OmniboxEvalReport
@@ -121,7 +124,7 @@ export function assertOmniboxUnderstandSourceRules(
     if (!spec || spec.clueClass === 'negative') {
       continue
     }
-    if (item.understandSource !== 'rules') {
+    if (item.understandSource !== 'keyword_conformance') {
       violations.push(`${item.caseId}: understandSource=${item.understandSource}`)
     }
   }

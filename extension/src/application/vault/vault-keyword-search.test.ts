@@ -4,14 +4,13 @@ import {
   createBookmarkMemoryItem,
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
-import { parseOmniboxLocalKeywordClue } from '@/core/recall/omnibox-local-keyword-rank'
 
-const listForKeywordRecallMock = vi.hoisted(() => vi.fn())
+const listMemoryItemsMock = vi.hoisted(() => vi.fn())
 const loadChromeBookmarkLeavesMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/application/memory/memory-item-service', () => ({
   memoryItemService: {
-    listForKeywordRecall: listForKeywordRecallMock
+    list: listMemoryItemsMock
   }
 }))
 
@@ -46,12 +45,9 @@ describe('searchVaultByOmniboxKeyword', () => {
   })
 
   beforeEach(() => {
-    listForKeywordRecallMock.mockReset()
+    listMemoryItemsMock.mockReset()
     loadChromeBookmarkLeavesMock.mockReset()
-    listForKeywordRecallMock.mockResolvedValue({
-      items: [excerpt, bookmark],
-      source: 'scan' as const
-    })
+    listMemoryItemsMock.mockResolvedValue([excerpt, bookmark])
     loadChromeBookmarkLeavesMock.mockResolvedValue([])
   })
 
@@ -90,13 +86,14 @@ describe('searchVaultByOmniboxKeyword', () => {
     expect(excerptsOnly.total + bookmarksOnly.total).toBe(all.total)
   })
 
-  it('搜索结果按分数降序', async () => {
+  it('标题命中优先于仅正文命中', async () => {
     const titled = createBookmarkMemoryItem({
       ...baseContext,
       payload: {
         title: 'react docs',
         url: 'https://react.dev'
-      }
+      },
+      now: () => '2026-01-01T00:00:00.000Z'
     })
     const bodyOnly = createTextExcerptMemoryItem({
       ...baseContext,
@@ -104,12 +101,10 @@ describe('searchVaultByOmniboxKeyword', () => {
         selectedText: `filler ${'x'.repeat(200)} react ${'y'.repeat(200)}`,
         sourceUrl: 'https://example.com/long',
         pageTitle: 'Other'
-      }
+      },
+      now: () => '2026-12-01T00:00:00.000Z'
     })
-    listForKeywordRecallMock.mockResolvedValue({
-      items: [bodyOnly, titled],
-      source: 'scan' as const
-    })
+    listMemoryItemsMock.mockResolvedValue([bodyOnly, titled])
     const result = await searchVaultByOmniboxKeyword({
       query: 'react',
       limit: 10,
@@ -128,10 +123,7 @@ describe('searchVaultByOmniboxKeyword', () => {
         }
       })
     )
-    listForKeywordRecallMock.mockResolvedValue({
-      items: many,
-      source: 'scan' as const
-    })
+    listMemoryItemsMock.mockResolvedValue(many)
     const page1 = await searchVaultByOmniboxKeyword({
       query: 'retention',
       limit: 2,
@@ -154,28 +146,25 @@ describe('searchVaultByOmniboxKeyword', () => {
     expect(new Set(merged.map(item => item.id)).size).toBe(5)
   })
 
-  it('搜索路径不触发 LLM：仅规则 parse + listForKeywordRecall', async () => {
-    const parsed = parseOmniboxLocalKeywordClue('retention')
+  it('搜索路径不触发 LLM：仅全量 list + 全字符匹配', async () => {
     await searchVaultByOmniboxKeyword({
       query: 'retention',
       limit: 10,
       offset: 0
     })
-    expect(listForKeywordRecallMock).toHaveBeenCalledTimes(1)
-    const call = listForKeywordRecallMock.mock.calls[0]?.[0] as {
-      rawClue: string
-      parsed: unknown
+    expect(listMemoryItemsMock).toHaveBeenCalled()
+    const call = listMemoryItemsMock.mock.calls[0]?.[0] as {
+      limit: number
+      offset: number
+      sort: string
     }
-    expect(call.rawClue).toBe('retention')
-    // 与规则 parse 同形（无 complete / 无 LLM 字段）
-    expect(call.parsed).toEqual(parsed)
+    expect(call.limit).toBe(500)
+    expect(call.offset).toBe(0)
+    expect(call.sort).toBe('newest')
   })
 
   it('仅书签树条目可被标题词搜到；书签筛选为并集命中的书签子集', async () => {
-    listForKeywordRecallMock.mockResolvedValue({
-      items: [excerpt],
-      source: 'scan' as const
-    })
+    listMemoryItemsMock.mockResolvedValue([excerpt])
     loadChromeBookmarkLeavesMock.mockResolvedValue([
       {
         chromeId: '42',
