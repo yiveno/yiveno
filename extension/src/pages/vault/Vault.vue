@@ -1670,9 +1670,9 @@ onUnmounted(() => {
 
 .vault-title-sep {
   flex: 0 0 auto;
-  color: var(--on-surface-muted);
   font-size: var(--text-body);
   line-height: 1;
+  color: var(--on-surface-muted);
   user-select: none;
 }
 
