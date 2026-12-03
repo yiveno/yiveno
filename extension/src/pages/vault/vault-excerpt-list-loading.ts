@@ -2,7 +2,7 @@
  * Vault 摘录 / 首屏加载态守卫（纯函数）。
  * - token：仅当本轮 requestToken 仍是最新时，才清除 excerptListLoading
  * - silent 书签树：不得抢先把首屏 loadState 置 ready
- * - listRefreshing：仅 ready 且列表已有内容时显示进度条
+ * - listRefreshing：仅 ready 且列表已有内容时叠刷新遮罩（模糊 + loading 图标）
  */
 
 /** 是否应把 excerptListLoading 置回 false。 */
@@ -19,8 +19,8 @@ export function shouldSetLoadStateReadyAfterBookmarkTree(silent: boolean): boole
 }
 
 /**
- * 是否显示列表刷新进度条（非首屏骨架）。
- * 首屏 / 空列表时仍用 loading 骨架，不叠进度条。
+ * 是否进入列表静默刷新态（非首屏骨架）。
+ * 首屏 / 空列表时仍用 loading 骨架；有内容时由内容区叠模糊遮罩 + loading 图标。
  */
 export function shouldShowVaultListRefreshing(input: {
   excerptListLoading: boolean

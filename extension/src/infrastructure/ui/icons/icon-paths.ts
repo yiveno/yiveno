@@ -35,6 +35,7 @@ export const APP_ICON_NAMES = [
   'info',
   'library_books',
   'list_checks',
+  'loader_circle',
   'looks_one',
   'looks_two',
   'message_circle_plus',
@@ -89,6 +90,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   info: 'Info',
   library_books: 'Library',
   list_checks: 'ListChecks',
+  loader_circle: 'LoaderCircle',
   looks_one: 'custom-step-1',
   looks_two: 'custom-step-2',
   message_circle_plus: 'MessageCirclePlus',
@@ -299,6 +301,8 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'm15 12 2 2 4-4' }],
     ['path', { d: 'm15 6 2 2 4-4' }]
   ] as const,
+  // Lucide LoaderCircle：内容刷新等待（模糊遮罩中心）
+  loader_circle: [['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }]] as const,
   looks_one: [
     ['circle', { cx: '12', cy: '12', r: '10' }],
     ['path', { d: 'M10 16V8h2' }],

@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.21
+# Yiveno 设计标准 v1.22
 
 | 项                      | 内容                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -452,7 +452,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**平铺无缝加载（Normative · 2026-12-03）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部状态：加载中用 `vault_loading`；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。首屏 `loading` 用 `AppSkeleton` 拼卡片骨架列（同 71px 行高与 `--space-xs` 间距）；**静默刷新（`listRefreshing`）不闪骨架**，仅保留 status 文案。
+**平铺无缝加载（Normative · 2026-12-03）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部状态：加载中用 `vault_loading`；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。首屏 `loading` 用 `AppSkeleton` 拼卡片骨架列（同 71px 行高与 `--space-xs` 间距）；**静默刷新（`listRefreshing`）不闪骨架**——内容区叠模糊遮罩 + `loader_circle`（§6.2.11），视觉隐藏 `role="status"` 文案保留；**禁止**用 `AppLinearProgress` 冒充刷新等待。
 
 **资产面板查找入口（Normative · 2026-12-03）：** 工具栏右侧、导出左侧；**单容器形变**——收起=圆形描边按钮（边框同导出 `border-strong` + accent 图标）；展开=同容器向左加宽、圆角由 `--radius-full` → `--radius-sm`，查找图标留左，输入与清除钮淡入。宽/圆角/淡入约 **220ms** `--motion-easing-standard`；`prefers-reduced-motion` 直接切换。行为：空失焦收回、有字保持、Esc 清空收回、清除保焦；`aria-expanded` 反映状态。
 
@@ -460,7 +460,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **工具栏布局稳定（Normative · 2026-12-03 · §5.5）：** ready 时总数行（含「共 0 项」）与导出钮恒占位；搜索无结果不卸载导出（改 disabled）。查找入口单容器形变不得连坐卸载邻钮。
 
-**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue` · `Vault.vue`（工具栏查找 / 导出 / 总数）。
+**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue` · `VaultResultContent.vue`（刷新遮罩）· `Vault.vue`（工具栏查找 / 导出 / 总数）。
 
 #### 6.2.6 Recall 邻域结果卡壳（类型区分）
 
@@ -496,7 +496,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **何时用：** 扩展页首屏或区块整页加载、需要保留布局轮廓时（如 Vault 内容区 loading）。
 
-**何时不用：** 静默刷新 / 局部 busy（用 status 文案或既有 progress）；按钮 busy（`AppButton` busy）；不确定进度条（`AppLinearProgress`）。
+**何时不用：** 静默刷新 / 列表内容刷新等待（§6.2.11 模糊遮罩 + loading 图标）；按钮 busy（`AppButton` busy）；**有确定百分比的长任务**进度条（`AppLinearProgress`，如书签导入）。
 
 **原语：** 单块占位——`width` / `height` / `radius` 可配（默认宽 `100%`、高 `1rem`、圆角 `--radius-sm`）。微光扫过；`prefers-reduced-motion: reduce` 时取消动画，保留静态底。`aria-hidden`（可访问名由外层 `role="status"` 文案承担）。
 
@@ -529,6 +529,24 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 **已接线：** Vault 空库（`importSurface empty` / 平铺 rows=0）· 搜索无结果。
 
 **实现：** `extension/src/infrastructure/ui/AppEmptyState.vue`。
+
+#### 6.2.11 内容刷新等待（模糊遮罩 + loading 图标）
+
+**何时用：** 列表/面板**已有内容**、后台静默重算或换筛（如 Vault `listRefreshing`），需要挡住交互又不拆布局。
+
+**何时不用 / 分工：**
+
+| 场景                               | 控件                                                                         |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| 有确定进度的长任务（导入百分比等） | `AppLinearProgress`                                                          |
+| 首屏 / 空区尚无轮廓                | `AppSkeleton`                                                                |
+| 内容已在、短暂重刷                 | **本条**：半透明 surface + `backdrop-filter` 模糊遮罩 + 居中 `loader_circle` |
+
+**硬规则：** **禁止**用不确定进度条冒充内容刷新等待；遮罩**恒占位**（`position: absolute; inset: 0`），显隐只走 **opacity ≈ 120ms**，零布局位移；刷新持续不足 **150ms** 不显现（延迟防闪）；遮罩可见时 `pointer-events` 拦截点击；`role="status"` 文案视觉隐藏保留。图标 CSS 旋转；`prefers-reduced-motion: reduce` 时取消旋转与 opacity 过渡（直接显隐）。
+
+**已接线：** Vault `VaultResultContent` 静默刷新。
+
+**实现：** `extension/src/pages/vault/VaultResultContent.vue` · 图标 `loader_circle`（Lucide LoaderCircle）。
 
 ### 6.3 Logo 与图标物料
 
@@ -631,6 +649,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                      |
 | ------ | ---------- | ----------------------------------------------------------------------------------------- |
+| v1.22  | 2026-12-03 | §6.2.11 内容刷新模糊遮罩 + `loader_circle`；进度条仅确定进度长任务                        |
 | v1.21  | 2026-12-03 | §6.2.10 `AppEmptyState`；Vault 空库/搜索无结果接线；`inbox`/`search_x` 图标               |
 | v1.20  | 2026-12-03 | §5.5 布局稳定硬原则；§6.2.5 Vault 工具栏总数/导出 ready 恒占位                            |
 | v1.19  | 2026-12-03 | §6.2.5 关键字检索气质：Vault/Omnibox 全字符匹配、与 Side Panel Recall 分轨                |

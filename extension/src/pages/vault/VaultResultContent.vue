@@ -2,8 +2,9 @@
 /**
  * 金库结果内容区：按 VaultResultView 渲染平铺 / 树 / 状态面。
  * 不持有 query 与类型筛选；树在有索引时保活（v-show 显隐，不重挂）。
+ * 静默刷新：延迟防闪后叠模糊遮罩 + loading 图标（不用进度条）。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
@@ -75,6 +76,9 @@ const emit = defineEmits<{
 /** 首屏加载骨架卡片条数（约一屏）。 */
 const VAULT_LOADING_SKELETON_COUNT = 6
 
+/** 刷新不足此时长不显现遮罩，避免快刷闪一下。 */
+const REFRESH_OVERLAY_SHOW_DELAY_MS = 150
+
 const keepTreeMounted = computed(() =>
   shouldKeepBookmarkTreeMounted(props.treeKeepaliveIndex, props.treeBrowseSessionEntered)
 )
@@ -92,147 +96,101 @@ const showListRefreshing = computed(() => {
   return (result.kind === 'flat' || result.kind === 'tree') && result.listRefreshing
 })
 
+/** 视觉遮罩是否显现（延迟后才 true；结束立即关）。 */
+const refreshOverlayVisible = ref(false)
+let refreshOverlayDelayTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  showListRefreshing,
+  refreshing => {
+    if (refreshOverlayDelayTimer !== null) {
+      clearTimeout(refreshOverlayDelayTimer)
+      refreshOverlayDelayTimer = null
+    }
+    if (refreshing) {
+      refreshOverlayDelayTimer = setTimeout(() => {
+        refreshOverlayDelayTimer = null
+        refreshOverlayVisible.value = true
+      }, REFRESH_OVERLAY_SHOW_DELAY_MS)
+      return
+    }
+    refreshOverlayVisible.value = false
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  if (refreshOverlayDelayTimer !== null) {
+    clearTimeout(refreshOverlayDelayTimer)
+    refreshOverlayDelayTimer = null
+  }
+})
+
 const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, (_, i) => i)
 </script>
 
 <template>
-  <template v-if="showListRefreshing">
-    <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-    <AppLinearProgress class="vault-refresh-progress" :aria-label="t('vault_loading')" />
-  </template>
+  <div class="vault-result-content">
+    <p v-if="showListRefreshing" class="vault-visually-hidden" role="status">
+      {{ t('vault_loading') }}
+    </p>
 
-  <template v-if="result.kind === 'loading'">
-    <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-    <ul class="vault-skeleton-list" aria-hidden="true">
-      <li
-        v-for="index in skeletonRowIndexes"
-        :key="index"
-        class="vault-skeleton-card"
-        :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
-      >
-        <div class="vault-skeleton-card__main">
-          <AppSkeleton
-            v-if="showTypeMark === true"
-            width="24px"
-            height="24px"
-            radius="var(--radius-sm)"
-          />
-          <AppSkeleton width="62%" height="14px" />
-        </div>
-        <div class="vault-skeleton-card__footer">
-          <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-          <AppSkeleton width="28%" height="12px" />
-        </div>
-      </li>
-    </ul>
-  </template>
+    <template v-if="result.kind === 'loading'">
+      <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+      <ul class="vault-skeleton-list" aria-hidden="true">
+        <li
+          v-for="index in skeletonRowIndexes"
+          :key="index"
+          class="vault-skeleton-card"
+          :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+        >
+          <div class="vault-skeleton-card__main">
+            <AppSkeleton
+              v-if="showTypeMark === true"
+              width="24px"
+              height="24px"
+              radius="var(--radius-sm)"
+            />
+            <AppSkeleton width="62%" height="14px" />
+          </div>
+          <div class="vault-skeleton-card__footer">
+            <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+            <AppSkeleton width="28%" height="12px" />
+          </div>
+        </li>
+      </ul>
+    </template>
 
-  <div v-else-if="result.kind === 'error'" class="vault-error-block" role="alert">
-    <p class="vault-error">{{ result.message }}</p>
-    <AppIconButton
-      type="button"
-      :title="t('vault_retry')"
-      :aria-label="t('vault_retry')"
-      @click="emit('retry')"
-    >
-      <AppIcon name="refresh" size="22px" />
-    </AppIconButton>
-  </div>
-
-  <template v-else-if="result.kind === 'tree'">
-    <div v-if="result.importSurface.type === 'waiting'" class="vault-empty" role="status">
-      <p class="vault-empty-title">{{ t('vault_bookmark_importing_title') }}</p>
-      <p class="vault-empty-copy">{{ t('vault_bookmark_importing_body') }}</p>
-      <p class="vault-import-detail">{{ result.importSurface.detailLine }}</p>
-      <AppLinearProgress
-        class="vault-import-bar"
-        :value="result.importSurface.percent"
-        :aria-label="t('vault_bookmark_import_progress_aria')"
-      />
-    </div>
-    <div v-else-if="result.importSurface.type === 'failed_empty'" class="vault-empty" role="alert">
-      <p class="vault-empty-title">{{ t('vault_bookmark_import_failed_title') }}</p>
-      <p class="vault-empty-copy">{{ result.importSurface.reason }}</p>
-      <AppButton
+    <div v-else-if="result.kind === 'error'" class="vault-error-block" role="alert">
+      <p class="vault-error">{{ result.message }}</p>
+      <AppIconButton
         type="button"
-        variant="tonal"
-        :disabled="retryingBookmarkImport"
-        @click="emit('retryBookmarkImport')"
+        :title="t('vault_retry')"
+        :aria-label="t('vault_retry')"
+        @click="emit('retry')"
       >
-        {{
-          retryingBookmarkImport
-            ? t('vault_bookmark_import_progress_indeterminate')
-            : t('vault_bookmark_import_retry')
-        }}
-      </AppButton>
+        <AppIcon name="refresh" size="22px" />
+      </AppIconButton>
     </div>
-    <AppEmptyState
-      v-else-if="result.importSurface.type === 'empty'"
-      icon="inbox"
-      :title="result.emptyTitle"
-      :description="result.emptyBody"
-    />
-  </template>
 
-  <template v-else-if="result.kind === 'flat'">
-    <AppEmptyState
-      v-if="result.showSearchNoResults"
-      icon="search_x"
-      :title="t('vault_search_no_results_title')"
-      :description="t('vault_search_no_results_body')"
-    />
-    <AppEmptyState
-      v-else-if="result.rows.length === 0"
-      icon="inbox"
-      :title="result.emptyTitle"
-      :description="result.emptyBody"
-    />
-    <div v-else class="vault-list-scroll-host">
-      <ExcerptVaultList
-        :rows="result.rows"
-        :detail-export-mode="detailExportMode"
-        :selected-detail-export-ids="selectedDetailExportIds"
-        :detail-export-selection-revision="detailExportSelectionRevision"
-        :deleting-id="deletingId"
-        :auto-extract-index="autoExtractIndex"
-        :bookmark-node-by-id="bookmarkNodeById"
-        :has-more="result.hasMore"
-        :loading-more="loadingMoreExcerpts"
-        :show-end-note="result.showEndNote"
-        :show-type-mark="showTypeMark === true"
-        @activate="(event, row) => emit('activate', event, row)"
-        @edit-note="payload => emit('editNote', payload)"
-        @delete-excerpt="id => emit('deleteExcerpt', id)"
-        @load-more="emit('loadMore')"
-      />
-    </div>
-  </template>
-
-  <!-- 树保活：有索引则挂载；仅 tree content 时显示（切平铺/打字不重挂） -->
-  <div
-    v-show="treeHostVisible"
-    class="vault-bookmark-tree-host"
-    data-testid="vault-bookmark-tree-host"
-  >
-    <template v-if="result.kind === 'tree' && result.importSurface.type === 'content'">
-      <div
-        v-if="result.importSurface.banner.kind === 'progress'"
-        class="vault-import-banner"
-        role="status"
-      >
-        <p class="vault-import-detail">{{ result.importSurface.banner.detailLine }}</p>
+    <template v-else-if="result.kind === 'tree'">
+      <div v-if="result.importSurface.type === 'waiting'" class="vault-empty" role="status">
+        <p class="vault-empty-title">{{ t('vault_bookmark_importing_title') }}</p>
+        <p class="vault-empty-copy">{{ t('vault_bookmark_importing_body') }}</p>
+        <p class="vault-import-detail">{{ result.importSurface.detailLine }}</p>
         <AppLinearProgress
           class="vault-import-bar"
-          :value="result.importSurface.banner.percent"
+          :value="result.importSurface.percent"
           :aria-label="t('vault_bookmark_import_progress_aria')"
         />
       </div>
       <div
-        v-else-if="result.importSurface.banner.kind === 'failed'"
-        class="vault-import-banner vault-import-banner--failed"
+        v-else-if="result.importSurface.type === 'failed_empty'"
+        class="vault-empty"
         role="alert"
       >
-        <p class="vault-import-detail">{{ result.importSurface.banner.reason }}</p>
+        <p class="vault-empty-title">{{ t('vault_bookmark_import_failed_title') }}</p>
+        <p class="vault-empty-copy">{{ result.importSurface.reason }}</p>
         <AppButton
           type="button"
           variant="tonal"
@@ -246,26 +204,126 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           }}
         </AppButton>
       </div>
+      <AppEmptyState
+        v-else-if="result.importSurface.type === 'empty'"
+        icon="inbox"
+        :title="result.emptyTitle"
+        :description="result.emptyBody"
+      />
     </template>
-    <BookmarkVaultTree
-      v-if="keepTreeMounted && treeKeepaliveIndex"
-      :index="treeKeepaliveIndex"
-      query=""
-      :surface-active="treeHostVisible"
-      :show-unsynced-flags="treeSyncReady"
-      :show-detail-export-selection="detailExportMode"
-      :selected-detail-export-ids="selectedDetailExportIds"
-      :detail-export-selection-revision="detailExportSelectionRevision"
-      :auto-extract-index="autoExtractIndex"
-      @edit-note="payload => emit('editNote', payload)"
-      @open-bookmark="payload => emit('openBookmark', payload)"
-      @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"
-      @visible-row-count-change="count => emit('visibleRowCountChange', count)"
-    />
+
+    <template v-else-if="result.kind === 'flat'">
+      <AppEmptyState
+        v-if="result.showSearchNoResults"
+        icon="search_x"
+        :title="t('vault_search_no_results_title')"
+        :description="t('vault_search_no_results_body')"
+      />
+      <AppEmptyState
+        v-else-if="result.rows.length === 0"
+        icon="inbox"
+        :title="result.emptyTitle"
+        :description="result.emptyBody"
+      />
+      <div v-else class="vault-list-scroll-host">
+        <ExcerptVaultList
+          :rows="result.rows"
+          :detail-export-mode="detailExportMode"
+          :selected-detail-export-ids="selectedDetailExportIds"
+          :detail-export-selection-revision="detailExportSelectionRevision"
+          :deleting-id="deletingId"
+          :auto-extract-index="autoExtractIndex"
+          :bookmark-node-by-id="bookmarkNodeById"
+          :has-more="result.hasMore"
+          :loading-more="loadingMoreExcerpts"
+          :show-end-note="result.showEndNote"
+          :show-type-mark="showTypeMark === true"
+          @activate="(event, row) => emit('activate', event, row)"
+          @edit-note="payload => emit('editNote', payload)"
+          @delete-excerpt="id => emit('deleteExcerpt', id)"
+          @load-more="emit('loadMore')"
+        />
+      </div>
+    </template>
+
+    <!-- 树保活：有索引则挂载；仅 tree content 时显示（切平铺/打字不重挂） -->
+    <div
+      v-show="treeHostVisible"
+      class="vault-bookmark-tree-host"
+      data-testid="vault-bookmark-tree-host"
+    >
+      <template v-if="result.kind === 'tree' && result.importSurface.type === 'content'">
+        <div
+          v-if="result.importSurface.banner.kind === 'progress'"
+          class="vault-import-banner"
+          role="status"
+        >
+          <p class="vault-import-detail">{{ result.importSurface.banner.detailLine }}</p>
+          <AppLinearProgress
+            class="vault-import-bar"
+            :value="result.importSurface.banner.percent"
+            :aria-label="t('vault_bookmark_import_progress_aria')"
+          />
+        </div>
+        <div
+          v-else-if="result.importSurface.banner.kind === 'failed'"
+          class="vault-import-banner vault-import-banner--failed"
+          role="alert"
+        >
+          <p class="vault-import-detail">{{ result.importSurface.banner.reason }}</p>
+          <AppButton
+            type="button"
+            variant="tonal"
+            :disabled="retryingBookmarkImport"
+            @click="emit('retryBookmarkImport')"
+          >
+            {{
+              retryingBookmarkImport
+                ? t('vault_bookmark_import_progress_indeterminate')
+                : t('vault_bookmark_import_retry')
+            }}
+          </AppButton>
+        </div>
+      </template>
+      <BookmarkVaultTree
+        v-if="keepTreeMounted && treeKeepaliveIndex"
+        :index="treeKeepaliveIndex"
+        query=""
+        :surface-active="treeHostVisible"
+        :show-unsynced-flags="treeSyncReady"
+        :show-detail-export-selection="detailExportMode"
+        :selected-detail-export-ids="selectedDetailExportIds"
+        :detail-export-selection-revision="detailExportSelectionRevision"
+        :auto-extract-index="autoExtractIndex"
+        @edit-note="payload => emit('editNote', payload)"
+        @open-bookmark="payload => emit('openBookmark', payload)"
+        @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"
+        @visible-row-count-change="count => emit('visibleRowCountChange', count)"
+      />
+    </div>
+
+    <!-- 恒挂载：仅 opacity / pointer-events，零布局占位 -->
+    <div
+      class="vault-refresh-overlay"
+      :class="{ 'vault-refresh-overlay--visible': refreshOverlayVisible }"
+      aria-hidden="true"
+    >
+      <div class="vault-refresh-spinner">
+        <AppIcon name="loader_circle" size="32px" />
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.vault-result-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .vault-bookmark-tree-host,
 .vault-list-scroll-host {
   display: flex;
@@ -320,10 +378,47 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   clip-path: inset(50%);
 }
 
-.vault-refresh-progress {
-  flex-shrink: 0;
-  width: 100%;
-  margin-bottom: var(--space-sm);
+.vault-refresh-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  /* 半透明 surface + 模糊：内容仍可见轮廓，交互被拦截 */
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  transition: opacity 120ms var(--motion-easing-standard, ease);
+}
+
+.vault-refresh-overlay--visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.vault-refresh-spinner {
+  display: flex;
+  color: var(--on-surface-muted);
+  animation: vault-refresh-spin 0.85s linear infinite;
+}
+
+@keyframes vault-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-refresh-overlay {
+    transition: none;
+  }
+
+  .vault-refresh-spinner {
+    animation: none;
+  }
 }
 
 .vault-error {
