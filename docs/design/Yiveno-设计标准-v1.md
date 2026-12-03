@@ -431,9 +431,9 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（71；算式：26 + 14×1.4 + 8 + 16.8）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。Vault 壳宽与设置页对齐（`max-width: 960px`、侧栏 `160px`、≤640px 单列）。
 
-**卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。悬浮操作层高度贴齐首行（钮缩至首行高），**禁止**溢出卡片。
+**卡片内边距：** 四向 `--space-sm`；操作钮在行内流式布局，**禁止**再预留 84px 右 padding。标题行右侧按**该行实际操作项**占位（钮 20px + gap；有几项占几项宽），标题/标记 `min-width: 0` 在操作区外省略；**禁止**绝对定位盖住标题。操作钮高度贴齐首行（20px），**禁止**溢出卡片。
 
-**操作钮显隐：** 指针设备（`hover: hover`）默认隐藏 `#actions`，悬停条目或 `focus-within` 时淡入；触屏无 hover 时保持常显。detail export 多选模式仍不渲染操作钮。
+**操作钮显隐：** 指针设备（`hover: hover`）`#actions` 占位仍在、内容默认隐；悬停条目或 `focus-within` 时从右向左滑入 + 淡入（约 160ms）；离场反向；`prefers-reduced-motion` 直接切换（无位移动画）。触屏无 hover 时保持常显。detail export 多选模式仍不渲染操作钮。标记与操作区不重叠。
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 

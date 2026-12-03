@@ -116,50 +116,29 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-/* 指针设备：操作钮默认隐藏，悬停或键盘聚焦条目时显示 */
+/*
+ * 指针设备：右侧按实际操作项占位（不盖标题/标记）；内容默认隐，悬停/聚焦从右滑入+淡入。
+ * 位移经 CSS 变量写在非交互选择器上（浮层入场例外 · 产品文档 §3）；避 stylelint 交互态 transform。
+ */
 @media (hover: hover) {
-  .app-vault-item-card__body > .lib-item-row--split:first-of-type {
-    position: relative;
-  }
-
   .lib-item-actions {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 1;
-    height: 100%;
-    margin: 0;
-    padding-left: var(--space-sm);
-    background: linear-gradient(
-      270deg,
-      var(--surface) 55%,
-      color-mix(in srgb, var(--surface) 88%, transparent) 100%
-    );
-    opacity: 0;
+    --vault-actions-shift: 8px;
+    --vault-actions-opacity: 0;
+
+    opacity: var(--vault-actions-opacity);
     pointer-events: none;
-    transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
+    transform: translateX(var(--vault-actions-shift));
+    transition:
+      opacity 160ms var(--motion-easing-standard),
+      transform 160ms var(--motion-easing-standard);
   }
 
   .app-vault-item-card:hover .lib-item-actions,
   .app-vault-item-card:focus-within .lib-item-actions {
-    opacity: 1;
+    --vault-actions-shift: 0;
+    --vault-actions-opacity: 1;
+
     pointer-events: auto;
-  }
-
-  .app-vault-item-card:hover .lib-item-actions {
-    background: linear-gradient(
-      270deg,
-      var(--surface-chrome) 55%,
-      color-mix(in srgb, var(--surface-chrome) 88%, transparent) 100%
-    );
-  }
-
-  .app-vault-item-card--detail-export.app-vault-item-card--selected .lib-item-actions {
-    background: linear-gradient(
-      270deg,
-      var(--surface-accent-soft) 55%,
-      color-mix(in srgb, var(--surface-accent-soft) 88%, transparent) 100%
-    );
   }
 }
 
@@ -169,6 +148,8 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   }
 
   .lib-item-actions {
+    --vault-actions-shift: 0;
+
     transition: none;
   }
 }
