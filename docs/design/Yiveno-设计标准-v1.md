@@ -330,7 +330,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 6.2 Chrome 扩展（Operate）
 
-- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` 等）
+- 色相跟 Brand Core；业务样式写 Roles；自研控件（`AppButton` / `AppSwitch` / `AppModal` / `AppConfirmModal` / `AppTextarea` / `AppSectionTabs` / `AppSkeleton` / `AppAnimatedNumber` 等）
 - 密度高于官网；图标优先（Lucide 内联）+ `title`/`aria-label`
 - 术语：Filter / Recall，禁止 Search
 - Closest / 邻域列表的视觉层级必须可读
@@ -485,6 +485,18 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **实现：** `extension/src/infrastructure/ui/AppSkeleton.vue`。
 
+#### 6.2.9 滚动数字（`AppAnimatedNumber`）
+
+**何时用：** 页头/状态行等**整数计数**变化时需要轻反馈（如 Vault「共 N 项」），又不值得上图表。
+
+**行为：** `value`（整数）变化 → `requestAnimationFrame` 约 **300ms** ease-out 从**当前显示值**滚到终值；滚动中途新值到达则从当前显示续滚。**首次挂载**直接终值、不滚动。`prefers-reduced-motion: reduce` → 直切终值。卸载取消未完成 rAF。
+
+**排版：** `font-variant-numeric: tabular-nums`，减轻位数变化时的宽度抖动。
+
+**无障碍：** 组件 `aria-hidden`；调用方用终值拼完整 `aria-label` / `role="status"` 文案，**禁止**让读屏播报中间帧。
+
+**实现：** `extension/src/infrastructure/ui/AppAnimatedNumber.vue` · `app-animated-number.ts`。
+
 ### 6.3 Logo 与图标物料
 
 - 主色：Ink / Sage；浅底用 Ink 或 Sage；深底用 Sage On / Paper 系浅色
@@ -586,6 +598,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                      |
 | ------ | ---------- | ----------------------------------------------------------------------------------------- |
+| v1.18  | 2026-12-03 | §6.2.9 `AppAnimatedNumber`（Vault 总数等整数滚动；reduced-motion / a11y）                 |
 | v1.17  | 2026-12-03 | §6.2.5 资产面板查找入口单容器形变（圆→输入框）                                            |
 | v1.16  | 2026-12-03 | §6.2.8 `AppSkeleton`；§6.2.5 Vault 平铺无缝加载 + loading 骨架（刷新不闪）                |
 | v1.15  | 2026-11-21 | §4.5 扩展 UI 字号阶梯语义档冻结；§3.3 增补 `--text-*` / `--font-weight-*` / `--leading-*` |

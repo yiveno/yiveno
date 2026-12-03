@@ -57,6 +57,7 @@ downstream:
 | `AppTextarea`        | `…/AppTextarea.vue`                                                |
 | `AppLinearProgress`  | `…/AppLinearProgress.vue`                                          |
 | `AppSkeleton`        | `…/AppSkeleton.vue`                                                |
+| `AppAnimatedNumber`  | `…/AppAnimatedNumber.vue`                                          |
 | `AppPageHeader`      | `…/AppPageHeader.vue`                                              |
 | `AppHoverTip`        | `…/AppHoverTip.vue`                                                |
 | `AppMenuButton`      | `…/AppMenuButton.vue`                                              |

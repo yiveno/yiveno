@@ -168,8 +168,9 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - Forbidden as brand accents: bright purple, electric blue, neon, rainbow gradients, high-saturation coral/pink as “AI energy.”
 - **Do not** regenerate third-party theme-builder palettes as the source of truth.
 - Authority path: `packages/design-tokens/css/brand.css` (color + space + radius + type scale).
-- Extension product CSS: Roles / `--space-*` / `--radius-*` / `--text-*` / `--font-weight-*` / `--leading-*`. Self-built `App*` components (`AppButton`, `AppModal`, `AppSectionTabs`, `AppSkeleton`, …).
+- Extension product CSS: Roles / `--space-*` / `--radius-*` / `--text-*` / `--font-weight-*` / `--leading-*`. Self-built `App*` components (`AppButton`, `AppModal`, `AppSectionTabs`, `AppSkeleton`, `AppAnimatedNumber`, …).
 - **Skeleton:** `AppSkeleton` block primitive (size/radius + shimmer; reduced-motion static); compose for Vault loading cards — see design standard §6.2.8 / §6.2.5.
+- **Animated number:** `AppAnimatedNumber` — integer count ease-out (~300ms), tabular-nums, reduced-motion instant; aria via caller final label — see §6.2.9.
 - **Account avatar fallback:** IdP `avatarUrl` first; else Yiveno `logo-mark` in a soft circle — **never** email/name first letter. Design standard §6.3.1.
 - **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; backdrop click never dismisses; no `window.confirm`. Binary confirms use `AppConfirmModal`. See design standard §6.2.1.
 - **Section Tabs:** In-page panel switching (Settings / Vault) uses `AppSectionTabs` (ARIA tabs), not Nav. Cross-page nav stays in `AppPageHeader`. See §6.2.2.

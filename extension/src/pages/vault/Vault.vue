@@ -71,6 +71,8 @@ import {
   searchVaultItems,
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
+import AppAnimatedNumber from '@/infrastructure/ui/AppAnimatedNumber.vue'
+import { splitI18nAroundSubstitution } from '@/infrastructure/ui/app-animated-number'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import {
   shouldClearExcerptListLoading,
@@ -262,11 +264,26 @@ const showingBookmarkTreeBrowse = computed(
 
 const showAssetTotal = computed(() => listTotal.value > 0 && loadState.value === 'ready')
 
-const assetTotalLabel = computed(() => {
+/** 拆分 vault_asset_total 前后缀用的哨兵（不出现在正式文案里）。 */
+const ASSET_TOTAL_SENTINEL = '\uE000'
+
+/** 读屏用终值整句（不播报滚动中间值）。 */
+const assetTotalAriaLabel = computed(() => {
   if (!showAssetTotal.value) {
     return ''
   }
   return t('vault_asset_total', [String(listTotal.value)])
+})
+
+/** 视觉：按占位拆前后缀，中间槽位交给 AppAnimatedNumber。 */
+const assetTotalParts = computed(() => {
+  if (!showAssetTotal.value) {
+    return { prefix: '', suffix: '' }
+  }
+  return splitI18nAroundSubstitution(
+    t('vault_asset_total', [ASSET_TOTAL_SENTINEL]),
+    ASSET_TOTAL_SENTINEL
+  )
 })
 
 function scheduleVaultSearchDebounce(nextText: string): void {
@@ -1401,8 +1418,17 @@ onUnmounted(() => {
         :aria-label="activeTab.label"
       >
         <header class="vault-panel-header">
-          <p v-if="showAssetTotal" class="vault-asset-total" role="status">
-            {{ assetTotalLabel }}
+          <p
+            v-if="showAssetTotal"
+            class="vault-asset-total"
+            role="status"
+            :aria-label="assetTotalAriaLabel"
+          >
+            <span aria-hidden="true"
+              >{{ assetTotalParts.prefix }}<AppAnimatedNumber :value="listTotal" />{{
+                assetTotalParts.suffix
+              }}</span
+            >
           </p>
           <div class="vault-panel-header-actions">
             <div
