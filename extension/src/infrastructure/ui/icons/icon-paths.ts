@@ -261,7 +261,7 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' }],
     ['path', { d: 'M2 12h20' }]
   ] as const,
-  // Lucide Highlighter：Vault 摘录类型角标 / favicon 回退
+  // Lucide Highlighter：Vault 摘录类型位 / 书签树 favicon 回退
   highlighter: [
     ['path', { d: 'm9 11-6 6v3h9l3-3' }],
     ['path', { d: 'm22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4' }]

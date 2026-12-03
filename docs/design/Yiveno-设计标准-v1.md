@@ -416,18 +416,18 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **条目壳：** `AppVaultItemCard` 只承担**识别**（统一行高）；详情归悬浮卡。
 
-1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`）——主标识、附注标记（有附注时 Lucide Notebook / `note`，与编辑钮 `edit_note`·NotebookPen 区分）、已提炼 / 未同步徽标；**类型区分不在标题行**
-2. **域名**（`#footer`，可选；无域名不渲染）
+1. **类型位 + 标题 + 标记 + 操作**（`space-between`；`#leading` 可选 + `#title` + `#actions`）——混排时左栏类型图标；主标识；已提炼 / 未同步徽标；**备注不以标题行 icon 表示**
+2. **来源行**（`#footer`，可选）——左：源站 favicon（14px；失败回退 `globe`）+ 域名；右：有备注时小字「备注」（`vault_hover_label_note`，与域名同字号 muted）。无来源/域名/备注时不渲染
 
 **下沉悬浮卡（Normative）：** 附注全文、创建/收藏时刻、摘录页面标题（`sourceTitle`）等不在列表卡上展开。时间仍经 `formatVaultSavedAt()`；摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。悬浮卡描边 `--border-strong`、投影 `--shadow-ink-md`（比列表卡高一档）。
 
 **注意力聚焦（Normative · 悬浮详情可见期间）：** 锚定卡边框 `--border-strong` + 底色 `--surface-chrome`；其余行 opacity ≈ 0.82（`--motion-duration-short` 过渡；`prefers-reduced-motion` 无过渡）。换卡时列表降对比态连续保持（不经熄灭）。**禁止**全屏蒙版。
 
-**行首图标（Normative）：** `#leading` 为源站 favicon（`getChromeFaviconUrl` / Chrome `/_favicon/` 缓存）。摘录用 `sourceUrl`，失败回退 Lucide `highlighter`；书签用 `url`，失败回退 `bookmark`。**类型角标**叠在 favicon 右下角（约 16px 圆形底 `--surface` + `--border`；书签 `bookmark`、摘录 `highlighter`），仅「全部」混排且 favicon 加载成功时渲染；favicon 失败走 fallback 时不叠角标（fallback 本身即类型图标）。摘录、书签单类型视图不渲染角标（类型已由选项卡表达）。标题行**禁止**再挂类型 icon。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变；与 Vault 荧光笔口径分计）。
+**类型 vs 来源（Normative）：** favicon 回答「来自哪」→ 放在页脚来源行；类型回答「这是什么」→ 编码在卡片左栏。`#leading` **仅「全部」混排**渲染 24px 类型位（内含 16px：书签 `bookmark` / 摘录 `highlighter`，`aria-hidden`）；摘录、书签单类型视图不渲染 leading（类型已由选项卡表达）。混排可访问名前置类型标签（`type_label_*`）。书签树浏览行仍可把 favicon 放在 leading（无混排类型位）。标题行**禁止**挂类型 icon / 备注 Notebook icon。Recall 结果卡仍保持摘录角标 `format_quote`、书签角标 favicon（类型分工不变；与 Vault 荧光笔口径分计）。
 
 **插槽排版：** `vault-item-card-content.css` 内 `.lib-item-*`；页面禁止再写第二套 row 样式。
 
-**主标识：** 书签标题与摘录正文均为**单行**（`nowrap` + ellipsis）；标题 `flex: 1 1 auto` + `min-width: 0`，其后附注/已提炼等标记与操作项 `flex-shrink: 0`，与标题留 gap，标题不压标记。
+**主标识：** 书签标题与摘录正文均为**单行**（`nowrap` + ellipsis）；标题 `flex: 1 1 auto` + `min-width: 0`，其后已提炼等标记与操作项 `flex-shrink: 0`，与标题留 gap，标题不压标记。平铺列表备注短标签在页脚右侧；书签树有备注时在标题行尾、操作区之前同款小字（不改树行高度）。
 
 **行高 / 行间距：** 书签与摘录资产行统一 `BOOKMARK_VAULT_ROW_HEIGHT`（71；算式：26 + 14×1.4 + 8 + 16.8）；`--vault-list-row-gap` = `--space-xs`；虚拟列表 stride = 内容高 + gap。文件夹行仍 32。Vault 壳宽与设置页对齐（`max-width: 960px`、侧栏 `160px`、≤640px 单列）。
 

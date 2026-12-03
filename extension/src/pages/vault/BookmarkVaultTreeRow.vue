@@ -243,9 +243,6 @@ function emitHoverFocusOut(event: FocusEvent): void {
       <template #title>
         <span class="lib-item-title-with-flag">
           <span class="lib-item-title lib-item-title--single-line">{{ bookmarkTitleDisplay }}</span>
-          <span v-if="row.note" class="lib-item-flag" aria-hidden="true">
-            <AppIcon name="note" size="14px" />
-          </span>
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
             t('vault_bookmark_unsynced')
           }}</span>
@@ -258,6 +255,10 @@ function emitHoverFocusOut(event: FocusEvent): void {
           >
             {{ t('vault_extracted_badge') }}
           </button>
+          <!-- 行尾 meta：有备注时小字，位于操作区之前 -->
+          <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
+            t('vault_hover_label_note')
+          }}</span>
         </span>
       </template>
       <template v-if="bookmarkDomain" #footer>

@@ -41,7 +41,7 @@ const props = defineProps<{
   retryingBookmarkImport: boolean
   loadingMoreExcerpts: boolean
   /**
-   * 平铺列表是否显示类型图标；仅「全部」混排为 true。
+   * 平铺列表是否显示左栏类型图标；仅「全部」混排为 true。
    * 摘录/书签单类型视图不传或传 false。
    */
   showTypeMark?: boolean
@@ -110,10 +110,18 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
       >
         <div class="vault-skeleton-card__main">
-          <AppSkeleton width="20px" height="20px" radius="var(--radius-sm)" />
+          <AppSkeleton
+            v-if="showTypeMark === true"
+            width="24px"
+            height="24px"
+            radius="var(--radius-sm)"
+          />
           <AppSkeleton width="62%" height="14px" />
         </div>
-        <AppSkeleton width="28%" height="12px" />
+        <div class="vault-skeleton-card__footer">
+          <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+          <AppSkeleton width="28%" height="12px" />
+        </div>
       </li>
     </ul>
   </template>
@@ -283,8 +291,14 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
 .vault-skeleton-card__main {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-2xs);
   min-height: calc(var(--text-body) * var(--leading-snug));
+}
+
+.vault-skeleton-card__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
 }
 
 .vault-visually-hidden {

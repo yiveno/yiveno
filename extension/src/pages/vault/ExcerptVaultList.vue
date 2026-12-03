@@ -53,7 +53,7 @@ const props = withDefaults(
     /** 已加载全部 → 显示到底文案。 */
     showEndNote?: boolean
     /**
-     * 是否渲染 leading favicon 类型角标（bookmark / highlighter）。
+     * 是否渲染左栏类型图标位（bookmark / highlighter）。
      * 仅「全部」混排为 true；摘录/书签单类型视图为 false。
      */
     showTypeMark?: boolean
@@ -345,6 +345,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     row.title,
     row.domain,
     row.pageTitle,
+    props.showTypeMark,
     props.detailExportMode,
     props.detailExportSelectionRevision,
     isDetailExportSelected(row.id),
@@ -352,6 +353,11 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     excerptExtractHref(row),
     hoverActiveCardId.value === row.id
   ]
+}
+
+/** 页脚：有来源 URL / 域名 / 备注任一时渲染来源行。 */
+function showSourceFooter(row: ExcerptVaultListRow): boolean {
+  return Boolean(row.sourceUrl || row.domain || row.note)
 }
 </script>
 
@@ -391,18 +397,10 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
             fill-height
             @activate="emit('activate', $event, row)"
           >
-            <template v-if="row.sourceUrl" #leading>
-              <AppVaultItemFavicon
-                :page-url="row.sourceUrl"
-                :fallback-icon="row.kind === 'bookmark' ? 'bookmark' : 'highlighter'"
-                v-bind="
-                  showTypeMark
-                    ? {
-                        typeBadgeIcon: row.kind === 'bookmark' ? 'bookmark' : 'highlighter'
-                      }
-                    : {}
-                "
-              />
+            <template v-if="showTypeMark" #leading>
+              <span class="lib-item-type-mark" aria-hidden="true">
+                <AppIcon :name="row.kind === 'bookmark' ? 'bookmark' : 'highlighter'" size="16px" />
+              </span>
             </template>
             <template #title>
               <span class="lib-item-title-with-flag">
@@ -411,9 +409,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 </p>
                 <p v-else-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
                 <p v-else-if="row.title" class="lib-item-title">{{ row.title }}</p>
-                <span v-if="row.note" class="lib-item-flag" aria-hidden="true">
-                  <AppIcon name="note" size="14px" />
-                </span>
                 <button
                   v-if="excerptExtractHref(row)"
                   type="button"
@@ -425,8 +420,21 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 </button>
               </span>
             </template>
-            <template v-if="row.domain" #footer>
-              <p class="lib-item-subtitle">{{ row.domain }}</p>
+            <template v-if="showSourceFooter(row)" #footer>
+              <div class="lib-item-source-row">
+                <span class="lib-item-source-row__origin">
+                  <AppVaultItemFavicon
+                    v-if="row.sourceUrl"
+                    :page-url="row.sourceUrl"
+                    fallback-icon="globe"
+                    :size="14"
+                  />
+                  <p v-if="row.domain" class="lib-item-subtitle">{{ row.domain }}</p>
+                </span>
+                <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
+                  t('vault_hover_label_note')
+                }}</span>
+              </div>
             </template>
             <template v-if="!row.chromeOnly" #actions>
               <AppIconButton

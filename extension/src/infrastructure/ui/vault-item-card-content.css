@@ -1,8 +1,8 @@
 /**
  * AppVaultItemCard 排版（摘录 / 书签共用）。
  *
- * 行 1：标题 + 操作（space-between）
- * 行 2：来源短标识（域名；可选）
+ * 行 1：可选类型位 + 标题 + 操作（space-between）
+ * 行 2：来源行（favicon + 域名；有备注时右侧小字「备注」）
  * 附注全文 / 时间 / 页面标题 → 悬浮详情卡
  */
 
@@ -61,10 +61,48 @@
   min-width: 0;
   margin: 0;
   font-size: var(--text-caption);
+  line-height: var(--leading-snug);
   white-space: nowrap;
   color: var(--on-surface-muted);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 混排左栏：24px 类型位，内含 16px bookmark / highlighter */
+.lib-item-type-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+
+/* 页脚来源行：左 favicon+域名，右可选「备注」短标签 */
+.lib-item-source-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+}
+
+.lib-item-source-row__origin {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+/* 有备注时的页脚/行尾短标签（与域名同字号 muted） */
+.lib-item-note-mark {
+  flex-shrink: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
 }
 
 .lib-item-flag {
@@ -93,14 +131,6 @@
 .lib-item-flag--button:focus-visible {
   outline: none;
   text-decoration: underline;
-}
-
-.lib-item-favicon {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-xs);
-  object-fit: contain;
 }
 
 .lib-item-title-with-flag {

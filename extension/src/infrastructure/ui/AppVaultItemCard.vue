@@ -232,13 +232,12 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   pointer-events: none;
 }
 
+/* 尺寸由槽位内容决定（混排类型位 24px / 书签树 favicon 等） */
 .app-vault-item-card__leading {
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
-  width: 20px;
-  height: 20px;
   color: var(--accent);
 }
 
