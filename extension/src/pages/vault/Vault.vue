@@ -262,7 +262,11 @@ const showingBookmarkTreeBrowse = computed(
   () => isVaultBookmarkTreeBrowse(activeFilter.value) && !hasActiveVaultQuery.value
 )
 
-const showAssetTotal = computed(() => listTotal.value > 0 && loadState.value === 'ready')
+/** ready 时恒显示总数（含搜索无结果的 0）；加载/错误态不占位，避免首屏与终态抢位。 */
+const showAssetTotal = computed(() => loadState.value === 'ready')
+
+/** ready 时导出钮恒占位；无可导出条目时 disabled（不卸载）。 */
+const showVaultExportHeaderButton = computed(() => loadState.value === 'ready')
 
 /** 拆分 vault_asset_total 前后缀用的哨兵（不出现在正式文案里）。 */
 const ASSET_TOTAL_SENTINEL = '\uE000'
@@ -1472,9 +1476,10 @@ onUnmounted(() => {
               </AppIconButton>
             </div>
             <AppIconButton
-              v-if="loadState === 'ready' && hasExportableVaultItems"
+              v-if="showVaultExportHeaderButton"
               type="button"
               class="vault-detail-export-header-btn"
+              :disabled="!hasExportableVaultItems"
               :title="detailExportHeaderTitle"
               :aria-label="detailExportHeaderAriaLabel"
               @click="handleDetailExportHeaderAction"
