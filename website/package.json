@@ -24,14 +24,14 @@
   },
   "dependencies": {
     "@astrojs/vue": "^7.1.6",
-    "@supabase/supabase-js": "^2.117.3",
+    "@supabase/supabase-js": "^2.120.0",
     "@yiveno/design-tokens": "workspace:*",
     "astro": "^7.4.14",
-    "vue": "^3.5.43"
+    "vue": "^3.5.46"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
+    "@astrojs/check": "^0.9.12",
     "esbuild": "^0.28.2",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }

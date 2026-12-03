@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@yiveno/types": "workspace:*",
-    "@supabase/supabase-js": "^2.117.3",
+    "@supabase/supabase-js": "^2.120.0",
     "hono": "^4.13.23",
     "zod": "^4.6.7"
   },
@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",
-    "@types/node": "^24.19.1",
+    "@types/node": "^24.19.4",
     "supabase": "^2.120.0"
   },
   "runtime": "bun",

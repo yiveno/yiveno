@@ -20,7 +20,8 @@ export function createServerConfig(): ServerOptions {
       ignored: ['**/node_modules/**', '**/dist/**', '**/.git/**']
     },
     fs: {
-      strict: false
+      // Vite 8：'extended' 在默认 allow-list 上放宽同源/workspace 读写；失败则回退 false
+      strict: 'extended'
     }
   }
 }
