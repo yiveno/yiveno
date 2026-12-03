@@ -4,23 +4,40 @@
  */
 defineOptions({ name: 'AppLinearProgress' })
 
-defineProps<{
-  /**
-   * 0–1；不传或显式 undefined 均为不确定态（exactOptionalPropertyTypes 需写 `| undefined`）。
-   */
-  value?: number | undefined
-  ariaLabel?: string | undefined
-}>()
+withDefaults(
+  defineProps<{
+    /**
+     * 0–1；不传或显式 undefined 均为不确定态（exactOptionalPropertyTypes 需写 `| undefined`）。
+     */
+    value?: number | undefined
+    ariaLabel?: string | undefined
+    /** 可选可读用量文案；绑定 aria-valuetext。 */
+    ariaValueText?: string | undefined
+    /**
+     * 填充条 / 轨道底色语气；缺省 accent（现状不变）。
+     * warning → `--yiveno-semantic-warning`；danger → `--danger`。
+     */
+    tone?: 'accent' | 'warning' | 'danger' | undefined
+  }>(),
+  {
+    tone: 'accent'
+  }
+)
 </script>
 
 <template>
   <div
     class="app-linear-progress"
+    :class="{
+      'app-linear-progress--warning': tone === 'warning',
+      'app-linear-progress--danger': tone === 'danger'
+    }"
     role="progressbar"
     :aria-label="ariaLabel"
     :aria-valuemin="0"
     :aria-valuemax="100"
     :aria-valuenow="value === undefined ? undefined : Math.round(value * 100)"
+    :aria-valuetext="ariaValueText"
   >
     <div
       class="app-linear-progress__bar"
@@ -34,17 +51,27 @@ defineProps<{
 
 <style scoped>
 .app-linear-progress {
+  --app-linear-progress-tone: var(--accent);
+
   width: 100%;
   height: 4px;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  background: color-mix(in srgb, var(--app-linear-progress-tone) 18%, var(--surface));
   overflow: hidden;
+}
+
+.app-linear-progress--warning {
+  --app-linear-progress-tone: var(--yiveno-semantic-warning);
+}
+
+.app-linear-progress--danger {
+  --app-linear-progress-tone: var(--danger);
 }
 
 .app-linear-progress__bar {
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--app-linear-progress-tone);
   transition: width var(--motion-duration-short) var(--motion-easing-standard);
 }
 

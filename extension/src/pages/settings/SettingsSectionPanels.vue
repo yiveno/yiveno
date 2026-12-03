@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, type ComponentPublicInstance } from 'vue'
+import { computed, inject, type ComponentPublicInstance } from 'vue'
 import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
@@ -10,6 +10,7 @@ import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
+import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
 import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
 import {
@@ -66,8 +67,8 @@ const {
   isAnonymous,
   trialEmbedLimit,
   trialEmbedRemaining,
+  trialLlmUsed,
   trialLlmLimit,
-  trialLlmRemaining,
   handleClearLocalMemory,
   handleClearLocalRecallAdaptation,
   handleRecallOutcomePairSoftAdjustToggle,
@@ -94,6 +95,8 @@ const {
   hostedQuotaText,
   hostedQuotaUsed,
   hostedQuotaLimit,
+  hostedQuotaDailyUsed,
+  hostedQuotaDailyLimit,
   identityState,
   mcpReadOnlyEnabled,
   recallOutcomePairSoftAdjustEnabled,
@@ -163,6 +166,60 @@ const {
   thirdPartyImportWorking,
   thirdPartySummaryLoading
 } = page
+
+/** 非匿名账号月额度条态（数据未到则为 null）。 */
+const accountQuotaMeter = computed(() => {
+  if (hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
+    return null
+  }
+  return resolveQuotaMeterState({
+    used: hostedQuotaUsed.value,
+    limit: hostedQuotaLimit.value,
+    dailyUsed: hostedQuotaDailyUsed.value ?? 0,
+    dailyLimit: hostedQuotaDailyLimit.value ?? 0,
+    lifetime: false
+  })
+})
+
+/** 月额度文案全文（进度条 aria-valuetext 同源）。 */
+const accountQuotaMonthText = computed(() => {
+  const meter = accountQuotaMeter.value
+  if (!meter || hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
+    return ''
+  }
+  return t('settings_quota_meter_month', [
+    String(hostedQuotaUsed.value),
+    String(hostedQuotaLimit.value),
+    String(meter.remaining)
+  ])
+})
+
+/** 试用终身额度条态。 */
+const trialQuotaMeter = computed(() => {
+  if (trialLlmUsed.value === null || trialLlmLimit.value === null) {
+    return null
+  }
+  return resolveQuotaMeterState({
+    used: trialLlmUsed.value,
+    limit: trialLlmLimit.value,
+    dailyUsed: hostedQuotaDailyUsed.value ?? 0,
+    dailyLimit: hostedQuotaDailyLimit.value ?? 0,
+    lifetime: true
+  })
+})
+
+/** 试用额度文案全文。 */
+const trialQuotaText = computed(() => {
+  const meter = trialQuotaMeter.value
+  if (!meter || trialLlmUsed.value === null || trialLlmLimit.value === null) {
+    return ''
+  }
+  return t('settings_quota_meter_trial', [
+    String(trialLlmUsed.value),
+    String(trialLlmLimit.value),
+    String(meter.remaining)
+  ])
+})
 </script>
 
 <template>
@@ -582,13 +639,25 @@ const {
           <p class="settings-section-copy" role="status">
             {{ t('settings_account_fact_local_only') }}
           </p>
-          <p
-            v-if="trialLlmRemaining !== null && trialLlmLimit !== null"
-            class="settings-section-copy"
+          <div
+            v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null"
+            class="settings-quota-meter"
             role="status"
           >
-            {{ t('settings_trial_quota_llm', [String(trialLlmRemaining), String(trialLlmLimit)]) }}
-          </p>
+            <AppLinearProgress
+              :value="trialQuotaMeter.ratio"
+              :aria-label="t('settings_quota_meter_label')"
+              :aria-value-text="trialQuotaText"
+              :tone="trialQuotaMeter.tone"
+            />
+            <p class="settings-quota-meter__copy">{{ trialQuotaText }}</p>
+            <p
+              v-if="trialQuotaMeter.exhaustedBy === 'trial'"
+              class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
+            >
+              {{ t('settings_quota_exhausted_trial') }}
+            </p>
+          </div>
           <p
             v-if="trialEmbedRemaining !== null && trialEmbedLimit !== null"
             class="settings-section-copy"
@@ -671,18 +740,41 @@ const {
                 </template>
               </p>
               <template v-if="!isAnonymous">
-                <p
-                  v-if="hostedQuotaUsed !== null && hostedQuotaLimit !== null"
-                  class="settings-status-strip__line"
-                  role="status"
-                >
-                  {{
-                    t('settings_account_fact_quota', [
-                      String(hostedQuotaUsed),
-                      String(hostedQuotaLimit)
-                    ])
-                  }}
-                </p>
+                <div class="settings-quota-meter" role="status">
+                  <template
+                    v-if="
+                      accountQuotaMeter && hostedQuotaUsed !== null && hostedQuotaLimit !== null
+                    "
+                  >
+                    <AppLinearProgress
+                      :value="accountQuotaMeter.ratio"
+                      :aria-label="t('settings_quota_meter_label')"
+                      :aria-value-text="accountQuotaMonthText"
+                      :tone="accountQuotaMeter.tone"
+                    />
+                    <p class="settings-quota-meter__copy">{{ accountQuotaMonthText }}</p>
+                    <p v-if="accountQuotaMeter.showDaily" class="settings-quota-meter__copy">
+                      {{
+                        t('settings_quota_meter_today', [
+                          String(hostedQuotaDailyUsed ?? 0),
+                          String(hostedQuotaDailyLimit ?? 0)
+                        ])
+                      }}
+                    </p>
+                    <p
+                      v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
+                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
+                    >
+                      {{ t('settings_quota_exhausted_month') }}
+                    </p>
+                    <p
+                      v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
+                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
+                    >
+                      {{ t('settings_quota_exhausted_today') }}
+                    </p>
+                  </template>
+                </div>
                 <p class="settings-status-strip__line" role="status">
                   {{
                     syncEnabled

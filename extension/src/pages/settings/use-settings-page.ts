@@ -188,10 +188,14 @@ export function useSettingsPage() {
   const hostedQuotaLoading = ref(false)
   const hostedQuotaText = ref('')
   const hostedQuotaError = ref('')
-  /** 已登录非匿名的月配额 used/limit（账号卡事实行；失败则为 null） */
+  /** 已登录非匿名的月配额 used/limit（账号卡额度条；失败则为 null） */
   const hostedQuotaUsed = ref<number | null>(null)
   const hostedQuotaLimit = ref<number | null>(null)
+  /** 日额度 used/limit（额度条今日行；失败则为 null） */
+  const hostedQuotaDailyUsed = ref<number | null>(null)
+  const hostedQuotaDailyLimit = ref<number | null>(null)
   /** 匿名试用配额数字（拉取失败则静默不展示） */
+  const trialLlmUsed = ref<number | null>(null)
   const trialLlmRemaining = ref<number | null>(null)
   const trialLlmLimit = ref<number | null>(null)
   const trialEmbedRemaining = ref<number | null>(null)
@@ -1295,6 +1299,9 @@ export function useSettingsPage() {
     hostedQuotaText.value = ''
     hostedQuotaUsed.value = null
     hostedQuotaLimit.value = null
+    hostedQuotaDailyUsed.value = null
+    hostedQuotaDailyLimit.value = null
+    trialLlmUsed.value = null
     trialLlmRemaining.value = null
     trialLlmLimit.value = null
     trialEmbedRemaining.value = null
@@ -1314,8 +1321,11 @@ export function useSettingsPage() {
         return
       }
       if (response.quota.tier === 'anonymous') {
+        trialLlmUsed.value = response.quota.used
         trialLlmRemaining.value = response.quota.remaining
         trialLlmLimit.value = response.quota.limit
+        hostedQuotaDailyUsed.value = response.quota.dailyUsed
+        hostedQuotaDailyLimit.value = response.quota.dailyLimit
         if (
           typeof response.quota.embedRemaining === 'number' &&
           typeof response.quota.embedLimit === 'number'
@@ -1335,6 +1345,8 @@ export function useSettingsPage() {
       }
       hostedQuotaUsed.value = response.quota.used
       hostedQuotaLimit.value = response.quota.limit
+      hostedQuotaDailyUsed.value = response.quota.dailyUsed
+      hostedQuotaDailyLimit.value = response.quota.dailyLimit
       hostedQuotaText.value = t('settings_ai_quota_summary', [
         response.quota.tier === 'pro'
           ? t('settings_subscription_tier_pro')
@@ -2373,6 +2385,8 @@ export function useSettingsPage() {
     hostedQuotaText,
     hostedQuotaUsed,
     hostedQuotaLimit,
+    hostedQuotaDailyUsed,
+    hostedQuotaDailyLimit,
     authStateKnown,
     identityState,
     isAnonymous,
@@ -2380,6 +2394,7 @@ export function useSettingsPage() {
     loadHostedQuota,
     trialEmbedLimit,
     trialEmbedRemaining,
+    trialLlmUsed,
     trialLlmLimit,
     trialLlmRemaining,
     loadSubscriptionStatus,

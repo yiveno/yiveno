@@ -1577,8 +1577,25 @@
   "account_identity_trial": {
     "message": "Trial"
   },
-  "settings_account_fact_quota": {
-    "message": "Cloud clue help this month: $USED$ / $LIMIT$",
+  "settings_quota_meter_label": {
+    "message": "Cloud clue help allowance"
+  },
+  "settings_quota_meter_month": {
+    "message": "Used this month: $USED$ / $LIMIT$, $REMAINING$ left",
+    "placeholders": {
+      "USED": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      },
+      "REMAINING": {
+        "content": "$3"
+      }
+    }
+  },
+  "settings_quota_meter_today": {
+    "message": "Used today: $USED$ / $LIMIT$",
     "placeholders": {
       "USED": {
         "content": "$1"
@@ -1587,6 +1604,29 @@
         "content": "$2"
       }
     }
+  },
+  "settings_quota_meter_trial": {
+    "message": "Trial allowance used: $USED$ / $LIMIT$, $REMAINING$ left",
+    "placeholders": {
+      "USED": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      },
+      "REMAINING": {
+        "content": "$3"
+      }
+    }
+  },
+  "settings_quota_exhausted_month": {
+    "message": "This month's allowance is used up"
+  },
+  "settings_quota_exhausted_today": {
+    "message": "Today's allowance is used up; it resets tomorrow"
+  },
+  "settings_quota_exhausted_trial": {
+    "message": "Trial allowance is used up"
   },
   "settings_account_fact_sync_on": {
     "message": "Cloud sync is on"
@@ -1602,17 +1642,6 @@
   },
   "settings_trial_account_hint": {
     "message": "You're on a trial. Bind an email to keep finding with the Free monthly allowance."
-  },
-  "settings_trial_quota_llm": {
-    "message": "Clue help left: $REMAINING$/$LIMIT$",
-    "placeholders": {
-      "REMAINING": {
-        "content": "$1"
-      },
-      "LIMIT": {
-        "content": "$2"
-      }
-    }
   },
   "settings_trial_quota_embed": {
     "message": "Excerpt embeddings left: $REMAINING$/$LIMIT$",

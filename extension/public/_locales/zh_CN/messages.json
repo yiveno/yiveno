@@ -1574,8 +1574,25 @@
   "account_identity_trial": {
     "message": "试用"
   },
-  "settings_account_fact_quota": {
-    "message": "本月云端线索帮助 $USED$ / $LIMIT$",
+  "settings_quota_meter_label": {
+    "message": "云端线索帮助额度"
+  },
+  "settings_quota_meter_month": {
+    "message": "本月已用 $USED$ / $LIMIT$，剩余 $REMAINING$",
+    "placeholders": {
+      "USED": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      },
+      "REMAINING": {
+        "content": "$3"
+      }
+    }
+  },
+  "settings_quota_meter_today": {
+    "message": "今日已用 $USED$ / $LIMIT$",
     "placeholders": {
       "USED": {
         "content": "$1"
@@ -1584,6 +1601,29 @@
         "content": "$2"
       }
     }
+  },
+  "settings_quota_meter_trial": {
+    "message": "试用额度已用 $USED$ / $LIMIT$，剩余 $REMAINING$",
+    "placeholders": {
+      "USED": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      },
+      "REMAINING": {
+        "content": "$3"
+      }
+    }
+  },
+  "settings_quota_exhausted_month": {
+    "message": "本月额度已用完"
+  },
+  "settings_quota_exhausted_today": {
+    "message": "今日额度已用完，明日恢复"
+  },
+  "settings_quota_exhausted_trial": {
+    "message": "试用额度已用完"
   },
   "settings_account_fact_sync_on": {
     "message": "云同步已开启"
@@ -1599,17 +1639,6 @@
   },
   "settings_trial_account_hint": {
     "message": "你正在试用。绑定邮箱后，可用 Free 每月额度继续找东西。"
-  },
-  "settings_trial_quota_llm": {
-    "message": "线索帮助剩余：$REMAINING$/$LIMIT$",
-    "placeholders": {
-      "REMAINING": {
-        "content": "$1"
-      },
-      "LIMIT": {
-        "content": "$2"
-      }
-    }
   },
   "settings_trial_quota_embed": {
     "message": "摘录向量剩余：$REMAINING$/$LIMIT$",
