@@ -53,7 +53,7 @@ const props = withDefaults(
     /** 已加载全部 → 显示到底文案。 */
     showEndNote?: boolean
     /**
-     * 是否渲染标题行类型图标（bookmark / format_quote）。
+     * 是否渲染 leading favicon 类型角标（bookmark / highlighter）。
      * 仅「全部」混排为 true；摘录/书签单类型视图为 false。
      */
     showTypeMark?: boolean
@@ -327,6 +327,16 @@ function openExtractDetail(event: Event, href: string): void {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
+/** 卡片可访问名：混排时前置类型标签（aria-label 会覆盖子节点，不能靠 visually-hidden）。 */
+function activateAriaLabelFor(row: ExcerptVaultListRow): string {
+  const body = row.excerpt || row.title || row.subtitle
+  if (!props.showTypeMark) {
+    return body
+  }
+  const typeLabel = row.kind === 'bookmark' ? t('type_label_bookmark') : t('type_label_excerpt')
+  return `${typeLabel}. ${body}`
+}
+
 function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   return [
     row.id,
@@ -374,7 +384,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
         >
           <AppVaultItemCard
             :href="row.href"
-            :activate-aria-label="row.excerpt || row.title || row.subtitle"
+            :activate-aria-label="activateAriaLabelFor(row)"
             :detail-export-active="detailExportMode && !row.chromeOnly"
             :detail-export-selected="isDetailExportSelected(row.id)"
             :hover-focus-active="hoverActiveCardId === row.id"
@@ -384,7 +394,14 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
             <template v-if="row.sourceUrl" #leading>
               <AppVaultItemFavicon
                 :page-url="row.sourceUrl"
-                :fallback-icon="row.kind === 'bookmark' ? 'bookmark' : 'format_quote'"
+                :fallback-icon="row.kind === 'bookmark' ? 'bookmark' : 'highlighter'"
+                v-bind="
+                  showTypeMark
+                    ? {
+                        typeBadgeIcon: row.kind === 'bookmark' ? 'bookmark' : 'highlighter'
+                      }
+                    : {}
+                "
               />
             </template>
             <template #title>
@@ -394,12 +411,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
                 </p>
                 <p v-else-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
                 <p v-else-if="row.title" class="lib-item-title">{{ row.title }}</p>
-                <span v-if="showTypeMark" class="lib-item-flag" aria-hidden="true">
-                  <AppIcon
-                    :name="row.kind === 'bookmark' ? 'bookmark' : 'format_quote'"
-                    size="14px"
-                  />
-                </span>
                 <span v-if="row.note" class="lib-item-flag" aria-hidden="true">
                   <AppIcon name="note" size="14px" />
                 </span>
