@@ -6,10 +6,19 @@ import { t } from '@/infrastructure/i18n/t'
 
 defineOptions({ name: 'AppAccountIdentityChip' })
 
-const props = defineProps<{
-  /** 账号身份态；unknown 仅占位不显文案 */
-  state: AccountIdentityState
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** 账号身份态；unknown 仅占位不显文案 */
+    state: AccountIdentityState
+    /**
+     * 外观：pill = 全圆角签（Settings 账号区）；tab = 左圆右方贴边页签（页头）。
+     */
+    variant?: 'pill' | 'tab'
+  }>(),
+  {
+    variant: 'pill'
+  }
+)
 
 /** 已知态文案；unknown 为空。 */
 const label = computed(() => {
@@ -26,12 +35,16 @@ const label = computed(() => {
 })
 
 const isUnknown = computed(() => props.state === 'unknown')
+const isTab = computed(() => props.variant === 'tab')
 </script>
 
 <template>
   <span
     class="app-account-identity-chip"
-    :class="{ 'app-account-identity-chip--unknown': isUnknown }"
+    :class="{
+      'app-account-identity-chip--unknown': isUnknown,
+      'app-account-identity-chip--tab': isTab
+    }"
     :aria-hidden="isUnknown ? true : undefined"
   >
     {{ label }}
@@ -56,6 +69,11 @@ const isUnknown = computed(() => props.state === 'unknown')
   white-space: nowrap;
   color: var(--on-surface-muted);
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+}
+
+/* 页头贴边页签：内侧（左）圆角，靠边（右）方角 */
+.app-account-identity-chip--tab {
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 
 /* 未知：只占槽位，无底色无文案 */

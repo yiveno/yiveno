@@ -327,6 +327,13 @@ onUnmounted(() => {
           sessionTitle
         }}</span>
       </component>
+      <!-- 会话标题行右端贴边页签（与下方 brand/nav-only 分支互斥） -->
+      <AppAccountIdentityChip
+        v-if="showNav"
+        class="app-page-header__identity-chip"
+        :state="identityState"
+        variant="tab"
+      />
     </div>
     <!-- Side Panel 空闲：无品牌无会话标题时仍保留唯一 h1（视觉隐藏，布局不变） -->
     <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
@@ -349,7 +356,6 @@ onUnmounted(() => {
       >
         <AppIcon name="download" size="22px" />
       </AppIconButton>
-      <AppAccountIdentityChip :state="identityState" />
       <AppIconButton
         :title="accountTitle"
         :aria-label="accountTitle"
@@ -405,6 +411,13 @@ onUnmounted(() => {
         <AppIcon name="package" size="22px" />
       </AppIconButton>
     </nav>
+    <!-- brand / nav-only：页头行右端贴边页签（与 session 分支互斥） -->
+    <AppAccountIdentityChip
+      v-if="showNav && !showSessionTitle"
+      class="app-page-header__identity-chip"
+      :state="identityState"
+      variant="tab"
+    />
   </div>
 </template>
 
@@ -449,6 +462,16 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
+}
+
+/* 身份签：槽位恒定；session 内靠 margin-left:auto 贴容器右端；右侧不加 margin */
+.app-page-header__identity-chip {
+  flex-shrink: 0;
+  margin-right: 0;
+}
+
+.app-page-header__session > .app-page-header__identity-chip {
+  margin-left: auto;
 }
 
 .app-page-header__session-heading {

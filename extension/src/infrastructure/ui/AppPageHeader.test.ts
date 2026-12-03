@@ -268,6 +268,46 @@ describe('AppPageHeader identity chip', () => {
     expect(chip!.getAttribute('aria-hidden')).toBe('true')
     expect(hasProAvatarRing(m.root)).toBe(false)
   })
+
+  it('brand 模式：chip 不在 nav 内，且带 tab 修饰类', async () => {
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot()
+    })
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await flushAuth()
+    const nav = m.root.querySelector('.app-page-header__nav')
+    expect(nav).toBeTruthy()
+    expect(nav!.querySelector('.app-account-identity-chip')).toBeNull()
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.classList.contains('app-account-identity-chip--tab')).toBe(true)
+    expect(m.root.querySelector('.app-page-header__session .app-account-identity-chip')).toBeNull()
+  })
+
+  it('session 模式：chip 位于 session 容器内且带 tab 修饰类，不在 nav 内', async () => {
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot()
+    })
+    const m = mountHeader({
+      showBrand: false,
+      showNav: true,
+      sessionTitle: 'Find something'
+    })
+    mounts.push(m)
+    await flushAuth({ expectSubscription: true })
+    const nav = m.root.querySelector('.app-page-header__nav')
+    expect(nav).toBeTruthy()
+    expect(nav!.querySelector('.app-account-identity-chip')).toBeNull()
+    const sessionChip = m.root.querySelector('.app-page-header__session .app-account-identity-chip')
+    expect(sessionChip).toBeTruthy()
+    expect(sessionChip!.classList.contains('app-account-identity-chip--tab')).toBe(true)
+    expect(sessionChip!.textContent?.trim()).toBe('account_identity_trial')
+  })
 })
 
 /** 避免测试源码字面量命中已删除的 Pro 环 class（验收 grep 零命中）。 */
