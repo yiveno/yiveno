@@ -12,6 +12,7 @@ import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
+import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import {
   resolveAutoExtractEntryForUrl,
@@ -57,12 +58,15 @@ const props = withDefaults(
      * 仅「全部」混排为 true；摘录/书签单类型视图为 false。
      */
     showTypeMark?: boolean
+    /** 搜索高亮词项；空则不高亮（与入选同一口径）。 */
+    highlightTerms?: readonly string[]
   }>(),
   {
     hasMore: false,
     loadingMore: false,
     showEndNote: false,
-    showTypeMark: false
+    showTypeMark: false,
+    highlightTerms: () => []
   }
 )
 
@@ -337,6 +341,9 @@ function activateAriaLabelFor(row: ExcerptVaultListRow): string {
   return `${typeLabel}. ${body}`
 }
 
+/** 高亮词项序列化进 v-memo（词项变化时行须重绘）。 */
+const highlightTermsMemoKey = computed(() => (props.highlightTerms ?? []).join('\0'))
+
 function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   return [
     row.id,
@@ -351,7 +358,8 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     isDetailExportSelected(row.id),
     props.deletingId === row.id,
     excerptExtractHref(row),
-    hoverActiveCardId.value === row.id
+    hoverActiveCardId.value === row.id,
+    highlightTermsMemoKey.value
   ]
 }
 
@@ -405,10 +413,14 @@ function showSourceFooter(row: ExcerptVaultListRow): boolean {
             <template #title>
               <span class="lib-item-title-with-flag">
                 <p v-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
-                  {{ row.title }}
+                  <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                 </p>
-                <p v-else-if="row.excerpt" class="lib-item-body">{{ row.excerpt }}</p>
-                <p v-else-if="row.title" class="lib-item-title">{{ row.title }}</p>
+                <p v-else-if="row.excerpt" class="lib-item-body">
+                  <VaultHighlightText :text="row.excerpt" :terms="highlightTerms" />
+                </p>
+                <p v-else-if="row.title" class="lib-item-title">
+                  <VaultHighlightText :text="row.title" :terms="highlightTerms" />
+                </p>
                 <button
                   v-if="excerptExtractHref(row)"
                   type="button"
@@ -429,7 +441,9 @@ function showSourceFooter(row: ExcerptVaultListRow): boolean {
                     fallback-icon="globe"
                     :size="14"
                   />
-                  <p v-if="row.domain" class="lib-item-subtitle">{{ row.domain }}</p>
+                  <p v-if="row.domain" class="lib-item-subtitle">
+                    <VaultHighlightText :text="row.domain" :terms="highlightTerms" />
+                  </p>
                 </span>
                 <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
                   t('vault_hover_label_note')
@@ -485,6 +499,7 @@ function showSourceFooter(row: ExcerptVaultListRow): boolean {
       :visible="hoverVisible"
       :fields="hoverFields"
       :placement="hoverPlacement"
+      :highlight-terms="highlightTerms"
     />
   </div>
 </template>

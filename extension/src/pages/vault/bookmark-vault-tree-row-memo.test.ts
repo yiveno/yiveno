@@ -71,11 +71,18 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     expect(a).not.toEqual(b)
   })
 
+  it('highlightTermsKey 变化 → 依赖数组变化', () => {
+    const row = baseBookmarkRow()
+    const a = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, highlightTermsKey: '' })
+    const b = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, highlightTermsKey: 'retention' })
+    expect(a).not.toEqual(b)
+  })
+
   it('输入完全相同 → 数组逐项相等', () => {
     const row = baseBookmarkRow()
     const a = buildBookmarkVaultRowMemoDeps(row, baseCtx)
     const b = buildBookmarkVaultRowMemoDeps(row, baseCtx)
-    expect(a).toHaveLength(15)
+    expect(a).toHaveLength(16)
     expect(a).toEqual(b)
   })
 })

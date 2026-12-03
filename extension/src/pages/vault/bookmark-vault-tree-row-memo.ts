@@ -10,11 +10,13 @@ export type BookmarkVaultRowMemoContext = {
   extractedHref?: string | null
   /** 悬浮详情锚定本行。 */
   hoverFocusActive?: boolean
+  /** 搜索高亮词项序列化键；空查询为 ''。 */
+  highlightTermsKey?: string
 }
 
 /**
- * 书签树行 v-memo 依赖（15 项）。
- * 缺项会导致展开/附注/标题/注意力聚焦等变更时行跳过更新。
+ * 书签树行 v-memo 依赖（16 项）。
+ * 缺项会导致展开/附注/标题/注意力聚焦/高亮词项等变更时行跳过更新。
  */
 export function buildBookmarkVaultRowMemoDeps(
   row: BookmarkVaultVisibleRow,
@@ -35,6 +37,7 @@ export function buildBookmarkVaultRowMemoDeps(
     ctx.exportSelected,
     ctx.showUnsyncedFlags,
     ctx.extractedHref ?? null,
-    ctx.hoverFocusActive === true
+    ctx.hoverFocusActive === true,
+    ctx.highlightTermsKey ?? ''
   ]
 }

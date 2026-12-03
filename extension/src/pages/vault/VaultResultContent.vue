@@ -27,27 +27,37 @@ import {
 
 defineOptions({ name: 'VaultResultContent' })
 
-const props = defineProps<{
-  result: VaultResultView
-  /** 书签索引（保活输入；与容器 bookmarkIndex 一致）。 */
-  treeKeepaliveIndex: BookmarkVaultIndex | null
-  /** 本会话是否进过书签树浏览（保活门闩）。 */
-  treeBrowseSessionEntered: boolean
-  detailExportMode: boolean
-  selectedDetailExportIds: Set<string>
-  detailExportSelectionRevision: number
-  deletingId: string | null
-  autoExtractIndex: ReadonlyMap<string, AutoExtractIndexEntry>
-  bookmarkNodeById: ReadonlyMap<string, BookmarkVaultIndexNode> | null
-  bookmarkSyncReady: boolean
-  retryingBookmarkImport: boolean
-  loadingMoreExcerpts: boolean
-  /**
-   * 平铺列表是否显示左栏类型图标；仅「全部」混排为 true。
-   * 摘录/书签单类型视图不传或传 false。
-   */
-  showTypeMark?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    result: VaultResultView
+    /** 书签索引（保活输入；与容器 bookmarkIndex 一致）。 */
+    treeKeepaliveIndex: BookmarkVaultIndex | null
+    /** 本会话是否进过书签树浏览（保活门闩）。 */
+    treeBrowseSessionEntered: boolean
+    detailExportMode: boolean
+    selectedDetailExportIds: Set<string>
+    detailExportSelectionRevision: number
+    deletingId: string | null
+    autoExtractIndex: ReadonlyMap<string, AutoExtractIndexEntry>
+    bookmarkNodeById: ReadonlyMap<string, BookmarkVaultIndexNode> | null
+    bookmarkSyncReady: boolean
+    retryingBookmarkImport: boolean
+    loadingMoreExcerpts: boolean
+    /**
+     * 平铺列表是否显示左栏类型图标；仅「全部」混排为 true。
+     * 摘录/书签单类型视图不传或传 false。
+     */
+    showTypeMark?: boolean
+    /**
+     * 搜索高亮词项（与 keyword-conformance 入选同一口径）。
+     * 空数组 / 未传 → 卡片与悬浮卡不高亮。
+     */
+    highlightTerms?: readonly string[]
+  }>(),
+  {
+    highlightTerms: () => []
+  }
+)
 
 const emit = defineEmits<{
   retry: []
@@ -238,6 +248,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :loading-more="loadingMoreExcerpts"
           :show-end-note="result.showEndNote"
           :show-type-mark="showTypeMark === true"
+          :highlight-terms="highlightTerms"
           @activate="(event, row) => emit('activate', event, row)"
           @edit-note="payload => emit('editNote', payload)"
           @delete-excerpt="id => emit('deleteExcerpt', id)"
@@ -295,6 +306,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         :selected-detail-export-ids="selectedDetailExportIds"
         :detail-export-selection-revision="detailExportSelectionRevision"
         :auto-extract-index="autoExtractIndex"
+        :highlight-terms="highlightTerms"
         @edit-note="payload => emit('editNote', payload)"
         @open-bookmark="payload => emit('openBookmark', payload)"
         @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"

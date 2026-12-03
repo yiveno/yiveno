@@ -458,9 +458,11 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **关键字检索气质（Normative · 2026-12-03）：** Vault 工具栏查找与 Omnibox 同属「知道明确关键字」路线——**键入什么、全字符命中什么**，结果应确定可复现；交互上表现为即时过滤/建议，**不是** Side Panel 自然语言 Recall 的听懂等待态。排序差异（Vault 不用行为信号；Omnibox 可叠打开/沉淀/近因）不改变「命中集合一致」的预期。产品契约见产品文档 §0.4 / §1。
 
+**搜索结果高亮（Normative · 2026-12-03 · 仅全字符匹配线路）：** Vault 查找命中后，列表卡标题/域名与悬浮卡正文、备注、页面标题、链接文本对**入选同一词项集**（`tokenizeKeywordQuery`）做子串高亮。`mark`：accent 系低透明底纹、文字色/字重/行高不变、无额外 padding/margin；重叠词项合并区间；无查询或词项为空不高亮。**禁止**改变 `aria-label` 等可访问名内容；**禁止** `v-html`。Omnibox 建议由 Chrome 渲染，本口径不适用。实现：`splitTextByHighlightTerms` · `VaultHighlightText.vue`。
+
 **工具栏布局稳定（Normative · 2026-12-03 · §5.5）：** ready 时总数行（含「共 0 项」）与导出钮恒占位；搜索无结果不卸载导出（改 disabled）。查找入口单容器形变不得连坐卸载邻钮。
 
-**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue` · `VaultResultContent.vue`（刷新遮罩）· `Vault.vue`（工具栏查找 / 导出 / 总数）。
+**实现：** `AppVaultItemCard.vue` · `vault-item-card-content.css` · `bookmark-vault-index.ts` · `VaultItemHoverDetailCard.vue` · `VaultHighlightText.vue` · `AppSkeleton.vue` · `ExcerptVaultList.vue` · `VaultResultContent.vue`（刷新遮罩）· `Vault.vue`（工具栏查找 / 导出 / 总数）。
 
 #### 6.2.6 Recall 邻域结果卡壳（类型区分）
 
@@ -649,6 +651,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                      |
 | ------ | ---------- | ----------------------------------------------------------------------------------------- |
+| v1.23  | 2026-12-03 | §6.2.5 搜索结果高亮：全字符匹配词项 + `mark` 底纹；与入选词项一致                         |
 | v1.22  | 2026-12-03 | §6.2.11 内容刷新模糊遮罩 + `loader_circle`；进度条仅确定进度长任务                        |
 | v1.21  | 2026-12-03 | §6.2.10 `AppEmptyState`；Vault 空库/搜索无结果接线；`inbox`/`search_x` 图标               |
 | v1.20  | 2026-12-03 | §5.5 布局稳定硬原则；§6.2.5 Vault 工具栏总数/导出 ready 恒占位                            |

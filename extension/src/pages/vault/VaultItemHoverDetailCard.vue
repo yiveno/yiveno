@@ -7,6 +7,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 
 import { getRegionPreview } from '@/infrastructure/messaging/background-client'
 import { t } from '@/infrastructure/i18n/t'
+import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
 import type {
   VaultHoverDetailFields,
   VaultHoverDetailPlacement
@@ -18,6 +19,8 @@ const props = defineProps<{
   visible: boolean
   fields: VaultHoverDetailFields | null
   placement: VaultHoverDetailPlacement | null
+  /** 搜索高亮词项；空则正文/备注/来源等文本不高亮 */
+  highlightTerms?: readonly string[] | null
 }>()
 
 type Phase = 'hidden' | 'entering' | 'visible' | 'leaving'
@@ -206,6 +209,9 @@ onUnmounted(() => {
 const showRegionShot = computed(
   () => Boolean(regionPreviewDataUrl.value) && !regionPreviewLoading.value
 )
+
+/** 片段渲染用词项；未传 / undefined → null（不高亮）。 */
+const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
 </script>
 
 <template>
@@ -228,14 +234,16 @@ const showRegionShot = computed(
           class="vault-hover-detail__group"
         >
           <p v-if="renderFields.contentText" class="vault-hover-detail__content">
-            {{ renderFields.contentText }}
+            <VaultHighlightText :text="renderFields.contentText" :terms="resolvedHighlightTerms" />
           </p>
           <p v-if="renderFields.contentTruncated" class="vault-hover-detail__truncate-hint">
             {{ t('vault_hover_excerpt_truncated_hint') }}
           </p>
           <p v-if="renderFields.note" class="vault-hover-detail__row">
             <span class="vault-hover-detail__label">{{ t('vault_hover_label_note') }}</span>
-            <span class="vault-hover-detail__value">{{ renderFields.note }}</span>
+            <span class="vault-hover-detail__value">
+              <VaultHighlightText :text="renderFields.note" :terms="resolvedHighlightTerms" />
+            </span>
           </p>
           <div v-if="showRegionShot" class="vault-hover-detail__shot">
             <img :src="regionPreviewDataUrl!" alt="" />
@@ -255,21 +263,26 @@ const showRegionShot = computed(
           <p class="vault-hover-detail__group-label">{{ t('vault_hover_label_source') }}</p>
           <p v-if="renderFields.sourceTitle" class="vault-hover-detail__row">
             <span class="vault-hover-detail__label">{{ t('vault_hover_label_source_title') }}</span>
-            <span class="vault-hover-detail__value">{{ renderFields.sourceTitle }}</span>
+            <span class="vault-hover-detail__value">
+              <VaultHighlightText
+                :text="renderFields.sourceTitle"
+                :terms="resolvedHighlightTerms"
+              />
+            </span>
           </p>
           <p v-if="renderFields.domain" class="vault-hover-detail__row">
-            <span class="vault-hover-detail__value vault-hover-detail__value--muted">{{
-              renderFields.domain
-            }}</span>
+            <span class="vault-hover-detail__value vault-hover-detail__value--muted">
+              <VaultHighlightText :text="renderFields.domain" :terms="resolvedHighlightTerms" />
+            </span>
           </p>
           <p
             v-if="renderFields.url"
             class="vault-hover-detail__row vault-hover-detail__url"
             :title="renderFields.url"
           >
-            <span class="vault-hover-detail__value vault-hover-detail__value--url">{{
-              renderFields.url
-            }}</span>
+            <span class="vault-hover-detail__value vault-hover-detail__value--url">
+              <VaultHighlightText :text="renderFields.url" :terms="resolvedHighlightTerms" />
+            </span>
           </p>
           <p v-if="renderFields.folderPath" class="vault-hover-detail__row">
             <span class="vault-hover-detail__label">{{ t('vault_hover_label_folder') }}</span>

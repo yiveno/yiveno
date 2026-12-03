@@ -180,7 +180,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Detail export selection:** Tap row/card to toggle (no checkbox column); see design standard §6.2.4.
 - **Recall quick feedback:** Follow-up chips + None of these share one strip (chips first; dismiss last, not a pill); chips only when neighborhood ≥2 with cut power (product §7.0 · 1a); see §6.2.7.
 - **Vault item card:** `AppVaultItemCard` + `AppVaultItemFavicon`; identify-only (single-line title/excerpt; footer = 14px favicon + domain, optional muted「Note」mark; All mixed view: 24px `#leading` type icon bookmark/highlighter — not on favicon corner; no title-row type/note icons); note/time/page title on hover detail; hover-detail attention (active border/fill, others ~0.82 opacity); row actions reserved in-flow (no overlay), slide+fade on hover; see §6.2.5.
-- **Vault / Omnibox keyword find:** exact character-match (deterministic; not Side Panel natural-language Recall); see design standard §6.2.5.
+- **Vault / Omnibox keyword find:** exact character-match (deterministic; not Side Panel natural-language Recall); Vault result highlight uses the same token set as match selection (`mark` wash, no layout shift); Omnibox suggestions are Chrome-rendered; see design standard §6.2.5.
 - **Layout stability:** show/hide must not shift neighbors; prefer disabled / reserved slot / in-place morph over unmount; see §5.5 (Vault toolbar total + export when ready).
 - Old multi-presets: removed.
 

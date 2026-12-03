@@ -56,10 +56,13 @@ const props = withDefaults(
     detailExportSelectionRevision?: number
     /** 本 owner auto_extract URL 索引（徽标）。 */
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
+    /** 搜索高亮词项；空则不高亮。 */
+    highlightTerms?: readonly string[]
   }>(),
   {
     query: '',
-    surfaceActive: true
+    surfaceActive: true,
+    highlightTerms: () => []
   }
 )
 
@@ -265,6 +268,8 @@ function buildHoverFieldsForBookmarkRow(
   })
 }
 
+const highlightTermsMemoKey = computed(() => (props.highlightTerms ?? []).join('\0'))
+
 function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[] {
   const exportSelected =
     row.kind === 'bookmark' && row.memoryItemId
@@ -276,7 +281,8 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     exportSelected,
     showUnsyncedFlags: props.showUnsyncedFlags === true,
     extractedHref: bookmarkExtractHref(row),
-    hoverFocusActive: hoverActiveCardId.value === row.chromeId
+    hoverFocusActive: hoverActiveCardId.value === row.chromeId,
+    highlightTermsKey: highlightTermsMemoKey.value
   })
 }
 </script>
@@ -310,6 +316,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           :extracted-detail-href="bookmarkExtractHref(row)"
           :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
           :hover-focus-active="hoverActiveCardId === row.chromeId"
+          :highlight-terms="highlightTerms"
           @toggle-folder="toggleFolder"
           @edit-note="$emit('editNote', $event)"
           @open-bookmark="$emit('openBookmark', $event)"
@@ -325,6 +332,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
       :visible="hoverVisible"
       :fields="hoverFields"
       :placement="hoverPlacement"
+      :highlight-terms="highlightTerms"
     />
   </div>
 </template>

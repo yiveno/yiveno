@@ -52,6 +52,8 @@ export function normalizeKeywordHost(raw: string): string {
  * - ASCII 单字母 / 单数字丢弃
  * - 非 ASCII 单字保留
  * - 无空格连续段在切分前已是整体；切分后空串丢弃
+ *
+ * 亦为 Vault 搜索结果高亮的可用词项源（与入选判定同一词项集）。
  */
 export function tokenizeKeywordQuery(raw: string): string[] {
   const normalized = normalizeKeywordText(raw)

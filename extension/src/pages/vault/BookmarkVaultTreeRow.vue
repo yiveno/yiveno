@@ -9,26 +9,34 @@ import { formatSavedTitleForUserDisplay } from '@/core/recall/clue-plain-url'
 import { t } from '@/infrastructure/i18n/t'
 import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
+import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { resolveBookmarkActivateAction } from '@/pages/vault/bookmark-vault-activate'
 import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
 
 defineOptions({ name: 'BookmarkVaultTreeRow' })
 
-const props = defineProps<{
-  row: BookmarkVaultVisibleRow
-  showUnsyncedFlags?: boolean
-  detailExportSelected?: boolean
-  detailExportSelectionDisabled?: boolean
-  /** 为 true 时点书签行切换 detail export 选中 */
-  showDetailExportSelection?: boolean
-  /** 已提炼摘要详情页 href；有则显示徽标 */
-  extractedDetailHref?: string | null | undefined
-  /** 悬浮详情字段（仅书签行；文件夹行不传） */
-  hoverDetailFields?: VaultHoverDetailFields | null
-  /** 悬浮详情锚定本行：注意力聚焦强调 */
-  hoverFocusActive?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    row: BookmarkVaultVisibleRow
+    showUnsyncedFlags?: boolean
+    detailExportSelected?: boolean
+    detailExportSelectionDisabled?: boolean
+    /** 为 true 时点书签行切换 detail export 选中 */
+    showDetailExportSelection?: boolean
+    /** 已提炼摘要详情页 href；有则显示徽标 */
+    extractedDetailHref?: string | null | undefined
+    /** 悬浮详情字段（仅书签行；文件夹行不传） */
+    hoverDetailFields?: VaultHoverDetailFields | null
+    /** 悬浮详情锚定本行：注意力聚焦强调 */
+    hoverFocusActive?: boolean
+    /** 搜索高亮词项；空则不高亮 */
+    highlightTerms?: readonly string[]
+  }>(),
+  {
+    highlightTerms: () => []
+  }
+)
 
 const emit = defineEmits<{
   toggleFolder: [chromeId: string, depth: number]
@@ -242,7 +250,9 @@ function emitHoverFocusOut(event: FocusEvent): void {
       </template>
       <template #title>
         <span class="lib-item-title-with-flag">
-          <span class="lib-item-title lib-item-title--single-line">{{ bookmarkTitleDisplay }}</span>
+          <span class="lib-item-title lib-item-title--single-line">
+            <VaultHighlightText :text="bookmarkTitleDisplay" :terms="highlightTerms" />
+          </span>
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
             t('vault_bookmark_unsynced')
           }}</span>
@@ -262,7 +272,9 @@ function emitHoverFocusOut(event: FocusEvent): void {
         </span>
       </template>
       <template v-if="bookmarkDomain" #footer>
-        <p class="lib-item-subtitle">{{ bookmarkDomain }}</p>
+        <p class="lib-item-subtitle">
+          <VaultHighlightText :text="bookmarkDomain" :terms="highlightTerms" />
+        </p>
       </template>
       <template v-if="row.memoryItemId" #actions>
         <AppIconButton

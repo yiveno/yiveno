@@ -47,6 +47,7 @@ import {
   vaultFilterToListType,
   type VaultTypeFilter
 } from '@/core/memory/vault-tabs'
+import { tokenizeKeywordQuery } from '@/core/search/keyword-conformance'
 import {
   isVaultToolbarSearchExpanded,
   resolveVaultToolbarSearchExpandedOnBlur
@@ -256,6 +257,9 @@ async function refreshAutoExtractIndex(): Promise<void> {
 }
 
 const hasActiveVaultQuery = computed(() => debouncedQuery.value.trim().length > 0)
+
+/** 搜索高亮词项：与 keyword-conformance 入选同一分词口径；无查询/空词项 → 空数组。 */
+const vaultHighlightTerms = computed(() => tokenizeKeywordQuery(debouncedQuery.value))
 
 /** 书签树仅在「书签筛选 + 无 query」浏览态使用；搜索态一律平铺命中集。 */
 const showingBookmarkTreeBrowse = computed(
@@ -1507,6 +1511,7 @@ onUnmounted(() => {
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
             :show-type-mark="activeFilter === 'all'"
+            :highlight-terms="vaultHighlightTerms"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"
             @load-more="loadMoreExcerpts"
