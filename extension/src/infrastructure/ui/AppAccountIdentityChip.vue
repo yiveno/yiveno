@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { AccountIdentityState } from '@/core/identity/account-identity-state'
+import { t } from '@/infrastructure/i18n/t'
+
+defineOptions({ name: 'AppAccountIdentityChip' })
+
+const props = defineProps<{
+  /** 账号身份态；unknown 仅占位不显文案 */
+  state: AccountIdentityState
+}>()
+
+/** 已知态文案；unknown 为空。 */
+const label = computed(() => {
+  switch (props.state) {
+    case 'trial':
+      return t('account_identity_trial')
+    case 'free':
+      return t('settings_subscription_tier_free')
+    case 'pro':
+      return t('settings_subscription_tier_pro')
+    default:
+      return ''
+  }
+})
+
+const isUnknown = computed(() => props.state === 'unknown')
+</script>
+
+<template>
+  <span
+    class="app-account-identity-chip"
+    :class="{ 'app-account-identity-chip--unknown': isUnknown }"
+    :aria-hidden="isUnknown ? true : undefined"
+  >
+    {{ label }}
+  </span>
+</template>
+
+<style scoped>
+.app-account-identity-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 3.5rem;
+  height: 22px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-full);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+  background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+}
+
+/* 未知：只占槽位，无底色无文案 */
+.app-account-identity-chip--unknown {
+  color: transparent;
+  background: transparent;
+}
+</style>

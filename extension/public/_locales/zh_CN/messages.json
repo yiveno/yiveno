@@ -1571,6 +1571,29 @@
   "settings_account_sign_in_hint": {
     "message": "未登录。登录后可管理同步与云端记忆。"
   },
+  "account_identity_trial": {
+    "message": "试用"
+  },
+  "settings_account_fact_quota": {
+    "message": "本月云端线索帮助 $USED$ / $LIMIT$",
+    "placeholders": {
+      "USED": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      }
+    }
+  },
+  "settings_account_fact_sync_on": {
+    "message": "云同步已开启"
+  },
+  "settings_account_fact_sync_off": {
+    "message": "云同步未开启"
+  },
+  "settings_account_fact_local_only": {
+    "message": "保存的内容只在这台设备上"
+  },
   "settings_trial_account_title": {
     "message": "试用账号"
   },

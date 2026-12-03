@@ -4,6 +4,7 @@ import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
+import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
@@ -91,6 +92,9 @@ const {
   hostedQuotaError,
   hostedQuotaLoading,
   hostedQuotaText,
+  hostedQuotaUsed,
+  hostedQuotaLimit,
+  identityState,
   mcpReadOnlyEnabled,
   recallOutcomePairSoftAdjustEnabled,
   dualThreadLocalLearningEnabled,
@@ -547,6 +551,7 @@ const {
         <h2 id="settings-sync-heading" class="settings-section-title">
           {{ t('settings_tab_account_sync') }}
         </h2>
+        <AppAccountIdentityChip :state="identityState" />
       </div>
 
       <div class="settings-card-stack">
@@ -574,6 +579,9 @@ const {
             }}</span>
             <span class="settings-toggle-hint">{{ t('settings_trial_account_hint') }}</span>
           </div>
+          <p class="settings-section-copy" role="status">
+            {{ t('settings_account_fact_local_only') }}
+          </p>
           <p
             v-if="trialLlmRemaining !== null && trialLlmLimit !== null"
             class="settings-section-copy"
@@ -662,6 +670,27 @@ const {
                   · {{ accountEmail }}
                 </template>
               </p>
+              <template v-if="!isAnonymous">
+                <p
+                  v-if="hostedQuotaUsed !== null && hostedQuotaLimit !== null"
+                  class="settings-status-strip__line"
+                  role="status"
+                >
+                  {{
+                    t('settings_account_fact_quota', [
+                      String(hostedQuotaUsed),
+                      String(hostedQuotaLimit)
+                    ])
+                  }}
+                </p>
+                <p class="settings-status-strip__line" role="status">
+                  {{
+                    syncEnabled
+                      ? t('settings_account_fact_sync_on')
+                      : t('settings_account_fact_sync_off')
+                  }}
+                </p>
+              </template>
               <p
                 v-if="websiteAccountMismatch"
                 class="settings-status-strip__line settings-status-strip__line--mismatch"

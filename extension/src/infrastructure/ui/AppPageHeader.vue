@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
-import { SUBSCRIPTION_SNAPSHOT_STORAGE_KEY } from '@/core/identity/subscription-snapshot'
+import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
+import {
+  isSubscriptionSnapshotFresh,
+  SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
+  type SubscriptionSnapshot
+} from '@/core/identity/subscription-snapshot'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pages'
@@ -13,6 +18,7 @@ import {
   fetchSubscriptionStatus,
   refreshAuthProfile
 } from '@/infrastructure/messaging/background-client'
+import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 
@@ -80,13 +86,16 @@ const emit = defineEmits<{
 }>()
 
 const signedIn = ref(false)
+/** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
+const authKnown = ref(false)
+const isAnonymous = ref(false)
 const avatarUrl = ref('')
 const accountLabel = ref('')
 const accountBusy = ref(false)
 /** 头像图加载失败时回退图标，避免裂图。 */
 const avatarBroken = ref(false)
-/** 有效 Pro：头像 1px Sage 环（档位区分，非会员虚荣装饰）。 */
-const isPro = ref(false)
+/** 本机订阅快照（可为空；不新鲜时最多强制再拉一次）。 */
+const subscriptionSnapshot = ref<SubscriptionSnapshot | null>(null)
 
 const showVault = computed(() => props.current !== 'vault')
 const showSettings = computed(() => props.current !== 'settings')
@@ -106,8 +115,14 @@ const showAvatarImage = computed(
   () => signedIn.value && Boolean(avatarUrl.value) && !avatarBroken.value
 )
 
-/** 已登录且 Pro 时显示档位环（含无图回退图标）。 */
-const showProRing = computed(() => signedIn.value && isPro.value)
+/** 账号中性身份签；auth 未就绪时传 null，避免猜态。 */
+const identityState = computed(() =>
+  resolveAccountIdentityState({
+    signedIn: authKnown.value ? signedIn.value : null,
+    isAnonymous: authKnown.value ? isAnonymous.value : null,
+    snapshot: subscriptionSnapshot.value
+  })
+)
 
 /** 扩展包内 logo mark（构建后位于 dist/images/）。 */
 const brandLogoUrl = chrome.runtime.getURL('images/logo-mark.svg')
@@ -120,7 +135,11 @@ const accountTitle = computed(() => {
   if (accountLabel.value) {
     parts.push(accountLabel.value)
   }
-  if (isPro.value) {
+  if (identityState.value === 'trial') {
+    parts.push(t('account_identity_trial'))
+  } else if (identityState.value === 'free') {
+    parts.push(t('settings_subscription_tier_free'))
+  } else if (identityState.value === 'pro') {
     parts.push(t('settings_subscription_tier_pro'))
   }
   return parts.join(' · ')
@@ -129,9 +148,23 @@ const accountTitle = computed(() => {
 async function refreshProChip(): Promise<void> {
   try {
     const response = await fetchSubscriptionStatus()
-    isPro.value = response.ok && response.snapshot.isPro
+    if (!response.ok) {
+      return
+    }
+    let snapshot = response.snapshot
+    if (!isSubscriptionSnapshotFresh(snapshot)) {
+      try {
+        const refreshed = await fetchSubscriptionStatus({ refresh: true })
+        if (refreshed.ok) {
+          snapshot = refreshed.snapshot
+        }
+      } catch {
+        // 强制刷新失败：保留本次已读到的既有快照，不猜
+      }
+    }
+    subscriptionSnapshot.value = snapshot
   } catch {
-    isPro.value = false
+    // 读失败保留既有快照，不猜测
   }
 }
 
@@ -142,13 +175,14 @@ async function refreshAuthChip() {
     if (!response.ok) {
       return
     }
+    authKnown.value = true
     signedIn.value = response.signedIn
+    isAnonymous.value = response.isAnonymous === true
     avatarUrl.value = response.avatarUrl?.trim() ?? ''
     accountLabel.value = response.displayName?.trim() || response.email?.trim() || ''
     avatarBroken.value = false
 
     if (!response.signedIn) {
-      isPro.value = false
       return
     }
 
@@ -165,11 +199,7 @@ async function refreshAuthChip() {
 
     void refreshProChip()
   } catch {
-    signedIn.value = false
-    avatarUrl.value = ''
-    accountLabel.value = ''
-    avatarBroken.value = false
-    isPro.value = false
+    // 抛错保留既有状态，不猜测未登录
   }
 }
 
@@ -319,16 +349,14 @@ onUnmounted(() => {
       >
         <AppIcon name="download" size="22px" />
       </AppIconButton>
+      <AppAccountIdentityChip :state="identityState" />
       <AppIconButton
         :title="accountTitle"
         :aria-label="accountTitle"
         :disabled="accountBusy"
         @click="handleOpenAccount"
       >
-        <span
-          class="app-page-header__avatar-wrap"
-          :class="{ 'app-page-header__avatar-wrap--pro': showProRing }"
-        >
+        <span class="app-page-header__avatar-wrap">
           <img
             v-if="showAvatarImage"
             class="app-page-header__avatar"
@@ -483,11 +511,6 @@ onUnmounted(() => {
   align-items: center;
   border-radius: 50%;
   line-height: 0;
-}
-
-/* 1px Sage 环：仅 Pro；无 glow / 无加粗描边 */
-.app-page-header__avatar-wrap--pro {
-  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .app-page-header__avatar {

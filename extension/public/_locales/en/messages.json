@@ -1574,6 +1574,29 @@
   "settings_account_sign_in_hint": {
     "message": "Not signed in. Sign in to manage sync and cloud memories."
   },
+  "account_identity_trial": {
+    "message": "Trial"
+  },
+  "settings_account_fact_quota": {
+    "message": "Cloud clue help this month: $USED$ / $LIMIT$",
+    "placeholders": {
+      "USED": {
+        "content": "$1"
+      },
+      "LIMIT": {
+        "content": "$2"
+      }
+    }
+  },
+  "settings_account_fact_sync_on": {
+    "message": "Cloud sync is on"
+  },
+  "settings_account_fact_sync_off": {
+    "message": "Cloud sync is off"
+  },
+  "settings_account_fact_local_only": {
+    "message": "What you save stays on this device"
+  },
   "settings_trial_account_title": {
     "message": "Trial account"
   },

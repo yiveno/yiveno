@@ -6,6 +6,11 @@ import {
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
 import type { AuthSignOutMode } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
+import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
+import {
+  isSubscriptionSnapshotFresh,
+  type SubscriptionSnapshot
+} from '@/core/identity/subscription-snapshot'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import {
   DEFAULT_SETTINGS_SECTION,
@@ -183,6 +188,9 @@ export function useSettingsPage() {
   const hostedQuotaLoading = ref(false)
   const hostedQuotaText = ref('')
   const hostedQuotaError = ref('')
+  /** 已登录非匿名的月配额 used/limit（账号卡事实行；失败则为 null） */
+  const hostedQuotaUsed = ref<number | null>(null)
+  const hostedQuotaLimit = ref<number | null>(null)
   /** 匿名试用配额数字（拉取失败则静默不展示） */
   const trialLlmRemaining = ref<number | null>(null)
   const trialLlmLimit = ref<number | null>(null)
@@ -192,6 +200,8 @@ export function useSettingsPage() {
   const bindOtpModalOpen = ref(false)
 
   const signedIn = ref(false)
+  /** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
+  const authStateKnown = ref(false)
   const accountEmail = ref('')
   const accountDisplayName = ref('')
   /** device session 匿名试用 */
@@ -201,6 +211,16 @@ export function useSettingsPage() {
   /** 官网 UI 桥登录态 userId（无桥行则为 null） */
   const websiteAuthUserId = ref<string | null>(null)
   const subscriptionIsPro = ref(false)
+  /** 本机订阅快照（账号身份签；不新鲜时最多强制再拉一次） */
+  const subscriptionSnapshot = ref<SubscriptionSnapshot | null>(null)
+  /** 账号中性身份签；auth 未就绪时传 null。 */
+  const identityState = computed(() =>
+    resolveAccountIdentityState({
+      signedIn: authStateKnown.value ? signedIn.value : null,
+      isAnonymous: authStateKnown.value ? isAnonymous.value : null,
+      snapshot: subscriptionSnapshot.value
+    })
+  )
   /** 扩展与官网登录账号不一致（匿名占位豁免，见 AN5） */
   const websiteAccountMismatch = computed(() =>
     isWebsiteAccountMismatch({
@@ -1273,6 +1293,8 @@ export function useSettingsPage() {
   async function loadHostedQuota(): Promise<void> {
     hostedQuotaError.value = ''
     hostedQuotaText.value = ''
+    hostedQuotaUsed.value = null
+    hostedQuotaLimit.value = null
     trialLlmRemaining.value = null
     trialLlmLimit.value = null
     trialEmbedRemaining.value = null
@@ -1311,6 +1333,8 @@ export function useSettingsPage() {
         ])
         return
       }
+      hostedQuotaUsed.value = response.quota.used
+      hostedQuotaLimit.value = response.quota.limit
       hostedQuotaText.value = t('settings_ai_quota_summary', [
         response.quota.tier === 'pro'
           ? t('settings_subscription_tier_pro')
@@ -1373,6 +1397,7 @@ export function useSettingsPage() {
       const nextAccountId = response.binding?.accountId?.trim() || null
       const nextIsAnonymous = response.isAnonymous === true
 
+      authStateKnown.value = true
       signedIn.value = response.signedIn
       accountEmail.value = response.email?.trim() ?? ''
       accountDisplayName.value = response.displayName?.trim() ?? ''
@@ -1403,7 +1428,19 @@ export function useSettingsPage() {
         showToastError(tAccountSyncError(response.errorCode))
         return
       }
-      subscriptionIsPro.value = response.snapshot.isPro
+      let snapshot = response.snapshot
+      if (!forceRefresh && !isSubscriptionSnapshotFresh(snapshot)) {
+        try {
+          const refreshed = await fetchSubscriptionStatus({ refresh: true })
+          if (refreshed.ok) {
+            snapshot = refreshed.snapshot
+          }
+        } catch {
+          // 强制刷新失败：保留本次已读快照
+        }
+      }
+      subscriptionSnapshot.value = snapshot
+      subscriptionIsPro.value = snapshot.isPro
     } catch {
       showToastError(t('settings_error_subscription_status'))
     }
@@ -2334,6 +2371,10 @@ export function useSettingsPage() {
     hostedQuotaError,
     hostedQuotaLoading,
     hostedQuotaText,
+    hostedQuotaUsed,
+    hostedQuotaLimit,
+    authStateKnown,
+    identityState,
     isAnonymous,
     loadCommands,
     loadHostedQuota,
@@ -2439,6 +2480,7 @@ export function useSettingsPage() {
     signingOut,
     openingSignOut,
     subscriptionIsPro,
+    subscriptionSnapshot,
     syncAccountOwnerCount,
     syncActiveSectionToUrl,
     syncEnabled,
