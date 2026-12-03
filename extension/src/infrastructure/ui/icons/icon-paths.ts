@@ -19,6 +19,7 @@ export const APP_ICON_NAMES = [
   'chevron_right',
   'chevron_up',
   'circle_alert',
+  'cloud',
   'content_copy',
   'delete',
   'download',
@@ -50,8 +51,10 @@ export const APP_ICON_NAMES = [
   'shuffle',
   'settings',
   'shield_user',
+  'smartphone',
   'stacks',
   'triangle_alert',
+  'user',
   'wifi_off'
 ] as const
 
@@ -74,6 +77,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   chevron_right: 'ChevronRight',
   chevron_up: 'ChevronUp',
   circle_alert: 'CircleAlert',
+  cloud: 'Cloud',
   content_copy: 'Copy',
   delete: 'Trash2',
   download: 'Download',
@@ -105,8 +109,10 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   shuffle: 'Shuffle',
   settings: 'Settings',
   shield_user: 'ShieldUser',
+  smartphone: 'Smartphone',
   stacks: 'Layers',
   triangle_alert: 'TriangleAlert',
+  user: 'User',
   wifi_off: 'WifiOff'
 }
 
@@ -187,6 +193,7 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['line', { x1: '12', x2: '12', y1: '8', y2: '12' }],
     ['line', { x1: '12', x2: '12.01', y1: '16', y2: '16' }]
   ] as const,
+  cloud: [['path', { d: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9' }]] as const,
   content_copy: [
     ['rect', { width: '8', height: '4', x: '8', y: '2', rx: '1', ry: '1' }],
     ['path', { d: 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2' }]
@@ -399,6 +406,10 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M6.376 18.91a6 6 0 0 1 11.249.003' }],
     ['circle', { cx: '12', cy: '11', r: '4' }]
   ] as const,
+  smartphone: [
+    ['rect', { x: '6', y: '2', width: '12', height: '20', rx: '2', ry: '2' }],
+    ['path', { d: 'M12 18h.01' }]
+  ] as const,
   stacks: [
     [
       'path',
@@ -413,6 +424,10 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3' }],
     ['path', { d: 'M12 9v4' }],
     ['path', { d: 'M12 17h.01' }]
+  ] as const,
+  user: [
+    ['path', { d: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' }],
+    ['circle', { cx: '12', cy: '7', r: '4' }]
   ] as const,
   // Lucide WifiOff：断网薄适配条披露（ADR-021；非离线产品）
   wifi_off: [

@@ -3,6 +3,8 @@ import { computed } from 'vue'
 
 import type { AccountIdentityState } from '@/core/identity/account-identity-state'
 import { t } from '@/infrastructure/i18n/t'
+import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 
 defineOptions({ name: 'AppAccountIdentityChip' })
 
@@ -45,6 +47,37 @@ const label = computed(() => {
   }
 })
 
+/**
+ * 已知态图标：按「数据在哪」区分（本机 / 账号无云同步 / 云同步可用）；
+ * 同尺寸同色，不做颜色或填充等级编码。
+ */
+const iconName = computed((): AppIconName | null => {
+  switch (displayState.value) {
+    case 'trial':
+      return 'smartphone'
+    case 'free':
+      return 'user'
+    case 'pro':
+      return 'cloud'
+    default:
+      return null
+  }
+})
+
+/** 读屏全句事实；unknown 不暴露。 */
+const ariaLabel = computed(() => {
+  switch (displayState.value) {
+    case 'trial':
+      return t('account_identity_aria_trial')
+    case 'free':
+      return t('account_identity_aria_free')
+    case 'pro':
+      return t('account_identity_aria_pro')
+    default:
+      return undefined
+  }
+})
+
 /** 仅 pill 的 unknown 走透明占位；tab 已映射为 trial，不透明。 */
 const isUnknown = computed(() => displayState.value === 'unknown')
 const isTab = computed(() => props.variant === 'tab')
@@ -57,8 +90,11 @@ const isTab = computed(() => props.variant === 'tab')
       'app-account-identity-chip--unknown': isUnknown,
       'app-account-identity-chip--tab': isTab
     }"
+    :role="isUnknown ? undefined : 'status'"
+    :aria-label="isUnknown ? undefined : ariaLabel"
     :aria-hidden="isUnknown ? true : undefined"
   >
+    <AppIcon v-if="iconName" :name="iconName" :size="14" />
     {{ label }}
   </span>
 </template>
@@ -67,6 +103,7 @@ const isTab = computed(() => props.variant === 'tab')
 .app-account-identity-chip {
   display: inline-flex;
   flex-shrink: 0;
+  gap: var(--space-2xs);
   justify-content: center;
   align-items: center;
   box-sizing: border-box;

@@ -1571,6 +1571,15 @@
   "settings_account_sign_in_hint": {
     "message": "未登录。登录后可管理同步与云端记忆。"
   },
+  "account_identity_aria_free": {
+    "message": "Free 账号，云同步未开通"
+  },
+  "account_identity_aria_pro": {
+    "message": "Pro 账号，可使用云同步"
+  },
+  "account_identity_aria_trial": {
+    "message": "试用账号，保存的内容只在这台设备上"
+  },
   "account_identity_trial": {
     "message": "试用"
   },

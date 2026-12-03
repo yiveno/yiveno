@@ -1,0 +1,127 @@
+/**
+ * AppAccountIdentityChip：三态图标 + 读屏全句；unknown 无图标且 aria-hidden。
+ */
+
+import { createApp, h, nextTick, type App } from 'vue'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import type { AccountIdentityState } from '@/core/identity/account-identity-state'
+import { getAppIconNodes, type AppIconName } from '@/infrastructure/ui/icons/icon-paths'
+
+vi.mock('@/infrastructure/i18n/t', () => ({
+  t: (key: string) => key
+}))
+
+beforeAll(() => {
+  vi.stubGlobal('chrome', {
+    i18n: {
+      getMessage: (key: string) => key,
+      getUILanguage: () => 'en'
+    }
+  })
+})
+
+import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
+
+type MountResult = {
+  app: App
+  root: HTMLElement
+}
+
+function mountChip(props: { state: AccountIdentityState; variant?: 'pill' | 'tab' }): MountResult {
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const app = createApp({
+    render() {
+      return h(AppAccountIdentityChip, props)
+    }
+  })
+  app.mount(root)
+  return { app, root }
+}
+
+/** 断言 chip 内 AppIcon 渲染的是指定登记名的节点。 */
+function expectIconName(chip: Element, name: AppIconName): void {
+  const svg = chip.querySelector('svg.app-icon')
+  expect(svg).toBeTruthy()
+  const expected = getAppIconNodes(name)
+  const children = [...svg!.children]
+  expect(children).toHaveLength(expected.length)
+  for (let i = 0; i < expected.length; i++) {
+    const [tag, attrs] = expected[i]!
+    const el = children[i]!
+    expect(el.tagName.toLowerCase()).toBe(tag)
+    for (const [key, value] of Object.entries(attrs)) {
+      expect(el.getAttribute(key)).toBe(value)
+    }
+  }
+}
+
+describe('AppAccountIdentityChip 身份签图标与读屏', () => {
+  const mounts: MountResult[] = []
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  it('trial：smartphone 图标 + account_identity_aria_trial', async () => {
+    const m = mountChip({ state: 'trial' })
+    mounts.push(m)
+    await nextTick()
+
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.getAttribute('role')).toBe('status')
+    expect(chip!.getAttribute('aria-label')).toBe('account_identity_aria_trial')
+    expect(chip!.getAttribute('aria-hidden')).toBeNull()
+    expectIconName(chip!, 'smartphone')
+    expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain('account_identity_trial')
+  })
+
+  it('free：user 图标 + account_identity_aria_free', async () => {
+    const m = mountChip({ state: 'free' })
+    mounts.push(m)
+    await nextTick()
+
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.getAttribute('role')).toBe('status')
+    expect(chip!.getAttribute('aria-label')).toBe('account_identity_aria_free')
+    expectIconName(chip!, 'user')
+    expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+      'settings_subscription_tier_free'
+    )
+  })
+
+  it('pro：cloud 图标 + account_identity_aria_pro', async () => {
+    const m = mountChip({ state: 'pro' })
+    mounts.push(m)
+    await nextTick()
+
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.getAttribute('role')).toBe('status')
+    expect(chip!.getAttribute('aria-label')).toBe('account_identity_aria_pro')
+    expectIconName(chip!, 'cloud')
+    expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+      'settings_subscription_tier_pro'
+    )
+  })
+
+  it('unknown：无图标、aria-hidden、无 aria-label', async () => {
+    const m = mountChip({ state: 'unknown' })
+    mounts.push(m)
+    await nextTick()
+
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.getAttribute('aria-hidden')).toBe('true')
+    expect(chip!.getAttribute('aria-label')).toBeNull()
+    expect(chip!.getAttribute('role')).toBeNull()
+    expect(chip!.querySelector('svg.app-icon')).toBeNull()
+    expect(chip!.textContent?.trim()).toBe('')
+  })
+})

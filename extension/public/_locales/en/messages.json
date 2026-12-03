@@ -1574,6 +1574,15 @@
   "settings_account_sign_in_hint": {
     "message": "Not signed in. Sign in to manage sync and cloud memories."
   },
+  "account_identity_aria_free": {
+    "message": "Free account; cloud sync is not included"
+  },
+  "account_identity_aria_pro": {
+    "message": "Pro account; cloud sync is available"
+  },
+  "account_identity_aria_trial": {
+    "message": "Trial account; saved content stays on this device"
+  },
   "account_identity_trial": {
     "message": "Trial"
   },
