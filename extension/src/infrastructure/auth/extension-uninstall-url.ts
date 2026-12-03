@@ -7,6 +7,7 @@
 import { z } from 'zod'
 
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
+import { classifyFetchFailure, sanitizeUrlForLog } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 import {
   readChromeStorageLocal,
@@ -96,19 +97,25 @@ export async function postExtensionUninstallRevoke(token: string): Promise<boole
   if (!trimmed) {
     return false
   }
+  const url = `${getApiBaseUrl()}/api/auth/extension-uninstall-revoke`
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/auth/extension-uninstall-revoke`, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token: trimmed })
     })
     if (!res.ok) {
-      logger.warn('Auth', '卸载 revoke API 非成功', { status: res.status })
+      logger.warn('Auth', '卸载 revoke API 非成功', {
+        status: res.status,
+        failureKind: 'http',
+        url: sanitizeUrlForLog(url)
+      })
       return false
     }
     return true
   } catch (error) {
-    logger.warn('Auth', '卸载 revoke API 请求失败', error)
+    const classified = classifyFetchFailure(error, url)
+    logger.warn('Auth', '卸载 revoke API 请求失败', classified)
     return false
   }
 }
@@ -122,8 +129,9 @@ export async function postDeviceRevokeSelf(deviceToken: string): Promise<boolean
   if (!trimmed) {
     return false
   }
+  const url = `${getApiBaseUrl()}/api/auth/device-revoke-self`
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/auth/device-revoke-self`, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${trimmed}`,
@@ -134,13 +142,16 @@ export async function postDeviceRevokeSelf(deviceToken: string): Promise<boolean
     if (!res.ok) {
       logger.warn('Auth', 'device-revoke-self 非成功', {
         status: res.status,
-        tokenSuffix: trimmed.slice(-4)
+        tokenSuffix: trimmed.slice(-4),
+        failureKind: 'http',
+        url: sanitizeUrlForLog(url)
       })
       return false
     }
     return true
   } catch (error) {
-    logger.warn('Auth', 'device-revoke-self 请求失败', error)
+    const classified = classifyFetchFailure(error, url)
+    logger.warn('Auth', 'device-revoke-self 请求失败', classified)
     return false
   }
 }

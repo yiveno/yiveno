@@ -74,7 +74,12 @@ async function loadLocaleCatalog(locale: UiLocaleId): Promise<LocaleCatalog> {
       `加载 locale 目录失败: ${locale} HTTP ${response.status}`
     )
   }
-  const json: unknown = await response.json()
+  let json: unknown
+  try {
+    json = await response.json()
+  } catch {
+    throw invalidResponseFetchFailure(url, response.status, `locale 目录 JSON 无效: ${locale}`)
+  }
   if (!json || typeof json !== 'object' || Array.isArray(json)) {
     throw invalidResponseFetchFailure(url, response.status, `locale 目录 JSON 无效: ${locale}`)
   }

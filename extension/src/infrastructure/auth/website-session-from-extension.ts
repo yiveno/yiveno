@@ -5,6 +5,11 @@
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getAuthSession } from '@/infrastructure/identity/auth-session-service'
+import {
+  classifyFetchFailure,
+  type FetchFailureKind,
+  sanitizeUrlForLog
+} from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 
 function getApiBaseUrl(): string {
@@ -24,7 +29,12 @@ export type WebsiteSessionFromExtensionResult =
   | { status: 'ok'; session: WebsiteSessionFromExtension }
   | { status: 'not_signed_in' }
   | { status: 'email_required' }
-  | { status: 'failed'; error: string }
+  | {
+      status: 'failed'
+      error: string
+      failureKind?: FetchFailureKind
+      url?: string
+    }
 
 /**
  * POST /api/auth/website-session（device Bearer 优先）。
@@ -45,8 +55,10 @@ export async function requestWebsiteSessionFromExtension(): Promise<WebsiteSessi
     return { status: 'not_signed_in' }
   }
 
+  const url = `${getApiBaseUrl()}/api/auth/website-session`
+  const sanitizedUrl = sanitizeUrlForLog(url)
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/auth/website-session`, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${token}`,
@@ -79,9 +91,11 @@ export async function requestWebsiteSessionFromExtension(): Promise<WebsiteSessi
       logger.warn('Auth', '反向接通 website-session HTTP 失败', {
         status: res.status,
         error,
-        tokenSuffix: token.slice(-4)
+        tokenSuffix: token.slice(-4),
+        failureKind: 'http',
+        url: sanitizedUrl
       })
-      return { status: 'failed', error }
+      return { status: 'failed', error, failureKind: 'http', url: sanitizedUrl }
     }
 
     const data = body?.data
@@ -92,12 +106,30 @@ export async function requestWebsiteSessionFromExtension(): Promise<WebsiteSessi
       typeof data.refreshToken !== 'string' ||
       typeof data.userId !== 'string'
     ) {
-      logger.warn('Auth', '反向接通 website-session 响应缺字段')
-      return { status: 'failed', error: 'invalid_response' }
+      logger.warn('Auth', '反向接通 website-session 响应缺字段', {
+        failureKind: 'invalid_response',
+        status: res.status,
+        url: sanitizedUrl
+      })
+      return {
+        status: 'failed',
+        error: 'invalid_response',
+        failureKind: 'invalid_response',
+        url: sanitizedUrl
+      }
     }
     if (data.userId.trim() !== expectedUserId) {
-      logger.warn('Auth', '反向接通 userId 与扩展不一致，拒绝')
-      return { status: 'failed', error: 'user_id_mismatch' }
+      logger.warn('Auth', '反向接通 userId 与扩展不一致，拒绝', {
+        failureKind: 'invalid_response',
+        status: res.status,
+        url: sanitizedUrl
+      })
+      return {
+        status: 'failed',
+        error: 'user_id_mismatch',
+        failureKind: 'invalid_response',
+        url: sanitizedUrl
+      }
     }
     logger.info('Auth', '反向接通：已取得官网会话', {
       userId: data.userId.trim().slice(0, 8)
@@ -115,7 +147,13 @@ export async function requestWebsiteSessionFromExtension(): Promise<WebsiteSessi
       }
     }
   } catch (error) {
-    logger.warn('Auth', '反向接通 website-session 请求异常', error)
-    return { status: 'failed', error: 'network_error' }
+    const classified = classifyFetchFailure(error, url)
+    logger.warn('Auth', '反向接通 website-session 请求异常', classified)
+    return {
+      status: 'failed',
+      error: 'network_error',
+      failureKind: classified.failureKind,
+      url: classified.url
+    }
   }
 }

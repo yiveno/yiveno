@@ -110,4 +110,22 @@ describe('i18n t()', () => {
     expect(t('context_menu_save_selection')).toBe('保存到 Yiveno')
     expect(getMessage).toHaveBeenCalledWith('context_menu_save_selection')
   })
+
+  it('扩展页 JSON 解析失败 → invalid_response 回退 chrome.i18n', async () => {
+    getUILanguageMock.mockReturnValue('en-US')
+    getMessage.mockReturnValue('Save to Yiveno')
+    vi.stubGlobal('location', { protocol: 'chrome-extension:' })
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError('Unexpected token')
+      }
+    })) as unknown as typeof fetch
+
+    const locale = await initUiLocaleFromSettings()
+    expect(locale).toBe('en')
+    expect(t('context_menu_save_selection')).toBe('Save to Yiveno')
+    expect(getMessage).toHaveBeenCalledWith('context_menu_save_selection')
+  })
 })
