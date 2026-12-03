@@ -1403,8 +1403,9 @@ onUnmounted(() => {
       <AppPageHeader current="vault" class="vault-header-top" @navigate-error="showToastError" />
       <div class="vault-title-row">
         <h1 class="vault-title">{{ t('vault_title') }}</h1>
+        <span class="vault-title-sep" aria-hidden="true">·</span>
+        <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
       </div>
-      <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
     </header>
 
     <div class="vault-layout">
@@ -1661,16 +1662,25 @@ onUnmounted(() => {
 }
 
 .vault-title {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   margin: 0;
   font-size: var(--text-display);
   line-height: var(--leading-tight);
 }
 
+.vault-title-sep {
+  flex: 0 0 auto;
+  color: var(--on-surface-muted);
+  font-size: var(--text-body);
+  line-height: 1;
+  user-select: none;
+}
+
 .vault-subtitle {
+  flex: 0 1 auto;
   margin: 0;
   font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
 
