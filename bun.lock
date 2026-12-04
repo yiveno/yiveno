@@ -25,7 +25,7 @@
         "stylelint-config-recommended-vue": "^2.0.0",
         "stylelint-config-standard": "^41.1.0",
         "stylelint-order": "^9.0.0",
-        "typescript": "~5.9.3",
+        "typescript": "~6.0.3",
         "typescript-eslint": "^8.74.0",
         "wrangler": "^4.170.0",
       },
@@ -49,7 +49,7 @@
         "fake-indexeddb": "^6.2.8",
         "happy-dom": "^21.0.4",
         "terser": "^5.51.4",
-        "typescript": "~5.9.3",
+        "typescript": "~6.0.3",
         "vite": "^8.4.1",
         "vitest": "^5.1.2",
         "vue-tsc": "^3.3.14",
@@ -63,7 +63,7 @@
       "name": "@yiveno/types",
       "version": "1.0.0",
       "devDependencies": {
-        "typescript": "~5.9.3",
+        "typescript": "~6.0.3",
       },
     },
     "packages/yiveno-mcp": {
@@ -78,7 +78,7 @@
       },
       "devDependencies": {
         "@types/bun": "^1.4.2",
-        "typescript": "~5.9.3",
+        "typescript": "~6.0.3",
       },
     },
     "packages/yiveno-probe": {
@@ -86,7 +86,7 @@
       "version": "0.1.0",
       "devDependencies": {
         "@types/chrome": "^0.3.9",
-        "typescript": "~5.9.3",
+        "typescript": "~6.0.3",
         "vitest": "^5.1.2",
         "vue": "^3.5.46",
       },
@@ -135,7 +135,7 @@
     },
     "postcss": "^8.5.34",
     "stylelint": "^18.2.0",
-    "typescript": "~5.9.3",
+    "typescript": "~6.0.3",
     "vue": "^3.5.46",
     "ws": "^8.23.1",
     "yaml": "^2.9.1",
@@ -1605,7 +1605,7 @@
 
     "stylelint-config-html": ["stylelint-config-html@2.0.0", "", { "peerDependencies": { "postcss-html": "^2.0.0", "stylelint": ">=16.0.0" } }, "sha512-Lk1NPEdUxzHkPv3ehktjpiOk4MPaqQ3H8fkvhxdWlQpaZCm9ze0SoMbRQLqkUxEMfPE1G9/x968uxm/+d2njoA=="],
 
-    "stylelint-config-recommended": ["stylelint-config-recommended@18.0.0", "", { "peerDependencies": { "stylelint": "^17.0.0" } }, "sha512-mxgT2XY6YZ3HWWe3Di8umG6aBmWmHTblTgu/f10rqFXnyWxjKWwNdjSWkgkwCtxIKnqjSJzvFmPT5yabVIRxZg=="],
+    "stylelint-config-recommended": ["stylelint-config-recommended@19.1.0", "", { "peerDependencies": { "stylelint": "^18.0.0" } }, "sha512-DurXBzvz2cmVX2rM1JMDCbPIq+MRKhIPY743lFk1DjUoyx7giLfN+HR8Hilw+kE2nE5blaXhVf66edvQGnLdwA=="],
 
     "stylelint-config-recommended-vue": ["stylelint-config-recommended-vue@2.0.0", "", { "dependencies": { "semver": "^7.3.5" }, "peerDependencies": { "postcss-html": "^2.0.0", "stylelint": ">=16.0.0", "stylelint-config-html": ">=2.0.0", "stylelint-config-recommended": ">=14.0.0", "stylelint-config-recommended-scss": ">=14.0.0" }, "optionalPeers": ["stylelint-config-recommended-scss"] }, "sha512-SrGBfxgX+CmxRoFOl6HHhfKrp+6YvGnuiHj/N+/deI310eGNhix8aZOtPHG+OeqB6+5Si5BbjsZiC+kULUO1DQ=="],
 
@@ -1657,7 +1657,7 @@
 
     "typesafe-path": ["typesafe-path@0.2.2", "", {}, "sha512-OJabfkAg1WLZSqJAJ0Z6Sdt3utnbzr/jh+NAHoyWHJe8CMSy79Gm085094M9nvTPy22KzTVn5Zq5mbapCI/hPA=="],
 
-    "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+    "typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "typescript-auto-import-cache": ["typescript-auto-import-cache@0.3.6", "", { "dependencies": { "semver": "^7.3.8" } }, "sha512-RpuHXrknHdVdK7wv/8ug3Fr0WNsNi5l5aB8MYYuXhq2UH5lnEB1htJ1smhtD5VeCsGr2p8mUDtd83LCQDFVgjQ=="],
 
@@ -2016,8 +2016,6 @@
     "router/path-to-regexp": ["path-to-regexp@8.4.2", "", {}, "sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA=="],
 
     "stylelint/ignore": ["ignore@7.0.17", "", {}, "sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q=="],
-
-    "stylelint-config-standard/stylelint-config-recommended": ["stylelint-config-recommended@19.1.0", "", { "peerDependencies": { "stylelint": "^18.0.0" } }, "sha512-DurXBzvz2cmVX2rM1JMDCbPIq+MRKhIPY743lFk1DjUoyx7giLfN+HR8Hilw+kE2nE5blaXhVf66edvQGnLdwA=="],
 
     "svgo/commander": ["commander@11.1.0", "", {}, "sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ=="],
 
