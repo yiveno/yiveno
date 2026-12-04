@@ -145,19 +145,87 @@ export function logResponse(
   })
 }
 
+/** 首行错误摘要最大长度（防日志爆炸；完整原文仍在结构化 error 字段） */
+const LOG_ERROR_MESSAGE_PREVIEW_MAX = 160
+
+/** 可拼进首行的脱敏目标标识（闭集；勿把任意 context 原文拼进 message） */
+const LOG_ERROR_FIRST_LINE_HINT_KEYS = [
+  'path',
+  'method',
+  'cause',
+  'stage',
+  'outcome',
+  'userId',
+  'requestId',
+  'eventId',
+  'model',
+  'taskKind'
+] as const
+
+/**
+ * 失败种类：Error.name；非 Error 用 typeof 或构造名。
+ */
+export function resolveLogErrorKind(err: unknown): string {
+  if (err instanceof Error) {
+    const name = err.name?.trim()
+    return name && name.length > 0 ? name : 'Error'
+  }
+  if (err === null) return 'null'
+  if (Array.isArray(err)) return 'Array'
+  return typeof err
+}
+
+function summarizeLogErrorMessage(message: string): string {
+  const oneLine = message.replace(/\s+/g, ' ').trim()
+  if (oneLine.length === 0) return '(empty)'
+  if (oneLine.length <= LOG_ERROR_MESSAGE_PREVIEW_MAX) return oneLine
+  return `${oneLine.slice(0, LOG_ERROR_MESSAGE_PREVIEW_MAX)}…`
+}
+
+function buildLogErrorContextHints(context?: LogData): string {
+  if (!context) return ''
+  const parts: string[] = []
+  for (const key of LOG_ERROR_FIRST_LINE_HINT_KEYS) {
+    const value = context[key]
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      parts.push(`${key}=${String(value)}`)
+    }
+  }
+  return parts.join(' ')
+}
+
+/**
+ * 合成 logError 首行：失败种类 + 消息摘要 + 可选目标标识。
+ * context.message 不得覆盖本行语义（由 logError 剥离后再写入结构化字段）。
+ */
+export function buildLogErrorFirstLine(err: unknown, context?: LogData): string {
+  const kind = resolveLogErrorKind(err)
+  const rawMessage = err instanceof Error ? err.message : toLogError(err)
+  const summary = summarizeLogErrorMessage(rawMessage)
+  const hints = buildLogErrorContextHints(context)
+  const head = `${kind}: ${summary}`
+  return hints ? `${head} · ${hints}` : head
+}
+
 /**
  * 记录错误信息
  *
  * @param err - 错误对象
- * @param context - 错误上下文
+ * @param context - 错误上下文（结构化字段保留；不得覆盖首行 message）
  */
 export function logError(err: unknown, context?: LogData): void {
   const errorMessage = err instanceof Error ? err.message : String(err)
   const stack = err instanceof Error ? err.stack : undefined
+  const firstLine = buildLogErrorFirstLine(err, context)
 
-  error('发生错误', {
+  // 剥离 message，避免经 log() 的 ...data 覆盖首行语义
+  const { message: _ignoredMessage, ...safeContext } = (context ?? {}) as LogData & {
+    message?: LogValue
+  }
+
+  error(firstLine, {
     error: errorMessage,
     stack,
-    ...context
+    ...safeContext
   })
 }

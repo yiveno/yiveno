@@ -8,13 +8,22 @@ import { buildDailyUsageKey, buildMonthlyUsageKey } from '../../config/ai-hosted
 import type { Env } from '../../types/env'
 import { commitHostedQuota, getHostedQuotaSnapshot, peekHostedQuota } from './usage-quota'
 
+type KvPutCall = { key: string; value: string; expirationTtl?: number }
+
 function createKvMock(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial))
+  const puts: KvPutCall[] = []
   return {
     store,
+    puts,
     get: async (key: string) => store.get(key) ?? null,
-    put: async (key: string, value: string) => {
+    put: async (key: string, value: string, options?: { expirationTtl?: number }) => {
       store.set(key, value)
+      const call: KvPutCall = { key, value }
+      if (options?.expirationTtl !== undefined) {
+        call.expirationTtl = options.expirationTtl
+      }
+      puts.push(call)
     }
   }
 }
@@ -57,6 +66,10 @@ describe('配额豁免白名单', () => {
     expect(ok.limit).toBe(Number.MAX_SAFE_INTEGER)
     expect(ok.dailyLimit).toBe(Number.MAX_SAFE_INTEGER)
     expect(kv.store.get(monthKey)).toBe('61')
+    const monthPut = kv.puts.find(p => p.key === monthKey)
+    const dayPut = kv.puts.find(p => p.key === dayKey)
+    expect(monthPut?.expirationTtl).toBe(40 * 24 * 3600)
+    expect(dayPut?.expirationTtl).toBe(60 * 60 * 48)
   })
 
   test('豁免账号日盖已满仍 allowed，计数 +1', async () => {

@@ -11,14 +11,23 @@ import {
 } from './extract-quota'
 import type { Env } from '../../types/env'
 
+type KvPutCall = { key: string; value: string; expirationTtl?: number }
+
 function createKv(initial: Record<string, string> = {}) {
   const store = { ...initial }
+  const puts: KvPutCall[] = []
   return {
+    puts,
     async get(key: string) {
       return store[key] ?? null
     },
-    async put(key: string, value: string) {
+    async put(key: string, value: string, options?: { expirationTtl?: number }) {
       store[key] = value
+      const call: KvPutCall = { key, value }
+      if (options?.expirationTtl !== undefined) {
+        call.expirationTtl = options.expirationTtl
+      }
+      puts.push(call)
     },
     store
   }
@@ -45,6 +54,10 @@ describe('extract-quota', () => {
     const after = await commitExtractQuota(env, first.snapshot)
     expect(after.dailyUsed).toBe(1)
     expect(after.used).toBe(1)
+    const monthPut = kv.puts.find(p => p.key === first.snapshot.monthKey)
+    const dayPut = kv.puts.find(p => p.key === first.snapshot.dayKey)
+    expect(monthPut?.expirationTtl).toBe(40 * 24 * 3600)
+    expect(dayPut?.expirationTtl).toBe(60 * 60 * 48)
 
     const filled: ExtractQuotaSnapshot = {
       ...after,

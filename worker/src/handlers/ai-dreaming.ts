@@ -40,6 +40,7 @@ export async function handleDreamingComplete(
   }
 
   if (!isAiChatProviderConfigured(env)) {
+    logInfo('dreaming_complete_rejected', { reason: 'ai_provider_not_configured', userId })
     return errorJson({ error: 'ai_provider_not_configured' }, 503, origin)
   }
 

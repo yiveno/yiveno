@@ -42,6 +42,8 @@ dodoWebhookRouter.post('/', async c => {
   )
 
   if (!verified.ok) {
+    // 验签拒绝须可观测；禁止记录签名原文
+    logErrorMessage('[Billing] webhook 验签拒绝', { reason: verified.reason })
     const status = verified.reason === 'not_configured' ? 503 : 401
     return c.json({ error: verified.reason }, status)
   }

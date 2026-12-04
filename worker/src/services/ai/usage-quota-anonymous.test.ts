@@ -4,13 +4,22 @@ import { buildLifetimeUsageKey } from '../../config/ai-hosted'
 import type { Env } from '../../types/env'
 import { commitHostedQuota, getHostedQuotaSnapshot, peekHostedQuota } from './usage-quota'
 
+type KvPutCall = { key: string; value: string; expirationTtl?: number }
+
 function createKvMock(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial))
+  const puts: KvPutCall[] = []
   return {
     store,
+    puts,
     get: async (key: string) => store.get(key) ?? null,
-    put: async (key: string, value: string) => {
+    put: async (key: string, value: string, options?: { expirationTtl?: number }) => {
       store.set(key, value)
+      const call: KvPutCall = { key, value }
+      if (options?.expirationTtl !== undefined) {
+        call.expirationTtl = options.expirationTtl
+      }
+      puts.push(call)
     }
   }
 }
@@ -38,6 +47,10 @@ describe('匿名终身配额', () => {
     expect(ok.monthKey).toBe('lifetime')
     expect(ok.dailyUsed).toBe(15)
     expect(ok.dailyLimit).toBe(15)
+    // 终身键无 TTL（设计）；不得误挂月键 expirationTtl
+    const lifetimePut = kv.puts.find(p => p.key === buildLifetimeUsageKey(userId))
+    expect(lifetimePut).toBeDefined()
+    expect(lifetimePut?.expirationTtl).toBeUndefined()
 
     const denied = await peekHostedQuota(env, userId, opts)
     expect(denied.allowed).toBe(false)

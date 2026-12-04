@@ -197,7 +197,10 @@ export async function commitHostedQuota(
   const nextUsed = peeked.used + 1
   const nextDailyUsed = peeked.dailyUsed + 1
   const dayKey = buildDailyUsageKey(userId)
-  await kv.put(peeked.monthKey, String(nextUsed))
+  // 月键 40 天 TTL：覆盖月末边界滞留；日键 / 匿名终身键另计
+  await kv.put(peeked.monthKey, String(nextUsed), {
+    expirationTtl: 40 * 24 * 3600
+  })
   await kv.put(dayKey, String(nextDailyUsed), {
     expirationTtl: 60 * 60 * 48
   })

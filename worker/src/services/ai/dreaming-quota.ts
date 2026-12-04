@@ -135,7 +135,8 @@ export async function commitDreamingQuota(
   }
   const nextUsed = peeked.used + 1
   const nextDailyUsed = peeked.dailyUsed + 1
-  await kv.put(peeked.monthKey, String(nextUsed))
+  // 月键 40 天 TTL：覆盖月末边界滞留；日键另计
+  await kv.put(peeked.monthKey, String(nextUsed), { expirationTtl: 40 * 24 * 3600 })
   await kv.put(peeked.dayKey, String(nextDailyUsed), { expirationTtl: 60 * 60 * 48 })
   return {
     ...peeked,
