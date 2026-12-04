@@ -39,16 +39,17 @@ const PropositionSchema = z.object({
     .optional()
 })
 
-const SourceResultSchema = z.object({
-  sourceId: z.string().uuid(),
-  propositions: z.array(PropositionSchema).max(DREAMING_MAX_PROPOSITIONS_PER_SOURCE)
-})
+/** 解析后的单源结果（含容错前原始命题数，供 empty vs dropped 判定）。 */
+export type DreamingCompileParsedSourceResult = {
+  sourceId: string
+  propositions: z.infer<typeof PropositionSchema>[]
+  /** LLM 原始命题条数（容错截断 / 清洗前）；empty 只留给原始 0 条 */
+  rawPropositionCount: number
+}
 
-export const DreamingCompileLlmPayloadSchema = z.object({
-  results: z.array(SourceResultSchema)
-})
-
-export type DreamingCompileLlmPayload = z.infer<typeof DreamingCompileLlmPayloadSchema>
+export type DreamingCompileLlmPayload = {
+  results: DreamingCompileParsedSourceResult[]
+}
 
 export function buildDreamingCompileSystemPrompt(): string {
   return [
@@ -157,8 +158,54 @@ function salvageTruncatedResultsJson(candidate: string): string | null {
 }
 
 /**
- * 按 SourceResult 逐行、行内命题逐条 safeParse；坏行/坏命题丢弃。
- * 零个可解析行 → null。
+ * 清洗单条命题：text / sourceQuote 超长 slice；topicAnchor 单项 slice 到 12、去重、截到 4。
+ * 缺必填或非对象 → null（计入 raw 但不进结果）。
+ */
+export function sanitizeDreamingProposition(
+  prop: unknown
+): z.infer<typeof PropositionSchema> | null {
+  if (prop == null || typeof prop !== 'object' || Array.isArray(prop)) {
+    return null
+  }
+  const obj = prop as { text?: unknown; sourceQuote?: unknown; topicAnchor?: unknown }
+  const textRaw = typeof obj.text === 'string' ? obj.text.trim() : ''
+  const quoteRaw = typeof obj.sourceQuote === 'string' ? obj.sourceQuote.trim() : ''
+  if (!textRaw || !quoteRaw) {
+    return null
+  }
+
+  const text = textRaw.slice(0, DREAMING_PROPOSITION_TEXT_MAX_CHARS)
+  const sourceQuote = quoteRaw.slice(0, DREAMING_SOURCE_QUOTE_MAX_CHARS)
+
+  let topicAnchor: string[] | undefined
+  if (Array.isArray(obj.topicAnchor)) {
+    const cleaned: string[] = []
+    const seen = new Set<string>()
+    for (const item of obj.topicAnchor) {
+      if (typeof item !== 'string') {
+        continue
+      }
+      const sliced = item.trim().slice(0, DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS)
+      if (!sliced || seen.has(sliced)) {
+        continue
+      }
+      seen.add(sliced)
+      cleaned.push(sliced)
+      if (cleaned.length >= DREAMING_TOPIC_ANCHOR_MAX_ITEMS) {
+        break
+      }
+    }
+    if (cleaned.length > 0) {
+      topicAnchor = cleaned
+    }
+  }
+
+  return topicAnchor != null ? { text, sourceQuote, topicAnchor } : { text, sourceQuote }
+}
+
+/**
+ * 按 SourceResult 逐行、行内命题逐条清洗；坏行/坏命题丢弃。
+ * 记录 rawPropositionCount（容错前条数）；零个可解析行 → null。
  */
 function tolerantParsePayload(json: unknown): DreamingCompileLlmPayload | null {
   if (json == null || typeof json !== 'object' || Array.isArray(json)) {
@@ -169,15 +216,9 @@ function tolerantParsePayload(json: unknown): DreamingCompileLlmPayload | null {
     return null
   }
 
-  const results: DreamingCompileLlmPayload['results'] = []
+  const results: DreamingCompileParsedSourceResult[] = []
 
   for (const row of resultsRaw) {
-    const whole = SourceResultSchema.safeParse(row)
-    if (whole.success) {
-      results.push(whole.data)
-      continue
-    }
-
     if (row == null || typeof row !== 'object' || Array.isArray(row)) {
       continue
     }
@@ -193,23 +234,31 @@ function tolerantParsePayload(json: unknown): DreamingCompileLlmPayload | null {
     const propsRaw = (row as { propositions?: unknown }).propositions
     if (!Array.isArray(propsRaw)) {
       // 缺 propositions 的半残行：仍保留空命题行，便于全覆盖 empty 语义
-      results.push({ sourceId: sourceIdParsed.data, propositions: [] })
+      results.push({
+        sourceId: sourceIdParsed.data,
+        propositions: [],
+        rawPropositionCount: 0
+      })
       continue
     }
 
-    const propositions: DreamingCompileLlmPayload['results'][number]['propositions'] = []
+    const rawPropositionCount = propsRaw.length
+    const propositions: DreamingCompileParsedSourceResult['propositions'] = []
     for (const prop of propsRaw) {
       if (propositions.length >= DREAMING_MAX_PROPOSITIONS_PER_SOURCE) {
         continue
       }
-      const parsedProp = PropositionSchema.safeParse(prop)
-      if (parsedProp.success) {
-        propositions.push(parsedProp.data)
+      const sanitized = sanitizeDreamingProposition(prop)
+      if (sanitized != null) {
+        propositions.push(sanitized)
       }
-      // 坏命题丢弃；该源「原始」命题数以容错后为准（filter status 定义不变）
     }
 
-    results.push({ sourceId: sourceIdParsed.data, propositions })
+    results.push({
+      sourceId: sourceIdParsed.data,
+      propositions,
+      rawPropositionCount
+    })
   }
 
   if (results.length === 0) {
@@ -282,8 +331,8 @@ export type DreamingCompileFilterResult = {
 /**
  * 按请求 source 全覆盖输出 + 逐字 sourceQuote 过滤。
  * - ok：过滤后 propositions ≥ 1
- * - empty：LLM 对该 source 返回了行且原始 propositions 为 0
- * - dropped：LLM 返回 ≥ 1 条但全部因空引用/非逐字被过滤
+ * - empty：LLM 对该 source 返回了行且**原始** propositions 为 0（仅此）
+ * - dropped：原始 ≥ 1 但容错后全丢，或全部因空引用/非逐字被过滤
  * - omitted：LLM 未返回该 source 的行
  */
 export function filterDreamingCompileResults(
@@ -291,7 +340,7 @@ export function filterDreamingCompileResults(
   sources: readonly DreamingCompileSource[],
   allowedIds: ReadonlySet<string>
 ): DreamingCompileFilterResult {
-  const llmBySourceId = new Map<string, DreamingCompileLlmPayload['results'][number]>()
+  const llmBySourceId = new Map<string, DreamingCompileParsedSourceResult>()
   for (const row of parsed.results) {
     if (!allowedIds.has(row.sourceId)) {
       continue
@@ -308,6 +357,7 @@ export function filterDreamingCompileResults(
       return { sourceId: source.id, status: 'omitted', propositions: [] }
     }
 
+    const rawCount = row.rawPropositionCount
     const propositions = row.propositions.filter(prop => {
       if (!isVerbatimSourceQuote(prop.sourceQuote, source)) {
         droppedQuoteCount += 1
@@ -316,7 +366,7 @@ export function filterDreamingCompileResults(
       return true
     })
 
-    if (row.propositions.length === 0) {
+    if (rawCount === 0) {
       return { sourceId: source.id, status: 'empty', propositions: [] }
     }
     if (propositions.length === 0) {

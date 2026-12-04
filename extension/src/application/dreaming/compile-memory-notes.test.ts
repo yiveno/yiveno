@@ -66,11 +66,16 @@ vi.mock('@/application/dreaming/schedule-proposition-embeddings', () => ({
 import { requestDreamingCompileBatch } from '@/application/dreaming/dreaming-llm-client'
 import {
   compileMemoryNotesTick,
+  DREAMING_COMPILE_NOTE_MAX_CHARS,
+  DREAMING_COMPILE_TITLE_MAX_CHARS,
   isCompileCatchUpDue,
-  maybeCatchUpCompileOnStartup
+  maybeCatchUpCompileOnStartup,
+  resetCompileMemoryNotesTickInFlightForTests,
+  toCompileInput
 } from '@/application/dreaming/compile-memory-notes'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
 import { DREAMING_ALARM_PERIOD_MINUTES } from '@/core/dreaming/dreaming-constants'
+import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
@@ -100,9 +105,11 @@ function makeStaleNote(sourceId: string, sourceUpdatedAt: string): MemoryNoteRec
 describe('compile-memory-notes', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetCompileMemoryNotesTickInFlightForTests()
     vi.mocked(getUserSettings).mockResolvedValue({
       aiFeaturesEnabled: true
     } as Awaited<ReturnType<typeof getUserSettings>>)
+    vi.mocked(getWorkerApiAccessToken).mockResolvedValue('tok')
     vi.mocked(memoryNotesMetaRepository.readRunCursor).mockResolvedValue(null)
     vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([])
     vi.mocked(memoryNotesRepository.deleteBySource).mockResolvedValue(0)
@@ -472,5 +479,184 @@ describe('compile-memory-notes', () => {
 
     await maybeCatchUpCompileOnStartup()
     expect(requestDreamingCompileBatch).not.toHaveBeenCalled()
+  })
+
+  it('游标停在高位 UUID、新 gap 条目 UUID 更小时仍被编译（本 tick 回绕一次）', async () => {
+    const lowId = '11111111-1111-4111-8111-111111111111'
+    const highCursor = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Wrap gap source', url: 'https://example.com/wrap' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    // 固定为更小 UUID，模拟游标高位后新增 gap
+    Object.assign(item, { id: lowId })
+
+    vi.mocked(memoryNotesMetaRepository.readRunCursor).mockResolvedValue({
+      dreamRunId: 'dream_high_cursor',
+      lastCursor: highCursor,
+      lastRunAt: '2026-12-01T00:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([])
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: lowId,
+          status: 'ok',
+          propositions: [
+            {
+              text: 'wrap prop',
+              sourceQuote: 'Wrap gap source',
+              topicAnchor: ['wrap']
+            }
+          ]
+        }
+      ]
+    })
+    vi.mocked(memoryNotesRepository.putProposition).mockResolvedValue(
+      makeStaleNote(lowId, item.updatedAt)
+    )
+
+    const result = await compileMemoryNotesTick()
+
+    expect(result.skipped).toBe(false)
+    expect(result.processedSources).toBe(1)
+    expect(requestDreamingCompileBatch).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(requestDreamingCompileBatch).mock.calls[0]![0][0]!.id).toBe(lowId)
+  })
+
+  it('并发 tick → 第二次 skipped tick_in_flight，不双跑 LLM', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'In flight source', url: 'https://example.com/inflight' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+
+    let release!: (value: Awaited<ReturnType<typeof requestDreamingCompileBatch>>) => void
+    const gate = new Promise<Awaited<ReturnType<typeof requestDreamingCompileBatch>>>(resolve => {
+      release = resolve
+    })
+    vi.mocked(requestDreamingCompileBatch).mockImplementation(() => gate)
+
+    const firstPromise = compileMemoryNotesTick()
+    // 等第一趟进入 LLM 等待
+    await vi.waitFor(() => {
+      expect(requestDreamingCompileBatch).toHaveBeenCalledTimes(1)
+    })
+
+    const second = await compileMemoryNotesTick()
+    expect(second.skipped).toBe(true)
+    expect(second.reason).toBe('tick_in_flight')
+    expect(requestDreamingCompileBatch).toHaveBeenCalledTimes(1)
+
+    release({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: item.id,
+          status: 'ok',
+          propositions: [
+            {
+              text: 'inflight prop',
+              sourceQuote: 'In flight source',
+              topicAnchor: ['inflight']
+            }
+          ]
+        }
+      ]
+    })
+    const first = await firstPromise
+    expect(first.skipped).toBe(false)
+    expect(first.processedSources).toBe(1)
+  })
+
+  it('toCompileInput：title/note 超长 slice 到 schema 上限', () => {
+    const longTitle = 'T'.repeat(DREAMING_COMPILE_TITLE_MAX_CHARS + 80)
+    const longNote = 'N'.repeat(DREAMING_COMPILE_NOTE_MAX_CHARS + 120)
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: longTitle, url: 'https://example.com/poison' },
+      clues: { note: longNote },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    const input = toCompileInput(item)
+    expect(input).not.toBeNull()
+    expect(input!.title).toHaveLength(DREAMING_COMPILE_TITLE_MAX_CHARS)
+    expect(input!.note).toHaveLength(DREAMING_COMPILE_NOTE_MAX_CHARS)
+  })
+
+  it('延后 tick（无成功处理）不得 touchLastRunAt', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Deferred source', url: 'https://example.com/deferred' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: false,
+      deferred: true,
+      errorCode: 'daily_cap_exceeded'
+    })
+
+    const result = await compileMemoryNotesTick()
+    expect(result.deferred).toBe(true)
+    expect(result.processedSources).toBe(0)
+
+    const touchFlags = vi
+      .mocked(memoryNotesMetaRepository.commitRunCursor)
+      .mock.calls.map(call => call[3]?.touchLastRunAt === true)
+    expect(touchFlags.every(flag => flag === false)).toBe(true)
+  })
+
+  it('成功处理 source 时 touchLastRunAt=true', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Success source', url: 'https://example.com/success' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: item.id,
+          status: 'ok',
+          propositions: [
+            {
+              text: 'success prop',
+              sourceQuote: 'Success source',
+              topicAnchor: ['ok']
+            }
+          ]
+        }
+      ]
+    })
+    vi.mocked(memoryNotesRepository.putProposition).mockResolvedValue(
+      makeStaleNote(item.id, item.updatedAt)
+    )
+
+    await compileMemoryNotesTick()
+    const touched = vi
+      .mocked(memoryNotesMetaRepository.commitRunCursor)
+      .mock.calls.some(call => call[3]?.touchLastRunAt === true)
+    expect(touched).toBe(true)
   })
 })

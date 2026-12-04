@@ -138,27 +138,35 @@ export class MemoryNotesMetaRepository {
     return meta != null && meta.schemaVersion === DREAMING_SCHEMA_VERSION
   }
 
-  /** 把游标快照写回 meta（每批提交一次，供中断续跑）。 */
+  /**
+   * 把游标快照写回 meta（每批提交一次，供中断续跑）。
+   * `touchLastRunAt` 默认 false：失败/延后/仅推进游标不得改 lastRunAt；
+   * 仅有 source 成功处理（ok/empty）时传 true，供启动补跑超期判断。
+   */
   async commitRunCursor(
     ownerId: string,
     cursor: DreamRunCursor,
-    itemCount?: number
+    itemCount?: number,
+    options?: { touchLastRunAt?: boolean }
   ): Promise<void> {
     const existing = await this.getOrCreateMeta(ownerId)
+    const touchLastRunAt = options?.touchLastRunAt === true
+    const nextLastRunAt = touchLastRunAt ? cursor.lastRunAt : existing.lastRunAt
     await this.putMeta({
       ...existing,
       schemaVersion: DREAMING_SCHEMA_VERSION,
       lastDreamRunId: cursor.dreamRunId,
       lastCursor: cursor.lastCursor,
-      lastRunAt: cursor.lastRunAt,
+      lastRunAt: nextLastRunAt,
       dirty: false,
       ...(itemCount != null ? { itemCount } : {}),
-      builtAt: cursor.lastRunAt ?? existing.builtAt
+      builtAt: touchLastRunAt ? (cursor.lastRunAt ?? existing.builtAt) : existing.builtAt
     })
     logger.info('Dreaming', 'run 游标已提交', {
       ownerId,
       dreamRunId: cursor.dreamRunId,
-      lastCursor: cursor.lastCursor || '(empty)'
+      lastCursor: cursor.lastCursor || '(empty)',
+      touchLastRunAt
     })
   }
 

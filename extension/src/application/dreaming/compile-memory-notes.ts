@@ -46,16 +46,23 @@ function buildSourceText(item: MemoryItem): string | null {
   return combined.length > 0 ? combined.slice(0, 4000) : null
 }
 
-function toCompileInput(item: MemoryItem): DreamingCompileSourceInput | null {
+/** 与 Worker DreamingCompileSourceSchema 对齐：title≤500、note≤2000。 */
+export const DREAMING_COMPILE_TITLE_MAX_CHARS = 500
+export const DREAMING_COMPILE_NOTE_MAX_CHARS = 2000
+
+/** 将 MemoryItem 转为编译请求输入；title/note 超长 slice，避免毒丸撑爆 schema。 */
+export function toCompileInput(item: MemoryItem): DreamingCompileSourceInput | null {
   const text = buildSourceText(item)
   if (!text) {
     return null
   }
-  const title =
+  const titleRaw =
     item.type === 'text_excerpt'
       ? item.payload.pageTitle?.trim() || item.clues.title?.trim()
       : item.payload.title.trim()
-  const note = item.clues.note?.trim()
+  const noteRaw = item.clues.note?.trim()
+  const title = titleRaw ? titleRaw.slice(0, DREAMING_COMPILE_TITLE_MAX_CHARS) : undefined
+  const note = noteRaw ? noteRaw.slice(0, DREAMING_COMPILE_NOTE_MAX_CHARS) : undefined
   return {
     id: item.id,
     type: item.type,
@@ -247,8 +254,28 @@ export async function maybeCatchUpCompileOnStartup(): Promise<void> {
   }
 }
 
+/** 模块级 in-flight：并发 tick 不得双跑 LLM。 */
+let compileTickInFlight: Promise<CompileMemoryNotesTickResult> | null = null
+
 /** 一次 alarm tick：有界批次数；中断后续跑靠游标。 */
 export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickResult> {
+  if (compileTickInFlight != null) {
+    logger.info('Dreaming', '编译跳过：tick 已在进行中')
+    return skippedTickResult('tick_in_flight', false)
+  }
+
+  compileTickInFlight = runCompileMemoryNotesTick().finally(() => {
+    compileTickInFlight = null
+  })
+  return compileTickInFlight
+}
+
+/** 测试用：重置 in-flight 守卫（单测隔离）。 */
+export function resetCompileMemoryNotesTickInFlightForTests(): void {
+  compileTickInFlight = null
+}
+
+async function runCompileMemoryNotesTick(): Promise<CompileMemoryNotesTickResult> {
   const settings = await getUserSettings()
   if (!settings.aiFeaturesEnabled) {
     logger.info('Dreaming', '编译跳过：aiFeaturesEnabled=false')
@@ -265,10 +292,13 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
   const existingCursor = await memoryNotesMetaRepository.readRunCursor(ownerId)
   let cursor: DreamRunCursor = existingCursor ?? startDreamRun()
   if (existingCursor == null) {
-    await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor)
+    // 开新 run 不推进 lastRunAt（尚无成功进展）
+    await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor, undefined, {
+      touchLastRunAt: false
+    })
   }
 
-  const gapIds = await listGapSourceIds(ownerId)
+  let gapIds = await listGapSourceIds(ownerId)
   logger.info('Dreaming', '缺口扫描完成', {
     ownerId,
     gapCount: gapIds.length,
@@ -280,11 +310,54 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
   let failedSources = 0
   let writtenPropositions = 0
   let deferred = false
+  /** 每 tick 至多回绕一次，防止无限开新 run */
+  let wrappedThisTick = false
+  /** 本 tick 已尝试过的源（回绕时排除，避免同 tick 双跑 LLM） */
+  const attemptedSourceIds = new Set<string>()
 
   for (let batchIndex = 0; batchIndex < DREAMING_COMPILE_MAX_BATCHES_PER_TICK; batchIndex += 1) {
-    const pending = pickPendingSourceIdsAfterCursor(gapIds, cursor, DREAMING_COMPILE_BATCH_SIZE)
+    let pending = pickPendingSourceIdsAfterCursor(
+      gapIds,
+      cursor,
+      DREAMING_COMPILE_BATCH_SIZE
+    ).filter(id => !attemptedSourceIds.has(id))
     if (pending.length === 0) {
-      break
+      // 游标停在高位、仍有不可达缺口 → 开新 run 回绕；重扫 gap，排除本 tick 已尝试 id
+      if (!wrappedThisTick) {
+        gapIds = await listGapSourceIds(ownerId)
+        const unreachableGaps = gapIds.filter(
+          id =>
+            !attemptedSourceIds.has(id) &&
+            (cursor.lastCursor === '' || id.localeCompare(cursor.lastCursor) <= 0)
+        )
+        if (unreachableGaps.length === 0) {
+          break
+        }
+        cursor = startDreamRun()
+        wrappedThisTick = true
+        await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor, undefined, {
+          touchLastRunAt: false
+        })
+        logger.info('Dreaming', '游标回绕：pending 空但 gap 非空，开新 run 继续本 tick', {
+          gapCount: gapIds.length,
+          unreachableCount: unreachableGaps.length,
+          dreamRunId: cursor.dreamRunId
+        })
+        pending = pickPendingSourceIdsAfterCursor(
+          gapIds,
+          cursor,
+          DREAMING_COMPILE_BATCH_SIZE
+        ).filter(id => !attemptedSourceIds.has(id))
+        if (pending.length === 0) {
+          break
+        }
+      } else {
+        break
+      }
+    }
+
+    for (const id of pending) {
+      attemptedSourceIds.add(id)
     }
 
     const items: MemoryItem[] = []
@@ -299,11 +372,13 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
       .filter((row): row is DreamingCompileSourceInput => row != null)
 
     if (compileInputs.length === 0) {
-      // 推进游标跳过空文本源
+      // 推进游标跳过空文本源（不推进 lastRunAt）
       for (const id of pending) {
         cursor = advanceDreamRunCursor(cursor, id)
       }
-      await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor)
+      await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor, undefined, {
+        touchLastRunAt: false
+      })
       continue
     }
 
@@ -326,8 +401,9 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
     for (const item of items) {
       const row = bySource.get(item.id)
       const status = resolveCompileSourceStatus(row)
+      const succeeded = status === 'ok' || status === 'empty'
 
-      if (status === 'ok' || status === 'empty') {
+      if (succeeded) {
         writtenPropositions += await writePropositionsForSource({
           ownerId,
           item,
@@ -346,7 +422,9 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
       }
 
       cursor = advanceDreamRunCursor(cursor, item.id)
-      await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor)
+      await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor, undefined, {
+        touchLastRunAt: succeeded
+      })
     }
   }
 
@@ -362,7 +440,10 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
   }
 
   const itemCount = await memoryNotesRepository.countByOwner(ownerId)
-  await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor, itemCount)
+  // 失败/延后且无成功处理 → 不推进 lastRunAt
+  await memoryNotesMetaRepository.commitRunCursor(ownerId, cursor, itemCount, {
+    touchLastRunAt: processedSources > 0
+  })
 
   logger.info('Dreaming', '编译 tick 完成', {
     dreamRunId: cursor.dreamRunId,
@@ -371,6 +452,7 @@ export async function compileMemoryNotesTick(): Promise<CompileMemoryNotesTickRe
     writtenPropositions,
     deferred,
     restartedRunForRetry,
+    wrappedThisTick,
     itemCount
   })
 

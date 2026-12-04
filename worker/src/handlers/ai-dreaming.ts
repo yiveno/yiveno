@@ -3,7 +3,11 @@
  */
 
 import type { Env } from '../types/env'
-import { resolveHostedModelForTask, resolveHostedMaxTokensForTask } from '../config/ai-task-kind'
+import {
+  resolveDreamingAdaptiveMaxTokens,
+  resolveHostedModelForTask,
+  resolveHostedMaxTokensForTask
+} from '../config/ai-task-kind'
 import { isAiChatProviderConfigured, resolveAiChatProvider } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
 import {
@@ -86,7 +90,11 @@ export async function handleDreamingComplete(
   }
 
   const model = resolveHostedModelForTask(env, taskKind)
-  const maxTokens = resolveHostedMaxTokensForTask(taskKind, undefined)
+  // 按批次自适应；resolveHostedMaxTokensForTask 允许 dreaming cap 高于全局 1024
+  const maxTokens = resolveHostedMaxTokensForTask(
+    taskKind,
+    resolveDreamingAdaptiveMaxTokens(sources.length)
+  )
   const completer = resolveAiChatCompleter(env)
 
   let rawText: string

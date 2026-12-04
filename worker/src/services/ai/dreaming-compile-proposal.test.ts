@@ -3,10 +3,14 @@ import { describe, expect, it } from 'bun:test'
 import {
   DREAMING_BATCH_MAX_SOURCES,
   DREAMING_PROPOSITION_TEXT_MAX_CHARS,
+  DREAMING_SOURCE_QUOTE_MAX_CHARS,
+  DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS,
+  DREAMING_TOPIC_ANCHOR_MAX_ITEMS,
   DreamingCompileRequestSchema,
   buildDreamingCompileSystemPrompt,
   filterDreamingCompileResults,
   parseDreamingCompileText,
+  sanitizeDreamingProposition,
   type DreamingCompileSource
 } from './dreaming-compile-proposal'
 
@@ -62,6 +66,7 @@ describe('dreaming-compile-proposal', () => {
         results: [
           {
             sourceId: SOURCE_ID,
+            rawPropositionCount: 1,
             propositions: [
               {
                 text: 'Invented claim.',
@@ -87,6 +92,7 @@ describe('dreaming-compile-proposal', () => {
         results: [
           {
             sourceId: SOURCE_ID,
+            rawPropositionCount: 1,
             propositions: [
               {
                 text: 'People organize information.',
@@ -111,6 +117,7 @@ describe('dreaming-compile-proposal', () => {
         results: [
           {
             sourceId: SOURCE_ID,
+            rawPropositionCount: 1,
             propositions: [
               {
                 text: 'About personal libraries.',
@@ -144,7 +151,7 @@ describe('dreaming-compile-proposal', () => {
     const source = makeSource()
     const filtered = filterDreamingCompileResults(
       {
-        results: [{ sourceId: SOURCE_ID, propositions: [] }]
+        results: [{ sourceId: SOURCE_ID, propositions: [], rawPropositionCount: 0 }]
       },
       [source],
       new Set([SOURCE_ID])
@@ -152,6 +159,27 @@ describe('dreaming-compile-proposal', () => {
     expect(filtered.results[0]!.status).toBe('empty')
     expect(filtered.results[0]!.propositions).toHaveLength(0)
     expect(filtered.droppedQuoteCount).toBe(0)
+  })
+
+  it('原始 >0 但容错后全丢 → status dropped（非 empty）', () => {
+    const source = makeSource()
+    const raw = JSON.stringify({
+      results: [
+        {
+          sourceId: SOURCE_ID,
+          propositions: [
+            { text: '', sourceQuote: 'organize information' },
+            { text: 'Missing quote only', sourceQuote: '' }
+          ]
+        }
+      ]
+    })
+    const parsed = parseDreamingCompileText(raw)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.results[0]!.rawPropositionCount).toBe(2)
+    expect(parsed!.results[0]!.propositions).toHaveLength(0)
+    const filtered = filterDreamingCompileResults(parsed!, [source], new Set([SOURCE_ID]))
+    expect(filtered.results[0]!.status).toBe('dropped')
   })
 
   it('未知 sourceId 仍排除；请求 source 仍全覆盖为 omitted', () => {
@@ -162,6 +190,7 @@ describe('dreaming-compile-proposal', () => {
         results: [
           {
             sourceId: unknownId,
+            rawPropositionCount: 1,
             propositions: [
               {
                 text: 'Should not appear.',
@@ -180,8 +209,9 @@ describe('dreaming-compile-proposal', () => {
     expect(filtered.droppedQuoteCount).toBe(0)
   })
 
-  it('单命题超长只丢该命题，同行其它命题保留', () => {
-    const longText = 'x'.repeat(DREAMING_PROPOSITION_TEXT_MAX_CHARS + 1)
+  it('text / sourceQuote 超长 → slice 到上限而非丢弃', () => {
+    const longText = 'x'.repeat(DREAMING_PROPOSITION_TEXT_MAX_CHARS + 40)
+    const longQuote = `organize information${'y'.repeat(DREAMING_SOURCE_QUOTE_MAX_CHARS)}`
     const raw = JSON.stringify({
       results: [
         {
@@ -189,7 +219,7 @@ describe('dreaming-compile-proposal', () => {
           propositions: [
             {
               text: longText,
-              sourceQuote: 'organize information'
+              sourceQuote: longQuote
             },
             {
               text: 'People organize information.',
@@ -202,8 +232,31 @@ describe('dreaming-compile-proposal', () => {
     const parsed = parseDreamingCompileText(raw)
     expect(parsed).not.toBeNull()
     expect(parsed!.results).toHaveLength(1)
-    expect(parsed!.results[0]!.propositions).toHaveLength(1)
-    expect(parsed!.results[0]!.propositions[0]!.text).toBe('People organize information.')
+    expect(parsed!.results[0]!.propositions).toHaveLength(2)
+    expect(parsed!.results[0]!.propositions[0]!.text).toHaveLength(
+      DREAMING_PROPOSITION_TEXT_MAX_CHARS
+    )
+    expect(parsed!.results[0]!.propositions[0]!.sourceQuote).toHaveLength(
+      DREAMING_SOURCE_QUOTE_MAX_CHARS
+    )
+    expect(parsed!.results[0]!.propositions[1]!.text).toBe('People organize information.')
+  })
+
+  it('topicAnchor 超长单项 slice+去重+截到 4，不整条丢弃', () => {
+    const longTerm = 'a'.repeat(DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS + 5)
+    const sanitized = sanitizeDreamingProposition({
+      text: 'People organize information.',
+      sourceQuote: 'organize information',
+      topicAnchor: [longTerm, longTerm, 'beta', 'gamma', 'delta', 'epsilon']
+    })
+    expect(sanitized).not.toBeNull()
+    expect(sanitized!.topicAnchor).toEqual([
+      'a'.repeat(DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS),
+      'beta',
+      'gamma',
+      'delta'
+    ])
+    expect(sanitized!.topicAnchor).toHaveLength(DREAMING_TOPIC_ANCHOR_MAX_ITEMS)
   })
 
   it('单行坏（非法 sourceId）只丢该行，其它行保留', () => {

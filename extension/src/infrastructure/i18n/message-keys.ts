@@ -912,6 +912,7 @@ export const MESSAGE_KEYS = [
   'review_empty_dreaming_off_open_settings',
   'review_empty_no_notes_title',
   'review_empty_no_notes_body',
+  'review_empty_not_signed_in_body',
   'review_empty_no_yesterday',
   'review_open_source',
   'settings_behavior_group_label',

@@ -3395,10 +3395,10 @@
     "message": "重试"
   },
   "review_section_today_title": {
-    "message": "今天存的几件事"
+    "message": "今天新整理的几件事"
   },
   "review_section_groups_title": {
-    "message": "昨天存的几件事"
+    "message": "昨天新整理的几件事"
   },
   "review_section_featured_title": {
     "message": "值得再看的一件"
@@ -3472,7 +3472,7 @@
     }
   },
   "review_today_groups_truncated": {
-    "message": "今天共 $1 条命题，仅显示前 $2 条",
+    "message": "今天新整理 $1 条，仅显示前 $2 条",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -3485,7 +3485,7 @@
     }
   },
   "review_groups_truncated": {
-    "message": "昨天共 $1 条命题，仅显示前 $2 条",
+    "message": "昨天新整理 $1 条，仅显示前 $2 条",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -3512,8 +3512,11 @@
   "review_empty_no_notes_body": {
     "message": "保存新内容后，Dreaming 会在半小时内编译出命题。"
   },
+  "review_empty_not_signed_in_body": {
+    "message": "登录后 Dreaming 才会编译命题。"
+  },
   "review_empty_no_yesterday": {
-    "message": "昨天没有新增命题"
+    "message": "昨天没有新整理的命题"
   },
   "review_open_source": {
     "message": "看来源"

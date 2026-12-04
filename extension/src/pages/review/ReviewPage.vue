@@ -249,7 +249,13 @@ onMounted(() => {
 
     <section v-else-if="showNoNotes" class="review-empty" role="status">
       <p class="review-empty-title">{{ t('review_empty_no_notes_title') }}</p>
-      <p class="review-empty-copy">{{ t('review_empty_no_notes_body') }}</p>
+      <p class="review-empty-copy">
+        {{
+          review?.compileBlockedReason === 'not_signed_in'
+            ? t('review_empty_not_signed_in_body')
+            : t('review_empty_no_notes_body')
+        }}
+      </p>
     </section>
 
     <div v-else-if="showReviewBody && review" class="review-body">

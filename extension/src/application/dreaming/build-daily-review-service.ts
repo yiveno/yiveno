@@ -7,6 +7,7 @@ import { buildDailyReview, partitionNotesByLocalDay } from '@/core/dreaming/buil
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { GetDailyReviewResponse } from '@/core/messaging/daily-review-messages'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
@@ -35,6 +36,9 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
   const ownerId = await getCurrentOwnerId()
   const settings = await getUserSettings()
   const aiFeaturesEnabled = settings.aiFeaturesEnabled
+  // 与编译门对齐：无 Worker token → 诚实归因 not_signed_in（不触发编译）
+  const accessToken = await getWorkerApiAccessToken()
+  const compileBlockedReason = accessToken ? null : ('not_signed_in' as const)
 
   const [notes, totalNotes, linkRows] = await Promise.all([
     memoryNotesRepository.listByOwnerUpdated({
@@ -99,7 +103,8 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
     hasFeatured: built.featured != null,
     hasStale: built.stale != null,
     skippedDirtyNotes: built.skippedDirtyNotes,
-    notesHitScanLimit
+    notesHitScanLimit,
+    compileBlockedReason
   })
 
   return {
@@ -115,6 +120,7 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
     skippedDirtyNotes: built.skippedDirtyNotes,
     todayGroupsTruncated: built.todayGroupsTruncated,
     groupsTruncated: built.groupsTruncated,
-    notesHitScanLimit
+    notesHitScanLimit,
+    compileBlockedReason
   }
 }

@@ -3395,10 +3395,10 @@
     "message": "Retry"
   },
   "review_section_today_title": {
-    "message": "Saved today"
+    "message": "Newly organized today"
   },
   "review_section_groups_title": {
-    "message": "What you saved yesterday"
+    "message": "Newly organized yesterday"
   },
   "review_section_featured_title": {
     "message": "Worth another look"
@@ -3472,7 +3472,7 @@
     }
   },
   "review_today_groups_truncated": {
-    "message": "$1 propositions today, showing the first $2",
+    "message": "$1 newly organized today, showing the first $2",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -3485,7 +3485,7 @@
     }
   },
   "review_groups_truncated": {
-    "message": "Yesterday had $1 notes; showing the first $2",
+    "message": "$1 newly organized yesterday; showing the first $2",
     "placeholders": {
       "total": {
         "content": "$1",
@@ -3512,8 +3512,11 @@
   "review_empty_no_notes_body": {
     "message": "Save something new and Dreaming will compile propositions within half an hour."
   },
+  "review_empty_not_signed_in_body": {
+    "message": "Sign in so Dreaming can compile propositions."
+  },
   "review_empty_no_yesterday": {
-    "message": "No new notes yesterday"
+    "message": "Nothing newly organized yesterday"
   },
   "review_open_source": {
     "message": "Open source"

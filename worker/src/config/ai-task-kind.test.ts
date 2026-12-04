@@ -6,10 +6,12 @@ import {
   AI_CHAT_TASK_REGISTRY,
   HOSTED_ROUTE_TASK_KINDS,
   parseAiChatTaskKind,
+  resolveDreamingAdaptiveMaxTokens,
   resolveHostedModelForTask,
   isNlgAiChatTaskKind,
   resolveHostedMaxTokensForTask
 } from './ai-task-kind'
+import { AI_MAX_COMPLETION_TOKENS } from './ai-hosted'
 import { HOSTED_COMPLETE_TASK_KINDS } from '../services/ai/hosted-system-prompts'
 
 /** 指纹表已覆盖的 hosted kind（与 hosted-system-prompts switch / 前缀表对齐；锚行本身不改）。 */
@@ -128,5 +130,39 @@ describe('resolveHostedMaxTokensForTask', () => {
   test('客户端更小 → 保留', () => {
     expect(resolveHostedMaxTokensForTask('nlu', 64)).toBe(64)
     expect(resolveHostedMaxTokensForTask('framing_nlg', 100)).toBe(100)
+  })
+
+  test('dreaming 解析值可达 3000（不被全局 1024 钳死）', () => {
+    expect(AI_CHAT_TASK_MAX_TOKENS.dreaming).toBe(3000)
+    expect(AI_MAX_COMPLETION_TOKENS).toBe(1024)
+    expect(resolveHostedMaxTokensForTask('dreaming', undefined)).toBe(3000)
+    expect(resolveHostedMaxTokensForTask('dreaming', 3000)).toBe(3000)
+    expect(resolveHostedMaxTokensForTask('dreaming', 5000)).toBe(3000)
+  })
+
+  test('hosted 任务仍 ≤1024（全局天花板对 cap≤1024 任务不变）', () => {
+    expect(resolveHostedMaxTokensForTask('nlu', 2000)).toBe(400)
+    expect(resolveHostedMaxTokensForTask('extract', 2000)).toBe(800)
+    expect(resolveHostedMaxTokensForTask('gs_samples', 2000)).toBe(700)
+    expect(resolveHostedMaxTokensForTask('nlu', undefined)).toBeLessThanOrEqual(
+      AI_MAX_COMPLETION_TOKENS
+    )
+    expect(resolveHostedMaxTokensForTask('extract', undefined)).toBeLessThanOrEqual(
+      AI_MAX_COMPLETION_TOKENS
+    )
+  })
+})
+
+describe('resolveDreamingAdaptiveMaxTokens', () => {
+  test('1 条 → 900；8 条 → 3000', () => {
+    expect(resolveDreamingAdaptiveMaxTokens(1)).toBe(900)
+    expect(resolveDreamingAdaptiveMaxTokens(8)).toBe(3000)
+  })
+
+  test('经 resolveHostedMaxTokensForTask 后自适应边界仍成立', () => {
+    expect(resolveHostedMaxTokensForTask('dreaming', resolveDreamingAdaptiveMaxTokens(1))).toBe(900)
+    expect(resolveHostedMaxTokensForTask('dreaming', resolveDreamingAdaptiveMaxTokens(8))).toBe(
+      3000
+    )
   })
 })

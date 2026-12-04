@@ -15,7 +15,7 @@
  * 改既有 prompt 文案：见同文档 §2（指纹同步 / Stage 1 或门禁计数 / 对照表 / 缓存版本自然失效）。
  */
 
-import { clampCompletionMaxTokens, resolveHostedModel } from './ai-hosted'
+import { AI_MAX_COMPLETION_TOKENS, resolveHostedModel } from './ai-hosted'
 
 /** 请求路由：hosted=/api/ai/hosted/complete；dedicated=专用端点。 */
 export type AiChatTaskRoute = 'hosted' | 'dedicated'
@@ -167,12 +167,27 @@ export const AI_CHAT_TASK_MAX_TOKENS: Record<AiChatTaskKind, number> = Object.fr
 /**
  * 按 taskKind 解析 maxTokens：先落到合法区间，再钳到该任务上限。
  * 客户端可传更小值；不得突破任务 cap（防刷）。
+ * 天花板 = max(全局 AI_MAX_COMPLETION_TOKENS, 任务 cap)，使 dreaming 等高于全局值的任务不被 1024 钳死。
  */
 export function resolveHostedMaxTokensForTask(
   taskKind: AiChatTaskKind,
   requested: number | undefined
 ): number {
   const cap = AI_CHAT_TASK_MAX_TOKENS[taskKind]
-  const withinGlobal = clampCompletionMaxTokens(requested, cap)
-  return Math.min(cap, withinGlobal)
+  const ceiling = Math.max(AI_MAX_COMPLETION_TOKENS, cap)
+  const raw = requested ?? cap
+  if (!Number.isFinite(raw)) {
+    return Math.min(cap, Math.max(1, Math.floor(cap)))
+  }
+  const withinCeiling = Math.min(ceiling, Math.max(1, Math.floor(raw)))
+  return Math.min(cap, withinCeiling)
+}
+
+/**
+ * Dreaming 按批次自适应 maxTokens：底 600 + 每源 300，硬顶 3000。
+ * 1 源 → 900；8 源 → 3000。
+ */
+export function resolveDreamingAdaptiveMaxTokens(sourceCount: number): number {
+  const count = Number.isFinite(sourceCount) ? Math.max(0, Math.floor(sourceCount)) : 0
+  return Math.min(3000, 600 + 300 * count)
 }
