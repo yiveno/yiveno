@@ -696,9 +696,6 @@ const trialQuotaText = computed(() => {
                 @update:model-value="handleSyncToggle"
               />
             </div>
-            <p v-if="savingSync" class="settings-status settings-group__status" role="status">
-              {{ t('settings_sync_working') }}
-            </p>
             <AppLinearProgress
               v-if="syncProgressSlot === 'saving'"
               class="settings-long-running-progress"
@@ -991,9 +988,6 @@ const trialQuotaText = computed(() => {
             @update:model-value="handleMcpReadOnlyToggle"
           />
         </div>
-        <p v-if="savingMcpReadOnly" class="settings-status settings-group__status" role="status">
-          {{ t('settings_privacy_working') }}
-        </p>
 
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
 
@@ -1103,9 +1097,14 @@ const trialQuotaText = computed(() => {
                     </span>
                   </summary>
                   <div class="settings-dual-thread-learning" aria-live="polite">
-                    <p v-if="dualThreadLearningLoading" class="settings-toggle-hint">
-                      {{ t('settings_privacy_working') }}
-                    </p>
+                    <template v-if="dualThreadLearningLoading">
+                      <p class="settings-visually-hidden" role="status">
+                        {{ t('settings_privacy_working') }}
+                      </p>
+                      <div class="settings-dual-thread-learning__busy" aria-hidden="true">
+                        <AppSkeleton width="62%" height="12px" />
+                      </div>
+                    </template>
                     <p v-else-if="dualThreadLearningError" class="settings-error" role="alert">
                       {{ dualThreadLearningError }}
                     </p>
@@ -1144,18 +1143,33 @@ const trialQuotaText = computed(() => {
                       <p class="settings-dual-thread-learning__label">
                         {{ t('settings_dual_thread_learning_timing') }}
                       </p>
-                      <p class="settings-toggle-hint">
-                        n={{ dualThreadLearningSketch.timingTotalMs?.n ?? 0 }} · p50={{
-                          formatDualThreadLearningTimingMs(
-                            dualThreadLearningSketch.timingTotalMs?.p50
-                          )
-                        }}
-                        · p90={{
-                          formatDualThreadLearningTimingMs(
-                            dualThreadLearningSketch.timingTotalMs?.p90
-                          )
-                        }}
-                      </p>
+                      <ul class="settings-dual-thread-counts">
+                        <li>
+                          {{
+                            t('settings_dual_thread_learning_timing_samples', [
+                              String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
+                            ])
+                          }}
+                        </li>
+                        <li>
+                          {{
+                            t('settings_dual_thread_learning_timing_typical', [
+                              formatDualThreadLearningTimingMs(
+                                dualThreadLearningSketch.timingTotalMs?.p50
+                              )
+                            ])
+                          }}
+                        </li>
+                        <li>
+                          {{
+                            t('settings_dual_thread_learning_timing_most', [
+                              formatDualThreadLearningTimingMs(
+                                dualThreadLearningSketch.timingTotalMs?.p90
+                              )
+                            ])
+                          }}
+                        </li>
+                      </ul>
                       <p class="settings-dual-thread-learning__label">
                         {{ t('settings_dual_thread_learning_failures') }}
                       </p>
@@ -1234,6 +1248,8 @@ const trialQuotaText = computed(() => {
               >
                 <AppButton
                   type="button"
+                  :busy="dataWorking"
+                  :busy-label="t('settings_privacy_working')"
                   :disabled="
                     dataWorking ||
                     exportWorking ||
@@ -1245,11 +1261,7 @@ const trialQuotaText = computed(() => {
                   variant="outlined"
                   @click="handleClearLocalRecallAdaptation"
                 >
-                  {{
-                    dataWorking
-                      ? t('settings_privacy_working')
-                      : t('settings_data_clear_recall_adaptation_action')
-                  }}
+                  {{ t('settings_data_clear_recall_adaptation_action') }}
                 </AppButton>
               </SettingsActionRow>
             </div>
@@ -1265,6 +1277,8 @@ const trialQuotaText = computed(() => {
               >
                 <AppButton
                   type="button"
+                  :busy="dataWorking"
+                  :busy-label="t('settings_privacy_working')"
                   :disabled="
                     dataWorking ||
                     exportWorking ||
@@ -1277,11 +1291,7 @@ const trialQuotaText = computed(() => {
                   tone="danger"
                   @click="handleClearLocalMemory"
                 >
-                  {{
-                    dataWorking
-                      ? t('settings_privacy_working')
-                      : t('settings_data_clear_local_action')
-                  }}
+                  {{ t('settings_data_clear_local_action') }}
                 </AppButton>
               </SettingsActionRow>
               <template v-if="signedIn">
@@ -1292,17 +1302,15 @@ const trialQuotaText = computed(() => {
                 >
                   <AppButton
                     type="button"
+                    :busy="dataWorking"
+                    :busy-label="t('settings_privacy_working')"
                     :disabled="dataWorking || signingOut || savingSync"
                     :title="t('settings_privacy_delete_cloud')"
                     variant="outlined"
                     tone="danger"
                     @click="handleDeleteCloudMemory"
                   >
-                    {{
-                      dataWorking
-                        ? t('settings_privacy_working')
-                        : t('settings_privacy_delete_cloud_action')
-                    }}
+                    {{ t('settings_privacy_delete_cloud_action') }}
                   </AppButton>
                 </SettingsActionRow>
                 <SettingsActionRow
@@ -1313,16 +1321,14 @@ const trialQuotaText = computed(() => {
                   <AppButton
                     type="button"
                     tone="danger"
+                    :busy="dataWorking"
+                    :busy-label="t('settings_privacy_working')"
                     :disabled="dataWorking || signingOut || savingSync"
                     :title="t('settings_privacy_delete_account')"
                     variant="outlined"
                     @click="openDeleteAccountDialog"
                   >
-                    {{
-                      dataWorking
-                        ? t('settings_privacy_working')
-                        : t('settings_privacy_delete_account_action')
-                    }}
+                    {{ t('settings_privacy_delete_account_action') }}
                   </AppButton>
                 </SettingsActionRow>
               </template>
@@ -1476,7 +1482,7 @@ const trialQuotaText = computed(() => {
           </div>
         </fieldset>
 
-        <p v-if="savingUiLocale" class="settings-status-strip__line" role="status">
+        <p v-if="savingUiLocale" class="settings-visually-hidden" role="status">
           {{ t('settings_language_saving') }}
         </p>
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>

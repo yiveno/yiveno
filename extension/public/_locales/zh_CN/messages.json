@@ -1357,10 +1357,34 @@
     "message": "确认分布"
   },
   "settings_dual_thread_learning_timing": {
-    "message": "耗时（毫秒）"
+    "message": "找东西花了多久"
+  },
+  "settings_dual_thread_learning_timing_samples": {
+    "message": "计时次数：$1",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_dual_thread_learning_timing_typical": {
+    "message": "常见大约：$1",
+    "placeholders": {
+      "MS": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_dual_thread_learning_timing_most": {
+    "message": "多数不超：$1",
+    "placeholders": {
+      "MS": {
+        "content": "$1"
+      }
+    }
   },
   "settings_dual_thread_learning_failures": {
-    "message": "失败环节分布"
+    "message": "哪里没找对"
   },
   "settings_dual_thread_learning_no_attributions": {
     "message": "暂无归因记录"
@@ -3347,31 +3371,31 @@
     "message": "未知"
   },
   "settings_dual_thread_learning_stage_not_captured": {
-    "message": "目标未进库"
+    "message": "从没存过"
   },
   "settings_dual_thread_learning_stage_index_gap": {
-    "message": "索引缺口"
+    "message": "库里还找不太到"
   },
   "settings_dual_thread_learning_stage_candidate_miss": {
-    "message": "未进候选"
+    "message": "没进短名单"
   },
   "settings_dual_thread_learning_stage_understand_skew": {
-    "message": "理解偏离"
+    "message": "线索理解偏了"
   },
   "settings_dual_thread_learning_stage_rank_wrong": {
-    "message": "排序错排"
+    "message": "排错了顺序"
   },
   "settings_dual_thread_learning_stage_clue_insufficient": {
-    "message": "线索过薄"
+    "message": "线索太薄"
   },
   "settings_dual_thread_learning_stage_absent_honest": {
-    "message": "诚实无相关"
+    "message": "本来就没有相关项"
   },
   "settings_dual_thread_learning_stage_ux_friction": {
-    "message": "体验摩擦"
+    "message": "中途卡住了"
   },
   "settings_dual_thread_learning_stage_unknown": {
-    "message": "证据不足"
+    "message": "信号不够"
   },
   "page_title_review": {
     "message": "每日回顾 · Yiveno"
@@ -3384,6 +3408,9 @@
   },
   "review_nav_open": {
     "message": "每日回顾"
+  },
+  "review_nav_busy": {
+    "message": "打开中…"
   },
   "review_loading": {
     "message": "正在加载回顾…"

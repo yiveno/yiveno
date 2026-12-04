@@ -365,6 +365,13 @@
   color: var(--on-surface-muted);
 }
 
+/** 学习面板加载：等高骨架，避免显隐挤动相邻行 */
+.settings-dual-thread-learning__busy {
+  display: grid;
+  align-content: center;
+  min-height: calc(var(--text-caption) * var(--leading-tight) + var(--space-2xs));
+}
+
 .settings-dual-thread-learning {
   display: grid;
   gap: var(--space-xs);

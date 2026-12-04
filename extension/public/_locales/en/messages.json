@@ -1360,10 +1360,34 @@
     "message": "Confirmations"
   },
   "settings_dual_thread_learning_timing": {
-    "message": "Timing (ms)"
+    "message": "How long finds took"
+  },
+  "settings_dual_thread_learning_timing_samples": {
+    "message": "Timed finds: $1",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_dual_thread_learning_timing_typical": {
+    "message": "Typical: $1",
+    "placeholders": {
+      "MS": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_dual_thread_learning_timing_most": {
+    "message": "Most within: $1",
+    "placeholders": {
+      "MS": {
+        "content": "$1"
+      }
+    }
   },
   "settings_dual_thread_learning_failures": {
-    "message": "Failure stages"
+    "message": "Where finds went wrong"
   },
   "settings_dual_thread_learning_no_attributions": {
     "message": "No attributions yet"
@@ -3347,31 +3371,31 @@
     "message": "Unknown"
   },
   "settings_dual_thread_learning_stage_not_captured": {
-    "message": "Not captured"
+    "message": "Never saved"
   },
   "settings_dual_thread_learning_stage_index_gap": {
-    "message": "Index gap"
+    "message": "Not findable in the vault yet"
   },
   "settings_dual_thread_learning_stage_candidate_miss": {
-    "message": "Missed candidates"
+    "message": "Didn't make the shortlist"
   },
   "settings_dual_thread_learning_stage_understand_skew": {
-    "message": "Understanding skew"
+    "message": "Clue was misunderstood"
   },
   "settings_dual_thread_learning_stage_rank_wrong": {
-    "message": "Wrong ranking"
+    "message": "Sorted in the wrong order"
   },
   "settings_dual_thread_learning_stage_clue_insufficient": {
-    "message": "Clue too thin"
+    "message": "Clue was too thin"
   },
   "settings_dual_thread_learning_stage_absent_honest": {
-    "message": "Honestly absent"
+    "message": "Correctly found nothing"
   },
   "settings_dual_thread_learning_stage_ux_friction": {
-    "message": "UX friction"
+    "message": "Got stuck along the way"
   },
   "settings_dual_thread_learning_stage_unknown": {
-    "message": "Unknown"
+    "message": "Not enough signal"
   },
   "page_title_review": {
     "message": "Daily review · Yiveno"
@@ -3384,6 +3408,9 @@
   },
   "review_nav_open": {
     "message": "Daily review"
+  },
+  "review_nav_busy": {
+    "message": "Opening…"
   },
   "review_loading": {
     "message": "Loading your review…"

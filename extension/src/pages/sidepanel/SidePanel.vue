@@ -218,6 +218,8 @@ const portraitBusyFactIdSet = ref<ReadonlySet<string>>(new Set())
 const portraitBusyFactIds = computed(() => [...portraitBusyFactIdSet.value])
 /** 画像常驻入口 pending（busy 唯一真相）。 */
 const portraitEntryBusy = ref(false)
+/** 每日回顾入口 pending（busy 唯一真相）。 */
+const dailyReviewBusy = ref(false)
 /** 扩展已登录且官网 UI 桥为另一账号 */
 const showWebsiteAccountMismatch = ref(false)
 /** 壳级断网薄适配（ADR-021）：本机库可读、云端理解不可用（不可 dismiss；恢复在线自动隐） */
@@ -1643,10 +1645,16 @@ function handleNavigateError(message: string) {
 }
 
 async function openDailyReview(): Promise<void> {
+  if (dailyReviewBusy.value) {
+    return
+  }
+  dailyReviewBusy.value = true
   try {
     await openExtensionReviewPage()
   } catch {
     handleNavigateError(t('error_open_review'))
+  } finally {
+    dailyReviewBusy.value = false
   }
 }
 
@@ -2290,7 +2298,13 @@ onUnmounted(() => {
         @detail-export="enterDetailExportMode"
       />
       <p class="recall-review-entry">
-        <AppButton type="button" variant="text" @click="openDailyReview">
+        <AppButton
+          type="button"
+          variant="text"
+          :busy="dailyReviewBusy"
+          :busy-label="t('review_nav_busy')"
+          @click="openDailyReview"
+        >
           {{ t('review_nav_open') }}
         </AppButton>
         <AppButton
@@ -2384,24 +2398,13 @@ onUnmounted(() => {
           type="button"
           variant="text"
           class="recall-website-connect-cta"
-          :disabled="websiteConnectBusy"
-          :title="
-            websiteConnectBusy
-              ? t('sidepanel_website_connect_cta_busy')
-              : t('sidepanel_website_connect_cta')
-          "
-          :aria-label="
-            websiteConnectBusy
-              ? t('sidepanel_website_connect_cta_busy_aria')
-              : t('sidepanel_website_connect_cta_aria')
-          "
+          :busy="websiteConnectBusy"
+          :busy-label="t('sidepanel_website_connect_cta_busy')"
+          :title="t('sidepanel_website_connect_cta')"
+          :aria-label="t('sidepanel_website_connect_cta_aria')"
           @click="connectWebsiteSessionFromBanner"
         >
-          {{
-            websiteConnectBusy
-              ? t('sidepanel_website_connect_cta_busy')
-              : t('sidepanel_website_connect_cta')
-          }}
+          {{ t('sidepanel_website_connect_cta') }}
         </AppButton>
         <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
           {{ websiteConnectError }}
