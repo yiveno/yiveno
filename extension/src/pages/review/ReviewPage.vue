@@ -306,6 +306,18 @@ onMounted(() => {
         <p v-if="review.yesterdayCount === 0" class="review-empty-inline" role="status">
           {{ t('review_empty_no_yesterday') }}
         </p>
+        <!-- 有存量命题但今昨皆无新增时：次级展示编译阻塞原因（勿只留「昨天没有新整理」） -->
+        <p
+          v-if="
+            review.todayCount === 0 &&
+            review.yesterdayCount === 0 &&
+            review.compileBlockedReason === 'not_signed_in'
+          "
+          class="review-blocked-reason"
+          role="status"
+        >
+          {{ t('review_empty_not_signed_in_body') }}
+        </p>
         <template v-else>
           <p v-if="groupsTruncationNote" class="review-truncation" role="status">
             {{ groupsTruncationNote }}
@@ -455,6 +467,7 @@ onMounted(() => {
 .review-empty-title,
 .review-empty-copy,
 .review-empty-inline,
+.review-blocked-reason,
 .review-truncation {
   margin: 0;
   font-size: var(--text-body);
@@ -569,6 +582,13 @@ onMounted(() => {
 }
 
 .review-empty-inline {
+  color: var(--on-surface-muted);
+}
+
+.review-blocked-reason {
+  margin-top: var(--space-2xs);
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
 </style>

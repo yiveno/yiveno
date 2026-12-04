@@ -17,6 +17,7 @@ import {
   clampCompletionMaxTokens,
   resolveHostedModel
 } from '../../config/ai-hosted'
+import { resolveCompletionTokensHardCap } from '../../config/ai-task-kind'
 import type { Env } from '../../types/env'
 import type {
   AiChatCompleteRequest,
@@ -324,7 +325,12 @@ export const gatewayCompatAiChatProvider: AiChatProvider = {
     const vendor = parseVendorPrefix(model)
     const apiKey = resolveApiKey(env, vendor)
 
-    const maxTokens = clampCompletionMaxTokens(request.maxTokens, 256)
+    // 尊重任务天花板（dreaming 可达 3000）；无 taskKind 仍硬顶 1024
+    const maxTokens = clampCompletionMaxTokens(
+      request.maxTokens,
+      256,
+      resolveCompletionTokensHardCap(request.taskKind)
+    )
     const temperature = request.temperature ?? 0
     const disableThinking = request.disableThinking !== false
     const messages = resolveMessages(request)

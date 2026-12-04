@@ -84,11 +84,20 @@ export function resolveDeepSeekChatCompletionsUrl(env: DeepSeekEndpointEnv): str
 
 /**
  * 将客户端 maxTokens 钳制到合法区间。
+ * `hardCap` 默认全局 1024；dreaming 等任务可传入更高任务天花板（见 resolveCompletionTokensHardCap）。
  */
-export function clampCompletionMaxTokens(requested: number | undefined, fallback: number): number {
+export function clampCompletionMaxTokens(
+  requested: number | undefined,
+  fallback: number,
+  hardCap: number = AI_MAX_COMPLETION_TOKENS
+): number {
+  const cap =
+    Number.isFinite(hardCap) && hardCap > 0 ? Math.floor(hardCap) : AI_MAX_COMPLETION_TOKENS
   const raw = requested ?? fallback
-  if (!Number.isFinite(raw)) return fallback
-  return Math.min(AI_MAX_COMPLETION_TOKENS, Math.max(1, Math.floor(raw)))
+  if (!Number.isFinite(raw)) {
+    return Math.min(cap, Math.max(1, Math.floor(fallback)))
+  }
+  return Math.min(cap, Math.max(1, Math.floor(raw)))
 }
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {

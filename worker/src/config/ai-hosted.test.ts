@@ -1,10 +1,26 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  AI_MAX_COMPLETION_TOKENS,
+  clampCompletionMaxTokens,
   isDeepSeekAiGatewayEnabled,
   isQuotaExemptUser,
   resolveDeepSeekChatCompletionsUrl
 } from './ai-hosted'
+
+describe('clampCompletionMaxTokens', () => {
+  test('默认硬顶 1024', () => {
+    expect(clampCompletionMaxTokens(99999, 256)).toBe(AI_MAX_COMPLETION_TOKENS)
+    expect(clampCompletionMaxTokens(64, 256)).toBe(64)
+    expect(clampCompletionMaxTokens(undefined, 256)).toBe(256)
+  })
+
+  test('可选 hardCap 允许 dreaming 3000 透传', () => {
+    expect(clampCompletionMaxTokens(3000, 256, 3000)).toBe(3000)
+    expect(clampCompletionMaxTokens(5000, 256, 3000)).toBe(3000)
+    expect(clampCompletionMaxTokens(900, 256, 3000)).toBe(900)
+  })
+})
 
 describe('isQuotaExemptUser', () => {
   test('未设 env → false', () => {

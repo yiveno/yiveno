@@ -9,6 +9,7 @@ import {
   resolveDreamingAdaptiveMaxTokens,
   resolveHostedModelForTask,
   isNlgAiChatTaskKind,
+  resolveCompletionTokensHardCap,
   resolveHostedMaxTokensForTask
 } from './ai-task-kind'
 import { AI_MAX_COMPLETION_TOKENS } from './ai-hosted'
@@ -107,6 +108,15 @@ describe('isNlgAiChatTaskKind', () => {
     expect(isNlgAiChatTaskKind('portrait_narrative')).toBe(true)
     expect(isNlgAiChatTaskKind('portrait_cluster')).toBe(true)
     expect(isNlgAiChatTaskKind('nlu')).toBe(false)
+  })
+})
+
+describe('resolveCompletionTokensHardCap', () => {
+  test('无 taskKind / 普通任务 → 全局 1024；dreaming → 3000', () => {
+    expect(resolveCompletionTokensHardCap()).toBe(AI_MAX_COMPLETION_TOKENS)
+    expect(resolveCompletionTokensHardCap('nlu')).toBe(AI_MAX_COMPLETION_TOKENS)
+    expect(resolveCompletionTokensHardCap('extract')).toBe(AI_MAX_COMPLETION_TOKENS)
+    expect(resolveCompletionTokensHardCap('dreaming')).toBe(3000)
   })
 })
 

@@ -165,6 +165,17 @@ export const AI_CHAT_TASK_MAX_TOKENS: Record<AiChatTaskKind, number> = Object.fr
 ) as Record<AiChatTaskKind, number>
 
 /**
+ * Provider 出口钳制硬顶：默认全局 1024；任务 cap 更高时抬到任务 cap（dreaming=3000）。
+ * 供 clampCompletionMaxTokens 第三参，避免 resolve 后的值在出口再被 1024 压回。
+ */
+export function resolveCompletionTokensHardCap(taskKind?: AiChatTaskKind): number {
+  if (taskKind == null) {
+    return AI_MAX_COMPLETION_TOKENS
+  }
+  return Math.max(AI_MAX_COMPLETION_TOKENS, AI_CHAT_TASK_MAX_TOKENS[taskKind])
+}
+
+/**
  * 按 taskKind 解析 maxTokens：先落到合法区间，再钳到该任务上限。
  * 客户端可传更小值；不得突破任务 cap（防刷）。
  * 天花板 = max(全局 AI_MAX_COMPLETION_TOKENS, 任务 cap)，使 dreaming 等高于全局值的任务不被 1024 钳死。
@@ -174,7 +185,7 @@ export function resolveHostedMaxTokensForTask(
   requested: number | undefined
 ): number {
   const cap = AI_CHAT_TASK_MAX_TOKENS[taskKind]
-  const ceiling = Math.max(AI_MAX_COMPLETION_TOKENS, cap)
+  const ceiling = resolveCompletionTokensHardCap(taskKind)
   const raw = requested ?? cap
   if (!Number.isFinite(raw)) {
     return Math.min(cap, Math.max(1, Math.floor(cap)))

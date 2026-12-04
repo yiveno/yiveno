@@ -15,6 +15,7 @@ import {
   resolveHostedModel,
   clampCompletionMaxTokens
 } from '../../config/ai-hosted'
+import { resolveCompletionTokensHardCap } from '../../config/ai-task-kind'
 import type { Env } from '../../types/env'
 import { warn as logWarn } from '../../utils/logger'
 import type {
@@ -233,7 +234,12 @@ export const deepseekAiChatProvider: AiChatProvider = {
     const viaGateway = isDeepSeekAiGatewayEnabled(env)
     const completionsUrl = resolveDeepSeekChatCompletionsUrl(env)
     const model = request.model?.trim() || resolveHostedModel(env)
-    const maxTokens = clampCompletionMaxTokens(request.maxTokens, 256)
+    // 尊重任务天花板（dreaming 可达 3000）；无 taskKind 仍硬顶 1024
+    const maxTokens = clampCompletionMaxTokens(
+      request.maxTokens,
+      256,
+      resolveCompletionTokensHardCap(request.taskKind)
+    )
     const temperature = request.temperature ?? 0.6
     const disableThinking = request.disableThinking !== false
     const hasGatewayToken = Boolean(env.AI_GATEWAY_TOKEN?.trim())
