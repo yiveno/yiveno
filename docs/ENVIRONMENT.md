@@ -100,7 +100,7 @@ bun run env:docs:sync
 含义：
 
 - `env:sync:*`：把 3 个源文件生成到各子项目运行时文件（不读 `.dev.vars` 回填）
-- `env:check:*`：**只读**校验——不写生成文件；按 target 渲染期望内容与磁盘比对（stale → 失败，提示先 `env:sync`）；无本地源文件（Pages）则跳过 stale。另校验缺字段、`localhost` 混进错误环境、公开键角色门、Supabase wrangler 权威、Dodo 前缀/成组等
+- `env:check:*`：**只读**校验——不写生成文件、不删遗留 `website/.env`；按 target 渲染期望内容与磁盘比对（stale → 失败，提示先 `env:sync`）；无本地源文件（Pages）则跳过 stale。另校验缺字段、`localhost` 混进错误环境、公开键角色门、Supabase wrangler 权威、Dodo 前缀/成组等。遗留 `website/.env` 若为本工具生成头 → 报 ERR（须 `env:sync` 删除）；非生成 → ERR（须手工迁键后删除）
 - `env:contract:check`：manifest 自洽、wrangler 双集、Worker 声明键、文档标记表、`.env.example` 键覆盖
 - `env:docs:sync`：按 `KEY_META` 写回下方标记表
 - **公开键角色门（development / production 均生效）：** `SUPABASE_ANON_KEY` / `VITE_SUPABASE_ANON_KEY` 必须为 publishable（`sb_publishable_…`）或 JWT `role=anon`；`sb_secret_…` / `service_role` / 无法判定 → `ERR … invalid role`（只报键名与角色，**永不打印值**）。`target=worker|all` 且存在 `SUPABASE_SERVICE_ROLE_KEY` 时须为 service_role，且不得与 anon 相等。`PUBLIC_TURNSTILE_SITE_KEY` 与合并后 `TURNSTILE_SECRET_KEY` 相等 → 失败。

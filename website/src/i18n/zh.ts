@@ -164,6 +164,8 @@ export const zh = {
   'pricing.pro.opening': '打开中…',
   'pricing.error.already_pro': '此账号已是 Pro。请从订阅管理处处理。',
   'pricing.error.checkout_failed': '无法开始结账，请再试一次。',
+  'pricing.error.portal_network': '连不上账单服务。请检查网络后再试。',
+  'pricing.error.portal_refused': '暂时打不开订阅管理。请稍后再试。',
   'pricing.footnote':
     '路线图（暂不售卖）：Power User、Team。展示总额为税前标价。结账在登录后于我们的安全结账页完成。',
 
@@ -241,6 +243,8 @@ export const zh = {
     '正在核对结账。若已付款，Pro 通常几秒内会显示——若下方仍是 Free，请刷新。',
   'account.checkout.failed': '付款未成功。你可以再试一次「升级到 Pro」。',
   'account.checkout.error': '无法开始结账，请再试一次。',
+  'account.error.portal_network': '连不上账单服务。请检查网络后再试。',
+  'account.error.portal_refused': '暂时打不开订阅管理。请稍后再试。',
   'account.date.unknown': '未知',
 
   'privacy.meta.title': '隐私政策 · Yiveno',

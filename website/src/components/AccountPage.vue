@@ -96,6 +96,8 @@ const signInProvider = computed(() => {
 
 const checkoutBusy = ref(false)
 const checkoutError = ref('')
+const portalBusy = ref(false)
+const portalError = ref('')
 
 /** 设备列表（D 方案；官网 JWT 调 Worker） */
 const devices = ref<AccountDevice[]>([])
@@ -476,8 +478,23 @@ async function startMonthlyCheckout(): Promise<void> {
 
 async function openPortal(): Promise<void> {
   if (!accessToken.value) return
-  const url = await createPortalSession(accessToken.value)
-  if (url) window.location.assign(url)
+  portalError.value = ''
+  portalBusy.value = true
+  try {
+    const url = await createPortalSession(accessToken.value)
+    if (!url) {
+      console.warn('[Account] portal-session refused')
+      portalError.value = t('account.error.portal_refused')
+      return
+    }
+    window.location.assign(url)
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    console.error('[Account] portal-session network/failed', detail)
+    portalError.value = t('account.error.portal_network')
+  } finally {
+    portalBusy.value = false
+  }
 }
 
 let stopAuthLiveness: WebsiteAuthLivenessStop | null = null
@@ -972,14 +989,16 @@ function revokeConfirmSummary(device: AccountDevice): string {
             v-if="isPro"
             type="button"
             class="ui-btn"
-            :disabled="subscriptionLoading"
+            :disabled="subscriptionLoading || portalBusy"
             @click="openPortal"
           >
-            {{ t('account.manage') }}
+            {{ portalBusy ? t('account.opening') : t('account.manage') }}
           </button>
           <a class="ui-btn ui-btn--ghost" href="/pricing">{{ t('account.view_pricing') }}</a>
         </div>
-        <p v-if="checkoutError" class="account__error" role="alert">{{ checkoutError }}</p>
+        <p v-if="checkoutError || portalError" class="account__error" role="alert">
+          {{ checkoutError || portalError }}
+        </p>
       </div>
     </section>
 

@@ -18,6 +18,7 @@ const cycle = ref<BillingCycle>('month')
 const checkoutBusy = ref(false)
 const checkoutError = ref('')
 const portalBusy = ref(false)
+const portalError = ref('')
 const customerUserId = ref<string | null>(null)
 const accessToken = ref<string | null>(null)
 const isPro = ref(false)
@@ -125,10 +126,23 @@ async function resumeSubscribeIntentIfNeeded(): Promise<void> {
 
 async function openPortal(): Promise<void> {
   if (!accessToken.value) return
+  portalError.value = ''
   portalBusy.value = true
-  const url = await createPortalSession(accessToken.value)
-  portalBusy.value = false
-  if (url) window.location.assign(url)
+  try {
+    const url = await createPortalSession(accessToken.value)
+    if (!url) {
+      console.warn('[Pricing] portal-session refused')
+      portalError.value = t('pricing.error.portal_refused')
+      return
+    }
+    window.location.assign(url)
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    console.error('[Pricing] portal-session network/failed', detail)
+    portalError.value = t('pricing.error.portal_network')
+  } finally {
+    portalBusy.value = false
+  }
 }
 
 onMounted(async () => {
@@ -180,7 +194,9 @@ onMounted(async () => {
       <p v-if="showFxNote" class="pricing-page__fx-note">{{ fxNote }}</p>
     </header>
 
-    <p v-if="checkoutError" class="ui-banner" role="alert">{{ checkoutError }}</p>
+    <p v-if="checkoutError || portalError" class="ui-banner" role="alert">
+      {{ checkoutError || portalError }}
+    </p>
 
     <div class="plans">
       <section class="plan" aria-labelledby="plan-free">

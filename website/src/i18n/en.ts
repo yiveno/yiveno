@@ -176,6 +176,9 @@ export const en = {
   'pricing.pro.opening': 'Opening…',
   'pricing.error.already_pro': 'This account already has Pro. Manage it from your subscription.',
   'pricing.error.checkout_failed': 'Could not start checkout. Try again.',
+  'pricing.error.portal_network': "Couldn't reach billing. Check your connection and try again.",
+  'pricing.error.portal_refused':
+    "Couldn't open subscription management right now. Try again in a moment.",
   'pricing.footnote':
     'Roadmap only (not for sale): Power User, Team. Displayed totals are list prices before tax. Checkout happens on our secure checkout page after you sign in.',
 
@@ -259,6 +262,9 @@ export const en = {
     'Checking your checkout. If you paid, Pro usually shows within a few seconds — refresh if the plan below still says Free.',
   'account.checkout.failed': "Payment didn't go through. You can try Upgrade to Pro again.",
   'account.checkout.error': 'Could not start checkout. Try again.',
+  'account.error.portal_network': "Couldn't reach billing. Check your connection and try again.",
+  'account.error.portal_refused':
+    "Couldn't open subscription management right now. Try again in a moment.",
   'account.date.unknown': 'Unknown',
 
   'privacy.meta.title': 'Privacy Policy · Yiveno',
