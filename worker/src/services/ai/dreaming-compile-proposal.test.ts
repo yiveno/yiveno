@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   DREAMING_BATCH_MAX_SOURCES,
+  DREAMING_PROPOSITION_TEXT_MAX_CHARS,
   DreamingCompileRequestSchema,
+  buildDreamingCompileSystemPrompt,
   filterDreamingCompileResults,
   parseDreamingCompileText,
   type DreamingCompileSource
@@ -176,5 +178,117 @@ describe('dreaming-compile-proposal', () => {
     expect(filtered.results[0]!.sourceId).toBe(SOURCE_ID)
     expect(filtered.results[0]!.status).toBe('omitted')
     expect(filtered.droppedQuoteCount).toBe(0)
+  })
+
+  it('单命题超长只丢该命题，同行其它命题保留', () => {
+    const longText = 'x'.repeat(DREAMING_PROPOSITION_TEXT_MAX_CHARS + 1)
+    const raw = JSON.stringify({
+      results: [
+        {
+          sourceId: SOURCE_ID,
+          propositions: [
+            {
+              text: longText,
+              sourceQuote: 'organize information'
+            },
+            {
+              text: 'People organize information.',
+              sourceQuote: 'organize information'
+            }
+          ]
+        }
+      ]
+    })
+    const parsed = parseDreamingCompileText(raw)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.results).toHaveLength(1)
+    expect(parsed!.results[0]!.propositions).toHaveLength(1)
+    expect(parsed!.results[0]!.propositions[0]!.text).toBe('People organize information.')
+  })
+
+  it('单行坏（非法 sourceId）只丢该行，其它行保留', () => {
+    const otherId = '44444444-4444-4444-8444-444444444444'
+    const raw = JSON.stringify({
+      results: [
+        {
+          sourceId: 'not-a-uuid',
+          propositions: [{ text: 'Bad row.', sourceQuote: 'organize' }]
+        },
+        {
+          sourceId: otherId,
+          propositions: [
+            {
+              text: 'Keep this row.',
+              sourceQuote: 'organize information'
+            }
+          ]
+        }
+      ]
+    })
+    const parsed = parseDreamingCompileText(raw)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.results).toHaveLength(1)
+    expect(parsed!.results[0]!.sourceId).toBe(otherId)
+  })
+
+  it('截断 JSON 挽救出完整行', () => {
+    const complete = JSON.stringify({
+      results: [
+        {
+          sourceId: SOURCE_ID,
+          propositions: [
+            {
+              text: 'People organize information.',
+              sourceQuote: 'organize information'
+            }
+          ]
+        }
+      ]
+    })
+    // 再挂半截第二行，模拟 maxTokens 截断
+    const truncated = `${complete.slice(0, -2)},{"sourceId":"55555555-5555-4555-8555-555555555555","propositions":[{"text":"cut`
+    const parsed = parseDreamingCompileText(truncated)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.results).toHaveLength(1)
+    expect(parsed!.results[0]!.sourceId).toBe(SOURCE_ID)
+    expect(parsed!.results[0]!.propositions).toHaveLength(1)
+  })
+
+  it('全坏返回 null', () => {
+    expect(parseDreamingCompileText('not json at all')).toBeNull()
+    expect(
+      parseDreamingCompileText(
+        JSON.stringify({
+          results: [{ sourceId: 'bad', propositions: [{ text: 'x', sourceQuote: 'y' }] }]
+        })
+      )
+    ).toBeNull()
+  })
+
+  it('围栏包裹可解析', () => {
+    const body = JSON.stringify({
+      results: [
+        {
+          sourceId: SOURCE_ID,
+          propositions: [
+            {
+              text: 'People organize information.',
+              sourceQuote: 'organize information'
+            }
+          ]
+        }
+      ]
+    })
+    const fenced = `\`\`\`json\n${body}\n\`\`\``
+    const parsed = parseDreamingCompileText(fenced)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.results[0]!.propositions).toHaveLength(1)
+  })
+
+  it('system prompt 含与 schema 对齐的长度约束', () => {
+    const prompt = buildDreamingCompileSystemPrompt()
+    expect(prompt).toContain(`text ≤${DREAMING_PROPOSITION_TEXT_MAX_CHARS}`)
+    expect(prompt).toContain('sourceQuote ≤200')
+    expect(prompt).toContain('topicAnchor at most 4')
   })
 })

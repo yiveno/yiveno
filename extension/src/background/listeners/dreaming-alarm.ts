@@ -6,7 +6,10 @@
  */
 
 import { ensureBackgroundBootstrapped } from '@/background/bootstrap-ready'
-import { compileMemoryNotesTick } from '@/application/dreaming/compile-memory-notes'
+import {
+  compileMemoryNotesTick,
+  maybeCatchUpCompileOnStartup
+} from '@/application/dreaming/compile-memory-notes'
 import { backfillPropositionEmbeddingsTick } from '@/application/dreaming/schedule-proposition-embeddings'
 import { sweepOrphanMemoryNotes } from '@/application/dreaming/sweep-orphan-memory-notes'
 import { compilePortraitFactsTick } from '@/application/portrait/compile-portrait-facts'
@@ -68,9 +71,12 @@ export function registerDreamingAlarmListener(): void {
   registered = true
   logger.info('Dreaming', 'dreaming 定时闹钟监听已注册')
 
-  void ensureDreamingAlarm(true).catch(error => {
-    logger.warn('Dreaming', '启动时挂载 dreaming 闹钟失败', error)
-  })
+  void ensureDreamingAlarm(true)
+    .then(() => ensureBootstrapReady())
+    .then(() => maybeCatchUpCompileOnStartup())
+    .catch(error => {
+      logger.warn('Dreaming', '启动时挂载 dreaming 闹钟或补跑失败', error)
+    })
 }
 
 /** 当前是否已挂上闹钟监听（测试 / 诊断用）。 */

@@ -7,6 +7,15 @@ import { z } from 'zod'
 export const DREAMING_BATCH_MAX_SOURCES = 8
 export const DREAMING_MAX_PROPOSITIONS_PER_SOURCE = 3
 
+/** 命题 text 上限（字符）；与 system prompt 约束对齐。 */
+export const DREAMING_PROPOSITION_TEXT_MAX_CHARS = 120
+/** sourceQuote 上限（字符）；与 system prompt 约束对齐。 */
+export const DREAMING_SOURCE_QUOTE_MAX_CHARS = 200
+/** topicAnchor 最多项数。 */
+export const DREAMING_TOPIC_ANCHOR_MAX_ITEMS = 4
+/** topicAnchor 单项上限（字符）。 */
+export const DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS = 12
+
 export const DreamingCompileSourceSchema = z.object({
   id: z.string().uuid(),
   type: z.enum(['bookmark', 'text_excerpt']),
@@ -22,9 +31,12 @@ export const DreamingCompileRequestSchema = z.object({
 export type DreamingCompileSource = z.infer<typeof DreamingCompileSourceSchema>
 
 const PropositionSchema = z.object({
-  text: z.string().min(1).max(400),
-  sourceQuote: z.string().min(1).max(500),
-  topicAnchor: z.array(z.string().min(1).max(40)).max(8).optional()
+  text: z.string().min(1).max(DREAMING_PROPOSITION_TEXT_MAX_CHARS),
+  sourceQuote: z.string().min(1).max(DREAMING_SOURCE_QUOTE_MAX_CHARS),
+  topicAnchor: z
+    .array(z.string().min(1).max(DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS))
+    .max(DREAMING_TOPIC_ANCHOR_MAX_ITEMS)
+    .optional()
 })
 
 const SourceResultSchema = z.object({
@@ -45,7 +57,8 @@ export function buildDreamingCompileSystemPrompt(): string {
     `Each source: 1–${DREAMING_MAX_PROPOSITIONS_PER_SOURCE} propositions.`,
     'Each proposition MUST include sourceQuote copied from the source text (verbatim substring).',
     'No citation → omit that proposition. Do not invent facts. Language of text may follow the source.',
-    'topicAnchor: short topic words from the proposition (optional).'
+    'topicAnchor: short topic words from the proposition (optional).',
+    `Length limits: text ≤${DREAMING_PROPOSITION_TEXT_MAX_CHARS} chars; sourceQuote ≤${DREAMING_SOURCE_QUOTE_MAX_CHARS} chars; topicAnchor at most ${DREAMING_TOPIC_ANCHOR_MAX_ITEMS} items, each ≤${DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS} chars.`
   ].join(' ')
 }
 
@@ -64,17 +77,165 @@ export function buildDreamingCompileUserPrompt(sources: readonly DreamingCompile
   return `Compile propositions for these sources:\n\n${blocks.join('\n\n')}`
 }
 
-/** 从模型原文解析 JSON；失败返回 null。 */
+/** 剥 markdown 围栏（含未闭合）；再取首个 { 到末个 } 的子串。 */
+function extractJsonObjectCandidate(raw: string): string {
+  let text = raw.trim()
+  if (text.startsWith('```')) {
+    text = text.replace(/^```(?:json)?\s*/i, '')
+    text = text.replace(/\s*```\s*$/i, '')
+    text = text.trim()
+  }
+  const first = text.indexOf('{')
+  const last = text.lastIndexOf('}')
+  if (first >= 0 && last > first) {
+    return text.slice(first, last + 1)
+  }
+  return text
+}
+
+/**
+ * 截断挽救：截到 results 数组内最后一个完整行对象后补齐 `]}`。
+ * 找不到完整行对象则返回 null。
+ */
+function salvageTruncatedResultsJson(candidate: string): string | null {
+  const resultsKey = candidate.match(/"results"\s*:\s*\[/)
+  if (resultsKey == null || resultsKey.index == null) {
+    return null
+  }
+  const arrayStart = resultsKey.index + resultsKey[0].length
+  let depth = 0
+  let inString = false
+  let escape = false
+  let lastCompleteObjectEnd = -1
+
+  for (let i = arrayStart; i < candidate.length; i += 1) {
+    const ch = candidate[i]!
+    if (inString) {
+      if (escape) {
+        escape = false
+        continue
+      }
+      if (ch === '\\') {
+        escape = true
+        continue
+      }
+      if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      continue
+    }
+    if (ch === '{') {
+      depth += 1
+      continue
+    }
+    if (ch === '}') {
+      if (depth <= 0) {
+        break
+      }
+      depth -= 1
+      if (depth === 0) {
+        lastCompleteObjectEnd = i
+      }
+      continue
+    }
+    if (ch === ']' && depth === 0) {
+      break
+    }
+  }
+
+  if (lastCompleteObjectEnd < 0) {
+    return null
+  }
+
+  const head = candidate.slice(0, resultsKey.index)
+  const completeRows = candidate.slice(arrayStart, lastCompleteObjectEnd + 1)
+  return `${head}"results":[${completeRows}]}`
+}
+
+/**
+ * 按 SourceResult 逐行、行内命题逐条 safeParse；坏行/坏命题丢弃。
+ * 零个可解析行 → null。
+ */
+function tolerantParsePayload(json: unknown): DreamingCompileLlmPayload | null {
+  if (json == null || typeof json !== 'object' || Array.isArray(json)) {
+    return null
+  }
+  const resultsRaw = (json as { results?: unknown }).results
+  if (!Array.isArray(resultsRaw)) {
+    return null
+  }
+
+  const results: DreamingCompileLlmPayload['results'] = []
+
+  for (const row of resultsRaw) {
+    const whole = SourceResultSchema.safeParse(row)
+    if (whole.success) {
+      results.push(whole.data)
+      continue
+    }
+
+    if (row == null || typeof row !== 'object' || Array.isArray(row)) {
+      continue
+    }
+
+    const sourceIdParsed = z
+      .string()
+      .uuid()
+      .safeParse((row as { sourceId?: unknown }).sourceId)
+    if (!sourceIdParsed.success) {
+      continue
+    }
+
+    const propsRaw = (row as { propositions?: unknown }).propositions
+    if (!Array.isArray(propsRaw)) {
+      // 缺 propositions 的半残行：仍保留空命题行，便于全覆盖 empty 语义
+      results.push({ sourceId: sourceIdParsed.data, propositions: [] })
+      continue
+    }
+
+    const propositions: DreamingCompileLlmPayload['results'][number]['propositions'] = []
+    for (const prop of propsRaw) {
+      if (propositions.length >= DREAMING_MAX_PROPOSITIONS_PER_SOURCE) {
+        continue
+      }
+      const parsedProp = PropositionSchema.safeParse(prop)
+      if (parsedProp.success) {
+        propositions.push(parsedProp.data)
+      }
+      // 坏命题丢弃；该源「原始」命题数以容错后为准（filter status 定义不变）
+    }
+
+    results.push({ sourceId: sourceIdParsed.data, propositions })
+  }
+
+  if (results.length === 0) {
+    return null
+  }
+
+  return { results }
+}
+
+/** 从模型原文解析 JSON；逐行/逐命题容错；失败返回 null。 */
 export function parseDreamingCompileText(raw: string): DreamingCompileLlmPayload | null {
-  const trimmed = raw.trim()
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
-  const candidate = fenced?.[1]?.trim() ?? trimmed
+  const candidate = extractJsonObjectCandidate(raw)
   try {
     const json = JSON.parse(candidate) as unknown
-    const parsed = DreamingCompileLlmPayloadSchema.safeParse(json)
-    return parsed.success ? parsed.data : null
+    return tolerantParsePayload(json)
   } catch {
-    return null
+    const salvaged = salvageTruncatedResultsJson(candidate)
+    if (salvaged == null) {
+      return null
+    }
+    try {
+      const json = JSON.parse(salvaged) as unknown
+      return tolerantParsePayload(json)
+    } catch {
+      return null
+    }
   }
 }
 

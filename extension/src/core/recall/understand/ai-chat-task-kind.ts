@@ -28,7 +28,7 @@ export const AI_CHAT_TASK_REGISTRY = [
   { kind: 'portrait_cluster', route: 'hosted', maxTokens: 512 }, // 待确认项语义聚类
   { kind: 'enrichment', route: 'dedicated', maxTokens: 400 }, // enrichment（专用端点）
   { kind: 'gs_samples', route: 'dedicated', maxTokens: 700 }, // GS 示意 clue（专用端点）
-  { kind: 'dreaming', route: 'dedicated', maxTokens: 1200 }, // 夜间命题编译（专用端点）
+  { kind: 'dreaming', route: 'dedicated', maxTokens: 3000 }, // 夜间命题编译（专用端点）
   { kind: 'extract', route: 'dedicated', maxTokens: 800 } // 打开页内容提炼（专用端点）
 ] as const satisfies readonly AiChatTaskRegistryEntry[]
 

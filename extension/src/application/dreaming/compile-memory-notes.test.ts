@@ -44,6 +44,7 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
   memoryNotesMetaRepository: {
+    getMeta: vi.fn(async () => null),
     readRunCursor: vi.fn(async () => null),
     commitRunCursor: vi.fn(async () => undefined),
     recordCompileUsage: vi.fn(async () => undefined)
@@ -63,8 +64,13 @@ vi.mock('@/application/dreaming/schedule-proposition-embeddings', () => ({
 }))
 
 import { requestDreamingCompileBatch } from '@/application/dreaming/dreaming-llm-client'
-import { compileMemoryNotesTick } from '@/application/dreaming/compile-memory-notes'
+import {
+  compileMemoryNotesTick,
+  isCompileCatchUpDue,
+  maybeCatchUpCompileOnStartup
+} from '@/application/dreaming/compile-memory-notes'
 import { createBookmarkMemoryItem } from '@/core/memory/create-memory-item'
+import { DREAMING_ALARM_PERIOD_MINUTES } from '@/core/dreaming/dreaming-constants'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
@@ -387,5 +393,84 @@ describe('compile-memory-notes', () => {
     expect(second.writtenPropositions).toBe(1)
     expect(second.restartedRunForRetry).toBe(false)
     expect(memoryNotesRepository.deleteBySource).toHaveBeenCalledTimes(1)
+  })
+
+  it('isCompileCatchUpDue：从未成功或超期为 true；周期内为 false', () => {
+    const now = Date.parse('2026-12-04T12:00:00.000Z')
+    expect(isCompileCatchUpDue(null, now)).toBe(true)
+    expect(isCompileCatchUpDue(undefined, now)).toBe(true)
+    const overdue = new Date(now - DREAMING_ALARM_PERIOD_MINUTES * 60 * 1000).toISOString()
+    expect(isCompileCatchUpDue(overdue, now)).toBe(true)
+    const recent = new Date(now - 5 * 60 * 1000).toISOString()
+    expect(isCompileCatchUpDue(recent, now)).toBe(false)
+  })
+
+  it('启动补跑：有缺口且上次成功过期时触发一次 tick', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Catch up source', url: 'https://example.com/catch-up' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([])
+    vi.mocked(memoryNotesMetaRepository.getMeta).mockResolvedValue({
+      ownerId: OWNER_ID,
+      schemaVersion: 1,
+      builtAt: '2026-12-01T00:00:00.000Z',
+      itemCount: 0,
+      dirty: false,
+      lastDreamRunId: 'dream_old',
+      lastCursor: '',
+      lastRunAt: '2026-12-01T00:00:00.000Z',
+      noteHitCounts: {},
+      compilePromptTokensTotal: 0,
+      compileCompletionTokensTotal: 0,
+      compileTotalTokensTotal: 0,
+      compileUsageCallCount: 0
+    })
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: item.id,
+          status: 'ok',
+          propositions: [
+            {
+              text: 'catch up prop',
+              sourceQuote: 'Catch up source',
+              topicAnchor: ['catch']
+            }
+          ]
+        }
+      ]
+    })
+    vi.mocked(memoryNotesRepository.putProposition).mockResolvedValue(
+      makeStaleNote(item.id, item.updatedAt)
+    )
+
+    await maybeCatchUpCompileOnStartup()
+    expect(requestDreamingCompileBatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('启动补跑：无缺口时不触发 tick', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'No gap source', url: 'https://example.com/no-gap' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    const note = makeStaleNote(item.id, item.updatedAt)
+    // sourceUpdatedAt >= item.updatedAt → 非 stale，无缺口
+    note.sourceUpdatedAt = item.updatedAt
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([note])
+    vi.mocked(memoryNotesMetaRepository.getMeta).mockResolvedValue(null)
+
+    await maybeCatchUpCompileOnStartup()
+    expect(requestDreamingCompileBatch).not.toHaveBeenCalled()
   })
 })

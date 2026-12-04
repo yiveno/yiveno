@@ -10,6 +10,7 @@ import {
   type DreamRunCursor
 } from '@/core/dreaming/dream-run-cursor'
 import {
+  DREAMING_ALARM_PERIOD_MINUTES,
   DREAMING_COMPILE_BATCH_SIZE,
   DREAMING_COMPILE_MAX_BATCHES_PER_TICK,
   DREAMING_MAX_PROPOSITIONS_PER_SOURCE
@@ -187,6 +188,62 @@ function skippedTickResult(reason: string, deferred: boolean): CompileMemoryNote
     deferred,
     dreamRunId: null,
     restartedRunForRetry: false
+  }
+}
+
+/**
+ * 启动补跑是否到期：从未成功（lastRunAt 空）或距今超过一个闹钟周期。
+ * 与 meta.lastRunAt / DREAMING_ALARM_PERIOD_MINUTES 对齐；不另造阈值。
+ */
+export function isCompileCatchUpDue(
+  lastRunAt: string | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (lastRunAt == null || lastRunAt === '') {
+    return true
+  }
+  const lastMs = Date.parse(lastRunAt)
+  if (!Number.isFinite(lastMs)) {
+    return true
+  }
+  const periodMs = DREAMING_ALARM_PERIOD_MINUTES * 60 * 1000
+  return nowMs - lastMs >= periodMs
+}
+
+/**
+ * SW 启动补跑：存在待编译缺口且上次成功编译超期（或从未成功）时跑一次 tick。
+ * 复用 listGapSourceIds + meta.lastRunAt；失败只记日志，不阻塞启动。
+ */
+export async function maybeCatchUpCompileOnStartup(): Promise<void> {
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const gapIds = await listGapSourceIds(ownerId)
+    if (gapIds.length === 0) {
+      logger.info('Dreaming', '启动补跑跳过：无待编译缺口', { ownerId })
+      return
+    }
+
+    const meta = await memoryNotesMetaRepository.getMeta(ownerId)
+    if (!isCompileCatchUpDue(meta?.lastRunAt ?? null)) {
+      logger.info('Dreaming', '启动补跑跳过：距上次成功仍在周期内', {
+        ownerId,
+        gapCount: gapIds.length,
+        lastRunAt: meta?.lastRunAt ?? null
+      })
+      return
+    }
+
+    logger.info('Dreaming', '启动补跑：有缺口且上次成功超期，立即 tick', {
+      ownerId,
+      gapCount: gapIds.length,
+      lastRunAt: meta?.lastRunAt ?? null
+    })
+    const result = await compileMemoryNotesTick()
+    logger.info('Dreaming', '启动补跑 tick 完成', result)
+  } catch (error) {
+    logger.warn('Dreaming', '启动补跑失败（fail-open）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
   }
 }
 

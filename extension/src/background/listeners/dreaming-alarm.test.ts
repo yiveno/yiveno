@@ -18,13 +18,15 @@ const compilePortraitFactsTickMock = vi.hoisted(() =>
   vi.fn(async () => ({ ok: true, ownerId: null, written: 0, stats: null }))
 )
 const ensureDreamingAlarmMock = vi.hoisted(() => vi.fn(async () => undefined))
+const maybeCatchUpCompileOnStartupMock = vi.hoisted(() => vi.fn(async () => undefined))
 
 vi.mock('@/background/bootstrap-ready', () => ({
   ensureBackgroundBootstrapped: ensureBackgroundBootstrappedMock
 }))
 
 vi.mock('@/application/dreaming/compile-memory-notes', () => ({
-  compileMemoryNotesTick: compileMemoryNotesTickMock
+  compileMemoryNotesTick: compileMemoryNotesTickMock,
+  maybeCatchUpCompileOnStartup: maybeCatchUpCompileOnStartupMock
 }))
 
 vi.mock('@/application/dreaming/schedule-proposition-embeddings', () => ({
@@ -79,11 +81,13 @@ describe('dreaming-alarm listener', () => {
     expect(isDreamingAlarmListenerRegistered()).toBe(true)
   })
 
-  it('注册时挂载周期闹钟', async () => {
+  it('注册时挂载周期闹钟并异步启动补跑', async () => {
     registerDreamingAlarmListener()
 
     await vi.waitFor(() => {
       expect(ensureDreamingAlarmMock).toHaveBeenCalledWith(true)
+      expect(ensureBackgroundBootstrappedMock).toHaveBeenCalled()
+      expect(maybeCatchUpCompileOnStartupMock).toHaveBeenCalledTimes(1)
     })
   })
 
