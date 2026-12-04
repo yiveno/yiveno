@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url'
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
 
+// test:must = `vitest run tests/eval`：CLI 指向 eval 时不得 exclude，否则 must 被自拦
+const runningEvalSuite = process.argv.some((arg) => /(^|[\\/])tests[\\/]eval\b/.test(arg))
+
 export default defineConfig({
   plugins: [vue()],
   test: {
@@ -17,8 +20,13 @@ export default defineConfig({
     // 无测试文件时失败，避免空跑被当成通过
     passWithNoTests: false,
 
-    // 本配置跑 src 旁挂单测 + tests/ 下 eval 与集成测试；扩展 UI 验收走 MCP 真机，不上 Playwright E2E
-    exclude: ['**/node_modules/**', '**/dist/**'],
+    // 本配置跑 src 旁挂单测 + tests/ 集成测试；eval 仅由 test:must 显式跑（避免 test:run 双跑）
+    // 扩展 UI 验收走 MCP 真机，不上 Playwright E2E
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      ...(runningEvalSuite ? [] : ['**/tests/eval/**'])
+    ],
 
     // 并行测试
     pool: 'threads',

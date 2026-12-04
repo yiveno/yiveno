@@ -55,7 +55,7 @@ alwaysApply: true
 
 - UI → `background-client` → SW handler → application → core；**禁止** UI 直连 IndexedDB/Chrome API
 - 新 `message type`：先 `core/messaging/*` + registry + handler，再 UI
-- 产品面文案：**仅 en** + `t()`；开发者回复可用中文
+- 产品面文案：**en + zh_CN** + `t()`；开发者回复可用中文
 
 ## 深读（仅当任务需要时再 `@`，禁止会话开头通读）
 

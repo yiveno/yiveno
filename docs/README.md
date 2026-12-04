@@ -32,6 +32,15 @@
 - [`architecture/decisions/ADR-018-account-profile-data-isolation.md`](./architecture/decisions/ADR-018-account-profile-data-isolation.md) — Account vs Profile 隔离 · 未登录≟Free · 登录迁移门闸
 - [`architecture/decisions/ADR-019-website-extension-ui-bridge.md`](./architecture/decisions/ADR-019-website-extension-ui-bridge.md) — 同浏览器官网 ↔ 扩展 UI Port 桥（登录/资料；可见才刷）
 - [`architecture/decisions/ADR-020-chromium-dual-store-edge.md`](./architecture/decisions/ADR-020-chromium-dual-store-edge.md) — Chromium 双店同包（CWS + Edge Add-ons）；大陆主路径 Edge
+- [`architecture/decisions/ADR-021-online-default-thin-offline.md`](./architecture/decisions/ADR-021-online-default-thin-offline.md) — 在线默认 · 离线仅薄适配
+- [`architecture/decisions/ADR-022-dreaming-derived-stores.md`](./architecture/decisions/ADR-022-dreaming-derived-stores.md) — Dreaming 派生表（独立 IDB；L3；v1 本地-only）
+- [`architecture/decisions/ADR-023-chrome-bookmark-delete-tombstone.md`](./architecture/decisions/ADR-023-chrome-bookmark-delete-tombstone.md) — 书签删除墓碑
+- [`architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md`](./architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md) — 书签一次性导入与持续同步拆分
+- [`architecture/decisions/ADR-025-third-party-data-section.md`](./architecture/decisions/ADR-025-third-party-data-section.md) — 第三方数据独立分区
+- [`architecture/decisions/ADR-026-honest-attribution.md`](./architecture/decisions/ADR-026-honest-attribution.md) — 用户可见失败/空态/降级诚实归因
+- [`architecture/decisions/ADR-027-dual-thread-consent-and-research-endpoint.md`](./architecture/decisions/ADR-027-dual-thread-consent-and-research-endpoint.md) — 暗线同意开关 + 匿名汇总接收端
+- [`architecture/decisions/ADR-028-anonymous-device-auth.md`](./architecture/decisions/ADR-028-anonymous-device-auth.md) — 匿名认证（方案 C）+ 设备 token（D）
+- [`architecture/decisions/ADR-029-unified-bind-otp.md`](./architecture/decisions/ADR-029-unified-bind-otp.md) — 统一绑定 OTP（验邮箱归属后分叉 promote / claim）
 - [`architecture/2026-10-任务级模型路由方案.md`](./architecture/2026-10-任务级模型路由方案.md) — **phase0-1-landed**：taskKind 观测 + 同模路由插座（非 Agent 集群）；未配分档 env = 行为同今日
 
 **运维 / 工程（非规格，与正文冲突时以正文为准）**：
@@ -46,6 +55,14 @@
 - [`engineering/Yiveno-Mermaid图表规范.md`](./engineering/Yiveno-Mermaid图表规范.md) — Mermaid 五类图适用场景与 Agent 同步纪律
 - [`engineering/Yiveno-官网GEO.md`](./engineering/Yiveno-官网GEO.md) — 官网生成式引擎优化（JSON-LD / FAQ / llms.txt；≠ 地区域名 soft-redirect）
 - [`engineering/org-agent-rules/`](./engineering/org-agent-rules/README.md) — Org Agent Rules 分层（L0 权威仓 [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) + sync；本仓盘点与新仓接入）
+- [`engineering/门禁地图.md`](./engineering/门禁地图.md) — 本地与 CI 门禁一页纸（定位失败用）
+- [`engineering/MCP-回归清单.md`](./engineering/MCP-回归清单.md) — Chrome DevTools MCP 回归清单（按面编号）
+- [`engineering/Omnibox-手测步骤.md`](./engineering/Omnibox-手测步骤.md) — Omnibox 入口手测步骤
+- [`engineering/NLG-门禁度量口径.md`](./engineering/NLG-门禁度量口径.md) — NLG 门禁与度量口径
+- [`engineering/Recall-Framing-邻域说明.md`](./engineering/Recall-Framing-邻域说明.md) — Recall Framing 邻域说明
+- [`engineering/Recall-Placeholder与追问芯片-双通道.md`](./engineering/Recall-Placeholder与追问芯片-双通道.md) — Placeholder 与追问芯片双通道
+- [`engineering/TTE-种子用户研究-checklist.md`](./engineering/TTE-种子用户研究-checklist.md) — §5.9 种子用户 TTE 研究 checklist
+- [`engineering/prompt-constraints-map.md`](./engineering/prompt-constraints-map.md) — Prompt 约束地图
 - [`diagrams/`](./diagrams/) — 业务逻辑图清单（`registry.json`）· `bun run docs:sync-diagrams`
 - [`ENVIRONMENT.md`](./ENVIRONMENT.md) — 环境变量分层、同步与校验规则
 - [`../EDGEADDONS.md`](../EDGEADDONS.md) — Edge Add-ons 上架元数据（与根目录 `CHROMEWEBSTORE.md` 对位）

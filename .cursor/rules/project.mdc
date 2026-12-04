@@ -43,7 +43,7 @@ alwaysApply: true
 
 ## 产品语言（硬规则）
 
-**Yiveno 是彻底的英文产品（美式英语）。** 除开发者向材料外，与中文无关。
+**产品面 UI = en + zh_CN（双语）；Recall 线索仍以美式英语为主；开发者向材料可用中文。** 禁止把「中文线索召回」当已上线通解。
 
 | 面 | 语言 | 范围 |
 | --- | --- | --- |
@@ -185,10 +185,10 @@ Agent 指令（原文）：
 | 层级           | 触发时机     | 职责                                                                                                                         | 命令                                                                                                                                                                                                   |
 | -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **pre-commit** | `git commit` | 暂存区快修：ESLint fix + Stylelint + Prettier（含 `.vue`）                                                                   | `lint-staged`（`max-warnings 0`；忽略 `worker/worker-configuration.d.ts`）                                                                                                                            |
-| **pre-push**   | `git push`   | 按变更：extension 构建 + **test:run** / worker typecheck+test / website·packages typecheck / **doc:check** / Knip | `build:extension`（`vue-tsc -b`：app+node+vitest）+ `test:run`；`typecheck:worker` + `bun test`；`typecheck:web`；packages `typecheck`；`doc:check`；`knip` / workspace |
+| **pre-push**   | `git push`   | 按变更：extension 构建 + **test:run** / worker typecheck+test / website·packages typecheck+对应测试 / **doc:check** / Knip | `build:extension`（`vue-tsc -b`：app+node+vitest）+ `test:run`；`typecheck:worker` + `bun test`；`typecheck:web` + website `test:run`；packages `typecheck` + `@yiveno/probe` `test:run`；`doc:check`；`knip` / workspace |
 | **CI**         | PR / push    | 权威只读门禁：typecheck、lint、i18n、test、build                                                                             | 见下表                                                                                                                                                                                                 |
 
-pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build + test:run**（build 内 `vue-tsc -b` = app+node+vitest，与 IDE solution 同图）；worker / website / `packages/*` 分别跑对应 typecheck；`docs/` / `.cursor/rules/` / `scripts/` 变更时跑 **doc:check**。`.vue` lint 由 pre-commit 与 CI 覆盖。`knip.json` / 根 `package.json` 变更时 pre-push 跑全仓 `knip`。
+pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build + test:run**（build 内 `vue-tsc -b` = app+node+vitest，与 IDE solution 同图；`test:run` **不含** eval，must 由 CI 显式跑）；worker / website / `packages/*` 分别跑对应 typecheck + 对应测试（website / `@yiveno/probe`）；`docs/` / `.cursor/rules/` / `scripts/` 变更时跑 **doc:check**。`.vue` lint 由 pre-commit 与 CI 覆盖。`knip.json` / 根 `package.json` 变更时 pre-push 跑全仓 `knip`。
 
 #### Extension TypeScript 工程图（IDE ↔ CLI 必须同图）
 
@@ -202,7 +202,7 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 
 | 场景          | TypeScript                             | Lint         | i18n                       | Knip                | 前端测试                                                                 |
 | ------------- | -------------------------------------- | ------------ | -------------------------- | ------------------- | ------------------------------------------------------------------------ |
-| **PR**        | `typecheck:ci` + build 内 `vue-tsc -b`（app+node+vitest） | `lint:check` | `i18n:check` + `doc:check` | `knip`              | extension `test:run` + **显式 `test:must`**（eval 目录地板）+ worker `test` |
+| **PR**        | `typecheck:ci` + build 内 `vue-tsc -b`（app+node+vitest） | `lint:check` | `i18n:check` + `doc:check` | `knip`              | extension `test:run`（不含 eval）+ **显式 `test:must`**（eval 地板）+ worker / website / `@yiveno/probe` `test`；另有 `env:contract:check` |
 | **push main** | 同上                                   | 同上         | `i18n:check` + `doc:check` | `knip`              | 同上                                                                     |
 | **每周一**    | —                                      | —            | —                          | `knip.yml` 定时复检 | —                                                                        |
 | **手动**      | —                                      | —            | —                          | —                   | **Recall Real Eval**（`workflow_dispatch`）：真实 `retrieval-ablation:real`；本机 NLU 试跑 `nlu:try`；**不**挡 PR |
@@ -213,7 +213,7 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 
 - 日常：`bun run typecheck`（workspaces 并行；extension=`vue-tsc -b` 整图 app+node+vitest）、`bun run lint:check`、`bun run i18n:check`、目标单测
 - 三端并行：`bun run watch` / `bun run dev`（mprocs）或 `bun run watch:stream`（混流）；扩展重建后需 `chrome://extensions` 刷新
-- 合并前 / 发布前：`bun run typecheck:force`、`bun run lint:check`、`bun run i18n:check`、`bun run doc:check`、`bun run test:run`（extension+worker）、`bun run knip`
+- 合并前 / 发布前：`bun run typecheck:force`、`bun run lint:check`、`bun run i18n:check`、`bun run doc:check`、`bun run test:run`（extension+worker+website+probe）、`bun run knip`
 - 品牌视觉发版：改 `docs/design/brand-assets/` → `bun run sync:brand-assets`（见 `docs/design/brand-asset-release-checklist.md`）；母本走 Git LFS，clone 后 `bun run setup:git-lfs`（ADR-006）
 - Knip：`knip` / `knip:extension`；其它 workspace：`bunx knip -D . --workspace <name>`；结构项 / 全量报告用 knip CLI 参数（见 `scripts/README.md`）
 - Knip 装在根 `devDependencies`（`bun run knip` → `bunx knip -D .`）。zod 4 起与 knip `zod/mini` 兼容，已不再用 `.cache/knip-runner` 隔离安装。
@@ -399,7 +399,7 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 - [ ] IndexedDB 是否只经 `indexedDBManager`？
 - [ ] 长篇交付（审计 / 报告 / 设计 / 跨多文件 dump）是否写到工作区根或专项目录（**非 `/tmp`**）？是否在对话里告知用户落盘路径？
 - [ ] 新消息 type 是否已先改 messaging schema？
-- [ ] UI 文案是否无 `Search`、是否均为英文且经 `t()` / `_locales/en`？可图标化操作是否用通识图标 + `title`/`aria-label`？交互态是否无几何变换？
+- [ ] UI 文案是否无 `Search`、是否经 `t()` / `_locales/en` 与 `_locales/zh_CN`？可图标化操作是否用通识图标 + `title`/`aria-label`？交互态是否无几何变换？
 - [ ] UI 中文是否经 `_locales/zh_CN` + `t()`？是否误把中文线索当 Recall P0 / must？
 - [ ] 是否用硬编码别名/灰名单冒充全量通解？（见「全量用户能力」）
 - [ ] SW 代码是否避开 `window` / `document` / `localStorage`？
@@ -414,7 +414,7 @@ bun run typecheck              # workspaces 并行（extension=vue-tsc -b 整图
 bun run typecheck:force        # 全量子项目；extension 强制重建增量缓存
 bun run i18n:check             # en messages ↔ MESSAGE_KEYS 对称
 cd extension && bun run lint:check   # ESLint+Stylelint（Problems 里非 TS 项看这里）
-bun run test:run               # extension test:run + worker test
+bun run test:run               # extension + worker + website + @yiveno/probe
 bun run knip:extension                # extension 未使用代码（勿给死文件加假 entry）
 cd extension && bun run build   # 含 vue-tsc -b（与 typecheck / IDE 同图）
 ```

@@ -49,8 +49,8 @@ if [ -n "$EXTENSION_BUILD_TRIGGER" ]; then
 
   if [ "$BUILD_STATUS" -eq 0 ]; then
     # build 内 vue-tsc -b 已覆盖 app + node + vitest（与 IDE solution 同图）
-    # 本地 push 跑全量 test:run；CI 另有显式 test:must（防 vitest include 漂移）
-    echo "🧪 extension test:run（范围含 recall-eval；CI 另显式 test:must）..."
+    # 本地 push 跑 test:run（已 exclude eval）；CI 另有显式 test:must
+    echo "🧪 extension test:run（不含 eval；CI 另显式 test:must）..."
     EXT_TEST_OUTPUT=$(cd extension && bun run test:run 2>&1)
     EXT_TEST_STATUS=$?
     if [ "$EXT_TEST_STATUS" -eq 0 ]; then
@@ -104,8 +104,18 @@ if [ -n "$WEBSITE_TRIGGER" ]; then
     echo "❌ website typecheck 失败"
     ERRORS="${ERRORS}\n❌ website typecheck 失败:\n${WEB_TC_OUTPUT}\n\n"
   fi
+
+  echo "🧪 website test:run..."
+  WEB_TEST_OUTPUT=$(bun run --cwd website test:run 2>&1)
+  WEB_TEST_STATUS=$?
+  if [ "$WEB_TEST_STATUS" -eq 0 ]; then
+    echo "✅ website test:run 通过"
+  else
+    echo "❌ website test:run 失败"
+    ERRORS="${ERRORS}\n❌ website test:run 失败:\n${WEB_TEST_OUTPUT}\n\n"
+  fi
 else
-  echo "⏭️  无 website 变更，跳过 typecheck"
+  echo "⏭️  无 website 变更，跳过 typecheck / test"
 fi
 
 # packages/*：独立 tsc（design-tokens/types 已可间接触发 FE build；mcp/probe 等仍需本层）
@@ -121,8 +131,18 @@ if [ -n "$PACKAGES_TRIGGER" ]; then
     echo "❌ packages typecheck 失败"
     ERRORS="${ERRORS}\n❌ packages typecheck 失败:\n${PKG_TC_OUTPUT}\n\n"
   fi
+
+  echo "🧪 @yiveno/probe test:run..."
+  PROBE_TEST_OUTPUT=$(bun run --cwd packages/yiveno-probe test:run 2>&1)
+  PROBE_TEST_STATUS=$?
+  if [ "$PROBE_TEST_STATUS" -eq 0 ]; then
+    echo "✅ @yiveno/probe test:run 通过"
+  else
+    echo "❌ @yiveno/probe test:run 失败"
+    ERRORS="${ERRORS}\n❌ @yiveno/probe test:run 失败:\n${PROBE_TEST_OUTPUT}\n\n"
+  fi
 else
-  echo "⏭️  无 packages 变更，跳过 typecheck"
+  echo "⏭️  无 packages 变更，跳过 typecheck / test"
 fi
 
 # 文档 / 开机层 / 漂移脚本：doc:check（CURRENT ↔ session-boot、message registry）
@@ -160,7 +180,7 @@ else
 fi
 
 # 按变更目录跑分 workspace Knip（knip.json / 根依赖变更时跑全仓）
-KNIP_FULL_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^knip\.json$|^package\.json$|^scripts/knip-runner\.mjs$' || true)
+KNIP_FULL_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^knip\.json$|^package\.json$' || true)
 KNIP_EXTENSION_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^extension/' || true)
 KNIP_WORKER_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^worker/' || true)
 KNIP_WEB_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^website/' || true)
@@ -199,11 +219,13 @@ if [ -n "$ERRORS" ]; then
   echo ""
   echo "🛠️  可用的修复命令："
   echo "   bun run build:extension          # extension 构建（vue-tsc -b：app+node+vitest）"
-  echo "   cd extension && bun run test:run  # extension 单测（范围含 recall-eval）"
+  echo "   cd extension && bun run test:run  # extension 单测（不含 eval）"
   echo "   cd extension && bun run test:must # 显式 must（CI 另跑；防 include 漂移）"
   echo "   bun run typecheck:worker      # worker 类型检查"
   echo "   bun run typecheck:web     # website 类型检查（astro check）"
+  echo "   bun run --cwd website test:run  # website 单测"
   echo "   bun run --filter './packages/*' typecheck  # packages 类型检查"
+  echo "   bun run --cwd packages/yiveno-probe test:run  # @yiveno/probe 单测"
   echo "   cd worker && bun test    # worker 单测"
   echo "   bun run knip              # 全仓 Knip"
   echo "   bun run knip:extension           # 仅 extension Knip"

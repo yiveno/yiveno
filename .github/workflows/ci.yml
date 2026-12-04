@@ -17,7 +17,7 @@ permissions:
 env:
   BUN_VERSION: 1.4.0
   # eval/*.test.ts 数量地板：防止目录搬迁/清空后 test:must 仍「0 tests 假绿」
-  RECALL_EVAL_TEST_FILE_FLOOR: '8'
+  RECALL_EVAL_TEST_FILE_FLOOR: '28'
 
 jobs:
   quality-check:
@@ -73,6 +73,12 @@ jobs:
 
       - name: Worker tests
         run: cd worker && bun run test
+
+      - name: Website tests
+        run: bun run --cwd website test:run
+
+      - name: Probe tests
+        run: bun run --cwd packages/yiveno-probe test:run
 
   build-test:
     name: Extension build
