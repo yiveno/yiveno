@@ -59,9 +59,7 @@ function buildBrief(syncRows, filterId) {
   lines.push('# Mermaid 图表同步 · Agent Brief')
   lines.push('')
   lines.push(`> 生成：${now}`)
-  lines.push(
-    `> 命令：\`bun run docs:sync-diagrams${filterId ? ` --id ${filterId}` : ''}\``
-  )
+  lines.push(`> 命令：\`bun run docs:sync-diagrams${filterId ? ` --id ${filterId}` : ''}\``)
   lines.push('> **不调用外部 LLM API。** 由本会话 Agent 审代码后改图。')
   lines.push('')
   lines.push('## 纪律')
@@ -118,9 +116,7 @@ function main() {
     process.exit(1)
   }
 
-  const entries = idFilter
-    ? registry.diagrams.filter(d => d.id === idFilter)
-    : registry.diagrams
+  const entries = idFilter ? registry.diagrams.filter(d => d.id === idFilter) : registry.diagrams
 
   if (idFilter && entries.length === 0) {
     fail(`registry 中无 id=${idFilter}`)
@@ -162,9 +158,7 @@ function main() {
       if (!foundIds.has(id)) errors.push(`${doc}: 缺少锚点 id=${id}`)
     }
 
-    const registeredForDoc = new Set(
-      registry.diagrams.filter(d => d.doc === doc).map(d => d.id)
-    )
+    const registeredForDoc = new Set(registry.diagrams.filter(d => d.doc === doc).map(d => d.id))
     for (const a of anchored) {
       if (!registeredForDoc.has(a.id)) {
         errors.push(`${doc}:${a.line}: 锚点 id=${a.id} 未登记到 registry.json`)
@@ -190,9 +184,7 @@ function main() {
       errors.push(`${entry.id}: 锚点 kind=${anchor.kind} ≠ registry kind=${entry.kind}`)
     }
     if (anchor.status !== entry.status) {
-      errors.push(
-        `${entry.id}: 锚点 status=${anchor.status} ≠ registry status=${entry.status}`
-      )
+      errors.push(`${entry.id}: 锚点 status=${anchor.status} ≠ registry status=${entry.status}`)
     }
 
     errors.push(

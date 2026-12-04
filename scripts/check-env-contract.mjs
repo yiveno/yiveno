@@ -122,9 +122,7 @@ function checkWranglerDualSets() {
   try {
     raw = fs.readFileSync(wranglerPath, 'utf8')
   } catch (error) {
-    fail(
-      `wrangler.toml read failed: ${error instanceof Error ? error.message : String(error)}`
-    )
+    fail(`wrangler.toml read failed: ${error instanceof Error ? error.message : String(error)}`)
     return
   }
 
@@ -332,8 +330,7 @@ function extractWorkerConfigKeys(text) {
 }
 
 function checkWorkerDeclaredKeys() {
-  const wranglerVarKeys =
-    checkWranglerDualSets._wranglerVarKeys || new Set()
+  const wranglerVarKeys = checkWranglerDualSets._wranglerVarKeys || new Set()
 
   let envTsText
   try {
@@ -371,21 +368,14 @@ function checkWorkerDeclaredKeys() {
   const declaredOrWrangler = new Set([...declared, ...wranglerVarKeys])
   const missing = [...requiredInDeclared].filter(k => !declaredOrWrangler.has(k)).sort()
   if (missing.length) {
-    fail(
-      `WORKER_KEYS/OPTIONAL missing from declared∪wrangler vars: ${missing.join(', ')}`
-    )
+    fail(`WORKER_KEYS/OPTIONAL missing from declared∪wrangler vars: ${missing.join(', ')}`)
   }
 }
 
 function renderManifestTable() {
-  const lines = [
-    '| Key | Category | Targets | Authority |',
-    '| --- | --- | --- | --- |'
-  ]
+  const lines = ['| Key | Category | Targets | Authority |', '| --- | --- | --- | --- |']
   for (const row of KEY_META) {
-    lines.push(
-      `| \`${row.key}\` | ${row.category} | ${row.targets} | ${row.authority} |`
-    )
+    lines.push(`| \`${row.key}\` | ${row.category} | ${row.targets} | ${row.authority} |`)
   }
   return `${lines.join('\n')}\n`
 }

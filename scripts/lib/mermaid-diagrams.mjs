@@ -240,9 +240,7 @@ export const DIAGRAM_META_PATH_PREFIXES = [
 /** @param {string} changedPath */
 export function isDiagramMetaPath(changedPath) {
   const c = normalizeRepoPath(changedPath)
-  return DIAGRAM_META_PATH_PREFIXES.some(
-    p => c === p || c.startsWith(`${normalizeRepoPath(p)}/`)
-  )
+  return DIAGRAM_META_PATH_PREFIXES.some(p => c === p || c.startsWith(`${normalizeRepoPath(p)}/`))
 }
 
 /** 关联路径最新 mtime（秒） */

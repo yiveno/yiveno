@@ -51,8 +51,7 @@
     },
     "worker": {
       "entry": ["src/**/*.test.ts"],
-      "project": ["src/**/*.ts"],
-      "ignoreDependencies": ["cloudflare"]
+      "project": ["src/**/*.ts"]
     },
     "website": {
       "entry": ["src/pages/**/*.astro", "src/**/*.vue", "src/**/*.test.ts"],

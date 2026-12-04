@@ -118,11 +118,7 @@ export const LEGACY_PROFILE_KEYS = Object.freeze({
     'SUPABASE_ANON_KEY',
     'SUPABASE_SERVICE_ROLE_KEY'
   ]),
-  production: Object.freeze([
-    'SUPABASE_URL',
-    'SUPABASE_ANON_KEY',
-    'SUPABASE_SERVICE_ROLE_KEY'
-  ])
+  production: Object.freeze(['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'])
 })
 
 /** 允许从 process.env 读入的源键（Pages Git 构建无本地 env 文件时用）。 */
@@ -137,7 +133,7 @@ export const PROCESS_ENV_SOURCE_KEYS = Object.freeze([
     ...WEBSITE_KEYS.flatMap(([targetKey, sourceKey]) => [targetKey, sourceKey]),
     'SUPABASE_URL',
     'SUPABASE_ANON_KEY',
-    'PUBLIC_TURNSTILE_SITE_KEY',
+    'PUBLIC_TURNSTILE_SITE_KEY'
   ])
 ])
 
@@ -180,11 +176,7 @@ export const WORKER_BINDINGS = Object.freeze(['AI', 'EMAIL', 'AI_USAGE_KV', 'AI_
 export const LEGACY_ENV_KEYS = Object.freeze([])
 
 export const PRODUCTION_SECRET_GROUPS = Object.freeze({
-  core: Object.freeze([
-    'SUPABASE_SERVICE_ROLE_KEY',
-    'DEEPSEEK_API_KEY',
-    'TURNSTILE_SECRET_KEY'
-  ]),
+  core: Object.freeze(['SUPABASE_SERVICE_ROLE_KEY', 'DEEPSEEK_API_KEY', 'TURNSTILE_SECRET_KEY']),
   dodo: Object.freeze([
     'DODO_PAYMENTS_API_KEY',
     'DODO_PAYMENTS_WEBHOOK_KEY',

@@ -90,8 +90,7 @@ function summarizeVisibleProgressTelemetry(events) {
     abandonRate: submittedTasks > 0 ? abandonedBeforeResult / submittedTasks : null,
     abandonedWhileProgressRevealed,
     refineEvents,
-    refinePerCompletedTask:
-      completedWithResult > 0 ? refineEvents / completedWithResult : null,
+    refinePerCompletedTask: completedWithResult > 0 ? refineEvents / completedWithResult : null,
     byAbandonReason,
     resultsWithProgressRevealed
   }

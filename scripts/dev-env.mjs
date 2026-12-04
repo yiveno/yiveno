@@ -433,7 +433,9 @@ function isGeneratedWebsiteLegacyEnv(raw) {
   const lines = raw.split(/\r?\n/u)
   const first = (lines[0] || '').trim()
   const second = (lines[1] || '').trim()
-  return first === WEBSITE_GENERATED_HEADER_LINE && second.startsWith(WEBSITE_GENERATED_TITLE_PREFIX)
+  return (
+    first === WEBSITE_GENERATED_HEADER_LINE && second.startsWith(WEBSITE_GENERATED_TITLE_PREFIX)
+  )
 }
 
 /**
@@ -619,10 +621,7 @@ function printSecurityGates(env, options) {
     if (serviceRole !== 'service_role') {
       console.log(`ERR SUPABASE_SERVICE_ROLE_KEY invalid role=${serviceRole}`)
       ok = false
-    } else if (
-      env.SUPABASE_ANON_KEY &&
-      env.SUPABASE_SERVICE_ROLE_KEY === env.SUPABASE_ANON_KEY
-    ) {
+    } else if (env.SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY === env.SUPABASE_ANON_KEY) {
       console.log('ERR SUPABASE_SERVICE_ROLE_KEY must not equal SUPABASE_ANON_KEY')
       ok = false
     } else {

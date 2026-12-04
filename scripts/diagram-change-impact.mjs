@@ -154,9 +154,7 @@ function collectGitChanges(base) {
  * @param {string | null} idFilter
  */
 function analyze(changed, registry, idFilter) {
-  const entries = idFilter
-    ? registry.diagrams.filter(d => d.id === idFilter)
-    : registry.diagrams
+  const entries = idFilter ? registry.diagrams.filter(d => d.id === idFilter) : registry.diagrams
 
   if (idFilter && entries.length === 0) {
     throw new Error(`registry 中无 id=${idFilter}`)
@@ -233,7 +231,9 @@ function buildMarkdownReport(result, { base, pathsMode, idFilter, commandLine })
   lines.push('')
   lines.push(`> 生成：${now}`)
   lines.push(`> 命令：\`${commandLine}\``)
-  lines.push(`> 输入：${pathsMode ? '显式 --paths' : `--base ${base}`}${idFilter ? ` · filter id=${idFilter}` : ''}`)
+  lines.push(
+    `> 输入：${pathsMode ? '显式 --paths' : `--base ${base}`}${idFilter ? ` · filter id=${idFilter}` : ''}`
+  )
   lines.push('> **不**自动改 Mermaid；**不**判定语义正确性。')
   lines.push('')
   lines.push('## 纪律')
@@ -241,14 +241,18 @@ function buildMarkdownReport(result, { base, pathsMode, idFilter, commandLine })
   lines.push(`- ${result.disclaimer.hitMeans}`)
   lines.push(`- ${result.disclaimer.missMeans}`)
   lines.push(`- ${result.disclaimer.indirect}`)
-  lines.push('- 复核后若需改图：按 `docs:sync-diagrams --id <id>` Brief 纪律改宿主 Mermaid → `docs:check-diagrams`')
+  lines.push(
+    '- 复核后若需改图：按 `docs:sync-diagrams --id <id>` Brief 纪律改宿主 Mermaid → `docs:check-diagrams`'
+  )
   lines.push('')
   lines.push(`## 摘要`)
   lines.push('')
   lines.push(`- 变更文件数：${result.changedCount}`)
   lines.push(`- 直接命中图：${result.impacted.length}`)
   lines.push(`- tooling meta 变更：${result.meta.length}`)
-  lines.push(`- 未匹配变更：${result.unmatched.length}${idFilter ? '（--id 模式下不枚举全局 unmatched）' : ''}`)
+  lines.push(
+    `- 未匹配变更：${result.unmatched.length}${idFilter ? '（--id 模式下不枚举全局 unmatched）' : ''}`
+  )
   lines.push('')
 
   if (result.impacted.length === 0) {
@@ -353,7 +357,9 @@ function main() {
   let changed
   const pathsMode = pathArgs.length > 0
   try {
-    changed = pathsMode ? parseExplicitPaths(pathArgs) : collectGitChanges(/** @type {string} */ (base))
+    changed = pathsMode
+      ? parseExplicitPaths(pathArgs)
+      : collectGitChanges(/** @type {string} */ (base))
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e))
     process.exit(1)
