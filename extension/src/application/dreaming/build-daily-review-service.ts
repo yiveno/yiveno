@@ -55,7 +55,7 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
     })
   }
 
-  const { yesterdayNotes, olderNotes, recentNotes } = partitionNotesByLocalDay(notes)
+  const { todayNotes, yesterdayNotes, olderNotes, recentNotes } = partitionNotesByLocalDay(notes)
 
   const staleSourceIds = new Set<string>()
   const staleFirstSeenAt = new Map<string, string>()
@@ -80,6 +80,7 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
   }
 
   const built = buildDailyReview({
+    todayNotes,
     yesterdayNotes,
     olderNotes,
     recentNotes,
@@ -92,6 +93,7 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
     ownerId,
     aiFeaturesEnabled,
     totalNotes,
+    todayCount: built.todayNoteCount,
     yesterdayCount: built.yesterdayNoteCount,
     groupCount: built.groups.length,
     hasFeatured: built.featured != null,
@@ -104,11 +106,14 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
     ok: true,
     aiFeaturesEnabled,
     totalNotes,
+    todayCount: built.todayNoteCount,
     yesterdayCount: built.yesterdayNoteCount,
+    todayGroups: built.todayGroups,
     groups: built.groups,
     featured: built.featured,
     stale: built.stale,
     skippedDirtyNotes: built.skippedDirtyNotes,
+    todayGroupsTruncated: built.todayGroupsTruncated,
     groupsTruncated: built.groupsTruncated,
     notesHitScanLimit
   }

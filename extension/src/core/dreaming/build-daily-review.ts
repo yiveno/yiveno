@@ -19,11 +19,12 @@ export type DailyReviewRelation =
   | { kind: 'same_source'; title: string | null }
   | { kind: 'shared_topic'; memberCount: number; term: string }
 
-/** 值得再看的理由（三档模板）。 */
+/** 值得再看的理由（三档模板 + 今日兜底）。 */
 export type DailyReviewFeaturedReason =
   | { kind: 'shared_with_older'; term: string; olderHitCount: number }
   | { kind: 'recent_topic'; term: string }
   | { kind: 'latest_yesterday' }
+  | { kind: 'latest_today' }
 
 /** 回顾里展示的一条命题。 */
 export type DailyReviewNoteView = {
@@ -56,6 +57,8 @@ export type DailyReviewStale = {
 
 export type BuildDailyReviewInput = {
   yesterdayNotes: MemoryNoteRecord[]
+  /** 今日命题；缺省视为 []。 */
+  todayNotes?: MemoryNoteRecord[]
   olderNotes: MemoryNoteRecord[]
   recentNotes: MemoryNoteRecord[]
   /** 仅 linkStatus === 'stale'；绝不含 unknown。 */
@@ -67,13 +70,19 @@ export type BuildDailyReviewInput = {
 
 export type BuildDailyReviewResult = {
   groups: DailyReviewGroup[]
+  /** 今日分组（与昨日同一套清洗/贪心/截断规则）。 */
+  todayGroups: DailyReviewGroup[]
   featured: DailyReviewFeatured | null
   stale: DailyReviewStale | null
   skippedDirtyNotes: number
   /** 昨日命题总数（截断前提示用）。 */
   yesterdayNoteCount: number
-  /** 是否因上限截断第一节命题行。 */
+  /** 今日命题总数（截断前提示用）。 */
+  todayNoteCount: number
+  /** 是否因上限截断昨日第一节命题行。 */
   groupsTruncated: boolean
+  /** 是否因上限截断今日节命题行。 */
+  todayGroupsTruncated: boolean
 }
 
 /** 本地日历「昨日」窗口：[昨日 00:00, 今日 00:00)。 */
@@ -85,6 +94,18 @@ export function getLocalYesterdayWindow(nowMs: number = Date.now()): {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const endMs = todayStart.getTime()
   const startMs = endMs - 24 * 60 * 60 * 1000
+  return { startMs, endMs }
+}
+
+/** 本地日历「今日」窗口：[今日 00:00, 明日 00:00)。 */
+export function getLocalTodayWindow(nowMs: number = Date.now()): {
+  startMs: number
+  endMs: number
+} {
+  const now = new Date(nowMs)
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const startMs = todayStart.getTime()
+  const endMs = startMs + 24 * 60 * 60 * 1000
   return { startMs, endMs }
 }
 
@@ -108,17 +129,20 @@ function isCreatedInWindow(createdAt: string, startMs: number, endMs: number): b
   return ms >= startMs && ms < endMs
 }
 
-/** 按本地昨日窗口过滤命题（service 亦可内联；导出供单测/调用方复用）。 */
+/** 按本地日窗口过滤命题（service 亦可内联；导出供单测/调用方复用）。 */
 export function partitionNotesByLocalDay(
   notes: readonly MemoryNoteRecord[],
   nowMs: number = Date.now()
 ): {
+  todayNotes: MemoryNoteRecord[]
   yesterdayNotes: MemoryNoteRecord[]
   olderNotes: MemoryNoteRecord[]
   recentNotes: MemoryNoteRecord[]
 } {
+  const today = getLocalTodayWindow(nowMs)
   const yesterday = getLocalYesterdayWindow(nowMs)
   const recent = getLocalRecentDaysWindow(7, nowMs)
+  const todayNotes: MemoryNoteRecord[] = []
   const yesterdayNotes: MemoryNoteRecord[] = []
   const olderNotes: MemoryNoteRecord[] = []
   const recentNotes: MemoryNoteRecord[] = []
@@ -127,7 +151,9 @@ export function partitionNotesByLocalDay(
     if (!Number.isFinite(ms)) {
       continue
     }
-    if (isCreatedInWindow(note.createdAt, yesterday.startMs, yesterday.endMs)) {
+    if (isCreatedInWindow(note.createdAt, today.startMs, today.endMs)) {
+      todayNotes.push(note)
+    } else if (isCreatedInWindow(note.createdAt, yesterday.startMs, yesterday.endMs)) {
       yesterdayNotes.push(note)
     } else if (ms < yesterday.startMs) {
       olderNotes.push(note)
@@ -136,7 +162,7 @@ export function partitionNotesByLocalDay(
       recentNotes.push(note)
     }
   }
-  return { yesterdayNotes, olderNotes, recentNotes }
+  return { todayNotes, yesterdayNotes, olderNotes, recentNotes }
 }
 
 function toNoteView(
@@ -232,7 +258,81 @@ function buildRelation(
   return { kind: 'shared_topic', memberCount: groupNotes.length, term: bestTerm }
 }
 
-function scoreYesterdayAgainstOlder(
+/**
+ * 单日命题：清洗脏行 → 贪心分组 → 20 条截断。
+ * 脏行只计入 skippedDirtyNotes，不进 cleanNotes / groups。
+ */
+function buildGroupsForDay(
+  dayNotes: readonly MemoryNoteRecord[],
+  sourceTitles: Map<string, string>
+): {
+  cleanNotes: MemoryNoteRecord[]
+  groups: DailyReviewGroup[]
+  noteCount: number
+  groupsTruncated: boolean
+  skippedDirtyNotes: number
+} {
+  let skippedDirtyNotes = 0
+  const cleanNotes: MemoryNoteRecord[] = []
+  for (const note of dayNotes) {
+    if (
+      !hasMemoryNoteSourceCitation({
+        sourceQuote: note.sourceQuote,
+        ...(note.sourceSpan != null ? { sourceSpan: note.sourceSpan } : {})
+      })
+    ) {
+      skippedDirtyNotes += 1
+      continue
+    }
+    cleanNotes.push(note)
+  }
+
+  const ordered = [...cleanNotes].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const groupMembers: MemoryNoteRecord[][] = []
+  for (const note of ordered) {
+    let joined = false
+    for (const members of groupMembers) {
+      if (noteSharesWithGroup(note, members)) {
+        members.push(note)
+        joined = true
+        break
+      }
+    }
+    if (!joined) {
+      groupMembers.push([note])
+    }
+  }
+
+  const allGroupNotes = groupMembers.flatMap(members =>
+    members.map(note => toNoteView(note, sourceTitles))
+  )
+  const groupsTruncated = allGroupNotes.length > DAILY_REVIEW_GROUP_NOTE_LIMIT
+
+  let remaining = DAILY_REVIEW_GROUP_NOTE_LIMIT
+  const groups: DailyReviewGroup[] = []
+  for (const members of groupMembers) {
+    if (remaining <= 0) {
+      break
+    }
+    const views = members.map(note => toNoteView(note, sourceTitles))
+    const sliced = views.slice(0, remaining)
+    remaining -= sliced.length
+    groups.push({
+      relation: buildRelation(members, sourceTitles),
+      notes: sliced
+    })
+  }
+
+  return {
+    cleanNotes,
+    groups,
+    noteCount: cleanNotes.length,
+    groupsTruncated,
+    skippedDirtyNotes
+  }
+}
+
+function scoreAgainstOlder(
   note: MemoryNoteRecord,
   olderNotes: readonly MemoryNoteRecord[]
 ): { score: number; termHits: Map<string, number> } {
@@ -255,13 +355,18 @@ function scoreYesterdayAgainstOlder(
   return { score: termHits.size, termHits }
 }
 
+/**
+ * 从候选日命题池挑选「值得再看」。
+ * @param latestKind 全 0 兜底理由：昨日池用 latest_yesterday，今日池用 latest_today
+ */
 function pickFeatured(
-  yesterdayClean: MemoryNoteRecord[],
+  poolClean: MemoryNoteRecord[],
   olderNotes: readonly MemoryNoteRecord[],
   recentNotes: readonly MemoryNoteRecord[],
-  sourceTitles: Map<string, string>
+  sourceTitles: Map<string, string>,
+  latestKind: 'latest_yesterday' | 'latest_today'
 ): DailyReviewFeatured | null {
-  if (yesterdayClean.length === 0) {
+  if (poolClean.length === 0) {
     return null
   }
 
@@ -270,8 +375,8 @@ function pickFeatured(
     score: number
     termHits: Map<string, number>
   }
-  const scored: Scored[] = yesterdayClean.map(note => {
-    const { score, termHits } = scoreYesterdayAgainstOlder(note, olderNotes)
+  const scored: Scored[] = poolClean.map(note => {
+    const { score, termHits } = scoreAgainstOlder(note, olderNotes)
     return { note, score, termHits }
   })
 
@@ -325,7 +430,7 @@ function pickFeatured(
 
   if (topSet.size > 0) {
     type FallbackScored = { note: MemoryNoteRecord; overlap: number; bestTerm: string }
-    const fallbackScored: FallbackScored[] = yesterdayClean.map(note => {
+    const fallbackScored: FallbackScored[] = poolClean.map(note => {
       const hitTerms = note.topicAnchor.filter(t => topSet.has(t))
       const unique = [...new Set(hitTerms)]
       // 理由句取重叠中「最近常看」里出现最多的那个
@@ -357,11 +462,11 @@ function pickFeatured(
     }
   }
 
-  // 全 0 兜底：昨日 createdAt 最晚
-  const latest = [...yesterdayClean].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!
+  // 全 0 兜底：候选池 createdAt 最晚
+  const latest = [...poolClean].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!
   return {
     note: toNoteView(latest, sourceTitles),
-    reason: { kind: 'latest_yesterday' }
+    reason: { kind: latestKind }
   }
 }
 
@@ -430,70 +535,39 @@ function pickStale(
  * 脏行（引用双无）只计数不渲染。
  */
 export function buildDailyReview(input: BuildDailyReviewInput): BuildDailyReviewResult {
-  let skippedDirtyNotes = 0
+  const todayNotes = input.todayNotes ?? []
 
-  const cleanYesterday: MemoryNoteRecord[] = []
-  for (const note of input.yesterdayNotes) {
-    if (
-      !hasMemoryNoteSourceCitation({
-        sourceQuote: note.sourceQuote,
-        ...(note.sourceSpan != null ? { sourceSpan: note.sourceSpan } : {})
-      })
-    ) {
-      skippedDirtyNotes += 1
-      continue
-    }
-    cleanYesterday.push(note)
-  }
+  const yesterdayBuilt = buildGroupsForDay(input.yesterdayNotes, input.sourceTitles)
+  const todayBuilt = buildGroupsForDay(todayNotes, input.sourceTitles)
 
-  // 分组：昨日命题按 createdAt 升序贪心
-  const ordered = [...cleanYesterday].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-  const groupMembers: MemoryNoteRecord[][] = []
-  for (const note of ordered) {
-    let joined = false
-    for (const members of groupMembers) {
-      if (noteSharesWithGroup(note, members)) {
-        members.push(note)
-        joined = true
-        break
-      }
-    }
-    if (!joined) {
-      groupMembers.push([note])
-    }
-  }
+  // 昨日非空时行为完全不变；昨日空且今日非空时用今日池；都空则 null
+  const featured =
+    yesterdayBuilt.cleanNotes.length > 0
+      ? pickFeatured(
+          yesterdayBuilt.cleanNotes,
+          input.olderNotes,
+          input.recentNotes,
+          input.sourceTitles,
+          'latest_yesterday'
+        )
+      : todayBuilt.cleanNotes.length > 0
+        ? pickFeatured(
+            todayBuilt.cleanNotes,
+            input.olderNotes,
+            input.recentNotes,
+            input.sourceTitles,
+            'latest_today'
+          )
+        : null
 
-  const allGroupNotes = groupMembers.flatMap(members =>
-    members.map(note => toNoteView(note, input.sourceTitles))
-  )
-  const groupsTruncated = allGroupNotes.length > DAILY_REVIEW_GROUP_NOTE_LIMIT
-
-  // 截断按组顺序保留前 20 条命题行
-  let remaining = DAILY_REVIEW_GROUP_NOTE_LIMIT
-  const groups: DailyReviewGroup[] = []
-  for (const members of groupMembers) {
-    if (remaining <= 0) {
-      break
-    }
-    const views = members.map(note => toNoteView(note, input.sourceTitles))
-    const sliced = views.slice(0, remaining)
-    remaining -= sliced.length
-    groups.push({
-      relation: buildRelation(members, input.sourceTitles),
-      notes: sliced
-    })
-  }
-
-  const featured = pickFeatured(
-    cleanYesterday,
-    input.olderNotes,
-    input.recentNotes,
-    input.sourceTitles
-  )
-
-  // 过时节：在全部已加载命题（昨日+更早+最近，去重）中找
+  // 过时节：在全部已加载命题（今日+昨日+更早+最近，去重）中找
   const allLoaded = new Map<string, MemoryNoteRecord>()
-  for (const note of [...input.yesterdayNotes, ...input.olderNotes, ...input.recentNotes]) {
+  for (const note of [
+    ...todayNotes,
+    ...input.yesterdayNotes,
+    ...input.olderNotes,
+    ...input.recentNotes
+  ]) {
     allLoaded.set(note.id, note)
   }
   const stale = pickStale(
@@ -504,11 +578,14 @@ export function buildDailyReview(input: BuildDailyReviewInput): BuildDailyReview
   )
 
   return {
-    groups,
+    groups: yesterdayBuilt.groups,
+    todayGroups: todayBuilt.groups,
     featured,
     stale,
-    skippedDirtyNotes,
-    yesterdayNoteCount: cleanYesterday.length,
-    groupsTruncated
+    skippedDirtyNotes: yesterdayBuilt.skippedDirtyNotes + todayBuilt.skippedDirtyNotes,
+    yesterdayNoteCount: yesterdayBuilt.noteCount,
+    todayNoteCount: todayBuilt.noteCount,
+    groupsTruncated: yesterdayBuilt.groupsTruncated,
+    todayGroupsTruncated: todayBuilt.groupsTruncated
   }
 }

@@ -28,11 +28,14 @@ export type GetDailyReviewResponse =
       ok: true
       aiFeaturesEnabled: boolean
       totalNotes: number
+      todayCount: number
       yesterdayCount: number
+      todayGroups: DailyReviewGroup[]
       groups: DailyReviewGroup[]
       featured: DailyReviewFeatured | null
       stale: DailyReviewStale | null
       skippedDirtyNotes: number
+      todayGroupsTruncated: boolean
       groupsTruncated: boolean
       /** 触顶安全 bound 时为 true（listByOwnerUpdated limit）。 */
       notesHitScanLimit: boolean

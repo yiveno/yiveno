@@ -60,6 +60,9 @@ function formatFeaturedReason(reason: DailyReviewFeaturedReason): string {
   if (reason.kind === 'recent_topic') {
     return t('review_featured_recent_topic', [reason.term])
   }
+  if (reason.kind === 'latest_today') {
+    return t('review_featured_latest_today')
+  }
   return t('review_featured_latest_yesterday')
 }
 
@@ -150,8 +153,21 @@ const showReviewBody = computed(
 )
 
 const showFeaturedSection = computed(
-  () => showReviewBody.value && review.value != null && review.value.yesterdayCount > 0
+  () =>
+    showReviewBody.value &&
+    review.value != null &&
+    (review.value.yesterdayCount > 0 || review.value.todayCount > 0)
 )
+
+const todayGroupsTruncationNote = computed(() => {
+  if (!review.value?.todayGroupsTruncated) {
+    return null
+  }
+  return t('review_today_groups_truncated', [
+    String(review.value.todayCount),
+    String(DAILY_REVIEW_GROUP_NOTE_LIMIT)
+  ])
+})
 
 const groupsTruncationNote = computed(() => {
   if (!review.value?.groupsTruncated) {
@@ -237,7 +253,46 @@ onMounted(() => {
     </section>
 
     <div v-else-if="showReviewBody && review" class="review-body">
-      <!-- 第一节：昨日关系分组 -->
+      <!-- 今天：有今日命题才渲染 -->
+      <section
+        v-if="review.todayCount > 0"
+        class="review-section"
+        aria-labelledby="review-today-heading"
+      >
+        <h2 id="review-today-heading" class="review-section-title">
+          {{ t('review_section_today_title') }}
+        </h2>
+        <p v-if="todayGroupsTruncationNote" class="review-truncation" role="status">
+          {{ todayGroupsTruncationNote }}
+        </p>
+        <article
+          v-for="(group, groupIndex) in review.todayGroups"
+          :key="`today-group-${groupIndex}`"
+          class="review-group surface-panel-white"
+        >
+          <p v-if="group.relation" class="review-relation">
+            {{ formatRelation(group.relation) }}
+          </p>
+          <ul class="review-note-list">
+            <li v-for="note in group.notes" :key="note.id" class="review-note">
+              <p class="review-note-text">{{ note.text }}</p>
+              <p v-if="note.sourceQuote" class="review-note-quote">
+                “{{ truncateQuote(note.sourceQuote) }}”
+              </p>
+              <a
+                v-if="sourceDetailHref(note)"
+                class="review-note-source"
+                :href="sourceDetailHref(note)!"
+                :title="t('review_open_source')"
+              >
+                {{ note.sourceTitle || t('review_open_source') }}
+              </a>
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <!-- 昨日关系分组 -->
       <section class="review-section" aria-labelledby="review-groups-heading">
         <h2 id="review-groups-heading" class="review-section-title">
           {{ t('review_section_groups_title') }}
@@ -277,7 +332,7 @@ onMounted(() => {
         </template>
       </section>
 
-      <!-- 第二节：值得再看（无昨日命题则整节不渲染） -->
+      <!-- 值得再看（昨日或今日有命题才渲染） -->
       <section
         v-if="showFeaturedSection && review.featured"
         class="review-section"

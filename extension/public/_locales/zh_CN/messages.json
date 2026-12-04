@@ -3394,6 +3394,9 @@
   "review_retry": {
     "message": "重试"
   },
+  "review_section_today_title": {
+    "message": "今天存的几件事"
+  },
   "review_section_groups_title": {
     "message": "昨天存的几件事"
   },
@@ -3450,6 +3453,9 @@
       }
     }
   },
+  "review_featured_latest_today": {
+    "message": "今天最新的一条命题"
+  },
   "review_featured_latest_yesterday": {
     "message": "昨天最新的一条命题"
   },
@@ -3462,6 +3468,19 @@
       "date": {
         "content": "$1",
         "example": "2026年11月1日"
+      }
+    }
+  },
+  "review_today_groups_truncated": {
+    "message": "今天共 $1 条命题，仅显示前 $2 条",
+    "placeholders": {
+      "total": {
+        "content": "$1",
+        "example": "28"
+      },
+      "limit": {
+        "content": "$2",
+        "example": "20"
       }
     }
   },
@@ -3482,7 +3501,7 @@
     "message": "Dreaming 未开启"
   },
   "review_empty_dreaming_off_body": {
-    "message": "命题需要开启 Dreaming 后由夜间编译生成。可到设置 → AI 打开，今晚之后再来看看。"
+    "message": "命题需要开启 Dreaming 后编译生成。可到设置 → AI 打开。"
   },
   "review_empty_dreaming_off_open_settings": {
     "message": "打开 AI 设置"
@@ -3491,7 +3510,7 @@
     "message": "还没有命题"
   },
   "review_empty_no_notes_body": {
-    "message": "夜间编译从你保存的新内容生成命题，今晚之后再来看看。"
+    "message": "保存新内容后，Dreaming 会在半小时内编译出命题。"
   },
   "review_empty_no_yesterday": {
     "message": "昨天没有新增命题"

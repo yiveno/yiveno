@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildDailyReview,
   DAILY_REVIEW_GROUP_NOTE_LIMIT,
+  getLocalTodayWindow,
   getLocalYesterdayWindow,
   partitionNotesByLocalDay
 } from '@/core/dreaming/build-daily-review'
@@ -443,5 +444,182 @@ describe('buildDailyReview · 空输入 / 脏行 / 截断', () => {
     expect(result.groups.reduce((sum, g) => sum + g.notes.length, 0)).toBe(
       DAILY_REVIEW_GROUP_NOTE_LIMIT
     )
+  })
+})
+
+describe('buildDailyReview · 今日区', () => {
+  it('今日命题进 todayGroups 且不进 yesterday 组', () => {
+    const today = makeNote({
+      sourceId: SOURCE_A,
+      index: 0,
+      text: 'today note',
+      createdAt: localIso(0, 14),
+      topicAnchor: ['rust']
+    })
+    const yesterday = makeNote({
+      sourceId: SOURCE_B,
+      index: 0,
+      text: 'yesterday note',
+      createdAt: localIso(1, 14),
+      topicAnchor: ['garden']
+    })
+    const result = buildDailyReview({
+      todayNotes: [today],
+      yesterdayNotes: [yesterday],
+      olderNotes: [],
+      recentNotes: [today, yesterday],
+      staleSourceIds: new Set(),
+      staleFirstSeenAt: new Map(),
+      sourceTitles: new Map([
+        [SOURCE_A, 'A'],
+        [SOURCE_B, 'B']
+      ])
+    })
+    expect(result.todayNoteCount).toBe(1)
+    expect(result.todayGroups).toHaveLength(1)
+    expect(result.todayGroups[0]!.notes.map(n => n.id)).toEqual([today.id])
+    expect(result.yesterdayNoteCount).toBe(1)
+    expect(result.groups).toHaveLength(1)
+    expect(result.groups[0]!.notes.map(n => n.id)).toEqual([yesterday.id])
+    expect(result.groups.flatMap(g => g.notes.map(n => n.id))).not.toContain(today.id)
+  })
+
+  it('昨日命题行为不变（有昨日时 featured 仍来自昨日）', () => {
+    const today = makeNote({
+      sourceId: SOURCE_A,
+      index: 0,
+      text: 'today',
+      createdAt: localIso(0, 15),
+      topicAnchor: []
+    })
+    const early = makeNote({
+      sourceId: SOURCE_B,
+      index: 0,
+      text: 'early',
+      createdAt: localIso(1, 9),
+      topicAnchor: []
+    })
+    const late = makeNote({
+      sourceId: SOURCE_C,
+      index: 0,
+      text: 'late',
+      createdAt: localIso(1, 20),
+      topicAnchor: []
+    })
+    const result = buildDailyReview({
+      todayNotes: [today],
+      yesterdayNotes: [early, late],
+      olderNotes: [],
+      recentNotes: [today, early, late],
+      staleSourceIds: new Set(),
+      staleFirstSeenAt: new Map(),
+      sourceTitles: new Map([
+        [SOURCE_A, 'A'],
+        [SOURCE_B, 'B'],
+        [SOURCE_C, 'C']
+      ])
+    })
+    expect(result.featured?.note.id).toBe(late.id)
+    expect(result.featured?.reason).toEqual({ kind: 'latest_yesterday' })
+    expect(result.groups.flatMap(g => g.notes.map(n => n.id)).sort()).toEqual(
+      [early.id, late.id].sort()
+    )
+  })
+
+  it('昨日空、今日非空时 featured 来自今日且理由为 latest_today', () => {
+    const early = makeNote({
+      sourceId: SOURCE_A,
+      index: 0,
+      text: 'early today',
+      createdAt: localIso(0, 9),
+      topicAnchor: []
+    })
+    const late = makeNote({
+      sourceId: SOURCE_B,
+      index: 0,
+      text: 'late today',
+      createdAt: localIso(0, 18),
+      topicAnchor: []
+    })
+    const result = buildDailyReview({
+      todayNotes: [early, late],
+      yesterdayNotes: [],
+      olderNotes: [],
+      recentNotes: [early, late],
+      staleSourceIds: new Set(),
+      staleFirstSeenAt: new Map(),
+      sourceTitles: new Map([
+        [SOURCE_A, 'A'],
+        [SOURCE_B, 'B']
+      ])
+    })
+    expect(result.featured?.note.id).toBe(late.id)
+    expect(result.featured?.reason).toEqual({ kind: 'latest_today' })
+    expect(result.groups).toEqual([])
+    expect(result.yesterdayNoteCount).toBe(0)
+    expect(result.todayNoteCount).toBe(2)
+  })
+
+  it('零点边界：今日 00:00 整归今日、昨日 23:59:59 归昨日', () => {
+    const now = new Date()
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const todayWindow = getLocalTodayWindow(todayStart.getTime() + 12 * 60 * 60 * 1000)
+    const yesterdayWindow = getLocalYesterdayWindow(todayStart.getTime() + 12 * 60 * 60 * 1000)
+
+    const atTodayMidnight = makeNote({
+      sourceId: SOURCE_A,
+      index: 0,
+      text: 'today midnight',
+      createdAt: new Date(todayWindow.startMs).toISOString()
+    })
+    const atYesterdayLastSecond = makeNote({
+      sourceId: SOURCE_B,
+      index: 0,
+      text: 'yesterday last second',
+      createdAt: new Date(yesterdayWindow.endMs - 1).toISOString()
+    })
+
+    const parted = partitionNotesByLocalDay(
+      [atTodayMidnight, atYesterdayLastSecond],
+      todayStart.getTime() + 12 * 60 * 60 * 1000
+    )
+    expect(parted.todayNotes.map(n => n.id)).toEqual([atTodayMidnight.id])
+    expect(parted.yesterdayNotes.map(n => n.id)).toEqual([atYesterdayLastSecond.id])
+    expect(parted.olderNotes).toEqual([])
+  })
+
+  it('今日脏行只计数不渲染', () => {
+    const dirty = makeNote({
+      sourceId: SOURCE_A,
+      index: 0,
+      text: 'dirty today',
+      createdAt: localIso(0, 10),
+      sourceQuote: '   '
+    })
+    const clean = makeNote({
+      sourceId: SOURCE_B,
+      index: 0,
+      text: 'clean today',
+      createdAt: localIso(0, 11),
+      sourceQuote: '',
+      sourceSpan: { start: 0, end: 4 }
+    })
+    const result = buildDailyReview({
+      todayNotes: [dirty, clean],
+      yesterdayNotes: [],
+      olderNotes: [],
+      recentNotes: [dirty, clean],
+      staleSourceIds: new Set(),
+      staleFirstSeenAt: new Map(),
+      sourceTitles: new Map([
+        [SOURCE_A, 'A'],
+        [SOURCE_B, 'B']
+      ])
+    })
+    expect(result.skippedDirtyNotes).toBe(1)
+    expect(result.todayNoteCount).toBe(1)
+    expect(result.todayGroups).toHaveLength(1)
+    expect(result.todayGroups[0]!.notes.map(n => n.id)).toEqual([clean.id])
+    expect(result.groups).toEqual([])
   })
 })
