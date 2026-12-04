@@ -533,7 +533,55 @@
   min-height: calc(4px + var(--space-2xs) + 1.25em);
 }
 
-.settings-quota-meter + .settings-status-strip__line {
+.settings-quota-meter + .settings-status-strip__line,
+.settings-quota-meter + .settings-account-slot--meta-line {
+  margin-top: var(--space-2xs);
+}
+
+/** 账号区首帧：身份两行骨架间距 */
+.settings-account-identity-skeleton {
+  gap: var(--space-2xs);
+}
+
+/** 同步计数双格骨架（与 ready 槽位同高，避免揭示跳动） */
+.settings-sync-facts {
+  display: grid;
+  gap: var(--space-sm);
+  grid-template-columns: 1fr 1fr;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.settings-status-strip .settings-sync-facts {
+  padding: 0;
+}
+
+.settings-group__card > .settings-skeleton-toggle + .settings-sync-facts {
+  border-top: 1px solid var(--border);
+}
+
+.settings-sync-facts__stat {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--text-meta) * var(--leading-snug));
+}
+
+/** 向量行 / 同步状态行槽位：一行 text-meta 行高恒占位 */
+.settings-account-slot--meta-line {
+  display: grid;
+  align-content: center;
+  min-height: calc(var(--text-meta) * var(--leading-snug));
+}
+
+.settings-group__card > .settings-sync-facts + .settings-account-slot--meta-line {
+  padding: 0 var(--space-md) var(--space-sm);
+}
+
+/** 同步计数槽位：双格骨架与真值行同槽 */
+.settings-account-slot--sync-counts {
+  min-height: calc(var(--text-meta) * var(--leading-snug));
+}
+
+.settings-account-slot--sync-counts + .settings-status-strip__line {
   margin-top: var(--space-2xs);
 }
 

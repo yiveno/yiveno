@@ -17,7 +17,11 @@ import {
   formatDualThreadLearningTimingMs,
   resolveDualThreadLearningLabel
 } from '@/pages/settings/dual-thread-learning-label'
-import type { SettingsPageController } from '@/pages/settings/use-settings-page'
+import {
+  shouldShowAccountSyncFacts,
+  shouldShowAccountSyncProHint,
+  type SettingsPageController
+} from '@/pages/settings/use-settings-page'
 
 defineOptions({ name: 'SettingsSectionPanels' })
 
@@ -39,6 +43,7 @@ function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): voi
 const {
   accountDisplayName,
   accountEmail,
+  accountSectionState,
   websiteAccountMismatch,
   activeSection,
   aiFeaturesEnabled,
@@ -127,6 +132,7 @@ const {
   savingLinkStatusSweep,
   savingChromeBookmarkSync,
   loadCommands,
+  loadSyncContext,
   loadThirdPartyCorpusSummary,
   loadUserSettings,
   reimportChromeBookmarksBusy,
@@ -156,10 +162,12 @@ const {
   signingIn,
   signingOut,
   subscriptionIsPro,
+  subscriptionKnown,
   syncEnabled,
   syncLastPulledAt,
   syncLocalCount,
   syncRemoteCount,
+  syncStatusKnown,
   t,
   termsOfServiceUrl,
   thirdPartyCorpusSummary,
@@ -220,6 +228,20 @@ const trialQuotaText = computed(() => {
     String(meter.remaining)
   ])
 })
+
+/** 账号区：是否渲染「云同步需要 Pro」提示。 */
+const showAccountSyncProHint = computed(() =>
+  shouldShowAccountSyncProHint({
+    subscriptionKnown: subscriptionKnown.value,
+    signedIn: signedIn.value,
+    subscriptionIsPro: subscriptionIsPro.value
+  })
+)
+
+/** 账号区：是否渲染同步计数与开关状态真值。 */
+const showAccountSyncFacts = computed(() =>
+  shouldShowAccountSyncFacts({ syncStatusKnown: syncStatusKnown.value })
+)
 </script>
 
 <template>
@@ -611,221 +633,289 @@ const trialQuotaText = computed(() => {
         <AppAccountIdentityChip :state="identityState" />
       </div>
 
-      <div class="settings-card-stack">
-        <div v-if="!signedIn" class="settings-sign-in-row">
-          <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
-          <AppButton
-            type="button"
-            variant="tonal"
-            :busy="signingIn"
-            :busy-label="t('settings_account_signing_in')"
-            @click="handleSignIn"
-          >
-            {{ t('nav_sign_in') }}
+      <template v-if="accountSectionState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <div class="settings-toggle-copy settings-account-identity-skeleton">
+            <AppSkeleton width="36%" height="14px" />
+            <AppSkeleton width="72%" height="12px" />
+          </div>
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div class="settings-skeleton-toggle">
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="42%" height="14px" />
+                </div>
+                <AppSkeleton width="40px" height="24px" radius="999px" />
+              </div>
+              <div class="settings-sync-facts">
+                <div class="settings-sync-facts__stat">
+                  <AppSkeleton width="70%" height="12px" />
+                </div>
+                <div class="settings-sync-facts__stat">
+                  <AppSkeleton width="70%" height="12px" />
+                </div>
+              </div>
+              <div class="settings-account-slot--meta-line">
+                <AppSkeleton width="48%" height="12px" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+
+      <template v-else-if="accountSectionState === 'error'">
+        <div class="settings-card-stack">
+          <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
+          <AppButton type="button" variant="outlined" @click="loadSyncContext">
+            {{ t('action_retry') }}
           </AppButton>
         </div>
+      </template>
 
-        <div
-          v-if="signedIn && isAnonymous"
-          class="settings-card-stack"
-          aria-labelledby="settings-trial-account-heading"
-        >
-          <div class="settings-toggle-copy">
-            <span id="settings-trial-account-heading" class="settings-toggle-title">{{
-              t('settings_trial_account_title')
-            }}</span>
-            <span class="settings-toggle-hint">{{ t('settings_trial_account_hint') }}</span>
-          </div>
-          <p class="settings-section-copy" role="status">
-            {{ t('settings_account_fact_local_only') }}
-          </p>
-          <div
-            v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null"
-            class="settings-quota-meter"
-            role="status"
-          >
-            <AppLinearProgress
-              :value="trialQuotaMeter.ratio"
-              :aria-label="t('settings_quota_meter_label')"
-              :aria-value-text="trialQuotaText"
-              :tone="trialQuotaMeter.tone"
-            />
-            <p class="settings-quota-meter__copy">{{ trialQuotaText }}</p>
-            <p
-              v-if="trialQuotaMeter.exhaustedBy === 'trial'"
-              class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
-            >
-              {{ t('settings_quota_exhausted_trial') }}
-            </p>
-          </div>
-          <p
-            v-if="trialEmbedRemaining !== null && trialEmbedLimit !== null"
-            class="settings-section-copy"
-            role="status"
-          >
-            {{
-              t('settings_trial_quota_embed', [
-                String(trialEmbedRemaining),
-                String(trialEmbedLimit)
-              ])
-            }}
-          </p>
-          <div class="settings-actions">
+      <template v-else>
+        <div class="settings-card-stack">
+          <div v-if="!signedIn" class="settings-sign-in-row">
+            <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
             <AppButton
               type="button"
-              variant="filled"
-              :title="t('bind_otp_modal_trigger')"
-              @click="openBindOtpModal"
+              variant="tonal"
+              :busy="signingIn"
+              :busy-label="t('settings_account_signing_in')"
+              @click="handleSignIn"
             >
-              {{ t('bind_otp_modal_trigger') }}
+              {{ t('nav_sign_in') }}
+            </AppButton>
+          </div>
+
+          <div
+            v-if="signedIn && isAnonymous"
+            class="settings-card-stack"
+            aria-labelledby="settings-trial-account-heading"
+          >
+            <div class="settings-toggle-copy">
+              <span id="settings-trial-account-heading" class="settings-toggle-title">{{
+                t('settings_trial_account_title')
+              }}</span>
+              <span class="settings-toggle-hint">{{ t('settings_trial_account_hint') }}</span>
+            </div>
+            <p class="settings-section-copy" role="status">
+              {{ t('settings_account_fact_local_only') }}
+            </p>
+            <div class="settings-quota-meter" role="status">
+              <template v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null">
+                <AppLinearProgress
+                  :value="trialQuotaMeter.ratio"
+                  :aria-label="t('settings_quota_meter_label')"
+                  :aria-value-text="trialQuotaText"
+                  :tone="trialQuotaMeter.tone"
+                />
+                <p class="settings-quota-meter__copy">{{ trialQuotaText }}</p>
+                <p
+                  v-if="trialQuotaMeter.exhaustedBy === 'trial'"
+                  class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
+                >
+                  {{ t('settings_quota_exhausted_trial') }}
+                </p>
+              </template>
+              <div v-else class="settings-quota-skeleton" aria-hidden="true">
+                <AppSkeleton width="100%" height="4px" />
+                <AppSkeleton width="58%" height="12px" />
+              </div>
+            </div>
+            <div class="settings-account-slot--meta-line" role="status">
+              <p
+                v-if="trialEmbedRemaining !== null && trialEmbedLimit !== null"
+                class="settings-section-copy"
+              >
+                {{
+                  t('settings_trial_quota_embed', [
+                    String(trialEmbedRemaining),
+                    String(trialEmbedLimit)
+                  ])
+                }}
+              </p>
+              <div v-else aria-hidden="true">
+                <AppSkeleton width="64%" height="12px" />
+              </div>
+            </div>
+            <div class="settings-actions">
+              <AppButton
+                type="button"
+                variant="filled"
+                :title="t('bind_otp_modal_trigger')"
+                @click="openBindOtpModal"
+              >
+                {{ t('bind_otp_modal_trigger') }}
+              </AppButton>
+            </div>
+          </div>
+
+          <section class="settings-group" :aria-label="t('settings_tab_account_sync')">
+            <div class="settings-group__card">
+              <div class="settings-toggle">
+                <div class="settings-toggle-copy">
+                  <span class="settings-toggle-title">{{ t('settings_sync_toggle') }}</span>
+                </div>
+                <AppSwitch
+                  :aria-label="t('settings_sync_toggle')"
+                  :model-value="syncEnabled"
+                  :busy="savingSync"
+                  :disabled="!signedIn || !subscriptionIsPro"
+                  @update:model-value="handleSyncToggle"
+                />
+              </div>
+              <AppLinearProgress
+                v-if="syncProgressSlot === 'saving'"
+                class="settings-long-running-progress"
+                :aria-label="t('settings_sync_working')"
+              />
+              <p
+                v-if="showAccountSyncProHint"
+                class="settings-status settings-group__status"
+                role="status"
+              >
+                {{ t('settings_sync_pro_required_hint') }}
+                <a
+                  class="settings-privacy-banner__link"
+                  :href="pricingUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ t('settings_legal_link_pricing') }}
+                </a>
+              </p>
+
+              <div v-if="signedIn" class="settings-status-strip">
+                <div class="settings-account-slot--sync-counts">
+                  <p v-if="showAccountSyncFacts" class="settings-status-strip__line">
+                    {{ t('settings_sync_local_count', [String(syncLocalCount)]) }}
+                    ·
+                    {{ t('settings_sync_remote_count', [String(syncRemoteCount)]) }}
+                    <template v-if="syncEnabled && syncLastPulledAt">
+                      ·
+                      {{ t('settings_sync_last_pulled', [syncLastPulledAt]) }}
+                    </template>
+                  </p>
+                  <div v-else class="settings-sync-facts" aria-hidden="true">
+                    <div class="settings-sync-facts__stat">
+                      <AppSkeleton width="70%" height="12px" />
+                    </div>
+                    <div class="settings-sync-facts__stat">
+                      <AppSkeleton width="70%" height="12px" />
+                    </div>
+                  </div>
+                </div>
+                <p
+                  v-if="accountDisplayName || accountEmail"
+                  class="settings-status-strip__line settings-status-strip__line--account"
+                >
+                  {{ accountDisplayName || accountEmail }}
+                  <template v-if="accountDisplayName && accountEmail">
+                    · {{ accountEmail }}
+                  </template>
+                </p>
+                <template v-if="!isAnonymous">
+                  <div class="settings-quota-meter" role="status">
+                    <template
+                      v-if="
+                        accountQuotaMeter && hostedQuotaUsed !== null && hostedQuotaLimit !== null
+                      "
+                    >
+                      <AppLinearProgress
+                        :value="accountQuotaMeter.ratio"
+                        :aria-label="t('settings_quota_meter_label')"
+                        :aria-value-text="accountQuotaMonthText"
+                        :tone="accountQuotaMeter.tone"
+                      />
+                      <p class="settings-quota-meter__copy">{{ accountQuotaMonthText }}</p>
+                      <p v-if="accountQuotaMeter.showDaily" class="settings-quota-meter__copy">
+                        {{
+                          t('settings_quota_meter_today', [
+                            String(hostedQuotaDailyUsed ?? 0),
+                            String(hostedQuotaDailyLimit ?? 0)
+                          ])
+                        }}
+                      </p>
+                      <p
+                        v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
+                        class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
+                      >
+                        {{ t('settings_quota_exhausted_month') }}
+                      </p>
+                      <p
+                        v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
+                        class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
+                      >
+                        {{ t('settings_quota_exhausted_today') }}
+                      </p>
+                    </template>
+                    <div v-else class="settings-quota-skeleton" aria-hidden="true">
+                      <AppSkeleton width="100%" height="4px" />
+                      <AppSkeleton width="58%" height="12px" />
+                      <AppSkeleton width="36%" height="12px" />
+                    </div>
+                  </div>
+                  <div class="settings-account-slot--meta-line" role="status">
+                    <p v-if="showAccountSyncFacts" class="settings-status-strip__line">
+                      {{
+                        syncEnabled
+                          ? t('settings_account_fact_sync_on')
+                          : t('settings_account_fact_sync_off')
+                      }}
+                    </p>
+                    <div v-else aria-hidden="true">
+                      <AppSkeleton width="42%" height="12px" />
+                    </div>
+                  </div>
+                </template>
+                <p
+                  v-if="websiteAccountMismatch"
+                  class="settings-status-strip__line settings-status-strip__line--mismatch"
+                  role="status"
+                >
+                  {{ t('settings_account_website_mismatch') }}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <div v-if="signedIn && syncEnabled" class="settings-actions">
+            <AppButton
+              type="button"
+              :busy="runningIncrementalSync"
+              :busy-label="t('settings_sync_now_working')"
+              :disabled="savingSync || signingOut"
+              :title="t('settings_sync_now')"
+              variant="outlined"
+              @click="handleRunIncrementalSync"
+            >
+              {{ t('settings_sync_now') }}
+            </AppButton>
+            <AppLinearProgress
+              v-if="syncProgressSlot === 'incremental'"
+              class="settings-long-running-progress settings-long-running-progress--inline"
+              :aria-label="t('settings_sync_now_working')"
+            />
+          </div>
+
+          <div v-if="signedIn && !isAnonymous" class="settings-actions">
+            <AppButton
+              type="button"
+              :busy="openingSignOut || signingOut"
+              :busy-label="
+                openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
+              "
+              :disabled="savingSync"
+              :title="t('settings_account_sign_out')"
+              variant="outlined"
+              @click="openSignOutDialog"
+            >
+              {{ t('settings_account_sign_out') }}
             </AppButton>
           </div>
         </div>
-
-        <section class="settings-group" :aria-label="t('settings_tab_account_sync')">
-          <div class="settings-group__card">
-            <div class="settings-toggle">
-              <div class="settings-toggle-copy">
-                <span class="settings-toggle-title">{{ t('settings_sync_toggle') }}</span>
-              </div>
-              <AppSwitch
-                :aria-label="t('settings_sync_toggle')"
-                :model-value="syncEnabled"
-                :busy="savingSync"
-                :disabled="!signedIn || !subscriptionIsPro"
-                @update:model-value="handleSyncToggle"
-              />
-            </div>
-            <AppLinearProgress
-              v-if="syncProgressSlot === 'saving'"
-              class="settings-long-running-progress"
-              :aria-label="t('settings_sync_working')"
-            />
-            <p
-              v-if="signedIn && !subscriptionIsPro"
-              class="settings-status settings-group__status"
-              role="status"
-            >
-              {{ t('settings_sync_pro_required_hint') }}
-              <a
-                class="settings-privacy-banner__link"
-                :href="pricingUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ t('settings_legal_link_pricing') }}
-              </a>
-            </p>
-
-            <div v-if="signedIn" class="settings-status-strip">
-              <p class="settings-status-strip__line">
-                {{ t('settings_sync_local_count', [String(syncLocalCount)]) }}
-                ·
-                {{ t('settings_sync_remote_count', [String(syncRemoteCount)]) }}
-                <template v-if="syncEnabled && syncLastPulledAt">
-                  ·
-                  {{ t('settings_sync_last_pulled', [syncLastPulledAt]) }}
-                </template>
-              </p>
-              <p
-                v-if="accountDisplayName || accountEmail"
-                class="settings-status-strip__line settings-status-strip__line--account"
-              >
-                {{ accountDisplayName || accountEmail }}
-                <template v-if="accountDisplayName && accountEmail">
-                  · {{ accountEmail }}
-                </template>
-              </p>
-              <template v-if="!isAnonymous">
-                <div class="settings-quota-meter" role="status">
-                  <template
-                    v-if="
-                      accountQuotaMeter && hostedQuotaUsed !== null && hostedQuotaLimit !== null
-                    "
-                  >
-                    <AppLinearProgress
-                      :value="accountQuotaMeter.ratio"
-                      :aria-label="t('settings_quota_meter_label')"
-                      :aria-value-text="accountQuotaMonthText"
-                      :tone="accountQuotaMeter.tone"
-                    />
-                    <p class="settings-quota-meter__copy">{{ accountQuotaMonthText }}</p>
-                    <p v-if="accountQuotaMeter.showDaily" class="settings-quota-meter__copy">
-                      {{
-                        t('settings_quota_meter_today', [
-                          String(hostedQuotaDailyUsed ?? 0),
-                          String(hostedQuotaDailyLimit ?? 0)
-                        ])
-                      }}
-                    </p>
-                    <p
-                      v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
-                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
-                    >
-                      {{ t('settings_quota_exhausted_month') }}
-                    </p>
-                    <p
-                      v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
-                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
-                    >
-                      {{ t('settings_quota_exhausted_today') }}
-                    </p>
-                  </template>
-                </div>
-                <p class="settings-status-strip__line" role="status">
-                  {{
-                    syncEnabled
-                      ? t('settings_account_fact_sync_on')
-                      : t('settings_account_fact_sync_off')
-                  }}
-                </p>
-              </template>
-              <p
-                v-if="websiteAccountMismatch"
-                class="settings-status-strip__line settings-status-strip__line--mismatch"
-                role="status"
-              >
-                {{ t('settings_account_website_mismatch') }}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <div v-if="signedIn && syncEnabled" class="settings-actions">
-          <AppButton
-            type="button"
-            :busy="runningIncrementalSync"
-            :busy-label="t('settings_sync_now_working')"
-            :disabled="savingSync || signingOut"
-            :title="t('settings_sync_now')"
-            variant="outlined"
-            @click="handleRunIncrementalSync"
-          >
-            {{ t('settings_sync_now') }}
-          </AppButton>
-          <AppLinearProgress
-            v-if="syncProgressSlot === 'incremental'"
-            class="settings-long-running-progress settings-long-running-progress--inline"
-            :aria-label="t('settings_sync_now_working')"
-          />
-        </div>
-
-        <div v-if="signedIn && !isAnonymous" class="settings-actions">
-          <AppButton
-            type="button"
-            :busy="openingSignOut || signingOut"
-            :busy-label="
-              openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
-            "
-            :disabled="savingSync"
-            :title="t('settings_account_sign_out')"
-            variant="outlined"
-            @click="openSignOutDialog"
-          >
-            {{ t('settings_account_sign_out') }}
-          </AppButton>
-        </div>
-      </div>
+      </template>
     </div>
   </template>
 

@@ -110,6 +110,20 @@ import {
   shouldRefreshSyncContextOnVisibility
 } from '@/pages/settings/settings-visibility-refresh'
 
+/** 账号区 Pro 提示：订阅快照已知且已登录非 Pro 才渲染（避免默认 Free 闪现）。 */
+export function shouldShowAccountSyncProHint(input: {
+  subscriptionKnown: boolean
+  signedIn: boolean
+  subscriptionIsPro: boolean
+}): boolean {
+  return input.subscriptionKnown && input.signedIn && !input.subscriptionIsPro
+}
+
+/** 账号区同步计数/状态行：sync 状态已知才渲染真实值（避免 0/0 /「未开启」假值）。 */
+export function shouldShowAccountSyncFacts(input: { syncStatusKnown: boolean }): boolean {
+  return input.syncStatusKnown
+}
+
 /** 设置页状态与动作（从 Settings.vue 拆出，供分区子组件复用）。 */
 export function useSettingsPage() {
   const { success: showToastSuccess, error: showToastError } = useAppToast()
@@ -206,6 +220,15 @@ export function useSettingsPage() {
   const signedIn = ref(false)
   /** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
   const authStateKnown = ref(false)
+  /**
+   * 账号与同步分区首帧门禁：loading 只显骨架；ready 一次揭示；error 可重试。
+   * 非首轮刷新失败不回退，保留已展示内容。
+   */
+  const accountSectionState = ref<SettingsLoadState>('loading')
+  /** refreshSyncStatus 成功后才为 true；未成功前不渲染 0/0 /「未开启」。 */
+  const syncStatusKnown = ref(false)
+  /** loadSubscriptionStatus 成功后才为 true；未成功前不渲染 Pro 提示。 */
+  const subscriptionKnown = ref(false)
   const accountEmail = ref('')
   const accountDisplayName = ref('')
   /** device session 匿名试用 */
@@ -1293,19 +1316,12 @@ export function useSettingsPage() {
     }
   }
 
-  /** 刷新托管 Clue LLM 配额展示；匿名试用另填 trial* 数字（失败静默）。 */
+  /**
+   * 刷新托管 Clue LLM 配额展示；匿名试用另填 trial* 数字（失败静默）。
+   * 开头不清空既有数字/文案：仅成功回包替换；失败保留旧值，避免额度条跳变。
+   */
   async function loadHostedQuota(): Promise<void> {
     hostedQuotaError.value = ''
-    hostedQuotaText.value = ''
-    hostedQuotaUsed.value = null
-    hostedQuotaLimit.value = null
-    hostedQuotaDailyUsed.value = null
-    hostedQuotaDailyLimit.value = null
-    trialLlmUsed.value = null
-    trialLlmRemaining.value = null
-    trialLlmLimit.value = null
-    trialEmbedRemaining.value = null
-    trialEmbedLimit.value = null
     if (!signedIn.value) {
       hostedQuotaText.value = t('settings_ai_quota_sign_in')
       return
@@ -1396,13 +1412,22 @@ export function useSettingsPage() {
     syncRemoteCount.value = response.remoteCount
     syncLastPulledAt.value = response.lastPulledAt ?? null
     privacyNoticeAcked.value = response.privacyNoticeAcked
+    syncStatusKnown.value = true
   }
 
+  /**
+   * 拉取账号区上下文。首轮（loading/error）全部子加载 settle 后置 ready；
+   * 仅首轮 fetchAuthState 失败置 error。非首轮失败不回退状态。
+   */
   async function loadSyncContext() {
+    const isFirstRound = accountSectionState.value !== 'ready'
     try {
       const response = await fetchAuthState()
       if (!response.ok) {
         showToastError(tAccountSyncError(response.errorCode))
+        if (isFirstRound) {
+          accountSectionState.value = 'error'
+        }
         return
       }
 
@@ -1418,6 +1443,7 @@ export function useSettingsPage() {
       syncEnabled.value = response.syncPrefs.enabled
       await refreshWebsiteAuthMismatch()
 
+      // 子加载各自吞错：成功/失败均算 settle，首轮结束后一次揭示
       await refreshSyncStatus()
       await loadSubscriptionStatus()
       if (response.signedIn) {
@@ -1427,8 +1453,14 @@ export function useSettingsPage() {
       if (response.signedIn) {
         await loadHostedQuota()
       }
+      if (isFirstRound) {
+        accountSectionState.value = 'ready'
+      }
     } catch {
       showToastError(t('settings_error_auth_state'))
+      if (isFirstRound) {
+        accountSectionState.value = 'error'
+      }
     }
   }
 
@@ -1453,6 +1485,7 @@ export function useSettingsPage() {
       }
       subscriptionSnapshot.value = snapshot
       subscriptionIsPro.value = snapshot.isPro
+      subscriptionKnown.value = true
     } catch {
       showToastError(t('settings_error_subscription_status'))
     }
@@ -2387,11 +2420,14 @@ export function useSettingsPage() {
     hostedQuotaLimit,
     hostedQuotaDailyUsed,
     hostedQuotaDailyLimit,
+    accountSectionState,
     authStateKnown,
     identityState,
     isAnonymous,
     loadCommands,
     loadHostedQuota,
+    syncStatusKnown,
+    subscriptionKnown,
     trialEmbedLimit,
     trialEmbedRemaining,
     trialLlmUsed,
