@@ -103,9 +103,9 @@ const isTab = computed(() => props.variant === 'tab')
 .app-account-identity-chip {
   display: inline-flex;
   flex-shrink: 0;
-  gap: var(--space-2xs);
   justify-content: center;
   align-items: center;
+  gap: var(--space-2xs);
   box-sizing: border-box;
   min-width: 3.5rem;
   height: 22px;

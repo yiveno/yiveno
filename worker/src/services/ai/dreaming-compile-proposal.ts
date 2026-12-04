@@ -30,19 +30,17 @@ export const DreamingCompileRequestSchema = z.object({
 
 export type DreamingCompileSource = z.infer<typeof DreamingCompileSourceSchema>
 
-const PropositionSchema = z.object({
-  text: z.string().min(1).max(DREAMING_PROPOSITION_TEXT_MAX_CHARS),
-  sourceQuote: z.string().min(1).max(DREAMING_SOURCE_QUOTE_MAX_CHARS),
-  topicAnchor: z
-    .array(z.string().min(1).max(DREAMING_TOPIC_ANCHOR_ITEM_MAX_CHARS))
-    .max(DREAMING_TOPIC_ANCHOR_MAX_ITEMS)
-    .optional()
-})
+/** 单条命题（清洗后形状；长度约束在 sanitize / prompt，不做 zod 运行时校验）。 */
+type Proposition = {
+  text: string
+  sourceQuote: string
+  topicAnchor?: string[]
+}
 
 /** 解析后的单源结果（含容错前原始命题数，供 empty vs dropped 判定）。 */
 export type DreamingCompileParsedSourceResult = {
   sourceId: string
-  propositions: z.infer<typeof PropositionSchema>[]
+  propositions: Proposition[]
   /** LLM 原始命题条数（容错截断 / 清洗前）；empty 只留给原始 0 条 */
   rawPropositionCount: number
 }
@@ -161,9 +159,7 @@ function salvageTruncatedResultsJson(candidate: string): string | null {
  * 清洗单条命题：text / sourceQuote 超长 slice；topicAnchor 单项 slice 到 12、去重、截到 4。
  * 缺必填或非对象 → null（计入 raw 但不进结果）。
  */
-export function sanitizeDreamingProposition(
-  prop: unknown
-): z.infer<typeof PropositionSchema> | null {
+export function sanitizeDreamingProposition(prop: unknown): Proposition | null {
   if (prop == null || typeof prop !== 'object' || Array.isArray(prop)) {
     return null
   }
