@@ -927,113 +927,149 @@ const showAccountSyncFacts = computed(() =>
         </h2>
       </div>
 
-      <div class="settings-card-stack">
-        <section class="settings-group" :aria-label="t('settings_tab_ai')">
-          <div class="settings-group__card">
-            <div class="settings-toggle">
-              <div class="settings-toggle-copy">
-                <span class="settings-toggle-title">{{ t('settings_ai_toggle') }}</span>
-                <span class="settings-toggle-hint">{{ t('settings_ai_toggle_hint') }}</span>
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div v-for="index in 3" :key="`ai-skel-${index}`" class="settings-skeleton-toggle">
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="42%" height="14px" />
+                  <AppSkeleton width="78%" height="12px" />
+                </div>
+                <AppSkeleton width="40px" height="24px" radius="999px" />
               </div>
-              <AppSwitch
-                :model-value="aiFeaturesEnabled"
-                :busy="savingAiFeatures"
-                :disabled="settingsState !== 'ready'"
-                :aria-label="t('settings_ai_toggle')"
-                @update:model-value="handleAiFeaturesToggle"
-              />
             </div>
-
-            <div class="settings-toggle">
-              <div class="settings-toggle-copy">
-                <span class="settings-toggle-title">{{
-                  t('settings_content_extract_toggle')
-                }}</span>
-                <span class="settings-toggle-hint">{{
-                  t('settings_content_extract_toggle_hint')
-                }}</span>
-                <span v-if="!aiFeaturesEnabled" class="settings-toggle-hint" role="status">{{
-                  t('settings_content_extract_ai_required_hint')
-                }}</span>
-              </div>
-              <AppSwitch
-                :model-value="contentExtractEnabled"
-                :busy="savingContentExtract"
-                :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
-                :aria-label="t('settings_content_extract_toggle')"
-                @update:model-value="handleContentExtractToggle"
-              />
-            </div>
-
-            <div class="settings-toggle">
-              <div class="settings-toggle-copy">
-                <span class="settings-toggle-title">{{ t('settings_link_sweep_toggle') }}</span>
-                <span class="settings-toggle-hint">{{ t('settings_link_sweep_toggle_hint') }}</span>
-              </div>
-              <AppSwitch
-                :model-value="linkStatusSweepEnabled"
-                :busy="savingLinkStatusSweep"
-                :disabled="settingsState !== 'ready'"
-                :aria-label="t('settings_link_sweep_toggle')"
-                @update:model-value="handleLinkStatusSweepToggle"
-              />
-            </div>
-
-            <details class="settings-details">
-              <summary class="settings-details__summary">
-                <span class="settings-details__summary-label">
-                  {{ t('settings_ai_details_summary') }}
-                </span>
-                <span class="settings-details__chevrons" aria-hidden="true">
-                  <AppIcon
-                    class="settings-details__chevron settings-details__chevron--down"
-                    name="expand_more"
-                    size="18px"
-                  />
-                  <AppIcon
-                    class="settings-details__chevron settings-details__chevron--up"
-                    name="chevron_up"
-                    size="18px"
-                  />
-                </span>
-              </summary>
-              <p class="settings-details__lead">{{ t('settings_ai_model_note') }}</p>
-              <ul class="settings-details__list">
-                <li>{{ t('settings_ai_bullet_clue') }}</li>
-                <li>{{ t('settings_ai_bullet_enrichment') }}</li>
-                <li>{{ t('settings_ai_bullet_boundary') }}</li>
-              </ul>
-            </details>
-          </div>
-        </section>
-
-        <div
-          v-if="hostedQuotaLoading || hostedQuotaText || hostedQuotaError"
-          class="settings-status-strip"
-        >
-          <template v-if="hostedQuotaLoading">
-            <p class="settings-visually-hidden" role="status">
-              {{ t('settings_ai_quota_loading') }}
-            </p>
-            <div class="settings-quota-skeleton" aria-hidden="true">
+          </section>
+          <div class="settings-status-strip settings-status-strip--ai-quota">
+            <div class="settings-quota-skeleton">
               <AppSkeleton width="58%" height="12px" />
               <AppSkeleton width="36%" height="12px" />
             </div>
-          </template>
-          <p v-else-if="hostedQuotaText" class="settings-status-strip__line" role="status">
-            {{ hostedQuotaText }}
-          </p>
-          <p
-            v-if="hostedQuotaError"
-            class="settings-status-strip__line settings-error"
-            role="alert"
-          >
-            {{ hostedQuotaError }}
-          </p>
+          </div>
         </div>
+      </template>
+      <template v-else-if="settingsState === 'error'">
+        <div class="settings-card-stack">
+          <p class="settings-error" role="alert">
+            {{ settingsError }}
+          </p>
+          <AppButton type="button" variant="outlined" @click="loadUserSettings">
+            {{ t('action_retry') }}
+          </AppButton>
+        </div>
+      </template>
+      <template v-else>
+        <div class="settings-card-stack">
+          <section class="settings-group" :aria-label="t('settings_tab_ai')">
+            <div class="settings-group__card">
+              <div class="settings-toggle">
+                <div class="settings-toggle-copy">
+                  <span class="settings-toggle-title">{{ t('settings_ai_toggle') }}</span>
+                  <span class="settings-toggle-hint">{{ t('settings_ai_toggle_hint') }}</span>
+                </div>
+                <AppSwitch
+                  :model-value="aiFeaturesEnabled"
+                  :busy="savingAiFeatures"
+                  :disabled="settingsState !== 'ready'"
+                  :aria-label="t('settings_ai_toggle')"
+                  @update:model-value="handleAiFeaturesToggle"
+                />
+              </div>
 
-        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-      </div>
+              <div class="settings-toggle">
+                <div class="settings-toggle-copy">
+                  <span class="settings-toggle-title">{{
+                    t('settings_content_extract_toggle')
+                  }}</span>
+                  <span class="settings-toggle-hint">{{
+                    t('settings_content_extract_toggle_hint')
+                  }}</span>
+                  <span v-if="!aiFeaturesEnabled" class="settings-toggle-hint" role="status">{{
+                    t('settings_content_extract_ai_required_hint')
+                  }}</span>
+                </div>
+                <AppSwitch
+                  :model-value="contentExtractEnabled"
+                  :busy="savingContentExtract"
+                  :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
+                  :aria-label="t('settings_content_extract_toggle')"
+                  @update:model-value="handleContentExtractToggle"
+                />
+              </div>
+
+              <div class="settings-toggle">
+                <div class="settings-toggle-copy">
+                  <span class="settings-toggle-title">{{ t('settings_link_sweep_toggle') }}</span>
+                  <span class="settings-toggle-hint">{{
+                    t('settings_link_sweep_toggle_hint')
+                  }}</span>
+                </div>
+                <AppSwitch
+                  :model-value="linkStatusSweepEnabled"
+                  :busy="savingLinkStatusSweep"
+                  :disabled="settingsState !== 'ready'"
+                  :aria-label="t('settings_link_sweep_toggle')"
+                  @update:model-value="handleLinkStatusSweepToggle"
+                />
+              </div>
+
+              <details class="settings-details">
+                <summary class="settings-details__summary">
+                  <span class="settings-details__summary-label">
+                    {{ t('settings_ai_details_summary') }}
+                  </span>
+                  <span class="settings-details__chevrons" aria-hidden="true">
+                    <AppIcon
+                      class="settings-details__chevron settings-details__chevron--down"
+                      name="expand_more"
+                      size="18px"
+                    />
+                    <AppIcon
+                      class="settings-details__chevron settings-details__chevron--up"
+                      name="chevron_up"
+                      size="18px"
+                    />
+                  </span>
+                </summary>
+                <p class="settings-details__lead">{{ t('settings_ai_model_note') }}</p>
+                <ul class="settings-details__list">
+                  <li>{{ t('settings_ai_bullet_clue') }}</li>
+                  <li>{{ t('settings_ai_bullet_enrichment') }}</li>
+                  <li>{{ t('settings_ai_bullet_boundary') }}</li>
+                </ul>
+              </details>
+            </div>
+          </section>
+
+          <!-- 配额状态条常驻槽：恒占位，加载/空态用骨架，到达后只填充 -->
+          <div class="settings-status-strip settings-status-strip--ai-quota">
+            <template v-if="hostedQuotaLoading || (!hostedQuotaText && !hostedQuotaError)">
+              <p v-if="hostedQuotaLoading" class="settings-visually-hidden" role="status">
+                {{ t('settings_ai_quota_loading') }}
+              </p>
+              <div class="settings-quota-skeleton" aria-hidden="true">
+                <AppSkeleton width="58%" height="12px" />
+                <AppSkeleton width="36%" height="12px" />
+              </div>
+            </template>
+            <template v-else>
+              <p v-if="hostedQuotaText" class="settings-status-strip__line" role="status">
+                {{ hostedQuotaText }}
+              </p>
+              <p
+                v-if="hostedQuotaError"
+                class="settings-status-strip__line settings-error"
+                role="alert"
+              >
+                {{ hostedQuotaError }}
+              </p>
+            </template>
+          </div>
+
+          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+        </div>
+      </template>
     </div>
   </template>
 
@@ -1045,387 +1081,425 @@ const showAccountSyncFacts = computed(() =>
         </h2>
       </div>
 
-      <div class="settings-card-stack">
-        <!-- 隐私说明卡置顶；完整披露正文在官网 /privacy -->
-        <aside class="settings-privacy-banner" aria-labelledby="settings-privacy-banner-title">
-          <AppIcon class="settings-privacy-banner__icon" name="shield_user" size="28px" />
-          <div class="settings-privacy-banner__copy">
-            <p id="settings-privacy-banner-title" class="settings-privacy-banner__title">
-              {{ t('settings_privacy_banner_title') }}
-            </p>
-            <a
-              class="settings-privacy-banner__link"
-              :href="privacyPolicyUrl"
-              :title="t('settings_privacy_open_policy')"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ t('settings_privacy_banner_learn_more') }}
-            </a>
-          </div>
-        </aside>
-
-        <div class="settings-toggle">
-          <div class="settings-toggle-copy">
-            <span class="settings-toggle-title">{{ t('settings_mcp_toggle') }}</span>
-            <span class="settings-toggle-hint">{{ t('settings_mcp_toggle_hint') }}</span>
-          </div>
-          <AppSwitch
-            :model-value="mcpReadOnlyEnabled"
-            :busy="savingMcpReadOnly"
-            :disabled="settingsState !== 'ready'"
-            :aria-label="t('settings_mcp_toggle')"
-            @update:model-value="handleMcpReadOnlyToggle"
-          />
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div
+                v-for="index in 4"
+                :key="`privacy-skel-${index}`"
+                class="settings-skeleton-toggle"
+              >
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="48%" height="14px" />
+                  <AppSkeleton width="72%" height="12px" />
+                </div>
+                <AppSkeleton width="40px" height="24px" radius="999px" />
+              </div>
+            </div>
+          </section>
         </div>
-
-        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-
+      </template>
+      <template v-else-if="settingsState === 'error'">
         <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_data_group_backup')">
-            <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
-            <div class="settings-group__card">
-              <SettingsActionRow surface="embedded" :title="t('settings_privacy_export')">
-                <AppButton
-                  type="button"
-                  :busy="exportWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="restoreWorking || dataWorking || thirdPartyImportWorking || signingOut"
-                  :title="t('settings_privacy_export')"
-                  variant="outlined"
-                  @click="handleExportLocalMemory"
-                >
-                  {{ t('settings_privacy_export_action') }}
-                </AppButton>
-              </SettingsActionRow>
-              <SettingsActionRow surface="embedded" :title="t('settings_privacy_restore')">
-                <input
-                  :ref="bindRestoreFileInput"
-                  type="file"
-                  class="settings-file-input"
-                  accept=".json,application/json"
-                  :aria-label="t('settings_privacy_restore')"
-                  @change="handleRestoreBackupFileSelected"
-                />
-                <AppButton
-                  type="button"
-                  :busy="restoreWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="exportWorking || dataWorking || thirdPartyImportWorking || signingOut"
-                  :title="t('settings_privacy_restore')"
-                  variant="outlined"
-                  @click="handlePickRestoreBackupFile"
-                >
-                  {{ t('settings_privacy_restore_action') }}
-                </AppButton>
-              </SettingsActionRow>
-            </div>
-          </section>
-
-          <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
-            <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_data_outcome_soft_adjust_toggle')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_data_outcome_soft_adjust_hint')
-                  }}</span>
-                </div>
-                <AppSwitch
-                  :model-value="recallOutcomePairSoftAdjustEnabled"
-                  :busy="savingRecallOutcomeSoftAdjust"
-                  :disabled="dataWorking || settingsState !== 'ready'"
-                  :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
-                  @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
-                />
-              </div>
-
-              <!-- 暗线·本地学习（ADR-027） -->
-              <div class="settings-dual-thread-block">
-                <div class="settings-toggle">
-                  <div class="settings-toggle-copy">
-                    <span class="settings-toggle-title">{{
-                      t('settings_dual_thread_local_learning_toggle')
-                    }}</span>
-                  </div>
-                  <AppSwitch
-                    :model-value="dualThreadLocalLearningEnabled"
-                    :busy="savingDualThreadLocalLearning"
-                    :disabled="dataWorking || settingsState !== 'ready'"
-                    :aria-label="t('settings_dual_thread_local_learning_toggle')"
-                    @update:model-value="handleDualThreadLocalLearningToggle"
-                  />
-                </div>
-                <ul
-                  class="settings-dual-thread-intro"
-                  :aria-label="t('settings_dual_thread_local_learning_toggle')"
-                >
-                  <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
-                  <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
-                  <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
-                  <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
-                </ul>
-                <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
-                  <summary class="settings-details__summary">
-                    <span class="settings-details__summary-label">
-                      {{ t('settings_dual_thread_learning_heading') }}
-                    </span>
-                    <span class="settings-details__chevrons" aria-hidden="true">
-                      <AppIcon
-                        class="settings-details__chevron settings-details__chevron--down"
-                        name="expand_more"
-                        size="18px"
-                      />
-                      <AppIcon
-                        class="settings-details__chevron settings-details__chevron--up"
-                        name="chevron_up"
-                        size="18px"
-                      />
-                    </span>
-                  </summary>
-                  <div class="settings-dual-thread-learning" aria-live="polite">
-                    <template v-if="dualThreadLearningLoading">
-                      <p class="settings-visually-hidden" role="status">
-                        {{ t('settings_privacy_working') }}
-                      </p>
-                      <div class="settings-dual-thread-learning__busy" aria-hidden="true">
-                        <AppSkeleton width="62%" height="12px" />
-                      </div>
-                    </template>
-                    <p v-else-if="dualThreadLearningError" class="settings-error" role="alert">
-                      {{ dualThreadLearningError }}
-                    </p>
-                    <template v-else-if="dualThreadLearningSketch">
-                      <p class="settings-toggle-hint">
-                        {{
-                          t('settings_dual_thread_learning_event_count', [
-                            String(dualThreadLearningSketch.telemetryEventCount)
-                          ])
-                        }}
-                      </p>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_outcomes') }}
-                      </p>
-                      <ul class="settings-dual-thread-counts">
-                        <li
-                          v-for="(count, key) in dualThreadLearningSketch.resultOutcomeCounts"
-                          :key="`outcome-${key}`"
-                        >
-                          {{ resolveDualThreadLearningLabel('outcome', String(key), t) }}:
-                          {{ count }}
-                        </li>
-                      </ul>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_confirms') }}
-                      </p>
-                      <ul class="settings-dual-thread-counts">
-                        <li
-                          v-for="(count, key) in dualThreadLearningSketch.confirmLabelCounts"
-                          :key="`confirm-${key}`"
-                        >
-                          {{ resolveDualThreadLearningLabel('confirm', String(key), t) }}:
-                          {{ count }}
-                        </li>
-                      </ul>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_timing') }}
-                      </p>
-                      <ul class="settings-dual-thread-counts">
-                        <li>
-                          {{
-                            t('settings_dual_thread_learning_timing_samples', [
-                              String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
-                            ])
-                          }}
-                        </li>
-                        <li>
-                          {{
-                            t('settings_dual_thread_learning_timing_typical', [
-                              formatDualThreadLearningTimingMs(
-                                dualThreadLearningSketch.timingTotalMs?.p50
-                              )
-                            ])
-                          }}
-                        </li>
-                        <li>
-                          {{
-                            t('settings_dual_thread_learning_timing_most', [
-                              formatDualThreadLearningTimingMs(
-                                dualThreadLearningSketch.timingTotalMs?.p90
-                              )
-                            ])
-                          }}
-                        </li>
-                      </ul>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_failures') }}
-                      </p>
-                      <p v-if="!dualThreadLearningHasAttributions" class="settings-toggle-hint">
-                        {{ t('settings_dual_thread_learning_no_attributions') }}
-                      </p>
-                      <ul v-else class="settings-dual-thread-counts">
-                        <li
-                          v-for="(count, key) in dualThreadLearningSketch.failureStageCounts"
-                          :key="`fail-${key}`"
-                        >
-                          {{ resolveDualThreadLearningLabel('stage', String(key), t) }}:
-                          {{ count }}
-                        </li>
-                      </ul>
-                    </template>
-                  </div>
-                </details>
-              </div>
-
-              <!-- 暗线·贡献匿名汇总（ADR-027） -->
-              <div class="settings-dual-thread-block">
-                <div class="settings-toggle">
-                  <div class="settings-toggle-copy">
-                    <span class="settings-toggle-title">{{
-                      t('settings_dual_thread_contribute_toggle')
-                    }}</span>
-                  </div>
-                  <AppSwitch
-                    :model-value="dualThreadContributeAggregatesEnabled"
-                    :busy="savingDualThreadContribute"
-                    :disabled="dualThreadContributeDisabled"
-                    :aria-label="t('settings_dual_thread_contribute_toggle')"
-                    @update:model-value="handleDualThreadContributeToggle"
-                  />
-                </div>
-                <ul
-                  class="settings-dual-thread-intro"
-                  :aria-label="t('settings_dual_thread_contribute_toggle')"
-                >
-                  <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
-                  <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
-                  <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
-                  <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
-                </ul>
-                <p v-if="dualThreadContributeGateText" class="settings-toggle-hint" role="status">
-                  {{ dualThreadContributeGateText }}
-                </p>
-                <p v-else class="settings-toggle-hint" role="status">
-                  {{ dualThreadLastContributionText }}
-                </p>
-                <SettingsActionRow
-                  surface="embedded"
-                  :title="t('settings_dual_thread_delete_contributed')"
-                >
-                  <AppButton
-                    type="button"
-                    :busy="dualThreadDeleteWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="!signedIn || dataWorking || signingOut || settingsState !== 'ready'"
-                    :title="t('settings_dual_thread_delete_contributed')"
-                    variant="outlined"
-                    @click="handleDeleteDualThreadContributedSketches"
-                  >
-                    {{ t('settings_dual_thread_delete_contributed_action') }}
-                  </AppButton>
-                </SettingsActionRow>
-                <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
-                  {{ dualThreadDeleteError }}
-                </p>
-              </div>
-
-              <SettingsActionRow
-                surface="embedded"
-                :title="t('settings_data_clear_recall_adaptation')"
-              >
-                <AppButton
-                  type="button"
-                  :busy="dataWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="
-                    dataWorking ||
-                    exportWorking ||
-                    thirdPartyImportWorking ||
-                    restoreWorking ||
-                    signingOut
-                  "
-                  :title="t('settings_data_clear_recall_adaptation')"
-                  variant="outlined"
-                  @click="handleClearLocalRecallAdaptation"
-                >
-                  {{ t('settings_data_clear_recall_adaptation_action') }}
-                </AppButton>
-              </SettingsActionRow>
-            </div>
-          </section>
-
-          <section class="settings-group" :aria-label="t('settings_data_group_remove')">
-            <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
-            <div class="settings-group__card settings-group__card--danger">
-              <SettingsActionRow
-                surface="embedded"
-                tone="danger"
-                :title="t('settings_data_clear_local')"
-              >
-                <AppButton
-                  type="button"
-                  :busy="dataWorking"
-                  :busy-label="t('settings_privacy_working')"
-                  :disabled="
-                    dataWorking ||
-                    exportWorking ||
-                    thirdPartyImportWorking ||
-                    restoreWorking ||
-                    signingOut
-                  "
-                  :title="t('settings_data_clear_local')"
-                  variant="outlined"
-                  tone="danger"
-                  @click="handleClearLocalMemory"
-                >
-                  {{ t('settings_data_clear_local_action') }}
-                </AppButton>
-              </SettingsActionRow>
-              <template v-if="signedIn">
-                <SettingsActionRow
-                  surface="embedded"
-                  tone="danger"
-                  :title="t('settings_privacy_delete_cloud')"
-                >
-                  <AppButton
-                    type="button"
-                    :busy="dataWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="dataWorking || signingOut || savingSync"
-                    :title="t('settings_privacy_delete_cloud')"
-                    variant="outlined"
-                    tone="danger"
-                    @click="handleDeleteCloudMemory"
-                  >
-                    {{ t('settings_privacy_delete_cloud_action') }}
-                  </AppButton>
-                </SettingsActionRow>
-                <SettingsActionRow
-                  surface="embedded"
-                  tone="danger"
-                  :title="t('settings_privacy_delete_account')"
-                >
-                  <AppButton
-                    type="button"
-                    tone="danger"
-                    :busy="dataWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="dataWorking || signingOut || savingSync"
-                    :title="t('settings_privacy_delete_account')"
-                    variant="outlined"
-                    @click="openDeleteAccountDialog"
-                  >
-                    {{ t('settings_privacy_delete_account_action') }}
-                  </AppButton>
-                </SettingsActionRow>
-              </template>
-            </div>
-          </section>
+          <p class="settings-error" role="alert">
+            {{ settingsError }}
+          </p>
+          <AppButton type="button" variant="outlined" @click="loadUserSettings">
+            {{ t('action_retry') }}
+          </AppButton>
         </div>
-      </div>
+      </template>
+      <template v-else>
+        <div class="settings-card-stack">
+          <!-- 隐私说明卡置顶；完整披露正文在官网 /privacy -->
+          <aside class="settings-privacy-banner" aria-labelledby="settings-privacy-banner-title">
+            <AppIcon class="settings-privacy-banner__icon" name="shield_user" size="28px" />
+            <div class="settings-privacy-banner__copy">
+              <p id="settings-privacy-banner-title" class="settings-privacy-banner__title">
+                {{ t('settings_privacy_banner_title') }}
+              </p>
+              <a
+                class="settings-privacy-banner__link"
+                :href="privacyPolicyUrl"
+                :title="t('settings_privacy_open_policy')"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ t('settings_privacy_banner_learn_more') }}
+              </a>
+            </div>
+          </aside>
+
+          <div class="settings-toggle">
+            <div class="settings-toggle-copy">
+              <span class="settings-toggle-title">{{ t('settings_mcp_toggle') }}</span>
+              <span class="settings-toggle-hint">{{ t('settings_mcp_toggle_hint') }}</span>
+            </div>
+            <AppSwitch
+              :model-value="mcpReadOnlyEnabled"
+              :busy="savingMcpReadOnly"
+              :disabled="settingsState !== 'ready'"
+              :aria-label="t('settings_mcp_toggle')"
+              @update:model-value="handleMcpReadOnlyToggle"
+            />
+          </div>
+
+          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+
+          <div class="settings-card-stack">
+            <section class="settings-group" :aria-label="t('settings_data_group_backup')">
+              <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
+              <div class="settings-group__card">
+                <SettingsActionRow surface="embedded" :title="t('settings_privacy_export')">
+                  <AppButton
+                    type="button"
+                    :busy="exportWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
+                    "
+                    :title="t('settings_privacy_export')"
+                    variant="outlined"
+                    @click="handleExportLocalMemory"
+                  >
+                    {{ t('settings_privacy_export_action') }}
+                  </AppButton>
+                </SettingsActionRow>
+                <SettingsActionRow surface="embedded" :title="t('settings_privacy_restore')">
+                  <input
+                    :ref="bindRestoreFileInput"
+                    type="file"
+                    class="settings-file-input"
+                    accept=".json,application/json"
+                    :aria-label="t('settings_privacy_restore')"
+                    @change="handleRestoreBackupFileSelected"
+                  />
+                  <AppButton
+                    type="button"
+                    :busy="restoreWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      exportWorking || dataWorking || thirdPartyImportWorking || signingOut
+                    "
+                    :title="t('settings_privacy_restore')"
+                    variant="outlined"
+                    @click="handlePickRestoreBackupFile"
+                  >
+                    {{ t('settings_privacy_restore_action') }}
+                  </AppButton>
+                </SettingsActionRow>
+              </div>
+            </section>
+
+            <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
+              <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
+              <div class="settings-group__card">
+                <div class="settings-toggle">
+                  <div class="settings-toggle-copy">
+                    <span class="settings-toggle-title">{{
+                      t('settings_data_outcome_soft_adjust_toggle')
+                    }}</span>
+                    <span class="settings-toggle-hint">{{
+                      t('settings_data_outcome_soft_adjust_hint')
+                    }}</span>
+                  </div>
+                  <AppSwitch
+                    :model-value="recallOutcomePairSoftAdjustEnabled"
+                    :busy="savingRecallOutcomeSoftAdjust"
+                    :disabled="dataWorking || settingsState !== 'ready'"
+                    :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
+                    @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
+                  />
+                </div>
+
+                <!-- 暗线·本地学习（ADR-027） -->
+                <div class="settings-dual-thread-block">
+                  <div class="settings-toggle">
+                    <div class="settings-toggle-copy">
+                      <span class="settings-toggle-title">{{
+                        t('settings_dual_thread_local_learning_toggle')
+                      }}</span>
+                    </div>
+                    <AppSwitch
+                      :model-value="dualThreadLocalLearningEnabled"
+                      :busy="savingDualThreadLocalLearning"
+                      :disabled="dataWorking || settingsState !== 'ready'"
+                      :aria-label="t('settings_dual_thread_local_learning_toggle')"
+                      @update:model-value="handleDualThreadLocalLearningToggle"
+                    />
+                  </div>
+                  <ul
+                    class="settings-dual-thread-intro"
+                    :aria-label="t('settings_dual_thread_local_learning_toggle')"
+                  >
+                    <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
+                    <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
+                    <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
+                    <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
+                  </ul>
+                  <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
+                    <summary class="settings-details__summary">
+                      <span class="settings-details__summary-label">
+                        {{ t('settings_dual_thread_learning_heading') }}
+                      </span>
+                      <span class="settings-details__chevrons" aria-hidden="true">
+                        <AppIcon
+                          class="settings-details__chevron settings-details__chevron--down"
+                          name="expand_more"
+                          size="18px"
+                        />
+                        <AppIcon
+                          class="settings-details__chevron settings-details__chevron--up"
+                          name="chevron_up"
+                          size="18px"
+                        />
+                      </span>
+                    </summary>
+                    <div class="settings-dual-thread-learning" aria-live="polite">
+                      <template v-if="dualThreadLearningLoading">
+                        <p class="settings-visually-hidden" role="status">
+                          {{ t('settings_privacy_working') }}
+                        </p>
+                        <div class="settings-dual-thread-learning__busy" aria-hidden="true">
+                          <AppSkeleton width="62%" height="12px" />
+                        </div>
+                      </template>
+                      <p v-else-if="dualThreadLearningError" class="settings-error" role="alert">
+                        {{ dualThreadLearningError }}
+                      </p>
+                      <template v-else-if="dualThreadLearningSketch">
+                        <p class="settings-toggle-hint">
+                          {{
+                            t('settings_dual_thread_learning_event_count', [
+                              String(dualThreadLearningSketch.telemetryEventCount)
+                            ])
+                          }}
+                        </p>
+                        <p class="settings-dual-thread-learning__label">
+                          {{ t('settings_dual_thread_learning_outcomes') }}
+                        </p>
+                        <ul class="settings-dual-thread-counts">
+                          <li
+                            v-for="(count, key) in dualThreadLearningSketch.resultOutcomeCounts"
+                            :key="`outcome-${key}`"
+                          >
+                            {{ resolveDualThreadLearningLabel('outcome', String(key), t) }}:
+                            {{ count }}
+                          </li>
+                        </ul>
+                        <p class="settings-dual-thread-learning__label">
+                          {{ t('settings_dual_thread_learning_confirms') }}
+                        </p>
+                        <ul class="settings-dual-thread-counts">
+                          <li
+                            v-for="(count, key) in dualThreadLearningSketch.confirmLabelCounts"
+                            :key="`confirm-${key}`"
+                          >
+                            {{ resolveDualThreadLearningLabel('confirm', String(key), t) }}:
+                            {{ count }}
+                          </li>
+                        </ul>
+                        <p class="settings-dual-thread-learning__label">
+                          {{ t('settings_dual_thread_learning_timing') }}
+                        </p>
+                        <ul class="settings-dual-thread-counts">
+                          <li>
+                            {{
+                              t('settings_dual_thread_learning_timing_samples', [
+                                String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
+                              ])
+                            }}
+                          </li>
+                          <li>
+                            {{
+                              t('settings_dual_thread_learning_timing_typical', [
+                                formatDualThreadLearningTimingMs(
+                                  dualThreadLearningSketch.timingTotalMs?.p50
+                                )
+                              ])
+                            }}
+                          </li>
+                          <li>
+                            {{
+                              t('settings_dual_thread_learning_timing_most', [
+                                formatDualThreadLearningTimingMs(
+                                  dualThreadLearningSketch.timingTotalMs?.p90
+                                )
+                              ])
+                            }}
+                          </li>
+                        </ul>
+                        <p class="settings-dual-thread-learning__label">
+                          {{ t('settings_dual_thread_learning_failures') }}
+                        </p>
+                        <p v-if="!dualThreadLearningHasAttributions" class="settings-toggle-hint">
+                          {{ t('settings_dual_thread_learning_no_attributions') }}
+                        </p>
+                        <ul v-else class="settings-dual-thread-counts">
+                          <li
+                            v-for="(count, key) in dualThreadLearningSketch.failureStageCounts"
+                            :key="`fail-${key}`"
+                          >
+                            {{ resolveDualThreadLearningLabel('stage', String(key), t) }}:
+                            {{ count }}
+                          </li>
+                        </ul>
+                      </template>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- 暗线·贡献匿名汇总（ADR-027） -->
+                <div class="settings-dual-thread-block">
+                  <div class="settings-toggle">
+                    <div class="settings-toggle-copy">
+                      <span class="settings-toggle-title">{{
+                        t('settings_dual_thread_contribute_toggle')
+                      }}</span>
+                    </div>
+                    <AppSwitch
+                      :model-value="dualThreadContributeAggregatesEnabled"
+                      :busy="savingDualThreadContribute"
+                      :disabled="dualThreadContributeDisabled"
+                      :aria-label="t('settings_dual_thread_contribute_toggle')"
+                      @update:model-value="handleDualThreadContributeToggle"
+                    />
+                  </div>
+                  <ul
+                    class="settings-dual-thread-intro"
+                    :aria-label="t('settings_dual_thread_contribute_toggle')"
+                  >
+                    <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
+                    <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
+                    <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
+                    <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
+                  </ul>
+                  <p v-if="dualThreadContributeGateText" class="settings-toggle-hint" role="status">
+                    {{ dualThreadContributeGateText }}
+                  </p>
+                  <p v-else class="settings-toggle-hint" role="status">
+                    {{ dualThreadLastContributionText }}
+                  </p>
+                  <SettingsActionRow
+                    surface="embedded"
+                    :title="t('settings_dual_thread_delete_contributed')"
+                  >
+                    <AppButton
+                      type="button"
+                      :busy="dualThreadDeleteWorking"
+                      :busy-label="t('settings_privacy_working')"
+                      :disabled="
+                        !signedIn || dataWorking || signingOut || settingsState !== 'ready'
+                      "
+                      :title="t('settings_dual_thread_delete_contributed')"
+                      variant="outlined"
+                      @click="handleDeleteDualThreadContributedSketches"
+                    >
+                      {{ t('settings_dual_thread_delete_contributed_action') }}
+                    </AppButton>
+                  </SettingsActionRow>
+                  <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
+                    {{ dualThreadDeleteError }}
+                  </p>
+                </div>
+
+                <SettingsActionRow
+                  surface="embedded"
+                  :title="t('settings_data_clear_recall_adaptation')"
+                >
+                  <AppButton
+                    type="button"
+                    :busy="dataWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      dataWorking ||
+                      exportWorking ||
+                      thirdPartyImportWorking ||
+                      restoreWorking ||
+                      signingOut
+                    "
+                    :title="t('settings_data_clear_recall_adaptation')"
+                    variant="outlined"
+                    @click="handleClearLocalRecallAdaptation"
+                  >
+                    {{ t('settings_data_clear_recall_adaptation_action') }}
+                  </AppButton>
+                </SettingsActionRow>
+              </div>
+            </section>
+
+            <section class="settings-group" :aria-label="t('settings_data_group_remove')">
+              <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
+              <div class="settings-group__card settings-group__card--danger">
+                <SettingsActionRow
+                  surface="embedded"
+                  tone="danger"
+                  :title="t('settings_data_clear_local')"
+                >
+                  <AppButton
+                    type="button"
+                    :busy="dataWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      dataWorking ||
+                      exportWorking ||
+                      thirdPartyImportWorking ||
+                      restoreWorking ||
+                      signingOut
+                    "
+                    :title="t('settings_data_clear_local')"
+                    variant="outlined"
+                    tone="danger"
+                    @click="handleClearLocalMemory"
+                  >
+                    {{ t('settings_data_clear_local_action') }}
+                  </AppButton>
+                </SettingsActionRow>
+                <template v-if="signedIn">
+                  <SettingsActionRow
+                    surface="embedded"
+                    tone="danger"
+                    :title="t('settings_privacy_delete_cloud')"
+                  >
+                    <AppButton
+                      type="button"
+                      :busy="dataWorking"
+                      :busy-label="t('settings_privacy_working')"
+                      :disabled="dataWorking || signingOut || savingSync"
+                      :title="t('settings_privacy_delete_cloud')"
+                      variant="outlined"
+                      tone="danger"
+                      @click="handleDeleteCloudMemory"
+                    >
+                      {{ t('settings_privacy_delete_cloud_action') }}
+                    </AppButton>
+                  </SettingsActionRow>
+                  <SettingsActionRow
+                    surface="embedded"
+                    tone="danger"
+                    :title="t('settings_privacy_delete_account')"
+                  >
+                    <AppButton
+                      type="button"
+                      tone="danger"
+                      :busy="dataWorking"
+                      :busy-label="t('settings_privacy_working')"
+                      :disabled="dataWorking || signingOut || savingSync"
+                      :title="t('settings_privacy_delete_account')"
+                      variant="outlined"
+                      @click="openDeleteAccountDialog"
+                    >
+                      {{ t('settings_privacy_delete_account_action') }}
+                    </AppButton>
+                  </SettingsActionRow>
+                </template>
+              </div>
+            </section>
+          </div>
+        </div>
+      </template>
     </div>
   </template>
 
@@ -1516,67 +1590,101 @@ const showAccountSyncFacts = computed(() =>
         </h2>
       </div>
 
-      <div class="settings-card-stack">
-        <fieldset
-          class="settings-language-fieldset"
-          :disabled="savingUiLocale || settingsState !== 'ready'"
-        >
-          <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div
+                v-for="index in 3"
+                :key="`language-skel-${index}`"
+                class="settings-skeleton-toggle"
+              >
+                <div class="settings-skeleton-toggle__copy">
+                  <AppSkeleton width="36%" height="14px" />
+                  <AppSkeleton v-if="index === 1" width="64%" height="12px" />
+                </div>
+                <AppSkeleton width="18px" height="18px" radius="999px" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+      <template v-else-if="settingsState === 'error'">
+        <div class="settings-card-stack">
+          <p class="settings-error" role="alert">
+            {{ settingsError }}
+          </p>
+          <AppButton type="button" variant="outlined" @click="loadUserSettings">
+            {{ t('action_retry') }}
+          </AppButton>
+        </div>
+      </template>
+      <template v-else>
+        <div class="settings-card-stack">
+          <fieldset
+            class="settings-language-fieldset"
+            :disabled="savingUiLocale || settingsState !== 'ready'"
+          >
+            <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
 
-          <div class="settings-group__card">
-            <label class="settings-language-option">
-              <input
-                type="radio"
-                name="yiveno-ui-locale"
-                value="system"
-                :checked="uiLocalePreference === 'system'"
-                @change="handleUiLocalePreferenceChange('system')"
-              />
-              <span class="settings-language-option__copy">
-                <span class="settings-language-option__title">{{
-                  t('settings_language_system')
-                }}</span>
-                <span class="settings-language-option__hint">{{
-                  t('settings_language_system_hint')
-                }}</span>
-              </span>
-            </label>
+            <div class="settings-group__card">
+              <label class="settings-language-option">
+                <input
+                  type="radio"
+                  name="yiveno-ui-locale"
+                  value="system"
+                  :checked="uiLocalePreference === 'system'"
+                  @change="handleUiLocalePreferenceChange('system')"
+                />
+                <span class="settings-language-option__copy">
+                  <span class="settings-language-option__title">{{
+                    t('settings_language_system')
+                  }}</span>
+                  <span class="settings-language-option__hint">{{
+                    t('settings_language_system_hint')
+                  }}</span>
+                </span>
+              </label>
 
-            <label class="settings-language-option">
-              <input
-                type="radio"
-                name="yiveno-ui-locale"
-                value="en"
-                :checked="uiLocalePreference === 'en'"
-                @change="handleUiLocalePreferenceChange('en')"
-              />
-              <span class="settings-language-option__copy">
-                <span class="settings-language-option__title">{{ t('settings_language_en') }}</span>
-              </span>
-            </label>
+              <label class="settings-language-option">
+                <input
+                  type="radio"
+                  name="yiveno-ui-locale"
+                  value="en"
+                  :checked="uiLocalePreference === 'en'"
+                  @change="handleUiLocalePreferenceChange('en')"
+                />
+                <span class="settings-language-option__copy">
+                  <span class="settings-language-option__title">{{
+                    t('settings_language_en')
+                  }}</span>
+                </span>
+              </label>
 
-            <label class="settings-language-option">
-              <input
-                type="radio"
-                name="yiveno-ui-locale"
-                value="zh_CN"
-                :checked="uiLocalePreference === 'zh_CN'"
-                @change="handleUiLocalePreferenceChange('zh_CN')"
-              />
-              <span class="settings-language-option__copy">
-                <span class="settings-language-option__title">{{
-                  t('settings_language_zh_CN')
-                }}</span>
-              </span>
-            </label>
-          </div>
-        </fieldset>
+              <label class="settings-language-option">
+                <input
+                  type="radio"
+                  name="yiveno-ui-locale"
+                  value="zh_CN"
+                  :checked="uiLocalePreference === 'zh_CN'"
+                  @change="handleUiLocalePreferenceChange('zh_CN')"
+                />
+                <span class="settings-language-option__copy">
+                  <span class="settings-language-option__title">{{
+                    t('settings_language_zh_CN')
+                  }}</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
 
-        <p v-if="savingUiLocale" class="settings-visually-hidden" role="status">
-          {{ t('settings_language_saving') }}
-        </p>
-        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-      </div>
+          <p v-if="savingUiLocale" class="settings-visually-hidden" role="status">
+            {{ t('settings_language_saving') }}
+          </p>
+          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+        </div>
+      </template>
     </div>
   </template>
 </template>

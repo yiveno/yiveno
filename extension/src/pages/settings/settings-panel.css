@@ -134,9 +134,23 @@
 }
 
 .settings-group__card .settings-third-party-status {
+  box-sizing: border-box;
+
+  /* 与单行 meta 文案同高，加载骨架 ↔ 计数填充不位移 */
+  min-height: calc(var(--space-xs) + var(--space-sm) + (var(--text-meta) * var(--leading-relaxed)));
   margin: 0;
   padding: var(--space-xs) var(--space-md) var(--space-sm);
   border-top: 1px solid var(--border);
+}
+
+.settings-third-party-status__copy {
+  margin: 0;
+}
+
+.settings-third-party-status__skeleton {
+  display: grid;
+  align-content: center;
+  min-height: calc(var(--text-meta) * var(--leading-relaxed));
 }
 
 /** 组内状态行（导入/Pro 提示等）：与 third-party-status 同间距 */
@@ -503,6 +517,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
+}
+
+/** AI 分区配额状态条常驻槽：与两行 caption 骨架同高，避免出现/消失推挤下方 */
+.settings-status-strip--ai-quota {
+  box-sizing: border-box;
+  min-height: calc((var(--space-sm) * 2) + 12px + var(--space-2xs) + 12px + 4px);
 }
 
 .settings-status-strip__line {

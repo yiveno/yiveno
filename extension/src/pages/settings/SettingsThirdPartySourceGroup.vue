@@ -3,6 +3,7 @@ import { computed, inject, type ComponentPublicInstance } from 'vue'
 import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
@@ -28,7 +29,8 @@ const {
   thirdPartyDeleteMode,
   thirdPartyDeleteWorking,
   thirdPartyImportWorking,
-  thirdPartySourceStatusCopy
+  thirdPartySourceStatusCopy,
+  thirdPartySummaryLoading
 } = inject<SettingsPageController>('settingsPage')!
 
 /** 当前来源删除模式（items / record / none）。 */
@@ -77,9 +79,18 @@ const deleteActionLabel = computed(() =>
         class="settings-long-running-progress"
         :aria-label="t('settings_third_party_importing')"
       />
-      <p class="settings-section-copy settings-third-party-status" role="status">
-        {{ thirdPartySourceStatusCopy(source) }}
-      </p>
+      <!-- 计数行常驻槽：加载中同高骨架，到达后只填充文案 -->
+      <div class="settings-third-party-status" role="status">
+        <template v-if="thirdPartySummaryLoading">
+          <p class="settings-visually-hidden">{{ t('settings_loading') }}</p>
+          <div class="settings-third-party-status__skeleton" aria-hidden="true">
+            <AppSkeleton width="56%" height="12px" />
+          </div>
+        </template>
+        <p v-else class="settings-section-copy settings-third-party-status__copy">
+          {{ thirdPartySourceStatusCopy(source) }}
+        </p>
+      </div>
       <SettingsActionRow surface="embedded" :title="deleteActionLabel">
         <AppButton
           type="button"
