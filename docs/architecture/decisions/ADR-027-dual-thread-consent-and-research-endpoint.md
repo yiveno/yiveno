@@ -42,5 +42,5 @@ downstream: dualThreadLocalLearningEnabled / dualThreadContributeAggregatesEnabl
 
 ## 已知跟进
 
-- Hosted 库需维护者自行 `supabase db push`（或等价）后再做端到端写入验收。
+- Hosted 库需维护者自行 `supabase db push --remote --yes`（或等价）后再做端到端写入验收。
 - 失败环节归因仍为手工卡片；生产无归因数据时学习记录显示「暂无归因记录」。

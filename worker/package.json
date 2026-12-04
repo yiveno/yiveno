@@ -37,7 +37,7 @@
   "devDependencies": {
     "@types/bun": "^1.4.2",
     "@types/node": "^24.19.4",
-    "supabase": "^2.120.0"
+    "supabase": "^3.5.0"
   },
   "runtime": "bun",
   "keywords": [
