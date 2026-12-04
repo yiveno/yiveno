@@ -79,9 +79,25 @@ onUnmounted(() => {
 
 <template>
   <div class="auth-nav">
-    <a v-if="!isLoginPage && loading" href="/login" class="nav-link">{{ t('nav.sign_in') }}</a>
-    <a v-else-if="!isLoginPage && !user" href="/login" class="nav-link">{{ t('nav.sign_in') }}</a>
-    <a v-else-if="user" href="/account" class="nav-link user-info">
+    <!-- loading：定宽占位槽（对齐登录后头像+名字），避免 Sign in ↔ 头像跳变 -->
+    <span
+      v-if="!isLoginPage && loading"
+      class="auth-nav__slot auth-nav__slot--skel"
+      role="status"
+      aria-live="polite"
+      :aria-label="t('account.loading')"
+    >
+      <span class="auth-nav__skel-avatar" aria-hidden="true" />
+      <span class="auth-nav__skel-name" aria-hidden="true" />
+    </span>
+    <a
+      v-else-if="!isLoginPage && !user"
+      href="/login"
+      class="nav-link auth-nav__slot auth-nav__slot--guest"
+    >
+      {{ t('nav.sign_in') }}
+    </a>
+    <a v-else-if="user" href="/account" class="nav-link user-info auth-nav__slot">
       <img
         v-if="user.avatarUrl"
         :src="user.avatarUrl"
@@ -99,7 +115,7 @@ onUnmounted(() => {
         height="28"
         decoding="async"
       />
-      <span>{{ user.name }}</span>
+      <span class="auth-nav__name">{{ user.name }}</span>
     </a>
   </div>
 </template>
@@ -109,6 +125,56 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  /* 定宽槽：头像 28 + gap + 约 8–10 字符名；加载前后总宽不变 */
+  min-width: 9.75rem;
+  justify-content: flex-end;
+}
+
+.auth-nav__slot {
+  box-sizing: border-box;
+  min-width: 9.75rem;
+  max-width: 9.75rem;
+  min-height: 28px;
+}
+
+.auth-nav__slot--skel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+.auth-nav__slot--guest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.auth-nav__skel-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+  opacity: 0.85;
+  animation: auth-nav-skel 1.2s ease-in-out infinite;
+}
+
+.auth-nav__skel-name {
+  display: block;
+  width: 5.5rem;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+  opacity: 0.85;
+  animation: auth-nav-skel 1.2s ease-in-out infinite;
+}
+
+.auth-nav__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .nav-link {
@@ -154,5 +220,23 @@ onUnmounted(() => {
 /* 1px Sage：档位信号，无光晕 / 无加粗 */
 .avatar--pro {
   box-shadow: 0 0 0 1px var(--sage);
+}
+
+@keyframes auth-nav-skel {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-nav__skel-avatar,
+  .auth-nav__skel-name {
+    animation: none;
+  }
 }
 </style>

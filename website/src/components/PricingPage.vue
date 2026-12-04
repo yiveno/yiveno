@@ -22,6 +22,11 @@ const portalError = ref('')
 const customerUserId = ref<string | null>(null)
 const accessToken = ref<string | null>(null)
 const isPro = ref(false)
+/**
+ * session +（已登录时）订阅对账 settle 前未知；禁止先显登录态 CTA 再换 Pro。
+ * 未 settle：CTA 用同尺寸禁用占位。
+ */
+const authSettled = ref(false)
 /** 大陆市场域名：展示换汇旁注（仍只标 USD 锚点） */
 const showFxNote = ref(false)
 
@@ -161,6 +166,9 @@ onMounted(async () => {
     }
   } catch (err) {
     console.warn('[Pricing] session load skipped', err)
+  } finally {
+    // 无论对账成败：customerUserId / isPro 已定稿，一次切到真实 CTA
+    authSettled.value = true
   }
   await resumeSubscribeIntentIfNeeded()
 })
@@ -224,8 +232,19 @@ onMounted(async () => {
           <li v-for="feature in proFeatures" :key="feature">{{ feature }}</li>
         </ul>
         <div class="plan__cta">
+          <!-- auth 未 settle：同尺寸禁用占位，避免先登录态再换 Pro -->
           <button
-            v-if="isPro"
+            v-if="!authSettled"
+            class="ui-btn ui-btn--primary ui-btn--block plan__cta-skel"
+            type="button"
+            disabled
+            aria-busy="true"
+            :aria-label="t('pricing.pro.subscribe')"
+          >
+            <span class="plan__cta-skel-bar" aria-hidden="true" />
+          </button>
+          <button
+            v-else-if="isPro"
             class="ui-btn ui-btn--block"
             type="button"
             :disabled="portalBusy"
@@ -392,6 +411,37 @@ onMounted(async () => {
 
 .plan__cta {
   margin-top: auto;
+}
+
+.plan__cta-skel {
+  pointer-events: none;
+}
+
+.plan__cta-skel-bar {
+  display: block;
+  width: 42%;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentcolor 28%, transparent);
+  opacity: 0.75;
+  animation: plan-cta-skel 1.2s ease-in-out infinite;
+}
+
+@keyframes plan-cta-skel {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan__cta-skel-bar {
+    animation: none;
+  }
 }
 
 .plan--pro :deep(.ui-btn:not(.ui-btn--primary)) {

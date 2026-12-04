@@ -325,7 +325,21 @@ onMounted(async () => {
 <template>
   <div class="from-extension" data-testid="from-extension-auth">
     <h1 class="from-extension__title">{{ t('from_extension.title') }}</h1>
-    <p class="ui-status from-extension__status" role="status">{{ status }}</p>
+    <!-- 加载/铸会话：骨架占位；aria 保留 status 文案；确认/错误仍显文案 -->
+    <div
+      v-if="phase === 'loading' || phase === 'working'"
+      class="from-extension__status from-extension__status--skel"
+      role="status"
+      aria-live="polite"
+      :aria-label="status"
+    >
+      <div class="from-extension__skel from-extension__skel--line" aria-hidden="true" />
+      <div
+        class="from-extension__skel from-extension__skel--line from-extension__skel--short"
+        aria-hidden="true"
+      />
+    </div>
+    <p v-else class="ui-status from-extension__status" role="status">{{ status }}</p>
 
     <template v-if="phase === 'confirm_switch'">
       <dl class="from-extension__accounts">
@@ -379,6 +393,47 @@ onMounted(async () => {
 .from-extension__status {
   margin: 0 0 var(--space-md);
   line-height: var(--leading-relaxed);
+}
+
+.from-extension__status--skel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-height: 2.75rem;
+  justify-content: center;
+}
+
+.from-extension__skel {
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--border) 70%, var(--paper));
+  opacity: 0.85;
+  animation: from-extension-skel 1.2s ease-in-out infinite;
+}
+
+.from-extension__skel--line {
+  width: 88%;
+}
+
+.from-extension__skel--short {
+  width: 54%;
+}
+
+@keyframes from-extension-skel {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .from-extension__skel {
+    animation: none;
+  }
 }
 
 .from-extension__accounts {

@@ -869,7 +869,49 @@ function revokeConfirmSummary(device: AccountDevice): string {
 </script>
 
 <template>
-  <div v-if="!pageLoading && user" class="account page">
+  <!-- 首帧：与真实页同几何骨架；无可见加载文案（aria 保留） -->
+  <div
+    v-if="pageLoading"
+    class="account page"
+    role="status"
+    aria-live="polite"
+    :aria-label="t('account.loading')"
+  >
+    <header class="account__identity" aria-hidden="true">
+      <div class="account__who">
+        <div class="account__skel account__skel--avatar" />
+        <div class="account__who-text">
+          <div class="account__skel account__skel--name" />
+          <div class="account__skel account__skel--line account__skel--short" />
+        </div>
+      </div>
+      <div class="account__sign-out-wrap">
+        <div class="account__skel account__skel--btn" />
+      </div>
+    </header>
+
+    <section class="account__plan" aria-hidden="true">
+      <h2 class="account__section-label">{{ t('account.plan_heading') }}</h2>
+      <div class="account__plan-panel account__plan-panel--loading">
+        <div class="account__skel account__skel--title" />
+        <div class="account__skel account__skel--line" />
+        <div class="account__skel account__skel--line account__skel--short" />
+      </div>
+    </section>
+
+    <section class="account__devices" aria-hidden="true">
+      <h2 class="account__section-label">{{ t('account.devices_heading') }}</h2>
+      <ul class="account__device-list">
+        <li v-for="n in 2" :key="n" class="account__device-row account__device-row--skel">
+          <div class="account__skel account__skel--line" />
+          <div class="account__skel account__skel--line account__skel--short" />
+          <div class="account__skel account__skel--actions" />
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <div v-else-if="user" class="account page">
     <p
       v-if="checkoutReturnHint"
       class="account__checkout-hint"
@@ -937,11 +979,11 @@ function revokeConfirmSummary(device: AccountDevice): string {
         class="account__plan-panel account__plan-panel--loading"
         role="status"
         aria-live="polite"
+        :aria-label="t('account.checking_plan')"
       >
         <div class="account__skel account__skel--title" />
         <div class="account__skel account__skel--line" />
         <div class="account__skel account__skel--line account__skel--short" />
-        <p class="account__plan-status-text">{{ t('account.checking_plan') }}</p>
       </div>
 
       <div v-else class="account__plan-panel" :class="{ 'account__plan-panel--pro': isPro }">
@@ -1007,9 +1049,25 @@ function revokeConfirmSummary(device: AccountDevice): string {
       <h2 id="account-devices-heading" class="account__section-label">
         {{ t('account.devices_heading') }}
       </h2>
-      <div v-if="devicesLoading" class="account__devices-status" role="status">
-        {{ t('account.devices_loading') }}
-      </div>
+      <!-- 首轮无列表时骨架；已有内容时刷新不回骨架 -->
+      <ul
+        v-if="devicesLoading && displayDevices.length === 0"
+        class="account__device-list"
+        role="status"
+        aria-live="polite"
+        :aria-label="t('account.devices_loading')"
+      >
+        <li
+          v-for="n in 2"
+          :key="n"
+          class="account__device-row account__device-row--skel"
+          aria-hidden="true"
+        >
+          <div class="account__skel account__skel--line" />
+          <div class="account__skel account__skel--line account__skel--short" />
+          <div class="account__skel account__skel--actions" />
+        </li>
+      </ul>
       <p v-else-if="devicesError" class="account__error" role="alert">{{ devicesError }}</p>
       <p v-else-if="displayDevices.length === 0" class="account__devices-status">
         {{ t('account.devices_empty') }}
@@ -1091,7 +1149,6 @@ function revokeConfirmSummary(device: AccountDevice): string {
       </ul>
     </section>
   </div>
-  <div v-else class="ui-status">{{ t('account.loading') }}</div>
 
   <!-- 退出确认：打开时不改登录态；确认才调 handleSignOut -->
   <div
@@ -1230,6 +1287,14 @@ function revokeConfirmSummary(device: AccountDevice): string {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--paper-dim) 55%, transparent);
+}
+
+.account__device-row--skel {
+  min-height: 5.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-xs);
 }
 
 .account__device-title {
@@ -1576,13 +1641,6 @@ function revokeConfirmSummary(device: AccountDevice): string {
   margin-top: var(--space-lg);
 }
 
-.account__plan-status-text {
-  margin: var(--space-md) 0 0;
-  font-size: var(--text-meta);
-  font-weight: 300;
-  color: var(--sage-muted);
-}
-
 .account__error {
   margin: var(--space-sm) 0 0;
   font-size: var(--text-meta);
@@ -1595,6 +1653,24 @@ function revokeConfirmSummary(device: AccountDevice): string {
   background: color-mix(in srgb, var(--border) 70%, var(--paper));
   opacity: 0.85;
   animation: account-skel 1.2s ease-in-out infinite;
+}
+
+.account__skel--avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.account__skel--name {
+  width: 42%;
+  height: 28px;
+  margin-bottom: var(--space-xs);
+}
+
+.account__skel--btn {
+  width: 4.5rem;
+  height: 1.75rem;
 }
 
 .account__skel--title {
@@ -1610,6 +1686,13 @@ function revokeConfirmSummary(device: AccountDevice): string {
 
 .account__skel--short {
   width: 54%;
+}
+
+.account__skel--actions {
+  width: 40%;
+  height: 2rem;
+  margin-top: var(--space-xs);
+  margin-bottom: 0;
 }
 
 @keyframes account-skel {
