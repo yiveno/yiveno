@@ -635,32 +635,63 @@ const showAccountSyncFacts = computed(() =>
 
       <template v-if="accountSectionState === 'loading'">
         <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <!--
+          首帧按非匿名 Free ready 几何占位（身份未知）：同步卡 = 开关行 + 状态条四段；
+          下方退出按钮同高槽。试用块揭示的高度差另计量，不在此伪装文案。
+        -->
         <div class="settings-card-stack" aria-hidden="true">
-          <div class="settings-toggle-copy settings-account-identity-skeleton">
-            <AppSkeleton width="36%" height="14px" />
-            <AppSkeleton width="72%" height="12px" />
-          </div>
           <section class="settings-group">
             <div class="settings-group__card">
               <div class="settings-skeleton-toggle">
                 <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="42%" height="14px" />
+                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
                 </div>
-                <AppSkeleton width="40px" height="24px" radius="999px" />
+                <!-- 触达高对齐 AppSwitch min-height；track 宽 52 -->
+                <AppSkeleton width="52px" height="40px" radius="999px" />
               </div>
-              <div class="settings-sync-facts">
-                <div class="settings-sync-facts__stat">
-                  <AppSkeleton width="70%" height="12px" />
-                </div>
-                <div class="settings-sync-facts__stat">
-                  <AppSkeleton width="70%" height="12px" />
-                </div>
+              <!-- Free ready 常驻 Pro 提示行；首帧按非匿名 Free 几何占位，无假文案 -->
+              <div class="settings-status settings-group__status settings-account-slot--pro-hint">
+                <AppSkeleton width="68%" height="calc(var(--text-meta) * var(--leading-snug))" />
               </div>
-              <div class="settings-account-slot--meta-line">
-                <AppSkeleton width="48%" height="12px" />
+              <div class="settings-status-strip">
+                <div class="settings-account-slot--sync-counts">
+                  <AppSkeleton
+                    width="70%"
+                    height="calc(var(--text-caption) * var(--leading-snug))"
+                  />
+                </div>
+                <div
+                  class="settings-status-strip__line settings-status-strip__line--account settings-account-slot--account-line"
+                >
+                  <AppSkeleton
+                    width="55%"
+                    height="calc(var(--text-caption) * var(--leading-snug))"
+                  />
+                </div>
+                <div class="settings-quota-meter">
+                  <AppSkeleton width="100%" height="4px" />
+                  <AppSkeleton
+                    width="58%"
+                    height="calc(var(--text-caption) * var(--leading-snug))"
+                  />
+                </div>
+                <div class="settings-account-slot--meta-line">
+                  <AppSkeleton
+                    width="42%"
+                    height="calc(var(--text-caption) * var(--leading-snug))"
+                  />
+                </div>
               </div>
             </div>
           </section>
+          <div class="settings-actions">
+            <AppSkeleton
+              class="settings-account-slot--sign-out"
+              width="7.5rem"
+              height="40px"
+              radius="var(--radius-full)"
+            />
+          </div>
         </div>
       </template>
 

@@ -199,6 +199,8 @@
 }
 
 .settings-group__card .settings-toggle + .settings-status-strip,
+.settings-group__card .settings-skeleton-toggle + .settings-status-strip,
+.settings-group__card .settings-skeleton-toggle + .settings-group__status,
 .settings-group__card .settings-group__status + .settings-status-strip {
   border-top: 1px solid var(--border);
 }
@@ -546,11 +548,11 @@
   color: var(--danger);
 }
 
-/** 额度条块：恒占位（条 + 一行 caption），数据未到时空置不跳动 */
+/** 额度条块：恒占位（4px 条 + caption 文案行），与 ready 同行高变量 */
 .settings-quota-meter {
   display: grid;
   gap: var(--space-2xs);
-  min-height: calc(4px + var(--space-2xs) + 1.25em);
+  min-height: calc(4px + var(--space-2xs) + (var(--text-caption) * var(--leading-snug)));
 }
 
 .settings-quota-meter + .settings-status-strip__line,
@@ -558,12 +560,7 @@
   margin-top: var(--space-2xs);
 }
 
-/** 账号区首帧：身份两行骨架间距 */
-.settings-account-identity-skeleton {
-  gap: var(--space-2xs);
-}
-
-/** 同步计数双格骨架（与 ready 槽位同高，避免揭示跳动） */
+/** 同步计数双格骨架（ready 内 syncStatus 未到时的中间态；整区 loading 不用此格） */
 .settings-sync-facts {
   display: grid;
   gap: var(--space-sm);
@@ -575,34 +572,40 @@
   padding: 0;
 }
 
-.settings-group__card > .settings-skeleton-toggle + .settings-sync-facts {
-  border-top: 1px solid var(--border);
-}
-
 .settings-sync-facts__stat {
   display: flex;
   align-items: center;
-  min-height: calc(var(--text-meta) * var(--leading-snug));
+  min-height: calc(var(--text-caption) * var(--leading-snug));
 }
 
-/** 向量行 / 同步状态行槽位：一行 text-meta 行高恒占位 */
+/**
+ * 账号区状态条槽位：与 ready 的 status-strip__line（caption × snug）同行高，
+ * 不用像素凑高。
+ */
+.settings-account-slot--sync-counts,
+.settings-account-slot--account-line,
 .settings-account-slot--meta-line {
   display: grid;
   align-content: center;
-  min-height: calc(var(--text-meta) * var(--leading-snug));
+  min-height: calc(var(--text-caption) * var(--leading-snug));
 }
 
-.settings-group__card > .settings-sync-facts + .settings-account-slot--meta-line {
-  padding: 0 var(--space-md) var(--space-sm);
-}
-
-/** 同步计数槽位：双格骨架与真值行同槽 */
-.settings-account-slot--sync-counts {
-  min-height: calc(var(--text-meta) * var(--leading-snug));
-}
-
-.settings-account-slot--sync-counts + .settings-status-strip__line {
+.settings-account-slot--sync-counts + .settings-status-strip__line,
+.settings-account-slot--sync-counts + .settings-account-slot--account-line {
   margin-top: var(--space-2xs);
+}
+
+/** Free Pro 提示行骨架：与 group__status 内 meta 行同槽（无假文案） */
+.settings-account-slot--pro-hint {
+  display: grid;
+  align-content: center;
+}
+
+/** 退出登录按钮同高槽（对齐 AppButton min-height: 40px） */
+.settings-account-slot--sign-out {
+  display: block;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .settings-quota-meter__copy {
