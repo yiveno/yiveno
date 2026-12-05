@@ -34,6 +34,7 @@
     "user-sim:real": "bun scripts/user-sim-real-run.mjs",
     "user-sim:dreaming": "bun scripts/user-sim-dreaming-run.mjs",
     "user-sim:dreaming-reuse": "bun scripts/user-sim-dreaming-reuse-run.mjs",
+    "rag-memorysim:run": "bun scripts/rag-memorysim-run.mjs",
     "behavior-ablation:run": "bun scripts/behavior-ablation-run.mjs",
     "pressure:try": "bun scripts/pressure-try.mjs",
     "decider-flash:gate-a-eval": "bun scripts/decider-flash-gate-a-eval.mjs",

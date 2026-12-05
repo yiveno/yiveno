@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "treatConfigHintsAsErrors": true,
-  "ignore": ["**/*.d.ts"],
+  "ignore": ["**/*.d.ts", "extension/tests/eval/rag-memorysim/**"],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": ["mprocs"],
   "tags": ["-lintignore"],

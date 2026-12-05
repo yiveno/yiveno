@@ -170,3 +170,9 @@ extension/yiveno-extension-store.zip
 # clue-chain harness 断点（可续跑，勿入库）
 extension/tests/eval/clue-chain/runs/checkpoint-parse.json
 extension/tests/eval/clue-chain/runs/checkpoint-compat-*.json
+
+# rag-memorysim 本地向量/LLM 缓存（勿入库；manifest 记哈希与生成命令）
+extension/tests/eval/rag-memorysim/runs/embed-cache.json
+extension/tests/eval/rag-memorysim/runs/llm-cache.json
+extension/tests/eval/rag-memorysim/runs/**/embed-cache.json
+extension/tests/eval/rag-memorysim/runs/**/llm-cache.json

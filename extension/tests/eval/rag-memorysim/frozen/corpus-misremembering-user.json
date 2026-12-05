@@ -1,0 +1,4849 @@
+[
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "openCount": 6,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-tool-calling-reliability-0",
+      "tags": [],
+      "textExcerpt": "Background on tool calling reliability has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for tool calling reliability"
+    },
+    "createdAt": "2026-09-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "9fb9f0ce-a0b9-5261-adb9-eda89eb9ef3b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "What actually works for tool calling reliability",
+      "selectedText": "Background on tool calling reliability has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/llm-eng-tool-calling-reliability-0"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": "2026-10-08T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-citation-management-1",
+      "tags": [],
+      "title": "Citation management: a practical guide"
+    },
+    "createdAt": "2026-09-03T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "20b6204b-1fb6-5eb8-a2b6-237121b621de",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-03T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Citation management: a practical guide",
+      "url": "https://docs.example/literature-citation-management-1"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-08T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": "2026-10-30T12:00:00.000Z",
+      "openCount": 7,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-research-ethics-2",
+      "tags": [],
+      "title": "What actually works for research ethics"
+    },
+    "createdAt": "2026-09-04T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a96c92e4-aa6c-5477-ab6c-960aac6c979d",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-04T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "What actually works for research ethics",
+      "url": "https://news.example/literature-research-ethics-2"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-30T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-11-14T12:00:00.000Z",
+      "openCount": 8,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-peer-review-3",
+      "tags": [],
+      "textExcerpt": "Background on peer review has shifted quickly this year. Preprints speed feedback but shift the burden of vetting to readers. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking peer review"
+    },
+    "createdAt": "2026-09-04T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "81283289-8028-50f6-af28-2f637e282dd0",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "news.example",
+      "origin": "user",
+      "pageTitle": "Rethinking peer review",
+      "selectedText": "Background on peer review has shifted quickly this year. Preprints speed feedback but shift the burden of vetting to readers. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://news.example/literature-peer-review-3"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-14T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["bayesian", "inference"],
+      "lastOpenedAt": "2026-09-28T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-bayesian-inference-4",
+      "tags": [],
+      "title": "What actually works for bayesian inference"
+    },
+    "createdAt": "2026-09-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "636c7862-646c-59f5-a16c-753c626c76cf",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-06T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "What actually works for bayesian inference",
+      "url": "https://forum.example/statistics-bayesian-inference-4"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["bayesian", "inference"],
+      "lastOpenedAt": "2026-11-20T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-bayesian-inference-5",
+      "tags": [],
+      "title": "Rethinking bayesian inference"
+    },
+    "createdAt": "2026-09-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "334b34ff-324b-536c-a54b-3825344b3692",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-06T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Rethinking bayesian inference",
+      "url": "https://docs.example/statistics-bayesian-inference-5"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-20T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": "2026-10-14T12:00:00.000Z",
+      "openCount": 5,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-6",
+      "tags": [],
+      "title": "Causal graphs: a practical guide"
+    },
+    "createdAt": "2026-09-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "bbda9828-bcda-59bb-adda-9b4ebeda9ce1",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-06T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Causal graphs: a practical guide",
+      "url": "https://forum.example/statistics-causal-graphs-6"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-14T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": "2026-11-09T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-causal-graphs-7",
+      "tags": [],
+      "textExcerpt": "Background on causal graphs has shifted quickly this year. Meta-analysis inherits the biases of its weakest included study. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking causal graphs"
+    },
+    "createdAt": "2026-09-07T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "33bcb01d-32bc-5e8a-a1bc-acf730bcab64",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Rethinking causal graphs",
+      "selectedText": "Background on causal graphs has shifted quickly this year. Meta-analysis inherits the biases of its weakest included study. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/statistics-causal-graphs-7"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-09T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["systematic", "reviews"],
+      "lastOpenedAt": "2026-11-24T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-systematic-reviews-8",
+      "tags": [],
+      "title": "Rethinking systematic reviews"
+    },
+    "createdAt": "2026-09-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "76018d16-7701-5ea9-a401-89f075018b83",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-08T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Rethinking systematic reviews",
+      "url": "https://docs.example/literature-systematic-reviews-8"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": "2026-10-04T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 5,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-citation-management-9",
+      "tags": [],
+      "textExcerpt": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on citation management (scholarly literature practice)"
+    },
+    "createdAt": "2026-09-09T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "f6fdbc93-f5fd-5b00-a8fd-bfb9f7fdbe26",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Notes on citation management (scholarly literature practice)",
+      "selectedText": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-citation-management-9"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-04T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": "2026-09-11T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/literature-citation-management-10",
+      "tags": [],
+      "textExcerpt": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking citation management"
+    },
+    "createdAt": "2026-09-09T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "bfb99731-beb9-559e-adb9-940bbcb99278",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Rethinking citation management",
+      "selectedText": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/literature-citation-management-10"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-09-11T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": "2026-11-07T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-11",
+      "tags": [],
+      "title": "Meta-analysis explained with examples"
+    },
+    "createdAt": "2026-09-09T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d4a4e92c-d5a4-5abf-a6a4-ec52d7a4ede5",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-09T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Meta-analysis explained with examples",
+      "url": "https://forum.example/statistics-meta-analysis-11"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-07T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": "2026-11-16T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--12",
+      "tags": [],
+      "textExcerpt": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking streaming UX"
+    },
+    "createdAt": "2026-09-09T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "cbedad13-caed-5b80-aded-b039ccedaea6",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Rethinking streaming UX",
+      "selectedText": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--12"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-16T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": "2026-11-05T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--13",
+      "tags": [],
+      "title": "Notes on streaming UX (llm engineering)"
+    },
+    "createdAt": "2026-09-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "4af17d96-4bf1-5f29-a8f1-7a7049f17c03",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-10T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Notes on streaming UX (llm engineering)",
+      "url": "https://devblog.example/llm-eng-streaming--13"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-05T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["preprint", "norms"],
+      "lastOpenedAt": "2026-10-28T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-preprint-norms-14",
+      "tags": [],
+      "textExcerpt": "Background on preprint norms has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for preprint norms"
+    },
+    "createdAt": "2026-09-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d24eabe5-d14e-5a52-a04e-a8bfcf4ea72c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for preprint norms",
+      "selectedText": "Background on preprint norms has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-preprint-norms-14"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-cue-dependent-recall-15",
+      "tags": [],
+      "title": "Notes on cue-dependent recall (human memory and cognition)"
+    },
+    "createdAt": "2026-09-11T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "da6bca70-db6b-5c03-ac6b-cd96dd6bcf29",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-11T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Notes on cue-dependent recall (human memory and cognition)",
+      "url": "https://devblog.example/cognition-cue-dependent-recall-15"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-11T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["power", "analysis"],
+      "lastOpenedAt": "2026-09-28T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-power-analysis-16",
+      "tags": [],
+      "title": "Rethinking power analysis"
+    },
+    "createdAt": "2026-09-11T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "fe82f427-fd82-5294-a082-f74dff82f5ba",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-11T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Rethinking power analysis",
+      "url": "https://forum.example/statistics-power-analysis-16"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": "2026-10-24T12:00:00.000Z",
+      "openCount": 5,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-citation-management-17",
+      "tags": [],
+      "textExcerpt": "Background on citation management has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking citation management"
+    },
+    "createdAt": "2026-09-11T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "2ea4378a-2fa4-591d-aca4-34642da435f7",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Rethinking citation management",
+      "selectedText": "Background on citation management has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-citation-management-17"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["spacing", "effect"],
+      "lastOpenedAt": "2026-09-28T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-spacing-effect-19",
+      "tags": [],
+      "title": "Spacing effect explained with examples"
+    },
+    "createdAt": "2026-09-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "7e5c8364-7f5c-54f7-a05c-868a815c881d",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-13T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Spacing effect explained with examples",
+      "url": "https://papers.example/cognition-spacing-effect-19"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": "2026-11-10T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-reranking-latency-20",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Reranking latency — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "3947e234-3a47-53c7-ab47-e55a3c47e6ed",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Reranking latency — pitfalls and fixes",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/retrieval-reranking-latency-20"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": "2026-11-12T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-21",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on reranking latency (information retrieval)"
+    },
+    "createdAt": "2026-09-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "045c5dd9-035c-5c46-a25c-5ab3015c5920",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Notes on reranking latency (information retrieval)",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-21"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-12T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-10-24T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-peer-review-22",
+      "tags": [],
+      "title": "Rethinking peer review"
+    },
+    "createdAt": "2026-09-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "b0d1ab1e-b1d1-5cb1-aed1-a7f8afd1a98b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-13T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Rethinking peer review",
+      "url": "https://news.example/literature-peer-review-22"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-11-24T12:00:00.000Z",
+      "openCount": 5,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-peer-review-23",
+      "tags": [],
+      "title": "Peer review explained with examples"
+    },
+    "createdAt": "2026-09-14T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "3090a61b-2f90-5488-a290-a9413190a7ae",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-14T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Peer review explained with examples",
+      "url": "https://news.example/literature-peer-review-23"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["query", "rewriting"],
+      "lastOpenedAt": "2026-10-13T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-query-rewriting-24",
+      "tags": [],
+      "textExcerpt": "Background on query rewriting has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking query rewriting"
+    },
+    "createdAt": "2026-09-14T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "cbb51df8-ccb5-5f8b-adb5-211eceb522b1",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Rethinking query rewriting",
+      "selectedText": "Background on query rewriting has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/retrieval-query-rewriting-24"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-13T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["bayesian", "inference"],
+      "lastOpenedAt": "2026-10-29T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-bayesian-inference-25",
+      "tags": [],
+      "title": "Bayesian inference explained with examples"
+    },
+    "createdAt": "2026-09-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "36f1a4ed-35f1-535a-a4f1-a1c733f1a034",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-15T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Bayesian inference explained with examples",
+      "url": "https://docs.example/statistics-bayesian-inference-25"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-chunking-26",
+      "tags": [],
+      "textExcerpt": "Background on chunking has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Chunking — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "748432b2-7584-5445-a284-2f8c7384311f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Chunking — pitfalls and fixes",
+      "selectedText": "Background on chunking has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/cognition-chunking-26"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 1,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": "2026-11-17T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-tool-calling-reliability-27",
+      "tags": [],
+      "title": "Tool calling reliability: a practical guide"
+    },
+    "createdAt": "2026-09-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "4325bacf-4225-593c-a525-bdf54425bc62",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-15T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Tool calling reliability: a practical guide",
+      "url": "https://papers.example/llm-eng-tool-calling-reliability-27"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-10-22T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-peer-review-29",
+      "tags": [],
+      "title": "What actually works for peer review"
+    },
+    "createdAt": "2026-09-16T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "faa42c81-f9a4-5aee-a8a4-295bf7a427c8",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-16T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "What actually works for peer review",
+      "url": "https://news.example/literature-peer-review-29"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["eval", "harnesses"],
+      "lastOpenedAt": "2026-11-07T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-eval-harnesses-30",
+      "tags": [],
+      "title": "Eval harnesses: a practical guide"
+    },
+    "createdAt": "2026-09-16T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "c40565ab-c305-5418-a605-68d1c505673e",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-16T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Eval harnesses: a practical guide",
+      "url": "https://papers.example/llm-eng-eval-harnesses-30"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-07T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-tool-calling-reliability-31",
+      "tags": [],
+      "title": "Tool calling reliability — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-17T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "44466aae-4546-5c41-a246-67884346691b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-17T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Tool calling reliability — pitfalls and fixes",
+      "url": "https://docs.example/llm-eng-tool-calling-reliability-31"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": "2026-09-17T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-causal-graphs-32",
+      "tags": [],
+      "title": "Causal graphs explained with examples"
+    },
+    "createdAt": "2026-09-17T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "990e51e9-980e-5056-a70e-4ec3960e4d30",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-17T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Causal graphs explained with examples",
+      "url": "https://docs.example/statistics-causal-graphs-32"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": "2026-10-07T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/literature-research-ethics-33",
+      "tags": [],
+      "title": "Research ethics: a practical guide"
+    },
+    "createdAt": "2026-09-18T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "41537bc4-4253-5d57-a353-7eea4453807d",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-18T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Research ethics: a practical guide",
+      "url": "https://papers.example/literature-research-ethics-33"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-07T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-research-ethics-34",
+      "tags": [],
+      "title": "What actually works for research ethics"
+    },
+    "createdAt": "2026-09-18T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "49f41fdf-48f4-5e4c-abf4-23054af42172",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-18T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "What actually works for research ethics",
+      "url": "https://news.example/literature-research-ethics-34"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": "2026-10-28T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-35",
+      "tags": [],
+      "textExcerpt": "Background on causal graphs has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Causal graphs — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-18T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "87f9bbc2-88f9-5d55-a5f9-b89c86f9ba2f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Causal graphs — pitfalls and fixes",
+      "selectedText": "Background on causal graphs has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-35"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-36",
+      "tags": [],
+      "title": "Notes on reranking latency (information retrieval)"
+    },
+    "createdAt": "2026-09-18T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "ca66647d-c966-52ea-a866-6157c7665fc4",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-18T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Notes on reranking latency (information retrieval)",
+      "url": "https://docs.example/retrieval-reranking-latency-36"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-research-ethics-37",
+      "tags": [],
+      "textExcerpt": "Background on research ethics has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on research ethics (scholarly literature practice)"
+    },
+    "createdAt": "2026-09-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d3c0b788-d4c0-591b-a5c0-baaed6c0bc41",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Notes on research ethics (scholarly literature practice)",
+      "selectedText": "Background on research ethics has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-research-ethics-37"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-09-21T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-research-ethics-38",
+      "tags": [],
+      "title": "Research ethics: a practical guide"
+    },
+    "createdAt": "2026-09-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8da770f3-8ca7-5f60-afa7-74198ea77286",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-21T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Research ethics: a practical guide",
+      "url": "https://docs.example/literature-research-ethics-38"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": "2026-11-20T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-streaming--39",
+      "tags": [],
+      "title": "Notes on streaming UX (llm engineering)"
+    },
+    "createdAt": "2026-09-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "9a8ed076-9b8e-5209-a88e-cd50998ecee3",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-21T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Notes on streaming UX (llm engineering)",
+      "url": "https://docs.example/llm-eng-streaming--39"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-20T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["sparse", "vectors"],
+      "lastOpenedAt": "2026-11-06T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-sparse-vectors-40",
+      "tags": [],
+      "title": "Sparse vectors — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "79d5720e-7ad5-53a1-a7d5-6ee878d5707b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-22T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Sparse vectors — pitfalls and fixes",
+      "url": "https://docs.example/retrieval-sparse-vectors-40"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-06T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-10-30T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/literature-peer-review-41",
+      "tags": [],
+      "title": "Peer review — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "fad1a18b-f9d1-5ff8-acd1-a4b1fbd1a31e",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-22T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Peer review — pitfalls and fixes",
+      "url": "https://papers.example/literature-peer-review-41"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-30T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-meta-analysis-42",
+      "tags": [],
+      "textExcerpt": "Background on meta-analysis has shifted quickly this year. Power analysis done after data collection misleads more than it helps. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking meta-analysis"
+    },
+    "createdAt": "2026-09-24T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "83881424-8488-55b7-a588-174a868818dd",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Rethinking meta-analysis",
+      "selectedText": "Background on meta-analysis has shifted quickly this year. Power analysis done after data collection misleads more than it helps. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/statistics-meta-analysis-42"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-09-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["power", "analysis"],
+      "lastOpenedAt": "2026-09-24T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-power-analysis-43",
+      "tags": [],
+      "title": "Power analysis — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-24T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "5b43b3c9-5a43-5236-a943-b0a35843af10",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-24T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Power analysis — pitfalls and fixes",
+      "url": "https://forum.example/statistics-power-analysis-43"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-09-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["preprint", "norms"],
+      "lastOpenedAt": "2026-11-18T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-preprint-norms-44",
+      "tags": [],
+      "title": "Notes on preprint norms (scholarly literature practice)"
+    },
+    "createdAt": "2026-09-24T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "3d87f9a2-3e87-5b35-ab87-f67c3c87f80f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-24T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Notes on preprint norms (scholarly literature practice)",
+      "url": "https://docs.example/literature-preprint-norms-44"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["power", "analysis"],
+      "lastOpenedAt": "2026-10-27T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-power-analysis-45",
+      "tags": [],
+      "title": "What actually works for power analysis"
+    },
+    "createdAt": "2026-09-24T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0d66b63f-0c66-54ac-af66-b9650e66b7d2",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-24T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for power analysis",
+      "url": "https://docs.example/statistics-power-analysis-45"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prompt", "caching"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-46",
+      "tags": [],
+      "title": "What actually works for prompt caching"
+    },
+    "createdAt": "2026-09-24T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "95f61968-96f6-5afb-a7f6-1c8e98f61e21",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-24T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for prompt caching",
+      "url": "https://docs.example/llm-eng-prompt-caching-46"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": "2026-10-22T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-research-ethics-48",
+      "tags": [],
+      "title": "What actually works for research ethics"
+    },
+    "createdAt": "2026-09-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "501d0e56-511d-5fe9-ae1d-0b304f1d0cc3",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-25T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for research ethics",
+      "url": "https://docs.example/literature-research-ethics-48"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": "2026-11-17T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-chunking-49",
+      "tags": [],
+      "title": "Chunking — pitfalls and fixes"
+    },
+    "createdAt": "2026-09-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d1193dd3-d019-5c40-a319-40f9d2193f66",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-26T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Chunking — pitfalls and fixes",
+      "url": "https://news.example/cognition-chunking-49"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": "2026-11-02T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-tool-calling-reliability-50",
+      "tags": [],
+      "title": "What actually works for tool calling reliability"
+    },
+    "createdAt": "2026-09-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "94a75fed-93a7-5e5a-a2a7-5cc791a75b34",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-26T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "What actually works for tool calling reliability",
+      "url": "https://papers.example/llm-eng-tool-calling-reliability-50"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-02T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": "2026-10-25T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-51",
+      "tags": [],
+      "title": "Reranking latency explained with examples"
+    },
+    "createdAt": "2026-09-29T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "296ad8f8-2a6a-5a8b-ab6a-dc1e2c6addb1",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-29T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Reranking latency explained with examples",
+      "url": "https://docs.example/retrieval-reranking-latency-51"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": "2026-10-30T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-52",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Reranking latency explained with examples"
+    },
+    "createdAt": "2026-09-30T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a0db75cf-9fdb-543c-a2db-78f5a1db7762",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Reranking latency explained with examples",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-52"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-30T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": "2026-10-30T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-cue-dependent-recall-53",
+      "tags": [],
+      "title": "Notes on cue-dependent recall (human memory and cognition)"
+    },
+    "createdAt": "2026-09-30T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d239edb2-d339-5f45-a039-ea8cd139ec1f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-09-30T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Notes on cue-dependent recall (human memory and cognition)",
+      "url": "https://papers.example/cognition-cue-dependent-recall-53"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-30T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["sparse", "vectors"],
+      "lastOpenedAt": "2026-11-16T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-sparse-vectors-54",
+      "tags": [],
+      "title": "Sparse vectors explained with examples"
+    },
+    "createdAt": "2026-10-01T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "621218d9-6112-5746-a012-15b35f121420",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-01T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Sparse vectors explained with examples",
+      "url": "https://docs.example/retrieval-sparse-vectors-54"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-16T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["systematic", "reviews"],
+      "lastOpenedAt": "2026-11-24T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-systematic-reviews-55",
+      "tags": [],
+      "title": "Rethinking systematic reviews"
+    },
+    "createdAt": "2026-10-01T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "96fd9d34-97fd-5ec7-a8fd-a05a99fda1ed",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-01T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Rethinking systematic reviews",
+      "url": "https://docs.example/literature-systematic-reviews-55"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": "2026-11-17T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-56",
+      "tags": [],
+      "title": "Reranking latency — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-04T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8e46611b-8d46-5f88-a046-64418f4662ae",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-04T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Reranking latency — pitfalls and fixes",
+      "url": "https://docs.example/retrieval-reranking-latency-56"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["sparse", "vectors"],
+      "lastOpenedAt": "2026-11-26T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-sparse-vectors-57",
+      "tags": [],
+      "title": "Sparse vectors explained with examples"
+    },
+    "createdAt": "2026-10-05T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0e87661e-0f87-57b1-ac87-62f80d87648b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-05T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Sparse vectors explained with examples",
+      "url": "https://forum.example/retrieval-sparse-vectors-57"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-interference-theory-58",
+      "tags": [],
+      "title": "Notes on interference theory (human memory and cognition)"
+    },
+    "createdAt": "2026-10-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "6aeefc35-69ee-5aa2-a8ee-f90f67eef77c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-06T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Notes on interference theory (human memory and cognition)",
+      "url": "https://devblog.example/cognition-interference-theory-58"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-06T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-structured-outputs-59",
+      "tags": [],
+      "textExcerpt": "Background on structured outputs has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for structured outputs"
+    },
+    "createdAt": "2026-10-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "730c1ac0-740c-5c53-a50c-1de6760c1f79",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for structured outputs",
+      "selectedText": "Background on structured outputs has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-structured-outputs-59"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-06T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-causal-graphs-60",
+      "tags": [],
+      "title": "What actually works for causal graphs"
+    },
+    "createdAt": "2026-10-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "6de08a00-6ee0-5b93-afe0-8d2670e08eb9",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-06T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "What actually works for causal graphs",
+      "url": "https://papers.example/statistics-causal-graphs-60"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-06T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-61",
+      "tags": [],
+      "title": "Causal graphs: a practical guide"
+    },
+    "createdAt": "2026-10-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "65c36b75-64c3-59e2-a3c3-684f62c366bc",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-06T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Causal graphs: a practical guide",
+      "url": "https://forum.example/statistics-causal-graphs-61"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-06T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["preprint", "norms"],
+      "lastOpenedAt": "2026-10-28T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-preprint-norms-62",
+      "tags": [],
+      "textExcerpt": "Background on preprint norms has shifted quickly this year. Preprints speed feedback but shift the burden of vetting to readers. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Preprint norms: a practical guide"
+    },
+    "createdAt": "2026-10-06T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "4356f51a-4456-56ad-a156-f1f44256f387",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "news.example",
+      "origin": "user",
+      "pageTitle": "Preprint norms: a practical guide",
+      "selectedText": "Background on preprint norms has shifted quickly this year. Preprints speed feedback but shift the burden of vetting to readers. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://news.example/literature-preprint-norms-62"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 1,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": "2026-11-22T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-64",
+      "tags": [],
+      "title": "Rethinking meta-analysis"
+    },
+    "createdAt": "2026-10-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "db734e3c-dc73-5fcf-ad73-5162de7352f5",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-08T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Rethinking meta-analysis",
+      "url": "https://forum.example/statistics-meta-analysis-64"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": "2026-10-29T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-meta-analysis-65",
+      "tags": [],
+      "title": "Notes on meta-analysis (statistics and inference)"
+    },
+    "createdAt": "2026-10-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "532e56c1-522e-552e-a12e-539b502e5208",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-08T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Notes on meta-analysis (statistics and inference)",
+      "url": "https://papers.example/statistics-meta-analysis-65"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-meta-analysis-67",
+      "tags": [],
+      "textExcerpt": "Background on meta-analysis has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Meta-analysis: a practical guide"
+    },
+    "createdAt": "2026-10-09T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "52bcdba3-51bc-5a10-a4bc-dec953bcdd36",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Meta-analysis: a practical guide",
+      "selectedText": "Background on meta-analysis has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/statistics-meta-analysis-67"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-09T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": "2026-10-29T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-68",
+      "tags": [],
+      "title": "Causal graphs — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "243f4838-253f-59cb-a63f-4b5e273f4cf1",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-10T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Causal graphs — pitfalls and fixes",
+      "url": "https://forum.example/statistics-causal-graphs-68"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": "2026-11-18T12:00:00.000Z",
+      "openCount": 4,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-structured-outputs-69",
+      "tags": [],
+      "title": "Rethinking structured outputs"
+    },
+    "createdAt": "2026-10-12T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8f7bcf2d-8e7b-5d9a-ad7b-cc078c7bca74",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-12T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Rethinking structured outputs",
+      "url": "https://papers.example/llm-eng-structured-outputs-69"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-citation-management-70",
+      "tags": [],
+      "textExcerpt": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Citation management explained with examples"
+    },
+    "createdAt": "2026-10-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "18c6e247-17c6-50b4-aac6-e56d19c6e3da",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Citation management explained with examples",
+      "selectedText": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-citation-management-70"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-13T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-citation-management-71",
+      "tags": [],
+      "textExcerpt": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking citation management"
+    },
+    "createdAt": "2026-10-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "4a255a2a-4b25-5bbd-a825-570449255897",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Rethinking citation management",
+      "selectedText": "Background on citation management has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-citation-management-71"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-13T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": "2026-11-20T12:00:00.000Z",
+      "openCount": 6,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-structured-outputs-72",
+      "tags": [],
+      "title": "What actually works for structured outputs"
+    },
+    "createdAt": "2026-10-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "f9382b05-f838-5972-a738-27dff638264c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-13T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for structured outputs",
+      "url": "https://docs.example/llm-eng-structured-outputs-72"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-20T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": "2026-11-10T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-interference-theory-73",
+      "tags": [],
+      "title": "Interference theory — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "81561310-8256-54a3-a356-1636845617c9",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-13T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Interference theory — pitfalls and fixes",
+      "url": "https://devblog.example/cognition-interference-theory-73"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["embedding", "drift"],
+      "lastOpenedAt": "2026-11-10T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-embedding-drift-74",
+      "tags": [],
+      "title": "Embedding drift — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e6319b33-e531-59a0-a831-9e59e7319cc6",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-13T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Embedding drift — pitfalls and fixes",
+      "url": "https://papers.example/retrieval-embedding-drift-74"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["regression", "diagnostics"],
+      "lastOpenedAt": "2026-10-27T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-regression-diagnostics-75",
+      "tags": [],
+      "title": "Rethinking regression diagnostics"
+    },
+    "createdAt": "2026-10-14T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "f318fab6-f418-5c49-a118-f790f218f923",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-14T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Rethinking regression diagnostics",
+      "url": "https://papers.example/statistics-regression-diagnostics-75"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-research-ethics-76",
+      "tags": [],
+      "textExcerpt": "Background on research ethics has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for research ethics"
+    },
+    "createdAt": "2026-10-14T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e7e04ad1-e6e0-593e-a5e0-47abe4e04618",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for research ethics",
+      "selectedText": "Background on research ethics has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-research-ethics-76"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-14T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-causal-graphs-77",
+      "tags": [],
+      "textExcerpt": "Background on causal graphs has shifted quickly this year. Power analysis done after data collection misleads more than it helps. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Causal graphs — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "7025424c-7125-53df-a225-457273254705",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Causal graphs — pitfalls and fixes",
+      "selectedText": "Background on causal graphs has shifted quickly this year. Power analysis done after data collection misleads more than it helps. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/statistics-causal-graphs-77"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-15T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": "2026-10-26T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-meta-analysis-78",
+      "tags": [],
+      "title": "Meta-analysis: a practical guide"
+    },
+    "createdAt": "2026-10-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a27e4a1f-a17e-588c-a47e-4d45a37e4bb2",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-15T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Meta-analysis: a practical guide",
+      "url": "https://docs.example/statistics-meta-analysis-78"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": "2026-11-12T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/literature-citation-management-79",
+      "tags": [],
+      "title": "Rethinking citation management"
+    },
+    "createdAt": "2026-10-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e083e602-e183-5795-ae83-e2dcdf83e46f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-15T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Rethinking citation management",
+      "url": "https://papers.example/literature-citation-management-79"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-12T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["citation", "management"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-citation-management-80",
+      "tags": [],
+      "title": "Citation management: a practical guide"
+    },
+    "createdAt": "2026-10-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8c59f28a-8d59-541d-aa59-ef648b59f0f7",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-15T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Citation management: a practical guide",
+      "url": "https://news.example/literature-citation-management-80"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-15T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-structured-outputs-82",
+      "tags": [],
+      "textExcerpt": "Background on structured outputs has shifted quickly this year. Structured outputs fail most often on deeply nested schemas. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Structured outputs — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "38218570-3921-5703-aa21-88963b218a29",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Structured outputs — pitfalls and fixes",
+      "selectedText": "Background on structured outputs has shifted quickly this year. Structured outputs fail most often on deeply nested schemas. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/llm-eng-structured-outputs-82"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-15T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prospective", "memory"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-prospective-memory-83",
+      "tags": [],
+      "textExcerpt": "Background on prospective memory has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Prospective memory explained with examples"
+    },
+    "createdAt": "2026-10-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "300466e5-2f04-5552-ae04-63bf2d04622c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Prospective memory explained with examples",
+      "selectedText": "Background on prospective memory has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/cognition-prospective-memory-83"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-15T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-10-17T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-peer-review-84",
+      "tags": [],
+      "textExcerpt": "Background on peer review has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Peer review: a practical guide"
+    },
+    "createdAt": "2026-10-16T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a8a73896-a9a7-5a29-a6a7-3570a7a73703",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Peer review: a practical guide",
+      "selectedText": "Background on peer review has shifted quickly this year. Citation managers break down at the boundary between projects. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-peer-review-84"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-85",
+      "tags": [],
+      "title": "Meta-analysis explained with examples"
+    },
+    "createdAt": "2026-10-19T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "29a36813-28a3-5680-aba3-6b392aa369a6",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-19T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Meta-analysis explained with examples",
+      "url": "https://forum.example/statistics-meta-analysis-85"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-19T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": "2026-10-29T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-86",
+      "tags": [],
+      "textExcerpt": "Background on structured outputs has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Structured outputs — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-19T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "325aa42c-335a-55bf-a45a-a752355aa8e5",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Structured outputs — pitfalls and fixes",
+      "selectedText": "Background on structured outputs has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-86"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-10-23T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-peer-review-87",
+      "tags": [],
+      "textExcerpt": "Background on peer review has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for peer review"
+    },
+    "createdAt": "2026-10-20T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "1d6f5231-1c6f-509e-ab6f-4f0b1a6f4d78",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for peer review",
+      "selectedText": "Background on peer review has shifted quickly this year. Systematic reviews fail quietly when search strings go unreported. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-peer-review-87"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-23T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["spacing", "effect"],
+      "lastOpenedAt": "2026-11-17T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-spacing-effect-88",
+      "tags": [],
+      "textExcerpt": "Background on spacing effect has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Spacing effect — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-20T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "961223e2-9712-5575-a412-20bc9512224f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Spacing effect — pitfalls and fixes",
+      "selectedText": "Background on spacing effect has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/cognition-spacing-effect-88"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": "2026-10-21T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-tool-calling-reliability-89",
+      "tags": [],
+      "textExcerpt": "Background on tool calling reliability has shifted quickly this year. Structured outputs fail most often on deeply nested schemas. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on tool calling reliability (llm engineering)"
+    },
+    "createdAt": "2026-10-20T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "65f0e07f-64f0-5eec-a7f0-e3a566f0e212",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Notes on tool calling reliability (llm engineering)",
+      "selectedText": "Background on tool calling reliability has shifted quickly this year. Structured outputs fail most often on deeply nested schemas. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-tool-calling-reliability-89"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-21T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["hybrid", "ranking"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "openCount": 3,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-hybrid-ranking-90",
+      "tags": [],
+      "title": "Hybrid ranking: a practical guide"
+    },
+    "createdAt": "2026-10-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "fbef9da9-faef-5c16-a9ef-9a83f8ef98f0",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-21T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Hybrid ranking: a practical guide",
+      "url": "https://forum.example/retrieval-hybrid-ranking-90"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": "2026-11-22T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-91",
+      "tags": [],
+      "textExcerpt": "Background on causal graphs has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking causal graphs"
+    },
+    "createdAt": "2026-10-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a434c784-a534-5917-a634-caaaa734cc3d",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Rethinking causal graphs",
+      "selectedText": "Background on causal graphs has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-91"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": "2026-11-10T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-92",
+      "tags": [],
+      "title": "Rethinking reranking latency"
+    },
+    "createdAt": "2026-10-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "26e6b16b-25e6-5fd8-a8e6-b49127e6b2fe",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-22T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Rethinking reranking latency",
+      "url": "https://docs.example/retrieval-reranking-latency-92"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["regression", "diagnostics"],
+      "lastOpenedAt": "2026-11-04T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-regression-diagnostics-93",
+      "tags": [],
+      "textExcerpt": "Background on regression diagnostics has shifted quickly this year. Meta-analysis inherits the biases of its weakest included study. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking regression diagnostics"
+    },
+    "createdAt": "2026-10-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a727b66e-a827-5801-a527-b348a627b4db",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Rethinking regression diagnostics",
+      "selectedText": "Background on regression diagnostics has shifted quickly this year. Meta-analysis inherits the biases of its weakest included study. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/statistics-regression-diagnostics-93"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-04T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-94",
+      "tags": [],
+      "title": "Reranking latency explained with examples"
+    },
+    "createdAt": "2026-10-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "2d47b03d-2c47-5eaa-ab47-ad172a47ab84",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-22T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Reranking latency explained with examples",
+      "url": "https://forum.example/retrieval-reranking-latency-94"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": "2026-11-10T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-meta-analysis-95",
+      "tags": [],
+      "title": "What actually works for meta-analysis"
+    },
+    "createdAt": "2026-10-23T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "36a20348-37a2-54db-a8a2-066e39a20801",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-23T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for meta-analysis",
+      "url": "https://docs.example/statistics-meta-analysis-95"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/literature-peer-review-96",
+      "tags": [],
+      "title": "Peer review explained with examples"
+    },
+    "createdAt": "2026-10-23T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "acd56b9f-abd5-5a0c-aed5-6ec5add56d32",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-23T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Peer review explained with examples",
+      "url": "https://papers.example/literature-peer-review-96"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-23T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-peer-review-97",
+      "tags": [],
+      "title": "Notes on peer review (scholarly literature practice)"
+    },
+    "createdAt": "2026-10-23T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "eadb0782-ebdb-5915-a8db-045ce9db05ef",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-23T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Notes on peer review (scholarly literature practice)",
+      "url": "https://docs.example/literature-peer-review-97"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-23T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-streaming--98",
+      "tags": [],
+      "textExcerpt": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for streaming UX"
+    },
+    "createdAt": "2026-10-23T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "f2376c51-f137-5abe-a037-692bef376798",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for streaming UX",
+      "selectedText": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-streaming--98"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-23T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--99",
+      "tags": [],
+      "textExcerpt": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking streaming UX"
+    },
+    "createdAt": "2026-10-23T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "7a7c63cc-7b7c-555f-ac7c-66f27d7c6885",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Rethinking streaming UX",
+      "selectedText": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--99"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-23T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-100",
+      "tags": [],
+      "textExcerpt": "Background on structured outputs has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Structured outputs — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-24T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "4be64203-4ae6-5070-ade6-45294ce64396",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Structured outputs — pitfalls and fixes",
+      "selectedText": "Background on structured outputs has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-100"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-24T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["embedding", "drift"],
+      "lastOpenedAt": "2026-10-29T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-embedding-drift-101",
+      "tags": [],
+      "title": "Notes on embedding drift (information retrieval)"
+    },
+    "createdAt": "2026-10-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "caea1286-cbea-5419-a8ea-0f60c9ea10f3",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-25T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Notes on embedding drift (information retrieval)",
+      "url": "https://papers.example/retrieval-embedding-drift-101"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["bayesian", "inference"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-bayesian-inference-102",
+      "tags": [],
+      "title": "What actually works for bayesian inference"
+    },
+    "createdAt": "2026-10-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "cc5886a1-cb58-550e-aa58-837bc95881e8",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-25T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "What actually works for bayesian inference",
+      "url": "https://forum.example/statistics-bayesian-inference-102"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-103",
+      "tags": [],
+      "textExcerpt": "Background on meta-analysis has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking meta-analysis"
+    },
+    "createdAt": "2026-10-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "549d7e1c-559d-5faf-a69d-8142579d82d5",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Rethinking meta-analysis",
+      "selectedText": "Background on meta-analysis has shifted quickly this year. Causal graphs make hidden assumptions explicit and testable. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-103"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-tool-calling-reliability-104",
+      "tags": [],
+      "textExcerpt": "Background on tool calling reliability has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Tool calling reliability explained with examples"
+    },
+    "createdAt": "2026-10-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "7d3e5497-7c3e-5304-af3e-57bd7e3e562a",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Tool calling reliability explained with examples",
+      "selectedText": "Background on tool calling reliability has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-tool-calling-reliability-104"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": "2026-10-28T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-tool-calling-reliability-105",
+      "tags": [],
+      "textExcerpt": "Background on tool calling reliability has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Tool calling reliability: a practical guide"
+    },
+    "createdAt": "2026-10-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "ae9ccc7a-af9c-5e0d-ac9c-c954ad9ccae7",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Tool calling reliability: a practical guide",
+      "selectedText": "Background on tool calling reliability has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-tool-calling-reliability-105"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-10-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-meta-analysis-106",
+      "tags": [],
+      "title": "Meta-analysis: a practical guide"
+    },
+    "createdAt": "2026-10-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "524740d5-5147-5f42-a047-3daf4f473c1c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-26T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Meta-analysis: a practical guide",
+      "url": "https://papers.example/statistics-meta-analysis-106"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": "2026-11-16T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-107",
+      "tags": [],
+      "title": "Notes on meta-analysis (statistics and inference)"
+    },
+    "createdAt": "2026-10-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e70ab9e0-e80a-5b73-a90a-bd06ea0abe99",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-26T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Notes on meta-analysis (statistics and inference)",
+      "url": "https://forum.example/statistics-meta-analysis-107"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-16T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": "2026-11-17T12:00:00.000Z",
+      "openCount": 2,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-interference-theory-108",
+      "tags": [],
+      "title": "Rethinking interference theory"
+    },
+    "createdAt": "2026-10-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "759ea5bb-749e-5428-a79e-a8e1769ea74e",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-27T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Rethinking interference theory",
+      "url": "https://news.example/cognition-interference-theory-108"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": "2026-11-05T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-interference-theory-109",
+      "tags": [],
+      "title": "Notes on interference theory (human memory and cognition)"
+    },
+    "createdAt": "2026-10-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0148073e-0248-58d1-af48-0418004805ab",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-27T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Notes on interference theory (human memory and cognition)",
+      "url": "https://papers.example/cognition-interference-theory-109"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-05T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-interference-theory-110",
+      "tags": [],
+      "title": "Rethinking interference theory"
+    },
+    "createdAt": "2026-10-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "2b086c8c-2c08-5e1f-ad08-6fb22e087145",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-27T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Rethinking interference theory",
+      "url": "https://news.example/cognition-interference-theory-110"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["power", "analysis"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/statistics-power-analysis-111",
+      "tags": [],
+      "title": "Notes on power analysis (statistics and inference)"
+    },
+    "createdAt": "2026-10-29T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a2c37511-a1c3-537e-a0c3-71eb9fc37058",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-29T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Notes on power analysis (statistics and inference)",
+      "url": "https://papers.example/statistics-power-analysis-111"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-112",
+      "tags": [],
+      "title": "Meta-analysis explained with examples"
+    },
+    "createdAt": "2026-10-29T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "adfc24f6-aefc-5689-abfc-21d0acfc2363",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-29T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Meta-analysis explained with examples",
+      "url": "https://forum.example/statistics-meta-analysis-112"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-113",
+      "tags": [],
+      "title": "Rethinking meta-analysis"
+    },
+    "createdAt": "2026-10-29T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a114c573-a014-53e0-a314-c899a214c706",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-29T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Rethinking meta-analysis",
+      "url": "https://forum.example/statistics-meta-analysis-113"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-29T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-cue-dependent-recall-114",
+      "tags": [],
+      "title": "Cue-dependent recall — pitfalls and fixes"
+    },
+    "createdAt": "2026-10-30T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "3c393d50-3d39-5ee3-ae39-40763f394209",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-30T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Cue-dependent recall — pitfalls and fixes",
+      "url": "https://papers.example/cognition-cue-dependent-recall-114"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-10-30T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["systematic", "reviews"],
+      "lastOpenedAt": "2026-11-22T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-systematic-reviews-115",
+      "tags": [],
+      "title": "Systematic reviews: a practical guide"
+    },
+    "createdAt": "2026-10-30T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "b41b5545-b31b-53b2-a21b-521fb11b508c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-10-30T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Systematic reviews: a practical guide",
+      "url": "https://news.example/literature-systematic-reviews-115"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": "2026-11-03T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-chunking-116",
+      "tags": [],
+      "textExcerpt": "Background on chunking has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking chunking"
+    },
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0508846a-0608-55fd-a308-8144040882d7",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "news.example",
+      "origin": "user",
+      "pageTitle": "Rethinking chunking",
+      "selectedText": "Background on chunking has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://news.example/cognition-chunking-116"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-03T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["sparse", "vectors"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-sparse-vectors-117",
+      "tags": [],
+      "title": "Sparse vectors — pitfalls and fixes"
+    },
+    "createdAt": "2026-11-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d3aa0c87-d2aa-5af4-a5aa-0fadd4aa0e1a",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-02T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Sparse vectors — pitfalls and fixes",
+      "url": "https://papers.example/retrieval-sparse-vectors-117"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-02T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 1,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["systematic", "reviews"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/literature-systematic-reviews-118",
+      "tags": [],
+      "title": "Notes on systematic reviews (scholarly literature practice)"
+    },
+    "createdAt": "2026-11-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "54c0d044-55c0-51d7-a6c0-d36a57c0d4fd",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-02T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Notes on systematic reviews (scholarly literature practice)",
+      "url": "https://news.example/literature-systematic-reviews-118"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-02T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["eval", "harnesses"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-eval-harnesses-119",
+      "tags": [],
+      "title": "What actually works for eval harnesses"
+    },
+    "createdAt": "2026-11-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "ac7ba669-ab7b-54d6-aa7b-a343a97ba1b0",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-02T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "What actually works for eval harnesses",
+      "url": "https://devblog.example/llm-eng-eval-harnesses-119"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-02T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["eval", "harnesses"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-eval-harnesses-120",
+      "tags": [],
+      "title": "Rethinking eval harnesses"
+    },
+    "createdAt": "2026-11-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "b1a73729-b0a7-5596-afa7-3403aea73270",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-02T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Rethinking eval harnesses",
+      "url": "https://papers.example/llm-eng-eval-harnesses-120"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-02T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prompt", "caching"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-121",
+      "tags": [],
+      "textExcerpt": "Background on prompt caching has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Prompt caching: a practical guide"
+    },
+    "createdAt": "2026-11-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "59ec6104-5aec-5297-abec-642a5cec65bd",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Prompt caching: a practical guide",
+      "selectedText": "Background on prompt caching has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-121"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-02T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": "2026-11-18T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-chunking-122",
+      "tags": [],
+      "title": "Rethinking chunking"
+    },
+    "createdAt": "2026-11-02T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "dc9e4aeb-db9e-5958-ae9e-4e11dd9e4c7e",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-02T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Rethinking chunking",
+      "url": "https://devblog.example/cognition-chunking-122"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": "2026-11-23T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-peer-review-123",
+      "tags": [],
+      "title": "Notes on peer review (scholarly literature practice)"
+    },
+    "createdAt": "2026-11-05T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "5cdf4fee-5ddf-5181-aadf-4cc85bdf4e5b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-05T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Notes on peer review (scholarly literature practice)",
+      "url": "https://docs.example/literature-peer-review-123"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-23T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["hybrid", "ranking"],
+      "lastOpenedAt": "2026-11-06T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-hybrid-ranking-124",
+      "tags": [],
+      "title": "Hybrid ranking explained with examples"
+    },
+    "createdAt": "2026-11-05T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e2ff49bd-e1ff-582a-a0ff-4697dfff4504",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-05T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Hybrid ranking explained with examples",
+      "url": "https://papers.example/retrieval-hybrid-ranking-124"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-06T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prompt", "caching"],
+      "lastOpenedAt": "2026-11-05T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-125",
+      "tags": [],
+      "textExcerpt": "Background on prompt caching has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for prompt caching"
+    },
+    "createdAt": "2026-11-05T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "ec599cc8-ed59-5e5b-ae59-9feeef59a181",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for prompt caching",
+      "selectedText": "Background on prompt caching has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-125"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-05T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": "2026-11-18T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-streaming--126",
+      "tags": [],
+      "textExcerpt": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking streaming UX"
+    },
+    "createdAt": "2026-11-05T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "628d051f-618d-538c-a48d-0845638d06b2",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Rethinking streaming UX",
+      "selectedText": "Background on streaming UX has shifted quickly this year. Eval harnesses drift unless cases are versioned with the code. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-streaming--126"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": "2026-11-14T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-cue-dependent-recall-127",
+      "tags": [],
+      "title": "Cue-dependent recall — pitfalls and fixes"
+    },
+    "createdAt": "2026-11-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a092a102-a192-5295-ae92-9ddc9f929f6f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-08T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "Cue-dependent recall — pitfalls and fixes",
+      "url": "https://news.example/cognition-cue-dependent-recall-127"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-14T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-cue-dependent-recall-128",
+      "tags": [],
+      "title": "What actually works for cue-dependent recall"
+    },
+    "createdAt": "2026-11-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a7ef05d1-a6ef-543e-a5ef-02aba4ef0118",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-08T12:00:00.000Z",
+      "domain": "news.example",
+      "title": "What actually works for cue-dependent recall",
+      "url": "https://news.example/cognition-cue-dependent-recall-128"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-08T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/llm-eng-tool-calling-reliability-129",
+      "tags": [],
+      "title": "What actually works for tool calling reliability"
+    },
+    "createdAt": "2026-11-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "3033fd4c-3133-5edf-a234-007233340205",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-08T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "What actually works for tool calling reliability",
+      "url": "https://papers.example/llm-eng-tool-calling-reliability-129"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-08T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-130",
+      "tags": [],
+      "title": "Reranking latency explained with examples"
+    },
+    "createdAt": "2026-11-08T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "42118c0a-4311-5d9d-a011-88e441118a77",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-08T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Reranking latency explained with examples",
+      "url": "https://docs.example/retrieval-reranking-latency-130"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-08T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 1,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["query", "rewriting"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-query-rewriting-131",
+      "tags": [],
+      "textExcerpt": "Background on query rewriting has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Query rewriting explained with examples"
+    },
+    "createdAt": "2026-11-09T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "11f048a7-10f0-5714-a3f0-4bcd12f04a3a",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Query rewriting explained with examples",
+      "selectedText": "Background on query rewriting has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/retrieval-query-rewriting-131"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-09T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-132",
+      "tags": [],
+      "title": "What actually works for reranking latency"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "edd91ef0-eed9-5083-afd9-2216f0d923a9",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-10T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for reranking latency",
+      "url": "https://docs.example/retrieval-reranking-latency-132"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-chunking-133",
+      "tags": [],
+      "title": "Chunking: a practical guide"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e5bc0065-e4bb-5ed2-a3bb-fd3fe2bbfbac",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-10T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Chunking: a practical guide",
+      "url": "https://devblog.example/cognition-chunking-133"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["hybrid", "ranking"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-hybrid-ranking-134",
+      "tags": [],
+      "textExcerpt": "Background on hybrid ranking has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on hybrid ranking (information retrieval)"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "5e5ed216-5f5e-53a9-ac5e-cef05d5ed083",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Notes on hybrid ranking (information retrieval)",
+      "selectedText": "Background on hybrid ranking has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/retrieval-hybrid-ranking-134"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["hybrid", "ranking"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-hybrid-ranking-135",
+      "tags": [],
+      "title": "Hybrid ranking — pitfalls and fixes"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "df5b0193-de5b-5000-a15b-04b9e05b0326",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-10T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "Hybrid ranking — pitfalls and fixes",
+      "url": "https://forum.example/retrieval-hybrid-ranking-135"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["hybrid", "ranking"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-hybrid-ranking-136",
+      "tags": [],
+      "title": "What actually works for hybrid ranking"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "e8123dac-e912-5f3f-aa12-40d2eb124265",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-10T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "What actually works for hybrid ranking",
+      "url": "https://forum.example/retrieval-hybrid-ranking-136"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-137",
+      "tags": [],
+      "title": "Structured outputs: a practical guide"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "d326ebb1-d226-5a1e-a126-e88bd026e6f8",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-10T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Structured outputs: a practical guide",
+      "url": "https://devblog.example/llm-eng-structured-outputs-137"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-138",
+      "tags": [],
+      "title": "Notes on structured outputs (llm engineering)"
+    },
+    "createdAt": "2026-11-10T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "4bc9bd62-4cc9-5ef5-a9c9-ba3c4ac9bbcf",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-10T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Notes on structured outputs (llm engineering)",
+      "url": "https://devblog.example/llm-eng-structured-outputs-138"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-10T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-cue-dependent-recall-139",
+      "tags": [],
+      "title": "Cue-dependent recall — pitfalls and fixes"
+    },
+    "createdAt": "2026-11-11T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "1ba879ff-1aa8-586c-ada8-7d251ca87b92",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-11T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Cue-dependent recall — pitfalls and fixes",
+      "url": "https://devblog.example/cognition-cue-dependent-recall-139"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-11T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["sparse", "vectors"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-sparse-vectors-140",
+      "tags": [],
+      "textExcerpt": "Background on sparse vectors has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Sparse vectors: a practical guide"
+    },
+    "createdAt": "2026-11-11T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "20d40abf-1fd4-592c-a2d4-0de521d40c52",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Sparse vectors: a practical guide",
+      "selectedText": "Background on sparse vectors has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/retrieval-sparse-vectors-140"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["sparse", "vectors"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-sparse-vectors-141",
+      "tags": [],
+      "textExcerpt": "Background on sparse vectors has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking sparse vectors"
+    },
+    "createdAt": "2026-11-11T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "50f54e22-51f5-5fb5-aef5-4afc4ff54c8f",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Rethinking sparse vectors",
+      "selectedText": "Background on sparse vectors has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/retrieval-sparse-vectors-141"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-11T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prompt", "caching"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-prompt-caching-142",
+      "tags": [],
+      "title": "Prompt caching explained with examples"
+    },
+    "createdAt": "2026-11-12T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "214585dd-2045-544a-af45-82b71e458124",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-12T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Prompt caching explained with examples",
+      "url": "https://devblog.example/llm-eng-prompt-caching-142"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-12T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["structured", "outputs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-structured-outputs-143",
+      "tags": [],
+      "title": "Structured outputs: a practical guide"
+    },
+    "createdAt": "2026-11-13T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "a9636de8-aa63-5f7b-ab63-710eac6372a1",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-13T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Structured outputs: a practical guide",
+      "url": "https://devblog.example/llm-eng-structured-outputs-143"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-13T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["spacing", "effect"],
+      "lastOpenedAt": "2026-11-18T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-spacing-effect-144",
+      "tags": [],
+      "textExcerpt": "Background on spacing effect has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for spacing effect"
+    },
+    "createdAt": "2026-11-15T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0e3ef60b-0d3e-5478-a03e-f9310f3ef79e",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "What actually works for spacing effect",
+      "selectedText": "Background on spacing effect has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/cognition-spacing-effect-144"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-reranking-latency-145",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for reranking latency"
+    },
+    "createdAt": "2026-11-16T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8d42c68e-8e42-5821-ab42-c3688c42c4fb",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "What actually works for reranking latency",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/retrieval-reranking-latency-145"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-16T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["spacing", "effect"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-spacing-effect-146",
+      "tags": [],
+      "textExcerpt": "Background on spacing effect has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Spacing effect explained with examples"
+    },
+    "createdAt": "2026-11-17T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "6eb10849-6db1-56b6-acb1-05236bb10390",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Spacing effect explained with examples",
+      "selectedText": "Background on spacing effect has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/cognition-spacing-effect-146"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["spacing", "effect"],
+      "lastOpenedAt": "2026-11-26T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-spacing-effect-147",
+      "tags": [],
+      "textExcerpt": "Background on spacing effect has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Spacing effect — pitfalls and fixes"
+    },
+    "createdAt": "2026-11-17T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "96f568a4-97f5-5a37-a8f5-6bca99f56d5d",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Spacing effect — pitfalls and fixes",
+      "selectedText": "Background on spacing effect has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/cognition-spacing-effect-147"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-chunking-148",
+      "tags": [],
+      "textExcerpt": "Background on chunking has shifted quickly this year. The spacing effect doubles retention compared with massed practice. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for chunking"
+    },
+    "createdAt": "2026-11-17T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "171bd967-161b-57d4-a91b-dc8d181bdafa",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "What actually works for chunking",
+      "selectedText": "Background on chunking has shifted quickly this year. The spacing effect doubles retention compared with massed practice. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/cognition-chunking-148"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-17T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prospective", "memory"],
+      "lastOpenedAt": "2026-11-28T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-prospective-memory-149",
+      "tags": [],
+      "textExcerpt": "Background on prospective memory has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Prospective memory explained with examples"
+    },
+    "createdAt": "2026-11-17T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "473d1cca-483d-5e5d-a53d-19a4463d1b37",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "news.example",
+      "origin": "user",
+      "pageTitle": "Prospective memory explained with examples",
+      "selectedText": "Background on prospective memory has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://news.example/cognition-prospective-memory-149"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-chunking-150",
+      "tags": [],
+      "textExcerpt": "Background on chunking has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Rethinking chunking"
+    },
+    "createdAt": "2026-11-18T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "95ede4d8-96ed-566b-a7ed-e7fe98ede991",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "news.example",
+      "origin": "user",
+      "pageTitle": "Rethinking chunking",
+      "selectedText": "Background on chunking has shifted quickly this year. Interference from similar memories is the main cause of everyday forgetting. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://news.example/cognition-chunking-150"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-18T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-research-ethics-151",
+      "tags": [],
+      "title": "Research ethics: a practical guide"
+    },
+    "createdAt": "2026-11-19T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8dd0c64d-8cd0-54ba-abd0-c3278ad0c194",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-19T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Research ethics: a practical guide",
+      "url": "https://docs.example/literature-research-ethics-151"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-19T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prompt", "caching"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-152",
+      "tags": [],
+      "textExcerpt": "Background on prompt caching has shifted quickly this year. Structured outputs fail most often on deeply nested schemas. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for prompt caching"
+    },
+    "createdAt": "2026-11-20T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "bd808e92-be80-5025-ab80-8b6cbc808cff",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "What actually works for prompt caching",
+      "selectedText": "Background on prompt caching has shifted quickly this year. Structured outputs fail most often on deeply nested schemas. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-152"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-20T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--153",
+      "tags": [],
+      "title": "Rethinking streaming UX"
+    },
+    "createdAt": "2026-11-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "8c2216af-8b22-551c-ae22-19d58d221842",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-21T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Rethinking streaming UX",
+      "url": "https://devblog.example/llm-eng-streaming--153"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-21T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["streaming", "ux"],
+      "lastOpenedAt": "2026-11-25T12:00:00.000Z",
+      "note": "worth revisiting later",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-streaming--154",
+      "tags": [],
+      "title": "What actually works for streaming UX"
+    },
+    "createdAt": "2026-11-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0380a914-0480-5aa7-a580-ac3a0680adcd",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-21T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "What actually works for streaming UX",
+      "url": "https://devblog.example/llm-eng-streaming--154"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["query", "rewriting"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-query-rewriting-155",
+      "tags": [],
+      "textExcerpt": "Background on query rewriting has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Query rewriting explained with examples"
+    },
+    "createdAt": "2026-11-21T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "5b3b7f39-5a3b-5da6-a93b-7c13583b7a80",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Query rewriting explained with examples",
+      "selectedText": "Background on query rewriting has shifted quickly this year. Reranking latency dominates end-to-end response time at scale. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/retrieval-query-rewriting-155"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-21T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["meta", "analysis"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-156",
+      "tags": [],
+      "textExcerpt": "Background on meta-analysis has shifted quickly this year. Meta-analysis inherits the biases of its weakest included study. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on meta-analysis (statistics and inference)"
+    },
+    "createdAt": "2026-11-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "067397fe-0773-5991-a473-94d80573966b",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "forum.example",
+      "origin": "user",
+      "pageTitle": "Notes on meta-analysis (statistics and inference)",
+      "selectedText": "Background on meta-analysis has shifted quickly this year. Meta-analysis inherits the biases of its weakest included study. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/statistics-meta-analysis-156"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["power", "analysis"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-power-analysis-157",
+      "tags": [],
+      "textExcerpt": "Background on power analysis has shifted quickly this year. Power analysis done after data collection misleads more than it helps. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Power analysis: a practical guide"
+    },
+    "createdAt": "2026-11-22T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "7aca367b-79ca-54e8-acca-39a17bca380e",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Power analysis: a practical guide",
+      "selectedText": "Background on power analysis has shifted quickly this year. Power analysis done after data collection misleads more than it helps. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/statistics-power-analysis-157"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-22T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/cognition-interference-theory-158",
+      "tags": [],
+      "title": "What actually works for interference theory"
+    },
+    "createdAt": "2026-11-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "ec364aa0-ed36-5c33-ae36-4dc6ef364f59",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-25T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "What actually works for interference theory",
+      "url": "https://devblog.example/cognition-interference-theory-158"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["interference", "theory"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-interference-theory-159",
+      "tags": [],
+      "title": "Interference theory explained with examples"
+    },
+    "createdAt": "2026-11-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "5772d195-5672-5002-a572-ce6f5472ccdc",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-25T12:00:00.000Z",
+      "domain": "devblog.example",
+      "title": "Interference theory explained with examples",
+      "url": "https://news.example/cognition-interference-theory-159"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "forum.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["causal", "graphs"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/statistics-causal-graphs-160",
+      "tags": [],
+      "title": "What actually works for causal graphs"
+    },
+    "createdAt": "2026-11-25T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "11d11045-10d1-5eb2-afd1-0d1f0ed10b8c",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-25T12:00:00.000Z",
+      "domain": "forum.example",
+      "title": "What actually works for causal graphs",
+      "url": "https://forum.example/statistics-causal-graphs-160"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-25T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-161",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Reranking latency: a practical guide"
+    },
+    "createdAt": "2026-11-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "99eef850-9aee-59e3-abee-fb769ceefd09",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Reranking latency: a practical guide",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/retrieval-reranking-latency-161"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-162",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Reranking latency explained with examples"
+    },
+    "createdAt": "2026-11-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "315fc787-305f-55f4-a35f-caad325fc91a",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Reranking latency explained with examples",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Query rewriting helps most when the original query is underspecified. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-162"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-cue-dependent-recall-163",
+      "tags": [],
+      "textExcerpt": "Background on cue-dependent recall has shifted quickly this year. The spacing effect doubles retention compared with massed practice. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "What actually works for cue-dependent recall"
+    },
+    "createdAt": "2026-11-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "62be3f6a-63be-50fd-a0be-3c4461be3dd7",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "What actually works for cue-dependent recall",
+      "selectedText": "Background on cue-dependent recall has shifted quickly this year. The spacing effect doubles retention compared with massed practice. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/cognition-cue-dependent-recall-163"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["cue", "dependent", "recall"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/cognition-cue-dependent-recall-164",
+      "tags": [],
+      "textExcerpt": "Background on cue-dependent recall has shifted quickly this year. The spacing effect doubles retention compared with massed practice. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Cue-dependent recall explained with examples"
+    },
+    "createdAt": "2026-11-26T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "00793011-ff79-5e7e-ae79-2cebfd792b58",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Cue-dependent recall explained with examples",
+      "selectedText": "Background on cue-dependent recall has shifted quickly this year. The spacing effect doubles retention compared with massed practice. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/cognition-cue-dependent-recall-164"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-26T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "devblog.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["tool", "calling", "reliability"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://devblog.example/llm-eng-tool-calling-reliability-165",
+      "tags": [],
+      "textExcerpt": "Background on tool calling reliability has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on tool calling reliability (llm engineering)"
+    },
+    "createdAt": "2026-11-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "88be278c-89be-591f-aabe-2ab28bbe2c45",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "devblog.example",
+      "origin": "user",
+      "pageTitle": "Notes on tool calling reliability (llm engineering)",
+      "selectedText": "Background on tool calling reliability has shifted quickly this year. Prompt caching cuts repeated-prefix cost by more than half. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://devblog.example/llm-eng-tool-calling-reliability-165"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "news.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["chunking"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://news.example/cognition-chunking-166",
+      "tags": [],
+      "textExcerpt": "Background on chunking has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Chunking: a practical guide"
+    },
+    "createdAt": "2026-11-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "feca8073-fdca-5ee0-a0ca-8399ffca8206",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "news.example",
+      "origin": "user",
+      "pageTitle": "Chunking: a practical guide",
+      "selectedText": "Background on chunking has shifted quickly this year. Cue-dependent recall explains why context reinstatement restores lost details. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://news.example/cognition-chunking-166"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/retrieval-reranking-latency-167",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Reranking latency — pitfalls and fixes"
+    },
+    "createdAt": "2026-11-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "0bb1dff6-0cb1-5189-a9b1-dcd00ab1de63",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Reranking latency — pitfalls and fixes",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://papers.example/retrieval-reranking-latency-167"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["reranking", "latency"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-168",
+      "tags": [],
+      "textExcerpt": "Background on reranking latency has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Notes on reranking latency (information retrieval)"
+    },
+    "createdAt": "2026-11-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "3b8973fd-3a89-526a-a989-70d738896f44",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "papers.example",
+      "origin": "user",
+      "pageTitle": "Notes on reranking latency (information retrieval)",
+      "selectedText": "Background on reranking latency has shifted quickly this year. Hybrid ranking beats pure vector search on short queries. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://forum.example/retrieval-reranking-latency-168"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["research", "ethics"],
+      "lastOpenedAt": "2026-11-28T12:00:00.000Z",
+      "openCount": 1,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/literature-research-ethics-169",
+      "tags": [],
+      "textExcerpt": "Background on research ethics has shifted quickly this year. Preprints speed feedback but shift the burden of vetting to readers. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "title": "Research ethics: a practical guide"
+    },
+    "createdAt": "2026-11-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "44e3c708-45e3-589b-a6e3-ca2e47e3cbc1",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "domain": "docs.example",
+      "origin": "user",
+      "pageTitle": "Research ethics: a practical guide",
+      "selectedText": "Background on research ethics has shifted quickly this year. Preprints speed feedback but shift the burden of vetting to readers. Practitioners report the effect holds across team sizes, though setup cost varies.",
+      "sourceUrl": "https://docs.example/literature-research-ethics-169"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "text_excerpt",
+    "updatedAt": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["bayesian", "inference"],
+      "lastOpenedAt": null,
+      "note": "worth revisiting later",
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/statistics-bayesian-inference-170",
+      "tags": [],
+      "title": "Notes on bayesian inference (statistics and inference)"
+    },
+    "createdAt": "2026-11-27T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "f6ff2266-f7ff-53f9-a4ff-1f40f5ff20d3",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-27T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "Notes on bayesian inference (statistics and inference)",
+      "url": "https://docs.example/statistics-bayesian-inference-170"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-27T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "docs.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["prompt", "caching"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://docs.example/llm-eng-prompt-caching-171",
+      "tags": [],
+      "title": "What actually works for prompt caching"
+    },
+    "createdAt": "2026-11-28T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "6b55c0e3-6a55-5f50-ad55-c4096c55c276",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-28T12:00:00.000Z",
+      "domain": "docs.example",
+      "title": "What actually works for prompt caching",
+      "url": "https://docs.example/llm-eng-prompt-caching-171"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-28T12:00:00.000Z"
+  },
+  {
+    "clues": {
+      "dismissCount": 0,
+      "domain": "papers.example",
+      "embedding": [],
+      "entities": [],
+      "keywords": ["peer", "review"],
+      "lastOpenedAt": null,
+      "openCount": 0,
+      "settledCount": 0,
+      "sourceUrl": "https://papers.example/literature-peer-review-172",
+      "tags": [],
+      "title": "Peer review: a practical guide"
+    },
+    "createdAt": "2026-11-28T12:00:00.000Z",
+    "deletedAt": null,
+    "id": "f40c337c-f50c-550f-a60c-36a2f70c3835",
+    "ownerId": "ce124dd2-cf12-5f65-ac12-4aaccd124c3f",
+    "payload": {
+      "chromeCreatedAt": "2026-11-28T12:00:00.000Z",
+      "domain": "papers.example",
+      "title": "Peer review: a practical guide",
+      "url": "https://papers.example/literature-peer-review-172"
+    },
+    "sourceLocalProfileId": "f5b2b8b0-f6b2-5a43-a7b2-bbd6f8b2bd69",
+    "type": "bookmark",
+    "updatedAt": "2026-11-28T12:00:00.000Z"
+  }
+]

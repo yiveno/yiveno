@@ -1,0 +1,187 @@
+{
+  "accept": {
+    "rag_base": {
+      "allStrongConfigId": true,
+      "dup": 0,
+      "insufficientBalance": 0,
+      "missingVsDev": 0,
+      "n": 896,
+      "uniqueClueIds": 896,
+      "zeroLatencyShare": 0.9553571428571429
+    },
+    "rag_strong": {
+      "allStrongConfigId": true,
+      "dup": 0,
+      "insufficientBalance": 0,
+      "missingVsDev": 0,
+      "n": 896,
+      "uniqueClueIds": 896,
+      "zeroLatencyShare": 0.052455357142857144
+    },
+    "yiveno_core": {
+      "allStrongConfigId": true,
+      "dup": 0,
+      "insufficientBalance": 0,
+      "missingVsDev": 0,
+      "n": 896,
+      "uniqueClueIds": 896,
+      "zeroLatencyShare": 0.78125
+    },
+    "yiveno_current": {
+      "allStrongConfigId": true,
+      "dup": 0,
+      "insufficientBalance": 0,
+      "missingVsDev": 0,
+      "n": 896,
+      "uniqueClueIds": 896,
+      "zeroLatencyShare": 0.78125
+    }
+  },
+  "allMicroMatch": true,
+  "cluesDevN": 896,
+  "kind": "rag-memorysim-e107-acceptance",
+  "latencyNote": {
+    "otherArms": "many reused pre-e107 rows still carry latencyMs=0; treat medianLatencyMs as invalid for base/current/core",
+    "rag_strong": "wallClock hrtime; medLat from raw rows"
+  },
+  "manifestSha256": "82731012e9335dac28eadb39dff3768a4be850c3fa097dd63dfd51f3ab9960de",
+  "metricsSha256": "ea7190d06e09b088a4e1bbed415e6357451d7d778811750a71c4a4b2c8f2d402",
+  "microDiffVsDiskMetrics": {
+    "rag_base": {
+      "falseMemoryRescueRate": {
+        "disk": 0.25274725274725274,
+        "match": true,
+        "recomputed": 0.25274725274725274
+      },
+      "meanLlmCalls": { "disk": 0, "match": true, "recomputed": 0 },
+      "medianLatencyMs": { "disk": 0, "match": true, "recomputed": 0 },
+      "mrr": { "disk": 0.17128545407233942, "match": true, "recomputed": 0.17128545407233942 },
+      "n": { "disk": 896, "match": true, "recomputed": 896 },
+      "ndcgAt5": { "disk": 0.18571605047790174, "match": true, "recomputed": 0.18571605047790174 },
+      "negativeAbstainRate": {
+        "disk": 0.47115384615384615,
+        "match": true,
+        "recomputed": 0.47115384615384615
+      },
+      "negativeFalseHitRate": {
+        "disk": 0.5288461538461539,
+        "match": true,
+        "recomputed": 0.5288461538461539
+      },
+      "positiveFalseAbstainRate": {
+        "disk": 0.018032786885245903,
+        "match": true,
+        "recomputed": 0.018032786885245903
+      },
+      "recallAt1": {
+        "disk": 0.07213114754098361,
+        "match": true,
+        "recomputed": 0.07213114754098361
+      },
+      "recallAt5": { "disk": 0.29508196721311475, "match": true, "recomputed": 0.29508196721311475 }
+    },
+    "rag_strong": {
+      "falseMemoryRescueRate": {
+        "disk": 0.1978021978021978,
+        "match": true,
+        "recomputed": 0.1978021978021978
+      },
+      "meanLlmCalls": { "disk": 2, "match": true, "recomputed": 2 },
+      "medianLatencyMs": { "disk": 11598.5, "match": true, "recomputed": 11598.5 },
+      "mrr": { "disk": 0.12497267759562848, "match": true, "recomputed": 0.12497267759562848 },
+      "n": { "disk": 896, "match": true, "recomputed": 896 },
+      "ndcgAt5": { "disk": 0.152823391075725, "match": true, "recomputed": 0.152823391075725 },
+      "negativeAbstainRate": { "disk": 1, "match": true, "recomputed": 1 },
+      "negativeFalseHitRate": { "disk": 0, "match": true, "recomputed": 0 },
+      "positiveFalseAbstainRate": {
+        "disk": 0.4163934426229508,
+        "match": true,
+        "recomputed": 0.4163934426229508
+      },
+      "recallAt1": {
+        "disk": 0.06557377049180328,
+        "match": true,
+        "recomputed": 0.06557377049180328
+      },
+      "recallAt5": { "disk": 0.23770491803278687, "match": true, "recomputed": 0.23770491803278687 }
+    },
+    "yiveno_core": {
+      "falseMemoryRescueRate": {
+        "disk": 0.23626373626373626,
+        "match": true,
+        "recomputed": 0.23626373626373626
+      },
+      "meanLlmCalls": { "disk": 0, "match": true, "recomputed": 0 },
+      "medianLatencyMs": { "disk": 0, "match": true, "recomputed": 0 },
+      "mrr": { "disk": 0.145608899297424, "match": true, "recomputed": 0.145608899297424 },
+      "n": { "disk": 896, "match": true, "recomputed": 896 },
+      "ndcgAt5": { "disk": 0.16040602069609786, "match": true, "recomputed": 0.16040602069609786 },
+      "negativeAbstainRate": {
+        "disk": 0.8653846153846154,
+        "match": true,
+        "recomputed": 0.8653846153846154
+      },
+      "negativeFalseHitRate": {
+        "disk": 0.1346153846153846,
+        "match": true,
+        "recomputed": 0.1346153846153846
+      },
+      "positiveFalseAbstainRate": {
+        "disk": 0.040983606557377046,
+        "match": true,
+        "recomputed": 0.040983606557377046
+      },
+      "recallAt1": {
+        "disk": 0.054098360655737705,
+        "match": true,
+        "recomputed": 0.054098360655737705
+      },
+      "recallAt5": { "disk": 0.26557377049180325, "match": true, "recomputed": 0.26557377049180325 }
+    },
+    "yiveno_current": {
+      "falseMemoryRescueRate": {
+        "disk": 0.23626373626373626,
+        "match": true,
+        "recomputed": 0.23626373626373626
+      },
+      "meanLlmCalls": { "disk": 1, "match": true, "recomputed": 1 },
+      "medianLatencyMs": { "disk": 0, "match": true, "recomputed": 0 },
+      "mrr": { "disk": 0.148551912568306, "match": true, "recomputed": 0.148551912568306 },
+      "n": { "disk": 896, "match": true, "recomputed": 896 },
+      "ndcgAt5": { "disk": 0.16342357406623997, "match": true, "recomputed": 0.16342357406623997 },
+      "negativeAbstainRate": {
+        "disk": 0.8653846153846154,
+        "match": true,
+        "recomputed": 0.8653846153846154
+      },
+      "negativeFalseHitRate": {
+        "disk": 0.1346153846153846,
+        "match": true,
+        "recomputed": 0.1346153846153846
+      },
+      "positiveFalseAbstainRate": {
+        "disk": 0.10491803278688525,
+        "match": true,
+        "recomputed": 0.10491803278688525
+      },
+      "recallAt1": {
+        "disk": 0.05245901639344262,
+        "match": true,
+        "recomputed": 0.05245901639344262
+      },
+      "recallAt5": { "disk": 0.26885245901639343, "match": true, "recomputed": 0.26885245901639343 }
+    }
+  },
+  "runId": "run-2026-12-04_14-53-48",
+  "schemaVersion": 1,
+  "strongFailureSurface": {
+    "errorRate": 0.31808035714285715,
+    "insufficientBalance": 0,
+    "jsonParse": 51,
+    "llmEmpty": 209,
+    "llmJsonMissing": 24,
+    "n": 896,
+    "ok": 611,
+    "otherError": 1
+  }
+}

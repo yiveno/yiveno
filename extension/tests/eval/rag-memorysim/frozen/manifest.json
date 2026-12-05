@@ -1,0 +1,219 @@
+{
+  "armParams": {
+    "rag_base": {
+      "abstain": "calibrate threshold on dev only",
+      "fields": ["title", "body", "url", "savedAt"],
+      "retrieval": "bge-m3 cosine Top-10"
+    },
+    "rag_strong": {
+      "candidateTextChars": 500,
+      "configId": "e107-strong-v1",
+      "llmTransport": "deepseek_chat_completions_direct",
+      "maxTokens": 2048,
+      "model": "deepseek-flash",
+      "note": "E1-07 冻结：事故期/旧配置 Strong 行一律作废；仅 configId 匹配行可入表",
+      "prompts": {
+        "rerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",
+        "rewrite": "You are a retrieval query rewriter for a personal saved-item search system (bookmarks and text excerpts).\n\nGiven the user's memory clue, produce a JSON object with:\n- \"rewritten\": one clear, self-contained search query that preserves the user's intent and concrete entities (titles, topics, sites, time cues).\n- \"expansions\": 3 to 6 short alternate phrasings or key phrases that could appear in the saved title, body, URL, or save date. Prefer synonyms, morphological variants, and likely title wording. Do NOT invent facts that contradict the clue.\n- \"must_terms\": up to 5 high-signal tokens that should appear in a relevant document if the clue is specific.\n- \"abstain_hint\": true if the clue looks like it refers to something that was never saved or is deliberately false; otherwise false.\n\nRules:\n- Keep proper nouns and distinctive tokens.\n- Expand abbreviations only when the expansion is unambiguous from the clue alone.\n- Do not add personal trivia, behavior signals, or invented authors/sources.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n"
+      },
+      "promptsSha256": "5ce5b90fd4b2f7d849ada2583ca99d420a5cc22aa2ce60498199500c2b30ee8e",
+      "rerankTopK": 5,
+      "retrievalTopK": 30,
+      "retry": {
+        "delaysMs": [500, 1500, 4000],
+        "retryOn": ["llm_empty_response", "llm_failed(non-balance)", "fetch/5xx/timeout"],
+        "stopImmediatelyOn": ["insufficient_balance"]
+      },
+      "rrfPool": 60,
+      "temperature": 0
+    },
+    "yiveno_core": {
+      "diagnosticOnly": true,
+      "entry": "fuseHybridMatches + parseRecallClue + real bge-m3"
+    },
+    "yiveno_current": {
+      "dreamingNotes": "OFF/OFF",
+      "embed": "real bge-m3",
+      "entry": "HybridRecallBackend.recallWithClue",
+      "understand": "hosted understandRecallClue deepseek-flash"
+    }
+  },
+  "cluesDevPath": "frozen/clues-dev.json",
+  "cluesDevSha256": "8d44b6d99eb8583561e219e09e70c8e72f8f3f2dd2b90b914c63de3cf482638d",
+  "cluesHoldoutPath": "frozen/clues-holdout.json",
+  "cluesHoldoutSha256": "06d78574bd4bb7527ee2f65c883524a0d42a8bbe9f3f9a29859ead2f6f0fe675",
+  "codeHead": "a85380f423bd8fdcc744dc969d467393d09b9bc1",
+  "corpusFiles": [
+    {
+      "file": "frozen/corpus-indie-dev-researcher.json",
+      "itemCount": 249,
+      "personaId": "indie-dev-researcher",
+      "sha256": "119b9d5c3a398f2a0be70e4543310d48470c61ea10ebb9426e2467ccc89e95fa"
+    },
+    {
+      "file": "frozen/corpus-academic-researcher.json",
+      "itemCount": 209,
+      "personaId": "academic-researcher",
+      "sha256": "d98abd4d65f05cd96c09c9f3ed3d29f663a22a8259b6cc7898bf8a9a6277daf7"
+    },
+    {
+      "file": "frozen/corpus-product-manager.json",
+      "itemCount": 227,
+      "personaId": "product-manager",
+      "sha256": "71573e36afde6c3eb20b2c91233588a196ce859fc6a23f632bcfe1199e278755"
+    },
+    {
+      "file": "frozen/corpus-creator.json",
+      "itemCount": 293,
+      "personaId": "creator",
+      "sha256": "2dcbfab27d6148b2e6e4dcdc43162a3c5efbf6f7aa1136a4c3c83c812b7f49b0"
+    },
+    {
+      "file": "frozen/corpus-knowledge-worker.json",
+      "itemCount": 213,
+      "personaId": "knowledge-worker",
+      "sha256": "033c09f9483b19a2c2cf2fcd22deecae1cf12ec59bb212b395818f72a020673b"
+    },
+    {
+      "file": "frozen/corpus-hoarder.json",
+      "itemCount": 259,
+      "personaId": "hoarder",
+      "sha256": "7d9d74e1f34e33fdac601262a27ec8aab7374309e71ad48eb98bbdfa1042f22b"
+    },
+    {
+      "file": "frozen/corpus-fragmented-browser.json",
+      "itemCount": 226,
+      "personaId": "fragmented-browser",
+      "sha256": "02d22f899a93c761fe4b1c920f79ee323b8f7f84b1954aac84df8c01cd84ae3f"
+    },
+    {
+      "file": "frozen/corpus-misremembering-user.json",
+      "itemCount": 167,
+      "personaId": "misremembering-user",
+      "sha256": "f45c7b66eeed28a9194a4045dff5a9b1132f5fbc959525db59891d0e204f42cd"
+    },
+    {
+      "file": "frozen/corpus-deep-researcher.json",
+      "itemCount": 222,
+      "personaId": "deep-researcher",
+      "sha256": "045148095e6ca2cd0f65f9da67e36ea190d9103542a0564264270009b114c954"
+    },
+    {
+      "file": "frozen/corpus-task-sprinter.json",
+      "itemCount": 224,
+      "personaId": "task-sprinter",
+      "sha256": "49dc197ea3148b60ba9456cecc6f83af20be60b42cdf0d5a2ccad481fb9e9301"
+    },
+    {
+      "file": "frozen/corpus-non-organizer.json",
+      "itemCount": 209,
+      "personaId": "non-organizer",
+      "sha256": "fc7c7bcdf50de26e531afc2a5e0b7ec18245dc71271755e8b6e656ea2d0e94f3"
+    },
+    {
+      "file": "frozen/corpus-scene-memory-user.json",
+      "itemCount": 195,
+      "personaId": "scene-memory-user",
+      "sha256": "3c98f3552af993de88e60fa1401b71e2434b69df2c1b1668390cffa4f3d47651"
+    },
+    {
+      "file": "frozen/corpus-casual-light-user.json",
+      "itemCount": 219,
+      "personaId": "casual-light-user",
+      "sha256": "e08e7064600d68617d23fa1f74f655229aefaf7ff4467565b1d39a65ff84cadd"
+    }
+  ],
+  "corpusSeed": 42,
+  "createdAt": "2026-12-04T14:42:18.707Z",
+  "embedCacheCommand": "cd extension && bun run rag-memorysim:run -- --phase embed-cache",
+  "embedCachePath": "runs/embed-cache.json",
+  "embedCacheSha256": "bcef85d10ac7978b55fc03cd5b4b9a0094454a8318573da84a1fde39e935c939",
+  "embedModel": "@cf/baai/bge-m3",
+  "endIso": "2026-11-28",
+  "falseMemoryRules": {
+    "author_replace": "在正例线索中插入或替换作者名：若线索含 about/by/from 结构则改写为错误作者；否则追加 “by <假作者>”。假作者取自闭集 FAKE_AUTHORS，索引 = hash(源线索id)。",
+    "detail_drop": "删除线索中最具区分度的名词/方面词（最长非停用词 token），保留主题骨架；若删后过短则退化为 “that thing I saved about <保留主题词>”。",
+    "source_confuse": "把线索中的来源/站点暗示换成错误域名（闭集 FAKE_SOURCES），或追加 “I think from <假域>”。禁止使用目标条目真实 domain。",
+    "time_shift": "改写或追加错误时间窗：把 “weeks ago / last month / recently” 换成偏移后的时间说法（+3 或 +8 周），或追加 “from about N weeks ago”。",
+    "weak_assoc": "改写为弱相关联想：用同 persona 语料内另一主题条目的主题词，组成 “reminded me of <邻主题> somehow — the one I saved” 类弱联想，目标仍为源正例（错误记忆救援率用）。"
+  },
+  "falseMemoryTransformCounts": {
+    "author_replace": 52,
+    "detail_drop": 52,
+    "source_confuse": 52,
+    "time_shift": 52,
+    "weak_assoc": 52
+  },
+  "kind": "rag-memorysim-e1",
+  "llmModel": "deepseek-flash",
+  "llmTemperature": 0,
+  "notes": [
+    "embed cache path absolute hint: /Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/embed-cache.json",
+    "holdout generated only; E1 does not run holdout",
+    "cluesDevSha256 preimage length=896",
+    "cluesHoldoutSha256 preimage length=404",
+    "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
+    "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
+    "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
+    "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
+    "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
+    "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
+    "E1-07 Strong config frozen; void pre-e107 strong rows"
+  ],
+  "prompts": {
+    "ragStrongRerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",
+    "ragStrongRewrite": "You are a retrieval query rewriter for a personal saved-item search system (bookmarks and text excerpts).\n\nGiven the user's memory clue, produce a JSON object with:\n- \"rewritten\": one clear, self-contained search query that preserves the user's intent and concrete entities (titles, topics, sites, time cues).\n- \"expansions\": 3 to 6 short alternate phrasings or key phrases that could appear in the saved title, body, URL, or save date. Prefer synonyms, morphological variants, and likely title wording. Do NOT invent facts that contradict the clue.\n- \"must_terms\": up to 5 high-signal tokens that should appear in a relevant document if the clue is specific.\n- \"abstain_hint\": true if the clue looks like it refers to something that was never saved or is deliberately false; otherwise false.\n\nRules:\n- Keep proper nouns and distinctive tokens.\n- Expand abbreviations only when the expansion is unambiguous from the clue alone.\n- Do not add personal trivia, behavior signals, or invented authors/sources.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n"
+  },
+  "ragBaseAbstainCalibration": {
+    "details": {
+      "f1": 0.9477848101265822,
+      "fn": 11,
+      "fp": 55,
+      "threshold": 0.494,
+      "tn": 49,
+      "tp": 599
+    },
+    "heldOutUnused": true,
+    "method": "dev_f1_on_top1_cosine_grid",
+    "threshold": 0.494
+  },
+  "schemaVersion": 1,
+  "splitSeed": 20261204,
+  "stratumCountsDev": {
+    "exact": 137,
+    "false-memory": 182,
+    "negative": 104,
+    "semi-vague": 231,
+    "vague-associative": 242
+  },
+  "stratumCountsHoldout": {
+    "exact": 63,
+    "false-memory": 78,
+    "negative": 52,
+    "semi-vague": 103,
+    "vague-associative": 108
+  },
+  "stratumMapping": {
+    "associative": "vague-associative",
+    "concrete": "exact",
+    "false_memory": "false-memory",
+    "negative": "negative",
+    "paraphrase": "semi-vague",
+    "temporal": "semi-vague",
+    "vague": "vague-associative"
+  },
+  "yivenoCurrentAllowedExclusions": [
+    "IndexedDB 持久化（内存仓储 stub 注入冻结语料）",
+    "鉴权/配额（harness 注入真实 Bearer；配额门控 stub fail-open）",
+    "多轮 merge（单轮 clue，无 priorUtterances/accumulated）",
+    "framing LLM polish（alias completeRecallFramingNlgWithLlm → 规则回退，不调 LLM）"
+  ],
+  "yivenoCurrentRequiredInPipeline": [
+    "Gate A / Gate A+",
+    "topic embed 注入（登录态）",
+    "候选加载 listForKeywordRecall 语义（内存 scan/inverted 决策树）",
+    "噪音拒答",
+    "空库门",
+    "Dreaming note 加载保持生产双开关 OFF"
+  ]
+}
