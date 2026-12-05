@@ -103,6 +103,7 @@ import {
   localMemoryBackupFilename
 } from '@/infrastructure/browser/download-local-memory-envelope'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
+import { readContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import {
   readSettingsSectionFromLocation,
@@ -162,6 +163,8 @@ export function useSettingsPage() {
   const bookmarkInventoryCount = ref<number | null>(null)
   const aiFeaturesEnabled = ref(true)
   const contentExtractEnabled = ref(false)
+  /** 内容提炼跨历史 5000 窗扫描状态（session；有则 Settings 展示）。 */
+  const contentExtractBeyondScanCapVisible = ref(false)
   const linkStatusSweepEnabled = ref(true)
   const mcpReadOnlyEnabled = ref(false)
   const recallOutcomePairSoftAdjustEnabled = ref(true)
@@ -725,12 +728,23 @@ export function useSettingsPage() {
       uiLocalePreference.value = response.settings.uiLocalePreference
       settingsState.value = 'ready'
       void refreshBehaviorImportStatus()
+      void refreshContentExtractOwnerScanStatus()
       if (activeSection.value === 'privacy') {
         void loadDualThreadLearningStatus()
       }
     } catch {
       settingsState.value = 'error'
       settingsError.value = t('settings_error_load')
+    }
+  }
+
+  /** 读取内容提炼跨 5000 窗扫描状态（有则 Settings AI 区可见提示）。 */
+  async function refreshContentExtractOwnerScanStatus(): Promise<void> {
+    try {
+      const status = await readContentExtractOwnerScanStatus()
+      contentExtractBeyondScanCapVisible.value = status != null
+    } catch {
+      contentExtractBeyondScanCapVisible.value = false
     }
   }
 
@@ -2306,6 +2320,7 @@ export function useSettingsPage() {
     activeSectionTab,
     aiFeaturesEnabled,
     contentExtractEnabled,
+    contentExtractBeyondScanCapVisible,
     awaitingShortcutsReturn,
     chromeBookmarkIngestEnabled,
     chromeBookmarkImportIsReimport,

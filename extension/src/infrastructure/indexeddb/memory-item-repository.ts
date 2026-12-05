@@ -33,6 +33,10 @@ import {
   MEMORY_ITEM_INDEX_BY_OWNER_UPDATED,
   MEMORY_ITEM_STORE
 } from '@/infrastructure/indexeddb/constants'
+import {
+  MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP,
+  MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE
+} from '@/infrastructure/indexeddb/memory-owner-type-scan'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import { buildCaptureDreamingPreprocess } from '@/core/dreaming/capture-dreaming-preprocess'
@@ -115,6 +119,18 @@ export interface BookmarkSyncAlignment {
   noteByMemoryId: Map<string, string>
   /** MemoryItem.id → 保存/创建时刻 ISO（书签 chromeCreatedAt 优先） */
   savedAtByMemoryId: Map<string, string>
+}
+
+/**
+ * auto_extract 按 URL 查找结果（AG-OPT-04：禁止静默截断）。
+ * beyondLegacyScanCap=true 表示已越过历史 5000 硬窗仍继续分页。
+ */
+export interface AutoExtractLookupResult {
+  item: MemoryItem | null
+  /** 是否已越过历史 5000 硬窗继续扫描 */
+  beyondLegacyScanCap: boolean
+  /** 已扫描的活跃摘录条数（命中可提前停止） */
+  scannedCount: number
 }
 
 export class MemoryItemRepository {
@@ -346,7 +362,10 @@ export class MemoryItemRepository {
     }
 
     const ownerId = await getCurrentOwnerId()
-    const existingItems = await this.listByOwner({ type: 'bookmark', limit: 5000 })
+    const existingItems = await this.listByOwnerExhaustive({
+      type: 'bookmark',
+      scanLabel: 'upsertBookmarkFromThirdPartyCorpus'
+    })
     const existing = existingItems.find(
       item =>
         item.type === 'bookmark' &&
@@ -588,42 +607,96 @@ export class MemoryItemRepository {
   /**
    * 查找当前 owner 下某 URL 的自动提炼摘录（origin=auto_extract；未软删）。
    * sourceUrl 用规范化键比较（与预览 URL 键一致）。
+   * 分页读全；越过历史 5000 硬窗时标记 beyondLegacyScanCap（禁止静默当不存在）。
    */
   async findAutoExtractBySourceUrl(
     sourceUrl: string,
     ownerId?: string
-  ): Promise<MemoryItem | null> {
+  ): Promise<AutoExtractLookupResult> {
     const urlKey = normalizePagePreviewUrlKey(sourceUrl)
     if (!urlKey) {
-      return null
+      return { item: null, beyondLegacyScanCap: false, scannedCount: 0 }
     }
     const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
-    const items = await this.listByOwner({ type: 'text_excerpt', limit: 5000 })
-    for (const item of items) {
-      if (
-        item.ownerId !== resolvedOwnerId ||
-        item.type !== 'text_excerpt' ||
-        item.deletedAt != null
-      ) {
-        continue
+    let offset = 0
+    let scannedCount = 0
+    let beyondLogged = false
+
+    for (;;) {
+      const page = await this.listByOwner({
+        type: 'text_excerpt',
+        limit: MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE,
+        offset
+      })
+      if (page.length === 0) {
+        break
       }
-      if (item.payload.origin !== 'auto_extract') {
-        continue
+
+      for (const item of page) {
+        scannedCount += 1
+        if (
+          item.ownerId !== resolvedOwnerId ||
+          item.type !== 'text_excerpt' ||
+          item.deletedAt != null
+        ) {
+          continue
+        }
+        if (item.payload.origin !== 'auto_extract') {
+          continue
+        }
+        const itemKey = normalizePagePreviewUrlKey(item.payload.sourceUrl)
+        if (itemKey !== urlKey) {
+          continue
+        }
+
+        const beyondLegacyScanCap = scannedCount > MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+        if (beyondLegacyScanCap) {
+          logger.warn('Memory', 'auto_extract 命中在历史 5000 窗之外（已续读）', {
+            urlKey,
+            scannedCount,
+            itemId: item.id,
+            legacyCap: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+          })
+        }
+        return { item, beyondLegacyScanCap, scannedCount }
       }
-      const itemKey = normalizePagePreviewUrlKey(item.payload.sourceUrl)
-      if (itemKey === urlKey) {
-        return item
+
+      if (!beyondLogged && scannedCount > MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP) {
+        beyondLogged = true
+        logger.warn('Memory', 'auto_extract 查找已越过历史 5000 硬窗，继续分页', {
+          urlKey,
+          scannedCount,
+          legacyCap: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+        })
       }
+
+      if (page.length < MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE) {
+        break
+      }
+      offset += page.length
     }
-    return null
+
+    const beyondLegacyScanCap = scannedCount > MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+    if (beyondLegacyScanCap) {
+      logger.warn('Memory', 'auto_extract 跨窗扫描完毕仍未命中', {
+        urlKey,
+        scannedCount,
+        legacyCap: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+      })
+    }
+    return { item: null, beyondLegacyScanCap, scannedCount }
   }
 
   /**
    * 列出当前 owner 全部未软删的 auto_extract 摘录（Vault 徽标批量索引用）。
+   * 分页读全，禁止 `limit: 5000` 静默截断。
    */
   async listAutoExtractExcerpts(ownerId?: string): Promise<MemoryItem[]> {
     const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
-    const items = await this.listByOwner({ type: 'text_excerpt', limit: 5000 })
+    const items = await this.listByOwnerExhaustive({
+      type: 'text_excerpt',
+      scanLabel: 'listAutoExtractExcerpts'
+    })
     return items.filter(
       item =>
         item.ownerId === resolvedOwnerId &&
@@ -646,7 +719,8 @@ export class MemoryItemRepository {
     if (!summary) {
       throw new Error('upsertAutoExtractExcerpt 摘要为空')
     }
-    const existing = await this.findAutoExtractBySourceUrl(input.sourceUrl)
+    const lookup = await this.findAutoExtractBySourceUrl(input.sourceUrl)
+    const existing = lookup.item
     if (existing && existing.type === 'text_excerpt') {
       const updated: MemoryItem = {
         ...existing,
@@ -1184,10 +1258,13 @@ export class MemoryItemRepository {
 
   /**
    * 统计当前 owner 下指定第三方来源、未软删的 bookmark 条数。
-   * 沿用第三方 upsert 的 list+内存过滤（单次导入量小，不建索引）。
+   * 分页读全后内存过滤（不建 corpus 索引；禁止 5000 静默截断）。
    */
   async countActiveByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
-    const items = await this.listByOwner({ type: 'bookmark', limit: 5000 })
+    const items = await this.listByOwnerExhaustive({
+      type: 'bookmark',
+      scanLabel: 'countActiveByCorpusSource'
+    })
     return items.filter(
       item =>
         item.deletedAt == null && item.type === 'bookmark' && item.payload.corpusSource === source
@@ -1197,9 +1274,13 @@ export class MemoryItemRepository {
   /**
    * 硬删当前 owner 下指定第三方来源的全部未软删 bookmark。
    * 关联清理跟随 {@link hardDeleteMany}（条目本体含 enrichment/embedding；倒排 token 清空）。
+   * 分页读全，禁止 5000 静默截断漏删。
    */
   async hardDeleteByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
-    const items = await this.listByOwner({ type: 'bookmark', limit: 5000 })
+    const items = await this.listByOwnerExhaustive({
+      type: 'bookmark',
+      scanLabel: 'hardDeleteByCorpusSource'
+    })
     const ids = items
       .filter(
         item =>
@@ -1207,6 +1288,47 @@ export class MemoryItemRepository {
       )
       .map(item => item.id)
     return this.hardDeleteMany(ids)
+  }
+
+  /**
+   * 按类型分页拉全当前 owner 条目（AG-OPT-04）。
+   * 越过 {@link MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP} 时打 warn，继续续读，不截断。
+   */
+  private async listByOwnerExhaustive(options: {
+    type: SupportedMemoryItemType
+    /** 日志用扫描标签 */
+    scanLabel: string
+  }): Promise<MemoryItem[]> {
+    const collected: MemoryItem[] = []
+    let offset = 0
+    let beyondLogged = false
+
+    for (;;) {
+      const page = await this.listByOwner({
+        type: options.type,
+        limit: MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE,
+        offset
+      })
+      collected.push(...page)
+
+      if (!beyondLogged && collected.length > MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP) {
+        beyondLogged = true
+        logger.warn('Memory', 'owner 类型扫描已越过历史 5000 硬窗，继续分页读全', {
+          scanLabel: options.scanLabel,
+          type: options.type,
+          scannedCount: collected.length,
+          legacyCap: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP,
+          pageSize: MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE
+        })
+      }
+
+      if (page.length < MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE) {
+        break
+      }
+      offset += page.length
+    }
+
+    return collected
   }
 
   /**

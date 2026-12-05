@@ -3,7 +3,13 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
+import {
+  createBookmarkMemoryItem,
+  createTextExcerptMemoryItem
+} from '@/core/memory/create-memory-item'
+import type { MemoryItem } from '@/core/memory/memory-item'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
+import { MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP } from '@/infrastructure/indexeddb/memory-owner-type-scan'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 
 type StorageMap = Record<string, unknown>
@@ -767,5 +773,143 @@ describe('memory-item-repository', () => {
 
     expect(await memoryItemRepository.countActiveByOwner('text_excerpt', 'count match')).toBe(2)
     expect(await memoryItemRepository.countActiveByOwner('text_excerpt')).toBe(3)
+  })
+
+  describe('AG-OPT-04 owner 类型扫描越过历史 5000 硬窗', () => {
+    /**
+     * 用内存集 + spy listByOwner 模拟 >5000 条（避免真写入 5k+ IDB 拖垮单测）。
+     * 排序口径与生产一致：updatedAt 倒序切片。
+     */
+    function stubListByOwnerPages(universe: readonly MemoryItem[]): void {
+      const sorted = [...universe].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      vi.spyOn(memoryItemRepository, 'listByOwner').mockImplementation(async (options = {}) => {
+        const offset = options.offset ?? 0
+        const limit = options.limit ?? 100
+        return sorted.slice(offset, offset + limit)
+      })
+    }
+
+    it('findAutoExtract / listAutoExtract：目标在最新 5000 之外仍命中且 beyondLegacyScanCap', async () => {
+      const targetUrl = 'https://legacy-cap.example.com/cold-auto-extract'
+      const cold = createTextExcerptMemoryItem({
+        ownerId: localProfile.localProfileId,
+        sourceLocalProfileId: localProfile.localProfileId,
+        payload: {
+          selectedText: 'cold auto extract summary body for legacy cap test',
+          sourceUrl: targetUrl,
+          pageTitle: 'Cold',
+          origin: 'auto_extract'
+        },
+        now: () => '2020-01-01T00:00:00.000Z'
+      })
+
+      const fillers = Array.from({ length: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP }, (_, index) =>
+        createTextExcerptMemoryItem({
+          ownerId: localProfile.localProfileId,
+          sourceLocalProfileId: localProfile.localProfileId,
+          payload: {
+            selectedText: `filler excerpt body ${index}`,
+            sourceUrl: `https://legacy-cap.example.com/filler/${index}`,
+            pageTitle: `F${index}`,
+            origin: 'user'
+          },
+          now: () => new Date(Date.UTC(2026, 5, 1, 0, 0, 0, index)).toISOString()
+        })
+      )
+
+      const universe: MemoryItem[] = [cold, ...fillers]
+      expect(universe.length).toBe(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1)
+      stubListByOwnerPages(universe)
+
+      const capped = await memoryItemRepository.listByOwner({
+        type: 'text_excerpt',
+        limit: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+      })
+      expect(capped).toHaveLength(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP)
+      expect(capped.some(item => item.id === cold.id)).toBe(false)
+
+      const lookup = await memoryItemRepository.findAutoExtractBySourceUrl(targetUrl)
+      expect(lookup.item?.id).toBe(cold.id)
+      expect(lookup.beyondLegacyScanCap).toBe(true)
+      expect(lookup.scannedCount).toBeGreaterThan(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP)
+
+      const listed = await memoryItemRepository.listAutoExtractExcerpts()
+      expect(listed.map(item => item.id)).toContain(cold.id)
+    })
+
+    it('第三方 corpus：count / upsert 查找 / hardDelete 在 >5000 书签下读全不丢', async () => {
+      const targetRemoteId = 'rd-beyond-cap'
+      const target = createBookmarkMemoryItem({
+        ownerId: localProfile.localProfileId,
+        sourceLocalProfileId: localProfile.localProfileId,
+        payload: {
+          title: 'Beyond cap raindrop',
+          url: 'https://raindrop.example.com/beyond-cap',
+          corpusSource: 'raindrop',
+          remoteId: targetRemoteId
+        },
+        captureEntry: 'import',
+        now: () => '2020-01-01T00:00:00.000Z'
+      })
+
+      const fillers = Array.from({ length: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP }, (_, index) =>
+        createBookmarkMemoryItem({
+          ownerId: localProfile.localProfileId,
+          sourceLocalProfileId: localProfile.localProfileId,
+          payload: {
+            title: `Filler ${index}`,
+            url: `https://raindrop.example.com/filler/${index}`,
+            corpusSource: 'raindrop',
+            remoteId: `rd-filler-${index}`
+          },
+          captureEntry: 'import',
+          now: () => new Date(Date.UTC(2026, 5, 1, 0, 0, 0, index)).toISOString()
+        })
+      )
+
+      const universe: MemoryItem[] = [target, ...fillers]
+      stubListByOwnerPages(universe)
+
+      const capped = await memoryItemRepository.listByOwner({
+        type: 'bookmark',
+        limit: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
+      })
+      expect(capped.some(item => item.id === target.id)).toBe(false)
+
+      expect(await memoryItemRepository.countActiveByCorpusSource('raindrop')).toBe(
+        MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1
+      )
+
+      // upsert 查找靠分页读全命中 target；写路径改真实 IDB（先 put 目标行）
+      vi.mocked(memoryItemRepository.listByOwner).mockRestore()
+      await memoryItemRepository.putMany([target])
+      stubListByOwnerPages(universe)
+
+      const upserted = await memoryItemRepository.upsertBookmarkFromThirdPartyCorpus({
+        payload: {
+          title: 'Beyond cap raindrop updated',
+          url: 'https://raindrop.example.com/beyond-cap',
+          corpusSource: 'raindrop',
+          remoteId: targetRemoteId
+        },
+        captureEntry: 'import'
+      })
+      expect(upserted.id).toBe(target.id)
+      expect(upserted.type).toBe('bookmark')
+      if (upserted.type === 'bookmark') {
+        expect(upserted.payload.title).toBe('Beyond cap raindrop updated')
+      }
+
+      // hardDelete：断言分页读全后把全集 id 交给 hardDeleteMany（不真删 5k 行）
+      const hardDeleteMany = vi
+        .spyOn(memoryItemRepository, 'hardDeleteMany')
+        .mockResolvedValue(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1)
+      const deleted = await memoryItemRepository.hardDeleteByCorpusSource('raindrop')
+      expect(deleted).toBe(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1)
+      expect(hardDeleteMany).toHaveBeenCalledTimes(1)
+      const deletedIds = hardDeleteMany.mock.calls[0]?.[0] ?? []
+      expect(deletedIds).toHaveLength(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1)
+      expect(deletedIds).toContain(target.id)
+    })
   })
 })

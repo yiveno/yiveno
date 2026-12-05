@@ -1553,6 +1553,9 @@
   "settings_content_extract_ai_required_hint": {
     "message": "Turn on AI features first."
   },
+  "settings_content_extract_beyond_scan_cap_status": {
+    "message": "Your library is large: the last summarize scan continued past the first 5,000 excerpts so older summaries weren’t skipped."
+  },
   "vault_extracted_badge": {
     "message": "Summarized"
   },

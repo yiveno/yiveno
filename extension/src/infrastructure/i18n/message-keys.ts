@@ -428,6 +428,7 @@ export const MESSAGE_KEYS = [
   'settings_content_extract_toggle',
   'settings_content_extract_toggle_hint',
   'settings_content_extract_ai_required_hint',
+  'settings_content_extract_beyond_scan_cap_status',
   'vault_extracted_badge',
   'settings_link_sweep_toggle',
   'settings_link_sweep_toggle_hint',

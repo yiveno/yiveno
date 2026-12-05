@@ -18,6 +18,7 @@ import {
 import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
+import { writeContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 /** 送 Worker 的正文截断上限（与 Worker Zod 一致）。 */
@@ -107,9 +108,34 @@ async function runContentExtract(input: {
     }
 
     const ownerId = await getCurrentOwnerId()
-    const existing = await memoryItemRepository.findAutoExtractBySourceUrl(input.pageUrl, ownerId)
+    const lookup = await memoryItemRepository.findAutoExtractBySourceUrl(input.pageUrl, ownerId)
+    const existing = lookup.item
+    if (lookup.beyondLegacyScanCap) {
+      // 跨历史 5000 窗：可观测日志 + session 状态（禁止静默当无提炼）
+      const scanKind = existing ? 'found_beyond_legacy_cap' : 'miss_beyond_legacy_cap'
+      logger.warn('ContentExtract', '打开提炼扫描越过历史 5000 硬窗', {
+        urlKey: input.urlKey,
+        kind: scanKind,
+        scannedCount: lookup.scannedCount,
+        itemId: existing?.id ?? null
+      })
+      void writeContentExtractOwnerScanStatus({
+        kind: scanKind,
+        urlKey: input.urlKey,
+        scannedCount: lookup.scannedCount,
+        recordedAt: new Date().toISOString(),
+        ...(existing?.id ? { itemId: existing.id } : {})
+      }).catch(error => {
+        logger.warn('ContentExtract', '写入跨窗扫描状态失败', error)
+      })
+    }
     if (shouldSkipContentExtractForThrottle(existing?.updatedAt)) {
-      flowOk('ContentExtract', '打开提炼', startedAt, { ok: false, reason: 'throttled' })
+      flowOk('ContentExtract', '打开提炼', startedAt, {
+        ok: false,
+        reason: 'throttled',
+        beyondLegacyScanCap: lookup.beyondLegacyScanCap,
+        scannedCount: lookup.scannedCount
+      })
       return
     }
 
@@ -157,7 +183,9 @@ async function runContentExtract(input: {
       created: upserted.created,
       itemId: upserted.item.id,
       summaryLength: llm.summary.length,
-      model: llm.model
+      model: llm.model,
+      beyondLegacyScanCap: lookup.beyondLegacyScanCap,
+      scannedCount: lookup.scannedCount
     })
   } catch (error) {
     logger.warn('ContentExtract', '打开提炼异常', error)

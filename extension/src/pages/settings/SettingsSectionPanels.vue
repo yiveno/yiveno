@@ -48,6 +48,7 @@ const {
   activeSection,
   aiFeaturesEnabled,
   contentExtractEnabled,
+  contentExtractBeyondScanCapVisible,
   linkStatusSweepEnabled,
   chromeBookmarkImportIsReimport,
   chromeBookmarkImportStatusCopy,
@@ -1020,6 +1021,12 @@ const showAccountSyncFacts = computed(() =>
                   <span v-if="!aiFeaturesEnabled" class="settings-toggle-hint" role="status">{{
                     t('settings_content_extract_ai_required_hint')
                   }}</span>
+                  <span
+                    v-if="contentExtractBeyondScanCapVisible"
+                    class="settings-toggle-hint"
+                    role="status"
+                    >{{ t('settings_content_extract_beyond_scan_cap_status') }}</span
+                  >
                 </div>
                 <AppSwitch
                   :model-value="contentExtractEnabled"
