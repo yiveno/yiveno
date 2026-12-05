@@ -2309,6 +2309,9 @@
   "detail_export_start_hint": {
     "message": "Pick items to copy or download with sources"
   },
+  "detail_export_unavailable_hint": {
+    "message": "These bookmarks are not in your vault yet. Import them to export."
+  },
   "detail_export_bar_aria": {
     "message": "Export selection"
   },

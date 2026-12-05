@@ -2306,6 +2306,9 @@
   "detail_export_start_hint": {
     "message": "选择要复制或下载的条目（含出处）"
   },
+  "detail_export_unavailable_hint": {
+    "message": "这些书签还没导入金库，导入后才能导出。"
+  },
   "detail_export_bar_aria": {
     "message": "导出选择"
   },

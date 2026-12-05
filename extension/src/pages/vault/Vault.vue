@@ -210,18 +210,20 @@ const { success: showToastSuccess, error: showToastError } = useAppToast()
 const detailExportSelectedCount = computed(() => selectedDetailExportIds.value.size)
 const showDetailExportBar = computed(() => detailExportMode.value)
 
-const hasExportableVaultItems = computed(() => {
-  if (showingBookmarkTreeBrowse.value) {
-    return (bookmarkIndex.value?.bookmarkCount ?? 0) > 0
-  }
-  return listRows.value.length > 0
-})
-
+/** 可导出条目 id（平铺态排除未导入的 chromeOnly 书签）。 */
 const exportableDetailExportIds = computed(() => {
   if (showingBookmarkTreeBrowse.value) {
     return bookmarkExportableIds.value
   }
   return listRows.value.filter(row => !row.chromeOnly).map(row => row.id)
+})
+
+/** 导出钮可用：树浏览按书签计数；平铺按可导出条目（排除 chromeOnly）。 */
+const hasExportableVaultItems = computed(() => {
+  if (showingBookmarkTreeBrowse.value) {
+    return (bookmarkIndex.value?.bookmarkCount ?? 0) > 0
+  }
+  return exportableDetailExportIds.value.length > 0
 })
 
 function rebuildListRows(): void {
@@ -459,6 +461,9 @@ const detailExportHeaderIcon = computed((): AppIconName => {
 /** 悬浮提示：说明按钮具体用途。 */
 const detailExportHeaderTitle = computed(() => {
   if (!detailExportMode.value) {
+    if (!hasExportableVaultItems.value) {
+      return t('detail_export_unavailable_hint')
+    }
     return t('detail_export_start_hint')
   }
   return detailExportBulkAction.value === 'selectAll'
@@ -468,6 +473,9 @@ const detailExportHeaderTitle = computed(() => {
 
 const detailExportHeaderAriaLabel = computed(() => {
   if (!detailExportMode.value) {
+    if (!hasExportableVaultItems.value) {
+      return t('detail_export_unavailable_hint')
+    }
     return t('detail_export_start')
   }
   return detailExportBulkAction.value === 'selectAll'

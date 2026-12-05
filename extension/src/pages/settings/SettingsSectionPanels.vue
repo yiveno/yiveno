@@ -596,6 +596,7 @@ const showAccountSyncFacts = computed(() =>
                   <span class="settings-toggle-hint">{{ t('settings_voice_recall_privacy') }}</span>
                 </div>
                 <AppSwitch
+                  :aria-label="t('settings_voice_recall_open_title')"
                   :model-value="voiceRecallOpenEnabled"
                   :busy="savingVoiceRecallOpen"
                   @update:model-value="handleVoiceRecallOpenToggle"

@@ -180,6 +180,14 @@ export function getRecallShellIdleEmptyCopy(
   const bookmarkFuel = options.bookmarkFuel ?? 'ingest_off'
   const greetingTitle = options.greeting?.trim() || undefined
 
+  // 库态未知优先：计数未回时不冒充首存引导（D-10）；cold-start 仍可对 firstSaveGuidance 做 true→false 跳变
+  if (vault === 'unknown') {
+    return {
+      title: translate('popup_vault_unknown_title'),
+      body: translate('popup_vault_unknown_body')
+    }
+  }
+
   if (options.firstSaveGuidance) {
     if (options.gettingStartedOpen) {
       return {
@@ -214,14 +222,6 @@ export function getRecallShellIdleEmptyCopy(
     return {
       title: translate('popup_first_data_title'),
       body: translate('popup_first_data_body')
-    }
-  }
-
-  // 库态未知：中性等待文案，不承诺「可以找」、不给找入口（模板勿再 fallback 到 popup_welcome_*）
-  if (vault === 'unknown') {
-    return {
-      title: translate('popup_vault_unknown_title'),
-      body: translate('popup_vault_unknown_body')
     }
   }
 

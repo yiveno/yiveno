@@ -121,6 +121,49 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).not.toMatch(FORBIDDEN)
   })
 
+  it('unknown + firstSaveGuidance：优先 unknown，不冒充首存引导', () => {
+    const copy = getRecallShellIdleEmptyCopy('unknown', testTranslateEn, {
+      firstSaveGuidance: true,
+      greeting: "Hi Alex, how's your day going?"
+    })
+    expect(copy?.title).toBe(testTranslateEn('popup_vault_unknown_title'))
+    expect(copy?.body).toBe(testTranslateEn('popup_vault_unknown_body'))
+    expect(copy?.title).not.toBe("Hi Alex, how's your day going?")
+    expect(copy?.body).not.toMatch(/Save a line|Help|start right here/i)
+    expect(copy?.bodySegments).toBeUndefined()
+  })
+
+  it('unknown + firstSaveGuidance + gettingStartedOpen：仍返回 unknown', () => {
+    const copy = getRecallShellIdleEmptyCopy('unknown', testTranslateEn, {
+      firstSaveGuidance: true,
+      gettingStartedOpen: true,
+      greeting: 'Good evening'
+    })
+    expect(copy?.title).toBe(testTranslateEn('popup_vault_unknown_title'))
+    expect(copy?.body).toBe(testTranslateEn('popup_vault_unknown_body'))
+    expect(copy?.body).not.toMatch(/Getting Started|nothing here yet/i)
+  })
+
+  it('unknown + firstSaveGuidance + importing decision：机制变体仍锁 unknown', () => {
+    const copy = getRecallShellIdleEmptyCopy('unknown', testTranslateEn, {
+      firstSaveGuidance: true,
+      bookmarkImportDecision: 'importing'
+    })
+    expect(copy?.title).toBe(testTranslateEn('popup_vault_unknown_title'))
+    expect(copy?.body).toBe(testTranslateEn('popup_vault_unknown_body'))
+    expect(copy?.body).not.toMatch(/importing/i)
+  })
+
+  it('unknown + firstDataEncouragement：组合变体仍锁 unknown，不抢鼓励文案', () => {
+    const copy = getRecallShellIdleEmptyCopy('unknown', testTranslateEn, {
+      firstSaveGuidance: true,
+      firstDataEncouragement: true
+    })
+    expect(copy?.title).toBe(testTranslateEn('popup_vault_unknown_title'))
+    expect(copy?.body).toBe(testTranslateEn('popup_vault_unknown_body'))
+    expect(copy?.title).not.toBe(testTranslateEn('popup_first_data_title'))
+  })
+
   it('首存引导（GS 关）：问候作标题 + 三段正文含帮助内联链；无 familiar / Close it', () => {
     const greeting = "Hi Alex, how's your day going?"
     const copy = getRecallShellIdleEmptyCopy('empty', testTranslateEn, {

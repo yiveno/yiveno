@@ -642,6 +642,7 @@ export const MESSAGE_KEYS = [
   'detail_export_invert_selection',
   'detail_export_invert_selection_hint',
   'detail_export_start_hint',
+  'detail_export_unavailable_hint',
   'detail_export_bar_aria',
   'detail_export_copy_success',
   'detail_export_download_success',
