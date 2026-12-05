@@ -5,6 +5,7 @@ import {
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
 import { recallByKeyword } from '@/core/recall/build-recall-result'
+import type { NoteMatchSet } from '@/core/recall/note-match'
 import {
   camelCaseAcronym,
   compactRecallText,
@@ -22,6 +23,7 @@ import {
   scoreMemoryItem,
   tokenizeRecallClue
 } from '@/core/recall/keyword-filter'
+import { RECALL_MIN_MATCH_SCORE } from '@/core/recall/keyword-filter-weights'
 
 const baseContext = {
   ownerId: '11111111-1111-4111-8111-111111111111',
@@ -317,6 +319,60 @@ describe('keyword-filter', () => {
     const cleanScore = scoreMemoryItem(clean, 'Yiveno').score
     const dismissedScore = scoreMemoryItem(dismissed, 'Yiveno').score
     expect(dismissedScore).toBeLessThan(cleanScore)
+  })
+
+  it('软降权：基础正分达门槛后 dismiss 只降权不删候选（AG-OPT-03）', () => {
+    const heavilyDismissed = createBookmarkMemoryItem({
+      ...baseContext,
+      payload: { title: 'Yiveno Product Doc', url: 'https://docs.yiveno.com/heavy' },
+      clues: { dismissCount: 99 }
+    })
+    const scored = scoreMemoryItem(heavilyDismissed, 'Yiveno')
+    expect(scored.score).toBeGreaterThanOrEqual(RECALL_MIN_MATCH_SCORE)
+
+    const matches = filterMemoryItemsByKeyword([heavilyDismissed], 'Yiveno', {
+      limit: 6,
+      minScore: RECALL_MIN_MATCH_SCORE
+    })
+    expect(matches).toHaveLength(1)
+    expect(matches[0]!.item.id).toBe(heavilyDismissed.id)
+    expect(matches[0]!.score).toBeGreaterThanOrEqual(RECALL_MIN_MATCH_SCORE)
+  })
+
+  it('语义命题 sim=0.70：已过入闸阈值不被 10 分门槛丢弃（AG-OPT-03）', () => {
+    const item = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: 'Completely unrelated body text about pottery glazes.',
+        sourceUrl: 'https://example.com/pottery',
+        pageTitle: 'Pottery notes'
+      }
+    })
+    const noteMatches: NoteMatchSet = new Map([
+      [
+        item.id,
+        {
+          noteId: 'note-sem-1',
+          sourceMemoryItemId: item.id,
+          matchedTerms: [],
+          soleCorroboration: true,
+          propositionText: 'mangrove kayak weekend',
+          topicAnchor: ['travel'],
+          propositionIndex: 0,
+          matchKind: 'semantic',
+          semanticScore: 0.7
+        }
+      ]
+    ])
+    // 字面零重叠 → base≈0；12×0.70=8.4 < RECALL_MIN_MATCH_SCORE=10
+    const matches = filterMemoryItemsByKeyword([item], 'cheap seaside stay paraphrase', {
+      noteMatches,
+      minScore: RECALL_MIN_MATCH_SCORE
+    })
+    expect(matches).toHaveLength(1)
+    expect(matches[0]!.noteProvenance?.matchKind).toBe('semantic')
+    expect(matches[0]!.score).toBeCloseTo(12 * 0.7)
+    expect(matches[0]!.score).toBeLessThan(RECALL_MIN_MATCH_SCORE)
   })
 
   it('scoreMemoryItem 命中标题时分数更高', () => {

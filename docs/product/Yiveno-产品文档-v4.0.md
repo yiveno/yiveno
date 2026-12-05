@@ -2354,14 +2354,14 @@ Chrome API / 选区
 
 > **主语：** 意译 / 跨语言线索与命题字面零重叠时，用向量相似度（rule 0b）与字面 rule 0 **同集入闸**；七条件不放松。建造 ≠ 启用。
 
-| 项                 | 口径                                                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **向量生产**       | 编译后批量 ≤8 条/请求（Worker bge-m3）；输入文本 = §10 builder 契约（`text` + `\n` + `sourceQuote`，≤1000）；文本+模型未变则复用；回填按向量日桶 pacing；失败 fail-open |
-| **入闸**           | 相似度 ≥ `DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY`（合成评估标定；当前 **0.66**；**不得**沿用 Hybrid 0.28）→ 进同一 note-match 集；字面永远优先于语义               |
-| **开关**           | `DREAMING_PREFER_READ_ENABLED` ∧ `DREAMING_SEMANTIC_NOTE_MATCH_ENABLED` 双重门控；**两者默认 OFF**                                                                      |
-| **评分**           | `scoreNoteSemanticVirtualField`：`12 × similarity`，上限 12；禁止复用字面 `scoreNoteVirtualField`                                                                       |
-| **Explain / 遥测** | `matchKind` + 相似度分桶贯穿；`noteHitCounts` 按 kind 分键；卡面命题行照旧；「找到了」认领不区分路径                                                                    |
-| **诚实出口**       | 误报 / 字面零回归 / 延迟硬线不过 → 语义子开关保持 OFF（暗线）                                                                                                           |
+| 项                 | 口径                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **向量生产**       | 编译后批量 ≤8 条/请求（Worker bge-m3）；输入文本 = §10 builder 契约（`text` + `\n` + `sourceQuote`，≤1000）；文本+模型未变则复用；回填按向量日桶 pacing；失败 fail-open                                   |
+| **入闸**           | 相似度 ≥ `DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY`（合成评估标定；当前 **0.66**；**不得**沿用 Hybrid 0.28）→ 进同一 note-match 集；字面永远优先于语义                                                 |
+| **开关**           | `DREAMING_PREFER_READ_ENABLED` ∧ `DREAMING_SEMANTIC_NOTE_MATCH_ENABLED` 双重门控；**两者默认 OFF**                                                                                                        |
+| **评分**           | `scoreNoteSemanticVirtualField`：`12 × similarity`，上限 12；禁止复用字面 `scoreNoteVirtualField`；**已过入闸（≥0.66）的语义命中不得被默认 `RECALL_MIN_MATCH_SCORE=10` 丢弃**（例：`12×0.70=8.4` 仍入池） |
+| **Explain / 遥测** | `matchKind` + 相似度分桶贯穿；`noteHitCounts` 按 kind 分键；卡面命题行照旧；「找到了」认领不区分路径                                                                                                      |
+| **诚实出口**       | 误报 / 字面零回归 / 延迟硬线不过 → 语义子开关保持 OFF（暗线）                                                                                                                                             |
 
 **向量 builder 契约（§10 · Phase 4.1 启用）：** 命题向量输入 = `text`（≤400）+ `\n` + `sourceQuote`（≤500），总量 ≤1000；**已接线**（不再是「v1 不调用」）。
 
@@ -2838,6 +2838,7 @@ RecallOutcomeEvent {
 
 | 日期       | 变更                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-05 | **Recall 候选覆盖（AG-OPT-03 Batch 1）：** 倒排命中全保留再补摘录；约束邻域按 type 书签保底配额；dismiss/stale/weakAnchor 软降权下限夹 `RECALL_MIN_MATCH_SCORE`（只降权不删）；语义命题已过 0.66 入闸不被 10 分门槛丢弃；§语义命题匹配同步                                                                                                                                      |
 | 2026-12-05 | **Dreaming 编译缺口与配额残差（AG-OPT-02/10）：** 缺口扫描按 `updatedAt` 升序取最旧 500 未编译源（命题存在=已编译）；`empty` 落 meta 已处理标记防重复编译；半残行归 `dropped` 保旧命题；`/api/ai/dreaming/complete` 仅 `ok` 有效产出才 commit 配额                                                                                                                              |
 | 2026-12-05 | **L3 派生表迁移 + 可重建旧桶清扫（AG-OPT-01 Batch 4）：** `remapOwnerBucket` 接 `memory_notes` / `memory_notes_meta` / `memory_note_embeddings`；命题主键重写 + newer-wins；meta 命中键重映射累加、游标重置；全量后清 `dreaming_duplicate_groups` / `memory_link_status`；迁空 `deleteOwnerIndex` 不留倒排 meta 空壳；byType bookmark 仅迁对应命题/向量；§登录迁移 / 退出同步   |
 | 2026-12-05 | **不可重建资产 owner 迁移（AG-OPT-01 Batch 3）：** `remapOwnerBucket` 统一编排 `memory_items` + 裁剪图/画像/页预览/行为统计；匿名 ensure / 登录 Import / 退出全量回迁 / 同账号自动恢复接入；Import bump 库修订；仅书签回迁不迁四表；§登录迁移 / 退出同步                                                                                                                        |

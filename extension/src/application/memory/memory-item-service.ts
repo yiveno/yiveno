@@ -98,19 +98,22 @@ export class MemoryItemService {
   }
 
   /**
-   * 倒排候选并入摘录：书签 posting 常漏摘录 token，而摘录才是核心资产。
-   * 摘录放前面，避免 inverted 已达 cap 时被 slice 丢掉。
+   * 倒排 / 全表基项并入摘录：保留全部基项（含倒排命中的书签），再补摘录至 `limit`。
+   * **禁止**摘录前置后 slice——海量摘录会把倒排书签挤出候选（AG-OPT-03）。
    *
-   * 上限与全表 fallback 对齐（`RECALL_FALLBACK_SCAN_LIMIT`）：禁止按新近顺序截到 500，
-   * 否则第 501+ 条旧摘录在倒排无关命中路径下永远进不了候选。
+   * 摘录拉取上限与全表 fallback 对齐（`RECALL_FALLBACK_SCAN_LIMIT`）：禁止按新近截到 500。
    */
-  private async mergeExcerptsIntoCandidates(items: MemoryItem[]): Promise<MemoryItem[]> {
+  private async mergeExcerptsIntoCandidates(
+    baseItems: MemoryItem[],
+    limit: number
+  ): Promise<MemoryItem[]> {
     const excerpts = await this.repository.listByOwner({
       type: 'text_excerpt',
       limit: RECALL_FALLBACK_SCAN_LIMIT
     })
     if (excerpts.length === 0) {
-      return items
+      // 无摘录可补：倒排命中全保留（posting cap ≪ RECALL_SCAN_LIMIT）
+      return baseItems
     }
     const truncated = excerpts.length >= RECALL_FALLBACK_SCAN_LIMIT
     if (truncated) {
@@ -119,10 +122,62 @@ export class MemoryItemService {
         limit: RECALL_FALLBACK_SCAN_LIMIT
       })
     }
-    const excerptIds = new Set(excerpts.map(item => item.id))
-    const trailing = items.filter(item => !excerptIds.has(item.id))
-    // 摘录优先，避免倒排已达 cap 时 slice 截断掉核心资产
-    return [...excerpts, ...trailing]
+    const seen = new Set(baseItems.map(item => item.id))
+    // 倒排命中全保留；仅当基项未达 limit 时再补摘录
+    const merged = [...baseItems]
+    for (const excerpt of excerpts) {
+      if (merged.length >= limit) {
+        break
+      }
+      if (seen.has(excerpt.id)) {
+        continue
+      }
+      merged.push(excerpt)
+      seen.add(excerpt.id)
+    }
+    return merged
+  }
+
+  /**
+   * 约束邻域候选：按 type 预留书签保底配额（与摘录对半，空余互相回填）。
+   * 老摘录不得占满 `RECALL_SCAN_LIMIT` 后清空当日新书签。
+   */
+  private async listConstraintNeighborhoodCandidates(limit: number): Promise<MemoryItem[]> {
+    const bookmarkQuota = Math.floor(limit / 2)
+    const bookmarks = await this.repository.listByOwner({
+      type: 'bookmark',
+      limit: bookmarkQuota > 0 ? bookmarkQuota : limit
+    })
+    const excerptLimit = Math.max(0, limit - bookmarks.length)
+    const excerpts =
+      excerptLimit > 0
+        ? await this.repository.listByOwner({
+            type: 'text_excerpt',
+            limit: excerptLimit
+          })
+        : []
+    // 书签未用满配额时，把剩余名额补给摘录（已在 excerptLimit 体现）；摘录仍不足则再补书签
+    if (bookmarks.length + excerpts.length < limit) {
+      const extraBookmarkLimit = limit - bookmarks.length - excerpts.length
+      const moreBookmarks = await this.repository.listByOwner({
+        type: 'bookmark',
+        limit: bookmarks.length + extraBookmarkLimit
+      })
+      const seen = new Set(bookmarks.map(item => item.id))
+      const extras = moreBookmarks.filter(item => !seen.has(item.id)).slice(0, extraBookmarkLimit)
+      logger.info('Memory', 'Recall 候选：约束邻域按 type 保底配额', {
+        bookmarkCount: bookmarks.length + extras.length,
+        excerptCount: excerpts.length,
+        limit
+      })
+      return [...bookmarks, ...extras, ...excerpts].slice(0, limit)
+    }
+    logger.info('Memory', 'Recall 候选：约束邻域按 type 保底配额', {
+      bookmarkCount: bookmarks.length,
+      excerptCount: excerpts.length,
+      limit
+    })
+    return [...bookmarks, ...excerpts].slice(0, limit)
   }
 
   /**
@@ -138,10 +193,8 @@ export class MemoryItemService {
     const limit = input.limit ?? RECALL_SCAN_LIMIT
 
     if (shouldRecallByConstraintNeighborhood(input.parsed)) {
-      const items = await this.mergeExcerptsIntoCandidates(
-        await this.repository.listByOwner({ limit })
-      )
-      return { items: items.slice(0, limit), source: 'scan' }
+      const items = await this.listConstraintNeighborhoodCandidates(limit)
+      return { items, source: 'scan' }
     }
 
     const filterClue = buildFilterClueFromParsed(input.parsed) || input.rawClue
@@ -153,7 +206,8 @@ export class MemoryItemService {
       if (lookup != null && lookup.ids.length > 0) {
         const items = await this.repository.getManyByIds(lookup.ids)
         if (items.length > 0) {
-          const merged = await this.mergeExcerptsIntoCandidates(items)
+          // 先裁到最终候选再探针：探针失败才降级全表扫（避免对未裁大切片误判）
+          const merged = await this.mergeExcerptsIntoCandidates(items, limit)
           const keywordProbe = filterMemoryItemsByKeyword(merged, filterClue, { limit: 1 })
           if (keywordProbe.length === 0) {
             logger.info('Memory', 'Recall 候选：倒排预过滤无关键词命中，降级全表扫', {
@@ -164,10 +218,10 @@ export class MemoryItemService {
           } else {
             logger.info('Memory', 'Recall 候选：倒排预过滤', {
               candidateCount: merged.length,
-              excerptCount: merged.length - items.length,
+              invertedCount: items.length,
               rebuilt: lookup.rebuilt
             })
-            return { items: merged.slice(0, limit), source: 'inverted' }
+            return { items: merged, source: 'inverted' }
           }
         }
         logger.info('Memory', 'Recall 候选：倒排 id 无法读回条目，降级全表扫', {
@@ -187,7 +241,8 @@ export class MemoryItemService {
     const items = await this.mergeExcerptsIntoCandidates(
       // 阶段六 D：cold memory 修复 — fallback 从 20K 提到 100K。
       // 倒排失败/无命中时全表扫，老条目不再被截断。
-      await this.repository.listByOwner({ limit: RECALL_FALLBACK_SCAN_LIMIT })
+      await this.repository.listByOwner({ limit: RECALL_FALLBACK_SCAN_LIMIT }),
+      RECALL_FALLBACK_SCAN_LIMIT
     )
     const truncated = items.length >= RECALL_FALLBACK_SCAN_LIMIT
     logger.info('Memory', 'Recall 候选：全表扫描', {

@@ -1,6 +1,8 @@
 /**
  * 内存 MemoryItemService stub：复刻 listForKeywordRecall 决策树（无 IDB）。
  * Vite alias 替换 @/application/memory/memory-item-service。
+ *
+ * AG-OPT-03：倒排基项全保留再补摘录；约束邻域按 type 保底配额；探针在最终切片后执行。
  */
 
 import {
@@ -16,14 +18,37 @@ import { filterMemoryItemsByKeyword } from '@/core/recall/keyword-filter'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import { getEvalCorpus } from './eval-corpus-store'
 
-function mergeExcerpts(items: MemoryItem[]): MemoryItem[] {
+/** 基项全保留，再补摘录至 limit（不挤掉倒排书签）。 */
+function mergeExcerptsAfterBase(baseItems: MemoryItem[], limit: number): MemoryItem[] {
   const excerpts = getEvalCorpus()
     .filter(i => i.type === 'text_excerpt' && !i.deletedAt)
     .slice(0, RECALL_FALLBACK_SCAN_LIMIT)
-  if (excerpts.length === 0) return items
-  const excerptIds = new Set(excerpts.map(i => i.id))
-  const trailing = items.filter(i => !excerptIds.has(i.id))
-  return [...excerpts, ...trailing]
+  if (excerpts.length === 0) return baseItems
+  const seen = new Set(baseItems.map(i => i.id))
+  const merged = [...baseItems]
+  for (const excerpt of excerpts) {
+    if (merged.length >= limit) break
+    if (seen.has(excerpt.id)) continue
+    merged.push(excerpt)
+    seen.add(excerpt.id)
+  }
+  return merged
+}
+
+/** 约束邻域：书签保底半配额，空余回填摘录。 */
+function listConstraintNeighborhood(limit: number): MemoryItem[] {
+  const corpus = getEvalCorpus().filter(i => !i.deletedAt)
+  const bookmarks = corpus.filter(i => i.type === 'bookmark').slice(0, Math.floor(limit / 2))
+  const excerptLimit = Math.max(0, limit - bookmarks.length)
+  const excerpts = corpus.filter(i => i.type === 'text_excerpt').slice(0, excerptLimit)
+  if (bookmarks.length + excerpts.length < limit) {
+    const seen = new Set(bookmarks.map(i => i.id))
+    const extras = corpus
+      .filter(i => i.type === 'bookmark' && !seen.has(i.id))
+      .slice(0, limit - bookmarks.length - excerpts.length)
+    return [...bookmarks, ...extras, ...excerpts].slice(0, limit)
+  }
+  return [...bookmarks, ...excerpts].slice(0, limit)
 }
 
 class EvalMemoryItemService {
@@ -40,22 +65,24 @@ class EvalMemoryItemService {
     const corpus = getEvalCorpus().filter(i => !i.deletedAt)
 
     if (shouldRecallByConstraintNeighborhood(input.parsed)) {
-      const items = mergeExcerpts(corpus)
-      return { items: items.slice(0, limit), source: 'scan' }
+      return { items: listConstraintNeighborhood(limit), source: 'scan' }
     }
 
     const filterClue = buildFilterClueFromParsed(input.parsed) || input.rawClue
     // 内存倒排近似：关键词过滤非空 → inverted；否则 scan fallback
     const keywordMatches = filterMemoryItemsByKeyword(corpus, filterClue, { limit })
     if (keywordMatches.length > 0) {
-      const items = mergeExcerpts(keywordMatches.map(m => m.item))
+      const items = mergeExcerptsAfterBase(
+        keywordMatches.map(m => m.item),
+        limit
+      )
       const probe = filterMemoryItemsByKeyword(items, filterClue, { limit: 1 })
       if (probe.length > 0) {
-        return { items: items.slice(0, limit), source: 'inverted' }
+        return { items, source: 'inverted' }
       }
     }
 
-    const items = mergeExcerpts(corpus)
+    const items = mergeExcerptsAfterBase(corpus, RECALL_FALLBACK_SCAN_LIMIT)
     return { items: items.slice(0, RECALL_FALLBACK_SCAN_LIMIT), source: 'scan' }
   }
 

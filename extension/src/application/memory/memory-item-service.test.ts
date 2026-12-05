@@ -29,7 +29,10 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
 import { MemoryItemService } from '@/application/memory/memory-item-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
-import { RECALL_FALLBACK_SCAN_LIMIT } from '@/application/recall/backends/recall-scan-limit'
+import {
+  RECALL_FALLBACK_SCAN_LIMIT,
+  RECALL_SCAN_LIMIT
+} from '@/application/recall/backends/recall-scan-limit'
 import {
   createBookmarkMemoryItem,
   createTextExcerptMemoryItem
@@ -109,7 +112,11 @@ describe('MemoryItemService listForKeywordRecall', () => {
       sourceLocalProfileId: 'p',
       payload: { title: 'Interview on X', url: 'https://x.com/a' }
     })
-    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([bookmark])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'bookmark') return [bookmark]
+      if (options?.type === 'text_excerpt') return []
+      return [bookmark]
+    })
     const service = new MemoryItemService(memoryItemRepository)
 
     for (const clue of ['just saved bookmark', 'just saved']) {
@@ -206,7 +213,8 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     expect(result.source).toBe('inverted')
-    expect(result.items.map(item => item.id)).toEqual([excerpt.id, bookmark.id])
+    // 倒排基项在前，再补摘录（AG-OPT-03：不再摘录前置）
+    expect(result.items.map(item => item.id)).toEqual([bookmark.id, excerpt.id])
   })
 
   it('短词 js：倒排查 js posting（形态缩写已在建索引写入）', async () => {
@@ -355,6 +363,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     expect(result.source).toBe('scan')
+    // fallback listByOwner 顺序保留；本例 mock 无额外摘录可补
     expect(result.items.map(item => item.id)).toEqual([excerpt.id, wrongBookmark.id])
   })
 
@@ -395,12 +404,13 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     expect(result.source).toBe('scan')
-    expect(result.items[0]?.id).toBe(excerpt.id)
+    // 基项保留后再补摘录：摘录须在池内，不得被书签挤掉
+    expect(result.items.map(item => item.id)).toContain(excerpt.id)
     expect(result.items.map(item => item.id)).toEqual([
-      excerpt.id,
       bookmarks[0]?.id,
       bookmarks[1]?.id,
-      bookmarks[2]?.id
+      bookmarks[2]?.id,
+      excerpt.id
     ])
   })
 
@@ -598,5 +608,99 @@ describe('MemoryItemService listForKeywordRecall', () => {
     // 期望仍走 inverted（merge 后探针命中摘录），且目标在候选内
     expect(result.source).toBe('inverted')
     expect(result.items.map(item => item.id)).toContain(targetExcerpt.id)
+  })
+
+  /**
+   * AG-OPT-03：海量摘录不得挤掉倒排命中的书签。
+   * 20000 摘录 + 1 倒排书签 → 书签须存活于最终候选。
+   */
+  it('倒排路径：20000 摘录不得挤掉倒排命中书签', async () => {
+    const bookmark = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'Today saved unique bookmark phrase xylophone',
+        url: 'https://example.com/today-bookmark'
+      }
+    })
+    const excerpts = Array.from({ length: RECALL_SCAN_LIMIT }, (_, index) =>
+      createTextExcerptMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: {
+          selectedText: `Filler excerpt body ${index} about unrelated gardening.`,
+          sourceUrl: `https://example.com/ex-${index}`,
+          pageTitle: `Filler ${index}`
+        }
+      })
+    )
+    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+      ids: [bookmark.id],
+      rebuilt: false
+    })
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([bookmark])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'text_excerpt') {
+        const limit = options.limit ?? excerpts.length
+        return excerpts.slice(0, limit)
+      }
+      return [bookmark, ...excerpts]
+    })
+    const service = new MemoryItemService(memoryItemRepository)
+    const clue = 'xylophone bookmark phrase'
+    const result = await service.listForKeywordRecall({
+      rawClue: clue,
+      parsed: parseRecallClue(clue)
+    })
+
+    expect(result.source).toBe('inverted')
+    expect(result.items.map(item => item.id)).toContain(bookmark.id)
+    expect(result.items.length).toBeLessThanOrEqual(RECALL_SCAN_LIMIT)
+  })
+
+  /**
+   * AG-OPT-03：约束邻域按 type 保底配额；老摘录不得清空当日新书签。
+   */
+  it('约束邻域：20000 摘录不得清空当日新书签', async () => {
+    const todayBookmark = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'Just saved today bookmark',
+        url: 'https://example.com/just-saved-today'
+      }
+    })
+    const excerpts = Array.from({ length: RECALL_SCAN_LIMIT }, (_, index) =>
+      createTextExcerptMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: {
+          selectedText: `Old excerpt ${index}`,
+          sourceUrl: `https://example.com/old-ex-${index}`,
+          pageTitle: `Old ${index}`
+        }
+      })
+    )
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'bookmark') {
+        const limit = options.limit ?? 1
+        return [todayBookmark].slice(0, limit)
+      }
+      if (options?.type === 'text_excerpt') {
+        const limit = options.limit ?? excerpts.length
+        return excerpts.slice(0, limit)
+      }
+      return [...excerpts, todayBookmark]
+    })
+    const service = new MemoryItemService(memoryItemRepository)
+    const clue = 'just saved bookmark'
+    const result = await service.listForKeywordRecall({
+      rawClue: clue,
+      parsed: parseRecallClue(clue)
+    })
+
+    expect(result.source).toBe('scan')
+    expect(result.items.map(item => item.id)).toContain(todayBookmark.id)
+    expect(result.items.length).toBeLessThanOrEqual(RECALL_SCAN_LIMIT)
   })
 })

@@ -1,5 +1,6 @@
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { isShellBookmarkTitle, weakAnchorScorePenalty } from '@/core/memory/corpus-quality-gate'
+import { DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY } from '@/core/dreaming/dreaming-constants'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
 import { logger } from '@/infrastructure/logging/logger'
@@ -908,7 +909,12 @@ export function applyStalePenaltiesToMatches(
     if (penalty <= 0) {
       return match
     }
-    const next = match.score - penalty
+    const basePositive = match.score
+    const next = basePositive - penalty
+    // 与打分层同规：已达入池门槛的候选只降权，下限夹在 RECALL_MIN_MATCH_SCORE
+    if (basePositive >= RECALL_MIN_MATCH_SCORE) {
+      return { ...match, score: Math.max(next, RECALL_MIN_MATCH_SCORE) }
+    }
     return { ...match, score: next < 0 ? 0 : next }
   })
 }
@@ -1123,12 +1129,16 @@ function scoreMemoryItemWithTokens(
       .map(field => field.original)
     score += computeCaseFitBoost(originalClue, primaryOriginals)
     score += computeBehaviorBoost(item, options)
+    // 软降权（dismiss / stale / weakAnchor）：基础正分已达入池门槛时只降权不删候选
+    const basePositive = score
     score -= computeDismissPenalty(item)
     // 死链降权（D-5：Omnibox 门禁在 computeStalePenalty 内）
     score -= computeStalePenalty(options.linkStatusByItemId?.get(item.id), behaviorProfile)
     // 弱锚点（空壳书签等）降权：避免「只有 URL 回显标题」假装高置信可找回
     score -= weakAnchorScorePenalty(item)
-    if (score < 0) {
+    if (basePositive >= RECALL_MIN_MATCH_SCORE) {
+      score = Math.max(score, RECALL_MIN_MATCH_SCORE)
+    } else if (score < 0) {
       score = 0
     }
   }
@@ -1303,7 +1313,20 @@ export function filterMemoryItemsByKeyword(
         noteProvenance: provenance
       }
     })
-    .filter(match => match.score >= minScore)
+    .filter(match => {
+      if (match.score >= minScore) {
+        return true
+      }
+      // 已过语义入闸（≥0.66）的命题不得被默认 10 分门槛丢弃（12×0.70=8.4 < 10）
+      const provenance = match.noteProvenance
+      if (
+        provenance?.matchKind === 'semantic' &&
+        (provenance.semanticScore ?? 0) >= DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY
+      ) {
+        return true
+      }
+      return false
+    })
     .sort((left, right) => {
       if (right.score !== left.score) {
         return right.score - left.score

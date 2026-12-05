@@ -166,4 +166,32 @@ describe('note-match semantic · Phase 4.1', () => {
     expect(warnSpy).not.toHaveBeenCalled()
     warnSpy.mockRestore()
   })
+
+  it('接线级：sim=0.70 在默认 minScore=10 下仍入池（AG-OPT-03）', () => {
+    const corpus = buildDreamingEvalCorpus()
+    const item = corpus.find(row => row.id === DREAMING_EVAL_IDS.dreamingRottnestExcerpt)!
+    const similarity = 0.7
+    const noteMatches: NoteMatchSet = new Map([
+      [
+        item.id,
+        {
+          noteId: note.id,
+          sourceMemoryItemId: item.id,
+          matchedTerms: [],
+          soleCorroboration: true,
+          propositionText: note.text,
+          topicAnchor: [...note.topicAnchor],
+          propositionIndex: 0,
+          matchKind: 'semantic',
+          semanticScore: similarity
+        }
+      ]
+    ])
+    const matches = filterMemoryItemsByKeyword([item], 'mangrove kayak unrelated', {
+      noteMatches
+    })
+    expect(matches).toHaveLength(1)
+    expect(matches[0]!.score).toBeCloseTo(12 * similarity)
+    expect(matches[0]!.score).toBeLessThan(10)
+  })
 })
