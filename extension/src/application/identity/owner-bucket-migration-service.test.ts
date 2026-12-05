@@ -1,5 +1,5 @@
 /**
- * AG-OPT-01 Batch 3：不可重建用户资产表 ownerId 迁移。
+ * AG-OPT-01 Batch 3–4：不可重建资产 + L3 派生 / 可重建旧桶清扫。
  */
 
 import 'fake-indexeddb/auto'
@@ -30,16 +30,29 @@ import {
 } from '@/core/portrait/portrait-facts'
 import {
   BEHAVIOR_STATS_STORE,
+  DREAMING_DUPLICATE_GROUP_STORE,
+  MEMORY_LINK_STATUS_STORE,
+  MEMORY_NOTE_EMBEDDING_STORE,
+  MEMORY_NOTES_META_STORE,
+  MEMORY_NOTES_STORE,
   MEMORY_PAGE_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_STORE,
   PORTRAIT_FACTS_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
+import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
+import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import {
   initializeMemoryDatabase,
   resetMemoryDatabaseInitializationForTests
 } from '@/infrastructure/indexeddb/memory-db'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
+import { buildMemoryLinkStatusId } from '@/infrastructure/indexeddb/memory-link-status-types'
+import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
+import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import {
@@ -76,7 +89,7 @@ async function countByOwner(storeName: string, ownerId: string): Promise<number>
   })
 }
 
-describe('remapOwnerBucket / 不可重建资产', () => {
+describe('remapOwnerBucket / 不可重建资产 + L3', () => {
   beforeEach(async () => {
     resetMemoryDatabaseInitializationForTests()
     getCurrentOwnerIdMock.mockResolvedValue(toOwnerId)
@@ -296,7 +309,18 @@ describe('remapOwnerBucket / 不可重建资产', () => {
     expect(await countByOwner(BEHAVIOR_STATS_STORE, fromOwnerId)).toBe(0)
   })
 
-  it('仅 bookmark 类型不迁资产表', async () => {
+  it('仅 bookmark 类型不迁资产表，且不误迁摘录命题', async () => {
+    const excerpt = createTextExcerptMemoryItem({
+      ownerId: fromOwnerId,
+      sourceLocalProfileId: fromOwnerId,
+      payload: {
+        selectedText: 'Excerpt stays with leftover bucket.',
+        pageTitle: 'Excerpt',
+        sourceUrl: 'https://excerpt.example/stay'
+      },
+      captureEntry: 'popup',
+      now: () => nowIso
+    })
     const bookmark = createBookmarkMemoryItem({
       ownerId: fromOwnerId,
       sourceLocalProfileId: fromOwnerId,
@@ -304,7 +328,10 @@ describe('remapOwnerBucket / 不可重建资产', () => {
       captureEntry: 'popup',
       now: () => nowIso
     })
-    await memoryItemRepository.putMany([{ ...bookmark, id: BOOKMARK_ID }])
+    await memoryItemRepository.putMany([
+      { ...excerpt, id: EXCERPT_ID },
+      { ...bookmark, id: BOOKMARK_ID }
+    ])
 
     await regionPreviewRepository.put({
       id: EXCERPT_ID,
@@ -327,14 +354,204 @@ describe('remapOwnerBucket / 不可重建资产', () => {
       lastVisitTime: Date.parse(nowIso)
     })
 
+    await memoryNotesRepository.putProposition({
+      ownerId: fromOwnerId,
+      sourceMemoryItemId: EXCERPT_ID,
+      sourceType: 'text_excerpt',
+      text: 'Excerpt proposition must stay on from owner.',
+      sourceQuote: 'Excerpt stays',
+      dreamRunId: 'dream_excerpt',
+      sourceUpdatedAt: nowIso,
+      propositionIndex: 0
+    })
+    await memoryNotesRepository.putProposition({
+      ownerId: fromOwnerId,
+      sourceMemoryItemId: BOOKMARK_ID,
+      sourceType: 'bookmark',
+      text: 'Bookmark proposition moves with bookmark item.',
+      sourceQuote: 'Only bookmark',
+      dreamRunId: 'dream_bookmark',
+      sourceUpdatedAt: nowIso,
+      propositionIndex: 0
+    })
+    const bookmarkNoteId = buildMemoryNoteId(fromOwnerId, BOOKMARK_ID, 0)
+    await memoryNoteEmbeddingRepository.putRecord({
+      id: bookmarkNoteId,
+      ownerId: fromOwnerId,
+      sourceMemoryItemId: BOOKMARK_ID,
+      inputText: 'Bookmark proposition moves with bookmark item.',
+      embedding: [0.4, 0.5],
+      embeddingModel: 'test-embed',
+      embeddingDim: 2,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    })
+    await memoryNotesMetaRepository.putMeta({
+      ownerId: fromOwnerId,
+      schemaVersion: 1,
+      builtAt: nowIso,
+      itemCount: 2,
+      dirty: false,
+      lastDreamRunId: 'dream_keep',
+      lastCursor: EXCERPT_ID,
+      lastRunAt: nowIso,
+      noteHitCounts: { [buildMemoryNoteId(fromOwnerId, EXCERPT_ID, 0)]: 9 },
+      compilePromptTokensTotal: 3,
+      compileCompletionTokensTotal: 4,
+      compileTotalTokensTotal: 7,
+      compileUsageCallCount: 1
+    })
+
     const result = await remapOwnerBucket(fromOwnerId, toOwnerId, {
       memoryItemType: 'bookmark'
     })
     expect(result.remappedItems).toBe(1)
     expect(result.remappedRegionPreviews).toBe(0)
     expect(result.remappedBehaviorStats).toBe(0)
+    expect(result.remappedMemoryNotes).toBe(1)
+    expect(result.remappedMemoryNotesMeta).toBe(0)
+    expect(result.remappedMemoryNoteEmbeddings).toBe(1)
     expect(await countByOwner(MEMORY_REGION_PREVIEW_STORE, fromOwnerId)).toBe(1)
     expect(await countByOwner(BEHAVIOR_STATS_STORE, fromOwnerId)).toBe(1)
+
+    expect(await memoryNotesRepository.countByOwner(fromOwnerId)).toBe(1)
+    expect(await memoryNotesRepository.countByOwner(toOwnerId)).toBe(1)
+    expect(
+      await memoryNotesRepository.listBySource({
+        ownerId: fromOwnerId,
+        sourceMemoryItemId: EXCERPT_ID
+      })
+    ).toHaveLength(1)
+    expect(
+      await memoryNotesRepository.listBySource({
+        ownerId: toOwnerId,
+        sourceMemoryItemId: BOOKMARK_ID
+      })
+    ).toHaveLength(1)
+    expect(await memoryNotesMetaRepository.getMeta(fromOwnerId)).not.toBeNull()
+    expect(await memoryNotesMetaRepository.getMeta(toOwnerId)).toBeNull()
+  })
+
+  it('全量迁移后 notes/meta/embeddings 在新 owner 可检索，旧桶含可重建表为 0', async () => {
+    const excerpt = createTextExcerptMemoryItem({
+      ownerId: fromOwnerId,
+      sourceLocalProfileId: fromOwnerId,
+      payload: {
+        selectedText: 'L3 migration excerpt body with enough chars.',
+        pageTitle: 'L3 page',
+        sourceUrl: 'https://l3.example/page'
+      },
+      captureEntry: 'popup',
+      now: () => nowIso
+    })
+    await memoryItemRepository.putMany([{ ...excerpt, id: EXCERPT_ID }])
+
+    const oldNoteId = buildMemoryNoteId(fromOwnerId, EXCERPT_ID, 0)
+    const newNoteId = buildMemoryNoteId(toOwnerId, EXCERPT_ID, 0)
+    await memoryNotesRepository.putProposition({
+      ownerId: fromOwnerId,
+      sourceMemoryItemId: EXCERPT_ID,
+      sourceType: 'text_excerpt',
+      text: 'Atomic proposition for owner remap.',
+      sourceQuote: 'L3 migration excerpt',
+      dreamRunId: 'dream_l3',
+      sourceUpdatedAt: nowIso,
+      propositionIndex: 0
+    })
+    await memoryNotesMetaRepository.putMeta({
+      ownerId: fromOwnerId,
+      schemaVersion: 1,
+      builtAt: olderIso,
+      itemCount: 1,
+      dirty: false,
+      lastDreamRunId: 'dream_l3',
+      lastCursor: EXCERPT_ID,
+      lastRunAt: olderIso,
+      noteHitCounts: {
+        [`${oldNoteId}#literal`]: 2,
+        [`${oldNoteId}#semantic`]: 1
+      },
+      compilePromptTokensTotal: 10,
+      compileCompletionTokensTotal: 5,
+      compileTotalTokensTotal: 15,
+      compileUsageCallCount: 2
+    })
+    await memoryNotesMetaRepository.putMeta({
+      ownerId: toOwnerId,
+      schemaVersion: 1,
+      builtAt: olderIso,
+      itemCount: 0,
+      dirty: false,
+      lastDreamRunId: 'dream_target',
+      lastCursor: 'keep',
+      lastRunAt: olderIso,
+      noteHitCounts: { [`${newNoteId}#literal`]: 4 },
+      compilePromptTokensTotal: 1,
+      compileCompletionTokensTotal: 1,
+      compileTotalTokensTotal: 2,
+      compileUsageCallCount: 1
+    })
+    await memoryNoteEmbeddingRepository.putRecord({
+      id: oldNoteId,
+      ownerId: fromOwnerId,
+      sourceMemoryItemId: EXCERPT_ID,
+      inputText: 'Atomic proposition for owner remap.',
+      embedding: [0.1, 0.2, 0.3],
+      embeddingModel: 'test-embed',
+      embeddingDim: 3,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    })
+
+    await dreamingDuplicateGroupRepository.upsertLink({
+      id: `${fromOwnerId}\0fold-l3`,
+      ownerId: fromOwnerId,
+      foldKey: 'fold-l3',
+      enrichmentReuseKey: null,
+      embedReuseKey: null,
+      sourceMemoryItemId: EXCERPT_ID
+    })
+    await memoryLinkStatusRepository.putRecord({
+      id: buildMemoryLinkStatusId(fromOwnerId, EXCERPT_ID),
+      ownerId: fromOwnerId,
+      sourceMemoryItemId: EXCERPT_ID,
+      linkStatus: 'ok',
+      lastCheckedAt: nowIso,
+      consecutiveFailures: 0
+    })
+    await keywordIndexRepository.markDirty(fromOwnerId)
+    expect(await keywordIndexRepository.getMeta(fromOwnerId)).not.toBeNull()
+
+    const result = await remapOwnerBucket(fromOwnerId, toOwnerId)
+    expect(result.remappedItems).toBe(1)
+    expect(result.remappedMemoryNotes).toBe(1)
+    expect(result.remappedMemoryNotesMeta).toBe(1)
+    expect(result.remappedMemoryNoteEmbeddings).toBe(1)
+    expect(result.clearedDreamingDuplicateGroups).toBe(1)
+    expect(result.clearedMemoryLinkStatus).toBe(1)
+
+    expect(await memoryNotesRepository.countByOwner(fromOwnerId)).toBe(0)
+    expect(await memoryNotesRepository.countByOwner(toOwnerId)).toBe(1)
+    expect(await memoryNotesRepository.getById(newNoteId)).not.toBeNull()
+    expect(await countByOwner(MEMORY_NOTES_STORE, fromOwnerId)).toBe(0)
+    expect(await countByOwner(MEMORY_NOTE_EMBEDDING_STORE, fromOwnerId)).toBe(0)
+    expect(await countByOwner(MEMORY_NOTES_META_STORE, fromOwnerId)).toBe(0)
+    expect(await countByOwner(DREAMING_DUPLICATE_GROUP_STORE, fromOwnerId)).toBe(0)
+    expect(await countByOwner(MEMORY_LINK_STATUS_STORE, fromOwnerId)).toBe(0)
+    expect(await keywordIndexRepository.getMeta(fromOwnerId)).toBeNull()
+
+    const meta = await memoryNotesMetaRepository.getMeta(toOwnerId)
+    expect(meta).not.toBeNull()
+    expect(meta?.dirty).toBe(true)
+    expect(meta?.lastDreamRunId).toBeNull()
+    expect(meta?.lastCursor).toBe('')
+    expect(meta?.noteHitCounts[`${newNoteId}#literal`]).toBe(6)
+    expect(meta?.noteHitCounts[`${newNoteId}#semantic`]).toBe(1)
+    expect(meta?.compilePromptTokensTotal).toBe(11)
+    expect(meta?.compileCompletionTokensTotal).toBe(6)
+    expect(meta?.compileTotalTokensTotal).toBe(17)
+    expect(meta?.compileUsageCallCount).toBe(3)
+    expect(await memoryNoteEmbeddingRepository.getById(newNoteId)).not.toBeNull()
   })
 
   it('mergePortraitFactsForOwnerRemap 纯函数：invalid 优先', () => {

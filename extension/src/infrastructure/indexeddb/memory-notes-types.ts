@@ -16,6 +16,53 @@ export function buildMemoryNoteId(
   return `${ownerId}\0${sourceMemoryItemId}\0${propositionIndex}`
 }
 
+/** 从命题 id 第三段解析序号；解析失败返回 null。 */
+export function parsePropositionIndexFromNoteId(noteId: string): number | null {
+  const parts = noteId.split('\0')
+  if (parts.length < 3) {
+    return null
+  }
+  const raw = parts[parts.length - 1]
+  if (raw == null || raw === '') {
+    return null
+  }
+  const index = Number(raw)
+  if (!Number.isInteger(index) || index < 0) {
+    return null
+  }
+  return index
+}
+
+/**
+ * 拆命中键为裸 noteId + 后缀（`#literal` / `#semantic` / ``）。
+ * 旧格式裸 noteId 无后缀，suffix 为 `''`。
+ */
+export function splitNoteHitKey(key: string): { noteId: string; suffix: string } {
+  const hashIndex = key.indexOf('#')
+  if (hashIndex === -1) {
+    return { noteId: key, suffix: '' }
+  }
+  return { noteId: key.slice(0, hashIndex), suffix: key.slice(hashIndex) }
+}
+
+/**
+ * 将命中键中的 noteId 改挂到 toOwnerId（保留 `#literal` / `#semantic` 后缀）。
+ * 无法解析序号时原样返回。
+ */
+export function remapNoteHitCountKey(key: string, toOwnerId: string): string {
+  const { noteId: baseNoteId, suffix } = splitNoteHitKey(key)
+  const parts = baseNoteId.split('\0')
+  if (parts.length < 3) {
+    return key
+  }
+  const sourceMemoryItemId = parts[parts.length - 2]
+  const index = parsePropositionIndexFromNoteId(baseNoteId)
+  if (sourceMemoryItemId == null || sourceMemoryItemId === '' || index == null) {
+    return key
+  }
+  return buildMemoryNoteId(toOwnerId, sourceMemoryItemId, index) + suffix
+}
+
 export const MemoryNoteRecordSchema = z.object({
   id: z.string().min(1),
   ownerId: z.string().uuid(),

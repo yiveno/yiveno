@@ -1,11 +1,16 @@
 /**
- * owner 桶迁移编排：memory_items + 不可重建用户资产表统一 remap。
+ * owner 桶迁移编排：memory_items + 不可重建资产 + L3 命题层 + 可重建表旧桶清扫。
  * 调用方禁止再直接调 memoryItemRepository.remapOwnerId*。
  */
 
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
+import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
+import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
+import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
@@ -13,9 +18,9 @@ import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 export type RemapOwnerBucketOptions = {
   /**
-   * 缺省 = 全量（条目 + 四表资产）。
-   * 仅 `bookmark`：只迁书签条目；不迁 behavior_stats / 裁剪图 / 页预览 / 画像
-   * （opt-in 删摘录路径：剩余资产由后续 purge 清掉，避免误把摘录裁剪迁走）。
+   * 缺省 = 全量（条目 + 四表资产 + L3 + 可重建清扫）。
+   * 仅 `bookmark`：只迁书签条目及其命题/向量；不迁 behavior_stats / 裁剪图 / 页预览 / 画像 /
+   * meta / duplicate-groups / link_status（opt-in 删摘录路径：剩余由后续 purge 清掉）。
    */
   memoryItemType?: SupportedMemoryItemType
 }
@@ -31,6 +36,16 @@ export type RemapOwnerBucketResult = {
   remappedPagePreviews: number
   /** 行为统计改写行数（全量时） */
   remappedBehaviorStats: number
+  /** 命题改写行数 */
+  remappedMemoryNotes: number
+  /** dreaming meta 是否已合并写入目标（0/1；仅全量） */
+  remappedMemoryNotesMeta: number
+  /** 命题向量改写行数 */
+  remappedMemoryNoteEmbeddings: number
+  /** 旧桶 duplicate-groups 清除行数（仅全量） */
+  clearedDreamingDuplicateGroups: number
+  /** 旧桶 link_status 清除行数（仅全量） */
+  clearedMemoryLinkStatus: number
 }
 
 function emptyResult(): RemapOwnerBucketResult {
@@ -39,14 +54,19 @@ function emptyResult(): RemapOwnerBucketResult {
     remappedRegionPreviews: 0,
     remappedPortraitFacts: 0,
     remappedPagePreviews: 0,
-    remappedBehaviorStats: 0
+    remappedBehaviorStats: 0,
+    remappedMemoryNotes: 0,
+    remappedMemoryNotesMeta: 0,
+    remappedMemoryNoteEmbeddings: 0,
+    clearedDreamingDuplicateGroups: 0,
+    clearedMemoryLinkStatus: 0
   }
 }
 
 /**
- * 将 fromOwnerId 桶 remap 到 toOwnerId（含不可重建资产）。
- * 全量：条目 + region / portrait / page / behavior；
- * 仅 bookmark：只迁书签条目。
+ * 将 fromOwnerId 桶 remap 到 toOwnerId（含不可重建资产与 L3）。
+ * 全量：条目 + region / portrait / page / behavior + notes / meta / embeddings + 清可重建旧桶；
+ * 仅 bookmark：书签条目 + 对应命题/向量（itemIds 过滤）。
  */
 export async function remapOwnerBucket(
   fromOwnerId: string,
@@ -67,22 +87,47 @@ export async function remapOwnerBucket(
   })
 
   try {
+    // byType：先收集将迁条目 id，供命题/向量过滤（防误迁摘录命题）
+    let itemIdsFilter: ReadonlySet<string> | undefined
+    if (memoryItemType != null) {
+      const fromItems = await memoryItemRepository.listAllByOwnerId(fromOwnerId, {
+        includeDeleted: true
+      })
+      itemIdsFilter = new Set(
+        fromItems.filter(item => item.type === memoryItemType).map(item => item.id)
+      )
+    }
+
     const remappedItems = memoryItemType
       ? await memoryItemRepository.remapOwnerIdByType(fromOwnerId, toOwnerId, memoryItemType)
       : await memoryItemRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
     if (!fullAssetRemap) {
+      const noteRemapOptions = itemIdsFilter != null ? { itemIds: itemIdsFilter } : {}
+      const remappedMemoryNotes = await memoryNotesRepository.remapOwnerId(
+        fromOwnerId,
+        toOwnerId,
+        noteRemapOptions
+      )
+      const remappedMemoryNoteEmbeddings = await memoryNoteEmbeddingRepository.remapOwnerId(
+        fromOwnerId,
+        toOwnerId,
+        noteRemapOptions
+      )
       const result: RemapOwnerBucketResult = {
         ...emptyResult(),
-        remappedItems
+        remappedItems,
+        remappedMemoryNotes,
+        remappedMemoryNoteEmbeddings
       }
       flowOk('Identity', 'remapOwnerBucket', startedAt, {
         ...result,
-        mode: 'items_only'
+        mode: 'items_and_notes_filtered'
       })
       return result
     }
 
+    // 与 Batch 3 四表同序，再接 L3 / 可重建清扫
     const remappedRegionPreviews = await regionPreviewRepository.remapOwnerId(
       fromOwnerId,
       toOwnerId
@@ -91,12 +136,32 @@ export async function remapOwnerBucket(
     const remappedPagePreviews = await pagePreviewRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedBehaviorStats = await behaviorStatsRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
+    const remappedMemoryNotes = await memoryNotesRepository.remapOwnerId(fromOwnerId, toOwnerId)
+    const remappedMemoryNotesMeta = await memoryNotesMetaRepository.remapOwnerId(
+      fromOwnerId,
+      toOwnerId
+    )
+    const remappedMemoryNoteEmbeddings = await memoryNoteEmbeddingRepository.remapOwnerId(
+      fromOwnerId,
+      toOwnerId
+    )
+
+    // 可重建表：全量结束后清旧桶防孤儿滞留
+    const clearedDreamingDuplicateGroups =
+      await dreamingDuplicateGroupRepository.clearOwnerGroups(fromOwnerId)
+    const clearedMemoryLinkStatus = await memoryLinkStatusRepository.clearOwner(fromOwnerId)
+
     const result: RemapOwnerBucketResult = {
       remappedItems,
       remappedRegionPreviews,
       remappedPortraitFacts,
       remappedPagePreviews,
-      remappedBehaviorStats
+      remappedBehaviorStats,
+      remappedMemoryNotes,
+      remappedMemoryNotesMeta,
+      remappedMemoryNoteEmbeddings,
+      clearedDreamingDuplicateGroups,
+      clearedMemoryLinkStatus
     }
     flowOk('Identity', 'remapOwnerBucket', startedAt, {
       ...result,

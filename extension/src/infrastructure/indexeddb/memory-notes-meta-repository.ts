@@ -10,8 +10,10 @@ import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import {
   createEmptyMemoryNotesMeta,
   MemoryNotesMetaSchema,
+  remapNoteHitCountKey,
   type MemoryNotesMeta
 } from '@/infrastructure/indexeddb/memory-notes-types'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -197,6 +199,62 @@ export class MemoryNotesMetaRepository {
       }
     )
     logger.info('Dreaming', '已清除 owner dreaming meta', { ownerId })
+  }
+
+  /**
+   * 全量 owner 迁移：noteHitCounts 按新 noteId 重映射累加；编译 token / callCount 相加；
+   * 游标重置 + dirty:true；写新 owner 行后删旧行。
+   * @returns 1=写过目标 meta；0=源无 meta 且目标无变更
+   */
+  async remapOwnerId(fromOwnerId: string, toOwnerId: string): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    const fromMeta = await this.getMeta(fromOwnerId)
+    if (fromMeta == null) {
+      return 0
+    }
+
+    const toMeta = await this.getMeta(toOwnerId)
+    const remappedHits: Record<string, number> = { ...(toMeta?.noteHitCounts ?? {}) }
+    for (const [key, count] of Object.entries(fromMeta.noteHitCounts)) {
+      const nextKey = remapNoteHitCountKey(key, toOwnerId)
+      remappedHits[nextKey] = (remappedHits[nextKey] ?? 0) + count
+    }
+
+    const noteCount = await memoryNotesRepository.countByOwner(toOwnerId)
+    const merged: MemoryNotesMeta = {
+      ...createEmptyMemoryNotesMeta(toOwnerId),
+      schemaVersion: Math.max(
+        DREAMING_SCHEMA_VERSION,
+        fromMeta.schemaVersion,
+        toMeta?.schemaVersion ?? 0
+      ),
+      itemCount: noteCount,
+      dirty: true,
+      lastDreamRunId: null,
+      lastCursor: '',
+      lastRunAt: null,
+      builtAt: null,
+      noteHitCounts: remappedHits,
+      compilePromptTokensTotal:
+        (toMeta?.compilePromptTokensTotal ?? 0) + fromMeta.compilePromptTokensTotal,
+      compileCompletionTokensTotal:
+        (toMeta?.compileCompletionTokensTotal ?? 0) + fromMeta.compileCompletionTokensTotal,
+      compileTotalTokensTotal:
+        (toMeta?.compileTotalTokensTotal ?? 0) + fromMeta.compileTotalTokensTotal,
+      compileUsageCallCount: (toMeta?.compileUsageCallCount ?? 0) + fromMeta.compileUsageCallCount
+    }
+
+    await this.putMeta(merged)
+    await this.clearOwnerMeta(fromOwnerId)
+    logger.info('Dreaming', '已 remap dreaming meta owner', {
+      fromOwnerId,
+      toOwnerId,
+      noteCount,
+      hitKeys: Object.keys(remappedHits).length
+    })
+    return 1
   }
 }
 

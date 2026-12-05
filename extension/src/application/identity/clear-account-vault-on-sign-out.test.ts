@@ -60,7 +60,12 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedRegionPreviews: 0,
       remappedPortraitFacts: 0,
       remappedPagePreviews: 0,
-      remappedBehaviorStats: 0
+      remappedBehaviorStats: 0,
+      remappedMemoryNotes: 0,
+      remappedMemoryNotesMeta: 0,
+      remappedMemoryNoteEmbeddings: 0,
+      clearedDreamingDuplicateGroups: 0,
+      clearedMemoryLinkStatus: 0
     })
   })
 
@@ -89,7 +94,12 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedRegionPreviews: 1,
       remappedPortraitFacts: 1,
       remappedPagePreviews: 1,
-      remappedBehaviorStats: 1
+      remappedBehaviorStats: 1,
+      remappedMemoryNotes: 0,
+      remappedMemoryNotesMeta: 0,
+      remappedMemoryNoteEmbeddings: 0,
+      clearedDreamingDuplicateGroups: 0,
+      clearedMemoryLinkStatus: 0
     })
 
     await expect(clearAccountVaultOnSignOut(accountId)).resolves.toEqual({
@@ -107,7 +117,12 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedRegionPreviews: 0,
       remappedPortraitFacts: 0,
       remappedPagePreviews: 0,
-      remappedBehaviorStats: 0
+      remappedBehaviorStats: 0,
+      remappedMemoryNotes: 0,
+      remappedMemoryNotesMeta: 0,
+      remappedMemoryNoteEmbeddings: 0,
+      clearedDreamingDuplicateGroups: 0,
+      clearedMemoryLinkStatus: 0
     })
     listAllByOwnerIdMock.mockResolvedValue([
       { id: 'e1', type: 'text_excerpt' },
@@ -136,7 +151,12 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedRegionPreviews: 0,
       remappedPortraitFacts: 0,
       remappedPagePreviews: 0,
-      remappedBehaviorStats: 0
+      remappedBehaviorStats: 0,
+      remappedMemoryNotes: 0,
+      remappedMemoryNotesMeta: 0,
+      remappedMemoryNoteEmbeddings: 0,
+      clearedDreamingDuplicateGroups: 0,
+      clearedMemoryLinkStatus: 0
     })
     listAllByOwnerIdMock.mockResolvedValue([])
     await expect(

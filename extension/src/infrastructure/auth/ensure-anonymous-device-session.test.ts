@@ -195,7 +195,12 @@ describe('ensureAnonymousDeviceSession', () => {
       remappedRegionPreviews: 0,
       remappedPortraitFacts: 0,
       remappedPagePreviews: 0,
-      remappedBehaviorStats: 0
+      remappedBehaviorStats: 0,
+      remappedMemoryNotes: 0,
+      remappedMemoryNotesMeta: 0,
+      remappedMemoryNoteEmbeddings: 0,
+      clearedDreamingDuplicateGroups: 0,
+      clearedMemoryLinkStatus: 0
     })
     setDeviceSessionMock.mockResolvedValue(undefined)
     setAccountBindingMock.mockResolvedValue(undefined)

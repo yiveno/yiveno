@@ -13,6 +13,10 @@ import {
   type MemoryNoteEmbeddingLoaded,
   type MemoryNoteEmbeddingRecord
 } from '@/infrastructure/indexeddb/memory-note-embedding-types'
+import {
+  buildMemoryNoteId,
+  parsePropositionIndexFromNoteId
+} from '@/infrastructure/indexeddb/memory-notes-types'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -164,6 +168,84 @@ export class MemoryNoteEmbeddingRepository {
           })
         }
         return list.length
+      }
+    )
+  }
+
+  /**
+   * owner 迁移：随已迁命题重写主键与 ownerId；冲突 newer-wins；删旧键。
+   * `itemIds` 非空时仅迁对应源条目的向量（与 memory_notes.remap 同口径）。
+   */
+  async remapOwnerId(
+    fromOwnerId: string,
+    toOwnerId: string,
+    options: { itemIds?: ReadonlySet<string> } = {}
+  ): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    await this.ensureReady()
+    const itemIds = options.itemIds
+    return indexedDBManager.withTransaction(
+      MEMORY_NOTE_EMBEDDING_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_NOTE_EMBEDDING_STORE)
+        const index = store.index(MEMORY_NOTE_EMBEDDING_INDEX_BY_OWNER)
+        const rawList = await requestToPromise(index.getAll(fromOwnerId))
+        const incoming = (Array.isArray(rawList) ? rawList : [])
+          .map(parseRecord)
+          .filter((row): row is MemoryNoteEmbeddingRecord => {
+            if (row == null || row.ownerId !== fromOwnerId) {
+              return false
+            }
+            if (itemIds != null && !itemIds.has(row.sourceMemoryItemId)) {
+              return false
+            }
+            return true
+          })
+
+        let remapped = 0
+        for (const row of incoming) {
+          const propositionIndex = parsePropositionIndexFromNoteId(row.id)
+          if (propositionIndex == null) {
+            logger.warn('Dreaming', '命题向量 id 无法解析序号，跳过 remap', { id: row.id })
+            continue
+          }
+          const newId = buildMemoryNoteId(toOwnerId, row.sourceMemoryItemId, propositionIndex)
+          const existingRaw = await requestToPromise(store.get(newId))
+          const existing = parseRecord(existingRaw)
+          const keepExisting = existing != null && existing.updatedAt > row.updatedAt
+          if (!keepExisting) {
+            const next: MemoryNoteEmbeddingRecord = {
+              ...row,
+              id: newId,
+              ownerId: toOwnerId
+            }
+            const parsed = MemoryNoteEmbeddingRecordSchema.safeParse(next)
+            if (!parsed.success) {
+              logger.warn('Dreaming', '命题向量 remap schema 失败，跳过', {
+                id: row.id,
+                issues: parsed.error.issues.slice(0, 3)
+              })
+              continue
+            }
+            await requestToPromise(store.put(parsed.data))
+          }
+          if (row.id !== newId) {
+            await requestToPromise(store.delete(row.id))
+          }
+          remapped += 1
+        }
+        if (remapped > 0) {
+          logger.info('Dreaming', '已 remap 命题向量 owner', {
+            fromOwnerId,
+            toOwnerId,
+            remapped,
+            filteredByItemIds: itemIds != null
+          })
+        }
+        return remapped
       }
     )
   }

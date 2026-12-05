@@ -17,12 +17,17 @@ import {
   buildMemoryNoteId,
   MemoryNoteRecordSchema,
   MemoryNotesMetaSchema,
+  parsePropositionIndexFromNoteId,
+  splitNoteHitKey,
   type MemoryNoteRecord,
   type MemoryNotesMeta
 } from '@/infrastructure/indexeddb/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
+
+/** 再导出：既有单测 / 调用方仍可从本模块导入。 */
+export { parsePropositionIndexFromNoteId, splitNoteHitKey }
 
 export class LocalMemoryImportError extends Error {
   readonly errorCode: LocalMemoryImportErrorCode
@@ -51,35 +56,6 @@ function mapParseError(error: unknown): LocalMemoryImportError {
     return error
   }
   return new LocalMemoryImportError('LOCAL_IMPORT_FAILED')
-}
-
-/** 从命题 id 第三段解析序号；解析失败返回 null。 */
-export function parsePropositionIndexFromNoteId(noteId: string): number | null {
-  const parts = noteId.split('\0')
-  if (parts.length < 3) {
-    return null
-  }
-  const raw = parts[parts.length - 1]
-  if (raw == null || raw === '') {
-    return null
-  }
-  const index = Number(raw)
-  if (!Number.isInteger(index) || index < 0) {
-    return null
-  }
-  return index
-}
-
-/**
- * 拆命中键为裸 noteId + 后缀（`#literal` / `#semantic` / ``）。
- * 旧格式裸 noteId 无后缀，suffix 为 `''`。
- */
-export function splitNoteHitKey(key: string): { noteId: string; suffix: string } {
-  const hashIndex = key.indexOf('#')
-  if (hashIndex === -1) {
-    return { noteId: key, suffix: '' }
-  }
-  return { noteId: key.slice(0, hashIndex), suffix: key.slice(hashIndex) }
 }
 
 /** 导入本地 Backup JSON（Settings 恢复）。 */

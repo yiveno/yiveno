@@ -1032,10 +1032,10 @@ export class MemoryItemRepository {
       ownerId: toOwnerId
     }))
     await this.putMany(remapped)
-    // 若该 owner 已无剩余行，清整桶倒排；否则标 dirty 由后续 ensureReady 重建
+    // 迁空：物理删倒排 + meta 空壳；仍有残留：标 dirty 由后续 ensureReady 重建
     const remaining = await this.listAllByOwnerId(fromOwnerId, { includeDeleted: true })
     if (remaining.length === 0) {
-      await keywordIndexRepository.clearOwnerIndex(fromOwnerId)
+      await keywordIndexRepository.deleteOwnerIndex(fromOwnerId)
     } else {
       await keywordIndexRepository.markDirty(fromOwnerId)
     }

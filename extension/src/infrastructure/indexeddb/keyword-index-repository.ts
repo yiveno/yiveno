@@ -259,9 +259,9 @@ export class KeywordIndexRepository {
   }
 
   /**
-   * 硬删该 owner 倒排 posting + meta 行（整桶销毁；不留 dirty 占位）。
+   * 物理删除该 owner 倒排 posting + meta 行（迁空 / 注销；不留 dirty 空壳 meta）。
    */
-  async purgeOwnerIndex(ownerId: string): Promise<void> {
+  async deleteOwnerIndex(ownerId: string): Promise<void> {
     await this.ensureReady()
     await indexedDBManager.withTransaction(
       [KEYWORD_POSTING_STORE, KEYWORD_INDEX_META_STORE],
@@ -288,6 +288,14 @@ export class KeywordIndexRepository {
         await requestToPromise(transaction.objectStore(KEYWORD_INDEX_META_STORE).delete(ownerId))
       }
     )
+  }
+
+  /**
+   * 硬删该 owner 倒排 posting + meta 行（整桶销毁；不留 dirty 占位）。
+   * 实现同 `deleteOwnerIndex`。
+   */
+  async purgeOwnerIndex(ownerId: string): Promise<void> {
+    await this.deleteOwnerIndex(ownerId)
   }
 
   /** 从 memory_items 全量重建该 owner 的 posting。 */

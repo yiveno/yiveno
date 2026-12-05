@@ -19,6 +19,7 @@ import {
   buildMemoryNoteId,
   hasMemoryNoteSourceCitation,
   MemoryNoteRecordSchema,
+  parsePropositionIndexFromNoteId,
   type MemoryNoteRecord
 } from '@/infrastructure/indexeddb/memory-notes-types'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
@@ -333,6 +334,81 @@ export class MemoryNotesRepository {
         })
       }
       return list.length
+    })
+  }
+
+  /**
+   * owner 迁移：重写主键 toOwnerId+sourceMemoryItemId+index；冲突 newer-wins；删旧键。
+   * `itemIds` 非空时仅迁 sourceMemoryItemId ∈ 集合的命题（byType bookmark 防误迁摘录命题）。
+   */
+  async remapOwnerId(
+    fromOwnerId: string,
+    toOwnerId: string,
+    options: { itemIds?: ReadonlySet<string> } = {}
+  ): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    await this.ensureReady()
+    const itemIds = options.itemIds
+    return indexedDBManager.withTransaction(MEMORY_NOTES_STORE, 'readwrite', async transaction => {
+      const store = transaction.objectStore(MEMORY_NOTES_STORE)
+      const index = store.index(MEMORY_NOTES_INDEX_BY_OWNER_UPDATED)
+      const range = IDBKeyRange.bound([fromOwnerId, ''], [fromOwnerId, '\uffff'])
+      const rawList = await requestToPromise(index.getAll(range))
+      const incoming = (Array.isArray(rawList) ? rawList : [])
+        .map(parseNote)
+        .filter((note): note is MemoryNoteRecord => {
+          if (note == null || note.ownerId !== fromOwnerId) {
+            return false
+          }
+          if (itemIds != null && !itemIds.has(note.sourceMemoryItemId)) {
+            return false
+          }
+          return true
+        })
+
+      let remapped = 0
+      for (const note of incoming) {
+        const propositionIndex = parsePropositionIndexFromNoteId(note.id)
+        if (propositionIndex == null) {
+          logger.warn('Dreaming', '命题 id 无法解析序号，跳过 remap', { id: note.id })
+          continue
+        }
+        const newId = buildMemoryNoteId(toOwnerId, note.sourceMemoryItemId, propositionIndex)
+        const existingRaw = await requestToPromise(store.get(newId))
+        const existing = parseNote(existingRaw)
+        const keepExisting = existing != null && existing.updatedAt > note.updatedAt
+        if (!keepExisting) {
+          const next: MemoryNoteRecord = {
+            ...note,
+            id: newId,
+            ownerId: toOwnerId
+          }
+          const parsed = MemoryNoteRecordSchema.safeParse(next)
+          if (!parsed.success) {
+            logger.warn('Dreaming', '命题 remap schema 失败，跳过', {
+              id: note.id,
+              issues: parsed.error.issues.slice(0, 3)
+            })
+            continue
+          }
+          await requestToPromise(store.put(parsed.data))
+        }
+        if (note.id !== newId) {
+          await requestToPromise(store.delete(note.id))
+        }
+        remapped += 1
+      }
+      if (remapped > 0) {
+        logger.info('Dreaming', '已 remap 命题 owner', {
+          fromOwnerId,
+          toOwnerId,
+          remapped,
+          filteredByItemIds: itemIds != null
+        })
+      }
+      return remapped
     })
   }
 }
