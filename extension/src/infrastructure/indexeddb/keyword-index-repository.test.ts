@@ -4,8 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import { extractDocumentIndexTokens } from '@/core/recall/extract-document-index-tokens'
-import { MEMORY_DATABASE_NAME } from '@/infrastructure/indexeddb/constants'
+import {
+  KEYWORD_INDEX_META_STORE,
+  KEYWORD_INDEX_SCHEMA_VERSION,
+  MEMORY_DATABASE_NAME
+} from '@/infrastructure/indexeddb/constants'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
+import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 
@@ -229,6 +234,53 @@ describe('keyword-index-repository', () => {
     expect(orange?.ids).toContain(created.id)
     const lemon = await keywordIndexRepository.lookupCandidateIds('lemon', created.ownerId)
     expect(lemon?.ids.includes(created.id) ?? false).toBe(false)
+  })
+
+  it('schemaVersion 2→3 时 lookup 自动 rebuild', async () => {
+    expect(KEYWORD_INDEX_SCHEMA_VERSION).toBe(3)
+
+    const { item } = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'schema upgrade orchid spore',
+        sourceUrl: 'https://example.com/schema-upgrade',
+        pageTitle: 'Schema',
+        domain: 'example.com'
+      },
+      captureEntry: 'context_menu'
+    })
+
+    await keywordIndexRepository.rebuildForOwner(item.ownerId)
+    const healthy = await keywordIndexRepository.getMeta(item.ownerId)
+    expect(healthy?.schemaVersion).toBe(3)
+    expect(healthy?.dirty).toBe(false)
+
+    // 模拟存量 schema=2：写回旧版 meta（仍标健康），触发 ensureReadyForOwner 升版重建
+    await indexedDBManager.withTransaction(
+      KEYWORD_INDEX_META_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(
+          transaction.objectStore(KEYWORD_INDEX_META_STORE).put({
+            ...healthy!,
+            schemaVersion: 2
+          })
+        )
+      }
+    )
+    expect((await keywordIndexRepository.getMeta(item.ownerId))?.schemaVersion).toBe(2)
+    expect(await keywordIndexRepository.isHealthy(item.ownerId)).toBe(false)
+
+    const lookup = await keywordIndexRepository.lookupCandidateIds(
+      'schema upgrade orchid',
+      item.ownerId
+    )
+    expect(lookup).not.toBeNull()
+    expect(lookup!.rebuilt).toBe(true)
+    expect(lookup!.ids).toContain(item.id)
+
+    const after = await keywordIndexRepository.getMeta(item.ownerId)
+    expect(after?.schemaVersion).toBe(3)
+    expect(after?.dirty).toBe(false)
   })
 
   it('DB 名仍为 YivenoMemoryDB', () => {

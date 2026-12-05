@@ -114,9 +114,73 @@ describe('extract-document-index-tokens', () => {
   })
 
   /**
-   * 摘录覆盖回归（本批新增；失败=发现，不在本批修产品）：
-   * CJK ngram 目前只扫 compact 前 120 字符；线索落在其后时仍应可被倒排命中。
+   * AG-OPT-03 Batch 2：覆盖窗 600 + 全程滑窗；原 120 字后 24 字块中部 2-gram 须入索引。
+   * 构造：120 填充 + 24 字块，中部「庚辛」既非块首也非块尾。
    */
+  it('CJK 块内中部 2-gram 写入倒排（不再仅首尾）', () => {
+    const prefix = '甲'.repeat(120)
+    // 24 字块：首「一二」尾「寅卯」；中部「庚辛」既非首尾（旧 tokenize 24 块只会留首尾 2-gram）
+    const block = '一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯'
+    const blockChars = Array.from(block)
+    expect(blockChars).toHaveLength(24)
+    expect(blockChars.slice(0, 2).join('')).toBe('一二')
+    expect(blockChars.slice(-2).join('')).toBe('寅卯')
+    expect(blockChars.slice(16, 18).join('')).toBe('庚辛')
+
+    const item = createTextExcerptMemoryItem({
+      ownerId,
+      sourceLocalProfileId,
+      payload: {
+        selectedText: `${prefix}${block}`,
+        sourceUrl: 'https://example.com/mid-block-bigram',
+        pageTitle: 'mid block'
+      }
+    })
+    const docTokens = new Set(extractDocumentIndexTokens(item))
+    expect(docTokens.has('庚辛')).toBe(true)
+  })
+
+  it('长无空格 CJK 查询段：中部 2-gram 可查 posting', () => {
+    const segment = '一二三四五六七八九十'
+    const item = createTextExcerptMemoryItem({
+      ownerId,
+      sourceLocalProfileId,
+      payload: {
+        selectedText: `前言${segment}后记`,
+        sourceUrl: 'https://example.com/long-cjk-query',
+        pageTitle: 'long query'
+      }
+    })
+    const docTokens = new Set(extractDocumentIndexTokens(item))
+    const queryTokens = pickPostingLookupTokens(segment)
+    expect(queryTokens).toContain('四五')
+    expect(docTokens.has('四五')).toBe(true)
+    expect(queryTokens.some(token => docTokens.has(token))).toBe(true)
+  })
+
+  it('400 token 上限下 title/note 不被长摘录饿死', () => {
+    // 海量互异拉丁词塞满摘录；title/note 带独特标记词
+    const fillerWords = Array.from({ length: 800 }, (_, index) => `fillword${index}`).join(' ')
+    const item = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId,
+      payload: {
+        title: 'UniqueTitleMarkerXYZ',
+        url: 'https://example.com/quota-starve',
+        domain: 'example.com'
+      },
+      clues: {
+        textExcerpt: fillerWords,
+        summary: fillerWords,
+        note: 'UniqueNoteMarkerABC'
+      }
+    })
+    const tokens = extractDocumentIndexTokens(item)
+    expect(tokens.length).toBeLessThanOrEqual(400)
+    expect(tokens).toContain('uniquetitlemarkerxyz')
+    expect(tokens).toContain('uniquenotemarkerabc')
+  })
+
   it('CJK 线索位于 compact 文本 120 字符之后时仍可召回', () => {
     const prefix = '甲'.repeat(120)
     const lateMarker = '珍稀兰花孢子'

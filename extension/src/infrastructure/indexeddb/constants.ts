@@ -106,7 +106,7 @@ export const MEMORY_NOTES_INDEX_BY_OWNER_SOURCE = 'by_owner_source' as const
 export const MEMORY_NOTES_INDEX_BY_OWNER_UPDATED = 'by_owner_updated' as const
 
 /** 倒排 meta.schemaVersion；与 posting 格式联动，升则强制 rebuild。 */
-export const KEYWORD_INDEX_SCHEMA_VERSION = 2 as const
+export const KEYWORD_INDEX_SCHEMA_VERSION = 3 as const
 
 /** 仅 ownerId，按归属枚举（登录后 remap / 同步计数）。 */
 export const MEMORY_ITEM_INDEX_BY_OWNER = 'by_owner' as const
