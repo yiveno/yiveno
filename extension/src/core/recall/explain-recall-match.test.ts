@@ -102,6 +102,55 @@ describe('explain-recall-match', () => {
     expect(explanation.primary).not.toBe('Found “poetry” in title')
   })
 
+  it('手动摘录：派生标题命中解释为标题，非来源页', () => {
+    const item = createTextExcerptMemoryItem({
+      ...baseContext,
+      captureEntry: 'manual',
+      payload: {
+        selectedText: 'Classical poetry lines I copied',
+        pageTitle: '',
+        sourceLabel: 'desk notebook'
+      },
+      clues: { title: 'Classical poetry lines I copied' }
+    })
+
+    const explanation = explainRecallMatch(
+      {
+        clue: 'poetry',
+        matchedFields: ['excerptTitle'],
+        item
+      },
+      testTranslateEn
+    )
+
+    expect(explanation.primary).toBe('Found “poetry” in title')
+    expect(explanation.primary).not.toContain('page title')
+  })
+
+  it('手动摘录：仅来源说明命中时解释为 Source note', () => {
+    const item = createTextExcerptMemoryItem({
+      ...baseContext,
+      captureEntry: 'manual',
+      payload: {
+        selectedText: 'Unrelated body text without the needle',
+        pageTitle: '',
+        sourceLabel: 'desk notebook poetry'
+      },
+      clues: { title: 'Unrelated body text without the needle' }
+    })
+
+    const explanation = explainRecallMatch(
+      {
+        clue: 'poetry',
+        matchedFields: ['sourceLabel'],
+        item
+      },
+      testTranslateEn
+    )
+
+    expect(explanation.primary).toBe('Found “poetry” in Source note')
+  })
+
   it('无匹配字段时回退内容相关', () => {
     expect(explainRecallMatch({ clue: 'retention', matchedFields: [] }, testTranslateEn)).toEqual({
       primary: 'Related to your clue',

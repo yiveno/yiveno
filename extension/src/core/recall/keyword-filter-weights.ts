@@ -16,6 +16,10 @@ export const FIELD_WEIGHTS: Record<string, number> = {
   excerptContext: 8,
   /** 摘录出处页名（非摘录自身标题）；须单字段即可达 Top Pick 阈值。 */
   pageTitle: 20,
+  /** 手动摘录派生标题；权重镜像 pageTitle，避免分流后排序漂移。 */
+  excerptTitle: 20,
+  /** 摘录来源说明（自由文本）；权重镜像 pageTitle。 */
+  sourceLabel: 20,
   summary: 16,
   domain: 14,
   url: 10,
@@ -36,6 +40,8 @@ export const OMNIBOX_FIELD_WEIGHTS: Record<string, number> = {
   domain: 18,
   url: 14,
   pageTitle: 22,
+  excerptTitle: 22,
+  sourceLabel: 22,
   textExcerpt: 12,
   excerptContext: 4,
   summary: 12

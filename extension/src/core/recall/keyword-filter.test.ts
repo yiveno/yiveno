@@ -8,6 +8,7 @@ import { recallByKeyword } from '@/core/recall/build-recall-result'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import {
   camelCaseAcronym,
+  collectFilterIndexFields,
   compactRecallText,
   computeBehaviorBoost,
   computeCaseFitBoost,
@@ -555,6 +556,59 @@ describe('keyword-filter', () => {
     expect(result.topPick?.item.id).toBe(excerpt.id)
   })
 
+  it('手动摘录：派生标题与来源说明不进 pageTitle', () => {
+    const manual = createTextExcerptMemoryItem({
+      ...baseContext,
+      captureEntry: 'manual',
+      payload: {
+        selectedText: 'First line of the note body\nsecond line',
+        pageTitle: '',
+        sourceLabel: 'meeting notebook'
+      },
+      clues: { title: 'First line of the note body' }
+    })
+
+    const fields = collectFilterIndexFields(manual)
+    const byField = (name: string) =>
+      fields.filter(entry => entry.field === name).map(entry => entry.text)
+
+    expect(byField('pageTitle')).toEqual([])
+    expect(byField('excerptTitle')).toContain('First line of the note body')
+    expect(byField('sourceLabel')).toContain('meeting notebook')
+    expect(byField('excerptTitle').some(text => /meeting notebook/i.test(text))).toBe(false)
+
+    const titleHit = scoreMemoryItem(manual, 'First line')
+    expect(titleHit?.matchedFields).toContain('excerptTitle')
+    expect(titleHit?.matchedFields).not.toContain('pageTitle')
+
+    const labelHit = scoreMemoryItem(manual, 'meeting notebook')
+    expect(labelHit?.matchedFields).toContain('sourceLabel')
+    expect(labelHit?.matchedFields).not.toContain('pageTitle')
+  })
+
+  it('网页摘录：sourceLabel 进独立字段，页名仍为 pageTitle', () => {
+    const web = createTextExcerptMemoryItem({
+      ...baseContext,
+      payload: {
+        selectedText: 'Body without the needle',
+        sourceUrl: 'https://example.com/x',
+        pageTitle: 'Poetry archive',
+        sourceLabel: 'printed handout'
+      }
+    })
+
+    const fields = collectFilterIndexFields(web)
+    expect(fields.some(entry => entry.field === 'pageTitle' && /poetry/i.test(entry.text))).toBe(
+      true
+    )
+    expect(
+      fields.some(entry => entry.field === 'sourceLabel' && /printed handout/i.test(entry.text))
+    ).toBe(true)
+    expect(
+      fields.some(entry => entry.field === 'pageTitle' && /printed handout/i.test(entry.text))
+    ).toBe(false)
+  })
+
   it('用户附注命中权重大于正文，可作强线索找回', () => {
     const byBody = createTextExcerptMemoryItem({
       ...baseContext,
@@ -670,6 +724,12 @@ describe('keyword-filter', () => {
     expect(recallTopPickBlockedByGenericPageTitleGate('movie review I saved', ['pageTitle'])).toBe(
       true
     )
+    expect(
+      recallTopPickBlockedByGenericPageTitleGate('movie review I saved', ['excerptTitle'])
+    ).toBe(true)
+    expect(
+      recallTopPickBlockedByGenericPageTitleGate('movie review I saved', ['sourceLabel'])
+    ).toBe(true)
     expect(recallTopPickBlockedByGenericPageTitleGate('weekly review', ['pageTitle'])).toBe(false)
     expect(
       recallTopPickBlockedByGenericPageTitleGate('movie review I saved', ['textExcerpt'])

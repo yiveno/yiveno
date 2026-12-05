@@ -2742,6 +2742,9 @@
   "explain_field_page_title": {
     "message": "source page"
   },
+  "explain_field_source_label": {
+    "message": "Source note"
+  },
   "explain_field_summary": {
     "message": "summary"
   },
@@ -2786,6 +2789,9 @@
   },
   "explain_field_short_page_title": {
     "message": "page"
+  },
+  "explain_field_short_source_label": {
+    "message": "Source note"
   },
   "explain_field_short_summary": {
     "message": "summary"

@@ -1,5 +1,6 @@
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { isShellBookmarkTitle, weakAnchorScorePenalty } from '@/core/memory/corpus-quality-gate'
+import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { DREAMING_SEMANTIC_NOTE_MATCH_MIN_SIMILARITY } from '@/core/dreaming/dreaming-constants'
 import type { NoteMatchSet } from '@/core/recall/note-match'
 import type { RecallMatch } from '@/core/recall/recall-result'
@@ -463,10 +464,17 @@ export function collectFilterIndexFields(item: MemoryItem): FilterIndexField[] {
     push('url', item.payload.url)
     push('domain', item.payload.domain)
   } else {
-    // 摘录无独立标题；pageTitle / clues.title 均为出处页名；sourceLabel 作出处说明可检索
-    push('pageTitle', clues.title)
-    push('pageTitle', item.payload.pageTitle)
-    push('pageTitle', item.payload.sourceLabel)
+    // 手动摘录：派生标题 / 来源说明 ≠ 来源页；网页摘录：clues.title 与 pageTitle 仍归 pageTitle
+    const isManual = resolveTextExcerptSource(item).kind === 'manual'
+    if (isManual) {
+      push('excerptTitle', clues.title)
+      push('sourceLabel', item.payload.sourceLabel)
+      push('pageTitle', item.payload.pageTitle)
+    } else {
+      push('pageTitle', clues.title)
+      push('pageTitle', item.payload.pageTitle)
+      push('sourceLabel', item.payload.sourceLabel)
+    }
     push('textExcerpt', item.payload.selectedText)
     push('url', item.payload.sourceUrl)
     push('domain', item.payload.domain)
@@ -1209,8 +1217,11 @@ export function isGenericRecallClue(clue: string): boolean {
   return fallback.every(entry => isGenericRecallToken(entry.token, entry.kind))
 }
 
+/** 泛词线索下与 pageTitle 同等对待的弱出处字段（手动派生标题 / 来源说明）。 */
+const GENERIC_CLUE_PAGE_TITLE_LIKE_FIELDS = new Set(['pageTitle', 'excerptTitle', 'sourceLabel'])
+
 /**
- * 泛词 clue 且命中字段无主内容、仅 pageTitle 沾边 → 禁止 Top Pick。
+ * 泛词 clue 且命中字段无主内容、仅 pageTitle（或同等弱字段）沾边 → 禁止 Top Pick。
  */
 export function recallTopPickBlockedByGenericPageTitleGate(
   clue: string,
@@ -1222,7 +1233,7 @@ export function recallTopPickBlockedByGenericPageTitleGate(
   if (hasRecallPrimaryContentMatch(matchedFields)) {
     return false
   }
-  return matchedFields.includes('pageTitle')
+  return matchedFields.some(field => GENERIC_CLUE_PAGE_TITLE_LIKE_FIELDS.has(field))
 }
 
 /**

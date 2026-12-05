@@ -2739,6 +2739,9 @@
   "explain_field_page_title": {
     "message": "来源页"
   },
+  "explain_field_source_label": {
+    "message": "来源说明"
+  },
   "explain_field_summary": {
     "message": "摘要"
   },
@@ -2783,6 +2786,9 @@
   },
   "explain_field_short_page_title": {
     "message": "页面"
+  },
+  "explain_field_short_source_label": {
+    "message": "来源说明"
   },
   "explain_field_short_summary": {
     "message": "摘要"
