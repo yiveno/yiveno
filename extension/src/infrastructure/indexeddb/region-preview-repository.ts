@@ -141,7 +141,7 @@ export class RegionPreviewRepository {
     )
   }
 
-  /** 硬清当前 owner（CLEAR_LOCAL_MEMORY）。 */
+  /** `purgeOwnerLocalData` 整桶硬清。 */
   async clearOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(

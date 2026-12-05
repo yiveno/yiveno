@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import {
   readChromeStorageLocal,
+  removeChromeStorageLocal,
   writeChromeStorageLocal
 } from '@/infrastructure/storage/chrome-storage-local'
 
@@ -63,4 +64,9 @@ export async function writePortraitNarrativeCache(
     }
   }
   await writeChromeStorageLocal(PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY, bag)
+}
+
+/** 硬清画像叙事缓存（清库 / 注销 / 退出 clear_local）。 */
+export async function clearPortraitNarrativeCache(): Promise<void> {
+  await removeChromeStorageLocal(PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY)
 }

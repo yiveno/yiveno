@@ -44,7 +44,6 @@ import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-previ
 import { normalizePagePreviewUrlKey } from '@/infrastructure/indexeddb/page-preview-types'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
-import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -53,6 +52,17 @@ import {
   sameTokenSet
 } from '@/core/recall/extract-document-index-tokens'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
+
+/** 条目主 URL（书签 url / 摘录 sourceUrl）；无则 null。 */
+function memoryItemPrimaryUrl(item: MemoryItem): string | null {
+  if (item.type === 'bookmark') {
+    return item.payload.url
+  }
+  if (item.type === 'text_excerpt') {
+    return item.payload.sourceUrl
+  }
+  return null
+}
 
 /** 金库列表排序：newest=updatedAt 倒序（默认）· oldest=正序。 */
 export type ListMemoryItemsSort = 'newest' | 'oldest'
@@ -1033,11 +1043,20 @@ export class MemoryItemRepository {
   }
 
   /**
-   * 用云端拉取结果覆盖本机指定 owner 的库：删除该 owner 下旧行后 putMany。
+   * 用给定条目集覆盖本机指定 owner 的 `memory_items`（同步合并 / 云端覆盖）。
+   * 仅条目替换 + 对被移除条目联动清派生行；**不**整桶销毁不可重建资产
+   * （`memory_page_previews` / `memory_region_previews` / `portrait_facts` 整表保留，仅删失联行）。
+   * 整桶销毁请走 `purgeOwnerLocalData`（application/identity）。
    * 调用方应保证 items 的 ownerId 已是目标账号。
    */
   async replaceOwnerItems(ownerId: string, items: MemoryItem[]): Promise<number> {
     await this.ensureReady()
+
+    const previous = await this.listAllByOwnerId(ownerId, { includeDeleted: true })
+    const nextItems = items.filter(item => item.ownerId === ownerId)
+    const previousIds = new Set(previous.map(item => item.id))
+    const nextIds = new Set(nextItems.map(item => item.id))
+    const removedIds = [...previousIds].filter(id => !nextIds.has(id))
 
     await indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readwrite', async transaction => {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)
@@ -1059,26 +1078,82 @@ export class MemoryItemRepository {
         request.onerror = () => reject(request.error ?? new Error('IndexedDB 删除游标失败'))
       })
 
-      for (const item of items) {
-        if (item.ownerId !== ownerId) {
-          continue
-        }
+      for (const item of nextItems) {
         await requestToPromise(store.put(MemoryItemSchema.parse(item)))
       }
     })
 
+    // 整侧覆盖后倒排需重建；留 dirty 占位供后续 ensureReady
     await keywordIndexRepository.clearOwnerIndex(ownerId)
-    // L3 派生：memory_notes / embeddings / duplicate-groups / link_status 随条目走；清库 / 云覆盖须连带清
-    await memoryNotesRepository.clearOwnerNotes(ownerId)
-    await memoryNoteEmbeddingRepository.clearOwner(ownerId)
-    await memoryNotesMetaRepository.clearOwnerMeta(ownerId)
-    await dreamingDuplicateGroupRepository.clearOwnerGroups(ownerId)
-    await memoryLinkStatusRepository.clearOwner(ownerId)
-    await pagePreviewRepository.clearOwner(ownerId)
-    await regionPreviewRepository.clearOwner(ownerId)
-    await portraitFactsRepository.clearByOwner(ownerId)
+    await this.cascadeDerivedForRemovedItems({
+      ownerId,
+      removedIds,
+      previousItems: previous,
+      nextItems
+    })
 
-    return items.filter(item => item.ownerId === ownerId).length
+    return nextItems.length
+  }
+
+  /**
+   * 条目被移除时联动清对应派生行（命题 / 向量 / 死链 / 裁剪图 / 页预览 URL / duplicate-group）。
+   * **不**清 `portrait_facts`（owner 级画像状态，非条目派生）。
+   */
+  private async cascadeDerivedForRemovedItems(input: {
+    ownerId: string
+    removedIds: readonly string[]
+    previousItems: readonly MemoryItem[]
+    nextItems: readonly MemoryItem[]
+  }): Promise<void> {
+    const { ownerId, removedIds, previousItems, nextItems } = input
+    if (removedIds.length === 0) {
+      return
+    }
+
+    const removedSet = new Set(removedIds)
+    for (const id of removedIds) {
+      await memoryNotesRepository.deleteBySource({ ownerId, sourceMemoryItemId: id })
+      await memoryNoteEmbeddingRepository.deleteBySource({ ownerId, sourceMemoryItemId: id })
+      await memoryLinkStatusRepository.deleteBySource(ownerId, id)
+      await regionPreviewRepository.deleteByMemoryItemId(id)
+    }
+
+    await dreamingDuplicateGroupRepository.removeSourceIds(ownerId, removedSet)
+
+    // 页预览按 URL：仅当无剩余条目仍占用同一 urlKey 时删除
+    const keptUrlKeys = new Set<string>()
+    for (const item of nextItems) {
+      const url = memoryItemPrimaryUrl(item)
+      if (!url) {
+        continue
+      }
+      const key = normalizePagePreviewUrlKey(url)
+      if (key) {
+        keptUrlKeys.add(key)
+      }
+    }
+    const candidateUrlKeys = new Set<string>()
+    for (const item of previousItems) {
+      if (!removedSet.has(item.id)) {
+        continue
+      }
+      const url = memoryItemPrimaryUrl(item)
+      if (!url) {
+        continue
+      }
+      const key = normalizePagePreviewUrlKey(url)
+      if (key && !keptUrlKeys.has(key)) {
+        candidateUrlKeys.add(key)
+      }
+    }
+    for (const urlKey of candidateUrlKeys) {
+      await pagePreviewRepository.deleteByUrl(ownerId, urlKey)
+    }
+
+    // 桶已空：dreaming meta 无条目可挂，硬清占位
+    if (nextItems.length === 0) {
+      await memoryNotesMetaRepository.clearOwnerMeta(ownerId)
+    }
   }
 
   private async buildBookmarkItem(input: CreateBookmarkInput): Promise<MemoryItem> {

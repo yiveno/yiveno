@@ -256,7 +256,26 @@ export class PagePreviewRepository {
     )
   }
 
-  /** `CLEAR_LOCAL_MEMORY` / replaceOwnerItems 连带清。 */
+  /** 按 owner+urlKey 删一条预览（条目被云端删除时联动）。 */
+  async deleteByUrl(ownerId: string, urlKey: string): Promise<boolean> {
+    await this.ensureReady()
+    const id = buildPagePreviewId(ownerId, urlKey)
+    return indexedDBManager.withTransaction(
+      MEMORY_PAGE_PREVIEW_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_PAGE_PREVIEW_STORE)
+        const existing = await requestToPromise(store.get(id))
+        if (!existing) {
+          return false
+        }
+        await requestToPromise(store.delete(id))
+        return true
+      }
+    )
+  }
+
+  /** `purgeOwnerLocalData` 整桶硬清。 */
   async clearOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(

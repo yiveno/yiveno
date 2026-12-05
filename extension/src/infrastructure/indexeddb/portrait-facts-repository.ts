@@ -90,7 +90,7 @@ export class PortraitFactsRepository {
     })
   }
 
-  /** 硬清当前 owner（CLEAR_LOCAL_MEMORY）。 */
+  /** 硬清当前 owner（仅 `purgeOwnerLocalData`；同步合并不得调用）。 */
   async clearByOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(

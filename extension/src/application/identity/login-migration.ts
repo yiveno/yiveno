@@ -5,8 +5,9 @@
  */
 
 import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
-import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
+import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
+import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
@@ -28,6 +29,8 @@ import {
   type MemoryNotesMeta
 } from '@/infrastructure/indexeddb/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { logger } from '@/infrastructure/logging/logger'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 
 /** 残留决策推荐动作。 */
 export type LoginMigrationRecommendedAction = 'import' | 'export'
@@ -338,8 +341,10 @@ export async function deleteLoginMigrationExcerpts(accountId: string): Promise<{
         includeDeleted: true
       })
       deletedBookmarkRows += before.filter(item => item.type === 'bookmark').length
-      deletedCount += before.length
-      await memoryItemRepository.replaceOwnerItems(ownerId, [])
+      const { clearedItemCount } = await purgeOwnerLocalData(ownerId, {
+        clearGlobalPrivacyCaches: false
+      })
+      deletedCount += clearedItemCount
     }
 
     if (deletedBookmarkRows > 0) {
@@ -348,6 +353,9 @@ export async function deleteLoginMigrationExcerpts(accountId: string): Promise<{
     }
 
     await clearDispositionMeta(sourceOwnerIds)
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('Identity', '登录残留 Delete 后库修订信号更新失败', error)
+    })
 
     flowOk('Identity', '登录残留 Delete', startedAt, {
       deletedCount,

@@ -10,6 +10,7 @@ const {
   remapOwnerIdMock,
   listAllByOwnerIdMock,
   replaceOwnerItemsMock,
+  purgeOwnerLocalDataMock,
   pullRemoteMemoryItemsMock,
   fetchRemoteSyncStatusMock
 } = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const {
   remapOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn(),
   pullRemoteMemoryItemsMock: vi.fn(),
   fetchRemoteSyncStatusMock: vi.fn()
 }))
@@ -54,6 +56,10 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     listAllByOwnerId: listAllByOwnerIdMock,
     replaceOwnerItems: replaceOwnerItemsMock
   }
+}))
+
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
 
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
@@ -136,6 +142,7 @@ describe('handleSyncReplaceWithRemote', () => {
     replaceOwnerItemsMock.mockImplementation(
       async (_ownerId: string, items: MemoryItem[]) => items.length
     )
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 0 })
   })
 
   it('云端有数但解析为空 → pull_empty_mismatch，不写本机', async () => {
@@ -195,9 +202,11 @@ describe('handleSyncReplaceWithRemote', () => {
 
     const result = await handleSyncReplaceWithRemote()
     expect(result).toEqual({ ok: true, written: 3 })
-    expect(replaceOwnerItemsMock).toHaveBeenCalledTimes(2)
-    expect(replaceOwnerItemsMock).toHaveBeenNthCalledWith(1, localProfileId, [])
-    const mergedArg = replaceOwnerItemsMock.mock.calls[1]?.[1] as MemoryItem[]
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(localProfileId, {
+      clearGlobalPrivacyCaches: false
+    })
+    expect(replaceOwnerItemsMock).toHaveBeenCalledTimes(1)
+    const mergedArg = replaceOwnerItemsMock.mock.calls[0]?.[1] as MemoryItem[]
     expect(mergedArg).toHaveLength(3)
     expect(new Set(mergedArg.map(item => item.id))).toEqual(
       new Set([localId, remoteOlderId, remoteNewerId])
@@ -216,7 +225,10 @@ describe('handleSyncReplaceWithRemote', () => {
     const result = await handleSyncReplaceWithRemote()
     const after = Date.now()
     expect(result).toEqual({ ok: true, written: 0 })
-    expect(replaceOwnerItemsMock).toHaveBeenCalledTimes(2)
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(localProfileId, {
+      clearGlobalPrivacyCaches: false
+    })
+    expect(replaceOwnerItemsMock).toHaveBeenCalledTimes(1)
     expect(patchSyncPrefsMock).toHaveBeenCalledTimes(1)
     const prefsArg = patchSyncPrefsMock.mock.calls[0]?.[0] as {
       enabled: boolean
@@ -247,6 +259,8 @@ describe('handleSyncReplaceWithRemote', () => {
     const result = await handleSyncReplaceWithRemote()
     expect(result).toEqual({ ok: true, written: 0 })
     expect(remapOwnerIdMock).not.toHaveBeenCalled()
-    expect(replaceOwnerItemsMock).not.toHaveBeenCalledWith(localProfileId, [])
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalledWith(localProfileId, {
+      clearGlobalPrivacyCaches: false
+    })
   })
 })

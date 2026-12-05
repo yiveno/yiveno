@@ -5,13 +5,15 @@ const {
   remapOwnerIdMock,
   remapOwnerIdByTypeMock,
   listAllByOwnerIdMock,
-  replaceOwnerItemsMock
+  replaceOwnerItemsMock,
+  purgeOwnerLocalDataMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   remapOwnerIdMock: vi.fn(),
   remapOwnerIdByTypeMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
-  replaceOwnerItemsMock: vi.fn()
+  replaceOwnerItemsMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -29,6 +31,10 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     listAllByOwnerId: listAllByOwnerIdMock,
     replaceOwnerItems: replaceOwnerItemsMock
   }
+}))
+
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -93,7 +99,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       { id: 'e1', type: 'text_excerpt' },
       { id: 'e2', type: 'text_excerpt' }
     ])
-    replaceOwnerItemsMock.mockResolvedValue(0)
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
 
     await expect(
       remapAccountVaultToLocalProfile(accountId, { deleteLocalExcerpts: true })
@@ -103,11 +109,13 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedExcerpts: 0
     })
     expect(remapOwnerIdByTypeMock).toHaveBeenCalledWith(accountId, localProfileId, 'bookmark')
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith(accountId, [])
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(accountId, {
+      clearGlobalPrivacyCaches: false
+    })
     expect(remapOwnerIdMock).not.toHaveBeenCalled()
   })
 
-  it('deleteLocalExcerpts: true 无剩余则不 replace', async () => {
+  it('deleteLocalExcerpts: true 无剩余则不 purge', async () => {
     remapOwnerIdByTypeMock.mockResolvedValue(1)
     listAllByOwnerIdMock.mockResolvedValue([])
     await expect(
@@ -117,7 +125,7 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedBookmarks: 1,
       remappedExcerpts: 0
     })
-    expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
   })
 
   it('默认空桶不调用 remapOwnerId', async () => {

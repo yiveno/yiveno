@@ -7,6 +7,7 @@ const {
   listAllByOwnerIdMock,
   remapOwnerIdMock,
   replaceOwnerItemsMock,
+  purgeOwnerLocalDataMock,
   getResidualProvenanceMapMock,
   clearResidualProvenanceForOwnersMock,
   clearSignOutRemapMarkerMock,
@@ -23,6 +24,7 @@ const {
   listAllByOwnerIdMock: vi.fn(),
   remapOwnerIdMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn(),
   getResidualProvenanceMapMock: vi.fn(),
   clearResidualProvenanceForOwnersMock: vi.fn(),
   clearSignOutRemapMarkerMock: vi.fn(),
@@ -61,6 +63,14 @@ vi.mock('@/application/capture/import-chrome-bookmarks-service', () => ({
 
 vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
+}))
+
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
+}))
+
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
@@ -115,6 +125,10 @@ describe('login-migration', () => {
     clearSignOutRemapMarkerMock.mockResolvedValue(undefined)
     remapOwnerIdMock.mockResolvedValue(0)
     replaceOwnerItemsMock.mockResolvedValue(0)
+    purgeOwnerLocalDataMock.mockImplementation(async (ownerId: string) => {
+      const before = await listAllByOwnerIdMock(ownerId, { includeDeleted: true })
+      return { clearedItemCount: Array.isArray(before) ? before.length : 0 }
+    })
     countByOwnerMock.mockResolvedValue(0)
     listByOwnerUpdatedMock.mockResolvedValue([])
     getMetaMock.mockResolvedValue(null)
@@ -453,8 +467,12 @@ describe('login-migration', () => {
     })
 
     await expect(deleteLoginMigrationExcerpts(accountId)).resolves.toEqual({ deletedCount: 2 })
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith(localProfileId, [])
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith(orphanId, [])
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(localProfileId, {
+      clearGlobalPrivacyCaches: false
+    })
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(orphanId, {
+      clearGlobalPrivacyCaches: false
+    })
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(resetChromeBookmarkImportAfterLocalClearMock).toHaveBeenCalledOnce()
   })

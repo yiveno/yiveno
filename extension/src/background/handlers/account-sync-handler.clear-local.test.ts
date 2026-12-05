@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   getAccountBindingMock,
   getOrCreateLocalProfileMock,
-  listAllByOwnerIdMock,
-  replaceOwnerItemsMock,
+  purgeOwnerLocalDataMock,
   getSyncPrefsMock,
   patchSyncPrefsMock,
   ensureMemoryCloudSyncAlarmMock,
@@ -14,13 +13,11 @@ const {
   clearRecallTelemetryEventsMock,
   resetChromeBookmarkImportAfterLocalClearMock,
   clearChromeBookmarkDeleteTombstonesMock,
-  invalidateBookmarkSyncAlignmentCacheMock,
-  clearBehaviorHistoryDataMock
+  invalidateBookmarkSyncAlignmentCacheMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
-  listAllByOwnerIdMock: vi.fn(),
-  replaceOwnerItemsMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
@@ -30,8 +27,7 @@ const {
   clearRecallTelemetryEventsMock: vi.fn(),
   resetChromeBookmarkImportAfterLocalClearMock: vi.fn(),
   clearChromeBookmarkDeleteTombstonesMock: vi.fn(),
-  invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
-  clearBehaviorHistoryDataMock: vi.fn()
+  invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -42,15 +38,8 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   setAccountBinding: vi.fn()
 }))
 
-vi.mock('@/application/behavior/import-behavior-history-service', () => ({
-  clearBehaviorHistoryData: clearBehaviorHistoryDataMock
-}))
-
-vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
-  memoryItemRepository: {
-    listAllByOwnerId: listAllByOwnerIdMock,
-    replaceOwnerItems: replaceOwnerItemsMock
-  }
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
@@ -105,8 +94,7 @@ describe('handleClearLocalMemory', () => {
       createdAt: '2026-08-07T00:00:00.000Z',
       schemaVersion: 1
     })
-    listAllByOwnerIdMock.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
-    replaceOwnerItemsMock.mockResolvedValue(0)
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
     getSyncPrefsMock.mockResolvedValue({ enabled: false })
     updateUserSettingsMock.mockResolvedValue({
       selectionToolbarEnabled: true,
@@ -120,7 +108,6 @@ describe('handleClearLocalMemory', () => {
     clearRecallTelemetryEventsMock.mockResolvedValue(undefined)
     resetChromeBookmarkImportAfterLocalClearMock.mockResolvedValue(undefined)
     clearChromeBookmarkDeleteTombstonesMock.mockResolvedValue(undefined)
-    clearBehaviorHistoryDataMock.mockResolvedValue({ deleted: 0 })
   })
 
   it('清除本机条目并关闭书签灌库，不依赖 Chrome bookmarks API', async () => {
@@ -132,9 +119,11 @@ describe('handleClearLocalMemory', () => {
       bookmarkIngestDisabled: true,
       syncDisabled: false
     })
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith('local-1', [])
-    expect(clearRecallOutcomePairsMock).toHaveBeenCalledOnce()
-    expect(clearRecallTelemetryEventsMock).toHaveBeenCalledOnce()
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith('local-1', {
+      clearGlobalPrivacyCaches: true
+    })
+    // 本路径不得碰 chrome.bookmarks（软断言：测试环境未挂 bookmarks API）
+    expect((globalThis as { chrome?: { bookmarks?: unknown } }).chrome?.bookmarks).toBeUndefined()
     expect(updateUserSettingsMock).toHaveBeenCalledWith({
       chromeBookmarkIngestEnabled: false,
       chromeBookmarkSyncEnabled: false
@@ -183,6 +172,6 @@ describe('handleClearLocalRecallAdaptation', () => {
     })
     expect(clearRecallOutcomePairsMock).toHaveBeenCalledOnce()
     expect(clearRecallTelemetryEventsMock).toHaveBeenCalledOnce()
-    expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
   })
 })

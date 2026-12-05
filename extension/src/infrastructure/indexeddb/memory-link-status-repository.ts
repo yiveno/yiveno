@@ -80,7 +80,26 @@ export class MemoryLinkStatusRepository {
     )
   }
 
-  /** `CLEAR_LOCAL_MEMORY` / replaceOwnerItems 连带清（可重算派生）。 */
+  /** 条目被移除时联动删该源巡检行。 */
+  async deleteBySource(ownerId: string, sourceMemoryItemId: string): Promise<boolean> {
+    await this.ensureReady()
+    const id = buildMemoryLinkStatusId(ownerId, sourceMemoryItemId)
+    return indexedDBManager.withTransaction(
+      MEMORY_LINK_STATUS_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_LINK_STATUS_STORE)
+        const existing = await requestToPromise(store.get(id))
+        if (!existing) {
+          return false
+        }
+        await requestToPromise(store.delete(id))
+        return true
+      }
+    )
+  }
+
+  /** `purgeOwnerLocalData` 整桶硬清（可重算派生）。 */
   async clearOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(

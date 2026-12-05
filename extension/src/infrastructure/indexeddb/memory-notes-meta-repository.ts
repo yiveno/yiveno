@@ -184,7 +184,7 @@ export class MemoryNotesMetaRepository {
   }
 
   /**
-   * 硬清某 owner 的 dreaming meta（随 `CLEAR_LOCAL_MEMORY`）。
+   * 硬清某 owner 的 dreaming meta（随 `purgeOwnerLocalData`）。
    * `CLEAR_LOCAL_RECALL_ADAPTATION` 不得调用。
    */
   async clearOwnerMeta(ownerId: string): Promise<void> {

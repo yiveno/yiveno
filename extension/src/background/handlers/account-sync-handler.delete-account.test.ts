@@ -5,8 +5,7 @@ const {
   getAccountBindingMock,
   clearAccountBindingMock,
   patchSyncPrefsMock,
-  listAllByOwnerIdMock,
-  replaceOwnerItemsMock,
+  purgeOwnerLocalDataMock,
   getAuthSessionMock,
   deleteRemoteAccountMock,
   clearPrivacyPrefsMock,
@@ -19,8 +18,7 @@ const {
   getAccountBindingMock: vi.fn(),
   clearAccountBindingMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
-  listAllByOwnerIdMock: vi.fn(),
-  replaceOwnerItemsMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn(),
   getAuthSessionMock: vi.fn(),
   deleteRemoteAccountMock: vi.fn(),
   clearPrivacyPrefsMock: vi.fn(),
@@ -69,11 +67,12 @@ vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   }))
 }))
 
-vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
-  memoryItemRepository: {
-    listAllByOwnerId: listAllByOwnerIdMock,
-    replaceOwnerItems: replaceOwnerItemsMock
-  }
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
+}))
+
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -144,8 +143,7 @@ describe('handleDeleteAccount', () => {
       expiresAt: Math.floor(Date.now() / 1000) + 3600
     })
     deleteRemoteAccountMock.mockResolvedValue({ deletedItems: 3, deletedBackups: 1 })
-    listAllByOwnerIdMock.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
-    replaceOwnerItemsMock.mockResolvedValue(2)
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
     clearPrivacyPrefsMock.mockResolvedValue(undefined)
     clearAuthSessionMock.mockResolvedValue(undefined)
     clearAccountBindingMock.mockResolvedValue(undefined)
@@ -171,7 +169,9 @@ describe('handleDeleteAccount', () => {
       clearedLocalCount: 2
     })
     expect(deleteRemoteAccountMock).toHaveBeenCalledWith('at')
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith(accountId, [])
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(accountId, {
+      clearGlobalPrivacyCaches: true
+    })
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(clearPrivacyPrefsMock).toHaveBeenCalled()
     expect(clearAuthSessionMock).toHaveBeenCalled()
@@ -188,7 +188,7 @@ describe('handleDeleteAccount', () => {
       errorCode: 'ACCOUNT_DELETE_FAILED',
       error: 'account_delete_failed'
     })
-    expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
+    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
     expect(clearAuthSessionMock).not.toHaveBeenCalled()
   })
 })

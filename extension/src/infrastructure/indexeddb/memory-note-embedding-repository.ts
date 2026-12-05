@@ -143,7 +143,7 @@ export class MemoryNoteEmbeddingRepository {
     return this.deleteByIds(rows.map(row => row.id))
   }
 
-  /** `CLEAR_LOCAL_MEMORY` / replaceOwnerItems 连带清。 */
+  /** `purgeOwnerLocalData` 整桶硬清。 */
   async clearOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(

@@ -223,7 +223,7 @@ export class KeywordIndexRepository {
 
   /**
    * 清空该 owner 的全部 posting，并写 dirty meta。
-   * 用于 replaceOwnerItems 等整桶覆盖。
+   * 用于 replaceOwnerItems 等条目覆盖（随后由 ensureReady 重建）。
    */
   async clearOwnerIndex(ownerId: string): Promise<void> {
     await this.ensureReady()
@@ -254,6 +254,38 @@ export class KeywordIndexRepository {
             .objectStore(KEYWORD_INDEX_META_STORE)
             .put(createEmptyKeywordIndexMeta(ownerId))
         )
+      }
+    )
+  }
+
+  /**
+   * 硬删该 owner 倒排 posting + meta 行（整桶销毁；不留 dirty 占位）。
+   */
+  async purgeOwnerIndex(ownerId: string): Promise<void> {
+    await this.ensureReady()
+    await indexedDBManager.withTransaction(
+      [KEYWORD_POSTING_STORE, KEYWORD_INDEX_META_STORE],
+      'readwrite',
+      async transaction => {
+        const postingStore = transaction.objectStore(KEYWORD_POSTING_STORE)
+        const prefix = `${ownerId}\0`
+        await new Promise<void>((resolve, reject) => {
+          const request = postingStore.openCursor(
+            IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, false)
+          )
+          request.onsuccess = () => {
+            const cursor = request.result
+            if (!cursor) {
+              resolve()
+              return
+            }
+            void requestToPromise(cursor.delete())
+              .then(() => cursor.continue())
+              .catch(reject)
+          }
+          request.onerror = () => reject(request.error ?? new Error('倒排硬删游标失败'))
+        })
+        await requestToPromise(transaction.objectStore(KEYWORD_INDEX_META_STORE).delete(ownerId))
       }
     )
   }

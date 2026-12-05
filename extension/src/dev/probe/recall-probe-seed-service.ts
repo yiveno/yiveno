@@ -22,6 +22,7 @@ import {
   type RecallProbeExcerptSeed,
   type RecallProbePersonaId
 } from '@yiveno/probe'
+import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import { memoryItemService } from '@/application/memory/memory-item-service'
@@ -401,7 +402,7 @@ export async function seedRecallProbeCorpus(payload: SeedRecallProbePayload): Pr
         includeDeleted: true
       })
       clearedMemoryCount = existing.length
-      await memoryItemRepository.replaceOwnerItems(ownerId, [])
+      await purgeOwnerLocalData(ownerId, { clearGlobalPrivacyCaches: false })
       await clearProbeKeyIdMap()
       logger.info('DevProbe', '已清空 Chrome 书签子树与本地 Memory', {
         wipedChromeFolders,

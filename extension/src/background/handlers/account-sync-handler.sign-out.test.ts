@@ -9,6 +9,7 @@ const {
   remapOwnerIdMock,
   listAllByOwnerIdMock,
   replaceOwnerItemsMock,
+  purgeOwnerLocalDataMock,
   replaceRemoteWithLocalItemsMock,
   getAuthSessionMock,
   getDeviceSessionMock,
@@ -31,6 +32,7 @@ const {
   remapOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn(),
   replaceRemoteWithLocalItemsMock: vi.fn(),
   getAuthSessionMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
@@ -86,6 +88,10 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
 
 vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
   clearAccountVaultOnSignOut: clearAccountVaultOnSignOutMock
+}))
+
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -246,7 +252,7 @@ describe('handleAuthSignOut', () => {
   })
 
   it('clear_local 删除当前账号桶后退出', async () => {
-    listAllByOwnerIdMock.mockResolvedValue([{ id: 'a' }, { id: 'b' }])
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
     const result = await handleAuthSignOut('clear_local')
     expect(result).toMatchObject({
       ok: true,
@@ -255,7 +261,9 @@ describe('handleAuthSignOut', () => {
       syncedCount: 0,
       releasedToLocalCount: 0
     })
-    expect(replaceOwnerItemsMock).toHaveBeenCalledWith(accountId, [])
+    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(accountId, {
+      clearGlobalPrivacyCaches: true
+    })
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(clearAccountVaultOnSignOutMock).not.toHaveBeenCalled()
   })

@@ -8,8 +8,8 @@ import {
   importLoginMigration,
   summarizeLoginMigrationForCurrentBinding
 } from '@/application/identity/login-migration'
-import { clearBehaviorHistoryData } from '@/application/behavior/import-behavior-history-service'
 import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
+import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import type {
   ClearLocalMemoryResponse,
@@ -196,13 +196,14 @@ export async function handleDeleteAccount(): Promise<DeleteAccountResponse> {
 
     const remote = await deleteRemoteAccount(token.accessToken)
 
-    const items = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
-      includeDeleted: true
+    const { clearedItemCount: clearedLocalCount } = await purgeOwnerLocalData(binding.accountId, {
+      clearGlobalPrivacyCaches: true
     })
-    const clearedLocalCount = items.length
-    await memoryItemRepository.replaceOwnerItems(binding.accountId, [])
     // 清掉账号桶后对齐表失效（与 CLEAR_LOCAL_MEMORY 同款）
     invalidateBookmarkSyncAlignmentCache()
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('Privacy', '库修订信号更新失败', error)
+    })
 
     await clearPrivacyPrefs()
     await finishSignOutSession()
@@ -272,22 +273,19 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
 /**
  * CLEAR_LOCAL_MEMORY — 硬清当前 owner 本机 Memory。
  * 不动 Chrome 原生书签；关书签灌库；若同步开着则关同步（云端副本需用户另删）；
- * 并清 Outcome 对 / TTE 环；并清书签删除墓碑（文档 §6：清本地数据后墓碑丢失）。
+ * 并清 Outcome 对 / TTE / 画像缓存 / 行为表；并清书签删除墓碑（文档 §6：清本地数据后墓碑丢失）。
  */
 export async function handleClearLocalMemory(): Promise<ClearLocalMemoryResponse> {
   const startedAt = flowStart('Data', 'CLEAR_LOCAL_MEMORY')
   try {
     const ownerId =
       (await getAccountBinding())?.accountId ?? (await getOrCreateLocalProfile()).localProfileId
-    const existing = await memoryItemRepository.listAllByOwnerId(ownerId, {
-      includeDeleted: true
-    })
-    const clearedCount = existing.length
 
-    await memoryItemRepository.replaceOwnerItems(ownerId, [])
+    const { clearedItemCount: clearedCount } = await purgeOwnerLocalData(ownerId, {
+      clearGlobalPrivacyCaches: true
+    })
     // 清掉书签行后对齐表失效（与库修订信号并列）
     invalidateBookmarkSyncAlignmentCache()
-    await clearLocalRecallAdaptationBuffers()
     void bumpMemoryVaultRevision().catch(error => {
       logger.warn('Data', '库修订信号更新失败', error)
     })
@@ -300,8 +298,6 @@ export async function handleClearLocalMemory(): Promise<ClearLocalMemoryResponse
     // Memory 已空：抹掉 completed 导入进度，避免再开灌库时误以为已灌满
     await resetChromeBookmarkImportAfterLocalClear()
     await clearChromeBookmarkDeleteTombstones()
-    // 行为数据与导入状态一并清（同 owner）
-    await clearBehaviorHistoryData()
 
     const syncPrefs = await getSyncPrefs()
     let syncDisabled = false

@@ -4,6 +4,7 @@
  * opt-in `deleteLocalExcerpts`：旧口径 A——仅书签回迁，删除账号桶摘录等。
  */
 
+import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { writeSignOutRemapMarker } from '@/infrastructure/identity/residual-provenance-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -61,9 +62,12 @@ export async function remapAccountVaultToLocalProfile(
       const remaining = await memoryItemRepository.listAllByOwnerId(accountId, {
         includeDeleted: true
       })
-      const clearedCount = remaining.length
+      let clearedCount = remaining.length
       if (clearedCount > 0) {
-        await memoryItemRepository.replaceOwnerItems(accountId, [])
+        const purged = await purgeOwnerLocalData(accountId, {
+          clearGlobalPrivacyCaches: false
+        })
+        clearedCount = purged.clearedItemCount
       }
       await writeSignOutRemapMarker(accountId)
       flowOk('Identity', '账号桶回迁本地档', startedAt, {

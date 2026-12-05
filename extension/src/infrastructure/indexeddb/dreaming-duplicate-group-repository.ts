@@ -89,7 +89,50 @@ export class DreamingDuplicateGroupRepository {
     )
   }
 
-  /** `CLEAR_LOCAL_MEMORY` / replaceOwnerItems 连带清。 */
+  /**
+   * 从各组去掉已删除源 id；成员空则删组。
+   * 同步合并且仅部分条目消失时用（非整桶清）。
+   */
+  async removeSourceIds(ownerId: string, removedIds: ReadonlySet<string>): Promise<number> {
+    if (removedIds.size === 0) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      DREAMING_DUPLICATE_GROUP_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(DREAMING_DUPLICATE_GROUP_STORE)
+        const all = await requestToPromise(store.getAll())
+        let touched = 0
+        for (const raw of Array.isArray(all) ? all : []) {
+          const group = parseGroup(raw)
+          if (group == null || group.ownerId !== ownerId) {
+            continue
+          }
+          const nextIds = group.sourceMemoryItemIds.filter(id => !removedIds.has(id))
+          if (nextIds.length === group.sourceMemoryItemIds.length) {
+            continue
+          }
+          touched += 1
+          if (nextIds.length === 0) {
+            await requestToPromise(store.delete(group.id))
+            continue
+          }
+          await requestToPromise(
+            store.put({
+              ...group,
+              sourceMemoryItemIds: nextIds,
+              updatedAt: new Date().toISOString()
+            })
+          )
+        }
+        return touched
+      }
+    )
+  }
+
+  /** `purgeOwnerLocalData` 整桶硬清。 */
   async clearOwnerGroups(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(

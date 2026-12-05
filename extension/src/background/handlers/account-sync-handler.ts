@@ -8,6 +8,7 @@ import {
   remapAccountVaultToLocalProfile
 } from '@/application/identity/clear-account-vault-on-sign-out'
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
+import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
@@ -409,11 +410,10 @@ export async function handleAuthSignOut(
         releasedToLocalCount = cleared.remappedBookmarks + cleared.remappedExcerpts
       }
     } else if (mode === 'clear_local') {
-      const items = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
-        includeDeleted: true
+      const purged = await purgeOwnerLocalData(binding.accountId, {
+        clearGlobalPrivacyCaches: true
       })
-      clearedCount = items.length
-      await memoryItemRepository.replaceOwnerItems(binding.accountId, [])
+      clearedCount = purged.clearedItemCount
       invalidateBookmarkSyncAlignmentCache()
     }
 
@@ -1518,8 +1518,12 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
       profile.localProfileId !== binding.accountId &&
       (localRemap.remapped || localRemap.activeExcerptCount === 0)
     ) {
-      await memoryItemRepository.replaceOwnerItems(profile.localProfileId, [])
+      // 本地档已 remap 或无 pending 摘录：整桶销毁残留派生（非同步合并面）
+      await purgeOwnerLocalData(profile.localProfileId, {
+        clearGlobalPrivacyCaches: false
+      })
     }
+    // 条目替换；裁剪图 / 页预览 / 画像事实保留，仅联动清被移除条目派生
     const written = await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
     const now = new Date().toISOString()
     // 水位取云端同步面最大 updatedAt；无同步面条目时写墙钟

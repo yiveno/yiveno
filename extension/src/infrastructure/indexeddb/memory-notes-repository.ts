@@ -312,7 +312,7 @@ export class MemoryNotesRepository {
   }
 
   /**
-   * 硬清某 owner 全部命题（`CLEAR_LOCAL_MEMORY` / `replaceOwnerItems` 连带）。
+   * 硬清某 owner 全部命题（`purgeOwnerLocalData` 连带）。
    * `CLEAR_LOCAL_RECALL_ADAPTATION` 不得调用本方法。
    */
   async clearOwnerNotes(ownerId: string): Promise<number> {
