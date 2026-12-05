@@ -56,7 +56,7 @@ export async function runYivenoCurrentClue(input: {
       personaId: input.clue.personaId,
       ranked: abstain ? [] : sliced,
       abstain,
-      latencyMs: Math.round(wallClockMs() - started),
+      latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 1,
       embedCalls: Math.max(0, rt.embedCallCount - embedBefore),
       error: null
@@ -68,7 +68,7 @@ export async function runYivenoCurrentClue(input: {
       personaId: input.clue.personaId,
       ranked: [],
       abstain: true,
-      latencyMs: Math.round(wallClockMs() - started),
+      latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 0,
       embedCalls: Math.max(0, rt.embedCallCount - embedBefore),
       error: error instanceof Error ? error.message : String(error)

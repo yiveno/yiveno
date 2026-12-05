@@ -141,14 +141,26 @@ function writeArmJsonl(path: string, rows: ArmClueOutput[]): void {
   writeFileSync(path, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`, 'utf8')
 }
 
-/** 可复用的臂输出：无 error；Strong 还须匹配 E1-07 冻结 configId。 */
+/**
+ * 可复用的臂输出：无 error；墙钟 latencyMs>0；Strong 还须匹配当前冻结 configId。
+ * E1b：作废 pre-E1b 的 invalid 零延迟行与旧 Strong 配置行。
+ */
 function isReusableArmRow(row: ArmClueOutput | undefined, arm: RagMsArmId): row is ArmClueOutput {
   if (row == null) return false
   if (row.error != null && row.error !== '') return false
+  if (!(typeof row.latencyMs === 'number' && row.latencyMs > 0)) return false
   if (arm === 'rag_strong') {
     return row.strongConfigId === RAG_STRONG_CONFIG_ID
   }
   return true
+}
+
+/** 按臂标注延迟列是否全部为实测墙钟（hrtime）。 */
+function latencyValidityForArm(rows: readonly ArmClueOutput[]): string {
+  if (rows.length === 0) return 'empty'
+  const invalid = rows.filter(r => !(typeof r.latencyMs === 'number' && r.latencyMs > 0)).length
+  if (invalid === 0) return 'valid_wall_clock_hrtime'
+  return `invalid_zero_or_missing_latency_rows:${invalid}`
 }
 
 /** Strong 失败面（含 llm_empty / JSON 解析；计入指标，不剔除）。 */
@@ -421,23 +433,23 @@ async function phaseRunDev(options: {
     ...manifest.armParams,
     rag_strong: {
       ...strongFrozen,
-      note: 'E1-07 冻结：事故期/旧配置 Strong 行一律作废；仅 configId 匹配行可入表'
+      note: 'E1b-02 冻结 e1b-strong-v2：JSON 模式 + empty/parse 同 prompt≤2 重试 + 截断容错；旧 config 行一律作废'
     }
   }
   manifest.prompts = {
     ragStrongRewrite: strongFrozen.prompts.rewrite,
     ragStrongRerank: strongFrozen.prompts.rerank
   }
-  if (!manifest.notes.some(n => n.includes('E1-07'))) {
+  if (!manifest.notes.some(n => n.includes('e1b-strong-v2'))) {
     manifest.notes.push(
-      `E1-07 Strong configId=${RAG_STRONG_CONFIG_ID} promptsSha256=${strongFrozen.promptsSha256}；insufficient_balance 立即停跑`
+      `E1b Strong configId=${RAG_STRONG_CONFIG_ID} promptsSha256=${strongFrozen.promptsSha256} maxTokens=${strongFrozen.maxTokens} response_format=json_object；insufficient_balance 立即停跑`
     )
   }
   const cacheSha = embed.flushCache()
   manifest.embedCacheSha256 = cacheSha
   saveManifest(manifest)
   console.log(
-    `[rag-memorysim] E1-07 strong config frozen id=${RAG_STRONG_CONFIG_ID} promptsSha=${strongFrozen.promptsSha256.slice(0, 12)}…`
+    `[rag-memorysim] E1b strong config frozen id=${RAG_STRONG_CONFIG_ID} promptsSha=${strongFrozen.promptsSha256.slice(0, 12)}…`
   )
 
   // —— 逐线索四臂（Strong 仅复用 configId 匹配行；余额不足整次中止） ——
@@ -580,6 +592,12 @@ async function phaseRunDev(options: {
     strongConfigId: RAG_STRONG_CONFIG_ID,
     strongFailureSurface: strongFailure,
     latencyClock: 'process.hrtime.bigint_ms',
+    latencyValidity: {
+      rag_base: latencyValidityForArm(outputsByArm.rag_base),
+      rag_strong: latencyValidityForArm(outputsByArm.rag_strong),
+      yiveno_current: latencyValidityForArm(outputsByArm.yiveno_current),
+      yiveno_core: latencyValidityForArm(outputsByArm.yiveno_core)
+    },
     embed: { model: embed.state.model, dim: embed.state.dim, cacheSha: finalCacheSha },
     llm: {
       model: llm.state.model,

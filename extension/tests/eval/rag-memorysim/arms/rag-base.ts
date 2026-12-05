@@ -96,7 +96,8 @@ export async function runRagBaseClue(input: {
     personaId: input.clue.personaId,
     ranked: abstain ? [] : ranked,
     abstain,
-    latencyMs: Math.round(wallClockMs() - started),
+    // 亚毫秒夹到 1，避免 hrtime 整毫秒下记成 0 被当成 invalid 复用行
+    latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
     llmCalls: 0,
     embedCalls: 1,
     error: null

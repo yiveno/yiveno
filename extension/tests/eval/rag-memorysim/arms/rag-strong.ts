@@ -102,14 +102,14 @@ export async function runRagStrongClue(input: {
       personaId: input.clue.personaId,
       ranked,
       abstain: parsed.abstain || ranked.length === 0,
-      latencyMs: Math.max(0, wallClockMs() - started),
+      latencyMs: Math.max(1, wallClockMs() - started),
       llmCalls,
       embedCalls,
       error: null,
       strongConfigId: RAG_STRONG_CONFIG_ID
     }
   } catch (error) {
-    // E1-07：余额不足必须冒泡停跑，禁止写成 clue 级 error 后继续拼表
+    // 余额不足必须冒泡停跑，禁止写成 clue 级 error 后继续拼表
     if (isInsufficientBalanceError(error)) throw error
     return {
       clueId: input.clue.id,
@@ -117,7 +117,7 @@ export async function runRagStrongClue(input: {
       personaId: input.clue.personaId,
       ranked: [],
       abstain: true,
-      latencyMs: Math.max(0, wallClockMs() - started),
+      latencyMs: Math.max(1, wallClockMs() - started),
       llmCalls,
       embedCalls,
       error: error instanceof Error ? error.message : String(error),

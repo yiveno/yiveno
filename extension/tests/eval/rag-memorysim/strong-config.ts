@@ -1,5 +1,6 @@
 /**
- * E1-07：RAG-Strong 最终配置冻结（与代码常量同源；写入 manifest，禁止混配旧行）。
+ * RAG-Strong 最终配置冻结（与代码常量同源；写入 manifest，禁止混配旧行）。
+ * E1b：configId=e1b-strong-v2（JSON 模式 + 解析重试 + 更高 max_tokens）。
  */
 
 import { createHash } from 'node:crypto'
@@ -10,14 +11,20 @@ import { RAG_STRONG_RERANK_PROMPT, RAG_STRONG_REWRITE_PROMPT } from './prompts'
 /** 候选正文截断字符数（仅 rerank 上下文；检索仍用全文）。 */
 export const RAG_STRONG_CANDIDATE_TEXT_CHARS = 500 as const
 
-/** DeepSeek chat completions max_tokens。 */
-export const RAG_STRONG_LLM_MAX_TOKENS = 2048 as const
+/** DeepSeek chat completions max_tokens（E1b 上调以降低截断）。 */
+export const RAG_STRONG_LLM_MAX_TOKENS = 8192 as const
 
-/** 可重试错误的退避（ms）；insufficient_balance 不在此列、立即停跑。 */
-export const RAG_STRONG_LLM_RETRY_DELAYS_MS = [500, 1500, 4000] as const
+/**
+ * empty/parse 同 prompt 重试退避（ms）；至多 2 次重试（共 3 次尝试）。
+ * insufficient_balance 不在此列、立即停跑。
+ */
+export const RAG_STRONG_LLM_RETRY_DELAYS_MS = [500, 1500] as const
 
 /** 配置版本 id（改任一冻结字段须 bump）。 */
-export const RAG_STRONG_CONFIG_ID = 'e107-strong-v1' as const
+export const RAG_STRONG_CONFIG_ID = 'e1b-strong-v2' as const
+
+/** DeepSeek Chat Completions JSON 模式（强制对象输出）。 */
+export const RAG_STRONG_RESPONSE_FORMAT = { type: 'json_object' } as const
 
 export type RagStrongFrozenConfig = {
   configId: typeof RAG_STRONG_CONFIG_ID
@@ -29,10 +36,12 @@ export type RagStrongFrozenConfig = {
   rerankTopK: 5
   rrfPool: 60
   llmTransport: 'deepseek_chat_completions_direct'
+  responseFormat: typeof RAG_STRONG_RESPONSE_FORMAT
   retry: {
     delaysMs: readonly number[]
     retryOn: string[]
     stopImmediatelyOn: string[]
+    maxRetries: 2
   }
   prompts: {
     rewrite: string
@@ -57,10 +66,18 @@ export function buildRagStrongFrozenConfig(): RagStrongFrozenConfig {
     rerankTopK: 5,
     rrfPool: 60,
     llmTransport: 'deepseek_chat_completions_direct',
+    responseFormat: RAG_STRONG_RESPONSE_FORMAT,
     retry: {
       delaysMs: [...RAG_STRONG_LLM_RETRY_DELAYS_MS],
-      retryOn: ['llm_empty_response', 'llm_failed(non-balance)', 'fetch/5xx/timeout'],
-      stopImmediatelyOn: ['insufficient_balance']
+      retryOn: [
+        'llm_empty_response',
+        'llm_json_missing',
+        'JSON Parse error',
+        'llm_failed(non-balance)',
+        'fetch/5xx/timeout'
+      ],
+      stopImmediatelyOn: ['insufficient_balance'],
+      maxRetries: 2
     },
     prompts,
     promptsSha256

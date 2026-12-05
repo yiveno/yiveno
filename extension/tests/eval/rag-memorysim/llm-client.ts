@@ -1,7 +1,7 @@
 /**
  * RAG-Strong LLM 客户端：直连 DeepSeek Chat Completions（deepseek-flash · T=0）。
+ * E1b：response_format=json_object；仅缓存可解析 JSON；empty/parse 同 prompt 至多重试 2 次。
  * 不走 /api/ai/hosted/complete（该路由强制 NLU system 指纹，不适配自定义 rewrite/rerank prompt）。
- * Yiveno-Current 理解层仍走生产 hosted completer。
  */
 
 import { createHash } from 'node:crypto'
@@ -11,8 +11,10 @@ import { dirname } from 'node:path'
 import { RAG_MS_LLM_CACHE_PATH, RAG_MS_LLM_MODEL, RAG_MS_LLM_TEMPERATURE } from './constants'
 import {
   InsufficientBalanceAbortError,
+  RAG_STRONG_CONFIG_ID,
   RAG_STRONG_LLM_MAX_TOKENS,
-  RAG_STRONG_LLM_RETRY_DELAYS_MS
+  RAG_STRONG_LLM_RETRY_DELAYS_MS,
+  RAG_STRONG_RESPONSE_FORMAT
 } from './strong-config'
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
@@ -30,9 +32,11 @@ function cacheKey(messages: ChatMessage[], taskKind: string): string {
   return createHash('sha256')
     .update(
       JSON.stringify({
+        configId: RAG_STRONG_CONFIG_ID,
         model: RAG_MS_LLM_MODEL,
         temperature: RAG_MS_LLM_TEMPERATURE,
         maxTokens: RAG_STRONG_LLM_MAX_TOKENS,
+        responseFormat: RAG_STRONG_RESPONSE_FORMAT,
         taskKind,
         messages
       })
@@ -54,14 +58,90 @@ function saveCache(path: string, cache: Map<string, string>): void {
   writeFileSync(path, JSON.stringify(Object.fromEntries(cache)), 'utf8')
 }
 
-function extractJsonObject(text: string): unknown {
+/**
+ * 提取首个完整 JSON 对象：优先括号深度匹配；截断时尝试闭合修复。
+ */
+export function extractJsonObject(text: string): unknown {
   const trimmed = text.trim()
+  if (!trimmed) throw new Error('llm_empty_response')
   const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/)
   const raw = fence ? fence[1]!.trim() : trimmed
   const start = raw.indexOf('{')
-  const end = raw.lastIndexOf('}')
-  if (start < 0 || end < start) throw new Error('llm_json_missing')
-  return JSON.parse(raw.slice(start, end + 1))
+  if (start < 0) throw new Error('llm_json_missing')
+
+  let depth = 0
+  let inStr = false
+  let esc = false
+  for (let i = start; i < raw.length; i += 1) {
+    const ch = raw[i]!
+    if (inStr) {
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+      continue
+    }
+    if (ch === '"') {
+      inStr = true
+      continue
+    }
+    if (ch === '{') depth += 1
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) {
+        try {
+          return JSON.parse(raw.slice(start, i + 1))
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error)
+          throw new Error(`JSON Parse error: ${msg}`)
+        }
+      }
+    }
+  }
+
+  const repaired = tryRepairTruncatedJson(raw.slice(start))
+  if (repaired != null) return repaired
+  throw new Error('llm_json_missing')
+}
+
+/** 尽力闭合未完成的 JSON 对象（截断容错；失败返回 null）。 */
+function tryRepairTruncatedJson(fragment: string): unknown | null {
+  let s = fragment.trim()
+  if (!s.startsWith('{')) return null
+  // 若停在未闭合字符串内，截到最后一个完整键值附近再补引号
+  let inStr = false
+  let esc = false
+  for (const ch of s) {
+    if (inStr) {
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+    } else if (ch === '"') inStr = true
+  }
+  if (inStr) s += '"'
+
+  // 去掉尾部悬空逗号后再按栈闭合
+  s = s.replace(/,\s*$/, '')
+  const stack: string[] = []
+  inStr = false
+  esc = false
+  for (const ch of s) {
+    if (inStr) {
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+      continue
+    }
+    if (ch === '"') inStr = true
+    else if (ch === '{') stack.push('}')
+    else if (ch === '[') stack.push(']')
+    else if (ch === '}' || ch === ']') stack.pop()
+  }
+  while (stack.length > 0) s += stack.pop()
+  try {
+    return JSON.parse(s)
+  } catch {
+    return null
+  }
 }
 
 function resolveDeepSeekUrl(): string {
@@ -76,6 +156,12 @@ function throwIfInsufficientBalance(message: string): void {
   if (/insufficient_balance/i.test(message)) {
     throw new InsufficientBalanceAbortError(message)
   }
+}
+
+function isRetryableLlmError(message: string): boolean {
+  return /llm_empty_response|llm_json_missing|JSON Parse error|llm_failed|fetch failed|ECONNRESET|ETIMEDOUT|http_5\d\d/i.test(
+    message
+  )
 }
 
 export function createLlmClient(input: {
@@ -128,6 +214,7 @@ export function createLlmClient(input: {
         model: RAG_MS_LLM_MODEL,
         temperature: RAG_MS_LLM_TEMPERATURE,
         max_tokens: RAG_STRONG_LLM_MAX_TOKENS,
+        response_format: RAG_STRONG_RESPONSE_FORMAT,
         messages: chatMessages
       })
     })
@@ -156,11 +243,23 @@ export function createLlmClient(input: {
   }
 
   async function completeText(messages: ChatMessage[], taskKind: string): Promise<string> {
+    // 文本路径仍走 JSON 完成（Strong 仅 JSON）；保持 API 兼容
+    const parsed = await completeJson(messages, taskKind)
+    return JSON.stringify(parsed)
+  }
+
+  async function completeJson(messages: ChatMessage[], taskKind: string): Promise<unknown> {
     const key = cacheKey(messages, taskKind)
     const hit = cache.get(key)
     if (hit != null) {
-      state.cacheHits += 1
-      return hit
+      try {
+        const parsed = extractJsonObject(hit)
+        state.cacheHits += 1
+        return parsed
+      } catch {
+        // 坏缓存（截断等）丢弃后重拉
+        cache.delete(key)
+      }
     }
     state.cacheMisses += 1
     const delaysMs = RAG_STRONG_LLM_RETRY_DELAYS_MS
@@ -168,27 +267,19 @@ export function createLlmClient(input: {
     for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
       try {
         const text = await completeTextOnce(messages)
+        const parsed = extractJsonObject(text)
         cache.set(key, text)
         saveCache(cachePath, cache)
-        return text
+        return parsed
       } catch (error) {
         if (error instanceof InsufficientBalanceAbortError) throw error
         last = error instanceof Error ? error : new Error(String(error))
         throwIfInsufficientBalance(last.message)
-        const retryable =
-          /llm_empty_response|llm_failed|fetch failed|ECONNRESET|ETIMEDOUT|http_5\d\d/i.test(
-            last.message
-          )
-        if (!retryable || attempt === delaysMs.length) throw last
+        if (!isRetryableLlmError(last.message) || attempt === delaysMs.length) throw last
         await new Promise(r => setTimeout(r, delaysMs[attempt]!))
       }
     }
     throw last ?? new Error('llm_failed')
-  }
-
-  async function completeJson(messages: ChatMessage[], taskKind: string): Promise<unknown> {
-    const text = await completeText(messages, taskKind)
-    return extractJsonObject(text)
   }
 
   return {

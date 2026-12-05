@@ -51,7 +51,7 @@ export async function runYivenoCoreClue(input: {
       personaId: input.clue.personaId,
       ranked,
       abstain,
-      latencyMs: Math.round(wallClockMs() - started),
+      latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 0,
       embedCalls: 1,
       error: null
@@ -63,7 +63,7 @@ export async function runYivenoCoreClue(input: {
       personaId: input.clue.personaId,
       ranked: [],
       abstain: true,
-      latencyMs: Math.round(wallClockMs() - started),
+      latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 0,
       embedCalls: 0,
       error: error instanceof Error ? error.message : String(error)

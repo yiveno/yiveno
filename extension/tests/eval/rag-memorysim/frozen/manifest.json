@@ -7,21 +7,29 @@
     },
     "rag_strong": {
       "candidateTextChars": 500,
-      "configId": "e107-strong-v1",
+      "configId": "e1b-strong-v2",
       "llmTransport": "deepseek_chat_completions_direct",
-      "maxTokens": 2048,
+      "maxTokens": 8192,
       "model": "deepseek-flash",
-      "note": "E1-07 冻结：事故期/旧配置 Strong 行一律作废；仅 configId 匹配行可入表",
+      "note": "E1b-02 冻结 e1b-strong-v2：JSON 模式 + empty/parse 同 prompt≤2 重试 + 截断容错；旧 config 行一律作废",
       "prompts": {
         "rerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",
         "rewrite": "You are a retrieval query rewriter for a personal saved-item search system (bookmarks and text excerpts).\n\nGiven the user's memory clue, produce a JSON object with:\n- \"rewritten\": one clear, self-contained search query that preserves the user's intent and concrete entities (titles, topics, sites, time cues).\n- \"expansions\": 3 to 6 short alternate phrasings or key phrases that could appear in the saved title, body, URL, or save date. Prefer synonyms, morphological variants, and likely title wording. Do NOT invent facts that contradict the clue.\n- \"must_terms\": up to 5 high-signal tokens that should appear in a relevant document if the clue is specific.\n- \"abstain_hint\": true if the clue looks like it refers to something that was never saved or is deliberately false; otherwise false.\n\nRules:\n- Keep proper nouns and distinctive tokens.\n- Expand abbreviations only when the expansion is unambiguous from the clue alone.\n- Do not add personal trivia, behavior signals, or invented authors/sources.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n"
       },
       "promptsSha256": "5ce5b90fd4b2f7d849ada2583ca99d420a5cc22aa2ce60498199500c2b30ee8e",
       "rerankTopK": 5,
+      "responseFormat": { "type": "json_object" },
       "retrievalTopK": 30,
       "retry": {
-        "delaysMs": [500, 1500, 4000],
-        "retryOn": ["llm_empty_response", "llm_failed(non-balance)", "fetch/5xx/timeout"],
+        "delaysMs": [500, 1500],
+        "maxRetries": 2,
+        "retryOn": [
+          "llm_empty_response",
+          "llm_json_missing",
+          "JSON Parse error",
+          "llm_failed(non-balance)",
+          "fetch/5xx/timeout"
+        ],
         "stopImmediatelyOn": ["insufficient_balance"]
       },
       "rrfPool": 60,
@@ -127,7 +135,7 @@
   "createdAt": "2026-12-04T14:42:18.707Z",
   "embedCacheCommand": "cd extension && bun run rag-memorysim:run -- --phase embed-cache",
   "embedCachePath": "runs/embed-cache.json",
-  "embedCacheSha256": "bcef85d10ac7978b55fc03cd5b4b9a0094454a8318573da84a1fde39e935c939",
+  "embedCacheSha256": "49ec5d4746e65e1c03418a60730554b04a01c7ce2643f0a3a2fd3ef3f7d32380",
   "embedModel": "@cf/baai/bge-m3",
   "endIso": "2026-11-28",
   "falseMemoryRules": {
@@ -158,7 +166,8 @@
     "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
     "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
     "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
-    "E1-07 Strong config frozen; void pre-e107 strong rows"
+    "E1-07 Strong config frozen; void pre-e107 strong rows",
+    "E1b Strong configId=e1b-strong-v2 promptsSha256=5ce5b90fd4b2f7d849ada2583ca99d420a5cc22aa2ce60498199500c2b30ee8e maxTokens=8192 response_format=json_object；insufficient_balance 立即停跑"
   ],
   "prompts": {
     "ragStrongRerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",

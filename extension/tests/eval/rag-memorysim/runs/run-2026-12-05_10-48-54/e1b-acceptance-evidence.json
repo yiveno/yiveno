@@ -1,0 +1,22 @@
+{
+  "runId": "run-2026-12-05_10-48-54",
+  "checks": {
+    "rag_base": {
+      "n": 896,
+      "diffs": []
+    },
+    "rag_strong": {
+      "n": 896,
+      "diffs": []
+    },
+    "yiveno_current": {
+      "n": 896,
+      "diffs": []
+    },
+    "yiveno_core": {
+      "n": 896,
+      "diffs": []
+    }
+  },
+  "allMicroMatch": true
+}
