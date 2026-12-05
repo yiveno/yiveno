@@ -52,6 +52,16 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   }
 }))
 
+vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
+  remapOwnerBucket: vi.fn(async () => ({
+    remappedItems: 0,
+    remappedRegionPreviews: 0,
+    remappedPortraitFacts: 0,
+    remappedPagePreviews: 0,
+    remappedBehaviorStats: 0
+  }))
+}))
+
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: vi.fn(),
