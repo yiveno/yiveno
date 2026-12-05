@@ -98,6 +98,10 @@ import {
 import { pickVoiceRecallOpenCandidate } from '@/application/recall/voice-recall-open'
 import type { RecallResult } from '@/core/recall/recall-result'
 import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
+import {
+  downloadLocalMemoryBackup,
+  localMemoryBackupFilename
+} from '@/infrastructure/browser/download-local-memory-envelope'
 import { readBrowserOnline, subscribeBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { subscribeActiveTabNavigation } from '@/infrastructure/browser/subscribe-active-tab-navigation'
 import { subscribeGettingStartedTabOpen } from '@/infrastructure/browser/subscribe-getting-started-tab-open'
@@ -1014,28 +1018,13 @@ async function exportAfterSignOutRemap(): Promise<void> {
       showToastError(t('sidepanel_sign_out_remap_export_failed'))
       return
     }
-    const blob = new Blob(
-      [
-        JSON.stringify(
-          {
-            exportedAt: new Date().toISOString(),
-            ownerId: response.ownerId,
-            items: response.items,
-            memoryNotes: response.memoryNotes,
-            memoryNotesMeta: response.memoryNotesMeta
-          },
-          null,
-          2
-        )
-      ],
-      { type: 'application/json' }
-    )
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `yiveno-memory-export-${new Date().toISOString().slice(0, 10)}.json`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    downloadLocalMemoryBackup({
+      filename: localMemoryBackupFilename('yiveno-memory-export'),
+      ownerId: response.ownerId,
+      items: response.items,
+      memoryNotes: response.memoryNotes,
+      memoryNotesMeta: response.memoryNotesMeta
+    })
   } catch {
     showToastError(t('sidepanel_sign_out_remap_export_failed'))
   } finally {

@@ -187,7 +187,15 @@ export type ResolveLoginMigrationResponse =
   | {
       ok: true
       action: 'export'
+      /** 主源 owner（多源=collect 序首位）。 */
+      ownerId: string
       items: MemoryItem[]
+      /** Dreaming L3 命题（与 EXPORT_LOCAL_MEMORY 同构）。 */
+      memoryNotes: MemoryNoteRecord[]
+      /** L3 meta（多源已合并命中/编译累计并重置游标；无则为 null）。 */
+      memoryNotesMeta: MemoryNotesMeta | null
+      /** 本次导出覆盖的全部源桶。 */
+      sourceOwnerIds: string[]
     }
   | {
       ok: true

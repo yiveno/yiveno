@@ -98,6 +98,10 @@ import {
 } from '@/pages/settings/third-party-source-status-copy'
 import { t } from '@/infrastructure/i18n/t'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
+import {
+  downloadLocalMemoryBackup,
+  localMemoryBackupFilename
+} from '@/infrastructure/browser/download-local-memory-envelope'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import {
@@ -1491,38 +1495,6 @@ export function useSettingsPage() {
     }
   }
 
-  /** 下载当前 owner 本机记忆 JSON（含 L3；formatVersion 仅文件信封，不进 SW 响应）。 */
-  function downloadLocalMemoryExportJson(
-    ownerId: string,
-    items: unknown[],
-    memoryNotes: unknown[],
-    memoryNotesMeta: unknown
-  ): void {
-    const blob = new Blob(
-      [
-        JSON.stringify(
-          {
-            formatVersion: 1,
-            exportedAt: new Date().toISOString(),
-            ownerId,
-            items,
-            memoryNotes,
-            memoryNotesMeta
-          },
-          null,
-          2
-        )
-      ],
-      { type: 'application/json' }
-    )
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `yiveno-memory-export-${new Date().toISOString().slice(0, 10)}.json`
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
-
   /** 从其它标签（如官网登录）返回时刷新同步相关登录态。 */
   function refreshSyncContextOnVisible() {
     if (!shouldRefreshSyncContextOnVisibility(document.visibilityState === 'visible')) {
@@ -1883,12 +1855,13 @@ export function useSettingsPage() {
         showToastError(tAccountSyncError(response.errorCode))
         return
       }
-      downloadLocalMemoryExportJson(
-        response.ownerId,
-        response.items,
-        response.memoryNotes,
-        response.memoryNotesMeta
-      )
+      downloadLocalMemoryBackup({
+        filename: localMemoryBackupFilename('yiveno-memory-export'),
+        ownerId: response.ownerId,
+        items: response.items,
+        memoryNotes: response.memoryNotes,
+        memoryNotesMeta: response.memoryNotesMeta
+      })
       showToastSuccess(t('settings_privacy_export_done', [String(response.items.length)]))
     } catch {
       showToastError(t('settings_error_local_export'))
@@ -2369,7 +2342,6 @@ export function useSettingsPage() {
     dataError,
     dataWorking,
     deleteAccountDialogOpen,
-    downloadLocalMemoryExportJson,
     executeClearLocalMemory,
     executeClearLocalRecallAdaptation,
     executeDeleteCloudMemory,

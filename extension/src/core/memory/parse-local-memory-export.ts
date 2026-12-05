@@ -7,6 +7,9 @@ import { z } from 'zod'
 
 import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
 
+/** Backup 文件信封 formatVersion（与 build-local-memory-envelope 共用）。 */
+export const LOCAL_MEMORY_BACKUP_FORMAT_VERSION = 1 as const
+
 export class LocalMemoryBackupParseError extends Error {
   readonly errorCode: LocalMemoryImportErrorCode
 
@@ -23,11 +26,13 @@ const localMemoryBackupEnvelopeSchema = z.object({
   ownerId: z.string().min(1),
   items: z.array(z.unknown()),
   memoryNotes: z.array(z.unknown()).optional(),
-  memoryNotesMeta: z.unknown().optional()
+  memoryNotesMeta: z.unknown().optional(),
+  /** 多源桶导出附带；解析时忽略，仅校验不挡。 */
+  sourceOwnerIds: z.array(z.string().min(1)).optional()
 })
 
 export type ParsedLocalMemoryBackup = {
-  formatVersion: 1
+  formatVersion: typeof LOCAL_MEMORY_BACKUP_FORMAT_VERSION
   ownerId: string
   items: unknown[]
   memoryNotes: unknown[]
@@ -59,7 +64,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     // 历史文件：无版本视为 v1
   } else if (!Number.isInteger(formatVersion) || formatVersion < 1) {
     throw new LocalMemoryBackupParseError('LOCAL_IMPORT_INVALID_FORMAT')
-  } else if (formatVersion > 1) {
+  } else if (formatVersion > LOCAL_MEMORY_BACKUP_FORMAT_VERSION) {
     throw new LocalMemoryBackupParseError('LOCAL_IMPORT_UNSUPPORTED_VERSION')
   }
 
@@ -70,7 +75,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
   }
 
   return {
-    formatVersion: 1,
+    formatVersion: LOCAL_MEMORY_BACKUP_FORMAT_VERSION,
     ownerId,
     items,
     memoryNotes: memoryNotes ?? [],

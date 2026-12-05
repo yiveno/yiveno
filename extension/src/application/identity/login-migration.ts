@@ -7,6 +7,7 @@
 import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
+import { DREAMING_SCHEMA_VERSION } from '@/core/dreaming/dreaming-constants'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   getAccountBinding,
@@ -19,6 +20,13 @@ import {
   getSignOutRemapMarker
 } from '@/infrastructure/identity/residual-provenance-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import {
+  createEmptyMemoryNotesMeta,
+  type MemoryNoteRecord,
+  type MemoryNotesMeta
+} from '@/infrastructure/indexeddb/memory-notes-types'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 /** 残留决策推荐动作。 */
@@ -186,24 +194,127 @@ export async function importLoginMigration(accountId: string): Promise<{
   }
 }
 
-/** Export：全部源桶全部条目（含软删）。 */
-export async function exportLoginMigrationExcerpts(accountId: string): Promise<MemoryItem[]> {
+/** 登录迁移 Export 载荷（与 EXPORT_LOCAL_MEMORY 成功体同构 + sourceOwnerIds）。 */
+export type LoginMigrationExportPayload = {
+  ownerId: string
+  items: MemoryItem[]
+  memoryNotes: MemoryNoteRecord[]
+  memoryNotesMeta: MemoryNotesMeta | null
+  sourceOwnerIds: string[]
+}
+
+/**
+ * 多源桶 meta 合并：noteHitCounts 叠加、编译累计相加、游标重置。
+ * 无任一源 meta → null；单源原样返回（仅改挂主源 ownerId）。
+ */
+export function mergeLoginMigrationNotesMeta(input: {
+  primaryOwnerId: string
+  metas: MemoryNotesMeta[]
+  noteCount: number
+}): MemoryNotesMeta | null {
+  if (input.metas.length === 0) {
+    return null
+  }
+  if (input.metas.length === 1) {
+    const only = input.metas[0]!
+    return only.ownerId === input.primaryOwnerId ? only : { ...only, ownerId: input.primaryOwnerId }
+  }
+
+  const noteHitCounts: Record<string, number> = {}
+  let compilePromptTokensTotal = 0
+  let compileCompletionTokensTotal = 0
+  let compileTotalTokensTotal = 0
+  let compileUsageCallCount = 0
+  let schemaVersion: number = DREAMING_SCHEMA_VERSION
+
+  for (const meta of input.metas) {
+    schemaVersion = Math.max(schemaVersion, meta.schemaVersion)
+    for (const [key, count] of Object.entries(meta.noteHitCounts)) {
+      noteHitCounts[key] = (noteHitCounts[key] ?? 0) + count
+    }
+    compilePromptTokensTotal += meta.compilePromptTokensTotal
+    compileCompletionTokensTotal += meta.compileCompletionTokensTotal
+    compileTotalTokensTotal += meta.compileTotalTokensTotal
+    compileUsageCallCount += meta.compileUsageCallCount
+  }
+
+  const merged: MemoryNotesMeta = {
+    ...createEmptyMemoryNotesMeta(input.primaryOwnerId),
+    schemaVersion,
+    itemCount: input.noteCount,
+    dirty: true,
+    // 多源合并后游标无意义，重置以免饿死缺口
+    lastDreamRunId: null,
+    lastCursor: '',
+    lastRunAt: null,
+    builtAt: null,
+    noteHitCounts,
+    compilePromptTokensTotal,
+    compileCompletionTokensTotal,
+    compileTotalTokensTotal,
+    compileUsageCallCount
+  }
+  return merged
+}
+
+/**
+ * Export：全部源桶条目（含软删）+ L3 命题/meta。
+ * 多源时 ownerId=主源（collect 序首位），附 sourceOwnerIds；meta 合并命中与编译累计并重置游标。
+ * 导出非终态（用户可「返回选择」）；不清 provenance / remap marker。
+ */
+export async function exportLoginMigrationBackup(
+  accountId: string
+): Promise<LoginMigrationExportPayload> {
   const startedAt = flowStart('Identity', '登录残留 Export', { accountId })
   try {
     const { sourceOwnerIds } = await collectResidualSources(accountId)
     const items: MemoryItem[] = []
+    const memoryNotes: MemoryNoteRecord[] = []
+    const metas: MemoryNotesMeta[] = []
+
     for (const ownerId of sourceOwnerIds) {
       const bucket = await memoryItemRepository.listAllByOwnerId(ownerId, {
         includeDeleted: true
       })
       items.push(...bucket)
+
+      const noteCount = await memoryNotesRepository.countByOwner(ownerId)
+      if (noteCount > 0) {
+        const notes = await memoryNotesRepository.listByOwnerUpdated({
+          ownerId,
+          limit: noteCount
+        })
+        memoryNotes.push(...notes)
+      }
+
+      const meta = await memoryNotesMetaRepository.getMeta(ownerId)
+      if (meta != null) {
+        metas.push(meta)
+      }
     }
-    // 导出非终态（用户可「返回选择」）；不清 provenance / remap marker
-    flowOk('Identity', '登录残留 Export', startedAt, {
-      itemCount: items.length,
-      sourceOwnerCount: sourceOwnerIds.length
+
+    const primaryOwnerId = sourceOwnerIds[0] ?? accountId
+    const memoryNotesMeta = mergeLoginMigrationNotesMeta({
+      primaryOwnerId,
+      metas,
+      noteCount: memoryNotes.length
     })
-    return items
+
+    const payload: LoginMigrationExportPayload = {
+      ownerId: primaryOwnerId,
+      items,
+      memoryNotes,
+      memoryNotesMeta,
+      sourceOwnerIds
+    }
+    flowOk('Identity', '登录残留 Export', startedAt, {
+      ownerId: payload.ownerId,
+      itemCount: payload.items.length,
+      noteCount: payload.memoryNotes.length,
+      hasMeta: payload.memoryNotesMeta != null,
+      sourceOwnerCount: payload.sourceOwnerIds.length
+    })
+    return payload
   } catch (error) {
     flowFail('Identity', '登录残留 Export', startedAt, error)
     throw error

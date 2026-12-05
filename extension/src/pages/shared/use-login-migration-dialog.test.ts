@@ -7,10 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const resolveLoginMigrationMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const showToastSuccessMock = vi.hoisted(() => vi.fn())
+const downloadLocalMemoryBackupMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   resolveLoginMigration: (...args: unknown[]) => resolveLoginMigrationMock(...args),
   fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args)
+}))
+
+vi.mock('@/infrastructure/browser/download-local-memory-envelope', () => ({
+  downloadLocalMemoryBackup: (...args: unknown[]) => downloadLocalMemoryBackupMock(...args),
+  localMemoryBackupFilename: () => 'yiveno-residual-backup-2026-12-05.json'
 }))
 
 vi.mock('@/infrastructure/i18n/t', () => ({
@@ -48,6 +54,7 @@ describe('useLoginMigrationDialog action 置位', () => {
     resolveLoginMigrationMock.mockReset()
     fetchLoginMigrationStatusMock.mockReset()
     showToastSuccessMock.mockReset()
+    downloadLocalMemoryBackupMock.mockReset()
   })
 
   afterEach(() => {
@@ -89,21 +96,30 @@ describe('useLoginMigrationDialog action 置位', () => {
     )
     harness = mountDialog()
 
-    // download 路径会点 a；jsdom 下可忽略
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-
     const pending = harness.api.runLoginMigrationExport()
     expect(harness.api.loginMigrationAction.value).toBe('export')
 
     resolveExport({
       ok: true,
       action: 'export',
-      items: [{ id: '1' }]
+      ownerId: 'owner-1',
+      items: [{ id: '1' }],
+      memoryNotes: [],
+      memoryNotesMeta: null,
+      sourceOwnerIds: ['owner-1']
     })
     await pending
 
     expect(harness.api.loginMigrationAction.value).toBeNull()
-    clickSpy.mockRestore()
+    expect(downloadLocalMemoryBackupMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ownerId: 'owner-1',
+        items: [{ id: '1' }],
+        memoryNotes: [],
+        memoryNotesMeta: null,
+        sourceOwnerIds: ['owner-1']
+      })
+    )
   })
 
   it('delete 进行中 action=delete，结束后清 null', async () => {

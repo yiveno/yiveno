@@ -4,7 +4,7 @@
 
 import {
   deleteLoginMigrationExcerpts,
-  exportLoginMigrationExcerpts,
+  exportLoginMigrationBackup,
   importLoginMigration,
   summarizeLoginMigrationForCurrentBinding
 } from '@/application/identity/login-migration'
@@ -106,12 +106,16 @@ export async function handleResolveLoginMigration(
       return { ok: true, action: 'import', ...result }
     }
     if (action === 'export') {
-      const items = await exportLoginMigrationExcerpts(accountId)
+      const payload = await exportLoginMigrationBackup(accountId)
       flowOk('Identity', 'RESOLVE_LOGIN_MIGRATION', startedAt, {
         action,
-        itemCount: items.length
+        ownerId: payload.ownerId,
+        itemCount: payload.items.length,
+        noteCount: payload.memoryNotes.length,
+        hasMeta: payload.memoryNotesMeta != null,
+        sourceOwnerCount: payload.sourceOwnerIds.length
       })
-      return { ok: true, action: 'export', items }
+      return { ok: true, action: 'export', ...payload }
     }
     const deleted = await deleteLoginMigrationExcerpts(accountId)
     flowOk('Identity', 'RESOLVE_LOGIN_MIGRATION', startedAt, { action, ...deleted })

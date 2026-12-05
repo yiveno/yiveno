@@ -12,7 +12,10 @@ const {
   clearSignOutRemapMarkerMock,
   getSignOutRemapMarkerMock,
   resetChromeBookmarkImportAfterLocalClearMock,
-  invalidateBookmarkSyncAlignmentCacheMock
+  invalidateBookmarkSyncAlignmentCacheMock,
+  countByOwnerMock,
+  listByOwnerUpdatedMock,
+  getMetaMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -25,7 +28,10 @@ const {
   clearSignOutRemapMarkerMock: vi.fn(),
   getSignOutRemapMarkerMock: vi.fn(),
   resetChromeBookmarkImportAfterLocalClearMock: vi.fn(),
-  invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
+  invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
+  countByOwnerMock: vi.fn(),
+  listByOwnerUpdatedMock: vi.fn(),
+  getMetaMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -57,6 +63,19 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
+vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
+  memoryNotesRepository: {
+    countByOwner: countByOwnerMock,
+    listByOwnerUpdated: listByOwnerUpdatedMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
+  memoryNotesMetaRepository: {
+    getMeta: getMetaMock
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -65,11 +84,13 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
 
 import {
   deleteLoginMigrationExcerpts,
-  exportLoginMigrationExcerpts,
+  exportLoginMigrationBackup,
   importLoginMigration,
+  mergeLoginMigrationNotesMeta,
   summarizeLoginMigration,
   summarizeLoginMigrationForCurrentBinding
 } from '@/application/identity/login-migration'
+import type { MemoryNotesMeta } from '@/infrastructure/indexeddb/memory-notes-types'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
 const localProfileId = '11111111-1111-4111-8111-111111111111'
@@ -94,6 +115,9 @@ describe('login-migration', () => {
     clearSignOutRemapMarkerMock.mockResolvedValue(undefined)
     remapOwnerIdMock.mockResolvedValue(0)
     replaceOwnerItemsMock.mockResolvedValue(0)
+    countByOwnerMock.mockResolvedValue(0)
+    listByOwnerUpdatedMock.mockResolvedValue([])
+    getMetaMock.mockResolvedValue(null)
   })
 
   it('仅书签不 pending', async () => {
@@ -224,7 +248,7 @@ describe('login-migration', () => {
     expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
   })
 
-  it('Export 全源含软删', async () => {
+  it('Export 全源含软删 + L3 同构字段', async () => {
     listOwnerBucketSummariesMock.mockResolvedValue([
       { ownerId: orphanId, activeCount: 1, totalCount: 2 }
     ])
@@ -248,12 +272,150 @@ describe('login-migration', () => {
         ]
       }
     )
+    countByOwnerMock.mockImplementation(async (ownerId: string) =>
+      ownerId === localProfileId ? 1 : 1
+    )
+    listByOwnerUpdatedMock.mockImplementation(async (input: { ownerId: string }) => [
+      { id: `note-${input.ownerId}`, ownerId: input.ownerId, text: 'p' }
+    ])
+    getMetaMock.mockImplementation(async (ownerId: string) =>
+      ownerId === localProfileId
+        ? {
+            ownerId: localProfileId,
+            schemaVersion: 1,
+            builtAt: '2026-01-01T00:00:00.000Z',
+            itemCount: 1,
+            dirty: false,
+            lastDreamRunId: 'dream_a',
+            lastCursor: 'cursor-a',
+            lastRunAt: '2026-01-02T00:00:00.000Z',
+            noteHitCounts: { 'note-local': 2 },
+            compilePromptTokensTotal: 10,
+            compileCompletionTokensTotal: 1,
+            compileTotalTokensTotal: 11,
+            compileUsageCallCount: 1
+          }
+        : {
+            ownerId: orphanId,
+            schemaVersion: 1,
+            builtAt: '2026-01-03T00:00:00.000Z',
+            itemCount: 1,
+            dirty: true,
+            lastDreamRunId: 'dream_b',
+            lastCursor: 'cursor-b',
+            lastRunAt: '2026-01-04T00:00:00.000Z',
+            noteHitCounts: { 'note-orphan': 3 },
+            compilePromptTokensTotal: 20,
+            compileCompletionTokensTotal: 2,
+            compileTotalTokensTotal: 22,
+            compileUsageCallCount: 2
+          }
+    )
 
-    const items = await exportLoginMigrationExcerpts(accountId)
-    expect(items.map(item => item.id).sort()).toEqual(['e0', 'e0d', 'e1', 'e1d'])
+    const payload = await exportLoginMigrationBackup(accountId)
+    expect(payload.ownerId).toBe(localProfileId)
+    expect(payload.sourceOwnerIds).toEqual([localProfileId, orphanId])
+    expect(payload.items.map(item => item.id).sort()).toEqual(['e0', 'e0d', 'e1', 'e1d'])
+    expect(payload.memoryNotes).toHaveLength(2)
+    expect(payload.memoryNotesMeta).toMatchObject({
+      ownerId: localProfileId,
+      noteHitCounts: { 'note-local': 2, 'note-orphan': 3 },
+      compilePromptTokensTotal: 30,
+      compileCompletionTokensTotal: 3,
+      compileTotalTokensTotal: 33,
+      compileUsageCallCount: 3,
+      lastCursor: '',
+      lastDreamRunId: null,
+      lastRunAt: null,
+      dirty: true
+    })
     // 导出非终态：不得提前清 provenance / remap marker
     expect(clearResidualProvenanceForOwnersMock).not.toHaveBeenCalled()
     expect(clearSignOutRemapMarkerMock).not.toHaveBeenCalled()
+  })
+
+  it('Export 单源 meta 原样（仅对齐主源 ownerId）', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([])
+    listAllByOwnerIdMock.mockResolvedValue([
+      { id: 'e0', type: 'text_excerpt', ownerId: localProfileId }
+    ])
+    countByOwnerMock.mockResolvedValue(1)
+    listByOwnerUpdatedMock.mockResolvedValue([
+      { id: 'note-1', ownerId: localProfileId, text: 'alone' }
+    ])
+    const meta: MemoryNotesMeta = {
+      ownerId: localProfileId,
+      schemaVersion: 1,
+      builtAt: '2026-01-01T00:00:00.000Z',
+      itemCount: 1,
+      dirty: false,
+      lastDreamRunId: 'dream_1',
+      lastCursor: 'cursor-1',
+      lastRunAt: '2026-01-02T00:00:00.000Z',
+      noteHitCounts: { 'note-1': 4 },
+      compilePromptTokensTotal: 5,
+      compileCompletionTokensTotal: 1,
+      compileTotalTokensTotal: 6,
+      compileUsageCallCount: 1
+    }
+    getMetaMock.mockResolvedValue(meta)
+
+    const payload = await exportLoginMigrationBackup(accountId)
+    expect(payload.ownerId).toBe(localProfileId)
+    expect(payload.sourceOwnerIds).toEqual([localProfileId])
+    expect(payload.memoryNotesMeta).toEqual(meta)
+  })
+
+  it('mergeLoginMigrationNotesMeta 多源叠加命中与编译累计并重置游标', () => {
+    const merged = mergeLoginMigrationNotesMeta({
+      primaryOwnerId: localProfileId,
+      noteCount: 2,
+      metas: [
+        {
+          ownerId: localProfileId,
+          schemaVersion: 1,
+          builtAt: '2026-01-01T00:00:00.000Z',
+          itemCount: 1,
+          dirty: false,
+          lastDreamRunId: 'a',
+          lastCursor: 'c1',
+          lastRunAt: '2026-01-02T00:00:00.000Z',
+          noteHitCounts: { n1: 1 },
+          compilePromptTokensTotal: 3,
+          compileCompletionTokensTotal: 1,
+          compileTotalTokensTotal: 4,
+          compileUsageCallCount: 1
+        },
+        {
+          ownerId: orphanId,
+          schemaVersion: 1,
+          builtAt: '2026-01-03T00:00:00.000Z',
+          itemCount: 1,
+          dirty: true,
+          lastDreamRunId: 'b',
+          lastCursor: 'c2',
+          lastRunAt: '2026-01-04T00:00:00.000Z',
+          noteHitCounts: { n2: 2 },
+          compilePromptTokensTotal: 7,
+          compileCompletionTokensTotal: 2,
+          compileTotalTokensTotal: 9,
+          compileUsageCallCount: 2
+        }
+      ]
+    })
+    expect(merged).toMatchObject({
+      ownerId: localProfileId,
+      itemCount: 2,
+      noteHitCounts: { n1: 1, n2: 2 },
+      compilePromptTokensTotal: 10,
+      compileCompletionTokensTotal: 3,
+      compileTotalTokensTotal: 13,
+      compileUsageCallCount: 3,
+      lastCursor: '',
+      lastDreamRunId: null,
+      lastRunAt: null,
+      dirty: true
+    })
   })
 
   it('匿名 provenance 孤儿桶导出后推荐仍为 import', async () => {
@@ -268,7 +430,7 @@ describe('login-migration', () => {
       [orphanId]: { origin: 'anonymous', since: '2026-08-01T00:00:00.000Z' }
     })
 
-    await exportLoginMigrationExcerpts(accountId)
+    await exportLoginMigrationBackup(accountId)
     expect(clearResidualProvenanceForOwnersMock).not.toHaveBeenCalled()
     expect(clearSignOutRemapMarkerMock).not.toHaveBeenCalled()
 

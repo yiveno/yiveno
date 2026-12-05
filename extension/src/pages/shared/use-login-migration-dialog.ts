@@ -8,6 +8,10 @@ import {
   fetchLoginMigrationStatus,
   resolveLoginMigration
 } from '@/infrastructure/messaging/background-client'
+import {
+  downloadLocalMemoryBackup,
+  localMemoryBackupFilename
+} from '@/infrastructure/browser/download-local-memory-envelope'
 import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
@@ -28,19 +32,6 @@ export function useLoginMigrationDialog() {
   const loginMigrationRecommendedAction = ref<LoginMigrationRecommendedAction>('import')
   /** Export 后提示是否删除未导入副本 */
   const loginMigrationDeleteAfterExportOpen = ref(false)
-
-  function downloadMigrationExportJson(items: unknown[]): void {
-    const blob = new Blob(
-      [JSON.stringify({ exportedAt: new Date().toISOString(), items }, null, 2)],
-      { type: 'application/json' }
-    )
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `yiveno-residual-backup-${new Date().toISOString().slice(0, 10)}.json`
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
 
   /** 已登录时盘点；有残留则恒弹窗（不可稍后再说）。 */
   async function refreshLoginMigrationGate(): Promise<void> {
@@ -112,7 +103,14 @@ export function useLoginMigrationDialog() {
         loginMigrationError.value = t('settings_error_login_migration')
         return
       }
-      downloadMigrationExportJson(response.items)
+      downloadLocalMemoryBackup({
+        filename: localMemoryBackupFilename('yiveno-residual-backup'),
+        ownerId: response.ownerId,
+        items: response.items,
+        memoryNotes: response.memoryNotes,
+        memoryNotesMeta: response.memoryNotesMeta,
+        sourceOwnerIds: response.sourceOwnerIds
+      })
       showToastSuccess(t('settings_login_migration_export_done', [String(response.items.length)]))
       loginMigrationDeleteAfterExportOpen.value = true
     } catch {
