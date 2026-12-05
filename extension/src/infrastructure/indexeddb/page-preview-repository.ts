@@ -297,6 +297,113 @@ export class PagePreviewRepository {
       }
     )
   }
+
+  /**
+   * 全量 owner 迁移：重写 toOwnerId+urlKey；冲突保留较新 capturedAt；删旧键并触发目标桶 LRU。
+   */
+  async remapOwnerId(fromOwnerId: string, toOwnerId: string): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_PAGE_PREVIEW_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_PAGE_PREVIEW_STORE)
+        const allRaw = (await requestToPromise(store.getAll())) as unknown[]
+        const incoming: PagePreviewStoredRow[] = []
+        for (const raw of allRaw) {
+          const stored = parseStoredRow(raw)
+          if (stored != null && stored.ownerId === fromOwnerId) {
+            incoming.push(stored)
+          }
+        }
+
+        let remapped = 0
+        for (const row of incoming) {
+          const newId = buildPagePreviewId(toOwnerId, row.urlKey)
+          const existingRaw = await requestToPromise(store.get(newId))
+          const existing = parseStoredRow(existingRaw)
+          let keep: PagePreviewStoredRow
+          if (existing && existing.capturedAt >= row.capturedAt) {
+            keep = existing
+          } else {
+            keep = {
+              ...row,
+              id: newId,
+              ownerId: toOwnerId
+            }
+          }
+          await requestToPromise(store.put(keep))
+          if (row.id !== newId) {
+            await requestToPromise(store.delete(row.id))
+          }
+          remapped += 1
+        }
+
+        // 目标桶 LRU（同事务；与 putRecord 同口径）
+        const afterRaw = (await requestToPromise(store.getAll())) as unknown[]
+        const targetRows: PagePreviewRecord[] = []
+        for (const raw of afterRaw) {
+          const parsed = parseRecord(raw)
+          if (parsed != null && parsed.ownerId === toOwnerId) {
+            targetRows.push(parsed)
+          }
+        }
+        const victimIds = pickPagePreviewLruVictims(
+          targetRows.map(row => ({
+            id: row.id,
+            byteSize: row.byteSize,
+            lastShownAt: row.lastShownAt,
+            capturedAt: row.capturedAt
+          })),
+          '',
+          { maxEntries: PAGE_PREVIEW_MAX_ENTRIES, maxBytes: PAGE_PREVIEW_MAX_BYTES }
+        )
+        for (const victimId of victimIds) {
+          await requestToPromise(store.delete(victimId))
+        }
+
+        if (remapped > 0) {
+          logger.info('PagePreview', '已 remap 页预览 owner', {
+            fromOwnerId,
+            toOwnerId,
+            remapped,
+            evicted: victimIds.length
+          })
+        }
+        return remapped
+      }
+    )
+  }
+}
+
+/** 解析 IDB 落盘行（含 bytes；remap 用）。 */
+function parseStoredRow(raw: unknown): PagePreviewStoredRow | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const row = raw as Record<string, unknown>
+  if (!isArrayBuffer(row.bytes)) {
+    return null
+  }
+  const meta = PagePreviewMetaSchema.safeParse({
+    id: row.id,
+    ownerId: row.ownerId,
+    urlKey: row.urlKey,
+    byteSize: row.byteSize,
+    width: row.width,
+    height: row.height,
+    capturedAt: row.capturedAt,
+    lastShownAt: row.lastShownAt,
+    source: row.source
+  })
+  if (!meta.success) {
+    return null
+  }
+  const mimeType = typeof row.mimeType === 'string' && row.mimeType ? row.mimeType : 'image/jpeg'
+  return { ...meta.data, bytes: row.bytes, mimeType }
 }
 
 export const pagePreviewRepository = new PagePreviewRepository()

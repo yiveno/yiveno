@@ -147,6 +147,52 @@ export function resolvePortraitFactState(
 }
 
 /**
+ * owner 桶 remap 时同槽同值冲突合并：invalid 优先；sources 按 type+ref 取并集。
+ * 目标行的 id / ownerId 由调用方写入（本函数不改键）。
+ */
+export function mergePortraitFactsForOwnerRemap(
+  targetOwnerId: string,
+  existing: PortraitFactRecord,
+  incoming: PortraitFactRecord
+): PortraitFactRecord {
+  const sourceKey = (s: PortraitFactSource): string => `${s.type}\0${s.ref}`
+  const sourceMap = new Map<string, PortraitFactSource>()
+  for (const source of [...existing.sources, ...incoming.sources]) {
+    const key = sourceKey(source)
+    const prev = sourceMap.get(key)
+    if (!prev || source.observedAt > prev.observedAt) {
+      sourceMap.set(key, source)
+    }
+  }
+  const sources = [...sourceMap.values()].slice(0, 64)
+  const eitherInvalid = existing.state === 'invalid' || incoming.state === 'invalid'
+  const credibility = eitherInvalid
+    ? Math.min(existing.credibility, incoming.credibility, PORTRAIT_DECLINE_SCORE)
+    : Math.max(existing.credibility, incoming.credibility)
+  const state = resolvePortraitFactState(credibility, { invalid: eitherInvalid })
+  const value = existing.value
+  const createdAt =
+    existing.createdAt <= incoming.createdAt ? existing.createdAt : incoming.createdAt
+  const updatedAt =
+    existing.updatedAt >= incoming.updatedAt ? existing.updatedAt : incoming.updatedAt
+  const mergedBase = {
+    id: buildPortraitFactId(targetOwnerId, existing.slot, value),
+    ownerId: targetOwnerId,
+    slot: existing.slot,
+    value,
+    credibility,
+    state,
+    sources,
+    createdAt,
+    updatedAt
+  }
+  return {
+    ...mergedBase,
+    inPortrait: shouldEnterPortrait(mergedBase)
+  }
+}
+
+/**
  * trait 读时汇总：max(源分数) + 每个独立源类型 × 0.05（钳制到 [0.2, 1]）。
  * 不落库。
  */

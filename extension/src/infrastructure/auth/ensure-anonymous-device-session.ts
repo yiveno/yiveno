@@ -53,7 +53,7 @@ import {
   getPendingAnonymousSession,
   setPendingAnonymousSession
 } from '@/infrastructure/identity/pending-anonymous-session-service'
-import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-service'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -313,12 +313,12 @@ async function finishCreatedDeviceSession(
     })
   }
 
-  // AccountBinding + 本地库重归属 localProfileId → 匿名 userId
+  // AccountBinding + 本地库重归属 localProfileId → 匿名 userId（含不可重建资产）
   const binding = await getAccountBinding()
   if (!binding) {
     const profile = await getOrCreateLocalProfile()
     try {
-      await memoryItemRepository.remapOwnerId(profile.localProfileId, deviceSession.userId)
+      await remapOwnerBucket(profile.localProfileId, deviceSession.userId)
     } catch (error) {
       logger.warn('Auth', '匿名会话本地库重归属失败（仍写 binding）', error)
     }

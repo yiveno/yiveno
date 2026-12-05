@@ -5,6 +5,7 @@
  */
 
 import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
+import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-service'
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
@@ -180,10 +181,13 @@ export async function importLoginMigration(accountId: string): Promise<{
       })
       importedExcerpts += before.filter(item => item.type === 'text_excerpt').length
       remappedLocalBookmarks += before.filter(item => item.type === 'bookmark').length
-      await memoryItemRepository.remapOwnerId(ownerId, accountId)
+      await remapOwnerBucket(ownerId, accountId)
     }
 
     await clearDispositionMeta(sourceOwnerIds)
+    void bumpMemoryVaultRevision().catch(error => {
+      logger.warn('Identity', '登录残留 Import 后库修订信号更新失败', error)
+    })
 
     flowOk('Identity', '登录残留 Import', startedAt, {
       importedExcerpts,
@@ -386,7 +390,7 @@ export async function remapLocalProfileToAccountIfNoPendingExcerpts(
   if (activeExcerptCount > 0) {
     return { remapped: false, activeExcerptCount }
   }
-  await memoryItemRepository.remapOwnerId(localProfileId, accountId)
+  await remapOwnerBucket(localProfileId, accountId)
   return { remapped: true, activeExcerptCount: 0 }
 }
 
@@ -416,7 +420,7 @@ export async function summarizeLoginMigrationForCurrentBinding(): Promise<LoginM
           accountId: binding.accountId
         })
         try {
-          await memoryItemRepository.remapOwnerId(profile.localProfileId, binding.accountId)
+          await remapOwnerBucket(profile.localProfileId, binding.accountId)
           await clearSignOutRemapMarker()
           flowOk('Identity', '同账号回迁自动恢复', startedAt, {
             fromOwnerId: profile.localProfileId,

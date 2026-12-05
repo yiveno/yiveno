@@ -9,7 +9,12 @@ import {
 } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
-import { PortraitFactRecordSchema, type PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import {
+  buildPortraitFactId,
+  mergePortraitFactsForOwnerRemap,
+  PortraitFactRecordSchema,
+  type PortraitFactRecord
+} from '@/core/portrait/portrait-facts'
 import { logger } from '@/infrastructure/logging/logger'
 
 function parseRecord(raw: unknown): PortraitFactRecord | null {
@@ -110,6 +115,56 @@ export class PortraitFactsRepository {
         }
         logger.info('Portrait', '已清除当前 owner 画像事实', { ownerId, deleted })
         return deleted
+      }
+    )
+  }
+
+  /**
+   * 全量 owner 迁移：重写主键 toOwnerId+slot+normalizedValue。
+   * 冲突：invalid 优先、sources 取并集；写新键后删旧键。
+   */
+  async remapOwnerId(fromOwnerId: string, toOwnerId: string): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      PORTRAIT_FACTS_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(PORTRAIT_FACTS_STORE)
+        const rawList = await requestToPromise(store.getAll())
+        const incoming = (Array.isArray(rawList) ? rawList : [])
+          .map(parseRecord)
+          .filter((row): row is PortraitFactRecord => row != null && row.ownerId === fromOwnerId)
+
+        let remapped = 0
+        for (const row of incoming) {
+          const newId = buildPortraitFactId(toOwnerId, row.slot, row.value)
+          const existingRaw = await requestToPromise(store.get(newId))
+          const existing = parseRecord(existingRaw)
+          const next = existing
+            ? mergePortraitFactsForOwnerRemap(toOwnerId, existing, row)
+            : {
+                ...row,
+                id: newId,
+                ownerId: toOwnerId
+              }
+          const parsed = PortraitFactRecordSchema.parse(next)
+          await requestToPromise(store.put(parsed))
+          if (row.id !== newId) {
+            await requestToPromise(store.delete(row.id))
+          }
+          remapped += 1
+        }
+        if (remapped > 0) {
+          logger.info('Portrait', '已 remap 画像事实 owner', {
+            fromOwnerId,
+            toOwnerId,
+            remapped
+          })
+        }
+        return remapped
       }
     )
   }

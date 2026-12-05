@@ -4,6 +4,7 @@
  * opt-in `deleteLocalExcerpts`：旧口径 A——仅书签回迁，删除账号桶摘录等。
  */
 
+import { remapOwnerBucket } from '@/application/identity/owner-bucket-migration-service'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { getOrCreateLocalProfile } from '@/infrastructure/identity/local-profile-service'
 import { writeSignOutRemapMarker } from '@/infrastructure/identity/residual-provenance-service'
@@ -53,12 +54,11 @@ export async function remapAccountVaultToLocalProfile(
     }
 
     if (deleteLocalExcerpts) {
-      // 旧口径 A：书签回迁，其余从本机删除
-      const remappedBookmarks = await memoryItemRepository.remapOwnerIdByType(
-        accountId,
-        profile.localProfileId,
-        'bookmark'
-      )
+      // 旧口径 A：书签回迁，其余从本机删除（资产表不随书签迁，留给 purge）
+      const remapped = await remapOwnerBucket(accountId, profile.localProfileId, {
+        memoryItemType: 'bookmark'
+      })
+      const remappedBookmarks = remapped.remappedItems
       const remaining = await memoryItemRepository.listAllByOwnerId(accountId, {
         includeDeleted: true
       })
@@ -81,15 +81,13 @@ export async function remapAccountVaultToLocalProfile(
       return { clearedCount, remappedBookmarks, remappedExcerpts: 0 }
     }
 
-    // 默认：全量回迁（含软删），不删任何内容
+    // 默认：全量回迁（含软删 + 不可重建资产），不删任何内容
     const before = await memoryItemRepository.listAllByOwnerId(accountId, {
       includeDeleted: true
     })
     const remappedBookmarks = before.filter(item => item.type === 'bookmark').length
     const remappedExcerpts = before.length - remappedBookmarks
-    if (before.length > 0) {
-      await memoryItemRepository.remapOwnerId(accountId, profile.localProfileId)
-    }
+    await remapOwnerBucket(accountId, profile.localProfileId)
     await writeSignOutRemapMarker(accountId)
     flowOk('Identity', '账号桶回迁本地档', startedAt, {
       clearedCount: 0,

@@ -8,7 +8,7 @@ const {
   getAccountBindingMock,
   setAccountBindingMock,
   getOrCreateLocalProfileMock,
-  remapOwnerIdMock,
+  remapOwnerBucketMock,
   getSupabasePublicConfigMock,
   getPendingAnonymousSessionMock,
   setPendingAnonymousSessionMock,
@@ -25,7 +25,7 @@ const {
   getAccountBindingMock: vi.fn(),
   setAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
-  remapOwnerIdMock: vi.fn(),
+  remapOwnerBucketMock: vi.fn(),
   getSupabasePublicConfigMock: vi.fn(),
   getPendingAnonymousSessionMock: vi.fn(),
   setPendingAnonymousSessionMock: vi.fn(),
@@ -82,8 +82,8 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getOrCreateLocalProfile: getOrCreateLocalProfileMock
 }))
 
-vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
-  memoryItemRepository: { remapOwnerId: remapOwnerIdMock }
+vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
+  remapOwnerBucket: remapOwnerBucketMock
 }))
 
 vi.mock('@/infrastructure/auth/supabase-client', () => ({
@@ -190,7 +190,13 @@ describe('ensureAnonymousDeviceSession', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       schemaVersion: 1
     })
-    remapOwnerIdMock.mockResolvedValue(0)
+    remapOwnerBucketMock.mockResolvedValue({
+      remappedItems: 0,
+      remappedRegionPreviews: 0,
+      remappedPortraitFacts: 0,
+      remappedPagePreviews: 0,
+      remappedBehaviorStats: 0
+    })
     setDeviceSessionMock.mockResolvedValue(undefined)
     setAccountBindingMock.mockResolvedValue(undefined)
     getSupabasePublicConfigMock.mockReturnValue({
@@ -325,7 +331,7 @@ describe('ensureAnonymousDeviceSession', () => {
       accountId: userId,
       boundAt: expect.any(String)
     })
-    expect(remapOwnerIdMock).toHaveBeenCalledWith(localProfileId, userId)
+    expect(remapOwnerBucketMock).toHaveBeenCalledWith(localProfileId, userId)
     await clearAnonymousCaptchaRetryNeeded()
   })
 

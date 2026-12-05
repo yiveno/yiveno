@@ -5,9 +5,10 @@ const {
   getOrCreateLocalProfileMock,
   listOwnerBucketSummariesMock,
   listAllByOwnerIdMock,
-  remapOwnerIdMock,
+  remapOwnerBucketMock,
   replaceOwnerItemsMock,
   purgeOwnerLocalDataMock,
+  bumpMemoryVaultRevisionMock,
   getResidualProvenanceMapMock,
   clearResidualProvenanceForOwnersMock,
   clearSignOutRemapMarkerMock,
@@ -22,9 +23,10 @@ const {
   getOrCreateLocalProfileMock: vi.fn(),
   listOwnerBucketSummariesMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
-  remapOwnerIdMock: vi.fn(),
+  remapOwnerBucketMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
+  bumpMemoryVaultRevisionMock: vi.fn(),
   getResidualProvenanceMapMock: vi.fn(),
   clearResidualProvenanceForOwnersMock: vi.fn(),
   clearSignOutRemapMarkerMock: vi.fn(),
@@ -45,9 +47,12 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     listOwnerBucketSummaries: listOwnerBucketSummariesMock,
     listAllByOwnerId: listAllByOwnerIdMock,
-    remapOwnerId: remapOwnerIdMock,
     replaceOwnerItems: replaceOwnerItemsMock
   }
+}))
+
+vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
+  remapOwnerBucket: remapOwnerBucketMock
 }))
 
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
@@ -70,7 +75,7 @@ vi.mock('@/application/identity/purge-owner-local-data', () => ({
 }))
 
 vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
-  bumpMemoryVaultRevision: vi.fn(async () => undefined)
+  bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
@@ -123,7 +128,14 @@ describe('login-migration', () => {
     getSignOutRemapMarkerMock.mockResolvedValue(null)
     clearResidualProvenanceForOwnersMock.mockResolvedValue(undefined)
     clearSignOutRemapMarkerMock.mockResolvedValue(undefined)
-    remapOwnerIdMock.mockResolvedValue(0)
+    remapOwnerBucketMock.mockResolvedValue({
+      remappedItems: 0,
+      remappedRegionPreviews: 0,
+      remappedPortraitFacts: 0,
+      remappedPagePreviews: 0,
+      remappedBehaviorStats: 0
+    })
+    bumpMemoryVaultRevisionMock.mockResolvedValue(undefined)
     replaceOwnerItemsMock.mockResolvedValue(0)
     purgeOwnerLocalDataMock.mockImplementation(async (ownerId: string) => {
       const before = await listAllByOwnerIdMock(ownerId, { includeDeleted: true })
@@ -234,7 +246,7 @@ describe('login-migration', () => {
     })
   })
 
-  it('Import 多源 remapOwnerId 全部类型', async () => {
+  it('Import 多源 remapOwnerBucket 全部类型并 bump 库修订', async () => {
     listOwnerBucketSummariesMock.mockResolvedValue([
       { ownerId: orphanId, activeCount: 1, totalCount: 1 }
     ])
@@ -250,14 +262,21 @@ describe('login-migration', () => {
         { id: 'b1', type: 'bookmark', ownerId }
       ]
     })
-    remapOwnerIdMock.mockResolvedValue(2)
+    remapOwnerBucketMock.mockResolvedValue({
+      remappedItems: 2,
+      remappedRegionPreviews: 0,
+      remappedPortraitFacts: 0,
+      remappedPagePreviews: 0,
+      remappedBehaviorStats: 0
+    })
 
     await expect(importLoginMigration(accountId)).resolves.toEqual({
       importedExcerpts: 2,
       remappedLocalBookmarks: 2
     })
-    expect(remapOwnerIdMock).toHaveBeenCalledWith(localProfileId, accountId)
-    expect(remapOwnerIdMock).toHaveBeenCalledWith(orphanId, accountId)
+    expect(remapOwnerBucketMock).toHaveBeenCalledWith(localProfileId, accountId)
+    expect(remapOwnerBucketMock).toHaveBeenCalledWith(orphanId, accountId)
+    expect(bumpMemoryVaultRevisionMock).toHaveBeenCalledOnce()
     expect(clearResidualProvenanceForOwnersMock).toHaveBeenCalledWith([localProfileId, orphanId])
     expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
   })
@@ -495,7 +514,7 @@ describe('login-migration', () => {
     await expect(summarizeLoginMigrationForCurrentBinding()).resolves.toMatchObject({
       pending: false
     })
-    expect(remapOwnerIdMock).toHaveBeenCalledWith(localProfileId, accountId)
+    expect(remapOwnerBucketMock).toHaveBeenCalledWith(localProfileId, accountId)
     expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
   })
 
@@ -518,7 +537,7 @@ describe('login-migration', () => {
       pending: true,
       sourceOwnerIds: [localProfileId]
     })
-    expect(remapOwnerIdMock).not.toHaveBeenCalled()
+    expect(remapOwnerBucketMock).not.toHaveBeenCalled()
   })
 
   it('异账号不自动恢复', async () => {
@@ -539,6 +558,6 @@ describe('login-migration', () => {
     await expect(summarizeLoginMigrationForCurrentBinding()).resolves.toMatchObject({
       pending: true
     })
-    expect(remapOwnerIdMock).not.toHaveBeenCalled()
+    expect(remapOwnerBucketMock).not.toHaveBeenCalled()
   })
 })

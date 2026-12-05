@@ -189,6 +189,59 @@ export class BehaviorStatsRepository {
       }
     )
   }
+
+  /**
+   * 全量 owner 迁移：复合主键 [from,url]→[to,url]，按 max 合并后删旧行。
+   * （仅全量迁移调用；按 type 仅迁 bookmark 时不迁。）
+   */
+  async remapOwnerId(fromOwnerId: string, toOwnerId: string): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      BEHAVIOR_STATS_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(BEHAVIOR_STATS_STORE)
+        const rawList = await requestToPromise(store.getAll())
+        const incoming = (Array.isArray(rawList) ? rawList : [])
+          .map(parseRecord)
+          .filter((row): row is BehaviorStatsRecord => row != null && row.ownerId === fromOwnerId)
+
+        const nowIso = new Date().toISOString()
+        let remapped = 0
+        for (const row of incoming) {
+          const existingRaw = await requestToPromise(store.get([toOwnerId, row.url]))
+          const existing = parseRecord(existingRaw)
+          const merged = BehaviorStatsRecordSchema.parse({
+            ownerId: toOwnerId,
+            url: row.url,
+            domain: row.domain,
+            visitCount: existing ? Math.max(existing.visitCount, row.visitCount) : row.visitCount,
+            lastVisitTime: existing
+              ? Math.max(existing.lastVisitTime, row.lastVisitTime)
+              : row.lastVisitTime,
+            totalDwellMs: existing
+              ? Math.max(existing.totalDwellMs, row.totalDwellMs)
+              : row.totalDwellMs,
+            updatedAt: nowIso
+          })
+          await requestToPromise(store.put(merged))
+          await requestToPromise(store.delete([fromOwnerId, row.url]))
+          remapped += 1
+        }
+        if (remapped > 0) {
+          logger.info('BehaviorStats', '已 remap 行为统计 owner', {
+            fromOwnerId,
+            toOwnerId,
+            remapped
+          })
+        }
+        return remapped
+      }
+    )
+  }
 }
 
 export const behaviorStatsRepository = new BehaviorStatsRepository()

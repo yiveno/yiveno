@@ -158,6 +158,44 @@ export class RegionPreviewRepository {
       }
     )
   }
+
+  /**
+   * 全量 owner 迁移：按 by_owner 改写 ownerId；主键为 memoryItemId，不碰撞。
+   * @returns 改写行数
+   */
+  async remapOwnerId(fromOwnerId: string, toOwnerId: string): Promise<number> {
+    if (fromOwnerId === toOwnerId) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_REGION_PREVIEW_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_REGION_PREVIEW_STORE)
+        const index = store.index(MEMORY_REGION_PREVIEW_INDEX_BY_OWNER)
+        const rawList = (await requestToPromise(index.getAll(fromOwnerId))) as unknown[]
+        let remapped = 0
+        for (const raw of rawList) {
+          const row = parseStoredRow(raw)
+          if (!row || row.ownerId !== fromOwnerId) {
+            continue
+          }
+          const next: RegionPreviewStoredRow = { ...row, ownerId: toOwnerId }
+          await requestToPromise(store.put(next))
+          remapped += 1
+        }
+        if (remapped > 0) {
+          logger.info('RegionPreview', '已 remap 框选裁剪 owner', {
+            fromOwnerId,
+            toOwnerId,
+            remapped
+          })
+        }
+        return remapped
+      }
+    )
+  }
 }
 
 export const regionPreviewRepository = new RegionPreviewRepository()
