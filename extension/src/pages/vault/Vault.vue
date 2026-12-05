@@ -266,7 +266,7 @@ const showingBookmarkTreeBrowse = computed(
   () => isVaultBookmarkTreeBrowse(activeFilter.value) && !hasActiveVaultQuery.value
 )
 
-/** ready 时恒显示总数（含搜索无结果的 0）；加载/错误态不占位，避免首屏与终态抢位。 */
+/** ready 时恒显示总数（含搜索无结果的 0）；loading 另用同高空槽，避免总数行出现时面板头跳高。 */
 const showAssetTotal = computed(() => loadState.value === 'ready')
 
 /** ready 时导出钮恒占位；无可导出条目时 disabled（不卸载）。 */
@@ -1439,6 +1439,12 @@ onUnmounted(() => {
               }}</span
             >
           </p>
+          <!-- loading：同高空槽，数据到达填充时面板头高度不变 -->
+          <p
+            v-else-if="loadState === 'loading'"
+            class="vault-asset-total vault-asset-total--slot"
+            aria-hidden="true"
+          />
           <div class="vault-panel-header-actions">
             <div
               class="vault-toolbar-search"
@@ -1646,11 +1652,17 @@ onUnmounted(() => {
 }
 
 .vault-asset-total {
+  min-height: calc(var(--text-label) * var(--leading-snug));
   margin: 0;
   margin-right: auto;
   font-size: var(--text-label);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
+}
+
+.vault-asset-total--slot {
+  /* 定高占位：与真实总数行同高，无可见文案 */
+  visibility: hidden;
 }
 
 .vault-title-row {

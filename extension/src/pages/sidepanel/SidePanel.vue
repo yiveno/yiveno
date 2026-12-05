@@ -7,6 +7,7 @@ import {
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 
 import {
@@ -195,6 +196,8 @@ const {
 
 /** 官网已登录 → 是否同步连到本扩展 */
 const showWebsiteConnectBanner = ref(false)
+/** website_connect 探针是否已 settle；未完成前横幅区保留单槽骨架，避免召回区被推挤 */
+const websiteConnectProbeSettled = ref(false)
 const websiteConnectBusy = ref(false)
 /** Connect 失败/超时短提示（成功则条消失）。 */
 const websiteConnectError = ref('')
@@ -1042,14 +1045,15 @@ async function exportAfterSignOutRemap(): Promise<void> {
 
 /**
  * 扩展未登录时：官网已登录则询问是否 Connect 到本扩展。
+ * settle 前后：探针槽 → 有横幅则原位填充 / 无则收起（见模板 probe-slot）。
  */
 async function refreshWebsiteConnectBanner(extensionSignedIn: boolean): Promise<void> {
-  if (extensionSignedIn) {
-    showWebsiteConnectBanner.value = false
-    return
-  }
-  // 优先 UI 桥 session 态；无桥行再 probe（打开 Panel 兜底）
   try {
+    if (extensionSignedIn) {
+      showWebsiteConnectBanner.value = false
+      return
+    }
+    // 优先 UI 桥 session 态；无桥行再 probe（打开 Panel 兜底）
     const ui = await readWebsiteAuthUiState()
     if (ui) {
       showWebsiteConnectBanner.value = ui.signedIn
@@ -1059,6 +1063,8 @@ async function refreshWebsiteConnectBanner(extensionSignedIn: boolean): Promise<
     showWebsiteConnectBanner.value = probe.ok && probe.websiteSignedIn
   } catch {
     showWebsiteConnectBanner.value = false
+  } finally {
+    websiteConnectProbeSettled.value = true
   }
 }
 
@@ -2378,8 +2384,16 @@ onUnmounted(() => {
         </AppButton>
       </section>
 
+      <!-- website_connect 探针期：单横幅高度骨架槽（无文案）；settle 后有则填充、无则收起 -->
       <section
-        v-if="isBannerRendered('website_connect')"
+        v-if="!websiteConnectProbeSettled"
+        class="recall-website-connect recall-website-connect--probe-slot"
+        aria-hidden="true"
+      >
+        <AppSkeleton width="62%" height="14px" />
+      </section>
+      <section
+        v-else-if="isBannerRendered('website_connect')"
         class="recall-website-connect"
         role="status"
         aria-live="polite"
@@ -2998,6 +3012,14 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-white);
+}
+
+/* 探针期占位：对齐真横幅主行（padding + text 按钮 36px）；仅骨架条、无文案 */
+.recall-website-connect--probe-slot {
+  box-sizing: border-box;
+  min-height: calc((var(--space-sm) * 2) + 36px + 2px);
+  padding-right: var(--space-sm);
+  pointer-events: none;
 }
 
 /* 断网薄适配条（ADR-021）：本机提示加强；非故障红、非整壳换肤、非离线产品 */

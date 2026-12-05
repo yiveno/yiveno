@@ -25,6 +25,8 @@ defineOptions({ name: 'GettingStartedPage' })
 const activeTab = ref<GettingStartedTabId>(DEFAULT_GETTING_STARTED_TAB)
 /** 已授权书签灌库或已有摘录 → 强出口文案；否则弱出口 */
 const hasVaultSeed = ref(false)
+/** Continue 种子探测是否已 settle（成功或失败）；settle 前按钮禁用且不翻文案 */
+const seedKnown = ref(false)
 const continueBusy = ref(false)
 /** Continue 开壳失败时的可见提示（footer 与 skip-continue 共用） */
 const continueError = ref('')
@@ -38,8 +40,27 @@ const tabItems = computed<AppSectionTabItem[]>(() => [
   { id: 'excerpts', label: t('getting_started_tab_excerpts') }
 ])
 
-const continueLabel = computed(() =>
-  hasVaultSeed.value ? t('getting_started_continue') : t('getting_started_continue_without')
+/** 强/弱两文案（定宽用；与 locale 同步）。 */
+const continueLabelStrong = computed(() => t('getting_started_continue'))
+const continueLabelWeak = computed(() => t('getting_started_continue_without'))
+
+/**
+ * seedKnown 前固定弱出口（不提前翻强）；settle 后一次切到真实文案。
+ * 探测失败保持弱出口（hasVaultSeed 未改）。
+ */
+const continueLabel = computed(() => {
+  if (!seedKnown.value) {
+    return continueLabelWeak.value
+  }
+  return hasVaultSeed.value ? continueLabelStrong.value : continueLabelWeak.value
+})
+
+/** 探测中占位 footer；有库种后强出口；无库种 settle 后收起（弱出口改走授权卡）。 */
+const showFooterContinue = computed(() => !seedKnown.value || hasVaultSeed.value)
+
+/** 授权卡弱出口：仅 settle 且确认无库种时出现，避免与 footer 探测槽双显。 */
+const skipContinueLabel = computed(() =>
+  seedKnown.value && !hasVaultSeed.value ? continueLabelWeak.value : ''
 )
 
 function onTabUpdate(id: string): void {
@@ -58,12 +79,14 @@ async function refreshContinueState(): Promise<void> {
     hasVaultSeed.value = bookmarksOn || excerptCount > 0
   } catch (error) {
     logger.warn('Onboarding', 'GS Continue 状态探测失败（保持上一帧）', { error })
+  } finally {
+    seedKnown.value = true
   }
 }
 
 /** 软出口：结束引导并开 Side Panel（不挡未导入用户）。 */
 async function handleContinue(): Promise<void> {
-  if (continueBusy.value) {
+  if (!seedKnown.value || continueBusy.value) {
     return
   }
   continueBusy.value = true
@@ -145,7 +168,7 @@ onUnmounted(() => {
       >
         <GettingStartedBookmarksPanel
           v-if="activeTab === 'bookmarks'"
-          :skip-continue-label="hasVaultSeed ? '' : t('getting_started_continue_without')"
+          :skip-continue-label="skipContinueLabel"
           :skip-continue-busy="continueBusy"
           @skip-continue="handleSkipContinue"
           @show-excerpts="onTabUpdate('excerpts')"
@@ -159,17 +182,26 @@ onUnmounted(() => {
       {{ continueError }}
     </p>
 
-    <!-- 书签未授权：软出口在授权卡内；摘录 tab 不放页底 Continue；有库种后页底强出口 -->
-    <footer v-if="hasVaultSeed" class="getting-started__footer">
+    <!-- 探测中 footer 定宽占位；有库种后强出口；无库种 settle 后收起（弱出口在授权卡） -->
+    <footer v-if="showFooterContinue" class="getting-started__footer">
       <AppButton
         type="button"
-        :variant="hasVaultSeed ? 'tonal' : 'text'"
+        variant="tonal"
         class="getting-started__continue"
+        :disabled="!seedKnown"
         :busy="continueBusy"
         :busy-label="t('getting_started_opening_side_panel')"
         @click="handleContinue"
       >
-        {{ continueLabel }}
+        <span class="getting-started__continue-inner">
+          <span class="getting-started__continue-sizer" aria-hidden="true">{{
+            continueLabelStrong
+          }}</span>
+          <span class="getting-started__continue-sizer" aria-hidden="true">{{
+            continueLabelWeak
+          }}</span>
+          <span class="getting-started__continue-label">{{ continueLabel }}</span>
+        </span>
       </AppButton>
     </footer>
   </main>
@@ -271,6 +303,23 @@ onUnmounted(() => {
 }
 
 .getting-started__continue {
-  min-width: 12rem;
+  /* 定宽：双 sizer 取两文案较长者，首帧与 settle 后同宽 */
+  min-width: 0;
+}
+
+.getting-started__continue-inner {
+  display: grid;
+  justify-items: center;
+}
+
+.getting-started__continue-sizer,
+.getting-started__continue-label {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.getting-started__continue-sizer {
+  visibility: hidden;
+  pointer-events: none;
 }
 </style>
