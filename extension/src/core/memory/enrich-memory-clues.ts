@@ -147,11 +147,12 @@ export function enrichInputFromMemoryItem(item: MemoryItem): EnrichMemoryCluesIn
     }
   }
 
+  const title = item.payload.pageTitle.trim() || item.clues.title?.trim() || undefined
   return {
-    title: item.payload.pageTitle,
     text: item.payload.selectedText,
-    url: item.payload.sourceUrl,
-    domain: item.payload.domain,
+    ...(title ? { title } : {}),
+    ...(item.payload.sourceUrl ? { url: item.payload.sourceUrl } : {}),
+    ...(item.payload.domain ? { domain: item.payload.domain } : {}),
     ...(item.clues.note?.trim() ? { note: item.clues.note } : {})
   }
 }

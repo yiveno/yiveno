@@ -2,6 +2,7 @@ import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { isVaultSyntheticBookmarkItem } from '@/core/memory/vault-asset-union'
+import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
@@ -24,6 +25,8 @@ export interface ExcerptVaultListRow {
   sourceUrl?: string
   /** 域名（卡片 footer / 悬浮详情来源组）。 */
   domain?: string
+  /** 非 URL 来源说明（footer / 悬浮详情）。 */
+  sourceLabel?: string
   /** 摘录出处页标题（悬浮详情；书签无）。 */
   pageTitle?: string
   /** Chrome 书签节点 id（文件夹路径现算；合成书签亦有）。 */
@@ -45,14 +48,20 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
     const isAutoExtract =
       item.type === 'text_excerpt' && item.payload.origin === 'auto_extract' ? true : undefined
     const chromeOnly = isVaultSyntheticBookmarkItem(item) ? true : undefined
+    const excerptSource = item.type === 'text_excerpt' ? resolveTextExcerptSource(item) : undefined
     const sourceUrl =
       item.type === 'text_excerpt'
-        ? item.payload.sourceUrl
+        ? excerptSource?.sourceUrl
         : item.type === 'bookmark'
           ? item.payload.url
           : undefined
     const domain =
-      item.type === 'text_excerpt' || item.type === 'bookmark' ? item.payload.domain : undefined
+      item.type === 'text_excerpt'
+        ? excerptSource?.domain
+        : item.type === 'bookmark'
+          ? item.payload.domain
+          : undefined
+    const sourceLabel = item.type === 'text_excerpt' ? excerptSource?.sourceLabel : undefined
     const pageTitle =
       item.type === 'text_excerpt' ? item.payload.pageTitle.trim() || undefined : undefined
     const chromeBookmarkId =
@@ -70,6 +79,7 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       updatedAt: item.updatedAt,
       ...(sourceUrl ? { sourceUrl } : {}),
       ...(domain ? { domain } : {}),
+      ...(sourceLabel ? { sourceLabel } : {}),
       ...(pageTitle ? { pageTitle } : {}),
       ...(chromeBookmarkId ? { chromeBookmarkId } : {}),
       ...(isAutoExtract ? { isAutoExtract: true } : {}),

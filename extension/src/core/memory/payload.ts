@@ -38,16 +38,18 @@ export const TextExcerptOriginSchema = z.enum([
 export const TextExcerptPayloadSchema = z.object({
   /** 选区正文（摘录主内容） */
   selectedText: z.string().min(1),
-  /** 摘录所在页 URL */
-  sourceUrl: z.url(),
-  /** 页标题 */
+  /** 摘录所在页 URL（可选；手动无网页来源时可缺） */
+  sourceUrl: z.url().optional(),
+  /** 页标题（手动未知时写空字符串，禁止伪造） */
   pageTitle: z.string(),
-  /** 域名（无路径） */
-  domain: z.string().min(1),
+  /** 域名（无路径；有 sourceUrl 时可派生；手动无来源时可缺） */
+  domain: z.string().min(1).optional(),
   /** 选区前上下文（可选） */
   contextBefore: z.string().optional(),
   /** 选区后上下文（可选） */
   contextAfter: z.string().optional(),
+  /** 非 URL 来源说明（会议记录、书名等；与 sourceUrl 互斥于写入侧） */
+  sourceLabel: z.string().min(1).optional(),
   /**
    * 来源标记；缺省视为用户摘录（兼容旧数据与云同步）。
    * auto_extract = 打开页自动提炼，不参与自循环触发。

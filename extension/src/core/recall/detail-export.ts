@@ -16,10 +16,11 @@ const detailExportExcerptItemSchema = z.object({
   id: z.string().uuid(),
   type: z.literal('text_excerpt'),
   createdAt: z.string().datetime(),
-  sourceUrl: z.string().url(),
+  sourceUrl: z.string().url().optional(),
   selectedText: z.string().min(1),
   pageTitle: z.string(),
-  domain: z.string().min(1),
+  domain: z.string().min(1).optional(),
+  sourceLabel: z.string().min(1).optional(),
   note: z.string().optional()
 })
 
@@ -57,14 +58,16 @@ export function validateDetailExportSelectionCount(count: number): boolean {
 export function mapMemoryItemToDetailExportItem(item: MemoryItem): DetailExportItem {
   const note = item.clues.note?.trim() || undefined
   if (item.type === 'text_excerpt') {
+    const sourceLabel = item.payload.sourceLabel?.trim() || undefined
     return {
       id: item.id,
       type: 'text_excerpt',
       createdAt: item.createdAt,
-      sourceUrl: item.payload.sourceUrl,
       selectedText: item.payload.selectedText,
       pageTitle: item.payload.pageTitle,
-      domain: item.payload.domain,
+      ...(item.payload.sourceUrl ? { sourceUrl: item.payload.sourceUrl } : {}),
+      ...(item.payload.domain ? { domain: item.payload.domain } : {}),
+      ...(sourceLabel ? { sourceLabel } : {}),
       ...(note ? { note } : {})
     }
   }
@@ -116,10 +119,18 @@ function renderExcerptMarkdown(
     `## ${index}. Text excerpt`,
     '',
     `- **ID:** \`${item.id}\``,
-    `- **Saved:** ${formatIsoForMarkdown(item.createdAt)}`,
-    `- **Source:** [${item.pageTitle}](${item.sourceUrl})`,
-    `- **Domain:** ${item.domain}`
+    `- **Saved:** ${formatIsoForMarkdown(item.createdAt)}`
   ]
+  if (item.sourceUrl) {
+    const linkText =
+      item.pageTitle.trim() || item.sourceLabel?.trim() || item.domain?.trim() || item.sourceUrl
+    lines.push(`- **Source:** [${linkText}](${item.sourceUrl})`)
+  } else if (item.sourceLabel?.trim()) {
+    lines.push(`- **Source:** ${item.sourceLabel.trim()}`)
+  }
+  if (item.domain) {
+    lines.push(`- **Domain:** ${item.domain}`)
+  }
   if (item.note) {
     lines.push(`- **Note:** ${item.note}`)
   }

@@ -14,7 +14,13 @@ const CaptureEntrySchema = z.enum([
   'sync', // Chrome 书签同步
   'import', // 书签导入
   'getting_started', // 安装引导演示页
-  'region_capture' // 框选保存
+  'region_capture', // 框选保存
+  'manual' // Vault 手动录入
+])
+
+const TextExcerptOriginSchema = z.enum([
+  'user', // 用户主动摘录
+  'auto_extract' // 打开库内页后自动提炼
 ])
 
 const MemoryCluesSchema = z.object({
@@ -56,11 +62,13 @@ const BookmarkPayloadSchema = z.object({
 
 const TextExcerptPayloadSchema = z.object({
   selectedText: z.string().min(1),
-  sourceUrl: z.url(),
+  sourceUrl: z.url().optional(),
   pageTitle: z.string(),
-  domain: z.string().min(1),
+  domain: z.string().min(1).optional(),
   contextBefore: z.string().optional(),
-  contextAfter: z.string().optional()
+  contextAfter: z.string().optional(),
+  sourceLabel: z.string().min(1).optional(),
+  origin: TextExcerptOriginSchema.optional()
 })
 
 const memoryItemBaseSchema = z.object({

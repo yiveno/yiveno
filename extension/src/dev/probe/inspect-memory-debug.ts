@@ -24,7 +24,7 @@ function displayFields(item: MemoryItem): { title: string | null; url: string | 
   }
   return {
     title: item.clues.title ?? item.payload.pageTitle,
-    url: item.payload.sourceUrl
+    url: item.payload.sourceUrl ?? ''
   }
 }
 

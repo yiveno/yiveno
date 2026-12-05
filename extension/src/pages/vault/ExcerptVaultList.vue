@@ -280,7 +280,7 @@ function buildHoverFieldsForRow(row: ExcerptVaultListRow): VaultHoverDetailField
     note: row.note,
     url: row.sourceUrl ?? null,
     domain: row.domain ?? null,
-    sourceTitle: row.kind === 'text_excerpt' ? (row.pageTitle ?? null) : null,
+    sourceTitle: row.kind === 'text_excerpt' ? (row.sourceLabel ?? row.pageTitle ?? null) : null,
     folderPath,
     savedAtIso: row.savedAt,
     updatedAtIso: row.chromeOnly ? null : row.updatedAt,
@@ -351,6 +351,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     row.excerpt,
     row.title,
     row.domain,
+    row.sourceLabel,
     row.pageTitle,
     props.showTypeMark,
     props.detailExportMode,
@@ -363,9 +364,14 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   ]
 }
 
-/** 页脚：有来源 URL / 域名 / 备注任一时渲染来源行。 */
+/** 页脚：有来源 URL / 域名 / 来源说明 / 备注任一时渲染来源行。 */
 function showSourceFooter(row: ExcerptVaultListRow): boolean {
-  return Boolean(row.sourceUrl || row.domain || row.note)
+  return Boolean(row.sourceUrl || row.domain || row.sourceLabel || row.note)
+}
+
+/** 页脚文案：域名优先，否则来源说明。 */
+function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
+  return row.domain || row.sourceLabel || null
 }
 </script>
 
@@ -441,8 +447,8 @@ function showSourceFooter(row: ExcerptVaultListRow): boolean {
                     fallback-icon="globe"
                     :size="14"
                   />
-                  <p v-if="row.domain" class="lib-item-subtitle">
-                    <VaultHighlightText :text="row.domain" :terms="highlightTerms" />
+                  <p v-if="sourceFooterLabel(row)" class="lib-item-subtitle">
+                    <VaultHighlightText :text="sourceFooterLabel(row)!" :terms="highlightTerms" />
                   </p>
                 </span>
                 <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{

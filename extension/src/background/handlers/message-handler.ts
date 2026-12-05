@@ -61,6 +61,7 @@ import { parseGetBookmarkVaultTreePayload } from '@/core/messaging/import-messag
 import { handleMcpRecallEvidence } from '@/background/handlers/mcp-handler'
 import {
   handleCaptureBookmark,
+  handleCaptureManualTextExcerpt,
   handleCaptureRegionPreview,
   handleCaptureTextExcerpt,
   handleDeleteMemoryItem,
@@ -205,6 +206,8 @@ async function dispatchBackgroundMessage(
       return handleCaptureBookmark(mergeCapturePreviewTabContext(message.payload, sender))
     case 'CAPTURE_TEXT_EXCERPT':
       return handleCaptureTextExcerpt(mergeCapturePreviewTabContext(message.payload, sender))
+    case 'CAPTURE_MANUAL_TEXT_EXCERPT':
+      return handleCaptureManualTextExcerpt(message.payload)
     case 'LIST_MEMORY_ITEMS':
       return handleListMemoryItems(message.payload)
     case 'SEARCH_VAULT_ITEMS':

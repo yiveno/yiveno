@@ -181,8 +181,24 @@ export function createBookmarkMemoryItem(input: BookmarkBuildInput): BookmarkMem
 export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextExcerptMemoryItem {
   const now = resolveNow(input.now)
   const id = crypto.randomUUID()
-  const domain = input.payload.domain ?? extractDomainFromUrl(input.payload.sourceUrl)
-  const payload = TextExcerptPayloadSchema.parse({ ...input.payload, domain })
+  // domain：调用方显式优先；缺省仅在有 sourceUrl 时派生——禁止为无 URL 伪造域名
+  const domain =
+    input.payload.domain ??
+    (input.payload.sourceUrl ? extractDomainFromUrl(input.payload.sourceUrl) : undefined)
+  const payload = TextExcerptPayloadSchema.parse({
+    ...input.payload,
+    ...(domain !== undefined ? { domain } : {})
+  })
+
+  // clues.title：调用方派生标题优先，其次 pageTitle（手动页标题恒空）
+  const derivedTitle = input.clues?.title?.trim() || payload.pageTitle
+
+  const clueDefaults = {
+    title: derivedTitle,
+    textExcerpt: payload.selectedText,
+    ...(payload.sourceUrl ? { sourceUrl: payload.sourceUrl } : {}),
+    ...(payload.domain ? { domain: payload.domain } : {})
+  }
 
   // Dreaming 预处理：withEnrichment 之前算去重/折叠键（零网络；不写 clues）
   const draftBeforeEnrichment: TextExcerptMemoryItem = {
@@ -191,16 +207,7 @@ export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextE
     sourceLocalProfileId: input.sourceLocalProfileId,
     type: 'text_excerpt',
     payload,
-    clues: buildClues(
-      input.clues,
-      {
-        title: payload.pageTitle,
-        textExcerpt: payload.selectedText,
-        sourceUrl: payload.sourceUrl,
-        domain: payload.domain
-      },
-      input.captureEntry
-    ),
+    clues: buildClues(input.clues, clueDefaults, input.captureEntry),
     createdAt: now,
     updatedAt: now,
     deletedAt: null
@@ -208,25 +215,16 @@ export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextE
   buildCaptureDreamingPreprocess(draftBeforeEnrichment)
 
   const clues = withEnrichment(input.clues, {
-    title: payload.pageTitle,
+    title: derivedTitle,
     text: payload.selectedText,
-    url: payload.sourceUrl,
-    domain: payload.domain,
+    ...(payload.sourceUrl ? { url: payload.sourceUrl } : {}),
+    ...(payload.domain ? { domain: payload.domain } : {}),
     ...(input.clues?.note !== undefined ? { note: input.clues.note } : {})
   })
 
   return {
     ...draftBeforeEnrichment,
-    clues: buildClues(
-      clues,
-      {
-        title: payload.pageTitle,
-        textExcerpt: payload.selectedText,
-        sourceUrl: payload.sourceUrl,
-        domain: payload.domain
-      },
-      input.captureEntry
-    )
+    clues: buildClues(clues, clueDefaults, input.captureEntry)
   }
 }
 

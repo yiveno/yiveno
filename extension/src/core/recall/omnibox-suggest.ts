@@ -168,12 +168,18 @@ function displayHostForOmnibox(match: RecallMatch, fallbackSubtitle: string): st
   const fromPayload =
     match.item.type === 'bookmark'
       ? match.item.payload.domain.trim()
-      : match.item.payload.domain.trim()
+      : (match.item.payload.domain?.trim() ?? '')
   if (fromPayload) {
     return fromPayload.replace(/^www\./i, '')
   }
+  if (match.item.type === 'text_excerpt' && match.item.payload.sourceLabel?.trim()) {
+    return match.item.payload.sourceLabel.trim()
+  }
   const rawUrl =
     match.item.type === 'bookmark' ? match.item.payload.url : match.item.payload.sourceUrl
+  if (!rawUrl) {
+    return fallbackSubtitle.trim()
+  }
   try {
     return new URL(rawUrl).hostname.replace(/^www\./i, '')
   } catch {

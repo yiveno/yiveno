@@ -79,8 +79,9 @@ function itemHaystack(item: MemoryItem): string {
     parts.push(
       item.payload.selectedText,
       item.payload.pageTitle,
-      item.payload.sourceUrl,
-      item.payload.domain
+      item.payload.sourceUrl ?? '',
+      item.payload.domain ?? '',
+      item.payload.sourceLabel ?? ''
     )
   }
   return parts.join(' ').toLowerCase()

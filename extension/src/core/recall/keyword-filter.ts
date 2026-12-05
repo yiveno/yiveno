@@ -463,9 +463,10 @@ export function collectFilterIndexFields(item: MemoryItem): FilterIndexField[] {
     push('url', item.payload.url)
     push('domain', item.payload.domain)
   } else {
-    // 摘录无独立标题；pageTitle / clues.title 均为出处页名
+    // 摘录无独立标题；pageTitle / clues.title 均为出处页名；sourceLabel 作出处说明可检索
     push('pageTitle', clues.title)
     push('pageTitle', item.payload.pageTitle)
+    push('pageTitle', item.payload.sourceLabel)
     push('textExcerpt', item.payload.selectedText)
     push('url', item.payload.sourceUrl)
     push('domain', item.payload.domain)

@@ -374,6 +374,93 @@ describe('memory-item-repository', () => {
     expect(await memoryItemRepository.listByOwner({ type: 'text_excerpt' })).toHaveLength(2)
   })
 
+  it('createTextExcerpt 手动无来源可存；同正文同来源身份 duplicate；不同来源说明新建', async () => {
+    const text = 'manual excerpt shared body'
+    const first = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: text,
+        pageTitle: ''
+      },
+      clues: { title: 'manual excerpt shared body' },
+      captureEntry: 'manual'
+    })
+    expect(first.duplicate).toBe(false)
+    if (first.item.type === 'text_excerpt') {
+      expect(first.item.payload.sourceUrl).toBeUndefined()
+      expect(first.item.payload.domain).toBeUndefined()
+    }
+
+    const dupNone = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: text,
+        pageTitle: ''
+      },
+      captureEntry: 'manual'
+    })
+    expect(dupNone.duplicate).toBe(true)
+    expect(dupNone.item.id).toBe(first.item.id)
+
+    const withLabel = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: text,
+        pageTitle: '',
+        sourceLabel: 'meeting notes'
+      },
+      captureEntry: 'manual'
+    })
+    expect(withLabel.duplicate).toBe(false)
+    expect(withLabel.item.id).not.toBe(first.item.id)
+
+    const urlA = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: text,
+        pageTitle: '',
+        sourceUrl: 'https://example.com/manual',
+        domain: 'example.com'
+      },
+      captureEntry: 'manual'
+    })
+    expect(urlA.duplicate).toBe(false)
+    const urlDup = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: text,
+        pageTitle: '',
+        sourceUrl: 'https://example.com/manual',
+        domain: 'example.com'
+      },
+      captureEntry: 'manual'
+    })
+    expect(urlDup.duplicate).toBe(true)
+    expect(urlDup.item.id).toBe(urlA.item.id)
+  })
+
+  it('listByOwner query 可命中 sourceLabel 与 clues.title', async () => {
+    await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'unique body token alphabravo',
+        pageTitle: '',
+        sourceLabel: 'orchid journal'
+      },
+      clues: { title: 'Manual Title Zeta' },
+      captureEntry: 'manual'
+    })
+    const byLabel = await memoryItemRepository.listByOwner({
+      type: 'text_excerpt',
+      query: 'orchid'
+    })
+    expect(byLabel).toHaveLength(1)
+    const byTitle = await memoryItemRepository.listByOwner({
+      type: 'text_excerpt',
+      query: 'Zeta'
+    })
+    expect(byTitle).toHaveLength(1)
+    const byBody = await memoryItemRepository.listByOwner({
+      type: 'text_excerpt',
+      query: 'alphabravo'
+    })
+    expect(byBody).toHaveLength(1)
+  })
+
   it('createTextExcerpt 软删行不匹配，重存建新条', async () => {
     const payload = {
       selectedText: 'soft-deleted then re-saved excerpt',

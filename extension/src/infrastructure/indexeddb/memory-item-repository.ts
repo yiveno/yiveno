@@ -1,6 +1,7 @@
 import { CodedError } from '@/core/common/coded-error'
 import { optionalProp } from '@/core/common/optional-props'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
+import { getTextExcerptSourceIdentity } from '@/core/memory/text-excerpt-source'
 import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-vault-tree'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import {
@@ -63,7 +64,7 @@ function memoryItemPrimaryUrl(item: MemoryItem): string | null {
     return item.payload.url
   }
   if (item.type === 'text_excerpt') {
-    return item.payload.sourceUrl
+    return item.payload.sourceUrl ?? null
   }
   return null
 }
@@ -106,7 +107,12 @@ function memoryItemMatchesVaultQuery(item: MemoryItem, normalizedQuery: string):
   } else {
     fields.push(item.payload.pageTitle)
     fields.push(item.payload.selectedText)
-    fields.push(item.payload.sourceUrl)
+    if (item.payload.sourceUrl) {
+      fields.push(item.payload.sourceUrl)
+    }
+    if (item.payload.sourceLabel) {
+      fields.push(item.payload.sourceLabel)
+    }
   }
   return fields.some(field => normalizeRecallText(field).includes(normalizedQuery))
 }
@@ -148,10 +154,10 @@ export class MemoryItemRepository {
 
   /**
    * 写入 Text Excerpt MemoryItem（find-or-create）。
-   * 去重键：(ownerId, sourceUrl, normalizedText)；
+   * 去重键：(ownerId, 来源身份, normalizedText)；
+   * 来源身份 = {@link getTextExcerptSourceIdentity}（有 URL 用 URL；否则 sourceLabel；皆无为空串）。
    * normalizedText = trim + 10_000 截断（与 `normalizeTextExcerptSelection` 一致；不做空白/大小写折叠）。
-   * sourceUrl 用存储原值精确匹配（不做 canonicalize；不同 #hash 视为不同出处）。
-   * **不要**复用 Dreaming 折叠键（折叠键不拼 sourceUrl，跨页同句会折）。
+   * **不要**复用 Dreaming 折叠键（折叠键不拼来源身份，跨页同句会折）。
    * 软删行不参与匹配（删除是明确意图，重存应建新条）。
    */
   async createTextExcerpt(
@@ -162,7 +168,7 @@ export class MemoryItemRepository {
       throw new Error('createTextExcerpt 期望 text_excerpt')
     }
     const normalizedText = normalizeExcerptDedupeText(candidate.payload.selectedText)
-    const sourceUrl = candidate.payload.sourceUrl
+    const sourceIdentity = getTextExcerptSourceIdentity(candidate.payload)
 
     await this.ensureReady()
 
@@ -191,7 +197,7 @@ export class MemoryItemRepository {
               item &&
               item.type === 'text_excerpt' &&
               item.deletedAt == null &&
-              item.payload.sourceUrl === sourceUrl &&
+              getTextExcerptSourceIdentity(item.payload) === sourceIdentity &&
               normalizeExcerptDedupeText(item.payload.selectedText) === normalizedText
             ) {
               resolve(item)
@@ -641,7 +647,7 @@ export class MemoryItemRepository {
         ) {
           continue
         }
-        if (item.payload.origin !== 'auto_extract') {
+        if (item.payload.origin !== 'auto_extract' || !item.payload.sourceUrl) {
           continue
         }
         const itemKey = normalizePagePreviewUrlKey(item.payload.sourceUrl)

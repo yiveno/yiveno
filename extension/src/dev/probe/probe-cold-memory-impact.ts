@@ -64,7 +64,7 @@ function urlOf(item: MemoryItem): string {
   if (item.type === 'bookmark') {
     return item.payload.url
   }
-  return item.payload.sourceUrl
+  return item.payload.sourceUrl ?? ''
 }
 
 /** 模拟一次 recall 候选生成路径并量化冷记忆风险。 */

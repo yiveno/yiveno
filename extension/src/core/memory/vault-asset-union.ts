@@ -168,7 +168,7 @@ function memoryItemPrimaryUrl(item: MemoryItem): string | null {
     return item.payload.url
   }
   if (item.type === 'text_excerpt') {
-    return item.payload.sourceUrl
+    return item.payload.sourceUrl ?? null
   }
   return null
 }

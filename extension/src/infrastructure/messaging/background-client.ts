@@ -80,6 +80,7 @@ import type {
   RecordRecallDismissMessage,
   RecordRecallSettleMessage,
   ExportDetailExportMessage,
+  CaptureManualTextExcerptMessage,
   CaptureRegionPreviewMessage,
   CaptureRegionPreviewResponse,
   CaptureTextExcerptMessage,
@@ -207,6 +208,18 @@ export async function captureTextExcerpt(
   const message: CaptureTextExcerptMessage = {
     scope: 'background',
     type: 'CAPTURE_TEXT_EXCERPT',
+    payload
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** Vault 手动录入摘录（正文 + 可选来源）。 */
+export async function captureManualTextExcerpt(
+  payload: CaptureManualTextExcerptMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  const message: CaptureManualTextExcerptMessage = {
+    scope: 'background',
+    type: 'CAPTURE_MANUAL_TEXT_EXCERPT',
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)

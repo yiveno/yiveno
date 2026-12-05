@@ -54,6 +54,12 @@ const captureTextExcerptPayloadSchema = z.object({
   ...capturePreviewTabContextSchema
 })
 
+/** Vault 手动录入摘录：正文 + 可选来源说明或链接。 */
+const captureManualTextExcerptPayloadSchema = z.object({
+  text: z.string().min(1),
+  source: z.string().max(200).optional()
+})
+
 const listMemoryItemsPayloadSchema = z
   .object({
     type: SupportedMemoryItemTypeSchema.optional(),
@@ -170,6 +176,13 @@ export type CaptureTextExcerptMessage = {
   payload: z.infer<typeof captureTextExcerptPayloadSchema>
 }
 
+/** Vault 手动录入 Text Excerpt。 */
+export type CaptureManualTextExcerptMessage = {
+  scope: BackgroundMessageScope
+  type: 'CAPTURE_MANUAL_TEXT_EXCERPT'
+  payload: z.infer<typeof captureManualTextExcerptPayloadSchema>
+}
+
 /** 列出当前用户的 MemoryItem。 */
 export type ListMemoryItemsMessage = {
   scope: BackgroundMessageScope
@@ -263,6 +276,7 @@ export type CaptureRegionPreviewMessage = {
 export type MemoryBackgroundMessage =
   | CaptureBookmarkMessage
   | CaptureTextExcerptMessage
+  | CaptureManualTextExcerptMessage
   | CaptureRegionPreviewMessage
   | ListMemoryItemsMessage
   | SearchVaultItemsMessage
@@ -366,6 +380,10 @@ export function parseCaptureBookmarkPayload(value: unknown) {
 
 export function parseCaptureTextExcerptPayload(value: unknown) {
   return captureTextExcerptPayloadSchema.parse(value)
+}
+
+export function parseCaptureManualTextExcerptPayload(value: unknown) {
+  return captureManualTextExcerptPayloadSchema.parse(value)
 }
 
 export function parseListMemoryItemsPayload(value: unknown) {

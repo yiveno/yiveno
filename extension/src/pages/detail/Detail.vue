@@ -7,6 +7,7 @@ import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { MemoryItem, TextExcerptMemoryItem } from '@/core/memory/memory-item'
+import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
@@ -148,7 +149,7 @@ async function loadDetail() {
 }
 
 async function refreshDetailAutoExtractBadge(current: TextExcerptMemoryItem): Promise<void> {
-  if (current.payload.origin === 'auto_extract') {
+  if (current.payload.origin === 'auto_extract' || !current.payload.sourceUrl) {
     autoExtractEntry.value = null
     return
   }
@@ -178,6 +179,17 @@ async function refreshDetailAutoExtractBadge(current: TextExcerptMemoryItem): Pr
     autoExtractEntry.value = null
   }
 }
+
+const excerptSource = computed(() => {
+  const current = excerpt.value
+  return current ? resolveTextExcerptSource(current) : null
+})
+
+/** 手动且无来源说明时，元信息显示「手动录入」。 */
+const showManualSourceMeta = computed(() => {
+  const source = excerptSource.value
+  return Boolean(source && source.kind === 'manual' && !source.sourceLabel)
+})
 
 function openExtractDetail(): void {
   const href = autoExtractEntry.value?.href
@@ -380,7 +392,19 @@ onMounted(() => {
         >
           {{ excerpt.payload.pageTitle }}
         </span>
-        <span class="detail-domain">{{ excerpt.payload.domain }}</span>
+        <span
+          v-if="excerptSource?.sourceLabel"
+          class="detail-source-label"
+          :title="excerptSource.sourceLabel"
+        >
+          {{ excerptSource.sourceLabel }}
+        </span>
+        <span v-else-if="showManualSourceMeta" class="detail-source-manual">
+          {{ t('manual_excerpt_source_manual') }}
+        </span>
+        <span v-if="excerpt.payload.domain" class="detail-domain">{{
+          excerpt.payload.domain
+        }}</span>
         <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
       </div>
 
@@ -607,7 +631,9 @@ onMounted(() => {
   text-decoration: underline;
 }
 
-.detail-page {
+.detail-page,
+.detail-source-label,
+.detail-source-manual {
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;

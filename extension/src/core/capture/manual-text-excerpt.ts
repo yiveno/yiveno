@@ -1,0 +1,92 @@
+/**
+ * 手动摘录输入归一化：正文 / 派生标题 / 可选来源（URL 或说明）。
+ * 禁止为非 http(s) 文本伪造 href。
+ */
+
+import { optionalProp } from '@/core/common/optional-props'
+import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
+import { extractDomainFromUrl } from '@/core/memory/payload'
+
+/** 手动录入派生标题上限（clues.title）。 */
+export const MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH = 80 as const
+
+/** 手动来源输入上限（sourceUrl 或 sourceLabel）。 */
+export const MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH = 200 as const
+
+export interface NormalizedManualTextExcerpt {
+  selectedText: string
+  /** 写入 clues.title；由正文首行派生。 */
+  title: string
+  /** 手动路径恒为空字符串，不拿首行冒充页标题。 */
+  pageTitle: ''
+  sourceUrl?: string
+  domain?: string
+  sourceLabel?: string
+}
+
+/**
+ * 归一化手动摘录草稿。
+ * 正文 trim 后为空 → null；正文上限与选区路径一致（10_000）。
+ */
+export function normalizeManualTextExcerpt(input: {
+  text: string
+  source?: string
+}): NormalizedManualTextExcerpt | null {
+  const selectedText = input.text.trim().slice(0, TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
+  if (!selectedText) {
+    return null
+  }
+
+  const title = deriveManualExcerptTitle(selectedText)
+  const sourceFields = resolveManualSourceFields(input.source)
+
+  return {
+    selectedText,
+    title,
+    pageTitle: '',
+    ...sourceFields
+  }
+}
+
+/** 取首个非空行，trim 后截断 80 字。 */
+function deriveManualExcerptTitle(selectedText: string): string {
+  for (const line of selectedText.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed) {
+      return trimmed.slice(0, MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH)
+    }
+  }
+  return selectedText.slice(0, MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH)
+}
+
+/**
+ * 来源 trim、上限 200：
+ * - 空 → 无来源字段
+ * - 可解析为 http/https → sourceUrl + domain
+ * - 其余一律 sourceLabel（含 example.com、javascript: 等）
+ */
+function resolveManualSourceFields(source: string | undefined): {
+  sourceUrl?: string
+  domain?: string
+  sourceLabel?: string
+} {
+  const trimmed = source?.trim().slice(0, MANUAL_TEXT_EXCERPT_SOURCE_MAX_LENGTH) ?? ''
+  if (!trimmed) {
+    return {}
+  }
+
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      const href = url.href
+      return {
+        sourceUrl: href,
+        domain: extractDomainFromUrl(href)
+      }
+    }
+  } catch {
+    // 非 URL → sourceLabel
+  }
+
+  return { ...optionalProp('sourceLabel', trimmed) }
+}

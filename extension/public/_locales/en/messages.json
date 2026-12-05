@@ -4055,5 +4055,47 @@
   },
   "settings_login_migration_recommended": {
     "message": " (Recommended)"
+  },
+  "manual_excerpt_open_aria": {
+    "message": "Save a piece of text"
+  },
+  "manual_excerpt_title": {
+    "message": "Save a piece of text"
+  },
+  "manual_excerpt_body_label": {
+    "message": "Text"
+  },
+  "manual_excerpt_body_placeholder": {
+    "message": "Paste or type the text you want to keep."
+  },
+  "manual_excerpt_source_label": {
+    "message": "Source (optional)"
+  },
+  "manual_excerpt_source_placeholder": {
+    "message": "For example: meeting notes, a book, or a link"
+  },
+  "manual_excerpt_hint": {
+    "message": "Once saved, you can find it later by the details you remember."
+  },
+  "manual_excerpt_limit": {
+    "message": "Only the first 10,000 characters can be kept here."
+  },
+  "manual_excerpt_save": {
+    "message": "Save"
+  },
+  "manual_excerpt_saving": {
+    "message": "Saving…"
+  },
+  "manual_excerpt_duplicate": {
+    "message": "This text is already saved. Change the source if you want to keep another copy."
+  },
+  "manual_excerpt_failed": {
+    "message": "That did not save. Your text is still here; try again."
+  },
+  "manual_excerpt_saved": {
+    "message": "Saved."
+  },
+  "manual_excerpt_source_manual": {
+    "message": "Entered by hand"
   }
 }

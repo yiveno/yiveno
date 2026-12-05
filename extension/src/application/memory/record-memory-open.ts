@@ -21,7 +21,7 @@ function pageUrlOfMemoryItem(item: MemoryItem): string | null {
     const url = item.payload.url.trim()
     return url || null
   }
-  const url = item.payload.sourceUrl.trim()
+  const url = item.payload.sourceUrl?.trim()
   return url || null
 }
 

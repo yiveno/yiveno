@@ -108,6 +108,7 @@ export function collectKeywordSearchableFields(item: MemoryItem): KeywordConform
   } else {
     push('pageTitle', clues.title)
     push('pageTitle', item.payload.pageTitle)
+    push('pageTitle', item.payload.sourceLabel)
     push('textExcerpt', clues.textExcerpt)
     push('textExcerpt', item.payload.selectedText)
     push('url', item.payload.sourceUrl)

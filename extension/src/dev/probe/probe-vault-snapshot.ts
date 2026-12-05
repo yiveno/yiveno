@@ -44,7 +44,7 @@ function urlOf(item: MemoryItem): string {
   if (item.type === 'bookmark') {
     return item.payload.url
   }
-  return item.payload.sourceUrl
+  return item.payload.sourceUrl ?? ''
 }
 
 function toSnapshotItem(item: MemoryItem, layer: ProbeVaultLayer): ProbeVaultSnapshotItem {

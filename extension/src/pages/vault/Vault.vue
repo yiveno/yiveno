@@ -89,6 +89,7 @@ import {
 } from '@/pages/vault/vault-panel-tab-switch'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
+import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
 import {
   isVaultBookmarkImportFailed,
@@ -202,6 +203,8 @@ const detailExportSelectionRevision = ref(0)
 const bookmarkExportableIds = shallowRef<string[]>([])
 /** Detail export 多选模式：点 Export 后才显示勾选框。 */
 const detailExportMode = ref(false)
+/** 手动存摘录表单显隐。 */
+const manualExcerptModalOpen = ref(false)
 const detailExportBulkAction = ref<DetailExportBulkAction>('selectAll')
 const detailExportExporting = ref(false)
 
@@ -770,6 +773,24 @@ function refreshVisibleVaultPanel(): void {
     scheduleBookmarkTreeRefresh()
     return
   }
+  void refreshFlatListSilent()
+}
+
+function openManualExcerptModal(): void {
+  if (detailExportMode.value) {
+    return
+  }
+  manualExcerptModalOpen.value = true
+}
+
+function closeManualExcerptModal(): void {
+  manualExcerptModalOpen.value = false
+}
+
+/** 手动摘录保存成功：toast + 静默刷新列表，保留当前查询与 tab。 */
+function handleManualExcerptSaved(): void {
+  showToastSuccess(t('manual_excerpt_saved'))
+  void refreshAutoExtractIndex()
   void refreshFlatListSilent()
 }
 
@@ -1494,6 +1515,21 @@ onUnmounted(() => {
                 <AppIcon name="close" size="16px" />
               </AppIconButton>
             </div>
+            <!-- 手动摘录入口固定槽：摘录 tab 显示按钮，其它 tab 同尺寸空位，查找/导出不随 tab 挪位 -->
+            <div class="vault-manual-excerpt-slot">
+              <AppIconButton
+                v-if="activeFilter === 'text_excerpt'"
+                type="button"
+                class="vault-manual-excerpt-btn"
+                :disabled="detailExportMode"
+                :title="t('manual_excerpt_open_aria')"
+                :aria-label="t('manual_excerpt_open_aria')"
+                @click="openManualExcerptModal"
+              >
+                <AppIcon name="edit_note" size="22px" />
+              </AppIconButton>
+              <span v-else class="vault-manual-excerpt-slot-spacer" aria-hidden="true" />
+            </div>
             <AppIconButton
               v-if="showVaultExportHeaderButton"
               type="button"
@@ -1577,6 +1613,12 @@ onUnmounted(() => {
         </AppButton>
       </template>
     </AppModal>
+
+    <ManualExcerptCaptureModal
+      :open="manualExcerptModalOpen"
+      @close="closeManualExcerptModal"
+      @saved="handleManualExcerptSaved"
+    />
 
     <AppConfirmModal
       :open="deleteConfirmOpen"
@@ -1755,6 +1797,21 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-sm);
   margin-left: auto;
+}
+
+.vault-manual-excerpt-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.vault-manual-excerpt-slot-spacer {
+  display: block;
+  width: 40px;
+  height: 40px;
 }
 
 /*

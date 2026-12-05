@@ -51,4 +51,37 @@ describe('vault-excerpt-list-rows', () => {
     ])
     expect(ids).toEqual(['a'])
   })
+
+  it('手动无来源：无 sourceUrl/domain；有 sourceLabel 写入行', () => {
+    const bare = {
+      id: 'm2',
+      type: 'text_excerpt',
+      payload: {
+        selectedText: 'hand text',
+        pageTitle: ''
+      },
+      clues: {},
+      createdAt: '2026-01-15T10:00:00.000Z',
+      updatedAt: '2026-01-15T10:00:00.000Z'
+    } as MemoryItem
+    const labeled = {
+      id: 'm3',
+      type: 'text_excerpt',
+      payload: {
+        selectedText: 'hand text',
+        pageTitle: '',
+        sourceLabel: 'meeting notes'
+      },
+      clues: {},
+      createdAt: '2026-01-15T10:00:00.000Z',
+      updatedAt: '2026-01-15T10:00:00.000Z'
+    } as MemoryItem
+
+    const [bareRow, labeledRow] = buildExcerptVaultListRows([bare, labeled])
+    expect(bareRow?.sourceUrl).toBeUndefined()
+    expect(bareRow?.domain).toBeUndefined()
+    expect(bareRow?.sourceLabel).toBeUndefined()
+    expect(labeledRow?.sourceLabel).toBe('meeting notes')
+    expect(labeledRow?.sourceUrl).toBeUndefined()
+  })
 })

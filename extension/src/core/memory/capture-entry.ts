@@ -11,6 +11,7 @@ import { z } from 'zod'
  * - import：书签导入
  * - getting_started：安装引导演示页
  * - region_capture：框选保存（右键/命令触发拖拽框）
+ * - manual：Vault 手动录入正文
  */
 export const CaptureEntrySchema = z.enum([
   'popup', // 遗留 capture 入口（原 Action Popup 时代）
@@ -21,7 +22,8 @@ export const CaptureEntrySchema = z.enum([
   'sync', // Chrome 书签同步
   'import', // 书签导入
   'getting_started', // 安装引导演示页
-  'region_capture' // 框选保存
+  'region_capture', // 框选保存
+  'manual' // Vault 手动录入
 ])
 
 export type CaptureEntry = z.infer<typeof CaptureEntrySchema>

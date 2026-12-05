@@ -23,6 +23,7 @@ import {
   MemoryErrorCodeSchema,
   parseCaptureBookmarkPayload,
   parseCaptureRegionPreviewPayload,
+  parseCaptureManualTextExcerptPayload,
   parseCaptureTextExcerptPayload,
   parseDeleteMemoryItemPayload,
   parseGetMemoryItemPayload,
@@ -36,6 +37,7 @@ import {
   parseUpdateMemoryNotePayload
 } from '@/core/messaging/memory-messages'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
+import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
 import { captureVisibleTabRegionJpeg } from '@/infrastructure/browser/capture-visible-tab-jpeg'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
@@ -108,6 +110,68 @@ export async function handleCaptureBookmark(payload: unknown): Promise<MemoryBac
     return { ok: true, item }
   } catch (error) {
     flowFail('Capture', '捕获书签', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/**
+ * Vault 手动录入摘录：归一化后走既有 captureTextExcerpt。
+ * 不经页面可存性检查、不触发框选或页面预览截图。
+ */
+export async function handleCaptureManualTextExcerpt(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Capture', '手动录入摘录')
+  try {
+    const input = parseCaptureManualTextExcerptPayload(payload)
+    const normalized = normalizeManualTextExcerpt({
+      text: input.text,
+      ...optionalProp('source', input.source)
+    })
+    if (!normalized) {
+      flowOk('Capture', '手动录入摘录', startedAt, {
+        ok: false,
+        errorCode: 'MEMORY_OPERATION_FAILED',
+        reason: 'empty_text'
+      })
+      return toErrorResponse('MEMORY_OPERATION_FAILED', 'empty_text')
+    }
+
+    const { item, duplicate } = await memoryItemService.captureTextExcerpt({
+      payload: {
+        selectedText: normalized.selectedText,
+        pageTitle: normalized.pageTitle,
+        ...optionalProp('sourceUrl', normalized.sourceUrl),
+        ...optionalProp('domain', normalized.domain),
+        ...optionalProp('sourceLabel', normalized.sourceLabel)
+      },
+      clues: {
+        title: normalized.title
+      },
+      captureEntry: 'manual'
+    })
+
+    if (!duplicate) {
+      void flashActionBadge('success')
+      void bumpExcerptCaptureCount().catch(error => {
+        logger.warn('Capture', '摘录计数更新失败', error)
+      })
+      void bumpMemoryVaultRevision().catch(error => {
+        logger.warn('Capture', '库修订信号更新失败', error)
+      })
+    }
+
+    flowOk('Capture', '手动录入摘录', startedAt, {
+      id: item.id,
+      entry: 'manual',
+      textPreview: previewText(normalized.selectedText),
+      duplicate,
+      hasSourceUrl: Boolean(normalized.sourceUrl),
+      hasSourceLabel: Boolean(normalized.sourceLabel)
+    })
+    return { ok: true, item, duplicate }
+  } catch (error) {
+    flowFail('Capture', '手动录入摘录', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

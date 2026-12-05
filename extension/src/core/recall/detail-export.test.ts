@@ -50,4 +50,33 @@ describe('detail-export', () => {
     const md = renderDetailExportMarkdown(pack)
     expect(md.startsWith('# Yiveno detail export')).toBe(true)
   })
+
+  it('无来源摘录：不输出 Source/Domain 行；有 sourceLabel 输出纯文本 Source', () => {
+    const manual: MemoryItem = {
+      ...excerpt,
+      id: '00000000-0000-4000-8000-000000000002',
+      payload: {
+        selectedText: 'Hand typed',
+        pageTitle: '',
+        sourceLabel: 'meeting notes'
+      }
+    }
+    const pack = buildDetailExport([manual], '2026-08-27T12:00:00.000Z')
+    const md = renderDetailExportMarkdown(pack)
+    expect(md).toContain('- **Source:** meeting notes')
+    expect(md).not.toContain('**Domain:**')
+    expect(md).not.toContain('](http')
+
+    const bare: MemoryItem = {
+      ...excerpt,
+      id: '00000000-0000-4000-8000-000000000003',
+      payload: {
+        selectedText: 'No provenance',
+        pageTitle: ''
+      }
+    }
+    const bareMd = renderDetailExportMarkdown(buildDetailExport([bare], '2026-08-27T12:00:00.000Z'))
+    expect(bareMd).not.toContain('**Source:**')
+    expect(bareMd).not.toContain('**Domain:**')
+  })
 })

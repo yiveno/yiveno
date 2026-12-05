@@ -49,7 +49,12 @@ function resolveItemDomain(match: RecallMatch): string {
   if (match.item.type === 'bookmark') {
     return match.item.payload.domain.trim() || extractDomainFromUrl(match.item.payload.url)
   }
-  return match.item.payload.domain.trim() || extractDomainFromUrl(match.item.payload.sourceUrl)
+  const domain = match.item.payload.domain?.trim()
+  if (domain) {
+    return domain
+  }
+  const sourceUrl = match.item.payload.sourceUrl
+  return sourceUrl ? extractDomainFromUrl(sourceUrl) : ''
 }
 
 function inferRetrievalPath(pool: RecallMatch[]): RecallFramingRetrievalPath {

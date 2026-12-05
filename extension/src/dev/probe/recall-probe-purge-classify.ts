@@ -29,7 +29,7 @@ export function isProbeNoiseOrDiversityItem(item: MemoryItem): boolean {
     const { sourceUrl, selectedText } = item.payload
     const note = item.clues.note ?? ''
 
-    if (isProbeNoiseOrDiversityUrl(sourceUrl)) {
+    if (sourceUrl && isProbeNoiseOrDiversityUrl(sourceUrl)) {
       return true
     }
     if (/filler excerpt/i.test(selectedText)) {
@@ -79,7 +79,7 @@ export function isProbeNoiseOrDiversityItem(item: MemoryItem): boolean {
 }
 
 function itemPrimaryUrl(item: MemoryItem): string {
-  return item.type === 'bookmark' ? item.payload.url : item.payload.sourceUrl
+  return item.type === 'bookmark' ? item.payload.url : (item.payload.sourceUrl ?? '')
 }
 
 /**

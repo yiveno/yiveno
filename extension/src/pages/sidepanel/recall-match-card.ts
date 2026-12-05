@@ -91,7 +91,7 @@ export function toRecallMatchCard(
     url: getMemoryItemOpenHref(match.item, {
       detailPageUrl: options.detailPageUrl
     }),
-    ...(match.item.type === 'text_excerpt' && match.item.payload.sourceUrl.trim()
+    ...(match.item.type === 'text_excerpt' && match.item.payload.sourceUrl?.trim()
       ? { sourceUrl: match.item.payload.sourceUrl.trim() }
       : {}),
     typeLabel: display.typeLabel,

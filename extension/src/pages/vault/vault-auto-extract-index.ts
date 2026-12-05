@@ -20,7 +20,7 @@ export function buildAutoExtractUrlIndex(
     if (item.type !== 'text_excerpt' || item.deletedAt != null) {
       continue
     }
-    if (item.payload.origin !== 'auto_extract') {
+    if (item.payload.origin !== 'auto_extract' || !item.payload.sourceUrl) {
       continue
     }
     const urlKey = normalizePagePreviewUrlKey(item.payload.sourceUrl)

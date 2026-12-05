@@ -291,7 +291,12 @@ function collectItemMatchBlob(item: MemoryItem): string {
     ...clues.entities,
     ...(item.type === 'bookmark'
       ? [item.payload.title, item.payload.url, item.payload.domain]
-      : [item.payload.selectedText, item.payload.pageTitle, item.payload.sourceUrl])
+      : [
+          item.payload.selectedText,
+          item.payload.pageTitle,
+          item.payload.sourceUrl ?? '',
+          item.payload.sourceLabel ?? ''
+        ])
   ].filter((value): value is string => Boolean(value))
 
   // 保留空格：compact 会把 notes+on+g 粘成 notesong，伪命中 song

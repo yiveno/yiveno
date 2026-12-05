@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { formatSavedTitleForUserDisplay } from '@/core/recall/clue-plain-url'
 import { explainRecallMatch, getRecallMatchFieldLabel } from '@/core/recall/explain-recall-match'
 import type { TopicDescriptorSchema } from '@/core/recall/parse-recall-clue-types'
@@ -269,10 +270,11 @@ export function getMemoryItemDisplay(item: MemoryItem, translate: TranslateFn): 
     }
   }
 
+  const source = resolveTextExcerptSource(item)
   return {
     title: '',
-    subtitle: formatExcerptProvenance(item.payload.pageTitle, item.payload.domain),
-    url: item.payload.sourceUrl,
+    subtitle: source.provenanceLabel,
+    url: source.sourceUrl ?? '',
     excerpt: item.payload.selectedText,
     ...(item.clues.note?.trim() ? { note: item.clues.note.trim() } : {}),
     typeLabel: translate('type_label_excerpt')
