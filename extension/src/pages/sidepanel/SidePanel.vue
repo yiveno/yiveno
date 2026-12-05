@@ -46,37 +46,15 @@ import { parseRecallVisibleProgressMessage } from '@/core/messaging/ui-messages'
 import { tRecallError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { commitRecallOutcome } from '@/application/recall/commit-recall-outcome'
-import { generatePortraitClusters } from '@/application/portrait/generate-portrait-clusters'
-import { generatePortraitNarrative } from '@/application/portrait/generate-portrait-narrative'
-import {
-  collectPendingItemsFromPortraitSummary,
-  replacePortraitSummaryClusters,
-  type PortraitSummary
-} from '@/core/portrait/build-portrait-summary'
-import {
-  applyPortraitApproveClusterToView,
-  applyPortraitApproveToView,
-  applyPortraitDeclineClusterToView,
-  applyPortraitDeclineToView,
-  buildPortraitSummaryViewModel,
-  type PortraitSummaryViewModel
-} from '@/core/portrait/render-portrait-summary'
-import {
-  portraitActionFailureToastKey,
-  selectIdlePortraitFactIds,
-  shouldSkipPortraitFactAction
-} from '@/pages/sidepanel/portrait-action-busy'
+import { buildPortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
 import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import {
   authConnectWebsite,
   cancelRecall,
   exportLocalMemory,
   fetchAuthState,
-  getPortraitSummary,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
-  portraitApproveFact,
-  portraitDeclineFact,
   probeWebsiteSignedIn,
   recallWithClue,
   ensureAnonymousSessionBackground
@@ -121,6 +99,7 @@ import RecallConversation from '@/pages/sidepanel/components/RecallConversation.
 import RecallComposer from '@/pages/sidepanel/components/RecallComposer.vue'
 import RecallPageContextControls from '@/pages/sidepanel/components/RecallPageContextControls.vue'
 import ColdStartGate from '@/pages/sidepanel/components/ColdStartGate.vue'
+import PortraitPanel from '@/pages/sidepanel/components/PortraitPanel.vue'
 import type { PageContextMode } from '@/core/recall/page-context-mode'
 import type { RecallSourceScope } from '@/core/recall/recall-source-scope'
 import { createAssistantTurn } from '@/pages/sidepanel/build-assistant-turn'
@@ -220,11 +199,10 @@ let captchaRetryTimer: ReturnType<typeof setTimeout> | null = null
 /** invalid 退登后：全量回迁提示（flush 成败分文案） */
 const signOutRemapNotice = ref<SignOutRemapNotice | null>(null)
 const signOutRemapExportBusy = ref(false)
-/** 画像批准/忽略进行中的 factId（pending 唯一真相）。 */
-const portraitBusyFactIdSet = ref<ReadonlySet<string>>(new Set())
-const portraitBusyFactIds = computed(() => [...portraitBusyFactIdSet.value])
-/** 画像常驻入口 pending（busy 唯一真相）。 */
-const portraitEntryBusy = ref(false)
+/** 画像块挂载点（入口 / 调度 / 批准忽略）。 */
+const portraitPanelRef = ref<InstanceType<typeof PortraitPanel> | null>(null)
+/** 画像批准/忽略进行中的 factId（经 PortraitPanel v-model 同步）。 */
+const portraitBusyFactIds = ref<string[]>([])
 /** 每日回顾入口 pending（busy 唯一真相）。 */
 const dailyReviewBusy = ref(false)
 /** 扩展已登录且官网 UI 桥为另一账号 */
@@ -1438,7 +1416,11 @@ async function runRecall(
           allowDismiss: false
         })
       )
-      schedulePortraitClusterThenNarrative(turnId, portraitSummary, portraitView)
+      portraitPanelRef.value?.schedulePortraitClusterThenNarrative(
+        turnId,
+        portraitSummary,
+        portraitView
+      )
     } else {
       const relatedGuess = response.result.relatedGuess ?? null
       const usedRulesFallback = response.result.understandSource === 'rules_fallback'
@@ -1653,36 +1635,6 @@ async function openDailyReview(): Promise<void> {
   }
 }
 
-/** Side Panel 常驻入口：本机直达画像摘要（不经意图解析 / Recall）。 */
-async function openPortraitSummary(): Promise<void> {
-  if (portraitEntryBusy.value) {
-    return
-  }
-  portraitEntryBusy.value = true
-  stickToBottom.value = true
-  try {
-    const response = await getPortraitSummary().catch(() => null)
-    if (!response || !response.ok) {
-      showToastError(t('portrait_entry_failed'))
-      return
-    }
-    const portraitView = buildPortraitSummaryViewModel(response.summary, t)
-    const turnId = nextTurnId()
-    conversationTurns.value.push(
-      createAssistantTurn({
-        id: turnId,
-        tone: 'confident',
-        text: portraitView.empty ? portraitView.emptyText : portraitView.introText,
-        portraitSummaryView: portraitView,
-        allowDismiss: false
-      })
-    )
-    schedulePortraitClusterThenNarrative(turnId, response.summary, portraitView)
-  } finally {
-    portraitEntryBusy.value = false
-  }
-}
-
 async function handleSendTurn(
   overrideClue?: string,
   options?: { skipPivotCheck?: boolean }
@@ -1821,262 +1773,6 @@ function handleUseSuggestion(value: string): void {
 /** 理解回声纠错：合成英文 refine → 同追问路径（merge 覆盖/排除）。 */
 function handleCorrectUnderstanding(value: string): void {
   handleUseSuggestion(value)
-}
-
-/**
- * 确定性摘要先上屏；异步语义聚类（失败回退共现）后再跑 LLM 叙事。
- */
-function schedulePortraitClusterThenNarrative(
-  turnId: string,
-  summary: PortraitSummary,
-  initialView: PortraitSummaryViewModel
-): void {
-  const { clusterItems } = collectPendingItemsFromPortraitSummary(summary)
-  const locale = getEffectiveUiLocale()
-  void (async () => {
-    let view = initialView
-    if (clusterItems.length > 0) {
-      const clustered = await generatePortraitClusters({
-        items: clusterItems.map(item => ({
-          factId: item.factId,
-          value: item.value,
-          credibility: item.credibility,
-          state: item.state,
-          sourceNoteRefs: item.sourceNoteRefs
-        })),
-        locale
-      })
-      if (clustered.source === 'llm' || clustered.source === 'cache') {
-        const nextSummary = replacePortraitSummaryClusters(summary, clustered.clusters)
-        view = buildPortraitSummaryViewModel(nextSummary, t)
-        conversationTurns.value = conversationTurns.value.map(turn => {
-          if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
-            return turn
-          }
-          return {
-            ...turn,
-            text: view.empty ? view.emptyText : turn.text,
-            portraitSummaryView: view
-          }
-        })
-      }
-    }
-    schedulePortraitNarrativeRefresh(turnId, view)
-  })()
-}
-
-/**
- * 确定性摘要先上屏；异步 LLM 叙事返回后替换 summaryText（失败静默保留兜底）。
- */
-function schedulePortraitNarrativeRefresh(turnId: string, view: PortraitSummaryViewModel): void {
-  if (view.empty || !view.summaryText) {
-    return
-  }
-  const signature = view.factSignature
-  void generatePortraitNarrative({
-    view,
-    locale: getEffectiveUiLocale()
-  }).then(result => {
-    if (result.source === 'deterministic') {
-      return
-    }
-    conversationTurns.value = conversationTurns.value.map(turn => {
-      if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
-        return turn
-      }
-      // 批准/忽略后签名已变 → 丢弃过期 LLM 文案
-      if (turn.portraitSummaryView.factSignature !== signature) {
-        return turn
-      }
-      return {
-        ...turn,
-        portraitSummaryView: {
-          ...turn.portraitSummaryView,
-          summaryText: result.text
-        }
-      }
-    })
-  })
-}
-
-function addPortraitBusyFactIds(factIds: readonly string[]): void {
-  const next = new Set(portraitBusyFactIdSet.value)
-  for (const factId of factIds) {
-    next.add(factId)
-  }
-  portraitBusyFactIdSet.value = next
-}
-
-function removePortraitBusyFactIds(factIds: readonly string[]): void {
-  const next = new Set(portraitBusyFactIdSet.value)
-  for (const factId of factIds) {
-    next.delete(factId)
-  }
-  portraitBusyFactIdSet.value = next
-}
-
-/** 画像推断项：批准 → 本地视图移出 pending，行文案改 direct 措辞。 */
-async function handlePortraitApprove(factId: string): Promise<void> {
-  if (shouldSkipPortraitFactAction(portraitBusyFactIdSet.value, factId)) {
-    return
-  }
-  addPortraitBusyFactIds([factId])
-  try {
-    const response = await portraitApproveFact(factId).catch(() => null)
-    if (!response?.ok) {
-      showToastError(t('portrait_action_failed'))
-      return
-    }
-    let targetTurnId: string | null = null
-    conversationTurns.value = conversationTurns.value.map(turn => {
-      if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-        return turn
-      }
-      targetTurnId = turn.id
-      return {
-        ...turn,
-        portraitSummaryView: applyPortraitApproveToView(turn.portraitSummaryView, factId, t)
-      }
-    })
-    const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-    if (updated?.role === 'assistant' && updated.portraitSummaryView) {
-      schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
-    }
-  } finally {
-    removePortraitBusyFactIds([factId])
-  }
-}
-
-/** 整簇批准：依次写库后一次性更新视图。 */
-async function handlePortraitApproveCluster(factIds: string[]): Promise<void> {
-  const idleIds = selectIdlePortraitFactIds(portraitBusyFactIdSet.value, factIds)
-  if (idleIds.length === 0) {
-    return
-  }
-  addPortraitBusyFactIds(idleIds)
-  try {
-    const okIds: string[] = []
-    let failCount = 0
-    for (const factId of idleIds) {
-      const response = await portraitApproveFact(factId).catch(() => null)
-      if (response?.ok) {
-        okIds.push(factId)
-      } else {
-        failCount += 1
-      }
-    }
-    if (okIds.length > 0) {
-      let targetTurnId: string | null = null
-      conversationTurns.value = conversationTurns.value.map(turn => {
-        if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-          return turn
-        }
-        targetTurnId = turn.id
-        return {
-          ...turn,
-          portraitSummaryView: applyPortraitApproveClusterToView(turn.portraitSummaryView, okIds, t)
-        }
-      })
-      const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-      if (updated?.role === 'assistant' && updated.portraitSummaryView) {
-        schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
-      }
-    }
-    const toastKey = portraitActionFailureToastKey(okIds.length, failCount)
-    if (toastKey) {
-      showToastError(t(toastKey))
-    }
-  } finally {
-    removePortraitBusyFactIds(idleIds)
-  }
-}
-
-/** 画像推断项：忽略 → 本地视图移除。 */
-async function handlePortraitDecline(factId: string): Promise<void> {
-  if (shouldSkipPortraitFactAction(portraitBusyFactIdSet.value, factId)) {
-    return
-  }
-  addPortraitBusyFactIds([factId])
-  try {
-    const response = await portraitDeclineFact(factId).catch(() => null)
-    if (!response?.ok) {
-      showToastError(t('portrait_action_failed'))
-      return
-    }
-    let targetTurnId: string | null = null
-    conversationTurns.value = conversationTurns.value.map(turn => {
-      if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-        return turn
-      }
-      targetTurnId = turn.id
-      const nextView = applyPortraitDeclineToView(turn.portraitSummaryView, factId, t)
-      return {
-        ...turn,
-        text: nextView.empty ? t('portrait_empty') : turn.text,
-        portraitSummaryView: nextView
-      }
-    })
-    const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-    if (
-      updated?.role === 'assistant' &&
-      updated.portraitSummaryView &&
-      !updated.portraitSummaryView.empty
-    ) {
-      schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
-    }
-  } finally {
-    removePortraitBusyFactIds([factId])
-  }
-}
-
-/** 整簇忽略。 */
-async function handlePortraitDeclineCluster(factIds: string[]): Promise<void> {
-  const idleIds = selectIdlePortraitFactIds(portraitBusyFactIdSet.value, factIds)
-  if (idleIds.length === 0) {
-    return
-  }
-  addPortraitBusyFactIds(idleIds)
-  try {
-    const okIds: string[] = []
-    let failCount = 0
-    for (const factId of idleIds) {
-      const response = await portraitDeclineFact(factId).catch(() => null)
-      if (response?.ok) {
-        okIds.push(factId)
-      } else {
-        failCount += 1
-      }
-    }
-    if (okIds.length > 0) {
-      let targetTurnId: string | null = null
-      conversationTurns.value = conversationTurns.value.map(turn => {
-        if (turn.role !== 'assistant' || !turn.portraitSummaryView) {
-          return turn
-        }
-        targetTurnId = turn.id
-        const nextView = applyPortraitDeclineClusterToView(turn.portraitSummaryView, okIds, t)
-        return {
-          ...turn,
-          text: nextView.empty ? t('portrait_empty') : turn.text,
-          portraitSummaryView: nextView
-        }
-      })
-      const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
-      if (
-        updated?.role === 'assistant' &&
-        updated.portraitSummaryView &&
-        !updated.portraitSummaryView.empty
-      ) {
-        schedulePortraitNarrativeRefresh(updated.id, updated.portraitSummaryView)
-      }
-    }
-    const toastKey = portraitActionFailureToastKey(okIds.length, failCount)
-    if (toastKey) {
-      showToastError(t(toastKey))
-    }
-  } finally {
-    removePortraitBusyFactIds(idleIds)
-  }
 }
 
 /**
@@ -2302,15 +1998,17 @@ onUnmounted(() => {
         >
           {{ t('review_nav_open') }}
         </AppButton>
-        <AppButton
-          type="button"
-          variant="text"
-          :busy="portraitEntryBusy"
-          :busy-label="t('portrait_entry_busy')"
-          @click="openPortraitSummary"
-        >
-          {{ t('portrait_entry_open') }}
-        </AppButton>
+        <PortraitPanel
+          ref="portraitPanelRef"
+          v-model:conversation-turns="conversationTurns"
+          v-model:stick-to-bottom="stickToBottom"
+          v-model:busy-fact-ids="portraitBusyFactIds"
+          :t="t"
+          :get-locale="getEffectiveUiLocale"
+          :next-turn-id="nextTurnId"
+          :create-assistant-turn="createAssistantTurn"
+          :show-toast-error="showToastError"
+        />
       </p>
 
       <section
@@ -2561,11 +2259,17 @@ onUnmounted(() => {
           @show-more="handleShowMoreMatches"
           @use-suggestion="handleUseSuggestion"
           @correct-understanding="handleCorrectUnderstanding"
-          @portrait-approve="handlePortraitApprove"
-          @portrait-decline="handlePortraitDecline"
-          @portrait-approve-cluster="handlePortraitApproveCluster"
-          @portrait-decline-cluster="handlePortraitDeclineCluster"
-          @portrait-decline-hidden-all="handlePortraitDeclineCluster"
+          @portrait-approve="id => void portraitPanelRef?.handlePortraitApprove(id)"
+          @portrait-decline="id => void portraitPanelRef?.handlePortraitDecline(id)"
+          @portrait-approve-cluster="
+            ids => void portraitPanelRef?.handlePortraitApproveCluster(ids)
+          "
+          @portrait-decline-cluster="
+            ids => void portraitPanelRef?.handlePortraitDeclineCluster(ids)
+          "
+          @portrait-decline-hidden-all="
+            ids => void portraitPanelRef?.handlePortraitDeclineCluster(ids)
+          "
           @open-bookmark-ingest-settings="handleOpenBookmarkIngestSettings"
           @open-behavior-import-settings="handleOpenBehaviorImportSettings"
           @open-ai-settings="handleOpenAiSettings"
