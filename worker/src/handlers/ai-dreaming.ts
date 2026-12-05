@@ -18,7 +18,11 @@ import {
   parseDreamingCompileText
 } from '../services/ai/dreaming-compile-proposal'
 import { buildAiGateRejectedLogFields } from '../services/ai/ai-gate-log'
-import { commitDreamingQuota, peekDreamingQuota } from '../services/ai/dreaming-quota'
+import {
+  commitDreamingQuota,
+  peekDreamingQuota,
+  shouldCommitDreamingQuotaForResults
+} from '../services/ai/dreaming-quota'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
@@ -175,7 +179,9 @@ export async function handleDreamingComplete(
     else statusOmitted += 1
   }
 
-  const snapshot = await commitDreamingQuota(env, peek.snapshot)
+  // 仅当至少一条来源产出有效命题时记账；全 dropped/omitted/empty 不 commit（释放 peek 预留）
+  const shouldCommit = shouldCommitDreamingQuotaForResults(results)
+  const snapshot = shouldCommit ? await commitDreamingQuota(env, peek.snapshot) : peek.snapshot
   logInfo('dreaming_complete_ok', {
     userId,
     model,
@@ -186,6 +192,7 @@ export async function handleDreamingComplete(
     statusEmpty,
     statusDropped,
     statusOmitted,
+    quotaCommitted: shouldCommit,
     durationMs: Date.now() - startedAt,
     used: snapshot.used,
     limit: snapshot.limit,

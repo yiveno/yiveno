@@ -228,6 +228,7 @@ export function mergeLoginMigrationNotesMeta(input: {
   }
 
   const noteHitCounts: Record<string, number> = {}
+  const emptyCompileSourceUpdatedAt: Record<string, string> = {}
   let compilePromptTokensTotal = 0
   let compileCompletionTokensTotal = 0
   let compileTotalTokensTotal = 0
@@ -238,6 +239,12 @@ export function mergeLoginMigrationNotesMeta(input: {
     schemaVersion = Math.max(schemaVersion, meta.schemaVersion)
     for (const [key, count] of Object.entries(meta.noteHitCounts)) {
       noteHitCounts[key] = (noteHitCounts[key] ?? 0) + count
+    }
+    for (const [sourceId, markedAt] of Object.entries(meta.emptyCompileSourceUpdatedAt)) {
+      const existing = emptyCompileSourceUpdatedAt[sourceId]
+      if (existing == null || markedAt > existing) {
+        emptyCompileSourceUpdatedAt[sourceId] = markedAt
+      }
     }
     compilePromptTokensTotal += meta.compilePromptTokensTotal
     compileCompletionTokensTotal += meta.compileCompletionTokensTotal
@@ -256,6 +263,7 @@ export function mergeLoginMigrationNotesMeta(input: {
     lastRunAt: null,
     builtAt: null,
     noteHitCounts,
+    emptyCompileSourceUpdatedAt,
     compilePromptTokensTotal,
     compileCompletionTokensTotal,
     compileTotalTokensTotal,

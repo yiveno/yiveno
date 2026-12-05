@@ -229,11 +229,11 @@ function tolerantParsePayload(json: unknown): DreamingCompileLlmPayload | null {
 
     const propsRaw = (row as { propositions?: unknown }).propositions
     if (!Array.isArray(propsRaw)) {
-      // 缺 propositions 的半残行：仍保留空命题行，便于全覆盖 empty 语义
+      // 半残行（缺 propositions）：raw≥1 → filter 判 dropped，保留客户端旧命题
       results.push({
         sourceId: sourceIdParsed.data,
         propositions: [],
-        rawPropositionCount: 0
+        rawPropositionCount: 1
       })
       continue
     }
@@ -327,8 +327,8 @@ export type DreamingCompileFilterResult = {
 /**
  * 按请求 source 全覆盖输出 + 逐字 sourceQuote 过滤。
  * - ok：过滤后 propositions ≥ 1
- * - empty：LLM 对该 source 返回了行且**原始** propositions 为 0（仅此）
- * - dropped：原始 ≥ 1 但容错后全丢，或全部因空引用/非逐字被过滤
+ * - empty：LLM 对该 source 返回了行且**原始** propositions 为 0（仅此；半残行不算）
+ * - dropped：原始 ≥ 1 但容错后全丢（含缺 propositions 半残行）、或全部因空引用/非逐字被过滤
  * - omitted：LLM 未返回该 source 的行
  */
 export function filterDreamingCompileResults(

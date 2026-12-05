@@ -106,6 +106,53 @@ export class MemoryNotesMetaRepository {
   }
 
   /**
+   * 记录 empty 来源已处理（跨 run 不再重编译，直至源 updatedAt 前进）。
+   * fail-open。
+   */
+  async markEmptyCompileSource(
+    ownerId: string,
+    sourceMemoryItemId: string,
+    sourceUpdatedAt: string
+  ): Promise<void> {
+    try {
+      const existing = await this.getOrCreateMeta(ownerId)
+      const emptyCompileSourceUpdatedAt = {
+        ...existing.emptyCompileSourceUpdatedAt,
+        [sourceMemoryItemId]: sourceUpdatedAt
+      }
+      await this.putMeta({ ...existing, emptyCompileSourceUpdatedAt })
+    } catch (error) {
+      logger.warn('Dreaming', 'empty 已处理标记写入失败', {
+        ownerId,
+        sourceMemoryItemId,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  /**
+   * 清除某源的 empty 标记（有有效命题写入后，或显式作废）。
+   * fail-open。
+   */
+  async clearEmptyCompileSource(ownerId: string, sourceMemoryItemId: string): Promise<void> {
+    try {
+      const existing = await this.getOrCreateMeta(ownerId)
+      if (!(sourceMemoryItemId in existing.emptyCompileSourceUpdatedAt)) {
+        return
+      }
+      const emptyCompileSourceUpdatedAt = { ...existing.emptyCompileSourceUpdatedAt }
+      delete emptyCompileSourceUpdatedAt[sourceMemoryItemId]
+      await this.putMeta({ ...existing, emptyCompileSourceUpdatedAt })
+    } catch (error) {
+      logger.warn('Dreaming', 'empty 已处理标记清除失败', {
+        ownerId,
+        sourceMemoryItemId,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  /**
    * Q7：累计夜间编译 usage（花费/节省比分子）。
    * fail-open；仅累加非 null 字段；禁止用 prompt+completion 推算 total。
    * 不升 schemaVersion（可选字段 + default，同 noteHitCounts）。
@@ -203,7 +250,7 @@ export class MemoryNotesMetaRepository {
 
   /**
    * 全量 owner 迁移：noteHitCounts 按新 noteId 重映射累加；编译 token / callCount 相加；
-   * 游标重置 + dirty:true；写新 owner 行后删旧行。
+   * empty 已处理标记按 sourceId 合并（取较新 updatedAt）；游标重置 + dirty:true；写新 owner 行后删旧行。
    * @returns 1=写过目标 meta；0=源无 meta 且目标无变更
    */
   async remapOwnerId(fromOwnerId: string, toOwnerId: string): Promise<number> {
@@ -222,6 +269,16 @@ export class MemoryNotesMetaRepository {
       remappedHits[nextKey] = (remappedHits[nextKey] ?? 0) + count
     }
 
+    const mergedEmpty: Record<string, string> = {
+      ...(toMeta?.emptyCompileSourceUpdatedAt ?? {})
+    }
+    for (const [sourceId, markedAt] of Object.entries(fromMeta.emptyCompileSourceUpdatedAt)) {
+      const existing = mergedEmpty[sourceId]
+      if (existing == null || markedAt > existing) {
+        mergedEmpty[sourceId] = markedAt
+      }
+    }
+
     const noteCount = await memoryNotesRepository.countByOwner(toOwnerId)
     const merged: MemoryNotesMeta = {
       ...createEmptyMemoryNotesMeta(toOwnerId),
@@ -237,6 +294,7 @@ export class MemoryNotesMetaRepository {
       lastRunAt: null,
       builtAt: null,
       noteHitCounts: remappedHits,
+      emptyCompileSourceUpdatedAt: mergedEmpty,
       compilePromptTokensTotal:
         (toMeta?.compilePromptTokensTotal ?? 0) + fromMeta.compilePromptTokensTotal,
       compileCompletionTokensTotal:

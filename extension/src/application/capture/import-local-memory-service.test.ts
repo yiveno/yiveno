@@ -138,6 +138,7 @@ function makeMeta(overrides: Record<string, unknown> = {}) {
     compileCompletionTokensTotal: 2,
     compileTotalTokensTotal: 12,
     compileUsageCallCount: 1,
+    emptyCompileSourceUpdatedAt: {},
     ...overrides
   }
 }

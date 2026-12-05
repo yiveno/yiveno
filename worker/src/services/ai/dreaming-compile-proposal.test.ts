@@ -182,6 +182,19 @@ describe('dreaming-compile-proposal', () => {
     expect(filtered.results[0]!.status).toBe('dropped')
   })
 
+  it('半残行（缺 propositions）→ status dropped（非 empty）', () => {
+    const source = makeSource()
+    const raw = JSON.stringify({
+      results: [{ sourceId: SOURCE_ID, propositions: 'broken' }]
+    })
+    const parsed = parseDreamingCompileText(raw)
+    expect(parsed).not.toBeNull()
+    expect(parsed!.results[0]!.rawPropositionCount).toBe(1)
+    expect(parsed!.results[0]!.propositions).toHaveLength(0)
+    const filtered = filterDreamingCompileResults(parsed!, [source], new Set([SOURCE_ID]))
+    expect(filtered.results[0]!.status).toBe('dropped')
+  })
+
   it('未知 sourceId 仍排除；请求 source 仍全覆盖为 omitted', () => {
     const source = makeSource()
     const unknownId = '33333333-3333-4333-8333-333333333333'

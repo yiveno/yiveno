@@ -160,7 +160,8 @@ function makeMeta(ownerId: string, noteId: string, hits: number, prompt: number)
     compilePromptTokensTotal: prompt,
     compileCompletionTokensTotal: 1,
     compileTotalTokensTotal: prompt + 1,
-    compileUsageCallCount: 1
+    compileUsageCallCount: 1,
+    emptyCompileSourceUpdatedAt: {}
   }
 }
 
@@ -303,6 +304,7 @@ describe('login-migration Export 往返', () => {
     const putMeta = putMetaMock.mock.calls[0]![0] as {
       compilePromptTokensTotal: number
       compileUsageCallCount: number
+      emptyCompileSourceUpdatedAt?: Record<string, string>
       lastDreamRunId: string | null
     }
     expect(putMeta.compilePromptTokensTotal).toBe(30)

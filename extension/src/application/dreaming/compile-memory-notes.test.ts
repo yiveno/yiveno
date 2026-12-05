@@ -47,7 +47,9 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
     getMeta: vi.fn(async () => null),
     readRunCursor: vi.fn(async () => null),
     commitRunCursor: vi.fn(async () => undefined),
-    recordCompileUsage: vi.fn(async () => undefined)
+    recordCompileUsage: vi.fn(async () => undefined),
+    markEmptyCompileSource: vi.fn(async () => undefined),
+    clearEmptyCompileSource: vi.fn(async () => undefined)
   }
 }))
 
@@ -255,7 +257,7 @@ describe('compile-memory-notes', () => {
     expect(memoryNoteEmbeddingRepository.deleteBySource).not.toHaveBeenCalled()
   })
 
-  it('empty 时旧 notes 被删', async () => {
+  it('empty 时旧 notes 被删，并落 empty 已处理标记', async () => {
     const item = createBookmarkMemoryItem({
       ownerId: OWNER_ID,
       sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
@@ -289,6 +291,216 @@ describe('compile-memory-notes', () => {
       sourceMemoryItemId: item.id
     })
     expect(memoryNoteEmbeddingRepository.deleteBySource).toHaveBeenCalled()
+    expect(memoryNotesMetaRepository.markEmptyCompileSource).toHaveBeenCalledWith(
+      OWNER_ID,
+      item.id,
+      item.updatedAt
+    )
+  })
+
+  it('empty 来源二次运行：有已处理标记且源未前进 → 零 LLM 调用', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Empty marked source', url: 'https://example.com/empty-marked' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([])
+    vi.mocked(memoryNotesMetaRepository.getMeta).mockResolvedValue({
+      ownerId: OWNER_ID,
+      schemaVersion: 1,
+      builtAt: '2026-07-22T06:00:00.000Z',
+      itemCount: 0,
+      dirty: false,
+      lastDreamRunId: 'dream_prev',
+      lastCursor: item.id,
+      lastRunAt: '2026-07-22T06:00:00.000Z',
+      noteHitCounts: {},
+      compilePromptTokensTotal: 0,
+      compileCompletionTokensTotal: 0,
+      compileTotalTokensTotal: 0,
+      compileUsageCallCount: 0,
+      emptyCompileSourceUpdatedAt: { [item.id]: item.updatedAt }
+    })
+
+    const result = await compileMemoryNotesTick()
+
+    expect(result.skipped).toBe(false)
+    expect(result.processedSources).toBe(0)
+    expect(requestDreamingCompileBatch).not.toHaveBeenCalled()
+  })
+
+  it('empty 标记后源 updatedAt 前进 → 重新入队编译', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Empty stale marker', url: 'https://example.com/empty-stale' },
+      now: () => '2026-07-23T06:00:00.000Z'
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([])
+    vi.mocked(memoryNotesMetaRepository.getMeta).mockResolvedValue({
+      ownerId: OWNER_ID,
+      schemaVersion: 1,
+      builtAt: '2026-07-22T06:00:00.000Z',
+      itemCount: 0,
+      dirty: false,
+      lastDreamRunId: 'dream_prev',
+      lastCursor: '',
+      lastRunAt: '2026-07-22T06:00:00.000Z',
+      noteHitCounts: {},
+      compilePromptTokensTotal: 0,
+      compileCompletionTokensTotal: 0,
+      compileTotalTokensTotal: 0,
+      compileUsageCallCount: 0,
+      // 标记停在旧 updatedAt，源已前进
+      emptyCompileSourceUpdatedAt: { [item.id]: '2026-07-22T06:00:00.000Z' }
+    })
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: item.id,
+          status: 'ok',
+          propositions: [
+            {
+              text: 'requeued prop',
+              sourceQuote: 'Empty stale marker',
+              topicAnchor: ['requeue']
+            }
+          ]
+        }
+      ]
+    })
+    vi.mocked(memoryNotesRepository.putProposition).mockResolvedValue(
+      makeStaleNote(item.id, item.updatedAt)
+    )
+
+    const result = await compileMemoryNotesTick()
+    expect(result.processedSources).toBe(1)
+    expect(requestDreamingCompileBatch).toHaveBeenCalledTimes(1)
+    expect(memoryNotesMetaRepository.clearEmptyCompileSource).toHaveBeenCalledWith(
+      OWNER_ID,
+      item.id
+    )
+  })
+
+  it('半残行（dropped）保留旧命题，不删 notes', async () => {
+    const item = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: { title: 'Half residual source', url: 'https://example.com/half' },
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    const oldNote = makeStaleNote(item.id, '2026-07-21T06:00:00.000Z')
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([item])
+    vi.mocked(memoryItemRepository.getById).mockResolvedValue(item)
+    vi.mocked(memoryNotesRepository.listBySource).mockResolvedValue([oldNote])
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: item.id,
+          status: 'dropped',
+          propositions: []
+        }
+      ]
+    })
+
+    const result = await compileMemoryNotesTick()
+    expect(result.processedSources).toBe(0)
+    expect(result.failedSources).toBe(1)
+    expect(memoryNotesRepository.deleteBySource).not.toHaveBeenCalled()
+    expect(memoryNotesMetaRepository.markEmptyCompileSource).not.toHaveBeenCalled()
+  })
+
+  it('最旧未编译条目在「最新 500」窗外仍被编译（升序取最旧缺口）', async () => {
+    const localProfileId = '22222222-2222-4222-8222-222222222222'
+    const oldGap = createBookmarkMemoryItem({
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: localProfileId,
+      payload: { title: 'Old gap outside newest-500', url: 'https://example.com/old-gap' },
+      now: () => '2020-01-01T00:00:00.000Z'
+    })
+    Object.assign(oldGap, { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })
+
+    const compiledNewer = Array.from({ length: 500 }, (_v, index) => {
+      const item = createBookmarkMemoryItem({
+        ownerId: OWNER_ID,
+        sourceLocalProfileId: localProfileId,
+        payload: {
+          title: `Compiled newer ${index}`,
+          url: `https://example.com/newer-${index}`
+        },
+        now: () => `2026-01-01T00:00:${String(index % 60).padStart(2, '0')}.000Z`
+      })
+      Object.assign(item, {
+        id: `bbbbbbbb-bbbb-4bbb-8bbb-${String(index).padStart(12, '0')}`
+      })
+      return item
+    })
+
+    const allItems = [oldGap, ...compiledNewer]
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async (options = {}) => {
+      const sort = options.sort ?? 'newest'
+      const limit = options.limit ?? 100
+      const offset = options.offset ?? 0
+      const sorted = [...allItems].sort((left, right) =>
+        sort === 'oldest'
+          ? left.updatedAt.localeCompare(right.updatedAt)
+          : right.updatedAt.localeCompare(left.updatedAt)
+      )
+      return sorted.slice(offset, offset + limit)
+    })
+    vi.mocked(memoryItemRepository.getById).mockImplementation(async id => {
+      return allItems.find(row => row.id === id) ?? null
+    })
+    vi.mocked(memoryNotesRepository.listBySource).mockImplementation(async input => {
+      if (input.sourceMemoryItemId === oldGap.id) {
+        return []
+      }
+      // 500 条新条目均已有新鲜命题（sourceUpdatedAt ≥ item.updatedAt → 非 gap）
+      const item = allItems.find(row => row.id === input.sourceMemoryItemId)
+      return [
+        makeStaleNote(input.sourceMemoryItemId, item?.updatedAt ?? '2026-12-31T00:00:00.000Z')
+      ]
+    })
+    vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
+      ok: true,
+      model: 'test-model',
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      results: [
+        {
+          sourceId: oldGap.id,
+          status: 'ok',
+          propositions: [
+            {
+              text: 'old gap prop',
+              sourceQuote: 'Old gap outside newest-500',
+              topicAnchor: ['old']
+            }
+          ]
+        }
+      ]
+    })
+    vi.mocked(memoryNotesRepository.putProposition).mockResolvedValue(
+      makeStaleNote(oldGap.id, oldGap.updatedAt)
+    )
+
+    const result = await compileMemoryNotesTick()
+
+    expect(result.processedSources).toBe(1)
+    expect(requestDreamingCompileBatch).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(requestDreamingCompileBatch).mock.calls[0]![0][0]!.id).toBe(oldGap.id)
+    // 扫描须走 oldest，而非默认 newest 截断
+    expect(vi.mocked(memoryItemRepository.listByOwner).mock.calls[0]![0]?.sort).toBe('oldest')
   })
 
   it('ok 时旧 notes 被替换', async () => {
@@ -435,7 +647,8 @@ describe('compile-memory-notes', () => {
       compilePromptTokensTotal: 0,
       compileCompletionTokensTotal: 0,
       compileTotalTokensTotal: 0,
-      compileUsageCallCount: 0
+      compileUsageCallCount: 0,
+      emptyCompileSourceUpdatedAt: {}
     })
     vi.mocked(requestDreamingCompileBatch).mockResolvedValue({
       ok: true,

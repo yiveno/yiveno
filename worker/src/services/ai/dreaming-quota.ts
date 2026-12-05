@@ -124,6 +124,16 @@ export async function peekDreamingQuota(
   return { allowed: true, snapshot }
 }
 
+/**
+ * 是否应为本批记账：至少一条来源产出有效命题（status=ok）。
+ * 全 dropped / omitted / empty → 不记账（peek 未写 KV，等同释放预留）。
+ */
+export function shouldCommitDreamingQuotaForResults(
+  results: ReadonlyArray<{ status: string }>
+): boolean {
+  return results.some(row => row.status === 'ok')
+}
+
 /** 成功后扣 1 次（按 peek 时的 used 递增）。 */
 export async function commitDreamingQuota(
   env: Env,

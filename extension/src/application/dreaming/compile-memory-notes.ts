@@ -72,26 +72,65 @@ export function toCompileInput(item: MemoryItem): DreamingCompileSourceInput | n
   }
 }
 
+/**
+ * 缺口扫描：按 updatedAt 升序扫库，取最旧至多 CANDIDATE_SCAN_LIMIT 条未编译源。
+ * 已编译判定以命题存在为准；无命题时若 empty 标记仍覆盖当前 updatedAt 则跳过。
+ * 返回 id 字典序（供游标 pick）；集合本身已是「最旧未编译」窗，避免新条目挤出旧缺口。
+ */
 async function listGapSourceIds(ownerId: string): Promise<string[]> {
-  const items = await memoryItemRepository.listByOwner({
-    limit: CANDIDATE_SCAN_LIMIT
-  })
-  const owned = items.filter(item => item.ownerId === ownerId && item.deletedAt == null)
+  const meta = await memoryNotesMetaRepository.getMeta(ownerId)
+  const emptyMarkers = meta?.emptyCompileSourceUpdatedAt ?? {}
   const gapIds: string[] = []
-  for (const item of owned) {
-    const notes = await memoryNotesRepository.listBySource({
-      ownerId,
-      sourceMemoryItemId: item.id
+  /** 分页扫 oldest，避免一次拉全库；每页大小与扫描上限同量级。 */
+  const pageSize = CANDIDATE_SCAN_LIMIT
+  let offset = 0
+
+  while (gapIds.length < CANDIDATE_SCAN_LIMIT) {
+    const page = await memoryItemRepository.listByOwner({
+      sort: 'oldest',
+      limit: pageSize,
+      offset
     })
-    if (notes.length === 0) {
-      gapIds.push(item.id)
-      continue
+    if (page.length === 0) {
+      break
     }
-    const stale = notes.some(note => item.updatedAt > note.sourceUpdatedAt)
-    if (stale) {
-      gapIds.push(item.id)
+
+    for (const item of page) {
+      if (item.ownerId !== ownerId || item.deletedAt != null) {
+        continue
+      }
+
+      const notes = await memoryNotesRepository.listBySource({
+        ownerId,
+        sourceMemoryItemId: item.id
+      })
+
+      if (notes.length > 0) {
+        // 有命题 = 已编译；仅源前进（stale）才再入队
+        const stale = notes.some(note => item.updatedAt > note.sourceUpdatedAt)
+        if (stale) {
+          gapIds.push(item.id)
+        }
+      } else {
+        const markedAt = emptyMarkers[item.id]
+        // empty 已处理且源未前进 → 不入队；标记缺失或源 updatedAt 前进 → 入队
+        if (markedAt != null && item.updatedAt <= markedAt) {
+          continue
+        }
+        gapIds.push(item.id)
+      }
+
+      if (gapIds.length >= CANDIDATE_SCAN_LIMIT) {
+        break
+      }
+    }
+
+    offset += page.length
+    if (page.length < pageSize) {
+      break
     }
   }
+
   gapIds.sort((left, right) => left.localeCompare(right))
   return gapIds
 }
@@ -411,6 +450,13 @@ async function runCompileMemoryNotesTick(): Promise<CompileMemoryNotesTickResult
           propositions: row?.propositions ?? [],
           accessToken
         })
+        if (status === 'empty') {
+          // empty：落已处理标记，跨 run 不再重编译（源 updatedAt 前进后重新入队）
+          await memoryNotesMetaRepository.markEmptyCompileSource(ownerId, item.id, item.updatedAt)
+        } else {
+          // ok：有有效命题，清掉可能残留的 empty 标记
+          await memoryNotesMetaRepository.clearEmptyCompileSource(ownerId, item.id)
+        }
         processedSources += 1
       } else {
         // dropped / omitted：不删旧 notes / embeddings，保持可重试

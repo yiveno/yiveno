@@ -399,7 +399,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       compilePromptTokensTotal: 3,
       compileCompletionTokensTotal: 4,
       compileTotalTokensTotal: 7,
-      compileUsageCallCount: 1
+      compileUsageCallCount: 1,
+      emptyCompileSourceUpdatedAt: {}
     })
 
     const result = await remapOwnerBucket(fromOwnerId, toOwnerId, {
@@ -474,7 +475,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       compilePromptTokensTotal: 10,
       compileCompletionTokensTotal: 5,
       compileTotalTokensTotal: 15,
-      compileUsageCallCount: 2
+      compileUsageCallCount: 2,
+      emptyCompileSourceUpdatedAt: {}
     })
     await memoryNotesMetaRepository.putMeta({
       ownerId: toOwnerId,
@@ -489,7 +491,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       compilePromptTokensTotal: 1,
       compileCompletionTokensTotal: 1,
       compileTotalTokensTotal: 2,
-      compileUsageCallCount: 1
+      compileUsageCallCount: 1,
+      emptyCompileSourceUpdatedAt: {}
     })
     await memoryNoteEmbeddingRepository.putRecord({
       id: oldNoteId,

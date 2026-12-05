@@ -7,6 +7,7 @@ import {
   AI_DREAMING_PRO_MONTHLY_QUOTA,
   commitDreamingQuota,
   peekDreamingQuota,
+  shouldCommitDreamingQuotaForResults,
   type DreamingQuotaSnapshot
 } from './dreaming-quota'
 import type { Env } from '../../types/env'
@@ -72,5 +73,24 @@ describe('dreaming-quota', () => {
       return
     }
     expect(blocked.reason).toBe('daily_cap_exceeded')
+  })
+
+  it('仅当至少一条 ok 才记账；全 dropped/omitted/empty 不增配额', () => {
+    expect(shouldCommitDreamingQuotaForResults([{ status: 'ok' }])).toBe(true)
+    expect(
+      shouldCommitDreamingQuotaForResults([
+        { status: 'ok' },
+        { status: 'dropped' },
+        { status: 'empty' }
+      ])
+    ).toBe(true)
+    expect(
+      shouldCommitDreamingQuotaForResults([
+        { status: 'dropped' },
+        { status: 'omitted' },
+        { status: 'empty' }
+      ])
+    ).toBe(false)
+    expect(shouldCommitDreamingQuotaForResults([])).toBe(false)
   })
 })

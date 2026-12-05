@@ -336,7 +336,8 @@ describe('login-migration', () => {
             compilePromptTokensTotal: 10,
             compileCompletionTokensTotal: 1,
             compileTotalTokensTotal: 11,
-            compileUsageCallCount: 1
+            compileUsageCallCount: 1,
+            emptyCompileSourceUpdatedAt: {}
           }
         : {
             ownerId: orphanId,
@@ -351,7 +352,8 @@ describe('login-migration', () => {
             compilePromptTokensTotal: 20,
             compileCompletionTokensTotal: 2,
             compileTotalTokensTotal: 22,
-            compileUsageCallCount: 2
+            compileUsageCallCount: 2,
+            emptyCompileSourceUpdatedAt: {}
           }
     )
 
@@ -367,6 +369,7 @@ describe('login-migration', () => {
       compileCompletionTokensTotal: 3,
       compileTotalTokensTotal: 33,
       compileUsageCallCount: 3,
+      emptyCompileSourceUpdatedAt: {},
       lastCursor: '',
       lastDreamRunId: null,
       lastRunAt: null,
@@ -399,7 +402,8 @@ describe('login-migration', () => {
       compilePromptTokensTotal: 5,
       compileCompletionTokensTotal: 1,
       compileTotalTokensTotal: 6,
-      compileUsageCallCount: 1
+      compileUsageCallCount: 1,
+      emptyCompileSourceUpdatedAt: {}
     }
     getMetaMock.mockResolvedValue(meta)
 
@@ -427,7 +431,8 @@ describe('login-migration', () => {
           compilePromptTokensTotal: 3,
           compileCompletionTokensTotal: 1,
           compileTotalTokensTotal: 4,
-          compileUsageCallCount: 1
+          compileUsageCallCount: 1,
+          emptyCompileSourceUpdatedAt: {}
         },
         {
           ownerId: orphanId,
@@ -442,7 +447,8 @@ describe('login-migration', () => {
           compilePromptTokensTotal: 7,
           compileCompletionTokensTotal: 2,
           compileTotalTokensTotal: 9,
-          compileUsageCallCount: 2
+          compileUsageCallCount: 2,
+          emptyCompileSourceUpdatedAt: {}
         }
       ]
     })
@@ -454,6 +460,7 @@ describe('login-migration', () => {
       compileCompletionTokensTotal: 3,
       compileTotalTokensTotal: 13,
       compileUsageCallCount: 3,
+      emptyCompileSourceUpdatedAt: {},
       lastCursor: '',
       lastDreamRunId: null,
       lastRunAt: null,

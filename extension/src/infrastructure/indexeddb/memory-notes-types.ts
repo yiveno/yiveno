@@ -119,7 +119,13 @@ export const MemoryNotesMetaSchema = z.object({
   /** Q7：夜间编译累计 total token（仅上游返回 total 时累加；禁止用 prompt+completion 推算）。 */
   compileTotalTokensTotal: z.number().int().nonnegative().default(0),
   /** Q7：成功拿到任一 usage 数字的编译调用次数（均值分母）。 */
-  compileUsageCallCount: z.number().int().nonnegative().default(0)
+  compileUsageCallCount: z.number().int().nonnegative().default(0),
+  /**
+   * empty 来源已处理标记：sourceMemoryItemId → 编译时源条目 updatedAt。
+   * 无命题且标记未过期（源 updatedAt ≤ 标记）→ 不再入缺口；源内容前进后重新入队。
+   * 可选 + default({})：旧行可解析，不升 DREAMING_SCHEMA_VERSION。
+   */
+  emptyCompileSourceUpdatedAt: z.record(z.string(), z.string().datetime()).default({})
 })
 
 export type MemoryNotesMeta = z.infer<typeof MemoryNotesMetaSchema>
@@ -139,7 +145,8 @@ export function createEmptyMemoryNotesMeta(ownerId: string): MemoryNotesMeta {
     compilePromptTokensTotal: 0,
     compileCompletionTokensTotal: 0,
     compileTotalTokensTotal: 0,
-    compileUsageCallCount: 0
+    compileUsageCallCount: 0,
+    emptyCompileSourceUpdatedAt: {}
   }
 }
 
