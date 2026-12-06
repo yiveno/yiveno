@@ -1,4 +1,4 @@
 source_repo=yiveno/agent-rules
-source_sha=60978acf55e415d46092a8108dd5ce952a28cd45
-synced_at_utc=2026-11-01T02:05:52Z
+source_sha=6864d10397ece06fdc707749157115fd194b7535
+synced_at_utc=2026-12-06T19:27:38Z
 layout=flat

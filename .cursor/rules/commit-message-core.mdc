@@ -1,6 +1,6 @@
 ---
-description: Commit message 核规范（Conventional + 中文 subject + 按文件方括号索引）；Yiveno Org L0；hook 路径与产品示例由各仓 L2 补
-alwaysApply: true
+description: 在用户要求 git commit、git push、生成或修改 commit message、或排查 commit-msg hook 拒绝原因时加载。定义 Org 通用 Conventional Commits 中文首行（≤50 字）与逐文件方括号路径索引规范。
+alwaysApply: false
 ---
 
 # Commit Message 规范（Org L0 · 核）
