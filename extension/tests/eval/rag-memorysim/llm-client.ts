@@ -1,6 +1,7 @@
 /**
  * RAG-Strong LLM 客户端：直连 DeepSeek Chat Completions（deepseek-flash · T=0）。
  * E1b：response_format=json_object；仅缓存可解析 JSON；empty/parse 同 prompt 至多重试 2 次。
+ * E2：rerank（含截断修复）须显式 abstain 布尔，否则视为解析失败重试。
  * 不走 /api/ai/hosted/complete（该路由强制 NLU system 指纹，不适配自定义 rewrite/rerank prompt）。
  */
 
@@ -26,6 +27,8 @@ export type LlmClientState = {
   cacheHits: number
   cacheMisses: number
   networkCalls: number
+  /** 最近一次 completeJson 是否命中磁盘缓存（供冷查询口径）。 */
+  lastCallCacheHit: boolean
 }
 
 function cacheKey(messages: ChatMessage[], taskKind: string): string {
@@ -58,10 +61,16 @@ function saveCache(path: string, cache: Map<string, string>): void {
   writeFileSync(path, JSON.stringify(Object.fromEntries(cache)), 'utf8')
 }
 
+export type ExtractJsonResult = {
+  value: unknown
+  /** 是否经由截断闭合容错得到。 */
+  repaired: boolean
+}
+
 /**
  * 提取首个完整 JSON 对象：优先括号深度匹配；截断时尝试闭合修复。
  */
-export function extractJsonObject(text: string): unknown {
+export function extractJsonObject(text: string): ExtractJsonResult {
   const trimmed = text.trim()
   if (!trimmed) throw new Error('llm_empty_response')
   const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/)
@@ -89,7 +98,7 @@ export function extractJsonObject(text: string): unknown {
       depth -= 1
       if (depth === 0) {
         try {
-          return JSON.parse(raw.slice(start, i + 1))
+          return { value: JSON.parse(raw.slice(start, i + 1)), repaired: false }
         } catch (error) {
           const msg = error instanceof Error ? error.message : String(error)
           throw new Error(`JSON Parse error: ${msg}`)
@@ -99,8 +108,24 @@ export function extractJsonObject(text: string): unknown {
   }
 
   const repaired = tryRepairTruncatedJson(raw.slice(start))
-  if (repaired != null) return repaired
+  if (repaired != null) return { value: repaired, repaired: true }
   throw new Error('llm_json_missing')
+}
+
+/**
+ * E2 Stage0.3：rerank 响应须显式含 abstain 布尔（截断修复后尤其关键）。
+ * 缺字段 / 非布尔 → 解析失败，走重试。
+ */
+export function assertRerankAbstainField(parsed: unknown, repaired: boolean): void {
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('llm_json_missing')
+  }
+  const abstain = (parsed as Record<string, unknown>).abstain
+  if (typeof abstain !== 'boolean') {
+    throw new Error(
+      repaired ? 'llm_rerank_abstain_missing_after_repair' : 'llm_rerank_abstain_missing'
+    )
+  }
 }
 
 /** 尽力闭合未完成的 JSON 对象（截断容错；失败返回 null）。 */
@@ -159,7 +184,7 @@ function throwIfInsufficientBalance(message: string): void {
 }
 
 function isRetryableLlmError(message: string): boolean {
-  return /llm_empty_response|llm_json_missing|JSON Parse error|llm_failed|fetch failed|ECONNRESET|ETIMEDOUT|http_5\d\d/i.test(
+  return /llm_empty_response|llm_json_missing|JSON Parse error|llm_failed|fetch failed|ECONNRESET|ETIMEDOUT|socket connection was closed|http_5\d\d/i.test(
     message
   )
 }
@@ -187,7 +212,8 @@ export function createLlmClient(input: {
     temperature: RAG_MS_LLM_TEMPERATURE,
     cacheHits: 0,
     cacheMisses: 0,
-    networkCalls: 0
+    networkCalls: 0,
+    lastCallCacheHit: false
   }
 
   async function completeTextOnce(messages: ChatMessage[]): Promise<string> {
@@ -248,26 +274,37 @@ export function createLlmClient(input: {
     return JSON.stringify(parsed)
   }
 
+  function validateParsed(taskKind: string, extracted: ExtractJsonResult): unknown {
+    if (taskKind === 'rag_strong_rerank' || taskKind.includes('rerank')) {
+      assertRerankAbstainField(extracted.value, extracted.repaired)
+    }
+    return extracted.value
+  }
+
   async function completeJson(messages: ChatMessage[], taskKind: string): Promise<unknown> {
     const key = cacheKey(messages, taskKind)
     const hit = cache.get(key)
     if (hit != null) {
       try {
-        const parsed = extractJsonObject(hit)
+        const extracted = extractJsonObject(hit)
+        const parsed = validateParsed(taskKind, extracted)
         state.cacheHits += 1
+        state.lastCallCacheHit = true
         return parsed
       } catch {
-        // 坏缓存（截断等）丢弃后重拉
+        // 坏缓存（截断等 / 缺 abstain）丢弃后重拉
         cache.delete(key)
       }
     }
     state.cacheMisses += 1
+    state.lastCallCacheHit = false
     const delaysMs = RAG_STRONG_LLM_RETRY_DELAYS_MS
     let last: Error | null = null
     for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
       try {
         const text = await completeTextOnce(messages)
-        const parsed = extractJsonObject(text)
+        const extracted = extractJsonObject(text)
+        const parsed = validateParsed(taskKind, extracted)
         cache.set(key, text)
         saveCache(cachePath, cache)
         return parsed
@@ -275,7 +312,9 @@ export function createLlmClient(input: {
         if (error instanceof InsufficientBalanceAbortError) throw error
         last = error instanceof Error ? error : new Error(String(error))
         throwIfInsufficientBalance(last.message)
-        if (!isRetryableLlmError(last.message) || attempt === delaysMs.length) throw last
+        const retryable =
+          isRetryableLlmError(last.message) || /llm_rerank_abstain_missing/i.test(last.message)
+        if (!retryable || attempt === delaysMs.length) throw last
         await new Promise(r => setTimeout(r, delaysMs[attempt]!))
       }
     }

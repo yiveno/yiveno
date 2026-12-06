@@ -21,6 +21,8 @@ export type EmbedClientState = {
   cacheHits: number
   cacheMisses: number
   networkCalls: number
+  /** 最近一次 embedTexts 是否全部命中磁盘缓存（供冷查询口径）。 */
+  lastCallFullyCached: boolean
 }
 
 function cacheKey(text: string): string {
@@ -142,7 +144,8 @@ export function createEmbedClient(input: {
     cachePath,
     cacheHits: 0,
     cacheMisses: 0,
-    networkCalls: 0
+    networkCalls: 0,
+    lastCallFullyCached: false
   }
 
   async function refreshIfNeeded(): Promise<void> {
@@ -172,6 +175,7 @@ export function createEmbedClient(input: {
         pending.push({ index: i, text })
       }
     }
+    state.lastCallFullyCached = pending.length === 0 && texts.length > 0
     for (let i = 0; i < pending.length; i += EMBED_BATCH) {
       const slice = pending.slice(i, i + EMBED_BATCH)
       const vectors = await embedBatchWithRetry(

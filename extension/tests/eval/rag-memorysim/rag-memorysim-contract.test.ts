@@ -1,14 +1,18 @@
 /**
  * rag-memorysim 纯函数契约：分档映射 / false-memory 确定性 / 拒答校准 / 指标手算。
+ * E2：negAbstain 排 error、rerank 池白名单、abstain 必填。
  * 不触网、不调生产 Recall。
  */
 
 import { describe, expect, it } from 'vitest'
 import { rankOfGold } from '../metrics'
 import { calibrateRagBaseAbstainThreshold } from './arms/rag-base'
+import { normalizeRerank } from './arms/rag-strong'
 import { applyFalseMemoryTransform } from './false-memory'
-import { stratumFromQueryType } from './stratum'
+import { assertRerankAbstainField, extractJsonObject } from './llm-client'
 import { computeMetricBlock } from './metrics-agg'
+import { isTraceableQuote } from './source-text'
+import { stratumFromQueryType } from './stratum'
 import type { ArmClueOutput, FrozenClue } from './types'
 
 describe('rag-memorysim contract', () => {
@@ -116,7 +120,8 @@ describe('rag-memorysim contract', () => {
         latencyMs: 1,
         llmCalls: 0,
         embedCalls: 1,
-        error: null
+        error: null,
+        cacheHit: false
       }
     ]
     const block = computeMetricBlock(clues, outputs)
@@ -128,5 +133,93 @@ describe('rag-memorysim contract', () => {
     expect(handRank != null && handRank <= 5).toBe(true)
     expect(block.recallAt5).toBe(1)
     expect(block.recallAt1).toBe(0)
+    expect(block.errorCount).toBe(0)
+  })
+
+  it('excludes errored negatives from abstain rate (E2 Stage0.1)', () => {
+    const clues: FrozenClue[] = [
+      {
+        id: 'n1',
+        personaId: 'p',
+        clue: 'never saved',
+        targetId: null,
+        stratum: 'negative',
+        sourceQueryType: 'negative',
+        split: 'dev',
+        distractors: [],
+        note: ''
+      },
+      {
+        id: 'n2',
+        personaId: 'p',
+        clue: 'also never',
+        targetId: null,
+        stratum: 'negative',
+        sourceQueryType: 'negative',
+        split: 'dev',
+        distractors: [],
+        note: ''
+      }
+    ]
+    const outputs: ArmClueOutput[] = [
+      {
+        clueId: 'n1',
+        arm: 'rag_strong',
+        personaId: 'p',
+        ranked: [],
+        abstain: true,
+        latencyMs: 10,
+        llmCalls: 2,
+        embedCalls: 1,
+        error: 'llm_empty_response',
+        cacheHit: false
+      },
+      {
+        clueId: 'n2',
+        arm: 'rag_strong',
+        personaId: 'p',
+        ranked: [],
+        abstain: true,
+        latencyMs: 10,
+        llmCalls: 2,
+        embedCalls: 1,
+        error: null,
+        cacheHit: false
+      }
+    ]
+    const block = computeMetricBlock(clues, outputs)
+    expect(block.errorCount).toBe(1)
+    expect(block.negativeAbstainRate).toBe(1)
+  })
+
+  it('drops out-of-pool rerank ids and counts them (E2 Stage0.2)', () => {
+    const pool = new Set(['a', 'b'])
+    const parsed = normalizeRerank(
+      {
+        abstain: false,
+        ranking: [
+          { id: 'a', score: 0.9 },
+          { id: 'evil', score: 0.95 },
+          { id: 'b', score: 0.8 }
+        ]
+      },
+      pool
+    )
+    expect(parsed.ranking.map(r => r.id)).toEqual(['a', 'b'])
+    expect(parsed.outOfPoolDiscardCount).toBe(1)
+  })
+
+  it('requires abstain boolean after truncated repair (E2 Stage0.3)', () => {
+    const repaired = extractJsonObject('{"ranking":[{"id":"a","score":0.1}')
+    expect(repaired.repaired).toBe(true)
+    expect(() => assertRerankAbstainField(repaired.value, true)).toThrow(
+      /llm_rerank_abstain_missing/
+    )
+    assertRerankAbstainField({ abstain: false, ranking: [] }, true)
+  })
+
+  it('traceable quote assertion for memory anchors', () => {
+    expect(isTraceableQuote('Hello Wasm bundle size', 'Wasm bundle')).toBe(true)
+    expect(isTraceableQuote('Hello Wasm bundle size', 'invented fact')).toBe(false)
   })
 })

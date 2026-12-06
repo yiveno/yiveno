@@ -1,0 +1,69 @@
+{
+  "runId": "run-2026-12-06_05-44-00",
+  "arms": [
+    "rag_base",
+    "rag_strong",
+    "yiveno_current",
+    "yiveno_core",
+    "yiveno_dreaming_sem",
+    "yiveno_memory_sim"
+  ],
+  "checks": {
+    "rag_base": {
+      "n": 896,
+      "uniqueClueIds": 896,
+      "errorCount": 0,
+      "diffs": [],
+      "microMatch": true
+    },
+    "rag_strong": {
+      "n": 896,
+      "uniqueClueIds": 896,
+      "errorCount": 0,
+      "diffs": [],
+      "microMatch": true
+    },
+    "yiveno_current": {
+      "n": 896,
+      "uniqueClueIds": 896,
+      "errorCount": 0,
+      "diffs": [],
+      "microMatch": true
+    },
+    "yiveno_core": {
+      "n": 896,
+      "uniqueClueIds": 896,
+      "errorCount": 0,
+      "diffs": [],
+      "microMatch": true
+    },
+    "yiveno_dreaming_sem": {
+      "n": 896,
+      "uniqueClueIds": 896,
+      "errorCount": 0,
+      "diffs": [],
+      "microMatch": true
+    },
+    "yiveno_memory_sim": {
+      "n": 896,
+      "uniqueClueIds": 896,
+      "errorCount": 0,
+      "diffs": [],
+      "microMatch": true
+    }
+  },
+  "allMicroMatch": true,
+  "strongFailureSurface": {
+    "n": 896,
+    "ok": 896,
+    "insufficientBalance": 0,
+    "llmEmpty": 0,
+    "jsonParse": 0,
+    "llmJsonMissing": 0,
+    "otherError": 0,
+    "errorRate": 0
+  },
+  "harnessContentSha256": "6beff17fff5caafc3db5eff182a78137b4eab210d451cb6ff7af85a4befcbd9f",
+  "manifestSha256": "871d82ac84e88729465a5057e4394593c927876ea0a771a03056c84065c8f7e2",
+  "writtenMetricsPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/run-2026-12-06_05-44-00/metrics.json"
+}

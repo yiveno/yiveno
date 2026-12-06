@@ -25,12 +25,33 @@ export const RAG_MS_LLM_TEMPERATURE = 0 as const
 export const RAG_MS_ROOT = here
 export const RAG_MS_FROZEN_DIR = resolve(here, 'frozen')
 export const RAG_MS_RUNS_DIR = resolve(here, 'runs')
-export const RAG_MS_EMBED_CACHE_PATH = resolve(here, 'runs', 'embed-cache.json')
+/** 可用 env `RAG_MS_EMBED_CACHE_PATH` 覆盖（闭合批冷查询重跑用空缓存）。 */
+export const RAG_MS_EMBED_CACHE_PATH = process.env.RAG_MS_EMBED_CACHE_PATH
+  ? resolve(process.env.RAG_MS_EMBED_CACHE_PATH)
+  : resolve(here, 'runs', 'embed-cache.json')
 export const RAG_MS_LLM_CACHE_PATH = resolve(here, 'runs', 'llm-cache.json')
 
-export const RAG_MS_ARMS = ['rag_base', 'rag_strong', 'yiveno_current', 'yiveno_core'] as const
+export const RAG_MS_ARMS = [
+  'rag_base',
+  'rag_strong',
+  'yiveno_current',
+  'yiveno_core',
+  'yiveno_dreaming_sem',
+  'yiveno_memory_sim'
+] as const
 
 export type RagMsArmId = (typeof RAG_MS_ARMS)[number]
+
+/** E1 四臂（对比基线）。 */
+export const RAG_MS_E1_ARMS = ['rag_base', 'rag_strong', 'yiveno_current', 'yiveno_core'] as const
+
+/** E2 新增两臂。 */
+export const RAG_MS_E2_ARMS = ['yiveno_dreaming_sem', 'yiveno_memory_sim'] as const
+
+/** 冻结命题 / 记忆锚离线产物目录。 */
+export const RAG_MS_DERIVED_DIR = resolve(here, 'frozen/derived')
+export const RAG_MS_PROPOSITIONS_PATH = resolve(RAG_MS_DERIVED_DIR, 'propositions.json')
+export const RAG_MS_MEMORY_ANCHORS_PATH = resolve(RAG_MS_DERIVED_DIR, 'memory-anchors.json')
 
 /** 评测分档（E1-03）。 */
 export type RagMsStratum =

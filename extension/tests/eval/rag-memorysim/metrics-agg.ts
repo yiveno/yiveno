@@ -1,5 +1,7 @@
 /**
  * 开发集指标聚合：微平均 / persona 宏平均 / 分档 / 原始 query type 子表。
+ * E2 Stage0.1：negAbstain 排除 error 非空行；统一输出 errorCount。
+ * E2 Stage0.4：另报非缓存命中行中位延迟。
  */
 
 import { meanMrr, meanNdcgAtK, meanRecallAtK, rankOfGold } from '../metrics'
@@ -11,6 +13,10 @@ function median(values: number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b)
   const mid = Math.floor(sorted.length / 2)
   return sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!
+}
+
+function hasError(out: ArmClueOutput): boolean {
+  return out.error != null && out.error !== ''
 }
 
 function emptyBlock(): MetricBlock {
@@ -25,7 +31,9 @@ function emptyBlock(): MetricBlock {
     positiveFalseAbstainRate: null,
     falseMemoryRescueRate: null,
     medianLatencyMs: null,
-    meanLlmCalls: null
+    medianColdLatencyMs: null,
+    meanLlmCalls: null,
+    errorCount: 0
   }
 }
 
@@ -60,7 +68,11 @@ export function computeMetricBlock(
   const ndcg = meanNdcgAtK(posQueries, 5)
 
   const negFalseHits = negatives.filter(p => !p.out.abstain && p.out.ranked.length > 0).length
-  const negAbstain = negatives.filter(p => p.out.abstain || p.out.ranked.length === 0).length
+  // E2 Stage0.1：error 非空行不计入弃答正确（避免失败冒充正确弃答）
+  const negAbstainEligible = negatives.filter(p => !hasError(p.out))
+  const negAbstain = negAbstainEligible.filter(
+    p => p.out.abstain || p.out.ranked.length === 0
+  ).length
   const posFalseAbstain = positives.filter(p => p.out.abstain).length
 
   // 错误线索救援：false-memory 在非 abstain 的 Top-5 含源目标
@@ -75,6 +87,11 @@ export function computeMetricBlock(
     return rank != null && rank <= 5
   }).length
 
+  const coldLats = paired
+    .filter(p => p.out.cacheHit !== true)
+    .map(p => p.out.latencyMs)
+    .filter(n => typeof n === 'number' && Number.isFinite(n))
+
   return {
     n: paired.length,
     recallAt1: r1.mean,
@@ -82,11 +99,14 @@ export function computeMetricBlock(
     mrr: mrr.mean,
     ndcgAt5: ndcg.mean,
     negativeFalseHitRate: negatives.length === 0 ? null : negFalseHits / negatives.length,
-    negativeAbstainRate: negatives.length === 0 ? null : negAbstain / negatives.length,
+    negativeAbstainRate:
+      negAbstainEligible.length === 0 ? null : negAbstain / negAbstainEligible.length,
     positiveFalseAbstainRate: positives.length === 0 ? null : posFalseAbstain / positives.length,
     falseMemoryRescueRate: falseMem.length === 0 ? null : rescueHits / falseMem.length,
     medianLatencyMs: median(paired.map(p => p.out.latencyMs)),
-    meanLlmCalls: paired.reduce((s, p) => s + p.out.llmCalls, 0) / paired.length
+    medianColdLatencyMs: median(coldLats),
+    meanLlmCalls: paired.reduce((s, p) => s + p.out.llmCalls, 0) / paired.length,
+    errorCount: paired.filter(p => hasError(p.out)).length
   }
 }
 
@@ -149,7 +169,9 @@ export function buildArmMetricsReport(
       positiveFalseAbstainRate: avg(b => b.positiveFalseAbstainRate),
       falseMemoryRescueRate: avg(b => b.falseMemoryRescueRate),
       medianLatencyMs: avg(b => b.medianLatencyMs),
-      meanLlmCalls: avg(b => b.meanLlmCalls)
+      medianColdLatencyMs: avg(b => b.medianColdLatencyMs),
+      meanLlmCalls: avg(b => b.meanLlmCalls),
+      errorCount: personaBlocks.reduce((s, b) => s + b.errorCount, 0)
     },
     perPersona
   }

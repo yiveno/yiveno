@@ -1,5 +1,6 @@
 /**
  * Arm-RAG-Base：原件字段拼块 + bge-m3 余弦 Top-10；拒答阈值开发集校准。
+ * E2 Stage0.4：query embed 计入 latencyMs。
  */
 
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -83,11 +84,27 @@ export function calibrateRagBaseAbstainThreshold(input: {
 export async function runRagBaseClue(input: {
   clue: FrozenClue
   docs: readonly DenseDoc[]
-  queryEmbedding: number[]
+  /** 预计算向量（校准阶段）；正式跑时优先用 embedTexts 计入延迟。 */
+  queryEmbedding?: number[]
+  embedTexts?: (texts: readonly string[]) => Promise<number[][]>
+  /** 查询 embed 后是否全缓存命中（runner 读 embed.state）。 */
+  getLastEmbedFullyCached?: () => boolean
   abstainThreshold: number
 }): Promise<ArmClueOutput> {
   const started = wallClockMs()
-  const ranked = scoreRagBase(input.queryEmbedding, input.docs, 10)
+  let queryEmbedding = input.queryEmbedding
+  let embedCalls = 0
+  let cacheHit = false
+  if (!queryEmbedding) {
+    if (!input.embedTexts) throw new Error('rag_base_missing_embed')
+    embedCalls = 1
+    ;[queryEmbedding] = await input.embedTexts([input.clue.clue])
+    cacheHit = input.getLastEmbedFullyCached?.() === true
+  } else {
+    embedCalls = 1
+    cacheHit = input.getLastEmbedFullyCached?.() === true
+  }
+  const ranked = scoreRagBase(queryEmbedding!, input.docs, 10)
   const top1 = ranked[0]?.score ?? 0
   const abstain = ranked.length === 0 || top1 < input.abstainThreshold
   return {
@@ -99,7 +116,8 @@ export async function runRagBaseClue(input: {
     // 亚毫秒夹到 1，避免 hrtime 整毫秒下记成 0 被当成 invalid 复用行
     latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
     llmCalls: 0,
-    embedCalls: 1,
-    error: null
+    embedCalls,
+    error: null,
+    cacheHit
   }
 }

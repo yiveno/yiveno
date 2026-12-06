@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "rag-memorysim-e2-derived-validation",
+  "runId": "run-2026-12-06_05-44-00",
+  "propositions": {
+    "rowsTotal": 2912,
+    "statusCounts": {
+      "ok": 1316,
+      "omitted": 21,
+      "empty": 233,
+      "dropped": 1342
+    },
+    "ok": 1316,
+    "empty": 233,
+    "omitted": 21,
+    "dropped": 1342,
+    "discardedUntraceable": 16,
+    "compileModel": "deepseek-flash",
+    "embedModel": "@cf/baai/bge-m3",
+    "embeddingCount": 1973,
+    "embeddingDim": 1024,
+    "sourcesWithPropositions": 1315,
+    "compileTargetSources": 2912,
+    "sourceCoverage": 0.45157967032967034,
+    "sampleRowKeys": ["propositions", "sourceId", "status"]
+  },
+  "memoryAnchors": {
+    "anchorsTotal": 4870,
+    "discardedUntraceable": 0,
+    "embedModel": "@cf/baai/bge-m3",
+    "embeddingCount": 4870,
+    "embeddingDim": 1024,
+    "sourcesWithAnchors": 2912,
+    "corpusItemTotal": 2912,
+    "sourceCoverage": 1,
+    "sourceQuoteRecheck": {
+      "pass": 4870,
+      "fail": 0,
+      "missingItem": 0,
+      "totalChecked": 4870
+    }
+  },
+  "ragMsRoot": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim"
+}

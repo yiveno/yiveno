@@ -93,6 +93,26 @@ const server = await createServer({
         find: '@/application/recall/create-recall-flow-trace',
         replacement: resolve(stubs, 'eval-recall-flow-trace.ts')
       },
+      {
+        find: '@/core/dreaming/dreaming-constants',
+        replacement: resolve(stubs, 'eval-dreaming-constants.ts')
+      },
+      {
+        find: '@/infrastructure/indexeddb/memory-notes-repository',
+        replacement: resolve(stubs, 'eval-memory-notes-repository.ts')
+      },
+      {
+        find: '@/infrastructure/indexeddb/memory-notes-meta-repository',
+        replacement: resolve(stubs, 'eval-memory-notes-meta-repository.ts')
+      },
+      {
+        find: '@/infrastructure/indexeddb/memory-note-embedding-repository',
+        replacement: resolve(stubs, 'eval-memory-note-embedding-repository.ts')
+      },
+      {
+        find: '@/infrastructure/identity/local-profile-service',
+        replacement: resolve(stubs, 'eval-local-profile-service.ts')
+      },
       { find: '@', replacement: resolve(root, 'src') }
     ]
   },

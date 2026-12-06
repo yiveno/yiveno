@@ -1,5 +1,6 @@
 /**
  * Arm-RAG-Strong：LLM rewrite/expansion + BM25/Dense RRF Top-30 + LLM listwise rerank Top-5。
+ * E2：must_terms 接入检索 queryText；normalizeRerank 池外 ID 白名单丢弃并计数。
  */
 
 import { sortIdsByRrf } from '@/core/recall/hybrid-fusion'
@@ -43,6 +44,7 @@ export async function buildRagStrongIndex(
 type RewriteResult = {
   rewritten: string
   expansions: string[]
+  must_terms: string[]
   abstain_hint?: boolean
 }
 
@@ -54,6 +56,8 @@ export async function runRagStrongClue(input: {
     messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
     taskKind: string
   ) => Promise<unknown>
+  /** 本 clue 是否整行来自缓存（由 runner 在调用前后对比 cache 计数）。 */
+  cacheHit?: boolean
 }): Promise<ArmClueOutput> {
   const started = wallClockMs()
   let llmCalls = 0
@@ -63,11 +67,14 @@ export async function runRagStrongClue(input: {
     llmCalls += 1
     const rewrittenRaw = await input.completeJson(
       [{ role: 'user', content: rewritePrompt }],
-      'narrow_polish'
+      'rag_strong_rewrite'
     )
     const rewritten = normalizeRewrite(rewrittenRaw, input.clue.clue)
 
-    const queryText = [rewritten.rewritten, ...rewritten.expansions].join(' \n ')
+    // E2 Stage0.2：must_terms 接入检索 queryText
+    const queryText = [rewritten.rewritten, ...rewritten.expansions, ...rewritten.must_terms]
+      .filter(Boolean)
+      .join(' \n ')
     embedCalls += 1
     const [qVec] = await input.embedTexts([queryText])
     const dense = input.index.docs
@@ -82,6 +89,7 @@ export async function runRagStrongClue(input: {
       const doc = input.index.byId.get(id)!
       return { id, text: doc.text.slice(0, RAG_STRONG_CANDIDATE_TEXT_CHARS) }
     })
+    const candidateIdSet = new Set(candidates.map(c => c.id))
     const rerankPrompt = RAG_STRONG_RERANK_PROMPT.replace('<<<CLUE>>>', input.clue.clue).replace(
       '<<<CANDIDATES>>>',
       JSON.stringify(candidates)
@@ -89,9 +97,9 @@ export async function runRagStrongClue(input: {
     llmCalls += 1
     const rerankRaw = await input.completeJson(
       [{ role: 'user', content: rerankPrompt }],
-      'narrow_polish'
+      'rag_strong_rerank'
     )
-    const parsed = normalizeRerank(rerankRaw)
+    const parsed = normalizeRerank(rerankRaw, candidateIdSet)
     const ranked = parsed.abstain
       ? []
       : parsed.ranking.slice(0, 5).map(r => ({ id: r.id, score: r.score }))
@@ -106,7 +114,9 @@ export async function runRagStrongClue(input: {
       llmCalls,
       embedCalls,
       error: null,
-      strongConfigId: RAG_STRONG_CONFIG_ID
+      strongConfigId: RAG_STRONG_CONFIG_ID,
+      cacheHit: input.cacheHit === true,
+      outOfPoolDiscardCount: parsed.outOfPoolDiscardCount
     }
   } catch (error) {
     // 余额不足必须冒泡停跑，禁止写成 clue 级 error 后继续拼表
@@ -121,14 +131,15 @@ export async function runRagStrongClue(input: {
       llmCalls,
       embedCalls,
       error: error instanceof Error ? error.message : String(error),
-      strongConfigId: RAG_STRONG_CONFIG_ID
+      strongConfigId: RAG_STRONG_CONFIG_ID,
+      cacheHit: input.cacheHit === true
     }
   }
 }
 
 function normalizeRewrite(raw: unknown, fallback: string): RewriteResult {
   if (!raw || typeof raw !== 'object') {
-    return { rewritten: fallback, expansions: [] }
+    return { rewritten: fallback, expansions: [], must_terms: [] }
   }
   const obj = raw as Record<string, unknown>
   const rewritten =
@@ -136,31 +147,48 @@ function normalizeRewrite(raw: unknown, fallback: string): RewriteResult {
   const expansions = Array.isArray(obj.expansions)
     ? obj.expansions.filter((x): x is string => typeof x === 'string').slice(0, 8)
     : []
+  const must_terms = Array.isArray(obj.must_terms)
+    ? obj.must_terms
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .slice(0, 5)
+    : []
   return {
     rewritten,
     expansions,
+    must_terms,
     abstain_hint: obj.abstain_hint === true
   }
 }
 
-function normalizeRerank(raw: unknown): {
+/** 导出供契约单测：池外 ID 丢弃。 */
+export function normalizeRerank(
+  raw: unknown,
+  candidateIds?: ReadonlySet<string>
+): {
   abstain: boolean
   ranking: { id: string; score: number }[]
+  outOfPoolDiscardCount: number
 } {
-  if (!raw || typeof raw !== 'object') return { abstain: true, ranking: [] }
+  if (!raw || typeof raw !== 'object')
+    return { abstain: true, ranking: [], outOfPoolDiscardCount: 0 }
   const obj = raw as Record<string, unknown>
   const abstain = obj.abstain === true
+  let outOfPoolDiscardCount = 0
   const ranking = Array.isArray(obj.ranking)
     ? obj.ranking
         .map(row => {
           if (!row || typeof row !== 'object') return null
           const r = row as Record<string, unknown>
           if (typeof r.id !== 'string') return null
+          if (candidateIds && !candidateIds.has(r.id)) {
+            outOfPoolDiscardCount += 1
+            return null
+          }
           const score = typeof r.score === 'number' ? r.score : 0
           return { id: r.id, score }
         })
         .filter((x): x is { id: string; score: number } => x != null)
         .sort((a, b) => b.score - a.score)
     : []
-  return { abstain, ranking }
+  return { abstain, ranking, outOfPoolDiscardCount }
 }

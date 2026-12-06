@@ -23,6 +23,15 @@ export type ArmClueOutput = {
   error: string | null
   /** E1-07：Strong 行必须带冻结配置 id；缺省/不匹配 → 作废不可复用 */
   strongConfigId?: string
+  /**
+   * E2 Stage0.4：本行是否为缓存命中（embed/LLM 查询路径无网络）。
+   * true → 不计入冷查询中位延迟。
+   */
+  cacheHit?: boolean
+  /** E2 Stage0.4：Yiveno-Current 理解源（llm / rules_fallback / …） */
+  understandSource?: string
+  /** E2 Stage0.2：rerank 池外 ID 丢弃计数 */
+  outOfPoolDiscardCount?: number
 }
 
 /** 冻结线索。 */
@@ -92,6 +101,18 @@ export type RagMsManifest = {
     details: unknown
   }
   notes: string[]
+  /** E2 Stage0.5 */
+  harnessContentSha256?: string
+  finalHead?: string
+  recallProdUnchanged?: {
+    baselineHead: string
+    finalHead: string
+    unchanged: boolean
+    changedPaths: string[]
+    command: string
+  }
+  /** E2 Stage1：语义复用 / MemorySim 声明 */
+  e2ArmDeclarations?: Record<string, unknown>
 }
 
 export type MetricBlock = {
@@ -105,7 +126,11 @@ export type MetricBlock = {
   positiveFalseAbstainRate: number | null
   falseMemoryRescueRate: number | null
   medianLatencyMs: number | null
+  /** E2 Stage0.4：非缓存命中行的中位延迟 */
+  medianColdLatencyMs: number | null
   meanLlmCalls: number | null
+  /** E2 Stage0.1：error 非空行数 */
+  errorCount: number
 }
 
 export type ArmMetricsReport = {

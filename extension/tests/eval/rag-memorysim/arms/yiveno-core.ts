@@ -1,6 +1,7 @@
 /**
  * 诊断臂 Yiveno-Core：fuseHybridMatches + 规则 parse + 真实 bge-m3（user-sim:real 同核）。
  * 只出指标表，不参与决策门。
+ * E2 Stage0.4：query embed 计入 latencyMs。
  */
 
 import { fuseHybridMatches } from '@/application/recall/backends/hybrid-recall-backend'
@@ -26,10 +27,25 @@ function rankedFromResult(
 export async function runYivenoCoreClue(input: {
   clue: FrozenClue
   corpus: readonly MemoryItem[]
-  queryVector: number[]
+  /** 预计算向量；正式跑时优先 embedTexts 计入延迟。 */
+  queryVector?: number[]
+  embedTexts?: (texts: readonly string[]) => Promise<number[][]>
+  getLastEmbedFullyCached?: () => boolean
 }): Promise<ArmClueOutput> {
   const started = wallClockMs()
   try {
+    let queryVector = input.queryVector
+    let embedCalls = 0
+    let cacheHit = false
+    if (!queryVector) {
+      if (!input.embedTexts) throw new Error('yiveno_core_missing_embed')
+      embedCalls = 1
+      ;[queryVector] = await input.embedTexts([input.clue.clue])
+      cacheHit = input.getLastEmbedFullyCached?.() === true
+    } else {
+      embedCalls = 1
+      cacheHit = input.getLastEmbedFullyCached?.() === true
+    }
     const parsed = parseRecallClue(input.clue.clue, { nowMs: RAG_MS_NOW_MS })
     const contentTerms = [...(parsed.contentTerms ?? [])]
     const filterClue = contentTerms.join(' ').trim() || parsed.raw
@@ -40,7 +56,7 @@ export async function runYivenoCoreClue(input: {
       filterClue,
       parsed,
       clueEmbeddingText: input.clue.clue,
-      queryVector: input.queryVector,
+      queryVector: queryVector ?? null,
       trace: () => {}
     })
     const ranked = rankedFromResult(fused?.result ?? null)
@@ -53,8 +69,9 @@ export async function runYivenoCoreClue(input: {
       abstain,
       latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 0,
-      embedCalls: 1,
-      error: null
+      embedCalls,
+      error: null,
+      cacheHit
     }
   } catch (error) {
     return {
@@ -66,7 +83,8 @@ export async function runYivenoCoreClue(input: {
       latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 0,
       embedCalls: 0,
-      error: error instanceof Error ? error.message : String(error)
+      error: error instanceof Error ? error.message : String(error),
+      cacheHit: false
     }
   }
 }

@@ -1,12 +1,10 @@
 /**
- * rag-memorysim E1 主入口：冻结 → embed 冒烟/缓存 → 四臂开发集 → 指标表。
+ * rag-memorysim E1/E2 主入口：冻结 → embed → 离线派生 → 六臂开发集 → 指标表。
  *
  * 用法（经 scripts/rag-memorysim-run.mjs）：
- *   bun run rag-memorysim:run
- *   bun run rag-memorysim:run -- --phase freeze
- *   bun run rag-memorysim:run -- --phase embed-smoke
- *   bun run rag-memorysim:run -- --phase run-dev
- *   bun run rag-memorysim:run -- --phase all
+ *   bun run rag-memorysim:run -- --phase run-dev --arms rag_strong
+ *   bun run rag-memorysim:run -- --phase derive
+ *   bun run rag-memorysim:run -- --phase run-dev --arms yiveno_dreaming_sem,yiveno_memory_sim
  */
 
 import { execSync } from 'node:child_process'
@@ -27,13 +25,32 @@ import {
 import { buildRagStrongIndex, runRagStrongClue, type RagStrongIndex } from './arms/rag-strong'
 import { runYivenoCoreClue } from './arms/yiveno-core'
 import { installYivenoCurrentCompleter, runYivenoCurrentClue } from './arms/yiveno-current'
+import { runYivenoDreamingSemClue } from './arms/yiveno-dreaming-sem'
+import { runYivenoMemorySimClue } from './arms/yiveno-memory-sim'
 import { loadLocalEnvFiles, resolveAccessToken, resolveApiBase } from './auth-env'
 import { buildFrozenDataset } from './build-frozen'
-import { RAG_MS_FROZEN_DIR, RAG_MS_NOW_MS, RAG_MS_RUNS_DIR, type RagMsArmId } from './constants'
+import {
+  RAG_MS_ARMS,
+  RAG_MS_FROZEN_DIR,
+  RAG_MS_NOW_MS,
+  RAG_MS_ROOT,
+  RAG_MS_RUNS_DIR,
+  type RagMsArmId
+} from './constants'
 import { createEmbedClient, smokeEmbed } from './embed-client'
+import { harnessIntegrityPayload } from './harness-integrity'
 import { sha256File, stableStringify } from './hash-util'
 import { createLlmClient } from './llm-client'
 import { buildArmMetricsReport } from './metrics-agg'
+import {
+  corpusShaFromFiles,
+  ensureDerivedMemoryAnchors,
+  ensureDerivedPropositions,
+  memoryAnchorsToNotes,
+  propositionsToNotes,
+  type DerivedMemoryAnchorsFile,
+  type DerivedPropositionsFile
+} from './offline-derive'
 import { patchEvalAccessToken, setEvalRuntime } from './stubs/eval-runtime'
 import {
   buildRagStrongFrozenConfig,
@@ -43,48 +60,66 @@ import {
 import type { ArmClueOutput, FrozenClue, RagMsManifest } from './types'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-// …/extension/tests/eval/rag-memorysim → extension / repo
 const extensionRoot = resolve(scriptDir, '../../..')
 const repoRoot = resolve(extensionRoot, '..')
 
+type Phase = 'freeze' | 'embed-smoke' | 'embed-cache' | 'derive' | 'run-dev' | 'all' | 'handcheck'
+
 function parseArgs(argv: string[]): {
-  phase: 'freeze' | 'embed-smoke' | 'embed-cache' | 'run-dev' | 'all' | 'handcheck'
+  phase: Phase
   persona?: string
   limit?: number
   resume?: string
+  arms?: RagMsArmId[]
 } {
   const args = argv.slice(2)
-  let phase: 'freeze' | 'embed-smoke' | 'embed-cache' | 'run-dev' | 'all' | 'handcheck' = 'all'
+  let phase: Phase = 'all'
   let persona: string | undefined
   let limit: number | undefined
   let resume: string | undefined
+  let arms: RagMsArmId[] | undefined
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i]!
-    if (a === '--phase') phase = args[++i] as typeof phase
-    else if (a.startsWith('--phase=')) phase = a.slice('--phase='.length) as typeof phase
+    if (a === '--phase') phase = args[++i] as Phase
+    else if (a.startsWith('--phase=')) phase = a.slice('--phase='.length) as Phase
     else if (a === '--persona') persona = args[++i]
     else if (a.startsWith('--persona=')) persona = a.slice('--persona='.length)
     else if (a === '--limit') limit = Number(args[++i])
     else if (a.startsWith('--limit=')) limit = Number(a.slice('--limit='.length))
     else if (a === '--resume') resume = args[++i]
     else if (a.startsWith('--resume=')) resume = a.slice('--resume='.length)
+    else if (a === '--arms') arms = parseArms(args[++i]!)
+    else if (a.startsWith('--arms=')) arms = parseArms(a.slice('--arms='.length))
   }
   const out: {
-    phase: typeof phase
+    phase: Phase
     persona?: string
     limit?: number
     resume?: string
+    arms?: RagMsArmId[]
   } = { phase }
   if (persona !== undefined) out.persona = persona
   if (limit !== undefined) out.limit = limit
   if (resume !== undefined) out.resume = resume
+  if (arms !== undefined) out.arms = arms
   return out
 }
 
-/**
- * 冻结 Date.now / 无参 new Date 到 user-sim endIso，避免相对时间漂移。
- * 延迟测量应优先 performance.now()。
- */
+function parseArms(raw: string): RagMsArmId[] {
+  const wanted = raw
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+  const out: RagMsArmId[] = []
+  for (const id of wanted) {
+    if (!(RAG_MS_ARMS as readonly string[]).includes(id)) {
+      throw new Error(`unknown_arm:${id}`)
+    }
+    out.push(id as RagMsArmId)
+  }
+  return out.length > 0 ? out : [...RAG_MS_ARMS]
+}
+
 function freezeClock(): void {
   const fixed = RAG_MS_NOW_MS
   const OriginalDate = Date
@@ -141,21 +176,46 @@ function writeArmJsonl(path: string, rows: ArmClueOutput[]): void {
   writeFileSync(path, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`, 'utf8')
 }
 
+function emptyArmMaps(): Record<RagMsArmId, Map<string, ArmClueOutput>> {
+  return {
+    rag_base: new Map(),
+    rag_strong: new Map(),
+    yiveno_current: new Map(),
+    yiveno_core: new Map(),
+    yiveno_dreaming_sem: new Map(),
+    yiveno_memory_sim: new Map()
+  }
+}
+
+function emptyArmLists(): Record<RagMsArmId, ArmClueOutput[]> {
+  return {
+    rag_base: [],
+    rag_strong: [],
+    yiveno_current: [],
+    yiveno_core: [],
+    yiveno_dreaming_sem: [],
+    yiveno_memory_sim: []
+  }
+}
+
 /**
- * 可复用的臂输出：无 error；墙钟 latencyMs>0；Strong 还须匹配当前冻结 configId。
- * E1b：作废 pre-E1b 的 invalid 零延迟行与旧 Strong 配置行。
+ * 可复用行：无 error；墙钟>0；Strong 须 e2-strong-v3；
+ * E2 Stage0.4 起 Current 须 understandSource；base/core/strong 须带 cacheHit 字段。
  */
 function isReusableArmRow(row: ArmClueOutput | undefined, arm: RagMsArmId): row is ArmClueOutput {
   if (row == null) return false
   if (row.error != null && row.error !== '') return false
   if (!(typeof row.latencyMs === 'number' && row.latencyMs > 0)) return false
   if (arm === 'rag_strong') {
-    return row.strongConfigId === RAG_STRONG_CONFIG_ID
+    if (row.strongConfigId !== RAG_STRONG_CONFIG_ID) return false
   }
+  if (arm === 'yiveno_current' || arm === 'yiveno_dreaming_sem' || arm === 'yiveno_memory_sim') {
+    if (typeof row.understandSource !== 'string') return false
+  }
+  if (row.cacheHit === undefined) return false
   return true
 }
 
-/** 按臂标注延迟列是否全部为实测墙钟（hrtime）。 */
 function latencyValidityForArm(rows: readonly ArmClueOutput[]): string {
   if (rows.length === 0) return 'empty'
   const invalid = rows.filter(r => !(typeof r.latencyMs === 'number' && r.latencyMs > 0)).length
@@ -163,7 +223,6 @@ function latencyValidityForArm(rows: readonly ArmClueOutput[]): string {
   return `invalid_zero_or_missing_latency_rows:${invalid}`
 }
 
-/** Strong 失败面（含 llm_empty / JSON 解析；计入指标，不剔除）。 */
 function summarizeStrongFailures(rows: readonly ArmClueOutput[]): {
   n: number
   ok: number
@@ -189,7 +248,8 @@ function summarizeStrongFailures(rows: readonly ArmClueOutput[]): {
     if (/insufficient_balance/i.test(err)) insufficientBalance += 1
     else if (err === 'llm_empty_response') llmEmpty += 1
     else if (/JSON Parse error/i.test(err)) jsonParse += 1
-    else if (err === 'llm_json_missing') llmJsonMissing += 1
+    else if (err === 'llm_json_missing' || /llm_rerank_abstain_missing/i.test(err))
+      llmJsonMissing += 1
     else otherError += 1
   }
   const n = rows.length
@@ -230,7 +290,6 @@ function loadCorpus(personaId: string): MemoryItem[] {
   return JSON.parse(readFileSync(path, 'utf8')) as MemoryItem[]
 }
 
-/** 墙钟戳记（不受评测时钟冻结影响）。 */
 function stampFromMs(ms: number): string {
   const d = new Date(ms)
   const p = (n: number) => String(n).padStart(2, '0')
@@ -252,6 +311,23 @@ async function withRealEmbeddings(
       embeddingDim: vectors[i]!.length
     }
   }))
+}
+
+function patchManifestIntegrity(manifest: RagMsManifest, finalHead: string): void {
+  const integrity = harnessIntegrityPayload({ repoRoot, finalHead })
+  manifest.harnessContentSha256 = integrity.harnessContentSha256
+  manifest.finalHead = integrity.finalHead
+  manifest.recallProdUnchanged = integrity.recallProdUnchanged
+  if (!manifest.notes.some(n => n.includes('e2-strong-v3'))) {
+    manifest.notes.push(
+      `E2 Strong configId=${RAG_STRONG_CONFIG_ID}；Stage0 审计修复（must_terms/池白名单/abstain 必填/冷查询口径/errorCount）`
+    )
+  }
+  if (!manifest.notes.some(n => n.includes('harnessContentSha256'))) {
+    manifest.notes.push(
+      `E2 Stage0.5 harnessContentSha256=${integrity.harnessContentSha256.slice(0, 16)}… finalHead=${finalHead.slice(0, 12)} recallProdUnchanged=${integrity.recallProdUnchanged.unchanged}`
+    )
+  }
 }
 
 async function phaseFreeze(): Promise<void> {
@@ -298,15 +374,73 @@ async function phaseEmbedSmoke(): Promise<{ model: string; dim: number }> {
   return result
 }
 
+async function phaseDerive(): Promise<void> {
+  loadLocalEnvFiles(repoRoot, extensionRoot)
+  const apiBase = resolveApiBase()
+  const token = await resolveAccessToken(apiBase)
+  const embed = createEmbedClient({ apiBase, accessToken: token })
+  const llm = createLlmClient({ apiBase, accessToken: token })
+  const manifest = loadManifest()
+  // manifest.corpusFiles[].file 相对 harness 根（如 frozen/corpus-….json）
+  const corpusPaths = manifest.corpusFiles.map(f => resolve(RAG_MS_ROOT, f.file))
+  const corpusSha256 = corpusShaFromFiles(corpusPaths)
+  const personas = manifest.corpusFiles.map(f => {
+    const items = loadCorpus(f.personaId)
+    const ownerId = items[0]?.ownerId
+    if (!ownerId) throw new Error(`empty_corpus:${f.personaId}`)
+    return {
+      personaId: f.personaId,
+      ownerId,
+      items,
+      corpusPath: resolve(RAG_MS_ROOT, f.file)
+    }
+  })
+  await ensureDerivedPropositions({
+    apiBase,
+    accessToken: token,
+    corpusSha256,
+    personas,
+    embedTexts: texts => embed.embedTexts(texts)
+  })
+  await ensureDerivedMemoryAnchors({
+    corpusSha256,
+    personas,
+    completeJson: (messages, taskKind) => llm.completeJson(messages, taskKind),
+    embedTexts: texts => embed.embedTexts(texts)
+  })
+  embed.flushCache()
+  llm.flushCache()
+  const head = execSync('git rev-parse HEAD', { cwd: repoRoot, encoding: 'utf8' }).trim()
+  patchManifestIntegrity(manifest, head)
+  manifest.e2ArmDeclarations = {
+    yiveno_dreaming_sem: {
+      semanticReuseEnabledInEval: true,
+      preferReadEnabledInEval: true,
+      embedModel: '@cf/baai/bge-m3',
+      propositionsPath: 'frozen/derived/propositions.json',
+      note: 'Current 全管线 + 真实命题向量语义复用；生产双开关保持 OFF'
+    },
+    yiveno_memory_sim: {
+      anchorsPath: 'frozen/derived/memory-anchors.json',
+      anchorsOnlyForRanking: true,
+      generateConfigFrozen: true,
+      note: 'Current 全管线 + 可追溯记忆锚；锚不生成新事实进结果'
+    }
+  }
+  saveManifest(manifest)
+}
+
 async function phaseRunDev(options: {
   persona?: string
   limit?: number
   resume?: string
+  arms?: RagMsArmId[]
 }): Promise<void> {
   const wallStartedMs = Date.now()
   loadLocalEnvFiles(repoRoot, extensionRoot)
   const apiBase = resolveApiBase()
   let token = await resolveAccessToken(apiBase)
+  const selectedArms = options.arms ?? [...RAG_MS_ARMS]
   const embedRef: { current: ReturnType<typeof createEmbedClient> | null } = {
     current: null
   }
@@ -348,46 +482,52 @@ async function phaseRunDev(options: {
   const outDir = resolve(RAG_MS_RUNS_DIR, runId)
   mkdirSync(outDir, { recursive: true })
 
-  const priorByArm: Record<RagMsArmId, Map<string, ArmClueOutput>> = {
-    rag_base: loadArmJsonl(resolve(outDir, 'rag_base.jsonl')),
-    rag_strong: loadArmJsonl(resolve(outDir, 'rag_strong.jsonl')),
-    yiveno_current: loadArmJsonl(resolve(outDir, 'yiveno_current.jsonl')),
-    yiveno_core: loadArmJsonl(resolve(outDir, 'yiveno_core.jsonl'))
+  const priorByArm = emptyArmMaps()
+  for (const arm of RAG_MS_ARMS) {
+    priorByArm[arm] = loadArmJsonl(resolve(outDir, `${arm}.jsonl`))
   }
   if (options.resume) {
     console.log(
-      `[rag-memorysim] resume ${runId} prior=` +
-        `base:${priorByArm.rag_base.size} strong:${priorByArm.rag_strong.size} ` +
-        `core:${priorByArm.yiveno_core.size} current:${priorByArm.yiveno_current.size}`
+      `[rag-memorysim] resume ${runId} arms=${selectedArms.join(',')} prior=` +
+        selectedArms.map(a => `${a}:${priorByArm[a].size}`).join(' ')
     )
   }
 
-  // 鉴权/冒烟完成后再冻结评测时钟，避免 mint/stamp 被钉死
-  freezeClock()
-
-  const outputsByArm: Record<RagMsArmId, ArmClueOutput[]> = {
-    rag_base: [],
-    rag_strong: [],
-    yiveno_current: [],
-    yiveno_core: []
+  const needDreaming = selectedArms.includes('yiveno_dreaming_sem')
+  const needMemorySim = selectedArms.includes('yiveno_memory_sim')
+  let propFile: DerivedPropositionsFile | null = null
+  let anchorFile: DerivedMemoryAnchorsFile | null = null
+  if (needDreaming || needMemorySim) {
+    await phaseDerive()
+    propFile = JSON.parse(
+      readFileSync(resolve(RAG_MS_FROZEN_DIR, 'derived/propositions.json'), 'utf8')
+    ) as DerivedPropositionsFile
+    anchorFile = JSON.parse(
+      readFileSync(resolve(RAG_MS_FROZEN_DIR, 'derived/memory-anchors.json'), 'utf8')
+    ) as DerivedMemoryAnchorsFile
   }
 
-  // —— RAG-Base 校准：先嵌入各 persona 语料，收集开发集 top1 ——
+  freezeClock()
+
+  const outputsByArm = emptyArmLists()
   const ragBaseDocsByPersona = new Map<string, DenseDoc[]>()
   const ragStrongByPersona = new Map<string, RagStrongIndex>()
   const yivenoCorpusByPersona = new Map<string, MemoryItem[]>()
-  const queryEmbedCache = new Map<string, number[]>()
+  const ownerByPersona = new Map<string, string>()
+  const dreamingNotesByPersona = new Map<string, ReturnType<typeof propositionsToNotes>>()
+  const memoryNotesByPersona = new Map<string, ReturnType<typeof memoryAnchorsToNotes>>()
 
   for (const personaId of personas) {
     console.log(`[rag-memorysim] index persona=${personaId}`)
     const raw = loadCorpus(personaId)
+    const ownerId = raw[0]?.ownerId
+    if (!ownerId) throw new Error(`empty_corpus:${personaId}`)
+    ownerByPersona.set(personaId, ownerId)
     const ragDocs = await buildRagBaseIndex(raw, texts => embed.embedTexts(texts))
     ragBaseDocsByPersona.set(personaId, ragDocs)
-    // Strong 与 Base 共用同一原件拼块向量，避免重复 embed
     ragStrongByPersona.set(
       personaId,
       await buildRagStrongIndex(raw, async texts => {
-        // texts 顺序与 ragDocs 一致时直接复用
         if (texts.length === ragDocs.length && texts.every((t, i) => t === ragDocs[i]!.text)) {
           return ragDocs.map(d => d.embedding)
         }
@@ -398,18 +538,19 @@ async function phaseRunDev(options: {
       personaId,
       await withRealEmbeddings(raw, texts => embed.embedTexts(texts))
     )
+    if (needDreaming && propFile) {
+      dreamingNotesByPersona.set(personaId, propositionsToNotes(personaId, propFile, raw))
+    }
+    if (needMemorySim && anchorFile) {
+      memoryNotesByPersona.set(personaId, memoryAnchorsToNotes(personaId, anchorFile, raw))
+    }
   }
 
-  // 校准 RAG-Base 阈值（仅开发集）
   const posTop1: number[] = []
   const negTop1: number[] = []
   for (const clue of clues) {
     const docs = ragBaseDocsByPersona.get(clue.personaId)!
-    let qVec = queryEmbedCache.get(clue.clue)
-    if (!qVec) {
-      ;[qVec] = await embed.embedTexts([clue.clue])
-      queryEmbedCache.set(clue.clue, qVec!)
-    }
+    const [qVec] = await embed.embedTexts([clue.clue])
     const ranked = scoreRagBase(qVec!, docs, 1)
     const top = ranked[0]?.score ?? 0
     if (clue.stratum === 'negative') negTop1.push(top)
@@ -433,26 +574,37 @@ async function phaseRunDev(options: {
     ...manifest.armParams,
     rag_strong: {
       ...strongFrozen,
-      note: 'E1b-02 冻结 e1b-strong-v2：JSON 模式 + empty/parse 同 prompt≤2 重试 + 截断容错；旧 config 行一律作废'
+      note: 'E2 Stage0 e2-strong-v3：must_terms 入检索 + rerank 池白名单 + abstain 必填；prompt/Top-30/Top-5 不变'
     }
   }
   manifest.prompts = {
     ragStrongRewrite: strongFrozen.prompts.rewrite,
     ragStrongRerank: strongFrozen.prompts.rerank
   }
-  if (!manifest.notes.some(n => n.includes('e1b-strong-v2'))) {
-    manifest.notes.push(
-      `E1b Strong configId=${RAG_STRONG_CONFIG_ID} promptsSha256=${strongFrozen.promptsSha256} maxTokens=${strongFrozen.maxTokens} response_format=json_object；insufficient_balance 立即停跑`
-    )
+  const head = execSync('git rev-parse HEAD', { cwd: repoRoot, encoding: 'utf8' }).trim()
+  patchManifestIntegrity(manifest, head)
+  if (needDreaming || needMemorySim) {
+    manifest.e2ArmDeclarations = {
+      yiveno_dreaming_sem: {
+        semanticReuseEnabledInEval: true,
+        preferReadEnabledInEval: true,
+        embedModel: '@cf/baai/bge-m3',
+        propositionsPath: 'frozen/derived/propositions.json'
+      },
+      yiveno_memory_sim: {
+        anchorsPath: 'frozen/derived/memory-anchors.json',
+        anchorsOnlyForRanking: true,
+        generateConfig: anchorFile?.generateConfig ?? null
+      }
+    }
   }
   const cacheSha = embed.flushCache()
   manifest.embedCacheSha256 = cacheSha
   saveManifest(manifest)
   console.log(
-    `[rag-memorysim] E1b strong config frozen id=${RAG_STRONG_CONFIG_ID} promptsSha=${strongFrozen.promptsSha256.slice(0, 12)}…`
+    `[rag-memorysim] E2 strong config frozen id=${RAG_STRONG_CONFIG_ID} promptsSha=${strongFrozen.promptsSha256.slice(0, 12)}…`
   )
 
-  // —— 逐线索四臂（Strong 仅复用 configId 匹配行；余额不足整次中止） ——
   let i = 0
   let reused = 0
   let reran = 0
@@ -465,98 +617,115 @@ async function phaseRunDev(options: {
       const docs = ragBaseDocsByPersona.get(clue.personaId)!
       const strong = ragStrongByPersona.get(clue.personaId)!
       const yCorpus = yivenoCorpusByPersona.get(clue.personaId)!
+      const ownerId = ownerByPersona.get(clue.personaId)!
 
-      const needBase = !isReusableArmRow(priorByArm.rag_base.get(clue.id), 'rag_base')
-      const needStrong = !isReusableArmRow(priorByArm.rag_strong.get(clue.id), 'rag_strong')
-      const needCore = !isReusableArmRow(priorByArm.yiveno_core.get(clue.id), 'yiveno_core')
-      const needCurrent = !isReusableArmRow(
-        priorByArm.yiveno_current.get(clue.id),
-        'yiveno_current'
-      )
-
-      let qVec = queryEmbedCache.get(clue.clue)
-      if ((needBase || needCore || needStrong) && !qVec) {
-        ;[qVec] = await embed.embedTexts([clue.clue])
-        queryEmbedCache.set(clue.clue, qVec!)
+      const runIfNeeded = async (
+        arm: RagMsArmId,
+        produce: () => Promise<ArmClueOutput>
+      ): Promise<void> => {
+        if (!selectedArms.includes(arm)) return
+        if (isReusableArmRow(priorByArm[arm].get(clue.id), arm)) {
+          outputsByArm[arm].push(priorByArm[arm].get(clue.id)!)
+          reused += 1
+          return
+        }
+        const out = await produce()
+        outputsByArm[arm].push(out)
+        reran += 1
       }
 
-      if (needBase) {
-        const baseOut = await runRagBaseClue({
+      await runIfNeeded('rag_base', () =>
+        runRagBaseClue({
           clue,
           docs,
-          queryEmbedding: qVec!,
+          embedTexts: texts => embed.embedTexts(texts),
+          getLastEmbedFullyCached: () => embed.state.lastCallFullyCached,
           abstainThreshold: calibration.threshold
         })
-        outputsByArm.rag_base.push(baseOut)
-        reran += 1
-      } else {
-        outputsByArm.rag_base.push(priorByArm.rag_base.get(clue.id)!)
-        reused += 1
-      }
+      )
 
-      if (needStrong) {
-        const strongOut = await runRagStrongClue({
+      await runIfNeeded('rag_strong', async () => {
+        const hitsBefore = llm.state.cacheHits
+        const missesBefore = llm.state.cacheMisses
+        const out = await runRagStrongClue({
           clue,
           index: strong,
           embedTexts: texts => embed.embedTexts(texts),
           completeJson: (messages, taskKind) => llm.completeJson(messages, taskKind)
         })
-        outputsByArm.rag_strong.push(strongOut)
-        reran += 1
-      } else {
-        outputsByArm.rag_strong.push(priorByArm.rag_strong.get(clue.id)!)
-        reused += 1
-      }
+        const llmCacheOnly =
+          llm.state.cacheMisses === missesBefore && llm.state.cacheHits > hitsBefore
+        return { ...out, cacheHit: llmCacheOnly && embed.state.lastCallFullyCached }
+      })
 
-      if (needCore) {
-        const coreOut = await runYivenoCoreClue({
+      await runIfNeeded('yiveno_core', () =>
+        runYivenoCoreClue({
           clue,
           corpus: yCorpus,
-          queryVector: qVec!
+          embedTexts: texts => embed.embedTexts(texts),
+          getLastEmbedFullyCached: () => embed.state.lastCallFullyCached
         })
-        outputsByArm.yiveno_core.push(coreOut)
-        reran += 1
-      } else {
-        outputsByArm.yiveno_core.push(priorByArm.yiveno_core.get(clue.id)!)
-        reused += 1
+      )
+
+      await runIfNeeded('yiveno_current', () =>
+        runYivenoCurrentClue({
+          clue,
+          corpus: yCorpus,
+          cacheHit: false
+        })
+      )
+
+      if (needDreaming) {
+        const packed = dreamingNotesByPersona.get(clue.personaId)!
+        await runIfNeeded('yiveno_dreaming_sem', () =>
+          runYivenoDreamingSemClue({
+            clue,
+            corpus: yCorpus,
+            ownerId,
+            notes: packed.notes,
+            embeddings: packed.embeddings,
+            cacheHit: false
+          })
+        )
       }
 
-      if (needCurrent) {
-        const currentOut = await runYivenoCurrentClue({ clue, corpus: yCorpus })
-        outputsByArm.yiveno_current.push(currentOut)
-        reran += 1
-      } else {
-        outputsByArm.yiveno_current.push(priorByArm.yiveno_current.get(clue.id)!)
-        reused += 1
+      if (needMemorySim) {
+        const packed = memoryNotesByPersona.get(clue.personaId)!
+        await runIfNeeded('yiveno_memory_sim', () =>
+          runYivenoMemorySimClue({
+            clue,
+            corpus: yCorpus,
+            ownerId,
+            notes: packed.notes,
+            embeddings: packed.embeddings,
+            cacheHit: false
+          })
+        )
       }
 
-      // 每 25 条落盘：已处理 + 可复用 prior 尾（Strong 不含旧配置行）
       if (i % 25 === 0 || i === clues.length) {
-        const doneIds = new Set(outputsByArm.rag_base.map(r => r.clueId))
-        const mergeArm = (arm: RagMsArmId): ArmClueOutput[] => {
+        const doneIds = new Set(
+          (outputsByArm[selectedArms[0]!] ?? outputsByArm.rag_base).map(r => r.clueId)
+        )
+        for (const arm of selectedArms) {
           const tail: ArmClueOutput[] = []
           for (const c of clues) {
             if (doneIds.has(c.id)) continue
             const prior = priorByArm[arm].get(c.id)
             if (isReusableArmRow(prior, arm)) tail.push(prior)
           }
-          return [...outputsByArm[arm], ...tail]
+          writeArmJsonl(resolve(outDir, `${arm}.jsonl`), [...outputsByArm[arm], ...tail])
         }
-        writeArmJsonl(resolve(outDir, 'rag_base.jsonl'), mergeArm('rag_base'))
-        writeArmJsonl(resolve(outDir, 'rag_strong.jsonl'), mergeArm('rag_strong'))
-        writeArmJsonl(resolve(outDir, 'yiveno_core.jsonl'), mergeArm('yiveno_core'))
-        writeArmJsonl(resolve(outDir, 'yiveno_current.jsonl'), mergeArm('yiveno_current'))
       }
     }
   } catch (error) {
     if (isInsufficientBalanceError(error)) {
       console.error(
-        `[rag-memorysim] E1-07 STOP insufficient_balance at clue ${i}/${clues.length}; 禁止重试循环`
+        `[rag-memorysim] E2 STOP insufficient_balance at clue ${i}/${clues.length}; 禁止重试循环`
       )
-      writeArmJsonl(resolve(outDir, 'rag_base.jsonl'), outputsByArm.rag_base)
-      writeArmJsonl(resolve(outDir, 'rag_strong.jsonl'), outputsByArm.rag_strong)
-      writeArmJsonl(resolve(outDir, 'yiveno_core.jsonl'), outputsByArm.yiveno_core)
-      writeArmJsonl(resolve(outDir, 'yiveno_current.jsonl'), outputsByArm.yiveno_current)
+      for (const arm of selectedArms) {
+        writeArmJsonl(resolve(outDir, `${arm}.jsonl`), outputsByArm[arm])
+      }
       throw error
     }
     throw error
@@ -568,36 +737,37 @@ async function phaseRunDev(options: {
   manifest.embedCacheSha256 = finalCacheSha
   saveManifest(manifest)
 
-  writeArmJsonl(resolve(outDir, 'rag_base.jsonl'), outputsByArm.rag_base)
-  writeArmJsonl(resolve(outDir, 'rag_strong.jsonl'), outputsByArm.rag_strong)
-  writeArmJsonl(resolve(outDir, 'yiveno_core.jsonl'), outputsByArm.yiveno_core)
-  writeArmJsonl(resolve(outDir, 'yiveno_current.jsonl'), outputsByArm.yiveno_current)
-
-  const metrics = {
-    rag_base: buildArmMetricsReport('rag_base', clues, outputsByArm.rag_base),
-    rag_strong: buildArmMetricsReport('rag_strong', clues, outputsByArm.rag_strong),
-    yiveno_current: buildArmMetricsReport('yiveno_current', clues, outputsByArm.yiveno_current),
-    yiveno_core: buildArmMetricsReport('yiveno_core', clues, outputsByArm.yiveno_core)
+  for (const arm of selectedArms) {
+    writeArmJsonl(resolve(outDir, `${arm}.jsonl`), outputsByArm[arm])
   }
-  const strongFailure = summarizeStrongFailures(outputsByArm.rag_strong)
-  const head = execSync('git rev-parse HEAD', { cwd: repoRoot, encoding: 'utf8' }).trim()
+
+  const metrics: Partial<Record<RagMsArmId, ReturnType<typeof buildArmMetricsReport>>> = {}
+  for (const arm of selectedArms) {
+    metrics[arm] = buildArmMetricsReport(arm, clues, outputsByArm[arm])
+  }
+
+  const strongFailure = selectedArms.includes('rag_strong')
+    ? summarizeStrongFailures(outputsByArm.rag_strong)
+    : null
+
+  const latencyValidity: Partial<Record<RagMsArmId, string>> = {}
+  for (const arm of selectedArms) {
+    latencyValidity[arm] = latencyValidityForArm(outputsByArm[arm])
+  }
+
   const report = {
     schemaVersion: 1,
-    kind: 'rag-memorysim-e1-dev',
+    kind: 'rag-memorysim-e2-dev',
     head,
     runId,
     clueCount: clues.length,
     personas,
+    selectedArms,
     abstainThreshold: calibration.threshold,
     strongConfigId: RAG_STRONG_CONFIG_ID,
     strongFailureSurface: strongFailure,
     latencyClock: 'process.hrtime.bigint_ms',
-    latencyValidity: {
-      rag_base: latencyValidityForArm(outputsByArm.rag_base),
-      rag_strong: latencyValidityForArm(outputsByArm.rag_strong),
-      yiveno_current: latencyValidityForArm(outputsByArm.yiveno_current),
-      yiveno_core: latencyValidityForArm(outputsByArm.yiveno_core)
-    },
+    latencyValidity,
     embed: { model: embed.state.model, dim: embed.state.dim, cacheSha: finalCacheSha },
     llm: {
       model: llm.state.model,
@@ -607,7 +777,12 @@ async function phaseRunDev(options: {
       cacheMisses: llm.state.cacheMisses
     },
     metrics,
+    errorCountByArm: Object.fromEntries(
+      selectedArms.map(arm => [arm, metrics[arm]?.micro.errorCount ?? 0])
+    ),
     manifestSha256: sha256File(resolve(RAG_MS_FROZEN_DIR, 'manifest.json')),
+    harnessContentSha256: manifest.harnessContentSha256 ?? null,
+    recallProdUnchanged: manifest.recallProdUnchanged ?? null,
     holdoutNotRun: true
   }
   writeFileSync(resolve(outDir, 'metrics.json'), `${stableStringify(report)}\n`, 'utf8')
@@ -617,10 +792,15 @@ async function phaseRunDev(options: {
     'utf8'
   )
   console.log('[rag-memorysim] metrics summary')
-  for (const arm of Object.keys(metrics) as RagMsArmId[]) {
-    const m = metrics[arm].micro
+  for (const arm of selectedArms) {
+    const m = metrics[arm]!.micro
     console.log(
-      `  ${arm}: R@1=${fmt(m.recallAt1)} R@5=${fmt(m.recallAt5)} MRR=${fmt(m.mrr)} nDCG@5=${fmt(m.ndcgAt5)} negFH=${fmt(m.negativeFalseHitRate)} negAbs=${fmt(m.negativeAbstainRate)} posFalseAbs=${fmt(m.positiveFalseAbstainRate)} fmRescue=${fmt(m.falseMemoryRescueRate)} medLat=${fmt(m.medianLatencyMs)} meanLlm=${fmt(m.meanLlmCalls)}`
+      `  ${arm}: R@1=${fmt(m.recallAt1)} R@5=${fmt(m.recallAt5)} MRR=${fmt(m.mrr)} nDCG@5=${fmt(m.ndcgAt5)} negFH=${fmt(m.negativeFalseHitRate)} negAbs=${fmt(m.negativeAbstainRate)} posFalseAbs=${fmt(m.positiveFalseAbstainRate)} fmRescue=${fmt(m.falseMemoryRescueRate)} medLat=${fmt(m.medianLatencyMs)} coldMedLat=${fmt(m.medianColdLatencyMs)} err=${m.errorCount} meanLlm=${fmt(m.meanLlmCalls)}`
+    )
+  }
+  if (strongFailure) {
+    console.log(
+      `[rag-memorysim] strong failure surface ok=${strongFailure.ok} empty=${strongFailure.llmEmpty} parse=${strongFailure.jsonParse}+${strongFailure.llmJsonMissing} other=${strongFailure.otherError} balance=${strongFailure.insufficientBalance} rate=${strongFailure.errorRate}`
     )
   }
   console.log(`[rag-memorysim] wrote ${outDir}`)
@@ -631,12 +811,15 @@ function fmt(v: number | null | undefined): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(3)
 }
 
-/** 按 stratum 各抽 1 条正例，手算 R@5 对账（避免只抽到 false-memory 前缀）。 */
 async function phaseHandcheck(): Promise<void> {
   const metricsPath = resolve(RAG_MS_RUNS_DIR, 'latest-metrics.json')
   if (!existsSync(metricsPath)) throw new Error('latest-metrics missing')
   const latest = JSON.parse(readFileSync(metricsPath, 'utf8')) as { runId: string }
   const jsonl = resolve(RAG_MS_RUNS_DIR, latest.runId, 'rag_base.jsonl')
+  if (!existsSync(jsonl)) {
+    console.log('[rag-memorysim] handcheck skip: rag_base.jsonl missing in latest run')
+    return
+  }
   const clues = loadCluesDev()
   const byId = new Map(clues.map(c => [c.id, c]))
   const lines = readFileSync(jsonl, 'utf8')
@@ -670,12 +853,6 @@ async function phaseHandcheck(): Promise<void> {
         : clue.targetId
     const hit = gold != null && ids.slice(0, 5).includes(gold)
     const rank = gold ? ids.indexOf(gold) + 1 : 0
-    const expected =
-      clue.stratum === 'negative'
-        ? 'no_hit_in_top5'
-        : gold != null
-          ? 'gold_in_top5_or_rescue'
-          : 'n/a'
     console.log(
       JSON.stringify({
         clueId: out.clueId,
@@ -684,8 +861,7 @@ async function phaseHandcheck(): Promise<void> {
         top5: ids.slice(0, 5),
         hand_R_at_5: clue.stratum === 'negative' ? (ids.length === 0 || !hit ? 1 : 0) : hit ? 1 : 0,
         hand_rank: rank > 0 ? rank : null,
-        program_abstain: out.abstain,
-        expected
+        program_abstain: out.abstain
       })
     )
   }
@@ -694,10 +870,17 @@ async function phaseHandcheck(): Promise<void> {
 export async function runRagMemorysimCli(): Promise<void> {
   const parsed = parseArgs(process.argv)
   const { phase } = parsed
-  const runOpts: { persona?: string; limit?: number; resume?: string } = {}
+  const runOpts: {
+    persona?: string
+    limit?: number
+    resume?: string
+    arms?: RagMsArmId[]
+  } = {}
   if (parsed.persona !== undefined) runOpts.persona = parsed.persona
   if (parsed.limit !== undefined) runOpts.limit = parsed.limit
   if (parsed.resume !== undefined) runOpts.resume = parsed.resume
+  if (parsed.arms !== undefined) runOpts.arms = parsed.arms
+
   if (phase === 'freeze') {
     await phaseFreeze()
     return
@@ -712,7 +895,6 @@ export async function runRagMemorysimCli(): Promise<void> {
     const apiBase = resolveApiBase()
     const token = await resolveAccessToken(apiBase)
     const embed = createEmbedClient({ apiBase, accessToken: token })
-    // 预热：全 persona 语料 RAG 文档文本
     const files = loadManifest().corpusFiles
     for (const f of files) {
       const items = loadCorpus(f.personaId)
@@ -727,6 +909,10 @@ export async function runRagMemorysimCli(): Promise<void> {
     console.log('[rag-memorysim] embed-cache sha256', sha)
     return
   }
+  if (phase === 'derive') {
+    await phaseDerive()
+    return
+  }
   if (phase === 'handcheck') {
     await phaseHandcheck()
     return
@@ -735,9 +921,9 @@ export async function runRagMemorysimCli(): Promise<void> {
     await phaseRunDev(runOpts)
     return
   }
-  // all
   await phaseFreeze()
   await phaseEmbedSmoke()
+  await phaseDerive()
   await phaseRunDev(runOpts)
   await phaseHandcheck()
 }

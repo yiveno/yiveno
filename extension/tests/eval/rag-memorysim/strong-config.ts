@@ -1,6 +1,6 @@
 /**
  * RAG-Strong 最终配置冻结（与代码常量同源；写入 manifest，禁止混配旧行）。
- * E1b：configId=e1b-strong-v2（JSON 模式 + 解析重试 + 更高 max_tokens）。
+ * E2：configId=e2-strong-v3（must_terms 入检索 + rerank 池白名单 + abstain 必填；prompt/Top-30/Top-5 不变）。
  */
 
 import { createHash } from 'node:crypto'
@@ -21,7 +21,7 @@ export const RAG_STRONG_LLM_MAX_TOKENS = 8192 as const
 export const RAG_STRONG_LLM_RETRY_DELAYS_MS = [500, 1500] as const
 
 /** 配置版本 id（改任一冻结字段须 bump）。 */
-export const RAG_STRONG_CONFIG_ID = 'e1b-strong-v2' as const
+export const RAG_STRONG_CONFIG_ID = 'e2-strong-v3' as const
 
 /** DeepSeek Chat Completions JSON 模式（强制对象输出）。 */
 export const RAG_STRONG_RESPONSE_FORMAT = { type: 'json_object' } as const

@@ -30,3 +30,6 @@ extension/.env.*
 # 特殊文件
 _locales/*/messages.json
 public/manifest.json
+
+# rag-memorysim 冻结语料 / 线索（大 JSON，禁止 Prettier 重排）
+extension/tests/eval/rag-memorysim/frozen/**/*.json

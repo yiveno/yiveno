@@ -2,26 +2,36 @@
   "armParams": {
     "rag_base": {
       "abstain": "calibrate threshold on dev only",
-      "fields": ["title", "body", "url", "savedAt"],
+      "fields": [
+        "title",
+        "body",
+        "url",
+        "savedAt"
+      ],
       "retrieval": "bge-m3 cosine Top-10"
     },
     "rag_strong": {
       "candidateTextChars": 500,
-      "configId": "e1b-strong-v2",
+      "configId": "e2-strong-v3",
       "llmTransport": "deepseek_chat_completions_direct",
       "maxTokens": 8192,
       "model": "deepseek-flash",
-      "note": "E1b-02 冻结 e1b-strong-v2：JSON 模式 + empty/parse 同 prompt≤2 重试 + 截断容错；旧 config 行一律作废",
+      "note": "E2 Stage0 e2-strong-v3：must_terms 入检索 + rerank 池白名单 + abstain 必填；prompt/Top-30/Top-5 不变",
       "prompts": {
         "rerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",
         "rewrite": "You are a retrieval query rewriter for a personal saved-item search system (bookmarks and text excerpts).\n\nGiven the user's memory clue, produce a JSON object with:\n- \"rewritten\": one clear, self-contained search query that preserves the user's intent and concrete entities (titles, topics, sites, time cues).\n- \"expansions\": 3 to 6 short alternate phrasings or key phrases that could appear in the saved title, body, URL, or save date. Prefer synonyms, morphological variants, and likely title wording. Do NOT invent facts that contradict the clue.\n- \"must_terms\": up to 5 high-signal tokens that should appear in a relevant document if the clue is specific.\n- \"abstain_hint\": true if the clue looks like it refers to something that was never saved or is deliberately false; otherwise false.\n\nRules:\n- Keep proper nouns and distinctive tokens.\n- Expand abbreviations only when the expansion is unambiguous from the clue alone.\n- Do not add personal trivia, behavior signals, or invented authors/sources.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n"
       },
       "promptsSha256": "5ce5b90fd4b2f7d849ada2583ca99d420a5cc22aa2ce60498199500c2b30ee8e",
       "rerankTopK": 5,
-      "responseFormat": { "type": "json_object" },
+      "responseFormat": {
+        "type": "json_object"
+      },
       "retrievalTopK": 30,
       "retry": {
-        "delaysMs": [500, 1500],
+        "delaysMs": [
+          500,
+          1500
+        ],
         "maxRetries": 2,
         "retryOn": [
           "llm_empty_response",
@@ -30,7 +40,9 @@
           "llm_failed(non-balance)",
           "fetch/5xx/timeout"
         ],
-        "stopImmediatelyOn": ["insufficient_balance"]
+        "stopImmediatelyOn": [
+          "insufficient_balance"
+        ]
       },
       "rrfPool": 60,
       "temperature": 0
@@ -133,9 +145,26 @@
   ],
   "corpusSeed": 42,
   "createdAt": "2026-12-04T14:42:18.707Z",
+  "e2ArmDeclarations": {
+    "yiveno_dreaming_sem": {
+      "embedModel": "@cf/baai/bge-m3",
+      "preferReadEnabledInEval": true,
+      "propositionsPath": "frozen/derived/propositions.json",
+      "semanticReuseEnabledInEval": true
+    },
+    "yiveno_memory_sim": {
+      "anchorsOnlyForRanking": true,
+      "anchorsPath": "frozen/derived/memory-anchors.json",
+      "generateConfig": {
+        "model": "deepseek-flash",
+        "prompt": "You generate traceable memory-simulation recall anchors for a personal saved-item store.\n\nGiven ONE saved item (title + body), return JSON:\n{\n  \"anchors\": [\n    { \"anchorText\": \"<short cue a person might remember>\", \"sourceQuote\": \"<verbatim substring from the body/title>\" }\n  ]\n}\n\nRules:\n- Produce 1 to 2 anchors.\n- Every sourceQuote MUST be copied verbatim from the provided title/body (substring).\n- anchorText may paraphrase lightly but must not invent facts absent from the item.\n- Prefer distinctive entities, titles, and concrete phrases.\n- Output JSON only.\n\nItem:\n<<<ITEM>>>\n",
+        "temperature": 0
+      }
+    }
+  },
   "embedCacheCommand": "cd extension && bun run rag-memorysim:run -- --phase embed-cache",
   "embedCachePath": "runs/embed-cache.json",
-  "embedCacheSha256": "49ec5d4746e65e1c03418a60730554b04a01c7ce2643f0a3a2fd3ef3f7d32380",
+  "embedCacheSha256": "7895dfd73663ac19df0f225f7e128b417c9aeebc060413b20111908a3dc5b584",
   "embedModel": "@cf/baai/bge-m3",
   "endIso": "2026-11-28",
   "falseMemoryRules": {
@@ -152,6 +181,8 @@
     "time_shift": 52,
     "weak_assoc": 52
   },
+  "finalHead": "02983fbd287a21506fcbc97f6f24b28fcdffb43d",
+  "harnessContentSha256": "6beff17fff5caafc3db5eff182a78137b4eab210d451cb6ff7af85a4befcbd9f",
   "kind": "rag-memorysim-e1",
   "llmModel": "deepseek-flash",
   "llmTemperature": 0,
@@ -167,7 +198,11 @@
     "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
     "RAG-Strong LLM = DeepSeek API 直连 deepseek-flash T=0（非 hosted/complete）；Yiveno-Current 理解仍走 hosted completer",
     "E1-07 Strong config frozen; void pre-e107 strong rows",
-    "E1b Strong configId=e1b-strong-v2 promptsSha256=5ce5b90fd4b2f7d849ada2583ca99d420a5cc22aa2ce60498199500c2b30ee8e maxTokens=8192 response_format=json_object；insufficient_balance 立即停跑"
+    "E1b Strong configId=e1b-strong-v2 promptsSha256=5ce5b90fd4b2f7d849ada2583ca99d420a5cc22aa2ce60498199500c2b30ee8e maxTokens=8192 response_format=json_object；insufficient_balance 立即停跑",
+    "E2 Strong configId=e2-strong-v3；Stage0 审计修复（must_terms/池白名单/abstain 必填/冷查询口径/errorCount）",
+    "E2 Stage0.5 harnessContentSha256=9402afd1dd33aef0… finalHead=02983fbd287a recallProdUnchanged=false",
+    "E2-C4 harnessContentSha256=6beff17fff5caafc…（排除 scripts/）",
+    "E2 finalHead=02983fbd287a = 开跑前 HEAD（非提交后）；e2ClosureHead=02983fbd287a"
   ],
   "prompts": {
     "ragStrongRerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",
@@ -185,6 +220,35 @@
     "heldOutUnused": true,
     "method": "dev_f1_on_top1_cosine_grid",
     "threshold": 0.494
+  },
+  "recallProdUnchanged": {
+    "baselineHead": "a85380f423bd8fdcc744dc969d467393d09b9bc1",
+    "finalHead": "02983fbd287a21506fcbc97f6f24b28fcdffb43d",
+    "unchanged": false,
+    "changedPaths": [
+      "extension/src/core/recall/build-recall-framing-facts.ts",
+      "extension/src/core/recall/condition-hit.ts",
+      "extension/src/core/recall/detail-export.test.ts",
+      "extension/src/core/recall/detail-export.ts",
+      "extension/src/core/recall/explain-recall-match.test.ts",
+      "extension/src/core/recall/explain-recall-match.ts",
+      "extension/src/core/recall/extract-document-index-tokens.test.ts",
+      "extension/src/core/recall/extract-document-index-tokens.ts",
+      "extension/src/core/recall/keyword-filter-weights.ts",
+      "extension/src/core/recall/keyword-filter.test.ts",
+      "extension/src/core/recall/keyword-filter.ts",
+      "extension/src/core/recall/note-match-semantic.test.ts",
+      "extension/src/core/recall/omnibox-suggest.ts",
+      "extension/src/core/recall/orchestrate-keyword-recall.ts",
+      "extension/src/core/recall/recall-result.ts",
+      "extension/src/core/recall/recall-shell-empty-copy.test.ts",
+      "extension/src/core/recall/recall-shell-empty-copy.ts",
+      "extension/src/infrastructure/indexeddb/memory-note-embedding-repository.ts",
+      "extension/src/infrastructure/indexeddb/memory-notes-meta-repository.ts",
+      "extension/src/infrastructure/indexeddb/memory-notes-repository.ts",
+      "extension/src/infrastructure/indexeddb/memory-notes-types.ts"
+    ],
+    "command": "git diff --name-only a85380f423bd8fdcc744dc969d467393d09b9bc1..02983fbd287a21506fcbc97f6f24b28fcdffb43d -- extension/src/application/recall extension/src/core/recall extension/src/core/dreaming extension/src/infrastructure/indexeddb/memory-notes-repository.ts extension/src/infrastructure/indexeddb/memory-notes-meta-repository.ts extension/src/infrastructure/indexeddb/memory-notes-types.ts extension/src/infrastructure/indexeddb/memory-note-embedding-repository.ts extension/src/infrastructure/indexeddb/memory-note-embedding-types.ts"
   },
   "schemaVersion": 1,
   "splitSeed": 20261204,
@@ -224,5 +288,6 @@
     "噪音拒答",
     "空库门",
     "Dreaming note 加载保持生产双开关 OFF"
-  ]
+  ],
+  "e2ClosureHead": "02983fbd287a21506fcbc97f6f24b28fcdffb43d"
 }

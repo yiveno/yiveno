@@ -1,6 +1,7 @@
 /**
  * Arm-Yiveno-Current：内存仓储 stub + HybridRecallBackend.recallWithClue 全管线。
  * 理解层真实 hosted；embedding 真实 bge-m3；framing polish 经 alias 排除。
+ * E2 Stage0.4：记录真实 llmCalls 与 understandSource。
  */
 
 import { HybridRecallBackend } from '@/application/recall/backends/hybrid-recall-backend'
@@ -25,9 +26,16 @@ export function installYivenoCurrentCompleter(): void {
   setClueLlmCompleterDetailed(null)
 }
 
+function llmCallsFromUnderstandSource(source: string | undefined): number {
+  // llm / rules_fallback：理解层走过 hosted LLM（后者为失败降级）
+  if (source === 'llm' || source === 'rules_fallback') return 1
+  return 0
+}
+
 export async function runYivenoCurrentClue(input: {
   clue: FrozenClue
   corpus: readonly MemoryItem[]
+  cacheHit?: boolean
 }): Promise<ArmClueOutput> {
   const started = wallClockMs()
   const rt = getEvalRuntime()
@@ -50,6 +58,10 @@ export async function runYivenoCurrentClue(input: {
       result.emptyKind === 'missing_topic' ||
       result.emptyKind === 'vault_empty'
 
+    const understandSource =
+      result.pipelineTiming?.understandSource ?? result.understandSource ?? 'unknown'
+    const llmCalls = llmCallsFromUnderstandSource(understandSource)
+
     return {
       clueId: input.clue.id,
       arm: 'yiveno_current',
@@ -57,9 +69,11 @@ export async function runYivenoCurrentClue(input: {
       ranked: abstain ? [] : sliced,
       abstain,
       latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
-      llmCalls: 1,
+      llmCalls,
       embedCalls: Math.max(0, rt.embedCallCount - embedBefore),
-      error: null
+      error: null,
+      cacheHit: input.cacheHit === true,
+      understandSource
     }
   } catch (error) {
     return {
@@ -71,7 +85,8 @@ export async function runYivenoCurrentClue(input: {
       latencyMs: Math.max(1, Math.round(wallClockMs() - started)),
       llmCalls: 0,
       embedCalls: Math.max(0, rt.embedCallCount - embedBefore),
-      error: error instanceof Error ? error.message : String(error)
+      error: error instanceof Error ? error.message : String(error),
+      cacheHit: input.cacheHit === true
     }
   }
 }
