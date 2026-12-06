@@ -1,0 +1,26 @@
+---
+globs: docs/audits/**/*.md,docs/archive/**/*.md,docs/engineering/**/*.md
+alwaysApply: false
+---
+
+# 长篇报告 / 审计元数据（本仓 L2）
+
+> **指针：** always 核心见 `project.mdc`「AI 行为」——长篇交付落 `docs/audits/`（结案可迁 `docs/archive/audits/`），并按本文件写 frontmatter。
+
+## 命名与标题
+
+- 审计/报告/设计稿的标题**禁止**仅用英文；面向开发者的报告/审计文档的**文件名与标题**均须以中文描述。
+- 命名规范：`YYYY-MM-<主题>.md` 或 `Phase<n>-<主题>.md`；中文文件名需在 Markdown frontmatter 顶部保留标题行便于 IDE 排序；不要为了路径英文而失去可读性。
+
+## YAML frontmatter（必选）
+
+正文必须以 YAML frontmatter 起头，含 `created` / `updated` / `author` / `scope` / `status` / `upstream` / `downstream`。
+
+- Yiveno 内：作者固定为 `agent:cursor`，不要写维护者真人姓名。
+
+## 时间戳（禁止编造）
+
+- **禁止**编造 `created` / `updated` 时间戳。
+- `created` = agent **第一次落盘该文件** 的真实时间（落盘时立即记下，不可事后回填或推测）。
+- `updated` = 每次内容修改的真实时间（修改时立即刷新）。
+- agent **不得**凭「我大约几点写的」等记忆/猜测写时间，必须以文件系统时间或当时记录的笔记为准。

@@ -20,16 +20,20 @@
 
 ## 本仓 L2（手写）
 
-| 文件                       | 角色                                   | 何时改                                    |
-| -------------------------- | -------------------------------------- | ----------------------------------------- |
-| **`session-boot.mdc`**     | 开机层（CURRENT 同步）                 | 改 `CURRENT.md` → `bun run sync:ide-boot` |
-| `terminology.mdc`          | 产品术语锚点                           | 改术语表后同步                            |
-| `project.mdc`              | **本仓硬规则权威**（产品/架构/MCP/栈） | 架构/验证策略变更                         |
-| `commit-message.mdc`       | commit **附录**（hook/示例/术语）      | 本仓示例或 hook 变更                      |
-| `dev-chinese-plain.mdc`    | 沟通 **附录**（鉴权词表等）            | 本仓对照表变更                            |
-| `testing-real-vault.mdc`   | 维护者真库测试偏好                     | 维护者偏好变更                            |
-| `mcp-chrome-tab-reuse.mdc` | Chrome DevTools MCP **开页先复用标签** | MCP 开页堆重复标签 / 真机流程变更         |
-| `collaboration.mdc`        | 三方协作契约（用户 / Muse / Cursor）   | 分工变更                                  |
+| 文件                         | 角色                                                                   | 何时改                                    |
+| ---------------------------- | ---------------------------------------------------------------------- | ----------------------------------------- |
+| **`session-boot.mdc`**       | 开机层（CURRENT 同步）                                                 | 改 `CURRENT.md` → `bun run sync:ide-boot` |
+| `terminology.mdc`            | 产品术语锚点                                                           | 改术语表后同步                            |
+| `project.mdc`                | **本仓硬规则权威**（产品/架构/MCP/栈；参考段已外移）                   | 架构/验证策略变更                         |
+| `commit-message.mdc`         | commit **附录**（hook/示例/术语）                                      | 本仓示例或 hook 变更                      |
+| `dev-chinese-plain.mdc`      | 沟通 **附录**（鉴权词表等）                                            | 本仓对照表变更                            |
+| `testing-real-vault.mdc`     | 维护者真库测试偏好                                                     | 维护者偏好变更                            |
+| `mcp-chrome-tab-reuse.mdc`   | Chrome DevTools MCP **开页先复用标签**                                 | MCP 开页堆重复标签 / 真机流程变更         |
+| `collaboration.mdc`          | 三方协作契约（用户 / Muse / Cursor）                                   | 分工变更                                  |
+| `doc-report-meta.mdc`        | 长篇报告命名 + frontmatter 时间戳（globs：audits/archive/engineering） | 写审计/工程长文时                         |
+| `extension-gesture-gate.mdc` | 手势门详表与检查法（globs：`extension/**`）                            | 改扩展权限 / Side Panel 开壳路径          |
+| `store-disclosure.mdc`       | CWS/Edge 商店披露与 `CHROMEWEBSTORE.md` 模板说明                       | 改 manifest 权限或商店披露                |
+| `ci-and-tooling.mdc`         | 质量门禁三层 / TS 工程图 / CI 矩阵 / 本地命令（description）           | 改 CI、husky、tsconfig、knip、scripts     |
 
 > **当前 AI 工具 = Cursor**。其它 IDE 薄指针按 ADR-013 §7。
 

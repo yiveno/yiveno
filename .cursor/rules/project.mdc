@@ -100,9 +100,6 @@ alwaysApply: true
 ❌ 禁止：已排序且互不冲突的多项方案/清理项，再逼用户「选 A 还是 B」（`session-discipline.mdc`）
 ❌ 禁止：用硬编码别名/灰名单冒充全量用户通解（见上「全量用户能力」）
 ❌ 禁止：把"面向持久查阅的交付物"写到 `/tmp`（Cursor 会话级沙箱跨会话清空 → 产物随即丢失；2026-09-17 Reality Map 丢失事件教训）
-❌ 禁止：审计/报告/设计稿的标题仅用英文；面向开发者的报告/审计文档的**文件名与标题**均须以中文描述（命名规范：`YYYY-MM-<主题>.md` 或 `Phase<n>-<主题>.md`；中文文件名需在 Markdown frontmatter 顶部保留标题行便于 IDE 排序；不要为了路径英文而失去可读性）
-❌ 禁止：报告/审计/设计稿正文不带 YAML frontmatter 元数据；正文必须以 YAML frontmatter 起头，含 `created` / `updated` / `author` / `scope` / `status` / `upstream` / `downstream`（Yiveno 内：作者固定为 `agent:cursor`，不要写维护者真人姓名）
-❌ 禁止：编造 `created` / `updated` 时间戳；`created` = agent **第一次落盘该文件** 的真实时间（落盘时立即记下，不可事后回填或推测）；`updated` = 每次内容修改的真实时间（修改时立即刷新）；agent **不得**凭"我大约几点写的"等记忆/猜测写时间，必须以文件系统时间或当时记录的笔记为准
 ✅ bug / 小需求：直接改代码，不写新 Spec；若行为相对文档有差异 → **同批改权威文档**
 ✅ 允许：改代码 + 对话内简述改动（文档同步仍必选）
 ✅ 用户要求 commit 时：message **必须中文**（`commit-message-core.mdc` + 本仓 `commit-message.mdc`）
@@ -110,71 +107,19 @@ alwaysApply: true
 ✅ 新增业务逻辑：**必须**有清晰 log + 中文注释（见 docs/engineering/业务日志与注释约定.md）
 ✅ 扩展用户可感改动：相关单测通过后 **必须 MCP 真机实测**（见下「MCP 真机实测」），再报完成
 ✅ 排查问题：**优先 MCP Chrome 真机**还原复现场景、拿够证据，再读码/改码（见下「MCP 排查优先」）
-✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；格式见 `chrome-extensions` skill
-✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到**工作区**专项目录（如 `docs/audits/`；结案后可迁 `docs/archive/audits/`）；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
+✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；详规见 `store-disclosure.mdc`
+✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到**工作区** `docs/audits/`（结案可迁 `docs/archive/audits/`），按 `doc-report-meta.mdc` 写 frontmatter；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
 ```
 
-### Chrome 扩展 Agent Skills（Modern Web Guidance）
+### Chrome 扩展 Agent Skills（优先级）
 
-- **安装：** `npx modern-web-guidance@latest install --choose` → 选 `chrome-extensions` + `modern-web-guidance`；本机路径 `.agents/skills/`（gitignore）；锁 `skills-lock.json`。
-- **`chrome-extensions`：** MV3、Service Worker、Side Panel、消息传递、权限与 Chrome Web Store 合规。
-- **`modern-web-guidance`：** 现代 Web/CSS/性能/无障碍；扩展 Vue UI 改动时可检索。
-- **优先级（硬覆盖）：** `chrome-extensions` / `modern-web-guidance` / `impeccable` **只作参考**。与本文件、术语表、产品文档、或 `docs/design/Yiveno-设计标准-v1.md` 冲突时，**一律以 Yiveno 权威为准**；通用 skill 示例不得压过下方手势门口径。
+**优先级（硬覆盖）：** `chrome-extensions` / `modern-web-guidance` / `impeccable` **只作参考**。与本文件、术语表、产品文档、或 `docs/design/Yiveno-设计标准-v1.md` 冲突时，**一律以 Yiveno 权威为准**；通用 skill 示例不得压过手势门口径（`extension-gesture-gate.mdc`）。
 
-#### Yiveno 手势门 API（硬规则 · 补强 MWG）
+**手势门红线：** `chrome.permissions.request` 与 `chrome.sidePanel.open` 只能在页面 handler 的同步前缀、首个 `await` 之前调用；SW **永不**调 `permissions.request`。详表与检查法见 `extension-gesture-gate.mdc`。
 
-MWG 已明确：`chrome.permissions.request` 在 `await` 后丢失 user gesture；Side Panel 指引只要求 explicit open trigger，**未**写明 `chrome.sidePanel.open` 必须留在新鲜手势的同步前缀内。本仓补全如下。
+### 多会话 / 必选可选 / 优先级
 
-**不得按通用 skill 示例**把 `chrome.permissions.request`、`chrome.sidePanel.open` 及同类手势门 API 放进 SW / `onMessage`，或放在任何 `await` 之后。
-
-**Yiveno 口径：** SW **只**调 `chrome.permissions.contains` 或已授权直通，**永不**调 `request`；`request` / `sidePanel.open` 只能在页面 handler 的同步前缀、**任何 `await` 之前**。
-
-**门控调用（须在手势事件的同步前缀，或通知点击 / 扩展页按钮等新鲜手势回调内）：**
-
-| API / 能力 | 说明 |
-| --- | --- |
-| `chrome.sidePanel.open`（经 `openRecallSidePanel` / `openRecallSidePanelFromExtensionPage`） | 开 Recall 主壳 |
-| `chrome.permissions.request` | 可选权限弹窗；**禁止**在 SW 调 |
-| 依赖 `activeTab` 的临时页读 / `scripting` | 仅 commands / 右键 / action / Omnibox 等直接手势授予 |
-| 麦克风授权触发（页内 `getUserMedia` 弹窗、未授权时的 SpeechRecognition 授权链） | 须由当前页点击等新鲜手势发起 |
-
-**禁止出现在门控调用之前：** `await`、storage / settings 读、消息往返、bootstrap、听写、Recall、网络请求。只允许**缓存快照或同步路由决策**出现在门控调用之前。
-
-**异步失败退路：** 只写 handoff / storage 并通知；**不得**在异步阶段再调上表 API。由通知点击或扩展页按钮等新鲜手势再开面板或再请求权限。
-
-**`contains` ≠ `request`：** `chrome.permissions.contains` 可在 SW / 异步阶段；`request` 只能放在支持手势的页面 handler 同步前缀（首个 await 即 request，或 request 调用本身发生在任何 await 之前）。
-
-**检查方法：**
-
-1. 从手势入口（click / command / Omnibox 确认 / 通知点击 / content→SW 一跳）逐行追到门控调用。
-2. 标出该路径上**第一个 `await`**。
-3. 门控调用必须发生在第一个 `await` **之前**（发起调用即可；可随后 `await` 其返回的 Promise）。
-4. 扩展页开壳：**禁止** `sendMessage`→SW 再开（bootstrap / 往返丢手势）；本页直调 `openRecallSidePanelFromExtensionPage`。
-5. SW 收 `OPEN_RECALL_SHELL`：**禁止**先 `await ensureBackgroundBootstrapped`。
-
-### `CHROMEWEBSTORE.md`（上架元数据 · 硬规则）
-
-创建或改动 Chrome 扩展时（含 `extension/public/manifest.json` 权限、`host_permissions`、准备上架、审核被拒、隐私披露），**创建并维护**根目录 `CHROMEWEBSTORE.md`。模板：`chrome-extensions` skill → `references/webstore/chromewebstore-template.md`。
-
-Agent 指令（原文）：
-
-> Whenever you are creating or making changes to a Chrome extension, create and manage a CHROMEWEBSTORE.md file. You can use the chrome-extensions skill to learn about the format of this file.
-
-改 manifest 权限 → 同批更新权限理由表与隐私披露；商店用户向文案仅 en。
-
-### 多会话 / 必选可选 / 优先级（本仓加项）
-
-**通用纪律：** Org L0 `session-discipline.mdc`（Brief/Handoff、必选 vs 可选、按优先级执行、收益成本、禁问 commit）。
-
-本仓加项：
-
-- **开机已注入：** `session-boot.mdc`；详版 `docs/product/CURRENT.md`。
-- **Brief 模板：** `docs/product/AGENT-TASK-BRIEF.template.md`（含双线程五问等本产品扩展）。
-- **换焦点：** 只改 `CURRENT.md` → `bun run sync:ide-boot`；不可逆分叉写 ADR。
-- **报完成 =** 代码 + 权威文档 +（Recall/Capture 用户可感）must eval 或 §5 步骤 + **MCP** 结论。
-- **合入 PR：** `.github/pull_request_template.md` 勾选 §1.1。
-- **Hooks：** `.cursor/hooks.json` 拦破坏性 git。
-- **可选收益例子（本仓）：** 少而硬的 `recall-eval` must、防回归评测；**勿**把整库探针搬进 must；触及灰名单/产品口径争议须问。
+见 Org L0 `session-discipline.mdc` 与开机层 `session-boot.mdc`（Brief/Handoff、必选 vs 可选、按优先级执行、报完成标准、CURRENT / sync）。
 
 ### 验证（与 AGENTS.md 一致）
 
@@ -183,44 +128,9 @@ Agent 指令（原文）：
 - **大范围改动或用户要求时**：`bun run typecheck:force`；extension 用 `cd extension && bun run lint:check`（根目录无 `lint:check:force` / `stylelint:force`）。
 - 有错误 → 修到通过再报完成；不确定 → 说明并等待指示。
 - Recall / Capture 用户可感变更：合入前补 `recall-eval` **must** 或产品文档 §5 手动步骤（§1.1）；扩展用户可感路径再加 **MCP 真机** UI 抽测；不上大型 Playwright/Puppeteer E2E。
-
-#### 质量门禁三层职责
-
-| 层级           | 触发时机     | 职责                                                                                                                         | 命令                                                                                                                                                                                                   |
-| -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **pre-commit** | `git commit` | 暂存区快修：ESLint fix + Stylelint + Prettier（含 `.vue`）                                                                   | `lint-staged`（`max-warnings 0`；忽略 `worker/worker-configuration.d.ts`）                                                                                                                            |
-| **pre-push**   | `git push`   | 按变更：extension 构建 + **test:run** / worker typecheck+test / website·packages typecheck+对应测试 / **doc:check** / Knip | `build:extension`（`vue-tsc -b`：app+node+vitest）+ `test:run`；`typecheck:worker` + `bun test`；`typecheck:web` + website `test:run`；packages `typecheck` + `@yiveno/probe` `test:run`；`doc:check`；`knip` / workspace |
-| **CI**         | PR / push    | 权威只读门禁：typecheck、lint、i18n、test、build                                                                             | 见下表                                                                                                                                                                                                 |
-
-pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build + test:run**（build 内 `vue-tsc -b` = app+node+vitest，与 IDE solution 同图；`test:run` **不含** eval，must 由 CI 显式跑）；worker / website / `packages/*` 分别跑对应 typecheck + 对应测试（website / `@yiveno/probe`）；`docs/` / `.cursor/rules/` / `scripts/` 变更时跑 **doc:check**。`.vue` lint 由 pre-commit 与 CI 覆盖。`knip.json` / 根 `package.json` 变更时 pre-push 跑全仓 `knip`。
-
-#### Extension TypeScript 工程图（IDE ↔ CLI 必须同图）
-
-- **一张图：** `extension/tsconfig.json` references → `tsconfig.app`（生产源）+ `tsconfig.node`（Vite/Vitest 配置）+ `tsconfig.vitest`（`*.test/spec`）。
-- **CLI：** `vue-tsc -b` / `build` 走该图；**Cursor Problems 里的 TS** 也必须能解析到同一图——故 vitest **必须**挂在 references（禁止「只给 CLI `-p`、不给 IDE」）。
 - **Problems ≠ typecheck：** 面板混有 ESLint；`bun run typecheck` **不**跑 ESLint。类型看 typecheck；阴影/未用等看 `lint:check`。
-- **改 tsconfig 后：** IDE 执行 TypeScript: Restart TS Server（或 Reload Window）。
-- **新增文件面自检：** 该 glob 在哪个 tsconfig `include`？那个 tsconfig 是否在 `references`？两问无答案 → IDE/CLI 必再分叉。
-
-#### CI 检查矩阵
-
-| 场景          | TypeScript                             | Lint         | i18n                       | Knip                | 前端测试                                                                 |
-| ------------- | -------------------------------------- | ------------ | -------------------------- | ------------------- | ------------------------------------------------------------------------ |
-| **PR**        | `typecheck:ci` + build 内 `vue-tsc -b`（app+node+vitest） | `lint:check` | `i18n:check` + `doc:check` | `knip`              | extension `test:run`（不含 eval）+ **显式 `test:must`**（eval 地板）+ worker / website / `@yiveno/probe` `test`；另有 `env:contract:check` |
-| **push main** | 同上                                   | 同上         | `i18n:check` + `doc:check` | `knip`              | 同上                                                                     |
-| **每周一**    | —                                      | —            | —                          | `knip.yml` 定时复检 | —                                                                        |
-| **手动**      | —                                      | —            | —                          | —                   | **Recall Real Eval**（`workflow_dispatch`）：真实 `retrieval-ablation:real`；本机 NLU 试跑 `nlu:try`；**不**挡 PR |
-
-**CI vs 真实模型（Normative 工程口径）：** PR/main CI 只守**确定性替身**（机制单测、fake/mock embed、`recall-eval` must 等）。真实 BGE 消融走 `.github/workflows/recall-real-eval.yml`（`workflow_dispatch` + 每周一 cron；**不**挡 PR）；消融默认 `vs_baseline`（召回不得降、negFP 不得升）。鉴权：`SUPABASE_*` mint 或短期 Bearer。**理解验收底线：** 任何试听懂 / 槽位核对必须真实输入 clue → `cd extension && bun run nlu:try -- "<clue>"`；定死口语金标批跑（原 `parse-gold` must / `parse-gold:llm`）**已退役**，禁止再加回 CI。
-
-#### 本地命令
-
-- 日常：`bun run typecheck`（workspaces 并行；extension=`vue-tsc -b` 整图 app+node+vitest）、`bun run lint:check`、`bun run i18n:check`、目标单测
-- 三端并行：`bun run watch` / `bun run dev`（mprocs）或 `bun run watch:stream`（混流）；扩展重建后需 `chrome://extensions` 刷新
-- 合并前 / 发布前：`bun run typecheck:force`、`bun run lint:check`、`bun run i18n:check`、`bun run doc:check`、`bun run test:run`（extension+worker+website+probe）、`bun run knip`
-- 品牌视觉发版：改 `docs/design/brand-assets/` → `bun run sync:brand-assets`（见 `docs/design/brand-asset-release-checklist.md`）；母本走 Git LFS，clone 后 `bun run setup:git-lfs`（ADR-006）
-- Knip：`knip` / `knip:extension`；其它 workspace：`bunx knip -D . --workspace <name>`；结构项 / 全量报告用 knip CLI 参数（见 `scripts/README.md`）
-- Knip 装在根 `devDependencies`（`bun run knip` → `bunx knip -D .`）。zod 4 起与 knip `zod/mini` 兼容，已不再用 `.cache/knip-runner` 隔离安装。
+- **理解验收底线：** 任何试听懂 / 槽位核对必须真实输入 clue → `cd extension && bun run nlu:try -- "<clue>"`；定死口语金标批跑（原 `parse-gold` must / `parse-gold:llm`）**已退役**，禁止再加回 CI。
+- 质量门禁三层 / Extension TS 工程图 / CI 矩阵 / 本地命令与 Knip：见 `ci-and-tooling.mdc`。
 
 ### MCP 真机实测（硬规则）
 
@@ -260,14 +170,8 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 
 ### MCP · Service Worker Console
 
-**限制（2026-08）：** `chrome-devtools-mcp`（≥0.20.3）把 `--categoryExtensions` 与 `--autoConnect` / `--browserUrl` / `--wsEndpoint` **标为互斥**——与 Chrome 版本无关（README「149 后合并」已过时；WebSocket attach 下扩展类 CDP 会 `Method not allowed`）。日常开发用 **`--autoConnect`** 连日常 Profile（含已装 Yiveno），**不要**加 `--categoryExtensions=true`——会卡在 Cursor「Loading tools」。
-
-| 场景 | 做法 |
-| --- | --- |
-| **读 SW 报错** | `chrome://extensions/?errors=<扩展id>`；Side Panel `evaluate_script` 复现；`list_console_messages` **读不到** SW（仅 tab 目标） |
-| **隔离调试 SW（可选）** | 第二 MCP：去掉 `--autoConnect`，加 `--categoryExtensions=true`（pipe 启动 Chrome，**不是**日常 Profile）。**当前 chrome-devtools MCP 无 `install_extension` tool**——禁止指示 agent 调用该名；扩展安装/重载走人工「加载已解压的扩展」或仓内已有 reload 路径（如 `chrome://extensions` 重新加载） |
-
-改 `mcp.json` 后：Cursor → MCP → 关再开 `chrome-devtools`（即 `user-chrome-devtools`）；仍卡则 **Reload Window**。
+- `list_console_messages` **读不到** SW（仅 tab 目标）；读 SW 报错用 `chrome://extensions/?errors=<扩展id>` 或 Side Panel `evaluate_script` 复现。
+- 当前 chrome-devtools MCP **无 `install_extension` tool**——禁止指示 agent 调用该名；扩展安装/重载走人工「加载已解压的扩展」或仓内已有 reload 路径（如 `chrome://extensions` 重新加载）。
 
 ### 工具预算
 
@@ -374,66 +278,10 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 - Vue：`defineOptions({ name: 'ComponentName' })`。
 - 依赖：当前 extension 核心为 Vue + Zod；**不要**为约定空挂 mitt / Immer / VueUse / Pinia（需要时再引入）。
 - 锁文件：跟踪根目录 **`bun.lock`**（勿再忽略）；忽略旧 `bun.lockb`。
-
-### 权威路径（改功能前先看）
-
-| 主题 | 路径 |
-|------|------|
-| **Agent 开机层（alwaysApply）** | `.cursor/rules/session-boot.mdc` |
-| **当下焦点（源）** | `docs/product/CURRENT.md` → `bun run sync:ide-boot` |
-| **架构决策 ADR** | `docs/architecture/decisions/` |
-| 视觉/品牌标准 | `docs/design/Yiveno-设计标准-v1.md` + `docs/design/DESIGN.md` |
-| Memory / clues | `extension/src/core/memory/` |
-| 消息联合类型 | `extension/src/core/messaging/background-messages.ts` |
-| UI → SW | `extension/src/infrastructure/messaging/background-client.ts` |
-| SW 分发 | `extension/src/background/handlers/message-handler.ts` |
-| Recall | `extension/src/application/recall/recall-service.ts` |
-| Omnibox | `extension/src/background/listeners/omnibox.ts` |
-| Commands | `extension/src/core/commands/command-ids.ts` + `background/listeners/commands.ts` |
-| Settings | `extension/src/pages/settings/Settings.vue` |
-| Action Popup | **已退役**（原对话主壳；`pages/popup` 已删除） |
-| Side Panel | `extension/src/pages/sidepanel/`（Recall 主壳） |
-| Recall 壳空态 | `extension/src/core/recall/recall-shell-empty-copy.ts` |
-| 扩展 i18n | `extension/src/infrastructure/i18n/` + `public/_locales/` |
-| 扩展 manifest | `extension/public/manifest.json` |
-| CWS 上架元数据 | 根目录 `CHROMEWEBSTORE.md` |
-| Chrome 扩展 Agent Skills | `.agents/skills/`（`skills-lock.json`） |
-
----
-
-## 自检（改前）
-
-- [ ] 分层是否正确？Chrome API 是否只在 background / browser 封装？
-- [ ] IndexedDB 是否只经 `indexedDBManager`？
-- [ ] 长篇交付（审计 / 报告 / 设计 / 跨多文件 dump）是否写到工作区根或专项目录（**非 `/tmp`**）？是否在对话里告知用户落盘路径？
-- [ ] 新消息 type 是否已先改 messaging schema？
-- [ ] UI 文案是否无 `Search`、是否经 `t()` / `_locales/en` 与 `_locales/zh_CN`？可图标化操作是否用通识图标 + `title`/`aria-label`？交互态是否无几何变换？
-- [ ] UI 中文是否经 `_locales/zh_CN` + `t()`？是否误把中文线索当 Recall P0 / must？
-- [ ] 是否用硬编码别名/灰名单冒充全量通解？（见「全量用户能力」）
-- [ ] SW 代码是否避开 `window` / `document` / `localStorage`？
-- [ ] 是否在做未上线能力并暗示可用？
-- [ ] 行为/契约相对权威文档是否有差异？有 → **同批改文档且不过问**；同主题旧表述是否扫干净？（见「文档 ↔ 代码同步」）
-- [ ] 改 manifest 权限/host_permissions 是否已同步 `CHROMEWEBSTORE.md`？
-
-## 常用命令（真实存在）
-
-```bash
-bun run typecheck              # workspaces 并行（extension=vue-tsc -b 整图；其余各入口）
-bun run typecheck:force        # 全量子项目；extension 强制重建增量缓存
-bun run i18n:check             # en messages ↔ MESSAGE_KEYS 对称
-cd extension && bun run lint:check   # ESLint+Stylelint（Problems 里非 TS 项看这里）
-bun run test:run               # extension + worker + website + @yiveno/probe
-bun run knip:extension                # extension 未使用代码（勿给死文件加假 entry）
-cd extension && bun run build   # 含 vue-tsc -b（与 typecheck / IDE 同图）
-```
-
+- 文档入口：`docs/README.md`；跨 IDE 薄指针：`AGENTS.md`。
 
 ---
 
 ## 环境变量
 
-- 规则文档：`docs/ENVIRONMENT.md`
-- 只维护：`.env.shared.local`、`.env.development.local`、`.env.production.local`。
-- **禁止**手改生成物：`.env.runtime/*`、`worker/.dev.vars`、`website/.env.development` / `website/.env.production`。
-- 修改环境变量后运行：`bun run env:sync:dev && bun run env:check:dev`。
-- 发布前运行：`bun run env:sync:prod && bun run env:check:prod`。
+只改 `.env.shared.local` / `.env.development.local` / `.env.production.local` 后跑 `env:sync:*`；**禁止**手改 `.env.runtime/*`、`worker/.dev.vars`、`website/.env.*`。细则见 `docs/ENVIRONMENT.md`。

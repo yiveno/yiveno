@@ -1,0 +1,46 @@
+---
+description: 在改 CI、husky、tsconfig、knip、package scripts 或排查门禁失败时加载。含质量门禁三层、Extension TS 工程图、CI 检查矩阵、本地命令与 Knip 说明。
+alwaysApply: false
+---
+
+# CI / 门禁 / 本地工具链（本仓 L2）
+
+> **always 保留：** Problems 混 ESLint 说明；试听懂必跑 `nlu:try`、禁加回 `parse-gold`。见 `project.mdc`「验证」。一页纸定位失败另见 `docs/engineering/门禁地图.md`。
+
+## 质量门禁三层职责
+
+| 层级           | 触发时机     | 职责                                                                                                                         | 命令                                                                                                                                                                                                   |
+| -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **pre-commit** | `git commit` | 暂存区快修：ESLint fix + Stylelint + Prettier（含 `.vue`）                                                                   | `lint-staged`（`max-warnings 0`；忽略 `worker/worker-configuration.d.ts`）                                                                                                                            |
+| **pre-push**   | `git push`   | 按变更：extension 构建 + **test:run** / worker typecheck+test / website·packages typecheck+对应测试 / **doc:check** / Knip | `build:extension`（`vue-tsc -b`：app+node+vitest）+ `test:run`；`typecheck:worker` + `bun test`；`typecheck:web` + website `test:run`；packages `typecheck` + `@yiveno/probe` `test:run`；`doc:check`；`knip` / workspace |
+| **CI**         | PR / push    | 权威只读门禁：typecheck、lint、i18n、test、build                                                                             | 见下表                                                                                                                                                                                                 |
+
+pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build + test:run**（build 内 `vue-tsc -b` = app+node+vitest，与 IDE solution 同图；`test:run` **不含** eval，must 由 CI 显式跑）；worker / website / `packages/*` 分别跑对应 typecheck + 对应测试（website / `@yiveno/probe`）；`docs/` / `.cursor/rules/` / `scripts/` 变更时跑 **doc:check**。`.vue` lint 由 pre-commit 与 CI 覆盖。`knip.json` / 根 `package.json` 变更时 pre-push 跑全仓 `knip`。
+
+## Extension TypeScript 工程图（IDE ↔ CLI 必须同图）
+
+- **一张图：** `extension/tsconfig.json` references → `tsconfig.app`（生产源）+ `tsconfig.node`（Vite/Vitest 配置）+ `tsconfig.vitest`（`*.test/spec`）。
+- **CLI：** `vue-tsc -b` / `build` 走该图；**Cursor Problems 里的 TS** 也必须能解析到同一图——故 vitest **必须**挂在 references（禁止「只给 CLI `-p`、不给 IDE」）。
+- **Problems ≠ typecheck：** 面板混有 ESLint；`bun run typecheck` **不**跑 ESLint。类型看 typecheck；阴影/未用等看 `lint:check`。
+- **改 tsconfig 后：** IDE 执行 TypeScript: Restart TS Server（或 Reload Window）。
+- **新增文件面自检：** 该 glob 在哪个 tsconfig `include`？那个 tsconfig 是否在 `references`？两问无答案 → IDE/CLI 必再分叉。
+
+## CI 检查矩阵
+
+| 场景          | TypeScript                             | Lint         | i18n                       | Knip                | 前端测试                                                                 |
+| ------------- | -------------------------------------- | ------------ | -------------------------- | ------------------- | ------------------------------------------------------------------------ |
+| **PR**        | `typecheck:ci` + build 内 `vue-tsc -b`（app+node+vitest） | `lint:check` | `i18n:check` + `doc:check` | `knip`              | extension `test:run`（不含 eval）+ **显式 `test:must`**（eval 地板）+ worker / website / `@yiveno/probe` `test`；另有 `env:contract:check` |
+| **push main** | 同上                                   | 同上         | `i18n:check` + `doc:check` | `knip`              | 同上                                                                     |
+| **每周一**    | —                                      | —            | —                          | `knip.yml` 定时复检 | —                                                                        |
+| **手动**      | —                                      | —            | —                          | —                   | **Recall Real Eval**（`workflow_dispatch`）：真实 `retrieval-ablation:real`；本机 NLU 试跑 `nlu:try`；**不**挡 PR |
+
+**CI vs 真实模型（Normative 工程口径）：** PR/main CI 只守**确定性替身**（机制单测、fake/mock embed、`recall-eval` must 等）。真实 BGE 消融走 `.github/workflows/recall-real-eval.yml`（`workflow_dispatch` + 每周一 cron；**不**挡 PR）；消融默认 `vs_baseline`（召回不得降、negFP 不得升）。鉴权：`SUPABASE_*` mint 或短期 Bearer。**理解验收底线：** 任何试听懂 / 槽位核对必须真实输入 clue → `cd extension && bun run nlu:try -- "<clue>"`；定死口语金标批跑（原 `parse-gold` must / `parse-gold:llm`）**已退役**，禁止再加回 CI。
+
+## 本地命令
+
+- 日常：`bun run typecheck`（workspaces 并行；extension=`vue-tsc -b` 整图 app+node+vitest）、`bun run lint:check`、`bun run i18n:check`、目标单测
+- 三端并行：`bun run watch` / `bun run dev`（mprocs）或 `bun run watch:stream`（混流）；扩展重建后需 `chrome://extensions` 刷新
+- 合并前 / 发布前：`bun run typecheck:force`、`bun run lint:check`、`bun run i18n:check`、`bun run doc:check`、`bun run test:run`（extension+worker+website+probe）、`bun run knip`
+- 品牌视觉发版：改 `docs/design/brand-assets/` → `bun run sync:brand-assets`（见 `docs/design/brand-asset-release-checklist.md`）；母本走 Git LFS，clone 后 `bun run setup:git-lfs`（ADR-006）
+- Knip：`knip` / `knip:extension`；其它 workspace：`bunx knip -D . --workspace <name>`；结构项 / 全量报告用 knip CLI 参数（见 `scripts/README.md`）
+- Knip 装在根 `devDependencies`（`bun run knip` → `bunx knip -D .`）。zod 4 起与 knip `zod/mini` 兼容，已不再用 `.cache/knip-runner` 隔离安装。

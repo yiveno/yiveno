@@ -1,0 +1,16 @@
+---
+globs: extension/public/manifest.json,CHROMEWEBSTORE.md,EDGEADDONS.md
+alwaysApply: false
+---
+
+# 商店披露 / `CHROMEWEBSTORE.md`（上架元数据）
+
+> **同步锚点：** 改 manifest 权限 / `host_permissions` / CWS 上架披露 → 根目录 `CHROMEWEBSTORE.md`（见 `project.mdc` 文档↔代码同步路径表）。Edge 对位见根目录 `EDGEADDONS.md`。
+
+创建或改动 Chrome 扩展时（含 `extension/public/manifest.json` 权限、`host_permissions`、准备上架、审核被拒、隐私披露），**创建并维护**根目录 `CHROMEWEBSTORE.md`。模板：`chrome-extensions` skill → `references/webstore/chromewebstore-template.md`。
+
+Agent 指令（原文）：
+
+> Whenever you are creating or making changes to a Chrome extension, create and manage a CHROMEWEBSTORE.md file. You can use the chrome-extensions skill to learn about the format of this file.
+
+改 manifest 权限 → 同批更新权限理由表与隐私披露；商店用户向文案仅 en。
