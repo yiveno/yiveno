@@ -253,7 +253,11 @@ export function classifyPostingMiss(input: {
   }
 }
 
-export function runPostingMissClassify3b(input?: { outDir?: string }): {
+export function runPostingMissClassify3b(input?: {
+  outDir?: string
+  /** 未入池母集 rows.jsonl；默认 3A 冻结基线（76） */
+  baselineRowsPath?: string
+}): {
   rows: PostingMissClassRow[]
   counts: Record<PostingMissClass, number>
   total: number
@@ -261,10 +265,11 @@ export function runPostingMissClassify3b(input?: { outDir?: string }): {
   const outDir = input?.outDir ?? resolve(RAG_MS_RUNS_DIR, 'posting-miss-classify-3b')
   mkdirSync(outDir, { recursive: true })
 
-  const diagRows = readFileSync(
-    resolve(RAG_MS_RUNS_DIR, 'candidate-stage-diag-2026-12-07/rows.jsonl'),
-    'utf8'
-  )
+  // 默认读 Batch 3A 冻结未入池基线（76），避免修后复跑诊断把分类母集冲成残差。
+  const baselineRowsPath =
+    input?.baselineRowsPath ??
+    resolve(RAG_MS_RUNS_DIR, 'candidate-stage-diag-2026-12-07-pre3b/rows.jsonl')
+  const diagRows = readFileSync(baselineRowsPath, 'utf8')
     .trim()
     .split('\n')
     .map(line => JSON.parse(line) as CandidateStageRow)

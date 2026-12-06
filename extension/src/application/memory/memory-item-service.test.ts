@@ -178,6 +178,66 @@ describe('MemoryItemService listForKeywordRecall', () => {
     expect(result.items).toEqual([bookmark])
   })
 
+  it('Batch 3B：content posting 非空才扩 objectType；全空不因类型词锁倒排', async () => {
+    const contentHit = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'Cooking tips',
+        url: 'https://example.com/cooking',
+        domain: 'example.com'
+      }
+    })
+    const typeBridge = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'Weekly digest',
+        url: 'https://video.example/watch/abc',
+        domain: 'video.example'
+      }
+    })
+    const service = new MemoryItemService(memoryItemRepository)
+
+    // content 命中 → 第二次用并集 tokens 扩池
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens)
+      .mockResolvedValueOnce({ ids: [contentHit.id], rebuilt: false })
+      .mockResolvedValueOnce({ ids: [contentHit.id, typeBridge.id], rebuilt: false })
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([contentHit, typeBridge])
+    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
+      if (options?.type === 'text_excerpt') return []
+      return []
+    })
+    const withContent = parseRecallClue('the video about cooking tips')
+    expect(withContent.objectTypes).toEqual(['video'])
+    const expanded = await service.listForKeywordRecall({
+      rawClue: 'the video about cooking tips',
+      parsed: withContent
+    })
+    expect(keywordIndexRepository.lookupCandidateIdsByTokens).toHaveBeenCalledTimes(2)
+    expect(expanded.source).toBe('inverted')
+    expect(expanded.items.map(item => item.id)).toEqual(
+      expect.arrayContaining([contentHit.id, typeBridge.id])
+    )
+
+    // content posting 全空 → 只查一次，不锁类型倒排，降级 scan
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockReset()
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
+      ids: [],
+      rebuilt: false
+    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([typeBridge])
+    const contentEmpty = parseRecallClue('the video about unicornzzzz')
+    expect(contentEmpty.objectTypes).toEqual(['video'])
+    const scanned = await service.listForKeywordRecall({
+      rawClue: 'the video about unicornzzzz',
+      parsed: contentEmpty
+    })
+    expect(keywordIndexRepository.lookupCandidateIdsByTokens).toHaveBeenCalledTimes(1)
+    expect(scanned.source).toBe('scan')
+    expect(scanned.items).toEqual([typeBridge])
+  })
+
   it('倒排候选并入摘录，避免 posting 漏摘录导致假 no_match', async () => {
     const bookmark = createBookmarkMemoryItem({
       ownerId: 'o',
