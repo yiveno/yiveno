@@ -53,19 +53,6 @@ export type PostingMissClassRow = {
   sparseUrlDomainOnly: boolean
 }
 
-const CONTENT_FIELDS = new Set([
-  'title',
-  'pageTitle',
-  'note',
-  'keywords',
-  'tags',
-  'textExcerpt',
-  'summary',
-  'excerptContext',
-  'excerptTitle',
-  'sourceLabel'
-])
-
 function isCjkToken(token: string): boolean {
   return /[^\x00-\x7f]/.test(token)
 }
