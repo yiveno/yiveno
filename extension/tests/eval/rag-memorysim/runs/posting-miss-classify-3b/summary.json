@@ -1,0 +1,58 @@
+{
+  "counts": {
+    "cjk_split_mismatch": 0,
+    "in_field_not_indexed": 0,
+    "not_in_any_field": 52,
+    "query_token_discarded": 1,
+    "sparse_bookmark_url_domain_only": 0
+  },
+  "detailBreakdown": {
+    "not_in_any_field::no_content_term_substring_in_fields": 52,
+    "query_token_discarded::parse_or_lookup_dropped_surface_present_in_doc": 1
+  },
+  "kind": "ag-opt-03-batch-3b-posting-miss-classify",
+  "representatives": [
+    {
+      "count": 52,
+      "klass": "not_in_any_field",
+      "sampleFieldNames": ["domain", "keywords", "title", "url"],
+      "sampleHasCjk": false,
+      "sampleSparse": false,
+      "topDetail": "no_content_term_substring_in_fields"
+    },
+    {
+      "count": 0,
+      "klass": "in_field_not_indexed",
+      "sampleFieldNames": [],
+      "sampleHasCjk": null,
+      "sampleSparse": null,
+      "topDetail": null
+    },
+    {
+      "count": 1,
+      "klass": "query_token_discarded",
+      "sampleFieldNames": ["domain", "keywords", "title", "url"],
+      "sampleHasCjk": false,
+      "sampleSparse": false,
+      "topDetail": "parse_or_lookup_dropped_surface_present_in_doc"
+    },
+    {
+      "count": 0,
+      "klass": "cjk_split_mismatch",
+      "sampleFieldNames": [],
+      "sampleHasCjk": null,
+      "sampleSparse": null,
+      "topDetail": null
+    },
+    {
+      "count": 0,
+      "klass": "sparse_bookmark_url_domain_only",
+      "sampleFieldNames": [],
+      "sampleHasCjk": null,
+      "sampleSparse": null,
+      "topDetail": null
+    }
+  ],
+  "sumEquals76": false,
+  "total": 53
+}

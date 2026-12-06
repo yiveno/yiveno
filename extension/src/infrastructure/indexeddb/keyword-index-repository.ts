@@ -418,7 +418,18 @@ export class KeywordIndexRepository {
     clue: string,
     ownerId?: string
   ): Promise<{ ids: string[]; rebuilt: boolean } | null> {
-    const tokens = pickPostingLookupTokens(clue)
+    return this.lookupCandidateIdsByTokens(pickPostingLookupTokens(clue), ownerId)
+  }
+
+  /**
+   * 按已拆好的 posting tokens 查候选（OR 并集 + 稀有度截断）。
+   * Batch 3B：调用方用 `pickPostingLookupTokensFromParsed` 分别分词再并集，
+   * 避免 content+类型词面拼成一句后丢 hyphen 折词。
+   */
+  async lookupCandidateIdsByTokens(
+    tokens: readonly string[],
+    ownerId?: string
+  ): Promise<{ ids: string[]; rebuilt: boolean } | null> {
     if (tokens.length === 0) {
       return null
     }

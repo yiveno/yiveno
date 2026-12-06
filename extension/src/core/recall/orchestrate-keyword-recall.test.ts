@@ -4,11 +4,17 @@ import {
   RECALL_ORCHESTRATION_OBJECT_TYPE_BOOST,
   applyParsedClueScoreBoosts,
   buildFilterClueFromParsed,
+  buildPostingLookupClueFromParsed,
+  pickPostingLookupTokensFromParsed,
   injectTopic,
   memoryItemInTimeRange,
   memoryItemMatchesObjectType,
   recallByKeywordWithParsedClue
 } from '@/core/recall/orchestrate-keyword-recall'
+import {
+  extractDocumentIndexTokens,
+  pickPostingLookupTokens
+} from '@/core/recall/extract-document-index-tokens'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import { recallByKeyword } from '@/core/recall/build-recall-result'
@@ -21,10 +27,12 @@ const OWNER = '11111111-1111-4111-8111-111111111111'
 const PROFILE = '22222222-2222-4222-8222-222222222222'
 const NOW_MS = Date.parse('2026-07-28T12:00:00.000Z')
 
-describe('buildFilterClueFromParsed', () => {
-  it('优先用 contentTerms', () => {
+describe('buildFilterClueFromParsed / buildPostingLookupClueFromParsed', () => {
+  it('优先用 contentTerms（精排不含类型词面）', () => {
     const parsed = parseRecallClue('yesterday saved a poem about Li Bai', { nowMs: NOW_MS })
+    expect(parsed.objectTypes).toEqual(expect.arrayContaining(['poem']))
     expect(buildFilterClueFromParsed(parsed)).toBe('li bai')
+    expect(buildPostingLookupClueFromParsed(parsed)).toBe('li bai poem')
   })
 
   it('无 contentTerms 时回退到对象类型词面（canonical English）', () => {
@@ -33,11 +41,85 @@ describe('buildFilterClueFromParsed', () => {
     })
     expect(parsed.contentTerms).toEqual([])
     expect(buildFilterClueFromParsed(parsed)).toBe('article')
+    expect(buildPostingLookupClueFromParsed(parsed)).toBe('article')
   })
 
   it('content terms pass through without topic alias expansion', () => {
     const parsed = parseRecallClue('wwii related video', { nowMs: NOW_MS })
+    expect(parsed.objectTypes).toEqual(['video'])
     expect(buildFilterClueFromParsed(parsed)).toBe('wwii')
+    expect(buildPostingLookupClueFromParsed(parsed)).toBe('wwii video')
+  })
+
+  /**
+   * Batch 3B：类型词被 parse 占槽后，posting 查表仍须能命中书签 URL/title 同形词面。
+   * 变体：video（domain/URL）/ page（title）— 同类机制，禁止单条特例。
+   * 精排 filterClue 不含类型词，避免泛类型词抬分导致排序回退。
+   */
+  it('posting 查表含类型词面，可命中 URL/title 同形词（video/page 变体）', () => {
+    const videoBm = createBookmarkMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      payload: {
+        title: 'Cooking tips channel',
+        url: 'https://video.example/watch/cooking-tips',
+        domain: 'video.example'
+      }
+    })
+    const pageBm = createBookmarkMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      payload: {
+        title: 'Pricing page draft',
+        url: 'https://docs.example.com/pricing',
+        domain: 'docs.example.com'
+      }
+    })
+    const videoParsed = parseRecallClue('the video about cooking tips', { nowMs: NOW_MS })
+    const pageParsed = parseRecallClue('the page about pricing draft', { nowMs: NOW_MS })
+    expect(videoParsed.objectTypes).toEqual(['video'])
+    expect(pageParsed.objectTypes).toEqual(['page'])
+
+    expect(buildFilterClueFromParsed(videoParsed)).toBe('cooking tips')
+    expect(buildFilterClueFromParsed(pageParsed)).toBe('pricing draft')
+    expect(pickPostingLookupTokensFromParsed(videoParsed)).toEqual(
+      expect.arrayContaining(['cooking', 'tips', 'video'])
+    )
+    expect(pickPostingLookupTokensFromParsed(pageParsed)).toEqual(
+      expect.arrayContaining(['pricing', 'draft', 'page'])
+    )
+
+    const videoDoc = new Set(extractDocumentIndexTokens(videoBm))
+    const pageDoc = new Set(extractDocumentIndexTokens(pageBm))
+    expect(pickPostingLookupTokensFromParsed(videoParsed).some(t => videoDoc.has(t))).toBe(true)
+    expect(pickPostingLookupTokensFromParsed(pageParsed).some(t => pageDoc.has(t))).toBe(true)
+
+    // 仅类型桥接：content 与文档无交，objectType 词面可交
+    const typeOnlyBridge = createBookmarkMemoryItem({
+      ownerId: OWNER,
+      sourceLocalProfileId: PROFILE,
+      payload: {
+        title: 'Weekly digest',
+        url: 'https://video.example/watch/abc',
+        domain: 'video.example'
+      }
+    })
+    const typeOnlyDoc = new Set(extractDocumentIndexTokens(typeOnlyBridge))
+    expect(
+      pickPostingLookupTokens(buildFilterClueFromParsed(videoParsed)).some(t => typeOnlyDoc.has(t))
+    ).toBe(false)
+    expect(pickPostingLookupTokensFromParsed(videoParsed).some(t => typeOnlyDoc.has(t))).toBe(true)
+
+    // 分词隔离：content「tidy-up」与类型词 page 分别分词，拼句不得吞掉 content 侧 token
+    const hyphenParsed = parseRecallClue('the page about tidy-up tips', { nowMs: NOW_MS })
+    expect(hyphenParsed.objectTypes).toEqual(['page'])
+    const contentOnly = pickPostingLookupTokens(buildFilterClueFromParsed(hyphenParsed))
+    const separate = pickPostingLookupTokensFromParsed(hyphenParsed)
+    expect(separate).toEqual(expect.arrayContaining(['page']))
+    // content 侧有的 token，分别并集后仍须保留（拼成一句可能改写 hyphen 折词）
+    for (const token of contentOnly) {
+      expect(separate).toContain(token)
+    }
   })
 })
 

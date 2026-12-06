@@ -17,12 +17,15 @@ import {
 } from '@/core/recall/content-term-corroboration'
 import {
   extractDocumentIndexTokens,
+  filterItemsByPostingLookupTokens,
   pickPostingLookupTokens
 } from '@/core/recall/extract-document-index-tokens'
 import { filterMemoryItemsByKeyword, scoreMemoryItem } from '@/core/recall/keyword-filter'
+import { KEYWORD_INDEX_CANDIDATE_ID_CAP } from '@/infrastructure/indexeddb/constants'
 import { RECALL_MIN_MATCH_SCORE } from '@/core/recall/keyword-filter-weights'
 import {
   buildFilterClueFromParsed,
+  pickPostingLookupTokensFromParsed,
   shouldRecallByConstraintNeighborhood
 } from '@/core/recall/orchestrate-keyword-recall'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
@@ -140,18 +143,26 @@ function listForKeywordRecallDiag(
       invertedBaseIds: new Set()
     }
   }
+  // Batch 3B：content posting 有命中才并入 objectType 扩池；否则 scan（防类型词单独锁倒排）
   const filterClue = buildFilterClueFromParsed(parsed) || rawClue
-  const keywordMatches = filterMemoryItemsByKeyword(alive, filterClue, { limit })
-  if (keywordMatches.length > 0) {
-    const base = keywordMatches.map(m => m.item)
+  const postingCap = Math.min(limit, KEYWORD_INDEX_CANDIDATE_ID_CAP)
+  const contentBase = filterItemsByPostingLookupTokens(
+    alive,
+    pickPostingLookupTokens(filterClue),
+    postingCap
+  )
+  if (contentBase.length > 0) {
+    const expanded = filterItemsByPostingLookupTokens(
+      alive,
+      pickPostingLookupTokensFromParsed(parsed),
+      postingCap
+    )
+    const base = expanded.length > 0 ? expanded : contentBase
     const items = mergeExcerptsAfterBase(base, alive, limit)
-    const probe = filterMemoryItemsByKeyword(items, filterClue, { limit: 1 })
-    if (probe.length > 0) {
-      return {
-        items,
-        source: 'inverted',
-        invertedBaseIds: new Set(base.map(i => i.id))
-      }
+    return {
+      items,
+      source: 'inverted',
+      invertedBaseIds: new Set(base.map(i => i.id))
     }
   }
   const items = mergeExcerptsAfterBase(alive, alive, RECALL_FALLBACK_SCAN_LIMIT)
@@ -162,12 +173,6 @@ function listForKeywordRecallDiag(
   }
 }
 
-function postingHitFor(gold: MemoryItem, filterClue: string): boolean {
-  const docTokens = new Set(extractDocumentIndexTokens(gold))
-  const lookup = pickPostingLookupTokens(filterClue)
-  return lookup.some(t => docTokens.has(t))
-}
-
 function diagnosePositive(input: {
   clue: FrozenClue
   gold: MemoryItem | null
@@ -176,6 +181,7 @@ function diagnosePositive(input: {
   const { clue, gold, corpus } = input
   const parsed = parseRecallClue(clue.clue, { nowMs: RAG_MS_NOW_MS })
   const filterClue = buildFilterClueFromParsed(parsed) || clue.clue
+  const postingTokens = pickPostingLookupTokensFromParsed(parsed)
   const listed = listForKeywordRecallDiag(corpus, clue.clue, parsed)
   const contentTerms = retrievalContentTerms(parsed)
 
@@ -200,9 +206,13 @@ function diagnosePositive(input: {
   }
 
   const goldType = gold.type === 'bookmark' || gold.type === 'text_excerpt' ? gold.type : 'unknown'
-  const postingHit = postingHitFor(gold, filterClue)
+  const postingHit = (() => {
+    const docTokens = new Set(extractDocumentIndexTokens(gold))
+    return postingTokens.some(t => docTokens.has(t))
+  })()
   const invertedPool = listed.source === 'inverted' ? listed.invertedBaseIds.has(gold.id) : null
   const mergedCandidate = listed.items.some(i => i.id === gold.id)
+  // 精排分仍按 content-only filterClue（与生产 orchestrate 一致）
   const scored = scoreMemoryItem(gold, filterClue, { nowMs: RAG_MS_NOW_MS })
   const keywordScore = scored.score
   const keywordScoreReach10 = keywordScore >= RECALL_MIN_MATCH_SCORE
@@ -212,12 +222,13 @@ function diagnosePositive(input: {
       contentTerms
     ).length > 0
 
-  // finalRank：在 merged 上按关键词分折叠序
+  // finalRank：在 merged 上按精排词面折叠序
   let finalRank: number | null = null
   if (mergedCandidate) {
     const ranked = filterMemoryItemsByKeyword(listed.items, filterClue, {
       limit: listed.items.length,
-      nowMs: RAG_MS_NOW_MS
+      nowMs: RAG_MS_NOW_MS,
+      minScore: 0
     })
     const idx = ranked.findIndex(m => m.item.id === gold.id)
     finalRank = idx >= 0 ? idx + 1 : null

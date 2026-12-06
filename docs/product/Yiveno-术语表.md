@@ -335,19 +335,21 @@ MemoryItem.clues.note      →  附注 · 存时写的私有提示
 
 ### 10.2 Filter / Embedding 实现标识符
 
-| 标识符                                         | 含义                                                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| `buildFilterClueFromParsed`                    | 从 `ParsedRecallClue` 拼 **Filter 检索词面**                                    |
-| `filterClue`                                   | 传入 `keyword-filter` / 倒排 lookup 的字符串                                    |
-| `buildClueEmbeddingText` / `clueEmbeddingText` | 拼 **embedding 请求**文本                                                       |
-| `collectFilterIndexFields`                     | 收集条目可索引字段（供 Filter / 倒排）                                          |
-| `clueSubmittedAt`                              | 遥测任务 t0 时间戳（`beginClue`）                                               |
-| `beginClue`                                    | Side Panel 提交 clue 时开启 TTE 任务                                            |
-| `recall-shell-empty-copy`                      | Recall 壳空态 / no_match 文案纯函数模块                                         |
-| `RecallShellVaultState`                        | Recall 壳侧金库空/就绪状态                                                      |
-| `shouldShowFirstSaveGuidance`                  | Side Panel 首存引导空态门禁（仅无可召库存：无书签且无摘录；与 GS 完成标记无关） |
-| `popup_clue_*` / `popup_*`（i18n）             | **遗留 i18n key 前缀**（语义为 clue / 空态）                                    |
-| `URLSearchParams` / `location.search`          | URL 查询参数（与 Recall clue 无关）                                             |
+| 标识符                                         | 含义                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `buildFilterClueFromParsed`                    | 从 `ParsedRecallClue` 拼 **精排 Filter 检索词面**（contentTerms；无内容时回退类型词面） |
+| `buildPostingLookupClueFromParsed`             | posting 查表调试字符串（content+类型词面拼接；查表请优先用下行）                        |
+| `pickPostingLookupTokensFromParsed`            | 倒排 posting tokens：content 与各 objectType canonical **分别**分词再并集（Batch 3B）   |
+| `filterClue`                                   | 传入 `keyword-filter` 精排的字符串；倒排 lookup 用 posting tokens（可更宽）             |
+| `buildClueEmbeddingText` / `clueEmbeddingText` | 拼 **embedding 请求**文本                                                               |
+| `collectFilterIndexFields`                     | 收集条目可索引字段（供 Filter / 倒排）                                                  |
+| `clueSubmittedAt`                              | 遥测任务 t0 时间戳（`beginClue`）                                                       |
+| `beginClue`                                    | Side Panel 提交 clue 时开启 TTE 任务                                                    |
+| `recall-shell-empty-copy`                      | Recall 壳空态 / no_match 文案纯函数模块                                                 |
+| `RecallShellVaultState`                        | Recall 壳侧金库空/就绪状态                                                              |
+| `shouldShowFirstSaveGuidance`                  | Side Panel 首存引导空态门禁（仅无可召库存：无书签且无摘录；与 GS 完成标记无关）         |
+| `popup_clue_*` / `popup_*`（i18n）             | **遗留 i18n key 前缀**（语义为 clue / 空态）                                            |
+| `URLSearchParams` / `location.search`          | URL 查询参数（与 Recall clue 无关）                                                     |
 
 ---
 

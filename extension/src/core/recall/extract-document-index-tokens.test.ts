@@ -6,6 +6,7 @@ import {
 } from '@/core/memory/create-memory-item'
 import {
   extractDocumentIndexTokens,
+  filterItemsByPostingLookup,
   pickPostingLookupTokens,
   sameTokenSet,
   unionPostingItemIds,
@@ -179,6 +180,30 @@ describe('extract-document-index-tokens', () => {
     expect(tokens.length).toBeLessThanOrEqual(400)
     expect(tokens).toContain('uniquetitlemarkerxyz')
     expect(tokens).toContain('uniquenotemarkerabc')
+  })
+
+  it('filterItemsByPostingLookup：类型桥接词可入池且不靠精排多词覆盖', () => {
+    const bridge = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId,
+      payload: {
+        title: 'Weekly digest',
+        url: 'https://video.example/watch/abc',
+        domain: 'video.example'
+      }
+    })
+    const unrelated = createBookmarkMemoryItem({
+      ownerId,
+      sourceLocalProfileId,
+      payload: {
+        title: 'Unrelated note',
+        url: 'https://example.com/other',
+        domain: 'example.com'
+      }
+    })
+    const hit = filterItemsByPostingLookup([bridge, unrelated], 'cooking tips video', 10)
+    expect(hit.map(item => item.id)).toContain(bridge.id)
+    expect(hit.map(item => item.id)).not.toContain(unrelated.id)
   })
 
   it('CJK 线索位于 compact 文本 120 字符之后时仍可召回', () => {

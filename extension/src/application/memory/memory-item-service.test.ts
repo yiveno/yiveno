@@ -22,7 +22,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
   keywordIndexRepository: {
-    lookupCandidateIds: vi.fn()
+    lookupCandidateIds: vi.fn(),
+    lookupCandidateIdsByTokens: vi.fn()
   }
 }))
 
@@ -120,12 +121,12 @@ describe('MemoryItemService listForKeywordRecall', () => {
     const service = new MemoryItemService(memoryItemRepository)
 
     for (const clue of ['just saved bookmark', 'just saved']) {
-      vi.mocked(keywordIndexRepository.lookupCandidateIds).mockClear()
+      vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockClear()
       const parsed = parseRecallClue(clue)
       const result = await service.listForKeywordRecall({ rawClue: clue, parsed })
       expect(result.source).toBe('scan')
       expect(result.items).toEqual([bookmark])
-      expect(keywordIndexRepository.lookupCandidateIds).not.toHaveBeenCalled()
+      expect(keywordIndexRepository.lookupCandidateIdsByTokens).not.toHaveBeenCalled()
     }
   })
 
@@ -135,7 +136,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       sourceLocalProfileId: 'p',
       payload: { title: 'The Million Pound Note', url: 'https://example.com/m' }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [],
       rebuilt: false
     })
@@ -159,7 +160,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       sourceLocalProfileId: 'p',
       payload: { title: 'Oppenheimer', url: 'https://example.com/o' }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: ['11111111-1111-4111-8111-111111111117'],
       rebuilt: false
     })
@@ -193,7 +194,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
         pageTitle: 'The Million Pound Note - Wikipedia'
       }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [bookmark.id],
       rebuilt: false
     })
@@ -240,7 +241,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       }
     })
     // 索引重建后 posting「js」含字面 js-cookie + 形态缩写自 JavaScript 标题的条目
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [jsCookie.id, javascriptTutorial.id, mdn.id],
       rebuilt: false
     })
@@ -261,7 +262,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
     const result = await service.listForKeywordRecall({ rawClue: 'js', parsed })
 
     expect(result.source).toBe('inverted')
-    expect(keywordIndexRepository.lookupCandidateIds).toHaveBeenCalledWith('js')
+    expect(keywordIndexRepository.lookupCandidateIdsByTokens).toHaveBeenCalledWith(
+      expect.arrayContaining(['js'])
+    )
     const ids = result.items.map(item => item.id)
     expect(ids).toEqual(expect.arrayContaining([jsCookie.id, javascriptTutorial.id, mdn.id]))
   })
@@ -275,7 +278,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
         url: 'https://developer.mozilla.org/en-US/docs/Web/CSS'
       }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [cssBookmark.id],
       rebuilt: false
     })
@@ -293,7 +296,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
       parsed: parseRecallClue('css')
     })
     expect(result.source).toBe('inverted')
-    expect(keywordIndexRepository.lookupCandidateIds).toHaveBeenCalledWith('css')
+    expect(keywordIndexRepository.lookupCandidateIdsByTokens).toHaveBeenCalledWith(
+      expect.arrayContaining(['css'])
+    )
   })
 
   it('长词 javascript：仍可走倒排预过滤', async () => {
@@ -305,7 +310,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
         url: 'https://zh.javascript.info/'
       }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [javascriptTutorial.id],
       rebuilt: false
     })
@@ -323,7 +328,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     expect(result.source).toBe('inverted')
-    expect(keywordIndexRepository.lookupCandidateIds).toHaveBeenCalled()
+    expect(keywordIndexRepository.lookupCandidateIdsByTokens).toHaveBeenCalled()
     expect(result.items.map(item => item.id)).toEqual([javascriptTutorial.id])
   })
 
@@ -343,7 +348,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
         pageTitle: 'The Million Pound Note - Wikipedia'
       }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [wrongBookmark.id],
       rebuilt: false
     })
@@ -385,7 +390,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
         pageTitle: 'The Million Pound Note - Wikipedia'
       }
     })
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [],
       rebuilt: false
     })
@@ -443,7 +448,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     // 把老条目放在排序末尾（updatedAt 最早）
     bigVault.push(oldBookmark)
 
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [],
       rebuilt: false
     })
@@ -477,7 +482,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       id: `filler-${i}`
     }))
 
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [],
       rebuilt: false
     })
@@ -534,7 +539,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       }
     })
 
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [unrelatedBookmark.id],
       rebuilt: false
     })
@@ -586,7 +591,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       }
     })
 
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [noiseBookmark.id],
       rebuilt: false
     })
@@ -634,7 +639,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
         }
       })
     )
-    vi.mocked(keywordIndexRepository.lookupCandidateIds).mockResolvedValue({
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [bookmark.id],
       rebuilt: false
     })

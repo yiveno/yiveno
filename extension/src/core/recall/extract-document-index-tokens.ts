@@ -200,6 +200,56 @@ function pushUnspacedLookupBigrams(segment: string, push: (token: string) => voi
   }
 }
 
+/**
+ * 内存近似倒排：按已拆好的 posting tokens 并集 + 稀有度截断（对齐 IDB `lookupCandidateIds`）。
+ * 不走 keyword 精排打分。
+ */
+export function filterItemsByPostingLookupTokens(
+  items: readonly MemoryItem[],
+  tokens: readonly string[],
+  cap: number
+): MemoryItem[] {
+  if (cap <= 0 || items.length === 0 || tokens.length === 0) {
+    return []
+  }
+
+  const idToItem = new Map(items.map(item => [item.id, item]))
+  const docById = new Map<string, Set<string>>()
+  for (const item of items) {
+    docById.set(item.id, new Set(extractDocumentIndexTokens(item)))
+  }
+
+  const lists: string[][] = []
+  for (const token of tokens) {
+    const ids: string[] = []
+    for (const [id, doc] of docById) {
+      if (doc.has(token)) {
+        ids.push(id)
+      }
+    }
+    if (ids.length > 0) {
+      lists.push(ids)
+    }
+  }
+
+  return selectPostingCandidateIds(lists, cap)
+    .map(id => idToItem.get(id))
+    .filter((item): item is MemoryItem => item != null)
+}
+
+/**
+ * 内存近似倒排：对 clue 字符串分词后再选候选。
+ * 若已有 ParsedRecallClue，优先用 `pickPostingLookupTokensFromParsed` +
+ * {@link filterItemsByPostingLookupTokens}，避免类型词面拼进同一句改变分词。
+ */
+export function filterItemsByPostingLookup(
+  items: readonly MemoryItem[],
+  clue: string,
+  cap: number
+): MemoryItem[] {
+  return filterItemsByPostingLookupTokens(items, pickPostingLookupTokens(clue), cap)
+}
+
 /** 查询侧：用于查 posting 的 token（与精排同一分词入口；形态缩写已在建索引时写入）。 */
 export function pickPostingLookupTokens(clue: string): string[] {
   const seen = new Set<string>()

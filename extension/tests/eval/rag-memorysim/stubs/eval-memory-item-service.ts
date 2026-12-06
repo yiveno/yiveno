@@ -12,10 +12,15 @@ import {
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   buildFilterClueFromParsed,
+  pickPostingLookupTokensFromParsed,
   shouldRecallByConstraintNeighborhood
 } from '@/core/recall/orchestrate-keyword-recall'
-import { filterMemoryItemsByKeyword } from '@/core/recall/keyword-filter'
+import {
+  filterItemsByPostingLookupTokens,
+  pickPostingLookupTokens
+} from '@/core/recall/extract-document-index-tokens'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import { KEYWORD_INDEX_CANDIDATE_ID_CAP } from '@/infrastructure/indexeddb/constants'
 import { getEvalCorpus } from './eval-corpus-store'
 
 /** 基项全保留，再补摘录至 limit（不挤掉倒排书签）。 */
@@ -68,18 +73,22 @@ class EvalMemoryItemService {
       return { items: listConstraintNeighborhood(limit), source: 'scan' }
     }
 
+    // Batch 3B：content posting 有命中才并入 objectType；否则 scan
     const filterClue = buildFilterClueFromParsed(input.parsed) || input.rawClue
-    // 内存倒排近似：关键词过滤非空 → inverted；否则 scan fallback
-    const keywordMatches = filterMemoryItemsByKeyword(corpus, filterClue, { limit })
-    if (keywordMatches.length > 0) {
-      const items = mergeExcerptsAfterBase(
-        keywordMatches.map(m => m.item),
-        limit
+    const cap = Math.min(limit, KEYWORD_INDEX_CANDIDATE_ID_CAP)
+    const contentBase = filterItemsByPostingLookupTokens(
+      corpus,
+      pickPostingLookupTokens(filterClue),
+      cap
+    )
+    if (contentBase.length > 0) {
+      const expanded = filterItemsByPostingLookupTokens(
+        corpus,
+        pickPostingLookupTokensFromParsed(input.parsed),
+        cap
       )
-      const probe = filterMemoryItemsByKeyword(items, filterClue, { limit: 1 })
-      if (probe.length > 0) {
-        return { items, source: 'inverted' }
-      }
+      const base = expanded.length > 0 ? expanded : contentBase
+      return { items: mergeExcerptsAfterBase(base, limit), source: 'inverted' }
     }
 
     const items = mergeExcerptsAfterBase(corpus, RECALL_FALLBACK_SCAN_LIMIT)

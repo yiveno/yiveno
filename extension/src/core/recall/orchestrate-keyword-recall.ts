@@ -12,6 +12,7 @@ import {
   filterKeywordMatchesBeforeCollapse
 } from '@/core/recall/build-recall-result'
 import { collapseRecallMatches } from '@/core/recall/collapse-recall-duplicates'
+import { pickPostingLookupTokens } from '@/core/recall/extract-document-index-tokens'
 import {
   applyStalePenaltiesToMatches,
   computeBehaviorBoost,
@@ -165,12 +166,32 @@ export function shouldSkipRecallAsZeroAnchor(clue: string, parsed: ParsedRecallC
 }
 
 /**
+ * 闭集 objectType → canonical 英文词面（保序去重）。
+ */
+function objectTypeCanonicalSurfaces(parsed: ParsedRecallClue): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const type of parsed.objectTypes ?? []) {
+    const surface = RECALL_OBJECT_TYPE_CANONICAL_SURFACES[type]
+    if (!surface) continue
+    const key = surface.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(surface)
+  }
+  return out
+}
+
+/**
  * 由解析结果拼 Filter 检索词面（`filterClue`）。不做内容别名扩词。
  *
- * Gap 4（D3-C）变更：filterClue 仅含 contentTerms，不含 Topic terms。
+ * Gap 4（D3-C）：filterClue 仅含 contentTerms，不含 Topic terms。
  * - topicLookup 并集仅发生在约束邻域分支
  * - 主关键词 / Hybrid 路径不调用 topicLookup；topic 词面覆盖来自派生 topic.terms 为 contentTerms 子集
  * - contentTerms 走关键词检索（本函数）
+ *
+ * 精排 / 佐证用本函数；倒排 posting 查表用 {@link buildPostingLookupClueFromParsed}
+ *（可额外带 objectType 词面，避免类型槽位抠词后候选进不了池）。
  */
 export function buildFilterClueFromParsed(parsed: ParsedRecallClue): string {
   const contentTerms = retrievalContentTerms(parsed)
@@ -178,16 +199,61 @@ export function buildFilterClueFromParsed(parsed: ParsedRecallClue): string {
     return contentTerms.join(' ')
   }
 
-  if (parsed.objectTypes && parsed.objectTypes.length > 0) {
-    const preferred = parsed.objectTypes
-      .map(type => RECALL_OBJECT_TYPE_CANONICAL_SURFACES[type])
-      .filter((value): value is string => Boolean(value))
-    if (preferred.length > 0) {
-      return preferred.join(' ')
-    }
+  const objectSurfaces = objectTypeCanonicalSurfaces(parsed)
+  if (objectSurfaces.length > 0) {
+    return objectSurfaces.join(' ')
   }
 
   return parsed.raw
+}
+
+/**
+ * 倒排 posting 查表词面（调试/兼容字符串 API）：contentTerms + 类型词面空格拼接。
+ * **查 posting 请优先用 {@link pickPostingLookupTokensFromParsed}**：分别分词再并集，
+ * 避免「tidy-up」+「page」拼成一句后丢 hyphen 折出的 `up` 等 token。
+ */
+export function buildPostingLookupClueFromParsed(parsed: ParsedRecallClue): string {
+  const contentTerms = retrievalContentTerms(parsed)
+  const objectSurfaces = objectTypeCanonicalSurfaces(parsed)
+  if (contentTerms.length === 0 && objectSurfaces.length === 0) {
+    return parsed.raw
+  }
+  const seen = new Set<string>()
+  const parts: string[] = []
+  for (const part of [...contentTerms, ...objectSurfaces]) {
+    const key = part.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    parts.push(part)
+  }
+  return parts.join(' ')
+}
+
+/**
+ * 倒排 posting lookup tokens：对 content 词面与各 objectType canonical **分别**分词后并集。
+ * 解析占槽抠掉的 video/page/… 在此补回；不放宽精排/佐证。
+ */
+export function pickPostingLookupTokensFromParsed(parsed: ParsedRecallClue): string[] {
+  const contentTerms = retrievalContentTerms(parsed)
+  const objectSurfaces = objectTypeCanonicalSurfaces(parsed)
+  const seen = new Set<string>()
+  const out: string[] = []
+  const pushClue = (clue: string): void => {
+    for (const token of pickPostingLookupTokens(clue)) {
+      if (seen.has(token)) continue
+      seen.add(token)
+      out.push(token)
+    }
+  }
+  if (contentTerms.length > 0) {
+    pushClue(contentTerms.join(' '))
+  } else if (objectSurfaces.length === 0) {
+    pushClue(parsed.raw)
+  }
+  for (const surface of objectSurfaces) {
+    pushClue(surface)
+  }
+  return out
 }
 
 function parseIsoMs(value: string | undefined | null): number | null {

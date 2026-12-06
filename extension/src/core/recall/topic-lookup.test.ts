@@ -185,20 +185,15 @@ describe('buildFilterClueFromParsed：Topic terms 不在 filterClue（Gap 4 职�
   it('filterClue = contentTerms.join(" ")（与 Gap 4 前行为一致）', () => {
     const parsed = parseRecallClue('model 3 about tesla', { nowMs: NOW_MS })
     const filterClue = buildFilterClueFromParsed(parsed)
-    // filterClue 由 effectiveContentTermsForRecall 构造（contentTerms = topic.contentTerms）
-    // Gap 4 后：filterClue 仍由 effectiveContentTermsForRecall 构造（不变），
-    //           Topic 走 topicLookup 独立路径（不并入 filterClue）
-    // 本测试验证 filterClue = contentTerms.join(' ')
+    // Topic 走 topicLookup 独立路径，不并入 filterClue
     expect(filterClue).toBe('model 3 tesla')
   })
 
-  it('泛词被 effectiveContentTermsForRecall 过滤，filterClue 不含泛词', () => {
+  it('精排 filterClue 不含类型词面；Topic 仍分轨（Gap 4）', () => {
     const parsed = parseRecallClue('wwii historical video', { nowMs: NOW_MS })
-    // historical 被 effectiveContentTermsForRecall 过滤
     const filterClue = buildFilterClueFromParsed(parsed)
-    // Gap 4 后：filterClue = contentTerms.join(' ') = 'wwii historical'
-    // Topic 走 topicLookup（tokens = ['wwii']）
     expect(filterClue).toBe('wwii historical')
+    expect(parsed.objectTypes).toEqual(['video'])
   })
 })
 

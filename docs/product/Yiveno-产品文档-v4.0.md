@@ -784,7 +784,8 @@ NA 分立：`a while ago` / `some time ago` → 数周；`a while back` → `few
        例外：纯 URL 等可走规则（省配额）
        条件二次 LLM：仅 ADR-010 门禁触发（host 归一 / gist 重抽 / Zod 重试）；**非默认**
   → 无 completer：规则 parseRecallClue（mode=lexical 降级垫片；§0.1.4）
-  → buildFilterClueFromParsed → keyword Filter；**timeConfidence=high 则硬过滤；low 则软排不硬空**；类型等可软排
+  → 倒排 posting：`buildPostingLookupClueFromParsed`（contentTerms ∪ 闭集 objectType canonical）→ 候选入池
+  → 精排：`buildFilterClueFromParsed`（contentTerms；无内容时回退类型词面）→ keyword Filter；**timeConfidence=high 则硬过滤；low 则软排不硬空**；类型等可软排
   → Hybrid（有向量则 RRF）
 ```
 

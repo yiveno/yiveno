@@ -15,9 +15,13 @@ import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import {
   buildFilterClueFromParsed,
+  pickPostingLookupTokensFromParsed,
   shouldRecallByConstraintNeighborhood
 } from '@/core/recall/orchestrate-keyword-recall'
+// objectType surfaces 仅用于倒排探针（与 content filterClue 分开打分，避免拼句改分词）
+import { RECALL_OBJECT_TYPE_CANONICAL_SURFACES } from '@/core/recall/parse-recall-clue-lexicon'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import { pickPostingLookupTokens } from '@/core/recall/extract-document-index-tokens'
 import { filterMemoryItemsByKeyword } from '@/core/recall/keyword-filter'
 import { logger } from '@/infrastructure/logging/logger'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
@@ -197,10 +201,18 @@ export class MemoryItemService {
       return { items, source: 'scan' }
     }
 
+    // Batch 3B：先按精排词面查 posting；有命中才并入 objectType 词面扩池。
+    // content posting 全空时不单独用类型词面锁倒排（否则 page 等常见类型会挤掉 scan 回退）。
     const filterClue = buildFilterClueFromParsed(input.parsed) || input.rawClue
+    const contentTokens = pickPostingLookupTokens(filterClue)
+    const postingTokens = pickPostingLookupTokensFromParsed(input.parsed)
 
     try {
-      const lookup = await keywordIndexRepository.lookupCandidateIds(filterClue)
+      const contentLookup = await keywordIndexRepository.lookupCandidateIdsByTokens(contentTokens)
+      const lookup =
+        contentLookup != null && contentLookup.ids.length > 0
+          ? await keywordIndexRepository.lookupCandidateIdsByTokens(postingTokens)
+          : contentLookup
       // 空 id 不能当「库内无命中」：登录 remap 后 posting 可能与 Memory 不一致，
       // 否则整库仍在 IndexedDB 却每条线索都 no_match。
       if (lookup != null && lookup.ids.length > 0) {
@@ -208,8 +220,17 @@ export class MemoryItemService {
         if (items.length > 0) {
           // 先裁到最终候选再探针：探针失败才降级全表扫（避免对未裁大切片误判）
           const merged = await this.mergeExcerptsIntoCandidates(items, limit)
+          // 探针：精排词面命中，或闭集类型词面单独命中（Batch 3B 类型桥接；禁止拼进同一句）
           const keywordProbe = filterMemoryItemsByKeyword(merged, filterClue, { limit: 1 })
-          if (keywordProbe.length === 0) {
+          const typeBridgeProbe =
+            keywordProbe.length === 0 &&
+            (input.parsed.objectTypes ?? []).some(type => {
+              const surface = RECALL_OBJECT_TYPE_CANONICAL_SURFACES[type]
+              return Boolean(
+                surface && filterMemoryItemsByKeyword(merged, surface, { limit: 1 }).length > 0
+              )
+            })
+          if (keywordProbe.length === 0 && !typeBridgeProbe) {
             logger.info('Memory', 'Recall 候选：倒排预过滤无关键词命中，降级全表扫', {
               invertedCount: items.length,
               mergedCount: merged.length,
@@ -219,7 +240,8 @@ export class MemoryItemService {
             logger.info('Memory', 'Recall 候选：倒排预过滤', {
               candidateCount: merged.length,
               invertedCount: items.length,
-              rebuilt: lookup.rebuilt
+              rebuilt: lookup.rebuilt,
+              typeBridgeProbe
             })
             return { items: merged, source: 'inverted' }
           }
