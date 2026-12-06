@@ -65,12 +65,20 @@ const repoRoot = resolve(extensionRoot, '..')
 
 type Phase = 'freeze' | 'embed-smoke' | 'embed-cache' | 'derive' | 'run-dev' | 'all' | 'handcheck'
 
+/** E2.1-3 / E3：臂间缓存隔离策略。 */
+type ArmIsolationMode = 'process' | 'clear-cache'
+
 function parseArgs(argv: string[]): {
   phase: Phase
   persona?: string
   limit?: number
   resume?: string
   arms?: RagMsArmId[]
+  repairEvalFailures?: boolean
+  repairPersonaIds?: string[]
+  forceDerive?: boolean
+  armIsolation?: ArmIsolationMode
+  deriveTransport?: 'hosted' | 'deepseek_direct'
 } {
   const args = argv.slice(2)
   let phase: Phase = 'all'
@@ -78,6 +86,11 @@ function parseArgs(argv: string[]): {
   let limit: number | undefined
   let resume: string | undefined
   let arms: RagMsArmId[] | undefined
+  let repairEvalFailures = false
+  let repairPersonaIds: string[] | undefined
+  let forceDerive = false
+  let armIsolation: ArmIsolationMode | undefined
+  let deriveTransport: 'hosted' | 'deepseek_direct' | undefined
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i]!
     if (a === '--phase') phase = args[++i] as Phase
@@ -90,6 +103,28 @@ function parseArgs(argv: string[]): {
     else if (a.startsWith('--resume=')) resume = a.slice('--resume='.length)
     else if (a === '--arms') arms = parseArms(args[++i]!)
     else if (a.startsWith('--arms=')) arms = parseArms(a.slice('--arms='.length))
+    else if (a === '--repair-eval-failures') repairEvalFailures = true
+    else if (a === '--repair-personas') {
+      repairPersonaIds = (args[++i] ?? '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+    } else if (a.startsWith('--repair-personas=')) {
+      repairPersonaIds = a
+        .slice('--repair-personas='.length)
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+    } else if (a === '--force-derive') forceDerive = true
+    else if (a === '--arm-isolation') {
+      armIsolation = parseArmIsolation(args[++i]!)
+    } else if (a.startsWith('--arm-isolation=')) {
+      armIsolation = parseArmIsolation(a.slice('--arm-isolation='.length))
+    } else if (a === '--derive-transport') {
+      deriveTransport = parseDeriveTransport(args[++i]!)
+    } else if (a.startsWith('--derive-transport=')) {
+      deriveTransport = parseDeriveTransport(a.slice('--derive-transport='.length))
+    }
   }
   const out: {
     phase: Phase
@@ -97,12 +132,32 @@ function parseArgs(argv: string[]): {
     limit?: number
     resume?: string
     arms?: RagMsArmId[]
+    repairEvalFailures?: boolean
+    repairPersonaIds?: string[]
+    forceDerive?: boolean
+    armIsolation?: ArmIsolationMode
+    deriveTransport?: 'hosted' | 'deepseek_direct'
   } = { phase }
   if (persona !== undefined) out.persona = persona
   if (limit !== undefined) out.limit = limit
   if (resume !== undefined) out.resume = resume
   if (arms !== undefined) out.arms = arms
+  if (repairEvalFailures) out.repairEvalFailures = true
+  if (repairPersonaIds !== undefined) out.repairPersonaIds = repairPersonaIds
+  if (forceDerive) out.forceDerive = true
+  if (armIsolation !== undefined) out.armIsolation = armIsolation
+  if (deriveTransport !== undefined) out.deriveTransport = deriveTransport
   return out
+}
+
+function parseDeriveTransport(raw: string): 'hosted' | 'deepseek_direct' {
+  if (raw === 'hosted' || raw === 'deepseek_direct') return raw
+  throw new Error(`unknown_derive_transport:${raw}`)
+}
+
+function parseArmIsolation(raw: string): ArmIsolationMode {
+  if (raw === 'process' || raw === 'clear-cache') return raw
+  throw new Error(`unknown_arm_isolation:${raw} (expected process|clear-cache)`)
 }
 
 function parseArms(raw: string): RagMsArmId[] {
@@ -216,11 +271,31 @@ function isReusableArmRow(row: ArmClueOutput | undefined, arm: RagMsArmId): row 
   return true
 }
 
-function latencyValidityForArm(rows: readonly ArmClueOutput[]): string {
+function latencyValidityForArm(arm: RagMsArmId, rows: readonly ArmClueOutput[]): string {
   if (rows.length === 0) return 'empty'
   const invalid = rows.filter(r => !(typeof r.latencyMs === 'number' && r.latencyMs > 0)).length
-  if (invalid === 0) return 'valid_wall_clock_hrtime'
-  return `invalid_zero_or_missing_latency_rows:${invalid}`
+  if (invalid > 0) return `invalid_zero_or_missing_latency_rows:${invalid}`
+  // E2.1-3：Yiveno hosted 理解层无法在 eval 侧核验 parse/hosted 复用 → 不得标 valid cold
+  if (arm === 'yiveno_current' || arm === 'yiveno_dreaming_sem' || arm === 'yiveno_memory_sim') {
+    const unverifiable = rows.filter(
+      r =>
+        r.cacheState?.parseHostedReuse === 'unverifiable' || r.cacheState?.parseHostedReuse == null
+    ).length
+    if (unverifiable > 0) return 'warm_or_mixed_cache'
+  }
+  if (arm === 'rag_base' || arm === 'yiveno_core') {
+    const coldOk = rows.every(
+      r => r.cacheHit !== true && r.cacheState?.queryEmbedCacheHit === false
+    )
+    if (coldOk) return 'valid_query_embed_cold_bypass'
+    const mixed = rows.filter(r => r.cacheHit === true).length
+    if (mixed > 0) return 'warm_or_mixed_cache'
+  }
+  if (arm === 'rag_strong') {
+    // Strong 依赖 llm-cache + embed；有可核查 cacheHit 字段即可，冷中位由非命中行决定
+    return 'valid_wall_clock_hrtime'
+  }
+  return 'valid_wall_clock_hrtime'
 }
 
 function summarizeStrongFailures(rows: readonly ArmClueOutput[]): {
@@ -374,7 +449,12 @@ async function phaseEmbedSmoke(): Promise<{ model: string; dim: number }> {
   return result
 }
 
-async function phaseDerive(): Promise<void> {
+async function phaseDerive(options?: {
+  repairEvalFailures?: boolean
+  repairPersonaIds?: string[]
+  forceDerive?: boolean
+  deriveTransport?: 'hosted' | 'deepseek_direct'
+}): Promise<void> {
   loadLocalEnvFiles(repoRoot, extensionRoot)
   const apiBase = resolveApiBase()
   const token = await resolveAccessToken(apiBase)
@@ -395,12 +475,18 @@ async function phaseDerive(): Promise<void> {
       corpusPath: resolve(RAG_MS_ROOT, f.file)
     }
   })
+  const transport = options?.deriveTransport ?? 'hosted'
   await ensureDerivedPropositions({
     apiBase,
     accessToken: token,
     corpusSha256,
     personas,
-    embedTexts: texts => embed.embedTexts(texts)
+    embedTexts: texts => embed.embedTexts(texts),
+    force: options?.forceDerive === true,
+    repairEvalFailures: options?.repairEvalFailures === true,
+    ...(options?.repairPersonaIds ? { repairPersonaIds: options.repairPersonaIds } : {}),
+    compileTransport: transport,
+    completeJson: (messages, taskKind) => llm.completeJson(messages, taskKind)
   })
   await ensureDerivedMemoryAnchors({
     corpusSha256,
@@ -418,13 +504,15 @@ async function phaseDerive(): Promise<void> {
       preferReadEnabledInEval: true,
       embedModel: '@cf/baai/bge-m3',
       propositionsPath: 'frozen/derived/propositions.json',
-      note: 'Current 全管线 + 真实命题向量语义复用；生产双开关保持 OFF'
+      propositionsSummaryPath: 'frozen/derived/propositions.summary.json',
+      note: 'Current 全管线 + 真实命题向量语义复用；生产双开关保持 OFF；大体积 embeddings 勿入库'
     },
     yiveno_memory_sim: {
       anchorsPath: 'frozen/derived/memory-anchors.json',
+      anchorsSummaryPath: 'frozen/derived/memory-anchors.summary.json',
       anchorsOnlyForRanking: true,
       generateConfigFrozen: true,
-      note: 'Current 全管线 + 可追溯记忆锚；锚不生成新事实进结果'
+      note: 'Current 全管线 + 可追溯记忆锚；锚不生成新事实进结果；大体积 embeddings 勿入库'
     }
   }
   saveManifest(manifest)
@@ -435,12 +523,26 @@ async function phaseRunDev(options: {
   limit?: number
   resume?: string
   arms?: RagMsArmId[]
+  armIsolation?: ArmIsolationMode
 }): Promise<void> {
   const wallStartedMs = Date.now()
   loadLocalEnvFiles(repoRoot, extensionRoot)
   const apiBase = resolveApiBase()
   let token = await resolveAccessToken(apiBase)
   const selectedArms = options.arms ?? [...RAG_MS_ARMS]
+  /**
+   * E2.1-3 / E3 臂隔离（二选一，默认 process 语义）：
+   * - process：本进程只跑 --arms 指定臂；E3 正式表须每臂独立进程（或分次 CLI）。
+   * - clear-cache：同进程多臂时，每臂开始前清空 embed+llm 磁盘缓存（仍不重 embed 全库——索引在臂循环外已建好；
+   *   仅清缓存会影响后续臂的 query/LLM 冷热；语料向量已在内存 DenseDoc / MemoryItem 中）。
+   */
+  const armIsolation: ArmIsolationMode = options.armIsolation ?? 'process'
+  if (armIsolation === 'process' && selectedArms.length > 1) {
+    console.log(
+      `[rag-memorysim] armIsolation=process 且同进程多臂=${selectedArms.join(',')}；` +
+        `E3 正式冷延迟请改用「每臂独立进程」或 --arm-isolation=clear-cache`
+    )
+  }
   const embedRef: { current: ReturnType<typeof createEmbedClient> | null } = {
     current: null
   }
@@ -461,6 +563,7 @@ async function phaseRunDev(options: {
   setEvalRuntime({
     accessToken: token,
     apiBase,
+    // 语料/索引路径默认走缓存；query 冷测量在臂内 bypass
     embedTexts: texts => embed.embedTexts(texts)
   })
   installYivenoCurrentCompleter()
@@ -605,6 +708,15 @@ async function phaseRunDev(options: {
     `[rag-memorysim] E2 strong config frozen id=${RAG_STRONG_CONFIG_ID} promptsSha=${strongFrozen.promptsSha256.slice(0, 12)}…`
   )
 
+  if (armIsolation === 'clear-cache') {
+    // 索引已在内存；清磁盘缓存使本臂 query/LLM 路径从冷开始（不重 embed 全库）
+    console.log(
+      '[rag-memorysim] armIsolation=clear-cache → clearing embed+llm disk cache before clues'
+    )
+    embed.clearCache()
+    llm.clearCache()
+  }
+
   let i = 0
   let reused = 0
   let reran = 0
@@ -638,8 +750,9 @@ async function phaseRunDev(options: {
         runRagBaseClue({
           clue,
           docs,
-          embedTexts: texts => embed.embedTexts(texts),
+          embedTexts: (texts, opts) => embed.embedTexts(texts, opts),
           getLastEmbedFullyCached: () => embed.state.lastCallFullyCached,
+          queryEmbedBypassCache: true,
           abstainThreshold: calibration.threshold
         })
       )
@@ -647,38 +760,65 @@ async function phaseRunDev(options: {
       await runIfNeeded('rag_strong', async () => {
         const hitsBefore = llm.state.cacheHits
         const missesBefore = llm.state.cacheMisses
+        const embedHitsBefore = embed.state.cacheHits
         const out = await runRagStrongClue({
           clue,
           index: strong,
-          embedTexts: texts => embed.embedTexts(texts),
+          embedTexts: (texts, opts) => embed.embedTexts(texts, opts),
           completeJson: (messages, taskKind) => llm.completeJson(messages, taskKind)
         })
         const llmCacheOnly =
           llm.state.cacheMisses === missesBefore && llm.state.cacheHits > hitsBefore
-        return { ...out, cacheHit: llmCacheOnly && embed.state.lastCallFullyCached }
+        const queryEmbedCacheHit =
+          embed.state.cacheHits > embedHitsBefore && embed.state.lastCallFullyCached
+        return {
+          ...out,
+          cacheHit: llmCacheOnly && embed.state.lastCallFullyCached,
+          cacheState: {
+            queryEmbedCacheHit,
+            parseHostedReuse: 'n/a',
+            llmCacheHit: llmCacheOnly
+          }
+        }
       })
 
       await runIfNeeded('yiveno_core', () =>
         runYivenoCoreClue({
           clue,
           corpus: yCorpus,
-          embedTexts: texts => embed.embedTexts(texts),
-          getLastEmbedFullyCached: () => embed.state.lastCallFullyCached
+          embedTexts: (texts, opts) => embed.embedTexts(texts, opts),
+          getLastEmbedFullyCached: () => embed.state.lastCallFullyCached,
+          queryEmbedBypassCache: true
         })
       )
 
-      await runIfNeeded('yiveno_current', () =>
-        runYivenoCurrentClue({
+      await runIfNeeded('yiveno_current', async () => {
+        const embedHitsBefore = embed.state.cacheHits
+        const out = await runYivenoCurrentClue({
           clue,
           corpus: yCorpus,
           cacheHit: false
         })
-      )
+        const queryEmbedCacheHit =
+          out.embedCalls > 0
+            ? embed.state.cacheHits > embedHitsBefore && embed.state.lastCallFullyCached
+            : null
+        return {
+          ...out,
+          cacheHit: false,
+          cacheState: {
+            queryEmbedCacheHit,
+            // hosted 理解复用无法在 eval 侧核验
+            parseHostedReuse: 'unverifiable'
+          }
+        }
+      })
 
       if (needDreaming) {
         const packed = dreamingNotesByPersona.get(clue.personaId)!
-        await runIfNeeded('yiveno_dreaming_sem', () =>
-          runYivenoDreamingSemClue({
+        await runIfNeeded('yiveno_dreaming_sem', async () => {
+          const embedHitsBefore = embed.state.cacheHits
+          const out = await runYivenoDreamingSemClue({
             clue,
             corpus: yCorpus,
             ownerId,
@@ -686,13 +826,26 @@ async function phaseRunDev(options: {
             embeddings: packed.embeddings,
             cacheHit: false
           })
-        )
+          const queryEmbedCacheHit =
+            out.embedCalls > 0
+              ? embed.state.cacheHits > embedHitsBefore && embed.state.lastCallFullyCached
+              : null
+          return {
+            ...out,
+            cacheHit: false,
+            cacheState: {
+              queryEmbedCacheHit,
+              parseHostedReuse: 'unverifiable'
+            }
+          }
+        })
       }
 
       if (needMemorySim) {
         const packed = memoryNotesByPersona.get(clue.personaId)!
-        await runIfNeeded('yiveno_memory_sim', () =>
-          runYivenoMemorySimClue({
+        await runIfNeeded('yiveno_memory_sim', async () => {
+          const embedHitsBefore = embed.state.cacheHits
+          const out = await runYivenoMemorySimClue({
             clue,
             corpus: yCorpus,
             ownerId,
@@ -700,7 +853,19 @@ async function phaseRunDev(options: {
             embeddings: packed.embeddings,
             cacheHit: false
           })
-        )
+          const queryEmbedCacheHit =
+            out.embedCalls > 0
+              ? embed.state.cacheHits > embedHitsBefore && embed.state.lastCallFullyCached
+              : null
+          return {
+            ...out,
+            cacheHit: false,
+            cacheState: {
+              queryEmbedCacheHit,
+              parseHostedReuse: 'unverifiable'
+            }
+          }
+        })
       }
 
       if (i % 25 === 0 || i === clues.length) {
@@ -752,7 +917,7 @@ async function phaseRunDev(options: {
 
   const latencyValidity: Partial<Record<RagMsArmId, string>> = {}
   for (const arm of selectedArms) {
-    latencyValidity[arm] = latencyValidityForArm(outputsByArm[arm])
+    latencyValidity[arm] = latencyValidityForArm(arm, outputsByArm[arm])
   }
 
   const report = {
@@ -763,6 +928,11 @@ async function phaseRunDev(options: {
     clueCount: clues.length,
     personas,
     selectedArms,
+    armIsolation,
+    e3LatencyRunMode:
+      armIsolation === 'process'
+        ? 'E3：每臂独立进程（推荐）`bun run rag-memorysim:run -- --phase run-dev --arms <arm> --arm-isolation=process`'
+        : 'E3：同进程臂间清缓存 `--arm-isolation=clear-cache`（索引内存复用；清 embed/llm 磁盘缓存）',
     abstainThreshold: calibration.threshold,
     strongConfigId: RAG_STRONG_CONFIG_ID,
     strongFailureSurface: strongFailure,
@@ -875,11 +1045,20 @@ export async function runRagMemorysimCli(): Promise<void> {
     limit?: number
     resume?: string
     arms?: RagMsArmId[]
+    armIsolation?: ArmIsolationMode
   } = {}
   if (parsed.persona !== undefined) runOpts.persona = parsed.persona
   if (parsed.limit !== undefined) runOpts.limit = parsed.limit
   if (parsed.resume !== undefined) runOpts.resume = parsed.resume
   if (parsed.arms !== undefined) runOpts.arms = parsed.arms
+  if (parsed.armIsolation !== undefined) runOpts.armIsolation = parsed.armIsolation
+
+  const deriveOpts = {
+    ...(parsed.repairEvalFailures ? { repairEvalFailures: true } : {}),
+    ...(parsed.repairPersonaIds ? { repairPersonaIds: parsed.repairPersonaIds } : {}),
+    ...(parsed.forceDerive ? { forceDerive: true } : {}),
+    ...(parsed.deriveTransport ? { deriveTransport: parsed.deriveTransport } : {})
+  }
 
   if (phase === 'freeze') {
     await phaseFreeze()
@@ -910,7 +1089,7 @@ export async function runRagMemorysimCli(): Promise<void> {
     return
   }
   if (phase === 'derive') {
-    await phaseDerive()
+    await phaseDerive(deriveOpts)
     return
   }
   if (phase === 'handcheck') {
@@ -918,12 +1097,21 @@ export async function runRagMemorysimCli(): Promise<void> {
     return
   }
   if (phase === 'run-dev') {
+    // clear-cache：多臂时按臂串行并在臂前清缓存（索引已在内存）
+    if (runOpts.armIsolation === 'clear-cache' && (runOpts.arms?.length ?? 6) > 1) {
+      const arms = runOpts.arms ?? [...RAG_MS_ARMS]
+      for (const arm of arms) {
+        console.log(`[rag-memorysim] clear-cache isolation: arm=${arm}`)
+        await phaseRunDev({ ...runOpts, arms: [arm], armIsolation: 'clear-cache' })
+      }
+      return
+    }
     await phaseRunDev(runOpts)
     return
   }
   await phaseFreeze()
   await phaseEmbedSmoke()
-  await phaseDerive()
+  await phaseDerive(deriveOpts)
   await phaseRunDev(runOpts)
   await phaseHandcheck()
 }

@@ -86,20 +86,30 @@ export async function runRagBaseClue(input: {
   docs: readonly DenseDoc[]
   /** 预计算向量（校准阶段）；正式跑时优先用 embedTexts 计入延迟。 */
   queryEmbedding?: number[]
-  embedTexts?: (texts: readonly string[]) => Promise<number[][]>
+  embedTexts?: (texts: readonly string[], opts?: { bypassCache?: boolean }) => Promise<number[][]>
   /** 查询 embed 后是否全缓存命中（runner 读 embed.state）。 */
   getLastEmbedFullyCached?: () => boolean
+  /**
+   * E2.1-3：query-only 冷测量——绕过磁盘缓存读路径计时（语料索引仍可暖）。
+   * 默认 true。
+   */
+  queryEmbedBypassCache?: boolean
   abstainThreshold: number
 }): Promise<ArmClueOutput> {
   const started = wallClockMs()
   let queryEmbedding = input.queryEmbedding
   let embedCalls = 0
   let cacheHit = false
+  const bypass = input.queryEmbedBypassCache !== false
   if (!queryEmbedding) {
     if (!input.embedTexts) throw new Error('rag_base_missing_embed')
     embedCalls = 1
-    ;[queryEmbedding] = await input.embedTexts([input.clue.clue])
-    cacheHit = input.getLastEmbedFullyCached?.() === true
+    ;[queryEmbedding] = await input.embedTexts(
+      [input.clue.clue],
+      bypass ? { bypassCache: true } : undefined
+    )
+    // bypass 路径视为冷查询（即使写回缓存）
+    cacheHit = bypass ? false : input.getLastEmbedFullyCached?.() === true
   } else {
     embedCalls = 1
     cacheHit = input.getLastEmbedFullyCached?.() === true
@@ -118,6 +128,10 @@ export async function runRagBaseClue(input: {
     llmCalls: 0,
     embedCalls,
     error: null,
-    cacheHit
+    cacheHit,
+    cacheState: {
+      queryEmbedCacheHit: cacheHit,
+      parseHostedReuse: 'n/a'
+    }
   }
 }

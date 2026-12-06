@@ -150,7 +150,9 @@
       "embedModel": "@cf/baai/bge-m3",
       "preferReadEnabledInEval": true,
       "propositionsPath": "frozen/derived/propositions.json",
-      "semanticReuseEnabledInEval": true
+      "semanticReuseEnabledInEval": true,
+      "propositionsSummaryPath": "frozen/derived/propositions.summary.json",
+      "note": "Current 全管线 + 真实命题向量语义复用；生产双开关保持 OFF；大体积 embeddings 勿入库（E2.1）"
     },
     "yiveno_memory_sim": {
       "anchorsOnlyForRanking": true,
@@ -159,7 +161,10 @@
         "model": "deepseek-flash",
         "prompt": "You generate traceable memory-simulation recall anchors for a personal saved-item store.\n\nGiven ONE saved item (title + body), return JSON:\n{\n  \"anchors\": [\n    { \"anchorText\": \"<short cue a person might remember>\", \"sourceQuote\": \"<verbatim substring from the body/title>\" }\n  ]\n}\n\nRules:\n- Produce 1 to 2 anchors.\n- Every sourceQuote MUST be copied verbatim from the provided title/body (substring).\n- anchorText may paraphrase lightly but must not invent facts absent from the item.\n- Prefer distinctive entities, titles, and concrete phrases.\n- Output JSON only.\n\nItem:\n<<<ITEM>>>\n",
         "temperature": 0
-      }
+      },
+      "anchorsSummaryPath": "frozen/derived/memory-anchors.summary.json",
+      "generateConfigFrozen": true,
+      "note": "Current 全管线 + 可追溯记忆锚；大体积 embeddings 勿入库（E2.1）"
     }
   },
   "embedCacheCommand": "cd extension && bun run rag-memorysim:run -- --phase embed-cache",
@@ -202,7 +207,8 @@
     "E2 Strong configId=e2-strong-v3；Stage0 审计修复（must_terms/池白名单/abstain 必填/冷查询口径/errorCount）",
     "E2 Stage0.5 harnessContentSha256=9402afd1dd33aef0… finalHead=02983fbd287a recallProdUnchanged=false",
     "E2-C4 harnessContentSha256=6beff17fff5caafc…（排除 scripts/）",
-    "E2 finalHead=02983fbd287a = 开跑前 HEAD（非提交后）；e2ClosureHead=02983fbd287a"
+    "E2 finalHead=02983fbd287a = 开跑前 HEAD（非提交后）；e2ClosureHead=02983fbd287a",
+    "E2.1：derived embeddings 仅本地；入库 propositions.summary.json / memory-anchors.summary.json；冷延迟 query-only bypass + arm-isolation"
   ],
   "prompts": {
     "ragStrongRerank": "You are a listwise reranker for personal saved items (title, body/excerpt, URL, saved-at only).\n\nGiven the user clue and a candidate list, return JSON:\n{\n  \"ranking\": [ { \"id\": \"<candidate id>\", \"score\": <0..1 relevance> }, ... ],\n  \"abstain\": <true|false>\n}\n\nInstructions:\n- Rank by how well the candidate matches the user's intended saved item.\n- Prefer exact entity/title/URL matches over vague topical overlap.\n- If NONE of the candidates are relevant to the clue, set \"abstain\": true and return an empty ranking.\n- If at least one candidate is clearly relevant, set \"abstain\": false and return the top candidates in best-first order (at most 5).\n- Scores must be calibrated: 0.9+ near-certain, 0.6-0.8 plausible, <0.4 weak.\n- Use only the provided fields (title, body, url, savedAt). Ignore any temptation to invent missing fields.\n- Output JSON only. No markdown fences.\n\nUser clue:\n<<<CLUE>>>\n\nCandidates:\n<<<CANDIDATES>>>\n",

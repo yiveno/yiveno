@@ -176,3 +176,9 @@ extension/tests/eval/rag-memorysim/runs/embed-cache.json
 extension/tests/eval/rag-memorysim/runs/llm-cache.json
 extension/tests/eval/rag-memorysim/runs/**/embed-cache.json
 extension/tests/eval/rag-memorysim/runs/**/llm-cache.json
+
+# rag-memorysim 大体积 derived embeddings（E2.1-4：勿再提交；只入库 *.summary.json）
+extension/tests/eval/rag-memorysim/frozen/derived/propositions.json
+extension/tests/eval/rag-memorysim/frozen/derived/memory-anchors.json
+extension/tests/eval/rag-memorysim/frozen/derived/**/*.embeddings.json
+extension/tests/eval/rag-memorysim/frozen/derived/**/*-embeddings.json

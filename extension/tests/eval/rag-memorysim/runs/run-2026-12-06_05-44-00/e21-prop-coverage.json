@@ -1,0 +1,605 @@
+{
+  "kind": "rag-memorysim-e21-proposition-coverage-diagnosis",
+  "baselineRunId": "run-2026-12-06_05-44-00",
+  "head": "429a9e2009c1841b28b007cd7e0752c4c243e51a",
+  "compileModel": "deepseek-flash",
+  "discardedUntraceable": 16,
+  "globalStatusCounts": {
+    "ok": 1316,
+    "empty": 233,
+    "omitted": 21,
+    "dropped": 1342
+  },
+  "droppedClassification": {
+    "eval_batch_error_rows": 1342,
+    "production_compile_dropped_rows": 0,
+    "note": "整批全 dropped → 归 eval_batch_error（offline-derive catch 吞错且未写 reason）；混批内 dropped → 生产编译真实 dropped。配额/限流/超时无法从无 reason 落盘直接证明，标为 eval_batch_error 待重试取证。"
+  },
+  "personasZeroCoverage": [
+    "casual-light-user",
+    "deep-researcher",
+    "misremembering-user",
+    "non-organizer",
+    "scene-memory-user",
+    "task-sprinter"
+  ],
+  "personasBelow08": [
+    {
+      "persona": "casual-light-user",
+      "coverage": 0
+    },
+    {
+      "persona": "deep-researcher",
+      "coverage": 0
+    },
+    {
+      "persona": "fragmented-browser",
+      "coverage": 0.4557522123893805
+    },
+    {
+      "persona": "knowledge-worker",
+      "coverage": 0.6572769953051644
+    },
+    {
+      "persona": "misremembering-user",
+      "coverage": 0
+    },
+    {
+      "persona": "non-organizer",
+      "coverage": 0
+    },
+    {
+      "persona": "product-manager",
+      "coverage": 0.748898678414097
+    },
+    {
+      "persona": "scene-memory-user",
+      "coverage": 0
+    },
+    {
+      "persona": "task-sprinter",
+      "coverage": 0
+    }
+  ],
+  "perPersona": {
+    "academic-researcher": {
+      "rows": 209,
+      "noteEmbeddings": 302,
+      "statusCounts": {
+        "ok": 176,
+        "empty": 28,
+        "omitted": 5,
+        "dropped": 0,
+        "other": 0
+      },
+      "coverage": 0.8373205741626795,
+      "sourcesWithProps": 175,
+      "typeCounts": {
+        "text_excerpt": 145,
+        "bookmark": 64
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 59,
+        "51-200": 7,
+        "201-1000": 143,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 5,
+        "production_compile_empty": 28,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 0,
+        "source_text_insufficient_likely": 26,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [],
+        "contiguousAllDroppedRuns": [],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "casual-light-user": {
+      "rows": 219,
+      "noteEmbeddings": 0,
+      "statusCounts": {
+        "ok": 0,
+        "empty": 0,
+        "omitted": 0,
+        "dropped": 219,
+        "other": 0
+      },
+      "coverage": 0,
+      "sourcesWithProps": 0,
+      "typeCounts": {
+        "bookmark": 160,
+        "text_excerpt": 59
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 159,
+        "51-200": 18,
+        "201-1000": 42,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 0,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 219,
+        "source_text_insufficient_likely": 0,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+          25, 26, 27
+        ],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 0,
+            "to": 27,
+            "rows": 219
+          }
+        ],
+        "entirePersonaEvalDropped": true
+      }
+    },
+    "creator": {
+      "rows": 293,
+      "noteEmbeddings": 400,
+      "statusCounts": {
+        "ok": 266,
+        "empty": 22,
+        "omitted": 5,
+        "dropped": 0,
+        "other": 0
+      },
+      "coverage": 0.9078498293515358,
+      "sourcesWithProps": 266,
+      "typeCounts": {
+        "bookmark": 212,
+        "text_excerpt": 81
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 208,
+        "51-200": 41,
+        "201-1000": 44,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 5,
+        "production_compile_empty": 22,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 0,
+        "source_text_insufficient_likely": 22,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [],
+        "contiguousAllDroppedRuns": [],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "deep-researcher": {
+      "rows": 222,
+      "noteEmbeddings": 0,
+      "statusCounts": {
+        "ok": 0,
+        "empty": 0,
+        "omitted": 0,
+        "dropped": 222,
+        "other": 0
+      },
+      "coverage": 0,
+      "sourcesWithProps": 0,
+      "typeCounts": {
+        "text_excerpt": 149,
+        "bookmark": 73
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 70,
+        "51-200": 7,
+        "201-1000": 145,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 0,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 222,
+        "source_text_insufficient_likely": 0,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+          25, 26, 27
+        ],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 0,
+            "to": 27,
+            "rows": 222
+          }
+        ],
+        "entirePersonaEvalDropped": true
+      }
+    },
+    "fragmented-browser": {
+      "rows": 226,
+      "noteEmbeddings": 142,
+      "statusCounts": {
+        "ok": 103,
+        "empty": 17,
+        "omitted": 0,
+        "dropped": 106,
+        "other": 0
+      },
+      "coverage": 0.4557522123893805,
+      "sourcesWithProps": 103,
+      "typeCounts": {
+        "text_excerpt": 48,
+        "bookmark": 178
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 177,
+        "51-200": 23,
+        "201-1000": 26,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 17,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 106,
+        "source_text_insufficient_likely": 17,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 15,
+            "to": 28,
+            "rows": 106
+          }
+        ],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "hoarder": {
+      "rows": 259,
+      "noteEmbeddings": 289,
+      "statusCounts": {
+        "ok": 248,
+        "empty": 11,
+        "omitted": 0,
+        "dropped": 0,
+        "other": 0
+      },
+      "coverage": 0.9575289575289575,
+      "sourcesWithProps": 248,
+      "typeCounts": {
+        "bookmark": 234,
+        "text_excerpt": 25
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 220,
+        "51-200": 20,
+        "201-1000": 19,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 11,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 0,
+        "source_text_insufficient_likely": 10,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [],
+        "contiguousAllDroppedRuns": [],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "indie-dev-researcher": {
+      "rows": 249,
+      "noteEmbeddings": 341,
+      "statusCounts": {
+        "ok": 213,
+        "empty": 36,
+        "omitted": 0,
+        "dropped": 0,
+        "other": 0
+      },
+      "coverage": 0.8554216867469879,
+      "sourcesWithProps": 213,
+      "typeCounts": {
+        "bookmark": 141,
+        "text_excerpt": 108
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 136,
+        "51-200": 26,
+        "201-1000": 87,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 36,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 0,
+        "source_text_insufficient_likely": 33,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [],
+        "contiguousAllDroppedRuns": [],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "knowledge-worker": {
+      "rows": 213,
+      "noteEmbeddings": 235,
+      "statusCounts": {
+        "ok": 140,
+        "empty": 69,
+        "omitted": 4,
+        "dropped": 0,
+        "other": 0
+      },
+      "coverage": 0.6572769953051644,
+      "sourcesWithProps": 140,
+      "typeCounts": {
+        "text_excerpt": 90,
+        "bookmark": 123
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 123,
+        "51-200": 41,
+        "201-1000": 49,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 4,
+        "production_compile_empty": 69,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 0,
+        "source_text_insufficient_likely": 69,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [],
+        "contiguousAllDroppedRuns": [],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "misremembering-user": {
+      "rows": 167,
+      "noteEmbeddings": 0,
+      "statusCounts": {
+        "ok": 0,
+        "empty": 0,
+        "omitted": 0,
+        "dropped": 167,
+        "other": 0
+      },
+      "coverage": 0,
+      "sourcesWithProps": 0,
+      "typeCounts": {
+        "text_excerpt": 66,
+        "bookmark": 101
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 92,
+        "51-200": 11,
+        "201-1000": 64,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 0,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 167,
+        "source_text_insufficient_likely": 0,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+        ],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 0,
+            "to": 20,
+            "rows": 167
+          }
+        ],
+        "entirePersonaEvalDropped": true
+      }
+    },
+    "non-organizer": {
+      "rows": 209,
+      "noteEmbeddings": 0,
+      "statusCounts": {
+        "ok": 0,
+        "empty": 0,
+        "omitted": 0,
+        "dropped": 209,
+        "other": 0
+      },
+      "coverage": 0,
+      "sourcesWithProps": 0,
+      "typeCounts": {
+        "bookmark": 202,
+        "text_excerpt": 7
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 189,
+        "51-200": 15,
+        "201-1000": 5,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 0,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 209,
+        "source_text_insufficient_likely": 0,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+          25, 26
+        ],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 0,
+            "to": 26,
+            "rows": 209
+          }
+        ],
+        "entirePersonaEvalDropped": true
+      }
+    },
+    "product-manager": {
+      "rows": 227,
+      "noteEmbeddings": 264,
+      "statusCounts": {
+        "ok": 170,
+        "empty": 50,
+        "omitted": 7,
+        "dropped": 0,
+        "other": 0
+      },
+      "coverage": 0.748898678414097,
+      "sourcesWithProps": 170,
+      "typeCounts": {
+        "bookmark": 151,
+        "text_excerpt": 76
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 151,
+        "51-200": 23,
+        "201-1000": 53,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 7,
+        "production_compile_empty": 50,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 0,
+        "source_text_insufficient_likely": 50,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [],
+        "contiguousAllDroppedRuns": [],
+        "entirePersonaEvalDropped": false
+      }
+    },
+    "scene-memory-user": {
+      "rows": 195,
+      "noteEmbeddings": 0,
+      "statusCounts": {
+        "ok": 0,
+        "empty": 0,
+        "omitted": 0,
+        "dropped": 195,
+        "other": 0
+      },
+      "coverage": 0,
+      "sourcesWithProps": 0,
+      "typeCounts": {
+        "text_excerpt": 66,
+        "bookmark": 129
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 122,
+        "51-200": 26,
+        "201-1000": 47,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 0,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 195,
+        "source_text_insufficient_likely": 0,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+        ],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 0,
+            "to": 24,
+            "rows": 195
+          }
+        ],
+        "entirePersonaEvalDropped": true
+      }
+    },
+    "task-sprinter": {
+      "rows": 224,
+      "noteEmbeddings": 0,
+      "statusCounts": {
+        "ok": 0,
+        "empty": 0,
+        "omitted": 0,
+        "dropped": 224,
+        "other": 0
+      },
+      "coverage": 0,
+      "sourcesWithProps": 0,
+      "typeCounts": {
+        "text_excerpt": 87,
+        "bookmark": 137
+      },
+      "textLenBuckets": {
+        "0": 0,
+        "1-50": 135,
+        "51-200": 32,
+        "201-1000": 57,
+        "1001+": 0
+      },
+      "dropClassCounts": {
+        "production_compile_omitted": 0,
+        "production_compile_empty": 0,
+        "production_compile_dropped": 0,
+        "eval_batch_error": 224,
+        "source_text_insufficient_likely": 0,
+        "other": 0
+      },
+      "droppedBatchPositions": {
+        "allDroppedBatchIndexes": [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+          25, 26, 27
+        ],
+        "contiguousAllDroppedRuns": [
+          {
+            "from": 0,
+            "to": 27,
+            "rows": 224
+          }
+        ],
+        "entirePersonaEvalDropped": true
+      }
+    }
+  }
+}

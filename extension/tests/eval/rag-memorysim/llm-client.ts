@@ -198,6 +198,7 @@ export function createLlmClient(input: {
   state: LlmClientState
   completeJson: (messages: ChatMessage[], taskKind: string) => Promise<unknown>
   completeText: (messages: ChatMessage[], taskKind: string) => Promise<string>
+  clearCache: () => void
   flushCache: () => void
 } {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim()
@@ -205,7 +206,7 @@ export function createLlmClient(input: {
     throw new Error('DEEPSEEK_API_KEY_missing: RAG-Strong 直连 DeepSeek 需要密钥')
   }
   const cachePath = input.cachePath ?? RAG_MS_LLM_CACHE_PATH
-  const cache = loadCache(cachePath)
+  let cache = loadCache(cachePath)
   const state: LlmClientState = {
     apiBase: resolveDeepSeekUrl(),
     model: RAG_MS_LLM_MODEL,
@@ -325,6 +326,14 @@ export function createLlmClient(input: {
     state,
     completeJson,
     completeText,
+    clearCache: () => {
+      cache = new Map()
+      mkdirSync(dirname(cachePath), { recursive: true })
+      writeFileSync(cachePath, '{}', 'utf8')
+      state.cacheHits = 0
+      state.cacheMisses = 0
+      state.lastCallCacheHit = false
+    },
     flushCache: () => saveCache(cachePath, cache)
   }
 }

@@ -58,25 +58,32 @@ try {
     for (const it of items) itemsById.set(it.id, it)
   }
 
-  // propositions
+  // propositions（含 per-persona；E2.1）
   let propRows = 0
   const statusCounts = {}
   let ok = 0
   let empty = 0
   let omitted = 0
   let dropped = 0
+  let evalBatchFailed = 0
   let sourcesWithProps = 0
   let sourceTotal = 0
   let propEmb = 0
   let propDim = null
-  for (const [, persona] of Object.entries(props.personas || {})) {
+  const perPersona = {}
+  for (const [pid, persona] of Object.entries(props.personas || {})) {
     const rows = persona.rows || []
     sourceTotal += rows.length
     propRows += rows.length
     let personaHasOk = 0
+    let personaWithProps = 0
+    const pStatus = {}
+    const pFail = {}
     for (const row of rows) {
       const st = row.status || 'unknown'
       statusCounts[st] = (statusCounts[st] || 0) + 1
+      pStatus[st] = (pStatus[st] || 0) + 1
+      if (row.failClass) pFail[row.failClass] = (pFail[row.failClass] || 0) + 1
       if (st === 'ok') {
         ok += 1
         const n = (row.propositions || row.notes || []).length
@@ -84,8 +91,18 @@ try {
       } else if (st === 'empty') empty += 1
       else if (st === 'omitted') omitted += 1
       else if (st === 'dropped') dropped += 1
+      else if (st === 'eval_batch_failed') evalBatchFailed += 1
+      if ((row.propositions || []).length > 0) personaWithProps += 1
     }
     sourcesWithProps += personaHasOk
+    perPersona[pid] = {
+      rows: rows.length,
+      statusCounts: pStatus,
+      failClassCounts: pFail,
+      sourcesWithProps: personaWithProps,
+      coverage: rows.length ? personaWithProps / rows.length : 0,
+      noteEmbeddings: (persona.noteEmbeddings || []).length
+    }
     for (const emb of persona.noteEmbeddings || []) {
       propEmb += 1
       if (propDim == null && Array.isArray(emb.embedding)) propDim = emb.embedding.length
@@ -167,6 +184,7 @@ try {
       empty,
       omitted,
       dropped,
+      evalBatchFailed,
       discardedUntraceable: props.discardedUntraceable ?? null,
       compileModel: props.compileModel ?? null,
       embedModel: props.embedModel ?? null,
@@ -176,7 +194,8 @@ try {
       compileTargetSources,
       sourceCoverage:
         compileTargetSources > 0 ? sourcesWithPropText / compileTargetSources : null,
-      sampleRowKeys: sampleKeys
+      sampleRowKeys: sampleKeys,
+      perPersona
     },
     memoryAnchors: {
       anchorsTotal: anchorTotal,

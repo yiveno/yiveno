@@ -32,6 +32,15 @@ export type ArmClueOutput = {
   understandSource?: string
   /** E2 Stage0.2：rerank 池外 ID 丢弃计数 */
   outOfPoolDiscardCount?: number
+  /**
+   * E2.1-3：可核查缓存状态（Yiveno / base / core）。
+   * parseHostedReuse：hosted 理解结果是否本地可证复用；无法观测 → unverifiable。
+   */
+  cacheState?: {
+    queryEmbedCacheHit: boolean | null
+    parseHostedReuse: 'hit' | 'miss' | 'unverifiable' | 'n/a'
+    llmCacheHit?: boolean | null
+  }
 }
 
 /** 冻结线索。 */

@@ -122,6 +122,14 @@ async function embedBatchWithRetry(
   throw last ?? new Error('embed_failed')
 }
 
+export type EmbedTextsOptions = {
+  /**
+   * 绕过磁盘缓存读路径（仍写回缓存）。
+   * 用于 query-only 冷延迟：语料索引可暖缓存，查询向量必须网络计时。
+   */
+  bypassCache?: boolean
+}
+
 export function createEmbedClient(input: {
   apiBase: string
   accessToken: string
@@ -130,12 +138,14 @@ export function createEmbedClient(input: {
   refreshAccessToken?: () => Promise<string>
 }): {
   state: EmbedClientState
-  embedTexts: (texts: readonly string[]) => Promise<number[][]>
+  embedTexts: (texts: readonly string[], opts?: EmbedTextsOptions) => Promise<number[][]>
   setAccessToken: (token: string) => void
+  /** 清空内存+磁盘缓存（臂间隔离用）。 */
+  clearCache: () => void
   flushCache: () => string
 } {
   const cachePath = input.cachePath ?? RAG_MS_EMBED_CACHE_PATH
-  const cache = loadCache(cachePath)
+  let cache = loadCache(cachePath)
   const state: EmbedClientState = {
     apiBase: input.apiBase,
     accessToken: input.accessToken,
@@ -158,13 +168,17 @@ export function createEmbedClient(input: {
     state.accessToken = token
   }
 
-  async function embedTexts(texts: readonly string[]): Promise<number[][]> {
+  async function embedTexts(
+    texts: readonly string[],
+    opts?: EmbedTextsOptions
+  ): Promise<number[][]> {
+    const bypass = opts?.bypassCache === true
     const out: (number[] | null)[] = texts.map(() => null)
     const pending: { index: number; text: string }[] = []
     for (let i = 0; i < texts.length; i += 1) {
       const text = texts[i]!
       const key = cacheKey(text)
-      const hit = cache.get(key)
+      const hit = bypass ? undefined : cache.get(key)
       if (hit) {
         state.cacheHits += 1
         out[i] = hit
@@ -175,7 +189,7 @@ export function createEmbedClient(input: {
         pending.push({ index: i, text })
       }
     }
-    state.lastCallFullyCached = pending.length === 0 && texts.length > 0
+    state.lastCallFullyCached = !bypass && pending.length === 0 && texts.length > 0
     for (let i = 0; i < pending.length; i += EMBED_BATCH) {
       const slice = pending.slice(i, i + EMBED_BATCH)
       const vectors = await embedBatchWithRetry(
@@ -197,12 +211,21 @@ export function createEmbedClient(input: {
     })
   }
 
+  function clearCache(): void {
+    cache = new Map()
+    mkdirSync(dirname(cachePath), { recursive: true })
+    writeFileSync(cachePath, '{}', 'utf8')
+    state.cacheHits = 0
+    state.cacheMisses = 0
+    state.lastCallFullyCached = false
+  }
+
   function flushCache(): string {
     saveCache(cachePath, cache)
     return sha256File(cachePath)
   }
 
-  return { state, embedTexts, setAccessToken, flushCache }
+  return { state, embedTexts, setAccessToken, clearCache, flushCache }
 }
 
 /** 冒烟：单条真实 embed，校验 model/dim。 */

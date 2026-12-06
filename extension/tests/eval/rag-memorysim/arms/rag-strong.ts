@@ -51,7 +51,7 @@ type RewriteResult = {
 export async function runRagStrongClue(input: {
   clue: FrozenClue
   index: RagStrongIndex
-  embedTexts: (texts: readonly string[]) => Promise<number[][]>
+  embedTexts: (texts: readonly string[], opts?: { bypassCache?: boolean }) => Promise<number[][]>
   completeJson: (
     messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
     taskKind: string

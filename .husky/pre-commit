@@ -2,6 +2,9 @@
 
 echo "🔍 pre-commit: 代码质量检查（只检查暂存区文件）..."
 
+# E2.1-4：拦 rag-memorysim 大体积 derived / embed-cache / llm-cache
+bun ./scripts/check-rag-memorysim-blobs.mjs || exit 1
+
 # 运行 lint-staged（自动检查并修复暂存区文件）
 bun run lint-staged
 

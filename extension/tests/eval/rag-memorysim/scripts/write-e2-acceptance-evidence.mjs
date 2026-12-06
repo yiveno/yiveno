@@ -76,11 +76,30 @@ function summarizeStrongFailures(rows) {
   }
 }
 
-function latencyValidityForArm(rows) {
+function latencyValidityForArm(arm, rows) {
   if (rows.length === 0) return 'empty'
   const invalid = rows.filter(r => !(typeof r.latencyMs === 'number' && r.latencyMs > 0)).length
-  if (invalid === 0) return 'valid_wall_clock_hrtime'
-  return `invalid_zero_or_missing_latency_rows:${invalid}`
+  if (invalid > 0) return `invalid_zero_or_missing_latency_rows:${invalid}`
+  if (
+    arm === 'yiveno_current' ||
+    arm === 'yiveno_dreaming_sem' ||
+    arm === 'yiveno_memory_sim'
+  ) {
+    const unverifiable = rows.filter(
+      r =>
+        r.cacheState?.parseHostedReuse === 'unverifiable' ||
+        r.cacheState?.parseHostedReuse == null
+    ).length
+    if (unverifiable > 0) return 'warm_or_mixed_cache'
+  }
+  if (arm === 'rag_base' || arm === 'yiveno_core') {
+    const coldOk = rows.every(
+      r => r.cacheHit !== true && r.cacheState?.queryEmbedCacheHit === false
+    )
+    if (coldOk) return 'valid_query_embed_cold_bypass'
+    if (rows.some(r => r.cacheHit === true)) return 'warm_or_mixed_cache'
+  }
+  return 'valid_wall_clock_hrtime'
 }
 
 const MICRO_KEYS = [
@@ -170,7 +189,7 @@ try {
     : null
 
   const latencyValidity = Object.fromEntries(
-    armFiles.map(a => [a, latencyValidityForArm(rowsByArm[a])])
+    armFiles.map(a => [a, latencyValidityForArm(a, rowsByArm[a])])
   )
   const errorCountByArm = Object.fromEntries(
     armFiles.map(a => [a, recomputed[a].micro.errorCount ?? 0])

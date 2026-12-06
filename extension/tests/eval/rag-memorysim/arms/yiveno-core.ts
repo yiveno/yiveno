@@ -29,19 +29,25 @@ export async function runYivenoCoreClue(input: {
   corpus: readonly MemoryItem[]
   /** 预计算向量；正式跑时优先 embedTexts 计入延迟。 */
   queryVector?: number[]
-  embedTexts?: (texts: readonly string[]) => Promise<number[][]>
+  embedTexts?: (texts: readonly string[], opts?: { bypassCache?: boolean }) => Promise<number[][]>
   getLastEmbedFullyCached?: () => boolean
+  /** E2.1-3：query-only 冷测量；默认 true。 */
+  queryEmbedBypassCache?: boolean
 }): Promise<ArmClueOutput> {
   const started = wallClockMs()
   try {
     let queryVector = input.queryVector
     let embedCalls = 0
     let cacheHit = false
+    const bypass = input.queryEmbedBypassCache !== false
     if (!queryVector) {
       if (!input.embedTexts) throw new Error('yiveno_core_missing_embed')
       embedCalls = 1
-      ;[queryVector] = await input.embedTexts([input.clue.clue])
-      cacheHit = input.getLastEmbedFullyCached?.() === true
+      ;[queryVector] = await input.embedTexts(
+        [input.clue.clue],
+        bypass ? { bypassCache: true } : undefined
+      )
+      cacheHit = bypass ? false : input.getLastEmbedFullyCached?.() === true
     } else {
       embedCalls = 1
       cacheHit = input.getLastEmbedFullyCached?.() === true
@@ -71,7 +77,11 @@ export async function runYivenoCoreClue(input: {
       llmCalls: 0,
       embedCalls,
       error: null,
-      cacheHit
+      cacheHit,
+      cacheState: {
+        queryEmbedCacheHit: cacheHit,
+        parseHostedReuse: 'n/a'
+      }
     }
   } catch (error) {
     return {
@@ -84,7 +94,11 @@ export async function runYivenoCoreClue(input: {
       llmCalls: 0,
       embedCalls: 0,
       error: error instanceof Error ? error.message : String(error),
-      cacheHit: false
+      cacheHit: false,
+      cacheState: {
+        queryEmbedCacheHit: false,
+        parseHostedReuse: 'n/a'
+      }
     }
   }
 }

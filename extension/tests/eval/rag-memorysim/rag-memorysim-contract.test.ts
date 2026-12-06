@@ -222,4 +222,61 @@ describe('rag-memorysim contract', () => {
     expect(isTraceableQuote('Hello Wasm bundle size', 'Wasm bundle')).toBe(true)
     expect(isTraceableQuote('Hello Wasm bundle size', 'invented fact')).toBe(false)
   })
+
+  it('cold median excludes cacheHit rows (E2.1-3)', () => {
+    const clues: FrozenClue[] = [
+      {
+        id: 'c1',
+        personaId: 'p',
+        clue: 'a',
+        targetId: 't1',
+        stratum: 'exact',
+        sourceQueryType: 'concrete',
+        split: 'dev',
+        distractors: [],
+        note: ''
+      },
+      {
+        id: 'c2',
+        personaId: 'p',
+        clue: 'b',
+        targetId: 't2',
+        stratum: 'exact',
+        sourceQueryType: 'concrete',
+        split: 'dev',
+        distractors: [],
+        note: ''
+      }
+    ]
+    const outputs: ArmClueOutput[] = [
+      {
+        clueId: 'c1',
+        arm: 'rag_base',
+        personaId: 'p',
+        ranked: [{ id: 't1', score: 1 }],
+        abstain: false,
+        latencyMs: 100,
+        llmCalls: 0,
+        embedCalls: 1,
+        error: null,
+        cacheHit: true
+      },
+      {
+        clueId: 'c2',
+        arm: 'rag_base',
+        personaId: 'p',
+        ranked: [{ id: 't2', score: 1 }],
+        abstain: false,
+        latencyMs: 250,
+        llmCalls: 0,
+        embedCalls: 1,
+        error: null,
+        cacheHit: false,
+        cacheState: { queryEmbedCacheHit: false, parseHostedReuse: 'n/a' }
+      }
+    ]
+    const block = computeMetricBlock(clues, outputs)
+    expect(block.medianLatencyMs).toBe(175)
+    expect(block.medianColdLatencyMs).toBe(250)
+  })
 })
