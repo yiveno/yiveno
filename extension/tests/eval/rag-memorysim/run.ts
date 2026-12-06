@@ -1,8 +1,9 @@
 /**
- * rag-memorysim E1/E2 主入口：冻结 → embed → 离线派生 → 六臂开发集 → 指标表。
+ * rag-memorysim E1/E2/E3 主入口：冻结 → embed → 离线派生 → 六臂开发集 / 留出集 → 指标表。
  *
  * 用法（经 scripts/rag-memorysim-run.mjs）：
  *   bun run rag-memorysim:run -- --phase run-dev --arms rag_strong
+ *   bun run rag-memorysim:run -- --phase run-holdout --arms rag_base --arm-isolation=process
  *   bun run rag-memorysim:run -- --phase derive
  *   bun run rag-memorysim:run -- --phase run-dev --arms yiveno_dreaming_sem,yiveno_memory_sim
  */
@@ -40,6 +41,7 @@ import {
 import { createEmbedClient, smokeEmbed } from './embed-client'
 import { harnessIntegrityPayload } from './harness-integrity'
 import { sha256File, stableStringify } from './hash-util'
+import { buildClueRunSplitMeta } from './holdout-split'
 import { createLlmClient } from './llm-client'
 import { buildArmMetricsReport } from './metrics-agg'
 import {
@@ -63,7 +65,17 @@ const scriptDir = dirname(fileURLToPath(import.meta.url))
 const extensionRoot = resolve(scriptDir, '../../..')
 const repoRoot = resolve(extensionRoot, '..')
 
-type Phase = 'freeze' | 'embed-smoke' | 'embed-cache' | 'derive' | 'run-dev' | 'all' | 'handcheck'
+type Phase =
+  | 'freeze'
+  | 'embed-smoke'
+  | 'embed-cache'
+  | 'derive'
+  | 'run-dev'
+  | 'run-holdout'
+  | 'all'
+  | 'handcheck'
+
+type ClueSplit = 'dev' | 'holdout'
 
 /** E2.1-3 / E3：臂间缓存隔离策略。 */
 type ArmIsolationMode = 'process' | 'clear-cache'
@@ -360,6 +372,12 @@ function loadCluesDev(): FrozenClue[] {
   ) as FrozenClue[]
 }
 
+function loadCluesHoldout(): FrozenClue[] {
+  return JSON.parse(
+    readFileSync(resolve(RAG_MS_FROZEN_DIR, 'clues-holdout.json'), 'utf8')
+  ) as FrozenClue[]
+}
+
 function loadCorpus(personaId: string): MemoryItem[] {
   const path = resolve(RAG_MS_FROZEN_DIR, `corpus-${personaId}.json`)
   return JSON.parse(readFileSync(path, 'utf8')) as MemoryItem[]
@@ -524,8 +542,12 @@ async function phaseRunDev(options: {
   resume?: string
   arms?: RagMsArmId[]
   armIsolation?: ArmIsolationMode
+  /** 默认 dev；E3 正式表传 holdout。 */
+  split?: ClueSplit
 }): Promise<void> {
   const wallStartedMs = Date.now()
+  const split: ClueSplit = options.split ?? 'dev'
+  const splitMeta = buildClueRunSplitMeta(split)
   loadLocalEnvFiles(repoRoot, extensionRoot)
   const apiBase = resolveApiBase()
   let token = await resolveAccessToken(apiBase)
@@ -571,7 +593,8 @@ async function phaseRunDev(options: {
   const smoke = await smokeEmbed(apiBase, token)
   console.log('[rag-memorysim] embed smoke ok', smoke)
 
-  let clues = loadCluesDev()
+  let clues = split === 'holdout' ? loadCluesHoldout() : loadCluesDev()
+  console.log(`[rag-memorysim] split=${split} clues=${clues.length}`)
   if (options.persona) {
     clues = clues.filter(c => c.personaId === options.persona)
   }
@@ -649,28 +672,47 @@ async function phaseRunDev(options: {
     }
   }
 
-  const posTop1: number[] = []
-  const negTop1: number[] = []
-  for (const clue of clues) {
-    const docs = ragBaseDocsByPersona.get(clue.personaId)!
-    const [qVec] = await embed.embedTexts([clue.clue])
-    const ranked = scoreRagBase(qVec!, docs, 1)
-    const top = ranked[0]?.score ?? 0
-    if (clue.stratum === 'negative') negTop1.push(top)
-    else if (clue.stratum !== 'false-memory') posTop1.push(top)
-  }
-  const calibration = calibrateRagBaseAbstainThreshold({
-    positivesTop1: posTop1,
-    negativesTop1: negTop1
-  })
-  console.log('[rag-memorysim] rag_base abstain calibration', calibration)
-
   const manifest = loadManifest()
-  manifest.ragBaseAbstainCalibration = {
-    method: calibration.method,
-    threshold: calibration.threshold,
-    heldOutUnused: true,
-    details: calibration.details
+  /** 留出集禁止用 holdout 分数重校准；沿用冻结开发集阈值。 */
+  let calibration: {
+    method: string
+    threshold: number
+    details: unknown
+  }
+  if (split === 'holdout') {
+    const thr = manifest.ragBaseAbstainCalibration?.threshold
+    if (typeof thr !== 'number' || !Number.isFinite(thr)) {
+      throw new Error('holdout_missing_frozen_rag_base_abstain_threshold')
+    }
+    calibration = {
+      method: 'frozen_dev_threshold',
+      threshold: thr,
+      details: manifest.ragBaseAbstainCalibration.details
+    }
+    console.log('[rag-memorysim] holdout rag_base abstain = frozen_dev_threshold', thr)
+  } else {
+    const posTop1: number[] = []
+    const negTop1: number[] = []
+    for (const clue of clues) {
+      const docs = ragBaseDocsByPersona.get(clue.personaId)!
+      const [qVec] = await embed.embedTexts([clue.clue])
+      const ranked = scoreRagBase(qVec!, docs, 1)
+      const top = ranked[0]?.score ?? 0
+      if (clue.stratum === 'negative') negTop1.push(top)
+      else if (clue.stratum !== 'false-memory') posTop1.push(top)
+    }
+    const calibrated = calibrateRagBaseAbstainThreshold({
+      positivesTop1: posTop1,
+      negativesTop1: negTop1
+    })
+    calibration = calibrated
+    console.log('[rag-memorysim] rag_base abstain calibration', calibration)
+    manifest.ragBaseAbstainCalibration = {
+      method: calibration.method,
+      threshold: calibration.threshold,
+      heldOutUnused: true,
+      details: calibration.details
+    }
   }
   const strongFrozen = buildRagStrongFrozenConfig()
   manifest.armParams = {
@@ -922,7 +964,8 @@ async function phaseRunDev(options: {
 
   const report = {
     schemaVersion: 1,
-    kind: 'rag-memorysim-e2-dev',
+    kind: splitMeta.kind,
+    split: splitMeta.split,
     head,
     runId,
     clueCount: clues.length,
@@ -931,9 +974,10 @@ async function phaseRunDev(options: {
     armIsolation,
     e3LatencyRunMode:
       armIsolation === 'process'
-        ? 'E3：每臂独立进程（推荐）`bun run rag-memorysim:run -- --phase run-dev --arms <arm> --arm-isolation=process`'
+        ? `E3：每臂独立进程（推荐）\`bun run rag-memorysim:run -- --phase ${split === 'holdout' ? 'run-holdout' : 'run-dev'} --arms <arm> --arm-isolation=process\``
         : 'E3：同进程臂间清缓存 `--arm-isolation=clear-cache`（索引内存复用；清 embed/llm 磁盘缓存）',
     abstainThreshold: calibration.threshold,
+    abstainThresholdSource: split === 'holdout' ? 'frozen_dev' : 'calibrated_on_run_clues',
     strongConfigId: RAG_STRONG_CONFIG_ID,
     strongFailureSurface: strongFailure,
     latencyClock: 'process.hrtime.bigint_ms',
@@ -953,7 +997,7 @@ async function phaseRunDev(options: {
     manifestSha256: sha256File(resolve(RAG_MS_FROZEN_DIR, 'manifest.json')),
     harnessContentSha256: manifest.harnessContentSha256 ?? null,
     recallProdUnchanged: manifest.recallProdUnchanged ?? null,
-    holdoutNotRun: true
+    holdoutNotRun: splitMeta.holdoutNotRun
   }
   writeFileSync(resolve(outDir, 'metrics.json'), `${stableStringify(report)}\n`, 'utf8')
   writeFileSync(
@@ -1096,22 +1140,23 @@ export async function runRagMemorysimCli(): Promise<void> {
     await phaseHandcheck()
     return
   }
-  if (phase === 'run-dev') {
+  if (phase === 'run-dev' || phase === 'run-holdout') {
+    const split: ClueSplit = phase === 'run-holdout' ? 'holdout' : 'dev'
     // clear-cache：多臂时按臂串行并在臂前清缓存（索引已在内存）
     if (runOpts.armIsolation === 'clear-cache' && (runOpts.arms?.length ?? 6) > 1) {
       const arms = runOpts.arms ?? [...RAG_MS_ARMS]
       for (const arm of arms) {
-        console.log(`[rag-memorysim] clear-cache isolation: arm=${arm}`)
-        await phaseRunDev({ ...runOpts, arms: [arm], armIsolation: 'clear-cache' })
+        console.log(`[rag-memorysim] clear-cache isolation: split=${split} arm=${arm}`)
+        await phaseRunDev({ ...runOpts, arms: [arm], armIsolation: 'clear-cache', split })
       }
       return
     }
-    await phaseRunDev(runOpts)
+    await phaseRunDev({ ...runOpts, split })
     return
   }
   await phaseFreeze()
   await phaseEmbedSmoke()
   await phaseDerive(deriveOpts)
-  await phaseRunDev(runOpts)
+  await phaseRunDev({ ...runOpts, split: 'dev' })
   await phaseHandcheck()
 }

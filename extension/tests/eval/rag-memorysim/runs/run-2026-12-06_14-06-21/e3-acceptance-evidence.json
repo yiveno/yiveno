@@ -1,0 +1,87 @@
+{
+  "allMicroMatch": true,
+  "arms": [
+    "rag_base",
+    "rag_strong",
+    "yiveno_current",
+    "yiveno_core",
+    "yiveno_dreaming_sem",
+    "yiveno_memory_sim"
+  ],
+  "checks": {
+    "rag_base": {
+      "diffs": [],
+      "errorCount": 0,
+      "microMatch": true,
+      "n": 404,
+      "uniqueClueIds": 404
+    },
+    "rag_strong": {
+      "diffs": [],
+      "errorCount": 0,
+      "microMatch": true,
+      "n": 404,
+      "uniqueClueIds": 404
+    },
+    "yiveno_core": {
+      "diffs": [],
+      "errorCount": 0,
+      "microMatch": true,
+      "n": 404,
+      "uniqueClueIds": 404
+    },
+    "yiveno_current": {
+      "diffs": [],
+      "errorCount": 0,
+      "microMatch": true,
+      "n": 404,
+      "uniqueClueIds": 404
+    },
+    "yiveno_dreaming_sem": {
+      "diffs": [],
+      "errorCount": 0,
+      "microMatch": true,
+      "n": 404,
+      "uniqueClueIds": 404
+    },
+    "yiveno_memory_sim": {
+      "diffs": [],
+      "errorCount": 0,
+      "microMatch": true,
+      "n": 404,
+      "uniqueClueIds": 404
+    }
+  },
+  "harnessContentSha256": "3a2df1666373363cbcb825c766b833d1c12562f55a9b6d94ee08c750b0611e2a",
+  "harnessShaConsistent": true,
+  "harnessShaTriple": {
+    "evidence": "3a2df1666373363cbcb825c766b833d1c12562f55a9b6d94ee08c750b0611e2a",
+    "manifest": "3a2df1666373363cbcb825c766b833d1c12562f55a9b6d94ee08c750b0611e2a",
+    "metrics": "3a2df1666373363cbcb825c766b833d1c12562f55a9b6d94ee08c750b0611e2a"
+  },
+  "holdoutNotRun": false,
+  "insufficientBalance": 0,
+  "latencyValidity": {
+    "rag_base": "valid_query_embed_cold_bypass",
+    "rag_strong": "valid_wall_clock_hrtime",
+    "yiveno_core": "valid_query_embed_cold_bypass",
+    "yiveno_current": "warm_or_mixed_cache",
+    "yiveno_dreaming_sem": "warm_or_mixed_cache",
+    "yiveno_memory_sim": "warm_or_mixed_cache"
+  },
+  "manifestSha256": "6c7ded13f135370e8635674f47c5bf828f235319ce4e57f6b60638eca0c90e6a",
+  "runId": "run-2026-12-06_14-06-21",
+  "split": "holdout",
+  "strongFailureRateEmptyParseOther": 0,
+  "strongFailureSurface": {
+    "errorRate": 0,
+    "insufficientBalance": 0,
+    "jsonParse": 0,
+    "llmEmpty": 0,
+    "llmJsonMissing": 0,
+    "n": 404,
+    "ok": 404,
+    "otherError": 0
+  },
+  "writtenMetricsPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/run-2026-12-06_14-06-21/metrics.json"
+}

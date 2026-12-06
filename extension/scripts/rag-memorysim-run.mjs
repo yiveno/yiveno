@@ -1,6 +1,7 @@
 /**
  * Vite SSR 加载 rag-memorysim；alias 掉 IDB / chrome / framing polish / 鉴权配额。
  * TLS：与 user-sim:real 同源，注入系统 CA。
+ * E3：`--phase run-holdout` 加载 clues-holdout（默认 `run-dev` 行为不变）。
  */
 import { createServer } from 'vite'
 import { existsSync } from 'node:fs'

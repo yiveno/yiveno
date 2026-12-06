@@ -9,6 +9,13 @@ import { rankOfGold } from '../metrics'
 import { calibrateRagBaseAbstainThreshold } from './arms/rag-base'
 import { normalizeRerank } from './arms/rag-strong'
 import { applyFalseMemoryTransform } from './false-memory'
+import {
+  HOLDOUT_EXPECTED,
+  buildClueRunSplitMeta,
+  countHoldoutStrata,
+  holdoutContentSha256,
+  loadFrozenHoldoutClues
+} from './holdout-split'
 import { assertRerankAbstainField, extractJsonObject } from './llm-client'
 import { computeMetricBlock } from './metrics-agg'
 import { isTraceableQuote } from './source-text'
@@ -221,6 +228,25 @@ describe('rag-memorysim contract', () => {
   it('traceable quote assertion for memory anchors', () => {
     expect(isTraceableQuote('Hello Wasm bundle size', 'Wasm bundle')).toBe(true)
     expect(isTraceableQuote('Hello Wasm bundle size', 'invented fact')).toBe(false)
+  })
+
+  it('holdout frozen identity: n=404 strata + content sha (E3-0)', () => {
+    const clues = loadFrozenHoldoutClues()
+    expect(clues.length).toBe(HOLDOUT_EXPECTED.n)
+    expect(clues.every(c => c.split === 'holdout')).toBe(true)
+    expect(countHoldoutStrata(clues)).toEqual(HOLDOUT_EXPECTED.stratumCounts)
+    expect(holdoutContentSha256(clues)).toBe(HOLDOUT_EXPECTED.contentSha256)
+  })
+
+  it('holdout run meta marks split + holdoutNotRun=false (E3-0)', () => {
+    const holdout = buildClueRunSplitMeta('holdout')
+    expect(holdout.split).toBe('holdout')
+    expect(holdout.holdoutNotRun).toBe(false)
+    expect(holdout.kind).toBe('rag-memorysim-e3-holdout')
+    const dev = buildClueRunSplitMeta('dev')
+    expect(dev.split).toBe('dev')
+    expect(dev.holdoutNotRun).toBe(true)
+    expect(dev.kind).toBe('rag-memorysim-e2-dev')
   })
 
   it('cold median excludes cacheHit rows (E2.1-3)', () => {
