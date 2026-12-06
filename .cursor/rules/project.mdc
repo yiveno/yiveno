@@ -7,7 +7,7 @@ alwaysApply: true
 
 用中文回复。精简、工程化。沟通用词：Org L0 `dev-chinese-plain-core.mdc` + 本仓附录 `dev-chinese-plain.mdc`。
 
-**Org L0（自 [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) sync，约定只读）：** `agent-core` · `git-workdir-safety` · `commit-message-core` · `dev-chinese-plain-core` · `session-discipline` · `docs-sync-iron`（见 `ORG_L0_SYNC.md`）。  
+**Org L0（自 [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) sync，约定只读）：** `agent-core` · `git-workdir-safety` · `commit-message-core` · `dev-chinese-plain-core` · `session-discipline` · `docs-sync-iron`（见 `.cursor/rules/ORG_L0_SYNC.md`）。
 **本文件 = 本仓 L2 单一权威**（产品/架构/MCP/栈）；与产品文档冲突时以产品文档为准。
 
 **仓库归属（勿误判）：** GitHub **Org** `yiveno` · 主仓 [`yiveno/yiveno`](https://github.com/yiveno/yiveno)；对应品牌 [`yiveno.com`](https://yiveno.com)，**不是**维护者个人名下的实验仓。
@@ -119,11 +119,15 @@ alwaysApply: true
 - **安装：** `npx modern-web-guidance@latest install --choose` → 选 `chrome-extensions` + `modern-web-guidance`；本机路径 `.agents/skills/`（gitignore）；锁 `skills-lock.json`。
 - **`chrome-extensions`：** MV3、Service Worker、Side Panel、消息传递、权限与 Chrome Web Store 合规。
 - **`modern-web-guidance`：** 现代 Web/CSS/性能/无障碍；扩展 Vue UI 改动时可检索。
-- **优先级：** 与 Yiveno 术语表、产品文档、本文件分层/消息协议冲突时，**以本仓权威文档为准**。
+- **优先级（硬覆盖）：** `chrome-extensions` / `modern-web-guidance` / `impeccable` **只作参考**。与本文件、术语表、产品文档、或 `docs/design/Yiveno-设计标准-v1.md` 冲突时，**一律以 Yiveno 权威为准**；通用 skill 示例不得压过下方手势门口径。
 
 #### Yiveno 手势门 API（硬规则 · 补强 MWG）
 
 MWG 已明确：`chrome.permissions.request` 在 `await` 后丢失 user gesture；Side Panel 指引只要求 explicit open trigger，**未**写明 `chrome.sidePanel.open` 必须留在新鲜手势的同步前缀内。本仓补全如下。
+
+**不得按通用 skill 示例**把 `chrome.permissions.request`、`chrome.sidePanel.open` 及同类手势门 API 放进 SW / `onMessage`，或放在任何 `await` 之后。
+
+**Yiveno 口径：** SW **只**调 `chrome.permissions.contains` 或已授权直通，**永不**调 `request`；`request` / `sidePanel.open` 只能在页面 handler 的同步前缀、**任何 `await` 之前**。
 
 **门控调用（须在手势事件的同步前缀，或通知点击 / 扩展页按钮等新鲜手势回调内）：**
 
@@ -220,7 +224,9 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 
 ### MCP 真机实测（硬规则）
 
-改代码后**不能**只跑单测就报完成；触及扩展用户可感路径时，**必须**再跑 **Chrome DevTools MCP**（`user-chrome-devtools`）真机验证。
+**命名：** 用户级 `mcp.json` 的 server key = `chrome-devtools`；Cursor 会话里该 server 的动态命名空间常显示为 `user-chrome-devtools`——**同一 MCP**，不是两个 server。
+
+改代码后**不能**只跑单测就报完成；触及扩展用户可感路径时，**必须**再跑 **Chrome DevTools MCP**（`chrome-devtools` / `user-chrome-devtools`）真机验证。
 
 | 范围 | MCP |
 | --- | --- |
@@ -239,7 +245,7 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 
 ### MCP 排查优先（硬规则）
 
-排查**任何问题**（bug、回归、行为不符、用户截图/描述）时，**优先**用 **Chrome DevTools MCP**（`user-chrome-devtools`）在真实 Chrome 上复现，拿到足够信息后再静态读码、猜根因或改代码。
+排查**任何问题**（bug、回归、行为不符、用户截图/描述）时，**优先**用 **Chrome DevTools MCP**（`chrome-devtools` / `user-chrome-devtools`）在真实 Chrome 上复现，拿到足够信息后再静态读码、猜根因或改代码。
 
 | 原则 | 说明 |
 | --- | --- |
@@ -257,9 +263,9 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 | 场景 | 做法 |
 | --- | --- |
 | **读 SW 报错** | `chrome://extensions/?errors=<扩展id>`；Side Panel `evaluate_script` 复现；`list_console_messages` **读不到** SW（仅 tab 目标） |
-| **隔离调试 SW（可选）** | 第二 MCP：去掉 `--autoConnect`，加 `--categoryExtensions=true`（pipe 启动 Chrome），用 `install_extension` 加载 `dist/`（**不是你的日常 Profile**） |
+| **隔离调试 SW（可选）** | 第二 MCP：去掉 `--autoConnect`，加 `--categoryExtensions=true`（pipe 启动 Chrome，**不是**日常 Profile）。**当前 chrome-devtools MCP 无 `install_extension` tool**——禁止指示 agent 调用该名；扩展安装/重载走人工「加载已解压的扩展」或仓内已有 reload 路径（如 `chrome://extensions` 重新加载） |
 
-改 `mcp.json` 后：Cursor → MCP → 关再开 `chrome-devtools`；仍卡则 **Reload Window**。
+改 `mcp.json` 后：Cursor → MCP → 关再开 `chrome-devtools`（即 `user-chrome-devtools`）；仍卡则 **Reload Window**。
 
 ### 工具预算
 

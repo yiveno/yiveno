@@ -62,7 +62,7 @@ Org 多仓分发由 **`yiveno/agent-rules` + sync 拷贝** 落地（见 ADR-013 
 .cursor/rules/                 # 全部平铺
   agent-core.mdc               # L0 sync · 只读
   …（其余 5 个 L0）
-  ORG_L0_SYNC.md
+  ORG_L0_SYNC.md               # → .cursor/rules/ORG_L0_SYNC.md
   project.mdc                  # L2 手写
   commit-message.mdc           # L2 附录（可选）
   terminology.mdc / session-boot.mdc  # L2 按需

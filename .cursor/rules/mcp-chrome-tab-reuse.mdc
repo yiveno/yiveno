@@ -5,7 +5,7 @@ alwaysApply: true
 
 # MCP · 标签页复用（硬规则）
 
-> **适用：** `user-chrome-devtools`（及任何会在维护者日常 Chrome Profile 开标签的 MCP）。  
+> **适用：** Chrome DevTools MCP（`mcp.json` key `chrome-devtools`；会话命名空间常显示 `user-chrome-devtools`——同一 server）（及任何会在维护者日常 Chrome Profile 开标签的 MCP）。
 > **动机：** 盲目 `new_page` / 对空白页乱导航会堆出多份「扩展程序」、Side Panel、官网页，维护者要一个个关。
 
 ## 开页前必做

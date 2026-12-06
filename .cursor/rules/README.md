@@ -6,15 +6,15 @@
 
 ## Org L0（sync 生成 · 约定只读）
 
-| 文件                                      | 角色                      |
-| ----------------------------------------- | ------------------------- |
-| `agent-core.mdc`                          | 行为元规则                |
-| `git-workdir-safety.mdc`                  | 禁静默丢 WIP              |
-| `commit-message-core.mdc`                 | commit 格式核             |
-| `dev-chinese-plain-core.mdc`              | 开发者沟通原则核          |
-| `session-discipline.mdc`                  | Brief / 必选可选 / 优先级 |
-| `docs-sync-iron.mdc`                      | 文档↔代码同步原则         |
-| `ORG_L0_SYNC.md` / `ORG_L0_SYNC_META.txt` | sync 标记（非规则正文）   |
+| 文件                                                                  | 角色                      |
+| --------------------------------------------------------------------- | ------------------------- |
+| `agent-core.mdc`                                                      | 行为元规则                |
+| `git-workdir-safety.mdc`                                              | 禁静默丢 WIP              |
+| `commit-message-core.mdc`                                             | commit 格式核             |
+| `dev-chinese-plain-core.mdc`                                          | 开发者沟通原则核          |
+| `session-discipline.mdc`                                              | Brief / 必选可选 / 优先级 |
+| `docs-sync-iron.mdc`                                                  | 文档↔代码同步原则         |
+| `.cursor/rules/ORG_L0_SYNC.md` / `.cursor/rules/ORG_L0_SYNC_META.txt` | sync 标记（非规则正文）   |
 
 改 L0 → 改 `agent-rules` → 再 sync；**禁止**在本仓改这些文件当权威。
 
