@@ -1,6 +1,6 @@
 # `.cursor/rules/` — Agent 规则分层
 
-> **Cursor** 加载本目录下 `alwaysApply: true` 的 `.mdc`（**平铺**；勿依赖子目录）。  
+> **Cursor** 按 frontmatter 加载本目录规则：`alwaysApply`、`description`（条件/智能触发）与 `globs`（打开匹配文件时附着）；本目录仍**平铺**，勿依赖子目录。
 > **仓库：** GitHub Org [`yiveno/yiveno`](https://github.com/yiveno/yiveno) · 品牌 [`yiveno.com`](https://yiveno.com)。  
 > **Org L0 权威：** [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) → `./scripts/sync-to-repo.sh <本仓>` 平铺回灌。分层说明：[`docs/engineering/org-agent-rules/`](../../docs/engineering/org-agent-rules/README.md)。
 

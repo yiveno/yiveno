@@ -1,6 +1,6 @@
 ---
-description: 本仓 commit message L2 附录（hook 路径、产品示例、术语 checklist）；格式核见 commit-message-core.mdc（Org L0 sync）
-alwaysApply: true
+description: 在生成或修改 git commit message、执行 git commit / git push、或修复 commitlint / check-commit-message hook 报错时加载。提供 Yiveno 本仓 commit-msg 校验路径、方括号文件索引示例与英文 subject-case 小写黑名单。
+alwaysApply: false
 ---
 
 # Commit Message · 本仓附录（L2）

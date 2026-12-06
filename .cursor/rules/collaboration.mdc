@@ -46,7 +46,7 @@ alwaysApply: true
 
 ## 版本库
 
-- **不碰版本库**：任何提示词都不会含 commit / push 指令；Cursor 不自行提交/推送，也不主动问「要不要 commit / push」。
+- **版本库**：执行提示词收尾若写明 commit + push，照做；未写明时不擅自 commit / push，也不主动问「要不要 commit / push」。
 - **汇报**：跑完按提示词的报告格式汇报给用户（`git status`、改了哪些文件、门禁数字、live 结果）；数字照实写，不编、不约；验收结论以 Muse 逐文件核对后为准。
 
 ## 任务纪律

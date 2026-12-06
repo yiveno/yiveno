@@ -1,6 +1,6 @@
 ---
-description: 本仓开发者沟通 L2 附录（鉴权词表、术语表指针、Mermaid 规范路径）；原则核见 dev-chinese-plain-core.mdc（Org L0 sync）
-alwaysApply: true
+description: 在撰写或修改工程文档、ADR、审计/设计报告、Mermaid 图表，或讨论/改动账号鉴权与跨端登录桥（auth、session、mint、handoff、STATUS_PROBE、lease、OTP、absorb）及 Omnibox handoff 用语时加载。提供本仓鉴权域标准中文对照表与图表规范入口。
+alwaysApply: false
 ---
 
 # 开发者面沟通 · 本仓附录（L2）
