@@ -1,0 +1,19 @@
+{
+  "candidateMiss": {
+    "batch3Coverable": 0,
+    "batch3CoverableShareOfCandidateMiss": 0,
+    "byGoldType": { "bookmark": 76, "text_excerpt": 0, "unknown": 0 },
+    "candidateMissTotal": 76,
+    "falseMemoryUnrescued": 137,
+    "filteredByScoreOrCorroborationFirst": 76
+  },
+  "falseMemoryDiagnosed": 182,
+  "hostedLlmCalls": 0,
+  "kind": "ag-opt-03-batch-3a-candidate-stage",
+  "missReasonBreakdown": { "not_in_inverted_base": 76 },
+  "positiveDiagnosed": 610,
+  "recommendation3b": "Batch 3 可覆盖子集仅 0/76=0.0%（<15% 门槛）。不建议做向量保底；主残差不在「倒排锁定后书签未入 merged」。",
+  "rowsPath": "runs/candidate-stage-diag-2026-12-07/rows.jsonl",
+  "summaryPath": "runs/candidate-stage-diag-2026-12-07/summary.json",
+  "understandMode": "rules_parse_only"
+}

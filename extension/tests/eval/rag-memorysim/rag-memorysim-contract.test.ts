@@ -4,10 +4,12 @@
  * 不触网、不调生产 Recall。
  */
 
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { rankOfGold } from '../metrics'
 import { calibrateRagBaseAbstainThreshold } from './arms/rag-base'
 import { normalizeRerank } from './arms/rag-strong'
+import { isBatch3Coverable, type CandidateStageRow } from './candidate-stage-diag'
 import { applyFalseMemoryTransform } from './false-memory'
 import {
   HOLDOUT_EXPECTED,
@@ -21,6 +23,13 @@ import { computeMetricBlock } from './metrics-agg'
 import { isTraceableQuote } from './source-text'
 import { stratumFromQueryType } from './stratum'
 import type { ArmClueOutput, FrozenClue } from './types'
+import {
+  VALIDATION_2026_12_07_CLUES_PATH,
+  VALIDATION_2026_12_07_MANIFEST_PATH,
+  VALIDATION_GENERATION_METHOD,
+  assertValidation20261207Integrity,
+  loadValidation20261207Manifest
+} from './validation-2026-12-07'
 
 describe('rag-memorysim contract', () => {
   it('maps user-sim types to strata (E1-03)', () => {
@@ -304,5 +313,53 @@ describe('rag-memorysim contract', () => {
     const block = computeMetricBlock(clues, outputs)
     expect(block.medianLatencyMs).toBe(175)
     expect(block.medianColdLatencyMs).toBe(250)
+  })
+
+  it('validation-2026-12-07 manifest sha is reproducible and disjoint from holdout', () => {
+    expect(existsSync(VALIDATION_2026_12_07_CLUES_PATH)).toBe(true)
+    expect(existsSync(VALIDATION_2026_12_07_MANIFEST_PATH)).toBe(true)
+    const manifest = loadValidation20261207Manifest()
+    expect(manifest.kind).toBe('rag-memorysim-validation-2026-12-07')
+    expect(manifest.validationSeed).toBe(20261207)
+    expect(manifest.generationMethod).toBe(VALIDATION_GENERATION_METHOD)
+    expect(manifest.generationMethod.includes('no-llm')).toBe(true)
+    const integrity = assertValidation20261207Integrity()
+    expect(integrity.cluesSha256).toBe(manifest.cluesSha256)
+    expect(integrity.holdoutOverlapIds).toBe(0)
+    expect(integrity.holdoutOverlapTextHashes).toBe(0)
+    expect(manifest.clueCount).toBeGreaterThan(0)
+  })
+
+  it('Batch 3 coverable predicate requires bookmark+inverted+miss+not score/corroboration', () => {
+    const base: CandidateStageRow = {
+      clueId: 'c',
+      personaId: 'p',
+      stratum: 'exact',
+      sourceQueryType: 'concrete',
+      goldId: 'g',
+      goldType: 'bookmark',
+      postingHit: false,
+      invertedPool: false,
+      mergedCandidate: false,
+      probeSource: 'inverted',
+      keywordScore: 24,
+      keywordScoreReach10: true,
+      corroborationPass: true,
+      finalRank: null,
+      missReason: 'not_in_inverted_base'
+    }
+    expect(isBatch3Coverable(base)).toBe(true)
+    expect(isBatch3Coverable({ ...base, goldType: 'text_excerpt' })).toBe(false)
+    expect(isBatch3Coverable({ ...base, probeSource: 'scan' })).toBe(false)
+    expect(
+      isBatch3Coverable({ ...base, missReason: 'score_gate', keywordScoreReach10: false })
+    ).toBe(false)
+    expect(
+      isBatch3Coverable({
+        ...base,
+        missReason: 'corroboration_gate',
+        corroborationPass: false
+      })
+    ).toBe(false)
   })
 })
