@@ -187,7 +187,7 @@
     "weak_assoc": 52
   },
   "finalHead": "02983fbd287a21506fcbc97f6f24b28fcdffb43d",
-  "harnessContentSha256": "6beff17fff5caafc3db5eff182a78137b4eab210d451cb6ff7af85a4befcbd9f",
+  "harnessContentSha256": "5772af9de1edf371a84861847086d8ffcbc27167d401d59b7c3b50a87637e9a0",
   "kind": "rag-memorysim-e1",
   "llmModel": "deepseek-flash",
   "llmTemperature": 0,
@@ -229,7 +229,7 @@
   },
   "recallProdUnchanged": {
     "baselineHead": "a85380f423bd8fdcc744dc969d467393d09b9bc1",
-    "finalHead": "02983fbd287a21506fcbc97f6f24b28fcdffb43d",
+    "finalHead": "68e2b416160fc8b2ccfa8c91af7735332cace05f",
     "unchanged": false,
     "changedPaths": [
       "extension/src/core/recall/build-recall-framing-facts.ts",
@@ -254,7 +254,7 @@
       "extension/src/infrastructure/indexeddb/memory-notes-repository.ts",
       "extension/src/infrastructure/indexeddb/memory-notes-types.ts"
     ],
-    "command": "git diff --name-only a85380f423bd8fdcc744dc969d467393d09b9bc1..02983fbd287a21506fcbc97f6f24b28fcdffb43d -- extension/src/application/recall extension/src/core/recall extension/src/core/dreaming extension/src/infrastructure/indexeddb/memory-notes-repository.ts extension/src/infrastructure/indexeddb/memory-notes-meta-repository.ts extension/src/infrastructure/indexeddb/memory-notes-types.ts extension/src/infrastructure/indexeddb/memory-note-embedding-repository.ts extension/src/infrastructure/indexeddb/memory-note-embedding-types.ts"
+    "command": "git diff --name-only a85380f423bd8fdcc744dc969d467393d09b9bc1..68e2b416160fc8b2ccfa8c91af7735332cace05f -- extension/src/application/recall extension/src/core/recall extension/src/core/dreaming extension/src/infrastructure/indexeddb/memory-notes-repository.ts extension/src/infrastructure/indexeddb/memory-notes-meta-repository.ts extension/src/infrastructure/indexeddb/memory-notes-types.ts extension/src/infrastructure/indexeddb/memory-note-embedding-repository.ts extension/src/infrastructure/indexeddb/memory-note-embedding-types.ts"
   },
   "schemaVersion": 1,
   "splitSeed": 20261204,
@@ -295,5 +295,5 @@
     "空库门",
     "Dreaming note 加载保持生产双开关 OFF"
   ],
-  "e2ClosureHead": "02983fbd287a21506fcbc97f6f24b28fcdffb43d"
+  "e2ClosureHead": "68e2b416160fc8b2ccfa8c91af7735332cace05f"
 }

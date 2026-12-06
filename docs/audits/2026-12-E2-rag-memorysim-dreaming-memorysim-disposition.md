@@ -1,12 +1,13 @@
 ---
 title: 2026-12 E2 rag-memorysim Dreaming-Sem / MemorySim disposition
 created: 2026-12-06T17:26:18+08:00
-updated: 2026-12-06T18:42:00+08:00
+updated: 2026-12-06T21:21:16+08:00
 author: agent:cursor
 scope: extension/tests/eval/rag-memorysim E2 闭合核查（C1–C7）
 status: complete
 upstream: E1b run-2026-12-05_10-48-54 + E2 闭合核查批 Brief
 downstream: runs/run-2026-12-06_05-44-00 + frozen/derived/* + e2-acceptance-evidence.json
+note: E2.1 后六臂 metrics/evidence 由 JSONL 重生成（不重跑臂）；Dreaming-Sem 数字以重生成后为准
 ---
 
 # E2 Dreaming-Sem / MemorySim disposition（闭合核查）
@@ -133,13 +134,17 @@ Dreaming-Sem / MemorySim / Current 的 `latencyMs` 含 hosted 理解 + embed；*
 
 ## E2-C6 六臂微平均（n=896 · 同跑次 · 无 E1b 并表）
 
+> **E2.1 证据补齐（2026-12-06）：** 六臂 JSONL 未重跑；`write-e2-acceptance-evidence.mjs` 从 JSONL 重算 metrics/evidence。  
+> Dreaming-Sem 新数（命题覆盖修复后 896 真重跑）：R@1 **0.049** · R@5 **0.277** · MRR **0.148** · negFH **0.163** · fmRescue **0.214** · medLat **2663**。  
+> 命题修复走 eval `--derive-transport=deepseek_direct`（绕过 hosted 日配额；prompt = worker 镜像）。**E3 报告须保留该口径**，不得写成 hosted derive。
+
 | 臂                  |   R@1 |   R@5 |   MRR | nDCG@5 | negFH | negAbs | fmRescue | medLat | coldMedLat | err | meanLlm |
 | ------------------- | ----: | ----: | ----: | -----: | ----: | -----: | -------: | -----: | ---------: | --: | ------: |
 | rag_base            | 0.072 | 0.295 | 0.171 |  0.186 | 0.529 |  0.471 |    0.253 |      1 |   **null** |   0 |       0 |
 | rag_strong          | 0.097 | 0.346 | 0.182 |  0.223 |     0 |  1.000 |    0.291 |   6339 |       7996 |   0 |       2 |
 | yiveno_current      | 0.054 | 0.269 | 0.149 |  0.163 | 0.135 |  0.865 |    0.225 |   2386 |       2386 |   0 |       1 |
 | yiveno_core         | 0.054 | 0.266 | 0.146 |  0.160 | 0.135 |  0.865 |    0.236 |   43.5 |   **null** |   0 |       0 |
-| yiveno_dreaming_sem | 0.049 | 0.277 | 0.146 |  0.164 | 0.144 |  0.856 |    0.220 |   2683 |       2683 |   0 |       1 |
+| yiveno_dreaming_sem | 0.049 | 0.277 | 0.148 |  0.165 | 0.163 |  0.837 |    0.214 |   2663 |       2663 |   0 |       1 |
 | yiveno_memory_sim   | 0.057 | 0.266 | 0.150 |  0.164 | 0.173 |  0.827 |    0.225 |   1306 |       1306 |   0 |       1 |
 
 ### 原始 query type（R@5；false_memory=rescue；negative=negFH）
@@ -151,8 +156,8 @@ Dreaming-Sem / MemorySim / Current 的 `latencyMs` 含 hosted 理解 + embed；*
 | temporal          | 0.089 |  0.211 |   0.133 | 0.100 |        0.133 |      0.133 |
 | vague             | 0.114 |  0.114 |   0.068 | 0.068 |        0.068 |      0.068 |
 | associative       | 0.019 |  0.019 |   0.013 | 0.019 |        0.013 |      0.013 |
-| false_memory      | 0.253 |  0.291 |   0.225 | 0.236 |        0.220 |      0.225 |
-| negative（↓更好） | 0.529 |      0 |   0.135 | 0.135 |        0.144 |      0.173 |
+| false_memory      | 0.253 |  0.291 |   0.225 | 0.236 |        0.214 |      0.225 |
+| negative（↓更好） | 0.529 |      0 |   0.135 | 0.135 |        0.163 |      0.173 |
 
 ## E2-C7 门禁与提交
 

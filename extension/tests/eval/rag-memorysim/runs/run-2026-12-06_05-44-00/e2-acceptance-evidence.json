@@ -63,7 +63,7 @@
     "otherError": 0,
     "errorRate": 0
   },
-  "harnessContentSha256": "6beff17fff5caafc3db5eff182a78137b4eab210d451cb6ff7af85a4befcbd9f",
-  "manifestSha256": "871d82ac84e88729465a5057e4394593c927876ea0a771a03056c84065c8f7e2",
+  "harnessContentSha256": "5772af9de1edf371a84861847086d8ffcbc27167d401d59b7c3b50a87637e9a0",
+  "manifestSha256": "c984e689e27757958940426d77d37e4512200bff68cf2d967074b4092f4855ea",
   "writtenMetricsPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/run-2026-12-06_05-44-00/metrics.json"
 }
