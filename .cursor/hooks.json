@@ -6,6 +6,13 @@
         "command": "python3 .cursor/hooks/block_destructive_git.py",
         "timeout": 5
       }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "python3 .cursor/hooks/guard_mcp_writes.py",
+        "timeout": 5,
+        "failClosed": true
+      }
     ]
   }
 }

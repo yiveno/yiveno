@@ -226,6 +226,8 @@ pre-push **不跑** ESLint、全仓 typecheck；extension 变更时跑 **build +
 
 **命名：** 用户级 `mcp.json` 的 server key = `chrome-devtools`；Cursor 会话里该 server 的动态命名空间常显示为 `user-chrome-devtools`——**同一 MCP**，不是两个 server。
 
+**写门禁：** 远端/生产写 MCP（Supabase 写 SQL/迁移、Cloudflare 非 GET、`computer-use`、合并 PR 等）默认禁止；repo 内由 `.cursor/hooks.json` 的 `beforeMCPExecution` → `guard_mcp_writes.py`（`failClosed`）做确定性拦截。只读查询与普通 chrome-devtools 排查放行。用户级只读令牌与 Cursor 审批仍是真安全底线；hook 不能替代鉴权。
+
 改代码后**不能**只跑单测就报完成；触及扩展用户可感路径时，**必须**再跑 **Chrome DevTools MCP**（`chrome-devtools` / `user-chrome-devtools`）真机验证。
 
 | 范围 | MCP |
