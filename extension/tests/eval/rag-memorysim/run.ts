@@ -4,6 +4,7 @@
  * 用法（经 scripts/rag-memorysim-run.mjs）：
  *   bun run rag-memorysim:run -- --phase run-dev --arms rag_strong
  *   bun run rag-memorysim:run -- --phase run-holdout --arms rag_base --arm-isolation=process
+ *   bun run rag-memorysim:run -- --phase run-validation --arms yiveno_core --arm-isolation=process
  *   bun run rag-memorysim:run -- --phase derive
  *   bun run rag-memorysim:run -- --phase run-dev --arms yiveno_dreaming_sem,yiveno_memory_sim
  */
@@ -45,6 +46,11 @@ import { buildClueRunSplitMeta } from './holdout-split'
 import { createLlmClient } from './llm-client'
 import { buildArmMetricsReport } from './metrics-agg'
 import {
+  assertValidation20261207Integrity,
+  loadValidation20261207Clues,
+  loadValidation20261207Manifest
+} from './validation-2026-12-07'
+import {
   corpusShaFromFiles,
   ensureDerivedMemoryAnchors,
   ensureDerivedPropositions,
@@ -72,10 +78,11 @@ type Phase =
   | 'derive'
   | 'run-dev'
   | 'run-holdout'
+  | 'run-validation'
   | 'all'
   | 'handcheck'
 
-type ClueSplit = 'dev' | 'holdout'
+type ClueSplit = 'dev' | 'holdout' | 'validation'
 
 /** E2.1-3 / E3：臂间缓存隔离策略。 */
 type ArmIsolationMode = 'process' | 'clear-cache'
@@ -593,7 +600,26 @@ async function phaseRunDev(options: {
   const smoke = await smokeEmbed(apiBase, token)
   console.log('[rag-memorysim] embed smoke ok', smoke)
 
-  let clues = split === 'holdout' ? loadCluesHoldout() : loadCluesDev()
+  let validationIntegrity: ReturnType<typeof assertValidation20261207Integrity> | null = null
+  let validationManifestSha: string | null = null
+  let clues: FrozenClue[]
+  if (split === 'validation') {
+    validationIntegrity = assertValidation20261207Integrity()
+    const validationManifest = loadValidation20261207Manifest()
+    validationManifestSha = sha256File(
+      resolve(RAG_MS_FROZEN_DIR, 'validation-2026-12-07/manifest.json')
+    )
+    clues = loadValidation20261207Clues()
+    console.log(
+      `[rag-memorysim] validation integrity ok cluesSha=${validationIntegrity.cluesSha256} ` +
+        `n=${clues.length} expected=${validationManifest.clueCount} ` +
+        `holdoutOverlap=0 manifestFileSha=${validationManifestSha.slice(0, 12)}…`
+    )
+  } else if (split === 'holdout') {
+    clues = loadCluesHoldout()
+  } else {
+    clues = loadCluesDev()
+  }
   console.log(`[rag-memorysim] split=${split} clues=${clues.length}`)
   if (options.persona) {
     clues = clues.filter(c => c.personaId === options.persona)
@@ -673,23 +699,23 @@ async function phaseRunDev(options: {
   }
 
   const manifest = loadManifest()
-  /** 留出集禁止用 holdout 分数重校准；沿用冻结开发集阈值。 */
+  /** 留出集 / 验证集禁止用本集分数重校准；沿用冻结开发集阈值。 */
   let calibration: {
     method: string
     threshold: number
     details: unknown
   }
-  if (split === 'holdout') {
+  if (split === 'holdout' || split === 'validation') {
     const thr = manifest.ragBaseAbstainCalibration?.threshold
     if (typeof thr !== 'number' || !Number.isFinite(thr)) {
-      throw new Error('holdout_missing_frozen_rag_base_abstain_threshold')
+      throw new Error(`${split}_missing_frozen_rag_base_abstain_threshold`)
     }
     calibration = {
       method: 'frozen_dev_threshold',
       threshold: thr,
       details: manifest.ragBaseAbstainCalibration.details
     }
-    console.log('[rag-memorysim] holdout rag_base abstain = frozen_dev_threshold', thr)
+    console.log(`[rag-memorysim] ${split} rag_base abstain = frozen_dev_threshold`, thr)
   } else {
     const posTop1: number[] = []
     const negTop1: number[] = []
@@ -745,7 +771,10 @@ async function phaseRunDev(options: {
   }
   const cacheSha = embed.flushCache()
   manifest.embedCacheSha256 = cacheSha
-  saveManifest(manifest)
+  // 验证集一次性验真：禁止回写主冻结 manifest（避免污染开发集阈值 / 缓存 sha）
+  if (split !== 'validation') {
+    saveManifest(manifest)
+  }
   console.log(
     `[rag-memorysim] E2 strong config frozen id=${RAG_STRONG_CONFIG_ID} promptsSha=${strongFrozen.promptsSha256.slice(0, 12)}…`
   )
@@ -942,7 +971,9 @@ async function phaseRunDev(options: {
   llm.flushCache()
   const finalCacheSha = embed.flushCache()
   manifest.embedCacheSha256 = finalCacheSha
-  saveManifest(manifest)
+  if (split !== 'validation') {
+    saveManifest(manifest)
+  }
 
   for (const arm of selectedArms) {
     writeArmJsonl(resolve(outDir, `${arm}.jsonl`), outputsByArm[arm])
@@ -962,6 +993,8 @@ async function phaseRunDev(options: {
     latencyValidity[arm] = latencyValidityForArm(arm, outputsByArm[arm])
   }
 
+  const phaseForLatencyHint =
+    split === 'holdout' ? 'run-holdout' : split === 'validation' ? 'run-validation' : 'run-dev'
   const report = {
     schemaVersion: 1,
     kind: splitMeta.kind,
@@ -974,10 +1007,11 @@ async function phaseRunDev(options: {
     armIsolation,
     e3LatencyRunMode:
       armIsolation === 'process'
-        ? `E3：每臂独立进程（推荐）\`bun run rag-memorysim:run -- --phase ${split === 'holdout' ? 'run-holdout' : 'run-dev'} --arms <arm> --arm-isolation=process\``
+        ? `E3：每臂独立进程（推荐）\`bun run rag-memorysim:run -- --phase ${phaseForLatencyHint} --arms <arm> --arm-isolation=process\``
         : 'E3：同进程臂间清缓存 `--arm-isolation=clear-cache`（索引内存复用；清 embed/llm 磁盘缓存）',
     abstainThreshold: calibration.threshold,
-    abstainThresholdSource: split === 'holdout' ? 'frozen_dev' : 'calibrated_on_run_clues',
+    abstainThresholdSource:
+      split === 'holdout' || split === 'validation' ? 'frozen_dev' : 'calibrated_on_run_clues',
     strongConfigId: RAG_STRONG_CONFIG_ID,
     strongFailureSurface: strongFailure,
     latencyClock: 'process.hrtime.bigint_ms',
@@ -997,14 +1031,26 @@ async function phaseRunDev(options: {
     manifestSha256: sha256File(resolve(RAG_MS_FROZEN_DIR, 'manifest.json')),
     harnessContentSha256: manifest.harnessContentSha256 ?? null,
     recallProdUnchanged: manifest.recallProdUnchanged ?? null,
-    holdoutNotRun: splitMeta.holdoutNotRun
+    holdoutNotRun: splitMeta.holdoutNotRun,
+    ...(split === 'validation'
+      ? {
+          validationCluesSha256: validationIntegrity?.cluesSha256 ?? null,
+          validationManifestFileSha256: validationManifestSha,
+          validationStratumCounts: validationIntegrity?.stratumCounts ?? null,
+          validationHoldoutOverlapIds: validationIntegrity?.holdoutOverlapIds ?? 0,
+          validationHoldoutOverlapTextHashes: validationIntegrity?.holdoutOverlapTextHashes ?? 0
+        }
+      : {})
   }
   writeFileSync(resolve(outDir, 'metrics.json'), `${stableStringify(report)}\n`, 'utf8')
-  writeFileSync(
-    resolve(RAG_MS_RUNS_DIR, 'latest-metrics.json'),
-    `${stableStringify(report)}\n`,
-    'utf8'
-  )
+  // 验证集验真不覆盖 latest-metrics（保留开发集最近跑次指针）
+  if (split !== 'validation') {
+    writeFileSync(
+      resolve(RAG_MS_RUNS_DIR, 'latest-metrics.json'),
+      `${stableStringify(report)}\n`,
+      'utf8'
+    )
+  }
   console.log('[rag-memorysim] metrics summary')
   for (const arm of selectedArms) {
     const m = metrics[arm]!.micro
@@ -1140,8 +1186,9 @@ export async function runRagMemorysimCli(): Promise<void> {
     await phaseHandcheck()
     return
   }
-  if (phase === 'run-dev' || phase === 'run-holdout') {
-    const split: ClueSplit = phase === 'run-holdout' ? 'holdout' : 'dev'
+  if (phase === 'run-dev' || phase === 'run-holdout' || phase === 'run-validation') {
+    const split: ClueSplit =
+      phase === 'run-holdout' ? 'holdout' : phase === 'run-validation' ? 'validation' : 'dev'
     // clear-cache：多臂时按臂串行并在臂前清缓存（索引已在内存）
     if (runOpts.armIsolation === 'clear-cache' && (runOpts.arms?.length ?? 6) > 1) {
       const arms = runOpts.arms ?? [...RAG_MS_ARMS]

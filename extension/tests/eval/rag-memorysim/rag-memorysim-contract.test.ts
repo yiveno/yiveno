@@ -258,6 +258,13 @@ describe('rag-memorysim contract', () => {
     expect(dev.kind).toBe('rag-memorysim-e2-dev')
   })
 
+  it('validation run meta keeps holdoutNotRun=true and uses validation kind', () => {
+    const validation = buildClueRunSplitMeta('validation')
+    expect(validation.split).toBe('validation')
+    expect(validation.holdoutNotRun).toBe(true)
+    expect(validation.kind).toBe('rag-memorysim-validation-2026-12-07')
+  })
+
   it('cold median excludes cacheHit rows (E2.1-3)', () => {
     const clues: FrozenClue[] = [
       {

@@ -49,17 +49,24 @@ export function loadFrozenHoldoutClues(): FrozenClue[] {
   ) as FrozenClue[]
 }
 
-/** 跑次报告元字段：dev 保持 holdoutNotRun=true；holdout 必须 false。 */
-export function buildClueRunSplitMeta(split: 'dev' | 'holdout'): {
-  split: 'dev' | 'holdout'
+/** 跑次报告元字段：dev/validation 保持 holdoutNotRun=true；holdout 必须 false。 */
+export function buildClueRunSplitMeta(split: 'dev' | 'holdout' | 'validation'): {
+  split: 'dev' | 'holdout' | 'validation'
   holdoutNotRun: boolean
-  kind: 'rag-memorysim-e2-dev' | 'rag-memorysim-e3-holdout'
+  kind: 'rag-memorysim-e2-dev' | 'rag-memorysim-e3-holdout' | 'rag-memorysim-validation-2026-12-07'
 } {
   if (split === 'holdout') {
     return {
       split: 'holdout',
       holdoutNotRun: false,
       kind: 'rag-memorysim-e3-holdout'
+    }
+  }
+  if (split === 'validation') {
+    return {
+      split: 'validation',
+      holdoutNotRun: true,
+      kind: 'rag-memorysim-validation-2026-12-07'
     }
   }
   return {
