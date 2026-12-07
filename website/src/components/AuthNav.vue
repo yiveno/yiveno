@@ -7,21 +7,37 @@ import {
   type WebsiteAuthLivenessStop
 } from '../services/auth-session-liveness'
 import { extractProfileFromUserMetadata } from '../services/extension-auth-handoff'
+import { isWebsiteLoginPath } from '../services/is-website-login-path'
 import { clearNavIsProCache, readNavIsProCache } from '../services/nav-pro-badge-cache'
 import { subscribeExtensionAuthChanged } from '../services/ui-bridge'
 
 defineOptions({ name: 'AuthNav' })
 
+const props = defineProps<{
+  /**
+   * 由 Astro 注入的当前 pathname（SSR/CSR 同源）。
+   * 缺省时回退 window（仅客户端孤立挂载 / 测试）。
+   */
+  pathname?: string
+}>()
+
 const user = ref<{ email?: string; avatarUrl?: string; name?: string } | null>(null)
 /** Pro 时顶栏头像 1px Sage 环；优先读会话缓存，不对账堵导航。 */
 const isPro = ref(false)
 const loading = ref(true)
-/** /login 页本身已是登录壳，顶栏不再挂 Sign in 入口 */
+/**
+ * /login 壳不展示 Sign in。
+ * 必须用 Astro 传入的 pathname，禁止 SSR 读 window（否则恒 false → hydration mismatch）。
+ */
 const isLoginPage = computed(() => {
+  const fromProp = props.pathname?.trim()
+  if (fromProp) {
+    return isWebsiteLoginPath(fromProp)
+  }
   if (typeof window === 'undefined') {
     return false
   }
-  return window.location.pathname === '/login' || window.location.pathname.startsWith('/login/')
+  return isWebsiteLoginPath(window.location.pathname)
 })
 let stopLiveness: WebsiteAuthLivenessStop | null = null
 let stopExtensionAuth: (() => void) | null = null

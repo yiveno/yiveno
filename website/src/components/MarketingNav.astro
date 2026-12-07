@@ -21,6 +21,6 @@ const { waitlist = false } = Astro.props
   </a>
   <div class="site-nav__spacer"></div>
   {/* Pricing：顶栏仍隐藏；页脚已链 /pricing 供爬虫与用户发现。Support / 语言在页脚。 */}
-  <AuthNav client:idle />
+  <AuthNav client:idle pathname={Astro.url.pathname} />
   <UiBridgeHost client:idle />
 </nav>
