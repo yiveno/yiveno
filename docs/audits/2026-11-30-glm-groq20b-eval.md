@@ -1,7 +1,7 @@
 ---
 title: 2026-11-30 候选 eval 第二轮（glm-4.7-flash + gpt-oss-20b）
 created: 2026-11-30 19:19 +0800
-updated: 2026-11-30 22:13 +0800
+updated: 2026-12-07 18:29 +0800
 author: agent:cursor
 scope: 只评测；Stage 1 70 条 harness；候选 Workers AI glm-4.7-flash 与 Groq gpt-oss-20b；不改产品代码、不改生产配置、不扩展 Worker adapter
 status: complete
@@ -69,7 +69,6 @@ downstream:
 
 ### 产物
 
-- run：`extension/tests/eval/clue-chain/runs/run-compat-candidate-workers-ai-glm-4.7-flash_2026-11-30_14-12-35_73384051.json`
 - 指针：`extension/tests/eval/clue-chain/runs/latest-compat-glm.json`
 - 冒烟 1 条：`extension/tests/eval/clue-chain/runs/probes/smoke-glm-1case_2026-11-30.json`
 

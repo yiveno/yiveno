@@ -28,11 +28,6 @@ bun docs/design/brand-assets/_captures/shot-extension-store.mjs
 # 产出在 _captures/；定稿后拷入本目录并更新契约 + CHROMEWEBSTORE.md
 ```
 
-## 非上传文件
-
-- `chrome-web-store-small-promo.png` / `chrome-web-store-marquee.png` — 设计溯源大图（尺寸不合规）
-- `archive-screenshot-01-brand-focus-1280x800.png` / `archive-screenshot-02-brand-connect-1280x800.png` — 旧品牌 hero 临时图
-
 ## 溯源
 
 - 2026-10-31：Screenshot 1–3 由 Playwright 加载仓库 `dist/` 截取（独立 Profile · 空库）。

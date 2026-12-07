@@ -1,7 +1,7 @@
 ---
 title: 2026-11-27 CF Gateway compat 候选模型 Stage 1 解析评测
 created: 2026-11-27 14:44 +0800
-updated: 2026-11-27 16:25 +0800
+updated: 2026-12-07 18:29 +0800
 author: agent:cursor
 scope: 只评测；经 CF Gateway compat 对照 deepseek-flash，候选 gemini-3.5-flash-lite 与 groq gpt-oss-120b；不切换生产、不改产品代码与生产配置
 status: complete
@@ -74,10 +74,7 @@ downstream:
 
 ### 产物路径
 
-- 对照：`extension/tests/eval/clue-chain/runs/run-compat-control-deepseek-flash_2026-11-27_06-17-59_6465e312.json`
-- 候选 A：`extension/tests/eval/clue-chain/runs/run-compat-candidate-gemini-3.5-flash-lite_2026-11-27_06-43-43_6465e312.json`
-- 候选 B：`extension/tests/eval/clue-chain/runs/run-compat-candidate-groq-gpt-oss-120b_2026-11-27_08-25-16_af697093.json`
-- 指针：`latest-compat-deepseek.json` / `latest-compat-gemini.json` / `latest-compat-groq.json`
+- 指针：`extension/tests/eval/clue-chain/runs/latest-compat-deepseek.json` / `latest-compat-gemini.json` / `latest-compat-groq.json`
 
 ## 3. 失败聚类
 
