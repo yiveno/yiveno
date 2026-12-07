@@ -23,10 +23,7 @@
     },
     "cloudflare-api": {
       "type": "http",
-      "url": "https://mcp.cloudflare.com/mcp",
-      "headers": {
-        "Authorization": "${env:CLOUDFLARE_API_AUTHORIZATION}"
-      }
+      "url": "https://mcp.cloudflare.com/mcp"
     }
   }
 }
