@@ -16,6 +16,4 @@
 
 **边界：** 本 hook 是 repo 内确定性闸门；用户级只读令牌与 Cursor MCP 审批仍是真安全底线。不确定只读时返回 `ask`。
 
-`session_start_context.py` 保留作备用，**已从 hooks.json 移除**（避免与 session-boot 重复占上下文）。
-
 修改后保存 `hooks.json`；未生效时重载 Cursor 窗口。

@@ -107,7 +107,7 @@ bun run env:docs:sync
 - **target 必需集：** `website` / `extension` 只要求 `SUPABASE_URL` + `SUPABASE_ANON_KEY`；`worker` / `all` 另要求 `SUPABASE_SERVICE_ROLE_KEY`（避免 extension `build:prod` 被 worker 机密绑架）
 - **production 额外硬门：** 合并后的 `PUBLIC_SUPABASE_URL`、`PUBLIC_SUPABASE_ANON_KEY`、`PUBLIC_TURNSTILE_SITE_KEY` 任一为空即失败（官网 `/login` Supabase session + Turnstile；`PUBLIC_SUPABASE_*` 由 production profile 的 `SUPABASE_*` 映射，`PUBLIC_TURNSTILE_SITE_KEY` 仍来自 shared / Pages）。`website` 的 `build:prod` 会先跑该 check；check 日志只报变量名与 `(set)/(missing)`，不打印值。缺失即失败，避免静默部署后出现 `PUBLIC_SUPABASE_ANON_KEY 未配置` / bot check not configured
 - **process.env 覆盖可见性：** check（及 sync 非 quiet）会列出被 `process.env` 覆盖的**键名**（不列值）；development 的 Supabase 三键**禁止**被 process.env 覆盖
-- **Pages Git 构建：** 无本地 `.env.*.local` 时，`scripts/dev-env.mjs` 会从构建环境变量（白名单键）合并进源 env；`SUPABASE_URL` / `SUPABASE_ANON_KEY` 作 **production profile** 注入（与本地 `.env.production.local` 同名），`PUBLIC_TURNSTILE_SITE_KEY` 仍为 shared 同名。旧名 `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` 仍可作为 `SUPABASE_*` 别名。`build:prod` 带 `--target=website` 时只要求官网所需键，不拦 worker-only 机密（`SERVICE_ROLE`）。调用一律 `bun --no-env-file`（避免 Bun 自动灌入本地 `.env.*.local` 污染 production）；遗留 `worker/scripts/sync-env.sh` / `website/dev.sh` 同此
+- **Pages Git 构建：** 无本地 `.env.*.local` 时，`scripts/dev-env.mjs` 会从构建环境变量（白名单键）合并进源 env；`SUPABASE_URL` / `SUPABASE_ANON_KEY` 作 **production profile** 注入（与本地 `.env.production.local` 同名），`PUBLIC_TURNSTILE_SITE_KEY` 仍为 shared 同名。旧名 `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` 仍可作为 `SUPABASE_*` 别名。`build:prod` 带 `--target=website` 时只要求官网所需键，不拦 worker-only 机密（`SERVICE_ROLE`）。调用一律 `bun --no-env-file`（避免 Bun 自动灌入本地 `.env.*.local` 污染 production）；遗留 `website/dev.sh` 同此
 
 ## 键表（由 manifest 生成）
 

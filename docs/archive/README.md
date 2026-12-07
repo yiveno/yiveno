@@ -33,8 +33,7 @@ archive/
 │   ├── Skills-复查-Issues.md         # Skills 复查 Issues（已结案）
 │   ├── R4-Phase-E-验收与eval.md     # R4 验收文档（已落地）
 │   ├── R4-Outcome-Labeling-P2-校准.md  # Outcome Labeling 校准（已合并）
-│   ├── Yiveno-logo-asset-generation-prompt.md  # Logo 生成 prompt
-│   └── snap-css-to-space-radius.mjs  # 一次性 CSS space/radius 对齐（按需）
+│   └── Yiveno-logo-asset-generation-prompt.md  # Logo 生成 prompt
 │
 ├── audits/                            # 过期只读审计快照（2026-09；非权威）
 │   ├── Yiveno-现实地图.md
