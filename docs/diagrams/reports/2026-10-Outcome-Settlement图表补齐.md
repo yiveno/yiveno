@@ -5,7 +5,7 @@ author: agent:cursor
 scope: Mermaid 第七阶段 · 补登记图 recall.outcome-settlement-channels（只改运行时宿主 / registry / 本报告；不改业务代码）
 status: done
 upstream:
-  - docs/diagrams/reports/2026-10-全局图表覆盖与风险盘点.md
+  - docs/diagrams/reports/2026-10-全局图表覆盖状态重新盘点.md
   - docs/diagrams/reports/2026-10-Capture-Open图表语义复审.md
   - docs/diagrams/registry.json
   - docs/engineering/Yiveno-Mermaid图表规范.md

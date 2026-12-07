@@ -7,7 +7,7 @@ status: done
 upstream:
   - docs/diagrams/reports/2026-10-Omnibox-Bookmark双链路盘点.md
   - docs/diagrams/reports/2026-10-Omnibox-Offline-Recall图表补齐.md
-  - docs/diagrams/reports/2026-10-全局图表覆盖与风险盘点.md
+  - docs/diagrams/reports/2026-10-全局图表覆盖状态重新盘点.md
   - docs/diagrams/registry.json
   - docs/engineering/Yiveno-Mermaid图表规范.md
   - docs/architecture/Yiveno-运行时架构流程-v1.md

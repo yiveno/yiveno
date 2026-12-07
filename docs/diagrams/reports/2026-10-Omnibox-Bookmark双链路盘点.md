@@ -5,7 +5,7 @@ author: agent:cursor
 scope: Mermaid 第九阶段 · Omnibox Offline Recall vs Bookmark Chrome→IDB Ingest 双链路对比盘点（只报告、不新增图、不改 Registry/业务代码）
 status: done
 upstream:
-  - docs/diagrams/reports/2026-10-全局图表覆盖与风险盘点.md
+  - docs/diagrams/reports/2026-10-全局图表覆盖状态重新盘点.md
   - docs/diagrams/reports/2026-10-Normative文档引用路径校准.md
   - docs/diagrams/registry.json
   - docs/engineering/Yiveno-Mermaid图表规范.md

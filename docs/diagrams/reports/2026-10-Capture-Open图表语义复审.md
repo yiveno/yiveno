@@ -5,7 +5,7 @@ author: agent:cursor
 scope: Mermaid 第四阶段 · Capture / Open 登记图逐边语义复审（改图 + 报告；不新增图、不改业务代码）
 status: done
 upstream:
-  - docs/diagrams/reports/2026-10-全局图表覆盖与风险盘点.md
+  - docs/diagrams/reports/2026-10-全局图表覆盖状态重新盘点.md
   - docs/diagrams/registry.json
   - docs/engineering/Yiveno-Mermaid图表规范.md
   - docs/architecture/Yiveno-运行时架构流程-v1.md
@@ -51,7 +51,7 @@ downstream:
 
 | 路径                                                        | 用途                                                          |
 | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| `docs/diagrams/reports/2026-10-全局图表覆盖与风险盘点.md`   | 序 1 触发；风险「中 / 中低」                                  |
+| `docs/diagrams/reports/2026-10-全局图表覆盖状态重新盘点.md` | 序 1 触发；风险「中 / 中低」                                  |
 | `docs/engineering/Yiveno-Mermaid图表规范.md`                | 代码优先；不确定不编边                                        |
 | `docs/architecture/Yiveno-运行时架构流程-v1.md` §3.1 / §3.3 | 宿主 + 散文入口表                                             |
 | `docs/product/Yiveno-产品文档-v4.0.md`                      | Capture enrichment 插座；§7.2 open≠settled / 裸 open≠verified |

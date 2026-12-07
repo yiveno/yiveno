@@ -5,7 +5,7 @@ author: agent:cursor
 scope: Mermaid 第六阶段 · 补登记图 sync.excerpt-cloud-pro-gate（只改 ADR-017 / registry / 本报告；不改业务代码）
 status: done
 upstream:
-  - docs/diagrams/reports/2026-10-全局图表覆盖与风险盘点.md
+  - docs/diagrams/reports/2026-10-全局图表覆盖状态重新盘点.md
   - docs/diagrams/reports/2026-10-Auth-Extension-Session图表补齐.md
   - docs/diagrams/registry.json
   - docs/engineering/Yiveno-Mermaid图表规范.md
