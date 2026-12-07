@@ -19,6 +19,21 @@ export const CAPTURE_ECHO_RECENT_EXCLUDE_MS = 7 * 24 * 60 * 60 * 1000
 export const CAPTURE_ECHO_MIN_TERM_HITS = 2
 
 /**
+ * 回响候选池查询最多带入的可用词项数。
+ * Vault `allTermsHit` 要求查询每个词项都命中；词太多相关旧存进不了池。
+ */
+export const CAPTURE_ECHO_VAULT_QUERY_MAX_TERMS = 4
+
+/**
+ * 池查询侧「特异词」下限：过短拉丁词（如 when/in/the）易噪声。
+ * 含非 ASCII 的词面（汉字块等）用 {@link CAPTURE_ECHO_VAULT_CJK_TERM_MIN_LEN}。
+ */
+export const CAPTURE_ECHO_VAULT_LATIN_TERM_MIN_LEN = 4
+
+/** 非 ASCII 词面最短保留长度（单汉字过泛，至少 2）。 */
+export const CAPTURE_ECHO_VAULT_CJK_TERM_MIN_LEN = 2
+
+/**
  * 静默书签（无附注）须更严：至少 3 个可用词面命中，
  * 且仅当本轮无「带附注」或「主动摘录」候选时才出。
  */
@@ -49,6 +64,58 @@ export interface ResolveCaptureEchoInput {
   excludeItemId?: string | null
   /** 冻结「现在」（测试可注入） */
   nowMs?: number
+}
+
+/** 是否算池查询侧的特异/可用词（优先长词：丢掉过短拉丁噪声）。 */
+export function isCaptureEchoVaultQueryTerm(term: string): boolean {
+  const trimmed = term.trim()
+  if (!trimmed) {
+    return false
+  }
+  const hasNonAscii = /[^\u0000-\u007f]/.test(trimmed)
+  if (hasNonAscii) {
+    return trimmed.length >= CAPTURE_ECHO_VAULT_CJK_TERM_MIN_LEN
+  }
+  return trimmed.length >= CAPTURE_ECHO_VAULT_LATIN_TERM_MIN_LEN
+}
+
+/**
+ * 从选区抽出回响候选池用的 Vault 查询串（仅词项，不含原文整句）。
+ *
+ * 取法：
+ * 1. `parseRecallClue` → `contentTerms`
+ * 2. `normalizeContentTermsForCorroboration` 去虚词/弱残留并去重
+ * 3. 优先长词与特异词：丢掉过短拉丁词（长度小于 4）与过短汉字块（长度小于 2）；
+ *    按出现顺序取前 {@link CAPTURE_ECHO_VAULT_QUERY_MAX_TERMS} 个
+ *    （不按全文最长噪声词排序，避免拖垮 allTermsHit）
+ * 4. 滤短后不足 2 个 → 回退到未滤短的可用集再按出现顺序取前 N
+ * 5. 仍不足 {@link CAPTURE_ECHO_MIN_TERM_HITS} → 返回 null（不查、不回响）
+ *
+ * 动机：`searchVaultItems` / `rankMemoryItemsByKeywordConformance` 要求
+ * 查询每个可用词项都命中（allTermsHit）；长选区原文切出几十词时相关旧存几乎进不了池。
+ */
+export function buildCaptureEchoVaultQuery(
+  selectedText: string,
+  options?: { nowMs?: number }
+): string | null {
+  const trimmed = selectedText.trim()
+  if (!trimmed) {
+    return null
+  }
+  const parsed = parseRecallClue(trimmed, {
+    ...(options?.nowMs !== undefined ? { nowMs: options.nowMs } : {})
+  })
+  const usable = normalizeContentTermsForCorroboration(parsed.contentTerms)
+  if (usable.length < CAPTURE_ECHO_MIN_TERM_HITS) {
+    return null
+  }
+  const specific = usable.filter(isCaptureEchoVaultQueryTerm)
+  const source = specific.length >= CAPTURE_ECHO_MIN_TERM_HITS ? specific : usable
+  const picked = source.slice(0, CAPTURE_ECHO_VAULT_QUERY_MAX_TERMS)
+  if (picked.length < CAPTURE_ECHO_MIN_TERM_HITS) {
+    return null
+  }
+  return picked.join(' ')
 }
 
 /**

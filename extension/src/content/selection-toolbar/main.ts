@@ -9,7 +9,7 @@ import {
   type CaptureEchoPresentation
 } from '@/core/recall/capture-echo-presentation'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
-import { resolveCaptureEcho } from '@/core/recall/resolve-capture-echo'
+import { buildCaptureEchoVaultQuery, resolveCaptureEcho } from '@/core/recall/resolve-capture-echo'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
 import {
   isGettingStartedPageUrl,
@@ -858,6 +858,7 @@ function showCaptureEcho(presentation: CaptureEchoPresentation, tier: 0 | 1 | 2)
 /**
  * 保存成功浮层已展示后异步查旧存；不 await、不阻塞保存态。
  * 查到时若面板已收起则丢弃；异常静默。
+ * 候选池查询用意图词项（见 {@link buildCaptureEchoVaultQuery}），禁止整段选区原文。
  */
 function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId?: string }): void {
   const selectedText = input.selectedText.trim()
@@ -869,7 +870,11 @@ function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId
       if (!ensureLiveContext()) {
         return
       }
-      const query = selectedText.slice(0, 200)
+      // 取前 3–4 个可用 contentTerms；不足 2 个则不查、不回响。
+      const query = buildCaptureEchoVaultQuery(selectedText)
+      if (!query) {
+        return
+      }
       const response = await searchVaultItems({ query, limit: 50, offset: 0 })
       if (!ensureLiveContext()) {
         return
