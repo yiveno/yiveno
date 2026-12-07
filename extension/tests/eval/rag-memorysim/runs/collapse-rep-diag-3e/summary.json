@@ -1,0 +1,58 @@
+{
+  "kind": "ag-opt-03-batch-3e-collapse-rep-diag",
+  "understandMode": "rules_parse_only",
+  "hostedLlmCalls": 0,
+  "queryEmbed": "cache_prefer_buildClueEmbeddingText",
+  "still50": 50,
+  "merge22": 22,
+  "unionCases": 51,
+  "overlapStillAndMerge": 21,
+  "classCountsStill50": {
+    "rule_fixable": 0,
+    "needs_sibling_slot": 13,
+    "irrecoverable": 37
+  },
+  "classCountsMerge22": {
+    "rule_fixable": 1,
+    "needs_sibling_slot": 9,
+    "irrecoverable": 12
+  },
+  "classCountsUnion": {
+    "rule_fixable": 1,
+    "needs_sibling_slot": 13,
+    "irrecoverable": 37
+  },
+  "winRuleCountsStill50": {
+    "score": 50,
+    "note": 0,
+    "lastOpenedAt": 0,
+    "openCount": 0,
+    "createdAt": 0,
+    "id": 0
+  },
+  "winRuleCountsMerge22": {
+    "score": 21,
+    "note": 0,
+    "lastOpenedAt": 0,
+    "openCount": 0,
+    "createdAt": 0,
+    "id": 0
+  },
+  "typePairCountsStill50": {
+    "excerpt→excerpt": 50
+  },
+  "typePairCountsMerge22": {
+    "excerpt→excerpt": 22
+  },
+  "scoreOnlySaveStill50": 0,
+  "scoreOnlySaveMerge22": 0,
+  "scoreOnlyHurtGoldWasRep": 1,
+  "firstSeenSaveStill50": 0,
+  "trajCheck": {
+    "still50FromRows": 50,
+    "merge22FromRows": 22,
+    "collapseLimit": 125
+  },
+  "rowsPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/collapse-rep-diag-3e/rows.jsonl",
+  "summaryPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/collapse-rep-diag-3e/summary.json"
+}
