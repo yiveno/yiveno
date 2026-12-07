@@ -2,16 +2,32 @@ import type { CaptureEntry } from '@/core/memory/capture-entry'
 import { buildRegionConfirmSelection } from '@/core/capture/region-confirm'
 import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { buildCaptureSavedPreview, buildRecallPrefillClue } from '@/core/recall/build-prefill-clue'
+import {
+  buildCaptureEchoPresentation,
+  ECHO_AUTO_COLLAPSE_MS,
+  planCaptureEchoUi,
+  type CaptureEchoPresentation
+} from '@/core/recall/capture-echo-presentation'
+import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
+import { resolveCaptureEcho } from '@/core/recall/resolve-capture-echo'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
 import {
   isGettingStartedPageUrl,
   isSavablePageUrl
 } from '@/infrastructure/browser/active-tab-reader'
 import {
+  recordCaptureEchoOpenClicked,
+  recordCaptureEchoShown,
+  type CaptureEchoTelemetrySession
+} from '@/infrastructure/analytics/capture-echo-telemetry'
+import {
   captureRegionPreview,
   captureTextExcerpt,
   deleteMemoryItem,
-  openRecallShell
+  navigateActiveTab,
+  openRecallShell,
+  recordMemoryOpen,
+  searchVaultItems
 } from '@/infrastructure/messaging/background-client'
 import {
   startRegionCaptureOverlay,
@@ -56,7 +72,7 @@ import {
   parseUserSettings,
   USER_SETTINGS_STORAGE_KEY
 } from '@/core/settings/user-settings'
-import { initUiLocaleFromSettings, t } from '@/infrastructure/i18n/t'
+import { getUILanguage, initUiLocaleFromSettings, t } from '@/infrastructure/i18n/t'
 import { warnIfContentScriptMessagesMissing } from '@/infrastructure/i18n/extension-i18n-boot'
 import { isMemoryErrorCode, tMemoryError } from '@/infrastructure/i18n/memory-error'
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
@@ -109,6 +125,16 @@ let savedRegionThumbEl: HTMLImageElement | null = null
 let savedUndoButton: HTMLButtonElement | null = null
 let savedHintEl: HTMLElement | null = null
 let savedRecallButton: HTMLButtonElement | null = null
+/** 保存时回响行（默认隐藏；命中旧存后展示）。 */
+let savedEchoEl: HTMLElement | null = null
+let savedEchoTextEl: HTMLElement | null = null
+let savedEchoOpenButton: HTMLButtonElement | null = null
+/** 回响自动收起定时器（仅收起回响行，不改 5s 面板收起）。 */
+let echoCollapseTimer: ReturnType<typeof setTimeout> | null = null
+/** 当前展示的回响条目（展开参考用）。 */
+let activeEchoPresentation: CaptureEchoPresentation | null = null
+/** 回响埋点会话（shown → open_clicked 配对）。 */
+let activeEchoTelemetrySession: CaptureEchoTelemetrySession | null = null
 /** 框选确认编辑区（工具条下方：缩略图 + 可编辑正文；与划词同线）。 */
 let regionConfirmPanel: HTMLElement | null = null
 let regionConfirmThumbEl: HTMLImageElement | null = null
@@ -527,6 +553,25 @@ function ensureToolbarHost(): void {
   savedHintEl = document.createElement('p')
   savedHintEl.className = 'saved-hint'
   savedHintEl.classList.add('is-hidden')
+  savedEchoEl = document.createElement('div')
+  savedEchoEl.className = 'saved-echo is-hidden'
+  savedEchoTextEl = document.createElement('p')
+  savedEchoTextEl.className = 'saved-echo-text'
+  savedEchoOpenButton = document.createElement('button')
+  savedEchoOpenButton.type = 'button'
+  savedEchoOpenButton.className = 'saved-echo-open'
+  savedEchoOpenButton.textContent = safeT('selection_toolbar_capture_echo_open') ?? 'Open reference'
+  savedEchoOpenButton.setAttribute(
+    'aria-label',
+    safeT('selection_toolbar_capture_echo_open_aria') ?? 'Open the related saved item'
+  )
+  savedEchoOpenButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
+  savedEchoOpenButton.addEventListener('click', event => {
+    event.preventDefault()
+    event.stopPropagation()
+    void handleCaptureEchoOpenClick()
+  })
+  savedEchoEl.append(savedEchoTextEl, savedEchoOpenButton)
   savedRecallButton = document.createElement('button')
   savedRecallButton.type = 'button'
   savedRecallButton.className = 'saved-recall-button is-hidden'
@@ -542,6 +587,7 @@ function ensureToolbarHost(): void {
     savedRegionThumbEl,
     savedUndoButton,
     savedHintEl,
+    savedEchoEl,
     savedRecallButton
   )
 
@@ -742,6 +788,155 @@ function showSavedFeedback(input: {
     }
   }
   savedFeedbackPanel.classList.add('is-open')
+  hideCaptureEcho()
+}
+
+function clearEchoCollapseTimer(): void {
+  if (echoCollapseTimer) {
+    clearTimeout(echoCollapseTimer)
+    echoCollapseTimer = null
+  }
+}
+
+/** 收起回响行（不改保存主文案 / 撤销 / 用这段来找）。 */
+function hideCaptureEcho(): void {
+  clearEchoCollapseTimer()
+  activeEchoPresentation = null
+  activeEchoTelemetrySession = null
+  if (savedEchoTextEl) {
+    savedEchoTextEl.textContent = ''
+  }
+  if (savedEchoEl) {
+    savedEchoEl.classList.add('is-hidden')
+  }
+  if (savedEchoOpenButton) {
+    savedEchoOpenButton.disabled = false
+  }
+}
+
+/** 命中后展示回响；2s 不点则自动收起回响行（面板 5s 不变）。 */
+function showCaptureEcho(presentation: CaptureEchoPresentation, tier: 0 | 1 | 2): void {
+  if (!savedEchoEl || !savedEchoTextEl || !savedEchoOpenButton || !savedFeedbackPanel) {
+    return
+  }
+  let line: string
+  try {
+    line = presentation.hasNote
+      ? t('selection_toolbar_capture_echo_with_note', [
+          presentation.relativeTime,
+          presentation.preview
+        ])
+      : t('selection_toolbar_capture_echo_excerpt', [
+          presentation.relativeTime,
+          presentation.preview
+        ])
+  } catch {
+    return
+  }
+  savedEchoTextEl.textContent = line
+  savedEchoTextEl.title = line
+  savedEchoOpenButton.textContent = safeT('selection_toolbar_capture_echo_open') ?? 'Open reference'
+  savedEchoOpenButton.setAttribute(
+    'aria-label',
+    safeT('selection_toolbar_capture_echo_open_aria') ?? 'Open the related saved item'
+  )
+  savedEchoOpenButton.disabled = false
+  savedEchoEl.classList.remove('is-hidden')
+  activeEchoPresentation = presentation
+  activeEchoTelemetrySession = recordCaptureEchoShown({
+    memoryItemId: presentation.memoryItemId,
+    tier
+  })
+  clearEchoCollapseTimer()
+  // 不做悬停延长：不点「展开参考」则按时收起，避免打扰保存抓住感。
+  echoCollapseTimer = setTimeout(() => {
+    echoCollapseTimer = null
+    hideCaptureEcho()
+  }, ECHO_AUTO_COLLAPSE_MS)
+}
+
+/**
+ * 保存成功浮层已展示后异步查旧存；不 await、不阻塞保存态。
+ * 查到时若面板已收起则丢弃；异常静默。
+ */
+function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId?: string }): void {
+  const selectedText = input.selectedText.trim()
+  if (!selectedText) {
+    return
+  }
+  void (async () => {
+    try {
+      if (!ensureLiveContext()) {
+        return
+      }
+      const query = selectedText.slice(0, 200)
+      const response = await searchVaultItems({ query, limit: 50, offset: 0 })
+      if (!ensureLiveContext()) {
+        return
+      }
+      const panelOpen = Boolean(savedFeedbackPanel?.classList.contains('is-open'))
+      if (!panelOpen || !response?.ok || !('items' in response)) {
+        return
+      }
+      const hit = resolveCaptureEcho({
+        selectedText,
+        candidates: response.items,
+        ...(input.savedItemId ? { excludeItemId: input.savedItemId } : {})
+      })
+      const presentation = hit
+        ? buildCaptureEchoPresentation(hit, { locale: getUILanguage() })
+        : null
+      const plan = planCaptureEchoUi({
+        panelOpen: Boolean(savedFeedbackPanel?.classList.contains('is-open')),
+        presentation
+      })
+      if (!plan.show || !hit) {
+        return
+      }
+      showCaptureEcho(plan.presentation, hit.tier)
+    } catch {
+      // 回响失败不得改保存结果、不出 error 态
+    }
+  })()
+}
+
+/** 展开参考：打开旧条目详情（摘录→detail.html；书签→原 URL）。 */
+async function handleCaptureEchoOpenClick(): Promise<void> {
+  if (!ensureLiveContext() || !activeEchoPresentation) {
+    return
+  }
+  const presentation = activeEchoPresentation
+  const session = activeEchoTelemetrySession
+  if (session) {
+    recordCaptureEchoOpenClicked(session)
+  }
+  if (savedEchoOpenButton) {
+    savedEchoOpenButton.disabled = true
+  }
+  try {
+    const detailPageUrl = chrome.runtime.getURL('detail.html')
+    const href = getMemoryItemOpenHref(presentation.item, { detailPageUrl })
+    void recordMemoryOpen({ id: presentation.memoryItemId }).catch(() => {
+      // 打开计数失败不挡导航
+    })
+    const response = await navigateActiveTab({
+      url: href,
+      disposition: 'newForegroundTab'
+    })
+    if (!ensureLiveContext()) {
+      return
+    }
+    if (response?.ok) {
+      hideCaptureEcho()
+      hideToolbar()
+      return
+    }
+  } catch {
+    // 静默：不改保存态
+  }
+  if (savedEchoOpenButton) {
+    savedEchoOpenButton.disabled = false
+  }
 }
 
 /** 预填开 Side Panel（不自动发）；成功收起浮层，失败报错。 */
@@ -898,6 +1093,7 @@ function hideSavedFeedback(): void {
     savedHintEl.textContent = ''
     savedHintEl.classList.add('is-hidden')
   }
+  hideCaptureEcho()
   if (savedRecallButton) {
     savedRecallButton.classList.add('is-hidden')
     savedRecallButton.disabled = false
@@ -1235,6 +1431,14 @@ async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolea
       ...(regionPreviewDataUrl ? { regionPreviewDataUrl } : {}),
       ...(undoItemId ? { undoItemId } : {}),
       ...(input.regionMode ? { hideTryRecall: true } : {})
+    })
+
+    const savedItemId =
+      response && 'item' in response && response.item?.id ? response.item.id : undefined
+    // 回响在 saved 态之后异步触发：不 await，不阻塞保存抓住感。
+    scheduleCaptureEchoAfterSave({
+      selectedText: input.selectedText,
+      ...(savedItemId ? { savedItemId } : {})
     })
 
     clearPageSelection()
@@ -2196,6 +2400,10 @@ function teardown(): void {
   savedRegionThumbEl = null
   savedUndoButton = null
   savedHintEl = null
+  hideCaptureEcho()
+  savedEchoEl = null
+  savedEchoTextEl = null
+  savedEchoOpenButton = null
   savedRecallButton = null
   regionConfirmPanel = null
   regionConfirmThumbEl = null

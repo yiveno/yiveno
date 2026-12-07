@@ -133,6 +133,44 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
       sans-serif;
     color: var(--accent-hover);
   }
+  .saved-echo {
+    display: grid;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .saved-echo.is-hidden {
+    display: none;
+  }
+  .saved-echo-text {
+    margin: 0;
+    font: 500 11px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
+    color: var(--sage-dark);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .saved-echo-open {
+    justify-self: start;
+    margin: 0;
+    padding: 4px 10px;
+    border: none;
+    border-radius: var(--radius-full);
+    font: 600 11px/1.2 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+      sans-serif;
+    color: var(--accent-hover);
+    background: transparent;
+    cursor: pointer;
+  }
+  .saved-echo-open:hover:not(:disabled) {
+    background: var(--yiveno-primary-alpha-10);
+  }
+  .saved-echo-open:disabled {
+    cursor: wait;
+    opacity: var(--disabled-opacity);
+  }
   .saved-recall-button {
     justify-self: start;
     margin-top: 2px;

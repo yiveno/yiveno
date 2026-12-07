@@ -81,6 +81,17 @@ describe('recall-telemetry', () => {
           understandingTier: 2
         },
         ...baseIds
+      },
+      {
+        type: 'capture_echo_shown',
+        memoryItemId: '33333333-3333-4333-8333-333333333333',
+        echoTier: 'noted',
+        ...baseIds
+      },
+      {
+        type: 'capture_echo_open_clicked',
+        memoryItemId: '33333333-3333-4333-8333-333333333333',
+        ...baseIds
       }
     ] as const
 

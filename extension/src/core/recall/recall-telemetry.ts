@@ -85,6 +85,7 @@ export function truncateRecallTelemetryAnchor(raw: string): string {
  * TTE 七事件 + 体验 `wait_abandoned`（§5.9 最小埋点 ∪ §7.0 可见进展度量）。
  * `wait_abandoned` **不得**计入 Success@180 / TTE 达标。
  * `dreaming_note_hit` 是 Dreaming 观察事件（Phase 4），与 TTE 分计，不改现有事件 schema。
+ * `capture_echo_*` 是保存时回响观察事件（与 TTE 分计；点开率 = open_clicked / shown）。
  */
 export const RecallTelemetryEventSchema = z.discriminatedUnion('type', [
   telemetryBaseSchema.extend({
@@ -174,6 +175,20 @@ export const RecallTelemetryEventSchema = z.discriminatedUnion('type', [
     type: z.literal('wait_abandoned'),
     reason: RecallWaitAbandonReasonSchema,
     waitProgress: RecallWaitProgressSnapshotSchema
+  }),
+  telemetryBaseSchema.extend({
+    type: z.literal('capture_echo_shown'),
+    memoryItemId: z.uuid(),
+    /** 命中档：附注 / 摘录词面 / 静默书签强匹配 */
+    echoTier: z.enum([
+      'noted', // 带附注
+      'excerpt', // 主动摘录
+      'silent_bookmark' // 静默书签强匹配
+    ])
+  }),
+  telemetryBaseSchema.extend({
+    type: z.literal('capture_echo_open_clicked'),
+    memoryItemId: z.uuid()
   })
 ])
 

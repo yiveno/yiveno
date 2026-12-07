@@ -164,6 +164,38 @@
   "selection_toolbar_try_recall_aria_generic": {
     "message": "用你记得的任何词试试找找"
   },
+  "selection_toolbar_capture_echo_with_note": {
+    "message": "已保存 · $1你也存过相关片段，当时附注：「$2」",
+    "placeholders": {
+      "relative_time": {
+        "content": "$1",
+        "example": "3 个月前"
+      },
+      "note_preview": {
+        "content": "$2",
+        "example": "注意它的配额坑"
+      }
+    }
+  },
+  "selection_toolbar_capture_echo_excerpt": {
+    "message": "已保存 · $1你也存过相关片段：「$2」",
+    "placeholders": {
+      "relative_time": {
+        "content": "$1",
+        "example": "3 个月前"
+      },
+      "excerpt_preview": {
+        "content": "$2",
+        "example": "Workers 配额限流"
+      }
+    }
+  },
+  "selection_toolbar_capture_echo_open": {
+    "message": "展开参考"
+  },
+  "selection_toolbar_capture_echo_open_aria": {
+    "message": "打开相关的旧存条目"
+  },
   "selection_toolbar_open_recall_failed": {
     "message": "打不开侧边栏。请点一下 Yiveno 图标。"
   },

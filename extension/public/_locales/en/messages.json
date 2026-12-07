@@ -164,6 +164,38 @@
   "selection_toolbar_try_recall_aria_generic": {
     "message": "Try finding with any word you remember"
   },
+  "selection_toolbar_capture_echo_with_note": {
+    "message": "Saved · $1 you also saved something related. Your note then: “$2”",
+    "placeholders": {
+      "relative_time": {
+        "content": "$1",
+        "example": "3 months ago"
+      },
+      "note_preview": {
+        "content": "$2",
+        "example": "watch the quota pit"
+      }
+    }
+  },
+  "selection_toolbar_capture_echo_excerpt": {
+    "message": "Saved · $1 you also saved something related: “$2”",
+    "placeholders": {
+      "relative_time": {
+        "content": "$1",
+        "example": "3 months ago"
+      },
+      "excerpt_preview": {
+        "content": "$2",
+        "example": "Workers quota limits"
+      }
+    }
+  },
+  "selection_toolbar_capture_echo_open": {
+    "message": "Open reference"
+  },
+  "selection_toolbar_capture_echo_open_aria": {
+    "message": "Open the related saved item"
+  },
   "selection_toolbar_open_recall_failed": {
     "message": "Could not open the side panel. Click the Yiveno icon."
   },
