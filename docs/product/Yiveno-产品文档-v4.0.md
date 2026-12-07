@@ -26,6 +26,10 @@
 
 #### 产品哲学与愿景边界（Normative · 2026-11-01）
 
+> **指针：** 《Human-Native Product Philosophy》
+> 为上线判断基准。
+> 基线定怎么判断，本节定工程分工。
+
 > **术语锚点：** 术语表 §1「产品哲学 / 愿景 vs 履约 / 先锋入口」。本节钉纪律；不另起对外 slogan。
 
 **产品哲学（对内 · Normative）：人机认知协同。**  
@@ -942,6 +946,8 @@ Yiveno 同时承载两条相互促进、**不互相替代**的线程：
 | **Action Popup**              | **不再作为对话主壳**（失焦即关，只适合 summary，不适合持续交互）。实现退役后不保留双壳抢 action。                                                                                                                                                                                                                                                                                                                 |
 | **Vault / Settings / Detail** | 整页 Tab；轻浏览与设置。Vault **搜索态**与 Omnibox **同入选**（全字符匹配）；Vault 档排序不用行为信号；候选 = 全量本机 Memory ∪ 书签树叶子。不是自然语言 Recall 主路径。                                                                                                                                                                                                                                          |
 
+多通道并存是刻意设计：对话是 Recall 主路径，不是唯一界面；自然交互不限定通道（见哲学基线原则 4）。
+
 Side Panel 内：有命中时**告知相关总数 N**，按符合度排序，**首屏 ≤5**，可 **Show more** 续展；弱命中给候选并允许**仅围绕候选**的追问；无相关则诚实终局。**允许对话式找，不允许开放式闲聊。** 禁止「most likely」终审句、假装全集只有 5 条、以及「主答案 / Also」两段神谕心智。
 书签 Capture：**仅** Chrome 原生加书签 + 导入/增量 sync，不提供「保存当前页」快捷键或找壳内按钮。快捷键改绑：Settings → Chrome 原生 `chrome://extensions/shortcuts`（扩展无法自行改键）。
 
@@ -1006,7 +1012,7 @@ Side Panel 内：有命中时**告知相关总数 N**，按符合度排序，**�
 | Need A Clue / 否定反馈              | 已上线（并入对话）                             | 低置信 outcome + dismiss；会话内 dismissedIds 硬排除；追问模板基于合并后 parsed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 多源线索与权重（§7.1）              | 已上线（首批）                                 | **选区预填**（划选「用这段来找」、不必先存）；**页上下文三态单选**（none / Combine=boost / Only this site=restrict → `pageContextMode`）；默认 none；`recently_saved`/`half_read`/`often_opened` 软加权；环境弱芯片（刚存/刚打开有信号才挂；**当前站芯片已退役**）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Composer 语音录入（dictation）      | **已上线**（体验）                             | Side Panel composer **麦克风图标** → Web Speech 转写进 clue；**插入点 = 点麦时光标**；听写壳底栏：左 **取消图标** · 中 **波形**（无麦音亦氛围起伏）· 右停止方块 + 发送；有转写时上行只读预览；**约 12s 无转写自动 stop**（保留文案 + 轻提示；`no-speech` 亦收壳）；**不**自动提交。无 SpeechRecognition 时麦克风**禁用可见**并说明原因。遇 `not-allowed` → 壳内轻条。与 §5.9 **分计**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Composer contenteditable + URL 芯片 | **已上线**（体验）                             | Side Panel composer 为 **contenteditable**（非 textarea）；**clue ≤500** 输入框物理拦截 + tip；URL 芯片：**粘贴**收 + blur/发送收文末；**键入不格式化**；提交/气泡仍完整 URL 纯字符串。与 §5.9 **分计**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Composer contenteditable + URL 芯片 | **已上线**（体验）                             | Side Panel composer 为 **contenteditable**（非 textarea）；**clue ≤10000** 输入框物理拦截 + tip；URL 芯片：**粘贴**收 + blur/发送收文末；**键入不格式化**；提交/气泡仍完整 URL 纯字符串。与 §5.9 **分计**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Hybrid Filter                       | 已上线                                         | 本机 Hybrid（RRF）；**不分 Free/Pro**；无向量时降级关键词；云同步剥离 embedding；**embedding 无感维护**（启动/登录/书签 sync 后：同步补摘录 + 限量异步补缺向量书签；**增量新建/改书签**另单条入队；**无** Settings Rebuild UI）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 关键词倒排 Phase 1                  | 已上线                                         | IDB v4 posting 预过滤；**形态缩写入倒排**（CamelCase/多词首字母，无硬编码别名表）+ **CJK 覆盖窗 600 / title·note 优先配额**（schemaVersion=3）+ 精排同算法；折叠前全量打分                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Dodo Pro / 订阅快照                 | 已上线                                         | Free+**仅 Pro**；投影+对账（§A.3.2）；`GET /api/account/subscription`；Settings/官网升级；**sync + hosted 大配额**门禁；embed 登录即可（日配额分档）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -1424,13 +1430,14 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 #### 北极星与共指标
 
-| 指标                          | 定义                                                                                           | Normative 用途                              |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **邻域命中（会话履约）**      | 排序池（`totalRankedCount`；内部 topPick + alsoPossible）含用户认定目标；首屏优先、续展可计    | 主 KPI；**逛一簇**意图优先                  |
-| **头名命中**                  | 短名单第 1 = 用户目标                                                                          | Delight；**不得**作唯一 must                |
-| **Verified Retrievals / WAU** | 用户经 **§7.2 strong `target`**（出口 Found / 等价确认）且打开来源/原文/详情 的成功次数 / 周活 | 共北极星；**裸 open ≠ verified**（见 §7.2） |
-| **TTE-V**                     | 从提交 **clue**（事件 `clue_submitted`）到首次看见 **ECS 五要素齐全** 证据单元                 | 体验速度主尺；见下表                        |
-| **TTE-C**                     | 到用户打开原文并 **确认相关**（对齐 §7.2 `user_confirmed` / strong target）                    | 长尾与误点成本                              |
+| 指标                                  | 定义                                                                                           | Normative 用途                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **邻域命中（会话履约）**              | 排序池（`totalRankedCount`；内部 topPick + alsoPossible）含用户认定目标；首屏优先、续展可计    | 主 KPI；**逛一簇**意图优先                  |
+| **头名命中**                          | 短名单第 1 = 用户目标                                                                          | Delight；**不得**作唯一 must                |
+| **Verified Retrievals / WAU**         | 用户经 **§7.2 strong `target`**（出口 Found / 等价确认）且打开来源/原文/详情 的成功次数 / 周活 | 共北极星；**裸 open ≠ verified**（见 §7.2） |
+| **TTE-V**                             | 从提交 **clue**（事件 `clue_submitted`）到首次看见 **ECS 五要素齐全** 证据单元                 | 体验速度主尺；见下表                        |
+| **TTE-C**                             | 到用户打开原文并 **确认相关**（对齐 §7.2 `user_confirmed` / strong target）                    | 长尾与误点成本                              |
+| **学习 / 表达转换 / 纠错 / 重复解释** | 四项成本；评判口径，与 Interaction Burden 并列                                                 | 不新增指标                                  |
 
 #### TTE 子指标与护栏
 
@@ -1839,6 +1846,70 @@ Omnibox **全字符匹配快跳轨**专用 must（与 Side Panel `recall-eval` �
 8. **产品欢迎信：** 首次授 Pro 成功 → 登录邮箱收到 DirectMail 欢迎信（`hello@yiveno.com`；subject `You're on Yiveno Pro`；扩展开 sync + `/account` Manage subscription）。须配 `ALIYUN_DM_*` AccessKey；未配则跳过发信、不挡授 Pro。Dodo 收据是另一封，勿混。同一 `webhook-id` 重放不重发；Dashboard 示例 / 缺 `yiveno_user_id` 不发。
 9. **币种手测（可选）：** Dashboard Adaptive Currency 开启时，CN 账单/IP 收据可为 CNY 且行项目仍为 $ 基价；非 CN 对照为 USD 或对应本地币；勿据此对外宣称人民币定价已上线。
 
+### 5.12 订阅投影与对账（Normative）
+
+### A.3.1 Dodo 上线检查清单（Normative · 真机演示前）
+
+1. Dodo 建 Pro Monthly / Annual 订阅商品；展示锚点与 checkout 尽量一致。test / live 各一套 Product ID，不可混用。
+2. Webhook → 生产 `POST https://api.yiveno.com/api/webhooks/dodo`（及 staging 若有）；须校验 Standard Webhooks 签名。
+3. 环境：`DODO_PAYMENTS_API_KEY`、`DODO_PAYMENTS_WEBHOOK_KEY`、`DODO_PAYMENTS_ENVIRONMENT`、`DODO_PRODUCT_ID_PRO_MONTHLY`、`DODO_PRODUCT_ID_PRO_ANNUAL`；`bun run env:sync:prod && bun run env:check:prod`。
+4. Checkout 只经 Worker `POST /api/billing/checkout-session` 跳转 hosted 页；官网不持有 Dodo 密钥。`return_url` → `/account?checkout=return`（中性标记；Dodo 追加 `status` / `subscription_id`；账户页：`failed`/`expired` → 失败提示，其它 →「核对中」；带 `subscription_id` 时调 `POST /api/billing/checkout/verify`（Dodo API 复核 `metadata.yiveno_user_id` + active 后 `dodo_verify` 投影；**禁止**把 URL 参数本身当授 Pro）；已是 Pro 则收起；**禁止**「Payment received」式 URL 断言；授 Pro 只信投影（webhook 或回跳复核））。**不**用独立 Welcome 页叠 Dodo 成功态；产品致谢见欢迎信。旧 `/welcome` 301 → `/account?checkout=return`；仍兼容历史 `checkout=success` 查询参数。
+5. 手测：付款 → webhook 写 `subscriptions`（`verification_status=verified`）→ 回扩展/账户页自动对账 → 同步/hosted Pro 配额生效；**dev**：localhost 收不到 webhook 时，回跳带 `subscription_id` → verify 投影后账户页呈 Pro。
+6. 手测：Dodo `cancelled`（立即）/ `on_hold` / 非 `active` → 立刻降级 Free；非真实 `sub_` 订阅 ID 不得授 Pro。
+7. 手测：缺 `metadata.yiveno_user_id` 的付款 → **不开 Pro**，但 `billing_events` 可观测（孤立付款告警）；异环境 user UUID（不在当前项目 `profiles`）→ `unknown_user` 跳过写入，webhook 仍 200。
+8. 欢迎信：DirectMail 发信域名/`hello@yiveno.com` 已验证；Worker Secrets 含 `ALIYUN_DM_ACCESS_KEY_ID` / `ALIYUN_DM_ACCESS_KEY_SECRET`（可选 Account/Reply）。（卸载反馈若仍用 CF Email Sending，另见 ENVIRONMENT 勾选项。）
+9. 手测：真机开通 Pro → 欢迎信送达（From=`hello@`）；同一 webhook 重放不重发；发信故障时 webhook 仍 200、权益已写入。
+
+### A.3.2 订阅投影与对账（Normative · 计费准确性）
+
+**权威分层：**
+
+| 问题                           | 权威                                                  |
+| ------------------------------ | ----------------------------------------------------- |
+| 是否付款 / 续费 / 取消 / 退款  | **Dodo Payments**                                     |
+| 结账价                         | **Dodo**（Yiveno 只维护 plan → Product ID 映射）      |
+| 该 Yiveno `user_id` 能否用 Pro | **Supabase `subscriptions` 投影**（须可被 Dodo 证明） |
+
+**禁止：** 生产手工插入/改写 `active+pro`；非真实 `sub_` 形态的 `provider_subscription_id` 授权益；把扩展本地 snapshot 当服务端授权依据；客户端自授 Pro。
+
+**投影字段（可维护性）：** `source`（`dodo_webhook` / `dodo_verify` / `admin_grant`）、`last_verified_at`、`verification_status`（`verified` / `unverified` / `mismatch` / `stale`）、`provider_status`。入站另有 `billing_events` 幂等事件账（`provider` + `provider_event_id`，id 取 `webhook-id`）。
+
+**授 Pro 硬门槛（webhook 写 `active`）：** Standard Webhooks 签名有效 + 合法 `metadata.yiveno_user_id`（UUID）+ 该 user 存在于**当前** Supabase 项目（`profiles`）+ 真实 Dodo `sub_` 订阅 ID。跨项目 UUID → `unknown_user` 跳过写入、webhook 仍 200。Webhook 成功写入即标记 `verified` + `last_verified_at=now`。结账回跳复核（`POST /api/billing/checkout/verify`）另走 Dodo API + `dodo_verify`，同样要求 metadata 用户与当前认证用户一致。
+
+**敏感门禁：**
+
+- **云同步：** 须有效 Pro（投影门禁见下）。
+- **托管 LLM `/api/ai/hosted/*`：** 须登录；**Free/Pro 均可用**，月/日配额分档（§5.1）；不再要求 Pro 才能调用。
+- **Embed `/api/ai/embed`：** 须登录；日配额分档（Free 较低、Pro 较高）；不再要求 Pro。
+
+**授 Pro / 维持 Pro 的投影门禁（用于云同步等）：**
+
+1. `tier=pro` 且 `status=active` 且 `current_period_end > now`
+2. 非 `mismatch`、非假订阅 ID
+3. **新鲜度 TTL = 24h**：`last_verified_at` 在 24h 内且 `verified` → 放行；否则触发对账
+4. **Dodo 故障 grace = 48h**：对账 API 失败时，仅当此前已 `verified` 且 `last_verified_at` 在 48h 内才维持 Pro；否则拒绝（不新授、不长期 fail-open）
+5. 未配置 `DODO_PAYMENTS_API_KEY` 时：仅投影门禁（1）（2），并打运维告警日志；**生产必须配置**
+
+**对账冲突（Dodo 为准）：**
+
+| Dodo subscription                                                            | 投影动作                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `active`（含 trial）                                                         | 对齐为 Pro / active，`verified`                              |
+| `cancelled` 且 `cancel_at_next_billing_date`                                 | 仍 Pro，标 `cancel_at_period_end`                            |
+| `on_hold` / `failed` / `expired` / 立即 `cancelled`                          | **立刻降级**（`on_hold` 亦非 Pro）                           |
+| 查无 subscription                                                            | 降级 + `mismatch`                                            |
+| API 失败                                                                     | 见上 grace；超时后降级                                       |
+| 本地已因**全额退款** expire（`provider_status=refunded`）且 Dodo 仍 `active` | **不复活 Pro**（退款 webhook 应再尽力立即 cancel Dodo 订阅） |
+| Dodo `past_due`（宽限期）                                                    | **仍 Pro**（本地 `active`；`provider_status=past_due`）      |
+| Dodo `paused`                                                                | **立刻降级**                                                 |
+| `dispute.lost` / `dispute.accepted`                                          | **立刻降级**（经 payment 反查；同退款）                      |
+
+**全额退款 webhook：** Dodo `refund.succeeded` payload 常无 `subscription_id`；Worker 经 `payment_id` → `payment_records` / `GET /payments/{id}` 反查后 expire，并尽力立即取消 Dodo 订阅。详见 `docs/billing.md`。
+
+**实时性：** Webhook 为开通/收回主路径（秒级）；结账回跳带 `subscription_id` 时 `checkout/verify` 经 Dodo API 补投影（dev / 收不到 webhook 场景；生产仍以 webhook 为主）；进页 / 回焦时服务端强制对账（无用户手动刷新按钮）；Worker Cron 小时级扫过期 `last_verified_at` 的 active 行兜底。投影写入前校验 `user_id` 属于当前 Supabase 项目。产品欢迎信见 §A.3（DirectMail）；发信不得阻塞或失败投影。
+
+**运维：** 禁止生产 `admin_grant` 无审计长期 Pro；开发自测须短 `period_end` + 可识别 source。细节与 env 见 `docs/ENVIRONMENT.md`。
+
 ---
 
 ## 6. 架构（Normative）
@@ -1856,7 +1927,7 @@ Chrome API / 选区
 - UI 访问 Background：**仅** messaging client。
 - 导入 = 核心业务（真实进度）。embedding / LLM = 辅助加厚。
 - **冷启动例外（§5.8.1）：** Side Panel 全屏门禁在「规则全量 + LLM 尽力」（及**已登录时** embed 尽力）前可挡主壳；**未登录亦可完成首召质量门禁**（`local_ready`）。日常增量 sync **不**再弹门禁。登录后可无感补 embed。
-- 目标规模指导：2 万 MemoryItem；当前全量扫描上限约 10000；**倒排 Phase 1 作候选预过滤**（不健康则 fallback 扫描）；向量索引仍可继续加厚。
+- 目标规模指导：2 万 MemoryItem；约束路径 cap 20000；fallback 全表扫上限约 100000（代码 `recall-scan-limit.ts`：`RECALL_SCAN_LIMIT` = 20000，`RECALL_FALLBACK_SCAN_LIMIT` = 100000）；**倒排 Phase 1 预过滤后的实际扫描口径**（不健康则 fallback 扫描）；向量索引仍可继续加厚。
 - 长期：Cloud Memory DB（当前实现为 **Supabase `memory_items`**）为云端事实源；本地 IndexedDB 变缓存——**不提前重写本地日常读写链路**。
 - Phase C 切片：扩展经 Supabase Auth 登录写入 `AccountBinding`；同步默认关；经 Worker `/api/memory/sync/*` push/pull/replace。
 - **同步 = Pro + 登录 + 开关（Normative）**：三者同时满足才可开启或维持云同步。Worker `/api/memory/sync/*`（除只读 `status` 外的写/拉路径）须 `isActiveProUser`；扩展开同步前查本机 Pro 快照；订阅失效时关闭同步并清定时闹钟。登录 ≠ 自动上传；Free 可登录但不可开同步。
@@ -2658,20 +2729,19 @@ RecallOutcomeEvent {
 
 > **改版执行细节**（差异收束、阶段验收、不做清单）见 [`Yiveno-改版计划-v1.md`](./Yiveno-改版计划-v1.md)。与本表冲突时：先改本文再改计划。
 
-| Phase  | 内容                                                                                                                                                                                                                                      |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A**  | 线索解释/空状态、摘录详情、金库轻浏览 **已完成**；其余并入改版计划 R 波次                                                                                                                                                                 |
-| B      | Hybrid/embedding（召回不分档）+ §7.1 首批 **已接线**；Need A Clue **已上线**；**倒排 Phase 1 已接线**；**选区预填已接线**（划选菜单、不必先存；composer 可改、不自动提交）                                                                |
-| C      | 账户 UI + 云同步 + 增量定时 + **隐私 P0/P1**（删账号、`/privacy`、整库导出、关 AI、`/terms`）+ **书签灌库开关**已上线；分享仍待                                                                                                           |
-| D      | 轻管理余项（标签/失效链接/统计；摘录删除已提前）                                                                                                                                                                                          |
-| **E**  | **证据与复用（R4）**：Explain 全要素（ECS）UI；TTE/Verified Retrieval 埋点；**§7.2 Outcome Labeling（P0+）**；detail export；只读 MCP beta；Raindrop/Pocket 导入；门槛 §5.9                                                               |
-| **R0** | **命题先验**：口语↔内容 must eval / 金标收束；空结果诚实语义对齐 §0.1.1（禁偏好建档闲聊）                                                                                                                                                 |
-| **R1** | **冷启动不破题**：第一天可用路径（导入/划存 → 一次成功找到）；空结果只导向 Capture/追问                                                                                                                                                   |
-| **R2** | **语料适配器契约**：统一 Memory 映射边界文档化；摘录/书签作为参考实现收齐；第三方连接器排队但不提前堆砌                                                                                                                                   |
-| **R3** | **检索硬化**：弱锚点门禁（G3）**已接线**；**倒排 Phase 1（预过滤）已接线**；外部语料适配器有条件（过准入清单）                                                                                                                            |
-| **R4** | **证据与复用（Phase E）**：Explain 全要素 UI；TTE/Verified Retrieval 埋点；**§7.2 Outcome Labeling**；detail export；只读 MCP beta；Raindrop/Pocket 导入（过 R2）；门槛见 §5.9                                                            |
-| **R5** | **双线程暗线 · 证据闭环与受控适应**（§0.1.2 / ADR-016 / [`Yiveno-双线程发展原则.md`](./Yiveno-双线程发展原则.md)）：五问门禁；研究笔记；观测与失败归因 → 离线策略对比 → 极窄参数适应；**非**目标自改、**非**无门禁在线自进化；改版计划 R5 |
-| **R∞** | **框架远景（Non-normative）**：个性化检索运行时有限开放——仅当 R0–R2 命题不可动摇且 R4 留存验证后（附录 A.7）                                                                                                                              |
+| Phase      | 内容                                                                                                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A**      | 线索解释/空状态、摘录详情、金库轻浏览 **已完成**；其余并入改版计划 R 波次                                                                                                                                                                 |
+| B          | Hybrid/embedding（召回不分档）+ §7.1 首批 **已接线**；Need A Clue **已上线**；**倒排 Phase 1 已接线**；**选区预填已接线**（划选菜单、不必先存；composer 可改、不自动提交）                                                                |
+| C          | 账户 UI + 云同步 + 增量定时 + **隐私 P0/P1**（删账号、`/privacy`、整库导出、关 AI、`/terms`）+ **书签灌库开关**已上线；分享仍待                                                                                                           |
+| D          | 轻管理余项（标签/失效链接/统计；摘录删除已提前）                                                                                                                                                                                          |
+| **E / R4** | **证据与复用**（Phase E = 改版计划波次，R4 = 研究波次，同一工作包）：Explain 全要素（ECS）UI；TTE/Verified Retrieval 埋点；**§7.2 Outcome Labeling（P0+）**；detail export；只读 MCP beta；Raindrop/Pocket 导入（过 R2）；门槛见 §5.9     |
+| **R0**     | **命题先验**：口语↔内容 must eval / 金标收束；空结果诚实语义对齐 §0.1.1（禁偏好建档闲聊）                                                                                                                                                 |
+| **R1**     | **冷启动不破题**：第一天可用路径（导入/划存 → 一次成功找到）；空结果只导向 Capture/追问                                                                                                                                                   |
+| **R2**     | **语料适配器契约**：统一 Memory 映射边界文档化；摘录/书签作为参考实现收齐；第三方连接器排队但不提前堆砌                                                                                                                                   |
+| **R3**     | **检索硬化**：弱锚点门禁（G3）**已接线**；**倒排 Phase 1（预过滤）已接线**；外部语料适配器有条件（过准入清单）                                                                                                                            |
+| **R5**     | **双线程暗线 · 证据闭环与受控适应**（§0.1.2 / ADR-016 / [`Yiveno-双线程发展原则.md`](./Yiveno-双线程发展原则.md)）：五问门禁；研究笔记；观测与失败归因 → 离线策略对比 → 极窄参数适应；**非**目标自改、**非**无门禁在线自进化；改版计划 R5 |
+| **R∞**     | **框架远景（Non-normative）**：个性化检索运行时有限开放——仅当 R0–R2 命题不可动摇且 R4 留存验证后（附录 A.7）                                                                                                                              |
 
 ---
 
@@ -2718,6 +2788,8 @@ RecallOutcomeEvent {
 
 ### A.3 商业化方向（配额另定）
 
+计费硬规则见 §5.12，本节不重复。
+
 **已拍板（与 §5.1 对齐）：** Freemium；对外 **Free + 仅 Pro**。路线图：Free → Pro → Power User → Team；**Power User / Team / schema `premium` 预留不售、不上定价页**。
 
 **价格：** 结账权威在 **Dodo Payments**（改价改 Dodo Product + `services/billing/plans.ts` 展示锚点）。标准价 **$7.99/月 · $59.99/年**（**单一 USD 基价**）；Founding 为实验价，不得写成标准价。Yiveno **不**把金额写进多处业务逻辑；客户端只传 plan id。
@@ -2732,68 +2804,6 @@ RecallOutcomeEvent {
 - 官网：`/pricing` 权益对照 + **USD** 展示锚点价 + 账户页升级/管理 CTA；checkout 由 Worker 写入 `metadata.yiveno_user_id`；`.cn` 可诚实旁注「结账可能按汇率显示本地币」，不得写死 ¥ 套餐价。
 
 **产品欢迎信（与 Dodo 收据分开 · Normative）：** 付款收据 / 发票由 **Dodo MoR** 发。Yiveno 只发产品信：webhook **首次授 Pro 成功**（`subscription.active` 且投影 `applied`，非 `rejected` / `duplicate` / 乱序忽略）后，经 Worker 调 **阿里云 DirectMail** `SingleSendMail`，从 `hello@yiveno.com` 发美式英语一封（与 OTP 的 Supabase→DirectMail SMTP **分立调用**，共用 DirectMail 配额/域名）。**文案锚点：** subject `You're on Yiveno Pro`；致谢 + 已开 cloud sync / 更大 hosted clue 空间；下一步打开扩展 Settings 开 sync；主 CTA `Manage subscription` → `/account`；脚注「收据来自 Dodo」。轻品牌单栏 HTML + 纯文本；实现 `pro-welcome-email.ts` / `aliyun-directmail.ts`。Secrets：`ALIYUN_DM_ACCESS_KEY_ID` / `ALIYUN_DM_ACCESS_KEY_SECRET`（可选 `ALIYUN_DM_ACCOUNT_NAME` 等）。收件人优先 payload `customer.email`，否则 Auth 用户邮箱。幂等 = `billing_events` 的 `webhook-id`。发信在投影 **200 之后**异步进行；未配 AK / 发信失败只打日志，**不得**让 webhook 5xx。Dashboard「发送示例」、缺 `yiveno_user_id`、续费 / 取消 / 退款：**不发**本信。**前置：** DirectMail 发信域名 + `hello@` 发信地址已验证；控制台须允许 API 发信。卸载反馈邮件仍可走 CF `EMAIL`（与本通道无关）。
-
-### A.3.1 Dodo 上线检查清单（Normative · 真机演示前）
-
-1. Dodo 建 Pro Monthly / Annual 订阅商品；展示锚点与 checkout 尽量一致。test / live 各一套 Product ID，不可混用。
-2. Webhook → 生产 `POST https://api.yiveno.com/api/webhooks/dodo`（及 staging 若有）；须校验 Standard Webhooks 签名。
-3. 环境：`DODO_PAYMENTS_API_KEY`、`DODO_PAYMENTS_WEBHOOK_KEY`、`DODO_PAYMENTS_ENVIRONMENT`、`DODO_PRODUCT_ID_PRO_MONTHLY`、`DODO_PRODUCT_ID_PRO_ANNUAL`；`bun run env:sync:prod && bun run env:check:prod`。
-4. Checkout 只经 Worker `POST /api/billing/checkout-session` 跳转 hosted 页；官网不持有 Dodo 密钥。`return_url` → `/account?checkout=return`（中性标记；Dodo 追加 `status` / `subscription_id`；账户页：`failed`/`expired` → 失败提示，其它 →「核对中」；带 `subscription_id` 时调 `POST /api/billing/checkout/verify`（Dodo API 复核 `metadata.yiveno_user_id` + active 后 `dodo_verify` 投影；**禁止**把 URL 参数本身当授 Pro）；已是 Pro 则收起；**禁止**「Payment received」式 URL 断言；授 Pro 只信投影（webhook 或回跳复核））。**不**用独立 Welcome 页叠 Dodo 成功态；产品致谢见欢迎信。旧 `/welcome` 301 → `/account?checkout=return`；仍兼容历史 `checkout=success` 查询参数。
-5. 手测：付款 → webhook 写 `subscriptions`（`verification_status=verified`）→ 回扩展/账户页自动对账 → 同步/hosted Pro 配额生效；**dev**：localhost 收不到 webhook 时，回跳带 `subscription_id` → verify 投影后账户页呈 Pro。
-6. 手测：Dodo `cancelled`（立即）/ `on_hold` / 非 `active` → 立刻降级 Free；非真实 `sub_` 订阅 ID 不得授 Pro。
-7. 手测：缺 `metadata.yiveno_user_id` 的付款 → **不开 Pro**，但 `billing_events` 可观测（孤立付款告警）；异环境 user UUID（不在当前项目 `profiles`）→ `unknown_user` 跳过写入，webhook 仍 200。
-8. 欢迎信：DirectMail 发信域名/`hello@yiveno.com` 已验证；Worker Secrets 含 `ALIYUN_DM_ACCESS_KEY_ID` / `ALIYUN_DM_ACCESS_KEY_SECRET`（可选 Account/Reply）。（卸载反馈若仍用 CF Email Sending，另见 ENVIRONMENT 勾选项。）
-9. 手测：真机开通 Pro → 欢迎信送达（From=`hello@`）；同一 webhook 重放不重发；发信故障时 webhook 仍 200、权益已写入。
-
-### A.3.2 订阅投影与对账（Normative · 计费准确性）
-
-**权威分层：**
-
-| 问题                           | 权威                                                  |
-| ------------------------------ | ----------------------------------------------------- |
-| 是否付款 / 续费 / 取消 / 退款  | **Dodo Payments**                                     |
-| 结账价                         | **Dodo**（Yiveno 只维护 plan → Product ID 映射）      |
-| 该 Yiveno `user_id` 能否用 Pro | **Supabase `subscriptions` 投影**（须可被 Dodo 证明） |
-
-**禁止：** 生产手工插入/改写 `active+pro`；非真实 `sub_` 形态的 `provider_subscription_id` 授权益；把扩展本地 snapshot 当服务端授权依据；客户端自授 Pro。
-
-**投影字段（可维护性）：** `source`（`dodo_webhook` / `dodo_verify` / `admin_grant`）、`last_verified_at`、`verification_status`（`verified` / `unverified` / `mismatch` / `stale`）、`provider_status`。入站另有 `billing_events` 幂等事件账（`provider` + `provider_event_id`，id 取 `webhook-id`）。
-
-**授 Pro 硬门槛（webhook 写 `active`）：** Standard Webhooks 签名有效 + 合法 `metadata.yiveno_user_id`（UUID）+ 该 user 存在于**当前** Supabase 项目（`profiles`）+ 真实 Dodo `sub_` 订阅 ID。跨项目 UUID → `unknown_user` 跳过写入、webhook 仍 200。Webhook 成功写入即标记 `verified` + `last_verified_at=now`。结账回跳复核（`POST /api/billing/checkout/verify`）另走 Dodo API + `dodo_verify`，同样要求 metadata 用户与当前认证用户一致。
-
-**敏感门禁：**
-
-- **云同步：** 须有效 Pro（投影门禁见下）。
-- **托管 LLM `/api/ai/hosted/*`：** 须登录；**Free/Pro 均可用**，月/日配额分档（§5.1）；不再要求 Pro 才能调用。
-- **Embed `/api/ai/embed`：** 须登录；日配额分档（Free 较低、Pro 较高）；不再要求 Pro。
-
-**授 Pro / 维持 Pro 的投影门禁（用于云同步等）：**
-
-1. `tier=pro` 且 `status=active` 且 `current_period_end > now`
-2. 非 `mismatch`、非假订阅 ID
-3. **新鲜度 TTL = 24h**：`last_verified_at` 在 24h 内且 `verified` → 放行；否则触发对账
-4. **Dodo 故障 grace = 48h**：对账 API 失败时，仅当此前已 `verified` 且 `last_verified_at` 在 48h 内才维持 Pro；否则拒绝（不新授、不长期 fail-open）
-5. 未配置 `DODO_PAYMENTS_API_KEY` 时：仅投影门禁（1）（2），并打运维告警日志；**生产必须配置**
-
-**对账冲突（Dodo 为准）：**
-
-| Dodo subscription                                                            | 投影动作                                                     |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `active`（含 trial）                                                         | 对齐为 Pro / active，`verified`                              |
-| `cancelled` 且 `cancel_at_next_billing_date`                                 | 仍 Pro，标 `cancel_at_period_end`                            |
-| `on_hold` / `failed` / `expired` / 立即 `cancelled`                          | **立刻降级**（`on_hold` 亦非 Pro）                           |
-| 查无 subscription                                                            | 降级 + `mismatch`                                            |
-| API 失败                                                                     | 见上 grace；超时后降级                                       |
-| 本地已因**全额退款** expire（`provider_status=refunded`）且 Dodo 仍 `active` | **不复活 Pro**（退款 webhook 应再尽力立即 cancel Dodo 订阅） |
-| Dodo `past_due`（宽限期）                                                    | **仍 Pro**（本地 `active`；`provider_status=past_due`）      |
-| Dodo `paused`                                                                | **立刻降级**                                                 |
-| `dispute.lost` / `dispute.accepted`                                          | **立刻降级**（经 payment 反查；同退款）                      |
-
-**全额退款 webhook：** Dodo `refund.succeeded` payload 常无 `subscription_id`；Worker 经 `payment_id` → `payment_records` / `GET /payments/{id}` 反查后 expire，并尽力立即取消 Dodo 订阅。详见 `docs/billing.md`。
-
-**实时性：** Webhook 为开通/收回主路径（秒级）；结账回跳带 `subscription_id` 时 `checkout/verify` 经 Dodo API 补投影（dev / 收不到 webhook 场景；生产仍以 webhook 为主）；进页 / 回焦时服务端强制对账（无用户手动刷新按钮）；Worker Cron 小时级扫过期 `last_verified_at` 的 active 行兜底。投影写入前校验 `user_id` 属于当前 Supabase 项目。产品欢迎信见 §A.3（DirectMail）；发信不得阻塞或失败投影。
-
-**运维：** 禁止生产 `admin_grant` 无审计长期 Pro；开发自测须短 `period_end` + 可识别 source。细节与 env 见 `docs/ENVIRONMENT.md`。
 
 ### A.4 品牌
 
