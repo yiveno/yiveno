@@ -61,6 +61,8 @@ import {
   HYBRID_KEYWORD_POOL,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT,
   HYBRID_SEMANTIC_NEIGHBOR_LIMIT_EXPANDED,
+  isKeywordLeaderProtected,
+  liftSemanticTopInHybridFusion,
   preferKeywordLeaderInHybridFusion,
   rankIdsByCosineToQuery,
   scoreFromCosineSimilarity,
@@ -484,13 +486,39 @@ function fuseScoredPools(input: {
     return right.item.updatedAt.localeCompare(left.item.updatedAt)
   })
   // A 层条件可信度：加权 boost，永不硬过滤（行为偏好路径不走本函数）
-  if (input.conditions && input.conditions.length > 0) {
-    return applySessionConditionBoosts(withStale, input.conditions, {
-      currentTurn: input.conditionTurn ?? 0,
-      ...(input.parsed.timeRange ? { timeRange: input.parsed.timeRange } : {})
-    })
-  }
-  return withStale
+  const afterConditions =
+    input.conditions && input.conditions.length > 0
+      ? applySessionConditionBoosts(withStale, input.conditions, {
+          currentTurn: input.conditionTurn ?? 0,
+          ...(input.parsed.timeRange ? { timeRange: input.parsed.timeRange } : {})
+        })
+      : withStale
+
+  // 语义 Top-N 位次保护：等权 RRF 后按语义序抬升；词面领先者占首位时不挤掉
+  const reservedHeadId = isKeywordLeaderProtected(
+    keywordScoreOrder.map(match => ({ id: match.item.id, score: match.score }))
+  )
+  const semanticScoreOrder = [...semanticTimed]
+  const lifted = liftSemanticTopInHybridFusion(
+    afterConditions.map(match => ({
+      id: match.item.id,
+      score: match.score,
+      match
+    })),
+    semanticScoreOrder.map(match => ({
+      id: match.item.id,
+      score: match.score,
+      match
+    })),
+    reservedHeadId ? { reservedHeadId } : {}
+  )
+  return lifted.map(entry => {
+    const base = entry.match
+    if (base.score === entry.score) {
+      return base
+    }
+    return { ...base, score: entry.score }
+  })
 }
 
 function collectWeakCandidateTitles(result: RecallResult): string[] {

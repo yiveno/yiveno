@@ -111,6 +111,13 @@ export const HYBRID_KEYWORD_LEADER_MARGIN = 18
 /** 领先者至少达到 Top Pick 词面门槛才启用保护。 */
 export const HYBRID_KEYWORD_LEADER_MIN_SCORE = 18
 
+/**
+ * 语义近邻位次保护（AG-OPT-03 Batch 3C）：
+ * 等权 RRF 下长词面池常把语义 Top 压出首屏；对语义序 Top-N 保证融合位次不差于其语义名次。
+ * 通用通道机制，非内容灰名单；不放宽佐证门 / minScore。
+ */
+export const HYBRID_SEMANTIC_LIFT_TOP_N = 5
+
 export function preferKeywordLeaderInHybridFusion<T extends { id: string; score: number }>(
   fusedOrdered: readonly T[],
   keywordOrdered: readonly T[],
@@ -146,4 +153,74 @@ export function preferKeywordLeaderInHybridFusion<T extends { id: string; score:
     score: head ? Math.max(moved.score, head.score + 1) : moved.score
   }
   return [guarded, ...next]
+}
+
+/**
+ * 语义 Top-N 位次抬升：若融合序差于语义名次，则插回语义名次对应位。
+ * `reservedHeadId`：词面领先者已占首位时，语义抬升不得把它挤出 index 0。
+ */
+export function liftSemanticTopInHybridFusion<T extends { id: string; score: number }>(
+  fusedOrdered: readonly T[],
+  semanticOrdered: readonly T[],
+  options?: { topN?: number; reservedHeadId?: string }
+): T[] {
+  const topN = options?.topN ?? HYBRID_SEMANTIC_LIFT_TOP_N
+  if (fusedOrdered.length === 0 || semanticOrdered.length === 0 || topN <= 0) {
+    return [...fusedOrdered]
+  }
+
+  const next = [...fusedOrdered]
+  const reservedHeadId = options?.reservedHeadId
+  const limit = Math.min(topN, semanticOrdered.length)
+
+  for (let semIdx = 0; semIdx < limit; semIdx += 1) {
+    const target = semanticOrdered[semIdx]
+    if (!target) continue
+    const fusedIdx = next.findIndex(entry => entry.id === target.id)
+    if (fusedIdx < 0) continue
+
+    let dest = semIdx
+    if (
+      dest === 0 &&
+      reservedHeadId &&
+      next[0]?.id === reservedHeadId &&
+      target.id !== reservedHeadId
+    ) {
+      dest = 1
+    }
+    if (fusedIdx <= dest) continue
+
+    const [moved] = next.splice(fusedIdx, 1)
+    if (!moved) continue
+    next.splice(dest, 0, moved)
+
+    const below = next[dest + 1]
+    const above = dest > 0 ? next[dest - 1] : undefined
+    let score = moved.score
+    if (below) {
+      score = Math.max(score, below.score + 1)
+    }
+    if (above && score >= above.score) {
+      // 夹在上下之间：不越过上位，保持非增序供后续稳定排序
+      score = Math.min(score, above.score)
+    }
+    next[dest] = { ...moved, score }
+  }
+
+  return next
+}
+
+/** 是否满足词面领先者保护门槛（供 fuse 端决定 reservedHead）。 */
+export function isKeywordLeaderProtected(
+  keywordOrdered: readonly { id: string; score: number }[],
+  options?: { margin?: number; minLeaderScore?: number }
+): string | null {
+  if (keywordOrdered.length === 0) return null
+  const margin = options?.margin ?? HYBRID_KEYWORD_LEADER_MARGIN
+  const minLeaderScore = options?.minLeaderScore ?? HYBRID_KEYWORD_LEADER_MIN_SCORE
+  const leader = keywordOrdered[0]!
+  const runnerUp = keywordOrdered[1]
+  const leadMargin = runnerUp ? leader.score - runnerUp.score : leader.score
+  if (leader.score < minLeaderScore || leadMargin < margin) return null
+  return leader.id
 }

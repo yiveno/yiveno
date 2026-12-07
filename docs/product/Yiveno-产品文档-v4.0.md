@@ -719,7 +719,7 @@ Yiveno 要跨越“内容搜索”的分水岭，必须具备**对象理解（ob
 
 1. **交付邻域**必须对至少一个**有效** contentTerm（与 Filter 同源：剥掉 `like`/`good` 等弱偏好残留后再判）在条目索引字段（title / textExcerpt / excerptContext / pageTitle / summary / domain / url / keywords / tags / **note**）上有**词面佐证**（与 keyword-filter 归一/折叠同规；**禁止**内容别名表）。不得仅靠弱 embedding / `hybridRrf` / `outcomePair` / 类型·时间加成交付邻域。
 2. **high 仍先硬筛**（含 `recently_saved` 合成 `recent` 窗；有 contentTerms 的关键词/Hybrid 路径同样适用）。硬筛 + **硬佐证**后池空 → **同一 clue 内容优先回退一次**：时间按 soft（不硬切窗外；窗内仍可软加分），Framing 用 **Around**（诚实提示时间可能不准）；只接受有佐证的命中。Hybrid 交付硬滤后仍空 → **降级全库关键词**再试；仍空 → 诚实 `no_match`。
-3. **Hybrid 排序 vs 回退计数（分计）：** Hybrid 融合后可对未佐证项做 **soft penalty**（保留语义近邻排序，避免 contentTerms 误判 hard-veto）。**soft 回退是否触发必须以硬佐证计数为准**——禁止用 soft 池长冒充「窗非空」导致该回退却不回退、假 `no_match`。交付仍走硬滤（`buildRecallResult`）；关键词路径全程硬佐证。
+3. **Hybrid 排序 vs 回退计数（分计）：** Hybrid 融合后可对未佐证项做 **soft penalty**（保留语义近邻排序，避免 contentTerms 误判 hard-veto）。**soft 回退是否触发必须以硬佐证计数为准**——禁止用 soft 池长冒充「窗非空」导致该回退却不回退、假 `no_match`。交付仍走硬滤（`buildRecallResult`）；关键词路径全程硬佐证。**语义近邻位次保护（AG-OPT-03 Batch 3C）：** 等权 RRF 之后，对语义序 Top-N（N=首屏条数）保证融合位次不差于其语义名次（`liftSemanticTopInHybridFusion`）；词面领先者已占首位时不得挤掉。通用通道机制，非内容灰名单；**不**放宽佐证门 / `RECALL_MIN_MATCH_SCORE`。
 4. **无有效 contentTerms**（纯类型/时间/刚存，或仅剩弱残留）：不启用本门，避免误伤约束邻域。
 5. 回退最多 **1** 次；禁止无限扩窗。
 
@@ -2842,6 +2842,7 @@ RecallOutcomeEvent {
 
 | 日期       | 变更                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-07 | **Hybrid 语义近邻位次保护（AG-OPT-03 Batch 3C）：** 等权 RRF 后 `liftSemanticTopInHybridFusion` 对语义序 Top-N 保证融合位次不差于语义名次；词面领先者占首位时不挤掉；不放宽佐证门 / minScore；开发集 yiveno_core R@5 净增且 negFH/negAbs 护栏通过                                                                                                                               |
 | 2026-12-06 | **存储上限 5000 治理（AG-OPT-04）：** 五处 owner 类型扫描去掉 `limit: 5000` 静默截断，改为分页读全（`MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE`）；历史硬窗 `MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP=5000` 仅作跨窗可观测阈值；auto_extract 跨窗写 session 状态 + Settings 提示；第三方 upsert/count/hardDelete 同口径；§内容提炼 / §5.10.6 同步                                               |
 | 2026-12-06 | **Recall CJK 索引完整性（AG-OPT-03 Batch 2）：** 倒排字段 title/pageTitle/note 优先+分配额；CJK 2-gram 覆盖窗 600 滑窗（不再 120 后 24 字块首尾退化）；`pickPostingLookupTokens` 长无空格段补内部 2-gram；schemaVersion 2→3 强制 rebuild；不改精排计分                                                                                                                          |
 | 2026-12-05 | **Recall 候选覆盖（AG-OPT-03 Batch 1）：** 倒排命中全保留再补摘录；约束邻域按 type 书签保底配额；dismiss/stale/weakAnchor 软降权下限夹 `RECALL_MIN_MATCH_SCORE`（只降权不删）；语义命题已过 0.66 入闸不被 10 分门槛丢弃；§语义命题匹配同步                                                                                                                                      |

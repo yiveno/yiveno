@@ -1,0 +1,21 @@
+{
+  "kind": "ag-opt-03-batch-3c-hybrid-rank-traj",
+  "understandMode": "rules_parse_only",
+  "hostedLlmCalls": 0,
+  "queryEmbed": "cache_prefer_buildClueEmbeddingText",
+  "positiveInPoolCorroborated": 436,
+  "falseMemoryInPoolCorroborated": 108,
+  "dropoutFromTop5": 336,
+  "mechanismCounts": {
+    "uncorroborated_displacement": 0,
+    "rrf_weight_imbalance": 250,
+    "double_soft_penalty": 0,
+    "collapse_truncation": 79,
+    "clue_embedding_distortion": 7,
+    "still_in_top5": 208,
+    "not_in_scope": 248
+  },
+  "dropoutMechanismSum": 336,
+  "rowsPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/hybrid-rank-traj-3c/rows.jsonl",
+  "summaryPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/hybrid-rank-traj-3c/summary.json"
+}
