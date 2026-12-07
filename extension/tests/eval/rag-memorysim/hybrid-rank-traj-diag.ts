@@ -85,7 +85,7 @@ export type HybridRankTrajRow = {
 }
 
 export type HybridRankTrajSummary = {
-  kind: 'ag-opt-03-batch-3c-hybrid-rank-traj'
+  kind: 'ag-opt-03-batch-3d-hybrid-rank-traj'
   understandMode: 'rules_parse_only'
   hostedLlmCalls: 0
   queryEmbed: 'cache_prefer_buildClueEmbeddingText'
