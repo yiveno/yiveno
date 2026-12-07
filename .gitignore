@@ -11,6 +11,7 @@ artifacts/
 tmp/
 # Cursor 本地状态忽略；项目规则需入库共享
 .cursor/skills/*
+.cursor/agents/
 
 # Gemini CLI / run-gemini-cli Action 运行时产物
 .gemini/
