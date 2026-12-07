@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useId } from 'vue'
 
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import { t } from '@/infrastructure/i18n/t'
@@ -8,6 +8,7 @@ import { logger } from '@/infrastructure/logging/logger'
 defineOptions({ name: 'GettingStartedPassage' })
 
 const passageRef = ref<HTMLElement | null>(null)
+const passageHeadingId = useId()
 
 /** 选中文学段全文，供划词浮层 Save（不代存）。 */
 async function selectPassage(): Promise<void> {
@@ -34,8 +35,11 @@ async function selectPassage(): Promise<void> {
 </script>
 
 <template>
-  <section class="gs-passage" :aria-label="t('getting_started_passage_aria')">
+  <section class="gs-passage" :aria-labelledby="passageHeadingId">
     <div class="gs-passage__intro">
+      <h2 :id="passageHeadingId" class="gs-passage__title">
+        {{ t('getting_started_excerpts_heading') }}
+      </h2>
       <p class="gs-passage__context">{{ t('getting_started_excerpt_empty_body') }}</p>
       <p class="gs-passage__lead">{{ t('getting_started_passage_lead') }}</p>
     </div>
@@ -73,6 +77,14 @@ async function selectPassage(): Promise<void> {
 .gs-passage__intro {
   display: grid;
   gap: var(--space-2xs);
+}
+
+.gs-passage__title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--on-surface);
 }
 
 .gs-passage__context,

@@ -52,6 +52,8 @@ const deleteActionLabel = computed(() =>
           type="file"
           class="settings-file-input"
           :accept="accept"
+          tabindex="-1"
+          aria-hidden="true"
           :aria-label="t(titleKey)"
           @change="onFileSelected"
         />

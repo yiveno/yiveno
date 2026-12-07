@@ -1212,6 +1212,8 @@ const showAccountSyncFacts = computed(() =>
                     type="file"
                     class="settings-file-input"
                     accept=".json,application/json"
+                    tabindex="-1"
+                    aria-hidden="true"
                     :aria-label="t('settings_privacy_restore')"
                     @change="handleRestoreBackupFileSelected"
                   />

@@ -645,7 +645,7 @@
     "message": "仅此站点"
   },
   "sidepanel_page_context_only_site_hint": {
-    "message": "关闭时，其他来源仍可能出现"
+    "message": "结果只来自这个站点，其它来源不参与。"
   },
   "sidepanel_page_context_no_site_hint": {
     "message": "此页面无法使用。切到普通网页后会重新启用。"
@@ -1211,7 +1211,7 @@
     "message": "备份"
   },
   "settings_data_group_adaptation": {
-    "message": "本机 Recall 适应"
+    "message": "本机找东西学习记录"
   },
   "settings_data_group_remove": {
     "message": "清除与删除"
@@ -1273,7 +1273,7 @@
     "message": "清空"
   },
   "settings_data_clear_local_confirm": {
-    "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。书签导入会关闭；若同步已开启也会关闭。本机 Recall 排序信号一并清除。需要备份请先导出。继续？"
+    "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。书签导入会关闭；若同步已开启也会关闭。本机找东西排序记录一并清除。需要备份请先导出。继续？"
   },
   "settings_data_clear_local_done": {
     "message": "已清空 $COUNT$ 条本机条目（本浏览器书签未改动）",
@@ -1422,22 +1422,22 @@
     "message": "暂无归因记录"
   },
   "settings_data_clear_recall_adaptation": {
-    "message": "清除本机 Recall 适应信号"
+    "message": "清除本机找东西学习记录"
   },
   "settings_data_clear_recall_adaptation_action": {
     "message": "清除信号"
   },
   "settings_data_clear_recall_adaptation_confirm": {
-    "message": "仅清除本机 Outcome 排序对与本地计时诊断。金库、书签与同步设置不变。继续？"
+    "message": "仅清除找东西排序记录与本地运行记录。金库、书签与同步设置不变。继续？"
   },
   "settings_data_clear_recall_adaptation_done": {
-    "message": "已清除本机 Recall 适应信号"
+    "message": "已清除本机找东西学习记录"
   },
   "settings_error_local_clear": {
     "message": "清空本机记忆失败"
   },
   "settings_error_local_recall_adaptation_clear": {
-    "message": "清除本机 Recall 适应信号失败"
+    "message": "清除本机找东西学习记录失败"
   },
   "settings_privacy_banner_title": {
     "message": "我们重视你的隐私"
@@ -2552,7 +2552,7 @@
     "message": "先存一句演示"
   },
   "getting_started_eyebrow": {
-    "message": "设置"
+    "message": "开始使用"
   },
   "getting_started_consent_aria": {
     "message": "浏览器书签导入"
@@ -3448,7 +3448,7 @@
     "message": "每日回顾"
   },
   "review_subtitle": {
-    "message": "一屏看看 Dreaming 夜里编译出的成果。"
+    "message": "一屏看看 Dreaming 半小时内整理出的新联系。"
   },
   "review_nav_open": {
     "message": "每日回顾"
@@ -3569,22 +3569,22 @@
     }
   },
   "review_empty_dreaming_off_title": {
-    "message": "Dreaming 未开启"
+    "message": "Dreaming 当前不可用"
   },
   "review_empty_dreaming_off_body": {
-    "message": "命题需要开启 Dreaming 后编译生成。可到设置 → AI 打开。"
+    "message": "这台设备现在没有在整理新联系。设置里还没有 Dreaming 开关可关。"
   },
   "review_empty_dreaming_off_open_settings": {
-    "message": "打开 AI 设置"
+    "message": "设置里还没有 Dreaming 开关"
   },
   "review_empty_no_notes_title": {
     "message": "还没有命题"
   },
   "review_empty_no_notes_body": {
-    "message": "保存新内容后，Dreaming 会在半小时内编译出命题。"
+    "message": "保存新内容后，Dreaming 会在半小时内整理出新联系。"
   },
   "review_empty_not_signed_in_body": {
-    "message": "登录后 Dreaming 才会编译命题。"
+    "message": "登录后 Dreaming 才会整理出新联系。"
   },
   "review_empty_no_yesterday": {
     "message": "昨天没有新整理的命题"
@@ -4135,5 +4135,14 @@
   },
   "manual_excerpt_source_manual": {
     "message": "手动录入"
+  },
+  "sidepanel_page_context_group": {
+    "message": "上下文范围"
+  },
+  "sidepanel_recall_source_group": {
+    "message": "来源范围"
+  },
+  "getting_started_excerpts_heading": {
+    "message": "存一段话"
   }
 }

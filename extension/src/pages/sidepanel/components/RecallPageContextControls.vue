@@ -4,6 +4,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import type { PageContextMode } from '@/core/recall/page-context-mode'
 import AppHoverTip from '@/infrastructure/ui/AppHoverTip.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import { resolvePageContextHoverTip } from '@/pages/sidepanel/page-context-hover-tip'
 import { setPageContextOutsideInert } from '@/pages/sidepanel/page-context-outside-inert'
 
 defineOptions({ name: 'RecallPageContextControls' })
@@ -19,6 +20,10 @@ const props = defineProps<{
   disabled?: boolean
   toggleLabel: string
   dismissLabel: string
+  /** 上下文范围 radiogroup 名 */
+  contextGroupLabel: string
+  /** 来源范围 radiogroup 名 */
+  sourceGroupLabel: string
   noneLabel: string
   combineLabel: string
   combineHint: string
@@ -77,6 +82,29 @@ const combineHintLine = computed(() => {
 })
 
 const onlySiteHintLine = computed(() => (props.domain ? props.onlySiteHint : props.noSiteHint))
+
+const noneHoverTip = computed(() => resolvePageContextHoverTip(props.noneLabel, props.noneLabel))
+const combineHoverTip = computed(() =>
+  resolvePageContextHoverTip(
+    props.domain ? props.combineLabel : '',
+    props.domain ? combineHintLine.value : ''
+  )
+)
+const onlySiteHoverTip = computed(() =>
+  resolvePageContextHoverTip(
+    props.domain ? props.onlySiteLabel : '',
+    props.domain ? onlySiteHintLine.value : ''
+  )
+)
+const sourceAllHoverTip = computed(() =>
+  resolvePageContextHoverTip(props.sourceAllLabel, props.sourceAllHint)
+)
+const sourceExcerptsHoverTip = computed(() =>
+  resolvePageContextHoverTip(props.sourceExcerptsLabel, props.sourceExcerptsHint)
+)
+const sourceBookmarksHoverTip = computed(() =>
+  resolvePageContextHoverTip(props.sourceBookmarksLabel, props.sourceBookmarksHint)
+)
 
 /** 悬浮面板根节点：点外部收起 */
 const rootRef = ref<HTMLElement | null>(null)
@@ -175,8 +203,8 @@ onUnmounted(() => {
       role="group"
       :aria-label="props.toggleLabel"
     >
-      <div class="page-context__context" role="radiogroup" :aria-label="props.toggleLabel">
-        <AppHoverTip fill align="start" :title="props.noneLabel" :hint="props.noneLabel">
+      <div class="page-context__context" role="radiogroup" :aria-label="props.contextGroupLabel">
+        <AppHoverTip fill align="start" :title="noneHoverTip.title" :hint="noneHoverTip.hint">
           <button
             type="button"
             class="page-context__source"
@@ -188,13 +216,10 @@ onUnmounted(() => {
             @click="selectMode('none')"
           >
             <AppIcon name="radio_unchecked" size="18px" />
+            <span class="page-context__source-label">{{ props.noneLabel }}</span>
           </button>
         </AppHoverTip>
-        <AppHoverTip
-          fill
-          :title="props.domain ? props.combineLabel : ''"
-          :hint="props.domain ? combineHintLine : ''"
-        >
+        <AppHoverTip fill :title="combineHoverTip.title" :hint="combineHoverTip.hint">
           <button
             type="button"
             class="page-context__source"
@@ -210,14 +235,10 @@ onUnmounted(() => {
             @click="selectMode('boost')"
           >
             <AppIcon name="globe" size="18px" />
+            <span class="page-context__source-label">{{ props.combineLabel }}</span>
           </button>
         </AppHoverTip>
-        <AppHoverTip
-          fill
-          align="end"
-          :title="props.domain ? props.onlySiteLabel : ''"
-          :hint="props.domain ? onlySiteHintLine : ''"
-        >
+        <AppHoverTip fill align="end" :title="onlySiteHoverTip.title" :hint="onlySiteHoverTip.hint">
           <button
             type="button"
             class="page-context__source"
@@ -233,14 +254,20 @@ onUnmounted(() => {
             @click="selectMode('restrict')"
           >
             <AppIcon name="funnel" size="18px" />
+            <span class="page-context__source-label">{{ props.onlySiteLabel }}</span>
           </button>
         </AppHoverTip>
       </div>
 
       <hr class="page-context__rule" />
 
-      <div class="page-context__sources" role="radiogroup" :aria-label="props.toggleLabel">
-        <AppHoverTip fill align="start" :title="props.sourceAllLabel" :hint="props.sourceAllHint">
+      <div class="page-context__sources" role="radiogroup" :aria-label="props.sourceGroupLabel">
+        <AppHoverTip
+          fill
+          align="start"
+          :title="sourceAllHoverTip.title"
+          :hint="sourceAllHoverTip.hint"
+        >
           <button
             type="button"
             class="page-context__source"
@@ -252,9 +279,10 @@ onUnmounted(() => {
             @click="selectSource('all')"
           >
             <AppIcon name="stacks" size="18px" />
+            <span class="page-context__source-label">{{ props.sourceAllLabel }}</span>
           </button>
         </AppHoverTip>
-        <AppHoverTip fill :title="props.sourceExcerptsLabel" :hint="props.sourceExcerptsHint">
+        <AppHoverTip fill :title="sourceExcerptsHoverTip.title" :hint="sourceExcerptsHoverTip.hint">
           <button
             type="button"
             class="page-context__source"
@@ -266,13 +294,14 @@ onUnmounted(() => {
             @click="selectSource('text_excerpt')"
           >
             <AppIcon name="format_quote" size="18px" />
+            <span class="page-context__source-label">{{ props.sourceExcerptsLabel }}</span>
           </button>
         </AppHoverTip>
         <AppHoverTip
           fill
           align="end"
-          :title="props.sourceBookmarksLabel"
-          :hint="props.sourceBookmarksHint"
+          :title="sourceBookmarksHoverTip.title"
+          :hint="sourceBookmarksHoverTip.hint"
         >
           <button
             type="button"
@@ -285,6 +314,7 @@ onUnmounted(() => {
             @click="selectSource('bookmark')"
           >
             <AppIcon name="bookmark" size="18px" />
+            <span class="page-context__source-label">{{ props.sourceBookmarksLabel }}</span>
           </button>
         </AppHoverTip>
       </div>
@@ -394,6 +424,8 @@ onUnmounted(() => {
 .page-context__source {
   display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2xs);
   justify-content: center;
   align-items: center;
   min-width: 0;
@@ -405,6 +437,17 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
   cursor: pointer;
   font: inherit;
+}
+
+.page-context__source-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page-context__source:hover:not(:disabled, .page-context__source--unavailable) {

@@ -58,6 +58,8 @@ const props = withDefaults(
      * 仅「全部」混排为 true；摘录/书签单类型视图为 false。
      */
     showTypeMark?: boolean
+    /** 列表 aria-label（随 Tab；缺省回退摘录以免空名）。 */
+    listAriaLabel?: string
     /** 搜索高亮词项；空则不高亮（与入选同一口径）。 */
     highlightTerms?: readonly string[]
   }>(),
@@ -66,6 +68,7 @@ const props = withDefaults(
     loadingMore: false,
     showEndNote: false,
     showTypeMark: false,
+    listAriaLabel: '',
     highlightTerms: () => []
   }
 )
@@ -381,7 +384,7 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
     class="excerpt-vault-scroll"
     :class="{ 'excerpt-vault-scroll--hover-focus': hoverVisible }"
     role="list"
-    :aria-label="t('vault_tab_excerpts')"
+    :aria-label="listAriaLabel || t('vault_tab_excerpts')"
     @scroll="handleScroll"
   >
     <div class="excerpt-vault-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">

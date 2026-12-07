@@ -90,6 +90,8 @@ import {
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
+import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-label'
+import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
 import VaultResultContent from '@/pages/vault/VaultResultContent.vue'
 import {
   isVaultBookmarkImportFailed,
@@ -170,6 +172,10 @@ const vaultSearchInputRef = ref<HTMLInputElement | null>(null)
 const isSearchUiExpanded = computed(() =>
   isVaultToolbarSearchExpanded(searchText.value, searchManuallyExpanded.value)
 )
+const vaultToolbarSearchA11y = computed(() =>
+  resolveVaultToolbarSearchA11y(isSearchUiExpanded.value)
+)
+const vaultListAriaLabel = computed(() => t(resolveVaultListAriaLabelKey(activeFilter.value)))
 const bookmarkIndex = shallowRef<BookmarkVaultIndex | null>(null)
 /** 书签索引节点表（悬浮详情文件夹路径；随 index 重建）。 */
 const bookmarkNodeById = computed(() =>
@@ -1497,7 +1503,9 @@ onUnmounted(() => {
                 :value="searchText"
                 :placeholder="t('vault_search_placeholder')"
                 :aria-label="t('vault_search_placeholder')"
-                :tabindex="isSearchUiExpanded ? 0 : -1"
+                :tabindex="vaultToolbarSearchA11y.inputTabIndex"
+                :aria-hidden="vaultToolbarSearchA11y.inputAriaHidden ? 'true' : undefined"
+                :inert="vaultToolbarSearchA11y.inputInert"
                 maxlength="200"
                 @input="onVaultSearchInput"
                 @blur="onVaultSearchInputBlur"
@@ -1508,7 +1516,9 @@ onUnmounted(() => {
                 class="vault-toolbar-search-clear"
                 :title="t('vault_clear_query')"
                 :aria-label="t('vault_clear_query')"
-                :tabindex="isSearchUiExpanded ? 0 : -1"
+                :tabindex="vaultToolbarSearchA11y.clearTabIndex"
+                :aria-hidden="vaultToolbarSearchA11y.clearAriaHidden ? 'true' : undefined"
+                :inert="vaultToolbarSearchA11y.clearInert"
                 @mousedown.prevent
                 @click="clearVaultQueryKeepFocus"
               >
@@ -1562,6 +1572,7 @@ onUnmounted(() => {
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
             :show-type-mark="activeFilter === 'all'"
+            :list-aria-label="vaultListAriaLabel"
             :highlight-terms="vaultHighlightTerms"
             @retry="loadPanel"
             @retry-bookmark-import="retryBookmarkImport"

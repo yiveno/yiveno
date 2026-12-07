@@ -48,6 +48,8 @@ const props = withDefaults(
      * 摘录/书签单类型视图不传或传 false。
      */
     showTypeMark?: boolean
+    /** 平铺列表 aria-label（随当前 Tab：全部/摘录/书签）。 */
+    listAriaLabel?: string
     /**
      * 搜索高亮词项（与 keyword-conformance 入选同一口径）。
      * 空数组 / 未传 → 卡片与悬浮卡不高亮。
@@ -55,6 +57,7 @@ const props = withDefaults(
     highlightTerms?: readonly string[]
   }>(),
   {
+    listAriaLabel: '',
     highlightTerms: () => []
   }
 )
@@ -248,6 +251,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :loading-more="loadingMoreExcerpts"
           :show-end-note="result.showEndNote"
           :show-type-mark="showTypeMark === true"
+          :list-aria-label="listAriaLabel"
           :highlight-terms="highlightTerms"
           @activate="(event, row) => emit('activate', event, row)"
           @edit-note="payload => emit('editNote', payload)"

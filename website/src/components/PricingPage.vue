@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { billingCycleAriaPressed } from '../billing/billing-cycle-pressed'
 import { getPaidTiers, type Tier } from '../billing/tiers'
 import { isCnMarketHost } from '../geo/resolve-geo-domain-redirect'
 import { t } from '../i18n/t'
@@ -185,6 +186,7 @@ onMounted(async () => {
           type="button"
           class="toggle-btn"
           :class="{ active: cycle === 'month' }"
+          :aria-pressed="billingCycleAriaPressed(cycle, 'month')"
           @click="cycle = 'month'"
         >
           {{ t('pricing.cycle.month') }}
@@ -193,6 +195,7 @@ onMounted(async () => {
           type="button"
           class="toggle-btn"
           :class="{ active: cycle === 'year' }"
+          :aria-pressed="billingCycleAriaPressed(cycle, 'year')"
           @click="cycle = 'year'"
         >
           {{ t('pricing.cycle.year') }}

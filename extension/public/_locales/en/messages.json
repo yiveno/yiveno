@@ -645,7 +645,7 @@
     "message": "Only this site"
   },
   "sidepanel_page_context_only_site_hint": {
-    "message": "When off, other sources can still appear"
+    "message": "Results stay on this site. Other sources stay out."
   },
   "sidepanel_page_context_no_site_hint": {
     "message": "This page can't be used. Switch to a normal page and this turns back on."
@@ -1214,7 +1214,7 @@
     "message": "Backup"
   },
   "settings_data_group_adaptation": {
-    "message": "On-device recall adaptation"
+    "message": "Local finding adaptation records"
   },
   "settings_data_group_remove": {
     "message": "Remove"
@@ -1276,7 +1276,7 @@
     "message": "Clear"
   },
   "settings_data_clear_local_confirm": {
-    "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Bookmark import will turn off; if sync is on it will turn off too. On-device recall ranking signals are cleared as well. Export first if you need a backup. Continue?"
+    "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Bookmark import will turn off; if sync is on it will turn off too. Local finding ranking records are cleared as well. Export first if you need a backup. Continue?"
   },
   "settings_data_clear_local_done": {
     "message": "Cleared $COUNT$ local items (browser bookmarks unchanged)",
@@ -1425,22 +1425,22 @@
     "message": "No attributions yet"
   },
   "settings_data_clear_recall_adaptation": {
-    "message": "Clear on-device recall adaptation"
+    "message": "Clear local finding adaptation records"
   },
   "settings_data_clear_recall_adaptation_action": {
     "message": "Clear signals"
   },
   "settings_data_clear_recall_adaptation_confirm": {
-    "message": "This clears on-device Outcome ranking pairs and local timing diagnostics only. Your vault, bookmarks, and sync settings stay. Continue?"
+    "message": "This clears finding ranking records and local run diagnostics only. Your vault, bookmarks, and sync settings stay. Continue?"
   },
   "settings_data_clear_recall_adaptation_done": {
-    "message": "On-device recall adaptation signals cleared"
+    "message": "Local finding adaptation records cleared"
   },
   "settings_error_local_clear": {
     "message": "Failed to clear local memory"
   },
   "settings_error_local_recall_adaptation_clear": {
-    "message": "Failed to clear on-device recall adaptation"
+    "message": "Failed to clear local finding adaptation records"
   },
   "settings_privacy_banner_title": {
     "message": "We value your privacy"
@@ -2555,7 +2555,7 @@
     "message": "Save a demo line first"
   },
   "getting_started_eyebrow": {
-    "message": "Setup"
+    "message": "Getting started"
   },
   "getting_started_consent_aria": {
     "message": "Browser bookmark import"
@@ -3448,7 +3448,7 @@
     "message": "Daily review"
   },
   "review_subtitle": {
-    "message": "A one-screen look at what Dreaming compiled overnight."
+    "message": "A one-screen look at new connections Dreaming organized within the last half hour."
   },
   "review_nav_open": {
     "message": "Daily review"
@@ -3569,22 +3569,22 @@
     }
   },
   "review_empty_dreaming_off_title": {
-    "message": "Dreaming is off"
+    "message": "Dreaming is not available right now"
   },
   "review_empty_dreaming_off_body": {
-    "message": "Propositions are compiled after Dreaming is on. Turn it on in Settings → AI."
+    "message": "New connections are not being organized on this device right now. There is no Settings switch for Dreaming yet."
   },
   "review_empty_dreaming_off_open_settings": {
-    "message": "Open AI settings"
+    "message": "Dreaming has no Settings switch yet"
   },
   "review_empty_no_notes_title": {
     "message": "No notes yet"
   },
   "review_empty_no_notes_body": {
-    "message": "Save something new and Dreaming will compile propositions within half an hour."
+    "message": "Save something new and Dreaming will organize new connections within half an hour."
   },
   "review_empty_not_signed_in_body": {
-    "message": "Sign in so Dreaming can compile propositions."
+    "message": "Sign in so Dreaming can organize new connections."
   },
   "review_empty_no_yesterday": {
     "message": "Nothing newly organized yesterday"
@@ -4135,5 +4135,14 @@
   },
   "manual_excerpt_source_manual": {
     "message": "Entered by hand"
+  },
+  "sidepanel_page_context_group": {
+    "message": "Page context"
+  },
+  "sidepanel_recall_source_group": {
+    "message": "Sources"
+  },
+  "getting_started_excerpts_heading": {
+    "message": "Save a short passage"
   }
 }

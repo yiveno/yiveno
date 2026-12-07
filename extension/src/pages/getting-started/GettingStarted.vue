@@ -15,6 +15,7 @@ import type { AppSectionTabItem } from '@/infrastructure/ui/AppSectionTabs.vue'
 import GettingStartedBookmarksPanel from '@/pages/getting-started/GettingStartedBookmarksPanel.vue'
 import GettingStartedExcerptsPanel from '@/pages/getting-started/GettingStartedExcerptsPanel.vue'
 import { shouldRefreshGettingStartedProgress } from '@/pages/getting-started/getting-started-progress'
+import { resolveGettingStartedExitVisibility } from '@/pages/getting-started/getting-started-exit-visibility'
 import {
   DEFAULT_GETTING_STARTED_TAB,
   type GettingStartedTabId
@@ -55,12 +56,13 @@ const continueLabel = computed(() => {
   return hasVaultSeed.value ? continueLabelStrong.value : continueLabelWeak.value
 })
 
-/** 探测中占位 footer；有库种后强出口；无库种 settle 后收起（弱出口改走授权卡）。 */
-const showFooterContinue = computed(() => !seedKnown.value || hasVaultSeed.value)
+/** footer 恒显；授权卡旁 skip 不同时双显（弱出口留在 footer）。 */
+const exitVisibility = resolveGettingStartedExitVisibility()
+const showFooterContinue = computed(() => exitVisibility.showFooterContinue)
 
-/** 授权卡弱出口：仅 settle 且确认无库种时出现，避免与 footer 探测槽双显。 */
+/** 授权卡弱出口：与 footer 互斥，恒不双显。 */
 const skipContinueLabel = computed(() =>
-  seedKnown.value && !hasVaultSeed.value ? continueLabelWeak.value : ''
+  exitVisibility.showAuthCardSkipContinue ? continueLabelWeak.value : ''
 )
 
 function onTabUpdate(id: string): void {
@@ -182,7 +184,7 @@ onUnmounted(() => {
       {{ continueError }}
     </p>
 
-    <!-- 探测中 footer 定宽占位；有库种后强出口；无库种 settle 后收起（弱出口在授权卡） -->
+    <!-- footer 恒显：探测中定宽占位；有库种强出口；无库种 settle 后仍留弱出口 -->
     <footer v-if="showFooterContinue" class="getting-started__footer">
       <AppButton
         type="button"
@@ -234,7 +236,7 @@ onUnmounted(() => {
 
 .getting-started__title {
   margin: 0;
-  font-size: clamp(var(--text-display), 4.5vw, 36px);
+  font-size: var(--text-display);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-tight);
   letter-spacing: -0.02em;

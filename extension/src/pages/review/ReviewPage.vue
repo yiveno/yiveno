@@ -8,18 +8,14 @@ import type {
 } from '@/core/dreaming/build-daily-review'
 import { DAILY_REVIEW_GROUP_NOTE_LIMIT } from '@/core/dreaming/build-daily-review'
 import type { GetDailyReviewResponse } from '@/core/messaging/daily-review-messages'
-import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pages'
-import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
-import { shouldSkipOpenAiSettings } from '@/pages/review/open-ai-settings-guard'
 
 defineOptions({ name: 'ReviewPage' })
 
@@ -30,7 +26,6 @@ const SOURCE_QUOTE_MAX = 120
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const review = ref<Extract<GetDailyReviewResponse, { ok: true }> | null>(null)
-const openingAiSettings = ref(false)
 const { error: showToastError } = useAppToast()
 
 const detailPageUrl = chrome.runtime.getURL('detail.html')
@@ -111,24 +106,6 @@ async function loadReview(): Promise<void> {
     loadState.value = 'error'
     errorMessage.value = t('review_load_failed')
     review.value = null
-  }
-}
-
-async function openAiSettings(): Promise<void> {
-  if (shouldSkipOpenAiSettings(openingAiSettings.value)) {
-    return
-  }
-  openingAiSettings.value = true
-  try {
-    await focusOrOpenSettingsTab({ section: 'ai' })
-  } catch {
-    try {
-      await openExtensionOptionsPage()
-    } catch {
-      showToastError(t('error_open_settings'))
-    }
-  } finally {
-    openingAiSettings.value = false
   }
 }
 
@@ -236,15 +213,6 @@ onMounted(() => {
     <section v-else-if="showDreamingOff" class="review-empty" role="status">
       <p class="review-empty-title">{{ t('review_empty_dreaming_off_title') }}</p>
       <p class="review-empty-copy">{{ t('review_empty_dreaming_off_body') }}</p>
-      <AppButton
-        type="button"
-        variant="tonal"
-        :busy="openingAiSettings"
-        :busy-label="t('settings_privacy_working')"
-        @click="openAiSettings"
-      >
-        {{ t('review_empty_dreaming_off_open_settings') }}
-      </AppButton>
     </section>
 
     <section v-else-if="showNoNotes" class="review-empty" role="status">
