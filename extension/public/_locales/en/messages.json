@@ -99,16 +99,16 @@
     "message": "Yiveno"
   },
   "page_title_settings": {
-    "message": "Yiveno Settings"
+    "message": "Settings – Yiveno"
   },
   "page_title_vault": {
-    "message": "Yiveno Vault"
+    "message": "Vault – Yiveno"
   },
   "page_title_detail": {
-    "message": "Yiveno Excerpt"
+    "message": "Excerpt – Yiveno"
   },
   "page_title_getting_started": {
-    "message": "Getting Started · Yiveno"
+    "message": "Getting Started – Yiveno"
   },
   "selection_toolbar_saving": {
     "message": "Saving…"
@@ -1274,6 +1274,9 @@
   },
   "settings_data_clear_local_action": {
     "message": "Clear"
+  },
+  "settings_data_clear_disabled_vault_empty": {
+    "message": "Nothing to clear — your vault is empty."
   },
   "settings_data_clear_local_confirm": {
     "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Bookmark import will turn off; if sync is on it will turn off too. Local finding ranking records are cleared as well. Export first if you need a backup. Continue?"
@@ -3442,7 +3445,7 @@
     "message": "Not enough signal"
   },
   "page_title_review": {
-    "message": "Daily review · Yiveno"
+    "message": "Daily review – Yiveno"
   },
   "review_title": {
     "message": "Daily review"

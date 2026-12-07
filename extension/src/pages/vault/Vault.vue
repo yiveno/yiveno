@@ -1738,6 +1738,7 @@ onUnmounted(() => {
   flex: 0 0 auto;
   margin: 0;
   font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold, 600);
   line-height: var(--leading-tight);
 }
 

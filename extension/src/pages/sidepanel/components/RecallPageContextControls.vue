@@ -2,6 +2,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 
 import type { PageContextMode } from '@/core/recall/page-context-mode'
+import type { UiLocaleId } from '@/core/i18n/ui-locale'
+import { joinAriaLabelParts } from '@/infrastructure/i18n/join-aria-label-parts'
+import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import AppHoverTip from '@/infrastructure/ui/AppHoverTip.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { resolvePageContextHoverTip } from '@/pages/sidepanel/page-context-hover-tip'
@@ -44,6 +47,11 @@ const emit = defineEmits<{
   'update:sourceScope': [value: 'all' | 'text_excerpt' | 'bookmark']
 }>()
 
+/** 当前 UI locale（仅用于 aria 拼接标点）。 */
+function resolveAriaLocale(): UiLocaleId {
+  return getEffectiveUiLocale()
+}
+
 const hasActiveOption = computed(
   () => (Boolean(props.domain) && props.mode !== 'none') || props.sourceScope !== 'all'
 )
@@ -71,7 +79,9 @@ const toggleAriaLabel = computed(() => {
   } else if (source) {
     active = source
   }
-  return active ? `${props.toggleLabel}. ${active}` : props.toggleLabel
+  return active
+    ? joinAriaLabelParts(props.toggleLabel, active, resolveAriaLocale())
+    : props.toggleLabel
 })
 
 const combineHintLine = computed(() => {
@@ -230,7 +240,9 @@ onUnmounted(() => {
             role="radio"
             :aria-checked="props.mode === 'boost'"
             :aria-disabled="pageUnavailable || props.disabled"
-            :aria-label="`${props.combineLabel}. ${combineHintLine}`"
+            :aria-label="
+              joinAriaLabelParts(props.combineLabel, combineHintLine, resolveAriaLocale())
+            "
             :disabled="props.disabled || pageUnavailable"
             @click="selectMode('boost')"
           >
@@ -249,7 +261,9 @@ onUnmounted(() => {
             role="radio"
             :aria-checked="props.mode === 'restrict'"
             :aria-disabled="pageUnavailable || props.disabled"
-            :aria-label="`${props.onlySiteLabel}. ${onlySiteHintLine}`"
+            :aria-label="
+              joinAriaLabelParts(props.onlySiteLabel, onlySiteHintLine, resolveAriaLocale())
+            "
             :disabled="props.disabled || pageUnavailable"
             @click="selectMode('restrict')"
           >
@@ -274,7 +288,9 @@ onUnmounted(() => {
             :class="{ 'page-context__source--on': props.sourceScope === 'all' }"
             role="radio"
             :aria-checked="props.sourceScope === 'all'"
-            :aria-label="`${props.sourceAllLabel}. ${props.sourceAllHint}`"
+            :aria-label="
+              joinAriaLabelParts(props.sourceAllLabel, props.sourceAllHint, resolveAriaLocale())
+            "
             :disabled="props.disabled"
             @click="selectSource('all')"
           >
@@ -289,7 +305,13 @@ onUnmounted(() => {
             :class="{ 'page-context__source--on': props.sourceScope === 'text_excerpt' }"
             role="radio"
             :aria-checked="props.sourceScope === 'text_excerpt'"
-            :aria-label="`${props.sourceExcerptsLabel}. ${props.sourceExcerptsHint}`"
+            :aria-label="
+              joinAriaLabelParts(
+                props.sourceExcerptsLabel,
+                props.sourceExcerptsHint,
+                resolveAriaLocale()
+              )
+            "
             :disabled="props.disabled"
             @click="selectSource('text_excerpt')"
           >
@@ -309,7 +331,13 @@ onUnmounted(() => {
             :class="{ 'page-context__source--on': props.sourceScope === 'bookmark' }"
             role="radio"
             :aria-checked="props.sourceScope === 'bookmark'"
-            :aria-label="`${props.sourceBookmarksLabel}. ${props.sourceBookmarksHint}`"
+            :aria-label="
+              joinAriaLabelParts(
+                props.sourceBookmarksLabel,
+                props.sourceBookmarksHint,
+                resolveAriaLocale()
+              )
+            "
             :disabled="props.disabled"
             @click="selectSource('bookmark')"
           >

@@ -18,9 +18,9 @@ describe('settings-sections', () => {
       'shortcuts',
       'account_sync',
       'ai',
+      'language',
       'privacy',
-      'help_legal',
-      'language'
+      'help_legal'
     ])
   })
 
@@ -30,10 +30,11 @@ describe('settings-sections', () => {
     expect(ids.indexOf('ai')).toBe(ids.indexOf('account_sync') + 1)
   })
 
-  it('help_legal 在 privacy 之后、language 之前', () => {
+  it('language 在 ai 之后、privacy 之前；help_legal 在 privacy 之后', () => {
     const ids = SETTINGS_SECTION_TABS.map(tab => tab.id)
+    expect(ids.indexOf('language')).toBe(ids.indexOf('ai') + 1)
+    expect(ids.indexOf('privacy')).toBe(ids.indexOf('language') + 1)
     expect(ids.indexOf('help_legal')).toBe(ids.indexOf('privacy') + 1)
-    expect(ids.indexOf('language')).toBe(ids.indexOf('help_legal') + 1)
   })
 
   it('resolveSettingsSectionTab 非法值回退保存；兼容旧 usage / data / help / legal', () => {

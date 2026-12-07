@@ -395,6 +395,7 @@ onMounted(() => {
 .review-title {
   margin: 0 0 var(--space-xs);
   font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold, 600);
   line-height: var(--leading-tight);
 }
 

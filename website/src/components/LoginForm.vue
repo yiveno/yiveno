@@ -132,6 +132,32 @@ const primaryCtaDisabled = computed(() =>
   showOtpField.value ? !canVerifyOtp.value : !canSendEmail.value
 )
 
+/**
+ * 主按钮禁用时的事前提示（按实际原因，不用笼统句）。
+ * 忙碌中不提示——按钮文案已是 Sending/Verifying。
+ */
+const primaryCtaDisabledHint = computed((): string | null => {
+  if (!primaryCtaDisabled.value || oauthOrConnectBusy.value) {
+    return null
+  }
+  if (showOtpField.value) {
+    if (!isCompleteOtpCode(otpInput.value)) {
+      return tFormat('login.error.otpIncomplete', { digits: EMAIL_OTP_LENGTH })
+    }
+    return null
+  }
+  if (!isValidEmail(emailInput.value)) {
+    return t('login.error.invalidEmail')
+  }
+  if (!turnstileEnabled) {
+    return t('login.error.turnstileNotConfigured')
+  }
+  if (!captchaToken.value) {
+    return t('login.error.botCheckPending')
+  }
+  return null
+})
+
 const primaryCtaLabel = computed(() => {
   if (showOtpField.value) {
     return emailBusy.value ? t('login.cta.verifying') : t('login.cta.verify')
@@ -682,9 +708,18 @@ function scheduleClearLoadingIfStillHere(): void {
           type="submit"
           class="ui-btn ui-btn--primary login-form__email-submit"
           :disabled="primaryCtaDisabled"
+          :aria-describedby="primaryCtaDisabledHint ? 'login-primary-cta-hint' : undefined"
         >
           {{ primaryCtaLabel }}
         </button>
+        <p
+          v-if="primaryCtaDisabledHint"
+          id="login-primary-cta-hint"
+          class="login-form__cta-hint"
+          role="status"
+        >
+          {{ primaryCtaDisabledHint }}
+        </p>
       </form>
 
       <div class="login-form__divider login-form__rise login-form__rise--5" role="separator">
@@ -1119,6 +1154,14 @@ function scheduleClearLoadingIfStillHere(): void {
     border-color var(--motion-duration-short) var(--motion-easing-standard),
     color var(--motion-duration-short) var(--motion-easing-standard),
     opacity var(--motion-duration-short) var(--motion-easing-standard);
+}
+
+.login-form__cta-hint {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
 }
 
 .login-form__divider {

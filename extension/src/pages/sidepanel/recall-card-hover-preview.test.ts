@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  bindHoverPreviewEscapeDismiss,
   bindHoverPreviewScrollDismiss,
   createHoverPreviewDelayController,
   createHoverPreviewScrollRearm,
@@ -146,6 +147,41 @@ describe('shouldIgnoreHoverPreviewPointerLeave', () => {
         elementFromPoint: () => null
       })
     ).toBe(false)
+  })
+})
+
+describe('bindHoverPreviewEscapeDismiss', () => {
+  it('Escape 关闭浮层并把焦点还回触发卡片', () => {
+    const card = document.createElement('button')
+    document.body.appendChild(card)
+    const onDismiss = vi.fn(() => {
+      // 模拟调用方收起
+    })
+    const stop = bindHoverPreviewEscapeDismiss({
+      shouldDismiss: () => true,
+      onDismiss,
+      restoreFocusTo: card
+    })
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(card)
+
+    stop()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    card.remove()
+  })
+
+  it('浮层未开时 Escape 不处理', () => {
+    const onDismiss = vi.fn()
+    const stop = bindHoverPreviewEscapeDismiss({
+      shouldDismiss: () => false,
+      onDismiss
+    })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(onDismiss).not.toHaveBeenCalled()
+    stop()
   })
 })
 

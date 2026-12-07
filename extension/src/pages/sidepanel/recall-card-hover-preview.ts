@@ -91,6 +91,46 @@ export function bindHoverPreviewScrollDismiss(
 }
 
 /**
+ * 悬停预览打开时：Escape 收起，并把焦点还回触发卡片。
+ * 仅在本挂载面监听；与 Vault 查找框 Escape 各管各的。
+ */
+export function bindHoverPreviewEscapeDismiss(input: {
+  /** 是否应响应 Escape（通常=浮层可见） */
+  shouldDismiss: () => boolean
+  onDismiss: () => void
+  /** 收起后焦点回到的触发卡片（或卡组内可聚焦节点） */
+  restoreFocusTo?: HTMLElement | null
+  target?: EventTarget | null
+}): () => void {
+  const target = input.target ?? (typeof document !== 'undefined' ? document : null)
+  if (!target) {
+    return () => {}
+  }
+  const handler = (event: Event): void => {
+    const keyEvent = event as KeyboardEvent
+    if (keyEvent.key !== 'Escape') {
+      return
+    }
+    if (!input.shouldDismiss()) {
+      return
+    }
+    keyEvent.preventDefault()
+    keyEvent.stopPropagation()
+    input.onDismiss()
+    const focusTarget = input.restoreFocusTo
+    if (focusTarget) {
+      if (typeof focusTarget.focus === 'function') {
+        focusTarget.focus()
+      }
+    }
+  }
+  target.addEventListener('keydown', handler)
+  return () => {
+    target.removeEventListener('keydown', handler)
+  }
+}
+
+/**
  * 滚动停稳后多久再尝试重出预览。
  * 连续滚动会重置；避免停一下又滚时闪层。
  */

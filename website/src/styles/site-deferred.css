@@ -72,6 +72,12 @@ body[data-chrome='home']::-webkit-scrollbar {
 }
 
 .site-footer a {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  /* WCAG 2.2 AA 目标尺寸下限 24px：用内边距抬高点击区，不改字号/布局 */
+  min-height: 24px;
+  padding-block: 4px;
   color: var(--muted);
   text-decoration: none;
   font-size: var(--text-body);

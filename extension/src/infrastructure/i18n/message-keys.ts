@@ -350,6 +350,7 @@ export const MESSAGE_KEYS = [
   'settings_data_group_remove',
   'settings_data_clear_local',
   'settings_data_clear_local_action',
+  'settings_data_clear_disabled_vault_empty',
   'settings_data_clear_local_confirm',
   'settings_data_clear_local_done',
   'settings_data_clear_local_done_sync_off',

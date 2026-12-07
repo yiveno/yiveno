@@ -1449,19 +1449,30 @@ const showAccountSyncFacts = computed(() =>
                 <SettingsActionRow
                   surface="embedded"
                   :title="t('settings_data_clear_recall_adaptation')"
+                  v-bind="
+                    syncLocalCount === 0
+                      ? { subtitle: t('settings_data_clear_disabled_vault_empty') }
+                      : {}
+                  "
                 >
                   <AppButton
                     type="button"
+                    data-testid="settings-clear-recall-adaptation"
                     :busy="dataWorking"
                     :busy-label="t('settings_privacy_working')"
                     :disabled="
+                      syncLocalCount === 0 ||
                       dataWorking ||
                       exportWorking ||
                       thirdPartyImportWorking ||
                       restoreWorking ||
                       signingOut
                     "
-                    :title="t('settings_data_clear_recall_adaptation')"
+                    :title="
+                      syncLocalCount === 0
+                        ? t('settings_data_clear_disabled_vault_empty')
+                        : t('settings_data_clear_recall_adaptation')
+                    "
                     variant="outlined"
                     @click="handleClearLocalRecallAdaptation"
                   >
@@ -1478,19 +1489,30 @@ const showAccountSyncFacts = computed(() =>
                   surface="embedded"
                   tone="danger"
                   :title="t('settings_data_clear_local')"
+                  v-bind="
+                    syncLocalCount === 0
+                      ? { subtitle: t('settings_data_clear_disabled_vault_empty') }
+                      : {}
+                  "
                 >
                   <AppButton
                     type="button"
+                    data-testid="settings-clear-local-memory"
                     :busy="dataWorking"
                     :busy-label="t('settings_privacy_working')"
                     :disabled="
+                      syncLocalCount === 0 ||
                       dataWorking ||
                       exportWorking ||
                       thirdPartyImportWorking ||
                       restoreWorking ||
                       signingOut
                     "
-                    :title="t('settings_data_clear_local')"
+                    :title="
+                      syncLocalCount === 0
+                        ? t('settings_data_clear_disabled_vault_empty')
+                        : t('settings_data_clear_local')
+                    "
                     variant="outlined"
                     tone="danger"
                     @click="handleClearLocalMemory"

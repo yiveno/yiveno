@@ -14,6 +14,13 @@ describe('AppSectionTabs 样式契约（F3）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
     expect(source).toMatch(/\.app-section-tabs__tab\s*\{[\s\S]*?min-height:\s*40px/)
   })
+
+  it('窄宽横排有 overflow-x 与末端滚动提示（UIUX-14）', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    expect(source).toMatch(/overflow-x:\s*auto/)
+    expect(source).toMatch(/box-shadow:\s*inset/)
+    expect(source).toContain('scrollIntoView')
+  })
 })
 
 type MountResult = {

@@ -321,11 +321,45 @@ onMounted(() => {
     <section v-else-if="viewState === 'missing_id'" class="detail-empty" role="alert">
       <p class="detail-empty-title">{{ t('detail_missing_id_title') }}</p>
       <p class="detail-empty-copy">{{ t('detail_missing_id_body') }}</p>
+      <AppButton
+        type="button"
+        data-testid="detail-missing-id-open-vault"
+        :title="t('detail_open_vault')"
+        variant="outlined"
+        @click="handleOpenVault"
+      >
+        <AppIcon name="library_books" size="18px" />
+        {{ t('detail_open_vault') }}
+      </AppButton>
+      <p v-if="vaultOpenError" class="detail-empty-copy" role="alert">{{ vaultOpenError }}</p>
     </section>
 
     <section v-else-if="viewState === 'not_found'" class="detail-empty" role="alert">
       <p class="detail-empty-title">{{ t('detail_not_found_title') }}</p>
       <p class="detail-empty-copy">{{ errorMessage || t('detail_not_found_body') }}</p>
+      <div class="detail-empty-actions">
+        <AppButton
+          type="button"
+          data-testid="detail-not-found-retry"
+          :title="t('detail_retry')"
+          variant="outlined"
+          @click="loadDetail"
+        >
+          <AppIcon name="refresh" size="18px" />
+          {{ t('detail_retry') }}
+        </AppButton>
+        <AppButton
+          type="button"
+          data-testid="detail-not-found-open-vault"
+          :title="t('detail_open_vault')"
+          variant="outlined"
+          @click="handleOpenVault"
+        >
+          <AppIcon name="library_books" size="18px" />
+          {{ t('detail_open_vault') }}
+        </AppButton>
+      </div>
+      <p v-if="vaultOpenError" class="detail-empty-copy" role="alert">{{ vaultOpenError }}</p>
     </section>
 
     <section v-else-if="viewState === 'deleted'" class="detail-empty" role="status">
@@ -526,7 +560,14 @@ onMounted(() => {
 .detail-title {
   margin: 0 0 var(--space-xs);
   font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold, 600);
   line-height: var(--leading-tight);
+}
+
+.detail-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .detail-subtitle {

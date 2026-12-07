@@ -3,7 +3,7 @@
  * 页内分区 Tab（侧栏 / 窄屏顶栏 chips）；WAI-ARIA Tabs 模式。
  * 跨页导航用 AppPageHeader nav，不用本组件。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { resolveAppSectionTabIndex } from '@/infrastructure/ui/app-section-tabs-keyboard'
 
@@ -88,6 +88,23 @@ function selectTab(id: string): void {
   emit('update:modelValue', id)
 }
 
+/** 窄屏横排时把当前选中 Tab 滚入可视区。 */
+function scrollActiveTabIntoView(): void {
+  if (tabOrientation.value !== 'horizontal') {
+    return
+  }
+  const active = document.getElementById(tabButtonId(props.modelValue))
+  active?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+}
+
+watch(
+  () => [props.modelValue, tabOrientation.value] as const,
+  async () => {
+    await nextTick()
+    scrollActiveTabIntoView()
+  }
+)
+
 /** 方向键 / Home / End 在 tab 间移动焦点与选中态。 */
 function onTabKeyDown(event: KeyboardEvent, index: number): void {
   const nextIndex = resolveAppSectionTabIndex({
@@ -161,8 +178,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 .app-section-tabs--top {
-  grid-auto-columns: 1fr;
+  grid-auto-columns: max-content;
   grid-auto-flow: column;
+  overflow-x: auto;
+
+  /* 末端内阴影：提示还可横滚（轻量，无硬编码色） */
+  box-shadow: inset -18px 0 14px -14px color-mix(in srgb, var(--on-surface) 22%, transparent);
+  scrollbar-width: thin;
 }
 
 .app-section-tabs__tab {
@@ -215,6 +237,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     grid-auto-columns: max-content;
     grid-auto-flow: column;
     overflow-x: auto;
+
+    /* 末端内阴影：提示还可横滚（轻量，无硬编码色） */
+    box-shadow: inset -18px 0 14px -14px color-mix(in srgb, var(--on-surface) 22%, transparent);
+    scrollbar-width: thin;
   }
 
   .app-section-tabs--responsive .app-section-tabs__tab {

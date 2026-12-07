@@ -99,16 +99,16 @@
     "message": "Yiveno"
   },
   "page_title_settings": {
-    "message": "Yiveno 设置"
+    "message": "设置 – Yiveno"
   },
   "page_title_vault": {
-    "message": "Yiveno 金库"
+    "message": "金库 – Yiveno"
   },
   "page_title_detail": {
-    "message": "Yiveno 摘录"
+    "message": "摘录 – Yiveno"
   },
   "page_title_getting_started": {
-    "message": "开始使用 · Yiveno"
+    "message": "开始使用 – Yiveno"
   },
   "selection_toolbar_saving": {
     "message": "正在保存…"
@@ -1271,6 +1271,9 @@
   },
   "settings_data_clear_local_action": {
     "message": "清空"
+  },
+  "settings_data_clear_disabled_vault_empty": {
+    "message": "金库是空的，没有可清的内容。"
   },
   "settings_data_clear_local_confirm": {
     "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。书签导入会关闭；若同步已开启也会关闭。本机找东西排序记录一并清除。需要备份请先导出。继续？"
@@ -3442,7 +3445,7 @@
     "message": "信号不够"
   },
   "page_title_review": {
-    "message": "每日回顾 · Yiveno"
+    "message": "每日回顾 – Yiveno"
   },
   "review_title": {
     "message": "每日回顾"

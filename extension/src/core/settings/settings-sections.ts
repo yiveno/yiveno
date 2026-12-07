@@ -38,16 +38,16 @@ export const SETTINGS_HASH_BEHAVIOR_IMPORT = 'behavior-history-import' as const
 /** URL 查询参数：设置分区（刷新后恢复）。 */
 export const SETTINGS_SECTION_QUERY_KEY = 'section'
 
-/** 设置左侧分区定义（顺序即侧栏顺序）。 */
+/** 设置左侧分区定义（顺序即侧栏顺序；language 提前到 privacy 前，便于双语发现）。 */
 export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
   { id: 'capture', labelKey: 'settings_tab_capture' },
   { id: 'third_party', labelKey: 'settings_tab_third_party' },
   { id: 'shortcuts', labelKey: 'settings_tab_shortcuts' },
   { id: 'account_sync', labelKey: 'settings_tab_account_sync' },
   { id: 'ai', labelKey: 'settings_tab_ai' },
+  { id: 'language', labelKey: 'settings_tab_language' },
   { id: 'privacy', labelKey: 'settings_tab_privacy' },
-  { id: 'help_legal', labelKey: 'settings_tab_help_legal' },
-  { id: 'language', labelKey: 'settings_tab_language' }
+  { id: 'help_legal', labelKey: 'settings_tab_help_legal' }
 ] as const
 
 /**

@@ -14,6 +14,7 @@ import {
 import { isFaviconBroken, withBrokenFavicon } from '@/pages/sidepanel/recall-result-card-favicon'
 import { resolveRecallCardClickAction } from '@/pages/sidepanel/recall-result-card-interaction'
 import {
+  bindHoverPreviewEscapeDismiss,
   bindHoverPreviewScrollDismiss,
   createHoverPreviewDelayController,
   createHoverPreviewScrollRearm,
@@ -204,6 +205,8 @@ let hoverPointerInside = false
 let lastHoverClientPoint: { x: number; y: number } | null = null
 /** 解绑会话区 scroll → 收起预览 */
 let stopHoverPreviewScrollDismiss: (() => void) | undefined
+/** 解绑 Escape → 收起预览并还原焦点 */
+let stopHoverPreviewEscapeDismiss: (() => void) | undefined
 
 function readHoverRects(): { anchor: DOMRect; panel: DOMRect } | null {
   const shell = cardGroupRef.value?.querySelector('.recall-card-shell') as HTMLElement | null
@@ -221,6 +224,28 @@ function detachHoverPreviewScrollDismiss(): void {
   stopHoverPreviewScrollDismiss = undefined
 }
 
+function detachHoverPreviewEscapeDismiss(): void {
+  stopHoverPreviewEscapeDismiss?.()
+  stopHoverPreviewEscapeDismiss = undefined
+}
+
+function attachHoverPreviewEscapeDismiss(): void {
+  detachHoverPreviewEscapeDismiss()
+  const shell =
+    (cardGroupRef.value?.querySelector('.recall-card-shell') as HTMLElement | null) ??
+    cardGroupRef.value
+  if (shell && !shell.hasAttribute('tabindex')) {
+    shell.setAttribute('tabindex', '-1')
+  }
+  stopHoverPreviewEscapeDismiss = bindHoverPreviewEscapeDismiss({
+    shouldDismiss: () => hoverPreviewVisible.value,
+    onDismiss: () => {
+      hideHoverPreviewLayer()
+    },
+    restoreFocusTo: shell
+  })
+}
+
 /** 只藏浮层 / 清待显示；不改 pointerInside，也不解绑 scroll。 */
 function hideHoverPreviewLayer(): void {
   hoverPreviewController.cancelAll()
@@ -228,6 +253,7 @@ function hideHoverPreviewLayer(): void {
   hoverAnchorRect.value = null
   hoverPanelRect.value = null
   hoverPointerPoint.value = null
+  detachHoverPreviewEscapeDismiss()
 }
 
 function scheduleHoverPreviewShow(): void {
@@ -243,6 +269,7 @@ function scheduleHoverPreviewShow(): void {
     hoverPanelRect.value = rects.panel
     hoverPointerPoint.value = lastHoverClientPoint
     hoverPreviewVisible.value = true
+    attachHoverPreviewEscapeDismiss()
   })
 }
 
