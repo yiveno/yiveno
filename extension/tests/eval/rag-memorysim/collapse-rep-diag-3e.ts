@@ -22,7 +22,6 @@ import {
   compareRecallDuplicateMembers
 } from '@/core/recall/collapse-recall-duplicates'
 import {
-  itemCorroboratesContentTerms,
   retrievalContentTerms,
   softPenalizeMatchesByContentTermCorroboration
 } from '@/core/recall/content-term-corroboration'
@@ -375,7 +374,9 @@ export async function runCollapseRepDiag3e(): Promise<CollapseRepDiagSummary> {
 
   const rows3c = loadTrajRows('hybrid-rank-traj-3c')
   const rows3d = loadTrajRows('hybrid-rank-traj-3d')
-  const byKey3d = new Map(rows3d.map(r => [`${r.clueId}::${r.goldId}`, r] as const))
+  const byKey3d = new Map<string, HybridRankTrajRow>(
+    rows3d.map(r => [`${r.clueId}::${r.goldId}`, r])
+  )
 
   const collapse3c = rows3c.filter(r => r.mechanism === 'collapse_truncation')
   const merge22 = collapse3c.filter(r => r.soft2PositionRank != null && r.soft2PositionRank <= 74)
