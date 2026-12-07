@@ -8,7 +8,7 @@
  * **须与** Supabase Dashboard → Authentication → Providers → Email →
  * **Email OTP length** 保持一致；只改一端会验收失败或漏收尾位。
  */
-export const EMAIL_OTP_LENGTH = 8 as const
+export const EMAIL_OTP_LENGTH = 6 as const
 
 /** 去空白并小写；空串返回 ''。 */
 export function normalizeEmail(raw: string): string {
