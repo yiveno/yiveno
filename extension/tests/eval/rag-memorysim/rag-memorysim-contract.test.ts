@@ -30,6 +30,13 @@ import {
   assertValidation20261207Integrity,
   loadValidation20261207Manifest
 } from './validation-2026-12-07'
+import {
+  VALIDATION_2026_12_07_V2_CLUES_PATH,
+  VALIDATION_2026_12_07_V2_MANIFEST_PATH,
+  VALIDATION_V2_GENERATION_METHOD,
+  assertValidation20261207V2Integrity,
+  loadValidation20261207V2Manifest
+} from './validation-2026-12-07-v2'
 
 describe('rag-memorysim contract', () => {
   it('maps user-sim types to strata (E1-03)', () => {
@@ -258,11 +265,11 @@ describe('rag-memorysim contract', () => {
     expect(dev.kind).toBe('rag-memorysim-e2-dev')
   })
 
-  it('validation run meta keeps holdoutNotRun=true and uses validation kind', () => {
+  it('validation run meta keeps holdoutNotRun=true and uses validation-v2 kind', () => {
     const validation = buildClueRunSplitMeta('validation')
     expect(validation.split).toBe('validation')
     expect(validation.holdoutNotRun).toBe(true)
-    expect(validation.kind).toBe('rag-memorysim-validation-2026-12-07')
+    expect(validation.kind).toBe('rag-memorysim-validation-2026-12-07-v2')
   })
 
   it('cold median excludes cacheHit rows (E2.1-3)', () => {
@@ -322,7 +329,7 @@ describe('rag-memorysim contract', () => {
     expect(block.medianColdLatencyMs).toBe(250)
   })
 
-  it('validation-2026-12-07 manifest sha is reproducible and disjoint from holdout', () => {
+  it('validation-2026-12-07 (v1 historical) manifest sha is reproducible and disjoint from holdout', () => {
     expect(existsSync(VALIDATION_2026_12_07_CLUES_PATH)).toBe(true)
     expect(existsSync(VALIDATION_2026_12_07_MANIFEST_PATH)).toBe(true)
     const manifest = loadValidation20261207Manifest()
@@ -335,6 +342,24 @@ describe('rag-memorysim contract', () => {
     expect(integrity.holdoutOverlapIds).toBe(0)
     expect(integrity.holdoutOverlapTextHashes).toBe(0)
     expect(manifest.clueCount).toBeGreaterThan(0)
+  })
+
+  it('validation-2026-12-07-v2 negatives are short-form and disjoint from holdout', () => {
+    expect(existsSync(VALIDATION_2026_12_07_V2_CLUES_PATH)).toBe(true)
+    expect(existsSync(VALIDATION_2026_12_07_V2_MANIFEST_PATH)).toBe(true)
+    const manifest = loadValidation20261207V2Manifest()
+    expect(manifest.kind).toBe('rag-memorysim-validation-2026-12-07-v2')
+    expect(manifest.generationMethod).toBe(VALIDATION_V2_GENERATION_METHOD)
+    expect(manifest.generationMethod.includes('no-llm')).toBe(true)
+    expect(manifest.stratumCounts.negative).toBe(156)
+    const integrity = assertValidation20261207V2Integrity()
+    expect(integrity.cluesSha256).toBe(manifest.cluesSha256)
+    expect(integrity.holdoutOverlapIds).toBe(0)
+    expect(integrity.holdoutOverlapTextHashes).toBe(0)
+    expect(integrity.nonNegativeDrift).toBe(0)
+    expect(integrity.negativeQuality.contentTermsMean).toBeGreaterThanOrEqual(2.5)
+    expect(integrity.negativeQuality.contentTermsMean).toBeLessThanOrEqual(4.5)
+    expect(integrity.negativeQuality.functionWordFalseCorroborationRate).toBeLessThan(0.2)
   })
 
   it('Batch 3 coverable predicate requires bookmark+inverted+miss+not score/corroboration', () => {

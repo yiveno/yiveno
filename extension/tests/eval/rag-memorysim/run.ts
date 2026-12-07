@@ -46,10 +46,10 @@ import { buildClueRunSplitMeta } from './holdout-split'
 import { createLlmClient } from './llm-client'
 import { buildArmMetricsReport } from './metrics-agg'
 import {
-  assertValidation20261207Integrity,
-  loadValidation20261207Clues,
-  loadValidation20261207Manifest
-} from './validation-2026-12-07'
+  assertValidation20261207V2Integrity,
+  loadValidation20261207V2Clues,
+  loadValidation20261207V2Manifest
+} from './validation-2026-12-07-v2'
 import {
   corpusShaFromFiles,
   ensureDerivedMemoryAnchors,
@@ -600,20 +600,22 @@ async function phaseRunDev(options: {
   const smoke = await smokeEmbed(apiBase, token)
   console.log('[rag-memorysim] embed smoke ok', smoke)
 
-  let validationIntegrity: ReturnType<typeof assertValidation20261207Integrity> | null = null
+  let validationIntegrity: ReturnType<typeof assertValidation20261207V2Integrity> | null = null
   let validationManifestSha: string | null = null
   let clues: FrozenClue[]
   if (split === 'validation') {
-    validationIntegrity = assertValidation20261207Integrity()
-    const validationManifest = loadValidation20261207Manifest()
+    validationIntegrity = assertValidation20261207V2Integrity()
+    const validationManifest = loadValidation20261207V2Manifest()
     validationManifestSha = sha256File(
-      resolve(RAG_MS_FROZEN_DIR, 'validation-2026-12-07/manifest.json')
+      resolve(RAG_MS_FROZEN_DIR, 'validation-2026-12-07-v2/manifest.json')
     )
-    clues = loadValidation20261207Clues()
+    clues = loadValidation20261207V2Clues()
     console.log(
-      `[rag-memorysim] validation integrity ok cluesSha=${validationIntegrity.cluesSha256} ` +
+      `[rag-memorysim] validation-v2 integrity ok cluesSha=${validationIntegrity.cluesSha256} ` +
         `n=${clues.length} expected=${validationManifest.clueCount} ` +
-        `holdoutOverlap=0 manifestFileSha=${validationManifestSha.slice(0, 12)}…`
+        `holdoutOverlap=0 manifestFileSha=${validationManifestSha.slice(0, 12)}… ` +
+        `negCT=${validationIntegrity.negativeQuality.contentTermsMean.toFixed(3)} ` +
+        `negFnFalse=${validationIntegrity.negativeQuality.functionWordFalseCorroborationRate.toFixed(3)}`
     )
   } else if (split === 'holdout') {
     clues = loadCluesHoldout()

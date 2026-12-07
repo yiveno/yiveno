@@ -53,7 +53,8 @@ export function loadFrozenHoldoutClues(): FrozenClue[] {
 export function buildClueRunSplitMeta(split: 'dev' | 'holdout' | 'validation'): {
   split: 'dev' | 'holdout' | 'validation'
   holdoutNotRun: boolean
-  kind: 'rag-memorysim-e2-dev' | 'rag-memorysim-e3-holdout' | 'rag-memorysim-validation-2026-12-07'
+  kind:
+    'rag-memorysim-e2-dev' | 'rag-memorysim-e3-holdout' | 'rag-memorysim-validation-2026-12-07-v2'
 } {
   if (split === 'holdout') {
     return {
@@ -66,7 +67,7 @@ export function buildClueRunSplitMeta(split: 'dev' | 'holdout' | 'validation'): 
     return {
       split: 'validation',
       holdoutNotRun: true,
-      kind: 'rag-memorysim-validation-2026-12-07'
+      kind: 'rag-memorysim-validation-2026-12-07-v2'
     }
   }
   return {
