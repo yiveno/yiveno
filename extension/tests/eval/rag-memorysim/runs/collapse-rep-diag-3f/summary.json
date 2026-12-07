@@ -1,0 +1,173 @@
+{
+  "kind": "ag-opt-03-batch-3f-collapse-rep-clue-fit",
+  "understandMode": "rules_parse_only",
+  "hostedLlmCalls": 0,
+  "queryEmbed": "cache_prefer_buildClueEmbeddingText",
+  "still50": 50,
+  "merge22": 22,
+  "unionCases": 51,
+  "overlapStillAndMerge": 21,
+  "rescueHurt": [
+    {
+      "policy": "lexical_max",
+      "saveUnion51": 0,
+      "saveStill50": 0,
+      "saveMerge22": 0,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 2
+    },
+    {
+      "policy": "semantic_max",
+      "saveUnion51": 4,
+      "saveStill50": 4,
+      "saveMerge22": 3,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 11
+    },
+    {
+      "policy": "fusion_then_lexical_gap_50",
+      "saveUnion51": 0,
+      "saveStill50": 0,
+      "saveMerge22": 0,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 1
+    },
+    {
+      "policy": "fusion_then_lexical_gap_100",
+      "saveUnion51": 0,
+      "saveStill50": 0,
+      "saveMerge22": 0,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 2
+    },
+    {
+      "policy": "fusion_then_lexical_gap_200",
+      "saveUnion51": 0,
+      "saveStill50": 0,
+      "saveMerge22": 0,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 2
+    },
+    {
+      "policy": "fusion_then_semantic_gap_50",
+      "saveUnion51": 0,
+      "saveStill50": 0,
+      "saveMerge22": 0,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 2
+    },
+    {
+      "policy": "fusion_then_semantic_gap_100",
+      "saveUnion51": 2,
+      "saveStill50": 2,
+      "saveMerge22": 2,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 4
+    },
+    {
+      "policy": "fusion_then_semantic_gap_200",
+      "saveUnion51": 2,
+      "saveStill50": 2,
+      "saveMerge22": 2,
+      "hurtUnion51": 0,
+      "hurtFullDevGoldWasRep": 4
+    }
+  ],
+  "devRetest": [
+    {
+      "policy": "baseline",
+      "n": 896,
+      "recallAt5": 0.28688524590163933,
+      "falseMemoryRescueRate": 0.2032967032967033,
+      "negativeFalseHitRate": 0.1346153846153846,
+      "negativeAbstainRate": 0.8653846153846154,
+      "deltaRecallAt5": 0,
+      "deltaFmRescue": 0,
+      "deltaNegFH": 0,
+      "deltaNegAbs": 0,
+      "negFhUnavailable": false
+    },
+    {
+      "policy": "lexical_max",
+      "n": 896,
+      "recallAt5": 0.28688524590163933,
+      "falseMemoryRescueRate": 0.2087912087912088,
+      "negativeFalseHitRate": 0.1346153846153846,
+      "negativeAbstainRate": 0.8653846153846154,
+      "deltaRecallAt5": 0,
+      "deltaFmRescue": 0.005494505494505503,
+      "deltaNegFH": 0,
+      "deltaNegAbs": 0,
+      "negFhUnavailable": false
+    },
+    {
+      "policy": "semantic_max",
+      "n": 896,
+      "recallAt5": 0.28688524590163933,
+      "falseMemoryRescueRate": 0.2087912087912088,
+      "negativeFalseHitRate": 0.1346153846153846,
+      "negativeAbstainRate": 0.8653846153846154,
+      "deltaRecallAt5": 0,
+      "deltaFmRescue": 0.005494505494505503,
+      "deltaNegFH": 0,
+      "deltaNegAbs": 0,
+      "negFhUnavailable": false
+    },
+    {
+      "policy": "fusion_then_semantic_gap_50",
+      "n": 896,
+      "recallAt5": 0.28524590163934427,
+      "falseMemoryRescueRate": 0.2087912087912088,
+      "negativeFalseHitRate": 0.1346153846153846,
+      "negativeAbstainRate": 0.8653846153846154,
+      "deltaRecallAt5": -0.0016393442622950616,
+      "deltaFmRescue": 0.005494505494505503,
+      "deltaNegFH": 0,
+      "deltaNegAbs": 0,
+      "negFhUnavailable": false
+    },
+    {
+      "policy": "fusion_then_semantic_gap_100",
+      "n": 896,
+      "recallAt5": 0.28852459016393445,
+      "falseMemoryRescueRate": 0.2087912087912088,
+      "negativeFalseHitRate": 0.1346153846153846,
+      "negativeAbstainRate": 0.8653846153846154,
+      "deltaRecallAt5": 0.001639344262295117,
+      "deltaFmRescue": 0.005494505494505503,
+      "deltaNegFH": 0,
+      "deltaNegAbs": 0,
+      "negFhUnavailable": false
+    },
+    {
+      "policy": "fusion_then_semantic_gap_200",
+      "n": 896,
+      "recallAt5": 0.28852459016393445,
+      "falseMemoryRescueRate": 0.2087912087912088,
+      "negativeFalseHitRate": 0.1346153846153846,
+      "negativeAbstainRate": 0.8653846153846154,
+      "deltaRecallAt5": 0.001639344262295117,
+      "deltaFmRescue": 0.005494505494505503,
+      "deltaNegFH": 0,
+      "deltaNegAbs": 0,
+      "negFhUnavailable": false
+    }
+  ],
+  "publishedBaselineRef": {
+    "runId": "run-2026-12-07_07-07-55",
+    "recallAt5": 0.28852459016393445,
+    "falseMemoryRescueRate": 0.21428571428571427,
+    "negativeFalseHitRate": 0.1346153846153846,
+    "negativeAbstainRate": 0.8653846153846154
+  },
+  "samePathBaseline": {
+    "recallAt5": 0.28688524590163933,
+    "falseMemoryRescueRate": 0.2032967032967033,
+    "negativeFalseHitRate": 0.1346153846153846,
+    "negativeAbstainRate": 0.8653846153846154
+  },
+  "conclusion": "veto_like_score_only",
+  "conclusionReason": "词面救回 0；语义救回 4 但全库误伤 11；组合语义最大救回 2；R@5 最大Δ=0.0016；误伤主导或增益不足 → 与纯融合分优先一样否决",
+  "rowsPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/collapse-rep-diag-3f/rows.jsonl",
+  "summaryPath": "/Users/cqw/Documents/github/yiveno/extension/tests/eval/rag-memorysim/runs/collapse-rep-diag-3f/summary.json"
+}
