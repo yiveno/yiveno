@@ -33,8 +33,12 @@ export const RECALL_RESULT_MAX_VISIBLE_DOM = 20
  */
 export const RECALL_RESULT_POOL_LIMIT = 50
 
-/** 折叠时多取的余量（供域名互斥过滤后补位到池上限）。 */
-export const RECALL_COLLAPSE_BACKFILL_EXTRA = 24
+/**
+ * 折叠时多取的余量（互斥/硬佐证过滤后补位到池上限）。
+ * Hybrid soft2 尾部互异组位次可到 ~110；余量过小会在硬佐证前截掉已入池金标（AG-OPT-03 Batch 3D）。
+ * 折叠上限 = {@link RECALL_RESULT_POOL_LIMIT} + 本常量；交付池仍 ≤ 池软顶。
+ */
+export const RECALL_COLLAPSE_BACKFILL_EXTRA = 75
 
 /**
  * 折叠前关键词打分：候选已由倒排/扫窗口裁过，此处**全量**保留 ≥minScore 命中。

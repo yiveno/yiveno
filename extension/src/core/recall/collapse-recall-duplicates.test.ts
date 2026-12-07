@@ -224,4 +224,21 @@ describe('collapse-recall-duplicates', () => {
     )
     expect(recallMatchConflictsWithTopPick(top, sameKey)).toBe(true)
   })
+
+  it('折叠上限过小会吞掉尾部互异组；抬高上限后尾部仍可进池', () => {
+    const matches = Array.from({ length: 100 }, (_, i) =>
+      bookmarkMatch({
+        url: `https://tail.example/item-${i}`,
+        title: `尾部 ${i}`,
+        score: 100 - i
+      })
+    )
+    const tail = matches[90]
+    expect(tail).toBeDefined()
+    const truncated = collapseRecallMatches(matches, { limit: 74 })
+    expect(truncated.some(m => m.item.id === tail!.item.id)).toBe(false)
+    const kept = collapseRecallMatches(matches, { limit: 125 })
+    expect(kept.some(m => m.item.id === tail!.item.id)).toBe(true)
+    expect(kept).toHaveLength(100)
+  })
 })

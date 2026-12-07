@@ -434,14 +434,14 @@ export async function runHybridRankTrajDiag(): Promise<HybridRankTrajSummary> {
     mechanismCounts.collapse_truncation +
     mechanismCounts.clue_embedding_distortion
 
-  const outDir = resolve(RAG_MS_RUNS_DIR, 'hybrid-rank-traj-3c')
+  const outDir = resolve(RAG_MS_RUNS_DIR, 'hybrid-rank-traj-3d')
   mkdirSync(outDir, { recursive: true })
   const rowsPath = resolve(outDir, 'rows.jsonl')
   const summaryPath = resolve(outDir, 'summary.json')
   writeFileSync(rowsPath, rows.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8')
 
   const summary: HybridRankTrajSummary = {
-    kind: 'ag-opt-03-batch-3c-hybrid-rank-traj',
+    kind: 'ag-opt-03-batch-3d-hybrid-rank-traj',
     understandMode: 'rules_parse_only',
     hostedLlmCalls: 0,
     queryEmbed: 'cache_prefer_buildClueEmbeddingText',
