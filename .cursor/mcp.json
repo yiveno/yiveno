@@ -1,3 +1,32 @@
 {
-  "mcpServers": {}
+  "mcpServers": {
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp"
+    },
+    "chrome-devtools": {
+      "command": "/Users/cqw/.bun/bin/chrome-devtools-mcp",
+      "args": [
+        "--autoConnect",
+        "--no-usage-statistics",
+        "--no-performance-crux",
+        "--log-file",
+        "/tmp/chrome-devtools-mcp.log"
+      ],
+      "env": {
+        "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+      }
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=ugxgxytykxblctsyulsg"
+    },
+    "cloudflare-api": {
+      "type": "http",
+      "url": "https://mcp.cloudflare.com/mcp",
+      "headers": {
+        "Authorization": "${env:CLOUDFLARE_API_AUTHORIZATION}"
+      }
+    }
+  }
 }
