@@ -1,6 +1,6 @@
 /**
  * 加载死链巡检 hint map（Side Panel 轨；Omnibox 不调）。
- * fail-open：读库失败返回空 map。
+ * 按候选 id 批量点查；fail-open：读库失败返回空 map。
  */
 
 import type { RecallLinkStatusHint } from '@/core/recall/keyword-filter'
@@ -8,11 +8,16 @@ import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-servi
 import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
 import { logger } from '@/infrastructure/logging/logger'
 
-/** owner 下全部巡检结论 → itemId → hint。 */
-export async function loadLinkStatusHintsByItemId(): Promise<Map<string, RecallLinkStatusHint>> {
+/** 候选条目 id → 巡检 hint（仅命中行；无记录 = 不进 map）。 */
+export async function loadLinkStatusHintsByItemIds(
+  sourceMemoryItemIds: readonly string[]
+): Promise<Map<string, RecallLinkStatusHint>> {
+  if (sourceMemoryItemIds.length === 0) {
+    return new Map()
+  }
   try {
     const ownerId = await getCurrentOwnerId()
-    const rows = await memoryLinkStatusRepository.listByOwner(ownerId)
+    const rows = await memoryLinkStatusRepository.getManyBySources(ownerId, sourceMemoryItemIds)
     const map = new Map<string, RecallLinkStatusHint>()
     for (const row of rows) {
       map.set(row.sourceMemoryItemId, {

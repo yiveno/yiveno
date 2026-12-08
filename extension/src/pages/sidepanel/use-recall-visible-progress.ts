@@ -200,16 +200,10 @@ export function useRecallVisibleProgress(
   }
 
   /**
-   * 结果已回：未揭示（&lt;500ms）直接清定时器收尾，不排空驻留；
-   * 已揭示的慢请求才排空剩余阶段再撤 pending。
+   * 结果已回：立即撤 pending，不因阶段最小驻留推迟结果渲染。
+   * 最小驻留只约束**等待期**阶段 pacing（enqueue → flush）；finish 不再排空队列。
    */
   async function finishRecallVisibleProgressUi(): Promise<void> {
-    if (!recallProgressRevealed.value) {
-      // 快请求：揭示门未开 → 取消定时器并立即结束，避免假阶段尾部回放
-      clearRecallVisibleProgressUi()
-      return
-    }
-    await flushRecallVisibleProgressQueue()
     clearRecallVisibleProgressUi()
   }
 

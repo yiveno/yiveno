@@ -73,7 +73,7 @@ import {
   isGenericOnlyHitAgainstSpecificClue,
   type RecallLinkStatusHint
 } from '@/core/recall/keyword-filter'
-import { loadLinkStatusHintsByItemId } from '@/application/recall/load-link-status-hints'
+import { loadLinkStatusHintsByItemIds } from '@/application/recall/load-link-status-hints'
 import {
   applyConditionBoosts,
   CONDITION_BOOST_FUSION_CALIBRATION_SCALE,
@@ -907,10 +907,10 @@ export async function fuseHybridMatches(input: {
   if (input.queryVector != null && input.queryVector.length > 0) {
     queryVector = input.queryVector
   } else {
-    // fuseHybridMatches 仅 Side Panel Hybrid 轨调用（Omnibox 不进此函数）；可联网预查
+    // Recall 不预查 hosted quota：直接发 embed，靠响应错误 trip 熔断（省一轮往返）
     const gate = await gateWorkerEmbedRequest({
       accessToken,
-      allowNetworkPrecheck: true
+      allowNetworkPrecheck: false
     })
     if (!gate.allow) {
       input.trace('info', 'embed 熔断开启，跳过 Worker 调用', {
@@ -1411,7 +1411,7 @@ export class HybridRecallBackend implements RecallBackend {
         try {
           const gate = await gateWorkerEmbedRequest({
             accessToken,
-            allowNetworkPrecheck: true
+            allowNetworkPrecheck: false
           })
           if (!gate.allow) {
             trace('info', 'embed 熔断开启，跳过 Worker 调用', {
@@ -1468,69 +1468,89 @@ export class HybridRecallBackend implements RecallBackend {
 
     reportProgress('narrowing')
     const candidateLoadStartedAt = Date.now()
-    const listedResult = await memoryItemService.listForKeywordRecall({
-      rawClue: normalizedClue,
-      parsed: merged,
-      limit: RECALL_SCAN_LIMIT
-    })
-    const candidateLoadMs = Date.now() - candidateLoadStartedAt
-    const listedItems = listedResult.items
-
     const clueEmbeddingText = buildClueEmbeddingText({
       effectiveClue: merge.effectiveRaw,
       parsed: merged,
       rawClue: normalizedClue
     })
 
-    // Phase 4.1：语义命题匹配需要查询向量；排到 merge 之前，Hybrid 可复用（查询增量 0）。
-    let queryVector: number[] | null = null
+    // 候选加载与语义命题 query embed 并行（互不依赖）
     const wantSemanticNoteMatch =
       !isOmniboxEntry && DREAMING_PREFER_READ_ENABLED && DREAMING_SEMANTIC_NOTE_MATCH_ENABLED
-    if (wantSemanticNoteMatch) {
-      const bearer = await getWorkerApiAccessToken()
-      if (bearer) {
-        try {
-          const gate = await gateWorkerEmbedRequest({
-            accessToken: bearer,
-            allowNetworkPrecheck: true
-          })
-          if (!gate.allow) {
-            trace('info', 'embed 熔断开启，跳过 Worker 调用', {
-              reason: gate.reason,
-              site: 'semantic_note'
+    const listedPromise = memoryItemService.listForKeywordRecall({
+      rawClue: normalizedClue,
+      parsed: merged,
+      limit: RECALL_SCAN_LIMIT
+    })
+    const queryVectorPromise: Promise<number[] | null> = wantSemanticNoteMatch
+      ? (async () => {
+          const bearer = await getWorkerApiAccessToken()
+          if (!bearer) {
+            return null
+          }
+          try {
+            const gate = await gateWorkerEmbedRequest({
+              accessToken: bearer,
+              allowNetworkPrecheck: false
             })
-          } else {
+            if (!gate.allow) {
+              trace('info', 'embed 熔断开启，跳过 Worker 调用', {
+                reason: gate.reason,
+                site: 'semantic_note'
+              })
+              return null
+            }
             const embed = await requestWorkerEmbeddings(bearer, [clueEmbeddingText])
             const vector = embed.embeddings[0]
-            if (vector?.length) {
-              queryVector = vector
-            }
+            return vector?.length ? vector : null
+          } catch (error) {
+            tripEmbedQuotaBreakerFromError(bearer, error)
+            trace('info', '语义命题：查询向量获取失败，字面照旧', {
+              error: error instanceof Error ? error.message : String(error)
+            })
+            return null
           }
-        } catch (error) {
-          tripEmbedQuotaBreakerFromError(bearer, error)
-          trace('info', '语义命题：查询向量获取失败，字面照旧', {
-            error: error instanceof Error ? error.message : String(error)
-          })
-        }
-      }
-    }
+        })()
+      : Promise.resolve(null)
+
+    const [listedResult, queryVector] = await Promise.all([listedPromise, queryVectorPromise])
+    const candidateLoadMs = Date.now() - candidateLoadStartedAt
+    const listedItems = listedResult.items
 
     // Dreaming Phase 4：命题合并（仅非 Omnibox 入口）。
     // 合并点在 excludeDismissedMemoryItems 之前：命题合并进来的条目同样过 dismiss 过滤与 sourceScope 过滤。
-    const noteMerge = isOmniboxEntry
-      ? { items: listedItems, noteMatches: new Map() as NoteMatchSet, ownerId: null }
-      : await mergeNoteMatchesForRecall({
+    // 死链 hint 与命题合并并行：先点查 listed ids，合并后再补新 id。
+    const listedIdsForLinkStatus = listedItems.map(item => item.id)
+    const noteMergePromise = isOmniboxEntry
+      ? Promise.resolve({
+          items: listedItems,
+          noteMatches: new Map() as NoteMatchSet,
+          ownerId: null as string | null
+        })
+      : mergeNoteMatchesForRecall({
           listedItems,
           listedSource: listedResult.source,
           contentTerms: retrievalContentTerms(merged),
           preferReadEnabled: DREAMING_PREFER_READ_ENABLED,
           ...(queryVector ? { queryVector } : {})
         })
+    const linkStatusPromise = isOmniboxEntry
+      ? Promise.resolve(new Map<string, RecallLinkStatusHint>())
+      : loadLinkStatusHintsByItemIds(listedIdsForLinkStatus)
+
+    const [noteMerge, linkStatusPartial] = await Promise.all([noteMergePromise, linkStatusPromise])
     const noteMatches: NoteMatchSet = noteMerge.noteMatches
-    // 死链 hint：仅 Side Panel；Omnibox 不读（D-5）
-    const linkStatusByItemId = isOmniboxEntry
-      ? new Map<string, RecallLinkStatusHint>()
-      : await loadLinkStatusHintsByItemId()
+    let linkStatusByItemId = linkStatusPartial
+    if (!isOmniboxEntry) {
+      const listedIdSet = new Set(listedIdsForLinkStatus)
+      const missingLinkIds = noteMerge.items.map(item => item.id).filter(id => !listedIdSet.has(id))
+      if (missingLinkIds.length > 0) {
+        const extra = await loadLinkStatusHintsByItemIds(missingLinkIds)
+        if (extra.size > 0) {
+          linkStatusByItemId = new Map([...linkStatusByItemId, ...extra])
+        }
+      }
+    }
     let items = excludeDismissedMemoryItems(noteMerge.items, dismissedIds)
     const sourceScope = isOmniboxEntry ? 'all' : (context?.sourceScope ?? 'all')
     if (sourceScope !== 'all') {
@@ -1698,26 +1718,35 @@ export class HybridRecallBackend implements RecallBackend {
 
     const enriched = enrichEmptyRecallResult(withMeta, items, effectiveParsedForFraming)
 
-    const withNarrowExamples = await attachComposerNarrowExamplesIfNeeded(enriched, {
+    // narrow 与 framing LLM 输入互不依赖（narrow 看芯片/邻域宽；framing 看 facts）→ 并行
+    const withFramingRules = attachRecallFraming(enriched)
+    const narrowPromise = attachComposerNarrowExamplesIfNeeded(enriched, {
       clue: normalizedClue,
       parsed: effectiveParsedForFraming,
       trace,
       ...(complete ? { complete } : {})
     })
-
-    const withFraming = attachRecallFraming(withNarrowExamples)
-
-    const withFramingLlm = complete
-      ? await attachRecallFramingLlmPolish(withFraming, {
+    const framingLlmPromise = complete
+      ? attachRecallFramingLlmPolish(withFramingRules, {
           complete,
           ...(completeDetailed ? { completeDetailed } : {}),
           clue: normalizedClue,
           parsed: effectiveParsedForFraming,
           trace
         })
-      : withFraming
+      : Promise.resolve(withFramingRules)
+    const [withNarrowExamples, withFramingLlm] = await Promise.all([
+      narrowPromise,
+      framingLlmPromise
+    ])
+    const withPolishMerged: RecallResult = {
+      ...withFramingLlm,
+      ...(withNarrowExamples.composerNarrowExamples
+        ? { composerNarrowExamples: withNarrowExamples.composerNarrowExamples }
+        : {})
+    }
 
-    const withFollowUp = attachEnvironmentFollowUpIfNeeded(withFramingLlm, {
+    const withFollowUp = attachEnvironmentFollowUpIfNeeded(withPolishMerged, {
       clue: normalizedClue,
       trace
     })

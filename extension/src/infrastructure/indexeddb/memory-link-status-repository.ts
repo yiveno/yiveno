@@ -40,7 +40,7 @@ export class MemoryLinkStatusRepository {
     )
   }
 
-  /** 按 owner 批量读（打分侧注入 map）。 */
+  /** 按 owner 批量读（巡检调度 / 维护用；Recall 打分改走 {@link getManyBySources}）。 */
   async listByOwner(ownerId: string): Promise<MemoryLinkStatusRecord[]> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(
@@ -53,6 +53,36 @@ export class MemoryLinkStatusRepository {
         for (const raw of all) {
           const row = parseRecord(raw)
           if (row != null && row.ownerId === ownerId) {
+            out.push(row)
+          }
+        }
+        return out
+      }
+    )
+  }
+
+  /** 按源条目 id 批量点查（Recall 候选集；同事务内 get，非全表 getAll）。 */
+  async getManyBySources(
+    ownerId: string,
+    sourceMemoryItemIds: readonly string[]
+  ): Promise<MemoryLinkStatusRecord[]> {
+    if (sourceMemoryItemIds.length === 0) {
+      return []
+    }
+    await this.ensureReady()
+    const uniqueIds = [...new Set(sourceMemoryItemIds)]
+    return indexedDBManager.withTransaction(
+      MEMORY_LINK_STATUS_STORE,
+      'readonly',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_LINK_STATUS_STORE)
+        const out: MemoryLinkStatusRecord[] = []
+        for (const sourceMemoryItemId of uniqueIds) {
+          const raw = await requestToPromise(
+            store.get(buildMemoryLinkStatusId(ownerId, sourceMemoryItemId))
+          )
+          const row = parseRecord(raw)
+          if (row != null) {
             out.push(row)
           }
         }

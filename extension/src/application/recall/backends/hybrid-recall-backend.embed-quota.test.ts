@@ -235,7 +235,25 @@ describe('HybridRecallBackend · embed 配额熔断', () => {
     expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
   })
 
-  it('quota_exceeded：trip + 降级（fuseHybridMatches 返回 null）', async () => {
+  it('Recall 不发 hosted quota 预查：直接调 Worker', async () => {
+    const item = excerptWithEmbedding(
+      '11111111-1111-4111-8111-111111111111',
+      'manifest v3 service worker'
+    )
+    await fuseHybridMatches({
+      displayClue: 'manifest v3',
+      pairClue: 'manifest v3',
+      items: [item],
+      filterClue: 'manifest v3',
+      parsed: parsedClue('manifest v3'),
+      clueEmbeddingText: 'manifest v3 service worker',
+      trace: createRecallFlowTrace('RecallFlow')
+    })
+    expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
+    expect(requestWorkerEmbeddingsMock).toHaveBeenCalled()
+  })
+
+  it('quota_exceeded：无预查、trip 熔断、降级关键词（归因路径不变）', async () => {
     requestWorkerEmbeddingsMock.mockRejectedValue(new Error('quota_exceeded'))
     const item = excerptWithEmbedding(
       '11111111-1111-4111-8111-111111111111',
@@ -250,65 +268,10 @@ describe('HybridRecallBackend · embed 配额熔断', () => {
       clueEmbeddingText: 'manifest v3 service worker',
       trace: createRecallFlowTrace('RecallFlow')
     })
-    expect(fused).toBeNull()
+    expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
     expect(requestWorkerEmbeddingsMock).toHaveBeenCalledTimes(1)
-    expect(isEmbedQuotaBreakerOpenSync()).toBe(true)
-  })
-
-  it('预查 embedRemaining=0：跳过 Worker 调用', async () => {
-    fetchHostedQuotaMock.mockResolvedValue(hostedQuota(0))
-    const item = excerptWithEmbedding(
-      '11111111-1111-4111-8111-111111111111',
-      'manifest v3 service worker'
-    )
-    const fused = await fuseHybridMatches({
-      displayClue: 'manifest v3',
-      pairClue: 'manifest v3',
-      items: [item],
-      filterClue: 'manifest v3',
-      parsed: parsedClue('manifest v3'),
-      clueEmbeddingText: 'manifest v3 service worker',
-      trace: createRecallFlowTrace('RecallFlow')
-    })
     expect(fused).toBeNull()
-    expect(requestWorkerEmbeddingsMock).not.toHaveBeenCalled()
     expect(isEmbedQuotaBreakerOpenSync()).toBe(true)
-  })
-
-  it('预查 embedRemaining 未定义：放行并调用 Worker', async () => {
-    fetchHostedQuotaMock.mockResolvedValue(hostedQuota())
-    const item = excerptWithEmbedding(
-      '11111111-1111-4111-8111-111111111111',
-      'manifest v3 service worker'
-    )
-    await fuseHybridMatches({
-      displayClue: 'manifest v3',
-      pairClue: 'manifest v3',
-      items: [item],
-      filterClue: 'manifest v3',
-      parsed: parsedClue('manifest v3'),
-      clueEmbeddingText: 'manifest v3 service worker',
-      trace: createRecallFlowTrace('RecallFlow')
-    })
-    expect(requestWorkerEmbeddingsMock).toHaveBeenCalled()
-  })
-
-  it('配额请求失败：fail-open 仍调 Worker', async () => {
-    fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
-    const item = excerptWithEmbedding(
-      '11111111-1111-4111-8111-111111111111',
-      'manifest v3 service worker'
-    )
-    await fuseHybridMatches({
-      displayClue: 'manifest v3',
-      pairClue: 'manifest v3',
-      items: [item],
-      filterClue: 'manifest v3',
-      parsed: parsedClue('manifest v3'),
-      clueEmbeddingText: 'manifest v3 service worker',
-      trace: createRecallFlowTrace('RecallFlow')
-    })
-    expect(requestWorkerEmbeddingsMock).toHaveBeenCalled()
   })
 
   it('熔断开：Side Panel 三处均不调 requestWorkerEmbeddings（仍返回关键词结果）', async () => {

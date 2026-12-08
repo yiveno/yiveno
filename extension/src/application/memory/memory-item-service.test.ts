@@ -33,10 +33,7 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
 import { MemoryItemService } from '@/application/memory/memory-item-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
-import {
-  RECALL_FALLBACK_SCAN_LIMIT,
-  RECALL_SCAN_LIMIT
-} from '@/application/recall/backends/recall-scan-limit'
+import { RECALL_SCAN_LIMIT } from '@/application/recall/backends/recall-scan-limit'
 import {
   createBookmarkMemoryItem,
   createTextExcerptMemoryItem
@@ -212,15 +209,12 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
     const service = new MemoryItemService(memoryItemRepository)
 
-    // content 命中 → 第二次用并集 tokens 扩池
+    // content 命中 → 第二次只查增量类型词面 token（不重复 content）
     vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens)
       .mockResolvedValueOnce({ ids: [contentHit.id], rebuilt: false })
-      .mockResolvedValueOnce({ ids: [contentHit.id, typeBridge.id], rebuilt: false })
+      .mockResolvedValueOnce({ ids: [typeBridge.id], rebuilt: false })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([contentHit, typeBridge])
-    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      if (options?.type === 'text_excerpt') return []
-      return []
-    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([])
     const withContent = parseRecallClue('the video about cooking tips')
     expect(withContent.objectTypes).toEqual(['video'])
     const expanded = await service.listForKeywordRecall({
@@ -251,7 +245,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     expect(scanned.items).toEqual([typeBridge])
   })
 
-  it('倒排候选并入摘录，避免 posting 漏摘录导致假 no_match', async () => {
+  it('倒排探针失败时降级全表扫，补回 posting 漏掉的摘录', async () => {
     const bookmark = createBookmarkMemoryItem({
       ownerId: 'o',
       sourceLocalProfileId: 'p',
@@ -272,12 +266,8 @@ describe('MemoryItemService listForKeywordRecall', () => {
       rebuilt: false
     })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([bookmark])
-    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      if (options?.type === 'text_excerpt') {
-        return [excerpt]
-      }
-      return []
-    })
+    // 探针失败 → 全表扫；不再二次 list 摘录
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([bookmark, excerpt])
     const service = new MemoryItemService(memoryItemRepository)
     const parsed = parseRecallClue('Gregory Peck million pound note 1954')
 
@@ -286,9 +276,13 @@ describe('MemoryItemService listForKeywordRecall', () => {
       parsed
     })
 
-    expect(result.source).toBe('inverted')
-    // 倒排基项在前，再补摘录（AG-OPT-03：不再摘录前置）
-    expect(result.items.map(item => item.id)).toEqual([bookmark.id, excerpt.id])
+    expect(result.source).toBe('scan')
+    expect(result.items.map(item => item.id)).toEqual(
+      expect.arrayContaining([bookmark.id, excerpt.id])
+    )
+    expect(memoryItemRepository.listByOwner).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'text_excerpt' })
+    )
   })
 
   it('短词 js：倒排查 js posting（形态缩写已在建索引写入）', async () => {
@@ -445,7 +439,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
     expect(result.items.map(item => item.id)).toEqual([excerpt.id, wrongBookmark.id])
   })
 
-  it('全表扫时并入摘录，避免海量书签挤掉 excerpt 候选', async () => {
+  it('全表扫直接含摘录（不再二次 list 摘录）', async () => {
     const bookmarks = Array.from({ length: 3 }, (_, index) =>
       createBookmarkMemoryItem({
         ownerId: 'o',
@@ -467,12 +461,8 @@ describe('MemoryItemService listForKeywordRecall', () => {
       ids: [],
       rebuilt: false
     })
-    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      if (options?.type === 'text_excerpt') {
-        return [excerpt]
-      }
-      return bookmarks
-    })
+    // 全表扫 listByOwner（无 type）须一次返回书签+摘录
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([...bookmarks, excerpt])
     const service = new MemoryItemService(memoryItemRepository)
     const parsed = parseRecallClue('Gregory Peck million pound note 1954')
 
@@ -482,7 +472,6 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     expect(result.source).toBe('scan')
-    // 基项保留后再补摘录：摘录须在池内，不得被书签挤掉
     expect(result.items.map(item => item.id)).toContain(excerpt.id)
     expect(result.items.map(item => item.id)).toEqual([
       bookmarks[0]?.id,
@@ -490,6 +479,9 @@ describe('MemoryItemService listForKeywordRecall', () => {
       bookmarks[2]?.id,
       excerpt.id
     ])
+    expect(memoryItemRepository.listByOwner).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'text_excerpt' })
+    )
   })
 
   /**
@@ -577,8 +569,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
   })
 
   /**
-   * 摘录覆盖回归：mergeExcerptsIntoCandidates 须以 RECALL_FALLBACK_SCAN_LIMIT 为上限，
-   * 不得按新近顺序截到 500；倒排无关命中时旧摘录仍须进入候选。
+   * 探针失败降级全表扫：旧摘录在 fallback 窗口内仍须进入候选（不再二次 list 摘录）。
    */
   it('摘录超过 500 条时，旧摘录仍可被召回', async () => {
     const oldExcerpt = createTextExcerptMemoryItem({
@@ -602,12 +593,12 @@ describe('MemoryItemService listForKeywordRecall', () => {
         }
       })
     )
-    // 倒排返回无关书签，且书签正文能过关键词探针 → 锁死 inverted 路径（不降级全表扫）
+    // 倒排噪声：探针不过 → 全表扫；旧摘录在第 501 位，limit 须盖住
     const unrelatedBookmark = createBookmarkMemoryItem({
       ownerId: 'o',
       sourceLocalProfileId: 'p',
       payload: {
-        title: 'orchid greenhouse humid lamps',
+        title: 'Completely unrelated city traffic digest',
         url: 'https://example.com/unrelated-bookmark'
       }
     })
@@ -618,12 +609,8 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([unrelatedBookmark])
     vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      if (options?.type === 'text_excerpt') {
-        const limit = options.limit ?? 100
-        // 模拟仓库 newest-first + limit：旧摘录在第 501 位；limit≥501 时纳入
-        return [...newerExcerpts, oldExcerpt].slice(0, limit)
-      }
-      return [oldExcerpt, ...newerExcerpts, unrelatedBookmark]
+      const limit = options?.limit ?? 100
+      return [...newerExcerpts, oldExcerpt, unrelatedBookmark].slice(0, limit)
     })
 
     const service = new MemoryItemService(memoryItemRepository)
@@ -633,16 +620,15 @@ describe('MemoryItemService listForKeywordRecall', () => {
       parsed: parseRecallClue(clue)
     })
 
-    expect(result.source).toBe('inverted')
+    expect(result.source).toBe('scan')
     expect(result.items.map(item => item.id)).toContain(oldExcerpt.id)
-    expect(memoryItemRepository.listByOwner).toHaveBeenCalledWith({
-      type: 'text_excerpt',
-      limit: RECALL_FALLBACK_SCAN_LIMIT
-    })
+    expect(memoryItemRepository.listByOwner).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'text_excerpt' })
+    )
   })
 
   /**
-   * 倒排存在无关命中时，目标摘录仍须进入候选（mergeExcerpts 护栏）。
+   * 倒排噪声命中且探针失败 → 全表扫仍含目标摘录。
    */
   it('倒排索引存在无关命中时，目标摘录仍可召回', async () => {
     const targetExcerpt = createTextExcerptMemoryItem({
@@ -669,12 +655,7 @@ describe('MemoryItemService listForKeywordRecall', () => {
       rebuilt: false
     })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([noiseBookmark])
-    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      if (options?.type === 'text_excerpt') {
-        return [targetExcerpt]
-      }
-      return [noiseBookmark, targetExcerpt]
-    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([noiseBookmark, targetExcerpt])
 
     const service = new MemoryItemService(memoryItemRepository)
     const clue = 'dart frog bioactive vivarium springtails'
@@ -683,16 +664,14 @@ describe('MemoryItemService listForKeywordRecall', () => {
       parsed: parseRecallClue(clue)
     })
 
-    // 期望仍走 inverted（merge 后探针命中摘录），且目标在候选内
-    expect(result.source).toBe('inverted')
+    expect(result.source).toBe('scan')
     expect(result.items.map(item => item.id)).toContain(targetExcerpt.id)
   })
 
   /**
-   * AG-OPT-03：海量摘录不得挤掉倒排命中的书签。
-   * 20000 摘录 + 1 倒排书签 → 书签须存活于最终候选。
+   * AG-OPT-03：倒排命中书签且探针通过 → 直接返回，不扫海量摘录挤掉书签。
    */
-  it('倒排路径：20000 摘录不得挤掉倒排命中书签', async () => {
+  it('倒排路径：探针通过时不扫摘录，书签保留', async () => {
     const bookmark = createBookmarkMemoryItem({
       ownerId: 'o',
       sourceLocalProfileId: 'p',
@@ -701,29 +680,12 @@ describe('MemoryItemService listForKeywordRecall', () => {
         url: 'https://example.com/today-bookmark'
       }
     })
-    const excerpts = Array.from({ length: RECALL_SCAN_LIMIT }, (_, index) =>
-      createTextExcerptMemoryItem({
-        ownerId: 'o',
-        sourceLocalProfileId: 'p',
-        payload: {
-          selectedText: `Filler excerpt body ${index} about unrelated gardening.`,
-          sourceUrl: `https://example.com/ex-${index}`,
-          pageTitle: `Filler ${index}`
-        }
-      })
-    )
     vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockResolvedValue({
       ids: [bookmark.id],
       rebuilt: false
     })
     vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([bookmark])
-    vi.mocked(memoryItemRepository.listByOwner).mockImplementation(async options => {
-      if (options?.type === 'text_excerpt') {
-        const limit = options.limit ?? excerpts.length
-        return excerpts.slice(0, limit)
-      }
-      return [bookmark, ...excerpts]
-    })
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([])
     const service = new MemoryItemService(memoryItemRepository)
     const clue = 'xylophone bookmark phrase'
     const result = await service.listForKeywordRecall({
@@ -732,8 +694,54 @@ describe('MemoryItemService listForKeywordRecall', () => {
     })
 
     expect(result.source).toBe('inverted')
-    expect(result.items.map(item => item.id)).toContain(bookmark.id)
-    expect(result.items.length).toBeLessThanOrEqual(RECALL_SCAN_LIMIT)
+    expect(result.items.map(item => item.id)).toEqual([bookmark.id])
+    expect(memoryItemRepository.listByOwner).not.toHaveBeenCalled()
+  })
+
+  it('token lookup：类型扩池只查增量 token，不重复查 content token', async () => {
+    const contentHit = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'cooking tips for weeknight pasta',
+        url: 'https://example.com/cooking'
+      }
+    })
+    const typeBridge = createBookmarkMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: {
+        title: 'Weekly digest',
+        url: 'https://video.example/watch/abc',
+        domain: 'video.example'
+      }
+    })
+    const lookedUpTokens: string[][] = []
+    vi.mocked(keywordIndexRepository.lookupCandidateIdsByTokens).mockImplementation(
+      async tokens => {
+        lookedUpTokens.push([...tokens])
+        if (lookedUpTokens.length === 1) {
+          return { ids: [contentHit.id], rebuilt: false }
+        }
+        return { ids: [typeBridge.id], rebuilt: false }
+      }
+    )
+    vi.mocked(memoryItemRepository.getManyByIds).mockResolvedValue([contentHit, typeBridge])
+    vi.mocked(memoryItemRepository.listByOwner).mockResolvedValue([])
+    const service = new MemoryItemService(memoryItemRepository)
+    const withContent = parseRecallClue('the video about cooking tips')
+    expect(withContent.objectTypes).toEqual(['video'])
+
+    await service.listForKeywordRecall({
+      rawClue: 'the video about cooking tips',
+      parsed: withContent
+    })
+
+    expect(lookedUpTokens.length).toBe(2)
+    const contentSet = new Set(lookedUpTokens[0])
+    for (const token of lookedUpTokens[1] ?? []) {
+      expect(contentSet.has(token)).toBe(false)
+    }
   })
 
   /**
