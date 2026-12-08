@@ -85,9 +85,17 @@ import type {
   CaptureRegionPreviewMessage,
   CaptureRegionPreviewResponse,
   CaptureTextExcerptMessage,
+  CaptureEchoOpenClickedMessage,
+  CaptureEchoOpenClickedResponse,
+  ResolveCaptureEchoMessage,
+  ResolveCaptureEchoSuccessResponse,
   MemoryBackgroundResponse
 } from '@/core/messaging/memory-messages'
 import type {
+  GeneratePortraitClustersMessage,
+  GeneratePortraitClustersResponse,
+  GeneratePortraitNarrativeMessage,
+  GeneratePortraitNarrativeResponse,
   GetPortraitSummaryResponse,
   GetRecallPageContextResponse,
   PortraitMutationResponse,
@@ -200,6 +208,28 @@ export async function searchVaultItems(
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 保存时回响：SW 查库+解析（content 不拖 resolve-capture-echo 闭包）。 */
+export async function resolveCaptureEchoViaBackground(
+  payload: ResolveCaptureEchoMessage['payload']
+): Promise<ResolveCaptureEchoSuccessResponse | MemoryBackgroundResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'RESOLVE_CAPTURE_ECHO',
+    payload
+  })
+}
+
+/** 回响「展开参考」点击埋点。 */
+export async function recordCaptureEchoOpenClickedViaBackground(
+  payload: CaptureEchoOpenClickedMessage['payload']
+): Promise<CaptureEchoOpenClickedResponse | MemoryBackgroundResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'CAPTURE_ECHO_OPEN_CLICKED',
+    payload
+  })
 }
 
 /** 「已提炼」徽标轻量索引（仅 id + sourceUrl）。 */
@@ -352,6 +382,28 @@ export async function getPortraitSummary(): Promise<GetPortraitSummaryResponse> 
   return sendBackgroundMessage({
     scope: 'background',
     type: 'GET_PORTRAIT_SUMMARY'
+  })
+}
+
+/** 画像待确认项语义聚类（SW 执行 application 层）。 */
+export async function generatePortraitClustersViaBackground(
+  payload: GeneratePortraitClustersMessage['payload']
+): Promise<GeneratePortraitClustersResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'GENERATE_PORTRAIT_CLUSTERS',
+    payload
+  })
+}
+
+/** 画像总述叙事（SW 执行 application 层）。 */
+export async function generatePortraitNarrativeViaBackground(
+  payload: GeneratePortraitNarrativeMessage['payload']
+): Promise<GeneratePortraitNarrativeResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'GENERATE_PORTRAIT_NARRATIVE',
+    payload
   })
 }
 

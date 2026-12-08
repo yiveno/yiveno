@@ -1158,37 +1158,43 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 - `scope` 必须为 `'background'`（`BACKGROUND_MESSAGE_SCOPE`）。
 - **已登记 type（禁止擅自增删拼写）：**
 
-| type                                      | 用途                                                                                                                             |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `PING`                                    | 探活                                                                                                                             |
-| `CAPTURE_BOOKMARK`                        | 写入书签记忆（sync/内部）                                                                                                        |
-| `CAPTURE_TEXT_EXCERPT`                    | 写入摘录（划词 / 框选；须可存页 URL）                                                                                            |
-| `CAPTURE_MANUAL_TEXT_EXCERPT`             | Vault 手动录入摘录（正文 + 可选来源；不经页可存性 / 不截图）                                                                     |
-| `CAPTURE_REGION_PREVIEW`                  | 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）                                                                             |
-| `LIST_MEMORY_ITEMS`                       | 列表（浏览态；可无 type=混排；`all: true` 单遍全量读且 total=items.length，忽略 limit/offset；UI 出口剥 embedding）              |
-| `LIST_AUTO_EXTRACT_INDEX`                 | 「已提炼」徽标轻量索引（仅 id + sourceUrl；无正文 / embedding）                                                                  |
-| `SEARCH_VAULT_ITEMS`                      | 金库全局全字符匹配检索（全量 Memory ∪ 书签树叶子；与 Omnibox 同入选、Vault 档排序；全集 total + offset 分页；不调 LLM / 不入库） |
-| `GET_MEMORY_ITEM`                         | 按 id 读取单条 MemoryItem                                                                                                        |
-| `DELETE_MEMORY_ITEM`                      | 软删 MemoryItem（摘录 / 书签；书签仅删 Yiveno 记忆，不动 Chrome，墓碑防同步重导入 · ADR-023）                                    |
-| `UPDATE_MEMORY_NOTE`                      | 更新 `clues.note`（书签/摘录事后补注）                                                                                           |
-| `RECALL_WITH_CLUE`                        | 线索找（`context.pageContextMode` / `currentTabDomain` 见 §7.1）                                                                 |
-| `GET_RECALL_PAGE_CONTEXT`                 | composer 页上下文：读当前浏览页域名（展示用）                                                                                    |
-| `RESOLVE_CLUE_URL_DISPLAY`                | composer URL 芯片：本机库/打开中 tab 标题（不联网）                                                                              |
-| `GET_CHROME_BOOKMARK_IMPORT_STATUS`       | 导入进度                                                                                                                         |
-| `ENSURE_CHROME_BOOKMARKS_IMPORTED`        | Settings 重新导入 Chrome 书签（ensure；须已授权 ingest）                                                                         |
-| `GET_COLD_START_STATUS`                   | 冷启动三阶段门禁进度（import / rules / AI）                                                                                      |
-| `GENERATE_GETTING_STARTED_CLUE_SAMPLES`   | Getting Started 示意 clue（LLM×4 / 模板回退）                                                                                    |
-| `GET_BOOKMARK_VAULT_TREE`                 | 金库书签目录树（只读）                                                                                                           |
-| `GET_EXTENSION_COMMANDS`                  | 读取命令与快捷键绑定                                                                                                             |
-| `OPEN_CHROME_SHORTCUTS_PAGE`              | 打开 Chrome 快捷键设置页                                                                                                         |
-| `OPEN_RECALL_SHELL`                       | 打开/聚焦 Recall Side Panel                                                                                                      |
-| `NAVIGATE_ACTIVE_TAB`                     | 结果卡打开：默认当前活动标签；可新开                                                                                             |
-| `GET_USER_SETTINGS`                       | 读取用户设置                                                                                                                     |
-| `UPDATE_USER_SETTINGS`                    | 更新用户设置                                                                                                                     |
-| `GET_DUAL_THREAD_LEARNING_STATUS`         | 暗线：学习记录草图 + 贡献状态（Settings privacy；ADR-027）                                                                       |
-| `DELETE_DUAL_THREAD_CONTRIBUTED_SKETCHES` | 暗线：删除已贡献匿名汇总                                                                                                         |
-| `MAYBE_UPLOAD_DUAL_THREAD_SKETCH`         | 暗线：按门禁尝试上传匿名汇总（启动 / Side Panel；失败静默）                                                                      |
-| `GET_DAILY_REVIEW`                        | Dreaming 每日回顾（楔子 #1 · 只读；本地日历今日 + 昨日；无 LLM）                                                                 |
+| type                                              | 用途                                                                                                                             |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `PING`                                            | 探活                                                                                                                             |
+| `CAPTURE_BOOKMARK`                                | 写入书签记忆（sync/内部）                                                                                                        |
+| `CAPTURE_TEXT_EXCERPT`                            | 写入摘录（划词 / 框选；须可存页 URL）                                                                                            |
+| `CAPTURE_MANUAL_TEXT_EXCERPT`                     | Vault 手动录入摘录（正文 + 可选来源；不经页可存性 / 不截图）                                                                     |
+| `CAPTURE_REGION_PREVIEW`                          | 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）                                                                             |
+| `LIST_MEMORY_ITEMS`                               | 列表（浏览态；可无 type=混排；`all: true` 单遍全量读且 total=items.length，忽略 limit/offset；UI 出口剥 embedding）              |
+| `LIST_AUTO_EXTRACT_INDEX`                         | 「已提炼」徽标轻量索引（仅 id + sourceUrl；无正文 / embedding）                                                                  |
+| `SEARCH_VAULT_ITEMS`                              | 金库全局全字符匹配检索（全量 Memory ∪ 书签树叶子；与 Omnibox 同入选、Vault 档排序；全集 total + offset 分页；不调 LLM / 不入库） |
+| `GET_MEMORY_ITEM`                                 | 按 id 读取单条 MemoryItem                                                                                                        |
+| `DELETE_MEMORY_ITEM`                              | 软删 MemoryItem（摘录 / 书签；书签仅删 Yiveno 记忆，不动 Chrome，墓碑防同步重导入 · ADR-023）                                    |
+| `UPDATE_MEMORY_NOTE`                              | 更新 `clues.note`（书签/摘录事后补注）                                                                                           |
+| `RECALL_WITH_CLUE`                                | 线索找（`context.pageContextMode` / `currentTabDomain` 见 §7.1）                                                                 |
+| `GET_RECALL_PAGE_CONTEXT`                         | composer 页上下文：读当前浏览页域名（展示用）                                                                                    |
+| `RESOLVE_CLUE_URL_DISPLAY`                        | composer URL 芯片：本机库/打开中 tab 标题（不联网）                                                                              |
+| `GET_PORTRAIT_SUMMARY`                            | Side Panel 常驻入口：本机直达画像摘要（不经意图解析）                                                                            |
+| `GENERATE_PORTRAIT_CLUSTERS`                      | 画像待确认项语义聚类（SW 执行；UI 不直引 application）                                                                           |
+| `GENERATE_PORTRAIT_NARRATIVE`                     | 画像总述 LLM 叙事（SW 执行；失败回退确定性文案）                                                                                 |
+| `PORTRAIT_APPROVE_FACT` / `PORTRAIT_DECLINE_FACT` | 批准 / 忽略推断画像事实                                                                                                          |
+| `RESOLVE_CAPTURE_ECHO`                            | 划词保存后回响：SW 查库+解析（content 首帧不拖 core/recall / Zod）                                                               |
+| `CAPTURE_ECHO_OPEN_CLICKED`                       | 回响「展开参考」点击埋点（与 shown 会话配对）                                                                                    |
+| `GET_CHROME_BOOKMARK_IMPORT_STATUS`               | 导入进度                                                                                                                         |
+| `ENSURE_CHROME_BOOKMARKS_IMPORTED`                | Settings 重新导入 Chrome 书签（ensure；须已授权 ingest）                                                                         |
+| `GET_COLD_START_STATUS`                           | 冷启动三阶段门禁进度（import / rules / AI）                                                                                      |
+| `GENERATE_GETTING_STARTED_CLUE_SAMPLES`           | Getting Started 示意 clue（LLM×4 / 模板回退）                                                                                    |
+| `GET_BOOKMARK_VAULT_TREE`                         | 金库书签目录树（只读）                                                                                                           |
+| `GET_EXTENSION_COMMANDS`                          | 读取命令与快捷键绑定                                                                                                             |
+| `OPEN_CHROME_SHORTCUTS_PAGE`                      | 打开 Chrome 快捷键设置页                                                                                                         |
+| `OPEN_RECALL_SHELL`                               | 打开/聚焦 Recall Side Panel                                                                                                      |
+| `NAVIGATE_ACTIVE_TAB`                             | 结果卡打开：默认当前活动标签；可新开                                                                                             |
+| `GET_USER_SETTINGS`                               | 读取用户设置                                                                                                                     |
+| `UPDATE_USER_SETTINGS`                            | 更新用户设置                                                                                                                     |
+| `GET_DUAL_THREAD_LEARNING_STATUS`                 | 暗线：学习记录草图 + 贡献状态（Settings privacy；ADR-027）                                                                       |
+| `DELETE_DUAL_THREAD_CONTRIBUTED_SKETCHES`         | 暗线：删除已贡献匿名汇总                                                                                                         |
+| `MAYBE_UPLOAD_DUAL_THREAD_SKETCH`                 | 暗线：按门禁尝试上传匿名汇总（启动 / Side Panel；失败静默）                                                                      |
+| `GET_DAILY_REVIEW`                                | Dreaming 每日回顾（楔子 #1 · 只读；本地日历今日 + 昨日；无 LLM）                                                                 |
 
 新增能力：先改 `extension/src/core/messaging/*` + handler，再改 UI。
 

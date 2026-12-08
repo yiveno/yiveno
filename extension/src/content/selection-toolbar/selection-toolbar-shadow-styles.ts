@@ -1,7 +1,7 @@
 import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
-import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-presentation'
+import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-ui'
 
 /** Shadow 内无法继承页面 token；将 :root 换成 :host 后注入 closed shadow。 */
 export function scopeDesignTokensToShadowHost(rawCss: string): string {

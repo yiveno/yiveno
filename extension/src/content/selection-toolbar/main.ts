@@ -3,32 +3,25 @@ import { buildRegionConfirmSelection } from '@/core/capture/region-confirm'
 import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { buildCaptureSavedPreview, buildRecallPrefillClue } from '@/core/recall/build-prefill-clue'
 import {
-  buildCaptureEchoPresentation,
   ECHO_AUTO_COLLAPSE_MS,
   planCaptureEchoUi,
   remainingEchoCollapseMs,
-  type CaptureEchoPresentation
-} from '@/core/recall/capture-echo-presentation'
-import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
-import { buildCaptureEchoVaultQuery, resolveCaptureEcho } from '@/core/recall/resolve-capture-echo'
+  type CaptureEchoUiPresentation
+} from '@/core/recall/capture-echo-ui'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
 import {
   isGettingStartedPageUrl,
   isSavablePageUrl
 } from '@/infrastructure/browser/active-tab-reader'
 import {
-  recordCaptureEchoOpenClicked,
-  recordCaptureEchoShown,
-  type CaptureEchoTelemetrySession
-} from '@/infrastructure/analytics/capture-echo-telemetry'
-import {
   captureRegionPreview,
   captureTextExcerpt,
   deleteMemoryItem,
   navigateActiveTab,
   openRecallShell,
+  recordCaptureEchoOpenClickedViaBackground,
   recordMemoryOpen,
-  searchVaultItems
+  resolveCaptureEchoViaBackground
 } from '@/infrastructure/messaging/background-client'
 import {
   startRegionCaptureOverlay,
@@ -70,13 +63,20 @@ import {
   showVoiceFeedbackBanner
 } from '@/content/selection-toolbar/voice-feedback-banner'
 import {
-  DEFAULT_USER_SETTINGS,
-  parseUserSettings,
+  DEFAULT_SELECTION_TOOLBAR_ENABLED,
+  readSelectionToolbarEnabled,
+  resolveSelectionToolbarLocale,
   USER_SETTINGS_STORAGE_KEY
-} from '@/core/settings/user-settings'
-import { getUILanguage, initUiLocaleFromSettings, t } from '@/infrastructure/i18n/t'
-import { warnIfContentScriptMessagesMissing } from '@/infrastructure/i18n/extension-i18n-boot'
-import { isMemoryErrorCode, tMemoryError } from '@/infrastructure/i18n/memory-error'
+} from '@/content/selection-toolbar/selection-toolbar-settings-lite'
+import {
+  contentScriptMemoryError,
+  contentScriptT,
+  getContentScriptUILanguage,
+  isContentScriptMemoryErrorCode,
+  setContentScriptUiLocale,
+  warnIfSelectionToolbarMessagesMissing
+} from '@/infrastructure/i18n/content-script-i18n'
+import { SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS } from '@/infrastructure/i18n/selection-toolbar-critical-keys'
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
 import { writeRecallPrefill } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import {
@@ -111,7 +111,7 @@ interface PendingSelectionCapture {
   scrollY: number
 }
 
-let toolbarEnabled = DEFAULT_USER_SETTINGS.selectionToolbarEnabled
+let toolbarEnabled = DEFAULT_SELECTION_TOOLBAR_ENABLED
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 let hostElement: HTMLElement | null = null
@@ -138,9 +138,13 @@ let echoCollapseDeadlineMs: number | null = null
 /** 暂停后剩余收起毫秒。 */
 let echoCollapseRemainingMs = ECHO_AUTO_COLLAPSE_MS
 /** 当前展示的回响条目（展开参考用）。 */
-let activeEchoPresentation: CaptureEchoPresentation | null = null
-/** 回响埋点会话（shown → open_clicked 配对）。 */
-let activeEchoTelemetrySession: CaptureEchoTelemetrySession | null = null
+let activeEchoPresentation: CaptureEchoUiPresentation | null = null
+/** 回响埋点会话（shown → open_clicked 配对；由 SW RESOLVE 返回）。 */
+let activeEchoTelemetrySession: {
+  taskId: string
+  traceId: string
+  memoryItemId: string
+} | null = null
 /** 框选确认编辑区（工具条下方：缩略图 + 可编辑正文；与划词同线）。 */
 let regionConfirmPanel: HTMLElement | null = null
 let regionConfirmThumbEl: HTMLImageElement | null = null
@@ -233,12 +237,17 @@ function ensureLiveContext(): boolean {
 /**
  * 安全读文案：上下文失效时拆卸并返回 null，禁止把 i18n 异常抛到页面控制台。
  */
+function t(key: MessageKey, substitutions?: string | string[]): string {
+  return contentScriptT(key, substitutions)
+}
+
 function safeT(key: MessageKey, substitutions?: string | string[]): string | null {
   if (!ensureLiveContext()) {
     return null
   }
   try {
-    return substitutions === undefined ? t(key) : t(key, substitutions)
+    const text = t(key, substitutions)
+    return text === key ? null : text
   } catch (error) {
     if (isContextInvalidatedError(error) || !isExtensionContextValid()) {
       teardown()
@@ -340,8 +349,13 @@ async function refreshToolbarEnabledFromStorage(): Promise<void> {
     if (!ensureLiveContext()) {
       return
     }
-    const settings = parseUserSettings(result[USER_SETTINGS_STORAGE_KEY])
-    toolbarEnabled = settings.selectionToolbarEnabled
+    const raw = result[USER_SETTINGS_STORAGE_KEY]
+    toolbarEnabled = readSelectionToolbarEnabled(raw)
+    try {
+      setContentScriptUiLocale(resolveSelectionToolbarLocale(raw, chrome.i18n.getUILanguage()))
+    } catch {
+      // locale 解析失败不挡浮层开关
+    }
   } catch (error) {
     if (isContextInvalidatedError(error) || !isExtensionContextValid()) {
       teardown()
@@ -424,7 +438,7 @@ function ensureToolbarHost(): void {
   actionsRow.setAttribute('role', 'toolbar')
   actionsRow.setAttribute(
     'aria-label',
-    joinToolbarAriaLabels([saveLabel, findLabel, noteLabel], getUILanguage())
+    joinToolbarAriaLabels([saveLabel, findLabel, noteLabel], getContentScriptUILanguage())
   )
 
   saveButton = createIconActionButton('bookmark_add', saveLabel)
@@ -908,7 +922,14 @@ function hideCaptureEcho(): void {
 }
 
 /** 命中后展示回响；超时不点则自动收起（悬停/聚焦暂停；面板 5s 不变）。 */
-function showCaptureEcho(presentation: CaptureEchoPresentation, tier: 0 | 1 | 2): void {
+function showCaptureEcho(
+  presentation: CaptureEchoUiPresentation,
+  telemetrySession?: {
+    taskId: string
+    traceId: string
+    memoryItemId: string
+  } | null
+): void {
   if (!savedEchoEl || !savedEchoTextEl || !savedEchoOpenButton || !savedFeedbackPanel) {
     return
   }
@@ -936,17 +957,14 @@ function showCaptureEcho(presentation: CaptureEchoPresentation, tier: 0 | 1 | 2)
   savedEchoOpenButton.disabled = false
   savedEchoEl.classList.remove('is-hidden')
   activeEchoPresentation = presentation
-  activeEchoTelemetrySession = recordCaptureEchoShown({
-    memoryItemId: presentation.memoryItemId,
-    tier
-  })
+  activeEchoTelemetrySession = telemetrySession ?? null
   armEchoCollapseTimer(ECHO_AUTO_COLLAPSE_MS)
 }
 
 /**
  * 保存成功浮层已展示后异步查旧存；不 await、不阻塞保存态。
  * 查到时若面板已收起则丢弃；异常静默。
- * 候选池查询用意图词项（见 {@link buildCaptureEchoVaultQuery}），禁止整段选区原文。
+ * 解析与候选池检索在 SW（RESOLVE_CAPTURE_ECHO），本文件不拖 core/recall 重依赖。
  */
 function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId?: string }): void {
   const selectedText = input.selectedText.trim()
@@ -958,35 +976,27 @@ function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId
       if (!ensureLiveContext()) {
         return
       }
-      // 取前 3–4 个可用 contentTerms；不足 2 个则不查、不回响。
-      const query = buildCaptureEchoVaultQuery(selectedText)
-      if (!query) {
-        return
-      }
-      const response = await searchVaultItems({ query, limit: 50, offset: 0 })
+      const response = await resolveCaptureEchoViaBackground({
+        selectedText,
+        ...(input.savedItemId ? { excludeItemId: input.savedItemId } : {}),
+        locale: getContentScriptUILanguage()
+      })
       if (!ensureLiveContext()) {
         return
       }
       const panelOpen = Boolean(savedFeedbackPanel?.classList.contains('is-open'))
-      if (!panelOpen || !response?.ok || !('items' in response)) {
+      if (!panelOpen || !response?.ok || !('echo' in response)) {
         return
       }
-      const hit = resolveCaptureEcho({
-        selectedText,
-        candidates: response.items,
-        ...(input.savedItemId ? { excludeItemId: input.savedItemId } : {})
-      })
-      const presentation = hit
-        ? buildCaptureEchoPresentation(hit, { locale: getUILanguage() })
-        : null
+      const presentation = response.echo
       const plan = planCaptureEchoUi({
         panelOpen: Boolean(savedFeedbackPanel?.classList.contains('is-open')),
         presentation
       })
-      if (!plan.show || !hit) {
+      if (!plan.show) {
         return
       }
-      showCaptureEcho(plan.presentation, hit.tier)
+      showCaptureEcho(plan.presentation, response.telemetrySession ?? null)
     } catch {
       // 回响失败不得改保存结果、不出 error 态
     }
@@ -1001,14 +1011,15 @@ async function handleCaptureEchoOpenClick(): Promise<void> {
   const presentation = activeEchoPresentation
   const session = activeEchoTelemetrySession
   if (session) {
-    recordCaptureEchoOpenClicked(session)
+    void recordCaptureEchoOpenClickedViaBackground(session).catch(() => {
+      // 埋点失败不挡导航
+    })
   }
   if (savedEchoOpenButton) {
     savedEchoOpenButton.disabled = true
   }
   try {
-    const detailPageUrl = chrome.runtime.getURL('detail.html')
-    const href = getMemoryItemOpenHref(presentation.item, { detailPageUrl })
+    const href = presentation.openHref
     void recordMemoryOpen({ id: presentation.memoryItemId }).catch(() => {
       // 打开计数失败不挡导航
     })
@@ -1522,9 +1533,13 @@ async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolea
       if (message === null) {
         return false
       }
-      if (response && 'errorCode' in response && isMemoryErrorCode(response.errorCode)) {
+      if (
+        response &&
+        'errorCode' in response &&
+        isContentScriptMemoryErrorCode(response.errorCode)
+      ) {
         try {
-          message = tMemoryError(response.errorCode)
+          message = contentScriptMemoryError(response.errorCode)
         } catch (error) {
           if (isContextInvalidatedError(error) || !isExtensionContextValid()) {
             teardown()
@@ -1699,9 +1714,13 @@ async function handleRegionCaptureUndo(): Promise<void> {
         savedUndoButton.textContent = undoLabel
       }
       let message = safeT('selection_toolbar_failed') ?? 'Failed'
-      if (response && 'errorCode' in response && isMemoryErrorCode(response.errorCode)) {
+      if (
+        response &&
+        'errorCode' in response &&
+        isContentScriptMemoryErrorCode(response.errorCode)
+      ) {
         try {
-          message = tMemoryError(response.errorCode)
+          message = contentScriptMemoryError(response.errorCode)
         } catch {
           // keep fallback
         }
@@ -2066,9 +2085,9 @@ function handleShowSelectionError(errorCode: string): boolean {
   positionToolbar(anchor, 36)
 
   let message: string
-  if (isMemoryErrorCode(errorCode)) {
+  if (isContentScriptMemoryErrorCode(errorCode)) {
     try {
-      message = tMemoryError(errorCode)
+      message = contentScriptMemoryError(errorCode)
     } catch {
       message = safeT('selection_toolbar_failed') ?? 'Failed'
     }
@@ -2332,8 +2351,13 @@ function handleStorageChanged(
     if (areaName !== 'local' || !(USER_SETTINGS_STORAGE_KEY in changes)) {
       return
     }
-    const next = parseUserSettings(changes[USER_SETTINGS_STORAGE_KEY]?.newValue)
-    toolbarEnabled = next.selectionToolbarEnabled
+    const raw = changes[USER_SETTINGS_STORAGE_KEY]?.newValue
+    toolbarEnabled = readSelectionToolbarEnabled(raw)
+    try {
+      setContentScriptUiLocale(resolveSelectionToolbarLocale(raw, chrome.i18n.getUILanguage()))
+    } catch {
+      // locale 解析失败不挡浮层开关
+    }
     if (!toolbarEnabled) {
       hideToolbar()
     }
@@ -2631,17 +2655,13 @@ export function bootSelectionToolbar(): boolean {
   document.getElementById(TOOLBAR_HOST_ID)?.remove()
   installPageApi()
   registerListeners()
-  void initUiLocaleFromSettings()
-    .catch(() => undefined)
-    .finally(() => {
-      warnIfContentScriptMessagesMissing('selection_toolbar')
-    })
+  warnIfSelectionToolbarMessagesMissing(SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS)
   void refreshToolbarEnabledFromStorage().catch(() => {
     if (!isExtensionContextValid()) {
       teardown()
       return
     }
-    toolbarEnabled = DEFAULT_USER_SETTINGS.selectionToolbarEnabled
+    toolbarEnabled = DEFAULT_SELECTION_TOOLBAR_ENABLED
   })
   return isSelectionToolbarBooted()
 }

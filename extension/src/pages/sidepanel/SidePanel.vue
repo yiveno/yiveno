@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   markAccumulatedForDialogState,
   toCloneableAccumulated
@@ -99,7 +99,12 @@ import RecallConversation from '@/pages/sidepanel/components/RecallConversation.
 import RecallComposer from '@/pages/sidepanel/components/RecallComposer.vue'
 import RecallPageContextControls from '@/pages/sidepanel/components/RecallPageContextControls.vue'
 import ColdStartGate from '@/pages/sidepanel/components/ColdStartGate.vue'
-import PortraitPanel from '@/pages/sidepanel/components/PortraitPanel.vue'
+import type { PortraitPanelExposed } from '@/pages/sidepanel/portrait-panel-api'
+
+/** 异步加载：首帧不把画像 application / LLM 路径打进 sidepanel 主包。 */
+const PortraitPanel = defineAsyncComponent(
+  () => import('@/pages/sidepanel/components/PortraitPanel.vue')
+)
 import type { PageContextMode } from '@/core/recall/page-context-mode'
 import type { RecallSourceScope } from '@/core/recall/recall-source-scope'
 import { createAssistantTurn } from '@/pages/sidepanel/build-assistant-turn'
@@ -199,7 +204,7 @@ let captchaRetryTimer: ReturnType<typeof setTimeout> | null = null
 const signOutRemapNotice = ref<SignOutRemapNotice | null>(null)
 const signOutRemapExportBusy = ref(false)
 /** 画像块挂载点（入口 / 调度 / 批准忽略）。 */
-const portraitPanelRef = ref<InstanceType<typeof PortraitPanel> | null>(null)
+const portraitPanelRef = ref<PortraitPanelExposed | null>(null)
 /** 画像批准/忽略进行中的 factId（经 PortraitPanel v-model 同步）。 */
 const portraitBusyFactIds = ref<string[]>([])
 /** 每日回顾入口 pending（busy 唯一真相）。 */

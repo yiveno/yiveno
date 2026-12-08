@@ -60,6 +60,10 @@ import {
 import { parseGetBookmarkVaultTreePayload } from '@/core/messaging/import-messages'
 import { handleMcpRecallEvidence } from '@/background/handlers/mcp-handler'
 import {
+  handleCaptureEchoOpenClicked,
+  handleResolveCaptureEcho
+} from '@/background/handlers/capture-echo-handler'
+import {
   handleCaptureBookmark,
   handleCaptureManualTextExcerpt,
   handleCaptureRegionPreview,
@@ -84,6 +88,8 @@ import {
   handleRecallWithClue
 } from '@/background/handlers/recall-handler'
 import {
+  handleGeneratePortraitClusters,
+  handleGeneratePortraitNarrative,
   handleGetPortraitSummary,
   handlePortraitApproveFact,
   handlePortraitDeclineFact,
@@ -237,6 +243,10 @@ async function dispatchBackgroundMessage(
       return handleGetRegionPreview(message.payload)
     case 'CAPTURE_REGION_PREVIEW':
       return handleCaptureRegionPreview(mergeCapturePreviewTabContext(message.payload, sender))
+    case 'RESOLVE_CAPTURE_ECHO':
+      return handleResolveCaptureEcho(message.payload)
+    case 'CAPTURE_ECHO_OPEN_CLICKED':
+      return handleCaptureEchoOpenClicked(message.payload)
     case 'RECALL_WITH_CLUE':
       return handleRecallWithClue(message.payload)
     case 'PORTRAIT_PROMOTE_ON_CONFIRM':
@@ -249,6 +259,10 @@ async function dispatchBackgroundMessage(
       return handlePortraitDeclineFact(message.payload)
     case 'GET_PORTRAIT_SUMMARY':
       return handleGetPortraitSummary()
+    case 'GENERATE_PORTRAIT_CLUSTERS':
+      return handleGeneratePortraitClusters(message.payload)
+    case 'GENERATE_PORTRAIT_NARRATIVE':
+      return handleGeneratePortraitNarrative(message.payload)
     case 'RECALL_CANCEL':
       return handleRecallCancel(message.payload)
     case 'GET_RECALL_PAGE_CONTEXT':

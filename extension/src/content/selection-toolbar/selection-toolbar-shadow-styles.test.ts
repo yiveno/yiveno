@@ -5,7 +5,7 @@ import {
   scopeDesignTokensToShadowHost,
   SELECTION_TOOLBAR_COMPONENT_CSS
 } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
-import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-presentation'
+import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-ui'
 
 describe('selection-toolbar-shadow-styles', () => {
   it('组件样式不含硬编码 hex（走 design token var）', () => {

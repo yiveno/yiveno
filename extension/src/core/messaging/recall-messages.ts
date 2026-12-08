@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
 import type { PortraitSummary } from '@/core/portrait/build-portrait-summary'
+import type { PortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
+import type { PortraitClusterPartitionCluster } from '@/core/portrait/validate-portrait-clusters'
+import { UI_LOCALE_IDS } from '@/core/i18n/ui-locale'
 import { ScoredConditionSchema } from '@/core/recall/condition-credibility'
 import { ParsedRecallClueSchema } from '@/core/recall/parse-recall-clue-types'
 import { PAGE_CONTEXT_MODES } from '@/core/recall/page-context-mode'
@@ -254,6 +257,32 @@ export type GetPortraitSummaryMessage = {
   type: 'GET_PORTRAIT_SUMMARY'
 }
 
+/** Side Panel → SW：待确认项语义聚类（LLM / 缓存 / 共现回退）。 */
+export type GeneratePortraitClustersMessage = {
+  scope: BackgroundMessageScope
+  type: 'GENERATE_PORTRAIT_CLUSTERS'
+  payload: {
+    items: Array<{
+      factId: string
+      value: string
+      credibility: number
+      state: string
+      sourceNoteRefs: string[]
+    }>
+    locale: (typeof UI_LOCALE_IDS)[number]
+  }
+}
+
+/** Side Panel → SW：画像总述 LLM 叙事（失败回退确定性文案）。 */
+export type GeneratePortraitNarrativeMessage = {
+  scope: BackgroundMessageScope
+  type: 'GENERATE_PORTRAIT_NARRATIVE'
+  payload: {
+    view: PortraitSummaryViewModel
+    locale: (typeof UI_LOCALE_IDS)[number]
+  }
+}
+
 export type PortraitOkResponse = { ok: true }
 export type PortraitErrorResponse = {
   ok: false
@@ -265,6 +294,23 @@ export type PortraitMutationResponse = PortraitOkResponse | PortraitErrorRespons
 export type GetPortraitSummaryResponse =
   { ok: true; summary: PortraitSummary } | PortraitErrorResponse
 
+export type GeneratePortraitClustersResponse =
+  | {
+      ok: true
+      clusters: PortraitClusterPartitionCluster[]
+      source: 'cache' | 'llm' | 'cooccurrence'
+      signature: string
+    }
+  | PortraitErrorResponse
+
+export type GeneratePortraitNarrativeResponse =
+  | {
+      ok: true
+      text: string
+      source: 'cache' | 'llm' | 'deterministic'
+    }
+  | PortraitErrorResponse
+
 export type RecallBackgroundMessage =
   | RecallWithClueMessage
   | RecallCancelMessage
@@ -275,6 +321,8 @@ export type RecallBackgroundMessage =
   | PortraitApproveFactMessage
   | PortraitDeclineFactMessage
   | GetPortraitSummaryMessage
+  | GeneratePortraitClustersMessage
+  | GeneratePortraitNarrativeMessage
 
 const portraitPromotePayloadSchema = z.object({
   conditions: z.array(ScoredConditionSchema).max(40)
@@ -290,6 +338,78 @@ const portraitFactIdPayloadSchema = z.object({
   factId: z.string().min(1).max(400)
 })
 
+const portraitClusterItemSchema = z.object({
+  factId: z.string().min(1).max(400),
+  value: z.string().max(2000),
+  credibility: z.number(),
+  state: z.string().min(1).max(64),
+  sourceNoteRefs: z.array(z.string().max(400)).max(40)
+})
+
+const generatePortraitClustersPayloadSchema = z.object({
+  items: z.array(portraitClusterItemSchema).max(60),
+  locale: z.enum(UI_LOCALE_IDS)
+})
+
+/** 画像视图模型跨消息边界（UI→SW）；字段与 PortraitSummaryViewModel 对齐。 */
+const portraitSummaryViewItemSchema = z.object({
+  factId: z.string().min(1).max(400),
+  line: z.string().max(4000),
+  inPortrait: z.boolean(),
+  pendingInference: z.boolean(),
+  value: z.string().max(2000),
+  credibility: z.number(),
+  state: z.string().min(1).max(64)
+})
+
+const portraitPendingClusterViewSchema = z.object({
+  clusterId: z.string().min(1).max(200),
+  label: z.string().max(500),
+  count: z.number().int().nonnegative(),
+  items: z
+    .array(
+      z.object({
+        factId: z.string().min(1).max(400),
+        line: z.string().max(4000),
+        value: z.string().max(2000),
+        credibility: z.number()
+      })
+    )
+    .max(60)
+})
+
+const portraitHiddenPendingViewItemSchema = z.object({
+  factId: z.string().min(1).max(400),
+  line: z.string().max(4000),
+  value: z.string().max(2000),
+  credibility: z.number()
+})
+
+const generatePortraitNarrativePayloadSchema = z.object({
+  view: z.object({
+    empty: z.boolean(),
+    emptyText: z.string().max(2000),
+    introText: z.string().max(4000),
+    summaryText: z.string().max(8000),
+    groups: z
+      .array(
+        z.object({
+          key: z.enum(['verified', 'corroborated', 'unconfirmed', 'contested']),
+          title: z.string().max(200),
+          narrative: z.string().max(4000),
+          items: z.array(portraitSummaryViewItemSchema).max(80)
+        })
+      )
+      .max(8),
+    pendingNarrative: z.string().max(4000),
+    clusters: z.array(portraitPendingClusterViewSchema).max(40),
+    hiddenPendingItems: z.array(portraitHiddenPendingViewItemSchema).max(80),
+    hiddenPendingCount: z.number().int().nonnegative(),
+    factSignature: z.string().max(2000)
+  }),
+  locale: z.enum(UI_LOCALE_IDS)
+})
+
 export function parsePortraitPromotePayload(value: unknown) {
   return portraitPromotePayloadSchema.parse(value)
 }
@@ -300,6 +420,14 @@ export function parsePortraitRefutePayload(value: unknown) {
 
 export function parsePortraitFactIdPayload(value: unknown) {
   return portraitFactIdPayloadSchema.parse(value)
+}
+
+export function parseGeneratePortraitClustersPayload(value: unknown) {
+  return generatePortraitClustersPayloadSchema.parse(value)
+}
+
+export function parseGeneratePortraitNarrativePayload(value: unknown) {
+  return generatePortraitNarrativePayloadSchema.parse(value)
 }
 
 export type RecallSuccessResponse = {

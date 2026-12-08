@@ -5,8 +5,6 @@
  */
 import { ref } from 'vue'
 
-import { generatePortraitClusters } from '@/application/portrait/generate-portrait-clusters'
-import { generatePortraitNarrative } from '@/application/portrait/generate-portrait-narrative'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
 import {
@@ -24,6 +22,8 @@ import {
 } from '@/core/portrait/render-portrait-summary'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import {
+  generatePortraitClustersViaBackground,
+  generatePortraitNarrativeViaBackground,
   getPortraitSummary,
   portraitApproveFact,
   portraitDeclineFact
@@ -126,17 +126,17 @@ function schedulePortraitClusterThenNarrative(
   void (async () => {
     let view = initialView
     if (clusterItems.length > 0) {
-      const clustered = await generatePortraitClusters({
+      const clustered = await generatePortraitClustersViaBackground({
         items: clusterItems.map(item => ({
           factId: item.factId,
           value: item.value,
           credibility: item.credibility,
           state: item.state,
-          sourceNoteRefs: item.sourceNoteRefs
+          sourceNoteRefs: [...item.sourceNoteRefs]
         })),
         locale
-      })
-      if (clustered.source === 'llm' || clustered.source === 'cache') {
+      }).catch(() => null)
+      if (clustered?.ok && (clustered.source === 'llm' || clustered.source === 'cache')) {
         const nextSummary = replacePortraitSummaryClusters(summary, clustered.clusters)
         view = buildPortraitSummaryViewModel(nextSummary, t)
         conversationTurns.value = conversationTurns.value.map(turn => {
@@ -163,30 +163,34 @@ function schedulePortraitNarrativeRefresh(turnId: string, view: PortraitSummaryV
     return
   }
   const signature = view.factSignature
-  void generatePortraitNarrative({
+  void generatePortraitNarrativeViaBackground({
     view,
     locale: getEffectiveUiLocale()
-  }).then(result => {
-    if (result.source === 'deterministic') {
-      return
-    }
-    conversationTurns.value = conversationTurns.value.map(turn => {
-      if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
-        return turn
-      }
-      // 批准/忽略后签名已变 → 丢弃过期 LLM 文案
-      if (turn.portraitSummaryView.factSignature !== signature) {
-        return turn
-      }
-      return {
-        ...turn,
-        portraitSummaryView: {
-          ...turn.portraitSummaryView,
-          summaryText: result.text
-        }
-      }
-    })
   })
+    .then(result => {
+      if (!result.ok || result.source === 'deterministic') {
+        return
+      }
+      conversationTurns.value = conversationTurns.value.map(turn => {
+        if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
+          return turn
+        }
+        // 批准/忽略后签名已变 → 丢弃过期 LLM 文案
+        if (turn.portraitSummaryView.factSignature !== signature) {
+          return turn
+        }
+        return {
+          ...turn,
+          portraitSummaryView: {
+            ...turn.portraitSummaryView,
+            summaryText: result.text
+          }
+        }
+      })
+    })
+    .catch(() => {
+      // 叙事失败静默保留确定性文案
+    })
 }
 
 function addPortraitBusyFactIds(factIds: readonly string[]): void {

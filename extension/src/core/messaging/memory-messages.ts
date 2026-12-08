@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { CaptureEntrySchema } from '@/core/memory/capture-entry'
 import { SupportedMemoryItemTypeSchema } from '@/core/memory/memory-item-type'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import type { DetailExport } from '@/core/recall/detail-export'
 import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
@@ -287,11 +288,35 @@ export type CaptureRegionPreviewMessage = {
   payload: z.infer<typeof captureRegionPreviewPayloadSchema>
 }
 
+/** 划词保存后回响：SW 内查库 + 解析（content 不拖 core/recall 重依赖）。 */
+export type ResolveCaptureEchoMessage = {
+  scope: BackgroundMessageScope
+  type: 'RESOLVE_CAPTURE_ECHO'
+  payload: {
+    selectedText: string
+    excludeItemId?: string
+    locale?: string
+  }
+}
+
+/** 回响「展开参考」点击埋点（与 shown 会话配对）。 */
+export type CaptureEchoOpenClickedMessage = {
+  scope: BackgroundMessageScope
+  type: 'CAPTURE_ECHO_OPEN_CLICKED'
+  payload: {
+    taskId: string
+    traceId: string
+    memoryItemId: string
+  }
+}
+
 export type MemoryBackgroundMessage =
   | CaptureBookmarkMessage
   | CaptureTextExcerptMessage
   | CaptureManualTextExcerptMessage
   | CaptureRegionPreviewMessage
+  | ResolveCaptureEchoMessage
+  | CaptureEchoOpenClickedMessage
   | ListMemoryItemsMessage
   | SearchVaultItemsMessage
   | ListAutoExtractIndexMessage
@@ -391,6 +416,22 @@ export type MemoryItemErrorResponse = {
   error?: string
 }
 
+/** 保存时回响解析成功（echo 为 null = 无命中，非错误）。 */
+export type ResolveCaptureEchoSuccessResponse = {
+  ok: true
+  echo: CaptureEchoUiPresentation | null
+  /** shown 埋点会话；无 echo 时缺省 */
+  telemetrySession?: {
+    taskId: string
+    traceId: string
+    memoryItemId: string
+  }
+}
+
+export type CaptureEchoOpenClickedResponse = {
+  ok: true
+}
+
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
@@ -399,6 +440,8 @@ export type MemoryBackgroundResponse =
   | MemoryEmbeddingBackfillSuccessResponse
   | ExportDetailExportSuccessResponse
   | PagePreviewSuccessResponse
+  | ResolveCaptureEchoSuccessResponse
+  | CaptureEchoOpenClickedResponse
   | MemoryItemErrorResponse
 
 export function parseCaptureBookmarkPayload(value: unknown) {
@@ -459,4 +502,24 @@ export function parseGetRegionPreviewPayload(value: unknown) {
 
 export function parseCaptureRegionPreviewPayload(value: unknown) {
   return captureRegionPreviewPayloadSchema.parse(value)
+}
+
+const resolveCaptureEchoPayloadSchema = z.object({
+  selectedText: z.string().trim().min(1).max(20_000),
+  excludeItemId: z.string().uuid().optional(),
+  locale: z.string().min(2).max(32).optional()
+})
+
+const captureEchoOpenClickedPayloadSchema = z.object({
+  taskId: z.string().uuid(),
+  traceId: z.string().uuid(),
+  memoryItemId: z.string().uuid()
+})
+
+export function parseResolveCaptureEchoPayload(value: unknown) {
+  return resolveCaptureEchoPayloadSchema.parse(value)
+}
+
+export function parseCaptureEchoOpenClickedPayload(value: unknown) {
+  return captureEchoOpenClickedPayloadSchema.parse(value)
 }

@@ -11,7 +11,7 @@ import {
   type RegionTextNodeCandidate
 } from '@/core/capture/region-text-extraction'
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
-import { t } from '@/infrastructure/i18n/t'
+import { contentScriptT as t } from '@/infrastructure/i18n/content-script-i18n'
 
 const REGION_HOST_ID = 'yiveno-region-capture-host'
 const MIN_RECT_CSS_PX = 8

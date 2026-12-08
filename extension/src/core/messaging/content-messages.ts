@@ -1,4 +1,7 @@
-import { z } from 'zod'
+/**
+ * Content Script 消息契约。
+ * 解析器用手写守卫（无 Zod），避免划词 IIFE 首帧拖入整个 Zod 运行时。
+ */
 
 /** Content Script 消息 scope（与 Background 的 `background` 区分）。 */
 export const CONTENT_MESSAGE_SCOPE = 'content' as const
@@ -23,53 +26,42 @@ export type SelectionToolbarCommandType =
   | 'SELECTION_SAVE' // 保存选区
   | 'SELECTION_OPEN_NOTE' // 打开附注
 
-const contentSelectionCommandSchema = z.object({
-  scope: z.literal(CONTENT_MESSAGE_SCOPE),
-  type: z.enum([
-    'SELECTION_SAVE', // 保存选区
-    'SELECTION_OPEN_NOTE' // 打开附注
-  ])
-})
-
 /** SW → 划词浮层：快捷键触发保存 / 打开附注面板。 */
-export type ContentSelectionCommandMessage = z.infer<typeof contentSelectionCommandSchema>
-
-const contentSelectionErrorSchema = z.object({
-  scope: z.literal(CONTENT_MESSAGE_SCOPE),
-  type: z.literal('SHOW_SELECTION_ERROR'),
-  errorCode: z.string()
-})
+export type ContentSelectionCommandMessage = {
+  scope: ContentMessageScope
+  type: SelectionToolbarCommandType
+}
 
 /** SW → 划词浮层：右键等路径失败时在页内展示原因（errorCode 跨边界不校验枚举）。 */
-export type ContentSelectionErrorMessage = z.infer<typeof contentSelectionErrorSchema>
+export type ContentSelectionErrorMessage = {
+  scope: ContentMessageScope
+  type: 'SHOW_SELECTION_ERROR'
+  errorCode: string
+}
 
 export type ContentSelectionErrorResponse = {
   shown: boolean
 }
 
-const contentStartRegionCaptureSchema = z.object({
-  scope: z.literal(CONTENT_MESSAGE_SCOPE),
-  type: z.literal('START_REGION_CAPTURE')
-})
-
 /** SW → content：启动框选浮层（右键菜单 / region_capture 命令）。 */
-export type ContentStartRegionCaptureMessage = z.infer<typeof contentStartRegionCaptureSchema>
+export type ContentStartRegionCaptureMessage = {
+  scope: ContentMessageScope
+  type: 'START_REGION_CAPTURE'
+}
 
 export type ContentStartRegionCaptureResponse = {
   ok: true
 }
 
-const contentVoiceFeedbackSchema = z.object({
-  scope: z.literal(CONTENT_MESSAGE_SCOPE),
-  type: z.literal('SHOW_VOICE_FEEDBACK'),
-  /** 页内横幅主文案（复用通知 i18n，不新开 key） */
-  message: z.string().min(1),
-  /** 可选标题；缺省仅展示 message */
-  title: z.string().optional()
-})
-
 /** SW → 页内：语音快捷键反馈横幅（无候选 / 没听清 / 导航失败交接）。 */
-export type ContentVoiceFeedbackMessage = z.infer<typeof contentVoiceFeedbackSchema>
+export type ContentVoiceFeedbackMessage = {
+  scope: ContentMessageScope
+  type: 'SHOW_VOICE_FEEDBACK'
+  /** 页内横幅主文案（复用通知 i18n，不新开 key） */
+  message: string
+  /** 可选标题；缺省仅展示 message */
+  title?: string
+}
 
 export type ContentVoiceFeedbackResponse = {
   shown: boolean
@@ -97,32 +89,71 @@ export type SelectionToolbarPageApi = {
   runCommand: (type: SelectionToolbarCommandType) => Promise<ContentSelectionCommandResponse>
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function parseContentSelectionCommandMessage(
   value: unknown
 ): ContentSelectionCommandMessage | null {
-  const parsed = contentSelectionCommandSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
+  if (!isRecord(value) || value.scope !== CONTENT_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'SELECTION_SAVE' && value.type !== 'SELECTION_OPEN_NOTE') {
+    return null
+  }
+  return { scope: CONTENT_MESSAGE_SCOPE, type: value.type }
 }
 
 export function parseContentSelectionErrorMessage(
   value: unknown
 ): ContentSelectionErrorMessage | null {
-  const parsed = contentSelectionErrorSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
+  if (!isRecord(value) || value.scope !== CONTENT_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'SHOW_SELECTION_ERROR' || typeof value.errorCode !== 'string') {
+    return null
+  }
+  return {
+    scope: CONTENT_MESSAGE_SCOPE,
+    type: 'SHOW_SELECTION_ERROR',
+    errorCode: value.errorCode
+  }
 }
 
 export function parseContentVoiceFeedbackMessage(
   value: unknown
 ): ContentVoiceFeedbackMessage | null {
-  const parsed = contentVoiceFeedbackSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
+  if (!isRecord(value) || value.scope !== CONTENT_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'SHOW_VOICE_FEEDBACK' || typeof value.message !== 'string') {
+    return null
+  }
+  if (value.message.length < 1) {
+    return null
+  }
+  const message: ContentVoiceFeedbackMessage = {
+    scope: CONTENT_MESSAGE_SCOPE,
+    type: 'SHOW_VOICE_FEEDBACK',
+    message: value.message
+  }
+  if (typeof value.title === 'string') {
+    message.title = value.title
+  }
+  return message
 }
 
 export function parseContentStartRegionCaptureMessage(
   value: unknown
 ): ContentStartRegionCaptureMessage | null {
-  const parsed = contentStartRegionCaptureSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
+  if (!isRecord(value) || value.scope !== CONTENT_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'START_REGION_CAPTURE') {
+    return null
+  }
+  return { scope: CONTENT_MESSAGE_SCOPE, type: 'START_REGION_CAPTURE' }
 }
 
 export function isContentScopedMessage(
@@ -132,6 +163,8 @@ export function isContentScopedMessage(
     typeof value === 'object' &&
     value !== null &&
     'scope' in value &&
-    (value as { scope: unknown }).scope === CONTENT_MESSAGE_SCOPE
+    (value as { scope: unknown }).scope === CONTENT_MESSAGE_SCOPE &&
+    'type' in value &&
+    typeof (value as { type: unknown }).type === 'string'
   )
 }

@@ -1,4 +1,5 @@
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
+import { SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS } from '@/infrastructure/i18n/selection-toolbar-critical-keys'
 import { applyDocumentLocale } from '@/infrastructure/i18n/apply-document-locale'
 import { initUiLocaleFromSettings, t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
@@ -45,37 +46,7 @@ const CRITICAL_MESSAGE_KEYS_BY_PAGE: Record<ExtensionPageId, readonly MessageKey
   review: ['review_title', 'nav_aria_label']
 }
 
-/** 划词浮层首屏关键文案（Save / Note / Try recall / 错误态）。 */
-export const SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS: readonly MessageKey[] = [
-  'context_menu_save_selection',
-  'selection_toolbar_add_note',
-  'selection_toolbar_note_placeholder',
-  'common_cancel',
-  'selection_toolbar_note_save',
-  'selection_toolbar_try_recall',
-  'selection_toolbar_try_recall_aria',
-  'selection_toolbar_try_recall_aria_generic',
-  'selection_toolbar_open_recall_failed',
-  'selection_toolbar_selection_gone',
-  'selection_toolbar_saving',
-  'selection_toolbar_failed',
-  'selection_toolbar_saved',
-  'selection_toolbar_saved_hint',
-  'selection_toolbar_saved_hint_generic',
-  'region_capture_hint',
-  'region_capture_empty',
-  'region_capture_confirm_empty',
-  'region_capture_confirm_aria',
-  'region_capture_confirm_input_aria',
-  'region_capture_undo',
-  'region_capture_undone',
-  'selection_toolbar_capture_echo_with_note',
-  'selection_toolbar_capture_echo_excerpt',
-  'selection_toolbar_capture_echo_open',
-  'selection_toolbar_capture_echo_open_aria',
-  /** 语音页内横幅关闭按钮 */
-  'app_toast_dismiss'
-]
+export { SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS }
 
 const CRITICAL_MESSAGE_KEYS_BY_CONTENT_SCRIPT: Record<
   ContentScriptBundleId,

@@ -24,6 +24,8 @@ import type {
   MemoryBackgroundResponse
 } from '@/core/messaging/memory-messages'
 import type {
+  GeneratePortraitClustersResponse,
+  GeneratePortraitNarrativeResponse,
   GetPortraitSummaryResponse,
   GetRecallPageContextResponse,
   PortraitMutationResponse,
@@ -95,6 +97,8 @@ export type BackgroundMessageResponse =
   | ResolveClueUrlDisplayResponse
   | PortraitMutationResponse
   | GetPortraitSummaryResponse
+  | GeneratePortraitClustersResponse
+  | GeneratePortraitNarrativeResponse
   | McpBackgroundResponse
   | ImportBackgroundResponse
   | CommandsBackgroundResponse
