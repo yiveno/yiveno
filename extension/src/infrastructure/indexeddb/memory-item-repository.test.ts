@@ -944,6 +944,69 @@ describe('memory-item-repository', () => {
     expect(await memoryItemRepository.hasAnyActiveByOwner()).toBe(false)
   })
 
+  it('listAll/hasAny/count：owner 隔离；仅软删时为空；type+query+sort 组合', async () => {
+    const otherOwnerId = '99999999-9999-4999-8999-999999999999'
+    const mine = await memoryItemRepository.createBookmark({
+      payload: { title: 'Mine needle', url: 'https://owner-iso.example.com/mine' },
+      now: () => '2026-06-01T00:00:00.000Z'
+    })
+    const other = createBookmarkMemoryItem({
+      ownerId: otherOwnerId,
+      sourceLocalProfileId: otherOwnerId,
+      payload: { title: 'Other live', url: 'https://owner-iso.example.com/other' },
+      now: () => '2026-06-02T00:00:00.000Z'
+    })
+    const softOnly = createBookmarkMemoryItem({
+      ownerId: localProfile.localProfileId,
+      sourceLocalProfileId: localProfile.localProfileId,
+      payload: { title: 'Soft only', url: 'https://owner-iso.example.com/soft' },
+      now: () => '2026-06-03T00:00:00.000Z'
+    })
+    await memoryItemRepository.putMany([
+      other,
+      { ...softOnly, deletedAt: '2026-06-04T00:00:00.000Z', updatedAt: '2026-06-04T00:00:00.000Z' }
+    ])
+
+    const listed = await memoryItemRepository.listAllActiveByOwner({ sort: 'newest' })
+    expect(listed.map(item => item.id)).toEqual([mine.id])
+    expect(listed.every(item => item.ownerId === localProfile.localProfileId)).toBe(true)
+    expect(await memoryItemRepository.hasAnyActiveByOwner()).toBe(true)
+    expect(await memoryItemRepository.countActiveByOwner()).toBe(1)
+
+    await memoryItemRepository.softDelete(mine.id)
+    expect(await memoryItemRepository.hasAnyActiveByOwner()).toBe(false)
+    expect(await memoryItemRepository.countActiveByOwner()).toBe(0)
+    expect(await memoryItemRepository.listAllActiveByOwner()).toEqual([])
+
+    const a = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'combo alpha',
+        sourceUrl: 'https://combo.example.com/a',
+        pageTitle: 'A'
+      },
+      now: () => '2026-07-01T00:00:00.000Z'
+    })
+    const b = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'combo beta',
+        sourceUrl: 'https://combo.example.com/b',
+        pageTitle: 'B'
+      },
+      now: () => '2026-07-02T00:00:00.000Z'
+    })
+    await memoryItemRepository.createBookmark({
+      payload: { title: 'combo bookmark', url: 'https://combo.example.com/bm' }
+    })
+
+    const filtered = await memoryItemRepository.listAllActiveByOwner({
+      type: 'text_excerpt',
+      query: 'combo',
+      sort: 'oldest'
+    })
+    expect(filtered.map(item => item.id)).toEqual([a.item.id, b.item.id])
+    expect(await memoryItemRepository.countActiveByOwner('text_excerpt', 'combo')).toBe(2)
+  })
+
   describe('AG-OPT-04 owner 类型扫描越过历史 5000 硬窗', () => {
     /**
      * 用内存集 + spy 模拟 >5000 条（避免真写入 5k+ IDB 拖垮单测）。

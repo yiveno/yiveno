@@ -694,7 +694,7 @@ export class MemoryItemRepository {
 
   /**
    * 列出当前 owner 全部未软删的 auto_extract 摘录（Vault 徽标批量索引用）。
-   * 分页读全，禁止 `limit: 5000` 静默截断。
+   * 单遍读全，禁止 `limit: 5000` 静默截断。
    */
   async listAutoExtractExcerpts(ownerId?: string): Promise<MemoryItem[]> {
     const resolvedOwnerId = ownerId ?? (await getCurrentOwnerId())
@@ -1386,7 +1386,7 @@ export class MemoryItemRepository {
 
   /**
    * 统计当前 owner 下指定第三方来源、未软删的 bookmark 条数。
-   * 分页读全后内存过滤（不建 corpus 索引；禁止 5000 静默截断）。
+   * 单遍读全后内存过滤（不建 corpus 索引；禁止 5000 静默截断）。
    */
   async countActiveByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
     const items = await this.listByOwnerExhaustive({
@@ -1402,7 +1402,7 @@ export class MemoryItemRepository {
   /**
    * 硬删当前 owner 下指定第三方来源的全部未软删 bookmark。
    * 关联清理跟随 {@link hardDeleteMany}（条目本体含 enrichment/embedding；倒排 token 清空）。
-   * 分页读全，禁止 5000 静默截断漏删。
+   * 单遍读全，禁止 5000 静默截断漏删。
    */
   async hardDeleteByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
     const items = await this.listByOwnerExhaustive({

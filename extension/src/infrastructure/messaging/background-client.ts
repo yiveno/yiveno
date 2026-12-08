@@ -70,6 +70,7 @@ import type {
 } from '@/core/messaging/import-messages'
 import type {
   ListMemoryItemsMessage,
+  ListAutoExtractIndexMessage,
   SearchVaultItemsMessage,
   GetMemoryItemMessage,
   GetPagePreviewMessage,
@@ -197,6 +198,15 @@ export async function searchVaultItems(
     scope: 'background',
     type: 'SEARCH_VAULT_ITEMS',
     payload
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 「已提炼」徽标轻量索引（仅 id + sourceUrl）。 */
+export async function listAutoExtractIndex(): Promise<MemoryBackgroundResponse> {
+  const message: ListAutoExtractIndexMessage = {
+    scope: 'background',
+    type: 'LIST_AUTO_EXTRACT_INDEX'
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
 }

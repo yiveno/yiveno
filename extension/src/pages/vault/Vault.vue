@@ -68,6 +68,7 @@ import {
   fetchBookmarkVaultTree,
   fetchChromeBookmarkImportStatus,
   fetchUserSettings,
+  listAutoExtractIndex,
   listMemoryItems,
   recordMemoryOpen,
   searchVaultItems,
@@ -242,18 +243,15 @@ function rebuildListRows(): void {
   listRows.value = buildExcerptVaultListRows(items.value)
 }
 
-/** 单遍拉本 owner 摘录并建成 auto_extract URL 索引（失败静默保留旧索引）。 */
+/** 轻量拉 auto_extract 索引并建成 URL 映射（失败静默保留旧索引）。 */
 async function refreshAutoExtractIndex(): Promise<void> {
   try {
-    const response = await listMemoryItems({
-      type: 'text_excerpt',
-      all: true
-    })
-    if (!response.ok || !('items' in response)) {
+    const response = await listAutoExtractIndex()
+    if (!response.ok || !('entries' in response)) {
       return
     }
     const detailPageUrl = chrome.runtime.getURL('detail.html')
-    autoExtractIndex.value = buildAutoExtractUrlIndex(response.items, detailPageUrl)
+    autoExtractIndex.value = buildAutoExtractUrlIndex(response.entries, detailPageUrl)
   } catch {
     // 忽略：徽标索引失败不影响列表本身
   }

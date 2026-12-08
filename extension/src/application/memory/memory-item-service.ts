@@ -120,6 +120,26 @@ export class MemoryItemService {
     return this.repository.hasAnyActiveByOwner(type)
   }
 
+  /**
+   * 「已提炼」徽标轻量索引：auto_extract 且有 sourceUrl 的 id + sourceUrl。
+   * 不回正文 / embedding。
+   */
+  async listAutoExtractIndexEntries(): Promise<Array<{ id: string; sourceUrl: string }>> {
+    const items = await this.repository.listAutoExtractExcerpts()
+    const entries: Array<{ id: string; sourceUrl: string }> = []
+    for (const item of items) {
+      if (item.type !== 'text_excerpt') {
+        continue
+      }
+      const sourceUrl = item.payload.sourceUrl?.trim()
+      if (!sourceUrl) {
+        continue
+      }
+      entries.push({ id: item.id, sourceUrl })
+    }
+    return entries
+  }
+
   /** 统计当前用户未软删条目数（可按 type / query 过滤）。 */
   async countActive(type?: SupportedMemoryItemType, query?: string): Promise<number> {
     if (query === undefined) {

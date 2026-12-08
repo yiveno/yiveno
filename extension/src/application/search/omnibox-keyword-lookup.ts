@@ -11,24 +11,9 @@ import {
 } from '@/core/search/keyword-conformance'
 import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
-/** 分页拉全量本机条目（与 Vault 关键词检索同一口径）。 */
+/** 单遍拉全量本机条目（与 Vault 关键词检索同一口径）。 */
 async function listAllLocalMemoryItems(): Promise<MemoryItem[]> {
-  const pageSize = 500
-  const collected: MemoryItem[] = []
-  let offset = 0
-  for (;;) {
-    const page = await memoryItemService.list({
-      limit: pageSize,
-      offset,
-      sort: 'newest'
-    })
-    collected.push(...page)
-    if (page.length < pageSize) {
-      break
-    }
-    offset += page.length
-  }
-  return collected
+  return memoryItemService.listAllActive({ sort: 'newest' })
 }
 
 function toRecallMatch(match: KeywordConformanceMatch): RecallMatch {

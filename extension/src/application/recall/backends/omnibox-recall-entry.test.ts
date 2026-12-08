@@ -33,7 +33,8 @@ vi.mock('@/infrastructure/browser/browser-online', async importOriginal => {
 
 vi.mock('@/application/memory/memory-item-service', () => ({
   memoryItemService: {
-    listForKeywordRecall: vi.fn(async () => ({ items: [], source: 'scan' as const }))
+    listForKeywordRecall: vi.fn(async () => ({ items: [], source: 'scan' as const })),
+    hasAnyActive: vi.fn(async () => true)
   }
 }))
 

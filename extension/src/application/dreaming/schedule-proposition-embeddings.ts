@@ -113,7 +113,8 @@ export async function embedPropositionsForWrittenNotes(input: {
     try {
       const result = await requestWorkerEmbeddings(
         input.accessToken,
-        batch.map(row => row.inputText)
+        batch.map(row => row.inputText),
+        30_000
       )
       const model = result.model || WORKER_EMBEDDING_MODEL
       if (model !== WORKER_EMBEDDING_MODEL) {

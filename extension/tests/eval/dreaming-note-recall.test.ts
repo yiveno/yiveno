@@ -61,7 +61,8 @@ vi.mock('@/infrastructure/storage/recall-outcome-pairs-storage', () => ({
 vi.mock('@/application/memory/memory-item-service', () => ({
   memoryItemService: {
     list: vi.fn(async () => []),
-    listForKeywordRecall: listForKeywordRecallMock
+    listForKeywordRecall: listForKeywordRecallMock,
+    hasAnyActive: vi.fn(async () => true)
   }
 }))
 

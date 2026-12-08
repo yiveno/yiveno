@@ -17,6 +17,7 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     listByOwner: vi.fn(),
     listAllActiveByOwner: vi.fn(),
     hasAnyActiveByOwner: vi.fn(),
+    listAutoExtractExcerpts: vi.fn(),
     countActiveByOwner: vi.fn(),
     getManyByIds: vi.fn()
   }

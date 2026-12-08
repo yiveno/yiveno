@@ -1165,7 +1165,8 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 | `CAPTURE_TEXT_EXCERPT`                    | 写入摘录（划词 / 框选；须可存页 URL）                                                                                            |
 | `CAPTURE_MANUAL_TEXT_EXCERPT`             | Vault 手动录入摘录（正文 + 可选来源；不经页可存性 / 不截图）                                                                     |
 | `CAPTURE_REGION_PREVIEW`                  | 框选确认层：保存前裁剪预览（只回传 dataUrl，不入库）                                                                             |
-| `LIST_MEMORY_ITEMS`                       | 列表（浏览态；可无 type=混排；`all: true` 单遍全量读且 total=items.length，忽略 limit/offset）                                   |
+| `LIST_MEMORY_ITEMS`                       | 列表（浏览态；可无 type=混排；`all: true` 单遍全量读且 total=items.length，忽略 limit/offset；UI 出口剥 embedding）              |
+| `LIST_AUTO_EXTRACT_INDEX`                 | 「已提炼」徽标轻量索引（仅 id + sourceUrl；无正文 / embedding）                                                                  |
 | `SEARCH_VAULT_ITEMS`                      | 金库全局全字符匹配检索（全量 Memory ∪ 书签树叶子；与 Omnibox 同入选、Vault 档排序；全集 total + offset 分页；不调 LLM / 不入库） |
 | `GET_MEMORY_ITEM`                         | 按 id 读取单条 MemoryItem                                                                                                        |
 | `DELETE_MEMORY_ITEM`                      | 软删 MemoryItem（摘录 / 书签；书签仅删 Yiveno 记忆，不动 Chrome，墓碑防同步重导入 · ADR-023）                                    |

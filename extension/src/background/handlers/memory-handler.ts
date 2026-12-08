@@ -14,6 +14,7 @@ import {
 } from '@/application/recall/export-detail-export-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import type {
   CaptureRegionPreviewResponse,
   MemoryBackgroundResponse,
@@ -303,18 +304,19 @@ export async function handleCaptureTextExcerpt(
   }
 }
 
-/** 列出当前用户的 MemoryItem。 */
+/** 列出当前用户的 MemoryItem（UI 出口剥 embedding）。 */
 export async function handleListMemoryItems(payload: unknown): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '列出条目')
   try {
     const options = parseListMemoryItemsPayload(payload)
     if (options?.all === true) {
       // 单遍全量：忽略 limit/offset；total = items.length；不做并行 count
-      const items = await memoryItemService.listAllActive({
+      const rawItems = await memoryItemService.listAllActive({
         ...optionalProp('type', options.type),
         ...optionalProp('query', options.query),
         ...optionalProp('sort', options.sort)
       })
+      const items = stripMemoryItemsEmbeddingsForUi(rawItems)
       const total = items.length
       flowOk('Memory', '列出条目', startedAt, {
         count: items.length,
@@ -327,7 +329,7 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
       return { ok: true, items, total }
     }
 
-    const [items, total] = await Promise.all([
+    const [rawItems, total] = await Promise.all([
       memoryItemService.list({
         ...optionalProp('type', options?.type),
         ...optionalProp('limit', options?.limit),
@@ -337,6 +339,7 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
       }),
       memoryItemService.countActive(options?.type, options?.query)
     ])
+    const items = stripMemoryItemsEmbeddingsForUi(rawItems)
     flowOk('Memory', '列出条目', startedAt, {
       count: items.length,
       total,
@@ -355,8 +358,23 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
 }
 
 /**
+ * 「已提炼」徽标轻量索引（仅 id + sourceUrl）。
+ */
+export async function handleListAutoExtractIndex(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '列出 auto_extract 索引')
+  try {
+    const entries = await memoryItemService.listAutoExtractIndexEntries()
+    flowOk('Memory', '列出 auto_extract 索引', startedAt, { count: entries.length })
+    return { ok: true, entries }
+  } catch (error) {
+    flowFail('Memory', '列出 auto_extract 索引', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/**
  * Vault 全局关键词检索（Omnibox 本机打分线路）。
- * 打分得全集后再按 offset/limit 切片；total = 过滤后全集数。
+ * 打分得全集后再按 offset/limit 切片；total = 过滤后全集数；UI 出口剥 embedding。
  */
 export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBackgroundResponse> {
   const startedAt = flowStart('Memory', '金库关键词检索')
@@ -368,15 +386,16 @@ export async function handleSearchVaultItems(payload: unknown): Promise<MemoryBa
       limit: input.limit,
       offset: input.offset
     })
+    const items = stripMemoryItemsEmbeddingsForUi(result.items)
     flowOk('Memory', '金库关键词检索', startedAt, {
-      count: result.items.length,
+      count: items.length,
       total: result.total,
       type: input.type ?? null,
       limit: input.limit,
       offset: input.offset,
       query: previewText(input.query)
     })
-    return { ok: true, items: result.items, total: result.total }
+    return { ok: true, items, total: result.total }
   } catch (error) {
     flowFail('Memory', '金库关键词检索', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)

@@ -9,8 +9,10 @@ import {
   handleCaptureTextExcerpt,
   handleDeleteMemoryItem,
   handleGetMemoryItem,
+  handleListAutoExtractIndex,
   handleListMemoryItems,
   handleRecordRecallDismiss,
+  handleSearchVaultItems,
   handleUpdateMemoryNote
 } from '@/background/handlers/memory-handler'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
@@ -581,6 +583,124 @@ describe('memory-handler', () => {
     } finally {
       listSpy.mockRestore()
       countSpy.mockRestore()
+    }
+  })
+
+  it('handleListMemoryItems / search 出口剥 embedding 三字段；存储不受影响', async () => {
+    const { memoryItemService } = await import('@/application/memory/memory-item-service')
+    const { createTextExcerptMemoryItem } = await import('@/core/memory/create-memory-item')
+    const withEmbedding = createTextExcerptMemoryItem({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      payload: {
+        selectedText: 'body with vector',
+        sourceUrl: 'https://strip.example.com/a',
+        pageTitle: 'Strip'
+      }
+    })
+    const stored = {
+      ...withEmbedding,
+      clues: {
+        ...withEmbedding.clues,
+        embedding: new Array(8).fill(0.1),
+        embeddingModel: '@cf/baai/bge-m3',
+        embeddingDim: 8
+      }
+    }
+
+    const listSpy = vi.spyOn(memoryItemService, 'list').mockResolvedValue([stored])
+    const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(1)
+    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive').mockResolvedValue([stored])
+    const searchMod = await import('@/application/vault/vault-keyword-search')
+    const searchSpy = vi
+      .spyOn(searchMod, 'searchVaultByOmniboxKeyword')
+      .mockResolvedValue({ items: [stored], total: 1 })
+
+    try {
+      const paged = await handleListMemoryItems({ type: 'text_excerpt', limit: 10 })
+      expect(paged.ok).toBe(true)
+      if (paged.ok && 'items' in paged) {
+        expect(paged.items[0]?.clues.embedding).toBeUndefined()
+        expect(paged.items[0]?.clues.embeddingModel).toBeUndefined()
+        expect(paged.items[0]?.clues.embeddingDim).toBeUndefined()
+        expect(paged.items[0]?.payload).toMatchObject({
+          selectedText: 'body with vector',
+          sourceUrl: 'https://strip.example.com/a'
+        })
+      }
+
+      const all = await handleListMemoryItems({ all: true })
+      expect(all.ok).toBe(true)
+      if (all.ok && 'items' in all) {
+        expect(all.items[0]?.clues.embedding).toBeUndefined()
+        expect(all.total).toBe(1)
+      }
+
+      const searched = await handleSearchVaultItems({
+        query: 'body',
+        limit: 10,
+        offset: 0
+      })
+      expect(searched.ok).toBe(true)
+      if (searched.ok && 'items' in searched) {
+        expect(searched.items[0]?.clues.embedding).toBeUndefined()
+        expect(searched.items[0]?.clues.embeddingModel).toBeUndefined()
+        expect(searched.items[0]?.clues.embeddingDim).toBeUndefined()
+      }
+
+      // service 侧仍持有原向量（剥离只在 handler 出口）
+      expect(stored.clues.embedding).toHaveLength(8)
+      expect(stored.clues.embeddingModel).toBe('@cf/baai/bge-m3')
+    } finally {
+      listSpy.mockRestore()
+      countSpy.mockRestore()
+      listAllSpy.mockRestore()
+      searchSpy.mockRestore()
+    }
+  })
+
+  it('handleListMemoryItems all=true：带 query、空集 total=0、抛错 MEMORY_OPERATION_FAILED', async () => {
+    const { memoryItemService } = await import('@/application/memory/memory-item-service')
+    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive')
+
+    listAllSpy.mockResolvedValueOnce([])
+    const empty = await handleListMemoryItems({ all: true, query: 'none' })
+    expect(empty.ok).toBe(true)
+    if (empty.ok && 'items' in empty) {
+      expect(empty.items).toEqual([])
+      expect(empty.total).toBe(0)
+    }
+    expect(listAllSpy).toHaveBeenCalledWith(expect.objectContaining({ query: 'none' }))
+
+    listAllSpy.mockRejectedValueOnce(new Error('idb boom'))
+    const failed = await handleListMemoryItems({ all: true })
+    expect(failed.ok).toBe(false)
+    if (!failed.ok) {
+      expect(failed.errorCode).toBe('MEMORY_OPERATION_FAILED')
+    }
+
+    listAllSpy.mockRestore()
+  })
+
+  it('handleListAutoExtractIndex：只返回 auto_extract 且有 sourceUrl 的最小条目', async () => {
+    const { memoryItemService } = await import('@/application/memory/memory-item-service')
+    const entriesSpy = vi
+      .spyOn(memoryItemService, 'listAutoExtractIndexEntries')
+      .mockResolvedValue([
+        { id: '11111111-1111-4111-8111-111111111111', sourceUrl: 'https://ae.example.com/a' }
+      ])
+    try {
+      const response = await handleListAutoExtractIndex()
+      expect(response.ok).toBe(true)
+      if (!response.ok || !('entries' in response)) {
+        return
+      }
+      expect(response.entries).toEqual([
+        { id: '11111111-1111-4111-8111-111111111111', sourceUrl: 'https://ae.example.com/a' }
+      ])
+      expect(entriesSpy).toHaveBeenCalledOnce()
+    } finally {
+      entriesSpy.mockRestore()
     }
   })
 })

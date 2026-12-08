@@ -43,6 +43,26 @@ describe('classifyFetchFailureKind', () => {
     expect(classifyFetchFailureKind(err)).toBe('timeout')
   })
 
+  it('DOMException TimeoutError → timeout', () => {
+    const err = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    expect(classifyFetchFailureKind(err)).toBe('timeout')
+  })
+
+  it('AbortError + reason TimeoutError → timeout', () => {
+    const reason = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    const err = new DOMException('Aborted', 'AbortError') as DOMException & { reason?: unknown }
+    err.reason = reason
+    expect(classifyFetchFailureKind(err)).toBe('timeout')
+  })
+
+  it('AbortError + 非超时 cause 仍 aborted', () => {
+    const cause = new Error('user cancel')
+    cause.name = 'AbortError'
+    const err = new Error('aborted', { cause })
+    err.name = 'AbortError'
+    expect(classifyFetchFailureKind(err)).toBe('aborted')
+  })
+
   it('TypeError → network', () => {
     expect(classifyFetchFailureKind(new TypeError('Failed to fetch'))).toBe('network')
   })

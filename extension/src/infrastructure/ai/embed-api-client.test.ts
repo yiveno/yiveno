@@ -68,6 +68,26 @@ describe('requestWorkerEmbeddings · 缓存行为（A2）', () => {
     })
   })
 
+  it('response body 阶段超时归 timeout 不是 invalid_response；不写缓存', async () => {
+    const timeoutErr = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => {
+        throw timeoutErr
+      }
+    })
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(FetchFailureError)
+      expect((err as FetchFailureError).failureKind).toBe('timeout')
+      return true
+    })
+    // 超时未写缓存：下次仍走网络
+    fetchMock.mockResolvedValueOnce(okResponse([VECTOR]))
+    await requestWorkerEmbeddings(TOKEN, [TEXT])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('同文本 5min 内再次请求：零 fetch，命中缓存', async () => {
     fetchMock.mockResolvedValueOnce(okResponse([VECTOR]))
     await requestWorkerEmbeddings(TOKEN, [TEXT])

@@ -188,18 +188,27 @@ export type CaptureManualTextExcerptMessage = {
   payload: z.infer<typeof captureManualTextExcerptPayloadSchema>
 }
 
-/** 列出当前用户的 MemoryItem。 */
+/** 列出当前用户的 MemoryItem（UI 出口剥 embedding 三字段）。 */
 export type ListMemoryItemsMessage = {
   scope: BackgroundMessageScope
   type: 'LIST_MEMORY_ITEMS'
   payload?: z.infer<typeof listMemoryItemsPayloadSchema>
 }
 
-/** Vault 全局关键词检索（Omnibox 本机离线打分；返回分页切片 + 全集 total）。 */
+/** Vault 全局关键词检索（Omnibox 本机离线打分；返回分页切片 + 全集 total；UI 出口剥 embedding）。 */
 export type SearchVaultItemsMessage = {
   scope: BackgroundMessageScope
   type: 'SEARCH_VAULT_ITEMS'
   payload: z.infer<typeof searchVaultItemsPayloadSchema>
+}
+
+/**
+ * Vault / Detail「已提炼」徽标轻量索引。
+ * 仅 id + sourceUrl；无正文 / embedding。
+ */
+export type ListAutoExtractIndexMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_AUTO_EXTRACT_INDEX'
 }
 
 /** 按 id 读取单条 MemoryItem。 */
@@ -285,6 +294,7 @@ export type MemoryBackgroundMessage =
   | CaptureRegionPreviewMessage
   | ListMemoryItemsMessage
   | SearchVaultItemsMessage
+  | ListAutoExtractIndexMessage
   | GetMemoryItemMessage
   | DeleteMemoryItemMessage
   | UpdateMemoryNoteMessage
@@ -309,6 +319,17 @@ export type MemoryItemListSuccessResponse = {
   ok: true
   items: MemoryItem[]
   total: number
+}
+
+/** auto_extract 徽标索引最小条目（无正文 / embedding）。 */
+export type AutoExtractIndexListEntry = {
+  id: string
+  sourceUrl: string
+}
+
+export type ListAutoExtractIndexSuccessResponse = {
+  ok: true
+  entries: AutoExtractIndexListEntry[]
 }
 
 export type MemoryDismissSuccessResponse = {
@@ -373,6 +394,7 @@ export type MemoryItemErrorResponse = {
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
+  | ListAutoExtractIndexSuccessResponse
   | MemoryDismissSuccessResponse
   | MemoryEmbeddingBackfillSuccessResponse
   | ExportDetailExportSuccessResponse

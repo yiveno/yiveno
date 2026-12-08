@@ -13,7 +13,7 @@ import { tMemoryError } from '@/infrastructure/i18n/memory-error'
 import {
   deleteMemoryItem,
   getMemoryItem,
-  listMemoryItems,
+  listAutoExtractIndex,
   recordMemoryOpen,
   updateMemoryNote
 } from '@/infrastructure/messaging/background-client'
@@ -173,26 +173,12 @@ async function refreshDetailAutoExtractBadge(current: TextExcerptMemoryItem): Pr
     return
   }
   try {
-    const pageSize = 500
-    const collected: MemoryItem[] = []
-    let offset = 0
-    for (;;) {
-      const response = await listMemoryItems({
-        type: 'text_excerpt',
-        limit: pageSize,
-        offset
-      })
-      if (!response.ok || !('items' in response)) {
-        autoExtractEntry.value = null
-        return
-      }
-      collected.push(...response.items)
-      if (response.items.length < pageSize || collected.length >= response.total) {
-        break
-      }
-      offset += response.items.length
+    const response = await listAutoExtractIndex()
+    if (!response.ok || !('entries' in response)) {
+      autoExtractEntry.value = null
+      return
     }
-    const index = buildAutoExtractUrlIndex(collected, chrome.runtime.getURL('detail.html'))
+    const index = buildAutoExtractUrlIndex(response.entries, chrome.runtime.getURL('detail.html'))
     autoExtractEntry.value = resolveAutoExtractEntryForUrl(index, current.payload.sourceUrl)
   } catch {
     autoExtractEntry.value = null

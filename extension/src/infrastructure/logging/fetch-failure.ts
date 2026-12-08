@@ -32,22 +32,47 @@ export function sanitizeUrlForLog(url: string): string {
 }
 
 /**
- * 按 Error.name / 类型分类（不做 message 字符串嗅探）。
+ * 读 Error / DOMException 的 name（不做 message 嗅探）。
+ * DOMException 在部分环境不 `instanceof Error`，故双路径。
+ */
+function readFailureName(value: unknown): string | undefined {
+  if (value instanceof Error) {
+    return value.name
+  }
+  if (typeof DOMException !== 'undefined' && value instanceof DOMException) {
+    return value.name
+  }
+  return undefined
+}
+
+/**
+ * 从 AbortError 取嵌套超时源：同时看 cause 与 reason。
+ */
+function nestedAbortTimeoutSources(error: object): unknown[] {
+  const sources: unknown[] = []
+  if ('cause' in error) {
+    sources.push((error as { cause?: unknown }).cause)
+  }
+  if ('reason' in error) {
+    sources.push((error as { reason?: unknown }).reason)
+  }
+  return sources
+}
+
+/**
+ * 按 Error/DOMException.name 分类（不做 message 字符串嗅探）。
  * AbortSignal.timeout：规范为 TimeoutError；部分 runtime 外层 AbortError 且 cause/reason 为 TimeoutError → 仍归 timeout。
  */
 export function classifyFetchFailureKind(error: unknown): FetchFailureKind {
-  const name = error instanceof Error ? error.name : undefined
+  const name = readFailureName(error)
   if (name === 'TimeoutError') {
     return 'timeout'
   }
-  if (name === 'AbortError') {
-    const nested =
-      error && typeof error === 'object' && 'cause' in error
-        ? (error as { cause?: unknown }).cause
-        : undefined
-    const nestedName = nested instanceof Error ? nested.name : undefined
-    if (nestedName === 'TimeoutError') {
-      return 'timeout'
+  if (name === 'AbortError' && error && typeof error === 'object') {
+    for (const nested of nestedAbortTimeoutSources(error)) {
+      if (readFailureName(nested) === 'TimeoutError') {
+        return 'timeout'
+      }
     }
     return 'aborted'
   }

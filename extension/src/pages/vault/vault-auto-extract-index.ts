@@ -2,7 +2,6 @@
  * Vault / Detail「已提炼」徽标：按 URL 键索引 auto_extract 摘录。
  */
 
-import type { MemoryItem } from '@/core/memory/memory-item'
 import { normalizePagePreviewUrlKey } from '@/infrastructure/indexeddb/page-preview-types'
 
 export type AutoExtractIndexEntry = {
@@ -10,26 +9,30 @@ export type AutoExtractIndexEntry = {
   href: string
 }
 
-/** 从条目列表建成 urlKey → auto_extract 详情入口；非 auto_extract 忽略。 */
+/** 轻量索引输入（SW LIST_AUTO_EXTRACT_INDEX 出口口径）。 */
+export type AutoExtractIndexSource = {
+  id: string
+  sourceUrl: string
+}
+
+/** 从最小条目列表建成 urlKey → auto_extract 详情入口。 */
 export function buildAutoExtractUrlIndex(
-  items: readonly MemoryItem[],
+  entries: readonly AutoExtractIndexSource[],
   detailPageUrl: string
 ): Map<string, AutoExtractIndexEntry> {
   const map = new Map<string, AutoExtractIndexEntry>()
-  for (const item of items) {
-    if (item.type !== 'text_excerpt' || item.deletedAt != null) {
+  for (const entry of entries) {
+    const sourceUrl = entry.sourceUrl.trim()
+    if (!sourceUrl) {
       continue
     }
-    if (item.payload.origin !== 'auto_extract' || !item.payload.sourceUrl) {
-      continue
-    }
-    const urlKey = normalizePagePreviewUrlKey(item.payload.sourceUrl)
+    const urlKey = normalizePagePreviewUrlKey(sourceUrl)
     if (!urlKey) {
       continue
     }
     const href = new URL(detailPageUrl)
-    href.searchParams.set('id', item.id)
-    map.set(urlKey, { id: item.id, href: href.href })
+    href.searchParams.set('id', entry.id)
+    map.set(urlKey, { id: entry.id, href: href.href })
   }
   return map
 }

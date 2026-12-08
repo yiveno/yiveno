@@ -144,7 +144,8 @@ export function clearEmbedCacheForTests(): void {
  */
 export async function requestWorkerEmbeddings(
   accessToken: string,
-  texts: string[]
+  texts: string[],
+  timeoutMs: number = WORKER_EMBED_FETCH_TIMEOUT_MS
 ): Promise<EmbedApiResult> {
   const tokenFingerprint = tokenKey(accessToken)
   // A2：分项查缓存，构建 miss 列表
@@ -190,9 +191,16 @@ export async function requestWorkerEmbeddings(
         'content-type': 'application/json'
       },
       body: JSON.stringify({ texts: missTexts }),
-      signal: AbortSignal.timeout(WORKER_EMBED_FETCH_TIMEOUT_MS)
+      signal: AbortSignal.timeout(timeoutMs)
     })
-    const body: unknown = await response.json().catch(() => null)
+    // 先读正文：body 阶段超时/中止自然抛到外层 classifyFetchFailure
+    const rawText = await response.text()
+    let body: unknown = null
+    try {
+      body = rawText ? JSON.parse(rawText) : null
+    } catch {
+      body = null
+    }
     if (!response.ok) {
       throw parseWorkerErrorResponse(response, body, url)
     }

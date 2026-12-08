@@ -69,6 +69,7 @@ import {
   handleGetPagePreview,
   handleGetRegionPreview,
   handleListMemoryItems,
+  handleListAutoExtractIndex,
   handleSearchVaultItems,
   handleBackfillMemoryEmbeddings,
   handleExportDetailExport,
@@ -210,6 +211,8 @@ async function dispatchBackgroundMessage(
       return handleCaptureManualTextExcerpt(message.payload)
     case 'LIST_MEMORY_ITEMS':
       return handleListMemoryItems(message.payload)
+    case 'LIST_AUTO_EXTRACT_INDEX':
+      return handleListAutoExtractIndex()
     case 'SEARCH_VAULT_ITEMS':
       return handleSearchVaultItems(message.payload)
     case 'GET_MEMORY_ITEM':
