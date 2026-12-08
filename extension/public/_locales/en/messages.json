@@ -1980,6 +1980,37 @@
   "settings_error_login_migration_status": {
     "message": "Couldn’t check for local saves to import"
   },
+  "settings_uninstall_caution_title": {
+    "message": "Before you uninstall"
+  },
+  "settings_uninstall_caution_body": {
+    "message": "Uninstalling the extension deletes Yiveno data on this device. Excerpts already synced to the cloud are safe and come back after you reinstall and sign in."
+  },
+  "settings_uninstall_caution_pending": {
+    "message": "$COUNT$ excerpts are not synced to the cloud yet.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_uninstall_caution_synced": {
+    "message": "All excerpts are synced to the cloud."
+  },
+  "settings_uninstall_caution_local_only": {
+    "message": "$COUNT$ excerpts on this device exist only here and cannot be recovered after uninstalling. Bookmarks live in Chrome and are not affected.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_uninstall_caution_local_ok": {
+    "message": "No excerpts on this device exist only here."
+  },
+  "settings_uninstall_caution_checking": {
+    "message": "Checking sync status…"
+  },
   "settings_sync_toggle": {
     "message": "Sync memories to the cloud"
   },

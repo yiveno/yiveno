@@ -100,12 +100,54 @@ describe('bind-otp-api-client', () => {
       deviceToken: 'ydt_' + 'a'.repeat(64),
       claimToken: 'c'.repeat(64)
     })
-    expect(result).toEqual({ ok: true, data })
+    expect(result).toEqual({
+      ok: true,
+      data: { ...data, uninstallRevokeToken: null }
+    })
     const body = JSON.parse(String((vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit).body))
     expect(body.installId).toBe('11111111-1111-4111-8111-111111111111')
     expect(body.browserVersion).toBe('Chrome 131')
     expect(body.deviceLabel).toBe('Chrome on macOS')
     expect(body.platform).toBe('macOS')
+  })
+
+  it('claimByOtpApi 规范化 uninstallRevokeToken 四态', async () => {
+    const base = {
+      deviceToken: 'ydt_' + 'b'.repeat(64),
+      deviceId: '11111111-1111-4111-8111-111111111111',
+      userId: '22222222-2222-4222-8222-222222222222',
+      email: null,
+      displayName: null,
+      avatarUrl: null,
+      isAnonymous: false
+    }
+    const cases: Array<{ raw: unknown; expected: string | null }> = [
+      { raw: '  claim_revoke  ', expected: 'claim_revoke' },
+      { raw: '', expected: null },
+      { raw: false, expected: null },
+      { raw: undefined, expected: null }
+    ]
+    for (const { raw, expected } of cases) {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              ...base,
+              ...(raw !== undefined ? { uninstallRevokeToken: raw } : {})
+            }
+          }),
+          { status: 200 }
+        )
+      )
+      const result = await claimByOtpApi({
+        deviceToken: 'ydt_' + 'a'.repeat(64),
+        claimToken: 'c'.repeat(64)
+      })
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      expect(result.data.uninstallRevokeToken).toBe(expected)
+    }
   })
 
   it('claimByOtpApi 显式 label 时 browserVersion 仍从 helper 取', async () => {

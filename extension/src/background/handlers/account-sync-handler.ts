@@ -49,7 +49,10 @@ import {
 } from '@/infrastructure/auth/turnstile-token-provider'
 import { getAnonymousCaptchaState } from '@/infrastructure/identity/anonymous-captcha-state-service'
 import { ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/pending-anonymous-session'
-import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
+import {
+  clearExtensionUninstallRevoke,
+  registerExtensionUninstallRevoke
+} from '@/infrastructure/auth/extension-uninstall-url'
 import { probeWebsiteSignedIn } from '@/infrastructure/auth/website-auth-probe'
 import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
 import { refreshAuthProfileFields } from '@/infrastructure/auth/extension-oauth'
@@ -872,6 +875,12 @@ export async function handleConvertAnonymousAccount(input: {
       deviceSession: newSession,
       bindAccountId: claimResult.data.userId
     })
+    // claim 换发新 device token 后登记卸载票；失败不挡主流程
+    try {
+      await registerExtensionUninstallRevoke(claimResult.data.uninstallRevokeToken ?? null)
+    } catch (error) {
+      logger.warn('Auth', 'claim 卸载 revoke 登记失败（不阻断）', error)
+    }
     // ④ 清匿名 401 退避；③ 迁移门闸由 UI 见 binding 变更后 refreshLoginMigrationGate
     void clearAnonExchange401Backoff().catch(() => undefined)
 
@@ -964,12 +973,17 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     ])
     const privacyNoticeAcked = hasAckedCurrentPrivacyNotice(privacyPrefs)
 
-    const accountOwnerCount = binding
-      ? (await memoryItemRepository.listAllByOwnerId(binding.accountId)).length
-      : 0
-    const localProfileOwnerCount = (
-      await memoryItemRepository.listAllByOwnerId(profile.localProfileId)
-    ).length
+    // listAllByOwnerId 默认不含软删 → pending / localSyncable 自然不计软删
+    const accountOwnerItems = binding
+      ? await memoryItemRepository.listAllByOwnerId(binding.accountId)
+      : []
+    const sameOwnerAsLocal = Boolean(binding) && binding!.accountId === profile.localProfileId
+    const localProfileItems = sameOwnerAsLocal
+      ? accountOwnerItems
+      : await memoryItemRepository.listAllByOwnerId(profile.localProfileId)
+
+    const accountOwnerCount = accountOwnerItems.length
+    const localProfileOwnerCount = localProfileItems.length
     const localCount =
       binding && binding.accountId !== profile.localProfileId
         ? accountOwnerCount + localProfileOwnerCount
@@ -977,10 +991,21 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
           ? accountOwnerCount
           : localProfileOwnerCount
 
+    // 待上云：仅账号 owner 桶（localProfile 桶不上云并集）
+    const pendingPushCount = binding
+      ? selectMemoryItemsToPush(accountOwnerItems, syncPrefs.lastPushedAt).length
+      : 0
+    // 本机全部可云同步摘录（两桶去重：同 owner 不双计）
+    const localSyncableCount =
+      filterCloudSyncableMemoryItems(accountOwnerItems).length +
+      (sameOwnerAsLocal ? 0 : filterCloudSyncableMemoryItems(localProfileItems).length)
+
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: false,
-        localCount
+        localCount,
+        pendingPushCount,
+        localSyncableCount
       })
       return {
         ok: true,
@@ -993,6 +1018,8 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         latestRemoteUpdatedAt: null,
         needsConflictChoice: false,
         privacyNoticeAcked,
+        pendingPushCount,
+        localSyncableCount,
         ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
         ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
       }
@@ -1011,7 +1038,9 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       localCount,
       remoteCount: remote.remoteCount,
       needsConflictChoice,
-      privacyNoticeAcked
+      privacyNoticeAcked,
+      pendingPushCount,
+      localSyncableCount
     })
 
     return {
@@ -1025,6 +1054,8 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       latestRemoteUpdatedAt: remote.latestUpdatedAt,
       needsConflictChoice,
       privacyNoticeAcked,
+      pendingPushCount,
+      localSyncableCount,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
     }

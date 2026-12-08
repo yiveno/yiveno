@@ -24,6 +24,20 @@ export type DeviceRegisterResponseData = {
   displayName: string | null
   avatarUrl: string | null
   isAnonymous: boolean
+  /** 卸载一次性 revoke 票；KV 写失败时为 null */
+  uninstallRevokeToken?: string | null
+}
+
+/**
+ * 规范化 Worker 返回的 uninstallRevokeToken：trim；空或非字符串 → null。
+ * 与官网 `register-device-from-website` 口径一致。
+ */
+export function normalizeUninstallRevokeToken(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
 }
 
 export type DeviceRegisterResult =
@@ -124,13 +138,19 @@ export async function registerDeviceViaSessionExchange(
         url
       }
     }
+    const normalized: DeviceRegisterResponseData = {
+      ...data,
+      uninstallRevokeToken: normalizeUninstallRevokeToken(
+        (data as { uninstallRevokeToken?: unknown }).uninstallRevokeToken
+      )
+    }
     flowOk('Auth', 'device-register session_exchange', startedAt, {
-      userId: data.userId,
-      deviceId: data.deviceId,
-      isAnonymous: data.isAnonymous,
-      tokenSuffix: maskDeviceTokenForLog(data.deviceToken)
+      userId: normalized.userId,
+      deviceId: normalized.deviceId,
+      isAnonymous: normalized.isAnonymous,
+      tokenSuffix: maskDeviceTokenForLog(normalized.deviceToken)
     })
-    return { ok: true, data }
+    return { ok: true, data: normalized }
   } catch (error) {
     const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'device_register_threw'

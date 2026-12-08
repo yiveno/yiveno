@@ -7,7 +7,8 @@ const {
   claimByOtpApiMock,
   revokeOwnDeviceTokenMock,
   applyIncomingDeviceSessionMock,
-  clearAnonExchange401BackoffMock
+  clearAnonExchange401BackoffMock,
+  registerExtensionUninstallRevokeMock
 } = vi.hoisted(() => ({
   getDeviceSessionMock: vi.fn(),
   setDeviceSessionMock: vi.fn(),
@@ -15,7 +16,8 @@ const {
   claimByOtpApiMock: vi.fn(),
   revokeOwnDeviceTokenMock: vi.fn(),
   applyIncomingDeviceSessionMock: vi.fn(),
-  clearAnonExchange401BackoffMock: vi.fn()
+  clearAnonExchange401BackoffMock: vi.fn(),
+  registerExtensionUninstallRevokeMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
@@ -60,6 +62,11 @@ vi.mock('@/infrastructure/identity/anon-exchange-401-backoff-service', () => ({
   clearAnonExchange401Backoff: clearAnonExchange401BackoffMock
 }))
 
+vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
+  clearExtensionUninstallRevoke: vi.fn(),
+  registerExtensionUninstallRevoke: registerExtensionUninstallRevokeMock
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -87,6 +94,7 @@ describe('handleConvertAnonymousAccount', () => {
     applyIncomingDeviceSessionMock.mockResolvedValue(undefined)
     clearAnonExchange401BackoffMock.mockResolvedValue(undefined)
     revokeOwnDeviceTokenMock.mockResolvedValue(true)
+    registerExtensionUninstallRevokeMock.mockResolvedValue(undefined)
   })
 
   it('promote：翻转 session isAnonymous + email，并传 claimToken', async () => {
@@ -124,7 +132,7 @@ describe('handleConvertAnonymousAccount', () => {
     expect(claimByOtpApiMock).not.toHaveBeenCalled()
   })
 
-  it('claim：撤旧 token → applyIncoming → clearBackoff；撤销失败不阻塞', async () => {
+  it('claim：撤旧 token → applyIncoming → 登记卸载票 → clearBackoff；撤销失败不阻塞', async () => {
     getDeviceSessionMock.mockResolvedValue(anonSession)
     revokeOwnDeviceTokenMock.mockResolvedValue(false)
     const claimData = {
@@ -134,7 +142,8 @@ describe('handleConvertAnonymousAccount', () => {
       email: 'taken@example.com',
       displayName: null,
       avatarUrl: null,
-      isAnonymous: false
+      isAnonymous: false,
+      uninstallRevokeToken: 'claim-revoke-token'
     }
     claimByOtpApiMock.mockResolvedValue({ ok: true, data: claimData })
 
@@ -145,6 +154,9 @@ describe('handleConvertAnonymousAccount', () => {
     })
     applyIncomingDeviceSessionMock.mockImplementation(async () => {
       order.push('apply')
+    })
+    registerExtensionUninstallRevokeMock.mockImplementation(async () => {
+      order.push('uninstall')
     })
     clearAnonExchange401BackoffMock.mockImplementation(async () => {
       order.push('clearBackoff')
@@ -162,8 +174,9 @@ describe('handleConvertAnonymousAccount', () => {
       userId: claimData.userId,
       branch: 'claim'
     })
-    expect(order).toEqual(['revoke', 'apply', 'clearBackoff'])
+    expect(order).toEqual(['revoke', 'apply', 'uninstall', 'clearBackoff'])
     expect(revokeOwnDeviceTokenMock).toHaveBeenCalledWith(anonSession.deviceToken)
+    expect(registerExtensionUninstallRevokeMock).toHaveBeenCalledWith('claim-revoke-token')
     expect(applyIncomingDeviceSessionMock).toHaveBeenCalledWith({
       deviceSession: expect.objectContaining({
         userId: claimData.userId,
@@ -172,6 +185,54 @@ describe('handleConvertAnonymousAccount', () => {
       }),
       bindAccountId: claimData.userId
     })
+  })
+
+  it('claim：uninstallRevokeToken 为 null 时以 null 登记', async () => {
+    getDeviceSessionMock.mockResolvedValue(anonSession)
+    claimByOtpApiMock.mockResolvedValue({
+      ok: true,
+      data: {
+        deviceToken: `ydt_${'b'.repeat(64)}`,
+        deviceId: '44444444-4444-4444-8444-444444444444',
+        userId: '55555555-5555-4555-8555-555555555555',
+        email: 'taken@example.com',
+        displayName: null,
+        avatarUrl: null,
+        isAnonymous: false,
+        uninstallRevokeToken: null
+      }
+    })
+    const result = await handleConvertAnonymousAccount({
+      email: 'taken@example.com',
+      claimToken: 'claim-tok',
+      branch: 'claim'
+    })
+    expect(result.ok).toBe(true)
+    expect(registerExtensionUninstallRevokeMock).toHaveBeenCalledWith(null)
+  })
+
+  it('claim：卸载登记抛错不阻断', async () => {
+    getDeviceSessionMock.mockResolvedValue(anonSession)
+    claimByOtpApiMock.mockResolvedValue({
+      ok: true,
+      data: {
+        deviceToken: `ydt_${'b'.repeat(64)}`,
+        deviceId: '44444444-4444-4444-8444-444444444444',
+        userId: '55555555-5555-4555-8555-555555555555',
+        email: 'taken@example.com',
+        displayName: null,
+        avatarUrl: null,
+        isAnonymous: false,
+        uninstallRevokeToken: 'x'
+      }
+    })
+    registerExtensionUninstallRevokeMock.mockRejectedValue(new Error('boom'))
+    const result = await handleConvertAnonymousAccount({
+      email: 'taken@example.com',
+      claimToken: 'claim-tok',
+      branch: 'claim'
+    })
+    expect(result.ok).toBe(true)
   })
 
   it('邮箱冲突 → AUTH_PROMOTE_EMAIL_CONFLICT', async () => {

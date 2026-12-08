@@ -129,6 +129,31 @@ export function shouldShowAccountSyncFacts(input: { syncStatusKnown: boolean }):
   return input.syncStatusKnown
 }
 
+/** 卸载前提示行状态（行恒在，只换文案）。 */
+export type UninstallSyncCautionKind =
+  | 'unknown' // 同步状态尚未确认
+  | 'pending_push' // 已开同步且有待上云摘录
+  | 'all_synced' // 已开同步且无待上云
+  | 'local_only_risk' // 未开同步路径且本机有摘录
+  | 'local_only_ok' // 未开同步路径且本机无摘录
+
+/** 由 sync 状态字段映射卸载提示态；未知态禁止把初始 0 当成「已同步」。 */
+export function resolveUninstallSyncCaution(input: {
+  syncStatusKnown: boolean
+  signedIn: boolean
+  syncEnabled: boolean
+  pendingPushCount: number
+  localSyncableCount: number
+}): UninstallSyncCautionKind {
+  if (!input.syncStatusKnown) {
+    return 'unknown'
+  }
+  if (input.signedIn && input.syncEnabled) {
+    return input.pendingPushCount > 0 ? 'pending_push' : 'all_synced'
+  }
+  return input.localSyncableCount > 0 ? 'local_only_risk' : 'local_only_ok'
+}
+
 /** 设置页状态与动作（从 Settings.vue 拆出，供分区子组件复用）。 */
 export function useSettingsPage() {
   const { success: showToastSuccess, error: showToastError } = useAppToast()
@@ -270,6 +295,10 @@ export function useSettingsPage() {
   const syncAccountOwnerCount = ref(0)
   const syncLocalProfileOwnerCount = ref(0)
   const syncRemoteCount = ref(0)
+  /** 账号 owner 待上云摘录数（GET_SYNC_STATUS.pendingPushCount） */
+  const pendingPushCount = ref(0)
+  /** 本机全部可云同步摘录数（GET_SYNC_STATUS.localSyncableCount） */
+  const localSyncableCount = ref(0)
   const savingSync = ref(false)
   const runningIncrementalSync = ref(false)
   const syncLastPulledAt = ref<string | null>(null)
@@ -429,6 +458,9 @@ export function useSettingsPage() {
       }
       if (section === 'privacy') {
         void loadDualThreadLearningStatus()
+      }
+      if (section === 'account_sync') {
+        void refreshSyncStatus()
       }
       if (section === 'capture') {
         void loadChromeBookmarkImportStatus()
@@ -1428,10 +1460,23 @@ export function useSettingsPage() {
     syncAccountOwnerCount.value = response.accountOwnerCount
     syncLocalProfileOwnerCount.value = response.localProfileOwnerCount
     syncRemoteCount.value = response.remoteCount
+    pendingPushCount.value = response.pendingPushCount ?? 0
+    localSyncableCount.value = response.localSyncableCount ?? 0
     syncLastPulledAt.value = response.lastPulledAt ?? null
     privacyNoticeAcked.value = response.privacyNoticeAcked
     syncStatusKnown.value = true
   }
+
+  /** 卸载前提示行：行恒在，只换状态。 */
+  const uninstallSyncCautionKind = computed(() =>
+    resolveUninstallSyncCaution({
+      syncStatusKnown: syncStatusKnown.value,
+      signedIn: signedIn.value,
+      syncEnabled: syncEnabled.value,
+      pendingPushCount: pendingPushCount.value,
+      localSyncableCount: localSyncableCount.value
+    })
+  )
 
   /**
    * 拉取账号区上下文。首轮（loading/error）全部子加载 settle 后置 ready；
@@ -2526,6 +2571,9 @@ export function useSettingsPage() {
     syncLocalCount,
     syncLocalProfileOwnerCount,
     syncRemoteCount,
+    pendingPushCount,
+    localSyncableCount,
+    uninstallSyncCautionKind,
     termsOfServiceUrl,
     thirdPartyCorpusSummary,
     thirdPartyDeleteMode,

@@ -97,6 +97,7 @@ vi.mock('@/infrastructure/browser/website-page', () => ({
 }))
 
 import {
+  resolveUninstallSyncCaution,
   shouldShowAccountSyncFacts,
   shouldShowAccountSyncProHint,
   useSettingsPage
@@ -136,6 +137,8 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     remoteCount: 1,
     lastPulledAt: null,
     privacyNoticeAcked: true,
+    pendingPushCount: 0,
+    localSyncableCount: 3,
     ...overrides
   }
 }
@@ -330,5 +333,73 @@ describe('账号与同步分区首帧门禁', () => {
 
     expect(harness.api.accountSectionState.value).toBe('ready')
     expect(harness.api.syncStatusKnown.value).toBe(true)
+  })
+
+  it('卸载提示：未知态 / 警告态 / 已同步 / 分流态', async () => {
+    expect(
+      resolveUninstallSyncCaution({
+        syncStatusKnown: false,
+        signedIn: true,
+        syncEnabled: true,
+        pendingPushCount: 0,
+        localSyncableCount: 0
+      })
+    ).toBe('unknown')
+
+    expect(
+      resolveUninstallSyncCaution({
+        syncStatusKnown: true,
+        signedIn: true,
+        syncEnabled: true,
+        pendingPushCount: 2,
+        localSyncableCount: 5
+      })
+    ).toBe('pending_push')
+
+    expect(
+      resolveUninstallSyncCaution({
+        syncStatusKnown: true,
+        signedIn: true,
+        syncEnabled: true,
+        pendingPushCount: 0,
+        localSyncableCount: 5
+      })
+    ).toBe('all_synced')
+
+    expect(
+      resolveUninstallSyncCaution({
+        syncStatusKnown: true,
+        signedIn: false,
+        syncEnabled: false,
+        pendingPushCount: 0,
+        localSyncableCount: 4
+      })
+    ).toBe('local_only_risk')
+
+    expect(
+      resolveUninstallSyncCaution({
+        syncStatusKnown: true,
+        signedIn: true,
+        syncEnabled: false,
+        pendingPushCount: 0,
+        localSyncableCount: 0
+      })
+    ).toBe('local_only_ok')
+
+    fetchAuthStateMock.mockResolvedValue(okAuthState({ syncPrefs: { enabled: true } }))
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({ syncEnabled: true, pendingPushCount: 2, localSyncableCount: 5 })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: true, fetchedAt: Date.now(), source: 'cache' }
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
+
+    harness = mountPage()
+    await harness.api.loadSyncContext()
+    expect(harness.api.pendingPushCount.value).toBe(2)
+    expect(harness.api.localSyncableCount.value).toBe(5)
+    expect(harness.api.uninstallSyncCautionKind.value).toBe('pending_push')
   })
 })

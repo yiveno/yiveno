@@ -21,6 +21,7 @@ import {
   deviceSessionFromRegisterData,
   registerDeviceViaSessionExchange
 } from '@/infrastructure/auth/device-register-api-client'
+import { registerExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import { refreshAuthSessionDetailed } from '@/infrastructure/auth/extension-oauth'
 import { getSupabasePublicConfig } from '@/infrastructure/auth/supabase-client'
 import {
@@ -297,9 +298,16 @@ async function refreshPendingIfNeeded(
 async function finishCreatedDeviceSession(
   deviceSession: DeviceSession,
   deps: EnsureAnonymousDeviceSessionDeps,
-  startedAt: number
+  startedAt: number,
+  uninstallRevokeToken: string | null
 ): Promise<EnsureAnonymousResult> {
   await setDeviceSession(deviceSession)
+  // 新 device token 落盘后登记卸载票；失败不挡主流程
+  try {
+    await registerExtensionUninstallRevoke(uninstallRevokeToken ?? null)
+  } catch (error) {
+    logger.warn('Auth', '匿名会话卸载 revoke 登记失败（不阻断）', error)
+  }
   await clearPendingAnonymousSession()
   await clearAnonExchange401Backoff()
   await clearAnonymousCaptchaRetryNeeded()
@@ -345,7 +353,12 @@ async function attemptExchange(
   const exchange = await registerDeviceViaSessionExchange(pending.accessToken)
   if (exchange.ok) {
     const deviceSession = deviceSessionFromRegisterData(exchange.data)
-    return finishCreatedDeviceSession(deviceSession, deps, startedAt)
+    return finishCreatedDeviceSession(
+      deviceSession,
+      deps,
+      startedAt,
+      exchange.data.uninstallRevokeToken ?? null
+    )
   }
 
   if (isAuthInvalidExchangeFailure(exchange.status)) {

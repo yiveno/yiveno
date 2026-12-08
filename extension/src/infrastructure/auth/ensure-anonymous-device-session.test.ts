@@ -5,6 +5,7 @@ const {
   setDeviceSessionMock,
   getAuthSessionMock,
   registerDeviceViaSessionExchangeMock,
+  registerExtensionUninstallRevokeMock,
   getAccountBindingMock,
   setAccountBindingMock,
   getOrCreateLocalProfileMock,
@@ -22,6 +23,7 @@ const {
   setDeviceSessionMock: vi.fn(),
   getAuthSessionMock: vi.fn(),
   registerDeviceViaSessionExchangeMock: vi.fn(),
+  registerExtensionUninstallRevokeMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
   setAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -74,6 +76,10 @@ vi.mock('@/infrastructure/auth/device-register-api-client', () => ({
     isAnonymous: data.isAnonymous,
     createdAt: '2026-11-20T08:00:00.000Z'
   })
+}))
+
+vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
+  registerExtensionUninstallRevoke: registerExtensionUninstallRevokeMock
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -203,6 +209,7 @@ describe('ensureAnonymousDeviceSession', () => {
       clearedMemoryLinkStatus: 0
     })
     setDeviceSessionMock.mockResolvedValue(undefined)
+    registerExtensionUninstallRevokeMock.mockResolvedValue(undefined)
     setAccountBindingMock.mockResolvedValue(undefined)
     getSupabasePublicConfigMock.mockReturnValue({
       url: 'https://example.supabase.co',
@@ -563,5 +570,39 @@ describe('ensureAnonymousDeviceSession', () => {
     expect(result).toEqual({ status: 'already', session: device })
     expect(clearPendingAnonymousSessionMock).toHaveBeenCalled()
     expect(clearAnonExchange401BackoffMock).toHaveBeenCalled()
+  })
+
+  it('exchange 成功：有 uninstallRevokeToken 时以此登记', async () => {
+    vi.stubGlobal('fetch', signupFetchMock())
+    registerDeviceViaSessionExchangeMock.mockResolvedValue({
+      ok: true,
+      data: { ...deviceOk.data, uninstallRevokeToken: 'anon-revoke-token' }
+    })
+    const result = await ensureAnonymousDeviceSession({
+      getTurnstileToken: async () => 'captcha-token'
+    })
+    expect(result.status).toBe('created')
+    expect(registerExtensionUninstallRevokeMock).toHaveBeenCalledWith('anon-revoke-token')
+  })
+
+  it('exchange 成功：uninstallRevokeToken 为 null 时以 null 登记', async () => {
+    vi.stubGlobal('fetch', signupFetchMock())
+    registerDeviceViaSessionExchangeMock.mockResolvedValue({
+      ok: true,
+      data: { ...deviceOk.data, uninstallRevokeToken: null }
+    })
+    await ensureAnonymousDeviceSession({ getTurnstileToken: async () => 'captcha-token' })
+    expect(registerExtensionUninstallRevokeMock).toHaveBeenCalledWith(null)
+  })
+
+  it('卸载登记抛错不阻断主流程', async () => {
+    vi.stubGlobal('fetch', signupFetchMock())
+    registerDeviceViaSessionExchangeMock.mockResolvedValue(deviceOk)
+    registerExtensionUninstallRevokeMock.mockRejectedValue(new Error('setUninstallURL failed'))
+    const result = await ensureAnonymousDeviceSession({
+      getTurnstileToken: async () => 'captcha-token'
+    })
+    expect(result.status).toBe('created')
+    expect(setDeviceSessionMock).toHaveBeenCalled()
   })
 })

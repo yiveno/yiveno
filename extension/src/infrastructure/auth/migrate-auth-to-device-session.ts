@@ -8,6 +8,7 @@ import {
   deviceSessionFromRegisterData,
   registerDeviceViaSessionExchange
 } from '@/infrastructure/auth/device-register-api-client'
+import { registerExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-session-revalidate'
 import { clearAuthSession, getAuthSession } from '@/infrastructure/identity/auth-session-service'
 import {
@@ -62,6 +63,12 @@ export async function migrateAuthSessionToDeviceIfNeeded(): Promise<MigrateAuthT
   const deviceSession = deviceSessionFromRegisterData(exchange.data)
   // 先写新键
   await setDeviceSession(deviceSession)
+  // 新 device token 落盘后登记卸载票；失败不挡主流程
+  try {
+    await registerExtensionUninstallRevoke(exchange.data.uninstallRevokeToken ?? null)
+  } catch (error) {
+    logger.warn('Auth', '迁移会话卸载 revoke 登记失败（不阻断）', error)
+  }
   // 再删旧键（写成功后才删）
   await clearAuthSession()
   await clearAuthValidationTimestamp()

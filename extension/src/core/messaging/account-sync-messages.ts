@@ -386,6 +386,15 @@ export type GetSyncStatusResponse =
       lastPushedAt?: string
       /** 是否已确认当前隐私说明版本（开同步门禁） */
       privacyNoticeAcked: boolean
+      /**
+       * 账号 owner 待上云摘录数（ADR-017 过滤后相对 lastPushedAt；书签/软删不计）。
+       * 未登录时为 0。
+       */
+      pendingPushCount: number
+      /**
+       * 本机全部可云同步摘录数（账号 owner + localProfile 两桶；书签/软删不计）。
+       */
+      localSyncableCount: number
     }
   | {
       ok: false

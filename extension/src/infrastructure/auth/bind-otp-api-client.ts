@@ -4,7 +4,10 @@
  * 绝不 log 验证码 / claimToken / device token；邮箱仅掩码。
  */
 
-import type { DeviceRegisterResponseData } from '@/infrastructure/auth/device-register-api-client'
+import {
+  normalizeUninstallRevokeToken,
+  type DeviceRegisterResponseData
+} from '@/infrastructure/auth/device-register-api-client'
 import { getDeviceLabelAndPlatform } from '@/infrastructure/auth/device-label'
 import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
 import { maskEmailForLog } from '@/infrastructure/auth/promote-anonymous-api-client'
@@ -302,11 +305,17 @@ export async function claimByOtpApi(input: {
         url
       }
     }
+    const normalized: DeviceRegisterResponseData = {
+      ...data,
+      uninstallRevokeToken: normalizeUninstallRevokeToken(
+        (data as { uninstallRevokeToken?: unknown }).uninstallRevokeToken
+      )
+    }
     flowOk('Auth', 'claim-by-otp', startedAt, {
-      userId: data.userId,
-      deviceId: data.deviceId
+      userId: normalized.userId,
+      deviceId: normalized.deviceId
     })
-    return { ok: true, data }
+    return { ok: true, data: normalized }
   } catch (error) {
     const classified = classifyFetchFailure(error, url)
     const message = error instanceof Error ? error.message : 'claim_network'

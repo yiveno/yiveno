@@ -6,6 +6,7 @@ const {
   getAuthSessionMock,
   clearAuthSessionMock,
   registerDeviceViaSessionExchangeMock,
+  registerExtensionUninstallRevokeMock,
   clearAuthValidationTimestampMock
 } = vi.hoisted(() => ({
   getDeviceSessionMock: vi.fn(),
@@ -13,6 +14,7 @@ const {
   getAuthSessionMock: vi.fn(),
   clearAuthSessionMock: vi.fn(),
   registerDeviceViaSessionExchangeMock: vi.fn(),
+  registerExtensionUninstallRevokeMock: vi.fn(),
   clearAuthValidationTimestampMock: vi.fn()
 }))
 
@@ -50,6 +52,10 @@ vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
   clearAuthValidationTimestamp: clearAuthValidationTimestampMock
 }))
 
+vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
+  registerExtensionUninstallRevoke: registerExtensionUninstallRevokeMock
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -67,6 +73,7 @@ describe('migrateAuthSessionToDeviceIfNeeded', () => {
     setDeviceSessionMock.mockResolvedValue(undefined)
     clearAuthSessionMock.mockResolvedValue(undefined)
     clearAuthValidationTimestampMock.mockResolvedValue(undefined)
+    registerExtensionUninstallRevokeMock.mockResolvedValue(undefined)
   })
 
   it('无旧键时不调用 exchange', async () => {
@@ -141,5 +148,81 @@ describe('migrateAuthSessionToDeviceIfNeeded', () => {
     expect(result).toEqual({ status: 'failed', error: 'kv_unavailable' })
     expect(setDeviceSessionMock).not.toHaveBeenCalled()
     expect(clearAuthSessionMock).not.toHaveBeenCalled()
+    expect(registerExtensionUninstallRevokeMock).not.toHaveBeenCalled()
+  })
+
+  it('交换成功：有 uninstallRevokeToken 时以此登记', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue({
+      accessToken: 'legacy-at',
+      refreshToken: 'legacy-rt',
+      userId
+    })
+    registerDeviceViaSessionExchangeMock.mockResolvedValue({
+      ok: true,
+      data: {
+        deviceToken: 'ydt_' + 'm'.repeat(64),
+        deviceId,
+        userId,
+        email: null,
+        displayName: null,
+        avatarUrl: null,
+        isAnonymous: false,
+        uninstallRevokeToken: 'migrate-revoke'
+      }
+    })
+    const result = await migrateAuthSessionToDeviceIfNeeded()
+    expect(result.status).toBe('migrated')
+    expect(registerExtensionUninstallRevokeMock).toHaveBeenCalledWith('migrate-revoke')
+  })
+
+  it('交换成功：uninstallRevokeToken 为 null 时以 null 登记', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue({
+      accessToken: 'legacy-at',
+      refreshToken: 'legacy-rt',
+      userId
+    })
+    registerDeviceViaSessionExchangeMock.mockResolvedValue({
+      ok: true,
+      data: {
+        deviceToken: 'ydt_' + 'm'.repeat(64),
+        deviceId,
+        userId,
+        email: null,
+        displayName: null,
+        avatarUrl: null,
+        isAnonymous: false,
+        uninstallRevokeToken: null
+      }
+    })
+    await migrateAuthSessionToDeviceIfNeeded()
+    expect(registerExtensionUninstallRevokeMock).toHaveBeenCalledWith(null)
+  })
+
+  it('卸载登记抛错不阻断迁移', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue({
+      accessToken: 'legacy-at',
+      refreshToken: 'legacy-rt',
+      userId
+    })
+    registerDeviceViaSessionExchangeMock.mockResolvedValue({
+      ok: true,
+      data: {
+        deviceToken: 'ydt_' + 'm'.repeat(64),
+        deviceId,
+        userId,
+        email: null,
+        displayName: null,
+        avatarUrl: null,
+        isAnonymous: false,
+        uninstallRevokeToken: 'x'
+      }
+    })
+    registerExtensionUninstallRevokeMock.mockRejectedValue(new Error('boom'))
+    const result = await migrateAuthSessionToDeviceIfNeeded()
+    expect(result.status).toBe('migrated')
+    expect(clearAuthSessionMock).toHaveBeenCalled()
   })
 })

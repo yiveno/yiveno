@@ -169,6 +169,9 @@ const {
   syncLocalCount,
   syncRemoteCount,
   syncStatusKnown,
+  pendingPushCount,
+  localSyncableCount,
+  uninstallSyncCautionKind,
   t,
   termsOfServiceUrl,
   thirdPartyCorpusSummary,
@@ -931,6 +934,94 @@ const showAccountSyncFacts = computed(() =>
               :aria-label="t('settings_sync_now_working')"
             />
           </div>
+
+          <!-- 卸载前提示：行恒在，只换状态文案与分流按钮 -->
+          <section class="settings-group" :aria-label="t('settings_uninstall_caution_title')">
+            <div
+              class="settings-group__card"
+              :class="{
+                'settings-group__card--danger':
+                  uninstallSyncCautionKind === 'pending_push' ||
+                  uninstallSyncCautionKind === 'local_only_risk'
+              }"
+            >
+              <div class="settings-uninstall-caution">
+                <div class="settings-toggle-copy">
+                  <span class="settings-toggle-title">{{
+                    t('settings_uninstall_caution_title')
+                  }}</span>
+                  <span class="settings-toggle-hint">{{
+                    t('settings_uninstall_caution_body')
+                  }}</span>
+                </div>
+                <p
+                  class="settings-section-copy settings-uninstall-caution__status"
+                  role="status"
+                  :data-caution-kind="uninstallSyncCautionKind"
+                >
+                  <template v-if="uninstallSyncCautionKind === 'unknown'">
+                    {{ t('settings_uninstall_caution_checking') }}
+                  </template>
+                  <template v-else-if="uninstallSyncCautionKind === 'pending_push'">
+                    {{ t('settings_uninstall_caution_pending', [String(pendingPushCount)]) }}
+                  </template>
+                  <template v-else-if="uninstallSyncCautionKind === 'all_synced'">
+                    {{ t('settings_uninstall_caution_synced') }}
+                  </template>
+                  <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
+                    {{ t('settings_uninstall_caution_local_only', [String(localSyncableCount)]) }}
+                  </template>
+                  <template v-else>
+                    {{ t('settings_uninstall_caution_local_ok') }}
+                  </template>
+                </p>
+                <div
+                  v-if="uninstallSyncCautionKind === 'pending_push'"
+                  class="settings-actions settings-uninstall-caution__actions"
+                >
+                  <AppButton
+                    type="button"
+                    :busy="runningIncrementalSync"
+                    :busy-label="t('settings_sync_now_working')"
+                    :disabled="savingSync || signingOut"
+                    :title="t('settings_sync_now')"
+                    variant="filled"
+                    @click="handleRunIncrementalSync"
+                  >
+                    {{ t('settings_sync_now') }}
+                  </AppButton>
+                </div>
+                <div
+                  v-else-if="uninstallSyncCautionKind === 'local_only_risk'"
+                  class="settings-actions settings-uninstall-caution__actions"
+                >
+                  <AppButton
+                    type="button"
+                    :busy="exportWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
+                    "
+                    :title="t('settings_privacy_export')"
+                    variant="outlined"
+                    @click="handleExportLocalMemory"
+                  >
+                    {{ t('settings_privacy_export_action') }}
+                  </AppButton>
+                  <AppButton
+                    v-if="!signedIn"
+                    type="button"
+                    variant="tonal"
+                    :busy="signingIn"
+                    :busy-label="t('settings_account_signing_in')"
+                    @click="handleSignIn"
+                  >
+                    {{ t('nav_sign_in') }}
+                  </AppButton>
+                </div>
+              </div>
+            </div>
+          </section>
 
           <div v-if="signedIn && !isAnonymous" class="settings-actions">
             <AppButton

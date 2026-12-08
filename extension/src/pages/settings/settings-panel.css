@@ -118,6 +118,22 @@
   border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
 }
 
+/* 卸载前提示：标题/说明常驻，状态行占位防跳 */
+.settings-uninstall-caution {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+}
+
+.settings-uninstall-caution__status {
+  margin: 0;
+  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+}
+
+.settings-uninstall-caution__actions {
+  margin: 0;
+}
+
 .settings-group__card .settings-toggle {
   border: none;
   border-radius: 0;

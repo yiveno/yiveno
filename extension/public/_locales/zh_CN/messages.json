@@ -1977,6 +1977,37 @@
   "settings_error_login_migration_status": {
     "message": "无法检查可导入的本机保存"
   },
+  "settings_uninstall_caution_title": {
+    "message": "卸载前请留意"
+  },
+  "settings_uninstall_caution_body": {
+    "message": "卸载扩展会删除这台设备上的 Yiveno 数据。已同步到云端的摘录不受影响，重装登录后可恢复。"
+  },
+  "settings_uninstall_caution_pending": {
+    "message": "还有 $COUNT$ 条摘录未同步到云端。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_uninstall_caution_synced": {
+    "message": "摘录已全部同步到云端。"
+  },
+  "settings_uninstall_caution_local_only": {
+    "message": "这台设备上的 $COUNT$ 条摘录只存在本机，卸载后无法恢复。书签保存在 Chrome 中，不受影响。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_uninstall_caution_local_ok": {
+    "message": "本机没有仅存于此的摘录。"
+  },
+  "settings_uninstall_caution_checking": {
+    "message": "正在确认同步状态…"
+  },
   "settings_sync_toggle": {
     "message": "将记忆同步到云端"
   },

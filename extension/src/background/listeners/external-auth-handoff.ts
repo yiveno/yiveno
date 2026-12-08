@@ -112,8 +112,11 @@ export async function applyExternalAuthDeviceHandoff(
     // AN2.1：device 已建立则清匿名 401 熔断（best-effort；失败不得拖垮 handoff / 触发官网回滚）
     void clearAnonExchange401Backoff().catch(() => undefined)
 
-    if (uninstallRevokeToken) {
-      await registerExtensionUninstallRevoke(uninstallRevokeToken)
+    // 无条件登记：有票写票；null/空则清旧票并保留无 token 反馈 URL（Worker KV 失败时勿残留旧票）
+    try {
+      await registerExtensionUninstallRevoke(uninstallRevokeToken ?? null)
+    } catch (error) {
+      logger.warn('Auth', '官网 handoff 卸载 revoke 登记失败（不阻断）', error)
     }
 
     if (!sameAccount) {
