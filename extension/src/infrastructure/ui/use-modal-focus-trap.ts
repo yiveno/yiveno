@@ -5,6 +5,57 @@ const FOCUSABLE_SELECTOR =
 /** 嵌套 Modal：每层 bind 入栈，cleanup 出栈还原对应层打开前焦点 */
 const previousFocusStack: Array<HTMLElement | null> = []
 
+/**
+ * 记录对话框外最近一次非 body 焦点。
+ * 异步打开 / 触发钮 busy 失焦后 activeElement 常已落 body，关闭时仍须还原到触发钮。
+ */
+let lastFocusOutsideDialog: HTMLElement | null = null
+let focusTrackingInstalled = false
+
+function isDialogSurface(element: HTMLElement): boolean {
+  return Boolean(element.closest('[role="dialog"], .app-modal-backdrop'))
+}
+
+function trackFocusOutsideDialog(event: FocusEvent): void {
+  const target = event.target
+  if (!(target instanceof HTMLElement)) {
+    return
+  }
+  if (target === document.body || target === document.documentElement) {
+    return
+  }
+  if (isDialogSurface(target)) {
+    return
+  }
+  lastFocusOutsideDialog = target
+}
+
+/** 安装文档级焦点跟踪（幂等）；Modal 打开前捕获触发元素。 */
+export function ensureModalFocusRestoreTracking(): void {
+  if (focusTrackingInstalled || typeof document === 'undefined') {
+    return
+  }
+  document.addEventListener('focusin', trackFocusOutsideDialog, true)
+  focusTrackingInstalled = true
+}
+
+/** 解析本层应还原的焦点：优先当前非 body 焦点，否则用对话框外最近一次。 */
+export function resolveModalRestoreFocus(preferred?: HTMLElement | null): HTMLElement | null {
+  if (preferred) {
+    return preferred
+  }
+  const active = document.activeElement
+  if (
+    active instanceof HTMLElement &&
+    active !== document.body &&
+    active !== document.documentElement &&
+    !isDialogSurface(active)
+  ) {
+    return active
+  }
+  return lastFocusOutsideDialog
+}
+
 /** 元素是否应参与 Modal 焦点陷阱。 */
 export function isElementFocusableVisible(element: HTMLElement): boolean {
   if (element.hidden || element.getAttribute('aria-hidden') === 'true') {
@@ -63,10 +114,12 @@ export function handleTabTrap(event: KeyboardEvent, container: HTMLElement): voi
 }
 
 /** 绑定 Modal 焦点陷阱；返回清理函数 */
-export function bindModalFocusTrap(container: HTMLElement): () => void {
-  previousFocusStack.push(
-    document.activeElement instanceof HTMLElement ? document.activeElement : null
-  )
+export function bindModalFocusTrap(
+  container: HTMLElement,
+  options?: { restoreFocusTo?: HTMLElement | null }
+): () => void {
+  ensureModalFocusRestoreTracking()
+  previousFocusStack.push(resolveModalRestoreFocus(options?.restoreFocusTo))
 
   const onKeyDown = (event: KeyboardEvent) => {
     handleTabTrap(event, container)
@@ -88,7 +141,11 @@ export function restoreFocus(): void {
   previous?.focus()
 }
 
-/** 测试用：清空焦点还原栈 */
+/** 测试用：清空焦点还原栈与对话框外焦点跟踪 */
 export function resetModalFocusStateForTest(): void {
   previousFocusStack.length = 0
+  lastFocusOutsideDialog = null
 }
+
+// 模块加载即跟踪：异步打开前触发钮 busy 失焦时仍留有还原目标
+ensureModalFocusRestoreTracking()

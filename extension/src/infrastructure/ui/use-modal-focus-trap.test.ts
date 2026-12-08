@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   bindModalFocusTrap,
+  ensureModalFocusRestoreTracking,
   getFocusableElements,
   handleTabTrap,
-  resetModalFocusStateForTest
+  resetModalFocusStateForTest,
+  resolveModalRestoreFocus
 } from '@/infrastructure/ui/use-modal-focus-trap'
 
 describe('use-modal-focus-trap', () => {
@@ -109,6 +111,40 @@ describe('use-modal-focus-trap', () => {
     const release = bindModalFocusTrap(container)
     expect(document.activeElement?.textContent).toBe('inside')
 
+    release()
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('异步打开：触发钮已失焦落 body 时仍还原到打开前元素', () => {
+    ensureModalFocusRestoreTracking()
+    const trigger = document.createElement('button')
+    trigger.type = 'button'
+    trigger.textContent = 'open'
+    document.body.appendChild(trigger)
+    trigger.focus()
+    expect(resolveModalRestoreFocus()).toBe(trigger)
+
+    // 模拟 busy 禁用后焦点落到 body（异步打开常见路径）
+    trigger.disabled = true
+    document.body.focus?.()
+    if (document.activeElement !== document.body) {
+      ;(document.activeElement as HTMLElement | null)?.blur?.()
+    }
+    expect(
+      document.activeElement === document.body ||
+        document.activeElement === document.documentElement
+    ).toBe(true)
+
+    const container = document.createElement('div')
+    container.innerHTML = '<button type="button">inside</button>'
+    document.body.appendChild(container)
+    const restoreFocusTo = resolveModalRestoreFocus()
+    expect(restoreFocusTo).toBe(trigger)
+
+    const release = bindModalFocusTrap(container, { restoreFocusTo })
+    expect(document.activeElement?.textContent).toBe('inside')
+
+    trigger.disabled = false
     release()
     expect(document.activeElement).toBe(trigger)
   })

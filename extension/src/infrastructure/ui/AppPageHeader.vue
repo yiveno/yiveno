@@ -405,14 +405,15 @@ onUnmounted(() => {
         >
           <AppIcon name="settings" size="22px" />
         </AppIconButton>
-        <AppIconButton
-          v-if="showProbeConsole"
-          title="Test workbench (DEV)"
-          aria-label="Test workbench (DEV)"
-          @click="handleOpenProbeConsole"
-        >
-          <AppIcon name="package" size="22px" />
-        </AppIconButton>
+        <span v-if="showProbeConsole" class="app-page-header__dev-only">
+          <AppIconButton
+            title="Test workbench (DEV)"
+            aria-label="Test workbench (DEV)"
+            @click="handleOpenProbeConsole"
+          >
+            <AppIcon name="package" size="22px" />
+          </AppIconButton>
+        </span>
       </nav>
       <div class="app-page-header__identity-chip">
         <AppAccountIdentityChip :state="headerIdentityState" variant="tab" />
@@ -429,6 +430,8 @@ onUnmounted(() => {
   gap: var(--space-sm);
   min-width: 0;
   max-width: 100%;
+  container-type: inline-size;
+  container-name: page-header;
 }
 
 /* 无品牌、无会话：整行工具条靠右 */
@@ -467,8 +470,12 @@ onUnmounted(() => {
 /* 导航 + 身份签：同一行；可经 --app-header-edge-bleed 让签出血贴壳边 */
 .app-page-header__tools {
   display: flex;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  justify-content: flex-end;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   margin-right: calc(-1 * var(--app-header-edge-bleed, 0px));
   margin-left: auto;
 }
@@ -477,7 +484,25 @@ onUnmounted(() => {
   display: flex;
   flex-shrink: 0;
   width: 3.5rem;
+  min-width: 0;
+  max-width: 100%;
   height: 40px;
+  overflow: hidden;
+}
+
+/*
+ * 窄栏（≤320px）：藏 DEV 等次要入口，保证身份芯片不被裁切。
+ * 360px 生产构建（无 DEV）布局不回退。
+ */
+@container page-header (max-width: 320px) {
+  .app-page-header__dev-only {
+    display: none;
+  }
+
+  .app-page-header__identity-chip {
+    flex-shrink: 0;
+    overflow: visible;
+  }
 }
 
 .app-page-header__session-heading {

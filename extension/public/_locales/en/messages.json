@@ -2417,6 +2417,9 @@
   "detail_subtitle": {
     "message": "What you saved—open the original page only if you need more."
   },
+  "detail_subtitle_manual": {
+    "message": "What you typed in yourself—no original page attached."
+  },
   "detail_loading": {
     "message": "Loading…"
   },

@@ -684,6 +684,7 @@ export const MESSAGE_KEYS = [
   'error_page_preview_not_found',
   'detail_title',
   'detail_subtitle',
+  'detail_subtitle_manual',
   'detail_loading',
   'detail_missing_id_title',
   'detail_missing_id_body',

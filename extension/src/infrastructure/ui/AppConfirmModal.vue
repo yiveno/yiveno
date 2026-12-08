@@ -2,12 +2,14 @@
 /**
  * 确认类 Modal：薄封装 AppModal，固定 Cancel + Confirm 操作区。
  */
+import { computed, useId } from 'vue'
+
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 
 defineOptions({ name: 'AppConfirmModal' })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** 受控显隐 */
     open: boolean
@@ -15,7 +17,7 @@ withDefaults(
     title: string
     /** 标题下副文案（aria-describedby） */
     description?: string | undefined
-    /** 正文（可与 default slot 并存） */
+    /** 正文（可与 default slot 并存；无 description 时亦挂 describedby） */
     body?: string | undefined
     /** 正文下方外链 href（可选；与 bodyLinkLabel 成对） */
     bodyLinkHref?: string | undefined
@@ -29,7 +31,7 @@ withDefaults(
     confirmLoadingLabel?: string | undefined
     /** 确认按钮着色 */
     confirmTone?: 'default' | 'danger'
-    /** 确认按钮 variant */
+    /** 确认按钮 variant；缺省时 danger → filled，其余 → outlined */
     confirmVariant?: 'filled' | 'outlined'
     /** 取消按钮 variant */
     cancelVariant?: 'outlined' | 'text'
@@ -44,7 +46,6 @@ withDefaults(
   }>(),
   {
     confirmTone: 'default',
-    confirmVariant: 'outlined',
     cancelVariant: 'outlined',
     loading: false,
     confirmDisabled: false,
@@ -56,6 +57,19 @@ const emit = defineEmits<{
   close: []
   confirm: []
 }>()
+
+const bodyId = useId()
+
+/** 正文存在时把 id 交给 AppModal，保证 aria-describedby 指向可见文本 */
+const bodyDescribedByIds = computed(() => (props.body ? bodyId : undefined))
+
+/** 危险确认默认 filled，与 outlined 取消明确区分 */
+const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
+  if (props.confirmVariant) {
+    return props.confirmVariant
+  }
+  return props.confirmTone === 'danger' ? 'filled' : 'outlined'
+})
 </script>
 
 <template>
@@ -63,11 +77,12 @@ const emit = defineEmits<{
     :open="open"
     :title="title"
     :description="description"
+    :described-by-ids="bodyDescribedByIds"
     :loading="loading"
     :close-on-escape="closeOnEscape"
     @close="emit('close')"
   >
-    <p v-if="body" class="app-confirm-modal__body">{{ body }}</p>
+    <p v-if="body" :id="bodyId" class="app-confirm-modal__body">{{ body }}</p>
     <a
       v-if="bodyLinkHref && bodyLinkLabel"
       class="app-confirm-modal__body-link"
@@ -97,7 +112,7 @@ const emit = defineEmits<{
         :busy-label="confirmLoadingLabel"
         :disabled="confirmDisabled"
         :title="confirmLabel"
-        :variant="confirmVariant"
+        :variant="resolvedConfirmVariant"
         @click="emit('confirm')"
       >
         {{ confirmLabel }}

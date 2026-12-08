@@ -24,6 +24,10 @@ import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import {
+  resolveDetailSubtitleKey,
+  shouldReserveExtractedBadgeSlot
+} from '@/pages/detail/detail-subtitle'
+import {
   buildAutoExtractUrlIndex,
   resolveAutoExtractEntryForUrl,
   type AutoExtractIndexEntry
@@ -67,6 +71,18 @@ const showExtractedBadge = computed(() => {
   }
   const entry = autoExtractEntry.value
   return Boolean(entry && entry.id !== current.id)
+})
+
+/** 异步徽章解析前预留槽位，避免插入时顶栏元信息位移 */
+const reserveExtractedBadgeSlot = computed(() => {
+  const current = excerpt.value
+  if (!current) {
+    return false
+  }
+  return shouldReserveExtractedBadgeSlot({
+    origin: current.payload.origin,
+    sourceUrl: current.payload.sourceUrl
+  })
 })
 
 const noteText = computed(() => excerpt.value?.clues.note?.trim() || '')
@@ -193,6 +209,15 @@ const showManualSourceMeta = computed(() => {
   const source = excerptSource.value
   return Boolean(source && source.kind === 'manual' && !source.sourceLabel)
 })
+
+/** 页顶副标题：按来源诚实呈现；未就绪不展示固定原页暗示文案 */
+const detailSubtitleKey = computed(() =>
+  resolveDetailSubtitleKey({
+    ready: viewState.value === 'ready',
+    kind: excerptSource.value?.kind ?? null,
+    hasOpenableSource: showOpenSource.value
+  })
+)
 
 function openExtractDetail(): void {
   const href = autoExtractEntry.value?.href
@@ -335,7 +360,7 @@ onMounted(() => {
     <header class="detail-header">
       <AppPageHeader class="detail-header-top" @navigate-error="showToastError" />
       <h1 class="detail-title">{{ t('detail_title') }}</h1>
-      <p class="detail-subtitle">{{ t('detail_subtitle') }}</p>
+      <p v-if="detailSubtitleKey" class="detail-subtitle">{{ t(detailSubtitleKey) }}</p>
     </header>
 
     <template v-if="viewState === 'loading'">
@@ -447,16 +472,22 @@ onMounted(() => {
     <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
       <div class="detail-meta">
         <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-        <button
-          v-if="showExtractedBadge"
-          type="button"
-          class="detail-extracted-badge"
-          :title="t('vault_extracted_badge')"
-          :aria-label="t('vault_extracted_badge')"
-          @click="openExtractDetail"
+        <span
+          v-if="reserveExtractedBadgeSlot"
+          class="detail-extracted-badge-slot"
+          :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
         >
-          {{ t('vault_extracted_badge') }}
-        </button>
+          <button
+            v-if="showExtractedBadge"
+            type="button"
+            class="detail-extracted-badge"
+            :title="t('vault_extracted_badge')"
+            :aria-label="t('vault_extracted_badge')"
+            @click="openExtractDetail"
+          >
+            {{ t('vault_extracted_badge') }}
+          </button>
+        </span>
         <span
           v-if="excerpt.payload.pageTitle.trim()"
           class="detail-page"
@@ -687,6 +718,14 @@ onMounted(() => {
 .detail-type {
   font-weight: var(--font-weight-semibold);
   color: var(--accent);
+}
+
+/* 预留提炼徽章槽：异步插入前占位，避免 meta 行位移 */
+.detail-extracted-badge-slot {
+  display: inline-flex;
+  align-items: center;
+  min-width: 4.5rem;
+  min-height: 1.25em;
 }
 
 .detail-extracted-badge {

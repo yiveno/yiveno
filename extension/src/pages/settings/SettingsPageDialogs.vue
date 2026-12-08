@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject } from 'vue'
+import { inject, useId } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
@@ -8,6 +8,9 @@ import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
 defineOptions({ name: 'SettingsPageDialogs' })
+
+/** 退出登录说明块 id → AppModal aria-describedby（可见文本真实关联） */
+const signOutDescribedById = useId()
 
 const {
   accountEmail,
@@ -92,11 +95,12 @@ const {
   <AppModal
     :open="signOutDialogOpen"
     :title="t('settings_sign_out_dialog_title')"
+    :described-by-ids="signOutDescribedById"
     :loading="signingOut"
     size="md"
     @close="closeSignOutDialog"
   >
-    <div class="settings-dialog-copy">
+    <div :id="signOutDescribedById" class="settings-dialog-copy">
       <p v-if="accountEmail" class="settings-section-copy">{{ accountEmail }}</p>
       <p class="settings-section-copy">{{ t('settings_sign_out_dialog_copy') }}</p>
     </div>

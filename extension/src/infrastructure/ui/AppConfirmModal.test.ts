@@ -19,6 +19,7 @@ function mountConfirmModal(options: {
   confirmDisabled?: boolean
   body?: string
   slotText?: string
+  confirmTone?: 'default' | 'danger'
 }): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
@@ -34,6 +35,7 @@ function mountConfirmModal(options: {
           body: options.body,
           confirmLabel: 'Confirm',
           cancelLabel: 'Cancel',
+          confirmTone: options.confirmTone ?? 'default',
           confirmDisabled: options.confirmDisabled ?? false,
           onClose,
           onConfirm
@@ -99,5 +101,35 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
 
     expect(m.root.textContent).toContain('Body copy')
     expect(m.root.querySelector('.slot-probe')?.textContent).toBe('Consent slot')
+  })
+
+  it('仅 body 时 aria-describedby 指向可见正文', async () => {
+    const m = mountConfirmModal({ body: 'Delete everything permanently.' })
+    mounts.push(m)
+    await nextTick()
+
+    const dialog = m.root.querySelector('[role="dialog"]')
+    const describedBy = dialog?.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    const body = m.root.querySelector('.app-confirm-modal__body')
+    expect(body?.id).toBe(describedBy)
+    expect(body?.textContent).toBe('Delete everything permanently.')
+  })
+
+  it('confirmTone=danger 时确认钮为 filled+danger，与 outlined 取消区分', async () => {
+    const m = mountConfirmModal({
+      body: 'Irreversible',
+      confirmTone: 'danger'
+    })
+    mounts.push(m)
+    await nextTick()
+
+    const buttons = [...m.root.querySelectorAll('button')]
+    const cancel = buttons.find(button => button.textContent?.trim() === 'Cancel')
+    const confirm = buttons.find(button => button.textContent?.trim() === 'Confirm')
+    expect(cancel?.className).toContain('app-button--outlined')
+    expect(cancel?.className).not.toContain('app-button--danger')
+    expect(confirm?.className).toContain('app-button--filled')
+    expect(confirm?.className).toContain('app-button--danger')
   })
 })

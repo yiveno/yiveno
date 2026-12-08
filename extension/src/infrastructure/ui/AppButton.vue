@@ -117,6 +117,24 @@ const isDisabled = computed(() => props.disabled || props.busy)
   background: color-mix(in srgb, var(--accent) 78%, var(--ink));
 }
 
+/* 危险确认：实心危险色，与 outlined 取消明确区分 */
+.app-button--filled.app-button--danger {
+  color: var(--paper);
+  background: var(--danger);
+}
+
+.app-button--filled.app-button--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+}
+
+.app-button--filled.app-button--danger:active:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 78%, var(--ink));
+}
+
+.app-button--filled.app-button--danger:focus-visible {
+  outline-color: var(--danger-ring);
+}
+
 .app-button--tonal {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));

@@ -2414,6 +2414,9 @@
   "detail_subtitle": {
     "message": "你保存的内容——只有需要更多时才打开原页。"
   },
+  "detail_subtitle_manual": {
+    "message": "你自己录入的内容——没有附带原页。"
+  },
   "detail_loading": {
     "message": "加载中…"
   },

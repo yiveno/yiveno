@@ -1,6 +1,9 @@
 /**
- * AppPageHeader：titleHeading 标题层级契约 + 三态身份签。
+ * AppPageHeader：titleHeading 标题层级契约 + 三态身份签 + 窄栏不裁切。
  */
+
+import { readFileSync } from 'node:fs'
+import { resolve as resolvePath } from 'node:path'
 
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -368,3 +371,26 @@ function hasProAvatarRing(root: HTMLElement): boolean {
   }
   return [...wrap.classList].some(name => name.endsWith('--pro'))
 }
+
+describe('AppPageHeader 窄栏（≤320px）样式契约', () => {
+  const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')
+
+  it('启用 container query，320px 下隐藏 DEV 且身份芯片不收缩裁切', () => {
+    expect(headerSource).toContain('container-type: inline-size')
+    expect(headerSource).toContain('container-name: page-header')
+    expect(headerSource).toMatch(/@container page-header \(max-width: 320px\)/)
+    expect(headerSource).toContain('app-page-header__dev-only')
+    expect(headerSource).toMatch(
+      /@container page-header \(max-width: 320px\)\s*\{[^}]*\.app-page-header__dev-only\s*\{[^}]*display:\s*none/s
+    )
+    expect(headerSource).toMatch(
+      /@container page-header \(max-width: 320px\)[\s\S]*?\.app-page-header__identity-chip\s*\{[^}]*flex-shrink:\s*0/s
+    )
+  })
+
+  it('tools 行允许收缩换行，身份芯片有 overflow 防护', () => {
+    expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*flex-wrap:\s*wrap/s)
+    expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*min-width:\s*0/s)
+    expect(headerSource).toContain('app-page-header__identity-chip')
+  })
+})

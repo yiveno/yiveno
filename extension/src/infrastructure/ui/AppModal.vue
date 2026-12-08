@@ -2,9 +2,13 @@
 /**
  * Yiveno Modal Dialog：遮罩 + 卡片 + 标题/内容/操作区；内置 Esc、焦点陷阱。
  */
-import { nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 
-import { bindModalFocusTrap } from '@/infrastructure/ui/use-modal-focus-trap'
+import {
+  bindModalFocusTrap,
+  ensureModalFocusRestoreTracking,
+  resolveModalRestoreFocus
+} from '@/infrastructure/ui/use-modal-focus-trap'
 
 defineOptions({ name: 'AppModal' })
 
@@ -14,8 +18,13 @@ const props = withDefaults(
     open: boolean
     /** 标题（aria-labelledby） */
     title: string
-    /** 副文案（aria-describedby） */
+    /** 副文案（aria-describedby；须与可见文本对应） */
     description?: string | undefined
+    /**
+     * 额外 aria-describedby id（如确认正文 / 自定义说明块）。
+     * 须指向实际存在于 DOM 的可见描述节点。
+     */
+    describedByIds?: string | string[] | undefined
     /** sm=420px；md=520px（多选项弹层） */
     size?: 'sm' | 'md'
     /** Esc 关闭 */
@@ -39,6 +48,24 @@ const titleId = useId()
 const descriptionId = `${titleId}-desc`
 let releaseFocusTrap: (() => void) | null = null
 let releaseEscapeListener: (() => void) | null = null
+
+const ariaDescribedBy = computed(() => {
+  const ids: string[] = []
+  if (props.description) {
+    ids.push(descriptionId)
+  }
+  const extra = props.describedByIds
+  if (typeof extra === 'string' && extra.trim()) {
+    ids.push(extra.trim())
+  } else if (Array.isArray(extra)) {
+    for (const id of extra) {
+      if (typeof id === 'string' && id.trim()) {
+        ids.push(id.trim())
+      }
+    }
+  }
+  return ids.length > 0 ? ids.join(' ') : undefined
+})
 
 function requestClose(): void {
   if (props.loading) {
@@ -73,12 +100,15 @@ function teardownModalListeners(): void {
 }
 
 async function setupModalListeners(): Promise<void> {
+  // 同步捕获：nextTick / busy 禁用前写入本层还原目标
+  ensureModalFocusRestoreTracking()
+  const restoreFocusTo = resolveModalRestoreFocus()
   teardownModalListeners()
   await nextTick()
   if (!props.open || !panelRef.value) {
     return
   }
-  releaseFocusTrap = bindModalFocusTrap(panelRef.value)
+  releaseFocusTrap = bindModalFocusTrap(panelRef.value, { restoreFocusTo })
   bindEscapeListener()
 }
 
@@ -109,7 +139,7 @@ onUnmounted(() => {
       role="dialog"
       aria-modal="true"
       :aria-labelledby="titleId"
-      :aria-describedby="description ? descriptionId : undefined"
+      :aria-describedby="ariaDescribedBy"
       tabindex="-1"
     >
       <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>

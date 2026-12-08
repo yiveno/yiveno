@@ -60,6 +60,8 @@ const emit = defineEmits<{
 }>()
 const model = defineModel<string>({ required: true })
 const editorRef = ref<HTMLDivElement | null>(null)
+/** 听写态焦点落点（编辑器 v-show 隐藏后避免焦点落 body） */
+const listeningSurfaceRef = ref<HTMLElement | null>(null)
 
 /** 外部写 model（prefill / 听写）时跳过 DOM→model 回写环。 */
 let syncingFromModel = false
@@ -601,7 +603,15 @@ function handleListeningEscape(event: KeyboardEvent): void {
 }
 
 function focus(): void {
-  editorRef.value?.focus({ preventScroll: true })
+  const el = editorRef.value
+  if (!el) {
+    return
+  }
+  try {
+    el.focus({ preventScroll: true })
+  } catch {
+    el.focus()
+  }
   pinDocumentScroll()
 }
 
@@ -706,6 +716,9 @@ watch(
 watch(isListening, async (listening, wasListening) => {
   if (listening) {
     window.addEventListener('keydown', handleListeningEscape)
+    await nextTick()
+    // 编辑器隐藏后把焦点移到听写面，禁止落 body
+    listeningSurfaceRef.value?.focus()
     return
   }
   window.removeEventListener('keydown', handleListeningEscape)
@@ -728,6 +741,13 @@ watch(isListening, async (listening, wasListening) => {
   await nextTick()
   const plainLen = model.value.length
   focusWithCaretAt(caretOffset !== null ? Math.min(caretOffset, plainLen) : plainLen)
+  // 听写面卸载后若仍落 body，再抢一次编辑器焦点
+  if (
+    document.activeElement === document.body ||
+    document.activeElement === document.documentElement
+  ) {
+    focusWithCaretAt(caretOffset !== null ? Math.min(caretOffset, plainLen) : plainLen)
+  }
 })
 
 onMounted(() => {
@@ -808,12 +828,16 @@ defineExpose({ focus, startVoiceDictation })
           @click="handleEditorClick"
         />
         <div
-          v-if="isListening && dictationPreviewText"
+          v-if="isListening"
+          ref="listeningSurfaceRef"
           class="recall-voice-listening"
           role="status"
+          tabindex="-1"
           :aria-label="t('sidepanel_voice_listening')"
         >
-          <p class="recall-voice-transcript">{{ dictationPreviewText }}</p>
+          <p v-if="dictationPreviewText" class="recall-voice-transcript">
+            {{ dictationPreviewText }}
+          </p>
         </div>
       </div>
 
@@ -1165,6 +1189,12 @@ defineExpose({ focus, startVoiceDictation })
   width: 100%;
   min-width: 0;
   padding: 2px 0;
+  outline: none;
+}
+
+.recall-voice-listening:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .recall-voice-meter {
