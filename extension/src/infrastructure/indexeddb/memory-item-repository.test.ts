@@ -8,7 +8,9 @@ import {
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { EXCERPT_DEDUPE_META_STORE } from '@/infrastructure/indexeddb/constants'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
+import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP } from '@/infrastructure/indexeddb/memory-owner-type-scan'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 
@@ -1233,6 +1235,213 @@ describe('memory-item-repository', () => {
       const deletedIds = hardDeleteMany.mock.calls[0]?.[0] ?? []
       expect(deletedIds).toHaveLength(MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1)
       expect(deletedIds).toContain(target.id)
+    })
+  })
+
+  describe('Batch B2 · 缺键摘录落盘补键与去重', () => {
+    function stripDedupeKey(item: MemoryItem): MemoryItem {
+      if (item.type !== 'text_excerpt') {
+        return item
+      }
+      const payload = { ...item.payload }
+      delete payload.dedupeSourceKey
+      return { ...item, payload }
+    }
+
+    it('缺键摘录经 putMany / replaceOwnerItems / remap 写入后去重仍命中', async () => {
+      const ownerId = localProfile.localProfileId
+      const base = createTextExcerptMemoryItem({
+        ownerId,
+        sourceLocalProfileId: ownerId,
+        payload: {
+          selectedText: 'missing key body for persist paths',
+          sourceUrl: 'https://example.com/missing-key',
+          pageTitle: 'Missing'
+        },
+        now: () => '2026-07-22T08:00:00.000Z'
+      })
+      const missing = stripDedupeKey(base)
+      expect(missing.type).toBe('text_excerpt')
+      if (missing.type === 'text_excerpt') {
+        expect(missing.payload.dedupeSourceKey).toBeUndefined()
+      }
+
+      await memoryItemRepository.putMany([missing])
+      const stored = await memoryItemRepository.getById(missing.id)
+      expect(stored?.type).toBe('text_excerpt')
+      if (stored?.type === 'text_excerpt') {
+        expect(stored.payload.dedupeSourceKey).toBe('https://example.com/missing-key')
+      }
+
+      const dup = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'missing key body for persist paths',
+          sourceUrl: 'https://example.com/missing-key',
+          pageTitle: 'Missing'
+        },
+        captureEntry: 'selection_toolbar'
+      })
+      expect(dup.duplicate).toBe(true)
+      expect(dup.item.id).toBe(missing.id)
+
+      // replaceOwnerItems 同样补键
+      const other = stripDedupeKey(
+        createTextExcerptMemoryItem({
+          ownerId,
+          sourceLocalProfileId: ownerId,
+          payload: {
+            selectedText: 'replace path body',
+            sourceUrl: 'https://example.com/replace-key',
+            pageTitle: 'Replace'
+          },
+          now: () => '2026-07-22T08:01:00.000Z'
+        })
+      )
+      await memoryItemRepository.replaceOwnerItems(ownerId, [other])
+      const replaced = await memoryItemRepository.getById(other.id)
+      expect(replaced?.type).toBe('text_excerpt')
+      if (replaced?.type === 'text_excerpt') {
+        expect(replaced.payload.dedupeSourceKey).toBe('https://example.com/replace-key')
+      }
+      const dupReplace = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'replace path body',
+          sourceUrl: 'https://example.com/replace-key',
+          pageTitle: 'Replace'
+        },
+        captureEntry: 'selection_toolbar'
+      })
+      expect(dupReplace.duplicate).toBe(true)
+      expect(dupReplace.item.id).toBe(other.id)
+
+      // remap 后仍命中；fromOwner excerpt_dedupe_meta 被清
+      await indexedDBManager.withTransaction(
+        EXCERPT_DEDUPE_META_STORE,
+        'readwrite',
+        async transaction => {
+          await requestToPromise(
+            transaction.objectStore(EXCERPT_DEDUPE_META_STORE).put({
+              ownerId,
+              backfilledAt: '2026-01-01T00:00:00.000Z'
+            })
+          )
+        }
+      )
+      const accountId = '22222222-2222-4222-8222-222222222222'
+      await memoryItemRepository.remapOwnerId(ownerId, accountId)
+      const metaGone = await indexedDBManager.withTransaction(
+        EXCERPT_DEDUPE_META_STORE,
+        'readonly',
+        async transaction =>
+          requestToPromise(transaction.objectStore(EXCERPT_DEDUPE_META_STORE).get(ownerId))
+      )
+      expect(metaGone).toBeUndefined()
+
+      // 切 chrome storage 到账号 owner 再去重
+      vi.stubGlobal(
+        'chrome',
+        createChromeStorageMock({
+          [LOCAL_PROFILE_STORAGE_KEY]: { ...localProfile, localProfileId: accountId }
+        })
+      )
+      // getCurrentOwnerId 读 local profile；账号桶条目 owner 已是 accountId
+      // 但 LocalProfile 换成 accountId 后 create 会写到同桶
+      const remapped = await memoryItemRepository.getById(other.id, accountId)
+      expect(remapped?.ownerId).toBe(accountId)
+      const dupRemap = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'replace path body',
+          sourceUrl: 'https://example.com/replace-key',
+          pageTitle: 'Replace'
+        },
+        captureEntry: 'selection_toolbar'
+      })
+      expect(dupRemap.duplicate).toBe(true)
+      expect(dupRemap.item.id).toBe(other.id)
+    })
+
+    it('已打 backfilledAt 后再 putMany 缺键条目仍去重命中（写入口补键）', async () => {
+      const ownerId = localProfile.localProfileId
+      await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'seed for backfill meta',
+          sourceUrl: 'https://example.com/seed-backfill',
+          pageTitle: 'Seed'
+        },
+        captureEntry: 'selection_toolbar'
+      })
+      const meta = await indexedDBManager.withTransaction(
+        EXCERPT_DEDUPE_META_STORE,
+        'readonly',
+        async transaction =>
+          requestToPromise(transaction.objectStore(EXCERPT_DEDUPE_META_STORE).get(ownerId))
+      )
+      expect(meta && typeof meta === 'object' && 'backfilledAt' in meta).toBe(true)
+
+      const late = stripDedupeKey(
+        createTextExcerptMemoryItem({
+          ownerId,
+          sourceLocalProfileId: ownerId,
+          payload: {
+            selectedText: 'late missing key after backfill',
+            sourceUrl: 'https://example.com/late-missing',
+            pageTitle: 'Late'
+          },
+          now: () => '2026-07-22T09:00:00.000Z'
+        })
+      )
+      await memoryItemRepository.putMany([late])
+      const stored = await memoryItemRepository.getById(late.id)
+      expect(stored?.type).toBe('text_excerpt')
+      if (stored?.type === 'text_excerpt') {
+        expect(stored.payload.dedupeSourceKey).toBe('https://example.com/late-missing')
+      }
+      const dup = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'late missing key after backfill',
+          sourceUrl: 'https://example.com/late-missing',
+          pageTitle: 'Late'
+        },
+        captureEntry: 'selection_toolbar'
+      })
+      expect(dup.duplicate).toBe(true)
+      expect(dup.item.id).toBe(late.id)
+    })
+
+    it('去重多候选按 updatedAt 降序选最新', async () => {
+      const ownerId = localProfile.localProfileId
+      const older = createTextExcerptMemoryItem({
+        ownerId,
+        sourceLocalProfileId: ownerId,
+        payload: {
+          selectedText: 'multi candidate same body',
+          sourceUrl: 'https://example.com/multi-cand',
+          pageTitle: 'Old'
+        },
+        now: () => '2026-01-01T00:00:00.000Z'
+      })
+      const newer = createTextExcerptMemoryItem({
+        ownerId,
+        sourceLocalProfileId: ownerId,
+        payload: {
+          selectedText: 'multi candidate same body',
+          sourceUrl: 'https://example.com/multi-cand',
+          pageTitle: 'New'
+        },
+        now: () => '2026-06-01T00:00:00.000Z'
+      })
+      // 故意写两条同键活跃行（模拟历史脏数据）
+      await memoryItemRepository.putMany([older, newer])
+      const dup = await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: 'multi candidate same body',
+          sourceUrl: 'https://example.com/multi-cand',
+          pageTitle: 'Ask'
+        },
+        captureEntry: 'selection_toolbar'
+      })
+      expect(dup.duplicate).toBe(true)
+      expect(dup.item.id).toBe(newer.id)
     })
   })
 })

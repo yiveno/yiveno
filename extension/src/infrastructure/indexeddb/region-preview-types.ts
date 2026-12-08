@@ -48,38 +48,3 @@ export type RegionPreviewMeta = z.infer<typeof RegionPreviewMetaSchema>
 export type RegionPreviewStoredRow = RegionPreviewMeta & {
   bytes: ArrayBuffer
 }
-
-/** 淘汰候选（不含刚写入的 keepId）。 */
-export type RegionPreviewEvictionCandidate = {
-  id: string
-  capturedAt: string
-}
-
-/**
- * 选出应淘汰的 id：按 capturedAt 升序，直到条数 ≤ maxEntries。
- * keepId 永不进候选（刚写入条）。
- */
-export function pickRegionPreviewEvictionVictims(
-  rows: readonly RegionPreviewEvictionCandidate[],
-  keepId: string,
-  maxEntries: number = REGION_PREVIEW_MAX_ENTRIES
-): string[] {
-  let liveCount = rows.length
-  if (liveCount <= maxEntries) {
-    return []
-  }
-  const candidates = rows
-    .filter(row => row.id !== keepId)
-    .slice()
-    .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))
-  const victims: string[] = []
-  while (liveCount > maxEntries && candidates.length > 0) {
-    const victim = candidates.shift()
-    if (!victim) {
-      break
-    }
-    victims.push(victim.id)
-    liveCount -= 1
-  }
-  return victims
-}

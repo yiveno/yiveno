@@ -70,6 +70,36 @@ function memoryItemPrimaryUrl(item: MemoryItem): string | null {
   return null
 }
 
+/**
+ * 落盘前规范化：text_excerpt 强制派生 `payload.dedupeSourceKey`（不信任入参）。
+ * 云拉回 / Backup 恢复 / remap 等路径共用，避免缺键进不了去重索引。
+ */
+function normalizeMemoryItemForPersist(item: MemoryItem): MemoryItem {
+  if (item.type !== 'text_excerpt') {
+    return MemoryItemSchema.parse(item)
+  }
+  const dedupeSourceKey = getTextExcerptSourceIdentity(item.payload)
+  return MemoryItemSchema.parse({
+    ...item,
+    payload: {
+      ...item.payload,
+      dedupeSourceKey
+    }
+  })
+}
+
+/**
+ * 第三方导入映射复合键：`ownerId + corpusSource + remoteId`。
+ * 隔离跨 owner / 跨 corpus；同键多行由建表侧 `if (!map.has)` 保最新优先。
+ */
+export function buildThirdPartyCorpusImportMapKey(
+  ownerId: string,
+  corpusSource: string,
+  remoteId: string
+): string {
+  return `${ownerId}\0${corpusSource}\0${remoteId}`
+}
+
 /** 金库列表排序：newest=updatedAt 倒序（默认）· oldest=正序。 */
 export type ListMemoryItemsSort = 'newest' | 'oldest'
 
@@ -170,8 +200,9 @@ export class MemoryItemRepository {
       throw new Error('createTextExcerpt 期望 text_excerpt')
     }
     const normalizedText = normalizeExcerptDedupeText(candidate.payload.selectedText)
-    const sourceIdentity =
-      candidate.payload.dedupeSourceKey ?? getTextExcerptSourceIdentity(candidate.payload)
+    // 查找键与落盘键同一派生口径，不信任入参 payload.dedupeSourceKey
+    const sourceIdentity = getTextExcerptSourceIdentity(candidate.payload)
+    const toPersist = normalizeMemoryItemForPersist(candidate)
 
     await this.ensureReady()
     await this.ensureExcerptDedupeSourceKeysBackfilled(candidate.ownerId)
@@ -190,23 +221,26 @@ export class MemoryItemRepository {
           .map(raw => safeParseMemoryItem(raw))
           .filter((item): item is MemoryItem => item != null)
 
+        // 多候选按 updatedAt 降序取最新（存量重复时避免命中最旧）
         const existing =
-          candidates.find(
-            item =>
-              item.type === 'text_excerpt' &&
-              item.deletedAt == null &&
-              getTextExcerptSourceIdentity(item.payload) === sourceIdentity &&
-              normalizeExcerptDedupeText(item.payload.selectedText) === normalizedText
-          ) ?? null
+          candidates
+            .filter(
+              item =>
+                item.type === 'text_excerpt' &&
+                item.deletedAt == null &&
+                getTextExcerptSourceIdentity(item.payload) === sourceIdentity &&
+                normalizeExcerptDedupeText(item.payload.selectedText) === normalizedText
+            )
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
 
         if (existing) {
           // 命中：不 put、不写倒排、不写 duplicate-group（落库时已写过）
-          return { item: existing, duplicate: true as const, candidateCount: candidates.length }
+          return { item: existing, duplicate: true as const }
         }
 
         // 未命中：事务内落库；token diff / dreaming 在事务外走 put 同款副作用
-        await requestToPromise(store.put(MemoryItemSchema.parse(candidate)))
-        return { item: candidate, duplicate: false as const, candidateCount: candidates.length }
+        await requestToPromise(store.put(toPersist))
+        return { item: toPersist, duplicate: false as const }
       }
     )
 
@@ -221,6 +255,7 @@ export class MemoryItemRepository {
 
   /**
    * 旧库缺 `payload.dedupeSourceKey` 时一次性回填并打 meta（自愈；正常路径不再全类型扫描）。
+   * 写入口已强制补键后，本门禁仍保留给升库前存量；readwrite 内二次查 meta 防并发双扫。
    */
   private async ensureExcerptDedupeSourceKeysBackfilled(ownerId: string): Promise<void> {
     const meta = await indexedDBManager.withTransaction(
@@ -240,6 +275,11 @@ export class MemoryItemRepository {
       async transaction => {
         const store = transaction.objectStore(MEMORY_ITEM_STORE)
         const metaStore = transaction.objectStore(EXCERPT_DEDUPE_META_STORE)
+        // 并发：另一事务可能已扫完并写了 backfilledAt
+        const metaAgain = await requestToPromise(metaStore.get(ownerId))
+        if (metaAgain && typeof metaAgain === 'object' && 'backfilledAt' in metaAgain) {
+          return
+        }
         const typeIndex = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED)
         const range = IDBKeyRange.bound(
           [ownerId, 'text_excerpt', ''],
@@ -255,15 +295,15 @@ export class MemoryItemRepository {
             }
             const item = safeParseMemoryItem(cursor.value)
             if (item && item.type === 'text_excerpt') {
-              const key = item.payload.dedupeSourceKey ?? getTextExcerptSourceIdentity(item.payload)
+              const key = getTextExcerptSourceIdentity(item.payload)
               if (item.payload.dedupeSourceKey !== key) {
-                const next: MemoryItem = {
-                  ...item,
-                  payload: { ...item.payload, dedupeSourceKey: key }
+                const next = normalizeMemoryItemForPersist(item)
+                const updateRequest = cursor.update(next)
+                updateRequest.onsuccess = () => {
+                  cursor.continue()
                 }
-                void requestToPromise(cursor.update(MemoryItemSchema.parse(next)))
-                  .then(() => cursor.continue())
-                  .catch(reject)
+                updateRequest.onerror = () =>
+                  reject(updateRequest.error ?? new Error('摘录去重回填 update 失败'))
                 return
               }
             }
@@ -403,8 +443,8 @@ export class MemoryItemRepository {
   }
 
   /**
-   * 单遍扫描当前 owner 未软删书签，按 `corpusSource + remoteId` 建导入映射。
-   * 键口径与 {@link upsertBookmarkFromThirdPartyCorpus} 匹配条件一致（不含 sourceUrl）。
+   * 单遍扫描当前 owner 未软删书签，按 `ownerId+corpusSource+remoteId` 建导入映射。
+   * `listAllActiveByOwner` 默认 newest；`if (!map.has)` 保留最新行，忽略更旧重复。
    */
   async buildThirdPartyCorpusRemoteIdMap(
     corpusSource: ThirdPartyCorpusSource
@@ -421,16 +461,25 @@ export class MemoryItemRepository {
         item.payload.remoteId &&
         item.deletedAt == null
       ) {
-        map.set(item.payload.remoteId, item)
+        const key = buildThirdPartyCorpusImportMapKey(
+          item.ownerId,
+          item.payload.corpusSource,
+          item.payload.remoteId
+        )
+        // 最新优先：先扫到的更新行占坑，后续更旧同键跳过
+        if (!map.has(key)) {
+          map.set(key, item)
+        }
       }
     }
     return map
   }
 
   /**
-   * 从第三方语料导出 upsert Bookmark（corpusSource + remoteId 幂等）。
+   * 从第三方语料导出 upsert Bookmark（ownerId+corpusSource+remoteId 幂等）。
    * 保留已有 note / 行为字段。
-   * @param existingByRemoteId 导入批次传入的内存映射；有则 O(1) 查，并在新建/更新后回写，避免逐条全表扫描。
+   * 映射命中后主键 `getById` 复读最新行；已软删 / owner·corpus 不符按未命中新建。
+   * @param existingByRemoteId 导入批次传入的内存映射（复合键）；有则 O(1) 查，并在新建/更新后回写。
    */
   async upsertBookmarkFromThirdPartyCorpus(
     input: CreateBookmarkInput,
@@ -446,21 +495,41 @@ export class MemoryItemRepository {
     }
 
     const ownerId = await getCurrentOwnerId()
+    const mapKey = buildThirdPartyCorpusImportMapKey(ownerId, corpusSource, remoteId)
     let existing: MemoryItem | undefined
     if (existingByRemoteId) {
-      existing = existingByRemoteId.get(remoteId)
+      existing = existingByRemoteId.get(mapKey)
     } else {
       const existingItems = await this.listByOwnerExhaustive({
         type: 'bookmark',
         scanLabel: 'upsertBookmarkFromThirdPartyCorpus'
       })
+      // newest 在前：find 即最新
       existing = existingItems.find(
         item =>
           item.type === 'bookmark' &&
+          item.ownerId === ownerId &&
           item.payload.corpusSource === corpusSource &&
           item.payload.remoteId === remoteId &&
           item.deletedAt == null
       )
+    }
+
+    // 映射可能过期：主键复读；软删 / 跨桶 / 类型不符 → 当未命中
+    if (existing) {
+      const fresh = await this.getById(existing.id, ownerId, { includeDeleted: true })
+      if (
+        !fresh ||
+        fresh.type !== 'bookmark' ||
+        fresh.deletedAt != null ||
+        fresh.ownerId !== ownerId ||
+        fresh.payload.corpusSource !== corpusSource ||
+        fresh.payload.remoteId !== remoteId
+      ) {
+        existing = undefined
+      } else {
+        existing = fresh
+      }
     }
 
     if (!existing || existing.type !== 'bookmark') {
@@ -468,7 +537,7 @@ export class MemoryItemRepository {
         ...input,
         captureEntry: input.captureEntry ?? 'import'
       })
-      existingByRemoteId?.set(remoteId, created)
+      existingByRemoteId?.set(mapKey, created)
       return created
     }
 
@@ -501,7 +570,7 @@ export class MemoryItemRepository {
     }
 
     await this.put(merged)
-    existingByRemoteId?.set(remoteId, merged)
+    existingByRemoteId?.set(mapKey, merged)
     return merged
   }
 
@@ -513,7 +582,7 @@ export class MemoryItemRepository {
 
     await this.ensureReady()
 
-    const validated = items.map(item => MemoryItemSchema.parse(item))
+    const validated = items.map(item => normalizeMemoryItemForPersist(item))
     const previousById = new Map<string, MemoryItem>()
     for (const item of validated) {
       const previous = await this.getById(item.id, item.ownerId, { includeDeleted: true })
@@ -1328,6 +1397,16 @@ export class MemoryItemRepository {
     } else {
       await keywordIndexRepository.markDirty(fromOwnerId)
     }
+    // 清理 fromOwner 摘录去重 meta 残留（新桶靠写入口补键；旧桶 meta 不可复用）
+    await indexedDBManager.withTransaction(
+      EXCERPT_DEDUPE_META_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(
+          transaction.objectStore(EXCERPT_DEDUPE_META_STORE).delete(fromOwnerId)
+        )
+      }
+    )
     return remapped.length
   }
 
@@ -1342,7 +1421,9 @@ export class MemoryItemRepository {
     await this.ensureReady()
 
     const previous = await this.listAllByOwnerId(ownerId, { includeDeleted: true })
-    const nextItems = items.filter(item => item.ownerId === ownerId)
+    const nextItems = items
+      .filter(item => item.ownerId === ownerId)
+      .map(item => normalizeMemoryItemForPersist(item))
     const previousIds = new Set(previous.map(item => item.id))
     const nextIds = new Set(nextItems.map(item => item.id))
     const removedIds = [...previousIds].filter(id => !nextIds.has(id))
@@ -1368,7 +1449,7 @@ export class MemoryItemRepository {
       })
 
       for (const item of nextItems) {
-        await requestToPromise(store.put(MemoryItemSchema.parse(item)))
+        await requestToPromise(store.put(item))
       }
     })
 
@@ -1574,7 +1655,7 @@ export class MemoryItemRepository {
 
   private async put(item: MemoryItem): Promise<void> {
     await this.ensureReady()
-    const validated = MemoryItemSchema.parse(item)
+    const validated = normalizeMemoryItemForPersist(item)
 
     const previous = await this.getById(validated.id, validated.ownerId, { includeDeleted: true })
 

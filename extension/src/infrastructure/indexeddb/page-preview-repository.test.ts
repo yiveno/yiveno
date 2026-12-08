@@ -23,8 +23,7 @@ import {
   buildPagePreviewId,
   isCapturablePagePreviewUrl,
   normalizePagePreviewUrlKey,
-  PAGE_PREVIEW_OPEN_BACKFILL_MIN_INTERVAL_MS,
-  pickPagePreviewLruVictims
+  PAGE_PREVIEW_OPEN_BACKFILL_MIN_INTERVAL_MS
 } from '@/infrastructure/indexeddb/page-preview-types'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 
@@ -308,62 +307,121 @@ describe('pagePreviewRepository', () => {
     ).not.toBeNull()
     expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(50)
   })
-})
 
-describe('pickPagePreviewLruVictims', () => {
-  it('超条数淘汰最久未展示，保留 keepId', () => {
-    const victims = pickPagePreviewLruVictims(
-      [
-        {
-          id: 'old',
-          byteSize: 10,
-          lastShownAt: '2026-01-01T00:00:00.000Z',
-          capturedAt: '2026-01-01T00:00:00.000Z'
-        },
-        {
-          id: 'mid',
-          byteSize: 10,
-          lastShownAt: '2026-02-01T00:00:00.000Z',
-          capturedAt: '2026-02-01T00:00:00.000Z'
-        },
-        {
-          id: 'keep',
-          byteSize: 10,
-          lastShownAt: '2026-03-01T00:00:00.000Z',
-          capturedAt: '2026-03-01T00:00:00.000Z'
-        }
-      ],
-      'keep',
-      { maxEntries: 2, maxBytes: 10_000 }
+  it('totalBytes 虚高漂移自愈且只触发一次；recompute 不 getAll', async () => {
+    setPagePreviewLruLimitsForTests({ maxEntries: 10, maxBytes: 10_000 })
+    const urlKey = 'https://example.com/drift-high'
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, urlKey),
+      ownerId,
+      urlKey,
+      blob: jpegBlob(40),
+      byteSize: 40,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-01T00:00:00.000Z',
+      lastShownAt: '2026-01-01T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(40)
+
+    // 人为灌入虚高 meta
+    await indexedDBManager.withTransaction(
+      MEMORY_PAGE_PREVIEW_META_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(
+          transaction.objectStore(MEMORY_PAGE_PREVIEW_META_STORE).put({
+            ownerId,
+            totalBytes: 9_999
+          })
+        )
+      }
     )
-    expect(victims).toEqual(['old'])
+
+    const storeGetAllSpy = vi.spyOn(IDBObjectStore.prototype, 'getAll')
+    const indexGetAllSpy = vi.spyOn(IDBIndex.prototype, 'getAll')
+    // 无 victim 可删但仍超上限 → 重算写回
+    setPagePreviewLruLimitsForTests({ maxEntries: 10, maxBytes: 50 })
+    const putKeep = await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, urlKey),
+      ownerId,
+      urlKey,
+      blob: jpegBlob(40),
+      byteSize: 40,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-02T00:00:00.000Z',
+      lastShownAt: '2026-01-02T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(putKeep.evicted).toBe(0)
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(40)
+    expect(storeGetAllSpy).not.toHaveBeenCalled()
+    expect(indexGetAllSpy).not.toHaveBeenCalled()
+    storeGetAllSpy.mockRestore()
+    indexGetAllSpy.mockRestore()
   })
 
-  it('超字节继续淘汰直到回到上限', () => {
-    const victims = pickPagePreviewLruVictims(
-      [
-        {
-          id: 'a',
-          byteSize: 80,
-          lastShownAt: '2026-01-01T00:00:00.000Z',
-          capturedAt: '2026-01-01T00:00:00.000Z'
-        },
-        {
-          id: 'b',
-          byteSize: 80,
-          lastShownAt: '2026-02-01T00:00:00.000Z',
-          capturedAt: '2026-02-01T00:00:00.000Z'
-        },
-        {
-          id: 'keep',
-          byteSize: 50,
-          lastShownAt: '2026-03-01T00:00:00.000Z',
-          capturedAt: '2026-03-01T00:00:00.000Z'
-        }
-      ],
-      'keep',
-      { maxEntries: 10, maxBytes: 100 }
+  it('deleteByUrl 负向漂移触发重算；put 覆盖同 id 字节增减正确', async () => {
+    setPagePreviewLruLimitsForTests({ maxEntries: 10, maxBytes: 10_000 })
+    const a = 'https://example.com/bytes-drift-a'
+    const b = 'https://example.com/bytes-drift-b'
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, a),
+      ownerId,
+      urlKey: a,
+      blob: jpegBlob(100),
+      byteSize: 100,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-01T00:00:00.000Z',
+      lastShownAt: '2026-01-01T00:00:00.000Z',
+      source: 'capture'
+    })
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, b),
+      ownerId,
+      urlKey: b,
+      blob: jpegBlob(50),
+      byteSize: 50,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-02T00:00:00.000Z',
+      lastShownAt: '2026-01-02T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(150)
+
+    // 覆盖 A：100 → 30
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, a),
+      ownerId,
+      urlKey: a,
+      blob: jpegBlob(30),
+      byteSize: 30,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-03T00:00:00.000Z',
+      lastShownAt: '2026-01-03T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(80)
+
+    // 人为把 meta 压低，再删 B → 负向漂移触发重算
+    await indexedDBManager.withTransaction(
+      MEMORY_PAGE_PREVIEW_META_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(
+          transaction.objectStore(MEMORY_PAGE_PREVIEW_META_STORE).put({
+            ownerId,
+            totalBytes: 10
+          })
+        )
+      }
     )
-    expect(victims).toEqual(['a', 'b'])
+    await pagePreviewRepository.deleteByUrl(ownerId, b)
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(30)
   })
 })

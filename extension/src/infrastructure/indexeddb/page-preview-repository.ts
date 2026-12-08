@@ -264,21 +264,17 @@ export class PagePreviewRepository {
 
         await requestToPromise(store.put(toStore))
 
-        // meta 命中：增量维护；缺失/漂移：自愈重算（已含刚写入行，勿再 ±）
+        // meta 命中：增量维护；缺失/负向漂移：自愈重算（已含刚写入行，勿再 ±）
         const metaRaw = await requestToPromise(metaStore.get(toStore.ownerId))
         const metaParsed = PagePreviewMetaRowSchema.safeParse(metaRaw)
         let totalBytes: number
         if (metaParsed.success) {
-          totalBytes = metaParsed.data.totalBytes - previousBytes + toStore.byteSize
-          if (totalBytes < 0) {
-            totalBytes = await recomputePagePreviewTotalBytes(store, toStore.ownerId)
-          }
+          const next = metaParsed.data.totalBytes - previousBytes + toStore.byteSize
+          totalBytes =
+            next < 0 ? await recomputePagePreviewTotalBytes(store, toStore.ownerId) : next
         } else {
           totalBytes = await recomputePagePreviewTotalBytes(store, toStore.ownerId)
         }
-        await requestToPromise(
-          metaStore.put({ ownerId: toStore.ownerId, totalBytes } satisfies PagePreviewMetaRow)
-        )
 
         const limits = resolvePagePreviewLruLimits()
         const ownerIndex = store.index(MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER)
@@ -289,44 +285,41 @@ export class PagePreviewRepository {
           [toStore.ownerId, '\uffff', '\uffff', Number.MAX_SAFE_INTEGER]
         )
 
-        let evicted = 0
-        while (liveCount > limits.maxEntries || totalBytes > limits.maxBytes) {
-          const victim = await new Promise<{
-            id: string
-            byteSize: number
-          } | null>((resolve, reject) => {
-            const request = lruIndex.openKeyCursor(range, 'next')
-            request.onsuccess = () => {
-              const cursor = request.result
-              if (!cursor) {
-                resolve(null)
-                return
-              }
-              const primaryKey = String(cursor.primaryKey)
-              if (primaryKey === toStore.id) {
-                cursor.continue()
-                return
-              }
-              const key = cursor.key
-              const byteSize = Array.isArray(key) && typeof key[3] === 'number' ? key[3] : 0
-              resolve({ id: primaryKey, byteSize })
-            }
-            request.onerror = () =>
-              reject(request.error ?? new Error('page_preview LRU keyCursor 失败'))
-          })
-          if (!victim) {
-            break
-          }
+        // 单次 key cursor 顺序收集 victims；结束一次性删 + 写 meta
+        const victims = await collectPagePreviewEvictionVictims(
+          lruIndex,
+          range,
+          toStore.id,
+          liveCount,
+          totalBytes,
+          limits
+        )
+        for (const victim of victims) {
           await requestToPromise(store.delete(victim.id))
           liveCount -= 1
-          totalBytes = Math.max(0, totalBytes - victim.byteSize)
-          evicted += 1
-          await requestToPromise(
-            metaStore.put({ ownerId: toStore.ownerId, totalBytes } satisfies PagePreviewMetaRow)
-          )
+          totalBytes -= victim.byteSize
         }
 
-        return { evicted }
+        if (totalBytes < 0) {
+          totalBytes = await recomputePagePreviewTotalBytes(store, toStore.ownerId)
+        } else if (
+          victims.length === 0 &&
+          (totalBytes > limits.maxBytes ||
+            (liveCount === 1 && totalBytes !== toStore.byteSize) ||
+            (liveCount === 0 && totalBytes !== 0))
+        ) {
+          // 无 victim 可删但仍超上限 / 与 keep 不符 → 虚高 meta，重算写回
+          totalBytes = await recomputePagePreviewTotalBytes(store, toStore.ownerId)
+        }
+
+        await requestToPromise(
+          metaStore.put({
+            ownerId: toStore.ownerId,
+            totalBytes
+          } satisfies PagePreviewMetaRow)
+        )
+
+        return { evicted: victims.length }
       }
     )
   }
@@ -348,9 +341,13 @@ export class PagePreviewRepository {
         await requestToPromise(store.delete(id))
         const metaRaw = await requestToPromise(metaStore.get(ownerId))
         const metaParsed = PagePreviewMetaRowSchema.safeParse(metaRaw)
-        const totalBytes = metaParsed.success
-          ? Math.max(0, metaParsed.data.totalBytes - existing.byteSize)
-          : await recomputePagePreviewTotalBytes(store, ownerId)
+        let totalBytes: number
+        if (metaParsed.success) {
+          const next = metaParsed.data.totalBytes - existing.byteSize
+          totalBytes = next < 0 ? await recomputePagePreviewTotalBytes(store, ownerId) : next
+        } else {
+          totalBytes = await recomputePagePreviewTotalBytes(store, ownerId)
+        }
         await requestToPromise(metaStore.put({ ownerId, totalBytes } satisfies PagePreviewMetaRow))
         return true
       }
@@ -411,6 +408,11 @@ export class PagePreviewRepository {
         const fromKeys = (await requestToPromise(
           fromIndex.getAllKeys(fromOwnerId)
         )) as IDBValidKey[]
+        // 无源行：仅清 from meta，不重算 to 桶
+        if (fromKeys.length === 0) {
+          await requestToPromise(metaStore.delete(fromOwnerId))
+          return 0
+        }
         const incoming: PagePreviewStoredRow[] = []
         for (const key of fromKeys) {
           const stored = parseStoredRow(await requestToPromise(store.get(key)))
@@ -442,10 +444,7 @@ export class PagePreviewRepository {
         }
 
         await requestToPromise(metaStore.delete(fromOwnerId))
-        const totalBytes = await recomputePagePreviewTotalBytes(store, toOwnerId)
-        await requestToPromise(
-          metaStore.put({ ownerId: toOwnerId, totalBytes } satisfies PagePreviewMetaRow)
-        )
+        let totalBytes = await recomputePagePreviewTotalBytes(store, toOwnerId)
 
         const limits = resolvePagePreviewLruLimits()
         const ownerIndex = store.index(MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER)
@@ -455,45 +454,37 @@ export class PagePreviewRepository {
           [toOwnerId, '', '', 0],
           [toOwnerId, '\uffff', '\uffff', Number.MAX_SAFE_INTEGER]
         )
-        let evicted = 0
-        let bytes = totalBytes
-        while (liveCount > limits.maxEntries || bytes > limits.maxBytes) {
-          const victim = await new Promise<{
-            id: string
-            byteSize: number
-          } | null>((resolve, reject) => {
-            const request = lruIndex.openKeyCursor(range, 'next')
-            request.onsuccess = () => {
-              const cursor = request.result
-              if (!cursor) {
-                resolve(null)
-                return
-              }
-              const key = cursor.key
-              const byteSize = Array.isArray(key) && typeof key[3] === 'number' ? key[3] : 0
-              resolve({ id: String(cursor.primaryKey), byteSize })
-            }
-            request.onerror = () =>
-              reject(request.error ?? new Error('page_preview remap LRU keyCursor 失败'))
-          })
-          if (!victim) {
-            break
-          }
+        const victims = await collectPagePreviewEvictionVictims(
+          lruIndex,
+          range,
+          /* keepId */ '',
+          liveCount,
+          totalBytes,
+          limits
+        )
+        for (const victim of victims) {
           await requestToPromise(store.delete(victim.id))
           liveCount -= 1
-          bytes = Math.max(0, bytes - victim.byteSize)
-          evicted += 1
-          await requestToPromise(
-            metaStore.put({ ownerId: toOwnerId, totalBytes: bytes } satisfies PagePreviewMetaRow)
-          )
+          totalBytes -= victim.byteSize
         }
+        if (totalBytes < 0) {
+          totalBytes = await recomputePagePreviewTotalBytes(store, toOwnerId)
+        } else if (
+          victims.length === 0 &&
+          (totalBytes > limits.maxBytes || (liveCount === 0 && totalBytes !== 0))
+        ) {
+          totalBytes = await recomputePagePreviewTotalBytes(store, toOwnerId)
+        }
+        await requestToPromise(
+          metaStore.put({ ownerId: toOwnerId, totalBytes } satisfies PagePreviewMetaRow)
+        )
 
         if (remapped > 0) {
           logger.info('PagePreview', '已 remap 页预览 owner', {
             fromOwnerId,
             toOwnerId,
             remapped,
-            evicted
+            evicted: victims.length
           })
         }
         return remapped
@@ -502,7 +493,7 @@ export class PagePreviewRepository {
   }
 }
 
-/** 读 meta.totalBytes；缺失/异常则按 owner 索引重算（自愈；正常路径不全扫）。 */
+/** 读 meta.totalBytes；缺失/异常则按 LRU 复合索引 key 分量重算（自愈；零 ArrayBuffer）。 */
 async function readOrHealPagePreviewTotalBytes(
   store: IDBObjectStore,
   metaStore: IDBObjectStore,
@@ -516,21 +507,78 @@ async function readOrHealPagePreviewTotalBytes(
   return recomputePagePreviewTotalBytes(store, ownerId)
 }
 
-/** 一次性按 owner 累加 byteSize（自愈/remap；只读该 owner 的行）。 */
+/**
+ * 走 `by_owner_shown_lru` openKeyCursor，累加 key 的 byteSize 分量；不加载 ArrayBuffer。
+ */
 async function recomputePagePreviewTotalBytes(
   store: IDBObjectStore,
   ownerId: string
 ): Promise<number> {
-  const index = store.index(MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER)
-  const raws = (await requestToPromise(index.getAll(ownerId))) as unknown[]
-  let total = 0
-  for (const raw of raws) {
-    const row = parseStoredRow(raw)
-    if (row != null && row.ownerId === ownerId) {
-      total += row.byteSize
+  const lruIndex = store.index(MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN_LRU)
+  const range = IDBKeyRange.bound(
+    [ownerId, '', '', 0],
+    [ownerId, '\uffff', '\uffff', Number.MAX_SAFE_INTEGER]
+  )
+  return new Promise<number>((resolve, reject) => {
+    let total = 0
+    const request = lruIndex.openKeyCursor(range, 'next')
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor) {
+        resolve(total)
+        return
+      }
+      const key = cursor.key
+      if (Array.isArray(key) && typeof key[3] === 'number') {
+        total += key[3]
+      }
+      cursor.continue()
     }
+    request.onerror = () =>
+      reject(request.error ?? new Error('page_preview totalBytes keyCursor 重算失败'))
+  })
+}
+
+/**
+ * 单次 key cursor 按 LRU 顺序收集淘汰 victims（跳过 keepId）；不删行、不写 meta。
+ */
+async function collectPagePreviewEvictionVictims(
+  lruIndex: IDBIndex,
+  range: IDBKeyRange,
+  keepId: string,
+  liveCount: number,
+  totalBytes: number,
+  limits: { maxEntries: number; maxBytes: number }
+): Promise<Array<{ id: string; byteSize: number }>> {
+  if (liveCount <= limits.maxEntries && totalBytes <= limits.maxBytes) {
+    return []
   }
-  return total
+  return new Promise((resolve, reject) => {
+    const victims: Array<{ id: string; byteSize: number }> = []
+    let projectedCount = liveCount
+    let projectedBytes = totalBytes
+    const request = lruIndex.openKeyCursor(range, 'next')
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor || (projectedCount <= limits.maxEntries && projectedBytes <= limits.maxBytes)) {
+        resolve(victims)
+        return
+      }
+      const primaryKey = String(cursor.primaryKey)
+      if (keepId && primaryKey === keepId) {
+        cursor.continue()
+        return
+      }
+      const key = cursor.key
+      const byteSize = Array.isArray(key) && typeof key[3] === 'number' ? key[3] : 0
+      victims.push({ id: primaryKey, byteSize })
+      projectedCount -= 1
+      projectedBytes -= byteSize
+      cursor.continue()
+    }
+    request.onerror = () =>
+      reject(request.error ?? new Error('page_preview LRU 收集 keyCursor 失败'))
+  })
 }
 
 /** 解析 IDB 落盘行（含 bytes；remap 用）。 */

@@ -38,7 +38,7 @@ import {
 import type { IndexedDBDefinition } from '@/infrastructure/indexeddb/manager'
 
 /** 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引。 */
-function upgradeMemoryDatabase(
+export function upgradeMemoryDatabase(
   database: IDBDatabase,
   transaction: IDBTransaction,
   oldVersion: number

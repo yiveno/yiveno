@@ -1,6 +1,6 @@
 /**
  * `memory_region_previews`：按 memoryItemId 存框选裁剪 JPEG。
- * 本地-only；不进 Backup / 云同步。上限见 pickRegionPreviewEvictionVictims。
+ * 本地-only；不进 Backup / 云同步。超条数时按 capturedAt 升序淘汰（openKeyCursor，不 getAll）。
  */
 
 import {
@@ -119,34 +119,36 @@ export class RegionPreviewRepository {
         await requestToPromise(store.put(stored))
 
         const maxEntries = resolveRegionPreviewMaxEntries()
-        let liveCount = await requestToPromise(store.count())
+        const liveCount = await requestToPromise(store.count())
         const capturedIndex = store.index(MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED)
-        const victims: string[] = []
-        while (liveCount > maxEntries) {
-          const victimId = await new Promise<string | null>((resolve, reject) => {
-            const request = capturedIndex.openKeyCursor(null, 'next')
-            request.onsuccess = () => {
-              const cursor = request.result
-              if (!cursor) {
-                resolve(null)
-                return
-              }
-              const primaryKey = String(cursor.primaryKey)
-              if (primaryKey === stored.id) {
-                cursor.continue()
-                return
-              }
-              resolve(primaryKey)
-            }
-            request.onerror = () =>
-              reject(request.error ?? new Error('region_preview LRU keyCursor 失败'))
-          })
-          if (!victimId) {
-            break
-          }
+        // 单次 key cursor 收集 victims，结束一次性删除（与 page_preview 同口径）
+        const victims =
+          liveCount <= maxEntries
+            ? []
+            : await new Promise<string[]>((resolve, reject) => {
+                const collected: string[] = []
+                let projected = liveCount
+                const request = capturedIndex.openKeyCursor(null, 'next')
+                request.onsuccess = () => {
+                  const cursor = request.result
+                  if (!cursor || projected <= maxEntries) {
+                    resolve(collected)
+                    return
+                  }
+                  const primaryKey = String(cursor.primaryKey)
+                  if (primaryKey === stored.id) {
+                    cursor.continue()
+                    return
+                  }
+                  collected.push(primaryKey)
+                  projected -= 1
+                  cursor.continue()
+                }
+                request.onerror = () =>
+                  reject(request.error ?? new Error('region_preview LRU keyCursor 失败'))
+              })
+        for (const victimId of victims) {
           await requestToPromise(store.delete(victimId))
-          liveCount -= 1
-          victims.push(victimId)
         }
         if (victims.length > 0) {
           logger.info('RegionPreview', '淘汰旧框选裁剪', {

@@ -126,7 +126,7 @@ async function runImport(input: {
 
     let importedCount = 0
 
-    // 导入开始单遍建 remoteId 映射；逐条 upsert 改查映射（匹配键 = corpusSource+remoteId）
+    // 导入开始单遍建映射；逐条 upsert 改查映射（复合键 = ownerId+corpusSource+remoteId）
     const existingByRemoteId = await memoryItemService.buildThirdPartyCorpusRemoteIdMap(
       input.source
     )
