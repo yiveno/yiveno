@@ -3,11 +3,11 @@ export type SettingsSectionId =
   | 'account' // 账户：资料 / 登录 / 退出 / 删除账户
   | 'plan_usage' // 使用情况：套餐 / 配额 / 金库资产
   | 'sync' // 同步：云同步开关 / 立即同步 / 卸载前提示
-  | 'capture' // 保存：划词浮层 / 书签灌库
-  | 'third_party' // 第三方数据：Raindrop / Pocket 导入与按来源管理
+  | 'capture' // 保存与导入：划词浮层 / 书签灌库 / 第三方导入
   | 'shortcuts' // 快捷键：展示绑定；改键跳转 Chrome 原生页
   | 'ai' // AI：开关与模型说明
-  | 'privacy' // 数据与隐私：说明卡 / MCP / 备份 / 本机适应 / 清除删除
+  | 'privacy' // 隐私与学习：说明卡 / MCP / 本机适应 / 浏览行为
+  | 'data_management' // 数据管理：备份 / 清空本机 / 删云端记忆
   | 'help_legal' // 帮助与法律：FAQ / 联系支持 / 定价 / 隐私政策 / 服务条款
   | 'language' // 界面语言：system / en / zh_CN
 
@@ -22,18 +22,18 @@ export interface SettingsSectionTabDef {
     | 'settings_tab_account'
     | 'settings_tab_plan_usage'
     | 'settings_tab_sync'
-    | 'settings_tab_capture'
-    | 'settings_tab_third_party'
+    | 'settings_tab_capture_import'
     | 'settings_tab_shortcuts'
     | 'settings_tab_ai'
-    | 'settings_tab_privacy'
+    | 'settings_tab_privacy_learning'
+    | 'settings_tab_data_management'
     | 'settings_tab_help_legal'
     | 'settings_tab_language'
   /** 该项为组内首栏时带分组标题；其余项省略。 */
   groupLabelKey?: SettingsNavGroupLabelKey
 }
 
-/** 默认分区：划词保存相关开关。 */
+/** 默认分区：保存与导入。 */
 export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = 'capture'
 
 /**
@@ -56,34 +56,39 @@ export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
   { id: 'account', labelKey: 'settings_tab_account', groupLabelKey: 'settings_nav_group_account' },
   { id: 'plan_usage', labelKey: 'settings_tab_plan_usage' },
   { id: 'sync', labelKey: 'settings_tab_sync' },
-  { id: 'capture', labelKey: 'settings_tab_capture', groupLabelKey: 'settings_nav_group_app' },
-  { id: 'third_party', labelKey: 'settings_tab_third_party' },
-  { id: 'shortcuts', labelKey: 'settings_tab_shortcuts' },
+  {
+    id: 'capture',
+    labelKey: 'settings_tab_capture_import',
+    groupLabelKey: 'settings_nav_group_app'
+  },
   { id: 'ai', labelKey: 'settings_tab_ai' },
+  { id: 'shortcuts', labelKey: 'settings_tab_shortcuts' },
   { id: 'language', labelKey: 'settings_tab_language' },
   {
     id: 'privacy',
-    labelKey: 'settings_tab_privacy',
+    labelKey: 'settings_tab_privacy_learning',
     groupLabelKey: 'settings_nav_group_data_support'
   },
+  { id: 'data_management', labelKey: 'settings_tab_data_management' },
   { id: 'help_legal', labelKey: 'settings_tab_help_legal' }
 ] as const
 
 /**
  * 旧深链别名 → 现分区。
- * `account_sync` → 账户（原「账户与同步」已拆三栏）；
- * `usage` → 保存（勿改指 plan_usage）；`data` → 数据与隐私；
+ * `account_sync` → 账户；`usage` → 保存与导入（勿改指 plan_usage）；
+ * `third_party` → 保存与导入（原独立栏已并入）；`data` → 隐私与学习；
  * `help` / `legal` → 帮助与法律。
  */
 const LEGACY_SECTION_ALIASES: Readonly<Record<string, SettingsSectionId>> = {
   account_sync: 'account',
   usage: 'capture',
+  third_party: 'capture',
   data: 'privacy',
   help: 'help_legal',
   legal: 'help_legal'
 }
 
-/** 解析分区定义；非法值回退默认「保存」（勿用侧栏首项 account）。 */
+/** 解析分区定义；非法值回退默认「保存与导入」（勿用侧栏首项 account）。 */
 export function resolveSettingsSectionTab(id: string | null | undefined): SettingsSectionTabDef {
   const normalized = id == null ? '' : (LEGACY_SECTION_ALIASES[id] ?? id)
   const found = SETTINGS_SECTION_TABS.find(tab => tab.id === normalized)
@@ -109,7 +114,7 @@ export function parseSettingsSectionFromLocationSearch(search: string): Settings
 
 /**
  * 将设置分区写入 search 字符串。
- * 默认「保存」时去掉 section，避免多余 `?section=capture`。
+ * 默认「保存与导入」时去掉 section，避免多余 `?section=capture`。
  */
 export function buildSettingsSectionLocationSearch(
   section: SettingsSectionId,

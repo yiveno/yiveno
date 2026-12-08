@@ -177,11 +177,13 @@
 }
 
 /** 状态行与删除行之间：ActionRow 自有 + 规则够不着状态行 */
-.settings-group__card .settings-third-party-status + .settings-action-row--embedded {
+.settings-group__card .settings-third-party-status + .settings-action-row--embedded,
+.settings-group__card .settings-third-party-status + .settings-field-row {
   border-top: 1px solid var(--border);
 }
 
-.settings-group__card .settings-group__status + .settings-toggle {
+.settings-group__card .settings-group__status + .settings-toggle,
+.settings-group__card .settings-group__status + .settings-field-row {
   border-top: 1px solid var(--border);
 }
 
@@ -204,6 +206,7 @@
 
 .settings-group__card .settings-long-running-progress + .settings-toggle,
 .settings-group__card .settings-long-running-progress + .settings-action-row--embedded,
+.settings-group__card .settings-long-running-progress + .settings-field-row,
 .settings-group__card .settings-long-running-progress + .settings-third-party-status {
   border-top: 1px solid var(--border);
 }
@@ -235,7 +238,8 @@
   border-top: 1px solid var(--border);
 }
 
-.settings-group__card .settings-command-list + .settings-action-row--embedded {
+.settings-group__card .settings-command-list + .settings-action-row--embedded,
+.settings-group__card .settings-command-list + .settings-field-row {
   border-top: 1px solid var(--border);
 }
 
@@ -245,7 +249,8 @@
   background: transparent;
 }
 
-.settings-group__card .settings-toggle + .settings-details {
+.settings-group__card .settings-toggle + .settings-details,
+.settings-group__card .settings-field-row + .settings-details {
   border-top: 1px solid var(--border);
 }
 
@@ -264,7 +269,8 @@
 }
 
 /** adaptation：删除块与清除行不是兄弟，补分隔线 */
-.settings-group__card .settings-dual-thread-block + .settings-action-row--embedded {
+.settings-group__card .settings-dual-thread-block + .settings-action-row--embedded,
+.settings-group__card .settings-dual-thread-block + .settings-field-row {
   border-top: 1px solid var(--border);
 }
 
@@ -377,8 +383,14 @@
   border-top: 1px solid var(--border);
 }
 
-.settings-dual-thread-block > .settings-toggle-hint {
+.settings-dual-thread-block > .settings-toggle-hint,
+.settings-dual-thread-block > .settings-field-row__hint {
   padding-inline: var(--space-md);
+}
+
+.settings-dual-thread-block > .settings-field-row {
+  /* 块内字段行自带左右 padding，不再叠外边距 */
+  margin: 0;
 }
 
 .settings-dual-thread-block > .settings-details {
@@ -802,9 +814,21 @@
   cursor: pointer;
 }
 
+/** 语言单选：与字段行基座对齐（左文案、右控件） */
+.settings-language-option.settings-field-row {
+  align-items: center;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
 .settings-language-option input {
   flex-shrink: 0;
   margin-top: 0.2rem;
+}
+
+.settings-language-option.settings-field-row input {
+  margin-top: 0;
 }
 
 .settings-language-option__copy {

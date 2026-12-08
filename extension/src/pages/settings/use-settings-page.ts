@@ -470,20 +470,19 @@ export function useSettingsPage() {
         void loadVaultInventoryCounts()
         void refreshSyncStatus()
       }
-      if (section === 'third_party') {
-        void loadThirdPartyCorpusSummary()
-      }
-      if (section === 'privacy') {
-        void loadDualThreadLearningStatus()
-      }
       if (section === 'account' || section === 'sync') {
         void refreshSyncStatus()
       }
       if (section === 'capture') {
         void loadChromeBookmarkImportStatus()
-        void refreshBehaviorImportStatus()
+        void loadThirdPartyCorpusSummary()
       } else {
         stopBookmarkImportPolling()
+      }
+      if (section === 'privacy') {
+        void loadDualThreadLearningStatus()
+        void refreshBehaviorImportStatus()
+      } else {
         stopBehaviorImportPolling()
       }
     },
@@ -2329,19 +2328,19 @@ export function useSettingsPage() {
   let stopWatchWebsiteAuthUi: (() => void) | null = null
 
   /**
-   * 深链 hash（如空库「同步书签」→ `#chrome-bookmark-sync`）：
-   * 切到保存分区并滚到目标开关。
+   * 深链 hash：
+   * `#chrome-bookmark-sync` → 保存与导入；`#behavior-history-import` → 隐私与学习。
    */
   function scrollToSettingsHashTarget(): void {
     const raw = window.location.hash.replace(/^#/, '').trim()
     if (!raw) {
       return
     }
-    if (
-      (raw === SETTINGS_HASH_CHROME_BOOKMARK_SYNC || raw === SETTINGS_HASH_BEHAVIOR_IMPORT) &&
-      activeSection.value !== 'capture'
-    ) {
+    if (raw === SETTINGS_HASH_CHROME_BOOKMARK_SYNC && activeSection.value !== 'capture') {
       activeSection.value = DEFAULT_SETTINGS_SECTION
+    }
+    if (raw === SETTINGS_HASH_BEHAVIOR_IMPORT && activeSection.value !== 'privacy') {
+      activeSection.value = 'privacy'
     }
     requestAnimationFrame(() => {
       const el = document.getElementById(raw)

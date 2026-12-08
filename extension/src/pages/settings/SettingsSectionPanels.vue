@@ -12,7 +12,6 @@ import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
-import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
 import {
   formatDualThreadLearningTimingMs,
@@ -283,7 +282,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
     <div class="settings-block" aria-labelledby="settings-capture-heading">
       <div class="settings-section-head">
         <h2 id="settings-capture-heading" class="settings-section-title">
-          {{ t('settings_tab_capture') }}
+          {{ t('settings_tab_capture_import') }}
         </h2>
       </div>
 
@@ -291,31 +290,30 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
         <div class="settings-card-stack" aria-hidden="true">
           <section class="settings-group">
+            <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
             <div class="settings-group__card">
-              <div
-                v-for="index in 3"
-                :key="`capture-skel-${index}`"
-                class="settings-skeleton-toggle"
-              >
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="42%" height="14px" />
-                  <AppSkeleton width="78%" height="12px" />
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="78%" height="calc(var(--text-meta) * var(--leading-snug))" />
                 </div>
                 <AppSkeleton width="40px" height="24px" radius="999px" />
               </div>
             </div>
           </section>
           <section class="settings-group">
-            <AppSkeleton width="28%" height="12px" />
+            <h3 class="settings-group__label">
+              {{ t('settings_capture_group_chrome_bookmarks') }}
+            </h3>
             <div class="settings-group__card">
               <div
                 v-for="index in 2"
-                :key="`behavior-skel-${index}`"
-                class="settings-skeleton-toggle"
+                :key="`capture-bookmark-skel-${index}`"
+                class="settings-field-row"
               >
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="48%" height="14px" />
-                  <AppSkeleton width="72%" height="12px" />
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="48%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="72%" height="calc(var(--text-meta) * var(--leading-snug))" />
                 </div>
                 <AppSkeleton width="40px" height="24px" radius="999px" />
               </div>
@@ -336,42 +334,58 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
 
       <template v-else>
         <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_tab_capture')">
+          <section class="settings-group" :aria-label="t('settings_capture_group_save')">
+            <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
             <div class="settings-group__card">
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_toggle_selection_toolbar')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_toggle_selection_toolbar_hint')
-                  }}</span>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_toggle_selection_toolbar') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_toggle_selection_toolbar_hint') }}
+                  </p>
                 </div>
-                <AppSwitch
-                  :aria-label="t('settings_toggle_selection_toolbar')"
-                  :model-value="selectionToolbarEnabled"
-                  :busy="savingSelectionToolbar"
-                  @update:model-value="handleSelectionToolbarToggle"
-                />
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :aria-label="t('settings_toggle_selection_toolbar')"
+                    :model-value="selectionToolbarEnabled"
+                    :busy="savingSelectionToolbar"
+                    @update:model-value="handleSelectionToolbarToggle"
+                  />
+                </div>
               </div>
-              <div :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC" class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_toggle_chrome_bookmark_sync')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_chrome_bookmark_sync_intro')
-                  }}</span>
-                  <span v-if="chromeBookmarkSyncEnabled" class="settings-toggle-hint">{{
-                    t('settings_chrome_bookmark_sync_off_note')
-                  }}</span>
+            </div>
+          </section>
+
+          <section
+            class="settings-group"
+            :aria-label="t('settings_capture_group_chrome_bookmarks')"
+          >
+            <h3 class="settings-group__label">
+              {{ t('settings_capture_group_chrome_bookmarks') }}
+            </h3>
+            <div class="settings-group__card">
+              <div :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_toggle_chrome_bookmark_sync') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_chrome_bookmark_sync_intro') }}
+                  </p>
+                  <p v-if="chromeBookmarkSyncEnabled" class="settings-field-row__hint">
+                    {{ t('settings_chrome_bookmark_sync_off_note') }}
+                  </p>
                 </div>
-                <AppSwitch
-                  :aria-label="t('settings_toggle_chrome_bookmark_sync')"
-                  :model-value="chromeBookmarkSyncEnabled"
-                  :busy="savingChromeBookmarkSync"
-                  @update:model-value="handleChromeBookmarkSyncToggle"
-                />
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :aria-label="t('settings_toggle_chrome_bookmark_sync')"
+                    :model-value="chromeBookmarkSyncEnabled"
+                    :busy="savingChromeBookmarkSync"
+                    @update:model-value="handleChromeBookmarkSyncToggle"
+                  />
+                </div>
               </div>
               <p
                 v-if="chromeBookmarkImportStatusKind !== 'none'"
@@ -397,143 +411,78 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                 :value="chromeBookmarkImportProgressValue ?? undefined"
                 :aria-label="chromeBookmarkImportStatusCopy"
               />
-              <div v-if="showChromeBookmarkImportEntry" class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_chrome_bookmark_import_title')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_chrome_bookmark_import_hint')
-                  }}</span>
-                  <span
+              <div v-if="showChromeBookmarkImportEntry" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_chrome_bookmark_import_title') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_chrome_bookmark_import_hint') }}
+                  </p>
+                  <p
                     v-if="reimportChromeBookmarksDone"
-                    class="settings-toggle-hint"
+                    class="settings-field-row__hint"
                     role="status"
                   >
                     {{ reimportChromeBookmarksDoneText }}
-                  </span>
+                  </p>
                 </div>
-                <AppButton
-                  type="button"
-                  variant="tonal"
-                  :busy="
-                    reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
-                  "
-                  @click="handleImportChromeBookmarks"
-                >
-                  {{
-                    chromeBookmarkImportIsReimport
-                      ? t('settings_action_reimport_chrome_bookmarks')
-                      : t('settings_action_import_chrome_bookmarks')
-                  }}
-                </AppButton>
-              </div>
-            </div>
-
-            <div class="settings-card-stack">
-              <section class="settings-group" :aria-label="t('settings_behavior_group_label')">
-                <h3 class="settings-group__label">{{ t('settings_behavior_group_label') }}</h3>
-                <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-toggle">
-                  <div class="settings-toggle-copy">
-                    <span class="settings-toggle-title">{{
-                      t('settings_behavior_toggle_title')
-                    }}</span>
-                    <span class="settings-toggle-hint">{{
-                      t('settings_behavior_toggle_hint')
-                    }}</span>
-                    <span
-                      v-if="behaviorImportStatusCopy"
-                      class="settings-toggle-hint"
-                      role="status"
-                    >
-                      {{ behaviorImportStatusCopy }}
-                    </span>
-                  </div>
-                  <AppSwitch
-                    :aria-label="t('settings_behavior_toggle_title')"
-                    :model-value="behaviorHistoryEnabled"
-                    :busy="savingBehaviorHistory"
-                    @update:model-value="handleBehaviorHistoryToggle"
-                  />
-                </div>
-                <AppLinearProgress
-                  v-if="showBehaviorImportProgress"
-                  class="settings-long-running-progress"
-                  :aria-label="
-                    behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
-                  "
-                />
-                <div class="settings-toggle">
-                  <div class="settings-toggle-copy">
-                    <span class="settings-toggle-title">{{
-                      t('settings_behavior_clear_title')
-                    }}</span>
-                    <span class="settings-toggle-hint">{{
-                      t('settings_behavior_clear_hint')
-                    }}</span>
-                    <span v-if="behaviorClearDone" class="settings-toggle-hint" role="status">
-                      {{ t('settings_behavior_clear_done') }}
-                    </span>
-                  </div>
+                <div class="settings-field-row__value">
                   <AppButton
                     type="button"
                     variant="tonal"
-                    :busy="behaviorClearBusy"
-                    :busy-label="t('settings_privacy_working')"
-                    @click="handleClearBehaviorHistory"
+                    :busy="
+                      reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
+                    "
+                    @click="handleImportChromeBookmarks"
                   >
-                    {{ t('settings_behavior_clear_action') }}
+                    {{
+                      chromeBookmarkImportIsReimport
+                        ? t('settings_action_reimport_chrome_bookmarks')
+                        : t('settings_action_import_chrome_bookmarks')
+                    }}
                   </AppButton>
                 </div>
-              </section>
+              </div>
             </div>
+          </section>
+
+          <section class="settings-group" :aria-label="t('settings_tab_third_party')">
+            <h3 class="settings-group__label">{{ t('settings_tab_third_party') }}</h3>
+            <SettingsThirdPartySourceGroup
+              source="raindrop"
+              title-key="settings_data_import_raindrop"
+              guide-key="settings_third_party_import_raindrop_guide"
+              accept=".html,.htm,.csv,.json,text/html,text/csv,application/json"
+              :bind-file-input="bindRaindropFileInput"
+              :on-pick-file="handlePickRaindropImportFile"
+              :on-file-selected="handleRaindropFileSelected"
+            />
+
+            <SettingsThirdPartySourceGroup
+              source="pocket"
+              title-key="settings_data_import_pocket"
+              guide-key="settings_third_party_import_pocket_guide"
+              accept=".html,.htm,text/html"
+              :bind-file-input="bindPocketFileInput"
+              :on-pick-file="handlePickPocketImportFile"
+              :on-file-selected="handlePocketFileSelected"
+            />
+
+            <AppButton
+              v-if="thirdPartyCorpusSummary === null && !thirdPartySummaryLoading"
+              type="button"
+              variant="outlined"
+              @click="loadThirdPartyCorpusSummary"
+            >
+              {{ t('action_retry') }}
+            </AppButton>
           </section>
         </div>
       </template>
       <p v-if="settingsState === 'ready' && settingsError" class="settings-error" role="alert">
         {{ settingsError }}
       </p>
-    </div>
-  </template>
-
-  <template v-else-if="activeSection === 'third_party'">
-    <div class="settings-block" aria-labelledby="settings-third-party-heading">
-      <div class="settings-section-head">
-        <h2 id="settings-third-party-heading" class="settings-section-title">
-          {{ t('settings_tab_third_party') }}
-        </h2>
-      </div>
-
-      <div class="settings-card-stack">
-        <SettingsThirdPartySourceGroup
-          source="raindrop"
-          title-key="settings_data_import_raindrop"
-          guide-key="settings_third_party_import_raindrop_guide"
-          accept=".html,.htm,.csv,.json,text/html,text/csv,application/json"
-          :bind-file-input="bindRaindropFileInput"
-          :on-pick-file="handlePickRaindropImportFile"
-          :on-file-selected="handleRaindropFileSelected"
-        />
-
-        <SettingsThirdPartySourceGroup
-          source="pocket"
-          title-key="settings_data_import_pocket"
-          guide-key="settings_third_party_import_pocket_guide"
-          accept=".html,.htm,text/html"
-          :bind-file-input="bindPocketFileInput"
-          :on-pick-file="handlePickPocketImportFile"
-          :on-file-selected="handlePocketFileSelected"
-        />
-
-        <AppButton
-          v-if="thirdPartyCorpusSummary === null && !thirdPartySummaryLoading"
-          type="button"
-          variant="outlined"
-          @click="loadThirdPartyCorpusSummary"
-        >
-          {{ t('action_retry') }}
-        </AppButton>
-      </div>
     </div>
   </template>
 
@@ -551,28 +500,31 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           <section class="settings-group">
             <div class="settings-group__card">
               <ul class="settings-command-list">
-                <li
-                  v-for="index in 5"
-                  :key="`command-skel-${index}`"
-                  class="settings-skeleton-command-row"
-                >
-                  <div class="settings-skeleton-toggle__copy">
-                    <AppSkeleton width="52%" height="14px" />
-                    <AppSkeleton width="36%" height="12px" />
+                <li v-for="index in 5" :key="`command-skel-${index}`" class="settings-field-row">
+                  <div class="settings-field-row__copy">
+                    <AppSkeleton
+                      width="52%"
+                      height="calc(var(--text-body) * var(--leading-snug))"
+                    />
+                    <AppSkeleton
+                      width="36%"
+                      height="calc(var(--text-meta) * var(--leading-snug))"
+                    />
                   </div>
                   <AppSkeleton width="72px" height="28px" radius="var(--radius-sm)" />
                 </li>
               </ul>
-              <div class="settings-skeleton-toggle">
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="44%" height="14px" />
-                  <AppSkeleton width="80%" height="12px" />
-                  <AppSkeleton width="64%" height="12px" />
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="44%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="80%" height="calc(var(--text-meta) * var(--leading-snug))" />
                 </div>
                 <AppSkeleton width="40px" height="24px" radius="999px" />
               </div>
-              <div class="settings-skeleton-action-row">
-                <AppSkeleton width="46%" height="14px" />
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="46%" height="calc(var(--text-body) * var(--leading-snug))" />
+                </div>
                 <AppSkeleton width="96px" height="32px" radius="var(--radius-sm)" />
               </div>
             </div>
@@ -619,36 +571,43 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                 </li>
               </ul>
 
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_voice_recall_open_title')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_voice_recall_open_hint')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{ t('settings_voice_recall_privacy') }}</span>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_voice_recall_open_title') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_voice_recall_open_hint') }}
+                  </p>
+                  <p class="settings-field-row__hint">{{ t('settings_voice_recall_privacy') }}</p>
                 </div>
-                <AppSwitch
-                  :aria-label="t('settings_voice_recall_open_title')"
-                  :model-value="voiceRecallOpenEnabled"
-                  :busy="savingVoiceRecallOpen"
-                  @update:model-value="handleVoiceRecallOpenToggle"
-                />
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :aria-label="t('settings_voice_recall_open_title')"
+                    :model-value="voiceRecallOpenEnabled"
+                    :busy="savingVoiceRecallOpen"
+                    @update:model-value="handleVoiceRecallOpenToggle"
+                  />
+                </div>
               </div>
 
-              <SettingsActionRow surface="embedded" :title="t('settings_open_shortcuts')">
-                <AppButton
-                  type="button"
-                  :busy="openingShortcuts"
-                  :busy-label="t('settings_opening_shortcuts')"
-                  :title="t('settings_open_shortcuts')"
-                  variant="outlined"
-                  @click="handleOpenShortcutsPage"
-                >
-                  {{ t('settings_open_shortcuts_action') }}
-                </AppButton>
-              </SettingsActionRow>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_open_shortcuts') }}</p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppButton
+                    type="button"
+                    :busy="openingShortcuts"
+                    :busy-label="t('settings_opening_shortcuts')"
+                    :title="t('settings_open_shortcuts')"
+                    variant="outlined"
+                    @click="handleOpenShortcutsPage"
+                  >
+                    {{ t('settings_open_shortcuts_action') }}
+                  </AppButton>
+                </div>
+              </div>
             </div>
           </section>
         </div>
@@ -1351,10 +1310,10 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <div class="settings-card-stack" aria-hidden="true">
           <section class="settings-group">
             <div class="settings-group__card">
-              <div v-for="index in 3" :key="`ai-skel-${index}`" class="settings-skeleton-toggle">
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="42%" height="14px" />
-                  <AppSkeleton width="78%" height="12px" />
+              <div v-for="index in 3" :key="`ai-skel-${index}`" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="78%" height="calc(var(--text-meta) * var(--leading-snug))" />
                 </div>
                 <AppSkeleton width="40px" height="24px" radius="999px" />
               </div>
@@ -1362,7 +1321,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           </section>
           <div class="settings-field-row" aria-hidden="true">
             <div class="settings-field-row__copy">
-              <AppSkeleton width="58%" height="12px" />
+              <AppSkeleton width="58%" height="calc(var(--text-meta) * var(--leading-snug))" />
             </div>
             <AppSkeleton width="18px" height="18px" />
           </div>
@@ -1382,61 +1341,68 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_tab_ai')">
             <div class="settings-group__card">
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{ t('settings_ai_toggle') }}</span>
-                  <span class="settings-toggle-hint">{{ t('settings_ai_toggle_hint') }}</span>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_ai_toggle') }}</p>
+                  <p class="settings-field-row__hint">{{ t('settings_ai_toggle_hint') }}</p>
                 </div>
-                <AppSwitch
-                  :model-value="aiFeaturesEnabled"
-                  :busy="savingAiFeatures"
-                  :disabled="settingsState !== 'ready'"
-                  :aria-label="t('settings_ai_toggle')"
-                  @update:model-value="handleAiFeaturesToggle"
-                />
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :model-value="aiFeaturesEnabled"
+                    :busy="savingAiFeatures"
+                    :disabled="settingsState !== 'ready'"
+                    :aria-label="t('settings_ai_toggle')"
+                    @update:model-value="handleAiFeaturesToggle"
+                  />
+                </div>
               </div>
 
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_content_extract_toggle')
-                  }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_content_extract_toggle_hint')
-                  }}</span>
-                  <span v-if="!aiFeaturesEnabled" class="settings-toggle-hint" role="status">{{
-                    t('settings_content_extract_ai_required_hint')
-                  }}</span>
-                  <span
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_content_extract_toggle') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_content_extract_toggle_hint') }}
+                  </p>
+                  <p v-if="!aiFeaturesEnabled" class="settings-field-row__hint" role="status">
+                    {{ t('settings_content_extract_ai_required_hint') }}
+                  </p>
+                  <p
                     v-if="contentExtractBeyondScanCapVisible"
-                    class="settings-toggle-hint"
+                    class="settings-field-row__hint"
                     role="status"
-                    >{{ t('settings_content_extract_beyond_scan_cap_status') }}</span
                   >
+                    {{ t('settings_content_extract_beyond_scan_cap_status') }}
+                  </p>
                 </div>
-                <AppSwitch
-                  :model-value="contentExtractEnabled"
-                  :busy="savingContentExtract"
-                  :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
-                  :aria-label="t('settings_content_extract_toggle')"
-                  @update:model-value="handleContentExtractToggle"
-                />
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :model-value="contentExtractEnabled"
+                    :busy="savingContentExtract"
+                    :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
+                    :aria-label="t('settings_content_extract_toggle')"
+                    @update:model-value="handleContentExtractToggle"
+                  />
+                </div>
               </div>
 
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{ t('settings_link_sweep_toggle') }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_link_sweep_toggle_hint')
-                  }}</span>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_link_sweep_toggle') }}</p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_link_sweep_toggle_hint') }}
+                  </p>
                 </div>
-                <AppSwitch
-                  :model-value="linkStatusSweepEnabled"
-                  :busy="savingLinkStatusSweep"
-                  :disabled="settingsState !== 'ready'"
-                  :aria-label="t('settings_link_sweep_toggle')"
-                  @update:model-value="handleLinkStatusSweepToggle"
-                />
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :model-value="linkStatusSweepEnabled"
+                    :busy="savingLinkStatusSweep"
+                    :disabled="settingsState !== 'ready'"
+                    :aria-label="t('settings_link_sweep_toggle')"
+                    @update:model-value="handleLinkStatusSweepToggle"
+                  />
+                </div>
               </div>
 
               <details class="settings-details">
@@ -1491,7 +1457,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
     <div class="settings-block" aria-labelledby="settings-privacy-heading">
       <div class="settings-section-head">
         <h2 id="settings-privacy-heading" class="settings-section-title">
-          {{ t('settings_tab_privacy') }}
+          {{ t('settings_tab_privacy_learning') }}
         </h2>
       </div>
 
@@ -1500,14 +1466,10 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <div class="settings-card-stack" aria-hidden="true">
           <section class="settings-group">
             <div class="settings-group__card">
-              <div
-                v-for="index in 4"
-                :key="`privacy-skel-${index}`"
-                class="settings-skeleton-toggle"
-              >
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="48%" height="14px" />
-                  <AppSkeleton width="72%" height="12px" />
+              <div v-for="index in 4" :key="`privacy-skel-${index}`" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="48%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="72%" height="calc(var(--text-meta) * var(--leading-snug))" />
                 </div>
                 <AppSkeleton width="40px" height="24px" radius="999px" />
               </div>
@@ -1546,81 +1508,41 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
             </div>
           </aside>
 
-          <div class="settings-toggle">
-            <div class="settings-toggle-copy">
-              <span class="settings-toggle-title">{{ t('settings_mcp_toggle') }}</span>
-              <span class="settings-toggle-hint">{{ t('settings_mcp_toggle_hint') }}</span>
+          <section class="settings-group" :aria-label="t('settings_mcp_toggle')">
+            <div class="settings-group__card">
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_mcp_toggle') }}</p>
+                  <p class="settings-field-row__hint">{{ t('settings_mcp_toggle_hint') }}</p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :model-value="mcpReadOnlyEnabled"
+                    :busy="savingMcpReadOnly"
+                    :disabled="settingsState !== 'ready'"
+                    :aria-label="t('settings_mcp_toggle')"
+                    @update:model-value="handleMcpReadOnlyToggle"
+                  />
+                </div>
+              </div>
             </div>
-            <AppSwitch
-              :model-value="mcpReadOnlyEnabled"
-              :busy="savingMcpReadOnly"
-              :disabled="settingsState !== 'ready'"
-              :aria-label="t('settings_mcp_toggle')"
-              @update:model-value="handleMcpReadOnlyToggle"
-            />
-          </div>
+          </section>
 
           <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
 
-          <div class="settings-card-stack">
-            <section class="settings-group" :aria-label="t('settings_data_group_backup')">
-              <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
-              <div class="settings-group__card">
-                <SettingsActionRow surface="embedded" :title="t('settings_privacy_export')">
-                  <AppButton
-                    type="button"
-                    :busy="exportWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
-                    "
-                    :title="t('settings_privacy_export')"
-                    variant="outlined"
-                    @click="handleExportLocalMemory"
-                  >
-                    {{ t('settings_privacy_export_action') }}
-                  </AppButton>
-                </SettingsActionRow>
-                <SettingsActionRow surface="embedded" :title="t('settings_privacy_restore')">
-                  <input
-                    :ref="bindRestoreFileInput"
-                    type="file"
-                    class="settings-file-input"
-                    accept=".json,application/json"
-                    tabindex="-1"
-                    aria-hidden="true"
-                    :aria-label="t('settings_privacy_restore')"
-                    @change="handleRestoreBackupFileSelected"
-                  />
-                  <AppButton
-                    type="button"
-                    :busy="restoreWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      exportWorking || dataWorking || thirdPartyImportWorking || signingOut
-                    "
-                    :title="t('settings_privacy_restore')"
-                    variant="outlined"
-                    @click="handlePickRestoreBackupFile"
-                  >
-                    {{ t('settings_privacy_restore_action') }}
-                  </AppButton>
-                </SettingsActionRow>
-              </div>
-            </section>
-
-            <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
-              <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
-              <div class="settings-group__card">
-                <div class="settings-toggle">
-                  <div class="settings-toggle-copy">
-                    <span class="settings-toggle-title">{{
-                      t('settings_data_outcome_soft_adjust_toggle')
-                    }}</span>
-                    <span class="settings-toggle-hint">{{
-                      t('settings_data_outcome_soft_adjust_hint')
-                    }}</span>
-                  </div>
+          <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
+            <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
+            <div class="settings-group__card">
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_data_outcome_soft_adjust_toggle') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_data_outcome_soft_adjust_hint') }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
                   <AppSwitch
                     :model-value="recallOutcomePairSoftAdjustEnabled"
                     :busy="savingRecallOutcomeSoftAdjust"
@@ -1629,15 +1551,17 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                     @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
                   />
                 </div>
+              </div>
 
-                <!-- 暗线·本地学习（ADR-027） -->
-                <div class="settings-dual-thread-block">
-                  <div class="settings-toggle">
-                    <div class="settings-toggle-copy">
-                      <span class="settings-toggle-title">{{
-                        t('settings_dual_thread_local_learning_toggle')
-                      }}</span>
-                    </div>
+              <!-- 暗线·本地学习（ADR-027） -->
+              <div class="settings-dual-thread-block">
+                <div class="settings-field-row">
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      {{ t('settings_dual_thread_local_learning_toggle') }}
+                    </p>
+                  </div>
+                  <div class="settings-field-row__value">
                     <AppSwitch
                       :model-value="dualThreadLocalLearningEnabled"
                       :busy="savingDualThreadLocalLearning"
@@ -1646,135 +1570,137 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                       @update:model-value="handleDualThreadLocalLearningToggle"
                     />
                   </div>
-                  <ul
-                    class="settings-dual-thread-intro"
-                    :aria-label="t('settings_dual_thread_local_learning_toggle')"
-                  >
-                    <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
-                    <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
-                    <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
-                    <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
-                  </ul>
-                  <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
-                    <summary class="settings-details__summary">
-                      <span class="settings-details__summary-label">
-                        {{ t('settings_dual_thread_learning_heading') }}
-                      </span>
-                      <span class="settings-details__chevrons" aria-hidden="true">
-                        <AppIcon
-                          class="settings-details__chevron settings-details__chevron--down"
-                          name="expand_more"
-                          size="18px"
-                        />
-                        <AppIcon
-                          class="settings-details__chevron settings-details__chevron--up"
-                          name="chevron_up"
-                          size="18px"
-                        />
-                      </span>
-                    </summary>
-                    <div class="settings-dual-thread-learning" aria-live="polite">
-                      <template v-if="dualThreadLearningLoading">
-                        <p class="settings-visually-hidden" role="status">
-                          {{ t('settings_privacy_working') }}
-                        </p>
-                        <div class="settings-dual-thread-learning__busy" aria-hidden="true">
-                          <AppSkeleton width="62%" height="12px" />
-                        </div>
-                      </template>
-                      <p v-else-if="dualThreadLearningError" class="settings-error" role="alert">
-                        {{ dualThreadLearningError }}
+                </div>
+                <ul
+                  class="settings-dual-thread-intro"
+                  :aria-label="t('settings_dual_thread_local_learning_toggle')"
+                >
+                  <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
+                  <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
+                  <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
+                  <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
+                </ul>
+                <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
+                  <summary class="settings-details__summary">
+                    <span class="settings-details__summary-label">
+                      {{ t('settings_dual_thread_learning_heading') }}
+                    </span>
+                    <span class="settings-details__chevrons" aria-hidden="true">
+                      <AppIcon
+                        class="settings-details__chevron settings-details__chevron--down"
+                        name="expand_more"
+                        size="18px"
+                      />
+                      <AppIcon
+                        class="settings-details__chevron settings-details__chevron--up"
+                        name="chevron_up"
+                        size="18px"
+                      />
+                    </span>
+                  </summary>
+                  <div class="settings-dual-thread-learning" aria-live="polite">
+                    <template v-if="dualThreadLearningLoading">
+                      <p class="settings-visually-hidden" role="status">
+                        {{ t('settings_privacy_working') }}
                       </p>
-                      <template v-else-if="dualThreadLearningSketch">
-                        <p class="settings-toggle-hint">
+                      <div class="settings-dual-thread-learning__busy" aria-hidden="true">
+                        <AppSkeleton width="62%" height="12px" />
+                      </div>
+                    </template>
+                    <p v-else-if="dualThreadLearningError" class="settings-error" role="alert">
+                      {{ dualThreadLearningError }}
+                    </p>
+                    <template v-else-if="dualThreadLearningSketch">
+                      <p class="settings-field-row__hint">
+                        {{
+                          t('settings_dual_thread_learning_event_count', [
+                            String(dualThreadLearningSketch.telemetryEventCount)
+                          ])
+                        }}
+                      </p>
+                      <p class="settings-dual-thread-learning__label">
+                        {{ t('settings_dual_thread_learning_outcomes') }}
+                      </p>
+                      <ul class="settings-dual-thread-counts">
+                        <li
+                          v-for="(count, key) in dualThreadLearningSketch.resultOutcomeCounts"
+                          :key="`outcome-${key}`"
+                        >
+                          {{ resolveDualThreadLearningLabel('outcome', String(key), t) }}:
+                          {{ count }}
+                        </li>
+                      </ul>
+                      <p class="settings-dual-thread-learning__label">
+                        {{ t('settings_dual_thread_learning_confirms') }}
+                      </p>
+                      <ul class="settings-dual-thread-counts">
+                        <li
+                          v-for="(count, key) in dualThreadLearningSketch.confirmLabelCounts"
+                          :key="`confirm-${key}`"
+                        >
+                          {{ resolveDualThreadLearningLabel('confirm', String(key), t) }}:
+                          {{ count }}
+                        </li>
+                      </ul>
+                      <p class="settings-dual-thread-learning__label">
+                        {{ t('settings_dual_thread_learning_timing') }}
+                      </p>
+                      <ul class="settings-dual-thread-counts">
+                        <li>
                           {{
-                            t('settings_dual_thread_learning_event_count', [
-                              String(dualThreadLearningSketch.telemetryEventCount)
+                            t('settings_dual_thread_learning_timing_samples', [
+                              String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
                             ])
                           }}
-                        </p>
-                        <p class="settings-dual-thread-learning__label">
-                          {{ t('settings_dual_thread_learning_outcomes') }}
-                        </p>
-                        <ul class="settings-dual-thread-counts">
-                          <li
-                            v-for="(count, key) in dualThreadLearningSketch.resultOutcomeCounts"
-                            :key="`outcome-${key}`"
-                          >
-                            {{ resolveDualThreadLearningLabel('outcome', String(key), t) }}:
-                            {{ count }}
-                          </li>
-                        </ul>
-                        <p class="settings-dual-thread-learning__label">
-                          {{ t('settings_dual_thread_learning_confirms') }}
-                        </p>
-                        <ul class="settings-dual-thread-counts">
-                          <li
-                            v-for="(count, key) in dualThreadLearningSketch.confirmLabelCounts"
-                            :key="`confirm-${key}`"
-                          >
-                            {{ resolveDualThreadLearningLabel('confirm', String(key), t) }}:
-                            {{ count }}
-                          </li>
-                        </ul>
-                        <p class="settings-dual-thread-learning__label">
-                          {{ t('settings_dual_thread_learning_timing') }}
-                        </p>
-                        <ul class="settings-dual-thread-counts">
-                          <li>
-                            {{
-                              t('settings_dual_thread_learning_timing_samples', [
-                                String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
-                              ])
-                            }}
-                          </li>
-                          <li>
-                            {{
-                              t('settings_dual_thread_learning_timing_typical', [
-                                formatDualThreadLearningTimingMs(
-                                  dualThreadLearningSketch.timingTotalMs?.p50
-                                )
-                              ])
-                            }}
-                          </li>
-                          <li>
-                            {{
-                              t('settings_dual_thread_learning_timing_most', [
-                                formatDualThreadLearningTimingMs(
-                                  dualThreadLearningSketch.timingTotalMs?.p90
-                                )
-                              ])
-                            }}
-                          </li>
-                        </ul>
-                        <p class="settings-dual-thread-learning__label">
-                          {{ t('settings_dual_thread_learning_failures') }}
-                        </p>
-                        <p v-if="!dualThreadLearningHasAttributions" class="settings-toggle-hint">
-                          {{ t('settings_dual_thread_learning_no_attributions') }}
-                        </p>
-                        <ul v-else class="settings-dual-thread-counts">
-                          <li
-                            v-for="(count, key) in dualThreadLearningSketch.failureStageCounts"
-                            :key="`fail-${key}`"
-                          >
-                            {{ resolveDualThreadLearningLabel('stage', String(key), t) }}:
-                            {{ count }}
-                          </li>
-                        </ul>
-                      </template>
-                    </div>
-                  </details>
-                </div>
+                        </li>
+                        <li>
+                          {{
+                            t('settings_dual_thread_learning_timing_typical', [
+                              formatDualThreadLearningTimingMs(
+                                dualThreadLearningSketch.timingTotalMs?.p50
+                              )
+                            ])
+                          }}
+                        </li>
+                        <li>
+                          {{
+                            t('settings_dual_thread_learning_timing_most', [
+                              formatDualThreadLearningTimingMs(
+                                dualThreadLearningSketch.timingTotalMs?.p90
+                              )
+                            ])
+                          }}
+                        </li>
+                      </ul>
+                      <p class="settings-dual-thread-learning__label">
+                        {{ t('settings_dual_thread_learning_failures') }}
+                      </p>
+                      <p v-if="!dualThreadLearningHasAttributions" class="settings-field-row__hint">
+                        {{ t('settings_dual_thread_learning_no_attributions') }}
+                      </p>
+                      <ul v-else class="settings-dual-thread-counts">
+                        <li
+                          v-for="(count, key) in dualThreadLearningSketch.failureStageCounts"
+                          :key="`fail-${key}`"
+                        >
+                          {{ resolveDualThreadLearningLabel('stage', String(key), t) }}:
+                          {{ count }}
+                        </li>
+                      </ul>
+                    </template>
+                  </div>
+                </details>
+              </div>
 
-                <!-- 暗线·贡献匿名汇总（ADR-027） -->
-                <div class="settings-dual-thread-block">
-                  <div class="settings-toggle">
-                    <div class="settings-toggle-copy">
-                      <span class="settings-toggle-title">{{
-                        t('settings_dual_thread_contribute_toggle')
-                      }}</span>
-                    </div>
+              <!-- 暗线·贡献匿名汇总（ADR-027） -->
+              <div class="settings-dual-thread-block">
+                <div class="settings-field-row">
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      {{ t('settings_dual_thread_contribute_toggle') }}
+                    </p>
+                  </div>
+                  <div class="settings-field-row__value">
                     <AppSwitch
                       :model-value="dualThreadContributeAggregatesEnabled"
                       :busy="savingDualThreadContribute"
@@ -1783,25 +1709,33 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                       @update:model-value="handleDualThreadContributeToggle"
                     />
                   </div>
-                  <ul
-                    class="settings-dual-thread-intro"
-                    :aria-label="t('settings_dual_thread_contribute_toggle')"
-                  >
-                    <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
-                    <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
-                    <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
-                    <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
-                  </ul>
-                  <p v-if="dualThreadContributeGateText" class="settings-toggle-hint" role="status">
-                    {{ dualThreadContributeGateText }}
-                  </p>
-                  <p v-else class="settings-toggle-hint" role="status">
-                    {{ dualThreadLastContributionText }}
-                  </p>
-                  <SettingsActionRow
-                    surface="embedded"
-                    :title="t('settings_dual_thread_delete_contributed')"
-                  >
+                </div>
+                <ul
+                  class="settings-dual-thread-intro"
+                  :aria-label="t('settings_dual_thread_contribute_toggle')"
+                >
+                  <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
+                  <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
+                  <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
+                  <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
+                </ul>
+                <p
+                  v-if="dualThreadContributeGateText"
+                  class="settings-field-row__hint"
+                  role="status"
+                >
+                  {{ dualThreadContributeGateText }}
+                </p>
+                <p v-else class="settings-field-row__hint" role="status">
+                  {{ dualThreadLastContributionText }}
+                </p>
+                <div class="settings-field-row">
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      {{ t('settings_dual_thread_delete_contributed') }}
+                    </p>
+                  </div>
+                  <div class="settings-field-row__value">
                     <AppButton
                       type="button"
                       :busy="dualThreadDeleteWorking"
@@ -1815,21 +1749,23 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                     >
                       {{ t('settings_dual_thread_delete_contributed_action') }}
                     </AppButton>
-                  </SettingsActionRow>
-                  <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
-                    {{ dualThreadDeleteError }}
+                  </div>
+                </div>
+                <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
+                  {{ dualThreadDeleteError }}
+                </p>
+              </div>
+
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_data_clear_recall_adaptation') }}
+                  </p>
+                  <p v-if="syncLocalCount === 0" class="settings-field-row__hint">
+                    {{ t('settings_data_clear_disabled_vault_empty') }}
                   </p>
                 </div>
-
-                <SettingsActionRow
-                  surface="embedded"
-                  :title="t('settings_data_clear_recall_adaptation')"
-                  v-bind="
-                    syncLocalCount === 0
-                      ? { subtitle: t('settings_data_clear_disabled_vault_empty') }
-                      : {}
-                  "
-                >
+                <div class="settings-field-row__value">
                   <AppButton
                     type="button"
                     data-testid="settings-clear-recall-adaptation"
@@ -1853,23 +1789,177 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   >
                     {{ t('settings_data_clear_recall_adaptation_action') }}
                   </AppButton>
-                </SettingsActionRow>
+                </div>
               </div>
-            </section>
+            </div>
+          </section>
 
-            <section class="settings-group" :aria-label="t('settings_data_group_remove')">
-              <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
-              <div class="settings-group__card settings-group__card--danger">
-                <SettingsActionRow
-                  surface="embedded"
-                  tone="danger"
-                  :title="t('settings_data_clear_local')"
-                  v-bind="
-                    syncLocalCount === 0
-                      ? { subtitle: t('settings_data_clear_disabled_vault_empty') }
-                      : {}
-                  "
-                >
+          <section class="settings-group" :aria-label="t('settings_behavior_group_label')">
+            <h3 class="settings-group__label">{{ t('settings_behavior_group_label') }}</h3>
+            <div class="settings-group__card">
+              <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_behavior_toggle_title') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_behavior_toggle_hint') }}
+                  </p>
+                  <p v-if="behaviorImportStatusCopy" class="settings-field-row__hint" role="status">
+                    {{ behaviorImportStatusCopy }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :aria-label="t('settings_behavior_toggle_title')"
+                    :model-value="behaviorHistoryEnabled"
+                    :busy="savingBehaviorHistory"
+                    @update:model-value="handleBehaviorHistoryToggle"
+                  />
+                </div>
+              </div>
+              <AppLinearProgress
+                v-if="showBehaviorImportProgress"
+                class="settings-long-running-progress"
+                :aria-label="
+                  behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
+                "
+              />
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_behavior_clear_title') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_behavior_clear_hint') }}
+                  </p>
+                  <p v-if="behaviorClearDone" class="settings-field-row__hint" role="status">
+                    {{ t('settings_behavior_clear_done') }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppButton
+                    type="button"
+                    variant="tonal"
+                    :busy="behaviorClearBusy"
+                    :busy-label="t('settings_privacy_working')"
+                    @click="handleClearBehaviorHistory"
+                  >
+                    {{ t('settings_behavior_clear_action') }}
+                  </AppButton>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+    </div>
+  </template>
+
+  <template v-else-if="activeSection === 'data_management'">
+    <div class="settings-block" aria-labelledby="settings-data-management-heading">
+      <div class="settings-section-head">
+        <h2 id="settings-data-management-heading" class="settings-section-title">
+          {{ t('settings_tab_data_management') }}
+        </h2>
+      </div>
+
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
+            <div class="settings-group__card">
+              <div v-for="index in 2" :key="`data-mgmt-skel-${index}`" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="64%" height="calc(var(--text-meta) * var(--leading-snug))" />
+                </div>
+                <AppSkeleton width="96px" height="32px" radius="var(--radius-sm)" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+      <template v-else-if="settingsState === 'error'">
+        <div class="settings-card-stack">
+          <p class="settings-error" role="alert">
+            {{ settingsError }}
+          </p>
+          <AppButton type="button" variant="outlined" @click="loadUserSettings">
+            {{ t('action_retry') }}
+          </AppButton>
+        </div>
+      </template>
+      <template v-else>
+        <div class="settings-card-stack">
+          <section class="settings-group" :aria-label="t('settings_data_group_backup')">
+            <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
+            <div class="settings-group__card">
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_privacy_export') }}</p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppButton
+                    type="button"
+                    :busy="exportWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
+                    "
+                    :title="t('settings_privacy_export')"
+                    variant="outlined"
+                    @click="handleExportLocalMemory"
+                  >
+                    {{ t('settings_privacy_export_action') }}
+                  </AppButton>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_privacy_restore') }}</p>
+                </div>
+                <div class="settings-field-row__value">
+                  <input
+                    :ref="bindRestoreFileInput"
+                    type="file"
+                    class="settings-file-input"
+                    accept=".json,application/json"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    :aria-label="t('settings_privacy_restore')"
+                    @change="handleRestoreBackupFileSelected"
+                  />
+                  <AppButton
+                    type="button"
+                    :busy="restoreWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="
+                      exportWorking || dataWorking || thirdPartyImportWorking || signingOut
+                    "
+                    :title="t('settings_privacy_restore')"
+                    variant="outlined"
+                    @click="handlePickRestoreBackupFile"
+                  >
+                    {{ t('settings_privacy_restore_action') }}
+                  </AppButton>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-group" :aria-label="t('settings_data_group_remove')">
+            <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
+            <div class="settings-group__card settings-group__card--danger">
+              <div class="settings-field-row settings-field-row--danger">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_data_clear_local') }}</p>
+                  <p v-if="syncLocalCount === 0" class="settings-field-row__hint">
+                    {{ t('settings_data_clear_disabled_vault_empty') }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
                   <AppButton
                     type="button"
                     data-testid="settings-clear-local-memory"
@@ -1894,30 +1984,31 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   >
                     {{ t('settings_data_clear_local_action') }}
                   </AppButton>
-                </SettingsActionRow>
-                <template v-if="signedIn">
-                  <SettingsActionRow
-                    surface="embedded"
-                    tone="danger"
-                    :title="t('settings_privacy_delete_cloud')"
-                  >
-                    <AppButton
-                      type="button"
-                      :busy="dataWorking"
-                      :busy-label="t('settings_privacy_working')"
-                      :disabled="dataWorking || signingOut || savingSync"
-                      :title="t('settings_privacy_delete_cloud')"
-                      variant="outlined"
-                      tone="danger"
-                      @click="handleDeleteCloudMemory"
-                    >
-                      {{ t('settings_privacy_delete_cloud_action') }}
-                    </AppButton>
-                  </SettingsActionRow>
-                </template>
+                </div>
               </div>
-            </section>
-          </div>
+              <div v-if="signedIn" class="settings-field-row settings-field-row--danger">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_privacy_delete_cloud') }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppButton
+                    type="button"
+                    :busy="dataWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="dataWorking || signingOut || savingSync"
+                    :title="t('settings_privacy_delete_cloud')"
+                    variant="outlined"
+                    tone="danger"
+                    @click="handleDeleteCloudMemory"
+                  >
+                    {{ t('settings_privacy_delete_cloud_action') }}
+                  </AppButton>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </template>
     </div>
@@ -1936,25 +2027,29 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           <h3 class="settings-group__label">{{ t('settings_tab_help') }}</h3>
           <div class="settings-group__card">
             <a
-              class="settings-link-row"
+              class="settings-field-row settings-field-row--link"
               :href="faqUrl"
               :title="t('settings_help_link_faq')"
               :aria-label="t('settings_help_link_faq')"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="settings-link-row__title">{{ t('settings_help_link_faq') }}</span>
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_help_link_faq') }}</p>
+              </div>
               <AppIcon name="arrow_up_right" size="18px" />
             </a>
             <a
-              class="settings-link-row"
+              class="settings-field-row settings-field-row--link"
               :href="supportUrl"
               :title="t('settings_help_link_support')"
               :aria-label="t('settings_help_link_support')"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="settings-link-row__title">{{ t('settings_help_link_support') }}</span>
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_help_link_support') }}</p>
+              </div>
               <AppIcon name="arrow_up_right" size="18px" />
             </a>
           </div>
@@ -1964,36 +2059,42 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           <h3 class="settings-group__label">{{ t('settings_tab_legal') }}</h3>
           <div class="settings-group__card">
             <a
-              class="settings-link-row"
+              class="settings-field-row settings-field-row--link"
               :href="pricingUrl"
               :title="t('settings_legal_link_pricing')"
               :aria-label="t('settings_legal_link_pricing')"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="settings-link-row__title">{{ t('settings_legal_link_pricing') }}</span>
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_legal_link_pricing') }}</p>
+              </div>
               <AppIcon name="arrow_up_right" size="18px" />
             </a>
             <a
-              class="settings-link-row"
+              class="settings-field-row settings-field-row--link"
               :href="privacyPolicyUrl"
               :title="t('settings_legal_link_privacy')"
               :aria-label="t('settings_legal_link_privacy')"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="settings-link-row__title">{{ t('settings_legal_link_privacy') }}</span>
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_legal_link_privacy') }}</p>
+              </div>
               <AppIcon name="arrow_up_right" size="18px" />
             </a>
             <a
-              class="settings-link-row"
+              class="settings-field-row settings-field-row--link"
               :href="termsOfServiceUrl"
               :title="t('settings_legal_link_terms')"
               :aria-label="t('settings_legal_link_terms')"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="settings-link-row__title">{{ t('settings_legal_link_terms') }}</span>
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_legal_link_terms') }}</p>
+              </div>
               <AppIcon name="arrow_up_right" size="18px" />
             </a>
           </div>
@@ -2015,14 +2116,14 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <div class="settings-card-stack" aria-hidden="true">
           <section class="settings-group">
             <div class="settings-group__card">
-              <div
-                v-for="index in 3"
-                :key="`language-skel-${index}`"
-                class="settings-skeleton-toggle"
-              >
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="36%" height="14px" />
-                  <AppSkeleton v-if="index === 1" width="64%" height="12px" />
+              <div v-for="index in 3" :key="`language-skel-${index}`" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="36%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton
+                    v-if="index === 1"
+                    width="64%"
+                    height="calc(var(--text-meta) * var(--leading-snug))"
+                  />
                 </div>
                 <AppSkeleton width="18px" height="18px" radius="999px" />
               </div>
@@ -2049,7 +2150,13 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
             <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
 
             <div class="settings-group__card">
-              <label class="settings-language-option">
+              <label class="settings-language-option settings-field-row">
+                <span class="settings-field-row__copy">
+                  <span class="settings-field-row__label">{{ t('settings_language_system') }}</span>
+                  <span class="settings-field-row__hint">{{
+                    t('settings_language_system_hint')
+                  }}</span>
+                </span>
                 <input
                   type="radio"
                   name="yiveno-ui-locale"
@@ -2057,17 +2164,12 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   :checked="uiLocalePreference === 'system'"
                   @change="handleUiLocalePreferenceChange('system')"
                 />
-                <span class="settings-language-option__copy">
-                  <span class="settings-language-option__title">{{
-                    t('settings_language_system')
-                  }}</span>
-                  <span class="settings-language-option__hint">{{
-                    t('settings_language_system_hint')
-                  }}</span>
-                </span>
               </label>
 
-              <label class="settings-language-option">
+              <label class="settings-language-option settings-field-row">
+                <span class="settings-field-row__copy">
+                  <span class="settings-field-row__label">{{ t('settings_language_en') }}</span>
+                </span>
                 <input
                   type="radio"
                   name="yiveno-ui-locale"
@@ -2075,14 +2177,12 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   :checked="uiLocalePreference === 'en'"
                   @change="handleUiLocalePreferenceChange('en')"
                 />
-                <span class="settings-language-option__copy">
-                  <span class="settings-language-option__title">{{
-                    t('settings_language_en')
-                  }}</span>
-                </span>
               </label>
 
-              <label class="settings-language-option">
+              <label class="settings-language-option settings-field-row">
+                <span class="settings-field-row__copy">
+                  <span class="settings-field-row__label">{{ t('settings_language_zh_CN') }}</span>
+                </span>
                 <input
                   type="radio"
                   name="yiveno-ui-locale"
@@ -2090,11 +2190,6 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   :checked="uiLocalePreference === 'zh_CN'"
                   @change="handleUiLocalePreferenceChange('zh_CN')"
                 />
-                <span class="settings-language-option__copy">
-                  <span class="settings-language-option__title">{{
-                    t('settings_language_zh_CN')
-                  }}</span>
-                </span>
               </label>
             </div>
           </fieldset>

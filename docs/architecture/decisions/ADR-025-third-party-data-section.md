@@ -1,16 +1,16 @@
 ---
 created: 2026-11-16T21:57:50+08:00
-updated: 2026-11-16T21:57:50+08:00
+updated: 2026-12-09T01:55:09+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
-status: 已接受
+status: 已接受（IA 栏位并入 capture；能力契约不变）
 upstream: docs/product/Yiveno-产品文档-v4.0.md（§5.10.6 · §5.5 Settings IA）
-downstream: extension Settings third_party 分区；第三方导入状态 storage；GET/DELETE 消息
+downstream: extension Settings 保存与导入栏第三方小节；第三方导入状态 storage；GET/DELETE 消息
 ---
 
 # ADR-025: 第三方数据独立分区与按来源管理
 
-- **状态：** 已接受
+- **状态：** 已接受（2026-12-09：侧栏不再单列 `third_party`，UI 并入 `capture`「保存与导入」小节；`?section=third_party` 深链别名保留。按来源管理 / 硬删 / 状态 map 契约不变。）
 - **日期：** 2026-11-16
 - **决策者：** 维护者（Task Brief：第三方数据分区）
 - **前置：** §5.10.6 Raindrop / Pocket 文件导入已上线；Settings「数据与隐私」曾内嵌导入组

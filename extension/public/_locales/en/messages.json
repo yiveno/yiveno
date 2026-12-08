@@ -1113,8 +1113,20 @@
   "settings_tabs_aria": {
     "message": "Settings sections"
   },
-  "settings_tab_capture": {
-    "message": "Capture"
+  "settings_tab_capture_import": {
+    "message": "Save & import"
+  },
+  "settings_tab_privacy_learning": {
+    "message": "Privacy & learning"
+  },
+  "settings_tab_data_management": {
+    "message": "Data management"
+  },
+  "settings_capture_group_save": {
+    "message": "Save"
+  },
+  "settings_capture_group_chrome_bookmarks": {
+    "message": "Chrome bookmarks"
   },
   "settings_tab_third_party": {
     "message": "Third-party data"
@@ -1291,9 +1303,6 @@
   },
   "settings_ai_quota_link": {
     "message": "View plan & usage"
-  },
-  "settings_tab_privacy": {
-    "message": "Data & privacy"
   },
   "settings_tab_help": {
     "message": "Help & support"

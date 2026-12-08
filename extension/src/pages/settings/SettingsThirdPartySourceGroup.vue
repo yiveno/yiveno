@@ -4,7 +4,6 @@ import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-so
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
-import SettingsActionRow from '@/pages/settings/SettingsActionRow.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
 defineOptions({ name: 'SettingsThirdPartySourceGroup' })
@@ -45,30 +44,37 @@ const deleteActionLabel = computed(() =>
 
 <template>
   <section class="settings-group" :aria-label="t(titleKey)">
+    <h3 class="settings-group__label">{{ t(titleKey) }}</h3>
     <div class="settings-group__card">
-      <SettingsActionRow surface="embedded" :title="t(titleKey)" :subtitle="t(guideKey)">
-        <input
-          :ref="bindFileInput"
-          type="file"
-          class="settings-file-input"
-          :accept="accept"
-          tabindex="-1"
-          aria-hidden="true"
-          :aria-label="t(titleKey)"
-          @change="onFileSelected"
-        />
-        <AppButton
-          type="button"
-          :busy="thirdPartyImportWorking"
-          :busy-label="t('settings_privacy_working')"
-          :disabled="restoreWorking || dataWorking || exportWorking || signingOut"
-          :title="t(titleKey)"
-          variant="outlined"
-          @click="onPickFile"
-        >
-          {{ t('settings_data_import_action') }}
-        </AppButton>
-      </SettingsActionRow>
+      <div class="settings-field-row">
+        <div class="settings-field-row__copy">
+          <p class="settings-field-row__label">{{ t(titleKey) }}</p>
+          <p class="settings-field-row__hint">{{ t(guideKey) }}</p>
+        </div>
+        <div class="settings-field-row__value">
+          <input
+            :ref="bindFileInput"
+            type="file"
+            class="settings-file-input"
+            :accept="accept"
+            tabindex="-1"
+            aria-hidden="true"
+            :aria-label="t(titleKey)"
+            @change="onFileSelected"
+          />
+          <AppButton
+            type="button"
+            :busy="thirdPartyImportWorking"
+            :busy-label="t('settings_privacy_working')"
+            :disabled="restoreWorking || dataWorking || exportWorking || signingOut"
+            :title="t(titleKey)"
+            variant="outlined"
+            @click="onPickFile"
+          >
+            {{ t('settings_data_import_action') }}
+          </AppButton>
+        </div>
+      </div>
       <p
         v-if="thirdPartyImportWorking"
         class="settings-section-copy settings-third-party-status"
@@ -93,19 +99,26 @@ const deleteActionLabel = computed(() =>
           {{ thirdPartySourceStatusCopy(source) }}
         </p>
       </div>
-      <SettingsActionRow surface="embedded" :title="deleteActionLabel">
-        <AppButton
-          type="button"
-          variant="outlined"
-          :busy="thirdPartyDeleteWorking"
-          :busy-label="t('settings_privacy_working')"
-          :disabled="deleteMode === 'none' || thirdPartyImportWorking || dataWorking || signingOut"
-          :title="deleteActionLabel"
-          @click="handleDeleteThirdPartyCorpus(source)"
-        >
-          {{ deleteActionLabel }}
-        </AppButton>
-      </SettingsActionRow>
+      <div class="settings-field-row">
+        <div class="settings-field-row__copy">
+          <p class="settings-field-row__label">{{ deleteActionLabel }}</p>
+        </div>
+        <div class="settings-field-row__value">
+          <AppButton
+            type="button"
+            variant="outlined"
+            :busy="thirdPartyDeleteWorking"
+            :busy-label="t('settings_privacy_working')"
+            :disabled="
+              deleteMode === 'none' || thirdPartyImportWorking || dataWorking || signingOut
+            "
+            :title="deleteActionLabel"
+            @click="handleDeleteThirdPartyCorpus(source)"
+          >
+            {{ deleteActionLabel }}
+          </AppButton>
+        </div>
+      </div>
     </div>
   </section>
 </template>
