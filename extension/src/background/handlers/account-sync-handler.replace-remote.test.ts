@@ -232,7 +232,7 @@ describe('handleSyncReplaceWithRemote', () => {
     })
   })
 
-  it('云端空 → 成功，启用同步且不因水位写失败', async () => {
+  it('云端空 → 成功，启用同步且推进 lastPulledAt / lastPushedAt', async () => {
     const before = Date.now()
     pullRemoteMemoryItemsMock.mockResolvedValue([])
     fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0, latestUpdatedAt: null })
@@ -248,11 +248,39 @@ describe('handleSyncReplaceWithRemote', () => {
     const prefsArg = patchSyncPrefsMock.mock.calls[0]?.[0] as {
       enabled: boolean
       lastPulledAt: string
+      lastPushedAt: string
     }
     expect(prefsArg.enabled).toBe(true)
     const pulledMs = Date.parse(prefsArg.lastPulledAt)
+    const pushedMs = Date.parse(prefsArg.lastPushedAt)
     expect(pulledMs).toBeGreaterThanOrEqual(before)
     expect(pulledMs).toBeLessThanOrEqual(after)
+    expect(pushedMs).toBeGreaterThanOrEqual(before)
+    expect(pushedMs).toBeLessThanOrEqual(after)
+  })
+
+  it('本机空云端有数 → 拉回后推进 lastPushedAt（出站为空）', async () => {
+    const remoteAt = '2026-03-15T12:00:00.000Z'
+    const remoteId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const before = Date.now()
+    pullRemoteMemoryItemsMock.mockResolvedValue([excerpt(remoteId, accountId, remoteAt)])
+    fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 1, latestUpdatedAt: remoteAt })
+
+    const result = await handleSyncReplaceWithRemote()
+    const after = Date.now()
+    expect(result).toEqual({ ok: true, written: 1 })
+    const prefsArg = patchSyncPrefsMock.mock.calls[0]?.[0] as {
+      enabled: boolean
+      lastPulledAt: string
+      lastPushedAt: string
+    }
+    expect(prefsArg).toMatchObject({
+      enabled: true,
+      lastPulledAt: remoteAt
+    })
+    const pushedMs = Date.parse(prefsArg.lastPushedAt)
+    expect(pushedMs).toBeGreaterThanOrEqual(before)
+    expect(pushedMs).toBeLessThanOrEqual(after)
   })
 
   it('localProfile 有 pending 摘录时不 remap、不清空桶', async () => {

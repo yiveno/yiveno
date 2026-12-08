@@ -1,0 +1,360 @@
+/**
+ * 对齐成功后 lastPushedAt 推进：避免卸载警告把已在云端的摘录算成 pending。
+ * 覆盖：replace-with-remote / 开启同步对齐 / 对齐出站失败不推进。
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { MemoryItem } from '@/core/memory/memory-item'
+
+const {
+  getAccountBindingMock,
+  getOrCreateLocalProfileMock,
+  getAuthSessionMock,
+  getSyncPrefsMock,
+  patchSyncPrefsMock,
+  getPrivacyPrefsMock,
+  isProActiveFromSnapshotMock,
+  listAllByOwnerIdMock,
+  replaceOwnerItemsMock,
+  putManyMock,
+  purgeOwnerLocalDataMock,
+  pullRemoteMemoryItemsMock,
+  pushRemoteMemoryItemsMock,
+  fetchRemoteSyncStatusMock,
+  replaceRemoteWithLocalItemsMock,
+  ensureMemoryCloudSyncAlarmMock
+} = vi.hoisted(() => ({
+  getAccountBindingMock: vi.fn(),
+  getOrCreateLocalProfileMock: vi.fn(),
+  getAuthSessionMock: vi.fn(),
+  getSyncPrefsMock: vi.fn(),
+  patchSyncPrefsMock: vi.fn(),
+  getPrivacyPrefsMock: vi.fn(),
+  isProActiveFromSnapshotMock: vi.fn(),
+  listAllByOwnerIdMock: vi.fn(),
+  replaceOwnerItemsMock: vi.fn(),
+  putManyMock: vi.fn(),
+  purgeOwnerLocalDataMock: vi.fn(),
+  pullRemoteMemoryItemsMock: vi.fn(),
+  pushRemoteMemoryItemsMock: vi.fn(),
+  fetchRemoteSyncStatusMock: vi.fn(),
+  replaceRemoteWithLocalItemsMock: vi.fn(),
+  ensureMemoryCloudSyncAlarmMock: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/auth-session-service', () => ({
+  clearAuthSession: vi.fn(),
+  getAuthSession: getAuthSessionMock,
+  setAuthSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: vi.fn(async () => ({
+    deviceToken: 'ydt_' + 'a'.repeat(64),
+    deviceId: '33333333-3333-4333-8333-333333333333',
+    userId: '22222222-2222-4222-8222-222222222222',
+    isAnonymous: false,
+    createdAt: '2026-01-01T00:00:00.000Z'
+  })),
+  clearDeviceSession: vi.fn(),
+  setDeviceSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  clearAccountBinding: vi.fn(),
+  getAccountBinding: getAccountBindingMock,
+  getOrCreateLocalProfile: getOrCreateLocalProfileMock,
+  setAccountBinding: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  getSyncPrefs: getSyncPrefsMock,
+  patchSyncPrefs: patchSyncPrefsMock
+}))
+
+vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
+  getPrivacyPrefs: getPrivacyPrefsMock
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  clearSubscriptionSnapshot: vi.fn(),
+  isProActiveFromSnapshot: isProActiveFromSnapshotMock,
+  refreshSubscriptionSnapshot: vi.fn()
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
+  memoryItemRepository: {
+    remapOwnerId: vi.fn(async () => 0),
+    listAllByOwnerId: listAllByOwnerIdMock,
+    replaceOwnerItems: replaceOwnerItemsMock,
+    putMany: putManyMock
+  }
+}))
+
+vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
+  remapOwnerBucket: vi.fn(async () => ({
+    remappedItems: 0,
+    remappedRegionPreviews: 0,
+    remappedPortraitFacts: 0,
+    remappedPagePreviews: 0,
+    remappedBehaviorStats: 0,
+    remappedMemoryNotes: 0,
+    remappedMemoryNotesMeta: 0,
+    remappedMemoryNoteEmbeddings: 0,
+    clearedDreamingDuplicateGroups: 0,
+    clearedMemoryLinkStatus: 0
+  }))
+}))
+
+vi.mock('@/application/identity/purge-owner-local-data', () => ({
+  purgeOwnerLocalData: purgeOwnerLocalDataMock
+}))
+
+vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
+  fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
+  pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
+  pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
+  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
+}))
+
+vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
+  ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
+}))
+
+vi.mock('@/infrastructure/auth/extension-oauth', () => ({
+  refreshAuthSession: vi.fn(),
+  refreshAuthProfileFields: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
+  clearAuthValidationTimestamp: vi.fn(),
+  revalidateAuthSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
+  clearExtensionUninstallRevoke: vi.fn(),
+  registerExtensionUninstallRevoke: vi.fn()
+}))
+
+vi.mock('@/infrastructure/browser/website-page', () => ({
+  getWebsiteBaseUrl: () => 'https://yiveno.com',
+  openWebsiteLoginPage: vi.fn(),
+  openWebsiteLogoutFromExtension: vi.fn()
+}))
+
+vi.mock('@/infrastructure/browser/browser-online', () => ({
+  readBrowserOnline: () => true
+}))
+
+vi.mock('@/infrastructure/logging/flow-log', () => ({
+  flowStart: () => 0,
+  flowOk: vi.fn(),
+  flowFail: vi.fn()
+}))
+
+import {
+  handleGetSyncStatus,
+  handleSetSyncEnabled,
+  handleSyncMergeLocalAndRemote,
+  handleSyncReplaceWithRemote
+} from '@/background/handlers/account-sync-handler'
+
+const accountId = '22222222-2222-4222-8222-222222222222'
+const localProfileId = '11111111-1111-4111-8111-111111111111'
+
+function excerpt(id: string, ownerId: string, updatedAt: string, selectedText = 'x'): MemoryItem {
+  return {
+    id,
+    ownerId,
+    sourceLocalProfileId: ownerId,
+    type: 'text_excerpt',
+    payload: {
+      selectedText,
+      sourceUrl: 'https://example.com/p',
+      pageTitle: 't',
+      domain: 'example.com'
+    },
+    clues: {
+      keywords: [],
+      entities: [],
+      tags: [],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0
+    },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt,
+    deletedAt: null
+  }
+}
+
+describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
+  let syncPrefsState: {
+    enabled: boolean
+    lastPulledAt?: string
+    lastPushedAt?: string
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('chrome', { runtime: { id: 'ext-last-pushed-align' } })
+    syncPrefsState = { enabled: false }
+
+    getAccountBindingMock.mockResolvedValue({
+      accountId,
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+    getOrCreateLocalProfileMock.mockResolvedValue({
+      localProfileId,
+      createdAt: '2026-08-01T00:00:00.000Z',
+      schemaVersion: 1
+    })
+    getAuthSessionMock.mockResolvedValue({
+      accessToken: 'at',
+      refreshToken: 'rt',
+      userId: accountId,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600
+    })
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 4 })
+    isProActiveFromSnapshotMock.mockResolvedValue(true)
+    getSyncPrefsMock.mockImplementation(async () => ({ ...syncPrefsState }))
+    patchSyncPrefsMock.mockImplementation(async patch => {
+      syncPrefsState = { ...syncPrefsState, ...patch }
+      return { ...syncPrefsState }
+    })
+    listAllByOwnerIdMock.mockResolvedValue([])
+    replaceOwnerItemsMock.mockImplementation(
+      async (_ownerId: string, items: MemoryItem[]) => items.length
+    )
+    putManyMock.mockResolvedValue(undefined)
+    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 0 })
+    ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
+  })
+
+  it('replace-with-remote 拉回后 GET_SYNC_STATUS.pendingPushCount 为 0', async () => {
+    const remoteItems = [
+      excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId, '2026-02-01T00:00:00.000Z', 'r1'),
+      excerpt('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', accountId, '2026-03-01T00:00:00.000Z', 'r2'),
+      excerpt('cccccccc-cccc-4ccc-8ccc-cccccccccccc', accountId, '2026-03-15T00:00:00.000Z', 'r3'),
+      excerpt('dddddddd-dddd-4ddd-8ddd-dddddddddddd', accountId, '2026-04-01T00:00:00.000Z', 'r4')
+    ]
+    pullRemoteMemoryItemsMock.mockResolvedValue(remoteItems)
+    fetchRemoteSyncStatusMock.mockResolvedValue({
+      remoteCount: 4,
+      latestUpdatedAt: '2026-04-01T00:00:00.000Z'
+    })
+
+    const replaced = await handleSyncReplaceWithRemote()
+    expect(replaced).toEqual({ ok: true, written: 4 })
+    expect(syncPrefsState.lastPushedAt).toBeTruthy()
+
+    // 拉回后本机已有 4 条；水位已推进 → pending 应为 0
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return remoteItems
+      return []
+    })
+
+    const status = await handleGetSyncStatus()
+    expect(status.ok).toBe(true)
+    if (!status.ok) return
+    expect(status.pendingPushCount).toBe(0)
+    expect(status.localSyncableCount).toBe(4)
+  })
+
+  it('开启同步对齐（云端有数、本机空）后 pending=0；再新增 1 条 → pending=1', async () => {
+    const remoteItems = [
+      excerpt(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        accountId,
+        '2026-02-01T00:00:00.000Z',
+        'cloud-1'
+      ),
+      excerpt(
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        accountId,
+        '2026-03-01T00:00:00.000Z',
+        'cloud-2'
+      )
+    ]
+
+    // SET_SYNC_ENABLED 先 GET_SYNC_STATUS：本机空、云端有数
+    listAllByOwnerIdMock.mockResolvedValue([])
+    fetchRemoteSyncStatusMock.mockResolvedValue({
+      remoteCount: 2,
+      latestUpdatedAt: '2026-03-01T00:00:00.000Z'
+    })
+    pullRemoteMemoryItemsMock.mockResolvedValue(remoteItems)
+
+    // replace-with-remote 写本机后，后续 GET_SYNC_STATUS 应看到拉回条目
+    replaceOwnerItemsMock.mockImplementation(async (_ownerId: string, items: MemoryItem[]) => {
+      listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+        if (ownerId === accountId) return items
+        return []
+      })
+      return items.length
+    })
+
+    const enabled = await handleSetSyncEnabled(true)
+    expect(enabled.ok).toBe(true)
+    if (!enabled.ok) return
+    expect(syncPrefsState.enabled).toBe(true)
+    expect(syncPrefsState.lastPushedAt).toBeTruthy()
+
+    const statusAfterAlign = await handleGetSyncStatus()
+    expect(statusAfterAlign.ok).toBe(true)
+    if (!statusAfterAlign.ok) return
+    expect(statusAfterAlign.pendingPushCount).toBe(0)
+
+    const pushedAt = syncPrefsState.lastPushedAt!
+    const newerAt = new Date(Date.parse(pushedAt) + 1000).toISOString()
+    const localNew = excerpt(
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      accountId,
+      newerAt,
+      'local-new'
+    )
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [...remoteItems, localNew]
+      return []
+    })
+
+    const statusAfterAdd = await handleGetSyncStatus()
+    expect(statusAfterAdd.ok).toBe(true)
+    if (!statusAfterAdd.ok) return
+    expect(statusAfterAdd.pendingPushCount).toBe(1)
+    expect(statusAfterAdd.localSyncableCount).toBe(3)
+  })
+
+  it('对齐推送失败时 lastPushedAt 不推进', async () => {
+    const localItem = excerpt(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      accountId,
+      '2026-02-01T00:00:00.000Z',
+      'local'
+    )
+    const remoteItem = excerpt(
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      accountId,
+      '2026-03-01T00:00:00.000Z',
+      'remote'
+    )
+    listAllByOwnerIdMock.mockResolvedValue([localItem])
+    pullRemoteMemoryItemsMock.mockResolvedValue([remoteItem])
+    fetchRemoteSyncStatusMock.mockResolvedValue({
+      remoteCount: 1,
+      latestUpdatedAt: '2026-03-01T00:00:00.000Z'
+    })
+    replaceRemoteWithLocalItemsMock.mockRejectedValue(new Error('push_failed'))
+
+    const merged = await handleSyncMergeLocalAndRemote()
+    expect(merged.ok).toBe(false)
+    expect(syncPrefsState.lastPushedAt).toBeUndefined()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+
+    // pending 仍按无水位计：本机账号桶摘录全量待推
+    const status = await handleGetSyncStatus()
+    expect(status.ok).toBe(true)
+    if (!status.ok) return
+    expect(status.pendingPushCount).toBe(1)
+  })
+})

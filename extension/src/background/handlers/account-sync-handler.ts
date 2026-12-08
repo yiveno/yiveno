@@ -1565,16 +1565,27 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
             remoteItems[0]!.updatedAt
           )
         : now
+    // 本路径不出站 push。对齐后若无「相对云端仍待推」的同步面条目，推进 lastPushedAt，
+    // 否则卸载警告会把刚拉回的摘录全算 pending（新装 lastPushedAt=null → 全量待推）。
+    // 空出站水位口径与增量成功分支一致：无待推 → 对齐完成墙钟 now。
+    const remoteById = new Map(remoteItems.map(item => [item.id, item]))
+    const pendingOutbound = filterCloudSyncableMemoryItems(merged).filter(item => {
+      const remote = remoteById.get(item.id)
+      return !remote || item.updatedAt > remote.updatedAt
+    })
+    const lastPushedAt = pendingOutbound.length === 0 ? now : undefined
     await patchSyncPrefs({
       enabled: true,
-      lastPulledAt
+      lastPulledAt,
+      ...(lastPushedAt ? { lastPushedAt } : {})
     })
 
     flowOk('MemorySync', 'SYNC_REPLACE_WITH_REMOTE', startedAt, {
       written,
       remoteSyncable: remoteItems.length,
       remoteParsed: remoteParsed.length,
-      lastPulledAt
+      lastPulledAt,
+      ...(lastPushedAt ? { lastPushedAt } : { pendingOutbound: pendingOutbound.length })
     })
     return { ok: true, written }
   } catch (error) {
