@@ -96,10 +96,13 @@ function activeProSubscription() {
   }
 }
 
+/** PostgREST 假行；与 memoryRow 返回形状对齐，允许测试手工造行 */
+type MemoryRowJson = ReturnType<typeof memoryRow> | Record<string, unknown>
+
 type FetchStubOptions = {
   /** null = 非 Pro（空订阅）；默认 active Pro */
   subscription?: Record<string, unknown> | null
-  memoryRows?: ReturnType<typeof memoryRow>[]
+  memoryRows?: MemoryRowJson[]
   authUserId?: string
 }
 
@@ -179,7 +182,7 @@ function fakeJwtForUser(userId: string): string {
 async function seedAuthedEnv(options: {
   mcpEnabled?: boolean
   subscription?: Record<string, unknown> | null
-  memoryRows?: ReturnType<typeof memoryRow>[]
+  memoryRows?: MemoryRowJson[]
 }): Promise<{ env: Env; deviceToken: string; kv: ReturnType<typeof createKvMock> }> {
   const kv = createKvMock()
   const env = createBaseEnv({ AI_USAGE_KV: kv })
@@ -193,10 +196,11 @@ async function seedAuthedEnv(options: {
   } else if (options.mcpEnabled === false) {
     await kv.put(mcpPreferenceKvKey(USER_ID), '0')
   }
-  installFetchStub({
-    subscription: options.subscription,
-    memoryRows: options.memoryRows
-  })
+  // exactOptionalPropertyTypes：勿把 undefined 传进可选字段
+  const stub: FetchStubOptions = {}
+  if (options.subscription !== undefined) stub.subscription = options.subscription
+  if (options.memoryRows !== undefined) stub.memoryRows = options.memoryRows
+  installFetchStub(stub)
   return { env, deviceToken: issued.deviceToken, kv }
 }
 
