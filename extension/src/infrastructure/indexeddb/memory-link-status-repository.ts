@@ -12,6 +12,9 @@ import {
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
+/** 点查 id 超过此数 → 回退 listByOwner + Set 过滤（大候选时串行 get 劣于 getAll）。 */
+export const MEMORY_LINK_STATUS_POINT_LOOKUP_ID_CAP = 256 as const
+
 function parseRecord(raw: unknown): MemoryLinkStatusRecord | null {
   const parsed = MemoryLinkStatusRecordSchema.safeParse(raw)
   return parsed.success ? parsed.data : null
@@ -40,7 +43,7 @@ export class MemoryLinkStatusRepository {
     )
   }
 
-  /** 按 owner 批量读（巡检调度 / 维护用；Recall 打分改走 {@link getManyBySources}）。 */
+  /** 按 owner 批量读（巡检调度 / 大批量 Recall 回退）。 */
   async listByOwner(ownerId: string): Promise<MemoryLinkStatusRecord[]> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(
@@ -61,26 +64,60 @@ export class MemoryLinkStatusRepository {
     )
   }
 
-  /** 按源条目 id 批量点查（Recall 候选集；同事务内 get，非全表 getAll）。 */
+  /** store 行数（空表短路点查）。 */
+  async countAll(): Promise<number> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_LINK_STATUS_STORE,
+      'readonly',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_LINK_STATUS_STORE)
+        return requestToPromise(store.count())
+      }
+    )
+  }
+
+  /**
+   * 按源条目 id 批量读（Recall 候选集）。
+   * - 空表 → []
+   * - uniqueIds 超 {@link MEMORY_LINK_STATUS_POINT_LOOKUP_ID_CAP} 或 preferFullScan → listByOwner + Set
+   * - 小批量：同事务 Promise.all 流水线 get
+   */
   async getManyBySources(
     ownerId: string,
-    sourceMemoryItemIds: readonly string[]
+    sourceMemoryItemIds: readonly string[],
+    options?: { preferFullScan?: boolean }
   ): Promise<MemoryLinkStatusRecord[]> {
     if (sourceMemoryItemIds.length === 0) {
       return []
     }
     await this.ensureReady()
     const uniqueIds = [...new Set(sourceMemoryItemIds)]
+    const total = await this.countAll()
+    if (total === 0) {
+      return []
+    }
+
+    const preferFullScan =
+      options?.preferFullScan === true || uniqueIds.length > MEMORY_LINK_STATUS_POINT_LOOKUP_ID_CAP
+    if (preferFullScan) {
+      const idSet = new Set(uniqueIds)
+      const all = await this.listByOwner(ownerId)
+      return all.filter(row => idSet.has(row.sourceMemoryItemId))
+    }
+
     return indexedDBManager.withTransaction(
       MEMORY_LINK_STATUS_STORE,
       'readonly',
       async transaction => {
         const store = transaction.objectStore(MEMORY_LINK_STATUS_STORE)
-        const out: MemoryLinkStatusRecord[] = []
-        for (const sourceMemoryItemId of uniqueIds) {
-          const raw = await requestToPromise(
-            store.get(buildMemoryLinkStatusId(ownerId, sourceMemoryItemId))
+        const raws = await Promise.all(
+          uniqueIds.map(sourceMemoryItemId =>
+            requestToPromise(store.get(buildMemoryLinkStatusId(ownerId, sourceMemoryItemId)))
           )
+        )
+        const out: MemoryLinkStatusRecord[] = []
+        for (const raw of raws) {
           const row = parseRecord(raw)
           if (row != null) {
             out.push(row)

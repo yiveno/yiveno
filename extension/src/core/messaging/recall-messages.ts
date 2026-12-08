@@ -20,7 +20,7 @@ export const RECALL_CLUE_MAX_CHARS = 10_000
 /**
  * 多轮 accumulated 入站预处理：剥掉 topic.embedding。
  * UI→SW 消息边界上 Float32Array 常导致 Zod `instanceof` 失败（RECALL_FAILED）；
- * embedding 是检索派生态，SW 合并后会再跑 withRecallTopicAsync，不必进契约。
+ * embedding 是检索派生态（主路径不再联网产出 topic embed）；跨消息剥掉防 Float32Array 克隆失败。
  */
 function stripAccumulatedTopicEmbedding(value: unknown): unknown {
   if (!value || typeof value !== 'object') {

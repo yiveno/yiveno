@@ -166,7 +166,6 @@ const {
   clearRecallVisibleProgressUi,
   startRecallVisibleProgressUi,
   enqueueRecallVisibleProgressStage,
-  enqueueMissingVisibleProgressStages,
   finishRecallVisibleProgressUi,
   snapshotWaitProgress,
   recordVisibleProgressWaitAbandoned
@@ -1172,12 +1171,9 @@ async function runRecall(
     if (requestId !== recallRequestId) {
       return
     }
-    if (response.ok) {
-      enqueueMissingVisibleProgressStages(response.result.visibleProgressStages)
-    }
     /** finish 会清进度态；出结果前先拍快照供体验度量。 */
     const completedWaitProgress = snapshotWaitProgress()
-    await finishRecallVisibleProgressUi()
+    finishRecallVisibleProgressUi()
     if (requestId !== recallRequestId) {
       return
     }
@@ -1576,7 +1572,7 @@ async function runRecall(
     if (requestId !== recallRequestId) {
       return
     }
-    await finishRecallVisibleProgressUi()
+    finishRecallVisibleProgressUi()
     if (requestId !== recallRequestId) {
       return
     }

@@ -107,7 +107,7 @@ ADR-014 落地后，Topic 已是 Recall 的**必要条件判定器**，并允许
 ### 当前（2026-10-06）已落地
 
 - ✅ Gap 4 · Topic 独立检索路径 `topicLookup` 接入；embedding 参数预留
-- ✅ Gap 5 · `deriveTopicEmbedding` + `withRecallTopicAsync` + `topicLookup` embedding 真实路径 + 词法 fallback
+- ✅ Gap 5（初版）· `deriveTopicEmbedding` + `withRecallTopicAsync` + `topicLookup` embedding 真实路径 + 词法 fallback
 - ✅ `RecallTopic.embedding` / `TopicDescriptor.embedding` 字段已加（z.instanceof(Float32Array).optional()）
 - ✅ `topic-embedding.test.ts` 新增 31 测试覆盖异步 / 同步 / 降级场景
 - ✅ `topic-lookup.test.ts` 新增 6 embedding 路径测试（修复 3 旧断言）
@@ -116,6 +116,13 @@ ADR-014 落地后，Topic 已是 Recall 的**必要条件判定器**，并允许
 - ✅ 草案 §6 D3-C「现状」+「演进路径」+ §7 P1 + §3 gap 5 + P1 序列 全部同步为"已修复"
 - ✅ `bun run typecheck:force` · `cd extension && bun run test:run`（207 files / 1060 tests）· `bun run doc:check` · `bun run i18n:check` 全过
 - ✅ MCP 真机抽测（Side Panel）：Step 1 duckdb no_match + Heard as 槽位；Step 2 caching from last week 命中 2 items + 时间过滤 + 邻域交付 UI；未登录态降级词法路径生效；SW 无活跃错误
+
+### 修订（2026-12 · Batch C2）
+
+- **主路径撤回联网 topic embed：** `hybrid-recall-backend` 退回同步 `withRecallTopic`；删除 `withRecallTopicAsync` 与仅为其存在的 `buildTopicDescriptorFromRecallTopic`。
+- **原因：** `parsed.topic.embedding` 全仓零消费，且串行阻塞在候选并行加载之前（Antigravity 复核 Batch C）。
+- **保留：** `topicLookup` 本体与可选 `topicEmbedding` 注入参数；词法为默认；`deriveTopicEmbedding` 工具可留作非主路径/评测。
+- **Normative：** 产品文档 §7.05 Gap 5 状态改为「主路径不再联网产出」。
 
 ### 同步义务
 

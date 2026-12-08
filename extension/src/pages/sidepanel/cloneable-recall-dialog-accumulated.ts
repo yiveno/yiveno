@@ -7,7 +7,7 @@
  *    （「服务暂时出错」；请求未进 LLM → 配额扣 0）
  *
  * 写入：`markRaw` 禁止深度代理。
- * 发送：`toRaw` + 剥掉可再派生的 embedding（SW 合并后会再跑 withRecallTopicAsync）。
+ * 发送：`toRaw` + 剥掉 topic.embedding（Float32Array 跨 UI→SW 会克隆失败；主路径也不再联网产出）。
  */
 
 import { markRaw, toRaw } from 'vue'

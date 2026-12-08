@@ -1,13 +1,16 @@
 /**
- * 可见进展 finish：结果到达即清进度；最小驻留只约束等待期阶段展示。
+ * 可见进展：finish 同步立即清；flushGeneration 防连续 Recall 双 flush 踩踏。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import { RECALL_VISIBLE_PROGRESS_REVEAL_MS } from '@/core/recall/visible-progress'
+import {
+  RECALL_VISIBLE_PROGRESS_REVEAL_MS,
+  RECALL_VISIBLE_PROGRESS_STAGE_MIN_DWELL_MS
+} from '@/core/recall/visible-progress'
 import { useRecallVisibleProgress } from '@/pages/sidepanel/use-recall-visible-progress'
 
-describe('useRecallVisibleProgress · finish 不延迟结果', () => {
+describe('useRecallVisibleProgress · finish 与竞态', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -16,7 +19,7 @@ describe('useRecallVisibleProgress · finish 不延迟结果', () => {
     vi.useRealTimers()
   })
 
-  it('未揭示快速 finish：立即 resolve 且无阶段驻留', async () => {
+  it('未揭示快速 finish：立即清进度', () => {
     const isRecallRefreshing = ref(true)
     const api = useRecallVisibleProgress({
       isRecallRefreshing,
@@ -25,22 +28,12 @@ describe('useRecallVisibleProgress · finish 不延迟结果', () => {
 
     api.startRecallVisibleProgressUi('req-fast')
     api.enqueueRecallVisibleProgressStage('understanding')
-    api.enqueueMissingVisibleProgressStages(['narrowing', 'checking'])
 
-    let finished = false
-    const finishPromise = api.finishRecallVisibleProgressUi().then(() => {
-      finished = true
-    })
-
-    // 不推进 dwell / reveal 定时器也应立刻结束
-    await finishPromise
-    expect(finished).toBe(true)
+    api.finishRecallVisibleProgressUi()
     expect(api.recallProgressRequestId.value).toBeNull()
-    expect(api.recallPendingSteps.value).toEqual([])
-    expect(api.recallPendingLabel.value).toBe('')
   })
 
-  it('已揭示 finish：立即 resolve，不等待剩余阶段驻留', async () => {
+  it('已揭示 finish：立即清进度，不等待剩余阶段驻留', async () => {
     const isRecallRefreshing = ref(true)
     const api = useRecallVisibleProgress({
       isRecallRefreshing,
@@ -51,39 +44,32 @@ describe('useRecallVisibleProgress · finish 不延迟结果', () => {
     await vi.advanceTimersByTimeAsync(RECALL_VISIBLE_PROGRESS_REVEAL_MS)
 
     api.enqueueRecallVisibleProgressStage('understanding')
-    api.enqueueMissingVisibleProgressStages(['narrowing', 'checking'])
+    api.enqueueRecallVisibleProgressStage('narrowing')
 
-    let finished = false
-    const finishPromise = api.finishRecallVisibleProgressUi().then(() => {
-      finished = true
-    })
-
-    // 结果已到：不得因 STAGE_MIN_DWELL 推迟 finish
-    await vi.advanceTimersByTimeAsync(0)
-    await finishPromise
-    expect(finished).toBe(true)
+    api.finishRecallVisibleProgressUi()
     expect(api.recallProgressRequestId.value).toBeNull()
   })
 
-  it('等待期 enqueue 仍按最小驻留 pacing，finish 可立即打断', async () => {
+  it('连续 Recall：clear 后在途 dwell 不得踩踏新一轮', async () => {
     const isRecallRefreshing = ref(true)
     const api = useRecallVisibleProgress({
       isRecallRefreshing,
       recordWaitAbandoned: vi.fn()
     })
 
-    api.startRecallVisibleProgressUi('req-wait')
+    api.startRecallVisibleProgressUi('req-1')
     await vi.advanceTimersByTimeAsync(RECALL_VISIBLE_PROGRESS_REVEAL_MS)
-
     api.enqueueRecallVisibleProgressStage('understanding')
     api.enqueueRecallVisibleProgressStage('narrowing')
 
-    // 等待期：进度 request 仍在（驻留 pacing 未清）
-    await vi.advanceTimersByTimeAsync(0)
-    expect(api.recallProgressRequestId.value).toBe('req-wait')
+    // 第一轮 finish（clear + generation++），立刻开第二轮
+    api.finishRecallVisibleProgressUi()
+    api.startRecallVisibleProgressUi('req-2')
+    await vi.advanceTimersByTimeAsync(RECALL_VISIBLE_PROGRESS_REVEAL_MS)
+    api.enqueueRecallVisibleProgressStage('understanding')
 
-    // 结果到达：finish 立即清掉，无需等剩余 dwell
-    await api.finishRecallVisibleProgressUi()
-    expect(api.recallProgressRequestId.value).toBeNull()
+    // 推进旧 dwell 定时器：不得把 req-2 清掉或写回旧阶段队列副作用
+    await vi.advanceTimersByTimeAsync(RECALL_VISIBLE_PROGRESS_STAGE_MIN_DWELL_MS * 3)
+    expect(api.recallProgressRequestId.value).toBe('req-2')
   })
 })

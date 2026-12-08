@@ -36,15 +36,12 @@ export type UseRecallVisibleProgressResult = {
   clearRecallVisibleProgressUi: () => void
   startRecallVisibleProgressUi: (progressRequestId: string) => void
   enqueueRecallVisibleProgressStage: (stage: RecallVisibleProgressStage) => void
-  enqueueMissingVisibleProgressStages: (
-    stages: readonly RecallVisibleProgressStage[] | undefined
-  ) => void
-  finishRecallVisibleProgressUi: () => Promise<void>
+  finishRecallVisibleProgressUi: () => void
   snapshotWaitProgress: () => RecallWaitProgressSnapshot
   recordVisibleProgressWaitAbandoned: (reason: 'panel_close' | 'new_find') => void
 }
 
-/** Side Panel 可见进展：慢请求才揭示阶段；结果回后排空队列再撤 pending。 */
+/** Side Panel 可见进展：慢请求才揭示阶段；结果到达立即撤 pending（不等驻留）。 */
 export function useRecallVisibleProgress(
   options: UseRecallVisibleProgressOptions
 ): UseRecallVisibleProgressResult {
@@ -63,12 +60,15 @@ export function useRecallVisibleProgress(
   const recallProgressStageQueue: RecallVisibleProgressStage[] = []
   let recallProgressQueueFlushing = false
   let recallProgressQueueWaiters: Array<() => void> = []
+  /** clear/finish 递增；在途 dwell 醒来后若 generation 变了则停，防连续 Recall 双 flush 踩踏。 */
+  let flushGeneration = 0
+  let dwellTimer: ReturnType<typeof setTimeout> | null = null
 
   function stopRecallProgressTick(): void {
     if (recallProgressTickTimer !== null) {
       clearInterval(recallProgressTickTimer)
-      recallProgressTickTimer = null
     }
+    recallProgressTickTimer = null
   }
 
   function startRecallProgressTick(): void {
@@ -88,9 +88,21 @@ export function useRecallVisibleProgress(
     return RECALL_VISIBLE_PROGRESS_MESSAGE_KEYS[stage]
   }
 
-  function sleepMs(ms: number): Promise<void> {
+  function cancelDwellTimer(): void {
+    if (dwellTimer !== null) {
+      clearTimeout(dwellTimer)
+      dwellTimer = null
+    }
+  }
+
+  function sleepDwellMs(ms: number, generation: number): Promise<void> {
     return new Promise(resolve => {
-      setTimeout(resolve, ms)
+      cancelDwellTimer()
+      dwellTimer = setTimeout(() => {
+        dwellTimer = null
+        resolve()
+      }, ms)
+      void generation
     })
   }
 
@@ -103,6 +115,8 @@ export function useRecallVisibleProgress(
   }
 
   function clearRecallVisibleProgressUi(): void {
+    flushGeneration += 1
+    cancelDwellTimer()
     if (recallProgressRevealTimer !== null) {
       clearTimeout(recallProgressRevealTimer)
       recallProgressRevealTimer = null
@@ -157,19 +171,28 @@ export function useRecallVisibleProgress(
       })
       return
     }
+    const generation = flushGeneration
     recallProgressQueueFlushing = true
     try {
       while (recallProgressStageQueue.length > 0) {
+        if (generation !== flushGeneration) {
+          return
+        }
         const stage = recallProgressStageQueue.shift()
         if (!stage) {
           break
         }
         applyRecallVisibleProgressStageNow(stage)
-        await sleepMs(RECALL_VISIBLE_PROGRESS_STAGE_MIN_DWELL_MS)
+        await sleepDwellMs(RECALL_VISIBLE_PROGRESS_STAGE_MIN_DWELL_MS, generation)
+        if (generation !== flushGeneration) {
+          return
+        }
       }
     } finally {
-      recallProgressQueueFlushing = false
-      settleRecallProgressQueueWaiters()
+      if (generation === flushGeneration) {
+        recallProgressQueueFlushing = false
+        settleRecallProgressQueueWaiters()
+      }
     }
   }
 
@@ -178,32 +201,11 @@ export function useRecallVisibleProgress(
     void flushRecallVisibleProgressQueue()
   }
 
-  /** 结果带回的阶段列表：补上推送竞态丢失的后半段（不立刻 flush，交给 finish）。 */
-  function enqueueMissingVisibleProgressStages(
-    stages: readonly RecallVisibleProgressStage[] | undefined
-  ): void {
-    if (!stages || stages.length === 0) {
-      return
-    }
-    const seen = new Set<RecallVisibleProgressStage>([
-      ...recallProgressCompleted.value,
-      ...(recallProgressCurrent.value ? [recallProgressCurrent.value] : []),
-      ...recallProgressStageQueue
-    ])
-    for (const stage of stages) {
-      if (seen.has(stage)) {
-        continue
-      }
-      seen.add(stage)
-      recallProgressStageQueue.push(stage)
-    }
-  }
-
   /**
-   * 结果已回：立即撤 pending，不因阶段最小驻留推迟结果渲染。
-   * 最小驻留只约束**等待期**阶段 pacing（enqueue → flush）；finish 不再排空队列。
+   * 结果已回：立即撤 pending（同步），不因阶段最小驻留推迟结果渲染。
+   * 最小驻留只约束**等待期**阶段 pacing（enqueue → flush）。
    */
-  async function finishRecallVisibleProgressUi(): Promise<void> {
+  function finishRecallVisibleProgressUi(): void {
     clearRecallVisibleProgressUi()
   }
 
@@ -281,7 +283,6 @@ export function useRecallVisibleProgress(
     clearRecallVisibleProgressUi,
     startRecallVisibleProgressUi,
     enqueueRecallVisibleProgressStage,
-    enqueueMissingVisibleProgressStages,
     finishRecallVisibleProgressUi,
     snapshotWaitProgress,
     recordVisibleProgressWaitAbandoned

@@ -1,22 +1,27 @@
 /**
- * 死链 hint：按候选 id 点查，口径与全表 listByOwner 过滤一致。
+ * 死链 hint：点查 / 大批量回退 / 空表。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getCurrentOwnerIdMock, getManyBySourcesMock, listByOwnerMock } = vi.hoisted(() => ({
-  getCurrentOwnerIdMock: vi.fn(),
-  getManyBySourcesMock: vi.fn(),
-  listByOwnerMock: vi.fn()
-}))
+const { getCurrentOwnerIdMock, getManyBySourcesMock, listByOwnerMock, countAllMock } = vi.hoisted(
+  () => ({
+    getCurrentOwnerIdMock: vi.fn(),
+    getManyBySourcesMock: vi.fn(),
+    listByOwnerMock: vi.fn(),
+    countAllMock: vi.fn()
+  })
+)
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getCurrentOwnerId: getCurrentOwnerIdMock
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-link-status-repository', () => ({
+  MEMORY_LINK_STATUS_POINT_LOOKUP_ID_CAP: 256,
   memoryLinkStatusRepository: {
     getManyBySources: getManyBySourcesMock,
-    listByOwner: listByOwnerMock
+    listByOwner: listByOwnerMock,
+    countAll: countAllMock
   }
 }))
 
@@ -25,7 +30,6 @@ import { loadLinkStatusHintsByItemIds } from '@/application/recall/load-link-sta
 const OWNER = '00000000-0000-4000-8000-000000000001'
 const ID_A = '11111111-1111-4111-8111-111111111111'
 const ID_B = '22222222-2222-4222-8222-222222222222'
-const ID_C = '33333333-3333-4333-8333-333333333333'
 
 describe('loadLinkStatusHintsByItemIds', () => {
   beforeEach(() => {
@@ -39,46 +43,39 @@ describe('loadLinkStatusHintsByItemIds', () => {
     expect(getManyBySourcesMock).not.toHaveBeenCalled()
   })
 
-  it('点查结果与全表口径一致（仅候选 id 有行）', async () => {
-    const rowA = {
-      id: `${OWNER}\0${ID_A}`,
-      ownerId: OWNER,
-      sourceMemoryItemId: ID_A,
-      linkStatus: 'stale' as const,
-      lastCheckedAt: '2026-12-01T00:00:00.000Z',
-      consecutiveFailures: 3,
-      firstStaleAt: '2026-11-01T00:00:00.000Z'
-    }
-    const rowB = {
-      id: `${OWNER}\0${ID_B}`,
-      ownerId: OWNER,
-      sourceMemoryItemId: ID_B,
-      linkStatus: 'ok' as const,
-      lastCheckedAt: '2026-12-01T00:00:00.000Z',
-      consecutiveFailures: 0
-    }
-    // 全表还会有无关 ID_C；点查只传 A/B
-    listByOwnerMock.mockResolvedValue([
-      rowA,
-      rowB,
-      { ...rowA, sourceMemoryItemId: ID_C, id: `${OWNER}\0${ID_C}` }
+  it('小批量点查：preferFullScan=false', async () => {
+    getManyBySourcesMock.mockResolvedValue([
+      {
+        id: `${OWNER}\0${ID_A}`,
+        ownerId: OWNER,
+        sourceMemoryItemId: ID_A,
+        linkStatus: 'ok',
+        lastCheckedAt: '2026-12-01T00:00:00.000Z',
+        consecutiveFailures: 0
+      }
     ])
-    getManyBySourcesMock.mockResolvedValue([rowA, rowB])
-
-    const point = await loadLinkStatusHintsByItemIds([ID_A, ID_B])
-    expect(getManyBySourcesMock).toHaveBeenCalledWith(OWNER, [ID_A, ID_B])
-    expect(listByOwnerMock).not.toHaveBeenCalled()
-
-    expect(point.get(ID_A)).toEqual({
-      linkStatus: 'stale',
-      consecutiveFailures: 3,
-      firstStaleAt: '2026-11-01T00:00:00.000Z'
+    const map = await loadLinkStatusHintsByItemIds([ID_A, ID_B])
+    expect(getManyBySourcesMock).toHaveBeenCalledWith(OWNER, [ID_A, ID_B], {
+      preferFullScan: false
     })
-    expect(point.get(ID_B)).toEqual({
-      linkStatus: 'ok',
-      consecutiveFailures: 0
+    expect(map.get(ID_A)?.linkStatus).toBe('ok')
+  })
+
+  it('scan 来源或超 cap → preferFullScan', async () => {
+    getManyBySourcesMock.mockResolvedValue([])
+    await loadLinkStatusHintsByItemIds([ID_A], { candidateSource: 'scan' })
+    expect(getManyBySourcesMock).toHaveBeenCalledWith(OWNER, [ID_A], {
+      preferFullScan: true
     })
-    expect(point.has(ID_C)).toBe(false)
+
+    const many = Array.from(
+      { length: 300 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+    )
+    await loadLinkStatusHintsByItemIds(many)
+    expect(getManyBySourcesMock).toHaveBeenLastCalledWith(OWNER, many, {
+      preferFullScan: true
+    })
   })
 
   it('读库失败 fail-open 空 map', async () => {

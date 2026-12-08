@@ -2459,7 +2459,7 @@ Chrome API / 选区
 - ✅ **Gap 3 已修复：** `RecallResult.topic` 字段（窄子集）已加；`parsed.topic` → `TopicDescriptor` 填充
 - ❌ **Gap 1 已拆除（2026-11）：** 原 Topic 先验预筛恒为 no-op、从未扩池，已删除；详见下节「Gap 1（已拆除）」
 - ✅ **Gap 4 已修复（2026-10 · 依 D3-C）：** Topic 语义角色重建：`topicLookup` 独立检索路径已加；Topic 走独立路径（`topicLookup`），contentTerms 走关键词检索（`buildFilterClueFromParsed`）；两路结果并集·去重；`topicEmbedding` 参数预留；详见下节「Gap 4 落地」
-- ✅ **Gap 5 已修复（2026-10 · 依 D3-C）：** Topic embedding 路径真实接入；`deriveTopicEmbedding` + `withRecallTopicAsync` + topicLookup embedding 路径；详见下节「Gap 5 落地」
+- ⚠️ **Gap 5（2026-12 · Batch C2）：** 主路径**不再**联网产出 `topic.embedding`（`withRecallTopicAsync` 已退回同步 `withRecallTopic`）；`topicLookup` 仍接受注入 embedding（若条目已有）；词法路径为默认。历史落地见下节「Gap 5」
 - ⚠️ Clues 扁平（无人物/地点/情境结构化槽；对应 P2）
 - ⚠️ 无 Discovery 概念出口（对应 P3）
 
@@ -2503,16 +2503,15 @@ Chrome API / 选区
 - **降级逻辑（Gap 5）：**
   - `embedClueText` 为 null / 抛出异常 / 返回空向量 → 返回 `DeriveTopicEmbeddingResult { semantic: false, embedding: null, fallbackReason: ... }`
   - topicLookup 全库无 embedding 条目 → 降级词法路径（不静默返回空）
-  - 调用方（`withRecallTopicAsync`）负责处理降级（embedding 字段不填；topicLookup 走词法路径）
-- **topicLookup embedding 路径：**
-  - 对全库有 `item.clues.embedding` 的条目计算 `cosineSimilarity(topicEmbedding, itemEmbedding)`
-  - 按相似度降序，取 topN（不设门限，以 score 为准）
+  - 主路径（Batch C2）：不再调用 `withRecallTopicAsync` / 不再为 topic 单独发 embed；`parsed.topic.embedding` 默认不填 → topicLookup 走词法
+- **topicLookup embedding 路径（接口保留）：**
+  - 若调用方注入了 `topicEmbedding`：对全库有 `item.clues.embedding` 的条目计算 `cosineSimilarity`，按相似度降序取 topN
   - `topicScore = round(cosSimilarity × 100)`（0-100）
-  - 与词法路径并集（词法路径在 embedding 路径全跳时兜底）
-- **orchestrate-keyword-recall 接入：** 约束邻域分支调用 `topicLookup(pool, topicDescriptor, parsed.topic.embedding)`
-- **hybrid-recall-backend 接入：** `withRecallTopicAsync` 在 merge 后异步填充 `parsed.topic.embedding`（仅登录态可用时）
-- **RecallResult.topic 透传：** `buildTopicDescriptor` 从 `parsed.topic.embedding` 透传到 `TopicDescriptor.embedding`
-- **不做的事：** 不建 Vector DB；不引入新 embedding 模型；不修改 Hybrid 召回后端；不修改 IndexedDB schema；不跨出 Gap 5 范围
+  - 与词法路径并集（无注入 embedding 时仅词法）
+- **orchestrate-keyword-recall 接入：** 约束邻域分支调用 `topicLookup(pool, topicDescriptor, parsed.topic.embedding)`（embedding 多为空）
+- **hybrid-recall-backend 接入：** merge 后仅同步 `withRecallTopic`（词法回填）；**不**再联网填 topic embedding（Batch C2：零消费串行阻塞已拆）
+- **RecallResult.topic 透传：** `buildTopicDescriptor` 从 `parsed.topic` 透传窄子集（含可选 embedding）
+- **不做的事：** 不建 Vector DB；不引入新 embedding 模型；不为 topic 单独加网络 embed 往返；不修改 IndexedDB schema
 
 ### 7.1 多源线索与权重（Normative · 按模块渐进）
 

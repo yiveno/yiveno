@@ -24,6 +24,7 @@ import { RECALL_OBJECT_TYPE_CANONICAL_SURFACES } from '@/core/recall/parse-recal
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import { pickPostingLookupTokens } from '@/core/recall/extract-document-index-tokens'
 import { filterMemoryItemsByKeyword } from '@/core/recall/keyword-filter'
+import { KEYWORD_INDEX_CANDIDATE_ID_CAP } from '@/infrastructure/indexeddb/constants'
 import { logger } from '@/infrastructure/logging/logger'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import {
@@ -164,6 +165,46 @@ export class MemoryItemService {
   }
 
   /**
+   * 倒排基项并入摘录：保留全部基项（含倒排命中的书签），再补摘录至 `limit`。
+   * **禁止**摘录前置后 slice——海量摘录会把倒排书签挤出候选（AG-OPT-03）。
+   *
+   * 摘录拉取上限与全表 fallback 对齐（`RECALL_FALLBACK_SCAN_LIMIT`）：禁止按新近截到 500。
+   * 条件补池：仅 inverted 命中路径调用——堵住「无关书签过 limit:1 探针即锁死 inverted、漏摘录」空洞。
+   */
+  private async mergeExcerptsIntoCandidates(
+    baseItems: MemoryItem[],
+    limit: number
+  ): Promise<MemoryItem[]> {
+    const excerpts = await this.repository.listByOwner({
+      type: 'text_excerpt',
+      limit: RECALL_FALLBACK_SCAN_LIMIT
+    })
+    if (excerpts.length === 0) {
+      return baseItems
+    }
+    const truncated = excerpts.length >= RECALL_FALLBACK_SCAN_LIMIT
+    if (truncated) {
+      logger.info('Memory', 'Recall 候选：摘录合并达安全上限，已截断', {
+        excerptCount: excerpts.length,
+        limit: RECALL_FALLBACK_SCAN_LIMIT
+      })
+    }
+    const seen = new Set(baseItems.map(item => item.id))
+    const merged = [...baseItems]
+    for (const excerpt of excerpts) {
+      if (merged.length >= limit) {
+        break
+      }
+      if (seen.has(excerpt.id)) {
+        continue
+      }
+      merged.push(excerpt)
+      seen.add(excerpt.id)
+    }
+    return merged
+  }
+
+  /**
    * 约束邻域候选：按 type 预留书签保底配额（与摘录对半，空余互相回填）。
    * 老摘录不得占满 `RECALL_SCAN_LIMIT` 后清空当日新书签。
    */
@@ -210,8 +251,9 @@ export class MemoryItemService {
    * 约束邻域（无内容词 + 时间/刚存 + 类型）必须全表扫：倒排会按类型词面（如 bookmark）查 posting，
    * 真实书签标题几乎不含该词 → 空候选误报 no_match。
    *
-   * 同一次 Recall：相同 posting token 只查一次；倒排命中后**不再**无条件全扫摘录——
-   * posting 漏摘录时靠探针失败降级全表扫（全类型，含摘录）。
+   * 同一次 Recall：相同 posting token 只查一次；content+类型并集后裁回
+   * {@link KEYWORD_INDEX_CANDIDATE_ID_CAP}（content 优先）。
+   * inverted 命中后条件补扫摘录（mergeExcerpts），避免无关书签过探针锁死漏摘录。
    */
   async listForKeywordRecall(input: {
     rawClue: string
@@ -241,12 +283,31 @@ export class MemoryItemService {
         if (extraTokens.length > 0) {
           const extraLookup = await keywordIndexRepository.lookupCandidateIdsByTokens(extraTokens)
           if (extraLookup != null) {
-            const idSet = new Set(contentLookup.ids)
+            // 合并后裁回 cap：content ids 优先，再填类型扩池，避免 2000+2000=4000
+            const mergedIds: string[] = []
+            const seen = new Set<string>()
+            for (const id of contentLookup.ids) {
+              if (mergedIds.length >= KEYWORD_INDEX_CANDIDATE_ID_CAP) {
+                break
+              }
+              if (seen.has(id)) {
+                continue
+              }
+              seen.add(id)
+              mergedIds.push(id)
+            }
             for (const id of extraLookup.ids) {
-              idSet.add(id)
+              if (mergedIds.length >= KEYWORD_INDEX_CANDIDATE_ID_CAP) {
+                break
+              }
+              if (seen.has(id)) {
+                continue
+              }
+              seen.add(id)
+              mergedIds.push(id)
             }
             lookup = {
-              ids: [...idSet],
+              ids: mergedIds,
               rebuilt: contentLookup.rebuilt || extraLookup.rebuilt
             }
           }
@@ -257,31 +318,31 @@ export class MemoryItemService {
       if (lookup != null && lookup.ids.length > 0) {
         const items = await this.repository.getManyByIds(lookup.ids)
         if (items.length > 0) {
-          const candidates = items.slice(0, limit)
-          // 探针：精排词面命中，或闭集类型词面单独命中（Batch 3B 类型桥接；禁止拼进同一句）
-          const keywordProbe = filterMemoryItemsByKeyword(candidates, filterClue, { limit: 1 })
+          // 先补摘录再探针：探针失败才降级全表扫（避免无关书签锁死漏摘录）
+          const merged = await this.mergeExcerptsIntoCandidates(items, limit)
+          const keywordProbe = filterMemoryItemsByKeyword(merged, filterClue, { limit: 1 })
           const typeBridgeProbe =
             keywordProbe.length === 0 &&
             (input.parsed.objectTypes ?? []).some(type => {
               const surface = RECALL_OBJECT_TYPE_CANONICAL_SURFACES[type]
               return Boolean(
-                surface && filterMemoryItemsByKeyword(candidates, surface, { limit: 1 }).length > 0
+                surface && filterMemoryItemsByKeyword(merged, surface, { limit: 1 }).length > 0
               )
             })
           if (keywordProbe.length === 0 && !typeBridgeProbe) {
             logger.info('Memory', 'Recall 候选：倒排预过滤无关键词命中，降级全表扫', {
               invertedCount: items.length,
-              candidateCount: candidates.length,
+              mergedCount: merged.length,
               rebuilt: lookup.rebuilt
             })
           } else {
             logger.info('Memory', 'Recall 候选：倒排预过滤', {
-              candidateCount: candidates.length,
+              candidateCount: merged.length,
               invertedCount: items.length,
               rebuilt: lookup.rebuilt,
               typeBridgeProbe
             })
-            return { items: candidates, source: 'inverted' }
+            return { items: merged, source: 'inverted' }
           }
         }
         logger.info('Memory', 'Recall 候选：倒排 id 无法读回条目，降级全表扫', {
@@ -298,7 +359,7 @@ export class MemoryItemService {
       })
     }
 
-    // 倒排失败/无命中：全表扫（含摘录；不再二次 list 摘录）
+    // 倒排失败/无命中：全表扫（含摘录；listByOwner 无 type 已含摘录，不再二次 merge）
     const items = await this.repository.listByOwner({ limit: RECALL_FALLBACK_SCAN_LIMIT })
     const truncated = items.length >= RECALL_FALLBACK_SCAN_LIMIT
     logger.info('Memory', 'Recall 候选：全表扫描', {

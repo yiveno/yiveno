@@ -9,12 +9,14 @@ import { z } from 'zod'
 export const RecallPipelineTimingSchema = z.object({
   /** 线索理解（LLM / 规则 parse）毫秒 */
   understandMs: z.number().int().nonnegative(),
-  /** 候选加载（IndexedDB 扫描）毫秒 */
+  /** 候选加载（IndexedDB / 倒排本地）毫秒；不含网络 embed */
   candidateLoadMs: z.number().int().nonnegative(),
   /** 排序 / Hybrid 融合 / 折叠毫秒 */
   retrieveMs: z.number().int().nonnegative(),
   /** 追问 / Narrow 举例等后处理毫秒 */
   postProcessMs: z.number().int().nonnegative().optional(),
+  /** 查询向量 / 语义命题 embed 网络毫秒（与 candidateLoadMs 分计） */
+  queryEmbedMs: z.number().int().nonnegative().optional(),
   /** 流水线总毫秒（含上述分段） */
   totalMs: z.number().int().nonnegative(),
   /** 理解来源：llm | rules | … */

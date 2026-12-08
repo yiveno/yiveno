@@ -97,11 +97,7 @@ import {
 } from '@/core/recall/orchestrate-keyword-recall'
 import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
 import { selectClueProcessingDisposition } from '@/core/recall/understand/select-clue-processing-disposition'
-import {
-  hasRecallTopicAnchor,
-  withRecallTopic,
-  withRecallTopicAsync
-} from '@/core/recall/recall-topic'
+import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import {
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
@@ -789,6 +785,8 @@ async function attachComposerNarrowExamplesIfNeeded(
       )
       .filter(Boolean)
     try {
+      // 已知权衡：Narrow 润色与 Framing 等并行 LLM 可能同轮双计 hosted 配额（竞态）；
+      // 不改计数实现，记为已知取舍（Batch C2 / Antigravity P3）。
       examples = await completeComposerNarrowExamplePolishWithLlm({
         selectedExamples: selected,
         candidateTextPreviews,
@@ -842,6 +840,10 @@ export async function fuseHybridMatches(input: {
    * 有则不再请求 Worker；无则照旧 embed。
    */
   queryVector?: number[] | null
+  /**
+   * 单轮 Recall 内同文本 embed 只发一次（失败也缓存）；有则优先于内联 Worker 调用。
+   */
+  requestQueryEmbedding?: (text: string) => Promise<number[] | null>
   /** §7.1 页上下文；缺省 none（不静默同域加成） */
   pageContextMode?: PageContextMode
   currentTabDomain?: string
@@ -906,7 +908,17 @@ export async function fuseHybridMatches(input: {
   let queryVector: number[]
   if (input.queryVector != null && input.queryVector.length > 0) {
     queryVector = input.queryVector
+  } else if (input.requestQueryEmbedding) {
+    const vector = await input.requestQueryEmbedding(input.clueEmbeddingText)
+    if (!vector?.length) {
+      return null
+    }
+    queryVector = vector
   } else {
+    if (!readBrowserOnline()) {
+      input.trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site: 'hybrid_clue' })
+      return null
+    }
     // Recall 不预查 hosted quota：直接发 embed，靠响应错误 trip 熔断（省一轮往返）
     const gate = await gateWorkerEmbedRequest({
       accessToken,
@@ -1403,35 +1415,8 @@ export class HybridRecallBackend implements RecallBackend {
           : {})
       }
     }
-    let merged = withRecallTopic(retrievalMerged)
-    const accessToken = await getWorkerApiAccessToken()
-    if (accessToken && !isOmniboxEntry) {
-      // Gap 5：注入 embedding 句柄（仅在登录态可用时）
-      merged = await withRecallTopicAsync(merged, async (text: string) => {
-        try {
-          const gate = await gateWorkerEmbedRequest({
-            accessToken,
-            allowNetworkPrecheck: false
-          })
-          if (!gate.allow) {
-            trace('info', 'embed 熔断开启，跳过 Worker 调用', {
-              reason: gate.reason,
-              site: 'topic'
-            })
-            return null
-          }
-          const embed = await requestWorkerEmbeddings(accessToken, [text])
-          const vector = embed.embeddings[0]
-          if (!vector || vector.length === 0) {
-            return null
-          }
-          return new Float32Array(vector)
-        } catch (error) {
-          tripEmbedQuotaBreakerFromError(accessToken, error)
-          return null
-        }
-      })
-    }
+    // 主路径仅同步回填 topic 词法；不再联网 topic embed（topicLookup 仍接受注入 embedding）
+    const merged = withRecallTopic(retrievalMerged)
 
     // H-topic 主题必填（ADR-014 · D1-B 退化弱 Topic，2026-10-06 裁决）：
     // - 完全无锚点（既无 C/G，也无强约束）→ `missing_topic`，未进检索
@@ -1467,54 +1452,84 @@ export class HybridRecallBackend implements RecallBackend {
     }
 
     reportProgress('narrowing')
-    const candidateLoadStartedAt = Date.now()
     const clueEmbeddingText = buildClueEmbeddingText({
       effectiveClue: merge.effectiveRaw,
       parsed: merged,
       rawClue: normalizedClue
     })
 
-    // 候选加载与语义命题 query embed 并行（互不依赖）
+    // 单轮同文本 embed 只发一次（失败也缓存）；三处入口共用
+    const embedAttemptByText = new Map<string, Promise<number[] | null>>()
+    const requestQueryEmbeddingOnce = async (
+      text: string,
+      site: 'hybrid_clue' | 'semantic_note'
+    ): Promise<number[] | null> => {
+      if (!readBrowserOnline()) {
+        trace('info', 'embed：浏览器离线，跳过 Worker 调用', { site })
+        return null
+      }
+      const cached = embedAttemptByText.get(text)
+      if (cached) {
+        return cached
+      }
+      const attempt = (async (): Promise<number[] | null> => {
+        const bearer = await getWorkerApiAccessToken()
+        if (!bearer) {
+          return null
+        }
+        const gate = await gateWorkerEmbedRequest({
+          accessToken: bearer,
+          allowNetworkPrecheck: false
+        })
+        if (!gate.allow) {
+          trace('info', 'embed 熔断开启，跳过 Worker 调用', {
+            reason: gate.reason,
+            site
+          })
+          return null
+        }
+        try {
+          const embed = await requestWorkerEmbeddings(bearer, [text])
+          const vector = embed.embeddings[0]
+          return vector?.length ? vector : null
+        } catch (error) {
+          tripEmbedQuotaBreakerFromError(bearer, error)
+          trace('info', 'embed 失败（本轮同文本不再重试）', {
+            site,
+            error: error instanceof Error ? error.message : String(error)
+          })
+          return null
+        }
+      })()
+      embedAttemptByText.set(text, attempt)
+      return attempt
+    }
+
+    // 候选本地加载与 query embed 并行；耗时分计（candidateLoadMs 不含网络）
     const wantSemanticNoteMatch =
       !isOmniboxEntry && DREAMING_PREFER_READ_ENABLED && DREAMING_SEMANTIC_NOTE_MATCH_ENABLED
-    const listedPromise = memoryItemService.listForKeywordRecall({
-      rawClue: normalizedClue,
-      parsed: merged,
-      limit: RECALL_SCAN_LIMIT
-    })
-    const queryVectorPromise: Promise<number[] | null> = wantSemanticNoteMatch
-      ? (async () => {
-          const bearer = await getWorkerApiAccessToken()
-          if (!bearer) {
-            return null
-          }
-          try {
-            const gate = await gateWorkerEmbedRequest({
-              accessToken: bearer,
-              allowNetworkPrecheck: false
-            })
-            if (!gate.allow) {
-              trace('info', 'embed 熔断开启，跳过 Worker 调用', {
-                reason: gate.reason,
-                site: 'semantic_note'
-              })
-              return null
-            }
-            const embed = await requestWorkerEmbeddings(bearer, [clueEmbeddingText])
-            const vector = embed.embeddings[0]
-            return vector?.length ? vector : null
-          } catch (error) {
-            tripEmbedQuotaBreakerFromError(bearer, error)
-            trace('info', '语义命题：查询向量获取失败，字面照旧', {
-              error: error instanceof Error ? error.message : String(error)
-            })
-            return null
-          }
-        })()
-      : Promise.resolve(null)
+    const listStartedAt = Date.now()
+    const listedPromise = memoryItemService
+      .listForKeywordRecall({
+        rawClue: normalizedClue,
+        parsed: merged,
+        limit: RECALL_SCAN_LIMIT
+      })
+      .then(result => ({ result, ms: Date.now() - listStartedAt }))
+    const embedStartedAt = Date.now()
+    const queryVectorPromise: Promise<{ vector: number[] | null; ms: number }> =
+      wantSemanticNoteMatch
+        ? requestQueryEmbeddingOnce(clueEmbeddingText, 'semantic_note').then(vector => ({
+            vector,
+            ms: Date.now() - embedStartedAt
+          }))
+        : Promise.resolve({ vector: null, ms: 0 })
 
-    const [listedResult, queryVector] = await Promise.all([listedPromise, queryVectorPromise])
-    const candidateLoadMs = Date.now() - candidateLoadStartedAt
+    const [listedTimed, embedTimed] = await Promise.all([listedPromise, queryVectorPromise])
+    const listedResult = listedTimed.result
+    const candidateLoadMs = listedTimed.ms
+    const queryVector = embedTimed.vector
+    const queryEmbedMs = embedTimed.ms
     const listedItems = listedResult.items
 
     // Dreaming Phase 4：命题合并（仅非 Omnibox 入口）。
@@ -1536,7 +1551,9 @@ export class HybridRecallBackend implements RecallBackend {
         })
     const linkStatusPromise = isOmniboxEntry
       ? Promise.resolve(new Map<string, RecallLinkStatusHint>())
-      : loadLinkStatusHintsByItemIds(listedIdsForLinkStatus)
+      : loadLinkStatusHintsByItemIds(listedIdsForLinkStatus, {
+          candidateSource: listedResult.source
+        })
 
     const [noteMerge, linkStatusPartial] = await Promise.all([noteMergePromise, linkStatusPromise])
     const noteMatches: NoteMatchSet = noteMerge.noteMatches
@@ -1545,7 +1562,9 @@ export class HybridRecallBackend implements RecallBackend {
       const listedIdSet = new Set(listedIdsForLinkStatus)
       const missingLinkIds = noteMerge.items.map(item => item.id).filter(id => !listedIdSet.has(id))
       if (missingLinkIds.length > 0) {
-        const extra = await loadLinkStatusHintsByItemIds(missingLinkIds)
+        const extra = await loadLinkStatusHintsByItemIds(missingLinkIds, {
+          candidateSource: listedResult.source
+        })
         if (extra.size > 0) {
           linkStatusByItemId = new Map([...linkStatusByItemId, ...extra])
         }
@@ -1629,7 +1648,12 @@ export class HybridRecallBackend implements RecallBackend {
           filterClue: buildFilterClueFromParsed(merged),
           parsed: merged,
           clueEmbeddingText,
-          ...(queryVector ? { queryVector } : {}),
+          ...(queryVector
+            ? { queryVector }
+            : {
+                requestQueryEmbedding: (text: string) =>
+                  requestQueryEmbeddingOnce(text, 'hybrid_clue')
+              }),
           pageContextMode,
           ...(currentTabDomain !== undefined ? { currentTabDomain } : {}),
           trace,
@@ -1719,6 +1743,7 @@ export class HybridRecallBackend implements RecallBackend {
     const enriched = enrichEmptyRecallResult(withMeta, items, effectiveParsedForFraming)
 
     // narrow 与 framing LLM 输入互不依赖（narrow 看芯片/邻域宽；framing 看 facts）→ 并行
+    // 已知权衡：并行可能同轮双计 hosted LLM 配额（竞态）；不改计数实现，记为已知取舍。
     const withFramingRules = attachRecallFraming(enriched)
     const narrowPromise = attachComposerNarrowExamplesIfNeeded(enriched, {
       clue: normalizedClue,
@@ -1760,6 +1785,7 @@ export class HybridRecallBackend implements RecallBackend {
       totalMs: Date.now() - pipelineStartedAt,
       understandSource: understood.source,
       usedHybrid,
+      ...(queryEmbedMs > 0 ? { queryEmbedMs } : {}),
       ...(timeSoftReopen ? { timeSoftReopen: true } : {})
     }
 
@@ -1767,6 +1793,7 @@ export class HybridRecallBackend implements RecallBackend {
       durationMs: pipelineTiming.totalMs,
       understandMs: pipelineTiming.understandMs,
       candidateLoadMs: pipelineTiming.candidateLoadMs,
+      queryEmbedMs: pipelineTiming.queryEmbedMs,
       retrieveMs: pipelineTiming.retrieveMs,
       postProcessMs: pipelineTiming.postProcessMs,
       usedHybrid,
