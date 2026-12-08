@@ -2330,6 +2330,8 @@ export function useSettingsPage() {
     })
     stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
       void refreshWebsiteAuthMismatch()
+      // 官网登录态变化时触发 SW 被动接通检查，结果经 watchAuthSessionStorage 回流刷新
+      void fetchAuthState().catch(() => undefined)
     })
     window.addEventListener('popstate', handlePopState)
     window.addEventListener('hashchange', handleHashChange)

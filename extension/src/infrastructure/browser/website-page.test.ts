@@ -170,6 +170,59 @@ describe('openWebsiteAccountConnectPage', () => {
   })
 })
 
+describe('openWebsiteAccountConnectPagePassive', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.stubEnv('VITE_WEBSITE_URL', 'http://localhost:3001')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    vi.doUnmock('@/infrastructure/browser/focus-or-open-tab')
+  })
+
+  it('以 forceNew、activeOnCreate false、focusWindow false 调 focusOrOpenTab 并返回 tabId', async () => {
+    stubChromeTabs({})
+    type FocusArg = {
+      targetUrl: string
+      forceNew?: boolean
+      activeOnCreate?: boolean
+      focusWindow?: boolean
+      logScope?: string
+      match: { kind: string; match: (url: string) => boolean }
+    }
+    const focusOrOpenTabMock = vi.fn(async (_input: FocusArg) => ({
+      status: 'created' as const,
+      tabId: 55
+    }))
+    vi.doMock('@/infrastructure/browser/focus-or-open-tab', () => ({
+      focusOrOpenTab: focusOrOpenTabMock,
+      isSameOriginPathTabUrl: vi.fn(),
+      normalizeUrlPathname: (pathname: string) => pathname.replace(/\/+$/, '') || '/'
+    }))
+
+    const { openWebsiteAccountConnectPagePassive } =
+      await import('@/infrastructure/browser/website-page')
+    const tabId = await openWebsiteAccountConnectPagePassive()
+
+    expect(tabId).toBe(55)
+    expect(focusOrOpenTabMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetUrl: 'http://localhost:3001/account?connect_extension=1&extension_id=ext-id-1',
+        forceNew: true,
+        activeOnCreate: false,
+        focusWindow: false,
+        logScope: 'Auth'
+      })
+    )
+    const arg = focusOrOpenTabMock.mock.calls[0]?.[0]
+    expect(arg).toBeDefined()
+    expect(arg!.match.kind).toBe('predicate')
+    expect(arg!.match.match('http://localhost:3001/account')).toBe(false)
+  })
+})
+
 describe('openWebsiteLoginPage', () => {
   beforeEach(() => {
     vi.resetModules()

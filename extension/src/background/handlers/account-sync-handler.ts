@@ -54,6 +54,13 @@ import {
   registerExtensionUninstallRevoke
 } from '@/infrastructure/auth/extension-uninstall-url'
 import { probeWebsiteSignedIn } from '@/infrastructure/auth/website-auth-probe'
+import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
+import {
+  buildPassiveConnectPairKey,
+  readPassiveWebsiteConnectAttempt,
+  shouldSkipPassiveConnectAttempt,
+  writePassiveWebsiteConnectAttempt
+} from '@/infrastructure/auth/passive-website-connect-state'
 import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
 import { refreshAuthProfileFields } from '@/infrastructure/auth/extension-oauth'
 import {
@@ -98,6 +105,7 @@ import { logger } from '@/infrastructure/logging/logger'
 import {
   getWebsiteBaseUrl,
   openWebsiteAccountConnectPage,
+  openWebsiteAccountConnectPagePassive,
   openWebsiteLoginPage
 } from '@/infrastructure/browser/website-page'
 import {
@@ -150,18 +158,26 @@ export async function handleAuthSignIn(): Promise<AuthSignInResponse> {
 
 /** 等官网 ack 的最长时间；超时则打开账户页回退。 */
 const CONNECT_ACK_TIMEOUT_MS = 2000
-/** 等 device-register / handoff 的最长时间。 */
+/** 手动 Connect：等 device-register / handoff 的最长时间。 */
 const CONNECT_DONE_TIMEOUT_MS = 60_000
+/** 被动接通：完成超时更短，避免后台标签长时间悬挂。 */
+const PASSIVE_CONNECT_DONE_TIMEOUT_MS = 30_000
+
+/** AUTH_CONNECT_WEBSITE / 被动接通 单飞：并发调用 join 同一 Promise。 */
+let connectWebsiteInFlight: Promise<AuthConnectWebsiteResponse> | null = null
 
 /**
- * AUTH_CONNECT_WEBSITE — 官网已登录时把设备接到扩展。
+ * 官网已登录时把设备接到扩展（手动 / 被动共用）。
  * 1) UI 桥 `request_extension_connect`（零导航）
- * 2) 无 ack → 打开 `/account?connect_extension=1`
+ * 2) 无 ack → 打开 `/account?connect_extension=1`（被动走后台标签）
  * 等到 website_connect_result / handoff 写 device session / 超时。
  */
-export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
+async function runAuthConnectWebsite(options: {
+  passive: boolean
+}): Promise<AuthConnectWebsiteResponse> {
   const startedAt = flowStart('Auth', 'AUTH_CONNECT_WEBSITE')
   const extensionId = chrome.runtime.id
+  const doneTimeoutMs = options.passive ? PASSIVE_CONNECT_DONE_TIMEOUT_MS : CONNECT_DONE_TIMEOUT_MS
 
   // 已是**真实**登录态：幂等成功（device 或迁移窗旧会话）
   // AN5：匿名会话是可接通占位，不得当 alreadySignedIn 短路——否则 Connect 永不 register/handoff
@@ -172,7 +188,8 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
   }
   if (existingDevice?.isAnonymous === true) {
     logger.info('Auth', 'Connect：扩展为匿名占位，继续接通官网账号', {
-      anonymousUserId: existingDevice.userId
+      anonymousUserId: existingDevice.userId,
+      passive: options.passive
     })
   }
   const existing = await getAuthSession()
@@ -185,6 +202,8 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
   let settled = false
   let ackTimer: ReturnType<typeof setTimeout> | undefined
   let doneTimer: ReturnType<typeof setTimeout> | undefined
+  /** 被动路径后台标签；手动恒为 null */
+  let passiveTabId: number | null = null
 
   const outcome = await new Promise<AuthConnectWebsiteResponse>(resolve => {
     const finish = (response: AuthConnectWebsiteResponse): void => {
@@ -200,7 +219,49 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
       if (doneTimer !== undefined) {
         clearTimeout(doneTimer)
       }
+      if (passiveTabId !== null) {
+        const tabIdToClose = passiveTabId
+        passiveTabId = null
+        try {
+          void chrome.tabs.remove(tabIdToClose).catch(() => undefined)
+        } catch {
+          // 关闭失败忽略
+        }
+      }
       resolve(response)
+    }
+
+    const openConnectFallback = (): void => {
+      if (options.passive) {
+        void openWebsiteAccountConnectPagePassive()
+          .then(tabId => {
+            if (tabId !== null) {
+              passiveTabId = tabId
+            }
+            logger.info('Auth', 'Connect：被动路径已打开后台账户页', { tabId })
+          })
+          .catch(error => {
+            logger.warn('Auth', 'Connect：被动打开账户页失败', error)
+            finish({
+              ok: false,
+              errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
+              ...(error instanceof Error ? { error: error.message } : {})
+            })
+          })
+        return
+      }
+      void openWebsiteAccountConnectPage()
+        .then(() => {
+          logger.info('Auth', 'Connect：无 ack，已打开账户页回退')
+        })
+        .catch(error => {
+          logger.warn('Auth', 'Connect：打开账户页失败', error)
+          finish({
+            ok: false,
+            errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
+            ...(error instanceof Error ? { error: error.message } : {})
+          })
+        })
     }
 
     const onStorageChanged = (
@@ -280,18 +341,7 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
       }
       // 无 Port 或官网未 ack → 账户页原地 device-register
       path = 'account_tab'
-      void openWebsiteAccountConnectPage()
-        .then(() => {
-          logger.info('Auth', 'Connect：无 ack，已打开账户页回退')
-        })
-        .catch(error => {
-          logger.warn('Auth', 'Connect：打开账户页失败', error)
-          finish({
-            ok: false,
-            errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-            ...(error instanceof Error ? { error: error.message } : {})
-          })
-        })
+      openConnectFallback()
     }, CONNECT_ACK_TIMEOUT_MS)
 
     doneTimer = setTimeout(() => {
@@ -300,7 +350,7 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
         errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
         error: 'timeout'
       })
-    }, CONNECT_DONE_TIMEOUT_MS)
+    }, doneTimeoutMs)
 
     // 无任何 Port：立刻走账户页（不必干等 ack）
     if (getUiBridgePortCount() === 0) {
@@ -308,14 +358,7 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
         clearTimeout(ackTimer)
       }
       path = 'account_tab'
-      void openWebsiteAccountConnectPage().catch(error => {
-        logger.warn('Auth', 'Connect：无 Port 时打开账户页失败', error)
-        finish({
-          ok: false,
-          errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
-          ...(error instanceof Error ? { error: error.message } : {})
-        })
-      })
+      openConnectFallback()
     }
   })
 
@@ -325,6 +368,90 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
     flowFail('Auth', 'AUTH_CONNECT_WEBSITE', startedAt, outcome.error ?? outcome.errorCode)
   }
   return outcome
+}
+
+/**
+ * AUTH_CONNECT_WEBSITE — 手动接通入口（软条 / 账号入口）。
+ * 单飞：并发调用 join 进行中的 Promise。
+ */
+export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
+  if (connectWebsiteInFlight) {
+    return connectWebsiteInFlight
+  }
+  connectWebsiteInFlight = runAuthConnectWebsite({ passive: false }).finally(() => {
+    connectWebsiteInFlight = null
+  })
+  return connectWebsiteInFlight
+}
+
+/**
+ * 匿名试用 + 同浏览器官网已登录 → 自动接通。
+ * 任何异常只 warn；不抛错、不挡 GET_AUTH_STATE。
+ */
+export async function maybePassiveConnectWebsiteAccount(): Promise<void> {
+  try {
+    const device = await getDeviceSession()
+    if (!device || device.isAnonymous !== true) {
+      return
+    }
+
+    const legacy = await getAuthSession()
+    if (legacy?.userId) {
+      return
+    }
+
+    const ui = await readWebsiteAuthUiState()
+    let websiteUserId = ''
+    if (ui?.signedIn === true && ui.userId?.trim()) {
+      websiteUserId = ui.userId.trim()
+    } else if (ui && ui.signedIn === false) {
+      // 官网已明确登出：不 probe、不接通
+      return
+    } else {
+      // ui 为 null，或 signedIn 为 true 但无 userId → probe 兜底
+      const websiteSignedIn = await probeWebsiteSignedIn()
+      if (!websiteSignedIn) {
+        await writePassiveWebsiteConnectAttempt({
+          pairKey: buildPassiveConnectPairKey(device.userId, ''),
+          at: Date.now(),
+          outcome: 'failed'
+        })
+        return
+      }
+      websiteUserId = ''
+    }
+
+    const pairKey = buildPassiveConnectPairKey(device.userId, websiteUserId)
+    const attempt = await readPassiveWebsiteConnectAttempt()
+    if (shouldSkipPassiveConnectAttempt(attempt, pairKey, Date.now())) {
+      return
+    }
+
+    await writePassiveWebsiteConnectAttempt({
+      pairKey,
+      at: Date.now(),
+      outcome: 'started'
+    })
+
+    let result: AuthConnectWebsiteResponse
+    if (connectWebsiteInFlight) {
+      result = await connectWebsiteInFlight
+    } else {
+      connectWebsiteInFlight = runAuthConnectWebsite({ passive: true }).finally(() => {
+        connectWebsiteInFlight = null
+      })
+      result = await connectWebsiteInFlight
+    }
+
+    const outcome = result.ok ? 'ok' : result.cancelled === true ? 'mismatch' : 'failed'
+    await writePassiveWebsiteConnectAttempt({
+      pairKey,
+      at: Date.now(),
+      outcome
+    })
+  } catch (error) {
+    logger.warn('Auth', '被动接通检查失败（忽略）', error)
+  }
 }
 
 /**
@@ -635,6 +762,10 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       anonymousSessionPending,
       credential: latestDevice ? 'device' : latestLegacy ? 'legacy' : 'none'
     })
+    // 匿名试用 + 官网可能已登录：触发被动接通（不等待；结果经 device session 回流）
+    if (signedIn && latestDevice?.isAnonymous === true) {
+      void maybePassiveConnectWebsiteAccount().catch(() => undefined)
+    }
     return {
       ok: true,
       signedIn,

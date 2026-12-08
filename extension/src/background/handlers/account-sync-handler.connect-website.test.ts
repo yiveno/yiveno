@@ -40,7 +40,19 @@ vi.mock('@/background/listeners/ui-bridge', () => ({
 vi.mock('@/infrastructure/browser/website-page', () => ({
   getWebsiteBaseUrl: () => 'https://yiveno.com',
   openWebsiteAccountConnectPage: openWebsiteAccountConnectPageMock,
+  openWebsiteAccountConnectPagePassive: vi.fn(),
   openWebsiteLoginPage: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/website-auth-ui-storage', () => ({
+  readWebsiteAuthUiState: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/passive-website-connect-state', () => ({
+  buildPassiveConnectPairKey: vi.fn(),
+  shouldSkipPassiveConnectAttempt: vi.fn(() => false),
+  readPassiveWebsiteConnectAttempt: vi.fn(),
+  writePassiveWebsiteConnectAttempt: vi.fn()
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({

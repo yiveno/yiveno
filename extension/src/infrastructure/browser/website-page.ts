@@ -104,15 +104,20 @@ export async function openWebsiteAccountPage(): Promise<void> {
   })
 }
 
+/** 构造 `/account?connect_extension=1&extension_id=…`（Connect 回退与被动接通共用）。 */
+function buildWebsiteAccountConnectUrl(): string {
+  const url = new URL('/account', `${getWebsiteBaseUrl()}/`)
+  url.searchParams.set('connect_extension', '1')
+  url.searchParams.set('extension_id', chrome.runtime.id)
+  return url.toString()
+}
+
 /**
  * Connect 回退：打开/聚焦 `/account?connect_extension=1&extension_id=…` 原地 mint。
  * **不**进 `/login`（避免已登录仍出 Google 壳）。
  */
 export async function openWebsiteAccountConnectPage(): Promise<void> {
-  const url = new URL('/account', `${getWebsiteBaseUrl()}/`)
-  url.searchParams.set('connect_extension', '1')
-  url.searchParams.set('extension_id', chrome.runtime.id)
-  const target = url.toString()
+  const target = buildWebsiteAccountConnectUrl()
   const base = getWebsiteBaseUrl()
 
   await focusOrOpenTab({
@@ -128,6 +133,28 @@ export async function openWebsiteAccountConnectPage(): Promise<void> {
     sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
     logScope: 'Auth'
   })
+}
+
+/**
+ * 被动接通回退：后台新建账户接通页，绝不聚焦、绝不复用/改址已有标签。
+ * @returns 新建 tabId；无 tabId 时返回 null
+ */
+export async function openWebsiteAccountConnectPagePassive(): Promise<number | null> {
+  const result = await focusOrOpenTab({
+    targetUrl: buildWebsiteAccountConnectUrl(),
+    match: {
+      kind: 'predicate',
+      match: () => false
+    },
+    forceNew: true,
+    activeOnCreate: false,
+    focusWindow: false,
+    logScope: 'Auth'
+  })
+  if (result.status === 'created' || result.status === 'focused') {
+    return result.tabId
+  }
+  return null
 }
 
 /**

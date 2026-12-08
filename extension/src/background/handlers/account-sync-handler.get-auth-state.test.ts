@@ -18,7 +18,15 @@ const {
   openWebsiteLoginPageMock,
   isAnonymousCaptchaRetryNeededMock,
   clearAnonymousCaptchaRetryNeededMock,
-  getAnonymousCaptchaStateMock
+  getAnonymousCaptchaStateMock,
+  readWebsiteAuthUiStateMock,
+  broadcastRequestExtensionConnectMock,
+  beginUiBridgeConnectWaitMock,
+  getUiBridgePortCountMock,
+  readPassiveWebsiteConnectAttemptMock,
+  writePassiveWebsiteConnectAttemptMock,
+  shouldSkipPassiveConnectAttemptMock,
+  buildPassiveConnectPairKeyMock
 } = vi.hoisted(() => ({
   clearAuthSessionMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -37,7 +45,18 @@ const {
   openWebsiteLoginPageMock: vi.fn(),
   isAnonymousCaptchaRetryNeededMock: vi.fn(),
   clearAnonymousCaptchaRetryNeededMock: vi.fn(),
-  getAnonymousCaptchaStateMock: vi.fn()
+  getAnonymousCaptchaStateMock: vi.fn(),
+  readWebsiteAuthUiStateMock: vi.fn(),
+  broadcastRequestExtensionConnectMock: vi.fn(() => 1),
+  beginUiBridgeConnectWaitMock: vi.fn(),
+  getUiBridgePortCountMock: vi.fn(() => 1),
+  readPassiveWebsiteConnectAttemptMock: vi.fn(),
+  writePassiveWebsiteConnectAttemptMock: vi.fn(),
+  shouldSkipPassiveConnectAttemptMock: vi.fn(() => false),
+  buildPassiveConnectPairKeyMock: vi.fn(
+    (anonymousUserId: string, websiteUserId: string) =>
+      `${anonymousUserId.trim()}|${websiteUserId.trim() || 'probe'}`
+  )
 }))
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
@@ -129,7 +148,7 @@ vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
   clearSubscriptionSnapshot: clearSubscriptionSnapshotMock,
   getSubscriptionSnapshot: vi.fn(),
-  refreshSubscriptionSnapshot: vi.fn()
+  refreshSubscriptionSnapshot: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
@@ -154,7 +173,31 @@ vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
 vi.mock('@/infrastructure/browser/website-page', () => ({
   getWebsiteBaseUrl: () => 'https://yiveno.com',
   openWebsiteLoginPage: openWebsiteLoginPageMock,
-  openWebsiteLogoutFromExtension: vi.fn(async () => undefined)
+  openWebsiteLogoutFromExtension: vi.fn(async () => undefined),
+  openWebsiteAccountConnectPage: vi.fn(),
+  openWebsiteAccountConnectPagePassive: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/website-auth-ui-storage', () => ({
+  readWebsiteAuthUiState: readWebsiteAuthUiStateMock
+}))
+
+vi.mock('@/infrastructure/auth/website-auth-probe', () => ({
+  probeWebsiteSignedIn: vi.fn()
+}))
+
+vi.mock('@/infrastructure/auth/passive-website-connect-state', () => ({
+  buildPassiveConnectPairKey: buildPassiveConnectPairKeyMock,
+  shouldSkipPassiveConnectAttempt: shouldSkipPassiveConnectAttemptMock,
+  readPassiveWebsiteConnectAttempt: readPassiveWebsiteConnectAttemptMock,
+  writePassiveWebsiteConnectAttempt: writePassiveWebsiteConnectAttemptMock
+}))
+
+vi.mock('@/background/listeners/ui-bridge', () => ({
+  beginUiBridgeConnectWait: beginUiBridgeConnectWaitMock,
+  broadcastRequestExtensionConnect: broadcastRequestExtensionConnectMock,
+  clearUiBridgeConnectWait: vi.fn(),
+  getUiBridgePortCount: getUiBridgePortCountMock
 }))
 
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
@@ -166,6 +209,10 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
   flowFail: vi.fn()
+}))
+
+vi.mock('@/infrastructure/logging/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
 import { handleGetAuthState } from '@/background/handlers/account-sync-handler'
@@ -435,5 +482,83 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.anonymousCaptchaRetryNeeded).toBe(true)
     expect(result.anonymousCaptchaFailureReason).toBe('unreachable')
     expect(result.anonymousCaptchaRetryAt).toBe('2026-12-01T12:00:00.000Z')
+  })
+
+  it('匿名 device revalidate valid + UI 态 signedIn → 返回后触发被动接通广播', async () => {
+    const device = {
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
+      userId: accountId,
+      isAnonymous: true,
+      createdAt: '2026-11-20T08:00:00.000Z'
+    }
+    getDeviceSessionMock.mockResolvedValue(device)
+    ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
+    revalidateDeviceSessionMock.mockResolvedValue({
+      status: 'valid',
+      reason: 'device_token_ok'
+    })
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: true,
+      userId: '44444444-4444-4444-8444-444444444444',
+      at: Date.now()
+    })
+    readPassiveWebsiteConnectAttemptMock.mockResolvedValue(null)
+    shouldSkipPassiveConnectAttemptMock.mockReturnValue(false)
+    getAuthSessionMock.mockResolvedValue(null)
+    beginUiBridgeConnectWaitMock.mockImplementation(
+      (handlers: { onResult: (status: string) => void }) => {
+        queueMicrotask(() => handlers.onResult('ok'))
+      }
+    )
+    vi.stubGlobal('chrome', {
+      runtime: { id: 'ext-under-test' },
+      storage: {
+        onChanged: {
+          addListener: vi.fn(),
+          removeListener: vi.fn()
+        }
+      }
+    })
+
+    const result = await handleGetAuthState()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(true)
+    expect(result.isAnonymous).toBe(true)
+
+    await vi.waitFor(() => {
+      expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledWith('ext-under-test')
+    })
+  })
+
+  it('真实 device revalidate valid → 不触发被动接通广播', async () => {
+    const device = {
+      deviceToken: 'ydt_' + 'r'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
+      userId: accountId,
+      isAnonymous: false,
+      createdAt: '2026-11-20T08:00:00.000Z'
+    }
+    getDeviceSessionMock.mockResolvedValue(device)
+    ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
+    revalidateDeviceSessionMock.mockResolvedValue({
+      status: 'valid',
+      reason: 'device_token_ok'
+    })
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: true,
+      userId: '44444444-4444-4444-8444-444444444444',
+      at: Date.now()
+    })
+
+    const result = await handleGetAuthState()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(true)
+    expect(result.isAnonymous).toBe(false)
+
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
 })

@@ -1874,6 +1874,8 @@ onMounted(() => {
       return
     }
     void refreshWebsiteUiDerivedBanners()
+    // 官网登录态变化时触发 SW 被动接通检查，结果经 watchAuthSessionStorage 回流刷新
+    void fetchAuthState().catch(() => undefined)
   })
   document.addEventListener('visibilitychange', handleSidePanelVisibilityChange)
   stopGettingStartedTabOpen = subscribeGettingStartedTabOpen(() => {
