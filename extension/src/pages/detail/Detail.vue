@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
@@ -44,10 +44,13 @@ const vaultOpenError = ref('')
 
 /** 附注编辑（仅 clues.note，不改正文）。 */
 const NOTE_MAX_LENGTH = 500
+const NOTE_TEXTAREA_ID = 'detail-note-editor'
 const noteEditing = ref(false)
 const noteSaving = ref(false)
 const noteDraft = ref('')
 const noteError = ref('')
+/** 打开附注编辑前的触发按钮，退出后还原焦点（UIUX-25） */
+const noteEditTriggerEl = ref<HTMLElement | null>(null)
 const { error: showToastError } = useAppToast()
 
 const excerpt = computed((): TextExcerptMemoryItem | null => {
@@ -244,7 +247,9 @@ function handleDelete() {
   openDeleteConfirm()
 }
 
-function startNoteEdit(): void {
+function startNoteEdit(event?: Event): void {
+  const trigger = event?.currentTarget
+  noteEditTriggerEl.value = trigger instanceof HTMLElement ? trigger : null
   noteDraft.value = noteText.value
   noteError.value = ''
   noteEditing.value = true
@@ -257,7 +262,35 @@ function cancelNoteEdit(): void {
   noteEditing.value = false
   noteDraft.value = ''
   noteError.value = ''
+  const trigger = noteEditTriggerEl.value
+  noteEditTriggerEl.value = null
+  void nextTick(() => {
+    trigger?.focus()
+  })
 }
+
+function onNoteEditKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !noteEditing.value || noteSaving.value) {
+    return
+  }
+  event.preventDefault()
+  cancelNoteEdit()
+}
+
+watch(noteEditing, editing => {
+  if (editing) {
+    document.addEventListener('keydown', onNoteEditKeydown)
+    void nextTick(() => {
+      document.getElementById(NOTE_TEXTAREA_ID)?.focus()
+    })
+    return
+  }
+  document.removeEventListener('keydown', onNoteEditKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onNoteEditKeydown)
+})
 
 async function saveNote(): Promise<void> {
   const current = excerpt.value
@@ -279,6 +312,11 @@ async function saveNote(): Promise<void> {
     item.value = response.item
     noteEditing.value = false
     noteDraft.value = ''
+    const trigger = noteEditTriggerEl.value
+    noteEditTriggerEl.value = null
+    void nextTick(() => {
+      trigger?.focus()
+    })
   } catch {
     noteError.value = t('detail_note_save_failed')
   } finally {
@@ -458,7 +496,7 @@ onMounted(() => {
             type="button"
             :title="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
             :aria-label="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-            @click="startNoteEdit"
+            @click="startNoteEdit($event)"
           >
             <AppIcon name="edit_note" size="20px" />
           </AppIconButton>
@@ -466,10 +504,12 @@ onMounted(() => {
 
         <template v-if="noteEditing">
           <AppTextarea
+            :id="NOTE_TEXTAREA_ID"
             v-model="noteDraft"
             :maxlength="NOTE_MAX_LENGTH"
             :placeholder="t('selection_toolbar_note_placeholder')"
             :disabled="noteSaving"
+            :aria-label="t('detail_note_label')"
           />
           <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
           <div class="detail-note-actions">

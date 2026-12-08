@@ -250,6 +250,19 @@ body[data-chrome='default'] #main {
   color: var(--accent);
 }
 
+.ui-btn--danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}
+
+.ui-btn--danger:hover,
+.ui-btn--danger:focus-visible {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  color: var(--danger);
+}
+
 .ui-btn--block {
   width: 100%;
 }

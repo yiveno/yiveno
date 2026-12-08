@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { User } from '@supabase/supabase-js'
-import { onMounted, onUnmounted, ref, computed } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { getSupabase } from '../services/supabase'
 import {
   isActiveProSnapshot,
   loadUserSubscription,
   type UserSubscription
 } from '../services/subscription'
+import { subscriptionStatusMessageKey } from '../services/subscription-status-label'
+import { bindModalFocusTrap } from '../composables/use-modal-focus-trap'
 import { formatDate, formatDateTime } from '../services/date'
 import {
   captureExtensionConnectParamsFromUrl,
@@ -111,6 +113,24 @@ const pendingRevokeDevice = ref<AccountDevice | null>(null)
 const renamingDeviceId = ref<string | null>(null)
 const renameDraft = ref('')
 const renameError = ref('')
+/** 重命名输入框；打开时聚焦 */
+const renameInputRef = ref<HTMLInputElement | null>(null)
+/** 打开重命名前的触发按钮，取消后还原焦点 */
+const renameTriggerEl = ref<HTMLElement | null>(null)
+
+/** 三个确认弹窗卡片 + 标题/描述 id（UIUX-21） */
+const signOutDialogRef = ref<HTMLElement | null>(null)
+const revokeDialogRef = ref<HTMLElement | null>(null)
+const switchDialogRef = ref<HTMLElement | null>(null)
+const signOutTitleId = useId()
+const signOutDescId = useId()
+const revokeTitleId = useId()
+const revokeDescId = useId()
+const switchTitleId = useId()
+const switchDescId = useId()
+let releaseSignOutTrap: (() => void) | null = null
+let releaseRevokeTrap: (() => void) | null = null
+let releaseSwitchTrap: (() => void) | null = null
 
 /** 展示序：当前设备置顶，其余 lastSeenAt 倒序 */
 const displayDevices = computed(() =>
@@ -187,6 +207,16 @@ const periodLabel = computed(() => {
   }
   return tFormat('account.plan.renews', { date: formatDate(end) })
 })
+
+/** 订阅 status 本地化（禁止裸露枚举字面量）。 */
+const subscriptionStatusLabel = computed(() => {
+  const status = subscription.value?.status
+  if (!status) return ''
+  return t(subscriptionStatusMessageKey(status))
+})
+
+/** 无 displayName 时 h1 已用邮箱，meta 不再重复同一邮箱（只留登录方式）。 */
+const showIdentityEmailInMeta = computed(() => Boolean(profileDisplayName.value.trim()))
 
 /** 退出确认弹窗（点退出按钮后打开；确认前不改登录态）。 */
 const showSignOutConfirm = ref(false)
@@ -310,8 +340,46 @@ function onAccountDialogKeydown(event: KeyboardEvent): void {
   }
   if (showExtensionSwitchConfirm.value) {
     keepWebsiteAccountOnExtensionSwitch()
+    return
+  }
+  if (renamingDeviceId.value) {
+    event.preventDefault()
+    cancelRename()
   }
 }
+
+watch(showSignOutConfirm, open => {
+  releaseSignOutTrap?.()
+  releaseSignOutTrap = null
+  if (!open) return
+  void nextTick(() => {
+    if (signOutDialogRef.value) {
+      releaseSignOutTrap = bindModalFocusTrap(signOutDialogRef.value)
+    }
+  })
+})
+
+watch(pendingRevokeDevice, device => {
+  releaseRevokeTrap?.()
+  releaseRevokeTrap = null
+  if (!device) return
+  void nextTick(() => {
+    if (revokeDialogRef.value) {
+      releaseRevokeTrap = bindModalFocusTrap(revokeDialogRef.value)
+    }
+  })
+})
+
+watch(showExtensionSwitchConfirm, open => {
+  releaseSwitchTrap?.()
+  releaseSwitchTrap = null
+  if (!open) return
+  void nextTick(() => {
+    if (switchDialogRef.value) {
+      releaseSwitchTrap = bindModalFocusTrap(switchDialogRef.value)
+    }
+  })
+})
 
 /**
  * URL 带 extension_switch=1 时探测扩展账号；真实异账号则弹确认。
@@ -546,7 +614,8 @@ onMounted(async () => {
     data.session.user.user_metadata as Record<string, unknown> | undefined
   )
   profileAvatarUrl.value = profile.avatarUrl ?? ''
-  profileDisplayName.value = profile.displayName ?? data.session.user.email ?? ''
+  // 仅真实 displayName；无则 h1 用 email，meta 不重复邮箱（UIUX-22）
+  profileDisplayName.value = profile.displayName ?? ''
   pageLoading.value = false
   const fromExtensionLabel = consumeFromExtensionSignInArrival()
   if (fromExtensionLabel) {
@@ -628,6 +697,12 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onDocumentVisibilityChange)
   window.removeEventListener('focus', onWindowFocus)
   document.removeEventListener('keydown', onAccountDialogKeydown)
+  releaseSignOutTrap?.()
+  releaseSignOutTrap = null
+  releaseRevokeTrap?.()
+  releaseRevokeTrap = null
+  releaseSwitchTrap?.()
+  releaseSwitchTrap = null
   unsubscribeExtensionAuth?.()
   unsubscribeExtensionAuth = null
   clearDeviceListReloadTrailing()
@@ -735,16 +810,26 @@ async function loadDevices(): Promise<void> {
   }
 }
 
-function beginRename(device: AccountDevice): void {
+function beginRename(device: AccountDevice, event?: Event): void {
+  const trigger = event?.currentTarget
+  renameTriggerEl.value = trigger instanceof HTMLElement ? trigger : null
   renamingDeviceId.value = device.deviceId
   renameDraft.value = device.name
   renameError.value = ''
+  void nextTick(() => {
+    renameInputRef.value?.focus()
+  })
 }
 
 function cancelRename(): void {
   renamingDeviceId.value = null
   renameDraft.value = ''
   renameError.value = ''
+  const trigger = renameTriggerEl.value
+  renameTriggerEl.value = null
+  void nextTick(() => {
+    trigger?.focus()
+  })
 }
 
 async function saveRename(deviceId: string): Promise<void> {
@@ -954,8 +1039,10 @@ function revokeConfirmSummary(device: AccountDevice): string {
         <div class="account__who-text">
           <h1 class="account__name">{{ profileDisplayName || user.email }}</h1>
           <p class="account__meta">
-            <span class="account__meta-email">{{ user.email }}</span>
-            <span class="account__dot" aria-hidden="true">·</span>
+            <template v-if="showIdentityEmailInMeta">
+              <span class="account__meta-email">{{ user.email }}</span>
+              <span class="account__dot" aria-hidden="true">·</span>
+            </template>
             <span class="account__meta-provider">{{ signInProvider }}</span>
           </p>
         </div>
@@ -1005,7 +1092,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
           {{ t('account.plan.verify_error') }}
         </p>
         <p v-else-if="isPro && subscription?.status" class="account__plan-renew">
-          <span class="account__plan-status">{{ subscription.status }}</span>
+          <span class="account__plan-status">{{ subscriptionStatusLabel }}</span>
           <template v-if="subscription.currentPeriodEnd"> · {{ periodLabel }} </template>
         </p>
         <div class="account__plan-actions">
@@ -1079,11 +1166,13 @@ function revokeConfirmSummary(device: AccountDevice): string {
               <label class="account__device-rename">
                 <span class="visually-hidden">{{ t('account.devices_name') }}</span>
                 <input
+                  ref="renameInputRef"
                   v-model="renameDraft"
                   type="text"
                   maxlength="64"
                   class="account__device-rename-input"
                   :disabled="deviceActionId === device.deviceId"
+                  :aria-label="tFormat('account.devices_rename_aria', { name: device.name })"
                 />
               </label>
               <p v-if="renameError" class="account__error" role="alert">{{ renameError }}</p>
@@ -1125,15 +1214,16 @@ function revokeConfirmSummary(device: AccountDevice): string {
                   type="button"
                   class="ui-btn ui-btn--ghost"
                   :disabled="deviceActionId === device.deviceId"
-                  @click="beginRename(device)"
+                  :aria-label="tFormat('account.devices_rename_aria', { name: device.name })"
+                  @click="beginRename(device, $event)"
                 >
                   {{ t('account.devices_rename') }}
                 </button>
                 <button
                   type="button"
-                  class="ui-btn"
+                  class="ui-btn ui-btn--danger"
                   :disabled="deviceActionId === device.deviceId"
-                  :aria-label="t('account.devices_revoke')"
+                  :aria-label="tFormat('account.devices_revoke_aria', { name: device.name })"
                   @click="openRevokeConfirm(device)"
                 >
                   {{
@@ -1151,17 +1241,18 @@ function revokeConfirmSummary(device: AccountDevice): string {
   </div>
 
   <!-- 退出确认：打开时不改登录态；确认才调 handleSignOut -->
-  <div
-    v-if="showSignOutConfirm"
-    class="account__dialog-overlay"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="t('account.sign_out')"
-    @click.self="closeSignOutConfirm"
-  >
-    <div class="account__dialog-card">
-      <h2 class="account__dialog-title">{{ t('account.sign_out') }}</h2>
-      <p class="account__dialog-body">{{ t('account.sign_out_scope_hint') }}</p>
+  <div v-if="showSignOutConfirm" class="account__dialog-overlay" @click.self="closeSignOutConfirm">
+    <div
+      ref="signOutDialogRef"
+      class="account__dialog-card"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="signOutTitleId"
+      :aria-describedby="signOutDescId"
+      tabindex="-1"
+    >
+      <h2 :id="signOutTitleId" class="account__dialog-title">{{ t('account.sign_out') }}</h2>
+      <p :id="signOutDescId" class="account__dialog-body">{{ t('account.sign_out_scope_hint') }}</p>
       <div class="account__dialog-actions">
         <button type="button" class="ui-btn ui-btn--ghost" @click="closeSignOutConfirm">
           {{ t('account.cancel') }}
@@ -1174,17 +1265,20 @@ function revokeConfirmSummary(device: AccountDevice): string {
   </div>
 
   <!-- 撤销设备确认：与退出弹窗共用 overlay/card；确认才调 Worker -->
-  <div
-    v-if="pendingRevokeDevice"
-    class="account__dialog-overlay"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="t('account.devices_revoke')"
-    @click.self="closeRevokeConfirm"
-  >
-    <div class="account__dialog-card">
-      <h2 class="account__dialog-title">{{ t('account.devices_revoke') }}</h2>
-      <p class="account__dialog-body">{{ t('account.devices_revoke_confirm') }}</p>
+  <div v-if="pendingRevokeDevice" class="account__dialog-overlay" @click.self="closeRevokeConfirm">
+    <div
+      ref="revokeDialogRef"
+      class="account__dialog-card"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="revokeTitleId"
+      :aria-describedby="revokeDescId"
+      tabindex="-1"
+    >
+      <h2 :id="revokeTitleId" class="account__dialog-title">{{ t('account.devices_revoke') }}</h2>
+      <p :id="revokeDescId" class="account__dialog-body">
+        {{ t('account.devices_revoke_confirm') }}
+      </p>
       <p class="account__dialog-body">{{ revokeConfirmSummary(pendingRevokeDevice) }}</p>
       <p
         v-if="isCurrentDevice(pendingRevokeDevice.deviceId)"
@@ -1207,14 +1301,19 @@ function revokeConfirmSummary(device: AccountDevice): string {
   <div
     v-if="showExtensionSwitchConfirm"
     class="account__dialog-overlay"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="t('from_extension.title')"
     @click.self="keepWebsiteAccountOnExtensionSwitch"
   >
-    <div class="account__dialog-card">
-      <h2 class="account__dialog-title">{{ t('from_extension.title') }}</h2>
-      <p class="account__dialog-body">{{ t('from_extension.copy_switch') }}</p>
+    <div
+      ref="switchDialogRef"
+      class="account__dialog-card"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="switchTitleId"
+      :aria-describedby="switchDescId"
+      tabindex="-1"
+    >
+      <h2 :id="switchTitleId" class="account__dialog-title">{{ t('from_extension.title') }}</h2>
+      <p :id="switchDescId" class="account__dialog-body">{{ t('from_extension.copy_switch') }}</p>
       <p class="account__dialog-body">{{ t('from_extension.switch_warn') }}</p>
       <dl class="account__dialog-accounts">
         <div>
@@ -1445,6 +1544,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   letter-spacing: -0.025em;
   line-height: var(--leading-tight);
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .account__meta {
@@ -1456,7 +1556,9 @@ function revokeConfirmSummary(device: AccountDevice): string {
   font-size: var(--text-body);
   font-weight: 300;
   line-height: var(--leading-snug);
-  color: var(--sage-muted);
+
+  /* sage-muted 对 paper 仅 2.73:1；muted 约 5.26:1（UIUX-23） */
+  color: var(--muted);
 }
 
 .account__meta-email {
@@ -1506,7 +1608,9 @@ function revokeConfirmSummary(device: AccountDevice): string {
 .account__dialog-overlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
+
+  /* 高于 --z-nav(60)，避免顶栏穿透可点（UIUX-21） */
+  z-index: calc(var(--z-nav) + 10);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1521,6 +1625,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   border-radius: var(--radius-lg);
   background: var(--paper);
   box-shadow: 0 12px 40px color-mix(in srgb, var(--ink) 12%, transparent);
+  outline: none;
 }
 
 .account__dialog-title {
@@ -1576,7 +1681,9 @@ function revokeConfirmSummary(device: AccountDevice): string {
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--sage-muted);
+
+  /* 与 .account__meta 同：≥4.5:1（UIUX-23） */
+  color: var(--muted);
 }
 
 .account__plan {

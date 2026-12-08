@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 
@@ -104,6 +104,8 @@ const emit = defineEmits<{
 
 /** 纠错菜单：`${turnId}::${chipId}`；null = 关闭。 */
 const openEchoMenuKey = ref<string | null>(null)
+/** 打开纠错菜单的芯片按钮；Escape 关闭后还原焦点（UIUX-26） */
+const echoMenuTriggerEl = ref<HTMLElement | null>(null)
 
 /** 绑定 OTP 共享弹窗（各 turn 共用一份）。 */
 const bindOtpModalOpen = ref(false)
@@ -235,6 +237,7 @@ watch(
     )
     if (nextLength > previousLength) {
       openEchoMenuKey.value = null
+      echoMenuTriggerEl.value = null
     }
   }
 )
@@ -363,16 +366,51 @@ function isEchoMenuOpen(turnId: string, chipId: string): boolean {
   return openEchoMenuKey.value === echoMenuKey(turnId, chipId)
 }
 
-function toggleEchoMenu(turnId: string, chip: RecallUnderstandingEchoChip): void {
+function getOpenEchoMenuItems(): HTMLButtonElement[] {
+  const menu = document.querySelector<HTMLElement>('.assistant-turn-echo-menu')
+  if (!menu) {
+    return []
+  }
+  return [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+}
+
+function focusEchoMenuItem(index: number): void {
+  const items = getOpenEchoMenuItems()
+  if (items.length === 0) {
+    return
+  }
+  const clamped = ((index % items.length) + items.length) % items.length
+  items[clamped]?.focus()
+}
+
+function toggleEchoMenu(turnId: string, chip: RecallUnderstandingEchoChip, event?: Event): void {
   if (!chip.correctable) {
     return
   }
   const key = echoMenuKey(turnId, chip.id)
-  openEchoMenuKey.value = openEchoMenuKey.value === key ? null : key
+  if (openEchoMenuKey.value === key) {
+    closeEchoMenu()
+    return
+  }
+  const trigger = event?.currentTarget
+  echoMenuTriggerEl.value = trigger instanceof HTMLElement ? trigger : null
+  openEchoMenuKey.value = key
+  void nextTick(() => {
+    focusEchoMenuItem(0)
+  })
 }
 
-function closeEchoMenu(): void {
+/** 关闭纠错菜单；Escape 时还原焦点到芯片。 */
+function closeEchoMenu(options?: { restoreFocus?: boolean }): void {
+  const restore = options?.restoreFocus === true
+  const trigger = echoMenuTriggerEl.value
   openEchoMenuKey.value = null
+  echoMenuTriggerEl.value = null
+  if (restore) {
+    void nextTick(() => {
+      trigger?.focus()
+    })
+  }
 }
 
 function echoCorrectAria(chip: RecallUnderstandingEchoChip): string {
@@ -426,12 +464,52 @@ function onDocumentPointerDown(event: PointerEvent): void {
   closeEchoMenu()
 }
 
+function onEchoMenuDocumentKeyDown(event: KeyboardEvent): void {
+  if (!openEchoMenuKey.value) {
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeEchoMenu({ restoreFocus: true })
+    return
+  }
+
+  const items = getOpenEchoMenuItems()
+  if (items.length === 0) {
+    return
+  }
+  const active = document.activeElement
+  const currentIndex = items.findIndex(item => item === active)
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    focusEchoMenuItem(currentIndex < 0 ? 0 : currentIndex + 1)
+    return
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    focusEchoMenuItem(currentIndex < 0 ? items.length - 1 : currentIndex - 1)
+    return
+  }
+  if (event.key === 'Home') {
+    event.preventDefault()
+    focusEchoMenuItem(0)
+    return
+  }
+  if (event.key === 'End') {
+    event.preventDefault()
+    focusEchoMenuItem(items.length - 1)
+  }
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown, true)
+  document.addEventListener('keydown', onEchoMenuDocumentKeyDown)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+  document.removeEventListener('keydown', onEchoMenuDocumentKeyDown)
 })
 
 function isDetailExportSelected(id: string): boolean {
@@ -565,7 +643,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   :aria-haspopup="chip.kind === 'content_term' ? 'true' : 'menu'"
                   :title="echoCorrectAria(chip)"
                   :aria-label="echoCorrectAria(chip)"
-                  @click.stop="toggleEchoMenu(turn.id, chip)"
+                  @click.stop="toggleEchoMenu(turn.id, chip, $event)"
                 >
                   {{ chip.label }}
                 </button>
@@ -1529,6 +1607,10 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 }
 
 .assistant-turn-echo-chip--correctable {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 4px;
   border-radius: var(--radius-sm);
   text-decoration: underline;
   cursor: pointer;
