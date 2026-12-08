@@ -17,10 +17,11 @@ const EvidenceTextExcerptSchema = z.object({
   id: z.string().uuid(),
   type: z.literal('text_excerpt'),
   createdAt: z.string().datetime(),
-  sourceUrl: z.string().url(),
+  // 与 TextExcerptPayloadSchema 对齐：手动摘录可无来源
+  sourceUrl: z.string().url().optional(),
   selectedText: z.string(),
   pageTitle: z.string(),
-  domain: z.string(),
+  domain: z.string().optional(),
   note: z.string().optional()
 })
 
@@ -132,13 +133,12 @@ export function renderMcpDetailExportMarkdown(pack: McpCloudDetailExport): strin
   pack.items.forEach((item, index) => {
     const n = index + 1
     if (item.type === 'text_excerpt') {
-      lines.push(
-        `## ${n}. Text excerpt`,
-        '',
-        `- **ID:** \`${item.id}\``,
-        `- **Source:** [${item.pageTitle}](${item.sourceUrl})`,
-        ''
-      )
+      lines.push(`## ${n}. Text excerpt`, '', `- **ID:** \`${item.id}\``)
+      // 无来源时整行省略，禁止写出 undefined / 编造 URL
+      if (item.sourceUrl) {
+        lines.push(`- **Source:** [${item.pageTitle}](${item.sourceUrl})`)
+      }
+      lines.push('')
       if (item.note) {
         lines.push(`- **Note:** ${item.note}`, '')
       }

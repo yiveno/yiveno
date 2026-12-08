@@ -343,6 +343,164 @@ describe('只读 MCP 成功路径', () => {
     expect(body.data.markdown).toContain('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1')
   })
 
+  test('无来源手动摘录进 top-k → 200 且 pack 含该条', async () => {
+    const { env, deviceToken } = await seedAuthedEnv({
+      memoryRows: [
+        {
+          id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+          owner_id: USER_ID,
+          source_local_profile_id: PROFILE_ID,
+          type: 'text_excerpt',
+          payload: {
+            selectedText: 'Sourceless manual excerpt about orchids',
+            pageTitle: 'Untitled note'
+            // 故意无 sourceUrl / domain（与存储模型可选字段对齐）
+          },
+          clues: {
+            keywords: ['orchids', 'manual'],
+            tags: ['note'],
+            entities: [],
+            summary: 'orchids note',
+            openCount: 0,
+            settledCount: 0,
+            dismissCount: 0
+          },
+          created_at: '2026-08-01T00:00:00.000Z',
+          updated_at: '2026-08-05T00:00:00.000Z',
+          deleted_at: null,
+          rev: 1
+        }
+      ]
+    })
+    const app = createApp()
+    const response = await app.request(
+      '/api/mcp/tools/call',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${deviceToken}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: 'yiveno_recall_evidence',
+          arguments: { clue: 'orchids manual', limit: 3 }
+        })
+      },
+      env
+    )
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      success: boolean
+      data: {
+        pack: {
+          items: Array<{
+            id: string
+            type: string
+            sourceUrl?: string
+            domain?: string
+            selectedText?: string
+          }>
+        }
+        markdown: string
+      }
+    }
+    expect(body.success).toBe(true)
+    expect(body.data.pack.items).toHaveLength(1)
+    const item = body.data.pack.items[0]!
+    expect(item.id).toBe('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1')
+    expect(item.type).toBe('text_excerpt')
+    expect(item.sourceUrl).toBeUndefined()
+    expect(item.domain).toBeUndefined()
+    expect(item.selectedText).toBe('Sourceless manual excerpt about orchids')
+    expect(body.data.markdown).not.toContain('undefined')
+    expect(body.data.markdown).not.toContain('**Source:**')
+  })
+
+  test('混合 top-k（带来源 + 无来源）→ 200；markdown 无 undefined/编造 URL', async () => {
+    const { env, deviceToken } = await seedAuthedEnv({
+      memoryRows: [
+        memoryRow({
+          id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+          type: 'text_excerpt',
+          keywords: ['hybrid', 'mix'],
+          selectedText: 'Sourced hybrid excerpt',
+          pageTitle: 'Hybrid docs',
+          updatedAt: '2026-08-06T00:00:00.000Z'
+        }),
+        {
+          id: 'ffffffff-ffff-4fff-8fff-fffffffffff2',
+          owner_id: USER_ID,
+          source_local_profile_id: PROFILE_ID,
+          type: 'text_excerpt',
+          payload: {
+            selectedText: 'Sourceless hybrid excerpt',
+            pageTitle: 'Untitled hybrid'
+          },
+          clues: {
+            keywords: ['hybrid', 'mix'],
+            tags: [],
+            entities: [],
+            openCount: 0,
+            settledCount: 0,
+            dismissCount: 0
+          },
+          created_at: '2026-08-01T00:00:00.000Z',
+          updated_at: '2026-08-04T00:00:00.000Z',
+          deleted_at: null,
+          rev: 1
+        }
+      ]
+    })
+    const app = createApp()
+    const response = await app.request(
+      '/api/mcp/tools/call',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${deviceToken}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: 'yiveno_recall_evidence',
+          arguments: { clue: 'hybrid mix', limit: 5 }
+        })
+      },
+      env
+    )
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      data: {
+        pack: {
+          items: Array<{
+            id: string
+            type: string
+            sourceUrl?: string
+            domain?: string
+            pageTitle?: string
+          }>
+        }
+        markdown: string
+      }
+    }
+    expect(body.data.pack.items).toHaveLength(2)
+    const byId = Object.fromEntries(body.data.pack.items.map(item => [item.id, item]))
+    const sourced = byId['ffffffff-ffff-4fff-8fff-fffffffffff1']!
+    const sourceless = byId['ffffffff-ffff-4fff-8fff-fffffffffff2']!
+    expect(sourced.sourceUrl).toBe('https://docs.example.com/deploy')
+    expect(sourced.domain).toBe('docs.example.com')
+    expect(sourceless.sourceUrl).toBeUndefined()
+    expect(sourceless.domain).toBeUndefined()
+
+    const markdown = body.data.markdown
+    expect(markdown).not.toContain('undefined')
+    // 带来源项仍有 Source 行
+    expect(markdown).toContain('[Hybrid docs](https://docs.example.com/deploy)')
+    // 无来源项不得编造 URL（不得出现 Untitled hybrid 的 Source 链接）
+    expect(markdown).not.toContain('[Untitled hybrid](')
+    // 仅一条 Source（带来源那条）
+    expect(markdown.match(/\*\*Source:\*\*/g)?.length).toBe(1)
+  })
+
   test('无命中 → 404 mcp_no_match', async () => {
     // 手工造行：避开 memoryRow 默认 pageTitle/sourceUrl 里的 deploy 字面
     const { env, deviceToken } = await seedAuthedEnv({
