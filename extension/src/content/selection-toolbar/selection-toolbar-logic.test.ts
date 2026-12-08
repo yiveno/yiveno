@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   computeSelectionToolbarAnchor,
+  joinToolbarAriaLabels,
   matchNoteDraft,
   resolveScrolledSelectionAnchor,
   resolveSelectionAnchorRect,
@@ -238,5 +239,10 @@ describe('selection-toolbar-logic', () => {
         viewportHeight: 600
       })
     ).toBeNull()
+  })
+
+  it('joinToolbarAriaLabels 中文用句号、英文用点号拼接', () => {
+    expect(joinToolbarAriaLabels(['保存', '找', '附注'], 'zh-CN')).toBe('保存。找。附注')
+    expect(joinToolbarAriaLabels(['Save', 'Find', 'Note'], 'en')).toBe('Save. Find. Note')
   })
 })

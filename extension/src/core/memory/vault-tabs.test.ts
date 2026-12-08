@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildVaultQueryLocationSearch,
   buildVaultTypeLocationSearch,
   DEFAULT_VAULT_FILTER,
   isVaultBookmarkTreeBrowse,
+  parseVaultQueryFromLocationSearch,
   VAULT_TYPE_FILTERS,
   parseVaultTypeFromLocationSearch,
   resolveVaultTypeFilter,
@@ -50,5 +52,15 @@ describe('vault-tabs · 类型筛选', () => {
     expect(isVaultBookmarkTreeBrowse('all')).toBe(false)
     expect(vaultFilterToListType('all')).toBeUndefined()
     expect(vaultFilterToListType('text_excerpt')).toBe('text_excerpt')
+  })
+
+  it('parse/buildVaultQueryLocationSearch 读写 q，并保留 type', () => {
+    expect(parseVaultQueryFromLocationSearch('?q=retention')).toBe('retention')
+    expect(parseVaultQueryFromLocationSearch('')).toBe('')
+    expect(buildVaultQueryLocationSearch('retention')).toBe('?q=retention')
+    expect(buildVaultQueryLocationSearch('retention', '?type=bookmark')).toBe(
+      '?type=bookmark&q=retention'
+    )
+    expect(buildVaultQueryLocationSearch('', '?type=bookmark&q=old')).toBe('?type=bookmark')
   })
 })

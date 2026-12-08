@@ -27,10 +27,13 @@ vi.mock('@/infrastructure/browser/navigate-tab', () => ({
   navigateTabToUrl: vi.fn(async () => undefined)
 }))
 
-const { writeRecallPrefillMock, openRecallSidePanelMock } = vi.hoisted(() => ({
-  writeRecallPrefillMock: vi.fn(async () => undefined),
-  openRecallSidePanelMock: vi.fn(async () => undefined)
-}))
+const { writeRecallPrefillMock, openRecallSidePanelMock, focusOrOpenVaultTabMock } = vi.hoisted(
+  () => ({
+    writeRecallPrefillMock: vi.fn(async () => undefined),
+    openRecallSidePanelMock: vi.fn(async () => undefined),
+    focusOrOpenVaultTabMock: vi.fn(async () => true)
+  })
+)
 
 vi.mock('@/infrastructure/storage/first-recall-onboarding-storage', () => ({
   writeRecallPrefill: writeRecallPrefillMock
@@ -38,6 +41,10 @@ vi.mock('@/infrastructure/storage/first-recall-onboarding-storage', () => ({
 
 vi.mock('@/infrastructure/browser/side-panel', () => ({
   openRecallSidePanel: openRecallSidePanelMock
+}))
+
+vi.mock('@/infrastructure/browser/extension-tab', () => ({
+  focusOrOpenVaultTab: focusOrOpenVaultTabMock
 }))
 
 import { navigateTabToUrl } from '@/infrastructure/browser/navigate-tab'
@@ -102,6 +109,9 @@ describe('omnibox listeners', () => {
           }
           if (key === 'omnibox_switch_track_with_shortcut') {
             return `Not what you wanted? Open Side Panel (${sub})`
+          }
+          if (key === 'omnibox_lookup_failed') {
+            return "Couldn't look that up just now — try again, or open Vault"
           }
           if (key === 'omnibox_type_bookmark') {
             return 'Bookmark'
@@ -485,7 +495,7 @@ describe('omnibox listeners', () => {
     expect(navigateTabToUrl).not.toHaveBeenCalled()
   })
 
-  it('无命中时默认行回车（线索字面）不接力，须点 CTA 行', async () => {
+  it('无命中时默认行回车（线索字面）打开 Vault 并带查询词', async () => {
     recallWithClueMock.mockResolvedValue({
       outcome: 'no_match',
       topPick: null,
@@ -510,10 +520,30 @@ describe('omnibox listeners', () => {
     ) => void
     onEntered('plain-clue', 'currentTab')
 
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await vi.waitFor(() => {
+      expect(focusOrOpenVaultTabMock).toHaveBeenCalledWith({ query: 'plain-clue' })
+    })
     expect(writeRecallPrefillMock).not.toHaveBeenCalled()
     expect(openRecallSidePanelMock).not.toHaveBeenCalled()
     expect(navigateTabToUrl).not.toHaveBeenCalled()
+  })
+
+  it('inputChanged 异常时 suggest 诚实提示行，不静默空列表', async () => {
+    recallWithClueMock.mockRejectedValueOnce(new Error('boom'))
+    registerOmniboxListeners()
+    const onChanged = onInputChangedAddListener.mock.calls[0]?.[0] as (
+      text: string,
+      suggest: (suggestResults: chrome.omnibox.SuggestResult[]) => void
+    ) => void
+    const suggest = vi.fn()
+    onChanged('plain-clue', suggest)
+    await vi.waitFor(() => {
+      expect(suggest).toHaveBeenCalled()
+    })
+    const rows = suggest.mock.calls[0]?.[0] as chrome.omnibox.SuggestResult[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.content).toMatch(/^yiveno-omnibox-handoff:/)
+    expect(rows[0]?.description).toContain('Couldn&apos;t look that up')
   })
 
   it('inputEntered http 直链不强制 bootstrap（无 Memory 解析）', async () => {

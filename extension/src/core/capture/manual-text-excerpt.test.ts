@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
+import {
+  deriveManualExcerptTitle,
+  MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH,
+  normalizeManualTextExcerpt
+} from '@/core/capture/manual-text-excerpt'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 
 describe('normalizeManualTextExcerpt', () => {
@@ -8,7 +12,7 @@ describe('normalizeManualTextExcerpt', () => {
     expect(normalizeManualTextExcerpt({ text: '   \n  ' })).toBeNull()
   })
 
-  it('正文截断至 10000；标题取首非空行截断 80；pageTitle 恒空', () => {
+  it('正文截断至 10000；标题取首非空行截断 80 并带省略号；pageTitle 恒空', () => {
     const long = `${'A'.repeat(TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)}XYZ`
     const firstLine = `Title line ${'x'.repeat(100)}`
     const result = normalizeManualTextExcerpt({
@@ -17,9 +21,15 @@ describe('normalizeManualTextExcerpt', () => {
     expect(result).not.toBeNull()
     expect(result!.selectedText).toHaveLength(TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
     expect(result!.pageTitle).toBe('')
-    expect(result!.title).toBe(firstLine.trim().slice(0, 80))
+    expect(result!.title.endsWith('…')).toBe(true)
+    expect(result!.title).toHaveLength(MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH)
+    expect(result!.title).toBe(deriveManualExcerptTitle(firstLine))
     expect(result!.sourceUrl).toBeUndefined()
     expect(result!.sourceLabel).toBeUndefined()
+  })
+
+  it('deriveManualExcerptTitle 未超长不加省略号', () => {
+    expect(deriveManualExcerptTitle('short title')).toBe('short title')
   })
 
   it('http(s) 来源 → sourceUrl + domain；永不伪造非 http(s)', () => {

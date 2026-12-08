@@ -4,6 +4,7 @@
  */
 
 import { EXTENSION_OPTIONS_PAGE } from '@/core/extension/extension-options-contract'
+import { buildVaultQueryLocationSearch } from '@/core/memory/vault-tabs'
 import {
   buildSettingsSectionLocationSearch,
   type SettingsSectionId
@@ -68,10 +69,33 @@ export async function focusOrOpenExtensionHtmlPage(
   return focusOrCreateExtensionPage(path, sessionKey)
 }
 
-/** 快捷键 / 顶栏：打开或切到金库页。 */
-export async function focusOrOpenVaultTab(): Promise<boolean> {
+/**
+ * 快捷键 / 顶栏 / Omnibox：打开或切到金库页。
+ * @param options.query 预填查找词（写入 `?q=`；空则打开无查询金库）
+ */
+export async function focusOrOpenVaultTab(options?: { query?: string }): Promise<boolean> {
   await migrateVaultTabSessionKey()
-  return focusOrCreateExtensionPage('vault.html', VAULT_TAB_SESSION_KEY)
+  const query = options?.query?.trim() ?? ''
+  if (!query) {
+    return focusOrCreateExtensionPage('vault.html', VAULT_TAB_SESSION_KEY)
+  }
+  const baseUrl = chrome.runtime.getURL('vault.html')
+  const search = buildVaultQueryLocationSearch(query)
+  const targetUrl = `${baseUrl}${search}`
+  const result = await focusOrOpenTab({
+    targetUrl,
+    match: {
+      kind: 'urlPatterns',
+      patterns: buildExtensionPageTabQueryPattern('vault.html')
+    },
+    sessionKey: VAULT_TAB_SESSION_KEY,
+    canKeepExistingUrl: current => {
+      const expected = new URL(targetUrl)
+      return current.search === expected.search
+    },
+    logScope: 'ExtensionTab'
+  })
+  return result.status === 'focused' || result.status === 'created'
 }
 
 /**

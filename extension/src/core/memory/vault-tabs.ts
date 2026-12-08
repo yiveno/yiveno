@@ -18,6 +18,12 @@ export const DEFAULT_VAULT_FILTER: VaultTypeFilter = 'all'
 /** URL 查询参数：金库类型筛选（刷新后恢复；全部时不写）。 */
 export const VAULT_TYPE_QUERY_KEY = 'type'
 
+/** URL 查询参数：金库查找词（Omnibox 无 Top Pick 回车预填等）。 */
+export const VAULT_QUERY_KEY = 'q'
+
+/** 金库 URL 查找词长度上限（与工具栏 input maxlength 对齐）。 */
+export const VAULT_QUERY_MAX_LENGTH = 200 as const
+
 /** 金库类型筛选定义（顺序：全部 → 摘录 → 书签）。 */
 export const VAULT_TYPE_FILTERS: readonly VaultTypeFilterDef[] = [
   {
@@ -70,6 +76,33 @@ export function buildVaultTypeLocationSearch(filter: VaultTypeFilter, currentSea
   }
   const query = params.toString()
   return query ? `?${query}` : ''
+}
+
+/** 从 location.search 解析金库查找词（非法/空 → ''）。 */
+export function parseVaultQueryFromLocationSearch(search: string): string {
+  const normalized = search.startsWith('?') ? search.slice(1) : search
+  const value = new URLSearchParams(normalized).get(VAULT_QUERY_KEY)
+  if (value === null) {
+    return ''
+  }
+  return value.trim().slice(0, VAULT_QUERY_MAX_LENGTH)
+}
+
+/**
+ * 写入 / 清除金库查找词，保留既有 type 等参数。
+ * 空查询删除 `q`，避免残留 `?q=`。
+ */
+export function buildVaultQueryLocationSearch(query: string, currentSearch = ''): string {
+  const normalized = currentSearch.startsWith('?') ? currentSearch.slice(1) : currentSearch
+  const params = new URLSearchParams(normalized)
+  const trimmed = query.trim().slice(0, VAULT_QUERY_MAX_LENGTH)
+  if (!trimmed) {
+    params.delete(VAULT_QUERY_KEY)
+  } else {
+    params.set(VAULT_QUERY_KEY, trimmed)
+  }
+  const next = params.toString()
+  return next ? `?${next}` : ''
 }
 
 /** 单次列表拉取上限。 */

@@ -128,6 +128,12 @@
   "region_capture_confirm_empty": {
     "message": "没有可保存的文字"
   },
+  "region_capture_confirm_aria": {
+    "message": "确认要保存的内容"
+  },
+  "region_capture_confirm_input_aria": {
+    "message": "要保存的文字"
+  },
   "region_capture_undo": {
     "message": "撤销"
   },
@@ -165,7 +171,7 @@
     "message": "用你记得的任何词试试找找"
   },
   "selection_toolbar_capture_echo_with_note": {
-    "message": "已保存 · $1你也存过相关片段，当时附注：「$2」",
+    "message": "$1你也存过相关片段，当时附注：「$2」",
     "placeholders": {
       "relative_time": {
         "content": "$1",
@@ -178,7 +184,7 @@
     }
   },
   "selection_toolbar_capture_echo_excerpt": {
-    "message": "已保存 · $1你也存过相关片段：「$2」",
+    "message": "$1你也存过相关片段：「$2」",
     "placeholders": {
       "relative_time": {
         "content": "$1",
@@ -189,6 +195,9 @@
         "example": "Workers 配额限流"
       }
     }
+  },
+  "omnibox_lookup_failed": {
+    "message": "刚才没查成——再试一次，或打开金库"
   },
   "selection_toolbar_capture_echo_open": {
     "message": "展开参考"

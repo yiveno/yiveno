@@ -48,15 +48,26 @@ export function normalizeManualTextExcerpt(input: {
   }
 }
 
-/** 取首个非空行，trim 后截断 80 字。 */
-function deriveManualExcerptTitle(selectedText: string): string {
+/** 超长截断并加省略号（计入上限）。 */
+export function truncateManualExcerptTitle(
+  text: string,
+  maxLength: number = MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH
+): string {
+  if (text.length <= maxLength) {
+    return text
+  }
+  return `${text.slice(0, Math.max(1, maxLength - 1))}…`
+}
+
+/** 取首个非空行，trim 后截断 80 字（超长带省略号）。 */
+export function deriveManualExcerptTitle(selectedText: string): string {
   for (const line of selectedText.split(/\r?\n/)) {
     const trimmed = line.trim()
     if (trimmed) {
-      return trimmed.slice(0, MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH)
+      return truncateManualExcerptTitle(trimmed)
     }
   }
-  return selectedText.slice(0, MANUAL_TEXT_EXCERPT_TITLE_MAX_LENGTH)
+  return truncateManualExcerptTitle(selectedText)
 }
 
 /**

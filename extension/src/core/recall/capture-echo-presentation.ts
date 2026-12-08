@@ -8,12 +8,34 @@ import type { CaptureEchoHit } from '@/core/recall/resolve-capture-echo'
 
 /**
  * 回响行自动收起（毫秒）。
- * 不做悬停延长：用户不点「展开参考」则按时收起，避免打扰保存抓住感。
+ * 悬停 / 键盘聚焦在回响行上时暂停计时，移开后按剩余时间继续。
  */
-export const ECHO_AUTO_COLLAPSE_MS = 2000
+export const ECHO_AUTO_COLLAPSE_MS = 6000
+
+/**
+ * 回响槽位预留高度（px）：保存反馈打开即占位，避免异步命中插入下推下方按钮。
+ * 与划词 Shadow 样式 `.saved-echo-slot` 对齐。
+ */
+export const ECHO_SLOT_MIN_HEIGHT_PX = 44
 
 /** 回响预览安全上限（病态超长附注/选区；可见省略仍靠 CSS clamp）。 */
 export const CAPTURE_ECHO_PREVIEW_MAX_CHARS = 120
+
+/**
+ * 计算暂停后剩余收起时间（毫秒）。
+ * deadline 已过 → 0；未武装 → 退回 fullMs。
+ */
+export function remainingEchoCollapseMs(input: {
+  nowMs: number
+  deadlineMs: number | null
+  fullMs?: number
+}): number {
+  const fullMs = input.fullMs ?? ECHO_AUTO_COLLAPSE_MS
+  if (input.deadlineMs === null) {
+    return fullMs
+  }
+  return Math.max(0, input.deadlineMs - input.nowMs)
+}
 
 export interface CaptureEchoPresentation {
   memoryItemId: string

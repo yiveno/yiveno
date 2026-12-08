@@ -7,8 +7,12 @@ import type {
   DailyReviewRelation
 } from '@/core/dreaming/build-daily-review'
 import { DAILY_REVIEW_GROUP_NOTE_LIMIT } from '@/core/dreaming/build-daily-review'
+import {
+  resolveReviewNotePresentation,
+  type ReviewNotePresentation
+} from '@/core/dreaming/review-note-presentation'
 import type { GetDailyReviewResponse } from '@/core/messaging/daily-review-messages'
-import { t } from '@/infrastructure/i18n/t'
+import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
@@ -21,22 +25,12 @@ defineOptions({ name: 'ReviewPage' })
 
 type LoadState = 'loading' | 'ready' | 'error'
 
-const SOURCE_QUOTE_MAX = 120
-
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const review = ref<Extract<GetDailyReviewResponse, { ok: true }> | null>(null)
 const { error: showToastError } = useAppToast()
 
 const detailPageUrl = chrome.runtime.getURL('detail.html')
-
-function truncateQuote(quote: string): string {
-  const trimmed = quote.trim()
-  if (trimmed.length <= SOURCE_QUOTE_MAX) {
-    return trimmed
-  }
-  return `${trimmed.slice(0, SOURCE_QUOTE_MAX)}…`
-}
 
 function formatRelation(relation: DailyReviewRelation): string {
   if (relation.kind === 'same_source') {
@@ -70,6 +64,16 @@ function sourceDetailHref(note: DailyReviewNoteView): string | null {
   return url.href
 }
 
+/** 命题列表：每条只解析一次去复读展示。 */
+function presentNotes(
+  notes: DailyReviewNoteView[]
+): Array<{ note: DailyReviewNoteView; presentation: ReviewNotePresentation }> {
+  return notes.map(note => ({
+    note,
+    presentation: resolveReviewNotePresentation(note)
+  }))
+}
+
 function formatStaleDate(iso: string | null): string | null {
   if (!iso) {
     return null
@@ -79,7 +83,7 @@ function formatStaleDate(iso: string | null): string | null {
     return iso.slice(0, 10)
   }
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(getUILanguage(), {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -248,25 +252,25 @@ onMounted(() => {
             {{ formatRelation(group.relation) }}
           </p>
           <ul class="review-note-list">
-            <li v-for="note in group.notes" :key="note.id" class="review-note">
-              <p class="review-note-text">{{ note.text }}</p>
-              <p v-if="note.sourceQuote" class="review-note-quote">
-                “{{ truncateQuote(note.sourceQuote) }}”
+            <li v-for="row in presentNotes(group.notes)" :key="row.note.id" class="review-note">
+              <p class="review-note-text">{{ row.presentation.text }}</p>
+              <p v-if="row.presentation.quote" class="review-note-quote">
+                “{{ row.presentation.quote }}”
               </p>
               <a
-                v-if="sourceDetailHref(note)"
+                v-if="row.presentation.showSourceLink && sourceDetailHref(row.note)"
                 class="review-note-source"
-                :href="sourceDetailHref(note)!"
+                :href="sourceDetailHref(row.note)!"
                 :title="t('review_open_source')"
               >
-                {{ note.sourceTitle || t('review_open_source') }}
+                {{ row.presentation.sourceLabel || t('review_open_source') }}
               </a>
             </li>
           </ul>
         </article>
       </section>
 
-      <!-- 昨日关系分组 -->
+      <!-- 昨日关系分组（与 featured 独立；阻塞/空态不得连带隐藏分组） -->
       <section class="review-section" aria-labelledby="review-groups-heading">
         <h2 id="review-groups-heading" class="review-section-title">
           {{ t('review_section_groups_title') }}
@@ -286,39 +290,37 @@ onMounted(() => {
         >
           {{ t('review_empty_not_signed_in_body') }}
         </p>
-        <template v-else>
-          <p v-if="groupsTruncationNote" class="review-truncation" role="status">
-            {{ groupsTruncationNote }}
+        <p v-if="groupsTruncationNote" class="review-truncation" role="status">
+          {{ groupsTruncationNote }}
+        </p>
+        <article
+          v-for="(group, groupIndex) in review.groups"
+          :key="`group-${groupIndex}`"
+          class="review-group surface-panel-white"
+        >
+          <p v-if="group.relation" class="review-relation">
+            {{ formatRelation(group.relation) }}
           </p>
-          <article
-            v-for="(group, groupIndex) in review.groups"
-            :key="`group-${groupIndex}`"
-            class="review-group surface-panel-white"
-          >
-            <p v-if="group.relation" class="review-relation">
-              {{ formatRelation(group.relation) }}
-            </p>
-            <ul class="review-note-list">
-              <li v-for="note in group.notes" :key="note.id" class="review-note">
-                <p class="review-note-text">{{ note.text }}</p>
-                <p v-if="note.sourceQuote" class="review-note-quote">
-                  “{{ truncateQuote(note.sourceQuote) }}”
-                </p>
-                <a
-                  v-if="sourceDetailHref(note)"
-                  class="review-note-source"
-                  :href="sourceDetailHref(note)!"
-                  :title="t('review_open_source')"
-                >
-                  {{ note.sourceTitle || t('review_open_source') }}
-                </a>
-              </li>
-            </ul>
-          </article>
-        </template>
+          <ul class="review-note-list">
+            <li v-for="row in presentNotes(group.notes)" :key="row.note.id" class="review-note">
+              <p class="review-note-text">{{ row.presentation.text }}</p>
+              <p v-if="row.presentation.quote" class="review-note-quote">
+                “{{ row.presentation.quote }}”
+              </p>
+              <a
+                v-if="row.presentation.showSourceLink && sourceDetailHref(row.note)"
+                class="review-note-source"
+                :href="sourceDetailHref(row.note)!"
+                :title="t('review_open_source')"
+              >
+                {{ row.presentation.sourceLabel || t('review_open_source') }}
+              </a>
+            </li>
+          </ul>
+        </article>
       </section>
 
-      <!-- 值得再看（昨日或今日有命题才渲染） -->
+      <!-- 值得再看（与昨日分组独立；空/阻塞不连带隐藏昨日） -->
       <section
         v-if="showFeaturedSection && review.featured"
         class="review-section"
@@ -327,18 +329,22 @@ onMounted(() => {
         <h2 id="review-featured-heading" class="review-section-title">
           {{ t('review_section_featured_title') }}
         </h2>
-        <article class="review-featured surface-panel-white">
-          <p class="review-note-text">{{ review.featured.note.text }}</p>
-          <p v-if="review.featured.note.sourceQuote" class="review-note-quote">
-            “{{ truncateQuote(review.featured.note.sourceQuote) }}”
+        <article
+          v-for="row in presentNotes([review.featured.note])"
+          :key="row.note.id"
+          class="review-featured surface-panel-white"
+        >
+          <p class="review-note-text">{{ row.presentation.text }}</p>
+          <p v-if="row.presentation.quote" class="review-note-quote">
+            “{{ row.presentation.quote }}”
           </p>
           <a
-            v-if="sourceDetailHref(review.featured.note)"
+            v-if="row.presentation.showSourceLink && sourceDetailHref(row.note)"
             class="review-note-source"
-            :href="sourceDetailHref(review.featured.note)!"
+            :href="sourceDetailHref(row.note)!"
             :title="t('review_open_source')"
           >
-            {{ review.featured.note.sourceTitle || t('review_open_source') }}
+            {{ row.presentation.sourceLabel || t('review_open_source') }}
           </a>
           <p class="review-featured-reason">
             {{ formatFeaturedReason(review.featured.reason) }}
@@ -351,19 +357,23 @@ onMounted(() => {
         <h2 id="review-stale-heading" class="review-section-title">
           {{ t('review_section_stale_title') }}
         </h2>
-        <article class="review-stale surface-panel-white">
+        <article
+          v-for="row in presentNotes([review.stale.note])"
+          :key="row.note.id"
+          class="review-stale surface-panel-white"
+        >
           <p class="review-stale-badge">{{ t('review_stale_reference_only') }}</p>
-          <p class="review-note-text">{{ review.stale.note.text }}</p>
-          <p v-if="review.stale.note.sourceQuote" class="review-note-quote">
-            “{{ truncateQuote(review.stale.note.sourceQuote) }}”
+          <p class="review-note-text">{{ row.presentation.text }}</p>
+          <p v-if="row.presentation.quote" class="review-note-quote">
+            “{{ row.presentation.quote }}”
           </p>
           <a
-            v-if="sourceDetailHref(review.stale.note)"
+            v-if="row.presentation.showSourceLink && sourceDetailHref(row.note)"
             class="review-note-source"
-            :href="sourceDetailHref(review.stale.note)!"
+            :href="sourceDetailHref(row.note)!"
             :title="t('review_open_source')"
           >
-            {{ review.stale.note.sourceTitle || t('review_open_source') }}
+            {{ row.presentation.sourceLabel || t('review_open_source') }}
           </a>
           <p v-if="formatStaleDate(review.stale.firstStaleAt)" class="review-stale-date">
             {{ t('review_stale_first_seen', [formatStaleDate(review.stale.firstStaleAt)!]) }}
@@ -489,10 +499,16 @@ onMounted(() => {
 }
 
 .review-relation,
-.review-featured-reason,
 .review-stale-date,
 .review-stale-badge {
   margin: 0 0 var(--space-sm);
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.review-featured-reason {
+  margin: var(--space-sm) 0 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
@@ -533,6 +549,12 @@ onMounted(() => {
 }
 
 .review-note-source {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 2px 0;
+  border-radius: var(--radius-sm);
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   text-decoration: underline;
@@ -540,9 +562,14 @@ onMounted(() => {
   text-underline-offset: 2px;
 }
 
-.review-note-source:hover,
-.review-note-source:focus-visible {
+.review-note-source:hover {
   opacity: 0.85;
+}
+
+.review-note-source:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  opacity: 1;
 }
 
 .review-truncation {

@@ -6,6 +6,7 @@ import {
   buildCaptureEchoPresentation,
   ECHO_AUTO_COLLAPSE_MS,
   planCaptureEchoUi,
+  remainingEchoCollapseMs,
   type CaptureEchoPresentation
 } from '@/core/recall/capture-echo-presentation'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
@@ -35,6 +36,7 @@ import {
 } from '@/content/selection-toolbar/region-capture'
 import {
   computeSelectionToolbarAnchor,
+  joinToolbarAriaLabels,
   matchNoteDraft,
   resolveScrolledSelectionAnchor,
   resolveSelectionAnchorRect,
@@ -131,6 +133,10 @@ let savedEchoTextEl: HTMLElement | null = null
 let savedEchoOpenButton: HTMLButtonElement | null = null
 /** 回响自动收起定时器（仅收起回响行，不改 5s 面板收起）。 */
 let echoCollapseTimer: ReturnType<typeof setTimeout> | null = null
+/** 回响收起截止时间（悬停/聚焦暂停时用来算剩余）。 */
+let echoCollapseDeadlineMs: number | null = null
+/** 暂停后剩余收起毫秒。 */
+let echoCollapseRemainingMs = ECHO_AUTO_COLLAPSE_MS
 /** 当前展示的回响条目（展开参考用）。 */
 let activeEchoPresentation: CaptureEchoPresentation | null = null
 /** 回响埋点会话（shown → open_clicked 配对）。 */
@@ -140,6 +146,9 @@ let regionConfirmPanel: HTMLElement | null = null
 let regionConfirmThumbEl: HTMLImageElement | null = null
 let regionConfirmInput: HTMLTextAreaElement | null = null
 let regionConfirmEmptyEl: HTMLElement | null = null
+let regionConfirmCancelButton: HTMLButtonElement | null = null
+/** 打开附注前快照的选区 Range（Escape 收起时还原焦点）。 */
+let pendingSelectionRange: Range | null = null
 let saveButton: HTMLButtonElement | null = null
 /** 划选「用这段来找」：选区当 clue 预填 composer，不要求先存。 */
 let findButton: HTMLButtonElement | null = null
@@ -413,7 +422,10 @@ function ensureToolbarHost(): void {
   actionsRow = document.createElement('div')
   actionsRow.className = 'toolbar'
   actionsRow.setAttribute('role', 'toolbar')
-  actionsRow.setAttribute('aria-label', `${saveLabel}. ${findLabel}. ${noteLabel}`)
+  actionsRow.setAttribute(
+    'aria-label',
+    joinToolbarAriaLabels([saveLabel, findLabel, noteLabel], getUILanguage())
+  )
 
   saveButton = createIconActionButton('bookmark_add', saveLabel)
   saveButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
@@ -480,7 +492,7 @@ function ensureToolbarHost(): void {
     event.stopPropagation()
     if (event.key === 'Escape') {
       event.preventDefault()
-      closeNotePanel()
+      dismissNotePanelOnEscape()
       return
     }
     // Enter 保存；Shift+Enter 换行；IME 合成中不触发
@@ -553,6 +565,8 @@ function ensureToolbarHost(): void {
   savedHintEl = document.createElement('p')
   savedHintEl.className = 'saved-hint'
   savedHintEl.classList.add('is-hidden')
+  const savedEchoSlot = document.createElement('div')
+  savedEchoSlot.className = 'saved-echo-slot'
   savedEchoEl = document.createElement('div')
   savedEchoEl.className = 'saved-echo is-hidden'
   savedEchoTextEl = document.createElement('p')
@@ -572,6 +586,17 @@ function ensureToolbarHost(): void {
     void handleCaptureEchoOpenClick()
   })
   savedEchoEl.append(savedEchoTextEl, savedEchoOpenButton)
+  savedEchoEl.addEventListener('pointerenter', pauseEchoCollapseTimer)
+  savedEchoEl.addEventListener('pointerleave', resumeEchoCollapseTimer)
+  savedEchoEl.addEventListener('focusin', pauseEchoCollapseTimer)
+  savedEchoEl.addEventListener('focusout', event => {
+    const next = event.relatedTarget
+    if (next instanceof Node && savedEchoEl?.contains(next)) {
+      return
+    }
+    resumeEchoCollapseTimer()
+  })
+  savedEchoSlot.append(savedEchoEl)
   savedRecallButton = document.createElement('button')
   savedRecallButton.type = 'button'
   savedRecallButton.className = 'saved-recall-button is-hidden'
@@ -587,19 +612,27 @@ function ensureToolbarHost(): void {
     savedRegionThumbEl,
     savedUndoButton,
     savedHintEl,
-    savedEchoEl,
+    savedEchoSlot,
     savedRecallButton
   )
 
-  // 框选确认编辑区：与 note-panel 同级，挂在划词工具条下方（无自带保存/取消）
+  // 框选确认编辑区：工具条下方（缩略图 + 正文 + 可见取消）
   regionConfirmPanel = document.createElement('div')
   regionConfirmPanel.className = 'region-confirm'
+  regionConfirmPanel.setAttribute(
+    'aria-label',
+    safeT('region_capture_confirm_aria') ?? 'Confirm what to save'
+  )
   regionConfirmThumbEl = document.createElement('img')
   regionConfirmThumbEl.className = 'region-confirm-thumb is-hidden'
   regionConfirmThumbEl.alt = ''
   regionConfirmInput = document.createElement('textarea')
   regionConfirmInput.className = 'region-confirm-input'
   regionConfirmInput.rows = 4
+  regionConfirmInput.setAttribute(
+    'aria-label',
+    safeT('region_capture_confirm_input_aria') ?? 'Text to save'
+  )
   regionConfirmInput.addEventListener('mousedown', event => {
     event.stopPropagation()
   })
@@ -623,7 +656,26 @@ function ensureToolbarHost(): void {
   regionConfirmEmptyEl = document.createElement('p')
   regionConfirmEmptyEl.className = 'region-confirm-empty is-hidden'
   regionConfirmEmptyEl.textContent = safeT('region_capture_confirm_empty') ?? 'No text to save'
-  regionConfirmPanel.append(regionConfirmThumbEl, regionConfirmInput, regionConfirmEmptyEl)
+  const regionConfirmActions = document.createElement('div')
+  regionConfirmActions.className = 'region-confirm-actions'
+  regionConfirmCancelButton = document.createElement('button')
+  regionConfirmCancelButton.type = 'button'
+  regionConfirmCancelButton.className = 'note-action-button'
+  regionConfirmCancelButton.textContent = safeT('common_cancel') ?? 'Cancel'
+  regionConfirmCancelButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
+  regionConfirmCancelButton.addEventListener('click', event => {
+    event.preventDefault()
+    event.stopPropagation()
+    resolveRegionConfirm(null)
+    hideToolbar()
+  })
+  regionConfirmActions.append(regionConfirmCancelButton)
+  regionConfirmPanel.append(
+    regionConfirmThumbEl,
+    regionConfirmInput,
+    regionConfirmEmptyEl,
+    regionConfirmActions
+  )
 
   shellElement = document.createElement('div')
   shellElement.className = 'shell'
@@ -796,11 +848,52 @@ function clearEchoCollapseTimer(): void {
     clearTimeout(echoCollapseTimer)
     echoCollapseTimer = null
   }
+  echoCollapseDeadlineMs = null
+}
+
+/** 武装回响自动收起（支持暂停后续上剩余时间）。 */
+function armEchoCollapseTimer(ms: number = ECHO_AUTO_COLLAPSE_MS): void {
+  clearEchoCollapseTimer()
+  echoCollapseRemainingMs = ms
+  if (ms <= 0) {
+    hideCaptureEcho()
+    return
+  }
+  const startedAt = Date.now()
+  echoCollapseDeadlineMs = startedAt + ms
+  echoCollapseTimer = setTimeout(() => {
+    echoCollapseTimer = null
+    echoCollapseDeadlineMs = null
+    hideCaptureEcho()
+  }, ms)
+}
+
+/** 悬停 / 聚焦回响行：暂停收起计时。 */
+function pauseEchoCollapseTimer(): void {
+  if (!echoCollapseTimer) {
+    return
+  }
+  echoCollapseRemainingMs = remainingEchoCollapseMs({
+    nowMs: Date.now(),
+    deadlineMs: echoCollapseDeadlineMs
+  })
+  clearTimeout(echoCollapseTimer)
+  echoCollapseTimer = null
+  echoCollapseDeadlineMs = null
+}
+
+/** 移开回响行：按剩余时间继续收起。 */
+function resumeEchoCollapseTimer(): void {
+  if (echoCollapseTimer || !activeEchoPresentation) {
+    return
+  }
+  armEchoCollapseTimer(echoCollapseRemainingMs)
 }
 
 /** 收起回响行（不改保存主文案 / 撤销 / 用这段来找）。 */
 function hideCaptureEcho(): void {
   clearEchoCollapseTimer()
+  echoCollapseRemainingMs = ECHO_AUTO_COLLAPSE_MS
   activeEchoPresentation = null
   activeEchoTelemetrySession = null
   if (savedEchoTextEl) {
@@ -814,7 +907,7 @@ function hideCaptureEcho(): void {
   }
 }
 
-/** 命中后展示回响；2s 不点则自动收起回响行（面板 5s 不变）。 */
+/** 命中后展示回响；超时不点则自动收起（悬停/聚焦暂停；面板 5s 不变）。 */
 function showCaptureEcho(presentation: CaptureEchoPresentation, tier: 0 | 1 | 2): void {
   if (!savedEchoEl || !savedEchoTextEl || !savedEchoOpenButton || !savedFeedbackPanel) {
     return
@@ -847,12 +940,7 @@ function showCaptureEcho(presentation: CaptureEchoPresentation, tier: 0 | 1 | 2)
     memoryItemId: presentation.memoryItemId,
     tier
   })
-  clearEchoCollapseTimer()
-  // 不做悬停延长：不点「展开参考」则按时收起，避免打扰保存抓住感。
-  echoCollapseTimer = setTimeout(() => {
-    echoCollapseTimer = null
-    hideCaptureEcho()
-  }, ECHO_AUTO_COLLAPSE_MS)
+  armEchoCollapseTimer(ECHO_AUTO_COLLAPSE_MS)
 }
 
 /**
@@ -1192,6 +1280,7 @@ function openNotePanel(): void {
     }
   } else {
     // 必须在 textarea.focus() 之前快照：聚焦会清掉页内选区
+    snapshotPendingSelectionRange()
     capturePendingSelection()
   }
   if (!pendingCapture?.selectedText) {
@@ -1208,8 +1297,8 @@ function openNotePanel(): void {
   if (restored !== null) {
     noteInput.value = restored
     pendingNoteDraft = null
-    const len = restored.length
-    noteInput.setSelectionRange(len, len)
+    noteInput.setSelectionRange(0, 0)
+    noteInput.scrollTop = 0
   } else {
     pendingNoteDraft = null
     noteInput.value = ''
@@ -1221,6 +1310,57 @@ function openNotePanel(): void {
   const anchor = liveRect ?? pendingCapture.anchorRect
   positionToolbar(anchor, 120)
   noteInput.focus()
+}
+
+/** Escape 离开附注：完整收起浮层并还原页内选区焦点（不留无选区悬空条）。 */
+function dismissNotePanelOnEscape(): void {
+  if (buttonState === 'saving') {
+    return
+  }
+  // 框选确认旁路附注：Esc 回到确认同线（非整次取消）
+  if (regionConfirmResolve && regionConfirmExtracted && regionConfirmPanel) {
+    closeNotePanel()
+    return
+  }
+  if (noteInput && shouldStashNoteDraft(noteInput.value) && pendingCapture?.selectedText) {
+    pendingNoteDraft = {
+      selectedText: pendingCapture.selectedText,
+      note: noteInput.value
+    }
+  }
+  hideToolbar()
+  restorePendingSelectionRangeBestEffort()
+}
+
+function snapshotPendingSelectionRange(): void {
+  try {
+    const selection = window.getSelection()
+    if (selection && selection.rangeCount > 0) {
+      pendingSelectionRange = selection.getRangeAt(0).cloneRange()
+      return
+    }
+  } catch {
+    // ignore
+  }
+  pendingSelectionRange = null
+}
+
+function restorePendingSelectionRangeBestEffort(): void {
+  const range = pendingSelectionRange
+  pendingSelectionRange = null
+  if (!range) {
+    return
+  }
+  try {
+    const selection = window.getSelection()
+    if (!selection) {
+      return
+    }
+    selection.removeAllRanges()
+    selection.addRange(range)
+  } catch {
+    // 节点已卸或跨文档选区：忽略
+  }
 }
 
 function closeNotePanel(): void {
@@ -1750,9 +1890,10 @@ function openRegionConfirmPanel(input: {
   syncRegionConfirmSaveEnabled()
   regionConfirmPanel.classList.add('is-open')
   positionToolbar(input.anchor, 200)
-  const len = regionConfirmInput.value.length
+  // 停在顶部 / 首字，避免 setSelectionRange(末尾) 把长文滚到底部
+  regionConfirmInput.scrollTop = 0
   regionConfirmInput.focus()
-  regionConfirmInput.setSelectionRange(len, len)
+  regionConfirmInput.setSelectionRange(0, 0)
 
   return new Promise(resolve => {
     regionConfirmResolve = resolve
@@ -2136,7 +2277,7 @@ function handleKeyDown(event: KeyboardEvent): void {
       return
     }
     if (uiMode === 'note') {
-      closeNotePanel()
+      dismissNotePanelOnEscape()
       return
     }
     hideToolbar()

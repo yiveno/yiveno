@@ -65,8 +65,14 @@ export const SELECTION_TOOLBAR_CRITICAL_MESSAGE_KEYS: readonly MessageKey[] = [
   'region_capture_hint',
   'region_capture_empty',
   'region_capture_confirm_empty',
+  'region_capture_confirm_aria',
+  'region_capture_confirm_input_aria',
   'region_capture_undo',
   'region_capture_undone',
+  'selection_toolbar_capture_echo_with_note',
+  'selection_toolbar_capture_echo_excerpt',
+  'selection_toolbar_capture_echo_open',
+  'selection_toolbar_capture_echo_open_aria',
   /** 语音页内横幅关闭按钮 */
   'app_toast_dismiss'
 ]

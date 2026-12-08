@@ -129,6 +129,20 @@ export function shouldStashNoteDraft(noteText: string): boolean {
 }
 
 /**
+ * 拼接工具条 aria-label：中文 locale 用中文句号，其余用英文句点+空格。
+ * 禁止中文文案用英文 `.` 硬拼。
+ */
+export function joinToolbarAriaLabels(labels: readonly string[], locale: string): string {
+  const parts = labels.map(part => part.trim()).filter(part => part.length > 0)
+  if (parts.length === 0) {
+    return ''
+  }
+  const normalized = locale.trim().toLowerCase().replace(/_/g, '-')
+  const isZh = normalized === 'zh' || normalized.startsWith('zh-')
+  return parts.join(isZh ? '。' : '. ')
+}
+
+/**
  * 草稿与当前选区是否匹配。
  * 匹配则返回草稿正文；否则 null（属另一段选区，应丢弃）。
  */

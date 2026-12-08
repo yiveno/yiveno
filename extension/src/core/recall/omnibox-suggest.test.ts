@@ -116,7 +116,7 @@ describe('omnibox-suggest', () => {
     expect(suggest?.description).not.toContain('匹配：')
   })
 
-  it('摘录建议优先页名，不堆长句 Explain', () => {
+  it('摘录建议优先页名；同页多摘录尾缀带短片段区分，不堆长句 Explain', () => {
     const match: RecallMatch = {
       item: createTextExcerptMemoryItem({
         ...baseContext,
@@ -138,8 +138,10 @@ describe('omnibox-suggest', () => {
     expect(suggest?.description).toContain('<url>notes.example.com</url>')
     expect(suggest?.description).toContain('Excerpt')
     expect(suggest?.description).toContain('excerpt')
+    expect(suggest?.description).toContain('Key retention metrics overv…')
     expect(suggest?.description).not.toContain('Found')
-    expect(suggest?.description).not.toContain('Key retention metrics overview')
+    // 主文仍是页名；长句只出现在截断尾缀，不进 <match>
+    expect(suggest?.description).not.toMatch(/<match>Key retention metrics overview for day-one/)
   })
 
   it('摘录无页名时退回正文锚点', () => {

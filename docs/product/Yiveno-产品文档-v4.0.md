@@ -1334,7 +1334,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 1. Omnibox 触发后走 **全字符匹配快跳轨**（`entry: omnibox`：词项全子串命中入选；入选集内短语/标题/行为/时间排序；全量本机候选；壳层 ≤6 + Tip + CTA 接力；**无** Recall Filter / 向量融合 / Outcome / LLM；天花板见 ADR-007 §6）；Side Panel 走完整 Hybrid + 理解。经同一 `recallService` 门面分轨；Omnibox/Vault 共用 `core/search/keyword-conformance`（与 Recall 关键词 Filter **剥离**）。
 2. Omnibox 与 Vault 关键字检索共用全字符匹配实现；**禁止**再挂回 `filterMemoryItemsByKeyword` 的 omnibox 档。自然语言模糊找只走 Side Panel Recall。
 3. Omnibox / 快捷键 §1 状态已更新（快捷键开 Side Panel = R-shell 目标）。
-4. Omnibox 入口为单次命中：建议列表 Memory 行 → 打开 URL；**换赛道**须点 CTA 行（无命中单独 CTA，或有命中时末行「Not what you wanted? Open Side Panel」；均非 default Tip）→ 写 `yiveno.recallPrefill` + 开 Side Panel 并自动提交完整 Recall（ADR-007 接力）；Omnibox 本身仍无追问/会话。
+4. Omnibox 入口为单次命中：建议列表 Memory 行 → 打开 URL；**换赛道**须点 CTA 行（无命中单独 CTA，或有命中时末行「Not what you wanted? Open Side Panel」；均非 default Tip）→ 写 `yiveno.recallPrefill` + 开 Side Panel 并自动提交完整 Recall（ADR-007 接力）；**无 Top Pick 时默认行回车** → 打开 Vault 并带上当前查询词（`vault.html?q=`）；`onInputChanged` 异常时 suggest 诚实提示行（禁静默 `suggest([])` 假装无结果）；同网页多摘录建议行须带可区分信息（摘录首句片段或保存时间）；Omnibox 本身仍无追问/会话。
 5. 快捷键找：`_execute_action` 与点工具栏图标均打开/聚焦 **Side Panel**（无 `default_popup`）；不经 `onCommand` 自建第二套找。
 6. 快捷键 `open_vault` / `open_settings` 分别打开金库与设置页（可改键）；`save_selection` / `save_selection_with_note` 对当前页选区直存或打开附注面板。
 7. 不提供「保存当前页」快捷键/消息；书签靠 Chrome 原生 + 导入/增量 sync。

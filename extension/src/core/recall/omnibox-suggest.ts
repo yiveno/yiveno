@@ -214,13 +214,14 @@ export function recallMatchToOmniboxSuggest(
   }
 
   // 主文：书签=标题；摘录优先页名（可扫如 Chrome），无页名再退正文锚点
+  const pageTitle = match.item.type === 'text_excerpt' ? match.item.payload.pageTitle.trim() : ''
+  const excerptSnippet =
+    match.item.type === 'text_excerpt'
+      ? display.excerpt?.trim() || match.item.payload.selectedText.trim() || ''
+      : ''
   const primaryText =
     match.item.type === 'text_excerpt'
-      ? match.item.payload.pageTitle.trim() ||
-        display.excerpt?.trim() ||
-        display.subtitle ||
-        display.url ||
-        openHref
+      ? pageTitle || excerptSnippet || display.subtitle || display.url || openHref
       : display.title || display.subtitle || display.url || openHref
   const primary = escapeOmniboxXml(truncateOmniboxText(primaryText, PRIMARY_MAX))
   const host = escapeOmniboxXml(
@@ -243,6 +244,14 @@ export function recallMatchToOmniboxSuggest(
   })
   if (savedLabels) {
     meta.push(escapeOmniboxXml(savedLabels.relative))
+  }
+
+  // 同网页多摘录：页名相同时在尾缀加摘录首句片段，避免下拉行难区分
+  if (pageTitle && excerptSnippet) {
+    const snippet = truncateOmniboxText(excerptSnippet, 28)
+    if (snippet && normalizeOmniboxCompare(snippet) !== normalizeOmniboxCompare(pageTitle)) {
+      meta.push(escapeOmniboxXml(snippet))
+    }
   }
 
   const fieldLabel = formatOmniboxPrimaryMatch(match.matchedFields, translate)
@@ -315,6 +324,11 @@ export function recallResultToOmniboxSuggests(
   }
 
   return suggests.slice(0, OMNIBOX_SUGGEST_LIMIT)
+}
+
+/** Omnibox 同文判定：压缩空白后小写。 */
+function normalizeOmniboxCompare(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
 /** 若文本为 http(s) URL 则返回规范化 href，否则 null。 */

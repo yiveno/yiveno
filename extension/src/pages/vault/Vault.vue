@@ -41,6 +41,7 @@ import {
   isVaultBookmarkTreeBrowse,
   VAULT_LIST_LIMIT,
   VAULT_TYPE_FILTERS,
+  parseVaultQueryFromLocationSearch,
   parseVaultTypeFromLocationSearch,
   resolveVaultTypeFilter,
   shouldShowVaultListCapNote,
@@ -152,10 +153,12 @@ const listRows = shallowRef<ExcerptVaultListRow[]>([])
 const autoExtractIndex = shallowRef<ReadonlyMap<string, AutoExtractIndexEntry>>(new Map())
 /** 「加载更多」busy（防连点）。 */
 const loadingMoreExcerpts = ref(false)
+/** Omnibox / 深链预填的查找词。 */
+const initialVaultQuery = parseVaultQueryFromLocationSearch(window.location.search)
 /** 搜索框即时输入；切筛选不清空。 */
-const searchText = ref('')
+const searchText = ref(initialVaultQuery)
 /** 防抖后的生效 query（浏览 LIST / Omnibox 检索）。 */
-const debouncedQuery = ref('')
+const debouncedQuery = ref(initialVaultQuery)
 /** 列表请求竞态守卫：只采纳最新一次请求。 */
 let excerptListRequestToken = 0
 /** 列表重拉 pending（ready 态下列表保留，仅状态行变化）。 */
@@ -166,7 +169,7 @@ const bookmarkVisibleRowCount = ref(0)
 /** 本会话是否进过书签树浏览（树保活门闩，只升不降）。 */
 const treeBrowseSessionEntered = ref(false)
 /** 工具栏查找：用户点开后的展开意图（有字时即使失焦也保持展开）。 */
-const searchManuallyExpanded = ref(false)
+const searchManuallyExpanded = ref(initialVaultQuery.length > 0)
 const vaultSearchInputRef = ref<HTMLInputElement | null>(null)
 /** 工具栏查找展开态（图标 ↔ 输入框）。 */
 const isSearchUiExpanded = computed(() =>

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import {
   buildCaptureEchoPresentation,
+  ECHO_AUTO_COLLAPSE_MS,
   planCaptureEchoUi,
+  remainingEchoCollapseMs,
   truncateCaptureEchoPreview
 } from '@/core/recall/capture-echo-presentation'
 import type { CaptureEchoHit } from '@/core/recall/resolve-capture-echo'
@@ -69,5 +71,27 @@ describe('capture-echo-presentation', () => {
     const long = 'a'.repeat(200)
     expect(truncateCaptureEchoPreview(long, 40).endsWith('…')).toBe(true)
     expect(truncateCaptureEchoPreview(long, 40).length).toBeLessThanOrEqual(40)
+  })
+
+  it('回响自动收起默认 6000ms；暂停后按剩余时间继续', () => {
+    expect(ECHO_AUTO_COLLAPSE_MS).toBe(6000)
+    expect(
+      remainingEchoCollapseMs({
+        nowMs: 1_000,
+        deadlineMs: 1_000 + 4_500
+      })
+    ).toBe(4_500)
+    expect(
+      remainingEchoCollapseMs({
+        nowMs: 10_000,
+        deadlineMs: 9_000
+      })
+    ).toBe(0)
+    expect(
+      remainingEchoCollapseMs({
+        nowMs: 0,
+        deadlineMs: null
+      })
+    ).toBe(ECHO_AUTO_COLLAPSE_MS)
   })
 })

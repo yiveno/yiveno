@@ -15,6 +15,7 @@ import {
   recallResultToOmniboxSuggests,
   tryParseOmniboxHandoffClue
 } from '@/core/recall/omnibox-suggest'
+import { focusOrOpenVaultTab } from '@/infrastructure/browser/extension-tab'
 import { openRecallSidePanel } from '@/infrastructure/browser/side-panel'
 import { navigateTabToUrl } from '@/infrastructure/browser/navigate-tab'
 import { getUILanguage, t } from '@/infrastructure/i18n/t'
@@ -235,7 +236,8 @@ async function handleOmniboxInputChanged(
 
 /**
  * 确认输入：选中建议 → 打开 URL；直接回车且有 Top Pick → 打开；
- * 无快跳命中 → 写 prefill + 开 Side Panel（完整 Recall 接力，非 Omnibox 会话）。
+ * 无 Top Pick → 打开 Vault 并带上当前查询词；
+ * 点 CTA handoff 行 → 写 prefill + 开 Side Panel（完整 Recall 接力）。
  */
 async function handleOmniboxInputEntered(
   text: string,
@@ -278,13 +280,12 @@ async function handleOmniboxInputEntered(
     return
   }
 
-  // 默认行确认 = 线索字面：仅当有可打开 Top Pick 才快跳。
-  // 无命中接力只认第 2 行 handoff SuggestResult（勿在此接力，避免说明行误触）。
+  // 默认行确认 = 线索字面：仅当有可打开 Top Pick 才快跳；否则打开 Vault 带查询词。
   if (lastOmniboxLookup?.clue === clue && !lastOmniboxLookup.hasNavigableTopPick) {
-    // lastOmniboxLookup 仅有 hasNavigableTopPick，无法区分「真无候选」与「弱候选可见」
-    logger.info('Omnibox', '默认行确认且无可导航 Top Pick，忽略（请点 CTA 行）', {
+    logger.info('Omnibox', '默认行确认无可导航 Top Pick，打开 Vault 带查询词', {
       clueLength: clue.length
     })
+    await focusOrOpenVaultTab({ query: clue })
     return
   }
 
@@ -296,9 +297,10 @@ async function handleOmniboxInputEntered(
 
   if (!url) {
     lastOmniboxLookup = { clue, hasNavigableTopPick: false }
-    logger.info('Omnibox', '线索确认无 Top Pick，不接力（须点 CTA 行）', {
+    logger.info('Omnibox', '线索确认无 Top Pick，打开 Vault 带查询词', {
       clueLength: clue.length
     })
+    await focusOrOpenVaultTab({ query: clue })
     return
   }
 
@@ -333,7 +335,18 @@ export function registerOmniboxListeners(): void {
         return
       }
       logger.error('Omnibox', '输入变化处理失败', error)
-      suggest([])
+      const clue = text.trim()
+      // 诚实提示行：不静默 suggest([]) 假装无结果
+      if (!clue) {
+        suggest([])
+        return
+      }
+      suggest([
+        {
+          content: buildOmniboxHandoffContent(clue),
+          description: escapeOmniboxXml(t('omnibox_lookup_failed'))
+        }
+      ])
     })
   })
 

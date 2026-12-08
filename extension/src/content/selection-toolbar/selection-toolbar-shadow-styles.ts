@@ -1,6 +1,8 @@
 import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
+import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-presentation'
+
 /** Shadow 内无法继承页面 token；将 :root 换成 :host 后注入 closed shadow。 */
 export function scopeDesignTokensToShadowHost(rawCss: string): string {
   return rawCss.replace(/:root/g, ':host')
@@ -54,6 +56,15 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   .action-button:hover:not(:disabled),
   .status-button:hover:not(:disabled) {
     background: var(--yiveno-primary-alpha-10);
+  }
+  .action-button:focus-visible,
+  .status-button:focus-visible,
+  .note-action-button:focus-visible,
+  .saved-undo-button:focus-visible,
+  .saved-echo-open:focus-visible,
+  .saved-recall-button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .action-button:disabled,
   .status-button:disabled,
@@ -133,6 +144,10 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
       sans-serif;
     color: var(--accent-hover);
   }
+  /* 回响槽：反馈打开即占位，避免异步命中插入下推下方按钮 */
+  .saved-echo-slot {
+    min-height: ${ECHO_SLOT_MIN_HEIGHT_PX}px;
+  }
   .saved-echo {
     display: grid;
     gap: 4px;
@@ -154,6 +169,8 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   }
   .saved-echo-open {
     justify-self: start;
+    box-sizing: border-box;
+    min-height: 24px;
     margin: 0;
     padding: 4px 10px;
     border: none;
@@ -264,6 +281,11 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   .region-confirm.is-open {
     display: grid;
     gap: 6px;
+  }
+  .region-confirm-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
   }
   .region-confirm-thumb {
     display: block;
