@@ -42,6 +42,11 @@ vi.mock('@/application/recall/clue-llm-completer-registry', () => ({
   getClueLlmCompleterDetailed: getClueLlmCompleterDetailedMock
 }))
 
+vi.mock('@/application/recall/refresh-clue-llm-completer', () => ({
+  ensureClueLlmCompleterReady: vi.fn(async () => undefined),
+  refreshClueLlmCompleterFromDevConfig: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/core/recall/understand/complete-composer-narrow-example-polish', () => ({
   completeComposerNarrowExamplePolishWithLlm: narrowPolishMock
 }))

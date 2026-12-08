@@ -16,7 +16,7 @@ const {
   isProActiveFromSnapshotMock,
   listAllByOwnerIdMock,
   listByOwnerUpdatedAfterMock,
-  countByOwnerIdMock,
+  aggregateOwnerSyncCountsMock,
   replaceOwnerItemsMock,
   putManyMock,
   purgeOwnerLocalDataMock,
@@ -35,7 +35,7 @@ const {
   isProActiveFromSnapshotMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   listByOwnerUpdatedAfterMock: vi.fn(),
-  countByOwnerIdMock: vi.fn(),
+  aggregateOwnerSyncCountsMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
   putManyMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
@@ -91,7 +91,7 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     remapOwnerId: vi.fn(async () => 0),
     listAllByOwnerId: listAllByOwnerIdMock,
     listByOwnerUpdatedAfter: listByOwnerUpdatedAfterMock,
-    countByOwnerId: countByOwnerIdMock,
+    aggregateOwnerSyncCounts: aggregateOwnerSyncCountsMock,
     replaceOwnerItems: replaceOwnerItemsMock,
     putMany: putManyMock,
     getById: vi.fn(async () => null)
@@ -230,19 +230,22 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
       return { ...syncPrefsState }
     })
     listAllByOwnerIdMock.mockResolvedValue([])
-    // GET_SYNC_STATUS 改增量后：count / updatedAfter 从 listAll mock 派生
-    countByOwnerIdMock.mockImplementation(
-      async (ownerId: string, options: { type?: string } = {}) => {
-        const items = (await listAllByOwnerIdMock(ownerId)) as MemoryItem[]
-        if (options.type) {
-          return items.filter(item => item.type === options.type).length
-        }
-        return items.length
+    // GET_SYNC_STATUS：单游标聚合从 listAll mock 派生（>= 水位）
+    aggregateOwnerSyncCountsMock.mockImplementation(
+      async (ownerId: string, options: { lastPushedAt?: string } = {}) => {
+        const items = ((await listAllByOwnerIdMock(ownerId)) as MemoryItem[]).filter(
+          item => item.deletedAt == null
+        )
+        const syncable = items.filter(item => item.type === 'text_excerpt')
+        const pendingPush = options.lastPushedAt
+          ? syncable.filter(item => item.updatedAt >= options.lastPushedAt!).length
+          : syncable.length
+        return { total: items.length, syncable: syncable.length, pendingPush }
       }
     )
     listByOwnerUpdatedAfterMock.mockImplementation(async (ownerId: string, after: string) => {
       const items = (await listAllByOwnerIdMock(ownerId)) as MemoryItem[]
-      return items.filter(item => item.updatedAt > after)
+      return items.filter(item => item.updatedAt >= after)
     })
     replaceOwnerItemsMock.mockImplementation(
       async (_ownerId: string, items: MemoryItem[]) => items.length

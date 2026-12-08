@@ -13,7 +13,8 @@ const {
   getWorkerApiAccessTokenMock,
   readBrowserOnlineMock,
   clearBookmarkImportDecisionMock,
-  writeBookmarkImportSkippedMock
+  writeBookmarkImportSkippedMock,
+  invalidateChromeBookmarkRepairCompletionMock
 } = vi.hoisted(() => ({
   getUserSettingsMock: vi.fn(),
   updateUserSettingsMock: vi.fn(),
@@ -27,7 +28,8 @@ const {
   getWorkerApiAccessTokenMock: vi.fn(),
   readBrowserOnlineMock: vi.fn(() => true),
   clearBookmarkImportDecisionMock: vi.fn(async () => undefined),
-  writeBookmarkImportSkippedMock: vi.fn(async () => undefined)
+  writeBookmarkImportSkippedMock: vi.fn(async () => undefined),
+  invalidateChromeBookmarkRepairCompletionMock: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
@@ -41,6 +43,10 @@ vi.mock('@/application/recall/refresh-clue-llm-completer', () => ({
 
 vi.mock('@/application/capture/import-chrome-bookmarks-service', () => ({
   ensureChromeBookmarksImported: ensureChromeBookmarksImportedMock
+}))
+
+vi.mock('@/application/capture/chrome-bookmark-sync-service', () => ({
+  invalidateChromeBookmarkRepairCompletion: invalidateChromeBookmarkRepairCompletionMock
 }))
 
 vi.mock('@/background/listeners/chrome-bookmark-sync', () => ({

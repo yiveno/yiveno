@@ -55,6 +55,11 @@ vi.mock('@/application/recall/clue-llm-completer-registry', () => ({
   getClueLlmCompleterDetailed: vi.fn(() => undefined)
 }))
 
+vi.mock('@/application/recall/refresh-clue-llm-completer', () => ({
+  ensureClueLlmCompleterReady: vi.fn(async () => undefined),
+  refreshClueLlmCompleterFromDevConfig: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/infrastructure/browser/browser-online', async importOriginal => {
   const actual = await importOriginal<typeof import('@/infrastructure/browser/browser-online')>()
   return {

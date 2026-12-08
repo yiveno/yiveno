@@ -589,7 +589,7 @@ describe('chrome-bookmark-sync-service', () => {
 
     const second = await repairChromeBookmarksWithMemory()
     expect(second.skipped).toBe(true)
-    expect(second.reason).toBe('already_done_this_session')
+    expect(second.reason).toBe('already_completed')
 
     const forced = await repairChromeBookmarksWithMemory({ force: true })
     expect(forced.skipped).toBe(false)
@@ -604,9 +604,31 @@ describe('chrome-bookmark-sync-service', () => {
 
     const afterRestart = await repairChromeBookmarksWithMemory()
     expect(afterRestart.skipped).toBe(true)
-    expect(afterRestart.reason).toBe('already_done_this_session')
+    expect(afterRestart.reason).toBe('already_completed')
 
     const forced = await repairChromeBookmarksWithMemory({ force: true })
     expect(forced.skipped).toBe(false)
+  })
+
+  it('配额中止不写持久化完成标记；TTL 过期后可再跑', async () => {
+    const { markChromeBookmarkRepairCompleted, hasCompletedChromeBookmarkRepair } =
+      await import('@/infrastructure/storage/chrome-bookmark-repair-state-storage')
+    const { CHROME_BOOKMARK_REPAIR_COMPLETED_TTL_MS } =
+      await import('@/core/memory/chrome-bookmark-repair-state')
+    const { invalidateChromeBookmarkRepairCompletion } =
+      await import('@/application/capture/chrome-bookmark-sync-service')
+
+    // 写入已过期标记 → 应判定无效并允许再跑
+    await markChromeBookmarkRepairCompleted(
+      new Date(Date.now() - CHROME_BOOKMARK_REPAIR_COMPLETED_TTL_MS - 60_000).toISOString()
+    )
+    expect(await hasCompletedChromeBookmarkRepair()).toBe(false)
+
+    const afterExpire = await repairChromeBookmarksWithMemory()
+    expect(afterExpire.skipped).toBe(false)
+
+    await invalidateChromeBookmarkRepairCompletion()
+    resetPendingChromeBookmarkSyncForTests()
+    expect(await hasCompletedChromeBookmarkRepair()).toBe(false)
   })
 })

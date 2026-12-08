@@ -205,7 +205,7 @@ export async function upsertChromeBookmarkLeaves(
         chromeCreatedAt: leaf.chromeCreatedAt
       },
       captureEntry: 'sync'
-    })
+    }) // 返回 { item, wrote }；bulk 只需落盘副作用
 
     importedCount = index + 1
     const shouldReport =
@@ -240,7 +240,11 @@ export async function writeChromeBookmarkImportState(
 /**
  * 清除导入进度（清本机记忆后须调用）。
  * 避免 Memory 已空但仍标 completed，导致 ensure 只 reconcile、冷启动 ready 早退永久漏灌。
+ * 同步失效 repair 完成标记（重导入 / 清库后须允许再跑全量）。
  */
 export async function clearChromeBookmarkImportState(): Promise<void> {
   await removeChromeStorageLocal(CHROME_BOOKMARK_IMPORT_STORAGE_KEY)
+  const { invalidateChromeBookmarkRepairCompletion } =
+    await import('@/application/capture/chrome-bookmark-sync-service')
+  await invalidateChromeBookmarkRepairCompletion()
 }

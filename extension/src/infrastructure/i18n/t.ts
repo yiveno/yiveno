@@ -56,11 +56,19 @@ let effectiveLocale: UiLocaleId = detectSystemLocaleSafe()
 /** 已加载的文案目录；null 时回退 `chrome.i18n.getMessage`。 */
 let catalog: LocaleCatalog | null = null
 
-/** 并发 init 合并。 */
-let initInFlight: Promise<UiLocaleId> | null = null
+/** 目录所属 locale（与 catalog 成对；切换语言时用于丢弃过期加载结果）。 */
+let catalogLocale: UiLocaleId | null = null
 
-/** 并发目录加载合并。 */
+/** 并发 init 合并；在途期间若新请求需要 loadCatalog，结束后补跑。 */
+let initInFlight: Promise<UiLocaleId> | null = null
+/** 在途 init 是否已承诺加载目录。 */
+let initInFlightLoadsCatalog = false
+/** 在途期间有人要求 loadCatalog:true，结束后补跑。 */
+let initNeedsCatalogRerun = false
+
+/** 并发目录加载合并（按目标 locale）。 */
 let catalogLoadInFlight: Promise<void> | null = null
+let catalogLoadInFlightLocale: UiLocaleId | null = null
 
 /** 无 chrome 时（单测）安全回落 en。 */
 function detectSystemLocaleSafe(): UiLocaleId {
@@ -163,11 +171,23 @@ export type InitUiLocaleOptions = {
 export async function initUiLocaleFromSettings(
   options: InitUiLocaleOptions = {}
 ): Promise<UiLocaleId> {
+  const shouldLoadCatalog = options.loadCatalog !== false
+
   if (initInFlight) {
-    return initInFlight
+    // 在途 init 未加载目录、本次需要目录 → 标记结束后补跑，避免 false 吞并 true
+    if (shouldLoadCatalog && !initInFlightLoadsCatalog) {
+      initNeedsCatalogRerun = true
+    }
+    const locale = await initInFlight
+    if (initNeedsCatalogRerun) {
+      initNeedsCatalogRerun = false
+      await loadUiLocaleCatalogIfNeeded()
+    }
+    return locale
   }
 
-  const shouldLoadCatalog = options.loadCatalog !== false
+  initInFlightLoadsCatalog = shouldLoadCatalog
+  initNeedsCatalogRerun = false
 
   initInFlight = (async () => {
     let preference: UiLocalePreference = 'system'
@@ -187,6 +207,7 @@ export async function initUiLocaleFromSettings(
     // 划词 CS：不 fetch、不告警，回退 chrome.i18n（跟浏览器 UI 语言）。
     if (isWebPageContentScriptContext()) {
       catalog = null
+      catalogLocale = null
       return effectiveLocale
     }
 
@@ -199,25 +220,45 @@ export async function initUiLocaleFromSettings(
     return effectiveLocale
   })().finally(() => {
     initInFlight = null
+    initInFlightLoadsCatalog = false
   })
 
   return initInFlight
 }
 
-/** 为指定 locale 装载目录（session 缓存优先，否则 fetch+parse）。 */
+/** 为指定 locale 装载目录（session 缓存优先，否则 fetch+parse）。写入前校验仍为当前 effectiveLocale。 */
 async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
   const cached = await tryRestoreCatalogFromSession(locale)
   if (cached) {
+    if (effectiveLocale !== locale) {
+      logger.info('i18n', '丢弃过期 session 目录（locale 已切换）', {
+        loaded: locale,
+        effectiveLocale
+      })
+      return
+    }
     catalog = cached
+    catalogLocale = locale
     logger.info('i18n', '文案目录命中 session 缓存', { locale })
     return
   }
 
   try {
     const next = await loadLocaleCatalog(locale)
+    if (effectiveLocale !== locale) {
+      logger.info('i18n', '丢弃过期 fetch 目录（locale 已切换）', {
+        loaded: locale,
+        effectiveLocale
+      })
+      return
+    }
     catalog = next
+    catalogLocale = locale
     await persistCatalogToSession(locale, next)
   } catch (error) {
+    if (effectiveLocale !== locale) {
+      return
+    }
     const classified =
       error instanceof FetchFailureError
         ? error
@@ -229,22 +270,32 @@ async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
       detail: classified.detail
     })
     catalog = null
+    catalogLocale = null
   }
 }
 
 /**
  * 若内存尚无目录则加载（bootstrap 延后步 / 按需）。
- * 已有目录或网页 CS 上下文则 no-op。
+ * 已有目录或网页 CS 上下文则 no-op；session 缓存命中快速返回。
  */
 export async function loadUiLocaleCatalogIfNeeded(): Promise<void> {
-  if (catalog != null || isWebPageContentScriptContext()) {
+  if (isWebPageContentScriptContext()) {
     return
   }
-  if (catalogLoadInFlight) {
+  if (catalog != null && catalogLocale === effectiveLocale) {
+    return
+  }
+  const target = effectiveLocale
+  if (catalogLoadInFlight && catalogLoadInFlightLocale === target) {
     return catalogLoadInFlight
   }
-  catalogLoadInFlight = applyCatalogForLocale(effectiveLocale).finally(() => {
-    catalogLoadInFlight = null
+  // 目标 locale 变了：旧飞行继续跑完会被 apply 内 effectiveLocale 校验丢弃；开新飞行
+  catalogLoadInFlightLocale = target
+  catalogLoadInFlight = applyCatalogForLocale(target).finally(() => {
+    if (catalogLoadInFlightLocale === target) {
+      catalogLoadInFlight = null
+      catalogLoadInFlightLocale = null
+    }
   })
   return catalogLoadInFlight
 }
@@ -264,6 +315,12 @@ export function setUiLocaleCatalogForTests(
 ): void {
   effectiveLocale = locale
   catalog = nextCatalog
+  catalogLocale = nextCatalog == null ? null : locale
+  initInFlight = null
+  initInFlightLoadsCatalog = false
+  initNeedsCatalogRerun = false
+  catalogLoadInFlight = null
+  catalogLoadInFlightLocale = null
 }
 
 /**

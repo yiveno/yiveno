@@ -110,6 +110,7 @@ export async function flushScheduledChromeBookmarkEnsureForTests(): Promise<void
 
 /** 清本机记忆时抹掉导入进度，便于重新开启后整树 bulk。 */
 export async function resetChromeBookmarkImportAfterLocalClear(): Promise<void> {
+  // clearChromeBookmarkImportState 内会失效 repair 完成标记
   await clearChromeBookmarkImportState()
   ensureHoleHealTerminalConsumedThisSwSession = false
   logger.info('ChromeBookmarkImport', '已清除书签导入进度（随清本机记忆）')

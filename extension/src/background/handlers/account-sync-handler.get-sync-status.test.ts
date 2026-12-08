@@ -9,9 +9,7 @@ const {
   getSyncPrefsMock,
   getPrivacyPrefsMock,
   getDeviceSessionMock,
-  listAllByOwnerIdMock,
-  listByOwnerUpdatedAfterMock,
-  countByOwnerIdMock,
+  aggregateOwnerSyncCountsMock,
   fetchRemoteSyncStatusMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
@@ -19,9 +17,7 @@ const {
   getSyncPrefsMock: vi.fn(),
   getPrivacyPrefsMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
-  listAllByOwnerIdMock: vi.fn(),
-  listByOwnerUpdatedAfterMock: vi.fn(),
-  countByOwnerIdMock: vi.fn(),
+  aggregateOwnerSyncCountsMock: vi.fn(),
   fetchRemoteSyncStatusMock: vi.fn()
 }))
 
@@ -55,9 +51,7 @@ vi.mock('@/infrastructure/identity/auth-session-service', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
-    listAllByOwnerId: listAllByOwnerIdMock,
-    listByOwnerUpdatedAfter: listByOwnerUpdatedAfterMock,
-    countByOwnerId: countByOwnerIdMock
+    aggregateOwnerSyncCounts: aggregateOwnerSyncCountsMock
   }
 }))
 
@@ -137,24 +131,20 @@ function bookmark(id: string, ownerId: string, updatedAt: string): MemoryItem {
   }
 }
 
-/** 按 listAll 结果驱动 count / 增量，模拟仓库口径。 */
+/** 按 list 结果驱动聚合游标口径（>= 水位；不含软删）。 */
 function wireOwnerListMocks(
   listImpl: (ownerId: string) => MemoryItem[] | Promise<MemoryItem[]>
 ): void {
-  listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => listImpl(ownerId))
-  countByOwnerIdMock.mockImplementation(
-    async (ownerId: string, options: { type?: string } = {}) => {
-      const items = await listImpl(ownerId)
-      if (options.type) {
-        return items.filter(item => item.type === options.type).length
-      }
-      return items.length
+  aggregateOwnerSyncCountsMock.mockImplementation(
+    async (ownerId: string, options: { lastPushedAt?: string } = {}) => {
+      const items = (await listImpl(ownerId)).filter(item => item.deletedAt == null)
+      const syncable = items.filter(item => item.type === 'text_excerpt')
+      const pendingPush = options.lastPushedAt
+        ? syncable.filter(item => item.updatedAt >= options.lastPushedAt!).length
+        : syncable.length
+      return { total: items.length, syncable: syncable.length, pendingPush }
     }
   )
-  listByOwnerUpdatedAfterMock.mockImplementation(async (ownerId: string, after: string) => {
-    const items = await listImpl(ownerId)
-    return items.filter(item => item.updatedAt > after)
-  })
 }
 
 describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
@@ -202,16 +192,19 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.pendingPushCount).toBe(1)
     expect(result.localSyncableCount).toBe(1)
     expect(result.localCount).toBe(2)
-    expect(listByOwnerUpdatedAfterMock).toHaveBeenCalledWith(accountId, '2026-02-01T12:00:00.000Z')
+    expect(aggregateOwnerSyncCountsMock).toHaveBeenCalledWith(accountId, {
+      lastPushedAt: '2026-02-01T12:00:00.000Z'
+    })
   })
 
-  it('updatedAt 晚于 lastPushedAt 的更新计入 pendingPushCount', async () => {
+  it('updatedAt >= lastPushedAt 的更新计入 pendingPushCount（含同毫秒）', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(ownerId => {
       if (ownerId === accountId) {
         return [
           excerpt('11111111-1111-4111-8111-111111111111', accountId, '2026-02-01T00:00:00.000Z'),
-          excerpt('22222222-2222-4222-8222-222222222222', accountId, '2026-02-01T12:00:01.000Z')
+          excerpt('22222222-2222-4222-8222-222222222222', accountId, '2026-02-01T12:00:00.000Z'),
+          excerpt('33333333-3333-4333-8333-333333333333', accountId, '2026-02-01T12:00:01.000Z')
         ]
       }
       return []
@@ -220,11 +213,11 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     const result = await handleGetSyncStatus()
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.pendingPushCount).toBe(1)
-    expect(result.localSyncableCount).toBe(2)
+    expect(result.pendingPushCount).toBe(2)
+    expect(result.localSyncableCount).toBe(3)
   })
 
-  it('软删不计：count / 增量默认不含软删行', async () => {
+  it('软删不计：聚合默认不含软删行', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(() => [])
 
@@ -233,11 +226,12 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     if (!result.ok) return
     expect(result.pendingPushCount).toBe(0)
     expect(result.localSyncableCount).toBe(0)
-    expect(listByOwnerUpdatedAfterMock).toHaveBeenCalledWith(accountId, '2026-02-01T12:00:00.000Z')
-    expect(listAllByOwnerIdMock).not.toHaveBeenCalled()
+    expect(aggregateOwnerSyncCountsMock).toHaveBeenCalledWith(accountId, {
+      lastPushedAt: '2026-02-01T12:00:00.000Z'
+    })
   })
 
-  it('无水位时 pending 回退全量 listAllByOwnerId', async () => {
+  it('无水位时 pending 计全部 syncable', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     getSyncPrefsMock.mockResolvedValue({ enabled: false })
     wireOwnerListMocks(ownerId => {
@@ -253,8 +247,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.pendingPushCount).toBe(1)
-    expect(listAllByOwnerIdMock).toHaveBeenCalledWith(accountId)
-    expect(listByOwnerUpdatedAfterMock).not.toHaveBeenCalled()
+    expect(aggregateOwnerSyncCountsMock).toHaveBeenCalledWith(accountId, {})
   })
 
   it('localProfile 桶摘录计入 localSyncableCount 不计入 pendingPushCount', async () => {

@@ -18,7 +18,7 @@ import {
 import { focusOrOpenVaultTab } from '@/infrastructure/browser/extension-tab'
 import { openRecallSidePanel } from '@/infrastructure/browser/side-panel'
 import { navigateTabToUrl } from '@/infrastructure/browser/navigate-tab'
-import { getUILanguage, t } from '@/infrastructure/i18n/t'
+import { getUILanguage, loadUiLocaleCatalogIfNeeded, t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 import { writeRecallPrefill } from '@/infrastructure/storage/first-recall-onboarding-storage'
 
@@ -154,6 +154,9 @@ async function handleOmniboxInputChanged(
   suggest: (suggestResults: chrome.omnibox.SuggestResult[]) => void
 ): Promise<void> {
   const clue = text.trim()
+
+  // 强制语言下渲染前装载目录（session 命中快速返回）
+  await loadUiLocaleCatalogIfNeeded()
 
   if (!clue) {
     lastOmniboxLookup = null

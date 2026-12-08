@@ -117,4 +117,42 @@ describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
     expect(count).toBe(all.filter(item => item.type === 'text_excerpt').length)
     expect(count).toBe(1)
   })
+
+  it('aggregateOwnerSyncCounts 与全量过滤口径等价（含同毫秒 pending）', async () => {
+    const watermark = '2026-02-01T12:00:00.000Z'
+    await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'old',
+        sourceUrl: 'https://example.com/old',
+        pageTitle: 'old',
+        domain: 'example.com'
+      },
+      now: () => '2026-02-01T00:00:00.000Z'
+    })
+    await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'same',
+        sourceUrl: 'https://example.com/same',
+        pageTitle: 'same',
+        domain: 'example.com'
+      },
+      now: () => watermark
+    })
+    await memoryItemRepository.createBookmark({
+      payload: {
+        title: 'bm',
+        url: 'https://example.com/b',
+        chromeBookmarkId: '88'
+      },
+      now: () => '2026-03-01T00:00:00.000Z'
+    })
+
+    const agg = await memoryItemRepository.aggregateOwnerSyncCounts(localProfile.localProfileId, {
+      lastPushedAt: watermark
+    })
+    const all = await memoryItemRepository.listAllByOwnerId(localProfile.localProfileId)
+    expect(agg.total).toBe(all.length)
+    expect(agg.syncable).toBe(all.filter(item => item.type === 'text_excerpt').length)
+    expect(agg.pendingPush).toBe(1)
+  })
 })

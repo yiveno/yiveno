@@ -88,7 +88,7 @@ async function bootstrapEssential(settings: UserSettings): Promise<{
 /**
  * 可延后步：不阻塞 ensureBackgroundBootstrapped 解锁首条消息。
  */
-async function bootstrapDeferred(): Promise<void> {
+async function bootstrapDeferred(settings: UserSettings): Promise<void> {
   await ensureExtensionUninstallFeedbackUrl().catch(error => {
     logger.warn('Background', '登记卸载反馈 URL 失败', error)
   })
@@ -103,7 +103,8 @@ async function bootstrapDeferred(): Promise<void> {
     logger.warn('Background', 'ensure device session 失败（fail-open）', error)
   })
 
-  await refreshClueLlmCompleterFromDevConfig().catch(error => {
+  // 透传必需步已读 settings，消重复读
+  await refreshClueLlmCompleterFromDevConfig({ settings }).catch(error => {
     logger.warn('Background', '线索 LLM 开发配置加载失败，将仅用规则理解', error)
   })
 
@@ -135,7 +136,7 @@ async function bootstrapBackground(): Promise<void> {
     })
     flowOk('Background', 'bootstrap 必需步完成', startedAt)
 
-    void bootstrapDeferred()
+    void bootstrapDeferred(settings)
       .then(() => {
         flowOk('Background', 'bootstrap 延后步完成', startedAt)
       })

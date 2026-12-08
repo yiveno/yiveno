@@ -50,6 +50,16 @@ export class MemoryItemService {
    * 增量 created/changed 由 `chrome-bookmark-sync-service` 单条入队；用户主动 Capture 仍经 {@link captureBookmark} 调度。
    */
   async upsertBookmarkFromChrome(input: CreateBookmarkInput): Promise<MemoryItem> {
+    const { item } = await this.repository.upsertBookmarkFromChrome(input)
+    return item
+  }
+
+  /**
+   * 同 {@link upsertBookmarkFromChrome}，额外返回是否实际 put（repair 汇总未变跳过用）。
+   */
+  async upsertBookmarkFromChromeDetailed(
+    input: CreateBookmarkInput
+  ): Promise<{ item: MemoryItem; wrote: boolean }> {
     return this.repository.upsertBookmarkFromChrome(input)
   }
 

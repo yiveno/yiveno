@@ -1,6 +1,7 @@
 /**
  * 增量上云：选出需要 push 的条目。
- * 规则：先限云同步面（ADR-017 · 仅摘录）；无 lastPushedAt → 该面全量；否则 `updatedAt` 严格新于水位（含软删翻新）。
+ * 规则：先限云同步面（ADR-017 · 仅摘录）；无 lastPushedAt → 该面全量；
+ * 否则 `updatedAt >= 水位`（含等号：幂等 upsert 换不漏同毫秒；含软删翻新）。
  */
 
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
@@ -15,5 +16,5 @@ export function selectMemoryItemsToPush(
   if (!lastPushedAt) {
     return syncable
   }
-  return syncable.filter(item => item.updatedAt > lastPushedAt)
+  return syncable.filter(item => item.updatedAt >= lastPushedAt)
 }

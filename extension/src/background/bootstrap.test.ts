@@ -208,6 +208,9 @@ describe('ensureBackgroundBootstrapped', () => {
       expect(scheduleColdStartPipelineMock).toHaveBeenCalledTimes(1)
       expect(loadUiLocaleCatalogIfNeededMock).toHaveBeenCalledTimes(1)
       expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+      expect(refreshClueLlmCompleterFromDevConfigMock).toHaveBeenCalledWith({
+        settings: expect.objectContaining({ chromeBookmarkSyncEnabled: false })
+      })
     })
   })
 

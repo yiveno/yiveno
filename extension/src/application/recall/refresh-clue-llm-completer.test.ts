@@ -5,6 +5,7 @@ const {
   getUserSettingsMock,
   setClueLlmCompleterMock,
   setClueLlmCompleterDetailedMock,
+  getClueLlmCompleterMock,
   createHostedMock,
   createHostedDetailedMock,
   createClueMock,
@@ -14,6 +15,7 @@ const {
   getUserSettingsMock: vi.fn(),
   setClueLlmCompleterMock: vi.fn(),
   setClueLlmCompleterDetailedMock: vi.fn(),
+  getClueLlmCompleterMock: vi.fn(() => null),
   createHostedMock: vi.fn(() => 'hosted'),
   createHostedDetailedMock: vi.fn(() => 'hosted-detailed'),
   createClueMock: vi.fn(() => 'clue-ip'),
@@ -30,7 +32,9 @@ vi.mock('@/infrastructure/settings/user-settings-service', () => ({
 
 vi.mock('@/application/recall/clue-llm-completer-registry', () => ({
   setClueLlmCompleter: setClueLlmCompleterMock,
-  setClueLlmCompleterDetailed: setClueLlmCompleterDetailedMock
+  setClueLlmCompleterDetailed: setClueLlmCompleterDetailedMock,
+  getClueLlmCompleter: getClueLlmCompleterMock,
+  getClueLlmCompleterDetailed: vi.fn(() => null)
 }))
 
 vi.mock('@/infrastructure/ai/hosted-clue-understand-api-client', () => ({
@@ -43,11 +47,16 @@ vi.mock('@/infrastructure/ai/clue-understand-api-client', () => ({
   createClueUnderstandApiCompleterDetailed: createClueDetailedMock
 }))
 
-import { refreshClueLlmCompleterFromDevConfig } from '@/application/recall/refresh-clue-llm-completer'
+import {
+  ensureClueLlmCompleterReady,
+  refreshClueLlmCompleterFromDevConfig,
+  resetClueLlmCompleterEnsureForTests
+} from '@/application/recall/refresh-clue-llm-completer'
 
 describe('refreshClueLlmCompleterFromDevConfig · device token', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetClueLlmCompleterEnsureForTests()
     getUserSettingsMock.mockResolvedValue({ aiFeaturesEnabled: true })
   })
 
@@ -63,5 +72,22 @@ describe('refreshClueLlmCompleterFromDevConfig · device token', () => {
     getWorkerApiAccessTokenMock.mockResolvedValue(null)
     await refreshClueLlmCompleterFromDevConfig()
     expect(createHostedMock).not.toHaveBeenCalled()
+  })
+
+  it('透传 settings 时不再 getUserSettings', async () => {
+    getWorkerApiAccessTokenMock.mockResolvedValue('ydt_' + 'h'.repeat(64))
+    await refreshClueLlmCompleterFromDevConfig({
+      settings: { aiFeaturesEnabled: true } as never
+    })
+    expect(getUserSettingsMock).not.toHaveBeenCalled()
+    expect(createHostedMock).toHaveBeenCalled()
+  })
+
+  it('ensureClueLlmCompleterReady single-flight 只 refresh 一次', async () => {
+    getWorkerApiAccessTokenMock.mockResolvedValue('ydt_' + 'h'.repeat(64))
+    await Promise.all([ensureClueLlmCompleterReady(), ensureClueLlmCompleterReady()])
+    expect(createHostedMock).toHaveBeenCalledTimes(1)
+    await ensureClueLlmCompleterReady()
+    expect(createHostedMock).toHaveBeenCalledTimes(1)
   })
 })

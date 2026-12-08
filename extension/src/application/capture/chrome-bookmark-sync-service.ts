@@ -421,14 +421,22 @@ export async function reconcileChromeBookmarksWithMemory(): Promise<{
 export async function repairChromeBookmarksWithMemory(options: { force?: boolean } = {}): Promise<{
   upserted: number
   softDeleted: number
+  /** 未变跳过（未 put）的叶子数；汇总日志用，不污染 sync LWW */
+  unchangedSkipped: number
   skipped: boolean
-  reason?: 'sync_disabled' | 'import_incomplete' | 'quota_exhausted' | 'already_done_this_session'
+  reason?: 'sync_disabled' | 'import_incomplete' | 'quota_exhausted' | 'already_completed'
 }> {
   const force = options.force ?? false
 
   if (!(await isChromeBookmarkSyncEnabled())) {
     logger.info('ChromeBookmarkSync', 'full repair 已跳过（用户关闭书签同步）')
-    return { upserted: 0, softDeleted: 0, skipped: true, reason: 'sync_disabled' }
+    return {
+      upserted: 0,
+      softDeleted: 0,
+      unchangedSkipped: 0,
+      skipped: true,
+      reason: 'sync_disabled'
+    }
   }
 
   const importState = await readChromeBookmarkImportState()
@@ -436,24 +444,48 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
     logger.info('ChromeBookmarkSync', 'full repair 已跳过（导入未完成）', {
       importStatus: importState?.status ?? null
     })
-    return { upserted: 0, softDeleted: 0, skipped: true, reason: 'import_incomplete' }
+    return {
+      upserted: 0,
+      softDeleted: 0,
+      unchangedSkipped: 0,
+      skipped: true,
+      reason: 'import_incomplete'
+    }
   }
 
   if (isIndexedDbWriteQuotaExhausted()) {
     logger.warn('ChromeBookmarkSync', 'full repair 已跳过（本会话 IndexedDB 配额已耗尽）')
-    return { upserted: 0, softDeleted: 0, skipped: true, reason: 'quota_exhausted' }
+    return {
+      upserted: 0,
+      softDeleted: 0,
+      unchangedSkipped: 0,
+      skipped: true,
+      reason: 'quota_exhausted'
+    }
   }
 
   if (!force) {
     if (fullRepairDoneThisSwSession) {
-      logger.info('ChromeBookmarkSync', 'full repair 已跳过（本 SW 会话已跑过）')
-      return { upserted: 0, softDeleted: 0, skipped: true, reason: 'already_done_this_session' }
+      logger.info('ChromeBookmarkSync', 'full repair 已跳过（本 SW 会话已完成）')
+      return {
+        upserted: 0,
+        softDeleted: 0,
+        unchangedSkipped: 0,
+        skipped: true,
+        reason: 'already_completed'
+      }
     }
-    // 跨 SW 重启：持久化完成标记仍有效则不再全量
+    // 跨 SW 重启：持久化完成标记仍在 TTL 内则不再全量
     if (await hasCompletedChromeBookmarkRepair()) {
       fullRepairDoneThisSwSession = true
       logger.info('ChromeBookmarkSync', 'full repair 已跳过（持久化完成标记有效）')
-      return { upserted: 0, softDeleted: 0, skipped: true, reason: 'already_done_this_session' }
+      return {
+        upserted: 0,
+        softDeleted: 0,
+        unchangedSkipped: 0,
+        skipped: true,
+        reason: 'already_completed'
+      }
     }
   }
 
@@ -461,6 +493,7 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
   const leaves = await readChromeBookmarkLeaves()
   const chromeIds = new Set(leaves.map(leaf => leaf.chromeBookmarkId))
   let upserted = 0
+  let unchangedSkipped = 0
   let softDeleted = 0
 
   for (let index = 0; index < leaves.length; index += 1) {
@@ -469,29 +502,33 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
       continue
     }
     try {
-      await memoryItemService.upsertBookmarkFromChrome(leafToUpsertInput(leaf))
-      upserted += 1
+      const { wrote } = await memoryItemService.upsertBookmarkFromChromeDetailed(
+        leafToUpsertInput(leaf)
+      )
+      if (wrote) {
+        upserted += 1
+      } else {
+        unchangedSkipped += 1
+      }
     } catch (error) {
       if (isIndexedDbQuotaExceededError(error)) {
         markIndexedDbWriteQuotaExhausted('chrome_bookmark_repair')
         logger.error(
           'ChromeBookmarkSync',
-          'full repair 因 IndexedDB 配额耗尽中止，后续本会话不再灌库',
+          'full repair 因 IndexedDB 配额耗尽中止，不写完成标记（可再试）',
           {
             chromeBookmarkId: leaf.chromeBookmarkId,
             skippedRemaining: leaves.length - index - 1,
             leafCount: leaves.length,
             upserted,
+            unchangedSkipped,
             softDeleted
           }
         )
-        // 已部分写入仍标记会话做过，避免反复重扫；force / 每日 alarm 可再试
+        // 仅本会话内存闸门，避免本轮反复重扫；不写持久化标记，便于配额恢复 / 次日 alarm / force 再试
         fullRepairDoneThisSwSession = true
-        await markChromeBookmarkRepairCompleted().catch(markError => {
-          logger.warn('ChromeBookmarkSync', '配额中止后写 repair 完成标记失败', markError)
-        })
         invalidateBookmarkSyncAlignmentCache()
-        return { upserted, softDeleted, skipped: false }
+        return { upserted, softDeleted, unchangedSkipped, skipped: false }
       }
       logger.error('ChromeBookmarkSync', 'full repair upsert 失败', {
         chromeBookmarkId: leaf.chromeBookmarkId,
@@ -535,10 +572,20 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
   logger.info('ChromeBookmarkSync', 'full repair 完成', {
     leafCount: leaves.length,
     upserted,
+    unchangedSkipped,
     softDeleted,
     quotaExhausted: isIndexedDbWriteQuotaExhausted()
   })
-  return { upserted, softDeleted, skipped: false }
+  return { upserted, softDeleted, unchangedSkipped, skipped: false }
+}
+
+/**
+ * 清除 repair 完成标记并重置本 SW 会话内存闸门。
+ * 清本地数据 / 重导入 / 同步开关切换等路径调用。
+ */
+export async function invalidateChromeBookmarkRepairCompletion(): Promise<void> {
+  fullRepairDoneThisSwSession = false
+  await clearChromeBookmarkRepairState()
 }
 
 /**
@@ -555,7 +602,7 @@ export async function finalizeChromeBookmarkSyncAfterImport(): Promise<void> {
     await reconcileChromeBookmarksWithMemory()
   } else {
     const repair = await repairChromeBookmarksWithMemory()
-    if (repair.skipped && repair.reason === 'already_done_this_session') {
+    if (repair.skipped && repair.reason === 'already_completed') {
       await reconcileChromeBookmarksWithMemory()
     } else if (repair.skipped) {
       // sync 关 / 导入未完成 / 配额：仍尝试 holes（门禁相同则也会 skip）

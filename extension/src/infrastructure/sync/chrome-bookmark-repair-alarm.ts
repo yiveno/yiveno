@@ -1,6 +1,7 @@
 /**
  * Chrome 书签 ↔ Memory 定时 full repair 闹钟。
  * 仅在书签灌库开启时挂周期任务；关闭则清除。
+ * 已存在且周期一致时不重建（避免 SW 启动反复重置 24h 计时饿死每日 force）。
  */
 
 import { logger } from '@/infrastructure/logging/logger'
@@ -27,10 +28,20 @@ export async function ensureChromeBookmarkRepairAlarm(enabled: boolean): Promise
     return
   }
 
+  const existing = await chrome.alarms.get(CHROME_BOOKMARK_REPAIR_ALARM_NAME)
+  if (existing != null && existing.periodInMinutes === CHROME_BOOKMARK_REPAIR_PERIOD_MINUTES) {
+    logger.info('ChromeBookmarkSync', '书签对账闹钟已存在且周期一致，跳过重建', {
+      periodInMinutes: existing.periodInMinutes,
+      scheduledTime: existing.scheduledTime
+    })
+    return
+  }
+
   await chrome.alarms.create(CHROME_BOOKMARK_REPAIR_ALARM_NAME, {
     periodInMinutes: CHROME_BOOKMARK_REPAIR_PERIOD_MINUTES
   })
   logger.info('ChromeBookmarkSync', '已挂载书签每日对账闹钟', {
-    periodInMinutes: CHROME_BOOKMARK_REPAIR_PERIOD_MINUTES
+    periodInMinutes: CHROME_BOOKMARK_REPAIR_PERIOD_MINUTES,
+    rebuilt: existing != null
   })
 }

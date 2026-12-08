@@ -26,6 +26,7 @@ import {
   getClueLlmCompleter,
   getClueLlmCompleterDetailed
 } from '@/application/recall/clue-llm-completer-registry'
+import { ensureClueLlmCompleterReady } from '@/application/recall/refresh-clue-llm-completer'
 import {
   readBrowserOnline,
   shouldOmitClueLlmCompleterWhenBrowserOffline
@@ -1176,6 +1177,8 @@ export class HybridRecallBackend implements RecallBackend {
     // 线索 LLM 解析入口：云端需求时懒创建匿名会话（不等待；本次可走规则降级）
     if (!isOmniboxEntry && !omitClueLlmForBrowserOffline) {
       requestAnonymousSessionForCloudNeed('recall_clue_llm')
+      // 按需 single-flight：冷启动首条 Recall 不等 bootstrap 延后步
+      await ensureClueLlmCompleterReady()
     }
     const complete =
       isOmniboxEntry || omitClueLlmForBrowserOffline
@@ -1357,6 +1360,9 @@ export class HybridRecallBackend implements RecallBackend {
           conditions: sessionConditions
         })
         const withFraming = attachBehaviorPreferenceFraming(withMeta)
+        if (!shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())) {
+          await ensureClueLlmCompleterReady()
+        }
         const framingPolishComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(
           readBrowserOnline()
         )

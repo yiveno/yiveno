@@ -68,7 +68,7 @@ describe('selectMemoryItemsToPush', () => {
     ])
   })
 
-  it('只推送 updatedAt 新于水位的摘录', () => {
+  it('推送 updatedAt >= 水位的摘录（含同毫秒）', () => {
     const watermark = '2026-02-01T12:00:00.000Z'
     const items = [
       excerpt('11111111-1111-4111-8111-111111111111', '2026-02-01T00:00:00.000Z'),
@@ -77,6 +77,9 @@ describe('selectMemoryItemsToPush', () => {
       excerpt('33333333-3333-4333-8333-333333333333', '2026-02-01T12:00:01.000Z')
     ]
     const selected = selectMemoryItemsToPush(items, watermark)
-    expect(selected.map(i => i.id)).toEqual(['33333333-3333-4333-8333-333333333333'])
+    expect(selected.map(i => i.id)).toEqual([
+      '22222222-2222-4222-8222-222222222222',
+      '33333333-3333-4333-8333-333333333333'
+    ])
   })
 })

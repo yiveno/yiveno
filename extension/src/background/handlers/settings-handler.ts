@@ -4,6 +4,7 @@ import type {
   UpdateUserSettingsResponse
 } from '@/core/messaging/settings-messages'
 import { UserSettingsPatchSchema, type UserSettings } from '@/core/settings/user-settings'
+import { invalidateChromeBookmarkRepairCompletion } from '@/application/capture/chrome-bookmark-sync-service'
 import { ensureChromeBookmarksImported } from '@/application/capture/import-chrome-bookmarks-service'
 import { resumeAsyncMemoryEmbeddingAfterAuth } from '@/application/memory/schedule-async-memory-embedding'
 import { resumeAsyncMemoryLlmEnrichmentAfterQuota } from '@/application/memory/schedule-async-memory-llm-enrichment'
@@ -152,8 +153,9 @@ export async function handleUpdateUserSettings(
         logger.info('Settings', '已关闭书签导入授权（不删已导入条目）')
       }
     }
-    // 持续同步：挂/卸监听；开同步时 ensure/reconcile
+    // 持续同步：挂/卸监听；开同步时 ensure/reconcile；切换时失效 repair 完成标记
     if (typeof patch.chromeBookmarkSyncEnabled === 'boolean') {
+      await invalidateChromeBookmarkRepairCompletion()
       await syncChromeBookmarkSyncListenersWithSyncSetting(patch.chromeBookmarkSyncEnabled)
       if (patch.chromeBookmarkSyncEnabled) {
         void ensureChromeBookmarksImported().catch(error => {

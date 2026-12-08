@@ -128,4 +128,37 @@ describe('i18n t()', () => {
     expect(t('context_menu_save_selection')).toBe('Save to Yiveno')
     expect(getMessage).toHaveBeenCalledWith('context_menu_save_selection')
   })
+
+  it('loadCatalog false 在途时 true 请求结束后会补跑目录', async () => {
+    getUILanguageMock.mockReturnValue('zh-CN')
+    vi.stubGlobal('location', { protocol: 'chrome-extension:' })
+    Object.assign(globalThis.chrome, {
+      storage: {
+        local: { get: vi.fn(async () => ({})) },
+        session: {
+          get: vi.fn(async () => ({})),
+          set: vi.fn(async () => undefined)
+        }
+      }
+    })
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        context_menu_save_selection: { message: '保存到 Yiveno' }
+      })
+    }))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    const slow = initUiLocaleFromSettings({
+      settings: { uiLocalePreference: 'zh_CN' } as never,
+      loadCatalog: false
+    })
+    const needsCatalog = initUiLocaleFromSettings({
+      settings: { uiLocalePreference: 'zh_CN' } as never,
+      loadCatalog: true
+    })
+    await Promise.all([slow, needsCatalog])
+    expect(fetchMock).toHaveBeenCalled()
+    expect(t('context_menu_save_selection')).toBe('保存到 Yiveno')
+  })
 })

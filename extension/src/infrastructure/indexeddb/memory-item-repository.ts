@@ -2,7 +2,10 @@ import { CodedError } from '@/core/common/coded-error'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 import { getTextExcerptSourceIdentity } from '@/core/memory/text-excerpt-source'
 import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-vault-tree'
-import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
+import {
+  isCloudSyncableMemoryItem,
+  type SupportedMemoryItemType
+} from '@/core/memory/memory-item-type'
 import {
   createBookmarkMemoryItem,
   createTextExcerptMemoryItem,
@@ -85,26 +88,82 @@ function bookmarkChromeSyncFieldsUnchanged(
     existing.payload.url === payload.url &&
     sameOptional(existing.payload.parentFolderId, payload.parentFolderId) &&
     sameOptional(existing.payload.chromeCreatedAt, payload.chromeCreatedAt) &&
+    sameOptional(existing.payload.faviconUrl, payload.faviconUrl) &&
     existing.payload.chromeBookmarkId === payload.chromeBookmarkId
   )
 }
 
 /**
- * 落盘前规范化：text_excerpt 强制派生 `payload.dedupeSourceKey`（不信任入参）。
- * 云拉回 / Backup 恢复 / remap 等路径共用，避免缺键进不了去重索引。
+ * 入参是否带有不可跳过的 clues 补丁（有则必须 put，避免早退丢掉 enrichment）。
+ */
+function bookmarkUpsertHasCluesPatch(input: CreateBookmarkInput): boolean {
+  return input.clues != null && Object.keys(input.clues).length > 0
+}
+
+/** ISO 时间统一为三位毫秒（`…SSS Z`），避免水位字符串比较漏同秒不同格式。 */
+function normalizeIsoDatetimeMs(iso: string): string {
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) {
+    return iso
+  }
+  return new Date(ms).toISOString()
+}
+
+/**
+ * 落盘前规范化：text_excerpt 强制派生 `payload.dedupeSourceKey`（不信任入参）；
+ * 时间戳统一三位毫秒。
  */
 function normalizeMemoryItemForPersist(item: MemoryItem): MemoryItem {
-  if (item.type !== 'text_excerpt') {
-    return MemoryItemSchema.parse(item)
-  }
-  const dedupeSourceKey = getTextExcerptSourceIdentity(item.payload)
-  return MemoryItemSchema.parse({
+  const withMs = {
     ...item,
+    createdAt: normalizeIsoDatetimeMs(item.createdAt),
+    updatedAt: normalizeIsoDatetimeMs(item.updatedAt),
+    ...(item.deletedAt != null
+      ? { deletedAt: normalizeIsoDatetimeMs(item.deletedAt) }
+      : { deletedAt: null })
+  }
+  if (withMs.type !== 'text_excerpt') {
+    return MemoryItemSchema.parse(withMs)
+  }
+  const dedupeSourceKey = getTextExcerptSourceIdentity(withMs.payload)
+  return MemoryItemSchema.parse({
+    ...withMs,
     payload: {
-      ...item.payload,
+      ...withMs.payload,
       dedupeSourceKey
     }
   })
+}
+
+/** upsertBookmarkFromChrome 结果：wrote=false 表示未变跳过（未刷 updatedAt）。 */
+export type UpsertBookmarkFromChromeResult = {
+  item: MemoryItem
+  wrote: boolean
+}
+
+/**
+ * GET_SYNC_STATUS 计数游标用：只读 type / updatedAt / deletedAt，不全行 Zod。
+ */
+function lightParseMemoryItemForSyncCount(
+  raw: unknown
+): { type: MemoryItem['type']; updatedAt: string; deletedAt: string | null } | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const record = raw as Record<string, unknown>
+  if (typeof record.type !== 'string' || typeof record.updatedAt !== 'string') {
+    return null
+  }
+  const deletedAt =
+    record.deletedAt == null ? null : typeof record.deletedAt === 'string' ? record.deletedAt : null
+  if (record.deletedAt != null && deletedAt == null) {
+    return null
+  }
+  return {
+    type: record.type as MemoryItem['type'],
+    updatedAt: record.updatedAt,
+    deletedAt
+  }
 }
 
 /**
@@ -400,10 +459,13 @@ export class MemoryItemRepository {
    * 已存在（含软删）则同 id 更新标题/URL 并清 deletedAt；不存在则新建。
    * 若 chromeBookmarkId 在墓碑集中：不复活、不新建（用户 Yiveno 侧删除优先于 Chrome 仍在）。
    */
-  async upsertBookmarkFromChrome(input: CreateBookmarkInput): Promise<MemoryItem> {
+  async upsertBookmarkFromChrome(
+    input: CreateBookmarkInput
+  ): Promise<UpsertBookmarkFromChromeResult> {
     const chromeBookmarkId = input.payload.chromeBookmarkId
     if (!chromeBookmarkId) {
-      return this.createBookmark(input)
+      const item = await this.createBookmark(input)
+      return { item, wrote: true }
     }
 
     const existing = await this.getByChromeBookmarkId(chromeBookmarkId, undefined, {
@@ -414,25 +476,30 @@ export class MemoryItemRepository {
     if (tombstones.has(chromeBookmarkId)) {
       logger.info('Memory', 'upsert 跳过墓碑书签（不复活/不新建）', { chromeBookmarkId })
       if (existing && existing.type === 'bookmark') {
-        return existing
+        return { item: existing, wrote: false }
       }
       throw new CodedError('CHROME_BOOKMARK_TOMBSTONED', 'chrome bookmark tombstoned')
     }
 
     if (!existing || existing.type !== 'bookmark') {
-      return this.createBookmark({
+      const item = await this.createBookmark({
         ...input,
         captureEntry: input.captureEntry ?? 'sync'
       })
+      return { item, wrote: true }
     }
 
-    // 活行且 Chrome 权威字段未变：跳过 put，避免刷 updatedAt / 污染同步 LWW
-    if (existing.deletedAt == null && bookmarkChromeSyncFieldsUnchanged(existing, input.payload)) {
-      logger.info('Memory', 'upsert 跳过未变书签（不刷新 updatedAt）', {
+    // 活行且 Chrome 权威字段未变、且无 clues 补丁：跳过 put，避免刷 updatedAt / 污染同步 LWW
+    if (
+      existing.deletedAt == null &&
+      !bookmarkUpsertHasCluesPatch(input) &&
+      bookmarkChromeSyncFieldsUnchanged(existing, input.payload)
+    ) {
+      logger.debug('Memory', 'upsert 跳过未变书签（不刷新 updatedAt）', {
         chromeBookmarkId,
         itemId: existing.id
       })
-      return existing
+      return { item: existing, wrote: false }
     }
 
     const [ownerId, profile] = await Promise.all([getCurrentOwnerId(), getOrCreateLocalProfile()])
@@ -467,7 +534,7 @@ export class MemoryItemRepository {
     }
 
     await this.put(merged)
-    return merged
+    return { item: merged, wrote: true }
   }
 
   /**
@@ -1388,12 +1455,12 @@ export class MemoryItemRepository {
   }
 
   /**
-   * 按 `by_owner_updated` 增量列出 `updatedAt` 严格晚于水位的条目。
+   * 按 `by_owner_updated` 增量列出 `updatedAt >= 水位` 的条目（含等号，幂等 upsert 不漏同毫秒）。
    * 云同步 pending / 定时增量用；水位缺失时调用方应回退 {@link listAllByOwnerId}。
    */
   async listByOwnerUpdatedAfter(
     ownerId: string,
-    updatedAfterExclusive: string,
+    updatedAfterInclusive: string,
     options: { includeDeleted?: boolean } = {}
   ): Promise<MemoryItem[]> {
     await this.ensureReady()
@@ -1402,9 +1469,8 @@ export class MemoryItemRepository {
     return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)
       const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
-      // 下界排他：IDB 无 exclusive bound on compound key 的直接语义，用续游标跳过等于水位的键
       const range = IDBKeyRange.bound(
-        [ownerId, updatedAfterExclusive],
+        [ownerId, updatedAfterInclusive],
         [ownerId, '\uffff'],
         false,
         false
@@ -1422,7 +1488,7 @@ export class MemoryItemRepository {
           const item = safeParseMemoryItem(cursor.value)
           if (
             item &&
-            item.updatedAt > updatedAfterExclusive &&
+            item.updatedAt >= updatedAfterInclusive &&
             (includeDeleted || item.deletedAt == null)
           ) {
             items.push(item)
@@ -1475,6 +1541,54 @@ export class MemoryItemRepository {
         request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
       })
       return count
+    })
+  }
+
+  /**
+   * GET_SYNC_STATUS：单事务单游标聚合 total / syncable / pendingPush。
+   * 轻量字段检查（不全行 Zod）；syncable 复用 {@link isCloudSyncableMemoryItem}。
+   */
+  async aggregateOwnerSyncCounts(
+    ownerId: string,
+    options: { lastPushedAt?: string; includeDeleted?: boolean } = {}
+  ): Promise<{ total: number; syncable: number; pendingPush: number }> {
+    await this.ensureReady()
+    const includeDeleted = options.includeDeleted ?? false
+    const lastPushedAt = options.lastPushedAt
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
+      const range = IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
+
+      let total = 0
+      let syncable = 0
+      let pendingPush = 0
+
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+          const light = lightParseMemoryItemForSyncCount(cursor.value)
+          if (light && (includeDeleted || light.deletedAt == null)) {
+            total += 1
+            if (isCloudSyncableMemoryItem(light)) {
+              syncable += 1
+              if (!lastPushedAt || light.updatedAt >= lastPushedAt) {
+                pendingPush += 1
+              }
+            }
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+
+      return { total, syncable, pendingPush }
     })
   }
 

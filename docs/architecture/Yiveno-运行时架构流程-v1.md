@@ -314,16 +314,16 @@ sequenceDiagram
 
 **关键点**
 
-| 主题   | 事实                                                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 树权威 | Chrome 单向 → IDB；**禁止**写回/改写/删原生书签                                                                                                        |
-| 叶子   | 仅 http(s) 可存 URL（`toChromeBookmarkLeaf`）；文件夹不进 Memory 叶子；库树 UI 另读 Chrome                                                             |
-| 键     | `chromeBookmarkId` upsert；软删可同 id 复活；保留 `clues.note` / 行为计数                                                                              |
-| 全量   | `ensureChromeBookmarksImported`：首次 `bulkPut` / 续传 `upsert` → `completed` → `finalize`                                                             |
-| 增量   | `bookmarks.onCreated/Changed/Removed/Moved`；导入未完成 → session pending；完成后才直写                                                                |
-| 对账   | holes reconcile（只补缺）；full repair（upsert 全叶子 + 软删孤儿；无 `chromeBookmarkId` 第三方不动）；完成标记持久化（跨 SW 重启）+ 每日 alarm `force` |
-| Recall | `put` / `putMany` 同步倒排 diff（大批量可 markDirty）；增量可单条 embedding；bulk/reconcile **不**刷万级 embed                                         |
-| 关灌库 | 卸 `on*`、停 bulk；**不删**已有书签 Memory                                                                                                             |
+| 主题   | 事实                                                                                                                                                                                                                               |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 树权威 | Chrome 单向 → IDB；**禁止**写回/改写/删原生书签                                                                                                                                                                                    |
+| 叶子   | 仅 http(s) 可存 URL（`toChromeBookmarkLeaf`）；文件夹不进 Memory 叶子；库树 UI 另读 Chrome                                                                                                                                         |
+| 键     | `chromeBookmarkId` upsert；软删可同 id 复活；保留 `clues.note` / 行为计数                                                                                                                                                          |
+| 全量   | `ensureChromeBookmarksImported`：首次 `bulkPut` / 续传 `upsert` → `completed` → `finalize`                                                                                                                                         |
+| 增量   | `bookmarks.onCreated/Changed/Removed/Moved`；导入未完成 → session pending；完成后才直写                                                                                                                                            |
+| 对账   | holes reconcile（只补缺）；full repair（upsert 全叶子 + 软删孤儿；无 `chromeBookmarkId` 第三方不动）；完成标记持久化（跨 SW 重启；TTL 48h；配额中止不写；清库/重导入/sync 切换失效）+ 每日 alarm `force`（已存在且周期一致不重建） |
+| Recall | `put` / `putMany` 同步倒排 diff（大批量可 markDirty）；增量可单条 embedding；bulk/reconcile **不**刷万级 embed                                                                                                                     |
+| 关灌库 | 卸 `on*`、停 bulk；**不删**已有书签 Memory                                                                                                                                                                                         |
 
 **读图小词：** **灌库（ingest）** = Chrome 书签 → 本机 IDB（≠ 云同步）；**full repair** = 全叶子对账 upsert + 软删孤儿（每日 alarm 可用 `force:true`；≠ Settings 手动）；**holes reconcile** = 只补缺口；**pending** = 导入未完成时暂存在 session 的增量事件。
 

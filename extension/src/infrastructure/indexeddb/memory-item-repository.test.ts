@@ -189,8 +189,9 @@ describe('memory-item-repository', () => {
       now: () => '2026-07-22T09:00:00.000Z'
     })
 
-    expect(again.id).toBe(created.id)
-    expect(again.updatedAt).toBe(updatedAtBefore)
+    expect(again.wrote).toBe(false)
+    expect(again.item.id).toBe(created.id)
+    expect(again.item.updatedAt).toBe(updatedAtBefore)
 
     const changed = await memoryItemRepository.upsertBookmarkFromChrome({
       payload: {
@@ -203,8 +204,58 @@ describe('memory-item-repository', () => {
       captureEntry: 'sync',
       now: () => '2026-07-22T10:00:00.000Z'
     })
-    expect(changed.updatedAt).not.toBe(updatedAtBefore)
-    expect(changed.type === 'bookmark' && changed.payload.title).toBe('Renamed')
+    expect(changed.wrote).toBe(true)
+    expect(changed.item.updatedAt).not.toBe(updatedAtBefore)
+    expect(changed.item.type === 'bookmark' && changed.item.payload.title).toBe('Renamed')
+  })
+
+  it('upsertBookmarkFromChrome 仅 clues 补丁仍写入；仅 favicon 变更写入', async () => {
+    const created = await memoryItemRepository.createBookmark({
+      payload: {
+        title: 'PatchMe',
+        url: 'https://patch.example.com/a',
+        chromeBookmarkId: 'chrome-patch-1',
+        parentFolderId: '1',
+        faviconUrl: 'https://patch.example.com/old.ico'
+      },
+      captureEntry: 'sync',
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    const updatedAtBefore = created.updatedAt
+
+    const withClues = await memoryItemRepository.upsertBookmarkFromChrome({
+      payload: {
+        title: 'PatchMe',
+        url: 'https://patch.example.com/a',
+        chromeBookmarkId: 'chrome-patch-1',
+        parentFolderId: '1',
+        faviconUrl: 'https://patch.example.com/old.ico'
+      },
+      clues: { keywords: ['alpha'] },
+      captureEntry: 'sync',
+      now: () => '2026-07-22T07:00:00.000Z'
+    })
+    expect(withClues.wrote).toBe(true)
+    expect(withClues.item.updatedAt).not.toBe(updatedAtBefore)
+    expect(withClues.item.clues.keywords).toEqual(expect.arrayContaining(['alpha']))
+
+    const afterCluesAt = withClues.item.updatedAt
+    const withFavicon = await memoryItemRepository.upsertBookmarkFromChrome({
+      payload: {
+        title: 'PatchMe',
+        url: 'https://patch.example.com/a',
+        chromeBookmarkId: 'chrome-patch-1',
+        parentFolderId: '1',
+        faviconUrl: 'https://patch.example.com/new.ico'
+      },
+      captureEntry: 'sync',
+      now: () => '2026-07-22T08:00:00.000Z'
+    })
+    expect(withFavicon.wrote).toBe(true)
+    expect(withFavicon.item.updatedAt).not.toBe(afterCluesAt)
+    expect(withFavicon.item.type === 'bookmark' && withFavicon.item.payload.faviconUrl).toBe(
+      'https://patch.example.com/new.ico'
+    )
   })
 
   it('upsertBookmarkFromChrome 复活同 chromeBookmarkId 软删行且保留附注', async () => {
@@ -232,15 +283,16 @@ describe('memory-item-repository', () => {
       now: () => '2026-07-22T07:00:00.000Z'
     })
 
-    expect(revived.id).toBe(created.id)
-    expect(revived.deletedAt).toBeNull()
-    expect(revived.type).toBe('bookmark')
-    if (revived.type !== 'bookmark') {
+    expect(revived.wrote).toBe(true)
+    expect(revived.item.id).toBe(created.id)
+    expect(revived.item.deletedAt).toBeNull()
+    expect(revived.item.type).toBe('bookmark')
+    if (revived.item.type !== 'bookmark') {
       throw new Error('expected bookmark')
     }
-    expect(revived.payload.title).toBe('新标题')
-    expect(revived.payload.url).toBe('https://revive.example.com/new')
-    expect(revived.clues.note).toBe('私人附注')
+    expect(revived.item.payload.title).toBe('新标题')
+    expect(revived.item.payload.url).toBe('https://revive.example.com/new')
+    expect(revived.item.clues.note).toBe('私人附注')
 
     const listed = await memoryItemRepository.listByOwner({
       type: 'bookmark',
@@ -278,8 +330,9 @@ describe('memory-item-repository', () => {
       now: () => '2026-07-22T07:00:00.000Z'
     })
 
-    expect(skipped.id).toBe(created.id)
-    expect(skipped.deletedAt).toBeTruthy()
+    expect(skipped.wrote).toBe(false)
+    expect(skipped.item.id).toBe(created.id)
+    expect(skipped.item.deletedAt).toBeTruthy()
     expect(await memoryItemRepository.getByChromeBookmarkId('chrome-tomb-1')).toBeNull()
   })
 

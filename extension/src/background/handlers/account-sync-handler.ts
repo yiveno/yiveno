@@ -1232,14 +1232,19 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     ])
     const privacyNoticeAcked = hasAckedCurrentPrivacyNotice(privacyPrefs)
 
-    // 计数走 by_owner_updated；pending 有水位时增量，无水位回退全量（默认不含软删）
+    // 单事务单游标聚合；syncable / pending 复用 isCloudSyncableMemoryItem（默认不含软删）
     const sameOwnerAsLocal = Boolean(binding) && binding!.accountId === profile.localProfileId
-    const accountOwnerCount = binding
-      ? await memoryItemRepository.countByOwnerId(binding.accountId)
-      : 0
-    const localProfileOwnerCount = sameOwnerAsLocal
-      ? accountOwnerCount
-      : await memoryItemRepository.countByOwnerId(profile.localProfileId)
+    const accountAgg = binding
+      ? await memoryItemRepository.aggregateOwnerSyncCounts(
+          binding.accountId,
+          syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}
+        )
+      : { total: 0, syncable: 0, pendingPush: 0 }
+    const localProfileAgg = sameOwnerAsLocal
+      ? accountAgg
+      : await memoryItemRepository.aggregateOwnerSyncCounts(profile.localProfileId)
+    const accountOwnerCount = accountAgg.total
+    const localProfileOwnerCount = localProfileAgg.total
     const localCount =
       binding && binding.accountId !== profile.localProfileId
         ? accountOwnerCount + localProfileOwnerCount
@@ -1247,27 +1252,12 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
           ? accountOwnerCount
           : localProfileOwnerCount
 
-    // 待上云：仅账号 owner 桶；有 lastPushedAt → by_owner_updated 增量
-    let pendingPushCount = 0
-    if (binding) {
-      const pendingCandidates = syncPrefs.lastPushedAt
-        ? await memoryItemRepository.listByOwnerUpdatedAfter(
-            binding.accountId,
-            syncPrefs.lastPushedAt
-          )
-        : await memoryItemRepository.listAllByOwnerId(binding.accountId)
-      pendingPushCount = selectMemoryItemsToPush(pendingCandidates, syncPrefs.lastPushedAt).length
-    }
+    // 待上云：仅账号 owner 桶
+    const pendingPushCount = binding ? accountAgg.pendingPush : 0
 
-    // 本机可云同步摘录数：按 type=text_excerpt 计数（两桶去重）
-    const accountSyncableCount = binding
-      ? await memoryItemRepository.countByOwnerId(binding.accountId, { type: 'text_excerpt' })
-      : 0
-    const localProfileSyncableCount = sameOwnerAsLocal
-      ? accountSyncableCount
-      : await memoryItemRepository.countByOwnerId(profile.localProfileId, { type: 'text_excerpt' })
+    // 本机可云同步摘录数（两桶去重）
     const localSyncableCount =
-      accountSyncableCount + (sameOwnerAsLocal ? 0 : localProfileSyncableCount)
+      accountAgg.syncable + (sameOwnerAsLocal ? 0 : localProfileAgg.syncable)
 
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
@@ -1705,12 +1695,16 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
             remoteItems[0]!.updatedAt
           )
         : (since ?? now)
+    // 水位只取本机实际 push 项最大 updatedAt，且不高于本机墙钟（防远端超前时钟饿死本机新写）
     const nextPushedAt =
       toPush.length > 0
-        ? toPush.reduce(
-            (max, item) => (item.updatedAt > max ? item.updatedAt : max),
-            toPush[0]!.updatedAt
-          )
+        ? (() => {
+            const maxPushed = toPush.reduce(
+              (max, item) => (item.updatedAt > max ? item.updatedAt : max),
+              toPush[0]!.updatedAt
+            )
+            return maxPushed > now ? now : maxPushed
+          })()
         : (syncPrefs.lastPushedAt ?? now)
 
     await patchSyncPrefs({
@@ -1722,7 +1716,8 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
       pulled: remoteItems.length,
       changedLocally: changedLocally.length,
       pushed: pushResult.written,
-      mergedLocal: merged.length,
+      // 增量工作集（水位邻域 + 远程点查补齐后的 LWW 并集），非全库
+      incrementalWorkingSetSize: merged.length,
       since: since ?? null,
       lastPulledAt: nextPulledAt,
       lastPushedAt: nextPushedAt

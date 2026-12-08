@@ -9,7 +9,7 @@ import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
 import { startRegionCaptureForTab } from '@/infrastructure/browser/region-capture-command'
 import { notifySelectionToolbarError } from '@/infrastructure/browser/selection-toolbar-command'
-import { initUiLocaleFromSettings, t } from '@/infrastructure/i18n/t'
+import { initUiLocaleFromSettings, loadUiLocaleCatalogIfNeeded, t } from '@/infrastructure/i18n/t'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** 右键菜单：保存选区到 Yiveno。 */
@@ -82,6 +82,8 @@ export async function registerContextMenuItems(): Promise<void> {
   }
 
   registerMenuInFlight = (async () => {
+    // 强制语言下须先装载目录，避免冷启 onInstalled 用浏览器语言
+    await loadUiLocaleCatalogIfNeeded()
     await upsertContextMenuItem({
       id: CONTEXT_MENU_SAVE_SELECTION_ID,
       title: getSaveSelectionTitle(),

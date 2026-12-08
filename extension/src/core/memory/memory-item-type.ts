@@ -20,8 +20,8 @@ export type SupportedMemoryItemType = z.infer<typeof SupportedMemoryItemTypeSche
  * （原 cloud-syncable-memory-item.ts 机械并入）
  */
 
-/** 是否属于云同步工作集（仅 `text_excerpt`）。 */
-export function isCloudSyncableMemoryItem(item: MemoryItem): boolean {
+/** 是否属于云同步工作集（仅 `text_excerpt`）。接受轻量 `{ type }` 以便计数游标复用。 */
+export function isCloudSyncableMemoryItem(item: Pick<MemoryItem, 'type'>): boolean {
   return item.type === 'text_excerpt'
 }
 
