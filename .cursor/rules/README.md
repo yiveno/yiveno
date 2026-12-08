@@ -34,6 +34,7 @@
 | `extension-gesture-gate.mdc` | 手势门详表与检查法（globs：`extension/**`）                            | 改扩展权限 / Side Panel 开壳路径          |
 | `store-disclosure.mdc`       | CWS/Edge 商店披露与 `CHROMEWEBSTORE.md` 模板说明                       | 改 manifest 权限或商店披露                |
 | `ci-and-tooling.mdc`         | 质量门禁三层 / TS 工程图 / CI 矩阵 / 本地命令（description）           | 改 CI、husky、tsconfig、knip、scripts     |
+| `invariant-enumeration.mdc`  | 集合不变量：改码前枚举全部入口 + 数据流十项 + 每入口测试 + 对抗自审    | 集合型「所有 X 须 Y」或持久化/同步/迁移面 |
 
 > **当前 AI 工具 = Cursor**。其它 IDE 薄指针按 ADR-013 §7。
 
