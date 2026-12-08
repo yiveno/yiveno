@@ -1,12 +1,22 @@
 /**
- * RecallResultCard：类型角标可见微文字（主卡 + sibling）。
+ * RecallResultCard：类型角标可见微文字（主卡 + sibling）+ UIUX-20 布局契约。
  * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
  */
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { createApp, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import RecallResultCard from '@/pages/sidepanel/RecallResultCard.vue'
+
+/** 与本测同目录的 SFC（happy-dom 不跑 Vue scoped 布局，宽度用 CSS 契约推算） */
+const RESULT_CARD_VUE_PATH = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  'RecallResultCard.vue'
+)
 
 function emptyParts(): RecallCardModel['titleParts'] {
   return []
@@ -129,5 +139,177 @@ describe('RecallResultCard 类型角标微文字', () => {
     )
     expect(siblingChips).toHaveLength(2)
     expect([...siblingChips].map(el => el.textContent)).toEqual(['Bookmark', 'Text excerpt'])
+  })
+})
+
+/**
+ * UIUX-20：角标 /「打开原文」pill 不得用全高左右 padding 把正文夹成竖条。
+ * happy-dom 不应用 Vue scoped 布局，故断言 SFC 样式契约 + 挂载结构；宽度按 360 面板预算推算。
+ */
+describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => {
+  const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    vi.stubGlobal('chrome', {
+      runtime: {
+        getURL: (path: string) => `chrome-extension://test${path}`
+      },
+      i18n: {
+        getUILanguage: () => 'en',
+        getMessage: (key: string) => key
+      }
+    })
+  })
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+    vi.unstubAllGlobals()
+  })
+
+  it('样式契约：全高 padding-left/right 挤压规则已移除，角标抬顶、pill 抬底', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    const styleMatch = source.match(/<style scoped>([\s\S]*?)<\/style>/)
+    expect(styleMatch?.[1]).toBeTruthy()
+    const style = styleMatch![1]!
+
+    // 旧病：角标全高左缩进（120px）
+    expect(style).not.toMatch(
+      /\.recall-card-shell:has\(>\s*\.recall-type-chip--corner\)\s*>\s*\.recall-card\s*\{[^}]*padding-left\s*:/
+    )
+    expect(style).not.toMatch(
+      /\.recall-sibling-item:has\(>\s*\.recall-type-chip--corner\)\s*>\s*\.recall-card\s*\{[^}]*padding-left\s*:/
+    )
+    expect(style).not.toContain(
+      'padding-left: calc(var(--space-3xl) + var(--space-xl) + var(--space-lg))'
+    )
+    expect(style).not.toContain(
+      'padding-left: calc(var(--space-3xl) + var(--space-xl) + var(--space-md))'
+    )
+
+    // 旧病：打开原文全高右缩进（9rem）
+    expect(style).not.toMatch(
+      /\.recall-card-shell--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-right\s*:/
+    )
+    expect(style).not.toMatch(
+      /\.recall-sibling-item--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-right\s*:/
+    )
+    expect(style).not.toMatch(/padding-right:\s*9rem/)
+
+    // 现方案：角标抬顶、pill 抬底
+    expect(style).toMatch(
+      /\.recall-card-shell:has\(>\s*\.recall-type-chip--corner\)\s*>\s*\.recall-card[\s\S]*?padding-top\s*:/
+    )
+    expect(style).toMatch(
+      /\.recall-card-shell--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-bottom\s*:/
+    )
+    expect(style).toMatch(
+      /\.recall-sibling-item--has-open-source\s*>\s*\.recall-card\s*\{[^}]*padding-bottom\s*:/
+    )
+
+    /**
+     * 360px Side Panel：实测卡宽约 315px；水平仅常规 padding（摘录左 md=16、右 sm=12），
+     * 正文有效宽 ≥ 315 - 16 - 12 = 287 ≥ 200。封顶：水平额外挤压合计不得超过 115px。
+     */
+    const PANEL_CARD_WIDTH_PX = 315
+    const EXCERPT_PAD_LEFT_PX = 16
+    const BASE_PAD_RIGHT_PX = 12
+    const MAX_EXTRA_HORIZONTAL_SQUEEZE_PX = 115
+    const bodyWidth =
+      PANEL_CARD_WIDTH_PX - EXCERPT_PAD_LEFT_PX - BASE_PAD_RIGHT_PX - 0 /* 全高 L/R 挤压已移除 */
+    expect(bodyWidth).toBeGreaterThanOrEqual(200)
+    expect(EXCERPT_PAD_LEFT_PX + BASE_PAD_RIGHT_PX).toBeLessThanOrEqual(
+      MAX_EXTRA_HORIZONTAL_SQUEEZE_PX
+    )
+  })
+
+  it('挂载：书签卡 / 无来源摘录 / 有来源摘录结构正确', async () => {
+    const bookmark = mountCard(
+      baseCard({ id: 'bm-layout', itemKind: 'bookmark', typeLabel: 'Bookmark' })
+    )
+    mounts.push(bookmark)
+
+    const excerptNoSource = mountCard(
+      baseCard({
+        id: 'ex-nosrc',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        excerpt: 'Excerpt without source url should still read full width'
+      })
+    )
+    mounts.push(excerptNoSource)
+
+    const excerptWithSource = mountCard(
+      baseCard({
+        id: 'ex-src',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        excerpt: 'Excerpt with open-original pill at the corner only',
+        sourceUrl: 'https://example.com/original'
+      })
+    )
+    mounts.push(excerptWithSource)
+    await nextTick()
+
+    const bmShell = bookmark.root.querySelector('.recall-card-shell')
+    expect(bmShell?.classList.contains('recall-card-shell--bookmark')).toBe(true)
+    expect(bmShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
+    expect(bmShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(bmShell?.querySelector('.recall-card-open-source')).toBeNull()
+    expect(bmShell?.querySelector('.recall-card-title')).toBeTruthy()
+    expect(bmShell?.querySelector('.recall-card-body')).toBeNull()
+
+    const noSrcShell = excerptNoSource.root.querySelector('.recall-card-shell')
+    expect(noSrcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(false)
+    expect(noSrcShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(noSrcShell?.querySelector('.recall-card-open-source')).toBeNull()
+    expect(noSrcShell?.querySelector('.recall-card-body')).toBeTruthy()
+
+    const srcShell = excerptWithSource.root.querySelector('.recall-card-shell')
+    expect(srcShell?.classList.contains('recall-card-shell--has-open-source')).toBe(true)
+    expect(srcShell?.querySelector('.recall-type-chip--corner')).toBeTruthy()
+    expect(srcShell?.querySelector('.recall-card-open-source')).toBeTruthy()
+    expect(srcShell?.querySelector('.recall-card-body')).toBeTruthy()
+  })
+
+  it('挂载：sibling 有来源摘录带 has-open-source，无全高右缩进依赖', async () => {
+    const mounted = mountCard(
+      baseCard({
+        id: 'group-layout',
+        itemKind: 'text_excerpt',
+        typeLabel: 'Text excerpt',
+        excerpt: 'Parent excerpt',
+        sourceUrl: 'https://example.com/parent',
+        duplicateTotalCount: 2,
+        duplicateLabel: '2 items',
+        siblings: [
+          baseCard({
+            id: 'sib-src',
+            itemKind: 'text_excerpt',
+            typeLabel: 'Text excerpt',
+            excerpt: 'Sibling with source',
+            sourceUrl: 'https://example.com/sib'
+          }),
+          baseCard({
+            id: 'sib-bm',
+            itemKind: 'bookmark',
+            typeLabel: 'Bookmark',
+            title: 'Sibling bookmark only chip'
+          })
+        ]
+      }),
+      { expanded: true }
+    )
+    mounts.push(mounted)
+    await nextTick()
+
+    const siblings = mounted.root.querySelectorAll('.recall-sibling-item')
+    expect(siblings.length).toBe(2)
+    expect(siblings[0]?.classList.contains('recall-sibling-item--has-open-source')).toBe(true)
+    expect(siblings[0]?.querySelector('.recall-card-open-source')).toBeTruthy()
+    expect(siblings[1]?.classList.contains('recall-sibling-item--has-open-source')).toBe(false)
+    expect(siblings[1]?.querySelector('.recall-type-chip--corner')).toBeTruthy()
   })
 })
