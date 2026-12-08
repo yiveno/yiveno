@@ -5,12 +5,12 @@ import {
   createTextExcerptMemoryItem
 } from '@/core/memory/create-memory-item'
 
-const listMemoryItemsMock = vi.hoisted(() => vi.fn())
+const listAllActiveMock = vi.hoisted(() => vi.fn())
 const loadChromeBookmarkLeavesMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/application/memory/memory-item-service', () => ({
   memoryItemService: {
-    list: listMemoryItemsMock
+    listAllActive: listAllActiveMock
   }
 }))
 
@@ -45,9 +45,9 @@ describe('searchVaultByOmniboxKeyword', () => {
   })
 
   beforeEach(() => {
-    listMemoryItemsMock.mockReset()
+    listAllActiveMock.mockReset()
     loadChromeBookmarkLeavesMock.mockReset()
-    listMemoryItemsMock.mockResolvedValue([excerpt, bookmark])
+    listAllActiveMock.mockResolvedValue([excerpt, bookmark])
     loadChromeBookmarkLeavesMock.mockResolvedValue([])
   })
 
@@ -104,7 +104,7 @@ describe('searchVaultByOmniboxKeyword', () => {
       },
       now: () => '2026-12-01T00:00:00.000Z'
     })
-    listMemoryItemsMock.mockResolvedValue([bodyOnly, titled])
+    listAllActiveMock.mockResolvedValue([bodyOnly, titled])
     const result = await searchVaultByOmniboxKeyword({
       query: 'react',
       limit: 10,
@@ -123,7 +123,7 @@ describe('searchVaultByOmniboxKeyword', () => {
         }
       })
     )
-    listMemoryItemsMock.mockResolvedValue(many)
+    listAllActiveMock.mockResolvedValue(many)
     const page1 = await searchVaultByOmniboxKeyword({
       query: 'retention',
       limit: 2,
@@ -146,25 +146,18 @@ describe('searchVaultByOmniboxKeyword', () => {
     expect(new Set(merged.map(item => item.id)).size).toBe(5)
   })
 
-  it('搜索路径不触发 LLM：仅全量 list + 全字符匹配', async () => {
+  it('搜索路径单次全量读：listAllActive 只调一次且无 offset 循环', async () => {
     await searchVaultByOmniboxKeyword({
       query: 'retention',
       limit: 10,
       offset: 0
     })
-    expect(listMemoryItemsMock).toHaveBeenCalled()
-    const call = listMemoryItemsMock.mock.calls[0]?.[0] as {
-      limit: number
-      offset: number
-      sort: string
-    }
-    expect(call.limit).toBe(500)
-    expect(call.offset).toBe(0)
-    expect(call.sort).toBe('newest')
+    expect(listAllActiveMock).toHaveBeenCalledTimes(1)
+    expect(listAllActiveMock).toHaveBeenCalledWith({ sort: 'newest' })
   })
 
   it('仅书签树条目可被标题词搜到；书签筛选为并集命中的书签子集', async () => {
-    listMemoryItemsMock.mockResolvedValue([excerpt])
+    listAllActiveMock.mockResolvedValue([excerpt])
     loadChromeBookmarkLeavesMock.mockResolvedValue([
       {
         chromeId: '42',

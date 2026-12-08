@@ -1117,20 +1117,20 @@ export class HybridRecallBackend implements RecallBackend {
         !bypassEmptyGateForPreferenceSession &&
         classifyRulesClueIntent(normalizedClue, parseRecallClue(normalizedClue)) !== null
       if (!bypassEmptyGateForPreferenceSession && !bypassEmptyGateForRulesNonRecall) {
-        let vaultCount: number | null = null
+        let vaultHasAny: boolean | null = null
         try {
-          vaultCount = await memoryItemService.countActive()
+          vaultHasAny = await memoryItemService.hasAnyActive()
         } catch (error) {
-          // 计数失败 = 未知：不得谎报空库
-          trace('warn', 'Hybrid Recall：库存计数失败，跳过空库门禁', { error })
-          vaultCount = null
+          // 探活失败 = 未知：不得谎报空库（fail-open 跳过门禁）
+          trace('warn', 'Hybrid Recall：库存探活失败，跳过空库门禁', { error })
+          vaultHasAny = null
         }
-        if (vaultCount === 0) {
+        if (vaultHasAny === false) {
           const totalMs = Date.now() - pipelineStartedAt
           trace('info', 'Hybrid Recall：空库短路（未理解 / 未检索 / 不消耗配额）', {
             entry,
             clue: normalizedClue,
-            vaultCount: 0,
+            vaultHasAny: false,
             totalMs
           })
           return {

@@ -15,6 +15,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     upsertBookmarkFromChrome: vi.fn(),
     getByChromeBookmarkId: vi.fn(),
     listByOwner: vi.fn(),
+    listAllActiveByOwner: vi.fn(),
+    hasAnyActiveByOwner: vi.fn(),
     countActiveByOwner: vi.fn(),
     getManyByIds: vi.fn()
   }
@@ -52,6 +54,16 @@ describe('MemoryItemService LLM enrichment 调度', () => {
     const service = new MemoryItemService(memoryItemRepository)
     await expect(service.countActive('text_excerpt')).resolves.toBe(42)
     expect(memoryItemRepository.countActiveByOwner).toHaveBeenCalledWith('text_excerpt')
+  })
+
+  it('listAllActive / hasAnyActive 透传 repository', async () => {
+    vi.mocked(memoryItemRepository.listAllActiveByOwner).mockResolvedValue([])
+    vi.mocked(memoryItemRepository.hasAnyActiveByOwner).mockResolvedValue(true)
+    const service = new MemoryItemService(memoryItemRepository)
+    await expect(service.listAllActive({ sort: 'newest' })).resolves.toEqual([])
+    await expect(service.hasAnyActive()).resolves.toBe(true)
+    expect(memoryItemRepository.listAllActiveByOwner).toHaveBeenCalledWith({ sort: 'newest' })
+    expect(memoryItemRepository.hasAnyActiveByOwner).toHaveBeenCalledWith(undefined)
   })
 
   it('captureTextExcerpt 落库后调度异步 enrichment', async () => {

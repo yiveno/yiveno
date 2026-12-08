@@ -1,5 +1,4 @@
 import { CodedError } from '@/core/common/coded-error'
-import { optionalProp } from '@/core/common/optional-props'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
 import { getTextExcerptSourceIdentity } from '@/core/memory/text-excerpt-source'
 import { normalizeBookmarkSyncUrl } from '@/core/memory/bookmark-vault-tree'
@@ -983,14 +982,137 @@ export class MemoryItemRepository {
     return last
   }
 
-  /** 统计当前用户未删除的 MemoryItem 数量（可选 query，与 listByOwner 同一过滤）。 */
-  async countActiveByOwner(type?: SupportedMemoryItemType, query?: string): Promise<number> {
-    const items = await this.listByOwner({
-      ...optionalProp('type', type),
-      ...optionalProp('query', query),
-      limit: Number.MAX_SAFE_INTEGER
+  /**
+   * 单事务单游标全量读当前 owner 未软删条目（每行只 safeParse 一次）。
+   * 走 `owner_updated` / `owner_type_updated`；支持 type / sort / query（与 listByOwner 同口径）。
+   */
+  async listAllActiveByOwner(
+    options: {
+      type?: SupportedMemoryItemType
+      sort?: ListMemoryItemsSort
+      query?: string
+    } = {}
+  ): Promise<MemoryItem[]> {
+    await this.ensureReady()
+    const ownerId = await getCurrentOwnerId()
+    const cursorDirection = options.sort === 'oldest' ? 'next' : 'prev'
+    const normalizedQuery = options.query ? normalizeRecallText(options.query) : ''
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const indexName = options.type
+        ? MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED
+        : MEMORY_ITEM_INDEX_BY_OWNER_UPDATED
+      const index = store.index(indexName)
+      const lower = options.type ? [ownerId, options.type, ''] : [ownerId, '']
+      const upper = options.type ? [ownerId, options.type, '\uffff'] : [ownerId, '\uffff']
+      const range = IDBKeyRange.bound(lower, upper)
+
+      const items: MemoryItem[] = []
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range, cursorDirection)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+          const item = safeParseMemoryItem(cursor.value)
+          if (
+            item &&
+            item.deletedAt == null &&
+            memoryItemMatchesVaultQuery(item, normalizedQuery)
+          ) {
+            items.push(item)
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+      return items
     })
-    return items.length
+  }
+
+  /**
+   * 是否存在至少一条未软删有效条目（找到即停；解析失败行跳过）。
+   * Recall 空库门禁用：避免全表 count 物化。
+   */
+  async hasAnyActiveByOwner(type?: SupportedMemoryItemType): Promise<boolean> {
+    await this.ensureReady()
+    const ownerId = await getCurrentOwnerId()
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const indexName = type
+        ? MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED
+        : MEMORY_ITEM_INDEX_BY_OWNER_UPDATED
+      const index = store.index(indexName)
+      const lower = type ? [ownerId, type, ''] : [ownerId, '']
+      const upper = type ? [ownerId, type, '\uffff'] : [ownerId, '\uffff']
+      const range = IDBKeyRange.bound(lower, upper)
+
+      return new Promise<boolean>((resolve, reject) => {
+        const request = index.openCursor(range, 'prev')
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve(false)
+            return
+          }
+          const item = safeParseMemoryItem(cursor.value)
+          if (item && item.deletedAt == null) {
+            resolve(true)
+            return
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+    })
+  }
+
+  /**
+   * 统计当前用户未删除的 MemoryItem 数量（可选 query，与 listByOwner 同一过滤）。
+   * 游标计数，不物化全表数组；解析失败行不计数。
+   */
+  async countActiveByOwner(type?: SupportedMemoryItemType, query?: string): Promise<number> {
+    await this.ensureReady()
+    const ownerId = await getCurrentOwnerId()
+    const normalizedQuery = query ? normalizeRecallText(query) : ''
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const indexName = type
+        ? MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED
+        : MEMORY_ITEM_INDEX_BY_OWNER_UPDATED
+      const index = store.index(indexName)
+      const lower = type ? [ownerId, type, ''] : [ownerId, '']
+      const upper = type ? [ownerId, type, '\uffff'] : [ownerId, '\uffff']
+      const range = IDBKeyRange.bound(lower, upper)
+
+      let count = 0
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+          const item = safeParseMemoryItem(cursor.value)
+          if (
+            item &&
+            item.deletedAt == null &&
+            memoryItemMatchesVaultQuery(item, normalizedQuery)
+          ) {
+            count += 1
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+      return count
+    })
   }
 
   /**
@@ -1297,41 +1419,26 @@ export class MemoryItemRepository {
   }
 
   /**
-   * 按类型分页拉全当前 owner 条目（AG-OPT-04）。
-   * 越过 {@link MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP} 时打 warn，继续续读，不截断。
+   * 按类型单遍拉全当前 owner 未软删条目（AG-OPT-04）。
+   * 越过 {@link MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP} 时打 warn，不截断。
    */
   private async listByOwnerExhaustive(options: {
     type: SupportedMemoryItemType
     /** 日志用扫描标签 */
     scanLabel: string
   }): Promise<MemoryItem[]> {
-    const collected: MemoryItem[] = []
-    let offset = 0
-    let beyondLogged = false
+    const collected = await this.listAllActiveByOwner({
+      type: options.type,
+      sort: 'newest'
+    })
 
-    for (;;) {
-      const page = await this.listByOwner({
+    if (collected.length > MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP) {
+      logger.warn('Memory', 'owner 类型扫描已越过历史 5000 硬窗，继续读全（单遍）', {
+        scanLabel: options.scanLabel,
         type: options.type,
-        limit: MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE,
-        offset
+        scannedCount: collected.length,
+        legacyCap: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP
       })
-      collected.push(...page)
-
-      if (!beyondLogged && collected.length > MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP) {
-        beyondLogged = true
-        logger.warn('Memory', 'owner 类型扫描已越过历史 5000 硬窗，继续分页读全', {
-          scanLabel: options.scanLabel,
-          type: options.type,
-          scannedCount: collected.length,
-          legacyCap: MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP,
-          pageSize: MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE
-        })
-      }
-
-      if (page.length < MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE) {
-        break
-      }
-      offset += page.length
     }
 
     return collected

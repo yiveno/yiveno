@@ -33,6 +33,7 @@ export function sanitizeUrlForLog(url: string): string {
 
 /**
  * 按 Error.name / 类型分类（不做 message 字符串嗅探）。
+ * AbortSignal.timeout：规范为 TimeoutError；部分 runtime 外层 AbortError 且 cause/reason 为 TimeoutError → 仍归 timeout。
  */
 export function classifyFetchFailureKind(error: unknown): FetchFailureKind {
   const name = error instanceof Error ? error.name : undefined
@@ -40,6 +41,14 @@ export function classifyFetchFailureKind(error: unknown): FetchFailureKind {
     return 'timeout'
   }
   if (name === 'AbortError') {
+    const nested =
+      error && typeof error === 'object' && 'cause' in error
+        ? (error as { cause?: unknown }).cause
+        : undefined
+    const nestedName = nested instanceof Error ? nested.name : undefined
+    if (nestedName === 'TimeoutError') {
+      return 'timeout'
+    }
     return 'aborted'
   }
   if (error instanceof TypeError) {

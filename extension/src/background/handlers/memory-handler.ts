@@ -308,6 +308,25 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
   const startedAt = flowStart('Memory', '列出条目')
   try {
     const options = parseListMemoryItemsPayload(payload)
+    if (options?.all === true) {
+      // 单遍全量：忽略 limit/offset；total = items.length；不做并行 count
+      const items = await memoryItemService.listAllActive({
+        ...optionalProp('type', options.type),
+        ...optionalProp('query', options.query),
+        ...optionalProp('sort', options.sort)
+      })
+      const total = items.length
+      flowOk('Memory', '列出条目', startedAt, {
+        count: items.length,
+        total,
+        type: options.type ?? null,
+        all: true,
+        hasQuery: Boolean(options.query?.trim()),
+        sort: options.sort ?? 'newest'
+      })
+      return { ok: true, items, total }
+    }
+
     const [items, total] = await Promise.all([
       memoryItemService.list({
         ...optionalProp('type', options?.type),
@@ -324,6 +343,7 @@ export async function handleListMemoryItems(payload: unknown): Promise<MemoryBac
       type: options?.type ?? null,
       limit: options?.limit ?? null,
       offset: options?.offset ?? null,
+      all: false,
       hasQuery: Boolean(options?.query?.trim()),
       sort: options?.sort ?? 'newest'
     })

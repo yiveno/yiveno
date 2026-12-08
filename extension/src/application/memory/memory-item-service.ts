@@ -9,6 +9,7 @@ import {
   RECALL_FALLBACK_SCAN_LIMIT,
   RECALL_SCAN_LIMIT
 } from '@/application/recall/backends/recall-scan-limit'
+import { optionalProp } from '@/core/common/optional-props'
 import type { CreateBookmarkInput, CreateTextExcerptInput } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
@@ -91,6 +92,32 @@ export class MemoryItemService {
   /** 列出当前用户的 MemoryItem。 */
   async list(options: ListMemoryItemsOptions = {}): Promise<MemoryItem[]> {
     return this.repository.listByOwner(options)
+  }
+
+  /**
+   * 单遍全量列出当前用户未软删条目（可按 type / sort / query）。
+   * Vault / 关键词检索全库路径用；禁止 offset 循环。
+   */
+  async listAllActive(
+    options: {
+      type?: SupportedMemoryItemType
+      sort?: ListMemoryItemsOptions['sort']
+      query?: string
+    } = {}
+  ): Promise<MemoryItem[]> {
+    return this.repository.listAllActiveByOwner({
+      ...optionalProp('type', options.type),
+      ...optionalProp('sort', options.sort),
+      ...optionalProp('query', options.query)
+    })
+  }
+
+  /**
+   * 是否存在至少一条未软删有效条目（找到即停）。
+   * Recall 空库门禁透传。
+   */
+  async hasAnyActive(type?: SupportedMemoryItemType): Promise<boolean> {
+    return this.repository.hasAnyActiveByOwner(type)
   }
 
   /** 统计当前用户未软删条目数（可按 type / query 过滤）。 */

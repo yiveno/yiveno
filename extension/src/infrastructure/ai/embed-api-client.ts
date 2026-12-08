@@ -20,6 +20,9 @@ import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 /** 与 Worker `EMBEDDING_MODEL` 对齐。 */
 export const WORKER_EMBEDDING_MODEL = '@cf/baai/bge-m3'
 
+/** Worker embed fetch 硬超时（ms）；超时归类为 timeout，避免网络假死挂死 Recall。 */
+export const WORKER_EMBED_FETCH_TIMEOUT_MS = 10_000
+
 function getApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
   return fromEnv ? fromEnv.replace(/\/$/, '') : 'http://localhost:8787'
@@ -186,7 +189,8 @@ export async function requestWorkerEmbeddings(
         authorization: `Bearer ${accessToken}`,
         'content-type': 'application/json'
       },
-      body: JSON.stringify({ texts: missTexts })
+      body: JSON.stringify({ texts: missTexts }),
+      signal: AbortSignal.timeout(WORKER_EMBED_FETCH_TIMEOUT_MS)
     })
     const body: unknown = await response.json().catch(() => null)
     if (!response.ok) {

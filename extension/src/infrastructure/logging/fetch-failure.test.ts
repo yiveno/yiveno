@@ -35,6 +35,14 @@ describe('classifyFetchFailureKind', () => {
     expect(classifyFetchFailureKind(err)).toBe('aborted')
   })
 
+  it('AbortError + cause TimeoutError → timeout（AbortSignal.timeout 兼容）', () => {
+    const cause = new Error('The operation was aborted due to timeout')
+    cause.name = 'TimeoutError'
+    const err = new Error('aborted', { cause })
+    err.name = 'AbortError'
+    expect(classifyFetchFailureKind(err)).toBe('timeout')
+  })
+
   it('TypeError → network', () => {
     expect(classifyFetchFailureKind(new TypeError('Failed to fetch'))).toBe('network')
   })

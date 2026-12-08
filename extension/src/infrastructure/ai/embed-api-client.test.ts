@@ -5,9 +5,11 @@ globalThis.fetch = fetchMock as unknown as typeof fetch
 
 import {
   clearEmbedCacheForTests,
-  requestWorkerEmbeddings
+  requestWorkerEmbeddings,
+  WORKER_EMBED_FETCH_TIMEOUT_MS
 } from '@/infrastructure/ai/embed-api-client'
 import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 
 const TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEyMyJ9.aaaaaaaaaaaa'
 const TEXT = 'manifest v3'
@@ -45,6 +47,25 @@ describe('requestWorkerEmbeddings · 缓存行为（A2）', () => {
     const result = await requestWorkerEmbeddings(TOKEN, [TEXT])
     expect(result.embeddings).toHaveLength(1)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('fetch 带 AbortSignal（硬超时常量）', async () => {
+    fetchMock.mockResolvedValueOnce(okResponse([VECTOR]))
+    await requestWorkerEmbeddings(TOKEN, [TEXT])
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+    expect(WORKER_EMBED_FETCH_TIMEOUT_MS).toBe(10_000)
+  })
+
+  it('TimeoutError 拒绝时错误分类为 timeout', async () => {
+    const timeoutErr = new Error('The operation was aborted due to timeout')
+    timeoutErr.name = 'TimeoutError'
+    fetchMock.mockRejectedValueOnce(timeoutErr)
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(FetchFailureError)
+      expect((err as FetchFailureError).failureKind).toBe('timeout')
+      return true
+    })
   })
 
   it('同文本 5min 内再次请求：零 fetch，命中缓存', async () => {

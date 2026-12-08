@@ -242,29 +242,18 @@ function rebuildListRows(): void {
   listRows.value = buildExcerptVaultListRows(items.value)
 }
 
-/** 分页拉本 owner 摘录并建成 auto_extract URL 索引（失败静默保留旧索引）。 */
+/** 单遍拉本 owner 摘录并建成 auto_extract URL 索引（失败静默保留旧索引）。 */
 async function refreshAutoExtractIndex(): Promise<void> {
   try {
-    const pageSize = 500
-    const collected: MemoryItem[] = []
-    let offset = 0
-    for (;;) {
-      const response = await listMemoryItems({
-        type: 'text_excerpt',
-        limit: pageSize,
-        offset
-      })
-      if (!response.ok || !('items' in response)) {
-        return
-      }
-      collected.push(...response.items)
-      if (response.items.length < pageSize || collected.length >= response.total) {
-        break
-      }
-      offset += response.items.length
+    const response = await listMemoryItems({
+      type: 'text_excerpt',
+      all: true
+    })
+    if (!response.ok || !('items' in response)) {
+      return
     }
     const detailPageUrl = chrome.runtime.getURL('detail.html')
-    autoExtractIndex.value = buildAutoExtractUrlIndex(collected, detailPageUrl)
+    autoExtractIndex.value = buildAutoExtractUrlIndex(response.items, detailPageUrl)
   } catch {
     // 忽略：徽标索引失败不影响列表本身
   }
@@ -811,29 +800,18 @@ async function ensureBookmarkIndexLoaded(options: { silent?: boolean } = {}): Pr
   await loadBookmarkTree({ silent: options.silent ?? true })
 }
 
-/** 分页拉全量 Memory（浏览并集用；不带 query）。 */
+/** 单遍拉全量 Memory（浏览并集用；不带 query）。 */
 async function listAllMemoryItemsForBrowseUnion(): Promise<MemoryItem[]> {
-  const pageSize = 500
-  const collected: MemoryItem[] = []
-  let offset = 0
-  for (;;) {
-    const type = vaultFilterToListType(activeFilter.value)
-    const response = await listMemoryItems({
-      ...(type ? { type } : {}),
-      limit: pageSize,
-      offset,
-      sort: VAULT_BROWSE_SORT
-    })
-    if (!response.ok || !('items' in response)) {
-      throw new Error(response.ok ? 'invalid_list' : response.errorCode)
-    }
-    collected.push(...response.items)
-    if (response.items.length < pageSize || collected.length >= response.total) {
-      break
-    }
-    offset += response.items.length
+  const type = vaultFilterToListType(activeFilter.value)
+  const response = await listMemoryItems({
+    ...(type ? { type } : {}),
+    all: true,
+    sort: VAULT_BROWSE_SORT
+  })
+  if (!response.ok || !('items' in response)) {
+    throw new Error(response.ok ? 'invalid_list' : response.errorCode)
   }
-  return collected
+  return response.items
 }
 
 /** 用当前 bookmarkIndex + Memory 重算浏览全部并集并刷新首屏切片。 */

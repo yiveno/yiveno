@@ -862,10 +862,93 @@ describe('memory-item-repository', () => {
     expect(await memoryItemRepository.countActiveByOwner('text_excerpt')).toBe(3)
   })
 
+  it('listAllActiveByOwner：>1000 混合 type/软删时结果完整、排序正确、软删不入', async () => {
+    const PAGE = 500
+    const bookmarkCount = PAGE + 50
+    const excerptCount = PAGE + 20
+    const softDeleteCount = 30
+    const ownerId = localProfile.localProfileId
+
+    const liveBookmarks = Array.from({ length: bookmarkCount }, (_, index) =>
+      createBookmarkMemoryItem({
+        ownerId,
+        sourceLocalProfileId: ownerId,
+        payload: {
+          title: `Bulk bookmark ${index}`,
+          url: `https://bulk-all.example.com/b/${index}`
+        },
+        now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString()
+      })
+    )
+    const liveExcerpts = Array.from({ length: excerptCount }, (_, index) =>
+      createTextExcerptMemoryItem({
+        ownerId,
+        sourceLocalProfileId: ownerId,
+        payload: {
+          selectedText: `bulk excerpt body ${index}`,
+          sourceUrl: `https://bulk-all.example.com/e/${index}`,
+          pageTitle: `E${index}`
+        },
+        now: () => new Date(Date.UTC(2026, 1, 1, 0, 0, index)).toISOString()
+      })
+    )
+    const softDeleted = Array.from({ length: softDeleteCount }, (_, index) => {
+      const item = createBookmarkMemoryItem({
+        ownerId,
+        sourceLocalProfileId: ownerId,
+        payload: {
+          title: `Soft-deleted ${index}`,
+          url: `https://bulk-all.example.com/soft/${index}`
+        },
+        now: () => new Date(Date.UTC(2026, 2, 1, 0, 0, index)).toISOString()
+      })
+      return {
+        ...item,
+        deletedAt: '2026-03-01T00:00:00.000Z',
+        updatedAt: '2026-03-01T00:00:00.000Z'
+      }
+    })
+
+    await memoryItemRepository.putMany([...liveBookmarks, ...liveExcerpts, ...softDeleted])
+
+    const all = await memoryItemRepository.listAllActiveByOwner({ sort: 'newest' })
+    expect(all.length).toBe(bookmarkCount + excerptCount)
+    expect(all.length).toBeGreaterThan(PAGE * 2)
+    expect(all.every(item => item.deletedAt == null)).toBe(true)
+    for (let index = 1; index < all.length; index += 1) {
+      expect(all[index - 1]!.updatedAt >= all[index]!.updatedAt).toBe(true)
+    }
+
+    const onlyBookmarks = await memoryItemRepository.listAllActiveByOwner({
+      type: 'bookmark',
+      sort: 'oldest'
+    })
+    expect(onlyBookmarks).toHaveLength(bookmarkCount)
+    expect(onlyBookmarks.every(item => item.type === 'bookmark')).toBe(true)
+    for (let index = 1; index < onlyBookmarks.length; index += 1) {
+      expect(onlyBookmarks[index - 1]!.updatedAt <= onlyBookmarks[index]!.updatedAt).toBe(true)
+    }
+  })
+
+  it('hasAnyActiveByOwner：空库 false、有活行 true、只有软删 false', async () => {
+    expect(await memoryItemRepository.hasAnyActiveByOwner()).toBe(false)
+
+    const live = await memoryItemRepository.createBookmark({
+      payload: { title: 'Live', url: 'https://has-any.example.com/live' }
+    })
+    expect(await memoryItemRepository.hasAnyActiveByOwner()).toBe(true)
+    expect(await memoryItemRepository.hasAnyActiveByOwner('bookmark')).toBe(true)
+    expect(await memoryItemRepository.hasAnyActiveByOwner('text_excerpt')).toBe(false)
+
+    await memoryItemRepository.softDelete(live.id)
+    expect(await memoryItemRepository.hasAnyActiveByOwner()).toBe(false)
+  })
+
   describe('AG-OPT-04 owner 类型扫描越过历史 5000 硬窗', () => {
     /**
-     * 用内存集 + spy listByOwner 模拟 >5000 条（避免真写入 5k+ IDB 拖垮单测）。
-     * 排序口径与生产一致：updatedAt 倒序切片。
+     * 用内存集 + spy 模拟 >5000 条（避免真写入 5k+ IDB 拖垮单测）。
+     * listByOwner：分页路径（findAutoExtract）；listAllActiveByOwner：单遍 exhaustive。
+     * 排序口径与生产一致：updatedAt 倒序。
      */
     function stubListByOwnerPages(universe: readonly MemoryItem[]): void {
       const sorted = [...universe].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -874,6 +957,18 @@ describe('memory-item-repository', () => {
         const limit = options.limit ?? 100
         return sorted.slice(offset, offset + limit)
       })
+      vi.spyOn(memoryItemRepository, 'listAllActiveByOwner').mockImplementation(
+        async (options = {}) => {
+          let items = sorted
+          if (options.type) {
+            items = items.filter(item => item.type === options.type)
+          }
+          if (options.sort === 'oldest') {
+            items = [...items].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+          }
+          return items
+        }
+      )
     }
 
     it('findAutoExtract / listAutoExtract：目标在最新 5000 之外仍命中且 beyondLegacyScanCap', async () => {
@@ -967,8 +1062,9 @@ describe('memory-item-repository', () => {
         MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP + 1
       )
 
-      // upsert 查找靠分页读全命中 target；写路径改真实 IDB（先 put 目标行）
+      // upsert 查找靠单遍读全命中 target；写路径改真实 IDB（先 put 目标行）
       vi.mocked(memoryItemRepository.listByOwner).mockRestore()
+      vi.mocked(memoryItemRepository.listAllActiveByOwner).mockRestore()
       await memoryItemRepository.putMany([target])
       stubListByOwnerPages(universe)
 

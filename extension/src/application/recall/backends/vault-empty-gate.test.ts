@@ -1,5 +1,5 @@
 /**
- * Hybrid 空库门禁：库存确认为 0 时短路，不调 LLM / 不检索。
+ * Hybrid 空库门禁：库存确认为空时短路，不调 LLM / 不检索。
  *
  * 已知近似（规则意图 fail-open 既定取舍，本批不扩词表）：
  * 规则意图未覆盖的问候语（如「你好」）在空库返回 vault_empty 而非闲聊回复。
@@ -10,7 +10,7 @@ const {
   understandRecallClueMock,
   getClueLlmCompleterMock,
   getClueLlmCompleterDetailedMock,
-  countActiveMock,
+  hasAnyActiveMock,
   listForKeywordRecallMock,
   requestAnonymousSessionMock,
   readBrowserOnlineMock
@@ -18,7 +18,7 @@ const {
   understandRecallClueMock: vi.fn(),
   getClueLlmCompleterMock: vi.fn(),
   getClueLlmCompleterDetailedMock: vi.fn(),
-  countActiveMock: vi.fn(),
+  hasAnyActiveMock: vi.fn(),
   listForKeywordRecallMock: vi.fn(),
   requestAnonymousSessionMock: vi.fn(),
   readBrowserOnlineMock: vi.fn(() => true)
@@ -43,7 +43,7 @@ vi.mock('@/infrastructure/browser/browser-online', async importOriginal => {
 
 vi.mock('@/application/memory/memory-item-service', () => ({
   memoryItemService: {
-    countActive: countActiveMock,
+    hasAnyActive: hasAnyActiveMock,
     listForKeywordRecall: listForKeywordRecallMock,
     list: vi.fn(async () => [])
   }
@@ -89,7 +89,7 @@ describe('HybridRecallBackend · 空库门禁', () => {
   })
 
   it('空库 + 书签类线索 → vault_empty；completer 调用次数为 0；无 parsed', async () => {
-    countActiveMock.mockResolvedValue(0)
+    hasAnyActiveMock.mockResolvedValue(false)
     const completer = vi.fn()
     getClueLlmCompleterMock.mockReturnValue(completer)
 
@@ -120,7 +120,7 @@ describe('HybridRecallBackend · 空库门禁', () => {
   })
 
   it('空库 + 摘录类线索 → vault_empty；completer 调用次数为 0', async () => {
-    countActiveMock.mockResolvedValue(0)
+    hasAnyActiveMock.mockResolvedValue(false)
     const completer = vi.fn()
     getClueLlmCompleterMock.mockReturnValue(completer)
 
@@ -136,7 +136,7 @@ describe('HybridRecallBackend · 空库门禁', () => {
   })
 
   it('空库 + 规则可识别非召回意图（问号问题）→ 不拦截，进入理解流程', async () => {
-    countActiveMock.mockResolvedValue(0)
+    hasAnyActiveMock.mockResolvedValue(false)
     const completer = vi.fn()
     getClueLlmCompleterMock.mockReturnValue(completer)
     const reply = 'I am not a weather bot — want to find something you saved?'
@@ -163,11 +163,11 @@ describe('HybridRecallBackend · 空库门禁', () => {
     expect(result.emptyKind).toBe('chitchat')
     expect(result.assistantReply).toBe(reply)
     expect(understandRecallClueMock).toHaveBeenCalled()
-    expect(countActiveMock).not.toHaveBeenCalled()
+    expect(hasAnyActiveMock).not.toHaveBeenCalled()
   })
 
-  it('库存计数失败 → 不拦截，进入理解流程；结果不含 vault_empty', async () => {
-    countActiveMock.mockRejectedValue(new Error('idb unavailable'))
+  it('库存探活失败 → 不拦截，进入理解流程；结果不含 vault_empty', async () => {
+    hasAnyActiveMock.mockRejectedValue(new Error('idb unavailable'))
     const completer = vi.fn()
     getClueLlmCompleterMock.mockReturnValue(completer)
     understandRecallClueMock.mockResolvedValue(proceedUnderstand('Manifest V3'))
@@ -181,7 +181,7 @@ describe('HybridRecallBackend · 空库门禁', () => {
   })
 
   it('空库 + 噪音线索 → rejected_noise，不是 vault_empty', async () => {
-    countActiveMock.mockResolvedValue(0)
+    hasAnyActiveMock.mockResolvedValue(false)
     getClueLlmCompleterMock.mockReturnValue(vi.fn())
     understandRecallClueMock.mockResolvedValue({
       disposition: 'reject_noise',
@@ -199,11 +199,11 @@ describe('HybridRecallBackend · 空库门禁', () => {
     expect(result.emptyKind).toBe('rejected_noise')
     expect(result.emptyKind).not.toBe('vault_empty')
     expect(understandRecallClueMock).toHaveBeenCalled()
-    expect(countActiveMock).not.toHaveBeenCalled()
+    expect(hasAnyActiveMock).not.toHaveBeenCalled()
   })
 
   it('库非空 → 不短路，照常进入理解', async () => {
-    countActiveMock.mockResolvedValue(3)
+    hasAnyActiveMock.mockResolvedValue(true)
     getClueLlmCompleterMock.mockReturnValue(vi.fn())
     understandRecallClueMock.mockResolvedValue(proceedUnderstand('Manifest V3'))
 
@@ -211,11 +211,11 @@ describe('HybridRecallBackend · 空库门禁', () => {
     await backend.recallWithClue('Manifest V3', { entry: 'sidepanel' })
 
     expect(understandRecallClueMock).toHaveBeenCalled()
-    expect(countActiveMock).toHaveBeenCalled()
+    expect(hasAnyActiveMock).toHaveBeenCalled()
   })
 
   it('行为偏好会话进行中（accumulated.preferenceOperator）→ 空库不拦截', async () => {
-    countActiveMock.mockResolvedValue(0)
+    hasAnyActiveMock.mockResolvedValue(false)
     getClueLlmCompleterMock.mockReturnValue(vi.fn())
     understandRecallClueMock.mockResolvedValue(proceedUnderstand('换一个'))
 
@@ -233,6 +233,6 @@ describe('HybridRecallBackend · 空库门禁', () => {
     })
 
     expect(understandRecallClueMock).toHaveBeenCalled()
-    expect(countActiveMock).not.toHaveBeenCalled()
+    expect(hasAnyActiveMock).not.toHaveBeenCalled()
   })
 })

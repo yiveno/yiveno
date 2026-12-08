@@ -29,25 +29,10 @@ export interface SearchVaultByKeywordResult {
 }
 
 /**
- * 分页拉全量本机 Memory（与 Vault 浏览并集同一口径；不带 query、不走 Recall 候选裁剪）。
+ * 单遍拉全量本机 Memory（与 Vault 浏览并集同一口径；不带 query、不走 Recall 候选裁剪）。
  */
 async function listAllLocalMemoryItemsForKeywordSearch(): Promise<MemoryItem[]> {
-  const pageSize = 500
-  const collected: MemoryItem[] = []
-  let offset = 0
-  for (;;) {
-    const page = await memoryItemService.list({
-      limit: pageSize,
-      offset,
-      sort: 'newest'
-    })
-    collected.push(...page)
-    if (page.length < pageSize) {
-      break
-    }
-    offset += page.length
-  }
-  return collected
+  return memoryItemService.listAllActive({ sort: 'newest' })
 }
 
 /**

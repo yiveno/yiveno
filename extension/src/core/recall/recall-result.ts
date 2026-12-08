@@ -87,7 +87,7 @@ export type RecallOutcome =
  * - missing_topic：无主题锚（H-topic 必填；未进检索，直接追问主题）
  * - rejected_noise：Gate A 拒绝的硬噪音；未进理解/检索，直接给专属提示
  * - chitchat：闲聊 / 寒暄；未进检索，自然回复并引回找东西
- * - vault_empty：库存计数确认为 0；未进理解/检索，空库引导
+ * - vault_empty：库存探活确认为空；未进理解/检索，空库引导
  * - behavior_not_imported：偏好问题但尚未开启浏览习惯参考
  * - behavior_empty：已开启但无可统计访问
  * - behavior_topic_unsupported：偏好 + 主题筛选尚未支持
@@ -99,7 +99,7 @@ export type RecallEmptyKind =
   | 'missing_topic' // 缺主题，未检索
   | 'rejected_noise' // Gate A 拒绝的硬噪音；未进理解/检索，直接给专属提示
   | 'chitchat' // 闲聊意图短路；未进检索
-  | 'vault_empty' // 库存确认为空；未进理解/检索
+  | 'vault_empty' // 库存探活确认为空；未进理解/检索
   | 'behavior_not_imported' // 未开启浏览习惯参考
   | 'behavior_empty' // 已开启但 0 行
   | 'behavior_topic_unsupported' // 还不能按主题筛行为

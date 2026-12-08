@@ -61,6 +61,11 @@ class EvalMemoryItemService {
     return getEvalCorpus().filter(i => !i.deletedAt).length
   }
 
+  /** 空库门禁探活：与生产 hasAnyActive 同语义。 */
+  async hasAnyActive(): Promise<boolean> {
+    return getEvalCorpus().some(i => !i.deletedAt)
+  }
+
   async listForKeywordRecall(input: {
     rawClue: string
     parsed: ParsedRecallClue

@@ -505,7 +505,49 @@ describe('memory-handler', () => {
           offset: 200
         })
       )
+      expect(countSpy).toHaveBeenCalled()
     } finally {
+      listSpy.mockRestore()
+      countSpy.mockRestore()
+    }
+  })
+
+  it('handleListMemoryItems all=true：单遍全量且 total=items.length，不做 count', async () => {
+    const { memoryItemService } = await import('@/application/memory/memory-item-service')
+    const items = [
+      (await import('@/core/memory/create-memory-item')).createBookmarkMemoryItem({
+        ownerId: '11111111-1111-4111-8111-111111111111',
+        sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+        payload: { title: 'A', url: 'https://all.example.com/a' }
+      })
+    ]
+    const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive').mockResolvedValue(items)
+    const listSpy = vi.spyOn(memoryItemService, 'list').mockResolvedValue([])
+    const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(999)
+    try {
+      const response = await handleListMemoryItems({
+        type: 'bookmark',
+        all: true,
+        limit: 10,
+        offset: 50,
+        sort: 'oldest'
+      })
+      expect(response.ok).toBe(true)
+      if (!response.ok || !('items' in response)) {
+        return
+      }
+      expect(response.items).toEqual(items)
+      expect(response.total).toBe(items.length)
+      expect(listAllSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'bookmark',
+          sort: 'oldest'
+        })
+      )
+      expect(listSpy).not.toHaveBeenCalled()
+      expect(countSpy).not.toHaveBeenCalled()
+    } finally {
+      listAllSpy.mockRestore()
       listSpy.mockRestore()
       countSpy.mockRestore()
     }

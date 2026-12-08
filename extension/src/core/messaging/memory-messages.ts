@@ -69,7 +69,12 @@ const listMemoryItemsPayloadSchema = z
     /** 全库子串过滤（标题/正文/附注/URL；空=不过滤）。 */
     query: z.string().trim().max(200).optional(),
     /** 按 updatedAt：newest=倒序（默认）· oldest=正序。 */
-    sort: z.enum(['newest', 'oldest']).optional() // newest=最新在前 · oldest=最早在前
+    sort: z.enum(['newest', 'oldest']).optional(), // newest=最新在前 · oldest=最早在前
+    /**
+     * true：单遍全量读，返回全部 items 且 total=items.length；忽略 limit/offset。
+     * 缺省/false：保持分页 + 并行 count 的 total 口径。
+     */
+    all: z.boolean().optional()
   })
   .optional()
 
