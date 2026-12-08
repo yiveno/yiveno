@@ -44,6 +44,7 @@ export const APP_ICON_NAMES = [
   'note',
   'open_in_new',
   'package',
+  'plus',
   'radio_unchecked',
   'refresh',
   'search',
@@ -81,7 +82,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   content_copy: 'Copy',
   delete: 'Trash2',
   download: 'Download',
-  edit_note: 'NotebookPen',
+  edit_note: 'Pen',
   expand_more: 'ChevronDown',
   flip_vertical: 'FlipVertical2',
   folder: 'Folder',
@@ -102,6 +103,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   note: 'Notebook',
   open_in_new: 'ExternalLink',
   package: 'Package',
+  plus: 'Plus',
   radio_unchecked: 'Circle',
   refresh: 'RefreshCw',
   search: 'Search',
@@ -210,16 +212,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
     ['path', { d: 'm7 10 5 5 5-5' }]
   ] as const,
+  // Lucide Pen：附注编辑 / 添加附注入口（登记名仍 edit_note）
   edit_note: [
-    ['path', { d: 'M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4' }],
-    ['path', { d: 'M2 6h4' }],
-    ['path', { d: 'M2 10h4' }],
-    ['path', { d: 'M2 14h4' }],
-    ['path', { d: 'M2 18h4' }],
     [
       'path',
       {
-        d: 'M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z'
+        d: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'
       }
     ]
   ] as const,
@@ -344,6 +342,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 22V12' }],
     ['path', { d: 'm3.3 7 8.7 5 8.7-5' }],
     ['path', { d: 'M7.5 4.27 16.5 9.63' }]
+  ] as const,
+  // Lucide Plus：金库摘录 Tab 手动新增入口（圆圈描边由按钮提供）
+  plus: [
+    ['path', { d: 'M5 12h14' }],
+    ['path', { d: 'M12 5v14' }]
   ] as const,
   // Lucide Circle：未选中勾选态
   radio_unchecked: [['circle', { cx: '12', cy: '12', r: '10' }]] as const,

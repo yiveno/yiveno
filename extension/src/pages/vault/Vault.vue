@@ -1504,21 +1504,18 @@ onUnmounted(() => {
                 <AppIcon name="close" size="16px" />
               </AppIconButton>
             </div>
-            <!-- 手动摘录入口固定槽：摘录 tab 显示按钮，其它 tab 同尺寸空位，查找/导出不随 tab 挪位 -->
-            <div class="vault-manual-excerpt-slot">
-              <AppIconButton
-                v-if="activeFilter === 'text_excerpt'"
-                type="button"
-                class="vault-manual-excerpt-btn"
-                :disabled="detailExportMode"
-                :title="t('manual_excerpt_open_aria')"
-                :aria-label="t('manual_excerpt_open_aria')"
-                @click="openManualExcerptModal"
-              >
-                <AppIcon name="edit_note" size="22px" />
-              </AppIconButton>
-              <span v-else class="vault-manual-excerpt-slot-spacer" aria-hidden="true" />
-            </div>
+            <!-- 手动摘录入口：仅摘录 tab 显示；非摘录不占位，与查找/导出圆圈描边一致 -->
+            <AppIconButton
+              v-if="activeFilter === 'text_excerpt'"
+              type="button"
+              class="vault-manual-excerpt-btn"
+              :disabled="detailExportMode"
+              :title="t('manual_excerpt_open_aria')"
+              :aria-label="t('manual_excerpt_open_aria')"
+              @click="openManualExcerptModal"
+            >
+              <AppIcon name="plus" size="22px" />
+            </AppIconButton>
             <AppIconButton
               v-if="showVaultExportHeaderButton"
               type="button"
@@ -1790,19 +1787,19 @@ onUnmounted(() => {
   margin-left: auto;
 }
 
-.vault-manual-excerpt-slot {
-  display: inline-flex;
-  flex-shrink: 0;
-  justify-content: center;
-  align-items: center;
-  width: 40px;
-  height: 40px;
+/* 与查找收起态 / 导出钮同口径：圆形描边 + accent */
+.vault-manual-excerpt-btn {
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
 }
 
-.vault-manual-excerpt-slot-spacer {
-  display: block;
-  width: 40px;
-  height: 40px;
+.vault-manual-excerpt-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
 }
 
 /*
