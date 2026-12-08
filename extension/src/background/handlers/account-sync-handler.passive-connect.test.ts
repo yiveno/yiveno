@@ -81,6 +81,12 @@ vi.mock('@/infrastructure/auth/passive-website-connect-state', () => ({
   PASSIVE_CONNECT_FAILURE_COOLDOWN_MS: 300_000
 }))
 
+vi.mock('@/infrastructure/storage/chrome-storage-session', () => ({
+  readChromeStorageSession: vi.fn().mockResolvedValue(null),
+  writeChromeStorageSession: vi.fn().mockResolvedValue(undefined),
+  removeChromeStorageSession: vi.fn().mockResolvedValue(undefined)
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -425,5 +431,169 @@ describe('maybePassiveConnectWebsiteAccount', () => {
     expect(result).toEqual({ ok: true, path: 'account_tab' })
     expect(openWebsiteAccountConnectPageMock).toHaveBeenCalled()
     expect(openWebsiteAccountConnectPagePassiveMock).not.toHaveBeenCalled()
+  })
+
+  it('probe false 写 failed 后再次触发不 probe 不开标签', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue(null)
+    probeWebsiteSignedInMock.mockResolvedValue(false)
+    shouldSkipPassiveConnectAttemptMock.mockReturnValueOnce(false).mockReturnValueOnce(true)
+
+    await maybePassiveConnectWebsiteAccount()
+    expect(probeWebsiteSignedInMock).toHaveBeenCalledTimes(1)
+    expect(writePassiveWebsiteConnectAttemptMock).toHaveBeenCalledWith({
+      pairKey: 'anon-user|probe',
+      at: expect.any(Number),
+      outcome: 'failed'
+    })
+
+    probeWebsiteSignedInMock.mockClear()
+    broadcastRequestExtensionConnectMock.mockClear()
+    openWebsiteAccountConnectPagePassiveMock.mockClear()
+
+    await maybePassiveConnectWebsiteAccount()
+    expect(probeWebsiteSignedInMock).not.toHaveBeenCalled()
+    expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
+    expect(openWebsiteAccountConnectPagePassiveMock).not.toHaveBeenCalled()
+  })
+
+  it('probe 冷却后再次触发会 probe', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue(null)
+    probeWebsiteSignedInMock.mockResolvedValue(false)
+    shouldSkipPassiveConnectAttemptMock.mockReturnValue(false)
+
+    await maybePassiveConnectWebsiteAccount()
+    expect(probeWebsiteSignedInMock).toHaveBeenCalledTimes(1)
+
+    await maybePassiveConnectWebsiteAccount()
+    expect(probeWebsiteSignedInMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('probe true 不被先前 failed 挡（skip 通过后直接接通）', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue(null)
+    readPassiveWebsiteConnectAttemptMock.mockResolvedValue({
+      pairKey: 'anon-user|probe',
+      at: Date.now() - 400_000,
+      outcome: 'failed'
+    })
+    shouldSkipPassiveConnectAttemptMock.mockReturnValue(false)
+    probeWebsiteSignedInMock.mockResolvedValue(true)
+    beginUiBridgeConnectWaitMock.mockImplementation(
+      (handlers: { onResult: (status: string) => void }) => {
+        queueMicrotask(() => handlers.onResult('ok'))
+      }
+    )
+
+    await maybePassiveConnectWebsiteAccount()
+
+    expect(probeWebsiteSignedInMock).toHaveBeenCalledTimes(1)
+    expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledTimes(1)
+    expect(writePassiveWebsiteConnectAttemptMock).toHaveBeenNthCalledWith(1, {
+      pairKey: 'anon-user|probe',
+      at: expect.any(Number),
+      outcome: 'started'
+    })
+    expect(writePassiveWebsiteConnectAttemptMock).toHaveBeenNthCalledWith(2, {
+      pairKey: 'anon-user|probe',
+      at: expect.any(Number),
+      outcome: 'ok'
+    })
+  })
+
+  it('并发两次 maybePassive 只广播一次', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: true,
+      userId: '22222222-2222-4222-8222-222222222222',
+      at: Date.now()
+    })
+    let releaseResult: ((status: string) => void) | undefined
+    beginUiBridgeConnectWaitMock.mockImplementation(
+      (handlers: { onResult: (status: string) => void }) => {
+        releaseResult = handlers.onResult
+      }
+    )
+
+    const p1 = maybePassiveConnectWebsiteAccount()
+    const p2 = maybePassiveConnectWebsiteAccount()
+    await vi.waitFor(() => {
+      expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledTimes(1)
+    })
+    releaseResult?.('ok')
+    await Promise.all([p1, p2])
+
+    expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('finish 先于 tabId 返回时标签被关闭', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue(null)
+    probeWebsiteSignedInMock.mockResolvedValue(true)
+    getUiBridgePortCountMock.mockReturnValue(0)
+    broadcastRequestExtensionConnectMock.mockReturnValue(0)
+
+    let resolveTab: ((tabId: number) => void) | undefined
+    openWebsiteAccountConnectPagePassiveMock.mockImplementation(
+      () =>
+        new Promise<number>(resolve => {
+          resolveTab = resolve
+        })
+    )
+
+    beginUiBridgeConnectWaitMock.mockImplementation(
+      (handlers: { onResult: (status: string) => void }) => {
+        queueMicrotask(() => handlers.onResult('ok'))
+      }
+    )
+
+    const done = maybePassiveConnectWebsiteAccount()
+    await vi.waitFor(() => {
+      expect(openWebsiteAccountConnectPagePassiveMock).toHaveBeenCalled()
+    })
+    // 先等 finish（bridge onResult ok）；此时 tabId 尚未返回
+    await done
+    expect(tabsRemoveMock).not.toHaveBeenCalled()
+
+    resolveTab?.(88)
+    await vi.waitFor(() => {
+      expect(tabsRemoveMock).toHaveBeenCalledWith(88)
+    })
+  })
+
+  it('手动 join 被动失败后新跑手动路径', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: true,
+      userId: '22222222-2222-4222-8222-222222222222',
+      at: Date.now()
+    })
+    getUiBridgePortCountMock.mockReturnValue(1)
+    broadcastRequestExtensionConnectMock.mockReturnValue(1)
+
+    let passiveResult: ((status: string) => void) | undefined
+    beginUiBridgeConnectWaitMock.mockImplementationOnce(
+      (handlers: { onResult: (status: string) => void }) => {
+        passiveResult = handlers.onResult
+      }
+    )
+
+    const passiveDone = maybePassiveConnectWebsiteAccount()
+    await vi.waitFor(() => {
+      expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledTimes(1)
+    })
+
+    openWebsiteAccountConnectPageMock.mockResolvedValue(undefined)
+    beginUiBridgeConnectWaitMock.mockImplementation(
+      (handlers: { onResult: (status: string) => void }) => {
+        queueMicrotask(() => handlers.onResult('ok'))
+      }
+    )
+
+    const manualPromise = handleAuthConnectWebsite()
+    // 被动失败 → 手动应新跑前台路径
+    passiveResult?.('account_mismatch')
+    await passiveDone
+
+    const manualResult = await manualPromise
+    expect(manualResult).toEqual({ ok: true, path: 'bridge' })
+    expect(openWebsiteAccountConnectPageMock).not.toHaveBeenCalled()
+    // 第二次广播来自手动路径
+    expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledTimes(2)
   })
 })

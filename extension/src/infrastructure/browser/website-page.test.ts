@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getAuthSessionMock = vi.hoisted(() => vi.fn())
+const getDeviceSessionMock = vi.hoisted(() => vi.fn())
 const readWebsiteAuthUiStateMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
   getAuthSession: getAuthSessionMock
+}))
+
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: getDeviceSessionMock
 }))
 
 vi.mock('@/infrastructure/auth/website-auth-ui-storage', () => ({
@@ -43,12 +48,14 @@ describe('openWebsiteAccountPage', () => {
     vi.resetModules()
     vi.stubEnv('VITE_WEBSITE_URL', 'http://localhost:3001')
     getAuthSessionMock.mockReset()
+    getDeviceSessionMock.mockReset()
     readWebsiteAuthUiStateMock.mockReset()
     getAuthSessionMock.mockResolvedValue({
       accessToken: 'at',
       refreshToken: 'rt',
       userId: '22222222-2222-4222-8222-222222222222'
     })
+    getDeviceSessionMock.mockResolvedValue(null)
     readWebsiteAuthUiStateMock.mockResolvedValue(null)
   })
 
@@ -58,6 +65,32 @@ describe('openWebsiteAccountPage', () => {
   })
 
   it('官网已是同一账号 → 直接 /account', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: true,
+      userId: '22222222-2222-4222-8222-222222222222',
+      at: Date.now()
+    })
+    const tabsCreate = vi.fn().mockResolvedValue({ id: 1 })
+    stubChromeTabs({ create: tabsCreate })
+
+    const { openWebsiteAccountPage } = await import('@/infrastructure/browser/website-page')
+    await openWebsiteAccountPage()
+
+    expect(tabsCreate).toHaveBeenCalledWith({
+      url: 'http://localhost:3001/account?extension_id=ext-id-1',
+      active: true
+    })
+  })
+
+  it('真实 device 同账号 → 直连 /account（不依赖 legacy auth）', async () => {
+    getAuthSessionMock.mockResolvedValue(null)
+    getDeviceSessionMock.mockResolvedValue({
+      userId: '22222222-2222-4222-8222-222222222222',
+      deviceToken: 'ydt_' + 'b'.repeat(64),
+      deviceId: 'dev-real',
+      isAnonymous: false,
+      createdAt: new Date().toISOString()
+    })
     readWebsiteAuthUiStateMock.mockResolvedValue({
       signedIn: true,
       userId: '22222222-2222-4222-8222-222222222222',
@@ -92,7 +125,7 @@ describe('openWebsiteAccountPage', () => {
     })
   })
 
-  it('反向接通已落到 /login?next=/account → 只激活，不新建', async () => {
+  it('反向接通遇空 /login 标签 → 改址到 from-extension，不停在登录表单', async () => {
     readWebsiteAuthUiStateMock.mockResolvedValue({
       signedIn: false,
       at: Date.now()
@@ -115,7 +148,40 @@ describe('openWebsiteAccountPage', () => {
     await openWebsiteAccountPage()
 
     expect(tabsCreate).not.toHaveBeenCalled()
-    expect(tabsUpdate).toHaveBeenCalledWith(21, { active: true })
+    expect(tabsUpdate).toHaveBeenCalledWith(21, {
+      url: 'http://localhost:3001/auth/from-extension?extension_id=ext-id-1&next=%2Faccount',
+      active: true
+    })
+  })
+
+  it('直连 /account 遇旧 /login 标签 → 改址到 /account', async () => {
+    readWebsiteAuthUiStateMock.mockResolvedValue({
+      signedIn: true,
+      userId: '22222222-2222-4222-8222-222222222222',
+      at: Date.now()
+    })
+    const tabsUpdate = vi.fn().mockResolvedValue({})
+    const tabsCreate = vi.fn()
+    stubChromeTabs({
+      query: vi.fn().mockResolvedValue([
+        {
+          id: 31,
+          windowId: 2,
+          url: 'http://localhost:3001/login'
+        }
+      ]),
+      update: tabsUpdate,
+      create: tabsCreate
+    })
+
+    const { openWebsiteAccountPage } = await import('@/infrastructure/browser/website-page')
+    await openWebsiteAccountPage()
+
+    expect(tabsCreate).not.toHaveBeenCalled()
+    expect(tabsUpdate).toHaveBeenCalledWith(31, {
+      url: 'http://localhost:3001/account?extension_id=ext-id-1',
+      active: true
+    })
   })
 
   it('同账号已在 /account → 只激活', async () => {

@@ -43,7 +43,8 @@ export function buildPassiveConnectPairKey(anonymousUserId: string, websiteUserI
 
 /**
  * 是否应跳过本次被动接通。
- * attempt 为空或 pairKey 不一致 → 不跳；started TTL / failed 冷却 / mismatch 永久跳；ok 不跳（真实 device 前置会挡住）。
+ * attempt 为空或 pairKey 不一致 → 不跳；started TTL / failed 冷却；
+ * mismatch：pairKey 以 `|probe` 结尾按 failed 冷却，其余永久跳；ok 不跳（真实 device 前置会挡住）。
  */
 export function shouldSkipPassiveConnectAttempt(
   attempt: PassiveWebsiteConnectAttempt | null,
@@ -60,6 +61,10 @@ export function shouldSkipPassiveConnectAttempt(
     return now - attempt.at < PASSIVE_CONNECT_FAILURE_COOLDOWN_MS
   }
   if (attempt.outcome === 'mismatch') {
+    // probe 无桥态换号：mismatch 只冷却，避免永久挡后续接通
+    if (pairKey.endsWith('|probe')) {
+      return now - attempt.at < PASSIVE_CONNECT_FAILURE_COOLDOWN_MS
+    }
     return true
   }
   // ok：不跳过（通常真实账号已短路）

@@ -28,11 +28,8 @@ export async function readChromeStorageSession<T>(
   return parsed.data
 }
 
-/** 写入 chrome.storage.session。 */
-export async function writeChromeStorageSession<T extends Record<string, unknown>>(
-  key: string,
-  value: T
-): Promise<void> {
+/** 写入 chrome.storage.session（对象或原始值，如被动接通 tabId 数字）。 */
+export async function writeChromeStorageSession<T>(key: string, value: T): Promise<void> {
   await chrome.storage.session.set({ [key]: value })
 }
 

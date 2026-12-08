@@ -13,6 +13,7 @@ import {
 } from '@/infrastructure/browser/focus-or-open-tab'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { getAuthSession } from '@/infrastructure/identity/auth-session-service'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** 官网账户/登录流共用：from-extension → login/account 跳转后仍聚焦同一标签。 */
@@ -46,8 +47,14 @@ export async function openWebsiteAccountPage(): Promise<void> {
   const base = getWebsiteBaseUrl()
   let useReverseHandoff = true
   try {
-    const [session, websiteUi] = await Promise.all([getAuthSession(), readWebsiteAuthUiState()])
-    const extUserId = session?.userId?.trim()
+    // 优先真实 device.userId；匿名占位回退 legacy auth session
+    const [device, session, websiteUi] = await Promise.all([
+      getDeviceSession(),
+      getAuthSession(),
+      readWebsiteAuthUiState()
+    ])
+    const extUserId =
+      device?.userId && device.isAnonymous !== true ? device.userId.trim() : session?.userId?.trim()
     if (extUserId && websiteUi?.signedIn === true && websiteUi.userId?.trim() === extUserId) {
       useReverseHandoff = false
     }
@@ -66,11 +73,11 @@ export async function openWebsiteAccountPage(): Promise<void> {
       },
       canKeepExistingUrl: current => {
         const path = normalizeUrlPathname(current.pathname)
+        // 仅同 extension 的 /account 可原样保留；/login、from-extension 须改址
         if (path === '/account') {
           return current.searchParams.get('extension_id') === extensionId
         }
-        // 已落在 login / from-extension：只聚焦，避免反复改址再堆 Tab
-        return path === '/login' || path === '/auth/from-extension'
+        return false
       },
       sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
       logScope: 'Auth'
@@ -96,8 +103,14 @@ export async function openWebsiteAccountPage(): Promise<void> {
       if (path === '/account') {
         return current.searchParams.get('extension_id') === extensionId
       }
-      // 已跳到 /login（铸会话失败 / email_required 等）：复用，勿再开新 from-extension
-      return path === '/login'
+      // 空登录表单不可保留；仅带 connect 参的 /login 可复用
+      if (path === '/login') {
+        return (
+          current.searchParams.get('connect_extension') === '1' &&
+          current.searchParams.get('extension_id') === extensionId
+        )
+      }
+      return false
     },
     sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
     logScope: 'Auth'
@@ -120,7 +133,7 @@ export async function openWebsiteAccountConnectPage(): Promise<void> {
   const target = buildWebsiteAccountConnectUrl()
   const base = getWebsiteBaseUrl()
 
-  await focusOrOpenTab({
+  const result = await focusOrOpenTab({
     targetUrl: target,
     match: {
       kind: 'predicate',
@@ -133,6 +146,10 @@ export async function openWebsiteAccountConnectPage(): Promise<void> {
     sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
     logScope: 'Auth'
   })
+  // focusOrOpenTab 失败不抛错；此处抛出让 Connect 调用方立即 finish，避免干等超时
+  if (result.status === 'failed') {
+    throw new Error('open_tab_failed')
+  }
 }
 
 /**

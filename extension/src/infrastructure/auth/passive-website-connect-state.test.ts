@@ -87,6 +87,38 @@ describe('shouldSkipPassiveConnectAttempt', () => {
     expect(shouldSkipPassiveConnectAttempt(mismatch, pairKey, base.at + 86_400_000)).toBe(true)
   })
 
+  it('probe mismatch 冷却内跳', () => {
+    const probeKey = 'anon|probe'
+    const mismatch: PassiveWebsiteConnectAttempt = {
+      pairKey: probeKey,
+      at: 1_000_000,
+      outcome: 'mismatch'
+    }
+    expect(
+      shouldSkipPassiveConnectAttempt(
+        mismatch,
+        probeKey,
+        mismatch.at + PASSIVE_CONNECT_FAILURE_COOLDOWN_MS - 1
+      )
+    ).toBe(true)
+  })
+
+  it('probe mismatch 冷却后不跳', () => {
+    const probeKey = 'anon|probe'
+    const mismatch: PassiveWebsiteConnectAttempt = {
+      pairKey: probeKey,
+      at: 1_000_000,
+      outcome: 'mismatch'
+    }
+    expect(
+      shouldSkipPassiveConnectAttempt(
+        mismatch,
+        probeKey,
+        mismatch.at + PASSIVE_CONNECT_FAILURE_COOLDOWN_MS
+      )
+    ).toBe(false)
+  })
+
   it('ok 不跳', () => {
     const ok: PassiveWebsiteConnectAttempt = { ...base, outcome: 'ok' }
     expect(shouldSkipPassiveConnectAttempt(ok, pairKey, base.at + 1)).toBe(false)

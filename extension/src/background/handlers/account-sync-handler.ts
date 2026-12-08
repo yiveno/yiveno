@@ -3,6 +3,8 @@
  * 登录主路径：打开官网 → external handoff 写入 session（扩展不做 OAuth）。
  */
 
+import { z } from 'zod'
+
 import {
   clearAccountVaultOnSignOut,
   remapAccountVaultToLocalProfile
@@ -117,6 +119,11 @@ import {
 import { AUTH_SESSION_STORAGE_KEY } from '@/core/identity/auth-session'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import {
+  readChromeStorageSession,
+  removeChromeStorageSession,
+  writeChromeStorageSession
+} from '@/infrastructure/storage/chrome-storage-session'
+import {
   fetchRemoteSyncStatus,
   pullRemoteMemoryItems,
   pushRemoteMemoryItems,
@@ -163,8 +170,84 @@ const CONNECT_DONE_TIMEOUT_MS = 60_000
 /** 被动接通：完成超时更短，避免后台标签长时间悬挂。 */
 const PASSIVE_CONNECT_DONE_TIMEOUT_MS = 30_000
 
-/** AUTH_CONNECT_WEBSITE / 被动接通 单飞：并发调用 join 同一 Promise。 */
-let connectWebsiteInFlight: Promise<AuthConnectWebsiteResponse> | null = null
+/** 被动接通后台标签 session 键（SW 重启后清扫残留）。 */
+const PASSIVE_CONNECT_TAB_SESSION_KEY = 'yiveno:passive_connect_tab'
+const PassiveConnectTabIdSchema = z.number().int()
+
+/** AUTH_CONNECT_WEBSITE / 被动接通 单飞：带 passive 标记，手动 join 被动失败后可降级前台。 */
+let connectWebsiteInFlight: {
+  promise: Promise<AuthConnectWebsiteResponse>
+  passive: boolean
+} | null = null
+
+/** maybePassiveConnectWebsiteAccount 函数级单飞。 */
+let passiveConnectInFlight: Promise<void> | null = null
+
+/** 持久化被动接通后台 tabId（失败忽略）。 */
+async function persistPassiveConnectTabId(tabId: number): Promise<void> {
+  try {
+    await writeChromeStorageSession(PASSIVE_CONNECT_TAB_SESSION_KEY, tabId)
+  } catch {
+    // session 写入失败忽略
+  }
+}
+
+/** 清除被动接通后台 tabId 记录（失败忽略）。 */
+async function clearPersistedPassiveConnectTabId(): Promise<void> {
+  try {
+    await removeChromeStorageSession(PASSIVE_CONNECT_TAB_SESSION_KEY)
+  } catch {
+    // session 清除失败忽略
+  }
+}
+
+/**
+ * 模块首次加载：清扫 SW 重启前残留的被动接通后台标签。
+ * 仅此生命周期开头执行一次；此时不可能有本 SW 内进行中的被动接通。
+ */
+async function sweepResidualPassiveConnectTab(): Promise<void> {
+  try {
+    const tabId = await readChromeStorageSession(
+      PASSIVE_CONNECT_TAB_SESSION_KEY,
+      PassiveConnectTabIdSchema
+    )
+    if (tabId === null) {
+      return
+    }
+    try {
+      await chrome.tabs.remove(tabId)
+    } catch {
+      // 标签已不存在等：忽略
+    }
+    await clearPersistedPassiveConnectTabId()
+  } catch {
+    // chrome / storage 不可用：忽略
+  }
+}
+
+void sweepResidualPassiveConnectTab()
+
+/** 启动一次手动接通并登记单飞。 */
+function startManualConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
+  const promise = runAuthConnectWebsite({ passive: false }).finally(() => {
+    if (connectWebsiteInFlight?.promise === promise) {
+      connectWebsiteInFlight = null
+    }
+  })
+  connectWebsiteInFlight = { promise, passive: false }
+  return promise
+}
+
+/** 启动一次被动接通并登记单飞。 */
+function startPassiveConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
+  const promise = runAuthConnectWebsite({ passive: true }).finally(() => {
+    if (connectWebsiteInFlight?.promise === promise) {
+      connectWebsiteInFlight = null
+    }
+  })
+  connectWebsiteInFlight = { promise, passive: true }
+  return promise
+}
 
 /**
  * 官网已登录时把设备接到扩展（手动 / 被动共用）。
@@ -219,6 +302,10 @@ async function runAuthConnectWebsite(options: {
       if (doneTimer !== undefined) {
         clearTimeout(doneTimer)
       }
+      if (options.passive) {
+        // 被动路径：无论是否已赋值 tabId，finish 都清 session，避免 persist 竞态残留
+        void clearPersistedPassiveConnectTabId()
+      }
       if (passiveTabId !== null) {
         const tabIdToClose = passiveTabId
         passiveTabId = null
@@ -235,9 +322,31 @@ async function runAuthConnectWebsite(options: {
       if (options.passive) {
         void openWebsiteAccountConnectPagePassive()
           .then(tabId => {
-            if (tabId !== null) {
-              passiveTabId = tabId
+            if (tabId === null) {
+              finish({
+                ok: false,
+                errorCode: 'AUTH_CONNECT_WEBSITE_FAILED',
+                error: 'open_tab_failed'
+              })
+              return
             }
+            // finish 已抢先结束：立刻关泄漏标签，不赋值
+            if (settled) {
+              try {
+                void chrome.tabs.remove(tabId).catch(() => undefined)
+              } catch {
+                // 关闭失败忽略
+              }
+              void clearPersistedPassiveConnectTabId()
+              return
+            }
+            passiveTabId = tabId
+            void persistPassiveConnectTabId(tabId).then(() => {
+              // finish 可能在 persist 完成前已清 key；完成后若已 settled 再清一次
+              if (settled) {
+                void clearPersistedPassiveConnectTabId()
+              }
+            })
             logger.info('Auth', 'Connect：被动路径已打开后台账户页', { tabId })
           })
           .catch(error => {
@@ -372,16 +481,21 @@ async function runAuthConnectWebsite(options: {
 
 /**
  * AUTH_CONNECT_WEBSITE — 手动接通入口（软条 / 账号入口）。
- * 单飞：并发调用 join 进行中的 Promise。
+ * 单飞：并发调用 join 进行中的 Promise；join 被动失败后降级跑前台手动路径。
  */
 export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
   if (connectWebsiteInFlight) {
-    return connectWebsiteInFlight
+    if (connectWebsiteInFlight.passive) {
+      const joined = await connectWebsiteInFlight.promise
+      if (joined.ok) {
+        return joined
+      }
+      // 被动失败：用户点击需要前台反馈 → 新跑手动路径
+      return startManualConnectWebsite()
+    }
+    return connectWebsiteInFlight.promise
   }
-  connectWebsiteInFlight = runAuthConnectWebsite({ passive: false }).finally(() => {
-    connectWebsiteInFlight = null
-  })
-  return connectWebsiteInFlight
+  return startManualConnectWebsite()
 }
 
 /**
@@ -389,6 +503,17 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
  * 任何异常只 warn；不抛错、不挡 GET_AUTH_STATE。
  */
 export async function maybePassiveConnectWebsiteAccount(): Promise<void> {
+  if (passiveConnectInFlight) {
+    return passiveConnectInFlight
+  }
+  passiveConnectInFlight = runMaybePassiveConnectWebsiteAccount().finally(() => {
+    passiveConnectInFlight = null
+  })
+  return passiveConnectInFlight
+}
+
+/** 被动接通主体（由 {@link maybePassiveConnectWebsiteAccount} 单飞包裹）。 */
+async function runMaybePassiveConnectWebsiteAccount(): Promise<void> {
   try {
     const device = await getDeviceSession()
     if (!device || device.isAnonymous !== true) {
@@ -401,30 +526,35 @@ export async function maybePassiveConnectWebsiteAccount(): Promise<void> {
     }
 
     const ui = await readWebsiteAuthUiState()
-    let websiteUserId = ''
+    let pairKey: string
+    let needsProbe = false
     if (ui?.signedIn === true && ui.userId?.trim()) {
-      websiteUserId = ui.userId.trim()
+      pairKey = buildPassiveConnectPairKey(device.userId, ui.userId.trim())
     } else if (ui && ui.signedIn === false) {
       // 官网已明确登出：不 probe、不接通
       return
     } else {
-      // ui 为 null，或 signedIn 为 true 但无 userId → probe 兜底
+      // ui 为 null，或 signedIn 为 true 但无 userId → 先 skip 再 probe
+      pairKey = buildPassiveConnectPairKey(device.userId, '')
+      needsProbe = true
+    }
+
+    const attempt = await readPassiveWebsiteConnectAttempt()
+    if (shouldSkipPassiveConnectAttempt(attempt, pairKey, Date.now())) {
+      return
+    }
+
+    if (needsProbe) {
       const websiteSignedIn = await probeWebsiteSignedIn()
       if (!websiteSignedIn) {
         await writePassiveWebsiteConnectAttempt({
-          pairKey: buildPassiveConnectPairKey(device.userId, ''),
+          pairKey,
           at: Date.now(),
           outcome: 'failed'
         })
         return
       }
-      websiteUserId = ''
-    }
-
-    const pairKey = buildPassiveConnectPairKey(device.userId, websiteUserId)
-    const attempt = await readPassiveWebsiteConnectAttempt()
-    if (shouldSkipPassiveConnectAttempt(attempt, pairKey, Date.now())) {
-      return
+      // probe 成功：不再二次 shouldSkip，直接接通
     }
 
     await writePassiveWebsiteConnectAttempt({
@@ -435,12 +565,9 @@ export async function maybePassiveConnectWebsiteAccount(): Promise<void> {
 
     let result: AuthConnectWebsiteResponse
     if (connectWebsiteInFlight) {
-      result = await connectWebsiteInFlight
+      result = await connectWebsiteInFlight.promise
     } else {
-      connectWebsiteInFlight = runAuthConnectWebsite({ passive: true }).finally(() => {
-        connectWebsiteInFlight = null
-      })
-      result = await connectWebsiteInFlight
+      result = await startPassiveConnectWebsite()
     }
 
     const outcome = result.ok ? 'ok' : result.cancelled === true ? 'mismatch' : 'failed'
