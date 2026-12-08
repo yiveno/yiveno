@@ -126,6 +126,11 @@ async function runImport(input: {
 
     let importedCount = 0
 
+    // 导入开始单遍建 remoteId 映射；逐条 upsert 改查映射（匹配键 = corpusSource+remoteId）
+    const existingByRemoteId = await memoryItemService.buildThirdPartyCorpusRemoteIdMap(
+      input.source
+    )
+
     for (const row of parsed) {
       const itemInput = {
         payload: {
@@ -140,7 +145,7 @@ async function runImport(input: {
         captureEntry: 'import' as const
       }
 
-      await memoryItemService.upsertBookmarkFromThirdPartyCorpus(itemInput)
+      await memoryItemService.upsertBookmarkFromThirdPartyCorpus(itemInput, existingByRemoteId)
       importedCount += 1
 
       if (importedCount % 5 === 0 || importedCount === parsed.length) {
@@ -154,6 +159,7 @@ async function runImport(input: {
       }
     }
 
+    // alignment 改前即整批结束一次失效（非逐条）；保持原时机
     invalidateBookmarkSyncAlignmentCache()
 
     const finishedAt = new Date().toISOString()

@@ -2,6 +2,7 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v12：预览 LRU 聚合 meta + LRU 复合索引；摘录去重 `dedupeSourceKey` 索引 + meta。
  * v11：框选裁剪 `memory_region_previews`（本地-only；不进 Backup / 云同步）。
  * v10：B 层画像事实 `portrait_facts`（本地-only；不上云；不进 Backup）。
  * v9：浏览行为聚合 `behavior_stats`（本地-only；不上云；不进 Backup）。
@@ -9,7 +10,7 @@ export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 11 as const
+export const MEMORY_DATABASE_VERSION = 12 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -52,6 +53,18 @@ export const MEMORY_NOTE_EMBEDDING_STORE = 'memory_note_embeddings' as const
 export const MEMORY_PAGE_PREVIEW_STORE = 'memory_page_previews' as const
 
 /**
+ * 页预览每 owner 一条：持久化总字节（LRU 字节上限用；可自愈重算）。
+ * keyPath = ownerId。
+ */
+export const MEMORY_PAGE_PREVIEW_META_STORE = 'memory_page_preview_meta' as const
+
+/**
+ * 摘录去重索引回填标记（每 owner 一条；本地-only）。
+ * keyPath = ownerId。
+ */
+export const EXCERPT_DEDUPE_META_STORE = 'excerpt_dedupe_meta' as const
+
+/**
  * 浏览行为聚合（独立；本地-only；不上云；不进 Backup）。
  * keyPath = [ownerId, url]（url 已去 fragment）。
  */
@@ -78,6 +91,9 @@ export const MEMORY_REGION_PREVIEW_INDEX_BY_OWNER = 'by_owner' as const
 /** ownerId + capturedAt，按捕获时间淘汰最旧。 */
 export const MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED = 'by_owner_captured' as const
 
+/** capturedAt 全局序（框选裁剪全局条数上限淘汰；不加载 value）。 */
+export const MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED = 'by_captured' as const
+
 /** ownerId + domain，按域名枚举。 */
 export const BEHAVIOR_STATS_INDEX_BY_OWNER_DOMAIN = 'by_owner_domain' as const
 
@@ -99,6 +115,12 @@ export const MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER = 'by_owner' as const
 /** ownerId + lastShownAt，LRU 淘汰最久未展示。 */
 export const MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN = 'by_owner_shown' as const
 
+/**
+ * ownerId + lastShownAt + capturedAt + byteSize：
+ * openKeyCursor 按 LRU 序淘汰且能读到 byteSize，不加载 ArrayBuffer。
+ */
+export const MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN_LRU = 'by_owner_shown_lru' as const
+
 /** ownerId + sourceMemoryItemId，按源查命题。 */
 export const MEMORY_NOTES_INDEX_BY_OWNER_SOURCE = 'by_owner_source' as const
 
@@ -119,6 +141,12 @@ export const MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED = 'by_owner_type_updated' a
 
 /** ownerId + Chrome 书签 ID，导入时 upsert。 */
 export const MEMORY_ITEM_INDEX_BY_OWNER_CHROME_BOOKMARK = 'by_owner_chrome_bookmark' as const
+
+/**
+ * ownerId + type + payload.dedupeSourceKey：
+ * 摘录保存去重收窄到同来源身份候选集（禁止写锁内扫全类型）。
+ */
+export const MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE = 'by_owner_type_dedupe_source' as const
 
 /** 每批 bulk 写入条数（单事务 putMany）。 */
 export const MEMORY_ITEM_BULK_IMPORT_BATCH_SIZE = 2000 as const

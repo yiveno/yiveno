@@ -15,6 +15,7 @@ import {
   type BookmarkPayload,
   type TextExcerptPayload
 } from '@/core/memory/payload'
+import { getTextExcerptSourceIdentity } from '@/core/memory/text-excerpt-source'
 
 type TimestampProvider = () => string
 
@@ -187,7 +188,9 @@ export function createTextExcerptMemoryItem(input: TextExcerptBuildInput): TextE
     (input.payload.sourceUrl ? extractDomainFromUrl(input.payload.sourceUrl) : undefined)
   const payload = TextExcerptPayloadSchema.parse({
     ...input.payload,
-    ...(domain !== undefined ? { domain } : {})
+    ...(domain !== undefined ? { domain } : {}),
+    // 本机去重索引键；与 createTextExcerpt 匹配口径一致
+    dedupeSourceKey: getTextExcerptSourceIdentity(input.payload)
   })
 
   // clues.title：调用方派生标题优先，其次 pageTitle（手动页标题恒空）

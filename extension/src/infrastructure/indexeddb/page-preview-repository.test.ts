@@ -10,11 +10,15 @@ import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/lo
 import { shouldSkipOpenBackfillForThrottle } from '@/application/memory/page-preview-capture-service'
 import {
   MEMORY_DATABASE_VERSION,
+  MEMORY_PAGE_PREVIEW_META_STORE,
   MEMORY_PAGE_PREVIEW_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
-import { indexedDBManager } from '@/infrastructure/indexeddb/manager'
-import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
+import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
+import {
+  pagePreviewRepository,
+  setPagePreviewLruLimitsForTests
+} from '@/infrastructure/indexeddb/page-preview-repository'
 import {
   buildPagePreviewId,
   isCapturablePagePreviewUrl,
@@ -92,6 +96,7 @@ describe('page-preview url helpers', () => {
 
 describe('pagePreviewRepository', () => {
   beforeEach(async () => {
+    setPagePreviewLruLimitsForTests(null)
     resetMemoryDatabaseInitializationForTests()
     vi.stubGlobal(
       'chrome',
@@ -186,6 +191,122 @@ describe('pagePreviewRepository', () => {
     expect(await pagePreviewRepository.listByOwner(ownerId)).toHaveLength(2)
     expect(await pagePreviewRepository.clearOwner(ownerId)).toBe(2)
     expect(await pagePreviewRepository.listByOwner(ownerId)).toHaveLength(0)
+  })
+
+  it('putRecord 不调用 store.getAll；超条数淘汰最旧且计数回落；meta 缺失自愈', async () => {
+    setPagePreviewLruLimitsForTests({ maxEntries: 2, maxBytes: 10_000 })
+    const getAllSpy = vi.spyOn(IDBObjectStore.prototype, 'getAll')
+
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, 'https://example.com/lru-old'),
+      ownerId,
+      urlKey: 'https://example.com/lru-old',
+      blob: jpegBlob(20),
+      byteSize: 20,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-01T00:00:00.000Z',
+      lastShownAt: '2026-01-01T00:00:00.000Z',
+      source: 'capture'
+    })
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, 'https://example.com/lru-mid'),
+      ownerId,
+      urlKey: 'https://example.com/lru-mid',
+      blob: jpegBlob(30),
+      byteSize: 30,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-02T00:00:00.000Z',
+      lastShownAt: '2026-01-02T00:00:00.000Z',
+      source: 'capture'
+    })
+    getAllSpy.mockClear()
+    const putKeep = await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, 'https://example.com/lru-keep'),
+      ownerId,
+      urlKey: 'https://example.com/lru-keep',
+      blob: jpegBlob(40),
+      byteSize: 40,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-03T00:00:00.000Z',
+      lastShownAt: '2026-01-03T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(getAllSpy).not.toHaveBeenCalled()
+    expect(putKeep.evicted).toBe(1)
+    expect(await pagePreviewRepository.getByUrl(ownerId, 'https://example.com/lru-old')).toBeNull()
+    expect(
+      await pagePreviewRepository.getByUrl(ownerId, 'https://example.com/lru-keep')
+    ).not.toBeNull()
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(70)
+
+    await pagePreviewRepository.deleteByUrl(ownerId, 'https://example.com/lru-mid')
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(40)
+
+    await indexedDBManager.withTransaction(
+      MEMORY_PAGE_PREVIEW_META_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(
+          transaction.objectStore(MEMORY_PAGE_PREVIEW_META_STORE).delete(ownerId)
+        )
+      }
+    )
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(40)
+    getAllSpy.mockRestore()
+  })
+
+  it('超字节上限时继续淘汰最旧且保留刚写入', async () => {
+    setPagePreviewLruLimitsForTests({ maxEntries: 100, maxBytes: 100 })
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, 'https://example.com/bytes-a'),
+      ownerId,
+      urlKey: 'https://example.com/bytes-a',
+      blob: jpegBlob(80),
+      byteSize: 80,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-01T00:00:00.000Z',
+      lastShownAt: '2026-01-01T00:00:00.000Z',
+      source: 'capture'
+    })
+    // 写入 B 时 total=160>100 → 当场淘汰 A
+    const putB = await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, 'https://example.com/bytes-b'),
+      ownerId,
+      urlKey: 'https://example.com/bytes-b',
+      blob: jpegBlob(80),
+      byteSize: 80,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-02T00:00:00.000Z',
+      lastShownAt: '2026-01-02T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(putB.evicted).toBe(1)
+    expect(await pagePreviewRepository.getByUrl(ownerId, 'https://example.com/bytes-a')).toBeNull()
+
+    // 写入 keep 时 total=130>100 → 淘汰 B，保留 keep
+    const result = await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(ownerId, 'https://example.com/bytes-keep'),
+      ownerId,
+      urlKey: 'https://example.com/bytes-keep',
+      blob: jpegBlob(50),
+      byteSize: 50,
+      width: 320,
+      height: 100,
+      capturedAt: '2026-01-03T00:00:00.000Z',
+      lastShownAt: '2026-01-03T00:00:00.000Z',
+      source: 'capture'
+    })
+    expect(result.evicted).toBe(1)
+    expect(await pagePreviewRepository.getByUrl(ownerId, 'https://example.com/bytes-b')).toBeNull()
+    expect(
+      await pagePreviewRepository.getByUrl(ownerId, 'https://example.com/bytes-keep')
+    ).not.toBeNull()
+    expect(await pagePreviewRepository.getTotalBytesForOwner(ownerId)).toBe(50)
   })
 })
 

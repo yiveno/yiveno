@@ -8,14 +8,17 @@ import {
   clearBehaviorHistoryImportState
 } from '@/application/behavior/import-behavior-history-service'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
+import { EXCERPT_DEDUPE_META_STORE } from '@/infrastructure/indexeddb/constants'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
+import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
@@ -38,7 +41,7 @@ export type PurgeOwnerLocalDataResult = {
 }
 
 /**
- * 硬清指定 owner 本机全部 Memory 相关表（12 店）至 0 行。
+ * 硬清指定 owner 本机全部 Memory 相关表（含预览 meta / 摘录去重 meta）至 0 行。
  * 可选连带清全局隐私缓存键。
  */
 export async function purgeOwnerLocalData(
@@ -67,6 +70,14 @@ export async function purgeOwnerLocalData(
     await pagePreviewRepository.clearOwner(ownerId)
     await regionPreviewRepository.clearOwner(ownerId)
     await portraitFactsRepository.clearByOwner(ownerId)
+    await initializeMemoryDatabase()
+    await indexedDBManager.withTransaction(
+      EXCERPT_DEDUPE_META_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(transaction.objectStore(EXCERPT_DEDUPE_META_STORE).delete(ownerId))
+      }
+    )
     // 先取消在途导入，再清 behavior_stats，避免清除后被在途写回
     await cancelBehaviorHistoryImport()
     await behaviorStatsRepository.clearByOwner(ownerId)

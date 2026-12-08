@@ -54,7 +54,12 @@ export const TextExcerptPayloadSchema = z.object({
    * 来源标记；缺省视为用户摘录（兼容旧数据与云同步）。
    * auto_extract = 打开页自动提炼，不参与自循环触发。
    */
-  origin: TextExcerptOriginSchema.optional()
+  origin: TextExcerptOriginSchema.optional(),
+  /**
+   * 本机去重来源键（= getTextExcerptSourceIdentity；写入时填；旧行可缺，回填后进索引）。
+   * 允许空串（无 URL/无 label 的手动摘录）。
+   */
+  dedupeSourceKey: z.string().optional()
 })
 
 export type TextExcerptPayload = z.infer<typeof TextExcerptPayloadSchema>

@@ -26,9 +26,11 @@ import {
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
 import {
+  EXCERPT_DEDUPE_META_STORE,
   KEYWORD_INDEX_PUT_MANY_INCREMENTAL_MAX,
   MEMORY_ITEM_INDEX_BY_OWNER,
   MEMORY_ITEM_INDEX_BY_OWNER_CHROME_BOOKMARK,
+  MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_UPDATED,
   MEMORY_ITEM_STORE
@@ -158,6 +160,7 @@ export class MemoryItemRepository {
    * normalizedText = trim + 10_000 截断（与 `normalizeTextExcerptSelection` 一致；不做空白/大小写折叠）。
    * **不要**复用 Dreaming 折叠键（折叠键不拼来源身份，跨页同句会折）。
    * 软删行不参与匹配（删除是明确意图，重存应建新条）。
+   * 查找走 `by_owner_type_dedupe_source` 收窄候选；禁止写锁内扫全类型。
    */
   async createTextExcerpt(
     input: CreateTextExcerptInput
@@ -167,9 +170,11 @@ export class MemoryItemRepository {
       throw new Error('createTextExcerpt 期望 text_excerpt')
     }
     const normalizedText = normalizeExcerptDedupeText(candidate.payload.selectedText)
-    const sourceIdentity = getTextExcerptSourceIdentity(candidate.payload)
+    const sourceIdentity =
+      candidate.payload.dedupeSourceKey ?? getTextExcerptSourceIdentity(candidate.payload)
 
     await this.ensureReady()
+    await this.ensureExcerptDedupeSourceKeysBackfilled(candidate.ownerId)
 
     // 同一 readwrite 事务内先查后写，防并发重复保存竞态
     const found = await indexedDBManager.withTransaction(
@@ -177,54 +182,99 @@ export class MemoryItemRepository {
       'readwrite',
       async transaction => {
         const store = transaction.objectStore(MEMORY_ITEM_STORE)
-        const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED)
-        const range = IDBKeyRange.bound(
-          [candidate.ownerId, 'text_excerpt', ''],
-          [candidate.ownerId, 'text_excerpt', '\uffff']
+        const dedupeIndex = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE)
+        const raws = await requestToPromise(
+          dedupeIndex.getAll([candidate.ownerId, 'text_excerpt', sourceIdentity])
         )
+        const candidates = (Array.isArray(raws) ? raws : raws == null ? [] : [raws])
+          .map(raw => safeParseMemoryItem(raw))
+          .filter((item): item is MemoryItem => item != null)
 
-        const existing = await new Promise<MemoryItem | null>((resolve, reject) => {
-          const request = index.openCursor(range, 'prev')
-          request.onsuccess = () => {
-            const cursor = request.result
-            if (!cursor) {
-              resolve(null)
-              return
-            }
-            const item = safeParseMemoryItem(cursor.value)
-            if (
-              item &&
+        const existing =
+          candidates.find(
+            item =>
               item.type === 'text_excerpt' &&
               item.deletedAt == null &&
               getTextExcerptSourceIdentity(item.payload) === sourceIdentity &&
               normalizeExcerptDedupeText(item.payload.selectedText) === normalizedText
-            ) {
-              resolve(item)
-              return
-            }
-            cursor.continue()
-          }
-          request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
-        })
+          ) ?? null
 
         if (existing) {
           // 命中：不 put、不写倒排、不写 duplicate-group（落库时已写过）
-          return { item: existing, duplicate: true as const }
+          return { item: existing, duplicate: true as const, candidateCount: candidates.length }
         }
 
         // 未命中：事务内落库；token diff / dreaming 在事务外走 put 同款副作用
         await requestToPromise(store.put(MemoryItemSchema.parse(candidate)))
-        return { item: candidate, duplicate: false as const }
+        return { item: candidate, duplicate: false as const, candidateCount: candidates.length }
       }
     )
 
     if (found.duplicate) {
-      return found
+      return { item: found.item, duplicate: true }
     }
 
     // 复用 put 的 token-diff + dreaming-link 副作用（新建路径；无 previous）
     await this.applyPutSideEffects(found.item, null)
-    return found
+    return { item: found.item, duplicate: false }
+  }
+
+  /**
+   * 旧库缺 `payload.dedupeSourceKey` 时一次性回填并打 meta（自愈；正常路径不再全类型扫描）。
+   */
+  private async ensureExcerptDedupeSourceKeysBackfilled(ownerId: string): Promise<void> {
+    const meta = await indexedDBManager.withTransaction(
+      EXCERPT_DEDUPE_META_STORE,
+      'readonly',
+      async transaction => {
+        return requestToPromise(transaction.objectStore(EXCERPT_DEDUPE_META_STORE).get(ownerId))
+      }
+    )
+    if (meta && typeof meta === 'object' && 'backfilledAt' in meta) {
+      return
+    }
+
+    await indexedDBManager.withTransaction(
+      [MEMORY_ITEM_STORE, EXCERPT_DEDUPE_META_STORE],
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_ITEM_STORE)
+        const metaStore = transaction.objectStore(EXCERPT_DEDUPE_META_STORE)
+        const typeIndex = store.index(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED)
+        const range = IDBKeyRange.bound(
+          [ownerId, 'text_excerpt', ''],
+          [ownerId, 'text_excerpt', '\uffff']
+        )
+        await new Promise<void>((resolve, reject) => {
+          const request = typeIndex.openCursor(range)
+          request.onsuccess = () => {
+            const cursor = request.result
+            if (!cursor) {
+              resolve()
+              return
+            }
+            const item = safeParseMemoryItem(cursor.value)
+            if (item && item.type === 'text_excerpt') {
+              const key = item.payload.dedupeSourceKey ?? getTextExcerptSourceIdentity(item.payload)
+              if (item.payload.dedupeSourceKey !== key) {
+                const next: MemoryItem = {
+                  ...item,
+                  payload: { ...item.payload, dedupeSourceKey: key }
+                }
+                void requestToPromise(cursor.update(MemoryItemSchema.parse(next)))
+                  .then(() => cursor.continue())
+                  .catch(reject)
+                return
+              }
+            }
+            cursor.continue()
+          }
+          request.onerror = () => reject(request.error ?? new Error('摘录去重回填游标失败'))
+        })
+        await requestToPromise(metaStore.put({ ownerId, backfilledAt: new Date().toISOString() }))
+      }
+    )
+    logger.info('Memory', '摘录去重 dedupeSourceKey 已回填', { ownerId })
   }
 
   /** 按 ID 读取；ownerId 不匹配或已软删时返回 null（除非 includeDeleted）。 */
@@ -353,10 +403,39 @@ export class MemoryItemRepository {
   }
 
   /**
+   * 单遍扫描当前 owner 未软删书签，按 `corpusSource + remoteId` 建导入映射。
+   * 键口径与 {@link upsertBookmarkFromThirdPartyCorpus} 匹配条件一致（不含 sourceUrl）。
+   */
+  async buildThirdPartyCorpusRemoteIdMap(
+    corpusSource: ThirdPartyCorpusSource
+  ): Promise<Map<string, MemoryItem>> {
+    const existingItems = await this.listByOwnerExhaustive({
+      type: 'bookmark',
+      scanLabel: 'buildThirdPartyCorpusRemoteIdMap'
+    })
+    const map = new Map<string, MemoryItem>()
+    for (const item of existingItems) {
+      if (
+        item.type === 'bookmark' &&
+        item.payload.corpusSource === corpusSource &&
+        item.payload.remoteId &&
+        item.deletedAt == null
+      ) {
+        map.set(item.payload.remoteId, item)
+      }
+    }
+    return map
+  }
+
+  /**
    * 从第三方语料导出 upsert Bookmark（corpusSource + remoteId 幂等）。
    * 保留已有 note / 行为字段。
+   * @param existingByRemoteId 导入批次传入的内存映射；有则 O(1) 查，并在新建/更新后回写，避免逐条全表扫描。
    */
-  async upsertBookmarkFromThirdPartyCorpus(input: CreateBookmarkInput): Promise<MemoryItem> {
+  async upsertBookmarkFromThirdPartyCorpus(
+    input: CreateBookmarkInput,
+    existingByRemoteId?: Map<string, MemoryItem>
+  ): Promise<MemoryItem> {
     const corpusSource = input.payload.corpusSource
     const remoteId = input.payload.remoteId
     if (!corpusSource || !remoteId) {
@@ -367,23 +446,30 @@ export class MemoryItemRepository {
     }
 
     const ownerId = await getCurrentOwnerId()
-    const existingItems = await this.listByOwnerExhaustive({
-      type: 'bookmark',
-      scanLabel: 'upsertBookmarkFromThirdPartyCorpus'
-    })
-    const existing = existingItems.find(
-      item =>
-        item.type === 'bookmark' &&
-        item.payload.corpusSource === corpusSource &&
-        item.payload.remoteId === remoteId &&
-        item.deletedAt == null
-    )
+    let existing: MemoryItem | undefined
+    if (existingByRemoteId) {
+      existing = existingByRemoteId.get(remoteId)
+    } else {
+      const existingItems = await this.listByOwnerExhaustive({
+        type: 'bookmark',
+        scanLabel: 'upsertBookmarkFromThirdPartyCorpus'
+      })
+      existing = existingItems.find(
+        item =>
+          item.type === 'bookmark' &&
+          item.payload.corpusSource === corpusSource &&
+          item.payload.remoteId === remoteId &&
+          item.deletedAt == null
+      )
+    }
 
     if (!existing || existing.type !== 'bookmark') {
-      return this.createBookmark({
+      const created = await this.createBookmark({
         ...input,
         captureEntry: input.captureEntry ?? 'import'
       })
+      existingByRemoteId?.set(remoteId, created)
+      return created
     }
 
     const [profile] = await Promise.all([getOrCreateLocalProfile()])
@@ -415,6 +501,7 @@ export class MemoryItemRepository {
     }
 
     await this.put(merged)
+    existingByRemoteId?.set(remoteId, merged)
     return merged
   }
 

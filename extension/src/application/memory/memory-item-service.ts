@@ -52,9 +52,24 @@ export class MemoryItemService {
     return this.repository.upsertBookmarkFromChrome(input)
   }
 
-  /** 第三方语料导出 upsert（§5.10.6；不调度 LLM，与 bulk 书签一致）。 */
-  async upsertBookmarkFromThirdPartyCorpus(input: CreateBookmarkInput): Promise<MemoryItem> {
-    return this.repository.upsertBookmarkFromThirdPartyCorpus(input)
+  /**
+   * 单遍建第三方导入 remoteId → MemoryItem 映射（供批量 upsert 复用）。
+   */
+  async buildThirdPartyCorpusRemoteIdMap(
+    corpusSource: ThirdPartyCorpusSource
+  ): Promise<Map<string, MemoryItem>> {
+    return this.repository.buildThirdPartyCorpusRemoteIdMap(corpusSource)
+  }
+
+  /**
+   * 第三方语料导出 upsert（§5.10.6；不调度 LLM，与 bulk 书签一致）。
+   * @param existingByRemoteId 导入批次内存映射；传入后避免逐条全表扫描。
+   */
+  async upsertBookmarkFromThirdPartyCorpus(
+    input: CreateBookmarkInput,
+    existingByRemoteId?: Map<string, MemoryItem>
+  ): Promise<MemoryItem> {
+    return this.repository.upsertBookmarkFromThirdPartyCorpus(input, existingByRemoteId)
   }
 
   /** 统计指定第三方来源的未软删 bookmark 条数。 */

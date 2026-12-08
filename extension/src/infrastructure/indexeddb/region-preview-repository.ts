@@ -4,18 +4,30 @@
  */
 
 import {
+  MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
-  pickRegionPreviewEvictionVictims,
   REGION_PREVIEW_MAX_ENTRIES,
   RegionPreviewMetaSchema,
   type RegionPreviewStoredRow
 } from '@/infrastructure/indexeddb/region-preview-types'
 import { logger } from '@/infrastructure/logging/logger'
+
+/** 测试用：覆盖全局条数上限；生产保持 null。 */
+let regionPreviewMaxEntriesForTests: number | null = null
+
+/** 测试钩子：设置/清空全局条数上限覆盖。 */
+export function setRegionPreviewMaxEntriesForTests(maxEntries: number | null): void {
+  regionPreviewMaxEntriesForTests = maxEntries
+}
+
+function resolveRegionPreviewMaxEntries(): number {
+  return regionPreviewMaxEntriesForTests ?? REGION_PREVIEW_MAX_ENTRIES
+}
 
 function isArrayBuffer(value: unknown): value is ArrayBuffer {
   return value instanceof ArrayBuffer
@@ -74,6 +86,11 @@ export class RegionPreviewRepository {
     )
   }
 
+  /**
+   * 写入框选裁剪；超全局条数上限时按 capturedAt 升序淘汰最旧。
+   * 禁止 getAll；条数用 count；openKeyCursor 不加载 ArrayBuffer。
+   * 刚写入 keepId 不淘汰（与改前一致）。无字节上限（改前亦无）。
+   */
   async put(row: RegionPreviewStoredRow): Promise<void> {
     await this.ensureReady()
     const meta = RegionPreviewMetaSchema.parse({
@@ -101,18 +118,35 @@ export class RegionPreviewRepository {
         const store = transaction.objectStore(MEMORY_REGION_PREVIEW_STORE)
         await requestToPromise(store.put(stored))
 
-        const allRaw = (await requestToPromise(store.getAll())) as unknown[]
-        const candidates = allRaw
-          .map(parseStoredRow)
-          .filter((r): r is RegionPreviewStoredRow => r !== null)
-          .map(r => ({ id: r.id, capturedAt: r.capturedAt }))
-        const victims = pickRegionPreviewEvictionVictims(
-          candidates,
-          stored.id,
-          REGION_PREVIEW_MAX_ENTRIES
-        )
-        for (const id of victims) {
-          await requestToPromise(store.delete(id))
+        const maxEntries = resolveRegionPreviewMaxEntries()
+        let liveCount = await requestToPromise(store.count())
+        const capturedIndex = store.index(MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED)
+        const victims: string[] = []
+        while (liveCount > maxEntries) {
+          const victimId = await new Promise<string | null>((resolve, reject) => {
+            const request = capturedIndex.openKeyCursor(null, 'next')
+            request.onsuccess = () => {
+              const cursor = request.result
+              if (!cursor) {
+                resolve(null)
+                return
+              }
+              const primaryKey = String(cursor.primaryKey)
+              if (primaryKey === stored.id) {
+                cursor.continue()
+                return
+              }
+              resolve(primaryKey)
+            }
+            request.onerror = () =>
+              reject(request.error ?? new Error('region_preview LRU keyCursor 失败'))
+          })
+          if (!victimId) {
+            break
+          }
+          await requestToPromise(store.delete(victimId))
+          liveCount -= 1
+          victims.push(victimId)
         }
         if (victims.length > 0) {
           logger.info('RegionPreview', '淘汰旧框选裁剪', {

@@ -4,6 +4,7 @@ const {
   hardDeleteByCorpusSourceMock,
   clearThirdPartyCorpusImportStateMock,
   invalidateBookmarkSyncAlignmentCacheMock,
+  buildThirdPartyCorpusRemoteIdMapMock,
   upsertBookmarkFromThirdPartyCorpusMock,
   writeThirdPartyCorpusImportStateMock,
   parseThirdPartyCorpusExportMock
@@ -11,6 +12,7 @@ const {
   hardDeleteByCorpusSourceMock: vi.fn(),
   clearThirdPartyCorpusImportStateMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
+  buildThirdPartyCorpusRemoteIdMapMock: vi.fn(),
   upsertBookmarkFromThirdPartyCorpusMock: vi.fn(),
   writeThirdPartyCorpusImportStateMock: vi.fn(),
   parseThirdPartyCorpusExportMock: vi.fn()
@@ -19,6 +21,7 @@ const {
 vi.mock('@/application/memory/memory-item-service', () => ({
   memoryItemService: {
     hardDeleteByCorpusSource: hardDeleteByCorpusSourceMock,
+    buildThirdPartyCorpusRemoteIdMap: buildThirdPartyCorpusRemoteIdMapMock,
     upsertBookmarkFromThirdPartyCorpus: upsertBookmarkFromThirdPartyCorpusMock
   }
 }))
@@ -66,12 +69,14 @@ describe('import-third-party-corpus-service 对齐缓存（已有失效）', () 
       { title: 'A', url: 'https://a.example.com', remoteId: '1' }
     ])
     writeThirdPartyCorpusImportStateMock.mockResolvedValue(undefined)
+    buildThirdPartyCorpusRemoteIdMapMock.mockResolvedValue(new Map())
     upsertBookmarkFromThirdPartyCorpusMock.mockResolvedValue({ id: 'x' })
 
     await importThirdPartyCorpusExport({
       source: 'pocket',
       content: 'dummy'
     })
+    expect(buildThirdPartyCorpusRemoteIdMapMock).toHaveBeenCalledOnce()
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
   })
 })

@@ -5,6 +5,7 @@ import {
   MEMORY_DATABASE_VERSION,
   MEMORY_ITEM_INDEX_BY_OWNER,
   MEMORY_ITEM_INDEX_BY_OWNER_CHROME_BOOKMARK,
+  MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_UPDATED,
   MEMORY_ITEM_STORE,
@@ -19,7 +20,10 @@ import {
   MEMORY_NOTES_STORE,
   MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER,
   MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN,
+  MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN_LRU,
+  MEMORY_PAGE_PREVIEW_META_STORE,
   MEMORY_PAGE_PREVIEW_STORE,
+  EXCERPT_DEDUPE_META_STORE,
   BEHAVIOR_STATS_STORE,
   BEHAVIOR_STATS_INDEX_BY_OWNER_DOMAIN,
   BEHAVIOR_STATS_INDEX_BY_OWNER_LAST_VISIT,
@@ -28,11 +32,12 @@ import {
   PORTRAIT_FACTS_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
-  MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED
+  MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
+  MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED
 } from '@/infrastructure/indexeddb/constants'
 import type { IndexedDBDefinition } from '@/infrastructure/indexeddb/manager'
 
-/** 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪。 */
+/** 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引。 */
 function upgradeMemoryDatabase(
   database: IDBDatabase,
   transaction: IDBTransaction,
@@ -177,6 +182,41 @@ function upgradeMemoryDatabase(
       regionStore.createIndex(
         MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
         ['ownerId', 'capturedAt'],
+        { unique: false }
+      )
+    }
+  }
+
+  // v12：预览 LRU 不 getAll；摘录去重索引；只建 store/索引，不做全库回填。
+  if (oldVersion < 12) {
+    if (!database.objectStoreNames.contains(MEMORY_PAGE_PREVIEW_META_STORE)) {
+      database.createObjectStore(MEMORY_PAGE_PREVIEW_META_STORE, { keyPath: 'ownerId' })
+    }
+    if (!database.objectStoreNames.contains(EXCERPT_DEDUPE_META_STORE)) {
+      database.createObjectStore(EXCERPT_DEDUPE_META_STORE, { keyPath: 'ownerId' })
+    }
+    if (database.objectStoreNames.contains(MEMORY_PAGE_PREVIEW_STORE)) {
+      const previewStore = transaction.objectStore(MEMORY_PAGE_PREVIEW_STORE)
+      if (!previewStore.indexNames.contains(MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN_LRU)) {
+        previewStore.createIndex(
+          MEMORY_PAGE_PREVIEW_INDEX_BY_OWNER_SHOWN_LRU,
+          ['ownerId', 'lastShownAt', 'capturedAt', 'byteSize'],
+          { unique: false }
+        )
+      }
+    }
+    if (database.objectStoreNames.contains(MEMORY_REGION_PREVIEW_STORE)) {
+      const regionStore = transaction.objectStore(MEMORY_REGION_PREVIEW_STORE)
+      if (!regionStore.indexNames.contains(MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED)) {
+        regionStore.createIndex(MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED, 'capturedAt', {
+          unique: false
+        })
+      }
+    }
+    if (!store.indexNames.contains(MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE)) {
+      store.createIndex(
+        MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE,
+        ['ownerId', 'type', 'payload.dedupeSourceKey'],
         { unique: false }
       )
     }

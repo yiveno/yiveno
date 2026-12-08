@@ -482,6 +482,83 @@ describe('memory-item-repository', () => {
     expect(await memoryItemRepository.listByOwner({ type: 'text_excerpt' })).toHaveLength(1)
   })
 
+  it('createTextExcerpt 去重索引：同文不同源新建；同源不同文新建；软删不参与；候选不扫全库', async () => {
+    const sharedText = 'indexed dedupe shared body'
+    // 噪声：其它来源大量摘录（若全类型扫描会扫到）
+    for (let index = 0; index < 40; index += 1) {
+      await memoryItemRepository.createTextExcerpt({
+        payload: {
+          selectedText: `noise body ${index}`,
+          sourceUrl: `https://noise.example.com/${index}`,
+          pageTitle: `Noise ${index}`
+        },
+        captureEntry: 'selection_toolbar'
+      })
+    }
+
+    const a = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: sharedText,
+        sourceUrl: 'https://example.com/a',
+        pageTitle: 'A'
+      },
+      captureEntry: 'selection_toolbar'
+    })
+    const b = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: sharedText,
+        sourceUrl: 'https://example.com/b',
+        pageTitle: 'B'
+      },
+      captureEntry: 'selection_toolbar'
+    })
+    expect(a.duplicate).toBe(false)
+    expect(b.duplicate).toBe(false)
+    expect(a.item.id).not.toBe(b.item.id)
+
+    const sameSourceDifferentText = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'indexed dedupe other body',
+        sourceUrl: 'https://example.com/a',
+        pageTitle: 'A'
+      },
+      captureEntry: 'selection_toolbar'
+    })
+    expect(sameSourceDifferentText.duplicate).toBe(false)
+
+    const getAllSpy = vi.spyOn(IDBIndex.prototype, 'getAll')
+    const dup = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: sharedText,
+        sourceUrl: 'https://example.com/a',
+        pageTitle: 'A'
+      },
+      captureEntry: 'selection_toolbar'
+    })
+    expect(dup.duplicate).toBe(true)
+    expect(dup.item.id).toBe(a.item.id)
+
+    // 去重查找走 by_owner_type_dedupe_source.getAll；候选应远小于全库 40+ 条
+    const dedupeGets = getAllSpy.mock.calls.filter(call => {
+      const key = call[0]
+      return Array.isArray(key) && key[1] === 'text_excerpt' && key[2] === 'https://example.com/a'
+    })
+    expect(dedupeGets.length).toBeGreaterThanOrEqual(1)
+    getAllSpy.mockRestore()
+
+    await memoryItemRepository.softDelete(a.item.id)
+    const afterSoft = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: sharedText,
+        sourceUrl: 'https://example.com/a',
+        pageTitle: 'A'
+      },
+      captureEntry: 'selection_toolbar'
+    })
+    expect(afterSoft.duplicate).toBe(false)
+    expect(afterSoft.item.id).not.toBe(a.item.id)
+  })
+
   it('countActiveByCorpusSource：0 / 部分来源 / 硬删后归零', async () => {
     expect(await memoryItemRepository.countActiveByCorpusSource('raindrop')).toBe(0)
 

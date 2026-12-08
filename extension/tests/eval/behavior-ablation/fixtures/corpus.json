@@ -8,7 +8,8 @@
       "selectedText": "Bench notes: pressure profiling changed extraction more than another espresso machine coffee tweak.",
       "sourceUrl": "https://homebarista.example.com/ablation/espresso/pressure-0",
       "pageTitle": "espresso machine coffee notes on pressure profiling",
-      "domain": "homebarista.example.com"
+      "domain": "homebarista.example.com",
+      "dedupeSourceKey": "https://homebarista.example.com/ablation/espresso/pressure-0"
     },
     "clues": {
       "keywords": ["espresso", "machine", "coffee", "brew", "pressure", "profiling"],
@@ -57,7 +58,8 @@
       "selectedText": "Deep dive into dual boiler for daily espresso machine coffee workflows at home.",
       "sourceUrl": "https://notes.example.com/ablation/espresso/dual-1",
       "pageTitle": "dual boiler guide for home espresso machine coffee",
-      "domain": "notes.example.com"
+      "domain": "notes.example.com",
+      "dedupeSourceKey": "https://notes.example.com/ablation/espresso/dual-1"
     },
     "clues": {
       "keywords": ["espresso", "machine", "coffee", "brew", "dual", "boiler"],
@@ -247,7 +249,8 @@
       "selectedText": "Deep dive into preinfusion ramp for daily espresso machine coffee workflows at home.",
       "sourceUrl": "https://notes.example.com/ablation/espresso/preinfusion-5",
       "pageTitle": "Saved espresso machine coffee article: preinfusion ramp",
-      "domain": "notes.example.com"
+      "domain": "notes.example.com",
+      "dedupeSourceKey": "https://notes.example.com/ablation/espresso/preinfusion-5"
     },
     "clues": {
       "keywords": ["espresso", "machine", "coffee", "brew", "preinfusion", "ramp", "article"],
@@ -296,7 +299,8 @@
       "selectedText": "Deep dive into flat burr for daily espresso machine coffee workflows at home.",
       "sourceUrl": "https://notes.example.com/ablation/espresso/flat-6",
       "pageTitle": "espresso machine coffee notes on flat burr",
-      "domain": "notes.example.com"
+      "domain": "notes.example.com",
+      "dedupeSourceKey": "https://notes.example.com/ablation/espresso/flat-6"
     },
     "clues": {
       "keywords": ["espresso", "machine", "coffee", "brew", "flat", "burr"],
@@ -345,7 +349,8 @@
       "selectedText": "Deep dive into volumetric dosing for daily espresso machine coffee workflows at home.",
       "sourceUrl": "https://coffee.example.com/ablation/espresso/volumetric-7",
       "pageTitle": "volumetric dosing guide for home espresso machine coffee",
-      "domain": "coffee.example.com"
+      "domain": "coffee.example.com",
+      "dedupeSourceKey": "https://coffee.example.com/ablation/espresso/volumetric-7"
     },
     "clues": {
       "keywords": ["espresso", "machine", "coffee", "brew", "volumetric", "dosing"],
@@ -394,7 +399,8 @@
       "selectedText": "Bench notes: grouphead gasket changed extraction more than another espresso machine coffee tweak.",
       "sourceUrl": "https://notes.example.com/ablation/espresso/grouphead-8",
       "pageTitle": "Saved espresso machine coffee article: grouphead gasket",
-      "domain": "notes.example.com"
+      "domain": "notes.example.com",
+      "dedupeSourceKey": "https://notes.example.com/ablation/espresso/grouphead-8"
     },
     "clues": {
       "keywords": ["espresso", "machine", "coffee", "brew", "grouphead", "gasket", "article"],
@@ -490,7 +496,8 @@
       "selectedText": "Practical privacy tracker cookie tip centered on fingerprint canvas without legal jargon.",
       "sourceUrl": "https://privacy.example.com/ablation/privacy/fingerprint-0",
       "pageTitle": "privacy tracker cookie briefing: fingerprint canvas",
-      "domain": "privacy.example.com"
+      "domain": "privacy.example.com",
+      "dedupeSourceKey": "https://privacy.example.com/ablation/privacy/fingerprint-0"
     },
     "clues": {
       "keywords": ["privacy", "tracker", "cookie", "consent", "fingerprint", "canvas", "song"],
@@ -539,7 +546,8 @@
       "selectedText": "Engineers argued about gdpr timeline while auditing privacy tracker cookie flows.",
       "sourceUrl": "https://news.example.com/ablation/privacy/gdpr-1",
       "pageTitle": "gdpr timeline checklist for privacy tracker cookie",
-      "domain": "news.example.com"
+      "domain": "news.example.com",
+      "dedupeSourceKey": "https://news.example.com/ablation/privacy/gdpr-1"
     },
     "clues": {
       "keywords": ["privacy", "tracker", "cookie", "consent", "gdpr", "timeline", "song"],
@@ -588,7 +596,8 @@
       "selectedText": "Engineers argued about cookie banner while auditing privacy tracker cookie flows.",
       "sourceUrl": "https://privacy.example.com/ablation/privacy/cookie-2",
       "pageTitle": "How cookie banner affects privacy tracker cookie",
-      "domain": "privacy.example.com"
+      "domain": "privacy.example.com",
+      "dedupeSourceKey": "https://privacy.example.com/ablation/privacy/cookie-2"
     },
     "clues": {
       "keywords": ["privacy", "tracker", "cookie", "consent", "banner", "song"],
@@ -684,7 +693,8 @@
       "selectedText": "Practical privacy tracker cookie tip centered on storage partition without legal jargon.",
       "sourceUrl": "https://news.example.com/ablation/privacy/storage-4",
       "pageTitle": "privacy tracker cookie briefing: storage partition",
-      "domain": "news.example.com"
+      "domain": "news.example.com",
+      "dedupeSourceKey": "https://news.example.com/ablation/privacy/storage-4"
     },
     "clues": {
       "keywords": ["privacy", "tracker", "cookie", "consent", "storage", "partition", "song"],
@@ -733,7 +743,8 @@
       "selectedText": "Engineers argued about referrer policy while auditing privacy tracker cookie flows.",
       "sourceUrl": "https://privacy.example.com/ablation/privacy/referrer-5",
       "pageTitle": "How referrer policy affects privacy tracker cookie",
-      "domain": "privacy.example.com"
+      "domain": "privacy.example.com",
+      "dedupeSourceKey": "https://privacy.example.com/ablation/privacy/referrer-5"
     },
     "clues": {
       "keywords": ["privacy", "tracker", "cookie", "consent", "referrer", "policy", "song"],
@@ -829,7 +840,8 @@
       "selectedText": "Practical privacy tracker cookie tip centered on att prompt without legal jargon.",
       "sourceUrl": "https://privacy.example.com/ablation/privacy/att-7",
       "pageTitle": "privacy tracker cookie briefing: att prompt",
-      "domain": "privacy.example.com"
+      "domain": "privacy.example.com",
+      "dedupeSourceKey": "https://privacy.example.com/ablation/privacy/att-7"
     },
     "clues": {
       "keywords": ["privacy", "tracker", "cookie", "consent", "att", "prompt", "song"],
@@ -972,7 +984,8 @@
       "selectedText": "Weekend hiking trail boots report focused on vibram sole after twenty miles.",
       "sourceUrl": "https://gear.example.com/ablation/hiking/vibram-0",
       "pageTitle": "Field notes on vibram sole for hiking trail boots",
-      "domain": "gear.example.com"
+      "domain": "gear.example.com",
+      "dedupeSourceKey": "https://gear.example.com/ablation/hiking/vibram-0"
     },
     "clues": {
       "keywords": ["hiking", "trail", "boots", "pack", "vibram", "sole", "code"],
@@ -1021,7 +1034,8 @@
       "selectedText": "Why goretex membrane mattered more than another hiking trail boots upgrade.",
       "sourceUrl": "https://gear.example.com/ablation/hiking/goretex-1",
       "pageTitle": "Field notes on goretex membrane for hiking trail boots",
-      "domain": "gear.example.com"
+      "domain": "gear.example.com",
+      "dedupeSourceKey": "https://gear.example.com/ablation/hiking/goretex-1"
     },
     "clues": {
       "keywords": ["hiking", "trail", "boots", "pack", "goretex", "membrane"],
@@ -1164,7 +1178,8 @@
       "selectedText": "Why hydration bladder mattered more than another hiking trail boots upgrade.",
       "sourceUrl": "https://outdoors.example.com/ablation/hiking/hydration-4",
       "pageTitle": "Field notes on hydration bladder for hiking trail boots",
-      "domain": "outdoors.example.com"
+      "domain": "outdoors.example.com",
+      "dedupeSourceKey": "https://outdoors.example.com/ablation/hiking/hydration-4"
     },
     "clues": {
       "keywords": ["hiking", "trail", "boots", "pack", "hydration", "bladder"],
@@ -1260,7 +1275,8 @@
       "selectedText": "Why alpine start mattered more than another hiking trail boots upgrade.",
       "sourceUrl": "https://trail.example.com/ablation/hiking/alpine-6",
       "pageTitle": "alpine start packing list",
-      "domain": "trail.example.com"
+      "domain": "trail.example.com",
+      "dedupeSourceKey": "https://trail.example.com/ablation/hiking/alpine-6"
     },
     "clues": {
       "keywords": ["hiking", "trail", "boots", "pack", "alpine", "start"],
@@ -1403,7 +1419,8 @@
       "selectedText": "Why bear canister mattered more than another hiking trail boots upgrade.",
       "sourceUrl": "https://outdoors.example.com/ablation/hiking/bear-9",
       "pageTitle": "hiking trail boots pick: bear canister",
-      "domain": "outdoors.example.com"
+      "domain": "outdoors.example.com",
+      "dedupeSourceKey": "https://outdoors.example.com/ablation/hiking/bear-9"
     },
     "clues": {
       "keywords": ["hiking", "trail", "boots", "pack", "bear", "canister"],
@@ -1499,7 +1516,8 @@
       "selectedText": "Short typescript types generic walkthrough of infer keyword with failing cases.",
       "sourceUrl": "https://dev.example.com/ablation/typescript/infer-1",
       "pageTitle": "infer keyword pitfalls",
-      "domain": "dev.example.com"
+      "domain": "dev.example.com",
+      "dedupeSourceKey": "https://dev.example.com/ablation/typescript/infer-1"
     },
     "clues": {
       "keywords": ["typescript", "types", "generic", "compiler", "infer", "keyword"],
@@ -1548,7 +1566,8 @@
       "selectedText": "Short typescript types generic walkthrough of branded types with failing cases.",
       "sourceUrl": "https://ts.example.com/ablation/typescript/branded-2",
       "pageTitle": "Notes on branded types in modern typescript types generic",
-      "domain": "ts.example.com"
+      "domain": "ts.example.com",
+      "dedupeSourceKey": "https://ts.example.com/ablation/typescript/branded-2"
     },
     "clues": {
       "keywords": ["typescript", "types", "generic", "compiler", "branded"],
@@ -1644,7 +1663,8 @@
       "selectedText": "Short typescript types generic walkthrough of template literals with failing cases.",
       "sourceUrl": "https://dev.example.com/ablation/typescript/template-4",
       "pageTitle": "typescript types generic pattern: template literals",
-      "domain": "dev.example.com"
+      "domain": "dev.example.com",
+      "dedupeSourceKey": "https://dev.example.com/ablation/typescript/template-4"
     },
     "clues": {
       "keywords": ["typescript", "types", "generic", "compiler", "template", "literals"],
@@ -1787,7 +1807,8 @@
       "selectedText": "Short typescript types generic walkthrough of declaration merging with failing cases.",
       "sourceUrl": "https://handbook.example.com/ablation/typescript/declaration-7",
       "pageTitle": "typescript types generic pattern: declaration merging",
-      "domain": "handbook.example.com"
+      "domain": "handbook.example.com",
+      "dedupeSourceKey": "https://handbook.example.com/ablation/typescript/declaration-7"
     },
     "clues": {
       "keywords": ["typescript", "types", "generic", "compiler", "declaration", "merging"],
@@ -2024,7 +2045,8 @@
       "selectedText": "Home cook notes for onigiri fillings using pantry japanese recipe kitchen staples.",
       "sourceUrl": "https://kitchen.example.com/ablation/japanese_food/onigiri-2",
       "pageTitle": "japanese recipe kitchen: onigiri fillings",
-      "domain": "kitchen.example.com"
+      "domain": "kitchen.example.com",
+      "dedupeSourceKey": "https://kitchen.example.com/ablation/japanese_food/onigiri-2"
     },
     "clues": {
       "keywords": ["japanese", "recipe", "kitchen", "dashi", "onigiri", "fillings"],
@@ -2073,7 +2095,8 @@
       "selectedText": "Texture tips when making tamagoyaki roll without restaurant gear.",
       "sourceUrl": "https://kitchen.example.com/ablation/japanese_food/tamagoyaki-3",
       "pageTitle": "japanese recipe kitchen: tamagoyaki roll",
-      "domain": "kitchen.example.com"
+      "domain": "kitchen.example.com",
+      "dedupeSourceKey": "https://kitchen.example.com/ablation/japanese_food/tamagoyaki-3"
     },
     "clues": {
       "keywords": ["japanese", "recipe", "kitchen", "dashi", "tamagoyaki", "roll"],
@@ -2122,7 +2145,8 @@
       "selectedText": "Home cook notes for yakitori tare using pantry japanese recipe kitchen staples.",
       "sourceUrl": "https://kitchen.example.com/ablation/japanese_food/yakitori-4",
       "pageTitle": "Bookmark yakitori tare method",
-      "domain": "kitchen.example.com"
+      "domain": "kitchen.example.com",
+      "dedupeSourceKey": "https://kitchen.example.com/ablation/japanese_food/yakitori-4"
     },
     "clues": {
       "keywords": ["japanese", "recipe", "kitchen", "dashi", "yakitori", "tare"],
@@ -2218,7 +2242,8 @@
       "selectedText": "Texture tips when making gyudon broth without restaurant gear.",
       "sourceUrl": "https://food.example.com/ablation/japanese_food/gyudon-6",
       "pageTitle": "japanese recipe kitchen: gyudon broth",
-      "domain": "food.example.com"
+      "domain": "food.example.com",
+      "dedupeSourceKey": "https://food.example.com/ablation/japanese_food/gyudon-6"
     },
     "clues": {
       "keywords": ["japanese", "recipe", "kitchen", "dashi", "gyudon", "broth"],
@@ -2361,7 +2386,8 @@
       "selectedText": "Home cook notes for matcha latte using pantry japanese recipe kitchen staples.",
       "sourceUrl": "https://recipes.example.com/ablation/japanese_food/matcha-9",
       "pageTitle": "japanese recipe kitchen: matcha latte",
-      "domain": "recipes.example.com"
+      "domain": "recipes.example.com",
+      "dedupeSourceKey": "https://recipes.example.com/ablation/japanese_food/matcha-9"
     },
     "clues": {
       "keywords": ["japanese", "recipe", "kitchen", "dashi", "matcha", "latte"],
@@ -2457,7 +2483,8 @@
       "selectedText": "Buying guide excerpt focused on macro rail tradeoffs.",
       "sourceUrl": "https://lensrentals.example.com/ablation/photography/macro-1",
       "pageTitle": "lens camera aperture review: macro rail",
-      "domain": "lensrentals.example.com"
+      "domain": "lensrentals.example.com",
+      "dedupeSourceKey": "https://lensrentals.example.com/ablation/photography/macro-1"
     },
     "clues": {
       "keywords": ["lens", "camera", "aperture", "focus", "macro", "rail", "quote"],
@@ -2506,7 +2533,8 @@
       "selectedText": "Buying guide excerpt focused on anamorphic flare tradeoffs.",
       "sourceUrl": "https://lensrentals.example.com/ablation/photography/anamorphic-2",
       "pageTitle": "Why anamorphic flare for street lens camera aperture",
-      "domain": "lensrentals.example.com"
+      "domain": "lensrentals.example.com",
+      "dedupeSourceKey": "https://lensrentals.example.com/ablation/photography/anamorphic-2"
     },
     "clues": {
       "keywords": ["lens", "camera", "aperture", "focus", "anamorphic", "flare", "quote"],
@@ -2649,7 +2677,8 @@
       "selectedText": "Side-by-side frames showing prime nifty against a stock lens camera aperture setup.",
       "sourceUrl": "https://lensrentals.example.com/ablation/photography/prime-5",
       "pageTitle": "lens camera aperture review: prime nifty",
-      "domain": "lensrentals.example.com"
+      "domain": "lensrentals.example.com",
+      "dedupeSourceKey": "https://lensrentals.example.com/ablation/photography/prime-5"
     },
     "clues": {
       "keywords": ["lens", "camera", "aperture", "focus", "prime", "nifty"],
@@ -2698,7 +2727,8 @@
       "selectedText": "Side-by-side frames showing stabilization ibis against a stock lens camera aperture setup.",
       "sourceUrl": "https://photo.example.com/ablation/photography/stabilization-6",
       "pageTitle": "Why stabilization ibis for street lens camera aperture",
-      "domain": "photo.example.com"
+      "domain": "photo.example.com",
+      "dedupeSourceKey": "https://photo.example.com/ablation/photography/stabilization-6"
     },
     "clues": {
       "keywords": ["lens", "camera", "aperture", "focus", "stabilization", "ibis"],
@@ -2841,7 +2871,8 @@
       "selectedText": "Side-by-side frames showing vintage coating against a stock lens camera aperture setup.",
       "sourceUrl": "https://lensrentals.example.com/ablation/photography/vintage-9",
       "pageTitle": "lens camera aperture review: vintage coating",
-      "domain": "lensrentals.example.com"
+      "domain": "lensrentals.example.com",
+      "dedupeSourceKey": "https://lensrentals.example.com/ablation/photography/vintage-9"
     },
     "clues": {
       "keywords": ["lens", "camera", "aperture", "focus", "vintage", "coating"],
@@ -2937,7 +2968,8 @@
       "selectedText": "Plain-language finance budget invest explainer about emergency fund.",
       "sourceUrl": "https://money.example.com/ablation/finance/emergency-1",
       "pageTitle": "emergency fund checklist",
-      "domain": "money.example.com"
+      "domain": "money.example.com",
+      "dedupeSourceKey": "https://money.example.com/ablation/finance/emergency-1"
     },
     "clues": {
       "keywords": ["finance", "budget", "invest", "savings", "emergency", "fund"],
@@ -3127,7 +3159,8 @@
       "selectedText": "Spreadsheet note capturing rebalance band assumptions.",
       "sourceUrl": "https://bogle.example.com/ablation/finance/rebalance-5",
       "pageTitle": "rebalance band checklist",
-      "domain": "bogle.example.com"
+      "domain": "bogle.example.com",
+      "dedupeSourceKey": "https://bogle.example.com/ablation/finance/rebalance-5"
     },
     "clues": {
       "keywords": ["finance", "budget", "invest", "savings", "rebalance", "band"],
@@ -3458,7 +3491,8 @@
       "selectedText": "Personal log after changing temperature cool only.",
       "sourceUrl": "https://science.example.com/ablation/sleep/temperature-2",
       "pageTitle": "temperature cool experiment log",
-      "domain": "science.example.com"
+      "domain": "science.example.com",
+      "dedupeSourceKey": "https://science.example.com/ablation/sleep/temperature-2"
     },
     "clues": {
       "keywords": ["sleep", "circadian", "bedtime", "rest", "temperature", "cool"],
@@ -3507,7 +3541,8 @@
       "selectedText": "Lab-adjacent summary of nap protocol effects on sleep circadian bedtime quality.",
       "sourceUrl": "https://health.example.com/ablation/sleep/nap-3",
       "pageTitle": "nap protocol experiment log",
-      "domain": "health.example.com"
+      "domain": "health.example.com",
+      "dedupeSourceKey": "https://health.example.com/ablation/sleep/nap-3"
     },
     "clues": {
       "keywords": ["sleep", "circadian", "bedtime", "rest", "nap", "protocol"],
@@ -3556,7 +3591,8 @@
       "selectedText": "Personal log after changing melatonin timing only.",
       "sourceUrl": "https://sleep.example.com/ablation/sleep/melatonin-4",
       "pageTitle": "melatonin timing experiment log",
-      "domain": "sleep.example.com"
+      "domain": "sleep.example.com",
+      "dedupeSourceKey": "https://sleep.example.com/ablation/sleep/melatonin-4"
     },
     "clues": {
       "keywords": ["sleep", "circadian", "bedtime", "rest", "melatonin", "timing"],
@@ -3652,7 +3688,8 @@
       "selectedText": "Personal log after changing rem cycles only.",
       "sourceUrl": "https://science.example.com/ablation/sleep/rem-6",
       "pageTitle": "sleep circadian bedtime science: rem cycles",
-      "domain": "science.example.com"
+      "domain": "science.example.com",
+      "dedupeSourceKey": "https://science.example.com/ablation/sleep/rem-6"
     },
     "clues": {
       "keywords": ["sleep", "circadian", "bedtime", "rest", "rem", "cycles"],
@@ -3701,7 +3738,8 @@
       "selectedText": "Lab-adjacent summary of white noise effects on sleep circadian bedtime quality.",
       "sourceUrl": "https://sleep.example.com/ablation/sleep/white-7",
       "pageTitle": "Habit note — white noise",
-      "domain": "sleep.example.com"
+      "domain": "sleep.example.com",
+      "dedupeSourceKey": "https://sleep.example.com/ablation/sleep/white-7"
     },
     "clues": {
       "keywords": ["sleep", "circadian", "bedtime", "rest", "white", "noise"],
@@ -3844,7 +3882,8 @@
       "selectedText": "Quiet corners near kreuzberg canal worth a second berlin neighborhood transit.",
       "sourceUrl": "https://travel.example.com/ablation/berlin/kreuzberg-0",
       "pageTitle": "kreuzberg canal cafe crawl",
-      "domain": "travel.example.com"
+      "domain": "travel.example.com",
+      "dedupeSourceKey": "https://travel.example.com/ablation/berlin/kreuzberg-0"
     },
     "clues": {
       "keywords": ["berlin", "neighborhood", "transit", "cafe", "kreuzberg", "canal"],
@@ -3893,7 +3932,8 @@
       "selectedText": "Quiet corners near prenzlauer berg worth a second berlin neighborhood transit.",
       "sourceUrl": "https://maps.example.com/ablation/berlin/prenzlauer-1",
       "pageTitle": "berlin neighborhood transit day: prenzlauer berg",
-      "domain": "maps.example.com"
+      "domain": "maps.example.com",
+      "dedupeSourceKey": "https://maps.example.com/ablation/berlin/prenzlauer-1"
     },
     "clues": {
       "keywords": ["berlin", "neighborhood", "transit", "cafe", "prenzlauer", "berg"],
@@ -4083,7 +4123,8 @@
       "selectedText": "Quiet corners near neukolln market worth a second berlin neighborhood transit.",
       "sourceUrl": "https://maps.example.com/ablation/berlin/neukolln-5",
       "pageTitle": "berlin neighborhood transit day: neukolln market",
-      "domain": "maps.example.com"
+      "domain": "maps.example.com",
+      "dedupeSourceKey": "https://maps.example.com/ablation/berlin/neukolln-5"
     },
     "clues": {
       "keywords": ["berlin", "neighborhood", "transit", "cafe", "neukolln", "market"],
@@ -4226,7 +4267,8 @@
       "selectedText": "Walking notes around schoneberg steps with berlin neighborhood transit transit tips.",
       "sourceUrl": "https://city.example.com/ablation/berlin/schoneberg-8",
       "pageTitle": "berlin neighborhood transit day: schoneberg steps",
-      "domain": "city.example.com"
+      "domain": "city.example.com",
+      "dedupeSourceKey": "https://city.example.com/ablation/berlin/schoneberg-8"
     },
     "clues": {
       "keywords": ["berlin", "neighborhood", "transit", "cafe", "schoneberg", "steps"],
@@ -4275,7 +4317,8 @@
       "selectedText": "Quiet corners near wedding brewery worth a second berlin neighborhood transit.",
       "sourceUrl": "https://city.example.com/ablation/berlin/wedding-9",
       "pageTitle": "berlin neighborhood transit day: wedding brewery",
-      "domain": "city.example.com"
+      "domain": "city.example.com",
+      "dedupeSourceKey": "https://city.example.com/ablation/berlin/wedding-9"
     },
     "clues": {
       "keywords": ["berlin", "neighborhood", "transit", "cafe", "wedding", "brewery"],
@@ -4324,7 +4367,8 @@
       "selectedText": "Common mistakes when learning pentatonic box too fast.",
       "sourceUrl": "https://tabs.example.com/ablation/guitar/pentatonic-0",
       "pageTitle": "pentatonic box warmup",
-      "domain": "tabs.example.com"
+      "domain": "tabs.example.com",
+      "dedupeSourceKey": "https://tabs.example.com/ablation/guitar/pentatonic-0"
     },
     "clues": {
       "keywords": ["guitar", "practice", "chord", "scale", "pentatonic", "box"],
@@ -4373,7 +4417,8 @@
       "selectedText": "Common mistakes when learning alternate picking too fast.",
       "sourceUrl": "https://tabs.example.com/ablation/guitar/alternate-1",
       "pageTitle": "alternate picking warmup",
-      "domain": "tabs.example.com"
+      "domain": "tabs.example.com",
+      "dedupeSourceKey": "https://tabs.example.com/ablation/guitar/alternate-1"
     },
     "clues": {
       "keywords": ["guitar", "practice", "chord", "scale", "alternate", "picking", "video"],
@@ -4516,7 +4561,8 @@
       "selectedText": "Common mistakes when learning metronome subdiv too fast.",
       "sourceUrl": "https://tabs.example.com/ablation/guitar/metronome-4",
       "pageTitle": "metronome subdiv warmup",
-      "domain": "tabs.example.com"
+      "domain": "tabs.example.com",
+      "dedupeSourceKey": "https://tabs.example.com/ablation/guitar/metronome-4"
     },
     "clues": {
       "keywords": ["guitar", "practice", "chord", "scale", "metronome", "subdiv", "video"],
@@ -4565,7 +4611,8 @@
       "selectedText": "Common mistakes when learning bend intonation too fast.",
       "sourceUrl": "https://tabs.example.com/ablation/guitar/bend-5",
       "pageTitle": "bend intonation warmup",
-      "domain": "tabs.example.com"
+      "domain": "tabs.example.com",
+      "dedupeSourceKey": "https://tabs.example.com/ablation/guitar/bend-5"
     },
     "clues": {
       "keywords": ["guitar", "practice", "chord", "scale", "bend", "intonation", "video"],
@@ -4755,7 +4802,8 @@
       "selectedText": "Slow practice plan for comping shell inside a broader guitar practice chord routine.",
       "sourceUrl": "https://music.example.com/ablation/guitar/comping-9",
       "pageTitle": "comping shell warmup",
-      "domain": "music.example.com"
+      "domain": "music.example.com",
+      "dedupeSourceKey": "https://music.example.com/ablation/guitar/comping-9"
     },
     "clues": {
       "keywords": ["guitar", "practice", "chord", "scale", "comping", "shell"],
@@ -4851,7 +4899,8 @@
       "selectedText": "Policy-facing summary of heat pump within the latest climate emissions carbon.",
       "sourceUrl": "https://climate.example.com/ablation/climate/heat-1",
       "pageTitle": "heat pump explainer",
-      "domain": "climate.example.com"
+      "domain": "climate.example.com",
+      "dedupeSourceKey": "https://climate.example.com/ablation/climate/heat-1"
     },
     "clues": {
       "keywords": ["climate", "emissions", "carbon", "warming", "heat", "pump"],
@@ -4900,7 +4949,8 @@
       "selectedText": "Numbers behind sea level that change local planning.",
       "sourceUrl": "https://policy.example.com/ablation/climate/sea-2",
       "pageTitle": "Data note on sea level",
-      "domain": "policy.example.com"
+      "domain": "policy.example.com",
+      "dedupeSourceKey": "https://policy.example.com/ablation/climate/sea-2"
     },
     "clues": {
       "keywords": ["climate", "emissions", "carbon", "warming", "sea", "level"],
@@ -4996,7 +5046,8 @@
       "selectedText": "Numbers behind soil carbon that change local planning.",
       "sourceUrl": "https://climate.example.com/ablation/climate/soil-4",
       "pageTitle": "climate emissions carbon brief: soil carbon",
-      "domain": "climate.example.com"
+      "domain": "climate.example.com",
+      "dedupeSourceKey": "https://climate.example.com/ablation/climate/soil-4"
     },
     "clues": {
       "keywords": ["climate", "emissions", "carbon", "warming", "soil"],
@@ -5045,7 +5096,8 @@
       "selectedText": "Policy-facing summary of aviation contrails within the latest climate emissions carbon.",
       "sourceUrl": "https://climate.example.com/ablation/climate/aviation-5",
       "pageTitle": "climate emissions carbon brief: aviation contrails",
-      "domain": "climate.example.com"
+      "domain": "climate.example.com",
+      "dedupeSourceKey": "https://climate.example.com/ablation/climate/aviation-5"
     },
     "clues": {
       "keywords": ["climate", "emissions", "carbon", "warming", "aviation", "contrails"],
@@ -5141,7 +5193,8 @@
       "selectedText": "Policy-facing summary of urban heat within the latest climate emissions carbon.",
       "sourceUrl": "https://science.example.com/ablation/climate/urban-7",
       "pageTitle": "climate emissions carbon brief: urban heat",
-      "domain": "science.example.com"
+      "domain": "science.example.com",
+      "dedupeSourceKey": "https://science.example.com/ablation/climate/urban-7"
     },
     "clues": {
       "keywords": ["climate", "emissions", "carbon", "warming", "urban", "heat"],
@@ -5237,7 +5290,8 @@
       "selectedText": "Policy-facing summary of adaptation fund within the latest climate emissions carbon.",
       "sourceUrl": "https://climate.example.com/ablation/climate/adaptation-9",
       "pageTitle": "adaptation fund explainer",
-      "domain": "climate.example.com"
+      "domain": "climate.example.com",
+      "dedupeSourceKey": "https://climate.example.com/ablation/climate/adaptation-9"
     },
     "clues": {
       "keywords": ["climate", "emissions", "carbon", "warming", "adaptation", "fund"],
@@ -5427,7 +5481,8 @@
       "selectedText": "What worked after a week of handwriting trace sessions.",
       "sourceUrl": "https://edtech.example.com/ablation/kids_apps/handwriting-3",
       "pageTitle": "kids learning app app: handwriting trace",
-      "domain": "edtech.example.com"
+      "domain": "edtech.example.com",
+      "dedupeSourceKey": "https://edtech.example.com/ablation/kids_apps/handwriting-3"
     },
     "clues": {
       "keywords": ["kids", "learning", "app", "phonics", "handwriting", "trace"],
@@ -5617,7 +5672,8 @@
       "selectedText": "Parent review of emotion cards as a kids learning app supplement.",
       "sourceUrl": "https://apps.example.com/ablation/kids_apps/emotion-7",
       "pageTitle": "Trial notes — emotion cards",
-      "domain": "apps.example.com"
+      "domain": "apps.example.com",
+      "dedupeSourceKey": "https://apps.example.com/ablation/kids_apps/emotion-7"
     },
     "clues": {
       "keywords": ["kids", "learning", "app", "phonics", "emotion", "cards"],
