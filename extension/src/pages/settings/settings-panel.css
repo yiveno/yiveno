@@ -826,3 +826,127 @@
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
+
+/**
+ * 字段行布局基座（账户 / 使用情况 / 同步等）：
+ * 左：加粗字段名 + 一行灰色说明；右：值或控件；行间细分隔。
+ */
+.settings-field-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.settings-group__card > .settings-field-row + .settings-field-row,
+.settings-group__card > .settings-quota-meter + .settings-field-row,
+.settings-group__card > .settings-field-row__hint--block + .settings-field-row,
+.settings-group__card > .settings-field-row + .settings-quota-meter {
+  border-top: 1px solid var(--border);
+}
+
+.settings-field-row--danger {
+  border-color: transparent;
+}
+
+.settings-group__card--danger > .settings-field-row--danger {
+  border-top-color: color-mix(in srgb, var(--danger) 22%, var(--border));
+}
+
+.settings-field-row__copy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.settings-field-row__label {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--on-surface);
+}
+
+.settings-field-row__hint {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.settings-field-row__hint--block {
+  padding: var(--space-sm) var(--space-md);
+}
+
+.settings-field-row__value {
+  flex-shrink: 0;
+  margin: 0;
+  max-width: 55%;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--on-surface);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.settings-field-row__nav,
+.settings-field-row--nav-row,
+.settings-field-row--link {
+  cursor: pointer;
+}
+
+.settings-field-row__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--on-surface);
+}
+
+.settings-field-row--nav-row,
+.settings-field-row--link {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.settings-field-row--nav-row:hover,
+.settings-field-row--link:hover,
+.settings-field-row__nav:hover {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.settings-field-row--nav-row:focus-visible,
+.settings-field-row--link:focus-visible,
+.settings-field-row__nav:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (width <= 640px) {
+  .settings-field-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .settings-field-row__value {
+    max-width: 100%;
+    text-align: left;
+  }
+}

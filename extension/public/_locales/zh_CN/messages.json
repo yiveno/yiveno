@@ -1186,6 +1186,112 @@
   "settings_tab_account_sync": {
     "message": "账号与同步"
   },
+  "settings_tab_account": {
+    "message": "账户"
+  },
+  "settings_tab_plan_usage": {
+    "message": "使用情况"
+  },
+  "settings_tab_sync": {
+    "message": "同步"
+  },
+  "settings_nav_group_account": {
+    "message": "账户"
+  },
+  "settings_nav_group_app": {
+    "message": "应用"
+  },
+  "settings_nav_group_data_support": {
+    "message": "数据与支持"
+  },
+  "settings_account_details_heading": {
+    "message": "详细信息"
+  },
+  "settings_account_name": {
+    "message": "姓名"
+  },
+  "settings_account_name_hint": {
+    "message": "账户展示用的名字"
+  },
+  "settings_account_email": {
+    "message": "电子邮箱"
+  },
+  "settings_account_email_hint": {
+    "message": "这个账户绑定的邮箱"
+  },
+  "settings_account_plan": {
+    "message": "套餐"
+  },
+  "settings_account_plan_hint": {
+    "message": "查看套餐与用量"
+  },
+  "settings_account_security": {
+    "message": "账户安全与登录"
+  },
+  "settings_account_security_hint": {
+    "message": "在官网管理密码和登录方式"
+  },
+  "settings_usage_current_plan": {
+    "message": "当前套餐"
+  },
+  "settings_usage_manage_plan": {
+    "message": "管理套餐"
+  },
+  "settings_usage_view_plans": {
+    "message": "查看套餐"
+  },
+  "settings_usage_plan_free_price": {
+    "message": "Free · 每月 $0"
+  },
+  "settings_usage_plan_pro_price_hint": {
+    "message": "Pro 为每月 $7.99 或每年 $59.99"
+  },
+  "settings_usage_plan_renews": {
+    "message": "续订日 $DATE$",
+    "placeholders": {
+      "DATE": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_usage_plan_ends": {
+    "message": "到期日 $DATE$",
+    "placeholders": {
+      "DATE": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_usage_limits": {
+    "message": "用量限额"
+  },
+  "settings_usage_quota_scope": {
+    "message": "云端线索帮助调用会计入额度；本机找东西和金库查找不计。"
+  },
+  "settings_usage_vault": {
+    "message": "金库资产"
+  },
+  "settings_usage_vault_bookmarks": {
+    "message": "书签总数"
+  },
+  "settings_usage_vault_excerpts": {
+    "message": "摘录总数"
+  },
+  "settings_usage_vault_cloud": {
+    "message": "已同步到云端的摘录"
+  },
+  "settings_usage_vault_last_sync": {
+    "message": "上次同步"
+  },
+  "settings_usage_vault_sync_off": {
+    "message": "云同步未开启"
+  },
+  "settings_usage_vault_note": {
+    "message": "书签只保存在本机，不参与云同步。"
+  },
+  "settings_ai_quota_link": {
+    "message": "查看套餐与用量"
+  },
   "settings_tab_privacy": {
     "message": "数据与隐私"
   },
@@ -1545,7 +1651,7 @@
     "message": "删除"
   },
   "settings_privacy_delete_account_confirm": {
-    "message": "这将永久删除你的账号（云端记忆、登录身份，以及此账号的本机记忆）。无法撤销。若只想退出登录，请用账号与同步。继续？"
+    "message": "这将永久删除你的账号（云端记忆、登录身份，以及此账号的本机记忆）。无法撤销。若只想退出登录，请用账户。继续？"
   },
   "settings_privacy_delete_account_done": {
     "message": "账号已删除（云端 $CLOUD$ 条；本机清空 $LOCAL$ 条）",

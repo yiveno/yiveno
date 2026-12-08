@@ -36,6 +36,8 @@ const emit = defineEmits<{
 export interface AppSectionTabItem {
   id: string
   label: string
+  /** 组内首项可带分组小标题；非 tab，不进键盘序列。 */
+  groupLabel?: string
 }
 
 /** 与 CSS `@media (width <= 640px)` 对齐；无 matchMedia 时按宽屏（vertical） */
@@ -138,22 +140,30 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     :aria-label="ariaLabel"
     :aria-orientation="tabOrientation"
   >
-    <button
-      v-for="(item, index) in items"
-      :id="tabButtonId(item.id)"
-      :key="item.id"
-      type="button"
-      role="tab"
-      class="app-section-tabs__tab"
-      :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
-      :aria-selected="modelValue === item.id"
-      :aria-controls="panelId"
-      :tabindex="modelValue === item.id ? 0 : -1"
-      @click="selectTab(item.id)"
-      @keydown="onTabKeyDown($event, index)"
-    >
-      {{ item.label }}
-    </button>
+    <template v-for="(item, index) in items" :key="item.id">
+      <!-- 竖排才渲染分组标题；横排（窄屏 / top）跳过，避免占位干扰横滚 -->
+      <div
+        v-if="item.groupLabel && tabOrientation === 'vertical'"
+        class="app-section-tabs__group-label"
+        aria-hidden="true"
+      >
+        {{ item.groupLabel }}
+      </div>
+      <button
+        :id="tabButtonId(item.id)"
+        type="button"
+        role="tab"
+        class="app-section-tabs__tab"
+        :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
+        :aria-selected="modelValue === item.id"
+        :aria-controls="panelId"
+        :tabindex="modelValue === item.id ? 0 : -1"
+        @click="selectTab(item.id)"
+        @keydown="onTabKeyDown($event, index)"
+      >
+        {{ item.label }}
+      </button>
+    </template>
   </div>
 </template>
 
@@ -185,6 +195,23 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   /* 末端内阴影：提示还可横滚（轻量，无硬编码色） */
   box-shadow: inset -18px 0 14px -14px color-mix(in srgb, var(--on-surface) 22%, transparent);
   scrollbar-width: thin;
+}
+
+.app-section-tabs__group-label {
+  margin: var(--space-xs) 0 var(--space-2xs);
+  padding: 0 var(--space-sm);
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+  pointer-events: none;
+  user-select: none;
+}
+
+.app-section-tabs__group-label:first-child {
+  margin-top: 0;
 }
 
 .app-section-tabs__tab {

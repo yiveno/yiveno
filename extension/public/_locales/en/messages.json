@@ -1186,6 +1186,112 @@
   "settings_tab_account_sync": {
     "message": "Account & sync"
   },
+  "settings_tab_account": {
+    "message": "Account"
+  },
+  "settings_tab_plan_usage": {
+    "message": "Plan & usage"
+  },
+  "settings_tab_sync": {
+    "message": "Sync"
+  },
+  "settings_nav_group_account": {
+    "message": "Account"
+  },
+  "settings_nav_group_app": {
+    "message": "App"
+  },
+  "settings_nav_group_data_support": {
+    "message": "Data & support"
+  },
+  "settings_account_details_heading": {
+    "message": "Details"
+  },
+  "settings_account_name": {
+    "message": "Name"
+  },
+  "settings_account_name_hint": {
+    "message": "How your account is shown"
+  },
+  "settings_account_email": {
+    "message": "Email"
+  },
+  "settings_account_email_hint": {
+    "message": "The email on this account"
+  },
+  "settings_account_plan": {
+    "message": "Plan"
+  },
+  "settings_account_plan_hint": {
+    "message": "See plan details and usage"
+  },
+  "settings_account_security": {
+    "message": "Account security & sign-in"
+  },
+  "settings_account_security_hint": {
+    "message": "Manage password and sign-in on the website"
+  },
+  "settings_usage_current_plan": {
+    "message": "Current plan"
+  },
+  "settings_usage_manage_plan": {
+    "message": "Manage plan"
+  },
+  "settings_usage_view_plans": {
+    "message": "View plans"
+  },
+  "settings_usage_plan_free_price": {
+    "message": "Free · $0 / month"
+  },
+  "settings_usage_plan_pro_price_hint": {
+    "message": "Pro is $7.99 / month or $59.99 / year"
+  },
+  "settings_usage_plan_renews": {
+    "message": "Renews $DATE$",
+    "placeholders": {
+      "DATE": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_usage_plan_ends": {
+    "message": "Ends $DATE$",
+    "placeholders": {
+      "DATE": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_usage_limits": {
+    "message": "Usage limits"
+  },
+  "settings_usage_quota_scope": {
+    "message": "Cloud clue help counts toward your allowance. Local Find and vault lookup do not."
+  },
+  "settings_usage_vault": {
+    "message": "Vault"
+  },
+  "settings_usage_vault_bookmarks": {
+    "message": "Bookmarks"
+  },
+  "settings_usage_vault_excerpts": {
+    "message": "Excerpts"
+  },
+  "settings_usage_vault_cloud": {
+    "message": "Excerpts synced to cloud"
+  },
+  "settings_usage_vault_last_sync": {
+    "message": "Last sync"
+  },
+  "settings_usage_vault_sync_off": {
+    "message": "Cloud sync is off"
+  },
+  "settings_usage_vault_note": {
+    "message": "Bookmarks stay on this device and are not cloud-synced."
+  },
+  "settings_ai_quota_link": {
+    "message": "View plan & usage"
+  },
   "settings_tab_privacy": {
     "message": "Data & privacy"
   },
@@ -1548,7 +1654,7 @@
     "message": "Delete"
   },
   "settings_privacy_delete_account_confirm": {
-    "message": "This permanently deletes your account (cloud memories, login identity, and this account’s local memories). It cannot be undone. To sign out only, use Account & Sync. Continue?"
+    "message": "This permanently deletes your account (cloud memories, login identity, and this account’s local memories). It cannot be undone. To sign out only, use Account. Continue?"
   },
   "settings_privacy_delete_account_done": {
     "message": "Account deleted ($CLOUD$ cloud item(s); cleared $LOCAL$ local item(s))",

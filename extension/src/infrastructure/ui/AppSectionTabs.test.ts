@@ -160,3 +160,102 @@ describe('AppSectionTabs aria-orientation', () => {
     }
   })
 })
+
+function mountGroupedTabs(layout: 'side' | 'top' | 'responsive'): {
+  mount: MountResult
+  selected: { value: string }
+} {
+  const selected = { value: 'account' }
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const app = createApp({
+    render() {
+      return h(AppSectionTabs, {
+        items: [
+          { id: 'account', label: 'Account', groupLabel: 'Account group' },
+          { id: 'plan_usage', label: 'Usage' },
+          { id: 'capture', label: 'Capture', groupLabel: 'App group' }
+        ],
+        modelValue: selected.value,
+        ariaLabel: 'Sections',
+        panelId: 'panel',
+        idPrefix: 'grouped',
+        layout,
+        'onUpdate:modelValue': (id: string) => {
+          selected.value = id
+        }
+      })
+    }
+  })
+  app.mount(root)
+  return { mount: { app, root }, selected }
+}
+
+describe('AppSectionTabs 分组标题', () => {
+  const mounts: MountResult[] = []
+  let mediaStub: ReturnType<typeof stubMatchMedia> | null = null
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+    mediaStub?.restore()
+    mediaStub = null
+  })
+
+  it('竖排渲染分组小标题；标题非 tab、不可聚焦', async () => {
+    mediaStub = stubMatchMedia(false)
+    const { mount } = mountGroupedTabs('side')
+    mounts.push(mount)
+    await nextTick()
+
+    const labels = [
+      ...mount.root.querySelectorAll('.app-section-tabs__group-label')
+    ] as HTMLElement[]
+    expect(labels.map(el => el.textContent?.trim())).toEqual(['Account group', 'App group'])
+    for (const label of labels) {
+      expect(label.getAttribute('aria-hidden')).toBe('true')
+      expect(label.getAttribute('role')).toBeNull()
+      expect(label.tabIndex).toBe(-1)
+    }
+
+    const tabs = [...mount.root.querySelectorAll('[role="tab"]')]
+    expect(tabs).toHaveLength(3)
+    expect(tabs.map(tab => tab.id)).toEqual([
+      'grouped-tab-account',
+      'grouped-tab-plan_usage',
+      'grouped-tab-capture'
+    ])
+  })
+
+  it('窄屏横排不渲染分组标题', async () => {
+    mediaStub = stubMatchMedia(true)
+    const { mount } = mountGroupedTabs('responsive')
+    mounts.push(mount)
+    await nextTick()
+    expect(mount.root.querySelectorAll('.app-section-tabs__group-label')).toHaveLength(0)
+    expect(mount.root.querySelectorAll('[role="tab"]')).toHaveLength(3)
+  })
+
+  it('方向键只在真实 tab 间移动，跳过分组标题', async () => {
+    mediaStub = stubMatchMedia(false)
+    const { mount, selected } = mountGroupedTabs('side')
+    mounts.push(mount)
+    await nextTick()
+
+    const firstTab = mount.root.querySelector('#grouped-tab-account') as HTMLButtonElement
+    firstTab.focus()
+    firstTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+
+    expect(selected.value).toBe('plan_usage')
+    expect(document.activeElement?.id).toBe('grouped-tab-plan_usage')
+
+    const secondTab = mount.root.querySelector('#grouped-tab-plan_usage') as HTMLButtonElement
+    secondTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    expect(selected.value).toBe('capture')
+    expect(document.activeElement?.id).toBe('grouped-tab-capture')
+  })
+})

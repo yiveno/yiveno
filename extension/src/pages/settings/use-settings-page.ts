@@ -186,6 +186,8 @@ export function useSettingsPage() {
   const chromeBookmarkSyncEnabled = ref(false)
   /** 库内活跃书签条数；null=未知（未加载/失败）。入口显隐与 completed 文案绑此值。 */
   const bookmarkInventoryCount = ref<number | null>(null)
+  /** 库内活跃摘录条数；null=未知（未加载/失败）；使用情况栏金库块用。 */
+  const excerptInventoryCount = ref<number | null>(null)
   const aiFeaturesEnabled = ref(true)
   const contentExtractEnabled = ref(false)
   /** 内容提炼跨历史 5000 窗扫描状态（session；有则 Settings 展示）。 */
@@ -333,6 +335,8 @@ export function useSettingsPage() {
   const privacyPolicyUrl = `${websiteBaseUrl}/privacy`
   const termsOfServiceUrl = `${websiteBaseUrl}/terms`
   const pricingUrl = `${websiteBaseUrl}/pricing`
+  /** 官网账号页（管理套餐 / 账户安全入口）。 */
+  const accountPageUrl = `${websiteBaseUrl}/account`
   const faqUrl = `${websiteBaseUrl}/faq`
   /** Support 已并入 FAQ Contact（官网 `/support` 软跳同锚点） */
   const supportUrl = `${websiteBaseUrl}/faq#contact`
@@ -414,9 +418,18 @@ export function useSettingsPage() {
   const settingsSectionTabItems = computed(() =>
     SETTINGS_SECTION_TABS.map(tab => ({
       id: tab.id,
-      label: t(tab.labelKey)
+      label: t(tab.labelKey),
+      ...(tab.groupLabelKey ? { groupLabel: t(tab.groupLabelKey) } : {})
     }))
   )
+
+  /** 面板内跳转设置分区（同步 `?section=`）。 */
+  function openSettingsSection(id: SettingsSectionId): void {
+    if (activeSection.value === id) {
+      return
+    }
+    activeSection.value = id
+  }
 
   /** 将当前分区同步到 `?section=`（默认 capture 不写 query）。 */
   function syncActiveSectionToUrl(section: SettingsSectionId): void {
@@ -450,8 +463,12 @@ export function useSettingsPage() {
       settingsError.value = ''
       syncActiveSectionToUrl(section)
       hasCompletedInitialSectionSync.value = true
-      if (section === 'ai') {
+      if (section === 'ai' || section === 'plan_usage') {
         void loadHostedQuota()
+      }
+      if (section === 'plan_usage') {
+        void loadVaultInventoryCounts()
+        void refreshSyncStatus()
       }
       if (section === 'third_party') {
         void loadThirdPartyCorpusSummary()
@@ -459,7 +476,7 @@ export function useSettingsPage() {
       if (section === 'privacy') {
         void loadDualThreadLearningStatus()
       }
-      if (section === 'account_sync') {
+      if (section === 'account' || section === 'sync') {
         void refreshSyncStatus()
       }
       if (section === 'capture') {
@@ -546,6 +563,25 @@ export function useSettingsPage() {
     } catch {
       bookmarkInventoryCount.value = null
     }
+  }
+
+  /** 读库内活跃摘录库存；失败置 null，不弹错、不写 settingsError。 */
+  async function loadExcerptInventoryCount(): Promise<void> {
+    try {
+      const response = await listMemoryItems({ type: 'text_excerpt', limit: 1 })
+      if (response.ok && 'total' in response) {
+        excerptInventoryCount.value = response.total
+        return
+      }
+      excerptInventoryCount.value = null
+    } catch {
+      excerptInventoryCount.value = null
+    }
+  }
+
+  /** 使用情况栏金库块：书签 + 摘录同批加载。 */
+  async function loadVaultInventoryCounts(): Promise<void> {
+    await Promise.all([loadBookmarkInventoryCount(), loadExcerptInventoryCount()])
   }
 
   /** 查询 Chrome 书签导入状态；失败时置 queryFailed；随后刷新库存（互不影响）。 */
@@ -2361,10 +2397,14 @@ export function useSettingsPage() {
   return {
     accountDisplayName,
     accountEmail,
+    accountPageUrl,
     websiteAccountMismatch,
     activeSection,
     activeSectionLabel,
     activeSectionTab,
+    openSettingsSection,
+    bookmarkInventoryCount,
+    excerptInventoryCount,
     aiFeaturesEnabled,
     contentExtractEnabled,
     contentExtractBeyondScanCapVisible,

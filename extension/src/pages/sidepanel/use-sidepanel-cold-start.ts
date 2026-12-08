@@ -778,7 +778,7 @@ export function useSidepanelColdStart(
   }
 
   function handleOpenAccountSettings(): void {
-    void focusOrOpenSettingsTab({ section: 'account_sync' })
+    void focusOrOpenSettingsTab({ section: 'account' })
   }
 
   async function probeMemoryVault() {
