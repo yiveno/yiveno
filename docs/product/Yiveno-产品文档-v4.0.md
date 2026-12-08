@@ -110,7 +110,7 @@
 **北极星（Normative · 2026-12 方向定稿）：** **库复用率（30 天）**——30 天内被 **Recall、回响、导出**任一方式复用过的入库占比。邻域交付纪律不变：模糊线索 → 第一屏进入**正确邻域**；交付**按符合度排序的相关集合**（告知总数 N；**首屏默认 ≤5**，可 Show more），**不是**神谕式唯一 Top1；会话邻域命中仍是**守侧履约尺**，头名命中是 delight。  
 **R@5：** 仅作 **must / 工程回归护栏**，**不再**当作产品北极星或对外主 KPI。
 
-**辅指标与体验共尺（Normative · 2026-12）：** 须并列追踪 **每天新增入库数**、**新存唤旧存的点开率**、**7 日保存留存**；守侧仍可观测 **Verified Retrievals per WAU** 与 **TTE-V**（定义见 §5.9 / §7 指标节）。**禁止**用「模型更快说完一句话」或离线 R@5 刷分替代库复用与 verified retrieval。**Normative 纪律：** 库复用率 / verified retrieval / TTE 未持续改善前，不得扩大 memory、自主 Agent 或连接器面；**不得**用按调用配额卡脖子的付费墙冒充 Stock 价值。
+**辅指标与体验共尺（Normative · 2026-12）：** 须并列追踪 **每天新增入库数**、**新存唤旧存的点开率**、**7 日保存留存**（定义见 **§7.00**）；守侧仍可观测 **Verified Retrievals per WAU** 与 **TTE-V**（实现定义与阶段门槛见 **§5.9**）。**禁止**用「模型更快说完一句话」或离线 R@5 刷分替代库复用与 verified retrieval。**Normative 纪律：** 库复用率 / verified retrieval / TTE 未持续改善前，不得扩大 memory、自主 Agent 或连接器面；**不得**用按调用配额卡脖子的付费墙冒充 Stock 价值。
 
 **资产与隐患细则见 §0.1.1**（摘录/个人痕迹为主角；书签配角；**竞品上**勿与 Google/Notion/浏览器原生记忆硬碰；**语料上**允许未来经适配器导入第三方，见「语料源可插拔」）。
 
@@ -1370,20 +1370,21 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 **禁止重做**：双面板重组、复杂拖拽整理、AI 聚类主卖点、大规模书签树编辑。
 
-### 5.9 体验质量指标（Normative · 2026-08 市场对齐）
+### 5.9 体验质量指标（Normative · 2026-08 市场对齐 · 2026-12 方向定稿层级对齐）
 
-> **协议细则**（ECS 打分表、任务模板、四周实验流程）见 `docs/archive/research/tte-beta-2026-09/`（Non-normative；已归档）；**可执行 checklist** 见 [`docs/engineering/TTE-种子用户研究-checklist.md`](../engineering/TTE-种子用户研究-checklist.md)；**本文指标名为 Normative 门禁**。
+> **协议细则**（ECS 打分表、任务模板、四周实验流程）见 `docs/archive/research/tte-beta-2026-09/`（Non-normative；已归档）；**可执行 checklist** 见 [`docs/engineering/TTE-种子用户研究-checklist.md`](../engineering/TTE-种子用户研究-checklist.md)；**本文指标名为 Normative 门禁**。  
+> **指标层级（Normative · 2026-12）：** 产品**北极星**与**辅指标**的**唯一定义**见 **§7.00**（与 §0.1 同口径）——**库复用率（30 天）**为北极星；每天新增入库数 / 新存唤旧存点开率 / 7 日保存留存为辅指标；**R@5** 为回归护栏。本节**不**另立北极星；下表只定**守侧共尺**（邻域履约、Verified、TTE）的实现定义、埋点与阶段门槛。
 
-#### 北极星与共指标
+#### 守侧共尺（实现与埋点 · 非产品北极星）
 
-| 指标                                  | 定义                                                                                           | Normative 用途                              |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **邻域命中（会话履约）**              | 排序池（`totalRankedCount`；内部 topPick + alsoPossible）含用户认定目标；首屏优先、续展可计    | 主 KPI；**逛一簇**意图优先                  |
-| **头名命中**                          | 短名单第 1 = 用户目标                                                                          | Delight；**不得**作唯一 must                |
-| **Verified Retrievals / WAU**         | 用户经 **§7.2 strong `target`**（出口 Found / 等价确认）且打开来源/原文/详情 的成功次数 / 周活 | 共北极星；**裸 open ≠ verified**（见 §7.2） |
-| **TTE-V**                             | 从提交 **clue**（事件 `clue_submitted`）到首次看见 **ECS 五要素齐全** 证据单元                 | 体验速度主尺；见下表                        |
-| **TTE-C**                             | 到用户打开原文并 **确认相关**（对齐 §7.2 `user_confirmed` / strong target）                    | 长尾与误点成本                              |
-| **学习 / 表达转换 / 纠错 / 重复解释** | 四项成本；评判口径，与 Interaction Burden 并列                                                 | 不新增指标                                  |
+| 指标                                  | 定义                                                                                           | Normative 用途（层级）                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **邻域命中（会话履约）**              | 排序池（`totalRankedCount`；内部 topPick + alsoPossible）含用户认定目标；首屏优先、续展可计    | **守侧共尺 / 护栏**；**逛一簇**意图优先；**非**产品北极星     |
+| **头名命中**                          | 短名单第 1 = 用户目标                                                                          | Delight；**不得**作唯一 must                                  |
+| **Verified Retrievals / WAU**         | 用户经 **§7.2 strong `target`**（出口 Found / 等价确认）且打开来源/原文/详情 的成功次数 / 周活 | **守侧共尺**；**裸 open ≠ verified**（见 §7.2）；**非**北极星 |
+| **TTE-V**                             | 从提交 **clue**（事件 `clue_submitted`）到首次看见 **ECS 五要素齐全** 证据单元                 | 守侧体验速度尺；见下表                                        |
+| **TTE-C**                             | 到用户打开原文并 **确认相关**（对齐 §7.2 `user_confirmed` / strong target）                    | 长尾与误点成本                                                |
+| **学习 / 表达转换 / 纠错 / 重复解释** | 四项成本；评判口径，与 Interaction Burden 并列                                                 | 不新增指标                                                    |
 
 #### TTE 子指标与护栏
 
@@ -1957,14 +1958,14 @@ Chrome API / 选区
 
 ### 7.00 方向指标（Normative · 2026-12 · 与 §0.1 同口径）
 
-| 层级         | 指标                        | 定义 / 用途                                                              |
-| ------------ | --------------------------- | ------------------------------------------------------------------------ |
-| **北极星**   | **库复用率（30 天）**       | 30 天内被 **Recall、回响、导出**任一方式复用过的入库占比                 |
-| **辅指标**   | 每天新增入库数              | Capture 日增量                                                           |
-| **辅指标**   | 新存唤旧存的点开率          | 回响轻提示被点开的比例                                                   |
-| **辅指标**   | 7 日保存留存                | 保存用户 7 日内回访再存/再用                                             |
-| **回归护栏** | **R@5**                     | 评测邻域前 5 含目标；**只作** must / 工程回归护栏，**不作**产品北极星    |
-| **守侧共尺** | 邻域命中 / Verified / TTE-V | 会话履约与速度；细则仍见 §5.9（实现与埋点）；**不得**用刷 R@5 替代库复用 |
+| 层级         | 指标                        | 定义 / 用途                                                                                          |
+| ------------ | --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **北极星**   | **库复用率（30 天）**       | 30 天内被 **Recall、回响、导出**任一方式复用过的入库占比                                             |
+| **辅指标**   | 每天新增入库数              | Capture 日增量                                                                                       |
+| **辅指标**   | 新存唤旧存的点开率          | 回响轻提示被点开的比例                                                                               |
+| **辅指标**   | 7 日保存留存                | 保存用户 7 日内回访再存/再用                                                                         |
+| **回归护栏** | **R@5**                     | 评测邻域前 5 含目标；**只作** must / 工程回归护栏，**不作**产品北极星                                |
+| **守侧共尺** | 邻域命中 / Verified / TTE-V | 会话履约与速度；**实现定义与阶段门槛仅见 §5.9**（本节不重复定义北极星）；**不得**用刷 R@5 替代库复用 |
 
 **降级清单（方向层 · 验收口径）：**
 
@@ -2757,16 +2758,16 @@ RecallOutcomeEvent {
 
 **已拍板（与 §5.1 对齐）：** Freemium；对外 **Free + 仅 Pro**。路线图：Free → Pro → Power User → Team；**Power User / Team / schema `premium` 预留不售、不上定价页**。
 
-**价格：** 结账权威在 **Dodo Payments**（改价改 Dodo Product + `services/billing/plans.ts` 展示锚点）。标准价 **$7.99/月 · $59.99/年**（**单一 USD 基价**）；Founding 为实验价，不得写成标准价。Yiveno **不**把金额写进多处业务逻辑；客户端只传 plan id。
+**价值锚点（与 §5.1 同口径 · Stock > Flow · 2026-12 方向定稿）：** 出售 **金库保管与跨端常驻**（Stock），**不是**按月度检索/Token 消耗卡脖子（Flow）。Pro 价值主叙事 = **跨端同步**、**防死链保存副本**、**后台命题提炼/巡检**、**高阶导出**（detail export / MCP 等）。托管 LLM / embedding **配额**仅作用量边界与成本闸，**不得**当付费主卖点。**不作**「更好找才给 Pro」——本机召回质量 Free/Pro 同档。
+
+**价格：** 结账权威在 **Dodo Payments**（改价改 Dodo Product + `services/billing/plans.ts` 展示锚点）。标准价 **$7.99/月 · $59.99/年**（**单一 USD 基价**；**本次不动——须重新掂量**，重排先定方向、**不定新价**）；Founding 为实验价，不得写成标准价。Yiveno **不**把金额写进多处业务逻辑；客户端只传 plan id。
 
 **币种（Normative · 2026-10-28）：** 官网定价页与仓内锚点只展示 **USD**。Worker 创建 checkout **不传** `billing_currency` / `billing_address`。扣款币种由 **Dodo Adaptive Currency** 按账单国 / 已存 customer / IP 决定（如 CN → CNY = USD 基价 × 汇率）。**收据出现 CNY 等本地币 ≠ 已上线人民币本地化定价**，亦 ≠ 独立大陆套餐价。按国家钉死另一套标价须走 Dodo **Localized Pricing**，启用前先改 `docs/pricing.md` 与本节。市场入口用域名分流（`yiveno.com` / `yiveno.cn`）；**禁止**定价页「北美 \| 大陆」价签 toggle。详解：`docs/pricing.md` / `docs/billing.md`。
 
-卖点主因 = **云同步摘录 / 换机恢复摘录**（ADR-017/018；书签不随云并集）；配角 = 更大托管口语 LLM 配额。**不作**「更好找才给 Pro」——本机召回质量 Free/Pro 同档。托管口语 LLM 为加速器（配额见 §5.1 表），不作 AI 助手叙事。
-
-- Free（**未登录 ≟ 登录 Free** · ADR-018）：本机完整召回、摘录 Capture、书签导入；登录仅为凭证（订阅/升 Pro）；无云同步。
-- Pro（在售）：同档本机能力 + 云同步（**仅 `text_excerpt`**）换机可见 + 大额托管口语 LLM + 更高 embedding 日配额。
-- Power User / Team（路线图）：更高配额、云端深寻回、多模态、团队等——**有硬权益前不上架**。
-- 官网：`/pricing` 权益对照 + **USD** 展示锚点价 + 账户页升级/管理 CTA；checkout 由 Worker 写入 `metadata.yiveno_user_id`；`.cn` 可诚实旁注「结账可能按汇率显示本地币」，不得写死 ¥ 套餐价。
+- Free（**未登录 ≟ 登录 Free** · ADR-018）：本机完整召回、摘录 Capture、书签导入；登录仅为凭证（订阅/升 Pro）；无云同步；托管口语 LLM / embed 为较低档**用量边界**（见 §5.1 表）。
+- Pro（在售）：同档本机召回质量 + **Stock 权益**（跨端同步仅 `text_excerpt` 换机可见 · ADR-017/018；书签不随云并集；防死链保存副本 / 后台命题提炼·巡检 / 高阶导出按路线图接线）+ 更高托管口语 LLM / embedding **配额边界**（成本闸，非主卖点）。
+- Power User / Team（路线图）：更深 Stock 保管与团队协作等——**有硬权益前不上架**；更高配额不得单独冒充卖点。
+- 官网：`/pricing` 权益对照（Stock 主叙事）+ **USD** 展示锚点价 + 账户页升级/管理 CTA；checkout 由 Worker 写入 `metadata.yiveno_user_id`；`.cn` 可诚实旁注「结账可能按汇率显示本地币」，不得写死 ¥ 套餐价。
 
 **产品欢迎信（与 Dodo 收据分开 · Normative）：** 付款收据 / 发票由 **Dodo MoR** 发。Yiveno 只发产品信：webhook **首次授 Pro 成功**（`subscription.active` 且投影 `applied`，非 `rejected` / `duplicate` / 乱序忽略）后，经 Worker 调 **阿里云 DirectMail** `SingleSendMail`，从 `hello@yiveno.com` 发美式英语一封（与 OTP 的 Supabase→DirectMail SMTP **分立调用**，共用 DirectMail 配额/域名）。**文案锚点：** subject `You're on Yiveno Pro`；致谢 + 已开 cloud sync / 更大 hosted clue 空间；下一步打开扩展 Settings 开 sync；主 CTA `Manage subscription` → `/account`；脚注「收据来自 Dodo」。轻品牌单栏 HTML + 纯文本；实现 `pro-welcome-email.ts` / `aliyun-directmail.ts`。Secrets：`ALIYUN_DM_ACCESS_KEY_ID` / `ALIYUN_DM_ACCESS_KEY_SECRET`（可选 `ALIYUN_DM_ACCOUNT_NAME` 等）。收件人优先 payload `customer.email`，否则 Auth 用户邮箱。幂等 = `billing_events` 的 `webhook-id`。发信在投影 **200 之后**异步进行；未配 AK / 发信失败只打日志，**不得**让 webhook 5xx。Dashboard「发送示例」、缺 `yiveno_user_id`、续费 / 取消 / 退款：**不发**本信。**前置：** DirectMail 发信域名 + `hello@` 发信地址已验证；控制台须允许 API 发信。卸载反馈邮件仍可走 CF `EMAIL`（与本通道无关）。
 
@@ -2818,6 +2819,7 @@ RecallOutcomeEvent {
 
 | 日期           | 变更                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-08     | **方向定稿回写收尾：** §5.9 北极星层级对齐 §0.1/§7.00（库复用率为唯一定义处；邻域/Verified/TTE 降为守侧共尺）；附录 A.3 Free/Pro 改 Stock 主叙事、配额为用量边界；价格 $7.99/$59.99 不动须重掂量；CURRENT / session-boot / terminology 同步                                                                                                                                   |
 | 2026-12-07     | **Recall 折叠截断余量（AG-OPT-03 Batch 3D）：** `RECALL_COLLAPSE_BACKFILL_EXTRA` 24→75（折叠上限 74→125）；硬佐证前保留 Hybrid soft2 尾部互异组；交付池仍 ≤50；不放宽佐证门 / minScore / 不改 3C lift；开发集 yiveno_core 复测须过 negFH/negAbs 护栏                                                                                                                          |
 | 2026-12-07     | **Hybrid 语义近邻位次保护（AG-OPT-03 Batch 3C）：** 等权 RRF 后 `liftSemanticTopInHybridFusion` 对语义序 Top-N 保证融合位次不差于语义名次；词面领先者占首位时不挤掉；不放宽佐证门 / minScore；开发集 yiveno_core R@5 净增且 negFH/negAbs 护栏通过                                                                                                                             |
 | 2026-12-06     | **存储上限 5000 治理（AG-OPT-04）：** 五处 owner 类型扫描去掉 `limit: 5000` 静默截断，改为分页读全（`MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE`）；历史硬窗 `MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP=5000` 仅作跨窗可观测阈值；auto_extract 跨窗写 session 状态 + Settings 提示；第三方 upsert/count/hardDelete 同口径；§内容提炼 / §5.10.6 同步                                             |
