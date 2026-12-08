@@ -1,8 +1,9 @@
 # Microsoft Edge Add-ons Listing — Yiveno
 
-> Last Updated: 2026-10-30
+> Last Updated: 2026-12-08
 
 <!-- 开发者向：Edge 上架草稿本，与 extension/public/manifest.json + CHROMEWEBSTORE.md 同步维护。商店用户向文案仅美式英语。双店同包见 ADR-020。 -->
+<!-- 维护注记（非审核文案 · ADR-030）：页面注入脚本若从「仅划词 / 用户发起的 Capture 浮层」扩展为「旧痕迹轻提示胶囊 / 阅读时回响」在未保存浏览中主动浮现，必须同批修订本文件 Single Purpose 与 Content scripts 披露（并与 CHROMEWEBSTORE.md 对齐）；能力未上线前不得提前改披露叙事。 -->
 
 ## Store Listing
 
@@ -34,6 +35,12 @@ Questions or feedback: support@yiveno.com · Privacy: https://yiveno.com/privacy
 
 Productivity / Tools
 
+**Single Purpose** [REQUIRED · same product purpose as CWS; Edge form may not label this field identically]
+
+<!-- 维护：改注入职责（阅读时回响 / 胶囊）→ 同批改本段 + Content scripts；见文件头 ADR-030 注记。口径与 CHROMEWEBSTORE.md 保持一致。 -->
+
+Help users capture web excerpts and bookmarks, then find them later with natural-language clues from their own vault.
+
 **Primary Language** [REQUIRED]
 
 English
@@ -56,9 +63,17 @@ Edge Add-ons requires at least a **logo** and **small promotional tile**. Reuse 
 
 ## Permissions Justification
 
-与 [`CHROMEWEBSTORE.md`](./CHROMEWEBSTORE.md) **同一表**（同包）。书签权限文案对审核说明：optional import of the user’s **browser bookmarks** when they explicitly start import — not silent scanning.
+与 [`CHROMEWEBSTORE.md`](./CHROMEWEBSTORE.md) **同一表**（同包；含 `scripting` / `host_permissions` / Privacy Website content 等现行措辞）。书签权限文案对审核说明：optional import of the user’s **browser bookmarks** when they explicitly start import — not silent scanning.
 
 `externally_connectable` 生产域：`yiveno.com`、`www.yiveno.com`、`yiveno.cn`、`www.yiveno.cn`（大陆官网登录 handoff）。
+
+### Content scripts (manifest, not a permission row)
+
+<!-- 维护：改注入职责（阅读时回响 / 胶囊）→ 同批改本表 + Single Purpose；见文件头 ADR-030 注记。现行 = 划词后才出保存条；保存时回响仅在保存成功浮层内；阅读时回响 / 胶囊未上线。口径与 CHROMEWEBSTORE.md 一致。 -->
+
+| Declaration                                                   | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content-selection-toolbar.js` on `http://*/*`, `https://*/*` | Declared at `document_idle` on http(s) pages so Capture UI can appear without a separate install step. The save toolbar UI renders only after the user selects text (or uses a save / region-capture shortcut). May also show a short voice-find feedback banner when the user runs that shortcut. After a successful save, a related prior save may briefly appear inside the save-success overlay (same Capture UI)—not while merely reading. Reads selected text (and short surrounding context) or text inside a user-drawn region when Capture runs; does not continuously scan or upload page bodies in the background. |
 
 ## Privacy Policy
 
@@ -132,6 +147,8 @@ https://yiveno.com/privacy
 - Do not claim “Chrome-only” in Edge listing copy.
 - Local-first vault; neighborhood Find, not oracle single answer.
 - Manual ZIP sideload is **not** the mainland primary path (ADR-020).
+
+<!-- 维护（非审核文案）：ADR-030 触发条件见文件头注记；胶囊 / 阅读时回响上线前须同批改 Single Purpose + Content scripts（与 CHROMEWEBSTORE.md 对齐）。 -->
 
 ### Rejection History
 
