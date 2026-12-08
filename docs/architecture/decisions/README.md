@@ -35,6 +35,7 @@
 | [ADR-027](./ADR-027-dual-thread-consent-and-research-endpoint.md) | 暗线同意开关 + 匿名汇总接收端                                         | 已接受   |
 | [ADR-028](./ADR-028-anonymous-device-auth.md)                     | 匿名认证（方案 C）+ 设备 token（D）+ 超期清理                         | 已接受   |
 | [ADR-029](./ADR-029-unified-bind-otp.md)                          | 统一绑定 OTP（验邮箱归属后分叉 promote / claim）                      | 已接受   |
+| [ADR-030](./ADR-030-proactive-presence-contextual-echo.md)        | 主动在场提醒（Contextual Echo）边界与交互                             | 已接受   |
 
 **新增 ADR：** 先写本文目录 + 文件，再在产品文档 / `CURRENT.md` 引用。
 
