@@ -186,6 +186,11 @@ export type HostedQuotaSnapshot = {
   dailyLimit: number
   dailyRemaining: number
   monthKey: string
+  /**
+   * 下个 UTC 月界 ISO；匿名终身为 null。
+   * 旧 Worker 可缺省——UI 须隐藏重置行，禁止客户端推导日期。
+   */
+  resetsAt?: string | null
   /** 匿名试用 embedding 终身计数（正式档通常缺省） */
   embedUsed?: number
   embedLimit?: number
@@ -194,6 +199,17 @@ export type HostedQuotaSnapshot = {
 
 function isOptionalNonNegNumber(value: unknown): value is number | undefined {
   return value === undefined || (typeof value === 'number' && Number.isFinite(value))
+}
+
+/** 缺失 / null / 可解析 ISO；其它类型或非法字面 → 拒绝整包。 */
+function isOptionalResetsAt(value: unknown): boolean {
+  if (value === undefined || value === null) {
+    return true
+  }
+  if (typeof value !== 'string') {
+    return false
+  }
+  return !Number.isNaN(Date.parse(value))
 }
 
 /** 供单测与解析共用。 */
@@ -213,6 +229,7 @@ export function isHostedQuotaSnapshot(body: unknown): body is HostedQuotaSnapsho
     typeof record.dailyLimit === 'number' &&
     typeof record.dailyRemaining === 'number' &&
     typeof record.monthKey === 'string' &&
+    isOptionalResetsAt(record.resetsAt) &&
     isOptionalNonNegNumber(record.embedUsed) &&
     isOptionalNonNegNumber(record.embedLimit) &&
     isOptionalNonNegNumber(record.embedRemaining)

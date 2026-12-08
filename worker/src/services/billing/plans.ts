@@ -63,3 +63,32 @@ export function resolveDodoProductId(env: Env, planId: BillingPlanId): string | 
   const value = (map[planId] || '').trim()
   return value || null
 }
+
+const ALL_BILLING_PLAN_IDS: readonly BillingPlanId[] = [
+  'pro_monthly',
+  'pro_annual',
+  'founding_monthly',
+  'founding_annual'
+]
+
+/**
+ * Dodo productId → 套餐 id（反查）。
+ * founding 不受 BILLING_FOUNDING_ENABLED 影响（已购用户照常识别）。
+ * 空 / 未匹配 → null（客户端不得猜月付/年付）。
+ */
+export function resolveBillingPlanIdFromProductId(
+  env: Env,
+  productId: string | null | undefined
+): BillingPlanId | null {
+  const trimmed = (productId || '').trim()
+  if (!trimmed) {
+    return null
+  }
+  for (const planId of ALL_BILLING_PLAN_IDS) {
+    const mapped = resolveDodoProductId(env, planId)
+    if (mapped && mapped === trimmed) {
+      return planId
+    }
+  }
+  return null
+}

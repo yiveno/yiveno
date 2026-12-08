@@ -22,6 +22,8 @@ type ApiSubscriptionData = {
   status: SubscriptionSnapshot['status']
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
+  /** 旧 Worker 可缺；缺失按未知 null */
+  planId?: SubscriptionSnapshot['planId']
 }
 
 /**
@@ -70,7 +72,9 @@ export async function fetchRemoteSubscriptionStatus(
       tier: data.tier,
       status: data.status,
       currentPeriodEnd: data.currentPeriodEnd,
-      cancelAtPeriodEnd: Boolean(data.cancelAtPeriodEnd)
+      cancelAtPeriodEnd: Boolean(data.cancelAtPeriodEnd),
+      // 旧 Worker 无此字段 → null（通用 Pro 文案；绝不猜月付/年付）
+      planId: data.planId ?? null
     }
   } catch (error) {
     const classified = error instanceof FetchFailureError ? error : classifyFetchFailure(error, url)

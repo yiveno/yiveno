@@ -79,6 +79,37 @@ describe('isHostedQuotaSnapshot', () => {
   it('未知 tier → 拒绝（不误判为 free/pro）', () => {
     expect(isHostedQuotaSnapshot({ ...freeBase, tier: 'enterprise' })).toBe(false)
   })
+
+  it('旧响应缺 resetsAt → 仍放行', () => {
+    expect(isHostedQuotaSnapshot({ ...freeBase, tier: 'free' })).toBe(true)
+  })
+
+  it('resetsAt null → 放行（匿名终身档）', () => {
+    expect(
+      isHostedQuotaSnapshot({
+        ...freeBase,
+        tier: 'anonymous',
+        monthKey: 'lifetime',
+        resetsAt: null
+      })
+    ).toBe(true)
+  })
+
+  it('resetsAt 合法 ISO → 放行', () => {
+    expect(
+      isHostedQuotaSnapshot({
+        ...freeBase,
+        tier: 'free',
+        resetsAt: '2027-01-01T00:00:00.000Z'
+      })
+    ).toBe(true)
+  })
+
+  it('resetsAt 非法类型 → 拒绝', () => {
+    expect(isHostedQuotaSnapshot({ ...freeBase, tier: 'free', resetsAt: 123 })).toBe(false)
+    expect(isHostedQuotaSnapshot({ ...freeBase, tier: 'free', resetsAt: {} })).toBe(false)
+    expect(isHostedQuotaSnapshot({ ...freeBase, tier: 'free', resetsAt: 'not-iso' })).toBe(false)
+  })
 })
 
 describe('fetchHostedQuota · 失败分支', () => {

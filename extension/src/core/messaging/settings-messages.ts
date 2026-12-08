@@ -25,6 +25,8 @@ export type AiHostedQuotaSnapshot = {
   dailyLimit: number
   dailyRemaining: number
   monthKey: string
+  /** 下个 UTC 月界；匿名 null；旧 Worker 可缺 */
+  resetsAt?: string | null
   /** 匿名试用 embedding 终身计数（正式档通常缺省） */
   embedUsed?: number
   embedLimit?: number

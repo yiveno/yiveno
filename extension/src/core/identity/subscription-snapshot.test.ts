@@ -42,4 +42,38 @@ describe('SubscriptionSnapshotSchema', () => {
     })
     expect(parsed.currentPeriodEnd).toBeNull()
   })
+
+  it('旧快照无 planId → 仍解析成功', () => {
+    const parsed = SubscriptionSnapshotSchema.parse({
+      ...base,
+      currentPeriodEnd: null
+    })
+    expect(parsed.planId).toBeUndefined()
+  })
+
+  it('接受 planId 四枚举与 null', () => {
+    expect(
+      SubscriptionSnapshotSchema.parse({
+        ...base,
+        currentPeriodEnd: null,
+        planId: 'pro_monthly'
+      }).planId
+    ).toBe('pro_monthly')
+    expect(
+      SubscriptionSnapshotSchema.parse({
+        ...base,
+        currentPeriodEnd: null,
+        planId: null
+      }).planId
+    ).toBeNull()
+  })
+
+  it('拒绝未知 planId', () => {
+    const result = SubscriptionSnapshotSchema.safeParse({
+      ...base,
+      currentPeriodEnd: null,
+      planId: 'enterprise_yearly'
+    })
+    expect(result.success).toBe(false)
+  })
 })

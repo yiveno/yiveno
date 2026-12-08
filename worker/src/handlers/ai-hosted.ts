@@ -64,6 +64,7 @@ export async function handleHostedQuota(
       dailyLimit: snapshot.dailyLimit,
       dailyRemaining: snapshot.dailyRemaining,
       monthKey: snapshot.monthKey,
+      resetsAt: snapshot.resetsAt,
       ...(embed
         ? {
             embedUsed: embed.used,
@@ -224,7 +225,8 @@ export async function handleHostedComplete(
         remaining: quotaPeek.snapshot.remaining,
         dailyUsed: quotaPeek.snapshot.dailyUsed,
         dailyLimit: quotaPeek.snapshot.dailyLimit,
-        dailyRemaining: quotaPeek.snapshot.dailyRemaining
+        dailyRemaining: quotaPeek.snapshot.dailyRemaining,
+        resetsAt: quotaPeek.snapshot.resetsAt
       },
       429,
       origin
@@ -287,7 +289,8 @@ export async function handleHostedComplete(
           remaining: snapshot.remaining,
           dailyUsed: snapshot.dailyUsed,
           dailyLimit: snapshot.dailyLimit,
-          dailyRemaining: snapshot.dailyRemaining
+          dailyRemaining: snapshot.dailyRemaining,
+          resetsAt: snapshot.resetsAt
         }
       },
       origin

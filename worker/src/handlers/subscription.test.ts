@@ -15,24 +15,57 @@ const baseSub: Subscription = {
   provider_subscription_id: 'sub_01h1vjes1y163hjs1s211srxny'
 }
 
+const envStub = {
+  DODO_PRODUCT_ID_PRO_MONTHLY: 'pdt_monthly',
+  DODO_PRODUCT_ID_PRO_ANNUAL: 'pdt_annual',
+  DODO_PRODUCT_ID_FOUNDING_MONTHLY: 'pdt_founding_m',
+  DODO_PRODUCT_ID_FOUNDING_ANNUAL: 'pdt_founding_y'
+} as never
+
 describe('toSubscriptionStatusPayload', () => {
-  test('无订阅 → free', () => {
-    expect(toSubscriptionStatusPayload(null, false)).toEqual({
+  test('无订阅 → free 且 planId null', () => {
+    expect(toSubscriptionStatusPayload(envStub, null, false)).toEqual({
       isPro: false,
       tier: 'free',
       status: 'inactive',
       currentPeriodEnd: null,
-      cancelAtPeriodEnd: false
+      cancelAtPeriodEnd: false,
+      planId: null
     })
   })
 
-  test('active pro → isPro true', () => {
-    expect(toSubscriptionStatusPayload(baseSub, true)).toMatchObject({
+  test('active pro → isPro true 且带 planId', () => {
+    const proSub: Subscription = {
+      ...baseSub,
+      provider_price_id: 'pdt_annual'
+    }
+    expect(toSubscriptionStatusPayload(envStub, proSub, true)).toMatchObject({
       isPro: true,
       tier: 'pro',
       status: 'active',
-      currentPeriodEnd: baseSub.current_period_end
+      currentPeriodEnd: baseSub.current_period_end,
+      planId: 'pro_annual'
     })
+  })
+
+  test('非 Pro → planId null（即使有 provider_price_id）', () => {
+    const expired: Subscription = {
+      ...baseSub,
+      status: 'expired',
+      provider_price_id: 'pdt_monthly'
+    }
+    expect(toSubscriptionStatusPayload(envStub, expired, false)).toMatchObject({
+      isPro: false,
+      planId: null
+    })
+  })
+
+  test('Pro 但 productId 未知 → planId null（不猜月付/年付）', () => {
+    const unknownPrice: Subscription = {
+      ...baseSub,
+      provider_price_id: 'pdt_legacy_unknown'
+    }
+    expect(toSubscriptionStatusPayload(envStub, unknownPrice, true).planId).toBeNull()
   })
 })
 

@@ -4,7 +4,9 @@ import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
+import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
@@ -104,6 +106,7 @@ const {
   hostedQuotaLimit,
   hostedQuotaDailyUsed,
   hostedQuotaDailyLimit,
+  hostedQuotaResetsAt,
   identityState,
   mcpReadOnlyEnabled,
   recallOutcomePairSoftAdjustEnabled,
@@ -271,6 +274,42 @@ const subscriptionPeriodEndLabel = computed(() => {
     return ''
   }
   return formatVaultSavedAt(end)
+})
+
+/**
+ * Pro 价格行：planId 已知 → 对应价+周期；未知 → 通用 hint。
+ * Free/trial 不走此 computed。
+ */
+const proPlanPriceLabel = computed(() => {
+  const planId = subscriptionSnapshot.value?.planId
+  if (!planId) {
+    return t('settings_usage_plan_pro_price_hint')
+  }
+  const display = BILLING_PLAN_DISPLAY[planId]
+  const key =
+    display.interval === 'year'
+      ? 'settings_usage_plan_pro_price_year'
+      : 'settings_usage_plan_pro_price_month'
+  return t(key, [`$${display.displayUsd}`])
+})
+
+/**
+ * 用量限额重置日（本地时区仅日期）；非法 / 缺失 → null（整行不渲染）。
+ */
+const quotaResetsAtLabel = computed(() => {
+  const raw = hostedQuotaResetsAt.value
+  if (!raw) {
+    return null
+  }
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) {
+    return null
+  }
+  return date.toLocaleDateString(getUILanguage(), {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  })
 })
 
 /** 未登录时套餐行仍展示 trial 签（身份签组件态）。 */
@@ -863,6 +902,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                     <p class="settings-field-row__hint">{{ t('settings_account_sign_in_hint') }}</p>
                   </template>
                   <template v-else-if="identityState === 'pro'">
+                    <p class="settings-field-row__hint">{{ proPlanPriceLabel }}</p>
                     <p v-if="subscriptionPeriodEndLabel" class="settings-field-row__hint">
                       {{
                         subscriptionSnapshot?.cancelAtPeriodEnd
@@ -1020,6 +1060,13 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                     <AppSkeleton width="100%" height="4px" />
                     <AppSkeleton width="58%" height="12px" />
                     <AppSkeleton width="36%" height="12px" />
+                  </div>
+                </div>
+                <div v-if="quotaResetsAtLabel" class="settings-field-row">
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      {{ t('settings_usage_quota_resets', [quotaResetsAtLabel]) }}
+                    </p>
                   </div>
                 </div>
               </template>

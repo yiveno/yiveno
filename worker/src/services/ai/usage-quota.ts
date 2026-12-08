@@ -24,6 +24,11 @@ export interface HostedQuotaSnapshot {
   dailyLimit: number
   dailyRemaining: number
   tier: 'free' | 'pro' | 'anonymous'
+  /**
+   * 下个 UTC 月界（ISO）；匿名终身档为 null。
+   * 扩展对缺失字段须兼容（隐藏重置行，禁止客户端推导日期）。
+   */
+  resetsAt: string | null
 }
 
 export type HostedQuotaOptions = {
@@ -33,6 +38,15 @@ export type HostedQuotaOptions = {
 }
 
 type HostedQuotaDeniedReason = 'quota_exceeded' | 'daily_cap_exceeded' | 'kv_not_configured'
+
+/**
+ * 下个 UTC 自然月 1 日 00:00:00.000Z（入参可注入供单测；12 月自动跨年）。
+ */
+export function nextUtcMonthBoundaryIso(from: Date = new Date()): string {
+  return new Date(
+    Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1, 0, 0, 0, 0)
+  ).toISOString()
+}
 
 function anonymousSnapshot(env: Env, userId: string, used: number): HostedQuotaSnapshot {
   const limit = isQuotaExemptUser(env, userId)
@@ -48,7 +62,8 @@ function anonymousSnapshot(env: Env, userId: string, used: number): HostedQuotaS
     dailyUsed: used,
     dailyLimit: limit,
     dailyRemaining: remaining,
-    tier: 'anonymous'
+    tier: 'anonymous',
+    resetsAt: null
   }
 }
 
@@ -98,7 +113,8 @@ export async function getHostedQuotaSnapshot(
     dailyUsed,
     dailyLimit,
     dailyRemaining: Math.max(0, dailyLimit - dailyUsed),
-    tier: isPro ? 'pro' : 'free'
+    tier: isPro ? 'pro' : 'free',
+    resetsAt: nextUtcMonthBoundaryIso()
   }
 }
 
@@ -121,7 +137,8 @@ function kvMissingSnapshot(
     dailyUsed: 0,
     dailyLimit,
     dailyRemaining: 0,
-    tier: opts.isPro ? 'pro' : 'free'
+    tier: opts.isPro ? 'pro' : 'free',
+    resetsAt: nextUtcMonthBoundaryIso()
   }
 }
 

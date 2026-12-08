@@ -242,6 +242,8 @@ export function useSettingsPage() {
   /** 日额度 used/limit（额度条今日行；失败则为 null） */
   const hostedQuotaDailyUsed = ref<number | null>(null)
   const hostedQuotaDailyLimit = ref<number | null>(null)
+  /** 配额重置 ISO；缺失 / null / 匿名 → UI 隐藏重置行（禁止客户端推导） */
+  const hostedQuotaResetsAt = ref<string | null>(null)
   /** 匿名试用配额数字（拉取失败则静默不展示） */
   const trialLlmUsed = ref<number | null>(null)
   const trialLlmRemaining = ref<number | null>(null)
@@ -1427,6 +1429,7 @@ export function useSettingsPage() {
         trialLlmLimit.value = response.quota.limit
         hostedQuotaDailyUsed.value = response.quota.dailyUsed
         hostedQuotaDailyLimit.value = response.quota.dailyLimit
+        hostedQuotaResetsAt.value = null
         if (
           typeof response.quota.embedRemaining === 'number' &&
           typeof response.quota.embedLimit === 'number'
@@ -1448,6 +1451,8 @@ export function useSettingsPage() {
       hostedQuotaLimit.value = response.quota.limit
       hostedQuotaDailyUsed.value = response.quota.dailyUsed
       hostedQuotaDailyLimit.value = response.quota.dailyLimit
+      hostedQuotaResetsAt.value =
+        typeof response.quota.resetsAt === 'string' ? response.quota.resetsAt : null
       hostedQuotaText.value = t('settings_ai_quota_summary', [
         response.quota.tier === 'pro'
           ? t('settings_subscription_tier_pro')
@@ -2493,6 +2498,7 @@ export function useSettingsPage() {
     hostedQuotaLimit,
     hostedQuotaDailyUsed,
     hostedQuotaDailyLimit,
+    hostedQuotaResetsAt,
     accountSectionState,
     authStateKnown,
     identityState,

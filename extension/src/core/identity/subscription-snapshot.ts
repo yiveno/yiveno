@@ -30,6 +30,19 @@ export const SubscriptionStatusSchema = z.enum([
   'paused' // 已暂停
 ])
 
+/**
+ * 计费套餐 id（与 worker plans.ts BillingPlanId 对齐）。
+ * 旧本地快照 / 旧 Worker 可缺此字段 → 按未知处理，只显示通用 Pro 文案。
+ */
+export const BillingPlanIdSchema = z.enum([
+  'pro_monthly', // 标准月付
+  'pro_annual', // 标准年付
+  'founding_monthly', // Founding 月付
+  'founding_annual' // Founding 年付
+])
+
+export type BillingPlanId = z.infer<typeof BillingPlanIdSchema>
+
 /** 扩展本地缓存的订阅快照（chrome.storage.local）。 */
 export const SubscriptionSnapshotSchema = z.object({
   isPro: z.boolean(),
@@ -39,7 +52,9 @@ export const SubscriptionSnapshotSchema = z.object({
   currentPeriodEnd: z.string().datetime({ offset: true }).nullable(),
   cancelAtPeriodEnd: z.boolean(),
   /** 上次成功拉取时间（ISO）。 */
-  fetchedAt: z.string().datetime({ offset: true })
+  fetchedAt: z.string().datetime({ offset: true }),
+  /** 已知套餐；缺失 / null = 未知（勿猜月付/年付） */
+  planId: BillingPlanIdSchema.nullable().optional()
 })
 
 export type SubscriptionSnapshot = z.infer<typeof SubscriptionSnapshotSchema>
@@ -92,6 +107,7 @@ export function createFreeSubscriptionSnapshot(
     status: 'inactive',
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
-    fetchedAt: nowIso
+    fetchedAt: nowIso,
+    planId: null
   }
 }
