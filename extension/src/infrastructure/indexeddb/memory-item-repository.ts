@@ -71,6 +71,25 @@ function memoryItemPrimaryUrl(item: MemoryItem): string | null {
 }
 
 /**
+ * Chrome 同步权威字段是否与入参一致（用于 upsert 未变跳过）。
+ * 不含附注/行为计数——那些由本机保留，不因 Chrome 树刷新而变。
+ */
+function bookmarkChromeSyncFieldsUnchanged(
+  existing: Extract<MemoryItem, { type: 'bookmark' }>,
+  payload: CreateBookmarkInput['payload']
+): boolean {
+  const sameOptional = (a: string | undefined, b: string | undefined): boolean =>
+    (a ?? undefined) === (b ?? undefined)
+  return (
+    existing.payload.title === payload.title &&
+    existing.payload.url === payload.url &&
+    sameOptional(existing.payload.parentFolderId, payload.parentFolderId) &&
+    sameOptional(existing.payload.chromeCreatedAt, payload.chromeCreatedAt) &&
+    existing.payload.chromeBookmarkId === payload.chromeBookmarkId
+  )
+}
+
+/**
  * 落盘前规范化：text_excerpt 强制派生 `payload.dedupeSourceKey`（不信任入参）。
  * 云拉回 / Backup 恢复 / remap 等路径共用，避免缺键进不了去重索引。
  */
@@ -405,6 +424,15 @@ export class MemoryItemRepository {
         ...input,
         captureEntry: input.captureEntry ?? 'sync'
       })
+    }
+
+    // 活行且 Chrome 权威字段未变：跳过 put，避免刷 updatedAt / 污染同步 LWW
+    if (existing.deletedAt == null && bookmarkChromeSyncFieldsUnchanged(existing, input.payload)) {
+      logger.info('Memory', 'upsert 跳过未变书签（不刷新 updatedAt）', {
+        chromeBookmarkId,
+        itemId: existing.id
+      })
+      return existing
     }
 
     const [ownerId, profile] = await Promise.all([getCurrentOwnerId(), getOrCreateLocalProfile()])
@@ -1323,6 +1351,7 @@ export class MemoryItemRepository {
   /**
    * 列出指定 owner 下全部条目（含软删可选）。
    * 同步前 remap 时需按旧 localProfileId 扫描，故允许显式传入 ownerId。
+   * 走 `by_owner_updated`（与增量水位查询同索引）。
    */
   async listAllByOwnerId(
     ownerId: string,
@@ -1333,8 +1362,8 @@ export class MemoryItemRepository {
 
     return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
       const store = transaction.objectStore(MEMORY_ITEM_STORE)
-      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER)
-      const range = IDBKeyRange.only(ownerId)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
+      const range = IDBKeyRange.bound([ownerId, ''], [ownerId, '\uffff'])
       const items: MemoryItem[] = []
 
       await new Promise<void>((resolve, reject) => {
@@ -1355,6 +1384,97 @@ export class MemoryItemRepository {
       })
 
       return items
+    })
+  }
+
+  /**
+   * 按 `by_owner_updated` 增量列出 `updatedAt` 严格晚于水位的条目。
+   * 云同步 pending / 定时增量用；水位缺失时调用方应回退 {@link listAllByOwnerId}。
+   */
+  async listByOwnerUpdatedAfter(
+    ownerId: string,
+    updatedAfterExclusive: string,
+    options: { includeDeleted?: boolean } = {}
+  ): Promise<MemoryItem[]> {
+    await this.ensureReady()
+    const includeDeleted = options.includeDeleted ?? false
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const index = store.index(MEMORY_ITEM_INDEX_BY_OWNER_UPDATED)
+      // 下界排他：IDB 无 exclusive bound on compound key 的直接语义，用续游标跳过等于水位的键
+      const range = IDBKeyRange.bound(
+        [ownerId, updatedAfterExclusive],
+        [ownerId, '\uffff'],
+        false,
+        false
+      )
+      const items: MemoryItem[] = []
+
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+          const item = safeParseMemoryItem(cursor.value)
+          if (
+            item &&
+            item.updatedAt > updatedAfterExclusive &&
+            (includeDeleted || item.deletedAt == null)
+          ) {
+            items.push(item)
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+
+      return items
+    })
+  }
+
+  /**
+   * 统计指定 owner 条目数（可选类型 / 软删）。
+   * GET_SYNC_STATUS 计数用，避免为 pending 增量再物化全表。
+   */
+  async countByOwnerId(
+    ownerId: string,
+    options: { includeDeleted?: boolean; type?: SupportedMemoryItemType } = {}
+  ): Promise<number> {
+    await this.ensureReady()
+    const includeDeleted = options.includeDeleted ?? false
+
+    return indexedDBManager.withTransaction(MEMORY_ITEM_STORE, 'readonly', async transaction => {
+      const store = transaction.objectStore(MEMORY_ITEM_STORE)
+      const indexName = options.type
+        ? MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED
+        : MEMORY_ITEM_INDEX_BY_OWNER_UPDATED
+      const index = store.index(indexName)
+      const lower = options.type ? [ownerId, options.type, ''] : [ownerId, '']
+      const upper = options.type ? [ownerId, options.type, '\uffff'] : [ownerId, '\uffff']
+      const range = IDBKeyRange.bound(lower, upper)
+
+      let count = 0
+      await new Promise<void>((resolve, reject) => {
+        const request = index.openCursor(range)
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) {
+            resolve()
+            return
+          }
+          const item = safeParseMemoryItem(cursor.value)
+          if (item && (includeDeleted || item.deletedAt == null)) {
+            count += 1
+          }
+          cursor.continue()
+        }
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
+      })
+      return count
     })
   }
 

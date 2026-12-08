@@ -12,6 +12,7 @@ import {
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
@@ -1231,17 +1232,14 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     ])
     const privacyNoticeAcked = hasAckedCurrentPrivacyNotice(privacyPrefs)
 
-    // listAllByOwnerId 默认不含软删 → pending / localSyncable 自然不计软删
-    const accountOwnerItems = binding
-      ? await memoryItemRepository.listAllByOwnerId(binding.accountId)
-      : []
+    // 计数走 by_owner_updated；pending 有水位时增量，无水位回退全量（默认不含软删）
     const sameOwnerAsLocal = Boolean(binding) && binding!.accountId === profile.localProfileId
-    const localProfileItems = sameOwnerAsLocal
-      ? accountOwnerItems
-      : await memoryItemRepository.listAllByOwnerId(profile.localProfileId)
-
-    const accountOwnerCount = accountOwnerItems.length
-    const localProfileOwnerCount = localProfileItems.length
+    const accountOwnerCount = binding
+      ? await memoryItemRepository.countByOwnerId(binding.accountId)
+      : 0
+    const localProfileOwnerCount = sameOwnerAsLocal
+      ? accountOwnerCount
+      : await memoryItemRepository.countByOwnerId(profile.localProfileId)
     const localCount =
       binding && binding.accountId !== profile.localProfileId
         ? accountOwnerCount + localProfileOwnerCount
@@ -1249,14 +1247,27 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
           ? accountOwnerCount
           : localProfileOwnerCount
 
-    // 待上云：仅账号 owner 桶（localProfile 桶不上云并集）
-    const pendingPushCount = binding
-      ? selectMemoryItemsToPush(accountOwnerItems, syncPrefs.lastPushedAt).length
+    // 待上云：仅账号 owner 桶；有 lastPushedAt → by_owner_updated 增量
+    let pendingPushCount = 0
+    if (binding) {
+      const pendingCandidates = syncPrefs.lastPushedAt
+        ? await memoryItemRepository.listByOwnerUpdatedAfter(
+            binding.accountId,
+            syncPrefs.lastPushedAt
+          )
+        : await memoryItemRepository.listAllByOwnerId(binding.accountId)
+      pendingPushCount = selectMemoryItemsToPush(pendingCandidates, syncPrefs.lastPushedAt).length
+    }
+
+    // 本机可云同步摘录数：按 type=text_excerpt 计数（两桶去重）
+    const accountSyncableCount = binding
+      ? await memoryItemRepository.countByOwnerId(binding.accountId, { type: 'text_excerpt' })
       : 0
-    // 本机全部可云同步摘录（两桶去重：同 owner 不双计）
+    const localProfileSyncableCount = sameOwnerAsLocal
+      ? accountSyncableCount
+      : await memoryItemRepository.countByOwnerId(profile.localProfileId, { type: 'text_excerpt' })
     const localSyncableCount =
-      filterCloudSyncableMemoryItems(accountOwnerItems).length +
-      (sameOwnerAsLocal ? 0 : filterCloudSyncableMemoryItems(localProfileItems).length)
+      accountSyncableCount + (sameOwnerAsLocal ? 0 : localProfileSyncableCount)
 
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
@@ -1550,6 +1561,50 @@ export async function handleSyncMergeLocalAndRemote(): Promise<
 }
 
 /**
+ * 为增量同步装载本机参与 LWW / push 的条目。
+ * - 无 lastPushedAt：全表（含软删）
+ * - 有水位：by_owner_updated 增量 + 远程 id 点查补齐（保证结果集与全量 merge 等价）
+ */
+async function loadLocalItemsForIncrementalSync(input: {
+  accountId: string
+  lastPushedAt: string | undefined
+  remoteItems: readonly MemoryItem[]
+}): Promise<MemoryItem[]> {
+  const localById = new Map<string, MemoryItem>()
+
+  if (!input.lastPushedAt) {
+    const all = await memoryItemRepository.listAllByOwnerId(input.accountId, {
+      includeDeleted: true
+    })
+    for (const item of all) {
+      localById.set(item.id, item)
+    }
+  } else {
+    const incremental = await memoryItemRepository.listByOwnerUpdatedAfter(
+      input.accountId,
+      input.lastPushedAt,
+      { includeDeleted: true }
+    )
+    for (const item of incremental) {
+      localById.set(item.id, item)
+    }
+    for (const remote of input.remoteItems) {
+      if (localById.has(remote.id)) {
+        continue
+      }
+      const existing = await memoryItemRepository.getById(remote.id, input.accountId, {
+        includeDeleted: true
+      })
+      if (existing) {
+        localById.set(existing.id, existing)
+      }
+    }
+  }
+
+  return [...localById.values()]
+}
+
+/**
  * 增量云同步：pull(since) → LWW 写入本机 → push 水位后变更。
  * 定时闹钟与设置「立即同步」共用；不走整侧 replace。
  */
@@ -1591,9 +1646,6 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
     }
 
     await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
-    const localBefore = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
-      includeDeleted: true
-    })
 
     const since = syncPrefs.lastPulledAt
     const remoteRaw = await pullRemoteMemoryItems(token.accessToken, {
@@ -1623,6 +1675,14 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
     }
 
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
+
+    // 本机：有 push 水位则 by_owner_updated 增量；无水位全量。再补齐远程命中但未入增量窗的本机行。
+    const localBefore = await loadLocalItemsForIncrementalSync({
+      accountId: binding.accountId,
+      lastPushedAt: syncPrefs.lastPushedAt,
+      remoteItems
+    })
+
     const merged = mergeMemoryItemsByUpdatedAt(localBefore, remoteItems, binding.accountId)
     // 增量：只写回相对本机有变化的条目（含软删）
     const localById = new Map(localBefore.map(item => [item.id, item]))

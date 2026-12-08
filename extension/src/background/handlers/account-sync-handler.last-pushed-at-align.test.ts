@@ -15,6 +15,8 @@ const {
   getPrivacyPrefsMock,
   isProActiveFromSnapshotMock,
   listAllByOwnerIdMock,
+  listByOwnerUpdatedAfterMock,
+  countByOwnerIdMock,
   replaceOwnerItemsMock,
   putManyMock,
   purgeOwnerLocalDataMock,
@@ -32,6 +34,8 @@ const {
   getPrivacyPrefsMock: vi.fn(),
   isProActiveFromSnapshotMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
+  listByOwnerUpdatedAfterMock: vi.fn(),
+  countByOwnerIdMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
   putManyMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
@@ -86,8 +90,11 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     remapOwnerId: vi.fn(async () => 0),
     listAllByOwnerId: listAllByOwnerIdMock,
+    listByOwnerUpdatedAfter: listByOwnerUpdatedAfterMock,
+    countByOwnerId: countByOwnerIdMock,
     replaceOwnerItems: replaceOwnerItemsMock,
-    putMany: putManyMock
+    putMany: putManyMock,
+    getById: vi.fn(async () => null)
   }
 }))
 
@@ -223,6 +230,20 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
       return { ...syncPrefsState }
     })
     listAllByOwnerIdMock.mockResolvedValue([])
+    // GET_SYNC_STATUS 改增量后：count / updatedAfter 从 listAll mock 派生
+    countByOwnerIdMock.mockImplementation(
+      async (ownerId: string, options: { type?: string } = {}) => {
+        const items = (await listAllByOwnerIdMock(ownerId)) as MemoryItem[]
+        if (options.type) {
+          return items.filter(item => item.type === options.type).length
+        }
+        return items.length
+      }
+    )
+    listByOwnerUpdatedAfterMock.mockImplementation(async (ownerId: string, after: string) => {
+      const items = (await listAllByOwnerIdMock(ownerId)) as MemoryItem[]
+      return items.filter(item => item.updatedAt > after)
+    })
     replaceOwnerItemsMock.mockImplementation(
       async (_ownerId: string, items: MemoryItem[]) => items.length
     )

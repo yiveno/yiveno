@@ -163,6 +163,50 @@ describe('memory-item-repository', () => {
     expect(updated).toBe(1)
   })
 
+  it('upsertBookmarkFromChrome 字段未变则跳过 put 且不刷新 updatedAt', async () => {
+    const created = await memoryItemRepository.createBookmark({
+      payload: {
+        title: 'Stable',
+        url: 'https://stable.example.com/a',
+        chromeBookmarkId: 'chrome-stable-1',
+        parentFolderId: '1',
+        chromeCreatedAt: '2026-07-20T00:00:00.000Z'
+      },
+      captureEntry: 'sync',
+      now: () => '2026-07-22T06:00:00.000Z'
+    })
+    const updatedAtBefore = created.updatedAt
+
+    const again = await memoryItemRepository.upsertBookmarkFromChrome({
+      payload: {
+        title: 'Stable',
+        url: 'https://stable.example.com/a',
+        chromeBookmarkId: 'chrome-stable-1',
+        parentFolderId: '1',
+        chromeCreatedAt: '2026-07-20T00:00:00.000Z'
+      },
+      captureEntry: 'sync',
+      now: () => '2026-07-22T09:00:00.000Z'
+    })
+
+    expect(again.id).toBe(created.id)
+    expect(again.updatedAt).toBe(updatedAtBefore)
+
+    const changed = await memoryItemRepository.upsertBookmarkFromChrome({
+      payload: {
+        title: 'Renamed',
+        url: 'https://stable.example.com/a',
+        chromeBookmarkId: 'chrome-stable-1',
+        parentFolderId: '1',
+        chromeCreatedAt: '2026-07-20T00:00:00.000Z'
+      },
+      captureEntry: 'sync',
+      now: () => '2026-07-22T10:00:00.000Z'
+    })
+    expect(changed.updatedAt).not.toBe(updatedAtBefore)
+    expect(changed.type === 'bookmark' && changed.payload.title).toBe('Renamed')
+  })
+
   it('upsertBookmarkFromChrome 复活同 chromeBookmarkId 软删行且保留附注', async () => {
     const created = await memoryItemRepository.createBookmark({
       payload: {

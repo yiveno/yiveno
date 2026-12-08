@@ -27,11 +27,13 @@ import {
   type SubscriptionChangedEvent
 } from '@/infrastructure/identity/subscription-service'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
-import { initUiLocaleFromSettings } from '@/infrastructure/i18n/t'
+import { initUiLocaleFromSettings, loadUiLocaleCatalogIfNeeded } from '@/infrastructure/i18n/t'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { logger } from '@/infrastructure/logging/logger'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { installNlgGateMetricsChromeStorage } from '@/infrastructure/storage/nlg-gate-metrics-storage'
 import { logChromeStorageQuotaSample } from '@/infrastructure/storage/chrome-storage-quota'
+import type { UserSettings } from '@/core/settings/user-settings'
 
 /**
  * 订阅变更时刷新线索 LLM completer（Background 层处理事件，符合分层架构）。
@@ -46,71 +48,100 @@ function handleSubscriptionChanged(event: SubscriptionChangedEvent): void {
 }
 
 /**
- * Background 启动时初始化本地身份、Memory DB，并调度冷启动三阶段门禁。
+ * 首条消息必需步：身份 / IDB / 监听器 / Side Panel。
+ * 不 await 网络续期、locale 全量 parse、卸载 URL。
+ */
+async function bootstrapEssential(settings: UserSettings): Promise<{
+  localProfileId: string
+  ownerId: string
+}> {
+  // 只解析偏好，不阻塞 fetch+parse 文案目录（延后步补目录；此前 t() 回退 chrome.i18n）
+  await initUiLocaleFromSettings({
+    settings,
+    loadCatalog: false
+  }).catch(error => {
+    logger.warn('Background', 'UI 语言偏好初始化失败，回退 chrome.i18n', error)
+  })
+
+  await ensureSidePanelOpensOnActionClick()
+
+  const [profile, ownerId] = await Promise.all([getOrCreateLocalProfile(), getCurrentOwnerId()])
+  await initializeMemoryDatabase()
+
+  // 传入开关，避免再读 USER_SETTINGS
+  await syncChromeBookmarkSyncListenersWithSyncSetting(settings.chromeBookmarkSyncEnabled)
+
+  // 与 main.ts 入口重复注册；幂等，确保 bootstrap 路径也挂上（须同步注册）
+  registerContextMenuListeners()
+  registerOmniboxListeners()
+  registerCommandListeners()
+  registerSelectionToolbarKeepaliveListener()
+  registerMemoryCloudSyncAlarmListener()
+  registerChromeBookmarkRepairAlarmListener()
+  registerDreamingAlarmListener()
+  registerLinkStatusSweepAlarmListener()
+  onSubscriptionChanged(handleSubscriptionChanged)
+
+  return { localProfileId: profile.localProfileId, ownerId }
+}
+
+/**
+ * 可延后步：不阻塞 ensureBackgroundBootstrapped 解锁首条消息。
+ */
+async function bootstrapDeferred(): Promise<void> {
+  await ensureExtensionUninstallFeedbackUrl().catch(error => {
+    logger.warn('Background', '登记卸载反馈 URL 失败', error)
+  })
+
+  // 文案目录：session 缓存命中则跳过 fetch+parse
+  await loadUiLocaleCatalogIfNeeded().catch(error => {
+    logger.warn('Background', '延后加载 UI 文案目录失败，继续用 chrome.i18n', error)
+  })
+
+  // passive ensure：已有 device / legacy migrate；匿名会话改懒创建（首次云端需求）
+  await ensureDeviceSessionReady({ createAnonymous: false }).catch(error => {
+    logger.warn('Background', 'ensure device session 失败（fail-open）', error)
+  })
+
+  await refreshClueLlmCompleterFromDevConfig().catch(error => {
+    logger.warn('Background', '线索 LLM 开发配置加载失败，将仅用规则理解', error)
+  })
+
+  scheduleColdStartPipeline()
+  void maybeUploadDualThreadSketch().catch(error => {
+    logger.warn('Background', '暗线汇总上传检查失败（静默）', error)
+  })
+  void installNlgGateMetricsChromeStorage().catch(error => {
+    logger.warn('Background', 'NLG 门禁度量落盘接线失败（静默）', error)
+  })
+  void logChromeStorageQuotaSample('bootstrap')
+}
+
+/**
+ * Background 启动：必需步完成后即解锁消息；延后步并行不阻塞。
  * 右键菜单项仅在 `chrome.runtime.onInstalled` 中注册，避免 reload 时重复调用 contextMenus API。
  */
 async function bootstrapBackground(): Promise<void> {
   const startedAt = flowStart('Background', 'bootstrap 开始')
   try {
-    // UI 语言偏好（右键菜单 / omnibox 文案走 t()）
-    await initUiLocaleFromSettings().catch(error => {
-      logger.warn('Background', 'UI 语言初始化失败，回退 chrome.i18n', error)
-    })
+    // USER_SETTINGS 整次 bootstrap 只读一次
+    const settings = await getUserSettings()
+    const identity = await bootstrapEssential(settings)
 
-    // Recall 主壳：点图标开 Side Panel（须无 default_popup）
-    await ensureSidePanelOpensOnActionClick()
-
-    // 卸载必开反馈页（与登录解耦；有 token 时 URL 顺带挂 revoke）
-    await ensureExtensionUninstallFeedbackUrl().catch(error => {
-      logger.warn('Background', '登记卸载反馈 URL 失败', error)
-    })
-
-    const [profile, ownerId] = await Promise.all([getOrCreateLocalProfile(), getCurrentOwnerId()])
-
-    await initializeMemoryDatabase()
-
-    // 按灌库开关挂/卸书签监听（关则完全不听 Chrome bookmarks.*）
-    await syncChromeBookmarkSyncListenersWithSyncSetting()
-    // 与 main.ts 入口重复注册；幂等，确保 bootstrap 路径也挂上
-    registerContextMenuListeners()
-    registerOmniboxListeners()
-    registerCommandListeners()
-    registerSelectionToolbarKeepaliveListener()
-    registerMemoryCloudSyncAlarmListener()
-    registerChromeBookmarkRepairAlarmListener()
-    registerDreamingAlarmListener()
-    registerLinkStatusSweepAlarmListener()
-    // 订阅变更 → 线索 LLM 重挂（通过事件机制，避免 infrastructure → application 跨层依赖）
-    // Set-based listener，不会重复注册（SW 重启不会累积）
-    onSubscriptionChanged(handleSubscriptionChanged)
-
-    // passive ensure：已有 device / legacy migrate；匿名会话改懒创建（首次云端需求）
-    // exchange 完成前不得挂 hosted AI —— 仍由 refreshClueLlmCompleter 的 bearer 检查保证
-    await ensureDeviceSessionReady({ createAnonymous: false }).catch(error => {
-      logger.warn('Background', 'ensure device session 失败（fail-open）', error)
-    })
-
-    await refreshClueLlmCompleterFromDevConfig().catch(error => {
-      logger.warn('Background', '线索 LLM 开发配置加载失败，将仅用规则理解', error)
-    })
-
-    logger.info('Background', '本地身份与 Memory DB 已就绪', {
-      localProfileId: profile.localProfileId,
-      ownerId,
+    logger.info('Background', '本地身份与 Memory DB 已就绪（必需步完成，消息可处理）', {
+      localProfileId: identity.localProfileId,
+      ownerId: identity.ownerId,
       database: 'YivenoMemoryDB'
     })
+    flowOk('Background', 'bootstrap 必需步完成', startedAt)
 
-    // import → rules → AI 尽力；存量已导入则迁移 ready 并静默补缺口
-    scheduleColdStartPipeline()
-    // 暗线贡献：启动时按门禁尝试上传一次（失败静默，不挡启动）
-    void maybeUploadDualThreadSketch().catch(error => {
-      logger.warn('Background', '暗线汇总上传检查失败（静默）', error)
-    })
-    void installNlgGateMetricsChromeStorage().catch(error => {
-      logger.warn('Background', 'NLG 门禁度量落盘接线失败（静默）', error)
-    })
-    void logChromeStorageQuotaSample('bootstrap')
-    flowOk('Background', 'bootstrap 完成', startedAt)
+    void bootstrapDeferred()
+      .then(() => {
+        flowOk('Background', 'bootstrap 延后步完成', startedAt)
+      })
+      .catch(error => {
+        flowFail('Background', 'bootstrap 延后步失败（消息路径已可用）', startedAt, error)
+      })
   } catch (error) {
     flowFail('Background', 'bootstrap 失败，下次消息将重试', startedAt, error)
     throw error

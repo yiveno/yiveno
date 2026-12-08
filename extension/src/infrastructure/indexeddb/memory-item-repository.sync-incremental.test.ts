@@ -1,0 +1,120 @@
+/**
+ * 云同步增量：listByOwnerUpdatedAfter 与全量过滤等价；水位失败路径由 handler 测。
+ */
+import 'fake-indexeddb/auto'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
+import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
+import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
+
+const localProfile: LocalProfile = {
+  localProfileId: '11111111-1111-4111-8111-111111111111',
+  createdAt: '2026-07-22T05:00:00.000Z',
+  schemaVersion: 1
+}
+
+function createChromeMock() {
+  const store: Record<string, unknown> = {
+    [LOCAL_PROFILE_STORAGE_KEY]: localProfile
+  }
+  return {
+    storage: {
+      local: {
+        get: vi.fn(async (keys: string | string[] | Record<string, unknown>) => {
+          if (typeof keys === 'string') {
+            return { [keys]: store[keys] }
+          }
+          if (Array.isArray(keys)) {
+            return Object.fromEntries(keys.map(key => [key, store[key]]))
+          }
+          return { ...store, ...keys }
+        }),
+        set: vi.fn(async (items: Record<string, unknown>) => {
+          Object.assign(store, items)
+        }),
+        remove: vi.fn(async () => undefined)
+      }
+    },
+    runtime: { id: 'ext-sync-incr-test' }
+  }
+}
+
+describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
+  beforeEach(async () => {
+    resetMemoryDatabaseInitializationForTests()
+    vi.stubGlobal('chrome', createChromeMock())
+    for (const database of await indexedDB.databases()) {
+      if (database.name) {
+        indexedDB.deleteDatabase(database.name)
+      }
+    }
+  })
+
+  it('有水位时增量候选经 selectMemoryItemsToPush 与全量结果一致', async () => {
+    const watermark = '2026-02-01T12:00:00.000Z'
+    await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'old',
+        sourceUrl: 'https://example.com/old',
+        pageTitle: 'old',
+        domain: 'example.com'
+      },
+      now: () => '2026-02-01T00:00:00.000Z'
+    })
+    const { item: newer } = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'new',
+        sourceUrl: 'https://example.com/new',
+        pageTitle: 'new',
+        domain: 'example.com'
+      },
+      now: () => '2026-02-01T12:00:01.000Z'
+    })
+    await memoryItemRepository.createBookmark({
+      payload: {
+        title: 'bm',
+        url: 'https://example.com/b',
+        chromeBookmarkId: '99'
+      },
+      now: () => '2026-03-01T00:00:00.000Z'
+    })
+
+    const all = await memoryItemRepository.listAllByOwnerId(localProfile.localProfileId, {
+      includeDeleted: true
+    })
+    const incremental = await memoryItemRepository.listByOwnerUpdatedAfter(
+      localProfile.localProfileId,
+      watermark,
+      { includeDeleted: true }
+    )
+
+    const fromFull = selectMemoryItemsToPush(all, watermark)
+    const fromIncr = selectMemoryItemsToPush(incremental, watermark)
+    expect(fromIncr.map(item => item.id).sort()).toEqual(fromFull.map(item => item.id).sort())
+    expect(fromIncr.map(item => item.id)).toEqual([newer.id])
+  })
+
+  it('countByOwnerId type=text_excerpt 与全量过滤条数一致', async () => {
+    await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'a',
+        sourceUrl: 'https://example.com/a',
+        pageTitle: 'a',
+        domain: 'example.com'
+      }
+    })
+    await memoryItemRepository.createBookmark({
+      payload: { title: 'b', url: 'https://example.com/b' }
+    })
+
+    const count = await memoryItemRepository.countByOwnerId(localProfile.localProfileId, {
+      type: 'text_excerpt'
+    })
+    const all = await memoryItemRepository.listAllByOwnerId(localProfile.localProfileId)
+    expect(count).toBe(all.filter(item => item.type === 'text_excerpt').length)
+    expect(count).toBe(1)
+  })
+})

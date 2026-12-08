@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import type { TranslateFn } from '@/core/i18n/translate'
 import {
   resolveUiLocale,
@@ -5,6 +7,7 @@ import {
   type UiLocaleId,
   type UiLocalePreference
 } from '@/core/i18n/ui-locale'
+import type { UserSettings } from '@/core/settings/user-settings'
 import { formatChromeI18nMessage } from '@/infrastructure/i18n/format-chrome-i18n-message'
 import {
   classifyFetchFailure,
@@ -14,6 +17,10 @@ import {
 } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
+import {
+  readChromeStorageSession,
+  writeChromeStorageSession
+} from '@/infrastructure/storage/chrome-storage-session'
 
 export type { TranslateFn } from '@/core/i18n/translate'
 
@@ -26,6 +33,23 @@ interface LocaleMessageEntry {
 
 type LocaleCatalog = Record<string, LocaleMessageEntry>
 
+/** session 缓存键：跨 SW 重启复用已 parse 的目录，避免每冷启全量 fetch+parse。 */
+const UI_LOCALE_CATALOG_SESSION_KEY = 'yiveno.uiLocaleCatalog.v1' as const
+
+const LocaleCatalogSessionSchema = z.object({
+  locale: z.enum(['en', 'zh_CN']),
+  catalog: z.record(
+    z.string(),
+    z.object({
+      message: z.string(),
+      placeholders: z
+        .record(z.string(), z.object({ content: z.string(), example: z.string().optional() }))
+        .optional(),
+      description: z.string().optional()
+    })
+  )
+})
+
 /** 当前生效 UI locale（设置加载前按浏览器粗判）。 */
 let effectiveLocale: UiLocaleId = detectSystemLocaleSafe()
 
@@ -34,6 +58,9 @@ let catalog: LocaleCatalog | null = null
 
 /** 并发 init 合并。 */
 let initInFlight: Promise<UiLocaleId> | null = null
+
+/** 并发目录加载合并。 */
+let catalogLoadInFlight: Promise<void> | null = null
 
 /** 无 chrome 时（单测）安全回落 en。 */
 function detectSystemLocaleSafe(): UiLocaleId {
@@ -86,19 +113,66 @@ async function loadLocaleCatalog(locale: UiLocaleId): Promise<LocaleCatalog> {
   return json as LocaleCatalog
 }
 
+/** 尝试从 session 恢复已 parse 目录（同 locale 命中才用）。 */
+async function tryRestoreCatalogFromSession(locale: UiLocaleId): Promise<LocaleCatalog | null> {
+  try {
+    const cached = await readChromeStorageSession(
+      UI_LOCALE_CATALOG_SESSION_KEY,
+      LocaleCatalogSessionSchema
+    )
+    if (cached && cached.locale === locale) {
+      return cached.catalog as LocaleCatalog
+    }
+  } catch (error) {
+    logger.warn('i18n', '读取 locale session 缓存失败，将重新加载', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+  return null
+}
+
+/** 将目录写入 session，供后续 SW 冷启复用。 */
+async function persistCatalogToSession(locale: UiLocaleId, next: LocaleCatalog): Promise<void> {
+  try {
+    await writeChromeStorageSession(UI_LOCALE_CATALOG_SESSION_KEY, {
+      locale,
+      catalog: next
+    })
+  } catch (error) {
+    logger.warn('i18n', '写入 locale session 缓存失败（可忽略）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+export type InitUiLocaleOptions = {
+  /** 已读好的设置；传入则不再 getUserSettings */
+  settings?: UserSettings
+  /**
+   * 是否立刻加载文案目录。
+   * bootstrap 必需步传 false，延后步再 {@link loadUiLocaleCatalogIfNeeded}。
+   * 默认 true（页面入口 / 语言切换路径保持原语义）。
+   */
+  loadCatalog?: boolean
+}
+
 /**
- * 按用户偏好解析并加载文案目录。
+ * 按用户偏好解析并（可选）加载文案目录。
  * 页面入口 / SW bootstrap / content script 启动时调用。
  */
-export async function initUiLocaleFromSettings(): Promise<UiLocaleId> {
+export async function initUiLocaleFromSettings(
+  options: InitUiLocaleOptions = {}
+): Promise<UiLocaleId> {
   if (initInFlight) {
     return initInFlight
   }
 
+  const shouldLoadCatalog = options.loadCatalog !== false
+
   initInFlight = (async () => {
     let preference: UiLocalePreference = 'system'
     try {
-      const settings = await getUserSettings()
+      const settings = options.settings ?? (await getUserSettings())
       preference = settings.uiLocalePreference
     } catch (error) {
       logger.warn('i18n', '读取语言偏好失败，回退 system', {
@@ -111,37 +185,68 @@ export async function initUiLocaleFromSettings(): Promise<UiLocaleId> {
     effectiveLocale = nextLocale
 
     // 划词 CS：不 fetch、不告警，回退 chrome.i18n（跟浏览器 UI 语言）。
-    // 若把 `_locales` 加 WAR，任意网页可探测扩展；若静态打进 CS，包体暴涨。扩展页 / SW 仍 fetch 以尊重强制语言偏好。
     if (isWebPageContentScriptContext()) {
       catalog = null
       return effectiveLocale
     }
 
-    try {
-      catalog = await loadLocaleCatalog(nextLocale)
-    } catch (error) {
-      const classified =
-        error instanceof FetchFailureError
-          ? error
-          : classifyFetchFailure(
-              error,
-              chrome.runtime.getURL(`_locales/${nextLocale}/messages.json`)
-            )
-      logger.warn('i18n', '加载文案目录失败，回退 chrome.i18n', {
-        locale: nextLocale,
-        failureKind: classified.failureKind,
-        url: classified.url,
-        detail: classified.detail
-      })
-      catalog = null
+    if (!shouldLoadCatalog) {
+      // 必需步：仅钉死 locale；目录延后加载，期间 t() 回退 chrome.i18n
+      return effectiveLocale
     }
 
+    await applyCatalogForLocale(nextLocale)
     return effectiveLocale
   })().finally(() => {
     initInFlight = null
   })
 
   return initInFlight
+}
+
+/** 为指定 locale 装载目录（session 缓存优先，否则 fetch+parse）。 */
+async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
+  const cached = await tryRestoreCatalogFromSession(locale)
+  if (cached) {
+    catalog = cached
+    logger.info('i18n', '文案目录命中 session 缓存', { locale })
+    return
+  }
+
+  try {
+    const next = await loadLocaleCatalog(locale)
+    catalog = next
+    await persistCatalogToSession(locale, next)
+  } catch (error) {
+    const classified =
+      error instanceof FetchFailureError
+        ? error
+        : classifyFetchFailure(error, chrome.runtime.getURL(`_locales/${locale}/messages.json`))
+    logger.warn('i18n', '加载文案目录失败，回退 chrome.i18n', {
+      locale,
+      failureKind: classified.failureKind,
+      url: classified.url,
+      detail: classified.detail
+    })
+    catalog = null
+  }
+}
+
+/**
+ * 若内存尚无目录则加载（bootstrap 延后步 / 按需）。
+ * 已有目录或网页 CS 上下文则 no-op。
+ */
+export async function loadUiLocaleCatalogIfNeeded(): Promise<void> {
+  if (catalog != null || isWebPageContentScriptContext()) {
+    return
+  }
+  if (catalogLoadInFlight) {
+    return catalogLoadInFlight
+  }
+  catalogLoadInFlight = applyCatalogForLocale(effectiveLocale).finally(() => {
+    catalogLoadInFlight = null
+  })
+  return catalogLoadInFlight
 }
 
 /** 当前生效 UI locale（供测试 / 日志）。 */

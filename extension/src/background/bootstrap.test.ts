@@ -12,6 +12,11 @@ const {
   registerCommandListenersMock,
   registerSelectionToolbarKeepaliveListenerMock,
   ensureDeviceSessionReadyMock,
+  getUserSettingsMock,
+  initUiLocaleFromSettingsMock,
+  loadUiLocaleCatalogIfNeededMock,
+  refreshClueLlmCompleterFromDevConfigMock,
+  ensureExtensionUninstallFeedbackUrlMock,
   tabsCreateMock
 } = vi.hoisted(() => ({
   scheduleColdStartPipelineMock: vi.fn(),
@@ -32,6 +37,14 @@ const {
     device: null,
     note: 'no_anonymous_passive'
   })),
+  getUserSettingsMock: vi.fn(async () => ({
+    chromeBookmarkSyncEnabled: false,
+    uiLocalePreference: 'system'
+  })),
+  initUiLocaleFromSettingsMock: vi.fn(async () => 'en'),
+  loadUiLocaleCatalogIfNeededMock: vi.fn(async () => undefined),
+  refreshClueLlmCompleterFromDevConfigMock: vi.fn(async () => undefined),
+  ensureExtensionUninstallFeedbackUrlMock: vi.fn(async () => undefined),
   tabsCreateMock: vi.fn()
 }))
 
@@ -81,15 +94,24 @@ vi.mock('@/background/listeners/chrome-bookmark-repair-alarm', () => ({
 }))
 
 vi.mock('@/application/recall/refresh-clue-llm-completer', () => ({
-  refreshClueLlmCompleterFromDevConfig: vi.fn(async () => undefined)
+  refreshClueLlmCompleterFromDevConfig: refreshClueLlmCompleterFromDevConfigMock
 }))
 
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
-  ensureExtensionUninstallFeedbackUrl: vi.fn(async () => undefined)
+  ensureExtensionUninstallFeedbackUrl: ensureExtensionUninstallFeedbackUrlMock
 }))
 
 vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
   ensureDeviceSessionReady: ensureDeviceSessionReadyMock
+}))
+
+vi.mock('@/infrastructure/settings/user-settings-service', () => ({
+  getUserSettings: getUserSettingsMock
+}))
+
+vi.mock('@/infrastructure/i18n/t', () => ({
+  initUiLocaleFromSettings: initUiLocaleFromSettingsMock,
+  loadUiLocaleCatalogIfNeeded: loadUiLocaleCatalogIfNeededMock
 }))
 
 import {
@@ -101,6 +123,22 @@ describe('ensureBackgroundBootstrapped', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetBackgroundBootstrapForTests()
+    // clearAllMocks 不重置 implementation；挂起的 deferredGate mock 会泄漏到下一用例
+    getUserSettingsMock.mockResolvedValue({
+      chromeBookmarkSyncEnabled: false,
+      uiLocalePreference: 'system'
+    })
+    initUiLocaleFromSettingsMock.mockResolvedValue('en')
+    loadUiLocaleCatalogIfNeededMock.mockResolvedValue(undefined)
+    ensureDeviceSessionReadyMock.mockResolvedValue({
+      device: null,
+      note: 'no_anonymous_passive'
+    })
+    refreshClueLlmCompleterFromDevConfigMock.mockResolvedValue(undefined)
+    ensureExtensionUninstallFeedbackUrlMock.mockResolvedValue(undefined)
+    ensureSidePanelOpensOnActionClickMock.mockResolvedValue(undefined)
+    initializeMemoryDatabaseMock.mockResolvedValue(undefined)
+    syncChromeBookmarkSyncListenersWithSyncSettingMock.mockResolvedValue(undefined)
     vi.stubGlobal('chrome', {
       tabs: { create: tabsCreateMock },
       runtime: { id: 'ext-bootstrap-test' },
@@ -123,14 +161,68 @@ describe('ensureBackgroundBootstrapped', () => {
     expect(registerSelectionToolbarKeepaliveListenerMock).toHaveBeenCalledTimes(1)
   })
 
-  it('启动时调度冷启动 pipeline', async () => {
+  it('USER_SETTINGS 只读一次，并把 sync 开关传给书签监听同步', async () => {
+    getUserSettingsMock.mockResolvedValue({
+      chromeBookmarkSyncEnabled: true,
+      uiLocalePreference: 'zh_CN'
+    })
     await ensureBackgroundBootstrapped()
-    expect(scheduleColdStartPipelineMock).toHaveBeenCalledTimes(1)
+    expect(getUserSettingsMock).toHaveBeenCalledTimes(1)
+    expect(initUiLocaleFromSettingsMock).toHaveBeenCalledWith({
+      settings: expect.objectContaining({ chromeBookmarkSyncEnabled: true }),
+      loadCatalog: false
+    })
+    expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).toHaveBeenCalledWith(true)
+  })
+
+  it('必需步完成后即解锁；延后步（device / locale catalog / uninstall）不阻塞', async () => {
+    let releaseDeferred!: () => void
+    const deferredGate = new Promise<void>(resolve => {
+      releaseDeferred = resolve
+    })
+    // 延后步第一项挂起 → 后续 device / cold-start 尚未执行
+    ensureExtensionUninstallFeedbackUrlMock.mockImplementation(async () => {
+      await deferredGate
+    })
+    loadUiLocaleCatalogIfNeededMock.mockImplementation(async () => {
+      await deferredGate
+    })
+    ensureDeviceSessionReadyMock.mockImplementation(async () => {
+      await deferredGate
+      return { device: null, note: 'no_anonymous_passive' }
+    })
+    refreshClueLlmCompleterFromDevConfigMock.mockImplementation(async () => {
+      await deferredGate
+    })
+
+    const essentialDone = ensureBackgroundBootstrapped()
+    // 延后步仍挂起时，必需步 promise 应已 resolve（消息可处理）
+    await expect(essentialDone).resolves.toBeUndefined()
+    expect(initializeMemoryDatabaseMock).toHaveBeenCalledTimes(1)
+    expect(ensureExtensionUninstallFeedbackUrlMock).toHaveBeenCalled()
+    expect(ensureDeviceSessionReadyMock).not.toHaveBeenCalled()
+    expect(scheduleColdStartPipelineMock).not.toHaveBeenCalled()
+
+    releaseDeferred()
+    await vi.waitFor(() => {
+      expect(scheduleColdStartPipelineMock).toHaveBeenCalledTimes(1)
+      expect(loadUiLocaleCatalogIfNeededMock).toHaveBeenCalledTimes(1)
+      expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+    })
+  })
+
+  it('启动时调度冷启动 pipeline（延后步）', async () => {
+    await ensureBackgroundBootstrapped()
+    await vi.waitFor(() => {
+      expect(scheduleColdStartPipelineMock).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('无会话时 bootstrap 完成且 passive ensure，不打开 Turnstile 页', async () => {
     await ensureBackgroundBootstrapped()
-    expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+    await vi.waitFor(() => {
+      expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+    })
     expect(tabsCreateMock).not.toHaveBeenCalled()
   })
 

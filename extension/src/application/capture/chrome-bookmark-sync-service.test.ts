@@ -18,6 +18,7 @@ vi.mock('@/application/memory/ensure-memory-embedding-maintenance', () => ({
 }))
 
 import {
+  clearChromeBookmarkRepairState,
   flushPendingChromeBookmarkSync,
   handleChromeBookmarkChanged,
   handleChromeBookmarkCreated,
@@ -164,6 +165,7 @@ describe('chrome-bookmark-sync-service', () => {
         }
       })
     )
+    await clearChromeBookmarkRepairState()
 
     for (const database of await indexedDB.databases()) {
       if (database.name) {
@@ -588,6 +590,21 @@ describe('chrome-bookmark-sync-service', () => {
     const second = await repairChromeBookmarksWithMemory()
     expect(second.skipped).toBe(true)
     expect(second.reason).toBe('already_done_this_session')
+
+    const forced = await repairChromeBookmarksWithMemory({ force: true })
+    expect(forced.skipped).toBe(false)
+  })
+
+  it('SW 重启模拟：清内存标记后持久化完成标记仍跳过全量 repair', async () => {
+    const first = await repairChromeBookmarksWithMemory()
+    expect(first.skipped).toBe(false)
+
+    // 模拟 SW 重启：仅清内存会话标记，保留 chrome.storage.local 完成标记
+    resetPendingChromeBookmarkSyncForTests()
+
+    const afterRestart = await repairChromeBookmarksWithMemory()
+    expect(afterRestart.skipped).toBe(true)
+    expect(afterRestart.reason).toBe('already_done_this_session')
 
     const forced = await repairChromeBookmarksWithMemory({ force: true })
     expect(forced.skipped).toBe(false)
