@@ -19,6 +19,29 @@
   letter-spacing: -0.02em;
 }
 
+/** 节头内标题：与右侧动作垂直居中；窄宽可截断，动作换行靠右 */
+.settings-section-head .settings-section-title {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-section-head__action {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/** 套餐行档位纯文案（非身份签） */
+.settings-plan-tier-label {
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  color: var(--on-surface);
+}
+
 .settings-section-copy {
   margin: 0;
 
@@ -578,11 +601,55 @@
   color: var(--danger);
 }
 
-/** 额度条块：恒占位（4px 条 + caption 文案行），与 ready 同行高变量 */
+/**
+ * 额度条块：与字段行同左右内边距，不贴卡边；
+ * 条 → 本月主行 → 今日次行 → 告警，间距走 --space-*。
+ */
 .settings-quota-meter {
   display: grid;
+  gap: var(--space-sm);
+  min-height: calc(4px + var(--space-sm) + (var(--text-meta) * var(--leading-snug)));
+  padding: var(--space-sm) var(--space-md);
+}
+
+.settings-quota-meter__scope {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+}
+
+.settings-quota-meter__stats {
+  display: grid;
   gap: var(--space-2xs);
-  min-height: calc(4px + var(--space-2xs) + (var(--text-caption) * var(--leading-snug)));
+}
+
+.settings-quota-meter__primary {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-quota-meter__secondary {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-quota-meter__alert {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--danger);
 }
 
 .settings-quota-meter + .settings-status-strip__line,
@@ -636,19 +703,6 @@
   display: block;
   flex-shrink: 0;
   box-sizing: border-box;
-}
-
-.settings-quota-meter__copy {
-  margin: 0;
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-quota-meter__copy--exhausted {
-  color: var(--danger);
 }
 
 .settings-details {
@@ -873,6 +927,8 @@
 
 .settings-group__card > .settings-field-row + .settings-field-row,
 .settings-group__card > .settings-quota-meter + .settings-field-row,
+.settings-group__card > .settings-quota-meter__scope + .settings-field-row,
+.settings-group__card > .settings-quota-meter__scope + .settings-quota-meter,
 .settings-group__card > .settings-field-row__hint--block + .settings-field-row,
 .settings-group__card > .settings-field-row + .settings-quota-meter {
   border-top: 1px solid var(--border);

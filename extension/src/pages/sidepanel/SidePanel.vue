@@ -2016,6 +2016,7 @@ onUnmounted(() => {
         class="recall-header-top"
         :show-brand="false"
         title-heading
+        show-identity-chip
         show-new-find
         :new-find-enabled="hasActiveFindSession && !isRecallRefreshing"
         :session-title="threadFindTitleDisplay"

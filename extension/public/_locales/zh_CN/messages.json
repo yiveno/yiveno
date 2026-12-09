@@ -1319,9 +1319,6 @@
   "settings_usage_vault_sync_off": {
     "message": "云同步未开启"
   },
-  "settings_usage_vault_note": {
-    "message": "书签只保存在本机，不参与云同步。"
-  },
   "settings_ai_quota_link": {
     "message": "查看套餐与用量"
   },

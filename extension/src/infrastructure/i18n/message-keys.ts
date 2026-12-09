@@ -353,7 +353,6 @@ export const MESSAGE_KEYS = [
   'settings_usage_vault_cloud',
   'settings_usage_vault_last_sync',
   'settings_usage_vault_sync_off',
-  'settings_usage_vault_note',
   'settings_ai_quota_link',
   'settings_tab_privacy_learning',
   'settings_tab_data_management',

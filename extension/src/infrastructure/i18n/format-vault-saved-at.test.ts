@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const getUILanguageMock = vi.fn(() => 'en-US')
 
 vi.mock('@/infrastructure/i18n/t', () => ({
-  getUILanguage: vi.fn(() => 'en-US')
+  getUILanguage: () => getUILanguageMock()
 }))
 
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import {
+  formatLocalizedDateTime,
+  formatVaultSavedAt
+} from '@/infrastructure/i18n/format-vault-saved-at'
 
 describe('formatVaultSavedAt', () => {
   afterEach(() => {
@@ -29,5 +34,37 @@ describe('formatVaultSavedAt', () => {
   it('非法 ISO 返回空串', () => {
     expect(formatVaultSavedAt('')).toBe('')
     expect(formatVaultSavedAt('not-a-date')).toBe('')
+  })
+})
+
+describe('formatLocalizedDateTime', () => {
+  beforeEach(() => {
+    getUILanguageMock.mockReset()
+    getUILanguageMock.mockReturnValue('en-US')
+  })
+
+  it('en：含年月日与时间，非原始 ISO', () => {
+    getUILanguageMock.mockReturnValue('en-US')
+    const label = formatLocalizedDateTime('2026-12-08T09:59:07.072Z')
+    expect(label).toMatch(/2026/)
+    expect(label).toMatch(/Dec/)
+    expect(label).toMatch(/8/)
+    expect(label).not.toContain('T')
+    expect(label).not.toContain('Z')
+  })
+
+  it('zh_CN：含年月日与时间，非原始 ISO', () => {
+    getUILanguageMock.mockReturnValue('zh-CN')
+    const label = formatLocalizedDateTime('2026-12-08T09:59:07.072Z')
+    expect(label).toMatch(/2026/)
+    expect(label).toMatch(/12/)
+    expect(label).toMatch(/8/)
+    expect(label).not.toContain('T09:59:07')
+    expect(label).not.toContain('.072Z')
+  })
+
+  it('非法 ISO 返回空串', () => {
+    expect(formatLocalizedDateTime('')).toBe('')
+    expect(formatLocalizedDateTime('not-a-date')).toBe('')
   })
 })

@@ -202,13 +202,35 @@ describe('AppPageHeader identity chip', () => {
     }
   }
 
+  /** Side Panel 口径：显式开签；设置/Vault 等默认关。 */
+  const withChip = { showBrand: true, showNav: true, showIdentityChip: true }
+
+  it('默认（设置等页）不渲染身份签；Pro 头像环仍可出现', async () => {
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot({
+        isPro: true,
+        tier: 'pro',
+        status: 'active',
+        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
+      })
+    })
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await flushAuth({ expectSubscription: true })
+    expect(m.root.querySelector('.app-account-identity-chip')).toBeNull()
+    expect(m.root.querySelector('.app-page-header__identity-chip')).toBeNull()
+    expect(hasProAvatarRing(m.root)).toBe(true)
+  })
+
   it('试用态签文案为 account_identity_trial', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot()
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
     const chip = m.root.querySelector('.app-account-identity-chip')
@@ -224,7 +246,7 @@ describe('AppPageHeader identity chip', () => {
       ok: true,
       snapshot: freshSnapshot({ isPro: false, tier: 'free', status: 'inactive' })
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
     await vi.waitFor(() => {
@@ -251,7 +273,7 @@ describe('AppPageHeader identity chip', () => {
         currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
       })
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
     await vi.waitFor(() => {
@@ -278,7 +300,7 @@ describe('AppPageHeader identity chip', () => {
         currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
       })
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
     await vi.waitFor(() => {
@@ -315,7 +337,7 @@ describe('AppPageHeader identity chip', () => {
       ok: true,
       snapshot: freshSnapshot()
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
     const chip = m.root.querySelector('.app-account-identity-chip')
@@ -338,7 +360,7 @@ describe('AppPageHeader identity chip', () => {
       ok: true,
       snapshot: freshSnapshot()
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await nextTick()
     const chip = m.root.querySelector('.app-account-identity-chip')
@@ -380,7 +402,7 @@ describe('AppPageHeader identity chip', () => {
       ok: true,
       snapshot: freshSnapshot()
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
     expectIdentityWithTools(m.root)
@@ -395,6 +417,7 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader({
       showBrand: false,
       showNav: true,
+      showIdentityChip: true,
       sessionTitle: 'Find something'
     })
     mounts.push(m)
@@ -409,10 +432,81 @@ describe('AppPageHeader identity chip', () => {
       ok: true,
       snapshot: freshSnapshot()
     })
-    const m = mountHeader({ showBrand: false, showNav: true })
+    const m = mountHeader({ showBrand: false, showNav: true, showIdentityChip: true })
     mounts.push(m)
     await flushAuth()
     expectIdentityWithTools(m.root)
+  })
+})
+
+describe('AppPageHeader 头像有无两态', () => {
+  const mounts: MountResult[] = []
+
+  beforeEach(() => {
+    fetchAuthStateMock.mockReset()
+    fetchSubscriptionStatusMock.mockReset()
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot()
+    })
+  })
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+  })
+
+  async function flushAuth(): Promise<void> {
+    await nextTick()
+    await vi.waitFor(() => {
+      expect(fetchAuthStateMock).toHaveBeenCalled()
+    })
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+
+  it('有头像 URL：只渲染头像图，不渲染 brand fallback', async () => {
+    fetchAuthStateMock.mockResolvedValue({
+      ok: true,
+      signedIn: true,
+      isAnonymous: false,
+      avatarUrl: 'https://example.com/avatar.png',
+      displayName: 'Ada'
+    } as never)
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await flushAuth()
+    await vi.waitFor(() => {
+      expect(m.root.querySelector('.app-page-header__avatar')?.getAttribute('src')).toBe(
+        'https://example.com/avatar.png'
+      )
+    })
+    expect(m.root.querySelector('.app-page-header__avatar-picture')).toBeNull()
+    expect(m.root.querySelectorAll('.app-page-header__avatar--brand')).toHaveLength(0)
+  })
+
+  it('已登录无头像：只渲染 brand fallback，无远程头像图', async () => {
+    fetchAuthStateMock.mockResolvedValue({
+      ok: true,
+      signedIn: true,
+      isAnonymous: false,
+      avatarUrl: '',
+      displayName: 'Ada'
+    } as never)
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await flushAuth()
+    await vi.waitFor(() => {
+      expect(m.root.querySelector('.app-page-header__avatar-picture')).toBeTruthy()
+    })
+    expect(m.root.querySelectorAll('.app-page-header__avatar--brand')).toHaveLength(2)
+    expect(
+      m.root.querySelector('.app-page-header__avatar:not(.app-page-header__avatar--brand)')
+    ).toBeNull()
   })
 })
 
@@ -433,6 +527,14 @@ describe('AppPageHeader Pro 头像环源码契约', () => {
     expect(headerSource).toContain('var(--pro-gradient)')
     expect(headerSource).toContain("identityState === 'pro'")
     expect(headerSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
+  })
+
+  it('brand fallback 的 logo--dark 显隐规则压过 avatar display:block（防双标叠 Y）', () => {
+    expect(headerSource).toContain('.app-page-header__avatar.app-page-header__logo--dark')
+    expect(headerSource).toContain(
+      ":global(:root[data-color-scheme='dark']) .app-page-header__avatar.app-page-header__logo--light"
+    )
+    expect(headerSource).toContain('showIdentityChip')
   })
 })
 

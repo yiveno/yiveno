@@ -59,6 +59,12 @@ const props = withDefaults(
      * Side Panel 主壳传 true；其它页保持默认，避免重复 h1。
      */
     titleHeading?: boolean
+    /**
+     * 是否展示页头半圆身份签（trial/Free/Pro）。
+     * 仅 Side Panel 传 true；设置 / Vault / Detail / Review 等一律不传，避免与区内文案重复。
+     * Pro 头像渐变环不受本开关影响。
+     */
+    showIdentityChip?: boolean
   }>(),
   {
     current: 'none',
@@ -72,7 +78,8 @@ const props = withDefaults(
     showDetailExport: false,
     detailExportEnabled: false,
     detailExportLabel: '',
-    titleHeading: false
+    titleHeading: false,
+    showIdentityChip: false
   }
 )
 
@@ -438,7 +445,7 @@ onUnmounted(() => {
           </AppIconButton>
         </span>
       </nav>
-      <div class="app-page-header__identity-chip">
+      <div v-if="showIdentityChip" class="app-page-header__identity-chip">
         <AppAccountIdentityChip :state="headerIdentityState" variant="tab" />
       </div>
     </div>
@@ -571,16 +578,23 @@ onUnmounted(() => {
   object-fit: contain;
 }
 
-/* Logo 跟 documentElement data-color-scheme（单点判定），不跟系统媒体 */
-.app-page-header__logo--dark {
+/*
+ * Logo 跟 documentElement data-color-scheme（单点判定），不跟系统媒体。
+ * 须压过 `.app-page-header__avatar { display: block }`：头像区 brand fallback
+ * 同时挂 logo--light/dark，若特异性不够会双标叠出半透明 Y 痕迹。
+ */
+.app-page-header__logo--dark,
+.app-page-header__avatar.app-page-header__logo--dark {
   display: none;
 }
 
-:global(:root[data-color-scheme='dark']) .app-page-header__logo--light {
+:global(:root[data-color-scheme='dark']) .app-page-header__logo--light,
+:global(:root[data-color-scheme='dark']) .app-page-header__avatar.app-page-header__logo--light {
   display: none;
 }
 
-:global(:root[data-color-scheme='dark']) .app-page-header__logo--dark {
+:global(:root[data-color-scheme='dark']) .app-page-header__logo--dark,
+:global(:root[data-color-scheme='dark']) .app-page-header__avatar.app-page-header__logo--dark {
   display: block;
 }
 

@@ -1319,9 +1319,6 @@
   "settings_usage_vault_sync_off": {
     "message": "Cloud sync is off"
   },
-  "settings_usage_vault_note": {
-    "message": "Bookmarks stay on this device and are not cloud-synced."
-  },
   "settings_ai_quota_link": {
     "message": "View plan & usage"
   },

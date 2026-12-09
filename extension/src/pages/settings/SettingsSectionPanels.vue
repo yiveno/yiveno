@@ -5,9 +5,11 @@ import {
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
+import {
+  formatLocalizedDateTime,
+  formatVaultSavedAt
+} from '@/infrastructure/i18n/format-vault-saved-at'
 import { getUILanguage } from '@/infrastructure/i18n/t'
-import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
@@ -326,8 +328,33 @@ const quotaResetsAtLabel = computed(() => {
   })
 })
 
-/** 未登录时套餐行仍展示 trial 签（身份签组件态）。 */
-const unsignedPlanChipState = computed(() => 'trial' as const)
+/**
+ * 套餐档位纯文案（不用身份签组件；签仅 Side Panel 页头）。
+ * 未登录按试用文案，与历史套餐行默认一致。
+ */
+const planTierLabel = computed(() => {
+  const state = signedIn.value ? identityState.value : 'trial'
+  switch (state) {
+    case 'pro':
+      return t('settings_subscription_tier_pro')
+    case 'free':
+      return t('settings_subscription_tier_free')
+    case 'trial':
+      return t('account_identity_trial')
+    default:
+      return t('account_identity_trial')
+  }
+})
+
+/** 上次同步：本地时区人类可读；无记录时由模板走 sync_off 占位。 */
+const syncLastPulledAtLabel = computed(() => {
+  const raw = syncLastPulledAt.value
+  if (!raw) {
+    return null
+  }
+  const label = formatLocalizedDateTime(raw)
+  return label || null
+})
 </script>
 
 <template>
@@ -677,7 +704,21 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <h2 id="settings-account-heading" class="settings-section-title">
           {{ t('settings_tab_account') }}
         </h2>
-        <AppAccountIdentityChip :state="identityState" />
+        <AppButton
+          v-if="accountSectionState === 'ready' && signedIn && !isAnonymous"
+          type="button"
+          class="settings-section-head__action"
+          :busy="openingSignOut || signingOut"
+          :busy-label="
+            openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
+          "
+          :disabled="savingSync"
+          :title="t('settings_account_sign_out')"
+          variant="outlined"
+          @click="openSignOutDialog"
+        >
+          {{ t('settings_account_sign_out') }}
+        </AppButton>
       </div>
 
       <template v-if="accountSectionState === 'loading'">
@@ -695,9 +736,6 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
               </div>
             </div>
           </section>
-          <div class="settings-actions">
-            <AppSkeleton width="7.5rem" height="40px" radius="var(--radius-full)" />
-          </div>
         </div>
       </template>
 
@@ -772,9 +810,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   :aria-label="t('settings_tab_plan_usage')"
                   @click="openSettingsSection('plan_usage')"
                 >
-                  <AppAccountIdentityChip
-                    :state="signedIn ? identityState : unsignedPlanChipState"
-                  />
+                  <span class="settings-plan-tier-label">{{ planTierLabel }}</span>
                   <AppIcon name="chevron_right" size="18px" />
                 </button>
               </div>
@@ -807,22 +843,6 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           >
             {{ t('settings_account_website_mismatch') }}
           </p>
-
-          <div v-if="signedIn && !isAnonymous" class="settings-actions">
-            <AppButton
-              type="button"
-              :busy="openingSignOut || signingOut"
-              :busy-label="
-                openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
-              "
-              :disabled="savingSync"
-              :title="t('settings_account_sign_out')"
-              variant="outlined"
-              @click="openSignOutDialog"
-            >
-              {{ t('settings_account_sign_out') }}
-            </AppButton>
-          </div>
 
           <section
             v-if="signedIn"
@@ -867,7 +887,6 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
         <h2 id="settings-plan-usage-heading" class="settings-section-title">
           {{ t('settings_tab_plan_usage') }}
         </h2>
-        <AppAccountIdentityChip :state="identityState" />
       </div>
 
       <template v-if="accountSectionState === 'loading'">
@@ -907,11 +926,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
             <div class="settings-group__card">
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    <AppAccountIdentityChip
-                      :state="signedIn ? identityState : unsignedPlanChipState"
-                    />
-                  </p>
+                  <p class="settings-field-row__label">{{ planTierLabel }}</p>
                   <template v-if="!signedIn || identityState === 'unknown'">
                     <p class="settings-field-row__hint">{{ t('settings_account_sign_in_hint') }}</p>
                   </template>
@@ -977,7 +992,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           <section class="settings-group" :aria-label="t('settings_usage_limits')">
             <h3 class="settings-group__label">{{ t('settings_usage_limits') }}</h3>
             <div class="settings-group__card">
-              <p class="settings-field-row__hint settings-field-row__hint--block">
+              <p class="settings-quota-meter__scope">
                 {{ t('settings_usage_quota_scope') }}
               </p>
 
@@ -992,18 +1007,20 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                       :aria-value-text="trialQuotaText"
                       :tone="trialQuotaMeter.tone"
                     />
-                    <p class="settings-quota-meter__copy">
-                      {{ trialQuotaText
-                      }}<template v-if="trialQuotaRemainingPct !== null">
-                        · {{ trialQuotaRemainingPct }}%</template
+                    <div class="settings-quota-meter__stats">
+                      <p class="settings-quota-meter__primary">
+                        {{ trialQuotaText
+                        }}<template v-if="trialQuotaRemainingPct !== null">
+                          · {{ trialQuotaRemainingPct }}%</template
+                        >
+                      </p>
+                      <p
+                        v-if="trialQuotaMeter.exhaustedBy === 'trial'"
+                        class="settings-quota-meter__alert"
                       >
-                    </p>
-                    <p
-                      v-if="trialQuotaMeter.exhaustedBy === 'trial'"
-                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
-                    >
-                      {{ t('settings_quota_exhausted_trial') }}
-                    </p>
+                        {{ t('settings_quota_exhausted_trial') }}
+                      </p>
+                    </div>
                   </template>
                   <div v-else class="settings-quota-skeleton" aria-hidden="true">
                     <AppSkeleton width="100%" height="4px" />
@@ -1043,32 +1060,34 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                       :aria-value-text="accountQuotaMonthText"
                       :tone="accountQuotaMeter.tone"
                     />
-                    <p class="settings-quota-meter__copy">
-                      {{ accountQuotaMonthText
-                      }}<template v-if="accountQuotaRemainingPct !== null">
-                        · {{ accountQuotaRemainingPct }}%</template
+                    <div class="settings-quota-meter__stats">
+                      <p class="settings-quota-meter__primary">
+                        {{ accountQuotaMonthText
+                        }}<template v-if="accountQuotaRemainingPct !== null">
+                          · {{ accountQuotaRemainingPct }}%</template
+                        >
+                      </p>
+                      <p class="settings-quota-meter__secondary">
+                        {{
+                          t('settings_quota_meter_today', [
+                            String(hostedQuotaDailyUsed ?? 0),
+                            String(hostedQuotaDailyLimit ?? 0)
+                          ])
+                        }}
+                      </p>
+                      <p
+                        v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
+                        class="settings-quota-meter__alert"
                       >
-                    </p>
-                    <p class="settings-quota-meter__copy">
-                      {{
-                        t('settings_quota_meter_today', [
-                          String(hostedQuotaDailyUsed ?? 0),
-                          String(hostedQuotaDailyLimit ?? 0)
-                        ])
-                      }}
-                    </p>
-                    <p
-                      v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
-                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
-                    >
-                      {{ t('settings_quota_exhausted_month') }}
-                    </p>
-                    <p
-                      v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
-                      class="settings-quota-meter__copy settings-quota-meter__copy--exhausted"
-                    >
-                      {{ t('settings_quota_exhausted_today') }}
-                    </p>
+                        {{ t('settings_quota_exhausted_month') }}
+                      </p>
+                      <p
+                        v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
+                        class="settings-quota-meter__alert"
+                      >
+                        {{ t('settings_quota_exhausted_today') }}
+                      </p>
+                    </div>
                   </template>
                   <div v-else class="settings-quota-skeleton" aria-hidden="true">
                     <AppSkeleton width="100%" height="4px" />
@@ -1086,7 +1105,7 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
               </template>
 
               <template v-else>
-                <p class="settings-section-copy">{{ t('settings_ai_quota_sign_in') }}</p>
+                <p class="settings-quota-meter__scope">{{ t('settings_ai_quota_sign_in') }}</p>
               </template>
 
               <p
@@ -1156,15 +1175,12 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                     </p>
                   </div>
                   <p class="settings-field-row__value">
-                    <template v-if="syncEnabled && syncLastPulledAt">{{
-                      syncLastPulledAt
+                    <template v-if="syncEnabled && syncLastPulledAtLabel">{{
+                      syncLastPulledAtLabel
                     }}</template>
                     <template v-else>{{ t('settings_usage_vault_sync_off') }}</template>
                   </p>
                 </div>
-                <p class="settings-field-row__hint settings-field-row__hint--block">
-                  {{ t('settings_usage_vault_note') }}
-                </p>
               </template>
             </div>
           </section>
