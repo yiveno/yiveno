@@ -32,36 +32,32 @@ run_knip() {
   echo "✅ Knip 通过: ${label}"
 }
 
-# extension / 共享包：构建（内含 vue-tsc -b）
-EXTENSION_BUILD_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^extension/|^packages/(design-tokens|types)/|tsconfig|package\.json' || true)
+# extension / 共享 token·types：typecheck + test:run（不跑 build；产物由本机 build:watch）
+EXTENSION_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^extension/|^packages/(design-tokens|types)/|tsconfig|package\.json' || true)
 
-if [ -n "$EXTENSION_BUILD_TRIGGER" ]; then
-  echo "🏗️  extension 构建验证..."
-  # 只跑一次：失败时复用同一份输出，避免静默失败后再全量重跑
-  BUILD_OUTPUT=$(bun run build:extension 2>&1)
-  BUILD_STATUS=$?
-  if [ "$BUILD_STATUS" -eq 0 ]; then
-    echo "✅ extension 构建成功"
+if [ -n "$EXTENSION_TRIGGER" ]; then
+  echo "🧪 extension typecheck（vue-tsc -b；不含 build 产物）..."
+  EXT_TC_OUTPUT=$(cd extension && bun run typecheck 2>&1)
+  EXT_TC_STATUS=$?
+  if [ "$EXT_TC_STATUS" -eq 0 ]; then
+    echo "✅ extension typecheck 通过"
   else
-    echo "❌ extension 构建失败"
-    ERRORS="${ERRORS}\n❌ extension 构建失败:\n${BUILD_OUTPUT}\n\n"
+    echo "❌ extension typecheck 失败"
+    ERRORS="${ERRORS}\n❌ extension typecheck 失败:\n${EXT_TC_OUTPUT}\n\n"
   fi
 
-  if [ "$BUILD_STATUS" -eq 0 ]; then
-    # build 内 vue-tsc -b 已覆盖 app + node + vitest（与 IDE solution 同图）
-    # 本地 push 跑 test:run（已 exclude eval）；CI 另有显式 test:must
-    echo "🧪 extension test:run（不含 eval；CI 另显式 test:must）..."
-    EXT_TEST_OUTPUT=$(cd extension && bun run test:run 2>&1)
-    EXT_TEST_STATUS=$?
-    if [ "$EXT_TEST_STATUS" -eq 0 ]; then
-      echo "✅ extension test:run 通过"
-    else
-      echo "❌ extension test:run 失败"
-      ERRORS="${ERRORS}\n❌ extension test:run 失败:\n${EXT_TEST_OUTPUT}\n\n"
-    fi
+  # 本地 push 跑 test:run（已 exclude eval）；CI 另有显式 test:must
+  echo "🧪 extension test:run（不含 eval；CI 另显式 test:must）..."
+  EXT_TEST_OUTPUT=$(cd extension && bun run test:run 2>&1)
+  EXT_TEST_STATUS=$?
+  if [ "$EXT_TEST_STATUS" -eq 0 ]; then
+    echo "✅ extension test:run 通过"
+  else
+    echo "❌ extension test:run 失败"
+    ERRORS="${ERRORS}\n❌ extension test:run 失败:\n${EXT_TEST_OUTPUT}\n\n"
   fi
 else
-  echo "⏭️  无 extension 构建相关变更，跳过构建验证"
+  echo "⏭️  无 extension 相关变更，跳过 typecheck / test:run"
 fi
 
 # worker：类型检查 + 单测（对标 extension 的 push 前保障）
@@ -118,7 +114,7 @@ else
   echo "⏭️  无 website 变更，跳过 typecheck / test"
 fi
 
-# packages/*：独立 tsc（design-tokens/types 已可间接触发 FE build；mcp/probe 等仍需本层）
+# packages/*：独立 tsc（design-tokens/types 已可间接触发 extension typecheck；mcp/probe 等仍需本层）
 PACKAGES_TRIGGER=$(echo "$CHANGED_FILES" | grep -E '^packages/' || true)
 
 if [ -n "$PACKAGES_TRIGGER" ]; then
@@ -218,7 +214,7 @@ if [ -n "$ERRORS" ]; then
   echo "💡 请修复以上问题后再推送。"
   echo ""
   echo "🛠️  可用的修复命令："
-  echo "   bun run build:extension          # extension 构建（vue-tsc -b：app+node+vitest）"
+  echo "   cd extension && bun run typecheck  # extension 类型（vue-tsc -b）"
   echo "   cd extension && bun run test:run  # extension 单测（不含 eval）"
   echo "   cd extension && bun run test:must # 显式 must（CI 另跑；防 include 漂移）"
   echo "   bun run typecheck:worker      # worker 类型检查"
@@ -246,6 +242,6 @@ fi
 
 echo ""
 echo "🎉 =================================================="
-echo "🎉 推送前构建验证已通过，可以安全推送！"
+echo "🎉 推送前门禁已通过，可以安全推送！"
 echo "🎉 =================================================="
 echo ""

@@ -23,6 +23,7 @@ alwaysApply: true
 - **本机 `dist/`**：维护者常驻 `build:watch`（及根仓 watch / mprocs）**自动**产出；Cursor **不**跑 `bun run build` / `build:*` / `build:watch` / 其它产物命令。
 - **`dist-prod`**：用户自己打包；**不**派给 Cursor。
 - **不为打包停 watch**：Cursor **不**中止、重启或「补开」watch；叠第二份会锁冲突。
+- **push 不 build**：`git push` 的 Husky pre-push **只跑门禁**（typecheck / test / knip / doc:check 等），**不**跑 `build:extension` 或其它打包；产物仍靠本机 watch / 用户自打 `dist-prod`。CI 侧 build 保留。
 - **门禁照常**：`typecheck` / `test:run` / `lint:check` / `doc:check` 等非产物命令按提示词与 `project.mdc` 照跑。
 - **`dist/` 疑似未更新**：先查本机 watch 三进程是否在跑，或问用户确认；**禁止**派 Cursor 重打 / 自行补 `build`。工程禁令全文见 `project.mdc`「打包归属」。
 
