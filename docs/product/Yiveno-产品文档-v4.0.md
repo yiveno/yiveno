@@ -2098,7 +2098,7 @@ Chrome API / 选区
 
 - **不可 Dismiss**（模式事实）；恢复在线后自动消失。
 - **禁止**在线时展示互补「Online / AI available」灯（在线 ≠ Worker / 配额可用）。
-- **禁止**整壳换主题 / 暗色「离线皮」冒充模式感。
+- **禁止**整壳换主题 / 暗色「离线皮」冒充模式感（≠ 扩展跟随 OS `prefers-color-scheme` 的深色 Roles 覆盖；后者见设计标准 §3.3.1，无手动开关）。
 - **禁止**用「无法连接，请稍后再试」终结本可完成本机 Recall 的一轮。
 - 离线发 clue：Background **省略**线索 LLM completer，直接规则理解（不空等云端）；Omnibox 本就本地，行为不变。
 - 范围：**仅 Side Panel Recall 壳**（本切片不扩 Settings / Vault / Getting Started）。

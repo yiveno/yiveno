@@ -10,6 +10,9 @@
 @import url('@yiveno/design-tokens/css/variables.css');
 @import url('@yiveno/design-tokens/css/semantic-colors.css');
 
+/* 扩展专属深色覆盖：须在 brand/semantic 之后；官网不引入本文件 */
+@import url('@yiveno/design-tokens/css/dark.css');
+
 /*
  * 全局细滚动条：默认拇指透明；容器 :hover 或 .is-scrolling（滚动中 JS 类）时显示。
  * 停止滚动约 800ms 后由 bind-scrolling-scrollbar 移除 .is-scrolling。
@@ -29,12 +32,12 @@
   --page-shell-padding-bottom: calc(var(--space-xl) + var(--space-xs));
   --page-shell-padding-bottom-compact: var(--space-lg);
 
-  /* 滚动条 token（原第二段 :root） */
+  /* 滚动条 token（原第二段 :root）；深色下 thumb 随 --border 覆盖，无需另写 */
   --scrollbar-size: 6px;
   --scrollbar-thumb: var(--border);
   --scrollbar-track: transparent;
 
-  color-scheme: light;
+  color-scheme: light dark;
   font-family: var(--font-sans);
   color: var(--on-surface);
   background: var(--surface);

@@ -25,10 +25,13 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(scoped).not.toContain(':root {')
   })
 
-  it('getSelectionToolbarShadowStyles 拼接 token 与组件规则', () => {
+  it('getSelectionToolbarShadowStyles 拼接 token、dark 覆盖与组件规则', () => {
     const styles = getSelectionToolbarShadowStyles()
     expect(styles).toContain('.toolbar {')
     expect(styles).toContain('var(--accent)')
+    expect(styles).toMatch(/prefers-color-scheme\s*:\s*dark/)
+    expect(styles).toContain('color-scheme: light dark')
+    expect(styles).toMatch(/:host\s*\{[^}]*all:\s*initial/s)
   })
 
   it('附注按钮样式存在且只用 var()，无硬编码 hex', () => {

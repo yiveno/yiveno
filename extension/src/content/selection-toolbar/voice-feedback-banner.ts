@@ -4,6 +4,7 @@
  */
 
 import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
+import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
@@ -13,9 +14,11 @@ export const VOICE_FEEDBACK_HOST_ID = 'yiveno-voice-feedback-host' as const
 /** 自动消失时长（毫秒）。 */
 export const VOICE_FEEDBACK_AUTO_DISMISS_MS = 6_000
 
-const BANNER_COMPONENT_CSS = `
+/** 语音横幅组件样式（仅 var()；供契约测试与 Shadow 注入）。 */
+export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
   :host {
     all: initial;
+    color-scheme: light dark;
     position: fixed;
     top: 16px;
     left: 50%;
@@ -78,12 +81,13 @@ const BANNER_COMPONENT_CSS = `
 let activeHost: HTMLElement | null = null
 let dismissTimer: ReturnType<typeof setTimeout> | null = null
 
-/** 组装 Shadow 内样式（token + 组件）。 */
+/** 组装 Shadow 内样式（token + dark 覆盖 + 组件）。 */
 export function getVoiceFeedbackBannerStyles(): string {
   return [
     scopeDesignTokensToShadowHost(brandCss),
     scopeDesignTokensToShadowHost(semanticColorsCss),
-    BANNER_COMPONENT_CSS
+    scopeDesignTokensToShadowHost(darkCss),
+    VOICE_FEEDBACK_BANNER_COMPONENT_CSS
   ].join('\n')
 }
 

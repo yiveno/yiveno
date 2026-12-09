@@ -1,4 +1,5 @@
 import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
+import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-ui'
@@ -11,8 +12,16 @@ export function scopeDesignTokensToShadowHost(rawCss: string): string {
 /**
  * 划词浮层组件样式（仅 var()，禁止硬编码品牌 hex）。
  * 与 extension App* 控件气质对齐：sage accent、纸面底、墨影。
+ *
+ * `:host { all: initial }`：隔离宿主页继承（字色/字族等）；布局仍靠 host 元素 inline
+ *（position/top/left/z-index/pointer-events 特异度高于本规则）。
+ * `color-scheme: light dark`：表单控件跟随系统深浅。
  */
 export const SELECTION_TOOLBAR_COMPONENT_CSS = `
+  :host {
+    all: initial;
+    color-scheme: light dark;
+  }
   .shell {
     pointer-events: auto;
     transform: translateX(-50%);
@@ -322,11 +331,12 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   }
 `
 
-/** 划词 Shadow 浮层完整样式（design tokens + 组件规则）。 */
+/** 划词 Shadow 浮层完整样式（design tokens + dark 覆盖 + 组件规则）。 */
 export function getSelectionToolbarShadowStyles(): string {
   return [
     scopeDesignTokensToShadowHost(brandCss),
     scopeDesignTokensToShadowHost(semanticColorsCss),
+    scopeDesignTokensToShadowHost(darkCss),
     SELECTION_TOOLBAR_COMPONENT_CSS
   ].join('\n')
 }

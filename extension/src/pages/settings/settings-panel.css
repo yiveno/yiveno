@@ -21,6 +21,7 @@
 
 .settings-section-copy {
   margin: 0;
+
   /* 小节说明用 caption，低于字段名 body；与字段说明同档、靠位置区分 */
   font-size: var(--text-caption);
   font-weight: var(--font-weight-regular);
@@ -127,8 +128,8 @@
 }
 
 .settings-uninstall-caution__status {
-  margin: 0;
   min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+  margin: 0;
 }
 
 .settings-uninstall-caution__actions {
@@ -864,10 +865,10 @@
   margin: 0;
   padding: var(--space-sm) var(--space-md);
   border: none;
-  background: transparent;
-  color: inherit;
   text-align: left;
   text-decoration: none;
+  color: inherit;
+  background: transparent;
 }
 
 .settings-group__card > .settings-field-row + .settings-field-row,
@@ -902,6 +903,7 @@
 
 .settings-field-row__hint {
   margin: 0;
+
   /* 与 toggle/command/language 说明统一 caption；字段名 body → 说明 caption */
   font-size: var(--text-caption);
   font-weight: var(--font-weight-regular);
@@ -915,13 +917,13 @@
 
 .settings-field-row__value {
   flex-shrink: 0;
-  margin: 0;
   max-width: 55%;
+  margin: 0;
   font-size: var(--text-body);
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-snug);
-  color: var(--on-surface);
   text-align: right;
+  color: var(--on-surface);
   overflow-wrap: anywhere;
 }
 
@@ -938,14 +940,14 @@
   margin: 0;
   padding: 0;
   border: none;
-  background: transparent;
   color: var(--on-surface);
+  background: transparent;
 }
 
 .settings-field-row--nav-row,
 .settings-field-row--link {
-  width: 100%;
   box-sizing: border-box;
+  width: 100%;
 }
 
 .settings-field-row--nav-row:hover,

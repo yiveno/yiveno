@@ -34,6 +34,7 @@ export default {
 
   plugins: [
     './stylelint/no-motion-on-interaction.mjs',
+    './stylelint/design-token-guards.mjs',
     'stylelint-order' // CSS属性排序
   ],
 
@@ -194,15 +195,21 @@ export default {
     // 🎨 CSS 统一化规则 - 强制使用设计系统变量
     // ========================================
 
-    // 禁止硬编码颜色（必须使用 var(--color-*)）
+    // 禁止硬编码颜色（必须使用 var(--*) 语义 token）
     'color-named': 'never', // 禁止颜色名称如 red, blue
     'color-no-hex': [
       true,
       {
-        severity: 'warning',
-        message: '请使用 CSS 变量，如 var(--color-primary)，而非硬编码颜色'
+        severity: 'error',
+        message: '请使用 CSS 变量（语义 token），禁止硬编码 hex'
       }
     ],
+    // rgb/hsl 等硬编码色函数（token 定义属性 --* 内放行，见插件）
+    'yiveno/no-hardcoded-color-functions': true,
+    // 未知 var(--token)：须在 brand/semantic/dark/extension-ui 声明
+    'yiveno/no-unknown-design-token': true,
+    // 组件禁直用 Brand Core 原始色板（--ink/--paper/--sage…）
+    'yiveno/no-raw-palette-token': true,
 
     // 间距/圆角：必须用 brand 既有 --space-* / --radius-*（见设计标准 §3.3）
     // 字号：规范尚未定 type scale，暂不门禁 font-size（禁止为过 lint 新造 --text-*）

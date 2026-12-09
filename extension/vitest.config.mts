@@ -1,21 +1,61 @@
-import { defineConfig } from 'vitest/config'
-import vue from '@vitejs/plugin-vue'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import vue from '@vitejs/plugin-vue'
+import type { Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
+
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
+
+/**
+ * Vitest + @vitejs/plugin-vue 会把 `.css` 变成空副作用模块，连 `?raw` 也被吞成 `""`。
+ * 生产 vite build 的 `?raw` 正常；单测用虚拟 id 抢在 vue 插件前读文件。
+ */
+const CSS_RAW_PREFIX = '\0yiveno-css-raw:'
+const designTokensCssDir = resolve(rootDir, '../packages/design-tokens/css')
+
+function cssRawForVitest(): Plugin {
+  return {
+    name: 'yiveno-vitest-css-raw',
+    enforce: 'pre',
+    resolveId(source) {
+      const isRaw = source.includes('?raw') || /[?&]raw(?:&|$)/.test(source)
+      if (!isRaw || !source.includes('.css')) {
+        return null
+      }
+      // @yiveno/design-tokens/css/foo.css?raw → 虚拟 id（勿以 .css 结尾，否则会被 CSS 管道再吞成 ""）
+      const pkgMatch = source.match(/@yiveno\/design-tokens\/css\/([a-z0-9-]+\.css)/i)
+      if (pkgMatch) {
+        return CSS_RAW_PREFIX + resolve(designTokensCssDir, pkgMatch[1]!) + '.txt'
+      }
+      return null
+    },
+    load(id) {
+      if (!id.startsWith(CSS_RAW_PREFIX)) {
+        return null
+      }
+      const filePath = id.slice(CSS_RAW_PREFIX.length).replace(/\.txt$/, '')
+      const source = readFileSync(filePath, 'utf8')
+      return `const css = ${JSON.stringify(source)}; export default css;`
+    }
+  }
+}
 
 // test:must = `vitest run tests/eval`：CLI 指向 eval 时不得 exclude，否则 must 被自拦
 const runningEvalSuite = process.argv.some((arg) => /(^|[\\/])tests[\\/]eval\b/.test(arg))
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [cssRawForVitest(), vue()],
   test: {
     // 使用 happy-dom 模拟浏览器环境（比 jsdom 快）
     environment: 'happy-dom',
 
     // 全局 API（describe, it, expect 等）
     globals: true,
+
+    // 关闭 Vitest CSS 管道，避免把 `*.css?raw` 吞成空字符串（划词 Shadow 依赖 ?raw）
+    css: false,
 
     // 无测试文件时失败，避免空跑被当成通过
     passWithNoTests: false,

@@ -23,6 +23,11 @@
       "import": "./css/semantic-colors.css",
       "require": "./css/semantic-colors.css",
       "default": "./css/semantic-colors.css"
+    },
+    "./css/dark.css": {
+      "import": "./css/dark.css",
+      "require": "./css/dark.css",
+      "default": "./css/dark.css"
     }
   },
   "files": [

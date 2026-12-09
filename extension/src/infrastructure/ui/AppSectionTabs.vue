@@ -233,16 +233,17 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 .app-section-tabs__group-label {
   /* 组前 ≥ 2× 行间 gap（gap=2xs=4 → 至少 xs=8）；首组归零 */
   margin: var(--space-sm) 0 var(--space-2xs);
+
   /* 与 tab 图标列左缘对齐（同 tab 水平内边距） */
   padding: 0 var(--space-sm);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
-  letter-spacing: 0.04em;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--on-surface-muted);
-  pointer-events: none;
   user-select: none;
+  pointer-events: none;
 }
 
 .app-section-tabs__group-label:first-child {
@@ -253,6 +254,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
+
   /* 触达 ≥36px；视觉紧凑 */
   min-height: 36px;
   margin: 0;

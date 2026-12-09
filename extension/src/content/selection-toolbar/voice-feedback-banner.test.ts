@@ -2,13 +2,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   dismissVoiceFeedbackBanner,
+  getVoiceFeedbackBannerStyles,
   isVoiceFeedbackBannerMounted,
   showVoiceFeedbackBanner,
   VOICE_FEEDBACK_AUTO_DISMISS_MS,
+  VOICE_FEEDBACK_BANNER_COMPONENT_CSS,
   VOICE_FEEDBACK_HOST_ID
 } from '@/content/selection-toolbar/voice-feedback-banner'
 
 describe('voice-feedback-banner', () => {
+  it('组件样式无硬编码 hex / rgb（走 design token var）', () => {
+    expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
+    expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).not.toMatch(/rgba?\(/i)
+    expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).not.toMatch(/hsla?\(/i)
+  })
+
+  it('Shadow 样式含 dark 覆盖与 color-scheme', () => {
+    const styles = getVoiceFeedbackBannerStyles()
+    expect(styles).toMatch(/prefers-color-scheme\s*:\s*dark/)
+    expect(styles).toContain('color-scheme: light dark')
+    expect(styles).toContain('var(--surface-raised)')
+  })
+
   beforeEach(() => {
     vi.useFakeTimers()
     dismissVoiceFeedbackBanner()

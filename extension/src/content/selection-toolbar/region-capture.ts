@@ -18,20 +18,32 @@ const MIN_RECT_CSS_PX = 8
 const SKIP_ANCESTOR_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
 
 /**
- * 与 `packages/design-tokens/css/brand.css` Roles 同值。
- * 宿主页无扩展 CSS，须在 host 上内联注入后再用 var()。
+ * 框选 Light DOM 色 token（浅色 = brand Roles；深色 = 扩展 dark.css 同值）。
+ * 宿主页无扩展 CSS，须注入后再用 var()。
+ * 深浅以**系统** prefers-color-scheme 为准（与宿主页自身主题无关）。
  */
-const REGION_CAPTURE_TOKEN_VARS = {
-  '--overlay-scrim': 'rgb(0 0 0 / 45%)',
-  '--surface-inverse': 'rgba(20, 24, 22, 0.88)',
-  '--on-surface-inverse': '#f4f7f5',
-  '--border-on-inverse': 'rgba(244, 247, 245, 0.85)'
-} as const
+export const REGION_CAPTURE_TOKEN_STYLE = `
+#yiveno-region-capture-host {
+  --overlay-scrim: rgb(0 0 0 / 45%);
+  --surface-inverse: rgba(20, 24, 22, 0.88);
+  --on-surface-inverse: #f4f7f5;
+  --border-on-inverse: rgba(244, 247, 245, 0.85);
+}
+@media (prefers-color-scheme: dark) {
+  #yiveno-region-capture-host {
+    --overlay-scrim: rgb(0 0 0 / 55%);
+    --surface-inverse: rgba(28, 36, 32, 0.92);
+    --on-surface-inverse: #e8efe9;
+    --border-on-inverse: rgba(232, 239, 233, 0.75);
+  }
+}
+`
 
 function injectRegionCaptureTokens(host: HTMLElement): void {
-  for (const [name, value] of Object.entries(REGION_CAPTURE_TOKEN_VARS)) {
-    host.style.setProperty(name, value)
-  }
+  const style = document.createElement('style')
+  style.setAttribute('data-yiveno-region-capture-tokens', '1')
+  style.textContent = REGION_CAPTURE_TOKEN_STYLE
+  host.prepend(style)
 }
 
 export type RegionCaptureGeometry = {
