@@ -2,8 +2,9 @@
 /**
  * Appearance · Accent 下拉：色点 + 名称 + 箭头；菜单项色点+名称+选中对勾。
  * 菜单 Teleport + fixed：避开 settings-group__card overflow:hidden 裁切，不占文档流。
+ * 焦点：展开后走 DOM focus 漫游（option tabindex=-1）；不写 aria-activedescendant，避免双机制。
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import {
   ACCENT_PREFERENCES,
@@ -18,8 +19,10 @@ defineOptions({ name: 'SettingsAccentPicker' })
 const props = defineProps<{
   modelValue: AccentPreference
   disabled?: boolean
-  /** 控件组无障碍名 */
+  /** 控件组无障碍名（listbox） */
   groupLabel: string
+  /** 字段标题元素 id；与当前色名 id 串联为触发钮 aria-labelledby */
+  labelledBy: string
   /** 各预设显示名 */
   labels: Record<AccentPreference, string>
 }>()
@@ -36,6 +39,8 @@ const listboxRef = ref<HTMLElement | null>(null)
 const menuStyle = ref<Record<string, string>>({})
 /** 展开方向：下方优先；空间不足则向上。 */
 const menuPlacement = ref<'below' | 'above'>('below')
+/** 当前色名元素 id（与 labelledBy 串联）。 */
+const selectedNameId = useId()
 
 const MENU_GAP_PX = 4
 const VIEWPORT_PAD_PX = 8
@@ -174,6 +179,7 @@ if (typeof MutationObserver === 'function') {
 }
 
 const selectedLabel = computed(() => props.labels[props.modelValue])
+const triggerLabelledBy = computed(() => `${props.labelledBy} ${selectedNameId}`)
 
 function swatchColor(id: AccentPreference): string {
   return ACCENT_TOKEN_VALUES[id][scheme.value].accent
@@ -243,7 +249,7 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
       ref="triggerRef"
       type="button"
       class="settings-accent-picker__trigger"
-      :aria-label="groupLabel"
+      :aria-labelledby="triggerLabelledBy"
       :aria-expanded="open ? 'true' : 'false'"
       aria-haspopup="listbox"
       :disabled="disabled"
@@ -255,7 +261,7 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
         :style="{ background: swatchColor(modelValue) }"
         aria-hidden="true"
       />
-      <span class="settings-accent-picker__name">{{ selectedLabel }}</span>
+      <span :id="selectedNameId" class="settings-accent-picker__name">{{ selectedLabel }}</span>
       <AppIcon name="expand_more" :size="16" class="settings-accent-picker__chevron" />
     </button>
 
@@ -267,7 +273,6 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
         :class="`settings-accent-picker__menu--${menuPlacement}`"
         role="listbox"
         :aria-label="groupLabel"
-        :aria-activedescendant="`settings-accent-option-${modelValue}`"
         :style="menuStyle"
       >
         <li

@@ -1213,6 +1213,14 @@
   "settings_account_plan_hint": {
     "message": "See plan details and usage"
   },
+  "settings_account_plan_nav_aria": {
+    "message": "$PLAN$. View usage",
+    "placeholders": {
+      "PLAN": {
+        "content": "$1"
+      }
+    }
+  },
   "settings_account_security": {
     "message": "Account security & sign-in"
   },
@@ -1339,6 +1347,12 @@
   },
   "settings_toggle_voice_result_notification_hint": {
     "message": "When off, Chrome system notifications for voice find stay silent; the in-page voice banner still appears when the page can show it. The voice shortcut master switch (Shortcuts) turns the whole voice-find flow off — if that is off, this mute setting does nothing."
+  },
+  "settings_toggle_voice_result_notification_disabled_reason": {
+    "message": "Unavailable while the voice shortcut is off."
+  },
+  "settings_toggle_voice_result_notification_goto_shortcuts": {
+    "message": "Open Shortcuts"
   },
   "settings_reminders_group_always_on": {
     "message": "Always shown"

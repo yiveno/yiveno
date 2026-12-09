@@ -113,14 +113,14 @@ export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
 /**
  * 旧深链别名 → 现分区。
  * `account_sync` → 账户；`usage` → 保存与导入（勿改指 plan_usage）；
- * `third_party` → 保存与导入（原独立栏已并入）；`data` → 隐私与学习；
+ * `third_party` → 保存与导入（原独立栏已并入）；`data` → 数据管理；
  * `help` / `legal` → 帮助与法律。
  */
 const LEGACY_SECTION_ALIASES: Readonly<Record<string, SettingsSectionId>> = {
   account_sync: 'account',
   usage: 'capture',
   third_party: 'capture',
-  data: 'privacy',
+  data: 'data_management',
   help: 'help_legal',
   legal: 'help_legal'
 }

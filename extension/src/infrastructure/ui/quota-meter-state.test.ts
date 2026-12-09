@@ -2,7 +2,10 @@
  * resolveQuotaMeterState：比例 / 语气 / 日行 / 耗尽归因契约。
  */
 import { describe, expect, it } from 'vitest'
-import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
+import {
+  formatUsedQuotaPercentLabel,
+  resolveQuotaMeterState
+} from '@/infrastructure/ui/quota-meter-state'
 
 describe('resolveQuotaMeterState', () => {
   it('普通态：未近上限 → accent，不展示日行', () => {
@@ -168,5 +171,23 @@ describe('resolveQuotaMeterState', () => {
       showDaily: false,
       exhaustedBy: 'monthly'
     })
+  })
+})
+
+describe('formatUsedQuotaPercentLabel', () => {
+  it('4/1000 → <1%（禁四舍五入成 0%）', () => {
+    expect(formatUsedQuotaPercentLabel(4, 1000)).toBe('<1%')
+  })
+
+  it('996/1000 → >99%（禁四舍五入成 100%）', () => {
+    expect(formatUsedQuotaPercentLabel(996, 1000)).toBe('>99%')
+  })
+
+  it('0 → 0%', () => {
+    expect(formatUsedQuotaPercentLabel(0, 1000)).toBe('0%')
+  })
+
+  it('满额 → 100%', () => {
+    expect(formatUsedQuotaPercentLabel(1000, 1000)).toBe('100%')
   })
 })

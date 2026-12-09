@@ -17,7 +17,10 @@ import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
-import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
+import {
+  formatUsedQuotaPercentLabel,
+  resolveQuotaMeterState
+} from '@/infrastructure/ui/quota-meter-state'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
 import SettingsPersonalizationPanel from '@/pages/settings/SettingsPersonalizationPanel.vue'
@@ -230,7 +233,7 @@ const accountQuotaMeter = computed(() => {
   })
 })
 
-/** 月额度文案全文（进度条 aria-valuetext 同源）。 */
+/** 月额度文案全文（已用 / 上限 / 剩余）。 */
 const accountQuotaMonthText = computed(() => {
   const meter = accountQuotaMeter.value
   if (!meter || hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
@@ -243,14 +246,22 @@ const accountQuotaMonthText = computed(() => {
   ])
 })
 
-/** 月额度剩余百分比；limit≤0 不显示。 */
-const accountQuotaRemainingPct = computed(() => {
-  const meter = accountQuotaMeter.value
-  const limit = hostedQuotaLimit.value
-  if (!meter || limit === null || limit <= 0) {
+/** 月额度已用比例百分比（与进度条同口径）；limit≤0 不显示。 */
+const accountQuotaUsedPctLabel = computed(() => {
+  if (hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
     return null
   }
-  return Math.round((meter.remaining / limit) * 100)
+  return formatUsedQuotaPercentLabel(hostedQuotaUsed.value, hostedQuotaLimit.value)
+})
+
+/** 月额度进度条 aria-valuetext：完整可读句（含已用比例）。 */
+const accountQuotaAriaValueText = computed(() => {
+  const base = accountQuotaMonthText.value
+  const pct = accountQuotaUsedPctLabel.value
+  if (!base) {
+    return ''
+  }
+  return pct ? `${base} · ${pct}` : base
 })
 
 /** 试用终身额度条态。 */
@@ -280,14 +291,22 @@ const trialQuotaText = computed(() => {
   ])
 })
 
-/** 试用额度剩余百分比；limit≤0 不显示。 */
-const trialQuotaRemainingPct = computed(() => {
-  const meter = trialQuotaMeter.value
-  const limit = trialLlmLimit.value
-  if (!meter || limit === null || limit <= 0) {
+/** 试用额度已用比例百分比（与进度条同口径）；limit≤0 不显示。 */
+const trialQuotaUsedPctLabel = computed(() => {
+  if (trialLlmUsed.value === null || trialLlmLimit.value === null) {
     return null
   }
-  return Math.round((meter.remaining / limit) * 100)
+  return formatUsedQuotaPercentLabel(trialLlmUsed.value, trialLlmLimit.value)
+})
+
+/** 试用额度进度条 aria-valuetext：完整可读句（含已用比例）。 */
+const trialQuotaAriaValueText = computed(() => {
+  const base = trialQuotaText.value
+  const pct = trialQuotaUsedPctLabel.value
+  if (!base) {
+    return ''
+  }
+  return pct ? `${base} · ${pct}` : base
 })
 
 /** 同步区：是否渲染「云同步需要 Pro」提示。 */
@@ -726,7 +745,7 @@ const syncLastPulledAtLabel = computed(() => {
                   type="button"
                   class="settings-field-row__nav"
                   :title="t('settings_tab_plan_usage')"
-                  :aria-label="t('settings_tab_plan_usage')"
+                  :aria-label="t('settings_account_plan_nav_aria', [planTierLabel])"
                   @click="openSettingsSection('plan_usage')"
                 >
                   <span class="settings-plan-tier-label">{{ planTierLabel }}</span>
@@ -898,14 +917,14 @@ const syncLastPulledAtLabel = computed(() => {
                     <AppLinearProgress
                       :value="trialQuotaMeter.ratio"
                       :aria-label="t('settings_quota_meter_label')"
-                      :aria-value-text="trialQuotaText"
+                      :aria-value-text="trialQuotaAriaValueText"
                       :tone="trialQuotaMeter.tone"
                     />
                     <div class="settings-quota-meter__stats">
                       <p class="settings-quota-meter__primary">
                         {{ trialQuotaText
-                        }}<template v-if="trialQuotaRemainingPct !== null">
-                          · {{ trialQuotaRemainingPct }}%</template
+                        }}<template v-if="trialQuotaUsedPctLabel !== null">
+                          · {{ trialQuotaUsedPctLabel }}</template
                         >
                       </p>
                       <p
@@ -957,14 +976,14 @@ const syncLastPulledAtLabel = computed(() => {
                     <AppLinearProgress
                       :value="accountQuotaMeter.ratio"
                       :aria-label="t('settings_quota_meter_label')"
-                      :aria-value-text="accountQuotaMonthText"
+                      :aria-value-text="accountQuotaAriaValueText"
                       :tone="accountQuotaMeter.tone"
                     />
                     <div class="settings-quota-meter__stats">
                       <p class="settings-quota-meter__primary">
                         {{ accountQuotaMonthText
-                        }}<template v-if="accountQuotaRemainingPct !== null">
-                          · {{ accountQuotaRemainingPct }}%</template
+                        }}<template v-if="accountQuotaUsedPctLabel !== null">
+                          · {{ accountQuotaUsedPctLabel }}</template
                         >
                       </p>
                       <p class="settings-quota-meter__secondary">
@@ -1194,8 +1213,7 @@ const syncLastPulledAtLabel = computed(() => {
               class="settings-group__card"
               :class="{
                 'settings-group__card--danger':
-                  uninstallSyncCautionKind === 'pending_push' ||
-                  uninstallSyncCautionKind === 'local_only_risk'
+                  syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'
               }"
             >
               <div class="settings-uninstall-caution">
@@ -1241,18 +1259,6 @@ const syncLastPulledAtLabel = computed(() => {
                     @click="refreshSyncStatus"
                   >
                     {{ t('action_retry') }}
-                  </AppButton>
-                  <AppButton
-                    v-else-if="uninstallSyncCautionKind === 'pending_push'"
-                    type="button"
-                    :busy="runningIncrementalSync"
-                    :busy-label="t('settings_sync_now_working')"
-                    :disabled="savingSync || signingOut"
-                    :title="t('settings_sync_now')"
-                    variant="filled"
-                    @click="handleRunIncrementalSync"
-                  >
-                    {{ t('settings_sync_now') }}
                   </AppButton>
                   <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
                     <AppButton
@@ -2088,13 +2094,16 @@ const syncLastPulledAtLabel = computed(() => {
               </div>
               <div class="settings-field-row settings-field-row--accent">
                 <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_accent_label') }}</p>
+                  <p id="settings-accent-field-label" class="settings-field-row__label">
+                    {{ t('settings_accent_label') }}
+                  </p>
                   <p class="settings-field-row__hint">{{ t('settings_accent_hint') }}</p>
                 </div>
                 <SettingsAccentPicker
                   :model-value="accentPreference"
                   :disabled="savingAccent || settingsState !== 'ready'"
                   :group-label="t('settings_accent_legend')"
+                  labelled-by="settings-accent-field-label"
                   :labels="{
                     sage: t('settings_accent_sage'),
                     blue: t('settings_accent_blue'),
@@ -2183,13 +2192,23 @@ const syncLastPulledAtLabel = computed(() => {
                   <p class="settings-field-row__hint">
                     {{ t('settings_toggle_voice_result_notification_hint') }}
                   </p>
+                  <p v-if="!voiceRecallOpenEnabled" class="settings-field-row__hint" role="status">
+                    {{ t('settings_toggle_voice_result_notification_disabled_reason') }}
+                    <button
+                      type="button"
+                      class="settings-privacy-banner__link"
+                      @click="openSettingsSection('shortcuts')"
+                    >
+                      {{ t('settings_toggle_voice_result_notification_goto_shortcuts') }}
+                    </button>
+                  </p>
                 </div>
                 <div class="settings-field-row__value">
                   <AppSwitch
                     :aria-label="t('settings_toggle_voice_result_notification')"
                     :model-value="voiceResultNotificationEnabled"
                     :busy="savingVoiceResultNotification"
-                    :disabled="!voiceRecallOpenEnabled"
+                    :disabled="settingsState !== 'ready' || !voiceRecallOpenEnabled"
                     @update:model-value="handleVoiceResultNotificationToggle"
                   />
                 </div>

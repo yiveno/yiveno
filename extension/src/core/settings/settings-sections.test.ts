@@ -93,7 +93,7 @@ describe('settings-sections', () => {
     expect(resolveSettingsSectionTab('help_legal').id).toBe('help_legal')
     expect(resolveSettingsSectionTab('help').id).toBe('help_legal')
     expect(resolveSettingsSectionTab('legal').id).toBe('help_legal')
-    expect(resolveSettingsSectionTab('data').id).toBe('privacy')
+    expect(resolveSettingsSectionTab('data').id).toBe('data_management')
     // usage / third_party 别名仍指向保存与导入，不改指 plan_usage
     expect(resolveSettingsSectionTab('usage').id).toBe('capture')
     expect(resolveSettingsSectionTab('third_party').id).toBe('capture')
@@ -119,7 +119,7 @@ describe('settings-sections', () => {
     expect(parseSettingsSectionFromLocationSearch('?section=help')).toBe('help_legal')
     expect(parseSettingsSectionFromLocationSearch('?section=legal')).toBe('help_legal')
     expect(parseSettingsSectionFromLocationSearch('?section=help_legal')).toBe('help_legal')
-    expect(parseSettingsSectionFromLocationSearch('?section=data')).toBe('privacy')
+    expect(parseSettingsSectionFromLocationSearch('?section=data')).toBe('data_management')
     expect(parseSettingsSectionFromLocationSearch('section=ai')).toBe('ai')
     expect(parseSettingsSectionFromLocationSearch('')).toBe('capture')
     expect(parseSettingsSectionFromLocationSearch('?section=nope')).toBe('capture')

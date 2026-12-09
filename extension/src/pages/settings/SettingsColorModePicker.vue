@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * 外观 · 颜色模式三档卡片单选。
+ * 评估：AppRadioGroup 仅承载圆点+文案行，无卡面预览壳 → 保留手写 radiogroup；键盘与 aria 对齐原语。
+ */
+import { nextTick, ref } from 'vue'
+
 import type { ColorModePreference } from '@/core/settings/color-mode'
 
 defineOptions({ name: 'SettingsColorModePicker' })
@@ -38,6 +44,16 @@ const options: readonly {
   }
 ]
 
+const buttonRefs = ref<Array<HTMLButtonElement | null>>([])
+
+function setButtonRef(el: unknown, index: number): void {
+  if (el instanceof HTMLButtonElement) {
+    buttonRefs.value[index] = el
+  } else if (el == null) {
+    buttonRefs.value[index] = null
+  }
+}
+
 function select(value: ColorModePreference): void {
   if (props.disabled || value === props.modelValue) {
     return
@@ -45,7 +61,7 @@ function select(value: ColorModePreference): void {
   emit('update:modelValue', value)
 }
 
-function onKeydown(event: KeyboardEvent, index: number): void {
+async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   if (props.disabled) {
     return
   }
@@ -59,6 +75,8 @@ function onKeydown(event: KeyboardEvent, index: number): void {
   }
   event.preventDefault()
   select(options[next]!.value)
+  await nextTick()
+  buttonRefs.value[next]?.focus()
 }
 </script>
 
@@ -72,11 +90,11 @@ function onKeydown(event: KeyboardEvent, index: number): void {
     <button
       v-for="(option, index) in options"
       :key="option.value"
+      :ref="el => setButtonRef(el, index)"
       type="button"
       class="settings-color-mode-card"
       role="radio"
       :aria-checked="modelValue === option.value ? 'true' : 'false'"
-      :aria-pressed="modelValue === option.value ? 'true' : 'false'"
       :aria-label="option.label()"
       :disabled="disabled"
       :tabindex="modelValue === option.value ? 0 : -1"

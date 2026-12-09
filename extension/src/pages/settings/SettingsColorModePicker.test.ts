@@ -37,25 +37,31 @@ describe('SettingsColorModePicker', () => {
     return { emitted }
   }
 
-  it('三档卡选中态与切换写入', async () => {
+  it('三档卡选中态：仅 aria-checked，无 aria-pressed', async () => {
     const { emitted } = mountPicker('system')
     await nextTick()
     const radios = host!.querySelectorAll('[role="radio"]')
     expect(radios).toHaveLength(3)
-    expect(radios[0]!.getAttribute('aria-pressed')).toBe('true')
-    expect(radios[1]!.getAttribute('aria-pressed')).toBe('false')
+    expect(radios[0]!.getAttribute('aria-checked')).toBe('true')
+    expect(radios[1]!.getAttribute('aria-checked')).toBe('false')
+    expect(radios[0]!.hasAttribute('aria-pressed')).toBe(false)
+    expect(radios[1]!.hasAttribute('aria-pressed')).toBe(false)
 
     ;(radios[2] as HTMLButtonElement).click()
     await nextTick()
     expect(emitted).toEqual(['dark'])
   })
 
-  it('方向键在 radiogroup 内移动选中', async () => {
+  it('方向键切换选中并把 focus 同步到新项', async () => {
     const { emitted } = mountPicker('light')
     await nextTick()
-    const light = host!.querySelectorAll('[role="radio"]')[1] as HTMLButtonElement
+    const radios = host!.querySelectorAll('[role="radio"]')
+    const light = radios[1] as HTMLButtonElement
+    const dark = radios[2] as HTMLButtonElement
+    light.focus()
     light.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     await nextTick()
     expect(emitted).toEqual(['dark'])
+    expect(document.activeElement).toBe(dark)
   })
 })

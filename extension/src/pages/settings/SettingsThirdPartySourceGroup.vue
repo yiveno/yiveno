@@ -45,9 +45,9 @@ const deleteActionLabel = computed(() =>
 
 <template>
   <section class="settings-group" :aria-label="t(titleKey)">
-    <h3 class="settings-group__label">{{ t(titleKey) }}</h3>
+    <h4 class="settings-group__label">{{ t(titleKey) }}</h4>
     <div class="settings-group__card">
-      <AppFieldRow :label="t(titleKey)" :hint="t(guideKey)">
+      <AppFieldRow :label="t('settings_data_import_action')" :hint="t(guideKey)">
         <template #value>
           <input
             :ref="bindFileInput"
@@ -106,11 +106,12 @@ const deleteActionLabel = computed(() =>
           aria-hidden="true"
         />
       </div>
-      <AppFieldRow :label="deleteActionLabel">
+      <AppFieldRow tone="danger" :label="deleteActionLabel">
         <template #value>
           <AppButton
             type="button"
             variant="outlined"
+            tone="danger"
             :busy="thirdPartyDeleteWorking"
             :busy-label="t('settings_privacy_working')"
             :disabled="

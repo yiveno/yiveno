@@ -1213,6 +1213,14 @@
   "settings_account_plan_hint": {
     "message": "查看套餐与用量"
   },
+  "settings_account_plan_nav_aria": {
+    "message": "$PLAN$，查看使用情况",
+    "placeholders": {
+      "PLAN": {
+        "content": "$1"
+      }
+    }
+  },
   "settings_account_security": {
     "message": "账户安全与登录"
   },
@@ -1339,6 +1347,12 @@
   },
   "settings_toggle_voice_result_notification_hint": {
     "message": "关掉后不再发 Chrome 系统通知；页内语音横幅仍可出现（页面能展示时）。快捷键栏的语音总开关关掉后，整条语音找东西都会停——那时本项也无意义。"
+  },
+  "settings_toggle_voice_result_notification_disabled_reason": {
+    "message": "快捷键栏的语音总开关未开启时，本项不可用。"
+  },
+  "settings_toggle_voice_result_notification_goto_shortcuts": {
+    "message": "去快捷键"
   },
   "settings_reminders_group_always_on": {
     "message": "始终提醒"

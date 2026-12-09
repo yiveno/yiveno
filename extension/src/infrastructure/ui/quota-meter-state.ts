@@ -87,3 +87,27 @@ export function resolveQuotaMeterState(input: QuotaMeterStateInput): QuotaMeterS
     exhaustedBy
   }
 }
+
+/**
+ * 已用比例百分比文案（与进度条 used/limit 同口径）。
+ * 大于 0 且小于 1% →「小于号 1%」；大于 99% 且未满 →「大于号 99%」；禁四舍五入成 0% / 100%。
+ */
+export function formatUsedQuotaPercentLabel(used: number, limit: number): string | null {
+  if (!Number.isFinite(used) || !Number.isFinite(limit) || limit <= 0) {
+    return null
+  }
+  if (used <= 0) {
+    return '0%'
+  }
+  if (used >= limit) {
+    return '100%'
+  }
+  const pct = (used / limit) * 100
+  if (pct < 1) {
+    return '<1%'
+  }
+  if (pct > 99) {
+    return '>99%'
+  }
+  return `${Math.round(pct)}%`
+}

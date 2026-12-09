@@ -12,7 +12,7 @@ upstream:
   - docs/architecture/decisions/ADR-017-cloud-sync-excerpt-only.md
   - website/src/components/legal/PrivacyProseEn.astro（§2.8）
 downstream:
-  - Settings「数据与隐私」单分区（`privacy`；旧 `data` 映射）；披露/MCP/政策 + 导入/备份/本机适应/清除；CLEAR_LOCAL_RECALL_ADAPTATION + Outcome 软调（已接线）
+  - Settings「隐私与学习」(`privacy`) +「数据管理」(`data_management`；旧 `data` 映射至此)；披露/MCP + 本机适应/清除与备份分栏；CLEAR_LOCAL_RECALL_ADAPTATION + Outcome 软调（已接线）
   - 未来 B/C 上云管道与开关（未建管道前禁止放可开 UI）
 ---
 

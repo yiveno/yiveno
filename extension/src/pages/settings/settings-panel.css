@@ -92,6 +92,17 @@
   justify-self: start;
 }
 
+/** 内联跳转：button 复用链接气质时清掉原生按钮壳 */
+button.settings-privacy-banner__link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
 .settings-privacy-banner__link:hover,
 .settings-privacy-banner__link:focus-visible {
   outline: none;

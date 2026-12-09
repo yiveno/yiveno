@@ -32,6 +32,7 @@ describe('SettingsAccentPicker', () => {
   function mount(modelValue: AccentPreference = 'sage'): {
     card: HTMLElement
     trigger: HTMLButtonElement
+    labelId: string
   } {
     host = document.createElement('div')
     document.body.appendChild(host)
@@ -41,12 +42,18 @@ describe('SettingsAccentPicker', () => {
     card.style.overflow = 'hidden'
     card.style.height = '80px'
     host.appendChild(card)
+    const labelId = 'settings-accent-field-label-test'
+    const label = document.createElement('p')
+    label.id = labelId
+    label.textContent = 'Accent'
+    card.appendChild(label)
     const mountPoint = document.createElement('div')
     card.appendChild(mountPoint)
 
     app = createApp(SettingsAccentPicker, {
       modelValue,
       groupLabel: 'Accent color',
+      labelledBy: labelId,
       labels: LABELS
     })
     app.mount(mountPoint)
@@ -54,10 +61,21 @@ describe('SettingsAccentPicker', () => {
     if (!trigger) {
       throw new Error('missing trigger')
     }
-    return { card, trigger }
+    return { card, trigger, labelId }
   }
 
-  it('展开时菜单 Teleport 到 body 且为 fixed，卡片高度不变', async () => {
+  it('触发钮用 aria-labelledby 串联字段标题与当前色名，无覆盖性 aria-label', async () => {
+    const { trigger, labelId } = mount()
+    await nextTick()
+    expect(trigger.hasAttribute('aria-label')).toBe(false)
+    const labelledBy = trigger.getAttribute('aria-labelledby') ?? ''
+    expect(labelledBy.split(/\s+/)).toContain(labelId)
+    const nameId = labelledBy.split(/\s+/).find(id => id !== labelId)
+    expect(nameId).toBeTruthy()
+    expect(document.getElementById(nameId!)?.textContent).toBe('Sage')
+  })
+
+  it('展开时菜单 Teleport 到 body 且为 fixed，卡片高度不变；无 aria-activedescendant', async () => {
     const { card, trigger } = mount()
     const heightBefore = card.getBoundingClientRect().height
     trigger.click()
@@ -71,6 +89,7 @@ describe('SettingsAccentPicker', () => {
     // 几何由 inline style 写入（CSS 文件未进本单测）
     expect(menu!.getAttribute('style') ?? '').toMatch(/position:\s*fixed/)
     expect(menu!.getAttribute('role')).toBe('listbox')
+    expect(menu!.hasAttribute('aria-activedescendant')).toBe(false)
     expect(menu!.querySelectorAll('[role="option"]')).toHaveLength(6)
 
     const heightAfter = card.getBoundingClientRect().height
