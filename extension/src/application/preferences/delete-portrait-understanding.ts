@@ -9,9 +9,13 @@ import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-fac
 import { addPortraitSuppression } from '@/infrastructure/storage/portrait-suppression-storage'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
-import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
+import {
+  portraitFactHasNonDeletableSourceHere,
+  type DeletePortraitUnderstandingMode
+} from '@/core/preferences/delete-portrait-understanding-mode'
 
 export type { DeletePortraitUnderstandingMode }
+export { portraitFactHasNonDeletableSourceHere }
 
 export type DeletePortraitUnderstandingResult =
   | { ok: true; mode: DeletePortraitUnderstandingMode }
@@ -31,13 +35,6 @@ function preferenceIdFromSources(sources: readonly { type: string; ref: string }
     }
   }
   return null
-}
-
-function primarySourceType(sources: readonly { type: ConditionSource }[]): ConditionSource | null {
-  if (sources.length === 0) {
-    return null
-  }
-  return sources[0]!.type
 }
 
 /**
@@ -61,12 +58,10 @@ export async function deletePortraitUnderstanding(input: {
     }
 
     const nowIso = new Date().toISOString()
-    const sourceType = primarySourceType(fact.sources)
 
     if (input.mode === 'with_source') {
-      const hasBehavior = fact.sources.some(s => s.type === 'behavior')
-      const hasInference = fact.sources.some(s => s.type === 'inference')
-      if (hasBehavior || hasInference) {
+      const gate = portraitFactHasNonDeletableSourceHere(fact.sources)
+      if (gate.blocked) {
         flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, {
           ok: false,
           reason: 'source_elsewhere'
@@ -74,7 +69,7 @@ export async function deletePortraitUnderstanding(input: {
         return {
           ok: false,
           errorCode: 'SOURCE_NOT_DELETABLE_HERE',
-          hint: hasBehavior ? 'behavior' : 'inference'
+          hint: gate.hint
         }
       }
       const preferenceId = preferenceIdFromSources(fact.sources)
@@ -104,7 +99,9 @@ export async function deletePortraitUnderstanding(input: {
         credibility: 0.2,
         updatedAt: nowIso
       })
-      if (sourceType) {
+      // 抑制认全部 sources 类型，不只首源
+      const sourceTypes = [...new Set(fact.sources.map(s => s.type as ConditionSource))]
+      for (const sourceType of sourceTypes) {
         await addPortraitSuppression({
           ownerId: input.ownerId,
           value: normalizePortraitValue(fact.value),
@@ -113,7 +110,8 @@ export async function deletePortraitUnderstanding(input: {
         })
       }
       flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, {
-        mode: 'suppress_source_type'
+        mode: 'suppress_source_type',
+        sourceTypes: sourceTypes.length
       })
       return { ok: true, mode: 'suppress_source_type' }
     }

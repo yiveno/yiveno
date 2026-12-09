@@ -9,10 +9,13 @@ import { savePreferenceImport } from '@/application/preferences/save-preference-
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import {
+  applyPreferenceImportSuppressions,
   mapPreferenceAiProposalToPreview,
   parsePreferenceImportPaste,
   PreferenceAiParseProposalSchema
 } from '@/core/preferences/parse-preference-import'
+import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
+import { listPortraitSuppressions } from '@/infrastructure/storage/portrait-suppression-storage'
 import type {
   ClearAllPortraitUnderstandingResponse,
   CreateUserPreferenceResponse,
@@ -227,6 +230,12 @@ export async function handleClearAllPortraitUnderstanding(): Promise<ClearAllPor
   }
 }
 
+async function loadSuppressedPreferenceValues(ownerId: string): Promise<Set<string>> {
+  const rules = await listPortraitSuppressions(ownerId)
+  // 抑制判定认全部 sources 类型：任一 sourceType 命中同 value 即视为已抑制
+  return new Set(rules.map(r => normalizePortraitValue(r.value)))
+}
+
 export async function handleParsePreferenceImport(payload: {
   text: string
   confirmAi?: boolean
@@ -234,16 +243,19 @@ export async function handleParsePreferenceImport(payload: {
 }): Promise<ParsePreferenceImportResponse> {
   const startedAt = flowStart('Preferences', 'PARSE_PREFERENCE_IMPORT')
   try {
+    const ownerId = await getCurrentOwnerId()
+    const suppressedValues = await loadSuppressedPreferenceValues(ownerId)
     const parsed = parsePreferenceImportPaste(payload.text)
     if (parsed.kind === 'template') {
+      const candidates = applyPreferenceImportSuppressions(parsed.candidates, suppressedValues)
       flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
         path: 'template',
-        candidates: parsed.candidates.length
+        candidates: candidates.length
       })
       return {
         ok: true,
         path: 'template',
-        candidates: parsed.candidates,
+        candidates,
         unrecognized: parsed.unrecognized,
         statementTexts: parsed.statementTexts
       }
@@ -290,14 +302,15 @@ export async function handleParsePreferenceImport(payload: {
       }
     }
     const preview = mapPreferenceAiProposalToPreview(gated.data)
+    const candidates = applyPreferenceImportSuppressions(preview.candidates, suppressedValues)
     flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
       path: 'ai',
-      candidates: preview.candidates.length
+      candidates: candidates.length
     })
     return {
       ok: true,
       path: 'ai',
-      candidates: preview.candidates,
+      candidates,
       unrecognized: preview.unrecognized,
       statementTexts: preview.statementTexts
     }
@@ -425,10 +438,20 @@ export async function handleExportPersonalization(payload?: {
       }
       mdLines.push('')
     }
+    if (behaviorDomainSummaries && behaviorDomainSummaries.length > 0) {
+      mdLines.push('## Browsing habit domains', '')
+      for (const row of behaviorDomainSummaries) {
+        mdLines.push(
+          `- **${row.domain}** — visits ${row.visitCount} · last ${new Date(row.lastVisitTime).toISOString().slice(0, 10)}`
+        )
+      }
+      mdLines.push('')
+    }
 
     flowOk('Preferences', 'EXPORT_PERSONALIZATION', startedAt, {
       preferences: preferences.length,
-      portraitFacts: portraitFacts.length
+      portraitFacts: portraitFacts.length,
+      behaviorDomains: behaviorDomainSummaries?.length ?? 0
     })
     return {
       ok: true,

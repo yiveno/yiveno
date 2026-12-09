@@ -13,8 +13,11 @@ import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 export type PreferenceChipWriteInput = {
   ownerId: string
-  /** 亲写段 id（sources.ref = preference:${id}） */
-  preferenceId: string
+  /**
+   * 亲写段 id（sources.ref = preference:${id}）。
+   * 缺省：导入且未保存原文时用 imported:standalone（规格允许无段引用）。
+   */
+  preferenceId?: string
   /** 芯片文字列表 */
   values: readonly string[]
   /** 来源类型 */
@@ -30,13 +33,17 @@ export async function writePreferenceChips(
 ): Promise<{ written: number; skipped: number }> {
   const startedAt = flowStart('Preferences', 'writePreferenceChips', {
     ownerId: input.ownerId,
-    preferenceId: input.preferenceId,
+    preferenceId: input.preferenceId ?? null,
     count: input.values.length
   })
   try {
     const nowIso = input.nowIso ?? new Date().toISOString()
     const toPut: PortraitFactRecord[] = []
     let skipped = 0
+    const sourceRef =
+      input.preferenceId != null && input.preferenceId.length > 0
+        ? `preference:${input.preferenceId}`
+        : `${input.sourceType}:standalone`
     for (const raw of input.values) {
       const sanitized = sanitizePreferenceChipValue(raw)
       if (!sanitized) {
@@ -48,7 +55,7 @@ export async function writePreferenceChips(
       const existing = await portraitFactsRepository.getById(id)
       const source = {
         type: input.sourceType,
-        ref: `preference:${input.preferenceId}`,
+        ref: sourceRef,
         score: 0.7,
         observedAt: nowIso
       } as const

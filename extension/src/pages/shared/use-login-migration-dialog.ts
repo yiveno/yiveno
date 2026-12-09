@@ -110,7 +110,9 @@ export function useLoginMigrationDialog() {
         items: response.items,
         memoryNotes: response.memoryNotes,
         memoryNotesMeta: response.memoryNotesMeta,
-        sourceOwnerIds: response.sourceOwnerIds
+        sourceOwnerIds: response.sourceOwnerIds,
+        preferences: response.preferences,
+        portraitFacts: response.portraitFacts
       })
       showToastSuccess(t('settings_login_migration_export_done', [String(response.items.length)]))
       loginMigrationDeleteAfterExportOpen.value = true

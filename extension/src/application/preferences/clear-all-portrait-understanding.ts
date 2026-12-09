@@ -1,24 +1,21 @@
 /**
- * 清除全部了解：只清 portrait_facts 本桶 + 抑制规则；不动亲写偏好与金库。
+ * 清除全部了解：只清 portrait_facts 本桶；不动亲写偏好、金库与抑制规则。
+ * 抑制是用户纠正资产，清了解不得顺带抹掉。
  */
 
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
-import { clearPortraitSuppressionsForOwner } from '@/infrastructure/storage/portrait-suppression-storage'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 export async function clearAllPortraitUnderstanding(ownerId: string): Promise<{
   clearedFacts: number
-  clearedSuppressions: number
 }> {
   const startedAt = flowStart('Preferences', 'clearAllPortraitUnderstanding', { ownerId })
   try {
     const clearedFacts = await portraitFactsRepository.clearByOwner(ownerId)
-    const clearedSuppressions = await clearPortraitSuppressionsForOwner(ownerId)
     flowOk('Preferences', 'clearAllPortraitUnderstanding', startedAt, {
-      clearedFacts,
-      clearedSuppressions
+      clearedFacts
     })
-    return { clearedFacts, clearedSuppressions }
+    return { clearedFacts }
   } catch (error) {
     flowFail('Preferences', 'clearAllPortraitUnderstanding', startedAt, error)
     throw error

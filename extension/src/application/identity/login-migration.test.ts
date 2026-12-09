@@ -17,7 +17,9 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock,
   countByOwnerMock,
   listByOwnerUpdatedMock,
-  getMetaMock
+  getMetaMock,
+  listPreferencesByOwnerMock,
+  listPortraitFactsByOwnerMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -35,7 +37,9 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
   countByOwnerMock: vi.fn(),
   listByOwnerUpdatedMock: vi.fn(),
-  getMetaMock: vi.fn()
+  getMetaMock: vi.fn(),
+  listPreferencesByOwnerMock: vi.fn(),
+  listPortraitFactsByOwnerMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -91,6 +95,18 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listByOwner: listPreferencesByOwnerMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
+  portraitFactsRepository: {
+    listByOwner: listPortraitFactsByOwnerMock
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -115,6 +131,8 @@ const otherAccountId = '44444444-4444-4444-8444-444444444444'
 describe('login-migration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    listPreferencesByOwnerMock.mockResolvedValue([])
+    listPortraitFactsByOwnerMock.mockResolvedValue([])
     getOrCreateLocalProfileMock.mockResolvedValue({
       localProfileId,
       createdAt: '2026-08-01T00:00:00.000Z'
@@ -357,11 +375,55 @@ describe('login-migration', () => {
           }
     )
 
+    listPreferencesByOwnerMock.mockImplementation(async (ownerId: string) =>
+      ownerId === localProfileId
+        ? [
+            {
+              id: 'pref-1',
+              ownerId: localProfileId,
+              text: 'care about rag',
+              source: 'manual',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z'
+            }
+          ]
+        : []
+    )
+    listPortraitFactsByOwnerMock.mockImplementation(async (ownerId: string) =>
+      ownerId === orphanId
+        ? [
+            {
+              id: `${orphanId}\0contentTerm\0rag`,
+              ownerId: orphanId,
+              slot: 'contentTerm',
+              value: 'rag',
+              credibility: 0.7,
+              state: 'corroborated',
+              sources: [
+                {
+                  type: 'imported',
+                  ref: 'preference:x',
+                  score: 0.7,
+                  observedAt: '2026-01-01T00:00:00.000Z'
+                }
+              ],
+              inPortrait: true,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z'
+            }
+          ]
+        : []
+    )
+
     const payload = await exportLoginMigrationBackup(accountId)
     expect(payload.ownerId).toBe(localProfileId)
     expect(payload.sourceOwnerIds).toEqual([localProfileId, orphanId])
     expect(payload.items.map(item => item.id).sort()).toEqual(['e0', 'e0d', 'e1', 'e1d'])
     expect(payload.memoryNotes).toHaveLength(2)
+    expect(payload.preferences).toHaveLength(1)
+    expect(payload.preferences[0]?.text).toBe('care about rag')
+    expect(payload.portraitFacts).toHaveLength(1)
+    expect(payload.portraitFacts[0]?.value).toBe('rag')
     expect(payload.memoryNotesMeta).toMatchObject({
       ownerId: localProfileId,
       noteHitCounts: { 'note-local': 2, 'note-orphan': 3 },

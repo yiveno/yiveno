@@ -5,13 +5,19 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { buildPreferenceExportInstruction } from '@/core/preferences/preference-export-instruction'
-import type { PreferenceImportCandidate } from '@/core/preferences/parse-preference-import'
+import {
+  buildPreferenceImportStatementTexts,
+  type PreferenceImportCandidate
+} from '@/core/preferences/parse-preference-import'
 import {
   USER_PREFERENCE_COUNT_MAX,
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
-import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
+import {
+  portraitFactHasNonDeletableSourceHere,
+  type DeletePortraitUnderstandingMode
+} from '@/core/preferences/delete-portrait-understanding-mode'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
@@ -44,7 +50,10 @@ defineOptions({ name: 'SettingsPersonalizationPanel' })
 const props = defineProps<{
   t: TranslateFn
   locale: UiLocaleId
+  /** null = 设置未就绪，镜像显示未知 */
   dualThreadLocalLearningEnabled: boolean | null
+  /** null = 设置未就绪，镜像显示未知 */
+  behaviorHistoryEnabled: boolean | null
 }>()
 
 const { success: showToastSuccess, error: showToastError } = useAppToast()
@@ -75,6 +84,10 @@ const saveImportBusy = ref(false)
 const deleteFactId = ref<string | null>(null)
 const deleteMode = ref<DeletePortraitUnderstandingMode>('fact_only')
 const deleteBusy = ref(false)
+/** 当前删除目标若含行为/命题源，with_source 预禁用 */
+const deleteWithSourceBlockedHint = ref<'behavior' | 'inference' | null>(null)
+/** 预览后解析路径：用于隐私文案（检测前不宣称本机解析） */
+const previewParsePath = ref<'template' | 'ai' | null>(null)
 
 const deletePrefId = ref<string | null>(null)
 const deletePrefAlsoChips = ref(false)
@@ -91,9 +104,18 @@ const instructionText = computed(() => buildPreferenceExportInstruction(props.lo
 const selectedCandidateCount = computed(
   () => previewCandidates.value.filter(c => c.selected).length
 )
-const statementSaveCount = computed(() =>
-  previewStatementKeep.value ? previewStatements.value.filter(s => s.trim()).length : 0
-)
+/** 将保存的原文段：按勾选重算，敏感/推断/抑制仅勾选后进原文 */
+const statementsForSave = computed(() => {
+  if (!previewStatementKeep.value) {
+    return [] as string[]
+  }
+  if (previewCandidates.value.length > 0) {
+    return buildPreferenceImportStatementTexts(previewCandidates.value)
+  }
+  return previewStatements.value.filter(s => s.trim())
+})
+
+const statementSaveCount = computed(() => statementsForSave.value.length)
 
 const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'))
 
@@ -231,12 +253,14 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
     }
     if (res.path === 'ai_confirm_required') {
       aiConfirmPending.value = true
+      previewParsePath.value = null
       return
     }
+    previewParsePath.value = res.path === 'template' ? 'template' : 'ai'
     previewCandidates.value = res.candidates.map(c => ({ ...c }))
     previewStatements.value = [...res.statementTexts]
     previewUnrecognized.value = [...res.unrecognized]
-    previewStatementKeep.value = res.statementTexts.length > 0
+    previewStatementKeep.value = res.statementTexts.length > 0 || res.candidates.length > 0
   } catch {
     showToastError(props.t('settings_personalization_err_parse_failed'))
   } finally {
@@ -255,10 +279,12 @@ async function handleSaveImport(): Promise<void> {
   }
   saveImportBusy.value = true
   try {
-    const statements = previewStatementKeep.value
-      ? previewStatements.value.filter(s => s.trim())
-      : []
+    const statements = statementsForSave.value
     const chips = previewCandidates.value.filter(c => c.selected).map(c => c.text)
+    if (statements.length === 0 && chips.length === 0) {
+      showToastError(props.t('settings_personalization_err_failed'))
+      return
+    }
     const sourceLabel = importSourceLabel.value.trim()
     const res = await savePreferenceImport({
       statements,
@@ -279,6 +305,7 @@ async function handleSaveImport(): Promise<void> {
     previewCandidates.value = []
     previewStatements.value = []
     previewUnrecognized.value = []
+    previewParsePath.value = null
     await reload()
   } catch {
     showToastError(props.t('settings_personalization_err_failed'))
@@ -300,6 +327,7 @@ function promoteUnrecognized(index: number): void {
       sectionKey: 'Other preferences',
       sensitive: false,
       inferred: false,
+      suppressed: false,
       selected: true,
       chipEligible: true
     }
@@ -422,6 +450,13 @@ function openPrivacyLearning(): void {
 function openDeleteFact(factId: string): void {
   deleteFactId.value = factId
   deleteMode.value = 'fact_only'
+  const fact = facts.value.find(f => f.id === factId)
+  if (!fact) {
+    deleteWithSourceBlockedHint.value = null
+    return
+  }
+  const gate = portraitFactHasNonDeletableSourceHere(fact.sources)
+  deleteWithSourceBlockedHint.value = gate.blocked ? gate.hint : null
 }
 
 function openDailyReview(): void {
@@ -437,6 +472,7 @@ watch(importPaste, () => {
   previewStatements.value = []
   previewUnrecognized.value = []
   aiConfirmPending.value = false
+  previewParsePath.value = null
 })
 </script>
 
@@ -638,7 +674,11 @@ watch(importPaste, () => {
             {{
               aiConfirmPending
                 ? t('settings_personalization_privacy_ai')
-                : t('settings_personalization_privacy_local')
+                : previewParsePath === 'template'
+                  ? t('settings_personalization_privacy_local')
+                  : previewParsePath === 'ai'
+                    ? t('settings_personalization_privacy_ai_done')
+                    : t('settings_personalization_privacy_before')
             }}
           </p>
           <div class="settings-field-row">
@@ -681,6 +721,15 @@ watch(importPaste, () => {
               <input v-model="previewStatementKeep" type="checkbox" />
               <span>{{ t('settings_personalization_keep_statements') }}</span>
             </label>
+            <p class="settings-field-row__hint settings-field-row__hint--block">
+              {{ t('settings_personalization_statements_exclude_hint') }}
+            </p>
+            <p
+              v-if="!previewStatementKeep && selectedCandidateCount > 0"
+              class="settings-field-row__hint settings-field-row__hint--block"
+            >
+              {{ t('settings_personalization_chips_without_notes_hint') }}
+            </p>
             <div
               v-for="cand in previewCandidates"
               :key="cand.id"
@@ -693,6 +742,9 @@ watch(importPaste, () => {
               }}</span>
               <span v-if="cand.inferred" class="settings-field-row__hint">{{
                 t('settings_personalization_inferred_tag')
+              }}</span>
+              <span v-if="cand.suppressed" class="settings-field-row__hint">{{
+                t('settings_personalization_suppressed_tag')
               }}</span>
               <AppButton
                 type="button"
@@ -809,6 +861,24 @@ watch(importPaste, () => {
             <AppIcon name="chevron_right" />
           </div>
 
+          <div class="settings-field-row settings-field-row--nav-row" @click="openPrivacyLearning">
+            <div class="settings-field-row__copy">
+              <p class="settings-field-row__label">
+                {{ t('settings_personalization_behavior_mirror') }}
+              </p>
+              <p class="settings-field-row__hint">
+                {{
+                  behaviorHistoryEnabled == null
+                    ? t('settings_personalization_behavior_unknown')
+                    : behaviorHistoryEnabled
+                      ? t('settings_personalization_behavior_on')
+                      : t('settings_personalization_behavior_off')
+                }}
+              </p>
+            </div>
+            <AppIcon name="chevron_right" />
+          </div>
+
           <div class="settings-field-row settings-field-row--danger">
             <div class="settings-field-row__copy">
               <p class="settings-field-row__label">
@@ -913,9 +983,23 @@ watch(importPaste, () => {
         {{ t('settings_personalization_delete_mode_fact_only') }}
       </label>
       <label>
-        <input v-model="deleteMode" type="radio" value="with_source" />
+        <input
+          v-model="deleteMode"
+          type="radio"
+          value="with_source"
+          :disabled="deleteWithSourceBlockedHint != null"
+        />
         {{ t('settings_personalization_delete_mode_with_source') }}
       </label>
+      <p v-if="deleteWithSourceBlockedHint" class="settings-field-row__hint">
+        {{
+          t(
+            deleteWithSourceBlockedHint === 'behavior'
+              ? 'settings_personalization_delete_source_behavior_hint'
+              : 'settings_personalization_delete_source_inference_hint'
+          )
+        }}
+      </p>
       <label>
         <input v-model="deleteMode" type="radio" value="suppress_source_type" />
         {{ t('settings_personalization_delete_mode_suppress') }}

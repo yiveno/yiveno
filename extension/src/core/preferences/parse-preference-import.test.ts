@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  applyPreferenceImportSuppressions,
+  buildPreferenceImportStatementTexts,
   detectPreferenceImportTemplate,
   mapPreferenceAiProposalToPreview,
   parsePreferenceImportPaste
@@ -38,6 +40,47 @@ describe('parsePreferenceImportPaste', () => {
     expect(byText['家庭住址某某路']?.sensitive).toBe(true)
     expect(parsed.unrecognized.some(u => u.includes('前言杂讯'))).toBe(true)
     expect(parsed.unrecognized.some(u => u.includes('尾巴也丢这里'))).toBe(true)
+    // 默认拼回原文不含敏感段与推断行
+    const joined = parsed.statementTexts.join('\n')
+    expect(joined).toContain('向量检索')
+    expect(joined).not.toContain('家庭住址某某路')
+    expect(joined).not.toContain('图像生成')
+  })
+
+  it('显式勾选敏感芯片后拼回原文才含敏感行', () => {
+    const parsed = parsePreferenceImportPaste(`关注主题：
+- 向量检索
+
+敏感信息：
+- 家庭住址某某路
+`)
+    expect(parsed.kind).toBe('template')
+    if (parsed.kind !== 'template') {
+      return
+    }
+    expect(parsed.statementTexts.join('\n')).not.toContain('家庭住址某某路')
+    const withSensitiveChecked = parsed.candidates.map(c =>
+      c.sensitive ? { ...c, selected: true } : c
+    )
+    const rebuilt = buildPreferenceImportStatementTexts(withSensitiveChecked)
+    expect(rebuilt.join('\n')).toContain('家庭住址某某路')
+  })
+
+  it('已抑制芯片预览标 suppressed 且默认不勾', () => {
+    const parsed = parsePreferenceImportPaste(`关注主题：
+- rag
+- llm
+`)
+    expect(parsed.kind).toBe('template')
+    if (parsed.kind !== 'template') {
+      return
+    }
+    const annotated = applyPreferenceImportSuppressions(parsed.candidates, new Set(['rag']))
+    expect(annotated.find(c => c.text === 'rag')).toMatchObject({
+      suppressed: true,
+      selected: false
+    })
+    expect(annotated.find(c => c.text === 'llm')?.selected).toBe(true)
   })
 
   it('英文模板键名命中 → Topics/Sensitive 规则同构', () => {

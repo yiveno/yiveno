@@ -1,5 +1,6 @@
 /**
  * 保存导入预览：勾选原文段 → 亲写；勾选芯片 → portrait_facts。
+ * 取消原文时芯片仍可落库（imported:standalone，无段引用）。
  */
 
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
@@ -76,11 +77,11 @@ export async function savePreferenceImport(
     }
 
     let savedChips = 0
-    if (input.chips.length > 0 && preferenceIds[0]) {
-      // 芯片挂到首段；多段时仍可追溯导入批次
+    if (input.chips.length > 0) {
+      // 有亲写段则挂首段；仅芯片时用 imported:standalone（取消原文不得静默丢芯片）
       const result = await writePreferenceChips({
         ownerId: input.ownerId,
-        preferenceId: preferenceIds[0],
+        ...(preferenceIds[0] ? { preferenceId: preferenceIds[0] } : {}),
         values: input.chips,
         sourceType: 'imported'
       })

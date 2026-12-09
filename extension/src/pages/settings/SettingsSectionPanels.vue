@@ -1436,7 +1436,10 @@ const syncLastPulledAtLabel = computed(() => {
     <SettingsPersonalizationPanel
       :t="t"
       :locale="resolveUiLocale(uiLocalePreference, getUILanguage())"
-      :dual-thread-local-learning-enabled="dualThreadLocalLearningEnabled"
+      :dual-thread-local-learning-enabled="
+        settingsState === 'ready' ? dualThreadLocalLearningEnabled : null
+      "
+      :behavior-history-enabled="settingsState === 'ready' ? behaviorHistoryEnabled : null"
     />
   </template>
 

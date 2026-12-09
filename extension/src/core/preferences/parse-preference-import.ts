@@ -23,6 +23,8 @@ export const PreferenceImportCandidateSchema = z.object({
   sensitive: z.boolean(),
   /** 行面带推断标记 */
   inferred: z.boolean(),
+  /** 是否命中本机抑制（预览标出；默认不勾） */
+  suppressed: z.boolean().optional(),
   /** 默认是否勾选 */
   selected: z.boolean(),
   /** 是否作为芯片候选（短 value 可入画像） */
@@ -30,6 +32,72 @@ export const PreferenceImportCandidateSchema = z.object({
 })
 
 export type PreferenceImportCandidate = z.infer<typeof PreferenceImportCandidateSchema>
+
+const HEADING_KEYS = [
+  ...PREFERENCE_IMPORT_SECTION_KEYS_ZH,
+  ...PREFERENCE_IMPORT_SECTION_KEYS_EN
+] as const
+
+/**
+ * 按候选拼回可保存原文段。
+ * 敏感 / 推断 / 已抑制行：仅当用户显式勾选才进原文；其余默认进。
+ */
+export function buildPreferenceImportStatementTexts(
+  candidates: readonly PreferenceImportCandidate[]
+): string[] {
+  const bySection = new Map<string, string[]>()
+  for (const cand of candidates) {
+    const gated = cand.sensitive || cand.inferred || cand.suppressed === true
+    if (gated && !cand.selected) {
+      continue
+    }
+    const rows = bySection.get(cand.sectionKey) ?? []
+    rows.push(cand.text)
+    bySection.set(cand.sectionKey, rows)
+  }
+  const statementTexts: string[] = []
+  for (const key of HEADING_KEYS) {
+    const rows = bySection.get(key)
+    if (rows == null || rows.length === 0) {
+      continue
+    }
+    statementTexts.push(`${key}\n${rows.map(r => `- ${r}`).join('\n')}`)
+  }
+  // 非闭集 sectionKey（如 AI 自由 section）按出现序追加
+  for (const [key, rows] of bySection) {
+    if ((HEADING_KEYS as readonly string[]).includes(key)) {
+      continue
+    }
+    if (rows.length === 0) {
+      continue
+    }
+    statementTexts.push(`${key}\n${rows.map(r => `- ${r}`).join('\n')}`)
+  }
+  return statementTexts
+}
+
+/**
+ * 用抑制规则标注候选：命中则标 suppressed 且默认不勾（禁止静默复活）。
+ */
+export function applyPreferenceImportSuppressions(
+  candidates: readonly PreferenceImportCandidate[],
+  suppressedValues: ReadonlySet<string>
+): PreferenceImportCandidate[] {
+  if (suppressedValues.size === 0) {
+    return candidates.map(c => ({ ...c }))
+  }
+  return candidates.map(cand => {
+    const key = cand.text.trim().toLowerCase()
+    if (!suppressedValues.has(key)) {
+      return { ...cand }
+    }
+    return {
+      ...cand,
+      suppressed: true,
+      selected: false
+    }
+  })
+}
 
 /** 确定性解析结果。 */
 export type PreferenceTemplateParseResult = {
@@ -49,11 +117,6 @@ export type PreferenceFreeTextParseResult = {
 
 export type PreferenceImportParseResult =
   PreferenceTemplateParseResult | PreferenceFreeTextParseResult
-
-const HEADING_KEYS = [
-  ...PREFERENCE_IMPORT_SECTION_KEYS_ZH,
-  ...PREFERENCE_IMPORT_SECTION_KEYS_EN
-] as const
 
 const INFERRED_MARK_RE = /[（(]\s*(推断|inferred)\s*[）)]\s*$/i
 const EMPTY_MARK_RE = /^(无|none|n\/a|—|-|…|\.\.\.)?$/i
@@ -111,7 +174,6 @@ export function parsePreferenceImportPaste(raw: string): PreferenceImportParseRe
   const lines = trimmed.split(/\r?\n/)
   const candidates: PreferenceImportCandidate[] = []
   const unrecognized: string[] = []
-  const statementBySection = new Map<string, string[]>()
   let currentKey: string | null = null
   let pendingUnrecognized: string[] = []
   let candidateSeq = 0
@@ -129,9 +191,6 @@ export function parsePreferenceImportPaste(raw: string): PreferenceImportParseRe
     if (heading != null) {
       flushUnrecognized()
       currentKey = heading
-      if (!statementBySection.has(heading)) {
-        statementBySection.set(heading, [])
-      }
       continue
     }
 
@@ -175,24 +234,15 @@ export function parsePreferenceImportPaste(raw: string): PreferenceImportParseRe
       selected: !(sensitive || inferred),
       chipEligible: chipValue != null
     })
-    statementBySection.get(currentKey)!.push(text)
   }
   flushUnrecognized()
-
-  const statementTexts: string[] = []
-  for (const key of HEADING_KEYS) {
-    const rows = statementBySection.get(key)
-    if (rows == null || rows.length === 0) {
-      continue
-    }
-    statementTexts.push(`${key}\n${rows.map(r => `- ${r}`).join('\n')}`)
-  }
 
   return {
     kind: 'template',
     candidates,
     unrecognized,
-    statementTexts
+    // 默认拼回排除敏感 / 推断（未勾选）；显式勾选后再由 UI 重算
+    statementTexts: buildPreferenceImportStatementTexts(candidates)
   }
 }
 
@@ -241,6 +291,7 @@ export function mapPreferenceAiProposalToPreview(
       chipEligible: true
     })
   }
+  // AI 亲写段保留提案原文；芯片侧敏感/推断默认不勾，拼回走候选规则时由 UI 可选重算
   return {
     kind: 'template',
     candidates,

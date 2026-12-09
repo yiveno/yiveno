@@ -29,6 +29,10 @@ import {
   type MemoryNoteRecord,
   type MemoryNotesMeta
 } from '@/infrastructure/indexeddb/memory-notes-types'
+import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -208,6 +212,10 @@ export type LoginMigrationExportPayload = {
   memoryNotes: MemoryNoteRecord[]
   memoryNotesMeta: MemoryNotesMeta | null
   sourceOwnerIds: string[]
+  /** v2：亲写偏好（各源桶合并）。 */
+  preferences: UserPreferenceRecord[]
+  /** v2：画像事实（各源桶合并；过滤纯 invalid 且未进画像）。 */
+  portraitFacts: PortraitFactRecord[]
 }
 
 /**
@@ -273,9 +281,10 @@ export function mergeLoginMigrationNotesMeta(input: {
 }
 
 /**
- * Export：全部源桶条目（含软删）+ L3 命题/meta。
+ * Export：全部源桶条目（含软删）+ L3 命题/meta + v2 偏好/画像。
  * 多源时 ownerId=主源（collect 序首位），附 sourceOwnerIds；meta 合并命中与编译累计并重置游标。
  * 导出非终态（用户可「返回选择」）；不清 provenance / remap marker。
+ * 页面下载须经 `buildLocalMemoryBackupEnvelope`（与 Backup 同构）。
  */
 export async function exportLoginMigrationBackup(
   accountId: string
@@ -286,6 +295,8 @@ export async function exportLoginMigrationBackup(
     const items: MemoryItem[] = []
     const memoryNotes: MemoryNoteRecord[] = []
     const metas: MemoryNotesMeta[] = []
+    const preferences: UserPreferenceRecord[] = []
+    const portraitFacts: PortraitFactRecord[] = []
 
     for (const ownerId of sourceOwnerIds) {
       const bucket = await memoryItemRepository.listAllByOwnerId(ownerId, {
@@ -306,6 +317,10 @@ export async function exportLoginMigrationBackup(
       if (meta != null) {
         metas.push(meta)
       }
+
+      preferences.push(...(await userPreferencesRepository.listByOwner(ownerId)))
+      const facts = await portraitFactsRepository.listByOwner(ownerId)
+      portraitFacts.push(...facts.filter(f => f.inPortrait || f.state !== 'invalid'))
     }
 
     const primaryOwnerId = sourceOwnerIds[0] ?? accountId
@@ -320,14 +335,18 @@ export async function exportLoginMigrationBackup(
       items,
       memoryNotes,
       memoryNotesMeta,
-      sourceOwnerIds
+      sourceOwnerIds,
+      preferences,
+      portraitFacts
     }
     flowOk('Identity', '登录残留 Export', startedAt, {
       ownerId: payload.ownerId,
       itemCount: payload.items.length,
       noteCount: payload.memoryNotes.length,
       hasMeta: payload.memoryNotesMeta != null,
-      sourceOwnerCount: payload.sourceOwnerIds.length
+      sourceOwnerCount: payload.sourceOwnerIds.length,
+      preferenceCount: preferences.length,
+      portraitFactCount: portraitFacts.length
     })
     return payload
   } catch (error) {

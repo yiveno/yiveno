@@ -121,6 +121,34 @@ describe('deletePortraitUnderstanding 三选一', () => {
     })
   })
 
+  it('suppress 认全部 sources 类型（不仅首源）', async () => {
+    const id = buildPortraitFactId(OWNER, 'contentTerm', 'hybrid')
+    await portraitFactsRepository.put({
+      id,
+      ownerId: OWNER,
+      slot: 'contentTerm',
+      value: 'hybrid',
+      credibility: 0.7,
+      state: 'corroborated',
+      sources: [
+        { type: 'manual', ref: 'preference:p', score: 0.7, observedAt: NOW },
+        { type: 'imported', ref: 'imported:standalone', score: 0.7, observedAt: NOW }
+      ],
+      inPortrait: true,
+      createdAt: NOW,
+      updatedAt: NOW
+    })
+    const result = await deletePortraitUnderstanding({
+      ownerId: OWNER,
+      factId: id,
+      mode: 'suppress_source_type'
+    })
+    expect(result.ok).toBe(true)
+    const rules = await listPortraitSuppressions(OWNER)
+    expect(rules.some(r => r.value === 'hybrid' && r.sourceType === 'manual')).toBe(true)
+    expect(rules.some(r => r.value === 'hybrid' && r.sourceType === 'imported')).toBe(true)
+  })
+
   it('with_source 可连带删亲写段；suppress 记抑制规则', async () => {
     const prefId = crypto.randomUUID()
     await userPreferencesRepository.create({

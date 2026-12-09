@@ -4403,7 +4403,34 @@
     "message": "偏好与了解"
   },
   "settings_personalization_intro": {
-    "message": "写下对你重要的事，从常用 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。本批还不会改变找东西的结果。"
+    "message": "写下对你重要的事，从常用 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。目前还不会改变找东西的结果。"
+  },
+  "settings_personalization_privacy_before": {
+    "message": "点预览之后，会说明是本机解析还是用了 Yiveno AI。"
+  },
+  "settings_personalization_privacy_ai_done": {
+    "message": "这段已用 Yiveno AI 解析（计 1 次配额）。"
+  },
+  "settings_personalization_statements_exclude_hint": {
+    "message": "保存的原文默认不含敏感、推断或已抑制行；只有你勾选对应芯片时才会写进原文。"
+  },
+  "settings_personalization_chips_without_notes_hint": {
+    "message": "不保存原文时，已勾选的芯片仍会作为了解留在本机。"
+  },
+  "settings_personalization_suppressed_tag": {
+    "message": "已抑制"
+  },
+  "settings_personalization_behavior_mirror": {
+    "message": "浏览习惯"
+  },
+  "settings_personalization_behavior_on": {
+    "message": "开着 — 去隐私与学习栏管理"
+  },
+  "settings_personalization_behavior_off": {
+    "message": "关着 — 去隐私与学习栏管理"
+  },
+  "settings_personalization_behavior_unknown": {
+    "message": "未知 — 打开隐私与学习栏"
   },
   "settings_personalization_load_error": {
     "message": "这一栏没加载出来。"
@@ -4568,7 +4595,7 @@
     "message": "清除全部了解"
   },
   "settings_personalization_clear_all_hint": {
-    "message": "只清本机画像了解；亲写偏好说明保留。"
+    "message": "只清本机画像了解；亲写偏好说明与抑制规则保留。"
   },
   "settings_personalization_clear_all_confirm": {
     "message": "确认清除了解"

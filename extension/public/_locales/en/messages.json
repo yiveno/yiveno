@@ -4405,6 +4405,33 @@
   "settings_personalization_intro": {
     "message": "Write what matters to you, import a summary from an AI you already use, and review what Yiveno has learned on this device. This does not change how find works yet."
   },
+  "settings_personalization_privacy_before": {
+    "message": "After you preview, we’ll say whether parsing stayed on this device or used Yiveno AI."
+  },
+  "settings_personalization_privacy_ai_done": {
+    "message": "This paste was parsed with Yiveno AI (counts as 1 use)."
+  },
+  "settings_personalization_statements_exclude_hint": {
+    "message": "Saved notes omit sensitive, inferred, and suppressed lines unless you check those chips."
+  },
+  "settings_personalization_chips_without_notes_hint": {
+    "message": "Notes won’t be saved; checked chips still save as understanding on this device."
+  },
+  "settings_personalization_suppressed_tag": {
+    "message": "Suppressed"
+  },
+  "settings_personalization_behavior_mirror": {
+    "message": "Browsing habits"
+  },
+  "settings_personalization_behavior_on": {
+    "message": "On — manage in Privacy & learning"
+  },
+  "settings_personalization_behavior_off": {
+    "message": "Off — manage in Privacy & learning"
+  },
+  "settings_personalization_behavior_unknown": {
+    "message": "Unknown — open Privacy & learning"
+  },
   "settings_personalization_load_error": {
     "message": "Couldn’t load this section."
   },
@@ -4415,7 +4442,7 @@
     "message": "My preference notes"
   },
   "settings_personalization_notes_hint": {
-    "message": "These notes stay on this device. They are not sent into find ranking or understanding prompts."
+    "message": "These notes stay on this device. They are not sent into find ranking or understanding."
   },
   "settings_personalization_notes_list": {
     "message": "Saved notes"
@@ -4568,7 +4595,7 @@
     "message": "Clear all understanding"
   },
   "settings_personalization_clear_all_hint": {
-    "message": "Removes portrait facts on this device only. Preference notes stay."
+    "message": "Removes portrait facts on this device only. Preference notes and suppression rules stay."
   },
   "settings_personalization_clear_all_confirm": {
     "message": "Yes, clear understanding"

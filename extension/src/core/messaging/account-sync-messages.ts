@@ -196,6 +196,10 @@ export type ResolveLoginMigrationResponse =
       memoryNotesMeta: MemoryNotesMeta | null
       /** 本次导出覆盖的全部源桶。 */
       sourceOwnerIds: string[]
+      /** v2：亲写偏好（各源桶合并）。 */
+      preferences: unknown[]
+      /** v2：画像事实（各源桶合并）。 */
+      portraitFacts: unknown[]
     }
   | {
       ok: true

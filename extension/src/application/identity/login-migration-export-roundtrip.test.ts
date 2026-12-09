@@ -17,7 +17,9 @@ const {
   putNoteRecordMock,
   putMetaMock,
   invalidateBookmarkSyncAlignmentCacheMock,
-  bumpMemoryVaultRevisionMock
+  bumpMemoryVaultRevisionMock,
+  listPreferencesByOwnerMock,
+  listPortraitFactsByOwnerMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -32,7 +34,9 @@ const {
   putNoteRecordMock: vi.fn(),
   putMetaMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
-  bumpMemoryVaultRevisionMock: vi.fn()
+  bumpMemoryVaultRevisionMock: vi.fn(),
+  listPreferencesByOwnerMock: vi.fn(),
+  listPortraitFactsByOwnerMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -78,6 +82,24 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
 
 vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
   bumpMemoryVaultRevision: bumpMemoryVaultRevisionMock
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listByOwner: listPreferencesByOwnerMock,
+    getById: vi.fn(async () => null),
+    put: vi.fn(async (row: unknown) => row),
+    putMany: vi.fn(async (rows: unknown[]) => rows.length)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
+  portraitFactsRepository: {
+    listByOwner: listPortraitFactsByOwnerMock,
+    getById: vi.fn(async () => null),
+    put: vi.fn(async (row: unknown) => row),
+    putMany: vi.fn(async (rows: unknown[]) => rows.length)
+  }
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -183,6 +205,8 @@ describe('login-migration Export 往返', () => {
     putNoteRecordMock.mockImplementation(async (record: unknown) => record)
     putMetaMock.mockResolvedValue(undefined)
     bumpMemoryVaultRevisionMock.mockResolvedValue(1)
+    listPreferencesByOwnerMock.mockResolvedValue([])
+    listPortraitFactsByOwnerMock.mockResolvedValue([])
   })
 
   it('单桶：信封可 parse，import 恢复条目/命题/meta', async () => {
@@ -204,7 +228,42 @@ describe('login-migration Export 往返', () => {
       ownerId === localProfileId ? meta : null
     )
 
+    listPreferencesByOwnerMock.mockResolvedValue([
+      {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+        ownerId: localProfileId,
+        kind: 'statement',
+        text: 'Topics\n- rag',
+        source: 'imported',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z'
+      }
+    ])
+    listPortraitFactsByOwnerMock.mockResolvedValue([
+      {
+        id: `${localProfileId}\0contentTerm\0rag`,
+        ownerId: localProfileId,
+        slot: 'contentTerm',
+        value: 'rag',
+        credibility: 0.7,
+        state: 'corroborated',
+        sources: [
+          {
+            type: 'imported',
+            ref: 'preference:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+            score: 0.7,
+            observedAt: '2026-12-01T00:00:00.000Z'
+          }
+        ],
+        inPortrait: true,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z'
+      }
+    ])
+
     const payload = await exportLoginMigrationBackup(accountId)
+    expect(payload.preferences).toHaveLength(1)
+    expect(payload.portraitFacts).toHaveLength(1)
     const envelope = buildLocalMemoryBackupEnvelope({
       ...payload,
       exportedAt: '2026-12-05T00:00:00.000Z'
@@ -212,6 +271,8 @@ describe('login-migration Export 往返', () => {
     expect(envelope.formatVersion).toBe(2)
     expect(envelope.ownerId).toBe(localProfileId)
     expect(envelope.sourceOwnerIds).toBeUndefined()
+    expect(envelope.preferences).toHaveLength(1)
+    expect(envelope.portraitFacts).toHaveLength(1)
 
     const content = JSON.stringify(envelope)
     const parsed = parseLocalMemoryBackup(content)
@@ -220,6 +281,8 @@ describe('login-migration Export 往返', () => {
     expect(parsed.items).toHaveLength(1)
     expect(parsed.memoryNotes).toHaveLength(1)
     expect(parsed.memoryNotesMeta).toMatchObject({ ownerId: localProfileId })
+    expect(parsed.preferences).toHaveLength(1)
+    expect(parsed.portraitFacts).toHaveLength(1)
 
     // import 恢复 meta 时会再 countByOwner(当前 owner)
     countByOwnerMock.mockResolvedValue(1)

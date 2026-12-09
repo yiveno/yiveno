@@ -95,7 +95,10 @@ export class PortraitFactsRepository {
     })
   }
 
-  /** 硬清当前 owner（仅 `purgeOwnerLocalData`；同步合并不得调用）。 */
+  /**
+   * 硬清当前 owner（仅 `purgeOwnerLocalData` / 清了解；同步合并不得调用）。
+   * 损坏行（Zod 失败）只要 raw.ownerId 匹配也删，禁止跳过。
+   */
   async clearByOwner(ownerId: string): Promise<number> {
     await this.ensureReady()
     return indexedDBManager.withTransaction(
@@ -106,11 +109,18 @@ export class PortraitFactsRepository {
         const rawList = await requestToPromise(store.getAll())
         let deleted = 0
         for (const raw of Array.isArray(rawList) ? rawList : []) {
-          const row = parseRecord(raw)
-          if (!row || row.ownerId !== ownerId) {
+          if (!raw || typeof raw !== 'object') {
             continue
           }
-          await requestToPromise(store.delete(row.id))
+          const bag = raw as Record<string, unknown>
+          if (bag.ownerId !== ownerId) {
+            continue
+          }
+          const id = typeof bag.id === 'string' ? bag.id : null
+          if (!id) {
+            continue
+          }
+          await requestToPromise(store.delete(id))
           deleted += 1
         }
         logger.info('Portrait', '已清除当前 owner 画像事实', { ownerId, deleted })
