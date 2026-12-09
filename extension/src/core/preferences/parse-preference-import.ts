@@ -39,6 +39,16 @@ const HEADING_KEYS = [
 ] as const
 
 /**
+ * 多段 statement 空行拼成 canonical 一段（导入确认 / 追加 / 替换共用）。
+ */
+export function joinPreferenceStatementTexts(texts: readonly string[]): string {
+  return texts
+    .map(t => t.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
  * 按候选拼回可保存原文段。
  * 敏感 / 推断 / 已抑制行：仅当用户显式勾选才进原文；其余默认进。
  */
@@ -201,16 +211,13 @@ export function parsePreferenceImportPaste(raw: string): PreferenceImportParseRe
       continue
     }
 
-    // 仅认列表行；无 bullet 的杂讯进未识别（禁止静默并进块）
-    const hasBullet = /^\s*[-*•–—]\s+/.test(rawLine)
-    if (!hasBullet) {
-      if (rawLine.trim()) {
-        pendingUnrecognized.push(rawLine)
-      }
+    // 标题下：列表标记可选（真实 AI 输出常无 bullet）；空行跳过；占位「无」跳过
+    const trimmedLine = rawLine.trim()
+    if (!trimmedLine) {
       continue
     }
-
-    const body = stripBullet(rawLine)
+    const hasBullet = /^\s*[-*•–—]\s+/.test(rawLine)
+    const body = hasBullet ? stripBullet(rawLine) : trimmedLine
     if (!body || isEmptyPlaceholder(body)) {
       continue
     }

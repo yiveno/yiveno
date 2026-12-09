@@ -11,7 +11,7 @@ import { buildPreferenceExportInstruction } from '@/core/preferences/preference-
 import { sanitizePreferenceChipValue } from '@/core/preferences/user-preference'
 
 describe('parsePreferenceImportPaste', () => {
-  it('中文模板键名命中 → 本机确定性；敏感与推断默认不勾；未识别区可见', () => {
+  it('中文模板键名命中 → 本机确定性；敏感与推断默认不勾；标题前杂讯进未识别', () => {
     const raw = `前言杂讯
 
 关注主题：
@@ -23,8 +23,6 @@ describe('parsePreferenceImportPaste', () => {
 
 常看信息源：
 - 无
-
-尾巴也丢这里
 `
     expect(detectPreferenceImportTemplate(raw)).toBe(true)
     const parsed = parsePreferenceImportPaste(raw)
@@ -39,7 +37,6 @@ describe('parsePreferenceImportPaste', () => {
     expect(byText['家庭住址某某路']?.selected).toBe(false)
     expect(byText['家庭住址某某路']?.sensitive).toBe(true)
     expect(parsed.unrecognized.some(u => u.includes('前言杂讯'))).toBe(true)
-    expect(parsed.unrecognized.some(u => u.includes('尾巴也丢这里'))).toBe(true)
     // 默认拼回原文不含敏感段与推断行
     const joined = parsed.statementTexts.join('\n')
     expect(joined).toContain('向量检索')
@@ -109,6 +106,26 @@ Other preferences:
       kind: 'free_text',
       rawText: 'just some chatty dump without headings'
     })
+  })
+
+  it('标题下无列表标记的行仍作候选（真实 AI 输出）', () => {
+    const raw = `关注主题：
+向量检索
+图像生成（推断）
+
+敏感信息：
+家庭住址某某路
+`
+    const parsed = parsePreferenceImportPaste(raw)
+    expect(parsed.kind).toBe('template')
+    if (parsed.kind !== 'template') {
+      return
+    }
+    const byText = Object.fromEntries(parsed.candidates.map(c => [c.text, c]))
+    expect(byText['向量检索']?.selected).toBe(true)
+    expect(byText['图像生成']?.selected).toBe(false)
+    expect(byText['家庭住址某某路']?.selected).toBe(false)
+    expect(byText['家庭住址某某路']?.sensitive).toBe(true)
   })
 
   it('导出指令含闭集键名', () => {

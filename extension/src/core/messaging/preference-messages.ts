@@ -28,6 +28,8 @@ export type UpdateUserPreferenceMessage = {
   payload: {
     id: string
     text: string
+    /** 可选：保存后写入/更新芯片（重新提炼；不删旧芯片） */
+    chips?: string[]
   }
 }
 
@@ -74,9 +76,14 @@ export type SavePreferenceImportMessage = {
   scope: BackgroundMessageScope
   type: 'SAVE_PREFERENCE_IMPORT'
   payload: {
-    statements: string[]
+    /** 勾选行拼成的 canonical 文本（可空：仅写芯片） */
+    statementText: string
+    /** 追加到现有 / 替换全文 */
+    mergeMode: 'append' | 'replace'
     chips: string[]
     sourceLabel?: string
+    /** 芯片来源；缺省 imported */
+    chipSourceType?: 'manual' | 'imported'
   }
 }
 
@@ -124,7 +131,7 @@ export type CreateUserPreferenceResponse =
   { ok: true; preference: UserPreferenceRecord; chipsWritten: number } | PreferenceErrorResponse
 
 export type UpdateUserPreferenceResponse =
-  { ok: true; preference: UserPreferenceRecord } | PreferenceErrorResponse
+  { ok: true; preference: UserPreferenceRecord; chipsWritten: number } | PreferenceErrorResponse
 
 export type DeleteUserPreferenceResponse =
   { ok: true; deleted: boolean; chipsRemoved: number } | PreferenceErrorResponse
@@ -185,6 +192,8 @@ export type SavePreferenceImportResponse =
       ok: true
       savedStatements: number
       savedChips: number
+      preferenceId: string | null
+      text: string
     }
   | PreferenceErrorResponse
 

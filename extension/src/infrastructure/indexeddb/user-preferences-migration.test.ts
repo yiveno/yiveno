@@ -1,5 +1,5 @@
 /**
- * user_preferences：v12→v13 建表 + CRUD / 上限。
+ * user_preferences：v12→v13 建表 + CRUD / 上限；canonical 每 owner 一段。
  */
 
 import 'fake-indexeddb/auto'
@@ -60,7 +60,7 @@ describe('user_preferences v13', () => {
     v13.close()
   })
 
-  it('CRUD 与单段/总数上限诚实报错', async () => {
+  it('CRUD 与单段上限诚实报错；每 owner 仅允许一段', async () => {
     const db = await openMemoryDbAtVersion(MEMORY_DATABASE_VERSION)
     db.close()
 
@@ -73,6 +73,7 @@ describe('user_preferences v13', () => {
     expect(created.text).toBe('hello preference')
     const listed = await userPreferencesRepository.listByOwner(OWNER)
     expect(listed).toHaveLength(1)
+    expect(USER_PREFERENCE_COUNT_MAX).toBe(1)
 
     await expect(
       userPreferencesRepository.create({
@@ -83,20 +84,11 @@ describe('user_preferences v13', () => {
       })
     ).rejects.toBeInstanceOf(UserPreferenceLimitError)
 
-    for (let i = listed.length; i < USER_PREFERENCE_COUNT_MAX; i += 1) {
-      await userPreferencesRepository.create({
-        id: crypto.randomUUID(),
-        ownerId: OWNER,
-        text: `note ${i}`,
-        source: 'imported',
-        sourceLabel: 'ChatGPT'
-      })
-    }
     await expect(
       userPreferencesRepository.create({
         id: crypto.randomUUID(),
         ownerId: OWNER,
-        text: 'overflow',
+        text: 'second note',
         source: 'manual'
       })
     ).rejects.toMatchObject({ errorCode: 'PREFERENCE_COUNT_EXCEEDED' })

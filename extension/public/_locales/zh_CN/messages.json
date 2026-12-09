@@ -4403,7 +4403,7 @@
     "message": "偏好与了解"
   },
   "settings_personalization_intro": {
-    "message": "写下对你重要的事，从常用 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。目前还不会改变找东西的结果。"
+    "message": "写下对你重要的事，需要时从其他 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。目前还不会改变找东西的结果。"
   },
   "settings_personalization_privacy_before": {
     "message": "点预览之后，会说明是本机解析还是用了 Yiveno AI。"
@@ -4419,12 +4419,6 @@
   },
   "settings_personalization_statements_exclude_hint": {
     "message": "保存的原文默认不含敏感、推断或已抑制行；只有你勾选对应芯片时才会写进原文。"
-  },
-  "settings_personalization_statements_no_chips_hint": {
-    "message": "没有抽出芯片。原文默认不勾选——只有你勾上「同时保存」才会把这段原文存下来。"
-  },
-  "settings_personalization_chips_without_notes_hint": {
-    "message": "不保存原文时，已勾选的芯片仍会作为了解留在本机。"
   },
   "settings_personalization_suppressed_tag": {
     "message": "已抑制"
@@ -4448,58 +4442,28 @@
     "message": "加载中…"
   },
   "settings_personalization_block_notes": {
-    "message": "我的偏好说明"
+    "message": "我的偏好"
   },
   "settings_personalization_notes_hint": {
-    "message": "这些说明只留在本机。不会进入找东西排序，也不会塞进理解提示。"
-  },
-  "settings_personalization_notes_list": {
-    "message": "已保存的说明"
-  },
-  "settings_personalization_notes_empty": {
-    "message": "还没有偏好说明。想写的时候在下面写一段就行。"
+    "message": "这段说明只留在本机，不会进入找东西排序或理解提示。"
   },
   "settings_personalization_note_source": {
     "message": "$1 · $2"
   },
-  "settings_personalization_expand": {
-    "message": "展开"
-  },
-  "settings_personalization_collapse": {
-    "message": "收起"
-  },
-  "settings_personalization_delete_note": {
-    "message": "删除这段说明"
-  },
-  "settings_personalization_edit_note": {
-    "message": "编辑这段说明"
-  },
-  "settings_personalization_edit_label": {
-    "message": "编辑说明"
-  },
   "settings_personalization_write_label": {
-    "message": "写一段"
+    "message": "我的偏好"
   },
   "settings_personalization_write_placeholder": {
-    "message": "你常关注的主题、常看的信息源，或你希望怎么整理…"
-  },
-  "settings_personalization_save_note": {
-    "message": "保存说明"
-  },
-  "settings_personalization_saved": {
-    "message": "已保存。"
-  },
-  "settings_personalization_block_import": {
-    "message": "从常用 AI 导入"
+    "message": "示例：我关注检索与本地优先工具。常看 Ars Technica 和 HN。更喜欢短答、带具体链接。"
   },
   "settings_personalization_import_step1": {
-    "message": "1. 复制导出指令，贴到 ChatGPT / Claude / Gemini，再把它们的回复带回来。"
+    "message": "1. 复制导出指令，粘贴到 ChatGPT / Claude / Gemini，再把回复带回来。"
   },
   "settings_personalization_import_step2": {
-    "message": "2. 把回复贴在这里。需要的话标一下来源。"
+    "message": "2. 把回复贴到这里。需要的话选个来源签。"
   },
   "settings_personalization_import_step3": {
-    "message": "3. 预览候选。敏感或带推断标记的默认不勾选。"
+    "message": "3. 逐条核对。敏感或推断行默认不勾。"
   },
   "settings_personalization_copy_instruction": {
     "message": "复制导出指令"
@@ -4528,9 +4492,6 @@
   "settings_personalization_confirm_ai": {
     "message": "用 Yiveno AI 解析"
   },
-  "settings_personalization_keep_statements": {
-    "message": "同时保存偏好说明原文"
-  },
   "settings_personalization_sensitive_tag": {
     "message": "敏感"
   },
@@ -4547,10 +4508,10 @@
     "message": "忽略"
   },
   "settings_personalization_save_import": {
-    "message": "保存 $1 段说明 · $2 条芯片"
+    "message": "保存 · 正文 $1 · 芯片 $2"
   },
   "settings_personalization_import_saved": {
-    "message": "已保存 $1 段说明、$2 条芯片。"
+    "message": "已更新偏好（$1）与了解芯片（$2）。"
   },
   "settings_personalization_remove": {
     "message": "去掉"
@@ -4604,7 +4565,7 @@
     "message": "清除全部了解"
   },
   "settings_personalization_clear_all_hint": {
-    "message": "只清本机画像了解；亲写偏好说明与抑制规则保留。"
+    "message": "只清除本机了解清单。偏好原文与抑制规则保留。"
   },
   "settings_personalization_clear_all_confirm": {
     "message": "确认清除了解"
@@ -4629,15 +4590,6 @@
   },
   "settings_personalization_export_done": {
     "message": "导出已就绪。"
-  },
-  "settings_personalization_delete_note_confirm": {
-    "message": "删除这段偏好说明？"
-  },
-  "settings_personalization_delete_note_chips_keep": {
-    "message": "相关了解芯片会保留，除非你勾选下面这项。"
-  },
-  "settings_personalization_delete_note_also_chips": {
-    "message": "连同由这段生成的芯片一起删"
   },
   "settings_personalization_delete_fact_title": {
     "message": "怎么删除这条了解？"
@@ -4664,10 +4616,10 @@
     "message": "这段粘贴解析失败了。"
   },
   "settings_personalization_err_preference_text_too_long": {
-    "message": "这段太长了（上限 4000 字）。没有静默截断。"
+    "message": "这段说明太长了（最多 4000 字）。没有截断，请自行缩短。"
   },
   "settings_personalization_err_preference_count_exceeded": {
-    "message": "已经有 50 段了。先删一段再加。"
+    "message": "已有一段偏好说明。请直接改现有内容，不要再新建一段。"
   },
   "settings_personalization_err_preference_failed": {
     "message": "出了点问题。"
@@ -4677,5 +4629,65 @@
   },
   "portrait_manage_personalization": {
     "message": "管理偏好与了解"
+  },
+  "settings_personalization_import_open": {
+    "message": "从其他 AI 导入"
+  },
+  "settings_personalization_import_modal_title": {
+    "message": "从其他 AI 导入"
+  },
+  "settings_personalization_import_modal_desc": {
+    "message": "这是往偏好正文里灌内容的快捷入口。保存前请逐条核对。"
+  },
+  "settings_personalization_save_status_saving": {
+    "message": "保存中…"
+  },
+  "settings_personalization_save_status_saved": {
+    "message": "已保存"
+  },
+  "settings_personalization_save_status_error": {
+    "message": "保存失败。"
+  },
+  "settings_personalization_save_status_dirty": {
+    "message": "有未保存改动"
+  },
+  "settings_personalization_merge_legend": {
+    "message": "如何合入选中行"
+  },
+  "settings_personalization_merge_append": {
+    "message": "追加到现有偏好（默认）"
+  },
+  "settings_personalization_merge_replace": {
+    "message": "替换现有偏好"
+  },
+  "settings_personalization_merge_replace_confirm": {
+    "message": "这将覆盖你现在的偏好全文。确认后继续。"
+  },
+  "settings_personalization_merge_replace_confirm_btn": {
+    "message": "确认替换"
+  },
+  "settings_personalization_reextract": {
+    "message": "重新提炼了解"
+  },
+  "settings_personalization_reextract_title": {
+    "message": "重新提炼了解"
+  },
+  "settings_personalization_reextract_desc": {
+    "message": "从偏好正文提炼了解芯片候选。已有芯片保留，不会自动删除。"
+  },
+  "settings_personalization_reextract_hint": {
+    "message": "新增与已存在已标出。只勾选你想写入或刷新的项。"
+  },
+  "settings_personalization_reextract_confirm": {
+    "message": "更新芯片"
+  },
+  "settings_personalization_reextract_saved": {
+    "message": "已更新 $1 个芯片。"
+  },
+  "settings_personalization_chip_new": {
+    "message": "新增"
+  },
+  "settings_personalization_chip_existing": {
+    "message": "已存在"
   }
 }

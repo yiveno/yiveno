@@ -1,5 +1,5 @@
 /**
- * 导入保存：敏感默认不进亲写；取消原文时芯片仍落库。
+ * 导入保存：敏感默认不进亲写；append/replace；仅芯片仍可落库。
  */
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -37,12 +37,19 @@ async function openDb(): Promise<void> {
   }).then(db => db.close())
 }
 
+function joinStatements(texts: readonly string[]): string {
+  return texts
+    .map(t => t.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
 describe('savePreferenceImport', () => {
   beforeEach(async () => {
     await openDb()
   })
 
-  it('模板含敏感段：默认保存后亲写段不含敏感行', async () => {
+  it('模板含敏感段：默认保存后亲写不含敏感行', async () => {
     const parsed = parsePreferenceImportPaste(`关注主题：
 - 向量检索
 
@@ -53,11 +60,12 @@ describe('savePreferenceImport', () => {
     if (parsed.kind !== 'template') {
       return
     }
-    const statements = buildPreferenceImportStatementTexts(parsed.candidates)
+    const statementText = joinStatements(buildPreferenceImportStatementTexts(parsed.candidates))
     const chips = parsed.candidates.filter(c => c.selected).map(c => c.text)
     const result = await savePreferenceImport({
       ownerId: OWNER,
-      statements,
+      statementText,
+      mergeMode: 'replace',
       chips
     })
     expect(result.ok).toBe(true)
@@ -71,7 +79,7 @@ describe('savePreferenceImport', () => {
     expect(prefs[0]!.text).not.toContain('家庭住址某某路')
   })
 
-  it('AI 路含敏感段：默认保存后亲写段不含敏感行', async () => {
+  it('AI 路含敏感段：默认保存后亲写不含敏感行', async () => {
     const preview = mapPreferenceAiProposalToPreview({
       statements: ['raw dump should not be used when chips exist'],
       chips: [
@@ -79,11 +87,12 @@ describe('savePreferenceImport', () => {
         { text: 'passport number', sensitive: true, sectionKey: 'Sensitive' }
       ]
     })
-    const statements = buildPreferenceImportStatementTexts(preview.candidates)
+    const statementText = joinStatements(buildPreferenceImportStatementTexts(preview.candidates))
     const chips = preview.candidates.filter(c => c.selected).map(c => c.text)
     const result = await savePreferenceImport({
       ownerId: OWNER,
-      statements,
+      statementText,
+      mergeMode: 'replace',
       chips
     })
     expect(result.ok).toBe(true)
@@ -96,10 +105,11 @@ describe('savePreferenceImport', () => {
     expect(prefs[0]!.text).not.toContain('passport number')
   })
 
-  it('取消原文时芯片仍落库（imported:standalone），计数一致', async () => {
+  it('无文本仅芯片仍落库（imported:standalone）；旧「取消原文」多段语义已收敛', async () => {
     const result = await savePreferenceImport({
       ownerId: OWNER,
-      statements: [],
+      statementText: '',
+      mergeMode: 'append',
       chips: ['rag', 'hybrid']
     })
     expect(result.ok).toBe(true)
@@ -108,11 +118,47 @@ describe('savePreferenceImport', () => {
     }
     expect(result.savedStatements).toBe(0)
     expect(result.savedChips).toBe(2)
-    expect(result.preferenceIds).toEqual([])
+    expect(result.preferenceId).toBeNull()
     const prefs = await userPreferencesRepository.listByOwner(OWNER)
     expect(prefs).toHaveLength(0)
     const facts = await portraitFactsRepository.listByOwner(OWNER)
     expect(facts).toHaveLength(2)
     expect(facts.every(f => f.sources.some(s => s.ref === 'imported:standalone'))).toBe(true)
+  })
+
+  it('append 空行追加；replace 覆盖全文', async () => {
+    await savePreferenceImport({
+      ownerId: OWNER,
+      statementText: 'first block',
+      mergeMode: 'replace',
+      chips: []
+    })
+    const appended = await savePreferenceImport({
+      ownerId: OWNER,
+      statementText: 'second block',
+      mergeMode: 'append',
+      chips: [],
+      sourceLabel: 'Claude'
+    })
+    expect(appended.ok).toBe(true)
+    if (!appended.ok) {
+      return
+    }
+    expect(appended.text).toBe('first block\n\nsecond block')
+    const replaced = await savePreferenceImport({
+      ownerId: OWNER,
+      statementText: 'only this',
+      mergeMode: 'replace',
+      chips: [],
+      sourceLabel: 'Gemini'
+    })
+    expect(replaced.ok).toBe(true)
+    if (!replaced.ok) {
+      return
+    }
+    expect(replaced.text).toBe('only this')
+    const prefs = await userPreferencesRepository.listByOwner(OWNER)
+    expect(prefs).toHaveLength(1)
+    expect(prefs[0]!.sourceLabel).toBe('Gemini')
   })
 })

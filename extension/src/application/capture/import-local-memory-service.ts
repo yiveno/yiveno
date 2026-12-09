@@ -10,6 +10,7 @@ import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-impo
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
 import { PortraitFactRecordSchema } from '@/core/portrait/portrait-facts'
 import { UserPreferenceRecordSchema } from '@/core/preferences/user-preference'
+import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -220,6 +221,8 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       }
       if (prefsToPut.length > 0) {
         await userPreferencesRepository.putMany(prefsToPut)
+        // 旧 v2 多段 → 合并为一段；可与本机已有段共存后再幂等合并
+        await ensureCanonicalUserPreference(currentOwnerId)
       }
     }
     if (parsed.portraitFacts.length > 0) {

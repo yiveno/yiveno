@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
- * Settings「偏好与了解」栏：亲写说明 / AI 导入 / 了解清单 / 导出。
+ * Settings「偏好与了解」：canonical 常驻文本域 + 导入弹窗 + 了解清单 + 导出。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { buildPreferenceExportInstruction } from '@/core/preferences/preference-export-instruction'
 import {
   buildPreferenceImportStatementTexts,
+  joinPreferenceStatementTexts,
   type PreferenceImportCandidate
 } from '@/core/preferences/parse-preference-import'
 import {
-  USER_PREFERENCE_COUNT_MAX,
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
@@ -18,6 +18,7 @@ import {
   portraitFactHasNonDeletableSourceHere,
   type DeletePortraitUnderstandingMode
 } from '@/core/preferences/delete-portrait-understanding-mode'
+import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
@@ -44,6 +45,7 @@ import {
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppModal from '@/infrastructure/ui/AppModal.vue'
 
 defineOptions({ name: 'SettingsPersonalizationPanel' })
 
@@ -58,17 +60,24 @@ const props = defineProps<{
 
 const { success: showToastSuccess, error: showToastError } = useAppToast()
 
+const TEXTAREA_MIN_PX = 120
+const TEXTAREA_MAX_PX = 280
+const AUTOSAVE_MS = 800
+
 const loadState = ref<'loading' | 'ready' | 'error'>('loading')
-const preferences = ref<UserPreferenceRecord[]>([])
+const preference = ref<UserPreferenceRecord | null>(null)
 const facts = ref<PortraitFactRecord[]>([])
 const noteCount = ref(0)
 
 const draftText = ref('')
-/** 非空时「保存」走更新而非新建 */
-const editingPreferenceId = ref<string | null>(null)
-const saveBusy = ref(false)
-const expandedIds = ref<Set<string>>(new Set())
+const lastSavedText = ref('')
+const saveStatus = ref<'idle' | 'dirty' | 'saving' | 'saved' | 'error'>('idle')
+const textareaRef = ref<HTMLTextAreaElement | null>(null)
+let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+/** 跳过首次 draft 赋值触发的 dirty */
+let suppressDraftWatch = false
 
+const importModalOpen = ref(false)
 const importPaste = ref('')
 const importSourceLabel = ref('')
 const importBusy = ref(false)
@@ -78,22 +87,25 @@ const aiConfirmPending = ref(false)
 const previewCandidates = ref<PreferenceImportCandidate[]>([])
 const previewStatements = ref<string[]>([])
 const previewUnrecognized = ref<string[]>([])
-const previewStatementKeep = ref(true)
+const previewParsePath = ref<'template' | 'ai' | 'ai_fallback' | null>(null)
+const previewQuotaCharged = ref<boolean | null>(null)
+const mergeMode = ref<'append' | 'replace'>('append')
+const replaceConfirmPending = ref(false)
 const saveImportBusy = ref(false)
+
+/** 重新提炼：复用预览区，不改亲写正文 */
+const reextractModalOpen = ref(false)
+const reextractBusy = ref(false)
+const reextractSaveBusy = ref(false)
+const reextractCandidates = ref<(PreferenceImportCandidate & { alreadyExists: boolean })[]>([])
+const reextractAiConfirm = ref(false)
+const reextractParsePath = ref<'template' | 'ai' | 'ai_fallback' | null>(null)
+const reextractQuotaCharged = ref<boolean | null>(null)
 
 const deleteFactId = ref<string | null>(null)
 const deleteMode = ref<DeletePortraitUnderstandingMode>('fact_only')
 const deleteBusy = ref(false)
-/** 当前删除目标若含行为/命题源，with_source 预禁用 */
 const deleteWithSourceBlockedHint = ref<'behavior' | 'inference' | null>(null)
-/** 预览后解析路径：用于隐私文案（检测前不宣称本机解析） */
-const previewParsePath = ref<'template' | 'ai' | 'ai_fallback' | null>(null)
-/** AI 成功/失败是否已计配额（仅 ai / ai_fallback） */
-const previewQuotaCharged = ref<boolean | null>(null)
-
-const deletePrefId = ref<string | null>(null)
-const deletePrefAlsoChips = ref(false)
-const deletePrefBusy = ref(false)
 
 const clearAllBusy = ref(false)
 const clearAllConfirm = ref(false)
@@ -106,20 +118,62 @@ const instructionText = computed(() => buildPreferenceExportInstruction(props.lo
 const selectedCandidateCount = computed(
   () => previewCandidates.value.filter(c => c.selected).length
 )
-/** 将保存的原文段：按勾选重算，敏感/推断/抑制仅勾选后进原文 */
+
 const statementsForSave = computed(() => {
-  if (!previewStatementKeep.value) {
-    return [] as string[]
-  }
   if (previewCandidates.value.length > 0) {
     return buildPreferenceImportStatementTexts(previewCandidates.value)
   }
   return previewStatements.value.filter(s => s.trim())
 })
 
-const statementSaveCount = computed(() => statementsForSave.value.length)
+const statementTextForSave = computed(() => joinPreferenceStatementTexts(statementsForSave.value))
 
-const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'))
+const overLimit = computed(() => draftText.value.length > USER_PREFERENCE_TEXT_MAX)
+
+const existingFactValues = computed(() => {
+  const set = new Set<string>()
+  for (const fact of facts.value) {
+    if (fact.state === 'invalid') {
+      continue
+    }
+    set.add(normalizePortraitValue(fact.value))
+  }
+  return set
+})
+
+const sourceMetaLine = computed(() => {
+  const row = preference.value
+  if (!row) {
+    return ''
+  }
+  if (row.source !== 'imported' && !row.sourceLabel) {
+    return ''
+  }
+  return props.t('settings_personalization_note_source', [
+    row.sourceLabel || row.source,
+    row.updatedAt.slice(0, 10)
+  ])
+})
+
+const canReextract = computed(
+  () =>
+    loadState.value === 'ready' &&
+    draftText.value.trim().length > 0 &&
+    !overLimit.value &&
+    saveStatus.value !== 'saving' &&
+    saveStatus.value !== 'dirty' &&
+    saveStatus.value !== 'error'
+)
+
+function resizeTextarea(): void {
+  const el = textareaRef.value
+  if (!el) {
+    return
+  }
+  el.style.height = 'auto'
+  const next = Math.min(Math.max(el.scrollHeight, TEXTAREA_MIN_PX), TEXTAREA_MAX_PX)
+  el.style.height = `${next}px`
+}
 
 async function reload(): Promise<void> {
   loadState.value = 'loading'
@@ -132,10 +186,17 @@ async function reload(): Promise<void> {
       loadState.value = 'error'
       return
     }
-    preferences.value = prefRes.preferences
+    preference.value = prefRes.preferences[0] ?? null
     facts.value = factRes.facts
     noteCount.value = factRes.noteCount
+    suppressDraftWatch = true
+    draftText.value = preference.value?.text ?? ''
+    lastSavedText.value = draftText.value
+    saveStatus.value = 'idle'
     loadState.value = 'ready'
+    await nextTick()
+    suppressDraftWatch = false
+    resizeTextarea()
   } catch {
     loadState.value = 'error'
   }
@@ -145,67 +206,94 @@ onMounted(() => {
   void reload()
 })
 
-function toggleExpand(id: string): void {
-  const next = new Set(expandedIds.value)
-  if (next.has(id)) {
-    next.delete(id)
-  } else {
-    next.add(id)
+onUnmounted(() => {
+  if (autosaveTimer != null) {
+    clearTimeout(autosaveTimer)
   }
-  expandedIds.value = next
-}
+})
 
-function isCollapsed(text: string, id: string): boolean {
-  const lines = text.split(/\r?\n/).length
-  return lines > 3 && !expandedIds.value.has(id)
-}
-
-function beginEditPreference(row: UserPreferenceRecord): void {
-  editingPreferenceId.value = row.id
-  draftText.value = row.text
-}
-
-function cancelEditPreference(): void {
-  editingPreferenceId.value = null
-  draftText.value = ''
-}
-
-async function handleSaveDraft(): Promise<void> {
-  if (saveBusy.value) {
+watch(draftText, () => {
+  if (suppressDraftWatch || loadState.value !== 'ready') {
     return
   }
-  const text = draftText.value.trim()
-  if (!text) {
+  resizeTextarea()
+  if (draftText.value === lastSavedText.value) {
+    saveStatus.value = saveStatus.value === 'error' ? 'error' : 'idle'
+    return
+  }
+  saveStatus.value = 'dirty'
+  if (autosaveTimer != null) {
+    clearTimeout(autosaveTimer)
+  }
+  autosaveTimer = setTimeout(() => {
+    void persistDraft()
+  }, AUTOSAVE_MS)
+})
+
+async function persistDraft(): Promise<void> {
+  if (loadState.value !== 'ready' || saveStatus.value === 'saving') {
+    return
+  }
+  const text = draftText.value
+  if (text === lastSavedText.value) {
+    saveStatus.value = 'idle'
     return
   }
   if (text.length > USER_PREFERENCE_TEXT_MAX) {
-    showToastError(props.t('settings_personalization_err_text_too_long'))
+    saveStatus.value = 'error'
+    showToastError(props.t('settings_personalization_err_preference_text_too_long'))
     return
   }
-  const editingId = editingPreferenceId.value
-  if (editingId == null && preferences.value.length >= USER_PREFERENCE_COUNT_MAX) {
-    showToastError(props.t('settings_personalization_err_count_exceeded'))
-    return
-  }
-  saveBusy.value = true
+  const trimmed = text.trim()
+  saveStatus.value = 'saving'
   try {
-    const res =
-      editingId != null
-        ? await updateUserPreference({ id: editingId, text })
-        : await createUserPreference({ text })
+    if (!trimmed) {
+      if (preference.value) {
+        const res = await deleteUserPreference({
+          id: preference.value.id,
+          alsoDeleteChips: false
+        })
+        if (!res.ok) {
+          saveStatus.value = 'error'
+          showToastError(props.t('settings_personalization_err_failed'))
+          return
+        }
+        preference.value = null
+      }
+      lastSavedText.value = text
+      saveStatus.value = 'saved'
+      return
+    }
+    const res = preference.value
+      ? await updateUserPreference({ id: preference.value.id, text: trimmed })
+      : await createUserPreference({ text: trimmed })
     if (!res.ok) {
+      saveStatus.value = 'error'
       showToastError(props.t(`settings_personalization_err_${res.errorCode.toLowerCase()}`))
       return
     }
-    draftText.value = ''
-    editingPreferenceId.value = null
-    showToastSuccess(props.t('settings_personalization_saved'))
-    await reload()
+    preference.value = res.preference
+    // 保留用户未 trim 的草稿观感，但对账用库内原文
+    lastSavedText.value = res.preference.text
+    if (draftText.value.trim() === res.preference.text) {
+      suppressDraftWatch = true
+      draftText.value = res.preference.text
+      await nextTick()
+      suppressDraftWatch = false
+    }
+    saveStatus.value = 'saved'
   } catch {
+    saveStatus.value = 'error'
     showToastError(props.t('settings_personalization_err_failed'))
-  } finally {
-    saveBusy.value = false
   }
+}
+
+function handleTextareaBlur(): void {
+  if (autosaveTimer != null) {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = null
+  }
+  void persistDraft()
 }
 
 async function handleCopyInstruction(): Promise<void> {
@@ -233,6 +321,28 @@ function setSourceQuick(label: string): void {
   importSourceLabel.value = label
 }
 
+function openImportModal(): void {
+  importModalOpen.value = true
+  replaceConfirmPending.value = false
+}
+
+function closeImportModal(): void {
+  // 关闭不丢本次会话粘贴草稿；仅收起预览确认态
+  importModalOpen.value = false
+  replaceConfirmPending.value = false
+  aiConfirmPending.value = false
+}
+
+function clearImportPreview(): void {
+  previewCandidates.value = []
+  previewStatements.value = []
+  previewUnrecognized.value = []
+  aiConfirmPending.value = false
+  previewParsePath.value = null
+  previewQuotaCharged.value = null
+  replaceConfirmPending.value = false
+}
+
 async function handlePreviewImport(confirmAi = false): Promise<void> {
   if (importBusy.value) {
     return
@@ -243,6 +353,7 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
   }
   importBusy.value = true
   aiConfirmPending.value = false
+  replaceConfirmPending.value = false
   try {
     const res = await parsePreferenceImport({
       text,
@@ -265,7 +376,6 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
       previewCandidates.value = res.candidates.map(c => ({ ...c }))
       previewStatements.value = [...res.statementTexts]
       previewUnrecognized.value = [...res.unrecognized]
-      previewStatementKeep.value = res.statementTexts.length > 0 || res.candidates.length > 0
       return
     }
     previewParsePath.value = res.path
@@ -273,11 +383,6 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
     previewCandidates.value = res.candidates.map(c => ({ ...c }))
     previewStatements.value = [...res.statementTexts]
     previewUnrecognized.value = [...res.unrecognized]
-    // AI 无候选时默认不 keep；有候选则跟 statementsKeepDefault
-    previewStatementKeep.value =
-      res.path === 'ai_fallback'
-        ? false
-        : res.statementsKeepDefault || res.candidates.some(c => c.selected)
   } catch {
     showToastError(props.t('settings_personalization_err_parse_failed'))
   } finally {
@@ -294,17 +399,26 @@ async function handleSaveImport(): Promise<void> {
   if (saveImportBusy.value) {
     return
   }
+  if (mergeMode.value === 'replace' && !replaceConfirmPending.value) {
+    replaceConfirmPending.value = true
+    return
+  }
   saveImportBusy.value = true
   try {
-    const statements = statementsForSave.value
+    const statementText = statementTextForSave.value
     const chips = previewCandidates.value.filter(c => c.selected).map(c => c.text)
-    if (statements.length === 0 && chips.length === 0) {
+    if (!statementText && chips.length === 0) {
       showToastError(props.t('settings_personalization_err_failed'))
+      return
+    }
+    if (statementText.length > USER_PREFERENCE_TEXT_MAX) {
+      showToastError(props.t('settings_personalization_err_preference_text_too_long'))
       return
     }
     const sourceLabel = importSourceLabel.value.trim()
     const res = await savePreferenceImport({
-      statements,
+      statementText,
+      mergeMode: mergeMode.value,
       chips,
       ...(sourceLabel ? { sourceLabel } : {})
     })
@@ -319,11 +433,9 @@ async function handleSaveImport(): Promise<void> {
       ])
     )
     importPaste.value = ''
-    previewCandidates.value = []
-    previewStatements.value = []
-    previewUnrecognized.value = []
-    previewParsePath.value = null
-    previewQuotaCharged.value = null
+    importSourceLabel.value = ''
+    clearImportPreview()
+    importModalOpen.value = false
     await reload()
   } catch {
     showToastError(props.t('settings_personalization_err_failed'))
@@ -353,25 +465,107 @@ function promoteUnrecognized(index: number): void {
   previewUnrecognized.value = previewUnrecognized.value.filter((_, i) => i !== index)
 }
 
-async function confirmDeletePreference(): Promise<void> {
-  if (!deletePrefId.value || deletePrefBusy.value) {
+async function openReextractModal(): Promise<void> {
+  if (!canReextract.value) {
     return
   }
-  deletePrefBusy.value = true
+  // 先落盘未保存改动
+  await persistDraft()
+  if (saveStatus.value === 'error' || !draftText.value.trim()) {
+    return
+  }
+  reextractModalOpen.value = true
+  reextractCandidates.value = []
+  reextractAiConfirm.value = false
+  reextractParsePath.value = null
+  reextractQuotaCharged.value = null
+  await runReextractParse(false)
+}
+
+function closeReextractModal(): void {
+  reextractModalOpen.value = false
+  reextractAiConfirm.value = false
+}
+
+function annotateExisting(
+  candidates: PreferenceImportCandidate[]
+): (PreferenceImportCandidate & { alreadyExists: boolean })[] {
+  return candidates.map(c => ({
+    ...c,
+    alreadyExists: existingFactValues.value.has(normalizePortraitValue(c.text))
+  }))
+}
+
+async function runReextractParse(confirmAi: boolean): Promise<void> {
+  if (reextractBusy.value) {
+    return
+  }
+  const text = draftText.value.trim()
+  if (!text) {
+    return
+  }
+  reextractBusy.value = true
+  reextractAiConfirm.value = false
   try {
-    const res = await deleteUserPreference({
-      id: deletePrefId.value,
-      alsoDeleteChips: deletePrefAlsoChips.value
+    const res = await parsePreferenceImport({
+      text,
+      confirmAi,
+      locale: props.locale === 'zh_CN' ? 'zh_CN' : 'en'
     })
     if (!res.ok) {
-      showToastError(props.t('settings_personalization_err_failed'))
+      showToastError(props.t('settings_personalization_err_parse_failed'))
       return
     }
-    deletePrefId.value = null
-    deletePrefAlsoChips.value = false
-    await reload()
+    if (res.path === 'ai_confirm_required') {
+      reextractAiConfirm.value = true
+      reextractParsePath.value = null
+      return
+    }
+    if (res.path === 'template') {
+      reextractParsePath.value = 'template'
+      reextractQuotaCharged.value = null
+      reextractCandidates.value = annotateExisting(res.candidates)
+      return
+    }
+    reextractParsePath.value = res.path
+    reextractQuotaCharged.value = res.quotaCharged
+    reextractCandidates.value = annotateExisting(res.candidates)
+  } catch {
+    showToastError(props.t('settings_personalization_err_parse_failed'))
   } finally {
-    deletePrefBusy.value = false
+    reextractBusy.value = false
+  }
+}
+
+async function handleSaveReextract(): Promise<void> {
+  if (reextractSaveBusy.value || !preference.value) {
+    return
+  }
+  const chips = reextractCandidates.value.filter(c => c.selected).map(c => c.text)
+  if (chips.length === 0) {
+    showToastError(props.t('settings_personalization_err_failed'))
+    return
+  }
+  reextractSaveBusy.value = true
+  try {
+    const res = await updateUserPreference({
+      id: preference.value.id,
+      text: preference.value.text,
+      chips
+    })
+    if (!res.ok) {
+      showToastError(props.t(`settings_personalization_err_${res.errorCode.toLowerCase()}`))
+      return
+    }
+    showToastSuccess(
+      props.t('settings_personalization_reextract_saved', [String(res.chipsWritten)])
+    )
+    reextractModalOpen.value = false
+    await reload()
+  } catch {
+    showToastError(props.t('settings_personalization_err_failed'))
+  } finally {
+    reextractSaveBusy.value = false
   }
 }
 
@@ -485,13 +679,10 @@ function sourceLine(fact: PortraitFactRecord): string {
   return fact.sources.map(s => `${s.type} · ${s.observedAt.slice(0, 10)}`).join(' · ')
 }
 
+const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'))
+
 watch(importPaste, () => {
-  previewCandidates.value = []
-  previewStatements.value = []
-  previewUnrecognized.value = []
-  aiConfirmPending.value = false
-  previewParsePath.value = null
-  previewQuotaCharged.value = null
+  clearImportPreview()
 })
 </script>
 
@@ -512,320 +703,87 @@ watch(importPaste, () => {
     </div>
 
     <div class="settings-card-stack" :aria-busy="loadState === 'loading'">
-      <!-- 我的偏好说明 -->
+      <!-- 我的偏好（canonical 文本域） -->
       <section class="settings-group" :aria-label="t('settings_personalization_block_notes')">
-        <h3 class="settings-group__label">{{ t('settings_personalization_block_notes') }}</h3>
+        <div class="settings-personalization-title-row">
+          <h3 class="settings-group__label">{{ t('settings_personalization_block_notes') }}</h3>
+          <AppButton
+            type="button"
+            variant="text"
+            :disabled="loadState !== 'ready'"
+            :title="t('settings_personalization_import_open')"
+            :aria-label="t('settings_personalization_import_open')"
+            @click="openImportModal"
+          >
+            {{ t('settings_personalization_import_open') }}
+          </AppButton>
+        </div>
         <div class="settings-group__card">
           <p class="settings-field-row__hint settings-field-row__hint--block">
             {{ t('settings_personalization_notes_hint') }}
           </p>
 
           <div v-if="loadState === 'loading'" class="settings-field-row">
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">
-                {{ t('settings_personalization_notes_list') }}
-              </p>
-              <p class="settings-field-row__hint">
-                {{ t('settings_personalization_placeholder') }}
-              </p>
-            </div>
+            <p class="settings-field-row__hint">{{ t('settings_personalization_placeholder') }}</p>
           </div>
 
-          <template v-else-if="preferences.length === 0">
-            <p class="settings-field-row__hint settings-field-row__hint--block">
-              {{ t('settings_personalization_notes_empty') }}
-            </p>
-          </template>
-
-          <div
-            v-for="row in preferences"
-            :key="row.id"
-            class="settings-field-row settings-personalization-note"
-          >
-            <div class="settings-field-row__copy">
-              <p
-                class="settings-field-row__hint"
-                :class="{ 'settings-personalization-note__clamp': isCollapsed(row.text, row.id) }"
-              >
-                {{ row.text }}
-              </p>
-              <p class="settings-field-row__hint">
-                {{
-                  t('settings_personalization_note_source', [
-                    row.sourceLabel || row.source,
-                    row.createdAt.slice(0, 10)
-                  ])
-                }}
-              </p>
-              <AppButton
-                v-if="row.text.split(/\r?\n/).length > 3"
-                type="button"
-                variant="text"
-                @click="toggleExpand(row.id)"
-              >
-                {{
-                  expandedIds.has(row.id)
-                    ? t('settings_personalization_collapse')
-                    : t('settings_personalization_expand')
-                }}
-              </AppButton>
-            </div>
-            <div class="settings-field-row__value settings-personalization-note__actions">
-              <AppButton
-                type="button"
-                variant="text"
-                :title="t('settings_personalization_edit_note')"
-                :aria-label="t('settings_personalization_edit_note')"
-                @click="beginEditPreference(row)"
-              >
-                <AppIcon name="edit_note" />
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="text"
-                :title="t('settings_personalization_delete_note')"
-                :aria-label="t('settings_personalization_delete_note')"
-                @click="deletePrefId = row.id"
-              >
-                <AppIcon name="delete" />
-              </AppButton>
-            </div>
-          </div>
-
-          <div class="settings-field-row">
-            <div class="settings-field-row__copy" style="flex: 1">
-              <label class="settings-field-row__label" for="personalization-draft">
-                {{
-                  editingPreferenceId
-                    ? t('settings_personalization_edit_label')
-                    : t('settings_personalization_write_label')
-                }}
-              </label>
-              <textarea
-                id="personalization-draft"
-                v-model="draftText"
-                class="settings-personalization-textarea"
-                rows="4"
-                :maxlength="USER_PREFERENCE_TEXT_MAX"
-                :placeholder="t('settings_personalization_write_placeholder')"
-              />
-            </div>
-          </div>
-          <div class="settings-field-row">
-            <div class="settings-field-row__value settings-personalization-note__actions">
-              <AppButton
-                v-if="editingPreferenceId"
-                type="button"
-                variant="text"
-                @click="cancelEditPreference"
-              >
-                {{ t('common_cancel') }}
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="filled"
-                :busy="saveBusy"
-                :disabled="loadState !== 'ready' || !draftText.trim()"
-                @click="handleSaveDraft"
-              >
-                {{ t('settings_personalization_save_note') }}
-              </AppButton>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 从常用 AI 导入 -->
-      <section class="settings-group" :aria-label="t('settings_personalization_block_import')">
-        <h3 class="settings-group__label">{{ t('settings_personalization_block_import') }}</h3>
-        <div class="settings-group__card">
-          <p class="settings-field-row__hint settings-field-row__hint--block">
-            {{ t('settings_personalization_import_step1') }}
-          </p>
-          <div class="settings-field-row">
-            <div class="settings-field-row__value">
-              <AppButton
-                type="button"
-                variant="outlined"
-                :busy="copyInstructionBusy"
-                @click="handleCopyInstruction"
-              >
-                {{
-                  copyInstructionDone
-                    ? t('settings_personalization_instruction_copied_btn')
-                    : t('settings_personalization_copy_instruction')
-                }}
-              </AppButton>
-            </div>
-          </div>
-
-          <p class="settings-field-row__hint settings-field-row__hint--block">
-            {{ t('settings_personalization_import_step2') }}
-          </p>
-          <div class="settings-field-row">
-            <div class="settings-field-row__copy" style="flex: 1">
-              <textarea
-                v-model="importPaste"
-                class="settings-personalization-textarea"
-                rows="6"
-                :placeholder="t('settings_personalization_paste_placeholder')"
-              />
-              <div class="settings-personalization-source-row">
-                <input
-                  v-model="importSourceLabel"
-                  class="settings-personalization-source-input"
-                  :placeholder="t('settings_personalization_source_placeholder')"
-                />
-                <AppButton type="button" variant="text" @click="setSourceQuick('ChatGPT')">
-                  ChatGPT
-                </AppButton>
-                <AppButton type="button" variant="text" @click="setSourceQuick('Claude')">
-                  Claude
-                </AppButton>
-                <AppButton type="button" variant="text" @click="setSourceQuick('Gemini')">
-                  Gemini
-                </AppButton>
-              </div>
-            </div>
-          </div>
-
-          <p class="settings-field-row__hint settings-field-row__hint--block">
-            {{
-              aiConfirmPending
-                ? t('settings_personalization_privacy_ai')
-                : previewParsePath === 'template'
-                  ? t('settings_personalization_privacy_local')
-                  : previewParsePath === 'ai'
-                    ? t('settings_personalization_privacy_ai_done')
-                    : previewParsePath === 'ai_fallback'
-                      ? previewQuotaCharged
-                        ? t('settings_personalization_privacy_ai_fallback_charged')
-                        : t('settings_personalization_privacy_ai_fallback_free')
-                      : t('settings_personalization_privacy_before')
-            }}
-          </p>
-          <div class="settings-field-row">
-            <div class="settings-field-row__value">
-              <AppButton
-                v-if="!aiConfirmPending"
-                type="button"
-                variant="outlined"
-                :busy="importBusy"
-                :disabled="!importPaste.trim()"
-                @click="handlePreviewImport(false)"
-              >
-                {{ t('settings_personalization_preview') }}
-              </AppButton>
-              <template v-else>
-                <AppButton
-                  type="button"
-                  variant="filled"
-                  :busy="importBusy"
-                  @click="handleConfirmAiParse"
-                >
-                  {{ t('settings_personalization_confirm_ai') }}
-                </AppButton>
-                <AppButton type="button" variant="text" @click="aiConfirmPending = false">
-                  {{ t('common_cancel') }}
-                </AppButton>
-              </template>
-            </div>
-          </div>
-
-          <template
-            v-if="
-              previewCandidates.length || previewStatements.length || previewUnrecognized.length
-            "
-          >
-            <p class="settings-field-row__hint settings-field-row__hint--block">
-              {{ t('settings_personalization_import_step3') }}
-            </p>
-            <label class="settings-field-row">
-              <input v-model="previewStatementKeep" type="checkbox" />
-              <span>{{ t('settings_personalization_keep_statements') }}</span>
+          <template v-else>
+            <label class="settings-field-row__label" for="personalization-canonical">
+              {{ t('settings_personalization_write_label') }}
             </label>
-            <p class="settings-field-row__hint settings-field-row__hint--block">
-              {{ t('settings_personalization_statements_exclude_hint') }}
-            </p>
+            <textarea
+              id="personalization-canonical"
+              ref="textareaRef"
+              v-model="draftText"
+              class="settings-personalization-textarea"
+              rows="5"
+              :placeholder="t('settings_personalization_write_placeholder')"
+              :disabled="loadState !== 'ready'"
+              @blur="handleTextareaBlur"
+            />
             <p
-              v-if="
-                previewCandidates.length === 0 &&
-                previewStatements.length > 0 &&
-                (previewParsePath === 'ai' || previewParsePath === 'ai_fallback')
-              "
-              class="settings-field-row__hint settings-field-row__hint--block"
+              v-if="overLimit"
+              class="settings-field-row__hint settings-personalization-status settings-personalization-status--error"
+              role="alert"
             >
-              {{ t('settings_personalization_statements_no_chips_hint') }}
+              {{ t('settings_personalization_err_preference_text_too_long') }}
             </p>
-            <p
-              v-if="!previewStatementKeep && selectedCandidateCount > 0"
-              class="settings-field-row__hint settings-field-row__hint--block"
-            >
-              {{ t('settings_personalization_chips_without_notes_hint') }}
-            </p>
-            <div
-              v-for="cand in previewCandidates"
-              :key="cand.id"
-              class="settings-field-row settings-personalization-candidate"
-            >
-              <input v-model="cand.selected" type="checkbox" />
-              <input v-model="cand.text" class="settings-personalization-source-input" />
-              <span v-if="cand.sensitive" class="settings-field-row__hint">{{
-                t('settings_personalization_sensitive_tag')
-              }}</span>
-              <span v-if="cand.inferred" class="settings-field-row__hint">{{
-                t('settings_personalization_inferred_tag')
-              }}</span>
-              <span v-if="cand.suppressed" class="settings-field-row__hint">{{
-                t('settings_personalization_suppressed_tag')
-              }}</span>
-              <AppButton
-                type="button"
-                variant="text"
-                @click="previewCandidates = previewCandidates.filter(c => c.id !== cand.id)"
+            <div class="settings-personalization-status-row">
+              <p
+                class="settings-field-row__hint settings-personalization-status"
+                :class="{
+                  'settings-personalization-status--error': saveStatus === 'error'
+                }"
+                aria-live="polite"
               >
-                {{ t('settings_personalization_remove') }}
-              </AppButton>
-            </div>
-            <div v-if="previewUnrecognized.length" class="settings-personalization-unrecognized">
-              <p class="settings-field-row__label">
-                {{ t('settings_personalization_unrecognized') }}
+                <template v-if="saveStatus === 'saving'">{{
+                  t('settings_personalization_save_status_saving')
+                }}</template>
+                <template v-else-if="saveStatus === 'saved'">{{
+                  t('settings_personalization_save_status_saved')
+                }}</template>
+                <template v-else-if="saveStatus === 'error'">
+                  {{ t('settings_personalization_save_status_error') }}
+                  <AppButton type="button" variant="text" @click="persistDraft">{{
+                    t('action_retry')
+                  }}</AppButton>
+                </template>
+                <template v-else-if="saveStatus === 'dirty'">{{
+                  t('settings_personalization_save_status_dirty')
+                }}</template>
+                <template v-else>&nbsp;</template>
               </p>
-              <div
-                v-for="(block, index) in previewUnrecognized"
-                :key="`u-${index}`"
-                class="settings-field-row"
-              >
-                <p class="settings-field-row__hint">{{ block }}</p>
-                <AppButton type="button" variant="text" @click="promoteUnrecognized(index)">
-                  {{ t('settings_personalization_unrecognized_to_chip') }}
-                </AppButton>
-                <AppButton
-                  type="button"
-                  variant="text"
-                  @click="previewUnrecognized = previewUnrecognized.filter((_, i) => i !== index)"
-                >
-                  {{ t('settings_personalization_unrecognized_ignore') }}
-                </AppButton>
-              </div>
+              <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
             </div>
-            <div class="settings-field-row">
-              <div class="settings-field-row__value">
-                <AppButton
-                  type="button"
-                  variant="filled"
-                  :busy="saveImportBusy"
-                  @click="handleSaveImport"
-                >
-                  {{
-                    t('settings_personalization_save_import', [
-                      String(statementSaveCount),
-                      String(selectedCandidateCount)
-                    ])
-                  }}
-                </AppButton>
-              </div>
-            </div>
+            <AppButton
+              type="button"
+              variant="text"
+              class="settings-personalization-reextract"
+              :disabled="!canReextract"
+              @click="openReextractModal"
+            >
+              {{ t('settings_personalization_reextract') }}
+            </AppButton>
           </template>
         </div>
       </section>
@@ -983,30 +941,264 @@ watch(importPaste, () => {
       </section>
     </div>
 
-    <!-- 删亲写确认 -->
-    <div v-if="deletePrefId" class="settings-personalization-dialog" role="dialog">
-      <p>{{ t('settings_personalization_delete_note_confirm') }}</p>
-      <p class="settings-field-row__hint">
-        {{ t('settings_personalization_delete_note_chips_keep') }}
-      </p>
-      <label>
-        <input v-model="deletePrefAlsoChips" type="checkbox" />
-        {{ t('settings_personalization_delete_note_also_chips') }}
-      </label>
-      <div>
+    <!-- 从其他 AI 导入弹窗 -->
+    <AppModal
+      :open="importModalOpen"
+      :title="t('settings_personalization_import_modal_title')"
+      :description="t('settings_personalization_import_modal_desc')"
+      size="md"
+      :loading="saveImportBusy || importBusy"
+      @close="closeImportModal"
+    >
+      <p class="settings-field-row__hint">{{ t('settings_personalization_import_step1') }}</p>
+      <div class="settings-personalization-instruction-box">
+        <pre class="settings-personalization-instruction">{{ instructionText }}</pre>
         <AppButton
           type="button"
-          variant="filled"
-          :busy="deletePrefBusy"
-          @click="confirmDeletePreference"
+          variant="text"
+          :busy="copyInstructionBusy"
+          :title="t('settings_personalization_copy_instruction')"
+          :aria-label="t('settings_personalization_copy_instruction')"
+          @click="handleCopyInstruction"
         >
-          {{ t('settings_personalization_confirm') }}
+          <AppIcon :name="copyInstructionDone ? 'check_circle' : 'content_copy'" />
         </AppButton>
-        <AppButton type="button" variant="text" @click="deletePrefId = null">
+      </div>
+
+      <p class="settings-field-row__hint">{{ t('settings_personalization_import_step2') }}</p>
+      <textarea
+        v-model="importPaste"
+        class="settings-personalization-textarea"
+        rows="5"
+        :placeholder="t('settings_personalization_paste_placeholder')"
+      />
+      <div class="settings-personalization-source-row">
+        <input
+          v-model="importSourceLabel"
+          class="settings-personalization-source-input"
+          :placeholder="t('settings_personalization_source_placeholder')"
+        />
+        <AppButton type="button" variant="text" @click="setSourceQuick('ChatGPT')">
+          ChatGPT
+        </AppButton>
+        <AppButton type="button" variant="text" @click="setSourceQuick('Claude')">
+          Claude
+        </AppButton>
+        <AppButton type="button" variant="text" @click="setSourceQuick('Gemini')">
+          Gemini
+        </AppButton>
+      </div>
+
+      <p class="settings-field-row__hint">
+        {{
+          aiConfirmPending
+            ? t('settings_personalization_privacy_ai')
+            : previewParsePath === 'template'
+              ? t('settings_personalization_privacy_local')
+              : previewParsePath === 'ai'
+                ? t('settings_personalization_privacy_ai_done')
+                : previewParsePath === 'ai_fallback'
+                  ? previewQuotaCharged
+                    ? t('settings_personalization_privacy_ai_fallback_charged')
+                    : t('settings_personalization_privacy_ai_fallback_free')
+                  : t('settings_personalization_privacy_before')
+        }}
+      </p>
+
+      <div v-if="!aiConfirmPending" class="settings-field-row__value">
+        <AppButton
+          type="button"
+          variant="outlined"
+          :busy="importBusy"
+          :disabled="!importPaste.trim()"
+          @click="handlePreviewImport(false)"
+        >
+          {{ t('settings_personalization_preview') }}
+        </AppButton>
+      </div>
+      <div v-else class="settings-field-row__value">
+        <AppButton type="button" variant="filled" :busy="importBusy" @click="handleConfirmAiParse">
+          {{ t('settings_personalization_confirm_ai') }}
+        </AppButton>
+        <AppButton type="button" variant="text" @click="aiConfirmPending = false">
           {{ t('common_cancel') }}
         </AppButton>
       </div>
-    </div>
+
+      <template
+        v-if="previewCandidates.length || previewStatements.length || previewUnrecognized.length"
+      >
+        <p class="settings-field-row__hint">{{ t('settings_personalization_import_step3') }}</p>
+        <p class="settings-field-row__hint">
+          {{ t('settings_personalization_statements_exclude_hint') }}
+        </p>
+        <div
+          v-for="cand in previewCandidates"
+          :key="cand.id"
+          class="settings-field-row settings-personalization-candidate"
+        >
+          <input v-model="cand.selected" type="checkbox" />
+          <input v-model="cand.text" class="settings-personalization-source-input" />
+          <span v-if="cand.sensitive" class="settings-field-row__hint">{{
+            t('settings_personalization_sensitive_tag')
+          }}</span>
+          <span v-if="cand.inferred" class="settings-field-row__hint">{{
+            t('settings_personalization_inferred_tag')
+          }}</span>
+          <span v-if="cand.suppressed" class="settings-field-row__hint">{{
+            t('settings_personalization_suppressed_tag')
+          }}</span>
+          <AppButton
+            type="button"
+            variant="text"
+            @click="previewCandidates = previewCandidates.filter(c => c.id !== cand.id)"
+          >
+            {{ t('settings_personalization_remove') }}
+          </AppButton>
+        </div>
+        <div v-if="previewUnrecognized.length" class="settings-personalization-unrecognized">
+          <p class="settings-field-row__label">{{ t('settings_personalization_unrecognized') }}</p>
+          <div
+            v-for="(block, index) in previewUnrecognized"
+            :key="`u-${index}`"
+            class="settings-field-row"
+          >
+            <p class="settings-field-row__hint">{{ block }}</p>
+            <AppButton type="button" variant="text" @click="promoteUnrecognized(index)">
+              {{ t('settings_personalization_unrecognized_to_chip') }}
+            </AppButton>
+            <AppButton
+              type="button"
+              variant="text"
+              @click="previewUnrecognized = previewUnrecognized.filter((_, i) => i !== index)"
+            >
+              {{ t('settings_personalization_unrecognized_ignore') }}
+            </AppButton>
+          </div>
+        </div>
+
+        <fieldset class="settings-personalization-merge">
+          <legend class="settings-field-row__label">
+            {{ t('settings_personalization_merge_legend') }}
+          </legend>
+          <label>
+            <input v-model="mergeMode" type="radio" value="append" />
+            {{ t('settings_personalization_merge_append') }}
+          </label>
+          <label>
+            <input v-model="mergeMode" type="radio" value="replace" />
+            {{ t('settings_personalization_merge_replace') }}
+          </label>
+          <p
+            v-if="mergeMode === 'replace' && replaceConfirmPending"
+            class="settings-field-row__hint"
+            role="alert"
+          >
+            {{ t('settings_personalization_merge_replace_confirm') }}
+          </p>
+        </fieldset>
+      </template>
+
+      <template #actions>
+        <AppButton type="button" variant="text" @click="closeImportModal">
+          {{ t('common_cancel') }}
+        </AppButton>
+        <AppButton
+          v-if="previewCandidates.length || previewStatements.length"
+          type="button"
+          variant="filled"
+          :busy="saveImportBusy"
+          @click="handleSaveImport"
+        >
+          {{
+            replaceConfirmPending && mergeMode === 'replace'
+              ? t('settings_personalization_merge_replace_confirm_btn')
+              : t('settings_personalization_save_import', [
+                  statementTextForSave ? '1' : '0',
+                  String(selectedCandidateCount)
+                ])
+          }}
+        </AppButton>
+      </template>
+    </AppModal>
+
+    <!-- 重新提炼了解 -->
+    <AppModal
+      :open="reextractModalOpen"
+      :title="t('settings_personalization_reextract_title')"
+      :description="t('settings_personalization_reextract_desc')"
+      size="md"
+      :loading="reextractBusy || reextractSaveBusy"
+      @close="closeReextractModal"
+    >
+      <p class="settings-field-row__hint">
+        {{
+          reextractAiConfirm
+            ? t('settings_personalization_privacy_ai')
+            : reextractParsePath === 'template'
+              ? t('settings_personalization_privacy_local')
+              : reextractParsePath === 'ai'
+                ? t('settings_personalization_privacy_ai_done')
+                : reextractParsePath === 'ai_fallback'
+                  ? reextractQuotaCharged
+                    ? t('settings_personalization_privacy_ai_fallback_charged')
+                    : t('settings_personalization_privacy_ai_fallback_free')
+                  : t('settings_personalization_privacy_before')
+        }}
+      </p>
+      <div v-if="reextractAiConfirm" class="settings-field-row__value">
+        <AppButton
+          type="button"
+          variant="filled"
+          :busy="reextractBusy"
+          @click="runReextractParse(true)"
+        >
+          {{ t('settings_personalization_confirm_ai') }}
+        </AppButton>
+        <AppButton type="button" variant="text" @click="reextractAiConfirm = false">
+          {{ t('common_cancel') }}
+        </AppButton>
+      </div>
+      <p class="settings-field-row__hint">{{ t('settings_personalization_reextract_hint') }}</p>
+      <div
+        v-for="cand in reextractCandidates"
+        :key="cand.id"
+        class="settings-field-row settings-personalization-candidate"
+      >
+        <input v-model="cand.selected" type="checkbox" />
+        <input v-model="cand.text" class="settings-personalization-source-input" />
+        <span
+          class="settings-field-row__hint"
+          :class="{ 'settings-personalization-chip-existing': cand.alreadyExists }"
+        >
+          {{
+            cand.alreadyExists
+              ? t('settings_personalization_chip_existing')
+              : t('settings_personalization_chip_new')
+          }}
+        </span>
+        <span v-if="cand.sensitive" class="settings-field-row__hint">{{
+          t('settings_personalization_sensitive_tag')
+        }}</span>
+        <span v-if="cand.inferred" class="settings-field-row__hint">{{
+          t('settings_personalization_inferred_tag')
+        }}</span>
+      </div>
+      <template #actions>
+        <AppButton type="button" variant="text" @click="closeReextractModal">
+          {{ t('common_cancel') }}
+        </AppButton>
+        <AppButton
+          type="button"
+          variant="filled"
+          :busy="reextractSaveBusy"
+          :disabled="reextractCandidates.filter(c => c.selected).length === 0"
+          @click="handleSaveReextract"
+        >
+          {{ t('settings_personalization_reextract_confirm') }}
+        </AppButton>
+      </template>
+    </AppModal>
 
     <!-- 删了解三选一 -->
     <div v-if="deleteFactId" class="settings-personalization-dialog" role="dialog">
@@ -1050,10 +1242,25 @@ watch(importPaste, () => {
 </template>
 
 <style scoped>
+.settings-personalization-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.settings-personalization-title-row .settings-group__label {
+  margin: 0;
+}
+
 .settings-personalization-textarea {
   width: 100%;
-  min-height: 5rem;
-  resize: vertical;
+  min-height: 7.5rem;
+  max-height: 17.5rem;
+  resize: none;
+  overflow-y: auto;
   font: inherit;
   padding: 0.5rem 0.65rem;
   border-radius: 0.5rem;
@@ -1062,19 +1269,26 @@ watch(importPaste, () => {
   color: CanvasText;
 }
 
-.settings-personalization-note__clamp {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.settings-personalization-note__actions {
+.settings-personalization-status-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  justify-content: space-between;
+  gap: 0.35rem;
   align-items: center;
-  justify-content: flex-end;
+  min-height: 1.5rem;
+}
+
+.settings-personalization-status {
+  margin: 0;
+}
+
+.settings-personalization-status--error {
+  color: var(--danger, #b42318);
+}
+
+.settings-personalization-reextract {
+  margin-top: 0.25rem;
+  font-size: var(--text-meta, 0.8125rem);
 }
 
 .settings-personalization-source-row {
@@ -1101,6 +1315,34 @@ watch(importPaste, () => {
   gap: 0.5rem;
 }
 
+.settings-personalization-instruction-box {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem;
+  align-items: start;
+}
+
+.settings-personalization-instruction {
+  margin: 0;
+  max-height: 10rem;
+  overflow: auto;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
+  background: color-mix(in srgb, CanvasText 4%, Canvas);
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+
+.settings-personalization-merge {
+  display: grid;
+  gap: 0.35rem;
+  border: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
 .settings-personalization-dialog {
   position: sticky;
   bottom: 0.75rem;
@@ -1116,5 +1358,9 @@ watch(importPaste, () => {
 
 .settings-personalization-unrecognized {
   margin-top: 0.5rem;
+}
+
+.settings-personalization-chip-existing {
+  opacity: 0.75;
 }
 </style>

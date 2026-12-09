@@ -1,11 +1,11 @@
 /**
- * 保存导入预览：勾选原文段 → 亲写；勾选芯片 → portrait_facts。
- * 取消原文时芯片仍可落库（imported:standalone，无段引用）。
+ * 保存导入预览：勾选行 → 追加/替换 canonical 亲写；勾选芯片 → portrait_facts。
+ * 旧「取消原文 / 多段新建」语义已删除；每 owner 仅一段。
  */
 
+import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import {
-  USER_PREFERENCE_COUNT_MAX,
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
@@ -15,13 +15,22 @@ import {
 } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
+export type PreferenceImportMergeMode = 'append' | 'replace' // 追加到现有 / 替换全文
+
 export type SavePreferenceImportInput = {
   ownerId: string
   sourceLabel?: string
-  /** 勾选的原文段 */
-  statements: readonly string[]
+  /**
+   * 勾选行拼成的文本（可空：仅写芯片，如重新提炼）。
+   * 多段 statement 已在调用方用空行拼成一段。
+   */
+  statementText: string
+  /** 文本合并策略；statementText 为空时忽略 */
+  mergeMode: PreferenceImportMergeMode
   /** 勾选的芯片文字 */
   chips: readonly string[]
+  /** 芯片来源；导入默认 imported，手写重新提炼用 manual */
+  chipSourceType?: 'manual' | 'imported'
 }
 
 export type SavePreferenceImportResult =
@@ -29,74 +38,90 @@ export type SavePreferenceImportResult =
       ok: true
       savedStatements: number
       savedChips: number
-      preferenceIds: string[]
+      preferenceId: string | null
+      text: string
     }
   | {
       ok: false
       errorCode: 'PREFERENCE_TEXT_TOO_LONG' | 'PREFERENCE_COUNT_EXCEEDED'
     }
 
+/**
+ * 将导入/提炼结果写入 canonical 偏好与芯片。
+ */
 export async function savePreferenceImport(
   input: SavePreferenceImportInput
 ): Promise<SavePreferenceImportResult> {
   const startedAt = flowStart('Preferences', 'savePreferenceImport', {
     ownerId: input.ownerId,
-    statements: input.statements.length,
+    mergeMode: input.mergeMode,
+    statementLen: input.statementText.length,
     chips: input.chips.length
   })
   try {
-    for (const text of input.statements) {
-      if (text.trim().length > USER_PREFERENCE_TEXT_MAX) {
+    const incoming = input.statementText.trim()
+    let canonical = await ensureCanonicalUserPreference(input.ownerId)
+    let nextText = canonical?.text ?? ''
+
+    if (incoming) {
+      if (input.mergeMode === 'replace' || !nextText) {
+        nextText = incoming
+      } else {
+        nextText = `${nextText}\n\n${incoming}`
+      }
+      if (nextText.length > USER_PREFERENCE_TEXT_MAX) {
         flowOk('Preferences', 'savePreferenceImport', startedAt, { ok: false })
         return { ok: false, errorCode: 'PREFERENCE_TEXT_TOO_LONG' }
       }
-    }
-    const existing = await userPreferencesRepository.countByOwner(input.ownerId)
-    if (existing + input.statements.length > USER_PREFERENCE_COUNT_MAX) {
-      flowOk('Preferences', 'savePreferenceImport', startedAt, { ok: false })
-      return { ok: false, errorCode: 'PREFERENCE_COUNT_EXCEEDED' }
-    }
 
-    const preferenceIds: string[] = []
-    const created: UserPreferenceRecord[] = []
-    for (const text of input.statements) {
-      const trimmed = text.trim()
-      if (!trimmed) {
-        continue
+      const nowIso = new Date().toISOString()
+      const sourceLabel = input.sourceLabel?.trim()
+      if (canonical) {
+        const updated: UserPreferenceRecord = {
+          ...canonical,
+          text: nextText,
+          source: 'imported',
+          updatedAt: nowIso
+        }
+        if (sourceLabel) {
+          updated.sourceLabel = sourceLabel
+        }
+        canonical = await userPreferencesRepository.put(updated)
+      } else {
+        canonical = await userPreferencesRepository.create({
+          id: crypto.randomUUID(),
+          ownerId: input.ownerId,
+          text: nextText,
+          source: 'imported',
+          ...(sourceLabel ? { sourceLabel } : {}),
+          nowIso
+        })
       }
-      const id = crypto.randomUUID()
-      const row = await userPreferencesRepository.create({
-        id,
-        ownerId: input.ownerId,
-        text: trimmed,
-        source: 'imported',
-        ...(input.sourceLabel ? { sourceLabel: input.sourceLabel } : {})
-      })
-      created.push(row)
-      preferenceIds.push(row.id)
     }
 
     let savedChips = 0
     if (input.chips.length > 0) {
-      // 有亲写段则挂首段；仅芯片时用 imported:standalone（取消原文不得静默丢芯片）
       const result = await writePreferenceChips({
         ownerId: input.ownerId,
-        ...(preferenceIds[0] ? { preferenceId: preferenceIds[0] } : {}),
+        ...(canonical?.id ? { preferenceId: canonical.id } : {}),
         values: input.chips,
-        sourceType: 'imported'
+        sourceType: input.chipSourceType ?? 'imported'
       })
       savedChips = result.written
     }
 
+    const savedStatements = incoming ? 1 : 0
     flowOk('Preferences', 'savePreferenceImport', startedAt, {
-      savedStatements: created.length,
-      savedChips
+      savedStatements,
+      savedChips,
+      preferenceId: canonical?.id ?? null
     })
     return {
       ok: true,
-      savedStatements: created.length,
+      savedStatements,
       savedChips,
-      preferenceIds
+      preferenceId: canonical?.id ?? null,
+      text: canonical?.text ?? nextText
     }
   } catch (error) {
     if (error instanceof UserPreferenceLimitError) {

@@ -4403,7 +4403,7 @@
     "message": "Personalization"
   },
   "settings_personalization_intro": {
-    "message": "Write what matters to you, import a summary from an AI you already use, and review what Yiveno has learned on this device. This does not change how find works yet."
+    "message": "Write what matters to you, optionally bring in a summary from another AI, and review what Yiveno has learned on this device. This does not change how find works yet."
   },
   "settings_personalization_privacy_before": {
     "message": "After you preview, we’ll say whether parsing stayed on this device or used Yiveno AI."
@@ -4419,12 +4419,6 @@
   },
   "settings_personalization_statements_exclude_hint": {
     "message": "Saved notes omit sensitive, inferred, and suppressed lines unless you check those chips."
-  },
-  "settings_personalization_statements_no_chips_hint": {
-    "message": "No chips were extracted. Notes stay unchecked by default—check the box only if you want to save this paste as written."
-  },
-  "settings_personalization_chips_without_notes_hint": {
-    "message": "Notes won’t be saved; checked chips still save as understanding on this device."
   },
   "settings_personalization_suppressed_tag": {
     "message": "Suppressed"
@@ -4448,58 +4442,28 @@
     "message": "Loading…"
   },
   "settings_personalization_block_notes": {
-    "message": "My preference notes"
+    "message": "My preferences"
   },
   "settings_personalization_notes_hint": {
-    "message": "These notes stay on this device. They are not sent into find ranking or understanding."
-  },
-  "settings_personalization_notes_list": {
-    "message": "Saved notes"
-  },
-  "settings_personalization_notes_empty": {
-    "message": "No preference notes yet. Write a short paragraph below when you want."
+    "message": "This note stays on this device. It is not used in find ranking or understanding prompts."
   },
   "settings_personalization_note_source": {
     "message": "$1 · $2"
   },
-  "settings_personalization_expand": {
-    "message": "Show more"
-  },
-  "settings_personalization_collapse": {
-    "message": "Show less"
-  },
-  "settings_personalization_delete_note": {
-    "message": "Delete this note"
-  },
-  "settings_personalization_edit_note": {
-    "message": "Edit this note"
-  },
-  "settings_personalization_edit_label": {
-    "message": "Edit note"
-  },
   "settings_personalization_write_label": {
-    "message": "Write a note"
+    "message": "Your preferences"
   },
   "settings_personalization_write_placeholder": {
-    "message": "Topics you care about, sources you read, or how you like things organized…"
-  },
-  "settings_personalization_save_note": {
-    "message": "Save note"
-  },
-  "settings_personalization_saved": {
-    "message": "Saved."
-  },
-  "settings_personalization_block_import": {
-    "message": "Import from an AI you use"
+    "message": "Example: I follow retrieval and local-first tools. I often read Ars Technica and HN. I prefer short answers with concrete links."
   },
   "settings_personalization_import_step1": {
-    "message": "1. Copy the export instruction, paste it into ChatGPT / Claude / Gemini, then bring their reply back."
+    "message": "1. Copy the export instruction, paste it into ChatGPT / Claude / Gemini, then bring the reply back."
   },
   "settings_personalization_import_step2": {
     "message": "2. Paste the reply here. Pick a source label if you want."
   },
   "settings_personalization_import_step3": {
-    "message": "3. Review candidates. Sensitive or inferred lines stay unchecked by default."
+    "message": "3. Review lines. Sensitive or inferred lines stay unchecked by default."
   },
   "settings_personalization_copy_instruction": {
     "message": "Copy export instruction"
@@ -4528,9 +4492,6 @@
   "settings_personalization_confirm_ai": {
     "message": "Parse with Yiveno AI"
   },
-  "settings_personalization_keep_statements": {
-    "message": "Also save the preference notes"
-  },
   "settings_personalization_sensitive_tag": {
     "message": "Sensitive"
   },
@@ -4547,10 +4508,10 @@
     "message": "Ignore"
   },
   "settings_personalization_save_import": {
-    "message": "Save $1 notes · $2 chips"
+    "message": "Save · $1 text · $2 chips"
   },
   "settings_personalization_import_saved": {
-    "message": "Saved $1 notes and $2 chips."
+    "message": "Updated preferences ($1) and chips ($2)."
   },
   "settings_personalization_remove": {
     "message": "Remove"
@@ -4604,7 +4565,7 @@
     "message": "Clear all understanding"
   },
   "settings_personalization_clear_all_hint": {
-    "message": "Removes portrait facts on this device only. Preference notes and suppression rules stay."
+    "message": "Removes portrait facts on this device only. Your preference note and suppression rules stay."
   },
   "settings_personalization_clear_all_confirm": {
     "message": "Yes, clear understanding"
@@ -4629,15 +4590,6 @@
   },
   "settings_personalization_export_done": {
     "message": "Export ready."
-  },
-  "settings_personalization_delete_note_confirm": {
-    "message": "Delete this preference note?"
-  },
-  "settings_personalization_delete_note_chips_keep": {
-    "message": "Related understanding chips stay unless you check the box below."
-  },
-  "settings_personalization_delete_note_also_chips": {
-    "message": "Also remove chips from this note"
   },
   "settings_personalization_delete_fact_title": {
     "message": "How should we remove this understanding?"
@@ -4667,7 +4619,7 @@
     "message": "That note is too long (max 4000 characters). Nothing was truncated."
   },
   "settings_personalization_err_preference_count_exceeded": {
-    "message": "You already have 50 notes. Delete one before adding another."
+    "message": "You already have a preference note. Edit the existing one instead of adding another."
   },
   "settings_personalization_err_preference_failed": {
     "message": "Something went wrong."
@@ -4677,5 +4629,65 @@
   },
   "portrait_manage_personalization": {
     "message": "Manage preferences & understanding"
+  },
+  "settings_personalization_import_open": {
+    "message": "Import from another AI"
+  },
+  "settings_personalization_import_modal_title": {
+    "message": "Import from another AI"
+  },
+  "settings_personalization_import_modal_desc": {
+    "message": "A shortcut that fills your preference note. Review every line before saving."
+  },
+  "settings_personalization_save_status_saving": {
+    "message": "Saving…"
+  },
+  "settings_personalization_save_status_saved": {
+    "message": "Saved"
+  },
+  "settings_personalization_save_status_error": {
+    "message": "Couldn’t save."
+  },
+  "settings_personalization_save_status_dirty": {
+    "message": "Unsaved changes"
+  },
+  "settings_personalization_merge_legend": {
+    "message": "How to apply selected lines"
+  },
+  "settings_personalization_merge_append": {
+    "message": "Append to my current preferences (default)"
+  },
+  "settings_personalization_merge_replace": {
+    "message": "Replace my current preferences"
+  },
+  "settings_personalization_merge_replace_confirm": {
+    "message": "This will overwrite your current preference note. Confirm to continue."
+  },
+  "settings_personalization_merge_replace_confirm_btn": {
+    "message": "Yes, replace"
+  },
+  "settings_personalization_reextract": {
+    "message": "Re-extract understanding"
+  },
+  "settings_personalization_reextract_title": {
+    "message": "Re-extract understanding"
+  },
+  "settings_personalization_reextract_desc": {
+    "message": "Review chip candidates from your preference note. Existing chips stay; nothing is deleted automatically."
+  },
+  "settings_personalization_reextract_hint": {
+    "message": "New vs already present is labeled. Check only what you want to add or refresh."
+  },
+  "settings_personalization_reextract_confirm": {
+    "message": "Update chips"
+  },
+  "settings_personalization_reextract_saved": {
+    "message": "Updated $1 chips."
+  },
+  "settings_personalization_chip_new": {
+    "message": "New"
+  },
+  "settings_personalization_chip_existing": {
+    "message": "Already present"
   }
 }

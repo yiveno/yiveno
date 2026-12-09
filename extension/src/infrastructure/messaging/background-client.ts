@@ -980,10 +980,11 @@ export async function createUserPreference(payload: {
   })
 }
 
-/** 更新亲写偏好原文。 */
+/** 更新亲写偏好原文（可选芯片：重新提炼）。 */
 export async function updateUserPreference(payload: {
   id: string
   text: string
+  chips?: string[]
 }): Promise<UpdateUserPreferenceResponse> {
   return sendBackgroundMessage<UpdateUserPreferenceResponse>({
     scope: 'background',
@@ -1045,11 +1046,13 @@ export async function parsePreferenceImport(payload: {
   })
 }
 
-/** 保存导入预览勾选项。 */
+/** 保存导入预览：追加/替换 canonical + 芯片。 */
 export async function savePreferenceImport(payload: {
-  statements: string[]
+  statementText: string
+  mergeMode: 'append' | 'replace'
   chips: string[]
   sourceLabel?: string
+  chipSourceType?: 'manual' | 'imported'
 }): Promise<SavePreferenceImportResponse> {
   return sendBackgroundMessage<SavePreferenceImportResponse>({
     scope: 'background',

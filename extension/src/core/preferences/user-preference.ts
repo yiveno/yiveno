@@ -5,10 +5,13 @@
 
 import { z } from 'zod'
 
-/** 单段原文上限（字符）。 */
+/** 单段 / canonical 原文上限（字符）。 */
 export const USER_PREFERENCE_TEXT_MAX = 4000 as const
-/** 每 owner 总段数上限。 */
-export const USER_PREFERENCE_COUNT_MAX = 50 as const
+/**
+ * 每 owner 段数上限。
+ * 产品面已收敛为每 owner 一段 canonical；保留 1 作硬门禁（迁移后不得再多段）。
+ */
+export const USER_PREFERENCE_COUNT_MAX = 1 as const
 /** 画像芯片 value 上限（剥控制字符后）。 */
 export const PREFERENCE_CHIP_VALUE_MAX = 80 as const
 
@@ -44,8 +47,8 @@ export type UserPreferenceRecord = z.infer<typeof UserPreferenceRecordSchema>
 
 /** 超限错误码（UI 诚实提示；禁止静默截断）。 */
 export type UserPreferenceLimitErrorCode =
-  | 'PREFERENCE_TEXT_TOO_LONG' // 单段超 4000
-  | 'PREFERENCE_COUNT_EXCEEDED' // 总段数超 50
+  | 'PREFERENCE_TEXT_TOO_LONG' // canonical 超 4000
+  | 'PREFERENCE_COUNT_EXCEEDED' // 已有 canonical 段（应走更新/合并，勿再建）
 
 /**
  * 剥控制字符并限长芯片 value。

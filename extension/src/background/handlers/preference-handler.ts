@@ -5,6 +5,7 @@
 import { clearAllPortraitUnderstanding } from '@/application/preferences/clear-all-portrait-understanding'
 import { deletePortraitUnderstanding } from '@/application/preferences/delete-portrait-understanding'
 import { deletePreferenceStatement } from '@/application/preferences/delete-preference-statement'
+import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { savePreferenceImport } from '@/application/preferences/save-preference-import'
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
@@ -59,7 +60,8 @@ export async function handleListUserPreferences(): Promise<ListUserPreferencesRe
   const startedAt = flowStart('Preferences', 'LIST_USER_PREFERENCES')
   try {
     const ownerId = await getCurrentOwnerId()
-    const preferences = await userPreferencesRepository.listByOwner(ownerId)
+    const canonical = await ensureCanonicalUserPreference(ownerId)
+    const preferences = canonical ? [canonical] : []
     flowOk('Preferences', 'LIST_USER_PREFERENCES', startedAt, { count: preferences.length })
     return { ok: true, preferences }
   } catch (error) {
@@ -78,12 +80,23 @@ export async function handleCreateUserPreference(payload: {
   const startedAt = flowStart('Preferences', 'CREATE_USER_PREFERENCE')
   try {
     const ownerId = await getCurrentOwnerId()
-    const preference = await userPreferencesRepository.create({
-      id: crypto.randomUUID(),
-      ownerId,
-      text: payload.text,
-      source: 'manual'
-    })
+    // 已有 canonical 则改走更新，避免 COUNT_EXCEEDED（自动保存 / 竞态）
+    const existing = await ensureCanonicalUserPreference(ownerId)
+    let preference
+    if (existing) {
+      preference = await userPreferencesRepository.updateText({
+        id: existing.id,
+        ownerId,
+        text: payload.text
+      })
+    } else {
+      preference = await userPreferencesRepository.create({
+        id: crypto.randomUUID(),
+        ownerId,
+        text: payload.text,
+        source: 'manual'
+      })
+    }
     let chipsWritten = 0
     if (payload.chips && payload.chips.length > 0) {
       const result = await writePreferenceChips({
@@ -118,17 +131,32 @@ export async function handleCreateUserPreference(payload: {
 export async function handleUpdateUserPreference(payload: {
   id: string
   text: string
+  chips?: string[]
 }): Promise<UpdateUserPreferenceResponse> {
   const startedAt = flowStart('Preferences', 'UPDATE_USER_PREFERENCE')
   try {
     const ownerId = await getCurrentOwnerId()
+    await ensureCanonicalUserPreference(ownerId)
     const preference = await userPreferencesRepository.updateText({
       id: payload.id,
       ownerId,
       text: payload.text
     })
-    flowOk('Preferences', 'UPDATE_USER_PREFERENCE', startedAt, { id: preference.id })
-    return { ok: true, preference }
+    let chipsWritten = 0
+    if (payload.chips && payload.chips.length > 0) {
+      const result = await writePreferenceChips({
+        ownerId,
+        preferenceId: preference.id,
+        values: payload.chips,
+        sourceType: 'manual'
+      })
+      chipsWritten = result.written
+    }
+    flowOk('Preferences', 'UPDATE_USER_PREFERENCE', startedAt, {
+      id: preference.id,
+      chipsWritten
+    })
+    return { ok: true, preference, chipsWritten }
   } catch (error) {
     if (error instanceof UserPreferenceLimitError) {
       return preferenceFail(error.errorCode)
@@ -344,18 +372,22 @@ export async function handleParsePreferenceImport(payload: {
 }
 
 export async function handleSavePreferenceImport(payload: {
-  statements: string[]
+  statementText: string
+  mergeMode: 'append' | 'replace'
   chips: string[]
   sourceLabel?: string
+  chipSourceType?: 'manual' | 'imported'
 }): Promise<SavePreferenceImportResponse> {
   const startedAt = flowStart('Preferences', 'SAVE_PREFERENCE_IMPORT')
   try {
     const ownerId = await getCurrentOwnerId()
     const result = await savePreferenceImport({
       ownerId,
-      statements: payload.statements,
+      statementText: payload.statementText,
+      mergeMode: payload.mergeMode,
       chips: payload.chips,
-      ...(payload.sourceLabel ? { sourceLabel: payload.sourceLabel } : {})
+      ...(payload.sourceLabel ? { sourceLabel: payload.sourceLabel } : {}),
+      ...(payload.chipSourceType ? { chipSourceType: payload.chipSourceType } : {})
     })
     if (!result.ok) {
       flowOk('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, result)
@@ -365,7 +397,9 @@ export async function handleSavePreferenceImport(payload: {
     return {
       ok: true,
       savedStatements: result.savedStatements,
-      savedChips: result.savedChips
+      savedChips: result.savedChips,
+      preferenceId: result.preferenceId,
+      text: result.text
     }
   } catch (error) {
     flowFail('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, error)
@@ -389,10 +423,9 @@ export async function handleExportPersonalization(payload?: {
   const startedAt = flowStart('Preferences', 'EXPORT_PERSONALIZATION')
   try {
     const ownerId = await getCurrentOwnerId()
-    const [preferences, facts] = await Promise.all([
-      userPreferencesRepository.listByOwner(ownerId),
-      portraitFactsRepository.listByOwner(ownerId)
-    ])
+    const canonical = await ensureCanonicalUserPreference(ownerId)
+    const preferences = canonical ? [canonical] : []
+    const facts = await portraitFactsRepository.listByOwner(ownerId)
     const portraitFacts = filterPortraitFactsForExport(facts)
     let behaviorDomainSummaries:
       { domain: string; visitCount: number; lastVisitTime: number }[] | undefined
@@ -434,17 +467,15 @@ export async function handleExportPersonalization(payload?: {
     })
 
     const mdLines: string[] = ['# Yiveno personalization export', '']
-    mdLines.push('## Preference notes', '')
-    if (preferences.length === 0) {
+    mdLines.push('## My preferences', '')
+    if (!canonical) {
       mdLines.push('_None_', '')
     } else {
-      for (const row of preferences) {
-        mdLines.push(`### ${row.createdAt.slice(0, 10)} · ${row.source}`)
-        if (row.sourceLabel) {
-          mdLines.push(`Source label: ${row.sourceLabel}`)
-        }
-        mdLines.push('', row.text, '')
-      }
+      const sourceBits = [
+        canonical.sourceLabel || canonical.source,
+        canonical.updatedAt.slice(0, 10)
+      ]
+      mdLines.push(`_Source: ${sourceBits.join(' · ')}_`, '', canonical.text, '')
     }
     mdLines.push('## Confirmed understanding', '')
     if (portraitFacts.length === 0) {
