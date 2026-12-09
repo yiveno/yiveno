@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Appearance · Accent 下拉：色点 + 名称 + 箭头；菜单项色点+名称+选中对勾。
- * 版式参照 ChatGPT；键盘 listbox/option 语义。
+ * 菜单 Teleport + fixed：避开 settings-group__card overflow:hidden 裁切，不占文档流。
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -32,6 +32,13 @@ const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const listboxRef = ref<HTMLElement | null>(null)
+/** fixed 菜单几何（相对视口）。 */
+const menuStyle = ref<Record<string, string>>({})
+/** 展开方向：下方优先；空间不足则向上。 */
+const menuPlacement = ref<'below' | 'above'>('below')
+
+const MENU_GAP_PX = 4
+const VIEWPORT_PAD_PX = 8
 
 /** 当前生效浅/深（跟 documentElement；色点随两态自洽）。 */
 const scheme = ref<'light' | 'dark'>('light')
@@ -47,31 +54,113 @@ function syncScheme(): void {
 
 let schemeObserver: MutationObserver | null = null
 
-function onDocumentClick(event: MouseEvent): void {
-  const root = rootRef.value
-  if (!root || !open.value) {
+/** 按触发器矩形写 fixed 菜单位置；视口底部不够则向上。 */
+function updateMenuPosition(): void {
+  const trigger = triggerRef.value
+  if (!trigger) {
     return
   }
-  if (event.target instanceof Node && root.contains(event.target)) {
+  const rect = trigger.getBoundingClientRect()
+  const menuEl = listboxRef.value
+  const measuredHeight = menuEl?.offsetHeight ?? 0
+  const estimatedHeight =
+    measuredHeight > 0 ? measuredHeight : ACCENT_PREFERENCES.length * 36 + MENU_GAP_PX
+  const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_PAD_PX
+  const spaceAbove = rect.top - VIEWPORT_PAD_PX
+  const placeBelow = spaceBelow >= estimatedHeight || spaceBelow >= spaceAbove
+  menuPlacement.value = placeBelow ? 'below' : 'above'
+
+  const width = Math.max(rect.width, 140)
+  const maxLeft = window.innerWidth - VIEWPORT_PAD_PX - width
+  const left = Math.min(
+    Math.max(VIEWPORT_PAD_PX, rect.right - width),
+    Math.max(VIEWPORT_PAD_PX, maxLeft)
+  )
+
+  const base: Record<string, string> = {
+    position: 'fixed',
+    left: `${Math.round(left)}px`,
+    width: `${Math.round(width)}px`,
+    bottom: 'auto',
+    zIndex: '10000'
+  }
+  if (placeBelow) {
+    menuStyle.value = {
+      ...base,
+      top: `${Math.round(rect.bottom + MENU_GAP_PX)}px`
+    }
+  } else {
+    const top = Math.max(
+      VIEWPORT_PAD_PX,
+      rect.top - MENU_GAP_PX - (measuredHeight > 0 ? measuredHeight : estimatedHeight)
+    )
+    menuStyle.value = {
+      ...base,
+      top: `${Math.round(top)}px`
+    }
+  }
+}
+
+function onReposition(): void {
+  if (!open.value) {
+    return
+  }
+  updateMenuPosition()
+}
+
+function onDocumentClick(event: MouseEvent): void {
+  if (!open.value) {
+    return
+  }
+  const target = event.target
+  if (!(target instanceof Node)) {
+    return
+  }
+  // 菜单 Teleport 到 body，须同时认触发器根与 listbox
+  if (rootRef.value?.contains(target) || listboxRef.value?.contains(target)) {
     return
   }
   open.value = false
 }
 
-watch(open, next => {
-  if (next) {
-    document.addEventListener('mousedown', onDocumentClick)
-    void nextTick(() => {
-      const selected = listboxRef.value?.querySelector<HTMLElement>('[aria-selected="true"]')
-      selected?.focus()
-    })
-  } else {
-    document.removeEventListener('mousedown', onDocumentClick)
-  }
-})
+function bindRepositionListeners(): void {
+  window.addEventListener('resize', onReposition)
+  // capture：设置页内部滚动容器也会冒泡不到 window scroll
+  window.addEventListener('scroll', onReposition, true)
+}
+
+function unbindRepositionListeners(): void {
+  window.removeEventListener('resize', onReposition)
+  window.removeEventListener('scroll', onReposition, true)
+}
+
+watch(
+  open,
+  next => {
+    if (next) {
+      document.addEventListener('mousedown', onDocumentClick)
+      bindRepositionListeners()
+      void nextTick(() => {
+        updateMenuPosition()
+        // 二次测量：首帧高度估完后再精确定位（向上展开时尤其需要）
+        void nextTick(() => {
+          updateMenuPosition()
+          const selected = listboxRef.value?.querySelector<HTMLElement>('[aria-selected="true"]')
+          // preventScroll：避免焦点进裁切/屏幕外 option 时把设置面板顶走
+          selected?.focus({ preventScroll: true })
+        })
+      })
+    } else {
+      document.removeEventListener('mousedown', onDocumentClick)
+      unbindRepositionListeners()
+    }
+  },
+  { flush: 'post' }
+)
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDocumentClick)
+  unbindRepositionListeners()
   schemeObserver?.disconnect()
 })
 
@@ -97,7 +186,7 @@ function select(value: AccentPreference): void {
   }
   emit('update:modelValue', value)
   open.value = false
-  void nextTick(() => triggerRef.value?.focus())
+  void nextTick(() => triggerRef.value?.focus({ preventScroll: true }))
 }
 
 function toggle(): void {
@@ -121,7 +210,9 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
   if (event.key === 'Escape') {
     event.preventDefault()
     open.value = false
-    triggerRef.value?.focus()
+    void nextTick(() => {
+      triggerRef.value?.focus({ preventScroll: true })
+    })
     return
   }
   let next = index
@@ -142,7 +233,7 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
   }
   event.preventDefault()
   const options = listboxRef.value?.querySelectorAll<HTMLElement>('[role="option"]')
-  options?.[next]?.focus()
+  options?.[next]?.focus({ preventScroll: true })
 }
 </script>
 
@@ -168,38 +259,42 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
       <AppIcon name="expand_more" :size="16" class="settings-accent-picker__chevron" />
     </button>
 
-    <ul
-      v-show="open"
-      ref="listboxRef"
-      class="settings-accent-picker__menu"
-      role="listbox"
-      :aria-label="groupLabel"
-      :aria-activedescendant="`settings-accent-option-${modelValue}`"
-    >
-      <li
-        v-for="(id, index) in ACCENT_PREFERENCES"
-        :id="`settings-accent-option-${id}`"
-        :key="id"
-        role="option"
-        class="settings-accent-picker__option"
-        :aria-selected="modelValue === id ? 'true' : 'false'"
-        tabindex="-1"
-        @click="select(id)"
-        @keydown="onOptionKeydown($event, index)"
+    <Teleport to="body">
+      <ul
+        v-show="open"
+        ref="listboxRef"
+        class="settings-accent-picker__menu"
+        :class="`settings-accent-picker__menu--${menuPlacement}`"
+        role="listbox"
+        :aria-label="groupLabel"
+        :aria-activedescendant="`settings-accent-option-${modelValue}`"
+        :style="menuStyle"
       >
-        <span
-          class="settings-accent-picker__swatch"
-          :style="{ background: swatchColor(id) }"
-          aria-hidden="true"
-        />
-        <span class="settings-accent-picker__name">{{ labels[id] }}</span>
-        <AppIcon
-          v-if="modelValue === id"
-          name="check_circle"
-          :size="16"
-          class="settings-accent-picker__check"
-        />
-      </li>
-    </ul>
+        <li
+          v-for="(id, index) in ACCENT_PREFERENCES"
+          :id="`settings-accent-option-${id}`"
+          :key="id"
+          role="option"
+          class="settings-accent-picker__option"
+          :aria-selected="modelValue === id ? 'true' : 'false'"
+          tabindex="-1"
+          @click="select(id)"
+          @keydown="onOptionKeydown($event, index)"
+        >
+          <span
+            class="settings-accent-picker__swatch"
+            :style="{ background: swatchColor(id) }"
+            aria-hidden="true"
+          />
+          <span class="settings-accent-picker__name">{{ labels[id] }}</span>
+          <AppIcon
+            v-if="modelValue === id"
+            name="check_circle"
+            :size="16"
+            class="settings-accent-picker__check"
+          />
+        </li>
+      </ul>
+    </Teleport>
   </div>
 </template>

@@ -1168,14 +1168,16 @@
   color: var(--on-surface-muted);
 }
 
+/*
+ * 菜单 Teleport 到 body + fixed（几何由组件写 inline）。
+ * 勿改回 absolute 挂在 card 内：settings-group__card overflow:hidden 会裁切。
+ */
 .settings-accent-picker__menu {
-  position: absolute;
-  top: calc(100% + var(--space-2xs));
-  right: 0;
-  z-index: 20;
+  position: fixed;
+  z-index: 10000;
   display: grid;
   gap: 2px;
-  min-width: 100%;
+  box-sizing: border-box;
   margin: 0;
   padding: var(--space-2xs);
   border: 1px solid var(--border);
