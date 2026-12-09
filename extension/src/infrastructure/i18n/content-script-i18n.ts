@@ -67,7 +67,6 @@ const MEMORY_ERROR_KEYS = {
   CAPTURE_UNSAVABLE_PAGE: 'error_capture_unsavable_page',
   CAPTURE_EMPTY_SELECTION: 'error_capture_empty_selection',
   BOOKMARK_INGEST_DISABLED: 'error_bookmark_ingest_disabled',
-  EMBEDDING_BACKFILL_AUTH_REQUIRED: 'settings_ai_quota_sign_in',
   DETAIL_EXPORT_INVALID_COUNT: 'error_detail_export_invalid_count',
   DETAIL_EXPORT_ITEM_NOT_FOUND: 'error_detail_export_item_not_found',
   DETAIL_EXPORT_OPERATION_FAILED: 'error_detail_export_operation_failed',

@@ -378,8 +378,6 @@ export type GetSyncStatusResponse =
       localProfileOwnerCount: number
       remoteCount: number
       latestRemoteUpdatedAt: string | null
-      /** @deprecated 开同步已改为自动并集；恒为 false，保留字段兼容旧客户端 */
-      needsConflictChoice: boolean
       /** 上次成功增量 pull 水位 */
       lastPulledAt?: string
       /** 上次成功增量 push 水位 */
@@ -414,8 +412,6 @@ export type SetSyncEnabledResponse =
   | {
       ok: true
       syncPrefs: SyncPrefs
-      /** @deprecated 开同步已改为自动并集；恒为 false */
-      needsConflictChoice: boolean
       localCount: number
       remoteCount: number
     }
@@ -463,11 +459,7 @@ export type RunIncrementalMemorySyncResponse =
       error?: string
     }
 
-export type SyncReplaceWithLocalMessage = {
-  scope: BackgroundMessageScope
-  type: 'SYNC_REPLACE_WITH_LOCAL'
-}
-
+/** 本机盖云对齐结果（仅 SET_SYNC_ENABLED 内部调用；无对外 message type）。 */
 export type SyncReplaceWithLocalResponse =
   | {
       ok: true
@@ -480,11 +472,7 @@ export type SyncReplaceWithLocalResponse =
       error?: string
     }
 
-export type SyncReplaceWithRemoteMessage = {
-  scope: BackgroundMessageScope
-  type: 'SYNC_REPLACE_WITH_REMOTE'
-}
-
+/** 云盖本机对齐结果（仅 SET_SYNC_ENABLED 内部调用；无对外 message type）。 */
 export type SyncReplaceWithRemoteResponse =
   | {
       ok: true
@@ -666,8 +654,6 @@ export type AccountSyncBackgroundMessage =
   | SetSyncEnabledMessage
   | SetMcpReadOnlyMessage
   | RunIncrementalMemorySyncMessage
-  | SyncReplaceWithLocalMessage
-  | SyncReplaceWithRemoteMessage
   | AckPrivacyNoticeMessage
   | DeleteCloudMemoryMessage
   | DeleteAccountMessage

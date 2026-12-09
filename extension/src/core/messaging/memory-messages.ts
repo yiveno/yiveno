@@ -152,7 +152,6 @@ export const MemoryErrorCodeSchema = z.enum([
   'CAPTURE_UNSAVABLE_PAGE', // 当前页不可存
   'CAPTURE_EMPTY_SELECTION', // 无有效选区
   'BOOKMARK_INGEST_DISABLED', // 用户关闭了书签灌库
-  'EMBEDDING_BACKFILL_AUTH_REQUIRED', // 回填 embedding 须登录
   'DETAIL_EXPORT_INVALID_COUNT', // detail export 至少 1 条
   'DETAIL_EXPORT_ITEM_NOT_FOUND', // 所选条目不存在或已删
   'DETAIL_EXPORT_OPERATION_FAILED', // detail export 导出失败
@@ -240,12 +239,6 @@ export type RecordRecallSettleMessage = {
   payload: z.infer<typeof recordRecallSettlePayloadSchema>
 }
 
-/** Pro：回填本机缺失的 embedding（限量入队）。 */
-export type BackfillMemoryEmbeddingsMessage = {
-  scope: BackgroundMessageScope
-  type: 'BACKFILL_MEMORY_EMBEDDINGS'
-}
-
 /** 多选导出 detail export（§5.10.4；≥1 条）。 */
 export type ExportDetailExportMessage = {
   scope: BackgroundMessageScope
@@ -322,7 +315,6 @@ export type MemoryBackgroundMessage =
   | RecordMemoryOpenMessage
   | RecordRecallDismissMessage
   | RecordRecallSettleMessage
-  | BackfillMemoryEmbeddingsMessage
   | ExportDetailExportMessage
   | GetPagePreviewMessage
   | GetRegionPreviewMessage

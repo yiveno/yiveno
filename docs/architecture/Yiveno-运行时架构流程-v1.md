@@ -732,7 +732,7 @@ sequenceDiagram
 **权威闭集：** `docs/engineering/background-message-types.registry` + `core/messaging/*`（`bun run doc:check`）。下文只列**主链路常用 type**，不是全集。
 
 - `background-messages.ts`：Background scope union 汇总（只契约，无业务）
-- `memory-messages.ts`：`CAPTURE_*` / `LIST_*` / `GET_*` / `DELETE_*` / `UPDATE_MEMORY_NOTE` / `RECORD_MEMORY_OPEN` / `RECORD_RECALL_DISMISS` / `RECORD_RECALL_SETTLE` / `BACKFILL_MEMORY_EMBEDDINGS` / `EXPORT_DETAIL_EXPORT` …
+- `memory-messages.ts`：`CAPTURE_*` / `LIST_*` / `GET_*` / `DELETE_*` / `UPDATE_MEMORY_NOTE` / `RECORD_MEMORY_OPEN` / `RECORD_RECALL_DISMISS` / `RECORD_RECALL_SETTLE` / `EXPORT_DETAIL_EXPORT` …
 - `recall-messages.ts`：`RECALL_WITH_CLUE`（及上下文字段）
 - 其它域文件（按需打开）：`import-messages` / `settings-messages` / `commands-messages`（含 `OPEN_RECALL_SHELL`）/ `mcp-messages` / `account-sync-messages` / `ui-messages` / `debug-messages` / `content-messages`
 

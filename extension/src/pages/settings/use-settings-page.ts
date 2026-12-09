@@ -937,11 +937,6 @@ export function useSettingsPage() {
     }
   }
 
-  /** @deprecated 兼容旧名；UI 统一走 {@link handleImportChromeBookmarks}。 */
-  async function handleReimportChromeBookmarks() {
-    await handleImportChromeBookmarks()
-  }
-
   function stopBehaviorImportPolling(): void {
     if (behaviorImportPollTimer !== null) {
       clearInterval(behaviorImportPollTimer)
@@ -2460,7 +2455,6 @@ export function useSettingsPage() {
     handleLinkStatusSweepToggle,
     handleChromeBookmarkSyncToggle,
     handleImportChromeBookmarks,
-    handleReimportChromeBookmarks,
     handleBehaviorHistoryToggle,
     handleClearBehaviorHistory,
     handleClearLocalMemory,

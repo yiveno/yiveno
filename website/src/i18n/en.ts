@@ -131,9 +131,6 @@ export const en = {
 
   'nav.sign_in': 'Sign in',
   'nav.language': 'Language',
-  'nav.language_en': 'English',
-  'nav.language_zh_CN': '简体中文',
-  'nav.language_system': 'Match browser',
   'nav.aria_primary': 'Primary',
   'footer.pricing': 'Pricing',
   'footer.faq': 'FAQ',
@@ -216,7 +213,6 @@ export const en = {
   'account.devices_empty': 'No extension devices yet. Connect from the extension to add one.',
   'account.devices_load_error': "Couldn't load devices. Try again.",
   'account.devices_name': 'Name',
-  'account.devices_platform': 'Platform',
   'account.devices_last_seen': 'Last active',
   'account.devices_created': 'Created',
   'account.devices_rename': 'Rename',
@@ -280,7 +276,6 @@ export const en = {
   'privacy.meta.description':
     'How Yiveno handles personal data for the Chromium extension (Edge and Chrome) and website: on-device storage with minimal upload, optional cloud sync, account, and AI.',
   'privacy.title': 'Privacy Policy',
-  'privacy.effective': 'Effective date: {date}',
   'privacy.translation_note':
     'Convenience translation. If anything conflicts with the English text, the English version controls.',
 
@@ -288,7 +283,6 @@ export const en = {
   'terms.meta.description':
     'Terms of Service for the Yiveno Chromium extension (Microsoft Edge and Google Chrome) and website.',
   'terms.title': 'Terms of Service',
-  'terms.effective': 'Effective date: {date}',
   'terms.translation_note':
     'Convenience translation. If anything conflicts with the English text, the English version controls.',
 

@@ -6,12 +6,10 @@ import { memoryItemService } from '@/application/memory/memory-item-service'
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
 import { capturePagePreviewOnSave } from '@/application/memory/page-preview-capture-service'
 import { recordMemoryOpen } from '@/application/memory/record-memory-open'
-import { backfillMissingMemoryEmbeddings } from '@/application/memory/schedule-async-memory-embedding'
 import {
   exportDetailExport,
   DetailExportError
 } from '@/application/recall/export-detail-export-service'
-import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import type {
@@ -589,30 +587,6 @@ export async function handleRecordRecallSettle(
     return { ok: true, item }
   } catch (error) {
     flowFail('Memory', '记录 settled', startedAt, error)
-    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
-  }
-}
-
-/** Settings Rebuild：同步写回缺失 embedding（须登录；避免被书签 sync 清队列）。 */
-export async function handleBackfillMemoryEmbeddings(): Promise<MemoryBackgroundResponse> {
-  const startedAt = flowStart('Memory', '回填 embedding')
-  try {
-    if (!(await getWorkerApiAccessToken())) {
-      flowOk('Memory', '回填 embedding', startedAt, { reason: 'not_signed_in' })
-      return toErrorResponse('EMBEDDING_BACKFILL_AUTH_REQUIRED')
-    }
-    const result = await backfillMissingMemoryEmbeddings()
-    flowOk('Memory', '回填 embedding', startedAt, result)
-    // enqueued 对外表示「已写入条数」
-    return {
-      ok: true,
-      enqueued: result.written,
-      scanned: result.scanned,
-      failed: result.failed,
-      quotaHit: result.quotaHit
-    }
-  } catch (error) {
-    flowFail('Memory', '回填 embedding', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

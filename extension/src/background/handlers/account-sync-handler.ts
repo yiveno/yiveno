@@ -1275,7 +1275,6 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         localProfileOwnerCount,
         remoteCount: 0,
         latestRemoteUpdatedAt: null,
-        needsConflictChoice: false,
         privacyNoticeAcked,
         pendingPushCount,
         localSyncableCount,
@@ -1290,13 +1289,10 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     }
 
     const remote = await fetchRemoteSyncStatus(token.accessToken)
-    // 开同步已改为自动并集，不再要求用户选 A/B
-    const needsConflictChoice = false
 
     flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
       localCount,
       remoteCount: remote.remoteCount,
-      needsConflictChoice,
       privacyNoticeAcked,
       pendingPushCount,
       localSyncableCount
@@ -1311,7 +1307,6 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       localProfileOwnerCount,
       remoteCount: remote.remoteCount,
       latestRemoteUpdatedAt: remote.latestUpdatedAt,
-      needsConflictChoice,
       privacyNoticeAcked,
       pendingPushCount,
       localSyncableCount,
@@ -1388,7 +1383,6 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
       return {
         ok: true,
         syncPrefs,
-        needsConflictChoice: false,
         localCount: 0,
         remoteCount: 0
       }
@@ -1444,7 +1438,6 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
 
     flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
       enabled,
-      needsConflictChoice: false,
       localCount: status.localCount,
       remoteCount: status.remoteCount
     })
@@ -1452,7 +1445,6 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
     return {
       ok: true,
       syncPrefs: await getSyncPrefs(),
-      needsConflictChoice: false,
       localCount: status.localCount,
       remoteCount: status.remoteCount
     }
@@ -1741,7 +1733,7 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
   }
 }
 
-/** SYNC_REPLACE_WITH_LOCAL — 策略 A（本机空库且云端有数时拒绝，防误清空云） */
+/** 本机盖云对齐（仅 SET_SYNC_ENABLED 内部；策略 A：本机空库且云端有数时拒绝，防误清空云） */
 export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocalResponse> {
   const startedAt = flowStart('MemorySync', 'SYNC_REPLACE_WITH_LOCAL')
   try {
@@ -1802,7 +1794,7 @@ export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocal
   }
 }
 
-/** SYNC_REPLACE_WITH_REMOTE — 策略 B */
+/** 云盖本机对齐（仅 SET_SYNC_ENABLED 内部；策略 B） */
 export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemoteResponse> {
   const startedAt = flowStart('MemorySync', 'SYNC_REPLACE_WITH_REMOTE')
   try {

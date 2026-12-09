@@ -114,13 +114,3 @@ export function resolveGettingStartedSampleSuggestions(
   const fallback = fallbackClue.trim() || 'something I bookmarked'
   return [{ title: '', clue: fallback }]
 }
-
-/** @deprecated 保留给单测兼容；新 UI 用 resolveGettingStartedSampleSuggestions */
-export function resolveGettingStartedSampleClue(
-  nodes: readonly GettingStartedBookmarkSampleSource[],
-  fallbackClue: string
-): string {
-  return (
-    resolveGettingStartedSampleSuggestions(nodes, fallbackClue)[0]?.clue ?? 'something I bookmarked'
-  )
-}

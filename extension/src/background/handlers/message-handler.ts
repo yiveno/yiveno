@@ -32,9 +32,7 @@ import {
   handleResolveLoginMigration,
   handleIncrementalMemorySync,
   handleSetSyncEnabled,
-  handleSetMcpReadOnly,
-  handleSyncReplaceWithLocal,
-  handleSyncReplaceWithRemote
+  handleSetMcpReadOnly
 } from '@/background/handlers/account-sync-handler'
 import {
   handleGetExtensionCommands,
@@ -75,7 +73,6 @@ import {
   handleListMemoryItems,
   handleListAutoExtractIndex,
   handleSearchVaultItems,
-  handleBackfillMemoryEmbeddings,
   handleExportDetailExport,
   handleRecordMemoryOpen,
   handleRecordRecallDismiss,
@@ -193,10 +190,6 @@ async function dispatchBackgroundMessage(
       return handleSetMcpReadOnly(message.payload.enabled)
     case 'RUN_INCREMENTAL_MEMORY_SYNC':
       return handleIncrementalMemorySync()
-    case 'SYNC_REPLACE_WITH_LOCAL':
-      return handleSyncReplaceWithLocal()
-    case 'SYNC_REPLACE_WITH_REMOTE':
-      return handleSyncReplaceWithRemote()
     case 'ACK_PRIVACY_NOTICE':
       return handleAckPrivacyNotice()
     case 'DELETE_CLOUD_MEMORY':
@@ -231,8 +224,6 @@ async function dispatchBackgroundMessage(
       return handleRecordRecallDismiss(message.payload)
     case 'RECORD_RECALL_SETTLE':
       return handleRecordRecallSettle(message.payload)
-    case 'BACKFILL_MEMORY_EMBEDDINGS':
-      return handleBackfillMemoryEmbeddings()
     case 'EXPORT_DETAIL_EXPORT':
       return handleExportDetailExport(message.payload)
     case 'GET_PAGE_PREVIEW':

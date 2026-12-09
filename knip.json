@@ -3,7 +3,6 @@
   "treatConfigHintsAsErrors": true,
   "ignore": ["**/*.d.ts", "extension/tests/eval/rag-memorysim/**"],
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["mprocs"],
   "tags": ["-lintignore"],
   "rules": {
     "files": "error",
@@ -15,9 +14,6 @@
     "exports": "error",
     "types": "error",
     "enumMembers": "error"
-  },
-  "ignoreIssues": {
-    "extension/src/background/commands/registry.ts": ["exports"]
   },
   "workspaces": {
     ".": {

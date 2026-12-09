@@ -4,7 +4,6 @@ import {
   formatGettingStartedBookmarkClue,
   listGettingStartedBookmarkSuggestions,
   pickGettingStartedBookmarkSample,
-  resolveGettingStartedSampleClue,
   resolveGettingStartedSampleSuggestions
 } from '@/core/onboarding/pick-getting-started-bookmark-sample'
 
@@ -67,12 +66,12 @@ describe('pick-getting-started-bookmark-sample', () => {
     expect(formatGettingStartedBookmarkClue('  ')).toBe('something I bookmarked')
   })
 
-  it('resolveGettingStartedSampleSuggestions：无书签用 fallback', () => {
+  it('resolveGettingStartedSampleSuggestions：无书签用 fallback；有书签取首条样句', () => {
     expect(resolveGettingStartedSampleSuggestions([], 'something I bookmarked')).toEqual([
       { title: '', clue: 'something I bookmarked' }
     ])
-    expect(resolveGettingStartedSampleClue([{ kind: 'bookmark', title: 'MDN' }], 'fallback')).toBe(
-      'That article about MDN'
-    )
+    expect(
+      resolveGettingStartedSampleSuggestions([{ kind: 'bookmark', title: 'MDN' }], 'fallback')
+    ).toEqual([{ title: 'MDN', clue: 'That article about MDN' }])
   })
 })

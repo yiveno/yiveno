@@ -12,9 +12,6 @@ describe('resolveMissAssistantCopy · rejected_noise', () => {
     setUiLocaleCatalogForTests('en', {
       popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
       popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_vault_empty_body: {
-        message: 'Your vault is empty. Sync bookmarks or save an excerpt first.'
-      },
       popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
@@ -55,9 +52,6 @@ describe('resolveMissAssistantCopy · chitchat', () => {
     setUiLocaleCatalogForTests('en', {
       popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
       popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_vault_empty_body: {
-        message: 'Your vault is empty. Sync bookmarks or save an excerpt first.'
-      },
       popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
@@ -121,9 +115,6 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
     setUiLocaleCatalogForTests('en', {
       popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
       popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_vault_empty_body: {
-        message: 'Your vault is empty. Sync bookmarks or save an excerpt first.'
-      },
       popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
@@ -213,9 +204,6 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
       popup_empty_vault_empty_title: { message: 'Nothing saved yet' },
-      popup_empty_vault_empty_body: {
-        message: 'Your vault is empty. Import bookmarks or save an excerpt first.'
-      },
       popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'

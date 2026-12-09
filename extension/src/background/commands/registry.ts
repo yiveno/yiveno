@@ -2,8 +2,8 @@ import type { ExtensionCommandId } from '@/core/commands/command-ids'
 import { isExtensionCommandId } from '@/core/commands/command-ids'
 import { logger } from '@/infrastructure/logging/logger'
 
-/** 自定义命令处理器。 */
-export type ExtensionCommandHandler = (commandId: ExtensionCommandId) => Promise<void>
+/** 自定义命令处理器（仅本文件使用，勿 export——避免 knip 无引用导出）。 */
+type ExtensionCommandHandler = (commandId: ExtensionCommandId) => Promise<void>
 
 const handlers = new Map<string, ExtensionCommandHandler>()
 

@@ -121,9 +121,6 @@ export const zh = {
 
   'nav.sign_in': '登录',
   'nav.language': '语言',
-  'nav.language_en': 'English',
-  'nav.language_zh_CN': '简体中文',
-  'nav.language_system': '跟随浏览器',
   'nav.aria_primary': '主导航',
   'footer.pricing': '定价',
   'footer.faq': '常见问题',
@@ -199,7 +196,6 @@ export const zh = {
   'account.devices_empty': '还没有扩展设备。从扩展 Connect 后会出现在这里。',
   'account.devices_load_error': '无法加载设备，请再试一次。',
   'account.devices_name': '名称',
-  'account.devices_platform': '平台',
   'account.devices_last_seen': '最后活跃',
   'account.devices_created': '创建时间',
   'account.devices_rename': '重命名',
@@ -260,14 +256,12 @@ export const zh = {
   'privacy.meta.description':
     'Yiveno 如何处理 Chromium 扩展（Edge 与 Chrome）与官网相关的个人数据：本机优先、可选云同步、账号与 AI。',
   'privacy.title': '隐私政策',
-  'privacy.effective': '生效日期：{date}',
   'privacy.translation_note': '便利译本。若与英文正文冲突，以英文版为准。',
 
   'terms.meta.title': '服务条款 · Yiveno',
   'terms.meta.description':
     'Yiveno Chromium 扩展（Microsoft Edge 与 Google Chrome）与官网的服务条款。',
   'terms.title': '服务条款',
-  'terms.effective': '生效日期：{date}',
   'terms.translation_note': '便利译本。若与英文正文冲突，以英文版为准。',
 
   'home.meta.title': 'Yiveno — 找到你存过的',

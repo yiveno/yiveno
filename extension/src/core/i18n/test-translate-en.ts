@@ -8,8 +8,6 @@ const EN: Record<string, string> = {
   popup_empty_no_memory_body_prefix: ' ',
   popup_empty_no_memory_body_suffix:
     ', or highlight a line to save. Then come back and find it in your own words.',
-  popup_empty_no_memory_body:
-    'Import your bookmarks, or highlight a line to save. Then come back and find it in your own words.',
   popup_empty_no_memory_body_ingest_on_empty:
     'Save a highlight, or check bookmark import and sync in Settings.',
   popup_empty_import_bookmarks: 'Import bookmarks',
@@ -31,8 +29,6 @@ const EN: Record<string, string> = {
   popup_empty_vault_empty_body_prefix: 'Your vault is empty. ',
   popup_empty_vault_empty_body_suffix:
     ' or save an excerpt first, then try again in your own words.',
-  popup_empty_vault_empty_body:
-    'Your vault is empty. Import bookmarks or save an excerpt first, then try again in your own words.',
   popup_empty_vault_empty_body_importing:
     'Your bookmarks are still importing. Save an excerpt if you want something to find right away.',
   popup_empty_vault_empty_body_ingest_on_empty:

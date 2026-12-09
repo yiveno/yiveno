@@ -48,7 +48,6 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
       popup_empty_import_bookmarks: { message: BOOKMARK_LINK },
       popup_empty_import_bookmarks_aria: { message: 'Open Settings for bookmarks' },
       popup_empty_vault_empty_title: { message: 'Empty' },
-      popup_empty_vault_empty_body: { message: 'Empty body' },
       popup_empty_vault_empty_body_prefix: { message: 'Your vault is empty. ' },
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first.'

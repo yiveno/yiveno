@@ -379,9 +379,6 @@
   "sidepanel_website_connect_cta_aria": {
     "message": "将此扩展连接到你的网站账号"
   },
-  "sidepanel_website_connect_cta_busy_aria": {
-    "message": "正在连接你的网站账号"
-  },
   "sidepanel_website_connect_failed": {
     "message": "连接失败。请再试一次。"
   },
@@ -2349,18 +2346,6 @@
   "vault_search_placeholder": {
     "message": "在金库里找…"
   },
-  "vault_sort_label": {
-    "message": "排序"
-  },
-  "vault_sort_newest": {
-    "message": "最新在前"
-  },
-  "vault_sort_oldest": {
-    "message": "最早在前"
-  },
-  "vault_sort_by_relevance": {
-    "message": "按相关性排序"
-  },
   "vault_clear_query": {
     "message": "清除查找文字"
   },
@@ -2691,9 +2676,6 @@
   "popup_empty_no_memory_body_suffix": {
     "message": "，或划存一段文字。有了内容，再用自己的话找到。"
   },
-  "popup_empty_no_memory_body": {
-    "message": "可以先导入书签，或划存一段文字。有了内容，再用自己的话找到。"
-  },
   "popup_empty_no_memory_body_ingest_on_empty": {
     "message": "保存一条摘录，或到设置里检查书签导入与同步。"
   },
@@ -2705,9 +2687,6 @@
   },
   "popup_empty_vault_empty_body_suffix": {
     "message": "或保存一条摘录，再用自己的话试试。"
-  },
-  "popup_empty_vault_empty_body": {
-    "message": "金库是空的。请先导入书签或保存一条摘录，再用自己的话试试。"
   },
   "popup_empty_vault_empty_body_importing": {
     "message": "书签还在导入中。想马上找东西的话，可以先划存一条摘录。"
@@ -2841,9 +2820,6 @@
   },
   "getting_started_excerpt_empty_body": {
     "message": "遇到值得记住的内容时，划存一行到 Yiveno。"
-  },
-  "getting_started_passage_aria": {
-    "message": "练习段落"
   },
   "getting_started_passage_lead": {
     "message": "选中这段文字，然后在浮动菜单点保存。"
@@ -3776,9 +3752,6 @@
   },
   "review_empty_dreaming_off_body": {
     "message": "这台设备现在没有在整理新联系。设置里还没有 Dreaming 开关可关。"
-  },
-  "review_empty_dreaming_off_open_settings": {
-    "message": "设置里还没有 Dreaming 开关"
   },
   "review_empty_no_notes_title": {
     "message": "还没有命题"
