@@ -421,6 +421,7 @@ export function useSettingsPage() {
     SETTINGS_SECTION_TABS.map(tab => ({
       id: tab.id,
       label: t(tab.labelKey),
+      icon: tab.icon,
       ...(tab.groupLabelKey ? { groupLabel: t(tab.groupLabelKey) } : {})
     }))
   )

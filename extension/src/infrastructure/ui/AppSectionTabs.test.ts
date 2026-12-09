@@ -10,9 +10,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
 
 describe('AppSectionTabs 样式契约（F3）', () => {
-  it('tab min-height 40px', () => {
+  it('tab min-height 36px', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
-    expect(source).toMatch(/\.app-section-tabs__tab\s*\{[\s\S]*?min-height:\s*40px/)
+    expect(source).toMatch(/\.app-section-tabs__tab\s*\{[\s\S]*?min-height:\s*36px/)
+  })
+
+  it('默认 appearance=card；plain 去卡片壳（Settings 隔离）', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    expect(source).toMatch(/appearance\?:\s*'card'\s*\|\s*'plain'/)
+    expect(source).toContain("appearance: 'card'")
+    expect(source).toContain('app-section-tabs--plain')
+    expect(source).toContain('app-section-tabs--card')
   })
 
   it('窄宽横排有 overflow-x 与末端滚动提示（UIUX-14）', () => {

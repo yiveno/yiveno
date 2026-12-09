@@ -15,6 +15,22 @@ export type SettingsSectionId =
 export type SettingsNavGroupLabelKey =
   'settings_nav_group_account' | 'settings_nav_group_app' | 'settings_nav_group_data_support'
 
+/**
+ * 设置左栏导航图标登记名（字面量对齐 `AppIconName`；
+ * core 不依赖 infrastructure，由 UI 组装时传入 AppSectionTabs）。
+ */
+export type SettingsSectionIconName =
+  | 'account_circle' // 账户
+  | 'gauge' // 使用情况
+  | 'refresh' // 同步
+  | 'inbox' // 保存与导入
+  | 'sparkles' // AI
+  | 'keyboard' // 快捷键
+  | 'globe' // 界面语言
+  | 'shield' // 隐私与学习
+  | 'database' // 数据管理
+  | 'info' // 帮助与法律
+
 /** 设置分区文案 key（由 UI `t()` 解析；core 不依赖 chrome）。 */
 export interface SettingsSectionTabDef {
   id: SettingsSectionId
@@ -29,6 +45,8 @@ export interface SettingsSectionTabDef {
     | 'settings_tab_data_management'
     | 'settings_tab_help_legal'
     | 'settings_tab_language'
+  /** 左栏装饰图标（纯视觉）。 */
+  icon: SettingsSectionIconName
   /** 该项为组内首栏时带分组标题；其余项省略。 */
   groupLabelKey?: SettingsNavGroupLabelKey
 }
@@ -53,24 +71,31 @@ export const SETTINGS_SECTION_QUERY_KEY = 'section'
  * 组「账户」→ 组「应用」→ 组「数据与支持」。
  */
 export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
-  { id: 'account', labelKey: 'settings_tab_account', groupLabelKey: 'settings_nav_group_account' },
-  { id: 'plan_usage', labelKey: 'settings_tab_plan_usage' },
-  { id: 'sync', labelKey: 'settings_tab_sync' },
+  {
+    id: 'account',
+    labelKey: 'settings_tab_account',
+    icon: 'account_circle',
+    groupLabelKey: 'settings_nav_group_account'
+  },
+  { id: 'plan_usage', labelKey: 'settings_tab_plan_usage', icon: 'gauge' },
+  { id: 'sync', labelKey: 'settings_tab_sync', icon: 'refresh' },
   {
     id: 'capture',
     labelKey: 'settings_tab_capture_import',
+    icon: 'inbox',
     groupLabelKey: 'settings_nav_group_app'
   },
-  { id: 'ai', labelKey: 'settings_tab_ai' },
-  { id: 'shortcuts', labelKey: 'settings_tab_shortcuts' },
-  { id: 'language', labelKey: 'settings_tab_language' },
+  { id: 'ai', labelKey: 'settings_tab_ai', icon: 'sparkles' },
+  { id: 'shortcuts', labelKey: 'settings_tab_shortcuts', icon: 'keyboard' },
+  { id: 'language', labelKey: 'settings_tab_language', icon: 'globe' },
   {
     id: 'privacy',
     labelKey: 'settings_tab_privacy_learning',
+    icon: 'shield',
     groupLabelKey: 'settings_nav_group_data_support'
   },
-  { id: 'data_management', labelKey: 'settings_tab_data_management' },
-  { id: 'help_legal', labelKey: 'settings_tab_help_legal' }
+  { id: 'data_management', labelKey: 'settings_tab_data_management', icon: 'database' },
+  { id: 'help_legal', labelKey: 'settings_tab_help_legal', icon: 'info' }
 ] as const
 
 /**

@@ -43,6 +43,21 @@ describe('settings-sections', () => {
     ])
   })
 
+  it('十栏左栏图标单点映射齐全', () => {
+    expect(SETTINGS_SECTION_TABS.map(tab => ({ id: tab.id, icon: tab.icon }))).toEqual([
+      { id: 'account', icon: 'account_circle' },
+      { id: 'plan_usage', icon: 'gauge' },
+      { id: 'sync', icon: 'refresh' },
+      { id: 'capture', icon: 'inbox' },
+      { id: 'ai', icon: 'sparkles' },
+      { id: 'shortcuts', icon: 'keyboard' },
+      { id: 'language', icon: 'globe' },
+      { id: 'privacy', icon: 'shield' },
+      { id: 'data_management', icon: 'database' },
+      { id: 'help_legal', icon: 'info' }
+    ])
+  })
+
   it('账户组三栏在前；应用组 capture→ai→shortcuts→language；数据组 privacy→data_management→help_legal', () => {
     const ids = SETTINGS_SECTION_TABS.map(tab => tab.id)
     expect(ids.indexOf('plan_usage')).toBe(ids.indexOf('account') + 1)

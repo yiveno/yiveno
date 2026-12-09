@@ -36,6 +36,7 @@ const {
       <AppSectionTabs
         v-model="activeSection"
         class="settings-section-tabs"
+        appearance="plain"
         :items="settingsSectionTabItems"
         :ariaLabel="t('settings_tabs_aria')"
         :panel-id="settingsPanelId"
@@ -89,7 +90,8 @@ const {
 
 .settings-subtitle {
   margin: 0;
-  font-size: var(--text-body);
+  /* 页副标题降一档到 meta，与字段名 body 拉开，梯度：display > title > body > meta/caption */
+  font-size: var(--text-meta);
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
@@ -99,8 +101,10 @@ const {
   display: grid;
   flex: 1;
   align-items: stretch;
+  /* 左栏↔右栏：space-lg（24）对齐 8 节奏 */
   gap: var(--space-lg);
-  grid-template-columns: 160px minmax(0, 1fr);
+  /* 图标+标签横排略宽于纯文字 160；仍固定列不改结构 */
+  grid-template-columns: 176px minmax(0, 1fr);
   min-height: 0;
 }
 

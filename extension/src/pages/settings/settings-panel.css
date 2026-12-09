@@ -21,7 +21,8 @@
 
 .settings-section-copy {
   margin: 0;
-  font-size: var(--text-meta);
+  /* 小节说明用 caption，低于字段名 body；与字段说明同档、靠位置区分 */
+  font-size: var(--text-caption);
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
@@ -901,7 +902,8 @@
 
 .settings-field-row__hint {
   margin: 0;
-  font-size: var(--text-meta);
+  /* 与 toggle/command/language 说明统一 caption；字段名 body → 说明 caption */
+  font-size: var(--text-caption);
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);

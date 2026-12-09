@@ -25,4 +25,18 @@ describe('icon-paths', () => {
     expect(getAppIconViewBox('stacks')).toBe('0 0 24 24')
     expect(getAppIconViewBox('settings')).toBe('0 0 24 24')
   })
+
+  it('设置左栏新增五图标登记完整', () => {
+    const settingsNavIcons = ['gauge', 'sparkles', 'keyboard', 'shield', 'database'] as const
+    for (const name of settingsNavIcons) {
+      expect(APP_ICON_NAMES).toContain(name)
+      expect(getAppIconNodes(name).length).toBeGreaterThan(0)
+      expect(APP_ICON_LUCIDE_SOURCE[name]).toBeTruthy()
+    }
+    expect(APP_ICON_LUCIDE_SOURCE.gauge).toBe('Gauge')
+    expect(APP_ICON_LUCIDE_SOURCE.sparkles).toBe('Sparkles')
+    expect(APP_ICON_LUCIDE_SOURCE.keyboard).toBe('Keyboard')
+    expect(APP_ICON_LUCIDE_SOURCE.shield).toBe('Shield')
+    expect(APP_ICON_LUCIDE_SOURCE.database).toBe('Database')
+  })
 })

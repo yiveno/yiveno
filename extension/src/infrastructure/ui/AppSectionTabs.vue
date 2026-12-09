@@ -6,6 +6,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { resolveAppSectionTabIndex } from '@/infrastructure/ui/app-section-tabs-keyboard'
+import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 
 defineOptions({ name: 'AppSectionTabs' })
 
@@ -22,9 +24,15 @@ const props = withDefaults(
     idPrefix: string
     /** side=竖排；top=横排；responsive=宽屏竖排、≤640px 横排 */
     layout?: 'side' | 'top' | 'responsive'
+    /**
+     * 外观：card=带边框圆角抬升面（默认，Vault / Getting Started）；
+     * plain=纯导航列无卡片壳（Settings 左栏）。
+     */
+    appearance?: 'card' | 'plain'
   }>(),
   {
-    layout: 'responsive'
+    layout: 'responsive',
+    appearance: 'card'
   }
 )
 
@@ -38,6 +46,8 @@ export interface AppSectionTabItem {
   label: string
   /** 组内首项可带分组小标题；非 tab，不进键盘序列。 */
   groupLabel?: string
+  /** 可选装饰图标（纯视觉；可达名仍为 label）。 */
+  icon?: AppIconName
 }
 
 /** 与 CSS `@media (width <= 640px)` 对齐；无 matchMedia 时按宽屏（vertical） */
@@ -78,6 +88,9 @@ const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
   // responsive：窄屏横排，宽屏竖排；无 matchMedia 回退 vertical
   return isNarrowViewport.value ? 'horizontal' : 'vertical'
 })
+
+/** 竖排 18px / 窄屏横排 16px（仅图标尺寸硬编码，见任务约定）。 */
+const iconSizePx = computed(() => (tabOrientation.value === 'horizontal' ? 16 : 18))
 
 function tabButtonId(itemId: string): string {
   return `${props.idPrefix}-tab-${itemId}`
@@ -134,7 +147,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     :class="{
       'app-section-tabs--side': layout === 'side',
       'app-section-tabs--top': layout === 'top',
-      'app-section-tabs--responsive': layout === 'responsive'
+      'app-section-tabs--responsive': layout === 'responsive',
+      'app-section-tabs--plain': appearance === 'plain',
+      'app-section-tabs--card': appearance === 'card'
     }"
     role="tablist"
     :aria-label="ariaLabel"
@@ -161,7 +176,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
         @click="selectTab(item.id)"
         @keydown="onTabKeyDown($event, index)"
       >
-        {{ item.label }}
+        <AppIcon
+          v-if="item.icon"
+          class="app-section-tabs__icon"
+          :name="item.icon"
+          :size="iconSizePx"
+        />
+        <span class="app-section-tabs__label">{{ item.label }}</span>
       </button>
     </template>
   </div>
@@ -177,9 +198,21 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   /* 侧栏分区列表：项间紧、轨道边距薄，避免 8 项被撑成「大按钮墙」 */
   gap: var(--space-2xs);
   padding: var(--space-2xs);
+}
+
+/* 默认卡片壳：Vault / Getting Started 等保持既有抬升面 */
+.app-section-tabs--card {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
+}
+
+/* 纯导航列：无边框无底色（Settings 左栏 GPT 式） */
+.app-section-tabs--plain {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .app-section-tabs--side,
@@ -198,12 +231,14 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 .app-section-tabs__group-label {
-  margin: var(--space-xs) 0 var(--space-2xs);
+  /* 组前 ≥ 2× 行间 gap（gap=2xs=4 → 至少 xs=8）；首组归零 */
+  margin: var(--space-sm) 0 var(--space-2xs);
+  /* 与 tab 图标列左缘对齐（同 tab 水平内边距） */
   padding: 0 var(--space-sm);
-  font-size: var(--text-meta);
+  font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--on-surface-muted);
   pointer-events: none;
@@ -215,8 +250,11 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 .app-section-tabs__tab {
-  /* 触达 ≥40px；视觉仍跟正文行对齐 */
-  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  /* 触达 ≥36px；视觉紧凑 */
+  min-height: 36px;
   margin: 0;
   padding: var(--space-xs) var(--space-sm);
   border: none;
@@ -234,6 +272,15 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
     color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.app-section-tabs__icon {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.app-section-tabs__label {
+  min-width: 0;
 }
 
 .app-section-tabs--top .app-section-tabs__tab {
@@ -268,6 +315,11 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     /* 末端内阴影：提示还可横滚（轻量，无硬编码色） */
     box-shadow: inset -18px 0 14px -14px color-mix(in srgb, var(--on-surface) 22%, transparent);
     scrollbar-width: thin;
+  }
+
+  .app-section-tabs--responsive.app-section-tabs--plain {
+    /* 窄屏横滚仍可无卡片壳；末端阴影保留提示 */
+    padding: var(--space-2xs) 0;
   }
 
   .app-section-tabs--responsive .app-section-tabs__tab {

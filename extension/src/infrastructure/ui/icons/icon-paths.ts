@@ -21,6 +21,7 @@ export const APP_ICON_NAMES = [
   'circle_alert',
   'cloud',
   'content_copy',
+  'database',
   'delete',
   'download',
   'edit_note',
@@ -30,10 +31,12 @@ export const APP_ICON_NAMES = [
   'folder_open',
   'format_quote',
   'funnel',
+  'gauge',
   'globe',
   'highlighter',
   'inbox',
   'info',
+  'keyboard',
   'library_books',
   'list_checks',
   'loader_circle',
@@ -51,8 +54,10 @@ export const APP_ICON_NAMES = [
   'search_x',
   'shuffle',
   'settings',
+  'shield',
   'shield_user',
   'smartphone',
+  'sparkles',
   'stacks',
   'triangle_alert',
   'user',
@@ -80,6 +85,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   circle_alert: 'CircleAlert',
   cloud: 'Cloud',
   content_copy: 'Copy',
+  database: 'Database',
   delete: 'Trash2',
   download: 'Download',
   edit_note: 'Pen',
@@ -89,10 +95,12 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   folder_open: 'FolderOpen',
   format_quote: 'Quote',
   funnel: 'Funnel',
+  gauge: 'Gauge',
   globe: 'Globe',
   highlighter: 'Highlighter',
   inbox: 'Inbox',
   info: 'Info',
+  keyboard: 'Keyboard',
   library_books: 'Library',
   list_checks: 'ListChecks',
   loader_circle: 'LoaderCircle',
@@ -110,8 +118,10 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   search_x: 'SearchX',
   shuffle: 'Shuffle',
   settings: 'Settings',
+  shield: 'Shield',
   shield_user: 'ShieldUser',
   smartphone: 'Smartphone',
+  sparkles: 'Sparkles',
   stacks: 'Layers',
   triangle_alert: 'TriangleAlert',
   user: 'User',
@@ -200,6 +210,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['rect', { width: '8', height: '4', x: '8', y: '2', rx: '1', ry: '1' }],
     ['path', { d: 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2' }]
   ] as const,
+  // Lucide Database：设置 · 数据管理
+  database: [
+    ['ellipse', { cx: '12', cy: '5', rx: '9', ry: '3' }],
+    ['path', { d: 'M3 5v14a9 3 0 0 0 18 0V5' }],
+    ['path', { d: 'M3 12a9 3 0 0 0 18 0' }]
+  ] as const,
   delete: [
     ['path', { d: 'M10 11v6' }],
     ['path', { d: 'M14 11v6' }],
@@ -266,6 +282,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
       }
     ]
   ] as const,
+  // Lucide Gauge：设置 · 使用情况
+  gauge: [
+    ['path', { d: 'm12 14 4-4' }],
+    ['path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' }]
+  ] as const,
   // Lucide Globe：结合当前页
   globe: [
     ['circle', { cx: '12', cy: '12', r: '10' }],
@@ -291,6 +312,18 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['circle', { cx: '12', cy: '12', r: '10' }],
     ['path', { d: 'M12 16v-4' }],
     ['path', { d: 'M12 8h.01' }]
+  ] as const,
+  // Lucide Keyboard：设置 · 快捷键
+  keyboard: [
+    ['path', { d: 'M10 8h.01' }],
+    ['path', { d: 'M12 12h.01' }],
+    ['path', { d: 'M14 8h.01' }],
+    ['path', { d: 'M16 12h.01' }],
+    ['path', { d: 'M18 8h.01' }],
+    ['path', { d: 'M6 8h.01' }],
+    ['path', { d: 'M7 16h10' }],
+    ['path', { d: 'M8 12h.01' }],
+    ['rect', { width: '20', height: '16', x: '2', y: '4', rx: '2' }]
   ] as const,
   library_books: [
     ['path', { d: 'm16 6 4 14' }],
@@ -398,6 +431,15 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ],
     ['circle', { cx: '12', cy: '12', r: '3' }]
   ] as const,
+  // Lucide Shield：设置 · 隐私与学习
+  shield: [
+    [
+      'path',
+      {
+        d: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'
+      }
+    ]
+  ] as const,
   // Lucide ShieldUser：Settings 隐私顶栏说明卡
   shield_user: [
     [
@@ -412,6 +454,18 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   smartphone: [
     ['rect', { x: '6', y: '2', width: '12', height: '20', rx: '2', ry: '2' }],
     ['path', { d: 'M12 18h.01' }]
+  ] as const,
+  // Lucide Sparkles：设置 · AI
+  sparkles: [
+    [
+      'path',
+      {
+        d: 'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z'
+      }
+    ],
+    ['path', { d: 'M20 2v4' }],
+    ['path', { d: 'M22 4h-4' }],
+    ['circle', { cx: '4', cy: '20', r: '2' }]
   ] as const,
   stacks: [
     [
