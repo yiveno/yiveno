@@ -58,6 +58,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       dualThreadContributeAggregatesEnabled: false,
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
+      colorModePreference: 'system' as const,
       voiceRecallOpenEnabled: true
     })
   })
@@ -76,6 +77,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       dualThreadContributeAggregatesEnabled: false,
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
+      colorModePreference: 'system' as const,
       voiceRecallOpenEnabled: true
     })
     const item = createBookmarkMemoryItem({

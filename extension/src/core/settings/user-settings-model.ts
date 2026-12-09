@@ -3,6 +3,7 @@
  * 校验 / merge 仍在 `user-settings.ts`（含 Zod），由 storage 服务动态或后台路径加载。
  */
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
+import type { ColorModePreference } from '@/core/settings/color-mode'
 
 /** chrome.storage.local 中的用户设置键。 */
 export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
@@ -58,6 +59,11 @@ export type UserSettings = {
    */
   uiLocalePreference: UiLocalePreference
   /**
+   * 颜色模式：system 跟系统；light / dark 强制。
+   * 缺字段（旧数据）按 system，与历史纯媒体查询行为一致。
+   */
+  colorModePreference: ColorModePreference
+  /**
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    */
   voiceRecallOpenEnabled: boolean
@@ -77,5 +83,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   dualThreadContributeAggregatesEnabled: false,
   behaviorHistoryEnabled: false,
   uiLocalePreference: 'system' satisfies UiLocalePreference,
+  colorModePreference: 'system' satisfies ColorModePreference,
   voiceRecallOpenEnabled: true
 }

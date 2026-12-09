@@ -107,11 +107,11 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.24**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.25**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  
-> **Authority:** [`packages/design-tokens/css/brand.css`](packages/design-tokens/css/brand.css) — colors, roles, `--space-*`, `--radius-*`, `--text-*` / `--font-weight-*` / `--leading-*` (§4.5). Extension UI: self-built `App*` components (`AppButton`, `AppModal`, …) + [`extension-ui.css`](extension/src/styles/extension-ui.css). Extension system dark overlay: [`packages/design-tokens/css/dark.css`](packages/design-tokens/css/dark.css) (OS `prefers-color-scheme` only; **website does not import**).
+> **Authority:** [`packages/design-tokens/css/brand.css`](packages/design-tokens/css/brand.css) — colors, roles, `--space-*`, `--radius-*`, `--text-*` / `--font-weight-*` / `--leading-*` (§4.5). Extension UI: self-built `App*` components (`AppButton`, `AppModal`, …) + [`extension-ui.css`](extension/src/styles/extension-ui.css). Extension dark overlay: [`packages/design-tokens/css/dark.css`](packages/design-tokens/css/dark.css) (`data-color-scheme`; Settings Appearance system/light/dark; **website does not import**).
 
 ## Overview
 
@@ -187,7 +187,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Vault / Omnibox keyword find:** exact character-match (deterministic; not Side Panel natural-language Recall); Vault result highlight uses the same token set as match selection (`mark` wash, no layout shift); Omnibox suggestions are Chrome-rendered; see design standard §6.2.5.
 - **Layout stability:** show/hide must not shift neighbors; prefer disabled / reserved slot / in-place morph over unmount; see §5.5 (Vault toolbar total + export when ready).
 - Old multi-presets: removed.
-- **Extension system dark (2026-12-09):** follow OS `prefers-color-scheme: dark` only — no manual theme switch / presets / accent picker. Overlay file `packages/design-tokens/css/dark.css` loaded after brand/semantic by `extension-ui.css` + content Shadow hosts. **Website does not follow** system dark (no `prefers-color-scheme` in shared brand/semantic). New theme-sensitive semantic tokens **must** ship a dark value in `dark.css`. Light values in `brand.css` stay frozen. Design standard §3.3.1.
+- **Extension color mode (2026-12-09):** Settings Appearance `system` / `light` / `dark` (default `system`); resolved onto `data-color-scheme`; overlay `packages/design-tokens/css/dark.css`. No theme store / accent / font-size. **Website does not follow.** New theme-sensitive semantic tokens **must** ship a dark value in `dark.css`. Light values in `brand.css` stay frozen. Design standard §3.3.1.
 
 ## Typography
 

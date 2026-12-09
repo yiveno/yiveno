@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
+  readColorModePreference,
   readSelectionToolbarEnabled,
   readUiLocalePreference,
+  resolveSelectionToolbarColorScheme,
   resolveSelectionToolbarLocale
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
 
@@ -20,5 +22,14 @@ describe('selection-toolbar-settings-lite', () => {
     expect(readUiLocalePreference({ uiLocalePreference: 'zh_CN' })).toBe('zh_CN')
     expect(resolveSelectionToolbarLocale({ uiLocalePreference: 'en' }, 'zh-CN')).toBe('en')
     expect(resolveSelectionToolbarLocale({ uiLocalePreference: 'system' }, 'zh-CN')).toBe('zh_CN')
+  })
+
+  it('颜色模式：缺省 system；light/dark 强制覆盖媒体', () => {
+    expect(readColorModePreference(undefined)).toBe('system')
+    expect(readColorModePreference({})).toBe('system')
+    expect(readColorModePreference({ colorModePreference: 'dark' })).toBe('dark')
+    expect(resolveSelectionToolbarColorScheme({ colorModePreference: 'light' }, true)).toBe('light')
+    expect(resolveSelectionToolbarColorScheme({ colorModePreference: 'dark' }, false)).toBe('dark')
+    expect(resolveSelectionToolbarColorScheme({ colorModePreference: 'system' }, true)).toBe('dark')
   })
 })

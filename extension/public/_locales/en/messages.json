@@ -1337,6 +1337,30 @@
   "settings_tab_language": {
     "message": "Language"
   },
+  "settings_tab_appearance": {
+    "message": "Appearance"
+  },
+  "settings_color_mode_legend": {
+    "message": "Color mode"
+  },
+  "settings_color_mode_label": {
+    "message": "Color mode"
+  },
+  "settings_color_mode_hint": {
+    "message": "Match your system look, or keep light or dark fixed."
+  },
+  "settings_color_mode_system": {
+    "message": "System"
+  },
+  "settings_color_mode_light": {
+    "message": "Light"
+  },
+  "settings_color_mode_dark": {
+    "message": "Dark"
+  },
+  "settings_color_mode_saving": {
+    "message": "Updating color mode…"
+  },
   "settings_language_legend": {
     "message": "Display language"
   },

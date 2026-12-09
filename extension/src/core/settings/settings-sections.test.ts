@@ -10,7 +10,7 @@ import {
 } from '@/core/settings/settings-sections'
 
 describe('settings-sections', () => {
-  it('默认分区为保存与导入，且侧栏顺序固定（三组十栏）', () => {
+  it('默认分区为保存与导入，且侧栏顺序固定（三组十一栏）', () => {
     expect(DEFAULT_SETTINGS_SECTION).toBe('capture')
     expect(SETTINGS_SECTION_TABS.map(tab => tab.id)).toEqual([
       'account',
@@ -19,6 +19,7 @@ describe('settings-sections', () => {
       'capture',
       'ai',
       'shortcuts',
+      'appearance',
       'language',
       'privacy',
       'data_management',
@@ -43,7 +44,7 @@ describe('settings-sections', () => {
     ])
   })
 
-  it('十栏左栏图标单点映射齐全', () => {
+  it('十一栏左栏图标单点映射齐全', () => {
     expect(SETTINGS_SECTION_TABS.map(tab => ({ id: tab.id, icon: tab.icon }))).toEqual([
       { id: 'account', icon: 'account_circle' },
       { id: 'plan_usage', icon: 'gauge' },
@@ -51,6 +52,7 @@ describe('settings-sections', () => {
       { id: 'capture', icon: 'inbox' },
       { id: 'ai', icon: 'sparkles' },
       { id: 'shortcuts', icon: 'keyboard' },
+      { id: 'appearance', icon: 'contrast' },
       { id: 'language', icon: 'globe' },
       { id: 'privacy', icon: 'shield' },
       { id: 'data_management', icon: 'database' },
@@ -58,13 +60,14 @@ describe('settings-sections', () => {
     ])
   })
 
-  it('账户组三栏在前；应用组 capture→ai→shortcuts→language；数据组 privacy→data_management→help_legal', () => {
+  it('账户组三栏在前；应用组 capture→ai→shortcuts→appearance→language；数据组 privacy→data_management→help_legal', () => {
     const ids = SETTINGS_SECTION_TABS.map(tab => tab.id)
     expect(ids.indexOf('plan_usage')).toBe(ids.indexOf('account') + 1)
     expect(ids.indexOf('sync')).toBe(ids.indexOf('plan_usage') + 1)
     expect(ids.indexOf('ai')).toBe(ids.indexOf('capture') + 1)
     expect(ids.indexOf('shortcuts')).toBe(ids.indexOf('ai') + 1)
-    expect(ids.indexOf('language')).toBe(ids.indexOf('shortcuts') + 1)
+    expect(ids.indexOf('appearance')).toBe(ids.indexOf('shortcuts') + 1)
+    expect(ids.indexOf('language')).toBe(ids.indexOf('appearance') + 1)
     expect(ids.indexOf('privacy')).toBe(ids.indexOf('language') + 1)
     expect(ids.indexOf('data_management')).toBe(ids.indexOf('privacy') + 1)
     expect(ids.indexOf('help_legal')).toBe(ids.indexOf('data_management') + 1)
@@ -72,6 +75,7 @@ describe('settings-sections', () => {
 
   it('resolveSettingsSectionTab 非法值回退保存与导入；兼容旧别名含 third_party', () => {
     expect(resolveSettingsSectionTab('shortcuts').id).toBe('shortcuts')
+    expect(resolveSettingsSectionTab('appearance').id).toBe('appearance')
     expect(resolveSettingsSectionTab('account').id).toBe('account')
     expect(resolveSettingsSectionTab('plan_usage').id).toBe('plan_usage')
     expect(resolveSettingsSectionTab('sync').id).toBe('sync')
@@ -92,6 +96,7 @@ describe('settings-sections', () => {
 
   it('parseSettingsSectionFromLocationSearch 从 query 恢复分区', () => {
     expect(parseSettingsSectionFromLocationSearch('?section=shortcuts')).toBe('shortcuts')
+    expect(parseSettingsSectionFromLocationSearch('?section=appearance')).toBe('appearance')
     expect(parseSettingsSectionFromLocationSearch('?section=account_sync')).toBe('account')
     expect(parseSettingsSectionFromLocationSearch('?section=account')).toBe('account')
     expect(parseSettingsSectionFromLocationSearch('?section=plan_usage')).toBe('plan_usage')
@@ -119,6 +124,7 @@ describe('settings-sections', () => {
   it('buildSettingsSectionLocationSearch 默认保存与导入不写 section', () => {
     expect(buildSettingsSectionLocationSearch('capture')).toBe('')
     expect(buildSettingsSectionLocationSearch('shortcuts')).toBe('?section=shortcuts')
+    expect(buildSettingsSectionLocationSearch('appearance')).toBe('?section=appearance')
     expect(buildSettingsSectionLocationSearch('account')).toBe('?section=account')
     expect(buildSettingsSectionLocationSearch('plan_usage')).toBe('?section=plan_usage')
     expect(buildSettingsSectionLocationSearch('sync')).toBe('?section=sync')

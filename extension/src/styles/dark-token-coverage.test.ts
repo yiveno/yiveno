@@ -1,5 +1,5 @@
 /**
- * 深色覆盖完整性：主题敏感语义 token 必须在 dark.css 的 dark 媒体查询内被赋值。
+ * 深色覆盖完整性：主题敏感语义 token 必须在 dark.css 的 dark 生效选择器内被赋值。
  * 新增语义色 token 若无 dark 值 → 本测试失败。
  */
 import { readFileSync } from 'node:fs'
@@ -58,10 +58,11 @@ export const THEME_SENSITIVE_TOKENS = [
 ] as const
 
 function parseDarkOverrides(css: string): Set<string> {
+  const attrMatch = css.match(/:root\[data-color-scheme=['"]dark['"]\]\s*\{([\s\S]*)\}\s*$/)
   const mediaMatch = css.match(
     /@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{([\s\S]*)\}\s*$/
   )
-  const body = mediaMatch?.[1] ?? css
+  const body = attrMatch?.[1] ?? mediaMatch?.[1] ?? css
   const found = new Set<string>()
   for (const m of body.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) {
     found.add(m[1]!)
@@ -70,9 +71,9 @@ function parseDarkOverrides(css: string): Set<string> {
 }
 
 describe('dark.css 主题敏感 token 覆盖', () => {
-  it('枚举门清单中每个 token 在 dark 媒体查询内均有赋值', () => {
+  it('枚举门清单中每个 token 在 data-color-scheme=dark 选择器内均有赋值', () => {
     const darkCss = readFileSync(resolve(root, 'packages/design-tokens/css/dark.css'), 'utf8')
-    expect(darkCss).toMatch(/prefers-color-scheme\s*:\s*dark/)
+    expect(darkCss).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
     const covered = parseDarkOverrides(darkCss)
     const missing = THEME_SENSITIVE_TOKENS.filter(t => !covered.has(t))
     expect(missing, `缺少 dark 覆盖: ${missing.join(', ')}`).toEqual([])
@@ -83,5 +84,6 @@ describe('dark.css 主题敏感 token 覆盖', () => {
     const brand = readFileSync(resolve(root, 'packages/design-tokens/css/brand.css'), 'utf8')
     expect(brand).not.toMatch(/prefers-color-scheme/)
     expect(brand).not.toMatch(/dark\.css/)
+    expect(brand).not.toMatch(/data-color-scheme/)
   })
 })

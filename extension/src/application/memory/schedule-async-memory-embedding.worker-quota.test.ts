@@ -113,6 +113,7 @@ function defaultSettings() {
     dualThreadContributeAggregatesEnabled: false,
     behaviorHistoryEnabled: false,
     uiLocalePreference: 'system' as const,
+    colorModePreference: 'system' as const,
     voiceRecallOpenEnabled: true
   }
 }

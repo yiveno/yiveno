@@ -310,17 +310,24 @@ onUnmounted(() => {
 <template>
   <div class="app-page-header" :class="headerLayoutClass">
     <div v-if="showBrand" class="app-page-header__brand-row">
-      <picture class="app-page-header__logo-picture">
-        <source media="(prefers-color-scheme: dark)" :srcset="brandLogoDarkUrl" />
+      <span class="app-page-header__logo-picture" aria-hidden="true">
         <img
-          class="app-page-header__logo"
+          class="app-page-header__logo app-page-header__logo--light"
           :src="brandLogoLightUrl"
           alt=""
           width="20"
           height="20"
           decoding="async"
         />
-      </picture>
+        <img
+          class="app-page-header__logo app-page-header__logo--dark"
+          :src="brandLogoDarkUrl"
+          alt=""
+          width="20"
+          height="20"
+          decoding="async"
+        />
+      </span>
       <component :is="titleHeading ? 'h1' : 'p'" class="app-page-header__brand">{{
         t('app_name')
       }}</component>
@@ -384,17 +391,24 @@ onUnmounted(() => {
               @error="avatarBroken = true"
             />
             <!-- 已登录无头像：品牌标；未登录仍用 account 图标作入口暗示 -->
-            <picture v-else-if="signedIn" class="app-page-header__avatar-picture">
-              <source media="(prefers-color-scheme: dark)" :srcset="brandLogoDarkUrl" />
+            <span v-else-if="signedIn" class="app-page-header__avatar-picture" aria-hidden="true">
               <img
-                class="app-page-header__avatar app-page-header__avatar--brand"
+                class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--light"
                 :src="brandLogoLightUrl"
                 alt=""
                 width="22"
                 height="22"
                 decoding="async"
               />
-            </picture>
+              <img
+                class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--dark"
+                :src="brandLogoDarkUrl"
+                alt=""
+                width="22"
+                height="22"
+                decoding="async"
+              />
+            </span>
             <AppIcon v-else name="account_circle" size="22px" />
           </span>
         </AppIconButton>
@@ -557,8 +571,23 @@ onUnmounted(() => {
   object-fit: contain;
 }
 
+/* Logo 跟 documentElement data-color-scheme（单点判定），不跟系统媒体 */
+.app-page-header__logo--dark {
+  display: none;
+}
+
+:global(:root[data-color-scheme='dark']) .app-page-header__logo--light {
+  display: none;
+}
+
+:global(:root[data-color-scheme='dark']) .app-page-header__logo--dark {
+  display: block;
+}
+
 .app-page-header__avatar-picture {
   display: block;
+  width: 22px;
+  height: 22px;
   line-height: 0;
 }
 

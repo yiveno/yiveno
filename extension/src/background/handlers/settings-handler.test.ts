@@ -101,6 +101,7 @@ const fullSettings = {
   dualThreadContributeAggregatesEnabled: false,
   behaviorHistoryEnabled: false,
   uiLocalePreference: 'system' as const,
+  colorModePreference: 'system' as const,
   voiceRecallOpenEnabled: true
 }
 

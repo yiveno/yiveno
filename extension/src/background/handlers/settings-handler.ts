@@ -109,6 +109,15 @@ export async function handleUpdateUserSettings(
     if (parsed.uiLocalePreference !== undefined) {
       patch.uiLocalePreference = parsed.uiLocalePreference
     }
+    if (parsed.colorModePreference !== undefined) {
+      patch.colorModePreference = parsed.colorModePreference
+    }
+    if (typeof parsed.contentExtractEnabled === 'boolean') {
+      patch.contentExtractEnabled = parsed.contentExtractEnabled
+    }
+    if (typeof parsed.voiceRecallOpenEnabled === 'boolean') {
+      patch.voiceRecallOpenEnabled = parsed.voiceRecallOpenEnabled
+    }
     const settings = await updateUserSettings(patch)
     if (typeof patch.aiFeaturesEnabled === 'boolean') {
       // AI 开关变更后立刻重挂 / 清空线索 LLM completer

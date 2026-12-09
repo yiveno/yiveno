@@ -29,8 +29,9 @@ describe('selection-toolbar-shadow-styles', () => {
     const styles = getSelectionToolbarShadowStyles()
     expect(styles).toContain('.toolbar {')
     expect(styles).toContain('var(--accent)')
-    expect(styles).toMatch(/prefers-color-scheme\s*:\s*dark/)
-    expect(styles).toContain('color-scheme: light dark')
+    expect(styles).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
+    expect(styles).toContain('color-scheme: light')
+    expect(styles).toContain('color-scheme: dark')
     expect(styles).toMatch(/:host\s*\{[^}]*all:\s*initial/s)
   })
 

@@ -35,6 +35,7 @@ describe('user-settings', () => {
       dualThreadContributeAggregatesEnabled: false,
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
+      colorModePreference: 'system',
       voiceRecallOpenEnabled: true
     })
   })
@@ -53,10 +54,25 @@ describe('user-settings', () => {
       dualThreadContributeAggregatesEnabled: false,
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
+      colorModePreference: 'system',
       voiceRecallOpenEnabled: true
     })
     expect(parseUserSettings({ selectionToolbarEnabled: 'yes' })).toEqual(DEFAULT_USER_SETTINGS)
     expect(parseUserSettings({ uiLocalePreference: 'zh_CN' }).uiLocalePreference).toBe('zh_CN')
+  })
+
+  it('旧数据缺 colorModePreference 时按 system', () => {
+    expect(parseUserSettings({}).colorModePreference).toBe('system')
+    expect(DEFAULT_USER_SETTINGS.colorModePreference).toBe('system')
+  })
+
+  it('mergeUserSettings 可写颜色模式三档', () => {
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { colorModePreference: 'dark' }).colorModePreference
+    ).toBe('dark')
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { colorModePreference: 'light' }).colorModePreference
+    ).toBe('light')
   })
 
   it('暗线同意 flag 与内容提炼、浏览习惯缺省为 false', () => {

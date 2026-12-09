@@ -15,12 +15,17 @@ export function scopeDesignTokensToShadowHost(rawCss: string): string {
  *
  * `:host { all: initial }`：隔离宿主页继承（字色/字族等）；布局仍靠 host 元素 inline
  *（position/top/left/z-index/pointer-events 特异度高于本规则）。
- * `color-scheme: light dark`：表单控件跟随系统深浅。
+ * `color-scheme` 随 host 上 `data-color-scheme`（由单点判定写入，不跟宿主页主题）。
  */
 export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   :host {
     all: initial;
-    color-scheme: light dark;
+  }
+  :host([data-color-scheme='light']) {
+    color-scheme: light;
+  }
+  :host([data-color-scheme='dark']) {
+    color-scheme: dark;
   }
   .shell {
     pointer-events: auto;

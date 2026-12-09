@@ -11,8 +11,8 @@ import {
 } from '@/content/selection-toolbar/region-capture'
 
 describe('region-capture 取消与几何', () => {
-  it('token 样式含浅色默认与系统深色媒体查询', () => {
-    expect(REGION_CAPTURE_TOKEN_STYLE).toMatch(/prefers-color-scheme\s*:\s*dark/)
+  it('token 样式含浅色默认与 data-color-scheme=dark 覆盖', () => {
+    expect(REGION_CAPTURE_TOKEN_STYLE).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
     expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--overlay-scrim')
     expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--surface-inverse')
     expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--on-surface-inverse')

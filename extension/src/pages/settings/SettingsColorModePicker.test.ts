@@ -1,0 +1,61 @@
+/**
+ * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
+ */
+import { createApp, nextTick, type App } from 'vue'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
+
+describe('SettingsColorModePicker', () => {
+  let app: App | null = null
+  let host: HTMLElement | null = null
+
+  afterEach(() => {
+    app?.unmount()
+    app = null
+    host?.remove()
+    host = null
+  })
+
+  function mountPicker(modelValue: 'system' | 'light' | 'dark'): {
+    emitted: Array<'system' | 'light' | 'dark'>
+  } {
+    host = document.createElement('div')
+    document.body.append(host)
+    const emitted: Array<'system' | 'light' | 'dark'> = []
+    app = createApp(SettingsColorModePicker, {
+      modelValue,
+      groupLabel: 'Color mode',
+      systemLabel: 'System',
+      lightLabel: 'Light',
+      darkLabel: 'Dark',
+      'onUpdate:modelValue': (value: 'system' | 'light' | 'dark') => {
+        emitted.push(value)
+      }
+    })
+    app.mount(host)
+    return { emitted }
+  }
+
+  it('三档卡选中态与切换写入', async () => {
+    const { emitted } = mountPicker('system')
+    await nextTick()
+    const radios = host!.querySelectorAll('[role="radio"]')
+    expect(radios).toHaveLength(3)
+    expect(radios[0]!.getAttribute('aria-pressed')).toBe('true')
+    expect(radios[1]!.getAttribute('aria-pressed')).toBe('false')
+
+    ;(radios[2] as HTMLButtonElement).click()
+    await nextTick()
+    expect(emitted).toEqual(['dark'])
+  })
+
+  it('方向键在 radiogroup 内移动选中', async () => {
+    const { emitted } = mountPicker('light')
+    await nextTick()
+    const light = host!.querySelectorAll('[role="radio"]')[1] as HTMLButtonElement
+    light.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await nextTick()
+    expect(emitted).toEqual(['dark'])
+  })
+})

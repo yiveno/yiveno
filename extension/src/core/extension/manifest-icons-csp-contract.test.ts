@@ -111,14 +111,24 @@ describe('manifest CSP 契约', () => {
 })
 
 describe('扩展页 HTML CSP 契约', () => {
-  it('各扩展页仅使用 type=module 外链脚本', () => {
+  it('各扩展页仅使用 self 外链脚本（module 入口 + 可选首帧 color-mode FOUC）', () => {
     for (const pagePath of EXTENSION_PAGE_HTML_PATHS) {
       const html = readFileSync(resolve(pagesRoot, pagePath), 'utf8')
       const scriptTags = [...html.matchAll(/<script\b([^>]*)>/gi)]
       expect(scriptTags.length).toBeGreaterThan(0)
       for (const [, attrs] of scriptTags) {
-        expect(attrs).toMatch(/type\s*=\s*["']module["']/i)
+        // 禁止内联；禁止 http(s) CDN
+        expect(attrs).toMatch(/\bsrc\s*=/i)
         expect(attrs).not.toMatch(/\bsrc\s*=\s*["']https?:\/\//i)
+        const isColorModeFouc = /src\s*=\s*["']\/scripts\/color-mode-fouc\.js["']/i.test(
+          attrs ?? ''
+        )
+        if (isColorModeFouc) {
+          // 经典同步脚本（无 type=module），供首帧写 data-color-scheme
+          expect(attrs).not.toMatch(/type\s*=\s*["']module["']/i)
+          continue
+        }
+        expect(attrs).toMatch(/type\s*=\s*["']module["']/i)
       }
     }
   })

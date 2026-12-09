@@ -6,6 +6,7 @@ export type SettingsSectionId =
   | 'capture' // 保存与导入：划词浮层 / 书签灌库 / 第三方导入
   | 'shortcuts' // 快捷键：展示绑定；改键跳转 Chrome 原生页
   | 'ai' // AI：开关与模型说明
+  | 'appearance' // 外观：颜色模式（system / light / dark）；预留强调色等
   | 'privacy' // 隐私与学习：说明卡 / MCP / 本机适应 / 浏览行为
   | 'data_management' // 数据管理：备份 / 清空本机 / 删云端记忆
   | 'help_legal' // 帮助与法律：FAQ / 联系支持 / 定价 / 隐私政策 / 服务条款
@@ -26,6 +27,7 @@ export type SettingsSectionIconName =
   | 'inbox' // 保存与导入
   | 'sparkles' // AI
   | 'keyboard' // 快捷键
+  | 'contrast' // 外观
   | 'globe' // 界面语言
   | 'shield' // 隐私与学习
   | 'database' // 数据管理
@@ -41,6 +43,7 @@ export interface SettingsSectionTabDef {
     | 'settings_tab_capture_import'
     | 'settings_tab_shortcuts'
     | 'settings_tab_ai'
+    | 'settings_tab_appearance'
     | 'settings_tab_privacy_learning'
     | 'settings_tab_data_management'
     | 'settings_tab_help_legal'
@@ -87,6 +90,7 @@ export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
   },
   { id: 'ai', labelKey: 'settings_tab_ai', icon: 'sparkles' },
   { id: 'shortcuts', labelKey: 'settings_tab_shortcuts', icon: 'keyboard' },
+  { id: 'appearance', labelKey: 'settings_tab_appearance', icon: 'contrast' },
   { id: 'language', labelKey: 'settings_tab_language', icon: 'globe' },
   {
     id: 'privacy',

@@ -68,6 +68,11 @@ export const UserSettingsSchema = z.object({
    */
   uiLocalePreference: z.enum(['system', 'en', 'zh_CN']).default('system'),
   /**
+   * 颜色模式：system 跟系统深浅；light / dark 强制。
+   * 旧数据缺字段时 Zod default → system（与历史纯媒体查询一致）。
+   */
+  colorModePreference: z.enum(['system', 'light', 'dark']).default('system'),
+  /**
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    * 默认开（与 composer 麦克风听写同一浏览器语音服务）；关则按快捷键无动作。
    */
@@ -92,6 +97,7 @@ export const UserSettingsPatchSchema = z.object({
   dualThreadContributeAggregatesEnabled: z.boolean().optional(),
   behaviorHistoryEnabled: z.boolean().optional(),
   uiLocalePreference: z.enum(['system', 'en', 'zh_CN']).optional(),
+  colorModePreference: z.enum(['system', 'light', 'dark']).optional(),
   voiceRecallOpenEnabled: z.boolean().optional()
 })
 

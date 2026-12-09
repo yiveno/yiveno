@@ -11,6 +11,8 @@ import {
   type RegionTextNodeCandidate
 } from '@/core/capture/region-text-extraction'
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
+import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
+import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
 import { contentScriptT as t } from '@/infrastructure/i18n/content-script-i18n'
 
 const REGION_HOST_ID = 'yiveno-region-capture-host'
@@ -20,7 +22,7 @@ const SKIP_ANCESTOR_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
 /**
  * 框选 Light DOM 色 token（浅色 = brand Roles；深色 = 扩展 dark.css 同值）。
  * 宿主页无扩展 CSS，须注入后再用 var()。
- * 深浅以**系统** prefers-color-scheme 为准（与宿主页自身主题无关）。
+ * 深浅吃 host 上 `data-color-scheme`（与扩展单点判定一致；与宿主页主题无关）。
  */
 export const REGION_CAPTURE_TOKEN_STYLE = `
 #yiveno-region-capture-host {
@@ -29,13 +31,11 @@ export const REGION_CAPTURE_TOKEN_STYLE = `
   --on-surface-inverse: #f4f7f5;
   --border-on-inverse: rgba(244, 247, 245, 0.85);
 }
-@media (prefers-color-scheme: dark) {
-  #yiveno-region-capture-host {
-    --overlay-scrim: rgb(0 0 0 / 55%);
-    --surface-inverse: rgba(28, 36, 32, 0.92);
-    --on-surface-inverse: #e8efe9;
-    --border-on-inverse: rgba(232, 239, 233, 0.75);
-  }
+#yiveno-region-capture-host[data-color-scheme='dark'] {
+  --overlay-scrim: rgb(0 0 0 / 55%);
+  --surface-inverse: rgba(28, 36, 32, 0.92);
+  --on-surface-inverse: #e8efe9;
+  --border-on-inverse: rgba(232, 239, 233, 0.75);
 }
 `
 
@@ -240,7 +240,9 @@ function sessionCancelOnResize(): void {
  * 挂载框选浮层；完成后 resolve outcome。
  * 若已有会话，先取消旧会话。
  */
-export function startRegionCaptureOverlay(): Promise<RegionCaptureOutcome> {
+export function startRegionCaptureOverlay(options?: {
+  colorModePreference?: ColorModePreference
+}): Promise<RegionCaptureOutcome> {
   if (activeSession) {
     teardownSession({ status: 'cancelled' })
   }
@@ -257,6 +259,12 @@ export function startRegionCaptureOverlay(): Promise<RegionCaptureOutcome> {
       cursor: 'crosshair',
       userSelect: 'none'
     } as CSSStyleDeclaration)
+    const prefersDark =
+      typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : false
+    applyColorSchemeToElement(
+      host,
+      resolveEffectiveColorScheme(options?.colorModePreference ?? 'system', prefersDark)
+    )
     injectRegionCaptureTokens(host)
 
     const hint = document.createElement('div')

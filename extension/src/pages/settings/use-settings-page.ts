@@ -6,6 +6,8 @@ import {
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
 import type { AuthSignOutMode } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
+import type { ColorModePreference } from '@/core/settings/color-mode'
+import { applyColorModePreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-color-scheme'
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
 import {
   isSubscriptionSnapshotFresh,
@@ -207,6 +209,7 @@ export function useSettingsPage() {
   const dualThreadDeleteWorking = ref(false)
   const dualThreadDeleteError = ref('')
   const uiLocalePreference = ref<UiLocalePreference>('system')
+  const colorModePreference = ref<ColorModePreference>('system')
   const settingsState = ref<SettingsLoadState>('loading')
   const settingsError = ref('')
   const savingSelectionToolbar = ref(false)
@@ -233,6 +236,7 @@ export function useSettingsPage() {
   const savingDualThreadLocalLearning = ref(false)
   const savingDualThreadContribute = ref(false)
   const savingUiLocale = ref(false)
+  const savingColorMode = ref(false)
   const hostedQuotaLoading = ref(false)
   const hostedQuotaText = ref('')
   const hostedQuotaError = ref('')
@@ -796,6 +800,7 @@ export function useSettingsPage() {
       dualThreadContributeAggregatesEnabled.value =
         response.settings.dualThreadContributeAggregatesEnabled
       uiLocalePreference.value = response.settings.uiLocalePreference
+      colorModePreference.value = response.settings.colorModePreference
       settingsState.value = 'ready'
       void refreshBehaviorImportStatus()
       void refreshContentExtractOwnerScanStatus()
@@ -1396,6 +1401,38 @@ export function useSettingsPage() {
       settingsError.value = t('settings_error_update')
     } finally {
       savingUiLocale.value = false
+    }
+  }
+
+  /**
+   * 颜色模式；写入后即时套用（无需 reload）；storage.onChanged 同步其它已开扩展页。
+   */
+  async function handleColorModePreferenceChange(nextValue: ColorModePreference) {
+    if (nextValue === colorModePreference.value) {
+      return
+    }
+    savingColorMode.value = true
+    settingsError.value = ''
+    const previous = colorModePreference.value
+    // 先本地套用，避免等 round-trip 闪一下
+    colorModePreference.value = nextValue
+    applyColorModePreferenceToDocument(nextValue)
+    try {
+      const response = await updateUserSettings({ colorModePreference: nextValue })
+      if (!response.ok) {
+        colorModePreference.value = previous
+        applyColorModePreferenceToDocument(previous)
+        settingsError.value = tSettingsError(response.errorCode)
+        return
+      }
+      colorModePreference.value = response.settings.colorModePreference
+      applyColorModePreferenceToDocument(response.settings.colorModePreference)
+    } catch {
+      colorModePreference.value = previous
+      applyColorModePreferenceToDocument(previous)
+      settingsError.value = t('settings_error_update')
+    } finally {
+      savingColorMode.value = false
     }
   }
 
@@ -2481,6 +2518,7 @@ export function useSettingsPage() {
     handleSignIn,
     handleSyncToggle,
     handleUiLocalePreferenceChange,
+    handleColorModePreferenceChange,
     hasCompletedInitialSectionSync,
     bindOtpModalOpen,
     openBindOtpModal,
@@ -2570,10 +2608,12 @@ export function useSettingsPage() {
     savingVoiceRecallOpen,
     savingSync,
     savingUiLocale,
+    savingColorMode,
     selectionToolbarEnabled,
     voiceRecallOpenEnabled,
     handleVoiceRecallOpenToggle,
     uiLocalePreference,
+    colorModePreference,
     settingsActiveTabId,
     settingsError,
     settingsPanelId,

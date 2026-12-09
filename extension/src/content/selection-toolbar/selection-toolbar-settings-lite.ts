@@ -1,9 +1,15 @@
 /**
  * 划词浮层首帧设置读取（无 Zod）。
- * 只取浮层开关与 UI locale 偏好；完整 UserSettings 仍走 core/settings（扩展页 / SW）。
+ * 只取浮层开关、UI locale、颜色模式；完整 UserSettings 仍走 core/settings（扩展页 / SW）。
  */
 
 import { resolveUiLocale, type UiLocaleId, type UiLocalePreference } from '@/core/i18n/ui-locale'
+import {
+  parseColorModePreference,
+  resolveEffectiveColorScheme,
+  type ColorModePreference,
+  type EffectiveColorScheme
+} from '@/core/settings/color-mode'
 
 /** 与 `core/settings/user-settings` 同键；本文件禁止 import 该模块以免拖入 Zod。 */
 export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
@@ -32,7 +38,32 @@ export function readUiLocalePreference(value: unknown): UiLocalePreference {
   return 'system'
 }
 
+/** 从 storage 原始值读颜色模式；缺省 / 非法 → system。 */
+export function readColorModePreference(value: unknown): ColorModePreference {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return 'system'
+  }
+  return parseColorModePreference((value as Record<string, unknown>).colorModePreference)
+}
+
 /** 解析划词页生效 locale（偏好 + 浏览器语言）。 */
 export function resolveSelectionToolbarLocale(value: unknown, browserLanguage: string): UiLocaleId {
   return resolveUiLocale(readUiLocalePreference(value), browserLanguage)
+}
+
+/**
+ * 解析注入面生效色方案（偏好 + 系统媒体；与扩展页单点判定同函数）。
+ * @param prefersDark 默认读 `matchMedia('(prefers-color-scheme: dark)')`
+ */
+export function resolveSelectionToolbarColorScheme(
+  value: unknown,
+  prefersDark?: boolean
+): EffectiveColorScheme {
+  const dark =
+    typeof prefersDark === 'boolean'
+      ? prefersDark
+      : typeof matchMedia === 'function'
+        ? matchMedia('(prefers-color-scheme: dark)').matches
+        : false
+  return resolveEffectiveColorScheme(readColorModePreference(value), dark)
 }

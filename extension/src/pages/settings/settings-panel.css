@@ -978,3 +978,145 @@
     text-align: left;
   }
 }
+
+/* ── Appearance · 颜色模式三卡（ChatGPT 式缩略图） ── */
+.settings-color-mode-picker {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-xs);
+}
+
+.settings-color-mode-card {
+  display: grid;
+  gap: var(--space-2xs);
+  justify-items: center;
+  margin: 0;
+  padding: var(--space-2xs);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-color-mode-card:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.settings-color-mode-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-color-mode-card[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.settings-color-mode-card:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.settings-color-mode-card__preview {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  box-sizing: border-box;
+  width: 64px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  overflow: hidden;
+}
+
+.settings-color-mode-card__chrome {
+  height: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.settings-color-mode-card__body {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--space-2xs) var(--space-xs);
+}
+
+.settings-color-mode-card__line {
+  display: block;
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.settings-color-mode-card__line--short {
+  width: 55%;
+}
+
+/*
+ * 缩略图必须同时画出浅/深两态（含半切），不能跟当前 data-color-scheme 的 Roles。
+ * 色值对齐 brand 浅色 Roles 与 dark.css 冻结值；禁止改生产 token。
+ */
+/* stylelint-disable color-no-hex -- 颜色模式选择器示意专用 */
+.settings-color-mode-card__preview--light {
+  background: #f4f7f5;
+}
+
+.settings-color-mode-card__preview--light .settings-color-mode-card__chrome {
+  background: #e8efe9;
+}
+
+.settings-color-mode-card__preview--light .settings-color-mode-card__line {
+  background: #3d4a42;
+}
+
+.settings-color-mode-card__preview--dark {
+  border-color: #3d4a42;
+  background: #1c2420;
+}
+
+.settings-color-mode-card__preview--dark .settings-color-mode-card__chrome {
+  background: #252e29;
+  border-bottom-color: #3d4a42;
+}
+
+.settings-color-mode-card__preview--dark .settings-color-mode-card__line {
+  background: #9aaba0;
+}
+
+.settings-color-mode-card__preview--system {
+  background: linear-gradient(90deg, #f4f7f5 50%, #1c2420 50%);
+}
+
+.settings-color-mode-card__preview--system .settings-color-mode-card__chrome {
+  background: linear-gradient(90deg, #e8efe9 50%, #252e29 50%);
+  border-bottom-color: #3d4a42;
+}
+
+.settings-color-mode-card__preview--system .settings-color-mode-card__line {
+  background: linear-gradient(90deg, #3d4a42 50%, #9aaba0 50%);
+}
+/* stylelint-enable color-no-hex */
+
+.settings-color-mode-card__label {
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.settings-color-mode-card[aria-pressed='true'] .settings-color-mode-card__label {
+  color: var(--on-surface);
+}
+
+.settings-field-row--color-mode {
+  align-items: flex-start;
+}
+
+@media (width <= 640px) {
+  .settings-field-row--color-mode {
+    flex-direction: column;
+  }
+
+  .settings-color-mode-picker {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}

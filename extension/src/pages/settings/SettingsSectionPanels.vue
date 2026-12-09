@@ -14,6 +14,7 @@ import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
+import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
 import {
   formatDualThreadLearningTimingMs,
@@ -101,6 +102,7 @@ const {
   handleVoiceRecallOpenToggle,
   handleSyncToggle,
   handleUiLocalePreferenceChange,
+  handleColorModePreferenceChange,
   hostedQuotaError,
   hostedQuotaUsed,
   hostedQuotaLimit,
@@ -157,10 +159,12 @@ const {
   savingSelectionToolbar,
   savingSync,
   savingUiLocale,
+  savingColorMode,
   selectionToolbarEnabled,
   voiceRecallOpenEnabled,
   savingVoiceRecallOpen,
   uiLocalePreference,
+  colorModePreference,
   settingsError,
   settingsState,
   signedIn,
@@ -2147,6 +2151,71 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           </div>
         </section>
       </div>
+    </div>
+  </template>
+
+  <template v-else-if="activeSection === 'appearance'">
+    <div class="settings-block" aria-labelledby="settings-appearance-heading">
+      <div class="settings-section-head">
+        <h2 id="settings-appearance-heading" class="settings-section-title">
+          {{ t('settings_tab_appearance') }}
+        </h2>
+      </div>
+
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div class="settings-field-row settings-field-row--color-mode">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="36%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="64%" height="calc(var(--text-meta) * var(--leading-snug))" />
+                </div>
+                <AppSkeleton width="200px" height="72px" radius="8px" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+      <template v-else-if="settingsState === 'error'">
+        <div class="settings-card-stack">
+          <p class="settings-error" role="alert">
+            {{ settingsError }}
+          </p>
+          <AppButton type="button" variant="outlined" @click="loadUserSettings">
+            {{ t('action_retry') }}
+          </AppButton>
+        </div>
+      </template>
+      <template v-else>
+        <div class="settings-card-stack">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div class="settings-field-row settings-field-row--color-mode">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_color_mode_label') }}</p>
+                  <p class="settings-field-row__hint">{{ t('settings_color_mode_hint') }}</p>
+                </div>
+                <SettingsColorModePicker
+                  :model-value="colorModePreference"
+                  :disabled="savingColorMode || settingsState !== 'ready'"
+                  :group-label="t('settings_color_mode_legend')"
+                  :system-label="t('settings_color_mode_system')"
+                  :light-label="t('settings_color_mode_light')"
+                  :dark-label="t('settings_color_mode_dark')"
+                  @update:model-value="handleColorModePreferenceChange"
+                />
+              </div>
+            </div>
+          </section>
+
+          <p v-if="savingColorMode" class="settings-visually-hidden" role="status">
+            {{ t('settings_color_mode_saving') }}
+          </p>
+          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+        </div>
+      </template>
     </div>
   </template>
 

@@ -8,6 +8,8 @@ import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
+import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
 
 export const VOICE_FEEDBACK_HOST_ID = 'yiveno-voice-feedback-host' as const
 
@@ -18,7 +20,6 @@ export const VOICE_FEEDBACK_AUTO_DISMISS_MS = 6_000
 export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
   :host {
     all: initial;
-    color-scheme: light dark;
     position: fixed;
     top: 16px;
     left: 50%;
@@ -26,6 +27,12 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
     z-index: 2147483647;
     pointer-events: none;
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  :host([data-color-scheme='light']) {
+    color-scheme: light;
+  }
+  :host([data-color-scheme='dark']) {
+    color-scheme: dark;
   }
   .banner {
     pointer-events: auto;
@@ -115,6 +122,8 @@ export function showVoiceFeedbackBanner(input: {
   title?: string
   autoDismissMs?: number
   doc?: Document
+  /** 颜色模式偏好；缺省按 system（跟媒体）。 */
+  colorModePreference?: ColorModePreference
 }): void {
   const doc = input.doc ?? document
   dismissVoiceFeedbackBanner()
@@ -128,6 +137,12 @@ export function showVoiceFeedbackBanner(input: {
   host.style.left = '50%'
   host.style.transform = 'translateX(-50%)'
   host.style.zIndex = '2147483647'
+  const prefersDark =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : false
+  applyColorSchemeToElement(
+    host,
+    resolveEffectiveColorScheme(input.colorModePreference ?? 'system', prefersDark)
+  )
   const shadow = host.attachShadow({ mode: 'open' })
 
   const style = doc.createElement('style')

@@ -1337,6 +1337,30 @@
   "settings_tab_language": {
     "message": "语言"
   },
+  "settings_tab_appearance": {
+    "message": "外观"
+  },
+  "settings_color_mode_legend": {
+    "message": "颜色模式"
+  },
+  "settings_color_mode_label": {
+    "message": "颜色模式"
+  },
+  "settings_color_mode_hint": {
+    "message": "可跟随系统，或固定为浅色 / 深色。"
+  },
+  "settings_color_mode_system": {
+    "message": "跟随系统"
+  },
+  "settings_color_mode_light": {
+    "message": "浅色"
+  },
+  "settings_color_mode_dark": {
+    "message": "深色"
+  },
+  "settings_color_mode_saving": {
+    "message": "正在更新颜色模式…"
+  },
   "settings_language_legend": {
     "message": "显示语言"
   },

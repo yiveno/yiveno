@@ -37,10 +37,19 @@
   --scrollbar-thumb: var(--border);
   --scrollbar-track: transparent;
 
-  color-scheme: light dark;
+  /* color-scheme 随 data-color-scheme 走（见下方）；禁写死 light dark 以免强制浅色时原生控件仍跟系统深 */
   font-family: var(--font-sans);
   color: var(--on-surface);
   background: var(--surface);
+}
+
+/* 原生控件 / 滚动条跟单点判定，不跟系统媒体 */
+:root[data-color-scheme='light'] {
+  color-scheme: light;
+}
+
+:root[data-color-scheme='dark'] {
+  color-scheme: dark;
 }
 
 body {

@@ -21,6 +21,7 @@ export const APP_ICON_NAMES = [
   'circle_alert',
   'cloud',
   'content_copy',
+  'contrast',
   'database',
   'delete',
   'download',
@@ -85,6 +86,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   circle_alert: 'CircleAlert',
   cloud: 'Cloud',
   content_copy: 'Copy',
+  contrast: 'Contrast',
   database: 'Database',
   delete: 'Trash2',
   download: 'Download',
@@ -209,6 +211,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   content_copy: [
     ['rect', { width: '8', height: '4', x: '8', y: '2', rx: '1', ry: '1' }],
     ['path', { d: 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2' }]
+  ] as const,
+  /** Lucide Contrast：外观 / 颜色模式 */
+  contrast: [
+    ['circle', { cx: '12', cy: '12', r: '10' }],
+    ['path', { d: 'M12 18a6 6 0 0 0 0-12v12z' }]
   ] as const,
   // Lucide Database：设置 · 数据管理
   database: [
