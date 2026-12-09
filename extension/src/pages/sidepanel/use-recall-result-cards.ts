@@ -13,9 +13,11 @@ import {
 } from '@/core/recall/condition-credibility'
 import { resolveNextRecallVisibleCount } from '@/core/recall/recall-result-visible-count'
 import type { RecallDialogState } from '@/core/recall/merge-recall-dialog-turn'
-import { commitRecallOutcome } from '@/application/recall/commit-recall-outcome'
-import type { RecallOutcomeSessionState } from '@/application/recall/commit-recall-outcome'
-import { recordOpenConfirmOutcomePair } from '@/application/recall/record-open-confirm-outcome'
+import type { RecallOutcomeSessionState } from '@/core/recall/recall-outcome-session'
+import {
+  commitRecallOutcomeLazy,
+  recordOpenConfirmOutcomePairLazy
+} from '@/pages/sidepanel/recall-outcome-lazy'
 import {
   navigateActiveTab,
   portraitPromoteOnConfirm,
@@ -191,7 +193,7 @@ export function useRecallResultCards(
       void recordRecallDismiss({ ids }).catch(() => {
         // 忽略：反馈失败不阻塞继续补线索
       })
-      void commitRecallOutcome({
+      void commitRecallOutcomeLazy({
         state: outcomeSession.value,
         reason: 'dismiss'
       })
@@ -270,7 +272,7 @@ export function useRecallResultCards(
     }
     const confirmClue = outcomeSession.value.effectiveClue.trim()
     if (confirmClue) {
-      void recordOpenConfirmOutcomePair({
+      void recordOpenConfirmOutcomePairLazy({
         effectiveClue: confirmClue,
         targetId: memoryItemId
       }).catch(() => {

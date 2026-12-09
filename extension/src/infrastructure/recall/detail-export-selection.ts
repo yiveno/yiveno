@@ -28,4 +28,4 @@ export function invertDetailExportSelection(
   return next
 }
 
-export { DETAIL_EXPORT_MIN_ITEMS } from '@/core/recall/detail-export'
+export { DETAIL_EXPORT_MIN_ITEMS } from '@/core/recall/detail-export-limits'

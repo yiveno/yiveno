@@ -1,14 +1,27 @@
-import type { z } from 'zod'
+/**
+ * chrome.storage.local 读写辅助。
+ * 不用 `import type { z } from 'zod'`——Rolldown 仍会把 Zod 打进引用方首帧。
+ */
 
 import { logger } from '@/infrastructure/logging/logger'
 
+/** 与 Zod safeParse 结果结构兼容（调用方传入 schema，本文件不依赖 zod 运行时）。 */
+type SafeParseSuccess<T> = { success: true; data: T }
+type SafeParseFailure = { success: false; error: { issues: unknown[] } }
+type SafeParseResult<T> = SafeParseSuccess<T> | SafeParseFailure
+
+/** 最小 schema 面：只要有 safeParse 即可。 */
+export type ChromeStorageSchema<T> = {
+  safeParse: (data: unknown) => SafeParseResult<T>
+}
+
 /**
- * 读取 chrome.storage.local 中的 JSON 值并用 Zod 校验。
+ * 读取 chrome.storage.local 中的 JSON 值并用 schema 校验。
  * 键不存在或校验失败时返回 null。
  */
 export async function readChromeStorageLocal<T>(
   key: string,
-  schema: z.ZodType<T>
+  schema: ChromeStorageSchema<T>
 ): Promise<T | null> {
   const result = await chrome.storage.local.get(key)
   const raw = result[key]

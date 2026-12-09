@@ -5,7 +5,7 @@
 
 import { computed, type ComputedRef, type Ref, ref } from 'vue'
 
-import type { RecallWaitProgressSnapshot } from '@/core/recall/recall-telemetry'
+import type { RecallWaitProgressSnapshot } from '@/core/recall/recall-telemetry-model'
 import {
   advanceRecallVisibleProgress,
   messageKeyForUnderstandingWaitTier,

@@ -14,7 +14,13 @@ import { recordMemoryOpen } from '@/application/memory/record-memory-open'
 import { recallService } from '@/application/recall/recall-service'
 import { speechRecognitionLangForUiLocale } from '@/core/speech/speech-dictation'
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
+import {
+  isVoiceRecallEmptyNoMatch,
+  pickVoiceRecallOpenCandidate
+} from '@/core/recall/pick-voice-recall-open-candidate'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
+
+export { isVoiceRecallEmptyNoMatch, pickVoiceRecallOpenCandidate }
 import { resolveUiLocale } from '@/core/i18n/ui-locale'
 import type { OffscreenSpeechDictationResponse } from '@/core/messaging/offscreen-speech'
 import {
@@ -113,14 +119,6 @@ export async function runVoiceDictationPreferOffscreen(): Promise<
 }
 
 /**
- * 语音快捷键自动打开的首选候选：列表第一个 = topPick ?? alsoPossible[0]。
- * 不设信度门 / 分差门。
- */
-export function pickVoiceRecallOpenCandidate(result: RecallResult): RecallMatch | null {
-  return result.topPick ?? result.alsoPossible[0] ?? null
-}
-
-/**
  * 打开首选候选新标签。
  * 自动打开 ≠ 用户点击确认：不写 open_confirm 正例；仅导航成功后记 memory open。
  */
@@ -157,11 +155,6 @@ export async function autoOpenRecallCandidate(
     })
     return { opened: false }
   }
-}
-
-/** 是否为零候选（只通知、不打开）。 */
-export function isVoiceRecallEmptyNoMatch(result: RecallResult): boolean {
-  return pickVoiceRecallOpenCandidate(result) === null
 }
 
 /**

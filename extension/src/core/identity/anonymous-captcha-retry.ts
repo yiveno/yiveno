@@ -3,7 +3,7 @@
  * 失败态靠系统自愈重试；UI 只作次级状态说明，不要求用户操作。
  */
 
-import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session'
+import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session-model'
 
 /** 准备阶段云端验证状态（Gate / 首存空态共用）。 */
 export type CloudPreparationStatus = 'preparing' | 'ready' | 'failed'

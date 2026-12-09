@@ -3,13 +3,15 @@
  * 供可见 UI（如 Side Panel 空态）经 `storage.onChanged` 重探；非全库总线。
  */
 
-export const MEMORY_VAULT_REVISION_LOCAL_KEY = 'yiveno.memoryVaultRevision'
+import {
+  LEGACY_MEMORY_REVISION_PRE_VAULT_KEY,
+  MEMORY_VAULT_REVISION_LOCAL_KEY
+} from '@/infrastructure/storage/memory-vault-revision-key'
 
-/**
- * Vault 改名前的 local key（读旧写新删旧）。
- * 字面值保留供迁移与 grep 例外对账；勿作新写入目标。
- */
-export const LEGACY_MEMORY_REVISION_PRE_VAULT_KEY = 'yiveno.memoryLibraryRevision'
+export {
+  LEGACY_MEMORY_REVISION_PRE_VAULT_KEY,
+  MEMORY_VAULT_REVISION_LOCAL_KEY
+} from '@/infrastructure/storage/memory-vault-revision-key'
 
 function parseRevision(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0

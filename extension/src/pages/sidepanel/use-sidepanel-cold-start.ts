@@ -39,18 +39,18 @@ import {
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   type ChromeBookmarkImportState
-} from '@/core/memory/chrome-bookmark-import-state'
+} from '@/core/memory/chrome-bookmark-import-state-model'
 import {
   shouldShowColdStartGate,
   shouldShowColdStartPostReleaseBanner,
   COLD_START_POST_RELEASE_BANNER_TTL_MS,
   type ColdStartPipelineState
-} from '@/core/memory/cold-start-pipeline-state'
-import { USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
+} from '@/core/memory/cold-start-pipeline-state-model'
+import { USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings-model'
 import {
   coldStartEnrichmentBatchProgressRatio,
   type ColdStartEnrichmentBatch
-} from '@/core/memory/cold-start-enrichment-batch'
+} from '@/core/memory/cold-start-enrichment-batch-model'
 import { shouldShowFirstSaveGuidance } from '@/core/capture/install-onboarding'
 import {
   getRecallShellIdleEmptyCopy,
@@ -93,7 +93,7 @@ import {
   readFirstDataEncouragementShown,
   RECALL_PREFILL_SESSION_KEY
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
+import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 import { showAppToast } from '@/infrastructure/ui/use-app-toast'
 
 /**

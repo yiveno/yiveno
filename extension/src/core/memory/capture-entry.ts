@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export type { CaptureEntry } from '@/core/memory/capture-entry-model'
+
 /**
  * MemoryItem 捕获入口。
  * - popup：遗留 capture 入口枚举（原 Action Popup 时代默认来源；≠ 现行 Side Panel 主壳）
@@ -25,5 +27,3 @@ export const CaptureEntrySchema = z.enum([
   'region_capture', // 框选保存
   'manual' // Vault 手动录入
 ])
-
-export type CaptureEntry = z.infer<typeof CaptureEntrySchema>

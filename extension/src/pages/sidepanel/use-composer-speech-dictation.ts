@@ -7,7 +7,7 @@
 
 import { onUnmounted, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 
-import { RECALL_CLUE_MAX_CHARS } from '@/core/messaging/recall-messages'
+import { RECALL_CLUE_MAX_CHARS } from '@/core/recall/recall-clue-limits'
 import { clampRecallClueText } from '@/core/recall/clamp-recall-clue-text'
 import {
   composeSpeechDictationWithCaretSuffix,

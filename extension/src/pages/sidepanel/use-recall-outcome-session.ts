@@ -15,11 +15,11 @@ import {
 } from '@/core/recall/recall-shell-empty-copy'
 import { t } from '@/infrastructure/i18n/t'
 import {
-  commitRecallOutcome,
   createRecallOutcomeSessionState,
   withFinalizedLastOpenDwell,
   type RecallOutcomeSessionState
-} from '@/application/recall/commit-recall-outcome'
+} from '@/core/recall/recall-outcome-session'
+import { commitRecallOutcomeLazy } from '@/pages/sidepanel/recall-outcome-lazy'
 import type { createRecallTelemetryRecorder } from '@/infrastructure/analytics/recall-telemetry-recorder'
 
 export type UseRecallOutcomeSessionOptions = {
@@ -169,7 +169,7 @@ export function useRecallOutcomeSession(
       return
     }
     try {
-      const result = await commitRecallOutcome({ state, sessionStopped, reason })
+      const result = await commitRecallOutcomeLazy({ state, sessionStopped, reason })
       if (result.settleWritten) {
         outcomeSession.value = {
           ...outcomeSession.value,

@@ -1178,7 +1178,8 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 | `GENERATE_PORTRAIT_CLUSTERS`                      | 画像待确认项语义聚类（SW 执行；UI 不直引 application）                                                                           |
 | `GENERATE_PORTRAIT_NARRATIVE`                     | 画像总述 LLM 叙事（SW 执行；失败回退确定性文案）                                                                                 |
 | `PORTRAIT_APPROVE_FACT` / `PORTRAIT_DECLINE_FACT` | 批准 / 忽略推断画像事实                                                                                                          |
-| `RESOLVE_CAPTURE_ECHO`                            | 划词保存后回响：SW 查库+解析（content 首帧不拖 core/recall / Zod）                                                               |
+| `RESOLVE_CAPTURE_ECHO`                            | 划词保存后回响：SW 查库+解析（content 首帧不拖 core/recall / Zod；不计 shown）                                                   |
+| `CAPTURE_ECHO_SHOWN`                              | 回响已写入 DOM 后记 shown（未展示不计）                                                                                          |
 | `CAPTURE_ECHO_OPEN_CLICKED`                       | 回响「展开参考」点击埋点（与 shown 会话配对）                                                                                    |
 | `GET_CHROME_BOOKMARK_IMPORT_STATUS`               | 导入进度                                                                                                                         |
 | `ENSURE_CHROME_BOOKMARKS_IMPORTED`                | Settings 重新导入 Chrome 书签（ensure；须已授权 ingest）                                                                         |

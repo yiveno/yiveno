@@ -138,7 +138,11 @@ export function parseContentVoiceFeedbackMessage(
     type: 'SHOW_VOICE_FEEDBACK',
     message: value.message
   }
-  if (typeof value.title === 'string') {
+  if ('title' in value) {
+    // 非法 title（非字符串）→ 整条消息拒绝，避免页内横幅吃脏数据
+    if (typeof value.title !== 'string' || value.title.length < 1) {
+      return null
+    }
     message.title = value.title
   }
   return message

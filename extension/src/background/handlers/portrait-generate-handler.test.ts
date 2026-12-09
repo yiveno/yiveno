@@ -43,7 +43,6 @@ const emptyView = {
   groups: [],
   pendingNarrative: '',
   clusters: [],
-  hiddenPendingItems: [],
   hiddenPendingCount: 0,
   factSignature: 'sig'
 }
@@ -97,5 +96,65 @@ describe('handleGeneratePortraitNarrative', () => {
       locale: 'en'
     })
     expect(response).toEqual({ ok: true, text: 'hello', source: 'llm' })
+    expect(narrativeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        view: expect.objectContaining({ hiddenPendingItems: [] })
+      })
+    )
+  })
+})
+
+describe('画像大库边界（消息 Zod 上限对齐域模型）', () => {
+  beforeEach(() => {
+    clustersMock.mockReset()
+    narrativeMock.mockReset()
+  })
+
+  it('sourceNoteRefs 64 → 聚类解析通过', async () => {
+    clustersMock.mockResolvedValue({
+      clusters: [],
+      source: 'cooccurrence',
+      signature: 's'
+    })
+    const response = await handleGeneratePortraitClusters({
+      items: [
+        {
+          factId: 'f1',
+          value: 'v',
+          credibility: 0.5,
+          state: 'pending',
+          sourceNoteRefs: Array.from({ length: 64 }, (_, i) => `note:${i}`)
+        }
+      ],
+      locale: 'en'
+    })
+    expect(response.ok).toBe(true)
+  })
+
+  it('clusters 60 → 叙事解析通过', async () => {
+    narrativeMock.mockResolvedValue({ text: 'n', source: 'deterministic' })
+    const clusters = Array.from({ length: 60 }, (_, i) => ({
+      clusterId: `c${i}`,
+      label: `L${i}`,
+      count: 1,
+      items: [{ factId: `f${i}`, line: 'l', value: 'v', credibility: 0.4 }]
+    }))
+    const response = await handleGeneratePortraitNarrative({
+      view: { ...emptyView, clusters },
+      locale: 'en'
+    })
+    expect(response.ok).toBe(true)
+  })
+
+  it('叙事不要求 hiddenPendingItems 全量', async () => {
+    narrativeMock.mockResolvedValue({ text: 'n', source: 'llm' })
+    const response = await handleGeneratePortraitNarrative({
+      view: {
+        ...emptyView,
+        hiddenPendingCount: 120
+      },
+      locale: 'zh_CN'
+    })
+    expect(response.ok).toBe(true)
   })
 })

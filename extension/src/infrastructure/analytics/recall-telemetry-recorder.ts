@@ -12,13 +12,12 @@ import type {
   RecallWaitAbandonReason,
   RecallWaitProgressSnapshot,
   RecallTelemetryEvent
-} from '@/core/recall/recall-telemetry'
+} from '@/core/recall/recall-telemetry-model'
 import {
   previewRecallClue,
   RECALL_TTE_TASK_TIMEOUT_MS,
   truncateRecallTelemetryAnchor
-} from '@/core/recall/recall-telemetry'
-import { appendRecallTelemetryEvent } from '@/infrastructure/analytics/recall-telemetry-store'
+} from '@/core/recall/recall-telemetry-model'
 
 interface ActiveRecallTelemetryTask {
   taskId: string
@@ -39,8 +38,13 @@ function nowIso(): string {
 let appendChain: Promise<void> = Promise.resolve()
 
 function emit(event: RecallTelemetryEvent): void {
+  // 动态加载 store（含 Zod schema），避免 Side Panel 首帧静态拖入 Zod
   appendChain = appendChain
-    .then(() => appendRecallTelemetryEvent(event))
+    .then(async () => {
+      const { appendRecallTelemetryEvent } =
+        await import('@/infrastructure/analytics/recall-telemetry-store')
+      return appendRecallTelemetryEvent(event)
+    })
     .catch(() => {
       // 忽略：埋点失败不挡 Recall
     })

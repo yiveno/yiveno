@@ -87,6 +87,8 @@ import type {
   CaptureTextExcerptMessage,
   CaptureEchoOpenClickedMessage,
   CaptureEchoOpenClickedResponse,
+  CaptureEchoShownMessage,
+  CaptureEchoShownResponse,
   ResolveCaptureEchoMessage,
   ResolveCaptureEchoSuccessResponse,
   MemoryBackgroundResponse
@@ -217,6 +219,17 @@ export async function resolveCaptureEchoViaBackground(
   return sendBackgroundMessage({
     scope: 'background',
     type: 'RESOLVE_CAPTURE_ECHO',
+    payload
+  })
+}
+
+/** 回响已展示后记 shown（返回 session 供点击配对）。 */
+export async function recordCaptureEchoShownViaBackground(
+  payload: CaptureEchoShownMessage['payload']
+): Promise<CaptureEchoShownResponse | MemoryBackgroundResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'CAPTURE_ECHO_SHOWN',
     payload
   })
 }

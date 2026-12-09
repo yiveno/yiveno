@@ -61,6 +61,7 @@ import { parseGetBookmarkVaultTreePayload } from '@/core/messaging/import-messag
 import { handleMcpRecallEvidence } from '@/background/handlers/mcp-handler'
 import {
   handleCaptureEchoOpenClicked,
+  handleCaptureEchoShown,
   handleResolveCaptureEcho
 } from '@/background/handlers/capture-echo-handler'
 import {
@@ -245,6 +246,8 @@ async function dispatchBackgroundMessage(
       return handleCaptureRegionPreview(mergeCapturePreviewTabContext(message.payload, sender))
     case 'RESOLVE_CAPTURE_ECHO':
       return handleResolveCaptureEcho(message.payload)
+    case 'CAPTURE_ECHO_SHOWN':
+      return handleCaptureEchoShown(message.payload)
     case 'CAPTURE_ECHO_OPEN_CLICKED':
       return handleCaptureEchoOpenClicked(message.payload)
     case 'RECALL_WITH_CLUE':

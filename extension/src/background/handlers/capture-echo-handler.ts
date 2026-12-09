@@ -1,5 +1,5 @@
 /**
- * 保存时回响：SW 内查库 + 解析 + 埋点（content 首帧不拖 core/recall / Zod）。
+ * 保存时回响：SW 内查库 + 解析；shown 埋点在 content 展示 DOM 后另报。
  */
 
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
@@ -9,8 +9,10 @@ import { buildCaptureEchoVaultQuery, resolveCaptureEcho } from '@/core/recall/re
 import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 import {
   parseCaptureEchoOpenClickedPayload,
+  parseCaptureEchoShownPayload,
   parseResolveCaptureEchoPayload,
   type CaptureEchoOpenClickedResponse,
+  type CaptureEchoShownResponse,
   type MemoryBackgroundResponse,
   type ResolveCaptureEchoSuccessResponse
 } from '@/core/messaging/memory-messages'
@@ -28,7 +30,7 @@ function toErrorResponse(error: unknown): MemoryBackgroundResponse {
   }
 }
 
-/** 划词保存后回响：候选池检索 → Top1 解析 → 展示 DTO + shown 埋点。 */
+/** 划词保存后回响：候选池检索 → Top1 解析 → 展示 DTO（不计 shown）。 */
 export async function handleResolveCaptureEcho(
   payload: unknown
 ): Promise<ResolveCaptureEchoSuccessResponse | MemoryBackgroundResponse> {
@@ -71,16 +73,27 @@ export async function handleResolveCaptureEcho(
       tier: hit.tier
     }
 
-    const telemetrySession = recordCaptureEchoShown({
-      memoryItemId: echo.memoryItemId,
-      tier: hit.tier
-    })
-
-    return { ok: true, echo, telemetrySession }
+    return { ok: true, echo }
   } catch (error) {
     logger.warn('Capture', '保存时回响解析失败', {
       error: error instanceof Error ? error.message : String(error)
     })
+    return toErrorResponse(error)
+  }
+}
+
+/** content 已把回响写进 DOM 后记 shown。 */
+export function handleCaptureEchoShown(
+  payload: unknown
+): CaptureEchoShownResponse | MemoryBackgroundResponse {
+  try {
+    const input = parseCaptureEchoShownPayload(payload)
+    const telemetrySession = recordCaptureEchoShown({
+      memoryItemId: input.memoryItemId,
+      tier: input.tier
+    })
+    return { ok: true, telemetrySession }
+  } catch (error) {
     return toErrorResponse(error)
   }
 }

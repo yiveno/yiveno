@@ -1,10 +1,10 @@
 /**
  * 会话作废 / 被挤掉退登后：账号桶已回迁到本地档的提示（chrome.storage.session）。
  * 文案须感知 flush 成败（诚实归因）；与 displaced elsewhere 软条独立。
+ * 手写校验（无 Zod），避免 Side Panel 首帧拖入 Zod 运行时。
  */
 
-import { z } from 'zod'
-
+import type { ChromeStorageSchema } from '@/infrastructure/storage/chrome-storage-local'
 import {
   readChromeStorageSession,
   removeChromeStorageSession,
@@ -13,13 +13,28 @@ import {
 
 export const SIGN_OUT_REMAP_NOTICE_KEY = 'yiveno:sign_out_remap_notice' as const
 
-const NoticeSchema = z.object({
+export type SignOutRemapNotice = {
   /** 退登前 flush 是否成功 */
-  flushOk: z.boolean(),
-  at: z.number().finite()
-})
+  flushOk: boolean
+  at: number
+}
 
-export type SignOutRemapNotice = z.infer<typeof NoticeSchema>
+const NoticeSchema: ChromeStorageSchema<SignOutRemapNotice> = {
+  safeParse(value: unknown) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return { success: false, error: { issues: [{ message: 'not_object' }] } }
+    }
+    const record = value as Record<string, unknown>
+    if (
+      typeof record.flushOk !== 'boolean' ||
+      typeof record.at !== 'number' ||
+      !Number.isFinite(record.at)
+    ) {
+      return { success: false, error: { issues: [{ message: 'shape' }] } }
+    }
+    return { success: true, data: { flushOk: record.flushOk, at: record.at } }
+  }
+}
 
 /** 读取待展示的回迁提示；无则 null。 */
 export async function readSignOutRemapNotice(): Promise<SignOutRemapNotice | null> {

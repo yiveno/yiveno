@@ -1,7 +1,7 @@
 import {
   scoreRecallEvidenceEcs,
   truncateRecallTelemetryAnchor
-} from '@/core/recall/recall-telemetry'
+} from '@/core/recall/recall-telemetry-model'
 
 /** TTE evidenceVisible 所需卡片字段（与 RecallCardModel 子集对齐）。 */
 export interface RecallEvidenceCardInput {

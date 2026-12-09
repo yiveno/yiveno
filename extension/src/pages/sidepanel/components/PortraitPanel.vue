@@ -9,6 +9,7 @@ import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
 import {
   collectPendingItemsFromPortraitSummary,
+  PORTRAIT_CLUSTER_INPUT_CAP,
   replacePortraitSummaryClusters,
   type PortraitSummary
 } from '@/core/portrait/build-portrait-summary'
@@ -20,7 +21,9 @@ import {
   buildPortraitSummaryViewModel,
   type PortraitSummaryViewModel
 } from '@/core/portrait/render-portrait-summary'
+import type { PortraitNarrativeWireView } from '@/core/messaging/recall-messages'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import { logger } from '@/infrastructure/logging/logger'
 import {
   generatePortraitClustersViaBackground,
   generatePortraitNarrativeViaBackground,
@@ -28,6 +31,15 @@ import {
   portraitApproveFact,
   portraitDeclineFact
 } from '@/infrastructure/messaging/background-client'
+
+/** 与 portrait-facts sources 并集上限对齐；发送前确定性裁剪。 */
+const PORTRAIT_WIRE_SOURCE_NOTE_REFS_MAX = 64
+
+/** 叙事消息不传 hiddenPendingItems 全量。 */
+function toPortraitNarrativeWireView(view: PortraitSummaryViewModel): PortraitNarrativeWireView {
+  const { hiddenPendingItems: _omit, ...wire } = view
+  return wire
+}
 import { createAssistantTurn } from '@/pages/sidepanel/build-assistant-turn'
 import {
   portraitActionFailureToastKey,
@@ -123,32 +135,46 @@ function schedulePortraitClusterThenNarrative(
 ): void {
   const { clusterItems } = collectPendingItemsFromPortraitSummary(summary)
   const locale = getEffectiveUiLocale()
+  const requestSignature = initialView.factSignature
   void (async () => {
     let view = initialView
     if (clusterItems.length > 0) {
       const clustered = await generatePortraitClustersViaBackground({
-        items: clusterItems.map(item => ({
+        items: clusterItems.slice(0, PORTRAIT_CLUSTER_INPUT_CAP).map(item => ({
           factId: item.factId,
           value: item.value,
           credibility: item.credibility,
           state: item.state,
-          sourceNoteRefs: [...item.sourceNoteRefs]
+          sourceNoteRefs: [...item.sourceNoteRefs].slice(0, PORTRAIT_WIRE_SOURCE_NOTE_REFS_MAX)
         })),
         locale
       }).catch(() => null)
+      if (clustered && !clustered.ok) {
+        logger.warn('Portrait', '语义聚类消息失败', { errorCode: clustered.errorCode })
+      }
       if (clustered?.ok && (clustered.source === 'llm' || clustered.source === 'cache')) {
-        const nextSummary = replacePortraitSummaryClusters(summary, clustered.clusters)
-        view = buildPortraitSummaryViewModel(nextSummary, t)
-        conversationTurns.value = conversationTurns.value.map(turn => {
-          if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
-            return turn
-          }
-          return {
-            ...turn,
-            text: view.empty ? view.emptyText : turn.text,
-            portraitSummaryView: view
-          }
-        })
+        const current = conversationTurns.value.find(
+          turn => turn.role === 'assistant' && turn.id === turnId
+        )
+        // 聚类回写前校验 factSignature：用户已批准/忽略则丢弃过期聚类
+        if (
+          current?.role === 'assistant' &&
+          current.portraitSummaryView &&
+          current.portraitSummaryView.factSignature === requestSignature
+        ) {
+          const nextSummary = replacePortraitSummaryClusters(summary, clustered.clusters)
+          view = buildPortraitSummaryViewModel(nextSummary, t)
+          conversationTurns.value = conversationTurns.value.map(turn => {
+            if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
+              return turn
+            }
+            return {
+              ...turn,
+              text: view.empty ? view.emptyText : turn.text,
+              portraitSummaryView: view
+            }
+          })
+        }
       }
     }
     schedulePortraitNarrativeRefresh(turnId, view)
@@ -164,11 +190,15 @@ function schedulePortraitNarrativeRefresh(turnId: string, view: PortraitSummaryV
   }
   const signature = view.factSignature
   void generatePortraitNarrativeViaBackground({
-    view,
+    view: toPortraitNarrativeWireView(view),
     locale: getEffectiveUiLocale()
   })
     .then(result => {
-      if (!result.ok || result.source === 'deterministic') {
+      if (!result.ok) {
+        logger.warn('Portrait', '叙事消息失败', { errorCode: result.errorCode })
+        return
+      }
+      if (result.source === 'deterministic') {
         return
       }
       conversationTurns.value = conversationTurns.value.map(turn => {

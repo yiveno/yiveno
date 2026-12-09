@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 
-import { RECALL_CLUE_MAX_CHARS } from '@/core/messaging/recall-messages'
+import { RECALL_CLUE_MAX_CHARS } from '@/core/recall/recall-clue-limits'
 import {
   clampRecallClueText,
   remainingRecallClueInsertCapacity

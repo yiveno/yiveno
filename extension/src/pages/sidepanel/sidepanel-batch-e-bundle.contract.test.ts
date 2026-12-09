@@ -1,5 +1,5 @@
 /**
- * Batch E：Side Panel 源码契约——首帧不静态拖画像 application / 异步加载 PortraitPanel。
+ * Batch E/E2：Side Panel 源码契约——PortraitPanel 不直引 application；首帧静态挂载。
  */
 
 import { readFileSync } from 'node:fs'
@@ -13,12 +13,11 @@ const sidePanelSource = readFileSync(join(dir, 'SidePanel.vue'), 'utf8')
 const portraitPanelSource = readFileSync(join(dir, 'components/PortraitPanel.vue'), 'utf8')
 
 describe('Side Panel Batch E 包体积契约', () => {
-  it('PortraitPanel 经 defineAsyncComponent 异步加载', () => {
-    expect(sidePanelSource).toContain('defineAsyncComponent')
-    expect(sidePanelSource).toMatch(/defineAsyncComponent\s*\(\s*\(\)\s*=>\s*import\(/)
-    expect(sidePanelSource).not.toMatch(
+  it('PortraitPanel 静态引入（E2：~2KB gzip，取消 async 空窗）', () => {
+    expect(sidePanelSource).toMatch(
       /import\s+PortraitPanel\s+from\s+['"]@\/pages\/sidepanel\/components\/PortraitPanel\.vue['"]/
     )
+    expect(sidePanelSource).not.toContain('defineAsyncComponent')
   })
 
   it('PortraitPanel 不直引 application 层聚类/叙事', () => {
@@ -26,5 +25,10 @@ describe('Side Panel Batch E 包体积契约', () => {
     expect(portraitPanelSource).not.toContain('@/application/portrait/generate-portrait-narrative')
     expect(portraitPanelSource).toContain('generatePortraitClustersViaBackground')
     expect(portraitPanelSource).toContain('generatePortraitNarrativeViaBackground')
+  })
+
+  it('SidePanel 不静态引 application/voice-recall-open', () => {
+    expect(sidePanelSource).not.toContain('@/application/recall/voice-recall-open')
+    expect(sidePanelSource).toContain('@/core/recall/pick-voice-recall-open-candidate')
   })
 })

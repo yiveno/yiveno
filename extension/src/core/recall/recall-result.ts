@@ -1,12 +1,10 @@
-import type { z } from 'zod'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { formatSavedTitleForUserDisplay } from '@/core/recall/clue-plain-url'
 import { explainRecallMatch, getRecallMatchFieldLabel } from '@/core/recall/explain-recall-match'
-import type { TopicDescriptorSchema } from '@/core/recall/parse-recall-clue-types'
 import type { ScoredCondition } from '@/core/recall/condition-credibility'
-import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import type { ParsedRecallClue, TopicDescriptor } from '@/core/recall/parse-recall-clue-types'
 import type { BehaviorPreferenceRankingMeta } from '@/core/behavior/build-behavior-preference-result'
 import type { PortraitSummary } from '@/core/portrait/build-portrait-summary'
 import type { RecallFramingFacts } from '@/core/recall/recall-framing-facts'
@@ -128,7 +126,7 @@ export interface RecallResult {
    * 解析后的 Topic 信息（Gap 3 落地）。
    * 仅当 parsed.topic 存在时填充；不含 source/strength 等管线内部字段。
    */
-  topic?: z.infer<typeof TopicDescriptorSchema>
+  topic?: TopicDescriptor
   /** 合并后（或单轮）解析结果；供追问模板；噪音拒绝时可能缺省。 */
   parsed?: ParsedRecallClue
   /**

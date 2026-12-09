@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   markAccumulatedForDialogState,
   toCloneableAccumulated
@@ -18,7 +18,7 @@ import {
 import {
   ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY,
   type AnonymousCaptchaFailureReason
-} from '@/core/identity/pending-anonymous-session'
+} from '@/core/identity/pending-anonymous-session-model'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
@@ -45,7 +45,6 @@ import {
 import { parseRecallVisibleProgressMessage } from '@/core/messaging/ui-messages'
 import { tRecallError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
-import { commitRecallOutcome } from '@/application/recall/commit-recall-outcome'
 import { buildPortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
 import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import {
@@ -73,7 +72,7 @@ import {
   VOICE_RECALL_HANDOFF_SESSION_KEY,
   type VoiceRecallHandoffPayload
 } from '@/infrastructure/storage/voice-recall-handoff-storage'
-import { pickVoiceRecallOpenCandidate } from '@/application/recall/voice-recall-open'
+import { pickVoiceRecallOpenCandidate } from '@/core/recall/pick-voice-recall-open-candidate'
 import type { RecallResult } from '@/core/recall/recall-result'
 import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
 import {
@@ -100,18 +99,15 @@ import RecallComposer from '@/pages/sidepanel/components/RecallComposer.vue'
 import RecallPageContextControls from '@/pages/sidepanel/components/RecallPageContextControls.vue'
 import ColdStartGate from '@/pages/sidepanel/components/ColdStartGate.vue'
 import type { PortraitPanelExposed } from '@/pages/sidepanel/portrait-panel-api'
-
-/** 异步加载：首帧不把画像 application / LLM 路径打进 sidepanel 主包。 */
-const PortraitPanel = defineAsyncComponent(
-  () => import('@/pages/sidepanel/components/PortraitPanel.vue')
-)
+import PortraitPanel from '@/pages/sidepanel/components/PortraitPanel.vue'
 import type { PageContextMode } from '@/core/recall/page-context-mode'
 import type { RecallSourceScope } from '@/core/recall/recall-source-scope'
 import { createAssistantTurn } from '@/pages/sidepanel/build-assistant-turn'
 import type { ConversationTurn, AssistantTurn } from '@/pages/sidepanel/recall-conversation-types'
 import { useRecallShellScroll } from '@/pages/sidepanel/use-recall-shell-scroll'
 import type { RecallDialogState } from '@/core/recall/merge-recall-dialog-turn'
-import { shouldOfferRecallOutcomeExitPrompt } from '@/application/recall/commit-recall-outcome'
+import { shouldOfferRecallOutcomeExitPrompt } from '@/core/recall/recall-outcome-session'
+import { commitRecallOutcomeLazy } from '@/pages/sidepanel/recall-outcome-lazy'
 import { createRecallTelemetryRecorder } from '@/infrastructure/analytics/recall-telemetry-recorder'
 import { bucketSemanticNoteScore } from '@/core/recall/semantic-note-score-bucket'
 import { useRecallVisibleProgress } from '@/pages/sidepanel/use-recall-visible-progress'
@@ -1282,7 +1278,7 @@ async function runRecall(
         sawNoMatchFinal: true,
         dismissedPending: false
       }
-      void commitRecallOutcome({
+      void commitRecallOutcomeLazy({
         state: outcomeSession.value,
         reason: 'no_match'
       })

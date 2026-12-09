@@ -1,11 +1,15 @@
 import { z } from 'zod'
 
-import type { UiLocalePreference } from '@/core/i18n/ui-locale'
+import type { UserSettings } from '@/core/settings/user-settings-model'
+import {
+  DEFAULT_USER_SETTINGS,
+  USER_SETTINGS_STORAGE_KEY
+} from '@/core/settings/user-settings-model'
 
-/** chrome.storage.local 中的用户设置键。 */
-export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
+export type { UserSettings } from '@/core/settings/user-settings-model'
+export { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY }
 
-/** 用户可配置项（Settings 页写入）。 */
+/** 用户可配置项（Settings 页写入）— Zod 校验。 */
 export const UserSettingsSchema = z.object({
   /** 划词后显示保存浮层。 */
   selectionToolbarEnabled: z.boolean(),
@@ -90,25 +94,6 @@ export const UserSettingsPatchSchema = z.object({
   uiLocalePreference: z.enum(['system', 'en', 'zh_CN']).optional(),
   voiceRecallOpenEnabled: z.boolean().optional()
 })
-
-export type UserSettings = z.infer<typeof UserSettingsSchema>
-
-/** 默认用户设置。 */
-export const DEFAULT_USER_SETTINGS: UserSettings = {
-  selectionToolbarEnabled: true,
-  aiFeaturesEnabled: true,
-  contentExtractEnabled: false,
-  linkStatusSweepEnabled: true,
-  chromeBookmarkIngestEnabled: false,
-  chromeBookmarkSyncEnabled: false,
-  mcpReadOnlyEnabled: false,
-  recallOutcomePairSoftAdjustEnabled: true,
-  dualThreadLocalLearningEnabled: false,
-  dualThreadContributeAggregatesEnabled: false,
-  behaviorHistoryEnabled: false,
-  uiLocalePreference: 'system' satisfies UiLocalePreference,
-  voiceRecallOpenEnabled: true
-}
 
 /** 合并局部更新并校验。 */
 export function mergeUserSettings(

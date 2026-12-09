@@ -1,14 +1,18 @@
-import type { z } from 'zod'
+/**
+ * chrome.storage.session 读写辅助。
+ * 与 chrome-storage-local 同：不用 `import type { z } from 'zod'`，避免 Rolldown 把 Zod 打进引用方。
+ */
 
 import { logger } from '@/infrastructure/logging/logger'
+import type { ChromeStorageSchema } from '@/infrastructure/storage/chrome-storage-local'
 
 /**
- * 读取 chrome.storage.session 中的 JSON 值并用 Zod 校验。
+ * 读取 chrome.storage.session 中的 JSON 值并用 schema 校验。
  * 键不存在或校验失败时返回 null。
  */
 export async function readChromeStorageSession<T>(
   key: string,
-  schema: z.ZodType<T>
+  schema: ChromeStorageSchema<T>
 ): Promise<T | null> {
   const result = await chrome.storage.session.get(key)
   const raw = result[key]

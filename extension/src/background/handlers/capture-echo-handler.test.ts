@@ -1,5 +1,5 @@
 /**
- * 保存时回响 handler：无命中 / 有命中 DTO。
+ * 保存时回响 handler：解析不计 shown；展示后 CAPTURE_ECHO_SHOWN 才计数。
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,6 +39,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 
 import {
   handleCaptureEchoOpenClicked,
+  handleCaptureEchoShown,
   handleResolveCaptureEcho
 } from '@/background/handlers/capture-echo-handler'
 
@@ -57,9 +58,10 @@ describe('handleResolveCaptureEcho', () => {
     const response = await handleResolveCaptureEcho({ selectedText: 'hi' })
     expect(response).toEqual({ ok: true, echo: null })
     expect(searchVaultMock).not.toHaveBeenCalled()
+    expect(recordShownMock).not.toHaveBeenCalled()
   })
 
-  it('有命中 → DTO + telemetrySession', async () => {
+  it('有命中 → DTO 且不计 shown', async () => {
     searchVaultMock.mockResolvedValue({ items: [{ id: 'a' }], total: 1 })
     resolveEchoMock.mockReturnValue({
       item: {
@@ -80,11 +82,6 @@ describe('handleResolveCaptureEcho', () => {
       hasNote: true,
       preview: 'note'
     })
-    recordShownMock.mockReturnValue({
-      taskId: '22222222-2222-4222-8222-222222222222',
-      traceId: '22222222-2222-4222-8222-222222222222',
-      memoryItemId: '11111111-1111-4111-8111-111111111111'
-    })
 
     const response = await handleResolveCaptureEcho({
       selectedText: 'enough terms here for query'
@@ -95,7 +92,45 @@ describe('handleResolveCaptureEcho', () => {
     }
     expect(response.echo.openHref).toBe('https://example.com/open')
     expect(response.echo.tier).toBe(0)
-    expect(response.telemetrySession?.memoryItemId).toBe('11111111-1111-4111-8111-111111111111')
+    expect(recordShownMock).not.toHaveBeenCalled()
+  })
+
+  it('超长选区超过 10000 → Zod 拒绝', async () => {
+    const response = await handleResolveCaptureEcho({
+      selectedText: 'x'.repeat(10_001)
+    })
+    expect(response.ok).toBe(false)
+    expect(recordShownMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleCaptureEchoShown', () => {
+  beforeEach(() => {
+    recordShownMock.mockReset()
+  })
+
+  it('展示后记 shown → telemetrySession', () => {
+    recordShownMock.mockReturnValue({
+      taskId: '22222222-2222-4222-8222-222222222222',
+      traceId: '22222222-2222-4222-8222-222222222222',
+      memoryItemId: '11111111-1111-4111-8111-111111111111'
+    })
+    const response = handleCaptureEchoShown({
+      memoryItemId: '11111111-1111-4111-8111-111111111111',
+      tier: 0
+    })
+    expect(response).toEqual({
+      ok: true,
+      telemetrySession: {
+        taskId: '22222222-2222-4222-8222-222222222222',
+        traceId: '22222222-2222-4222-8222-222222222222',
+        memoryItemId: '11111111-1111-4111-8111-111111111111'
+      }
+    })
+    expect(recordShownMock).toHaveBeenCalledWith({
+      memoryItemId: '11111111-1111-4111-8111-111111111111',
+      tier: 0
+    })
   })
 })
 

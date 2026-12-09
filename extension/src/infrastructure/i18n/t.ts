@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import type { TranslateFn } from '@/core/i18n/translate'
 import {
   resolveUiLocale,
@@ -7,7 +5,7 @@ import {
   type UiLocaleId,
   type UiLocalePreference
 } from '@/core/i18n/ui-locale'
-import type { UserSettings } from '@/core/settings/user-settings'
+import type { UserSettings } from '@/core/settings/user-settings-model'
 import { formatChromeI18nMessage } from '@/infrastructure/i18n/format-chrome-i18n-message'
 import {
   classifyFetchFailure,
@@ -16,7 +14,6 @@ import {
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
-import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import {
   readChromeStorageSession,
   writeChromeStorageSession
@@ -36,19 +33,28 @@ type LocaleCatalog = Record<string, LocaleMessageEntry>
 /** session 缓存键：跨 SW 重启复用已 parse 的目录，避免每冷启全量 fetch+parse。 */
 const UI_LOCALE_CATALOG_SESSION_KEY = 'yiveno.uiLocaleCatalog.v1' as const
 
-const LocaleCatalogSessionSchema = z.object({
-  locale: z.enum(['en', 'zh_CN']),
-  catalog: z.record(
-    z.string(),
-    z.object({
-      message: z.string(),
-      placeholders: z
-        .record(z.string(), z.object({ content: z.string(), example: z.string().optional() }))
-        .optional(),
-      description: z.string().optional()
-    })
-  )
-})
+type LocaleCatalogSessionCache = {
+  locale: UiLocaleId
+  catalog: LocaleCatalog
+}
+
+/** 手写校验（无 Zod）：避免 Side Panel 首帧经 t.ts 拖入 Zod 运行时。 */
+function parseLocaleCatalogSessionCache(value: unknown): LocaleCatalogSessionCache | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null
+  }
+  const record = value as Record<string, unknown>
+  if (record.locale !== 'en' && record.locale !== 'zh_CN') {
+    return null
+  }
+  if (!record.catalog || typeof record.catalog !== 'object' || Array.isArray(record.catalog)) {
+    return null
+  }
+  return {
+    locale: record.locale,
+    catalog: record.catalog as LocaleCatalog
+  }
+}
 
 /** 当前生效 UI locale（设置加载前按浏览器粗判）。 */
 let effectiveLocale: UiLocaleId = detectSystemLocaleSafe()
@@ -124,12 +130,16 @@ async function loadLocaleCatalog(locale: UiLocaleId): Promise<LocaleCatalog> {
 /** 尝试从 session 恢复已 parse 目录（同 locale 命中才用）。 */
 async function tryRestoreCatalogFromSession(locale: UiLocaleId): Promise<LocaleCatalog | null> {
   try {
-    const cached = await readChromeStorageSession(
-      UI_LOCALE_CATALOG_SESSION_KEY,
-      LocaleCatalogSessionSchema
-    )
+    const cached = await readChromeStorageSession(UI_LOCALE_CATALOG_SESSION_KEY, {
+      safeParse: (value: unknown) => {
+        const data = parseLocaleCatalogSessionCache(value)
+        return data
+          ? { success: true as const, data }
+          : { success: false as const, error: { issues: [] } }
+      }
+    })
     if (cached && cached.locale === locale) {
-      return cached.catalog as LocaleCatalog
+      return cached.catalog
     }
   } catch (error) {
     logger.warn('i18n', '读取 locale session 缓存失败，将重新加载', {
@@ -192,8 +202,13 @@ export async function initUiLocaleFromSettings(
   initInFlight = (async () => {
     let preference: UiLocalePreference = 'system'
     try {
-      const settings = options.settings ?? (await getUserSettings())
-      preference = settings.uiLocalePreference
+      if (options.settings) {
+        preference = options.settings.uiLocalePreference
+      } else {
+        // 动态加载：避免 Side Panel 首帧经 t.ts 静态拖入 user-settings Zod
+        const { getUserSettings } = await import('@/infrastructure/settings/user-settings-service')
+        preference = (await getUserSettings()).uiLocalePreference
+      }
     } catch (error) {
       logger.warn('i18n', '读取语言偏好失败，回退 system', {
         error: error instanceof Error ? error.message : String(error)

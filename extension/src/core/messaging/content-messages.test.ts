@@ -88,6 +88,22 @@ describe('content-messages', () => {
         message: 'x'
       })
     ).toBeNull()
+    expect(
+      parseContentVoiceFeedbackMessage({
+        scope: 'content',
+        type: 'SHOW_VOICE_FEEDBACK',
+        message: 'ok',
+        title: 123
+      })
+    ).toBeNull()
+    expect(
+      parseContentVoiceFeedbackMessage({
+        scope: 'content',
+        type: 'SHOW_VOICE_FEEDBACK',
+        message: 'ok',
+        title: ''
+      })
+    ).toBeNull()
   })
 
   it('解析 START_REGION_CAPTURE', () => {

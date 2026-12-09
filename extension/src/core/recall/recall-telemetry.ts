@@ -1,9 +1,20 @@
 /**
- * Recall TTE 埋点 schema 与 ECS 打分（§5.9 · §5.10.3）。
- * 纯函数 + Zod；无 Chrome / DOM 依赖。
+ * Recall TTE 埋点 schema（§5.9 · §5.10.3）。
+ * 类型与纯函数见 `recall-telemetry-model.ts`（无 Zod，供 Side Panel 首帧）。
  */
 
 import { z } from 'zod'
+
+import { RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS } from '@/core/recall/recall-telemetry-model'
+import type { RecallTelemetryEvent } from '@/core/recall/recall-telemetry-model'
+
+export {
+  RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS,
+  previewRecallClue,
+  scoreRecallEvidenceEcs,
+  type RecallPipelineTiming,
+  type RecallTelemetryEvent
+} from '@/core/recall/recall-telemetry-model'
 
 /** Recall 流水线分段耗时（理解 vs 检索 vs 后处理）。 */
 export const RecallPipelineTimingSchema = z.object({
@@ -26,8 +37,6 @@ export const RecallPipelineTimingSchema = z.object({
   /** 内容佐证空窗后是否做过一次时间 soft 回退（ADR-011 例外） */
   timeSoftReopen: z.boolean().optional()
 })
-
-export type RecallPipelineTiming = z.infer<typeof RecallPipelineTimingSchema>
 
 /** 遥测事件公共头。 */
 const telemetryBaseSchema = z.object({
@@ -67,21 +76,6 @@ export const RecallWaitProgressSnapshotSchema = z.object({
    */
   understandingTier: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional()
 })
-
-export type RecallWaitProgressSnapshot = z.infer<typeof RecallWaitProgressSnapshotSchema>
-export type RecallWaitAbandonReason = z.infer<typeof RecallWaitAbandonReasonSchema>
-
-/** `evidence_visible.anchor` 上限（埋点预览，非 UI 展示宽度）。 */
-export const RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS = 200
-
-/** 写入埋点前截断 anchor，避免超长摘录/标题撑爆 Zod。 */
-export function truncateRecallTelemetryAnchor(raw: string): string {
-  const trimmed = raw.trim()
-  if (trimmed.length <= RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS) {
-    return trimmed
-  }
-  return trimmed.slice(0, RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS)
-}
 
 /**
  * TTE 七事件 + 体验 `wait_abandoned`（§5.9 最小埋点 ∪ §7.0 可见进展度量）。
@@ -194,84 +188,7 @@ export const RecallTelemetryEventSchema = z.discriminatedUnion('type', [
   })
 ])
 
-export type RecallTelemetryEvent = z.infer<typeof RecallTelemetryEventSchema>
-
-/** ECS 打分输入（卡模型字段子集）。 */
-export interface RecallEvidenceEcsInput {
-  typeLabel: string
-  subtitle: string
-  title: string
-  url: string
-  excerpt?: string
-  savedAtIso?: string
-  reasonLine?: string
-}
-
-/** 线索预览（日志 / 埋点；不含完整 PII）。 */
-export function previewRecallClue(clue: string, maxLen = 120): string {
-  const trimmed = clue.trim()
-  if (trimmed.length <= maxLen) {
-    return trimmed
-  }
-  return `${trimmed.slice(0, maxLen - 1)}…`
-}
-
-function hasSourceIdentity(input: RecallEvidenceEcsInput): boolean {
-  return Boolean(input.typeLabel.trim()) && Boolean(input.subtitle.trim() || input.title.trim())
-}
-
-function hasReachableOriginal(url: string): boolean {
-  const trimmed = url.trim()
-  return (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.includes('detail.html')
-  )
-}
-
-function hasContentAnchor(input: RecallEvidenceEcsInput): boolean {
-  return Boolean(input.excerpt?.trim()) || Boolean(input.title.trim())
-}
-
-function hasSavedTime(savedAtIso: string | undefined): boolean {
-  if (!savedAtIso?.trim()) {
-    return false
-  }
-  return Number.isFinite(Date.parse(savedAtIso))
-}
-
-function hasHitReason(reasonLine: string | undefined): boolean {
-  return Boolean(reasonLine?.trim())
-}
-
-/**
- * ECS 快速标注 0–5（对齐 TTE checklist §7）。
- * 1 来源身份 · 2 +可达 · 3 +锚点 · 4 +保存时间 · 5 +命中理由。
- */
-export function scoreRecallEvidenceEcs(input: RecallEvidenceEcsInput): number {
-  if (!hasSourceIdentity(input)) {
-    return 0
-  }
-  let score = 1
-  if (hasReachableOriginal(input.url)) {
-    score = 2
-  }
-  if (score >= 2 && hasContentAnchor(input)) {
-    score = 3
-  }
-  if (score >= 3 && hasSavedTime(input.savedAtIso)) {
-    score = 4
-  }
-  if (score >= 4 && hasHitReason(input.reasonLine)) {
-    score = 5
-  }
-  return score
-}
-
 /** 校验单条 TTE 事件。 */
 export function parseRecallTelemetryEvent(value: unknown): RecallTelemetryEvent {
-  return RecallTelemetryEventSchema.parse(value)
+  return RecallTelemetryEventSchema.parse(value) as RecallTelemetryEvent
 }
-
-/** TTE 任务超时默认 180s（Success@180）。 */
-export const RECALL_TTE_TASK_TIMEOUT_MS = 180_000

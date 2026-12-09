@@ -1,7 +1,7 @@
 /**
- * SW → 扩展页（金库等）推送消息 scope。
+ * SW → 扩展页（金库等）推送消息。
+ * 解析用手写守卫（无 Zod），避免 Side Panel 首帧拖入 Zod 运行时。
  */
-import { z } from 'zod'
 
 import {
   RECALL_VISIBLE_PROGRESS_STAGES,
@@ -36,34 +36,55 @@ export type RecallVisibleProgressMessage = {
   }
 }
 
-const chromeBookmarkTreeChangedSchema = z.object({
-  scope: z.literal(UI_MESSAGE_SCOPE),
-  type: z.literal('CHROME_BOOKMARK_TREE_CHANGED')
-})
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
-const recallVisibleProgressSchema = z.object({
-  scope: z.literal(UI_MESSAGE_SCOPE),
-  type: z.literal('RECALL_VISIBLE_PROGRESS'),
-  payload: z.object({
-    progressRequestId: z.string().min(1).max(128),
-    stage: z.enum(RECALL_VISIBLE_PROGRESS_STAGES)
-  })
-})
+const STAGE_SET = new Set<string>(RECALL_VISIBLE_PROGRESS_STAGES)
 
 /** 解析 SW → UI 书签树变更通知；非法则返回 null。 */
 export function parseChromeBookmarkTreeChangedMessage(
   value: unknown
 ): ChromeBookmarkTreeChangedMessage | null {
-  const parsed = chromeBookmarkTreeChangedSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
+  if (!isRecord(value) || value.scope !== UI_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'CHROME_BOOKMARK_TREE_CHANGED') {
+    return null
+  }
+  return { scope: UI_MESSAGE_SCOPE, type: 'CHROME_BOOKMARK_TREE_CHANGED' }
 }
 
 /** 解析 Recall 可见进展推送；非法则返回 null。 */
 export function parseRecallVisibleProgressMessage(
   value: unknown
 ): RecallVisibleProgressMessage | null {
-  const parsed = recallVisibleProgressSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
+  if (!isRecord(value) || value.scope !== UI_MESSAGE_SCOPE) {
+    return null
+  }
+  if (value.type !== 'RECALL_VISIBLE_PROGRESS' || !isRecord(value.payload)) {
+    return null
+  }
+  const progressRequestId = value.payload.progressRequestId
+  const stage = value.payload.stage
+  if (
+    typeof progressRequestId !== 'string' ||
+    progressRequestId.length < 1 ||
+    progressRequestId.length > 128
+  ) {
+    return null
+  }
+  if (typeof stage !== 'string' || !STAGE_SET.has(stage)) {
+    return null
+  }
+  return {
+    scope: UI_MESSAGE_SCOPE,
+    type: 'RECALL_VISIBLE_PROGRESS',
+    payload: {
+      progressRequestId,
+      stage: stage as RecallVisibleProgressStage
+    }
+  }
 }
 
 export function isUiScopedMessage(

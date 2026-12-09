@@ -1,4 +1,4 @@
-import type { CaptureEntry } from '@/core/memory/capture-entry'
+import type { CaptureEntry } from '@/core/memory/capture-entry-model'
 import { buildRegionConfirmSelection } from '@/core/capture/region-confirm'
 import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { buildCaptureSavedPreview, buildRecallPrefillClue } from '@/core/recall/build-prefill-clue'
@@ -20,9 +20,12 @@ import {
   navigateActiveTab,
   openRecallShell,
   recordCaptureEchoOpenClickedViaBackground,
+  recordCaptureEchoShownViaBackground,
   recordMemoryOpen,
   resolveCaptureEchoViaBackground
 } from '@/infrastructure/messaging/background-client'
+import { CAPTURE_ECHO_SELECTED_TEXT_MAX } from '@/core/messaging/capture-echo-limits'
+import type { TranslateFn } from '@/core/i18n/translate'
 import {
   startRegionCaptureOverlay,
   type RegionCaptureExtracted
@@ -234,27 +237,23 @@ function ensureLiveContext(): boolean {
   return false
 }
 
-/**
- * 安全读文案：上下文失效时拆卸并返回 null，禁止把 i18n 异常抛到页面控制台。
- */
+/** 可注入的文案函数（Getting Started 用完整 t；网页 IIFE 默认 contentScriptT）。 */
+let translateFn: TranslateFn = (key, substitutions) =>
+  contentScriptT(key as MessageKey, substitutions)
+
 function t(key: MessageKey, substitutions?: string | string[]): string {
-  return contentScriptT(key, substitutions)
+  return translateFn(key, substitutions)
 }
 
+/**
+ * 安全读文案：缺 key 返回 null（不卡 saving）；上下文失效向上抛由 runGuarded 处理。
+ */
 function safeT(key: MessageKey, substitutions?: string | string[]): string | null {
   if (!ensureLiveContext()) {
     return null
   }
-  try {
-    const text = t(key, substitutions)
-    return text === key ? null : text
-  } catch (error) {
-    if (isContextInvalidatedError(error) || !isExtensionContextValid()) {
-      teardown()
-      return null
-    }
-    throw error
-  }
+  const text = t(key, substitutions)
+  return text === key ? null : text
 }
 
 /** 事件 / 定时器入口：吞掉上下文失效，其余错误仍抛出。 */
@@ -921,15 +920,11 @@ function hideCaptureEcho(): void {
   }
 }
 
+/** 连续保存回响世代号：过期响应丢弃，防串台。 */
+let captureEchoGeneration = 0
+
 /** 命中后展示回响；超时不点则自动收起（悬停/聚焦暂停；面板 5s 不变）。 */
-function showCaptureEcho(
-  presentation: CaptureEchoUiPresentation,
-  telemetrySession?: {
-    taskId: string
-    traceId: string
-    memoryItemId: string
-  } | null
-): void {
+function showCaptureEcho(presentation: CaptureEchoUiPresentation): void {
   if (!savedEchoEl || !savedEchoTextEl || !savedEchoOpenButton || !savedFeedbackPanel) {
     return
   }
@@ -957,8 +952,26 @@ function showCaptureEcho(
   savedEchoOpenButton.disabled = false
   savedEchoEl.classList.remove('is-hidden')
   activeEchoPresentation = presentation
-  activeEchoTelemetrySession = telemetrySession ?? null
+  activeEchoTelemetrySession = null
   armEchoCollapseTimer(ECHO_AUTO_COLLAPSE_MS)
+
+  // DOM 已写入后再记 shown（未展示不计）
+  void recordCaptureEchoShownViaBackground({
+    memoryItemId: presentation.memoryItemId,
+    tier: presentation.tier
+  })
+    .then(response => {
+      if (!response?.ok || !('telemetrySession' in response) || !response.telemetrySession) {
+        return
+      }
+      if (activeEchoPresentation?.memoryItemId !== presentation.memoryItemId) {
+        return
+      }
+      activeEchoTelemetrySession = response.telemetrySession
+    })
+    .catch(() => {
+      // 埋点失败不挡回响
+    })
 }
 
 /**
@@ -967,10 +980,11 @@ function showCaptureEcho(
  * 解析与候选池检索在 SW（RESOLVE_CAPTURE_ECHO），本文件不拖 core/recall 重依赖。
  */
 function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId?: string }): void {
-  const selectedText = input.selectedText.trim()
+  const selectedText = input.selectedText.trim().slice(0, CAPTURE_ECHO_SELECTED_TEXT_MAX)
   if (!selectedText) {
     return
   }
+  const generation = ++captureEchoGeneration
   void (async () => {
     try {
       if (!ensureLiveContext()) {
@@ -981,6 +995,9 @@ function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId
         ...(input.savedItemId ? { excludeItemId: input.savedItemId } : {}),
         locale: getContentScriptUILanguage()
       })
+      if (generation !== captureEchoGeneration) {
+        return
+      }
       if (!ensureLiveContext()) {
         return
       }
@@ -993,10 +1010,10 @@ function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId
         panelOpen: Boolean(savedFeedbackPanel?.classList.contains('is-open')),
         presentation
       })
-      if (!plan.show) {
+      if (!plan.show || generation !== captureEchoGeneration) {
         return
       }
-      showCaptureEcho(plan.presentation, response.telemetrySession ?? null)
+      showCaptureEcho(plan.presentation)
     } catch {
       // 回响失败不得改保存结果、不出 error 态
     }
@@ -1504,10 +1521,11 @@ async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolea
   }
 
   try {
-    const saving = safeT('selection_toolbar_saving')
-    if (saving === null) {
+    // 缺 key 用英文兜底，不卡 saving；仅扩展上下文失效才中止
+    if (!ensureLiveContext()) {
       return false
     }
+    const saving = safeT('selection_toolbar_saving') ?? 'Saving…'
     if (notePanel) {
       notePanel.classList.remove('is-open')
     }
@@ -2629,10 +2647,14 @@ function registerListeners(): void {
 /**
  * 挂载划词浮层（content script IIFE 与 Getting Started 扩展页共用）。
  * 扩展页在 `getting-started/main` 再显式调用一次，避免仅靠顶层 side-effect。
+ * @param options.translate 注入文案函数；缺省用 contentScriptT（跟浏览器扩展 UI 语言）
  */
-export function bootSelectionToolbar(): boolean {
+export function bootSelectionToolbar(options?: { translate?: TranslateFn }): boolean {
   if (tornDown) {
     return false
+  }
+  if (options?.translate) {
+    translateFn = options.translate
   }
   const runtimeId = (() => {
     try {

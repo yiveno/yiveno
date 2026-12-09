@@ -7,6 +7,7 @@ import type { CaptureEchoUiPresentation } from '@/core/recall/capture-echo-ui'
 import type { DetailExport } from '@/core/recall/detail-export'
 import { RECALL_RESULT_POOL_LIMIT } from '@/core/recall/build-recall-result'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
+import { CAPTURE_ECHO_SELECTED_TEXT_MAX } from '@/core/messaging/capture-echo-limits'
 
 const exportDetailExportPayloadSchema = z.object({
   ids: z.array(z.uuid()).min(1)
@@ -299,6 +300,16 @@ export type ResolveCaptureEchoMessage = {
   }
 }
 
+/** content 在 DOM 展示回响后上报 shown（未展示不计）。 */
+export type CaptureEchoShownMessage = {
+  scope: BackgroundMessageScope
+  type: 'CAPTURE_ECHO_SHOWN'
+  payload: {
+    memoryItemId: string
+    tier: 0 | 1 | 2
+  }
+}
+
 /** 回响「展开参考」点击埋点（与 shown 会话配对）。 */
 export type CaptureEchoOpenClickedMessage = {
   scope: BackgroundMessageScope
@@ -316,6 +327,7 @@ export type MemoryBackgroundMessage =
   | CaptureManualTextExcerptMessage
   | CaptureRegionPreviewMessage
   | ResolveCaptureEchoMessage
+  | CaptureEchoShownMessage
   | CaptureEchoOpenClickedMessage
   | ListMemoryItemsMessage
   | SearchVaultItemsMessage
@@ -416,12 +428,15 @@ export type MemoryItemErrorResponse = {
   error?: string
 }
 
-/** 保存时回响解析成功（echo 为 null = 无命中，非错误）。 */
+/** 保存时回响解析成功（echo 为 null = 无命中，非错误）。shown 埋点由 CAPTURE_ECHO_SHOWN 另报。 */
 export type ResolveCaptureEchoSuccessResponse = {
   ok: true
   echo: CaptureEchoUiPresentation | null
-  /** shown 埋点会话；无 echo 时缺省 */
-  telemetrySession?: {
+}
+
+export type CaptureEchoShownResponse = {
+  ok: true
+  telemetrySession: {
     taskId: string
     traceId: string
     memoryItemId: string
@@ -441,6 +456,7 @@ export type MemoryBackgroundResponse =
   | ExportDetailExportSuccessResponse
   | PagePreviewSuccessResponse
   | ResolveCaptureEchoSuccessResponse
+  | CaptureEchoShownResponse
   | CaptureEchoOpenClickedResponse
   | MemoryItemErrorResponse
 
@@ -505,9 +521,14 @@ export function parseCaptureRegionPreviewPayload(value: unknown) {
 }
 
 const resolveCaptureEchoPayloadSchema = z.object({
-  selectedText: z.string().trim().min(1).max(20_000),
+  selectedText: z.string().trim().min(1).max(CAPTURE_ECHO_SELECTED_TEXT_MAX),
   excludeItemId: z.string().uuid().optional(),
   locale: z.string().min(2).max(32).optional()
+})
+
+const captureEchoShownPayloadSchema = z.object({
+  memoryItemId: z.string().uuid(),
+  tier: z.union([z.literal(0), z.literal(1), z.literal(2)])
 })
 
 const captureEchoOpenClickedPayloadSchema = z.object({
@@ -518,6 +539,10 @@ const captureEchoOpenClickedPayloadSchema = z.object({
 
 export function parseResolveCaptureEchoPayload(value: unknown) {
   return resolveCaptureEchoPayloadSchema.parse(value)
+}
+
+export function parseCaptureEchoShownPayload(value: unknown) {
+  return captureEchoShownPayloadSchema.parse(value)
 }
 
 export function parseCaptureEchoOpenClickedPayload(value: unknown) {

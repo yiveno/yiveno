@@ -7,18 +7,12 @@ import { UI_LOCALE_IDS } from '@/core/i18n/ui-locale'
 import { ScoredConditionSchema } from '@/core/recall/condition-credibility'
 import { ParsedRecallClueSchema } from '@/core/recall/parse-recall-clue-types'
 import { PAGE_CONTEXT_MODES } from '@/core/recall/page-context-mode'
+import { RECALL_CLUE_MAX_CHARS } from '@/core/recall/recall-clue-limits'
 import { RECALL_SOURCE_SCOPES } from '@/core/recall/recall-source-scope'
 import type { RecallResult } from '@/core/recall/recall-result'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 
-/**
- * 单条 recall clue 最大字符数（契约 ∪ composer 物理上限）。
- * UI 键入/粘贴/听写须在此拦住；与 Zod `clue.max` 同值。
- * R9：须 **大于** 理解层 `MAX_RECALL_CLUE_LENGTH`（2000），否则超长粘贴在
- * composer/契约层就被夹到 ≤2000，理解层截断标志永远不亮、用户看不到轻提示。
- * 理解层仍只按前 2000 检索；本常量只是「允许粘贴进来」的硬顶。
- */
-export const RECALL_CLUE_MAX_CHARS = 10_000
+export { RECALL_CLUE_MAX_CHARS } from '@/core/recall/recall-clue-limits'
 
 /**
  * 多轮 accumulated 入站预处理：剥掉 topic.embedding。
@@ -273,12 +267,18 @@ export type GeneratePortraitClustersMessage = {
   }
 }
 
+/**
+ * 叙事跨消息精简视图：只含 LLM 内容点所需字段，不传 hiddenPendingItems 全量。
+ * SW 侧补 `hiddenPendingItems: []` 再调 application。
+ */
+export type PortraitNarrativeWireView = Omit<PortraitSummaryViewModel, 'hiddenPendingItems'>
+
 /** Side Panel → SW：画像总述 LLM 叙事（失败回退确定性文案）。 */
 export type GeneratePortraitNarrativeMessage = {
   scope: BackgroundMessageScope
   type: 'GENERATE_PORTRAIT_NARRATIVE'
   payload: {
-    view: PortraitSummaryViewModel
+    view: PortraitNarrativeWireView
     locale: (typeof UI_LOCALE_IDS)[number]
   }
 }
@@ -338,20 +338,25 @@ const portraitFactIdPayloadSchema = z.object({
   factId: z.string().min(1).max(400)
 })
 
+/** 与 portrait-facts sources 并集上限（64）对齐。 */
+const PORTRAIT_WIRE_SOURCE_NOTE_REFS_MAX = 64
+/** 与 PORTRAIT_CLUSTER_INPUT_CAP（60）对齐。 */
+const PORTRAIT_WIRE_CLUSTER_MAX = 60
+
 const portraitClusterItemSchema = z.object({
   factId: z.string().min(1).max(400),
   value: z.string().max(2000),
   credibility: z.number(),
   state: z.string().min(1).max(64),
-  sourceNoteRefs: z.array(z.string().max(400)).max(40)
+  sourceNoteRefs: z.array(z.string().max(400)).max(PORTRAIT_WIRE_SOURCE_NOTE_REFS_MAX)
 })
 
 const generatePortraitClustersPayloadSchema = z.object({
-  items: z.array(portraitClusterItemSchema).max(60),
+  items: z.array(portraitClusterItemSchema).max(PORTRAIT_WIRE_CLUSTER_MAX),
   locale: z.enum(UI_LOCALE_IDS)
 })
 
-/** 画像视图模型跨消息边界（UI→SW）；字段与 PortraitSummaryViewModel 对齐。 */
+/** 画像视图模型跨消息边界（UI→SW）；叙事精简，不含 hiddenPendingItems。 */
 const portraitSummaryViewItemSchema = z.object({
   factId: z.string().min(1).max(400),
   line: z.string().max(4000),
@@ -375,14 +380,7 @@ const portraitPendingClusterViewSchema = z.object({
         credibility: z.number()
       })
     )
-    .max(60)
-})
-
-const portraitHiddenPendingViewItemSchema = z.object({
-  factId: z.string().min(1).max(400),
-  line: z.string().max(4000),
-  value: z.string().max(2000),
-  credibility: z.number()
+    .max(PORTRAIT_WIRE_CLUSTER_MAX)
 })
 
 const generatePortraitNarrativePayloadSchema = z.object({
@@ -402,8 +400,7 @@ const generatePortraitNarrativePayloadSchema = z.object({
       )
       .max(8),
     pendingNarrative: z.string().max(4000),
-    clusters: z.array(portraitPendingClusterViewSchema).max(40),
-    hiddenPendingItems: z.array(portraitHiddenPendingViewItemSchema).max(80),
+    clusters: z.array(portraitPendingClusterViewSchema).max(PORTRAIT_WIRE_CLUSTER_MAX),
     hiddenPendingCount: z.number().int().nonnegative(),
     factSignature: z.string().max(2000)
   }),

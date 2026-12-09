@@ -11,12 +11,12 @@ import {
   resolveCloudPrepFailedCopyKey,
   type CloudPreparationStatus
 } from '@/core/identity/anonymous-captcha-retry'
-import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session'
+import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session-model'
 import type { ColdStartImportStepState } from '@/core/memory/chrome-bookmark-import-decision'
 import {
   type ColdStartPipelineState,
   type ColdStartStage
-} from '@/core/memory/cold-start-pipeline-state'
+} from '@/core/memory/cold-start-pipeline-state-model'
 import { t } from '@/infrastructure/i18n/t'
 import { setColdStartGateOutsideInert } from '@/pages/sidepanel/cold-start-gate-outside-inert'
 

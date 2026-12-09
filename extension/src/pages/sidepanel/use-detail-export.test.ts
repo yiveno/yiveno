@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 
-import { createRecallOutcomeSessionState } from '@/application/recall/commit-recall-outcome'
+import { createRecallOutcomeSessionState } from '@/core/recall/recall-outcome-session'
 import type { ConversationTurn } from '@/pages/sidepanel/recall-conversation-types'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import {

@@ -7,7 +7,7 @@
 import { computed, type ComputedRef, type Ref, ref } from 'vue'
 
 import type { ConversationTurn } from '@/pages/sidepanel/recall-conversation-types'
-import type { RecallOutcomeSessionState } from '@/application/recall/commit-recall-outcome'
+import type { RecallOutcomeSessionState } from '@/core/recall/recall-outcome-session'
 import type { RecallCardModel } from '@/pages/sidepanel/RecallResultCard.vue'
 import {
   copyDetailExportToClipboard,

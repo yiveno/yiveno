@@ -2,10 +2,12 @@
  * 网页内 content script 专用 i18n（无 Zod / 无 session 目录缓存）。
  * 文案走 chrome.i18n.getMessage（跟浏览器扩展 UI 语言）；与 t.ts 在 CS 上下文
  * catalog=null 时的回退路径语义一致。
+ * 扩展上下文失效时向上抛，由调用方 teardown；缺 key 返回 key 本身。
  */
 
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
 import { toBcp47LangTag } from '@/core/i18n/ui-locale'
+import type { MemoryErrorCode } from '@/core/messaging/memory-messages'
 import type { MessageKey } from '@/infrastructure/i18n/message-keys'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -31,7 +33,12 @@ export function getContentScriptUILanguage(): string {
   return toBcp47LangTag(effectiveLocale)
 }
 
-/** chrome.i18n 文案；缺 key 时返回 key 本身。 */
+function isExtensionContextInvalidError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /extension context invalidated/i.test(message)
+}
+
+/** chrome.i18n 文案；缺 key 时返回 key 本身；上下文失效向上抛。 */
 export function contentScriptT(key: MessageKey, substitutions?: string | string[]): string {
   try {
     const message = chrome.i18n.getMessage(
@@ -45,13 +52,16 @@ export function contentScriptT(key: MessageKey, substitutions?: string | string[
     if (message) {
       return message
     }
-  } catch {
-    // 扩展上下文失效等
+  } catch (error) {
+    if (isExtensionContextInvalidError(error)) {
+      throw error
+    }
   }
   return key
 }
 
-const MEMORY_ERROR_KEYS: Record<string, MessageKey> = {
+/** 与 MemoryErrorCode 对齐；用 import type 约束，避免值级拖入 Zod。 */
+const MEMORY_ERROR_KEYS = {
   MEMORY_NOT_FOUND: 'error_memory_not_found',
   MEMORY_OPERATION_FAILED: 'error_memory_operation_failed',
   CAPTURE_UNSAVABLE_PAGE: 'error_capture_unsavable_page',
@@ -62,20 +72,28 @@ const MEMORY_ERROR_KEYS: Record<string, MessageKey> = {
   DETAIL_EXPORT_ITEM_NOT_FOUND: 'error_detail_export_item_not_found',
   DETAIL_EXPORT_OPERATION_FAILED: 'error_detail_export_operation_failed',
   PAGE_PREVIEW_NOT_FOUND: 'error_page_preview_not_found'
-}
+} as const satisfies Record<MemoryErrorCode, MessageKey>
 
-export function isContentScriptMemoryErrorCode(code: string): boolean {
+export function isContentScriptMemoryErrorCode(code: string): code is MemoryErrorCode {
   return Object.prototype.hasOwnProperty.call(MEMORY_ERROR_KEYS, code)
 }
 
 export function contentScriptMemoryError(errorCode: string): string {
-  const key = MEMORY_ERROR_KEYS[errorCode]
-  return key ? contentScriptT(key) : contentScriptT('error_memory_operation_failed')
+  if (!isContentScriptMemoryErrorCode(errorCode)) {
+    return contentScriptT('error_memory_operation_failed')
+  }
+  return contentScriptT(MEMORY_ERROR_KEYS[errorCode])
 }
 
 /** 冷启动：关键 key 未解析时打 warn（不拖 extension-i18n-boot → t.ts）。 */
 export function warnIfSelectionToolbarMessagesMissing(keys: readonly MessageKey[]): void {
-  const missing = keys.filter(key => contentScriptT(key) === key)
+  let missing: MessageKey[] = []
+  try {
+    missing = keys.filter(key => contentScriptT(key) === key)
+  } catch {
+    // 上下文已失效：跳过 warn
+    return
+  }
   if (missing.length === 0) {
     return
   }

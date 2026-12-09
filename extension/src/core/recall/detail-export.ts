@@ -5,12 +5,9 @@
 import { z } from 'zod'
 
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { DETAIL_EXPORT_MIN_ITEMS } from '@/core/recall/detail-export-limits'
 
-/** Detail export 至少 1 条（Normative · §5.10.4）。 */
-export const DETAIL_EXPORT_MIN_ITEMS = 1
-
-/** MCP 单次 clue 响应条数上限（§5.10.5；与 UI 分轨）。 */
-export const MCP_DETAIL_EXPORT_MAX_ITEMS = 5
+export { MCP_DETAIL_EXPORT_MAX_ITEMS } from '@/core/recall/detail-export-limits'
 
 const detailExportExcerptItemSchema = z.object({
   id: z.string().uuid(),

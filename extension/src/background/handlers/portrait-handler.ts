@@ -152,8 +152,13 @@ export async function handleGeneratePortraitNarrative(
 ): Promise<GeneratePortraitNarrativeResponse> {
   try {
     const parsed = parseGeneratePortraitNarrativePayload(payload)
+    // 线缆精简视图补空 hiddenPendingItems（叙事内容点不读该项）
+    const view = {
+      ...parsed.view,
+      hiddenPendingItems: []
+    } as PortraitSummaryViewModel
     const result = await generatePortraitNarrative({
-      view: parsed.view as PortraitSummaryViewModel,
+      view,
       locale: parsed.locale
     })
     return { ok: true, text: result.text, source: result.source }

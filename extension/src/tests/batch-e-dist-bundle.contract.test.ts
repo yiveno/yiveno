@@ -1,7 +1,7 @@
 /**
- * Batch E：构建产物断言（有 dist 才跑；CI/本地 build 后生效）。
- * sidepanel 首帧 entry 不含 IndexedDB / Recall 后端 / 画像 generate 符号；
- * content-selection-toolbar 不含 zod 运行时与 resolveCaptureEcho 实现痕迹。
+ * Batch E/E2：构建产物断言（有 dist 才跑）。
+ * E2：递归首帧闭包见 batch-e2-sidepanel-closure.contract.test.ts。
+ * 本文件保留 content 包与旧单文件烟雾断言。
  */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -16,14 +16,6 @@ const contentPath = resolve(distRoot, 'content-selection-toolbar.js')
 const hasDist = existsSync(sidepanelPath) && existsSync(contentPath)
 
 describe.skipIf(!hasDist)('Batch E dist 产物契约', () => {
-  it('sidepanel.js 首帧不含画像 generate / IndexedDB manager / clue LLM completer', () => {
-    const text = readFileSync(sidepanelPath, 'utf8')
-    expect(text).not.toContain('generatePortraitClusters')
-    expect(text).not.toContain('generatePortraitNarrative')
-    expect(text).not.toContain('indexedDBManager')
-    expect(text).not.toContain('getClueLlmCompleter')
-  })
-
   it('content-selection-toolbar.js 不含 Zod 运行时与 resolveCaptureEcho 实现', () => {
     const text = readFileSync(contentPath, 'utf8')
     expect(text).not.toContain('$Zod')
