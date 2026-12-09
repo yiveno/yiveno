@@ -3,8 +3,10 @@ import { computed, ref, watch } from 'vue'
 
 import { pickNextDistinctClueIndex } from '@/core/onboarding/gs-clue-samples'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { t } from '@/infrastructure/i18n/t'
+import { shouldSubmitGsComposerOnEnter } from '@/pages/getting-started/gs-composer-enter'
 import type { GettingStartedRecallCard } from '@/pages/getting-started/map-getting-started-recall-card'
 import type { GettingStartedVaultPhase } from '@/pages/getting-started/getting-started-progress'
 
@@ -106,10 +108,12 @@ function handleSubmit(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault()
-    handleSubmit()
+  // Enter 提交；Shift+Enter 换行；IME 组字中不提交（拼音选词）
+  if (!shouldSubmitGsComposerOnEnter(event)) {
+    return
   }
+  event.preventDefault()
+  handleSubmit()
 }
 
 function applySuggestion(clue: string): void {
@@ -143,15 +147,18 @@ defineExpose({
     class="gs-recall"
     :aria-label="sectionAriaLabel ?? t('getting_started_recall_card_aria')"
   >
+    <!-- 导入中：进度专用面（豁免 AppEmptyState；与 Vault 导入等待同口径） -->
     <template v-if="vaultPhase === 'importing'">
       <p class="gs-recall__status-title">{{ t('getting_started_importing_title') }}</p>
       <p class="gs-recall__status-body">{{ t('getting_started_importing_body') }}</p>
     </template>
 
-    <template v-else-if="vaultPhase === 'empty'">
-      <p class="gs-recall__status-title">{{ t('getting_started_empty_title') }}</p>
-      <p class="gs-recall__status-body">{{ t('getting_started_empty_body') }}</p>
-    </template>
+    <AppEmptyState
+      v-else-if="vaultPhase === 'empty'"
+      icon="bookmark"
+      :title="t('getting_started_empty_title')"
+      :description="t('getting_started_empty_body')"
+    />
 
     <template v-else>
       <div v-if="showComposer" class="gs-recall__composer">
@@ -293,9 +300,12 @@ defineExpose({
         <p v-else class="gs-recall__done">{{ t('getting_started_you_found_something') }}</p>
       </div>
 
-      <p v-else-if="emptyKind === 'no_match'" class="gs-recall__empty">
-        {{ t('getting_started_no_match_body') }}
-      </p>
+      <AppEmptyState
+        v-else-if="emptyKind === 'no_match'"
+        icon="search_x"
+        :title="t('getting_started_no_match_title')"
+        :description="t('getting_started_no_match_body')"
+      />
     </template>
   </section>
 </template>
@@ -316,7 +326,6 @@ defineExpose({
 
 .gs-recall__status-body,
 .gs-recall__error,
-.gs-recall__empty,
 .gs-recall__done {
   margin: 0;
   font-size: var(--text-meta);

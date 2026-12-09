@@ -491,12 +491,16 @@ onUnmounted(() => {
     <section class="gs-bookmarks__consent" :aria-label="t('getting_started_consent_aria')">
       <!-- G2：首帧定版壳 + 数值位；读失败诚实报错，不闪未授权卡 -->
       <template v-if="consentLoadState === 'loading'">
+        <!-- 静态说明首帧定版（含细节列表）；仅 CTA 位占位，禁未授权误导态换脸 -->
         <div
           class="gs-bookmarks__consent-copy gs-bookmarks__consent-copy--pending"
           aria-hidden="true"
         >
           <h2 class="gs-bookmarks__consent-title">{{ t('getting_started_consent_title') }}</h2>
           <p class="gs-bookmarks__consent-body">{{ t('getting_started_consent_body') }}</p>
+          <ul class="gs-bookmarks__consent-details">
+            <li v-for="key in consentDetailKeys" :key="key">{{ t(key) }}</li>
+          </ul>
           <div class="gs-bookmarks__value-slot gs-bookmarks__value-slot--cta" />
         </div>
         <p class="gs-bookmarks__visually-hidden" role="status">

@@ -12,11 +12,15 @@ import {
   type ReviewNotePresentation
 } from '@/core/dreaming/review-note-presentation'
 import type { GetDailyReviewResponse } from '@/core/messaging/daily-review-messages'
+import {
+  openExtensionOptionsPage,
+  openExtensionVaultPage
+} from '@/infrastructure/browser/extension-pages'
 import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
+import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 
@@ -27,9 +31,31 @@ type LoadState = 'loading' | 'ready' | 'error'
 const loadState = ref<LoadState>('loading')
 const errorMessage = ref('')
 const review = ref<Extract<GetDailyReviewResponse, { ok: true }> | null>(null)
+const vaultOpenError = ref('')
+const settingsOpenError = ref('')
 const { error: showToastError } = useAppToast()
 
 const detailPageUrl = chrome.runtime.getURL('detail.html')
+
+/** 空态出口：打开金库（Review 存量面 → 回库存，不重开引导）。 */
+async function handleOpenVault(): Promise<void> {
+  vaultOpenError.value = ''
+  try {
+    await openExtensionVaultPage()
+  } catch {
+    vaultOpenError.value = t('error_open_vault')
+  }
+}
+
+/** 未登录空态：打开设置账号区。 */
+async function handleOpenSettings(): Promise<void> {
+  settingsOpenError.value = ''
+  try {
+    await openExtensionOptionsPage()
+  } catch {
+    settingsOpenError.value = t('error_open_settings')
+  }
+}
 
 function formatRelation(relation: DailyReviewRelation): string {
   if (relation.kind === 'same_source') {
@@ -95,6 +121,8 @@ function formatStaleDate(iso: string | null): string | null {
 async function loadReview(): Promise<void> {
   loadState.value = 'loading'
   errorMessage.value = ''
+  vaultOpenError.value = ''
+  settingsOpenError.value = ''
   try {
     const response = await fetchDailyReview()
     if (!response.ok) {
@@ -186,34 +214,78 @@ onMounted(() => {
       </div>
     </template>
 
-    <div v-else-if="loadState === 'error'" class="review-error-block" role="alert">
-      <p class="review-error">{{ errorMessage }}</p>
-      <AppIconButton
-        type="button"
-        :title="t('review_retry')"
-        :aria-label="t('review_retry')"
-        @click="loadReview"
-      >
-        <AppIcon name="refresh" size="22px" />
-      </AppIconButton>
-    </div>
+    <AppEmptyState
+      v-else-if="loadState === 'error'"
+      icon="circle_alert"
+      role="alert"
+      :title="t('review_load_failed')"
+      :description="errorMessage || t('review_load_failed')"
+    >
+      <template #action>
+        <AppButton type="button" variant="outlined" :title="t('review_retry')" @click="loadReview">
+          {{ t('review_retry') }}
+        </AppButton>
+      </template>
+    </AppEmptyState>
 
-    <!-- 空/关态：与 pending 同高壳，避免整区换脸重排 -->
-    <section v-else-if="showDreamingOff" class="review-empty review-empty--stable" role="status">
-      <p class="review-empty-title">{{ t('review_empty_dreaming_off_title') }}</p>
-      <p class="review-empty-copy">{{ t('review_empty_dreaming_off_body') }}</p>
-    </section>
+    <!-- 空/关态：AppEmptyState 标准形 + 动作出口（禁死胡同） -->
+    <AppEmptyState
+      v-else-if="showDreamingOff"
+      icon="sparkles"
+      :title="t('review_empty_dreaming_off_title')"
+      :description="t('review_empty_dreaming_off_body')"
+    >
+      <template #action>
+        <AppButton
+          type="button"
+          variant="outlined"
+          data-testid="review-dreaming-off-open-vault"
+          :title="t('review_open_vault')"
+          @click="handleOpenVault"
+        >
+          {{ t('review_open_vault') }}
+        </AppButton>
+        <p v-if="vaultOpenError" class="review-action-error" role="alert">{{ vaultOpenError }}</p>
+      </template>
+    </AppEmptyState>
 
-    <section v-else-if="showNoNotes" class="review-empty review-empty--stable" role="status">
-      <p class="review-empty-title">{{ t('review_empty_no_notes_title') }}</p>
-      <p class="review-empty-copy">
-        {{
-          review?.compileBlockedReason === 'not_signed_in'
-            ? t('review_empty_not_signed_in_body')
-            : t('review_empty_no_notes_body')
-        }}
-      </p>
-    </section>
+    <AppEmptyState
+      v-else-if="showNoNotes"
+      icon="inbox"
+      :title="t('review_empty_no_notes_title')"
+      :description="
+        review?.compileBlockedReason === 'not_signed_in'
+          ? t('review_empty_not_signed_in_body')
+          : t('review_empty_no_notes_body')
+      "
+    >
+      <template #action>
+        <AppButton
+          v-if="review?.compileBlockedReason === 'not_signed_in'"
+          type="button"
+          variant="outlined"
+          data-testid="review-no-notes-sign-in"
+          :title="t('nav_sign_in')"
+          @click="handleOpenSettings"
+        >
+          {{ t('nav_sign_in') }}
+        </AppButton>
+        <AppButton
+          v-else
+          type="button"
+          variant="outlined"
+          data-testid="review-no-notes-open-vault"
+          :title="t('review_open_vault')"
+          @click="handleOpenVault"
+        >
+          {{ t('review_open_vault') }}
+        </AppButton>
+        <p v-if="vaultOpenError" class="review-action-error" role="alert">{{ vaultOpenError }}</p>
+        <p v-if="settingsOpenError" class="review-action-error" role="alert">
+          {{ settingsOpenError }}
+        </p>
+      </template>
+    </AppEmptyState>
 
     <div v-else-if="showReviewBody && review" class="review-body">
       <!-- 今天：有今日命题才渲染 -->
@@ -424,14 +496,6 @@ onMounted(() => {
   background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
 }
 
-.review-empty--stable {
-  box-sizing: border-box;
-  min-height: 12rem;
-}
-
-.review-error,
-.review-empty-title,
-.review-empty-copy,
 .review-empty-inline,
 .review-blocked-reason,
 .review-truncation {
@@ -440,29 +504,13 @@ onMounted(() => {
   line-height: var(--leading-relaxed);
 }
 
-.review-error-block {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.review-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-}
-
-.review-empty-title {
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-}
-
-.review-empty-copy {
-  color: var(--on-surface-muted);
+.review-action-error {
+  width: 100%;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  text-align: center;
+  color: var(--danger);
 }
 
 .review-body {

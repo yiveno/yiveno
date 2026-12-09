@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
@@ -417,10 +418,12 @@ onMounted(() => {
         </section>
 
         <div class="detail-actions">
-          <AppButton type="button" variant="filled" disabled>
-            <AppIcon name="open_in_new" size="18px" />
-            {{ t('detail_open_source') }}
-          </AppButton>
+          <div class="detail-actions-primary">
+            <AppButton type="button" variant="filled" disabled>
+              <AppIcon name="open_in_new" size="18px" />
+              {{ t('detail_open_source') }}
+            </AppButton>
+          </div>
           <AppIconButton
             type="button"
             class="detail-delete"
@@ -435,26 +438,36 @@ onMounted(() => {
       </article>
     </template>
 
-    <section v-else-if="viewState === 'missing_id'" class="detail-empty" role="alert">
-      <p class="detail-empty-title">{{ t('detail_missing_id_title') }}</p>
-      <p class="detail-empty-copy">{{ t('detail_missing_id_body') }}</p>
-      <AppButton
-        type="button"
-        data-testid="detail-missing-id-open-vault"
-        :title="t('detail_open_vault')"
-        variant="outlined"
-        @click="handleOpenVault"
-      >
-        <AppIcon name="library_books" size="18px" />
-        {{ t('detail_open_vault') }}
-      </AppButton>
-      <p v-if="vaultOpenError" class="detail-empty-copy" role="alert">{{ vaultOpenError }}</p>
-    </section>
+    <AppEmptyState
+      v-else-if="viewState === 'missing_id'"
+      icon="circle_alert"
+      role="alert"
+      :title="t('detail_missing_id_title')"
+      :description="t('detail_missing_id_body')"
+    >
+      <template #action>
+        <AppButton
+          type="button"
+          data-testid="detail-missing-id-open-vault"
+          :title="t('detail_open_vault')"
+          variant="outlined"
+          @click="handleOpenVault"
+        >
+          <AppIcon name="library_books" size="18px" />
+          {{ t('detail_open_vault') }}
+        </AppButton>
+        <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
+      </template>
+    </AppEmptyState>
 
-    <section v-else-if="viewState === 'not_found'" class="detail-empty" role="alert">
-      <p class="detail-empty-title">{{ t('detail_not_found_title') }}</p>
-      <p class="detail-empty-copy">{{ errorMessage || t('detail_not_found_body') }}</p>
-      <div class="detail-empty-actions">
+    <AppEmptyState
+      v-else-if="viewState === 'not_found'"
+      icon="search_x"
+      role="alert"
+      :title="t('detail_not_found_title')"
+      :description="errorMessage || t('detail_not_found_body')"
+    >
+      <template #action>
         <AppButton
           type="button"
           data-testid="detail-not-found-retry"
@@ -475,53 +488,70 @@ onMounted(() => {
           <AppIcon name="library_books" size="18px" />
           {{ t('detail_open_vault') }}
         </AppButton>
-      </div>
-      <p v-if="vaultOpenError" class="detail-empty-copy" role="alert">{{ vaultOpenError }}</p>
-    </section>
+        <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
+      </template>
+    </AppEmptyState>
 
-    <section v-else-if="viewState === 'deleted'" class="detail-empty" role="status">
-      <p class="detail-empty-title">{{ t('detail_deleted_title') }}</p>
-      <p class="detail-empty-copy">{{ t('detail_deleted_body') }}</p>
-      <AppButton
-        type="button"
-        :title="t('detail_open_vault')"
-        variant="outlined"
-        @click="handleOpenVault"
-      >
-        <AppIcon name="library_books" size="18px" />
-        {{ t('detail_open_vault') }}
-      </AppButton>
-      <p v-if="vaultOpenError" class="detail-empty-copy" role="alert">{{ vaultOpenError }}</p>
-    </section>
+    <AppEmptyState
+      v-else-if="viewState === 'deleted'"
+      icon="inbox"
+      :title="t('detail_deleted_title')"
+      :description="t('detail_deleted_body')"
+    >
+      <template #action>
+        <AppButton
+          type="button"
+          :title="t('detail_open_vault')"
+          variant="outlined"
+          @click="handleOpenVault"
+        >
+          <AppIcon name="library_books" size="18px" />
+          {{ t('detail_open_vault') }}
+        </AppButton>
+        <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
+      </template>
+    </AppEmptyState>
 
-    <section v-else-if="viewState === 'error'" class="detail-empty" role="alert">
-      <p class="detail-empty-title">{{ t('detail_error_title') }}</p>
-      <p class="detail-empty-copy">{{ errorMessage }}</p>
-      <AppIconButton
-        type="button"
-        :title="t('detail_retry')"
-        :aria-label="t('detail_retry')"
-        @click="loadDetail"
-      >
-        <AppIcon name="refresh" size="22px" />
-      </AppIconButton>
-    </section>
+    <AppEmptyState
+      v-else-if="viewState === 'error'"
+      icon="circle_alert"
+      role="alert"
+      :title="t('detail_error_title')"
+      :description="errorMessage"
+    >
+      <template #action>
+        <AppButton
+          type="button"
+          data-testid="detail-error-retry"
+          :title="t('detail_retry')"
+          variant="outlined"
+          @click="loadDetail"
+        >
+          <AppIcon name="refresh" size="18px" />
+          {{ t('detail_retry') }}
+        </AppButton>
+      </template>
+    </AppEmptyState>
 
-    <section v-else-if="viewState === 'wrong_type' && item" class="detail-empty">
-      <p class="detail-empty-title">{{ t('detail_wrong_type_title') }}</p>
-      <p class="detail-empty-copy">{{ t('detail_wrong_type_body') }}</p>
-      <a
-        v-if="item.type === 'bookmark'"
-        class="detail-source-link"
-        :href="item.payload.url"
-        target="_blank"
-        rel="noopener noreferrer"
-        :title="t('detail_open_bookmark')"
-      >
-        <AppIcon name="open_in_new" size="16px" />
-        {{ t('detail_open_bookmark') }}
-      </a>
-    </section>
+    <AppEmptyState
+      v-else-if="viewState === 'wrong_type' && item"
+      icon="bookmark"
+      :title="t('detail_wrong_type_title')"
+      :description="t('detail_wrong_type_body')"
+    >
+      <template v-if="item.type === 'bookmark'" #action>
+        <AppButton
+          :href="item.payload.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="t('detail_open_bookmark')"
+          variant="outlined"
+        >
+          <AppIcon name="open_in_new" size="16px" />
+          {{ t('detail_open_bookmark') }}
+        </AppButton>
+      </template>
+    </AppEmptyState>
 
     <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
       <div class="detail-meta">
@@ -669,17 +699,20 @@ onMounted(() => {
       <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
 
       <div class="detail-actions">
-        <AppButton
-          v-if="showOpenSource"
-          :href="excerpt.payload.sourceUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          :title="t('detail_open_source')"
-          variant="filled"
-        >
-          <AppIcon name="open_in_new" size="18px" />
-          {{ t('detail_open_source') }}
-        </AppButton>
+        <!-- 主 CTA 槽位恒占位：无原文时不卸高度，避免与 pending 帧重排 -->
+        <div class="detail-actions-primary">
+          <AppButton
+            v-if="showOpenSource"
+            :href="excerpt.payload.sourceUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="t('detail_open_source')"
+            variant="filled"
+          >
+            <AppIcon name="open_in_new" size="18px" />
+            {{ t('detail_open_source') }}
+          </AppButton>
+        </div>
         <AppIconButton
           type="button"
           class="detail-delete"
@@ -734,17 +767,20 @@ onMounted(() => {
   line-height: var(--leading-tight);
 }
 
-.detail-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
 .detail-subtitle {
   margin: 0;
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
+}
+
+.detail-action-error {
+  width: 100%;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  text-align: center;
+  color: var(--danger);
 }
 
 /* 副标题定高槽：无文案时仍占一行，避免 ready 插入增高 */
@@ -799,28 +835,6 @@ onMounted(() => {
   white-space: nowrap;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.detail-empty {
-  display: grid;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-}
-
-.detail-empty-title {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-}
-
-.detail-empty-copy {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
 }
 
 .detail-article {
@@ -900,6 +914,9 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   gap: var(--space-sm);
+
+  /* 与 Markdown 双钮工具栏同高，plain/markdown 切换零增高 */
+  min-height: 2.5rem;
 }
 
 .detail-excerpt-toolbar--plain {
@@ -1008,8 +1025,20 @@ onMounted(() => {
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
   gap: var(--space-sm);
+  min-height: 2.5rem;
   margin-top: var(--space-2xs);
+}
+
+.detail-actions-primary {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 2.5rem;
 }
 
 .detail-inline-error {
@@ -1020,25 +1049,5 @@ onMounted(() => {
 }
 
 .detail-delete {
-}
-
-.detail-source-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-size: var(--text-body);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  color: var(--accent);
-}
-
-.detail-source-link:hover {
-  color: var(--accent-hover);
-}
-
-.detail-source-link:focus-visible {
-  border-radius: 2px;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 </style>

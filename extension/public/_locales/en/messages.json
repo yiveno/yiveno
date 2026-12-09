@@ -2991,6 +2991,9 @@
   "getting_started_you_found_something": {
     "message": "You found something."
   },
+  "getting_started_no_match_title": {
+    "message": "No close matches"
+  },
   "getting_started_no_match_body": {
     "message": "Nothing close enough turned up. Try another detail that stuck with you."
   },
@@ -3850,6 +3853,9 @@
   },
   "review_empty_no_yesterday": {
     "message": "Nothing newly organized yesterday"
+  },
+  "review_open_vault": {
+    "message": "Open vault"
   },
   "review_open_source": {
     "message": "Open source"

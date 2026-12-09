@@ -2988,6 +2988,9 @@
   "getting_started_you_found_something": {
     "message": "你找到了。"
   },
+  "getting_started_no_match_title": {
+    "message": "没有接近的结果"
+  },
   "getting_started_no_match_body": {
     "message": "没有足够接近的结果。试试另一个你记得住的细节。"
   },
@@ -3850,6 +3853,9 @@
   },
   "review_empty_no_yesterday": {
     "message": "昨天没有新整理的命题"
+  },
+  "review_open_vault": {
+    "message": "打开金库"
   },
   "review_open_source": {
     "message": "看来源"

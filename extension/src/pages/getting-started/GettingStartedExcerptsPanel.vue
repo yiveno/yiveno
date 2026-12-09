@@ -29,6 +29,8 @@ const inventoryLoadError = ref('')
 const vaultPhase = ref<GettingStartedVaultPhase>('ready')
 /** Try it 开壳失败时的可见提示 */
 const trySidePanelError = ref('')
+/** Try it 开壳 busy（防重复；真实成功关页或失败后清） */
+const trySidePanelBusy = ref(false)
 /** 定稿示意 clue（Things we miss · 意义/感觉印象，非细节拼盘） */
 const oralClues = computed(() => [t('getting_started_sample_clue')])
 const sourceUnlocked = computed(() => true)
@@ -91,9 +93,10 @@ async function refreshExcerpts(): Promise<void> {
 /** Try it：预填定稿 clue → 开 Side Panel → 结束引导（与书签 tab 同出口）。 */
 async function handleTrySidePanel(clue: string): Promise<void> {
   const trimmed = clue.trim()
-  if (!trimmed) {
+  if (!trimmed || trySidePanelBusy.value) {
     return
   }
+  trySidePanelBusy.value = true
   trySidePanelError.value = ''
   try {
     // 先开火开壳，再落 done + 预填（禁止先 await storage 丢手势）
@@ -109,6 +112,8 @@ async function handleTrySidePanel(clue: string): Promise<void> {
   } catch (error) {
     logger.warn('Onboarding', 'GS 摘录 Try it 开壳失败', { error })
     trySidePanelError.value = t('getting_started_open_side_panel_failed')
+  } finally {
+    trySidePanelBusy.value = false
   }
 }
 
@@ -188,6 +193,7 @@ onUnmounted(() => {
           :secondary-card="secondaryCard"
           :recall-done="recallDone"
           :empty-kind="emptyKind"
+          :try-side-panel-busy="trySidePanelBusy"
           @submit="handleSubmitClue"
           @open-card="handleOpenCard"
           @found-yes="handleFoundYes"
@@ -226,7 +232,9 @@ onUnmounted(() => {
 
 .gs-excerpts__value-slot--body {
   width: 100%;
-  min-height: 8rem;
+
+  /* 与 Passage 文学段区大致同高，库存 settle 后换脸少跳 */
+  min-height: 14rem;
 }
 
 .gs-excerpts__visually-hidden {

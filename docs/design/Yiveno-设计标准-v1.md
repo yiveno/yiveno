@@ -649,7 +649,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **无障碍：** 默认 `role="status"`；调用方可覆盖。图标井 `aria-hidden`；标题/描述为可读文本。
 
-**已接线：** Vault 空库（`importSurface empty` / 平铺 rows=0）· 查找无结果。
+**已接线：** Vault 空库（`importSurface empty` / 平铺 rows=0）· 查找无结果 · Detail 异常/空终态 · Review 关/零命题/加载失败 · Getting Started 书签空库与试找无命中。
 
 **实现：** `extension/src/infrastructure/ui/AppEmptyState.vue`。
 
