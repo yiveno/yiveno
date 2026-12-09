@@ -91,6 +91,8 @@ import type {
   CaptureEchoShownResponse,
   ResolveCaptureEchoMessage,
   ResolveCaptureEchoSuccessResponse,
+  SelectionFindClickedMessage,
+  SelectionFindClickedResponse,
   MemoryBackgroundResponse
 } from '@/core/messaging/memory-messages'
 import type {
@@ -254,6 +256,17 @@ export async function recordCaptureEchoOpenClickedViaBackground(
   return sendBackgroundMessage({
     scope: 'background',
     type: 'CAPTURE_ECHO_OPEN_CLICKED',
+    payload
+  })
+}
+
+/** 划词「用这段来找」点击埋点（仅 source；content 不拖 analytics）。 */
+export async function recordSelectionFindClickedViaBackground(
+  payload: SelectionFindClickedMessage['payload']
+): Promise<SelectionFindClickedResponse | MemoryBackgroundResponse> {
+  return sendBackgroundMessage({
+    scope: 'background',
+    type: 'SELECTION_FIND_CLICKED',
     payload
   })
 }

@@ -143,32 +143,11 @@
   "region_capture_undoing": {
     "message": "正在撤销…"
   },
-  "selection_toolbar_saved_hint": {
-    "message": "用这段来找：「$1」— 打开后可先改再发",
-    "placeholders": {
-      "clue": {
-        "content": "$1",
-        "example": "hydration"
-      }
-    }
-  },
   "selection_toolbar_saved_hint_generic": {
     "message": "用你记得的任何词试试找找"
   },
   "selection_toolbar_try_recall": {
     "message": "用这段来找"
-  },
-  "selection_toolbar_try_recall_aria": {
-    "message": "打开找东西，并把「$1」填进线索框供你改",
-    "placeholders": {
-      "clue": {
-        "content": "$1",
-        "example": "hydration"
-      }
-    }
-  },
-  "selection_toolbar_try_recall_aria_generic": {
-    "message": "用你记得的任何词试试找找"
   },
   "selection_toolbar_capture_echo_with_note": {
     "message": "$1你也存过相关片段，当时附注：「$2」",

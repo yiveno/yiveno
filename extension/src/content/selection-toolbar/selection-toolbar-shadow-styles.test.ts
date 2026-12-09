@@ -74,5 +74,7 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
       /\.saved-echo-open\s*\{[^}]*min-height:\s*24px/s
     )
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-hint')
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-recall-button')
   })
 })

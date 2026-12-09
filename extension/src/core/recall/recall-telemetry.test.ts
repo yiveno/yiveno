@@ -92,6 +92,16 @@ describe('recall-telemetry', () => {
         type: 'capture_echo_open_clicked',
         memoryItemId: '33333333-3333-4333-8333-333333333333',
         ...baseIds
+      },
+      {
+        type: 'selection_find_clicked',
+        source: 'selection',
+        ...baseIds
+      },
+      {
+        type: 'selection_find_clicked',
+        source: 'region_confirm',
+        ...baseIds
       }
     ] as const
 

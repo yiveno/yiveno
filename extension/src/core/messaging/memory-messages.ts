@@ -299,6 +299,16 @@ export type CaptureEchoOpenClickedMessage = {
   }
 }
 
+/** 划词工具条「用这段来找」点击埋点（仅 source，不含选区/clue）。 */
+export type SelectionFindClickedMessage = {
+  scope: BackgroundMessageScope
+  type: 'SELECTION_FIND_CLICKED'
+  payload: {
+    /** 普通划词 / 框选确认层 */
+    source: 'selection' | 'region_confirm'
+  }
+}
+
 export type MemoryBackgroundMessage =
   | CaptureTextExcerptMessage
   | CaptureManualTextExcerptMessage
@@ -306,6 +316,7 @@ export type MemoryBackgroundMessage =
   | ResolveCaptureEchoMessage
   | CaptureEchoShownMessage
   | CaptureEchoOpenClickedMessage
+  | SelectionFindClickedMessage
   | ListMemoryItemsMessage
   | SearchVaultItemsMessage
   | ListAutoExtractIndexMessage
@@ -423,6 +434,10 @@ export type CaptureEchoOpenClickedResponse = {
   ok: true
 }
 
+export type SelectionFindClickedResponse = {
+  ok: true
+}
+
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
@@ -434,6 +449,7 @@ export type MemoryBackgroundResponse =
   | ResolveCaptureEchoSuccessResponse
   | CaptureEchoShownResponse
   | CaptureEchoOpenClickedResponse
+  | SelectionFindClickedResponse
   | MemoryItemErrorResponse
 
 export function parseCaptureTextExcerptPayload(value: unknown) {
@@ -509,6 +525,13 @@ const captureEchoOpenClickedPayloadSchema = z.object({
   memoryItemId: z.string().uuid()
 })
 
+const selectionFindClickedPayloadSchema = z.object({
+  source: z.enum([
+    'selection', // 普通划词工具条
+    'region_confirm' // 框选确认层
+  ])
+})
+
 export function parseResolveCaptureEchoPayload(value: unknown) {
   return resolveCaptureEchoPayloadSchema.parse(value)
 }
@@ -519,4 +542,8 @@ export function parseCaptureEchoShownPayload(value: unknown) {
 
 export function parseCaptureEchoOpenClickedPayload(value: unknown) {
   return captureEchoOpenClickedPayloadSchema.parse(value)
+}
+
+export function parseSelectionFindClickedPayload(value: unknown) {
+  return selectionFindClickedPayloadSchema.parse(value)
 }

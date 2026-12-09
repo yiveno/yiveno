@@ -143,32 +143,11 @@
   "region_capture_undoing": {
     "message": "Undoing…"
   },
-  "selection_toolbar_saved_hint": {
-    "message": "Find with this: “$1” — edit before sending",
-    "placeholders": {
-      "clue": {
-        "content": "$1",
-        "example": "hydration"
-      }
-    }
-  },
   "selection_toolbar_saved_hint_generic": {
     "message": "Try finding with any word you remember"
   },
   "selection_toolbar_try_recall": {
     "message": "Find with this"
-  },
-  "selection_toolbar_try_recall_aria": {
-    "message": "Open Find with “$1” as a clue you can edit",
-    "placeholders": {
-      "clue": {
-        "content": "$1",
-        "example": "hydration"
-      }
-    }
-  },
-  "selection_toolbar_try_recall_aria_generic": {
-    "message": "Try finding with any word you remember"
   },
   "selection_toolbar_capture_echo_with_note": {
     "message": "$1 you also saved something related. Your note then: “$2”",

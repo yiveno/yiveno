@@ -119,6 +119,11 @@ export type RecallTelemetryEvent =
       echoTier: 'noted' | 'excerpt' | 'silent_bookmark'
     })
   | (TelemetryBase & { type: 'capture_echo_open_clicked'; memoryItemId: string })
+  | (TelemetryBase & {
+      type: 'selection_find_clicked'
+      /** 普通划词 / 框选确认层 */
+      source: 'selection' | 'region_confirm'
+    })
 
 /** `evidence_visible.anchor` 上限（埋点预览，非 UI 展示宽度）。 */
 export const RECALL_TELEMETRY_EVIDENCE_ANCHOR_MAX_CHARS = 200

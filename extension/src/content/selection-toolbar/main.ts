@@ -22,6 +22,7 @@ import {
   recordCaptureEchoOpenClickedViaBackground,
   recordCaptureEchoShownViaBackground,
   recordMemoryOpen,
+  recordSelectionFindClickedViaBackground,
   resolveCaptureEchoViaBackground
 } from '@/infrastructure/messaging/background-client'
 import { CAPTURE_ECHO_SELECTED_TEXT_MAX } from '@/core/messaging/capture-echo-limits'
@@ -100,7 +101,7 @@ import { getSelectionToolbarShadowStyles } from '@/content/selection-toolbar/sel
 
 const TOOLBAR_HOST_ID = 'yiveno-selection-toolbar-host'
 const NOTE_MAX_LENGTH = 500
-/** 存成抓住感展示时长（含「用这段来找」按钮可读可点窗口）。 */
+/** 存成抓住感展示时长（预览 / 撤销 / 回响可读窗口）。 */
 const SAVED_FEEDBACK_HIDE_MS = 5000
 
 /** 划词浮层 UI 模式。 */
@@ -138,13 +139,11 @@ let shadowRoot: ShadowRoot | null = null
 let shellElement: HTMLElement | null = null
 let actionsRow: HTMLElement | null = null
 let notePanel: HTMLElement | null = null
-/** 存成后的抓住感面板（预览 + 「用这段来找」入口）。 */
+/** 存成后的抓住感面板（预览 + 可选撤销 / 回响）。 */
 let savedFeedbackPanel: HTMLElement | null = null
 let savedPreviewEl: HTMLElement | null = null
 let savedRegionThumbEl: HTMLImageElement | null = null
 let savedUndoButton: HTMLButtonElement | null = null
-let savedHintEl: HTMLElement | null = null
-let savedRecallButton: HTMLButtonElement | null = null
 /** 保存时回响行（默认隐藏；命中旧存后展示）。 */
 let savedEchoEl: HTMLElement | null = null
 let savedEchoTextEl: HTMLElement | null = null
@@ -184,8 +183,6 @@ let buttonState: ToolbarButtonState = 'idle'
 let pendingCapture: PendingSelectionCapture | null = null
 /** 附注草稿：Esc/失焦/滚动出视口时 stash，同选区重开附注时恢复 */
 let pendingNoteDraft: { selectedText: string; note: string } | null = null
-/** 存成后「用这段来找」用的正文（保存成功后已清页内选区） */
-let lastSavedSelectionText: string | null = null
 /** 框选保存成功后的条目 id（撤销用；duplicate 不设） */
 let lastSavedItemId: string | null = null
 /** 框选进行中：禁止并发第二次 START_REGION_CAPTURE */
@@ -611,9 +608,6 @@ function ensureToolbarHost(): void {
     event.stopPropagation()
     void handleRegionCaptureUndo()
   })
-  savedHintEl = document.createElement('p')
-  savedHintEl.className = 'saved-hint'
-  savedHintEl.classList.add('is-hidden')
   const savedEchoSlot = document.createElement('div')
   savedEchoSlot.className = 'saved-echo-slot'
   savedEchoEl = document.createElement('div')
@@ -646,24 +640,7 @@ function ensureToolbarHost(): void {
     resumeEchoCollapseTimer()
   })
   savedEchoSlot.append(savedEchoEl)
-  savedRecallButton = document.createElement('button')
-  savedRecallButton.type = 'button'
-  savedRecallButton.className = 'saved-recall-button is-hidden'
-  savedRecallButton.textContent = safeT('selection_toolbar_try_recall') ?? findLabel
-  savedRecallButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
-  savedRecallButton.addEventListener('click', event => {
-    event.preventDefault()
-    event.stopPropagation()
-    void handleSavedRecallClick()
-  })
-  savedFeedbackPanel.append(
-    savedPreviewEl,
-    savedRegionThumbEl,
-    savedUndoButton,
-    savedHintEl,
-    savedEchoSlot,
-    savedRecallButton
-  )
+  savedFeedbackPanel.append(savedPreviewEl, savedRegionThumbEl, savedUndoButton, savedEchoSlot)
 
   // 框选确认编辑区：工具条下方（缩略图 + 正文 + 可见取消）
   regionConfirmPanel = document.createElement('div')
@@ -816,27 +793,19 @@ function showStatus(state: 'saving' | 'saved' | 'error', label: string): void {
 }
 
 /**
- * 展示存成抓住感：预览正文 + 可选框选缩略图/撤销 + 存成后「用这段来找」。
- * GS 页例外：hint/按钮隐藏（试找走独立 Step 2）。
+ * 展示存成抓住感：预览正文 + 可选框选缩略图/撤销；回响行由后续异步填充。
  */
 function showSavedFeedback(input: {
   preview: string
-  savedText?: string
   regionPreviewDataUrl?: string
   /** 非 duplicate 时传入；显示撤销按钮 */
   undoItemId?: string
-  /** 框选保存时隐藏「用这段来找」（本批以撤销为主） */
-  hideTryRecall?: boolean
 }): void {
-  if (!savedFeedbackPanel || !savedPreviewEl || !savedHintEl) {
+  if (!savedFeedbackPanel || !savedPreviewEl) {
     return
   }
   savedPreviewEl.textContent = input.preview
-  const onGettingStarted = isGettingStartedPageUrl(window.location.href)
-  const textForPrefill = input.savedText ?? input.preview
-  lastSavedSelectionText = input.savedText ?? textForPrefill
   lastSavedItemId = input.undoItemId ?? null
-  const prefill = buildRecallPrefillClue(textForPrefill)
 
   if (savedRegionThumbEl) {
     if (input.regionPreviewDataUrl) {
@@ -857,37 +826,6 @@ function showSavedFeedback(input: {
     }
   }
 
-  if (onGettingStarted || !savedRecallButton || input.hideTryRecall) {
-    savedHintEl.textContent = ''
-    savedHintEl.classList.add('is-hidden')
-    if (savedRecallButton) {
-      savedRecallButton.classList.add('is-hidden')
-    }
-  } else {
-    try {
-      if (prefill) {
-        savedHintEl.textContent = t('selection_toolbar_saved_hint', [prefill])
-        savedRecallButton.title = t('selection_toolbar_try_recall_aria', [prefill])
-        savedRecallButton.setAttribute(
-          'aria-label',
-          t('selection_toolbar_try_recall_aria', [prefill])
-        )
-      } else {
-        savedHintEl.textContent = ''
-        savedRecallButton.title = t('selection_toolbar_try_recall_aria_generic')
-        savedRecallButton.setAttribute('aria-label', t('selection_toolbar_try_recall_aria_generic'))
-      }
-    } catch {
-      savedHintEl.textContent = ''
-    }
-    if (prefill) {
-      savedHintEl.classList.remove('is-hidden')
-      savedRecallButton.classList.remove('is-hidden')
-    } else {
-      savedHintEl.classList.add('is-hidden')
-      savedRecallButton.classList.add('is-hidden')
-    }
-  }
   savedFeedbackPanel.classList.add('is-open')
   hideCaptureEcho()
 }
@@ -1162,6 +1100,8 @@ async function handleFindWithSelectionClick(): Promise<void> {
       scheduleHideToolbar(1600)
       return
     }
+    // 埋点：仅 source，不带选区/clue；失败静默，不挡开壳
+    void recordSelectionFindClickedViaBackground({ source: 'region_confirm' }).catch(() => {})
     const openingLabel = safeT('selection_toolbar_opening_recall') ?? 'Opening…'
     const previousTitle = findButton.title
     const previousAria = findButton.getAttribute('aria-label') ?? previousTitle
@@ -1189,6 +1129,8 @@ async function handleFindWithSelectionClick(): Promise<void> {
     return
   }
 
+  // 埋点：仅 source，不带选区/clue；失败静默，不挡开壳
+  void recordSelectionFindClickedViaBackground({ source: 'selection' }).catch(() => {})
   const openingLabel = safeT('selection_toolbar_opening_recall') ?? 'Opening…'
   const previousTitle = findButton.title
   const previousAria = findButton.getAttribute('aria-label') ?? previousTitle
@@ -1202,36 +1144,6 @@ async function handleFindWithSelectionClick(): Promise<void> {
     findButton.title = previousTitle
     findButton.setAttribute('aria-label', previousAria)
     findButton.removeAttribute('aria-busy')
-  }
-}
-
-/** 存成后「用这段来找」：用 lastSavedSelectionText 预填开壳（页内选区已清）。 */
-async function handleSavedRecallClick(): Promise<void> {
-  if (!ensureLiveContext() || buttonState === 'saving') {
-    return
-  }
-  const text = lastSavedSelectionText
-  if (!text) {
-    showStatus('error', safeT('selection_toolbar_selection_gone') ?? 'Selection is gone')
-    scheduleHideToolbar(1600)
-    return
-  }
-  const prefill = buildRecallPrefillClue(text)
-  if (!prefill) {
-    showStatus('error', safeT('selection_toolbar_selection_gone') ?? 'Selection is gone')
-    scheduleHideToolbar(1600)
-    return
-  }
-  const openingLabel = safeT('selection_toolbar_opening_recall') ?? 'Opening…'
-  const previousLabel = savedRecallButton?.textContent ?? ''
-  if (savedRecallButton) {
-    savedRecallButton.disabled = true
-    savedRecallButton.textContent = openingLabel
-  }
-  const ok = await openRecallWithPrefill(prefill)
-  if (!ok && savedRecallButton) {
-    savedRecallButton.disabled = false
-    savedRecallButton.textContent = previousLabel
   }
 }
 
@@ -1250,18 +1162,7 @@ function hideSavedFeedback(): void {
     savedUndoButton.classList.add('is-hidden')
     savedUndoButton.disabled = false
   }
-  if (savedHintEl) {
-    savedHintEl.textContent = ''
-    savedHintEl.classList.add('is-hidden')
-  }
   hideCaptureEcho()
-  if (savedRecallButton) {
-    savedRecallButton.classList.add('is-hidden')
-    savedRecallButton.disabled = false
-    savedRecallButton.removeAttribute('title')
-    savedRecallButton.removeAttribute('aria-label')
-  }
-  lastSavedSelectionText = null
   lastSavedItemId = null
 }
 
@@ -1645,10 +1546,8 @@ async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolea
 
     showSavedFeedback({
       preview,
-      savedText: input.selectedText,
       ...(regionPreviewDataUrl ? { regionPreviewDataUrl } : {}),
-      ...(undoItemId ? { undoItemId } : {}),
-      ...(input.regionMode ? { hideTryRecall: true } : {})
+      ...(undoItemId ? { undoItemId } : {})
     })
 
     const savedItemId =
@@ -2644,12 +2543,10 @@ function teardown(): void {
   savedPreviewEl = null
   savedRegionThumbEl = null
   savedUndoButton = null
-  savedHintEl = null
   hideCaptureEcho()
   savedEchoEl = null
   savedEchoTextEl = null
   savedEchoOpenButton = null
-  savedRecallButton = null
   regionConfirmPanel = null
   regionConfirmThumbEl = null
   regionConfirmInput = null
@@ -2667,7 +2564,6 @@ function teardown(): void {
   uiMode = 'actions'
   buttonState = 'idle'
   pendingNoteDraft = null
-  lastSavedSelectionText = null
   lastSavedItemId = null
   regionCaptureInFlight = false
   mouseDown = false

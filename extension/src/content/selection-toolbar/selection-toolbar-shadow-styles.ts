@@ -81,8 +81,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   .status-button:focus-visible,
   .note-action-button:focus-visible,
   .saved-undo-button:focus-visible,
-  .saved-echo-open:focus-visible,
-  .saved-recall-button:focus-visible {
+  .saved-echo-open:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
@@ -158,13 +157,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     cursor: wait;
     opacity: var(--disabled-opacity);
   }
-  .saved-hint {
-    margin: 0;
-    font: 500 11px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
-    color: var(--on-surface-muted);
-  }
-  /* C2：回响槽定高；命中填充不推移下方 Undo / 用这段来找 */
+  /* C2：回响槽定高；命中填充不推移下方 Undo */
   .saved-echo-slot {
     height: ${ECHO_SLOT_MIN_HEIGHT_PX}px;
     overflow: hidden;
@@ -207,25 +200,6 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     background: var(--yiveno-primary-alpha-10);
   }
   .saved-echo-open:disabled {
-    cursor: wait;
-    opacity: var(--disabled-opacity);
-  }
-  .saved-recall-button {
-    justify-self: start;
-    margin-top: 2px;
-    padding: 6px 12px;
-    border: none;
-    border-radius: var(--radius-full);
-    font: 600 12px/1.2 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
-    color: var(--on-accent);
-    background: var(--accent);
-    cursor: pointer;
-  }
-  .saved-recall-button:hover {
-    background: var(--accent-hover);
-  }
-  .saved-recall-button:disabled {
     cursor: wait;
     opacity: var(--disabled-opacity);
   }

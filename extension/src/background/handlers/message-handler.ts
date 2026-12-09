@@ -74,6 +74,7 @@ import {
   handleCaptureEchoShown,
   handleResolveCaptureEcho
 } from '@/background/handlers/capture-echo-handler'
+import { handleSelectionFindClicked } from '@/background/handlers/selection-find-handler'
 import {
   handleCaptureManualTextExcerpt,
   handleCaptureRegionPreview,
@@ -270,6 +271,8 @@ async function dispatchBackgroundMessage(
       return handleCaptureEchoShown(message.payload)
     case 'CAPTURE_ECHO_OPEN_CLICKED':
       return handleCaptureEchoOpenClicked(message.payload)
+    case 'SELECTION_FIND_CLICKED':
+      return handleSelectionFindClicked(message.payload)
     case 'RECALL_WITH_CLUE':
       return handleRecallWithClue(message.payload)
     case 'PORTRAIT_PROMOTE_ON_CONFIRM':

@@ -185,6 +185,14 @@ export const RecallTelemetryEventSchema = z.discriminatedUnion('type', [
   telemetryBaseSchema.extend({
     type: z.literal('capture_echo_open_clicked'),
     memoryItemId: z.uuid()
+  }),
+  telemetryBaseSchema.extend({
+    type: z.literal('selection_find_clicked'),
+    /** 普通划词 / 框选确认层；不含选区或 clue 文本 */
+    source: z.enum([
+      'selection', // 普通划词工具条
+      'region_confirm' // 框选确认层
+    ])
   })
 ])
 
