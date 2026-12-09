@@ -4438,9 +4438,6 @@
   "settings_personalization_load_error": {
     "message": "这一栏没加载出来。"
   },
-  "settings_personalization_placeholder": {
-    "message": "加载中…"
-  },
   "settings_personalization_block_notes": {
     "message": "我的偏好"
   },
@@ -4695,5 +4692,23 @@
   },
   "settings_personalization_statements_no_chips_hint": {
     "message": "没有提炼出芯片。原文默认不勾——只有你想保存时才勾选。"
+  },
+  "settings_personalization_source_type_behavior": {
+    "message": "行为"
+  },
+  "settings_personalization_source_type_statement": {
+    "message": "亲写陈述"
+  },
+  "settings_personalization_source_type_inference": {
+    "message": "推断"
+  },
+  "settings_personalization_source_type_correction": {
+    "message": "纠正"
+  },
+  "settings_personalization_source_type_manual": {
+    "message": "手动"
+  },
+  "settings_personalization_source_type_imported": {
+    "message": "导入"
   }
 }

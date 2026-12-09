@@ -4438,9 +4438,6 @@
   "settings_personalization_load_error": {
     "message": "Couldn’t load this section."
   },
-  "settings_personalization_placeholder": {
-    "message": "Loading…"
-  },
   "settings_personalization_block_notes": {
     "message": "My preferences"
   },
@@ -4695,5 +4692,23 @@
   },
   "settings_personalization_statements_no_chips_hint": {
     "message": "No chips were extracted. Notes stay unchecked by default—check the box only if you want them saved."
+  },
+  "settings_personalization_source_type_behavior": {
+    "message": "Behavior"
+  },
+  "settings_personalization_source_type_statement": {
+    "message": "What you wrote"
+  },
+  "settings_personalization_source_type_inference": {
+    "message": "Inference"
+  },
+  "settings_personalization_source_type_correction": {
+    "message": "Correction"
+  },
+  "settings_personalization_source_type_manual": {
+    "message": "Manual"
+  },
+  "settings_personalization_source_type_imported": {
+    "message": "Imported"
   }
 }

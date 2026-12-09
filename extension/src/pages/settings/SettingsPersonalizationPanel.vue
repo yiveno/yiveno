@@ -24,6 +24,7 @@ import {
 } from '@/core/preferences/delete-portrait-understanding-mode'
 import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import type { ConditionSource } from '@/core/recall/condition-credibility'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
 import {
@@ -47,10 +48,13 @@ import {
   downloadTextFile
 } from '@/infrastructure/browser/clipboard-and-download'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
+import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
+import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
@@ -170,8 +174,8 @@ const sourceMetaLine = computed(() => {
     return ''
   }
   return props.t('settings_personalization_note_source', [
-    row.sourceLabel || row.source,
-    row.updatedAt.slice(0, 10)
+    row.sourceLabel || props.t(`settings_personalization_source_type_${row.source}`),
+    formatSourceDate(row.updatedAt)
   ])
 })
 
@@ -724,12 +728,44 @@ function openDeleteFact(factId: string): void {
   deleteWithSourceBlockedHint.value = gate.blocked ? gate.hint : null
 }
 
+function closeDeleteFact(): void {
+  if (deleteBusy.value) {
+    return
+  }
+  deleteFactId.value = null
+  deleteMode.value = 'fact_only'
+  deleteWithSourceBlockedHint.value = null
+}
+
 function openDailyReview(): void {
   void focusOrOpenReviewTab()
 }
 
+/** 来源观察日：跟 UI locale 本地格式化。 */
+function formatSourceDate(iso: string): string {
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) {
+    return iso.slice(0, 10)
+  }
+  try {
+    return new Intl.DateTimeFormat(getUILanguage(), {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    }).format(new Date(ms))
+  } catch {
+    return iso.slice(0, 10)
+  }
+}
+
+function sourceTypeLabel(type: ConditionSource): string {
+  return props.t(`settings_personalization_source_type_${type}`)
+}
+
 function sourceLine(fact: PortraitFactRecord): string {
-  return fact.sources.map(s => `${s.type} · ${s.observedAt.slice(0, 10)}`).join(' · ')
+  return fact.sources
+    .map(s => `${sourceTypeLabel(s.type)} · ${formatSourceDate(s.observedAt)}`)
+    .join(' · ')
 }
 
 const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'))
@@ -745,7 +781,7 @@ watch(importPaste, () => {
       <h2 id="settings-personalization-heading" class="settings-section-title">
         {{ t('settings_tab_personalization') }}
       </h2>
-      <p class="settings-section-intro">{{ t('settings_personalization_intro') }}</p>
+      <p class="settings-section-copy">{{ t('settings_personalization_intro') }}</p>
     </div>
 
     <div v-if="loadState === 'error'" class="settings-card-stack">
@@ -776,70 +812,66 @@ watch(importPaste, () => {
             {{ t('settings_personalization_notes_hint') }}
           </p>
 
-          <div v-if="loadState === 'loading'" class="settings-field-row">
-            <p class="settings-field-row__hint">{{ t('settings_personalization_placeholder') }}</p>
-          </div>
-
-          <template v-else>
-            <label class="settings-field-row__label" for="personalization-canonical">
-              {{ t('settings_personalization_write_label') }}
-            </label>
-            <AppTextarea
-              id="personalization-canonical"
-              ref="textareaRef"
-              v-model="draftText"
-              class="settings-personalization-textarea"
-              :rows="5"
-              resize="none"
-              :invalid="overLimit"
-              :placeholder="t('settings_personalization_write_placeholder')"
-              :disabled="loadState !== 'ready'"
-              @blur="handleTextareaBlur"
-            />
+          <!-- 首帧直出标签+文本域同几何；loading 仅禁用，零文案占位、零重排 -->
+          <label class="settings-field-row__label" for="personalization-canonical">
+            {{ t('settings_personalization_write_label') }}
+          </label>
+          <AppTextarea
+            id="personalization-canonical"
+            ref="textareaRef"
+            v-model="draftText"
+            class="settings-personalization-textarea"
+            :rows="5"
+            resize="none"
+            :invalid="overLimit"
+            :placeholder="t('settings_personalization_write_placeholder')"
+            :disabled="loadState !== 'ready'"
+            @blur="handleTextareaBlur"
+          />
+          <p
+            v-if="overLimit"
+            class="settings-field-row__hint settings-personalization-status settings-personalization-status--error"
+            role="alert"
+          >
+            {{ t('settings_personalization_err_preference_text_too_long') }}
+          </p>
+          <div class="settings-personalization-status-row">
             <p
-              v-if="overLimit"
-              class="settings-field-row__hint settings-personalization-status settings-personalization-status--error"
-              role="alert"
+              class="settings-field-row__hint settings-personalization-status"
+              :class="{
+                'settings-personalization-status--error': saveStatus === 'error'
+              }"
+              aria-live="polite"
             >
-              {{ t('settings_personalization_err_preference_text_too_long') }}
+              <template v-if="loadState !== 'ready'">&nbsp;</template>
+              <template v-else-if="saveStatus === 'saving'">{{
+                t('settings_personalization_save_status_saving')
+              }}</template>
+              <template v-else-if="saveStatus === 'saved'">{{
+                t('settings_personalization_save_status_saved')
+              }}</template>
+              <template v-else-if="saveStatus === 'error'">
+                {{ t('settings_personalization_save_status_error') }}
+                <AppButton type="button" variant="text" @click="persistDraft">{{
+                  t('action_retry')
+                }}</AppButton>
+              </template>
+              <template v-else-if="saveStatus === 'dirty'">{{
+                t('settings_personalization_save_status_dirty')
+              }}</template>
+              <template v-else>&nbsp;</template>
             </p>
-            <div class="settings-personalization-status-row">
-              <p
-                class="settings-field-row__hint settings-personalization-status"
-                :class="{
-                  'settings-personalization-status--error': saveStatus === 'error'
-                }"
-                aria-live="polite"
-              >
-                <template v-if="saveStatus === 'saving'">{{
-                  t('settings_personalization_save_status_saving')
-                }}</template>
-                <template v-else-if="saveStatus === 'saved'">{{
-                  t('settings_personalization_save_status_saved')
-                }}</template>
-                <template v-else-if="saveStatus === 'error'">
-                  {{ t('settings_personalization_save_status_error') }}
-                  <AppButton type="button" variant="text" @click="persistDraft">{{
-                    t('action_retry')
-                  }}</AppButton>
-                </template>
-                <template v-else-if="saveStatus === 'dirty'">{{
-                  t('settings_personalization_save_status_dirty')
-                }}</template>
-                <template v-else>&nbsp;</template>
-              </p>
-              <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
-            </div>
-            <AppButton
-              type="button"
-              variant="text"
-              class="settings-personalization-reextract"
-              :disabled="!canReextract"
-              @click="openReextractModal"
-            >
-              {{ t('settings_personalization_reextract') }}
-            </AppButton>
-          </template>
+            <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
+          </div>
+          <AppButton
+            type="button"
+            variant="text"
+            class="settings-personalization-reextract"
+            :disabled="!canReextract"
+            @click="openReextractModal"
+          >
+            {{ t('settings_personalization_reextract') }}
+          </AppButton>
         </div>
       </section>
 
@@ -864,15 +896,15 @@ watch(importPaste, () => {
             :hint="`${t(`settings_personalization_state_${fact.state}`)} · ${sourceLine(fact)}`"
           >
             <template #value>
-              <AppButton
+              <AppIconButton
                 type="button"
-                variant="text"
+                tone="danger"
                 :title="t('settings_personalization_delete_fact')"
                 :aria-label="t('settings_personalization_delete_fact')"
                 @click="openDeleteFact(fact.id)"
               >
                 <AppIcon name="delete" />
-              </AppButton>
+              </AppIconButton>
             </template>
           </AppFieldRow>
 
@@ -990,16 +1022,15 @@ watch(importPaste, () => {
       <p class="settings-field-row__hint">{{ t('settings_personalization_import_step1') }}</p>
       <div class="settings-personalization-instruction-box">
         <pre class="settings-personalization-instruction">{{ instructionText }}</pre>
-        <AppButton
+        <AppIconButton
           type="button"
-          variant="text"
-          :busy="copyInstructionBusy"
+          :disabled="copyInstructionBusy"
           :title="t('settings_personalization_copy_instruction')"
           :aria-label="t('settings_personalization_copy_instruction')"
           @click="handleCopyInstruction"
         >
           <AppIcon :name="copyInstructionDone ? 'check_circle' : 'content_copy'" />
-        </AppButton>
+        </AppIconButton>
       </div>
 
       <p class="settings-field-row__hint">{{ t('settings_personalization_import_step2') }}</p>
@@ -1139,7 +1170,7 @@ watch(importPaste, () => {
         </p>
 
         <fieldset class="settings-personalization-merge">
-          <legend class="settings-field-row__label" id="personalization-merge-legend">
+          <legend id="personalization-merge-legend" class="settings-field-row__label">
             {{ t('settings_personalization_merge_legend') }}
           </legend>
           <AppRadioGroup
@@ -1267,13 +1298,21 @@ watch(importPaste, () => {
       </template>
     </AppModal>
 
-    <!-- 删了解三选一（伪 dialog 本体归 3A；本批只换 radio 控件） -->
-    <div v-if="deleteFactId" class="settings-personalization-dialog" role="dialog">
-      <p id="personalization-delete-title">{{ t('settings_personalization_delete_fact_title') }}</p>
+    <!-- 删了解三选一：AppConfirmModal（底座 AppModal · 焦点陷阱/Esc/还原 · 确认 danger · 初焦取消） -->
+    <AppConfirmModal
+      :open="deleteFactId != null"
+      :title="t('settings_personalization_delete_fact_title')"
+      :cancel-label="t('common_cancel')"
+      :confirm-label="t('settings_personalization_confirm')"
+      confirm-tone="danger"
+      :loading="deleteBusy"
+      @close="closeDeleteFact"
+      @confirm="confirmDeleteFact"
+    >
       <AppRadioGroup
         v-model="deleteMode"
         name="personalization-delete-mode"
-        aria-labelledby="personalization-delete-title"
+        :aria-label="t('settings_personalization_delete_fact_title')"
         :options="[
           {
             value: 'fact_only',
@@ -1299,15 +1338,7 @@ watch(importPaste, () => {
           )
         }}
       </p>
-      <div>
-        <AppButton type="button" variant="text" @click="deleteFactId = null">
-          {{ t('common_cancel') }}
-        </AppButton>
-        <AppButton type="button" variant="filled" :busy="deleteBusy" @click="confirmDeleteFact">
-          {{ t('settings_personalization_confirm') }}
-        </AppButton>
-      </div>
-    </div>
+    </AppConfirmModal>
   </div>
 </template>
 
@@ -1315,10 +1346,10 @@ watch(importPaste, () => {
 .settings-personalization-title-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-2xs);
 }
 
 .settings-personalization-title-row .settings-group__label {
@@ -1330,8 +1361,8 @@ watch(importPaste, () => {
 }
 
 .settings-personalization-textarea :deep(.app-textarea) {
-  min-height: 7.5rem;
-  max-height: 17.5rem;
+  min-height: 120px;
+  max-height: 280px;
   overflow-y: auto;
 }
 
@@ -1339,9 +1370,9 @@ watch(importPaste, () => {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.35rem;
   align-items: center;
-  min-height: 1.5rem;
+  gap: var(--space-2xs);
+  min-height: var(--space-lg);
 }
 
 .settings-personalization-status {
@@ -1349,75 +1380,64 @@ watch(importPaste, () => {
 }
 
 .settings-personalization-status--error {
-  color: var(--danger, #b42318);
+  color: var(--danger);
 }
 
 .settings-personalization-reextract {
-  margin-top: 0.25rem;
-  font-size: var(--text-meta, 0.8125rem);
+  margin-top: var(--space-2xs);
+  font-size: var(--text-meta);
 }
 
 .settings-personalization-source-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
   align-items: center;
-  margin-top: 0.5rem;
+  gap: var(--space-2xs);
+  margin-top: var(--space-xs);
 }
 
 .settings-personalization-source-input {
   flex: 1;
-  min-width: 8rem;
+  min-width: 128px;
 }
 
 .settings-personalization-candidate {
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-xs);
 }
 
 .settings-personalization-instruction-box {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.35rem;
   align-items: start;
+  gap: var(--space-2xs);
+  grid-template-columns: 1fr auto;
 }
 
 .settings-personalization-instruction {
+  max-height: 160px;
   margin: 0;
-  max-height: 10rem;
-  overflow: auto;
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
-  background: color-mix(in srgb, CanvasText 4%, Canvas);
-  font: inherit;
-  font-size: 0.8125rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-meta);
+  line-height: inherit;
   white-space: pre-wrap;
+  color: var(--on-surface);
+  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
+  overflow: auto;
 }
 
 .settings-personalization-merge {
   display: grid;
-  gap: 0.35rem;
-  border: none;
-  margin: 0.5rem 0 0;
+  gap: var(--space-2xs);
+  margin: var(--space-xs) 0 0;
   padding: 0;
-}
-
-.settings-personalization-dialog {
-  position: sticky;
-  bottom: 0.75rem;
-  margin-top: 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 0.65rem;
-  border: 1px solid color-mix(in srgb, CanvasText 16%, transparent);
-  background: Canvas;
-  display: grid;
-  gap: 0.5rem;
-  z-index: 2;
+  border: none;
 }
 
 .settings-personalization-unrecognized {
-  margin-top: 0.5rem;
+  margin-top: var(--space-xs);
 }
 
 .settings-personalization-chip-existing {
