@@ -218,6 +218,9 @@ describe('账号与同步分区首帧门禁', () => {
     expect(harness.api.syncStatusKnown.value).toBe(false)
     expect(harness.api.subscriptionKnown.value).toBe(false)
     expect(harness.api.subscriptionIsPro.value).toBe(false)
+    expect(harness.api.hostedQuotaState.value).toBe('error')
+    expect(harness.api.hostedQuotaError.value).toBe('QUOTA_READ_FAILED')
+    expect(harness.api.syncStatusState.value).toBe('error')
 
     expect(shouldShowAccountSyncFacts({ syncStatusKnown: harness.api.syncStatusKnown.value })).toBe(
       false
@@ -229,6 +232,77 @@ describe('账号与同步分区首帧门禁', () => {
         subscriptionIsPro: harness.api.subscriptionIsPro.value
       })
     ).toBe(false)
+  })
+
+  it('auth settle 后即 ready，不等待慢速配额（并行独立）', async () => {
+    type QuotaOk = {
+      ok: true
+      quota: {
+        tier: 'free'
+        used: number
+        limit: number
+        remaining: number
+        dailyUsed: number
+        dailyLimit: number
+      }
+    }
+    let resolveQuota = (_value: QuotaOk): void => {
+      throw new Error('配额 resolver 尚未挂上')
+    }
+    fetchAuthStateMock.mockResolvedValue(okAuthState())
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus())
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: false, fetchedAt: Date.now(), source: 'cache' }
+    })
+    fetchAiHostedQuotaMock.mockImplementation(
+      () =>
+        new Promise<QuotaOk>(resolve => {
+          resolveQuota = resolve
+        })
+    )
+
+    harness = mountPage()
+    const pending = harness.api.loadSyncContext()
+    // 让出微任务：auth / sync / subscription settle，配额仍挂起
+    await Promise.resolve()
+    await Promise.resolve()
+    await vi.waitFor(() => {
+      expect(harness!.api.accountSectionState.value).toBe('ready')
+    })
+    expect(harness.api.hostedQuotaState.value).toBe('loading')
+
+    resolveQuota({
+      ok: true,
+      quota: {
+        tier: 'free',
+        used: 1,
+        limit: 10,
+        remaining: 9,
+        dailyUsed: 0,
+        dailyLimit: 5
+      }
+    })
+    await pending
+    expect(harness.api.hostedQuotaState.value).toBe('ready')
+    expect(harness.api.hostedQuotaUsed.value).toBe(1)
+  })
+
+  it('匿名配额失败 → hostedQuotaError 非空（不再静默）', async () => {
+    fetchAuthStateMock.mockResolvedValue(okAuthState({ isAnonymous: true }))
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus())
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: false, fetchedAt: Date.now(), source: 'cache' }
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false, errorCode: 'QUOTA_READ_FAILED' })
+
+    harness = mountPage()
+    await harness.api.loadSyncContext()
+
+    expect(harness.api.isAnonymous.value).toBe(true)
+    expect(harness.api.hostedQuotaState.value).toBe('error')
+    expect(harness.api.hostedQuotaError.value).toBe('QUOTA_READ_FAILED')
   })
 
   it('子加载全成功 → ready + known，可渲染计数与（非 Pro）提示', async () => {

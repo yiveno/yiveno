@@ -11,9 +11,10 @@ const NO_MATCH_CLUE_SAFETY_MAX = 200
 
 /** Recall 壳侧金库是否已有可检内容。 */
 export type RecallShellVaultState =
-  | 'unknown' // 尚未判定
+  | 'unknown' // 尚未判定（探测中；不展示可见「加载中」文案）
   | 'empty' // 空库
-  | 'ready' // 有条目可找回
+  | 'ready' // 有条目可找
+  | 'error' // 探测失败（诚实错误 + 重试）
 
 /**
  * 空库时书签灌库燃料提示（决定文案分流，不单独挡 composer）。
@@ -180,11 +181,16 @@ export function getRecallShellIdleEmptyCopy(
   const bookmarkFuel = options.bookmarkFuel ?? 'ingest_off'
   const greetingTitle = options.greeting?.trim() || undefined
 
-  // 库态未知优先：计数未回时不冒充首存引导（D-10）；cold-start 仍可对 firstSaveGuidance 做 true→false 跳变
+  // 库态未知：探测中不挂可见「正在确认」文案（§5.6）；读屏由 UI 视觉隐藏 status 承担
   if (vault === 'unknown') {
+    return null
+  }
+
+  // 探测失败：诚实错误态（重试入口在 Side Panel 空态区）
+  if (vault === 'error') {
     return {
-      title: translate('popup_vault_unknown_title'),
-      body: translate('popup_vault_unknown_body')
+      title: translate('popup_vault_probe_failed_title'),
+      body: translate('popup_vault_probe_failed_body')
     }
   }
 

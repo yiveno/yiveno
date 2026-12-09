@@ -3,7 +3,6 @@ import { computed, inject, type ComponentPublicInstance } from 'vue'
 import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
 defineOptions({ name: 'SettingsThirdPartySourceGroup' })
@@ -28,6 +27,7 @@ const {
   thirdPartyDeleteMode,
   thirdPartyDeleteWorking,
   thirdPartyImportWorking,
+  thirdPartyCorpusSummary,
   thirdPartySourceStatusCopy,
   thirdPartySummaryLoading
 } = inject<SettingsPageController>('settingsPage')!
@@ -87,17 +87,25 @@ const deleteActionLabel = computed(() =>
         class="settings-long-running-progress"
         :aria-label="t('settings_third_party_importing')"
       />
-      <!-- 计数行常驻槽：加载中同高骨架，到达后只填充文案 -->
+      <!-- 计数行常驻槽：刷新保留旧文案；首载无值时同高空槽 -->
       <div class="settings-third-party-status" role="status">
-        <template v-if="thirdPartySummaryLoading">
-          <p class="settings-visually-hidden">{{ t('settings_loading') }}</p>
-          <div class="settings-third-party-status__skeleton" aria-hidden="true">
-            <AppSkeleton width="56%" height="12px" />
-          </div>
-        </template>
-        <p v-else class="settings-section-copy settings-third-party-status__copy">
+        <p
+          v-if="thirdPartySummaryLoading && thirdPartyCorpusSummary === null"
+          class="settings-visually-hidden"
+        >
+          {{ t('settings_loading') }}
+        </p>
+        <p
+          v-if="thirdPartyCorpusSummary !== null || !thirdPartySummaryLoading"
+          class="settings-section-copy settings-third-party-status__copy"
+        >
           {{ thirdPartySourceStatusCopy(source) }}
         </p>
+        <span
+          v-else
+          class="settings-value-slot__line settings-value-slot__line--wide"
+          aria-hidden="true"
+        />
       </div>
       <div class="settings-field-row">
         <div class="settings-field-row__copy">

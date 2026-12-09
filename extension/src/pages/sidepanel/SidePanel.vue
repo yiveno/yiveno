@@ -7,7 +7,6 @@ import {
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 
 import {
@@ -1017,7 +1016,7 @@ async function exportAfterSignOutRemap(): Promise<void> {
 
 /**
  * 扩展未登录时：官网已登录则询问是否 Connect 到本扩展。
- * settle 前后：探针槽 → 有横幅则原位填充 / 无则收起（见模板 probe-slot）。
+ * settle 后有横幅才挂区；探针期不插骨架槽（零跳动）。
  * dismiss 持久绑定官网账号键；同账号忽略后不再重现，换账号再提示。
  */
 async function refreshWebsiteConnectBanner(extensionSignedIn: boolean): Promise<void> {
@@ -2117,16 +2116,9 @@ onUnmounted(() => {
         </AppButton>
       </section>
 
-      <!-- website_connect 探针期：单横幅高度骨架槽（无文案）；settle 后有则填充、无则收起 -->
+      <!-- website_connect：无横幅零跳动；有横幅才挂区（探针期不插骨架槽） -->
       <section
-        v-if="!websiteConnectProbeSettled"
-        class="recall-website-connect recall-website-connect--probe-slot"
-        aria-hidden="true"
-      >
-        <AppSkeleton width="62%" height="14px" />
-      </section>
-      <section
-        v-else-if="isBannerRendered('website_connect')"
+        v-if="websiteConnectProbeSettled && isBannerRendered('website_connect')"
         class="recall-website-connect"
         role="status"
         aria-live="polite"
@@ -2205,82 +2197,101 @@ onUnmounted(() => {
         @scroll="recallShellScrollListener"
       >
         <section v-if="conversationTurns.length === 0" class="recall-empty" aria-live="polite">
-          <div v-if="vaultState === 'ready' && !firstSaveGuidanceMode" class="recall-greeting-slot">
-            <p class="recall-greeting">{{ idleGreeting }}</p>
+          <!-- 问候槽定高：探测中/失败也占位，避免 CTA 上顶跳动 -->
+          <div class="recall-greeting-slot">
+            <p v-if="vaultState === 'ready' && !firstSaveGuidanceMode" class="recall-greeting">
+              {{ idleGreeting }}
+            </p>
+            <p v-else-if="vaultState === 'unknown'" class="recall-visually-hidden" role="status">
+              {{ t('popup_vault_unknown_title') }}
+            </p>
           </div>
           <div class="recall-empty-main">
-            <p class="recall-empty-title">
-              {{ idleEmptyCopy?.title ?? t('popup_welcome_title') }}
-            </p>
-            <p class="recall-empty-copy">
-              <template v-if="idleEmptyCopy?.bodySegments && idleEmptyCopy.bodySegments.length > 0">
-                <template v-for="(segment, segmentIndex) in idleEmptyCopy.bodySegments">
-                  <button
-                    v-if="segment.kind === 'open_bookmark_ingest_settings'"
-                    :key="`bookmark-${segmentIndex}`"
-                    type="button"
-                    class="recall-empty-inline-link"
-                    :title="t('popup_empty_import_bookmarks_aria')"
-                    :aria-label="t('popup_empty_import_bookmarks_aria')"
-                    @click="handleOpenBookmarkIngestSettings"
-                  >
-                    {{ segment.text }}
-                  </button>
-                  <button
-                    v-else-if="segment.kind === 'open_ai_settings'"
-                    :key="`ai-${segmentIndex}`"
-                    type="button"
-                    class="recall-empty-inline-link"
-                    :title="segment.text"
-                    :aria-label="segment.text"
-                    @click="handleOpenAiSettings"
-                  >
-                    {{ segment.text }}
-                  </button>
-                  <button
-                    v-else-if="segment.kind === 'open_account_settings'"
-                    :key="`account-${segmentIndex}`"
-                    type="button"
-                    class="recall-empty-inline-link"
-                    :title="segment.text"
-                    :aria-label="segment.text"
-                    @click="handleOpenAccountSettings"
-                  >
-                    {{ segment.text }}
-                  </button>
-                  <button
-                    v-else-if="segment.kind === 'open_help_settings'"
-                    :key="`help-${segmentIndex}`"
-                    type="button"
-                    class="recall-empty-inline-link"
-                    :title="segment.text"
-                    :aria-label="segment.text"
-                    @click="handleOpenHelpSettings"
-                  >
-                    {{ segment.text }}
-                  </button>
-                  <span v-else :key="`text-${segmentIndex}`">{{ segment.text }}</span>
+            <template v-if="vaultState === 'error'">
+              <p class="recall-empty-title">{{ t('popup_vault_probe_failed_title') }}</p>
+              <p class="recall-empty-copy">{{ t('popup_vault_probe_failed_body') }}</p>
+              <div class="recall-empty-actions">
+                <AppButton type="button" variant="outlined" @click="probeMemoryVault">
+                  {{ t('action_retry') }}
+                </AppButton>
+              </div>
+            </template>
+            <template v-else>
+              <p class="recall-empty-title">
+                {{ idleEmptyCopy?.title ?? t('popup_welcome_title') }}
+              </p>
+              <p class="recall-empty-copy">
+                <template
+                  v-if="idleEmptyCopy?.bodySegments && idleEmptyCopy.bodySegments.length > 0"
+                >
+                  <template v-for="(segment, segmentIndex) in idleEmptyCopy.bodySegments">
+                    <button
+                      v-if="segment.kind === 'open_bookmark_ingest_settings'"
+                      :key="`bookmark-${segmentIndex}`"
+                      type="button"
+                      class="recall-empty-inline-link"
+                      :title="t('popup_empty_import_bookmarks_aria')"
+                      :aria-label="t('popup_empty_import_bookmarks_aria')"
+                      @click="handleOpenBookmarkIngestSettings"
+                    >
+                      {{ segment.text }}
+                    </button>
+                    <button
+                      v-else-if="segment.kind === 'open_ai_settings'"
+                      :key="`ai-${segmentIndex}`"
+                      type="button"
+                      class="recall-empty-inline-link"
+                      :title="segment.text"
+                      :aria-label="segment.text"
+                      @click="handleOpenAiSettings"
+                    >
+                      {{ segment.text }}
+                    </button>
+                    <button
+                      v-else-if="segment.kind === 'open_account_settings'"
+                      :key="`account-${segmentIndex}`"
+                      type="button"
+                      class="recall-empty-inline-link"
+                      :title="segment.text"
+                      :aria-label="segment.text"
+                      @click="handleOpenAccountSettings"
+                    >
+                      {{ segment.text }}
+                    </button>
+                    <button
+                      v-else-if="segment.kind === 'open_help_settings'"
+                      :key="`help-${segmentIndex}`"
+                      type="button"
+                      class="recall-empty-inline-link"
+                      :title="segment.text"
+                      :aria-label="segment.text"
+                      @click="handleOpenHelpSettings"
+                    >
+                      {{ segment.text }}
+                    </button>
+                    <span v-else :key="`text-${segmentIndex}`">{{ segment.text }}</span>
+                  </template>
                 </template>
-              </template>
-              <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
-            </p>
-            <p
-              v-if="showCloudFailureInEmpty"
-              class="recall-empty-cloud-status recall-empty-cloud-status--failed"
-              role="status"
-            >
-              {{ t(cloudPrepFailedCopyKey) }}
-            </p>
-            <div v-if="showEmptyImportCta" class="recall-empty-actions">
-              <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
-                {{ t('popup_empty_import_bookmarks') }}
-              </AppButton>
-            </div>
-            <div v-else-if="showEmptyBookmarkSettingsCta" class="recall-empty-actions">
-              <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
-                {{ t('popup_open_bookmark_settings') }}
-              </AppButton>
-            </div>
+                <template v-else>{{ idleEmptyCopy?.body ?? t('popup_welcome_body') }}</template>
+              </p>
+              <p
+                v-if="showCloudFailureInEmpty"
+                class="recall-empty-cloud-status recall-empty-cloud-status--failed"
+                role="status"
+              >
+                {{ t(cloudPrepFailedCopyKey) }}
+              </p>
+              <div v-if="showEmptyImportCta" class="recall-empty-actions">
+                <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
+                  {{ t('popup_empty_import_bookmarks') }}
+                </AppButton>
+              </div>
+              <div v-else-if="showEmptyBookmarkSettingsCta" class="recall-empty-actions">
+                <AppButton type="button" variant="tonal" @click="handleOpenBookmarkIngestSettings">
+                  {{ t('popup_open_bookmark_settings') }}
+                </AppButton>
+              </div>
+            </template>
           </div>
         </section>
 
@@ -2760,12 +2771,16 @@ onUnmounted(() => {
   background: var(--surface-card);
 }
 
-/* 探针期占位：对齐真横幅主行（padding + text 按钮 36px）；仅骨架条、无文案 */
-.recall-website-connect--probe-slot {
-  box-sizing: border-box;
-  min-height: calc((var(--space-sm) * 2) + 36px + 2px);
-  padding-right: var(--space-sm);
-  pointer-events: none;
+.recall-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* 断网薄适配条（ADR-021）：本机提示加强；非故障红、非整壳换肤、非离线产品；中性底不跟 Accent */

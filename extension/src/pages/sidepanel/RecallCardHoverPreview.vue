@@ -212,7 +212,15 @@ onUnmounted(() => {
       <img :src="objectUrl" alt="" decoding="async" />
     </div>
     <div v-else class="recall-card-hover-preview__fallback">
-      <div class="recall-card-hover-preview__skeleton" aria-hidden="true" />
+      <!-- loading：同几何 shimmer；missing：静态无图回退（停闪） -->
+      <div
+        class="recall-card-hover-preview__media"
+        :class="{
+          'recall-card-hover-preview__media--loading': loadState === 'loading',
+          'recall-card-hover-preview__media--missing': loadState !== 'loading'
+        }"
+        aria-hidden="true"
+      />
       <div class="recall-card-hover-preview__meta">
         <div class="recall-card-hover-preview__title-row">
           <img
@@ -274,10 +282,14 @@ onUnmounted(() => {
   padding: var(--space-sm, 8px);
 }
 
-.recall-card-hover-preview__skeleton {
+.recall-card-hover-preview__media {
   width: 100%;
   aspect-ratio: 16 / 10;
   border-radius: var(--radius-sm, 6px);
+  background: var(--surface-2);
+}
+
+.recall-card-hover-preview__media--loading {
   background: linear-gradient(
     90deg,
     var(--surface-2) 0%,
@@ -288,8 +300,13 @@ onUnmounted(() => {
   animation: recall-preview-shimmer 1.2s ease-in-out infinite;
 }
 
+.recall-card-hover-preview__media--missing {
+  /* 静态无图回退：同几何、无 shimmer */
+  background: var(--surface-2);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .recall-card-hover-preview__skeleton {
+  .recall-card-hover-preview__media--loading {
     animation: none;
   }
 }

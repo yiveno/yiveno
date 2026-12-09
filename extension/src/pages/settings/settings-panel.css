@@ -156,6 +156,7 @@
 }
 
 .settings-uninstall-caution__actions {
+  min-height: 2.5rem;
   margin: 0;
 }
 
@@ -355,6 +356,61 @@
   display: grid;
   gap: var(--space-2xs);
   padding-block: 2px;
+}
+
+/** 异步数值位同几何占位（无 shimmer；到达只填充） */
+.settings-value-slot--quota {
+  display: grid;
+  gap: var(--space-2xs);
+  padding-block: 2px;
+}
+
+.settings-value-slot__bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+
+.settings-value-slot__line {
+  display: block;
+  height: calc(var(--text-meta) * var(--leading-snug));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.settings-value-slot__line--wide {
+  width: 58%;
+}
+
+.settings-value-slot__line--mid {
+  width: 42%;
+}
+
+.settings-value-slot__line--narrow {
+  width: 28%;
+}
+
+.settings-value-slot__num {
+  display: inline-block;
+  min-width: 2.5rem;
+  height: calc(var(--text-body) * var(--leading-snug));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  vertical-align: middle;
+}
+
+.settings-field-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.settings-bookmark-import-slot {
+  min-height: 3.25rem;
 }
 
 .settings-toggle {

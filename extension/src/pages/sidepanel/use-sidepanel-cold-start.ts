@@ -796,7 +796,7 @@ export function useSidepanelColdStart(
           fetchBookmarkSyncStaleness()
         ])
       if (!allResponse.ok || !('total' in allResponse)) {
-        vaultState.value = 'unknown'
+        vaultState.value = 'error'
       } else {
         vaultState.value = allResponse.total > 0 ? 'ready' : 'empty'
       }
@@ -826,7 +826,7 @@ export function useSidepanelColdStart(
         unsyncedBookmarkCount.value = null
       }
     } catch {
-      vaultState.value = 'unknown'
+      vaultState.value = 'error'
       bookmarkCount.value = null
       aiFeaturesEnabled.value = null
       unsyncedBookmarkCount.value = null

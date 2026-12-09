@@ -40,6 +40,8 @@ const EN: Record<string, string> = {
   popup_welcome_body: 'Just say whatever comes to mind.',
   popup_vault_unknown_title: 'Checking your vault…',
   popup_vault_unknown_body: 'Hang on—looking at what’s in your vault.',
+  popup_vault_probe_failed_title: 'Couldn’t check your vault',
+  popup_vault_probe_failed_body: 'Something went wrong while reading your vault. Try again.',
   popup_greeting_morning: 'Good morning',
   popup_greeting_afternoon: 'Good afternoon',
   popup_greeting_evening: 'Good evening',

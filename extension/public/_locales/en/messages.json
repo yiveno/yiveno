@@ -4404,5 +4404,14 @@
   },
   "getting_started_excerpts_heading": {
     "message": "Save a short passage"
+  },
+  "settings_usage_vault_inventory_failed": {
+    "message": "Couldn’t read vault counts. Try again."
+  },
+  "popup_vault_probe_failed_title": {
+    "message": "Couldn’t check your vault"
+  },
+  "popup_vault_probe_failed_body": {
+    "message": "Something went wrong while reading your vault. Try again."
   }
 }

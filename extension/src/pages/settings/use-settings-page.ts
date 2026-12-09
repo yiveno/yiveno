@@ -196,6 +196,10 @@ export function useSettingsPage() {
   const bookmarkInventoryCount = ref<number | null>(null)
   /** 库内活跃摘录条数；null=未知（未加载/失败）；使用情况栏金库块用。 */
   const excerptInventoryCount = ref<number | null>(null)
+  /** 金库四行计数加载态（与 auth/远端配额独立）。 */
+  const vaultInventoryState = ref<SettingsLoadState>('loading')
+  /** 金库计数失败文案；空串=无错。 */
+  const vaultInventoryError = ref('')
   const aiFeaturesEnabled = ref(true)
   const contentExtractEnabled = ref(false)
   /** 内容提炼跨历史 5000 窗扫描状态（session；有则 Settings 展示）。 */
@@ -246,6 +250,8 @@ export function useSettingsPage() {
   const savingColorMode = ref(false)
   const savingAccent = ref(false)
   const hostedQuotaLoading = ref(false)
+  /** 配额区三态：loading / ready / error（匿名与正式同一套，失败不静默）。 */
+  const hostedQuotaState = ref<SettingsLoadState>('loading')
   const hostedQuotaText = ref('')
   const hostedQuotaError = ref('')
   /** 已登录非匿名的月配额 used/limit（账号卡额度条；失败则为 null） */
@@ -256,7 +262,7 @@ export function useSettingsPage() {
   const hostedQuotaDailyLimit = ref<number | null>(null)
   /** 配额重置 ISO；缺失 / null / 匿名 → UI 隐藏重置行（禁止客户端推导） */
   const hostedQuotaResetsAt = ref<string | null>(null)
-  /** 匿名试用配额数字（拉取失败则静默不展示） */
+  /** 匿名试用配额数字（失败走 hostedQuotaError，不静默） */
   const trialLlmUsed = ref<number | null>(null)
   const trialLlmRemaining = ref<number | null>(null)
   const trialLlmLimit = ref<number | null>(null)
@@ -269,14 +275,19 @@ export function useSettingsPage() {
   /** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
   const authStateKnown = ref(false)
   /**
-   * 账号与同步分区首帧门禁：loading 只显骨架；ready 一次揭示；error 可重试。
-   * 非首轮刷新失败不回退，保留已展示内容。
+   * 账号栏 auth 态：auth settle 后即 ready（不等远端配额/订阅）。
+   * error 仅首轮 fetchAuthState 失败；非首轮失败不回退。
    */
   const accountSectionState = ref<SettingsLoadState>('loading')
   /** refreshSyncStatus 成功后才为 true；未成功前不渲染 0/0 /「未开启」。 */
   const syncStatusKnown = ref(false)
+  /** sync 拉取态（与 accountSectionState 解耦；卸载提示失败可重试）。 */
+  const syncStatusState = ref<SettingsLoadState>('loading')
+  const syncStatusError = ref('')
   /** loadSubscriptionStatus 成功后才为 true；未成功前不渲染 Pro 提示。 */
   const subscriptionKnown = ref(false)
+  /** 订阅快照加载态（与 auth 解耦）。 */
+  const subscriptionState = ref<SettingsLoadState>('loading')
   const accountEmail = ref('')
   const accountDisplayName = ref('')
   /** device session 匿名试用 */
@@ -504,18 +515,26 @@ export function useSettingsPage() {
     { immediate: true }
   )
 
-  /** 加载第三方语料两来源摘要；失败时置 null，不弹错；加载中保留旧 summary。 */
+  /**
+   * 加载第三方语料两来源摘要。
+   * 刷新中保留旧 summary（UI 不闪骨架）；仅首载或无旧值时失败才置 null。
+   */
   async function loadThirdPartyCorpusSummary(): Promise<void> {
+    const hadSummary = thirdPartyCorpusSummary.value !== null
     thirdPartySummaryLoading.value = true
     try {
       const response = await fetchThirdPartyCorpusSummary()
       if (!response.ok) {
-        thirdPartyCorpusSummary.value = null
+        if (!hadSummary) {
+          thirdPartyCorpusSummary.value = null
+        }
         return
       }
       thirdPartyCorpusSummary.value = response.sources
     } catch {
-      thirdPartyCorpusSummary.value = null
+      if (!hadSummary) {
+        thirdPartyCorpusSummary.value = null
+      }
     } finally {
       thirdPartySummaryLoading.value = false
     }
@@ -565,37 +584,53 @@ export function useSettingsPage() {
     })
   }
 
-  /** 读库内活跃书签库存；失败置 null，不弹错、不写 settingsError。 */
-  async function loadBookmarkInventoryCount(): Promise<void> {
+  /** 读库内活跃书签库存；失败返回 false（保留旧值）。 */
+  async function loadBookmarkInventoryCount(): Promise<boolean> {
     try {
       const response = await listMemoryItems({ type: 'bookmark', limit: 1 })
       if (response.ok && 'total' in response) {
         bookmarkInventoryCount.value = response.total
-        return
+        return true
       }
-      bookmarkInventoryCount.value = null
+      return false
     } catch {
-      bookmarkInventoryCount.value = null
+      return false
     }
   }
 
-  /** 读库内活跃摘录库存；失败置 null，不弹错、不写 settingsError。 */
-  async function loadExcerptInventoryCount(): Promise<void> {
+  /** 读库内活跃摘录库存；失败返回 false（保留旧值）。 */
+  async function loadExcerptInventoryCount(): Promise<boolean> {
     try {
       const response = await listMemoryItems({ type: 'text_excerpt', limit: 1 })
       if (response.ok && 'total' in response) {
         excerptInventoryCount.value = response.total
-        return
+        return true
       }
-      excerptInventoryCount.value = null
+      return false
     } catch {
-      excerptInventoryCount.value = null
+      return false
     }
   }
 
-  /** 使用情况栏金库块：书签 + 摘录同批加载。 */
+  /**
+   * 使用情况栏金库块：书签 + 摘录并行；与 auth/远端配额独立。
+   * 双失败 → error + 字段级文案；单成功仍 ready 并填已到值。
+   */
   async function loadVaultInventoryCounts(): Promise<void> {
-    await Promise.all([loadBookmarkInventoryCount(), loadExcerptInventoryCount()])
+    vaultInventoryError.value = ''
+    if (vaultInventoryState.value !== 'ready') {
+      vaultInventoryState.value = 'loading'
+    }
+    const [bookmarkOk, excerptOk] = await Promise.all([
+      loadBookmarkInventoryCount(),
+      loadExcerptInventoryCount()
+    ])
+    if (!bookmarkOk && !excerptOk) {
+      vaultInventoryState.value = 'error'
+      vaultInventoryError.value = t('settings_usage_vault_inventory_failed')
+      return
+    }
+    vaultInventoryState.value = 'ready'
   }
 
   /** 查询 Chrome 书签导入状态；失败时置 queryFailed；随后刷新库存（互不影响）。 */
@@ -1513,23 +1548,26 @@ export function useSettingsPage() {
   }
 
   /**
-   * 刷新托管 Clue LLM 配额展示；匿名试用另填 trial* 数字（失败静默）。
-   * 开头不清空既有数字/文案：仅成功回包替换；失败保留旧值，避免额度条跳变。
+   * 刷新托管 Clue LLM 配额展示；匿名试用另填 trial* 数字。
+   * 开头不清空既有数字/文案：仅成功回包替换；失败保留旧值并字段级报错（匿名不再静默）。
    */
   async function loadHostedQuota(): Promise<void> {
     hostedQuotaError.value = ''
     if (!signedIn.value) {
       hostedQuotaText.value = t('settings_ai_quota_sign_in')
+      hostedQuotaState.value = 'ready'
+      hostedQuotaLoading.value = false
       return
     }
     hostedQuotaLoading.value = true
+    if (hostedQuotaState.value !== 'ready') {
+      hostedQuotaState.value = 'loading'
+    }
     try {
       const response = await fetchAiHostedQuota()
       if (!response.ok) {
-        // 匿名试用区：拉取失败不弹数字、不谎报；AI 区仍可显示错误
-        if (!isAnonymous.value) {
-          hostedQuotaError.value = tSettingsError(response.errorCode)
-        }
+        hostedQuotaError.value = tSettingsError(response.errorCode)
+        hostedQuotaState.value = 'error'
         return
       }
       if (response.quota.tier === 'anonymous') {
@@ -1554,6 +1592,7 @@ export function useSettingsPage() {
           String(response.quota.dailyUsed),
           String(response.quota.dailyLimit)
         ])
+        hostedQuotaState.value = 'ready'
         return
       }
       hostedQuotaUsed.value = response.quota.used
@@ -1571,12 +1610,12 @@ export function useSettingsPage() {
         String(response.quota.dailyUsed),
         String(response.quota.dailyLimit)
       ])
+      hostedQuotaState.value = 'ready'
     } catch {
-      if (!isAnonymous.value) {
-        hostedQuotaError.value = readBrowserOnline()
-          ? t('settings_ai_quota_failed')
-          : t('settings_ai_quota_failed_offline')
-      }
+      hostedQuotaError.value = readBrowserOnline()
+        ? t('settings_ai_quota_failed')
+        : t('settings_ai_quota_failed_offline')
+      hostedQuotaState.value = 'error'
     } finally {
       hostedQuotaLoading.value = false
     }
@@ -1599,21 +1638,35 @@ export function useSettingsPage() {
   }
 
   async function refreshSyncStatus() {
-    const response = await fetchSyncStatus()
-    if (!response.ok) {
-      showToastError(tAccountSyncError(response.errorCode))
-      return
+    syncStatusError.value = ''
+    if (syncStatusState.value !== 'ready') {
+      syncStatusState.value = 'loading'
     }
-    syncEnabled.value = response.syncEnabled
-    syncLocalCount.value = response.localCount
-    syncAccountOwnerCount.value = response.accountOwnerCount
-    syncLocalProfileOwnerCount.value = response.localProfileOwnerCount
-    syncRemoteCount.value = response.remoteCount
-    pendingPushCount.value = response.pendingPushCount ?? 0
-    localSyncableCount.value = response.localSyncableCount ?? 0
-    syncLastPulledAt.value = response.lastPulledAt ?? null
-    privacyNoticeAcked.value = response.privacyNoticeAcked
-    syncStatusKnown.value = true
+    try {
+      const response = await fetchSyncStatus()
+      if (!response.ok) {
+        const message = tAccountSyncError(response.errorCode)
+        syncStatusError.value = message
+        syncStatusState.value = 'error'
+        showToastError(message)
+        return
+      }
+      syncEnabled.value = response.syncEnabled
+      syncLocalCount.value = response.localCount
+      syncAccountOwnerCount.value = response.accountOwnerCount
+      syncLocalProfileOwnerCount.value = response.localProfileOwnerCount
+      syncRemoteCount.value = response.remoteCount
+      pendingPushCount.value = response.pendingPushCount ?? 0
+      localSyncableCount.value = response.localSyncableCount ?? 0
+      syncLastPulledAt.value = response.lastPulledAt ?? null
+      privacyNoticeAcked.value = response.privacyNoticeAcked
+      syncStatusKnown.value = true
+      syncStatusState.value = 'ready'
+    } catch {
+      syncStatusError.value = t('settings_error_sync_status')
+      syncStatusState.value = 'error'
+      showToastError(t('settings_error_sync_status'))
+    }
   }
 
   /** 卸载前提示行：行恒在，只换状态。 */
@@ -1628,7 +1681,8 @@ export function useSettingsPage() {
   )
 
   /**
-   * 拉取账号区上下文。首轮（loading/error）全部子加载 settle 后置 ready；
+   * 拉取账号区上下文。auth settle 后即 ready（不等远端）；
+   * sync / subscription / hostedQuota / vaultInventory 并行独立填充。
    * 仅首轮 fetchAuthState 失败置 error。非首轮失败不回退状态。
    */
   async function loadSyncContext() {
@@ -1655,19 +1709,25 @@ export function useSettingsPage() {
       syncEnabled.value = response.syncPrefs.enabled
       await refreshWebsiteAuthMismatch()
 
-      // 子加载各自吞错：成功/失败均算 settle，首轮结束后一次揭示
-      await refreshSyncStatus()
-      await loadSubscriptionStatus()
-      if (response.signedIn) {
-        await refreshLoginMigrationGate()
-      }
-      // AI 分区摘要；匿名试用数字也在账号区展示 → 已登录即拉
-      if (response.signedIn) {
-        await loadHostedQuota()
-      }
+      // auth 已 settle → 账号/使用情况/同步壳可独立填充，不再等远端瀑布
       if (isFirstRound) {
         accountSectionState.value = 'ready'
       }
+
+      const parallelTasks: Array<Promise<void>> = [
+        refreshSyncStatus(),
+        loadSubscriptionStatus(),
+        // 本机金库计数：不等远端配额
+        loadVaultInventoryCounts()
+      ]
+      if (response.signedIn) {
+        parallelTasks.push(refreshLoginMigrationGate())
+        parallelTasks.push(loadHostedQuota())
+      } else {
+        hostedQuotaState.value = 'ready'
+        hostedQuotaText.value = t('settings_ai_quota_sign_in')
+      }
+      await Promise.all(parallelTasks)
     } catch {
       showToastError(t('settings_error_auth_state'))
       if (isFirstRound) {
@@ -1678,9 +1738,13 @@ export function useSettingsPage() {
 
   /** 加载订阅快照（仅门禁用 isPro；升级/管理在官网）。 */
   async function loadSubscriptionStatus(forceRefresh = false): Promise<void> {
+    if (subscriptionState.value !== 'ready') {
+      subscriptionState.value = 'loading'
+    }
     try {
       const response = await fetchSubscriptionStatus(forceRefresh ? { refresh: true } : undefined)
       if (!response.ok) {
+        subscriptionState.value = 'error'
         showToastError(tAccountSyncError(response.errorCode))
         return
       }
@@ -1698,7 +1762,9 @@ export function useSettingsPage() {
       subscriptionSnapshot.value = snapshot
       subscriptionIsPro.value = snapshot.isPro
       subscriptionKnown.value = true
+      subscriptionState.value = 'ready'
     } catch {
+      subscriptionState.value = 'error'
       showToastError(t('settings_error_subscription_status'))
     }
   }
@@ -2518,6 +2584,9 @@ export function useSettingsPage() {
     openSettingsSection,
     bookmarkInventoryCount,
     excerptInventoryCount,
+    vaultInventoryState,
+    vaultInventoryError,
+    loadVaultInventoryCounts,
     aiFeaturesEnabled,
     contentExtractEnabled,
     contentExtractBeyondScanCapVisible,
@@ -2602,6 +2671,7 @@ export function useSettingsPage() {
     closeBindOtpModal,
     handleBindOtpSuccess,
     hostedQuotaError,
+    hostedQuotaState,
     hostedQuotaLoading,
     hostedQuotaText,
     hostedQuotaUsed,
@@ -2616,7 +2686,10 @@ export function useSettingsPage() {
     loadCommands,
     loadHostedQuota,
     syncStatusKnown,
+    syncStatusState,
+    syncStatusError,
     subscriptionKnown,
+    subscriptionState,
     trialEmbedLimit,
     trialEmbedRemaining,
     trialLlmUsed,
@@ -2633,6 +2706,7 @@ export function useSettingsPage() {
     dualThreadLearningSketch,
     dualThreadLearningLoading,
     dualThreadLearningError,
+    loadDualThreadLearningStatus,
     dualThreadDeleteWorking,
     dualThreadDeleteError,
     dualThreadContributeDisabled,

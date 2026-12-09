@@ -4404,5 +4404,14 @@
   },
   "getting_started_excerpts_heading": {
     "message": "存一段话"
+  },
+  "settings_usage_vault_inventory_failed": {
+    "message": "读不到金库计数。再试一次。"
+  },
+  "popup_vault_probe_failed_title": {
+    "message": "没法确认你的库"
+  },
+  "popup_vault_probe_failed_body": {
+    "message": "读库时出了点问题。再试一次。"
   }
 }

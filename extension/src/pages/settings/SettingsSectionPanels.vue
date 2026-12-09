@@ -13,7 +13,6 @@ import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
@@ -110,11 +109,15 @@ const {
   handleColorModePreferenceChange,
   handleAccentPreferenceChange,
   hostedQuotaError,
+  hostedQuotaState,
   hostedQuotaUsed,
   hostedQuotaLimit,
   hostedQuotaDailyUsed,
   hostedQuotaDailyLimit,
   hostedQuotaResetsAt,
+  loadHostedQuota,
+  loadVaultInventoryCounts,
+  vaultInventoryError,
   identityState,
   mcpReadOnlyEnabled,
   recallOutcomePairSoftAdjustEnabled,
@@ -123,6 +126,7 @@ const {
   dualThreadLearningSketch,
   dualThreadLearningLoading,
   dualThreadLearningError,
+  loadDualThreadLearningStatus,
   dualThreadDeleteWorking,
   dualThreadDeleteError,
   dualThreadContributeDisabled,
@@ -190,6 +194,9 @@ const {
   syncLocalCount,
   syncRemoteCount,
   syncStatusKnown,
+  syncStatusState,
+  syncStatusError,
+  refreshSyncStatus,
   pendingPushCount,
   localSyncableCount,
   uninstallSyncCautionKind,
@@ -366,42 +373,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="78%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="40px" height="24px" radius="999px" />
-              </div>
-            </div>
-          </section>
-          <section class="settings-group">
-            <h3 class="settings-group__label">
-              {{ t('settings_capture_group_chrome_bookmarks') }}
-            </h3>
-            <div class="settings-group__card">
-              <div
-                v-for="index in 2"
-                :key="`capture-bookmark-skel-${index}`"
-                class="settings-field-row"
-              >
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="48%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="72%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="40px" height="24px" radius="999px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -412,7 +384,7 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_capture_group_save')">
             <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
@@ -431,6 +403,7 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_toggle_selection_toolbar')"
                     :model-value="selectionToolbarEnabled"
                     :busy="savingSelectionToolbar"
+                    :disabled="settingsState !== 'ready'"
                     @update:model-value="handleSelectionToolbarToggle"
                   />
                 </div>
@@ -463,6 +436,7 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_toggle_chrome_bookmark_sync')"
                     :model-value="chromeBookmarkSyncEnabled"
                     :busy="savingChromeBookmarkSync"
+                    :disabled="settingsState !== 'ready'"
                     @update:model-value="handleChromeBookmarkSyncToggle"
                   />
                 </div>
@@ -491,38 +465,41 @@ const syncLastPulledAtLabel = computed(() => {
                 :value="chromeBookmarkImportProgressValue ?? undefined"
                 :aria-label="chromeBookmarkImportStatusCopy"
               />
-              <div v-if="showChromeBookmarkImportEntry" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_chrome_bookmark_import_title') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_chrome_bookmark_import_hint') }}
-                  </p>
-                  <p
-                    v-if="reimportChromeBookmarksDone"
-                    class="settings-field-row__hint"
-                    role="status"
-                  >
-                    {{ reimportChromeBookmarksDoneText }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppButton
-                    type="button"
-                    variant="tonal"
-                    :busy="
-                      reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
-                    "
-                    @click="handleImportChromeBookmarks"
-                  >
-                    {{
-                      chromeBookmarkImportIsReimport
-                        ? t('settings_action_reimport_chrome_bookmarks')
-                        : t('settings_action_import_chrome_bookmarks')
-                    }}
-                  </AppButton>
-                </div>
+              <!-- 定高槽：有入口填按钮，无入口留空，避免插入重排 -->
+              <div class="settings-field-row settings-bookmark-import-slot">
+                <template v-if="showChromeBookmarkImportEntry">
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      {{ t('settings_chrome_bookmark_import_title') }}
+                    </p>
+                    <p class="settings-field-row__hint">
+                      {{ t('settings_chrome_bookmark_import_hint') }}
+                    </p>
+                    <p
+                      v-if="reimportChromeBookmarksDone"
+                      class="settings-field-row__hint"
+                      role="status"
+                    >
+                      {{ reimportChromeBookmarksDoneText }}
+                    </p>
+                  </div>
+                  <div class="settings-field-row__value">
+                    <AppButton
+                      type="button"
+                      variant="tonal"
+                      :busy="
+                        reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
+                      "
+                      @click="handleImportChromeBookmarks"
+                    >
+                      {{
+                        chromeBookmarkImportIsReimport
+                          ? t('settings_action_reimport_chrome_bookmarks')
+                          : t('settings_action_import_chrome_bookmarks')
+                      }}
+                    </AppButton>
+                  </div>
+                </template>
               </div>
             </div>
           </section>
@@ -574,44 +551,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="commandsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_commands_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <ul class="settings-command-list">
-                <li v-for="index in 5" :key="`command-skel-${index}`" class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <AppSkeleton
-                      width="52%"
-                      height="calc(var(--text-body) * var(--leading-snug))"
-                    />
-                    <AppSkeleton
-                      width="36%"
-                      height="calc(var(--text-meta) * var(--leading-snug))"
-                    />
-                  </div>
-                  <AppSkeleton width="72px" height="28px" radius="var(--radius-sm)" />
-                </li>
-              </ul>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="44%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="80%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="40px" height="24px" radius="999px" />
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="46%" height="calc(var(--text-body) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="96px" height="32px" radius="var(--radius-sm)" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="commandsState === 'error'">
+      <template v-if="commandsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ commandsError }}
@@ -622,7 +562,7 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_tab_shortcuts')">
             <div class="settings-group__card">
@@ -666,6 +606,7 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_voice_recall_open_title')"
                     :model-value="voiceRecallOpenEnabled"
                     :busy="savingVoiceRecallOpen"
+                    :disabled="settingsState !== 'ready'"
                     @update:model-value="handleVoiceRecallOpenToggle"
                   />
                 </div>
@@ -721,25 +662,7 @@ const syncLastPulledAtLabel = computed(() => {
         </AppButton>
       </div>
 
-      <template v-if="accountSectionState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
-            <div class="settings-group__card">
-              <div v-for="index in 4" :key="`account-skel-${index}`" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="28%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="62%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="5.5rem" height="20px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-
-      <template v-else-if="accountSectionState === 'error'">
+      <template v-if="accountSectionState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
           <AppButton type="button" variant="outlined" @click="loadSyncContext">
@@ -748,7 +671,7 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <div v-if="!signedIn" class="settings-sign-in-row">
             <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
@@ -889,28 +812,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="accountSectionState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section v-for="block in 3" :key="`usage-skel-${block}`" class="settings-group">
-            <div class="settings-group__card">
-              <div
-                v-for="index in 3"
-                :key="`usage-row-${block}-${index}`"
-                class="settings-field-row"
-              >
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="36%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="70%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="4.5rem" height="20px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-
-      <template v-else-if="accountSectionState === 'error'">
+      <template v-if="accountSectionState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
           <AppButton type="button" variant="outlined" @click="loadSyncContext">
@@ -919,7 +821,7 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_usage_current_plan')">
             <h3 class="settings-group__label">{{ t('settings_usage_current_plan') }}</h3>
@@ -1022,9 +924,13 @@ const syncLastPulledAtLabel = computed(() => {
                       </p>
                     </div>
                   </template>
-                  <div v-else class="settings-quota-skeleton" aria-hidden="true">
-                    <AppSkeleton width="100%" height="4px" />
-                    <AppSkeleton width="58%" height="12px" />
+                  <div
+                    v-else
+                    class="settings-value-slot settings-value-slot--quota"
+                    aria-hidden="true"
+                  >
+                    <span class="settings-value-slot__bar" />
+                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
                   </div>
                 </div>
                 <div class="settings-field-row">
@@ -1040,9 +946,11 @@ const syncLastPulledAtLabel = computed(() => {
                         ])
                       }}
                     </p>
-                    <div v-else aria-hidden="true">
-                      <AppSkeleton width="64%" height="12px" />
-                    </div>
+                    <span
+                      v-else
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
               </template>
@@ -1089,17 +997,26 @@ const syncLastPulledAtLabel = computed(() => {
                       </p>
                     </div>
                   </template>
-                  <div v-else class="settings-quota-skeleton" aria-hidden="true">
-                    <AppSkeleton width="100%" height="4px" />
-                    <AppSkeleton width="58%" height="12px" />
-                    <AppSkeleton width="36%" height="12px" />
+                  <div
+                    v-else
+                    class="settings-value-slot settings-value-slot--quota"
+                    aria-hidden="true"
+                  >
+                    <span class="settings-value-slot__bar" />
+                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                    <span class="settings-value-slot__line settings-value-slot__line--narrow" />
                   </div>
                 </div>
-                <div v-if="quotaResetsAtLabel" class="settings-field-row">
+                <div class="settings-field-row settings-field-row--quota-reset">
                   <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
+                    <p v-if="quotaResetsAtLabel" class="settings-field-row__label">
                       {{ t('settings_usage_quota_resets', [quotaResetsAtLabel]) }}
                     </p>
+                    <span
+                      v-else-if="hostedQuotaState === 'loading'"
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
               </template>
@@ -1108,80 +1025,92 @@ const syncLastPulledAtLabel = computed(() => {
                 <p class="settings-quota-meter__scope">{{ t('settings_ai_quota_sign_in') }}</p>
               </template>
 
-              <p
-                v-if="hostedQuotaError"
-                class="settings-status-strip__line settings-error"
-                role="alert"
-              >
-                {{ hostedQuotaError }}
-              </p>
+              <div v-if="hostedQuotaError" class="settings-field-retry" role="alert">
+                <p class="settings-error">{{ hostedQuotaError }}</p>
+                <AppButton type="button" variant="outlined" @click="loadHostedQuota">
+                  {{ t('action_retry') }}
+                </AppButton>
+              </div>
             </div>
           </section>
 
           <section class="settings-group" :aria-label="t('settings_usage_vault')">
             <h3 class="settings-group__label">{{ t('settings_usage_vault') }}</h3>
             <div class="settings-group__card">
-              <template v-if="!syncStatusKnown">
-                <div
-                  v-for="index in 4"
-                  :key="`vault-skel-${index}`"
-                  class="settings-field-row"
-                  aria-hidden="true"
-                >
-                  <div class="settings-field-row__copy">
-                    <AppSkeleton width="40%" height="14px" />
-                    <AppSkeleton width="55%" height="12px" />
-                  </div>
-                  <AppSkeleton width="2.5rem" height="14px" />
-                </div>
-              </template>
-              <template v-else>
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_usage_vault_bookmarks') }}
-                    </p>
-                  </div>
-                  <p class="settings-field-row__value">
-                    <template v-if="bookmarkInventoryCount !== null">{{
-                      bookmarkInventoryCount
-                    }}</template>
-                    <AppSkeleton v-else width="2rem" height="14px" />
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_usage_vault_bookmarks') }}
                   </p>
                 </div>
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_usage_vault_excerpts') }}
-                    </p>
-                  </div>
-                  <p class="settings-field-row__value">
-                    <template v-if="excerptInventoryCount !== null">{{
-                      excerptInventoryCount
-                    }}</template>
-                    <AppSkeleton v-else width="2rem" height="14px" />
+                <p class="settings-field-row__value">
+                  <template v-if="bookmarkInventoryCount !== null">{{
+                    bookmarkInventoryCount
+                  }}</template>
+                  <span v-else class="settings-value-slot__num" aria-hidden="true" />
+                </p>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_usage_vault_excerpts') }}
                   </p>
                 </div>
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">{{ t('settings_usage_vault_cloud') }}</p>
-                  </div>
-                  <p class="settings-field-row__value">{{ syncRemoteCount }}</p>
+                <p class="settings-field-row__value">
+                  <template v-if="excerptInventoryCount !== null">{{
+                    excerptInventoryCount
+                  }}</template>
+                  <span v-else class="settings-value-slot__num" aria-hidden="true" />
+                </p>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_usage_vault_cloud') }}</p>
                 </div>
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_usage_vault_last_sync') }}
-                    </p>
-                  </div>
-                  <p class="settings-field-row__value">
+                <p class="settings-field-row__value">
+                  <template v-if="syncStatusKnown">{{ syncRemoteCount }}</template>
+                  <span v-else class="settings-value-slot__num" aria-hidden="true" />
+                </p>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_usage_vault_last_sync') }}
+                  </p>
+                </div>
+                <p class="settings-field-row__value">
+                  <template v-if="syncStatusKnown">
                     <template v-if="syncEnabled && syncLastPulledAtLabel">{{
                       syncLastPulledAtLabel
                     }}</template>
                     <template v-else>{{ t('settings_usage_vault_sync_off') }}</template>
-                  </p>
-                </div>
-              </template>
+                  </template>
+                  <span
+                    v-else
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </p>
+              </div>
+              <div
+                v-if="vaultInventoryError || syncStatusError"
+                class="settings-field-retry"
+                role="alert"
+              >
+                <p class="settings-error">{{ vaultInventoryError || syncStatusError }}</p>
+                <AppButton
+                  type="button"
+                  variant="outlined"
+                  @click="
+                    () => {
+                      if (vaultInventoryError) void loadVaultInventoryCounts()
+                      if (syncStatusError) void refreshSyncStatus()
+                    }
+                  "
+                >
+                  {{ t('action_retry') }}
+                </AppButton>
+              </div>
             </div>
           </section>
         </div>
@@ -1197,26 +1126,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="accountSectionState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div class="settings-skeleton-toggle">
-                <div class="settings-skeleton-toggle__copy">
-                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="52px" height="40px" radius="999px" />
-              </div>
-              <div class="settings-status settings-group__status settings-account-slot--pro-hint">
-                <AppSkeleton width="68%" height="calc(var(--text-meta) * var(--leading-snug))" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-
-      <template v-else-if="accountSectionState === 'error'">
+      <template v-if="accountSectionState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">{{ t('settings_error_auth_state') }}</p>
           <AppButton type="button" variant="outlined" @click="loadSyncContext">
@@ -1225,7 +1135,7 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_tab_sync')">
             <div class="settings-group__card">
@@ -1306,8 +1216,13 @@ const syncLastPulledAtLabel = computed(() => {
                   role="status"
                   :data-caution-kind="uninstallSyncCautionKind"
                 >
-                  <template v-if="uninstallSyncCautionKind === 'unknown'">
-                    {{ t('settings_uninstall_caution_checking') }}
+                  <template v-if="syncStatusState === 'error'">
+                    {{ syncStatusError || t('settings_error_sync_status') }}
+                  </template>
+                  <template v-else-if="uninstallSyncCautionKind === 'unknown'">
+                    <span class="settings-visually-hidden">{{
+                      t('settings_uninstall_caution_checking')
+                    }}</span>
                   </template>
                   <template v-else-if="uninstallSyncCautionKind === 'pending_push'">
                     {{ t('settings_uninstall_caution_pending', [String(pendingPushCount)]) }}
@@ -1322,11 +1237,17 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_uninstall_caution_local_ok') }}
                   </template>
                 </p>
-                <div
-                  v-if="uninstallSyncCautionKind === 'pending_push'"
-                  class="settings-actions settings-uninstall-caution__actions"
-                >
+                <div class="settings-uninstall-caution__actions settings-actions">
                   <AppButton
+                    v-if="syncStatusState === 'error'"
+                    type="button"
+                    variant="outlined"
+                    @click="refreshSyncStatus"
+                  >
+                    {{ t('action_retry') }}
+                  </AppButton>
+                  <AppButton
+                    v-else-if="uninstallSyncCautionKind === 'pending_push'"
                     type="button"
                     :busy="runningIncrementalSync"
                     :busy-label="t('settings_sync_now_working')"
@@ -1337,34 +1258,31 @@ const syncLastPulledAtLabel = computed(() => {
                   >
                     {{ t('settings_sync_now') }}
                   </AppButton>
-                </div>
-                <div
-                  v-else-if="uninstallSyncCautionKind === 'local_only_risk'"
-                  class="settings-actions settings-uninstall-caution__actions"
-                >
-                  <AppButton
-                    type="button"
-                    :busy="exportWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
-                    "
-                    :title="t('settings_privacy_export')"
-                    variant="outlined"
-                    @click="handleExportLocalMemory"
-                  >
-                    {{ t('settings_privacy_export_action') }}
-                  </AppButton>
-                  <AppButton
-                    v-if="!signedIn"
-                    type="button"
-                    variant="tonal"
-                    :busy="signingIn"
-                    :busy-label="t('settings_account_signing_in')"
-                    @click="handleSignIn"
-                  >
-                    {{ t('nav_sign_in') }}
-                  </AppButton>
+                  <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
+                    <AppButton
+                      type="button"
+                      :busy="exportWorking"
+                      :busy-label="t('settings_privacy_working')"
+                      :disabled="
+                        restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
+                      "
+                      :title="t('settings_privacy_export')"
+                      variant="outlined"
+                      @click="handleExportLocalMemory"
+                    >
+                      {{ t('settings_privacy_export_action') }}
+                    </AppButton>
+                    <AppButton
+                      v-if="!signedIn"
+                      type="button"
+                      variant="tonal"
+                      :busy="signingIn"
+                      :busy-label="t('settings_account_signing_in')"
+                      @click="handleSignIn"
+                    >
+                      {{ t('nav_sign_in') }}
+                    </AppButton>
+                  </template>
                 </div>
               </div>
             </div>
@@ -1382,29 +1300,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div v-for="index in 3" :key="`ai-skel-${index}`" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="78%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="40px" height="24px" radius="999px" />
-              </div>
-            </div>
-          </section>
-          <div class="settings-field-row" aria-hidden="true">
-            <div class="settings-field-row__copy">
-              <AppSkeleton width="58%" height="calc(var(--text-meta) * var(--leading-snug))" />
-            </div>
-            <AppSkeleton width="18px" height="18px" />
-          </div>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -1414,7 +1310,7 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
       </template>
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_tab_ai')">
             <div class="settings-group__card">
@@ -1538,23 +1434,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div v-for="index in 4" :key="`privacy-skel-${index}`" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="48%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="72%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="40px" height="24px" radius="999px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -1564,7 +1444,7 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
       </template>
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <!-- 隐私说明卡置顶；完整披露正文在官网 /privacy -->
           <aside class="settings-privacy-banner" aria-labelledby="settings-privacy-banner-title">
@@ -1681,12 +1561,23 @@ const syncLastPulledAtLabel = computed(() => {
                         {{ t('settings_privacy_working') }}
                       </p>
                       <div class="settings-dual-thread-learning__busy" aria-hidden="true">
-                        <AppSkeleton width="62%" height="12px" />
+                        <span class="settings-value-slot__line settings-value-slot__line--wide" />
                       </div>
                     </template>
-                    <p v-else-if="dualThreadLearningError" class="settings-error" role="alert">
-                      {{ dualThreadLearningError }}
-                    </p>
+                    <div
+                      v-else-if="dualThreadLearningError"
+                      class="settings-field-retry"
+                      role="alert"
+                    >
+                      <p class="settings-error">{{ dualThreadLearningError }}</p>
+                      <AppButton
+                        type="button"
+                        variant="outlined"
+                        @click="loadDualThreadLearningStatus"
+                      >
+                        {{ t('action_retry') }}
+                      </AppButton>
+                    </div>
                     <template v-else-if="dualThreadLearningSketch">
                       <p class="settings-field-row__hint">
                         {{
@@ -1891,6 +1782,7 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_behavior_toggle_title')"
                     :model-value="behaviorHistoryEnabled"
                     :busy="savingBehaviorHistory"
+                    :disabled="settingsState !== 'ready'"
                     @update:model-value="handleBehaviorHistoryToggle"
                   />
                 </div>
@@ -1941,24 +1833,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
-            <div class="settings-group__card">
-              <div v-for="index in 2" :key="`data-mgmt-skel-${index}`" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="42%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="64%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="96px" height="32px" radius="var(--radius-sm)" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -1968,7 +1843,7 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
       </template>
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_data_group_backup')">
             <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
@@ -2188,30 +2063,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div class="settings-field-row settings-field-row--color-mode">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="36%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="64%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="200px" height="72px" radius="8px" />
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="28%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="58%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="140px" height="36px" radius="8px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -2221,7 +2073,7 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
       </template>
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group">
             <div class="settings-group__card">
@@ -2284,23 +2136,7 @@ const syncLastPulledAtLabel = computed(() => {
         <p class="settings-section-copy">{{ t('settings_reminders_intro') }}</p>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div v-for="index in 3" :key="`reminders-skel-${index}`" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="40%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton width="72%" height="calc(var(--text-meta) * var(--leading-snug))" />
-                </div>
-                <AppSkeleton width="44px" height="24px" radius="999px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -2310,7 +2146,7 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
       </template>
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_reminders_group_capture_echo')">
             <h3 class="settings-group__label">{{ t('settings_reminders_group_capture_echo') }}</h3>
@@ -2329,6 +2165,7 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_toggle_capture_echo')"
                     :model-value="captureEchoEnabled"
                     :busy="savingCaptureEcho"
+                    :disabled="settingsState !== 'ready'"
                     @update:model-value="handleCaptureEchoToggle"
                   />
                 </div>
@@ -2396,27 +2233,7 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'loading'">
-        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
-        <div class="settings-card-stack" aria-hidden="true">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div v-for="index in 3" :key="`language-skel-${index}`" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <AppSkeleton width="36%" height="calc(var(--text-body) * var(--leading-snug))" />
-                  <AppSkeleton
-                    v-if="index === 1"
-                    width="64%"
-                    height="calc(var(--text-meta) * var(--leading-snug))"
-                  />
-                </div>
-                <AppSkeleton width="18px" height="18px" radius="999px" />
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
-      <template v-else-if="settingsState === 'error'">
+      <template v-if="settingsState === 'error'">
         <div class="settings-card-stack">
           <p class="settings-error" role="alert">
             {{ settingsError }}
@@ -2426,7 +2243,7 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
       </template>
-      <template v-else>
+      <template v-if="true">
         <div class="settings-card-stack">
           <fieldset
             class="settings-language-fieldset"
