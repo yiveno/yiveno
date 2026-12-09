@@ -109,11 +109,11 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.32**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.33**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  
-> **Authority:** [`packages/design-tokens/css/brand.css`](packages/design-tokens/css/brand.css) — colors, roles, `--space-*`, `--radius-*`, `--text-*` / `--font-weight-*` / `--leading-*` (§4.5). Extension UI: self-built `App*` components (`AppButton`, `AppModal`, …) + [`extension-ui.css`](extension/src/styles/extension-ui.css). Extension dark overlay: [`packages/design-tokens/css/dark.css`](packages/design-tokens/css/dark.css) (`data-color-scheme`; Settings Appearance system/light/dark; **website does not import**).
+> **Authority:** [`packages/design-tokens/css/brand.css`](packages/design-tokens/css/brand.css) — colors, roles, `--space-*`, `--radius-*`, `--text-*` / `--text-reading-*` / `--font-weight-*` / `--leading-*` (§4.5). Extension UI: self-built `App*` components (`AppButton`, `AppModal`, `AppInput`, `AppCheckbox`, …; `AppSelect` deferred) + [`extension-ui.css`](extension/src/styles/extension-ui.css). Extension dark overlay: [`packages/design-tokens/css/dark.css`](packages/design-tokens/css/dark.css) (`data-color-scheme`; Settings Appearance system/light/dark; **website does not import**).
 
 ## Overview
 
@@ -251,7 +251,7 @@ Ladder: 28 → 20 → 14 ≈ 1.4×; within a size, weight separates content (600
 
 ## Components
 
-- **Primary button:** accent fill, on-accent text, radius `--radius` (10px); ~50px tall on marketing CTAs. Website `.ui-btn` target same 10px (code may still be `--radius-sm` until follow-up batch).
+- **Primary button:** accent fill, on-accent text, radius `--radius` (10px); ~50px tall on marketing CTAs. Website `.ui-btn` uses `var(--radius)` 10px (batch 3E).
 - **Secondary:** outline accent / quiet fill — never compete with the primary action when one exists.
 - **Recall proof:** clue field + ranked list; Closest visually dominant; personal note/excerpt when showing product truth.
 - **Forms:** visible invalid/error/success; calm copy; no spinner circus.

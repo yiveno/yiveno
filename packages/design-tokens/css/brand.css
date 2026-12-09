@@ -115,6 +115,15 @@
   --text-meta: 13px;
   --text-caption: 12px;
 
+  /*
+   * 长文阅读字阶（闭集 · §4.5）：仅 Detail 摘录 Markdown / 官网 legal prose。
+   * 数值对齐既有裸 px，视觉零变化迁移。
+   */
+  --text-reading-body: 15px;
+  --text-reading-h1: 22px;
+  --text-reading-h2: 19px;
+  --text-reading-h3: 16.5px;
+
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;

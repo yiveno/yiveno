@@ -447,7 +447,8 @@ onMounted(() => {
   max-width: 720px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: var(--space-md) var(--space-md) var(--space-xl);
+  padding: var(--page-shell-padding-top) var(--page-shell-padding-x)
+    var(--page-shell-padding-bottom);
   color: var(--on-surface);
 }
 

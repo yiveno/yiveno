@@ -1586,7 +1586,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
 .account__sign-out {
   padding: var(--space-xs) var(--space-xs);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: transparent;
   font: inherit;
   font-size: var(--text-meta);

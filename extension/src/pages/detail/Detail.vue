@@ -969,7 +969,7 @@ onMounted(() => {
   padding: 0;
   border: 0;
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-reading-body);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

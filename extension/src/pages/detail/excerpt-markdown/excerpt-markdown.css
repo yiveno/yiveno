@@ -3,7 +3,7 @@
  */
 
 .ex-md {
-  font-size: 15px;
+  font-size: var(--text-reading-body);
   line-height: 1.7;
   color: var(--on-surface);
   overflow-wrap: anywhere;
@@ -29,18 +29,18 @@
 }
 
 .ex-md-heading[data-level='1'] {
-  font-size: 22px;
+  font-size: var(--text-reading-h1);
 }
 
 .ex-md-heading[data-level='2'] {
-  font-size: 19px;
+  font-size: var(--text-reading-h2);
 }
 
 .ex-md-heading[data-level='3'],
 .ex-md-heading[data-level='4'],
 .ex-md-heading[data-level='5'],
 .ex-md-heading[data-level='6'] {
-  font-size: 16.5px;
+  font-size: var(--text-reading-h3);
 }
 
 .ex-md-pre {

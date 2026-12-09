@@ -1657,7 +1657,8 @@ onUnmounted(() => {
   height: 100vh;
   min-height: 100vh;
   margin: 0 auto;
-  padding: var(--space-sm) var(--page-shell-padding-x) var(--page-shell-padding-bottom-compact);
+  padding: var(--page-shell-padding-top) var(--page-shell-padding-x)
+    var(--page-shell-padding-bottom-compact);
   color: var(--on-surface);
   overflow: hidden;
 }
@@ -1737,7 +1738,9 @@ onUnmounted(() => {
 .vault-subtitle {
   flex: 0 1 auto;
   margin: 0;
-  font-size: var(--text-body);
+
+  /* 双栏壳副标题对齐 Settings：--text-meta（§6.3.1） */
+  font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
@@ -1747,7 +1750,7 @@ onUnmounted(() => {
   flex: 1;
   align-items: stretch;
   gap: var(--space-lg);
-  grid-template-columns: 160px minmax(0, 1fr);
+  grid-template-columns: 176px minmax(0, 1fr);
   min-height: 0;
 }
 

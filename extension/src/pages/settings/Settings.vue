@@ -106,7 +106,7 @@ const {
   /* 左栏↔右栏：space-lg（24）对齐 8 节奏 */
   gap: var(--space-lg);
 
-  /* 图标+标签横排略宽于纯文字 160；仍固定列不改结构 */
+  /* 双栏壳左栏 176px（§6.3.1；与 Vault 对齐） */
   grid-template-columns: 176px minmax(0, 1fr);
   min-height: 0;
 }
