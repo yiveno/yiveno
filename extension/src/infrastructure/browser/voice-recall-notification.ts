@@ -8,6 +8,7 @@
  */
 
 import { openRecallSidePanel } from '@/infrastructure/browser/side-panel'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { logger } from '@/infrastructure/logging/logger'
 
 /** 通知 id 前缀，便于点击聚焦标签 / 开面板。 */
@@ -69,7 +70,7 @@ export function resetVoiceRecallNotificationListenersForTests(): void {
   openPanelByNotificationId.clear()
 }
 
-/** 发一条通知；失败吞掉并打日志。 */
+/** 发一条通知；失败吞掉并打日志。静音开关关时真停（不创建通知）。 */
 export async function showVoiceRecallNotification(input: {
   title: string
   message: string
@@ -81,6 +82,21 @@ export async function showVoiceRecallNotification(input: {
    */
   openSidePanelOnClick?: boolean
 }): Promise<boolean> {
+  try {
+    const settings = await getUserSettings()
+    if (!settings.voiceResultNotificationEnabled) {
+      logger.info('VoiceRecall', '语音系统通知已静音，跳过', {
+        path: 'notification_muted',
+        titlePreview: input.title.slice(0, 40)
+      })
+      return false
+    }
+  } catch (error) {
+    logger.warn('VoiceRecall', '读语音通知静音设置失败，仍尝试发通知', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+
   ensureNotificationClickListener()
   const notificationId = `${NOTIFICATION_ID_PREFIX}${Date.now()}`
   if (input.openSidePanelOnClick) {

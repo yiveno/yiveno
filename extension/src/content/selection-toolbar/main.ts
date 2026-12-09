@@ -66,8 +66,10 @@ import {
   showVoiceFeedbackBanner
 } from '@/content/selection-toolbar/voice-feedback-banner'
 import {
+  DEFAULT_CAPTURE_ECHO_ENABLED,
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
   readAccentPreference,
+  readCaptureEchoEnabled,
   readColorModePreference,
   readSelectionToolbarEnabled,
   resolveSelectionToolbarColorScheme,
@@ -122,6 +124,8 @@ interface PendingSelectionCapture {
 }
 
 let toolbarEnabled = DEFAULT_SELECTION_TOOLBAR_ENABLED
+/** 保存时回响开关缓存（与划词浮层开关独立；关则不调 SW 解析）。 */
+let captureEchoEnabled = DEFAULT_CAPTURE_ECHO_ENABLED
 /** 注入面颜色模式缓存（storage 变更时更新；唤起时写到 host）。 */
 let colorModePreference: ColorModePreference = 'system'
 /** 注入面 Accent 缓存（storage 变更时更新；唤起时写到 host）。 */
@@ -373,6 +377,7 @@ async function refreshToolbarEnabledFromStorage(): Promise<void> {
     }
     const raw = result[USER_SETTINGS_STORAGE_KEY]
     toolbarEnabled = readSelectionToolbarEnabled(raw)
+    captureEchoEnabled = readCaptureEchoEnabled(raw)
     colorModePreference = readColorModePreference(raw)
     accentPreference = readAccentPreference(raw)
     applyCachedAppearanceToToolbarHost()
@@ -1011,6 +1016,10 @@ function showCaptureEcho(presentation: CaptureEchoUiPresentation): void {
  * 解析与候选池检索在 SW（RESOLVE_CAPTURE_ECHO），本文件不拖 core/recall 重依赖。
  */
 function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId?: string }): void {
+  // content 早退：关开关不发 RESOLVE_CAPTURE_ECHO（SW 仍有第二道闸）
+  if (!captureEchoEnabled) {
+    return
+  }
   const selectedText = input.selectedText.trim().slice(0, CAPTURE_ECHO_SELECTED_TEXT_MAX)
   if (!selectedText) {
     return
@@ -1018,7 +1027,7 @@ function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId
   const generation = ++captureEchoGeneration
   void (async () => {
     try {
-      if (!ensureLiveContext()) {
+      if (!ensureLiveContext() || !captureEchoEnabled) {
         return
       }
       const response = await resolveCaptureEchoViaBackground({
@@ -2404,6 +2413,7 @@ function handleStorageChanged(
     }
     const raw = changes[USER_SETTINGS_STORAGE_KEY]?.newValue
     toolbarEnabled = readSelectionToolbarEnabled(raw)
+    captureEchoEnabled = readCaptureEchoEnabled(raw)
     colorModePreference = readColorModePreference(raw)
     accentPreference = readAccentPreference(raw)
     // 已显示的划词条本批不要求热切；缓存更新供下次唤起。仍尝试写 host 无害。

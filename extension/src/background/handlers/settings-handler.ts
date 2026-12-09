@@ -121,6 +121,12 @@ export async function handleUpdateUserSettings(
     if (typeof parsed.voiceRecallOpenEnabled === 'boolean') {
       patch.voiceRecallOpenEnabled = parsed.voiceRecallOpenEnabled
     }
+    if (typeof parsed.captureEchoEnabled === 'boolean') {
+      patch.captureEchoEnabled = parsed.captureEchoEnabled
+    }
+    if (typeof parsed.voiceResultNotificationEnabled === 'boolean') {
+      patch.voiceResultNotificationEnabled = parsed.voiceResultNotificationEnabled
+    }
     const settings = await updateUserSettings(patch)
     if (typeof patch.aiFeaturesEnabled === 'boolean') {
       // AI 开关变更后立刻重挂 / 清空线索 LLM completer

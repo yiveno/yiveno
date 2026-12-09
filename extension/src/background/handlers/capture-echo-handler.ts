@@ -1,5 +1,6 @@
 /**
  * 保存时回响：SW 内查库 + 解析；shown 埋点在 content 展示 DOM 后另报。
+ * 开关关 / 冷却中 → 早退不查库或不返回命中。
  */
 
 import { searchVaultByOmniboxKeyword } from '@/application/vault/vault-keyword-search'
@@ -20,6 +21,12 @@ import {
   recordCaptureEchoOpenClicked,
   recordCaptureEchoShown
 } from '@/infrastructure/analytics/capture-echo-telemetry'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
+import {
+  isCaptureEchoOnCooldown,
+  markCaptureEchoCooldown,
+  readCaptureEchoCooldownBag
+} from '@/infrastructure/storage/capture-echo-cooldown-storage'
 import { logger } from '@/infrastructure/logging/logger'
 
 function toErrorResponse(error: unknown): MemoryBackgroundResponse {
@@ -35,6 +42,12 @@ export async function handleResolveCaptureEcho(
   payload: unknown
 ): Promise<ResolveCaptureEchoSuccessResponse | MemoryBackgroundResponse> {
   try {
+    const settings = await getUserSettings()
+    if (!settings.captureEchoEnabled) {
+      logger.info('Capture', '保存时回响已关，跳过解析', { path: 'resolve_disabled' })
+      return { ok: true, echo: null }
+    }
+
     const input = parseResolveCaptureEchoPayload(payload)
     const query = buildCaptureEchoVaultQuery(input.selectedText)
     if (!query) {
@@ -52,6 +65,15 @@ export async function handleResolveCaptureEcho(
       ...(input.excludeItemId ? { excludeItemId: input.excludeItemId } : {})
     })
     if (!hit) {
+      return { ok: true, echo: null }
+    }
+
+    const cooldown = await readCaptureEchoCooldownBag()
+    if (isCaptureEchoOnCooldown(cooldown, hit.item.id)) {
+      logger.info('Capture', '保存时回响冷却中，跳过该旧存', {
+        memoryItemId: hit.item.id,
+        path: 'resolve_cooldown'
+      })
       return { ok: true, echo: null }
     }
 
@@ -82,16 +104,17 @@ export async function handleResolveCaptureEcho(
   }
 }
 
-/** content 已把回响写进 DOM 后记 shown。 */
-export function handleCaptureEchoShown(
+/** content 已把回响写进 DOM 后记 shown，并写入冷却。 */
+export async function handleCaptureEchoShown(
   payload: unknown
-): CaptureEchoShownResponse | MemoryBackgroundResponse {
+): Promise<CaptureEchoShownResponse | MemoryBackgroundResponse> {
   try {
     const input = parseCaptureEchoShownPayload(payload)
     const telemetrySession = recordCaptureEchoShown({
       memoryItemId: input.memoryItemId,
       tier: input.tier
     })
+    await markCaptureEchoCooldown(input.memoryItemId)
     return { ok: true, telemetrySession }
   } catch (error) {
     return toErrorResponse(error)

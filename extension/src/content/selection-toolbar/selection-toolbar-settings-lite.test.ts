@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  DEFAULT_CAPTURE_ECHO_ENABLED,
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
   readAccentPreference,
+  readCaptureEchoEnabled,
   readColorModePreference,
   readSelectionToolbarEnabled,
   readUiLocalePreference,
@@ -16,6 +18,12 @@ describe('selection-toolbar-settings-lite', () => {
     expect(readSelectionToolbarEnabled(null)).toBe(true)
     expect(readSelectionToolbarEnabled({})).toBe(true)
     expect(readSelectionToolbarEnabled({ selectionToolbarEnabled: false })).toBe(false)
+  })
+
+  it('缺省 / 非法 → 保存时回响默认开；可关', () => {
+    expect(readCaptureEchoEnabled(undefined)).toBe(DEFAULT_CAPTURE_ECHO_ENABLED)
+    expect(readCaptureEchoEnabled({})).toBe(true)
+    expect(readCaptureEchoEnabled({ captureEchoEnabled: false })).toBe(false)
   })
 
   it('locale 偏好解析', () => {

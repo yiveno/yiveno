@@ -10,7 +10,7 @@ import {
 } from '@/core/settings/settings-sections'
 
 describe('settings-sections', () => {
-  it('默认分区为保存与导入，且侧栏顺序固定（三组十一栏）', () => {
+  it('默认分区为保存与导入，且侧栏顺序固定（三组十二栏）', () => {
     expect(DEFAULT_SETTINGS_SECTION).toBe('capture')
     expect(SETTINGS_SECTION_TABS.map(tab => tab.id)).toEqual([
       'account',
@@ -20,6 +20,7 @@ describe('settings-sections', () => {
       'ai',
       'shortcuts',
       'appearance',
+      'reminders',
       'language',
       'privacy',
       'data_management',
@@ -44,7 +45,7 @@ describe('settings-sections', () => {
     ])
   })
 
-  it('十一栏左栏图标单点映射齐全', () => {
+  it('十二栏左栏图标单点映射齐全', () => {
     expect(SETTINGS_SECTION_TABS.map(tab => ({ id: tab.id, icon: tab.icon }))).toEqual([
       { id: 'account', icon: 'account_circle' },
       { id: 'plan_usage', icon: 'gauge' },
@@ -53,6 +54,7 @@ describe('settings-sections', () => {
       { id: 'ai', icon: 'sparkles' },
       { id: 'shortcuts', icon: 'keyboard' },
       { id: 'appearance', icon: 'contrast' },
+      { id: 'reminders', icon: 'bell' },
       { id: 'language', icon: 'globe' },
       { id: 'privacy', icon: 'shield' },
       { id: 'data_management', icon: 'database' },
@@ -60,14 +62,15 @@ describe('settings-sections', () => {
     ])
   })
 
-  it('账户组三栏在前；应用组 capture→ai→shortcuts→appearance→language；数据组 privacy→data_management→help_legal', () => {
+  it('账户组三栏在前；应用组 capture→…→appearance→reminders→language；数据组 privacy→data_management→help_legal', () => {
     const ids = SETTINGS_SECTION_TABS.map(tab => tab.id)
     expect(ids.indexOf('plan_usage')).toBe(ids.indexOf('account') + 1)
     expect(ids.indexOf('sync')).toBe(ids.indexOf('plan_usage') + 1)
     expect(ids.indexOf('ai')).toBe(ids.indexOf('capture') + 1)
     expect(ids.indexOf('shortcuts')).toBe(ids.indexOf('ai') + 1)
     expect(ids.indexOf('appearance')).toBe(ids.indexOf('shortcuts') + 1)
-    expect(ids.indexOf('language')).toBe(ids.indexOf('appearance') + 1)
+    expect(ids.indexOf('reminders')).toBe(ids.indexOf('appearance') + 1)
+    expect(ids.indexOf('language')).toBe(ids.indexOf('reminders') + 1)
     expect(ids.indexOf('privacy')).toBe(ids.indexOf('language') + 1)
     expect(ids.indexOf('data_management')).toBe(ids.indexOf('privacy') + 1)
     expect(ids.indexOf('help_legal')).toBe(ids.indexOf('data_management') + 1)

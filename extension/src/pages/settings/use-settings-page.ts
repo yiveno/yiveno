@@ -185,6 +185,10 @@ export function useSettingsPage() {
   const selectionToolbarEnabled = ref(true)
   const voiceRecallOpenEnabled = ref(true)
   const savingVoiceRecallOpen = ref(false)
+  const captureEchoEnabled = ref(true)
+  const savingCaptureEcho = ref(false)
+  const voiceResultNotificationEnabled = ref(true)
+  const savingVoiceResultNotification = ref(false)
   /** 只读：是否已授权一次性导入（导入动作分支用；入口显隐改绑库存）。 */
   const chromeBookmarkIngestEnabled = ref(false)
   const chromeBookmarkSyncEnabled = ref(false)
@@ -792,6 +796,8 @@ export function useSettingsPage() {
 
       selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
+      captureEchoEnabled.value = response.settings.captureEchoEnabled
+      voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
       chromeBookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
       chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
       aiFeaturesEnabled.value = response.settings.aiFeaturesEnabled
@@ -861,6 +867,40 @@ export function useSettingsPage() {
       settingsError.value = t('settings_error_update')
     } finally {
       savingVoiceRecallOpen.value = false
+    }
+  }
+
+  async function handleCaptureEchoToggle(nextValue: boolean) {
+    savingCaptureEcho.value = true
+    settingsError.value = ''
+    try {
+      const response = await updateUserSettings({ captureEchoEnabled: nextValue })
+      if (!response.ok) {
+        settingsError.value = tSettingsError(response.errorCode)
+        return
+      }
+      captureEchoEnabled.value = response.settings.captureEchoEnabled
+    } catch {
+      settingsError.value = t('settings_error_update')
+    } finally {
+      savingCaptureEcho.value = false
+    }
+  }
+
+  async function handleVoiceResultNotificationToggle(nextValue: boolean) {
+    savingVoiceResultNotification.value = true
+    settingsError.value = ''
+    try {
+      const response = await updateUserSettings({ voiceResultNotificationEnabled: nextValue })
+      if (!response.ok) {
+        settingsError.value = tSettingsError(response.errorCode)
+        return
+      }
+      voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
+    } catch {
+      settingsError.value = t('settings_error_update')
+    } finally {
+      savingVoiceResultNotification.value = false
     }
   }
 
@@ -2650,6 +2690,12 @@ export function useSettingsPage() {
     selectionToolbarEnabled,
     voiceRecallOpenEnabled,
     handleVoiceRecallOpenToggle,
+    captureEchoEnabled,
+    savingCaptureEcho,
+    handleCaptureEchoToggle,
+    voiceResultNotificationEnabled,
+    savingVoiceResultNotification,
+    handleVoiceResultNotificationToggle,
     uiLocalePreference,
     colorModePreference,
     accentPreference,

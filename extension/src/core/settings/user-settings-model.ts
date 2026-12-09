@@ -73,6 +73,16 @@ export type UserSettings = {
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    */
   voiceRecallOpenEnabled: boolean
+  /**
+   * 保存时回响：保存成功后是否查库并浮现相关旧存。
+   * 默认开（与历史无开关时行为一致）；关则 SW/content 双早退、不查库。
+   */
+  captureEchoEnabled: boolean
+  /**
+   * 语音结果系统通知：关后不再发 chrome.notifications；页内语音横幅仍保留。
+   * 默认开；`voiceRecallOpenEnabled` 关则整条语音快捷键停，本开关无意义。
+   */
+  voiceResultNotificationEnabled: boolean
 }
 
 /** 默认用户设置。 */
@@ -91,5 +101,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   uiLocalePreference: 'system' satisfies UiLocalePreference,
   colorModePreference: 'system' satisfies ColorModePreference,
   accentPreference: 'sage' satisfies AccentPreference,
-  voiceRecallOpenEnabled: true
+  voiceRecallOpenEnabled: true,
+  captureEchoEnabled: true,
+  voiceResultNotificationEnabled: true
 }

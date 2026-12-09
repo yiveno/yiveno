@@ -80,7 +80,16 @@ export const UserSettingsSchema = z.object({
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    * 默认开（与 composer 麦克风听写同一浏览器语音服务）；关则按快捷键无动作。
    */
-  voiceRecallOpenEnabled: z.boolean().default(true)
+  voiceRecallOpenEnabled: z.boolean().default(true),
+  /**
+   * 保存时回响：默认开；旧数据缺字段 → true（与历史无开关时一致）。
+   */
+  captureEchoEnabled: z.boolean().default(true),
+  /**
+   * 语音结果系统通知：默认开；旧数据缺字段 → true。
+   * 关只静音系统通知，页内横幅仍走；总开关 voiceRecallOpenEnabled 关则整条停。
+   */
+  voiceResultNotificationEnabled: z.boolean().default(true)
 })
 
 /**
@@ -103,7 +112,9 @@ export const UserSettingsPatchSchema = z.object({
   uiLocalePreference: z.enum(['system', 'en', 'zh_CN']).optional(),
   colorModePreference: z.enum(['system', 'light', 'dark']).optional(),
   accentPreference: z.enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite']).optional(),
-  voiceRecallOpenEnabled: z.boolean().optional()
+  voiceRecallOpenEnabled: z.boolean().optional(),
+  captureEchoEnabled: z.boolean().optional(),
+  voiceResultNotificationEnabled: z.boolean().optional()
 })
 
 /** 合并局部更新并校验。 */

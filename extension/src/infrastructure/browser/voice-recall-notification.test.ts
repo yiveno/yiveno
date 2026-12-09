@@ -21,8 +21,16 @@ vi.stubGlobal('chrome', {
   }
 })
 
+const getUserSettingsMock = vi.hoisted(() =>
+  vi.fn(async () => ({ voiceResultNotificationEnabled: true }))
+)
+
 vi.mock('@/infrastructure/browser/side-panel', () => ({
   openRecallSidePanel: (...args: unknown[]) => openRecallSidePanel(...args)
+}))
+
+vi.mock('@/infrastructure/settings/user-settings-service', () => ({
+  getUserSettings: () => getUserSettingsMock()
 }))
 
 vi.mock('@/infrastructure/logging/logger', () => ({
@@ -36,6 +44,8 @@ describe('showVoiceRecallNotification', () => {
     onClickedAddListener.mockClear()
     openRecallSidePanel.mockReset()
     openRecallSidePanel.mockResolvedValue(undefined)
+    getUserSettingsMock.mockReset()
+    getUserSettingsMock.mockResolvedValue({ voiceResultNotificationEnabled: true })
     vi.resetModules()
     const { resetVoiceRecallNotificationListenersForTests } =
       await import('@/infrastructure/browser/voice-recall-notification')
@@ -59,6 +69,16 @@ describe('showVoiceRecallNotification', () => {
       showVoiceRecallNotification({ title: 'Opened', message: 'Heard: hi' })
     ).resolves.toBe(true)
     expect(createMock).toHaveBeenCalled()
+  })
+
+  it('静音开关关时不创建系统通知', async () => {
+    getUserSettingsMock.mockResolvedValueOnce({ voiceResultNotificationEnabled: false })
+    const { showVoiceRecallNotification } =
+      await import('@/infrastructure/browser/voice-recall-notification')
+    await expect(
+      showVoiceRecallNotification({ title: 'Opened', message: 'Heard: hi' })
+    ).resolves.toBe(false)
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('handoff 通知点击：同步调 openRecallSidePanel', async () => {

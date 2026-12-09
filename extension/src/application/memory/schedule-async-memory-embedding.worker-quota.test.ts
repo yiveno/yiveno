@@ -115,7 +115,9 @@ function defaultSettings() {
     uiLocalePreference: 'system' as const,
     colorModePreference: 'system' as const,
     accentPreference: 'sage' as const,
-    voiceRecallOpenEnabled: true
+    voiceRecallOpenEnabled: true,
+    captureEchoEnabled: true,
+    voiceResultNotificationEnabled: true
   }
 }
 

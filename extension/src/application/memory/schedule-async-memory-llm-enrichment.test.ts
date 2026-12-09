@@ -60,7 +60,9 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       uiLocalePreference: 'system',
       colorModePreference: 'system' as const,
       accentPreference: 'sage' as const,
-      voiceRecallOpenEnabled: true
+      voiceRecallOpenEnabled: true,
+      captureEchoEnabled: true,
+      voiceResultNotificationEnabled: true
     })
   })
 
@@ -80,7 +82,9 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       uiLocalePreference: 'system',
       colorModePreference: 'system' as const,
       accentPreference: 'sage' as const,
-      voiceRecallOpenEnabled: true
+      voiceRecallOpenEnabled: true,
+      captureEchoEnabled: true,
+      voiceResultNotificationEnabled: true
     })
     const item = createBookmarkMemoryItem({
       ownerId: 'o',

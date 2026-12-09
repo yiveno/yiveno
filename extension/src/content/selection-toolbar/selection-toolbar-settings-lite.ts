@@ -18,6 +18,9 @@ export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
 /** 与 DEFAULT_USER_SETTINGS.selectionToolbarEnabled 对齐。 */
 export const DEFAULT_SELECTION_TOOLBAR_ENABLED = true
 
+/** 与 DEFAULT_USER_SETTINGS.captureEchoEnabled 对齐。 */
+export const DEFAULT_CAPTURE_ECHO_ENABLED = true
+
 /** 从 storage 原始值读划词浮层开关；缺省 / 非法 → 默认开。 */
 export function readSelectionToolbarEnabled(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -25,6 +28,15 @@ export function readSelectionToolbarEnabled(value: unknown): boolean {
   }
   const raw = (value as Record<string, unknown>).selectionToolbarEnabled
   return typeof raw === 'boolean' ? raw : DEFAULT_SELECTION_TOOLBAR_ENABLED
+}
+
+/** 从 storage 原始值读保存时回响开关；缺省 / 非法 → 默认开。 */
+export function readCaptureEchoEnabled(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return DEFAULT_CAPTURE_ECHO_ENABLED
+  }
+  const raw = (value as Record<string, unknown>).captureEchoEnabled
+  return typeof raw === 'boolean' ? raw : DEFAULT_CAPTURE_ECHO_ENABLED
 }
 
 /** 从 storage 原始值读 UI locale 偏好。 */

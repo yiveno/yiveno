@@ -101,6 +101,8 @@ const {
   handleRunIncrementalSync,
   handleSelectionToolbarToggle,
   handleVoiceRecallOpenToggle,
+  handleCaptureEchoToggle,
+  handleVoiceResultNotificationToggle,
   handleSyncToggle,
   handleUiLocalePreferenceChange,
   handleColorModePreferenceChange,
@@ -166,6 +168,10 @@ const {
   selectionToolbarEnabled,
   voiceRecallOpenEnabled,
   savingVoiceRecallOpen,
+  captureEchoEnabled,
+  savingCaptureEcho,
+  voiceResultNotificationEnabled,
+  savingVoiceResultNotification,
   uiLocalePreference,
   colorModePreference,
   accentPreference,
@@ -2247,6 +2253,119 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
           <p v-if="savingAccent" class="settings-visually-hidden" role="status">
             {{ t('settings_accent_saving') }}
           </p>
+          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+        </div>
+      </template>
+    </div>
+  </template>
+
+  <template v-else-if="activeSection === 'reminders'">
+    <div class="settings-block" aria-labelledby="settings-reminders-heading">
+      <div class="settings-section-head">
+        <h2 id="settings-reminders-heading" class="settings-section-title">
+          {{ t('settings_tab_reminders') }}
+        </h2>
+        <p class="settings-section-copy">{{ t('settings_reminders_intro') }}</p>
+      </div>
+
+      <template v-if="settingsState === 'loading'">
+        <p class="settings-visually-hidden" role="status">{{ t('settings_loading') }}</p>
+        <div class="settings-card-stack" aria-hidden="true">
+          <section class="settings-group">
+            <div class="settings-group__card">
+              <div v-for="index in 3" :key="`reminders-skel-${index}`" class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="40%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="72%" height="calc(var(--text-meta) * var(--leading-snug))" />
+                </div>
+                <AppSkeleton width="44px" height="24px" radius="999px" />
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+      <template v-else-if="settingsState === 'error'">
+        <div class="settings-card-stack">
+          <p class="settings-error" role="alert">
+            {{ settingsError }}
+          </p>
+          <AppButton type="button" variant="outlined" @click="loadUserSettings">
+            {{ t('action_retry') }}
+          </AppButton>
+        </div>
+      </template>
+      <template v-else>
+        <div class="settings-card-stack">
+          <section class="settings-group" :aria-label="t('settings_reminders_group_capture_echo')">
+            <h3 class="settings-group__label">{{ t('settings_reminders_group_capture_echo') }}</h3>
+            <div class="settings-group__card">
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_toggle_capture_echo') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_toggle_capture_echo_hint') }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :aria-label="t('settings_toggle_capture_echo')"
+                    :model-value="captureEchoEnabled"
+                    :busy="savingCaptureEcho"
+                    @update:model-value="handleCaptureEchoToggle"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section
+            class="settings-group"
+            :aria-label="t('settings_reminders_group_voice_notification')"
+          >
+            <h3 class="settings-group__label">
+              {{ t('settings_reminders_group_voice_notification') }}
+            </h3>
+            <div class="settings-group__card">
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_toggle_voice_result_notification') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_toggle_voice_result_notification_hint') }}
+                  </p>
+                </div>
+                <div class="settings-field-row__value">
+                  <AppSwitch
+                    :aria-label="t('settings_toggle_voice_result_notification')"
+                    :model-value="voiceResultNotificationEnabled"
+                    :busy="savingVoiceResultNotification"
+                    :disabled="!voiceRecallOpenEnabled"
+                    @update:model-value="handleVoiceResultNotificationToggle"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-group" :aria-label="t('settings_reminders_group_always_on')">
+            <h3 class="settings-group__label">{{ t('settings_reminders_group_always_on') }}</h3>
+            <div class="settings-group__card">
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_reminders_always_on_label') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_reminders_always_on_hint') }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
         </div>
       </template>

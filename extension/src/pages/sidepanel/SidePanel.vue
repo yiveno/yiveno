@@ -64,6 +64,11 @@ import {
   type SignOutRemapNotice
 } from '@/infrastructure/storage/sign-out-remap-notice-storage'
 import {
+  isWebsiteConnectBannerDismissedFor,
+  resolveWebsiteConnectDismissUserKey,
+  writeWebsiteConnectBannerDismiss
+} from '@/infrastructure/storage/website-connect-banner-dismiss-storage'
+import {
   consumeRecallPrefillWithRetry,
   markFirstRecallOpenDone
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
@@ -1013,6 +1018,7 @@ async function exportAfterSignOutRemap(): Promise<void> {
 /**
  * 扩展未登录时：官网已登录则询问是否 Connect 到本扩展。
  * settle 前后：探针槽 → 有横幅则原位填充 / 无则收起（见模板 probe-slot）。
+ * dismiss 持久绑定官网账号键；同账号忽略后不再重现，换账号再提示。
  */
 async function refreshWebsiteConnectBanner(extensionSignedIn: boolean): Promise<void> {
   try {
@@ -1023,11 +1029,33 @@ async function refreshWebsiteConnectBanner(extensionSignedIn: boolean): Promise<
     // 优先 UI 桥 session 态；无桥行再 probe（打开 Panel 兜底）
     const ui = await readWebsiteAuthUiState()
     if (ui) {
-      showWebsiteConnectBanner.value = ui.signedIn
+      if (!ui.signedIn) {
+        showWebsiteConnectBanner.value = false
+        return
+      }
+      const userKey = resolveWebsiteConnectDismissUserKey({
+        signedIn: true,
+        userId: ui.userId ?? null
+      })
+      if (await isWebsiteConnectBannerDismissedFor(userKey)) {
+        showWebsiteConnectBanner.value = false
+        return
+      }
+      showWebsiteConnectBanner.value = true
       return
     }
     const probe = await probeWebsiteSignedIn()
-    showWebsiteConnectBanner.value = probe.ok && probe.websiteSignedIn
+    const probeSignedIn = probe.ok && probe.websiteSignedIn
+    if (!probeSignedIn) {
+      showWebsiteConnectBanner.value = false
+      return
+    }
+    const probeKey = resolveWebsiteConnectDismissUserKey({ signedIn: true, userId: null })
+    if (await isWebsiteConnectBannerDismissedFor(probeKey)) {
+      showWebsiteConnectBanner.value = false
+      return
+    }
+    showWebsiteConnectBanner.value = true
   } catch {
     showWebsiteConnectBanner.value = false
   } finally {
@@ -1062,10 +1090,28 @@ async function connectWebsiteSessionFromBanner(): Promise<void> {
   }
 }
 
-/** 仅隐藏当前软条；下次打开 Panel / 刷新探测仍可再出现。 */
-function closeWebsiteConnectBanner(): void {
+/**
+ * 持久忽略 website_connect：写 local 并绑定当前官网账号键。
+ * 换账号（userKey 变）后 refresh 会再提示。
+ */
+async function closeWebsiteConnectBanner(): Promise<void> {
   showWebsiteConnectBanner.value = false
   websiteConnectError.value = ''
+  try {
+    const ui = await readWebsiteAuthUiState()
+    const userKey =
+      ui != null
+        ? resolveWebsiteConnectDismissUserKey({
+            signedIn: ui.signedIn,
+            userId: ui.userId ?? null
+          })
+        : resolveWebsiteConnectDismissUserKey({ signedIn: true, userId: null })
+    if (userKey) {
+      await writeWebsiteConnectBannerDismiss(userKey)
+    }
+  } catch {
+    // 持久化失败不挡关闭；下次仍可能再出现
+  }
 }
 
 /** 官网 UI 桥变化时：Connect 条 + 账号不一致提示 */

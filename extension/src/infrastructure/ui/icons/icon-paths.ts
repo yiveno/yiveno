@@ -11,6 +11,7 @@ export const APP_ICON_NAMES = [
   'arrow_downward',
   'arrow_up_right',
   'arrow_upward',
+  'bell',
   'bookmark',
   'bookmark_add',
   'celebration',
@@ -76,6 +77,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   arrow_downward: 'ArrowDown',
   arrow_up_right: 'ArrowUpRight',
   arrow_upward: 'ArrowUp',
+  bell: 'Bell',
   bookmark: 'Bookmark',
   bookmark_add: 'BookmarkPlus',
   celebration: 'PartyPopper',
@@ -152,6 +154,16 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   arrow_upward: [
     ['path', { d: 'm5 12 7-7 7 7' }],
     ['path', { d: 'M12 19V5' }]
+  ] as const,
+  /** Lucide Bell：设置「提醒」左栏 */
+  bell: [
+    ['path', { d: 'M10.268 21a2 2 0 0 0 3.464 0' }],
+    [
+      'path',
+      {
+        d: 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'
+      }
+    ]
   ] as const,
   bookmark: [
     [

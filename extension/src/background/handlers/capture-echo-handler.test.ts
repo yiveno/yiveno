@@ -9,6 +9,10 @@ const resolveEchoMock = vi.hoisted(() => vi.fn())
 const buildPresentationMock = vi.hoisted(() => vi.fn())
 const recordShownMock = vi.hoisted(() => vi.fn())
 const recordOpenMock = vi.hoisted(() => vi.fn())
+const getUserSettingsMock = vi.hoisted(() => vi.fn())
+const readCooldownMock = vi.hoisted(() => vi.fn())
+const isOnCooldownMock = vi.hoisted(() => vi.fn())
+const markCooldownMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/application/vault/vault-keyword-search', () => ({
   searchVaultByOmniboxKeyword: searchVaultMock
@@ -33,6 +37,16 @@ vi.mock('@/infrastructure/analytics/capture-echo-telemetry', () => ({
   recordCaptureEchoOpenClicked: recordOpenMock
 }))
 
+vi.mock('@/infrastructure/settings/user-settings-service', () => ({
+  getUserSettings: (...args: unknown[]) => getUserSettingsMock(...args)
+}))
+
+vi.mock('@/infrastructure/storage/capture-echo-cooldown-storage', () => ({
+  readCaptureEchoCooldownBag: (...args: unknown[]) => readCooldownMock(...args),
+  isCaptureEchoOnCooldown: (...args: unknown[]) => isOnCooldownMock(...args),
+  markCaptureEchoCooldown: (...args: unknown[]) => markCooldownMock(...args)
+}))
+
 vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
@@ -43,15 +57,46 @@ import {
   handleResolveCaptureEcho
 } from '@/background/handlers/capture-echo-handler'
 
+const echoHit = {
+  item: {
+    id: '11111111-1111-4111-8111-111111111111',
+    type: 'bookmark' as const,
+    payload: { url: 'https://example.com', title: 'T' },
+    clues: {},
+    createdAt: '2020-01-01T00:00:00.000Z'
+  },
+  tier: 0 as const,
+  matchedTermCount: 2,
+  noteFullMatch: true
+}
+
 describe('handleResolveCaptureEcho', () => {
   beforeEach(() => {
     searchVaultMock.mockReset()
     resolveEchoMock.mockReset()
     buildPresentationMock.mockReset()
     recordShownMock.mockReset()
+    getUserSettingsMock.mockReset()
+    readCooldownMock.mockReset()
+    isOnCooldownMock.mockReset()
+    markCooldownMock.mockReset()
+    getUserSettingsMock.mockResolvedValue({ captureEchoEnabled: true })
+    readCooldownMock.mockResolvedValue({ byId: {} })
+    isOnCooldownMock.mockReturnValue(false)
+    markCooldownMock.mockResolvedValue(undefined)
     vi.stubGlobal('chrome', {
       runtime: { getURL: (path: string) => `chrome-extension://id/${path}` }
     })
+  })
+
+  it('开关关 → 不查库、echo null', async () => {
+    getUserSettingsMock.mockResolvedValueOnce({ captureEchoEnabled: false })
+    const response = await handleResolveCaptureEcho({
+      selectedText: 'enough terms here for query'
+    })
+    expect(response).toEqual({ ok: true, echo: null })
+    expect(searchVaultMock).not.toHaveBeenCalled()
+    expect(resolveEchoMock).not.toHaveBeenCalled()
   })
 
   it('词项不足 → echo null', async () => {
@@ -63,18 +108,7 @@ describe('handleResolveCaptureEcho', () => {
 
   it('有命中 → DTO 且不计 shown', async () => {
     searchVaultMock.mockResolvedValue({ items: [{ id: 'a' }], total: 1 })
-    resolveEchoMock.mockReturnValue({
-      item: {
-        id: '11111111-1111-4111-8111-111111111111',
-        type: 'bookmark',
-        payload: { url: 'https://example.com', title: 'T' },
-        clues: {},
-        createdAt: '2020-01-01T00:00:00.000Z'
-      },
-      tier: 0,
-      matchedTermCount: 2,
-      noteFullMatch: true
-    })
+    resolveEchoMock.mockReturnValue(echoHit)
     buildPresentationMock.mockReturnValue({
       memoryItemId: '11111111-1111-4111-8111-111111111111',
       item: { id: '11111111-1111-4111-8111-111111111111' },
@@ -95,6 +129,18 @@ describe('handleResolveCaptureEcho', () => {
     expect(recordShownMock).not.toHaveBeenCalled()
   })
 
+  it('冷却期内同条 → echo null、不返回命中', async () => {
+    searchVaultMock.mockResolvedValue({ items: [{ id: 'a' }], total: 1 })
+    resolveEchoMock.mockReturnValue(echoHit)
+    isOnCooldownMock.mockReturnValue(true)
+
+    const response = await handleResolveCaptureEcho({
+      selectedText: 'enough terms here for query'
+    })
+    expect(response).toEqual({ ok: true, echo: null })
+    expect(buildPresentationMock).not.toHaveBeenCalled()
+  })
+
   it('超长选区超过 10000 → Zod 拒绝', async () => {
     const response = await handleResolveCaptureEcho({
       selectedText: 'x'.repeat(10_001)
@@ -107,15 +153,17 @@ describe('handleResolveCaptureEcho', () => {
 describe('handleCaptureEchoShown', () => {
   beforeEach(() => {
     recordShownMock.mockReset()
+    markCooldownMock.mockReset()
+    markCooldownMock.mockResolvedValue(undefined)
   })
 
-  it('展示后记 shown → telemetrySession', () => {
+  it('展示后记 shown → telemetrySession，并写入冷却', async () => {
     recordShownMock.mockReturnValue({
       taskId: '22222222-2222-4222-8222-222222222222',
       traceId: '22222222-2222-4222-8222-222222222222',
       memoryItemId: '11111111-1111-4111-8111-111111111111'
     })
-    const response = handleCaptureEchoShown({
+    const response = await handleCaptureEchoShown({
       memoryItemId: '11111111-1111-4111-8111-111111111111',
       tier: 0
     })
@@ -131,6 +179,7 @@ describe('handleCaptureEchoShown', () => {
       memoryItemId: '11111111-1111-4111-8111-111111111111',
       tier: 0
     })
+    expect(markCooldownMock).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111')
   })
 })
 

@@ -19,6 +19,8 @@ describe('user-settings', () => {
     expect(DEFAULT_USER_SETTINGS.dualThreadContributeAggregatesEnabled).toBe(false)
     expect(DEFAULT_USER_SETTINGS.behaviorHistoryEnabled).toBe(false)
     expect(DEFAULT_USER_SETTINGS.voiceRecallOpenEnabled).toBe(true)
+    expect(DEFAULT_USER_SETTINGS.captureEchoEnabled).toBe(true)
+    expect(DEFAULT_USER_SETTINGS.voiceResultNotificationEnabled).toBe(true)
   })
 
   it('mergeUserSettings 合并局部更新', () => {
@@ -37,7 +39,9 @@ describe('user-settings', () => {
       uiLocalePreference: 'system',
       colorModePreference: 'system',
       accentPreference: 'sage',
-      voiceRecallOpenEnabled: true
+      voiceRecallOpenEnabled: true,
+      captureEchoEnabled: true,
+      voiceResultNotificationEnabled: true
     })
   })
 
@@ -57,10 +61,24 @@ describe('user-settings', () => {
       uiLocalePreference: 'system',
       colorModePreference: 'system',
       accentPreference: 'sage',
-      voiceRecallOpenEnabled: true
+      voiceRecallOpenEnabled: true,
+      captureEchoEnabled: true,
+      voiceResultNotificationEnabled: true
     })
     expect(parseUserSettings({ selectionToolbarEnabled: 'yes' })).toEqual(DEFAULT_USER_SETTINGS)
     expect(parseUserSettings({ uiLocalePreference: 'zh_CN' }).uiLocalePreference).toBe('zh_CN')
+  })
+
+  it('旧数据缺回响/语音通知字段时按默认开（与现状一致）', () => {
+    expect(parseUserSettings({ selectionToolbarEnabled: true }).captureEchoEnabled).toBe(true)
+    expect(parseUserSettings({}).voiceResultNotificationEnabled).toBe(true)
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { captureEchoEnabled: false }).captureEchoEnabled
+    ).toBe(false)
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { voiceResultNotificationEnabled: false })
+        .voiceResultNotificationEnabled
+    ).toBe(false)
   })
 
   it('旧数据缺 colorModePreference 时按 system', () => {
