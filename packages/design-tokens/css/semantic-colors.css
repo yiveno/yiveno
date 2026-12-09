@@ -7,7 +7,8 @@
 :root {
   /* info：中性语义色，禁止跟 Accent 预设；图标/提示不随强调色变色 */
   --yiveno-semantic-info: var(--on-surface-muted);
-  --yiveno-semantic-success: var(--sage-muted);
+  /* 浅色：相对 surface-raised ≥5.6:1（图标门 ≥3；正文可用） */
+  --yiveno-semantic-success: #3d6b52;
   --yiveno-semantic-warning: var(--sage-dark);
   --yiveno-semantic-error: var(--danger);
   --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 10%, transparent);

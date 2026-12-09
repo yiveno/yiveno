@@ -31,6 +31,8 @@
   /* ── 边框 / 强调（提亮保暗底对比） ── */
   --border: #3d4a42;
   --border-strong: color-mix(in srgb, var(--border) 55%, var(--on-surface));
+  /* 控件空闲边框：相对 surface-card ≥3.0:1 */
+  --border-control: #6e7f74;
   --accent: #8fad9c;
   --accent-hover: #a8c4b4;
   /* 亮 accent 底上的深字（浅色态为浅字压深 sage，此处对调） */

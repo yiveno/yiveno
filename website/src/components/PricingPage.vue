@@ -346,7 +346,7 @@ onMounted(async () => {
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .plan--pro .plan__tier {
@@ -475,13 +475,13 @@ onMounted(async () => {
   font-size: var(--text-meta);
   font-weight: 300;
   line-height: var(--leading-relaxed);
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .pricing-page__footnote {
   margin-top: clamp(var(--space-xl), 4vw, 40px);
   text-align: center;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
   font-size: var(--text-meta);
   font-weight: 300;
   line-height: var(--leading-relaxed);

@@ -1615,7 +1615,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   align-items: center;
   justify-content: center;
   padding: var(--space-md);
-  background: color-mix(in srgb, var(--ink) 36%, transparent);
+  background: var(--overlay-scrim);
 }
 
 .account__dialog-card {
@@ -1727,7 +1727,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   margin: 0;
   font-size: var(--text-meta);
   font-weight: 300;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .account__plan-renew {

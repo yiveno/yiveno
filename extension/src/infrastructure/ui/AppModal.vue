@@ -170,7 +170,7 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   padding: var(--space-lg);
-  background: color-mix(in srgb, var(--on-surface) 42%, transparent);
+  background: var(--overlay-scrim);
 }
 
 .app-modal {

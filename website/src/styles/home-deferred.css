@@ -281,7 +281,7 @@
   font-style: italic;
   font-weight: 300;
   font-size: var(--text-caption);
-  color: color-mix(in srgb, var(--sage-muted) 55%, var(--sage));
+  color: color-mix(in srgb, var(--on-surface-muted) 55%, var(--sage));
   line-height: 1.6;
   letter-spacing: -0.005em;
 }
@@ -299,12 +299,12 @@
   margin-top: 1px;
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.02em;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .capture-toast__note span:not(.capture-toast__note-label) {
   font-weight: 300;
-  color: color-mix(in srgb, var(--sage-muted) 55%, var(--sage));
+  color: color-mix(in srgb, var(--on-surface-muted) 55%, var(--sage));
 }
 
 /* ── Mechanism 三步分镜 ── */
@@ -480,7 +480,7 @@
 .flow-demo__toast-note {
   margin: 0;
   font-size: var(--text-caption);
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .flow-demo__toast-note em {
@@ -566,7 +566,7 @@
 
 .flow-demo__panel-chip {
   font-size: var(--text-caption);
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
   padding: 2px var(--space-xs);
   border-radius: var(--radius-full);
   border: 1px solid var(--border);
@@ -587,7 +587,7 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .flow-demo__composer-text {
@@ -712,7 +712,7 @@
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.1em;
-  color: color-mix(in srgb, var(--sage-muted) 80%, transparent);
+  color: color-mix(in srgb, var(--on-surface-muted) 80%, transparent);
 }
 
 .flow-demo__tab-label {
@@ -884,7 +884,7 @@
 .recall-panel__chip {
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
   padding: var(--space-2xs) var(--space-xs);
   border-radius: var(--radius-full);
   border: 1px solid var(--border);
@@ -904,7 +904,7 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .recall-panel__composer-text {
@@ -964,7 +964,7 @@
   margin: 0;
   font-size: var(--text-caption);
   font-weight: 300;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .recall-panel__caption {
@@ -1050,7 +1050,7 @@
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .geo__list {

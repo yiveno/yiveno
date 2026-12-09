@@ -406,7 +406,7 @@ onMounted(() => {
   font-size: var(--text-body);
   font-weight: 300;
   line-height: var(--leading-relaxed);
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .uninstall__support-link {
@@ -428,7 +428,7 @@ onMounted(() => {
   font-weight: 300;
   line-height: var(--leading-relaxed);
   letter-spacing: 0.01em;
-  color: color-mix(in srgb, var(--sage-muted) 72%, var(--paper));
+  color: color-mix(in srgb, var(--on-surface-muted) 72%, var(--paper));
 }
 
 .uninstall__fieldset {
@@ -454,7 +454,7 @@ onMounted(() => {
   font-size: var(--text-body);
   font-weight: 300;
   line-height: var(--leading-relaxed);
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .uninstall__hint--warn {
@@ -538,7 +538,7 @@ onMounted(() => {
 }
 
 .uninstall__custom-input::placeholder {
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .uninstall__custom-input:focus-visible {
@@ -556,7 +556,7 @@ onMounted(() => {
 
 .uninstall__optional {
   font-weight: 300;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .uninstall__textarea {
@@ -577,7 +577,7 @@ onMounted(() => {
 }
 
 .uninstall__textarea::placeholder {
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .uninstall__textarea:focus-visible {

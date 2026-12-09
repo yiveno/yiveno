@@ -367,7 +367,7 @@ onUnmounted(() => {
   margin: 0;
   padding: 0;
   border: 0;
-  background: color-mix(in srgb, var(--on-surface) 32%, transparent);
+  background: var(--overlay-scrim);
   cursor: default;
 }
 

@@ -92,24 +92,24 @@ const markByTone: Record<SoftToastTone, string> = {
   font-weight: var(--font-weight-semibold);
   line-height: 1.15rem;
   text-align: center;
-  color: var(--surface);
-  background: var(--muted);
+  color: var(--on-inverse);
+  background: var(--yiveno-semantic-info);
 }
 
 .soft-toast--info .soft-toast__mark {
-  background: var(--accent);
+  background: var(--yiveno-semantic-info);
 }
 
 .soft-toast--success .soft-toast__mark {
-  background: var(--sage);
+  background: var(--yiveno-semantic-success);
 }
 
 .soft-toast--warning .soft-toast__mark {
-  background: color-mix(in srgb, #b45309 85%, black);
+  background: var(--yiveno-semantic-warning);
 }
 
 .soft-toast--error .soft-toast__mark {
-  background: var(--danger);
+  background: var(--yiveno-semantic-error);
 }
 
 .soft-toast__message {

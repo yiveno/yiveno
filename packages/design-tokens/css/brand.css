@@ -52,6 +52,8 @@
   /* 危险实心按钮上的字色（原直用 --paper） */
   --on-danger: var(--paper);
   --border-strong: color-mix(in srgb, var(--border) 62%, var(--charcoal));
+  /* 控件空闲边框：相对 surface-card ≥3.0:1（输入/复选/开关关态；消费方批 2A） */
+  --border-control: #7d8c82;
   /* 非文本焦点环 ≥3:1（相对 paper / surface / surface-raised / surface-card） */
   --focus-ring: color-mix(in srgb, var(--accent) 68%, transparent);
   --danger-ring: color-mix(in srgb, var(--danger) 75%, transparent);

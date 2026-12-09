@@ -34,6 +34,8 @@ roles:
   on-accent: '{colors.sage-on}'
   border: '{colors.border}'
   border-strong: 'color-mix(border 62%, charcoal)'
+  border-control: '#7d8c82'
+  overlay-scrim: 'rgb(0 0 0 / 45%)'
   danger: '{colors.danger}'
   focus-ring: 'color-mix(accent 68%, transparent)'
   danger-ring: 'color-mix(danger 75%, transparent)'

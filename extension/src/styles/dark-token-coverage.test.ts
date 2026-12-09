@@ -27,6 +27,7 @@ export const THEME_SENSITIVE_TOKENS = [
   '--on-inverse',
   '--border',
   '--border-strong',
+  '--border-control',
   '--accent',
   '--accent-hover',
   '--on-accent',

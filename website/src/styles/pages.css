@@ -56,7 +56,7 @@ body[data-chrome='default'] #main {
   margin: 0 0 clamp(var(--space-xl), 4vw, 40px);
   font-size: var(--text-meta);
   font-weight: 300;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .page__section {
@@ -176,7 +176,7 @@ body[data-chrome='default'] #main {
   font-size: var(--text-body);
   font-weight: 300;
   line-height: 1.6;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .page__actions {
@@ -280,7 +280,7 @@ body[data-chrome='default'] #main {
   margin: 0;
   font-size: var(--text-body);
   font-weight: 300;
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
   text-align: center;
   padding: clamp(var(--space-2xl), 10vw, 96px) var(--pad-x);
 }

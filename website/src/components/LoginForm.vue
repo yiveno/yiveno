@@ -936,7 +936,7 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__input::placeholder {
-  color: var(--sage-muted);
+  color: var(--on-surface-muted);
 }
 
 .login-form__input:focus-visible {
