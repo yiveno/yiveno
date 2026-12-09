@@ -19,7 +19,9 @@ const {
   listByOwnerUpdatedMock,
   getMetaMock,
   listPreferencesByOwnerMock,
-  listPortraitFactsByOwnerMock
+  listPortraitFactsByOwnerMock,
+  listPrefDistinctOwnerIdsMock,
+  listFactDistinctOwnerIdsMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -39,7 +41,9 @@ const {
   listByOwnerUpdatedMock: vi.fn(),
   getMetaMock: vi.fn(),
   listPreferencesByOwnerMock: vi.fn(),
-  listPortraitFactsByOwnerMock: vi.fn()
+  listPortraitFactsByOwnerMock: vi.fn(),
+  listPrefDistinctOwnerIdsMock: vi.fn(),
+  listFactDistinctOwnerIdsMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -97,13 +101,19 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
-    listByOwner: listPreferencesByOwnerMock
+    listByOwner: listPreferencesByOwnerMock,
+    countByOwner: async (ownerId: string) => {
+      const rows = await listPreferencesByOwnerMock(ownerId)
+      return Array.isArray(rows) ? rows.length : 0
+    },
+    listDistinctOwnerIds: listPrefDistinctOwnerIdsMock
   }
 }))
 
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   portraitFactsRepository: {
-    listByOwner: listPortraitFactsByOwnerMock
+    listByOwner: listPortraitFactsByOwnerMock,
+    listDistinctOwnerIds: listFactDistinctOwnerIdsMock
   }
 }))
 
@@ -133,6 +143,8 @@ describe('login-migration', () => {
     vi.clearAllMocks()
     listPreferencesByOwnerMock.mockResolvedValue([])
     listPortraitFactsByOwnerMock.mockResolvedValue([])
+    listPrefDistinctOwnerIdsMock.mockResolvedValue([])
+    listFactDistinctOwnerIdsMock.mockResolvedValue([])
     getOrCreateLocalProfileMock.mockResolvedValue({
       localProfileId,
       createdAt: '2026-08-01T00:00:00.000Z'
@@ -179,6 +191,67 @@ describe('login-migration', () => {
       bookmarkCount: 0,
       sourceOwnerIds: []
     })
+  })
+
+  it('仅有 preferences/portraitFacts、无 memory items 的桶也 pending 且可盘点', async () => {
+    listAllByOwnerIdMock.mockResolvedValue([])
+    listOwnerBucketSummariesMock.mockResolvedValue([])
+    listPrefDistinctOwnerIdsMock.mockResolvedValue([orphanId])
+    listFactDistinctOwnerIdsMock.mockResolvedValue([orphanId])
+    listPreferencesByOwnerMock.mockImplementation(async (ownerId: string) =>
+      ownerId === orphanId
+        ? [
+            {
+              id: 'pref-orphan',
+              ownerId: orphanId,
+              kind: 'statement',
+              text: 'care about rag',
+              source: 'manual',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z'
+            }
+          ]
+        : []
+    )
+    listPortraitFactsByOwnerMock.mockImplementation(async (ownerId: string) =>
+      ownerId === orphanId
+        ? [
+            {
+              id: `${orphanId}\0contentTerm\0rag`,
+              ownerId: orphanId,
+              slot: 'contentTerm',
+              value: 'rag',
+              credibility: 0.7,
+              state: 'corroborated',
+              sources: [
+                {
+                  type: 'manual',
+                  ref: 'preference:pref-orphan',
+                  score: 0.7,
+                  observedAt: '2026-01-01T00:00:00.000Z'
+                }
+              ],
+              inPortrait: true,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z'
+            }
+          ]
+        : []
+    )
+    getResidualProvenanceMapMock.mockResolvedValue({
+      [orphanId]: { origin: 'anonymous', since: '2026-08-01T00:00:00.000Z' }
+    })
+    await expect(summarizeLoginMigration(accountId)).resolves.toMatchObject({
+      pending: true,
+      excerptCount: 0,
+      bookmarkCount: 0,
+      sourceOwnerIds: [orphanId],
+      recommendedAction: 'import'
+    })
+    const payload = await exportLoginMigrationBackup(accountId)
+    expect(payload.sourceOwnerIds).toEqual([orphanId])
+    expect(payload.preferences).toHaveLength(1)
+    expect(payload.portraitFacts).toHaveLength(1)
   })
 
   it('localProfile 摘录 pending', async () => {

@@ -10,6 +10,7 @@ import { writePreferenceChips } from '@/application/preferences/write-preference
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import {
   applyPreferenceImportSuppressions,
+  buildPreferenceImportStatementTexts,
   mapPreferenceAiProposalToPreview,
   parsePreferenceImportPaste,
   PreferenceAiParseProposalSchema
@@ -273,46 +274,65 @@ export async function handleParsePreferenceImport(payload: {
       locale: payload.locale ?? 'en'
     })
     if (!aiResult.ok) {
-      // 失败回退：整段存亲写，芯片留给用户手动加
+      // 失败回退：整段存亲写，芯片留给用户手动加；provider/网络失败通常未计配额
       logger.warn('Preferences', 'AI 解析失败，回退整段亲写', {
         errorCode: aiResult.errorCode
       })
       flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
         path: 'ai_fallback',
-        errorCode: aiResult.errorCode
+        errorCode: aiResult.errorCode,
+        quotaCharged: false
       })
       return {
         ok: true,
-        path: 'ai',
+        path: 'ai_fallback',
         candidates: [],
         unrecognized: [],
-        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : []
+        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : [],
+        quotaCharged: false,
+        statementsKeepDefault: false
       }
     }
 
     const gated = PreferenceAiParseProposalSchema.safeParse(aiResult.proposal)
     if (!gated.success) {
-      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, { path: 'ai_schema_fail' })
+      // Worker 成功响应后才 commit 配额；客户端二次 schema 失败仍可能已计
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+        path: 'ai_fallback',
+        reason: 'schema_fail',
+        quotaCharged: true
+      })
       return {
         ok: true,
-        path: 'ai',
+        path: 'ai_fallback',
         candidates: [],
         unrecognized: [],
-        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : []
+        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : [],
+        quotaCharged: true,
+        statementsKeepDefault: false
       }
     }
     const preview = mapPreferenceAiProposalToPreview(gated.data)
     const candidates = applyPreferenceImportSuppressions(preview.candidates, suppressedValues)
+    const statementTexts =
+      candidates.length > 0
+        ? buildPreferenceImportStatementTexts(candidates)
+        : preview.statementTexts
+    const statementsKeepDefault =
+      candidates.length > 0 ? statementTexts.length > 0 : preview.statementsKeepDefault
     flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
       path: 'ai',
-      candidates: candidates.length
+      candidates: candidates.length,
+      statementsKeepDefault
     })
     return {
       ok: true,
       path: 'ai',
       candidates,
       unrecognized: preview.unrecognized,
-      statementTexts: preview.statementTexts
+      statementTexts,
+      quotaCharged: true,
+      statementsKeepDefault
     }
   } catch (error) {
     flowFail('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, error)

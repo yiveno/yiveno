@@ -4411,8 +4411,17 @@
   "settings_personalization_privacy_ai_done": {
     "message": "这段已用 Yiveno AI 解析（计 1 次配额）。"
   },
+  "settings_personalization_privacy_ai_fallback_free": {
+    "message": "AI 解析没成功，会退回把粘贴内容当说明保存。这次不计配额。"
+  },
+  "settings_personalization_privacy_ai_fallback_charged": {
+    "message": "AI 没有给出可用结果，会退回把粘贴内容当说明保存。这次仍计 1 次配额。"
+  },
   "settings_personalization_statements_exclude_hint": {
     "message": "保存的原文默认不含敏感、推断或已抑制行；只有你勾选对应芯片时才会写进原文。"
+  },
+  "settings_personalization_statements_no_chips_hint": {
+    "message": "没有抽出芯片。原文默认不勾选——只有你勾上「同时保存」才会把这段原文存下来。"
   },
   "settings_personalization_chips_without_notes_hint": {
     "message": "不保存原文时，已勾选的芯片仍会作为了解留在本机。"

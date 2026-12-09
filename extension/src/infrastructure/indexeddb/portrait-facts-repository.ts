@@ -78,6 +78,25 @@ export class PortraitFactsRepository {
     )
   }
 
+  /** 全表去重 ownerId（登录残留盘点：仅有画像无条目的桶）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(PORTRAIT_FACTS_STORE, 'readonly', async transaction => {
+      const rawList = await requestToPromise(transaction.objectStore(PORTRAIT_FACTS_STORE).getAll())
+      const owners = new Set<string>()
+      for (const raw of Array.isArray(rawList) ? rawList : []) {
+        if (!raw || typeof raw !== 'object') {
+          continue
+        }
+        const ownerId = (raw as { ownerId?: unknown }).ownerId
+        if (typeof ownerId === 'string' && ownerId.length > 0) {
+          owners.add(ownerId)
+        }
+      }
+      return [...owners]
+    })
+  }
+
   /** 当前 owner 全表。 */
   async listByOwner(ownerId: string): Promise<PortraitFactRecord[]> {
     await this.ensureReady()

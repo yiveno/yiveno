@@ -266,10 +266,12 @@ export type PreferenceAiParseProposal = z.infer<typeof PreferenceAiParseProposal
 
 /**
  * 将 AI 提案映射为预览候选（敏感/推断默认不勾）。
+ * statementTexts 与模板路同走 gated：敏感/推断仅勾选后进原文。
+ * 无候选时保留 statements 原文供预览，但 `statementsKeepDefault=false`（UI 默认不保存）。
  */
 export function mapPreferenceAiProposalToPreview(
   proposal: PreferenceAiParseProposal
-): PreferenceTemplateParseResult {
+): PreferenceTemplateParseResult & { statementsKeepDefault: boolean } {
   const candidates: PreferenceImportCandidate[] = []
   let seq = 0
   for (const chip of proposal.chips) {
@@ -291,11 +293,25 @@ export function mapPreferenceAiProposalToPreview(
       chipEligible: true
     })
   }
-  // AI 亲写段保留提案原文；芯片侧敏感/推断默认不勾，拼回走候选规则时由 UI 可选重算
+
+  if (candidates.length > 0) {
+    const statementTexts = buildPreferenceImportStatementTexts(candidates)
+    return {
+      kind: 'template',
+      candidates,
+      unrecognized: [...(proposal.unrecognized ?? [])],
+      statementTexts,
+      statementsKeepDefault: statementTexts.length > 0
+    }
+  }
+
+  // 无芯片候选：原文可预览，默认不 keep（避免敏感段静默进亲写）
+  const statementTexts = proposal.statements.map(s => s.trim()).filter(Boolean)
   return {
     kind: 'template',
     candidates,
     unrecognized: [...(proposal.unrecognized ?? [])],
-    statementTexts: [...proposal.statements]
+    statementTexts,
+    statementsKeepDefault: false
   }
 }

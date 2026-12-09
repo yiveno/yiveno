@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { savePreferenceImport } from '@/application/preferences/save-preference-import'
 import {
   buildPreferenceImportStatementTexts,
+  mapPreferenceAiProposalToPreview,
   parsePreferenceImportPaste
 } from '@/core/preferences/parse-preference-import'
 import { MEMORY_DATABASE_NAME, MEMORY_DATABASE_VERSION } from '@/infrastructure/indexeddb/constants'
@@ -68,6 +69,31 @@ describe('savePreferenceImport', () => {
     expect(prefs).toHaveLength(1)
     expect(prefs[0]!.text).toContain('向量检索')
     expect(prefs[0]!.text).not.toContain('家庭住址某某路')
+  })
+
+  it('AI 路含敏感段：默认保存后亲写段不含敏感行', async () => {
+    const preview = mapPreferenceAiProposalToPreview({
+      statements: ['raw dump should not be used when chips exist'],
+      chips: [
+        { text: 'retrieval', sectionKey: 'Topics I follow' },
+        { text: 'passport number', sensitive: true, sectionKey: 'Sensitive' }
+      ]
+    })
+    const statements = buildPreferenceImportStatementTexts(preview.candidates)
+    const chips = preview.candidates.filter(c => c.selected).map(c => c.text)
+    const result = await savePreferenceImport({
+      ownerId: OWNER,
+      statements,
+      chips
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
+      return
+    }
+    const prefs = await userPreferencesRepository.listByOwner(OWNER)
+    expect(prefs).toHaveLength(1)
+    expect(prefs[0]!.text).toContain('retrieval')
+    expect(prefs[0]!.text).not.toContain('passport number')
   })
 
   it('取消原文时芯片仍落库（imported:standalone），计数一致', async () => {

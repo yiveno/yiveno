@@ -146,10 +146,32 @@ export type ClearAllPortraitUnderstandingResponse =
 export type ParsePreferenceImportResponse =
   | {
       ok: true
-      path: 'template' | 'ai'
+      path: 'template'
       candidates: PreferenceImportCandidate[]
       unrecognized: string[]
       statementTexts: string[]
+    }
+  | {
+      ok: true
+      path: 'ai'
+      candidates: PreferenceImportCandidate[]
+      unrecognized: string[]
+      statementTexts: string[]
+      /** AI 成功且已记 1 次配额 */
+      quotaCharged: true
+      /** 原文勾选默认值（无候选时为 false） */
+      statementsKeepDefault: boolean
+    }
+  | {
+      ok: true
+      /** AI 失败回退整段亲写；勿宣称「已用 AI 解析」 */
+      path: 'ai_fallback'
+      candidates: PreferenceImportCandidate[]
+      unrecognized: string[]
+      statementTexts: string[]
+      /** 是否已记配额（provider/网络失败通常 false；偶发 schema 失败可能 true） */
+      quotaCharged: boolean
+      statementsKeepDefault: boolean
     }
   | {
       ok: true

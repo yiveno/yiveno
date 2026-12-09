@@ -1,6 +1,7 @@
 /**
  * 登录残留一次决策（ADR-018）：禁止静默 absorb。
- * 源桶 = localProfile（仅当有 active 摘录）+ 全部孤儿桶；
+ * 源桶 = localProfile（active 摘录或偏好/画像）+ memory 孤儿桶
+ * + 仅有 preferences/portraitFacts 的残留 owner；
  * 弹窗三选一 Import / Export / Delete；同账号回迁可自动恢复。
  */
 
@@ -65,8 +66,19 @@ function emptySummary(
   }
 }
 
+/** 桶内是否有偏好说明或可导出画像（无 memory items 时仍须进残留决策）。 */
+async function ownerHasPersonalizationAssets(ownerId: string): Promise<boolean> {
+  const prefCount = await userPreferencesRepository.countByOwner(ownerId)
+  if (prefCount > 0) {
+    return true
+  }
+  const facts = await portraitFactsRepository.listByOwner(ownerId)
+  return facts.some(f => f.inPortrait || f.state !== 'invalid')
+}
+
 /**
- * 盘点源桶：localProfile（active 摘录>0 才入源，书签一并计）+ 孤儿桶（totalCount>0）。
+ * 盘点源桶：localProfile（active 摘录>0 或有偏好/画像）+ 孤儿桶（memory totalCount>0）
+ * + 仅有 preferences/portraitFacts、无条目的残留 owner。
  */
 async function collectResidualSources(accountId: string): Promise<{
   sourceOwnerIds: string[]
@@ -76,8 +88,17 @@ async function collectResidualSources(accountId: string): Promise<{
 }> {
   const profile = await getOrCreateLocalProfile()
   const sourceOwnerIds: string[] = []
+  const seen = new Set<string>()
   let excerptCount = 0
   let bookmarkCount = 0
+
+  const pushSource = (ownerId: string): void => {
+    if (seen.has(ownerId) || ownerId === accountId) {
+      return
+    }
+    seen.add(ownerId)
+    sourceOwnerIds.push(ownerId)
+  }
 
   if (profile.localProfileId !== accountId) {
     const localItems = await memoryItemRepository.listAllByOwnerId(profile.localProfileId, {
@@ -85,8 +106,9 @@ async function collectResidualSources(accountId: string): Promise<{
     })
     const excerpts = localItems.filter(item => item.type === 'text_excerpt')
     const bookmarks = localItems.filter(item => item.type === 'bookmark')
-    if (excerpts.length > 0) {
-      sourceOwnerIds.push(profile.localProfileId)
+    const hasPersonalization = await ownerHasPersonalizationAssets(profile.localProfileId)
+    if (excerpts.length > 0 || hasPersonalization) {
+      pushSource(profile.localProfileId)
       excerptCount += excerpts.length
       bookmarkCount += bookmarks.length
     }
@@ -94,12 +116,26 @@ async function collectResidualSources(accountId: string): Promise<{
 
   const orphans = await summarizeOrphanOwnerBuckets()
   for (const ownerId of orphans.orphanOwnerIds) {
-    sourceOwnerIds.push(ownerId)
+    pushSource(ownerId)
     const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
       includeDeleted: false
     })
     excerptCount += items.filter(item => item.type === 'text_excerpt').length
     bookmarkCount += items.filter(item => item.type === 'bookmark').length
+  }
+
+  // 仅有偏好/画像、不在 memory 桶摘要里的残留 owner
+  const [prefOwners, factOwners] = await Promise.all([
+    userPreferencesRepository.listDistinctOwnerIds(),
+    portraitFactsRepository.listDistinctOwnerIds()
+  ])
+  for (const ownerId of [...prefOwners, ...factOwners]) {
+    if (ownerId === accountId || seen.has(ownerId)) {
+      continue
+    }
+    if (await ownerHasPersonalizationAssets(ownerId)) {
+      pushSource(ownerId)
+    }
   }
 
   return {

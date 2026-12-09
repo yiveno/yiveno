@@ -4411,8 +4411,17 @@
   "settings_personalization_privacy_ai_done": {
     "message": "This paste was parsed with Yiveno AI (counts as 1 use)."
   },
+  "settings_personalization_privacy_ai_fallback_free": {
+    "message": "AI parsing didn’t succeed. Falling back to saving the paste as notes. This attempt was not counted against your quota."
+  },
+  "settings_personalization_privacy_ai_fallback_charged": {
+    "message": "AI parsing didn’t return a usable result. Falling back to saving the paste as notes. This attempt still counted as 1 use."
+  },
   "settings_personalization_statements_exclude_hint": {
     "message": "Saved notes omit sensitive, inferred, and suppressed lines unless you check those chips."
+  },
+  "settings_personalization_statements_no_chips_hint": {
+    "message": "No chips were extracted. Notes stay unchecked by default—check the box only if you want to save this paste as written."
   },
   "settings_personalization_chips_without_notes_hint": {
     "message": "Notes won’t be saved; checked chips still save as understanding on this device."

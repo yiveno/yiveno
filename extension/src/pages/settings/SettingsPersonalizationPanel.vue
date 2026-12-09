@@ -87,7 +87,9 @@ const deleteBusy = ref(false)
 /** 当前删除目标若含行为/命题源，with_source 预禁用 */
 const deleteWithSourceBlockedHint = ref<'behavior' | 'inference' | null>(null)
 /** 预览后解析路径：用于隐私文案（检测前不宣称本机解析） */
-const previewParsePath = ref<'template' | 'ai' | null>(null)
+const previewParsePath = ref<'template' | 'ai' | 'ai_fallback' | null>(null)
+/** AI 成功/失败是否已计配额（仅 ai / ai_fallback） */
+const previewQuotaCharged = ref<boolean | null>(null)
 
 const deletePrefId = ref<string | null>(null)
 const deletePrefAlsoChips = ref(false)
@@ -254,13 +256,28 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
     if (res.path === 'ai_confirm_required') {
       aiConfirmPending.value = true
       previewParsePath.value = null
+      previewQuotaCharged.value = null
       return
     }
-    previewParsePath.value = res.path === 'template' ? 'template' : 'ai'
+    if (res.path === 'template') {
+      previewParsePath.value = 'template'
+      previewQuotaCharged.value = null
+      previewCandidates.value = res.candidates.map(c => ({ ...c }))
+      previewStatements.value = [...res.statementTexts]
+      previewUnrecognized.value = [...res.unrecognized]
+      previewStatementKeep.value = res.statementTexts.length > 0 || res.candidates.length > 0
+      return
+    }
+    previewParsePath.value = res.path
+    previewQuotaCharged.value = res.quotaCharged
     previewCandidates.value = res.candidates.map(c => ({ ...c }))
     previewStatements.value = [...res.statementTexts]
     previewUnrecognized.value = [...res.unrecognized]
-    previewStatementKeep.value = res.statementTexts.length > 0 || res.candidates.length > 0
+    // AI 无候选时默认不 keep；有候选则跟 statementsKeepDefault
+    previewStatementKeep.value =
+      res.path === 'ai_fallback'
+        ? false
+        : res.statementsKeepDefault || res.candidates.some(c => c.selected)
   } catch {
     showToastError(props.t('settings_personalization_err_parse_failed'))
   } finally {
@@ -306,6 +323,7 @@ async function handleSaveImport(): Promise<void> {
     previewStatements.value = []
     previewUnrecognized.value = []
     previewParsePath.value = null
+    previewQuotaCharged.value = null
     await reload()
   } catch {
     showToastError(props.t('settings_personalization_err_failed'))
@@ -473,6 +491,7 @@ watch(importPaste, () => {
   previewUnrecognized.value = []
   aiConfirmPending.value = false
   previewParsePath.value = null
+  previewQuotaCharged.value = null
 })
 </script>
 
@@ -678,7 +697,11 @@ watch(importPaste, () => {
                   ? t('settings_personalization_privacy_local')
                   : previewParsePath === 'ai'
                     ? t('settings_personalization_privacy_ai_done')
-                    : t('settings_personalization_privacy_before')
+                    : previewParsePath === 'ai_fallback'
+                      ? previewQuotaCharged
+                        ? t('settings_personalization_privacy_ai_fallback_charged')
+                        : t('settings_personalization_privacy_ai_fallback_free')
+                      : t('settings_personalization_privacy_before')
             }}
           </p>
           <div class="settings-field-row">
@@ -723,6 +746,16 @@ watch(importPaste, () => {
             </label>
             <p class="settings-field-row__hint settings-field-row__hint--block">
               {{ t('settings_personalization_statements_exclude_hint') }}
+            </p>
+            <p
+              v-if="
+                previewCandidates.length === 0 &&
+                previewStatements.length > 0 &&
+                (previewParsePath === 'ai' || previewParsePath === 'ai_fallback')
+              "
+              class="settings-field-row__hint settings-field-row__hint--block"
+            >
+              {{ t('settings_personalization_statements_no_chips_hint') }}
             </p>
             <p
               v-if="!previewStatementKeep && selectedCandidateCount > 0"

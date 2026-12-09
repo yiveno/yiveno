@@ -19,7 +19,13 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock,
   bumpMemoryVaultRevisionMock,
   listPreferencesByOwnerMock,
-  listPortraitFactsByOwnerMock
+  listPortraitFactsByOwnerMock,
+  listPrefDistinctOwnerIdsMock,
+  listFactDistinctOwnerIdsMock,
+  putPreferencesManyMock,
+  putPortraitFactsManyMock,
+  getPreferenceByIdMock,
+  getPortraitFactByIdMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -36,7 +42,13 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
   bumpMemoryVaultRevisionMock: vi.fn(),
   listPreferencesByOwnerMock: vi.fn(),
-  listPortraitFactsByOwnerMock: vi.fn()
+  listPortraitFactsByOwnerMock: vi.fn(),
+  listPrefDistinctOwnerIdsMock: vi.fn(),
+  listFactDistinctOwnerIdsMock: vi.fn(),
+  putPreferencesManyMock: vi.fn(),
+  putPortraitFactsManyMock: vi.fn(),
+  getPreferenceByIdMock: vi.fn(),
+  getPortraitFactByIdMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -87,18 +99,24 @@ vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
     listByOwner: listPreferencesByOwnerMock,
-    getById: vi.fn(async () => null),
+    countByOwner: async (ownerId: string) => {
+      const rows = await listPreferencesByOwnerMock(ownerId)
+      return Array.isArray(rows) ? rows.length : 0
+    },
+    listDistinctOwnerIds: listPrefDistinctOwnerIdsMock,
+    getById: getPreferenceByIdMock,
     put: vi.fn(async (row: unknown) => row),
-    putMany: vi.fn(async (rows: unknown[]) => rows.length)
+    putMany: putPreferencesManyMock
   }
 }))
 
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   portraitFactsRepository: {
     listByOwner: listPortraitFactsByOwnerMock,
-    getById: vi.fn(async () => null),
+    listDistinctOwnerIds: listFactDistinctOwnerIdsMock,
+    getById: getPortraitFactByIdMock,
     put: vi.fn(async (row: unknown) => row),
-    putMany: vi.fn(async (rows: unknown[]) => rows.length)
+    putMany: putPortraitFactsManyMock
   }
 }))
 
@@ -207,6 +225,12 @@ describe('login-migration Export 往返', () => {
     bumpMemoryVaultRevisionMock.mockResolvedValue(1)
     listPreferencesByOwnerMock.mockResolvedValue([])
     listPortraitFactsByOwnerMock.mockResolvedValue([])
+    listPrefDistinctOwnerIdsMock.mockResolvedValue([])
+    listFactDistinctOwnerIdsMock.mockResolvedValue([])
+    putPreferencesManyMock.mockResolvedValue(0)
+    putPortraitFactsManyMock.mockResolvedValue(0)
+    getPreferenceByIdMock.mockResolvedValue(null)
+    getPortraitFactByIdMock.mockResolvedValue(null)
   })
 
   it('单桶：信封可 parse，import 恢复条目/命题/meta', async () => {
@@ -293,6 +317,20 @@ describe('login-migration Export 往返', () => {
     expect(putManyMock).toHaveBeenCalled()
     expect(putNoteRecordMock).toHaveBeenCalled()
     expect(putMetaMock).toHaveBeenCalled()
+    expect(putPreferencesManyMock).toHaveBeenCalled()
+    expect(putPortraitFactsManyMock).toHaveBeenCalled()
+    const restoredPrefs = putPreferencesManyMock.mock.calls[0]![0] as {
+      ownerId: string
+      text: string
+    }[]
+    expect(restoredPrefs[0]?.ownerId).toBe(accountId)
+    expect(restoredPrefs[0]?.text).toContain('rag')
+    const restoredFacts = putPortraitFactsManyMock.mock.calls[0]![0] as {
+      ownerId: string
+      value: string
+    }[]
+    expect(restoredFacts[0]?.ownerId).toBe(accountId)
+    expect(restoredFacts[0]?.value).toBe('rag')
     const putMeta = putMetaMock.mock.calls[0]![0] as {
       ownerId: string
       noteHitCounts: Record<string, number>
@@ -335,9 +373,91 @@ describe('login-migration Export 往返', () => {
       if (ownerId === orphanId) return metaB
       return null
     })
+    listPrefDistinctOwnerIdsMock.mockResolvedValue([localProfileId, orphanId])
+    listFactDistinctOwnerIdsMock.mockResolvedValue([localProfileId, orphanId])
+    listPreferencesByOwnerMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) {
+        return [
+          {
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+            ownerId: localProfileId,
+            kind: 'statement',
+            text: 'local pref',
+            source: 'manual',
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T00:00:00.000Z'
+          }
+        ]
+      }
+      if (ownerId === orphanId) {
+        return [
+          {
+            id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+            ownerId: orphanId,
+            kind: 'statement',
+            text: 'orphan pref',
+            source: 'imported',
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T00:00:00.000Z'
+          }
+        ]
+      }
+      return []
+    })
+    listPortraitFactsByOwnerMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === localProfileId) {
+        return [
+          {
+            id: `${localProfileId}\0contentTerm\0local`,
+            ownerId: localProfileId,
+            slot: 'contentTerm',
+            value: 'local',
+            credibility: 0.7,
+            state: 'corroborated',
+            sources: [
+              {
+                type: 'manual',
+                ref: 'preference:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+                score: 0.7,
+                observedAt: '2026-12-01T00:00:00.000Z'
+              }
+            ],
+            inPortrait: true,
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T00:00:00.000Z'
+          }
+        ]
+      }
+      if (ownerId === orphanId) {
+        return [
+          {
+            id: `${orphanId}\0contentTerm\0orphan`,
+            ownerId: orphanId,
+            slot: 'contentTerm',
+            value: 'orphan',
+            credibility: 0.7,
+            state: 'corroborated',
+            sources: [
+              {
+                type: 'imported',
+                ref: 'preference:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+                score: 0.7,
+                observedAt: '2026-12-01T00:00:00.000Z'
+              }
+            ],
+            inPortrait: true,
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T00:00:00.000Z'
+          }
+        ]
+      }
+      return []
+    })
 
     const payload = await exportLoginMigrationBackup(accountId)
     expect(payload.sourceOwnerIds).toEqual([localProfileId, orphanId])
+    expect(payload.preferences).toHaveLength(2)
+    expect(payload.portraitFacts).toHaveLength(2)
     expect(payload.memoryNotesMeta).toMatchObject({
       ownerId: localProfileId,
       noteHitCounts: { [noteA.id]: 2, [noteB.id]: 5 },
@@ -352,18 +472,28 @@ describe('login-migration Export 往返', () => {
     expect(envelope.formatVersion).toBe(2)
     expect(envelope.ownerId).toBe(localProfileId)
     expect(envelope.sourceOwnerIds).toEqual([localProfileId, orphanId])
+    expect(envelope.preferences).toHaveLength(2)
+    expect(envelope.portraitFacts).toHaveLength(2)
 
     const content = JSON.stringify(envelope)
     const parsed = parseLocalMemoryBackup(content)
     expect(parsed.formatVersion).toBe(2)
     expect(parsed.items).toHaveLength(2)
     expect(parsed.memoryNotes).toHaveLength(2)
+    expect(parsed.preferences).toHaveLength(2)
+    expect(parsed.portraitFacts).toHaveLength(2)
 
     countByOwnerMock.mockResolvedValue(2)
     const result = await importLocalMemoryBackup({ content })
     expect(result.restoredItems).toBe(2)
     expect(result.restoredNotes).toBe(2)
     expect(putMetaMock).toHaveBeenCalled()
+    expect(putPreferencesManyMock).toHaveBeenCalled()
+    expect(putPortraitFactsManyMock).toHaveBeenCalled()
+    const restoredPrefs = putPreferencesManyMock.mock.calls.at(-1)![0] as { text: string }[]
+    expect(restoredPrefs.map(p => p.text).sort()).toEqual(['local pref', 'orphan pref'])
+    const restoredFacts = putPortraitFactsManyMock.mock.calls.at(-1)![0] as { value: string }[]
+    expect(restoredFacts.map(f => f.value).sort()).toEqual(['local', 'orphan'])
     const putMeta = putMetaMock.mock.calls[0]![0] as {
       compilePromptTokensTotal: number
       compileUsageCallCount: number

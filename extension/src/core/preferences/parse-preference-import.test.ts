@@ -136,5 +136,36 @@ Other preferences:
     expect(preview.candidates.find(c => c.text === 'secret')?.selected).toBe(false)
     expect(preview.candidates.find(c => c.text === 'guess')?.selected).toBe(false)
     expect(preview.unrecognized).toEqual(['leftover'])
+    // AI 路 statementTexts 同走 gated：默认不含敏感/推断
+    const joined = preview.statementTexts.join('\n')
+    expect(joined).toContain('ok')
+    expect(joined).not.toContain('secret')
+    expect(joined).not.toContain('guess')
+    expect(preview.statementsKeepDefault).toBe(true)
+  })
+
+  it('AI 路仅 statements 无候选：保留原文预览但默认不 keep', () => {
+    const preview = mapPreferenceAiProposalToPreview({
+      statements: ['Sensitive\n- passport number', 'I like retrieval'],
+      chips: [],
+      unrecognized: []
+    })
+    expect(preview.candidates).toHaveLength(0)
+    expect(preview.statementTexts).toEqual(['Sensitive\n- passport number', 'I like retrieval'])
+    expect(preview.statementsKeepDefault).toBe(false)
+  })
+
+  it('AI 路含敏感段：默认拼回后亲写段不含敏感行', () => {
+    const preview = mapPreferenceAiProposalToPreview({
+      statements: ['should not dump raw'],
+      chips: [
+        { text: 'retrieval', sectionKey: 'Topics I follow' },
+        { text: 'passport number', sensitive: true, sectionKey: 'Sensitive' }
+      ]
+    })
+    const rebuilt = buildPreferenceImportStatementTexts(preview.candidates)
+    expect(rebuilt.join('\n')).toContain('retrieval')
+    expect(rebuilt.join('\n')).not.toContain('passport number')
+    expect(preview.statementTexts.join('\n')).not.toContain('passport number')
   })
 })

@@ -79,6 +79,31 @@ export class UserPreferencesRepository {
     return rows.length
   }
 
+  /** 全表去重 ownerId（登录残留盘点：仅有偏好无条目的桶）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      USER_PREFERENCES_STORE,
+      'readonly',
+      async transaction => {
+        const rawList = await requestToPromise(
+          transaction.objectStore(USER_PREFERENCES_STORE).getAll()
+        )
+        const owners = new Set<string>()
+        for (const raw of Array.isArray(rawList) ? rawList : []) {
+          if (!raw || typeof raw !== 'object') {
+            continue
+          }
+          const ownerId = (raw as { ownerId?: unknown }).ownerId
+          if (typeof ownerId === 'string' && ownerId.length > 0) {
+            owners.add(ownerId)
+          }
+        }
+        return [...owners]
+      }
+    )
+  }
+
   /**
    * 新建一段；超限抛 UserPreferenceLimitError（不静默截断）。
    */
