@@ -1,0 +1,60 @@
+/**
+ * 亲写偏好说明（user_preferences）：本机-only，按 owner 分桶。
+ * 原文永不进 Recall 排序 / 回响 / 线索理解 prompt。
+ */
+
+import { z } from 'zod'
+
+/** 单段原文上限（字符）。 */
+export const USER_PREFERENCE_TEXT_MAX = 4000 as const
+/** 每 owner 总段数上限。 */
+export const USER_PREFERENCE_COUNT_MAX = 50 as const
+/** 画像芯片 value 上限（剥控制字符后）。 */
+export const PREFERENCE_CHIP_VALUE_MAX = 80 as const
+
+/** 亲写段来源。 */
+export const UserPreferenceSourceSchema = z.enum([
+  'manual', // 用户手写
+  'imported' // 从常用 AI 导入保存
+])
+
+export type UserPreferenceSource = z.infer<typeof UserPreferenceSourceSchema>
+
+/** 亲写偏好段行。 */
+export const UserPreferenceRecordSchema = z.object({
+  /** 主键（uuid） */
+  id: z.string().uuid(),
+  /** 账号归属 */
+  ownerId: z.string().uuid(),
+  /** 段种类（本批仅 statement） */
+  kind: z.literal('statement'),
+  /** 原文（逐字） */
+  text: z.string().min(1).max(USER_PREFERENCE_TEXT_MAX),
+  /** 写入来源 */
+  source: UserPreferenceSourceSchema,
+  /** 来源签（如 ChatGPT / Claude；可空） */
+  sourceLabel: z.string().min(1).max(80).optional(),
+  /** 创建时间 ISO */
+  createdAt: z.string().datetime(),
+  /** 最近更新 ISO */
+  updatedAt: z.string().datetime()
+})
+
+export type UserPreferenceRecord = z.infer<typeof UserPreferenceRecordSchema>
+
+/** 超限错误码（UI 诚实提示；禁止静默截断）。 */
+export type UserPreferenceLimitErrorCode =
+  | 'PREFERENCE_TEXT_TOO_LONG' // 单段超 4000
+  | 'PREFERENCE_COUNT_EXCEEDED' // 总段数超 50
+
+/**
+ * 剥控制字符并限长芯片 value。
+ * 空串 → null（不可写入画像）。
+ */
+export function sanitizePreferenceChipValue(raw: string): string | null {
+  const stripped = raw.replace(/[\u0000-\u001F\u007F]/g, '').trim()
+  if (!stripped) {
+    return null
+  }
+  return stripped.slice(0, PREFERENCE_CHIP_VALUE_MAX)
+}

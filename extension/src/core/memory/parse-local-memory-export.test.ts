@@ -35,18 +35,37 @@ describe('parseLocalMemoryBackup', () => {
     expect(parsed.memoryNotesMeta).toBeNull()
   })
 
-  it('formatVersion > 1 → UNSUPPORTED_VERSION', () => {
+  it('有效 v2 信封含 preferences / portraitFacts', () => {
+    const parsed = parseLocalMemoryBackup(
+      JSON.stringify({
+        formatVersion: 2,
+        ownerId: 'owner-1',
+        items: [],
+        preferences: [{ id: 'p1' }],
+        portraitFacts: [{ id: 'f1', state: 'corroborated' }],
+        behaviorDomainSummaries: [{ domain: 'example.com', visitCount: 2, lastVisitTime: 1 }]
+      })
+    )
+    expect(parsed.formatVersion).toBe(2)
+    expect(parsed.preferences).toHaveLength(1)
+    expect(parsed.portraitFacts).toHaveLength(1)
+    expect(parsed.behaviorDomainSummaries).toEqual([
+      { domain: 'example.com', visitCount: 2, lastVisitTime: 1 }
+    ])
+  })
+
+  it('formatVersion > 2 → UNSUPPORTED_VERSION', () => {
     expect(() =>
       parseLocalMemoryBackup(
         JSON.stringify({
-          formatVersion: 2,
+          formatVersion: 3,
           ownerId: 'owner-1',
           items: []
         })
       )
     ).toThrow(LocalMemoryBackupParseError)
     try {
-      parseLocalMemoryBackup(JSON.stringify({ formatVersion: 2, ownerId: 'owner-1', items: [] }))
+      parseLocalMemoryBackup(JSON.stringify({ formatVersion: 3, ownerId: 'owner-1', items: [] }))
     } catch (error) {
       expect(error).toBeInstanceOf(LocalMemoryBackupParseError)
       if (error instanceof LocalMemoryBackupParseError) {

@@ -1,0 +1,176 @@
+/**
+ * 偏好与了解（Personalization）Background 消息契约。
+ */
+
+import type { BackgroundMessageScope } from '@/core/messaging/constants'
+import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
+import type { PreferenceImportCandidate } from '@/core/preferences/parse-preference-import'
+import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
+import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+
+export type ListUserPreferencesMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_USER_PREFERENCES'
+}
+
+export type CreateUserPreferenceMessage = {
+  scope: BackgroundMessageScope
+  type: 'CREATE_USER_PREFERENCE'
+  payload: {
+    text: string
+    chips?: string[]
+  }
+}
+
+export type UpdateUserPreferenceMessage = {
+  scope: BackgroundMessageScope
+  type: 'UPDATE_USER_PREFERENCE'
+  payload: {
+    id: string
+    text: string
+  }
+}
+
+export type DeleteUserPreferenceMessage = {
+  scope: BackgroundMessageScope
+  type: 'DELETE_USER_PREFERENCE'
+  payload: {
+    id: string
+    alsoDeleteChips?: boolean
+  }
+}
+
+export type ListPortraitUnderstandingMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_PORTRAIT_UNDERSTANDING'
+}
+
+export type DeletePortraitUnderstandingMessage = {
+  scope: BackgroundMessageScope
+  type: 'DELETE_PORTRAIT_UNDERSTANDING'
+  payload: {
+    factId: string
+    mode: DeletePortraitUnderstandingMode
+  }
+}
+
+export type ClearAllPortraitUnderstandingMessage = {
+  scope: BackgroundMessageScope
+  type: 'CLEAR_ALL_PORTRAIT_UNDERSTANDING'
+}
+
+export type ParsePreferenceImportMessage = {
+  scope: BackgroundMessageScope
+  type: 'PARSE_PREFERENCE_IMPORT'
+  payload: {
+    text: string
+    /** 自由文本路：用户已确认消耗 1 次 AI 配额 */
+    confirmAi?: boolean
+    locale?: 'en' | 'zh_CN'
+  }
+}
+
+export type SavePreferenceImportMessage = {
+  scope: BackgroundMessageScope
+  type: 'SAVE_PREFERENCE_IMPORT'
+  payload: {
+    statements: string[]
+    chips: string[]
+    sourceLabel?: string
+  }
+}
+
+export type ExportPersonalizationMessage = {
+  scope: BackgroundMessageScope
+  type: 'EXPORT_PERSONALIZATION'
+  payload?: {
+    /** 勾选后附带域名级行为汇总 */
+    includeBehaviorSummaries?: boolean
+  }
+}
+
+export type PreferenceBackgroundMessage =
+  | ListUserPreferencesMessage
+  | CreateUserPreferenceMessage
+  | UpdateUserPreferenceMessage
+  | DeleteUserPreferenceMessage
+  | ListPortraitUnderstandingMessage
+  | DeletePortraitUnderstandingMessage
+  | ClearAllPortraitUnderstandingMessage
+  | ParsePreferenceImportMessage
+  | SavePreferenceImportMessage
+  | ExportPersonalizationMessage
+
+export type PreferenceErrorCode =
+  | 'PREFERENCE_FAILED'
+  | 'PREFERENCE_TEXT_TOO_LONG'
+  | 'PREFERENCE_COUNT_EXCEEDED'
+  | 'FACT_NOT_FOUND'
+  | 'SOURCE_NOT_DELETABLE_HERE'
+  | 'PREFERENCE_AI_CONFIRM_REQUIRED'
+  | 'PREFERENCE_AI_PARSE_FAILED'
+
+export type PreferenceErrorResponse = {
+  ok: false
+  errorCode: PreferenceErrorCode
+  error?: string
+  hint?: 'behavior' | 'inference' | 'note'
+}
+
+export type ListUserPreferencesResponse =
+  { ok: true; preferences: UserPreferenceRecord[] } | PreferenceErrorResponse
+
+export type CreateUserPreferenceResponse =
+  { ok: true; preference: UserPreferenceRecord; chipsWritten: number } | PreferenceErrorResponse
+
+export type UpdateUserPreferenceResponse =
+  { ok: true; preference: UserPreferenceRecord } | PreferenceErrorResponse
+
+export type DeleteUserPreferenceResponse =
+  { ok: true; deleted: boolean; chipsRemoved: number } | PreferenceErrorResponse
+
+export type ListPortraitUnderstandingResponse =
+  | {
+      ok: true
+      facts: PortraitFactRecord[]
+      noteCount: number
+    }
+  | PreferenceErrorResponse
+
+export type DeletePortraitUnderstandingResponse =
+  { ok: true; mode: DeletePortraitUnderstandingMode } | PreferenceErrorResponse
+
+export type ClearAllPortraitUnderstandingResponse =
+  { ok: true; clearedFacts: number } | PreferenceErrorResponse
+
+export type ParsePreferenceImportResponse =
+  | {
+      ok: true
+      path: 'template' | 'ai'
+      candidates: PreferenceImportCandidate[]
+      unrecognized: string[]
+      statementTexts: string[]
+    }
+  | {
+      ok: true
+      path: 'ai_confirm_required'
+      rawText: string
+    }
+  | PreferenceErrorResponse
+
+export type SavePreferenceImportResponse =
+  | {
+      ok: true
+      savedStatements: number
+      savedChips: number
+    }
+  | PreferenceErrorResponse
+
+export type ExportPersonalizationResponse =
+  | {
+      ok: true
+      ownerId: string
+      markdown: string
+      envelope: unknown
+    }
+  | PreferenceErrorResponse

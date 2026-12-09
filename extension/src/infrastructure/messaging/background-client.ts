@@ -121,6 +121,19 @@ import type {
   MaybeUploadDualThreadSketchResponse
 } from '@/core/messaging/dual-thread-messages'
 import type { GetDailyReviewResponse } from '@/core/messaging/daily-review-messages'
+import type {
+  ClearAllPortraitUnderstandingResponse,
+  CreateUserPreferenceResponse,
+  DeletePortraitUnderstandingResponse,
+  DeleteUserPreferenceResponse,
+  ExportPersonalizationResponse,
+  ListPortraitUnderstandingResponse,
+  ListUserPreferencesResponse,
+  ParsePreferenceImportResponse,
+  SavePreferenceImportResponse,
+  UpdateUserPreferenceResponse
+} from '@/core/messaging/preference-messages'
+import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
 
 /** 向 Background 发送消息并返回响应。 */
 export async function sendBackgroundMessage<TResponse extends BackgroundMessageResponse>(
@@ -931,5 +944,114 @@ export async function fetchSubscriptionStatus(options?: {
     scope: 'background',
     type: 'GET_SUBSCRIPTION_STATUS',
     ...(options?.refresh ? { payload: { refresh: true } } : {})
+  })
+}
+
+/** 列出亲写偏好段。 */
+export async function listUserPreferences(): Promise<ListUserPreferencesResponse> {
+  return sendBackgroundMessage<ListUserPreferencesResponse>({
+    scope: 'background',
+    type: 'LIST_USER_PREFERENCES'
+  })
+}
+
+/** 新建亲写偏好段（可选芯片）。 */
+export async function createUserPreference(payload: {
+  text: string
+  chips?: string[]
+}): Promise<CreateUserPreferenceResponse> {
+  return sendBackgroundMessage<CreateUserPreferenceResponse>({
+    scope: 'background',
+    type: 'CREATE_USER_PREFERENCE',
+    payload
+  })
+}
+
+/** 更新亲写偏好原文。 */
+export async function updateUserPreference(payload: {
+  id: string
+  text: string
+}): Promise<UpdateUserPreferenceResponse> {
+  return sendBackgroundMessage<UpdateUserPreferenceResponse>({
+    scope: 'background',
+    type: 'UPDATE_USER_PREFERENCE',
+    payload
+  })
+}
+
+/** 删除亲写偏好段。 */
+export async function deleteUserPreference(payload: {
+  id: string
+  alsoDeleteChips?: boolean
+}): Promise<DeleteUserPreferenceResponse> {
+  return sendBackgroundMessage<DeleteUserPreferenceResponse>({
+    scope: 'background',
+    type: 'DELETE_USER_PREFERENCE',
+    payload
+  })
+}
+
+/** 列出画像了解条目。 */
+export async function listPortraitUnderstanding(): Promise<ListPortraitUnderstandingResponse> {
+  return sendBackgroundMessage<ListPortraitUnderstandingResponse>({
+    scope: 'background',
+    type: 'LIST_PORTRAIT_UNDERSTANDING'
+  })
+}
+
+/** 删除单条了解（三选一）。 */
+export async function deletePortraitUnderstandingFact(payload: {
+  factId: string
+  mode: DeletePortraitUnderstandingMode
+}): Promise<DeletePortraitUnderstandingResponse> {
+  return sendBackgroundMessage<DeletePortraitUnderstandingResponse>({
+    scope: 'background',
+    type: 'DELETE_PORTRAIT_UNDERSTANDING',
+    payload
+  })
+}
+
+/** 清除全部了解（不动亲写）。 */
+export async function clearAllPortraitUnderstanding(): Promise<ClearAllPortraitUnderstandingResponse> {
+  return sendBackgroundMessage<ClearAllPortraitUnderstandingResponse>({
+    scope: 'background',
+    type: 'CLEAR_ALL_PORTRAIT_UNDERSTANDING'
+  })
+}
+
+/** 解析 AI 导入粘贴（模板本机 / 自由文本 AI）。 */
+export async function parsePreferenceImport(payload: {
+  text: string
+  confirmAi?: boolean
+  locale?: 'en' | 'zh_CN'
+}): Promise<ParsePreferenceImportResponse> {
+  return sendBackgroundMessage<ParsePreferenceImportResponse>({
+    scope: 'background',
+    type: 'PARSE_PREFERENCE_IMPORT',
+    payload
+  })
+}
+
+/** 保存导入预览勾选项。 */
+export async function savePreferenceImport(payload: {
+  statements: string[]
+  chips: string[]
+  sourceLabel?: string
+}): Promise<SavePreferenceImportResponse> {
+  return sendBackgroundMessage<SavePreferenceImportResponse>({
+    scope: 'background',
+    type: 'SAVE_PREFERENCE_IMPORT',
+    payload
+  })
+}
+
+/** 导出偏好与了解（Markdown + JSON 信封）。 */
+export async function exportPersonalization(payload?: {
+  includeBehaviorSummaries?: boolean
+}): Promise<ExportPersonalizationResponse> {
+  return sendBackgroundMessage<ExportPersonalizationResponse>({
+    scope: 'background',
+    type: 'EXPORT_PERSONALIZATION',
+    ...(payload ? { payload } : {})
   })
 }

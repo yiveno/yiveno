@@ -46,6 +46,19 @@ import type {
   DailyReviewBackgroundMessage,
   DailyReviewBackgroundResponse
 } from '@/core/messaging/daily-review-messages'
+import type {
+  PreferenceBackgroundMessage,
+  ClearAllPortraitUnderstandingResponse,
+  CreateUserPreferenceResponse,
+  DeletePortraitUnderstandingResponse,
+  DeleteUserPreferenceResponse,
+  ExportPersonalizationResponse,
+  ListPortraitUnderstandingResponse,
+  ListUserPreferencesResponse,
+  ParsePreferenceImportResponse,
+  SavePreferenceImportResponse,
+  UpdateUserPreferenceResponse
+} from '@/core/messaging/preference-messages'
 
 export { BACKGROUND_MESSAGE_SCOPE }
 
@@ -85,6 +98,7 @@ export type BackgroundMessage =
   | DualThreadBackgroundMessage
   | DailyReviewBackgroundMessage
   | AccountSyncBackgroundMessage
+  | PreferenceBackgroundMessage
   | DebugBackgroundMessage
 
 export type BackgroundMessageResponse =
@@ -106,6 +120,16 @@ export type BackgroundMessageResponse =
   | DualThreadBackgroundResponse
   | DailyReviewBackgroundResponse
   | AccountSyncBackgroundResponse
+  | ListUserPreferencesResponse
+  | CreateUserPreferenceResponse
+  | UpdateUserPreferenceResponse
+  | DeleteUserPreferenceResponse
+  | ListPortraitUnderstandingResponse
+  | DeletePortraitUnderstandingResponse
+  | ClearAllPortraitUnderstandingResponse
+  | ParsePreferenceImportResponse
+  | SavePreferenceImportResponse
+  | ExportPersonalizationResponse
   | DebugBackgroundResponse
   | BackgroundDispatchErrorResponse
 

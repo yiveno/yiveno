@@ -24,6 +24,7 @@ import {
 import type { PortraitNarrativeWireView } from '@/core/messaging/recall-messages'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import { logger } from '@/infrastructure/logging/logger'
+import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import {
   generatePortraitClustersViaBackground,
   generatePortraitNarrativeViaBackground,
@@ -415,13 +416,33 @@ defineExpose({
 </script>
 
 <template>
-  <AppButton
-    type="button"
-    variant="text"
-    :busy="portraitEntryBusy"
-    :busy-label="t('portrait_entry_busy')"
-    @click="openPortraitSummary"
-  >
-    {{ t('portrait_entry_open') }}
-  </AppButton>
+  <div class="portrait-panel-entry">
+    <AppButton
+      type="button"
+      variant="text"
+      :busy="portraitEntryBusy"
+      :busy-label="t('portrait_entry_busy')"
+      @click="openPortraitSummary"
+    >
+      {{ t('portrait_entry_open') }}
+    </AppButton>
+    <AppButton
+      type="button"
+      variant="text"
+      :title="t('portrait_manage_personalization')"
+      :aria-label="t('portrait_manage_personalization')"
+      @click="void focusOrOpenSettingsTab({ section: 'personalization' })"
+    >
+      {{ t('settings_personalization_manage_link') }}
+    </AppButton>
+  </div>
 </template>
+
+<style scoped>
+.portrait-panel-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+}
+</style>

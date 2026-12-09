@@ -8,11 +8,15 @@ import {
 } from '@/core/memory/parse-local-memory-export'
 import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
+import { PortraitFactRecordSchema } from '@/core/portrait/portrait-facts'
+import { UserPreferenceRecordSchema } from '@/core/preferences/user-preference'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import {
   buildMemoryNoteId,
   MemoryNoteRecordSchema,
@@ -76,7 +80,12 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
   const startedAt = flowStart('Import', '开始恢复本地 Backup')
   try {
     const parsed = parseLocalMemoryBackup(input.content)
-    if (parsed.items.length === 0 && parsed.memoryNotes.length === 0) {
+    if (
+      parsed.items.length === 0 &&
+      parsed.memoryNotes.length === 0 &&
+      parsed.preferences.length === 0 &&
+      parsed.portraitFacts.length === 0
+    ) {
       throw new LocalMemoryImportError('LOCAL_IMPORT_EMPTY')
     }
 
@@ -189,6 +198,50 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         reown,
         noteIdRemap
       })
+    }
+
+    // v2：亲写偏好 / 画像事实 — merge · newer-wins（与条目同语义）
+    if (parsed.preferences.length > 0) {
+      const prefsToPut = []
+      for (const raw of parsed.preferences) {
+        const withOwner =
+          typeof raw === 'object' && raw != null
+            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+            : raw
+        const prefParsed = UserPreferenceRecordSchema.safeParse(withOwner)
+        if (!prefParsed.success) {
+          continue
+        }
+        const local = await userPreferencesRepository.getById(prefParsed.data.id)
+        if (local != null && local.updatedAt > prefParsed.data.updatedAt) {
+          continue
+        }
+        prefsToPut.push(prefParsed.data)
+      }
+      if (prefsToPut.length > 0) {
+        await userPreferencesRepository.putMany(prefsToPut)
+      }
+    }
+    if (parsed.portraitFacts.length > 0) {
+      const factsToPut = []
+      for (const raw of parsed.portraitFacts) {
+        const withOwner =
+          typeof raw === 'object' && raw != null
+            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+            : raw
+        const factParsed = PortraitFactRecordSchema.safeParse(withOwner)
+        if (!factParsed.success) {
+          continue
+        }
+        const local = await portraitFactsRepository.getById(factParsed.data.id)
+        if (local != null && local.updatedAt > factParsed.data.updatedAt) {
+          continue
+        }
+        factsToPut.push(factParsed.data)
+      }
+      if (factsToPut.length > 0) {
+        await portraitFactsRepository.putMany(factsToPut)
+      }
     }
 
     invalidateBookmarkSyncAlignmentCache()

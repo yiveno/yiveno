@@ -5,6 +5,7 @@ import {
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
+import { resolveUiLocale } from '@/core/i18n/ui-locale'
 import {
   formatLocalizedDateTime,
   formatVaultSavedAt
@@ -17,6 +18,7 @@ import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
+import SettingsPersonalizationPanel from '@/pages/settings/SettingsPersonalizationPanel.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
 import {
   formatDualThreadLearningTimingMs,
@@ -1428,6 +1430,14 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
     </div>
+  </template>
+
+  <template v-else-if="activeSection === 'personalization'">
+    <SettingsPersonalizationPanel
+      :t="t"
+      :locale="resolveUiLocale(uiLocalePreference, getUILanguage())"
+      :dual-thread-local-learning-enabled="dualThreadLocalLearningEnabled"
+    />
   </template>
 
   <template v-else-if="activeSection === 'privacy'">

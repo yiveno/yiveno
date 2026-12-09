@@ -19,6 +19,8 @@ export type ConditionSource =
   | 'statement' // 用户陈述
   | 'inference' // 推断（Dreaming/LLM 合成）
   | 'correction' // 用户纠正产生的新事实
+  | 'manual' // 亲写偏好确认芯片
+  | 'imported' // 从常用 AI 导入确认芯片
 
 /** 可信度更新事件。 */
 export type CredibilityEvent =
@@ -56,7 +58,9 @@ export const ConditionSourceSchema = z.enum([
   'behavior', // 行为观察
   'statement', // 用户陈述
   'inference', // 推断
-  'correction' // 纠正产生的新事实
+  'correction', // 纠正产生的新事实
+  'manual', // 亲写偏好确认芯片
+  'imported' // 从常用 AI 导入确认芯片
 ])
 
 /** 会话级计分条件（关 Panel / New find 丢弃）。 */
@@ -99,7 +103,9 @@ const INITIAL: Record<ConditionSource, number> = {
   behavior: 0.8,
   statement: 0.5,
   inference: 0.4,
-  correction: 0.7
+  correction: 0.7,
+  manual: 0.7,
+  imported: 0.7
 }
 
 const CERTAINTY_MOD: Record<ConditionCertainty, number> = {

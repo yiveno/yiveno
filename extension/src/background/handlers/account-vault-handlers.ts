@@ -44,6 +44,8 @@ import {
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -253,13 +255,27 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
         ? []
         : await memoryNotesRepository.listByOwnerUpdated({ ownerId, limit: noteCount })
     const memoryNotesMeta = await memoryNotesMetaRepository.getMeta(ownerId)
+    const preferences = await userPreferencesRepository.listByOwner(ownerId)
+    const portraitFacts = (await portraitFactsRepository.listByOwner(ownerId)).filter(
+      fact => fact.inPortrait || fact.state !== 'invalid'
+    )
     flowOk('Privacy', 'EXPORT_LOCAL_MEMORY', startedAt, {
       ownerId,
       itemCount: items.length,
       noteCount: memoryNotes.length,
-      hasMeta: memoryNotesMeta != null
+      hasMeta: memoryNotesMeta != null,
+      preferenceCount: preferences.length,
+      portraitFactCount: portraitFacts.length
     })
-    return { ok: true, ownerId, items, memoryNotes, memoryNotesMeta }
+    return {
+      ok: true,
+      ownerId,
+      items,
+      memoryNotes,
+      memoryNotesMeta,
+      preferences,
+      portraitFacts
+    }
   } catch (error) {
     flowFail('Privacy', 'EXPORT_LOCAL_MEMORY', startedAt, error)
     return {

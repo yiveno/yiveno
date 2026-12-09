@@ -6,6 +6,7 @@ export type SettingsSectionId =
   | 'capture' // 保存与导入：划词浮层 / 书签灌库 / 第三方导入
   | 'shortcuts' // 快捷键：展示绑定；改键跳转 Chrome 原生页
   | 'ai' // AI：开关与模型说明
+  | 'personalization' // 偏好与了解：亲写说明 / AI 导入 / 画像管理 / 导出
   | 'appearance' // 外观：颜色模式（system / light / dark）；预留强调色等
   | 'reminders' // 提醒：保存时回响 / 语音系统通知静音 / 安全底线始终提醒说明
   | 'privacy' // 隐私与学习：说明卡 / MCP / 本机适应 / 浏览行为
@@ -27,6 +28,7 @@ export type SettingsSectionIconName =
   | 'refresh' // 同步
   | 'inbox' // 保存与导入
   | 'sparkles' // AI
+  | 'user' // 偏好与了解
   | 'keyboard' // 快捷键
   | 'contrast' // 外观
   | 'bell' // 提醒
@@ -45,6 +47,7 @@ export interface SettingsSectionTabDef {
     | 'settings_tab_capture_import'
     | 'settings_tab_shortcuts'
     | 'settings_tab_ai'
+    | 'settings_tab_personalization'
     | 'settings_tab_appearance'
     | 'settings_tab_reminders'
     | 'settings_tab_privacy_learning'
@@ -92,6 +95,7 @@ export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
     groupLabelKey: 'settings_nav_group_app'
   },
   { id: 'ai', labelKey: 'settings_tab_ai', icon: 'sparkles' },
+  { id: 'personalization', labelKey: 'settings_tab_personalization', icon: 'user' },
   { id: 'shortcuts', labelKey: 'settings_tab_shortcuts', icon: 'keyboard' },
   { id: 'appearance', labelKey: 'settings_tab_appearance', icon: 'contrast' },
   { id: 'reminders', labelKey: 'settings_tab_reminders', icon: 'bell' },

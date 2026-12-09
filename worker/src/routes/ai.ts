@@ -7,6 +7,7 @@
  * - `/hosted/*`：托管口语 LLM（双栈 Bearer + 月/终身配额；[system,user] + system 指纹）
  * - `/dreaming/complete`：夜间命题批量编译（双栈 Bearer；匿名 403）
  * - `/extract/complete`：打开库内页内容提炼（双栈 Bearer；匿名 403；独立配额）
+ * - `/preference/parse`：偏好自由文本轻量解析（双栈 Bearer；计 1 次 hosted 配额）
  */
 
 import { Hono } from 'hono'
@@ -17,6 +18,7 @@ import { handleEnrichmentComplete } from '../handlers/ai-enrichment'
 import { handleGsClueSamplesComplete } from '../handlers/ai-gs-clue-samples'
 import { handleDreamingComplete } from '../handlers/ai-dreaming'
 import { handleExtractComplete } from '../handlers/ai-extract'
+import { handlePreferenceParse } from '../handlers/ai-preference-parse'
 import { handleHostedComplete, handleHostedQuota } from '../handlers/ai-hosted'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
 
@@ -115,4 +117,14 @@ aiRouter.post('/dreaming/complete', deviceAuthOrSupabaseAuth(), async c => {
 aiRouter.post('/extract/complete', deviceAuthOrSupabaseAuth(), async c => {
   const userId = c.get('supabaseUserId')
   return handleExtractComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
+})
+
+/**
+ * POST /api/ai/preference/parse
+ *
+ * 偏好自由文本轻量解析；计 1 次 hosted 配额；返回 Zod 门禁后的 proposal。
+ */
+aiRouter.post('/preference/parse', deviceAuthOrSupabaseAuth(), async c => {
+  const userId = c.get('supabaseUserId')
+  return handlePreferenceParse(c.req.raw, c.env, userId, readIsAnonymous(c))
 })

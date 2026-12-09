@@ -109,7 +109,8 @@ export function countDistinctSourceTypes(sources: readonly PortraitFactSource[])
 
 /**
  * 编译门：进画像 ⇔ 非 invalid ∧ credibility≥0.6 ∧ 独立观察达标。
- * 行为来源 ≥1 次观察即可；陈述/推断须 ≥2 个不同来源类型。
+ * 行为 / 亲写确认（manual）/ 导入确认（imported）≥1 次观察即可；
+ * 陈述/推断须 ≥2 个不同来源类型。
  */
 export function shouldEnterPortrait(fact: {
   credibility: number
@@ -125,9 +126,11 @@ export function shouldEnterPortrait(fact: {
   if (fact.sources.length === 0) {
     return false
   }
-  const hasBehavior = fact.sources.some(source => source.type === 'behavior')
-  if (hasBehavior) {
-    return fact.sources.filter(s => s.type === 'behavior').length >= PORTRAIT_BEHAVIOR_MIN_SOURCES
+  const singleSourceOk = fact.sources.filter(
+    source => source.type === 'behavior' || source.type === 'manual' || source.type === 'imported'
+  )
+  if (singleSourceOk.length > 0) {
+    return singleSourceOk.length >= PORTRAIT_BEHAVIOR_MIN_SOURCES
   }
   return countDistinctSourceTypes(fact.sources) >= PORTRAIT_STATEMENT_MIN_SOURCE_TYPES
 }

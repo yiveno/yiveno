@@ -24,7 +24,8 @@ import {
   MEMORY_NOTES_STORE,
   MEMORY_PAGE_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_STORE,
-  PORTRAIT_FACTS_STORE
+  PORTRAIT_FACTS_STORE,
+  USER_PREFERENCES_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
@@ -47,6 +48,7 @@ import {
   normalizePagePreviewUrlKey
 } from '@/infrastructure/indexeddb/page-preview-types'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { PORTRAIT_CLUSTER_CACHE_STORAGE_KEY } from '@/infrastructure/storage/portrait-cluster-cache-storage'
 import { PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY } from '@/infrastructure/storage/portrait-narrative-cache-storage'
@@ -95,7 +97,7 @@ const KEEP_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const DROP_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const LOCAL_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 
-/** 12 表：按 owner 统计行数。 */
+/** 13 表：按 owner 统计行数（含 user_preferences）。 */
 async function countOwnerRows(ownerId: string): Promise<Record<string, number>> {
   await initializeMemoryDatabase()
   return indexedDBManager.withTransaction(
@@ -111,6 +113,7 @@ async function countOwnerRows(ownerId: string): Promise<Record<string, number>> 
       MEMORY_PAGE_PREVIEW_STORE,
       BEHAVIOR_STATS_STORE,
       PORTRAIT_FACTS_STORE,
+      USER_PREFERENCES_STORE,
       MEMORY_REGION_PREVIEW_STORE
     ],
     'readonly',
@@ -142,6 +145,7 @@ async function countOwnerRows(ownerId: string): Promise<Record<string, number>> 
         memory_page_previews: await countByOwnerField(MEMORY_PAGE_PREVIEW_STORE),
         behavior_stats: await countByOwnerField(BEHAVIOR_STATS_STORE),
         portrait_facts: await countByOwnerField(PORTRAIT_FACTS_STORE),
+        user_preferences: await countByOwnerField(USER_PREFERENCES_STORE),
         memory_region_previews: await countByOwnerField(MEMORY_REGION_PREVIEW_STORE)
       }
     }
@@ -274,6 +278,14 @@ async function seedOwnerDerived(ownerId: string, keepId: string, dropId: string)
     updatedAt: nowIso
   })
 
+  await userPreferencesRepository.create({
+    id: crypto.randomUUID(),
+    ownerId,
+    text: 'seed preference for purge',
+    source: 'manual',
+    nowIso
+  })
+
   await behaviorStatsRepository.upsert({
     ownerId,
     url: `https://stats.example/${ownerId}`,
@@ -334,7 +346,7 @@ describe('purgeOwnerLocalData / replaceOwnerItems 边界', () => {
     }
   })
 
-  it('三删除路径共用 purge：目标 owner 12 表归零；不动 localProfile 桶；清全局隐私缓存', async () => {
+  it('三删除路径共用 purge：目标 owner 13 表归零；不动 localProfile 桶；清全局隐私缓存', async () => {
     const keep = createBookmarkMemoryItem({
       ownerId: accountId,
       sourceLocalProfileId: localProfile.localProfileId,
@@ -367,6 +379,7 @@ describe('purgeOwnerLocalData / replaceOwnerItems 边界', () => {
     const before = await countOwnerRows(accountId)
     expect(before.memory_items).toBe(2)
     expect(before.portrait_facts).toBe(1)
+    expect(before.user_preferences).toBe(1)
     expect(before.behavior_stats).toBe(1)
     expect(before.memory_region_previews).toBe(2)
     expect(before.memory_page_previews).toBe(2)

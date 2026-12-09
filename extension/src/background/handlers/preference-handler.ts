@@ -1,0 +1,446 @@
+/**
+ * 偏好与了解 Background handlers。
+ */
+
+import { clearAllPortraitUnderstanding } from '@/application/preferences/clear-all-portrait-understanding'
+import { deletePortraitUnderstanding } from '@/application/preferences/delete-portrait-understanding'
+import { deletePreferenceStatement } from '@/application/preferences/delete-preference-statement'
+import { savePreferenceImport } from '@/application/preferences/save-preference-import'
+import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
+import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
+import {
+  mapPreferenceAiProposalToPreview,
+  parsePreferenceImportPaste,
+  PreferenceAiParseProposalSchema
+} from '@/core/preferences/parse-preference-import'
+import type {
+  ClearAllPortraitUnderstandingResponse,
+  CreateUserPreferenceResponse,
+  DeletePortraitUnderstandingResponse,
+  DeleteUserPreferenceResponse,
+  ExportPersonalizationResponse,
+  ListPortraitUnderstandingResponse,
+  ListUserPreferencesResponse,
+  ParsePreferenceImportResponse,
+  SavePreferenceImportResponse,
+  UpdateUserPreferenceResponse
+} from '@/core/messaging/preference-messages'
+import {
+  UserPreferenceLimitError,
+  userPreferencesRepository
+} from '@/infrastructure/indexeddb/user-preferences-repository'
+import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
+import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { requestPreferenceAiParse } from '@/infrastructure/ai/preference-parse-api-client'
+import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { logger } from '@/infrastructure/logging/logger'
+
+function preferenceFail(
+  errorCode:
+    | 'PREFERENCE_FAILED'
+    | 'PREFERENCE_TEXT_TOO_LONG'
+    | 'PREFERENCE_COUNT_EXCEEDED'
+    | 'FACT_NOT_FOUND'
+    | 'SOURCE_NOT_DELETABLE_HERE'
+    | 'PREFERENCE_AI_CONFIRM_REQUIRED'
+    | 'PREFERENCE_AI_PARSE_FAILED',
+  error?: string
+): { ok: false; errorCode: typeof errorCode; error?: string } {
+  return error ? { ok: false, errorCode, error } : { ok: false, errorCode }
+}
+
+export async function handleListUserPreferences(): Promise<ListUserPreferencesResponse> {
+  const startedAt = flowStart('Preferences', 'LIST_USER_PREFERENCES')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const preferences = await userPreferencesRepository.listByOwner(ownerId)
+    flowOk('Preferences', 'LIST_USER_PREFERENCES', startedAt, { count: preferences.length })
+    return { ok: true, preferences }
+  } catch (error) {
+    flowFail('Preferences', 'LIST_USER_PREFERENCES', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleCreateUserPreference(payload: {
+  text: string
+  chips?: string[]
+}): Promise<CreateUserPreferenceResponse> {
+  const startedAt = flowStart('Preferences', 'CREATE_USER_PREFERENCE')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const preference = await userPreferencesRepository.create({
+      id: crypto.randomUUID(),
+      ownerId,
+      text: payload.text,
+      source: 'manual'
+    })
+    let chipsWritten = 0
+    if (payload.chips && payload.chips.length > 0) {
+      const result = await writePreferenceChips({
+        ownerId,
+        preferenceId: preference.id,
+        values: payload.chips,
+        sourceType: 'manual'
+      })
+      chipsWritten = result.written
+    }
+    flowOk('Preferences', 'CREATE_USER_PREFERENCE', startedAt, {
+      id: preference.id,
+      chipsWritten
+    })
+    return { ok: true, preference, chipsWritten }
+  } catch (error) {
+    if (error instanceof UserPreferenceLimitError) {
+      flowOk('Preferences', 'CREATE_USER_PREFERENCE', startedAt, {
+        ok: false,
+        errorCode: error.errorCode
+      })
+      return preferenceFail(error.errorCode)
+    }
+    flowFail('Preferences', 'CREATE_USER_PREFERENCE', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleUpdateUserPreference(payload: {
+  id: string
+  text: string
+}): Promise<UpdateUserPreferenceResponse> {
+  const startedAt = flowStart('Preferences', 'UPDATE_USER_PREFERENCE')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const preference = await userPreferencesRepository.updateText({
+      id: payload.id,
+      ownerId,
+      text: payload.text
+    })
+    flowOk('Preferences', 'UPDATE_USER_PREFERENCE', startedAt, { id: preference.id })
+    return { ok: true, preference }
+  } catch (error) {
+    if (error instanceof UserPreferenceLimitError) {
+      return preferenceFail(error.errorCode)
+    }
+    flowFail('Preferences', 'UPDATE_USER_PREFERENCE', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleDeleteUserPreference(payload: {
+  id: string
+  alsoDeleteChips?: boolean
+}): Promise<DeleteUserPreferenceResponse> {
+  const startedAt = flowStart('Preferences', 'DELETE_USER_PREFERENCE')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const result = await deletePreferenceStatement({
+      ownerId,
+      preferenceId: payload.id,
+      alsoDeleteChips: payload.alsoDeleteChips === true
+    })
+    flowOk('Preferences', 'DELETE_USER_PREFERENCE', startedAt, result)
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Preferences', 'DELETE_USER_PREFERENCE', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleListPortraitUnderstanding(): Promise<ListPortraitUnderstandingResponse> {
+  const startedAt = flowStart('Preferences', 'LIST_PORTRAIT_UNDERSTANDING')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const facts = await portraitFactsRepository.listByOwner(ownerId)
+    const noteCount = await memoryNotesRepository.countByOwner(ownerId)
+    flowOk('Preferences', 'LIST_PORTRAIT_UNDERSTANDING', startedAt, {
+      facts: facts.length,
+      noteCount
+    })
+    return { ok: true, facts, noteCount }
+  } catch (error) {
+    flowFail('Preferences', 'LIST_PORTRAIT_UNDERSTANDING', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleDeletePortraitUnderstanding(payload: {
+  factId: string
+  mode: 'fact_only' | 'with_source' | 'suppress_source_type'
+}): Promise<DeletePortraitUnderstandingResponse> {
+  const startedAt = flowStart('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const result = await deletePortraitUnderstanding({
+      ownerId,
+      factId: payload.factId,
+      mode: payload.mode
+    })
+    if (!result.ok) {
+      flowOk('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING', startedAt, result)
+      return {
+        ok: false,
+        errorCode: result.errorCode,
+        ...(result.hint ? { hint: result.hint } : {})
+      }
+    }
+    flowOk('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING', startedAt, { mode: result.mode })
+    return { ok: true, mode: result.mode }
+  } catch (error) {
+    flowFail('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleClearAllPortraitUnderstanding(): Promise<ClearAllPortraitUnderstandingResponse> {
+  const startedAt = flowStart('Preferences', 'CLEAR_ALL_PORTRAIT_UNDERSTANDING')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const result = await clearAllPortraitUnderstanding(ownerId)
+    flowOk('Preferences', 'CLEAR_ALL_PORTRAIT_UNDERSTANDING', startedAt, result)
+    return { ok: true, clearedFacts: result.clearedFacts }
+  } catch (error) {
+    flowFail('Preferences', 'CLEAR_ALL_PORTRAIT_UNDERSTANDING', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleParsePreferenceImport(payload: {
+  text: string
+  confirmAi?: boolean
+  locale?: 'en' | 'zh_CN'
+}): Promise<ParsePreferenceImportResponse> {
+  const startedAt = flowStart('Preferences', 'PARSE_PREFERENCE_IMPORT')
+  try {
+    const parsed = parsePreferenceImportPaste(payload.text)
+    if (parsed.kind === 'template') {
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+        path: 'template',
+        candidates: parsed.candidates.length
+      })
+      return {
+        ok: true,
+        path: 'template',
+        candidates: parsed.candidates,
+        unrecognized: parsed.unrecognized,
+        statementTexts: parsed.statementTexts
+      }
+    }
+
+    if (payload.confirmAi !== true) {
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+        path: 'ai_confirm_required'
+      })
+      return { ok: true, path: 'ai_confirm_required', rawText: parsed.rawText }
+    }
+
+    const aiResult = await requestPreferenceAiParse({
+      text: parsed.rawText,
+      locale: payload.locale ?? 'en'
+    })
+    if (!aiResult.ok) {
+      // 失败回退：整段存亲写，芯片留给用户手动加
+      logger.warn('Preferences', 'AI 解析失败，回退整段亲写', {
+        errorCode: aiResult.errorCode
+      })
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+        path: 'ai_fallback',
+        errorCode: aiResult.errorCode
+      })
+      return {
+        ok: true,
+        path: 'ai',
+        candidates: [],
+        unrecognized: [],
+        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : []
+      }
+    }
+
+    const gated = PreferenceAiParseProposalSchema.safeParse(aiResult.proposal)
+    if (!gated.success) {
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, { path: 'ai_schema_fail' })
+      return {
+        ok: true,
+        path: 'ai',
+        candidates: [],
+        unrecognized: [],
+        statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : []
+      }
+    }
+    const preview = mapPreferenceAiProposalToPreview(gated.data)
+    flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+      path: 'ai',
+      candidates: preview.candidates.length
+    })
+    return {
+      ok: true,
+      path: 'ai',
+      candidates: preview.candidates,
+      unrecognized: preview.unrecognized,
+      statementTexts: preview.statementTexts
+    }
+  } catch (error) {
+    flowFail('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_AI_PARSE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+export async function handleSavePreferenceImport(payload: {
+  statements: string[]
+  chips: string[]
+  sourceLabel?: string
+}): Promise<SavePreferenceImportResponse> {
+  const startedAt = flowStart('Preferences', 'SAVE_PREFERENCE_IMPORT')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const result = await savePreferenceImport({
+      ownerId,
+      statements: payload.statements,
+      chips: payload.chips,
+      ...(payload.sourceLabel ? { sourceLabel: payload.sourceLabel } : {})
+    })
+    if (!result.ok) {
+      flowOk('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, result)
+      return preferenceFail(result.errorCode)
+    }
+    flowOk('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, result)
+    return {
+      ok: true,
+      savedStatements: result.savedStatements,
+      savedChips: result.savedChips
+    }
+  } catch (error) {
+    flowFail('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+/** 过滤可导出的画像行。 */
+function filterPortraitFactsForExport<T extends { inPortrait: boolean; state: string }>(
+  facts: readonly T[]
+): T[] {
+  return facts.filter(f => f.inPortrait || f.state !== 'invalid')
+}
+
+export async function handleExportPersonalization(payload?: {
+  includeBehaviorSummaries?: boolean
+}): Promise<ExportPersonalizationResponse> {
+  const startedAt = flowStart('Preferences', 'EXPORT_PERSONALIZATION')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const [preferences, facts] = await Promise.all([
+      userPreferencesRepository.listByOwner(ownerId),
+      portraitFactsRepository.listByOwner(ownerId)
+    ])
+    const portraitFacts = filterPortraitFactsForExport(facts)
+    let behaviorDomainSummaries:
+      { domain: string; visitCount: number; lastVisitTime: number }[] | undefined
+    if (payload?.includeBehaviorSummaries === true) {
+      const rows = await behaviorStatsRepository.listByOwner(ownerId)
+      const byDomain = new Map<
+        string,
+        { domain: string; visitCount: number; lastVisitTime: number }
+      >()
+      for (const row of rows) {
+        const prev = byDomain.get(row.domain)
+        if (!prev) {
+          byDomain.set(row.domain, {
+            domain: row.domain,
+            visitCount: row.visitCount,
+            lastVisitTime: row.lastVisitTime
+          })
+        } else {
+          byDomain.set(row.domain, {
+            domain: row.domain,
+            visitCount: Math.max(prev.visitCount, row.visitCount),
+            lastVisitTime: Math.max(prev.lastVisitTime, row.lastVisitTime)
+          })
+        }
+      }
+      behaviorDomainSummaries = [...byDomain.values()].sort((a, b) =>
+        a.domain.localeCompare(b.domain)
+      )
+    }
+
+    const envelope = buildLocalMemoryBackupEnvelope({
+      ownerId,
+      items: [],
+      memoryNotes: [],
+      memoryNotesMeta: null,
+      preferences,
+      portraitFacts,
+      ...(behaviorDomainSummaries ? { behaviorDomainSummaries } : {})
+    })
+
+    const mdLines: string[] = ['# Yiveno personalization export', '']
+    mdLines.push('## Preference notes', '')
+    if (preferences.length === 0) {
+      mdLines.push('_None_', '')
+    } else {
+      for (const row of preferences) {
+        mdLines.push(`### ${row.createdAt.slice(0, 10)} · ${row.source}`)
+        if (row.sourceLabel) {
+          mdLines.push(`Source label: ${row.sourceLabel}`)
+        }
+        mdLines.push('', row.text, '')
+      }
+    }
+    mdLines.push('## Confirmed understanding', '')
+    if (portraitFacts.length === 0) {
+      mdLines.push('_None_', '')
+    } else {
+      for (const fact of portraitFacts) {
+        const sourceLine = fact.sources
+          .map(s => `${s.type}@${s.observedAt.slice(0, 10)}`)
+          .join(', ')
+        mdLines.push(`- **${fact.value}** (${fact.state}) — ${sourceLine}`)
+      }
+      mdLines.push('')
+    }
+
+    flowOk('Preferences', 'EXPORT_PERSONALIZATION', startedAt, {
+      preferences: preferences.length,
+      portraitFacts: portraitFacts.length
+    })
+    return {
+      ok: true,
+      ownerId,
+      markdown: mdLines.join('\n'),
+      envelope
+    }
+  } catch (error) {
+    flowFail('Preferences', 'EXPORT_PERSONALIZATION', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}

@@ -30,7 +30,8 @@ const MESSAGING_SCHEMA_FILES = [
   'extension/src/core/messaging/commands-messages.ts',
   'extension/src/core/messaging/account-sync-messages.ts',
   'extension/src/core/messaging/mcp-messages.ts',
-  'extension/src/core/messaging/debug-messages.ts'
+  'extension/src/core/messaging/debug-messages.ts',
+  'extension/src/core/messaging/preference-messages.ts'
 ].map(p => join(root, p))
 
 function read(path) {

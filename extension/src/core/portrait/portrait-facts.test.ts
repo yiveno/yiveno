@@ -103,6 +103,23 @@ describe('portrait-facts · 编译门', () => {
       })
     ).toBe(false)
   })
+
+  it('亲写 / 导入单源 + ≥0.6 → 进画像', () => {
+    expect(
+      shouldEnterPortrait({
+        credibility: 0.7,
+        state: 'corroborated',
+        sources: [{ type: 'manual', ref: 'preference:p1', score: 0.7, observedAt: NOW }]
+      })
+    ).toBe(true)
+    expect(
+      shouldEnterPortrait({
+        credibility: 0.7,
+        state: 'corroborated',
+        sources: [{ type: 'imported', ref: 'preference:p2', score: 0.7, observedAt: NOW }]
+      })
+    ).toBe(true)
+  })
 })
 
 describe('portrait-facts · 晋升', () => {

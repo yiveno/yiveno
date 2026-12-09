@@ -49,6 +49,7 @@ export const LOG_SCOPES = [
   'RegionCapture', // 框选浮层触发 / 注入 / 送达
   'RegionPreview', // 框选裁剪截图捕获 / 存储 / 淘汰
   'Portrait', // B 层画像事实编译 / 晋升 / 可查性
+  'Preferences', // 亲写偏好 / AI 导入 / 了解删除与抑制
   'ContentExtract', // 打开库内页内容提炼（摘要摘录）
   'Privacy', // 隐私 ACK / 删云记忆 / 删账号 / 本机导出
   'Recall', // Recall 服务选型与主入口

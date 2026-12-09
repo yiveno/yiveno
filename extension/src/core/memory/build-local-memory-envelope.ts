@@ -3,9 +3,17 @@
  * formatVersion 与 parse-local-memory-export 同源；禁止页面侧手拼信封字段。
  *
  * 文件名用 envelope 而非 backup：根 .gitignore 有 `*-backup.*`。
+ * v2：可选 preferences / portraitFacts / behaviorDomainSummaries。
  */
 
 import { LOCAL_MEMORY_BACKUP_FORMAT_VERSION } from '@/core/memory/parse-local-memory-export'
+
+/** 行为域名汇总（导出可选；不含完整 URL）。 */
+export type BehaviorDomainSummaryExport = {
+  domain: string
+  visitCount: number
+  lastVisitTime: number
+}
 
 /** 统一 Backup 信封（文件面；可被 parseLocalMemoryBackup 接受）。 */
 export type LocalMemoryBackupEnvelope = {
@@ -17,6 +25,12 @@ export type LocalMemoryBackupEnvelope = {
   memoryNotesMeta: unknown | null
   /** 多源桶导出时附带；单源省略。 */
   sourceOwnerIds?: string[]
+  /** v2：亲写偏好 */
+  preferences?: unknown[]
+  /** v2：画像事实 */
+  portraitFacts?: unknown[]
+  /** v2：行为域名汇总 */
+  behaviorDomainSummaries?: BehaviorDomainSummaryExport[]
 }
 
 /** 构建信封的入参（exportedAt 可注入以便单测稳定）。 */
@@ -28,10 +42,13 @@ export type BuildLocalMemoryBackupInput = {
   /** 多源时传入；长度 ≤1 不写入信封。 */
   sourceOwnerIds?: string[]
   exportedAt?: string
+  preferences?: unknown[]
+  portraitFacts?: unknown[]
+  behaviorDomainSummaries?: BehaviorDomainSummaryExport[]
 }
 
 /**
- * 构建 v1 Backup 信封。
+ * 构建 v2 Backup 信封。
  * 页面下载路径须经此函数，禁止手写 formatVersion / ownerId 等字段。
  */
 export function buildLocalMemoryBackupEnvelope(
@@ -47,6 +64,15 @@ export function buildLocalMemoryBackupEnvelope(
   }
   if (input.sourceOwnerIds != null && input.sourceOwnerIds.length > 1) {
     envelope.sourceOwnerIds = [...input.sourceOwnerIds]
+  }
+  if (input.preferences != null) {
+    envelope.preferences = [...input.preferences]
+  }
+  if (input.portraitFacts != null) {
+    envelope.portraitFacts = [...input.portraitFacts]
+  }
+  if (input.behaviorDomainSummaries != null) {
+    envelope.behaviorDomainSummaries = [...input.behaviorDomainSummaries]
   }
   return envelope
 }

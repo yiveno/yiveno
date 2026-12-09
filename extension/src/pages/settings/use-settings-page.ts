@@ -2134,7 +2134,9 @@ export function useSettingsPage() {
         ownerId: response.ownerId,
         items: response.items,
         memoryNotes: response.memoryNotes,
-        memoryNotesMeta: response.memoryNotesMeta
+        memoryNotesMeta: response.memoryNotesMeta,
+        preferences: response.preferences ?? [],
+        portraitFacts: response.portraitFacts ?? []
       })
       showToastSuccess(t('settings_privacy_export_done', [String(response.items.length)]))
     } catch {

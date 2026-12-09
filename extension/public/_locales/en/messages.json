@@ -4419,5 +4419,248 @@
   },
   "popup_vault_probe_failed_body": {
     "message": "Something went wrong while reading your vault. Try again."
+  },
+  "settings_tab_personalization": {
+    "message": "Personalization"
+  },
+  "settings_personalization_intro": {
+    "message": "Write what matters to you, import a summary from an AI you already use, and review what Yiveno has learned on this device. This does not change how find works yet."
+  },
+  "settings_personalization_load_error": {
+    "message": "Couldn’t load this section."
+  },
+  "settings_personalization_placeholder": {
+    "message": "Loading…"
+  },
+  "settings_personalization_block_notes": {
+    "message": "My preference notes"
+  },
+  "settings_personalization_notes_hint": {
+    "message": "These notes stay on this device. They are not sent into find ranking or understanding prompts."
+  },
+  "settings_personalization_notes_list": {
+    "message": "Saved notes"
+  },
+  "settings_personalization_notes_empty": {
+    "message": "No preference notes yet. Write a short paragraph below when you want."
+  },
+  "settings_personalization_note_source": {
+    "message": "$1 · $2"
+  },
+  "settings_personalization_expand": {
+    "message": "Show more"
+  },
+  "settings_personalization_collapse": {
+    "message": "Show less"
+  },
+  "settings_personalization_delete_note": {
+    "message": "Delete this note"
+  },
+  "settings_personalization_edit_note": {
+    "message": "Edit this note"
+  },
+  "settings_personalization_edit_label": {
+    "message": "Edit note"
+  },
+  "settings_personalization_write_label": {
+    "message": "Write a note"
+  },
+  "settings_personalization_write_placeholder": {
+    "message": "Topics you care about, sources you read, or how you like things organized…"
+  },
+  "settings_personalization_save_note": {
+    "message": "Save note"
+  },
+  "settings_personalization_saved": {
+    "message": "Saved."
+  },
+  "settings_personalization_block_import": {
+    "message": "Import from an AI you use"
+  },
+  "settings_personalization_import_step1": {
+    "message": "1. Copy the export instruction, paste it into ChatGPT / Claude / Gemini, then bring their reply back."
+  },
+  "settings_personalization_import_step2": {
+    "message": "2. Paste the reply here. Pick a source label if you want."
+  },
+  "settings_personalization_import_step3": {
+    "message": "3. Review candidates. Sensitive or inferred lines stay unchecked by default."
+  },
+  "settings_personalization_copy_instruction": {
+    "message": "Copy export instruction"
+  },
+  "settings_personalization_instruction_copied": {
+    "message": "Copied."
+  },
+  "settings_personalization_instruction_copied_btn": {
+    "message": "Copied"
+  },
+  "settings_personalization_paste_placeholder": {
+    "message": "Paste the AI reply here…"
+  },
+  "settings_personalization_source_placeholder": {
+    "message": "Source label (optional)"
+  },
+  "settings_personalization_privacy_local": {
+    "message": "Template headings detected: parsing stays on this device. Nothing is uploaded."
+  },
+  "settings_personalization_privacy_ai": {
+    "message": "This text doesn’t match the template. Parsing will use Yiveno AI once (counts as 1 use) and send the text to Yiveno’s AI service."
+  },
+  "settings_personalization_preview": {
+    "message": "Preview"
+  },
+  "settings_personalization_confirm_ai": {
+    "message": "Parse with Yiveno AI"
+  },
+  "settings_personalization_keep_statements": {
+    "message": "Also save the preference notes"
+  },
+  "settings_personalization_sensitive_tag": {
+    "message": "Sensitive"
+  },
+  "settings_personalization_inferred_tag": {
+    "message": "Inferred"
+  },
+  "settings_personalization_unrecognized": {
+    "message": "Unrecognized passages"
+  },
+  "settings_personalization_unrecognized_to_chip": {
+    "message": "Add as chip"
+  },
+  "settings_personalization_unrecognized_ignore": {
+    "message": "Ignore"
+  },
+  "settings_personalization_save_import": {
+    "message": "Save $1 notes · $2 chips"
+  },
+  "settings_personalization_import_saved": {
+    "message": "Saved $1 notes and $2 chips."
+  },
+  "settings_personalization_remove": {
+    "message": "Remove"
+  },
+  "settings_personalization_confirm": {
+    "message": "Confirm"
+  },
+  "settings_personalization_block_understanding": {
+    "message": "What Yiveno knows about me"
+  },
+  "settings_personalization_understanding_empty": {
+    "message": "Nothing confirmed on this device yet."
+  },
+  "settings_personalization_state_unconfirmed": {
+    "message": "Unconfirmed"
+  },
+  "settings_personalization_state_corroborated": {
+    "message": "Corroborated"
+  },
+  "settings_personalization_state_verified": {
+    "message": "Verified"
+  },
+  "settings_personalization_state_contested": {
+    "message": "Contested"
+  },
+  "settings_personalization_state_invalid": {
+    "message": "Removed"
+  },
+  "settings_personalization_delete_fact": {
+    "message": "Delete this understanding"
+  },
+  "settings_personalization_notes_count": {
+    "message": "Derived notes"
+  },
+  "settings_personalization_notes_count_value": {
+    "message": "$1 on this device — open daily review"
+  },
+  "settings_personalization_learning_mirror": {
+    "message": "On-device learning"
+  },
+  "settings_personalization_learning_on": {
+    "message": "On — manage in Privacy & learning"
+  },
+  "settings_personalization_learning_off": {
+    "message": "Off — manage in Privacy & learning"
+  },
+  "settings_personalization_learning_unknown": {
+    "message": "Unknown — open Privacy & learning"
+  },
+  "settings_personalization_clear_all": {
+    "message": "Clear all understanding"
+  },
+  "settings_personalization_clear_all_hint": {
+    "message": "Removes portrait facts on this device only. Preference notes stay."
+  },
+  "settings_personalization_clear_all_confirm": {
+    "message": "Yes, clear understanding"
+  },
+  "settings_personalization_cleared_all": {
+    "message": "Cleared."
+  },
+  "settings_personalization_block_export": {
+    "message": "Export"
+  },
+  "settings_personalization_export_v2_hint": {
+    "message": "JSON uses backup format v2. Restoring preferences needs a newer Yiveno build."
+  },
+  "settings_personalization_export_behavior": {
+    "message": "Include browsing habit domain summaries (no full URLs)"
+  },
+  "settings_personalization_export_md": {
+    "message": "Export Markdown"
+  },
+  "settings_personalization_export_json": {
+    "message": "Export JSON"
+  },
+  "settings_personalization_export_done": {
+    "message": "Export ready."
+  },
+  "settings_personalization_delete_note_confirm": {
+    "message": "Delete this preference note?"
+  },
+  "settings_personalization_delete_note_chips_keep": {
+    "message": "Related understanding chips stay unless you check the box below."
+  },
+  "settings_personalization_delete_note_also_chips": {
+    "message": "Also remove chips from this note"
+  },
+  "settings_personalization_delete_fact_title": {
+    "message": "How should we remove this understanding?"
+  },
+  "settings_personalization_delete_mode_fact_only": {
+    "message": "Remove only this understanding (default)"
+  },
+  "settings_personalization_delete_mode_with_source": {
+    "message": "Remove it and its preference source"
+  },
+  "settings_personalization_delete_mode_suppress": {
+    "message": "Don’t infer this again from the same kind of source"
+  },
+  "settings_personalization_delete_source_behavior_hint": {
+    "message": "This came from browsing habits. Clear or adjust that under Privacy & learning."
+  },
+  "settings_personalization_delete_source_inference_hint": {
+    "message": "This came from derived notes. Open daily review to manage notes."
+  },
+  "settings_personalization_err_failed": {
+    "message": "Something went wrong."
+  },
+  "settings_personalization_err_parse_failed": {
+    "message": "Couldn’t parse that paste."
+  },
+  "settings_personalization_err_preference_text_too_long": {
+    "message": "That note is too long (max 4000 characters). Nothing was truncated."
+  },
+  "settings_personalization_err_preference_count_exceeded": {
+    "message": "You already have 50 notes. Delete one before adding another."
+  },
+  "settings_personalization_err_preference_failed": {
+    "message": "Something went wrong."
+  },
+  "settings_personalization_manage_link": {
+    "message": "Manage in Settings"
+  },
+  "portrait_manage_personalization": {
+    "message": "Manage preferences & understanding"
   }
 }

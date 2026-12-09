@@ -7,7 +7,12 @@
 export interface IndexedDBDefinition {
   name: string
   version: number
-  upgrade: (database: IDBDatabase, transaction: IDBTransaction, oldVersion: number) => void
+  upgrade: (
+    database: IDBDatabase,
+    transaction: IDBTransaction,
+    oldVersion: number,
+    newVersion: number
+  ) => void
 }
 
 /** 将 IndexedDB 请求转换为 Promise。 */
@@ -57,7 +62,12 @@ export class IndexedDBManager {
     this.database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(definition.name, definition.version)
       request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
-        definition.upgrade(request.result, request.transaction!, event.oldVersion)
+        definition.upgrade(
+          request.result,
+          request.transaction!,
+          event.oldVersion,
+          Number(event.newVersion)
+        )
       }
       request.onsuccess = () => {
         const database = request.result

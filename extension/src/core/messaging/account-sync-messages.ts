@@ -557,6 +557,10 @@ export type ExportLocalMemoryResponse =
       memoryNotes: MemoryNoteRecord[]
       /** L3 meta（从未编译过则为 null）。 */
       memoryNotesMeta: MemoryNotesMeta | null
+      /** v2：亲写偏好（可空数组）。 */
+      preferences?: unknown[]
+      /** v2：画像事实（可空数组）。 */
+      portraitFacts?: unknown[]
     }
   | {
       ok: false

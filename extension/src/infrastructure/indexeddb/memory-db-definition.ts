@@ -30,6 +30,8 @@ import {
   BEHAVIOR_STATS_INDEX_BY_OWNER_VISIT_COUNT,
   PORTRAIT_FACTS_STORE,
   PORTRAIT_FACTS_INDEX_BY_OWNER,
+  USER_PREFERENCES_STORE,
+  USER_PREFERENCES_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
@@ -37,11 +39,15 @@ import {
 } from '@/infrastructure/indexeddb/constants'
 import type { IndexedDBDefinition } from '@/infrastructure/indexeddb/manager'
 
-/** 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引。 */
+/**
+ * 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引；v13 亲写偏好。
+ * @param newVersion 目标版本（缺省 = 无穷：兼容旧单测只传 oldVersion；生产由 manager 传入 event.newVersion）
+ */
 export function upgradeMemoryDatabase(
   database: IDBDatabase,
   transaction: IDBTransaction,
-  oldVersion: number
+  oldVersion: number,
+  newVersion: number = Number.POSITIVE_INFINITY
 ): void {
   let store: IDBObjectStore
 
@@ -219,6 +225,16 @@ export function upgradeMemoryDatabase(
         ['ownerId', 'type', 'payload.dedupeSourceKey'],
         { unique: false }
       )
+    }
+  }
+
+  // v13：亲写偏好说明（本地-only；不上云；build-only + contains guard）。
+  if (oldVersion < 13 && newVersion >= 13) {
+    if (!database.objectStoreNames.contains(USER_PREFERENCES_STORE)) {
+      const prefStore = database.createObjectStore(USER_PREFERENCES_STORE, {
+        keyPath: 'id'
+      })
+      prefStore.createIndex(USER_PREFERENCES_INDEX_BY_OWNER, 'ownerId', { unique: false })
     }
   }
 }

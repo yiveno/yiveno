@@ -2,15 +2,16 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v13：亲写偏好 `user_preferences`（本地-only；不上云；Backup v2 可选含）。
  * v12：预览 LRU 聚合 meta + LRU 复合索引；摘录去重 `dedupeSourceKey` 索引 + meta。
  * v11：框选裁剪 `memory_region_previews`（本地-only；不进 Backup / 云同步）。
- * v10：B 层画像事实 `portrait_facts`（本地-only；不上云；不进 Backup）。
- * v9：浏览行为聚合 `behavior_stats`（本地-only；不上云；不进 Backup）。
+ * v10：B 层画像事实 `portrait_facts`（本地-only；不上云；Backup v2 可选含）。
+ * v9：浏览行为聚合 `behavior_stats`（本地-only；不上云；Backup v2 可选含域名汇总）。
  * v8：页面预览截图 `memory_page_previews`（本地-only Blob；不进 Backup / 云同步）。
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 12 as const
+export const MEMORY_DATABASE_VERSION = 13 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -71,10 +72,19 @@ export const EXCERPT_DEDUPE_META_STORE = 'excerpt_dedupe_meta' as const
 export const BEHAVIOR_STATS_STORE = 'behavior_stats' as const
 
 /**
- * B 层画像事实（独立；本地-only；不上云；不进 Backup）。
+ * B 层画像事实（独立；本地-only；不上云；Backup v2 可选含）。
  * keyPath = id（`${ownerId}\\0${slot}\\0${value}`）；永不因 decline 删行。
  */
 export const PORTRAIT_FACTS_STORE = 'portrait_facts' as const
+
+/**
+ * 亲写偏好说明（独立；本地-only；不上云；Backup v2 可选含）。
+ * keyPath = id（uuid）；按 ownerId 分桶。
+ */
+export const USER_PREFERENCES_STORE = 'user_preferences' as const
+
+/** ownerId，按归属枚举亲写偏好。 */
+export const USER_PREFERENCES_INDEX_BY_OWNER = 'by_owner' as const
 
 /**
  * 框选裁剪截图（独立；本地-only；不进 Backup / 云同步）。

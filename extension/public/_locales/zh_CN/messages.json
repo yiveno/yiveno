@@ -4419,5 +4419,248 @@
   },
   "popup_vault_probe_failed_body": {
     "message": "读库时出了点问题。再试一次。"
+  },
+  "settings_tab_personalization": {
+    "message": "偏好与了解"
+  },
+  "settings_personalization_intro": {
+    "message": "写下对你重要的事，从常用 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。本批还不会改变找东西的结果。"
+  },
+  "settings_personalization_load_error": {
+    "message": "这一栏没加载出来。"
+  },
+  "settings_personalization_placeholder": {
+    "message": "加载中…"
+  },
+  "settings_personalization_block_notes": {
+    "message": "我的偏好说明"
+  },
+  "settings_personalization_notes_hint": {
+    "message": "这些说明只留在本机。不会进入找东西排序，也不会塞进理解提示。"
+  },
+  "settings_personalization_notes_list": {
+    "message": "已保存的说明"
+  },
+  "settings_personalization_notes_empty": {
+    "message": "还没有偏好说明。想写的时候在下面写一段就行。"
+  },
+  "settings_personalization_note_source": {
+    "message": "$1 · $2"
+  },
+  "settings_personalization_expand": {
+    "message": "展开"
+  },
+  "settings_personalization_collapse": {
+    "message": "收起"
+  },
+  "settings_personalization_delete_note": {
+    "message": "删除这段说明"
+  },
+  "settings_personalization_edit_note": {
+    "message": "编辑这段说明"
+  },
+  "settings_personalization_edit_label": {
+    "message": "编辑说明"
+  },
+  "settings_personalization_write_label": {
+    "message": "写一段"
+  },
+  "settings_personalization_write_placeholder": {
+    "message": "你常关注的主题、常看的信息源，或你希望怎么整理…"
+  },
+  "settings_personalization_save_note": {
+    "message": "保存说明"
+  },
+  "settings_personalization_saved": {
+    "message": "已保存。"
+  },
+  "settings_personalization_block_import": {
+    "message": "从常用 AI 导入"
+  },
+  "settings_personalization_import_step1": {
+    "message": "1. 复制导出指令，贴到 ChatGPT / Claude / Gemini，再把它们的回复带回来。"
+  },
+  "settings_personalization_import_step2": {
+    "message": "2. 把回复贴在这里。需要的话标一下来源。"
+  },
+  "settings_personalization_import_step3": {
+    "message": "3. 预览候选。敏感或带推断标记的默认不勾选。"
+  },
+  "settings_personalization_copy_instruction": {
+    "message": "复制导出指令"
+  },
+  "settings_personalization_instruction_copied": {
+    "message": "已复制。"
+  },
+  "settings_personalization_instruction_copied_btn": {
+    "message": "已复制"
+  },
+  "settings_personalization_paste_placeholder": {
+    "message": "把 AI 回复贴在这里…"
+  },
+  "settings_personalization_source_placeholder": {
+    "message": "来源签（可选）"
+  },
+  "settings_personalization_privacy_local": {
+    "message": "已识别模板标题：在本机解析，不会上传。"
+  },
+  "settings_personalization_privacy_ai": {
+    "message": "这段不像模板格式。解析会调用一次 Yiveno AI（计 1 次配额），并把文本发到 Yiveno 的 AI 服务。"
+  },
+  "settings_personalization_preview": {
+    "message": "预览"
+  },
+  "settings_personalization_confirm_ai": {
+    "message": "用 Yiveno AI 解析"
+  },
+  "settings_personalization_keep_statements": {
+    "message": "同时保存偏好说明原文"
+  },
+  "settings_personalization_sensitive_tag": {
+    "message": "敏感"
+  },
+  "settings_personalization_inferred_tag": {
+    "message": "推断"
+  },
+  "settings_personalization_unrecognized": {
+    "message": "未识别段落"
+  },
+  "settings_personalization_unrecognized_to_chip": {
+    "message": "加为芯片"
+  },
+  "settings_personalization_unrecognized_ignore": {
+    "message": "忽略"
+  },
+  "settings_personalization_save_import": {
+    "message": "保存 $1 段说明 · $2 条芯片"
+  },
+  "settings_personalization_import_saved": {
+    "message": "已保存 $1 段说明、$2 条芯片。"
+  },
+  "settings_personalization_remove": {
+    "message": "去掉"
+  },
+  "settings_personalization_confirm": {
+    "message": "确认"
+  },
+  "settings_personalization_block_understanding": {
+    "message": "Yiveno 对我的了解"
+  },
+  "settings_personalization_understanding_empty": {
+    "message": "本机还没有已确认的了解。"
+  },
+  "settings_personalization_state_unconfirmed": {
+    "message": "未确认"
+  },
+  "settings_personalization_state_corroborated": {
+    "message": "已佐证"
+  },
+  "settings_personalization_state_verified": {
+    "message": "已核实"
+  },
+  "settings_personalization_state_contested": {
+    "message": "有争议"
+  },
+  "settings_personalization_state_invalid": {
+    "message": "已失效"
+  },
+  "settings_personalization_delete_fact": {
+    "message": "删除这条了解"
+  },
+  "settings_personalization_notes_count": {
+    "message": "命题"
+  },
+  "settings_personalization_notes_count_value": {
+    "message": "本机 $1 条 — 打开每日回顾"
+  },
+  "settings_personalization_learning_mirror": {
+    "message": "本机学习"
+  },
+  "settings_personalization_learning_on": {
+    "message": "开着 — 去隐私与学习栏管理"
+  },
+  "settings_personalization_learning_off": {
+    "message": "关着 — 去隐私与学习栏管理"
+  },
+  "settings_personalization_learning_unknown": {
+    "message": "未知 — 打开隐私与学习栏"
+  },
+  "settings_personalization_clear_all": {
+    "message": "清除全部了解"
+  },
+  "settings_personalization_clear_all_hint": {
+    "message": "只清本机画像了解；亲写偏好说明保留。"
+  },
+  "settings_personalization_clear_all_confirm": {
+    "message": "确认清除了解"
+  },
+  "settings_personalization_cleared_all": {
+    "message": "已清除。"
+  },
+  "settings_personalization_block_export": {
+    "message": "导出"
+  },
+  "settings_personalization_export_v2_hint": {
+    "message": "JSON 使用备份格式 v2。恢复偏好需要较新版本的 Yiveno。"
+  },
+  "settings_personalization_export_behavior": {
+    "message": "包含浏览习惯的域名汇总（不含完整网址）"
+  },
+  "settings_personalization_export_md": {
+    "message": "导出 Markdown"
+  },
+  "settings_personalization_export_json": {
+    "message": "导出 JSON"
+  },
+  "settings_personalization_export_done": {
+    "message": "导出已就绪。"
+  },
+  "settings_personalization_delete_note_confirm": {
+    "message": "删除这段偏好说明？"
+  },
+  "settings_personalization_delete_note_chips_keep": {
+    "message": "相关了解芯片会保留，除非你勾选下面这项。"
+  },
+  "settings_personalization_delete_note_also_chips": {
+    "message": "连同由这段生成的芯片一起删"
+  },
+  "settings_personalization_delete_fact_title": {
+    "message": "怎么删除这条了解？"
+  },
+  "settings_personalization_delete_mode_fact_only": {
+    "message": "只删这条了解（默认）"
+  },
+  "settings_personalization_delete_mode_with_source": {
+    "message": "连源一起删"
+  },
+  "settings_personalization_delete_mode_suppress": {
+    "message": "以后不再从这类来源推断"
+  },
+  "settings_personalization_delete_source_behavior_hint": {
+    "message": "这条来自浏览习惯。请到隐私与学习栏处理。"
+  },
+  "settings_personalization_delete_source_inference_hint": {
+    "message": "这条来自命题。请打开每日回顾处理。"
+  },
+  "settings_personalization_err_failed": {
+    "message": "出了点问题。"
+  },
+  "settings_personalization_err_parse_failed": {
+    "message": "这段粘贴解析失败了。"
+  },
+  "settings_personalization_err_preference_text_too_long": {
+    "message": "这段太长了（上限 4000 字）。没有静默截断。"
+  },
+  "settings_personalization_err_preference_count_exceeded": {
+    "message": "已经有 50 段了。先删一段再加。"
+  },
+  "settings_personalization_err_preference_failed": {
+    "message": "出了点问题。"
+  },
+  "settings_personalization_manage_link": {
+    "message": "去设置管理"
+  },
+  "portrait_manage_personalization": {
+    "message": "管理偏好与了解"
   }
 }

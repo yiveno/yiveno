@@ -19,6 +19,10 @@ import {
   type PortraitFactSource
 } from '@/core/portrait/portrait-facts'
 import { isPortraitFunctionalTopicAnchor } from '@/core/portrait/portrait-functional-terms'
+import {
+  isPortraitInferenceSuppressed,
+  type PortraitSuppressionRule
+} from '@/core/portrait/portrait-suppression'
 import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
 import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
 
@@ -34,6 +38,8 @@ export type CompilePortraitFactsInput = {
   notes: readonly MemoryNoteRecord[]
   nowMs: number
   nowIso: string
+  /** 抑制规则：同 value + 同 source type 不再新建/刷新入画像 */
+  suppressions?: readonly PortraitSuppressionRule[]
 }
 
 export type CompilePortraitFactsResult = {
@@ -83,8 +89,12 @@ function mergeBehaviorFacts(
 ): void {
   const ranked = rankBehaviorDomains(input.behaviorRows, 'favorite', input.nowMs, BEHAVIOR_TOP_N)
   stats.behaviorCandidates = ranked.length
+  const suppressions = input.suppressions ?? []
   for (const row of ranked) {
     const value = normalizePortraitValue(row.domain)
+    if (isPortraitInferenceSuppressed(suppressions, input.ownerId, value, 'behavior')) {
+      continue
+    }
     const id = buildPortraitFactId(input.ownerId, 'contentTerm', value)
     const source: PortraitFactSource = {
       type: 'behavior',
@@ -140,6 +150,7 @@ function mergeInferenceFacts(
   stats: CompilePortraitFactsResult['stats']
 ): void {
   const seen = new Set<string>()
+  const suppressions = input.suppressions ?? []
   for (const note of input.notes) {
     const candidates: string[] = []
     for (const term of note.topicAnchor) {
@@ -161,6 +172,9 @@ function mergeInferenceFacts(
         continue
       }
       seen.add(dedupe)
+      if (isPortraitInferenceSuppressed(suppressions, input.ownerId, value, 'inference')) {
+        continue
+      }
       const id = buildPortraitFactId(input.ownerId, 'contentTerm', value)
       const source: PortraitFactSource = {
         type: 'inference',

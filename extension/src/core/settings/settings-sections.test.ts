@@ -10,7 +10,7 @@ import {
 } from '@/core/settings/settings-sections'
 
 describe('settings-sections', () => {
-  it('默认分区为保存与导入，且侧栏顺序固定（三组十二栏）', () => {
+  it('默认分区为保存与导入，且侧栏顺序固定（三组十三栏）', () => {
     expect(DEFAULT_SETTINGS_SECTION).toBe('capture')
     expect(SETTINGS_SECTION_TABS.map(tab => tab.id)).toEqual([
       'account',
@@ -18,6 +18,7 @@ describe('settings-sections', () => {
       'sync',
       'capture',
       'ai',
+      'personalization',
       'shortcuts',
       'appearance',
       'reminders',
@@ -45,13 +46,14 @@ describe('settings-sections', () => {
     ])
   })
 
-  it('十二栏左栏图标单点映射齐全', () => {
+  it('十三栏左栏图标单点映射齐全', () => {
     expect(SETTINGS_SECTION_TABS.map(tab => ({ id: tab.id, icon: tab.icon }))).toEqual([
       { id: 'account', icon: 'account_circle' },
       { id: 'plan_usage', icon: 'gauge' },
       { id: 'sync', icon: 'refresh' },
       { id: 'capture', icon: 'inbox' },
       { id: 'ai', icon: 'sparkles' },
+      { id: 'personalization', icon: 'user' },
       { id: 'shortcuts', icon: 'keyboard' },
       { id: 'appearance', icon: 'contrast' },
       { id: 'reminders', icon: 'bell' },
@@ -62,12 +64,13 @@ describe('settings-sections', () => {
     ])
   })
 
-  it('账户组三栏在前；应用组 capture→…→appearance→reminders→language；数据组 privacy→data_management→help_legal', () => {
+  it('账户组三栏在前；应用组 capture→ai→personalization→…；数据组 privacy→data_management→help_legal', () => {
     const ids = SETTINGS_SECTION_TABS.map(tab => tab.id)
     expect(ids.indexOf('plan_usage')).toBe(ids.indexOf('account') + 1)
     expect(ids.indexOf('sync')).toBe(ids.indexOf('plan_usage') + 1)
     expect(ids.indexOf('ai')).toBe(ids.indexOf('capture') + 1)
-    expect(ids.indexOf('shortcuts')).toBe(ids.indexOf('ai') + 1)
+    expect(ids.indexOf('personalization')).toBe(ids.indexOf('ai') + 1)
+    expect(ids.indexOf('shortcuts')).toBe(ids.indexOf('personalization') + 1)
     expect(ids.indexOf('appearance')).toBe(ids.indexOf('shortcuts') + 1)
     expect(ids.indexOf('reminders')).toBe(ids.indexOf('appearance') + 1)
     expect(ids.indexOf('language')).toBe(ids.indexOf('reminders') + 1)
@@ -86,6 +89,7 @@ describe('settings-sections', () => {
     expect(resolveSettingsSectionTab('privacy').id).toBe('privacy')
     expect(resolveSettingsSectionTab('data_management').id).toBe('data_management')
     expect(resolveSettingsSectionTab('ai').id).toBe('ai')
+    expect(resolveSettingsSectionTab('personalization').id).toBe('personalization')
     expect(resolveSettingsSectionTab('help_legal').id).toBe('help_legal')
     expect(resolveSettingsSectionTab('help').id).toBe('help_legal')
     expect(resolveSettingsSectionTab('legal').id).toBe('help_legal')
@@ -107,6 +111,9 @@ describe('settings-sections', () => {
     expect(parseSettingsSectionFromLocationSearch('?section=privacy')).toBe('privacy')
     expect(parseSettingsSectionFromLocationSearch('?section=data_management')).toBe(
       'data_management'
+    )
+    expect(parseSettingsSectionFromLocationSearch('?section=personalization')).toBe(
+      'personalization'
     )
     expect(parseSettingsSectionFromLocationSearch('?section=third_party')).toBe('capture')
     expect(parseSettingsSectionFromLocationSearch('?section=help')).toBe('help_legal')
@@ -131,6 +138,7 @@ describe('settings-sections', () => {
     expect(buildSettingsSectionLocationSearch('account')).toBe('?section=account')
     expect(buildSettingsSectionLocationSearch('plan_usage')).toBe('?section=plan_usage')
     expect(buildSettingsSectionLocationSearch('sync')).toBe('?section=sync')
+    expect(buildSettingsSectionLocationSearch('personalization')).toBe('?section=personalization')
     expect(buildSettingsSectionLocationSearch('data_management')).toBe('?section=data_management')
     expect(buildSettingsSectionLocationSearch('capture', '?section=ai&x=1')).toBe('?x=1')
   })

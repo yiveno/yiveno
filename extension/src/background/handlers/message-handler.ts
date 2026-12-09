@@ -35,6 +35,18 @@ import {
   handleSetMcpReadOnly
 } from '@/background/handlers/account-sync-handler'
 import {
+  handleClearAllPortraitUnderstanding,
+  handleCreateUserPreference,
+  handleDeletePortraitUnderstanding,
+  handleDeleteUserPreference,
+  handleExportPersonalization,
+  handleListPortraitUnderstanding,
+  handleListUserPreferences,
+  handleParsePreferenceImport,
+  handleSavePreferenceImport,
+  handleUpdateUserPreference
+} from '@/background/handlers/preference-handler'
+import {
   handleGetExtensionCommands,
   handleNavigateActiveTab,
   handleOpenChromeShortcutsPage,
@@ -198,6 +210,26 @@ async function dispatchBackgroundMessage(
       return handleDeleteAccount()
     case 'EXPORT_LOCAL_MEMORY':
       return handleExportLocalMemory()
+    case 'LIST_USER_PREFERENCES':
+      return handleListUserPreferences()
+    case 'CREATE_USER_PREFERENCE':
+      return handleCreateUserPreference(message.payload)
+    case 'UPDATE_USER_PREFERENCE':
+      return handleUpdateUserPreference(message.payload)
+    case 'DELETE_USER_PREFERENCE':
+      return handleDeleteUserPreference(message.payload)
+    case 'LIST_PORTRAIT_UNDERSTANDING':
+      return handleListPortraitUnderstanding()
+    case 'DELETE_PORTRAIT_UNDERSTANDING':
+      return handleDeletePortraitUnderstanding(message.payload)
+    case 'CLEAR_ALL_PORTRAIT_UNDERSTANDING':
+      return handleClearAllPortraitUnderstanding()
+    case 'PARSE_PREFERENCE_IMPORT':
+      return handleParsePreferenceImport(message.payload)
+    case 'SAVE_PREFERENCE_IMPORT':
+      return handleSavePreferenceImport(message.payload)
+    case 'EXPORT_PERSONALIZATION':
+      return handleExportPersonalization(message.payload)
     case 'CLEAR_LOCAL_MEMORY':
       return handleClearLocalMemory()
     case 'CLEAR_LOCAL_RECALL_ADAPTATION':

@@ -80,7 +80,7 @@ function openMemoryDbAtVersion(version: number): Promise<IDBDatabase> {
         reject(new Error('upgrade 缺少 transaction'))
         return
       }
-      upgradeMemoryDatabase(database, transaction, event.oldVersion)
+      upgradeMemoryDatabase(database, transaction, event.oldVersion, Number(event.newVersion))
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error ?? new Error('openMemoryDbAtVersion 失败'))
