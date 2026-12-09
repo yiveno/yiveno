@@ -3,6 +3,7 @@
  * 页内计时与 plan → `capture-echo-ui`（content 首帧只引后者）。
  */
 
+import { previewExcerptText } from '@/core/excerpt-format/preview-excerpt-text'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import {
   ECHO_AUTO_COLLAPSE_MS,
@@ -64,7 +65,7 @@ export function buildCaptureEchoPresentation(
   const rawPreview = hasNote
     ? note
     : hit.item.type === 'text_excerpt'
-      ? hit.item.payload.selectedText
+      ? previewExcerptText(hit.item.payload.selectedText, hit.item.clues.captureEntry)
       : (hit.item.clues.title ?? hit.item.payload.title)
 
   return {

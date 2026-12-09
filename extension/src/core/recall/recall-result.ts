@@ -1,3 +1,4 @@
+import { previewExcerptText } from '@/core/excerpt-format/preview-excerpt-text'
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
@@ -269,11 +270,12 @@ export function getMemoryItemDisplay(item: MemoryItem, translate: TranslateFn): 
   }
 
   const source = resolveTextExcerptSource(item)
+  // 扫读卡显示层去 Markdown 符号；契约面 selectedText 不变
   return {
     title: '',
     subtitle: source.provenanceLabel,
     url: source.sourceUrl ?? '',
-    excerpt: item.payload.selectedText,
+    excerpt: previewExcerptText(item.payload.selectedText, item.clues.captureEntry),
     ...(item.clues.note?.trim() ? { note: item.clues.note.trim() } : {}),
     typeLabel: translate('type_label_excerpt')
   }

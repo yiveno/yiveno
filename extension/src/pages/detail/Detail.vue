@@ -23,10 +23,13 @@ import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
 import {
   resolveDetailSubtitleKey,
   shouldReserveExtractedBadgeSlot
 } from '@/pages/detail/detail-subtitle'
+import ExcerptMarkdownView from '@/pages/detail/excerpt-markdown/ExcerptMarkdownView.vue'
+import ExcerptPlainView from '@/pages/detail/excerpt-markdown/ExcerptPlainView.vue'
 import {
   buildAutoExtractUrlIndex,
   resolveAutoExtractEntryForUrl,
@@ -86,6 +89,36 @@ const reserveExtractedBadgeSlot = computed(() => {
 })
 
 const noteText = computed(() => excerpt.value?.clues.note?.trim() || '')
+
+/** 正文是否按 Markdown 排版（显示层；不改 selectedText）。 */
+const excerptLooksMarkdown = computed(() => {
+  const current = excerpt.value
+  if (!current) {
+    return false
+  }
+  return detectMarkdown(current.payload.selectedText, current.clues.captureEntry)
+})
+
+/** formatted = 排版；original = 原文 pre-wrap。仅 Markdown 时出现切换。 */
+const excerptViewMode = ref<'formatted' | 'original'>('formatted')
+
+watch(excerptLooksMarkdown, looks => {
+  if (!looks) {
+    excerptViewMode.value = 'formatted'
+  }
+})
+
+async function copySelectedTextOriginal(): Promise<void> {
+  const text = excerpt.value?.payload.selectedText
+  if (!text) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    showToastError(t('detail_copy_original_failed'))
+  }
+}
 
 /** Getting Started 等扩展页出处：可存库，但不展示「打开原文」。 */
 const showOpenSource = computed(() => {
@@ -500,7 +533,52 @@ onMounted(() => {
       <p v-if="excerpt.payload.contextBefore" class="detail-context">
         …{{ excerpt.payload.contextBefore }}
       </p>
-      <blockquote class="detail-excerpt">{{ excerpt.payload.selectedText }}</blockquote>
+
+      <div v-if="excerptLooksMarkdown" class="detail-excerpt-toolbar">
+        <div
+          class="detail-excerpt-mode"
+          role="group"
+          :aria-label="t('detail_excerpt_view_mode_aria')"
+        >
+          <button
+            type="button"
+            class="detail-excerpt-mode__btn"
+            :aria-pressed="excerptViewMode === 'formatted'"
+            @click="excerptViewMode = 'formatted'"
+          >
+            {{ t('detail_excerpt_view_formatted') }}
+          </button>
+          <button
+            type="button"
+            class="detail-excerpt-mode__btn"
+            :aria-pressed="excerptViewMode === 'original'"
+            @click="excerptViewMode = 'original'"
+          >
+            {{ t('detail_excerpt_view_original') }}
+          </button>
+        </div>
+        <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
+          {{ t('detail_copy_original') }}
+        </AppButton>
+      </div>
+      <div v-else class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
+        <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
+          {{ t('detail_copy_original') }}
+        </AppButton>
+      </div>
+
+      <div class="detail-excerpt-body">
+        <pre
+          v-if="excerptLooksMarkdown && excerptViewMode === 'original'"
+          class="detail-excerpt-original"
+          >{{ excerpt.payload.selectedText }}</pre>
+        <ExcerptMarkdownView
+          v-else-if="excerptLooksMarkdown"
+          :source="excerpt.payload.selectedText"
+        />
+        <ExcerptPlainView v-else :source="excerpt.payload.selectedText" />
+      </div>
+
       <p v-if="excerpt.payload.contextAfter" class="detail-context">
         {{ excerpt.payload.contextAfter }}…
       </p>
@@ -751,16 +829,70 @@ onMounted(() => {
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.detail-excerpt {
+.detail-excerpt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.detail-excerpt-toolbar--plain {
+  justify-content: flex-end;
+}
+
+.detail-excerpt-mode {
+  display: inline-flex;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.detail-excerpt-mode__btn {
   margin: 0;
-  padding: var(--space-md);
-  border-radius: var(--radius-lg);
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
+  padding: var(--space-2xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-xs);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.detail-excerpt-mode__btn[aria-pressed='true'] {
   color: var(--on-surface);
-  background: var(--surface-2);
+  background: var(--surface-white);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.detail-excerpt-mode__btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.detail-excerpt-body {
+  margin: 0;
+  min-width: 0;
+}
+
+.detail-excerpt-original {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--on-surface);
+  background: transparent;
 }
 
 .detail-note {

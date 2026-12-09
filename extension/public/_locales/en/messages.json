@@ -2637,6 +2637,21 @@
   "detail_note_save_failed": {
     "message": "Could not save note"
   },
+  "detail_excerpt_view_mode_aria": {
+    "message": "Excerpt display"
+  },
+  "detail_excerpt_view_formatted": {
+    "message": "Formatted"
+  },
+  "detail_excerpt_view_original": {
+    "message": "Original"
+  },
+  "detail_copy_original": {
+    "message": "Copy original"
+  },
+  "detail_copy_original_failed": {
+    "message": "Could not copy"
+  },
   "error_memory_not_found": {
     "message": "This memory was not found. It may have been deleted."
   },

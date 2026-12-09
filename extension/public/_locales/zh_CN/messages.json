@@ -2634,6 +2634,21 @@
   "detail_note_save_failed": {
     "message": "无法保存附注"
   },
+  "detail_excerpt_view_mode_aria": {
+    "message": "摘录显示方式"
+  },
+  "detail_excerpt_view_formatted": {
+    "message": "排版"
+  },
+  "detail_excerpt_view_original": {
+    "message": "原文"
+  },
+  "detail_copy_original": {
+    "message": "复制原文"
+  },
+  "detail_copy_original_failed": {
+    "message": "无法复制"
+  },
   "error_memory_not_found": {
     "message": "找不到这条记忆。可能已删除。"
   },
