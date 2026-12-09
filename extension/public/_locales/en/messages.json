@@ -4616,7 +4616,7 @@
     "message": "Couldn’t parse that paste."
   },
   "settings_personalization_err_preference_text_too_long": {
-    "message": "That note is too long (max 4000 characters). Nothing was truncated."
+    "message": "That note is too long (max 20000 characters). Nothing was truncated."
   },
   "settings_personalization_err_preference_count_exceeded": {
     "message": "You already have a preference note. Edit the existing one instead of adding another."
@@ -4689,5 +4689,11 @@
   },
   "settings_personalization_chip_existing": {
     "message": "Already present"
+  },
+  "settings_personalization_keep_statements": {
+    "message": "Also save these preference notes"
+  },
+  "settings_personalization_statements_no_chips_hint": {
+    "message": "No chips were extracted. Notes stay unchecked by default—check the box only if you want them saved."
   }
 }

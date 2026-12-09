@@ -1,10 +1,17 @@
 /**
  * 将某 owner 的多段亲写偏好幂等合并为一段 canonical 文本。
  * 芯片旧 ref 失效可接受；合并后新芯片挂 canonical id。
+ * 合并超上限 → 抛错且不改库（禁止 slice 静默丢弃）。
  */
 
-import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
-import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import {
+  USER_PREFERENCE_TEXT_MAX,
+  type UserPreferenceRecord
+} from '@/core/preferences/user-preference'
+import {
+  UserPreferenceLimitError,
+  userPreferencesRepository
+} from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -35,6 +42,20 @@ export async function ensureCanonicalUserPreference(
     .filter(Boolean)
     .join('\n\n')
 
+  if (mergedText.length > USER_PREFERENCE_TEXT_MAX) {
+    logger.warn('Preferences', '多段合并超上限，拒绝截断、不改库', {
+      ownerId,
+      beforeLen: mergedText.length,
+      max: USER_PREFERENCE_TEXT_MAX
+    })
+    flowOk('Preferences', 'ensureCanonicalUserPreference', startedAt, {
+      ok: false,
+      errorCode: 'PREFERENCE_TEXT_TOO_LONG',
+      count: ascending.length
+    })
+    throw new UserPreferenceLimitError('PREFERENCE_TEXT_TOO_LONG')
+  }
+
   // 最近一次导入：createdAt 最大的 imported；否则用最新一段的 meta
   const imported = ascending.filter(r => r.source === 'imported')
   const latestImport = imported.length > 0 ? imported[imported.length - 1]! : null
@@ -45,7 +66,7 @@ export async function ensureCanonicalUserPreference(
     id: keep.id,
     ownerId,
     kind: 'statement',
-    text: mergedText.slice(0, 4000) || keep.text,
+    text: mergedText || keep.text,
     source: latestImport != null ? 'imported' : latest.source,
     ...(latestImport?.sourceLabel
       ? { sourceLabel: latestImport.sourceLabel }
@@ -54,14 +75,6 @@ export async function ensureCanonicalUserPreference(
         : {}),
     createdAt: keep.createdAt,
     updatedAt: nowIso
-  }
-
-  // 超长时诚实截到上限（仅迁移路径：旧多段合计可能 >4000；日常写入仍拒超限）
-  if (mergedText.length > 4000) {
-    logger.warn('Preferences', '多段合并超 4000，截到上限（仅迁移）', {
-      ownerId,
-      beforeLen: mergedText.length
-    })
   }
 
   await userPreferencesRepository.put(canonical)

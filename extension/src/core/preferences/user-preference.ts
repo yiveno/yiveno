@@ -5,8 +5,11 @@
 
 import { z } from 'zod'
 
-/** 单段 / canonical 原文上限（字符）。 */
-export const USER_PREFERENCE_TEXT_MAX = 4000 as const
+/**
+ * 单段 / canonical 原文上限（字符）。
+ * 宽限以容纳旧多段空行拼接全文；禁止迁移静默截断。
+ */
+export const USER_PREFERENCE_TEXT_MAX = 20000 as const
 /**
  * 每 owner 段数上限。
  * 产品面已收敛为每 owner 一段 canonical；保留 1 作硬门禁（迁移后不得再多段）。
@@ -47,7 +50,7 @@ export type UserPreferenceRecord = z.infer<typeof UserPreferenceRecordSchema>
 
 /** 超限错误码（UI 诚实提示；禁止静默截断）。 */
 export type UserPreferenceLimitErrorCode =
-  | 'PREFERENCE_TEXT_TOO_LONG' // canonical 超 4000
+  | 'PREFERENCE_TEXT_TOO_LONG' // canonical 超 USER_PREFERENCE_TEXT_MAX
   | 'PREFERENCE_COUNT_EXCEEDED' // 已有 canonical 段（应走更新/合并，勿再建）
 
 /**

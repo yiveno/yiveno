@@ -5,11 +5,15 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { buildPreferenceExportInstruction } from '@/core/preferences/preference-export-instruction'
+import type { PreferenceImportCandidate } from '@/core/preferences/parse-preference-import'
 import {
-  buildPreferenceImportStatementTexts,
-  joinPreferenceStatementTexts,
-  type PreferenceImportCandidate
-} from '@/core/preferences/parse-preference-import'
+  beginPreferenceAutosave,
+  completePreferenceAutosaveFailure,
+  completePreferenceAutosaveSuccess,
+  onPreferenceDraftEdited,
+  type PreferenceAutosaveSnapshot
+} from '@/core/preferences/preference-autosave-state'
+import { resolvePreferenceImportStatementText } from '@/core/preferences/resolve-preference-import-statement-text'
 import {
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
@@ -70,8 +74,11 @@ const facts = ref<PortraitFactRecord[]>([])
 const noteCount = ref(0)
 
 const draftText = ref('')
-const lastSavedText = ref('')
-const saveStatus = ref<'idle' | 'dirty' | 'saving' | 'saved' | 'error'>('idle')
+const autosave = ref<PreferenceAutosaveSnapshot>({
+  status: 'idle',
+  lastSavedText: '',
+  resaveQueued: false
+})
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 /** 跳过首次 draft 赋值触发的 dirty */
@@ -87,6 +94,8 @@ const aiConfirmPending = ref(false)
 const previewCandidates = ref<PreferenceImportCandidate[]>([])
 const previewStatements = ref<string[]>([])
 const previewUnrecognized = ref<string[]>([])
+/** 无候选时是否写入 previewStatements（消费 statementsKeepDefault） */
+const previewStatementsKeep = ref(true)
 const previewParsePath = ref<'template' | 'ai' | 'ai_fallback' | null>(null)
 const previewQuotaCharged = ref<boolean | null>(null)
 const mergeMode = ref<'append' | 'replace'>('append')
@@ -119,16 +128,21 @@ const selectedCandidateCount = computed(
   () => previewCandidates.value.filter(c => c.selected).length
 )
 
-const statementsForSave = computed(() => {
-  if (previewCandidates.value.length > 0) {
-    return buildPreferenceImportStatementTexts(previewCandidates.value)
-  }
-  return previewStatements.value.filter(s => s.trim())
-})
+const statementTextForSave = computed(() =>
+  resolvePreferenceImportStatementText({
+    candidates: previewCandidates.value,
+    previewStatements: previewStatements.value,
+    statementsKeep: previewStatementsKeep.value
+  })
+)
 
-const statementTextForSave = computed(() => joinPreferenceStatementTexts(statementsForSave.value))
+const showStatementsKeepToggle = computed(
+  () => previewCandidates.value.length === 0 && previewStatements.value.some(s => s.trim())
+)
 
 const overLimit = computed(() => draftText.value.length > USER_PREFERENCE_TEXT_MAX)
+
+const saveStatus = computed(() => autosave.value.status)
 
 const existingFactValues = computed(() => {
   const set = new Set<string>()
@@ -160,9 +174,9 @@ const canReextract = computed(
     loadState.value === 'ready' &&
     draftText.value.trim().length > 0 &&
     !overLimit.value &&
-    saveStatus.value !== 'saving' &&
-    saveStatus.value !== 'dirty' &&
-    saveStatus.value !== 'error'
+    autosave.value.status !== 'saving' &&
+    autosave.value.status !== 'dirty' &&
+    autosave.value.status !== 'error'
 )
 
 function resizeTextarea(): void {
@@ -191,8 +205,11 @@ async function reload(): Promise<void> {
     noteCount.value = factRes.noteCount
     suppressDraftWatch = true
     draftText.value = preference.value?.text ?? ''
-    lastSavedText.value = draftText.value
-    saveStatus.value = 'idle'
+    autosave.value = {
+      status: 'idle',
+      lastSavedText: draftText.value,
+      resaveQueued: false
+    }
     loadState.value = 'ready'
     await nextTick()
     suppressDraftWatch = false
@@ -212,41 +229,54 @@ onUnmounted(() => {
   }
 })
 
-watch(draftText, () => {
-  if (suppressDraftWatch || loadState.value !== 'ready') {
-    return
-  }
-  resizeTextarea()
-  if (draftText.value === lastSavedText.value) {
-    saveStatus.value = saveStatus.value === 'error' ? 'error' : 'idle'
-    return
-  }
-  saveStatus.value = 'dirty'
+function scheduleAutosave(): void {
   if (autosaveTimer != null) {
     clearTimeout(autosaveTimer)
   }
   autosaveTimer = setTimeout(() => {
     void persistDraft()
   }, AUTOSAVE_MS)
+}
+
+watch(draftText, () => {
+  if (suppressDraftWatch || loadState.value !== 'ready') {
+    return
+  }
+  resizeTextarea()
+  autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
+  if (autosave.value.status === 'dirty') {
+    scheduleAutosave()
+  }
 })
 
 async function persistDraft(): Promise<void> {
-  if (loadState.value !== 'ready' || saveStatus.value === 'saving') {
+  if (loadState.value !== 'ready') {
     return
   }
+  const begun = beginPreferenceAutosave(autosave.value)
+  if ('blocked' in begun) {
+    autosave.value = begun.state
+    return
+  }
+  autosave.value = begun
+
   const text = draftText.value
-  if (text === lastSavedText.value) {
-    saveStatus.value = 'idle'
+  if (text === autosave.value.lastSavedText) {
+    autosave.value = {
+      status: 'idle',
+      lastSavedText: text,
+      resaveQueued: false
+    }
     return
   }
   if (text.length > USER_PREFERENCE_TEXT_MAX) {
-    saveStatus.value = 'error'
+    autosave.value = completePreferenceAutosaveFailure(autosave.value)
     showToastError(props.t('settings_personalization_err_preference_text_too_long'))
     return
   }
   const trimmed = text.trim()
-  saveStatus.value = 'saving'
   try {
+    let persistedText = ''
     if (!trimmed) {
       if (preference.value) {
         const res = await deleteUserPreference({
@@ -254,36 +284,45 @@ async function persistDraft(): Promise<void> {
           alsoDeleteChips: false
         })
         if (!res.ok) {
-          saveStatus.value = 'error'
+          autosave.value = completePreferenceAutosaveFailure(autosave.value)
           showToastError(props.t('settings_personalization_err_failed'))
           return
         }
         preference.value = null
       }
-      lastSavedText.value = text
-      saveStatus.value = 'saved'
-      return
+      persistedText = text
+    } else {
+      const res = preference.value
+        ? await updateUserPreference({ id: preference.value.id, text: trimmed })
+        : await createUserPreference({ text: trimmed })
+      if (!res.ok) {
+        autosave.value = completePreferenceAutosaveFailure(autosave.value)
+        showToastError(props.t(`settings_personalization_err_${res.errorCode.toLowerCase()}`))
+        return
+      }
+      preference.value = res.preference
+      persistedText = res.preference.text
+      if (draftText.value.trim() === res.preference.text) {
+        suppressDraftWatch = true
+        draftText.value = res.preference.text
+        await nextTick()
+        suppressDraftWatch = false
+      }
     }
-    const res = preference.value
-      ? await updateUserPreference({ id: preference.value.id, text: trimmed })
-      : await createUserPreference({ text: trimmed })
-    if (!res.ok) {
-      saveStatus.value = 'error'
-      showToastError(props.t(`settings_personalization_err_${res.errorCode.toLowerCase()}`))
-      return
+    const done = completePreferenceAutosaveSuccess(autosave.value, {
+      persistedText,
+      draftText: draftText.value
+    })
+    autosave.value = {
+      status: done.status,
+      lastSavedText: done.lastSavedText,
+      resaveQueued: done.resaveQueued
     }
-    preference.value = res.preference
-    // 保留用户未 trim 的草稿观感，但对账用库内原文
-    lastSavedText.value = res.preference.text
-    if (draftText.value.trim() === res.preference.text) {
-      suppressDraftWatch = true
-      draftText.value = res.preference.text
-      await nextTick()
-      suppressDraftWatch = false
+    if (done.shouldResave) {
+      scheduleAutosave()
     }
-    saveStatus.value = 'saved'
   } catch {
-    saveStatus.value = 'error'
+    autosave.value = completePreferenceAutosaveFailure(autosave.value)
     showToastError(props.t('settings_personalization_err_failed'))
   }
 }
@@ -337,6 +376,7 @@ function clearImportPreview(): void {
   previewCandidates.value = []
   previewStatements.value = []
   previewUnrecognized.value = []
+  previewStatementsKeep.value = true
   aiConfirmPending.value = false
   previewParsePath.value = null
   previewQuotaCharged.value = null
@@ -376,6 +416,8 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
       previewCandidates.value = res.candidates.map(c => ({ ...c }))
       previewStatements.value = [...res.statementTexts]
       previewUnrecognized.value = [...res.unrecognized]
+      // 有候选走勾选 gated；无候选时模板原文默认可存
+      previewStatementsKeep.value = res.candidates.length > 0 ? true : res.statementTexts.length > 0
       return
     }
     previewParsePath.value = res.path
@@ -383,6 +425,11 @@ async function handlePreviewImport(confirmAi = false): Promise<void> {
     previewCandidates.value = res.candidates.map(c => ({ ...c }))
     previewStatements.value = [...res.statementTexts]
     previewUnrecognized.value = [...res.unrecognized]
+    // 消费 statementsKeepDefault：AI 无芯片默认不存 statements
+    previewStatementsKeep.value =
+      res.candidates.length > 0
+        ? res.statementsKeepDefault || res.candidates.some(c => c.selected)
+        : res.statementsKeepDefault
   } catch {
     showToastError(props.t('settings_personalization_err_parse_failed'))
   } finally {
@@ -1077,6 +1124,17 @@ watch(importPaste, () => {
           </div>
         </div>
 
+        <label v-if="showStatementsKeepToggle" class="settings-field-row">
+          <input v-model="previewStatementsKeep" type="checkbox" />
+          <span>{{ t('settings_personalization_keep_statements') }}</span>
+        </label>
+        <p
+          v-if="showStatementsKeepToggle && !previewStatementsKeep"
+          class="settings-field-row__hint"
+        >
+          {{ t('settings_personalization_statements_no_chips_hint') }}
+        </p>
+
         <fieldset class="settings-personalization-merge">
           <legend class="settings-field-row__label">
             {{ t('settings_personalization_merge_legend') }}
@@ -1104,10 +1162,11 @@ watch(importPaste, () => {
           {{ t('common_cancel') }}
         </AppButton>
         <AppButton
-          v-if="previewCandidates.length || previewStatements.length"
+          v-if="previewCandidates.length || previewStatements.length || selectedCandidateCount > 0"
           type="button"
           variant="filled"
           :busy="saveImportBusy"
+          :disabled="!statementTextForSave && selectedCandidateCount === 0"
           @click="handleSaveImport"
         >
           {{

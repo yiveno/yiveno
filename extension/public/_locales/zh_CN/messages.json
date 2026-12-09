@@ -4616,7 +4616,7 @@
     "message": "这段粘贴解析失败了。"
   },
   "settings_personalization_err_preference_text_too_long": {
-    "message": "这段说明太长了（最多 4000 字）。没有截断，请自行缩短。"
+    "message": "这段说明太长了（最多 20000 字）。没有截断，请自行缩短。"
   },
   "settings_personalization_err_preference_count_exceeded": {
     "message": "已有一段偏好说明。请直接改现有内容，不要再新建一段。"
@@ -4689,5 +4689,11 @@
   },
   "settings_personalization_chip_existing": {
     "message": "已存在"
+  },
+  "settings_personalization_keep_statements": {
+    "message": "同时保存这些偏好原文"
+  },
+  "settings_personalization_statements_no_chips_hint": {
+    "message": "没有提炼出芯片。原文默认不勾——只有你想保存时才勾选。"
   }
 }

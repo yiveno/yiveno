@@ -126,6 +126,34 @@ describe('savePreferenceImport', () => {
     expect(facts.every(f => f.sources.some(s => s.ref === 'imported:standalone'))).toBe(true)
   })
 
+  it('AI 无芯片含敏感段：默认 statementsKeep=false 不写 canonical', async () => {
+    const preview = mapPreferenceAiProposalToPreview({
+      statements: ['Sensitive\n- passport number', 'I like retrieval'],
+      chips: []
+    })
+    expect(preview.statementsKeepDefault).toBe(false)
+    // Panel 默认：keep=false → statementText 空；仅当用户显式 keep 才写入
+    const result = await savePreferenceImport({
+      ownerId: OWNER,
+      statementText: '',
+      mergeMode: 'append',
+      chips: []
+    })
+    // 空正文+空芯片：应用层仍 ok 但无写入（handler/UI 会拒）；此处测默认不灌敏感
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
+      return
+    }
+    expect(await userPreferencesRepository.listByOwner(OWNER)).toHaveLength(0)
+
+    // 对照：若错误地整段写入会含敏感 —— 默认路径不得如此
+    const wronglyKept = joinStatements(preview.statementTexts)
+    expect(wronglyKept).toContain('passport number')
+    const gatedDefault = preview.statementsKeepDefault ? wronglyKept : ''
+    expect(gatedDefault).toBe('')
+    expect(gatedDefault).not.toContain('passport number')
+  })
+
   it('append 空行追加；replace 覆盖全文', async () => {
     await savePreferenceImport({
       ownerId: OWNER,
