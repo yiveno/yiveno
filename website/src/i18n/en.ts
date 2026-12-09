@@ -278,7 +278,7 @@ export const en = {
 
   'privacy.meta.title': 'Privacy Policy · Yiveno',
   'privacy.meta.description':
-    'How Yiveno handles personal data for the Chromium extension (Edge and Chrome) and website: local-first memory, optional cloud sync, account, and AI.',
+    'How Yiveno handles personal data for the Chromium extension (Edge and Chrome) and website: on-device storage with minimal upload, optional cloud sync, account, and AI.',
   'privacy.title': 'Privacy Policy',
   'privacy.effective': 'Effective date: {date}',
   'privacy.translation_note':

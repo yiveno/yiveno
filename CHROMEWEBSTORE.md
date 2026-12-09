@@ -74,7 +74,7 @@ English
 2. **Capture** — Selection on a page with “Save to Yiveno” (toolbar or context menu); optional note field.
 3. **Vault** — Browsable list/tree of saved items with favicons and saved dates.
 4. **Omnibox quick jump** — Address bar `yi` keyword with a matching suggestion (optional).
-5. **Settings** — Privacy/sync toggles; emphasize local-first and opt-in cloud (optional).
+5. **Settings** — Privacy/sync toggles; emphasize on-device storage / minimal upload and opt-in cloud (optional).
 
 ## Permissions Justification
 

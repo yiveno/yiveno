@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  parseCaptureBookmarkPayload,
-  parseCaptureTextExcerptPayload
-} from '@/core/messaging/memory-messages'
+import { parseCaptureTextExcerptPayload } from '@/core/messaging/memory-messages'
 
 describe('CAPTURE payload tabId/windowId', () => {
   it('parseCaptureTextExcerptPayload 接受 tabId + windowId', () => {
@@ -58,20 +55,6 @@ describe('CAPTURE payload tabId/windowId', () => {
         viewport: { width: 800, height: 600 },
         devicePixelRatio: 2
       }
-    })
-  })
-
-  it('parseCaptureBookmarkPayload 接受 windowId', () => {
-    expect(
-      parseCaptureBookmarkPayload({
-        title: 'Docs',
-        url: 'https://example.com/docs',
-        windowId: 0
-      })
-    ).toMatchObject({
-      title: 'Docs',
-      url: 'https://example.com/docs',
-      windowId: 0
     })
   })
 

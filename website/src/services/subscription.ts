@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com'
+const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com')
+  .trim()
+  .replace(/\/$/, '')
 
 /** 与 Worker `/api/website/subscription` 响应对齐。 */
 export interface UserSubscription {

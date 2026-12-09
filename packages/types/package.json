@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./subscription": "./src/subscription.ts",
-    "./payment": "./src/payment.ts"
+    "./payment": "./src/payment.ts",
+    "./billing-plan": "./src/billing-plan.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

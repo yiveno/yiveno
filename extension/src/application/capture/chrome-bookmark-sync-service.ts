@@ -53,12 +53,6 @@ let pendingHydratePromise: Promise<void> | null = null
  */
 let fullRepairDoneThisSwSession = false
 
-/** 用户是否已授权一次性书签导入（GS / Settings 重新导入）。 */
-export async function isChromeBookmarkIngestEnabled(): Promise<boolean> {
-  const settings = await getUserSettings()
-  return settings.chromeBookmarkIngestEnabled
-}
-
 /** 用户是否开启持续书签同步（bookmarks.* / repair / reconcile）。 */
 export async function isChromeBookmarkSyncEnabled(): Promise<boolean> {
   const settings = await getUserSettings()

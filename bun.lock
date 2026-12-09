@@ -36,6 +36,7 @@
       "dependencies": {
         "@yiveno/design-tokens": "workspace:*",
         "@yiveno/probe": "workspace:*",
+        "@yiveno/types": "workspace:*",
         "vue": "^3.5.46",
         "zod": "^4.6.7",
       },
@@ -100,6 +101,7 @@
         "@astrojs/vue": "^7.1.6",
         "@supabase/supabase-js": "^2.120.0",
         "@yiveno/design-tokens": "workspace:*",
+        "@yiveno/types": "workspace:*",
         "astro": "^7.4.14",
         "vue": "^3.5.46",
       },

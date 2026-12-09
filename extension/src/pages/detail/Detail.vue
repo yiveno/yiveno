@@ -58,7 +58,7 @@ const noteDraft = ref('')
 const noteError = ref('')
 /** 打开附注编辑前的触发按钮，退出后还原焦点（UIUX-25） */
 const noteEditTriggerEl = ref<HTMLElement | null>(null)
-const { error: showToastError } = useAppToast()
+const { error: showToastError, success: showToastSuccess } = useAppToast()
 
 const excerpt = computed((): TextExcerptMemoryItem | null => {
   const current = item.value
@@ -115,6 +115,7 @@ async function copySelectedTextOriginal(): Promise<void> {
   }
   try {
     await navigator.clipboard.writeText(text)
+    showToastSuccess(t('detail_copy_original_done'))
   } catch {
     showToastError(t('detail_copy_original_failed'))
   }

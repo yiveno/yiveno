@@ -3,14 +3,11 @@
  * 结账权威在 Dodo Product；客户端只传 plan id。
  */
 
+import type { BillingPlanId } from '@yiveno/types'
+
 import type { Env } from '../../types/env'
 
-/** 可结账的套餐。 */
-export type BillingPlanId =
-  | 'pro_monthly' // 标准月付
-  | 'pro_annual' // 标准年付
-  | 'founding_monthly' // Founding 月付（实验）
-  | 'founding_annual' // Founding 年付（实验）
+export type { BillingPlanId }
 
 export type BillingPlanPublic = {
   id: BillingPlanId

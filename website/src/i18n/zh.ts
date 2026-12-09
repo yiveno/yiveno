@@ -83,11 +83,11 @@ export const zh = {
   'login.error.otpInvalid': '验证码无效或已过期。请重新获取一个。',
 
   'uninstall.meta.title': '简单说两句 · Yiveno',
-  'uninstall.meta.description': '卸载 Yiveno 扩展后可选填写反馈。官网登录与资料库不受影响。',
+  'uninstall.meta.description': '卸载 Yiveno 扩展后可选填写反馈。官网登录与金库不受影响。',
 
   'uninstall.feedback.title': '是什么让你离开？',
   'uninstall.feedback.lede':
-    '完全可选。一两句话能帮我们把「找到你存过的东西」做得更好——官网登录和资料库都还在。',
+    '完全可选。一两句话能帮我们把「找到你存过的东西」做得更好——官网登录和金库都还在。',
   'uninstall.feedback.supportHintBefore': '遇到 bug 或账号问题？',
   'uninstall.feedback.supportHintLink': '发邮件到 support@yiveno.com',
   'uninstall.feedback.supportHintAfter': '——我们会在那里回复。',
@@ -113,7 +113,7 @@ export const zh = {
   'uninstall.feedback.error.rateLimited': '这个网络请求太频繁了，稍后再试一次。',
   'uninstall.feedback.error.sendFailed': '没发出去 — 再试一次？',
 
-  'uninstall.feedback.revokeFailed': '后台静默退出没完成。你的官网登录和资料库没有变化。',
+  'uninstall.feedback.revokeFailed': '后台静默退出没完成。你的官网登录和金库没有变化。',
 
   'uninstall.done.title': '谢谢，这很有帮助',
   'uninstall.done.lede': '我们会用它把找东西体验做得更好。',
@@ -392,7 +392,7 @@ export const zh = {
     '用日常语言输入一条线索——不必记得确切标题。Yiveno 会排出与你记忆最贴近的邻域。置顶建议只是建议；哪一条对，由你决定。',
   'faq.data.q': '我的数据存在哪里？',
   'faq.data.a':
-    '默认情况下，你存下的内容留在本机（本地 IndexedDB）。登录本身不会上传资料库。摘录云同步是可选的，并绑定账户。我们不出售你的收藏，也不用你存过的内容训练公开模型。',
+    '默认情况下，你存下的内容留在本机（本地 IndexedDB）。登录本身不会上传金库。摘录云同步是可选的，并绑定账户。我们不出售你的收藏，也不用你存过的内容训练公开模型。',
   'faq.pricing.q': 'Free 和 Pro 有什么区别？',
   'faq.pricing.a':
     '本机找东西的质量，Free 与 Pro 相同。Free 为 $0。Pro 展示价为每月 $7.99 或每年 $59.99（美元），并增加跨设备摘录同步，以及更高的云端线索协助额度。结账以美元标价；收据上的本地货币可能反映汇率。',

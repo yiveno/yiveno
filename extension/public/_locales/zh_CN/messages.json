@@ -1734,7 +1734,7 @@
     "message": "须先开启 AI 功能。"
   },
   "settings_content_extract_beyond_scan_cap_status": {
-    "message": "你的库比较大：上次提炼扫描越过了最新 5000 条摘录，较旧的摘要不会被悄悄跳过。"
+    "message": "你的金库比较大：上次提炼扫描越过了最新 5000 条摘录，较旧的摘要不会被悄悄跳过。"
   },
   "vault_extracted_badge": {
     "message": "已提炼"
@@ -2648,6 +2648,9 @@
   },
   "detail_copy_original_failed": {
     "message": "无法复制"
+  },
+  "detail_copy_original_done": {
+    "message": "已复制"
   },
   "error_memory_not_found": {
     "message": "找不到这条记忆。可能已删除。"

@@ -16,9 +16,10 @@ import { tAccountSyncError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import type { LoginMigrationRecommendedAction } from '@/application/identity/login-migration'
+import type { LoginMigrationAction } from '@/core/messaging/account-sync-messages'
 
-/** 当前进行中的迁移动作（供分按钮 busy） */
-export type LoginMigrationAction = 'import' | 'export' | 'delete'
+/** 当前进行中的迁移动作（供分按钮 busy）；类型权威在 account-sync-messages。 */
+export type { LoginMigrationAction }
 
 export function useLoginMigrationDialog() {
   const { success: showToastSuccess } = useAppToast()

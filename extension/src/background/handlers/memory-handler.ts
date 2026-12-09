@@ -1,6 +1,5 @@
 import { isCodedError } from '@/core/common/coded-error'
 import { optionalProp } from '@/core/common/optional-props'
-import { isChromeBookmarkIngestEnabled } from '@/application/capture/chrome-bookmark-sync-service'
 import { invalidateBookmarkVaultTreeOnChromeChange } from '@/background/handlers/import-handler'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { memoryItemService } from '@/application/memory/memory-item-service'
@@ -22,7 +21,6 @@ import type {
 } from '@/core/messaging/memory-messages'
 import {
   MemoryErrorCodeSchema,
-  parseCaptureBookmarkPayload,
   parseCaptureRegionPreviewPayload,
   parseCaptureManualTextExcerptPayload,
   parseCaptureTextExcerptPayload,
@@ -73,46 +71,6 @@ function toErrorResponse(errorCode: MemoryErrorCode, error?: unknown): MemoryBac
     return { ok: false, errorCode: code, error }
   }
   return { ok: false, errorCode: code }
-}
-
-/** 捕获 Bookmark MemoryItem。 */
-export async function handleCaptureBookmark(payload: unknown): Promise<MemoryBackgroundResponse> {
-  const startedAt = flowStart('Capture', '捕获书签')
-  try {
-    if (!(await isChromeBookmarkIngestEnabled())) {
-      flowOk('Capture', '捕获书签', startedAt, {
-        ok: false,
-        errorCode: 'BOOKMARK_INGEST_DISABLED'
-      })
-      return toErrorResponse('BOOKMARK_INGEST_DISABLED')
-    }
-    const input = parseCaptureBookmarkPayload(payload)
-    const item = await memoryItemService.captureBookmark({
-      payload: {
-        title: input.title,
-        url: input.url,
-        faviconUrl: input.faviconUrl
-      },
-      captureEntry: input.captureEntry ?? 'popup'
-    })
-    // Capture 新建书签写入 byUrl/note/savedAt 对齐表，须失效
-    invalidateBookmarkSyncAlignmentCache()
-    flowOk('Capture', '捕获书签', startedAt, {
-      id: item.id,
-      entry: input.captureEntry ?? 'popup',
-      url: previewText(input.url, 120)
-    })
-    void capturePagePreviewOnSave({
-      pageUrl: input.url,
-      ...optionalProp('windowId', input.windowId)
-    }).catch(error => {
-      logger.warn('PagePreview', '保存书签后截图失败', error)
-    })
-    return { ok: true, item }
-  } catch (error) {
-    flowFail('Capture', '捕获书签', startedAt, error)
-    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
-  }
 }
 
 /**

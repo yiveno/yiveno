@@ -145,7 +145,7 @@ https://yiveno.com/privacy
 
 - Same MV3 ZIP as Chrome Web Store submission (`bun run --cwd extension build:prod` strips localhost Worker host).
 - Do not claim “Chrome-only” in Edge listing copy.
-- Local-first vault; neighborhood Find, not oracle single answer.
+- On-device vault with minimal upload; neighborhood Find, not oracle single answer.
 - Manual ZIP sideload is **not** the mainland primary path (ADR-020).
 
 <!-- 维护（非审核文案）：ADR-030 触发条件见文件头注记；胶囊 / 阅读时回响上线前须同批改 Single Purpose + Content scripts（与 CHROMEWEBSTORE.md 对齐）。 -->

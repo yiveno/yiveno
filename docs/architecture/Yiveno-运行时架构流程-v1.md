@@ -259,15 +259,14 @@ flowchart LR
 
 **触发入口（按现行主路径）**
 
-| 源                            | 路径                                                                                                                        | 备注                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| 划词浮层                      | `content/selection-toolbar` → `background-client.captureTextExcerpt` → `CAPTURE_TEXT_EXCERPT`                               | `captureEntry` 如 toolbar / shortcut             |
-| 右键菜单                      | `listeners/context-menu` → `captureTextExcerptFromContextMenu`（**listener 直调 application**，不经 UI messaging）          | `captureEntry: 'context_menu'`                   |
-| **书签（配角库存 · 主灌库）** | Chrome 原生加书签 → `listeners/chrome-bookmark-sync`（须开启持续**灌库** ingest；≠ 云同步）→ `chrome-bookmark-sync-service` | **不是**用户在扩展里点「Capture Bookmark」才入库 |
-| 显式 `CAPTURE_BOOKMARK`       | 仍保留 message / handler                                                                                                    | 非日常主入口；默认 entry 历史残留可能为 `popup`  |
-| Getting Started / 导入        | import handlers + 第三方语料导入等                                                                                          | 见产品文档 §5.8 / import 消息域                  |
+| 源                            | 路径                                                                                                                        | 备注                                                                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 划词浮层                      | `content/selection-toolbar` → `background-client.captureTextExcerpt` → `CAPTURE_TEXT_EXCERPT`                               | `captureEntry` 如 toolbar / shortcut                                 |
+| 右键菜单                      | `listeners/context-menu` → `captureTextExcerptFromContextMenu`（**listener 直调 application**，不经 UI messaging）          | `captureEntry: 'context_menu'`                                       |
+| **书签（配角库存 · 主灌库）** | Chrome 原生加书签 → `listeners/chrome-bookmark-sync`（须开启持续**灌库** ingest；≠ 云同步）→ `chrome-bookmark-sync-service` | Chrome 拥有书签；Yiveno 只读索引；**无**显式 `CAPTURE_BOOKMARK` 消息 |
+| Getting Started / 导入        | import handlers + 第三方语料导入等                                                                                          | 见产品文档 §5.8 / import 消息域                                      |
 
-落库后（经 `memoryItemService.captureTextExcerpt` / `captureBookmark`）：**稀疏异步** `scheduleAsyncMemoryLlmEnrichment` + `scheduleAsyncMemoryEmbedding`（enrichment 写回 **不**改 `updatedAt`；失败/关 AI/配额跳过不挡 Capture 返回）。书签 Chrome→IDB 灌库走 `upsertBookmarkFromChrome`，**不**经本图 messaging。
+落库后（经 `memoryItemService.captureTextExcerpt`；书签灌库经 `upsertBookmarkFromChrome`）：摘录路径 **稀疏异步** `scheduleAsyncMemoryLlmEnrichment` + `scheduleAsyncMemoryEmbedding`（enrichment 写回 **不**改 `updatedAt`；失败/关 AI/配额跳过不挡 Capture 返回）。书签 Chrome→IDB 灌库**不**经本图 messaging。
 
 **运行时链路（划词 messaging → Text Excerpt）**
 
@@ -309,7 +308,7 @@ sequenceDiagram
 ### 3.1.1 Bookmark：Chrome → IndexedDB 灌库（≠ 划词 Capture · 不上云）
 
 > **本图范围：** Chrome 书签树 → 本机 `MemoryItem type=bookmark` → 倒排可检索。  
-> **不是**划词 `CAPTURE_TEXT_EXCERPT`；**不是** `CAPTURE_BOOKMARK` 日常主入口；**不是** Pro **云同步**（ADR-017 书签不上云；模块名 `*-bookmark-sync*` ≠ Cloud Sync）。  
+> **不是**划词 `CAPTURE_TEXT_EXCERPT`；**不是** Pro **云同步**（ADR-017 书签不上云；模块名 `*-bookmark-sync*` ≠ Cloud Sync）。  
 > **权限：** manifest `"bookmarks"`；写路径须 `chromeBookmarkIngestEnabled`（默认关；GS Import / Settings 开灌库）。
 
 **关键点**
@@ -375,7 +374,7 @@ sequenceDiagram
   Note over IDB: 本机 Recall 可读（listForKeywordRecall）<br/>书签不上云（ADR-017）
 ```
 
-> **故意不画：** GS/Settings 进度 UI、文件夹只读树、embedding 队列内部、`CAPTURE_BOOKMARK` 旁路、Pro 云同步。  
+> **故意不画：** GS/Settings 进度 UI、文件夹只读树、embedding 队列内部、Pro 云同步。  
 > **full repair 触发（已实现）：** ① 导入 finalize / 自动路径：成功后写入持久化完成标记（时间戳 + 数据版本）；无 `force` 且标记有效则跳过全量（SW 重启不重跑）；未变 Chrome 字段的 upsert 跳过 put、不刷 `updatedAt`；② 灌库开启时**每日** `chrome.alarms` → `repairChromeBookmarksWithMemory({ force: true })`（绕过完成标记；见 `listeners/chrome-bookmark-repair-alarm.ts`）。**禁止**把 `force: true` 归因于 Settings 手动修复——产品 Normative **禁止** Settings 暴露「修复」类用户操作；Settings 仅开/关灌库（可触发 `ensureChromeBookmarksImported`）。
 
 ### 3.2 Recall：用线索找（现行 = Hybrid 主路径）

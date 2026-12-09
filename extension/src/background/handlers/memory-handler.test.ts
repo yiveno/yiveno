@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/local-profile'
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import {
-  handleCaptureBookmark,
   handleCaptureTextExcerpt,
   handleDeleteMemoryItem,
   handleGetMemoryItem,
@@ -15,6 +14,7 @@ import {
   handleSearchVaultItems,
   handleUpdateMemoryNote
 } from '@/background/handlers/memory-handler'
+import { memoryItemService } from '@/application/memory/memory-item-service'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 import { EXCERPT_CAPTURE_COUNT_LOCAL_KEY } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
@@ -85,33 +85,10 @@ describe('memory-handler', () => {
     }
   })
 
-  it('handleCaptureBookmark 写入并返回 MemoryItem', async () => {
-    const alignmentCache = await import('@/application/memory/bookmark-sync-alignment-cache')
-    const invalidateSpy = vi.spyOn(alignmentCache, 'invalidateBookmarkSyncAlignmentCache')
-
-    const response = await handleCaptureBookmark({
-      title: 'Yiveno',
-      url: 'https://yiveno.com'
-    })
-
-    expect(response.ok).toBe(true)
-    if (!response.ok || !('item' in response)) {
-      return
-    }
-
-    expect(response.item.type).toBe('bookmark')
-    if (response.item.type !== 'bookmark') {
-      return
-    }
-    expect(response.item.payload.title).toBe('Yiveno')
-    expect(invalidateSpy).toHaveBeenCalledOnce()
-    invalidateSpy.mockRestore()
-  })
-
   it('handleListMemoryItems 返回当前用户条目', async () => {
-    await handleCaptureBookmark({
-      title: 'First',
-      url: 'https://first.example.com'
+    await memoryItemService.captureBookmark({
+      payload: { title: 'First', url: 'https://first.example.com' },
+      captureEntry: 'popup'
     })
 
     const response = await handleListMemoryItems({ limit: 10 })
@@ -142,11 +119,6 @@ describe('memory-handler', () => {
     expect(response.items).toHaveLength(2)
     expect(response.total).toBe(3)
     expect(response.total).not.toBe(response.items.length)
-  })
-
-  it('handleCaptureBookmark 拒绝非法 payload', async () => {
-    const response = await handleCaptureBookmark({ title: '', url: 'not-a-url' })
-    expect(response.ok).toBe(false)
   })
 
   it('handleCaptureTextExcerpt 可写入 clues.note', async () => {
@@ -286,17 +258,13 @@ describe('memory-handler', () => {
   })
 
   it('handleUpdateMemoryNote 可为书签事后补注', async () => {
-    const captured = await handleCaptureBookmark({
-      title: 'Retention analysis',
-      url: 'https://example.com/retention'
+    const captured = await memoryItemService.captureBookmark({
+      payload: { title: 'Retention analysis', url: 'https://example.com/retention' },
+      captureEntry: 'popup'
     })
-    expect(captured.ok).toBe(true)
-    if (!captured.ok || !('item' in captured)) {
-      return
-    }
 
     const updated = await handleUpdateMemoryNote({
-      id: captured.item.id,
+      id: captured.id,
       note: 'plan for the leadership review'
     })
     expect(updated.ok).toBe(true)
@@ -306,7 +274,7 @@ describe('memory-handler', () => {
     expect(updated.item.clues.note).toBe('plan for the leadership review')
 
     const cleared = await handleUpdateMemoryNote({
-      id: captured.item.id,
+      id: captured.id,
       note: ''
     })
     expect(cleared.ok).toBe(true)
@@ -443,23 +411,19 @@ describe('memory-handler', () => {
   })
 
   it('handleRecordRecallDismiss 写回 dismissCount', async () => {
-    const captured = await handleCaptureBookmark({
-      title: 'dismissible bookmark',
-      url: 'https://dismiss-handler.example.com'
+    const captured = await memoryItemService.captureBookmark({
+      payload: { title: 'dismissible bookmark', url: 'https://dismiss-handler.example.com' },
+      captureEntry: 'popup'
     })
-    expect(captured.ok).toBe(true)
-    if (!captured.ok || !('item' in captured)) {
-      return
-    }
 
-    const response = await handleRecordRecallDismiss({ ids: [captured.item.id] })
+    const response = await handleRecordRecallDismiss({ ids: [captured.id] })
     expect(response.ok).toBe(true)
     if (!response.ok || !('updated' in response)) {
       return
     }
     expect(response.updated).toBe(1)
 
-    const fetched = await handleGetMemoryItem({ id: captured.item.id })
+    const fetched = await handleGetMemoryItem({ id: captured.id })
     expect(fetched.ok).toBe(true)
     if (!fetched.ok || !('item' in fetched)) {
       return

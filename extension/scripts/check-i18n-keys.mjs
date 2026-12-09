@@ -92,12 +92,19 @@ if (forbiddenViolations.length > 0) {
     .map(v => `${v.key} (${v.matched})`)
     .join(', ')
   const suffix = forbiddenViolations.length > 8 ? ` …共 ${forbiddenViolations.length} 条` : ''
-  errors.push(`产品面禁用词 Search: ${preview}${suffix}`)
+  errors.push(`产品面禁用词 Search/Library: ${preview}${suffix}`)
 }
 
 const zhSearchHits = [...zh].filter(key => /搜索/.test(zhMessages[key]?.message ?? ''))
 if (zhSearchHits.length > 0) {
   errors.push(`zh_CN 含禁用「搜索」: ${zhSearchHits.slice(0, 8).join(', ')}`)
+}
+
+const zhLibraryHits = [...zh].filter(key =>
+  /资料库|\bLibrary\b/i.test(zhMessages[key]?.message ?? '')
+)
+if (zhLibraryHits.length > 0) {
+  errors.push(`zh_CN 含禁用「资料库/Library」: ${zhLibraryHits.slice(0, 8).join(', ')}`)
 }
 
 if (errors.length > 0) {

@@ -13,3 +13,5 @@ export type {
 } from './subscription'
 
 export type { PaymentRecord, PaymentStatus } from './payment'
+
+export type { BillingPlanId } from './billing-plan'

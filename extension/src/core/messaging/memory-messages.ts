@@ -19,14 +19,6 @@ const capturePreviewTabContextSchema = {
   windowId: z.number().int().nonnegative().optional()
 }
 
-const captureBookmarkPayloadSchema = z.object({
-  title: z.string().min(1),
-  url: z.url(),
-  faviconUrl: z.url().optional(),
-  captureEntry: CaptureEntrySchema.optional(),
-  ...capturePreviewTabContextSchema
-})
-
 /** 框选几何：CSS viewport 矩形 + viewport 尺寸 + DPR（裁剪换算用；禁止 DPR 直乘位图）。 */
 const regionCaptureGeometrySchema = z.object({
   rect: z.object({
@@ -168,13 +160,6 @@ export const MemoryErrorCodeSchema = z.enum([
 ])
 
 export type MemoryErrorCode = z.infer<typeof MemoryErrorCodeSchema>
-
-/** 捕获 Bookmark MemoryItem。 */
-export type CaptureBookmarkMessage = {
-  scope: BackgroundMessageScope
-  type: 'CAPTURE_BOOKMARK'
-  payload: z.infer<typeof captureBookmarkPayloadSchema>
-}
 
 /** 捕获 Text Excerpt MemoryItem。 */
 export type CaptureTextExcerptMessage = {
@@ -322,7 +307,6 @@ export type CaptureEchoOpenClickedMessage = {
 }
 
 export type MemoryBackgroundMessage =
-  | CaptureBookmarkMessage
   | CaptureTextExcerptMessage
   | CaptureManualTextExcerptMessage
   | CaptureRegionPreviewMessage
@@ -459,10 +443,6 @@ export type MemoryBackgroundResponse =
   | CaptureEchoShownResponse
   | CaptureEchoOpenClickedResponse
   | MemoryItemErrorResponse
-
-export function parseCaptureBookmarkPayload(value: unknown) {
-  return captureBookmarkPayloadSchema.parse(value)
-}
 
 export function parseCaptureTextExcerptPayload(value: unknown) {
   return captureTextExcerptPayloadSchema.parse(value)

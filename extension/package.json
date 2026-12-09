@@ -50,6 +50,7 @@
   "dependencies": {
     "@yiveno/design-tokens": "workspace:*",
     "@yiveno/probe": "workspace:*",
+    "@yiveno/types": "workspace:*",
     "vue": "^3.5.46",
     "zod": "^4.6.7"
   },

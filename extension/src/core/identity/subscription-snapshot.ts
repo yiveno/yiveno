@@ -1,4 +1,7 @@
+import type { BillingPlanId } from '@yiveno/types'
 import { z } from 'zod'
+
+export type { BillingPlanId }
 
 /**
  * 订阅层级（与云端 subscriptions.tier 对齐）。
@@ -31,7 +34,7 @@ export const SubscriptionStatusSchema = z.enum([
 ])
 
 /**
- * 计费套餐 id（与 worker plans.ts BillingPlanId 对齐）。
+ * 计费套餐 id（与 `@yiveno/types` BillingPlanId 对齐）。
  * 旧本地快照 / 旧 Worker 可缺此字段 → 按未知处理，只显示通用 Pro 文案。
  */
 export const BillingPlanIdSchema = z.enum([
@@ -39,9 +42,7 @@ export const BillingPlanIdSchema = z.enum([
   'pro_annual', // 标准年付
   'founding_monthly', // Founding 月付
   'founding_annual' // Founding 年付
-])
-
-export type BillingPlanId = z.infer<typeof BillingPlanIdSchema>
+]) satisfies z.ZodType<BillingPlanId>
 
 /** 扩展本地缓存的订阅快照（chrome.storage.local）。 */
 export const SubscriptionSnapshotSchema = z.object({

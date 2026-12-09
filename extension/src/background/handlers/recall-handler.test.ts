@@ -6,10 +6,10 @@ import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/lo
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import { handleRecallWithClue } from '@/background/handlers/recall-handler'
 import {
-  handleCaptureBookmark,
   handleRecordMemoryOpen,
   handleRecordRecallDismiss
 } from '@/background/handlers/memory-handler'
+import { memoryItemService } from '@/application/memory/memory-item-service'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 
 type StorageMap = Record<string, unknown>
@@ -78,9 +78,9 @@ describe('recall-handler', () => {
   })
 
   it('handleRecallWithClue 返回 Top Pick', async () => {
-    await handleCaptureBookmark({
-      title: 'Retention analysis guide',
-      url: 'https://example.com/retention'
+    await memoryItemService.captureBookmark({
+      payload: { title: 'Retention analysis guide', url: 'https://example.com/retention' },
+      captureEntry: 'popup'
     })
 
     const response = await handleRecallWithClue({
@@ -114,20 +114,16 @@ describe('recall-handler', () => {
   })
 
   it('否定反馈后同线索应改选竞争者', async () => {
-    const preferred = await handleCaptureBookmark({
-      title: 'Yiveno Design Principles',
-      url: 'https://docs.yiveno.com/design'
+    const preferred = await memoryItemService.captureBookmark({
+      payload: { title: 'Yiveno Design Principles', url: 'https://docs.yiveno.com/design' },
+      captureEntry: 'popup'
     })
-    const alternative = await handleCaptureBookmark({
-      title: 'Yiveno Product Doc',
-      url: 'https://docs.yiveno.com/product'
+    const alternative = await memoryItemService.captureBookmark({
+      payload: { title: 'Yiveno Product Doc', url: 'https://docs.yiveno.com/product' },
+      captureEntry: 'popup'
     })
-    expect(preferred.ok && alternative.ok).toBe(true)
-    if (!preferred.ok || !('item' in preferred) || !alternative.ok || !('item' in alternative)) {
-      return
-    }
 
-    const opened = await handleRecordMemoryOpen({ id: preferred.item.id })
+    const opened = await handleRecordMemoryOpen({ id: preferred.id })
     expect(opened.ok).toBe(true)
 
     const before = await handleRecallWithClue({
@@ -139,10 +135,10 @@ describe('recall-handler', () => {
     if (!before.ok) {
       return
     }
-    expect(before.result.topPick?.item.id).toBe(preferred.item.id)
+    expect(before.result.topPick?.item.id).toBe(preferred.id)
 
     for (let i = 0; i < 3; i += 1) {
-      const dismissed = await handleRecordRecallDismiss({ ids: [preferred.item.id] })
+      const dismissed = await handleRecordRecallDismiss({ ids: [preferred.id] })
       expect(dismissed.ok).toBe(true)
     }
 
@@ -155,8 +151,8 @@ describe('recall-handler', () => {
     if (!after.ok) {
       return
     }
-    expect(after.result.topPick?.item.id).toBe(alternative.item.id)
-    expect(after.result.topPick?.item.id).not.toBe(preferred.item.id)
+    expect(after.result.topPick?.item.id).toBe(alternative.id)
+    expect(after.result.topPick?.item.id).not.toBe(preferred.id)
   })
 
   it('多轮 context：短补充 yesterday 承接 prior 内容词', async () => {
@@ -167,9 +163,9 @@ describe('recall-handler', () => {
     try {
       vi.setSystemTime(captureYesterdayMs)
 
-      await handleCaptureBookmark({
-        title: 'Li Bai poem notes',
-        url: 'https://example.com/li-bai'
+      await memoryItemService.captureBookmark({
+        payload: { title: 'Li Bai poem notes', url: 'https://example.com/li-bai' },
+        captureEntry: 'popup'
       })
 
       vi.setSystemTime(recallNowMs)
@@ -212,24 +208,20 @@ describe('recall-handler', () => {
   })
 
   it('context.dismissedIds 硬排除候选', async () => {
-    const preferred = await handleCaptureBookmark({
-      title: 'Yiveno Alpha Doc',
-      url: 'https://docs.yiveno.com/alpha'
+    const preferred = await memoryItemService.captureBookmark({
+      payload: { title: 'Yiveno Alpha Doc', url: 'https://docs.yiveno.com/alpha' },
+      captureEntry: 'popup'
     })
-    const alternative = await handleCaptureBookmark({
-      title: 'Yiveno Beta Doc',
-      url: 'https://docs.yiveno.com/beta'
+    const alternative = await memoryItemService.captureBookmark({
+      payload: { title: 'Yiveno Beta Doc', url: 'https://docs.yiveno.com/beta' },
+      captureEntry: 'popup'
     })
-    expect(preferred.ok && alternative.ok).toBe(true)
-    if (!preferred.ok || !('item' in preferred) || !alternative.ok || !('item' in alternative)) {
-      return
-    }
 
     const withDismiss = await handleRecallWithClue({
       clue: 'Yiveno',
       source: 'sidepanel',
       recallId: 'test-with-dismiss',
-      context: { dismissedIds: [preferred.item.id] }
+      context: { dismissedIds: [preferred.id] }
     })
     expect(withDismiss.ok).toBe(true)
     if (!withDismiss.ok) {
@@ -240,7 +232,7 @@ describe('recall-handler', () => {
       withDismiss.result.topPick?.item.id,
       ...withDismiss.result.alsoPossible.map(m => m.item.id)
     ].filter(Boolean)
-    expect(ids).not.toContain(preferred.item.id)
-    expect(ids).toContain(alternative.item.id)
+    expect(ids).not.toContain(preferred.id)
+    expect(ids).toContain(alternative.id)
   })
 })

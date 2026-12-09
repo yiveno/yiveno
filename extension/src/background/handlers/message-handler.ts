@@ -65,7 +65,6 @@ import {
   handleResolveCaptureEcho
 } from '@/background/handlers/capture-echo-handler'
 import {
-  handleCaptureBookmark,
   handleCaptureManualTextExcerpt,
   handleCaptureRegionPreview,
   handleCaptureTextExcerpt,
@@ -210,8 +209,6 @@ async function dispatchBackgroundMessage(
       return handleClearLocalMemory()
     case 'CLEAR_LOCAL_RECALL_ADAPTATION':
       return handleClearLocalRecallAdaptation()
-    case 'CAPTURE_BOOKMARK':
-      return handleCaptureBookmark(mergeCapturePreviewTabContext(message.payload, sender))
     case 'CAPTURE_TEXT_EXCERPT':
       return handleCaptureTextExcerpt(mergeCapturePreviewTabContext(message.payload, sender))
     case 'CAPTURE_MANUAL_TEXT_EXCERPT':

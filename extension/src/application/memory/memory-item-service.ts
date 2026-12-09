@@ -47,7 +47,7 @@ export class MemoryItemService {
   /**
    * 从 Chrome 书签 upsert Bookmark MemoryItem。
    * **不**调度 LLM enrichment / embedding：sync/reconcile / bulk 可能成千上万条。
-   * 增量 created/changed 由 `chrome-bookmark-sync-service` 单条入队；用户主动 Capture 仍经 {@link captureBookmark} 调度。
+   * 增量 created/changed 由 `chrome-bookmark-sync-service` 单条入队；显式单条写入仍可经 {@link captureBookmark}（测试 / 内部）。
    */
   async upsertBookmarkFromChrome(input: CreateBookmarkInput): Promise<MemoryItem> {
     const { item } = await this.repository.upsertBookmarkFromChrome(input)

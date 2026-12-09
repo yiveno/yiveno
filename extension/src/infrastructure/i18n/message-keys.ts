@@ -754,6 +754,7 @@ export const MESSAGE_KEYS = [
   'detail_excerpt_view_original',
   'detail_copy_original',
   'detail_copy_original_failed',
+  'detail_copy_original_done',
   'error_memory_not_found',
   'error_memory_operation_failed',
   'error_capture_unsavable_page',

@@ -28,9 +28,16 @@ describe('product-surface-label-policy', () => {
     expect(findProductSurfaceLabelViolation('Find again')).toBeNull()
   })
 
-  it('assertProductSurfaceLabelAllowed 拒绝 Search', () => {
+  it('assertProductSurfaceLabelAllowed 拒绝 Search / Library', () => {
     expect(() => assertProductSurfaceLabelAllowed('Search memories')).toThrow(/Search/)
+    expect(() => assertProductSurfaceLabelAllowed('Open your Library')).toThrow(/Library/i)
     expect(() => assertProductSurfaceLabelAllowed('Find again')).not.toThrow()
+    expect(() => assertProductSurfaceLabelAllowed('Open your vault')).not.toThrow()
+  })
+
+  it('findProductSurfaceLabelViolation 命中 Library，vault 不命中', () => {
+    expect(findProductSurfaceLabelViolation('Your library is large')).toBe('library')
+    expect(findProductSurfaceLabelViolation('Your vault is large')).toBeNull()
   })
 
   it('scanEnMessagesForProductSurfaceViolations 对全量 en messages 无禁用词', () => {

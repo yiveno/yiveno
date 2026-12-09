@@ -2,17 +2,13 @@
  * 官网计费 API（Worker）。
  */
 
-const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com').replace(
-  /\/$/,
-  ''
-)
+import type { BillingPlanId } from '@yiveno/types'
 
-/** 可结账套餐。 */
-export type BillingPlanId =
-  | 'pro_monthly' // 标准月付
-  | 'pro_annual' // 标准年付
-  | 'founding_monthly' // Founding 月付
-  | 'founding_annual' // Founding 年付
+const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL || 'https://api.yiveno.com')
+  .trim()
+  .replace(/\/$/, '')
+
+export type { BillingPlanId }
 
 /**
  * 创建 hosted checkout 的结果。
