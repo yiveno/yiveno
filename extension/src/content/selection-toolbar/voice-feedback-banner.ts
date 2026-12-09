@@ -36,7 +36,7 @@ const BANNER_COMPONENT_CSS = `
     border-radius: var(--radius-lg);
     background: var(--surface-raised);
     box-shadow: var(--shadow-ink-sm);
-    color: var(--sage-dark);
+    color: var(--accent-hover);
   }
   .banner__body {
     display: grid;
@@ -48,13 +48,14 @@ const BANNER_COMPONENT_CSS = `
     margin: 0;
     font: 600 13px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--sage-dark);
+    color: var(--accent-hover);
   }
   .banner__message {
     margin: 0;
     font: 500 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--text-secondary, var(--sage-dark));
+    /* 原未定义 --text-secondary；回退色为 sage-dark ≡ --accent-hover */
+    color: var(--accent-hover);
   }
   .banner__dismiss {
     flex-shrink: 0;
@@ -65,7 +66,7 @@ const BANNER_COMPONENT_CSS = `
     border: none;
     border-radius: var(--radius-full);
     background: transparent;
-    color: var(--sage-dark);
+    color: var(--accent-hover);
     cursor: pointer;
     font: 600 16px/1 ui-sans-serif, system-ui, sans-serif;
   }

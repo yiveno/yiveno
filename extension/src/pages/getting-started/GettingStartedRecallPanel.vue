@@ -324,7 +324,7 @@ defineExpose({
   padding: var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .gs-recall__label {
@@ -342,7 +342,7 @@ defineExpose({
   font-family: inherit;
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: var(--surface-card);
   resize: vertical;
 }
 
@@ -380,7 +380,7 @@ defineExpose({
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-white));
+  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
 }
 
 .gs-recall__oral-text {
@@ -450,14 +450,14 @@ defineExpose({
   line-height: var(--leading-relaxed);
   text-align: start;
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-white));
+  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
 .gs-recall__suggestion:hover,
 .gs-recall__suggestion:focus-visible {
-  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-white));
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-card));
 }
 
 .gs-recall__suggestion:focus-visible {
@@ -473,7 +473,7 @@ defineExpose({
 .gs-recall__card {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
   overflow: hidden;
 }
 

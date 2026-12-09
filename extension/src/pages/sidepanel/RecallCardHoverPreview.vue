@@ -254,7 +254,7 @@ onUnmounted(() => {
   z-index: 40;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-white);
+  background: var(--surface-card);
   pointer-events: none;
   overflow: auto;
   box-shadow: var(--shadow-ink-sm);
@@ -331,7 +331,7 @@ onUnmounted(() => {
   font-size: var(--text-meta);
   font-weight: 600;
   line-height: 1.35;
-  color: var(--charcoal);
+  color: var(--on-surface);
   overflow-wrap: anywhere;
 }
 
@@ -340,7 +340,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: var(--text-caption);
   line-height: 1.45;
-  color: var(--muted);
+  color: var(--on-surface-muted);
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
@@ -352,7 +352,7 @@ onUnmounted(() => {
   align-items: baseline;
   gap: var(--space-xs);
   font-size: var(--text-caption);
-  color: var(--muted);
+  color: var(--on-surface-muted);
 }
 
 .recall-card-hover-preview__domain {
@@ -371,7 +371,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: var(--text-caption);
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--on-surface-muted);
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

@@ -367,7 +367,7 @@ onUnmounted(() => {
   margin: 0;
   padding: 0;
   border: 0;
-  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 32%, transparent);
   cursor: default;
 }
 
@@ -397,7 +397,7 @@ onUnmounted(() => {
 
 .page-context__toggle:hover:not(:disabled) {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
 }
 
 .page-context__toggle--active:hover:not(:disabled) {
@@ -426,10 +426,8 @@ onUnmounted(() => {
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: var(--surface-white);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
-    0 12px 28px color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-menu);
 }
 
 .page-context__context {
@@ -451,45 +449,45 @@ onUnmounted(() => {
 
 .page-context__source {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--space-2xs);
+  flex: 1 1 auto;
   justify-content: center;
   align-items: center;
+  gap: var(--space-2xs);
   min-width: 0;
   margin: 0;
   padding: var(--space-sm) var(--space-xs);
   border: 0;
   border-radius: var(--radius-lg);
   color: var(--on-surface-muted);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 4%, transparent);
   cursor: pointer;
   font: inherit;
 }
 
 .page-context__source-label {
   max-width: 100%;
-  overflow: hidden;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-tight);
   text-align: center;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .page-context__source:hover:not(:disabled, .page-context__source--unavailable) {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
 }
 
 .page-context__source--on {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface-white));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
 }
 
 .page-context__source--on:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface-white));
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface-card));
 }
 
 .page-context__source:disabled,
@@ -500,7 +498,7 @@ onUnmounted(() => {
 
 .page-context__source--unavailable:hover {
   color: var(--on-surface-muted);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 4%, transparent);
 }
 
 .page-context__source:focus-visible {

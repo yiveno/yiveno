@@ -3,6 +3,9 @@
  *
  * 权威：docs/design/Yiveno-设计标准-v1.md §2–§3 · DESIGN.md
  * 官网 / 扩展业务 CSS 消费本文件；扩展自研 App* 控件。
+ *
+ * 组件层只消费 Product Roles / Spacing / Typography / Shape；
+ * Brand Core 仅供本文件 Roles 派生与官网营销面直接引用。
  */
 :root {
   /* ── Brand Core（锁定；hex 仅此处声明一次） ── */
@@ -22,16 +25,17 @@
   --hero-muted: color-mix(in srgb, var(--sage-on) 55%, transparent);
   --danger: #a05a3c;
 
-  /* Core 兼容别名（旧名 → 规范名） */
-  --paper-2: var(--paper-dim);
-  --line: var(--border);
-  --sage-hover: var(--sage-dark);
-
   /* ── Product Roles（v1 冻结） ── */
   --surface: var(--paper);
   --surface-2: var(--paper-dim);
   --surface-ink: var(--ink);
   --surface-raised: color-mix(in srgb, var(--paper) 72%, white);
+  /* 浅底卡片 / 输入框（原 --surface-white 浅色用途） */
+  --surface-card: #fff;
+  /*
+   * 官网仍引用 --surface-white（FromExtensionAuth / home-deferred）；
+   * 扩展组件层已迁 --surface-card / --on-inverse。保留别名，值不变。
+   */
   --surface-white: #fff;
   --surface-chrome: color-mix(in srgb, var(--paper) 45%, var(--paper-dim));
   --surface-accent-soft: color-mix(in srgb, var(--sage) 14%, var(--paper));
@@ -39,11 +43,15 @@
   --on-surface-muted: var(--muted);
   --on-ink: var(--hero-fg);
   --on-ink-muted: var(--hero-muted);
+  /* 深底上的浅色字（tooltip 等；值同原 surface-white 前景用途） */
+  --on-inverse: #fff;
   --accent: var(--sage);
   --accent-hover: var(--sage-dark);
   --on-accent: var(--sage-on);
+  /* 危险实心按钮上的字色（原直用 --paper） */
+  --on-danger: var(--paper);
   --border-strong: color-mix(in srgb, var(--border) 62%, var(--charcoal));
-  /* 非文本焦点环 ≥3:1（相对 paper / surface / surface-raised / surface-white） */
+  /* 非文本焦点环 ≥3:1（相对 paper / surface / surface-raised / surface-card） */
   --focus-ring: color-mix(in srgb, var(--accent) 68%, transparent);
   --danger-ring: color-mix(in srgb, var(--danger) 75%, transparent);
   --voice-meter-bar: color-mix(in srgb, var(--on-surface-muted) 72%, var(--accent) 28%);
@@ -55,6 +63,20 @@
   --shadow-ink-md:
     0 2px 12px color-mix(in srgb, var(--ink) 8%, transparent),
     0 8px 32px color-mix(in srgb, var(--ink) 5%, transparent);
+  /* 组件层曾写死的遮罩阴影（值不变，收敛到 Roles） */
+  --shadow-lift-up: 0 -4px 16px rgb(0 0 0 / 6%);
+  --shadow-popover-sm: 0 2px 10px rgb(0 0 0 / 10%);
+  --shadow-card-xs: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
+  --shadow-card-xs-soft: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  --shadow-card-sm: 0 1px 3px color-mix(in srgb, var(--ink) 7%, transparent);
+  --shadow-menu:
+    0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent),
+    0 12px 28px color-mix(in srgb, var(--ink) 14%, transparent);
+  /* 框选浮层（content 页无扩展 CSS，region-capture 内联注入同值） */
+  --overlay-scrim: rgb(0 0 0 / 45%);
+  --surface-inverse: rgba(20, 24, 22, 0.88);
+  --on-surface-inverse: #f4f7f5;
+  --border-on-inverse: rgba(244, 247, 245, 0.85);
 
   /* ── Spacing（自研；对齐 DESIGN.md，扩展密度保留 2xs） ── */
   --space-2xs: 4px;
@@ -69,6 +91,7 @@
   /* ── Typography（Body/UI；Display Fraunces 仅官网/营销面加载） ── */
   --font-sans: 'Work Sans', 'Work Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Typography scale — 语义档见设计标准 §4.5 */
   --text-display: 28px;

@@ -925,7 +925,7 @@ defineExpose({ focus, startVoiceDictation })
   padding: var(--space-2xs) var(--space-xs);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-white));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-card));
 }
 
 .recall-voice-permission__text {
@@ -957,7 +957,7 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-voice-permission__allow:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink) 12%);
+  background: color-mix(in srgb, var(--accent) 88%, var(--on-surface) 12%);
 }
 
 .recall-voice-permission__allow:disabled {
@@ -987,7 +987,7 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-voice-permission__dismiss:hover:not(:disabled) {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
 }
 
 .recall-voice-permission__dismiss:disabled {
@@ -1013,7 +1013,7 @@ defineExpose({ focus, startVoiceDictation })
   min-height: 0;
   max-height: calc(160px + 36px + var(--space-2xs) + 2 * var(--space-sm));
   padding: var(--space-sm) var(--space-sm) var(--space-xs);
-  border: 1px solid color-mix(in srgb, var(--border) 85%, var(--ink));
+  border: 1px solid color-mix(in srgb, var(--border) 85%, var(--surface-ink));
   border-radius: var(--radius-xl);
 
   /* 毛玻璃放 ::before：backdrop-filter 会为 fixed 子孙建 containing block，困住设置遮罩 */
@@ -1029,7 +1029,7 @@ defineExpose({ focus, startVoiceDictation })
   inset: 0;
   z-index: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--surface-white) 62%, transparent);
+  background: color-mix(in srgb, var(--surface-card) 62%, transparent);
   box-shadow: none;
   backdrop-filter: blur(18px) saturate(1.15);
   pointer-events: none;
@@ -1168,7 +1168,7 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-voice-cancel:hover:not(:disabled) {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
 }
 
 .recall-voice-cancel:disabled {
@@ -1262,17 +1262,17 @@ defineExpose({ focus, startVoiceDictation })
 
 .recall-voice-button:hover:not(:disabled) {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
 }
 
 .recall-voice-button--listening {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 
 .recall-voice-button--listening:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
 }
 
 .recall-voice-stop-glyph {
@@ -1324,6 +1324,6 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-send-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink) 12%);
+  background: color-mix(in srgb, var(--accent) 88%, var(--on-surface) 12%);
 }
 </style>

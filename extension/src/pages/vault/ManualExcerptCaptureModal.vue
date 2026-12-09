@@ -204,7 +204,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .manual-excerpt-source-input::placeholder {

@@ -1456,7 +1456,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 .portrait-summary__group-title {
   margin: 0 0 var(--space-2xs);
   font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
@@ -1482,7 +1482,9 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   gap: var(--space-2xs);
   padding: var(--space-sm);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+
+  /* 原未定义 --radius-md；最接近现有档 --radius（10px） */
+  border-radius: var(--radius);
   background: var(--surface-chrome);
 }
 
@@ -1641,7 +1643,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   padding: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-white);
+  background: var(--surface-card);
   overflow: auto;
   box-shadow: var(--shadow-ink-sm);
 }
@@ -1817,7 +1819,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   font-size: var(--text-meta);
   line-height: 1;
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: var(--surface-card);
   cursor: pointer;
 }
 

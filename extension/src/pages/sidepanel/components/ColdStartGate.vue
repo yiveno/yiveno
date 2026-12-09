@@ -314,7 +314,7 @@ const showAiStep = computed(() => {
   margin: var(--space-2xs) 0 0;
   font-size: var(--text-body);
   line-height: var(--leading-snug);
-  color: var(--error, var(--on-surface));
+  color: var(--danger);
 }
 
 .cold-start-gate__actions {

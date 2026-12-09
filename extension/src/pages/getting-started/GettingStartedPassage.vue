@@ -103,7 +103,7 @@ async function selectPassage(): Promise<void> {
   border-radius: var(--radius-lg);
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
-  background: var(--surface-white);
+  background: var(--surface-card);
   text-wrap: pretty;
 }
 

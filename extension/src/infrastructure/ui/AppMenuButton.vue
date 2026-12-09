@@ -333,7 +333,7 @@ onBeforeUnmount(() => {
 .app-menu-button__trigger--outlined {
   border-color: var(--border);
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .app-menu-button__trigger--outlined:hover:not(:disabled),
@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
   padding: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-white);
+  background: var(--surface-card);
   box-shadow: var(--shadow-ink-md);
 }
 

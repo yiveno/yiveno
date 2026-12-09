@@ -76,7 +76,7 @@ withDefaults(
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-tight);
   text-align: left;
-  color: var(--surface-white);
+  color: var(--on-inverse);
   background: var(--on-surface);
   opacity: 0;
   pointer-events: none;
@@ -100,7 +100,7 @@ withDefaults(
 
 .app-hover-tip__hint {
   font-weight: var(--font-weight-regular);
-  color: color-mix(in srgb, var(--surface-white) 78%, transparent);
+  color: color-mix(in srgb, var(--on-inverse) 78%, transparent);
 }
 
 .app-hover-tip:hover .app-hover-tip__bubble,

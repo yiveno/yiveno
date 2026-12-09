@@ -2561,7 +2561,7 @@ onUnmounted(() => {
   margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 -4px 16px rgb(0 0 0 / 6%);
+  box-shadow: var(--shadow-lift-up);
   overflow: visible;
 }
 
@@ -2607,7 +2607,7 @@ onUnmounted(() => {
   line-height: var(--leading-snug);
   text-align: left;
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 3%, transparent);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -2625,7 +2625,7 @@ onUnmounted(() => {
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface-white) 88%, transparent);
+  background: color-mix(in srgb, var(--surface-card) 88%, transparent);
   backdrop-filter: blur(10px);
 }
 
@@ -2650,7 +2650,7 @@ onUnmounted(() => {
   line-height: var(--leading-relaxed);
   white-space: pre-wrap;
   color: var(--on-surface-muted);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 4%, transparent);
   overflow: auto;
   overflow-wrap: anywhere;
 }
@@ -2705,7 +2705,7 @@ onUnmounted(() => {
   padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 /* 探针期占位：对齐真横幅主行（padding + text 按钮 36px）；仅骨架条、无文案 */
@@ -2846,7 +2846,7 @@ onUnmounted(() => {
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .recall-post-release-main {
@@ -2929,9 +2929,9 @@ onUnmounted(() => {
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--surface-white) 82%, transparent);
+  background: color-mix(in srgb, var(--surface-card) 82%, transparent);
   pointer-events: auto;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+  box-shadow: var(--shadow-popover-sm);
   backdrop-filter: blur(10px);
 }
 
@@ -3037,7 +3037,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
-  color: var(--error, var(--on-surface));
+  color: var(--danger);
 }
 
 .recall-empty-inline-link {

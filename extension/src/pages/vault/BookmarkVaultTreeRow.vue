@@ -363,7 +363,7 @@ function emitHoverFocusOut(event: FocusEvent): void {
 }
 
 .tree-icon--folder {
-  color: var(--sage-dark);
+  color: var(--accent-hover);
 }
 
 .tree-folder-title {

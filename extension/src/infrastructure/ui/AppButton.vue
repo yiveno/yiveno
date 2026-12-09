@@ -110,25 +110,25 @@ const isDisabled = computed(() => props.disabled || props.busy)
 }
 
 .app-button--filled:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 88%, var(--on-surface));
 }
 
 .app-button--filled:active:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 78%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 78%, var(--on-surface));
 }
 
 /* 危险确认：实心危险色，与 outlined 取消明确区分 */
 .app-button--filled.app-button--danger {
-  color: var(--paper);
+  color: var(--on-danger);
   background: var(--danger);
 }
 
 .app-button--filled.app-button--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+  background: color-mix(in srgb, var(--danger) 88%, var(--on-surface));
 }
 
 .app-button--filled.app-button--danger:active:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 78%, var(--ink));
+  background: color-mix(in srgb, var(--danger) 78%, var(--on-surface));
 }
 
 .app-button--filled.app-button--danger:focus-visible {

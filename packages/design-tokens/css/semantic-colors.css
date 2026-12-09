@@ -1,43 +1,13 @@
 /**
  * 语义色 — 直连 Brand Roles（禁止第二套主色 / 紫「AI」强调）。
  *
- * Info ≈ Accent(Sage)；Success ≈ Sage Muted；Warning ≈ Sage Dark；Error ≈ Danger。
+ * 仅保留组件层仍在引用的 5 个；僵尸阶梯 / container 已删（深色批前置清障）。
  * 加载：brand.css →（可选 alias）→ variables.css → 本文件
  */
 :root {
   --yiveno-semantic-info: var(--accent);
-  --yiveno-semantic-info-container: var(--surface-accent-soft);
-  --yiveno-semantic-on-info: var(--on-accent);
-  --yiveno-semantic-on-info-container: var(--ink);
   --yiveno-semantic-success: var(--sage-muted);
-  --yiveno-semantic-success-container: var(--surface-chrome);
-  --yiveno-semantic-on-success: var(--on-accent);
-  --yiveno-semantic-on-success-container: var(--on-surface);
   --yiveno-semantic-warning: var(--sage-dark);
-  --yiveno-semantic-warning-container: color-mix(in srgb, var(--sage) 18%, var(--paper));
-  --yiveno-semantic-on-warning: var(--on-accent);
-  --yiveno-semantic-on-warning-container: var(--ink);
   --yiveno-semantic-error: var(--danger);
-  --yiveno-semantic-error-container: color-mix(in srgb, var(--danger) 16%, var(--paper));
-  --yiveno-semantic-on-error: var(--surface-white);
-  --yiveno-semantic-on-error-container: var(--danger);
-
-  /* Accent 阶梯（Sage，非 Tailwind 固定板） */
-  --yiveno-primary-50: color-mix(in srgb, var(--accent) 14%, white);
-  --yiveno-primary-100: color-mix(in srgb, var(--accent) 28%, white);
-  --yiveno-primary-200: color-mix(in srgb, var(--accent) 42%, white);
-  --yiveno-primary-300: color-mix(in srgb, var(--accent) 58%, white);
-  --yiveno-primary-400: color-mix(in srgb, var(--accent) 75%, white);
-  --yiveno-primary-500: var(--accent);
-  --yiveno-primary-600: var(--accent-hover);
-  --yiveno-primary-700: color-mix(in srgb, var(--accent) 78%, var(--ink));
-  --yiveno-primary-800: color-mix(in srgb, var(--accent) 65%, var(--ink));
-  --yiveno-primary-900: color-mix(in srgb, var(--accent) 52%, var(--ink));
   --yiveno-primary-alpha-10: color-mix(in srgb, var(--accent) 10%, transparent);
-  --yiveno-primary-alpha-20: color-mix(in srgb, var(--accent) 20%, transparent);
-  --yiveno-error-alpha-10: color-mix(in srgb, var(--danger) 10%, transparent);
-  --yiveno-info-alpha-10: color-mix(in srgb, var(--accent) 10%, transparent);
-  --yiveno-success-alpha-10: color-mix(in srgb, var(--sage-muted) 10%, transparent);
-  --yiveno-warning-alpha-10: color-mix(in srgb, var(--sage-dark) 10%, transparent);
-  --yiveno-warning-alpha-20: color-mix(in srgb, var(--sage-dark) 20%, transparent);
 }

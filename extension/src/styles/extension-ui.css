@@ -5,9 +5,10 @@
  */
 @import url('./fonts.css');
 @import url('@yiveno/design-tokens/css/brand.css');
+
+/* variables.css 已 @import motion.css；勿再直接引入 motion 以免重复 */
 @import url('@yiveno/design-tokens/css/variables.css');
 @import url('@yiveno/design-tokens/css/semantic-colors.css');
-@import url('@yiveno/design-tokens/css/motion.css');
 
 /*
  * 全局细滚动条：默认拇指透明；容器 :hover 或 .is-scrolling（滚动中 JS 类）时显示。
@@ -62,7 +63,7 @@ select {
   padding: var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 *:hover,

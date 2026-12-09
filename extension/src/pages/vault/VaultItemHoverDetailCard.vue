@@ -419,7 +419,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
 
 .vault-hover-detail__group + .vault-hover-detail__group {
   padding-top: var(--space-xs);
-  border-top: 1px solid var(--border-muted, var(--border));
+  border-top: 1px solid var(--border);
 }
 
 .vault-hover-detail__group-label {
@@ -469,7 +469,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
 }
 
 .vault-hover-detail__value--url {
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.4;
   overflow-wrap: anywhere;

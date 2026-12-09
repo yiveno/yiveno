@@ -651,7 +651,7 @@ onUnmounted(() => {
   padding: var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .gs-bookmarks__consent-copy {
@@ -692,7 +692,7 @@ onUnmounted(() => {
   padding: var(--space-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .gs-bookmarks__sync-suggest-actions {

@@ -64,7 +64,7 @@ function onInput(event: Event) {
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: var(--surface-card);
   resize: vertical;
 }
 

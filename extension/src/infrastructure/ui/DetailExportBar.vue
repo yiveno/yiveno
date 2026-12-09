@@ -144,7 +144,7 @@ function handleDownloadSelect(id: string): void {
   min-height: var(--detail-export-bar-height, 0);
   max-height: var(--detail-export-bar-height, none);
   padding: var(--space-sm) var(--space-md);
-  background: var(--surface-white);
+  background: var(--surface-card);
   overflow: visible;
 }
 

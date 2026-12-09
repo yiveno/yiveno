@@ -821,7 +821,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   max-width: 100%;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .recall-card-shell--detail-export-mode .recall-card {
@@ -851,14 +851,14 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 .recall-card-shell--bookmark,
 .recall-card-shell--excerpt {
   border-color: var(--border);
-  background: var(--surface-white);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card-xs);
 }
 
 .recall-card-shell--excerpt {
   box-shadow:
     inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
+    var(--shadow-card-xs);
 }
 
 /*
@@ -868,14 +868,14 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
  */
 .recall-card-shell--top {
   border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
-  background: color-mix(in srgb, var(--surface-accent-soft) 70%, var(--surface-white));
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 7%, transparent);
+  background: color-mix(in srgb, var(--surface-accent-soft) 70%, var(--surface-card));
+  box-shadow: var(--shadow-card-sm);
 }
 
 .recall-card-shell--top.recall-card-shell--excerpt {
   box-shadow:
     inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    0 1px 3px color-mix(in srgb, var(--ink) 7%, transparent);
+    var(--shadow-card-sm);
 }
 
 .recall-card-shell--top:hover {
@@ -951,14 +951,14 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card-xs-soft);
 }
 
 .recall-card--sibling.recall-card--excerpt {
   box-shadow:
     inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
-    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+    var(--shadow-card-xs-soft);
 }
 
 .recall-card--sibling:hover,
@@ -1011,7 +1011,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-type-chip--bookmark {
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--surface-chrome) 88%, var(--surface-white));
+  background: color-mix(in srgb, var(--surface-chrome) 88%, var(--surface-card));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
 }
 
@@ -1030,7 +1030,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-type-chip--excerpt {
   color: var(--accent);
-  background: color-mix(in srgb, var(--surface-white) 70%, var(--surface-accent-soft));
+  background: color-mix(in srgb, var(--surface-card) 70%, var(--surface-accent-soft));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
@@ -1238,7 +1238,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-body-expand:hover {
-  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--sage-muted) 20%);
+  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--yiveno-semantic-success) 20%);
 }
 
 .recall-card-body-expand:focus-visible {
@@ -1269,7 +1269,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-open-source:hover {
-  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--sage-muted) 20%);
+  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--yiveno-semantic-success) 20%);
 }
 
 .recall-card-open-source:focus-visible {
@@ -1303,7 +1303,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-duplicate-more:hover {
-  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--sage-muted) 20%);
+  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--yiveno-semantic-success) 20%);
 }
 
 .recall-duplicate-more:focus-visible {

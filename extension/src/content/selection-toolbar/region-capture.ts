@@ -17,6 +17,23 @@ const REGION_HOST_ID = 'yiveno-region-capture-host'
 const MIN_RECT_CSS_PX = 8
 const SKIP_ANCESTOR_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
 
+/**
+ * 与 `packages/design-tokens/css/brand.css` Roles 同值。
+ * 宿主页无扩展 CSS，须在 host 上内联注入后再用 var()。
+ */
+const REGION_CAPTURE_TOKEN_VARS = {
+  '--overlay-scrim': 'rgb(0 0 0 / 45%)',
+  '--surface-inverse': 'rgba(20, 24, 22, 0.88)',
+  '--on-surface-inverse': '#f4f7f5',
+  '--border-on-inverse': 'rgba(244, 247, 245, 0.85)'
+} as const
+
+function injectRegionCaptureTokens(host: HTMLElement): void {
+  for (const [name, value] of Object.entries(REGION_CAPTURE_TOKEN_VARS)) {
+    host.style.setProperty(name, value)
+  }
+}
+
 export type RegionCaptureGeometry = {
   rect: { x: number; y: number; width: number; height: number }
   viewport: { width: number; height: number }
@@ -163,7 +180,7 @@ function updateMaskHole(
   rect: { x: number; y: number; width: number; height: number } | null
 ): void {
   if (!rect || rect.width <= 0 || rect.height <= 0) {
-    mask.style.boxShadow = '0 0 0 9999px rgba(0, 0, 0, 0.45)'
+    mask.style.boxShadow = '0 0 0 9999px var(--overlay-scrim)'
     mask.style.left = '0'
     mask.style.top = '0'
     mask.style.width = '0'
@@ -174,7 +191,7 @@ function updateMaskHole(
   mask.style.top = `${rect.y}px`
   mask.style.width = `${rect.width}px`
   mask.style.height = `${rect.height}px`
-  mask.style.boxShadow = '0 0 0 9999px rgba(0, 0, 0, 0.45)'
+  mask.style.boxShadow = '0 0 0 9999px var(--overlay-scrim)'
 }
 
 function teardownSession(outcome: RegionCaptureOutcome): void {
@@ -228,6 +245,7 @@ export function startRegionCaptureOverlay(): Promise<RegionCaptureOutcome> {
       cursor: 'crosshair',
       userSelect: 'none'
     } as CSSStyleDeclaration)
+    injectRegionCaptureTokens(host)
 
     const hint = document.createElement('div')
     Object.assign(hint.style, {
@@ -238,8 +256,8 @@ export function startRegionCaptureOverlay(): Promise<RegionCaptureOutcome> {
       zIndex: '1',
       padding: '8px 14px',
       borderRadius: '999px',
-      background: 'rgba(20, 24, 22, 0.88)',
-      color: '#f4f7f5',
+      background: 'var(--surface-inverse)',
+      color: 'var(--on-surface-inverse)',
       font: '600 13px/1.3 ui-sans-serif, system-ui, sans-serif',
       pointerEvents: 'none',
       whiteSpace: 'nowrap'
@@ -257,8 +275,8 @@ export function startRegionCaptureOverlay(): Promise<RegionCaptureOutcome> {
       top: '0',
       width: '0',
       height: '0',
-      boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.45)',
-      border: '1px solid rgba(244, 247, 245, 0.85)',
+      boxShadow: '0 0 0 9999px var(--overlay-scrim)',
+      border: '1px solid var(--border-on-inverse)',
       pointerEvents: 'none',
       boxSizing: 'border-box'
     } as CSSStyleDeclaration)

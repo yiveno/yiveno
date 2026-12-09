@@ -170,7 +170,7 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   padding: var(--space-lg);
-  background: color-mix(in srgb, var(--ink) 42%, transparent);
+  background: color-mix(in srgb, var(--on-surface) 42%, transparent);
 }
 
 .app-modal {
@@ -182,7 +182,7 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   outline: none;
-  background: var(--surface-white);
+  background: var(--surface-card);
   overflow: auto;
   box-shadow: var(--shadow-ink-md);
 }

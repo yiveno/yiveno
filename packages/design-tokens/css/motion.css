@@ -9,6 +9,5 @@
   --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --motion-easing-emphasized: var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   --state-hover-opacity: 0.08;
-  --state-focus-opacity: 0.12;
   --state-pressed-opacity: 0.12;
 }

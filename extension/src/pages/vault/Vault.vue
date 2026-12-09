@@ -1665,7 +1665,7 @@ onUnmounted(() => {
   min-height: var(--vault-detail-export-slot-height);
   max-height: var(--vault-detail-export-slot-height);
   border-top: 1px solid var(--border);
-  background: var(--surface-white);
+  background: var(--surface-card);
 
   /* 向上格式菜单必须溢出 slot 可见；勿改回 hidden（F4：hidden 会裁掉菜单） */
   overflow: visible;
@@ -1676,7 +1676,7 @@ onUnmounted(() => {
   height: var(--vault-detail-export-slot-height);
   min-height: var(--vault-detail-export-slot-height);
   max-height: var(--vault-detail-export-slot-height);
-  box-shadow: 0 -4px 16px rgb(0 0 0 / 6%);
+  box-shadow: var(--shadow-lift-up);
 }
 
 .vault-header {
@@ -1689,10 +1689,11 @@ onUnmounted(() => {
 }
 
 .vault-asset-total {
-  min-height: calc(var(--text-label) * var(--leading-snug));
+  /* 原未定义 --text-label；对齐次要元信息档 --text-meta（13px） */
+  min-height: calc(var(--text-meta) * var(--leading-snug));
   margin: 0;
   margin-right: auto;
-  font-size: var(--text-label);
+  font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
 }
@@ -1765,7 +1766,7 @@ onUnmounted(() => {
   padding: 0;
   border: none;
   border-radius: var(--radius-lg);
-  background: var(--surface-white);
+  background: var(--surface-card);
   overflow: hidden;
 }
 
@@ -1835,11 +1836,11 @@ onUnmounted(() => {
   width: min(16rem, 42vw);
   min-width: min(16rem, 42vw);
   color: var(--on-surface-muted);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .vault-toolbar-search--expanded:hover {
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .vault-toolbar-search--expanded:focus-within {

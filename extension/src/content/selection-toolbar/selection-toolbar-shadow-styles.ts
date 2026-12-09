@@ -79,7 +79,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     background: var(--border);
   }
   .status-button--saved {
-    color: var(--sage-dark);
+    color: var(--accent-hover);
     cursor: default;
     opacity: 1;
   }
@@ -104,7 +104,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     margin: 0;
     font: 500 12px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--sage-dark);
+    color: var(--accent-hover);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -160,7 +160,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     margin: 0;
     font: 500 11px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--sage-dark);
+    color: var(--accent-hover);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -230,7 +230,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     resize: vertical;
     font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: var(--on-surface);
-    background: var(--surface-white);
+    background: var(--surface-card);
   }
   .note-input:focus {
     outline: 2px solid var(--focus-ring);
@@ -305,7 +305,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     resize: vertical;
     font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: var(--on-surface);
-    background: var(--surface-white);
+    background: var(--surface-card);
   }
   .region-confirm-input:focus {
     outline: 2px solid var(--focus-ring);

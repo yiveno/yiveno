@@ -336,7 +336,7 @@ const sendLabel = computed(() => {
   font-family: inherit;
   font-size: var(--text-body);
   color: var(--on-surface);
-  background: var(--surface-white);
+  background: var(--surface-card);
 }
 
 .bind-otp-modal__input:focus-visible {

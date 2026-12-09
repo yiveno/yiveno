@@ -514,8 +514,8 @@
 }
 
 .settings-command-shortcut--unbound {
-  color: var(--sage-dark);
-  background: color-mix(in srgb, var(--sage) 18%, var(--paper));
+  color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
 
 .settings-actions {
