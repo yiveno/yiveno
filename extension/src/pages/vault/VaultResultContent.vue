@@ -7,7 +7,10 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
-import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
+import {
+  BOOKMARK_VAULT_FOLDER_ROW_HEIGHT,
+  BOOKMARK_VAULT_ROW_HEIGHT
+} from '@/core/memory/bookmark-vault-index'
 import { t } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
@@ -43,6 +46,8 @@ const props = withDefaults(
     bookmarkSyncReady: boolean
     retryingBookmarkImport: boolean
     loadingMoreExcerpts: boolean
+    /** 加载更多失败文案；非空时列表尾部行内重试。 */
+    loadingMoreExcerptsError?: string
     /**
      * 平铺列表是否显示左栏类型图标；仅「全部」混排为 true。
      * 摘录/书签单类型视图不传或传 false。
@@ -58,7 +63,8 @@ const props = withDefaults(
   }>(),
   {
     listAriaLabel: '',
-    highlightTerms: () => []
+    highlightTerms: () => [],
+    loadingMoreExcerptsError: ''
   }
 )
 
@@ -150,7 +156,23 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
 
     <template v-if="result.kind === 'loading'">
       <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-      <ul class="vault-skeleton-list" aria-hidden="true">
+      <!-- V2：书签树镜像 32px 目录行；平铺仍用 71px 卡骨架（白名单） -->
+      <ul
+        v-if="result.listShape === 'tree'"
+        class="vault-skeleton-list vault-skeleton-list--tree"
+        aria-hidden="true"
+      >
+        <li
+          v-for="index in skeletonRowIndexes"
+          :key="`tree-skel-${index}`"
+          class="vault-skeleton-folder-row"
+          :style="{ height: `${BOOKMARK_VAULT_FOLDER_ROW_HEIGHT}px` }"
+        >
+          <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+          <AppSkeleton width="48%" height="12px" />
+        </li>
+      </ul>
+      <ul v-else class="vault-skeleton-list" aria-hidden="true">
         <li
           v-for="index in skeletonRowIndexes"
           :key="index"
@@ -192,8 +214,16 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         <p class="vault-empty-copy">{{ t('vault_bookmark_importing_body') }}</p>
         <p class="vault-import-detail">{{ result.importSurface.detailLine }}</p>
         <AppLinearProgress
+          v-if="result.importSurface.percent !== undefined"
           class="vault-import-bar"
           :value="result.importSurface.percent"
+          :aria-label="t('vault_bookmark_import_progress_aria')"
+        />
+        <AppLinearProgress
+          v-else
+          class="vault-import-bar"
+          indeterminate
+          indeterminate-reason="vault-bookmark-import-total-unknown"
           :aria-label="t('vault_bookmark_import_progress_aria')"
         />
       </div>
@@ -249,6 +279,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :bookmark-node-by-id="bookmarkNodeById"
           :has-more="result.hasMore"
           :loading-more="loadingMoreExcerpts"
+          :loading-more-error="loadingMoreExcerptsError"
           :show-end-note="result.showEndNote"
           :show-type-mark="showTypeMark === true"
           :list-aria-label="listAriaLabel"
@@ -275,8 +306,16 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         >
           <p class="vault-import-detail">{{ result.importSurface.banner.detailLine }}</p>
           <AppLinearProgress
+            v-if="result.importSurface.banner.percent !== undefined"
             class="vault-import-bar"
             :value="result.importSurface.banner.percent"
+            :aria-label="t('vault_bookmark_import_progress_aria')"
+          />
+          <AppLinearProgress
+            v-else
+            class="vault-import-bar"
+            indeterminate
+            indeterminate-reason="vault-bookmark-import-banner-total-unknown"
             :aria-label="t('vault_bookmark_import_progress_aria')"
           />
         </div>
@@ -380,6 +419,18 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
+}
+
+.vault-skeleton-list--tree {
+  gap: 0;
+}
+
+.vault-skeleton-folder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  padding: 0 var(--space-xs) 0 0;
 }
 
 .vault-visually-hidden {

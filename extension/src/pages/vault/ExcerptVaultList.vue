@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
 import type { BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
+import { BOOKMARK_VAULT_ROW_HEIGHT } from '@/core/memory/bookmark-vault-index'
 import {
   buildExcerptVaultRowMetrics,
   getExcerptVaultRowStride
@@ -9,7 +10,7 @@ import {
 import { resolveBookmarkVaultVisibleSlice } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
 import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
@@ -51,6 +52,8 @@ const props = withDefaults(
     hasMore?: boolean
     /** loadMore 进行中（忙碌守卫由父级维护）。 */
     loadingMore?: boolean
+    /** 加载更多失败文案；非空时尾部行内重试。 */
+    loadingMoreError?: string
     /** 已加载全部 → 显示到底文案。 */
     showEndNote?: boolean
     /**
@@ -66,6 +69,7 @@ const props = withDefaults(
   {
     hasMore: false,
     loadingMore: false,
+    loadingMoreError: '',
     showEndNote: false,
     showTypeMark: false,
     listAriaLabel: '',
@@ -154,9 +158,9 @@ let resizeObserver: ResizeObserver | null = null
 const loadSentinelRef = shallowRef<HTMLElement | null>(null)
 let loadMoreObserver: IntersectionObserver | null = null
 
-/** 有余量且非忙碌时向上抛 loadMore。 */
+/** 有余量且非忙碌、无失败挂起时向上抛 loadMore（失败须点行内重试）。 */
 function tryEmitLoadMore(): void {
-  if (!props.hasMore || props.loadingMore) {
+  if (!props.hasMore || props.loadingMore || props.loadingMoreError) {
     return
   }
   emit('loadMore')
@@ -198,7 +202,7 @@ function maybeLoadMoreAfterBusy(): void {
   void nextTick(() => {
     const root = scrollContainerRef.value
     const sentinel = loadSentinelRef.value
-    if (!root || !sentinel || !props.hasMore || props.loadingMore) {
+    if (!root || !sentinel || !props.hasMore || props.loadingMore || props.loadingMoreError) {
       return
     }
     if (
@@ -497,10 +501,41 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
       class="excerpt-vault-load-sentinel"
       aria-hidden="true"
     />
+    <!-- V4：尾部镜像卡骨架；失败行内重试（禁不确定进度条） -->
     <template v-if="loadingMore">
       <p class="excerpt-vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-      <AppLinearProgress class="excerpt-vault-load-progress" :aria-label="t('vault_loading')" />
+      <ul class="excerpt-vault-load-more-skel" aria-hidden="true">
+        <li
+          class="excerpt-vault-load-more-skel__card"
+          :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
+        >
+          <div class="excerpt-vault-load-more-skel__main">
+            <AppSkeleton
+              v-if="showTypeMark === true"
+              width="24px"
+              height="24px"
+              radius="var(--radius-sm)"
+            />
+            <AppSkeleton width="62%" height="14px" />
+          </div>
+          <div class="excerpt-vault-load-more-skel__footer">
+            <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+            <AppSkeleton width="28%" height="12px" />
+          </div>
+        </li>
+      </ul>
     </template>
+    <div v-else-if="loadingMoreError" class="excerpt-vault-load-more-error" role="alert">
+      <p class="excerpt-vault-load-status">{{ loadingMoreError }}</p>
+      <AppIconButton
+        type="button"
+        :title="t('vault_retry')"
+        :aria-label="t('vault_retry')"
+        @click="emit('loadMore')"
+      >
+        <AppIcon name="refresh" size="20px" />
+      </AppIconButton>
+    </div>
     <p v-else-if="showEndNote" class="excerpt-vault-load-status" role="status">
       {{ t('vault_list_end') }}
     </p>
@@ -584,10 +619,43 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
   clip-path: inset(50%);
 }
 
-.excerpt-vault-load-progress {
+.excerpt-vault-load-more-skel {
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  width: 100%;
-  margin: var(--space-sm) 0;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.excerpt-vault-load-more-skel__card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.excerpt-vault-load-more-skel__main,
+.excerpt-vault-load-more-skel__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.excerpt-vault-load-more-error {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-sm) 0 0;
+  padding-bottom: var(--space-sm);
 }
 
 .excerpt-vault-load-status {
@@ -598,5 +666,11 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
   line-height: var(--leading-snug);
   text-align: center;
   color: var(--on-surface-muted);
+}
+
+.excerpt-vault-load-more-error .excerpt-vault-load-status {
+  margin: 0;
+  padding: 0;
+  text-align: start;
 }
 </style>

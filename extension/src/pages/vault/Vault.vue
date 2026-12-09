@@ -154,6 +154,8 @@ const listRows = shallowRef<ExcerptVaultListRow[]>([])
 const autoExtractIndex = shallowRef<ReadonlyMap<string, AutoExtractIndexEntry>>(new Map())
 /** 「加载更多」busy（防连点）。 */
 const loadingMoreExcerpts = ref(false)
+/** 加载更多失败：列表尾部行内重试（不装成空/到底）。 */
+const loadingMoreExcerptsError = ref('')
 /** Omnibox / 深链预填的查找词。 */
 const initialVaultQuery = parseVaultQueryFromLocationSearch(window.location.search)
 /** 搜索框即时输入；切筛选不清空。 */
@@ -271,7 +273,10 @@ const showingBookmarkTreeBrowse = computed(
 const showAssetTotal = computed(() => loadState.value === 'ready')
 
 /** ready 时导出钮恒占位；无可导出条目时 disabled（不卸载）。 */
-const showVaultExportHeaderButton = computed(() => loadState.value === 'ready')
+/** 导出钮首帧常驻；未 ready 或无可导出时 disabled（禁 v-if 推挤查找钮）。 */
+const vaultExportHeaderDisabled = computed(
+  () => loadState.value !== 'ready' || !hasExportableVaultItems.value
+)
 
 /** 拆分 vault_asset_total 前后缀用的哨兵（不出现在正式文案里）。 */
 const ASSET_TOTAL_SENTINEL = '\uE000'
@@ -892,7 +897,7 @@ async function refreshFlatListSilent(): Promise<void> {
   }
 }
 
-/** 「加载更多」：offset 分页追加；busy 中连点直接返回。 */
+/** 「加载更多」：offset 分页追加；busy 中连点直接返回；失败写行内重试。 */
 async function loadMoreExcerpts(): Promise<void> {
   if (loadingMoreExcerpts.value || showingBookmarkTreeBrowse.value) {
     return
@@ -901,6 +906,7 @@ async function loadMoreExcerpts(): Promise<void> {
     return
   }
   loadingMoreExcerpts.value = true
+  loadingMoreExcerptsError.value = ''
   const requestToken = ++excerptListRequestToken
   try {
     if (hasActiveVaultQuery.value) {
@@ -911,11 +917,11 @@ async function loadMoreExcerpts(): Promise<void> {
         return
       }
       if (!response.ok) {
-        showToastError(tMemoryError(response.errorCode))
+        loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
         return
       }
       if (!('items' in response)) {
-        showToastError(t('vault_invalid_response'))
+        loadingMoreExcerptsError.value = t('vault_invalid_response')
         return
       }
       items.value = [...items.value, ...response.items]
@@ -953,18 +959,18 @@ async function loadMoreExcerpts(): Promise<void> {
       return
     }
     if (!response.ok) {
-      showToastError(tMemoryError(response.errorCode))
+      loadingMoreExcerptsError.value = tMemoryError(response.errorCode)
       return
     }
     if (!('items' in response)) {
-      showToastError(t('vault_invalid_response'))
+      loadingMoreExcerptsError.value = t('vault_invalid_response')
       return
     }
     items.value = [...items.value, ...response.items]
     listTotal.value = response.total
     rebuildListRows()
   } catch {
-    showToastError(tMemoryError('MEMORY_OPERATION_FAILED'))
+    loadingMoreExcerptsError.value = tMemoryError('MEMORY_OPERATION_FAILED')
   } finally {
     loadingMoreExcerpts.value = false
   }
@@ -1517,10 +1523,9 @@ onUnmounted(() => {
               <AppIcon name="plus" size="22px" />
             </AppIconButton>
             <AppIconButton
-              v-if="showVaultExportHeaderButton"
               type="button"
               class="vault-detail-export-header-btn"
-              :disabled="!hasExportableVaultItems"
+              :disabled="vaultExportHeaderDisabled"
               :title="detailExportHeaderTitle"
               :aria-label="detailExportHeaderAriaLabel"
               @click="handleDetailExportHeaderAction"
@@ -1547,6 +1552,7 @@ onUnmounted(() => {
             :bookmark-sync-ready="bookmarkSyncReady"
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
+            :loading-more-excerpts-error="loadingMoreExcerptsError"
             :show-type-mark="activeFilter === 'all'"
             :list-aria-label="vaultListAriaLabel"
             :highlight-terms="vaultHighlightTerms"

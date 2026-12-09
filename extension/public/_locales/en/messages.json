@@ -2838,6 +2838,12 @@
   "getting_started_consent_failed": {
     "message": "Couldn’t start that just now. Try again."
   },
+  "getting_started_consent_load_failed": {
+    "message": "Couldn’t load your bookmark settings. Try again."
+  },
+  "getting_started_excerpts_load_failed": {
+    "message": "Couldn’t check your excerpts. Try again."
+  },
   "getting_started_consent_importing_title": {
     "message": "Importing your bookmarks…"
   },

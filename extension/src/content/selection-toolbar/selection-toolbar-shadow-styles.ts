@@ -164,9 +164,10 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
       sans-serif;
     color: var(--on-surface-muted);
   }
-  /* 回响槽：反馈打开即占位，避免异步命中插入下推下方按钮 */
+  /* C2：回响槽定高；命中填充不推移下方 Undo / 用这段来找 */
   .saved-echo-slot {
-    min-height: ${ECHO_SLOT_MIN_HEIGHT_PX}px;
+    height: ${ECHO_SLOT_MIN_HEIGHT_PX}px;
+    overflow: hidden;
   }
   .saved-echo {
     display: grid;
@@ -174,7 +175,8 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     margin-top: 2px;
   }
   .saved-echo.is-hidden {
-    display: none;
+    visibility: hidden;
+    pointer-events: none;
   }
   .saved-echo-text {
     margin: 0;

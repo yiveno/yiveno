@@ -3,7 +3,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
-import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { MemoryItem, TextExcerptMemoryItem } from '@/core/memory/memory-item'
@@ -380,23 +379,58 @@ onMounted(() => {
     <header class="detail-header">
       <AppPageHeader class="detail-header-top" @navigate-error="showToastError" />
       <h1 class="detail-title">{{ t('detail_title') }}</h1>
-      <p v-if="detailSubtitleKey" class="detail-subtitle">{{ t(detailSubtitleKey) }}</p>
+      <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
+      <p
+        class="detail-subtitle detail-subtitle--slot"
+        :data-ready="detailSubtitleKey ? 'true' : 'false'"
+      >
+        <span v-if="detailSubtitleKey">{{ t(detailSubtitleKey) }}</span>
+      </p>
     </header>
 
     <template v-if="viewState === 'loading'">
       <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
-      <article class="detail-article detail-skeleton" aria-hidden="true">
-        <div class="detail-skeleton__meta">
-          <AppSkeleton width="72px" height="12px" />
-          <AppSkeleton width="38%" height="12px" />
-          <AppSkeleton width="96px" height="12px" />
+      <!-- D2：静态标签/附注标题/工具栏首帧定版；仅元信息与正文槽占位 -->
+      <article class="detail-article detail-pending" aria-hidden="true">
+        <div class="detail-meta">
+          <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
+          <span class="detail-value-slot detail-value-slot--page" />
+          <span class="detail-value-slot detail-value-slot--domain" />
+          <span class="detail-value-slot detail-value-slot--time" />
         </div>
-        <AppSkeleton width="92%" height="14px" />
-        <AppSkeleton width="100%" height="88px" radius="var(--radius)" />
-        <AppSkeleton width="84%" height="14px" />
-        <div class="detail-skeleton__note">
-          <AppSkeleton width="64px" height="14px" />
-          <AppSkeleton width="100%" height="48px" radius="var(--radius-sm)" />
+
+        <div class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
+          <AppButton type="button" variant="outlined" disabled>
+            {{ t('detail_copy_original') }}
+          </AppButton>
+        </div>
+
+        <div class="detail-excerpt-body">
+          <div class="detail-value-slot detail-value-slot--body" />
+        </div>
+
+        <section class="detail-note" :aria-label="t('detail_note_label')">
+          <div class="detail-note-head">
+            <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+          </div>
+          <div class="detail-value-slot detail-value-slot--note" />
+        </section>
+
+        <div class="detail-actions">
+          <AppButton type="button" variant="filled" disabled>
+            <AppIcon name="open_in_new" size="18px" />
+            {{ t('detail_open_source') }}
+          </AppButton>
+          <AppIconButton
+            type="button"
+            class="detail-delete"
+            tone="danger"
+            disabled
+            :title="t('detail_delete')"
+            :aria-label="t('detail_delete')"
+          >
+            <AppIcon name="delete" size="20px" />
+          </AppIconButton>
         </div>
       </article>
     </template>
@@ -713,6 +747,48 @@ onMounted(() => {
   color: var(--on-surface-muted);
 }
 
+/* 副标题定高槽：无文案时仍占一行，避免 ready 插入增高 */
+.detail-subtitle--slot {
+  min-height: calc(var(--text-body) * var(--leading-relaxed));
+}
+
+.detail-value-slot {
+  display: inline-block;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
+  vertical-align: middle;
+}
+
+.detail-value-slot--page {
+  width: 38%;
+  min-width: 7rem;
+  height: 12px;
+}
+
+.detail-value-slot--domain {
+  width: 5.5rem;
+  height: 12px;
+}
+
+.detail-value-slot--time {
+  width: 6rem;
+  height: 12px;
+}
+
+.detail-value-slot--body {
+  display: block;
+  width: 100%;
+  height: 88px;
+  border-radius: var(--radius);
+}
+
+.detail-value-slot--note {
+  display: block;
+  width: 100%;
+  height: 48px;
+  border-radius: var(--radius-sm);
+}
+
 .detail-visually-hidden {
   position: absolute;
   width: 1px;
@@ -723,22 +799,6 @@ onMounted(() => {
   white-space: nowrap;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.detail-skeleton {
-  gap: var(--space-md);
-}
-
-.detail-skeleton__meta,
-.detail-skeleton__note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.detail-skeleton__note {
-  flex-direction: column;
-  align-items: flex-start;
 }
 
 .detail-empty {

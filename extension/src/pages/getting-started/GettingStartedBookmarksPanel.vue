@@ -64,6 +64,9 @@ const emit = defineEmits<{
 
 /** 书签一次性导入授权（与 settings.chromeBookmarkIngestEnabled 同步）。 */
 const bookmarkConsent = ref(false)
+/** 设置读取三态：首帧 loading 定版壳，禁未授权误导态换脸。 */
+const consentLoadState = ref<'loading' | 'ready' | 'error'>('loading')
+const consentLoadError = ref('')
 const consentBusy = ref(false)
 const consentError = ref('')
 /** Try it 开壳失败时的可见提示 */
@@ -180,16 +183,23 @@ const {
 })
 
 async function loadConsentFromSettings(): Promise<void> {
+  consentLoadState.value = 'loading'
+  consentLoadError.value = ''
   try {
     const response = await fetchUserSettings()
-    if (response.ok) {
-      bookmarkConsent.value = response.settings.chromeBookmarkIngestEnabled
-      bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+    if (!response.ok) {
+      consentLoadState.value = 'error'
+      consentLoadError.value = tSettingsError(response.errorCode)
+      logger.warn('Onboarding', '读取导入同意失败', { errorCode: response.errorCode })
+      return
     }
+    bookmarkConsent.value = response.settings.chromeBookmarkIngestEnabled
+    bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+    consentLoadState.value = 'ready'
   } catch (error) {
-    logger.warn('Onboarding', '读取导入同意失败（保持关）', { error })
-    bookmarkConsent.value = false
-    bookmarkSyncEnabled.value = false
+    logger.warn('Onboarding', '读取导入同意异常', { error })
+    consentLoadState.value = 'error'
+    consentLoadError.value = t('getting_started_consent_load_failed')
   }
 }
 
@@ -479,7 +489,43 @@ onUnmounted(() => {
 <template>
   <div class="gs-bookmarks">
     <section class="gs-bookmarks__consent" :aria-label="t('getting_started_consent_aria')">
-      <template v-if="consentUiPhase === 'need_consent'">
+      <!-- G2：首帧定版壳 + 数值位；读失败诚实报错，不闪未授权卡 -->
+      <template v-if="consentLoadState === 'loading'">
+        <div
+          class="gs-bookmarks__consent-copy gs-bookmarks__consent-copy--pending"
+          aria-hidden="true"
+        >
+          <h2 class="gs-bookmarks__consent-title">{{ t('getting_started_consent_title') }}</h2>
+          <p class="gs-bookmarks__consent-body">{{ t('getting_started_consent_body') }}</p>
+          <div class="gs-bookmarks__value-slot gs-bookmarks__value-slot--cta" />
+        </div>
+        <p class="gs-bookmarks__visually-hidden" role="status">
+          {{ t('getting_started_consent_progress_indeterminate') }}
+        </p>
+      </template>
+
+      <template v-else-if="consentLoadState === 'error'">
+        <div class="gs-bookmarks__consent-copy" role="alert">
+          <h2 class="gs-bookmarks__consent-title">
+            {{ t('getting_started_consent_failed_title') }}
+          </h2>
+          <p class="gs-bookmarks__consent-body">
+            {{ consentLoadError || t('getting_started_consent_load_failed') }}
+          </p>
+          <AppButton
+            type="button"
+            variant="tonal"
+            class="gs-bookmarks__consent-cta"
+            :busy="consentBusy"
+            :busy-label="t('settings_privacy_working')"
+            @click="loadConsentFromSettings"
+          >
+            {{ t('getting_started_consent_retry') }}
+          </AppButton>
+        </div>
+      </template>
+
+      <template v-else-if="consentUiPhase === 'need_consent'">
         <div class="gs-bookmarks__consent-copy">
           <h2 class="gs-bookmarks__consent-title">{{ t('getting_started_consent_title') }}</h2>
           <p class="gs-bookmarks__consent-body">{{ t('getting_started_consent_body') }}</p>
@@ -538,6 +584,8 @@ onUnmounted(() => {
           <AppLinearProgress
             v-if="importPercent === undefined"
             class="gs-bookmarks__consent-bar"
+            indeterminate
+            indeterminate-reason="bookmark-import-total-unknown"
             :aria-label="t('getting_started_consent_progress_aria')"
           />
           <AppLinearProgress
@@ -659,6 +707,28 @@ onUnmounted(() => {
   gap: var(--space-sm);
   min-width: 0;
   justify-items: start;
+}
+
+.gs-bookmarks__value-slot {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
+}
+
+.gs-bookmarks__value-slot--cta {
+  width: 9.5rem;
+  height: 2.5rem;
+}
+
+.gs-bookmarks__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .gs-bookmarks__consent-title {

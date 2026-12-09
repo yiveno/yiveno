@@ -10,10 +10,10 @@
 export const ECHO_AUTO_COLLAPSE_MS = 6000
 
 /**
- * 回响槽位预留高度（px）：保存反馈打开即占位，避免异步命中插入下推下方按钮。
- * 与划词 Shadow 样式 `.saved-echo-slot` 对齐。
+ * 回响槽位预留高度（px）：保存反馈打开即定高占位，避免异步命中撑高下推 Undo / 用这段来找。
+ * 覆盖 3 行 clamp 文案 + Open 钮 + 间距；与划词 Shadow `.saved-echo-slot` 对齐。
  */
-export const ECHO_SLOT_MIN_HEIGHT_PX = 44
+export const ECHO_SLOT_MIN_HEIGHT_PX = 96
 
 /** SW → content 的回响展示 DTO（不含完整 MemoryItem）。 */
 export type CaptureEchoUiPresentation = {

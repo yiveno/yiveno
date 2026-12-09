@@ -170,12 +170,17 @@ defineExpose({
           @keydown="handleKeydown"
         />
         <div class="gs-recall__composer-actions">
-          <AppButton type="button" variant="filled" :disabled="!canSubmit" @click="handleSubmit">
+          <!-- G4：可见「正在找」清零 → 按钮 busy + busy-label（白名单豁免） -->
+          <AppButton
+            type="button"
+            variant="filled"
+            :busy="busy"
+            :busy-label="t('getting_started_looking')"
+            :disabled="!canSubmit && !busy"
+            @click="handleSubmit"
+          >
             {{ t('getting_started_composer_submit') }}
           </AppButton>
-          <p v-if="busy" class="gs-recall__looking" aria-live="polite">
-            {{ t('getting_started_looking') }}
-          </p>
         </div>
       </div>
 
@@ -187,9 +192,16 @@ defineExpose({
         :data-oral-index="oralIndex"
       >
         <p class="gs-recall__suggestions-lead">{{ t('getting_started_oral_sample_lead') }}</p>
-        <p v-if="oralCluesGenerating && oralClues.length === 0" class="gs-recall__oral-generating">
-          {{ t('getting_started_oral_sample_generating') }}
-        </p>
+        <!-- 样句生成：同高槽位占位，禁可见加载文案 -->
+        <template v-if="oralCluesGenerating && oralClues.length === 0">
+          <p class="gs-recall__visually-hidden" role="status">
+            {{ t('getting_started_oral_sample_generating') }}
+          </p>
+          <div class="gs-recall__oral-slot" aria-hidden="true">
+            <div class="gs-recall__value-slot gs-recall__value-slot--oral" />
+            <div class="gs-recall__value-slot gs-recall__value-slot--cta" />
+          </div>
+        </template>
         <template v-else-if="currentOralClue">
           <div class="gs-recall__oral-row">
             <p class="gs-recall__oral-text">{{ currentOralClue }}</p>
@@ -303,15 +315,47 @@ defineExpose({
 }
 
 .gs-recall__status-body,
-.gs-recall__looking,
 .gs-recall__error,
 .gs-recall__empty,
-.gs-recall__done,
-.gs-recall__oral-generating {
+.gs-recall__done {
   margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
+}
+
+.gs-recall__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.gs-recall__oral-slot {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  width: 100%;
+}
+
+.gs-recall__value-slot {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
+}
+
+.gs-recall__value-slot--oral {
+  width: 100%;
+  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+}
+
+.gs-recall__value-slot--cta {
+  width: 8.5rem;
+  height: 2.5rem;
 }
 
 .gs-recall__error {

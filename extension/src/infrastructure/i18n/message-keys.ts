@@ -835,6 +835,8 @@ export const MESSAGE_KEYS = [
   'getting_started_consent_detail_onetime',
   'getting_started_consent_detail_control',
   'getting_started_consent_failed',
+  'getting_started_consent_load_failed',
+  'getting_started_excerpts_load_failed',
   'getting_started_consent_importing_title',
   'getting_started_consent_importing_body',
   'getting_started_consent_progress_aria',

@@ -61,9 +61,19 @@ function stubIndex(bookmarkCount: number): BookmarkVaultIndex {
 }
 
 describe('deriveVaultResultView', () => {
-  it('loading → 状态面 loading', () => {
+  it('loading → 状态面 loading（默认平铺形态）', () => {
     expect(deriveVaultResultView(baseInput({ loadState: 'loading' }))).toEqual({
-      kind: 'loading'
+      kind: 'loading',
+      listShape: 'flat'
+    })
+  })
+
+  it('loading + 书签树浏览 → listShape tree', () => {
+    expect(
+      deriveVaultResultView(baseInput({ loadState: 'loading', showingBookmarkTreeBrowse: true }))
+    ).toEqual({
+      kind: 'loading',
+      listShape: 'tree'
     })
   })
 

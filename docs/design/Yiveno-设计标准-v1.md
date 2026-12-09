@@ -506,7 +506,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**平铺无缝加载（Normative · 2026-12-03 · 对齐 §5.6）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部异步态：`vault_loading` 等文案**视觉隐藏**（读屏 `role="status"` 可保留）；已全部加载显示到底文案（`vault_list_end`）。书签树浏览不受影响。工具栏 / 分区标题等静态 chrome **首帧定版、不骨架化**。列表内容区尚无行时，可用**镜像终态行**的 `AppSkeleton` 卡列（同 71px 行高与 `--space-xs` 间距）——**仅**异步列表区，非整页；**静默刷新（`listRefreshing`）不闪骨架**——内容区叠模糊遮罩 + `loader_circle`（§6.2.11），视觉隐藏 `role="status"` 文案保留；**禁止**用 `AppLinearProgress` 冒充刷新等待。
+**平铺无缝加载（Normative · 2026-12-03 · 对齐 §5.6）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部异步态：`vault_loading` 等文案**视觉隐藏**（读屏 `role="status"` 可保留）；加载更多失败须**行内重试**（不自动重试、不用 indeterminate 进度条冒充）。已全部加载显示到底文案（`vault_list_end`）。工具栏 / 分区标题 / 导出钮等静态 chrome **首帧定版、不骨架化**（导出钮可 `disabled`，禁止整钮卸载）。列表内容区尚无行时，可用**镜像终态行**的 `AppSkeleton`：平铺/混排同 `BOOKMARK_VAULT_ROW_HEIGHT`（71）与 `--space-xs` 间距；**书签树浏览**用文件夹行高 **32px** 骨架行（`listShape: tree`）——**仅**异步列表区，非整页；**静默刷新（`listRefreshing`）不闪骨架**——内容区叠模糊遮罩 + `loader_circle`（§6.2.11），视觉隐藏 `role="status"` 文案保留；**禁止**用 `AppLinearProgress` 冒充刷新等待。`AppSkeleton` 生产引用白名单仅 Vault 平铺/树镜像 + 原语自身（防复发门禁 G-1）。
 
 **资产面板查找入口（Normative · 2026-12-03）：** 工具栏右侧、导出左侧；**单容器形变**——收起=圆形描边按钮（边框同导出 `border-strong` + accent 图标）；展开=同容器向左加宽、圆角由 `--radius-full` → `--radius-sm`，查找图标留左，输入与清除钮淡入。宽/圆角/淡入约 **220ms** `--motion-easing-standard`；`prefers-reduced-motion` 直接切换。行为：空失焦收回、有字保持、Esc 清空收回、清除保焦；`aria-expanded` 反映状态。
 
@@ -741,6 +741,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                |
 | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| v1.28  | 2026-12-09 | §6.2.5 Vault：书签树 32px 骨架、导出钮恒显、加载更多行内重试；AppSkeleton 白名单（G-1）                             |
 | v1.27  | 2026-12-09 | §5.6 加载与占位交互契约定版（五条）；§5.5 / §6.2.5 / §6.2.8 / §6.2.11 对齐；禁通用整页骨架与可见「加载中」          |
 | v1.26  | 2026-12-09 | §3.3.2 Appearance Accent 闭集六预设（sage 默认）；`data-accent` + `accent.css`；Pro 渐变不随 Accent；禁 Custom/字号 |
 | v1.25  | 2026-12-09 | §3.3.1 Appearance 颜色模式三档（system/light/dark）；`data-color-scheme` 单点驱动；禁字号/背景前景自选              |

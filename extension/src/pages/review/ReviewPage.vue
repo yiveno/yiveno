@@ -16,7 +16,6 @@ import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { fetchDailyReview } from '@/infrastructure/messaging/background-client'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
@@ -174,30 +173,15 @@ onMounted(() => {
       <p class="review-subtitle">{{ t('review_subtitle') }}</p>
     </header>
 
+    <!-- R1：节标题首帧定版；内容同高槽（不做固定 2 节镜像骨架） -->
     <template v-if="loadState === 'loading'">
       <p class="review-visually-hidden" role="status">{{ t('review_loading') }}</p>
-      <div class="review-body review-skeleton" aria-hidden="true">
-        <section class="review-section">
-          <AppSkeleton width="36%" height="18px" />
-          <article
-            v-for="index in 2"
-            :key="`review-group-skel-${index}`"
-            class="review-group surface-panel-white review-skeleton-card"
-          >
-            <AppSkeleton width="28%" height="12px" />
-            <AppSkeleton width="92%" height="14px" />
-            <AppSkeleton width="78%" height="14px" />
-            <AppSkeleton width="44%" height="12px" />
-          </article>
-        </section>
-        <section class="review-section">
-          <AppSkeleton width="32%" height="18px" />
-          <article class="review-featured surface-panel-white review-skeleton-card">
-            <AppSkeleton width="88%" height="14px" />
-            <AppSkeleton width="70%" height="14px" />
-            <AppSkeleton width="40%" height="12px" />
-            <AppSkeleton width="56%" height="12px" />
-          </article>
+      <div class="review-body review-pending" aria-hidden="true">
+        <section class="review-section" aria-labelledby="review-groups-heading-pending">
+          <h2 id="review-groups-heading-pending" class="review-section-title">
+            {{ t('review_section_groups_title') }}
+          </h2>
+          <div class="review-content-slot" />
         </section>
       </div>
     </template>
@@ -214,12 +198,13 @@ onMounted(() => {
       </AppIconButton>
     </div>
 
-    <section v-else-if="showDreamingOff" class="review-empty" role="status">
+    <!-- 空/关态：与 pending 同高壳，避免整区换脸重排 -->
+    <section v-else-if="showDreamingOff" class="review-empty review-empty--stable" role="status">
       <p class="review-empty-title">{{ t('review_empty_dreaming_off_title') }}</p>
       <p class="review-empty-copy">{{ t('review_empty_dreaming_off_body') }}</p>
     </section>
 
-    <section v-else-if="showNoNotes" class="review-empty" role="status">
+    <section v-else-if="showNoNotes" class="review-empty review-empty--stable" role="status">
       <p class="review-empty-title">{{ t('review_empty_no_notes_title') }}</p>
       <p class="review-empty-copy">
         {{
@@ -428,18 +413,20 @@ onMounted(() => {
   clip-path: inset(50%);
 }
 
-.review-skeleton {
-  gap: var(--space-xl);
-}
-
-.review-skeleton .review-section {
+.review-pending .review-section {
   display: grid;
   gap: var(--space-sm);
 }
 
-.review-skeleton-card {
-  display: grid;
-  gap: var(--space-sm);
+.review-content-slot {
+  min-height: 12rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
+}
+
+.review-empty--stable {
+  box-sizing: border-box;
+  min-height: 12rem;
 }
 
 .review-error,

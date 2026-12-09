@@ -172,7 +172,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Do not** regenerate third-party theme-builder palettes as the source of truth.
 - Authority path: `packages/design-tokens/css/brand.css` (color + space + radius + type scale).
 - Extension product CSS: Roles / `--space-*` / `--radius-*` / `--text-*` / `--font-weight-*` / `--leading-*`. Self-built `App*` components (`AppButton`, `AppModal`, `AppSectionTabs`, `AppSkeleton`, `AppAnimatedNumber`, `AppEmptyState`, `AppAccountIdentityChip`, …).
-- **Skeleton:** `AppSkeleton` block primitive (size/radius + shimmer; reduced-motion static); compose for Vault loading cards — see design standard §6.2.8 / §6.2.5.
+- **Skeleton:** `AppSkeleton` block primitive (size/radius + shimmer; reduced-motion static); compose **only** for Vault loading cards (flat 71px / bookmark-tree 32px) — see design standard §6.2.8 / §6.2.5; G-1 whitelist.
 - **Animated number:** `AppAnimatedNumber` — integer count ease-out (~300ms), tabular-nums, reduced-motion instant; aria via caller final label — see §6.2.9.
 - **Empty state:** `AppEmptyState` — centered icon well + title + optional description/action; required for empty/no-hit surfaces (no page-local empty layouts); see §6.2.10.
 - **Content refresh wait:** blur overlay + centered `loader_circle` (opacity ~120ms; ≥150ms before show); `AppLinearProgress` only for determinate long tasks (e.g. bookmark import); see §6.2.11.

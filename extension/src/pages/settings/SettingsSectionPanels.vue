@@ -1154,6 +1154,8 @@ const syncLastPulledAtLabel = computed(() => {
               <AppLinearProgress
                 v-if="syncProgressSlot === 'saving'"
                 class="settings-long-running-progress"
+                indeterminate
+                indeterminate-reason="settings-sync-saving"
                 :aria-label="t('settings_sync_working')"
               />
               <p
@@ -1189,6 +1191,8 @@ const syncLastPulledAtLabel = computed(() => {
             <AppLinearProgress
               v-if="syncProgressSlot === 'incremental'"
               class="settings-long-running-progress settings-long-running-progress--inline"
+              indeterminate
+              indeterminate-reason="settings-sync-incremental"
               :aria-label="t('settings_sync_now_working')"
             />
           </div>
@@ -1790,6 +1794,8 @@ const syncLastPulledAtLabel = computed(() => {
               <AppLinearProgress
                 v-if="showBehaviorImportProgress"
                 class="settings-long-running-progress"
+                indeterminate
+                indeterminate-reason="settings-behavior-import-working"
                 :aria-label="
                   behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
                 "

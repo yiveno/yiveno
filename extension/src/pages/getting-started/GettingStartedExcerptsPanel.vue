@@ -10,6 +10,7 @@ import {
   writeRecallPrefill
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
 import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
+import AppButton from '@/infrastructure/ui/AppButton.vue'
 import { openGettingStartedRecallShell } from '@/pages/getting-started/getting-started-actions'
 import {
   deriveGettingStartedExcerptPhase,
@@ -22,7 +23,10 @@ import { useGettingStartedInPageRecall } from '@/pages/getting-started/use-getti
 
 defineOptions({ name: 'GettingStartedExcerptsPanel' })
 
-const vaultPhase = ref<GettingStartedVaultPhase>('empty')
+/** 库存探测三态：首帧 loading 定版壳，禁 empty 演示文换脸；失败不装空。 */
+const inventoryLoadState = ref<'loading' | 'ready' | 'error'>('loading')
+const inventoryLoadError = ref('')
+const vaultPhase = ref<GettingStartedVaultPhase>('ready')
 /** Try it 开壳失败时的可见提示 */
 const trySidePanelError = ref('')
 /** 定稿示意 clue（Things we miss · 意义/感觉印象，非细节拼盘） */
@@ -50,6 +54,11 @@ const {
 })
 
 async function refreshExcerpts(): Promise<void> {
+  const wasReady = inventoryLoadState.value === 'ready'
+  if (!wasReady) {
+    inventoryLoadState.value = 'loading'
+  }
+  inventoryLoadError.value = ''
   let excerptCount = 0
 
   try {
@@ -58,14 +67,24 @@ async function refreshExcerpts(): Promise<void> {
       readExcerptCaptureCount()
     ])
     excerptCount = count
-    if (listRes.ok && 'items' in listRes) {
+    if (!listRes.ok) {
+      inventoryLoadState.value = 'error'
+      inventoryLoadError.value = t('getting_started_excerpts_load_failed')
+      logger.warn('Onboarding', '摘录库存探测失败', { errorCode: listRes.errorCode })
+      return
+    }
+    if ('items' in listRes) {
       excerptCount = Math.max(excerptCount, listRes.total, listRes.items.length)
     }
   } catch (error) {
-    logger.warn('Onboarding', '摘录库存探测失败（保持上一帧）', { error })
+    inventoryLoadState.value = 'error'
+    inventoryLoadError.value = t('getting_started_excerpts_load_failed')
+    logger.warn('Onboarding', '摘录库存探测异常', { error })
+    return
   }
 
   vaultPhase.value = deriveGettingStartedExcerptPhase(excerptCount)
+  inventoryLoadState.value = 'ready'
   await syncRecallDoneFlag()
 }
 
@@ -114,7 +133,7 @@ onMounted(() => {
   chrome.storage.onChanged.addListener(handleStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
   pollTimer = setInterval(() => {
-    if (vaultPhase.value === 'empty') {
+    if (inventoryLoadState.value === 'ready' && vaultPhase.value === 'empty') {
       void refreshExcerpts()
     }
   }, 2000)
@@ -132,30 +151,52 @@ onUnmounted(() => {
 
 <template>
   <div class="gs-excerpts">
-    <GettingStartedPassage v-if="vaultPhase === 'empty'" />
+    <!-- G3：首帧定版壳；失败诚实报错；ready 后再出演示文/召回区 -->
+    <template v-if="inventoryLoadState === 'loading'">
+      <div class="gs-excerpts__pending" aria-hidden="true">
+        <h2 class="gs-excerpts__pending-title">{{ t('getting_started_excerpts_heading') }}</h2>
+        <div class="gs-excerpts__value-slot gs-excerpts__value-slot--body" />
+      </div>
+      <p class="gs-excerpts__visually-hidden" role="status">
+        {{ t('getting_started_consent_progress_indeterminate') }}
+      </p>
+    </template>
+
+    <div v-else-if="inventoryLoadState === 'error'" class="gs-excerpts__error-block" role="alert">
+      <p class="gs-excerpts__error">
+        {{ inventoryLoadError || t('getting_started_excerpts_load_failed') }}
+      </p>
+      <AppButton type="button" variant="tonal" @click="refreshExcerpts">
+        {{ t('getting_started_consent_retry') }}
+      </AppButton>
+    </div>
 
     <template v-else>
-      <GettingStartedRecallPanel
-        v-model:clue="clueDraft"
-        clue-input-id="gs-recall-clue-excerpts"
-        :section-aria-label="t('getting_started_excerpt_recall_aria')"
-        :vault-phase="vaultPhase"
-        :suggestions="[]"
-        :oral-clues="oralClues"
-        :busy="recallBusy"
-        :error="recallError"
-        :primary-card="primaryCard"
-        :secondary-card="secondaryCard"
-        :recall-done="recallDone"
-        :empty-kind="emptyKind"
-        @submit="handleSubmitClue"
-        @open-card="handleOpenCard"
-        @found-yes="handleFoundYes"
-        @try-side-panel="handleTrySidePanel"
-      />
-      <p v-if="trySidePanelError" class="gs-excerpts__error" role="alert">
-        {{ trySidePanelError }}
-      </p>
+      <GettingStartedPassage v-if="vaultPhase === 'empty'" />
+
+      <template v-else>
+        <GettingStartedRecallPanel
+          v-model:clue="clueDraft"
+          clue-input-id="gs-recall-clue-excerpts"
+          :section-aria-label="t('getting_started_excerpt_recall_aria')"
+          :vault-phase="vaultPhase"
+          :suggestions="[]"
+          :oral-clues="oralClues"
+          :busy="recallBusy"
+          :error="recallError"
+          :primary-card="primaryCard"
+          :secondary-card="secondaryCard"
+          :recall-done="recallDone"
+          :empty-kind="emptyKind"
+          @submit="handleSubmitClue"
+          @open-card="handleOpenCard"
+          @found-yes="handleFoundYes"
+          @try-side-panel="handleTrySidePanel"
+        />
+        <p v-if="trySidePanelError" class="gs-excerpts__error" role="alert">
+          {{ trySidePanelError }}
+        </p>
+      </template>
     </template>
   </div>
 </template>
@@ -164,6 +205,47 @@ onUnmounted(() => {
 .gs-excerpts {
   display: grid;
   gap: var(--space-md);
+}
+
+.gs-excerpts__pending {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.gs-excerpts__pending-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+.gs-excerpts__value-slot {
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
+}
+
+.gs-excerpts__value-slot--body {
+  width: 100%;
+  min-height: 8rem;
+}
+
+.gs-excerpts__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.gs-excerpts__error-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 .gs-excerpts__error {

@@ -1,15 +1,27 @@
 <script setup lang="ts">
 /**
- * 自研线性进度条；value 为 0–1，缺省为不确定动画。
+ * 自研线性进度条。
+ * G-3：确定态必须传 value（0–1）；不确定态须显式 indeterminate + indeterminateReason。
  */
 defineOptions({ name: 'AppLinearProgress' })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /**
-     * 0–1；不传或显式 undefined 均为不确定态（exactOptionalPropertyTypes 需写 `| undefined`）。
+     * 0–1 确定进度；与 indeterminate 互斥。
+     * exactOptionalPropertyTypes 需写 `| undefined`。
      */
     value?: number | undefined
+    /**
+     * 显式不确定态（须同时给 indeterminateReason）。
+     * 禁止省略 value 冒充不确定等待。
+     */
+    indeterminate?: boolean | undefined
+    /**
+     * 不确定态的工程理由（短标识，如 `bookmark-import-total-unknown`）。
+     * 仅 indeterminate=true 时必填。
+     */
+    indeterminateReason?: string | undefined
     ariaLabel?: string | undefined
     /** 可选可读用量文案；绑定 aria-valuetext。 */
     ariaValueText?: string | undefined
@@ -20,9 +32,30 @@ withDefaults(
     tone?: 'accent' | 'warning' | 'danger' | undefined
   }>(),
   {
-    tone: 'accent'
+    tone: 'accent',
+    indeterminate: false
   }
 )
+
+if (import.meta.env.DEV) {
+  const isIndeterminate = props.indeterminate === true
+  const hasValue = typeof props.value === 'number' && Number.isFinite(props.value)
+  if (isIndeterminate === hasValue) {
+    console.warn(
+      '[AppLinearProgress] 须二选一：传 value（确定态）或 indeterminate+indeterminateReason（不确定态）',
+      {
+        value: props.value,
+        indeterminate: props.indeterminate,
+        indeterminateReason: props.indeterminateReason
+      }
+    )
+  }
+  if (isIndeterminate && !props.indeterminateReason?.trim()) {
+    console.warn('[AppLinearProgress] indeterminate 须提供非空 indeterminateReason')
+  }
+}
+
+const isIndeterminateBar = props.indeterminate === true
 </script>
 
 <template>
@@ -36,14 +69,17 @@ withDefaults(
     :aria-label="ariaLabel"
     :aria-valuemin="0"
     :aria-valuemax="100"
-    :aria-valuenow="value === undefined ? undefined : Math.round(value * 100)"
+    :aria-valuenow="isIndeterminateBar ? undefined : Math.round((value ?? 0) * 100)"
     :aria-valuetext="ariaValueText"
+    :data-indeterminate-reason="isIndeterminateBar ? indeterminateReason : undefined"
   >
     <div
       class="app-linear-progress__bar"
-      :class="{ 'app-linear-progress__bar--indeterminate': value === undefined }"
+      :class="{ 'app-linear-progress__bar--indeterminate': isIndeterminateBar }"
       :style="
-        value === undefined ? undefined : { width: `${Math.min(100, Math.max(0, value * 100))}%` }
+        isIndeterminateBar
+          ? undefined
+          : { width: `${Math.min(100, Math.max(0, (value ?? 0) * 100))}%` }
       "
     />
   </div>

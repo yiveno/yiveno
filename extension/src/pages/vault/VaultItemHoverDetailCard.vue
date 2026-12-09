@@ -206,7 +206,10 @@ onUnmounted(() => {
   clearLeaveTimer()
 })
 
-const showRegionShot = computed(
+/** 有区域截图目标时预留固定比例槽（加载/失败/成功同几何，禁插入撑高）。 */
+const showRegionShotSlot = computed(() => Boolean(renderFields.value?.regionPreviewMemoryItemId))
+
+const showRegionShotImage = computed(
   () => Boolean(regionPreviewDataUrl.value) && !regionPreviewLoading.value
 )
 
@@ -230,7 +233,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
       <div class="vault-hover-detail__body">
         <!-- 内容组 -->
         <section
-          v-if="renderFields.contentText || renderFields.note || showRegionShot"
+          v-if="renderFields.contentText || renderFields.note || showRegionShotSlot"
           class="vault-hover-detail__group"
         >
           <p v-if="renderFields.contentText" class="vault-hover-detail__content">
@@ -245,8 +248,12 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
               <VaultHighlightText :text="renderFields.note" :terms="resolvedHighlightTerms" />
             </span>
           </p>
-          <div v-if="showRegionShot" class="vault-hover-detail__shot">
-            <img :src="regionPreviewDataUrl!" alt="" />
+          <div
+            v-if="showRegionShotSlot"
+            class="vault-hover-detail__shot"
+            :data-shot-ready="showRegionShotImage ? 'true' : 'false'"
+          >
+            <img v-if="showRegionShotImage" :src="regionPreviewDataUrl!" alt="" />
           </div>
         </section>
 
@@ -481,18 +488,20 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
 }
 
 .vault-hover-detail__shot {
+  aspect-ratio: 16 / 9;
+  width: 100%;
   max-height: 160px;
   margin-top: var(--space-2xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-chrome));
   overflow: hidden;
 }
 
 .vault-hover-detail__shot img {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 160px;
+  height: 100%;
   object-fit: contain;
   background: var(--surface-chrome);
 }

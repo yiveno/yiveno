@@ -2835,6 +2835,12 @@
   "getting_started_consent_failed": {
     "message": "刚才没能开始。请再试一次。"
   },
+  "getting_started_consent_load_failed": {
+    "message": "没能读到书签设置。请再试一次。"
+  },
+  "getting_started_excerpts_load_failed": {
+    "message": "没能检查摘录库存。请再试一次。"
+  },
   "getting_started_consent_importing_title": {
     "message": "正在导入书签…"
   },

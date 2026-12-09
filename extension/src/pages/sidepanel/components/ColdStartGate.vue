@@ -133,6 +133,21 @@ const showAiStep = computed(() => {
   const stage = props.state.stage
   return stage === 'ai' || stage === 'done'
 })
+
+/**
+ * P6：有确定计数时传 0–1 value；否则显式不确定态。
+ * import：imported/total；ai：written/attempted。
+ */
+const progressValue = computed((): number | null => {
+  const s = props.state
+  if (s.stage === 'import' && s.importTotalCount && s.importTotalCount > 0) {
+    return Math.min(1, Math.max(0, s.importImportedCount / s.importTotalCount))
+  }
+  if (s.stage === 'ai' && s.aiEmbedAttempted > 0) {
+    return Math.min(1, Math.max(0, s.aiEmbedWritten / s.aiEmbedAttempted))
+  }
+  return null
+})
 </script>
 
 <template>
@@ -142,7 +157,19 @@ const showAiStep = computed(() => {
       <h1 class="cold-start-gate__title">{{ t(stageTitleKey) }}</h1>
       <p class="cold-start-gate__body">{{ t(stageBodyKey) }}</p>
       <p v-if="detailLine" class="cold-start-gate__detail">{{ detailLine }}</p>
-      <AppLinearProgress class="cold-start-gate__bar" :aria-label="t('cold_start_progress_aria')" />
+      <AppLinearProgress
+        v-if="progressValue !== null"
+        class="cold-start-gate__bar"
+        :value="progressValue"
+        :aria-label="t('cold_start_progress_aria')"
+      />
+      <AppLinearProgress
+        v-else
+        class="cold-start-gate__bar"
+        indeterminate
+        indeterminate-reason="cold-start-count-unknown"
+        :aria-label="t('cold_start_progress_aria')"
+      />
       <ol
         v-if="importStepState !== 'hidden' || showRulesStep || showAiStep"
         class="cold-start-gate__steps"

@@ -85,6 +85,8 @@ const deleteActionLabel = computed(() =>
       <AppLinearProgress
         v-if="thirdPartyImportWorking"
         class="settings-long-running-progress"
+        indeterminate
+        indeterminate-reason="third-party-import-working"
         :aria-label="t('settings_third_party_importing')"
       />
       <!-- 计数行常驻槽：刷新保留旧文案；首载无值时同高空槽 -->

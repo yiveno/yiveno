@@ -70,7 +70,7 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.action-button:focus-visible/)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('.saved-echo-slot')
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain(`min-height: ${ECHO_SLOT_MIN_HEIGHT_PX}px`)
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain(`height: ${ECHO_SLOT_MIN_HEIGHT_PX}px`)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
       /\.saved-echo-open\s*\{[^}]*min-height:\s*24px/s
     )

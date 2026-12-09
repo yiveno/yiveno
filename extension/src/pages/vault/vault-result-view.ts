@@ -52,7 +52,11 @@ export type VaultTreeImportSurface =
  * - tree：书签树（含导入表面）
  */
 export type VaultResultView =
-  | { kind: 'loading' } // 整页加载
+  | {
+      kind: 'loading' // 整页加载
+      /** 镜像终态列表形态：平铺卡 vs 书签树目录行 */
+      listShape: 'flat' | 'tree'
+    }
   | { kind: 'error'; message: string } // 错误态
   | {
       kind: 'flat' // 平铺命中 / 浏览列表
@@ -104,7 +108,10 @@ export interface DeriveVaultResultViewInput {
 /** 由容器输入派生统一结果状态（纯函数，无副作用）。 */
 export function deriveVaultResultView(input: DeriveVaultResultViewInput): VaultResultView {
   if (input.loadState === 'loading') {
-    return { kind: 'loading' }
+    return {
+      kind: 'loading',
+      listShape: input.showingBookmarkTreeBrowse ? 'tree' : 'flat'
+    }
   }
   if (input.loadState === 'error') {
     return { kind: 'error', message: input.errorMessage }
