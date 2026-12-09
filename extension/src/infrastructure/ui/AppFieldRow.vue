@@ -1,0 +1,86 @@
+<script setup lang="ts">
+/**
+ * Settings 字段行原语：左 copy（标题+说明）/ 右 value；导航型整行 button + chevron。
+ * 类名沿用 settings-field-row*，与 settings-panel.css 兼容，迁移以视觉零变化为目标。
+ */
+import { useSlots } from 'vue'
+
+import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+
+defineOptions({ name: 'AppFieldRow' })
+
+withDefaults(
+  defineProps<{
+    /** 左侧标题；也可用 #label 槽 */
+    label?: string
+    /** 左侧说明；也可用 #hint 槽 */
+    hint?: string
+    /** default=普通行；nav=整行可点导航 */
+    variant?: 'default' | 'nav'
+    /** default=普通；danger=危险区着色 */
+    tone?: 'default' | 'danger'
+    disabled?: boolean
+    title?: string
+    ariaLabel?: string
+    id?: string
+  }>(),
+  {
+    variant: 'default',
+    tone: 'default',
+    disabled: false
+  }
+)
+
+const emit = defineEmits<{
+  click: [event: MouseEvent]
+}>()
+
+const slots = useSlots()
+
+function onNavClick(event: MouseEvent): void {
+  emit('click', event)
+}
+</script>
+
+<template>
+  <button
+    v-if="variant === 'nav'"
+    :id="id"
+    type="button"
+    class="settings-field-row settings-field-row--nav-row"
+    :class="{ 'settings-field-row--danger': tone === 'danger' }"
+    :disabled="disabled"
+    :title="title"
+    :aria-label="ariaLabel"
+    @click="onNavClick"
+  >
+    <div class="settings-field-row__copy">
+      <p class="settings-field-row__label">
+        <slot name="label">{{ label }}</slot>
+      </p>
+      <p v-if="slots.hint || hint" class="settings-field-row__hint">
+        <slot name="hint">{{ hint }}</slot>
+      </p>
+    </div>
+    <AppIcon name="chevron_right" size="18px" />
+  </button>
+  <div
+    v-else
+    :id="id"
+    class="settings-field-row"
+    :class="{ 'settings-field-row--danger': tone === 'danger' }"
+  >
+    <div class="settings-field-row__copy">
+      <p class="settings-field-row__label">
+        <slot name="label">{{ label }}</slot>
+      </p>
+      <p v-if="slots.hint || hint" class="settings-field-row__hint">
+        <slot name="hint">{{ hint }}</slot>
+      </p>
+      <slot name="extra-hint" />
+    </div>
+    <div v-if="slots.value" class="settings-field-row__value">
+      <slot name="value" />
+    </div>
+  </div>
+</template>

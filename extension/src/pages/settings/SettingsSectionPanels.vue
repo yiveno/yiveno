@@ -5,15 +5,17 @@ import {
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
-import { resolveUiLocale } from '@/core/i18n/ui-locale'
+import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
 import {
   formatLocalizedDateTime,
   formatVaultSavedAt
 } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
@@ -209,6 +211,11 @@ const {
   thirdPartySummaryLoading
 } = page
 
+/** AppRadioGroup 发出 string；收窄为 UiLocalePreference 再写入设置。 */
+function onUiLocaleRadioChange(value: string): void {
+  void handleUiLocalePreferenceChange(value as UiLocalePreference)
+}
+
 /** 非匿名账号月额度条态（数据未到则为 null）。 */
 const accountQuotaMeter = computed(() => {
   if (hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
@@ -391,16 +398,11 @@ const syncLastPulledAtLabel = computed(() => {
           <section class="settings-group" :aria-label="t('settings_capture_group_save')">
             <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
             <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_toggle_selection_toolbar') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_toggle_selection_toolbar_hint') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow
+                :label="t('settings_toggle_selection_toolbar')"
+                :hint="t('settings_toggle_selection_toolbar_hint')"
+              >
+                <template #value>
                   <AppSwitch
                     :aria-label="t('settings_toggle_selection_toolbar')"
                     :model-value="selectionToolbarEnabled"
@@ -408,8 +410,8 @@ const syncLastPulledAtLabel = computed(() => {
                     :disabled="settingsState !== 'ready'"
                     @update:model-value="handleSelectionToolbarToggle"
                   />
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
             </div>
           </section>
 
@@ -421,19 +423,17 @@ const syncLastPulledAtLabel = computed(() => {
               {{ t('settings_capture_group_chrome_bookmarks') }}
             </h3>
             <div class="settings-group__card">
-              <div :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_toggle_chrome_bookmark_sync') }}
-                  </p>
+              <AppFieldRow
+                :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC"
+                :label="t('settings_toggle_chrome_bookmark_sync')"
+                :hint="t('settings_chrome_bookmark_sync_intro')"
+              >
+                <template v-if="chromeBookmarkSyncEnabled" #extra-hint>
                   <p class="settings-field-row__hint">
-                    {{ t('settings_chrome_bookmark_sync_intro') }}
-                  </p>
-                  <p v-if="chromeBookmarkSyncEnabled" class="settings-field-row__hint">
                     {{ t('settings_chrome_bookmark_sync_off_note') }}
                   </p>
-                </div>
-                <div class="settings-field-row__value">
+                </template>
+                <template #value>
                   <AppSwitch
                     :aria-label="t('settings_toggle_chrome_bookmark_sync')"
                     :model-value="chromeBookmarkSyncEnabled"
@@ -441,8 +441,8 @@ const syncLastPulledAtLabel = computed(() => {
                     :disabled="settingsState !== 'ready'"
                     @update:model-value="handleChromeBookmarkSyncToggle"
                   />
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
               <p
                 v-if="chromeBookmarkImportStatusKind !== 'none'"
                 :class="[
@@ -593,17 +593,14 @@ const syncLastPulledAtLabel = computed(() => {
                 </li>
               </ul>
 
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_voice_recall_open_title') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_voice_recall_open_hint') }}
-                  </p>
+              <AppFieldRow
+                :label="t('settings_voice_recall_open_title')"
+                :hint="t('settings_voice_recall_open_hint')"
+              >
+                <template #extra-hint>
                   <p class="settings-field-row__hint">{{ t('settings_voice_recall_privacy') }}</p>
-                </div>
-                <div class="settings-field-row__value">
+                </template>
+                <template #value>
                   <AppSwitch
                     :aria-label="t('settings_voice_recall_open_title')"
                     :model-value="voiceRecallOpenEnabled"
@@ -611,14 +608,11 @@ const syncLastPulledAtLabel = computed(() => {
                     :disabled="settingsState !== 'ready'"
                     @update:model-value="handleVoiceRecallOpenToggle"
                   />
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
 
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_open_shortcuts') }}</p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow :label="t('settings_open_shortcuts')">
+                <template #value>
                   <AppButton
                     type="button"
                     :busy="openingShortcuts"
@@ -629,8 +623,8 @@ const syncLastPulledAtLabel = computed(() => {
                   >
                     {{ t('settings_open_shortcuts_action') }}
                   </AppButton>
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
             </div>
           </section>
         </div>
@@ -691,20 +685,20 @@ const syncLastPulledAtLabel = computed(() => {
           <section class="settings-group" :aria-label="t('settings_account_details_heading')">
             <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
             <div class="settings-group__card">
-              <div v-if="signedIn && accountDisplayName" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_account_name') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_account_name_hint') }}</p>
-                </div>
-                <p class="settings-field-row__value">{{ accountDisplayName }}</p>
-              </div>
+              <AppFieldRow
+                v-if="signedIn && accountDisplayName"
+                :label="t('settings_account_name')"
+                :hint="t('settings_account_name_hint')"
+              >
+                <template #value>{{ accountDisplayName }}</template>
+              </AppFieldRow>
 
-              <div v-if="signedIn && isAnonymous" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_account_email') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_trial_account_hint') }}</p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow
+                v-if="signedIn && isAnonymous"
+                :label="t('settings_account_email')"
+                :hint="t('settings_trial_account_hint')"
+              >
+                <template #value>
                   <AppButton
                     type="button"
                     variant="filled"
@@ -713,15 +707,15 @@ const syncLastPulledAtLabel = computed(() => {
                   >
                     {{ t('bind_otp_modal_trigger') }}
                   </AppButton>
-                </div>
-              </div>
-              <div v-else-if="signedIn" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_account_email') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_account_email_hint') }}</p>
-                </div>
-                <p class="settings-field-row__value">{{ accountEmail }}</p>
-              </div>
+                </template>
+              </AppFieldRow>
+              <AppFieldRow
+                v-else-if="signedIn"
+                :label="t('settings_account_email')"
+                :hint="t('settings_account_email_hint')"
+              >
+                <template #value>{{ accountEmail }}</template>
+              </AppFieldRow>
 
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
@@ -775,16 +769,12 @@ const syncLastPulledAtLabel = computed(() => {
             :aria-label="t('settings_privacy_delete_account')"
           >
             <div class="settings-group__card settings-group__card--danger">
-              <div class="settings-field-row settings-field-row--danger">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_privacy_delete_account') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_privacy_delete_account_hint') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow
+                tone="danger"
+                :label="t('settings_privacy_delete_account')"
+                :hint="t('settings_privacy_delete_account_hint')"
+              >
+                <template #value>
                   <AppButton
                     type="button"
                     tone="danger"
@@ -797,8 +787,8 @@ const syncLastPulledAtLabel = computed(() => {
                   >
                     {{ t('settings_privacy_delete_account_action') }}
                   </AppButton>
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
             </div>
           </section>
         </div>
@@ -1320,12 +1310,8 @@ const syncLastPulledAtLabel = computed(() => {
         <div class="settings-card-stack">
           <section class="settings-group" :aria-label="t('settings_tab_ai')">
             <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_ai_toggle') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_ai_toggle_hint') }}</p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow :label="t('settings_ai_toggle')" :hint="t('settings_ai_toggle_hint')">
+                <template #value>
                   <AppSwitch
                     :model-value="aiFeaturesEnabled"
                     :busy="savingAiFeatures"
@@ -1333,17 +1319,14 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_ai_toggle')"
                     @update:model-value="handleAiFeaturesToggle"
                   />
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
 
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_content_extract_toggle') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_content_extract_toggle_hint') }}
-                  </p>
+              <AppFieldRow
+                :label="t('settings_content_extract_toggle')"
+                :hint="t('settings_content_extract_toggle_hint')"
+              >
+                <template #extra-hint>
                   <p v-if="!aiFeaturesEnabled" class="settings-field-row__hint" role="status">
                     {{ t('settings_content_extract_ai_required_hint') }}
                   </p>
@@ -1354,8 +1337,8 @@ const syncLastPulledAtLabel = computed(() => {
                   >
                     {{ t('settings_content_extract_beyond_scan_cap_status') }}
                   </p>
-                </div>
-                <div class="settings-field-row__value">
+                </template>
+                <template #value>
                   <AppSwitch
                     :model-value="contentExtractEnabled"
                     :busy="savingContentExtract"
@@ -1363,17 +1346,14 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_content_extract_toggle')"
                     @update:model-value="handleContentExtractToggle"
                   />
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
 
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_link_sweep_toggle') }}</p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_link_sweep_toggle_hint') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow
+                :label="t('settings_link_sweep_toggle')"
+                :hint="t('settings_link_sweep_toggle_hint')"
+              >
+                <template #value>
                   <AppSwitch
                     :model-value="linkStatusSweepEnabled"
                     :busy="savingLinkStatusSweep"
@@ -1381,8 +1361,8 @@ const syncLastPulledAtLabel = computed(() => {
                     :aria-label="t('settings_link_sweep_toggle')"
                     @update:model-value="handleLinkStatusSweepToggle"
                   />
-                </div>
-              </div>
+                </template>
+              </AppFieldRow>
 
               <details class="settings-details">
                 <summary class="settings-details__summary">
@@ -1413,18 +1393,13 @@ const syncLastPulledAtLabel = computed(() => {
           </section>
 
           <!-- 配额摘要改为跳转使用情况栏（数字只在 plan_usage 展示） -->
-          <button
-            type="button"
-            class="settings-field-row settings-field-row--nav-row"
+          <AppFieldRow
+            variant="nav"
+            :label="t('settings_ai_quota_link')"
             :title="t('settings_ai_quota_link')"
             :aria-label="t('settings_ai_quota_link')"
             @click="openSettingsSection('plan_usage')"
-          >
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">{{ t('settings_ai_quota_link') }}</p>
-            </div>
-            <AppIcon name="chevron_right" size="18px" />
-          </button>
+          />
 
           <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
         </div>
@@ -2271,47 +2246,23 @@ const syncLastPulledAtLabel = computed(() => {
             <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
 
             <div class="settings-group__card">
-              <label class="settings-language-option settings-field-row">
-                <span class="settings-field-row__copy">
-                  <span class="settings-field-row__label">{{ t('settings_language_system') }}</span>
-                  <span class="settings-field-row__hint">{{
-                    t('settings_language_system_hint')
-                  }}</span>
-                </span>
-                <input
-                  type="radio"
-                  name="yiveno-ui-locale"
-                  value="system"
-                  :checked="uiLocalePreference === 'system'"
-                  @change="handleUiLocalePreferenceChange('system')"
-                />
-              </label>
-
-              <label class="settings-language-option settings-field-row">
-                <span class="settings-field-row__copy">
-                  <span class="settings-field-row__label">{{ t('settings_language_en') }}</span>
-                </span>
-                <input
-                  type="radio"
-                  name="yiveno-ui-locale"
-                  value="en"
-                  :checked="uiLocalePreference === 'en'"
-                  @change="handleUiLocalePreferenceChange('en')"
-                />
-              </label>
-
-              <label class="settings-language-option settings-field-row">
-                <span class="settings-field-row__copy">
-                  <span class="settings-field-row__label">{{ t('settings_language_zh_CN') }}</span>
-                </span>
-                <input
-                  type="radio"
-                  name="yiveno-ui-locale"
-                  value="zh_CN"
-                  :checked="uiLocalePreference === 'zh_CN'"
-                  @change="handleUiLocalePreferenceChange('zh_CN')"
-                />
-              </label>
+              <AppRadioGroup
+                class="settings-language-radio-group"
+                name="yiveno-ui-locale"
+                :model-value="uiLocalePreference"
+                :disabled="savingUiLocale || settingsState !== 'ready'"
+                :aria-label="t('settings_language_legend')"
+                :options="[
+                  {
+                    value: 'system',
+                    label: t('settings_language_system'),
+                    description: t('settings_language_system_hint')
+                  },
+                  { value: 'en', label: t('settings_language_en') },
+                  { value: 'zh_CN', label: t('settings_language_zh_CN') }
+                ]"
+                @update:model-value="onUiLocaleRadioChange"
+              />
             </div>
           </fieldset>
 

@@ -2,6 +2,7 @@
 import { computed, inject, type ComponentPublicInstance } from 'vue'
 import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
@@ -46,12 +47,8 @@ const deleteActionLabel = computed(() =>
   <section class="settings-group" :aria-label="t(titleKey)">
     <h3 class="settings-group__label">{{ t(titleKey) }}</h3>
     <div class="settings-group__card">
-      <div class="settings-field-row">
-        <div class="settings-field-row__copy">
-          <p class="settings-field-row__label">{{ t(titleKey) }}</p>
-          <p class="settings-field-row__hint">{{ t(guideKey) }}</p>
-        </div>
-        <div class="settings-field-row__value">
+      <AppFieldRow :label="t(titleKey)" :hint="t(guideKey)">
+        <template #value>
           <input
             :ref="bindFileInput"
             type="file"
@@ -73,8 +70,8 @@ const deleteActionLabel = computed(() =>
           >
             {{ t('settings_data_import_action') }}
           </AppButton>
-        </div>
-      </div>
+        </template>
+      </AppFieldRow>
       <p
         v-if="thirdPartyImportWorking"
         class="settings-section-copy settings-third-party-status"
@@ -109,11 +106,8 @@ const deleteActionLabel = computed(() =>
           aria-hidden="true"
         />
       </div>
-      <div class="settings-field-row">
-        <div class="settings-field-row__copy">
-          <p class="settings-field-row__label">{{ deleteActionLabel }}</p>
-        </div>
-        <div class="settings-field-row__value">
+      <AppFieldRow :label="deleteActionLabel">
+        <template #value>
           <AppButton
             type="button"
             variant="outlined"
@@ -127,8 +121,8 @@ const deleteActionLabel = computed(() =>
           >
             {{ deleteActionLabel }}
           </AppButton>
-        </div>
-      </div>
+        </template>
+      </AppFieldRow>
     </div>
   </section>
 </template>

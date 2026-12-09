@@ -48,9 +48,12 @@ import {
 } from '@/infrastructure/browser/clipboard-and-download'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
+import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
+import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 defineOptions({ name: 'SettingsPersonalizationPanel' })
@@ -854,14 +857,13 @@ watch(importPaste, () => {
               {{ t('settings_personalization_understanding_empty') }}
             </p>
           </template>
-          <div v-for="fact in activeFacts" :key="fact.id" class="settings-field-row">
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">{{ fact.value }}</p>
-              <p class="settings-field-row__hint">
-                {{ t(`settings_personalization_state_${fact.state}`) }} · {{ sourceLine(fact) }}
-              </p>
-            </div>
-            <div class="settings-field-row__value">
+          <AppFieldRow
+            v-for="fact in activeFacts"
+            :key="fact.id"
+            :label="fact.value"
+            :hint="`${t(`settings_personalization_state_${fact.state}`)} · ${sourceLine(fact)}`"
+          >
+            <template #value>
               <AppButton
                 type="button"
                 variant="text"
@@ -871,67 +873,51 @@ watch(importPaste, () => {
               >
                 <AppIcon name="delete" />
               </AppButton>
-            </div>
-          </div>
+            </template>
+          </AppFieldRow>
 
-          <div class="settings-field-row settings-field-row--nav-row" @click="openDailyReview">
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">
-                {{ t('settings_personalization_notes_count') }}
-              </p>
-              <p class="settings-field-row__hint">
-                {{ t('settings_personalization_notes_count_value', [String(noteCount)]) }}
-              </p>
-            </div>
-            <AppIcon name="chevron_right" />
-          </div>
+          <AppFieldRow
+            variant="nav"
+            :label="t('settings_personalization_notes_count')"
+            :hint="t('settings_personalization_notes_count_value', [String(noteCount)])"
+            :aria-label="t('settings_personalization_notes_count')"
+            @click="openDailyReview"
+          />
 
-          <div class="settings-field-row settings-field-row--nav-row" @click="openPrivacyLearning">
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">
-                {{ t('settings_personalization_learning_mirror') }}
-              </p>
-              <p class="settings-field-row__hint">
-                {{
-                  dualThreadLocalLearningEnabled == null
-                    ? t('settings_personalization_learning_unknown')
-                    : dualThreadLocalLearningEnabled
-                      ? t('settings_personalization_learning_on')
-                      : t('settings_personalization_learning_off')
-                }}
-              </p>
-            </div>
-            <AppIcon name="chevron_right" />
-          </div>
+          <AppFieldRow
+            variant="nav"
+            :label="t('settings_personalization_learning_mirror')"
+            :hint="
+              dualThreadLocalLearningEnabled == null
+                ? t('settings_personalization_learning_unknown')
+                : dualThreadLocalLearningEnabled
+                  ? t('settings_personalization_learning_on')
+                  : t('settings_personalization_learning_off')
+            "
+            :aria-label="t('settings_personalization_learning_mirror')"
+            @click="openPrivacyLearning"
+          />
 
-          <div class="settings-field-row settings-field-row--nav-row" @click="openPrivacyLearning">
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">
-                {{ t('settings_personalization_behavior_mirror') }}
-              </p>
-              <p class="settings-field-row__hint">
-                {{
-                  behaviorHistoryEnabled == null
-                    ? t('settings_personalization_behavior_unknown')
-                    : behaviorHistoryEnabled
-                      ? t('settings_personalization_behavior_on')
-                      : t('settings_personalization_behavior_off')
-                }}
-              </p>
-            </div>
-            <AppIcon name="chevron_right" />
-          </div>
+          <AppFieldRow
+            variant="nav"
+            :label="t('settings_personalization_behavior_mirror')"
+            :hint="
+              behaviorHistoryEnabled == null
+                ? t('settings_personalization_behavior_unknown')
+                : behaviorHistoryEnabled
+                  ? t('settings_personalization_behavior_on')
+                  : t('settings_personalization_behavior_off')
+            "
+            :aria-label="t('settings_personalization_behavior_mirror')"
+            @click="openPrivacyLearning"
+          />
 
-          <div class="settings-field-row settings-field-row--danger">
-            <div class="settings-field-row__copy">
-              <p class="settings-field-row__label">
-                {{ t('settings_personalization_clear_all') }}
-              </p>
-              <p class="settings-field-row__hint">
-                {{ t('settings_personalization_clear_all_hint') }}
-              </p>
-            </div>
-            <div class="settings-field-row__value">
+          <AppFieldRow
+            tone="danger"
+            :label="t('settings_personalization_clear_all')"
+            :hint="t('settings_personalization_clear_all_hint')"
+          >
+            <template #value>
               <AppButton
                 v-if="!clearAllConfirm"
                 type="button"
@@ -953,8 +939,8 @@ watch(importPaste, () => {
                   {{ t('common_cancel') }}
                 </AppButton>
               </template>
-            </div>
-          </div>
+            </template>
+          </AppFieldRow>
         </div>
       </section>
 
@@ -965,10 +951,9 @@ watch(importPaste, () => {
           <p class="settings-field-row__hint settings-field-row__hint--block">
             {{ t('settings_personalization_export_v2_hint') }}
           </p>
-          <label class="settings-field-row">
-            <input v-model="exportIncludeBehavior" type="checkbox" />
-            <span>{{ t('settings_personalization_export_behavior') }}</span>
-          </label>
+          <AppCheckbox v-model="exportIncludeBehavior" class="settings-field-row">
+            {{ t('settings_personalization_export_behavior') }}
+          </AppCheckbox>
           <div class="settings-field-row">
             <div class="settings-field-row__value">
               <AppButton
@@ -1092,7 +1077,10 @@ watch(importPaste, () => {
           :key="cand.id"
           class="settings-field-row settings-personalization-candidate"
         >
-          <input v-model="cand.selected" type="checkbox" />
+          <AppCheckbox
+            v-model="cand.selected"
+            :aria-label="t('settings_personalization_preview')"
+          />
           <AppInput
             v-model="cand.text"
             class="settings-personalization-source-input"
@@ -1136,10 +1124,13 @@ watch(importPaste, () => {
           </div>
         </div>
 
-        <label v-if="showStatementsKeepToggle" class="settings-field-row">
-          <input v-model="previewStatementsKeep" type="checkbox" />
-          <span>{{ t('settings_personalization_keep_statements') }}</span>
-        </label>
+        <AppCheckbox
+          v-if="showStatementsKeepToggle"
+          v-model="previewStatementsKeep"
+          class="settings-field-row"
+        >
+          {{ t('settings_personalization_keep_statements') }}
+        </AppCheckbox>
         <p
           v-if="showStatementsKeepToggle && !previewStatementsKeep"
           class="settings-field-row__hint"
@@ -1148,17 +1139,18 @@ watch(importPaste, () => {
         </p>
 
         <fieldset class="settings-personalization-merge">
-          <legend class="settings-field-row__label">
+          <legend class="settings-field-row__label" id="personalization-merge-legend">
             {{ t('settings_personalization_merge_legend') }}
           </legend>
-          <label>
-            <input v-model="mergeMode" type="radio" value="append" />
-            {{ t('settings_personalization_merge_append') }}
-          </label>
-          <label>
-            <input v-model="mergeMode" type="radio" value="replace" />
-            {{ t('settings_personalization_merge_replace') }}
-          </label>
+          <AppRadioGroup
+            v-model="mergeMode"
+            name="personalization-merge"
+            aria-labelledby="personalization-merge-legend"
+            :options="[
+              { value: 'append', label: t('settings_personalization_merge_append') },
+              { value: 'replace', label: t('settings_personalization_merge_replace') }
+            ]"
+          />
           <p
             v-if="mergeMode === 'replace' && replaceConfirmPending"
             class="settings-field-row__hint"
@@ -1236,7 +1228,7 @@ watch(importPaste, () => {
         :key="cand.id"
         class="settings-field-row settings-personalization-candidate"
       >
-        <input v-model="cand.selected" type="checkbox" />
+        <AppCheckbox v-model="cand.selected" :aria-label="t('settings_personalization_preview')" />
         <AppInput
           v-model="cand.text"
           class="settings-personalization-source-input"
@@ -1275,22 +1267,29 @@ watch(importPaste, () => {
       </template>
     </AppModal>
 
-    <!-- 删了解三选一 -->
+    <!-- 删了解三选一（伪 dialog 本体归 3A；本批只换 radio 控件） -->
     <div v-if="deleteFactId" class="settings-personalization-dialog" role="dialog">
-      <p>{{ t('settings_personalization_delete_fact_title') }}</p>
-      <label>
-        <input v-model="deleteMode" type="radio" value="fact_only" />
-        {{ t('settings_personalization_delete_mode_fact_only') }}
-      </label>
-      <label>
-        <input
-          v-model="deleteMode"
-          type="radio"
-          value="with_source"
-          :disabled="deleteWithSourceBlockedHint != null"
-        />
-        {{ t('settings_personalization_delete_mode_with_source') }}
-      </label>
+      <p id="personalization-delete-title">{{ t('settings_personalization_delete_fact_title') }}</p>
+      <AppRadioGroup
+        v-model="deleteMode"
+        name="personalization-delete-mode"
+        aria-labelledby="personalization-delete-title"
+        :options="[
+          {
+            value: 'fact_only',
+            label: t('settings_personalization_delete_mode_fact_only')
+          },
+          {
+            value: 'with_source',
+            label: t('settings_personalization_delete_mode_with_source'),
+            disabled: deleteWithSourceBlockedHint != null
+          },
+          {
+            value: 'suppress_source_type',
+            label: t('settings_personalization_delete_mode_suppress')
+          }
+        ]"
+      />
       <p v-if="deleteWithSourceBlockedHint" class="settings-field-row__hint">
         {{
           t(
@@ -1300,10 +1299,6 @@ watch(importPaste, () => {
           )
         }}
       </p>
-      <label>
-        <input v-model="deleteMode" type="radio" value="suppress_source_type" />
-        {{ t('settings_personalization_delete_mode_suppress') }}
-      </label>
       <div>
         <AppButton type="button" variant="filled" :busy="deleteBusy" @click="confirmDeleteFact">
           {{ t('settings_personalization_confirm') }}

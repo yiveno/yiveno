@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, useId } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import BindOtpModal from '@/pages/shared/BindOtpModal.vue'
@@ -114,10 +115,13 @@ const {
       }}
     </p>
 
-    <label class="settings-sign-out-opt-in">
-      <input v-model="signOutDeleteLocalExcerpts" type="checkbox" :disabled="signingOut" />
-      <span>{{ t('settings_sign_out_delete_excerpts_opt_in') }}</span>
-    </label>
+    <AppCheckbox
+      v-model="signOutDeleteLocalExcerpts"
+      class="settings-sign-out-opt-in"
+      :disabled="signingOut"
+    >
+      {{ t('settings_sign_out_delete_excerpts_opt_in') }}
+    </AppCheckbox>
 
     <div class="settings-sign-out-options">
       <AppButton
@@ -237,53 +241,25 @@ const {
     @close="closeConfirmDialog"
     @confirm="runConfirmDialog"
   >
-    <label v-if="confirmDialogAction === 'privacy_sync'" class="settings-privacy-sync-consent">
-      <input v-model="privacySyncConsentChecked" type="checkbox" :disabled="confirmDialogLoading" />
-      <span>{{ t('settings_privacy_sync_consent_label') }}</span>
-    </label>
+    <AppCheckbox
+      v-if="confirmDialogAction === 'privacy_sync'"
+      v-model="privacySyncConsentChecked"
+      class="settings-privacy-sync-consent"
+      :disabled="confirmDialogLoading"
+    >
+      {{ t('settings_privacy_sync_consent_label') }}
+    </AppCheckbox>
   </AppConfirmModal>
 </template>
 
 <style scoped>
 .settings-sign-out-opt-in {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-xs);
   margin: var(--space-sm) 0 var(--space-md);
-  font-size: var(--text-body);
-  line-height: var(--leading-snug);
-  cursor: pointer;
-}
-
-.settings-sign-out-opt-in input {
-  flex-shrink: 0;
-  margin-top: 0.15rem;
-  accent-color: var(--accent);
-}
-
-.settings-sign-out-opt-in input:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .settings-privacy-sync-consent {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-xs);
   margin: var(--space-sm) 0 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-snug);
-  cursor: pointer;
-}
-
-.settings-privacy-sync-consent input {
-  flex-shrink: 0;
-  margin-top: 0.15rem;
-  accent-color: var(--accent);
-}
-
-.settings-privacy-sync-consent input:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 </style>
