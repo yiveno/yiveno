@@ -258,6 +258,12 @@ const {
 .settings-sign-out-opt-in input {
   flex-shrink: 0;
   margin-top: 0.15rem;
+  accent-color: var(--accent);
+}
+
+.settings-sign-out-opt-in input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .settings-privacy-sync-consent {
@@ -273,5 +279,11 @@ const {
 .settings-privacy-sync-consent input {
   flex-shrink: 0;
   margin-top: 0.15rem;
+  accent-color: var(--accent);
+}
+
+.settings-privacy-sync-consent input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 </style>

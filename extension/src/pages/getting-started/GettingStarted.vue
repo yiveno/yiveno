@@ -271,13 +271,9 @@ onUnmounted(() => {
   font-weight: var(--font-weight-medium);
 }
 
+/* 选中态回归 AppSectionTabs 默认 --surface-accent-soft，不另覆写中性灰 */
 .getting-started__tabs :deep(.app-section-tabs__tab--active) {
   font-weight: var(--font-weight-semibold);
-  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
-}
-
-.getting-started__tabs :deep(.app-section-tabs__tab--active:hover) {
-  background: color-mix(in srgb, var(--on-surface) 10%, transparent);
 }
 
 .getting-started__panel {

@@ -1,5 +1,5 @@
 /**
- * Accent 12 组对比度：on-accent≥4.5、accent 对 surface/card≥4.5、focus-ring 对底≥3。
+ * Accent 12 组对比度：基础三元 + 叠加混色态（selection / tonal / 选中卡 / active / soft 焦点环）。
  */
 import { describe, expect, it } from 'vitest'
 
@@ -41,14 +41,24 @@ function mixHex(fg: string, bg: string, p: number): string {
   return `#${out.map(v => v.toString(16).padStart(2, '0')).join('')}`
 }
 
-/** 与 brand / dark 对齐的对比底色。 */
+/** 与 brand / dark 对齐的对比底色与正文字色。 */
 const SURFACES = {
-  light: { surface: '#f0f3ee', card: '#ffffff', raised: '#f7f9f6' },
-  dark: { surface: '#1c2420', card: '#222b26', raised: '#252e29' }
+  light: {
+    surface: '#f0f3ee',
+    card: '#ffffff',
+    raised: '#f4f6f3',
+    onSurface: '#222c24'
+  },
+  dark: {
+    surface: '#1c2420',
+    card: '#222b26',
+    raised: '#252e29',
+    onSurface: '#d4ddd6'
+  }
 } as const
 
 describe('Accent 对比度（12 组）', () => {
-  it('文字/图标对底 ≥4.5；焦点环对底 ≥3', () => {
+  it('基础 + 叠加混色态全达标（正文≥4.5；图标/焦点环≥3）', () => {
     const rows: {
       preset: string
       scheme: string
@@ -58,18 +68,37 @@ describe('Accent 对比度（12 组）', () => {
       ringSurface: number
       ringCard: number
       ringRaised: number
+      selection: number
+      tonal: number
+      pageContextOn: number
+      outlinedActive: number
+      softFocus: number
     }[] = []
 
     for (const id of ACCENT_PREFERENCES) {
       for (const scheme of ['light', 'dark'] as const) {
         const tokens = ACCENT_TOKEN_VALUES[id][scheme]
         const bg = SURFACES[scheme]
+        const soft = mixHex(tokens.accent, bg.surface, 0.14)
+        const selectionBg = mixHex(tokens.accent, bg.surface, 0.26)
+        const tonalBg = mixHex(tokens.accent, bg.raised, 0.16)
+        const pageOnBg = mixHex(tokens.accent, bg.card, 0.16)
+        // outlined/text active：正文字色 on-surface 叠 on-surface 12% 中性 wash
+        const outlinedActiveBg = mixHex(bg.onSurface, bg.surface, 0.12)
+
         const onAccent = contrast(tokens.onAccent, tokens.accent)
         const accentSurface = contrast(tokens.accent, bg.surface)
         const accentCard = contrast(tokens.accent, bg.card)
         const ringSurface = contrast(mixHex(tokens.accent, bg.surface, 0.68), bg.surface)
         const ringCard = contrast(mixHex(tokens.accent, bg.card, 0.68), bg.card)
         const ringRaised = contrast(mixHex(tokens.accent, bg.raised, 0.68), bg.raised)
+        const selection = contrast(bg.onSurface, selectionBg)
+        const tonal = contrast(bg.onSurface, tonalBg)
+        const pageContextOn = contrast(bg.onSurface, pageOnBg)
+        const outlinedActive = contrast(bg.onSurface, outlinedActiveBg)
+        // soft 表面焦点环改用实色 accent（非 68% 透明环）
+        const softFocus = contrast(tokens.accent, soft)
+
         rows.push({
           preset: id,
           scheme,
@@ -78,14 +107,25 @@ describe('Accent 对比度（12 组）', () => {
           accentCard,
           ringSurface,
           ringCard,
-          ringRaised
+          ringRaised,
+          selection,
+          tonal,
+          pageContextOn,
+          outlinedActive,
+          softFocus
         })
+
         expect(onAccent, `${id}/${scheme} on-accent`).toBeGreaterThanOrEqual(4.5)
         expect(accentSurface, `${id}/${scheme} accent/surface`).toBeGreaterThanOrEqual(4.5)
         expect(accentCard, `${id}/${scheme} accent/card`).toBeGreaterThanOrEqual(4.5)
         expect(ringSurface, `${id}/${scheme} ring/surface`).toBeGreaterThanOrEqual(3)
         expect(ringCard, `${id}/${scheme} ring/card`).toBeGreaterThanOrEqual(3)
         expect(ringRaised, `${id}/${scheme} ring/raised`).toBeGreaterThanOrEqual(3)
+        expect(selection, `${id}/${scheme} selection`).toBeGreaterThanOrEqual(4.5)
+        expect(tonal, `${id}/${scheme} tonal`).toBeGreaterThanOrEqual(4.5)
+        expect(pageContextOn, `${id}/${scheme} page-context-on`).toBeGreaterThanOrEqual(4.5)
+        expect(outlinedActive, `${id}/${scheme} outlined-active`).toBeGreaterThanOrEqual(4.5)
+        expect(softFocus, `${id}/${scheme} soft-focus`).toBeGreaterThanOrEqual(3)
       }
     }
 

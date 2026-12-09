@@ -228,7 +228,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   right: var(--space-xs);
   z-index: 1;
   display: inline-flex;
-  color: var(--yiveno-semantic-success);
+  color: var(--accent);
   pointer-events: none;
 }
 

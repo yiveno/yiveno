@@ -824,6 +824,15 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   background: var(--surface-card);
 }
 
+.recall-card-shell:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.recall-card-shell--detail-export-selected:focus-visible {
+  outline-color: var(--accent);
+}
+
 .recall-card-shell--detail-export-mode .recall-card {
   cursor: pointer;
 }
@@ -840,7 +849,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   right: var(--space-xs);
   z-index: 2;
   display: inline-flex;
-  color: var(--yiveno-semantic-success);
+  color: var(--accent);
   pointer-events: none;
 }
 
@@ -1238,11 +1247,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-body-expand:hover {
-  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--yiveno-semantic-success) 20%);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
 }
 
 .recall-card-body-expand:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -1269,11 +1278,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-open-source:hover {
-  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--yiveno-semantic-success) 20%);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
 }
 
 .recall-card-open-source:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -1303,11 +1312,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-duplicate-more:hover {
-  background: color-mix(in srgb, var(--surface-chrome) 80%, var(--yiveno-semantic-success) 20%);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
 }
 
 .recall-duplicate-more:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

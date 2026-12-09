@@ -49,7 +49,7 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
     border-radius: var(--radius-lg);
     background: var(--surface-raised);
     box-shadow: var(--shadow-ink-sm);
-    color: var(--accent-hover);
+    color: var(--on-surface);
   }
   .banner__body {
     display: grid;
@@ -61,14 +61,13 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
     margin: 0;
     font: 600 13px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--accent-hover);
+    color: var(--on-surface);
   }
   .banner__message {
     margin: 0;
     font: 500 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    /* 原未定义 --text-secondary；回退色为 sage-dark ≡ --accent-hover */
-    color: var(--accent-hover);
+    color: var(--on-surface-muted);
   }
   .banner__dismiss {
     flex-shrink: 0;
@@ -79,12 +78,16 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
     border: none;
     border-radius: var(--radius-full);
     background: transparent;
-    color: var(--accent-hover);
+    color: var(--on-surface-muted);
     cursor: pointer;
     font: 600 16px/1 ui-sans-serif, system-ui, sans-serif;
   }
   .banner__dismiss:hover {
     background: var(--yiveno-primary-alpha-10);
+  }
+  .banner__dismiss:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 `
 

@@ -1289,7 +1289,7 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-voice-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -1319,11 +1319,11 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-send-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 .recall-send-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--on-surface) 12%);
+  background: var(--accent-hover);
 }
 </style>

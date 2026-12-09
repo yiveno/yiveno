@@ -19,21 +19,43 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('var(--shadow-ink-sm)')
   })
 
-  it('scopeDesignTokensToShadowHost 将 :root 换成 :host', () => {
+  it('scopeDesignTokensToShadowHost：裸 :root → :host', () => {
     const scoped = scopeDesignTokensToShadowHost(':root { --accent: red; }')
     expect(scoped).toContain(':host {')
-    expect(scoped).not.toContain(':root {')
+    expect(scoped).not.toContain(':root')
+  })
+
+  it('scopeDesignTokensToShadowHost：属性选择器用 :host() 函数形式', () => {
+    const dark = scopeDesignTokensToShadowHost(
+      ":root[data-color-scheme='dark'] { --accent: #8fad9c; }"
+    )
+    expect(dark).toContain(":host([data-color-scheme='dark'])")
+    expect(dark).not.toContain(':root')
+    expect(dark).not.toMatch(/:host\[/)
+
+    const accent = scopeDesignTokensToShadowHost(":root[data-accent='blue'] { --accent: #455a6e; }")
+    expect(accent).toContain(":host([data-accent='blue'])")
+    expect(accent).not.toContain(':root')
+
+    const both = scopeDesignTokensToShadowHost(
+      ":root[data-color-scheme='dark'][data-accent='blue'] { --accent: #8aa3b8; }"
+    )
+    expect(both).toContain(":host([data-color-scheme='dark'][data-accent='blue'])")
+    expect(both).not.toContain(':root')
   })
 
   it('getSelectionToolbarShadowStyles 拼接 token、dark、accent 覆盖与组件规则', () => {
     const styles = getSelectionToolbarShadowStyles()
     expect(styles).toContain('.toolbar {')
     expect(styles).toContain('var(--accent)')
-    expect(styles).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
-    expect(styles).toMatch(/data-accent\s*=\s*['"]blue['"]/)
+    expect(styles).toMatch(/:host\(\[data-color-scheme\s*=\s*['"]dark['"]/)
+    expect(styles).toMatch(/:host\(\[data-accent\s*=\s*['"]blue['"]/)
     expect(styles).toContain('color-scheme: light')
     expect(styles).toContain('color-scheme: dark')
     expect(styles).toMatch(/:host\s*\{[^}]*all:\s*initial/s)
+    // 旧字符串包含断言（:host[ 非函数）不得出现
+    expect(styles).not.toMatch(/:host\[/)
+    expect(styles).not.toContain(':root[')
   })
 
   it('附注按钮样式存在且只用 var()，无硬编码 hex', () => {

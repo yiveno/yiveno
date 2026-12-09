@@ -143,4 +143,14 @@ const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
   text-decoration: underline;
   text-underline-offset: 0.12em;
 }
+
+.app-confirm-modal__body-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.app-confirm-modal__body-link:hover {
+  color: var(--accent-hover);
+}
 </style>

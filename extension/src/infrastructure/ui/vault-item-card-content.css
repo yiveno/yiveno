@@ -129,8 +129,13 @@
 
 .lib-item-flag--button:hover,
 .lib-item-flag--button:focus-visible {
-  outline: none;
   text-decoration: underline;
+}
+
+.lib-item-flag--button:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .lib-item-title-with-flag {

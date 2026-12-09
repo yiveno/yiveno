@@ -123,6 +123,16 @@
   text-underline-offset: 2px;
 }
 
+.ex-md-link:hover {
+  color: var(--accent-hover);
+}
+
+.ex-md-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .ex-md-img-chip {
   display: inline;
 }

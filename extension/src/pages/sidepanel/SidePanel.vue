@@ -2664,6 +2664,11 @@ onUnmounted(() => {
   background: var(--yiveno-primary-alpha-10);
 }
 
+.recall-outcome-exit__pick:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .recall-thread-pivot {
   display: grid;
   flex-shrink: 0;
@@ -2763,12 +2768,12 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* 断网薄适配条（ADR-021）：本机提示加强；非故障红、非整壳换肤、非离线产品 */
+/* 断网薄适配条（ADR-021）：本机提示加强；非故障红、非整壳换肤、非离线产品；中性底不跟 Accent */
 .recall-website-connect--offline {
   align-items: flex-start;
   padding-right: var(--space-sm);
   border-color: var(--border-strong);
-  background: var(--surface-accent-soft);
+  background: var(--surface-raised);
 }
 
 .recall-offline-icon {

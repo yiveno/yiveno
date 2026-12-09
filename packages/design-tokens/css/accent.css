@@ -4,8 +4,9 @@
  * - 仅由 extension-ui.css / 划词·语音 Shadow 注入；官网不 import 本文件。
  * - Sage 为默认：不写选择器，吃 brand.css / dark.css 原值（零差异）。
  * - 只覆写强调色系三元：`--accent` / `--accent-hover` / `--on-accent`。
- *   派生项（focus-ring / surface-accent-soft / voice-meter / semantic-info /
- *   primary-alpha）经 `var(--accent)` 自动跟随；Pro 渐变不在此文件、不随 Accent。
+ *   派生项（focus-ring / surface-accent-soft / voice-meter / primary-alpha）
+ *   经 `var(--accent)` 自动跟随；`semantic-info` 已解耦为中性语义色、不随 Accent。
+ *   Pro 渐变不在此文件、不随 Accent。
  * - 与 `data-color-scheme` 正交：浅色用未带 scheme 的选择器；深色用
  *   `:root[data-color-scheme='dark'][data-accent='…']`（须在 dark.css 之后加载）。
  */

@@ -410,8 +410,12 @@ onUnmounted(() => {
 }
 
 .page-context__toggle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.page-context__toggle--active:focus-visible {
+  outline-color: var(--accent);
 }
 
 .page-context__panel {
@@ -482,8 +486,12 @@ onUnmounted(() => {
 }
 
 .page-context__source--on {
-  color: var(--accent);
+  color: var(--on-surface);
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
+}
+
+.page-context__source--on :deep(svg) {
+  color: var(--accent);
 }
 
 .page-context__source--on:hover:not(:disabled) {
@@ -502,7 +510,11 @@ onUnmounted(() => {
 }
 
 .page-context__source:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.page-context__source--on:focus-visible {
+  outline-color: var(--accent);
 }
 </style>

@@ -102,7 +102,7 @@
 
 .settings-privacy-banner__link:focus-visible {
   border-radius: 2px;
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -881,6 +881,12 @@
 .settings-language-option input {
   flex-shrink: 0;
   margin-top: 0.2rem;
+  accent-color: var(--accent);
+}
+
+.settings-language-option input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .settings-language-option.settings-field-row input {
@@ -1254,14 +1260,22 @@
   cursor: pointer;
 }
 
-.settings-accent-picker__option:hover,
+.settings-accent-picker__option:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
 .settings-accent-picker__option:focus-visible {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .settings-accent-picker__option[aria-selected='true'] {
   background: var(--surface-accent-soft);
+}
+
+.settings-accent-picker__option[aria-selected='true']:focus-visible {
+  outline-color: var(--accent);
 }
 
 .settings-accent-picker__check {

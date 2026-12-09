@@ -80,7 +80,8 @@
   --border-on-inverse: rgba(232, 239, 233, 0.75);
 
   /* ── 语义色（跟 Roles） ── */
-  --yiveno-semantic-info: var(--accent);
+  /* info：与浅色同口径，跟 on-surface-muted，不跟 Accent */
+  --yiveno-semantic-info: var(--on-surface-muted);
   --yiveno-semantic-success: #8fad9c;
   --yiveno-semantic-warning: #c4a574;
   --yiveno-semantic-error: var(--danger);

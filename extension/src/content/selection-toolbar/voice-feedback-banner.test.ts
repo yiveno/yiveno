@@ -19,11 +19,16 @@ describe('voice-feedback-banner', () => {
 
   it('Shadow 样式含 dark + accent 覆盖与按 data-color-scheme 的 color-scheme', () => {
     const styles = getVoiceFeedbackBannerStyles()
-    expect(styles).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
-    expect(styles).toMatch(/data-accent\s*=\s*['"]blue['"]/)
+    expect(styles).toMatch(/:host\(\[data-color-scheme\s*=\s*['"]dark['"]/)
+    expect(styles).toMatch(/:host\(\[data-accent\s*=\s*['"]blue['"]/)
+    expect(styles).not.toMatch(/:host\[/)
+    expect(styles).not.toContain(':root[')
     expect(styles).toContain('color-scheme: light')
     expect(styles).toContain('color-scheme: dark')
     expect(styles).toContain('var(--surface-raised)')
+    expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).toContain('var(--on-surface)')
+    expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).toContain('var(--on-surface-muted)')
+    expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).toContain('.banner__dismiss:focus-visible')
   })
 
   beforeEach(() => {

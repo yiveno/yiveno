@@ -308,6 +308,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   background: var(--surface-accent-soft);
 }
 
+.app-section-tabs__tab--active:focus-visible {
+  outline-color: var(--accent);
+}
+
 @media (width <= 640px) {
   .app-section-tabs--responsive {
     grid-auto-columns: max-content;

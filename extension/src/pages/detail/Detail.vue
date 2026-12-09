@@ -869,13 +869,17 @@ onMounted(() => {
 
 .detail-excerpt-mode__btn[aria-pressed='true'] {
   color: var(--on-surface);
-  background: var(--surface-card);
-  box-shadow: 0 0 0 1px var(--border);
+  background: var(--surface-accent-soft);
+  box-shadow: none;
 }
 
 .detail-excerpt-mode__btn:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.detail-excerpt-mode__btn[aria-pressed='true']:focus-visible {
+  outline-color: var(--accent);
 }
 
 .detail-excerpt-body {
@@ -966,5 +970,15 @@ onMounted(() => {
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
   color: var(--accent);
+}
+
+.detail-source-link:hover {
+  color: var(--accent-hover);
+}
+
+.detail-source-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 </style>

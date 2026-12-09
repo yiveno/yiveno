@@ -14,7 +14,8 @@ body {
   line-height: 1.5;
 }
 
+/* 选区：正文色 + accent 半透明底（避免 on-accent 叠透底对比度塌陷） */
 ::selection {
-  color: var(--on-accent);
-  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--on-surface);
+  background-color: color-mix(in srgb, var(--accent) 26%, transparent);
 }

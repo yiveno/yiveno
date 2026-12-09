@@ -107,6 +107,11 @@ async function selectPassage(): Promise<void> {
   text-wrap: pretty;
 }
 
+.gs-passage__body:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .gs-passage__line {
   margin: 0;
 }

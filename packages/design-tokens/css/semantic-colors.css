@@ -5,7 +5,8 @@
  * 加载：brand.css →（可选 alias）→ variables.css → 本文件
  */
 :root {
-  --yiveno-semantic-info: var(--accent);
+  /* info：中性语义色，禁止跟 Accent 预设；图标/提示不随强调色变色 */
+  --yiveno-semantic-info: var(--on-surface-muted);
   --yiveno-semantic-success: var(--sage-muted);
   --yiveno-semantic-warning: var(--sage-dark);
   --yiveno-semantic-error: var(--danger);

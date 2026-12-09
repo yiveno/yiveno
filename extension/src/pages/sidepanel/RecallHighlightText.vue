@@ -17,10 +17,12 @@ defineProps<{
 
 <style scoped>
 .recall-hit {
-  padding: 0 1px;
+  /* 对齐 VaultHighlightText：字色继承，仅 accent 低透明底纹 */
+  margin: 0;
+  padding: 0;
   border-radius: var(--radius-xs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--accent);
+  color: inherit;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-decoration-break: clone;
 }
 </style>

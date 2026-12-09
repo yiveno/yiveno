@@ -5,9 +5,14 @@ import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw
 
 import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-ui'
 
-/** Shadow 内无法继承页面 token；将 :root 换成 :host 后注入 closed shadow。 */
+/**
+ * Shadow 内无法继承页面 token；将 design-token CSS 作用域改到 host 后注入 closed shadow。
+ * - `:root[attr…]` → `:host([attr…])`（属性选择须用 :host() 函数形式，否则 dark/accent 覆盖不生效）
+ * - 裸 `:root` → `:host`
+ */
 export function scopeDesignTokensToShadowHost(rawCss: string): string {
-  return rawCss.replace(/:root/g, ':host')
+  // 连续属性选择器整段收进 :host()，如 :root[a][b] → :host([a][b])
+  return rawCss.replace(/:root((?:\[[^\]]+\])+)/g, ':host($1)').replace(/:root\b/g, ':host')
 }
 
 /**
@@ -119,7 +124,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     margin: 0;
     font: 500 12px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--accent-hover);
+    color: var(--on-surface);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -157,7 +162,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     margin: 0;
     font: 500 11px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--accent-hover);
+    color: var(--on-surface-muted);
   }
   /* 回响槽：反馈打开即占位，避免异步命中插入下推下方按钮 */
   .saved-echo-slot {
@@ -175,7 +180,7 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     margin: 0;
     font: 500 11px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       sans-serif;
-    color: var(--accent-hover);
+    color: var(--on-surface);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;

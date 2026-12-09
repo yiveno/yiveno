@@ -665,7 +665,9 @@ onUnmounted(() => {
   box-sizing: border-box;
   padding: 2px;
   object-fit: contain;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+
+  /* 无头像品牌标：中性底，不跟 Accent */
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
 }
 
 /* 空闲 Side Panel：仅 a11y 文档大纲用，不占布局、不可见 */

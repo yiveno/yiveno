@@ -62,8 +62,16 @@ function onToggle() {
 }
 
 .app-switch:disabled {
-  opacity: var(--disabled-opacity);
   cursor: not-allowed;
+}
+
+.app-switch:disabled .app-switch__track {
+  background: var(--surface-chrome);
+}
+
+.app-switch:disabled .app-switch__thumb {
+  background: var(--surface-raised);
+  box-shadow: none;
 }
 
 .app-switch:focus-visible .app-switch__track {
@@ -83,6 +91,10 @@ function onToggle() {
 
 .app-switch[aria-checked='true'] .app-switch__track {
   background: var(--accent);
+}
+
+.app-switch:disabled[aria-checked='true'] .app-switch__track {
+  background: var(--surface-chrome);
 }
 
 .app-switch__thumb {

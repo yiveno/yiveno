@@ -3,10 +3,19 @@
  * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
  */
 
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+
+const buttonSource = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), 'AppButton.vue'),
+  'utf8'
+)
 
 type MountResult = {
   app: App
@@ -109,5 +118,18 @@ describe('AppButton busy 契约', () => {
     expect(link).toBeTruthy()
     expect(link!.getAttribute('href')).toBe('https://example.com')
     expect(m.root.querySelector('button')).toBeNull()
+  })
+
+  it('disabled 样式契约为中性 chrome（不跟 Accent）', () => {
+    expect(buttonSource).toMatch(
+      /\.app-button:disabled\s*\{[^}]*color:\s*var\(--on-surface-muted\)/s
+    )
+    expect(buttonSource).toMatch(
+      /\.app-button:disabled\s*\{[^}]*background:\s*var\(--surface-chrome\)/s
+    )
+    // disabled 块须在 danger 变体之后，避免被盖过
+    const disabledIdx = buttonSource.lastIndexOf('.app-button:disabled')
+    const dangerIdx = buttonSource.indexOf('.app-button--filled.app-button--danger')
+    expect(disabledIdx).toBeGreaterThan(dangerIdx)
   })
 })

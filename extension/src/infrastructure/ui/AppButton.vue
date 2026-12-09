@@ -94,11 +94,6 @@ const isDisabled = computed(() => props.disabled || props.busy)
     opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
-.app-button:disabled {
-  opacity: var(--disabled-opacity);
-  cursor: not-allowed;
-}
-
 .app-button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -110,11 +105,11 @@ const isDisabled = computed(() => props.disabled || props.busy)
 }
 
 .app-button--filled:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--on-surface));
+  background: var(--accent-hover);
 }
 
 .app-button--filled:active:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 78%, var(--on-surface));
+  background: color-mix(in srgb, var(--accent-hover) 88%, var(--on-surface));
 }
 
 /* 危险确认：实心危险色，与 outlined 取消明确区分 */
@@ -136,7 +131,7 @@ const isDisabled = computed(() => props.disabled || props.busy)
 }
 
 .app-button--tonal {
-  color: var(--accent);
+  color: var(--on-surface);
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
 }
 
@@ -157,15 +152,16 @@ const isDisabled = computed(() => props.disabled || props.busy)
 .app-button--outlined:hover:not(:disabled) {
   background: color-mix(
     in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
 }
 
 .app-button--outlined:active:not(:disabled) {
+  color: var(--on-surface);
   background: color-mix(
     in srgb,
-    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }
@@ -180,15 +176,16 @@ const isDisabled = computed(() => props.disabled || props.busy)
 .app-button--text:hover:not(:disabled) {
   background: color-mix(
     in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
 }
 
 .app-button--text:active:not(:disabled) {
+  color: var(--on-surface);
   background: color-mix(
     in srgb,
-    var(--accent) calc(var(--state-pressed-opacity) * 100%),
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }
@@ -240,5 +237,14 @@ const isDisabled = computed(() => props.disabled || props.busy)
 
 .app-button--text.app-button--danger:focus-visible {
   outline-color: var(--danger-ring);
+}
+
+/* disabled 置末：压过 filled/tonal/danger 等变体，统一中性 chrome（不跟 Accent） */
+.app-button:disabled {
+  border-color: transparent;
+  color: var(--on-surface-muted);
+  background: var(--surface-chrome);
+  opacity: 1;
+  cursor: not-allowed;
 }
 </style>
