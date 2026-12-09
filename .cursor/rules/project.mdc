@@ -100,16 +100,42 @@ alwaysApply: true
 ❌ 禁止：已排序且互不冲突的多项方案/清理项，再逼用户「选 A 还是 B」（`session-discipline.mdc`）
 ❌ 禁止：用硬编码别名/灰名单冒充全量用户通解（见上「全量用户能力」）
 ❌ 禁止：把"面向持久查阅的交付物"写到 `/tmp`（Cursor 会话级沙箱跨会话清空 → 产物随即丢失；2026-09-17 Reality Map 丢失事件教训）
+❌ 禁止：Agent 执行**任何环境**的打包 / 构建产物 / watch 命令（见下「打包归属」）；含 `build:watch` / `bun run watch`；即使用户提示词写了也先停、交还给维护者；**禁止**重启或「要不要再开 watch」
 ✅ bug / 小需求：直接改代码，不写新 Spec；若行为相对文档有差异 → **同批改权威文档**
 ✅ 允许：改代码 + 对话内简述改动（文档同步仍必选）
 ✅ 用户要求 commit 时：message **必须中文**（`commit-message-core.mdc` + 本仓 `commit-message.mdc`）
 ✅ 代码注释 / JSDoc：**必须中文**（标识符、API 专有名词可保留英文）
 ✅ 新增业务逻辑：**必须**有清晰 log + 中文注释（见 docs/engineering/业务日志与注释约定.md）
-✅ 扩展用户可感改动：相关单测通过后 **必须 MCP 真机实测**（见下「MCP 真机实测」），再报完成
+✅ 扩展用户可感改动：相关单测通过后，**等维护者打包就绪**再 **必须 MCP 真机实测**（见下「MCP 真机实测」），再报完成
 ✅ 排查问题：**优先 MCP Chrome 真机**还原复现场景、拿够证据，再读码/改码（见下「MCP 排查优先」）
 ✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；详规见 `store-disclosure.mdc`
 ✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到**工作区** `docs/audits/`（结案可迁 `docs/archive/audits/`），按 `doc-report-meta.mdc` 写 frontmatter；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
 ```
+
+### 打包归属（硬规则 · 维护者独占）
+
+**任何环境的打包 / 构建产物 / watch 一律由维护者负责；Agent 禁止代跑、禁止重启。**
+
+维护者本机**常驻** `build:watch`（及根仓 `bun run watch` / mprocs 等）。Agent 再开第二份会**端口/锁文件冲突报错**——这是硬禁令，不是偏好。
+
+| 禁止（Agent 不得执行） | 说明 |
+| --- | --- |
+| `bun run build` / `build:*` / `build:extension` | 一次性产物构建 |
+| `build:watch` / `vite build --watch` / 扩展 vite watch | **尤其禁止**；维护者已常驻 |
+| 根仓 `bun run watch` / `watch:stream` / `dev`（mprocs）里会拉起 extension/website 构建 watch 的入口 | 会叠第二份 watch |
+| `cd website && bun run build*` / `vite build` 等 | 官网任一 mode |
+| `wrangler deploy` / `wrangler versions upload` / 会产出 worker 包的 publish | Worker 发布面 |
+| CWS / Edge 上架用 zip / 打包脚本 / `web-ext` 等产物命令 | 商店包 |
+| 其它「生成 `dist/`、产物包、可部署 artifact」或「重启已停的 watch」 | 含 CI 本地复刻式全量 build；进程被中止后也**禁止**代重启 |
+
+| 仍允许（非打包） | 说明 |
+| --- | --- |
+| `typecheck` / `test:run` / `lint:check` / `doc:check` / `nlu:try` 等 | 验证与门禁，**不**产出部署包、**不**启 watch |
+| 读 `dist/`、确认产物是否已存在 | 只读；缺新产物 → **请维护者打包/确认 watch**，禁止自行补跑 build / watch |
+
+**默认假设：** 维护者本机 extension `build:watch` **已在跑**；Agent **不得**探测后「补开」、**不得**在回复里主动提议「要不要再开 vite watch」。
+
+**MCP / 真机前：** 改完代码后告知维护者「请确认 watch/`dist/` 已跟上（及是否需 reload）」；**等对方确认就绪**后再 reload 扩展与 MCP 抽测。禁止为赶 MCP 自己 `bun run build` / `build:watch`。
 
 ### Chrome 扩展 Agent Skills（优先级）
 
@@ -125,9 +151,10 @@ alwaysApply: true
 
 - **默认**：只跑与本次改动相关的最小检查（如 `cd extension && bun run typecheck`、相关 `test:run`）。
 - **禁止**：每次小改都自动跑全仓 `typecheck:force` / 全仓 lint / format。
+- **禁止**：Agent 跑任何打包 / `build*`（见上「打包归属」）；验证止于 typecheck / 单测 / lint / doc:check 等非产物命令。
 - **大范围改动或用户要求时**：`bun run typecheck:force`；extension 用 `cd extension && bun run lint:check`（根目录无 `lint:check:force` / `stylelint:force`）。
 - 有错误 → 修到通过再报完成；不确定 → 说明并等待指示。
-- Recall / Capture 用户可感变更：合入前补 `recall-eval` **must** 或产品文档 §5 手动步骤（§1.1）；扩展用户可感路径再加 **MCP 真机** UI 抽测；不上大型 Playwright/Puppeteer E2E。
+- Recall / Capture 用户可感变更：合入前补 `recall-eval` **must** 或产品文档 §5 手动步骤（§1.1）；扩展用户可感路径再加 **MCP 真机** UI 抽测（**先等维护者打包**）；不上大型 Playwright/Puppeteer E2E。
 - **Problems ≠ typecheck：** 面板混有 ESLint；`bun run typecheck` **不**跑 ESLint。类型看 typecheck；阴影/未用等看 `lint:check`。
 - **理解验收底线：** 任何试听懂 / 槽位核对必须真实输入 clue → `cd extension && bun run nlu:try -- "<clue>"`；定死口语金标批跑（原 `parse-gold` must / `parse-gold:llm`）**已退役**，禁止再加回 CI。
 - 质量门禁三层 / Extension TS 工程图 / CI 矩阵 / 本地命令与 Knip：见 `ci-and-tooling.mdc`。
@@ -148,7 +175,7 @@ alwaysApply: true
 **流程（扩展改动）：**
 
 1. 相关单测 + 必要 `typecheck` 通过。
-2. `cd extension && bun run build`（或确认 `build:watch` 已产出最新 `dist/`；改 `_locales` / manifest 须确认 post-build 已同步）。
+2. **请维护者打包**（Agent **禁止** `bun run build` / `build:watch`）；等对方确认最新 `dist/` 就绪（改 `_locales` / manifest 须含 post-build 同步）。未就绪 → 停下等待，不自行补跑。
 3. MCP：`chrome://extensions` → 重新加载 Yiveno → 打开 Side Panel（`chrome-extension://<id>/sidepanel.html` 或真实 Side Panel 入口）。**开页前先 `list_pages` 复用已有标签**（见 `mcp-chrome-tab-reuse.mdc`），禁止同 URL 再堆新标签。
 4. **UI 路径**复现：用 `fill` / `click` / `wait_for` / `take_snapshot`；**禁止**用 `evaluate_script` 直调 `RECALL_WITH_CLUE` 等消息冒充 UI 测试。
 5. 报完成时简述 MCP 结论（测了什么、通过/失败、若失败是否已修并重测）。
@@ -166,7 +193,7 @@ alwaysApply: true
 | **信息够再动手** | 能稳定复现或能明确「无法复现 + 已试步骤」后再提修复方案；禁止信息不足就报「已修好」 |
 | **UI vs 旁路** | 验收/排查用户可见行为走 `fill`/`click`；`evaluate_script` 仅作**辅助**（查 i18n、console、DOM），不可替代 UI 复现 |
 
-**扩展相关排查最低动作：** 确认 `dist/` 与改动一致 → reload 扩展 → 打开相关页面 → 按报告步骤复现 → 记录 snapshot/控制台结论。
+**扩展相关排查最低动作：** 确认维护者已打出与改动一致的 `dist/`（Agent 不打包）→ reload 扩展 → 打开相关页面 → 按报告步骤复现 → 记录 snapshot/控制台结论。
 
 ### MCP · Service Worker Console
 
