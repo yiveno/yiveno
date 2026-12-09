@@ -55,7 +55,7 @@ function findBody(root: HTMLElement): HTMLTextAreaElement {
 }
 
 function findSource(root: HTMLElement): HTMLInputElement {
-  const input = root.querySelector('input.manual-excerpt-source-input')
+  const input = root.querySelector('.manual-excerpt-source-input input.app-input__control')
   expect(input).toBeTruthy()
   return input as HTMLInputElement
 }
