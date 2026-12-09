@@ -17,9 +17,10 @@ describe('voice-feedback-banner', () => {
     expect(VOICE_FEEDBACK_BANNER_COMPONENT_CSS).not.toMatch(/hsla?\(/i)
   })
 
-  it('Shadow 样式含 dark 覆盖与按 data-color-scheme 的 color-scheme', () => {
+  it('Shadow 样式含 dark + accent 覆盖与按 data-color-scheme 的 color-scheme', () => {
     const styles = getVoiceFeedbackBannerStyles()
     expect(styles).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
+    expect(styles).toMatch(/data-accent\s*=\s*['"]blue['"]/)
     expect(styles).toContain('color-scheme: light')
     expect(styles).toContain('color-scheme: dark')
     expect(styles).toContain('var(--surface-raised)')

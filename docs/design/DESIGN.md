@@ -24,7 +24,7 @@ roles:
   surface-raised: 'color-mix(paper 72%, white)'
   surface-white: '#ffffff'
   surface-chrome: 'color-mix(paper, paper-dim)'
-  surface-accent-soft: 'color-mix(sage 14%, paper)'
+  surface-accent-soft: 'color-mix(accent 14%, paper)'
   on-surface: '{colors.charcoal}'
   on-surface-muted: '{colors.muted}'
   on-ink: '{colors.hero-fg}'
@@ -153,7 +153,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 | `--surface-raised`      | color-mix(paper 72%, white)             |
 | `--surface-white`       | `#ffffff`                               |
 | `--surface-chrome`      | color-mix(paper, paper-dim)             |
-| `--surface-accent-soft` | color-mix(sage 14%, paper)              |
+| `--surface-accent-soft` | color-mix(accent 14%, paper)            |
 | `--on-surface`          | charcoal                                |
 | `--on-surface-muted`    | muted                                   |
 | `--on-ink` / muted      | hero-fg / hero-muted                    |
@@ -187,7 +187,8 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Vault / Omnibox keyword find:** exact character-match (deterministic; not Side Panel natural-language Recall); Vault result highlight uses the same token set as match selection (`mark` wash, no layout shift); Omnibox suggestions are Chrome-rendered; see design standard §6.2.5.
 - **Layout stability:** show/hide must not shift neighbors; prefer disabled / reserved slot / in-place morph over unmount; see §5.5 (Vault toolbar total + export when ready).
 - Old multi-presets: removed.
-- **Extension color mode (2026-12-09):** Settings Appearance `system` / `light` / `dark` (default `system`); resolved onto `data-color-scheme`; overlay `packages/design-tokens/css/dark.css`. No theme store / accent / font-size. **Website does not follow.** New theme-sensitive semantic tokens **must** ship a dark value in `dark.css`. Light values in `brand.css` stay frozen. Design standard §3.3.1.
+- **Extension color mode (2026-12-09):** Settings Appearance `system` / `light` / `dark` (default `system`); resolved onto `data-color-scheme`; overlay `packages/design-tokens/css/dark.css`. **Website does not follow.** New theme-sensitive semantic tokens **must** ship a dark value in `dark.css`. Light values in `brand.css` stay frozen. Design standard §3.3.1.
+- **Extension Accent (2026-12-09):** Closed set `sage` (default) / `blue` / `amber` / `rose` / `violet` / `graphite` via `data-accent` + `packages/design-tokens/css/accent.css` (after dark). Only accent triad (+ derived via `var(--accent)`). Pro gradient pinned to Sage. No Custom / font-size / bg-fg. **Website does not follow.** Design standard §3.3.2.
 
 ## Typography
 

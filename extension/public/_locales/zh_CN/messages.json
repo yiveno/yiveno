@@ -1361,6 +1361,36 @@
   "settings_color_mode_saving": {
     "message": "正在更新颜色模式…"
   },
+  "settings_accent_legend": {
+    "message": "强调色"
+  },
+  "settings_accent_label": {
+    "message": "强调色"
+  },
+  "settings_accent_hint": {
+    "message": "用在高亮和选中控件上。"
+  },
+  "settings_accent_sage": {
+    "message": "鼠尾草"
+  },
+  "settings_accent_blue": {
+    "message": "雾蓝"
+  },
+  "settings_accent_amber": {
+    "message": "琥珀"
+  },
+  "settings_accent_rose": {
+    "message": "玫瑰"
+  },
+  "settings_accent_violet": {
+    "message": "雾紫"
+  },
+  "settings_accent_graphite": {
+    "message": "石墨"
+  },
+  "settings_accent_saving": {
+    "message": "正在更新强调色…"
+  },
   "settings_language_legend": {
     "message": "显示语言"
   },

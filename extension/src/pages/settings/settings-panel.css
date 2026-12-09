@@ -1110,6 +1110,107 @@
   align-items: flex-start;
 }
 
+.settings-field-row--accent {
+  align-items: center;
+}
+
+/* ── Appearance · Accent 下拉（色点 + 名称） ── */
+.settings-accent-picker {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.settings-accent-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 140px;
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--on-surface);
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+
+.settings-accent-picker__trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+}
+
+.settings-accent-picker__trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-accent-picker__trigger:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.settings-accent-picker__swatch {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.settings-accent-picker__name {
+  flex: 1;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  text-align: start;
+}
+
+.settings-accent-picker__chevron {
+  flex-shrink: 0;
+  color: var(--on-surface-muted);
+}
+
+.settings-accent-picker__menu {
+  position: absolute;
+  top: calc(100% + var(--space-2xs));
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--space-2xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+  list-style: none;
+}
+
+.settings-accent-picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+.settings-accent-picker__option:hover,
+.settings-accent-picker__option:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.settings-accent-picker__option[aria-selected='true'] {
+  background: var(--surface-accent-soft);
+}
+
+.settings-accent-picker__check {
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+
 @media (width <= 640px) {
   .settings-field-row--color-mode {
     flex-direction: column;
@@ -1117,6 +1218,15 @@
 
   .settings-color-mode-picker {
     justify-content: flex-start;
+    width: 100%;
+  }
+
+  .settings-field-row--accent {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-accent-picker__trigger {
     width: 100%;
   }
 }

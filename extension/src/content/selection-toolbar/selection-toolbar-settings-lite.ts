@@ -4,6 +4,7 @@
  */
 
 import { resolveUiLocale, type UiLocaleId, type UiLocalePreference } from '@/core/i18n/ui-locale'
+import { parseAccentPreference, type AccentPreference } from '@/core/settings/accent-preference'
 import {
   parseColorModePreference,
   resolveEffectiveColorScheme,
@@ -44,6 +45,14 @@ export function readColorModePreference(value: unknown): ColorModePreference {
     return 'system'
   }
   return parseColorModePreference((value as Record<string, unknown>).colorModePreference)
+}
+
+/** 从 storage 原始值读 Accent；缺省 / 非法 → sage。 */
+export function readAccentPreference(value: unknown): AccentPreference {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return parseAccentPreference(undefined)
+  }
+  return parseAccentPreference((value as Record<string, unknown>).accentPreference)
 }
 
 /** 解析划词页生效 locale（偏好 + 浏览器语言）。 */

@@ -114,6 +114,7 @@ function defaultSettings() {
     behaviorHistoryEnabled: false,
     uiLocalePreference: 'system' as const,
     colorModePreference: 'system' as const,
+    accentPreference: 'sage' as const,
     voiceRecallOpenEnabled: true
   }
 }

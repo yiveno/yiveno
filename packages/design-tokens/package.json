@@ -28,6 +28,11 @@
       "import": "./css/dark.css",
       "require": "./css/dark.css",
       "default": "./css/dark.css"
+    },
+    "./css/accent.css": {
+      "import": "./css/accent.css",
+      "require": "./css/accent.css",
+      "default": "./css/accent.css"
     }
   },
   "files": [

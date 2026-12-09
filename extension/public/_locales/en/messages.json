@@ -1361,6 +1361,36 @@
   "settings_color_mode_saving": {
     "message": "Updating color mode…"
   },
+  "settings_accent_legend": {
+    "message": "Accent color"
+  },
+  "settings_accent_label": {
+    "message": "Accent"
+  },
+  "settings_accent_hint": {
+    "message": "Used for highlights and selected controls."
+  },
+  "settings_accent_sage": {
+    "message": "Sage"
+  },
+  "settings_accent_blue": {
+    "message": "Blue"
+  },
+  "settings_accent_amber": {
+    "message": "Amber"
+  },
+  "settings_accent_rose": {
+    "message": "Rose"
+  },
+  "settings_accent_violet": {
+    "message": "Violet"
+  },
+  "settings_accent_graphite": {
+    "message": "Graphite"
+  },
+  "settings_accent_saving": {
+    "message": "Updating accent…"
+  },
   "settings_language_legend": {
     "message": "Display language"
   },

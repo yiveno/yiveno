@@ -150,7 +150,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | `--surface-raised`            | 浅抬升面（卡/toast） | `color-mix(paper 72%, white)`                       |
 | `--surface-white`             | mock 控件底          | `#ffffff`                                           |
 | `--surface-chrome`            | mock 窗框条          | `color-mix(paper, paper-dim)`                       |
-| `--surface-accent-soft`       | Closest / 强调浅底   | `color-mix(sage 14%, paper)`                        |
+| `--surface-accent-soft`       | Closest / 强调浅底   | `color-mix(accent 14%, paper)`（默认 accent=sage）  |
 | `--on-surface`                | 浅底主文字           | Charcoal                                            |
 | `--on-surface-muted`          | 浅底次文字           | Muted                                               |
 | `--on-ink`                    | 深底主文字           | Hero FG                                             |
@@ -193,22 +193,35 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | **范围**           | **仅 Chrome 扩展**（Side Panel / Vault / Settings / 详情 / 划词 Shadow / 语音横幅 / 框选 Light DOM）                                                                                                  |
 | **偏好**           | Settings → Appearance：`colorModePreference` = `system`（默认）/ `light` / `dark`；旧数据缺字段按 `system`                                                                                            |
 | **判定**           | **单点**：`system` 跟 OS `prefers-color-scheme`；`light`/`dark` 强制覆盖媒体。生效态写 DOM `data-color-scheme`；全表面吃同一结果                                                                      |
-| **官网**           | **不跟随**；不得向与 website 共用的 `brand.css` / `semantic-colors.css` 加 `prefers-color-scheme` / `data-color-scheme` 块                                                                            |
+| **官网**           | **不跟随**；不得向与 website 共用的 `brand.css` / `semantic-colors.css` 加 `prefers-color-scheme` / `data-color-scheme` / `data-accent` 块                                                            |
 | **覆盖层**         | [`packages/design-tokens/css/dark.css`](../../packages/design-tokens/css/dark.css)；仅 `extension-ui.css` 与 content Shadow 注入，官网不 import；选择器 `:root[data-color-scheme='dark']`（色值冻结） |
-| **加载序**         | `brand.css` → `variables.css` → `semantic-colors.css` → **`dark.css`**；`color-scheme` 随 `data-color-scheme`（`light` / `dark`），禁写死 `light dark`                                                |
-| **首帧**           | 扩展页 `<head>` 同步外链 `/scripts/color-mode-fouc.js` 读 localStorage 镜像写 `data-color-scheme`（MV3 禁内联脚本），避免先浅后深跳变                                                                 |
+| **加载序**         | `brand.css` → `variables.css` → `semantic-colors.css` → **`dark.css`** → **`accent.css`**；`color-scheme` 随 `data-color-scheme`（`light` / `dark`），禁写死 `light dark`                             |
+| **首帧**           | 扩展页 `<head>` 同步外链 `/scripts/color-mode-fouc.js` 读 localStorage 镜像写 `data-color-scheme` + `data-accent`（MV3 禁内联脚本），避免先浅后深 / 先默认后 Accent 跳变                              |
 | **组件层**         | 只消费 Product Roles / 语义 token；**禁止**硬编码 hex/rgb/hsl、**禁止**直用 Brand Core 原始色板（`--ink` / `--paper` / `--sage`…）                                                                    |
 | **新增语义色义务** | 凡新增主题敏感语义 token（色 / 阴影 / 遮罩），**必须**同批在 `dark.css` 给 dark 值；缺覆盖由单测拦下                                                                                                  |
 | **对比度**         | 深色下正文与次要文字对各自底色 ≥4.5:1；大字 / 图标 / 焦点环 ≥3:1；深底避免纯黑、浅字避免纯白                                                                                                          |
-| **Logo**           | 扩展页头浅色 `logo-mark.svg`；深色 `logo-mark-mono-dark.svg`（跟 `data-color-scheme`，不跟系统媒体）                                                                                                  |
+| **Logo**           | 扩展页头浅色 `logo-mark.svg`；深色 `logo-mark-mono-dark.svg`（跟 `data-color-scheme`，不跟系统媒体）；**不**随 Accent                                                                                 |
+
+#### 3.3.2 扩展 Accent 强调色预设（Normative · 2026-12-09）
+
+| 项         | 口径                                                                                                                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **范围**   | **仅 Chrome 扩展**（与 §3.3.1 同表面）；与颜色模式正交（任意预设 × 任意模式）                                                                                                                 |
+| **偏好**   | Settings → Appearance：`accentPreference` = `sage`（默认）/ `blue` / `amber` / `rose` / `violet` / `graphite`；旧数据缺字段按 `sage`                                                          |
+| **生效**   | DOM `data-accent`；覆盖层 [`packages/design-tokens/css/accent.css`](../../packages/design-tokens/css/accent.css)（官网不 import）；Sage **不写**选择器，吃 brand/dark 原值（默认零差异）      |
+| **只覆盖** | `--accent` / `--accent-hover` / `--on-accent`；派生 `focus-ring` / `surface-accent-soft` / `voice-meter-bar` / `yiveno-semantic-info` / `yiveno-primary-alpha-10` 经 `var(--accent)` 自动跟随 |
+| **不覆盖** | surface / on-surface / border / danger 等其余 Roles；**Pro 渐变 token 钉死 Sage**（品牌身份装饰，不随 Accent）                                                                                |
+| **不做**   | Custom 取色、主题预设导入导出、背景/前景色、字号；Yellow / Pink / Green 不进闭集                                                                                                              |
+| **对比度** | 每预设浅/深：`on-accent` 对 accent、accent 对 surface/card ≥4.5:1；focus-ring（accent 68% mix）对 surface/card/raised ≥3:1                                                                    |
+| **UI**     | Appearance 行：左标题+说明，右下拉（色点+名称+箭头；菜单色点+名称+选中对勾）；即时生效、无需 reload                                                                                           |
 
 ### 3.4 明确不做什么
 
-- 不维护 forest/ocean/violet 等多品牌预设
+- 不维护 forest/ocean/violet 等多品牌预设（Accent 闭集六色除外，见 §3.3.2）
 - 不把 Theme Builder 当长期色板源
 - 不为了「和 MD 一样全」而一次发明 40+ 角色——**按真实组件需要增量添加，并回写 §3.3**
-- **不做**主题商店 / 用户自选 Accent / 字号调节 / 强调色；颜色模式仅 system/light/dark 三档
-- **不**让官网整站跟随系统深色（本批口径；营销深段仍用局部 `surface-ink`）
+- **不做**主题商店 / Custom 取色 / 字号调节 / 背景前景自选；颜色模式仅 system/light/dark 三档；Accent 仅闭集六预设
+- **不**让官网整站跟随系统深色或扩展 Accent（本批口径；营销深段仍用局部 `surface-ink`）
 
 ---
 
@@ -677,6 +690,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 - [x] 间距/形状自研；`semantic-colors.css` 直连 Roles
 - [x] §4.5 字号阶梯语义档已冻结；`--text-*` / `--font-weight-*` / `--leading-*` 已进 brand
 - [x] §3.3.1 扩展颜色模式：`system`/`light`/`dark` + `data-color-scheme`；`dark.css` 覆盖层；官网不跟随；新增主题敏感语义 token 须同批补 dark 值
+- [x] §3.3.2 扩展 Accent 闭集六预设 + `data-accent` / `accent.css`；Pro 渐变钉死 Sage；官网不跟随
 - [ ] 新角色仍先在官网验证，再写入 §3.3 / `brand.css` 再外推
 
 ### 9.4 营销 / 证明
@@ -694,35 +708,36 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ## 10. 版本与变更
 
-| 版本   | 日期       | 说明                                                                                             |
-| ------ | ---------- | ------------------------------------------------------------------------------------------------ |
-| v1.25  | 2026-12-09 | §3.3.1 Appearance 颜色模式三档（system/light/dark）；`data-color-scheme` 单点驱动；禁强调色/字号 |
-| v1.24  | 2026-12-09 | §3.3.1 扩展跟随系统深色：`dark.css` 覆盖层；官网不跟随；新增语义色须补 dark 值                   |
-| v1.23  | 2026-12-03 | §6.2.5 搜索结果高亮：全字符匹配词项 + `mark` 底纹；与入选词项一致                                |
-| v1.22  | 2026-12-03 | §6.2.11 内容刷新模糊遮罩 + `loader_circle`；进度条仅确定进度长任务                               |
-| v1.21  | 2026-12-03 | §6.2.10 `AppEmptyState`；Vault 空库/搜索无结果接线；`inbox`/`search_x` 图标                      |
-| v1.20  | 2026-12-03 | §5.5 布局稳定硬原则；§6.2.5 Vault 工具栏总数/导出 ready 恒占位                                   |
-| v1.19  | 2026-12-03 | §6.2.5 关键字检索气质：Vault/Omnibox 全字符匹配、与 Side Panel Recall 分轨                       |
-| v1.18  | 2026-12-03 | §6.2.9 `AppAnimatedNumber`（Vault 总数等整数滚动；reduced-motion / a11y）                        |
-| v1.17  | 2026-12-03 | §6.2.5 资产面板查找入口单容器形变（圆→输入框）                                                   |
-| v1.16  | 2026-12-03 | §6.2.8 `AppSkeleton`；§6.2.5 Vault 平铺无缝加载 + loading 骨架（刷新不闪）                       |
-| v1.15  | 2026-11-21 | §4.5 扩展 UI 字号阶梯语义档冻结；§3.3 增补 `--text-*` / `--font-weight-*` / `--leading-*`        |
-| v1.14  | 2026-11-02 | §6.2.6 Top Pick：细描边+浅底 wash，禁左侧加粗轨                                                  |
-| v1.13  | 2026-11-02 | §5.4 Side Panel 结果卡 opacity stagger / sibling 淡入（已接线）                                  |
-| v1.12  | 2026-10-29 | §6.2.7 Recall 快速反馈条：同区异形 + 芯片触发对齐产品交互 1a（N≥2）                              |
-| v1.0   | 2026-08-15 | 以官网敲定 Brand Core；宣告旧实验色非标准                                                        |
-| v1.1   | 2026-08-16 | 废弃旧色板路径；官网为色系试验场，角色层在官网补全后再外推                                       |
-| v1.2   | 2026-08-20 | Roles v1 冻结可外推；权威实现先落官网 `site-critical.css`；消散落业务 hex                        |
-| v1.2.1 | 2026-08-20 | Brand Core + Roles 迁入 `@yiveno/design-tokens/css/brand.css`；官网消费该包                      |
-| v1.3   | 2026-08-20 | 扩展接入 Brand Roles；停用多预设色板运行时                                                       |
-| v1.4   | 2026-08-20 | 扩展业务 CSS 改写 Roles；删除旧 presets / theme 运行时                                           |
-| v1.5   | 2026-08-20 | `--space-*` / `--radius-*` 进 brand；semantic 直连 Roles；variables 瘦身                         |
-| v1.11  | 2026-10-27 | §6.1 Mechanism：Save→Forget→Recall 流程动画（循环/步进/reduced-motion）                          |
-| v1.10  | 2026-10-27 | §6.1 首页：Mechanism 三步分镜 + Recall Side Panel mock；Boundary 短列表                          |
-| v1.9   | 2026-10-27 | §6.3.1 账户头像 fallback = 品牌标；禁止邮箱/昵称首字符默认                                       |
-| v1.8   | 2026-10-15 | Modal 一律禁止点遮罩关闭（移除 `closeOnBackdrop`；须显式按钮 / Esc）                             |
-| v1.7   | 2026-08-23 | 扩展 `AppModal` Modal Dialog 规范（§6.2.1）；禁止 `window.confirm` 作用户确认                    |
-| v1.6   | 2026-08-22 | 扩展自研 App\* 控件；图标统一 Lucide 按需内联                                                    |
+| 版本   | 日期       | 说明                                                                                                                |
+| ------ | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| v1.26  | 2026-12-09 | §3.3.2 Appearance Accent 闭集六预设（sage 默认）；`data-accent` + `accent.css`；Pro 渐变不随 Accent；禁 Custom/字号 |
+| v1.25  | 2026-12-09 | §3.3.1 Appearance 颜色模式三档（system/light/dark）；`data-color-scheme` 单点驱动；禁字号/背景前景自选              |
+| v1.24  | 2026-12-09 | §3.3.1 扩展跟随系统深色：`dark.css` 覆盖层；官网不跟随；新增语义色须补 dark 值                                      |
+| v1.23  | 2026-12-03 | §6.2.5 搜索结果高亮：全字符匹配词项 + `mark` 底纹；与入选词项一致                                                   |
+| v1.22  | 2026-12-03 | §6.2.11 内容刷新模糊遮罩 + `loader_circle`；进度条仅确定进度长任务                                                  |
+| v1.21  | 2026-12-03 | §6.2.10 `AppEmptyState`；Vault 空库/搜索无结果接线；`inbox`/`search_x` 图标                                         |
+| v1.20  | 2026-12-03 | §5.5 布局稳定硬原则；§6.2.5 Vault 工具栏总数/导出 ready 恒占位                                                      |
+| v1.19  | 2026-12-03 | §6.2.5 关键字检索气质：Vault/Omnibox 全字符匹配、与 Side Panel Recall 分轨                                          |
+| v1.18  | 2026-12-03 | §6.2.9 `AppAnimatedNumber`（Vault 总数等整数滚动；reduced-motion / a11y）                                           |
+| v1.17  | 2026-12-03 | §6.2.5 资产面板查找入口单容器形变（圆→输入框）                                                                      |
+| v1.16  | 2026-12-03 | §6.2.8 `AppSkeleton`；§6.2.5 Vault 平铺无缝加载 + loading 骨架（刷新不闪）                                          |
+| v1.15  | 2026-11-21 | §4.5 扩展 UI 字号阶梯语义档冻结；§3.3 增补 `--text-*` / `--font-weight-*` / `--leading-*`                           |
+| v1.14  | 2026-11-02 | §6.2.6 Top Pick：细描边+浅底 wash，禁左侧加粗轨                                                                     |
+| v1.13  | 2026-11-02 | §5.4 Side Panel 结果卡 opacity stagger / sibling 淡入（已接线）                                                     |
+| v1.12  | 2026-10-29 | §6.2.7 Recall 快速反馈条：同区异形 + 芯片触发对齐产品交互 1a（N≥2）                                                 |
+| v1.0   | 2026-08-15 | 以官网敲定 Brand Core；宣告旧实验色非标准                                                                           |
+| v1.1   | 2026-08-16 | 废弃旧色板路径；官网为色系试验场，角色层在官网补全后再外推                                                          |
+| v1.2   | 2026-08-20 | Roles v1 冻结可外推；权威实现先落官网 `site-critical.css`；消散落业务 hex                                           |
+| v1.2.1 | 2026-08-20 | Brand Core + Roles 迁入 `@yiveno/design-tokens/css/brand.css`；官网消费该包                                         |
+| v1.3   | 2026-08-20 | 扩展接入 Brand Roles；停用多预设色板运行时                                                                          |
+| v1.4   | 2026-08-20 | 扩展业务 CSS 改写 Roles；删除旧 presets / theme 运行时                                                              |
+| v1.5   | 2026-08-20 | `--space-*` / `--radius-*` 进 brand；semantic 直连 Roles；variables 瘦身                                            |
+| v1.11  | 2026-10-27 | §6.1 Mechanism：Save→Forget→Recall 流程动画（循环/步进/reduced-motion）                                             |
+| v1.10  | 2026-10-27 | §6.1 首页：Mechanism 三步分镜 + Recall Side Panel mock；Boundary 短列表                                             |
+| v1.9   | 2026-10-27 | §6.3.1 账户头像 fallback = 品牌标；禁止邮箱/昵称首字符默认                                                          |
+| v1.8   | 2026-10-15 | Modal 一律禁止点遮罩关闭（移除 `closeOnBackdrop`；须显式按钮 / Esc）                                                |
+| v1.7   | 2026-08-23 | 扩展 `AppModal` Modal Dialog 规范（§6.2.1）；禁止 `window.confirm` 作用户确认                                       |
+| v1.6   | 2026-08-22 | 扩展自研 App\* 控件；图标统一 Lucide 按需内联                                                                       |
 
 **变更规则：**
 

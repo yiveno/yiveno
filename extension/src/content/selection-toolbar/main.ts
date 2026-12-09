@@ -67,13 +67,16 @@ import {
 } from '@/content/selection-toolbar/voice-feedback-banner'
 import {
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
+  readAccentPreference,
   readColorModePreference,
   readSelectionToolbarEnabled,
   resolveSelectionToolbarColorScheme,
   resolveSelectionToolbarLocale,
   USER_SETTINGS_STORAGE_KEY
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
+import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import {
   contentScriptMemoryError,
@@ -121,6 +124,8 @@ interface PendingSelectionCapture {
 let toolbarEnabled = DEFAULT_SELECTION_TOOLBAR_ENABLED
 /** 注入面颜色模式缓存（storage 变更时更新；唤起时写到 host）。 */
 let colorModePreference: ColorModePreference = 'system'
+/** 注入面 Accent 缓存（storage 变更时更新；唤起时写到 host）。 */
+let accentPreference: AccentPreference = DEFAULT_ACCENT_PREFERENCE
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 let hostElement: HTMLElement | null = null
@@ -345,8 +350,8 @@ function resolveCaptureForSave(): PendingSelectionCapture | null {
   return pendingCapture
 }
 
-/** 把缓存的颜色模式写到划词 host（已挂载时）。 */
-function applyCachedColorSchemeToToolbarHost(): void {
+/** 把缓存的颜色模式与 Accent 写到划词 host（已挂载时）。 */
+function applyCachedAppearanceToToolbarHost(): void {
   if (!hostElement) {
     return
   }
@@ -354,6 +359,7 @@ function applyCachedColorSchemeToToolbarHost(): void {
     hostElement,
     resolveSelectionToolbarColorScheme({ colorModePreference })
   )
+  applyAccentPreferenceToElement(hostElement, accentPreference)
 }
 
 async function refreshToolbarEnabledFromStorage(): Promise<void> {
@@ -368,7 +374,8 @@ async function refreshToolbarEnabledFromStorage(): Promise<void> {
     const raw = result[USER_SETTINGS_STORAGE_KEY]
     toolbarEnabled = readSelectionToolbarEnabled(raw)
     colorModePreference = readColorModePreference(raw)
-    applyCachedColorSchemeToToolbarHost()
+    accentPreference = readAccentPreference(raw)
+    applyCachedAppearanceToToolbarHost()
     try {
       setContentScriptUiLocale(resolveSelectionToolbarLocale(raw, chrome.i18n.getUILanguage()))
     } catch {
@@ -449,6 +456,7 @@ function ensureToolbarHost(): void {
     hostElement,
     resolveSelectionToolbarColorScheme({ colorModePreference })
   )
+  applyAccentPreferenceToElement(hostElement, accentPreference)
 
   shadowRoot = hostElement.attachShadow({ mode: 'closed' })
 
@@ -2149,6 +2157,7 @@ function handleShowVoiceFeedback(message: string, title?: string): boolean {
     message,
     dismissLabel,
     colorModePreference,
+    accentPreference,
     ...(title ? { title } : {})
   })
   return true
@@ -2396,8 +2405,9 @@ function handleStorageChanged(
     const raw = changes[USER_SETTINGS_STORAGE_KEY]?.newValue
     toolbarEnabled = readSelectionToolbarEnabled(raw)
     colorModePreference = readColorModePreference(raw)
+    accentPreference = readAccentPreference(raw)
     // 已显示的划词条本批不要求热切；缓存更新供下次唤起。仍尝试写 host 无害。
-    applyCachedColorSchemeToToolbarHost()
+    applyCachedAppearanceToToolbarHost()
     try {
       setContentScriptUiLocale(resolveSelectionToolbarLocale(raw, chrome.i18n.getUILanguage()))
     } catch {
@@ -2412,6 +2422,11 @@ function handleStorageChanged(
 /** 供同通道语音横幅 / 框选读取当前颜色模式缓存。 */
 export function getSelectionToolbarColorModePreference(): ColorModePreference {
   return colorModePreference
+}
+
+/** 供同通道语音横幅读取当前 Accent 缓存。 */
+export function getSelectionToolbarAccentPreference(): AccentPreference {
+  return accentPreference
 }
 
 /**

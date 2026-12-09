@@ -41,11 +41,14 @@
   --danger-ring: color-mix(in srgb, var(--danger) 75%, transparent);
   --voice-meter-bar: color-mix(in srgb, var(--on-surface-muted) 72%, var(--accent) 28%);
 
-  /* ── Pro 装饰（soft 混深底；签字改浅） ── */
-  --pro-gradient: linear-gradient(135deg, var(--accent) 0%, #2a3830 100%);
+  /*
+   * Pro 装饰（soft 混深底；签字改浅）。
+   * 钉死 Sage 深色强调 hex（#8fad9c），禁止 var(--accent)：Accent 预设不改品牌身份装饰。
+   */
+  --pro-gradient: linear-gradient(135deg, #8fad9c 0%, #2a3830 100%);
   --pro-gradient-soft: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--accent) 22%, var(--surface)) 0%,
+    color-mix(in srgb, #8fad9c 22%, var(--surface)) 0%,
     color-mix(in srgb, #2a3830 35%, var(--surface)) 100%
   );
   --pro-on-soft: #dce4de;

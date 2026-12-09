@@ -14,6 +14,7 @@ import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import { resolveQuotaMeterState } from '@/infrastructure/ui/quota-meter-state'
+import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
 import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
 import {
@@ -103,6 +104,7 @@ const {
   handleSyncToggle,
   handleUiLocalePreferenceChange,
   handleColorModePreferenceChange,
+  handleAccentPreferenceChange,
   hostedQuotaError,
   hostedQuotaUsed,
   hostedQuotaLimit,
@@ -160,11 +162,13 @@ const {
   savingSync,
   savingUiLocale,
   savingColorMode,
+  savingAccent,
   selectionToolbarEnabled,
   voiceRecallOpenEnabled,
   savingVoiceRecallOpen,
   uiLocalePreference,
   colorModePreference,
+  accentPreference,
   settingsError,
   settingsState,
   signedIn,
@@ -2174,6 +2178,13 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                 </div>
                 <AppSkeleton width="200px" height="72px" radius="8px" />
               </div>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <AppSkeleton width="28%" height="calc(var(--text-body) * var(--leading-snug))" />
+                  <AppSkeleton width="58%" height="calc(var(--text-meta) * var(--leading-snug))" />
+                </div>
+                <AppSkeleton width="140px" height="36px" radius="8px" />
+              </div>
             </div>
           </section>
         </div>
@@ -2207,11 +2218,34 @@ const unsignedPlanChipState = computed(() => 'trial' as const)
                   @update:model-value="handleColorModePreferenceChange"
                 />
               </div>
+              <div class="settings-field-row settings-field-row--accent">
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">{{ t('settings_accent_label') }}</p>
+                  <p class="settings-field-row__hint">{{ t('settings_accent_hint') }}</p>
+                </div>
+                <SettingsAccentPicker
+                  :model-value="accentPreference"
+                  :disabled="savingAccent || settingsState !== 'ready'"
+                  :group-label="t('settings_accent_legend')"
+                  :labels="{
+                    sage: t('settings_accent_sage'),
+                    blue: t('settings_accent_blue'),
+                    amber: t('settings_accent_amber'),
+                    rose: t('settings_accent_rose'),
+                    violet: t('settings_accent_violet'),
+                    graphite: t('settings_accent_graphite')
+                  }"
+                  @update:model-value="handleAccentPreferenceChange"
+                />
+              </div>
             </div>
           </section>
 
           <p v-if="savingColorMode" class="settings-visually-hidden" role="status">
             {{ t('settings_color_mode_saving') }}
+          </p>
+          <p v-if="savingAccent" class="settings-visually-hidden" role="status">
+            {{ t('settings_accent_saving') }}
           </p>
           <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
         </div>

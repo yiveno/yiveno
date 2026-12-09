@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
+  readAccentPreference,
   readColorModePreference,
   readSelectionToolbarEnabled,
   readUiLocalePreference,
@@ -31,5 +32,12 @@ describe('selection-toolbar-settings-lite', () => {
     expect(resolveSelectionToolbarColorScheme({ colorModePreference: 'light' }, true)).toBe('light')
     expect(resolveSelectionToolbarColorScheme({ colorModePreference: 'dark' }, false)).toBe('dark')
     expect(resolveSelectionToolbarColorScheme({ colorModePreference: 'system' }, true)).toBe('dark')
+  })
+
+  it('Accent：缺省 sage；合法预设可解析', () => {
+    expect(readAccentPreference(undefined)).toBe('sage')
+    expect(readAccentPreference({})).toBe('sage')
+    expect(readAccentPreference({ accentPreference: 'violet' })).toBe('violet')
+    expect(readAccentPreference({ accentPreference: 'custom' })).toBe('sage')
   })
 })

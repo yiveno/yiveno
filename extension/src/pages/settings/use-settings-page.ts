@@ -6,7 +6,9 @@ import {
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
 import type { AuthSignOutMode } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
+import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import { applyAccentPreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorModePreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-color-scheme'
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
 import {
@@ -210,6 +212,7 @@ export function useSettingsPage() {
   const dualThreadDeleteError = ref('')
   const uiLocalePreference = ref<UiLocalePreference>('system')
   const colorModePreference = ref<ColorModePreference>('system')
+  const accentPreference = ref<AccentPreference>('sage')
   const settingsState = ref<SettingsLoadState>('loading')
   const settingsError = ref('')
   const savingSelectionToolbar = ref(false)
@@ -237,6 +240,7 @@ export function useSettingsPage() {
   const savingDualThreadContribute = ref(false)
   const savingUiLocale = ref(false)
   const savingColorMode = ref(false)
+  const savingAccent = ref(false)
   const hostedQuotaLoading = ref(false)
   const hostedQuotaText = ref('')
   const hostedQuotaError = ref('')
@@ -801,6 +805,7 @@ export function useSettingsPage() {
         response.settings.dualThreadContributeAggregatesEnabled
       uiLocalePreference.value = response.settings.uiLocalePreference
       colorModePreference.value = response.settings.colorModePreference
+      accentPreference.value = response.settings.accentPreference
       settingsState.value = 'ready'
       void refreshBehaviorImportStatus()
       void refreshContentExtractOwnerScanStatus()
@@ -1433,6 +1438,37 @@ export function useSettingsPage() {
       settingsError.value = t('settings_error_update')
     } finally {
       savingColorMode.value = false
+    }
+  }
+
+  /**
+   * Accent 强调色；写入后即时套用（无需 reload）；storage.onChanged 同步其它已开扩展页与注入面。
+   */
+  async function handleAccentPreferenceChange(nextValue: AccentPreference) {
+    if (nextValue === accentPreference.value) {
+      return
+    }
+    savingAccent.value = true
+    settingsError.value = ''
+    const previous = accentPreference.value
+    accentPreference.value = nextValue
+    applyAccentPreferenceToDocument(nextValue)
+    try {
+      const response = await updateUserSettings({ accentPreference: nextValue })
+      if (!response.ok) {
+        accentPreference.value = previous
+        applyAccentPreferenceToDocument(previous)
+        settingsError.value = tSettingsError(response.errorCode)
+        return
+      }
+      accentPreference.value = response.settings.accentPreference
+      applyAccentPreferenceToDocument(response.settings.accentPreference)
+    } catch {
+      accentPreference.value = previous
+      applyAccentPreferenceToDocument(previous)
+      settingsError.value = t('settings_error_update')
+    } finally {
+      savingAccent.value = false
     }
   }
 
@@ -2519,6 +2555,7 @@ export function useSettingsPage() {
     handleSyncToggle,
     handleUiLocalePreferenceChange,
     handleColorModePreferenceChange,
+    handleAccentPreferenceChange,
     hasCompletedInitialSectionSync,
     bindOtpModalOpen,
     openBindOtpModal,
@@ -2609,11 +2646,13 @@ export function useSettingsPage() {
     savingSync,
     savingUiLocale,
     savingColorMode,
+    savingAccent,
     selectionToolbarEnabled,
     voiceRecallOpenEnabled,
     handleVoiceRecallOpenToggle,
     uiLocalePreference,
     colorModePreference,
+    accentPreference,
     settingsActiveTabId,
     settingsError,
     settingsPanelId,

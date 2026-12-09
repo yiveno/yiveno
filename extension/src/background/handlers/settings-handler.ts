@@ -112,6 +112,9 @@ export async function handleUpdateUserSettings(
     if (parsed.colorModePreference !== undefined) {
       patch.colorModePreference = parsed.colorModePreference
     }
+    if (parsed.accentPreference !== undefined) {
+      patch.accentPreference = parsed.accentPreference
+    }
     if (typeof parsed.contentExtractEnabled === 'boolean') {
       patch.contentExtractEnabled = parsed.contentExtractEnabled
     }

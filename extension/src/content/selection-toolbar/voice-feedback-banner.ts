@@ -3,12 +3,15 @@
  * 挂在划词 content script 同通道；不抢焦点；重复触发替换旧横幅。
  */
 
+import accentCss from '@yiveno/design-tokens/css/accent.css?raw'
 import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
+import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
 
 export const VOICE_FEEDBACK_HOST_ID = 'yiveno-voice-feedback-host' as const
@@ -88,12 +91,13 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
 let activeHost: HTMLElement | null = null
 let dismissTimer: ReturnType<typeof setTimeout> | null = null
 
-/** 组装 Shadow 内样式（token + dark 覆盖 + 组件）。 */
+/** 组装 Shadow 内样式（token + dark + accent 覆盖 + 组件）。 */
 export function getVoiceFeedbackBannerStyles(): string {
   return [
     scopeDesignTokensToShadowHost(brandCss),
     scopeDesignTokensToShadowHost(semanticColorsCss),
     scopeDesignTokensToShadowHost(darkCss),
+    scopeDesignTokensToShadowHost(accentCss),
     VOICE_FEEDBACK_BANNER_COMPONENT_CSS
   ].join('\n')
 }
@@ -124,6 +128,8 @@ export function showVoiceFeedbackBanner(input: {
   doc?: Document
   /** 颜色模式偏好；缺省按 system（跟媒体）。 */
   colorModePreference?: ColorModePreference
+  /** Accent 预设；缺省 sage。 */
+  accentPreference?: AccentPreference
 }): void {
   const doc = input.doc ?? document
   dismissVoiceFeedbackBanner()
@@ -143,6 +149,7 @@ export function showVoiceFeedbackBanner(input: {
     host,
     resolveEffectiveColorScheme(input.colorModePreference ?? 'system', prefersDark)
   )
+  applyAccentPreferenceToElement(host, input.accentPreference ?? DEFAULT_ACCENT_PREFERENCE)
   const shadow = host.attachShadow({ mode: 'open' })
 
   const style = doc.createElement('style')

@@ -59,6 +59,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       colorModePreference: 'system' as const,
+      accentPreference: 'sage' as const,
       voiceRecallOpenEnabled: true
     })
   })
@@ -78,6 +79,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       colorModePreference: 'system' as const,
+      accentPreference: 'sage' as const,
       voiceRecallOpenEnabled: true
     })
     const item = createBookmarkMemoryItem({

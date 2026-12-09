@@ -25,11 +25,12 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(scoped).not.toContain(':root {')
   })
 
-  it('getSelectionToolbarShadowStyles 拼接 token、dark 覆盖与组件规则', () => {
+  it('getSelectionToolbarShadowStyles 拼接 token、dark、accent 覆盖与组件规则', () => {
     const styles = getSelectionToolbarShadowStyles()
     expect(styles).toContain('.toolbar {')
     expect(styles).toContain('var(--accent)')
     expect(styles).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
+    expect(styles).toMatch(/data-accent\s*=\s*['"]blue['"]/)
     expect(styles).toContain('color-scheme: light')
     expect(styles).toContain('color-scheme: dark')
     expect(styles).toMatch(/:host\s*\{[^}]*all:\s*initial/s)

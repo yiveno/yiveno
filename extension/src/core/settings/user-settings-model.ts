@@ -3,6 +3,7 @@
  * 校验 / merge 仍在 `user-settings.ts`（含 Zod），由 storage 服务动态或后台路径加载。
  */
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
+import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 
 /** chrome.storage.local 中的用户设置键。 */
@@ -64,6 +65,11 @@ export type UserSettings = {
    */
   colorModePreference: ColorModePreference
   /**
+   * Accent 强调色预设（闭集）。
+   * 缺字段（旧数据）按 sage，与历史品牌强调色一致。
+   */
+  accentPreference: AccentPreference
+  /**
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    */
   voiceRecallOpenEnabled: boolean
@@ -84,5 +90,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   behaviorHistoryEnabled: false,
   uiLocalePreference: 'system' satisfies UiLocalePreference,
   colorModePreference: 'system' satisfies ColorModePreference,
+  accentPreference: 'sage' satisfies AccentPreference,
   voiceRecallOpenEnabled: true
 }

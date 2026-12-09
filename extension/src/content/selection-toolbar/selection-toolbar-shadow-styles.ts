@@ -1,3 +1,4 @@
+import accentCss from '@yiveno/design-tokens/css/accent.css?raw'
 import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
@@ -336,12 +337,13 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
   }
 `
 
-/** 划词 Shadow 浮层完整样式（design tokens + dark 覆盖 + 组件规则）。 */
+/** 划词 Shadow 浮层完整样式（design tokens + dark + accent 覆盖 + 组件规则）。 */
 export function getSelectionToolbarShadowStyles(): string {
   return [
     scopeDesignTokensToShadowHost(brandCss),
     scopeDesignTokensToShadowHost(semanticColorsCss),
     scopeDesignTokensToShadowHost(darkCss),
+    scopeDesignTokensToShadowHost(accentCss),
     SELECTION_TOOLBAR_COMPONENT_CSS
   ].join('\n')
 }

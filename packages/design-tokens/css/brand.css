@@ -38,7 +38,8 @@
    */
   --surface-white: #fff;
   --surface-chrome: color-mix(in srgb, var(--paper) 45%, var(--paper-dim));
-  --surface-accent-soft: color-mix(in srgb, var(--sage) 14%, var(--paper));
+  /* 跟 --accent：默认 sage 时与历史 `sage 14% / paper` 等值；Accent 预设可换色系 */
+  --surface-accent-soft: color-mix(in srgb, var(--accent) 14%, var(--paper));
   --on-surface: var(--charcoal);
   --on-surface-muted: var(--muted);
   --on-ink: var(--hero-fg);

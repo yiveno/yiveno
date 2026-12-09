@@ -1,0 +1,76 @@
+/**
+ * 扩展专属 Accent 强调色预设覆盖（由 DOM `data-accent` 驱动）。
+ *
+ * - 仅由 extension-ui.css / 划词·语音 Shadow 注入；官网不 import 本文件。
+ * - Sage 为默认：不写选择器，吃 brand.css / dark.css 原值（零差异）。
+ * - 只覆写强调色系三元：`--accent` / `--accent-hover` / `--on-accent`。
+ *   派生项（focus-ring / surface-accent-soft / voice-meter / semantic-info /
+ *   primary-alpha）经 `var(--accent)` 自动跟随；Pro 渐变不在此文件、不随 Accent。
+ * - 与 `data-color-scheme` 正交：浅色用未带 scheme 的选择器；深色用
+ *   `:root[data-color-scheme='dark'][data-accent='…']`（须在 dark.css 之后加载）。
+ */
+
+/* ── Blue ── */
+:root[data-accent='blue'] {
+  --accent: #455a6e;
+  --accent-hover: #36485a;
+  --on-accent: #dce8f0;
+}
+
+:root[data-color-scheme='dark'][data-accent='blue'] {
+  --accent: #8aa3b8;
+  --accent-hover: #a3bbcc;
+  --on-accent: #141c24;
+}
+
+/* ── Amber ── */
+:root[data-accent='amber'] {
+  --accent: #6f5638;
+  --accent-hover: #58442c;
+  --on-accent: #f3e9d8;
+}
+
+:root[data-color-scheme='dark'][data-accent='amber'] {
+  --accent: #c4a574;
+  --accent-hover: #d4bc94;
+  --on-accent: #1a1610;
+}
+
+/* ── Rose ── */
+:root[data-accent='rose'] {
+  --accent: #6e4a52;
+  --accent-hover: #583b42;
+  --on-accent: #f0e2e5;
+}
+
+:root[data-color-scheme='dark'][data-accent='rose'] {
+  --accent: #c49aa3;
+  --accent-hover: #d4b4ba;
+  --on-accent: #1e1416;
+}
+
+/* ── Violet ── */
+:root[data-accent='violet'] {
+  --accent: #564a66;
+  --accent-hover: #453b52;
+  --on-accent: #e8e2ef;
+}
+
+:root[data-color-scheme='dark'][data-accent='violet'] {
+  --accent: #a89ab8;
+  --accent-hover: #c0b2cc;
+  --on-accent: #18141c;
+}
+
+/* ── Graphite ── */
+:root[data-accent='graphite'] {
+  --accent: #4a524e;
+  --accent-hover: #3b423e;
+  --on-accent: #e2e6e4;
+}
+
+:root[data-color-scheme='dark'][data-accent='graphite'] {
+  --accent: #9aa4a0;
+  --accent-hover: #b4bcb8;
+  --on-accent: #161a18;
+}

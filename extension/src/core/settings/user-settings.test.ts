@@ -36,6 +36,7 @@ describe('user-settings', () => {
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       colorModePreference: 'system',
+      accentPreference: 'sage',
       voiceRecallOpenEnabled: true
     })
   })
@@ -55,6 +56,7 @@ describe('user-settings', () => {
       behaviorHistoryEnabled: false,
       uiLocalePreference: 'system',
       colorModePreference: 'system',
+      accentPreference: 'sage',
       voiceRecallOpenEnabled: true
     })
     expect(parseUserSettings({ selectionToolbarEnabled: 'yes' })).toEqual(DEFAULT_USER_SETTINGS)
@@ -66,6 +68,11 @@ describe('user-settings', () => {
     expect(DEFAULT_USER_SETTINGS.colorModePreference).toBe('system')
   })
 
+  it('旧数据缺 accentPreference 时按 sage', () => {
+    expect(parseUserSettings({}).accentPreference).toBe('sage')
+    expect(DEFAULT_USER_SETTINGS.accentPreference).toBe('sage')
+  })
+
   it('mergeUserSettings 可写颜色模式三档', () => {
     expect(
       mergeUserSettings(DEFAULT_USER_SETTINGS, { colorModePreference: 'dark' }).colorModePreference
@@ -73,6 +80,15 @@ describe('user-settings', () => {
     expect(
       mergeUserSettings(DEFAULT_USER_SETTINGS, { colorModePreference: 'light' }).colorModePreference
     ).toBe('light')
+  })
+
+  it('mergeUserSettings 可写 Accent 六预设', () => {
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { accentPreference: 'blue' }).accentPreference
+    ).toBe('blue')
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { accentPreference: 'graphite' }).accentPreference
+    ).toBe('graphite')
   })
 
   it('暗线同意 flag 与内容提炼、浏览习惯缺省为 false', () => {
