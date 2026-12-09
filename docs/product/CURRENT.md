@@ -76,7 +76,7 @@
 
 1. 相关单测；Recall/Capture 用户可感 → `recall-eval` **must** 或 §5 手动步骤
 2. 文档↔代码已同批对齐（含本文若换焦点）
-3. 扩展用户可感 → MCP 真机 UI 路径抽测 ≥1 条
+3. 验证分工按 `collaboration.mdc`「测试分工」（Cursor 仅非扩展面定向冒烟；扩展页归阿黄 / Antigravity；纯逻辑/文档/token 批可不跑 MCP）
 
 ---
 

@@ -866,9 +866,9 @@ Listener 直调（无 UI messaging）仍算运行时入口：`omnibox` / `contex
 
 - `memory-handler.test.ts` / `recall-handler.test.ts`（及其它改到的 handler 测）
 
-### 7.4 扩展用户可感路径：MCP 真机（硬规则）
+### 7.4 扩展用户可感路径：真机验证（硬规则）
 
-单测通过后，触及 Side Panel / Capture / Omnibox UI / i18n 等 → **Chrome DevTools MCP** 走 UI 路径抽测 ≥1（见 `project.mdc`）；禁止只用 `evaluate_script` 直调 `RECALL_WITH_CLUE` 冒充 UI 验收。
+单测通过后，触及 Side Panel / Capture / Omnibox UI / i18n 等 → 须有真机 UI 证据；分工见 `collaboration.mdc`「测试分工」（扩展页归阿黄 / Antigravity；Cursor 宿主挂不上 `chrome-extension://`，仅非扩展面定向冒烟见 `project.mdc`「MCP 定向冒烟」）。禁止用 `evaluate_script` 直调 `RECALL_WITH_CLUE` 冒充 UI 验收。
 
 ### 7.5 新能力最低标准
 

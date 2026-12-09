@@ -56,7 +56,7 @@
 - [`engineering/Yiveno-官网GEO.md`](./engineering/Yiveno-官网GEO.md) — 官网生成式引擎优化（JSON-LD / FAQ / llms.txt；≠ 地区域名 soft-redirect）
 - [`engineering/org-agent-rules/`](./engineering/org-agent-rules/README.md) — Org Agent Rules 分层（L0 权威仓 [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules) + sync；本仓盘点与新仓接入）
 - [`engineering/门禁地图.md`](./engineering/门禁地图.md) — 本地与 CI 门禁一页纸（定位失败用）
-- [`engineering/MCP-回归清单.md`](./engineering/MCP-回归清单.md) — Chrome DevTools MCP 回归清单（按面编号）
+- [`engineering/MCP-回归清单.md`](./engineering/MCP-回归清单.md) — MCP 定向冒烟（何时跑 / 证据）+ 扩展面移交参考
 - [`engineering/Omnibox-手测步骤.md`](./engineering/Omnibox-手测步骤.md) — Omnibox 入口手测步骤
 - [`engineering/NLG-门禁度量口径.md`](./engineering/NLG-门禁度量口径.md) — NLG 门禁与度量口径
 - [`engineering/Recall-Framing-邻域说明.md`](./engineering/Recall-Framing-邻域说明.md) — Recall Framing 邻域说明

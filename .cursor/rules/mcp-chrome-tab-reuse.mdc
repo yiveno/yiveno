@@ -37,4 +37,4 @@ alwaysApply: true
 
 ## 与其它 MCP 规则的关系
 
-- 真机实测 / 排查流程仍见 `project.mdc`「MCP 真机实测」「MCP 排查优先」——本文件只约束**开标签方式**，不削弱必测义务。
+- 定向冒烟 / 排查流程见 `project.mdc`「MCP 定向冒烟」「MCP 排查优先」与 `collaboration.mdc`「测试分工」——本文件只约束**开标签方式**；不把扩展页必测义务派给 Cursor。

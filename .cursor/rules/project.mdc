@@ -106,8 +106,8 @@ alwaysApply: true
 ✅ 用户要求 commit 时：message **必须中文**（`commit-message-core.mdc` + 本仓 `commit-message.mdc`）
 ✅ 代码注释 / JSDoc：**必须中文**（标识符、API 专有名词可保留英文）
 ✅ 新增业务逻辑：**必须**有清晰 log + 中文注释（见 docs/engineering/业务日志与注释约定.md）
-✅ 扩展用户可感改动：相关单测通过后，**等维护者打包就绪**再 **必须 MCP 真机实测**（见下「MCP 真机实测」），再报完成
-✅ 排查问题：**优先 MCP Chrome 真机**还原复现场景、拿够证据，再读码/改码（见下「MCP 排查优先」）
+✅ 用户可感改动：相关单测通过后，验证按 `collaboration.mdc`「测试分工」+ 下节「MCP 定向冒烟」（Cursor **不**对 `chrome-extension://` 冒充通过）
+✅ 排查问题：能挂上的页面**优先**用 Chrome DevTools MCP 拿证据；扩展页 Cursor 宿主挂不上 → 移交阿黄 / Antigravity（见下「MCP 排查优先」）
 ✅ 扩展改动：维护根目录 `CHROMEWEBSTORE.md`（manifest 权限/上架/审核）；详规见 `store-disclosure.mdc`
 ✅ 长篇交付（审计报告 / 设计稿 / 大型方案 / 跨多文件 dump）：写到**工作区** `docs/audits/`（结案可迁 `docs/archive/audits/`），按 `doc-report-meta.mdc` 写 frontmatter；写入后**在对话内明确告诉用户落盘路径**；**不**主动问是否 commit
 ```
@@ -131,11 +131,11 @@ alwaysApply: true
 | 仍允许（非打包） | 说明 |
 | --- | --- |
 | `typecheck` / `test:run` / `lint:check` / `doc:check` / `nlu:try` 等 | 验证与门禁，**不**产出部署包、**不**启 watch |
-| 读 `dist/`、确认产物是否已存在 | 只读；缺新产物 → **请维护者打包/确认 watch**，禁止自行补跑 build / watch |
+| 读 `dist/`、确认产物是否已存在 | 只读；缺新产物 → **查 watch 三进程或问用户**，禁止自行补跑 build / watch |
 
 **默认假设：** 维护者本机 extension `build:watch` **已在跑**；Agent **不得**探测后「补开」、**不得**在回复里主动提议「要不要再开 vite watch」。
 
-**MCP / 真机前：** 改完代码后告知维护者「请确认 watch/`dist/` 已跟上（及是否需 reload）」；**等对方确认就绪**后再 reload 扩展与 MCP 抽测。禁止为赶 MCP 自己 `bun run build` / `build:watch`。
+**真机 / 验收前：** 改完代码后默认假设常驻 `build:watch` 已写 `dist/`；`dist` 疑似未更新 → **查 watch 三进程或问用户**，**禁止** Cursor 重打 / 停 watch / 另开 `build*`。`dist-prod` 仅用户自打。协作面见 `collaboration.mdc`「打包」。
 
 ### Chrome 扩展 Agent Skills（优先级）
 
@@ -154,51 +154,54 @@ alwaysApply: true
 - **禁止**：Agent 跑任何打包 / `build*`（见上「打包归属」）；验证止于 typecheck / 单测 / lint / doc:check 等非产物命令。
 - **大范围改动或用户要求时**：`bun run typecheck:force`；extension 用 `cd extension && bun run lint:check`（根目录无 `lint:check:force` / `stylelint:force`）。
 - 有错误 → 修到通过再报完成；不确定 → 说明并等待指示。
-- Recall / Capture 用户可感变更：合入前补 `recall-eval` **must** 或产品文档 §5 手动步骤（§1.1）；扩展用户可感路径再加 **MCP 真机** UI 抽测（**先等维护者打包**）；不上大型 Playwright/Puppeteer E2E。
+- Recall / Capture 用户可感变更：合入前补 `recall-eval` **must** 或产品文档 §5 手动步骤（§1.1）；扩展页 UI 归阿黄真机 / Antigravity（Cursor 宿主挂不上 `chrome-extension://`）；非扩展面仅当提示词写明 MCP 范围时做定向冒烟；不上大型 Playwright/Puppeteer E2E。
 - **Problems ≠ typecheck：** 面板混有 ESLint；`bun run typecheck` **不**跑 ESLint。类型看 typecheck；阴影/未用等看 `lint:check`。
 - **理解验收底线：** 任何试听懂 / 槽位核对必须真实输入 clue → `cd extension && bun run nlu:try -- "<clue>"`；定死口语金标批跑（原 `parse-gold` must / `parse-gold:llm`）**已退役**，禁止再加回 CI。
 - 质量门禁三层 / Extension TS 工程图 / CI 矩阵 / 本地命令与 Knip：见 `ci-and-tooling.mdc`。
 
-### MCP 真机实测（硬规则）
+### MCP 定向冒烟（硬规则 · 验证分工权威见 `collaboration.mdc`）
+
+**分工权威：** Cursor / 阿黄 / Antigravity 的验证边界以 `collaboration.mdc`「测试分工」为准；本节只写 Cursor 侧可执行细则，**不**要求 Cursor 每批全量扩展页 MCP。
 
 **命名：** 用户级 `mcp.json` 的 server key = `chrome-devtools`；Cursor 会话里该 server 的动态命名空间常显示为 `user-chrome-devtools`——**同一 MCP**，不是两个 server。
 
 **写门禁：** 远端/生产写 MCP（Supabase 写 SQL/迁移、Cloudflare 非 GET、`computer-use`、合并 PR 等）默认禁止；repo 内由 `.cursor/hooks.json` 的 `beforeMCPExecution` → `guard_mcp_writes.py`（`failClosed`）做确定性拦截。只读查询与普通 chrome-devtools 排查放行。用户级只读令牌与 Cursor 审批仍是真安全底线；hook 不能替代鉴权。
 
-改代码后**不能**只跑单测就报完成；触及扩展用户可感路径时，**必须**再跑 **Chrome DevTools MCP**（`chrome-devtools` / `user-chrome-devtools`）真机验证。
-
-| 范围 | MCP |
+| Cursor MCP | 规则 |
 | --- | --- |
-| **必选** | `extension/**`（pages / background / i18n / Recall / Capture / 扩展 UI）、`public/_locales/**`、manifest / post-build 同步 |
-| **可跳过** | 纯 `worker/**`、纯 `core` 且无 UI/SW 接线、仅文档 / 注释 |
+| **何时跑** | 仅当本批提示词写明 MCP 范围；纯逻辑 / 文档 / token 批 **不跑**（门禁 + 单测足够） |
+| **可测面** | 本批触动的**非扩展面**：官网、普通网页流程、控制台、网络 |
+| **不可测 / 不派给 Cursor** | `chrome-extension://` 扩展页（Side Panel / Settings / Vault / Detail / Getting Started 等）；不得旁路冒充通过 |
+| **范围上限** | 提示词写明的步数或时间上限；**不**默认扩到相邻面全量清单 |
+| **证据** | 汇报写：范围、步骤、snapshot/控制台/网络结论、通过或失败；失败按提示词范围修后重测 |
 
-**流程（扩展改动）：**
+**流程（Cursor 定向冒烟，非扩展面）：**
 
-1. 相关单测 + 必要 `typecheck` 通过。
-2. **请维护者打包**（Agent **禁止** `bun run build` / `build:watch`）；等对方确认最新 `dist/` 就绪（改 `_locales` / manifest 须含 post-build 同步）。未就绪 → 停下等待，不自行补跑。
-3. MCP：`chrome://extensions` → 重新加载 Yiveno → 打开 Side Panel（`chrome-extension://<id>/sidepanel.html` 或真实 Side Panel 入口）。**开页前先 `list_pages` 复用已有标签**（见 `mcp-chrome-tab-reuse.mdc`），禁止同 URL 再堆新标签。
-4. **UI 路径**复现：用 `fill` / `click` / `wait_for` / `take_snapshot`；**禁止**用 `evaluate_script` 直调 `RECALL_WITH_CLUE` 等消息冒充 UI 测试。
-5. 报完成时简述 MCP 结论（测了什么、通过/失败、若失败是否已修并重测）。
+1. 相关单测 + 必要 `typecheck` / 门禁通过。
+2. **不**跑 `build*`；`dist/` 由常驻 watch 维护（见「打包归属」与 `collaboration.mdc`「打包」）。
+3. 开页前先 `list_pages` 复用已有标签（见 `mcp-chrome-tab-reuse.mdc`）。
+4. 按提示词范围用 `fill` / `click` / `wait_for` / `take_snapshot` / 控制台与网络工具；**禁止**用 `evaluate_script` 直调扩展消息冒充 UI 测试。
+5. 报完成时按提示词证据格式简述；扩展页项写「MCP 不可达，移交阿黄 / Antigravity」。
 
-**Recall 改动**：至少 1 条与改动相关的 clue UI 召回（含修复 case）；i18n 改动须查 a11y 树 / `getMessage` 无 raw key 露出。
+扩展面条目与证据格式细则：`docs/engineering/MCP-回归清单.md`（定向冒烟 + 扩展面移交参考）。
 
 ### MCP 排查优先（硬规则）
 
-排查**任何问题**（bug、回归、行为不符、用户截图/描述）时，**优先**用 **Chrome DevTools MCP**（`chrome-devtools` / `user-chrome-devtools`）在真实 Chrome 上复现，拿到足够信息后再静态读码、猜根因或改代码。
+排查问题时，对 Cursor **能挂上的面**优先用 Chrome DevTools MCP 拿证据，再静态读码/改码。扩展页（`chrome-extension://`）Cursor 宿主挂不上 → **移交**阿黄真机或 Antigravity 扩展页快照；禁止用未挂上扩展页的结果报「已复现 / 已修好」。
 
 | 原则 | 说明 |
 | --- | --- |
-| **先复现、后推断** | 按用户/产品真实路径（Side Panel、Capture、Settings、Omnibox 等）走 **UI 操作**，勿只靠读代码或单测结论 |
-| **证据优先** | 用 `take_snapshot`（a11y 树）、`list_console_messages`、`wait_for`、必要时 `take_screenshot`；扩展问题先 `chrome://extensions` 重新加载（**复用已有页**，见 `mcp-chrome-tab-reuse.mdc`） |
-| **信息够再动手** | 能稳定复现或能明确「无法复现 + 已试步骤」后再提修复方案；禁止信息不足就报「已修好」 |
-| **UI vs 旁路** | 验收/排查用户可见行为走 `fill`/`click`；`evaluate_script` 仅作**辅助**（查 i18n、console、DOM），不可替代 UI 复现 |
+| **先复现、后推断** | 非扩展面走 MCP UI；扩展页路径勿只靠读码编造通过 |
+| **证据优先** | 可用面：`take_snapshot`、`list_console_messages`、`wait_for`、必要时截图；开页复用标签见 `mcp-chrome-tab-reuse.mdc` |
+| **信息够再动手** | 能稳定复现或能明确「无法复现 + 已试步骤」后再提修复；信息不足禁止报「已修好」 |
+| **UI vs 旁路** | 用户可见行为走 `fill`/`click`；`evaluate_script` 仅辅助，不可替代 UI 复现，更不可冒充扩展页验收 |
 
-**扩展相关排查最低动作：** 确认维护者已打出与改动一致的 `dist/`（Agent 不打包）→ reload 扩展 → 打开相关页面 → 按报告步骤复现 → 记录 snapshot/控制台结论。
+**扩展相关排查：** Agent **不**打包；`dist/` 疑似旧 → 查 watch 或问用户。扩展页 reload 与 UI 复现归阿黄 / Antigravity / 用户。
 
 ### MCP · Service Worker Console
 
-- `list_console_messages` **读不到** SW（仅 tab 目标）；读 SW 报错用 `chrome://extensions/?errors=<扩展id>` 或 Side Panel `evaluate_script` 复现。
-- 当前 chrome-devtools MCP **无 `install_extension` tool**——禁止指示 agent 调用该名；扩展安装/重载走人工「加载已解压的扩展」或仓内已有 reload 路径（如 `chrome://extensions` 重新加载）。
+- `list_console_messages` **读不到** SW（仅 tab 目标）；读 SW 报错用 `chrome://extensions/?errors=<扩展id>`（人工 / 阿黄）或 Antigravity 扩展页路径。
+- 当前 chrome-devtools MCP **无 `install_extension` tool**——禁止指示 agent 调用该名；扩展安装/重载走人工「加载已解压的扩展」或 `chrome://extensions` 重新加载。
 
 ### 工具预算
 
