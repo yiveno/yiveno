@@ -365,7 +365,10 @@ onUnmounted(() => {
           :disabled="accountBusy"
           @click="handleOpenAccount"
         >
-          <span class="app-page-header__avatar-wrap">
+          <span
+            class="app-page-header__avatar-wrap"
+            :class="{ 'app-page-header__avatar-wrap--pro': identityState === 'pro' }"
+          >
             <img
               v-if="showAvatarImage"
               class="app-page-header__avatar"
@@ -559,11 +562,28 @@ onUnmounted(() => {
 }
 
 .app-page-header__avatar-wrap {
+  position: relative;
   display: inline-flex;
   justify-content: center;
   align-items: center;
   border-radius: 50%;
   line-height: 0;
+}
+
+/*
+ * Pro 头像环：绝对定位伪元素外扩 2px + mask 挖空成环，不改盒模型 →
+ * Pro/非 Pro 零布局偏移。仅 identityState === pro；unknown 不加环（不猜）。
+ */
+.app-page-header__avatar-wrap--pro::after {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--pro-gradient);
+  pointer-events: none;
+  content: '';
+
+  /* 只留约 2px 环带；半透明品牌标不会透出整块渐变 */
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), var(--ink) calc(100% - 2px));
 }
 
 .app-page-header__avatar {

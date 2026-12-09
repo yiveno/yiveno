@@ -145,22 +145,25 @@ Positioning must never read as: AI tool, bookmark manager, knowledge base, Notio
 
 Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in product/marketing UI.
 
-| Role                    | Maps to / derives from               |
-| ----------------------- | ------------------------------------ |
-| `--surface`             | paper                                |
-| `--surface-2`           | paper-dim                            |
-| `--surface-ink`         | ink                                  |
-| `--surface-raised`      | color-mix(paper 72%, white)          |
-| `--surface-white`       | `#ffffff`                            |
-| `--surface-chrome`      | color-mix(paper, paper-dim)          |
-| `--surface-accent-soft` | color-mix(sage 14%, paper)           |
-| `--on-surface`          | charcoal                             |
-| `--on-surface-muted`    | muted                                |
-| `--on-ink` / muted      | hero-fg / hero-muted                 |
-| `--accent` / hover / on | sage / sage-dark / sage-on           |
-| `--border` / strong     | border / color-mix(border, charcoal) |
-| `--danger` / rings      | danger + focus/danger rings          |
-| `--shadow-ink-sm/md`    | ink-tinted elevation                 |
+| Role                    | Maps to / derives from                  |
+| ----------------------- | --------------------------------------- |
+| `--surface`             | paper                                   |
+| `--surface-2`           | paper-dim                               |
+| `--surface-ink`         | ink                                     |
+| `--surface-raised`      | color-mix(paper 72%, white)             |
+| `--surface-white`       | `#ffffff`                               |
+| `--surface-chrome`      | color-mix(paper, paper-dim)             |
+| `--surface-accent-soft` | color-mix(sage 14%, paper)              |
+| `--on-surface`          | charcoal                                |
+| `--on-surface-muted`    | muted                                   |
+| `--on-ink` / muted      | hero-fg / hero-muted                    |
+| `--accent` / hover / on | sage / sage-dark / sage-on              |
+| `--pro-gradient`        | sage → ink-mid（Pro 头像环）            |
+| `--pro-gradient-soft`   | sage/ink-mid × paper 浅渐变（Pro 签底） |
+| `--pro-on-soft`         | ink（Pro 签字）                         |
+| `--border` / strong     | border / color-mix(border, charcoal)    |
+| `--danger` / rings      | danger + focus/danger rings             |
+| `--shadow-ink-sm/md`    | ink-tinted elevation                    |
 
 **Rules**
 
@@ -173,7 +176,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Animated number:** `AppAnimatedNumber` — integer count ease-out (~300ms), tabular-nums, reduced-motion instant; aria via caller final label — see §6.2.9.
 - **Empty state:** `AppEmptyState` — centered icon well + title + optional description/action; required for empty/no-hit surfaces (no page-local empty layouts); see §6.2.10.
 - **Content refresh wait:** blur overlay + centered `loader_circle` (opacity ~120ms; ≥150ms before show); `AppLinearProgress` only for determinate long tasks (e.g. bookmark import); see §6.2.11.
-- **Account identity chip:** page-header `tab` (same row as nav tools; default Trial placeholder) vs Settings `pill`; see §6.2.12 / product §2.5.1.
+- **Account identity chip:** page-header `tab` (same row as nav tools; default Trial placeholder) vs Settings `pill`; confirmed Pro only: soft gradient chip + avatar ring via `--pro-*` tokens; see §6.2.12 / product §2.5.1.
 - **Account avatar fallback:** IdP `avatarUrl` first; else Yiveno `logo-mark` in a soft circle — **never** email/name first letter. Design standard §6.3.1.
 - **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; backdrop click never dismisses; no `window.confirm`. Binary confirms use `AppConfirmModal`. See design standard §6.2.1.
 - **Section Tabs:** In-page panel switching (Settings / Vault) uses `AppSectionTabs` (ARIA tabs), not Nav. Cross-page nav stays in `AppPageHeader`. See §6.2.2.

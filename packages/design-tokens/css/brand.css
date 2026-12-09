@@ -55,6 +55,18 @@
   --focus-ring: color-mix(in srgb, var(--accent) 68%, transparent);
   --danger-ring: color-mix(in srgb, var(--danger) 75%, transparent);
   --voice-meter-bar: color-mix(in srgb, var(--on-surface-muted) 72%, var(--accent) 28%);
+  /*
+   * Pro 身份装饰专用（头像环 / 身份签浅底）。
+   * 仅 confirmed Pro；非 CTA、非营销角标；组件层只消费本 token，禁止硬编码渐变色值。
+   * 环：Sage → Ink Mid（深青方向）；签底：同系浅渐变；签字用 --pro-on-soft。
+   */
+  --pro-gradient: linear-gradient(135deg, var(--sage) 0%, var(--ink-mid) 100%);
+  --pro-gradient-soft: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--sage) 18%, var(--paper)) 0%,
+    color-mix(in srgb, var(--ink-mid) 14%, var(--paper)) 100%
+  );
+  --pro-on-soft: var(--ink);
   --disabled-opacity: 0.55;
   --shadow-ink-sm:
     0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent),

@@ -88,7 +88,8 @@ const isTab = computed(() => props.variant === 'tab')
     class="app-account-identity-chip"
     :class="{
       'app-account-identity-chip--unknown': isUnknown,
-      'app-account-identity-chip--tab': isTab
+      'app-account-identity-chip--tab': isTab,
+      'app-account-identity-chip--pro': displayState === 'pro'
     }"
     :role="isUnknown ? undefined : 'status'"
     :aria-label="isUnknown ? undefined : ariaLabel"
@@ -131,5 +132,11 @@ const isTab = computed(() => props.variant === 'tab')
 .app-account-identity-chip--unknown {
   color: transparent;
   background: transparent;
+}
+
+/* confirmed Pro：浅渐变底 + 深色字（对比度见设计标准 §6.2.12）；trial/Free/unknown 保持中性签 */
+.app-account-identity-chip--pro {
+  color: var(--pro-on-soft);
+  background: var(--pro-gradient-soft);
 }
 </style>

@@ -215,6 +215,7 @@ describe('AppPageHeader identity chip', () => {
     expect(chip).toBeTruthy()
     expect(chip!.textContent?.trim()).toBe('account_identity_trial')
     expect(hasProAvatarRing(m.root)).toBe(false)
+    expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(false)
   })
 
   it('Free 态签文案为 settings_subscription_tier_free', async () => {
@@ -232,9 +233,14 @@ describe('AppPageHeader identity chip', () => {
       )
     })
     expect(hasProAvatarRing(m.root)).toBe(false)
+    expect(
+      m.root
+        .querySelector('.app-account-identity-chip')
+        ?.classList.contains('app-account-identity-chip--pro')
+    ).toBe(false)
   })
 
-  it('Pro 态签文案为 settings_subscription_tier_pro', async () => {
+  it('Pro 态签文案为 settings_subscription_tier_pro，且有头像环与签渐变类', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -253,7 +259,54 @@ describe('AppPageHeader identity chip', () => {
         'settings_subscription_tier_pro'
       )
     })
+    expect(hasProAvatarRing(m.root)).toBe(true)
+    expect(
+      m.root
+        .querySelector('.app-account-identity-chip')
+        ?.classList.contains('app-account-identity-chip--pro')
+    ).toBe(true)
+  })
+
+  it('Pro 降级为 Free 后头像环与签渐变类消失', async () => {
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot({
+        isPro: true,
+        tier: 'pro',
+        status: 'active',
+        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
+      })
+    })
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await flushAuth({ expectSubscription: true })
+    await vi.waitFor(() => {
+      expect(hasProAvatarRing(m.root)).toBe(true)
+    })
+
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot({ isPro: false, tier: 'free', status: 'inactive' })
+    })
+    // 模拟订阅快照 storage 变更 → refreshProChip
+    const addListener = chrome.storage.onChanged.addListener as unknown as ReturnType<typeof vi.fn>
+    const storageListener = addListener.mock.calls.at(-1)?.[0] as
+      ((changes: Record<string, unknown>, area: string) => void) | undefined
+    expect(storageListener).toBeTypeOf('function')
+    // 键名须与 SUBSCRIPTION_SNAPSHOT_STORAGE_KEY 一致
+    storageListener!({ 'yiveno.subscriptionSnapshot': { newValue: {} } }, 'local')
+    await vi.waitFor(() => {
+      expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
+        'settings_subscription_tier_free'
+      )
+    })
     expect(hasProAvatarRing(m.root)).toBe(false)
+    expect(
+      m.root
+        .querySelector('.app-account-identity-chip')
+        ?.classList.contains('app-account-identity-chip--pro')
+    ).toBe(false)
   })
 
   it('unknown / 未登录：页头签默认出试用文案（定槽不塌），无 Pro 头像环类', async () => {
@@ -371,6 +424,17 @@ function hasProAvatarRing(root: HTMLElement): boolean {
   }
   return [...wrap.classList].some(name => name.endsWith('--pro'))
 }
+
+describe('AppPageHeader Pro 头像环源码契约', () => {
+  const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')
+
+  it('环用 --pro-gradient，且仅挂 --pro 修饰类', () => {
+    expect(headerSource).toContain('app-page-header__avatar-wrap--pro')
+    expect(headerSource).toContain('var(--pro-gradient)')
+    expect(headerSource).toContain("identityState === 'pro'")
+    expect(headerSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
+  })
+})
 
 describe('AppPageHeader 窄栏（≤320px）样式契约', () => {
   const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')

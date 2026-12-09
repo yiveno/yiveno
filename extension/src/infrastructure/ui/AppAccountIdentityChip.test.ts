@@ -2,6 +2,9 @@
  * AppAccountIdentityChip：三态图标 + 读屏全句；unknown 无图标且 aria-hidden。
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve as resolvePath } from 'node:path'
+
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -96,7 +99,7 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     )
   })
 
-  it('pro：cloud 图标 + account_identity_aria_pro', async () => {
+  it('pro：cloud 图标 + account_identity_aria_pro + 渐变签类', async () => {
     const m = mountChip({ state: 'pro' })
     mounts.push(m)
     await nextTick()
@@ -109,9 +112,10 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip!.textContent?.replace(/\s+/g, ' ').trim()).toContain(
       'settings_subscription_tier_pro'
     )
+    expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(true)
   })
 
-  it('unknown：无图标、aria-hidden、无 aria-label', async () => {
+  it('unknown：无图标、aria-hidden、无 aria-label、无渐变签类', async () => {
     const m = mountChip({ state: 'unknown' })
     mounts.push(m)
     await nextTick()
@@ -123,5 +127,29 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip!.getAttribute('role')).toBeNull()
     expect(chip!.querySelector('svg.app-icon')).toBeNull()
     expect(chip!.textContent?.trim()).toBe('')
+    expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(false)
+  })
+
+  it('四态渐变签：仅 pro 带 --pro 类', async () => {
+    for (const state of ['trial', 'free', 'pro', 'unknown'] as const) {
+      const m = mountChip({ state })
+      mounts.push(m)
+      await nextTick()
+      const chip = m.root.querySelector('.app-account-identity-chip')
+      expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(state === 'pro')
+    }
+  })
+})
+
+describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () => {
+  const chipSource = readFileSync(
+    resolvePath(import.meta.dirname, 'AppAccountIdentityChip.vue'),
+    'utf8'
+  )
+
+  it('Pro 签样式引用 --pro-gradient-soft / --pro-on-soft，无硬编码 hex 渐变', () => {
+    expect(chipSource).toContain('var(--pro-gradient-soft)')
+    expect(chipSource).toContain('var(--pro-on-soft)')
+    expect(chipSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
   })
 })

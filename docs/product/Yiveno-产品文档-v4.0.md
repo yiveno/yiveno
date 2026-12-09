@@ -1071,13 +1071,14 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 
 **页头签（`AppPageHeader` · tab 变体）：**
 
-| 规则         | 口径                                                                                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **位置**     | 与顶栏导航图标捆在同一工具行（`.app-page-header__tools`）；有会话标题换行时签**仍跟 icon 同行**，**禁止**跟标题跑到上一行                            |
-| **贴边**     | Side Panel 壳设 `--app-header-edge-bleed`，签出血贴面板内容边；其它页不设该变量 → 贴页头内容边                                                       |
-| **定槽**     | 定宽 `3.5rem`、定高 `40px`（对齐 `AppIconButton`）；**只换文案、不挪槽位、不塌槽**                                                                   |
-| **默认占位** | 鉴权未回 / 解析为 `unknown` 时，页头**必须**先显示试用文案（en `Trial` / zh `试用`，key `account_identity_trial`），**禁止**透明空槽冒充「还没加载」 |
-| **就绪后**   | 仅在 Trial / Free / Pro 间切换可见文字；**禁止**用 Pro 头像环等第二套档位装饰                                                                        |
+| 规则                              | 口径                                                                                                                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **位置**                          | 与顶栏导航图标捆在同一工具行（`.app-page-header__tools`）；有会话标题换行时签**仍跟 icon 同行**，**禁止**跟标题跑到上一行                                                                                                                               |
+| **贴边**                          | Side Panel 壳设 `--app-header-edge-bleed`，签出血贴面板内容边；其它页不设该变量 → 贴页头内容边                                                                                                                                                          |
+| **定槽**                          | 定宽 `3.5rem`、定高 `40px`（对齐 `AppIconButton`）；**只换文案、不挪槽位、不塌槽**                                                                                                                                                                      |
+| **默认占位**                      | 鉴权未回 / 解析为 `unknown` 时，页头**必须**先显示试用文案（en `Trial` / zh `试用`，key `account_identity_trial`），**禁止**透明空槽冒充「还没加载」                                                                                                    |
+| **就绪后**                        | 仅在 Trial / Free / Pro 间切换可见文字；槽位不动。状态信息（签文案 / 配额 / 同步事实）中性同权重；Free / 试用不降格                                                                                                                                     |
+| **Pro 装饰（克制 · 2026-12-09）** | 仅 confirmed `pro`：头像外约 2px 静态渐变环 + 签浅渐变底深色字（token `--pro-gradient` / `--pro-gradient-soft` / `--pro-on-soft`）；`unknown` 无环无渐变；订阅到期降 Free 后环与渐变随判定消失；**禁止**动画流光 / 组件硬编码色值。详见设计标准 §6.2.12 |
 
 **Settings 账号区签（pill 变体）：** 全圆角；布局与事实行见 §5.5；**不**套用页头 tab 的贴边 / 工具行规则。pill 的 `unknown` 仍可透明占位（与页头默认试用分计）。
 
@@ -2838,6 +2839,7 @@ RecallOutcomeEvent {
 | 2026-12-05     | **不可重建资产 owner 迁移（AG-OPT-01 Batch 3）：** `remapOwnerBucket` 统一编排 `memory_items` + 裁剪图/画像/页预览/行为统计；匿名 ensure / 登录 Import / 退出全量回迁 / 同账号自动恢复接入；Import bump 库修订；仅书签回迁不迁四表；§登录迁移 / 退出同步                                                                                                                      |
 | 2026-12-05     | **删除路径补齐（AG-OPT-01 Batch 2）：** 新增 `purgeOwnerLocalData`（整桶销毁 vs 全局隐私缓存）；`replaceOwnerItems` 回归条目替换，同步合并不得毁裁剪图/页预览/画像；`DELETE_ACCOUNT` / `CLEAR_LOCAL_MEMORY` / `AUTH_SIGN_OUT clear_local` / 登录迁移 Delete 补清 `behavior_stats` 与隐私缓存并 bump 库修订；§6 数据处置同步                                                   |
 | 2026-12-05     | **Backup 信封统一（AG-OPT-05）：** Settings / Side Panel / 登录迁移 Export 同构 v1 信封（`formatVersion`/`exportedAt`/`ownerId`/`items`/`memoryNotes`/`memoryNotesMeta`）；登录迁移 Export 补 L3，多源附 `sourceOwnerIds` 并合并 meta 命中与编译累计、重置游标；页面经共享下载 helper，禁止手拼 JSON                                                                          |
+| 2026-12-09     | **Pro 身份渐变标识克制版（§2.5.1）：** confirmed Pro 头像静态渐变环 + 签浅渐变底深色字（`--pro-gradient` / `--pro-gradient-soft` / `--pro-on-soft`）；unknown/trial/Free 无装饰；状态信息中性同权重不变；设计标准 §6.2.12                                                                                                                                                     |
 | 2026-12-03     | **账号身份签（§2.5.1）：** 页头 tab 与导航同工具行、定槽只换文案；鉴权未回 / `unknown` 默认试用占位（禁透明空槽）；Settings 账号区 pill 分计；设计标准 §6.2.12                                                                                                                                                                                                                |
 | 2026-12-03     | **Batch 14.1：** Vault 工具栏布局稳定——ready 时总数（含 0）与导出恒占位；无可导出 disabled；设计标准 §5.5                                                                                                                                                                                                                                                                     |
 | 2026-12-03     | **Batch 14：** Omnibox / Vault 关键字检索改全字符匹配（`core/search/keyword-conformance`）；与 Recall Filter 剥离；全量本机候选；§0.4 / §1 / §4 / §5.3 / §5.11.5 同步                                                                                                                                                                                                         |
