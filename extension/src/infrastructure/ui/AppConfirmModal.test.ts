@@ -132,4 +132,33 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     expect(confirm?.className).toContain('app-button--filled')
     expect(confirm?.className).toContain('app-button--danger')
   })
+
+  it('非 danger 确认默认 filled（页脚左取消右确认）', async () => {
+    const m = mountConfirmModal({ body: 'Continue?' })
+    mounts.push(m)
+    await nextTick()
+
+    const buttons = [...m.root.querySelectorAll('.app-modal__actions button')]
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]?.textContent?.trim()).toBe('Cancel')
+    expect(buttons[1]?.textContent?.trim()).toBe('Confirm')
+    expect(buttons[1]?.className).toContain('app-button--filled')
+    expect(buttons[1]?.className).not.toContain('app-button--danger')
+  })
+
+  it('危险确认打开后初焦落在取消按钮', async () => {
+    const m = mountConfirmModal({
+      body: 'Irreversible',
+      confirmTone: 'danger'
+    })
+    mounts.push(m)
+    await nextTick()
+    await nextTick()
+
+    const cancel = [...m.root.querySelectorAll('button')].find(
+      button => button.textContent?.trim() === 'Cancel'
+    )
+    expect(cancel).toBeTruthy()
+    expect(document.activeElement).toBe(cancel)
+  })
 })

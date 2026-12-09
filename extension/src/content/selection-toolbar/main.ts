@@ -599,7 +599,8 @@ function ensureToolbarHost(): void {
     closeNotePanel()
   })
 
-  noteActions.append(noteSaveButton, noteCancelButton)
+  // 右对齐双按钮：左取消 · 右主操作（保存）
+  noteActions.append(noteCancelButton, noteSaveButton)
   notePanel.append(noteInput, noteActions)
 
   savedFeedbackPanel = document.createElement('div')

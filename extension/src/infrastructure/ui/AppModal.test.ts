@@ -1,5 +1,5 @@
 /**
- * AppModal：遮罩轻关 / 内容区不关 / Esc 仍关；describedby 与焦点还原。
+ * AppModal：默认禁点遮罩 / opt-in 可关 / 内容区不关 / Esc 仍关；describedby 与焦点还原。
  * 用 createApp 挂载（仓内尚无 @vue/test-utils）。
  */
 
@@ -22,6 +22,7 @@ function mountModal(props: {
   describedByIds?: string | string[]
   loading?: boolean
   closeOnEscape?: boolean
+  closeOnBackdrop?: boolean
 }): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
@@ -33,6 +34,7 @@ function mountModal(props: {
     describedByIds: props.describedByIds,
     loading: props.loading ?? false,
     closeOnEscape: props.closeOnEscape ?? true,
+    closeOnBackdrop: props.closeOnBackdrop ?? false,
     onClose
   })
   app.mount(root)
@@ -135,18 +137,28 @@ describe('AppModal 关闭交互', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('点遮罩本身 → emit close', async () => {
+  it('默认点遮罩本身 → 不关闭', async () => {
     const m = mountModal({})
     mounts.push(m)
     await nextTick()
     const backdrop = m.root.querySelector('.app-modal-backdrop')
     expect(backdrop).toBeTruthy()
     backdrop!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(m.onClose).not.toHaveBeenCalled()
+  })
+
+  it('closeOnBackdrop=true 时点遮罩 → emit close', async () => {
+    const m = mountModal({ closeOnBackdrop: true })
+    mounts.push(m)
+    await nextTick()
+    m.root
+      .querySelector('.app-modal-backdrop')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(m.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('点弹窗内容区 → 不关闭', async () => {
-    const m = mountModal({})
+    const m = mountModal({ closeOnBackdrop: true })
     mounts.push(m)
     await nextTick()
     const panel = m.root.querySelector('.app-modal')
@@ -163,8 +175,8 @@ describe('AppModal 关闭交互', () => {
     expect(m.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('loading 时点遮罩不关闭', async () => {
-    const m = mountModal({ loading: true })
+  it('loading 时即便 opt-in 点遮罩也不关闭', async () => {
+    const m = mountModal({ loading: true, closeOnBackdrop: true })
     mounts.push(m)
     await nextTick()
     m.root

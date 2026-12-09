@@ -1,15 +1,12 @@
 <script setup lang="ts">
 /**
- * 带弹出菜单的按钮：hover 预展开 + click 切换；支持键盘导航、Esc 关闭与点击外部关闭。
+ * 带弹出菜单的按钮：点击 / 键盘展开；支持键盘导航、Esc 关闭与点击外部关闭。
+ * 不悬停预展开（一律 click / ArrowDown|Up）。
  */
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
-import {
-  APP_HOVER_MENU_CLOSE_MS,
-  APP_HOVER_MENU_OPEN_MS
-} from '@/infrastructure/ui/app-hover-menu-timing'
 
 defineOptions({ name: 'AppMenuButton' })
 
@@ -18,7 +15,7 @@ const props = withDefaults(
     label: string
     items: AppMenuButtonItem[]
     disabled?: boolean
-    /** filled=主强调；outlined=描边；text=文字 */
+    /** filled=主强调；tonal=次强调；outlined=描边；text=文字 */
     variant?: 'filled' | 'tonal' | 'outlined' | 'text'
     /** 菜单相对触发器弹出方向 */
     placement?: AppMenuPlacement
@@ -46,22 +43,6 @@ export type AppMenuButtonItem = {
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
-let openTimer: ReturnType<typeof setTimeout> | null = null
-let closeTimer: ReturnType<typeof setTimeout> | null = null
-
-const HOVER_OPEN_MS = APP_HOVER_MENU_OPEN_MS
-const HOVER_CLOSE_MS = APP_HOVER_MENU_CLOSE_MS
-
-function clearTimers(): void {
-  if (openTimer) {
-    clearTimeout(openTimer)
-    openTimer = null
-  }
-  if (closeTimer) {
-    clearTimeout(closeTimer)
-    closeTimer = null
-  }
-}
 
 function getMenuItems(): HTMLButtonElement[] {
   const root = rootRef.value
@@ -100,32 +81,10 @@ function closeAndRestoreFocus(): void {
   })
 }
 
-function scheduleOpen(): void {
-  if (props.disabled) {
-    return
-  }
-  clearTimers()
-  openTimer = setTimeout(() => setOpen(true), HOVER_OPEN_MS)
-}
-
-function scheduleClose(): void {
-  clearTimers()
-  closeTimer = setTimeout(() => setOpen(false), HOVER_CLOSE_MS)
-}
-
-function handlePointerEnter(): void {
-  scheduleOpen()
-}
-
-function handlePointerLeave(): void {
-  scheduleClose()
-}
-
 function handleTriggerClick(): void {
   if (props.disabled) {
     return
   }
-  clearTimers()
   setOpen(!open.value)
 }
 
@@ -134,12 +93,11 @@ function handleItemClick(id: string): void {
   closeAndRestoreFocus()
 }
 
-/** 键盘打开菜单并移焦；hover / 点击打开不走此路径。 */
+/** 键盘打开菜单并移焦；点击打开不走此路径。 */
 function openViaKeyboard(focusTarget: 'first' | 'last'): void {
   if (props.disabled) {
     return
   }
-  clearTimers()
   setOpen(true)
   void nextTick(() => {
     const items = getMenuItems()
@@ -249,7 +207,6 @@ watch(open, isOpen => {
 })
 
 onBeforeUnmount(() => {
-  clearTimers()
   unbindDocumentListeners()
 })
 </script>
@@ -259,8 +216,6 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="app-menu-button"
     :class="[`app-menu-button--${placement}`, { 'app-menu-button--open': open }]"
-    @pointerenter="handlePointerEnter"
-    @pointerleave="handlePointerLeave"
   >
     <button
       ref="triggerRef"
@@ -312,7 +267,7 @@ onBeforeUnmount(() => {
   min-height: 40px;
   padding: 0 var(--space-md);
   border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   font-family: inherit;
   font-size: var(--text-body);
   font-weight: var(--font-weight-medium);
@@ -321,13 +276,7 @@ onBeforeUnmount(() => {
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
     color var(--motion-duration-fast) var(--motion-easing-standard),
-    border-color var(--motion-duration-fast) var(--motion-easing-standard),
-    opacity var(--motion-duration-fast) var(--motion-easing-standard);
-}
-
-.app-menu-button__trigger:disabled {
-  opacity: var(--disabled-opacity);
-  cursor: not-allowed;
+    border-color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 .app-menu-button__trigger--outlined {
@@ -357,9 +306,44 @@ onBeforeUnmount(() => {
   background: var(--accent-hover);
 }
 
+.app-menu-button__trigger--tonal {
+  color: var(--on-surface);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
+}
+
+.app-menu-button__trigger--tonal:hover:not(:disabled),
+.app-menu-button__trigger--tonal.app-menu-button__trigger--open:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface-raised));
+}
+
+.app-menu-button__trigger--text {
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  color: var(--accent);
+  background: transparent;
+}
+
+.app-menu-button__trigger--text:hover:not(:disabled),
+.app-menu-button__trigger--text.app-menu-button__trigger--open:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
 .app-menu-button__trigger:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* disabled 置末：对齐 AppButton 中性 chrome（不跟 Accent / 不用半透明） */
+.app-menu-button__trigger:disabled {
+  border-color: transparent;
+  color: var(--on-surface-muted);
+  background: var(--surface-chrome);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .app-menu-button__label {

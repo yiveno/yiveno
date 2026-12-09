@@ -29,12 +29,18 @@ const props = withDefaults(
     size?: 'sm' | 'md'
     /** Esc 关闭 */
     closeOnEscape?: boolean
+    /**
+     * 点遮罩关闭（默认关）。
+     * 仅纯只读浏览弹窗可显式 true；确认 / 表单 / 不可逆一律禁。
+     */
+    closeOnBackdrop?: boolean
     /** 进行中时禁止关闭 */
     loading?: boolean
   }>(),
   {
     size: 'sm',
     closeOnEscape: true,
+    closeOnBackdrop: false,
     loading: false
   }
 )
@@ -72,6 +78,14 @@ function requestClose(): void {
     return
   }
   emit('close')
+}
+
+/** 遮罩点击：仅 closeOnBackdrop 显式放行时关闭 */
+function handleBackdropClick(): void {
+  if (!props.closeOnBackdrop) {
+    return
+  }
+  requestClose()
 }
 
 function bindEscapeListener(): void {
@@ -130,8 +144,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 点遮罩本身关闭（.self）；内容区点击不关；Esc / 操作按钮不变 -->
-  <div v-if="open" class="app-modal-backdrop" @click.self="requestClose">
+  <!-- 点遮罩默认不关（须 closeOnBackdrop）；内容区点击不关；Esc / 操作按钮不变 -->
+  <div v-if="open" class="app-modal-backdrop" @click.self="handleBackdropClick">
     <div
       ref="panelRef"
       class="app-modal"

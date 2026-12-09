@@ -54,6 +54,16 @@ describe('AppToast 样式契约（F3）', () => {
     expect(source).toMatch(/\.app-toast__dismiss\s*\{[\s\S]*?width:\s*40px/)
     expect(source).toMatch(/\.app-toast__dismiss\s*\{[\s\S]*?height:\s*40px/)
   })
+
+  it('单条绑定 pointerenter/focusin 停表与 leave/focusout 续计', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppToast.vue'), 'utf8')
+    expect(source).toContain('@pointerenter="handlePause"')
+    expect(source).toContain('@pointerleave="handleResume"')
+    expect(source).toContain('@focusin="handlePause"')
+    expect(source).toContain('@focusout="handleFocusOut"')
+    const host = readFileSync(resolve(import.meta.dirname, 'AppToastHost.vue'), 'utf8')
+    expect(host).not.toContain('aria-live')
+  })
 })
 
 describe('AppToast 无障碍角色', () => {

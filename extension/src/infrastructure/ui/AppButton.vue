@@ -80,7 +80,7 @@ const isDisabled = computed(() => props.disabled || props.busy)
   min-height: 40px;
   padding: 0 var(--space-md);
   border: 1px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   font-family: inherit;
   font-size: var(--text-body);
   font-weight: var(--font-weight-medium);
@@ -145,7 +145,7 @@ const isDisabled = computed(() => props.disabled || props.busy)
 
 .app-button--outlined {
   border-color: var(--border-strong);
-  color: var(--accent);
+  color: var(--on-surface);
   background: transparent;
 }
 

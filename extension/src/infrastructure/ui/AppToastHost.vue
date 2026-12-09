@@ -19,12 +19,7 @@ const { toasts } = useAppToast()
 
 <template>
   <Teleport to="body">
-    <div
-      class="app-toast-host"
-      :style="{ top: props.topOffset }"
-      aria-live="polite"
-      aria-relevant="additions"
-    >
+    <div class="app-toast-host" :style="{ top: props.topOffset }">
       <AppToast
         v-for="item in toasts"
         :id="item.id"

@@ -169,6 +169,9 @@ const {
     <template v-if="signOutError" #error>{{ signOutError }}</template>
 
     <template #actions>
+      <AppButton type="button" :disabled="signingOut" variant="text" @click="closeSignOutDialog">
+        {{ t('common_cancel') }}
+      </AppButton>
       <template v-if="signOutFlushFailed">
         <AppButton
           type="button"
@@ -190,9 +193,6 @@ const {
           {{ t('settings_sign_out_flush_failed_still') }}
         </AppButton>
       </template>
-      <AppButton type="button" :disabled="signingOut" variant="text" @click="closeSignOutDialog">
-        {{ t('common_cancel') }}
-      </AppButton>
     </template>
   </AppModal>
 

@@ -29,9 +29,9 @@ const props = withDefaults(
     cancelLabel: string
     /** loading 时确认按钮文案；缺省同 confirmLabel */
     confirmLoadingLabel?: string | undefined
-    /** 确认按钮着色 */
+    /** 确认按钮着色；danger 时确认钮 filled+danger，初焦落取消（DOM 序） */
     confirmTone?: 'default' | 'danger'
-    /** 确认按钮 variant；缺省时 danger → filled，其余 → outlined */
+    /** 确认按钮 variant；缺省一律 filled（可显式覆写） */
     confirmVariant?: 'filled' | 'outlined'
     /** 取消按钮 variant */
     cancelVariant?: 'outlined' | 'text'
@@ -63,12 +63,12 @@ const bodyId = useId()
 /** 正文存在时把 id 交给 AppModal，保证 aria-describedby 指向可见文本 */
 const bodyDescribedByIds = computed(() => (props.body ? bodyId : undefined))
 
-/** 危险确认默认 filled，与 outlined 取消明确区分 */
+/** 确认默认 filled（含危险）；可被 confirmVariant 显式覆写 */
 const resolvedConfirmVariant = computed<'filled' | 'outlined'>(() => {
   if (props.confirmVariant) {
     return props.confirmVariant
   }
-  return props.confirmTone === 'danger' ? 'filled' : 'outlined'
+  return 'filled'
 })
 </script>
 

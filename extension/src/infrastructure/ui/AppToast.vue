@@ -2,7 +2,12 @@
 import { t } from '@/infrastructure/i18n/t'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
-import { dismissToast, type AppToastTone } from '@/infrastructure/ui/use-app-toast'
+import {
+  dismissToast,
+  pauseToastDismiss,
+  resumeToastDismiss,
+  type AppToastTone
+} from '@/infrastructure/ui/use-app-toast'
 
 defineOptions({ name: 'AppToast' })
 
@@ -22,6 +27,23 @@ const iconByTone: Record<AppToastTone, AppIconName> = {
 function handleDismiss(): void {
   dismissToast(props.id)
 }
+
+function handlePause(): void {
+  pauseToastDismiss(props.id)
+}
+
+function handleResume(): void {
+  resumeToastDismiss(props.id)
+}
+
+/** focusout：焦点仍在本条内（如关钮）则不停表 */
+function handleFocusOut(event: FocusEvent): void {
+  const next = event.relatedTarget
+  if (next instanceof Node && (event.currentTarget as HTMLElement).contains(next)) {
+    return
+  }
+  handleResume()
+}
 </script>
 
 <template>
@@ -30,6 +52,10 @@ function handleDismiss(): void {
     :class="`app-toast--${props.tone}`"
     :role="props.tone === 'error' ? 'alert' : 'status'"
     :aria-live="props.tone === 'error' ? undefined : 'polite'"
+    @pointerenter="handlePause"
+    @pointerleave="handleResume"
+    @focusin="handlePause"
+    @focusout="handleFocusOut"
   >
     <AppIcon class="app-toast__icon" :name="iconByTone[props.tone]" size="18px" />
     <p class="app-toast__message">{{ props.message }}</p>

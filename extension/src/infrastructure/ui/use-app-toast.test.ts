@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   dismissToast,
+  pauseToastDismiss,
   resetAppToastStateForTests,
+  resumeToastDismiss,
   showAppToast,
   useAppToast
 } from '@/infrastructure/ui/use-app-toast'
@@ -128,6 +130,22 @@ describe('useAppToast', () => {
     expect(toasts.value).toHaveLength(1)
 
     vi.advanceTimersByTime(500)
+    expect(toasts.value).toHaveLength(0)
+  })
+
+  it('悬停期间不消失，移出后按剩余毫秒续计消失', () => {
+    const { toasts } = useAppToast()
+    const id = showAppToast({ tone: 'info', message: 'Hover me', durationMs: 2000 })
+
+    vi.advanceTimersByTime(1200)
+    pauseToastDismiss(id)
+    vi.advanceTimersByTime(5000)
+    expect(toasts.value).toHaveLength(1)
+
+    resumeToastDismiss(id)
+    vi.advanceTimersByTime(799)
+    expect(toasts.value).toHaveLength(1)
+    vi.advanceTimersByTime(1)
     expect(toasts.value).toHaveLength(0)
   })
 })

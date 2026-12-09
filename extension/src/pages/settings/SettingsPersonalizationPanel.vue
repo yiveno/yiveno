@@ -927,6 +927,9 @@ watch(importPaste, () => {
                 {{ t('settings_personalization_clear_all') }}
               </AppButton>
               <template v-else>
+                <AppButton type="button" variant="text" @click="clearAllConfirm = false">
+                  {{ t('common_cancel') }}
+                </AppButton>
                 <AppButton
                   type="button"
                   variant="filled"
@@ -934,9 +937,6 @@ watch(importPaste, () => {
                   @click="handleClearAll"
                 >
                   {{ t('settings_personalization_clear_all_confirm') }}
-                </AppButton>
-                <AppButton type="button" variant="text" @click="clearAllConfirm = false">
-                  {{ t('common_cancel') }}
                 </AppButton>
               </template>
             </template>
@@ -1057,11 +1057,11 @@ watch(importPaste, () => {
         </AppButton>
       </div>
       <div v-else class="settings-field-row__value">
-        <AppButton type="button" variant="filled" :busy="importBusy" @click="handleConfirmAiParse">
-          {{ t('settings_personalization_confirm_ai') }}
-        </AppButton>
         <AppButton type="button" variant="text" @click="aiConfirmPending = false">
           {{ t('common_cancel') }}
+        </AppButton>
+        <AppButton type="button" variant="filled" :busy="importBusy" @click="handleConfirmAiParse">
+          {{ t('settings_personalization_confirm_ai') }}
         </AppButton>
       </div>
 
@@ -1210,6 +1210,9 @@ watch(importPaste, () => {
         }}
       </p>
       <div v-if="reextractAiConfirm" class="settings-field-row__value">
+        <AppButton type="button" variant="text" @click="reextractAiConfirm = false">
+          {{ t('common_cancel') }}
+        </AppButton>
         <AppButton
           type="button"
           variant="filled"
@@ -1217,9 +1220,6 @@ watch(importPaste, () => {
           @click="runReextractParse(true)"
         >
           {{ t('settings_personalization_confirm_ai') }}
-        </AppButton>
-        <AppButton type="button" variant="text" @click="reextractAiConfirm = false">
-          {{ t('common_cancel') }}
         </AppButton>
       </div>
       <p class="settings-field-row__hint">{{ t('settings_personalization_reextract_hint') }}</p>
@@ -1300,11 +1300,11 @@ watch(importPaste, () => {
         }}
       </p>
       <div>
-        <AppButton type="button" variant="filled" :busy="deleteBusy" @click="confirmDeleteFact">
-          {{ t('settings_personalization_confirm') }}
-        </AppButton>
         <AppButton type="button" variant="text" @click="deleteFactId = null">
           {{ t('common_cancel') }}
+        </AppButton>
+        <AppButton type="button" variant="filled" :busy="deleteBusy" @click="confirmDeleteFact">
+          {{ t('settings_personalization_confirm') }}
         </AppButton>
       </div>
     </div>

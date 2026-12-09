@@ -132,4 +132,12 @@ describe('AppButton busy 契约', () => {
     const dangerIdx = buttonSource.indexOf('.app-button--filled.app-button--danger')
     expect(disabledIdx).toBeGreaterThan(dangerIdx)
   })
+
+  it('常规按钮圆角为 --radius；outlined 字色为 on-surface', () => {
+    expect(buttonSource).toMatch(/\.app-button\s*\{[\s\S]*?border-radius:\s*var\(--radius\)/)
+    expect(buttonSource).not.toMatch(
+      /\.app-button\s*\{[\s\S]*?border-radius:\s*var\(--radius-full\)/
+    )
+    expect(buttonSource).toMatch(/\.app-button--outlined\s*\{[\s\S]*?color:\s*var\(--on-surface\)/)
+  })
 })

@@ -19,6 +19,21 @@ describe('AppMenuButton 样式契约（F3/F6）', () => {
     expect(source).toMatch(/\.app-menu-button__label\s*\{[\s\S]*?text-overflow:\s*ellipsis/)
     expect(source).toMatch(/\.app-menu-button__item\s*\{[\s\S]*?white-space:\s*normal/)
   })
+
+  it('触发钮圆角 --radius；含 tonal/text；disabled 中性 chrome；无悬停预展开', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppMenuButton.vue'), 'utf8')
+    expect(source).toMatch(
+      /\.app-menu-button__trigger\s*\{[\s\S]*?border-radius:\s*var\(--radius\)/
+    )
+    expect(source).toContain('.app-menu-button__trigger--tonal')
+    expect(source).toContain('.app-menu-button__trigger--text')
+    expect(source).toMatch(
+      /\.app-menu-button__trigger:disabled\s*\{[\s\S]*?background:\s*var\(--surface-chrome\)/s
+    )
+    expect(source).not.toContain('pointerenter')
+    expect(source).not.toContain('scheduleOpen')
+    expect(source).not.toContain('APP_HOVER_MENU')
+  })
 })
 
 type MountResult = {

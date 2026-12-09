@@ -29,6 +29,12 @@ const MAX_VISIBLE_TOASTS = 3
 
 const toasts: Ref<AppToastItem[]> = ref([])
 const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>()
+/** 当前倒计时截止时刻（未暂停时）；暂停后清掉，改存 remainingMs */
+const dismissDeadlineMs = new Map<number, number>()
+/** 悬停/聚焦暂停时的剩余毫秒 */
+const dismissRemainingMs = new Map<number, number>()
+/** 暂停引用计数（pointerenter + focusin 可叠） */
+const dismissPauseDepth = new Map<number, number>()
 let nextToastId = 0
 
 /** 解析停留时长：显式 durationMs 优先，否则按语气分流。 */
@@ -39,15 +45,80 @@ function resolveDurationMs(tone: AppToastTone, durationMs?: number): number {
   return tone === 'error' ? ERROR_DURATION_MS : DEFAULT_DURATION_MS
 }
 
-function scheduleDismiss(id: number, durationMs: number): void {
+function clearDismissTimer(id: number): void {
   const existing = dismissTimers.get(id)
   if (existing) {
     clearTimeout(existing)
+    dismissTimers.delete(id)
   }
-  const timer = setTimeout(() => {
+}
+
+function scheduleDismiss(id: number, durationMs: number): void {
+  clearDismissTimer(id)
+  const remaining = Math.max(0, durationMs)
+  dismissRemainingMs.set(id, remaining)
+  if (remaining === 0) {
+    dismissDeadlineMs.delete(id)
     dismissToast(id)
-  }, durationMs)
+    return
+  }
+  const deadline = Date.now() + remaining
+  dismissDeadlineMs.set(id, deadline)
+  const timer = setTimeout(() => {
+    dismissTimers.delete(id)
+    dismissDeadlineMs.delete(id)
+    dismissRemainingMs.delete(id)
+    dismissPauseDepth.delete(id)
+    dismissToast(id)
+  }, remaining)
   dismissTimers.set(id, timer)
+}
+
+/**
+ * 计算暂停后剩余自动消失毫秒（对齐 capture-echo remainingMs）。
+ * 无 deadline → 退回已存 remaining 或 0。
+ */
+function remainingDismissMs(id: number, nowMs: number = Date.now()): number {
+  const deadline = dismissDeadlineMs.get(id)
+  if (deadline === undefined) {
+    return dismissRemainingMs.get(id) ?? 0
+  }
+  return Math.max(0, deadline - nowMs)
+}
+
+/** 悬停 / 聚焦：暂停自动消失倒计时。 */
+export function pauseToastDismiss(id: number): void {
+  if (!toasts.value.some(item => item.id === id)) {
+    return
+  }
+  const depth = dismissPauseDepth.get(id) ?? 0
+  dismissPauseDepth.set(id, depth + 1)
+  if (depth > 0) {
+    return
+  }
+  const remaining = remainingDismissMs(id)
+  clearDismissTimer(id)
+  dismissDeadlineMs.delete(id)
+  dismissRemainingMs.set(id, remaining)
+}
+
+/** 移出 / 失焦：按剩余毫秒续计（无暂停深度时）。 */
+export function resumeToastDismiss(id: number): void {
+  if (!toasts.value.some(item => item.id === id)) {
+    return
+  }
+  const depth = dismissPauseDepth.get(id) ?? 0
+  if (depth <= 0) {
+    return
+  }
+  const nextDepth = depth - 1
+  if (nextDepth > 0) {
+    dismissPauseDepth.set(id, nextDepth)
+    return
+  }
+  dismissPauseDepth.delete(id)
+  const remaining = dismissRemainingMs.get(id) ?? 0
+  scheduleDismiss(id, remaining)
 }
 
 /** 展示一条页内 toast（须页面已挂载 `AppToastHost`）。同 tone+message 去重并重置计时。 */
@@ -60,6 +131,7 @@ export function showAppToast(input: AppToastShowInput): number {
   const durationMs = resolveDurationMs(input.tone, input.durationMs)
   const existing = toasts.value.find(item => item.tone === input.tone && item.message === message)
   if (existing) {
+    dismissPauseDepth.delete(existing.id)
     scheduleDismiss(existing.id, durationMs)
     return existing.id
   }
@@ -77,11 +149,10 @@ export function showAppToast(input: AppToastShowInput): number {
 
 /** 手动关闭 toast。 */
 export function dismissToast(id: number): void {
-  const timer = dismissTimers.get(id)
-  if (timer) {
-    clearTimeout(timer)
-    dismissTimers.delete(id)
-  }
+  clearDismissTimer(id)
+  dismissDeadlineMs.delete(id)
+  dismissRemainingMs.delete(id)
+  dismissPauseDepth.delete(id)
   toasts.value = toasts.value.filter(item => item.id !== id)
 }
 
@@ -118,7 +189,9 @@ export function useAppToast() {
       }
       return showAppToast(input)
     },
-    dismiss: dismissToast
+    dismiss: dismissToast,
+    pause: pauseToastDismiss,
+    resume: resumeToastDismiss
   }
 }
 
@@ -128,6 +201,9 @@ export function resetAppToastStateForTests(): void {
     clearTimeout(timer)
   }
   dismissTimers.clear()
+  dismissDeadlineMs.clear()
+  dismissRemainingMs.clear()
+  dismissPauseDepth.clear()
   toasts.value = []
   nextToastId = 0
 }
