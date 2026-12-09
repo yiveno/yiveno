@@ -27,12 +27,6 @@ const REGION_HOST_ID = 'yiveno-region-capture-host'
 const MIN_RECT_CSS_PX = 8
 const SKIP_ANCESTOR_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
 
-/**
- * @deprecated 仅保留给旧测试名；Shadow 路径已改走 design-tokens + region-capture.css。
- * 新契约测 getRegionCaptureStyles() / 组件 CSS 零裸色。
- */
-export const REGION_CAPTURE_TOKEN_STYLE = ''
-
 /** 组装 Shadow 内样式（token 作用域改写 + 组件 CSS）。 */
 export function getRegionCaptureStyles(): string {
   return [

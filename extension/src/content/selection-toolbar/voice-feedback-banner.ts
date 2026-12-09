@@ -272,12 +272,3 @@ export function showVoiceFeedbackBanner(input: {
 export function isVoiceFeedbackBannerMounted(doc: Document = document): boolean {
   return Boolean(doc.getElementById(VOICE_FEEDBACK_HOST_ID)) || activeHost?.isConnected === true
 }
-
-/** 仅测试：读当前剩余自动消失毫秒（暂停中取 remaining；跑表中按 deadline 推算）。 */
-export function peekVoiceFeedbackRemainingMsForTests(nowMs: number = Date.now()): number {
-  return remainingEchoCollapseMs({
-    nowMs,
-    deadlineMs: dismissDeadlineMs,
-    fullMs: dismissRemainingMs
-  })
-}
