@@ -131,12 +131,9 @@ export async function handlePreferenceParse(
     })
     completionText = completion.text
 
-    let proposalParsed: z.SafeParseReturnType<
-      z.infer<typeof ProposalSchema>,
-      z.infer<typeof ProposalSchema>
-    >
+    let proposalRaw: unknown
     try {
-      proposalParsed = ProposalSchema.safeParse(extractJsonObject(completionText))
+      proposalRaw = extractJsonObject(completionText)
     } catch (error) {
       logInfo('preference_parse_json_failed', {
         userId,
@@ -144,6 +141,7 @@ export async function handlePreferenceParse(
       })
       return errorJson({ error: 'json_failed' }, 502, origin)
     }
+    const proposalParsed = ProposalSchema.safeParse(proposalRaw)
     if (!proposalParsed.success) {
       logInfo('preference_parse_schema_failed', { userId })
       return errorJson({ error: 'schema_failed' }, 502, origin)
