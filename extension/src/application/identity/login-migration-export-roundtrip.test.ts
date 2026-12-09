@@ -209,13 +209,13 @@ describe('login-migration Export 往返', () => {
       ...payload,
       exportedAt: '2026-12-05T00:00:00.000Z'
     })
-    expect(envelope.formatVersion).toBe(1)
+    expect(envelope.formatVersion).toBe(2)
     expect(envelope.ownerId).toBe(localProfileId)
     expect(envelope.sourceOwnerIds).toBeUndefined()
 
     const content = JSON.stringify(envelope)
     const parsed = parseLocalMemoryBackup(content)
-    expect(parsed.formatVersion).toBe(1)
+    expect(parsed.formatVersion).toBe(2)
     expect(parsed.ownerId).toBe(localProfileId)
     expect(parsed.items).toHaveLength(1)
     expect(parsed.memoryNotes).toHaveLength(1)
@@ -286,13 +286,13 @@ describe('login-migration Export 往返', () => {
       ...payload,
       exportedAt: '2026-12-05T00:00:00.000Z'
     })
-    expect(envelope.formatVersion).toBe(1)
+    expect(envelope.formatVersion).toBe(2)
     expect(envelope.ownerId).toBe(localProfileId)
     expect(envelope.sourceOwnerIds).toEqual([localProfileId, orphanId])
 
     const content = JSON.stringify(envelope)
     const parsed = parseLocalMemoryBackup(content)
-    expect(parsed.formatVersion).toBe(1)
+    expect(parsed.formatVersion).toBe(2)
     expect(parsed.items).toHaveLength(2)
     expect(parsed.memoryNotes).toHaveLength(2)
 

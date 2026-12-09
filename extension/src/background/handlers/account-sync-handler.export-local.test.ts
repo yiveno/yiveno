@@ -6,14 +6,18 @@ const {
   listAllByOwnerIdMock,
   countByOwnerMock,
   listByOwnerUpdatedMock,
-  getMetaMock
+  getMetaMock,
+  listPreferencesMock,
+  listPortraitFactsMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   countByOwnerMock: vi.fn(),
   listByOwnerUpdatedMock: vi.fn(),
-  getMetaMock: vi.fn()
+  getMetaMock: vi.fn(),
+  listPreferencesMock: vi.fn(),
+  listPortraitFactsMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -39,6 +43,18 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
   memoryNotesMetaRepository: {
     getMeta: getMetaMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listByOwner: listPreferencesMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
+  portraitFactsRepository: {
+    listByOwner: listPortraitFactsMock
   }
 }))
 
@@ -71,6 +87,8 @@ describe('handleExportLocalMemory', () => {
     countByOwnerMock.mockResolvedValue(1)
     listByOwnerUpdatedMock.mockResolvedValue([SAMPLE_NOTE])
     getMetaMock.mockResolvedValue(SAMPLE_META)
+    listPreferencesMock.mockResolvedValue([])
+    listPortraitFactsMock.mockResolvedValue([])
   })
 
   it('成功返回 items + notes + meta，且 listAll 含软删', async () => {
@@ -80,7 +98,9 @@ describe('handleExportLocalMemory', () => {
       ownerId: LOCAL_PROFILE.localProfileId,
       items: [SAMPLE_ITEM],
       memoryNotes: [SAMPLE_NOTE],
-      memoryNotesMeta: SAMPLE_META
+      memoryNotesMeta: SAMPLE_META,
+      preferences: [],
+      portraitFacts: []
     })
     expect(listAllByOwnerIdMock).toHaveBeenCalledWith(LOCAL_PROFILE.localProfileId, {
       includeDeleted: true
@@ -110,7 +130,9 @@ describe('handleExportLocalMemory', () => {
       ownerId: LOCAL_PROFILE.localProfileId,
       items: [SAMPLE_ITEM],
       memoryNotes: [],
-      memoryNotesMeta: null
+      memoryNotesMeta: null,
+      preferences: [],
+      portraitFacts: []
     })
     expect(listByOwnerUpdatedMock).not.toHaveBeenCalled()
   })
@@ -166,7 +188,9 @@ describe('handleExportLocalMemory', () => {
       ownerId: LOCAL_PROFILE.localProfileId,
       items: [],
       memoryNotes: [],
-      memoryNotesMeta: null
+      memoryNotesMeta: null,
+      preferences: [],
+      portraitFacts: []
     })
   })
 })

@@ -419,6 +419,11 @@ function openPrivacyLearning(): void {
   void focusOrOpenSettingsTab({ section: 'privacy' })
 }
 
+function openDeleteFact(factId: string): void {
+  deleteFactId.value = factId
+  deleteMode.value = 'fact_only'
+}
+
 function openDailyReview(): void {
   void focusOrOpenReviewTab()
 }
@@ -767,10 +772,7 @@ watch(importPaste, () => {
                 variant="text"
                 :title="t('settings_personalization_delete_fact')"
                 :aria-label="t('settings_personalization_delete_fact')"
-                @click="
-                  deleteFactId = fact.id
-                  deleteMode = 'fact_only'
-                "
+                @click="openDeleteFact(fact.id)"
               >
                 <AppIcon name="delete" />
               </AppButton>

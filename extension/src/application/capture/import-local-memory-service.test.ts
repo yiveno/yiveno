@@ -285,11 +285,11 @@ describe('importLocalMemoryBackup', () => {
     expect(putMetaMock).not.toHaveBeenCalled()
   })
 
-  it('formatVersion > 1 → UNSUPPORTED_VERSION', async () => {
+  it('formatVersion > 2 → UNSUPPORTED_VERSION', async () => {
     await expect(
       importLocalMemoryBackup({
         content: JSON.stringify({
-          formatVersion: 2,
+          formatVersion: 3,
           ownerId: OWNER,
           items: [makeItem()]
         })
