@@ -360,4 +360,22 @@ describe('RecallCardHoverPreview 查图 URL', () => {
     expect(mountedBad.root.querySelector('.recall-card-hover-preview__fallback')).not.toBeNull()
     expect(mountedBad.root.querySelector('.recall-card-hover-preview__shot')).toBeNull()
   })
+
+  it('AUD-14：语义为 aside[role=note][aria-hidden]，非 dialog', async () => {
+    getPagePreviewMock.mockResolvedValue(previewDataUrlOk())
+    const mounted = mountPreview({
+      card: baseCard({
+        id: 'aria-note',
+        itemKind: 'bookmark',
+        typeLabel: 'Bookmark',
+        title: 'A'
+      })
+    })
+    mounts.push(mounted)
+    await showPreview(mounted.state)
+    const el = mounted.root.querySelector('.recall-card-hover-preview')
+    expect(el?.tagName.toLowerCase()).toBe('aside')
+    expect(el?.getAttribute('role')).toBe('note')
+    expect(el?.getAttribute('aria-hidden')).toBe('true')
+  })
 })

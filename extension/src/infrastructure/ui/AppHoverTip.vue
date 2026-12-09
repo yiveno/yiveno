@@ -2,7 +2,10 @@
 /**
  * 悬停 / 键盘焦点时在触发器上方弹出的说明。
  * 无 title 时不渲染气泡（例如控件禁用、不需要提示）。
+ * Esc：单独收起气泡，不挪焦点、不向外冒泡（AUD-14）。
  */
+import { onUnmounted, ref } from 'vue'
+
 defineOptions({ name: 'AppHoverTip' })
 
 withDefaults(
@@ -28,10 +31,52 @@ withDefaults(
     fill: false
   }
 )
+
+/** Esc 强制隐藏；指针离开 / 失焦后复位，下次悬停可再出。 */
+const escDismissed = ref(false)
+
+function onTipKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || escDismissed.value) {
+    return
+  }
+  escDismissed.value = true
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function resetEscDismissed(): void {
+  escDismissed.value = false
+}
+
+/** 焦点仍在 tip 内时不复位（仅真正离开才允许再次悬停出泡）。 */
+function onTipFocusOut(event: FocusEvent): void {
+  const current = event.currentTarget
+  if (
+    current instanceof Node &&
+    event.relatedTarget instanceof Node &&
+    current.contains(event.relatedTarget)
+  ) {
+    return
+  }
+  resetEscDismissed()
+}
+
+onUnmounted(() => {
+  escDismissed.value = false
+})
 </script>
 
 <template>
-  <span class="app-hover-tip" :class="{ 'app-hover-tip--fill': fill }">
+  <span
+    class="app-hover-tip"
+    :class="{
+      'app-hover-tip--fill': fill,
+      'app-hover-tip--esc-dismissed': escDismissed
+    }"
+    @keydown="onTipKeydown"
+    @pointerleave="resetEscDismissed"
+    @focusout="onTipFocusOut"
+  >
     <slot />
     <span
       v-if="title"
@@ -106,5 +151,11 @@ withDefaults(
 .app-hover-tip:hover .app-hover-tip__bubble,
 .app-hover-tip:focus-within .app-hover-tip__bubble {
   opacity: 1;
+}
+
+.app-hover-tip--esc-dismissed .app-hover-tip__bubble,
+.app-hover-tip--esc-dismissed:hover .app-hover-tip__bubble,
+.app-hover-tip--esc-dismissed:focus-within .app-hover-tip__bubble {
+  opacity: 0;
 }
 </style>

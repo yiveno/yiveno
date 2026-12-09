@@ -1,8 +1,9 @@
 /**
  * Vault 列表共用：悬浮 / 聚焦出详情卡；滚动收起；导出模式关闭。
  * 显示时现读锚点 getBoundingClientRect 摆放（悬停与键盘同路径）。
+ * Esc：单独关浮层，不挪焦点、不向外冒泡（AUD-14 · 避免触发查找框 Esc 等外层退出）。
  */
-import { onUnmounted, shallowRef, type Ref, type ShallowRef } from 'vue'
+import { onMounted, onUnmounted, shallowRef, type Ref, type ShallowRef } from 'vue'
 
 import type {
   VaultHoverDetailFields,
@@ -69,6 +70,20 @@ export function useVaultItemHoverDetail(options: {
     })
     hideLayer()
   }
+
+  /** Esc 关浮层：捕获阶段优先于外层（如 Vault 查找 Esc），且不 blur 当前焦点。 */
+  function onDocumentEscape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !hoverVisible.value) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    dismissHover()
+  }
+
+  onMounted(() => {
+    document.addEventListener('keydown', onDocumentEscape, true)
+  })
 
   function readViewportRect(): DOMRect {
     return new DOMRect(0, 0, window.innerWidth, window.innerHeight)
@@ -156,6 +171,7 @@ export function useVaultItemHoverDetail(options: {
   }
 
   onUnmounted(() => {
+    document.removeEventListener('keydown', onDocumentEscape, true)
     dismissHover()
   })
 

@@ -710,6 +710,7 @@ export const MESSAGE_KEYS = [
   'vault_bookmark_import_ingest_off',
   'vault_bookmark_unsynced',
   'vault_folder_unnamed',
+  'vault_bookmark_tree_aria',
   'vault_hover_detail_aria',
   'vault_hover_label_saved_at',
   'vault_hover_label_bookmarked_at',

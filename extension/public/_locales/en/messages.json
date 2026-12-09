@@ -2499,6 +2499,9 @@
   "vault_folder_unnamed": {
     "message": "Unnamed folder"
   },
+  "vault_bookmark_tree_aria": {
+    "message": "Bookmark folders"
+  },
   "vault_hover_detail_aria": {
     "message": "Item details"
   },

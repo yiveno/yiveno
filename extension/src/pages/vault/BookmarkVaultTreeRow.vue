@@ -6,12 +6,14 @@ import type { BookmarkVaultVisibleRow } from '@/core/memory/bookmark-vault-index
 import { getBookmarkVaultRowStride } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { formatSavedTitleForUserDisplay } from '@/core/recall/clue-plain-url'
+import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
 import AppVaultItemCard from '@/infrastructure/ui/AppVaultItemCard.vue'
 import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
 import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { resolveBookmarkActivateAction } from '@/pages/vault/bookmark-vault-activate'
+import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
 import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
 
 defineOptions({ name: 'BookmarkVaultTreeRow' })
@@ -32,9 +34,12 @@ const props = withDefaults(
     hoverFocusActive?: boolean
     /** 搜索高亮词项；空则不高亮 */
     highlightTerms?: readonly string[]
+    /** 树 roving tabindex：当前焦点行 */
+    treeTabIndex?: 0 | -1
   }>(),
   {
-    highlightTerms: () => []
+    highlightTerms: () => [],
+    treeTabIndex: -1
   }
 )
 
@@ -67,6 +72,8 @@ const emit = defineEmits<{
   hoverFocusOut: [
     payload: { cardId: string; relatedTarget: EventTarget | null; cardRoot: Element | null }
   ]
+  /** 行获得焦点时上报，供树同步 roving 焦点 id */
+  treeFocus: [chromeId: string]
 }>()
 
 /** 行高留给虚拟列表 stride；缩进步长交给 CSS（--vault-tree-indent-step × --tree-depth）。 */
@@ -74,6 +81,9 @@ const rowStyle = computed(() => ({
   height: `${getBookmarkVaultRowStride(props.row)}px`,
   '--tree-depth': String(props.row.depth)
 }))
+
+/** aria-level = 深度 + 1（根为 1）。 */
+const treeAriaLevel = computed(() => props.row.depth + 1)
 
 /** 主标题可见面：URL 标题缩短；契约 title/url 不改。完整 URL 归悬浮卡，勿挂原生 title。 */
 const bookmarkTitleDisplay = computed(() => {
@@ -92,6 +102,19 @@ const bookmarkDomain = computed(() => {
   } catch {
     return formatSavedTitleForUserDisplay(props.row.url)
   }
+})
+
+/** 书签卡 aria 与平铺摘录同口径：摘要 + 来源 + 时间 ≤120。 */
+const bookmarkActivateAriaLabel = computed(() => {
+  if (props.row.kind !== 'bookmark') {
+    return ''
+  }
+  const savedAtLabel = props.row.savedAt ? formatVaultSavedAt(props.row.savedAt) : null
+  return buildVaultCardActivateAriaLabel({
+    summary: bookmarkTitleDisplay.value,
+    sourceName: bookmarkDomain.value || null,
+    savedAtLabel
+  })
 })
 
 function handleToggleFolder() {
@@ -202,29 +225,52 @@ function emitHoverFocusOut(event: FocusEvent): void {
     cardRoot: current instanceof Element ? current : null
   })
 }
+
+function onTreeRowFocus(): void {
+  emit('treeFocus', props.row.chromeId)
+}
+
+/** 文件夹行：Enter/Space 展开收起（与点击同路径）；方向键由树容器处理。 */
+function onFolderKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') {
+    return
+  }
+  event.preventDefault()
+  handleToggleFolder()
+}
+
+/** 书签 treeitem：Enter/Space 走主激活（树内主钮 tabindex=-1）。 */
+function onBookmarkTreeKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') {
+    return
+  }
+  event.preventDefault()
+  handleBookmarkActivate(event)
+}
 </script>
 
 <template>
   <div
     class="tree-row"
-    role="listitem"
+    role="treeitem"
+    :aria-level="treeAriaLevel"
+    :aria-expanded="row.kind === 'folder' ? row.expanded === true : undefined"
+    :tabindex="treeTabIndex"
     :class="[
       row.kind === 'bookmark' ? 'tree-row--bookmark' : 'tree-row--folder',
       { 'tree-row--hover-active': hoverFocusActive === true }
     ]"
     :style="rowStyle"
+    @focus="onTreeRowFocus"
     @pointerenter="emitHoverEnter"
     @pointerleave="emitHoverLeave"
     @focusin="emitHoverFocusIn"
     @focusout="emitHoverFocusOut"
+    @keydown="row.kind === 'folder' ? onFolderKeydown($event) : onBookmarkTreeKeydown($event)"
   >
     <template v-if="row.kind === 'folder'">
-      <button
-        type="button"
-        class="tree-folder"
-        :aria-expanded="row.expanded === true"
-        @click="handleToggleFolder"
-      >
+      <!-- 文件夹：treeitem 自身可聚焦；内层不再用 button，避免嵌套交互 -->
+      <div class="tree-folder" @click="handleToggleFolder">
         <span class="tree-chevron" aria-hidden="true">
           <AppIcon :name="row.expanded ? 'expand_more' : 'chevron_right'" size="18px" />
         </span>
@@ -232,14 +278,15 @@ function emitHoverFocusOut(event: FocusEvent): void {
           <AppIcon :name="row.expanded ? 'folder_open' : 'folder'" size="20px" />
         </span>
         <span class="tree-folder-title">{{ row.title }}</span>
-      </button>
+      </div>
     </template>
 
     <AppVaultItemCard
       v-else
       fill-height
+      tree-embedded
       :href="row.url"
-      :activate-aria-label="bookmarkTitleDisplay"
+      :activate-aria-label="bookmarkActivateAriaLabel"
       :detail-export-active="showDetailExportSelection === true && Boolean(row.memoryItemId)"
       :detail-export-selected="detailExportSelected === true"
       :hover-focus-active="hoverFocusActive === true"
@@ -256,20 +303,21 @@ function emitHoverFocusOut(event: FocusEvent): void {
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
             t('vault_bookmark_unsynced')
           }}</span>
-          <button
-            v-if="extractedDetailHref"
-            type="button"
-            class="lib-item-flag lib-item-flag--button"
-            :aria-label="t('vault_extracted_badge')"
-            @click="openExtractDetail"
-          >
-            {{ t('vault_extracted_badge') }}
-          </button>
           <!-- 行尾 meta：有备注时小字，位于操作区之前 -->
           <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
             t('vault_hover_label_note')
           }}</span>
         </span>
+      </template>
+      <template v-if="extractedDetailHref" #badge>
+        <button
+          type="button"
+          class="lib-item-flag lib-item-flag--button"
+          :aria-label="t('vault_extracted_badge')"
+          @click="openExtractDetail"
+        >
+          {{ t('vault_extracted_badge') }}
+        </button>
       </template>
       <template v-if="bookmarkDomain" #footer>
         <p class="lib-item-subtitle">
@@ -315,6 +363,12 @@ function emitHoverFocusOut(event: FocusEvent): void {
   display: block;
 }
 
+/* 树行获焦时卡片外环（主激活 tabindex=-1，环由行焦点表达） */
+.tree-row--bookmark:focus-visible :deep(.app-vault-item-card__body) {
+  outline: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
 .tree-folder {
   display: flex;
   align-items: center;
@@ -336,7 +390,7 @@ function emitHoverFocusOut(event: FocusEvent): void {
   background: var(--surface-chrome);
 }
 
-.tree-folder:focus-visible {
+.tree-row--folder:focus-visible {
   /* 内嵌焦点环：与 AppVaultItemCard 一致，避免被滚动容器裁切 */
   outline: 2px solid transparent; /* forced-colors 兜底 */
   box-shadow: inset 0 0 0 2px var(--focus-ring);

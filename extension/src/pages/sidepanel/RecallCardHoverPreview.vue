@@ -200,11 +200,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
+  <!-- AUD-14：与 Vault 悬浮卡对齐 — aside + note + aria-hidden（非模态 dialog） -->
+  <aside
     v-if="visible && placement"
     class="recall-card-hover-preview"
-    role="dialog"
+    role="note"
     :aria-label="t('recall_card_preview_aria')"
+    aria-hidden="true"
     :style="previewStyle"
     @pointerdown.stop
   >
@@ -250,7 +252,7 @@ onUnmounted(() => {
         </p>
       </div>
     </div>
-  </div>
+  </aside>
 </template>
 
 <style scoped>

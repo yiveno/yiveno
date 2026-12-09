@@ -82,7 +82,14 @@ describe('buildBookmarkVaultRowMemoDeps', () => {
     const row = baseBookmarkRow()
     const a = buildBookmarkVaultRowMemoDeps(row, baseCtx)
     const b = buildBookmarkVaultRowMemoDeps(row, baseCtx)
-    expect(a).toHaveLength(16)
+    expect(a).toHaveLength(17)
     expect(a).toEqual(b)
+  })
+
+  it('treeTabIndex 变化 → 依赖数组变化', () => {
+    const row = baseBookmarkRow()
+    const a = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, treeTabIndex: -1 })
+    const b = buildBookmarkVaultRowMemoDeps(row, { ...baseCtx, treeTabIndex: 0 })
+    expect(a).not.toEqual(b)
   })
 })

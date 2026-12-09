@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, markRaw, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, markRaw, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 
 import type {
   BookmarkVaultIndex,
@@ -21,6 +21,7 @@ import {
   readBookmarkVaultTreeExpandedSession,
   schedulePersistBookmarkVaultTreeExpanded
 } from '@/pages/vault/bookmark-vault-tree-expanded'
+import { resolveBookmarkVaultTreeArrowKey } from '@/pages/vault/bookmark-vault-tree-keyboard'
 import { buildBookmarkVaultRowMemoDeps } from '@/pages/vault/bookmark-vault-tree-row-memo'
 import BookmarkVaultTreeRow from '@/pages/vault/BookmarkVaultTreeRow.vue'
 import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
@@ -92,6 +93,8 @@ const expandedFolderIds = shallowRef<Set<string> | null>(null)
 const scrollContainerRef = shallowRef<HTMLElement | null>(null)
 const scrollTop = shallowRef(0)
 const viewportHeight = shallowRef(480)
+/** 树 roving tabindex 当前焦点行 chromeId；空则首行 tabindex=0。 */
+const treeFocusChromeId = shallowRef<string | null>(null)
 
 const nodeById = computed(() => buildBookmarkVaultNodeMap(props.index))
 
@@ -195,6 +198,96 @@ function toggleFolder(chromeId: string, depth: number): void {
   schedulePersistBookmarkVaultTreeExpanded(expandedFolderIds.value)
 }
 
+function setFolderExpanded(chromeId: string, depth: number, expanded: boolean): void {
+  const currentlyExpanded = isFolderExpanded(chromeId, depth)
+  if (currentlyExpanded === expanded) {
+    return
+  }
+  toggleFolder(chromeId, depth)
+}
+
+function treeRowTabIndex(chromeId: string): 0 | -1 {
+  const focused = treeFocusChromeId.value
+  if (focused === null) {
+    const first = visibleRows.value[0]
+    return first && first.chromeId === chromeId ? 0 : -1
+  }
+  return focused === chromeId ? 0 : -1
+}
+
+function onTreeRowFocus(chromeId: string): void {
+  treeFocusChromeId.value = chromeId
+}
+
+async function focusTreeRow(chromeId: string): Promise<void> {
+  treeFocusChromeId.value = chromeId
+  const index = visibleRows.value.findIndex(row => row.chromeId === chromeId)
+  if (index >= 0) {
+    const metrics = rowMetrics.value
+    const top = metrics.offsets[index] ?? 0
+    const container = scrollContainerRef.value
+    if (container) {
+      const rowBottom = top + (metrics.heights[index] ?? 0)
+      if (top < container.scrollTop) {
+        container.scrollTop = top
+      } else if (rowBottom > container.scrollTop + container.clientHeight) {
+        container.scrollTop = Math.max(0, rowBottom - container.clientHeight)
+      }
+    }
+  }
+  await nextTick()
+  const escape =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(chromeId)
+      : chromeId.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  const el = scrollContainerRef.value?.querySelector<HTMLElement>(
+    `[role="treeitem"][data-tree-chrome-id="${escape}"]`
+  )
+  el?.focus()
+}
+
+function onTreeKeydown(event: KeyboardEvent): void {
+  if (
+    event.key !== 'ArrowDown' &&
+    event.key !== 'ArrowUp' &&
+    event.key !== 'ArrowRight' &&
+    event.key !== 'ArrowLeft'
+  ) {
+    return
+  }
+  const action = resolveBookmarkVaultTreeArrowKey({
+    key: event.key,
+    focusedChromeId: treeFocusChromeId.value,
+    rows: visibleRows.value
+  })
+  if (action.type === 'none') {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  if (action.type === 'focus') {
+    void focusTreeRow(action.chromeId)
+    return
+  }
+  if (action.type === 'expand') {
+    setFolderExpanded(action.chromeId, action.depth, true)
+    return
+  }
+  if (action.type === 'collapse') {
+    setFolderExpanded(action.chromeId, action.depth, false)
+  }
+}
+
+watch(
+  () => visibleRows.value.map(row => row.chromeId).join('\0'),
+  () => {
+    const focused = treeFocusChromeId.value
+    if (focused && !visibleRows.value.some(row => row.chromeId === focused)) {
+      treeFocusChromeId.value = visibleRows.value[0]?.chromeId ?? null
+    }
+  }
+)
+
 const handleScroll = createVaultVirtualScrollHandler(scrollTop)
 
 const {
@@ -282,7 +375,8 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     showUnsyncedFlags: props.showUnsyncedFlags === true,
     extractedHref: bookmarkExtractHref(row),
     hoverFocusActive: hoverActiveCardId.value === row.chromeId,
-    highlightTermsKey: highlightTermsMemoKey.value
+    highlightTermsKey: highlightTermsMemoKey.value,
+    treeTabIndex: treeRowTabIndex(row.chromeId)
   })
 }
 </script>
@@ -292,8 +386,10 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
     ref="scrollContainerRef"
     class="bookmark-tree-scroll"
     :class="{ 'bookmark-tree-scroll--hover-focus': hoverVisible }"
-    role="list"
+    role="tree"
+    :aria-label="t('vault_bookmark_tree_aria')"
     @scroll="handleScroll"
+    @keydown="onTreeKeydown"
   >
     <div class="bookmark-tree-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
       <div
@@ -317,6 +413,8 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
           :hover-focus-active="hoverActiveCardId === row.chromeId"
           :highlight-terms="highlightTerms"
+          :tree-tab-index="treeRowTabIndex(row.chromeId)"
+          :data-tree-chrome-id="row.chromeId"
           @toggle-folder="toggleFolder"
           @edit-note="$emit('editNote', $event)"
           @open-bookmark="$emit('openBookmark', $event)"
@@ -325,6 +423,7 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
           @hover-leave="onCardPointerLeave"
           @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
           @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"
+          @tree-focus="onTreeRowFocus"
         />
       </div>
     </div>

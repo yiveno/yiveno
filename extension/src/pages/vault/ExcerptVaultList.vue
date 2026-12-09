@@ -19,6 +19,7 @@ import {
   resolveAutoExtractEntryForUrl,
   type AutoExtractIndexEntry
 } from '@/pages/vault/vault-auto-extract-index'
+import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import {
   isVaultLoadSentinelInRange,
@@ -338,14 +339,26 @@ function openExtractDetail(event: Event, href: string): void {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
-/** 卡片可访问名：混排时前置类型标签（aria-label 会覆盖子节点，不能靠 visually-hidden）。 */
+/**
+ * 卡片可访问名（AUD-05）：摘要≤80 + 来源页名 + 保存时间，总长≤120；
+ * 混排时前置类型标签（aria-label 覆盖子节点，不能靠 visually-hidden）。
+ */
 function activateAriaLabelFor(row: ExcerptVaultListRow): string {
-  const body = row.excerpt || row.title || row.subtitle
-  if (!props.showTypeMark) {
-    return body
-  }
-  const typeLabel = row.kind === 'bookmark' ? t('type_label_bookmark') : t('type_label_excerpt')
-  return `${typeLabel}. ${body}`
+  const summary = row.excerpt || row.title || row.subtitle
+  const sourceName =
+    row.kind === 'text_excerpt'
+      ? row.pageTitle || row.domain || row.sourceLabel || null
+      : row.domain || row.title || null
+  return buildVaultCardActivateAriaLabel({
+    summary,
+    sourceName,
+    savedAtLabel: row.savedAtLabel,
+    typePrefix: props.showTypeMark
+      ? row.kind === 'bookmark'
+        ? t('type_label_bookmark')
+        : t('type_label_excerpt')
+      : null
+  })
 }
 
 /** 高亮词项序列化进 v-memo（词项变化时行须重绘）。 */
@@ -434,16 +447,17 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
                 <p v-else-if="row.title" class="lib-item-title">
                   <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                 </p>
-                <button
-                  v-if="excerptExtractHref(row)"
-                  type="button"
-                  class="lib-item-flag lib-item-flag--button"
-                  :aria-label="t('vault_extracted_badge')"
-                  @click="openExtractDetail($event, excerptExtractHref(row)!)"
-                >
-                  {{ t('vault_extracted_badge') }}
-                </button>
               </span>
+            </template>
+            <template v-if="excerptExtractHref(row)" #badge>
+              <button
+                type="button"
+                class="lib-item-flag lib-item-flag--button"
+                :aria-label="t('vault_extracted_badge')"
+                @click="openExtractDetail($event, excerptExtractHref(row)!)"
+              >
+                {{ t('vault_extracted_badge') }}
+              </button>
             </template>
             <template v-if="showSourceFooter(row)" #footer>
               <div class="lib-item-source-row">

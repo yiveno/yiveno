@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import '@/infrastructure/ui/vault-item-card-content.css'
 
@@ -8,7 +10,10 @@ const props = withDefaults(
   defineProps<{
     /** 非多选模式下的跳转链接（由 @activate 侧处理打开） */
     href?: string | undefined
-    /** 可激活用 aria-label（标题文本；role=button 所需）。完整真相走悬浮详情卡，不挂原生 title。 */
+    /**
+     * 主激活钮 aria-label（标题/摘录瘦身摘要；role=button 所需）。
+     * 完整真相走悬浮详情卡，不挂原生 title。
+     */
     activateAriaLabel?: string | undefined
     /** detail export 多选模式 */
     detailExportActive?: boolean
@@ -17,16 +22,32 @@ const props = withDefaults(
     fillHeight?: boolean
     /** 悬浮详情锚定本卡：边框 + 底色强调（注意力聚焦） */
     hoverFocusActive?: boolean
+    /**
+     * 树内嵌入：主激活钮不占 Tab 停（由 treeitem roving tabindex 承接焦点）。
+     * 焦点落在树行时仍经 :focus-within 显示卡片外环。
+     */
+    treeEmbedded?: boolean
   }>(),
   {
     fillHeight: false,
-    hoverFocusActive: false
+    hoverFocusActive: false,
+    treeEmbedded: false
   }
 )
 
 const emit = defineEmits<{
   activate: [event: MouseEvent | KeyboardEvent]
 }>()
+
+const isInteractive = computed(() => props.detailExportActive === true || Boolean(props.href))
+
+const activateTabIndex = computed(() => {
+  if (!isInteractive.value) {
+    return undefined
+  }
+  // 树内由 treeitem 承接 roving tabindex，避免双 Tab 停
+  return props.treeEmbedded ? -1 : 0
+})
 
 function handleSurfaceActivate(event: MouseEvent): void {
   emit('activate', event)
@@ -50,75 +71,85 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div
+  <!--
+    AUD-05：article 壳 + 铺满底层的主激活 button；
+    已提炼签 / 右侧操作与主激活同级，零 button 嵌套。
+  -->
+  <article
     class="app-vault-item-card"
     :class="{
       'app-vault-item-card--fill': props.fillHeight,
       'app-vault-item-card--detail-export': props.detailExportActive === true,
       'app-vault-item-card--selected':
         props.detailExportActive === true && props.detailExportSelected === true,
-      'app-vault-item-card--hover-focus': props.hoverFocusActive === true
+      'app-vault-item-card--hover-focus': props.hoverFocusActive === true,
+      'app-vault-item-card--interactive': isInteractive
     }"
-    role="group"
   >
-    <div
-      class="app-vault-item-card__body"
-      :class="{
-        'app-vault-item-card__body--interactive':
-          props.detailExportActive === true || Boolean(props.href)
-      }"
-      role="button"
-      :aria-label="props.activateAriaLabel || undefined"
-      :aria-pressed="
-        props.detailExportActive === true ? props.detailExportSelected === true : undefined
-      "
-      :tabindex="props.detailExportActive || props.href ? 0 : undefined"
-      @click="handleSurfaceActivate"
-      @auxclick="handleSurfaceAuxclick"
-      @keydown="handleSurfaceKeydown"
-    >
-      <span
-        v-if="props.detailExportActive && props.detailExportSelected"
-        class="app-vault-item-card__selected-mark"
-        aria-hidden="true"
-      >
-        <AppIcon name="check_circle" size="16px" />
-      </span>
+    <div class="app-vault-item-card__body">
+      <button
+        v-if="isInteractive"
+        type="button"
+        class="app-vault-item-card__activate"
+        :aria-label="props.activateAriaLabel || undefined"
+        :aria-pressed="
+          props.detailExportActive === true ? props.detailExportSelected === true : undefined
+        "
+        :tabindex="activateTabIndex"
+        @click="handleSurfaceActivate"
+        @auxclick="handleSurfaceAuxclick"
+        @keydown="handleSurfaceKeydown"
+      />
 
-      <!-- 标题区 + 操作（space-between）；附注/时间下沉悬浮卡 -->
-      <div class="lib-item-row lib-item-row--split">
-        <div class="lib-item-row__start">
-          <span v-if="$slots.leading" class="app-vault-item-card__leading">
-            <slot name="leading" />
-          </span>
-          <div class="app-vault-item-card__title">
-            <slot name="title" />
+      <div class="app-vault-item-card__content">
+        <span
+          v-if="props.detailExportActive && props.detailExportSelected"
+          class="app-vault-item-card__selected-mark"
+          aria-hidden="true"
+        >
+          <AppIcon name="check_circle" size="16px" />
+        </span>
+
+        <!-- 标题区；操作绝对定位不占行高（触控 28px 零重排） -->
+        <div class="lib-item-row lib-item-row--split">
+          <div class="lib-item-row__start">
+            <span v-if="$slots.leading" class="app-vault-item-card__leading">
+              <slot name="leading" />
+            </span>
+            <div class="app-vault-item-card__title">
+              <slot name="title" />
+            </div>
+            <div v-if="$slots.badge" class="app-vault-item-card__badge" @click.stop @keydown.stop>
+              <slot name="badge" />
+            </div>
           </div>
         </div>
-        <div
-          v-if="$slots.actions && props.detailExportActive !== true"
-          class="lib-item-row__end lib-item-actions"
-          @click.stop
-          @keydown.stop
-        >
-          <slot name="actions" />
+
+        <!-- 页脚：域名等来源短标识 -->
+        <div v-if="$slots.footer" class="lib-item-row lib-item-row--split lib-item-row--footer">
+          <div class="lib-item-row__start">
+            <slot name="footer" />
+          </div>
         </div>
       </div>
 
-      <!-- 页脚：域名等来源短标识 -->
-      <div v-if="$slots.footer" class="lib-item-row lib-item-row--split lib-item-row--footer">
-        <div class="lib-item-row__start">
-          <slot name="footer" />
-        </div>
+      <div
+        v-if="$slots.actions && props.detailExportActive !== true"
+        class="lib-item-actions"
+        @click.stop
+        @keydown.stop
+      >
+        <slot name="actions" />
       </div>
     </div>
-  </div>
+  </article>
 </template>
 
 <style scoped>
 /*
  * 指针设备：右侧按实际操作项占位（不盖标题/标记）；内容默认隐，悬停/聚焦从右滑入+淡入。
  * 位移经 CSS 变量写在非交互选择器上（浮层入场例外 · 产品文档 §3）；避 stylelint 交互态 transform。
+ * 操作层 position:absolute：触控目标 28px 不抬高首行，虚拟列表行高仍 71。
  */
 @media (hover: hover) {
   .lib-item-actions {
@@ -166,12 +197,8 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 
 .app-vault-item-card__body {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
   box-sizing: border-box;
   width: 100%;
-  padding: var(--space-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -181,18 +208,49 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   overflow: hidden;
 }
 
-/* 首行与单行标题对齐；悬浮操作层 height:100% 贴齐，见 BOOKMARK_VAULT_ROW_HEIGHT=71 */
-.app-vault-item-card__body > .lib-item-row--split:first-of-type {
+.app-vault-item-card__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-sm);
+  pointer-events: none;
+}
+
+.app-vault-item-card__badge {
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+/* 铺满卡片底层的主激活命中层（无可见文案；名走 aria-label） */
+.app-vault-item-card__activate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.app-vault-item-card--interactive {
+  cursor: pointer;
+}
+
+/* 首行与单行标题对齐；悬浮操作层绝对贴齐，见 BOOKMARK_VAULT_ROW_HEIGHT=71 */
+.app-vault-item-card__content > .lib-item-row--split:first-of-type {
   min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
 /* 短内容时页脚贴底，与多行卡对齐（fill 行高时生效） */
-.app-vault-item-card__body > .lib-item-row--footer {
+.app-vault-item-card__content > .lib-item-row--footer {
   margin-top: auto;
-}
-
-.app-vault-item-card__body--interactive {
-  cursor: pointer;
 }
 
 .app-vault-item-card:hover .app-vault-item-card__body {
@@ -215,9 +273,11 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface-accent-soft);
 }
 
-/* 选择器需压过 selected 的 inset accent shadow（同权时靠后胜出） */
-.app-vault-item-card .app-vault-item-card__body:focus-visible {
-  /* 内嵌焦点环：不出 border-box，避免被虚拟列表 overflow:auto 裁切 */
+/*
+ * 键盘聚焦主激活钮（或树内 focus-within）时卡片外环可见。
+ * 内嵌焦点环：不出 border-box，避免被虚拟列表 overflow:auto 裁切。
+ */
+.app-vault-item-card:has(.app-vault-item-card__activate:focus-visible) .app-vault-item-card__body {
   outline: 2px solid transparent; /* forced-colors：box-shadow 被抑时仍可见 */
   box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
@@ -247,15 +307,23 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 }
 
 .lib-item-actions {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 2;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-2xs);
+  pointer-events: auto;
 }
 
-/* 操作钮缩至首行高度，避免 40×40 覆盖层溢出单行卡 */
+/*
+ * AUD-05 触控：右侧图标钮 ≥28px（无 28 的 space token；间距仍走 --space-*）。
+ * 绝对定位 → 不抬高首行 / 不改 BOOKMARK_VAULT_ROW_HEIGHT=71 列表节奏。
+ */
 .lib-item-actions :deep(.app-icon-button) {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
 }
 </style>
