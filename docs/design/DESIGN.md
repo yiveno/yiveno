@@ -95,7 +95,7 @@ components:
   button-secondary:
     backgroundColor: 'transparent'
     textColor: '{roles.accent}'
-    rounded: '{rounded.sm}'
+    rounded: '{rounded.md}'
     height: '44px'
   surface-ink:
     backgroundColor: '{roles.surface-ink}'
@@ -107,7 +107,7 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.25**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.29**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  
@@ -176,11 +176,12 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Animated number:** `AppAnimatedNumber` — integer count ease-out (~300ms), tabular-nums, reduced-motion instant; aria via caller final label — see §6.2.9.
 - **Empty state:** `AppEmptyState` — centered icon well + title + optional description/action; required for empty/no-hit surfaces (no page-local empty layouts); see §6.2.10.
 - **Content refresh wait:** blur overlay + centered `loader_circle` (opacity ~120ms; ≥150ms before show); `AppLinearProgress` only for determinate long tasks (e.g. bookmark import); see §6.2.11.
-- **Account identity chip:** page-header `tab` (same row as nav tools; default Trial placeholder) vs Settings `pill`; confirmed Pro only: soft gradient chip + avatar ring via `--pro-*` tokens; see §6.2.12 / product §2.5.1.
-- **Account avatar fallback:** IdP `avatarUrl` first; else Yiveno `logo-mark` in a soft circle — **never** email/name first letter. Design standard §6.3.1.
-- **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; backdrop click never dismisses; no `window.confirm`. Binary confirms use `AppConfirmModal`. See design standard §6.2.1.
+- **Account identity chip:** only Side Panel / full-page `AppPageHeader` `tab` (default Trial placeholder); Settings pill placements retired (v1.29); confirmed Pro only: soft gradient chip + avatar ring via `--pro-*` tokens; see §6.2.12 / product §2.5.1.
+- **Account avatar fallback:** IdP `avatarUrl` first; else Yiveno `logo-mark` in a soft circle — **never** email/name first letter. Design standard §6.7.1.
+- **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; **backdrop click dismiss default OFF** (opt-in only for pure read-only browse); footer cancel left / primary filled right; danger confirm initial focus on cancel; no hand-rolled `role=dialog`; no `window.confirm`. Binary confirms use `AppConfirmModal`. Overlay scrim = `--overlay-scrim`. See §6.2.1.
 - **Section Tabs:** In-page panel switching (Settings / Vault) uses `AppSectionTabs` (ARIA tabs), not Nav. Cross-page nav stays in `AppPageHeader`. See §6.2.2.
-- **Toast:** Non-blocking feedback (`copy`/`download` done, etc.) via `AppToastHost` + `useAppToast()`; see §6.2.3.
+- **Toast:** Non-blocking feedback via `AppToastHost` + `useAppToast()`; manual dismiss; pause auto-dismiss on pointerenter/focusin; host must not duplicate `aria-live`; see §6.2.3.
+- **Page shells / a11y / component matrix / interaction modes:** design standard §6.3–§6.6 (v1.29). Regular buttons / menu triggers / inputs → `--radius` 10px; `--radius-full` only chips / selection toolbar shell / switch track / badge dots.
 - **Detail export selection:** Tap row/card to toggle (no checkbox column); see design standard §6.2.4.
 - **Recall quick feedback:** Follow-up chips + None of these share one strip (chips first; dismiss last, not a pill); chips only when neighborhood ≥2 with cut power (product §7.0 · 1a); see §6.2.7.
 - **Vault item card:** `AppVaultItemCard` + `AppVaultItemFavicon`; identify-only (single-line title/excerpt; footer = 14px favicon + domain, optional muted「Note」mark; All mixed view: 24px `#leading` type icon bookmark/highlighter — not on favicon corner; no title-row type/note icons); note/time/page title on hover detail; hover-detail attention (active border/fill, others ~0.82 opacity); row actions reserved in-flow (no overlay), slide+fade on hover; see §6.2.5.
@@ -242,13 +243,13 @@ Ladder: 28 → 20 → 14 ≈ 1.4×; within a size, weight separates content (600
 
 ## Shapes
 
-- Default radius **10px** (controls); **8–12px** for cards/panels.
-- No pill-everything; no oversized squircles as decoration.
+- Default radius **10px** (`--radius`) for regular buttons, menu triggers, and text inputs (v1.29). Cards/panels: **8–16px** via `--radius-sm`…`--radius-xl`.
+- `--radius-full` **only** for filter/follow-up chips, selection-toolbar shell, switch track, badge dots — no pill-everything.
 - Interactive hover/focus/active: **no** translate/scale/rotate — use background, opacity, border, outline, state layer (product UI hard rule).
 
 ## Components
 
-- **Primary button:** accent fill, on-accent text, ~50px tall on marketing CTAs.
+- **Primary button:** accent fill, on-accent text, radius `--radius` (10px); ~50px tall on marketing CTAs. Website `.ui-btn` target same 10px (code may still be `--radius-sm` until follow-up batch).
 - **Secondary:** outline accent / quiet fill — never compete with the primary action when one exists.
 - **Recall proof:** clue field + ranked list; Closest visually dominant; personal note/excerpt when showing product truth.
 - **Forms:** visible invalid/error/success; calm copy; no spinner circus.
