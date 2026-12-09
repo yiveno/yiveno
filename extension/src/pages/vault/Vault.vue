@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
+import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
@@ -173,7 +174,11 @@ const bookmarkVisibleRowCount = ref(0)
 const treeBrowseSessionEntered = ref(false)
 /** 工具栏查找：用户点开后的展开意图（有字时即使失焦也保持展开）。 */
 const searchManuallyExpanded = ref(initialVaultQuery.length > 0)
-const vaultSearchInputRef = ref<HTMLInputElement | null>(null)
+/** AppInput 暴露 focus / inputEl，供展开后聚焦与 Escape 路径复用 */
+const vaultSearchInputRef = ref<{
+  focus: () => void
+  inputEl: HTMLInputElement | null
+} | null>(null)
 /** 工具栏查找展开态（图标 ↔ 输入框）。 */
 const isSearchUiExpanded = computed(() =>
   isVaultToolbarSearchExpanded(searchText.value, searchManuallyExpanded.value)
@@ -310,13 +315,9 @@ function scheduleVaultSearchDebounce(nextText: string): void {
   }, VAULT_SEARCH_DEBOUNCE_MS)
 }
 
-function onVaultSearchInput(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLInputElement)) {
-    return
-  }
-  searchText.value = target.value
-  scheduleVaultSearchDebounce(target.value)
+function onVaultSearchInput(value: string): void {
+  searchText.value = value
+  scheduleVaultSearchDebounce(value)
 }
 
 /** 点击查找图标 → 展开输入框并聚焦。 */
@@ -1481,18 +1482,18 @@ onUnmounted(() => {
               >
                 <AppIcon name="search" size="22px" />
               </button>
-              <input
+              <AppInput
                 ref="vaultSearchInputRef"
                 class="vault-toolbar-search-input"
                 type="search"
-                :value="searchText"
+                :model-value="searchText"
                 :placeholder="t('vault_search_placeholder')"
                 :aria-label="t('vault_search_placeholder')"
                 :tabindex="vaultToolbarSearchA11y.inputTabIndex"
                 :aria-hidden="vaultToolbarSearchA11y.inputAriaHidden ? 'true' : undefined"
                 :inert="vaultToolbarSearchA11y.inputInert"
                 maxlength="200"
-                @input="onVaultSearchInput"
+                @update:model-value="onVaultSearchInput"
                 @blur="onVaultSearchInputBlur"
                 @keydown="onVaultSearchEscapeKeydown"
               />
@@ -1883,24 +1884,28 @@ onUnmounted(() => {
   outline: none;
 }
 
+/* 嵌入工具栏 pill：去掉 AppInput 外壳描边，保留原语内部 control；原生清除由 AppInput 隐藏 */
 .vault-toolbar-search-input {
   flex: 1 1 auto;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  height: 100%;
   margin: 0;
   padding: 0;
   border: none;
   border-radius: 0;
   outline: none;
-  font-family: inherit;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface);
   background: transparent;
   opacity: 0;
   pointer-events: none;
   transition: opacity 220ms var(--motion-easing-standard);
+}
+
+.vault-toolbar-search-input:hover,
+.vault-toolbar-search-input:focus-within {
+  border: none;
+  outline: none;
 }
 
 .vault-toolbar-search--expanded .vault-toolbar-search-input {
@@ -1908,13 +1913,8 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
-.vault-toolbar-search-input::placeholder {
-  color: var(--on-surface-muted);
-}
-
-/* 隐藏 type=search 原生清除，统一用工具栏清除钮 */
-.vault-toolbar-search-input::-webkit-search-cancel-button {
-  appearance: none;
+.vault-toolbar-search-input :deep(.app-input__control) {
+  color: var(--on-surface);
 }
 
 .vault-toolbar-search-clear {

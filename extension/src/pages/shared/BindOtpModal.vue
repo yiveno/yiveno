@@ -30,6 +30,7 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { getEffectiveUiLocale, t } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import { tBindOtpError } from '@/pages/shared/bind-otp-error-copy'
 
@@ -102,14 +103,12 @@ function bindOtpLocale(): 'en' | 'zh' {
   return getEffectiveUiLocale() === 'zh_CN' ? 'zh' : 'en'
 }
 
-function onEmailInput(event: Event): void {
-  const target = event.target as HTMLInputElement | null
-  state.value = bindOtpSetEmail(state.value, target?.value ?? '')
+function onEmailInput(value: string): void {
+  state.value = bindOtpSetEmail(state.value, value)
 }
 
-function onCodeInput(event: Event): void {
-  const target = event.target as HTMLInputElement | null
-  state.value = bindOtpSetCode(state.value, target?.value ?? '')
+function onCodeInput(value: string): void {
+  state.value = bindOtpSetCode(state.value, value)
 }
 
 function requestClose(): void {
@@ -238,30 +237,30 @@ const sendLabel = computed(() => {
       <label class="bind-otp-modal__label" for="bind-otp-modal-email">{{
         t('settings_promote_email_label')
       }}</label>
-      <input
+      <AppInput
         id="bind-otp-modal-email"
         class="bind-otp-modal__input"
         type="email"
         autocomplete="email"
         :placeholder="t('settings_promote_email_placeholder')"
-        :value="state.email"
+        :model-value="state.email"
         :disabled="loading"
-        @input="onEmailInput"
+        @update:model-value="onEmailInput"
       />
       <label class="bind-otp-modal__label" for="bind-otp-modal-code">{{
         t('settings_bind_code_label')
       }}</label>
-      <input
+      <AppInput
         id="bind-otp-modal-code"
-        class="bind-otp-modal__input"
+        class="bind-otp-modal__input bind-otp-modal__input--code"
         type="text"
         inputmode="numeric"
         autocomplete="one-time-code"
         maxlength="8"
         :placeholder="t('settings_bind_code_placeholder')"
-        :value="state.code"
+        :model-value="state.code"
         :disabled="loading || state.phase === 'idle'"
-        @input="onCodeInput"
+        @update:model-value="onCodeInput"
       />
       <div class="bind-otp-modal__actions-row">
         <AppButton
@@ -327,25 +326,13 @@ const sendLabel = computed(() => {
 }
 
 .bind-otp-modal__input {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
-  padding: 0 var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--text-body);
-  color: var(--on-surface);
-  background: var(--surface-card);
 }
 
-.bind-otp-modal__input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.bind-otp-modal__input:disabled {
-  opacity: var(--disabled-opacity);
+/* OTP 码：业务大字距经 class 透传，边框/焦点走 AppInput 原语 */
+.bind-otp-modal__input--code :deep(.app-input__control) {
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
 }
 
 .bind-otp-modal__actions-row {

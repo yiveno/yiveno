@@ -49,7 +49,9 @@ import {
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
+import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 defineOptions({ name: 'SettingsPersonalizationPanel' })
 
@@ -79,7 +81,8 @@ const autosave = ref<PreferenceAutosaveSnapshot>({
   lastSavedText: '',
   resaveQueued: false
 })
-const textareaRef = ref<HTMLTextAreaElement | null>(null)
+/** AppTextarea 暴露 textareaEl，供自动增高读取 scrollHeight */
+const textareaRef = ref<{ textareaEl: HTMLTextAreaElement | null } | null>(null)
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 /** 跳过首次 draft 赋值触发的 dirty */
 let suppressDraftWatch = false
@@ -180,7 +183,7 @@ const canReextract = computed(
 )
 
 function resizeTextarea(): void {
-  const el = textareaRef.value
+  const el = textareaRef.value?.textareaEl
   if (!el) {
     return
   }
@@ -778,12 +781,14 @@ watch(importPaste, () => {
             <label class="settings-field-row__label" for="personalization-canonical">
               {{ t('settings_personalization_write_label') }}
             </label>
-            <textarea
+            <AppTextarea
               id="personalization-canonical"
               ref="textareaRef"
               v-model="draftText"
               class="settings-personalization-textarea"
-              rows="5"
+              :rows="5"
+              resize="none"
+              :invalid="overLimit"
               :placeholder="t('settings_personalization_write_placeholder')"
               :disabled="loadState !== 'ready'"
               @blur="handleTextareaBlur"
@@ -1013,16 +1018,19 @@ watch(importPaste, () => {
       </div>
 
       <p class="settings-field-row__hint">{{ t('settings_personalization_import_step2') }}</p>
-      <textarea
+      <AppTextarea
         v-model="importPaste"
         class="settings-personalization-textarea"
-        rows="5"
+        :rows="5"
+        resize="none"
+        :aria-label="t('settings_personalization_paste_placeholder')"
         :placeholder="t('settings_personalization_paste_placeholder')"
       />
       <div class="settings-personalization-source-row">
-        <input
+        <AppInput
           v-model="importSourceLabel"
           class="settings-personalization-source-input"
+          :aria-label="t('settings_personalization_source_placeholder')"
           :placeholder="t('settings_personalization_source_placeholder')"
         />
         <AppButton type="button" variant="text" @click="setSourceQuick('ChatGPT')">
@@ -1085,7 +1093,11 @@ watch(importPaste, () => {
           class="settings-field-row settings-personalization-candidate"
         >
           <input v-model="cand.selected" type="checkbox" />
-          <input v-model="cand.text" class="settings-personalization-source-input" />
+          <AppInput
+            v-model="cand.text"
+            class="settings-personalization-source-input"
+            :aria-label="t('settings_personalization_preview')"
+          />
           <span v-if="cand.sensitive" class="settings-field-row__hint">{{
             t('settings_personalization_sensitive_tag')
           }}</span>
@@ -1225,7 +1237,11 @@ watch(importPaste, () => {
         class="settings-field-row settings-personalization-candidate"
       >
         <input v-model="cand.selected" type="checkbox" />
-        <input v-model="cand.text" class="settings-personalization-source-input" />
+        <AppInput
+          v-model="cand.text"
+          class="settings-personalization-source-input"
+          :aria-label="t('settings_personalization_preview')"
+        />
         <span
           class="settings-field-row__hint"
           :class="{ 'settings-personalization-chip-existing': cand.alreadyExists }"
@@ -1316,16 +1332,12 @@ watch(importPaste, () => {
 
 .settings-personalization-textarea {
   width: 100%;
+}
+
+.settings-personalization-textarea :deep(.app-textarea) {
   min-height: 7.5rem;
   max-height: 17.5rem;
-  resize: none;
   overflow-y: auto;
-  font: inherit;
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
-  background: Canvas;
-  color: CanvasText;
 }
 
 .settings-personalization-status-row {
@@ -1361,12 +1373,6 @@ watch(importPaste, () => {
 .settings-personalization-source-input {
   flex: 1;
   min-width: 8rem;
-  font: inherit;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.4rem;
-  border: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
-  background: Canvas;
-  color: CanvasText;
 }
 
 .settings-personalization-candidate {

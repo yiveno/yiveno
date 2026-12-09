@@ -42,7 +42,7 @@ downstream:
 | **30 Store listing**   | `iPlCypzn5NJrYmtKpByxWh` | [打开](https://www.figma.com/design/iPlCypzn5NJrYmtKpByxWh) | CWS 框；promo；**产品 UI 截图** Side Panel / Vault / Settings（+ GS 占 Capture 槽）；Design sources 大图 |
 | **90 Archive**         | `IoHg86NsZmcpacjXJTlj89` | [打开](https://www.figma.com/design/IoHg86NsZmcpacjXJTlj89) | 废弃探索                                                                                                 |
 
-## 组件 ↔ 代码对照（20 Extension · App\*）
+## 组件 ↔ 代码对照（21 Extension · App\*）
 
 | Figma Component      | 代码                                                               |
 | -------------------- | ------------------------------------------------------------------ |
@@ -55,6 +55,7 @@ downstream:
 | `AppSectionTabs`     | `…/AppSectionTabs.vue`                                             |
 | `AppVaultItemCard`   | `…/AppVaultItemCard.vue`                                           |
 | `AppTextarea`        | `…/AppTextarea.vue`                                                |
+| `AppInput`           | `…/AppInput.vue`                                                   |
 | `AppLinearProgress`  | `…/AppLinearProgress.vue`                                          |
 | `AppSkeleton`        | `…/AppSkeleton.vue`                                                |
 | `AppAnimatedNumber`  | `…/AppAnimatedNumber.vue`                                          |

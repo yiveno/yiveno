@@ -1,0 +1,231 @@
+<script setup lang="ts">
+/**
+ * 自研单行文本输入：表单 / 查找框统一边框与焦点口径；业务样式经 class 透传。
+ * type=search 时隐藏浏览器原生清除钮，避免与自有清除钮双份（对齐 Vault 查找框）。
+ */
+import { computed, ref, useAttrs, useId, useSlots } from 'vue'
+
+defineOptions({ name: 'AppInput', inheritAttrs: false })
+
+const props = withDefaults(
+  defineProps<{
+    modelValue: string
+    /** text=普通；email=邮箱；password=密码；search=查找（无原生清除钮） */
+    type?: 'text' | 'email' | 'password' | 'search'
+    placeholder?: string
+    disabled?: boolean
+    readonly?: boolean
+    id?: string
+    ariaLabel?: string
+    ariaLabelledby?: string
+    /** 错误态：描边 danger，并可渲染下方错误行 */
+    invalid?: boolean
+    /** 错误说明文案；与 invalid 同时有值时渲染并挂 aria-describedby */
+    error?: string
+    autocomplete?: string
+    inputmode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url'
+    maxlength?: number | string
+    name?: string
+  }>(),
+  {
+    type: 'text',
+    disabled: false,
+    readonly: false,
+    invalid: false
+  }
+)
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
+
+const attrs = useAttrs()
+const slots = useSlots()
+const inputRef = ref<HTMLInputElement | null>(null)
+const errorId = useId()
+
+const hasPrefix = computed(() => Boolean(slots.prefix))
+const hasSuffix = computed(() => Boolean(slots.suffix))
+const showError = computed(() => Boolean(props.invalid && props.error))
+
+/** class/style 挂外壳；其余原生属性透传到 input */
+const rootClass = computed(() => attrs.class)
+const rootStyle = computed(() => attrs.style)
+const inputAttrs = computed(() => {
+  const next: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === 'class' || key === 'style') {
+      continue
+    }
+    next[key] = value
+  }
+  return next
+})
+
+const describedBy = computed(() => {
+  const fromAttrs = inputAttrs.value['aria-describedby']
+  const existing = typeof fromAttrs === 'string' && fromAttrs.trim() ? fromAttrs.trim() : ''
+  if (!showError.value) {
+    return existing || undefined
+  }
+  return existing ? `${existing} ${errorId}` : errorId
+})
+
+const resolvedAriaLabel = computed(() => {
+  if (props.ariaLabel) {
+    return props.ariaLabel
+  }
+  const fromAttrs = inputAttrs.value['aria-label']
+  return typeof fromAttrs === 'string' ? fromAttrs : undefined
+})
+
+function onInput(event: Event): void {
+  const target = event.target
+  if (!(target instanceof HTMLInputElement)) {
+    return
+  }
+  emit('update:modelValue', target.value)
+}
+
+defineExpose({
+  focus: () => inputRef.value?.focus(),
+  blur: () => inputRef.value?.blur(),
+  get inputEl() {
+    return inputRef.value
+  }
+})
+</script>
+
+<template>
+  <div
+    class="app-input"
+    :class="[
+      rootClass,
+      {
+        'app-input--invalid': invalid,
+        'app-input--disabled': disabled,
+        'app-input--has-prefix': hasPrefix,
+        'app-input--has-suffix': hasSuffix
+      }
+    ]"
+    :style="rootStyle"
+  >
+    <span v-if="hasPrefix" class="app-input__affix app-input__affix--prefix">
+      <slot name="prefix" />
+    </span>
+    <input
+      v-bind="inputAttrs"
+      :id="id"
+      ref="inputRef"
+      class="app-input__control"
+      :type="type"
+      :value="modelValue"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      :readonly="readonly"
+      :name="name"
+      :maxlength="maxlength"
+      :autocomplete="autocomplete"
+      :inputmode="inputmode"
+      :aria-label="resolvedAriaLabel"
+      :aria-labelledby="ariaLabelledby"
+      :aria-invalid="invalid ? 'true' : undefined"
+      :aria-describedby="describedBy"
+      @input="onInput"
+    />
+    <span v-if="hasSuffix" class="app-input__affix app-input__affix--suffix">
+      <slot name="suffix" />
+    </span>
+  </div>
+  <p v-if="showError" :id="errorId" class="app-input__error" role="alert">
+    {{ error }}
+  </p>
+</template>
+
+<style scoped>
+.app-input {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 var(--space-sm);
+  gap: var(--space-2xs);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  color: var(--on-surface);
+}
+
+.app-input:hover:not(.app-input--disabled) {
+  border-color: var(--border-strong);
+}
+
+.app-input:focus-within:not(.app-input--invalid) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.app-input--invalid {
+  border-color: var(--danger);
+}
+
+.app-input--invalid:focus-within {
+  outline: 2px solid var(--danger-ring);
+  outline-offset: 2px;
+}
+
+.app-input--disabled {
+  color: var(--on-surface-muted);
+  background: var(--surface-chrome);
+  cursor: not-allowed;
+}
+
+.app-input__control {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  font-family: inherit;
+  font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
+  color: inherit;
+  background: transparent;
+}
+
+.app-input__control::placeholder {
+  color: var(--on-surface-muted);
+}
+
+.app-input__control:disabled {
+  cursor: not-allowed;
+}
+
+/* type=search：隐藏原生清除，留给业务自有清除钮（Vault 对齐） */
+.app-input__control[type='search']::-webkit-search-cancel-button,
+.app-input__control[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.app-input__affix {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--on-surface-muted);
+}
+
+.app-input__error {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--danger);
+}
+</style>

@@ -9,6 +9,7 @@ import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excer
 import { t } from '@/infrastructure/i18n/t'
 import { captureManualTextExcerpt } from '@/infrastructure/messaging/background-client'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
@@ -141,7 +142,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
       <label class="manual-excerpt-label" :for="sourceInputId">{{
         t('manual_excerpt_source_label')
       }}</label>
-      <input
+      <AppInput
         :id="sourceInputId"
         v-model="sourceDraft"
         class="manual-excerpt-source-input"
@@ -193,32 +194,7 @@ function onComposerKeydown(event: KeyboardEvent): void {
 }
 
 .manual-excerpt-source-input {
-  display: block;
-  box-sizing: border-box;
   width: 100%;
-  margin: 0;
-  padding: var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--text-body);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface);
-  background: var(--surface-card);
-}
-
-.manual-excerpt-source-input::placeholder {
-  color: var(--on-surface-muted);
-}
-
-.manual-excerpt-source-input:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.manual-excerpt-source-input:disabled {
-  opacity: var(--disabled-opacity);
-  cursor: not-allowed;
 }
 
 .manual-excerpt-status {
