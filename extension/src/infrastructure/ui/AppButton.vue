@@ -94,6 +94,12 @@ const isDisabled = computed(() => props.disabled || props.busy)
     opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .app-button {
+    transition: none;
+  }
+}
+
 .app-button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

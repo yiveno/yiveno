@@ -76,6 +76,13 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
       /\.saved-echo-open\s*\{[^}]*min-height:\s*24px/s
     )
+    // AUD-18：撤销钮触控目标 ≥28px
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
+      /\.saved-undo-button\s*\{[^}]*min-height:\s*28px/s
+    )
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
+      /\.saved-undo-button\s*\{[^}]*min-width:\s*28px/s
+    )
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-hint')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-recall-button')
   })

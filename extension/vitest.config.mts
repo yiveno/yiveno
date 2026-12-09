@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
@@ -19,7 +19,7 @@ function cssRawForVitest(): Plugin {
   return {
     name: 'yiveno-vitest-css-raw',
     enforce: 'pre',
-    resolveId(source) {
+    resolveId(source, importer) {
       const isRaw = source.includes('?raw') || /[?&]raw(?:&|$)/.test(source)
       if (!isRaw || !source.includes('.css')) {
         return null
@@ -29,7 +29,29 @@ function cssRawForVitest(): Plugin {
       if (pkgMatch) {
         return CSS_RAW_PREFIX + resolve(designTokensCssDir, pkgMatch[1]!) + '.txt'
       }
-      return null
+      // 本仓注入面等：@/… / 绝对路径 / 相对路径 的 *.css?raw
+      // 勿以 .css 结尾作虚拟 id，否则会被 CSS 管道再吞成 ""
+      const bare = source
+        .replace(/\0/, '')
+        .replace(/[?&]raw(?:&|$)/, '')
+        .replace(/\?$/, '')
+      let abs: string | null = null
+      if (bare.startsWith('@/')) {
+        abs = resolve(rootDir, 'src', bare.slice(2))
+      } else if (bare.endsWith('.css') && (bare.startsWith('/') || /^[A-Za-z]:[\\/]/.test(bare))) {
+        abs = bare
+      } else if (bare.endsWith('.css') && importer) {
+        abs = resolve(dirname(importer), bare)
+      }
+      if (!abs) {
+        return null
+      }
+      // 仅拦截本仓 extension/src 下的 css（design-tokens 已在上分支处理）
+      const srcRoot = resolve(rootDir, 'src')
+      if (!abs.startsWith(srcRoot)) {
+        return null
+      }
+      return CSS_RAW_PREFIX + abs + '.txt'
     },
     load(id) {
       if (!id.startsWith(CSS_RAW_PREFIX)) {

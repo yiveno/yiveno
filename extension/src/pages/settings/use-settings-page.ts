@@ -10,6 +10,7 @@ import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import { applyAccentPreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorModePreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { resolveScrollBehavior } from '@/infrastructure/ui/prefers-reduced-motion'
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
 import {
   isSubscriptionSnapshotFresh,
@@ -2529,7 +2530,7 @@ export function useSettingsPage() {
       if (!el) {
         return
       }
-      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      el.scrollIntoView({ block: 'center', behavior: resolveScrollBehavior('smooth') })
     })
   }
 

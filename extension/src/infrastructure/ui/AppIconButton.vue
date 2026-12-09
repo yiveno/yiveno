@@ -54,6 +54,12 @@ withDefaults(
     opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .app-icon-button {
+    transition: none;
+  }
+}
+
 .app-icon-button:hover:not(:disabled) {
   color: var(--on-surface);
   background: color-mix(

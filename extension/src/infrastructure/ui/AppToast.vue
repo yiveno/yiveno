@@ -168,4 +168,14 @@ function handleFocusOut(event: FocusEvent): void {
     opacity: 1;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toast {
+    animation: none;
+  }
+
+  .app-toast__dismiss {
+    transition: none;
+  }
+}
 </style>

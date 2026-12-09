@@ -1326,4 +1326,12 @@ defineExpose({ focus, startVoiceDictation })
 .recall-send-button:hover:not(:disabled) {
   background: var(--accent-hover);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .recall-voice-cancel,
+  .recall-voice-button,
+  .recall-send-button {
+    transition: none;
+  }
+}
 </style>

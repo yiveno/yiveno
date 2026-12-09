@@ -143,6 +143,15 @@
   "region_capture_undoing": {
     "message": "Undoing…"
   },
+  "region_capture_status_started": {
+    "message": "Region capture started. Drag to frame what to save."
+  },
+  "region_capture_status_cancelled": {
+    "message": "Region capture cancelled"
+  },
+  "region_capture_status_done": {
+    "message": "Region capture complete"
+  },
   "selection_toolbar_saved_hint_generic": {
     "message": "Try finding with any word you remember"
   },
@@ -4733,5 +4742,11 @@
   },
   "settings_personalization_source_type_imported": {
     "message": "Imported"
+  },
+  "nav_probe_workbench": {
+    "message": "Test workbench (DEV)"
+  },
+  "portrait_summary_region_aria": {
+    "message": "Portrait summary"
   }
 }

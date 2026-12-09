@@ -1,7 +1,13 @@
 /**
  * 框选浮层：全屏拖拽框 → 提取文本 → 交回调用方保存。
  * Esc / wheel / resize / 过小矩形 → 取消（无消息、无保存）。
+ * UI 挂 Shadow DOM 宿主隔离（AUD-18）；操作提示 aria-live 播报开始/取消/完成。
  */
+
+import accentCss from '@yiveno/design-tokens/css/accent.css?raw'
+import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
+import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
+import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import {
   collapseNodeWhitespace,
@@ -12,6 +18,8 @@ import {
 } from '@/core/capture/region-text-extraction'
 import { normalizeTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
 import { resolveEffectiveColorScheme, type ColorModePreference } from '@/core/settings/color-mode'
+import regionCaptureComponentCss from '@/content/selection-toolbar/region-capture.css?raw'
+import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
 import { contentScriptT as t } from '@/infrastructure/i18n/content-script-i18n'
 
@@ -20,31 +28,24 @@ const MIN_RECT_CSS_PX = 8
 const SKIP_ANCESTOR_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'])
 
 /**
- * 框选 Light DOM 色 token（浅色 = brand Roles；深色 = 扩展 dark.css 同值）。
- * 宿主页无扩展 CSS，须注入后再用 var()。
- * 深浅吃 host 上 `data-color-scheme`（与扩展单点判定一致；与宿主页主题无关）。
+ * @deprecated 仅保留给旧测试名；Shadow 路径已改走 design-tokens + region-capture.css。
+ * 新契约测 getRegionCaptureStyles() / 组件 CSS 零裸色。
  */
-export const REGION_CAPTURE_TOKEN_STYLE = `
-#yiveno-region-capture-host {
-  --overlay-scrim: rgb(0 0 0 / 45%);
-  --surface-inverse: rgba(20, 24, 22, 0.88);
-  --on-surface-inverse: #f4f7f5;
-  --border-on-inverse: rgba(244, 247, 245, 0.85);
-}
-#yiveno-region-capture-host[data-color-scheme='dark'] {
-  --overlay-scrim: rgb(0 0 0 / 55%);
-  --surface-inverse: rgba(28, 36, 32, 0.92);
-  --on-surface-inverse: #e8efe9;
-  --border-on-inverse: rgba(232, 239, 233, 0.75);
-}
-`
+export const REGION_CAPTURE_TOKEN_STYLE = ''
 
-function injectRegionCaptureTokens(host: HTMLElement): void {
-  const style = document.createElement('style')
-  style.setAttribute('data-yiveno-region-capture-tokens', '1')
-  style.textContent = REGION_CAPTURE_TOKEN_STYLE
-  host.prepend(style)
+/** 组装 Shadow 内样式（token 作用域改写 + 组件 CSS）。 */
+export function getRegionCaptureStyles(): string {
+  return [
+    scopeDesignTokensToShadowHost(brandCss),
+    scopeDesignTokensToShadowHost(semanticColorsCss),
+    scopeDesignTokensToShadowHost(darkCss),
+    scopeDesignTokensToShadowHost(accentCss),
+    regionCaptureComponentCss
+  ].join('\n')
 }
+
+/** 组件 CSS 导出供契约测试（stylelint 覆盖同文件 region-capture.css）。 */
+export const REGION_CAPTURE_COMPONENT_CSS = regionCaptureComponentCss
 
 export type RegionCaptureGeometry = {
   rect: { x: number; y: number; width: number; height: number }
@@ -68,6 +69,7 @@ type ActiveSession = {
   host: HTMLElement
   mask: HTMLElement
   hint: HTMLElement
+  live: HTMLElement
   resolve: (outcome: RegionCaptureOutcome) => void
   pointerId: number | null
   startX: number
@@ -206,6 +208,12 @@ function updateMaskHole(
   mask.style.boxShadow = '0 0 0 9999px var(--overlay-scrim)'
 }
 
+function announceLive(live: HTMLElement, message: string): void {
+  // 先清空再写入，确保重复播报仍触发
+  live.textContent = ''
+  live.textContent = message
+}
+
 function teardownSession(outcome: RegionCaptureOutcome): void {
   const session = activeSession
   if (!session) {
@@ -215,7 +223,29 @@ function teardownSession(outcome: RegionCaptureOutcome): void {
   window.removeEventListener('keydown', sessionKeydown, true)
   window.removeEventListener('wheel', sessionCancelOnWheel, true)
   window.removeEventListener('resize', sessionCancelOnResize, true)
-  session.host.remove()
+  if (outcome.status === 'cancelled') {
+    try {
+      announceLive(session.live, t('region_capture_status_cancelled'))
+    } catch {
+      announceLive(session.live, 'Region capture cancelled')
+    }
+  } else if (outcome.status === 'empty') {
+    try {
+      announceLive(session.live, t('region_capture_empty'))
+    } catch {
+      announceLive(session.live, 'No text to save in that region')
+    }
+  } else {
+    try {
+      announceLive(session.live, t('region_capture_status_done'))
+    } catch {
+      announceLive(session.live, 'Region capture complete')
+    }
+  }
+  // 短延时让读屏吃到 live 文案再拆 DOM
+  window.setTimeout(() => {
+    session.host.remove()
+  }, 0)
   session.resolve(outcome)
 }
 
@@ -251,37 +281,25 @@ export function startRegionCaptureOverlay(options?: {
     const host = document.createElement('div')
     host.id = REGION_HOST_ID
     host.setAttribute('data-yiveno-region-capture', '1')
-    Object.assign(host.style, {
-      position: 'fixed',
-      inset: '0',
-      zIndex: '2147483647',
-      pointerEvents: 'auto',
-      cursor: 'crosshair',
-      userSelect: 'none'
-    } as CSSStyleDeclaration)
     const prefersDark =
       typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : false
     applyColorSchemeToElement(
       host,
       resolveEffectiveColorScheme(options?.colorModePreference ?? 'system', prefersDark)
     )
-    injectRegionCaptureTokens(host)
+
+    const shadow = host.attachShadow({ mode: 'open' })
+    const style = document.createElement('style')
+    style.textContent = getRegionCaptureStyles()
+
+    const live = document.createElement('div')
+    live.className = 'region-capture__live'
+    live.setAttribute('role', 'status')
+    live.setAttribute('aria-live', 'polite')
+    live.setAttribute('aria-atomic', 'true')
 
     const hint = document.createElement('div')
-    Object.assign(hint.style, {
-      position: 'fixed',
-      top: '16px',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      zIndex: '1',
-      padding: '8px 14px',
-      borderRadius: '999px',
-      background: 'var(--surface-inverse)',
-      color: 'var(--on-surface-inverse)',
-      font: '600 13px/1.3 ui-sans-serif, system-ui, sans-serif',
-      pointerEvents: 'none',
-      whiteSpace: 'nowrap'
-    } as CSSStyleDeclaration)
+    hint.className = 'region-capture__hint'
     try {
       hint.textContent = t('region_capture_hint')
     } catch {
@@ -289,25 +307,22 @@ export function startRegionCaptureOverlay(options?: {
     }
 
     const mask = document.createElement('div')
-    Object.assign(mask.style, {
-      position: 'fixed',
-      left: '0',
-      top: '0',
-      width: '0',
-      height: '0',
-      boxShadow: '0 0 0 9999px var(--overlay-scrim)',
-      border: '1px solid var(--border-on-inverse)',
-      pointerEvents: 'none',
-      boxSizing: 'border-box'
-    } as CSSStyleDeclaration)
+    mask.className = 'region-capture__mask'
 
-    host.append(hint, mask)
+    shadow.append(style, live, hint, mask)
     document.documentElement.append(host)
+
+    try {
+      announceLive(live, t('region_capture_status_started'))
+    } catch {
+      announceLive(live, 'Region capture started')
+    }
 
     const session: ActiveSession = {
       host,
       mask,
       hint,
+      live,
       resolve,
       pointerId: null,
       startX: 0,

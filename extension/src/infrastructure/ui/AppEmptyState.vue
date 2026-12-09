@@ -30,7 +30,11 @@ withDefaults(
       <AppIcon :name="icon" size="48px" />
     </div>
     <p class="app-empty-state-title">{{ title }}</p>
-    <p v-if="description" class="app-empty-state-description">{{ description }}</p>
+    <!-- description 插槽优先（富文本/内联链）；否则用纯文案 prop -->
+    <div v-if="$slots.description" class="app-empty-state-description">
+      <slot name="description" />
+    </div>
+    <p v-else-if="description" class="app-empty-state-description">{{ description }}</p>
     <div v-if="$slots.action" class="app-empty-state-action">
       <slot name="action" />
     </div>

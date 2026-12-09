@@ -1369,3 +1369,9 @@ button.settings-privacy-banner__link {
     width: 100%;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-link-row {
+    transition: none;
+  }
+}

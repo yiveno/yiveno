@@ -428,4 +428,12 @@ onBeforeUnmount(() => {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-menu-button__trigger,
+  .app-menu-button__chevron,
+  .app-menu-button__item {
+    transition: none;
+  }
+}
 </style>

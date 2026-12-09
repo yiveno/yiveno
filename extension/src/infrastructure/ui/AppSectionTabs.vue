@@ -8,6 +8,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { resolveAppSectionTabIndex } from '@/infrastructure/ui/app-section-tabs-keyboard'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
+import { resolveScrollBehavior } from '@/infrastructure/ui/prefers-reduced-motion'
 
 defineOptions({ name: 'AppSectionTabs' })
 
@@ -109,7 +110,11 @@ function scrollActiveTabIntoView(): void {
     return
   }
   const active = document.getElementById(tabButtonId(props.modelValue))
-  active?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+  active?.scrollIntoView({
+    inline: 'nearest',
+    block: 'nearest',
+    behavior: resolveScrollBehavior('smooth')
+  })
 }
 
 watch(
@@ -331,6 +336,12 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   .app-section-tabs--responsive .app-section-tabs__tab {
     text-align: center;
     white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-section-tabs__tab {
+    transition: none;
   }
 }
 </style>

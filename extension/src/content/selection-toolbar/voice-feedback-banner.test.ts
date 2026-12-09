@@ -85,4 +85,28 @@ describe('voice-feedback-banner', () => {
     dismissBtn?.click()
     expect(isVoiceFeedbackBannerMounted()).toBe(false)
   })
+
+  it('AUD-13：pointerenter 停表，离开按 remainingMs 续计', () => {
+    showVoiceFeedbackBanner({
+      message: 'pause me',
+      dismissLabel: 'Dismiss',
+      autoDismissMs: 4000
+    })
+    const host = document.getElementById(VOICE_FEEDBACK_HOST_ID)
+    const banner = host?.shadowRoot?.querySelector('.banner') as HTMLElement | null
+    expect(banner).toBeTruthy()
+
+    vi.advanceTimersByTime(1500)
+    banner?.dispatchEvent(new Event('pointerenter'))
+    // 停表期间推进不应拆除
+    vi.advanceTimersByTime(5000)
+    expect(isVoiceFeedbackBannerMounted()).toBe(true)
+
+    banner?.dispatchEvent(new Event('pointerleave'))
+    // 续计剩余约 2500ms
+    vi.advanceTimersByTime(2499)
+    expect(isVoiceFeedbackBannerMounted()).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(isVoiceFeedbackBannerMounted()).toBe(false)
+  })
 })

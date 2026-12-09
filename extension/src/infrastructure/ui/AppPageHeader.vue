@@ -437,8 +437,8 @@ onUnmounted(() => {
         </AppIconButton>
         <span v-if="showProbeConsole" class="app-page-header__dev-only">
           <AppIconButton
-            title="Test workbench (DEV)"
-            aria-label="Test workbench (DEV)"
+            :title="t('nav_probe_workbench')"
+            :aria-label="t('nav_probe_workbench')"
             @click="handleOpenProbeConsole"
           >
             <AppIcon name="package" size="22px" />

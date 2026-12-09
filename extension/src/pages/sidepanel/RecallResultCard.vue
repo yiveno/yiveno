@@ -205,7 +205,7 @@ let hoverPointerInside = false
 let lastHoverClientPoint: { x: number; y: number } | null = null
 /** 解绑会话区 scroll → 收起预览 */
 let stopHoverPreviewScrollDismiss: (() => void) | undefined
-/** 解绑 Escape → 收起预览并还原焦点 */
+/** 解绑 Escape → 收起预览（不挪焦点） */
 let stopHoverPreviewEscapeDismiss: (() => void) | undefined
 
 function readHoverRects(): { anchor: DOMRect; panel: DOMRect } | null {
@@ -231,18 +231,12 @@ function detachHoverPreviewEscapeDismiss(): void {
 
 function attachHoverPreviewEscapeDismiss(): void {
   detachHoverPreviewEscapeDismiss()
-  const shell =
-    (cardGroupRef.value?.querySelector('.recall-card-shell') as HTMLElement | null) ??
-    cardGroupRef.value
-  if (shell && !shell.hasAttribute('tabindex')) {
-    shell.setAttribute('tabindex', '-1')
-  }
+  // AUD-14：Esc 单独关浮层，不移走焦点（不传 restoreFocusTo）
   stopHoverPreviewEscapeDismiss = bindHoverPreviewEscapeDismiss({
     shouldDismiss: () => hoverPreviewVisible.value,
     onDismiss: () => {
       hideHoverPreviewLayer()
-    },
-    restoreFocusTo: shell
+    }
   })
 }
 

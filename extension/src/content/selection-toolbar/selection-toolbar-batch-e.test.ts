@@ -6,7 +6,11 @@ import { describe, expect, it } from 'vitest'
 
 const dir = dirname(fileURLToPath(import.meta.url))
 const mainSource = readFileSync(join(dir, 'main.ts'), 'utf8')
-const stylesSource = readFileSync(join(dir, 'selection-toolbar-shadow-styles.ts'), 'utf8')
+/** 组件 CSS 已迁出 .css；契约断言读组件文件 + TS 装配文件 */
+const stylesSource = [
+  readFileSync(join(dir, 'selection-toolbar-component.css'), 'utf8'),
+  readFileSync(join(dir, 'selection-toolbar-shadow-styles.ts'), 'utf8')
+].join('\n')
 
 describe('selection-toolbar Batch E 契约', () => {
   it('框选确认有 aria-label、可见取消，打开时选区停在开头不滚到底', () => {
@@ -59,6 +63,13 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('if (regionPreviewDataUrl || undoItemId)')
     expect(mainSource).toContain('openSavedCardPanel({')
     expect(mainSource).toContain('scheduleHideToolbar(SAVED_FEEDBACK_HIDE_MS)')
+    // AUD-13：已保存面板 pointerenter/focusin 停表 + remainingMs 续计
+    expect(mainSource).toContain('pauseHideTimer')
+    expect(mainSource).toContain('resumeHideTimer')
+    expect(mainSource).toContain(
+      "savedFeedbackPanel.addEventListener('pointerenter', pauseHideTimer)"
+    )
+    expect(mainSource).toContain("savedFeedbackPanel.addEventListener('focusin', pauseHideTimer)")
 
     // 回响命中：开卡 + 顺延工具条；暂停清 hideTimer
     expect(mainSource).toContain("savedFeedbackPanel.classList.add('is-open')")

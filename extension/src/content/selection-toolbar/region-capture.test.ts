@@ -5,32 +5,44 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import {
+  getRegionCaptureStyles,
   isRegionRectTooSmall,
   normalizeDragRect,
-  REGION_CAPTURE_TOKEN_STYLE
+  REGION_CAPTURE_COMPONENT_CSS
 } from '@/content/selection-toolbar/region-capture'
 
 describe('region-capture 取消与几何', () => {
-  it('token 样式含浅色默认与 data-color-scheme=dark 覆盖', () => {
-    expect(REGION_CAPTURE_TOKEN_STYLE).toMatch(/data-color-scheme\s*=\s*['"]dark['"]/)
-    expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--overlay-scrim')
-    expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--surface-inverse')
-    expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--on-surface-inverse')
-    expect(REGION_CAPTURE_TOKEN_STYLE).toContain('--border-on-inverse')
+  it('Shadow 样式含 design token 作用域与组件规则', () => {
+    const styles = getRegionCaptureStyles()
+    expect(styles).toMatch(/:host\(\[data-color-scheme\s*=\s*['"]dark['"]/)
+    expect(styles).toContain('var(--overlay-scrim)')
+    expect(styles).toContain('var(--surface-inverse)')
+    expect(styles).toContain('var(--on-surface-inverse)')
+    expect(styles).toContain('var(--border-on-inverse)')
+    expect(styles).toContain('.region-capture__hint')
+    expect(styles).toContain('.region-capture__live')
+    expect(REGION_CAPTURE_COMPONENT_CSS).toContain('.region-capture__live')
   })
 
-  it('交互样式无散落硬编码色（色值仅在 REGION_CAPTURE_TOKEN_STYLE）', () => {
+  it('组件 CSS 无硬编码 hex / rgb（走 design token var）', () => {
+    expect(REGION_CAPTURE_COMPONENT_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
+    expect(REGION_CAPTURE_COMPONENT_CSS).not.toMatch(/rgba?\(/i)
+    expect(REGION_CAPTURE_COMPONENT_CSS).not.toMatch(/hsla?\(/i)
+  })
+
+  it('交互实现无散落硬编码色（色值仅在 token CSS）', () => {
     const src = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), 'region-capture.ts'),
       'utf8'
     )
-    const withoutToken = src.replace(
-      /export const REGION_CAPTURE_TOKEN_STYLE = `[\s\S]*?`/,
-      'export const REGION_CAPTURE_TOKEN_STYLE = ``'
-    )
-    expect(withoutToken).not.toMatch(/#[0-9a-f]{3,8}/i)
-    expect(withoutToken).not.toMatch(/rgba?\(/i)
-    expect(withoutToken).not.toMatch(/hsla?\(/i)
+    expect(src).toContain('attachShadow')
+    expect(src).toContain('aria-live')
+    expect(src).toContain('region_capture_status_started')
+    expect(src).toContain('region_capture_status_cancelled')
+    expect(src).toContain('region_capture_status_done')
+    // 业务 TS 不应再内联 hex / rgba() 裸色
+    expect(src).not.toMatch(/#[0-9a-f]{3,8}/i)
+    expect(src).not.toMatch(/rgba?\(/i)
   })
 
   it('宽或高小于 8 CSS px 视为取消', () => {

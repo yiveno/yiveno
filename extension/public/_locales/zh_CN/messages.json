@@ -143,6 +143,15 @@
   "region_capture_undoing": {
     "message": "正在撤销…"
   },
+  "region_capture_status_started": {
+    "message": "已开始框选。拖拽框出要存的内容。"
+  },
+  "region_capture_status_cancelled": {
+    "message": "已取消框选"
+  },
+  "region_capture_status_done": {
+    "message": "框选完成"
+  },
   "selection_toolbar_saved_hint_generic": {
     "message": "用你记得的任何词试试找找"
   },
@@ -4733,5 +4742,11 @@
   },
   "settings_personalization_source_type_imported": {
     "message": "导入"
+  },
+  "nav_probe_workbench": {
+    "message": "测试工作台（开发）"
+  },
+  "portrait_summary_region_aria": {
+    "message": "画像摘要"
   }
 }

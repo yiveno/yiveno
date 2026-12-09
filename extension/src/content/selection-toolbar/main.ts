@@ -137,6 +137,12 @@ let colorModePreference: ColorModePreference = 'system'
 let accentPreference: AccentPreference = DEFAULT_ACCENT_PREFERENCE
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
+/** 工具条自动收起截止（未暂停时）；暂停后清掉，改存 remainingMs */
+let hideDeadlineMs: number | null = null
+/** 悬停/聚焦暂停时的剩余收起毫秒（划选已保存面板停表） */
+let hideRemainingMs = 0
+/** 暂停引用计数（pointerenter + focusin 可叠） */
+let hidePauseDepth = 0
 let hostElement: HTMLElement | null = null
 let shadowRoot: ShadowRoot | null = null
 /** 浮层外壳（量 offsetWidth 做防溢出钳制） */
@@ -310,6 +316,43 @@ function clearHideTimer(): void {
     clearTimeout(hideTimer)
     hideTimer = null
   }
+  hideDeadlineMs = null
+}
+
+/** 悬停 / 聚焦已保存面板：暂停自动收起倒计时（remainingMs 口径）。 */
+function pauseHideTimer(): void {
+  if (!hideTimer && hidePauseDepth === 0) {
+    return
+  }
+  hidePauseDepth += 1
+  if (hidePauseDepth > 1) {
+    return
+  }
+  hideRemainingMs = remainingEchoCollapseMs({
+    nowMs: Date.now(),
+    deadlineMs: hideDeadlineMs,
+    fullMs: hideRemainingMs
+  })
+  if (hideTimer !== null) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+  hideDeadlineMs = null
+}
+
+/** 移出 / 失焦：按剩余毫秒续计收起。 */
+function resumeHideTimer(): void {
+  if (hidePauseDepth <= 0) {
+    return
+  }
+  hidePauseDepth -= 1
+  if (hidePauseDepth > 0) {
+    return
+  }
+  if (hideRemainingMs <= 0) {
+    return
+  }
+  scheduleHideToolbar(hideRemainingMs)
 }
 
 function getSelectionRect(): DOMRect | null {
@@ -605,6 +648,17 @@ function ensureToolbarHost(): void {
 
   savedFeedbackPanel = document.createElement('div')
   savedFeedbackPanel.className = 'saved-feedback'
+  // AUD-13：已保存面板悬停/聚焦停表，离开按 remainingMs 续计
+  savedFeedbackPanel.addEventListener('pointerenter', pauseHideTimer)
+  savedFeedbackPanel.addEventListener('pointerleave', resumeHideTimer)
+  savedFeedbackPanel.addEventListener('focusin', pauseHideTimer)
+  savedFeedbackPanel.addEventListener('focusout', event => {
+    const next = event.relatedTarget
+    if (next instanceof Node && savedFeedbackPanel?.contains(next)) {
+      return
+    }
+    resumeHideTimer()
+  })
   savedRegionThumbEl = document.createElement('img')
   savedRegionThumbEl.className = 'saved-region-thumb is-hidden'
   savedRegionThumbEl.alt = ''
@@ -1457,12 +1511,25 @@ function showToolbarAt(rect: DOMRect): void {
 
 function scheduleHideToolbar(delayMs = 0): void {
   clearHideTimer()
-  hideTimer = setTimeout(() => {
-    hideTimer = null
+  hidePauseDepth = 0
+  const remaining = Math.max(0, delayMs)
+  hideRemainingMs = remaining
+  if (remaining === 0) {
     runGuarded(() => {
       hideToolbar()
     })
-  }, delayMs)
+    return
+  }
+  hideDeadlineMs = Date.now() + remaining
+  hideTimer = setTimeout(() => {
+    hideTimer = null
+    hideDeadlineMs = null
+    hideRemainingMs = 0
+    hidePauseDepth = 0
+    runGuarded(() => {
+      hideToolbar()
+    })
+  }, remaining)
 }
 
 type PersistExcerptInput = {

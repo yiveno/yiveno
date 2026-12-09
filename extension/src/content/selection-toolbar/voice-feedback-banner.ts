@@ -1,6 +1,7 @@
 /**
  * 语音快捷键页内反馈横幅（Shadow DOM）。
  * 挂在划词 content script 同通道；不抢焦点；重复触发替换旧横幅。
+ * 自动消失：pointerenter / focusin 停表，离开按 remainingMs 续计（对齐 Toast / capture-echo）。
  */
 
 import accentCss from '@yiveno/design-tokens/css/accent.css?raw'
@@ -8,6 +9,7 @@ import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
+import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
@@ -75,6 +77,8 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
     padding: 4px;
     width: 28px;
     height: 28px;
+    min-width: 28px;
+    min-height: 28px;
     border: none;
     border-radius: var(--radius-full);
     background: transparent;
@@ -93,6 +97,12 @@ export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
 
 let activeHost: HTMLElement | null = null
 let dismissTimer: ReturnType<typeof setTimeout> | null = null
+/** 当前倒计时截止；暂停后清掉，改存 remainingMs */
+let dismissDeadlineMs: number | null = null
+/** 悬停/聚焦暂停时的剩余毫秒 */
+let dismissRemainingMs = VOICE_FEEDBACK_AUTO_DISMISS_MS
+/** 暂停引用计数（pointerenter + focusin 可叠） */
+let dismissPauseDepth = 0
 
 /** 组装 Shadow 内样式（token + dark + accent 覆盖 + 组件）。 */
 export function getVoiceFeedbackBannerStyles(): string {
@@ -112,9 +122,59 @@ function clearDismissTimer(): void {
   }
 }
 
+function armDismissTimer(ms: number): void {
+  clearDismissTimer()
+  const remaining = Math.max(0, ms)
+  dismissRemainingMs = remaining
+  if (remaining === 0) {
+    dismissDeadlineMs = null
+    dismissVoiceFeedbackBanner()
+    return
+  }
+  const deadline = Date.now() + remaining
+  dismissDeadlineMs = deadline
+  dismissTimer = setTimeout(() => {
+    dismissTimer = null
+    dismissDeadlineMs = null
+    dismissRemainingMs = 0
+    dismissPauseDepth = 0
+    dismissVoiceFeedbackBanner()
+  }, remaining)
+}
+
+/** 悬停 / 聚焦：暂停自动消失倒计时。 */
+function pauseDismissTimer(): void {
+  dismissPauseDepth += 1
+  if (dismissPauseDepth > 1) {
+    return
+  }
+  dismissRemainingMs = remainingEchoCollapseMs({
+    nowMs: Date.now(),
+    deadlineMs: dismissDeadlineMs,
+    fullMs: dismissRemainingMs
+  })
+  clearDismissTimer()
+  dismissDeadlineMs = null
+}
+
+/** 移出 / 失焦：按剩余毫秒续计。 */
+function resumeDismissTimer(): void {
+  if (dismissPauseDepth <= 0) {
+    return
+  }
+  dismissPauseDepth -= 1
+  if (dismissPauseDepth > 0) {
+    return
+  }
+  armDismissTimer(dismissRemainingMs)
+}
+
 /** 拆除当前横幅（若有）。 */
 export function dismissVoiceFeedbackBanner(): void {
   clearDismissTimer()
+  dismissDeadlineMs = null
+  dismissRemainingMs = VOICE_FEEDBACK_AUTO_DISMISS_MS
+  dismissPauseDepth = 0
   activeHost?.remove()
   activeHost = null
 }
@@ -188,18 +248,36 @@ export function showVoiceFeedbackBanner(input: {
     dismissVoiceFeedbackBanner()
   })
 
+  banner.addEventListener('pointerenter', pauseDismissTimer)
+  banner.addEventListener('pointerleave', resumeDismissTimer)
+  banner.addEventListener('focusin', pauseDismissTimer)
+  banner.addEventListener('focusout', event => {
+    const next = event.relatedTarget
+    if (next instanceof Node && banner.contains(next)) {
+      return
+    }
+    resumeDismissTimer()
+  })
+
   banner.append(body, dismissBtn)
   shadow.append(style, banner)
   doc.documentElement.appendChild(host)
   activeHost = host
 
   const ms = input.autoDismissMs ?? VOICE_FEEDBACK_AUTO_DISMISS_MS
-  dismissTimer = setTimeout(() => {
-    dismissVoiceFeedbackBanner()
-  }, ms)
+  armDismissTimer(ms)
 }
 
 /** 仅测试：当前是否仍挂着横幅 host。 */
 export function isVoiceFeedbackBannerMounted(doc: Document = document): boolean {
   return Boolean(doc.getElementById(VOICE_FEEDBACK_HOST_ID)) || activeHost?.isConnected === true
+}
+
+/** 仅测试：读当前剩余自动消失毫秒（暂停中取 remaining；跑表中按 deadline 推算）。 */
+export function peekVoiceFeedbackRemainingMsForTests(nowMs: number = Date.now()): number {
+  return remainingEchoCollapseMs({
+    nowMs,
+    deadlineMs: dismissDeadlineMs,
+    fullMs: dismissRemainingMs
+  })
 }

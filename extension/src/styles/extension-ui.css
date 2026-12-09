@@ -101,6 +101,12 @@ select {
   transition: background-color 0.2s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *::-webkit-scrollbar-thumb {
+    transition: none;
+  }
+}
+
 *:hover::-webkit-scrollbar-thumb,
 *.is-scrolling::-webkit-scrollbar-thumb {
   background-color: var(--scrollbar-thumb);

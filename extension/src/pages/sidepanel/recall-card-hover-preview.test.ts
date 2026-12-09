@@ -151,25 +151,39 @@ describe('shouldIgnoreHoverPreviewPointerLeave', () => {
 })
 
 describe('bindHoverPreviewEscapeDismiss', () => {
-  it('Escape 关闭浮层并把焦点还回触发卡片', () => {
+  it('AUD-14：Escape 单独关浮层且默认不挪焦点', () => {
+    const other = document.createElement('button')
+    document.body.appendChild(other)
+    other.focus()
+    const onDismiss = vi.fn()
+    const stop = bindHoverPreviewEscapeDismiss({
+      shouldDismiss: () => true,
+      onDismiss
+    })
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(other)
+
+    stop()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    other.remove()
+  })
+
+  it('显式 restoreFocusTo 时仍可还原焦点', () => {
     const card = document.createElement('button')
     document.body.appendChild(card)
-    const onDismiss = vi.fn(() => {
-      // 模拟调用方收起
-    })
+    const onDismiss = vi.fn()
     const stop = bindHoverPreviewEscapeDismiss({
       shouldDismiss: () => true,
       onDismiss,
       restoreFocusTo: card
     })
-
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(onDismiss).toHaveBeenCalledTimes(1)
     expect(document.activeElement).toBe(card)
-
     stop()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(onDismiss).toHaveBeenCalledTimes(1)
     card.remove()
   })
 

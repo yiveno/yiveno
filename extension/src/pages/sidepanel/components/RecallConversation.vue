@@ -620,9 +620,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <p v-if="turn.systemNote" class="assistant-turn-system-note" role="status">
             {{ turn.systemNote }}
           </p>
-          <p
+          <!-- AUD-15：块级/菜单不得嵌在 p；aria-label 挂在 div 上 -->
+          <div
             v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
             class="assistant-turn-echo"
+            role="group"
             :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
           >
             <span class="assistant-turn-echo-prefix">{{ t('popup_recall_heard_as') }}</span>
@@ -698,7 +700,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 </span>
               </span>
             </span>
-          </p>
+          </div>
           <p v-if="turn.deeperReadingTip" class="assistant-turn-deeper-tip" role="status">
             {{ turn.deeperReadingTip }}
           </p>
@@ -724,7 +726,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             {{ turn.clueTruncatedTip }}
           </p>
           <!-- 无卡：Framing/文案仍在上（空结果/错误主读）；有卡：先卡后说明书 -->
-          <p
+          <!-- AUD-15：内联设置链 button 不得嵌在 p 内 -->
+          <div
             v-if="!hasAssistantResultCards(turn) && hasAssistantCopy(turn)"
             class="assistant-turn-copy"
             :class="{ 'assistant-turn-copy--error': turn.tone === 'error' }"
@@ -779,7 +782,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               </template>
             </template>
             <template v-else>{{ turn.text }}</template>
-          </p>
+          </div>
 
           <!-- 邻域锚点：有卡时滚到此处，避免黏底把首卡顶出视口；P6 计数紧贴卡前 -->
           <div
@@ -890,7 +893,8 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             </div>
           </div>
 
-          <p
+          <!-- AUD-15：内联设置链 button 不得嵌在 p 内 -->
+          <div
             v-if="hasAssistantResultCards(turn) && hasAssistantCopy(turn)"
             class="assistant-turn-copy assistant-turn-copy--after-cards"
             :class="{ 'assistant-turn-copy--error': turn.tone === 'error' }"
@@ -945,7 +949,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               </template>
             </template>
             <template v-else>{{ turn.text }}</template>
-          </p>
+          </div>
 
           <p v-if="turn.behaviorTryAnotherHint" class="assistant-turn-behavior-hint" role="note">
             {{ turn.behaviorTryAnotherHint }}
@@ -954,7 +958,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <section
             v-if="turn.portraitSummaryView && !turn.portraitSummaryView.empty"
             class="portrait-summary"
-            aria-label="portrait"
+            :aria-label="t('portrait_summary_region_aria')"
           >
             <p v-if="turn.portraitSummaryView.summaryText" class="portrait-summary__summary">
               {{ turn.portraitSummaryView.summaryText }}

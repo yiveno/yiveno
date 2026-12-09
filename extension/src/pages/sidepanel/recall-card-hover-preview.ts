@@ -91,14 +91,18 @@ export function bindHoverPreviewScrollDismiss(
 }
 
 /**
- * 悬停预览打开时：Escape 收起，并把焦点还回触发卡片。
+ * 悬停预览打开时：Escape 单独收起浮层（AUD-14）。
+ * 默认不挪焦点（鼠标悬停出层时焦点可能仍在别处）；仅显式传 restoreFocusTo 才还原。
  * 仅在本挂载面监听；与 Vault 查找框 Escape 各管各的。
  */
 export function bindHoverPreviewEscapeDismiss(input: {
   /** 是否应响应 Escape（通常=浮层可见） */
   shouldDismiss: () => boolean
   onDismiss: () => void
-  /** 收起后焦点回到的触发卡片（或卡组内可聚焦节点） */
+  /**
+   * 可选：收起后焦点回到的触发卡片。
+   * Recall 悬停预览默认不传（不移走焦点）。
+   */
   restoreFocusTo?: HTMLElement | null
   target?: EventTarget | null
 }): () => void {
