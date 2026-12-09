@@ -30,6 +30,7 @@
       "default": "./css/dark.css"
     },
     "./css/accent.css": {
+      "style": "./css/accent.css",
       "import": "./css/accent.css",
       "require": "./css/accent.css",
       "default": "./css/accent.css"
