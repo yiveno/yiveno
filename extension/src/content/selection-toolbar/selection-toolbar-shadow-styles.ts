@@ -3,8 +3,6 @@ import brandCss from '@yiveno/design-tokens/css/brand.css?raw'
 import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
-import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-ui'
-
 /**
  * Shadow 内无法继承页面 token；将 design-token CSS 作用域改到 host 后注入 closed shadow。
  * - `:root[attr…]` → `:host([attr…])`（属性选择须用 :host() 函数形式，否则 dark/accent 覆盖不生效）
@@ -119,17 +117,6 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     display: grid;
     gap: 4px;
   }
-  .saved-preview {
-    margin: 0;
-    font: 500 12px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
-    color: var(--on-surface);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-  }
   .saved-region-thumb {
     display: block;
     max-width: 100%;
@@ -157,19 +144,14 @@ export const SELECTION_TOOLBAR_COMPONENT_CSS = `
     cursor: wait;
     opacity: var(--disabled-opacity);
   }
-  /* C2：回响槽定高；命中填充不推移下方 Undo */
-  .saved-echo-slot {
-    height: ${ECHO_SLOT_MIN_HEIGHT_PX}px;
-    overflow: hidden;
-  }
+  /* 回响卡：命中才进 DOM 流；无定高占位，浮层可向下长高 */
   .saved-echo {
     display: grid;
     gap: 4px;
     margin-top: 2px;
   }
   .saved-echo.is-hidden {
-    visibility: hidden;
-    pointer-events: none;
+    display: none;
   }
   .saved-echo-text {
     margin: 0;

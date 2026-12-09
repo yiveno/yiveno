@@ -1,11 +1,12 @@
 import type { CaptureEntry } from '@/core/memory/capture-entry-model'
 import { buildRegionConfirmSelection } from '@/core/capture/region-confirm'
 import type { NormalizedTextExcerptSelection } from '@/core/capture/text-excerpt-selection'
-import { buildCaptureSavedPreview, buildRecallPrefillClue } from '@/core/recall/build-prefill-clue'
+import { buildRecallPrefillClue } from '@/core/recall/build-prefill-clue'
 import {
   ECHO_AUTO_COLLAPSE_MS,
   planCaptureEchoUi,
   remainingEchoCollapseMs,
+  toolbarHideDelayAfterEchoMs,
   type CaptureEchoUiPresentation
 } from '@/core/recall/capture-echo-ui'
 import { extractSelectionContextOnPage } from '@/infrastructure/browser/selection-context-page'
@@ -101,7 +102,10 @@ import { getSelectionToolbarShadowStyles } from '@/content/selection-toolbar/sel
 
 const TOOLBAR_HOST_ID = 'yiveno-selection-toolbar-host'
 const NOTE_MAX_LENGTH = 500
-/** 存成抓住感展示时长（预览 / 撤销 / 回响可读窗口）。 */
+/**
+ * 存后状态条停留窗口（毫秒）；同时是回响异步解析的到达窗口。
+ * 窗口内命中才出卡；窗口已过（工具条已收）则丢弃。
+ */
 const SAVED_FEEDBACK_HIDE_MS = 5000
 
 /** 划词浮层 UI 模式。 */
@@ -139,11 +143,18 @@ let shadowRoot: ShadowRoot | null = null
 let shellElement: HTMLElement | null = null
 let actionsRow: HTMLElement | null = null
 let notePanel: HTMLElement | null = null
-/** 存成后的抓住感面板（预览 + 可选撤销 / 回响）。 */
+/**
+ * 存后卡片容器：仅框选（缩略图/撤销）或回响命中时打开；普通划词只出状态条。
+ * 类名仍为 `.saved-feedback`（本文件内语义 = 存后卡，非「必开预览」）。
+ */
 let savedFeedbackPanel: HTMLElement | null = null
-let savedPreviewEl: HTMLElement | null = null
 let savedRegionThumbEl: HTMLImageElement | null = null
 let savedUndoButton: HTMLButtonElement | null = null
+/**
+ * 存后停留窗口是否仍开（状态条可读）。与卡片面板 is-open 解耦——
+ * 普通划词无面板时仍为 true，供回响到达门使用。
+ */
+let savedFeedbackWindowOpen = false
 /** 保存时回响行（默认隐藏；命中旧存后展示）。 */
 let savedEchoEl: HTMLElement | null = null
 let savedEchoTextEl: HTMLElement | null = null
@@ -593,8 +604,6 @@ function ensureToolbarHost(): void {
 
   savedFeedbackPanel = document.createElement('div')
   savedFeedbackPanel.className = 'saved-feedback'
-  savedPreviewEl = document.createElement('p')
-  savedPreviewEl.className = 'saved-preview'
   savedRegionThumbEl = document.createElement('img')
   savedRegionThumbEl.className = 'saved-region-thumb is-hidden'
   savedRegionThumbEl.alt = ''
@@ -608,8 +617,6 @@ function ensureToolbarHost(): void {
     event.stopPropagation()
     void handleRegionCaptureUndo()
   })
-  const savedEchoSlot = document.createElement('div')
-  savedEchoSlot.className = 'saved-echo-slot'
   savedEchoEl = document.createElement('div')
   savedEchoEl.className = 'saved-echo is-hidden'
   savedEchoTextEl = document.createElement('p')
@@ -639,8 +646,7 @@ function ensureToolbarHost(): void {
     }
     resumeEchoCollapseTimer()
   })
-  savedEchoSlot.append(savedEchoEl)
-  savedFeedbackPanel.append(savedPreviewEl, savedRegionThumbEl, savedUndoButton, savedEchoSlot)
+  savedFeedbackPanel.append(savedRegionThumbEl, savedUndoButton, savedEchoEl)
 
   // 框选确认编辑区：工具条下方（缩略图 + 正文 + 可见取消）
   regionConfirmPanel = document.createElement('div')
@@ -793,18 +799,17 @@ function showStatus(state: 'saving' | 'saved' | 'error', label: string): void {
 }
 
 /**
- * 展示存成抓住感：预览正文 + 可选框选缩略图/撤销；回响行由后续异步填充。
+ * 打开存后卡片容器：仅框选缩略图/撤销时调用。
+ * 普通划词 / duplicate / 附注保存不走此函数（只出状态条）。
  */
-function showSavedFeedback(input: {
-  preview: string
+function openSavedCardPanel(input: {
   regionPreviewDataUrl?: string
   /** 非 duplicate 时传入；显示撤销按钮 */
   undoItemId?: string
 }): void {
-  if (!savedFeedbackPanel || !savedPreviewEl) {
+  if (!savedFeedbackPanel) {
     return
   }
-  savedPreviewEl.textContent = input.preview
   lastSavedItemId = input.undoItemId ?? null
 
   if (savedRegionThumbEl) {
@@ -838,24 +843,32 @@ function clearEchoCollapseTimer(): void {
   echoCollapseDeadlineMs = null
 }
 
-/** 武装回响自动收起（支持暂停后续上剩余时间）。 */
+/**
+ * 武装回响自动收起；展示期内工具条收起与回响同拍（含暂停后续上剩余时间）。
+ */
 function armEchoCollapseTimer(ms: number = ECHO_AUTO_COLLAPSE_MS): void {
   clearEchoCollapseTimer()
-  echoCollapseRemainingMs = ms
-  if (ms <= 0) {
+  // 回响展示期：清掉存后 5s hide，改由本计时统管工具条收起
+  clearHideTimer()
+  const delayMs = toolbarHideDelayAfterEchoMs(ms)
+  echoCollapseRemainingMs = delayMs
+  if (delayMs <= 0) {
     hideCaptureEcho()
+    hideToolbar()
     return
   }
   const startedAt = Date.now()
-  echoCollapseDeadlineMs = startedAt + ms
+  echoCollapseDeadlineMs = startedAt + delayMs
   echoCollapseTimer = setTimeout(() => {
     echoCollapseTimer = null
     echoCollapseDeadlineMs = null
     hideCaptureEcho()
-  }, ms)
+    // 回响收起后同步收工具条，避免卡悬空或条先消失
+    hideToolbar()
+  }, delayMs)
 }
 
-/** 悬停 / 聚焦回响行：暂停收起计时。 */
+/** 悬停 / 聚焦回响行：暂停收起计时；工具条同期不得收起。 */
 function pauseEchoCollapseTimer(): void {
   if (!echoCollapseTimer) {
     return
@@ -867,9 +880,10 @@ function pauseEchoCollapseTimer(): void {
   clearTimeout(echoCollapseTimer)
   echoCollapseTimer = null
   echoCollapseDeadlineMs = null
+  clearHideTimer()
 }
 
-/** 移开回响行：按剩余时间继续收起。 */
+/** 移开回响行：按剩余时间继续收起（工具条同拍）。 */
 function resumeEchoCollapseTimer(): void {
   if (echoCollapseTimer || !activeEchoPresentation) {
     return
@@ -877,7 +891,18 @@ function resumeEchoCollapseTimer(): void {
   armEchoCollapseTimer(echoCollapseRemainingMs)
 }
 
-/** 收起回响行（不改保存主文案 / 撤销 / 用这段来找）。 */
+/** 当前卡片是否仍有框选缩略图/撤销（无则回响收起后可关面板）。 */
+function hasSavedRegionCardContent(): boolean {
+  const thumbVisible = Boolean(
+    savedRegionThumbEl &&
+    !savedRegionThumbEl.classList.contains('is-hidden') &&
+    savedRegionThumbEl.getAttribute('src')
+  )
+  const undoVisible = Boolean(savedUndoButton && !savedUndoButton.classList.contains('is-hidden'))
+  return thumbVisible || undoVisible
+}
+
+/** 收起回响行（框选缩略图/撤销保留；仅回响开的面板一并关）。 */
 function hideCaptureEcho(): void {
   clearEchoCollapseTimer()
   echoCollapseRemainingMs = ECHO_AUTO_COLLAPSE_MS
@@ -892,12 +917,15 @@ function hideCaptureEcho(): void {
   if (savedEchoOpenButton) {
     savedEchoOpenButton.disabled = false
   }
+  if (savedFeedbackPanel && !hasSavedRegionCardContent()) {
+    savedFeedbackPanel.classList.remove('is-open')
+  }
 }
 
 /** 连续保存回响世代号：过期响应丢弃，防串台。 */
 let captureEchoGeneration = 0
 
-/** 命中后展示回响；超时不点则自动收起（悬停/聚焦暂停；面板 5s 不变）。 */
+/** 命中后打开卡片并展示回响；收起计时顺延工具条（悬停/聚焦暂停同拍）。 */
 function showCaptureEcho(presentation: CaptureEchoUiPresentation): void {
   if (!savedEchoEl || !savedEchoTextEl || !savedEchoOpenButton || !savedFeedbackPanel) {
     return
@@ -924,6 +952,7 @@ function showCaptureEcho(presentation: CaptureEchoUiPresentation): void {
     safeT('selection_toolbar_capture_echo_open_aria') ?? 'Open the related saved item'
   )
   savedEchoOpenButton.disabled = false
+  savedFeedbackPanel.classList.add('is-open')
   savedEchoEl.classList.remove('is-hidden')
   activeEchoPresentation = presentation
   activeEchoTelemetrySession = null
@@ -949,8 +978,8 @@ function showCaptureEcho(presentation: CaptureEchoUiPresentation): void {
 }
 
 /**
- * 保存成功浮层已展示后异步查旧存；不 await、不阻塞保存态。
- * 查到时若面板已收起则丢弃；异常静默。
+ * 保存成功后异步查旧存；不 await、不阻塞保存态。
+ * 查到时若存后窗口已过（工具条已收）则丢弃；异常静默。
  * 解析与候选池检索在 SW（RESOLVE_CAPTURE_ECHO），本文件不拖 core/recall 重依赖。
  */
 function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId?: string }): void {
@@ -979,13 +1008,12 @@ function scheduleCaptureEchoAfterSave(input: { selectedText: string; savedItemId
       if (!ensureLiveContext()) {
         return
       }
-      const panelOpen = Boolean(savedFeedbackPanel?.classList.contains('is-open'))
-      if (!panelOpen || !response?.ok || !('echo' in response)) {
+      if (!savedFeedbackWindowOpen || !response?.ok || !('echo' in response)) {
         return
       }
       const presentation = response.echo
       const plan = planCaptureEchoUi({
-        panelOpen: Boolean(savedFeedbackPanel?.classList.contains('is-open')),
+        savedWindowOpen: savedFeedbackWindowOpen,
         presentation
       })
       if (!plan.show || generation !== captureEchoGeneration) {
@@ -1147,12 +1175,11 @@ async function handleFindWithSelectionClick(): Promise<void> {
   }
 }
 
+/** 关闭存后卡片并结束存后窗口（状态条停留窗口一并视为结束）。 */
 function hideSavedFeedback(): void {
+  savedFeedbackWindowOpen = false
   if (savedFeedbackPanel) {
     savedFeedbackPanel.classList.remove('is-open')
-  }
-  if (savedPreviewEl) {
-    savedPreviewEl.textContent = ''
   }
   if (savedRegionThumbEl) {
     savedRegionThumbEl.removeAttribute('src')
@@ -1524,13 +1551,12 @@ async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolea
     }
     showStatus('saved', saved)
 
-    const preview = buildCaptureSavedPreview(input.selectedText)
     try {
       if (isGettingStartedPageUrl(window.location.href)) {
         await writeRecallPrefill('')
       }
     } catch {
-      // storage 失败不影响抓住感主文案
+      // storage 失败不影响存后状态条
     }
 
     const regionPreviewDataUrl =
@@ -1544,15 +1570,18 @@ async function persistExcerptCapture(input: PersistExcerptInput): Promise<boolea
         ? response.item.id
         : undefined
 
-    showSavedFeedback({
-      preview,
-      ...(regionPreviewDataUrl ? { regionPreviewDataUrl } : {}),
-      ...(undoItemId ? { undoItemId } : {})
-    })
+    // 存后窗口开：状态条停留 + 回响到达门；卡片仅框选缩略图/撤销才开
+    savedFeedbackWindowOpen = true
+    if (regionPreviewDataUrl || undoItemId) {
+      openSavedCardPanel({
+        ...(regionPreviewDataUrl ? { regionPreviewDataUrl } : {}),
+        ...(undoItemId ? { undoItemId } : {})
+      })
+    }
 
     const savedItemId =
       response && 'item' in response && response.item?.id ? response.item.id : undefined
-    // 回响在 saved 态之后异步触发：不 await，不阻塞保存抓住感。
+    // 回响在 saved 态之后异步触发：不 await，不阻塞状态条；命中才开卡。
     scheduleCaptureEchoAfterSave({
       selectedText: input.selectedText,
       ...(savedItemId ? { savedItemId } : {})
@@ -2540,9 +2569,9 @@ function teardown(): void {
   actionsRow = null
   notePanel = null
   savedFeedbackPanel = null
-  savedPreviewEl = null
   savedRegionThumbEl = null
   savedUndoButton = null
+  savedFeedbackWindowOpen = false
   hideCaptureEcho()
   savedEchoEl = null
   savedEchoTextEl = null

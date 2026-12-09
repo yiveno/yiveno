@@ -41,4 +41,38 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('handleFindWithSelectionClick')
     expect(mainSource).toContain('recordSelectionFindClickedViaBackground')
   })
+
+  it('四态：普通存无面板；回响命中开卡；框选缩略图+撤销；无定高空白占位', () => {
+    // 否定：预览 / 定高槽已拆除（本断言为「零命中」期望）
+    expect(mainSource).not.toContain('savedPreviewEl')
+    expect(mainSource).not.toContain('saved-preview')
+    expect(mainSource).not.toContain('buildCaptureSavedPreview')
+    expect(mainSource).not.toContain('savedEchoSlot')
+    expect(mainSource).not.toContain('saved-echo-slot')
+    expect(mainSource).not.toContain('ECHO_SLOT_MIN_HEIGHT_PX')
+    expect(stylesSource).not.toContain('.saved-preview')
+    expect(stylesSource).not.toContain('.saved-echo-slot')
+    expect(stylesSource).not.toContain('ECHO_SLOT_MIN_HEIGHT_PX')
+
+    // 普通保存：只开存后窗口 + 状态条；卡片仅框选路径 openSavedCardPanel
+    expect(mainSource).toContain('savedFeedbackWindowOpen = true')
+    expect(mainSource).toContain('if (regionPreviewDataUrl || undoItemId)')
+    expect(mainSource).toContain('openSavedCardPanel({')
+    expect(mainSource).toContain('scheduleHideToolbar(SAVED_FEEDBACK_HIDE_MS)')
+
+    // 回响命中：开卡 + 顺延工具条；暂停清 hideTimer
+    expect(mainSource).toContain("savedFeedbackPanel.classList.add('is-open')")
+    expect(mainSource).toContain('toolbarHideDelayAfterEchoMs')
+    expect(mainSource).toContain('savedWindowOpen: savedFeedbackWindowOpen')
+    expect(mainSource).toMatch(/armEchoCollapseTimer[\s\S]*?hideToolbar\(\)/)
+    expect(mainSource).toMatch(/function pauseEchoCollapseTimer[\s\S]*?clearHideTimer\(\)/)
+
+    // 框选：缩略图 + 撤销仍在卡片容器
+    expect(mainSource).toContain('saved-region-thumb')
+    expect(mainSource).toContain('saved-undo-button')
+    expect(mainSource).toContain('handleRegionCaptureUndo')
+
+    // 无回响无空白：hidden 用 display:none，不定高槽
+    expect(stylesSource).toMatch(/\.saved-echo\.is-hidden\s*\{[^}]*display:\s*none/s)
+  })
 })

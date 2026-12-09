@@ -5,7 +5,6 @@ import {
   scopeDesignTokensToShadowHost,
   SELECTION_TOOLBAR_COMPONENT_CSS
 } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
-import { ECHO_SLOT_MIN_HEIGHT_PX } from '@/core/recall/capture-echo-ui'
 
 describe('selection-toolbar-shadow-styles', () => {
   it('组件样式不含硬编码 hex（走 design token var）', () => {
@@ -66,11 +65,14 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
   })
 
-  it('浮层按钮有 :focus-visible 焦点环；回响槽预留高度；回响钮 ≥24px', () => {
+  it('浮层按钮有 :focus-visible 焦点环；无预览/定高槽；回响钮 ≥24px', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.action-button:focus-visible/)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('outline: 2px solid var(--focus-ring)')
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('.saved-echo-slot')
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain(`height: ${ECHO_SLOT_MIN_HEIGHT_PX}px`)
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-preview')
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-echo-slot')
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
+      /\.saved-echo\.is-hidden\s*\{[^}]*display:\s*none/s
+    )
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
       /\.saved-echo-open\s*\{[^}]*min-height:\s*24px/s
     )

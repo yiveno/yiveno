@@ -8,6 +8,7 @@ import {
   remainingEchoCollapseMs,
   truncateCaptureEchoPreview
 } from '@/core/recall/capture-echo-presentation'
+import { toolbarHideDelayAfterEchoMs } from '@/core/recall/capture-echo-ui'
 import type { CaptureEchoHit } from '@/core/recall/resolve-capture-echo'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
@@ -36,7 +37,7 @@ function hitWithNote(): CaptureEchoHit {
 }
 
 describe('capture-echo-presentation', () => {
-  it('命中时 plan 为 show；不命中面板计划不变（show:false）', () => {
+  it('命中且存后窗口仍开 → show；窗口已过或无命中 → 丢弃', () => {
     const presentation = buildCaptureEchoPresentation(hitWithNote(), {
       nowMs: NOW_MS,
       locale: 'zh-CN'
@@ -47,21 +48,21 @@ describe('capture-echo-presentation', () => {
 
     expect(
       planCaptureEchoUi({
-        panelOpen: true,
+        savedWindowOpen: true,
         presentation
       })
     ).toEqual({ show: true, presentation })
 
     expect(
       planCaptureEchoUi({
-        panelOpen: true,
+        savedWindowOpen: true,
         presentation: null
       })
     ).toEqual({ show: false })
 
     expect(
       planCaptureEchoUi({
-        panelOpen: false,
+        savedWindowOpen: false,
         presentation
       })
     ).toEqual({ show: false })
@@ -93,5 +94,11 @@ describe('capture-echo-presentation', () => {
         deadlineMs: null
       })
     ).toBe(ECHO_AUTO_COLLAPSE_MS)
+  })
+
+  it('回响展示后工具条收起延迟与回响剩余同拍', () => {
+    expect(toolbarHideDelayAfterEchoMs(ECHO_AUTO_COLLAPSE_MS)).toBe(6000)
+    expect(toolbarHideDelayAfterEchoMs(4500)).toBe(4500)
+    expect(toolbarHideDelayAfterEchoMs(-1)).toBe(0)
   })
 })

@@ -9,12 +9,6 @@
  */
 export const ECHO_AUTO_COLLAPSE_MS = 6000
 
-/**
- * 回响槽位预留高度（px）：保存反馈打开即定高占位，避免异步命中撑高下推 Undo / 用这段来找。
- * 覆盖 3 行 clamp 文案 + Open 钮 + 间距；与划词 Shadow `.saved-echo-slot` 对齐。
- */
-export const ECHO_SLOT_MIN_HEIGHT_PX = 96
-
 /** SW → content 的回响展示 DTO（不含完整 MemoryItem）。 */
 export type CaptureEchoUiPresentation = {
   memoryItemId: string
@@ -48,14 +42,23 @@ export function remainingEchoCollapseMs(input: {
 
 /**
  * 异步查库完成后是否仍应展示回响。
- * 面板已收起或无命中 → 丢弃；不改保存主态。
+ * 存后窗口已过（工具条已收）或无命中 → 丢弃；不改保存主态。
+ * `savedWindowOpen` = 存后停留窗口仍开（状态条可读），**不是**「卡片面板已打开」——
+ * 普通划词无面板时窗口仍可为 true，命中后才开卡。
  */
 export function planCaptureEchoUi<T extends object>(input: {
-  panelOpen: boolean
+  savedWindowOpen: boolean
   presentation: T | null
 }): { show: false } | { show: true; presentation: T } {
-  if (!input.panelOpen || !input.presentation) {
+  if (!input.savedWindowOpen || !input.presentation) {
     return { show: false }
   }
   return { show: true, presentation: input.presentation }
+}
+
+/**
+ * 回响卡展示后，工具条收起延迟与回响剩余收起时间同拍（不得卡开着条先消失）。
+ */
+export function toolbarHideDelayAfterEchoMs(echoRemainingMs: number): number {
+  return Math.max(0, echoRemainingMs)
 }
