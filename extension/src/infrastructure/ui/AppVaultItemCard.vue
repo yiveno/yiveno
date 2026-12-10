@@ -91,8 +91,9 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
         v-if="isInteractive"
         type="button"
         class="app-vault-item-card__activate"
+        :role="props.detailExportActive === true ? 'checkbox' : undefined"
         :aria-label="props.activateAriaLabel || undefined"
-        :aria-pressed="
+        :aria-checked="
           props.detailExportActive === true ? props.detailExportSelected === true : undefined
         "
         :tabindex="activateTabIndex"
@@ -102,12 +103,17 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       />
 
       <div class="app-vault-item-card__content">
+        <!-- 操作模式：角标勾占位预留（overlay，不占流式宽 → 模式切换零跳位） -->
         <span
-          v-if="props.detailExportActive && props.detailExportSelected"
+          v-if="props.detailExportActive === true"
           class="app-vault-item-card__selected-mark"
+          :class="{
+            'app-vault-item-card__selected-mark--on': props.detailExportSelected === true
+          }"
           aria-hidden="true"
         >
-          <AppIcon name="check_circle" size="16px" />
+          <AppIcon v-if="props.detailExportSelected === true" name="check_circle" size="16px" />
+          <span v-else class="app-vault-item-card__checkbox-empty" />
         </span>
 
         <!-- 标题区；操作绝对定位不占行高（触控 28px 零重排） -->
@@ -288,8 +294,25 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   right: var(--space-xs);
   z-index: 1;
   display: inline-flex;
-  color: var(--accent);
+  justify-content: center;
+  align-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--on-surface-muted);
   pointer-events: none;
+}
+
+.app-vault-item-card__selected-mark--on {
+  color: var(--accent);
+}
+
+.app-vault-item-card__checkbox-empty {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--border-control);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
 }
 
 /* 尺寸由槽位内容决定（混排类型位 24px / 书签树 favicon 等） */

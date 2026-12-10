@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 
 import type { BookmarkVaultVisibleRow } from '@/core/memory/bookmark-vault-index'
 import { getBookmarkVaultRowStride } from '@/core/memory/bookmark-vault-index'
@@ -45,13 +44,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   toggleFolder: [chromeId: string, depth: number]
-  editNote: [
-    payload: {
-      memoryItemId: string
-      title: string
-      note: string
-    }
-  ]
   openBookmark: [
     payload: {
       url: string
@@ -122,19 +114,6 @@ function handleToggleFolder() {
     return
   }
   emit('toggleFolder', props.row.chromeId, props.row.depth)
-}
-
-function handleEditNote(event: Event) {
-  event.preventDefault()
-  event.stopPropagation()
-  if (props.row.kind !== 'bookmark' || !props.row.memoryItemId) {
-    return
-  }
-  emit('editNote', {
-    memoryItemId: props.row.memoryItemId,
-    title: props.row.title,
-    note: props.row.note ?? ''
-  })
 }
 
 function openExtractDetail(event: Event): void {
@@ -323,16 +302,6 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
         <p class="lib-item-subtitle">
           <VaultHighlightText :text="bookmarkDomain" :terms="highlightTerms" />
         </p>
-      </template>
-      <template v-if="row.memoryItemId" #actions>
-        <AppIconButton
-          type="button"
-          :title="row.note ? t('vault_edit_note_aria') : t('vault_add_note_aria')"
-          :aria-label="row.note ? t('vault_edit_note_aria') : t('vault_add_note_aria')"
-          @click="handleEditNote"
-        >
-          <AppIcon name="edit_note" size="20px" />
-        </AppIconButton>
       </template>
     </AppVaultItemCard>
   </div>

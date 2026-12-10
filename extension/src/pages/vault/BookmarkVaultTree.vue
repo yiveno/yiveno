@@ -73,13 +73,6 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  editNote: [
-    payload: {
-      memoryItemId: string
-      title: string
-      note: string
-    }
-  ]
   openBookmark: [
     payload: {
       url: string
@@ -490,7 +483,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
             :tree-tab-index="treeRowTabIndex(row.chromeId)"
             :data-tree-chrome-id="row.chromeId"
             @toggle-folder="toggleFolder"
-            @edit-note="$emit('editNote', $event)"
             @open-bookmark="$emit('openBookmark', $event)"
             @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
             @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
@@ -533,10 +525,11 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
 
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+
   /* P1：整树节点文本禁选；查找输入在页头工具栏，不在本容器内 */
   user-select: none;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 /* 悬浮详情可见：其余行降对比；换卡时父级类保持，不闪 */

@@ -13,17 +13,12 @@ import {
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
-import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
+import AppMenuButton from '@/infrastructure/ui/AppMenuButton.vue'
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
-import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 import type { BookmarkVaultIndex } from '@/core/memory/bookmark-vault-index'
-import {
-  buildBookmarkVaultNodeMap,
-  computeBookmarkVaultStructureHash,
-  patchBookmarkNoteInIndex
-} from '@/core/memory/bookmark-vault-index'
+import { buildBookmarkVaultNodeMap } from '@/core/memory/bookmark-vault-index'
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   ChromeBookmarkImportStateSchema,
@@ -72,8 +67,7 @@ import {
   listAutoExtractIndex,
   listMemoryItems,
   recordMemoryOpen,
-  searchVaultItems,
-  updateMemoryNote
+  searchVaultItems
 } from '@/infrastructure/messaging/background-client'
 import AppAnimatedNumber from '@/infrastructure/ui/AppAnimatedNumber.vue'
 import { splitI18nAroundSubstitution } from '@/infrastructure/ui/app-animated-number'
@@ -91,7 +85,6 @@ import {
   shouldSetLoadStateLoadingOnPanelLoad
 } from '@/pages/vault/vault-panel-tab-switch'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
-import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import ManualExcerptCaptureModal from '@/pages/vault/ManualExcerptCaptureModal.vue'
 import { resolveVaultListAriaLabelKey } from '@/pages/vault/vault-list-aria-label'
 import { resolveVaultToolbarSearchA11y } from '@/pages/vault/vault-toolbar-search-a11y'
@@ -110,27 +103,27 @@ import {
   collectBookmarkExportableMemoryIds,
   type ExcerptVaultListRow
 } from '@/pages/vault/vault-excerpt-list-rows'
-import DetailExportBar from '@/infrastructure/ui/DetailExportBar.vue'
-import DetailExportBarDock from '@/infrastructure/ui/DetailExportBarDock.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import {
   copyDetailExportToClipboard,
   downloadDetailExport
 } from '@/infrastructure/recall/detail-export-client'
-import {
-  invertDetailExportSelection,
-  selectAllDetailExportItems,
-  toggleDetailExportSelection as toggleDetailExportSelectionSet
-} from '@/infrastructure/recall/detail-export-selection'
+import { toggleDetailExportSelection as toggleDetailExportSelectionSet } from '@/infrastructure/recall/detail-export-selection'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-storage'
+import {
+  applyVaultBatchSelectAllOrClear,
+  areAllVisibleVaultItemsSelected,
+  countVaultBatchSelectionByKind,
+  isVaultBatchActionEnabled,
+  shouldClearVaultBatchSelectionOnViewChange,
+  vaultBatchDeleteConfirmPlaceholders,
+  type VaultBatchItemKind
+} from '@/pages/vault/vault-batch-selection'
 
 defineOptions({ name: 'VaultPage' })
 
 type LoadState = 'loading' | 'ready' | 'error'
-
-/** Detail export 顶栏批量操作：全选 ↔ 反选。 */
-type DetailExportBulkAction = 'selectAll' | 'invert'
 
 /** 书签树静默刷新防抖（Chrome 批量改动时避免连打 getTree）。 */
 const BOOKMARK_TREE_REFRESH_DEBOUNCE_MS = 300
@@ -198,37 +191,30 @@ const bookmarkSyncReady = ref(false)
 const bookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
 /** 书签导入失败后点「重新导入」busy。 */
 const retryingBookmarkImport = ref(false)
-const deletingId = ref<string | null>(null)
 let bookmarkTreeRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let bookmarkTreeRefreshInFlight = false
 let bookmarkTreeRefreshQueued = false
 
-const NOTE_MAX_LENGTH = 500
-const noteEditorOpen = ref(false)
-const noteEditorSaving = ref(false)
-const noteEditorError = ref('')
-const noteEditorMemoryId = ref<string | null>(null)
-const noteEditorTitle = ref('')
-const noteEditorDraft = ref('')
 const deleteConfirmOpen = ref(false)
-const pendingDeleteId = ref<string | null>(null)
+/** 批量删除待确认 id（走既有 DELETE_MEMORY_ITEM）。 */
+const pendingDeleteIds = shallowRef<string[]>([])
 const deleteConfirmError = ref('')
 
 const selectedDetailExportIds = shallowRef<Set<string>>(new Set())
-/** detail export 多选 revision：配合子列表 v-memo，避免整表重绘。 */
+/** 操作模式多选 revision：配合子列表 v-memo，避免整表重绘。 */
 const detailExportSelectionRevision = ref(0)
 const bookmarkExportableIds = shallowRef<string[]>([])
-/** Detail export 多选模式：点 Export 后才显示勾选框。 */
+/** 操作模式（批量）：勾选框 + 点卡切换选中；浏览模式点卡打开详情。 */
 const detailExportMode = ref(false)
 /** 手动存摘录表单显隐。 */
 const manualExcerptModalOpen = ref(false)
-const detailExportBulkAction = ref<DetailExportBulkAction>('selectAll')
 const detailExportExporting = ref(false)
+/** 批量删除进行中（确认框 loading）。 */
+const batchDeleting = ref(false)
 
-const { success: showToastSuccess, error: showToastError } = useAppToast()
+const { success: showToastSuccess, error: showToastError, info: showToastInfo } = useAppToast()
 
 const detailExportSelectedCount = computed(() => selectedDetailExportIds.value.size)
-const showDetailExportBar = computed(() => detailExportMode.value)
 
 /** 可导出条目 id（平铺态排除未导入的 chromeOnly 书签）。 */
 const exportableDetailExportIds = computed(() => {
@@ -276,12 +262,6 @@ const showingBookmarkTreeBrowse = computed(
 
 /** ready 时恒显示总数（含搜索无结果的 0）；loading 另用同高空槽，避免总数行出现时面板头跳高。 */
 const showAssetTotal = computed(() => loadState.value === 'ready')
-
-/** ready 时导出钮恒占位；无可导出条目时 disabled（不卸载）。 */
-/** 导出钮首帧常驻；未 ready 或无可导出时 disabled（禁 v-if 推挤查找钮）。 */
-const vaultExportHeaderDisabled = computed(
-  () => loadState.value !== 'ready' || !hasExportableVaultItems.value
-)
 
 /** 拆分 vault_asset_total 前后缀用的哨兵（不出现在正式文案里）。 */
 const ASSET_TOTAL_SENTINEL = '\uE000'
@@ -456,67 +436,139 @@ function bumpDetailExportSelectionRevision(): void {
   detailExportSelectionRevision.value += 1
 }
 
-const detailExportHeaderIcon = computed((): AppIconName => {
-  if (!detailExportMode.value) {
-    return 'download'
+/** 操作模式：已选 N 读屏播报。 */
+const batchSelectedStatusLabel = computed(() =>
+  t('vault_batch_selected_count', [String(detailExportSelectedCount.value)])
+)
+
+const batchActionsEnabled = computed(() =>
+  isVaultBatchActionEnabled(detailExportSelectedCount.value)
+)
+
+const batchActionsDisabledHint = computed(() => t('vault_batch_actions_disabled_hint'))
+
+const allVisibleSelected = computed(() =>
+  areAllVisibleVaultItemsSelected(exportableDetailExportIds.value, selectedDetailExportIds.value)
+)
+
+const batchSelectAllLabel = computed(() =>
+  allVisibleSelected.value ? t('vault_batch_deselect_all') : t('vault_batch_select_all')
+)
+
+const batchSelectAllHint = computed(() =>
+  allVisibleSelected.value ? t('vault_batch_deselect_all_hint') : t('vault_batch_select_all_hint')
+)
+
+/** 导出钮：浏览=全部；操作=所选 N；文案随模式切换。 */
+const vaultExportMenuLabel = computed(() => {
+  if (detailExportMode.value) {
+    return t('vault_export_selected', [String(detailExportSelectedCount.value)])
   }
-  return detailExportBulkAction.value === 'selectAll' ? 'list_checks' : 'flip_vertical'
+  return t('vault_export_all')
 })
 
-/** 悬浮提示：说明按钮具体用途。 */
-const detailExportHeaderTitle = computed(() => {
-  if (!detailExportMode.value) {
-    if (!hasExportableVaultItems.value) {
-      return t('detail_export_unavailable_hint')
+const vaultExportMenuHint = computed(() => {
+  if (detailExportMode.value) {
+    if (!batchActionsEnabled.value) {
+      return batchActionsDisabledHint.value
     }
-    return t('detail_export_start_hint')
+    return t('vault_export_selected_hint', [String(detailExportSelectedCount.value)])
   }
-  return detailExportBulkAction.value === 'selectAll'
-    ? t('detail_export_select_all_hint')
-    : t('detail_export_invert_selection_hint')
+  if (!hasExportableVaultItems.value) {
+    return t('detail_export_unavailable_hint')
+  }
+  return t('vault_export_all_hint')
 })
 
-const detailExportHeaderAriaLabel = computed(() => {
-  if (!detailExportMode.value) {
-    if (!hasExportableVaultItems.value) {
-      return t('detail_export_unavailable_hint')
+const vaultExportMenuDisabled = computed(() => {
+  if (detailExportExporting.value || loadState.value !== 'ready') {
+    return true
+  }
+  if (detailExportMode.value) {
+    return !batchActionsEnabled.value
+  }
+  return !hasExportableVaultItems.value
+})
+
+const vaultExportFormatMenuItems = computed(() => [
+  {
+    id: 'copy:markdown',
+    label: `${t('detail_export_copy')} · ${t('detail_export_format_markdown')}`
+  },
+  { id: 'copy:json', label: `${t('detail_export_copy')} · ${t('detail_export_format_json')}` },
+  {
+    id: 'download:markdown',
+    label: `${t('detail_export_download')} · ${t('detail_export_format_markdown')}`
+  },
+  {
+    id: 'download:json',
+    label: `${t('detail_export_download')} · ${t('detail_export_format_json')}`
+  }
+])
+
+/** 当前选中 id → 类型（仅可见可选项；树浏览一律书签）。 */
+const selectedIdToKind = computed(() => {
+  const map = new Map<string, VaultBatchItemKind>()
+  if (showingBookmarkTreeBrowse.value) {
+    for (const id of bookmarkExportableIds.value) {
+      map.set(id, 'bookmark')
     }
-    return t('detail_export_start')
+    return map
   }
-  return detailExportBulkAction.value === 'selectAll'
-    ? t('detail_export_select_all')
-    : t('detail_export_invert_selection')
+  for (const row of listRows.value) {
+    if (row.chromeOnly) {
+      continue
+    }
+    if (row.kind === 'bookmark' || row.kind === 'text_excerpt') {
+      map.set(row.id, row.kind)
+    }
+  }
+  return map
 })
 
-function enterDetailExportMode(): void {
+const pendingDeleteComposition = computed(() =>
+  countVaultBatchSelectionByKind(new Set(pendingDeleteIds.value), selectedIdToKind.value)
+)
+
+function enterBatchMode(): void {
   detailExportMode.value = true
-  detailExportBulkAction.value = 'selectAll'
 }
 
-function exitDetailExportMode(): void {
+function exitBatchMode(): void {
   detailExportMode.value = false
-  detailExportBulkAction.value = 'selectAll'
   selectedDetailExportIds.value = new Set()
   bumpDetailExportSelectionRevision()
 }
 
-function handleDetailExportHeaderAction(): void {
-  if (!detailExportMode.value) {
-    enterDetailExportMode()
+/** 切视图清空选中并轻提示（仅当原先在操作模式）。 */
+function clearBatchSelectionForViewChange(): void {
+  if (!detailExportMode.value && selectedDetailExportIds.value.size === 0) {
     return
   }
-
-  const ids = exportableDetailExportIds.value
-  if (detailExportBulkAction.value === 'selectAll') {
-    selectedDetailExportIds.value = selectAllDetailExportItems(ids)
-    detailExportBulkAction.value = 'invert'
-    bumpDetailExportSelectionRevision()
-    return
+  const wasActive = detailExportMode.value === true || selectedDetailExportIds.value.size > 0
+  exitBatchMode()
+  if (wasActive) {
+    showToastInfo(t('vault_batch_selection_cleared'))
   }
+}
 
-  selectedDetailExportIds.value = invertDetailExportSelection(ids, selectedDetailExportIds.value)
-  detailExportBulkAction.value = 'selectAll'
+function handleBatchSelectAllOrClear(): void {
+  selectedDetailExportIds.value = applyVaultBatchSelectAllOrClear(
+    exportableDetailExportIds.value,
+    selectedDetailExportIds.value
+  )
   bumpDetailExportSelectionRevision()
+}
+
+function handleVaultExportMenuSelect(id: string): void {
+  const [channel, format] = id.split(':')
+  if (
+    (channel !== 'copy' && channel !== 'download') ||
+    (format !== 'markdown' && format !== 'json')
+  ) {
+    return
+  }
+  void runDetailExportAction(format, channel)
 }
 
 const activeFilterDef = computed(() => resolveVaultTypeFilter(activeFilter.value))
@@ -589,7 +641,7 @@ function handleVaultRowActivate(
 ): void {
   if (detailExportMode.value) {
     event.preventDefault()
-    // 合成树条目不可导出
+    // 合成树条目不可选
     if (row.chromeOnly) {
       return
     }
@@ -600,10 +652,6 @@ function handleVaultRowActivate(
   window.open(row.href, '_blank', 'noopener,noreferrer')
 }
 
-function clearDetailExportSelection(): void {
-  exitDetailExportMode()
-}
-
 async function runDetailExportAction(
   format: 'json' | 'markdown',
   channel: 'copy' | 'download'
@@ -611,9 +659,14 @@ async function runDetailExportAction(
   if (detailExportExporting.value) {
     return
   }
+  const ids = detailExportMode.value
+    ? [...selectedDetailExportIds.value]
+    : [...exportableDetailExportIds.value]
+  if (ids.length < 1) {
+    return
+  }
   detailExportExporting.value = true
   try {
-    const ids = [...selectedDetailExportIds.value]
     const result =
       channel === 'copy'
         ? await copyDetailExportToClipboard(ids, format)
@@ -629,6 +682,20 @@ async function runDetailExportAction(
     showToastError(t('error_detail_export_operation_failed'))
   } finally {
     detailExportExporting.value = false
+  }
+}
+
+/** Esc：操作模式优先退出；否则查找展开时清空查询。 */
+function handleVaultDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') {
+    return
+  }
+  if (deleteConfirmOpen.value || manualExcerptModalOpen.value) {
+    return
+  }
+  if (detailExportMode.value) {
+    event.preventDefault()
+    exitBatchMode()
   }
 }
 
@@ -1214,81 +1281,95 @@ function syncActiveFilterToUrl(filter: VaultTypeFilter) {
   }
 }
 
-function openDeleteConfirm(id: string) {
-  if (deletingId.value) {
+function openBatchDeleteConfirm() {
+  if (batchDeleting.value || !batchActionsEnabled.value) {
     return
   }
-  pendingDeleteId.value = id
+  const ids = [...selectedDetailExportIds.value].filter(id => selectedIdToKind.value.has(id))
+  if (ids.length < 1) {
+    return
+  }
+  pendingDeleteIds.value = ids
   deleteConfirmError.value = ''
   deleteConfirmOpen.value = true
 }
 
 function closeDeleteConfirm() {
-  if (deletingId.value) {
+  if (batchDeleting.value) {
     return
   }
   deleteConfirmOpen.value = false
-  pendingDeleteId.value = null
+  pendingDeleteIds.value = []
   deleteConfirmError.value = ''
 }
 
-/** 删除成功（或已不存在）后关确认框；不可走 closeDeleteConfirm（其在 deletingId 占用时会拒关）。 */
+/** 删除成功后关确认框；不可走 closeDeleteConfirm（其在 batchDeleting 时会拒关）。 */
 function dismissDeleteConfirmAfterSuccess(): void {
   deleteConfirmOpen.value = false
-  pendingDeleteId.value = null
+  pendingDeleteIds.value = []
   deleteConfirmError.value = ''
 }
 
-const deleteConfirmTitle = computed(() => t('vault_delete_excerpt_aria'))
+const deleteConfirmTitle = computed(() => t('vault_batch_delete_confirm_title'))
 
-const deleteConfirmBody = computed(() => t('vault_delete_confirm'))
+const deleteConfirmBody = computed(() =>
+  t(
+    'vault_batch_delete_confirm_body',
+    vaultBatchDeleteConfirmPlaceholders(pendingDeleteComposition.value)
+  )
+)
+
+const deleteConfirmLabel = computed(() => t('vault_batch_delete'))
 
 /** 从本地平铺列表静默移除一行（删成功 / NOT_FOUND）。 */
 function removeExcerptRowLocally(id: string): void {
   items.value = items.value.filter(item => item.id !== id)
   listTotal.value = Math.max(0, listTotal.value - 1)
   rebuildListRows()
+  browseUnionAssets.value = browseUnionAssets.value.filter(item => item.id !== id)
+  if (selectedDetailExportIds.value.has(id)) {
+    const next = new Set(selectedDetailExportIds.value)
+    next.delete(id)
+    selectedDetailExportIds.value = next
+    bumpDetailExportSelectionRevision()
+  }
+  if (bookmarkExportableIds.value.includes(id)) {
+    bookmarkExportableIds.value = bookmarkExportableIds.value.filter(x => x !== id)
+  }
 }
 
 async function confirmDeleteMemoryItem() {
-  const id = pendingDeleteId.value
-  if (!id || deletingId.value) {
+  const ids = pendingDeleteIds.value
+  if (ids.length < 1 || batchDeleting.value) {
     return
   }
 
-  deletingId.value = id
+  batchDeleting.value = true
   deleteConfirmError.value = ''
   try {
-    const response = await deleteMemoryItem({ id })
-    if (!response.ok) {
-      // 首点已删成、弹窗未关时再点：服务端 NOT_FOUND；列表已空，应关框而非卡死再报错
-      if (response.errorCode === 'MEMORY_NOT_FOUND') {
-        removeExcerptRowLocally(id)
-        dismissDeleteConfirmAfterSuccess()
+    for (const id of ids) {
+      const response = await deleteMemoryItem({ id })
+      if (!response.ok) {
+        if (response.errorCode === 'MEMORY_NOT_FOUND') {
+          removeExcerptRowLocally(id)
+          continue
+        }
+        deleteConfirmError.value = tMemoryError(response.errorCode)
         return
       }
-      deleteConfirmError.value = tMemoryError(response.errorCode)
-      return
+      removeExcerptRowLocally(id)
     }
-    removeExcerptRowLocally(id)
     dismissDeleteConfirmAfterSuccess()
+    // 书签树浏览：静默刷新树以反映墓碑隐藏
+    if (showingBookmarkTreeBrowse.value) {
+      scheduleBookmarkTreeRefresh()
+    }
+    exitBatchMode()
   } catch {
     deleteConfirmError.value = t('vault_delete_failed')
   } finally {
-    deletingId.value = null
+    batchDeleting.value = false
   }
-}
-
-async function handleDeleteExcerpt(id: string) {
-  openDeleteConfirm(id)
-}
-
-function openNoteEditor(payload: { memoryItemId: string; title: string; note: string }) {
-  noteEditorMemoryId.value = payload.memoryItemId
-  noteEditorTitle.value = payload.title
-  noteEditorDraft.value = payload.note
-  noteEditorError.value = ''
-  noteEditorOpen.value = true
 }
 
 /** 金库打开书签：有 id 则写回行为；navigate 时再开链接。 */
@@ -1307,62 +1388,18 @@ function handleOpenBookmark(payload: {
   }
 }
 
-function closeNoteEditor() {
-  if (noteEditorSaving.value) {
-    return
-  }
-  noteEditorOpen.value = false
-  noteEditorMemoryId.value = null
-  noteEditorTitle.value = ''
-  noteEditorDraft.value = ''
-  noteEditorError.value = ''
-}
-
-function patchBookmarkNoteInLocalIndex(memoryItemId: string, note: string | null): void {
-  if (!bookmarkIndex.value) {
-    return
-  }
-  bookmarkIndex.value = patchBookmarkNoteInIndex(bookmarkIndex.value, memoryItemId, note)
-  bookmarkStructureHash.value = computeBookmarkVaultStructureHash(bookmarkIndex.value)
-  bookmarkIndex.value = markRaw(bookmarkIndex.value)
-}
-
-async function saveNote() {
-  const id = noteEditorMemoryId.value
-  if (!id || noteEditorSaving.value) {
-    return
-  }
-
-  noteEditorSaving.value = true
-  noteEditorError.value = ''
-  try {
-    const note = noteEditorDraft.value.trim().slice(0, NOTE_MAX_LENGTH)
-    const response = await updateMemoryNote({ id, note })
-    if (!response.ok || !('item' in response)) {
-      noteEditorError.value = response.ok
-        ? t('vault_note_save_failed')
-        : tMemoryError(response.errorCode)
-      return
-    }
-    const savedNote = response.item.clues.note?.trim() || null
-    patchBookmarkNoteInLocalIndex(id, savedNote)
-    items.value = items.value.map(item => (item.id === id ? response.item : item))
-    rebuildListRows()
-    noteEditorOpen.value = false
-    noteEditorMemoryId.value = null
-    noteEditorTitle.value = ''
-    noteEditorDraft.value = ''
-  } catch {
-    noteEditorError.value = t('vault_note_save_failed')
-  } finally {
-    noteEditorSaving.value = false
-  }
-}
-
 watch(
   activeFilter,
-  filter => {
-    exitDetailExportMode()
+  (filter, previousFilter) => {
+    if (
+      previousFilter !== undefined &&
+      shouldClearVaultBatchSelectionOnViewChange(
+        { filter: previousFilter, query: debouncedQuery.value },
+        { filter, query: debouncedQuery.value }
+      )
+    ) {
+      clearBatchSelectionForViewChange()
+    }
     syncActiveFilterToUrl(filter)
     void loadPanel()
   },
@@ -1384,9 +1421,18 @@ watch(
   { immediate: true }
 )
 
-/** query 变化：搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
-watch(debouncedQuery, () => {
-  if (isVaultBookmarkTreeBrowse(activeFilter.value) && !debouncedQuery.value.trim()) {
+/** query 变化：清空选中；搜索↔浏览切换；书签无 query 回树，其余走平铺。 */
+watch(debouncedQuery, (query, previousQuery) => {
+  if (
+    previousQuery !== undefined &&
+    shouldClearVaultBatchSelectionOnViewChange(
+      { filter: activeFilter.value, query: previousQuery },
+      { filter: activeFilter.value, query }
+    )
+  ) {
+    clearBatchSelectionForViewChange()
+  }
+  if (isVaultBookmarkTreeBrowse(activeFilter.value) && !query.trim()) {
     void loadPanel()
     return
   }
@@ -1400,12 +1446,14 @@ onMounted(() => {
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   chrome.storage.onChanged.addListener(handleVaultRevisionStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
+  document.addEventListener('keydown', handleVaultDocumentKeydown)
 })
 
 onUnmounted(() => {
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   chrome.storage.onChanged.removeListener(handleVaultRevisionStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
+  document.removeEventListener('keydown', handleVaultDocumentKeydown)
   if (bookmarkTreeRefreshTimer !== null) {
     clearTimeout(bookmarkTreeRefreshTimer)
     bookmarkTreeRefreshTimer = null
@@ -1511,7 +1559,7 @@ onUnmounted(() => {
                 <AppIcon name="close" size="16px" />
               </AppIconButton>
             </div>
-            <!-- 手动摘录入口：仅摘录 tab 显示；非摘录不占位，与查找/导出圆圈描边一致 -->
+            <!-- 手动摘录入口：仅摘录 tab 显示；操作模式禁用 -->
             <AppIconButton
               v-if="activeFilter === 'text_excerpt'"
               type="button"
@@ -1523,16 +1571,75 @@ onUnmounted(() => {
             >
               <AppIcon name="plus" size="22px" />
             </AppIconButton>
-            <AppIconButton
+
+            <!-- 浏览模式：批量入口（icon + 文案） -->
+            <AppButton
+              v-if="!detailExportMode"
               type="button"
-              class="vault-detail-export-header-btn"
-              :disabled="vaultExportHeaderDisabled"
-              :title="detailExportHeaderTitle"
-              :aria-label="detailExportHeaderAriaLabel"
-              @click="handleDetailExportHeaderAction"
+              variant="outlined"
+              class="vault-batch-enter-btn"
+              :disabled="loadState !== 'ready'"
+              :title="t('vault_batch_enter_hint')"
+              :aria-label="t('vault_batch_enter_aria')"
+              @click="enterBatchMode"
             >
-              <AppIcon :name="detailExportHeaderIcon" size="22px" />
-            </AppIconButton>
+              <AppIcon name="list_checks" size="18px" />
+              <span>{{ t('vault_batch_enter') }}</span>
+            </AppButton>
+
+            <!-- 操作模式：已选 N + 取消 + 全选/取消全选 + 删除 -->
+            <template v-else>
+              <p class="vault-batch-selected-status" role="status" aria-live="polite">
+                {{ batchSelectedStatusLabel }}
+              </p>
+              <AppButton
+                type="button"
+                variant="text"
+                :title="t('common_cancel')"
+                :aria-label="t('common_cancel')"
+                @click="exitBatchMode"
+              >
+                {{ t('common_cancel') }}
+              </AppButton>
+              <AppButton
+                type="button"
+                variant="outlined"
+                :title="batchSelectAllHint"
+                :aria-label="batchSelectAllLabel"
+                :disabled="exportableDetailExportIds.length === 0"
+                @click="handleBatchSelectAllOrClear"
+              >
+                {{ batchSelectAllLabel }}
+              </AppButton>
+              <AppButton
+                type="button"
+                variant="outlined"
+                tone="danger"
+                :disabled="!batchActionsEnabled || batchDeleting"
+                :title="batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint"
+                :aria-label="
+                  batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint
+                "
+                @click="openBatchDeleteConfirm"
+              >
+                {{ t('vault_batch_delete') }}
+              </AppButton>
+            </template>
+
+            <!-- 导出：浏览=全部；操作=所选 N；文案随模式切换 -->
+            <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
+              <AppMenuButton
+                class="vault-export-menu-btn"
+                :label="vaultExportMenuLabel"
+                icon="download"
+                variant="outlined"
+                placement="bottom"
+                :items="vaultExportFormatMenuItems"
+                :disabled="vaultExportMenuDisabled"
+                :aria-label="vaultExportMenuHint"
+                @select="handleVaultExportMenuSelect"
+              />
+            </span>
           </div>
         </header>
 
@@ -1547,7 +1654,6 @@ onUnmounted(() => {
             :detail-export-mode="detailExportMode"
             :selected-detail-export-ids="selectedDetailExportIds"
             :detail-export-selection-revision="detailExportSelectionRevision"
-            :deleting-id="deletingId"
             :auto-extract-index="autoExtractIndex"
             :bookmark-node-by-id="bookmarkNodeById"
             :bookmark-sync-ready="bookmarkSyncReady"
@@ -1561,8 +1667,6 @@ onUnmounted(() => {
             @retry-bookmark-import="retryBookmarkImport"
             @load-more="loadMoreExcerpts"
             @activate="handleVaultRowActivate"
-            @edit-note="openNoteEditor"
-            @delete-excerpt="handleDeleteExcerpt"
             @open-bookmark="handleOpenBookmark"
             @toggle-detail-export-selection="handleToggleDetailExportSelection"
             @visible-row-count-change="handleBookmarkVisibleRowCountChange"
@@ -1570,43 +1674,6 @@ onUnmounted(() => {
         </div>
       </section>
     </div>
-
-    <AppModal
-      :open="noteEditorOpen"
-      :title="t('vault_note_dialog_title')"
-      :loading="noteEditorSaving"
-      @close="closeNoteEditor"
-    >
-      <p class="vault-note-dialog-target" :title="noteEditorTitle">{{ noteEditorTitle }}</p>
-      <AppTextarea
-        v-model="noteEditorDraft"
-        :maxlength="NOTE_MAX_LENGTH"
-        :placeholder="t('selection_toolbar_note_placeholder')"
-        :disabled="noteEditorSaving"
-      />
-
-      <template v-if="noteEditorError" #error>{{ noteEditorError }}</template>
-
-      <template #actions>
-        <AppButton
-          type="button"
-          :disabled="noteEditorSaving"
-          variant="outlined"
-          @click="closeNoteEditor"
-        >
-          {{ t('common_cancel') }}
-        </AppButton>
-        <AppButton
-          type="button"
-          variant="filled"
-          :busy="noteEditorSaving"
-          :busy-label="t('selection_toolbar_note_saving')"
-          @click="saveNote"
-        >
-          {{ t('selection_toolbar_note_save') }}
-        </AppButton>
-      </template>
-    </AppModal>
 
     <ManualExcerptCaptureModal
       :open="manualExcerptModalOpen"
@@ -1619,36 +1686,19 @@ onUnmounted(() => {
       :title="deleteConfirmTitle"
       :body="deleteConfirmBody"
       :cancel-label="t('common_cancel')"
-      :confirm-label="deleteConfirmTitle"
+      :confirm-label="deleteConfirmLabel"
       confirm-tone="danger"
       :error="deleteConfirmError || undefined"
-      :loading="deletingId !== null"
+      :loading="batchDeleting"
       :confirm-loading-label="t('detail_deleting')"
       @close="closeDeleteConfirm"
       @confirm="confirmDeleteMemoryItem"
     />
-
-    <DetailExportBarDock :visible="showDetailExportBar" class="vault-detail-export-slot">
-      <DetailExportBar
-        class="vault-detail-export-bar"
-        :selected-count="detailExportSelectedCount"
-        :exporting="detailExportExporting"
-        @copy-json="runDetailExportAction('json', 'copy')"
-        @copy-markdown="runDetailExportAction('markdown', 'copy')"
-        @download-json="runDetailExportAction('json', 'download')"
-        @download-markdown="runDetailExportAction('markdown', 'download')"
-        @clear="clearDetailExportSelection"
-      />
-    </DetailExportBarDock>
   </main>
 </template>
 
 <style scoped>
 .vault-shell {
-  --vault-detail-export-slot-height: 4.25rem;
-  --detail-export-bar-height: var(--vault-detail-export-slot-height);
-  --detail-export-bar-wrap: nowrap;
-
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1661,30 +1711,6 @@ onUnmounted(() => {
     var(--page-shell-padding-bottom-compact);
   color: var(--on-surface);
   overflow: hidden;
-}
-
-.vault-detail-export-slot {
-  z-index: 2;
-  display: flex;
-  flex-shrink: 0;
-  align-items: stretch;
-  box-sizing: border-box;
-  height: var(--vault-detail-export-slot-height);
-  min-height: var(--vault-detail-export-slot-height);
-  max-height: var(--vault-detail-export-slot-height);
-  border-top: 1px solid var(--border);
-  background: var(--surface-card);
-
-  /* 向上格式菜单必须溢出 slot 可见；勿改回 hidden（F4：hidden 会裁掉菜单） */
-  overflow: visible;
-}
-
-.vault-detail-export-bar {
-  width: 100%;
-  height: var(--vault-detail-export-slot-height);
-  min-height: var(--vault-detail-export-slot-height);
-  max-height: var(--vault-detail-export-slot-height);
-  box-shadow: var(--shadow-lift-up);
 }
 
 .vault-header {
@@ -1792,7 +1818,9 @@ onUnmounted(() => {
 
 .vault-panel-header-actions {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-sm);
   margin-left: auto;
@@ -1934,18 +1962,24 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
-.vault-detail-export-header-btn {
-  border: 1px solid var(--border-strong);
-  color: var(--accent);
+.vault-batch-enter-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding-inline: var(--space-sm);
 }
 
-.vault-detail-export-header-btn:hover:not(:disabled) {
-  color: var(--accent);
-  background: color-mix(
-    in srgb,
-    var(--accent) calc(var(--state-hover-opacity) * 100%),
-    transparent
-  );
+.vault-batch-selected-status {
+  margin: 0;
+  padding-inline: var(--space-2xs);
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+}
+
+.vault-export-menu-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1969,16 +2003,6 @@ onUnmounted(() => {
 
 .vault-panel-body--inner-scroll {
   overflow: hidden;
-}
-
-.vault-note-dialog-target {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  white-space: nowrap;
-  color: var(--on-surface-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 @media (width <= 640px) {

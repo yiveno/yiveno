@@ -327,36 +327,6 @@ export function getBookmarkVaultRowStride(row: BookmarkVaultVisibleRow): number 
   return getBookmarkVaultRowHeight(row) + BOOKMARK_VAULT_ROW_GAP_PX
 }
 
-/** 单点更新附注，避免全树重建。 */
-export function patchBookmarkNoteInIndex(
-  index: BookmarkVaultIndex,
-  memoryItemId: string,
-  note: string | null
-): BookmarkVaultIndex {
-  const trimmed = note?.trim() || null
-  let changed = false
-  const nodes = index.nodes.map(node => {
-    if (node.memoryItemId !== memoryItemId) {
-      return node
-    }
-    changed = true
-    const next: BookmarkVaultIndexNode = {
-      ...node,
-      hasNote: Boolean(trimmed)
-    }
-    if (trimmed) {
-      next.note = trimmed
-    } else {
-      delete next.note
-    }
-    return next
-  })
-  if (!changed) {
-    return index
-  }
-  return { ...index, nodes }
-}
-
 /** 从 index 收集默认展开的顶层文件夹 id。 */
 export function collectDefaultExpandedFolderIdsFromIndex(
   index: BookmarkVaultIndex,

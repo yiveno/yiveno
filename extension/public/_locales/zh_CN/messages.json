@@ -2450,6 +2450,89 @@
   "vault_invalid_response": {
     "message": "加载出错了。请再试一次。"
   },
+  "vault_batch_enter": {
+    "message": "批量"
+  },
+  "vault_batch_enter_aria": {
+    "message": "进入批量操作"
+  },
+  "vault_batch_enter_hint": {
+    "message": "勾选多项后删除或导出"
+  },
+  "vault_batch_selected_count": {
+    "message": "已选 $count$ 项",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "vault_batch_select_all": {
+    "message": "全选"
+  },
+  "vault_batch_select_all_hint": {
+    "message": "全选当前视图可见项"
+  },
+  "vault_batch_deselect_all": {
+    "message": "取消全选"
+  },
+  "vault_batch_deselect_all_hint": {
+    "message": "取消当前视图的勾选"
+  },
+  "vault_batch_delete": {
+    "message": "删除"
+  },
+  "vault_batch_actions_disabled_hint": {
+    "message": "请先选中至少一项"
+  },
+  "vault_batch_selection_cleared": {
+    "message": "已清空选中（视图已切换）"
+  },
+  "vault_batch_delete_confirm_title": {
+    "message": "删除所选项目？"
+  },
+  "vault_batch_delete_confirm_body": {
+    "message": "删除 $total$ 项（摘录 $excerpts$ 项、书签 $bookmarks$ 项）？之后将无法再找到它们。",
+    "placeholders": {
+      "total": {
+        "content": "$1",
+        "example": "5"
+      },
+      "excerpts": {
+        "content": "$2",
+        "example": "3"
+      },
+      "bookmarks": {
+        "content": "$3",
+        "example": "2"
+      }
+    }
+  },
+  "vault_export_all": {
+    "message": "导出全部"
+  },
+  "vault_export_all_hint": {
+    "message": "导出当前视图全部条目"
+  },
+  "vault_export_selected": {
+    "message": "导出所选（$count$）",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "vault_export_selected_hint": {
+    "message": "导出已选的 $count$ 项",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
   "vault_delete_confirm": {
     "message": "删除这条摘录？之后将无法再找到它。"
   },

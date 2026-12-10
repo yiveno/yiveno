@@ -44,7 +44,6 @@ const props = withDefaults(
     selectedDetailExportIds: Set<string>
     /** 多选变更时递增，配合 v-memo 避免无关行重绘。 */
     detailExportSelectionRevision: number
-    deletingId: string | null
     /** 本 owner auto_extract URL 索引（徽标）。 */
     autoExtractIndex?: ReadonlyMap<string, AutoExtractIndexEntry>
     /** 书签索引节点表（文件夹路径现算；可空）。 */
@@ -80,24 +79,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
-  editNote: [
-    payload: {
-      memoryItemId: string
-      title: string
-      note: string
-    }
-  ]
-  deleteExcerpt: [memoryItemId: string]
   loadMore: []
 }>()
-
-/** 仅摘录行可删；书签管理归 Chrome。 */
-function emitDeleteExcerpt(row: ExcerptVaultListRow): void {
-  if (row.kind === 'bookmark') {
-    return
-  }
-  emit('deleteExcerpt', row.id)
-}
 
 const VIRTUAL_OVERSCAN = 8
 
@@ -377,7 +360,6 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     props.detailExportMode,
     props.detailExportSelectionRevision,
     isDetailExportSelected(row.id),
-    props.deletingId === row.id,
     excerptExtractHref(row),
     hoverActiveCardId.value === row.id,
     highlightTermsMemoKey.value
@@ -476,33 +458,6 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
                   t('vault_hover_label_note')
                 }}</span>
               </div>
-            </template>
-            <template v-if="!row.chromeOnly" #actions>
-              <AppIconButton
-                type="button"
-                :title="row.note ? t('vault_edit_note_aria') : t('vault_add_note_aria')"
-                :aria-label="row.note ? t('vault_edit_note_aria') : t('vault_add_note_aria')"
-                @click="
-                  emit('editNote', {
-                    memoryItemId: row.id,
-                    title: row.title || row.excerpt || row.subtitle,
-                    note: row.note ?? ''
-                  })
-                "
-              >
-                <AppIcon name="edit_note" size="20px" />
-              </AppIconButton>
-              <AppIconButton
-                v-if="row.kind !== 'bookmark'"
-                type="button"
-                tone="danger"
-                :title="t('vault_delete_excerpt_aria')"
-                :aria-label="t('vault_delete_excerpt_aria')"
-                :disabled="deletingId === row.id"
-                @click="emitDeleteExcerpt(row)"
-              >
-                <AppIcon name="delete" size="20px" />
-              </AppIconButton>
             </template>
           </AppVaultItemCard>
         </div>

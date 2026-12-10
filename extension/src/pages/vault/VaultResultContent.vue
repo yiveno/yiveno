@@ -40,7 +40,6 @@ const props = withDefaults(
     detailExportMode: boolean
     selectedDetailExportIds: Set<string>
     detailExportSelectionRevision: number
-    deletingId: string | null
     autoExtractIndex: ReadonlyMap<string, AutoExtractIndexEntry>
     bookmarkNodeById: ReadonlyMap<string, BookmarkVaultIndexNode> | null
     bookmarkSyncReady: boolean
@@ -73,14 +72,6 @@ const emit = defineEmits<{
   retryBookmarkImport: []
   loadMore: []
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
-  editNote: [
-    payload: {
-      memoryItemId: string
-      title: string
-      note: string
-    }
-  ]
-  deleteExcerpt: [memoryItemId: string]
   openBookmark: [
     payload: {
       url: string
@@ -274,7 +265,6 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :detail-export-mode="detailExportMode"
           :selected-detail-export-ids="selectedDetailExportIds"
           :detail-export-selection-revision="detailExportSelectionRevision"
-          :deleting-id="deletingId"
           :auto-extract-index="autoExtractIndex"
           :bookmark-node-by-id="bookmarkNodeById"
           :has-more="result.hasMore"
@@ -285,8 +275,6 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :list-aria-label="listAriaLabel"
           :highlight-terms="highlightTerms"
           @activate="(event, row) => emit('activate', event, row)"
-          @edit-note="payload => emit('editNote', payload)"
-          @delete-excerpt="id => emit('deleteExcerpt', id)"
           @load-more="emit('loadMore')"
         />
       </div>
@@ -350,7 +338,6 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         :detail-export-selection-revision="detailExportSelectionRevision"
         :auto-extract-index="autoExtractIndex"
         :highlight-terms="highlightTerms"
-        @edit-note="payload => emit('editNote', payload)"
         @open-bookmark="payload => emit('openBookmark', payload)"
         @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"
         @visible-row-count-change="count => emit('visibleRowCountChange', count)"

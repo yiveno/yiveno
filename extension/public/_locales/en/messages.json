@@ -2453,6 +2453,89 @@
   "vault_invalid_response": {
     "message": "Something went wrong loading this. Try again."
   },
+  "vault_batch_enter": {
+    "message": "Batch"
+  },
+  "vault_batch_enter_aria": {
+    "message": "Enter batch mode"
+  },
+  "vault_batch_enter_hint": {
+    "message": "Select multiple items to delete or export"
+  },
+  "vault_batch_selected_count": {
+    "message": "$count$ selected",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "vault_batch_select_all": {
+    "message": "Select all"
+  },
+  "vault_batch_select_all_hint": {
+    "message": "Select all items in this view"
+  },
+  "vault_batch_deselect_all": {
+    "message": "Clear selection"
+  },
+  "vault_batch_deselect_all_hint": {
+    "message": "Clear selection in this view"
+  },
+  "vault_batch_delete": {
+    "message": "Delete"
+  },
+  "vault_batch_actions_disabled_hint": {
+    "message": "Select at least one item"
+  },
+  "vault_batch_selection_cleared": {
+    "message": "Selection cleared — view changed"
+  },
+  "vault_batch_delete_confirm_title": {
+    "message": "Delete selected items?"
+  },
+  "vault_batch_delete_confirm_body": {
+    "message": "Delete $total$ items ($excerpts$ excerpts, $bookmarks$ bookmarks)? You will not be able to find them afterward.",
+    "placeholders": {
+      "total": {
+        "content": "$1",
+        "example": "5"
+      },
+      "excerpts": {
+        "content": "$2",
+        "example": "3"
+      },
+      "bookmarks": {
+        "content": "$3",
+        "example": "2"
+      }
+    }
+  },
+  "vault_export_all": {
+    "message": "Export all"
+  },
+  "vault_export_all_hint": {
+    "message": "Export all items in this view"
+  },
+  "vault_export_selected": {
+    "message": "Export selected ($count$)",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "vault_export_selected_hint": {
+    "message": "Export $count$ selected items",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
   "vault_delete_confirm": {
     "message": "Delete this excerpt? You will not be able to find it afterward."
   },

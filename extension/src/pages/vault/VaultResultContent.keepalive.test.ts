@@ -101,7 +101,6 @@ describe('VaultResultContent 树保活', () => {
             detailExportMode: false,
             selectedDetailExportIds: new Set<string>(),
             detailExportSelectionRevision: 0,
-            deletingId: null,
             autoExtractIndex: new Map(),
             bookmarkNodeById: null,
             bookmarkSyncReady: true,

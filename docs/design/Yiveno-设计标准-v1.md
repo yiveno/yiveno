@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.37
+# Yiveno 设计标准 v1.39
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -548,15 +548,24 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **已接入（P0）：** Vault / Side Panel Detail export（copy & download）；Settings 导出/导入/同步/清库等操作完成反馈。
 
-#### 6.2.4 Detail export 多选（条目即选择器）
+#### 6.2.4 Detail export / Vault 批量选中（条目即选择器）
 
-**交互：** 进入多选后点**条目主体**切换选中；**禁止**左侧插入勾选列导致布局横跳。选中态 = 描边/浅底 + 角标勾（overlay，不占流式宽度）。退出多选恢复「点即打开」。附注/删除/展开集合等行内钮仍独立可点。
+**共用交互：** 进入操作/多选后点**条目主体**切换选中；**禁止**左侧插入勾选列导致布局横跳。选中态 = 描边/浅底 + 角标勾（overlay，不占流式宽度；未选亦保留空框占位 → 模式切换零跳位）。主激活在操作模式带 `role="checkbox"` + `aria-checked`；空格切换。退出操作模式恢复「点即打开」。
 
-**范围：** Vault 摘录列表 · 书签树 · Side Panel Recall 结果卡（含 sibling）。
+**Vault（Normative · 批 V2）：**
 
-**底栏动效：** 进入多选时 `DetailExportBar` 经 `DetailExportBarDock` **自下而上滑入**（~280ms emphasized easing）；Cancel 离场 **向下滑出**（~220ms）。`prefers-reduced-motion` 时仅 opacity 淡入淡出。
+- **浏览模式**默认干净：卡片**无**悬浮操作项（附注/删除）；悬浮预览（600ms）只承载内容。
+- 顶栏 **批量**入口（icon + 可见文案；`title` / `aria-label` 中英齐全）进入操作模式。
+- 操作模式顶栏：已选 N（`aria-live`）+ 取消 + 全选/取消全选（仅当前视图可见可选项）+ 删除（选中 ≥1 可用，0 禁用并暴露原因）+ 导出菜单（所选 N；文案随模式切换）。
+- Esc 退出操作模式；切 tab / 改生效搜索词清空选中并轻提示。
+- 书签树：文件夹不可选，仅条目可选；与一键展开收起、树文本禁选协调；树与平铺共用同一选中状态源。
+- 删除确认写清数量与类型构成（摘录 X、书签 Y）；确认钮 danger、左取消右确认。导出走既有 detail export 格式；浏览模式「导出全部」、操作模式「导出所选」。
 
-**Side Panel 底栏 chrome（Normative）：** 多选时导出条属**底部 chrome 栈**（在 composer 之上：导出条 → 可选离线 hint → composer）。须**预留完整高度**（`flex-shrink: 0`），禁止被父 flex 压矮裁切；与 composer 纵向间距 ≥ `--space-sm`；`DetailExportBarDock` 稳态 `overflow: visible`，格式菜单（向上弹出）不得被 dock 裁切。Vault 仍用页面底槽固定高度，规则不变。
+**Side Panel：** 顶栏导出图标进入多选 → 底栏 `DetailExportBar`（Copy / Download / Cancel）。Recall 结果卡范围不变。
+
+**Side Panel 底栏动效：** 进入多选时 `DetailExportBar` 经 `DetailExportBarDock` **自下而上滑入**（~280ms emphasized easing）；Cancel 离场 **向下滑出**（~220ms）。`prefers-reduced-motion` 时仅 opacity 淡入淡出。
+
+**Side Panel 底栏 chrome（Normative）：** 多选时导出条属**底部 chrome 栈**（在 composer 之上：导出条 → 可选离线 hint → composer）。须**预留完整高度**（`flex-shrink: 0`），禁止被父 flex 压矮裁切；与 composer 纵向间距 ≥ `--space-sm`；`DetailExportBarDock` 稳态 `overflow: visible`，格式菜单（向上弹出）不得被 dock 裁切。
 
 **Side Panel 壳高 / composer 长高（Normative · Chromium 双店）：** `html`/`body`/`#app`/`.recall-shell` 锁在视口内（`height/max-height: 100%` + `overflow: hidden`），禁止文档被 focus 滚出。clue 输入为 **contenteditable**（非 textarea）；**不用** `field-sizing: content`（空态按长 placeholder 撑高 → 首字回落会在 Edge 窄栏触发整页下移）；空态固定单行 + `data-placeholder`，有字仅 JS `scrollHeight` 长高；`focus({ preventScroll: true })`。URL 原子芯片（favicon + 缩短 host/path，可异步换成库内/tab 标题）可内联于编辑器与用户气泡，**禁止**用几何 `transform` 做 hover；标题切换允许文案替换、不做位移动画。
 
@@ -923,6 +932,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.39  | 2026-12-10 | **Vault 批量选中批 V2**：§6.2.4 拆 Vault 浏览/操作模式（批量入口、角标勾 checkbox、Esc、视图切换清选中、删除构成确认、导出范围随模式）；浏览模式卡片无悬浮操作项；Side Panel 底栏多选口径不变                                                                                                                                                                                                                                                            |
 | v1.38  | 2026-12-10 | **视觉清单批 V1**：§6.2.6 结果卡悬停预览延迟钉 **600ms**；书签树节点文本禁选 + 工具区全部展开/收起（实现见 `BookmarkVaultTree`）                                                                                                                                                                                                                                                                                                                         |
 | v1.37  | 2026-12-10 | **Queue 2B-2**：机械门禁 ES-1（pages 模板 AST 红线）/ G-2+（加载文案 key 自动提取）/ G-5（遮罩禁 `--on-surface`，须 `--overlay-scrim`）/ G-7（input Enter + `isComposing`）                                                                                                                                                                                                                                                                              |
 | v1.36  | 2026-12-10 | **Queue 2B-1b**：Stylelint SL-2 启用；间距增补 `--space-indent` / `--space-section*` / `--space-hero*`；流体字号边界 `--text-fluid-*`；官网 stylelint glob 扩至 css                                                                                                                                                                                                                                                                                      |
