@@ -507,7 +507,7 @@ const syncLastPulledAtLabel = computed(() => {
                   <div class="settings-field-row__value">
                     <AppButton
                       type="button"
-                      variant="tonal"
+                      variant="outlined"
                       :busy="
                         reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
                       "
@@ -525,36 +525,39 @@ const syncLastPulledAtLabel = computed(() => {
             </div>
           </section>
 
-          <section class="settings-group" :aria-label="t('settings_tab_third_party')">
+          <!-- 分区标题 + card-stack：子组间距归 stack（md），勿嵌套 settings-group 压成 2xs -->
+          <section class="settings-third-party-block" :aria-label="t('settings_tab_third_party')">
             <h3 class="settings-group__label">{{ t('settings_tab_third_party') }}</h3>
-            <SettingsThirdPartySourceGroup
-              source="raindrop"
-              title-key="settings_data_import_raindrop"
-              guide-key="settings_third_party_import_raindrop_guide"
-              accept=".html,.htm,.csv,.json,text/html,text/csv,application/json"
-              :bind-file-input="bindRaindropFileInput"
-              :on-pick-file="handlePickRaindropImportFile"
-              :on-file-selected="handleRaindropFileSelected"
-            />
+            <div class="settings-card-stack">
+              <SettingsThirdPartySourceGroup
+                source="raindrop"
+                title-key="settings_data_import_raindrop"
+                guide-key="settings_third_party_import_raindrop_guide"
+                accept=".html,.htm,.csv,.json,text/html,text/csv,application/json"
+                :bind-file-input="bindRaindropFileInput"
+                :on-pick-file="handlePickRaindropImportFile"
+                :on-file-selected="handleRaindropFileSelected"
+              />
 
-            <SettingsThirdPartySourceGroup
-              source="pocket"
-              title-key="settings_data_import_pocket"
-              guide-key="settings_third_party_import_pocket_guide"
-              accept=".html,.htm,text/html"
-              :bind-file-input="bindPocketFileInput"
-              :on-pick-file="handlePickPocketImportFile"
-              :on-file-selected="handlePocketFileSelected"
-            />
+              <SettingsThirdPartySourceGroup
+                source="pocket"
+                title-key="settings_data_import_pocket"
+                guide-key="settings_third_party_import_pocket_guide"
+                accept=".html,.htm,text/html"
+                :bind-file-input="bindPocketFileInput"
+                :on-pick-file="handlePickPocketImportFile"
+                :on-file-selected="handlePocketFileSelected"
+              />
 
-            <AppButton
-              v-if="thirdPartyCorpusSummary === null && !thirdPartySummaryLoading"
-              type="button"
-              variant="outlined"
-              @click="loadThirdPartyCorpusSummary"
-            >
-              {{ t('action_retry') }}
-            </AppButton>
+              <AppButton
+                v-if="thirdPartyCorpusSummary === null && !thirdPartySummaryLoading"
+                type="button"
+                variant="outlined"
+                @click="loadThirdPartyCorpusSummary"
+              >
+                {{ t('action_retry') }}
+              </AppButton>
+            </div>
           </section>
         </div>
       </template>

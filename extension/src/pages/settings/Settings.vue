@@ -113,13 +113,16 @@ const {
 
 /*
  * 侧栏：随内容收缩；sticky 钉在壳内可视区（§6.3 一屏装下 + 溢出仍可见）
- * 勿被右栏高度拉成整列空壳
+ * max-height：栅格行高 100% 与视口扣页壳 padding 取小（矮屏独立滚动）
  */
 .settings-section-tabs {
   position: sticky;
   top: 0;
   align-self: start;
-  max-height: 100%;
+  max-height: min(
+    100%,
+    calc(100dvh - var(--page-shell-padding-top) - var(--page-shell-padding-bottom-compact))
+  );
   overflow: hidden auto;
 }
 

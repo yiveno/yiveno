@@ -276,6 +276,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 .app-section-tabs__tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
@@ -298,8 +299,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   cursor: pointer;
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
-    color var(--motion-duration-fast) var(--motion-easing-standard),
-    box-shadow var(--motion-duration-fast) var(--motion-easing-standard);
+    color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 /* 导航 icon 常态 accent；标签字色仍跟 tab（批 V6） */
@@ -330,9 +330,22 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   font-weight: var(--font-weight-semibold);
   color: var(--on-surface);
   background: var(--surface-accent-soft);
+}
 
-  /* 选中专属：内侧左缘 accent 条（非 hover 几何变换） */
-  box-shadow: inset var(--space-2xs) 0 0 0 var(--accent);
+/*
+ * 选中竖条：独立伪元素，避开 border-radius 对 inset 阴影的弯钩裁切
+ * （金库 card / 设置 plain 共用）
+ */
+.app-section-tabs__tab--active::before {
+  position: absolute;
+  top: var(--space-2xs);
+  bottom: var(--space-2xs);
+  left: 0;
+  width: var(--space-2xs);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--accent);
+  pointer-events: none;
+  content: '';
 }
 
 .app-section-tabs__tab--active:hover {

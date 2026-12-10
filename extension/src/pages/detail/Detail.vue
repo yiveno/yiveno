@@ -377,65 +377,360 @@ onMounted(() => {
 <template>
   <AppToastHost />
   <main class="detail-shell">
-    <header class="detail-header">
+    <!-- 顶栏与金库/设置同宽外层；阅读栏另居中，切页 Logo/右上图标零横跳 -->
+    <header class="detail-chrome-header">
       <AppPageHeader class="detail-header-top" @navigate-error="showToastError" />
-      <!-- 轻量返回金库：常驻路径（异常态另有 Open vault CTA） -->
-      <AppButton
-        type="button"
-        variant="text"
-        class="detail-back"
-        data-testid="detail-back-to-vault"
-        :title="t('detail_back_to_vault')"
-        :aria-label="t('detail_back_to_vault')"
-        @click="handleOpenVault"
-      >
-        {{ t('detail_back_to_vault') }}
-      </AppButton>
-      <h1 class="detail-title">{{ t('detail_title') }}</h1>
-      <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
-      <p
-        class="detail-subtitle detail-subtitle--slot"
-        :data-ready="detailSubtitleKey ? 'true' : 'false'"
-      >
-        <span v-if="detailSubtitleKey">{{ t(detailSubtitleKey) }}</span>
-      </p>
-      <!-- 仅 ready 态在页头报错；异常空态各自槽位已有 vaultOpenError -->
-      <p v-if="vaultOpenError && viewState === 'ready'" class="detail-action-error" role="alert">
-        {{ vaultOpenError }}
-      </p>
     </header>
 
-    <template v-if="viewState === 'loading'">
-      <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
-      <!-- D2：静态标签/附注标题/工具栏首帧定版；仅元信息与正文槽占位 -->
-      <article class="detail-article detail-pending" aria-hidden="true">
+    <div class="detail-reading">
+      <header class="detail-header">
+        <!-- 轻量返回金库：常驻路径（异常态另有 Open vault CTA） -->
+        <AppButton
+          type="button"
+          variant="text"
+          class="detail-back"
+          data-testid="detail-back-to-vault"
+          :title="t('detail_back_to_vault')"
+          :aria-label="t('detail_back_to_vault')"
+          @click="handleOpenVault"
+        >
+          <AppIcon name="arrow_left" size="18px" />
+          {{ t('detail_back_to_vault') }}
+        </AppButton>
+        <h1 class="detail-title">{{ t('detail_title') }}</h1>
+        <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
+        <p
+          class="detail-subtitle detail-subtitle--slot"
+          :data-ready="detailSubtitleKey ? 'true' : 'false'"
+        >
+          <span v-if="detailSubtitleKey">{{ t(detailSubtitleKey) }}</span>
+        </p>
+        <!-- 仅 ready 态在页头报错；异常空态各自槽位已有 vaultOpenError -->
+        <p v-if="vaultOpenError && viewState === 'ready'" class="detail-action-error" role="alert">
+          {{ vaultOpenError }}
+        </p>
+      </header>
+
+      <template v-if="viewState === 'loading'">
+        <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
+        <!-- D2：静态标签/附注标题/工具栏首帧定版；仅元信息与正文槽占位 -->
+        <article class="detail-article detail-pending" aria-hidden="true">
+          <div class="detail-meta">
+            <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
+            <span class="detail-value-slot detail-value-slot--page" />
+            <span class="detail-value-slot detail-value-slot--domain" />
+            <span class="detail-value-slot detail-value-slot--time" />
+          </div>
+
+          <div class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
+            <AppButton type="button" variant="outlined" disabled>
+              {{ t('detail_copy_original') }}
+            </AppButton>
+          </div>
+
+          <div class="detail-excerpt-body">
+            <div class="detail-value-slot detail-value-slot--body" />
+          </div>
+
+          <section class="detail-note" :aria-label="t('detail_note_label')">
+            <div class="detail-note-head">
+              <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+            </div>
+            <div class="detail-value-slot detail-value-slot--note" />
+          </section>
+
+          <div class="detail-actions">
+            <div class="detail-actions-primary">
+              <AppButton type="button" variant="filled" disabled>
+                <AppIcon name="open_in_new" size="18px" />
+                {{ t('detail_open_source') }}
+              </AppButton>
+            </div>
+            <AppIconButton
+              type="button"
+              class="detail-delete"
+              tone="danger"
+              disabled
+              :title="t('detail_delete')"
+              :aria-label="t('detail_delete')"
+            >
+              <AppIcon name="delete" size="20px" />
+            </AppIconButton>
+          </div>
+        </article>
+      </template>
+
+      <AppEmptyState
+        v-else-if="viewState === 'missing_id'"
+        icon="circle_alert"
+        role="alert"
+        :title="t('detail_missing_id_title')"
+        :description="t('detail_missing_id_body')"
+      >
+        <template #action>
+          <AppButton
+            type="button"
+            data-testid="detail-missing-id-open-vault"
+            :title="t('detail_open_vault')"
+            variant="outlined"
+            @click="handleOpenVault"
+          >
+            <AppIcon name="library_books" size="18px" />
+            {{ t('detail_open_vault') }}
+          </AppButton>
+          <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
+        </template>
+      </AppEmptyState>
+
+      <AppEmptyState
+        v-else-if="viewState === 'not_found'"
+        icon="search_x"
+        role="alert"
+        :title="t('detail_not_found_title')"
+        :description="errorMessage || t('detail_not_found_body')"
+      >
+        <template #action>
+          <AppButton
+            type="button"
+            data-testid="detail-not-found-retry"
+            :title="t('detail_retry')"
+            variant="outlined"
+            @click="loadDetail"
+          >
+            <AppIcon name="refresh" size="18px" />
+            {{ t('detail_retry') }}
+          </AppButton>
+          <AppButton
+            type="button"
+            data-testid="detail-not-found-open-vault"
+            :title="t('detail_open_vault')"
+            variant="outlined"
+            @click="handleOpenVault"
+          >
+            <AppIcon name="library_books" size="18px" />
+            {{ t('detail_open_vault') }}
+          </AppButton>
+          <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
+        </template>
+      </AppEmptyState>
+
+      <AppEmptyState
+        v-else-if="viewState === 'deleted'"
+        icon="inbox"
+        :title="t('detail_deleted_title')"
+        :description="t('detail_deleted_body')"
+      >
+        <template #action>
+          <AppButton
+            type="button"
+            :title="t('detail_open_vault')"
+            variant="outlined"
+            @click="handleOpenVault"
+          >
+            <AppIcon name="library_books" size="18px" />
+            {{ t('detail_open_vault') }}
+          </AppButton>
+          <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
+        </template>
+      </AppEmptyState>
+
+      <AppEmptyState
+        v-else-if="viewState === 'error'"
+        icon="circle_alert"
+        role="alert"
+        :title="t('detail_error_title')"
+        :description="errorMessage"
+      >
+        <template #action>
+          <AppButton
+            type="button"
+            data-testid="detail-error-retry"
+            :title="t('detail_retry')"
+            variant="outlined"
+            @click="loadDetail"
+          >
+            <AppIcon name="refresh" size="18px" />
+            {{ t('detail_retry') }}
+          </AppButton>
+        </template>
+      </AppEmptyState>
+
+      <AppEmptyState
+        v-else-if="viewState === 'wrong_type' && item"
+        icon="bookmark"
+        :title="t('detail_wrong_type_title')"
+        :description="t('detail_wrong_type_body')"
+      >
+        <template v-if="item.type === 'bookmark'" #action>
+          <AppButton
+            :href="item.payload.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="t('detail_open_bookmark')"
+            variant="outlined"
+          >
+            <AppIcon name="open_in_new" size="16px" />
+            {{ t('detail_open_bookmark') }}
+          </AppButton>
+        </template>
+      </AppEmptyState>
+
+      <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
         <div class="detail-meta">
           <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-          <span class="detail-value-slot detail-value-slot--page" />
-          <span class="detail-value-slot detail-value-slot--domain" />
-          <span class="detail-value-slot detail-value-slot--time" />
+          <span
+            v-if="reserveExtractedBadgeSlot"
+            class="detail-extracted-badge-slot"
+            :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
+          >
+            <button
+              v-if="showExtractedBadge"
+              type="button"
+              class="detail-extracted-badge"
+              :title="t('vault_extracted_badge')"
+              :aria-label="t('vault_extracted_badge')"
+              @click="openExtractDetail"
+            >
+              {{ t('vault_extracted_badge') }}
+            </button>
+          </span>
+          <span
+            v-if="excerpt.payload.pageTitle.trim()"
+            class="detail-page"
+            :title="excerpt.payload.pageTitle"
+          >
+            {{ excerpt.payload.pageTitle }}
+          </span>
+          <span
+            v-if="excerptSource?.sourceLabel"
+            class="detail-source-label"
+            :title="excerptSource.sourceLabel"
+          >
+            {{ excerptSource.sourceLabel }}
+          </span>
+          <span v-else-if="showManualSourceMeta" class="detail-source-manual">
+            {{ t('manual_excerpt_source_manual') }}
+          </span>
+          <span v-if="excerpt.payload.domain" class="detail-domain">{{
+            excerpt.payload.domain
+          }}</span>
+          <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
         </div>
 
-        <div class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
-          <AppButton type="button" variant="outlined" disabled>
+        <p v-if="excerpt.payload.contextBefore" class="detail-context">
+          …{{ excerpt.payload.contextBefore }}
+        </p>
+
+        <div v-if="excerptLooksMarkdown" class="detail-excerpt-toolbar">
+          <div
+            class="detail-excerpt-mode"
+            role="group"
+            :aria-label="t('detail_excerpt_view_mode_aria')"
+          >
+            <button
+              type="button"
+              class="detail-excerpt-mode__btn"
+              :aria-pressed="excerptViewMode === 'formatted'"
+              @click="excerptViewMode = 'formatted'"
+            >
+              {{ t('detail_excerpt_view_formatted') }}
+            </button>
+            <button
+              type="button"
+              class="detail-excerpt-mode__btn"
+              :aria-pressed="excerptViewMode === 'original'"
+              @click="excerptViewMode = 'original'"
+            >
+              {{ t('detail_excerpt_view_original') }}
+            </button>
+          </div>
+          <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
+            {{ t('detail_copy_original') }}
+          </AppButton>
+        </div>
+        <div v-else class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
+          <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
             {{ t('detail_copy_original') }}
           </AppButton>
         </div>
 
         <div class="detail-excerpt-body">
-          <div class="detail-value-slot detail-value-slot--body" />
+          <pre
+            v-if="excerptLooksMarkdown && excerptViewMode === 'original'"
+            class="detail-excerpt-original"
+            >{{ excerpt.payload.selectedText }}</pre>
+          <ExcerptMarkdownView
+            v-else-if="excerptLooksMarkdown"
+            :source="excerpt.payload.selectedText"
+          />
+          <ExcerptPlainView v-else :source="excerpt.payload.selectedText" />
         </div>
+
+        <p v-if="excerpt.payload.contextAfter" class="detail-context">
+          {{ excerpt.payload.contextAfter }}…
+        </p>
 
         <section class="detail-note" :aria-label="t('detail_note_label')">
           <div class="detail-note-head">
             <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+            <AppIconButton
+              v-if="!noteEditing"
+              type="button"
+              :title="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
+              :aria-label="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
+              @click="startNoteEdit($event)"
+            >
+              <AppIcon name="edit_note" size="20px" />
+            </AppIconButton>
           </div>
-          <div class="detail-value-slot detail-value-slot--note" />
+
+          <template v-if="noteEditing">
+            <AppTextarea
+              :id="NOTE_TEXTAREA_ID"
+              v-model="noteDraft"
+              :maxlength="NOTE_MAX_LENGTH"
+              :placeholder="t('selection_toolbar_note_placeholder')"
+              :disabled="noteSaving"
+              :aria-label="t('detail_note_label')"
+            />
+            <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
+            <div class="detail-note-actions">
+              <AppButton
+                type="button"
+                variant="outlined"
+                :disabled="noteSaving"
+                @click="cancelNoteEdit"
+              >
+                {{ t('common_cancel') }}
+              </AppButton>
+              <AppButton
+                type="button"
+                variant="filled"
+                :busy="noteSaving"
+                :busy-label="t('selection_toolbar_note_saving')"
+                @click="saveNote"
+              >
+                {{ t('selection_toolbar_note_save') }}
+              </AppButton>
+            </div>
+          </template>
+          <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
+          <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
         </section>
 
+        <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
+
         <div class="detail-actions">
+          <!-- 主 CTA 槽位恒占位：无原文时不卸高度，避免与 pending 帧重排 -->
           <div class="detail-actions-primary">
-            <AppButton type="button" variant="filled" disabled>
+            <AppButton
+              v-if="showOpenSource"
+              :href="excerpt.payload.sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="t('detail_open_source')"
+              variant="filled"
+            >
               <AppIcon name="open_in_new" size="18px" />
               {{ t('detail_open_source') }}
             </AppButton>
@@ -444,304 +739,16 @@ onMounted(() => {
             type="button"
             class="detail-delete"
             tone="danger"
-            disabled
-            :title="t('detail_delete')"
-            :aria-label="t('detail_delete')"
+            :title="deleting ? t('detail_deleting') : t('detail_delete')"
+            :aria-label="deleting ? t('detail_deleting') : t('detail_delete')"
+            :disabled="deleting"
+            @click="handleDelete"
           >
             <AppIcon name="delete" size="20px" />
           </AppIconButton>
         </div>
       </article>
-    </template>
-
-    <AppEmptyState
-      v-else-if="viewState === 'missing_id'"
-      icon="circle_alert"
-      role="alert"
-      :title="t('detail_missing_id_title')"
-      :description="t('detail_missing_id_body')"
-    >
-      <template #action>
-        <AppButton
-          type="button"
-          data-testid="detail-missing-id-open-vault"
-          :title="t('detail_open_vault')"
-          variant="outlined"
-          @click="handleOpenVault"
-        >
-          <AppIcon name="library_books" size="18px" />
-          {{ t('detail_open_vault') }}
-        </AppButton>
-        <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
-      </template>
-    </AppEmptyState>
-
-    <AppEmptyState
-      v-else-if="viewState === 'not_found'"
-      icon="search_x"
-      role="alert"
-      :title="t('detail_not_found_title')"
-      :description="errorMessage || t('detail_not_found_body')"
-    >
-      <template #action>
-        <AppButton
-          type="button"
-          data-testid="detail-not-found-retry"
-          :title="t('detail_retry')"
-          variant="outlined"
-          @click="loadDetail"
-        >
-          <AppIcon name="refresh" size="18px" />
-          {{ t('detail_retry') }}
-        </AppButton>
-        <AppButton
-          type="button"
-          data-testid="detail-not-found-open-vault"
-          :title="t('detail_open_vault')"
-          variant="outlined"
-          @click="handleOpenVault"
-        >
-          <AppIcon name="library_books" size="18px" />
-          {{ t('detail_open_vault') }}
-        </AppButton>
-        <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
-      </template>
-    </AppEmptyState>
-
-    <AppEmptyState
-      v-else-if="viewState === 'deleted'"
-      icon="inbox"
-      :title="t('detail_deleted_title')"
-      :description="t('detail_deleted_body')"
-    >
-      <template #action>
-        <AppButton
-          type="button"
-          :title="t('detail_open_vault')"
-          variant="outlined"
-          @click="handleOpenVault"
-        >
-          <AppIcon name="library_books" size="18px" />
-          {{ t('detail_open_vault') }}
-        </AppButton>
-        <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
-      </template>
-    </AppEmptyState>
-
-    <AppEmptyState
-      v-else-if="viewState === 'error'"
-      icon="circle_alert"
-      role="alert"
-      :title="t('detail_error_title')"
-      :description="errorMessage"
-    >
-      <template #action>
-        <AppButton
-          type="button"
-          data-testid="detail-error-retry"
-          :title="t('detail_retry')"
-          variant="outlined"
-          @click="loadDetail"
-        >
-          <AppIcon name="refresh" size="18px" />
-          {{ t('detail_retry') }}
-        </AppButton>
-      </template>
-    </AppEmptyState>
-
-    <AppEmptyState
-      v-else-if="viewState === 'wrong_type' && item"
-      icon="bookmark"
-      :title="t('detail_wrong_type_title')"
-      :description="t('detail_wrong_type_body')"
-    >
-      <template v-if="item.type === 'bookmark'" #action>
-        <AppButton
-          :href="item.payload.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          :title="t('detail_open_bookmark')"
-          variant="outlined"
-        >
-          <AppIcon name="open_in_new" size="16px" />
-          {{ t('detail_open_bookmark') }}
-        </AppButton>
-      </template>
-    </AppEmptyState>
-
-    <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
-      <div class="detail-meta">
-        <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-        <span
-          v-if="reserveExtractedBadgeSlot"
-          class="detail-extracted-badge-slot"
-          :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
-        >
-          <button
-            v-if="showExtractedBadge"
-            type="button"
-            class="detail-extracted-badge"
-            :title="t('vault_extracted_badge')"
-            :aria-label="t('vault_extracted_badge')"
-            @click="openExtractDetail"
-          >
-            {{ t('vault_extracted_badge') }}
-          </button>
-        </span>
-        <span
-          v-if="excerpt.payload.pageTitle.trim()"
-          class="detail-page"
-          :title="excerpt.payload.pageTitle"
-        >
-          {{ excerpt.payload.pageTitle }}
-        </span>
-        <span
-          v-if="excerptSource?.sourceLabel"
-          class="detail-source-label"
-          :title="excerptSource.sourceLabel"
-        >
-          {{ excerptSource.sourceLabel }}
-        </span>
-        <span v-else-if="showManualSourceMeta" class="detail-source-manual">
-          {{ t('manual_excerpt_source_manual') }}
-        </span>
-        <span v-if="excerpt.payload.domain" class="detail-domain">{{
-          excerpt.payload.domain
-        }}</span>
-        <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
-      </div>
-
-      <p v-if="excerpt.payload.contextBefore" class="detail-context">
-        …{{ excerpt.payload.contextBefore }}
-      </p>
-
-      <div v-if="excerptLooksMarkdown" class="detail-excerpt-toolbar">
-        <div
-          class="detail-excerpt-mode"
-          role="group"
-          :aria-label="t('detail_excerpt_view_mode_aria')"
-        >
-          <button
-            type="button"
-            class="detail-excerpt-mode__btn"
-            :aria-pressed="excerptViewMode === 'formatted'"
-            @click="excerptViewMode = 'formatted'"
-          >
-            {{ t('detail_excerpt_view_formatted') }}
-          </button>
-          <button
-            type="button"
-            class="detail-excerpt-mode__btn"
-            :aria-pressed="excerptViewMode === 'original'"
-            @click="excerptViewMode = 'original'"
-          >
-            {{ t('detail_excerpt_view_original') }}
-          </button>
-        </div>
-        <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
-          {{ t('detail_copy_original') }}
-        </AppButton>
-      </div>
-      <div v-else class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
-        <AppButton type="button" variant="outlined" @click="copySelectedTextOriginal">
-          {{ t('detail_copy_original') }}
-        </AppButton>
-      </div>
-
-      <div class="detail-excerpt-body">
-        <pre
-          v-if="excerptLooksMarkdown && excerptViewMode === 'original'"
-          class="detail-excerpt-original"
-          >{{ excerpt.payload.selectedText }}</pre>
-        <ExcerptMarkdownView
-          v-else-if="excerptLooksMarkdown"
-          :source="excerpt.payload.selectedText"
-        />
-        <ExcerptPlainView v-else :source="excerpt.payload.selectedText" />
-      </div>
-
-      <p v-if="excerpt.payload.contextAfter" class="detail-context">
-        {{ excerpt.payload.contextAfter }}…
-      </p>
-
-      <section class="detail-note" :aria-label="t('detail_note_label')">
-        <div class="detail-note-head">
-          <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
-          <AppIconButton
-            v-if="!noteEditing"
-            type="button"
-            :title="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-            :aria-label="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
-            @click="startNoteEdit($event)"
-          >
-            <AppIcon name="edit_note" size="20px" />
-          </AppIconButton>
-        </div>
-
-        <template v-if="noteEditing">
-          <AppTextarea
-            :id="NOTE_TEXTAREA_ID"
-            v-model="noteDraft"
-            :maxlength="NOTE_MAX_LENGTH"
-            :placeholder="t('selection_toolbar_note_placeholder')"
-            :disabled="noteSaving"
-            :aria-label="t('detail_note_label')"
-          />
-          <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
-          <div class="detail-note-actions">
-            <AppButton
-              type="button"
-              variant="outlined"
-              :disabled="noteSaving"
-              @click="cancelNoteEdit"
-            >
-              {{ t('common_cancel') }}
-            </AppButton>
-            <AppButton
-              type="button"
-              variant="filled"
-              :busy="noteSaving"
-              :busy-label="t('selection_toolbar_note_saving')"
-              @click="saveNote"
-            >
-              {{ t('selection_toolbar_note_save') }}
-            </AppButton>
-          </div>
-        </template>
-        <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
-        <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
-      </section>
-
-      <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
-
-      <div class="detail-actions">
-        <!-- 主 CTA 槽位恒占位：无原文时不卸高度，避免与 pending 帧重排 -->
-        <div class="detail-actions-primary">
-          <AppButton
-            v-if="showOpenSource"
-            :href="excerpt.payload.sourceUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            :title="t('detail_open_source')"
-            variant="filled"
-          >
-            <AppIcon name="open_in_new" size="18px" />
-            {{ t('detail_open_source') }}
-          </AppButton>
-        </div>
-        <AppIconButton
-          type="button"
-          class="detail-delete"
-          tone="danger"
-          :title="deleting ? t('detail_deleting') : t('detail_delete')"
-          :aria-label="deleting ? t('detail_deleting') : t('detail_delete')"
-          :disabled="deleting"
-          @click="handleDelete"
-        >
-          <AppIcon name="delete" size="20px" />
-        </AppIconButton>
-      </div>
-    </article>
+    </div>
 
     <AppConfirmModal
       :open="deleteConfirmOpen"
@@ -763,7 +770,9 @@ onMounted(() => {
 .detail-shell {
   box-sizing: border-box;
   width: 100%;
-  max-width: 720px;
+
+  /* 与金库/设置同宽外层，顶栏 Logo/右上图标切页零横跳 */
+  max-width: 960px;
   min-height: 100vh;
   margin: 0 auto;
   padding: var(--page-shell-padding-top) var(--page-shell-padding-x)
@@ -771,12 +780,24 @@ onMounted(() => {
   color: var(--on-surface);
 }
 
-.detail-header {
-  margin-bottom: var(--space-lg);
+.detail-chrome-header {
+  margin-bottom: var(--space-2xs);
 }
 
 .detail-header-top {
-  margin-bottom: var(--space-2xs);
+  margin-bottom: 0;
+}
+
+/* 返回链 + 标题 + 阅读卡：单栏阅读宽居中 */
+.detail-reading {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.detail-header {
+  margin-bottom: var(--space-lg);
 }
 
 .detail-back {
@@ -939,8 +960,8 @@ onMounted(() => {
   align-items: center;
   gap: var(--space-sm);
 
-  /* 与 Markdown 双钮工具栏同高，plain/markdown 切换零增高 */
-  min-height: 2.5rem;
+  /* 与 AppButton outlined（min-height 40px）同高，排版分段 ↔ 复制原文零错位 */
+  min-height: 40px;
 }
 
 .detail-excerpt-toolbar--plain {
@@ -949,15 +970,20 @@ onMounted(() => {
 
 .detail-excerpt-mode {
   display: inline-flex;
+  align-items: stretch;
   gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: 40px;
   padding: var(--space-2xs);
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
 }
 
 .detail-excerpt-mode__btn {
+  display: inline-flex;
+  align-items: center;
   margin: 0;
-  padding: var(--space-2xs) var(--space-sm);
+  padding: 0 var(--space-sm);
   border: 0;
   border-radius: var(--radius-xs);
   font: inherit;

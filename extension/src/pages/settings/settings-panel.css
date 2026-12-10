@@ -124,6 +124,13 @@ button.settings-privacy-banner__link {
   gap: var(--space-md);
 }
 
+/** 第三方数据：区标题 + card-stack；子来源间距归 stack，不嵌套 settings-group */
+.settings-third-party-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
 /** 数据分区等：分组标题 + 单卡内多行（Meta 式分组，非单行散卡） */
 .settings-group {
   display: flex;

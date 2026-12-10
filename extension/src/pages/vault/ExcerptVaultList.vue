@@ -366,14 +366,26 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
   ]
 }
 
-/** 页脚：有来源 URL / 域名 / 来源说明 / 备注任一时渲染来源行。 */
+/**
+ * 页脚：摘录恒显元信息行（手动无来源补「手动」→ 与有来源卡对称、等高零空底）；
+ * 书签等仍按来源/备注有值才显。
+ */
 function showSourceFooter(row: ExcerptVaultListRow): boolean {
+  if (row.kind === 'text_excerpt') {
+    return true
+  }
   return Boolean(row.sourceUrl || row.domain || row.sourceLabel || row.note)
 }
 
-/** 页脚文案：域名优先，否则来源说明。 */
+/** 页脚文案：域名优先，否则来源说明；摘录无来源时补手动占位。 */
 function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
-  return row.domain || row.sourceLabel || null
+  if (row.domain || row.sourceLabel) {
+    return row.domain || row.sourceLabel || null
+  }
+  if (row.kind === 'text_excerpt') {
+    return t('manual_excerpt_source_manual')
+  }
+  return null
 }
 </script>
 

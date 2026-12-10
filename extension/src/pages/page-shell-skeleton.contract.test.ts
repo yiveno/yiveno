@@ -31,24 +31,29 @@ describe('全站骨架 · 页头两行（§6.3.0）', () => {
 })
 
 describe('全站骨架 · Settings 左栏 sticky（§6.3.1）', () => {
-  it('settings-section-tabs 使用 position sticky', () => {
+  it('settings-section-tabs 使用 position sticky + max-height 矮屏滚动兜底', () => {
     const source = readFileSync(resolve(pagesDir, 'settings/Settings.vue'), 'utf8')
     expect(source).toMatch(/\.settings-section-tabs\s*\{[\s\S]*?position:\s*sticky/)
     expect(source).toMatch(/\.settings-section-tabs\s*\{[\s\S]*?top:\s*0/)
+    expect(source).toMatch(/\.settings-section-tabs\s*\{[\s\S]*?max-height:\s*min\(/)
+    expect(source).toMatch(/\.settings-section-tabs\s*\{[\s\S]*?overflow:\s*hidden\s+auto/)
   })
 })
 
-describe('全站骨架 · Detail 居中与返回金库（§6.3.2）', () => {
-  it('detail-shell 宽屏居中（width 100% + max-width + margin auto）', () => {
+describe('全站骨架 · Detail 同宽顶栏与返回金库（§6.3.2）', () => {
+  it('detail-shell 与双栏壳同宽 960；阅读栏 720 居中', () => {
     const source = readFileSync(resolve(pagesDir, 'detail/Detail.vue'), 'utf8')
     expect(source).toMatch(/\.detail-shell\s*\{[\s\S]*?width:\s*100%/)
-    expect(source).toMatch(/\.detail-shell\s*\{[\s\S]*?max-width:\s*720px/)
+    expect(source).toMatch(/\.detail-shell\s*\{[\s\S]*?max-width:\s*960px/)
     expect(source).toMatch(/\.detail-shell\s*\{[\s\S]*?margin:\s*0\s+auto/)
+    expect(source).toMatch(/\.detail-reading\s*\{[\s\S]*?max-width:\s*720px/)
+    expect(source).toMatch(/\.detail-reading\s*\{[\s\S]*?margin:\s*0\s+auto/)
   })
 
-  it('页头有轻量返回金库并绑 handleOpenVault', () => {
+  it('页头有轻量返回金库（左箭头）并绑 handleOpenVault', () => {
     const source = readFileSync(resolve(pagesDir, 'detail/Detail.vue'), 'utf8')
     expect(source).toMatch(/data-testid="detail-back-to-vault"[\s\S]*?@click="handleOpenVault"/)
     expect(source).toContain("t('detail_back_to_vault')")
+    expect(source).toMatch(/name="arrow_left"/)
   })
 })

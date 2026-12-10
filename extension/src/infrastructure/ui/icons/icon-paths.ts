@@ -9,6 +9,7 @@ export type AppIconNode = readonly [tag: string, attrs: Readonly<Record<string, 
 export const APP_ICON_NAMES = [
   'account_circle',
   'arrow_downward',
+  'arrow_left',
   'arrow_up_right',
   'arrow_upward',
   'bell',
@@ -79,6 +80,7 @@ export const APP_ICON_VIEW_BOX = '0 0 24 24'
 export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   account_circle: 'CircleUser',
   arrow_downward: 'ArrowDown',
+  arrow_left: 'ArrowLeft',
   arrow_up_right: 'ArrowUpRight',
   arrow_upward: 'ArrowUp',
   bell: 'Bell',
@@ -153,6 +155,11 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
   arrow_downward: [
     ['path', { d: 'm19 12-7 7-7-7' }],
     ['path', { d: 'M12 5v14' }]
+  ] as const,
+  /** Lucide ArrowLeft：详情返回金库等回退通识箭头 */
+  arrow_left: [
+    ['path', { d: 'm12 19-7-7 7-7' }],
+    ['path', { d: 'M19 12H5' }]
   ] as const,
   /** Lucide ArrowUpRight：外链 / 新开页通识箭头（非 ExternalLink 方框款） */
   arrow_up_right: [

@@ -42,7 +42,7 @@ describe('AppSectionTabs 样式契约（F3）', () => {
     )
   })
 
-  it('hover 用 surface-chrome；选中用 accent-soft + inset 左缘条（§6.3.1）', () => {
+  it('hover 用 surface-chrome；选中用 accent-soft + 伪元素左缘竖条（§6.3.1）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
     expect(source).toMatch(
       /\.app-section-tabs__tab:hover\s*\{[\s\S]*?background:\s*var\(--surface-chrome\)/
@@ -50,7 +50,15 @@ describe('AppSectionTabs 样式契约（F3）', () => {
     expect(source).toMatch(
       /\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
     )
+    expect(source).toMatch(/\.app-section-tabs__tab--active::before\s*\{/)
     expect(source).toMatch(
+      /\.app-section-tabs__tab--active::before\s*\{[\s\S]*?width:\s*var\(--space-2xs\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs__tab--active::before\s*\{[\s\S]*?background:\s*var\(--accent\)/
+    )
+    // 禁止再靠 inset 阴影做选中条（圆角弯钩裁切）
+    expect(source).not.toMatch(
       /\.app-section-tabs__tab--active\s*\{[\s\S]*?box-shadow:\s*inset\s+var\(--space-2xs\)/
     )
   })
