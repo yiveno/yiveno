@@ -210,12 +210,12 @@ export const PRODUCTION_SECRET_NAME_SET = Object.freeze(
 
 export const WRANGLER_VAR_DIFF_ALLOWLIST = Object.freeze({
   productionOnly: Object.freeze(['AI_CLUE_PROXY_ENABLED']),
-  valueDiffs: Object.freeze(['SUPABASE_URL', 'SUPABASE_ANON_KEY'])
+  // DODO：生产可 live_mode、开发可 test_mode 并存；本批只解除自锁，不切换生产值
+  valueDiffs: Object.freeze(['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'DODO_PAYMENTS_ENVIRONMENT'])
 })
 
 /** @type {readonly string[]} */
 export const CRITICAL_WRANGLER_EQUAL_KEYS = Object.freeze([
-  'DODO_PAYMENTS_ENVIRONMENT',
   'AI_PROVIDER',
   'AI_HOSTED_MODEL',
   'AI_HOSTED_MONTHLY_QUOTA'

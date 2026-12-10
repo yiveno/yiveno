@@ -314,14 +314,27 @@ async function listAllMemoryItemRowsForOwner(
   return rows
 }
 
+/** 默认 upsert 批大小；单测可经 options.batchSize 缩小以注入「第二批失败」。 */
+export const MEMORY_UPSERT_BATCH_SIZE = 2000
+
 /** Upsert 批量 MemoryItem（调用方已校验 owner）；自动按批切开。 */
-export async function upsertMemoryItems(env: Env, items: MemoryItem[]): Promise<number> {
+export async function upsertMemoryItems(
+  env: Env,
+  items: MemoryItem[],
+  options: {
+    /** 覆盖默认批大小（仅测试注入用） */
+    batchSize?: number
+  } = {}
+): Promise<number> {
   if (items.length === 0) {
     return 0
   }
 
   const supabase = requireClient(env)
-  const batchSize = 2000
+  const batchSize =
+    typeof options.batchSize === 'number' && options.batchSize > 0
+      ? options.batchSize
+      : MEMORY_UPSERT_BATCH_SIZE
   for (let i = 0; i < items.length; i += batchSize) {
     const slice = items.slice(i, i + batchSize)
     const rows = slice.map(item => memoryItemToRow(item))
@@ -351,6 +364,8 @@ export async function replaceMemoryItems(
      * 默认 false：防止误把 454 盖成 5。
      */
     allowDestructiveShrink?: boolean
+    /** 覆盖 upsert 批大小（仅测试注入用） */
+    upsertBatchSize?: number
   } = {}
 ): Promise<{ backupId: string; written: number }> {
   const supabase = requireClient(env)
@@ -390,23 +405,64 @@ export async function replaceMemoryItems(
     throw new Error('memory_backup_failed')
   }
 
-  const { error: deleteError } = await supabase
-    .from('memory_items')
-    .delete()
-    .eq('owner_id', ownerId)
-  if (deleteError) {
-    logErrorMessage('[MemorySync] replace 删除失败', { detail: deleteError.message, ownerId })
-    throw new Error('memory_replace_failed')
+  // 非破坏顺序：先 upsert 新集 → 校验条数 → 再删不在新集的旧行。
+  // 中途 upsert 失败时云端旧集合仍完整（可能多出已写入的新 id，但旧行不丢）。
+  if (items.length > 0) {
+    await upsertMemoryItems(env, items, {
+      ...(typeof options.upsertBatchSize === 'number' ? { batchSize: options.upsertBatchSize } : {})
+    })
   }
 
-  if (items.length > 0) {
-    await upsertMemoryItems(env, items)
+  const incomingIds = [...new Set(items.map(item => item.id))]
+  const verifyBatchSize = 200
+  let verified = 0
+  for (let i = 0; i < incomingIds.length; i += verifyBatchSize) {
+    const slice = incomingIds.slice(i, i + verifyBatchSize)
+    const { count, error: verifyError } = await supabase
+      .from('memory_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('owner_id', ownerId)
+      .in('id', slice)
+    if (verifyError || count !== slice.length) {
+      logErrorMessage('[MemorySync] replace 校验新集失败', {
+        detail: verifyError?.message,
+        ownerId,
+        expected: slice.length,
+        actual: count ?? null
+      })
+      throw new Error('memory_replace_verify_failed')
+    }
+    verified += count ?? 0
+  }
+  if (verified !== incomingIds.length) {
+    throw new Error('memory_replace_verify_failed')
+  }
+
+  const incomingIdSet = new Set(incomingIds)
+  const staleIds = snapshot.map(row => row.id).filter(id => !incomingIdSet.has(id))
+  const deleteBatchSize = 500
+  for (let i = 0; i < staleIds.length; i += deleteBatchSize) {
+    const slice = staleIds.slice(i, i + deleteBatchSize)
+    const { error: deleteError } = await supabase
+      .from('memory_items')
+      .delete()
+      .eq('owner_id', ownerId)
+      .in('id', slice)
+    if (deleteError) {
+      logErrorMessage('[MemorySync] replace 删除旧行失败', {
+        detail: deleteError.message,
+        ownerId,
+        count: slice.length
+      })
+      throw new Error('memory_replace_failed')
+    }
   }
 
   info('[MemorySync] replace 完成', {
     ownerId,
     backupId: backup.id,
-    written: items.length
+    written: items.length,
+    deletedStale: staleIds.length
   })
 
   return { backupId: backup.id, written: items.length }

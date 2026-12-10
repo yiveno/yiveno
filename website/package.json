@@ -20,7 +20,7 @@
     "preview": "astro preview",
     "test": "vitest run",
     "test:run": "vitest run",
-    "deploy": "bun run build:prod && bunx wrangler pages deploy dist --project-name yiveno-website --branch main --commit-dirty=true"
+    "deploy": "bun ../scripts/require-clean-worktree.mjs --label=deploy:web && bun run build:prod && bunx wrangler pages deploy dist --project-name yiveno-website --branch main"
   },
   "dependencies": {
     "@astrojs/vue": "^7.1.6",

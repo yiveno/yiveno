@@ -105,6 +105,10 @@ jobs:
       - name: Build extension
         run: cd extension && bun run build
 
+      # 生产编译闭包校验（只验 compile，不替代本机 pack:store / 不改 Agent 不打包规则）
+      - name: Production compile closure
+        run: bun run --cwd extension build:prod:compile
+
       # 扩展产物在仓库根 dist/（extension/vite OUT_DIR），不是 extension/dist
       - name: Verify dist
         run: |

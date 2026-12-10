@@ -514,11 +514,22 @@ function checkEnvExample() {
   }
 }
 
+/** DODO 环境：允许生产/开发值差，禁止回 CRITICAL 等值锁。 */
+function checkDodoEnvironmentDiffPolicy() {
+  if (CRITICAL_WRANGLER_EQUAL_KEYS.includes('DODO_PAYMENTS_ENVIRONMENT')) {
+    fail('DODO_PAYMENTS_ENVIRONMENT must not be in CRITICAL_WRANGLER_EQUAL_KEYS')
+  }
+  if (!WRANGLER_VAR_DIFF_ALLOWLIST.valueDiffs.includes('DODO_PAYMENTS_ENVIRONMENT')) {
+    fail('DODO_PAYMENTS_ENVIRONMENT must be in WRANGLER_VAR_DIFF_ALLOWLIST.valueDiffs')
+  }
+}
+
 function main() {
   console.log(`Env contract check${writeDocs ? ' (--write-docs)' : ''}`)
 
   checkTableSelfConsistency()
   checkWranglerDualSets()
+  checkDodoEnvironmentDiffPolicy()
   checkSupabaseProfileSplit()
   checkWorkerDeclaredKeys()
   checkOrWriteDocsTable()

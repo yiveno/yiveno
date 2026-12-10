@@ -1345,14 +1345,15 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
 export async function handleSetMcpReadOnly(enabled: boolean): Promise<SetMcpReadOnlyResponse> {
   const startedAt = flowStart('Mcp', 'SET_MCP_READ_ONLY', { enabled })
   try {
-    const session = await getAuthSession()
-    if (!session?.accessToken) {
+    // 与其它账户 handler 一致：优先 device token，迁移窗回退 Supabase access
+    const token = await requireAccessToken()
+    if (!token) {
       flowOk('Mcp', 'SET_MCP_READ_ONLY', startedAt, { reason: 'not_signed_in', enabled })
-      // 未登录仅本机门禁；云端 MCP 不可用
+      // 真未登录仅本机门禁；云端 MCP 不可用
       return { ok: true, enabled }
     }
     const remote = await putMcpReadOnlyRemote({
-      accessToken: session.accessToken,
+      accessToken: token.accessToken,
       enabled
     })
     if (!remote.ok) {

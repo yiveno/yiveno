@@ -54,10 +54,12 @@ export async function handleResolveCaptureEcho(
       return { ok: true, echo: null }
     }
 
+    // 回响候选 = 已入库 Memory 仅；显式关闭书签并集（Vault/Omnibox 默认仍并集）
     const result = await searchVaultByOmniboxKeyword({
       query,
       limit: 50,
-      offset: 0
+      offset: 0,
+      includeChromeBookmarkLeaves: false
     })
     const hit = resolveCaptureEcho({
       selectedText: input.selectedText,

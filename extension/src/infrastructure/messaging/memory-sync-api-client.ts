@@ -15,6 +15,9 @@ function getApiBaseUrl(): string {
   return fromEnv ? fromEnv.replace(/\/$/, '') : 'http://localhost:8787'
 }
 
+/** 云同步 HTTP 超时（避免永久挂死）；超时走既有 classifyFetchFailure → timeout。 */
+export const MEMORY_SYNC_FETCH_TIMEOUT_MS = 30_000
+
 /**
  * v1：embedding 仅本机；上云前剥离，避免大向量同步与跨端模型不一致。
  * 摘录 `dedupeSourceKey` 亦为本机派生索引键，不上云（Worker schema 不含该字段；拉回由落盘入口补键）。
@@ -60,6 +63,7 @@ async function memorySyncFetch<T>(
   try {
     response = await fetch(url, {
       ...init,
+      signal: init?.signal ?? AbortSignal.timeout(MEMORY_SYNC_FETCH_TIMEOUT_MS),
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${accessToken}`,
@@ -231,6 +235,7 @@ export async function deleteRemoteAccount(
     try {
       response = await fetch(url, {
         method: 'POST',
+        signal: AbortSignal.timeout(MEMORY_SYNC_FETCH_TIMEOUT_MS),
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${accessToken}`

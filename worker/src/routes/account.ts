@@ -1,6 +1,6 @@
 /**
  * 账户路由：删除账号、订阅状态、只读 MCP 开关等。
- * `/subscription`：扩展向，过渡期双栈；其余仍 supabaseAuth（官网主路径）。
+ * 扩展主路径（subscription / mcp / delete）均双栈 Bearer；mcp / delete 拒绝匿名。
  */
 
 import { Hono } from 'hono'
@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { deleteAccountForOwner } from '../data-access/account-delete'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
-import { supabaseAuth } from '../middleware/supabase-auth'
+import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { putMcpReadOnlyEnabled } from '../services/mcp/mcp-preference-kv'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -56,8 +56,11 @@ const McpPreferenceBodySchema = z.object({
 /**
  * PUT /api/account/mcp
  * 同步 Settings「只读 MCP」开关到 AI_USAGE_KV（供 /api/mcp 门禁）。
+ * 双栈 Bearer；匿名 device token → 403 anonymous_not_allowed。
  */
-accountRouter.put('/mcp', supabaseAuth(), async c => {
+accountRouter.put('/mcp', deviceAuthOrSupabaseAuth(), async c => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
   const userId = c.get('supabaseUserId')
   let body: unknown
   try {
@@ -81,8 +84,11 @@ accountRouter.put('/mcp', supabaseAuth(), async c => {
 /**
  * POST /api/account/delete
  * 删除云端 Memory/backups 并注销 Auth 用户（不可恢复）。
+ * 双栈 Bearer；匿名 device token → 403 anonymous_not_allowed。
  */
-accountRouter.post('/delete', supabaseAuth(), async c => {
+accountRouter.post('/delete', deviceAuthOrSupabaseAuth(), async c => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
   const userId = c.get('supabaseUserId')
   try {
     const result = await deleteAccountForOwner(c.env, userId)

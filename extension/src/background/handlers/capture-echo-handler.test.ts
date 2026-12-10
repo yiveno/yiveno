@@ -127,6 +127,9 @@ describe('handleResolveCaptureEcho', () => {
     expect(response.echo.openHref).toBe('https://example.com/open')
     expect(response.echo.tier).toBe(0)
     expect(recordShownMock).not.toHaveBeenCalled()
+    expect(searchVaultMock).toHaveBeenCalledWith(
+      expect.objectContaining({ includeChromeBookmarkLeaves: false })
+    )
   })
 
   it('冷却期内同条 → echo null、不返回命中', async () => {

@@ -5,6 +5,7 @@
 
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { resolveMemoryItemSavedAtMs } from '@/core/memory/memory-item-saved-at'
+import { isVaultSyntheticBookmarkItem } from '@/core/memory/vault-asset-union'
 import { collectFilterIndexFields, normalizeRecallText } from '@/core/recall/keyword-filter'
 import {
   fieldCorroboratesTerm,
@@ -232,6 +233,10 @@ export function resolveCaptureEcho(input: ResolveCaptureEchoInput): CaptureEchoH
 
   for (const item of input.candidates) {
     if (excludeId && item.id === excludeId) {
+      continue
+    }
+    // 合成书签伪条目永不入回响（缺 dateAdded 时曾用 epoch0 绕过 7 天窗）
+    if (isVaultSyntheticBookmarkItem(item)) {
       continue
     }
     // 同选区正文去重键（刚存或历史重复摘录）

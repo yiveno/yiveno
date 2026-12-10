@@ -1,6 +1,7 @@
 /**
  * 暗线研究接收端（匿名汇总草图 · ADR-027）。
- * 鉴权：Supabase Bearer（仅登录，无 Pro 门禁）；数据面经 service role。
+ * 鉴权：双栈 Bearer（扩展 device token / 官网 Supabase）；须正式账号，匿名 403。
+ * 数据面经 service role；无 Pro 门禁。
  */
 
 import { Hono } from 'hono'
@@ -10,7 +11,8 @@ import {
   deleteAllDualThreadSketchesForUser,
   upsertDualThreadSketch
 } from '../data-access/dual-thread-sketches'
-import { supabaseAuth } from '../middleware/supabase-auth'
+import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
+import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -20,12 +22,18 @@ type ResearchVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
+    deviceIsAnonymous?: boolean
   }
 }
 
 export const researchRouter = new Hono<ResearchVars>()
 
-researchRouter.use('*', supabaseAuth())
+researchRouter.use('*', deviceAuthOrSupabaseAuth())
+researchRouter.use('*', async (c, next) => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
+  return next()
+})
 
 /** 与扩展 DualThreadAggregateSketchSchema 同形（Worker 不可 import 扩展）。 */
 export const DualThreadAggregateSketchBodySchema = z

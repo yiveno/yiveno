@@ -17,9 +17,14 @@ export interface SearchVaultByKeywordInput {
   offset: number
   /**
    * 可选：调用方已持有的书签树叶子（避免 UI 已加载树时 SW 再拉一次）。
-   * 未传则本函数自行只读加载 Chrome 书签树。
+   * 未传且 `includeChromeBookmarkLeaves !== false` 时自行只读加载 Chrome 书签树。
    */
   chromeBookmarkLeaves?: readonly import('@/core/memory/vault-asset-union').VaultChromeBookmarkLeaf[]
+  /**
+   * 是否并集 Chrome 书签树叶子（Vault / Omnibox 默认 true）。
+   * 保存时回响须 false：候选仅当前 owner 已入库 MemoryItem，禁止 getTree / 合成伪条目。
+   */
+  includeChromeBookmarkLeaves?: boolean
 }
 
 export interface SearchVaultByKeywordResult {
@@ -47,14 +52,19 @@ export async function searchVaultByOmniboxKeyword(
     return { items: [], total: 0 }
   }
 
+  const includeChrome = input.includeChromeBookmarkLeaves !== false
   const [memoryItems, chromeLeaves] = await Promise.all([
     listAllLocalMemoryItemsForKeywordSearch(),
     input.chromeBookmarkLeaves
       ? Promise.resolve([...input.chromeBookmarkLeaves])
-      : loadChromeBookmarkLeavesForVault()
+      : includeChrome
+        ? loadChromeBookmarkLeavesForVault()
+        : Promise.resolve([])
   ])
 
-  let candidates = unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, chromeLeaves)
+  let candidates = includeChrome
+    ? unionMemoryItemsWithChromeBookmarkLeaves(memoryItems, chromeLeaves)
+    : memoryItems
   if (input.type) {
     candidates = candidates.filter(item => item.type === input.type)
   }

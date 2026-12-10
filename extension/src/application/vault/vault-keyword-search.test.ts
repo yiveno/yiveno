@@ -156,6 +156,18 @@ describe('searchVaultByOmniboxKeyword', () => {
     expect(listAllActiveMock).toHaveBeenCalledWith({ sort: 'newest' })
   })
 
+  it('includeChromeBookmarkLeaves:false → 不加载书签树、无合成条目', async () => {
+    listAllActiveMock.mockResolvedValue([excerpt])
+    const result = await searchVaultByOmniboxKeyword({
+      query: 'retention',
+      limit: 20,
+      offset: 0,
+      includeChromeBookmarkLeaves: false
+    })
+    expect(loadChromeBookmarkLeavesMock).not.toHaveBeenCalled()
+    expect(result.items.every(item => !isVaultSyntheticBookmarkItem(item))).toBe(true)
+  })
+
   it('仅书签树条目可被标题词搜到；书签筛选为并集命中的书签子集', async () => {
     listAllActiveMock.mockResolvedValue([excerpt])
     loadChromeBookmarkLeavesMock.mockResolvedValue([
