@@ -13,12 +13,19 @@ const props = withDefaults(
     /** 账号身份态；unknown 仅占位不显文案 */
     state: AccountIdentityState
     /**
-     * 外观：pill = 全圆角签（Settings 账号区）；tab = 左圆右方贴边页签（页头）。
+     * 外观：pill = 全圆角签；tab = 左圆右方贴边页签（遗留）；
+     * Side Panel 页头现用 pill + embedded 嵌进身份胶囊。
      */
     variant?: 'pill' | 'tab'
+    /**
+     * 嵌进页头身份胶囊：去自有底/定宽，只留档位文案（+ 可选档位 icon）。
+     * 读屏名由外层胶囊按钮 aria-label 承担。
+     */
+    embedded?: boolean
   }>(),
   {
-    variant: 'pill'
+    variant: 'pill',
+    embedded: false
   }
 )
 
@@ -78,9 +85,10 @@ const ariaLabel = computed(() => {
   }
 })
 
-/** 仅 pill 的 unknown 走透明占位；tab 已映射为 trial，不透明。 */
+/** 仅 pill 的 unknown 走透明占位；tab / embedded 已映射为 trial，不透明。 */
 const isUnknown = computed(() => displayState.value === 'unknown')
-const isTab = computed(() => props.variant === 'tab')
+const isTab = computed(() => props.variant === 'tab' && !props.embedded)
+const isEmbedded = computed(() => props.embedded)
 </script>
 
 <template>
@@ -89,13 +97,14 @@ const isTab = computed(() => props.variant === 'tab')
     :class="{
       'app-account-identity-chip--unknown': isUnknown,
       'app-account-identity-chip--tab': isTab,
-      'app-account-identity-chip--pro': displayState === 'pro'
+      'app-account-identity-chip--embedded': isEmbedded,
+      'app-account-identity-chip--pro': displayState === 'pro' && !isEmbedded
     }"
-    :role="isUnknown ? undefined : 'status'"
-    :aria-label="isUnknown ? undefined : ariaLabel"
-    :aria-hidden="isUnknown ? true : undefined"
+    :role="isUnknown || isEmbedded ? undefined : 'status'"
+    :aria-label="isUnknown || isEmbedded ? undefined : ariaLabel"
+    :aria-hidden="isUnknown || isEmbedded ? true : undefined"
   >
-    <AppIcon v-if="iconName" :name="iconName" :size="14" />
+    <AppIcon v-if="iconName && !isEmbedded" :name="iconName" :size="14" />
     {{ label }}
   </span>
 </template>
@@ -121,11 +130,21 @@ const isTab = computed(() => props.variant === 'tab')
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
 }
 
-/* 页头贴边页签：定宽定高对齐图标行；内侧（左）圆角，靠边（右）方角 */
+/* 页头贴边页签（遗留）：定宽定高对齐图标行；内侧（左）圆角，靠边（右）方角 */
 .app-account-identity-chip--tab {
   width: 3.5rem;
   height: 40px;
   border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+
+/* 嵌进身份胶囊：透明底、自适应宽，只贡献档位字 */
+.app-account-identity-chip--embedded {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
 }
 
 /* 未知：只占槽位，无底色无文案 */

@@ -124,7 +124,7 @@ export function toRecallMatchCard(
     ...(match.noteProvenance
       ? {
           noteProvenanceLine: {
-            label: getRecallMatchFieldShortLabel('memory_note', t),
+            label: getRecallMatchFieldShortLabel('memory_note', t) ?? '',
             text: truncateRecallExplainText(match.noteProvenance.propositionText, 200)
           }
         }

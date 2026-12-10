@@ -60,9 +60,9 @@ const props = withDefaults(
      */
     titleHeading?: boolean
     /**
-     * 是否展示页头半圆身份签（trial/Free/Pro）。
+     * 是否展示页头身份胶囊（头像 + trial/Free/Pro 档位合并）。
      * 仅 Side Panel 传 true；设置 / Vault / Detail / Review 等一律不传，避免与区内文案重复。
-     * Pro 头像渐变环不受本开关影响。
+     * 关时仍保留独立账号头像入口；Pro 头像渐变环不受本开关影响。
      */
     showIdentityChip?: boolean
   }>(),
@@ -356,98 +356,151 @@ onUnmounted(() => {
     </div>
     <!-- Side Panel 空闲：无品牌无会话标题时仍保留唯一 h1（视觉隐藏，布局不变） -->
     <h1 v-else-if="titleHeading" class="app-page-header__visually-hidden">{{ t('app_name') }}</h1>
-    <!-- 导航 + 身份签捆成工具行：有会话标题换行时签仍跟 icon 同行，不跟标题跑 -->
+    <!-- 导航 + 身份胶囊捆成工具行：有会话标题换行时胶囊仍跟 icon 同行，不跟标题跑 -->
     <div v-if="showNav" class="app-page-header__tools">
       <nav class="app-page-header__nav" :aria-label="t('nav_aria_label')">
-        <AppIconButton
-          v-if="showNewFind"
-          :title="t('nav_new_find')"
-          :aria-label="t('nav_new_find')"
-          :disabled="!newFindEnabled"
-          @click="handleNewFind"
+        <!-- 操作组：本场找相关 -->
+        <span
+          v-if="showNewFind || showDetailExport"
+          class="app-page-header__nav-group app-page-header__nav-group--ops"
         >
-          <AppIcon name="message_circle_plus" size="22px" />
-        </AppIconButton>
-        <AppIconButton
-          v-if="showDetailExport"
-          :title="detailExportLabel || t('detail_export_start')"
-          :aria-label="detailExportLabel || t('detail_export_start')"
-          :disabled="!detailExportEnabled"
-          @click="handleDetailExport"
-        >
-          <AppIcon name="download" size="22px" />
-        </AppIconButton>
-        <AppIconButton
-          :title="accountTitle"
-          :aria-label="accountTitle"
-          :disabled="accountBusy"
-          @click="handleOpenAccount"
-        >
-          <span
-            class="app-page-header__avatar-wrap"
-            :class="{ 'app-page-header__avatar-wrap--pro': identityState === 'pro' }"
+          <AppIconButton
+            v-if="showNewFind"
+            :title="t('nav_new_find')"
+            :aria-label="t('nav_new_find')"
+            :disabled="!newFindEnabled"
+            @click="handleNewFind"
           >
+            <AppIcon name="message_circle_plus" size="22px" />
+          </AppIconButton>
+          <AppIconButton
+            v-if="showDetailExport"
+            :title="detailExportLabel || t('detail_export_start')"
+            :aria-label="detailExportLabel || t('detail_export_start')"
+            :disabled="!detailExportEnabled"
+            @click="handleDetailExport"
+          >
+            <AppIcon name="download" size="22px" />
+          </AppIconButton>
+        </span>
+        <!-- 导航组：跨页入口；无身份胶囊时账号入口也在此 -->
+        <span class="app-page-header__nav-group app-page-header__nav-group--pages">
+          <AppIconButton
+            v-if="!showIdentityChip"
+            :title="accountTitle"
+            :aria-label="accountTitle"
+            :disabled="accountBusy"
+            @click="handleOpenAccount"
+          >
+            <span
+              class="app-page-header__avatar-wrap"
+              :class="{ 'app-page-header__avatar-wrap--pro': identityState === 'pro' }"
+            >
+              <img
+                v-if="showAvatarImage"
+                class="app-page-header__avatar"
+                :src="avatarUrl"
+                alt=""
+                width="22"
+                height="22"
+                referrerpolicy="no-referrer"
+                @error="avatarBroken = true"
+              />
+              <span v-else-if="signedIn" class="app-page-header__avatar-picture" aria-hidden="true">
+                <img
+                  class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--light"
+                  :src="brandLogoLightUrl"
+                  alt=""
+                  width="22"
+                  height="22"
+                  decoding="async"
+                />
+                <img
+                  class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--dark"
+                  :src="brandLogoDarkUrl"
+                  alt=""
+                  width="22"
+                  height="22"
+                  decoding="async"
+                />
+              </span>
+              <AppIcon v-else name="account_circle" size="22px" />
+            </span>
+          </AppIconButton>
+          <AppIconButton
+            v-if="showVault"
+            :title="t('nav_vault')"
+            :aria-label="t('nav_vault')"
+            @click="handleOpenVault"
+          >
+            <AppIcon name="library_books" size="22px" />
+          </AppIconButton>
+          <AppIconButton
+            v-if="showSettings"
+            :title="t('nav_settings')"
+            :aria-label="t('nav_settings')"
+            @click="handleOpenSettings"
+          >
+            <AppIcon name="settings" size="22px" />
+          </AppIconButton>
+          <span v-if="showProbeConsole" class="app-page-header__dev-only">
+            <AppIconButton
+              :title="t('nav_probe_workbench')"
+              :aria-label="t('nav_probe_workbench')"
+              @click="handleOpenProbeConsole"
+            >
+              <AppIcon name="package" size="22px" />
+            </AppIconButton>
+          </span>
+        </span>
+      </nav>
+      <!-- Side Panel：头像 + 档位合并为单个身份胶囊（可点进账号）；禁贴边出血裁切 -->
+      <button
+        v-if="showIdentityChip"
+        type="button"
+        class="app-page-header__identity-capsule"
+        :class="{ 'app-page-header__identity-capsule--pro': identityState === 'pro' }"
+        :title="accountTitle"
+        :aria-label="accountTitle"
+        :disabled="accountBusy"
+        @click="handleOpenAccount"
+      >
+        <span
+          class="app-page-header__avatar-wrap"
+          :class="{ 'app-page-header__avatar-wrap--pro': identityState === 'pro' }"
+        >
+          <img
+            v-if="showAvatarImage"
+            class="app-page-header__avatar"
+            :src="avatarUrl"
+            alt=""
+            width="22"
+            height="22"
+            referrerpolicy="no-referrer"
+            @error="avatarBroken = true"
+          />
+          <span v-else-if="signedIn" class="app-page-header__avatar-picture" aria-hidden="true">
             <img
-              v-if="showAvatarImage"
-              class="app-page-header__avatar"
-              :src="avatarUrl"
+              class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--light"
+              :src="brandLogoLightUrl"
               alt=""
               width="22"
               height="22"
-              referrerpolicy="no-referrer"
-              @error="avatarBroken = true"
+              decoding="async"
             />
-            <!-- 已登录无头像：品牌标；未登录仍用 account 图标作入口暗示 -->
-            <span v-else-if="signedIn" class="app-page-header__avatar-picture" aria-hidden="true">
-              <img
-                class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--light"
-                :src="brandLogoLightUrl"
-                alt=""
-                width="22"
-                height="22"
-                decoding="async"
-              />
-              <img
-                class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--dark"
-                :src="brandLogoDarkUrl"
-                alt=""
-                width="22"
-                height="22"
-                decoding="async"
-              />
-            </span>
-            <AppIcon v-else name="account_circle" size="22px" />
+            <img
+              class="app-page-header__avatar app-page-header__avatar--brand app-page-header__logo--dark"
+              :src="brandLogoDarkUrl"
+              alt=""
+              width="22"
+              height="22"
+              decoding="async"
+            />
           </span>
-        </AppIconButton>
-        <AppIconButton
-          v-if="showVault"
-          :title="t('nav_vault')"
-          :aria-label="t('nav_vault')"
-          @click="handleOpenVault"
-        >
-          <AppIcon name="library_books" size="22px" />
-        </AppIconButton>
-        <AppIconButton
-          v-if="showSettings"
-          :title="t('nav_settings')"
-          :aria-label="t('nav_settings')"
-          @click="handleOpenSettings"
-        >
-          <AppIcon name="settings" size="22px" />
-        </AppIconButton>
-        <span v-if="showProbeConsole" class="app-page-header__dev-only">
-          <AppIconButton
-            :title="t('nav_probe_workbench')"
-            :aria-label="t('nav_probe_workbench')"
-            @click="handleOpenProbeConsole"
-          >
-            <AppIcon name="package" size="22px" />
-          </AppIconButton>
+          <AppIcon v-else name="account_circle" size="22px" />
         </span>
-      </nav>
-      <div v-if="showIdentityChip" class="app-page-header__identity-chip">
-        <AppAccountIdentityChip :state="headerIdentityState" variant="tab" />
-      </div>
+        <AppAccountIdentityChip :state="headerIdentityState" variant="pill" embedded />
+      </button>
     </div>
   </div>
 </template>
@@ -497,31 +550,80 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-/* 导航 + 身份签：同一行；可经 --app-header-edge-bleed 让签出血贴壳边 */
+/* 导航 + 身份胶囊：同一行；左右与壳 gutter 对称，禁止贴边出血裁切 */
 .app-page-header__tools {
   display: flex;
   flex-wrap: wrap;
   flex: 0 1 auto;
   justify-content: flex-end;
   align-items: center;
+  gap: var(--space-2xs);
   min-width: 0;
   max-width: 100%;
-  margin-right: calc(-1 * var(--app-header-edge-bleed, 0px));
   margin-left: auto;
 }
 
-.app-page-header__identity-chip {
-  display: flex;
+.app-page-header__nav-group {
+  display: inline-flex;
   flex-shrink: 0;
-  width: 3.5rem;
-  min-width: 0;
-  max-width: 100%;
-  height: 40px;
-  overflow: hidden;
+  align-items: center;
+  gap: 0;
+}
+
+/* 操作组与导航组之间留一小段，组内仍叠热区 */
+.app-page-header__nav-group--ops + .app-page-header__nav-group--pages {
+  margin-left: var(--space-2xs);
 }
 
 /*
- * 窄栏（≤320px）：藏 DEV 等次要入口，保证身份芯片不被裁切。
+ * 身份胶囊：头像 + 档位文案合并；弹性宽，禁止定宽 + overflow 裁字。
+ */
+.app-page-header__identity-capsule {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--space-sm) 0 var(--space-2xs);
+  border: none;
+  border-radius: var(--radius-full);
+  color: var(--on-surface-muted);
+  background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+  cursor: pointer;
+}
+
+.app-page-header__identity-capsule:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-surface-muted) 18%, transparent);
+}
+
+.app-page-header__identity-capsule:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.app-page-header__identity-capsule:disabled {
+  cursor: default;
+  filter: var(--disabled-filter);
+}
+
+.app-page-header__identity-capsule--pro {
+  color: var(--pro-on-soft);
+  background: var(--pro-gradient-soft);
+}
+
+.app-page-header__identity-capsule--pro:hover:not(:disabled) {
+  /* 压过通用 hover 换底；渐变保留 + inset 轻叠（禁 filter / 几何变换） */
+  background: var(--pro-gradient-soft);
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--surface-ink) 6%, transparent);
+}
+
+/*
+ * 窄栏（≤320px）：藏 DEV 等次要入口，保证身份胶囊不被挤没。
  * 360px 生产构建（无 DEV）布局不回退。
  */
 @container page-header (max-width: 320px) {
@@ -529,9 +631,8 @@ onUnmounted(() => {
     display: none;
   }
 
-  .app-page-header__identity-chip {
+  .app-page-header__identity-capsule {
     flex-shrink: 0;
-    overflow: visible;
   }
 }
 

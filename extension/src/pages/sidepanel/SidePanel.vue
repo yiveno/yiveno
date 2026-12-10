@@ -554,6 +554,14 @@ const threadFindTitleDisplay = computed(() => {
   return title ? formatCluePlainForUserDisplay(title) : null
 })
 
+/**
+ * 有会话气泡时顶栏不再叠「这次找 / 标题」——前导四层压两层：气泡 +（理解成∥共几条）。
+ * 空壳 / 仅 dialog 槽位时仍可显示标题。
+ */
+const showHeaderFindTitle = computed(
+  () => conversationTurns.value.length === 0 && Boolean(threadFindTitleDisplay.value)
+)
+
 const threadTitleAria = computed(() => {
   const title = threadFindTitle.value
   return title ? t('popup_thread_title_aria', title) : null
@@ -2019,9 +2027,9 @@ onUnmounted(() => {
         show-identity-chip
         show-new-find
         :new-find-enabled="hasActiveFindSession && !isRecallRefreshing"
-        :session-title="threadFindTitleDisplay"
-        :session-title-label="threadFindTitleDisplay ? t('popup_thread_title_label') : null"
-        :session-title-aria="threadTitleAria"
+        :session-title="showHeaderFindTitle ? threadFindTitleDisplay : null"
+        :session-title-label="null"
+        :session-title-aria="showHeaderFindTitle ? threadTitleAria : null"
         :show-detail-export="
           hasRecallResultCards &&
           !detailExportMode &&
@@ -2580,9 +2588,6 @@ onUnmounted(() => {
 }
 
 .recall-shell {
-  /* 页头身份签出血贴面板边（壳左右 padding = space-md） */
-  --app-header-edge-bleed: var(--space-md);
-
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2594,7 +2599,7 @@ onUnmounted(() => {
   min-height: 0;
   max-height: 100%;
 
-  /* 底边距交给浮底 dock；左右仍给顶栏对齐 */
+  /* 底边距交给浮底 dock；左右 gutter 对称（身份胶囊不再贴边出血） */
   padding: var(--space-sm) var(--space-md) 0;
   color: var(--on-surface);
   background: var(--surface);
@@ -2782,11 +2787,7 @@ onUnmounted(() => {
 }
 
 .recall-header-top :deep(.app-page-header__tools) {
-  column-gap: 0;
-}
-
-.recall-header-top :deep(.app-page-header__identity-chip) {
-  margin-left: 0;
+  column-gap: var(--space-2xs);
 }
 
 /* 次行入口：text 钮纵向压到 meta 密度，避免与工具行叠出第三视觉带 */

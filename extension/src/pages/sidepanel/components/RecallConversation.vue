@@ -620,9 +620,16 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           <p v-if="turn.systemNote" class="assistant-turn-system-note" role="status">
             {{ turn.systemNote }}
           </p>
-          <!-- AUD-15：块级/菜单不得嵌在 p；aria-label 挂在 div 上 -->
+          <!--
+            无卡：理解回声单独一层（在 Framing 上）。
+            有卡：理解回声并入邻域前导条（与「共几条」同层），见下方 assistant-turn-leading。
+          -->
           <div
-            v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
+            v-if="
+              !hasAssistantResultCards(turn) &&
+              turn.understandingEcho &&
+              turn.understandingEcho.length > 0
+            "
             class="assistant-turn-echo"
             role="group"
             :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
@@ -784,19 +791,107 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             <template v-else>{{ turn.text }}</template>
           </div>
 
-          <!-- 邻域锚点：有卡时滚到此处，避免黏底把首卡顶出视口；P6 计数紧贴卡前 -->
+          <!-- 邻域锚点：有卡时滚到此处；前导 = 理解成 + 共几条 并成一层（四层→两层：气泡 + 本条） -->
           <div
             v-if="hasAssistantResultCards(turn)"
             class="assistant-turn-neighborhood"
             data-recall-neighborhood-anchor
           >
-            <p
-              v-if="neighborhoodCountLabel(turn)"
-              class="assistant-turn-neighborhood-count"
-              role="status"
+            <div
+              v-if="
+                (turn.understandingEcho && turn.understandingEcho.length > 0) ||
+                neighborhoodCountLabel(turn)
+              "
+              class="assistant-turn-leading"
             >
-              {{ neighborhoodCountLabel(turn) }}
-            </p>
+              <div
+                v-if="turn.understandingEcho && turn.understandingEcho.length > 0"
+                class="assistant-turn-echo assistant-turn-echo--inline"
+                role="group"
+                :aria-label="understandingEchoAriaLabel(turn.understandingEcho)"
+              >
+                <span class="assistant-turn-echo-prefix">{{ t('popup_recall_heard_as') }}</span>
+                <span class="assistant-turn-echo-chips">
+                  <span
+                    v-for="(chip, echoIndex) in turn.understandingEcho"
+                    :key="`${turn.id}-lead-echo-${chip.id}`"
+                    class="assistant-turn-echo-item"
+                  >
+                    <span v-if="echoIndex > 0" class="assistant-turn-echo-sep" aria-hidden="true"
+                      >·</span
+                    >
+                    <button
+                      v-if="chip.correctable"
+                      type="button"
+                      class="assistant-turn-echo-chip assistant-turn-echo-chip--correctable"
+                      :aria-expanded="isEchoMenuOpen(turn.id, chip.id)"
+                      :aria-haspopup="chip.kind === 'content_term' ? 'true' : 'menu'"
+                      :title="echoCorrectAria(chip)"
+                      :aria-label="echoCorrectAria(chip)"
+                      @click.stop="toggleEchoMenu(turn.id, chip, $event)"
+                    >
+                      {{ chip.label }}
+                    </button>
+                    <span v-else class="assistant-turn-echo-chip">{{ chip.label }}</span>
+                    <span
+                      v-if="isEchoMenuOpen(turn.id, chip.id)"
+                      class="assistant-turn-echo-menu"
+                      role="menu"
+                      :aria-label="echoCorrectAria(chip)"
+                      @click.stop
+                    >
+                      <template v-if="chip.kind === 'time'">
+                        <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
+                          t('popup_recall_echo_change_time')
+                        }}</span>
+                        <button
+                          v-for="option in echoTimeOptions(chip)"
+                          :key="`${chip.id}-lead-${option.value}`"
+                          type="button"
+                          class="assistant-turn-echo-menu-item"
+                          role="menuitem"
+                          @click="commitEchoCorrection(option.value)"
+                        >
+                          {{ option.label }}
+                        </button>
+                      </template>
+                      <template v-else-if="chip.kind === 'object_type'">
+                        <span class="assistant-turn-echo-menu-title" aria-hidden="true">{{
+                          t('popup_recall_echo_change_type')
+                        }}</span>
+                        <button
+                          v-for="option in echoObjectTypeOptions(chip)"
+                          :key="`${chip.id}-lead-${option.value}`"
+                          type="button"
+                          class="assistant-turn-echo-menu-item"
+                          role="menuitem"
+                          @click="commitEchoCorrection(option.value)"
+                        >
+                          {{ option.label }}
+                        </button>
+                      </template>
+                      <template v-else-if="chip.kind === 'content_term'">
+                        <button
+                          type="button"
+                          class="assistant-turn-echo-menu-item"
+                          role="menuitem"
+                          @click="commitEchoDropTerm(chip)"
+                        >
+                          {{ t('popup_recall_echo_drop_term') }}
+                        </button>
+                      </template>
+                    </span>
+                  </span>
+                </span>
+              </div>
+              <p
+                v-if="neighborhoodCountLabel(turn)"
+                class="assistant-turn-neighborhood-count"
+                role="status"
+              >
+                {{ neighborhoodCountLabel(turn) }}
+              </p>
+            </div>
 
             <div v-if="turn.primaryCard" class="assistant-turn-primary">
               <RecallResultCard
@@ -1009,7 +1104,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
-            芯片在前；否定用 outlined 轻量钮（非 pill），可点形态清晰且不读成又一条 clue。
+            芯片在前；否定 = 无边框幽灵 text 钮（弱于展开全文；非 pill / 非 outlined）。
           -->
           <div
             v-if="
@@ -1030,7 +1125,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             <AppButton
               v-if="turn.allowDismiss && latestDismissibleAssistantId === turn.id"
               type="button"
-              variant="outlined"
+              variant="text"
               class="assistant-turn-dismiss"
               @click="onDismissClick"
             >
@@ -1753,7 +1848,26 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   min-width: 0;
 }
 
+/*
+ * 有卡前导：理解成 + 共几条 同一视觉层（flex wrap）；
+ * min-height 锚定 caption 行高，避免 echo/count 先后到达时卡位跳。
+ */
+.assistant-turn-leading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2xs) var(--space-sm);
+  min-width: 0;
+  min-height: calc(var(--text-caption) * var(--leading-snug));
+}
+
+.assistant-turn-echo--inline {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .assistant-turn-neighborhood-count {
+  flex: 0 0 auto;
   margin: 0;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
@@ -1837,11 +1951,14 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   outline-offset: 2px;
 }
 
-/* 否定反馈：outlined 轻量钮（AppButton），密度对齐追问芯片，禁止做成 pill */
+/*
+ * 否定反馈：无边框幽灵 text 钮；密度低于追问芯片与卡内「展开全文」（后者有 border + chrome 底）。
+ */
 :deep(.assistant-turn-dismiss) {
-  min-height: 32px;
-  padding: 0 var(--space-sm);
-  font-size: var(--text-meta);
+  min-height: 28px;
+  padding: 0 var(--space-2xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
   line-height: 1;
   color: var(--on-surface-muted);
 }

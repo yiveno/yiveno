@@ -60,6 +60,7 @@ export const APP_ICON_NAMES = [
   'settings',
   'shield',
   'shield_user',
+  'sliders_horizontal',
   'smartphone',
   'sparkles',
   'stacks',
@@ -129,6 +130,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   settings: 'Settings',
   shield: 'Shield',
   shield_user: 'ShieldUser',
+  sliders_horizontal: 'SlidersHorizontal',
   smartphone: 'Smartphone',
   sparkles: 'Sparkles',
   stacks: 'Layers',
@@ -467,6 +469,18 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
       }
     ],
     ['circle', { cx: '12', cy: '12', r: '3' }]
+  ] as const,
+  /** Lucide SlidersHorizontal：composer 检索偏好（页上下文 / 来源），与顶栏设置齿轮异形 */
+  sliders_horizontal: [
+    ['line', { x1: '21', x2: '14', y1: '4', y2: '4' }],
+    ['line', { x1: '10', x2: '3', y1: '4', y2: '4' }],
+    ['line', { x1: '21', x2: '12', y1: '12', y2: '12' }],
+    ['line', { x1: '8', x2: '3', y1: '12', y2: '12' }],
+    ['line', { x1: '21', x2: '16', y1: '20', y2: '20' }],
+    ['line', { x1: '12', x2: '3', y1: '20', y2: '20' }],
+    ['line', { x1: '14', x2: '14', y1: '2', y2: '6' }],
+    ['line', { x1: '8', x2: '8', y1: '10', y2: '14' }],
+    ['line', { x1: '16', x2: '16', y1: '18', y2: '22' }]
   ] as const,
   // Lucide Shield：设置 · 隐私与学习
   shield: [

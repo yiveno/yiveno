@@ -204,7 +204,7 @@ onUnmounted(() => {
       :disabled="props.disabled"
       @click="toggleExpanded"
     >
-      <AppIcon name="settings" size="18px" />
+      <AppIcon name="sliders_horizontal" size="18px" />
     </button>
 
     <div

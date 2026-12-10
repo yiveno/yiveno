@@ -29,7 +29,11 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   embedding: 'explain_field_embedding',
   hybridRrf: 'explain_field_hybrid_rrf',
   constraint_neighborhood: 'explain_field_constraint_neighborhood',
-  behavior_preference: 'explain_field_behavior_preference'
+  behavior_preference: 'explain_field_behavior_preference',
+  /** Outcome 正例对：曾确认相关，禁止透出 outcomePair 内部名。 */
+  outcomePair: 'explain_field_outcome_pair',
+  /** 空结果相关猜测：禁止透出 related_guess 内部名。 */
+  related_guess: 'explain_field_related_guess'
 }
 
 const FIELD_SHORT_LABEL_KEYS: Record<string, string> = {
@@ -49,7 +53,9 @@ const FIELD_SHORT_LABEL_KEYS: Record<string, string> = {
   embedding: 'explain_field_short_embedding',
   hybridRrf: 'explain_field_short_hybrid_rrf',
   constraint_neighborhood: 'explain_field_short_constraint_neighborhood',
-  behavior_preference: 'explain_field_short_behavior_preference'
+  behavior_preference: 'explain_field_short_behavior_preference',
+  outcomePair: 'explain_field_short_outcome_pair',
+  related_guess: 'explain_field_short_related_guess'
 }
 
 /** 与 keyword-filter 一致的字段权重，用于选择主因字段。 */
@@ -74,6 +80,10 @@ const FIELD_PRIORITY: Record<string, number> = {
   constraint_neighborhood: 22,
   /** 行为偏好排序：专用解释，不作「字段含 clue」。 */
   behavior_preference: 28,
+  /** Outcome 正例对：弱于主文词面，可作次要来源。 */
+  outcomePair: 14,
+  /** 相关猜测：解释优先级低。 */
+  related_guess: 8,
   /** RRF 标记字段：解释时不作主因。 */
   hybridRrf: 0
 }
@@ -93,16 +103,32 @@ export interface RecallMatchExplanation {
   reasonLine: string
 }
 
-/** 字段键 → 本地化长标签。 */
-export function getRecallMatchFieldLabel(field: string, translate: TranslateFn): string {
-  const key = FIELD_LABEL_KEYS[field]
-  return key ? translate(key) : field
+/**
+ * 字段键是否有用户面映射。
+ * 未登记字段不得把 camelCase / snake_case 内部名透出到 Explain / Omnibox。
+ */
+export function hasRecallMatchFieldLabel(field: string): boolean {
+  return Object.prototype.hasOwnProperty.call(FIELD_LABEL_KEYS, field)
 }
 
-/** 字段键 → 本地化短标签。 */
-export function getRecallMatchFieldShortLabel(field: string, translate: TranslateFn): string {
+/** 字段键 → 本地化长标签；未映射返回 null（禁止透出内部字段名）。 */
+export function getRecallMatchFieldLabel(field: string, translate: TranslateFn): string | null {
+  const key = FIELD_LABEL_KEYS[field]
+  return key ? translate(key) : null
+}
+
+/** 字段键 → 本地化短标签；未映射返回 null。 */
+export function getRecallMatchFieldShortLabel(
+  field: string,
+  translate: TranslateFn
+): string | null {
   const key = FIELD_SHORT_LABEL_KEYS[field]
-  return key ? translate(key) : field
+  return key ? translate(key) : null
+}
+
+/** 过滤掉无用户面映射的 matchedFields（防内部名泄露）。 */
+export function filterExplainableMatchedFields(matchedFields: readonly string[]): string[] {
+  return [...new Set(matchedFields.filter(hasRecallMatchFieldLabel))]
 }
 
 /**
@@ -202,7 +228,8 @@ export function explainRecallMatch(
   },
   translate: TranslateFn
 ): RecallMatchExplanation {
-  const uniqueFields = [...new Set(input.matchedFields)]
+  // 先滤未映射内部字段，再选主因——禁止 reason 行透出 camelCase 名
+  const uniqueFields = filterExplainableMatchedFields(input.matchedFields)
   const primaryField = pickPrimaryMatchedField(
     uniqueFields,
     input.soleNoteCorroboration === undefined
@@ -227,6 +254,9 @@ export function explainRecallMatch(
         ? translate('explain_reason_behavior_preference')
         : (() => {
             const fieldLabel = getRecallMatchFieldLabel(primaryField, translate)
+            if (!fieldLabel) {
+              return translate('explain_content_related')
+            }
             const token = findMatchedClueToken({
               clue: input.clue,
               primaryField,
@@ -242,14 +272,15 @@ export function explainRecallMatch(
               : translate('explain_reason_field_related', fieldLabel)
           })()
 
-  const secondaryFields = uniqueFields.filter(field => field !== primaryField)
+  const secondaryLabels = uniqueFields
+    .filter(field => field !== primaryField)
+    .map(field => getRecallMatchFieldLabel(field, translate))
+    .filter((label): label is string => Boolean(label))
   const secondary =
-    secondaryFields.length > 0
+    secondaryLabels.length > 0
       ? translate(
           'explain_secondary_also',
-          secondaryFields
-            .map(field => getRecallMatchFieldLabel(field, translate))
-            .join(translate('explain_list_separator'))
+          secondaryLabels.join(translate('explain_list_separator'))
         )
       : null
 

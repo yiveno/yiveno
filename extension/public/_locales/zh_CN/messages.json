@@ -3200,6 +3200,12 @@
   "explain_field_behavior_preference": {
     "message": "浏览习惯"
   },
+  "explain_field_outcome_pair": {
+    "message": "以前找对过"
+  },
+  "explain_field_related_guess": {
+    "message": "相关猜测"
+  },
   "explain_field_short_title": {
     "message": "标题"
   },
@@ -3247,6 +3253,12 @@
   },
   "explain_field_short_behavior_preference": {
     "message": "习惯"
+  },
+  "explain_field_short_outcome_pair": {
+    "message": "找对过"
+  },
+  "explain_field_short_related_guess": {
+    "message": "猜测"
   },
   "explain_content_related": {
     "message": "与你的线索相关"

@@ -151,16 +151,18 @@ export function getOmniboxTypePrefix(
     : translate('omnibox_type_excerpt')
 }
 
-/** 取首个命中字段的短标签。 */
+/** 取首个有用户面映射的命中字段短标签；未映射字段跳过。 */
 export function formatOmniboxPrimaryMatch(
   matchedFields: string[],
   translate: TranslateFn
 ): string | null {
-  const primary = matchedFields[0]
-  if (!primary) {
-    return null
+  for (const field of matchedFields) {
+    const label = getRecallMatchFieldShortLabel(field, translate)
+    if (label) {
+      return label
+    }
   }
-  return getRecallMatchFieldShortLabel(primary, translate)
+  return null
 }
 
 /** 展示用 host：优先 payload.domain，否则从 URL 解析；去 www。 */

@@ -3203,6 +3203,12 @@
   "explain_field_behavior_preference": {
     "message": "browsing activity"
   },
+  "explain_field_outcome_pair": {
+    "message": "past confirmed find"
+  },
+  "explain_field_related_guess": {
+    "message": "related guess"
+  },
   "explain_field_short_title": {
     "message": "title"
   },
@@ -3250,6 +3256,12 @@
   },
   "explain_field_short_behavior_preference": {
     "message": "activity"
+  },
+  "explain_field_short_outcome_pair": {
+    "message": "past find"
+  },
+  "explain_field_short_related_guess": {
+    "message": "guess"
   },
   "explain_content_related": {
     "message": "Related to your clue"

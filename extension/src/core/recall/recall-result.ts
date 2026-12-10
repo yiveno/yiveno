@@ -292,7 +292,11 @@ export function formatMatchedFields(
 ): string {
   if (!clue.trim()) {
     const unique = [
-      ...new Set(matchedFields.map(field => getRecallMatchFieldLabel(field, translate)))
+      ...new Set(
+        matchedFields
+          .map(field => getRecallMatchFieldLabel(field, translate))
+          .filter((label): label is string => Boolean(label))
+      )
     ]
     if (unique.length === 0) {
       return translate('explain_content_related')

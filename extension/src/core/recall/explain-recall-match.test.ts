@@ -9,6 +9,7 @@ import {
   explainRecallMatch,
   findMatchedClueToken,
   formatRecallClueEcho,
+  getRecallMatchFieldLabel,
   getRecallMatchFieldShortLabel,
   pickPrimaryMatchedField,
   shortenClueForRetry,
@@ -169,8 +170,31 @@ describe('explain-recall-match', () => {
     )
     expect(explanation.primary).toBe('Fits this type in your vault')
     expect(explanation.primary).not.toMatch(/containing/)
-    expect(explanation.secondary).toContain('outcomePair')
+    expect(explanation.secondary).toContain('past confirmed find')
+    expect(explanation.secondary).not.toContain('outcomePair')
     expect(getRecallMatchFieldShortLabel('constraint_neighborhood', testTranslateEn)).toBe('type')
+  })
+
+  it('未映射内部字段名不透出到 reason 行', () => {
+    const explanation = explainRecallMatch(
+      {
+        clue: 'video',
+        matchedFields: ['constraint_neighborhood', 'someInternalCamelCase', 'raw_snake_field']
+      },
+      testTranslateEn
+    )
+    expect(explanation.primary).toBe('Fits this type in your vault')
+    expect(explanation.secondary).toBeNull()
+    expect(explanation.reasonLine).not.toContain('someInternalCamelCase')
+    expect(explanation.reasonLine).not.toContain('raw_snake_field')
+    expect(getRecallMatchFieldLabel('someInternalCamelCase', testTranslateEn)).toBeNull()
+  })
+
+  it('outcomePair / related_guess 有中文语义映射', () => {
+    expect(getRecallMatchFieldLabel('outcomePair', testTranslateEn)).toBe('past confirmed find')
+    expect(getRecallMatchFieldShortLabel('outcomePair', testTranslateEn)).toBe('past find')
+    expect(getRecallMatchFieldLabel('related_guess', testTranslateEn)).toBe('related guess')
+    expect(getRecallMatchFieldShortLabel('related_guess', testTranslateEn)).toBe('guess')
   })
 
   it('findMatchedClueToken 在字段文本中找更长命中 token', () => {

@@ -284,9 +284,15 @@ describe('AppPageHeader identity chip', () => {
     expect(hasProAvatarRing(m.root)).toBe(true)
     expect(
       m.root
+        .querySelector('.app-page-header__identity-capsule')
+        ?.classList.contains('app-page-header__identity-capsule--pro')
+    ).toBe(true)
+    // embedded 档位字不自带渐变底；Pro 色由胶囊承担
+    expect(
+      m.root
         .querySelector('.app-account-identity-chip')
         ?.classList.contains('app-account-identity-chip--pro')
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('Pro 降级为 Free 后头像环与签渐变类消失', async () => {
@@ -326,8 +332,8 @@ describe('AppPageHeader identity chip', () => {
     expect(hasProAvatarRing(m.root)).toBe(false)
     expect(
       m.root
-        .querySelector('.app-account-identity-chip')
-        ?.classList.contains('app-account-identity-chip--pro')
+        .querySelector('.app-page-header__identity-capsule')
+        ?.classList.contains('app-page-header__identity-capsule--pro')
     ).toBe(false)
   })
 
@@ -340,10 +346,14 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
+    const capsule = m.root.querySelector('.app-page-header__identity-capsule')
     const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(capsule).toBeTruthy()
     expect(chip).toBeTruthy()
     expect(chip!.textContent?.trim()).toBe('account_identity_trial')
-    expect(chip!.getAttribute('aria-hidden')).toBeNull()
+    // embedded：读屏挂胶囊按钮；内嵌档位字 aria-hidden
+    expect(chip!.getAttribute('aria-hidden')).toBe('true')
+    expect(capsule!.getAttribute('aria-label')).toBeTruthy()
     expect(chip!.classList.contains('app-account-identity-chip--unknown')).toBe(false)
     expect(hasProAvatarRing(m.root)).toBe(false)
   })
@@ -374,8 +384,8 @@ describe('AppPageHeader identity chip', () => {
     })
   })
 
-  /** 身份签与 nav 同在 tools 行；不在 session 内；仅一个 tab 签。 */
-  function expectIdentityWithTools(root: HTMLElement): HTMLElement {
+  /** 身份胶囊与 nav 同在 tools 行；不在 session 内；头像+档位合并。 */
+  function expectIdentityCapsuleWithTools(root: HTMLElement): HTMLElement {
     const header = root.querySelector('.app-page-header')
     const tools = root.querySelector('.app-page-header__tools')
     const nav = root.querySelector('.app-page-header__nav')
@@ -385,18 +395,21 @@ describe('AppPageHeader identity chip', () => {
     expect(tools!.parentElement).toBe(header)
     expect(nav!.parentElement).toBe(tools)
     expect(root.querySelector('.app-page-header__session .app-account-identity-chip')).toBeNull()
-    const slots = root.querySelectorAll('.app-page-header__identity-chip')
-    expect(slots).toHaveLength(1)
-    expect(slots[0]!.parentElement).toBe(tools)
+    expect(root.querySelector('.app-page-header__identity-chip')).toBeNull()
+    const capsules = root.querySelectorAll('.app-page-header__identity-capsule')
+    expect(capsules).toHaveLength(1)
+    expect(capsules[0]!.parentElement).toBe(tools)
+    expect(capsules[0]!.querySelector('.app-page-header__avatar-wrap')).toBeTruthy()
     const chips = root.querySelectorAll('.app-account-identity-chip')
     expect(chips).toHaveLength(1)
     const chip = chips[0]
     expect(chip).toBeInstanceOf(HTMLElement)
-    expect(chip!.classList.contains('app-account-identity-chip--tab')).toBe(true)
+    expect(chip!.classList.contains('app-account-identity-chip--embedded')).toBe(true)
+    expect(chip!.classList.contains('app-account-identity-chip--tab')).toBe(false)
     return chip as HTMLElement
   }
 
-  it('brand 模式：chip 与 nav 同在 tools 行，且带 tab 修饰类', async () => {
+  it('brand 模式：身份胶囊与 nav 同在 tools 行（头像+档位合并）', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -405,10 +418,10 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
-    expectIdentityWithTools(m.root)
+    expectIdentityCapsuleWithTools(m.root)
   })
 
-  it('session 模式：chip 与 nav 同在 tools 行，不跟会话标题，且带 tab 修饰类', async () => {
+  it('session 模式：身份胶囊与 nav 同在 tools 行，不跟会话标题', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -422,11 +435,11 @@ describe('AppPageHeader identity chip', () => {
     })
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
-    const chip = expectIdentityWithTools(m.root)
+    const chip = expectIdentityCapsuleWithTools(m.root)
     expect(chip.textContent?.trim()).toBe('account_identity_trial')
   })
 
-  it('nav-only 模式：仅渲染一个 chip，且与 nav 同在 tools 行', async () => {
+  it('nav-only 模式：仅渲染一个身份胶囊，且与 nav 同在 tools 行', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -435,7 +448,7 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader({ showBrand: false, showNav: true, showIdentityChip: true })
     mounts.push(m)
     await flushAuth()
-    expectIdentityWithTools(m.root)
+    expectIdentityCapsuleWithTools(m.root)
   })
 })
 
@@ -541,7 +554,7 @@ describe('AppPageHeader Pro 头像环源码契约', () => {
 describe('AppPageHeader 窄栏（≤320px）样式契约', () => {
   const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')
 
-  it('启用 container query，320px 下隐藏 DEV 且身份芯片不收缩裁切', () => {
+  it('启用 container query，320px 下隐藏 DEV 且身份胶囊不收缩', () => {
     expect(headerSource).toContain('container-type: inline-size')
     expect(headerSource).toContain('container-name: page-header')
     expect(headerSource).toMatch(/@container page-header \(max-width: 320px\)/)
@@ -550,13 +563,15 @@ describe('AppPageHeader 窄栏（≤320px）样式契约', () => {
       /@container page-header \(max-width: 320px\)\s*\{[^}]*\.app-page-header__dev-only\s*\{[^}]*display:\s*none/s
     )
     expect(headerSource).toMatch(
-      /@container page-header \(max-width: 320px\)[\s\S]*?\.app-page-header__identity-chip\s*\{[^}]*flex-shrink:\s*0/s
+      /@container page-header \(max-width: 320px\)[\s\S]*?\.app-page-header__identity-capsule\s*\{[^}]*flex-shrink:\s*0/s
     )
   })
 
-  it('tools 行允许收缩换行，身份芯片有 overflow 防护', () => {
+  it('tools 行允许收缩换行；身份为合并胶囊，无贴边出血', () => {
     expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*flex-wrap:\s*wrap/s)
     expect(headerSource).toMatch(/\.app-page-header__tools\s*\{[^}]*min-width:\s*0/s)
-    expect(headerSource).toContain('app-page-header__identity-chip')
+    expect(headerSource).toContain('app-page-header__identity-capsule')
+    expect(headerSource).not.toContain('app-header-edge-bleed')
+    expect(headerSource).not.toContain('app-page-header__identity-chip')
   })
 })
