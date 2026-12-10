@@ -947,7 +947,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card--has-more {
   /* 给右上角 stacks 控件留空，避免与类型/标题重叠 */
-  padding-right: 2.75rem;
+  padding-right: calc(var(--space-xl) + var(--space-sm));
 }
 
 .recall-card--sibling {
@@ -976,7 +976,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-sibling-item--has-open-source > .recall-card {
   /* pill 在右下角：只抬底边，禁止全高 padding-right 把正文夹成竖条 */
-  padding-bottom: calc(var(--space-sm) + 2rem);
+  padding-bottom: calc(var(--space-sm) + var(--space-xl));
 }
 
 .recall-sibling-item--detail-export-selected > .recall-card {
@@ -1044,7 +1044,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
  */
 .recall-card-shell:has(> .recall-type-chip--corner) > .recall-card,
 .recall-sibling-item:has(> .recall-type-chip--corner) > .recall-card {
-  padding-top: calc(var(--space-xs) + 24px + var(--space-2xs));
+  padding-top: calc(var(--space-xs) + var(--space-lg) + var(--space-2xs));
 }
 
 .recall-card-title {
@@ -1212,11 +1212,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 .recall-card-shell--has-open-source > .recall-card {
   /* pill 在右下角：只抬底边（与 --has-expand 同带），禁止全高 padding-right */
-  padding-bottom: calc(var(--space-sm) + 2rem);
+  padding-bottom: calc(var(--space-sm) + var(--space-xl));
 }
 
 .recall-card-shell--has-expand > .recall-card {
-  padding-bottom: calc(var(--space-sm) + 2rem);
+  padding-bottom: calc(var(--space-sm) + var(--space-xl));
 }
 
 .recall-card-body-expand {

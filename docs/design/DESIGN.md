@@ -71,12 +71,21 @@ spacing:
   xs: '8px'
   sm: '12px'
   md: '16px'
+  indent: '20px' # list/settings indent · Queue 2B-1b
   lg: '24px'
   xl: '32px'
+  section: '40px' # block rhythm / clamp mid · Queue 2B-1b
   2xl: '48px'
+  section-lg: '56px'
   3xl: '64px'
+  hero-sm: '72px' # marketing / page-shell · Queue 2B-1b
+  hero: '80px'
+  hero-md: '88px'
+  hero-lg: '96px'
+  hero-xl: '112px'
   section-y: 'clamp(88px, 11vw, 128px)'
   page-x: 'clamp(28px, 6.5vw, 104px)'
+# fluid type clamp bounds (--text-fluid-*): 15–88px · Queue 2B-1b · see brand.css
 rounded:
   xs: '4px'
   sm: '8px'
@@ -109,7 +118,7 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.34**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.36**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  

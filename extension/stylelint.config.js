@@ -50,14 +50,16 @@ export default {
       // default parser is fine for plain CSS
     },
     {
-      // SL-2 启用后：阅读区放行 --text-reading-* 与 em（设计标准 §4.5）
-      // 存量裁决前规则为 null，此 override 暂不生效；启用时取消注释。
+      // SL-2 阅读区：放行 --text-reading-* 与 em（设计标准 §4.5 · Queue 2B-1b）
       files: [
         '**/excerpt-markdown/**',
-        '**/pages/detail/Detail.vue' // .detail-excerpt-original 阅读字号
+        '**/pages/detail/Detail.vue', // .detail-excerpt-original
+        '**/pages/getting-started/GettingStartedPassage.vue',
+        '**/pages/getting-started/GettingStartedBookmarksPanel.vue',
+        '**/pages/sidepanel/composer/clue-url-chip.css'
       ],
       rules: {
-        // 'yiveno/token-lock-spacing-radius-font': [true, { allowReadingTypography: true }]
+        'yiveno/token-lock-spacing-radius-font': [true, { allowReadingTypography: true }]
       }
     }
   ],
@@ -227,9 +229,8 @@ export default {
     // SL-1：零 CSS 系统色（forced-colors 块内除外）
     'yiveno/no-system-colors': true,
 
-    // SL-2：插件已合入；存量命中 >30（见 docs/audits/2026-12-10-queue-2b1-stylelint-sl2-inventory.md）
-    // 待裁决后改为 true 并清零。阅读区 overrides 已预留 allowReadingTypography。
-    'yiveno/token-lock-spacing-radius-font': null,
+    // SL-2：间距/圆角禁 rem/em 与 >2px 字面量；font-size 仅 var(--text-*) / inherit / 100% / token 化 clamp
+    'yiveno/token-lock-spacing-radius-font': true,
 
     // ⚠️ 警告但不修复：可能需要人工判断的规则
     'declaration-no-important': null, // 允许 !important（有时需要）

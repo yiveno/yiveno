@@ -11,8 +11,8 @@ body[data-chrome='default'] #main {
 .page {
   max-width: 720px;
   margin: 0 auto;
-  padding: clamp(var(--space-2xl), 8vw, 88px) max(var(--space-md), var(--pad-x))
-    clamp(var(--space-3xl), 10vw, 112px);
+  padding: clamp(var(--space-2xl), 8vw, var(--space-hero-md)) max(var(--space-md), var(--pad-x))
+    clamp(var(--space-3xl), 10vw, var(--space-hero-xl));
 }
 
 .page--wide {
@@ -31,7 +31,7 @@ body[data-chrome='default'] #main {
   margin: 0 0 var(--space-md);
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(32px, 5vw, 44px);
+  font-size: clamp(var(--text-fluid-32), 5vw, var(--text-fluid-44));
   line-height: 1.1;
   letter-spacing: -0.03em;
   color: var(--ink);
@@ -39,7 +39,7 @@ body[data-chrome='default'] #main {
 
 .page__lede {
   margin: 0 0 clamp(var(--space-xl), 5vw, var(--space-2xl));
-  font-size: clamp(var(--text-body), 1.6vw, 17.5px);
+  font-size: clamp(var(--text-body), 1.6vw, var(--text-fluid-17p5));
   font-weight: 300;
   line-height: 1.7;
   color: var(--on-surface-muted);
@@ -53,14 +53,14 @@ body[data-chrome='default'] #main {
 }
 
 .page__meta {
-  margin: 0 0 clamp(var(--space-xl), 4vw, 40px);
+  margin: 0 0 clamp(var(--space-xl), 4vw, var(--space-section));
   font-size: var(--text-meta);
   font-weight: 300;
   color: var(--on-surface-muted);
 }
 
 .page__section {
-  margin-top: clamp(var(--space-xl), 4vw, 40px);
+  margin-top: clamp(var(--space-xl), 4vw, var(--space-section));
   padding-top: clamp(var(--space-lg), 3vw, var(--space-xl));
   border-top: 1px solid var(--border);
 }
@@ -75,7 +75,7 @@ body[data-chrome='default'] #main {
   margin: 0 0 var(--space-sm);
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(var(--text-title), 2.2vw, 22px);
+  font-size: clamp(var(--text-title), 2.2vw, var(--text-fluid-22));
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -99,11 +99,11 @@ body[data-chrome='default'] #main {
 }
 
 .page__section ul {
-  padding-left: 1.2rem;
+  padding-left: var(--space-indent);
 }
 
 .page__section li {
-  margin: 0.35rem 0;
+  margin: var(--space-2xs) 0;
 }
 
 .page__section a {
@@ -121,10 +121,10 @@ body[data-chrome='default'] #main {
 
 /* 长文（Privacy / Terms）：单栏散文，无分段顶线 */
 .page__prose h2 {
-  margin: clamp(var(--space-xl), 4vw, 40px) 0 var(--space-sm);
+  margin: clamp(var(--space-xl), 4vw, var(--space-section)) 0 var(--space-sm);
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(var(--text-title), 2.2vw, 22px);
+  font-size: clamp(var(--text-title), 2.2vw, var(--text-fluid-22));
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -152,11 +152,11 @@ body[data-chrome='default'] #main {
 }
 
 .page__prose ul {
-  padding-left: 1.2rem;
+  padding-left: var(--space-indent);
 }
 
 .page__prose li {
-  margin: 0.35rem 0;
+  margin: var(--space-2xs) 0;
 }
 
 .page__prose a {
@@ -282,5 +282,5 @@ body[data-chrome='default'] #main {
   font-weight: 300;
   color: var(--on-surface-muted);
   text-align: center;
-  padding: clamp(var(--space-2xl), 10vw, 96px) var(--pad-x);
+  padding: clamp(var(--space-2xl), 10vw, var(--space-hero-lg)) var(--pad-x);
 }

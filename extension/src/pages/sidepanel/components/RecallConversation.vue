@@ -1616,7 +1616,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  padding: 2px 4px;
+  padding: 2px var(--space-2xs);
   border-radius: var(--radius-sm);
   text-decoration: underline;
   cursor: pointer;

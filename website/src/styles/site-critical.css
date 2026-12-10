@@ -134,7 +134,7 @@ img {
   left: 50%;
   top: 0.85rem;
   z-index: calc(var(--z-nav) + 10);
-  padding: 0.35rem var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
   font-family: var(--font-sans);
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
@@ -165,7 +165,7 @@ img {
   display: flex;
   align-items: center;
   /* 移动优先：窄屏紧凑；md+ 再松开 */
-  gap: 0.65rem;
+  gap: var(--space-sm);
   height: 68px;
   padding: 0 max(var(--space-md), var(--pad-x));
   background: var(--nav-bg);
@@ -221,7 +221,7 @@ body[data-chrome='home'][data-nav-over-hero='true'] .site-nav__brand:focus-visib
 /* md+：导航放松（§6.1.1 · 640） */
 @media (min-width: 640px) {
   .site-nav {
-    gap: clamp(var(--space-md), 2.8vw, 2.1rem);
+    gap: clamp(var(--space-md), 2.8vw, var(--space-xl));
     padding-inline: var(--pad-x);
   }
 

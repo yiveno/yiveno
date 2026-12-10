@@ -383,13 +383,13 @@ onMounted(() => {
 
 <style scoped>
 .uninstall {
-  padding-top: clamp(40px, 7vw, 72px);
+  padding-top: clamp(var(--space-section), 7vw, var(--space-hero-sm));
 }
 
 /** 标题：禁装饰性 nowrap（§6.1.1）；窄屏按词自然折 */
 .uninstall__title {
   max-width: 100%;
-  font-size: clamp(var(--text-display), 4.2vw, 40px);
+  font-size: clamp(var(--text-display), 4.2vw, var(--text-fluid-40));
   text-wrap: balance;
 }
 

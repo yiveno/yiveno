@@ -74,7 +74,7 @@ const markByTone: Record<SoftToastTone, string> = {
   box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
-  padding: 0.65rem 0.9rem;
+  padding: calc(var(--space-xs) + 2px) calc(var(--space-sm) + 2px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-raised);
@@ -86,7 +86,7 @@ const markByTone: Record<SoftToastTone, string> = {
   flex-shrink: 0;
   width: 1.15rem;
   height: 1.15rem;
-  margin-top: 0.1rem;
+  margin-top: 2px;
   border-radius: var(--radius-full);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);

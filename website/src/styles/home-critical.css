@@ -8,8 +8,8 @@
   align-items: center;
   /* 移动优先：不强制撑满视口；md+ 再全屏门面 */
   min-height: auto;
-  padding: clamp(72px, 16vh, 96px) max(var(--space-md), var(--pad-x))
-    clamp(var(--space-2xl), 10vh, 72px);
+  padding: clamp(var(--space-hero-sm), 16vh, var(--space-hero-lg))
+    max(var(--space-md), var(--pad-x)) clamp(var(--space-2xl), 10vh, var(--space-hero-sm));
   background: var(--surface-ink);
   color: var(--on-ink);
   overflow: hidden;
@@ -62,7 +62,7 @@
   margin: 0 0 clamp(var(--space-sm), 1.8vh, var(--space-md));
   max-width: 28ch;
   font-family: var(--font-sans);
-  font-size: clamp(var(--text-meta), 1.35vw, 15px);
+  font-size: clamp(var(--text-meta), 1.35vw, var(--text-fluid-15));
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
   letter-spacing: 0.02em;
@@ -72,7 +72,7 @@
 .hero__title {
   margin: 0 0 clamp(var(--space-md), 2.5vh, var(--space-lg));
   max-width: 100%;
-  font-size: clamp(2rem, 5.5vw + 0.6rem, 88px);
+  font-size: clamp(var(--text-fluid-32), calc(5.5vw + var(--space-xs)), var(--text-fluid-88));
   font-weight: var(--font-weight-regular);
   line-height: 1.08;
   letter-spacing: -0.038em;
@@ -85,7 +85,7 @@
 .hero__sub {
   margin: 0;
   max-width: min(40rem, 100%);
-  font-size: clamp(var(--text-body), 1.7vw, 18px);
+  font-size: clamp(var(--text-body), 1.7vw, var(--text-fluid-18));
   font-weight: 300;
   line-height: 1.7;
   color: var(--on-ink-muted);
@@ -95,6 +95,6 @@
 @media (min-width: 640px) {
   .hero {
     min-height: 100svh;
-    padding: 80px var(--pad-x);
+    padding: var(--space-hero) var(--pad-x);
   }
 }

@@ -197,7 +197,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   box-sizing: border-box;
   width: 18px;
   height: 18px;
-  margin-top: 0.2rem;
+  margin-top: var(--space-2xs);
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-full);
   background: transparent;
@@ -238,7 +238,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   flex: 1;
   gap: var(--space-2xs);
   min-width: 0;
-  padding-top: 0.1rem;
+  padding-top: 2px;
 }
 
 .app-radio__label {

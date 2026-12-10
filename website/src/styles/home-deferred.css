@@ -97,13 +97,13 @@
 .capture-layout {
   display: grid;
   grid-template-columns: 1fr;
-  gap: clamp(40px, 6vw, 96px);
+  gap: clamp(var(--space-section), 6vw, var(--space-hero-lg));
   align-items: center;
 }
 
 .capture-copy h2 {
   margin: 0 0 var(--space-lg);
-  font-size: clamp(var(--text-display), 3.2vw, 44px);
+  font-size: clamp(var(--text-display), 3.2vw, var(--text-fluid-44));
   line-height: 1.1;
   letter-spacing: -0.03em;
   color: var(--ink);
@@ -111,7 +111,7 @@
 
 .capture-copy p {
   margin: 0 0 var(--space-md);
-  font-size: clamp(var(--text-body), 1.5vw, 17px);
+  font-size: clamp(var(--text-body), 1.5vw, var(--text-fluid-17));
   font-weight: 300;
   line-height: 1.75;
   color: var(--muted);
@@ -122,7 +122,7 @@
   font-family: var(--font-display);
   font-style: italic;
   font-weight: var(--font-weight-regular) !important;
-  font-size: clamp(17px, 2vw, 21px) !important;
+  font-size: clamp(var(--text-fluid-17), 2vw, var(--text-fluid-21)) !important;
   letter-spacing: -0.02em;
   color: var(--accent) !important;
 }
@@ -310,12 +310,12 @@
 /* ── Mechanism 三步分镜 ── */
 .org__intro {
   max-width: 36rem;
-  margin-bottom: clamp(40px, 6vw, var(--space-3xl));
+  margin-bottom: clamp(var(--space-section), 6vw, var(--space-3xl));
 }
 
 .org h2 {
   margin: 0 0 var(--space-md);
-  font-size: clamp(30px, 3.6vw, 50px);
+  font-size: clamp(var(--text-fluid-30), 3.6vw, var(--text-fluid-50));
   line-height: 1.06;
   letter-spacing: -0.032em;
   color: var(--on-ink);
@@ -323,7 +323,7 @@
 
 .org__lede {
   margin: 0;
-  font-size: clamp(var(--text-body), 1.5vw, 17px);
+  font-size: clamp(var(--text-body), 1.5vw, var(--text-fluid-17));
   font-weight: 300;
   line-height: 1.6;
   color: color-mix(in srgb, var(--on-ink) 55%, transparent);
@@ -399,7 +399,7 @@
 
 .flow-demo__browser-page {
   position: relative;
-  padding: var(--space-md) var(--space-md) 72px;
+  padding: var(--space-md) var(--space-md) var(--space-hero-sm);
 }
 
 .flow-demo__line {
@@ -814,7 +814,7 @@
 .examples__layout {
   display: grid;
   grid-template-columns: 1fr;
-  gap: clamp(var(--space-xl), 5vw, 56px);
+  gap: clamp(var(--space-xl), 5vw, var(--space-section-lg));
   align-items: start;
 }
 
@@ -824,7 +824,7 @@
 
 .examples__intro h2 {
   margin: 0 0 var(--space-md);
-  font-size: clamp(var(--text-display), 3.2vw, 44px);
+  font-size: clamp(var(--text-display), 3.2vw, var(--text-fluid-44));
   line-height: 1.1;
   letter-spacing: -0.03em;
   color: var(--ink);
@@ -832,7 +832,7 @@
 
 .examples__intro > p {
   margin: 0;
-  font-size: clamp(var(--text-body), 1.5vw, 17px);
+  font-size: clamp(var(--text-body), 1.5vw, var(--text-fluid-17));
   font-weight: 300;
   line-height: 1.75;
   color: var(--muted);
@@ -982,7 +982,7 @@
 
 .trust-close__privacy h2 {
   margin: 0 0 clamp(var(--space-lg), 3.5vh, var(--space-xl));
-  font-size: clamp(var(--text-display), 3.4vw, 48px);
+  font-size: clamp(var(--text-display), 3.4vw, var(--text-fluid-48));
   line-height: 1.08;
   letter-spacing: -0.03em;
   color: var(--on-ink);
@@ -1000,7 +1000,7 @@
   align-items: flex-start;
   padding: clamp(var(--space-md), 2vw, var(--space-lg)) 0;
   border-top: 1px solid color-mix(in srgb, var(--on-ink) 12%, transparent);
-  font-size: clamp(var(--text-body), 1.4vw, 16px);
+  font-size: clamp(var(--text-body), 1.4vw, var(--text-fluid-16));
   font-weight: 300;
   line-height: 1.7;
   color: var(--on-ink-muted);
@@ -1023,16 +1023,16 @@
 
 .geo h2 {
   margin: 0 0 var(--space-lg);
-  font-size: clamp(var(--text-display), 3.2vw, 44px);
+  font-size: clamp(var(--text-display), 3.2vw, var(--text-fluid-44));
   line-height: 1.1;
   letter-spacing: -0.03em;
   color: var(--ink);
 }
 
 .geo__lede {
-  margin: 0 0 clamp(40px, 6vw, 56px);
+  margin: 0 0 clamp(var(--space-section), 6vw, var(--space-section-lg));
   max-width: 560px;
-  font-size: clamp(var(--text-body), 1.5vw, 17px);
+  font-size: clamp(var(--text-body), 1.5vw, var(--text-fluid-17));
   font-weight: 300;
   line-height: 1.75;
   color: var(--muted);
@@ -1063,7 +1063,7 @@
 }
 
 .geo__list li {
-  font-size: clamp(var(--text-body), 1.4vw, 16px);
+  font-size: clamp(var(--text-body), 1.4vw, var(--text-fluid-16));
   font-weight: 300;
   line-height: var(--leading-relaxed);
   color: var(--charcoal);
@@ -1117,7 +1117,7 @@
   .examples__layout {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
     align-items: center;
-    gap: clamp(40px, 6vw, 72px);
+    gap: clamp(var(--space-section), 6vw, var(--space-hero-sm));
   }
 
   .recall-panel {

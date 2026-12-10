@@ -810,8 +810,8 @@ function scheduleClearLoadingIfStillHere(): void {
   width: min(100%, 26.5rem);
   max-width: 26.5rem;
   margin-inline: auto;
-  padding: clamp(var(--space-xl), 6vh, var(--space-3xl)) var(--space-lg) clamp(40px, 8vh, 88px)
-    var(--space-lg);
+  padding: clamp(var(--space-xl), 6vh, var(--space-3xl)) var(--space-lg)
+    clamp(var(--space-section), 8vh, var(--space-hero-md)) var(--space-lg);
   transition: opacity var(--motion-duration-medium) var(--motion-easing-standard);
 }
 
@@ -874,7 +874,7 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form .page__title {
-  font-size: clamp(var(--text-display), 4vw, 36px);
+  font-size: clamp(var(--text-display), 4vw, var(--text-fluid-36));
 
   /* 标题组内紧：标题下缘贴近说明 */
   margin: 0 0 var(--space-xs);
@@ -979,7 +979,7 @@ function scheduleClearLoadingIfStillHere(): void {
 .login-form__turnstile {
   /* interaction-only：静默过关时高度≈0；需交互时由部件自行撑开 */
   min-height: 0;
-  margin-top: 0.15rem;
+  margin-top: 2px;
 }
 
 .login-form__otp-block {
@@ -988,7 +988,7 @@ function scheduleClearLoadingIfStillHere(): void {
 
   /* label→输入 8px；输入→换邮箱 / 块内节奏对齐表单 gap */
   gap: var(--space-xs);
-  margin-top: 0.15rem;
+  margin-top: 2px;
 }
 
 /* 单框 OTP + 重发尾段拼接；焦点环落在整行 */
@@ -1038,7 +1038,7 @@ function scheduleClearLoadingIfStillHere(): void {
   border-radius: 0;
 
   /* ≥16px：避免 iOS 聚焦自动缩放（故意不并入 --text-body=14px） */
-  font-size: 1rem;
+  font-size: var(--text-fluid-16);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.28em;
@@ -1242,7 +1242,7 @@ function scheduleClearLoadingIfStillHere(): void {
 
 @media (width <= 480px) {
   .login-form.page {
-    padding-top: clamp(var(--space-lg), 4vh, 40px);
+    padding-top: clamp(var(--space-lg), 4vh, var(--space-section));
     padding-bottom: clamp(var(--space-xl), 6vh, var(--space-3xl));
   }
 

@@ -302,7 +302,7 @@ onMounted(async () => {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 0.55rem 1.1rem;
+  padding: var(--space-xs) calc(var(--space-md) + 2px); /* ≈0.55rem 1.1rem */
   font: inherit;
   font-size: var(--text-body);
   cursor: pointer;
@@ -357,7 +357,7 @@ onMounted(async () => {
   margin: 0 0 var(--space-xs);
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(30px, 3.5vw, 40px);
+  font-size: clamp(var(--text-fluid-30), 3.5vw, var(--text-fluid-40));
   letter-spacing: -0.03em;
   color: var(--ink);
 }
@@ -371,7 +371,7 @@ onMounted(async () => {
   font-size: var(--text-meta);
   font-weight: 300;
   color: var(--muted);
-  margin-left: 0.2rem;
+  margin-left: var(--space-2xs);
 }
 
 .plan--pro .plan__interval {
@@ -479,7 +479,7 @@ onMounted(async () => {
 }
 
 .pricing-page__footnote {
-  margin-top: clamp(var(--space-xl), 4vw, 40px);
+  margin-top: clamp(var(--space-xl), 4vw, var(--space-section));
   text-align: center;
   color: var(--on-surface-muted);
   font-size: var(--text-meta);

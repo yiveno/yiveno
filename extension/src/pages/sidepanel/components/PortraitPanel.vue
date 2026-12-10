@@ -442,6 +442,6 @@ defineExpose({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.5rem;
+  gap: var(--space-2xs) var(--space-xs);
 }
 </style>

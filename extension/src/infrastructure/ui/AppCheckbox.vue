@@ -118,7 +118,7 @@ function onChange(event: Event): void {
   box-sizing: border-box;
   width: 18px;
   height: 18px;
-  margin-top: 0.2rem;
+  margin-top: var(--space-2xs);
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-xs);
   color: var(--on-accent);
@@ -144,7 +144,7 @@ function onChange(event: Event): void {
 .app-checkbox__label {
   flex: 1;
   min-width: 0;
-  padding-top: 0.15rem;
+  padding-top: 2px;
 }
 
 .app-checkbox__check {

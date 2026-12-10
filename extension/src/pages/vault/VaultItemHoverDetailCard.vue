@@ -477,7 +477,7 @@ const resolvedHighlightTerms = computed(() => props.highlightTerms ?? null)
 
 .vault-hover-detail__value--url {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.4;
   overflow-wrap: anywhere;
   word-break: break-all;

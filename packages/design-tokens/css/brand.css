@@ -98,10 +98,19 @@
   --space-xs: 8px;
   --space-sm: 12px;
   --space-md: 16px;
+  --space-indent: 20px; /* 列表/设置缩进（≈1.1–1.2rem）· Queue 2B-1b */
   --space-lg: 24px;
   --space-xl: 32px;
+  --space-section: 40px; /* 区块间距 / clamp 中档 · Queue 2B-1b */
   --space-2xl: 48px;
+  --space-section-lg: 56px; /* 大区块间距 · Queue 2B-1b */
   --space-3xl: 64px;
+  /* 官网营销 / 页壳大间距（等值自裸 px · Queue 2B-1b） */
+  --space-hero-sm: 72px;
+  --space-hero: 80px;
+  --space-hero-md: 88px;
+  --space-hero-lg: 96px;
+  --space-hero-xl: 112px;
 
   /* ── Typography（Body/UI；Display Fraunces 仅官网/营销面加载） ── */
   --font-sans: 'Work Sans', 'Work Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -123,6 +132,28 @@
   --text-reading-h1: 22px;
   --text-reading-h2: 19px;
   --text-reading-h3: 16.5px;
+
+  /*
+   * 流体字号边界（官网营销 / Side Panel 大标题 clamp min·max · Queue 2B-1b）。
+   * 保留 clamp；仅钉死绝对长度边界，禁止裸 px/rem。
+   */
+  --text-fluid-15: 15px;
+  --text-fluid-16: 16px;
+  --text-fluid-17: 17px;
+  --text-fluid-17p5: 17.5px;
+  --text-fluid-18: 18px;
+  --text-fluid-21: 21px;
+  --text-fluid-22: 22px;
+  --text-fluid-24: 24px;
+  --text-fluid-26: 26px;
+  --text-fluid-30: 30px;
+  --text-fluid-32: 32px;
+  --text-fluid-36: 36px;
+  --text-fluid-40: 40px;
+  --text-fluid-44: 44px;
+  --text-fluid-48: 48px;
+  --text-fluid-50: 50px;
+  --text-fluid-88: 88px;
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;

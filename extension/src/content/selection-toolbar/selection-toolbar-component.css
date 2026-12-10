@@ -90,7 +90,7 @@
 .divider {
   align-self: stretch;
   width: 1px;
-  margin: 4px 0;
+  margin: var(--space-2xs) 0;
   background: var(--border);
 }
 
@@ -192,7 +192,7 @@
   box-sizing: border-box;
   min-height: 24px;
   margin: 0;
-  padding: 4px 10px;
+  padding: var(--space-2xs) calc(var(--space-xs) + 2px);
   border: none;
   border-radius: var(--radius-full);
   font:

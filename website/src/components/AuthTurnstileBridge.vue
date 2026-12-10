@@ -160,7 +160,7 @@ onUnmounted(() => {
 <style scoped>
 .auth-turnstile-bridge {
   max-width: 28rem;
-  margin: 2.5rem auto;
+  margin: var(--space-section) auto;
   padding: 0 var(--space-md);
   text-align: center;
 }

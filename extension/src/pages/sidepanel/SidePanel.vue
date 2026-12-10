@@ -3074,7 +3074,7 @@ onUnmounted(() => {
 .recall-greeting {
   max-width: 18ch;
   margin: 0;
-  font-size: clamp(var(--text-display), 7vw, 36px);
+  font-size: clamp(var(--text-display), 7vw, var(--text-fluid-36));
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-tight);
   letter-spacing: -0.03em;

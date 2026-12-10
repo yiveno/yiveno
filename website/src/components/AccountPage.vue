@@ -1361,7 +1361,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
 }
 
 .account__devices {
-  margin-top: clamp(var(--space-xl), 4vw, 40px);
+  margin-top: clamp(var(--space-xl), 4vw, var(--space-section));
   padding-top: clamp(var(--space-lg), 3vw, var(--space-xl));
   border-top: 1px solid var(--border);
 }
@@ -1413,7 +1413,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
 .account__device-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.1em 0.45em;
+  padding: 2px calc(var(--space-2xs) + 2px); /* ≈0.1em 0.45em */
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: var(--text-meta);
@@ -1502,7 +1502,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-lg);
-  margin-bottom: clamp(var(--space-xl), 4vw, 40px);
+  margin-bottom: clamp(var(--space-xl), 4vw, var(--space-section));
   padding-bottom: clamp(var(--space-lg), 3vw, var(--space-xl));
   border-bottom: 1px solid var(--border);
 }
@@ -1540,7 +1540,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(24px, 3.2vw, 30px);
+  font-size: clamp(var(--text-fluid-24), 3.2vw, var(--text-fluid-30));
   letter-spacing: -0.025em;
   line-height: var(--leading-tight);
   color: var(--ink);
@@ -1551,7 +1551,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 0.35em;
+  gap: 2px var(--space-2xs);
   margin: var(--space-xs) 0 0;
   font-size: var(--text-body);
   font-weight: 300;
@@ -1631,7 +1631,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
 .account__dialog-title {
   margin: 0 0 var(--space-sm);
   font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+  font-size: clamp(var(--text-title), 2.5vw, var(--text-fluid-24));
   font-weight: var(--font-weight-regular);
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -1660,7 +1660,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
 }
 
 .account__dialog-accounts dd {
-  margin: 0.15rem 0 0;
+  margin: 2px 0 0;
   font-weight: var(--font-weight-medium);
   overflow-wrap: break-word;
   color: var(--ink);
@@ -1717,7 +1717,7 @@ function revokeConfirmSummary(device: AccountDevice): string {
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(26px, 3.5vw, 32px);
+  font-size: clamp(var(--text-fluid-26), 3.5vw, var(--text-fluid-32));
   letter-spacing: -0.03em;
   line-height: 1.1;
   color: var(--ink);

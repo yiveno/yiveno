@@ -88,6 +88,45 @@ function findBannedDimensions(value, { allowEm }) {
   return hits
 }
 
+/** var() 名是否允许出现在 font-size（含 clamp 边界）。 */
+function isAllowedFontSizeVarName(name, { allowReadingTypography }) {
+  const n = name.toLowerCase()
+  if (n.startsWith('--text-reading-')) return allowReadingTypography === true
+  if (n.startsWith('--text-')) return true
+  // clamp 中间项偶发用 space 做光学加量（如 5.5vw + var(--space-xs)）
+  if (n.startsWith('--space-')) return true
+  return false
+}
+
+/**
+ * font-size 值树：禁裸 px/rem/em；var 仅 --text-*（阅读区可 --text-reading-*）或 --space-*。
+ * 允许 clamp/min/max/calc + 流体单位（vw/vh/%…）。
+ */
+function fontSizeValueTreeOk(nodes, opts) {
+  if (!nodes) return true
+  for (const node of nodes) {
+    if (node.type === 'function') {
+      const fn = String(node.value || '').toLowerCase()
+      if (fn === 'var') {
+        const word = (node.nodes || []).find(n => n.type === 'word')
+        if (!word || !isAllowedFontSizeVarName(word.value, opts)) return false
+        continue
+      }
+      if (fn === 'clamp' || fn === 'min' || fn === 'max' || fn === 'calc') {
+        if (!fontSizeValueTreeOk(node.nodes, opts)) return false
+        continue
+      }
+      return false
+    }
+    if (node.type === 'word') {
+      const w = node.value
+      if (/^-?(?:\d*\.\d+|\d+)(px|rem|em)$/i.test(w)) return false
+      // 数字 / 流体单位 / 关键字 放行
+    }
+  }
+  return true
+}
+
 /** font-size 是否合规。 */
 function isAllowedFontSize(value, { allowReadingTypography }) {
   const trimmed = value.trim()
@@ -98,11 +137,7 @@ function isAllowedFontSize(value, { allowReadingTypography }) {
   const varRe = /^var\(\s*(--[a-z0-9-]+)\s*(?:,[^)]*)?\)$/i
   const m = varRe.exec(trimmed)
   if (m) {
-    const name = m[1].toLowerCase()
-    if (name.startsWith('--text-reading-')) {
-      return allowReadingTypography === true
-    }
-    return name.startsWith('--text-')
+    return isAllowedFontSizeVarName(m[1], { allowReadingTypography })
   }
 
   // 阅读区允许相对 em 字号（如 0.92em）
@@ -110,7 +145,13 @@ function isAllowedFontSize(value, { allowReadingTypography }) {
     return true
   }
 
-  return false
+  // clamp/min/max/calc：边界须 token 化（Queue 2B-1b）
+  const parsed = valueParser(trimmed)
+  const significant = parsed.nodes.filter(n => n.type !== 'space' && n.type !== 'comment')
+  if (significant.length !== 1 || significant[0].type !== 'function') return false
+  const fn = String(significant[0].value || '').toLowerCase()
+  if (!['clamp', 'min', 'max', 'calc'].includes(fn)) return false
+  return fontSizeValueTreeOk(significant[0].nodes, { allowReadingTypography })
 }
 
 const plugin = stylelint.createPlugin(ruleName, (primary, secondaryOptions) => {

@@ -380,7 +380,7 @@ onMounted(async () => {
 <style scoped>
 .from-extension {
   max-width: 28rem;
-  margin: 2.5rem auto;
+  margin: var(--space-section) auto;
   padding: 0 var(--space-md);
 }
 
@@ -448,7 +448,7 @@ onMounted(async () => {
 }
 
 .from-extension__accounts dd {
-  margin: 0.15rem 0 0;
+  margin: 2px 0 0;
   font-weight: var(--font-weight-medium);
   overflow-wrap: break-word;
 }

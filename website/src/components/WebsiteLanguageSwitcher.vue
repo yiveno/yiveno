@@ -165,9 +165,9 @@ function pick(locale: WebsiteUiLocaleId): void {
 .site-lang__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-xs);
   margin: 0;
-  padding: 0.2rem 0.15rem;
+  padding: var(--space-2xs) 2px;
   border: 0;
   background: transparent;
   color: var(--nav-muted);
