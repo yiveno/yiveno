@@ -24,11 +24,6 @@ export function shouldShowBehaviorImportProgress(
   return busy || status === 'running'
 }
 
-/** 第三方导入：working 时渲染不确定态；删除进行中不渲染。 */
-export function shouldShowThirdPartyImportProgress(importWorking: boolean): boolean {
-  return importWorking
-}
-
 /** 云同步进度槽位：savingSync 优先于立即同步，同一时刻只一处。 */
 export type SyncProgressSlot = 'saving' | 'incremental' | null
 

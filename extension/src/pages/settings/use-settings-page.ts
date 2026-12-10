@@ -54,10 +54,7 @@ import {
   setMcpReadOnly,
   runIncrementalMemorySync,
   updateUserSettings,
-  importLocalMemory,
-  importThirdPartyCorpus,
-  fetchThirdPartyCorpusSummary,
-  deleteThirdPartyCorpusBySource
+  importLocalMemory
 } from '@/infrastructure/messaging/background-client'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
 import type { DualThreadAggregateSketch } from '@/core/recall/dual-thread/dual-thread-aggregate'
@@ -70,9 +67,7 @@ import {
 } from '@/core/recall/dual-thread/dual-thread-consent'
 import type { BehaviorHistoryImportState } from '@/core/behavior/behavior-history-import-state'
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
-import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import type { ImportErrorCode } from '@/core/messaging/import-messages'
-import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
@@ -83,8 +78,7 @@ import {
   tCommandsError,
   tImportError,
   tLocalMemoryImportError,
-  tSettingsError,
-  tThirdPartyImportError
+  tSettingsError
 } from '@/infrastructure/i18n/background-error'
 import { resolveBehaviorHistoryStatusView } from '@/pages/settings/behavior-history-status-copy'
 import {
@@ -96,12 +90,6 @@ import {
   resolveSyncProgressSlot,
   shouldShowBehaviorImportProgress
 } from '@/pages/settings/settings-long-running-progress'
-import {
-  resolveThirdPartyDeleteMode,
-  resolveThirdPartySourceStatusView,
-  type ThirdPartyCorpusSummaryView,
-  type ThirdPartyDeleteMode
-} from '@/pages/settings/third-party-source-status-copy'
 import { t } from '@/infrastructure/i18n/t'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import {
@@ -335,15 +323,6 @@ export function useSettingsPage() {
   const dataWorking = ref(false)
   const dataError = ref('')
   const exportWorking = ref(false)
-  const thirdPartyImportWorking = ref(false)
-  const thirdPartyDeleteWorking = ref(false)
-  /** 两来源条数 + 最近导入状态；加载失败时为 null（仍可导入）。 */
-  const thirdPartyCorpusSummary = ref<ThirdPartyCorpusSummaryView | null>(null)
-  /** 第三方摘要加载中（加载中不清空旧 summary）。 */
-  const thirdPartySummaryLoading = ref(false)
-  const pendingThirdPartyDeleteSource = ref<ThirdPartyCorpusSource | null>(null)
-  /** 确认框删除模式：有条目 / 仅清导入记录；关闭时与 source 同清。 */
-  const pendingThirdPartyDeleteMode = ref<'items' | 'record' | null>(null)
   /** Chrome 书签导入状态（capture 区状态行 / 轮询）。 */
   const chromeBookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
   const chromeBookmarkImportQueryFailed = ref(false)
@@ -353,8 +332,6 @@ export function useSettingsPage() {
   /** 分区内登录进行中。 */
   const signingIn = ref(false)
   const restoreWorking = ref(false)
-  const raindropFileInputRef = ref<HTMLInputElement | null>(null)
-  const pocketFileInputRef = ref<HTMLInputElement | null>(null)
   const restoreFileInputRef = ref<HTMLInputElement | null>(null)
 
   /** 官网隐私政策 / 服务条款全文 URL。 */
@@ -382,7 +359,6 @@ export function useSettingsPage() {
     | 'clear_recall_adaptation'
     | 'delete_cloud'
     | 'privacy_sync'
-    | 'delete_third_party'
     | 'delete_dual_thread_contributed'
     | 'clear_behavior'
 
@@ -503,7 +479,6 @@ export function useSettingsPage() {
       }
       if (section === 'capture') {
         void loadChromeBookmarkImportStatus()
-        void loadThirdPartyCorpusSummary()
       } else {
         stopBookmarkImportPolling()
       }
@@ -516,75 +491,6 @@ export function useSettingsPage() {
     },
     { immediate: true }
   )
-
-  /**
-   * 加载第三方语料两来源摘要。
-   * 刷新中保留旧 summary（UI 不闪骨架）；仅首载或无旧值时失败才置 null。
-   */
-  async function loadThirdPartyCorpusSummary(): Promise<void> {
-    const hadSummary = thirdPartyCorpusSummary.value !== null
-    thirdPartySummaryLoading.value = true
-    try {
-      const response = await fetchThirdPartyCorpusSummary()
-      if (!response.ok) {
-        if (!hadSummary) {
-          thirdPartyCorpusSummary.value = null
-        }
-        return
-      }
-      thirdPartyCorpusSummary.value = response.sources
-    } catch {
-      if (!hadSummary) {
-        thirdPartyCorpusSummary.value = null
-      }
-    } finally {
-      thirdPartySummaryLoading.value = false
-    }
-  }
-
-  /** 状态行文案：经 resolver 决策后再 t() 渲染。 */
-  function thirdPartySourceStatusCopy(source: ThirdPartyCorpusSource): string {
-    const view = resolveThirdPartySourceStatusView({
-      summary: thirdPartyCorpusSummary.value,
-      summaryLoading: thirdPartySummaryLoading.value,
-      source
-    })
-    if (view.kind === 'loading') {
-      return t('settings_privacy_working')
-    }
-    if (view.kind === 'summary_failed') {
-      return t('settings_third_party_status_failed')
-    }
-    if (view.kind === 'not_imported') {
-      return t('settings_third_party_not_imported')
-    }
-    if (view.kind === 'failed_import') {
-      const failLabel = view.errorCode
-        ? tThirdPartyImportError(view.errorCode)
-        : t('error_third_party_import_failed')
-      const countPart =
-        view.count > 0 ? `${t('settings_third_party_count', [String(view.count)])} · ` : ''
-      return `${countPart}${failLabel}`
-    }
-    const parts = [t('settings_third_party_count', [String(view.count)])]
-    if (view.lastImport) {
-      const dateLabel = formatVaultSavedAt(view.lastImport.finishedAt ?? view.lastImport.startedAt)
-      if (dateLabel) {
-        parts.push(
-          t('settings_third_party_last_import', [dateLabel, String(view.lastImport.importedCount)])
-        )
-      }
-    }
-    return parts.join(' · ')
-  }
-
-  /** 删除按钮模式：经 resolver 判定 items / record / none。 */
-  function thirdPartyDeleteMode(source: ThirdPartyCorpusSource): ThirdPartyDeleteMode {
-    return resolveThirdPartyDeleteMode({
-      summary: thirdPartyCorpusSummary.value,
-      source
-    })
-  }
 
   /** 读库内活跃书签库存；失败返回 false（保留旧值）。 */
   async function loadBookmarkInventoryCount(): Promise<boolean> {
@@ -1916,10 +1822,6 @@ export function useSettingsPage() {
         return t('settings_privacy_delete_cloud')
       case 'privacy_sync':
         return t('settings_sync_toggle')
-      case 'delete_third_party':
-        return pendingThirdPartyDeleteMode.value === 'record'
-          ? t('settings_third_party_clear_record')
-          : t('settings_third_party_delete_all')
       case 'delete_dual_thread_contributed':
         return t('settings_dual_thread_delete_contributed')
       case 'clear_behavior':
@@ -1939,15 +1841,6 @@ export function useSettingsPage() {
         return t('settings_privacy_delete_cloud_confirm')
       case 'privacy_sync':
         return t('settings_privacy_sync_confirm')
-      case 'delete_third_party': {
-        const source = pendingThirdPartyDeleteSource.value
-        const sourceLabel = source === 'pocket' ? 'Pocket' : 'Raindrop'
-        if (pendingThirdPartyDeleteMode.value === 'record') {
-          return t('settings_third_party_clear_record_confirm', [sourceLabel])
-        }
-        const count = source ? (thirdPartyCorpusSummary.value?.[source]?.count ?? 0) : 0
-        return t('settings_third_party_delete_confirm', [String(count), sourceLabel])
-      }
       case 'delete_dual_thread_contributed':
         return t('settings_dual_thread_delete_contributed_confirm')
       case 'clear_behavior':
@@ -1962,7 +1855,6 @@ export function useSettingsPage() {
     return action === 'clear_local' ||
       action === 'clear_recall_adaptation' ||
       action === 'delete_cloud' ||
-      action === 'delete_third_party' ||
       action === 'delete_dual_thread_contributed' ||
       action === 'clear_behavior'
       ? 'danger'
@@ -1977,8 +1869,6 @@ export function useSettingsPage() {
         return dataWorking.value
       case 'privacy_sync':
         return savingSync.value
-      case 'delete_third_party':
-        return thirdPartyDeleteWorking.value
       case 'delete_dual_thread_contributed':
         return dualThreadDeleteWorking.value
       case 'clear_behavior':
@@ -2001,8 +1891,6 @@ export function useSettingsPage() {
     confirmDialogError.value = ''
     pendingSyncEnable.value = null
     privacySyncConsentChecked.value = false
-    pendingThirdPartyDeleteSource.value = null
-    pendingThirdPartyDeleteMode.value = null
   }
 
   async function executePrivacySyncEnable(): Promise<boolean> {
@@ -2060,9 +1948,6 @@ export function useSettingsPage() {
       case 'privacy_sync':
         ok = await executePrivacySyncEnable()
         break
-      case 'delete_third_party':
-        ok = await executeDeleteThirdPartyCorpus()
-        break
       case 'delete_dual_thread_contributed':
         ok = await executeDeleteDualThreadContributedSketches()
         break
@@ -2076,50 +1961,6 @@ export function useSettingsPage() {
     if (ok) {
       closeConfirmDialog()
     }
-  }
-
-  /** 确认框：按来源硬删第三方导入（含 0 条失败态清导入记录）。 */
-  async function executeDeleteThirdPartyCorpus(): Promise<boolean> {
-    const source = pendingThirdPartyDeleteSource.value
-    const mode = pendingThirdPartyDeleteMode.value
-    if (!source || mode == null) {
-      return false
-    }
-    thirdPartyDeleteWorking.value = true
-    try {
-      const response = await deleteThirdPartyCorpusBySource({ source })
-      if (!response.ok) {
-        confirmDialogError.value = t('error_third_party_import_failed')
-        return false
-      }
-      if (mode === 'record') {
-        showToastSuccess(t('settings_third_party_clear_record_done'))
-      } else {
-        showToastSuccess(t('settings_third_party_delete_done', [String(response.deletedCount)]))
-      }
-      await loadThirdPartyCorpusSummary()
-      return true
-    } catch {
-      confirmDialogError.value = t('error_third_party_import_failed')
-      return false
-    } finally {
-      thirdPartyDeleteWorking.value = false
-    }
-  }
-
-  /** 打开按来源删除确认框（有条目或仅有导入记录均可）。 */
-  function handleDeleteThirdPartyCorpus(source: ThirdPartyCorpusSource): void {
-    const mode = resolveThirdPartyDeleteMode({
-      summary: thirdPartyCorpusSummary.value,
-      source
-    })
-    if (mode === 'none' || thirdPartyDeleteWorking.value || thirdPartyImportWorking.value) {
-      return
-    }
-    pendingThirdPartyDeleteSource.value = source
-    pendingThirdPartyDeleteMode.value = mode
-    confirmDialogError.value = ''
-    confirmDialogAction.value = 'delete_third_party'
   }
 
   async function handleExportLocalMemory() {
@@ -2147,40 +1988,9 @@ export function useSettingsPage() {
     }
   }
 
-  /** 触发 Raindrop 导出文件选择。 */
-  function handlePickRaindropImportFile(): void {
-    if (
-      thirdPartyImportWorking.value ||
-      dataWorking.value ||
-      exportWorking.value ||
-      restoreWorking.value
-    ) {
-      return
-    }
-    raindropFileInputRef.value?.click()
-  }
-
-  /** 触发 Pocket 导出文件选择。 */
-  function handlePickPocketImportFile(): void {
-    if (
-      thirdPartyImportWorking.value ||
-      dataWorking.value ||
-      exportWorking.value ||
-      restoreWorking.value
-    ) {
-      return
-    }
-    pocketFileInputRef.value?.click()
-  }
-
   /** 触发本地 Backup 恢复文件选择。 */
   function handlePickRestoreBackupFile(): void {
-    if (
-      restoreWorking.value ||
-      thirdPartyImportWorking.value ||
-      dataWorking.value ||
-      exportWorking.value
-    ) {
+    if (restoreWorking.value || dataWorking.value || exportWorking.value) {
       return
     }
     restoreFileInputRef.value?.click()
@@ -2220,67 +2030,9 @@ export function useSettingsPage() {
     }
   }
 
-  /** 读取所选文件并导入为第三方语料（§5.10.6）。 */
-  async function runThirdPartyCorpusImport(
-    source: 'raindrop' | 'pocket',
-    file: File | undefined
-  ): Promise<void> {
-    if (!file || thirdPartyImportWorking.value || restoreWorking.value) {
-      return
-    }
-    thirdPartyImportWorking.value = true
-    try {
-      const content = await file.text()
-      const response = await importThirdPartyCorpus({ source, content })
-      if (!response.ok) {
-        showToastError(tThirdPartyImportError(response.errorCode))
-        await loadThirdPartyCorpusSummary()
-        return
-      }
-      showToastSuccess(
-        t('settings_data_third_party_import_done', [
-          String(response.importedCount),
-          source === 'raindrop' ? 'Raindrop' : 'Pocket'
-        ])
-      )
-      await loadThirdPartyCorpusSummary()
-    } catch {
-      showToastError(t('error_third_party_import_failed'))
-      await loadThirdPartyCorpusSummary()
-    } finally {
-      thirdPartyImportWorking.value = false
-    }
-  }
-
-  async function handleRaindropFileSelected(event: Event): Promise<void> {
-    const input = event.target
-    if (!(input instanceof HTMLInputElement)) {
-      return
-    }
-    const file = input.files?.[0]
-    input.value = ''
-    await runThirdPartyCorpusImport('raindrop', file)
-  }
-
-  async function handlePocketFileSelected(event: Event): Promise<void> {
-    const input = event.target
-    if (!(input instanceof HTMLInputElement)) {
-      return
-    }
-    const file = input.files?.[0]
-    input.value = ''
-    await runThirdPartyCorpusImport('pocket', file)
-  }
-
   /** 清除本机记忆（不动 Chrome 原生书签）。 */
   function handleClearLocalMemory() {
-    if (
-      dataWorking.value ||
-      exportWorking.value ||
-      thirdPartyImportWorking.value ||
-      restoreWorking.value ||
-      signingOut.value
-    ) {
+    if (dataWorking.value || exportWorking.value || restoreWorking.value || signingOut.value) {
       return
     }
     confirmDialogError.value = ''
@@ -2289,13 +2041,7 @@ export function useSettingsPage() {
 
   /** 仅清除本机 Recall 适应信号（Outcome 对 + TTE 环）。 */
   function handleClearLocalRecallAdaptation() {
-    if (
-      dataWorking.value ||
-      exportWorking.value ||
-      thirdPartyImportWorking.value ||
-      restoreWorking.value ||
-      signingOut.value
-    ) {
+    if (dataWorking.value || exportWorking.value || restoreWorking.value || signingOut.value) {
       return
     }
     confirmDialogError.value = ''
@@ -2644,7 +2390,6 @@ export function useSettingsPage() {
     handleClearBehaviorHistory,
     handleClearLocalMemory,
     handleClearLocalRecallAdaptation,
-    handleDeleteThirdPartyCorpus,
     handleRecallOutcomePairSoftAdjustToggle,
     handleDeleteCloudMemory,
     handleDocumentVisibilityChange,
@@ -2654,13 +2399,9 @@ export function useSettingsPage() {
     handleDualThreadContributeToggle,
     handleDeleteDualThreadContributedSketches,
     handleOpenShortcutsPage,
-    handlePickPocketImportFile,
-    handlePickRaindropImportFile,
     handlePickRestoreBackupFile,
-    handlePocketFileSelected,
     handleRestoreBackupFileSelected,
     handlePopState,
-    handleRaindropFileSelected,
     handleRunIncrementalSync,
     handleSelectionToolbarToggle,
     handleSignIn,
@@ -2700,7 +2441,6 @@ export function useSettingsPage() {
     trialLlmRemaining,
     loadSubscriptionStatus,
     loadSyncContext,
-    loadThirdPartyCorpusSummary,
     loadUserSettings,
     mcpReadOnlyEnabled,
     recallOutcomePairSoftAdjustEnabled,
@@ -2721,20 +2461,16 @@ export function useSettingsPage() {
     openSignOutDialog,
     openingShortcuts,
     pendingSyncEnable,
-    pendingThirdPartyDeleteSource,
-    pocketFileInputRef,
     privacyNoticeAcked,
     faqUrl,
     pricingUrl,
     privacyPolicyUrl,
-    raindropFileInputRef,
     supportUrl,
     restoreFileInputRef,
     refreshCommandsIfReturnedFromShortcuts,
     refreshSyncContextOnVisible,
     refreshSyncStatus,
     runConfirmDialog,
-    runThirdPartyCorpusImport,
     runningIncrementalSync,
     savingAiFeatures,
     savingContentExtract,
@@ -2819,12 +2555,6 @@ export function useSettingsPage() {
     localSyncableCount,
     uninstallSyncCautionKind,
     termsOfServiceUrl,
-    thirdPartyCorpusSummary,
-    thirdPartyDeleteMode,
-    thirdPartyDeleteWorking,
-    thirdPartyImportWorking,
-    thirdPartySourceStatusCopy,
-    thirdPartySummaryLoading,
     t
   }
 }

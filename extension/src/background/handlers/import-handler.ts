@@ -8,20 +8,15 @@ import type {
   ChromeBookmarkImportStatusResponse,
   ClearBehaviorHistoryResponse,
   ColdStartStatusResponse,
-  DeleteThirdPartyCorpusBySourceResponse,
   EnsureChromeBookmarksImportedResponse,
   GenerateGettingStartedClueSamplesResponse,
   GetBookmarkVaultTreeResponse,
   ImportBehaviorHistoryResponse,
-  ImportLocalMemoryResponse,
-  ImportThirdPartyCorpusResponse,
-  ThirdPartyCorpusSummaryResponse
+  ImportLocalMemoryResponse
 } from '@/core/messaging/import-messages'
 import {
-  parseDeleteThirdPartyCorpusBySourcePayload,
   parseGenerateGettingStartedClueSamplesPayload,
-  parseImportLocalMemoryPayload,
-  parseImportThirdPartyCorpusPayload
+  parseImportLocalMemoryPayload
 } from '@/core/messaging/import-messages'
 import { countUnsyncedChromeBookmarkLeaves } from '@/application/capture/chrome-bookmark-sync-staleness'
 import {
@@ -38,12 +33,6 @@ import {
   LocalMemoryImportError,
   importLocalMemoryBackup
 } from '@/application/capture/import-local-memory-service'
-import {
-  ThirdPartyCorpusImportError,
-  deleteThirdPartyCorpusBySource,
-  getThirdPartyCorpusSummary,
-  importThirdPartyCorpusExport
-} from '@/application/capture/import-third-party-corpus-service'
 import { generateGettingStartedClueSamples } from '@/application/onboarding/generate-getting-started-clue-samples'
 import { readColdStartEnrichmentBatch } from '@/application/onboarding/cold-start-enrichment-batch-store'
 import { readColdStartPipelineState } from '@/application/onboarding/cold-start-pipeline-service'
@@ -328,38 +317,6 @@ export function invalidateBookmarkVaultTreeOnChromeChange(): void {
   invalidateBookmarkVaultTreeCache()
 }
 
-/** 导入 Raindrop / Pocket 导出（§5.10.6）。 */
-export async function handleImportThirdPartyCorpus(
-  payload: unknown
-): Promise<ImportThirdPartyCorpusResponse> {
-  const startedAt = flowStart('Import', '第三方语料导入')
-  try {
-    const input = parseImportThirdPartyCorpusPayload(payload)
-    const result = await importThirdPartyCorpusExport({
-      source: input.source,
-      content: input.content,
-      ...(input.format ? { format: input.format } : {})
-    })
-    invalidateBookmarkVaultTreeOnChromeChange()
-    flowOk('Import', '第三方语料导入', startedAt, {
-      source: input.source,
-      importedCount: result.importedCount
-    })
-    return { ok: true, importedCount: result.importedCount }
-  } catch (error) {
-    if (error instanceof ThirdPartyCorpusImportError) {
-      flowFail('Import', '第三方语料导入', startedAt, error)
-      return { ok: false, errorCode: error.errorCode, error: error.message }
-    }
-    flowFail('Import', '第三方语料导入', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'THIRD_PARTY_IMPORT_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
 /** 恢复本地 Backup JSON（含 L3）。 */
 export async function handleImportLocalMemory(
   payload: unknown
@@ -385,26 +342,6 @@ export async function handleImportLocalMemory(
   }
 }
 
-/** 读取两来源第三方语料条数与最近导入状态。 */
-export async function handleGetThirdPartyCorpusSummary(): Promise<ThirdPartyCorpusSummaryResponse> {
-  const startedAt = flowStart('Import', '读取第三方语料摘要')
-  try {
-    const sources = await getThirdPartyCorpusSummary()
-    flowOk('Import', '读取第三方语料摘要', startedAt, {
-      raindropCount: sources.raindrop.count,
-      pocketCount: sources.pocket.count
-    })
-    return { ok: true, sources }
-  } catch (error) {
-    flowFail('Import', '读取第三方语料摘要', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'IMPORT_STATUS_READ_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
 /** 同步关时未进库的 Chrome 书签叶子数（只读计数）。 */
 export async function handleGetBookmarkSyncStaleness(): Promise<BookmarkSyncStalenessResponse> {
   const startedAt = flowStart('Import', '读取书签同步 stale 计数')
@@ -414,30 +351,6 @@ export async function handleGetBookmarkSyncStaleness(): Promise<BookmarkSyncStal
     return { ok: true, unsyncedCount }
   } catch (error) {
     flowFail('Import', '读取书签同步 stale 计数', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'IMPORT_STATUS_READ_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/** 按来源硬删全部第三方导入副本。 */
-export async function handleDeleteThirdPartyCorpusBySource(
-  payload: unknown
-): Promise<DeleteThirdPartyCorpusBySourceResponse> {
-  const startedAt = flowStart('Import', '按来源删除第三方语料')
-  try {
-    const input = parseDeleteThirdPartyCorpusBySourcePayload(payload)
-    const result = await deleteThirdPartyCorpusBySource(input.source)
-    invalidateBookmarkVaultTreeOnChromeChange()
-    flowOk('Import', '按来源删除第三方语料', startedAt, {
-      source: input.source,
-      deletedCount: result.deletedCount
-    })
-    return { ok: true, deletedCount: result.deletedCount }
-  } catch (error) {
-    flowFail('Import', '按来源删除第三方语料', startedAt, error)
     return {
       ok: false,
       errorCode: 'IMPORT_STATUS_READ_FAILED',

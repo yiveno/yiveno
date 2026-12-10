@@ -13,7 +13,6 @@ import { optionalProp } from '@/core/common/optional-props'
 import type { CreateBookmarkInput, CreateTextExcerptInput } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
-import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import {
   buildFilterClueFromParsed,
   pickPostingLookupTokensFromParsed,
@@ -61,36 +60,6 @@ export class MemoryItemService {
     input: CreateBookmarkInput
   ): Promise<{ item: MemoryItem; wrote: boolean }> {
     return this.repository.upsertBookmarkFromChrome(input)
-  }
-
-  /**
-   * 单遍建第三方导入 remoteId → MemoryItem 映射（供批量 upsert 复用）。
-   */
-  async buildThirdPartyCorpusRemoteIdMap(
-    corpusSource: ThirdPartyCorpusSource
-  ): Promise<Map<string, MemoryItem>> {
-    return this.repository.buildThirdPartyCorpusRemoteIdMap(corpusSource)
-  }
-
-  /**
-   * 第三方语料导出 upsert（§5.10.6；不调度 LLM，与 bulk 书签一致）。
-   * @param existingByRemoteId 导入批次内存映射；传入后避免逐条全表扫描。
-   */
-  async upsertBookmarkFromThirdPartyCorpus(
-    input: CreateBookmarkInput,
-    existingByRemoteId?: Map<string, MemoryItem>
-  ): Promise<MemoryItem> {
-    return this.repository.upsertBookmarkFromThirdPartyCorpus(input, existingByRemoteId)
-  }
-
-  /** 统计指定第三方来源的未软删 bookmark 条数。 */
-  async countActiveByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
-    return this.repository.countActiveByCorpusSource(source)
-  }
-
-  /** 硬删指定第三方来源的全部未软删 bookmark。 */
-  async hardDeleteByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
-    return this.repository.hardDeleteByCorpusSource(source)
   }
 
   /**

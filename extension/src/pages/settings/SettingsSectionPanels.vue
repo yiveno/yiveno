@@ -24,7 +24,6 @@ import {
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
 import SettingsPersonalizationPanel from '@/pages/settings/SettingsPersonalizationPanel.vue'
-import SettingsThirdPartySourceGroup from '@/pages/settings/SettingsThirdPartySourceGroup.vue'
 import {
   formatDualThreadLearningTimingMs,
   resolveDualThreadLearningLabel
@@ -39,14 +38,6 @@ defineOptions({ name: 'SettingsSectionPanels' })
 const page = inject<SettingsPageController>('settingsPage')!
 
 /** 模板 ref 绑定：controller 内为 Ref，须写 .value。 */
-function bindRaindropFileInput(el: Element | ComponentPublicInstance | null): void {
-  page.raindropFileInputRef.value = el as HTMLInputElement | null
-}
-
-function bindPocketFileInput(el: Element | ComponentPublicInstance | null): void {
-  page.pocketFileInputRef.value = el as HTMLInputElement | null
-}
-
 function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): void {
   page.restoreFileInputRef.value = el as HTMLInputElement | null
 }
@@ -100,11 +91,7 @@ const {
   handleDualThreadContributeToggle,
   handleDeleteDualThreadContributedSketches,
   handleOpenShortcutsPage,
-  handlePickPocketImportFile,
-  handlePickRaindropImportFile,
   handlePickRestoreBackupFile,
-  handlePocketFileSelected,
-  handleRaindropFileSelected,
   handleRestoreBackupFileSelected,
   handleRunIncrementalSync,
   handleSelectionToolbarToggle,
@@ -158,7 +145,6 @@ const {
   savingChromeBookmarkSync,
   loadCommands,
   loadSyncContext,
-  loadThirdPartyCorpusSummary,
   loadUserSettings,
   reimportChromeBookmarksBusy,
   reimportChromeBookmarksDone,
@@ -210,10 +196,7 @@ const {
   localSyncableCount,
   uninstallSyncCautionKind,
   t,
-  termsOfServiceUrl,
-  thirdPartyCorpusSummary,
-  thirdPartyImportWorking,
-  thirdPartySummaryLoading
+  termsOfServiceUrl
 } = page
 
 /** AppRadioGroup 发出 string；收窄为 UiLocalePreference 再写入设置。 */
@@ -550,41 +533,6 @@ const syncLastPulledAtLabel = computed(() => {
                   </div>
                 </template>
               </div>
-            </div>
-          </section>
-
-          <!-- 分区标题 + card-stack：子组间距归 stack（md），勿嵌套 settings-group 压成 2xs -->
-          <section class="settings-third-party-block" :aria-label="t('settings_tab_third_party')">
-            <h3 class="settings-group__label">{{ t('settings_tab_third_party') }}</h3>
-            <div class="settings-card-stack">
-              <SettingsThirdPartySourceGroup
-                source="raindrop"
-                title-key="settings_data_import_raindrop"
-                guide-key="settings_third_party_import_raindrop_guide"
-                accept=".html,.htm,.csv,.json,text/html,text/csv,application/json"
-                :bind-file-input="bindRaindropFileInput"
-                :on-pick-file="handlePickRaindropImportFile"
-                :on-file-selected="handleRaindropFileSelected"
-              />
-
-              <SettingsThirdPartySourceGroup
-                source="pocket"
-                title-key="settings_data_import_pocket"
-                guide-key="settings_third_party_import_pocket_guide"
-                accept=".html,.htm,text/html"
-                :bind-file-input="bindPocketFileInput"
-                :on-pick-file="handlePickPocketImportFile"
-                :on-file-selected="handlePocketFileSelected"
-              />
-
-              <AppButton
-                v-if="thirdPartyCorpusSummary === null && !thirdPartySummaryLoading"
-                type="button"
-                variant="outlined"
-                @click="loadThirdPartyCorpusSummary"
-              >
-                {{ t('action_retry') }}
-              </AppButton>
             </div>
           </section>
         </div>
@@ -1324,9 +1272,7 @@ const syncLastPulledAtLabel = computed(() => {
                       type="button"
                       :busy="exportWorking"
                       :busy-label="t('settings_privacy_working')"
-                      :disabled="
-                        restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
-                      "
+                      :disabled="restoreWorking || dataWorking || signingOut"
                       :title="t('settings_privacy_export')"
                       variant="outlined"
                       @click="handleExportLocalMemory"
@@ -1800,7 +1746,6 @@ const syncLastPulledAtLabel = computed(() => {
                       syncLocalCount === 0 ||
                       dataWorking ||
                       exportWorking ||
-                      thirdPartyImportWorking ||
                       restoreWorking ||
                       signingOut
                     "
@@ -1916,9 +1861,7 @@ const syncLastPulledAtLabel = computed(() => {
                     type="button"
                     :busy="exportWorking"
                     :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      restoreWorking || dataWorking || thirdPartyImportWorking || signingOut
-                    "
+                    :disabled="restoreWorking || dataWorking || signingOut"
                     :title="t('settings_privacy_export')"
                     variant="outlined"
                     @click="handleExportLocalMemory"
@@ -1946,9 +1889,7 @@ const syncLastPulledAtLabel = computed(() => {
                     type="button"
                     :busy="restoreWorking"
                     :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      exportWorking || dataWorking || thirdPartyImportWorking || signingOut
-                    "
+                    :disabled="exportWorking || dataWorking || signingOut"
                     :title="t('settings_privacy_restore')"
                     variant="outlined"
                     @click="handlePickRestoreBackupFile"
@@ -1980,7 +1921,6 @@ const syncLastPulledAtLabel = computed(() => {
                       syncLocalCount === 0 ||
                       dataWorking ||
                       exportWorking ||
-                      thirdPartyImportWorking ||
                       restoreWorking ||
                       signingOut
                     "

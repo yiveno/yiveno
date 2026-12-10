@@ -19,7 +19,7 @@
 1. **云同步可感范围（Normative）= 仅 `text_excerpt`。**  
    Pro + 登录 + 开关仍成立；上云/拉回的工作集只含摘录（含其 `clues.*` / 软删标记等条目字段；embedding 仍按既有规则剥离或不入同步载荷）。
 2. **`bookmark` MemoryItem 不上云、不因云同步写入本机。**  
-   各设备书签壳仅来自**该机** Chrome 灌库 / 本机第三方导入；换机靠该机再授权灌库，**不**经 Yiveno 云合并书签林。
+   各设备书签壳仅来自**该机** Chrome 灌库；换机靠该机再授权灌库，**不**经 Yiveno 云合并书签林。
 3. **书签上的 `clues.note`（附注）：** 当前随 bookmark 条目存本机；本 ADR **不**单独上云。若日后要跨设备附注，须另开「按 URL（或稳定键）附着的附注层」方案，**禁止**借整棵书签 Memory 上云偷渡。
 4. **遗留云端 bookmark 行：** 出站 replace / 合并盖云时允许按新范围缩量（可 `allowDestructiveShrink`），摘除云端历史 bookmark；本机既有书签**不**因本策略被删。增量 pull **忽略**远程 `bookmark`。
 5. **Backup 整库导出**仍含当前 owner 全部类型（含书签）——本机主权导出 ≠ 云同步范围。

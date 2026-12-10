@@ -45,8 +45,6 @@ import type {
   ClearBehaviorHistoryMessage,
   ClearBehaviorHistoryResponse,
   ColdStartStatusResponse,
-  DeleteThirdPartyCorpusBySourceMessage,
-  DeleteThirdPartyCorpusBySourceResponse,
   EnsureChromeBookmarksImportedMessage,
   EnsureChromeBookmarksImportedResponse,
   GenerateGettingStartedClueSamplesMessage,
@@ -57,15 +55,11 @@ import type {
   GetColdStartStatusMessage,
   GetBookmarkVaultTreeMessage,
   GetBookmarkSyncStalenessMessage,
-  GetThirdPartyCorpusSummaryMessage,
   ImportBehaviorHistoryMessage,
   ImportBehaviorHistoryResponse,
   ImportLocalMemoryMessage,
   ImportLocalMemoryResponse,
-  ImportThirdPartyCorpusMessage,
-  ImportThirdPartyCorpusResponse,
-  BookmarkSyncStalenessResponse,
-  ThirdPartyCorpusSummaryResponse
+  BookmarkSyncStalenessResponse
 } from '@/core/messaging/import-messages'
 import type {
   ListMemoryItemsMessage,
@@ -538,27 +532,6 @@ export async function clearBehaviorHistoryMessage(): Promise<ClearBehaviorHistor
   return sendBackgroundMessage<ClearBehaviorHistoryResponse>(message)
 }
 
-/** 导入 Raindrop / Pocket 导出文件（§5.10.6）。 */
-export async function importThirdPartyCorpus(
-  payload: ImportThirdPartyCorpusMessage['payload']
-): Promise<ImportThirdPartyCorpusResponse> {
-  const message: ImportThirdPartyCorpusMessage = {
-    scope: 'background',
-    type: 'IMPORT_THIRD_PARTY_CORPUS',
-    payload
-  }
-  return sendBackgroundMessage<ImportThirdPartyCorpusResponse>(message)
-}
-
-/** 读取两来源第三方语料条数与最近导入状态。 */
-export async function fetchThirdPartyCorpusSummary(): Promise<ThirdPartyCorpusSummaryResponse> {
-  const message: GetThirdPartyCorpusSummaryMessage = {
-    scope: 'background',
-    type: 'GET_THIRD_PARTY_CORPUS_SUMMARY'
-  }
-  return sendBackgroundMessage<ThirdPartyCorpusSummaryResponse>(message)
-}
-
 /** 同步关时未进库的 Chrome 书签叶子数（只读；面板打开探针一次）。 */
 export async function fetchBookmarkSyncStaleness(): Promise<BookmarkSyncStalenessResponse> {
   const message: GetBookmarkSyncStalenessMessage = {
@@ -566,18 +539,6 @@ export async function fetchBookmarkSyncStaleness(): Promise<BookmarkSyncStalenes
     type: 'GET_BOOKMARK_SYNC_STALENESS'
   }
   return sendBackgroundMessage<BookmarkSyncStalenessResponse>(message)
-}
-
-/** 按来源硬删全部第三方导入副本。 */
-export async function deleteThirdPartyCorpusBySource(
-  payload: DeleteThirdPartyCorpusBySourceMessage['payload']
-): Promise<DeleteThirdPartyCorpusBySourceResponse> {
-  const message: DeleteThirdPartyCorpusBySourceMessage = {
-    scope: 'background',
-    type: 'DELETE_THIRD_PARTY_CORPUS_BY_SOURCE',
-    payload
-  }
-  return sendBackgroundMessage<DeleteThirdPartyCorpusBySourceResponse>(message)
 }
 
 /** 恢复本地 Backup JSON（含 L3）。 */

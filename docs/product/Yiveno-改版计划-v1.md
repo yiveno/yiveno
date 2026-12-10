@@ -89,13 +89,13 @@
 
 **状态：** **核心交付已落地（2026-08-11）**；连接器实现不在本波。
 
-**目标：** 插头形状稳定；摘录/书签是参考实现；为未来第三方导入留位但不提前堆砌。
+**目标：** 插头形状稳定；摘录/书签是参考实现；不为外部书签服务造第二所有者。
 
-| 交付                                                                   | 验收                          | 落地                                                                  |
-| ---------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
-| 文档化 Corpus Adapter 边界：认证 / 拉取 / → MemoryItem 映射 / 质量门禁 | 工程备注或 `core/memory` 旁挂 | ✓ `docs/engineering/语料适配器契约.md` + `corpus-adapter-contract.ts` |
-| 梳理现有 bookmark import / excerpt capture 与统一契约的差距清单        | 差距表；非阻塞项进 backlog    | ✓ 差距 G1–G7（弱锚点门禁 G3、bulk enrichment G4 等）                  |
-| 第三方源准入规则（正文/出处/id/可问字段最低标准）                      | 实现侧 checklist              | ✓ 10 项 + `THIRD_PARTY_CORPUS_ADMISSION_CHECKS`                       |
+| 交付                                                                   | 验收                          | 落地                                                                          |
+| ---------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- |
+| 文档化 Corpus Adapter 边界：认证 / 拉取 / → MemoryItem 映射 / 质量门禁 | 工程备注或 `core/memory` 旁挂 | ✓ `docs/engineering/语料适配器契约.md` + `corpus-adapter-contract.ts`         |
+| 梳理现有 bookmark import / excerpt capture 与统一契约的差距清单        | 差距表；非阻塞项进 backlog    | ✓ 差距 G1–G7（弱锚点门禁 G3、bulk enrichment G4 等）                          |
+| 语料源准入规则（正文/出处/id/可问字段最低标准）                        | 实现侧 checklist              | ✓ 10 项 + `CORPUS_ADAPTER_ADMISSION_CHECKS`（Raindrop/Pocket 导入已整块移除） |
 
 **退出标准：** 新语料源「能不能接」有客观门槛；接了不会绕过检索主链。→ **门槛已成文；无第三方连接器擅自开工。**
 
@@ -208,7 +208,7 @@ Side Panel Chat 壳（R-shell-chat 基线）→ 冻大改，只薄维护
 
 ### R4 · 证据与复用（Phase E · 2026-08 市场对齐）
 
-**状态：** **核心交付已大部分落地（2026-08）** — Explain ECS、TTE 本机埋点、detail export、只读 MCP beta、Raindrop/Pocket 导入、R4 `recall-eval` must 基线已绿；**Outcome Labeling §7.2 P0+ 进行中**；**§5.9 Beta 对外门槛未达标**（禁止扩 MCP 主宣传 / 新连接器）。
+**状态：** **核心交付已大部分落地（2026-08）** — Explain ECS、TTE 本机埋点、detail export、只读 MCP beta、R4 `recall-eval` must 基线已绿；Raindrop/Pocket 导入 **2026-12-11 整块移除**；**Outcome Labeling §7.2 P0+ 进行中**；**§5.9 Beta 对外门槛未达标**（禁止扩 MCP 主宣传 / 新连接器）。
 
 **目标：** 把「找对了」变成**可测量、可验证、可交给任意 AI**——补全 Capture→Reuse 闭环的后半段；并用 **§7.2 Outcome Labeling** 高概率知道「本次答案是哪条 / 都不是」；**不**借 R4 开 Agent 或 history 抓取。
 
@@ -221,7 +221,7 @@ Side Panel Chat 壳（R-shell-chat 基线）→ 冻大改，只薄维护
 | **Outcome Labeling（§7.2 P0+）**        | 会话标签结算；open≠settled；Mark/出口条按 P1 | 进行中 · [`docs/archive/engineering/R4-Outcome-Labeling-P2-校准.md`](../archive/engineering/R4-Outcome-Labeling-P2-校准.md)（已归档 · Non-normative） |
 | detail export（多选 → Markdown/JSON）   | §5.10.4                                      | ✓                                                                                                                                                     |
 | 只读 MCP beta                           | §5.10.5                                      | ✓ Settings 开关；**未**达 §5.9 不对外主宣传                                                                                                           |
-| Raindrop / Pocket 导入适配器            | §5.10.6 + R2 准入                            | ✓                                                                                                                                                     |
+| Raindrop / Pocket 导入适配器            | 曾 §5.10.6 + R2 准入                         | **已移除**（2026-12-11；书签属浏览器，不在 Yiveno 造第二所有者）                                                                                      |
 | recall-eval 扩展                        | §5.11.2 全部 must 绿                         | ✓ 基线 must 已绿；新增 case 随 R4 项合入                                                                                                              |
 
 **明确不做（R4 内）：** 自主 Agent 行动；默认 history；知识图谱 UI；全文 archive + content hash（可单列 E+ backlog）；Researcher 定价档。

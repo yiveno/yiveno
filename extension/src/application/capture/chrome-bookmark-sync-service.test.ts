@@ -509,13 +509,11 @@ describe('chrome-bookmark-sync-service', () => {
       captureEntry: 'sync'
     })
 
-    // 第三方：无 chromeBookmarkId，full repair 不得软删
+    // 无 chromeBookmarkId 的本机书签：full repair 不得软删
     await memoryItemRepository.createBookmark({
       payload: {
-        title: 'Raindrop 导入',
-        url: 'https://third.example.com',
-        corpusSource: 'raindrop',
-        remoteId: 'rd-1'
+        title: '无 Chrome id 书签',
+        url: 'https://uncoupled.example.com'
       },
       captureEntry: 'import'
     })
@@ -546,8 +544,8 @@ describe('chrome-bookmark-sync-service', () => {
     expect(repaired?.clues.note).toBe('私人附注')
     expect(byChrome.has('orphan-gone')).toBe(false)
 
-    const thirdParty = bookmarks.find(item => item.payload.corpusSource === 'raindrop')
-    expect(thirdParty).toBeTruthy()
+    const uncoupled = bookmarks.find(item => item.payload.url === 'https://uncoupled.example.com')
+    expect(uncoupled).toBeTruthy()
   })
 
   it('full repair 同步关闭时跳过', async () => {

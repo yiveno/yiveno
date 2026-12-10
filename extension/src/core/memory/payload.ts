@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { ThirdPartyCorpusSourceSchema } from '@/core/memory/third-party-corpus-source'
-
 /** Bookmark MemoryItem 载荷。 */
 export const BookmarkPayloadSchema = z.object({
   /** 书签标题 */
@@ -17,13 +15,7 @@ export const BookmarkPayloadSchema = z.object({
   /** Chrome 父文件夹 id */
   parentFolderId: z.string().optional(),
   /** Chrome 书签创建时间（ISO） */
-  chromeCreatedAt: z.iso.datetime().optional(),
-  /** 第三方语料源（Raindrop / Pocket · §5.10.6） */
-  corpusSource: ThirdPartyCorpusSourceSchema.optional(),
-  /** 源系统稳定 id（与 corpusSource 成对） */
-  remoteId: z.string().min(1).optional(),
-  /** 导出文件中的原始保存时间 */
-  sourceCreatedAt: z.iso.datetime().optional()
+  chromeCreatedAt: z.iso.datetime().optional()
 })
 
 export type BookmarkPayload = z.infer<typeof BookmarkPayloadSchema>

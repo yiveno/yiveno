@@ -6,7 +6,7 @@
 > **权威链：** [`Yiveno-术语表.md`](./Yiveno-术语表.md) → 本文 → [`Yiveno-产品文档-v4.0.md`](./Yiveno-产品文档-v4.0.md) §0 → [`Yiveno-改版计划-v1.md`](./Yiveno-改版计划-v1.md) 对应波次。  
 > **架构决策（不可重议）：** [`../architecture/decisions/`](../architecture/decisions/)
 
-**最后更新：** 2026-12-08
+**最后更新：** 2026-12-11
 
 ---
 
@@ -47,7 +47,7 @@
 
 ## 已冻结决策（勿重议）
 
-见 [`docs/architecture/decisions/`](../architecture/decisions/)：Side Panel 主壳、clue 术语、邻域非神谕、LLM 数据平面边界、禁止灰名单通解、**ADR-010 理解流水线**、**ADR-011 时间置信度分层**、**ADR-012 find things 双关为后手（非固定路线；终局壁垒=私有增量+习惯；翻牌未启用）**、**ADR-016 双线程（明线找东西 · 暗线记忆探索 · 反馈非真理；目标层禁系统自改）**、**ADR-020 Chromium 双店同包（Chrome + Edge；大陆主路径 Edge）**、**ADR-021 在线默认 · 离线仅薄适配（非离线优先；Omnibox/规则≠离线产品）**、**ADR-022 Dreaming 派生表（独立 IDB store；L3；v1 本地-only；不改用户原文）**、**ADR-023 Chrome 书签删除 tombstone（删用墓碑标记而非直接删行；同步与清理据此判定）**、**ADR-024 书签一次性导入与持续同步拆分（Import ≠ Sync；两者默认关）**、**ADR-025 第三方数据独立分区（Settings `third_party`）**、**ADR-026 诚实归因（用户可见失败/空态/降级报真实具体原因）**、**ADR-027 双线程同意开关与匿名汇总接收端（本机学习 + 贡献匿名汇总；hosted 接收端）**、**ADR-028 匿名设备认证（方案 C 试用 + D device token；LLM 15 / embed 30 lifetime；90 天清理）**、**ADR-029 统一绑定 OTP（先 OTP 验归属再分叉：未注册 promote 同 userId/同 token；已注册 claim 新 device token + ADR-018 迁移门闸）**、**ADR-030 主动在场提醒（Contextual Echo）边界（纯本机匹配；阅读时回响两层分发；搜索时回响用户面叫法暂缓）**。
+见 [`docs/architecture/decisions/`](../architecture/decisions/)：Side Panel 主壳、clue 术语、邻域非神谕、LLM 数据平面边界、禁止灰名单通解、**ADR-010 理解流水线**、**ADR-011 时间置信度分层**、**ADR-012 find things 双关为后手（非固定路线；终局壁垒=私有增量+习惯；翻牌未启用）**、**ADR-016 双线程（明线找东西 · 暗线记忆探索 · 反馈非真理；目标层禁系统自改）**、**ADR-020 Chromium 双店同包（Chrome + Edge；大陆主路径 Edge）**、**ADR-021 在线默认 · 离线仅薄适配（非离线优先；Omnibox/规则≠离线产品）**、**ADR-022 Dreaming 派生表（独立 IDB store；L3；v1 本地-only；不改用户原文）**、**ADR-023 Chrome 书签删除 tombstone（删用墓碑标记而非直接删行；同步与清理据此判定）**、**ADR-024 书签一次性导入与持续同步拆分（Import ≠ Sync；两者默认关）**、**ADR-025 第三方数据独立分区（已取代：第三方导入已整块移除）**、**ADR-026 诚实归因（用户可见失败/空态/降级报真实具体原因）**、**ADR-027 双线程同意开关与匿名汇总接收端（本机学习 + 贡献匿名汇总；hosted 接收端）**、**ADR-028 匿名设备认证（方案 C 试用 + D device token；LLM 15 / embed 30 lifetime；90 天清理）**、**ADR-029 统一绑定 OTP（先 OTP 验归属再分叉：未注册 promote 同 userId/同 token；已注册 claim 新 device token + ADR-018 迁移门闸）**、**ADR-030 主动在场提醒（Contextual Echo）边界（纯本机匹配；阅读时回响两层分发；搜索时回响用户面叫法暂缓）**。
 
 **定位速记（方向定稿 2026-12 + ADR-012 + §0.1）：** **入库 Capture 为根**；Recall / 在场回响 / 向外喂为衍生品（D-01）。对外始终「那个找东西的 / find things」；当前履约 _Find what you saved_；双关/翻牌是**后手，视发展再定**（可以≠必须）；终局壁垒=不愿迁走的私有增量与习惯。**产品北极星 = 库复用率（30 天）**（§0.1 / §7.00）；邻域/Verified/TTE = 守侧共尺（§5.9）；付费锚 **Stock > Flow**（§5.1 / A.3）。**产品哲学（对内）：** 人机认知协同 · 机记人想——**不得**替代对外主 slogan，**不得**暗示「想起来就一定找得到」。愿景可大；**当前 Normative 履约面**仍是主动 Capture 痕迹 → 高置信邻域；**勿**用愿景/终局叙事放松 §5.9。
 
@@ -55,7 +55,7 @@
 
 ## 能力真相（速查）
 
-**已上线（§1）：** Side Panel Recall（含悬停预览/点击确认 · P1/P2 polish）、**偏好问题行为排序 + 浏览习惯开关**、Hybrid、倒排 Phase 1、ECS 卡面、detail export、只读 MCP beta、Raindrop/Pocket 第三方分区导入、TTE 本机埋点、Dodo Pro 门禁、匿名 device 试用 + 统一绑定 OTP、书签 tombstone / 导入·同步拆分、诚实归因、暗线同意开关、Dreaming 每日回顾楔子（只读狗粮）等——**完整表见产品文档 §1**。
+**已上线（§1）：** Side Panel Recall（含悬停预览/点击确认 · P1/P2 polish）、**偏好问题行为排序 + 浏览习惯开关**、Hybrid、倒排 Phase 1、ECS 卡面、detail export、只读 MCP beta、TTE 本机埋点、Dodo Pro 门禁、匿名 device 试用 + 统一绑定 OTP、书签 tombstone / 导入·同步拆分、诚实归因、暗线同意开关、Dreaming 每日回顾楔子（只读狗粮）等——**完整表见产品文档 §1**。
 
 **工程卫生：** extension Skills 复查 backlog **已结案**；CWS / Edge 最低物料母本已落盘（`CHROMEWEBSTORE.md` · `EDGEADDONS.md`）；双店均 **Not submitted**（Edge 账号核验未完成）。
 

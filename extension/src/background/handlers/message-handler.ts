@@ -54,7 +54,6 @@ import {
 } from '@/background/handlers/commands-handler'
 import {
   handleClearBehaviorHistory,
-  handleDeleteThirdPartyCorpusBySource,
   handleEnsureChromeBookmarksImported,
   handleGetBehaviorHistoryImportStatus,
   handleGetBookmarkVaultTree,
@@ -62,10 +61,8 @@ import {
   handleGetColdStartStatus,
   handleGenerateGettingStartedClueSamples,
   handleGetBookmarkSyncStaleness,
-  handleGetThirdPartyCorpusSummary,
   handleImportBehaviorHistory,
-  handleImportLocalMemory,
-  handleImportThirdPartyCorpus
+  handleImportLocalMemory
 } from '@/background/handlers/import-handler'
 import { parseGetBookmarkVaultTreePayload } from '@/core/messaging/import-messages'
 import { handleMcpRecallEvidence } from '@/background/handlers/mcp-handler'
@@ -311,16 +308,10 @@ async function dispatchBackgroundMessage(
       return handleGetColdStartStatus()
     case 'GENERATE_GETTING_STARTED_CLUE_SAMPLES':
       return handleGenerateGettingStartedClueSamples(message.payload)
-    case 'IMPORT_THIRD_PARTY_CORPUS':
-      return handleImportThirdPartyCorpus(message.payload)
     case 'IMPORT_LOCAL_MEMORY':
       return handleImportLocalMemory(message.payload)
-    case 'GET_THIRD_PARTY_CORPUS_SUMMARY':
-      return handleGetThirdPartyCorpusSummary()
     case 'GET_BOOKMARK_SYNC_STALENESS':
       return handleGetBookmarkSyncStaleness()
-    case 'DELETE_THIRD_PARTY_CORPUS_BY_SOURCE':
-      return handleDeleteThirdPartyCorpusBySource(message.payload)
     case 'GET_BOOKMARK_VAULT_TREE':
       return handleGetBookmarkVaultTree(parseGetBookmarkVaultTreePayload(message.payload))
     case 'GET_EXTENSION_COMMANDS':

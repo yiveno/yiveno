@@ -11,7 +11,6 @@ const fetchUserSettingsMock = vi.hoisted(() => vi.fn())
 const fetchExtensionCommandsMock = vi.hoisted(() => vi.fn())
 const fetchChromeBookmarkImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
-const fetchThirdPartyCorpusSummaryMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
 const clearBehaviorHistoryMessageMock = vi.hoisted(() => vi.fn())
@@ -48,9 +47,6 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   runIncrementalMemorySync: vi.fn(),
   updateUserSettings: vi.fn(),
   importLocalMemory: vi.fn(),
-  importThirdPartyCorpus: vi.fn(),
-  fetchThirdPartyCorpusSummary: (...args: unknown[]) => fetchThirdPartyCorpusSummaryMock(...args),
-  deleteThirdPartyCorpusBySource: vi.fn(),
   fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args),
   resolveLoginMigration: vi.fn()
 }))
@@ -65,8 +61,7 @@ vi.mock('@/infrastructure/i18n/background-error', () => ({
   tCommandsError: (code: string) => code,
   tImportError: (code: string) => code,
   tLocalMemoryImportError: (code: string) => code,
-  tSettingsError: (code: string) => code,
-  tThirdPartyImportError: (code: string) => code
+  tSettingsError: (code: string) => code
 }))
 
 vi.mock('@/infrastructure/ui/use-app-toast', () => ({
@@ -120,7 +115,6 @@ describe('SettingsConfirmAction 新 danger 分支', () => {
     fetchExtensionCommandsMock.mockReset()
     fetchChromeBookmarkImportStatusMock.mockReset()
     fetchBehaviorHistoryImportStatusMock.mockReset()
-    fetchThirdPartyCorpusSummaryMock.mockReset()
     fetchLoginMigrationStatusMock.mockReset()
     fetchAiHostedQuotaMock.mockReset()
     clearBehaviorHistoryMessageMock.mockReset()

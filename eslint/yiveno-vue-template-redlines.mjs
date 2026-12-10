@@ -17,11 +17,6 @@ const RULE_ID = 'vue-template-redlines'
  */
 export const ES1_ALLOWLIST = Object.freeze([
   {
-    file: 'pages/settings/SettingsThirdPartySourceGroup.vue',
-    rules: ['no-bare-input'],
-    reason: '隐藏 type=file 拾取器；AppInput 无 file 型，由 AppButton 触发 click()'
-  },
-  {
     file: 'pages/settings/SettingsSectionPanels.vue',
     rules: ['no-bare-input'],
     reason: '隐私备份还原隐藏 type=file；AppInput 无 file 型，由 AppButton 触发 click()'
@@ -222,10 +217,7 @@ const vueTemplateRedlinesRule = {
   },
   create(context) {
     const filename = context.filename || context.getFilename()
-    const services =
-      context.sourceCode?.parserServices ||
-       
-      context.parserServices
+    const services = context.sourceCode?.parserServices || context.parserServices
     if (!services?.defineTemplateBodyVisitor) {
       return {}
     }

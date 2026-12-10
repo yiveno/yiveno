@@ -41,10 +41,10 @@ export type CorpusQualityGateResult = {
 }
 
 /**
- * 第三方源准入检查项 id（实现侧 checklist；顺序即推荐审题顺序）。
+ * 外部语料源准入检查项 id（实现侧 checklist；顺序即推荐审题顺序）。
  * 与 `docs/engineering/语料适配器契约.md` §5 对齐。
  */
-export const THIRD_PARTY_CORPUS_ADMISSION_CHECKS = [
+export const CORPUS_ADAPTER_ADMISSION_CHECKS = [
   'proposition_before_after_recall', // 命题：接入前后口语找回对比
   'object_id_provenance_body', // 对象：稳定 id + 出处 + 可问正文
   'quality_gate_min_anchor', // 门禁：弱锚点拒写或降权

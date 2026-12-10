@@ -11,7 +11,6 @@ const fetchUserSettingsMock = vi.hoisted(() => vi.fn())
 const fetchExtensionCommandsMock = vi.hoisted(() => vi.fn())
 const fetchChromeBookmarkImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
-const fetchThirdPartyCorpusSummaryMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
 const showToastErrorMock = vi.hoisted(() => vi.fn())
@@ -46,9 +45,6 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   runIncrementalMemorySync: vi.fn(),
   updateUserSettings: vi.fn(),
   importLocalMemory: vi.fn(),
-  importThirdPartyCorpus: vi.fn(),
-  fetchThirdPartyCorpusSummary: (...args: unknown[]) => fetchThirdPartyCorpusSummaryMock(...args),
-  deleteThirdPartyCorpusBySource: vi.fn(),
   fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args),
   resolveLoginMigration: vi.fn()
 }))
@@ -64,8 +60,7 @@ vi.mock('@/infrastructure/i18n/background-error', () => ({
   tCommandsError: (code: string) => code,
   tImportError: (code: string) => code,
   tLocalMemoryImportError: (code: string) => code,
-  tSettingsError: (code: string) => code,
-  tThirdPartyImportError: (code: string) => code
+  tSettingsError: (code: string) => code
 }))
 
 vi.mock('@/infrastructure/ui/use-app-toast', () => ({
@@ -153,7 +148,6 @@ describe('账号与同步分区首帧门禁', () => {
     fetchExtensionCommandsMock.mockReset()
     fetchChromeBookmarkImportStatusMock.mockReset()
     fetchBehaviorHistoryImportStatusMock.mockReset()
-    fetchThirdPartyCorpusSummaryMock.mockReset()
     fetchLoginMigrationStatusMock.mockReset()
     fetchAiHostedQuotaMock.mockReset()
     showToastErrorMock.mockReset()
@@ -162,7 +156,6 @@ describe('账号与同步分区首帧门禁', () => {
     fetchExtensionCommandsMock.mockResolvedValue({ ok: false })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({ ok: false })
     fetchBehaviorHistoryImportStatusMock.mockResolvedValue({ ok: false })
-    fetchThirdPartyCorpusSummaryMock.mockResolvedValue({ ok: false })
     fetchLoginMigrationStatusMock.mockResolvedValue({
       ok: true,
       pending: false,

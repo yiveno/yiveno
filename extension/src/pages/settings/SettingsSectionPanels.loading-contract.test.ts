@@ -15,14 +15,6 @@ vi.mock('@/infrastructure/i18n/format-vault-saved-at', () => ({
   formatVaultSavedAt: () => ''
 }))
 
-vi.mock('@/pages/settings/SettingsThirdPartySourceGroup.vue', () => ({
-  default: {
-    name: 'SettingsThirdPartySourceGroup',
-    props: ['source', 'titleKey', 'guideKey', 'accept'],
-    template: '<div class="stub-third-party" />'
-  }
-}))
-
 vi.mock('@/pages/settings/SettingsColorModePicker.vue', () => ({
   default: {
     name: 'SettingsColorModePicker',
@@ -95,7 +87,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     exportWorking: refOf(false),
     restoreWorking: refOf(false),
     dataWorking: refOf(false),
-    thirdPartyImportWorking: refOf(false),
     websiteAccountMismatch: refOf(false),
     accountDisplayName: refOf(''),
     accountEmail: refOf(''),
@@ -162,10 +153,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     behaviorClearDone: refOf(false),
     behaviorImportStatusCopy: refOf(''),
     showBehaviorImportProgress: refOf(false),
-    thirdPartyCorpusSummary: refOf(null),
-    thirdPartySummaryLoading: refOf(false),
-    raindropFileInputRef: refOf(null),
-    pocketFileInputRef: refOf(null),
     restoreFileInputRef: refOf(null),
     loadHostedQuota: vi.fn(),
     loadVaultInventoryCounts: vi.fn(),
@@ -174,7 +161,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     loadSyncContext: vi.fn(),
     loadCommands: vi.fn(),
     loadDualThreadLearningStatus: vi.fn(),
-    loadThirdPartyCorpusSummary: vi.fn(),
     openSettingsSection: vi.fn(),
     openBindOtpModal: vi.fn(),
     openSignOutDialog: vi.fn(),
@@ -186,10 +172,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     handleSelectionToolbarToggle: vi.fn(),
     handleChromeBookmarkSyncToggle: vi.fn(),
     handleImportChromeBookmarks: vi.fn(),
-    handlePickRaindropImportFile: vi.fn(),
-    handleRaindropFileSelected: vi.fn(),
-    handlePickPocketImportFile: vi.fn(),
-    handlePocketFileSelected: vi.fn(),
     handlePickRestoreBackupFile: vi.fn(),
     handleRestoreBackupFileSelected: vi.fn(),
     handleAiFeaturesToggle: vi.fn(),
@@ -212,10 +194,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     handleColorModePreferenceChange: vi.fn(),
     handleAccentPreferenceChange: vi.fn(),
     handleOpenShortcutsPage: vi.fn(),
-    handleDeleteThirdPartyCorpus: vi.fn(),
-    thirdPartyDeleteMode: () => 'none',
-    thirdPartyDeleteWorking: refOf(false),
-    thirdPartySourceStatusCopy: () => '',
     t: (key: string, substitutions?: string[]) =>
       substitutions?.length ? `${key}:${substitutions.join(',')}` : key,
     ...overrides

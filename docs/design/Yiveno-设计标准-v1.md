@@ -403,7 +403,6 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | Settings 用量限额 / 金库计数       | hosted 配额、库存 | **已合规**：`settings-value-slot`；失败字段级重试                                        |
 | Settings Capture / 外观开关        | 偏好              | **已合规**：loading 禁用开关，静态标签首帧定版                                           |
 | Settings 偏好 canonical            | 文本              | **已合规**：loading 禁用文本域，零猜测正文                                               |
-| Settings 第三方导入摘要            | 条数              | **已合规**：`settings-value-slot__line`                                                  |
 | Vault 列表行                       | 资产列表          | **已合规**：`AppSkeleton` G-1 镜像行高；静默刷新不闪骨架                                 |
 | Vault 工具栏计数                   | N                 | **已合规**：§5.5 ready 恒占位                                                            |
 | Detail 字段                        | 条目              | **已合规**：`detail-value-slot`                                                          |

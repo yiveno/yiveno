@@ -7,8 +7,7 @@ import type { ChromeBookmarkImportStatusView } from '@/pages/settings/chrome-boo
 import {
   resolveChromeBookmarkImportProgressValue,
   resolveSyncProgressSlot,
-  shouldShowBehaviorImportProgress,
-  shouldShowThirdPartyImportProgress
+  shouldShowBehaviorImportProgress
 } from '@/pages/settings/settings-long-running-progress'
 
 describe('resolveChromeBookmarkImportProgressValue（G2 三态）', () => {
@@ -55,13 +54,6 @@ describe('shouldShowBehaviorImportProgress（G3）', () => {
     expect(shouldShowBehaviorImportProgress(true, 'running')).toBe(true)
     expect(shouldShowBehaviorImportProgress(false, 'completed')).toBe(false)
     expect(shouldShowBehaviorImportProgress(false, null)).toBe(false)
-  })
-})
-
-describe('shouldShowThirdPartyImportProgress（G4）', () => {
-  it('仅 importWorking 为 true 时渲染；删除 busy 不触发', () => {
-    expect(shouldShowThirdPartyImportProgress(true)).toBe(true)
-    expect(shouldShowThirdPartyImportProgress(false)).toBe(false)
   })
 })
 

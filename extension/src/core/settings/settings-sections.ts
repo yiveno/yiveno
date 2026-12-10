@@ -3,7 +3,7 @@ export type SettingsSectionId =
   | 'account' // 账户：资料 / 登录 / 退出 / 删除账户
   | 'plan_usage' // 使用情况：套餐 / 配额 / 金库资产
   | 'sync' // 同步：云同步开关 / 立即同步 / 卸载前提示
-  | 'capture' // 保存与导入：划词浮层 / 书签灌库 / 第三方导入
+  | 'capture' // 保存与导入：划词浮层 / 书签灌库
   | 'shortcuts' // 快捷键：展示绑定；改键跳转 Chrome 原生页
   | 'ai' // AI：开关与模型说明
   | 'personalization' // 偏好与了解：亲写说明 / AI 导入 / 画像管理 / 导出
@@ -113,13 +113,11 @@ export const SETTINGS_SECTION_TABS: readonly SettingsSectionTabDef[] = [
 /**
  * 旧深链别名 → 现分区。
  * `account_sync` → 账户；`usage` → 保存与导入（勿改指 plan_usage）；
- * `third_party` → 保存与导入（原独立栏已并入）；`data` → 数据管理；
- * `help` / `legal` → 帮助与法律。
+ * `data` → 数据管理；`help` / `legal` → 帮助与法律。
  */
 const LEGACY_SECTION_ALIASES: Readonly<Record<string, SettingsSectionId>> = {
   account_sync: 'account',
   usage: 'capture',
-  third_party: 'capture',
   data: 'data_management',
   help: 'help_legal',
   legal: 'help_legal'

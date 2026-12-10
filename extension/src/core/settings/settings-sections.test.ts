@@ -79,7 +79,7 @@ describe('settings-sections', () => {
     expect(ids.indexOf('help_legal')).toBe(ids.indexOf('data_management') + 1)
   })
 
-  it('resolveSettingsSectionTab 非法值回退保存与导入；兼容旧别名含 third_party', () => {
+  it('resolveSettingsSectionTab 非法值回退保存与导入；兼容旧别名', () => {
     expect(resolveSettingsSectionTab('shortcuts').id).toBe('shortcuts')
     expect(resolveSettingsSectionTab('appearance').id).toBe('appearance')
     expect(resolveSettingsSectionTab('account').id).toBe('account')
@@ -94,9 +94,8 @@ describe('settings-sections', () => {
     expect(resolveSettingsSectionTab('help').id).toBe('help_legal')
     expect(resolveSettingsSectionTab('legal').id).toBe('help_legal')
     expect(resolveSettingsSectionTab('data').id).toBe('data_management')
-    // usage / third_party 别名仍指向保存与导入，不改指 plan_usage
+    // usage 别名仍指向保存与导入，不改指 plan_usage；未知 id 走默认
     expect(resolveSettingsSectionTab('usage').id).toBe('capture')
-    expect(resolveSettingsSectionTab('third_party').id).toBe('capture')
     expect(resolveSettingsSectionTab('nope').id).toBe('capture')
     expect(resolveSettingsSectionTab(undefined).id).toBe('capture')
   })
@@ -115,7 +114,6 @@ describe('settings-sections', () => {
     expect(parseSettingsSectionFromLocationSearch('?section=personalization')).toBe(
       'personalization'
     )
-    expect(parseSettingsSectionFromLocationSearch('?section=third_party')).toBe('capture')
     expect(parseSettingsSectionFromLocationSearch('?section=help')).toBe('help_legal')
     expect(parseSettingsSectionFromLocationSearch('?section=legal')).toBe('help_legal')
     expect(parseSettingsSectionFromLocationSearch('?section=help_legal')).toBe('help_legal')

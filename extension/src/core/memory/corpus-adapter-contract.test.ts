@@ -4,7 +4,7 @@ import {
   BuiltinCorpusSourceSchema,
   CorpusAdapterStageSchema,
   CorpusQualityGateDecisionSchema,
-  THIRD_PARTY_CORPUS_ADMISSION_CHECKS
+  CORPUS_ADAPTER_ADMISSION_CHECKS
 } from '@/core/memory/corpus-adapter-contract'
 
 describe('corpus-adapter-contract', () => {
@@ -20,8 +20,8 @@ describe('corpus-adapter-contract', () => {
     expect(CorpusAdapterStageSchema.options).toEqual(['auth', 'fetch', 'map', 'gate', 'write'])
   })
 
-  it('第三方准入清单覆盖命题/门禁/主链/边界', () => {
-    expect(THIRD_PARTY_CORPUS_ADMISSION_CHECKS).toEqual(
+  it('适配器准入清单覆盖命题/门禁/主链/边界', () => {
+    expect(CORPUS_ADAPTER_ADMISSION_CHECKS).toEqual(
       expect.arrayContaining([
         'proposition_before_after_recall',
         'quality_gate_min_anchor',
@@ -30,6 +30,6 @@ describe('corpus-adapter-contract', () => {
         'acceptance_must_or_manual'
       ])
     )
-    expect(THIRD_PARTY_CORPUS_ADMISSION_CHECKS).toHaveLength(10)
+    expect(CORPUS_ADAPTER_ADMISSION_CHECKS).toHaveLength(10)
   })
 })

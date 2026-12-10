@@ -53,11 +53,7 @@ const BookmarkPayloadSchema = z.object({
   faviconUrl: z.url().optional(),
   chromeBookmarkId: z.string().optional(),
   parentFolderId: z.string().optional(),
-  chromeCreatedAt: z.iso.datetime().optional(),
-  /** 第三方语料源（与扩展 payload 对齐） */
-  corpusSource: z.enum(['raindrop', 'pocket']).optional(),
-  remoteId: z.string().min(1).optional(),
-  sourceCreatedAt: z.iso.datetime().optional()
+  chromeCreatedAt: z.iso.datetime().optional()
 })
 
 const TextExcerptPayloadSchema = z.object({

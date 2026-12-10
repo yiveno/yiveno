@@ -58,7 +58,7 @@ function noop(): void {}
 describe('ES-1 Vue 模板红线', () => {
   it('allowlist ≤10 且每条有理由', () => {
     expect(ES1_ALLOWLIST.length).toBeLessThanOrEqual(10)
-    expect(ES1_ALLOWLIST.length).toBe(3)
+    expect(ES1_ALLOWLIST.length).toBe(2)
     for (const entry of ES1_ALLOWLIST) {
       expect(entry.reason.length).toBeGreaterThan(8)
       expect(entry.rules.length).toBeGreaterThan(0)
@@ -80,10 +80,7 @@ describe('ES-1 Vue 模板红线', () => {
 
   it('allowlist：隐藏 file input 不报', () => {
     const src = `<template><input type="file" class="settings-file-input" /></template>`
-    const keys = violationKeys(
-      src,
-      'extension/src/pages/settings/SettingsThirdPartySourceGroup.vue'
-    )
+    const keys = violationKeys(src, 'extension/src/pages/settings/SettingsSectionPanels.vue')
     expect(keys).not.toContain('no-bare-input')
   })
 })

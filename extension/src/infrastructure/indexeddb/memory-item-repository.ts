@@ -23,7 +23,6 @@ function normalizeExcerptDedupeText(selectedText: string): string {
 import { mergeUniqueStrings } from '@/core/memory/enrich-memory-clues'
 import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 import { MemoryItemSchema, safeParseMemoryItem, type MemoryItem } from '@/core/memory/memory-item'
-import type { ThirdPartyCorpusSource } from '@/core/memory/third-party-corpus-source'
 import {
   getCurrentOwnerId,
   getOrCreateLocalProfile
@@ -164,18 +163,6 @@ function lightParseMemoryItemForSyncCount(
     updatedAt: record.updatedAt,
     deletedAt
   }
-}
-
-/**
- * 第三方导入映射复合键：`ownerId + corpusSource + remoteId`。
- * 隔离跨 owner / 跨 corpus；同键多行由建表侧 `if (!map.has)` 保最新优先。
- */
-export function buildThirdPartyCorpusImportMapKey(
-  ownerId: string,
-  corpusSource: string,
-  remoteId: string
-): string {
-  return `${ownerId}\0${corpusSource}\0${remoteId}`
 }
 
 /** 金库列表排序：newest=updatedAt 倒序（默认）· oldest=正序。 */
@@ -535,138 +522,6 @@ export class MemoryItemRepository {
 
     await this.put(merged)
     return { item: merged, wrote: true }
-  }
-
-  /**
-   * 单遍扫描当前 owner 未软删书签，按 `ownerId+corpusSource+remoteId` 建导入映射。
-   * `listAllActiveByOwner` 默认 newest；`if (!map.has)` 保留最新行，忽略更旧重复。
-   */
-  async buildThirdPartyCorpusRemoteIdMap(
-    corpusSource: ThirdPartyCorpusSource
-  ): Promise<Map<string, MemoryItem>> {
-    const existingItems = await this.listByOwnerExhaustive({
-      type: 'bookmark',
-      scanLabel: 'buildThirdPartyCorpusRemoteIdMap'
-    })
-    const map = new Map<string, MemoryItem>()
-    for (const item of existingItems) {
-      if (
-        item.type === 'bookmark' &&
-        item.payload.corpusSource === corpusSource &&
-        item.payload.remoteId &&
-        item.deletedAt == null
-      ) {
-        const key = buildThirdPartyCorpusImportMapKey(
-          item.ownerId,
-          item.payload.corpusSource,
-          item.payload.remoteId
-        )
-        // 最新优先：先扫到的更新行占坑，后续更旧同键跳过
-        if (!map.has(key)) {
-          map.set(key, item)
-        }
-      }
-    }
-    return map
-  }
-
-  /**
-   * 从第三方语料导出 upsert Bookmark（ownerId+corpusSource+remoteId 幂等）。
-   * 保留已有 note / 行为字段。
-   * 映射命中后主键 `getById` 复读最新行；已软删 / owner·corpus 不符按未命中新建。
-   * @param existingByRemoteId 导入批次传入的内存映射（复合键）；有则 O(1) 查，并在新建/更新后回写。
-   */
-  async upsertBookmarkFromThirdPartyCorpus(
-    input: CreateBookmarkInput,
-    existingByRemoteId?: Map<string, MemoryItem>
-  ): Promise<MemoryItem> {
-    const corpusSource = input.payload.corpusSource
-    const remoteId = input.payload.remoteId
-    if (!corpusSource || !remoteId) {
-      return this.createBookmark({
-        ...input,
-        captureEntry: input.captureEntry ?? 'import'
-      })
-    }
-
-    const ownerId = await getCurrentOwnerId()
-    const mapKey = buildThirdPartyCorpusImportMapKey(ownerId, corpusSource, remoteId)
-    let existing: MemoryItem | undefined
-    if (existingByRemoteId) {
-      existing = existingByRemoteId.get(mapKey)
-    } else {
-      const existingItems = await this.listByOwnerExhaustive({
-        type: 'bookmark',
-        scanLabel: 'upsertBookmarkFromThirdPartyCorpus'
-      })
-      // newest 在前：find 即最新
-      existing = existingItems.find(
-        item =>
-          item.type === 'bookmark' &&
-          item.ownerId === ownerId &&
-          item.payload.corpusSource === corpusSource &&
-          item.payload.remoteId === remoteId &&
-          item.deletedAt == null
-      )
-    }
-
-    // 映射可能过期：主键复读；软删 / 跨桶 / 类型不符 → 当未命中
-    if (existing) {
-      const fresh = await this.getById(existing.id, ownerId, { includeDeleted: true })
-      if (
-        !fresh ||
-        fresh.type !== 'bookmark' ||
-        fresh.deletedAt != null ||
-        fresh.ownerId !== ownerId ||
-        fresh.payload.corpusSource !== corpusSource ||
-        fresh.payload.remoteId !== remoteId
-      ) {
-        existing = undefined
-      } else {
-        existing = fresh
-      }
-    }
-
-    if (!existing || existing.type !== 'bookmark') {
-      const created = await this.createBookmark({
-        ...input,
-        captureEntry: input.captureEntry ?? 'import'
-      })
-      existingByRemoteId?.set(mapKey, created)
-      return created
-    }
-
-    const [profile] = await Promise.all([getOrCreateLocalProfile()])
-    const next = createBookmarkMemoryItem({
-      ...input,
-      ownerId,
-      sourceLocalProfileId: profile.localProfileId,
-      captureEntry: input.captureEntry ?? existing.clues.captureEntry ?? 'import',
-      now: () => new Date().toISOString()
-    })
-
-    const merged: MemoryItem = {
-      ...next,
-      id: existing.id,
-      createdAt: next.payload.sourceCreatedAt ?? existing.createdAt,
-      clues: {
-        ...next.clues,
-        openCount: existing.clues.openCount,
-        lastOpenedAt: existing.clues.lastOpenedAt,
-        settledCount: existing.clues.settledCount,
-        lastSettledAt: existing.clues.lastSettledAt,
-        dismissCount: existing.clues.dismissCount,
-        lastDismissedAt: existing.clues.lastDismissedAt,
-        tags: mergeUniqueStrings(existing.clues.tags, next.clues.tags),
-        keywords: mergeUniqueStrings(existing.clues.keywords, next.clues.keywords),
-        entities: mergeUniqueStrings(existing.clues.entities, next.clues.entities),
-        note: existing.clues.note ?? next.clues.note
-      }
-    }
-
-    await this.put(merged)
-    existingByRemoteId?.set(mapKey, merged)
-    return merged
   }
 
   /** 批量写入 MemoryItem（同一事务）。 */
@@ -1784,40 +1639,6 @@ export class MemoryItemRepository {
    */
   async putEnrichmentClues(item: MemoryItem): Promise<void> {
     await this.put(item)
-  }
-
-  /**
-   * 统计当前 owner 下指定第三方来源、未软删的 bookmark 条数。
-   * 单遍读全后内存过滤（不建 corpus 索引；禁止 5000 静默截断）。
-   */
-  async countActiveByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
-    const items = await this.listByOwnerExhaustive({
-      type: 'bookmark',
-      scanLabel: 'countActiveByCorpusSource'
-    })
-    return items.filter(
-      item =>
-        item.deletedAt == null && item.type === 'bookmark' && item.payload.corpusSource === source
-    ).length
-  }
-
-  /**
-   * 硬删当前 owner 下指定第三方来源的全部未软删 bookmark。
-   * 关联清理跟随 {@link hardDeleteMany}（条目本体含 enrichment/embedding；倒排 token 清空）。
-   * 单遍读全，禁止 5000 静默截断漏删。
-   */
-  async hardDeleteByCorpusSource(source: ThirdPartyCorpusSource): Promise<number> {
-    const items = await this.listByOwnerExhaustive({
-      type: 'bookmark',
-      scanLabel: 'hardDeleteByCorpusSource'
-    })
-    const ids = items
-      .filter(
-        item =>
-          item.deletedAt == null && item.type === 'bookmark' && item.payload.corpusSource === source
-      )
-      .map(item => item.id)
-    return this.hardDeleteMany(ids)
   }
 
   /**

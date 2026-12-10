@@ -128,13 +128,6 @@ button.settings-privacy-banner__link {
   gap: var(--space-md);
 }
 
-/** 第三方数据：区标题 + card-stack；子来源间距归 stack，不嵌套 settings-group */
-.settings-third-party-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-}
-
 /** 数据分区等：分组标题 + 单卡内多行（Meta 式分组，非单行散卡） */
 .settings-group {
   display: flex;
@@ -197,27 +190,7 @@ button.settings-privacy-banner__link {
   border-top: 1px solid var(--border);
 }
 
-.settings-group__card .settings-third-party-status {
-  box-sizing: border-box;
-
-  /* 与单行 meta 文案同高，加载骨架 ↔ 计数填充不位移 */
-  min-height: calc(var(--space-xs) + var(--space-sm) + (var(--text-meta) * var(--leading-relaxed)));
-  margin: 0;
-  padding: var(--space-xs) var(--space-md) var(--space-sm);
-  border-top: 1px solid var(--border);
-}
-
-.settings-third-party-status__copy {
-  margin: 0;
-}
-
-.settings-third-party-status__skeleton {
-  display: grid;
-  align-content: center;
-  min-height: calc(var(--text-meta) * var(--leading-relaxed));
-}
-
-/** 组内状态行（导入/Pro 提示等）：与 third-party-status 同间距 */
+/** 组内状态行（导入/Pro 提示等） */
 .settings-group__card .settings-group__status {
   margin: 0;
   padding: var(--space-xs) var(--space-md) var(--space-sm);
@@ -225,11 +198,6 @@ button.settings-privacy-banner__link {
 }
 
 /** 状态行与删除行之间：ActionRow 自有 + 规则够不着状态行 */
-.settings-group__card .settings-third-party-status + .settings-action-row--embedded,
-.settings-group__card .settings-third-party-status + .settings-field-row {
-  border-top: 1px solid var(--border);
-}
-
 .settings-group__card .settings-group__status + .settings-toggle,
 .settings-group__card .settings-group__status + .settings-field-row {
   border-top: 1px solid var(--border);
@@ -247,15 +215,13 @@ button.settings-privacy-banner__link {
   margin: var(--space-sm) 0 0;
 }
 
-.settings-group__card .settings-group__status + .settings-long-running-progress,
-.settings-group__card .settings-third-party-status + .settings-long-running-progress {
+.settings-group__card .settings-group__status + .settings-long-running-progress {
   margin-top: calc(-1 * var(--space-xs));
 }
 
 .settings-group__card .settings-long-running-progress + .settings-toggle,
 .settings-group__card .settings-long-running-progress + .settings-action-row--embedded,
-.settings-group__card .settings-long-running-progress + .settings-field-row,
-.settings-group__card .settings-long-running-progress + .settings-third-party-status {
+.settings-group__card .settings-long-running-progress + .settings-field-row {
   border-top: 1px solid var(--border);
 }
 

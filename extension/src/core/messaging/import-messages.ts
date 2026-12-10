@@ -6,9 +6,6 @@ import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-im
 import type { ColdStartEnrichmentBatch } from '@/core/memory/cold-start-enrichment-batch'
 import type { ColdStartPipelineState } from '@/core/memory/cold-start-pipeline-state'
 import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
-import type { ThirdPartyCorpusImportErrorCodeSchema } from '@/core/memory/third-party-corpus-import-state'
-import { type ThirdPartyCorpusImportState } from '@/core/memory/third-party-corpus-import-state'
-import { ThirdPartyCorpusSourceSchema } from '@/core/memory/third-party-corpus-source'
 import type { BackgroundMessageScope } from '@/core/messaging/constants'
 
 /** Import / 书签树面向 UI 的稳定错误码。 */
@@ -226,33 +223,6 @@ export type GenerateGettingStartedClueSamplesErrorResponse = {
 export type GenerateGettingStartedClueSamplesResponse =
   GenerateGettingStartedClueSamplesSuccessResponse | GenerateGettingStartedClueSamplesErrorResponse
 
-const importThirdPartyCorpusPayloadSchema = z.object({
-  source: ThirdPartyCorpusSourceSchema,
-  content: z.string().min(1).max(5_000_000),
-  format: z.enum(['html', 'csv', 'json']).optional()
-})
-
-/** 导入 Raindrop / Pocket 导出文件（§5.10.6）。 */
-export type ImportThirdPartyCorpusMessage = {
-  scope: BackgroundMessageScope
-  type: 'IMPORT_THIRD_PARTY_CORPUS'
-  payload: z.infer<typeof importThirdPartyCorpusPayloadSchema>
-}
-
-export type ImportThirdPartyCorpusSuccessResponse = {
-  ok: true
-  importedCount: number
-}
-
-export type ImportThirdPartyCorpusErrorResponse = {
-  ok: false
-  errorCode: z.infer<typeof ThirdPartyCorpusImportErrorCodeSchema>
-  error?: string
-}
-
-export type ImportThirdPartyCorpusResponse =
-  ImportThirdPartyCorpusSuccessResponse | ImportThirdPartyCorpusErrorResponse
-
 /** Chrome sendMessage 上限 64MiB；50M 字符对典型 Backup JSON 安全。 */
 const importLocalMemoryPayloadSchema = z.object({
   content: z.string().min(1).max(50_000_000)
@@ -282,18 +252,6 @@ export type ImportLocalMemoryErrorResponse = {
 export type ImportLocalMemoryResponse =
   ImportLocalMemorySuccessResponse | ImportLocalMemoryErrorResponse
 
-/** 单来源摘要（条数 + 最近导入状态）。 */
-export type ThirdPartyCorpusSourceSummaryPayload = {
-  count: number
-  lastImport: ThirdPartyCorpusImportState | null
-}
-
-/** 查询两来源第三方语料条数与最近导入状态。 */
-export type GetThirdPartyCorpusSummaryMessage = {
-  scope: BackgroundMessageScope
-  type: 'GET_THIRD_PARTY_CORPUS_SUMMARY'
-}
-
 /**
  * 查询 Chrome 未同步进库的书签叶子数（同步关 + 导入已完成时）。
  * 只计数，不 upsert；面板打开时 cold-start 探针调用一次。
@@ -317,48 +275,6 @@ export type BookmarkSyncStalenessErrorResponse = {
 export type BookmarkSyncStalenessResponse =
   BookmarkSyncStalenessSuccessResponse | BookmarkSyncStalenessErrorResponse
 
-export type ThirdPartyCorpusSummarySuccessResponse = {
-  ok: true
-  sources: {
-    raindrop: ThirdPartyCorpusSourceSummaryPayload
-    pocket: ThirdPartyCorpusSourceSummaryPayload
-  }
-}
-
-export type ThirdPartyCorpusSummaryErrorResponse = {
-  ok: false
-  errorCode: ImportErrorCode
-  error?: string
-}
-
-export type ThirdPartyCorpusSummaryResponse =
-  ThirdPartyCorpusSummarySuccessResponse | ThirdPartyCorpusSummaryErrorResponse
-
-const deleteThirdPartyCorpusBySourcePayloadSchema = z.object({
-  source: ThirdPartyCorpusSourceSchema
-})
-
-/** 按来源硬删全部第三方导入副本。 */
-export type DeleteThirdPartyCorpusBySourceMessage = {
-  scope: BackgroundMessageScope
-  type: 'DELETE_THIRD_PARTY_CORPUS_BY_SOURCE'
-  payload: z.infer<typeof deleteThirdPartyCorpusBySourcePayloadSchema>
-}
-
-export type DeleteThirdPartyCorpusBySourceSuccessResponse = {
-  ok: true
-  deletedCount: number
-}
-
-export type DeleteThirdPartyCorpusBySourceErrorResponse = {
-  ok: false
-  errorCode: ImportErrorCode
-  error?: string
-}
-
-export type DeleteThirdPartyCorpusBySourceResponse =
-  DeleteThirdPartyCorpusBySourceSuccessResponse | DeleteThirdPartyCorpusBySourceErrorResponse
-
 export type ImportBackgroundMessage =
   | GetChromeBookmarkImportStatusMessage
   | EnsureChromeBookmarksImportedMessage
@@ -368,11 +284,8 @@ export type ImportBackgroundMessage =
   | GetBookmarkVaultTreeMessage
   | GetColdStartStatusMessage
   | GenerateGettingStartedClueSamplesMessage
-  | ImportThirdPartyCorpusMessage
   | ImportLocalMemoryMessage
-  | GetThirdPartyCorpusSummaryMessage
   | GetBookmarkSyncStalenessMessage
-  | DeleteThirdPartyCorpusBySourceMessage
 
 export type ImportBackgroundResponse =
   | ChromeBookmarkImportStatusResponse
@@ -383,19 +296,8 @@ export type ImportBackgroundResponse =
   | GetBookmarkVaultTreeResponse
   | ColdStartStatusResponse
   | GenerateGettingStartedClueSamplesResponse
-  | ImportThirdPartyCorpusResponse
   | ImportLocalMemoryResponse
-  | ThirdPartyCorpusSummaryResponse
   | BookmarkSyncStalenessResponse
-  | DeleteThirdPartyCorpusBySourceResponse
-
-export function parseImportThirdPartyCorpusPayload(value: unknown) {
-  return importThirdPartyCorpusPayloadSchema.parse(value)
-}
-
-export function parseDeleteThirdPartyCorpusBySourcePayload(value: unknown) {
-  return deleteThirdPartyCorpusBySourcePayloadSchema.parse(value)
-}
 
 export function parseImportLocalMemoryPayload(value: unknown) {
   return importLocalMemoryPayloadSchema.parse(value)
