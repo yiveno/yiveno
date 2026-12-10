@@ -1,7 +1,7 @@
 /**
  * AppVaultItemCard 排版（摘录 / 书签共用）。
  *
- * 行 1：可选类型位 + 标题 + 操作（space-between）
+ * 行 1：标题 + 标记 + 操作（space-between）；类型靠卡面 paint，无 leading icon
  * 行 2：来源行（favicon + 域名；有备注时右侧小字「备注」）
  * 附注全文 / 时间 / 页面标题 → 悬浮详情卡
  */
@@ -66,17 +66,6 @@
   color: var(--on-surface-muted);
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* 混排左栏：24px 类型位，内含 16px bookmark / highlighter */
-.lib-item-type-mark {
-  display: inline-flex;
-  flex-shrink: 0;
-  justify-content: center;
-  align-items: center;
-  width: 24px;
-  height: 24px;
-  color: var(--accent);
 }
 
 /* 页脚来源行：左 favicon+域名，右可选「备注」短标签 */

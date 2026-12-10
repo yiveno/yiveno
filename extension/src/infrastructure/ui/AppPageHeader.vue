@@ -61,7 +61,7 @@ const props = withDefaults(
     titleHeading?: boolean
     /**
      * 是否展示页头身份胶囊（头像 + trial/Free/Pro 档位合并）。
-     * 仅 Side Panel 传 true；设置 / Vault / Detail / Review 等一律不传，避免与区内文案重复。
+     * 有导航的顶栏默认开：Side Panel / Vault / Settings / Detail / Review 统一右上角。
      * 关时仍保留独立账号头像入口；Pro 头像渐变环不受本开关影响。
      */
     showIdentityChip?: boolean
@@ -79,7 +79,7 @@ const props = withDefaults(
     detailExportEnabled: false,
     detailExportLabel: '',
     titleHeading: false,
-    showIdentityChip: false
+    showIdentityChip: true
   }
 )
 

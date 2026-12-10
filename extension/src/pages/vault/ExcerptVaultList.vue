@@ -57,10 +57,9 @@ const props = withDefaults(
     /** 已加载全部 → 显示到底文案。 */
     showEndNote?: boolean
     /**
-     * 是否渲染左栏类型图标位（bookmark / highlighter）。
-     * 仅「全部」混排为 true；摘录/书签单类型视图为 false。
+     * 混排时 aria 名前置类型标签（type_label_*）；几何上三 tab 一致，类型靠卡面 paint。
      */
-    showTypeMark?: boolean
+    announceItemType?: boolean
     /** 列表 aria-label（随 Tab；缺省回退摘录以免空名）。 */
     listAriaLabel?: string
     /** 搜索高亮词项；空则不高亮（与入选同一口径）。 */
@@ -71,7 +70,7 @@ const props = withDefaults(
     loadingMore: false,
     loadingMoreError: '',
     showEndNote: false,
-    showTypeMark: false,
+    announceItemType: false,
     listAriaLabel: '',
     highlightTerms: () => []
   }
@@ -336,7 +335,7 @@ function activateAriaLabelFor(row: ExcerptVaultListRow): string {
     summary,
     sourceName,
     savedAtLabel: row.savedAtLabel,
-    typePrefix: props.showTypeMark
+    typePrefix: props.announceItemType
       ? row.kind === 'bookmark'
         ? t('type_label_bookmark')
         : t('type_label_excerpt')
@@ -356,7 +355,7 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
     row.domain,
     row.sourceLabel,
     row.pageTitle,
-    props.showTypeMark,
+    props.announceItemType,
     props.detailExportMode,
     props.detailExportSelectionRevision,
     isDetailExportSelected(row.id),
@@ -422,14 +421,10 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
             :detail-export-active="detailExportMode && !row.chromeOnly"
             :detail-export-selected="isDetailExportSelected(row.id)"
             :hover-focus-active="hoverActiveCardId === row.id"
+            :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"
             fill-height
             @activate="emit('activate', $event, row)"
           >
-            <template v-if="showTypeMark" #leading>
-              <span class="lib-item-type-mark" aria-hidden="true">
-                <AppIcon :name="row.kind === 'bookmark' ? 'bookmark' : 'highlighter'" size="16px" />
-              </span>
-            </template>
             <template #title>
               <span class="lib-item-title-with-flag">
                 <p v-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
@@ -491,12 +486,6 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
           :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
         >
           <div class="excerpt-vault-load-more-skel__main">
-            <AppSkeleton
-              v-if="showTypeMark === true"
-              width="24px"
-              height="24px"
-              radius="var(--radius-sm)"
-            />
             <AppSkeleton width="62%" height="14px" />
           </div>
           <div class="excerpt-vault-load-more-skel__footer">

@@ -2463,13 +2463,13 @@
     "message": "Edit"
   },
   "vault_batch_enter_aria": {
-    "message": "Enter edit mode"
+    "message": "Switch to edit mode"
   },
   "vault_batch_enter_hint": {
-    "message": "Select items to delete, export, or copy"
+    "message": "Switch to edit mode to select items"
   },
   "vault_batch_exit_aria": {
-    "message": "Exit edit mode"
+    "message": "Switch back to browse mode"
   },
   "vault_batch_selected_count": {
     "message": "$count$ selected",

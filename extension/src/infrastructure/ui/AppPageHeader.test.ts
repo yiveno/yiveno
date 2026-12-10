@@ -202,10 +202,10 @@ describe('AppPageHeader identity chip', () => {
     }
   }
 
-  /** Side Panel 口径：显式开签；设置/Vault 等默认关。 */
+  /** 有导航顶栏默认开身份胶囊（Vault / Settings / Side Panel 等同口径）。 */
   const withChip = { showBrand: true, showNav: true, showIdentityChip: true }
 
-  it('默认（设置等页）不渲染身份签；Pro 头像环仍可出现', async () => {
+  it('显式关签时不渲染身份胶囊；独立头像入口上 Pro 环仍可出现', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -216,12 +216,20 @@ describe('AppPageHeader identity chip', () => {
         currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
       })
     })
-    const m = mountHeader({ showBrand: true, showNav: true })
+    const m = mountHeader({ showBrand: true, showNav: true, showIdentityChip: false })
     mounts.push(m)
     await flushAuth({ expectSubscription: true })
     expect(m.root.querySelector('.app-account-identity-chip')).toBeNull()
-    expect(m.root.querySelector('.app-page-header__identity-chip')).toBeNull()
+    expect(m.root.querySelector('.app-page-header__identity-capsule')).toBeNull()
     expect(hasProAvatarRing(m.root)).toBe(true)
+  })
+
+  it('默认（有导航）渲染身份胶囊于工具行最右侧', async () => {
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
+    const m = mountHeader({ showBrand: true, showNav: true })
+    mounts.push(m)
+    await flushAuth()
+    expectIdentityCapsuleWithTools(m.root)
   })
 
   it('试用态签文案为 account_identity_trial', async () => {

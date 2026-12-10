@@ -49,10 +49,9 @@ const props = withDefaults(
     /** 加载更多失败文案；非空时列表尾部行内重试。 */
     loadingMoreExcerptsError?: string
     /**
-     * 平铺列表是否显示左栏类型图标；仅「全部」混排为 true。
-     * 摘录/书签单类型视图不传或传 false。
+     * 混排时 aria 名前置类型标签；三 tab 卡片几何一致，类型靠 paint。
      */
-    showTypeMark?: boolean
+    announceItemType?: boolean
     /** 平铺列表 aria-label（随当前 Tab：全部/摘录/书签）。 */
     listAriaLabel?: string
     /**
@@ -188,12 +187,6 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :style="{ height: `${BOOKMARK_VAULT_ROW_HEIGHT}px` }"
         >
           <div class="vault-skeleton-card__main">
-            <AppSkeleton
-              v-if="showTypeMark === true"
-              width="24px"
-              height="24px"
-              radius="var(--radius-sm)"
-            />
             <AppSkeleton width="62%" height="14px" />
           </div>
           <div class="vault-skeleton-card__footer">
@@ -288,7 +281,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           :loading-more="loadingMoreExcerpts"
           :loading-more-error="loadingMoreExcerptsError"
           :show-end-note="result.showEndNote"
-          :show-type-mark="showTypeMark === true"
+          :announce-item-type="announceItemType === true"
           :list-aria-label="listAriaLabel"
           :highlight-terms="highlightTerms"
           @activate="(event, row) => emit('activate', event, row)"

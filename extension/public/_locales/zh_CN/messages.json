@@ -2460,13 +2460,13 @@
     "message": "编辑"
   },
   "vault_batch_enter_aria": {
-    "message": "进入编辑"
+    "message": "切换到编辑操作"
   },
   "vault_batch_enter_hint": {
-    "message": "勾选多项后删除、导出或复制"
+    "message": "切换到编辑操作，勾选后删除、导出或复制"
   },
   "vault_batch_exit_aria": {
-    "message": "退出编辑"
+    "message": "切回浏览"
   },
   "vault_batch_selected_count": {
     "message": "已选 $count$ 项",

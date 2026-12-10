@@ -195,14 +195,10 @@ let stopEvidenceObserver: (() => void) | undefined
 const hoverPreviewVisible = ref(false)
 const hoverAnchorRect = ref<DOMRect | null>(null)
 const hoverPanelRect = ref<DOMRect | null>(null)
-/** 出层用的指针点（悬停路径）；离开清空 */
-const hoverPointerPoint = ref<{ x: number; y: number } | null>(null)
 const hoverPreviewController = createHoverPreviewDelayController()
 const hoverPreviewScrollRearm = createHoverPreviewScrollRearm()
 /** 指针是否仍在本卡（scroll 收起不清除；leave 才清） */
 let hoverPointerInside = false
-/** 延迟出层前持续更新，保证用最新鼠标位置 */
-let lastHoverClientPoint: { x: number; y: number } | null = null
 /** 解绑会话区 scroll → 收起预览 */
 let stopHoverPreviewScrollDismiss: (() => void) | undefined
 /** 解绑 Escape → 收起预览（不挪焦点） */
@@ -246,7 +242,6 @@ function hideHoverPreviewLayer(): void {
   hoverPreviewVisible.value = false
   hoverAnchorRect.value = null
   hoverPanelRect.value = null
-  hoverPointerPoint.value = null
   detachHoverPreviewEscapeDismiss()
 }
 
@@ -261,7 +256,6 @@ function scheduleHoverPreviewShow(): void {
     }
     hoverAnchorRect.value = rects.anchor
     hoverPanelRect.value = rects.panel
-    hoverPointerPoint.value = lastHoverClientPoint
     hoverPreviewVisible.value = true
     attachHoverPreviewEscapeDismiss()
   })
@@ -292,29 +286,20 @@ function attachHoverPreviewScrollDismiss(): void {
 /** 真正离开 / 卸载：清标记、取消重武装、解绑 scroll、藏层。 */
 function dismissHoverPreviewFully(): void {
   hoverPointerInside = false
-  lastHoverClientPoint = null
   hoverPreviewScrollRearm.cancel()
   detachHoverPreviewScrollDismiss()
   hideHoverPreviewLayer()
 }
 
-function handlePreviewPointerEnter(event: PointerEvent): void {
+function handlePreviewPointerEnter(): void {
   if (props.showDetailExportSelection) {
     return
   }
   hoverPointerInside = true
-  lastHoverClientPoint = { x: event.clientX, y: event.clientY }
   hoverPreviewScrollRearm.cancel()
   // 延迟未出层时滚动也要取消：进入即绑 scroll
   attachHoverPreviewScrollDismiss()
   scheduleHoverPreviewShow()
-}
-
-function handlePreviewPointerMove(event: PointerEvent): void {
-  if (!hoverPointerInside) {
-    return
-  }
-  lastHoverClientPoint = { x: event.clientX, y: event.clientY }
 }
 
 function handlePreviewPointerLeave(event: PointerEvent): void {
@@ -462,10 +447,10 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         'recall-card-shell--has-open-source':
           card.itemKind === 'text_excerpt' && Boolean(card.sourceUrl) && !showDetailExportSelection,
         'recall-card-shell--has-expand': showBodyExpandControl,
+        'recall-card-shell--hover-preview-focus': hoverPreviewVisible,
         'is-keyboard-selected': keyboardSelected
       }"
       @pointerenter="handlePreviewPointerEnter"
-      @pointermove="handlePreviewPointerMove"
       @pointerleave="handlePreviewPointerLeave"
     >
       <span
@@ -791,7 +776,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
       <RecallCardHoverPreview
         :card="card"
         :visible="hoverPreviewVisible"
-        :pointer-point="hoverPointerPoint"
         :anchor-rect="hoverAnchorRect"
         :panel-rect="hoverPanelRect"
       />
@@ -914,6 +898,18 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   border-color: var(--accent);
   box-shadow: inset 0 0 0 2px var(--accent);
   background: var(--surface-accent-soft);
+}
+
+/* 悬停预览可见：锚定卡描边+底色聚焦（与 Vault 注意力同口径；不锁滚动） */
+.recall-card-shell--hover-preview-focus {
+  border-color: var(--border-strong);
+  background: var(--surface-chrome);
+}
+
+.recall-card-shell--hover-preview-focus.recall-card-shell--excerpt {
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
+    var(--shadow-card-xs);
 }
 
 .recall-card-shell--bookmark:hover,

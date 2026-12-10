@@ -1,61 +1,96 @@
 /**
  * 结果卡悬停预览：延迟显示 / 离开取消；纯逻辑便于单测。
- * 摆放委托 infrastructure/ui/place-near-point（默认指针右下，panel 内夹紧）。
+ * 摆放：与锚定列表项等宽，叠在上方或下方相邻子项上（盖住邻项）；不撑开列表布局。
  * 不触发任何网络或标签导航。
  */
-
-import {
-  placeNearPoint,
-  pointFromAnchorRect,
-  type Point2D
-} from '@/infrastructure/ui/place-near-point'
 
 /** 悬停多久后出浮层（避免划过闪烁；设计标准 §6.2.6）。 */
 export const RECALL_CARD_PREVIEW_HOVER_DELAY_MS = 600
 
-/** 浮层目标宽（与截图 320px 对齐）。 */
-export const RECALL_CARD_PREVIEW_WIDTH_PX = 320
+/** 浮层与锚定卡之间的缝（对齐结果组 gap ≈ --space-xs）。 */
+export const RECALL_CARD_PREVIEW_GAP_PX = 8
+
+/** 浮层相对 panel 边缘的最小内边距。 */
+export const RECALL_CARD_PREVIEW_EDGE_PADDING_PX = 8
+
+/** 无邻项实测高度时，用锚定卡高度估「盖住一格」。 */
+export const RECALL_CARD_PREVIEW_MIN_COVER_PX = 72
 
 export type HoverPreviewPlacement = {
   top: number
   left: number
   width: number
+  /** 至少盖住相邻子项的目标高度（内容更高时在 maxHeight 内滚动）。 */
+  height: number
   maxHeight: number
+  /** 相对锚定卡：盖住下方邻项或上方邻项 */
+  side: 'below' | 'above'
 }
 
-export type { Point2D }
-
 /**
- * 将浮层摆进 panel 内：默认指针右下；越界翻角夹紧。
- * - point：鼠标 client 坐标（悬停主路径）
- * - 仅 anchor：键盘 / 无指针时合成虚拟点
- * 坐标相对 viewport（position: fixed）。
+ * 将浮层按锚定卡摆进 panel：等宽、盖住上方或下方相邻子项。
+ * - 首项（下方空间更大）→ below；末项（上方更大）→ above
+ * - 两侧都不够时取较大侧并夹紧高度；position:fixed → 不引发布局移位
+ * 坐标相对 viewport。
  */
 export function placeHoverPreviewInPanel(input: {
-  panel: DOMRect
-  point?: Point2D
-  anchor?: DOMRect
-  previewWidth?: number
+  panel: Pick<DOMRect, 'top' | 'left' | 'right' | 'bottom' | 'width' | 'height'>
+  /** 当前结果卡壳 getBoundingClientRect */
+  anchor: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
+  /** 相邻子项高度；缺省用锚定卡高（同列近似等高） */
+  neighborHeight?: number
+  gapPx?: number
+  edgePaddingPx?: number
+  /** 内容估高；大于邻项时抬高浮层目标高（仍受可用空间夹紧） */
   previewHeightEstimate?: number
 }): HoverPreviewPlacement {
-  const point =
-    input.point ??
-    (input.anchor
-      ? pointFromAnchorRect(input.anchor, 'bottom-start')
-      : { x: input.panel.left + 24, y: input.panel.top + 24 })
+  const pad = input.edgePaddingPx ?? RECALL_CARD_PREVIEW_EDGE_PADDING_PX
+  const gap = input.gapPx ?? RECALL_CARD_PREVIEW_GAP_PX
+  const panel = input.panel
+  const anchor = input.anchor
 
-  const placed = placeNearPoint({
-    point,
-    bounds: input.panel,
-    width: input.previewWidth ?? RECALL_CARD_PREVIEW_WIDTH_PX,
-    heightEstimate: input.previewHeightEstimate ?? 280
-  })
+  const width = Math.min(Math.max(0, anchor.width), Math.max(0, panel.width - pad * 2))
+  const minLeft = panel.left + pad
+  const maxLeft = panel.right - width - pad
+  const left = Math.min(Math.max(anchor.left, minLeft), Math.max(minLeft, maxLeft))
 
+  const neighborH = Math.max(
+    input.neighborHeight ?? anchor.height,
+    RECALL_CARD_PREVIEW_MIN_COVER_PX
+  )
+  const contentH = Math.max(neighborH, input.previewHeightEstimate ?? neighborH)
+
+  const spaceBelow = Math.max(0, panel.bottom - pad - (anchor.bottom + gap))
+  const spaceAbove = Math.max(0, anchor.top - gap - (panel.top + pad))
+
+  const side: 'below' | 'above' =
+    spaceBelow < neighborH && spaceAbove > spaceBelow ? 'above' : 'below'
+
+  if (side === 'below') {
+    const top = anchor.bottom + gap
+    const maxHeight = Math.max(0, spaceBelow)
+    const height = Math.min(contentH, Math.max(neighborH, maxHeight))
+    return {
+      top,
+      left,
+      width,
+      height: Math.min(height, maxHeight),
+      maxHeight,
+      side
+    }
+  }
+
+  const maxHeight = Math.max(0, spaceAbove)
+  const height = Math.min(contentH, Math.max(neighborH, maxHeight))
+  const usedHeight = Math.min(height, maxHeight)
+  const top = anchor.top - gap - usedHeight
   return {
-    top: placed.top,
-    left: placed.left,
-    width: placed.width,
-    maxHeight: placed.maxHeight
+    top,
+    left,
+    width,
+    height: usedHeight,
+    maxHeight,
+    side
   }
 }
 

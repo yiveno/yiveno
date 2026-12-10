@@ -264,6 +264,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       v-else
       fill-height
       tree-embedded
+      item-kind="bookmark"
       :href="row.url"
       :activate-aria-label="bookmarkActivateAriaLabel"
       :detail-export-active="showDetailExportSelection === true && Boolean(row.memoryItemId)"

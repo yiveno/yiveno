@@ -1644,7 +1644,7 @@ onUnmounted(() => {
                 :aria-label="t('vault_batch_enter_aria')"
                 @click="enterBatchMode"
               >
-                <AppIcon name="list_checks" size="22px" />
+                <AppIcon name="square_pen" size="22px" />
               </AppIconButton>
             </template>
 
@@ -1729,7 +1729,7 @@ onUnmounted(() => {
             :retrying-bookmark-import="retryingBookmarkImport"
             :loading-more-excerpts="loadingMoreExcerpts"
             :loading-more-excerpts-error="loadingMoreExcerptsError"
-            :show-type-mark="activeFilter === 'all'"
+            :announce-item-type="activeFilter === 'all'"
             :list-aria-label="vaultListAriaLabel"
             :highlight-terms="vaultHighlightTerms"
             @retry="loadPanel"
@@ -1972,7 +1972,11 @@ onUnmounted(() => {
   outline: none;
 }
 
-/* 嵌入工具栏 pill：去掉 AppInput 外壳描边，保留原语内部 control；原生清除由 AppInput 隐藏 */
+/*
+ * 嵌入工具栏查找：只保留外层 `.vault-toolbar-search` 一层描边；
+ * AppInput 外壳边框 / 焦点环全部去掉（:deep 压过子组件 scoped）。
+ * 外层 `--expanded:focus-within` 已保留焦点态。
+ */
 .vault-toolbar-search-input {
   flex: 1 1 auto;
   box-sizing: border-box;
@@ -1990,10 +1994,16 @@ onUnmounted(() => {
   transition: opacity 220ms var(--motion-easing-standard);
 }
 
-.vault-toolbar-search-input:hover,
-.vault-toolbar-search-input:focus-within {
-  border-color: transparent;
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input),
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:hover),
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:focus-within) {
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
   outline: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 .vault-toolbar-search--expanded .vault-toolbar-search-input {
@@ -2001,7 +2011,7 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
-.vault-toolbar-search-input :deep(.app-input__control) {
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input .app-input__control) {
   color: var(--on-surface);
 }
 

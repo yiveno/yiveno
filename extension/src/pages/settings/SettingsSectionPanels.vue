@@ -364,7 +364,7 @@ const quotaResetsAtLabel = computed(() => {
 })
 
 /**
- * 套餐档位纯文案（不用身份签组件；签仅 Side Panel 页头）。
+ * 套餐档位纯文案（不用身份签组件；档位签只在页头身份胶囊）。
  * 未登录按试用文案，与历史套餐行默认一致。
  */
 const planTierLabel = computed(() => {

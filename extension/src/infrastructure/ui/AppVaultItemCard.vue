@@ -23,6 +23,11 @@ const props = withDefaults(
     /** 悬浮详情锚定本卡：边框 + 底色强调（注意力聚焦） */
     hoverFocusActive?: boolean
     /**
+     * 条目类型 paint（颜色/左轨等）；三 tab 几何同构，禁止靠 leading icon 区分。
+     * 未传则无类型 paint（如文件夹行不用本卡）。
+     */
+    itemKind?: 'bookmark' | 'text_excerpt' | null
+    /**
      * 树内嵌入：主激活钮不占 Tab 停（由 treeitem roving tabindex 承接焦点）。
      * 焦点落在树行时仍经 :focus-within 显示卡片外环。
      */
@@ -31,6 +36,7 @@ const props = withDefaults(
   {
     fillHeight: false,
     hoverFocusActive: false,
+    itemKind: null,
     treeEmbedded: false
   }
 )
@@ -83,6 +89,8 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       'app-vault-item-card--selected':
         props.detailExportActive === true && props.detailExportSelected === true,
       'app-vault-item-card--hover-focus': props.hoverFocusActive === true,
+      'app-vault-item-card--excerpt': props.itemKind === 'text_excerpt',
+      'app-vault-item-card--bookmark': props.itemKind === 'bookmark',
       'app-vault-item-card--interactive': isInteractive
     }"
   >
@@ -214,8 +222,18 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface);
   transition:
     background var(--motion-duration-short) var(--motion-easing-standard),
-    border-color var(--motion-duration-short) var(--motion-easing-standard);
+    border-color var(--motion-duration-short) var(--motion-easing-standard),
+    box-shadow var(--motion-duration-short) var(--motion-easing-standard);
   overflow: hidden;
+}
+
+/* 类型 paint：摘录 ≤1px 左轨 accent；书签无轨（同底同描边，几何三 tab 一致） */
+.app-vault-item-card--excerpt .app-vault-item-card__body {
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.app-vault-item-card--bookmark .app-vault-item-card__body {
+  box-shadow: none;
 }
 
 .app-vault-item-card__content {
@@ -267,16 +285,27 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   background: var(--surface-chrome);
 }
 
-/* 悬浮详情锚定：描边 + 底色强调（弱于多选选中） */
+/* 悬浮详情锚定：描边 + 底色强调（弱于多选选中）；摘录保留类型左轨 */
 .app-vault-item-card--hover-focus .app-vault-item-card__body {
   border-color: var(--border-strong);
   background: var(--surface-chrome);
+}
+
+.app-vault-item-card--hover-focus.app-vault-item-card--excerpt .app-vault-item-card__body {
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 
 .app-vault-item-card--detail-export.app-vault-item-card--selected .app-vault-item-card__body {
   border-color: var(--accent);
   background: var(--surface-accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.app-vault-item-card--detail-export.app-vault-item-card--selected.app-vault-item-card--excerpt
+  .app-vault-item-card__body {
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
+    inset 0 0 0 1px var(--accent);
 }
 
 .app-vault-item-card--detail-export.app-vault-item-card--selected:hover .app-vault-item-card__body {
@@ -290,6 +319,13 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 .app-vault-item-card:has(.app-vault-item-card__activate:focus-visible) .app-vault-item-card__body {
   outline: 2px solid transparent; /* forced-colors：box-shadow 被抑时仍可见 */
   box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.app-vault-item-card--excerpt:has(.app-vault-item-card__activate:focus-visible)
+  .app-vault-item-card__body {
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
+    inset 0 0 0 2px var(--focus-ring);
 }
 
 /* Telegram 式多选：空圆占位；选中 = accent 圆底 + 对号（on-accent） */
