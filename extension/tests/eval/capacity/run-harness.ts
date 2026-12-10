@@ -6,6 +6,7 @@
 
 import {
   CAPACITY_LADDER,
+  CAPACITY_PROPOSITION_MODES,
   CAPACITY_SEED,
   type CapacityLadderId,
   type CapacityPropositionMode
@@ -117,18 +118,17 @@ function runLadder(input: {
   const indexMs = Date.now() - indexStarted
 
   const propsStorageStarted = Date.now()
-  const propsFull = generateCapacityPropositions({
-    corpus,
-    mode: 'full',
-    seed: input.seed,
-    skipEmbeddings: true
-  })
-  const propsUneven = generateCapacityPropositions({
-    corpus,
-    mode: 'uneven',
-    seed: input.seed,
-    skipEmbeddings: true
-  })
+  const [propsFull, propsUneven] = CAPACITY_PROPOSITION_MODES.map(mode =>
+    generateCapacityPropositions({
+      corpus,
+      mode,
+      seed: input.seed,
+      skipEmbeddings: true
+    })
+  ) as [
+    ReturnType<typeof generateCapacityPropositions>,
+    ReturnType<typeof generateCapacityPropositions>
+  ]
   const storage = measureCapacityStorage({
     items: corpus.items,
     notes: propsFull.notes

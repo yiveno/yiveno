@@ -3,6 +3,8 @@
  * 禁止均匀主题（会掩盖语义拥挤）。
  */
 
+import { CAPACITY_CLUSTER_SHARE } from './constants'
+
 export type CapacityClusterBucket =
   | 'top5' // 主业簇
   | 'mid15' // 次级簇
@@ -249,7 +251,9 @@ export function assignClusterForIndex(
 ): CapacityCluster {
   if (total <= 0) throw new Error('assignClusterForIndex: total<=0')
   const ratio = index / total
-  if (ratio < 0.5) return zipfPick(CAPACITY_TOP5_CLUSTERS)
-  if (ratio < 0.8) return zipfPick(CAPACITY_MID15_CLUSTERS)
+  const topEnd = CAPACITY_CLUSTER_SHARE.top5
+  const midEnd = topEnd + CAPACITY_CLUSTER_SHARE.mid15
+  if (ratio < topEnd) return zipfPick(CAPACITY_TOP5_CLUSTERS)
+  if (ratio < midEnd) return zipfPick(CAPACITY_MID15_CLUSTERS)
   return zipfPick(CAPACITY_LONGTAIL_CLUSTERS)
 }

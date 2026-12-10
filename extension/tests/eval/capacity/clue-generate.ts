@@ -16,7 +16,6 @@ import { capacityRng } from './prng'
 import {
   CAPACITY_ALL_CLUSTERS,
   CAPACITY_TOP5_CLUSTERS,
-  clusterById,
   type CapacityCluster
 } from './topic-clusters'
 
@@ -308,8 +307,3 @@ export function assertClueSetQuotas(set: CapacityClueSet): void {
 export function countUnboundPositiveTargets(set: CapacityClueSet): number {
   return set.recall.filter(c => c.stratum !== 'negative' && !c.targetId).length
 }
-
-export const CAPACITY_CLUE_SEED = CAPACITY_SEED
-
-// 保留 clusterById 引用供调试
-void clusterById
