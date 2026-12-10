@@ -69,6 +69,7 @@ import {
 } from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { resetEmbedQuotaCircuitBreakerForTests } from '@/infrastructure/ai/embed-quota-circuit-breaker'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { logger } from '@/infrastructure/logging/logger'
 
 type StorageMap = Record<string, unknown>
 
@@ -246,7 +247,7 @@ describe('后台 embed 瞬时失败熔断', () => {
     expect(requestWorkerEmbeddingsMock).toHaveBeenCalledTimes(0)
   })
 
-  it('后台请求超时参数为 30000', async () => {
+  it('后台请求超时参数为 30000 且传瞬时失败 info 开关', async () => {
     const a = excerptMissing('a')
     wireRepo([a])
     requestWorkerEmbeddingsMock.mockResolvedValue({
@@ -259,6 +260,65 @@ describe('后台 embed 瞬时失败熔断', () => {
 
     expect(requestWorkerEmbeddingsMock).toHaveBeenCalledTimes(1)
     expect(requestWorkerEmbeddingsMock.mock.calls[0]![2]).toBe(30_000)
+    expect(requestWorkerEmbeddingsMock.mock.calls[0]![3]).toEqual({
+      logTransientFailureAsInfo: true
+    })
+  })
+
+  it('首败全链路无 warn/error；第 3 次失败出现 warn', async () => {
+    const a = excerptMissing('a')
+    wireRepo([a])
+    const timeoutErr = new FetchFailureError({
+      failureKind: 'timeout',
+      url: 'http://localhost:8787/api/ai/embed',
+      message: 'signal timed out'
+    })
+    requestWorkerEmbeddingsMock.mockRejectedValue(timeoutErr)
+
+    const infoSpy = vi.spyOn(logger, 'info')
+    const warnSpy = vi.spyOn(logger, 'warn')
+    const errorSpy = vi.spyOn(logger, 'error')
+
+    await runAsyncMemoryEmbedding(a.id, memoryItemRepository as MemoryItemRepository)
+
+    expect(
+      warnSpy.mock.calls.some(
+        call =>
+          String(call[1]).includes('异步 embed 因瞬时失败退避并清空队列') ||
+          String(call[1]).includes('embed 瞬时熔断已开启')
+      )
+    ).toBe(false)
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(
+      infoSpy.mock.calls.some(call =>
+        String(call[1]).includes('异步 embed 因瞬时失败退避并清空队列')
+      )
+    ).toBe(true)
+
+    infoSpy.mockClear()
+    warnSpy.mockClear()
+    errorSpy.mockClear()
+    resetEmbedTransientCircuitBreakerForTests()
+    // 预升到 failureCount=2，再让一次失败升到第 3 档
+    const t0 = Date.UTC(2026, 11, 11, 5, 0, 0)
+    tripEmbedTransientBreaker('timeout', t0)
+    tripEmbedTransientBreaker('timeout', t0 + 1)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(t0 + 1 + 30 * 60_000)
+
+    await runAsyncMemoryEmbedding(a.id, memoryItemRepository as MemoryItemRepository)
+
+    expect(
+      warnSpy.mock.calls.some(
+        call =>
+          String(call[1]).includes('异步 embed 因瞬时失败退避并清空队列') ||
+          String(call[1]).includes('embed 瞬时熔断已开启')
+      )
+    ).toBe(true)
+    vi.useRealTimers()
+    infoSpy.mockRestore()
+    warnSpy.mockRestore()
+    errorSpy.mockRestore()
   })
 
   it('维护：transientHit 时不入队', async () => {

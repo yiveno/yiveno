@@ -324,7 +324,8 @@ export async function runAsyncMemoryEmbedding(
     const result = await requestWorkerEmbeddings(
       accessToken,
       [text],
-      BACKGROUND_EMBED_FETCH_TIMEOUT_MS
+      BACKGROUND_EMBED_FETCH_TIMEOUT_MS,
+      { logTransientFailureAsInfo: true }
     )
     const vector = result.embeddings[0]
     if (!vector || vector.length === 0) {
@@ -381,12 +382,18 @@ export async function runAsyncMemoryEmbedding(
       return 'worker_quota'
     }
     if (isTransientEmbedError(error)) {
-      tripEmbedTransientBreakerFromError(error)
+      const tripped = tripEmbedTransientBreakerFromError(error)
       clearAsyncMemoryEmbeddingQueue('transient_embed_failed')
-      logger.warn('MemoryEmbed', '异步 embed 因瞬时失败退避并清空队列', {
+      const transientPayload = {
         itemId,
         error: error instanceof Error ? error.message : String(error)
-      })
+      }
+      // failureCount≥3（60 分钟档）才 warn 进错误页；1/2 次 info
+      if ((tripped?.failureCount ?? 0) >= 3) {
+        logger.warn('MemoryEmbed', '异步 embed 因瞬时失败退避并清空队列', transientPayload)
+      } else {
+        logger.info('MemoryEmbed', '异步 embed 因瞬时失败退避并清空队列', transientPayload)
+      }
       return 'transient_paused'
     }
     logger.warn('MemoryEmbed', '异步 embed 失败', {

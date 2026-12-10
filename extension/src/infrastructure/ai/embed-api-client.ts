@@ -9,13 +9,15 @@
  * - 不缓存失败；超时剔除避免雪崩。
  */
 
+import { isTransientEmbedError } from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import {
   classifyFetchFailure,
   FetchFailureError,
   invalidResponseFetchFailure
 } from '@/infrastructure/logging/fetch-failure'
-import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+import { flowFail, flowOk, flowStart, formatFlowError } from '@/infrastructure/logging/flow-log'
+import { logger } from '@/infrastructure/logging/logger'
 
 /** 与 Worker `EMBEDDING_MODEL` 对齐。 */
 export const WORKER_EMBEDDING_MODEL = '@cf/baai/bge-m3'
@@ -133,6 +135,15 @@ export function clearEmbedCacheForTests(): void {
   embedCacheByToken.clear()
 }
 
+/** 后台路径瞬时失败日志降级选项（交互路径勿开）。 */
+export type RequestWorkerEmbeddingsOptions = {
+  /**
+   * 为真时：瞬时失败（timeout / network / ai_run_failed）记 info，不进错误页。
+   * 默认 false；现有调用方零改动。
+   */
+  logTransientFailureAsInfo?: boolean
+}
+
 /**
  * POST /api/ai/embed — 批量向量；须登录（Free/Pro 日配额分档）。
  *
@@ -145,7 +156,8 @@ export function clearEmbedCacheForTests(): void {
 export async function requestWorkerEmbeddings(
   accessToken: string,
   texts: string[],
-  timeoutMs: number = WORKER_EMBED_FETCH_TIMEOUT_MS
+  timeoutMs: number = WORKER_EMBED_FETCH_TIMEOUT_MS,
+  options?: RequestWorkerEmbeddingsOptions
 ): Promise<EmbedApiResult> {
   const tokenFingerprint = tokenKey(accessToken)
   // A2：分项查缓存，构建 miss 列表
@@ -242,7 +254,15 @@ export async function requestWorkerEmbeddings(
       error instanceof WorkerApiError || error instanceof FetchFailureError
         ? error
         : classifyFetchFailure(error, url)
-    flowFail('Embed', 'Worker embed 请求', startedAt, classified)
+    // 后台回填瞬时失败：退避已接管，首败/次败不进错误页
+    if (options?.logTransientFailureAsInfo === true && isTransientEmbedError(classified)) {
+      logger.info('Embed', 'Worker embed 请求：失败', {
+        durationMs: Date.now() - startedAt,
+        error: formatFlowError(classified)
+      })
+    } else {
+      flowFail('Embed', 'Worker embed 请求', startedAt, classified)
+    }
     throw classified
   }
 }

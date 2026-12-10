@@ -150,8 +150,12 @@ export async function isEmbedTransientBreakerOpen(nowMs = Date.now()): Promise<b
  * trip：写入镜像 + storage。
  * - 无历史或距上次 trip >6h → failureCount=1
  * - 否则 failureCount+1，暂停档 15/30/60 封顶
+ * - 日志：failureCount≥3 才 warn（进错误页）；1/2 次 info
  */
-export function tripEmbedTransientBreaker(reason: EmbedTransientReason, nowMs = Date.now()): void {
+export function tripEmbedTransientBreaker(
+  reason: EmbedTransientReason,
+  nowMs = Date.now()
+): EmbedTransientBreakerState {
   const prior = mirror
   const resetStreak = !prior || nowMs - prior.trippedAtMs > FAILURE_STREAK_RESET_MS
   const failureCount = resetStreak ? 1 : prior.failureCount + 1
@@ -163,26 +167,34 @@ export function tripEmbedTransientBreaker(reason: EmbedTransientReason, nowMs = 
   }
   mirror = state
   mirrorLoaded = true
-  logger.warn('Embed', 'embed 瞬时熔断已开启', {
+  const tripPayload = {
     lastReason: state.lastReason,
     failureCount: state.failureCount,
     pausedUntilMs: state.pausedUntilMs
-  })
+  }
+  if (state.failureCount >= 3) {
+    logger.warn('Embed', 'embed 瞬时熔断已开启', tripPayload)
+  } else {
+    logger.info('Embed', 'embed 瞬时熔断已开启', tripPayload)
+  }
   void writeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY, state).catch(error => {
     logger.warn('Embed', 'embed 瞬时熔断态写入 storage 失败', {
       error: error instanceof Error ? error.message : String(error)
     })
   })
+  return state
 }
 
-/** 若 error 为瞬时类则 trip；返回是否已 trip。 */
-export function tripEmbedTransientBreakerFromError(error: unknown, nowMs = Date.now()): boolean {
+/** 若 error 为瞬时类则 trip；返回 trip 后 state，非瞬时返回 null。 */
+export function tripEmbedTransientBreakerFromError(
+  error: unknown,
+  nowMs = Date.now()
+): EmbedTransientBreakerState | null {
   const reason = classifyTransientEmbedReason(error)
   if (!reason) {
-    return false
+    return null
   }
-  tripEmbedTransientBreaker(reason, nowMs)
-  return true
+  return tripEmbedTransientBreaker(reason, nowMs)
 }
 
 /** 清除熔断（持久态 + 镜像）；后台 embed 成功时调用。 */

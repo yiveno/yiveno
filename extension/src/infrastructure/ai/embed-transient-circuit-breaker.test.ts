@@ -13,8 +13,10 @@ import {
   isTransientEmbedError,
   reloadEmbedTransientCircuitBreakerFromStorageForTests,
   resetEmbedTransientCircuitBreakerForTests,
-  tripEmbedTransientBreaker
+  tripEmbedTransientBreaker,
+  tripEmbedTransientBreakerFromError
 } from '@/infrastructure/ai/embed-transient-circuit-breaker'
+import { logger } from '@/infrastructure/logging/logger'
 
 type StorageMap = Record<string, unknown>
 
@@ -179,5 +181,69 @@ describe('embed-transient-circuit-breaker', () => {
     tripEmbedTransientBreaker('ai_run_failed', tFar)
     expect(isEmbedTransientBreakerOpenSync(tFar + 15 * MINUTE - 1)).toBe(true)
     expect(isEmbedTransientBreakerOpenSync(tFar + 15 * MINUTE)).toBe(false)
+  })
+
+  it('第 1、2 次 trip 记 info，第 3 次记 warn', () => {
+    const infoSpy = vi.spyOn(logger, 'info')
+    const warnSpy = vi.spyOn(logger, 'warn')
+    const t0 = Date.UTC(2026, 11, 11, 3, 0, 0)
+
+    tripEmbedTransientBreaker('timeout', t0)
+    expect(infoSpy.mock.calls.some(call => String(call[1]).includes('embed 瞬时熔断已开启'))).toBe(
+      true
+    )
+    expect(warnSpy.mock.calls.some(call => String(call[1]).includes('embed 瞬时熔断已开启'))).toBe(
+      false
+    )
+
+    infoSpy.mockClear()
+    warnSpy.mockClear()
+    tripEmbedTransientBreaker('network', t0 + 1)
+    expect(infoSpy.mock.calls.some(call => String(call[1]).includes('embed 瞬时熔断已开启'))).toBe(
+      true
+    )
+    expect(warnSpy.mock.calls.some(call => String(call[1]).includes('embed 瞬时熔断已开启'))).toBe(
+      false
+    )
+
+    infoSpy.mockClear()
+    warnSpy.mockClear()
+    tripEmbedTransientBreaker('ai_run_failed', t0 + 2)
+    expect(warnSpy.mock.calls.some(call => String(call[1]).includes('embed 瞬时熔断已开启'))).toBe(
+      true
+    )
+    expect(infoSpy.mock.calls.some(call => String(call[1]).includes('embed 瞬时熔断已开启'))).toBe(
+      false
+    )
+
+    infoSpy.mockRestore()
+    warnSpy.mockRestore()
+  })
+
+  it('tripEmbedTransientBreakerFromError 返回 state；非瞬时返回 null', () => {
+    const timeout = new FetchFailureError({
+      failureKind: 'timeout',
+      url: 'http://localhost:8787/api/ai/embed',
+      message: 'signal timed out'
+    })
+    const state1 = tripEmbedTransientBreakerFromError(timeout, Date.UTC(2026, 11, 11, 4, 0, 0))
+    expect(state1).not.toBeNull()
+    expect(state1!.failureCount).toBe(1)
+    expect(state1!.lastReason).toBe('timeout')
+
+    const state2 = tripEmbedTransientBreakerFromError(
+      new FetchFailureError({
+        failureKind: 'network',
+        url: 'http://localhost:8787/api/ai/embed',
+        message: 'Failed to fetch'
+      }),
+      Date.UTC(2026, 11, 11, 4, 0, 1)
+    )
+    expect(state2!.failureCount).toBe(2)
+
+    expect(tripEmbedTransientBreakerFromError(new Error('quota_exceeded'))).toBeNull()
+    expect(
+      tripEmbedTransientBreakerFromError(new WorkerApiError('quota_exceeded', { status: 429 }))
+    ).toBeNull()
   })
 })

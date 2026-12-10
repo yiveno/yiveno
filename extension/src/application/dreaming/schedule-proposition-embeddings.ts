@@ -105,7 +105,8 @@ export async function embedPropositionsForWrittenNotes(input: {
     const batch = pending.slice(offset, offset + DREAMING_PROPOSITION_EMBED_MAX_BATCH)
     if (await isEmbedTransientBreakerOpen()) {
       const remaining = pending.length - offset
-      logger.warn('Dreaming', '命题向量跳过：瞬时失败退避中', {
+      // 退避中跳过：用户无事可做，恒 info（不进错误页）
+      logger.info('Dreaming', '命题向量跳过：瞬时失败退避中', {
         remaining
       })
       skipped += remaining
@@ -127,7 +128,8 @@ export async function embedPropositionsForWrittenNotes(input: {
       const result = await requestWorkerEmbeddings(
         input.accessToken,
         batch.map(row => row.inputText),
-        30_000
+        30_000,
+        { logTransientFailureAsInfo: true }
       )
       const model = result.model || WORKER_EMBEDDING_MODEL
       if (model !== WORKER_EMBEDDING_MODEL) {
@@ -161,13 +163,20 @@ export async function embedPropositionsForWrittenNotes(input: {
       }
       clearEmbedTransientBreaker('proposition_embed_success')
     } catch (error) {
-      if (tripEmbedTransientBreakerFromError(error)) {
+      const tripped = tripEmbedTransientBreakerFromError(error)
+      if (tripped) {
         const remainingAfterBatch = pending.length - offset - batch.length
-        logger.warn('Dreaming', '命题向量瞬时失败，退避并跳过剩余批次', {
+        const transientPayload = {
           batchSize: batch.length,
           remainingAfterBatch,
           error: error instanceof Error ? error.message : String(error)
-        })
+        }
+        // failureCount≥3 才 warn；1/2 次 info
+        if (tripped.failureCount >= 3) {
+          logger.warn('Dreaming', '命题向量瞬时失败，退避并跳过剩余批次', transientPayload)
+        } else {
+          logger.info('Dreaming', '命题向量瞬时失败，退避并跳过剩余批次', transientPayload)
+        }
         skipped += batch.length + remainingAfterBatch
         break
       }

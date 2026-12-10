@@ -80,6 +80,7 @@ import {
   embedPropositionsForWrittenNotes
 } from '@/application/dreaming/schedule-proposition-embeddings'
 import type { MemoryNoteEmbeddingLoaded } from '@/infrastructure/indexeddb/memory-note-embedding-types'
+import { logger } from '@/infrastructure/logging/logger'
 
 const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const SOURCE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -111,7 +112,7 @@ describe('schedule-proposition-embeddings', () => {
     putRecordMock.mockResolvedValue({})
     gateWorkerEmbedRequestMock.mockResolvedValue({ allow: true })
     isEmbedTransientBreakerOpenMock.mockResolvedValue(false)
-    tripEmbedTransientBreakerFromErrorMock.mockReturnValue(false)
+    tripEmbedTransientBreakerFromErrorMock.mockReturnValue(null)
     getUserSettingsMock.mockResolvedValue({ aiFeaturesEnabled: true })
     getWorkerApiAccessTokenMock.mockResolvedValue('tok')
     getCurrentOwnerIdMock.mockResolvedValue(OWNER)
@@ -261,7 +262,9 @@ describe('schedule-proposition-embeddings', () => {
     expect(result.skipped).toBe(1)
   })
 
-  it('瞬时熔断暂停中：零请求，剩余批次计 skipped', async () => {
+  it('瞬时熔断暂停中：零请求，剩余批次计 skipped；跳过日志为 info', async () => {
+    const infoSpy = vi.spyOn(logger, 'info')
+    const warnSpy = vi.spyOn(logger, 'warn')
     isEmbedTransientBreakerOpenMock.mockResolvedValue(true)
     const result = await embedPropositionsForWrittenNotes({
       accessToken: 'tok',
@@ -272,11 +275,26 @@ describe('schedule-proposition-embeddings', () => {
     expect(requestWorkerEmbeddingsMock).not.toHaveBeenCalled()
     expect(result.written).toBe(0)
     expect(result.skipped).toBe(10)
+    expect(
+      infoSpy.mock.calls.some(call => String(call[1]).includes('命题向量跳过：瞬时失败退避中'))
+    ).toBe(true)
+    expect(
+      warnSpy.mock.calls.some(call => String(call[1]).includes('命题向量跳过：瞬时失败退避中'))
+    ).toBe(false)
+    infoSpy.mockRestore()
+    warnSpy.mockRestore()
   })
 
-  it('瞬时失败后剩余批次不再请求', async () => {
+  it('瞬时失败后剩余批次不再请求；首败 info、第 3 次 warn；传 info 开关', async () => {
     const transientError = new Error('signal timed out')
-    tripEmbedTransientBreakerFromErrorMock.mockReturnValue(true)
+    const infoSpy = vi.spyOn(logger, 'info')
+    const warnSpy = vi.spyOn(logger, 'warn')
+    tripEmbedTransientBreakerFromErrorMock.mockReturnValue({
+      failureCount: 1,
+      pausedUntilMs: Date.now() + 15 * 60_000,
+      trippedAtMs: Date.now(),
+      lastReason: 'timeout'
+    })
     requestWorkerEmbeddingsMock.mockRejectedValue(transientError)
     const result = await embedPropositionsForWrittenNotes({
       accessToken: 'tok',
@@ -285,9 +303,43 @@ describe('schedule-proposition-embeddings', () => {
       )
     })
     expect(requestWorkerEmbeddingsMock).toHaveBeenCalledTimes(1)
+    expect(requestWorkerEmbeddingsMock.mock.calls[0]![2]).toBe(30_000)
+    expect(requestWorkerEmbeddingsMock.mock.calls[0]![3]).toEqual({
+      logTransientFailureAsInfo: true
+    })
     expect(tripEmbedTransientBreakerFromErrorMock).toHaveBeenCalledWith(transientError)
     expect(result.written).toBe(0)
     expect(result.skipped).toBe(10)
+    expect(
+      infoSpy.mock.calls.some(call =>
+        String(call[1]).includes('命题向量瞬时失败，退避并跳过剩余批次')
+      )
+    ).toBe(true)
+    expect(
+      warnSpy.mock.calls.some(call =>
+        String(call[1]).includes('命题向量瞬时失败，退避并跳过剩余批次')
+      )
+    ).toBe(false)
+
+    infoSpy.mockClear()
+    warnSpy.mockClear()
+    tripEmbedTransientBreakerFromErrorMock.mockReturnValue({
+      failureCount: 3,
+      pausedUntilMs: Date.now() + 60 * 60_000,
+      trippedAtMs: Date.now(),
+      lastReason: 'timeout'
+    })
+    await embedPropositionsForWrittenNotes({
+      accessToken: 'tok',
+      notes: [makeNoteInput(0, 'Proposition text about travel costs.')]
+    })
+    expect(
+      warnSpy.mock.calls.some(call =>
+        String(call[1]).includes('命题向量瞬时失败，退避并跳过剩余批次')
+      )
+    ).toBe(true)
+    infoSpy.mockRestore()
+    warnSpy.mockRestore()
   })
 
   it('批次成功清零瞬时退避', async () => {

@@ -10,6 +10,7 @@ import {
 } from '@/infrastructure/ai/embed-api-client'
 import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
+import { logger } from '@/infrastructure/logging/logger'
 
 const TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEyMyJ9.aaaaaaaaaaaa'
 const TEXT = 'manifest v3'
@@ -179,5 +180,106 @@ describe('requestWorkerEmbeddings · 缓存行为（A2）', () => {
     // 重新查 text-64（最新）：应命中
     await requestWorkerEmbeddings(TOKEN, ['text-64'])
     expect(fetchMock).toHaveBeenCalledTimes(66) // 没增加
+  })
+})
+
+describe('requestWorkerEmbeddings · 瞬时失败日志级别', () => {
+  beforeEach(() => {
+    clearEmbedCacheForTests()
+    fetchMock.mockReset()
+  })
+
+  afterEach(() => {
+    clearEmbedCacheForTests()
+    vi.restoreAllMocks()
+  })
+
+  it('开关开 + timeout：只记 info，不记 error', async () => {
+    const infoSpy = vi.spyOn(logger, 'info')
+    const errorSpy = vi.spyOn(logger, 'error')
+    const timeoutErr = new Error('The operation was aborted due to timeout')
+    timeoutErr.name = 'TimeoutError'
+    fetchMock.mockRejectedValueOnce(timeoutErr)
+
+    await expect(
+      requestWorkerEmbeddings(TOKEN, [TEXT], WORKER_EMBED_FETCH_TIMEOUT_MS, {
+        logTransientFailureAsInfo: true
+      })
+    ).rejects.toBeInstanceOf(FetchFailureError)
+
+    expect(
+      infoSpy.mock.calls.some(call => String(call[1]).includes('Worker embed 请求：失败'))
+    ).toBe(true)
+    expect(
+      errorSpy.mock.calls.some(call => String(call[1]).includes('Worker embed 请求：失败'))
+    ).toBe(false)
+  })
+
+  it('开关开 + quota：仍记 error', async () => {
+    const errorSpy = vi.spyOn(logger, 'error')
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: 'quota_exceeded',
+          tier: 'free',
+          used: 100,
+          limit: 100,
+          remaining: 0
+        }),
+        { status: 429, headers: { 'content-type': 'application/json' } }
+      )
+    )
+
+    await expect(
+      requestWorkerEmbeddings(TOKEN, [TEXT], WORKER_EMBED_FETCH_TIMEOUT_MS, {
+        logTransientFailureAsInfo: true
+      })
+    ).rejects.toBeInstanceOf(WorkerApiError)
+
+    expect(
+      errorSpy.mock.calls.some(call => String(call[1]).includes('Worker embed 请求：失败'))
+    ).toBe(true)
+  })
+
+  it('开关关 + timeout：仍记 error', async () => {
+    const errorSpy = vi.spyOn(logger, 'error')
+    const timeoutErr = new Error('The operation was aborted due to timeout')
+    timeoutErr.name = 'TimeoutError'
+    fetchMock.mockRejectedValueOnce(timeoutErr)
+
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toBeInstanceOf(FetchFailureError)
+
+    expect(
+      errorSpy.mock.calls.some(call => String(call[1]).includes('Worker embed 请求：失败'))
+    ).toBe(true)
+  })
+
+  it('开关开 + ai_run_failed：只记 info，不记 error', async () => {
+    const infoSpy = vi.spyOn(logger, 'info')
+    const errorSpy = vi.spyOn(logger, 'error')
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'embed_failed', cause: 'ai_run_failed' }), {
+        status: 502,
+        headers: { 'content-type': 'application/json' }
+      })
+    )
+
+    await expect(
+      requestWorkerEmbeddings(TOKEN, [TEXT], WORKER_EMBED_FETCH_TIMEOUT_MS, {
+        logTransientFailureAsInfo: true
+      })
+    ).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(WorkerApiError)
+      expect((err as WorkerApiError).code).toBe('embed_failed')
+      expect((err as WorkerApiError).cause).toBe('ai_run_failed')
+      return true
+    })
+
+    expect(
+      infoSpy.mock.calls.some(call => String(call[1]).includes('Worker embed 请求：失败'))
+    ).toBe(true)
+    expect(
+      errorSpy.mock.calls.some(call => String(call[1]).includes('Worker embed 请求：失败'))
+    ).toBe(false)
   })
 })
