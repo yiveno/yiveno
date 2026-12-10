@@ -1,7 +1,8 @@
 /**
  * 扩展 device token 鉴权矩阵契约：
  * 1) 声明表 ↔ 路由注册段中间件绑定
- * 2) 扩展调用点完整性（字面量 + 动态模板）
+ * 2) 扩展调用点完整性：完整 `/api` 字面精确匹配；helper 实参↔resolvedPaths；
+ *    `/api/…${` 动态前缀须登记
  * 3) 遍历声明表运行时：正式 token 无 invalid_token；匿名按策略 403/不 403
  */
 
@@ -165,7 +166,7 @@ function collectTsFiles(dir: string): string[] {
   return out
 }
 
-/** 从扩展生产源码提取 `/api/...` 字面量（去 query）。 */
+/** 从扩展生产源码提取完整 `/api/...` 字面量（去尾 `/`；不含模板拼接）。 */
 function scanExtensionApiPathLiterals(): Set<string> {
   const paths = new Set<string>()
   const re = /['"`](\/api\/[a-zA-Z0-9/_-]+)['"`]/g
@@ -179,6 +180,49 @@ function scanExtensionApiPathLiterals(): Set<string> {
   return paths
 }
 
+/**
+ * 扫描扩展生产源码中「/api/… 后立即 ${」的动态模板前缀
+ *（含 `${base}/api/foo${path}` 中的 `/api/foo`）。
+ */
+function scanExtensionDynamicApiPrefixes(): Set<string> {
+  const prefixes = new Set<string>()
+  const re = /\/api\/[a-zA-Z0-9/_-]*(?=\$\{)/g
+  for (const file of collectTsFiles(EXTENSION_SRC)) {
+    const text = readFileSync(file, 'utf8')
+    for (const match of text.matchAll(re)) {
+      const p = match[0]
+      if (p) prefixes.add(p.replace(/\/$/, '') || p)
+    }
+  }
+  return prefixes
+}
+
+/**
+ * 从 client 源码提取 helper 调用第一实参字符串字面（集合去重）。
+ * 支持 `helper('…')` / `helper<T>('…')` / 换行后首参。
+ */
+function extractHelperPathArgLiterals(source: string, helperName: string): Set<string> {
+  const paths = new Set<string>()
+  const escaped = helperName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = new RegExp(`${escaped}(?:<[^>]*>)?\\s*\\(\\s*(['"\`])(\\/[^'"\`]*)\\1`, 'g')
+  for (const match of source.matchAll(re)) {
+    const arg = match[2]
+    if (arg) paths.add(arg)
+  }
+  return paths
+}
+
+/** 相对 path 字面 + pathPrefix → 完整 Worker path。 */
+function normalizeHelperPath(pathPrefix: string, pathArg: string): string {
+  if (pathArg.startsWith(pathPrefix)) return pathArg
+  if (pathArg.startsWith('/')) return `${pathPrefix}${pathArg}`
+  return `${pathPrefix}/${pathArg}`
+}
+
+/**
+ * 精确覆盖集合：声明表 path / extensionPathLiterals / resolvedPaths /
+ * 动态 pathPrefix 本身 / 豁免 path 与字面。不得用前缀覆盖子路径。
+ */
 function coveredPathSet(): Set<string> {
   const set = new Set<string>()
   for (const ep of EXTENSION_DEVICE_AUTH_MATRIX) {
@@ -197,12 +241,7 @@ function coveredPathSet(): Set<string> {
 }
 
 function isPathCovered(scanned: string, covered: Set<string>): boolean {
-  if (covered.has(scanned)) return true
-  // 前缀登记（如 /api/research 覆盖 /api/research/sketch 的字面）
-  for (const c of covered) {
-    if (scanned.startsWith(c + '/') || c.startsWith(scanned + '/')) return true
-  }
-  return false
+  return covered.has(scanned)
 }
 
 async function parseError(response: Response): Promise<string | undefined> {
@@ -303,7 +342,7 @@ describe('扩展调用点完整性守卫', () => {
     expect(missing, `动态模板路径未入声明表: ${missing.join(', ')}`).toEqual([])
   })
 
-  test('扩展生产源码 /api 字面量均映射到声明表或豁免', () => {
+  test('扩展生产源码 /api 完整字面量均精确映射到声明表或豁免', () => {
     const scanned = scanExtensionApiPathLiterals()
     const covered = coveredPathSet()
     const uncovered: string[] = []
@@ -313,13 +352,38 @@ describe('扩展调用点完整性守卫', () => {
     expect(uncovered, `未登记扩展 Worker 路径: ${uncovered.join(', ')}`).toEqual([])
   })
 
-  test('动态模板 clientFile 存在且含 pathPrefix', () => {
+  test('动态模板：helper 第一实参提取集合与 resolvedPaths 精确相等', () => {
     for (const dyn of EXTENSION_WORKER_API_DYNAMIC_TEMPLATES) {
       const abs = join(REPO_ROOT, dyn.clientFile)
       const text = readFileSync(abs, 'utf8')
-      expect(text).toContain(dyn.pathPrefix)
       expect(relative(REPO_ROOT, abs).replace(/\\/g, '/')).toBe(dyn.clientFile)
+      expect(text).toContain(dyn.pathPrefix)
+      expect(text).toContain(dyn.helperName)
+
+      const args = extractHelperPathArgLiterals(text, dyn.helperName)
+      const extracted = [...args].map(arg => normalizeHelperPath(dyn.pathPrefix, arg)).sort()
+      const expected = [...dyn.resolvedPaths].sort()
+      expect(
+        extracted,
+        `${dyn.helperName} 提取≠resolvedPaths\n提取: ${extracted.join(', ')}\n登记: ${expected.join(', ')}`
+      ).toEqual(expected)
     }
+  })
+
+  test('扩展源码 /api/…${ 动态前缀须精确对应已登记 pathPrefix 或豁免', () => {
+    const scanned = scanExtensionDynamicApiPrefixes()
+    const registeredPrefixes = new Set(
+      EXTENSION_WORKER_API_DYNAMIC_TEMPLATES.map(t => t.pathPrefix)
+    )
+    const exemptionPaths = new Set(EXTENSION_WORKER_API_EXEMPTIONS.map(e => e.path))
+    const uncovered: string[] = []
+    for (const prefix of scanned) {
+      if (registeredPrefixes.has(prefix) || exemptionPaths.has(prefix)) continue
+      uncovered.push(prefix)
+    }
+    expect(uncovered, `未登记动态 API 前缀（须补动态模板或豁免）: ${uncovered.join(', ')}`).toEqual(
+      []
+    )
   })
 
   test('delete-all 必须在声明表（防漏登记回归）', () => {

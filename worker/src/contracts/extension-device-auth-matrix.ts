@@ -41,8 +41,8 @@ export interface ExtensionDeviceAuthEndpoint {
   allowedTokens: readonly AuthTokenKind[]
   anonymous: AnonymousPolicy
   /**
-   * 扩展生产源码中的路径字面（完整性扫描可命中）；
-   * 动态模板解析出的路径可空，改由 dynamicTemplates 覆盖。
+   * 扩展生产源码中出现的完整 `/api/...` 字面（精确匹配）；
+   * 仅经 helper 相对 path 调用的端点可省略，改由动态模板 resolvedPaths 覆盖。
    */
   extensionPathLiterals?: readonly string[]
   note?: string
@@ -58,15 +58,22 @@ export interface ExtensionWorkerApiExemption {
 }
 
 /**
- * 扩展侧动态拼接模板：前缀 + 同文件字面 path 实参 → 归一化完整路径。
- * 扫描器据此把 `/api/memory/sync${path}` 展开为具体端点。
+ * 扩展侧动态拼接模板：
+ * 契约测试读 `clientFile`，解析 `helperName(...)` 第一实参字符串字面，
+ * 归一化为 `pathPrefix + path`，并与 `resolvedPaths` 精确相等。
+ * 另扫描源码中 `/api/…${` 前缀，须精确对应已登记 `pathPrefix`（不得 blanket 子路径）。
  */
 export interface ExtensionWorkerApiDynamicTemplate {
-  /** 模板中的固定前缀（含 /api） */
+  /** 模板中的固定前缀（含 /api；可精确命中前缀本身，不覆盖子路径） */
   pathPrefix: string
   /** 相对仓根的扩展客户端文件 */
   clientFile: string
-  /** 该文件内传入的相对 path 字面 → 完整 path */
+  /**
+   * 同文件内调用 helper 时传入相对 path 的函数名
+   *（如 memorySyncFetch / researchFetch）。
+   */
+  helperName: string
+  /** 人工登记的完整 path；须与 helper 实参提取集合精确相等 */
   resolvedPaths: readonly string[]
   note: string
 }
@@ -126,7 +133,7 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     allowedTokens: ['device', 'supabase'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/research'],
-    note: '暗线草图上传；须正式账号；客户端拼 /api/research + /sketch'
+    note: '暗线草图上传；须正式账号；researchFetch 实参 /sketch'
   },
   {
     method: 'DELETE',
@@ -397,6 +404,7 @@ export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApi
     {
       pathPrefix: '/api/memory/sync',
       clientFile: 'extension/src/infrastructure/messaging/memory-sync-api-client.ts',
+      helperName: 'memorySyncFetch',
       resolvedPaths: Object.freeze([
         '/api/memory/sync/status',
         '/api/memory/sync/pull',
@@ -404,13 +412,14 @@ export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApi
         '/api/memory/sync/replace',
         '/api/memory/sync/delete-all'
       ]),
-      note: 'memorySyncFetch(`/api/memory/sync${path}`)；path 字面见同文件调用'
+      note: 'URL=`${base}/api/memory/sync${path}`；契约测解析 memorySyncFetch 第一实参'
     },
     {
       pathPrefix: '/api/research',
       clientFile: 'extension/src/infrastructure/messaging/dual-thread-research-api-client.ts',
+      helperName: 'researchFetch',
       resolvedPaths: Object.freeze(['/api/research/sketch']),
-      note: 'researchFetch(`/api/research${path}`)；POST/DELETE 共用 /sketch'
+      note: 'URL=`${base}/api/research${path}`；契约测解析 researchFetch 第一实参；POST/DELETE 共用 /sketch'
     }
   ])
 
