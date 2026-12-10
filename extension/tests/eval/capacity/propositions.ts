@@ -81,11 +81,7 @@ export function generateCapacityPropositions(input: {
     const meta = hiddenById.get(item.id)
     if (!meta) continue
     const tpl = templateProposition(item, meta.clusterId, i)
-    const noteId = buildMemoryNoteId({
-      ownerId: CAPACITY_OWNER_ID,
-      sourceMemoryItemId: item.id,
-      propositionIndex: 0
-    })
+    const noteId = buildMemoryNoteId(CAPACITY_OWNER_ID, item.id, 0)
     const embedding = input.skipEmbeddings
       ? undefined
       : capacityItemEmbedding(meta.clusterId, `prop-${rng.nextInt(3)}`)

@@ -63,10 +63,7 @@ export function aggregateRecallMetrics(
     })
     .filter((x): x is { clue: CapacityRecallClue; out: CapacityRecallCaseOut } => x != null)
 
-  const positives = paired.filter(
-    p => p.clue.stratum !== 'negative' && p.clue.stratum !== 'false_memory'
-  )
-  // false_memory 计入正例 R@K（目标仍存在）
+  // false_memory 计入正例 R@K（目标仍存在）；negative 不进 R@K
   const rankedPositives = paired.filter(p => p.clue.stratum !== 'negative')
   const negatives = paired.filter(p => p.clue.stratum === 'negative')
 

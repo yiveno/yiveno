@@ -4,8 +4,6 @@
  * Ground truth 仅在本结构，禁止写入 MemoryItem 可见层。
  */
 
-import type { MemoryItem } from '@/core/memory/memory-item'
-
 import {
   CAPACITY_CLUE_QUOTA,
   CAPACITY_ECHO_QUOTA,
