@@ -4,6 +4,7 @@ import { createApp } from '../app'
 import { clearDeviceAuthCache, setDeviceAuthCacheForTests } from '../middleware/device-auth'
 import { mcpPreferenceKvKey } from '../services/mcp/mcp-preference-kv'
 import { issueDeviceToken } from '../services/auth/device-token-kv'
+import { restoreRequireProUserModule } from '../test-support/restore-require-pro-user'
 import type { Env } from '../types/env'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
@@ -159,7 +160,8 @@ function createBaseEnv(overrides: Record<string, unknown> = {}): Env {
     SUPABASE_ANON_KEY: 'anon-key',
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
     WEBSITE_URL: 'https://example.com',
-    // 故意不设 DODO_PAYMENTS_API_KEY：Pro 门禁仅投影
+    // 显式清空：Pro 门禁仅投影；避免进程/其它用例 env 串扰
+    DODO_PAYMENTS_API_KEY: '',
     ...overrides
   } as unknown as Env
 }
@@ -204,16 +206,19 @@ async function seedAuthedEnv(options: {
   return { env, deviceToken: issued.deviceToken, kv }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  // 用例级闭环：fetch stub / device-auth 缓存 / Pro 门禁模块（抵消其它文件 mock.module 残留）
   globalThis.fetch = originalFetch
   clearDeviceAuthCache()
   setDeviceAuthCacheForTests(null)
+  await restoreRequireProUserModule()
 })
 
-afterEach(() => {
+afterEach(async () => {
   globalThis.fetch = originalFetch
   clearDeviceAuthCache()
   setDeviceAuthCacheForTests(null)
+  await restoreRequireProUserModule()
 })
 
 describe('只读 MCP 路由门禁', () => {

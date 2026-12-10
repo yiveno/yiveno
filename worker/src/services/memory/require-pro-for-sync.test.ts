@@ -1,7 +1,13 @@
-import { describe, expect, mock, test } from 'bun:test'
+import { afterEach, describe, expect, mock, test } from 'bun:test'
+import { restoreRequireProUserModule } from '../../test-support/restore-require-pro-user'
 import type { Env } from '../../types/env'
 
 describe('denyUnlessActivePro', () => {
+  afterEach(async () => {
+    // 避免 mock.module 残留污染其它文件的真实 Pro 门禁
+    await restoreRequireProUserModule()
+  })
+
   test('非 Pro → pro_required', async () => {
     mock.module('../ai/require-pro-user', () => ({
       isActiveProUser: async () => false

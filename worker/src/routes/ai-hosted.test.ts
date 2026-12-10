@@ -1,5 +1,6 @@
-import { describe, expect, test, mock } from 'bun:test'
+import { afterEach, describe, expect, test, mock } from 'bun:test'
 import { createApp } from '../app'
+import { restoreRequireProUserModule } from '../test-support/restore-require-pro-user'
 import type { Env } from '../types/env'
 import {
   HOSTED_SYSTEM_PROMPT_PREFIXES,
@@ -103,6 +104,11 @@ function validMessages(
 }
 
 describe('hosted ai routes', () => {
+  afterEach(async () => {
+    // importHostedHandlersAsPro / 非 Pro 分支的 mock.module 必须收回
+    await restoreRequireProUserModule()
+  })
+
   test('GET /api/ai/hosted/quota rejects missing authorization', async () => {
     const app = createApp()
     const response = await app.request('/api/ai/hosted/quota', {}, createBaseEnv())

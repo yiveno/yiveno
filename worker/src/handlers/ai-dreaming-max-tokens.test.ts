@@ -2,8 +2,9 @@
  * Dreaming Provider 出口 max_tokens：8 源自适应 3000 须透传，不被全局 1024 钳回。
  */
 
-import { describe, expect, mock, test } from 'bun:test'
+import { afterEach, describe, expect, mock, test } from 'bun:test'
 
+import { restoreRequireProUserModule } from '../test-support/restore-require-pro-user'
 import type { Env } from '../types/env'
 
 function createKvMock(initial: Record<string, string> = {}) {
@@ -50,6 +51,11 @@ async function importDreamingHandlerAsPro() {
 }
 
 describe('handleDreamingComplete max_tokens 透传', () => {
+  afterEach(async () => {
+    // mock.module(Pro=true) 必须用例级收回，否则污染 MCP 非 Pro 等门禁用例
+    await restoreRequireProUserModule()
+  })
+
   test('8 源 → 上游 fetch 请求体 max_tokens === 3000', async () => {
     const { handleDreamingComplete } = await importDreamingHandlerAsPro()
     const sources = makeEightSources()
