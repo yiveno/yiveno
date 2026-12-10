@@ -23,7 +23,8 @@
   --sage-on: #d8ede2;
   --hero-fg: #dce8de;
   --hero-muted: color-mix(in srgb, var(--sage-on) 55%, transparent);
-  --danger: #a05a3c;
+  /* G-6：相对 surface-chrome 须 ≥4.5（改前 #a05a3c ≈4.497 → #9f593b ≈4.561） */
+  --danger: #9f593b;
 
   /* ── Product Roles（v1 冻结） ── */
   --surface: var(--paper);

@@ -10,6 +10,7 @@ import darkCss from '@yiveno/design-tokens/css/dark.css?raw'
 import semanticColorsCss from '@yiveno/design-tokens/css/semantic-colors.css?raw'
 
 import { remainingEchoCollapseMs } from '@/core/recall/capture-echo-ui'
+import voiceFeedbackBannerComponentCss from '@/content/selection-toolbar/voice-feedback-banner-component.css?raw'
 import { scopeDesignTokensToShadowHost } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
@@ -21,79 +22,11 @@ export const VOICE_FEEDBACK_HOST_ID = 'yiveno-voice-feedback-host' as const
 /** 自动消失时长（毫秒）。 */
 export const VOICE_FEEDBACK_AUTO_DISMISS_MS = 6_000
 
-/** 语音横幅组件样式（仅 var()；供契约测试与 Shadow 注入）。 */
-export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = `
-  :host {
-    all: initial;
-    position: fixed;
-    top: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 2147483647;
-    pointer-events: none;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  }
-  :host([data-color-scheme='light']) {
-    color-scheme: light;
-  }
-  :host([data-color-scheme='dark']) {
-    color-scheme: dark;
-  }
-  .banner {
-    pointer-events: auto;
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 10px;
-    box-sizing: border-box;
-    max-width: min(420px, calc(100vw - 32px));
-    padding: 10px 10px 10px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-ink-sm);
-    color: var(--on-surface);
-  }
-  .banner__body {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-  .banner__title {
-    margin: 0;
-    font: 600 13px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
-    color: var(--on-surface);
-  }
-  .banner__message {
-    margin: 0;
-    font: 500 13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
-    color: var(--on-surface-muted);
-  }
-  .banner__dismiss {
-    flex-shrink: 0;
-    margin: 0;
-    padding: 4px;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    border: none;
-    border-radius: var(--radius-full);
-    background: transparent;
-    color: var(--on-surface-muted);
-    cursor: pointer;
-    font: 600 16px/1 ui-sans-serif, system-ui, sans-serif;
-  }
-  .banner__dismiss:hover {
-    background: var(--yiveno-primary-alpha-10);
-  }
-  .banner__dismiss:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-`
+/**
+ * 语音横幅组件样式（仅 var()；供契约测试与 Shadow 注入）。
+ * 权威文件：voice-feedback-banner-component.css（已纳入 stylelint 的 src css 覆盖）。
+ */
+export const VOICE_FEEDBACK_BANNER_COMPONENT_CSS = voiceFeedbackBannerComponentCss
 
 let activeHost: HTMLElement | null = null
 let dismissTimer: ReturnType<typeof setTimeout> | null = null

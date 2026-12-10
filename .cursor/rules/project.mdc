@@ -289,6 +289,34 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 
 ---
 
+## 组件查表（RULE-1 · 薄指针）
+
+> **条文权威：** [`docs/design/Yiveno-设计标准-v1.md`](../../docs/design/Yiveno-设计标准-v1.md) **§6**（组件 × 状态 / 页壳 / 弹窗交互）。本处**只列路径**，不复制条文。
+
+**12 个 App 原语（§6.5；`AppSelect` 暂缓）：**
+
+- `extension/src/infrastructure/ui/AppButton.vue`
+- `extension/src/infrastructure/ui/AppIconButton.vue`
+- `extension/src/infrastructure/ui/AppInput.vue`
+- `extension/src/infrastructure/ui/AppTextarea.vue`
+- `extension/src/infrastructure/ui/AppSwitch.vue`
+- `extension/src/infrastructure/ui/AppCheckbox.vue`
+- `extension/src/infrastructure/ui/AppRadioGroup.vue`
+- `extension/src/infrastructure/ui/AppMenuButton.vue`
+- `extension/src/infrastructure/ui/AppFieldRow.vue`
+- `extension/src/infrastructure/ui/AppModal.vue`
+- `extension/src/infrastructure/ui/AppConfirmModal.vue`
+- `extension/src/infrastructure/ui/AppToast.vue`
+
+**四大 PageShell（§6.3 代表页）：**
+
+- 双栏：`extension/src/pages/settings/Settings.vue` · `extension/src/pages/vault/Vault.vue`
+- 单栏阅读：`extension/src/pages/detail/Detail.vue`（另见 `review/ReviewPage.vue`）
+- Side Panel：`extension/src/pages/sidepanel/SidePanel.vue`
+- 浮层/注入：`extension/src/content/selection-toolbar/`（划词 / 语音横幅 / 框选）
+
+**弹窗按钮左右序（§6.2.1）：** 右对齐；**左 = 取消**（`outlined` / `text`），**右 = 主操作**（`filled`）；危险确认初焦取消——见 `AppModal.vue` / `AppConfirmModal.vue`。
+
 ## 术语与 UI
 
 - 对外英文心智：**Filter** / **Recall**；UI **禁止** `Search`（对内注释可用 search/filter；中文「筛选 / 找」仅开发者沟通；用户面勿写「找回」）。
