@@ -477,7 +477,7 @@ defineExpose({
 }
 
 .gs-recall__oral-shuffle:disabled {
-  opacity: 0.4;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 

@@ -227,7 +227,7 @@ body[data-chrome='default'] #main {
 }
 
 .ui-btn:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: default;
 }
 

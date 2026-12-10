@@ -2060,6 +2060,7 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+/* 导出 menu：accent 色相恒在；disabled 由原语 --disabled-filter 蒙版（批 V5.1） */
 .vault-export-menu-btn
   :deep(.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined) {
   border-color: transparent;

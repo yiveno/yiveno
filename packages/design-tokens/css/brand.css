@@ -71,7 +71,15 @@
     color-mix(in srgb, var(--ink-mid) 14%, var(--paper)) 100%
   );
   --pro-on-soft: var(--ink);
+  /*
+   * 禁用态蒙版滤镜（批 V5.1 · 取代「中性灰换色 / 裸 opacity」）。
+   * 校准：opacity 分量 = 旧 AppIconButton `opacity: var(--disabled-opacity)` 的 0.55；
+   * saturate(0.65) 降饱和、保留原色相线索。控件 disabled 须 `filter: var(--disabled-filter)`。
+   * `--disabled-opacity` 仅作校准常量，禁止控件 disabled 样式直接消费。
+   */
   --disabled-opacity: 0.55;
+  --disabled-saturate: 0.65;
+  --disabled-filter: opacity(0.55) saturate(0.65);
   --shadow-ink-sm:
     0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent),
     0 4px 16px color-mix(in srgb, var(--ink) 8%, transparent),

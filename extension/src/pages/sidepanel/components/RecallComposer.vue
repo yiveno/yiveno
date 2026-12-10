@@ -961,7 +961,7 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-voice-permission__allow:disabled {
-  opacity: 0.6;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 
@@ -991,7 +991,7 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-voice-permission__dismiss:disabled {
-  opacity: 0.5;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 
@@ -1143,7 +1143,7 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-input[aria-disabled='true'] {
-  opacity: 0.6;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 
@@ -1172,7 +1172,7 @@ defineExpose({ focus, startVoiceDictation })
 }
 
 .recall-voice-cancel:disabled {
-  opacity: 0.5;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 
@@ -1285,12 +1285,10 @@ defineExpose({ focus, startVoiceDictation })
   background: currentColor;
 }
 
-/* disabled 置末：中性灰，不跟 Accent */
+/* disabled 置末：保留 accent 色相 + 蒙版滤镜（批 V5.1 · 取代中性灰） */
 .recall-voice-button:disabled {
-  color: var(--on-surface-muted);
-  background: transparent;
   box-shadow: none;
-  opacity: 1;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 
@@ -1318,11 +1316,9 @@ defineExpose({ focus, startVoiceDictation })
   transition: background-color var(--motion-duration-short) ease-out;
 }
 
-/* disabled 置末：中性灰，不跟 Accent */
+/* disabled 置末：保留 accent 底 + 蒙版滤镜（批 V5.1 · 取代中性灰） */
 .recall-send-button:disabled {
-  color: var(--on-surface-muted);
-  background: var(--surface-chrome);
-  opacity: 1;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 

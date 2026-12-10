@@ -62,16 +62,9 @@ function onToggle() {
 }
 
 .app-switch:disabled {
+  /* 保留开/关轨道色相；蒙版滤镜（批 V5.1 · 取代 chrome 换色） */
+  filter: var(--disabled-filter);
   cursor: not-allowed;
-}
-
-.app-switch:disabled .app-switch__track {
-  background: var(--surface-chrome);
-}
-
-.app-switch:disabled .app-switch__thumb {
-  background: var(--surface-raised);
-  box-shadow: none;
 }
 
 .app-switch:focus-visible .app-switch__track {
@@ -91,10 +84,6 @@ function onToggle() {
 
 .app-switch[aria-checked='true'] .app-switch__track {
   background: var(--accent);
-}
-
-.app-switch:disabled[aria-checked='true'] .app-switch__track {
-  background: var(--surface-chrome);
 }
 
 .app-switch__thumb {

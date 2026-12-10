@@ -409,11 +409,9 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-/* disabled 置末：中性灰，不跟 Accent、不用 opacity 淡化强调色 */
+/* disabled 置末：保留原色相 + 蒙版滤镜（批 V5.1 · 取代中性灰） */
 .page-context__toggle:disabled {
-  color: var(--on-surface-muted);
-  background: transparent;
-  opacity: 1;
+  filter: var(--disabled-filter);
   cursor: default;
 }
 
@@ -514,7 +512,8 @@ onUnmounted(() => {
 
 .page-context__source:disabled,
 .page-context__source--unavailable {
-  opacity: 0.4;
+  /* unavailable 与 disabled 同蒙版口径（不可用态） */
+  filter: var(--disabled-filter);
   cursor: default;
 }
 

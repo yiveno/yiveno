@@ -83,7 +83,7 @@
 .action-button:disabled,
 .status-button:disabled,
 .note-input:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: wait;
 }
 
@@ -155,7 +155,7 @@
 }
 
 .saved-undo-button:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: wait;
 }
 
@@ -212,7 +212,7 @@
 }
 
 .saved-echo-open:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: wait;
 }
 
@@ -294,7 +294,7 @@
 }
 
 .note-action-button:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 

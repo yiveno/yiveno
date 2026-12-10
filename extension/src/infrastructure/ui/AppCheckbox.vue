@@ -91,8 +91,8 @@ function onChange(event: Event): void {
 }
 
 .app-checkbox--disabled {
-  color: var(--on-surface-muted);
-  opacity: var(--disabled-opacity);
+  /* 保留勾选色相；蒙版滤镜（批 V5.1 · 取代 muted + 裸 opacity） */
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 
@@ -128,12 +128,6 @@ function onChange(event: Event): void {
 .app-checkbox--checked .app-checkbox__box {
   border-color: var(--accent);
   background: var(--accent);
-}
-
-.app-checkbox--disabled .app-checkbox__box {
-  border-color: var(--border);
-  color: var(--on-surface-muted);
-  background: var(--surface-chrome);
 }
 
 .app-checkbox__input:focus-visible + .app-checkbox__box {

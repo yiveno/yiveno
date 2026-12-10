@@ -120,11 +120,14 @@ describe('AppButton busy 契约', () => {
     expect(m.root.querySelector('button')).toBeNull()
   })
 
-  it('disabled 样式契约为中性 chrome（不跟 Accent）', () => {
+  it('disabled 样式契约为蒙版滤镜（保留色相；批 V5.1）', () => {
     expect(buttonSource).toMatch(
+      /\.app-button:disabled\s*\{[^}]*filter:\s*var\(--disabled-filter\)/s
+    )
+    expect(buttonSource).not.toMatch(
       /\.app-button:disabled\s*\{[^}]*color:\s*var\(--on-surface-muted\)/s
     )
-    expect(buttonSource).toMatch(
+    expect(buttonSource).not.toMatch(
       /\.app-button:disabled\s*\{[^}]*background:\s*var\(--surface-chrome\)/s
     )
     // disabled 块须在 danger 变体之后，避免被盖过

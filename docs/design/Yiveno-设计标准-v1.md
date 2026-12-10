@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.41
+# Yiveno 设计标准 v1.42
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,7 +108,8 @@ Yiveno = **扔进就记着 + 想找就找得着**（Capture 低负担 + Recall �
 
 允许：
 
-- 同色相透明度 / `color-mix` 做 hover、disabled、scrim、state layer
+- 同色相透明度 / `color-mix` 做 hover、scrim、state layer
+- **disabled** 用蒙版滤镜 token `--disabled-filter`（降透明度 + 降饱和、**保留原色相**；批 **V5.1**；**取代**旧「统一中性灰 / 裸 opacity」口径）
 - 在 Brand Core 之上增加 **语义角色别名**（见 §3），仍指向同一色相
 
 不允许：
@@ -116,6 +117,7 @@ Yiveno = **扔进就记着 + 想找就找得着**（Capture 低负担 + Recall �
 - 另选无关色相再称为「Yiveno 色」
 - 为「多皮肤」引入第二套主色宇宙（除非未来产品明确要主题市场）
 - 再引入第三方 Theme 生成器作为色板权威
+- 用 `--on-surface-muted` / `--surface-chrome` 换色冒充 disabled，或写裸 `opacity` 小数 / 直接消费 `--disabled-opacity` 当禁用样式（须走 `--disabled-filter`）
 
 ---
 
@@ -153,55 +155,57 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 3.3 产品角色冻结表（v1 · 可外推）
 
-| 角色 token                    | 语义                            | 初值 / 派生                                                               |
-| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
-| `--surface`                   | 默认浅表面                      | Paper                                                                     |
-| `--surface-2`                 | 次级浅表面                      | Paper Dim                                                                 |
-| `--surface-ink`               | 深门面                          | Ink                                                                       |
-| `--surface-raised`            | 浅抬升面（卡/toast）            | `color-mix(paper 72%, white)`                                             |
-| `--surface-white`             | mock 控件底                     | `#ffffff`                                                                 |
-| `--surface-chrome`            | mock 窗框条                     | `color-mix(paper, paper-dim)`                                             |
-| `--surface-accent-soft`       | Closest / 强调浅底              | `color-mix(accent 14%, paper)`（默认 accent=sage）                        |
-| `--on-surface`                | 浅底主文字                      | Charcoal                                                                  |
-| `--on-surface-muted`          | 浅底次文字                      | Muted                                                                     |
-| `--on-ink`                    | 深底主文字                      | Hero FG                                                                   |
-| `--on-ink-muted`              | 深底次文字                      | Hero Muted                                                                |
-| `--accent`                    | 主操作 / 强调                   | Sage                                                                      |
-| `--accent-hover`              | 强调悬停                        | Sage Dark                                                                 |
-| `--on-accent`                 | 强调上前景                      | Sage On                                                                   |
-| `--border`                    | 分割线                          | Border                                                                    |
-| `--border-strong`             | 强调描边 / 抬升描边             | `color-mix(border 62%, charcoal)`                                         |
-| `--border-control`            | 输入/复选/单选/开关关态空闲边框 | 浅 `#7d8c82`；深 `#6e7f74`（`dark.css`）；对父容器 ≥3.0:1（见 §3.2）      |
-| `--overlay-scrim`             | 弹窗/抽屉压暗遮罩               | 浅 `rgb(0 0 0 / 45%)`；深 `rgb(0 0 0 / 55%)`（`dark.css`）                |
-| `--surface-card`              | 卡/弹层内容底                   | 浅 `#fff`；深见 `dark.css`                                                |
-| `--danger`                    | 错误                            | Danger                                                                    |
-| `--focus-ring`                | 焦点环                          | `color-mix(accent 68%, transparent)`（非文本 ≥3:1）                       |
-| `--danger-ring`               | 错误焦点环                      | `color-mix(danger 75%, transparent)`（非文本 ≥3:1）                       |
-| `--shadow-ink-sm`             | 小抬升阴影（Ink 相）            | 多层 `color-mix(ink …)`                                                   |
-| `--shadow-ink-md`             | 中抬升阴影                      | 多层 `color-mix(ink …)`                                                   |
-| `--disabled-opacity`          | 禁用透明度                      | `0.55`                                                                    |
-| `--space-2xs` … `--space-3xl` | 间距阶梯                        | 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px                                    |
-| `--space-indent`              | 列表/设置缩进                   | 20px（Queue 2B-1b）                                                       |
-| `--space-section` / `-lg`     | 区块间距                        | 40 / 56px（Queue 2B-1b）                                                  |
-| `--space-hero-sm` … `-xl`     | 官网营销/页壳大间距             | 72 / 80 / 88 / 96 / 112px（Queue 2B-1b）                                  |
-| `--text-fluid-*`              | 流体字号 clamp 边界             | 15–88px 闭集档（营销/大标题；Queue 2B-1b；见 `brand.css` 注释）           |
-| `--radius-xs` … `--radius-xl` | 圆角                            | 4 / 8 / 10 / 12 / 16 px；别名 `--radius` = 10px；另 `--radius-full`       |
-| `--page-shell-padding-*`      | 整页壳内边距 composite          | 定义于 `extension-ui.css`：`top`/`x`/`bottom`/`bottom-compact`（见 §6.3） |
-| `--text-display`              | 页级标题字号                    | 28px（语义档 display，§4.5）                                              |
-| `--text-title`                | 分区标题字号                    | 20px（语义档 title）                                                      |
-| `--text-body`                 | 正文 / 卡片标题字号             | 14px（语义档 heading / label）                                            |
-| `--text-meta`                 | 说明 / 状态字号                 | 13px（语义档 meta）                                                       |
-| `--text-caption`              | 提示 / eyebrow 字号             | 12px（语义档 caption / eyebrow）                                          |
-| `--text-reading-body`         | 长文阅读正文字号                | 15px（闭集例外区，§4.5；批 **3E** 落地）                                  |
-| `--text-reading-h1`           | 长文阅读一级标题                | 22px                                                                      |
-| `--text-reading-h2`           | 长文阅读二级标题                | 19px                                                                      |
-| `--text-reading-h3`           | 长文阅读三级及以下标题          | 16.5px                                                                    |
-| `--font-weight-regular`       | 正文字重                        | 400                                                                       |
-| `--font-weight-medium`        | 可交互标签字重                  | 500                                                                       |
-| `--font-weight-semibold`      | 内容标题字重（上限）            | 600（扩展 UI 最大字重；不设 700）                                         |
-| `--leading-tight`             | 紧凑行高                        | 1.3（页/分区标题）                                                        |
-| `--leading-snug`              | 常用行高                        | 1.4（卡片标题 / 标签 / 提示）                                             |
-| `--leading-relaxed`           | 宽松行高                        | 1.5（分区说明等正文）                                                     |
+| 角色 token                    | 语义                                       | 初值 / 派生                                                               |
+| ----------------------------- | ------------------------------------------ | ------------------------------------------------------------------------- |
+| `--surface`                   | 默认浅表面                                 | Paper                                                                     |
+| `--surface-2`                 | 次级浅表面                                 | Paper Dim                                                                 |
+| `--surface-ink`               | 深门面                                     | Ink                                                                       |
+| `--surface-raised`            | 浅抬升面（卡/toast）                       | `color-mix(paper 72%, white)`                                             |
+| `--surface-white`             | mock 控件底                                | `#ffffff`                                                                 |
+| `--surface-chrome`            | mock 窗框条                                | `color-mix(paper, paper-dim)`                                             |
+| `--surface-accent-soft`       | Closest / 强调浅底                         | `color-mix(accent 14%, paper)`（默认 accent=sage）                        |
+| `--on-surface`                | 浅底主文字                                 | Charcoal                                                                  |
+| `--on-surface-muted`          | 浅底次文字                                 | Muted                                                                     |
+| `--on-ink`                    | 深底主文字                                 | Hero FG                                                                   |
+| `--on-ink-muted`              | 深底次文字                                 | Hero Muted                                                                |
+| `--accent`                    | 主操作 / 强调                              | Sage                                                                      |
+| `--accent-hover`              | 强调悬停                                   | Sage Dark                                                                 |
+| `--on-accent`                 | 强调上前景                                 | Sage On                                                                   |
+| `--border`                    | 分割线                                     | Border                                                                    |
+| `--border-strong`             | 强调描边 / 抬升描边                        | `color-mix(border 62%, charcoal)`                                         |
+| `--border-control`            | 输入/复选/单选/开关关态空闲边框            | 浅 `#7d8c82`；深 `#6e7f74`（`dark.css`）；对父容器 ≥3.0:1（见 §3.2）      |
+| `--overlay-scrim`             | 弹窗/抽屉压暗遮罩                          | 浅 `rgb(0 0 0 / 45%)`；深 `rgb(0 0 0 / 55%)`（`dark.css`）                |
+| `--surface-card`              | 卡/弹层内容底                              | 浅 `#fff`；深见 `dark.css`                                                |
+| `--danger`                    | 错误                                       | Danger                                                                    |
+| `--focus-ring`                | 焦点环                                     | `color-mix(accent 68%, transparent)`（非文本 ≥3:1）                       |
+| `--danger-ring`               | 错误焦点环                                 | `color-mix(danger 75%, transparent)`（非文本 ≥3:1）                       |
+| `--shadow-ink-sm`             | 小抬升阴影（Ink 相）                       | 多层 `color-mix(ink …)`                                                   |
+| `--shadow-ink-md`             | 中抬升阴影                                 | 多层 `color-mix(ink …)`                                                   |
+| `--disabled-opacity`          | 禁用透明度**校准常量**（禁止控件直接消费） | `0.55`（旧 AppIconButton 裸 opacity 基准；批 **V5.1**）                   |
+| `--disabled-saturate`         | 禁用饱和度**校准常量**                     | `0.65`                                                                    |
+| `--disabled-filter`           | **禁用蒙版滤镜**（状态层；保留原色相）     | `opacity(0.55) saturate(0.65)`；**取代**中性灰换色 / 裸 opacity           |
+| `--space-2xs` … `--space-3xl` | 间距阶梯                                   | 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px                                    |
+| `--space-indent`              | 列表/设置缩进                              | 20px（Queue 2B-1b）                                                       |
+| `--space-section` / `-lg`     | 区块间距                                   | 40 / 56px（Queue 2B-1b）                                                  |
+| `--space-hero-sm` … `-xl`     | 官网营销/页壳大间距                        | 72 / 80 / 88 / 96 / 112px（Queue 2B-1b）                                  |
+| `--text-fluid-*`              | 流体字号 clamp 边界                        | 15–88px 闭集档（营销/大标题；Queue 2B-1b；见 `brand.css` 注释）           |
+| `--radius-xs` … `--radius-xl` | 圆角                                       | 4 / 8 / 10 / 12 / 16 px；别名 `--radius` = 10px；另 `--radius-full`       |
+| `--page-shell-padding-*`      | 整页壳内边距 composite                     | 定义于 `extension-ui.css`：`top`/`x`/`bottom`/`bottom-compact`（见 §6.3） |
+| `--text-display`              | 页级标题字号                               | 28px（语义档 display，§4.5）                                              |
+| `--text-title`                | 分区标题字号                               | 20px（语义档 title）                                                      |
+| `--text-body`                 | 正文 / 卡片标题字号                        | 14px（语义档 heading / label）                                            |
+| `--text-meta`                 | 说明 / 状态字号                            | 13px（语义档 meta）                                                       |
+| `--text-caption`              | 提示 / eyebrow 字号                        | 12px（语义档 caption / eyebrow）                                          |
+| `--text-reading-body`         | 长文阅读正文字号                           | 15px（闭集例外区，§4.5；批 **3E** 落地）                                  |
+| `--text-reading-h1`           | 长文阅读一级标题                           | 22px                                                                      |
+| `--text-reading-h2`           | 长文阅读二级标题                           | 19px                                                                      |
+| `--text-reading-h3`           | 长文阅读三级及以下标题                     | 16.5px                                                                    |
+| `--font-weight-regular`       | 正文字重                                   | 400                                                                       |
+| `--font-weight-medium`        | 可交互标签字重                             | 500                                                                       |
+| `--font-weight-semibold`      | 内容标题字重（上限）                       | 600（扩展 UI 最大字重；不设 700）                                         |
+| `--leading-tight`             | 紧凑行高                                   | 1.3（页/分区标题）                                                        |
+| `--leading-snug`              | 常用行高                                   | 1.4（卡片标题 / 标签 / 提示）                                             |
+| `--leading-relaxed`           | 宽松行高                                   | 1.5（分区说明等正文）                                                     |
 
 **场景覆盖（不升为跨产品角色）：** `--nav-*` 仅官网 Nav 深/浅切换。首页以 `data-nav-over-hero` 为准：采样**顶栏背后**是否落在 Ink（`#hero` / `.home-sec--ink`）——是则浅色字 + `logo-mark-on-dark.svg`，否则深色字 + `logo-mark.svg`（`home-page.ts` scroll/resize；勿用「视口内任意 ink」以免 Paper 顶栏被下方深段误切）。
 
@@ -574,7 +578,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **Side Panel composer 壳布局（Normative · 2026-11-02 · ChatGPT 式）：** 壳内**上下分行**——上行 = 线索编辑（或听写波形）；下行工具条 = 左 Recall settings（听写中为取消）· 右语音 + 发送。composer **浮在**会话滚动区底（四周留白；内容可滚到半透明壳下隐约透出）；壳底约 **62%** `surface-white` + `backdrop-filter: blur`；圆角 `--radius-xl`；**扁平**——无抬升投影，靠边框分区，焦点用 border / outline（非 soft glow 阴影环）。会话区底垫由浮底实测高度写入 `--recall-dock-clearance`。**禁止**在浮底外再铺实色/高不透明渐变遮罩（易在输入框上方留下白带）。会话区滚动条：细轨（约 5px）、低对比、贴面板右缘；track 透明。hover/focus 交互仍禁几何变换。
 
-**Side Panel composer 工具条 icon（Normative · 强调色跟随 · 批 V5 / V5.1）：** 设置 / 麦克风 / 发送三枚 idle·enabled 吃 accent 系 token（设置与麦克风 `color: var(--accent)`，hover `var(--accent-hover)`；发送 filled `background: var(--accent)` + `color: var(--on-accent)`），随 Appearance Accent 预设切换；圆角 `--radius`；常态**无**可见描边（发送靠填充底区分，非描边框）。**disabled** 统一中性灰（`color: var(--on-surface-muted)`；发送另 `background: var(--surface-chrome)`），**禁止**用 opacity 把强调色淡成「假禁用」。听写中取消钮仍为中性 chrome（非强调 CTA）。图标对壳底（按 `surface-card`）≥3:1；发送 on-accent 对 accent ≥4.5:1（与 §3.3.2 同门）。
+**Side Panel composer 工具条 icon（Normative · 强调色跟随 · 批 V5 / V5.1）：** 设置 / 麦克风 / 发送三枚 idle·enabled 吃 accent 系 token（设置与麦克风 `color: var(--accent)`，hover `var(--accent-hover)`；发送 filled `background: var(--accent)` + `color: var(--on-accent)`），随 Appearance Accent 预设切换；圆角 `--radius`；常态**无**可见描边（发送靠填充底区分，非描边框）。**disabled** = 保留原色相 + `filter: var(--disabled-filter)`（**取代**旧「统一中性灰 / 禁止 opacity」口径；批 **V5.1**）。听写中取消钮 idle 仍为中性字色（非强调 CTA），disabled 同样走滤镜。图标对壳底（按 `surface-card`）≥3:1；发送 on-accent 对 accent ≥4.5:1（与 §3.3.2 同门）。
 
 **Icon 按钮常态无边框（Normative · 批 V5 / V5.1 · 全站统一）：** `AppIconButton` / `AppMenuButton` `iconOnly` / 各面手写纯 icon 钮——常态**无**边框、**无**圆形/方形描边、**无**圆形底，**只显示 icon**；圆角 `--radius`（对齐常规按钮；**禁止** `--radius-full` 作按钮壳）。hover / focus-visible / active 保留可感知浅底或色变；热区尺寸不缩小；布局零跳位（可用透明边占位，但**禁止**常态可见描边）。**豁免（非按钮描边）：** 头像圆形裁切、多选**圆形底对号**、Chip / 划词工具条外壳 / Switch 轨道拇指 / 徽标圆点（仍走 §5.1 `--radius-full` 闭集）。
 
@@ -797,21 +801,21 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **铁律：** 业务页面**禁止**裸 `button` / `input` / `textarea` / `select`，以及手写 `role="dialog"` / `menu` / `switch` / `radio`；一律走下表 App 原语（**纯文本内联链接**除外）。数值以**代码实测**为准；与裁决冲突者标「目标」，对齐归后续批。
 
-| 组件                                       | 默认                                                                                                                                                                   | 空                            | 加载                                                              | 错误                                                   | 禁用                                                         | 悬停                                | 聚焦                      | 选中                    |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------- | ------------------------- | ----------------------- |
-| **AppButton**                              | `min-height 40px`；字 `--text-body` / weight 500；圆角 `--radius` 10px（批 **2C**）；`outlined` 字色 `--on-surface`                                                    | —                             | `busy`：禁用 + `aria-busy`；可选 `busyLabel` 替换文案（几何不变） | `tone=danger` 着色                                     | disabled/busy → 中性 chrome（`--surface-chrome` / muted 字） | 仅背景/字色；禁几何变换             | `outline: 2px focus-ring` | —                       |
-| **AppIconButton**                          | **40×40**；圆角 `--radius`（批 **V5.1**；常态无边框/无圆底）；无可见字时必 `title`+`aria-label`                                                                        | —                             | 由父用 disabled 占位（§5.6 规则 7）                               | `tone=danger`                                          | opacity                                                      | state layer                         | focus-ring                | —                       |
-| **AppInput**（批 **2A** 已落地）           | 高 **36px**（批 2A 提示词口径；矩阵原「对齐 40」为按钮触达高）；圆角 `--radius`；空闲边 `--border-control`                                                             | placeholder = muted           | —                                                                 | 错误描边 `--danger` + 字段级说明（`aria-describedby`） | disabled → chrome / muted 字色                               | border-strong                       | focus-ring                | —                       |
-| **AppTextarea**（批 **2A** 已对齐）        | padding `space-sm`；边 `--border-control`；圆角 `--radius`；焦点/错误/禁用与 AppInput 同口径                                                                           | placeholder muted             | —                                                                 | 字段级错误（父或内置 `error`）                         | disabled → chrome / muted                                    | border-strong                       | focus-ring                | —                       |
-| **AppSwitch**                              | 轨道 **52×32**、拇指 24；轨道/拇指 `--radius-full`；外钮 `min-height 40`；`role=switch`                                                                                | 关态轨道 `on-surface` 18% mix | `busy`：阻切换 + thumb 呼吸                                       | —                                                      | 关/开均弱化底                                                | —                                   | track focus-ring          | `aria-checked`          |
-| **AppCheckbox**（批 **2B** 已落地）        | 原生 `input[type=checkbox]`；框 **18×18**、边 `1.5px --border-control`、圆角 **4px**；热区 `min-height 36`；选中底 `--accent` / 勾 `--on-accent`                       | 未勾                          | —                                                                 | —                                                      | disabled → chrome / muted                                    | —                                   | box focus-ring            | checked                 |
-| **AppRadioGroup**（批 **2B** 已落地）      | 原生 radio 同 `name` + 自绘圆点；方向键切换并同步 focus；禁业务手写 `role=radio`（ColorMode 卡面归 3A）                                                                | 未选                          | —                                                                 | —                                                      | 组/项 disabled                                               | —                                   | dot focus-ring            | checked                 |
-| **AppSelect**（**暂缓** · 批 **2B** 裁决） | **暂缓理由：** 现行下拉消费方为 `AppMenuButton`（命令菜单）与 `SettingsAccentPicker`（色点 listbox），**无**表单「选一个值」语义的真实消费方；待出现再建模，与菜单分责 | 无值占位                      | —                                                                 | 字段错误                                               | disabled                                                     | —                                   | focus-ring                | 展开/选中项             |
-| **AppMenuButton**                          | 触发器圆角 `--radius`（批 **2C**）；`filled` / `tonal` / `outlined` / `text`；菜单项 `--radius-sm`；面板 `--radius`                                                    | 无项不挂                      | —                                                                 | —                                                      | disabled → 中性 chrome（对齐 AppButton）                     | **点击 / 键盘**展开（禁悬停预展开） | 键盘箭头/Esc              | `aria-expanded`         |
-| **AppFieldRow**（批 **2B** 已落地）        | 左 copy（标题+说明）/ 右 value；`variant=nav` 整行 button + `chevron_right`；类名兼容 `settings-field-row*`                                                            | 无控件值                      | 数值位占位                                                        | 行内错误文案                                           | 控件 disabled                                                | nav：既有 chrome hover              | nav：整行 focus-ring      | —                       |
-| **AppVaultItemCard / RecallResultCard**    | Vault：行高 71、圆角 `--radius-lg`、边 `--border`；Recall：底 `--surface-white`/`card`、同 hover chrome                                                                | 列表空走 `AppEmptyState`      | 镜像骨架 / 刷新遮罩（§6.2.5/11）                                  | —                                                      | 多选时行操作隐藏                                             | 列表卡 attention / 结果卡 chrome    | 键盘选中 accent 描边      | Top Pick wash；多选角标 |
-| **AppModal / AppConfirmModal**             | 遮罩 `--overlay-scrim`；面板 `--surface-card`、圆角 `--radius-lg`；sm 420 / md 520；`closeOnBackdrop` 默认 false                                                       | —                             | `loading` 禁关                                                    | `#error` `role=alert`                                  | —                                                            | —                                   | 焦点陷阱；危险初焦取消    | —                       |
-| **AppToast**                               | raised 底、圆角 `--radius-lg`、图标 18、关钮 40×40、`pointer-events: auto`；Host **不**重复 `aria-live`                                                                | —                             | —                                                                 | tone=error → `role=alert`                              | —                                                            | pointerenter 停表（批 **2C**）      | focusin 停表（批 **2C**） | —                       |
+| 组件                                       | 默认                                                                                                                                                                   | 空                            | 加载                                                              | 错误                                                   | 禁用                                                                     | 悬停                                | 聚焦                      | 选中                    |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------- | ------------------------- | ----------------------- |
+| **AppButton**                              | `min-height 40px`；字 `--text-body` / weight 500；圆角 `--radius` 10px（批 **2C**）；`outlined` 字色 `--on-surface`                                                    | —                             | `busy`：禁用 + `aria-busy`；可选 `busyLabel` 替换文案（几何不变） | `tone=danger` 着色                                     | disabled/busy → `--disabled-filter`（保留变体色相；**取代**中性 chrome） | 仅背景/字色；禁几何变换             | `outline: 2px focus-ring` | —                       |
+| **AppIconButton**                          | **40×40**；圆角 `--radius`（批 **V5.1**；常态无边框/无圆底）；无可见字时必 `title`+`aria-label`                                                                        | —                             | 由父用 disabled 占位（§5.6 规则 7）                               | `tone=danger`                                          | `--disabled-filter`（**取代**裸 opacity）                                | state layer                         | focus-ring                | —                       |
+| **AppInput**（批 **2A** 已落地）           | 高 **36px**（批 2A 提示词口径；矩阵原「对齐 40」为按钮触达高）；圆角 `--radius`；空闲边 `--border-control`                                                             | placeholder = muted           | —                                                                 | 错误描边 `--danger` + 字段级说明（`aria-describedby`） | disabled → `--disabled-filter`（**取代** chrome / muted）                | border-strong                       | focus-ring                | —                       |
+| **AppTextarea**（批 **2A** 已对齐）        | padding `space-sm`；边 `--border-control`；圆角 `--radius`；焦点/错误/禁用与 AppInput 同口径                                                                           | placeholder muted             | —                                                                 | 字段级错误（父或内置 `error`）                         | disabled → `--disabled-filter`                                           | border-strong                       | focus-ring                | —                       |
+| **AppSwitch**                              | 轨道 **52×32**、拇指 24；轨道/拇指 `--radius-full`；外钮 `min-height 40`；`role=switch`                                                                                | 关态轨道 `on-surface` 18% mix | `busy`：阻切换 + thumb 呼吸                                       | —                                                      | disabled → `--disabled-filter`（保留开/关色相；**取代**弱化底换色）      | —                                   | track focus-ring          | `aria-checked`          |
+| **AppCheckbox**（批 **2B** 已落地）        | 原生 `input[type=checkbox]`；框 **18×18**、边 `1.5px --border-control`、圆角 **4px**；热区 `min-height 36`；选中底 `--accent` / 勾 `--on-accent`                       | 未勾                          | —                                                                 | —                                                      | disabled → `--disabled-filter`（**取代** chrome / muted）                | —                                   | box focus-ring            | checked                 |
+| **AppRadioGroup**（批 **2B** 已落地）      | 原生 radio 同 `name` + 自绘圆点；方向键切换并同步 focus；禁业务手写 `role=radio`（ColorMode 卡面归 3A）                                                                | 未选                          | —                                                                 | —                                                      | 组/项 disabled → `--disabled-filter`                                     | —                                   | dot focus-ring            | checked                 |
+| **AppSelect**（**暂缓** · 批 **2B** 裁决） | **暂缓理由：** 现行下拉消费方为 `AppMenuButton`（命令菜单）与 `SettingsAccentPicker`（色点 listbox），**无**表单「选一个值」语义的真实消费方；待出现再建模，与菜单分责 | 无值占位                      | —                                                                 | 字段错误                                               | disabled → `--disabled-filter`                                           | —                                   | focus-ring                | 展开/选中项             |
+| **AppMenuButton**                          | 触发器圆角 `--radius`（批 **2C**）；`filled` / `tonal` / `outlined` / `text`；菜单项 `--radius-sm`；面板 `--radius`                                                    | 无项不挂                      | —                                                                 | —                                                      | disabled → `--disabled-filter`（对齐 AppButton；**取代**中性 chrome）    | **点击 / 键盘**展开（禁悬停预展开） | 键盘箭头/Esc              | `aria-expanded`         |
+| **AppFieldRow**（批 **2B** 已落地）        | 左 copy（标题+说明）/ 右 value；`variant=nav` 整行 button + `chevron_right`；类名兼容 `settings-field-row*`                                                            | 无控件值                      | 数值位占位                                                        | 行内错误文案                                           | 控件 disabled                                                            | nav：既有 chrome hover              | nav：整行 focus-ring      | —                       |
+| **AppVaultItemCard / RecallResultCard**    | Vault：行高 71、圆角 `--radius-lg`、边 `--border`；Recall：底 `--surface-white`/`card`、同 hover chrome                                                                | 列表空走 `AppEmptyState`      | 镜像骨架 / 刷新遮罩（§6.2.5/11）                                  | —                                                      | 多选时行操作隐藏                                                         | 列表卡 attention / 结果卡 chrome    | 键盘选中 accent 描边      | Top Pick wash；多选角标 |
+| **AppModal / AppConfirmModal**             | 遮罩 `--overlay-scrim`；面板 `--surface-card`、圆角 `--radius-lg`；sm 420 / md 520；`closeOnBackdrop` 默认 false                                                       | —                             | `loading` 禁关                                                    | `#error` `role=alert`                                  | —                                                                        | —                                   | 焦点陷阱；危险初焦取消    | —                       |
+| **AppToast**                               | raised 底、圆角 `--radius-lg`、图标 18、关钮 40×40、`pointer-events: auto`；Host **不**重复 `aria-live`                                                                | —                             | —                                                                 | tone=error → `role=alert`                              | —                                                                        | pointerenter 停表（批 **2C**）      | focusin 停表（批 **2C**） | —                       |
 
 ### 6.6 交互模式表（Normative · v1.29）
 
@@ -939,6 +943,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.42  | 2026-12-11 | **批 V5.1 disabled 蒙版滤镜**：disabled = 保留原色相 + `--disabled-filter`（opacity 0.55×saturate 0.65，以旧 icon 裸 opacity 校准）；**取代**统一中性灰 / 裸透明度口径；§2.4 / token 表 / 组件矩阵 / composer 条文同步；防复发契约测试                                                                                                                                                                                                                   |
 | v1.41  | 2026-12-11 | **批 V5.1 icon 去边框**：订正 V5「去圈变方框」——icon 钮常态无可见描边；Vault 工具栏 / `iconOnly` outlined / 查找收起态去边；展开查找仍可显示输入壳描边                                                                                                                                                                                                                                                                                                   |
 | v1.40  | 2026-12-10 | **批 V5 icon 去圈**：`AppIconButton` / `iconOnly` / 各面纯 icon 钮常态不带圈（圆角 `--radius`）；composer 强调色条文并入；Vault 查找入口与会话滚动跳转去圈；豁免头像与多选圆形底对号                                                                                                                                                                                                                                                                     |
 | v1.39  | 2026-12-10 | **Vault 批量选中批 V2**：§6.2.4 拆 Vault 浏览/操作模式（批量入口、角标勾 checkbox、Esc、视图切换清选中、删除构成确认、导出范围随模式）；浏览模式卡片无悬浮操作项；Side Panel 底栏多选口径不变                                                                                                                                                                                                                                                            |

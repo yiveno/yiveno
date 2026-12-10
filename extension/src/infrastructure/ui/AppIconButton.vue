@@ -52,7 +52,7 @@ withDefaults(
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
     color var(--motion-duration-fast) var(--motion-easing-standard),
-    opacity var(--motion-duration-fast) var(--motion-easing-standard);
+    filter var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,7 +84,8 @@ withDefaults(
 }
 
 .app-icon-button:disabled {
-  opacity: var(--disabled-opacity);
+  /* 保留原色相；蒙版滤镜（批 V5.1 · 取代裸 opacity） */
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 

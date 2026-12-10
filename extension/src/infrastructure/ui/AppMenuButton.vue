@@ -372,12 +372,9 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-/* disabled 置末：对齐 AppButton 中性 chrome（不跟 Accent / 不用半透明） */
+/* disabled 置末：保留变体色相 + 蒙版滤镜（批 V5.1 · 取代中性 chrome） */
 .app-menu-button__trigger:disabled {
-  border-color: transparent;
-  color: var(--on-surface-muted);
-  background: var(--surface-chrome);
-  opacity: 1;
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 

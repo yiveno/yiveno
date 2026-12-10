@@ -177,8 +177,8 @@ defineExpose({
 }
 
 .app-input--disabled {
-  color: var(--on-surface-muted);
-  background: var(--surface-chrome);
+  /* 保留空闲边/字色；蒙版滤镜（批 V5.1 · 取代 chrome / muted） */
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 

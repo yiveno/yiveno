@@ -26,10 +26,13 @@ describe('AppTextarea 样式契约（对齐 AppInput）', () => {
     expect(textareaSource).not.toMatch(/border-radius:\s*var\(--radius-sm\)/)
   })
 
-  it('错误态用 --danger / --danger-ring；禁用走中性 chrome', () => {
+  it('错误态用 --danger / --danger-ring；禁用走蒙版滤镜', () => {
     expect(textareaSource).toContain('border-color: var(--danger)')
     expect(textareaSource).toContain('outline: 2px solid var(--danger-ring)')
     expect(textareaSource).toMatch(
+      /\.app-textarea-field--disabled\s*\{[\s\S]*?filter:\s*var\(--disabled-filter\)/
+    )
+    expect(textareaSource).not.toMatch(
       /\.app-textarea-field--disabled\s*\{[\s\S]*?background:\s*var\(--surface-chrome\)/
     )
   })

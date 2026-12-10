@@ -170,8 +170,8 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
 }
 
 .app-radio--disabled {
-  color: var(--on-surface-muted);
-  opacity: var(--disabled-opacity);
+  /* 保留选中色相；蒙版滤镜（批 V5.1 · 取代 muted + 裸 opacity） */
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 
@@ -216,15 +216,6 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
 
 .app-radio--checked .app-radio__dot-inner {
   background: var(--accent);
-}
-
-.app-radio--disabled .app-radio__dot {
-  border-color: var(--border);
-  background: var(--surface-chrome);
-}
-
-.app-radio--disabled.app-radio--checked .app-radio__dot-inner {
-  background: var(--on-surface-muted);
 }
 
 .app-radio__input:focus-visible + .app-radio__dot {

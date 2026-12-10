@@ -945,7 +945,7 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__input:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
 }
 
 .login-form__input:read-only {
@@ -1101,7 +1101,7 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__otp-resend:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: default;
   background: transparent;
 }
@@ -1134,7 +1134,7 @@ function scheduleClearLoadingIfStillHere(): void {
 }
 
 .login-form__text-link:disabled {
-  opacity: var(--disabled-opacity);
+  filter: var(--disabled-filter);
   cursor: default;
 }
 

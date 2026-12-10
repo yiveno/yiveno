@@ -245,12 +245,9 @@ const isDisabled = computed(() => props.disabled || props.busy)
   outline-color: var(--danger-ring);
 }
 
-/* disabled 置末：压过 filled/tonal/danger 等变体，统一中性 chrome（不跟 Accent） */
+/* disabled 置末：保留变体色相 + 蒙版滤镜（批 V5.1 · 取代中性 chrome） */
 .app-button:disabled {
-  border-color: transparent;
-  color: var(--on-surface-muted);
-  background: var(--surface-chrome);
-  opacity: 1;
+  filter: var(--disabled-filter);
   cursor: not-allowed;
 }
 </style>
