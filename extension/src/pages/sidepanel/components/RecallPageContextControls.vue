@@ -383,11 +383,16 @@ onUnmounted(() => {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
-  color: var(--on-surface-muted);
+  border-radius: var(--radius);
+
+  /* idle 亦吃 accent，随强调色预设切换（非中性灰） */
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
   font: inherit;
+  transition:
+    background-color var(--motion-duration-short) ease-out,
+    color var(--motion-duration-short) ease-out;
 }
 
 .page-context__toggle--active {
@@ -396,16 +401,19 @@ onUnmounted(() => {
 }
 
 .page-context__toggle:hover:not(:disabled) {
-  color: var(--on-surface);
-  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .page-context__toggle--active:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
+/* disabled 置末：中性灰，不跟 Accent、不用 opacity 淡化强调色 */
 .page-context__toggle:disabled {
-  opacity: 0.5;
+  color: var(--on-surface-muted);
+  background: transparent;
+  opacity: 1;
   cursor: default;
 }
 
@@ -416,6 +424,12 @@ onUnmounted(() => {
 
 .page-context__toggle--active:focus-visible {
   outline-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-context__toggle {
+    transition: none;
+  }
 }
 
 .page-context__panel {

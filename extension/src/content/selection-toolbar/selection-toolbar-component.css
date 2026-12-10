@@ -38,7 +38,7 @@
   margin: 0;
   padding: calc(var(--space-2xs) + 2px) var(--space-sm);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   white-space: nowrap;
   color: var(--accent-hover);
   background: transparent;
@@ -137,7 +137,7 @@
   margin: 2px 0 0;
   padding: calc(var(--space-2xs) + 2px) calc(var(--space-xs) + 2px);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   font:
     600 12px/1.2 ui-sans-serif,
     system-ui,
@@ -194,7 +194,7 @@
   margin: 0;
   padding: var(--space-2xs) calc(var(--space-xs) + 2px);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   font:
     600 11px/1.2 ui-sans-serif,
     system-ui,
@@ -266,7 +266,7 @@
   margin: 0;
   padding: calc(var(--space-2xs) + 2px) var(--space-sm);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   white-space: nowrap;
   color: var(--accent-hover);
   background: transparent;

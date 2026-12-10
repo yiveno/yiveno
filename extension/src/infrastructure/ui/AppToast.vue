@@ -117,7 +117,7 @@ function handleFocusOut(event: FocusEvent): void {
   overflow-wrap: anywhere;
 }
 
-/* ghost 小关闭：不抢语气色，仅 hover 提对比 */
+/* ghost 小关闭：去圈；不抢语气色，仅 hover 提对比 */
 .app-toast__dismiss {
   display: inline-flex;
   flex-shrink: 0;
@@ -128,7 +128,7 @@ function handleFocusOut(event: FocusEvent): void {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--on-surface-muted);
   background: transparent;
   cursor: pointer;

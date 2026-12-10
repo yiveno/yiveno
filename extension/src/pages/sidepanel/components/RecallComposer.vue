@@ -979,7 +979,7 @@ defineExpose({ focus, startVoiceDictation })
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--on-surface-muted);
   background: transparent;
   cursor: pointer;
@@ -1157,7 +1157,7 @@ defineExpose({ focus, startVoiceDictation })
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--on-surface-muted);
   background: transparent;
   cursor: pointer;
@@ -1250,29 +1250,31 @@ defineExpose({ focus, startVoiceDictation })
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
-  color: var(--on-surface-muted);
+  border-radius: var(--radius);
+
+  /* 麦克风 icon 吃 accent，随强调色预设切换 */
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
   transition:
     background-color var(--motion-duration-short) ease-out,
-    color var(--motion-duration-short) ease-out,
-    opacity var(--motion-duration-short) ease-out;
+    color var(--motion-duration-short) ease-out;
 }
 
 .recall-voice-button:hover:not(:disabled) {
-  color: var(--on-surface);
-  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .recall-voice-button--listening {
-  color: var(--on-surface);
-  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 
 .recall-voice-button--listening:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .recall-voice-stop-glyph {
@@ -1283,8 +1285,12 @@ defineExpose({ focus, startVoiceDictation })
   background: currentColor;
 }
 
+/* disabled 置末：中性灰，不跟 Accent */
 .recall-voice-button:disabled {
-  opacity: 0.5;
+  color: var(--on-surface-muted);
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
   cursor: default;
 }
 
@@ -1303,18 +1309,20 @@ defineExpose({ focus, startVoiceDictation })
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
+
+  /* 发送：accent 底 + on-accent 前景，随强调色预设切换 */
   color: var(--on-accent);
   background: var(--accent);
   cursor: pointer;
-  transition:
-    background-color var(--motion-duration-short) ease-out,
-    opacity var(--motion-duration-short) ease-out;
+  transition: background-color var(--motion-duration-short) ease-out;
 }
 
+/* disabled 置末：中性灰，不跟 Accent */
 .recall-send-button:disabled {
   color: var(--on-surface-muted);
   background: var(--surface-chrome);
+  opacity: 1;
   cursor: default;
 }
 

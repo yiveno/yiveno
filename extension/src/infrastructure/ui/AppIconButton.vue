@@ -35,6 +35,7 @@ withDefaults(
 </template>
 
 <style scoped>
+/* 常态不带圈：无圆形底/描边；热区仍 40×40；hover/active 浅底走 --radius */
 .app-icon-button {
   display: inline-flex;
   justify-content: center;
@@ -43,7 +44,7 @@ withDefaults(
   height: 40px;
   padding: 0;
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   font: inherit;
   color: var(--on-surface-muted);
   background: transparent;

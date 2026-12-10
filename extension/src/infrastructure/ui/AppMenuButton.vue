@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-/* 纯 icon：对齐 AppIconButton 40 圆；outlined 时保留描边 */
+/* 纯 icon：对齐 AppIconButton 40 去圈（--radius）；outlined 时保留描边（非圆） */
 .app-menu-button__trigger--icon-only {
   gap: 0;
   width: 40px;
@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
   height: 40px;
   min-height: 40px;
   padding: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
 }
 
 .app-menu-button__trigger--text:hover:not(:disabled),

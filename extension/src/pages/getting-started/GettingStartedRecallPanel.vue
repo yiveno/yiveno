@@ -455,7 +455,7 @@ defineExpose({
   height: 40px;
   padding: 0;
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--on-surface-muted);
   background: transparent;
   cursor: pointer;

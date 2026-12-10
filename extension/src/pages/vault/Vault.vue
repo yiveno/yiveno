@@ -1915,7 +1915,7 @@ onUnmounted(() => {
 }
 
 /*
- * 查找入口单容器形变：收起=圆形描边（同导出边框）；展开=同容器向左加宽（圆角恒定 --radius-full）、图标留左、输入淡入。
+ * 查找入口单容器形变：收起=去圈描边（同导出边框、--radius）；展开=同容器向左加宽、图标留左、输入淡入。
  */
 .vault-toolbar-search {
   display: flex;
@@ -1925,7 +1925,7 @@ onUnmounted(() => {
   min-width: 40px;
   height: 40px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--accent);
   background: transparent;
   transition:

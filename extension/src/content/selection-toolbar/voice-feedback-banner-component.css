@@ -84,7 +84,7 @@
   margin: 0;
   padding: var(--space-2xs);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   color: var(--on-surface-muted);
   background: transparent;
   cursor: pointer;

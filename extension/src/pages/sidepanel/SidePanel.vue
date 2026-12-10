@@ -3012,26 +3012,33 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* 圆形图标钮：仅 arrow；文案只走 title / aria-label（产品文档 §7.0 交互 9） */
+/* 去圈图标钮：仅 arrow；常态只显 icon；文案只走 title / aria-label（产品文档 §7.0 交互 9） */
 .recall-scroll-jump .recall-scroll-jump__btn {
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border: none;
   color: var(--on-surface);
-  background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+  background: transparent;
   pointer-events: auto;
-  box-shadow: var(--shadow-popover-sm);
-  backdrop-filter: blur(10px);
+  box-shadow: none;
 }
 
 .recall-scroll-jump .recall-scroll-jump__btn:hover:not(:disabled) {
   color: var(--on-surface);
-  background: var(--surface-chrome);
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
 }
 
 .recall-scroll-jump .recall-scroll-jump__btn:active:not(:disabled) {
-  background: var(--surface-chrome);
+  background: color-mix(
+    in srgb,
+    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    transparent
+  );
 }
 
 /* 方向态旋转（非 hover/focus）；↓ 为基态，↑ = 180° */
