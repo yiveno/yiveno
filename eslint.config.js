@@ -9,6 +9,7 @@ import pluginVue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
 import unusedImports from 'eslint-plugin-unused-imports'
+import yivenoVueTemplatePlugin from './eslint/yiveno-vue-template-redlines.mjs'
 
 const repoRoot = fileURLToPath(new URL('.', import.meta.url))
 const extensionRoot = fileURLToPath(new URL('./extension', import.meta.url))
@@ -521,6 +522,17 @@ export default [
       ...typescriptCodeQualityRules,
       ...vueCommonRules,
       ...typescriptCommonRules
+    }
+  },
+
+  // ES-1：仅 extension pages（原语目录天然豁免）
+  {
+    files: ['extension/src/pages/**/*.vue'],
+    plugins: {
+      yiveno: yivenoVueTemplatePlugin
+    },
+    rules: {
+      'yiveno/vue-template-redlines': 'error'
     }
   },
 

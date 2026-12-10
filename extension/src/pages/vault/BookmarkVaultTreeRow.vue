@@ -270,7 +270,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   >
     <template v-if="row.kind === 'folder'">
       <!-- 文件夹：treeitem 自身可聚焦；内层不再用 button，避免嵌套交互 -->
-      <div class="tree-folder" @click="handleToggleFolder">
+      <div class="tree-folder" @click.stop="handleToggleFolder">
         <span class="tree-chevron" aria-hidden="true">
           <AppIcon :name="row.expanded ? 'expand_more' : 'chevron_right'" size="18px" />
         </span>

@@ -283,7 +283,7 @@ function onOptionKeydown(event: KeyboardEvent, index: number): void {
           class="settings-accent-picker__option"
           :aria-selected="modelValue === id ? 'true' : 'false'"
           tabindex="-1"
-          @click="select(id)"
+          @click.stop="select(id)"
           @keydown="onOptionKeydown($event, index)"
         >
           <span

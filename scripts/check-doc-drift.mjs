@@ -185,8 +185,18 @@ if (eslintArchGate.status !== 0) {
   process.exit(eslintArchGate.status ?? 1)
 }
 
+/** ES-1：pages 模板红线红绿探针 + allowlist ≤10（Queue 2B-2） */
+const ES1_GATE = join(root, 'scripts/check-es1-vue-template-gate.mjs')
+const es1Gate = spawnSync(process.execPath, [ES1_GATE], {
+  cwd: root,
+  stdio: 'inherit'
+})
+if (es1Gate.status !== 0) {
+  process.exit(es1Gate.status ?? 1)
+}
+
 const registryCount = existsSync(REGISTRY_PATH) ? loadRegistry(REGISTRY_PATH).length : 0
 const currentDate = extractLastUpdatedDate(read(CURRENT_PATH)) ?? '?'
 console.log(
-  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDate} · session-boot synced · §4 core ⊆ registry · GATE-01）`
+  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDate} · session-boot synced · §4 core ⊆ registry · GATE-01 · ES-1）`
 )

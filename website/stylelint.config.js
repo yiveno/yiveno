@@ -2,9 +2,10 @@ export default {
   ignoreFiles: ['**/dist/**', '**/.astro/**', '**/node_modules/**'],
   extends: ['stylelint-config-standard', 'stylelint-config-recommended-vue'],
   plugins: [
-    // 与 extension 共用 SL-1 / SL-2 插件（相对路径；门禁 Queue 2B-1 / 2B-1b）
+    // 与 extension 共用 SL-1 / SL-2 / G-5 插件（相对路径；门禁 Queue 2B-1 / 2B-1b / 2B-2）
     '../extension/stylelint/no-system-colors.mjs',
-    '../extension/stylelint/token-lock-spacing-radius-font.mjs'
+    '../extension/stylelint/token-lock-spacing-radius-font.mjs',
+    '../extension/stylelint/no-on-surface-overlay.mjs'
   ],
   overrides: [
     {
@@ -52,6 +53,9 @@ export default {
     'yiveno/no-system-colors': true,
 
     // SL-2：间距/圆角/字阶全锁（Queue 2B-1b 存量清零后启用）
-    'yiveno/token-lock-spacing-radius-font': true
+    'yiveno/token-lock-spacing-radius-font': true,
+
+    // G-5：遮罩类选择器禁 --on-surface / --ink，须 --overlay-scrim（Queue 2B-2）
+    'yiveno/no-on-surface-overlay': true
   }
 }

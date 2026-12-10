@@ -37,6 +37,7 @@ export default {
     './stylelint/design-token-guards.mjs',
     './stylelint/no-system-colors.mjs',
     './stylelint/token-lock-spacing-radius-font.mjs',
+    './stylelint/no-on-surface-overlay.mjs',
     'stylelint-order' // CSS属性排序
   ],
 
@@ -231,6 +232,9 @@ export default {
 
     // SL-2：间距/圆角禁 rem/em 与 >2px 字面量；font-size 仅 var(--text-*) / inherit / 100% / token 化 clamp
     'yiveno/token-lock-spacing-radius-font': true,
+
+    // G-5：遮罩类选择器禁 --on-surface / --ink，须 --overlay-scrim
+    'yiveno/no-on-surface-overlay': true,
 
     // ⚠️ 警告但不修复：可能需要人工判断的规则
     'declaration-no-important': null, // 允许 !important（有时需要）

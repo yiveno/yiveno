@@ -1,5 +1,6 @@
 /**
- * 加载占位防复发门禁 G-1～G-4：红绿探针 + 全仓扫描（§5.6）。
+ * 加载占位防复发门禁 G-1～G-4 + G-2+：红绿探针 + 全仓扫描（§5.6）。
+ * G-2+：加载文案 key 由 locales / website i18n 自动提取（含「加载中」或以 Loading 开头），不再硬编码闭集。
  * 扫描器仅存本测试文件（vitest 工程有 node types；不进 tsconfig.app）。
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -14,22 +15,13 @@ const APP_SKELETON_WHITELIST = [
   'pages/vault/ExcerptVaultList.vue'
 ] as const
 
-/**
- * 可见加载文案 i18n key 闭集（引用须在 visually-hidden / aria-label / busy-label）。
- * busy-label 豁免：按钮替换文案属 pending 收口，非「加载中」旁白。
- */
-const VISIBLE_LOADING_COPY_KEYS = [
-  'settings_loading',
-  'settings_commands_loading',
-  'settings_ai_quota_loading',
-  'vault_loading',
-  'detail_loading',
-  'review_loading',
-  'getting_started_looking',
-  'getting_started_oral_sample_generating'
-] as const
-
 const SRC_ROOT = join(import.meta.dirname, '../..')
+const REPO_ROOT = join(SRC_ROOT, '../..')
+const EXT_LOCALES_EN = join(REPO_ROOT, 'extension/public/_locales/en/messages.json')
+const EXT_LOCALES_ZH = join(REPO_ROOT, 'extension/public/_locales/zh_CN/messages.json')
+const WEBSITE_I18N_EN = join(REPO_ROOT, 'website/src/i18n/en.ts')
+const WEBSITE_I18N_ZH = join(REPO_ROOT, 'website/src/i18n/zh.ts')
+const WEBSITE_SRC = join(REPO_ROOT, 'website/src')
 
 function walkFiles(dir: string, out: string[]): void {
   if (!existsSync(dir)) {
@@ -57,8 +49,73 @@ function listExtensionSrcFiles(): string[] {
   return files
 }
 
+function listWebsiteSrcFiles(): string[] {
+  const files: string[] = []
+  walkFiles(WEBSITE_SRC, files)
+  return files
+}
+
 function toSrcRel(abs: string): string {
   return relative(SRC_ROOT, abs).replaceAll('\\', '/')
+}
+
+function toRepoRel(abs: string): string {
+  return relative(REPO_ROOT, abs).replaceAll('\\', '/')
+}
+
+/** 从 Chrome messages.json 提取：zh 含「加载中」或 en 以 Loading 开头。 */
+function extractChromeLoadingKeys(enPath: string, zhPath: string): string[] {
+  const en = JSON.parse(readFileSync(enPath, 'utf8')) as Record<string, { message?: string }>
+  const zh = JSON.parse(readFileSync(zhPath, 'utf8')) as Record<string, { message?: string }>
+  const keys = new Set<string>()
+  for (const [key, value] of Object.entries(zh)) {
+    if ((value.message ?? '').includes('加载中')) {
+      keys.add(key)
+    }
+  }
+  for (const [key, value] of Object.entries(en)) {
+    if ((value.message ?? '').startsWith('Loading')) {
+      keys.add(key)
+    }
+  }
+  return [...keys].sort()
+}
+
+/**
+ * 从 website i18n ts 对象字面量提取 key（宽松：'key': 'value' / "key": "value"）。
+ * 口径同 Chrome：zh 含「加载中」或 en 以 Loading 开头。
+ */
+function extractWebsiteLoadingKeys(enPath: string, zhPath: string): string[] {
+  const enText = readFileSync(enPath, 'utf8')
+  const zhText = readFileSync(zhPath, 'utf8')
+  const pairRe = /['"]([^'"]+)['"]\s*:\s*['"]([^'"]*)['"]/g
+  const keys = new Set<string>()
+  let match: RegExpExecArray | null
+  while ((match = pairRe.exec(zhText)) !== null) {
+    const key = match[1]
+    const value = match[2]
+    if (key && value?.includes('加载中')) {
+      keys.add(key)
+    }
+  }
+  while ((match = pairRe.exec(enText)) !== null) {
+    const key = match[1]
+    const value = match[2]
+    if (key && value?.startsWith('Loading')) {
+      keys.add(key)
+    }
+  }
+  return [...keys].sort()
+}
+
+/** G-2+ 自动提取的加载文案 key（扩展 + 官网）。 */
+function listVisibleLoadingCopyKeys(): string[] {
+  return [
+    ...new Set([
+      ...extractChromeLoadingKeys(EXT_LOCALES_EN, EXT_LOCALES_ZH),
+      ...extractWebsiteLoadingKeys(WEBSITE_I18N_EN, WEBSITE_I18N_ZH)
+    ])
+  ].sort()
 }
 
 function findAppSkeletonWhitelistViolations(
@@ -127,17 +184,19 @@ function isLoadingCopyUsageCompliant(source: string, matchIndex: number): boolea
 }
 
 function findVisibleLoadingCopyViolations(
-  files: readonly string[] = listExtensionSrcFiles()
+  files: readonly string[] = [...listExtensionSrcFiles(), ...listWebsiteSrcFiles()],
+  keys: readonly string[] = listVisibleLoadingCopyKeys()
 ): Array<{ file: string; key: string }> {
   const violations: Array<{ file: string; key: string }> = []
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   for (const abs of files) {
     if (!abs.endsWith('.vue')) {
       continue
     }
-    const rel = toSrcRel(abs)
+    const rel = abs.startsWith(SRC_ROOT) ? toSrcRel(abs) : toRepoRel(abs)
     const text = readFileSync(abs, 'utf8')
-    for (const key of VISIBLE_LOADING_COPY_KEYS) {
-      const re = new RegExp(`t\\(\\s*['"]${key}['"]`, 'g')
+    for (const key of keys) {
+      const re = new RegExp(`t\\(\\s*['"]${escapeRe(key)}['"]`, 'g')
       let match: RegExpExecArray | null
       while ((match = re.exec(text)) !== null) {
         if (!isLoadingCopyUsageCompliant(text, match.index)) {
@@ -149,18 +208,22 @@ function findVisibleLoadingCopyViolations(
   return violations
 }
 
-function findVisibleLoadingCopyViolationsInText(source: string): string[] {
-  const keys: string[] = []
-  for (const key of VISIBLE_LOADING_COPY_KEYS) {
-    const re = new RegExp(`t\\(\\s*['"]${key}['"]`, 'g')
+function findVisibleLoadingCopyViolationsInText(
+  source: string,
+  keys: readonly string[] = listVisibleLoadingCopyKeys()
+): string[] {
+  const found: string[] = []
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  for (const key of keys) {
+    const re = new RegExp(`t\\(\\s*['"]${escapeRe(key)}['"]`, 'g')
     let match: RegExpExecArray | null
     while ((match = re.exec(source)) !== null) {
       if (!isLoadingCopyUsageCompliant(source, match.index)) {
-        keys.push(key)
+        found.push(key)
       }
     }
   }
-  return keys
+  return found
 }
 
 function findAppLinearProgressContractViolations(
@@ -248,7 +311,7 @@ const PROBE_BAD_SHIMMER = `
 
 const PROBE_BAD_LOADING_COPY = `
 <template>
-  <p class="status">{{ t('getting_started_looking') }}</p>
+  <p class="status">{{ t('vault_loading') }}</p>
 </template>
 `
 
@@ -266,8 +329,8 @@ const state = ref<'loading' | 'ready'>('loading')
 
 const PROBE_GOOD_LOADING_COPY = `
 <template>
-  <p class="x-visually-hidden" role="status">{{ t('getting_started_looking') }}</p>
-  <AppButton :busy="true" :busy-label="t('getting_started_looking')" />
+  <p class="x-visually-hidden" role="status">{{ t('vault_loading') }}</p>
+  <AppButton :busy="true" :busy-label="t('vault_loading')" />
 </template>
 `
 
@@ -301,10 +364,19 @@ describe('G-1 AppSkeleton 白名单 + 禁自建 shimmer', () => {
   })
 })
 
-describe('G-2 可见加载文案', () => {
-  it('红灯：裸可见 t(looking) 被拦', () => {
+describe('G-2+ 可见加载文案（自动提取 key）', () => {
+  it('提取：含加载中或以 Loading 开头；非硬编码闭集', () => {
+    const keys = listVisibleLoadingCopyKeys()
+    expect(keys.length).toBeGreaterThan(0)
+    expect(keys).toContain('vault_loading')
+    expect(keys).toContain('account.loading')
+    // Looking… / 正在找… 不在提取口径内（非 Loading 前缀、无「加载中」）
+    expect(keys).not.toContain('getting_started_looking')
+  })
+
+  it('红灯：裸可见 t(vault_loading) 被拦', () => {
     expect(findVisibleLoadingCopyViolationsInText(PROBE_BAD_LOADING_COPY)).toContain(
-      'getting_started_looking'
+      'vault_loading'
     )
   })
 
@@ -312,7 +384,7 @@ describe('G-2 可见加载文案', () => {
     expect(findVisibleLoadingCopyViolationsInText(PROBE_GOOD_LOADING_COPY)).toEqual([])
   })
 
-  it('绿灯：全仓加载态 key 引用均在豁免上下文', () => {
+  it('绿灯：扩展 + 官网加载态 key 引用均在豁免上下文', () => {
     expect(findVisibleLoadingCopyViolations()).toEqual([])
   })
 })

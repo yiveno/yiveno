@@ -825,7 +825,7 @@ defineExpose({ focus, startVoiceDictation })
           @blur="handleBlur"
           @focus="pinDocumentScroll"
           @mousedown="handleEditorMouseDown"
-          @click="handleEditorClick"
+          @click.stop="handleEditorClick"
         />
         <div
           v-if="isListening"
