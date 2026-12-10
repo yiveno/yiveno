@@ -1491,12 +1491,12 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 
 **入口（已上线）：**
 
-- **Vault：** 顶栏 **导出**菜单——浏览模式 = 导出当前视图全部可导出条目；操作模式（经 **批量**入口）= 导出所选（须 ≥1）。格式仍为复制/下载 × Markdown/JSON。操作模式另含删除（确认文案含摘录/书签构成）。经 Background `EXPORT_DETAIL_EXPORT` / `DELETE_MEMORY_ITEM`。
+- **Vault：** 顶栏操作**纯 icon**（无可见文案；`title`/`aria-label` 中英齐全）。浏览组：搜索 +（书签 tab）树展开/收起单 icon +（摘录 tab）手动摘录 + 批量 + 导出。点批量 → **整组替换**为操作组：已选**纯数字角标**（`aria-live` 完整播报）+ 删除 + 导出 + 全选/取消全选 + 退出；Esc/退出恢复浏览组。浏览模式导出 = 当前视图全部可导出；操作模式导出/删除 = 所选（须 ≥1）。格式仍为复制/下载 × Markdown/JSON。经 Background `EXPORT_DETAIL_EXPORT` / `DELETE_MEMORY_ITEM`。
 - **Side Panel：** 顶栏 **导出图标**（有结果卡时可点；无可见「Export」文案）→ 多选 → 底栏 **Copy** / **Download** + **Cancel**。
 
 **条数：** 多选 **无上限**；操作模式复制/下载/删除须 **≥1** 条已选 MemoryItem。浏览模式导出全部 = 当前视图已加载且可导出口径（不含合成 chromeOnly）。
 
-**Vault 浏览默认干净**——卡片无悬浮操作项；悬浮预览只承载内容。**操作模式**点条目切换选中（角标勾 overlay，零布局横跳；`role=checkbox`）；Esc / 取消退出；切 tab 或改搜索词清空选中并轻提示。书签树文件夹不可选。
+**Vault 浏览默认干净**——卡片无悬浮操作项；悬浮预览只承载内容。**操作模式**点条目切换选中（角标勾 overlay，零布局横跳；`role=checkbox`）；Esc / 退出 icon 退出；切 tab 或改搜索词清空选中并轻提示。书签树文件夹不可选；展开/收起在面板头搜索右侧单 icon（混合态优先展开）。
 
 1. Vault：浏览导出全部；或进入批量后勾选 ≥1 → 导出所选 / 删除（确认含构成）。
 2. Side Panel：进入多选后点条目切换选中（≥1）→ Copy/Download 各测 Markdown、JSON 至少一次。
@@ -2846,6 +2846,7 @@ RecallOutcomeEvent {
 | 2026-12-05     | **不可重建资产 owner 迁移（AG-OPT-01 Batch 3）：** `remapOwnerBucket` 统一编排 `memory_items` + 裁剪图/画像/页预览/行为统计；匿名 ensure / 登录 Import / 退出全量回迁 / 同账号自动恢复接入；Import bump 库修订；仅书签回迁不迁四表；§登录迁移 / 退出同步                                                                                                                      |
 | 2026-12-05     | **删除路径补齐（AG-OPT-01 Batch 2）：** 新增 `purgeOwnerLocalData`（整桶销毁 vs 全局隐私缓存）；`replaceOwnerItems` 回归条目替换，同步合并不得毁裁剪图/页预览/画像；`DELETE_ACCOUNT` / `CLEAR_LOCAL_MEMORY` / `AUTH_SIGN_OUT clear_local` / 登录迁移 Delete 补清 `behavior_stats` 与隐私缓存并 bump 库修订；§6 数据处置同步                                                   |
 | 2026-12-05     | **Backup 信封统一（AG-OPT-05）：** Settings / Side Panel / 登录迁移 Export 同构 v1 信封（`formatVersion`/`exportedAt`/`ownerId`/`items`/`memoryNotes`/`memoryNotesMeta`）；登录迁移 Export 补 L3，多源附 `sourceOwnerIds` 并合并 meta 命中与编译累计、重置游标；页面经共享下载 helper，禁止手拼 JSON                                                                          |
+| 2026-12-10     | **Vault 工具栏批 V3：** 顶栏操作纯 icon；批量整组替换（操作组数字角标 + 删/导/全选/退出）；书签树展开/收起单 icon 进搜索行右侧；选中/删除/导出语义不变                                                                                                                                                                                                                        |
 | 2026-12-10     | **容量阻塞债：** 云同步 pull/replace range 分页拉全 + count 校验（超 `MEMORY_SYNC_PULL_MAX` / 条数不一致显式报错）；Backup/残留导出页面侧直读 IDB、剥离条目 embedding、紧凑 JSON；manifest `unlimitedStorage`；本地 `max_rows=1000` 与分页对齐（生产 PostgREST 待人工核查）                                                                                                   |
 | 2026-12-10     | **设置页视觉批 S2：** Accent 闭集增至八（`teal` / `terracotta`；色相拉大；对比度门禁）；颜色模式选中框滑动 + View Transitions 圆形扩散（减动效/不支持直切）；左栏分组层级；持久化 key / 设置语义不变；Pro 渐变仍钉死 Sage                                                                                                                                                     |
 | 2026-12-10     | **偏好改版 P1 尾巴：** canonical 上限 20000（迁移禁截断）；Panel 消费 `statementsKeepDefault`；autosave saving 中编辑排队再存                                                                                                                                                                                                                                                 |

@@ -4,7 +4,7 @@
  * 不持有 query 与类型筛选；树在有索引时保活（v-show 显隐，不重挂）。
  * 静默刷新：延迟防闪后叠模糊遮罩 + loading 图标（不用进度条）。
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
@@ -27,6 +27,7 @@ import {
   shouldKeepBookmarkTreeMounted,
   type VaultResultView
 } from '@/pages/vault/vault-result-view'
+import type { VaultTreeExpandToggleState } from '@/pages/vault/vault-tree-expand-toggle'
 
 defineOptions({ name: 'VaultResultContent' })
 
@@ -81,7 +82,23 @@ const emit = defineEmits<{
   ]
   toggleDetailExportSelection: [id: string]
   visibleRowCountChange: [count: number]
+  expandToggleStateChange: [state: VaultTreeExpandToggleState]
 }>()
+
+type BookmarkVaultTreeExposed = {
+  applyExpandToggle: () => void
+}
+
+const bookmarkTreeRef = ref<(ComponentPublicInstance & BookmarkVaultTreeExposed) | null>(null)
+
+/** 顶栏展开/收起单 icon：转发给保活树（不改选中与焦点）。 */
+function applyTreeExpandToggle(): void {
+  bookmarkTreeRef.value?.applyExpandToggle()
+}
+
+defineExpose({
+  applyTreeExpandToggle
+})
 
 /** 首屏加载骨架卡片条数（约一屏）。 */
 const VAULT_LOADING_SKELETON_COUNT = 6
@@ -329,6 +346,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
       </template>
       <BookmarkVaultTree
         v-if="keepTreeMounted && treeKeepaliveIndex"
+        ref="bookmarkTreeRef"
         :index="treeKeepaliveIndex"
         query=""
         :surface-active="treeHostVisible"
@@ -341,6 +359,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         @open-bookmark="payload => emit('openBookmark', payload)"
         @toggle-detail-export-selection="id => emit('toggleDetailExportSelection', id)"
         @visible-row-count-change="count => emit('visibleRowCountChange', count)"
+        @expand-toggle-state-change="state => emit('expandToggleStateChange', state)"
       />
     </div>
 

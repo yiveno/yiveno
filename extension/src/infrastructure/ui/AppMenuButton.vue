@@ -21,11 +21,17 @@ const props = withDefaults(
     placement?: AppMenuPlacement
     icon?: AppIconName
     ariaLabel?: string
+    /**
+     * 纯 icon 触发器（Vault 工具栏等）：隐藏可见文案与 chevron；
+     * 须传 icon；title / aria 仍用 ariaLabel ?? label。
+     */
+    iconOnly?: boolean
   }>(),
   {
     disabled: false,
     variant: 'outlined',
-    placement: 'top'
+    placement: 'top',
+    iconOnly: false
   }
 )
 
@@ -221,18 +227,30 @@ onBeforeUnmount(() => {
       ref="triggerRef"
       type="button"
       class="app-menu-button__trigger"
-      :class="[`app-menu-button__trigger--${variant}`, { 'app-menu-button__trigger--open': open }]"
+      :class="[
+        `app-menu-button__trigger--${variant}`,
+        {
+          'app-menu-button__trigger--open': open,
+          'app-menu-button__trigger--icon-only': iconOnly
+        }
+      ]"
       :disabled="disabled"
       :aria-label="ariaLabel ?? label"
-      :title="label"
+      :title="ariaLabel ?? label"
       aria-haspopup="menu"
       :aria-expanded="open"
       @click="handleTriggerClick"
       @keydown="handleTriggerKeyDown"
     >
-      <AppIcon v-if="icon" :name="icon" size="18px" aria-hidden="true" />
-      <span class="app-menu-button__label">{{ label }}</span>
-      <AppIcon class="app-menu-button__chevron" name="expand_more" size="16px" aria-hidden="true" />
+      <AppIcon v-if="icon" :name="icon" :size="iconOnly ? '22px' : '18px'" aria-hidden="true" />
+      <span v-if="!iconOnly" class="app-menu-button__label">{{ label }}</span>
+      <AppIcon
+        v-if="!iconOnly"
+        class="app-menu-button__chevron"
+        name="expand_more"
+        size="16px"
+        aria-hidden="true"
+      />
     </button>
 
     <div v-if="open" class="app-menu-button__flyout">
@@ -321,6 +339,17 @@ onBeforeUnmount(() => {
   padding: 0 var(--space-sm);
   color: var(--accent);
   background: transparent;
+}
+
+/* 纯 icon：对齐 AppIconButton 40 圆；outlined 时保留描边 */
+.app-menu-button__trigger--icon-only {
+  gap: 0;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: var(--radius-full);
 }
 
 .app-menu-button__trigger--text:hover:not(:disabled),

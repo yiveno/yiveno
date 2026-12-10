@@ -10,7 +10,6 @@ import {
   useId,
   watch
 } from 'vue'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
@@ -120,6 +119,14 @@ import {
   vaultBatchDeleteConfirmPlaceholders,
   type VaultBatchItemKind
 } from '@/pages/vault/vault-batch-selection'
+import {
+  formatVaultBatchCountBadge,
+  resolveVaultToolbarChromeGroup
+} from '@/pages/vault/vault-toolbar-chrome'
+import {
+  shouldShowVaultTreeExpandToggle,
+  type VaultTreeExpandToggleState
+} from '@/pages/vault/vault-tree-expand-toggle'
 
 defineOptions({ name: 'VaultPage' })
 
@@ -436,10 +443,17 @@ function bumpDetailExportSelectionRevision(): void {
   detailExportSelectionRevision.value += 1
 }
 
-/** 操作模式：已选 N 读屏播报。 */
+/** 操作模式：已选 N 读屏播报（可见角标仅数字）。 */
 const batchSelectedStatusLabel = computed(() =>
   t('vault_batch_selected_count', [String(detailExportSelectedCount.value)])
 )
+
+const batchCountBadgeText = computed(() =>
+  formatVaultBatchCountBadge(detailExportSelectedCount.value)
+)
+
+/** 顶栏 chrome 组：浏览 / 操作整组替换。 */
+const toolbarChromeGroup = computed(() => resolveVaultToolbarChromeGroup(detailExportMode.value))
 
 const batchActionsEnabled = computed(() =>
   isVaultBatchActionEnabled(detailExportSelectedCount.value)
@@ -458,6 +472,40 @@ const batchSelectAllLabel = computed(() =>
 const batchSelectAllHint = computed(() =>
   allVisibleSelected.value ? t('vault_batch_deselect_all_hint') : t('vault_batch_select_all_hint')
 )
+
+/** 书签树展开/收起单 icon（仅书签 tab 树浏览；状态由保活树上报）。 */
+const treeExpandToggleState = shallowRef<VaultTreeExpandToggleState>({
+  action: 'expand',
+  icon: 'unfold_vertical',
+  disabled: true
+})
+
+const showTreeExpandToggle = computed(() =>
+  shouldShowVaultTreeExpandToggle({
+    activeFilter: activeFilter.value,
+    showingBookmarkTreeBrowse: showingBookmarkTreeBrowse.value
+  })
+)
+
+const treeExpandToggleAria = computed(() =>
+  treeExpandToggleState.value.action === 'collapse'
+    ? t('vault_bookmark_tree_collapse_all_aria')
+    : t('vault_bookmark_tree_expand_all_aria')
+)
+
+type VaultResultContentExposed = {
+  applyTreeExpandToggle: () => void
+}
+
+const vaultResultContentRef = ref<VaultResultContentExposed | null>(null)
+
+function handleTreeExpandToggleStateChange(state: VaultTreeExpandToggleState): void {
+  treeExpandToggleState.value = state
+}
+
+function handleTreeExpandToggleClick(): void {
+  vaultResultContentRef.value?.applyTreeExpandToggle()
+}
 
 /** 导出钮：浏览=全部；操作=所选 N；文案随模式切换。 */
 const vaultExportMenuLabel = computed(() => {
@@ -1515,106 +1563,118 @@ onUnmounted(() => {
             aria-hidden="true"
           />
           <div class="vault-panel-header-actions">
-            <div
-              class="vault-toolbar-search"
-              :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
-            >
-              <button
-                type="button"
-                class="vault-toolbar-search-icon-btn"
-                :title="t('vault_search_placeholder')"
-                :aria-label="t('vault_search_placeholder')"
-                :aria-expanded="isSearchUiExpanded ? 'true' : 'false'"
-                :tabindex="isSearchUiExpanded ? -1 : 0"
-                @click="expandVaultToolbarSearch"
+            <!-- 浏览组：搜索 + 展开收起 + 手动摘录 + 批量 + 导出 -->
+            <template v-if="toolbarChromeGroup === 'browse'">
+              <div
+                class="vault-toolbar-search"
+                :class="{ 'vault-toolbar-search--expanded': isSearchUiExpanded }"
               >
-                <AppIcon name="search" size="22px" />
-              </button>
-              <AppInput
-                ref="vaultSearchInputRef"
-                class="vault-toolbar-search-input"
-                type="search"
-                :model-value="searchText"
-                :placeholder="t('vault_search_placeholder')"
-                :aria-label="t('vault_search_placeholder')"
-                :tabindex="vaultToolbarSearchA11y.inputTabIndex"
-                :aria-hidden="vaultToolbarSearchA11y.inputAriaHidden ? 'true' : undefined"
-                :inert="vaultToolbarSearchA11y.inputInert"
-                maxlength="200"
-                @update:model-value="onVaultSearchInput"
-                @blur="onVaultSearchInputBlur"
-                @keydown="onVaultSearchEscapeKeydown"
-              />
+                <button
+                  type="button"
+                  class="vault-toolbar-search-icon-btn"
+                  :title="t('vault_search_placeholder')"
+                  :aria-label="t('vault_search_placeholder')"
+                  :aria-expanded="isSearchUiExpanded ? 'true' : 'false'"
+                  :tabindex="isSearchUiExpanded ? -1 : 0"
+                  @click="expandVaultToolbarSearch"
+                >
+                  <AppIcon name="search" size="22px" />
+                </button>
+                <AppInput
+                  ref="vaultSearchInputRef"
+                  class="vault-toolbar-search-input"
+                  type="search"
+                  :model-value="searchText"
+                  :placeholder="t('vault_search_placeholder')"
+                  :aria-label="t('vault_search_placeholder')"
+                  :tabindex="vaultToolbarSearchA11y.inputTabIndex"
+                  :aria-hidden="vaultToolbarSearchA11y.inputAriaHidden ? 'true' : undefined"
+                  :inert="vaultToolbarSearchA11y.inputInert"
+                  maxlength="200"
+                  @update:model-value="onVaultSearchInput"
+                  @blur="onVaultSearchInputBlur"
+                  @keydown="onVaultSearchEscapeKeydown"
+                />
+                <AppIconButton
+                  type="button"
+                  class="vault-toolbar-search-clear"
+                  :title="t('vault_clear_query')"
+                  :aria-label="t('vault_clear_query')"
+                  :tabindex="vaultToolbarSearchA11y.clearTabIndex"
+                  :aria-hidden="vaultToolbarSearchA11y.clearAriaHidden ? 'true' : undefined"
+                  :inert="vaultToolbarSearchA11y.clearInert"
+                  @mousedown.prevent
+                  @click="clearVaultQueryKeepFocus"
+                >
+                  <AppIcon name="close" size="16px" />
+                </AppIconButton>
+              </div>
+              <!-- 书签树展开/收起：搜索右侧单 icon；仅书签 tab -->
+              <AppIconButton
+                v-if="showTreeExpandToggle"
+                type="button"
+                class="vault-tree-expand-toggle"
+                data-testid="vault-tree-expand-toggle"
+                :title="treeExpandToggleAria"
+                :aria-label="treeExpandToggleAria"
+                :disabled="treeExpandToggleState.disabled"
+                @mousedown.prevent
+                @click="handleTreeExpandToggleClick"
+              >
+                <AppIcon :name="treeExpandToggleState.icon" size="22px" />
+              </AppIconButton>
+              <AppIconButton
+                v-if="activeFilter === 'text_excerpt'"
+                type="button"
+                class="vault-manual-excerpt-btn"
+                :title="t('manual_excerpt_open_aria')"
+                :aria-label="t('manual_excerpt_open_aria')"
+                @click="openManualExcerptModal"
+              >
+                <AppIcon name="plus" size="22px" />
+              </AppIconButton>
               <AppIconButton
                 type="button"
-                class="vault-toolbar-search-clear"
-                :title="t('vault_clear_query')"
-                :aria-label="t('vault_clear_query')"
-                :tabindex="vaultToolbarSearchA11y.clearTabIndex"
-                :aria-hidden="vaultToolbarSearchA11y.clearAriaHidden ? 'true' : undefined"
-                :inert="vaultToolbarSearchA11y.clearInert"
-                @mousedown.prevent
-                @click="clearVaultQueryKeepFocus"
+                class="vault-batch-enter-btn"
+                data-testid="vault-batch-enter"
+                :disabled="loadState !== 'ready'"
+                :title="t('vault_batch_enter_hint')"
+                :aria-label="t('vault_batch_enter_aria')"
+                @click="enterBatchMode"
               >
-                <AppIcon name="close" size="16px" />
+                <AppIcon name="list_checks" size="22px" />
               </AppIconButton>
-            </div>
-            <!-- 手动摘录入口：仅摘录 tab 显示；操作模式禁用 -->
-            <AppIconButton
-              v-if="activeFilter === 'text_excerpt'"
-              type="button"
-              class="vault-manual-excerpt-btn"
-              :disabled="detailExportMode"
-              :title="t('manual_excerpt_open_aria')"
-              :aria-label="t('manual_excerpt_open_aria')"
-              @click="openManualExcerptModal"
-            >
-              <AppIcon name="plus" size="22px" />
-            </AppIconButton>
+              <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
+                <AppMenuButton
+                  class="vault-export-menu-btn"
+                  :label="vaultExportMenuLabel"
+                  icon="download"
+                  icon-only
+                  variant="outlined"
+                  placement="bottom"
+                  :items="vaultExportFormatMenuItems"
+                  :disabled="vaultExportMenuDisabled"
+                  :aria-label="vaultExportMenuHint"
+                  @select="handleVaultExportMenuSelect"
+                />
+              </span>
+            </template>
 
-            <!-- 浏览模式：批量入口（icon + 文案） -->
-            <AppButton
-              v-if="!detailExportMode"
-              type="button"
-              variant="outlined"
-              class="vault-batch-enter-btn"
-              :disabled="loadState !== 'ready'"
-              :title="t('vault_batch_enter_hint')"
-              :aria-label="t('vault_batch_enter_aria')"
-              @click="enterBatchMode"
-            >
-              <AppIcon name="list_checks" size="18px" />
-              <span>{{ t('vault_batch_enter') }}</span>
-            </AppButton>
-
-            <!-- 操作模式：已选 N + 取消 + 全选/取消全选 + 删除 -->
+            <!-- 操作组：计数角标 + 删除 + 导出 + 全选 + 退出；隐藏搜索与浏览 icon -->
             <template v-else>
-              <p class="vault-batch-selected-status" role="status" aria-live="polite">
-                {{ batchSelectedStatusLabel }}
-              </p>
-              <AppButton
-                type="button"
-                variant="text"
-                :title="t('common_cancel')"
-                :aria-label="t('common_cancel')"
-                @click="exitBatchMode"
+              <span
+                class="vault-batch-count-badge"
+                role="status"
+                aria-live="polite"
+                :aria-label="batchSelectedStatusLabel"
+                data-testid="vault-batch-count-badge"
               >
-                {{ t('common_cancel') }}
-              </AppButton>
-              <AppButton
+                <span aria-hidden="true">{{ batchCountBadgeText }}</span>
+              </span>
+              <AppIconButton
                 type="button"
-                variant="outlined"
-                :title="batchSelectAllHint"
-                :aria-label="batchSelectAllLabel"
-                :disabled="exportableDetailExportIds.length === 0"
-                @click="handleBatchSelectAllOrClear"
-              >
-                {{ batchSelectAllLabel }}
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="outlined"
                 tone="danger"
+                data-testid="vault-batch-delete"
                 :disabled="!batchActionsEnabled || batchDeleting"
                 :title="batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint"
                 :aria-label="
@@ -1622,24 +1682,42 @@ onUnmounted(() => {
                 "
                 @click="openBatchDeleteConfirm"
               >
-                {{ t('vault_batch_delete') }}
-              </AppButton>
+                <AppIcon name="delete" size="22px" />
+              </AppIconButton>
+              <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
+                <AppMenuButton
+                  class="vault-export-menu-btn"
+                  :label="vaultExportMenuLabel"
+                  icon="download"
+                  icon-only
+                  variant="outlined"
+                  placement="bottom"
+                  :items="vaultExportFormatMenuItems"
+                  :disabled="vaultExportMenuDisabled"
+                  :aria-label="vaultExportMenuHint"
+                  @select="handleVaultExportMenuSelect"
+                />
+              </span>
+              <AppIconButton
+                type="button"
+                data-testid="vault-batch-select-all"
+                :title="batchSelectAllHint"
+                :aria-label="batchSelectAllLabel"
+                :disabled="exportableDetailExportIds.length === 0"
+                @click="handleBatchSelectAllOrClear"
+              >
+                <AppIcon name="list_checks" size="22px" />
+              </AppIconButton>
+              <AppIconButton
+                type="button"
+                data-testid="vault-batch-exit"
+                :title="t('common_cancel')"
+                :aria-label="t('common_cancel')"
+                @click="exitBatchMode"
+              >
+                <AppIcon name="close" size="22px" />
+              </AppIconButton>
             </template>
-
-            <!-- 导出：浏览=全部；操作=所选 N；文案随模式切换 -->
-            <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
-              <AppMenuButton
-                class="vault-export-menu-btn"
-                :label="vaultExportMenuLabel"
-                icon="download"
-                variant="outlined"
-                placement="bottom"
-                :items="vaultExportFormatMenuItems"
-                :disabled="vaultExportMenuDisabled"
-                :aria-label="vaultExportMenuHint"
-                @select="handleVaultExportMenuSelect"
-              />
-            </span>
           </div>
         </header>
 
@@ -1648,6 +1726,7 @@ onUnmounted(() => {
           :class="{ 'vault-panel-body--inner-scroll': vaultPanelUsesInnerScroll }"
         >
           <VaultResultContent
+            ref="vaultResultContentRef"
             :result="vaultResultView"
             :tree-keepalive-index="bookmarkIndex"
             :tree-browse-session-entered="treeBrowseSessionEntered"
@@ -1670,6 +1749,7 @@ onUnmounted(() => {
             @open-bookmark="handleOpenBookmark"
             @toggle-detail-export-selection="handleToggleDetailExportSelection"
             @visible-row-count-change="handleBookmarkVisibleRowCountChange"
+            @expand-toggle-state-change="handleTreeExpandToggleStateChange"
           />
         </div>
       </section>
@@ -1962,24 +2042,65 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
-.vault-batch-enter-btn {
+/* 浏览组操作 icon：与搜索收起态同口径圆形描边 */
+.vault-batch-enter-btn,
+.vault-tree-expand-toggle {
   flex-shrink: 0;
-  min-height: 40px;
-  padding-inline: var(--space-sm);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
 }
 
-.vault-batch-selected-status {
-  margin: 0;
-  padding-inline: var(--space-2xs);
+.vault-batch-enter-btn:hover:not(:disabled),
+.vault-tree-expand-toggle:hover:not(:disabled) {
+  color: var(--accent);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+/* 操作组：已选计数纯数字角标（读屏走 aria-label） */
+.vault-batch-count-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 var(--space-2xs);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
   font-size: var(--text-meta);
-  line-height: var(--leading-snug);
-  white-space: nowrap;
-  color: var(--on-surface-muted);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: transparent;
 }
 
 .vault-export-menu-wrap {
   display: inline-flex;
   flex-shrink: 0;
+}
+
+.vault-export-menu-btn
+  :deep(.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined) {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.vault-export-menu-btn
+  :deep(
+    .app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined:hover:not(:disabled)
+  ) {
+  color: var(--accent);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {

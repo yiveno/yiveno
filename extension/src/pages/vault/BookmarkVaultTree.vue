@@ -9,9 +9,7 @@ import {
   buildBookmarkVaultNodeMap,
   collectAllFolderIdsFromIndex,
   collectDefaultExpandedFolderIdsFromIndex,
-  flattenBookmarkVaultVisibleRows,
-  isBookmarkVaultTreeFullyCollapsed,
-  isBookmarkVaultTreeFullyExpanded
+  flattenBookmarkVaultVisibleRows
 } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { flattenBookmarkVaultSearchVisibleRows } from '@/core/memory/bookmark-vault-tree-search'
@@ -20,12 +18,14 @@ import {
   resolveBookmarkVaultVisibleSlice
 } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
-import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import {
   readBookmarkVaultTreeExpandedSession,
   schedulePersistBookmarkVaultTreeExpanded
 } from '@/pages/vault/bookmark-vault-tree-expanded'
+import {
+  resolveVaultTreeExpandToggleState,
+  type VaultTreeExpandToggleState
+} from '@/pages/vault/vault-tree-expand-toggle'
 import { resolveBookmarkVaultTreeArrowKey } from '@/pages/vault/bookmark-vault-tree-keyboard'
 import { buildBookmarkVaultRowMemoDeps } from '@/pages/vault/bookmark-vault-tree-row-memo'
 import BookmarkVaultTreeRow from '@/pages/vault/BookmarkVaultTreeRow.vue'
@@ -83,6 +83,8 @@ const emit = defineEmits<{
   toggleDetailExportSelection: [memoryItemId: string]
   /** 过滤后可见行数（含文件夹行）；父组件用于搜索无命中空态 */
   visibleRowCountChange: [count: number]
+  /** 顶栏单 icon 展开/收起状态（不碰选中与树焦点） */
+  expandToggleStateChange: [state: VaultTreeExpandToggleState]
 }>()
 
 const VIRTUAL_OVERSCAN = 8
@@ -210,25 +212,29 @@ const defaultExpandedFolderIds = computed(() =>
   collectDefaultExpandedFolderIdsFromIndex(props.index, nodeById.value)
 )
 
-/** 全部已展开 → 展开钮 disabled；全部已收起 → 收起钮 disabled。 */
-const expandAllDisabled = computed(() =>
-  isBookmarkVaultTreeFullyExpanded(
-    expandedFolderIds.value,
-    allFolderIds.value,
-    defaultExpandedFolderIds.value
-  )
+const expandToggleState = computed(() =>
+  resolveVaultTreeExpandToggleState({
+    expandedFolderIds: expandedFolderIds.value,
+    allFolderIds: allFolderIds.value,
+    defaultExpandedFolderIds: defaultExpandedFolderIds.value
+  })
 )
 
-const collapseAllDisabled = computed(() =>
-  isBookmarkVaultTreeFullyCollapsed(expandedFolderIds.value, allFolderIds.value)
+watch(
+  expandToggleState,
+  state => {
+    emit('expandToggleStateChange', state)
+  },
+  { immediate: true }
 )
 
 /**
  * 一键全部展开：一次写入全量 folder id Set。
  * 可见行变多仍只经虚拟列表切片渲染，不挂全量 DOM。
+ * 不碰 detail export 选中与树焦点 id。
  */
 function expandAllFolders(): void {
-  if (expandAllDisabled.value) {
+  if (expandToggleState.value.disabled || expandToggleState.value.action !== 'expand') {
     return
   }
   expandedFolderIds.value = new Set(allFolderIds.value)
@@ -237,12 +243,25 @@ function expandAllFolders(): void {
 
 /** 一键全部收起：空 Set；不碰 detail export 选中与树焦点 id。 */
 function collapseAllFolders(): void {
-  if (collapseAllDisabled.value) {
+  if (expandToggleState.value.disabled || expandToggleState.value.action !== 'collapse') {
     return
   }
   expandedFolderIds.value = new Set()
   schedulePersistBookmarkVaultTreeExpanded(expandedFolderIds.value)
 }
+
+/** 顶栏单 icon：按当前状态执行展开或收起。 */
+function applyExpandToggle(): void {
+  if (expandToggleState.value.action === 'collapse') {
+    collapseAllFolders()
+    return
+  }
+  expandAllFolders()
+}
+
+defineExpose({
+  applyExpandToggle
+})
 
 function treeRowTabIndex(chromeId: string): 0 | -1 {
   const focused = treeFocusChromeId.value
@@ -422,34 +441,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
 <template>
   <div class="bookmark-tree">
     <div
-      class="bookmark-tree-toolbar"
-      role="toolbar"
-      :aria-label="t('vault_bookmark_tree_toolbar_aria')"
-    >
-      <AppIconButton
-        type="button"
-        :title="t('vault_bookmark_tree_expand_all_aria')"
-        :aria-label="t('vault_bookmark_tree_expand_all_aria')"
-        :disabled="expandAllDisabled"
-        data-testid="bookmark-tree-expand-all"
-        @mousedown.prevent
-        @click="expandAllFolders"
-      >
-        <AppIcon name="unfold_vertical" size="20px" />
-      </AppIconButton>
-      <AppIconButton
-        type="button"
-        :title="t('vault_bookmark_tree_collapse_all_aria')"
-        :aria-label="t('vault_bookmark_tree_collapse_all_aria')"
-        :disabled="collapseAllDisabled"
-        data-testid="bookmark-tree-collapse-all"
-        @mousedown.prevent
-        @click="collapseAllFolders"
-      >
-        <AppIcon name="fold_vertical" size="20px" />
-      </AppIconButton>
-    </div>
-    <div
       ref="scrollContainerRef"
       class="bookmark-tree-scroll"
       :class="{ 'bookmark-tree-scroll--hover-focus': hoverVisible }"
@@ -509,15 +500,6 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
   flex-direction: column;
   flex: 1;
   min-height: 0;
-}
-
-.bookmark-tree-toolbar {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-2xs);
-  padding: 0 var(--space-2xs) var(--space-2xs);
 }
 
 .bookmark-tree-scroll {
