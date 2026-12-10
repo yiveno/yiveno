@@ -3,6 +3,8 @@
  * 自研线性进度条。
  * G-3：确定态必须传 value（0–1）；不确定态须显式 indeterminate + indeterminateReason。
  */
+import { computed } from 'vue'
+
 defineOptions({ name: 'AppLinearProgress' })
 
 const props = withDefaults(
@@ -28,14 +30,35 @@ const props = withDefaults(
     /**
      * 填充条 / 轨道底色语气；缺省 accent（现状不变）。
      * warning → `--yiveno-semantic-warning`；danger → `--danger`。
+     * `spectrum=battery` 时由剩余比例连续色覆盖填充色。
      */
     tone?: 'accent' | 'warning' | 'danger' | undefined
+    /**
+     * 色谱：`battery` = 剩余量电池语义（满=accent 绿 → 空=danger 红连续混色）。
+     */
+    spectrum?: 'discrete' | 'battery' | undefined
   }>(),
   {
     tone: 'accent',
-    indeterminate: false
+    indeterminate: false,
+    spectrum: 'discrete'
   }
 )
+
+/** 电池色谱：value=1 → accent；value=0 → danger；中间 color-mix。 */
+const batteryToneStyle = computed(() => {
+  if (props.spectrum !== 'battery' || props.indeterminate === true) {
+    return undefined
+  }
+  const ratio =
+    typeof props.value === 'number' && Number.isFinite(props.value)
+      ? Math.min(1, Math.max(0, props.value))
+      : 0
+  const dangerPct = Math.round((1 - ratio) * 100)
+  return {
+    '--app-linear-progress-tone': `color-mix(in srgb, var(--danger) ${dangerPct}%, var(--accent))`
+  }
+})
 
 if (import.meta.env.DEV) {
   const isIndeterminate = props.indeterminate === true
@@ -62,9 +85,10 @@ const isIndeterminateBar = props.indeterminate === true
   <div
     class="app-linear-progress"
     :class="{
-      'app-linear-progress--warning': tone === 'warning',
-      'app-linear-progress--danger': tone === 'danger'
+      'app-linear-progress--warning': spectrum !== 'battery' && tone === 'warning',
+      'app-linear-progress--danger': spectrum !== 'battery' && tone === 'danger'
     }"
+    :style="batteryToneStyle"
     role="progressbar"
     :aria-label="ariaLabel"
     :aria-valuemin="0"
@@ -72,6 +96,7 @@ const isIndeterminateBar = props.indeterminate === true
     :aria-valuenow="isIndeterminateBar ? undefined : Math.round((value ?? 0) * 100)"
     :aria-valuetext="ariaValueText"
     :data-indeterminate-reason="isIndeterminateBar ? indeterminateReason : undefined"
+    :data-spectrum="spectrum === 'battery' ? 'battery' : undefined"
   >
     <div
       class="app-linear-progress__bar"

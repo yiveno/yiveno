@@ -1336,9 +1336,6 @@
   "settings_tab_reminders": {
     "message": "提醒"
   },
-  "settings_reminders_intro": {
-    "message": "管的是保存或语音找东西时，Yiveno 会不会主动再提一句。像「已保存」这类操作反馈不在这里。"
-  },
   "settings_reminders_group_capture_echo": {
     "message": "保存时回响"
   },
@@ -1346,7 +1343,7 @@
     "message": "保存后提示相关旧存"
   },
   "settings_toggle_capture_echo_hint": {
-    "message": "打开时，保存后可能浮现一条相关旧存（同一条有 7 天冷却，避免反复打扰）。关掉后不再查库、不再浮现；金库里的旧存还在。这和划词浮层开关不同——浮层开关只控制工具条出不出现。"
+    "message": "保存后可能浮现一条相关旧存（同条 7 天冷却）；关掉则不再浮现。"
   },
   "settings_reminders_group_voice_notification": {
     "message": "语音结果提醒"
@@ -1355,22 +1352,13 @@
     "message": "语音结果的系统通知"
   },
   "settings_toggle_voice_result_notification_hint": {
-    "message": "关掉后不再发 Chrome 系统通知；页内语音横幅仍可出现（页面能展示时）。快捷键栏的语音总开关关掉后，整条语音找东西都会停——那时本项也无意义。"
+    "message": "关掉后不再发系统通知；页内横幅仍可出现。"
   },
   "settings_toggle_voice_result_notification_disabled_reason": {
     "message": "快捷键栏的语音总开关未开启时，本项不可用。"
   },
   "settings_toggle_voice_result_notification_goto_shortcuts": {
     "message": "去快捷键"
-  },
-  "settings_reminders_group_always_on": {
-    "message": "始终提醒"
-  },
-  "settings_reminders_always_on_label": {
-    "message": "账号与同步安全提示"
-  },
-  "settings_reminders_always_on_hint": {
-    "message": "退登未同步、账号不一致、离线、登录残留决策会一直提醒——没有关闭开关，避免误关导致丢数。"
   },
   "settings_color_mode_legend": {
     "message": "颜色模式"

@@ -1,14 +1,45 @@
 /**
- * resolveQuotaMeterState：比例 / 语气 / 日行 / 耗尽归因契约。
+ * resolveQuotaMeterState：剩余比例 / 语气四态 / 日行 / 耗尽归因契约。
  */
 import { describe, expect, it } from 'vitest'
 import {
-  formatUsedQuotaPercentLabel,
+  formatRemainingQuotaPercentLabel,
   resolveQuotaMeterState
 } from '@/infrastructure/ui/quota-meter-state'
 
-describe('resolveQuotaMeterState', () => {
-  it('普通态：未近上限 → accent，不展示日行', () => {
+describe('resolveQuotaMeterState（剩余量语义）', () => {
+  it('满额：used=0 → ratio=1 accent', () => {
+    expect(
+      resolveQuotaMeterState({
+        used: 0,
+        limit: 60,
+        dailyUsed: 0,
+        dailyLimit: 10,
+        lifetime: false
+      })
+    ).toEqual({
+      ratio: 1,
+      remaining: 60,
+      tone: 'accent',
+      showDaily: false,
+      exhaustedBy: null
+    })
+  })
+
+  it('近满：剩余 90% → accent', () => {
+    const state = resolveQuotaMeterState({
+      used: 6,
+      limit: 60,
+      dailyUsed: 0,
+      dailyLimit: 10,
+      lifetime: false
+    })
+    expect(state.ratio).toBe(0.9)
+    expect(state.remaining).toBe(54)
+    expect(state.tone).toBe('accent')
+  })
+
+  it('普通态：剩余 70% → accent，不展示日行', () => {
     expect(
       resolveQuotaMeterState({
         used: 30,
@@ -18,7 +49,7 @@ describe('resolveQuotaMeterState', () => {
         lifetime: false
       })
     ).toEqual({
-      ratio: 0.3,
+      ratio: 0.7,
       remaining: 70,
       tone: 'accent',
       showDaily: false,
@@ -26,7 +57,7 @@ describe('resolveQuotaMeterState', () => {
     })
   })
 
-  it('80% 边界：79% → accent', () => {
+  it('近空边界：剩余 21% → accent；剩余 20% → warning', () => {
     expect(
       resolveQuotaMeterState({
         used: 79,
@@ -36,24 +67,19 @@ describe('resolveQuotaMeterState', () => {
         lifetime: false
       }).tone
     ).toBe('accent')
-  })
-
-  it('80% 边界：80% → warning', () => {
-    const state = resolveQuotaMeterState({
+    const nearEmpty = resolveQuotaMeterState({
       used: 80,
       limit: 100,
       dailyUsed: 0,
       dailyLimit: 10,
       lifetime: false
     })
-    expect(state.tone).toBe('warning')
-    expect(state.ratio).toBe(0.8)
-    expect(state.remaining).toBe(20)
-    expect(state.showDaily).toBe(false)
-    expect(state.exhaustedBy).toBeNull()
+    expect(nearEmpty.tone).toBe('warning')
+    expect(nearEmpty.ratio).toBe(0.2)
+    expect(nearEmpty.remaining).toBe(20)
   })
 
-  it('月耗尽 → danger + exhaustedBy monthly', () => {
+  it('耗尽：remaining=0 → danger + exhaustedBy monthly', () => {
     expect(
       resolveQuotaMeterState({
         used: 100,
@@ -63,7 +89,7 @@ describe('resolveQuotaMeterState', () => {
         lifetime: false
       })
     ).toEqual({
-      ratio: 1,
+      ratio: 0,
       remaining: 0,
       tone: 'danger',
       showDaily: false,
@@ -71,7 +97,7 @@ describe('resolveQuotaMeterState', () => {
     })
   })
 
-  it('日先撞线（月 30% 日 100%）→ exhaustedBy daily 且 showDaily', () => {
+  it('日先撞线（月剩余 70% 日 100%）→ exhaustedBy daily 且 showDaily', () => {
     expect(
       resolveQuotaMeterState({
         used: 30,
@@ -81,7 +107,7 @@ describe('resolveQuotaMeterState', () => {
         lifetime: false
       })
     ).toEqual({
-      ratio: 0.3,
+      ratio: 0.7,
       remaining: 70,
       tone: 'danger',
       showDaily: true,
@@ -99,7 +125,7 @@ describe('resolveQuotaMeterState', () => {
         lifetime: false
       })
     ).toEqual({
-      ratio: 1,
+      ratio: 0,
       remaining: 0,
       tone: 'danger',
       showDaily: true,
@@ -117,7 +143,7 @@ describe('resolveQuotaMeterState', () => {
         lifetime: true
       })
     ).toEqual({
-      ratio: 5 / 15,
+      ratio: 10 / 15,
       remaining: 10,
       tone: 'accent',
       showDaily: false,
@@ -155,7 +181,7 @@ describe('resolveQuotaMeterState', () => {
     })
   })
 
-  it('used 超 limit 时 remaining 夹 0 且 ratio 夹 1', () => {
+  it('used 超 limit 时 remaining 夹 0 且 ratio 夹 0', () => {
     expect(
       resolveQuotaMeterState({
         used: 120,
@@ -165,7 +191,7 @@ describe('resolveQuotaMeterState', () => {
         lifetime: false
       })
     ).toEqual({
-      ratio: 1,
+      ratio: 0,
       remaining: 0,
       tone: 'danger',
       showDaily: false,
@@ -174,20 +200,26 @@ describe('resolveQuotaMeterState', () => {
   })
 })
 
-describe('formatUsedQuotaPercentLabel', () => {
-  it('4/1000 → <1%（禁四舍五入成 0%）', () => {
-    expect(formatUsedQuotaPercentLabel(4, 1000)).toBe('<1%')
+describe('formatRemainingQuotaPercentLabel', () => {
+  it('已用 8/60 → 剩余 52 → 87%', () => {
+    expect(formatRemainingQuotaPercentLabel(8, 60)).toBe('87%')
   })
 
-  it('996/1000 → >99%（禁四舍五入成 100%）', () => {
-    expect(formatUsedQuotaPercentLabel(996, 1000)).toBe('>99%')
+  it('满额剩余 → 100%', () => {
+    expect(formatRemainingQuotaPercentLabel(0, 1000)).toBe('100%')
   })
 
-  it('0 → 0%', () => {
-    expect(formatUsedQuotaPercentLabel(0, 1000)).toBe('0%')
+  it('耗尽 → 0%', () => {
+    expect(formatRemainingQuotaPercentLabel(1000, 1000)).toBe('0%')
   })
 
-  it('满额 → 100%', () => {
-    expect(formatUsedQuotaPercentLabel(1000, 1000)).toBe('100%')
+  it('剩余极小 → <1%（禁四舍五入成 0%）', () => {
+    // remaining 4/1000 = 0.4% → <1%
+    expect(formatRemainingQuotaPercentLabel(996, 1000)).toBe('<1%')
+  })
+
+  it('剩余近满未满 → >99%（禁四舍五入成 100%）', () => {
+    // remaining 996/1000 = 99.6% → >99%
+    expect(formatRemainingQuotaPercentLabel(4, 1000)).toBe('>99%')
   })
 })

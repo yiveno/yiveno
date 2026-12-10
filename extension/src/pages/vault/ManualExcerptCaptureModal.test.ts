@@ -158,4 +158,23 @@ describe('ManualExcerptCaptureModal', () => {
     expect(m.onSaved).toHaveBeenCalledTimes(1)
     expect(m.onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('有草稿时点遮罩不关闭、不丢正文', async () => {
+    const m = mountModal()
+    mounts.push(m)
+    await nextTick()
+
+    const body = findBody(m.root)
+    body.value = 'keep draft'
+    body.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    const backdrop = m.root.querySelector('.app-modal-backdrop')
+    expect(backdrop).toBeTruthy()
+    backdrop!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+
+    expect(m.onClose).not.toHaveBeenCalled()
+    expect(findBody(m.root).value).toBe('keep draft')
+  })
 })

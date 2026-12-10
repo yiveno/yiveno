@@ -109,7 +109,7 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.33**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.34**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  
@@ -180,7 +180,8 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Content refresh wait:** blur overlay + centered `loader_circle` (opacity ~120ms; ≥150ms before show); `AppLinearProgress` only for determinate long tasks (e.g. bookmark import); see §6.2.11.
 - **Account identity chip:** only Side Panel / full-page `AppPageHeader` `tab` (default Trial placeholder); Settings pill placements retired (v1.29); confirmed Pro only: soft gradient chip + avatar ring via `--pro-*` tokens; see §6.2.12 / product §2.5.1.
 - **Account avatar fallback:** IdP `avatarUrl` first; else Yiveno `logo-mark` in a soft circle — **never** email/name first letter. Design standard §6.7.1.
-- **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; **backdrop click dismiss default OFF** (opt-in only for pure read-only browse); footer cancel left / primary filled right; danger confirm initial focus on cancel; no hand-rolled `role=dialog`; no `window.confirm`. Binary confirms use `AppConfirmModal`. Overlay scrim = `--overlay-scrim`. See §6.2.1.
+- **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; **backdrop click dismiss default OFF** (opt-in only for pure read-only browse; **draft/form modals never opt in**); footer cancel left / primary filled right; danger confirm initial focus on cancel; no hand-rolled `role=dialog`; no `window.confirm`. Binary confirms use `AppConfirmModal`. Overlay scrim = `--overlay-scrim`. See §6.2.1.
+- **Settings quota meter (remaining / battery):** Bar length and % = remaining/limit; taller shorter bar (8px × 5.5rem) on one row with used/remaining copy; `spectrum=battery` accent→danger mix. See §6.2.1a.
 - **Section Tabs:** In-page panel switching (Settings / Vault) uses `AppSectionTabs` (ARIA tabs), not Nav. Cross-page nav stays in `AppPageHeader`. See §6.2.2.
 - **Toast:** Non-blocking feedback via `AppToastHost` + `useAppToast()`; manual dismiss; pause auto-dismiss on pointerenter/focusin; host must not duplicate `aria-live`; see §6.2.3.
 - **Page shells / a11y / component matrix / interaction modes:** design standard §6.3–§6.6 (v1.29). Regular buttons / menu triggers / inputs → `--radius` 10px; `--radius-full` only chips / selection toolbar shell / switch track / badge dots.

@@ -369,7 +369,7 @@ button.settings-privacy-banner__link {
   padding-block: 2px;
 }
 
-/** 异步数值位同几何占位（无 shimmer；到达只填充） */
+/** 异步数值位同几何占位（无 shimmer；到达只填充；条几何对齐剩余量指示器 8px×5.5rem） */
 .settings-value-slot--quota {
   display: grid;
   gap: var(--space-2xs);
@@ -378,8 +378,8 @@ button.settings-privacy-banner__link {
 
 .settings-value-slot__bar {
   display: block;
-  width: 100%;
-  height: 4px;
+  width: 5.5rem;
+  height: 8px;
   border-radius: var(--radius-full);
   background: var(--surface-2);
 }
@@ -669,14 +669,34 @@ button.settings-privacy-banner__link {
 }
 
 /**
- * 额度条块：与字段行同左右内边距，不贴卡边；
- * 条 → 本月主行 → 今日次行 → 告警，间距走 --space-*。
+ * 额度条块（剩余量电池语义）：与字段行同左右内边距，不贴卡边；
+ * 同行 = 短粗条 + 已用/剩余文案；其下今日次行 / 告警。
+ * 条高 4px→8px；条长由 100% 改为固定 5.5rem。
  */
 .settings-quota-meter {
   display: grid;
-  gap: var(--space-sm);
-  min-height: calc(4px + var(--space-sm) + (var(--text-meta) * var(--leading-snug)));
+  gap: var(--space-xs);
+  min-height: calc(8px + (var(--text-meta) * var(--leading-snug)));
   padding: var(--space-sm) var(--space-md);
+}
+
+.settings-quota-meter__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.settings-quota-meter__bar {
+  flex: 0 0 auto;
+  /* 条长缩短：改前 100% 卡宽 → 改后 5.5rem */
+  width: 5.5rem;
+}
+
+/* 条高增加：改前 AppLinearProgress 默认 4px → 改后 8px（穿透 scoped） */
+.settings-quota-meter :deep(.settings-quota-meter__bar) {
+  height: 8px;
 }
 
 .settings-quota-meter__scope {
@@ -691,6 +711,8 @@ button.settings-privacy-banner__link {
 .settings-quota-meter__stats {
   display: grid;
   gap: var(--space-2xs);
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .settings-quota-meter__primary {

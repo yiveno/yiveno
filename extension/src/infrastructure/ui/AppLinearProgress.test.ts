@@ -1,5 +1,5 @@
 /**
- * AppLinearProgress：不确定态 reduced-motion 降级契约。
+ * AppLinearProgress：不确定态 reduced-motion 降级 + 电池色谱契约。
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -16,5 +16,12 @@ describe('AppLinearProgress 样式契约（G1）', () => {
     expect(source).toMatch(
       /prefers-reduced-motion:\s*reduce[\s\S]*app-linear-progress__bar--indeterminate[\s\S]*animation:\s*none/
     )
+  })
+
+  it('spectrum=battery：按剩余比例 color-mix accent→danger', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppLinearProgress.vue'), 'utf8')
+    expect(source).toContain("spectrum?: 'discrete' | 'battery'")
+    expect(source).toContain('color-mix(in srgb, var(--danger)')
+    expect(source).toContain('data-spectrum')
   })
 })

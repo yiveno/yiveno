@@ -1336,9 +1336,6 @@
   "settings_tab_reminders": {
     "message": "Reminders"
   },
-  "settings_reminders_intro": {
-    "message": "Control when Yiveno brings something up while you save or use voice find. Short confirmations like “Saved” stay elsewhere — they are not listed here."
-  },
   "settings_reminders_group_capture_echo": {
     "message": "Save-time echo"
   },
@@ -1346,7 +1343,7 @@
     "message": "Show related saved items after save"
   },
   "settings_toggle_capture_echo_hint": {
-    "message": "When on, saving can surface one older related item (with a 7-day cooldown so the same item doesn’t repeat). Off stops the lookup entirely — nothing pops up, but your vault is unchanged. This is separate from the selection toolbar switch, which only controls whether the toolbar appears."
+    "message": "Saving may surface one related older item (7-day cooldown); off stops the popup."
   },
   "settings_reminders_group_voice_notification": {
     "message": "Voice result alerts"
@@ -1355,22 +1352,13 @@
     "message": "System notifications for voice results"
   },
   "settings_toggle_voice_result_notification_hint": {
-    "message": "When off, Chrome system notifications for voice find stay silent; the in-page voice banner still appears when the page can show it. The voice shortcut master switch (Shortcuts) turns the whole voice-find flow off — if that is off, this mute setting does nothing."
+    "message": "When off, system notifications stay silent; the in-page banner can still appear."
   },
   "settings_toggle_voice_result_notification_disabled_reason": {
     "message": "Unavailable while the voice shortcut is off."
   },
   "settings_toggle_voice_result_notification_goto_shortcuts": {
     "message": "Open Shortcuts"
-  },
-  "settings_reminders_group_always_on": {
-    "message": "Always shown"
-  },
-  "settings_reminders_always_on_label": {
-    "message": "Account and sync safety notices"
-  },
-  "settings_reminders_always_on_hint": {
-    "message": "Sign-out sync risks, account mismatch, offline, and login leftover decisions stay always on — there is no off switch, so you don’t lose data by accident."
   },
   "settings_color_mode_legend": {
     "message": "Color mode"

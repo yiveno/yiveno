@@ -18,7 +18,7 @@ import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
 import AppSwitch from '@/infrastructure/ui/AppSwitch.vue'
 import {
-  formatUsedQuotaPercentLabel,
+  formatRemainingQuotaPercentLabel,
   resolveQuotaMeterState
 } from '@/infrastructure/ui/quota-meter-state'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
@@ -246,18 +246,18 @@ const accountQuotaMonthText = computed(() => {
   ])
 })
 
-/** 月额度已用比例百分比（与进度条同口径）；limit≤0 不显示。 */
-const accountQuotaUsedPctLabel = computed(() => {
+/** 月额度剩余占比百分比（与进度条同口径）；limit≤0 不显示。 */
+const accountQuotaRemainingPctLabel = computed(() => {
   if (hostedQuotaUsed.value === null || hostedQuotaLimit.value === null) {
     return null
   }
-  return formatUsedQuotaPercentLabel(hostedQuotaUsed.value, hostedQuotaLimit.value)
+  return formatRemainingQuotaPercentLabel(hostedQuotaUsed.value, hostedQuotaLimit.value)
 })
 
-/** 月额度进度条 aria-valuetext：完整可读句（含已用比例）。 */
+/** 月额度进度条 aria-valuetext：完整可读句（含剩余占比）。 */
 const accountQuotaAriaValueText = computed(() => {
   const base = accountQuotaMonthText.value
-  const pct = accountQuotaUsedPctLabel.value
+  const pct = accountQuotaRemainingPctLabel.value
   if (!base) {
     return ''
   }
@@ -291,18 +291,18 @@ const trialQuotaText = computed(() => {
   ])
 })
 
-/** 试用额度已用比例百分比（与进度条同口径）；limit≤0 不显示。 */
-const trialQuotaUsedPctLabel = computed(() => {
+/** 试用额度剩余占比百分比（与进度条同口径）；limit≤0 不显示。 */
+const trialQuotaRemainingPctLabel = computed(() => {
   if (trialLlmUsed.value === null || trialLlmLimit.value === null) {
     return null
   }
-  return formatUsedQuotaPercentLabel(trialLlmUsed.value, trialLlmLimit.value)
+  return formatRemainingQuotaPercentLabel(trialLlmUsed.value, trialLlmLimit.value)
 })
 
-/** 试用额度进度条 aria-valuetext：完整可读句（含已用比例）。 */
+/** 试用额度进度条 aria-valuetext：完整可读句（含剩余占比）。 */
 const trialQuotaAriaValueText = computed(() => {
   const base = trialQuotaText.value
-  const pct = trialQuotaUsedPctLabel.value
+  const pct = trialQuotaRemainingPctLabel.value
   if (!base) {
     return ''
   }
@@ -914,26 +914,30 @@ const syncLastPulledAtLabel = computed(() => {
                   <template
                     v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null"
                   >
-                    <AppLinearProgress
-                      :value="trialQuotaMeter.ratio"
-                      :aria-label="t('settings_quota_meter_label')"
-                      :aria-value-text="trialQuotaAriaValueText"
-                      :tone="trialQuotaMeter.tone"
-                    />
-                    <div class="settings-quota-meter__stats">
-                      <p class="settings-quota-meter__primary">
-                        {{ trialQuotaText
-                        }}<template v-if="trialQuotaUsedPctLabel !== null">
-                          · {{ trialQuotaUsedPctLabel }}</template
-                        >
-                      </p>
-                      <p
-                        v-if="trialQuotaMeter.exhaustedBy === 'trial'"
-                        class="settings-quota-meter__alert"
-                      >
-                        {{ t('settings_quota_exhausted_trial') }}
-                      </p>
+                    <div class="settings-quota-meter__row">
+                      <AppLinearProgress
+                        class="settings-quota-meter__bar"
+                        :value="trialQuotaMeter.ratio"
+                        :aria-label="t('settings_quota_meter_label')"
+                        :aria-value-text="trialQuotaAriaValueText"
+                        :tone="trialQuotaMeter.tone"
+                        spectrum="battery"
+                      />
+                      <div class="settings-quota-meter__stats">
+                        <p class="settings-quota-meter__primary">
+                          {{ trialQuotaText
+                          }}<template v-if="trialQuotaRemainingPctLabel !== null">
+                            · {{ trialQuotaRemainingPctLabel }}</template
+                          >
+                        </p>
+                      </div>
                     </div>
+                    <p
+                      v-if="trialQuotaMeter.exhaustedBy === 'trial'"
+                      class="settings-quota-meter__alert"
+                    >
+                      {{ t('settings_quota_exhausted_trial') }}
+                    </p>
                   </template>
                   <div
                     v-else
@@ -973,40 +977,44 @@ const syncLastPulledAtLabel = computed(() => {
                       accountQuotaMeter && hostedQuotaUsed !== null && hostedQuotaLimit !== null
                     "
                   >
-                    <AppLinearProgress
-                      :value="accountQuotaMeter.ratio"
-                      :aria-label="t('settings_quota_meter_label')"
-                      :aria-value-text="accountQuotaAriaValueText"
-                      :tone="accountQuotaMeter.tone"
-                    />
-                    <div class="settings-quota-meter__stats">
-                      <p class="settings-quota-meter__primary">
-                        {{ accountQuotaMonthText
-                        }}<template v-if="accountQuotaUsedPctLabel !== null">
-                          · {{ accountQuotaUsedPctLabel }}</template
-                        >
-                      </p>
-                      <p class="settings-quota-meter__secondary">
-                        {{
-                          t('settings_quota_meter_today', [
-                            String(hostedQuotaDailyUsed ?? 0),
-                            String(hostedQuotaDailyLimit ?? 0)
-                          ])
-                        }}
-                      </p>
-                      <p
-                        v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
-                        class="settings-quota-meter__alert"
-                      >
-                        {{ t('settings_quota_exhausted_month') }}
-                      </p>
-                      <p
-                        v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
-                        class="settings-quota-meter__alert"
-                      >
-                        {{ t('settings_quota_exhausted_today') }}
-                      </p>
+                    <div class="settings-quota-meter__row">
+                      <AppLinearProgress
+                        class="settings-quota-meter__bar"
+                        :value="accountQuotaMeter.ratio"
+                        :aria-label="t('settings_quota_meter_label')"
+                        :aria-value-text="accountQuotaAriaValueText"
+                        :tone="accountQuotaMeter.tone"
+                        spectrum="battery"
+                      />
+                      <div class="settings-quota-meter__stats">
+                        <p class="settings-quota-meter__primary">
+                          {{ accountQuotaMonthText
+                          }}<template v-if="accountQuotaRemainingPctLabel !== null">
+                            · {{ accountQuotaRemainingPctLabel }}</template
+                          >
+                        </p>
+                      </div>
                     </div>
+                    <p class="settings-quota-meter__secondary">
+                      {{
+                        t('settings_quota_meter_today', [
+                          String(hostedQuotaDailyUsed ?? 0),
+                          String(hostedQuotaDailyLimit ?? 0)
+                        ])
+                      }}
+                    </p>
+                    <p
+                      v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
+                      class="settings-quota-meter__alert"
+                    >
+                      {{ t('settings_quota_exhausted_month') }}
+                    </p>
+                    <p
+                      v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
+                      class="settings-quota-meter__alert"
+                    >
+                      {{ t('settings_quota_exhausted_today') }}
+                    </p>
                   </template>
                   <div
                     v-else
@@ -2136,7 +2144,6 @@ const syncLastPulledAtLabel = computed(() => {
         <h2 id="settings-reminders-heading" class="settings-section-title">
           {{ t('settings_tab_reminders') }}
         </h2>
-        <p class="settings-section-copy">{{ t('settings_reminders_intro') }}</p>
       </div>
 
       <template v-if="settingsState === 'error'">
@@ -2211,22 +2218,6 @@ const syncLastPulledAtLabel = computed(() => {
                     :disabled="settingsState !== 'ready' || !voiceRecallOpenEnabled"
                     @update:model-value="handleVoiceResultNotificationToggle"
                   />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="settings-group" :aria-label="t('settings_reminders_group_always_on')">
-            <h3 class="settings-group__label">{{ t('settings_reminders_group_always_on') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_reminders_always_on_label') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_reminders_always_on_hint') }}
-                  </p>
                 </div>
               </div>
             </div>

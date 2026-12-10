@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.33
+# Yiveno 设计标准 v1.34
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -485,6 +485,23 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **确认类（`AppConfirmModal`）：** Cancel + Confirm 双按钮薄封装；确认默认 `filled`（含非 danger；可被 `confirmVariant` 覆盖）；`confirmTone="danger"` → `filled` + `tone=danger`，初焦落取消；取消默认 `outlined`。正文用 `body` prop 或 default slot；多按钮/表单仍直接用 `AppModal`。
 
+**带输入草稿的弹窗（Normative · 设置页视觉批 S1）：** 一律走 `AppModal` 且**不得** `closeOnBackdrop=true`（默认已禁）；仅纯只读浏览可显式放行并写明理由。契约测试：`extension/src/infrastructure/ui/app-modal-draft-backdrop.contract.test.ts`。
+
+#### 6.2.1a 用量剩余量指示器（Settings「使用情况」· Normative · S1）
+
+**语义：** 电池式**剩余量**——条长 = `remaining / limit`；百分比文案 = 剩余占比（例：已用 8/60、剩余 52 → **87%**）。**禁止**再用「已用占比」驱动条长或主百分比。
+
+**视觉：**
+
+| 项   | 改前                                         | 改后                                                                                                      |
+| ---- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 条高 | `AppLinearProgress` 默认 **4px**             | Settings 额度条 **8px**                                                                                   |
+| 条长 | 卡内 **100%** 宽                             | 固定 **5.5rem**，与文案同行                                                                               |
+| 布局 | 条在上、已用/剩余文案在下                    | **同行**：短粗条 + 已用/剩余/百分比                                                                       |
+| 颜色 | 离散 accent / warning / danger（按已用阈值） | `spectrum=battery`：满额 accent 绿 → 随剩余减少 `color-mix` 向 `--danger`；近空 warning 阈值、耗尽 danger |
+
+**四态（单测口径）：** 满额（剩余 100%）· 近满 · 近空（剩余 ≤20%）· 耗尽（剩余 0）。实现：`quota-meter-state.ts` + Settings `settings-quota-meter*`。
+
 #### 6.2.2 页内分区 Tab（`AppSectionTabs`）
 
 **何时用：** 同一整页内切换右侧面板（Settings 分区、Vault 类型 Tab 等）。
@@ -900,6 +917,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.34  | 2026-12-10 | **设置页视觉批 S1**：§6.2.1 补草稿弹窗禁遮罩关闭契约；新增 §6.2.1a 用量**剩余量**指示器（条长/百分比=剩余占比；条高 4→8px、条长 100%→5.5rem；电池色谱）；提醒栏删 intro /「始终提醒」呈现块、开关 hint 压到一行                                                                                                                                                                                                                                          |
 | v1.33  | 2026-12-10 | **批 3E**：§6.3 Vault/Review 页壳 padding·侧栏 176·副标题字号对齐；官网 `.ui-btn` / `account__sign-out` 圆角 `--radius`；落地 `--text-reading-*` 并收口摘录 Markdown / Detail 原文裸 px；版本头与组件清单对齐批 2A–2C 已落地项（`AppInput`/`AppCheckbox`/`AppRadioGroup`/`AppFieldRow`；`AppSelect` 暂缓；Modal 默认禁点遮罩；框选 Shadow）                                                                                                              |
 | v1.32  | 2026-12-10 | **批 2C**：`AppModal` `closeOnBackdrop` 默认 false；`AppButton`/`AppMenuButton` 圆角 `--radius`、outlined 字色 on-surface、菜单补 tonal/text、禁悬停预展开、disabled 对齐 chrome；`AppConfirmModal` 非 danger 确认默认 filled、危险初焦取消；Toast 停表续计 + Host 去重复 aria-live；右对齐双按钮左取消右主操作收口                                                                                                                                      |
 | v1.31  | 2026-12-10 | **批 2B**：落地 `AppCheckbox` / `AppRadioGroup` / `AppFieldRow`；Settings 裸 checkbox/radio 与可无损 field-row 收口；`AppSelect` 矩阵标暂缓（无表单选择消费方）；figma-index 登记三原语                                                                                                                                                                                                                                                                  |
