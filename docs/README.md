@@ -90,8 +90,9 @@
 
 **合入与门禁：**
 
+- [`engineering/门禁地图.md`](./engineering/门禁地图.md) — **现行门禁单一索引权威**（L1/L2/L3 · hooks · CI · 周检 · SL/ES/G）
 - [`.github/pull_request_template.md`](../.github/pull_request_template.md) — PR 勾选清单（§1.1 验收归属）
 - [`.cursor/hooks.json`](../.cursor/hooks.json) — Agent 破坏性 git 拦截与 MCP 写门禁（见 [`.cursor/hooks/README.md`](../.cursor/hooks/README.md)）
-- [`engineering/background-message-types.registry`](./engineering/background-message-types.registry) + `bun run doc:check` — message type / CURRENT 漂移门禁
+- [`engineering/background-message-types.registry`](./engineering/background-message-types.registry) + `bun run doc:check:all` — message type / CURRENT / GATE-01 / ES-1 / 图 registry
 - `bun run doc:check:consistency` — 代码 ↔ 文档一致性门禁（验证 ADR-001/004/005/007/012 等关键架构约束在代码中可被验证）
 - `bun run docs:check-diagrams` — Mermaid 清单 / 锚点 / 结构语法（含于 `doc:check:all`）

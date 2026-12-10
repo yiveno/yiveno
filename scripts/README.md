@@ -1,25 +1,30 @@
 # Scripts 目录
 
-> 本目录包含 Yiveno 仓库的自动化脚本，分为**门禁脚本**（CI / git hook 强制）和**工具脚本**（按需使用）。
+> 本目录包含 Yiveno 仓库的自动化脚本，分为**门禁脚本**（CI / git hook 强制）和**工具脚本**（按需使用）。  
+> **现行门禁单一索引：** [`docs/engineering/门禁地图.md`](../docs/engineering/门禁地图.md)（本 README 只列脚本入口，不复制 L1/L2/L3 整表）。
 
 ---
 
 ## 总览
 
-| 脚本                             | 触发                                         | 类别                                           |
-| -------------------------------- | -------------------------------------------- | ---------------------------------------------- |
-| `check-doc-drift.mjs`            | `doc:check`                                  | CI 门禁                                        |
-| `check-doc-code-consistency.mjs` | `doc:check:consistency`                      | CI 门禁                                        |
-| `sync-diagrams.mjs`              | `docs:sync-diagrams` / `docs:check-diagrams` | CI（经 `doc:check:all`） / Agent 工具          |
-| `diagram-change-impact.mjs`      | `docs:diagram-impact`                        | Agent 工具（**不**改图、**不**进 CI 失败门禁） |
-| `check-commit-message.mjs`       | `.husky/commit-msg`                          | git 门禁                                       |
-| （根 `bunx knip`）               | `knip*`                                      | CI 门禁                                        |
-| `dev-env.mjs`                    | `env:sync*` / `env:check*`                   | 工具                                           |
-| `sync-ide-boot.mjs`              | `sync:ide-boot`                              | 工具                                           |
-| `sync-brand-assets.mjs`          | `sync:brand-assets`                          | 工具                                           |
-| `setup-git-lfs.sh`               | `setup:git-lfs`                              | 工具                                           |
-| `tte-summarize-telemetry.mjs`    | `tte:summarize`                              | 研究工具                                       |
-| `dev-green-check.mjs`            | `dev:check`                                  | 本地绿检                                       |
+| 脚本                                 | 触发                                         | 类别                                           |
+| ------------------------------------ | -------------------------------------------- | ---------------------------------------------- |
+| `check-doc-drift.mjs`                | `doc:check`（经 `doc:check:all`）            | CI / pre-push 门禁                             |
+| `check-doc-code-consistency.mjs`     | `doc:check:consistency`                      | CI 门禁                                        |
+| `check-eslint-architecture-gate.mjs` | `doc:check` 内调（GATE-01）                  | CI 门禁                                        |
+| `check-es1-vue-template-gate.mjs`    | `doc:check` 内调（ES-1）                     | CI 门禁                                        |
+| `check-env-contract.mjs`             | `env:contract:check`                         | CI / pre-push 门禁                             |
+| `sync-diagrams.mjs`                  | `docs:sync-diagrams` / `docs:check-diagrams` | CI（经 `doc:check:all`） / Agent 工具          |
+| `diagram-change-impact.mjs`          | `docs:diagram-impact`                        | Agent 工具（**不**改图、**不**进 CI 失败门禁） |
+| `check-commit-message.mjs`           | `.husky/commit-msg`                          | git 门禁                                       |
+| `check-rag-memorysim-blobs.mjs`      | `.husky/pre-commit`                          | git 门禁                                       |
+| `run-knip.mjs`                       | `knip` / `knip:extension`                    | CI / 周检门禁（固定仓根 cwd）                  |
+| `dev-env.mjs`                        | `env:sync*` / `env:check*`                   | 工具                                           |
+| `sync-ide-boot.mjs`                  | `sync:ide-boot`                              | 工具                                           |
+| `sync-brand-assets.mjs`              | `sync:brand-assets`                          | 工具                                           |
+| `setup-git-lfs.sh`                   | `setup:git-lfs`                              | 工具                                           |
+| `tte-summarize-telemetry.mjs`        | `tte:summarize`                              | 研究工具                                       |
+| `dev-green-check.mjs`                | `dev:check`                                  | 本地绿检                                       |
 
 ---
 
@@ -27,7 +32,7 @@
 
 ### `doc:check` → `check-doc-drift.mjs`
 
-**作用：** 防止 message type 在 registry / handler / schema / 产品文档 §4 之间漂移。
+**作用：** 防止 message type / CURRENT / session-boot / ESLint 铁律在文档与代码之间漂移。**只读校验**（漂移则 exit 1；**不**自动改写文件）。session-boot 同步写入用 `bun run sync:ide-boot`（无 `--check`）。
 
 **校验项：**
 
@@ -35,15 +40,20 @@
 - `message-handler.ts` 中的 type 在 `core/messaging/*.ts` 中有 Zod schema 定义
 - 产品文档 §4 核心 type 已在 registry 中登记
 - `CURRENT.md` 存在且包含「最后更新：YYYY-MM-DD」
+- `session-boot.mdc`「当下」块与 CURRENT 同步（内调 `sync-ide-boot.mjs --check`）
+- **GATE-01**：`check-eslint-architecture-gate.mjs`（仓根 / extension cwd 铁律一致 + 红绿探针）
+- **ES-1**：`check-es1-vue-template-gate.mjs`（allowlist ≤10 + 红绿探针）
 
 **运行：**
 
 ```bash
-bun run doc:check                    # 写入（如有漂移则先同步）
-bun run doc:check --check            # 仅校验，漂移则 exit 1
+bun run doc:check                    # 仅校验；漂移 / 铁律失败 → exit 1
+bun run doc:check:all                # = doc:check + doc:check:consistency + docs:check-diagrams
+bun run sync:ide-boot                # 需要写入 session-boot 时另跑
+bun run sync:ide-boot --check        # 仅校验 session-boot ↔ CURRENT
 ```
 
-**CI：** push / PR 时自动执行（`.github/workflows/ci.yml`）。
+**CI / pre-push：** 走 `doc:check:all`（`.github/workflows/ci.yml` quality-check；`.husky/pre-push` 常驻）。
 
 ---
 
@@ -119,23 +129,24 @@ bun run docs:diagram-impact --base HEAD --id runtime.omnibox-offline-recall
 
 ---
 
-### `knip`（根 `devDependencies`）
+### `knip` → `run-knip.mjs`（根 `devDependencies`）
 
 **作用：** 未使用代码检测（死文件、未引用导出、未声明依赖等）。
 
-**说明：** zod 4 起与 knip `zod/mini` 兼容，直接 `bunx knip -D .`（历史隔离脚本 `knip-runner.mjs` 已删除）。
+**说明：** 包装脚本**固定仓根 cwd + 显式 `knip.json`**，避免在 `extension/` 子目录误跑得到假数字。zod 4 起与 knip `zod/mini` 兼容。汇报须写全口径（如 `bun run knip` / `bun run knip -- --production`），禁止简写漏 cwd。
 
 **运行：**
 
 ```bash
-bun run knip              # 分 workspace
-bun run knip:extension           # 仅 extension
-bunx knip -D . --workspace worker           # 仅 worker
-bunx knip -D . --workspace website          # 仅 website
-bunx knip -D . --no-exit-code       # 全量报告，不 exit 1
+bun run knip                         # 全口径（CI / 周检 W-1）
+bun run knip:extension               # 仅 extension workspace
+bun run knip -- --workspace worker   # 仅 worker
+bun run knip -- --workspace website  # 仅 website
+bun run knip -- --production         # L3 周检记录（入口图未调完前可红）
+bun run knip -- --no-exit-code       # 全量报告，不 exit 1
 ```
 
-**CI：** push / PR 时执行（`.github/workflows/ci.yml`）。
+**CI：** push / PR `quality-check`；周检见下「Workflows」。
 
 ---
 
@@ -305,6 +316,16 @@ bun run check:commit-message -- .git/COMMIT_EDITMSG  # 手动调试
 ---
 
 ## GitHub Actions Workflows（`.github/workflows/`）
+
+> 门禁层级与命令权威表：[`docs/engineering/门禁地图.md`](../docs/engineering/门禁地图.md)。此处只做路径索引。
+
+| Workflow                                                                      | 触发                        | 职责摘要                                                                                         |
+| ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| [`ci.yml`](../.github/workflows/ci.yml)                                       | PR / push `main`            | 三 job：`quality-check` · `build-test` · `secrets-scan`（增量）                                  |
+| [`knip.yml`](../.github/workflows/knip.yml)                                   | 每周一 UTC 02:00 + dispatch | 全口径 knip · `knip --production`（L3 记录）· `bun audit`（high/critical 拦）· secrets-scan-full |
+| [`recall-real-eval.yml`](../.github/workflows/recall-real-eval.yml)           | 每周一 UTC 06:00 + dispatch | 真实 BGE 消融；**不**挡 PR                                                                       |
+| [`api-health.yml`](../.github/workflows/api-health.yml)                       | 调度 / dispatch             | API 健康探针                                                                                     |
+| [`yiveno-api-keep-alive.yml`](../.github/workflows/yiveno-api-keep-alive.yml) | 每 12h + dispatch           | 防 Supabase 免费计划休眠                                                                         |
 
 ### `yiveno-api-keep-alive.yml`
 

@@ -40,6 +40,6 @@ Yiveno 维护者当前 AI 编程工具 = **Cursor**（唯一激活的 IDE 入口
 - **换波次**：只改 `docs/product/CURRENT.md` → `bun run sync:ide-boot`。
 - **不可逆架构决策**：补 ADR 到 `docs/architecture/decisions/`。
 - **每会话首条**：复制 [`docs/product/AGENT-TASK-BRIEF.template.md`](./docs/product/AGENT-TASK-BRIEF.template.md) 填 scope。
-- **CI 门禁**：`bun run doc:check`（含 `sync:ide-boot --check`）。
+- **CI / 本地门禁**：单一索引 [`docs/engineering/门禁地图.md`](./docs/engineering/门禁地图.md)（hooks 三件 · CI 三 job · 周检 · SL/ES/G）。常用：`bun run doc:check:all`（含 `doc:check` → session-boot / GATE-01 / ES-1）、`env:contract:check`、`lint:check`、全口径 `bun run knip`、`test:run` / `test:must`。细则 `.cursor/rules/ci-and-tooling.mdc`。
 
 详细索引：[`.cursor/rules/README.md`](./.cursor/rules/README.md) · [`docs/README.md`](./docs/README.md) · [`CHROMEWEBSTORE.md`](./CHROMEWEBSTORE.md)（Chrome 上架）· [`EDGEADDONS.md`](./EDGEADDONS.md)（Edge Add-ons · ADR-020）· [`ADR-013`](./docs/architecture/decisions/ADR-013-ai-collaboration-scaffolding.md)（脚手架收敛决策）· Org 共用规则 [`yiveno/agent-rules`](https://github.com/yiveno/agent-rules)（L0 sync；说明见 [`docs/engineering/org-agent-rules/`](./docs/engineering/org-agent-rules/README.md)）。

@@ -24,8 +24,86 @@ jobs:
       - name: 📦 安装依赖
         run: bun install --frozen-lockfile
 
-      - name: 🔍 运行 Knip（阻断模式）
+      - name: 🔍 运行 Knip（阻断模式 · 全口径）
         run: bun run knip
+
+  # L3 周期审计：production 入口图未单独调参前可红；只记录，不挡同级周检其它 job
+  knip-production:
+    name: Knip --production（L3 记录）
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: 1.4.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Knip --production（记录全量输出；失败不挡周检 sibling）
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          echo "L3 knip --production：全口径命令 = bun run knip -- --production"
+          set +e
+          bun run knip -- --production 2>&1 | tee knip-production-report.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "knip --production exit=${status}"
+          exit "${status}"
+
+      - name: Upload knip --production report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: knip-production-${{ github.run_id }}
+          path: knip-production-report.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # L3：moderate 以下只记录；high / critical 拦周检
+  deps-audit:
+    name: bun audit（high/critical 拦）
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: 1.4.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: bun audit 全量记录（含 moderate / low）
+        run: |
+          set -euo pipefail
+          echo "L3 bun audit 全量记录（不因 moderate 失败）"
+          bun audit 2>&1 | tee bun-audit-full-report.txt || true
+
+      - name: bun audit --audit-level=high（仅 high/critical 拦）
+        run: |
+          set -euo pipefail
+          echo "拦截口径：bun audit --audit-level=high"
+          bun audit --audit-level=high
+
+      - name: Upload bun audit full report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bun-audit-full-${{ github.run_id }}
+          path: bun-audit-full-report.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
   # GATE-05：全历史 secrets 周扫（ci.yml secrets-scan 改为增量）；与 knip 同级周期
   secrets-scan-full:

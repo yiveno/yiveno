@@ -253,7 +253,7 @@ UI 消息 shape（必须）：
 - `chrome.bookmarks.*` / `chrome.tabs.*` / `contextMenus` 等：仅 `extension/src/background/**`（及 SW 调用的 `infrastructure/browser/*`）。
 - UI：`extension/src/infrastructure/messaging/background-client.ts`，禁止直连 IndexedDB / 原生 Chrome 数据 API。
 - **禁止发明**新 message `type`：先改 `extension/src/core/messaging/*` 再接线。
-- **DDD 边界机器强制**（`eslint.config.js` 现状，2026-09 补齐）：`core/` 无 chrome.* / window.localStorage 调用；`core/` 与 UI 直连 IndexedDB 阻断；`infrastructure/{非 ui}/**` 禁依赖 .vue；message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ `docs/engineering/background-message-types.registry` 由 `bun run doc:check` 校验。AI agent 改动违反上述会被 lint / doc:check 拦下。
+- **DDD 边界机器强制**（`eslint.config.js` · **GATE-01 / Queue 2A**）：`files` glob **相对仓根、与 cwd 无关**；`no-restricted-imports` / `no-restricted-syntax` **按层一块合并**（禁止后块整块覆盖）。生效面：`core/` 无 chrome.* / window.localStorage；`core/` 与 UI 直连 IndexedDB 阻断；presentation 禁 `chrome.bookmarks` / `chrome.tabs`；`infrastructure/{非 ui}/**` 禁依赖 .vue；禁直连 `@supabase/supabase-js`（走 adapter）。**防复发：** `bun run doc:check` → `scripts/check-eslint-architecture-gate.mjs`（仓根 / `extension/` 两种 cwd print-config 一致 + 红绿探针）。message type ↔ handler ↔ schema ↔ 产品文档 §4 ↔ registry 同由 `doc:check` 校验。违反 → `lint:check` / `doc:check` 红。
 
 ### 2. DDD 分层
 

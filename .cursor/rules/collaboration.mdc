@@ -57,6 +57,31 @@ alwaysApply: true
 - **一次一批**：同一时刻只有一个 Cursor 批次在改代码。开工前先确认锁空闲、无其他批次在跑，否则停下来汇报。
 - **定锚**：开工先跑 `git log` + `git status` + 门禁实测；锚不上（HEAD 不是预期、或工作区有预期外的改动、或门禁数字对不上）就停，不要按记忆里的基线数字硬做。
 
+### 定锚 · Step 0 分级停手（硬规则）
+
+每批提示词的 **Step 0** 必须实测并贴出：`HEAD`、`git status`、下列 **L1** 门禁结果。权威门禁表见 [`docs/engineering/门禁地图.md`](../../docs/engineering/门禁地图.md)。
+
+| 条件 | 动作 |
+| --- | --- |
+| 工作区**不干净**（有预期外未提交改动） | **硬停**；汇报 status，不改码 |
+| 任一 **L1** 在改动前红 | **硬停**；贴失败命令与尾部输出，不改码 |
+| L3 周期审计红（周检 / real-eval 等） | **不停手**；汇报证据即可（除非本批 In 要求处置） |
+
+**L1 改动前必测（全绿才开工）：**
+
+1. `bun run typecheck`
+2. `bun run test:run`
+3. `bun run test:must`
+4. `bun run i18n:check`
+5. `bun run env:contract:check`
+6. `bun run doc:check:all`
+7. 全口径 `bun run knip`（包装固定仓根；**禁止**汇报简写漏 cwd）
+8. `bun run lint:check`（全仓 0）
+
+**存量红豁免已收回：** Queue 1 清零后，**禁止**再登记「lint/knip 存量基线、带红继续」。L1 红 = 硬停。
+
+**knip 汇报口径：** 必须写全命令（例：`bun run knip`、`bun run knip -- --production`），禁止只写「knip 绿」而不标明是否全口径 / 是否 `--production`。
+
 ## 版本库
 
 - **版本库**：执行提示词收尾若写明 commit + push，照做；未写明时不擅自 commit / push，也不主动问「要不要 commit / push」。
