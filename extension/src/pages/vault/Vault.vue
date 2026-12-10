@@ -121,6 +121,8 @@ import {
 } from '@/pages/vault/vault-batch-selection'
 import {
   formatVaultBatchCountBadge,
+  resolveVaultHeaderCountMode,
+  resolveVaultToolbarBrowseActions,
   resolveVaultToolbarChromeGroup
 } from '@/pages/vault/vault-toolbar-chrome'
 import {
@@ -231,14 +233,6 @@ const exportableDetailExportIds = computed(() => {
   return listRows.value.filter(row => !row.chromeOnly).map(row => row.id)
 })
 
-/** 导出钮可用：树浏览按书签计数；平铺按可导出条目（排除 chromeOnly）。 */
-const hasExportableVaultItems = computed(() => {
-  if (showingBookmarkTreeBrowse.value) {
-    return (bookmarkIndex.value?.bookmarkCount ?? 0) > 0
-  }
-  return exportableDetailExportIds.value.length > 0
-})
-
 function rebuildListRows(): void {
   listRows.value = buildExcerptVaultListRows(items.value)
 }
@@ -273,17 +267,23 @@ const showAssetTotal = computed(() => loadState.value === 'ready')
 /** 拆分 vault_asset_total 前后缀用的哨兵（不出现在正式文案里）。 */
 const ASSET_TOTAL_SENTINEL = '\uE000'
 
-/** 读屏用终值整句（不播报滚动中间值）。 */
+/** 页头计数模式：浏览=共 N 项；编辑=已选纯数字。 */
+const headerCountMode = computed(() => resolveVaultHeaderCountMode(detailExportMode.value))
+
+/** 读屏用终值整句（不播报滚动中间值）；编辑态改播已选。 */
 const assetTotalAriaLabel = computed(() => {
   if (!showAssetTotal.value) {
     return ''
   }
+  if (headerCountMode.value === 'selected_count') {
+    return t('vault_batch_selected_count', [String(detailExportSelectedCount.value)])
+  }
   return t('vault_asset_total', [String(listTotal.value)])
 })
 
-/** 视觉：按占位拆前后缀，中间槽位交给 AppAnimatedNumber。 */
+/** 视觉：按占位拆前后缀，中间槽位交给 AppAnimatedNumber（仅共 N 项态）。 */
 const assetTotalParts = computed(() => {
-  if (!showAssetTotal.value) {
+  if (!showAssetTotal.value || headerCountMode.value === 'selected_count') {
     return { prefix: '', suffix: '' }
   }
   return splitI18nAroundSubstitution(
@@ -443,17 +443,19 @@ function bumpDetailExportSelectionRevision(): void {
   detailExportSelectionRevision.value += 1
 }
 
-/** 操作模式：已选 N 读屏播报（可见角标仅数字）。 */
-const batchSelectedStatusLabel = computed(() =>
-  t('vault_batch_selected_count', [String(detailExportSelectedCount.value)])
-)
-
+/** 编辑态已选可见字面（页头纯数字；读屏走 assetTotalAriaLabel）。 */
 const batchCountBadgeText = computed(() =>
   formatVaultBatchCountBadge(detailExportSelectedCount.value)
 )
 
-/** 顶栏 chrome 组：浏览 / 操作整组替换。 */
+/** 顶栏 chrome 组：显示 / 编辑整组替换。 */
 const toolbarChromeGroup = computed(() => resolveVaultToolbarChromeGroup(detailExportMode.value))
+
+/** 显示组按 tab 露出的操作（搜索恒在；树展开另门控）。 */
+const toolbarBrowseActions = computed(() => resolveVaultToolbarBrowseActions(activeFilter.value))
+
+const showToolbarAdd = computed(() => toolbarBrowseActions.value.includes('add'))
+const showToolbarEdit = computed(() => toolbarBrowseActions.value.includes('edit'))
 
 const batchActionsEnabled = computed(() =>
   isVaultBatchActionEnabled(detailExportSelectedCount.value)
@@ -507,52 +509,42 @@ function handleTreeExpandToggleClick(): void {
   vaultResultContentRef.value?.applyTreeExpandToggle()
 }
 
-/** 导出钮：浏览=全部；操作=所选 N；文案随模式切换。 */
-const vaultExportMenuLabel = computed(() => {
-  if (detailExportMode.value) {
-    return t('vault_export_selected', [String(detailExportSelectedCount.value)])
-  }
-  return t('vault_export_all')
-})
+/** 导出钮（仅编辑态）：所选 N；语义统一为「导出」而非「下载」。 */
+const vaultExportMenuLabel = computed(() =>
+  t('vault_export_selected', [String(detailExportSelectedCount.value)])
+)
 
 const vaultExportMenuHint = computed(() => {
-  if (detailExportMode.value) {
-    if (!batchActionsEnabled.value) {
-      return batchActionsDisabledHint.value
-    }
-    return t('vault_export_selected_hint', [String(detailExportSelectedCount.value)])
+  if (!batchActionsEnabled.value) {
+    return batchActionsDisabledHint.value
   }
-  if (!hasExportableVaultItems.value) {
-    return t('detail_export_unavailable_hint')
-  }
-  return t('vault_export_all_hint')
+  return t('vault_export_selected_hint', [String(detailExportSelectedCount.value)])
 })
 
 const vaultExportMenuDisabled = computed(() => {
   if (detailExportExporting.value || loadState.value !== 'ready') {
     return true
   }
-  if (detailExportMode.value) {
-    return !batchActionsEnabled.value
-  }
-  return !hasExportableVaultItems.value
+  return !batchActionsEnabled.value
 })
 
 const vaultExportFormatMenuItems = computed(() => [
   {
-    id: 'copy:markdown',
-    label: `${t('detail_export_copy')} · ${t('detail_export_format_markdown')}`
-  },
-  { id: 'copy:json', label: `${t('detail_export_copy')} · ${t('detail_export_format_json')}` },
-  {
     id: 'download:markdown',
-    label: `${t('detail_export_download')} · ${t('detail_export_format_markdown')}`
+    label: `${t('vault_export')} · ${t('detail_export_format_markdown')}`
   },
   {
     id: 'download:json',
-    label: `${t('detail_export_download')} · ${t('detail_export_format_json')}`
+    label: `${t('vault_export')} · ${t('detail_export_format_json')}`
   }
 ])
+
+const vaultBatchCopyHint = computed(() => {
+  if (!batchActionsEnabled.value) {
+    return batchActionsDisabledHint.value
+  }
+  return t('vault_batch_copy_hint', [String(detailExportSelectedCount.value)])
+})
 
 /** 当前选中 id → 类型（仅可见可选项；树浏览一律书签）。 */
 const selectedIdToKind = computed(() => {
@@ -610,13 +602,18 @@ function handleBatchSelectAllOrClear(): void {
 
 function handleVaultExportMenuSelect(id: string): void {
   const [channel, format] = id.split(':')
-  if (
-    (channel !== 'copy' && channel !== 'download') ||
-    (format !== 'markdown' && format !== 'json')
-  ) {
+  if (channel !== 'download' || (format !== 'markdown' && format !== 'json')) {
     return
   }
-  void runDetailExportAction(format, channel)
+  void runDetailExportAction(format, 'download')
+}
+
+/** 编辑态复制 icon：所选 → 剪贴板（Markdown）；成功 toast。 */
+function handleVaultBatchCopy(): void {
+  if (!batchActionsEnabled.value) {
+    return
+  }
+  void runDetailExportAction('markdown', 'copy')
 }
 
 const activeFilterDef = computed(() => resolveVaultTypeFilter(activeFilter.value))
@@ -704,12 +701,11 @@ async function runDetailExportAction(
   format: 'json' | 'markdown',
   channel: 'copy' | 'download'
 ): Promise<void> {
-  if (detailExportExporting.value) {
+  if (detailExportExporting.value || !detailExportMode.value) {
     return
   }
-  const ids = detailExportMode.value
-    ? [...selectedDetailExportIds.value]
-    : [...exportableDetailExportIds.value]
+  // 导出/复制范围 = 已选（显示态不再有导出入口）
+  const ids = [...selectedDetailExportIds.value]
   if (ids.length < 1) {
     return
   }
@@ -724,7 +720,7 @@ async function runDetailExportAction(
       return
     }
     showToastSuccess(
-      channel === 'copy' ? t('detail_export_copy_success') : t('detail_export_download_success')
+      channel === 'copy' ? t('detail_export_copy_success') : t('vault_export_success')
     )
   } catch {
     showToastError(t('error_detail_export_operation_failed'))
@@ -1548,9 +1544,17 @@ onUnmounted(() => {
             v-if="showAssetTotal"
             class="vault-asset-total"
             role="status"
+            aria-live="polite"
             :aria-label="assetTotalAriaLabel"
+            :data-testid="
+              headerCountMode === 'selected_count' ? 'vault-batch-count-badge' : undefined
+            "
           >
-            <span aria-hidden="true"
+            <!-- 编辑态：已选纯数字；浏览态：共 N 项。同槽同高 → 模式切换零跳位 -->
+            <span v-if="headerCountMode === 'selected_count'" aria-hidden="true">{{
+              batchCountBadgeText
+            }}</span>
+            <span v-else aria-hidden="true"
               >{{ assetTotalParts.prefix }}<AppAnimatedNumber :value="listTotal" />{{
                 assetTotalParts.suffix
               }}</span
@@ -1563,7 +1567,7 @@ onUnmounted(() => {
             aria-hidden="true"
           />
           <div class="vault-panel-header-actions">
-            <!-- 浏览组：搜索 + 展开收起 + 手动摘录 + 批量 + 导出 -->
+            <!-- 显示组：按 tab 露出搜索 / 新增 / 编辑；书签树展开紧挨搜索右侧 -->
             <template v-if="toolbarChromeGroup === 'browse'">
               <div
                 class="vault-toolbar-search"
@@ -1624,7 +1628,7 @@ onUnmounted(() => {
                 <AppIcon :name="treeExpandToggleState.icon" size="22px" />
               </AppIconButton>
               <AppIconButton
-                v-if="activeFilter === 'text_excerpt'"
+                v-if="showToolbarAdd"
                 type="button"
                 class="vault-manual-excerpt-btn"
                 :title="t('manual_excerpt_open_aria')"
@@ -1634,6 +1638,7 @@ onUnmounted(() => {
                 <AppIcon name="plus" size="22px" />
               </AppIconButton>
               <AppIconButton
+                v-if="showToolbarEdit"
                 type="button"
                 class="vault-batch-enter-btn"
                 data-testid="vault-batch-enter"
@@ -1644,33 +1649,19 @@ onUnmounted(() => {
               >
                 <AppIcon name="list_checks" size="22px" />
               </AppIconButton>
-              <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
-                <AppMenuButton
-                  class="vault-export-menu-btn"
-                  :label="vaultExportMenuLabel"
-                  icon="download"
-                  icon-only
-                  variant="outlined"
-                  placement="bottom"
-                  :items="vaultExportFormatMenuItems"
-                  :disabled="vaultExportMenuDisabled"
-                  :aria-label="vaultExportMenuHint"
-                  @select="handleVaultExportMenuSelect"
-                />
-              </span>
             </template>
 
-            <!-- 操作组：计数角标 + 删除 + 导出 + 全选 + 退出；隐藏搜索与浏览 icon -->
+            <!-- 编辑组：退出 → 删除 → 导出 → 复制 → 全选；隐藏搜索与显示组 -->
             <template v-else>
-              <span
-                class="vault-batch-count-badge"
-                role="status"
-                aria-live="polite"
-                :aria-label="batchSelectedStatusLabel"
-                data-testid="vault-batch-count-badge"
+              <AppIconButton
+                type="button"
+                data-testid="vault-batch-exit"
+                :title="t('vault_batch_exit_aria')"
+                :aria-label="t('vault_batch_exit_aria')"
+                @click="exitBatchMode"
               >
-                <span aria-hidden="true">{{ batchCountBadgeText }}</span>
-              </span>
+                <AppIcon name="close" size="22px" />
+              </AppIconButton>
               <AppIconButton
                 type="button"
                 tone="danger"
@@ -1695,9 +1686,20 @@ onUnmounted(() => {
                   :items="vaultExportFormatMenuItems"
                   :disabled="vaultExportMenuDisabled"
                   :aria-label="vaultExportMenuHint"
+                  data-testid="vault-batch-export"
                   @select="handleVaultExportMenuSelect"
                 />
               </span>
+              <AppIconButton
+                type="button"
+                data-testid="vault-batch-copy"
+                :disabled="!batchActionsEnabled || detailExportExporting"
+                :title="vaultBatchCopyHint"
+                :aria-label="batchActionsEnabled ? t('vault_batch_copy') : batchActionsDisabledHint"
+                @click="handleVaultBatchCopy"
+              >
+                <AppIcon name="content_copy" size="22px" />
+              </AppIconButton>
               <AppIconButton
                 type="button"
                 data-testid="vault-batch-select-all"
@@ -1707,15 +1709,6 @@ onUnmounted(() => {
                 @click="handleBatchSelectAllOrClear"
               >
                 <AppIcon name="list_checks" size="22px" />
-              </AppIconButton>
-              <AppIconButton
-                type="button"
-                data-testid="vault-batch-exit"
-                :title="t('common_cancel')"
-                :aria-label="t('common_cancel')"
-                @click="exitBatchMode"
-              >
-                <AppIcon name="close" size="22px" />
               </AppIconButton>
             </template>
           </div>
@@ -2058,26 +2051,6 @@ onUnmounted(() => {
     var(--accent) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
-}
-
-/* 操作组：已选计数纯数字角标（读屏走 aria-label） */
-.vault-batch-count-badge {
-  display: inline-flex;
-  flex-shrink: 0;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 var(--space-2xs);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
-  font-size: var(--text-meta);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-  background: transparent;
 }
 
 .vault-export-menu-wrap {

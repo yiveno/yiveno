@@ -15,6 +15,7 @@ export const APP_ICON_NAMES = [
   'bookmark',
   'bookmark_add',
   'celebration',
+  'check',
   'check_circle',
   'close',
   'chevron_right',
@@ -83,6 +84,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   bookmark: 'Bookmark',
   bookmark_add: 'BookmarkPlus',
   celebration: 'PartyPopper',
+  check: 'Check',
   check_circle: 'CircleCheck',
   close: 'X',
   chevron_right: 'ChevronRight',
@@ -208,6 +210,7 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
       }
     ]
   ] as const,
+  check: [['path', { d: 'M20 6 9 17l-5-5' }]] as const,
   check_circle: [
     ['circle', { cx: '12', cy: '12', r: '10' }],
     ['path', { d: 'm9 12 2 2 4-4' }]

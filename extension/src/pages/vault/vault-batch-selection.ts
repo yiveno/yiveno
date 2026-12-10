@@ -85,7 +85,10 @@ export function applyVaultBatchSelectAllOrClear(
   return new Set(visibleIds)
 }
 
-/** 导出范围：浏览=当前视图全部可导出；操作=已选。 */
+/**
+ * 导出范围语义对照（批 V4：UI 仅编辑态有导出入口，实际恒走 selected）。
+ * browse→all_in_view 保留作对照，不表示显示态仍有导出。
+ */
 export function resolveVaultExportScopeMode(uiMode: VaultBatchUiMode): 'all_in_view' | 'selected' {
   return uiMode === 'browse' ? 'all_in_view' : 'selected'
 }

@@ -2457,13 +2457,16 @@
     "message": "加载出错了。请再试一次。"
   },
   "vault_batch_enter": {
-    "message": "批量"
+    "message": "编辑"
   },
   "vault_batch_enter_aria": {
-    "message": "进入批量操作"
+    "message": "进入编辑"
   },
   "vault_batch_enter_hint": {
-    "message": "勾选多项后删除或导出"
+    "message": "勾选多项后删除、导出或复制"
+  },
+  "vault_batch_exit_aria": {
+    "message": "退出编辑"
   },
   "vault_batch_selected_count": {
     "message": "已选 $count$ 项",
@@ -2488,6 +2491,18 @@
   },
   "vault_batch_delete": {
     "message": "删除"
+  },
+  "vault_batch_copy": {
+    "message": "复制"
+  },
+  "vault_batch_copy_hint": {
+    "message": "复制已选的 $count$ 项到剪贴板",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
   },
   "vault_batch_actions_disabled_hint": {
     "message": "请先选中至少一项"
@@ -2515,6 +2530,9 @@
       }
     }
   },
+  "vault_export": {
+    "message": "导出"
+  },
   "vault_export_all": {
     "message": "导出全部"
   },
@@ -2538,6 +2556,9 @@
         "example": "3"
       }
     }
+  },
+  "vault_export_success": {
+    "message": "已开始导出"
   },
   "vault_delete_confirm": {
     "message": "删除这条摘录？之后将无法再找到它。"

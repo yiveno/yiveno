@@ -103,7 +103,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       />
 
       <div class="app-vault-item-card__content">
-        <!-- 操作模式：角标勾占位预留（overlay，不占流式宽 → 模式切换零跳位） -->
+        <!-- 编辑态：Telegram 式圆形对号（overlay，不占流式宽 → 模式切换零跳位） -->
         <span
           v-if="props.detailExportActive === true"
           class="app-vault-item-card__selected-mark"
@@ -112,8 +112,12 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
           }"
           aria-hidden="true"
         >
-          <AppIcon v-if="props.detailExportSelected === true" name="check_circle" size="16px" />
-          <span v-else class="app-vault-item-card__checkbox-empty" />
+          <AppIcon
+            v-if="props.detailExportSelected === true"
+            class="app-vault-item-card__selected-check"
+            name="check"
+            size="12px"
+          />
         </span>
 
         <!-- 标题区；操作绝对定位不占行高（触控 28px 零重排） -->
@@ -288,6 +292,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
+/* Telegram 式多选：空圆占位；选中 = accent 圆底 + 对号（on-accent） */
 .app-vault-item-card__selected-mark {
   position: absolute;
   top: var(--space-xs);
@@ -296,23 +301,25 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  width: 16px;
-  height: 16px;
-  color: var(--on-surface-muted);
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-control);
+  border-radius: var(--radius-full);
+  color: transparent;
+  background: var(--surface);
   pointer-events: none;
 }
 
 .app-vault-item-card__selected-mark--on {
-  color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
-.app-vault-item-card__checkbox-empty {
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--border-control);
-  border-radius: var(--radius-xs);
-  background: var(--surface);
+.app-vault-item-card__selected-check {
+  display: block;
+  flex-shrink: 0;
 }
 
 /* 尺寸由槽位内容决定（混排类型位 24px / 书签树 favicon 等） */

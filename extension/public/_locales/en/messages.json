@@ -2460,13 +2460,16 @@
     "message": "Something went wrong loading this. Try again."
   },
   "vault_batch_enter": {
-    "message": "Batch"
+    "message": "Edit"
   },
   "vault_batch_enter_aria": {
-    "message": "Enter batch mode"
+    "message": "Enter edit mode"
   },
   "vault_batch_enter_hint": {
-    "message": "Select multiple items to delete or export"
+    "message": "Select items to delete, export, or copy"
+  },
+  "vault_batch_exit_aria": {
+    "message": "Exit edit mode"
   },
   "vault_batch_selected_count": {
     "message": "$count$ selected",
@@ -2491,6 +2494,18 @@
   },
   "vault_batch_delete": {
     "message": "Delete"
+  },
+  "vault_batch_copy": {
+    "message": "Copy"
+  },
+  "vault_batch_copy_hint": {
+    "message": "Copy $count$ selected items to clipboard",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
   },
   "vault_batch_actions_disabled_hint": {
     "message": "Select at least one item"
@@ -2518,6 +2533,9 @@
       }
     }
   },
+  "vault_export": {
+    "message": "Export"
+  },
   "vault_export_all": {
     "message": "Export all"
   },
@@ -2541,6 +2559,9 @@
         "example": "3"
       }
     }
+  },
+  "vault_export_success": {
+    "message": "Export started"
   },
   "vault_delete_confirm": {
     "message": "Delete this excerpt? You will not be able to find it afterward."
