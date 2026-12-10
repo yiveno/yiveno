@@ -14,54 +14,11 @@ const repoRoot = fileURLToPath(new URL('.', import.meta.url))
 const extensionRoot = fileURLToPath(new URL('./extension', import.meta.url))
 const websiteRoot = fileURLToPath(new URL('./website', import.meta.url))
 const probeRoot = fileURLToPath(new URL('./packages/yiveno-probe', import.meta.url))
-const isExtensionCwd = process.cwd().endsWith('/extension')
-const isWorkerCwd = process.cwd().endsWith('/worker')
-const isWebsiteCwd = process.cwd().endsWith('/website')
-const extensionTsconfigRoot = isExtensionCwd ? process.cwd() : extensionRoot
 
 /**
- * 将仓库相对路径转换为当前工作目录下的 ESLint glob。
- * 支持从 monorepo 根目录或各 workspace 子目录运行 lint。
+ * flat config 的 files/ignores 相对本文件（仓库根），与 process.cwd 无关。
+ * GATE-01：禁止按 cwd 裁成 `src/**`——从 extension/ 子目录跑时会匹配不到 `extension/src/**`。
  */
-function scopePath(repoRelativePath) {
-  if (isExtensionCwd && repoRelativePath.startsWith('extension/')) {
-    return repoRelativePath.slice('extension/'.length)
-  }
-  if (isWorkerCwd && repoRelativePath.startsWith('worker/')) {
-    return repoRelativePath.slice('worker/'.length)
-  }
-  if (isWebsiteCwd && repoRelativePath.startsWith('website/')) {
-    return repoRelativePath.slice('website/'.length)
-  }
-  return repoRelativePath
-}
-
-/**
- * ESLint flat config 的 glob：在 workspace 子目录运行时，src 前缀 glob 无法匹配嵌套路径，需转为双星号前缀。
- */
-function eslintScopePath(repoRelativePath) {
-  if (isExtensionCwd && repoRelativePath.startsWith('extension/src/')) {
-    return `**/${repoRelativePath.slice('extension/src/'.length)}`
-  }
-  // extension/tests/ 与 src 同理：子目录跑 lint 时需双星号前缀才能命中
-  if (isExtensionCwd && repoRelativePath.startsWith('extension/tests/')) {
-    return `**/tests/${repoRelativePath.slice('extension/tests/'.length)}`
-  }
-  if (isWorkerCwd && repoRelativePath.startsWith('worker/src/')) {
-    return `**/${repoRelativePath.slice('worker/src/'.length)}`
-  }
-  if (isWebsiteCwd && repoRelativePath.startsWith('website/src/')) {
-    return `**/${repoRelativePath.slice('website/src/'.length)}`
-  }
-  return scopePath(repoRelativePath)
-}
-
-function eslintScopePaths(...paths) {
-  return paths.map(eslintScopePath)
-}
-
-// files/ignores 相对 eslint.config.js 所在目录（仓库根），与 process.cwd 无关。
-// 从 extension/ 子目录跑 eslint 时若写成 src/**，会匹配不到 extension/src/**。
 const extensionVueFiles = ['extension/src/**/*.vue']
 const extensionTsFiles = ['extension/src/**/*.{ts,tsx}', 'extension/tests/**/*.{ts,tsx}']
 const extensionScriptTsFiles = ['extension/scripts/**/*.ts']
@@ -70,7 +27,7 @@ const websiteTsFiles = ['website/src/**/*.{ts,tsx}']
 const websiteVueFiles = ['website/src/**/*.vue']
 /** @yiveno/probe：DEV Console Vue（根目录 lint / lint-staged 须能解析 SFC + import type） */
 const probeVueFiles = ['packages/yiveno-probe/src/**/*.vue']
-const testFiles = eslintScopePaths(
+const testFiles = [
   'extension/src/tests/**/*.{ts,tsx,js}',
   'extension/src/**/*.test.{ts,tsx,js}',
   'extension/src/**/*.spec.{ts,tsx,js}',
@@ -80,7 +37,7 @@ const testFiles = eslintScopePaths(
   'extension/tests/**/*.spec.{ts,tsx,js}',
   'worker/src/**/*.test.{ts,tsx,js}',
   'worker/src/**/*.spec.{ts,tsx,js}'
-)
+]
 
 const vueParser = pluginVue.configs['flat/recommended'][1].languageOptions.parser
 
@@ -333,19 +290,137 @@ const backgroundImportPatterns = [
   }
 ]
 
-const supabaseImportRestriction = {
-  'no-restricted-imports': [
-    'error',
-    {
-      paths: [
-        {
-          name: '@supabase/supabase-js',
-          message: '请使用 @/infrastructure/supabase/client 而不是直接导入'
-        }
-      ]
-    }
-  ]
-}
+/** 直连 @supabase/supabase-js 禁项（须拼进各层 no-restricted-imports，不可单独后置覆盖） */
+const supabaseImportPaths = [
+  {
+    name: '@supabase/supabase-js',
+    message: '请使用 @/infrastructure/supabase/client 而不是直接导入'
+  }
+]
+
+const coreUiImportPatterns = [
+  {
+    group: [
+      '@/application/**',
+      '@/components/**',
+      '@/pages/**',
+      '@/stores/**',
+      '../application/**',
+      '../components/**',
+      '../pages/**',
+      '../stores/**'
+    ],
+    message: 'core 层禁止依赖 application / UI / store。请将纯领域逻辑保持在 core 内。'
+  }
+]
+
+const applicationUiImportPatterns = [
+  {
+    group: ['@/components/**', '@/pages/**', '../components/**', '../pages/**'],
+    message: 'application 层禁止依赖 UI 组件/页面。'
+  }
+]
+
+const indexedDbImportPatterns = [
+  {
+    group: [
+      '@/infrastructure/indexeddb/manager',
+      '@/infrastructure/indexeddb/manager.ts',
+      '**/infrastructure/indexeddb/manager',
+      '**/infrastructure/indexeddb/manager.ts',
+      '@/infrastructure/indexeddb/memory-item-repository',
+      '@/infrastructure/indexeddb/memory-item-repository.ts',
+      '@/infrastructure/indexeddb/keyword-index-repository',
+      '@/infrastructure/indexeddb/keyword-index-repository.ts',
+      '@/infrastructure/indexeddb/memory-db',
+      '@/infrastructure/indexeddb/memory-db.ts',
+      '@/infrastructure/indexeddb/memory-db-definition',
+      '@/infrastructure/indexeddb/memory-db-definition.ts',
+      '@/infrastructure/indexeddb/keyword-index-types',
+      '@/infrastructure/indexeddb/keyword-index-types.ts',
+      '**/infrastructure/indexeddb/memory-item-repository',
+      '**/infrastructure/indexeddb/memory-item-repository.ts',
+      '**/infrastructure/indexeddb/keyword-index-repository',
+      '**/infrastructure/indexeddb/keyword-index-repository.ts',
+      '**/infrastructure/indexeddb/memory-db',
+      '**/infrastructure/indexeddb/memory-db.ts',
+      '**/infrastructure/indexeddb/memory-db-definition',
+      '**/infrastructure/indexeddb/memory-db-definition.ts',
+      '**/infrastructure/indexeddb/keyword-index-types',
+      '**/infrastructure/indexeddb/keyword-index-types.ts'
+    ],
+    message:
+      'core / UI / store 层禁止直连 IndexedDB，请通过 application 层或 chrome.runtime.sendMessage。'
+  }
+]
+
+const infraVueImportPatterns = [
+  {
+    group: ['**/*.vue'],
+    message:
+      'infrastructure 子目录（除 ui/）禁止依赖 Vue 组件；UI 组件仅允许位于 infrastructure/ui/**。'
+  }
+]
+
+/** core 层 chrome / Web Storage 禁项 */
+const coreChromeSyntaxSelectors = [
+  {
+    selector: "CallExpression[callee.object.name='chrome']",
+    message:
+      'core 层禁止调用 chrome.*，请通过 infrastructure/browser adapter 或 background handler。'
+  },
+  {
+    selector: "MemberExpression[object.name='chrome'][property.name='i18n']",
+    message: 'core 层禁止访问 chrome.i18n，请通过注入的 t() 或 infrastructure/i18n 模块。'
+  },
+  {
+    selector: "CallExpression[callee.object.name='localStorage']",
+    message: 'core 层禁止使用 localStorage，请使用 chrome.storage.local 经 infrastructure。'
+  },
+  {
+    selector: "CallExpression[callee.object.name='sessionStorage']",
+    message: 'core 层禁止使用 sessionStorage，请使用 chrome.storage.session 经 infrastructure。'
+  },
+  {
+    selector: "MemberExpression[object.name='window'][property.name='localStorage']",
+    message: 'core 层禁止访问 window.localStorage，service worker 无 window。'
+  },
+  {
+    selector: "MemberExpression[object.name='window'][property.name='sessionStorage']",
+    message: 'core 层禁止访问 window.sessionStorage，service worker 无 window。'
+  }
+]
+
+/** 非 background/offscreen/browser：书签 API + Web Storage */
+const extensionBookmarksAndStorageSyntax = [
+  ...chromeBookmarksCallSelectors,
+  ...storageRestrictionSelectors
+]
+
+/** chrome.bookmarks 允许直连的层（与既有 ignores 一致） */
+const chromeBookmarksAllowedIgnores = [
+  'extension/src/background/**',
+  'extension/src/offscreen/**',
+  'extension/src/infrastructure/browser/**'
+]
+
+/** infrastructure 非 ui 子目录（禁 .vue） */
+const infrastructureNonUiFiles = [
+  'extension/src/infrastructure/identity/**/*.{ts,vue}',
+  'extension/src/infrastructure/storage/**/*.{ts,vue}',
+  'extension/src/infrastructure/ai/**/*.{ts,vue}',
+  'extension/src/infrastructure/auth/**/*.{ts,vue}',
+  'extension/src/infrastructure/browser/**/*.{ts,vue}',
+  'extension/src/infrastructure/logging/**/*.{ts,vue}',
+  'extension/src/infrastructure/analytics/**/*.{ts,vue}',
+  'extension/src/infrastructure/indexeddb/**/*.{ts,vue}',
+  'extension/src/infrastructure/messaging/**/*.{ts,vue}',
+  'extension/src/infrastructure/i18n/**/*.{ts,vue}',
+  'extension/src/infrastructure/debug/**/*.{ts,vue}',
+  'extension/src/infrastructure/recall/**/*.{ts,vue}',
+  'extension/src/infrastructure/sync/**/*.{ts,vue}',
+  'extension/src/infrastructure/mcp/**/*.{ts,vue}'
+]
 
 // ============================================================================
 // 🎯 主配置
@@ -387,7 +462,7 @@ export default [
       '**/*.bash',
       '**/*.py',
       // wrangler types 生成物：体积大且会被 types:gen 覆盖（与 lint-staged 一致）
-      scopePath('worker/worker-configuration.d.ts'),
+      'worker/worker-configuration.d.ts',
       '**/worker-configuration.d.ts'
     ]
   },
@@ -483,7 +558,7 @@ export default [
         ecmaVersion: 'latest',
         sourceType: 'module',
         projectService: true,
-        tsconfigRootDir: extensionTsconfigRoot
+        tsconfigRootDir: extensionRoot
       }
     },
     plugins: {
@@ -553,243 +628,149 @@ export default [
     }
   },
 
-  // DDD v4：非 background/offscreen 层禁止导入 background
-  {
-    files: eslintScopePaths(
-      'extension/src/infrastructure/**/*.ts',
-      'extension/src/core/**/*.ts',
-      'extension/src/pages/**/*.{ts,vue}',
-      'extension/src/application/**/*.ts',
-      'extension/src/components/**/*.{ts,vue}',
-      'extension/src/composables/**/*.ts',
-      'extension/src/stores/**/*.ts'
-    ),
-    rules: {
-      'no-restricted-imports': ['error', { patterns: backgroundImportPatterns }]
-    }
-  },
+  // =========================================================================
+  // GATE-01 架构铁律：每层一块；块内合并该层全部 no-restricted-imports / syntax，
+  // 禁止后置块整块覆盖。files 一律相对仓根（与 cwd 无关）。
+  // =========================================================================
 
-  // DDD：core 禁止使用 Chrome API（仅允许注释/类型描述出现 chrome.*）
-  // 实际调用 chrome.* 必须由 infrastructure/browser adapter / background / offscreen 承担
+  // core：DDD import 禁项 + chrome/Web Storage；bookmarks 已被 chrome.* 调用禁覆盖
   {
-    files: eslintScopePaths('extension/src/core/**/*.ts'),
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "CallExpression[callee.object.name='chrome']",
-          message:
-            'core 层禁止调用 chrome.*，请通过 infrastructure/browser adapter 或 background handler。'
-        },
-        {
-          selector: "MemberExpression[object.name='chrome'][property.name='i18n']",
-          message: 'core 层禁止访问 chrome.i18n，请通过注入的 t() 或 infrastructure/i18n 模块。'
-        },
-        {
-          selector: "CallExpression[callee.object.name='localStorage']",
-          message: 'core 层禁止使用 localStorage，请使用 chrome.storage.local 经 infrastructure。'
-        },
-        {
-          selector: "CallExpression[callee.object.name='sessionStorage']",
-          message:
-            'core 层禁止使用 sessionStorage，请使用 chrome.storage.session 经 infrastructure。'
-        },
-        {
-          selector: "MemberExpression[object.name='window'][property.name='localStorage']",
-          message: 'core 层禁止访问 window.localStorage，service worker 无 window。'
-        },
-        {
-          selector: "MemberExpression[object.name='window'][property.name='sessionStorage']",
-          message: 'core 层禁止访问 window.sessionStorage，service worker 无 window。'
-        }
-      ]
-    }
-  },
-
-  // DDD：core 不得依赖 UI / 应用层（含 v4 目标层路径）
-  {
-    files: eslintScopePaths('extension/src/core/**/*.ts'),
+    files: ['extension/src/core/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
+          paths: supabaseImportPaths,
           patterns: [
             ...backgroundImportPatterns,
-            {
-              group: [
-                '@/application/**',
-                '@/components/**',
-                '@/pages/**',
-                '@/stores/**',
-                '../application/**',
-                '../components/**',
-                '../pages/**',
-                '../stores/**'
-              ],
-              message: 'core 层禁止依赖 application / UI / store。请将纯领域逻辑保持在 core 内。'
-            }
+            ...coreUiImportPatterns,
+            ...indexedDbImportPatterns
           ]
         }
-      ]
-    }
-  },
-
-  // DDD：application 不得依赖 UI 组件/页面（v4 恢复 application 层后生效）
-  {
-    files: eslintScopePaths('extension/src/application/**/*.ts'),
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            ...backgroundImportPatterns,
-            {
-              group: ['@/components/**', '@/pages/**', '../components/**', '../pages/**'],
-              message: 'application 层禁止依赖 UI 组件/页面。'
-            }
-          ]
-        }
-      ]
-    }
-  },
-
-  // DDD：infrastructure 除 ui/ 外禁止依赖 Vue 组件（防止 UI 逻辑扩散到非视觉子目录）
-  // - 例外：infrastructure/ui/** 与 infrastructure/ui/icons/** 本身可互相引用
-  // - 其它子目录（identity/storage/ai/...）应保持纯逻辑，禁止 .vue 依赖
-  {
-    files: eslintScopePaths(
-      'extension/src/infrastructure/identity/**/*.ts',
-      'extension/src/infrastructure/identity/**/*.vue',
-      'extension/src/infrastructure/storage/**/*.ts',
-      'extension/src/infrastructure/storage/**/*.vue',
-      'extension/src/infrastructure/ai/**/*.ts',
-      'extension/src/infrastructure/ai/**/*.vue',
-      'extension/src/infrastructure/auth/**/*.ts',
-      'extension/src/infrastructure/auth/**/*.vue',
-      'extension/src/infrastructure/browser/**/*.ts',
-      'extension/src/infrastructure/browser/**/*.vue',
-      'extension/src/infrastructure/logging/**/*.ts',
-      'extension/src/infrastructure/logging/**/*.vue',
-      'extension/src/infrastructure/analytics/**/*.ts',
-      'extension/src/infrastructure/analytics/**/*.vue',
-      'extension/src/infrastructure/indexeddb/**/*.ts',
-      'extension/src/infrastructure/indexeddb/**/*.vue',
-      'extension/src/infrastructure/messaging/**/*.ts',
-      'extension/src/infrastructure/messaging/**/*.vue',
-      'extension/src/infrastructure/i18n/**/*.ts',
-      'extension/src/infrastructure/i18n/**/*.vue',
-      'extension/src/infrastructure/debug/**/*.ts',
-      'extension/src/infrastructure/debug/**/*.vue',
-      'extension/src/infrastructure/recall/**/*.ts',
-      'extension/src/infrastructure/recall/**/*.vue',
-      'extension/src/infrastructure/sync/**/*.ts',
-      'extension/src/infrastructure/sync/**/*.vue',
-      'extension/src/infrastructure/mcp/**/*.ts',
-      'extension/src/infrastructure/mcp/**/*.vue'
-    ),
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['**/*.vue'],
-              message:
-                'infrastructure 子目录（除 ui/）禁止依赖 Vue 组件；UI 组件仅允许位于 infrastructure/ui/**。'
-            }
-          ]
-        }
-      ]
-    }
-  },
-
-  // DDD：core / UI 层禁止直连 IndexedDB（须经 application / background）
-  // - core 不能直接调用 memoryItemRepository / keywordIndexRepository；只允许通过 application service
-  // - UI / store 进一步禁止 indexedDBManager（兼容历史规则描述）
-  {
-    files: eslintScopePaths(
-      'extension/src/core/**/*.ts',
-      'extension/src/pages/**/*.{ts,vue}',
-      'extension/src/components/**/*.{ts,vue}',
-      'extension/src/composables/**/*.ts',
-      'extension/src/stores/**/*.ts'
-    ),
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            ...backgroundImportPatterns,
-            {
-              group: [
-                '@/infrastructure/indexeddb/manager',
-                '@/infrastructure/indexeddb/manager.ts',
-                '**/infrastructure/indexeddb/manager',
-                '**/infrastructure/indexeddb/manager.ts',
-                '@/infrastructure/indexeddb/memory-item-repository',
-                '@/infrastructure/indexeddb/memory-item-repository.ts',
-                '@/infrastructure/indexeddb/keyword-index-repository',
-                '@/infrastructure/indexeddb/keyword-index-repository.ts',
-                '@/infrastructure/indexeddb/memory-db',
-                '@/infrastructure/indexeddb/memory-db.ts',
-                '@/infrastructure/indexeddb/memory-db-definition',
-                '@/infrastructure/indexeddb/memory-db-definition.ts',
-                '@/infrastructure/indexeddb/keyword-index-types',
-                '@/infrastructure/indexeddb/keyword-index-types.ts',
-                '**/infrastructure/indexeddb/memory-item-repository',
-                '**/infrastructure/indexeddb/memory-item-repository.ts',
-                '**/infrastructure/indexeddb/keyword-index-repository',
-                '**/infrastructure/indexeddb/keyword-index-repository.ts',
-                '**/infrastructure/indexeddb/memory-db',
-                '**/infrastructure/indexeddb/memory-db.ts',
-                '**/infrastructure/indexeddb/memory-db-definition',
-                '**/infrastructure/indexeddb/memory-db-definition.ts',
-                '**/infrastructure/indexeddb/keyword-index-types',
-                '**/infrastructure/indexeddb/keyword-index-types.ts'
-              ],
-              message:
-                'core / UI / store 层禁止直连 IndexedDB，请通过 application 层或 chrome.runtime.sendMessage。'
-            }
-          ]
-        }
-      ]
-    }
-  },
-
-  // 架构铁律：chrome.bookmarks.* 仅允许 background / offscreen / infrastructure browser adapter
-  {
-    files: isExtensionCwd ? ['src/**/*.{ts,tsx,vue,js}'] : ['extension/src/**/*.{ts,tsx,vue,js}'],
-    ignores: eslintScopePaths(
-      'extension/src/background/**',
-      'extension/src/offscreen/**',
-      'extension/src/infrastructure/browser/**'
-    ),
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...chromeBookmarksCallSelectors,
-        ...storageRestrictionSelectors
       ],
-      ...supabaseImportRestriction
+      'no-restricted-syntax': ['error', ...coreChromeSyntaxSelectors]
     }
   },
 
-  // 架构铁律：UI 层禁止直连 chrome.tabs.*
+  // application：禁 UI + background + supabase；禁 chrome.bookmarks / Web Storage
   {
-    files: eslintScopePaths('extension/src/pages/**/*.{ts,tsx,vue,js}'),
+    files: ['extension/src/application/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', ...chromeTabsCallSelectors]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: supabaseImportPaths,
+          patterns: [...backgroundImportPatterns, ...applicationUiImportPatterns]
+        }
+      ],
+      'no-restricted-syntax': ['error', ...extensionBookmarksAndStorageSyntax]
     }
   },
 
-  // extension 禁止直连 Supabase SDK（worker / 官网 adapter 除外）
+  // infrastructure 非 ui：禁 .vue + background + supabase；禁 bookmarks / Web Storage
+  // （browser/ 在 ignores 中豁免 bookmarks+storage，但仍禁 .vue / supabase / background）
   {
-    files: isExtensionCwd ? ['src/**/*.{ts,tsx,vue,js}'] : ['extension/src/**/*.{ts,tsx,vue,js}'],
-    rules: supabaseImportRestriction
+    files: infrastructureNonUiFiles,
+    ignores: chromeBookmarksAllowedIgnores,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: supabaseImportPaths,
+          patterns: [...backgroundImportPatterns, ...infraVueImportPatterns]
+        }
+      ],
+      'no-restricted-syntax': ['error', ...extensionBookmarksAndStorageSyntax]
+    }
+  },
+  // browser adapter：允许 chrome.bookmarks；仍禁 .vue / background / supabase
+  {
+    files: ['extension/src/infrastructure/browser/**/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: supabaseImportPaths,
+          patterns: [...backgroundImportPatterns, ...infraVueImportPatterns]
+        }
+      ]
+    }
+  },
+
+  // UI / store：禁 background + IndexedDB + supabase；禁 bookmarks / Web Storage
+  {
+    files: [
+      'extension/src/pages/**/*.{ts,vue}',
+      'extension/src/components/**/*.{ts,vue}',
+      'extension/src/composables/**/*.ts',
+      'extension/src/stores/**/*.ts'
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: supabaseImportPaths,
+          patterns: [...backgroundImportPatterns, ...indexedDbImportPatterns]
+        }
+      ],
+      'no-restricted-syntax': ['error', ...extensionBookmarksAndStorageSyntax]
+    }
+  },
+
+  // pages：在上一块 syntax 基础上叠加 chrome.tabs（同层合并，避免后置覆盖丢 bookmarks）
+  {
+    files: ['extension/src/pages/**/*.{ts,tsx,vue,js}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...extensionBookmarksAndStorageSyntax,
+        ...chromeTabsCallSelectors
+      ]
+    }
+  },
+
+  // 其余 extension/src（content / dev / infrastructure/ui / …）：禁 bookmarks+storage+supabase
+  {
+    files: ['extension/src/**/*.{ts,tsx,vue,js}'],
+    ignores: [
+      'extension/src/core/**',
+      'extension/src/application/**',
+      'extension/src/pages/**',
+      'extension/src/components/**',
+      'extension/src/composables/**',
+      'extension/src/stores/**',
+      ...infrastructureNonUiFiles,
+      ...chromeBookmarksAllowedIgnores
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: supabaseImportPaths
+        }
+      ],
+      'no-restricted-syntax': ['error', ...extensionBookmarksAndStorageSyntax]
+    }
+  },
+
+  // background / offscreen：仅 supabase（bookmarks 允许）
+  {
+    files: [
+      'extension/src/background/**/*.{ts,tsx,vue,js}',
+      'extension/src/offscreen/**/*.{ts,tsx,vue,js}'
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: supabaseImportPaths
+        }
+      ]
+    }
   },
 
   {
-    files: eslintScopePaths('worker/**/*.js'),
+    files: ['worker/**/*.js'],
     languageOptions: {
       globals: {
         ...workerGlobals,
@@ -811,7 +792,7 @@ export default [
   },
 
   {
-    files: eslintScopePaths('worker/**/*.ts'),
+    files: ['worker/**/*.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -910,7 +891,7 @@ export default [
   // Vue SFC 解析（必须位于 architecture 规则之后，防止 parserOptions 被覆盖）
   {
     files: extensionVueFiles,
-    languageOptions: createVueLanguageOptions(extensionTsconfigRoot)
+    languageOptions: createVueLanguageOptions(extensionRoot)
   },
   {
     files: websiteVueFiles,

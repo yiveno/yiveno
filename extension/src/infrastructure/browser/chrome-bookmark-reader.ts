@@ -62,8 +62,39 @@ export async function readChromeBookmarkById(
   return nodes[0] ?? null
 }
 
+/** 读取整棵 Chrome 书签树（原始节点；Vault / probe 等需完整树时用）。 */
+export async function readChromeBookmarkTree(): Promise<chrome.bookmarks.BookmarkTreeNode[]> {
+  return chrome.bookmarks.getTree()
+}
+
+/** 读取子树（含根节点自身）。 */
+export async function readChromeBookmarkSubTree(
+  rootId: string
+): Promise<chrome.bookmarks.BookmarkTreeNode[]> {
+  return chrome.bookmarks.getSubTree(rootId)
+}
+
+/** 读取某节点的直接子节点。 */
+export async function readChromeBookmarkChildren(
+  parentId: string
+): Promise<chrome.bookmarks.BookmarkTreeNode[]> {
+  return chrome.bookmarks.getChildren(parentId)
+}
+
+/** 创建书签或文件夹（DEV probe / 同步路径经本 adapter，禁止业务层直调 chrome.bookmarks）。 */
+export async function createChromeBookmark(
+  bookmark: chrome.bookmarks.CreateDetails
+): Promise<chrome.bookmarks.BookmarkTreeNode> {
+  return chrome.bookmarks.create(bookmark)
+}
+
+/** 递归删除书签节点（含文件夹子树）。 */
+export async function removeChromeBookmarkTree(id: string): Promise<void> {
+  await chrome.bookmarks.removeTree(id)
+}
+
 /** 读取整棵 Chrome 书签树并扁平化。 */
 export async function readChromeBookmarkLeaves(): Promise<ChromeBookmarkLeaf[]> {
-  const tree = await chrome.bookmarks.getTree()
+  const tree = await readChromeBookmarkTree()
   return flattenChromeBookmarkTree(tree)
 }

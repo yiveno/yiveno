@@ -175,8 +175,18 @@ if (syncCheck.status !== 0) {
   process.exit(syncCheck.status ?? 1)
 }
 
+/** GATE-01：两种 cwd 下架构铁律一致 + 红绿探针（scripts/check-eslint-architecture-gate.mjs） */
+const ESLINT_ARCH_GATE = join(root, 'scripts/check-eslint-architecture-gate.mjs')
+const eslintArchGate = spawnSync(process.execPath, [ESLINT_ARCH_GATE], {
+  cwd: root,
+  stdio: 'inherit'
+})
+if (eslintArchGate.status !== 0) {
+  process.exit(eslintArchGate.status ?? 1)
+}
+
 const registryCount = existsSync(REGISTRY_PATH) ? loadRegistry(REGISTRY_PATH).length : 0
 const currentDate = extractLastUpdatedDate(read(CURRENT_PATH)) ?? '?'
 console.log(
-  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDate} · session-boot synced · §4 core ⊆ registry）`
+  `✅ doc-drift ok（registry ${registryCount} types · CURRENT ${currentDate} · session-boot synced · §4 core ⊆ registry · GATE-01）`
 )

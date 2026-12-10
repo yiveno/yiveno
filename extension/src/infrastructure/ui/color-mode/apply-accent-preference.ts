@@ -31,6 +31,7 @@ export function writeAccentPreferenceMirror(preference: AccentPreference): void 
     if (typeof localStorage === 'undefined') {
       return
     }
+    // eslint-disable-next-line no-restricted-syntax -- FOUC 首帧镜像：须同步可读；权威仍在 chrome.storage
     localStorage.setItem(ACCENT_LOCAL_STORAGE_KEY, preference)
   } catch {
     // 隐私模式等：忽略镜像失败，仍靠 storage + 异步 apply
@@ -43,6 +44,7 @@ export function readAccentPreferenceMirror(): AccentPreference {
     if (typeof localStorage === 'undefined') {
       return DEFAULT_ACCENT_PREFERENCE
     }
+    // eslint-disable-next-line no-restricted-syntax -- FOUC 首帧镜像：须同步可读；权威仍在 chrome.storage
     return parseAccentPreference(localStorage.getItem(ACCENT_LOCAL_STORAGE_KEY))
   } catch {
     return DEFAULT_ACCENT_PREFERENCE

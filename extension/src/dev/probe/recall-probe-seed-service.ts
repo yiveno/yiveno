@@ -38,6 +38,12 @@ import {
   type ProbeSeedContext
 } from '@/dev/probe/probe-key-id-map-storage'
 import {
+  createChromeBookmark,
+  readChromeBookmarkChildren,
+  readChromeBookmarkTree,
+  removeChromeBookmarkTree
+} from '@/infrastructure/browser/chrome-bookmark-reader'
+import {
   getCurrentOwnerId,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
@@ -103,13 +109,13 @@ function yieldToEventLoop(): Promise<void> {
 
 /** 清空书签栏与其它书签根下的全部子树（保留根节点本身）。 */
 export async function wipeAllChromeBookmarkChildren(): Promise<number> {
-  const tree = await chrome.bookmarks.getTree()
+  const tree = await readChromeBookmarkTree()
   const roots = tree[0]?.children ?? []
   let wipedFolders = 0
   for (const root of roots) {
     const children = [...(root.children ?? [])]
     for (const child of children) {
-      await chrome.bookmarks.removeTree(child.id)
+      await removeChromeBookmarkTree(child.id)
       wipedFolders += 1
     }
   }
@@ -118,7 +124,7 @@ export async function wipeAllChromeBookmarkChildren(): Promise<number> {
 
 /** 书签栏根 id。 */
 async function getBookmarkBarId(): Promise<string> {
-  const tree = await chrome.bookmarks.getTree()
+  const tree = await readChromeBookmarkTree()
   const bar = tree[0]?.children?.[0]
   if (!bar) {
     throw new Error('找不到 Chrome 书签栏根节点')
@@ -128,12 +134,12 @@ async function getBookmarkBarId(): Promise<string> {
 
 /** 在指定父节点下创建或复用同名文件夹。 */
 async function ensureChildFolder(parentId: string, title: string): Promise<string> {
-  const children = await chrome.bookmarks.getChildren(parentId)
+  const children = await readChromeBookmarkChildren(parentId)
   const existing = children.find(node => node.title === title && !node.url)
   if (existing) {
     return existing.id
   }
-  const created = await chrome.bookmarks.create({ parentId, title })
+  const created = await createChromeBookmark({ parentId, title })
   return created.id
 }
 
@@ -183,7 +189,7 @@ async function seedBookmark(
   options: { enrich: boolean }
 ): Promise<ProbeSeededRef> {
   const chromeCreatedAt = daysAgoIso(seed.daysAgo)
-  const node = await chrome.bookmarks.create({
+  const node = await createChromeBookmark({
     parentId,
     title: seed.title,
     url: seed.url

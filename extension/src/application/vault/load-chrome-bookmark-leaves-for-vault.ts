@@ -5,6 +5,7 @@ import {
 } from '@/core/memory/vault-asset-union'
 import { mapChromeBookmarkTreeToVaultIndex } from '@/core/memory/bookmark-vault-index'
 import type { ChromeBookmarkTreeInput } from '@/core/memory/bookmark-vault-tree'
+import { readChromeBookmarkTree } from '@/infrastructure/browser/chrome-bookmark-reader'
 import { t } from '@/infrastructure/i18n/t'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 
@@ -26,7 +27,7 @@ export async function loadChromeBookmarkLeavesForVault(): Promise<VaultChromeBoo
     return []
   }
   const [chromeTree, alignment, tombstonedChromeBookmarkIds] = await Promise.all([
-    chrome.bookmarks.getTree(),
+    readChromeBookmarkTree(),
     getBookmarkSyncAlignmentCached(),
     readChromeBookmarkDeleteTombstoneIds()
   ])

@@ -23,6 +23,11 @@ import {
   wipeAllChromeBookmarkChildren
 } from '@/dev/probe/recall-probe-seed-service'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import {
+  readChromeBookmarkSubTree,
+  readChromeBookmarkTree,
+  removeChromeBookmarkTree
+} from '@/infrastructure/browser/chrome-bookmark-reader'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
@@ -32,7 +37,7 @@ import { logger } from '@/infrastructure/logging/logger'
 
 /** 收集书签树下全部节点 id（含文件夹）。 */
 async function collectBookmarkSubtreeIds(rootId: string): Promise<Set<string>> {
-  const subtree = await chrome.bookmarks.getSubTree(rootId)
+  const subtree = await readChromeBookmarkSubTree(rootId)
   const ids = new Set<string>()
   const walk = (nodes: chrome.bookmarks.BookmarkTreeNode[]): void => {
     for (const node of nodes) {
@@ -50,7 +55,7 @@ async function collectBookmarkSubtreeIds(rootId: string): Promise<Set<string>> {
  * 查找书签栏下种库相关文件夹（真实主题夹 + 历史「Yiveno Probe」沙盒夹）。
  */
 async function findProbeSeedFolderIds(): Promise<string[]> {
-  const tree = await chrome.bookmarks.getTree()
+  const tree = await readChromeBookmarkTree()
   const bar = tree[0]?.children?.[0]
   if (!bar) {
     return []
@@ -63,7 +68,7 @@ async function findProbeSeedFolderIds(): Promise<string[]> {
 
 /** 书签栏顶层子项数（含真实书签；供 wipe 预览警告）。 */
 async function countBookmarkBarChildren(): Promise<number> {
-  const tree = await chrome.bookmarks.getTree()
+  const tree = await readChromeBookmarkTree()
   const bar = tree[0]?.children?.[0]
   return bar?.children?.length ?? 0
 }
@@ -327,7 +332,7 @@ export async function cleanupProbeVault(payload: ProbeCleanupPayload): Promise<P
     } else if (payload.removeProbeFolder && seedFolderIds.length > 0) {
       removedChromeBookmarkNodes = seedSubtreeIds.size
       for (const folderId of seedFolderIds) {
-        await chrome.bookmarks.removeTree(folderId)
+        await removeChromeBookmarkTree(folderId)
       }
       removedChromeProbeFolder = true
       logger.info('DevProbe', '已移除种库主题文件夹（含历史 Yiveno Probe）', {
