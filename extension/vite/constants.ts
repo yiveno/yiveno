@@ -24,8 +24,15 @@ export const SHOULD_DROP_CONSOLE =
 
 export const DEBUG_MODE = !SHOULD_DROP_CONSOLE
 
+/** 构建配置日志走 stderr，避免 knip 等工具把 stdout 当成分析结果污染。 */
 export function logBuildConfig() {
-  console.log('🔧 构建配置:', {
+  // knip / CI 非交互探测时默认静默；显式 VITE_LOG_BUILD_CONFIG=1 或真实 vite 构建再打
+  const forceLog = process.env.VITE_LOG_BUILD_CONFIG === '1'
+  const quietProbe =
+    process.env.npm_lifecycle_event === 'knip' || process.argv.some(a => a.includes('knip'))
+  if (quietProbe && !forceLog) return
+
+  console.error('🔧 构建配置:', {
     DEBUG_MODE,
     SHOULD_DROP_CONSOLE,
     ENABLE_SOURCEMAP: DEBUG_MODE,

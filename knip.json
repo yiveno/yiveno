@@ -21,6 +21,15 @@
       "entry": ["scripts/**/*.{js,mjs,ts}"],
       "project": ["scripts/**/*.{js,mjs,ts}"]
     },
+    "packages/types": {
+      "entry": ["src/**/*.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/design-tokens": {},
+    "packages/yiveno-mcp": {
+      "entry": ["src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "extension": {
       "entry": [
         "src/pages/*/main.ts",

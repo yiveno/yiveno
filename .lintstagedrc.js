@@ -2,13 +2,14 @@
  * lint-staged 配置
  * 只检查暂存区的文件，大幅提升提交速度
  *
+ * 顺序：Prettier 先行 → ESLint / Stylelint --fix 复检（不回退格式）。
  * ESLint 必须在各 workspace 目录下运行，才能与 eslint.config.js 的 cwd 感知规则一致。
  */
 
 import path from 'node:path'
 
 const ESLINT_CMD = 'bunx eslint --no-cache --fix --max-warnings 0 --no-warn-ignored'
-const STYLELINT_CMD = 'bunx stylelint --no-cache --fix'
+const STYLELINT_CMD = 'bunx stylelint --no-cache --fix --max-warnings 0'
 const PRETTIER_CMD = 'bunx prettier --write'
 
 /** wrangler types 生成物：不进 ESLint / Prettier（体积大且会被下次 types:gen 覆盖） */
@@ -122,18 +123,19 @@ function prettierWrite(filenames) {
 }
 
 export default {
-  '**/*.{ts,tsx,js,jsx}': filenames => [
-    ...eslintByWorkspace(filenames),
-    ...prettierWrite(filenames)
+  // Prettier 先行，ESLint --fix 后复检不回退
+  '**/*.{ts,tsx,js,jsx,mjs,cjs}': filenames => [
+    ...prettierWrite(filenames),
+    ...eslintByWorkspace(filenames)
   ],
 
   '**/*.vue': filenames => [
+    ...prettierWrite(filenames),
     ...eslintByWorkspace(filenames),
-    ...stylelintByWorkspace(filenames),
-    ...prettierWrite(filenames)
+    ...stylelintByWorkspace(filenames)
   ],
 
-  '**/*.{css,scss}': filenames => [...stylelintByWorkspace(filenames), ...prettierWrite(filenames)],
+  '**/*.{css,scss}': filenames => [...prettierWrite(filenames), ...stylelintByWorkspace(filenames)],
 
   '**/*.{json,md}': filenames => prettierWrite(filenames),
 

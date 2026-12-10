@@ -91,6 +91,8 @@ jobs:
           # 质量门禁：对照 B2 对齐快照；指标退化 → exit 2
           RETRIEVAL_ABLATION_GATE_MODE: vs_baseline
           RETRIEVAL_ABLATION_BASELINE_PATH: docs/audits/2026-10-L2召回消融-real-run-b2-aligned.json
+          # 允许打远程 api.yiveno.com（默认本地-only；本 workflow 即远程评测入口）
+          YIVENO_EVAL_ALLOW_REMOTE_API: '1'
         run: |
           set -euo pipefail
           export RETRIEVAL_ABLATION_API_BASE="${RETRIEVAL_ABLATION_API_BASE:-https://api.yiveno.com}"

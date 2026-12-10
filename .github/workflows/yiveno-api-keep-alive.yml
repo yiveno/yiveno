@@ -49,14 +49,15 @@ jobs:
           KEY="${{ secrets.SUPABASE_ANON_KEY }}"
           # -G 把 query params 隔离，避免 * 被 shell glob 扩展
           # 注意：/rest/v1/ 需要 service_role 权限才不受 RLS 限制，anon key 会 401
-          CODE="$(curl -fsS -o /dev/null -w '%{http_code}' \
+          # 不用 -f：预期 401 属正常；仅 5xx 失败（见下方）
+          CODE="$(curl -sS -o /dev/null -w '%{http_code}' \
             -G "$URL/rest/v1/" \
             -H "apikey: $KEY" \
             -H "Authorization: Bearer $KEY" \
             --data-urlencode "select=*" \
             --data-urlencode "limit=1")"
           echo "Supabase REST API → HTTP $CODE"
-          # 200=正常，404=表不存在但连接 ok，any 5xx 才失败
+          # 200=正常，401=anon 预期，404=表不存在但连接 ok，any 5xx 才失败
           echo "$CODE" | grep -qvE '^[5]' || exit 1
 
       # Cloudflare Workers health check（待接入：需先在 repo variables 添加 API_BASE_URL）

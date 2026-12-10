@@ -80,6 +80,9 @@ jobs:
       - name: Probe tests
         run: bun run --cwd packages/yiveno-probe test:run
 
+      - name: MCP tests
+        run: bun run --cwd packages/yiveno-mcp test
+
   build-test:
     name: Extension build
     runs-on: ubuntu-latest
@@ -117,6 +120,16 @@ jobs:
             exit 1
           fi
 
+      # Batch E/E2 闭包契约：CI 有 dist 必须跑；本地无 dist 仍 skip（见测试内 YIVENO_REQUIRE_DIST）
+      - name: Batch E/E2 dist contracts
+        working-directory: extension
+        env:
+          YIVENO_REQUIRE_DIST: '1'
+        run: |
+          bunx vitest run \
+            src/tests/batch-e-dist-bundle.contract.test.ts \
+            src/tests/batch-e2-sidepanel-closure.contract.test.ts
+
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
@@ -125,7 +138,7 @@ jobs:
           retention-days: 7
 
   secrets-scan:
-    name: Secrets scan (gitleaks)
+    name: Secrets scan (gitleaks incremental)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -147,5 +160,28 @@ jobs:
           sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
 
-      - name: Detect (redacted)
-        run: gitleaks detect --redact --source . --no-banner --exit-code 1
+      # push/PR 只扫 base..HEAD；全历史改由 knip.yml 同级周扫（secrets-scan-full）
+      - name: Detect incremental (redacted)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ZERO='0000000000000000000000000000000000000000'
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="$PR_BASE"
+            HEAD="$PR_HEAD"
+          else
+            BASE="$PUSH_BEFORE"
+            HEAD="$PUSH_AFTER"
+          fi
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "$ZERO" ]; then
+            echo "base 为空或全零（首推/force）；回退扫最近 50 commits"
+            gitleaks detect -v --redact --source . --no-banner --log-opts="-n 50" --exit-code 1
+          else
+            echo "incremental log-opts=${BASE}..${HEAD}"
+            gitleaks detect -v --redact --source . --no-banner --log-opts="${BASE}..${HEAD}" --exit-code 1
+          fi

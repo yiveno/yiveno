@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 /**
- * E2.1-4：阻止再提交 rag-memorysim 大体积 derived / embed-cache / llm-cache。
+ * E2.1-4 + GATE-11：阻止再提交 eval 大体积 JSON。
+ * - rag-memorysim derived / embed-cache / llm-cache（原有）
+ * - tests/eval 下任意 runs 目录中 >2MiB 的 JSON（含 user-sim 等）
  * 由 husky pre-commit 调用；不改写 git 历史。
  */
 import { execSync } from 'node:child_process'
@@ -21,6 +23,9 @@ const ALLOW_REGEX =
   /\/(propositions\.summary|memory-anchors\.summary|e21-prop-coverage|proposition-coverage-diagnosis|derived-validation|e2-acceptance-evidence|metrics|latest-metrics)\.json$/
 
 const MAX_ALLOWED_BYTES = 2 * 1024 * 1024 // 2 MiB 软上限（非 summary 的 eval json）
+
+/** eval 下任意 runs 目录中的大 JSON（含已删历史 flip-count 等） */
+const EVAL_RUNS_JSON_REGEX = /^extension\/tests\/eval\/.+\/runs\/.+\.json$/
 
 function stagedFiles() {
   const out = execSync('git diff --cached --name-only -z', { encoding: 'utf8' })
@@ -49,11 +54,14 @@ for (const file of staged) {
     offenders.push({ file, reason: 'rag-memorysim blob path (use *.summary.json / hashes only)' })
     continue
   }
-  if (
+
+  const underRagMemorysim =
     file.startsWith('extension/tests/eval/rag-memorysim/') &&
     file.endsWith('.json') &&
     !ALLOW_REGEX.test(file)
-  ) {
+  const underEvalRuns = EVAL_RUNS_JSON_REGEX.test(file) && !ALLOW_REGEX.test(file)
+
+  if (underRagMemorysim || underEvalRuns) {
     try {
       const size = statSync(file).size
       if (size > MAX_ALLOWED_BYTES) {
@@ -74,7 +82,7 @@ if (offenders.length > 0) {
     console.error(`  - ${o.file}: ${o.reason}`)
   }
   console.error(
-    '请只提交 frozen/derived/*.summary.json、runs/*/derived-validation.json 等摘要；本地 embeddings 用 derive 再生。'
+    '请只提交 frozen/derived/*.summary.json、runs/*/derived-validation.json 等摘要；本地 embeddings 用 derive 再生。eval/runs 下大 JSON（>2MiB）禁止入库。'
   )
   process.exit(1)
 }

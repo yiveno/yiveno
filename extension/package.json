@@ -45,7 +45,9 @@
     "probe-eval:export-fixture": "bun scripts/export-probe-eval-fixture.mjs",
     "retrieval-ablation:real": "bun scripts/run-retrieval-ablation-real.mjs",
     "i18n:check": "bun scripts/check-i18n-keys.mjs",
-    "clean": "bun scripts/clean-dist.cjs"
+    "clean": "bun scripts/clean-dist.cjs",
+    "knip": "bun ../scripts/run-knip.mjs",
+    "knip:extension": "bun ../scripts/run-knip.mjs --workspace extension"
   },
   "dependencies": {
     "@yiveno/design-tokens": "workspace:*",

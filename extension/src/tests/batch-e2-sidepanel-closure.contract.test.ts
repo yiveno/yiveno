@@ -3,7 +3,8 @@
  * 禁止 application 后端 / IndexedDB 打开 / Zod 运行时进入首帧。
  */
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -11,7 +12,19 @@ import { describe, expect, it } from 'vitest'
 import { collectSidepanelFirstFrameClosure } from '@/tests/sidepanel-first-frame-closure'
 
 const distRoot = resolve(__dirname, '../../../dist')
-const hasDist = existsSync(resolve(distRoot, 'sidepanel.js'))
+const sidepanelPath = resolve(distRoot, 'sidepanel.js')
+const hasDist = existsSync(sidepanelPath)
+const requireDist = process.env.YIVENO_REQUIRE_DIST === '1'
+
+if (requireDist && !hasDist) {
+  throw new Error('YIVENO_REQUIRE_DIST=1 但 dist/sidepanel.js 缺失（CI 构建后须存在）')
+}
+
+/**
+ * 首帧 sidepanel.js gzip 预算：2026-12-10 实测 107651，+20% ≈ 130000。
+ * 与 batch-e-dist-bundle 同口径，防首帧闭包膨胀。
+ */
+const SIDEPANEL_FIRST_FRAME_GZIP_BUDGET_BYTES = 130_000
 
 describe.skipIf(!hasDist)('Batch E2 sidepanel 首帧闭包契约', () => {
   it('静态闭包无 application / IndexedDB open / Zod 运行时', () => {
@@ -40,5 +53,13 @@ describe.skipIf(!hasDist)('Batch E2 sidepanel 首帧闭包契约', () => {
       idbOpenFiles.map(file => file.relativePath),
       'indexedDB.open / indexedDBManager 仍在首帧'
     ).toEqual([])
+  })
+
+  it('sidepanel 首帧入口 gzip 字节不超过预算', () => {
+    const gz = gzipSync(readFileSync(sidepanelPath), { level: 9 })
+    expect(
+      gz.byteLength,
+      `sidepanel first-frame gzip=${gz.byteLength} 超预算 ${SIDEPANEL_FIRST_FRAME_GZIP_BUDGET_BYTES}`
+    ).toBeLessThanOrEqual(SIDEPANEL_FIRST_FRAME_GZIP_BUDGET_BYTES)
   })
 })

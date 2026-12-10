@@ -6,13 +6,35 @@ ERRORS=""
 
 # 对比远端跟踪分支与待推送提交；无 upstream 时回退到最近一次提交
 if git rev-parse --verify @{u} >/dev/null 2>&1; then
-  CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR @{u}..HEAD)
+  CHANGED_FILES=$(git diff --name-only --diff-filter=ACDMR @{u}..HEAD)
 else
-  CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR HEAD~1 HEAD 2>/dev/null || git diff --name-only --diff-filter=ACMR HEAD)
+  CHANGED_FILES=$(git diff --name-only --diff-filter=ACDMR HEAD~1 HEAD 2>/dev/null || git diff --name-only --diff-filter=ACDMR HEAD)
+fi
+
+# 常驻超快四件套（合计约 0.2s；与变更分区无关，堵住「只删文件 / 改钩子」裂缝）
+echo "⚡ 常驻：env:contract:check / i18n:check / doc:check:all..."
+FAST_OUTPUT=$(
+  {
+    bun run env:contract:check &&
+      bun run i18n:check &&
+      bun run doc:check:all
+  } 2>&1
+) || {
+  echo "❌ 常驻四件套失败"
+  ERRORS="${ERRORS}\n❌ env:contract:check / i18n:check / doc:check:all 失败:\n${FAST_OUTPUT}\n\n"
+}
+if [ -z "$ERRORS" ]; then
+  echo "✅ 常驻四件套通过"
 fi
 
 if [ -z "$CHANGED_FILES" ]; then
-  echo "ℹ️  没有变更文件，跳过检查"
+  if [ -n "$ERRORS" ]; then
+    echo ""
+    echo "🚨 推送前检查失败（常驻四件套）"
+    printf "%s" "$ERRORS"
+    exit 1
+  fi
+  echo "ℹ️  没有变更文件，跳过分区检查"
   exit 0
 fi
 
@@ -137,6 +159,16 @@ if [ -n "$PACKAGES_TRIGGER" ]; then
     echo "❌ @yiveno/probe test:run 失败"
     ERRORS="${ERRORS}\n❌ @yiveno/probe test:run 失败:\n${PROBE_TEST_OUTPUT}\n\n"
   fi
+
+  echo "🧪 @yiveno/mcp bun test..."
+  MCP_TEST_OUTPUT=$(bun run --cwd packages/yiveno-mcp test 2>&1)
+  MCP_TEST_STATUS=$?
+  if [ "$MCP_TEST_STATUS" -eq 0 ]; then
+    echo "✅ @yiveno/mcp test 通过"
+  else
+    echo "❌ @yiveno/mcp test 失败"
+    ERRORS="${ERRORS}\n❌ @yiveno/mcp test 失败:\n${MCP_TEST_OUTPUT}\n\n"
+  fi
 else
   echo "⏭️  无 packages 变更，跳过 typecheck / test"
 fi
@@ -222,6 +254,8 @@ if [ -n "$ERRORS" ]; then
   echo "   bun run --cwd website test:run  # website 单测"
   echo "   bun run --filter './packages/*' typecheck  # packages 类型检查"
   echo "   bun run --cwd packages/yiveno-probe test:run  # @yiveno/probe 单测"
+  echo "   bun run --cwd packages/yiveno-mcp test  # @yiveno/mcp 单测"
+  echo "   bun run env:contract:check && bun run i18n:check && bun run doc:check:all  # 常驻超快四件套"
   echo "   cd worker && bun test    # worker 单测"
   echo "   bun run knip              # 全仓 Knip"
   echo "   bun run knip:extension           # 仅 extension Knip"
