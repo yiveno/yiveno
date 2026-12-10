@@ -101,5 +101,14 @@ export type MemoryItem = z.infer<typeof MemoryItemSchema>
 /** 同步批量上限（与扩展 bulk import 对齐）。 */
 export const MEMORY_SYNC_BATCH_MAX = 2000 as const
 
-/** 单次 pull 上限（产品规模指导约 2 万）。 */
+/**
+ * 云同步 pull 压力点边界（摘录+书签设计压力档）。
+ * 超过此数 → 显式 `memory_pull_limit_exceeded`，禁止静默截断。
+ */
 export const MEMORY_SYNC_PULL_MAX = 20000 as const
+
+/**
+ * 单页拉取条数：与本地 `supabase/config.toml` `max_rows` 对齐。
+ * PostgREST 单响应硬顶；客户端必须按此分页拉全。
+ */
+export const MEMORY_SYNC_PAGE_SIZE = 1000 as const

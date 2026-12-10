@@ -36,6 +36,8 @@ const ACCOUNT_SYNC_ERROR_MESSAGE_KEYS: Record<AccountSyncErrorCode, MessageKey> 
   SYNC_MERGE_FAILED: 'settings_error_sync_merge',
   SYNC_INCREMENTAL_FAILED: 'settings_error_sync_incremental',
   SYNC_INCREMENTAL_OFFLINE: 'settings_error_sync_incremental_offline',
+  SYNC_PULL_LIMIT_EXCEEDED: 'settings_error_sync_pull_limit_exceeded',
+  SYNC_PULL_COUNT_MISMATCH: 'settings_error_sync_pull_count_mismatch',
   PRIVACY_NOTICE_REQUIRED: 'settings_error_privacy_notice_required',
   PRIVACY_ACK_FAILED: 'settings_error_privacy_ack',
   CLOUD_DELETE_FAILED: 'settings_error_cloud_delete',

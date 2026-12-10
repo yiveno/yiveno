@@ -27,7 +27,6 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   deleteCloudMemory: vi.fn(),
   clearBehaviorHistoryMessage: (...args: unknown[]) => clearBehaviorHistoryMessageMock(...args),
   ensureChromeBookmarksImportedMessage: vi.fn(),
-  exportLocalMemory: vi.fn(),
   fetchBehaviorHistoryImportStatus: (...args: unknown[]) =>
     fetchBehaviorHistoryImportStatusMock(...args),
   importBehaviorHistoryMessage: vi.fn(),

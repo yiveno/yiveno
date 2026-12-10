@@ -114,6 +114,7 @@ memorySyncRouter.post('/pull', async c => {
 
   try {
     const items = await pullMemoryItems(c.env, userId, MEMORY_SYNC_PULL_MAX, {
+      onOverflow: 'error',
       ...(parsed.data.since ? { since: parsed.data.since } : {})
     })
     info('[MemorySync] pull', {
@@ -125,7 +126,17 @@ memorySyncRouter.post('/pull', async c => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[MemorySync] pull 异常', { detail: msg, userId })
-    return c.json({ error: msg === 'supabase_not_configured' ? msg : 'memory_pull_failed' }, 500)
+    if (msg === 'supabase_not_configured') {
+      return c.json({ error: msg }, 500)
+    }
+    if (msg === 'memory_pull_limit_exceeded') {
+      // 诚实归因：云端条数超过压力点边界，禁止静默截断
+      return c.json({ error: msg }, 413)
+    }
+    if (msg === 'memory_pull_count_mismatch') {
+      return c.json({ error: msg }, 500)
+    }
+    return c.json({ error: 'memory_pull_failed' }, 500)
   }
 })
 
@@ -200,7 +211,9 @@ memorySyncRouter.post('/replace', async c => {
     }
     logErrorMessage('[MemorySync] replace 异常', { detail: msg, userId })
     const code =
-      msg === 'supabase_not_configured' || msg === 'memory_backup_failed'
+      msg === 'supabase_not_configured' ||
+      msg === 'memory_backup_failed' ||
+      msg === 'memory_replace_count_mismatch'
         ? msg
         : 'memory_replace_failed'
     return c.json({ error: code }, 500)

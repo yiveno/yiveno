@@ -8,10 +8,16 @@ const resolveLoginMigrationMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const showToastSuccessMock = vi.hoisted(() => vi.fn())
 const downloadLocalMemoryBackupMock = vi.hoisted(() => vi.fn())
+const assembleLoginMigrationLocalMemoryBackupMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   resolveLoginMigration: (...args: unknown[]) => resolveLoginMigrationMock(...args),
   fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args)
+}))
+
+vi.mock('@/application/capture/assemble-local-memory-export', () => ({
+  assembleLoginMigrationLocalMemoryBackup: (...args: unknown[]) =>
+    assembleLoginMigrationLocalMemoryBackupMock(...args)
 }))
 
 vi.mock('@/infrastructure/browser/download-local-memory-envelope', () => ({
@@ -89,7 +95,7 @@ describe('useLoginMigrationDialog action 置位', () => {
 
   it('export 进行中 action=export，结束后清 null', async () => {
     let resolveExport!: (value: unknown) => void
-    resolveLoginMigrationMock.mockReturnValue(
+    assembleLoginMigrationLocalMemoryBackupMock.mockReturnValue(
       new Promise(resolve => {
         resolveExport = resolve
       })
@@ -100,8 +106,6 @@ describe('useLoginMigrationDialog action 置位', () => {
     expect(harness.api.loginMigrationAction.value).toBe('export')
 
     resolveExport({
-      ok: true,
-      action: 'export',
       ownerId: 'owner-1',
       items: [{ id: '1' }],
       memoryNotes: [],
@@ -113,6 +117,7 @@ describe('useLoginMigrationDialog action 置位', () => {
     await pending
 
     expect(harness.api.loginMigrationAction.value).toBeNull()
+    expect(resolveLoginMigrationMock).not.toHaveBeenCalled()
     expect(downloadLocalMemoryBackupMock).toHaveBeenCalledWith(
       expect.objectContaining({
         ownerId: 'owner-1',

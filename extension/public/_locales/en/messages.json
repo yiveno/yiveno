@@ -2270,6 +2270,12 @@
   "settings_error_sync_incremental": {
     "message": "Incremental sync failed"
   },
+  "settings_error_sync_pull_limit_exceeded": {
+    "message": "Your cloud vault is larger than the sync safety limit. Sync stopped without truncating your data."
+  },
+  "settings_error_sync_pull_count_mismatch": {
+    "message": "Cloud sync got an incomplete page of items. Sync stopped so nothing is silently dropped."
+  },
   "settings_sync_local_count": {
     "message": "On this device: $COUNT$",
     "placeholders": {

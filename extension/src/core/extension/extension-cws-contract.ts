@@ -6,6 +6,7 @@ import { EXTENSION_CWS_HOST_PERMISSIONS_DEVELOPMENT } from '@/core/extension/ext
 
 export const EXTENSION_CWS_PERMISSIONS = [
   'storage',
+  'unlimitedStorage',
   'alarms',
   'activeTab',
   'bookmarks',

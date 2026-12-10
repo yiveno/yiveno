@@ -141,9 +141,28 @@ function installFetchStub(options: FetchStubOptions = {}) {
     }
 
     if (url.includes('/rest/v1/memory_items')) {
-      return new Response(JSON.stringify(memoryRows), {
+      // pullMemoryItems：HEAD count（Content-Range */N）+ GET range（offset/limit）
+      if (method === 'HEAD') {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+            'content-range': `*/${memoryRows.length}`
+          }
+        })
+      }
+      const parsedUrl = new URL(url)
+      const offset = Number(parsedUrl.searchParams.get('offset') ?? '0')
+      const limitRaw = parsedUrl.searchParams.get('limit')
+      const limit = limitRaw == null ? memoryRows.length : Number(limitRaw)
+      const slice = memoryRows.slice(offset, offset + limit)
+      const end = slice.length === 0 ? offset : offset + slice.length - 1
+      return new Response(JSON.stringify(slice), {
         status: 200,
-        headers: { 'content-type': 'application/json' }
+        headers: {
+          'content-type': 'application/json',
+          'content-range': `${offset}-${end}/${memoryRows.length}`
+        }
       })
     }
 

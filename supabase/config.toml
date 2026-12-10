@@ -13,8 +13,10 @@ port = 54321
 schemas = ["public", "graphql_public"]
 # Extra schemas to add to the search_path of every request.
 extra_search_path = ["public", "extensions"]
-# The maximum number of rows returns from a view, table, or stored procedure. Limits payload size
+# The maximum number of rows returned from a view, table, or stored procedure. Limits payload size
 # for accidental or malicious requests.
+# 与 worker `MEMORY_SYNC_PAGE_SIZE`（1000）对齐：单响应硬顶；云同步 pull/replace 须客户端分页拉全。
+# 生产 PostgREST Dashboard / 项目 API settings 的 max_rows 不在本批改；待人工核查是否同为 1000。
 max_rows = 1000
 
 [api.tls]

@@ -171,7 +171,10 @@ export async function recallCloudKeywordEvidence(
   limit: number
 ): Promise<McpCloudDetailExport | null> {
   const tokens = tokenizeMcpClue(clue)
-  const items = await pullMemoryItems(env, ownerId, MCP_CLOUD_SCAN_LIMIT)
+  // MCP 扫描软顶：显式 truncate，不假装已拉全库（与同步 pull 的 fail-closed 分途）
+  const items = await pullMemoryItems(env, ownerId, MCP_CLOUD_SCAN_LIMIT, {
+    onOverflow: 'truncate'
+  })
   const active = items.filter(item => !item.deletedAt)
 
   const ranked = active

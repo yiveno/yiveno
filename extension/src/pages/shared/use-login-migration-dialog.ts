@@ -95,29 +95,29 @@ export function useLoginMigrationDialog() {
     loginMigrationAction.value = 'export'
     loginMigrationError.value = ''
     try {
-      const response = await resolveLoginMigration('export')
-      if (!response.ok) {
-        loginMigrationError.value = tAccountSyncError(response.errorCode)
-        return
-      }
-      if (response.action !== 'export') {
-        loginMigrationError.value = t('settings_error_login_migration')
-        return
-      }
+      // 页面侧直读 IDB；不经 RESOLVE_LOGIN_MIGRATION 回传全库
+      // 动态 import：Side Panel 首帧不得拉 application 闭包
+      const { assembleLoginMigrationLocalMemoryBackup } =
+        await import('@/application/capture/assemble-local-memory-export')
+      const payload = await assembleLoginMigrationLocalMemoryBackup()
       downloadLocalMemoryBackup({
         filename: localMemoryBackupFilename('yiveno-residual-backup'),
-        ownerId: response.ownerId,
-        items: response.items,
-        memoryNotes: response.memoryNotes,
-        memoryNotesMeta: response.memoryNotesMeta,
-        sourceOwnerIds: response.sourceOwnerIds,
-        preferences: response.preferences,
-        portraitFacts: response.portraitFacts
+        ownerId: payload.ownerId,
+        items: payload.items,
+        memoryNotes: payload.memoryNotes,
+        memoryNotesMeta: payload.memoryNotesMeta,
+        sourceOwnerIds: payload.sourceOwnerIds,
+        preferences: payload.preferences,
+        portraitFacts: payload.portraitFacts
       })
-      showToastSuccess(t('settings_login_migration_export_done', [String(response.items.length)]))
+      showToastSuccess(t('settings_login_migration_export_done', [String(payload.items.length)]))
       loginMigrationDeleteAfterExportOpen.value = true
-    } catch {
-      loginMigrationError.value = t('settings_error_login_migration')
+    } catch (error) {
+      if (error instanceof Error && error.message === 'SYNC_NOT_AUTHENTICATED') {
+        loginMigrationError.value = tAccountSyncError('SYNC_NOT_AUTHENTICATED')
+      } else {
+        loginMigrationError.value = t('settings_error_login_migration')
+      }
     } finally {
       loginMigrationLoading.value = false
       loginMigrationAction.value = null

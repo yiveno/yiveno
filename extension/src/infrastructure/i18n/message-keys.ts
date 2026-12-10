@@ -659,6 +659,8 @@ export const MESSAGE_KEYS = [
   'settings_error_sync_merge',
   'settings_error_sync_incremental',
   'settings_error_sync_incremental_offline',
+  'settings_error_sync_pull_limit_exceeded',
+  'settings_error_sync_pull_count_mismatch',
   'settings_sync_now',
   'settings_sync_now_working',
   'settings_sync_now_done',

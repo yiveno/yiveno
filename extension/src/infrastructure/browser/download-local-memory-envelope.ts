@@ -1,6 +1,7 @@
 /**
  * 本机 Backup JSON 下载（Settings / Side Panel / 登录迁移 Export 共用）。
  * 信封经 buildLocalMemoryBackupEnvelope；禁止页面侧手拼 JSON。
+ * 序列化用紧凑 JSON（无缩进），降低大库导出体积。
  *
  * 文件名用 envelope 而非 backup：根 .gitignore 有 `*-backup.*`。
  */
@@ -16,13 +17,13 @@ export type DownloadLocalMemoryBackupInput = BuildLocalMemoryBackupInput & {
   filename: string
 }
 
-/** 构建统一信封并触发浏览器下载。 */
+/** 构建统一信封并触发浏览器下载（紧凑 JSON）。 */
 export function downloadLocalMemoryBackup(input: DownloadLocalMemoryBackupInput): void {
   const { filename, ...envelopeInput } = input
   const envelope = buildLocalMemoryBackupEnvelope(envelopeInput)
   downloadTextFile({
     filename,
-    content: JSON.stringify(envelope, null, 2),
+    content: JSON.stringify(envelope),
     mimeType: 'application/json'
   })
 }

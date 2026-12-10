@@ -5,7 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from '../data-access/supabase'
-import { MemoryItemSchema, type MemoryItem } from '../schemas/memory-item'
+import { MEMORY_SYNC_PAGE_SIZE, MemoryItemSchema, type MemoryItem } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -126,46 +126,192 @@ export async function getMemorySyncStatus(
   }
 }
 
-/** 拉取某账号 Memory（含软删，便于本机对齐）。可按 updated_at 增量。 */
-export async function pullMemoryItems(
-  env: Env,
-  ownerId: string,
-  limit: number,
-  options: { since?: string } = {}
-): Promise<MemoryItem[]> {
-  const supabase = requireClient(env)
+/**
+ * 拉取策略：range 分页 + exact count 校验（非复合游标）。
+ * 理由：与 PostgREST `max_rows` 硬顶对齐；实现简单、易测；并发变更导致条数不一致时 fail-closed。
+ * 复合游标在同秒多行边界更稳，但本批优先 count 不变量与可测性。
+ */
+export type PullMemoryItemsOptions = {
+  /** 仅拉取 updated_at 严格大于该 ISO 的条目（含软删翻新） */
+  since?: string
+  /**
+   * 匹配条数超过 `limit` 时：
+   * - `error`（默认）：显式 `memory_pull_limit_exceeded`，禁止静默截断
+   * - `truncate`：仅 MCP 扫描等显式允许的软顶；仍分页拉满 `limit`，不假装已拉全库
+   */
+  onOverflow?: 'error' | 'truncate'
+}
 
+/** 统计匹配行数（含软删；可带 since）。 */
+async function countMemoryItemsForPull(
+  supabase: SupabaseClient,
+  ownerId: string,
+  since?: string
+): Promise<number> {
+  let query = supabase
+    .from('memory_items')
+    .select('id', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+  if (since) {
+    query = query.gt('updated_at', since)
+  }
+  const { count, error } = await query
+  if (error) {
+    logErrorMessage('[MemorySync] pull count 失败', { detail: error.message, ownerId })
+    throw new Error('memory_pull_failed')
+  }
+  return count ?? 0
+}
+
+/** 按稳定序（updated_at desc, id desc）取一页 range。 */
+async function fetchMemoryItemRowsPage(
+  supabase: SupabaseClient,
+  ownerId: string,
+  from: number,
+  to: number,
+  since?: string
+): Promise<MemoryItemRow[]> {
   let query = supabase
     .from('memory_items')
     .select('*')
     .eq('owner_id', ownerId)
     .order('updated_at', { ascending: false })
-    .limit(limit)
-
-  if (options.since) {
-    // 严格大于水位，避免边界重复；水位侧已在上轮写入本机
-    query = query.gt('updated_at', options.since)
+    .order('id', { ascending: false })
+    .range(from, to)
+  if (since) {
+    query = query.gt('updated_at', since)
   }
-
   const { data, error } = await query
-
   if (error) {
-    logErrorMessage('[MemorySync] pull 失败', { detail: error.message, ownerId })
+    logErrorMessage('[MemorySync] pull 分页失败', {
+      detail: error.message,
+      ownerId,
+      from,
+      to
+    })
     throw new Error('memory_pull_failed')
   }
+  return (data as MemoryItemRow[] | null) ?? []
+}
 
-  return (
-    (data as MemoryItemRow[] | null)
-      ?.map(row => {
-        try {
-          return rowToMemoryItem(row)
-        } catch {
-          logErrorMessage('[MemorySync] pull 跳过非法行', { id: row.id, ownerId })
-          return null
-        }
+function mapRowsToMemoryItems(rows: MemoryItemRow[], ownerId: string): MemoryItem[] {
+  return rows
+    .map(row => {
+      try {
+        return rowToMemoryItem(row)
+      } catch {
+        logErrorMessage('[MemorySync] pull 跳过非法行', { id: row.id, ownerId })
+        return null
+      }
+    })
+    .filter((item): item is MemoryItem => item != null)
+}
+
+/**
+ * 拉取某账号 Memory（含软删，便于本机对齐）。可按 updated_at 增量。
+ * 超过 PostgREST 单页上限时分页拉全；条数与 count 不一致 → 显式报错。
+ */
+export async function pullMemoryItems(
+  env: Env,
+  ownerId: string,
+  limit: number,
+  options: PullMemoryItemsOptions = {}
+): Promise<MemoryItem[]> {
+  const supabase = requireClient(env)
+  const onOverflow = options.onOverflow ?? 'error'
+  const since = options.since
+
+  const matchedCount = await countMemoryItemsForPull(supabase, ownerId, since)
+  if (matchedCount > limit && onOverflow === 'error') {
+    info('[MemorySync] pull 超压力点边界', {
+      ownerId,
+      matchedCount,
+      limit,
+      since: since ?? null
+    })
+    throw new Error('memory_pull_limit_exceeded')
+  }
+
+  const targetCount = Math.min(matchedCount, limit)
+  if (targetCount === 0) {
+    return []
+  }
+
+  const rows: MemoryItemRow[] = []
+  for (let from = 0; from < targetCount; from += MEMORY_SYNC_PAGE_SIZE) {
+    const to = Math.min(from + MEMORY_SYNC_PAGE_SIZE, targetCount) - 1
+    const page = await fetchMemoryItemRowsPage(supabase, ownerId, from, to, since)
+    rows.push(...page)
+  }
+
+  if (rows.length !== targetCount) {
+    logErrorMessage('[MemorySync] pull 条数与 count 不一致', {
+      ownerId,
+      expected: targetCount,
+      actual: rows.length,
+      matchedCount,
+      since: since ?? null
+    })
+    throw new Error('memory_pull_count_mismatch')
+  }
+
+  return mapRowsToMemoryItems(rows, ownerId)
+}
+
+/** replace 前读全 owner 行（分页 + count 校验；禁止静默截断）。 */
+async function listAllMemoryItemRowsForOwner(
+  supabase: SupabaseClient,
+  ownerId: string
+): Promise<MemoryItemRow[]> {
+  const { count, error: countError } = await supabase
+    .from('memory_items')
+    .select('id', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+  if (countError) {
+    logErrorMessage('[MemorySync] replace 计数失败', {
+      detail: countError.message,
+      ownerId
+    })
+    throw new Error('memory_replace_failed')
+  }
+
+  const total = count ?? 0
+  if (total === 0) {
+    return []
+  }
+
+  const rows: MemoryItemRow[] = []
+  for (let from = 0; from < total; from += MEMORY_SYNC_PAGE_SIZE) {
+    const to = Math.min(from + MEMORY_SYNC_PAGE_SIZE, total) - 1
+    const { data, error } = await supabase
+      .from('memory_items')
+      .select('*')
+      .eq('owner_id', ownerId)
+      .order('updated_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, to)
+    if (error) {
+      logErrorMessage('[MemorySync] replace 分页读取失败', {
+        detail: error.message,
+        ownerId,
+        from,
+        to
       })
-      .filter((item): item is MemoryItem => item != null) ?? []
-  )
+      throw new Error('memory_replace_failed')
+    }
+    rows.push(...((data as MemoryItemRow[] | null) ?? []))
+  }
+
+  if (rows.length !== total) {
+    logErrorMessage('[MemorySync] replace 读取条数与 count 不一致', {
+      ownerId,
+      expected: total,
+      actual: rows.length
+    })
+    throw new Error('memory_replace_count_mismatch')
+  }
+
+  return rows
 }
 
 /** Upsert 批量 MemoryItem（调用方已校验 owner）；自动按批切开。 */
@@ -209,17 +355,7 @@ export async function replaceMemoryItems(
 ): Promise<{ backupId: string; written: number }> {
   const supabase = requireClient(env)
 
-  const { data: existing, error: readError } = await supabase
-    .from('memory_items')
-    .select('*')
-    .eq('owner_id', ownerId)
-
-  if (readError) {
-    logErrorMessage('[MemorySync] replace 读取失败', { detail: readError.message, ownerId })
-    throw new Error('memory_replace_failed')
-  }
-
-  const snapshot = existing ?? []
+  const snapshot = await listAllMemoryItemRowsForOwner(supabase, ownerId)
   // 服务端防呆：空本机不得整侧替换非空云端（扩展侧亦有门禁；双层）
   if (items.length === 0 && snapshot.length > 0) {
     info('[MemorySync] replace 拒绝空本机盖云', { ownerId, remoteCount: snapshot.length })

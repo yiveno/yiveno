@@ -37,7 +37,6 @@ import {
   deleteCloudMemory,
   clearBehaviorHistoryMessage,
   ensureChromeBookmarksImportedMessage,
-  exportLocalMemory,
   fetchBehaviorHistoryImportStatus,
   importBehaviorHistoryMessage,
   fetchAuthState,
@@ -60,6 +59,7 @@ import {
   fetchThirdPartyCorpusSummary,
   deleteThirdPartyCorpusBySource
 } from '@/infrastructure/messaging/background-client'
+import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
 import type { DualThreadAggregateSketch } from '@/core/recall/dual-thread/dual-thread-aggregate'
 import {
   hasAnyFailureStageCounts,
@@ -2128,21 +2128,18 @@ export function useSettingsPage() {
     }
     exportWorking.value = true
     try {
-      const response = await exportLocalMemory()
-      if (!response.ok) {
-        showToastError(tAccountSyncError(response.errorCode))
-        return
-      }
+      // 页面侧直读 IDB 组装；禁止 sendMessage 回传含向量的全库
+      const payload = await assembleCurrentOwnerLocalMemoryBackup()
       downloadLocalMemoryBackup({
         filename: localMemoryBackupFilename('yiveno-memory-export'),
-        ownerId: response.ownerId,
-        items: response.items,
-        memoryNotes: response.memoryNotes,
-        memoryNotesMeta: response.memoryNotesMeta,
-        preferences: response.preferences ?? [],
-        portraitFacts: response.portraitFacts ?? []
+        ownerId: payload.ownerId,
+        items: payload.items,
+        memoryNotes: payload.memoryNotes,
+        memoryNotesMeta: payload.memoryNotesMeta,
+        preferences: payload.preferences,
+        portraitFacts: payload.portraitFacts
       })
-      showToastSuccess(t('settings_privacy_export_done', [String(response.items.length)]))
+      showToastSuccess(t('settings_privacy_export_done', [String(payload.items.length)]))
     } catch {
       showToastError(t('settings_error_local_export'))
     } finally {

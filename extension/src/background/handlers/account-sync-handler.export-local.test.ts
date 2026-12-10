@@ -91,17 +91,31 @@ describe('handleExportLocalMemory', () => {
     listPortraitFactsMock.mockResolvedValue([])
   })
 
-  it('成功返回 items + notes + meta，且 listAll 含软删', async () => {
+  it('成功返回 items + notes + meta，且 listAll 含软删；剥 embedding', async () => {
+    listAllByOwnerIdMock.mockResolvedValue([
+      {
+        ...SAMPLE_ITEM,
+        clues: {
+          keywords: [],
+          entities: [],
+          tags: [],
+          openCount: 0,
+          dismissCount: 0,
+          embedding: [0.1, 0.2],
+          embeddingModel: '@cf/baai/bge-m3',
+          embeddingDim: 2
+        }
+      }
+    ])
     const response = await handleExportLocalMemory()
-    expect(response).toEqual({
-      ok: true,
-      ownerId: LOCAL_PROFILE.localProfileId,
-      items: [SAMPLE_ITEM],
-      memoryNotes: [SAMPLE_NOTE],
-      memoryNotesMeta: SAMPLE_META,
-      preferences: [],
-      portraitFacts: []
-    })
+    expect(response.ok).toBe(true)
+    if (!response.ok) return
+    expect(response.ownerId).toBe(LOCAL_PROFILE.localProfileId)
+    expect(response.memoryNotes).toEqual([SAMPLE_NOTE])
+    expect(response.memoryNotesMeta).toEqual(SAMPLE_META)
+    expect(response.items[0]?.clues?.embedding).toBeUndefined()
+    expect(response.items[0]?.clues?.embeddingModel).toBeUndefined()
+    expect(response.items[0]?.clues?.embeddingDim).toBeUndefined()
     expect(listAllByOwnerIdMock).toHaveBeenCalledWith(LOCAL_PROFILE.localProfileId, {
       includeDeleted: true
     })
@@ -125,15 +139,12 @@ describe('handleExportLocalMemory', () => {
     countByOwnerMock.mockResolvedValue(0)
 
     const response = await handleExportLocalMemory()
-    expect(response).toEqual({
-      ok: true,
-      ownerId: LOCAL_PROFILE.localProfileId,
-      items: [SAMPLE_ITEM],
-      memoryNotes: [],
-      memoryNotesMeta: null,
-      preferences: [],
-      portraitFacts: []
-    })
+    expect(response.ok).toBe(true)
+    if (!response.ok) return
+    expect(response.ownerId).toBe(LOCAL_PROFILE.localProfileId)
+    expect(response.items).toHaveLength(1)
+    expect(response.memoryNotes).toEqual([])
+    expect(response.memoryNotesMeta).toBeNull()
     expect(listByOwnerUpdatedMock).not.toHaveBeenCalled()
   })
 

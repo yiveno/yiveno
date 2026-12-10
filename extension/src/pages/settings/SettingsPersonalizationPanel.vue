@@ -700,7 +700,7 @@ async function handleExport(format: 'md' | 'json'): Promise<void> {
     } else {
       downloadTextFile({
         filename: `yiveno-personalization-${day}.json`,
-        content: JSON.stringify(res.envelope, null, 2),
+        content: JSON.stringify(res.envelope),
         mimeType: 'application/json'
       })
     }

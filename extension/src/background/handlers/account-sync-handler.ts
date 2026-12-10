@@ -141,6 +141,24 @@ import {
 /** 增量同步互斥，避免闹钟与手动触发并发写。 */
 let incrementalSyncInFlight: Promise<RunIncrementalMemorySyncResponse> | null = null
 
+/**
+ * Worker pull 诚实归因：超压力点 / 分页条数不一致 → 专用 errorCode；其余走 fallback。
+ * httpFetchFailure 的 message 即响应体 `error` 字面量。
+ */
+function resolveSyncPullFailureCode(
+  error: unknown,
+  fallback: AccountSyncErrorCode
+): AccountSyncErrorCode {
+  const message = error instanceof Error ? error.message : ''
+  if (message === 'memory_pull_limit_exceeded') {
+    return 'SYNC_PULL_LIMIT_EXCEEDED'
+  }
+  if (message === 'memory_pull_count_mismatch') {
+    return 'SYNC_PULL_COUNT_MISMATCH'
+  }
+  return fallback
+}
+
 /** 确保有可用 access token（未过期则复用；过期才 refresh，并保留头像等展示字段）。 */
 export async function handleAuthSignIn(): Promise<AuthSignInResponse> {
   const startedAt = flowStart('Auth', 'AUTH_SIGN_IN（打开官网）')
@@ -1536,7 +1554,7 @@ export async function handleSyncMergeLocalAndRemote(): Promise<
     flowFail('MemorySync', 'SYNC_MERGE_LOCAL_REMOTE', startedAt, error)
     return {
       ok: false,
-      errorCode: 'SYNC_MERGE_FAILED',
+      errorCode: resolveSyncPullFailureCode(error, 'SYNC_MERGE_FAILED'),
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }
@@ -1727,7 +1745,7 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
     flowFail('MemorySync', 'INCREMENTAL_SYNC', startedAt, error)
     return {
       ok: false,
-      errorCode: 'SYNC_INCREMENTAL_FAILED',
+      errorCode: resolveSyncPullFailureCode(error, 'SYNC_INCREMENTAL_FAILED'),
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }
@@ -1897,7 +1915,7 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
     flowFail('MemorySync', 'SYNC_REPLACE_WITH_REMOTE', startedAt, error)
     return {
       ok: false,
-      errorCode: 'SYNC_REPLACE_REMOTE_FAILED',
+      errorCode: resolveSyncPullFailureCode(error, 'SYNC_REPLACE_REMOTE_FAILED'),
       ...(error instanceof Error ? { error: error.message } : {})
     }
   }

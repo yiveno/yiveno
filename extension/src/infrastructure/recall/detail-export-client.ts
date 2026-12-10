@@ -47,7 +47,7 @@ export async function downloadDetailExport(
   if (format === 'json') {
     downloadTextFile({
       filename: detailExportFilename('json'),
-      content: JSON.stringify(fetched.pack, null, 2),
+      content: JSON.stringify(fetched.pack),
       mimeType: 'application/json;charset=utf-8'
     })
   } else {
@@ -69,7 +69,7 @@ export async function copyDetailExportToClipboard(
   if (!fetched.ok) {
     return fetched
   }
-  const content = format === 'json' ? JSON.stringify(fetched.pack, null, 2) : fetched.markdown
+  const content = format === 'json' ? JSON.stringify(fetched.pack) : fetched.markdown
   const copied = await copyTextToClipboard(content)
   if (!copied) {
     return { ok: false, errorCode: 'DETAIL_EXPORT_OPERATION_FAILED' }

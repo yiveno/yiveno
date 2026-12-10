@@ -1,0 +1,97 @@
+/**
+ * 本机 Backup 组装（页面侧直读 IndexedDB，不经 sendMessage 回传全库）。
+ * 导出条一律剥离 clues.embedding*（可重算）；导入侧 embedding 本就 optional。
+ */
+
+import type { LoginMigrationExportPayload } from '@/application/identity/login-migration'
+import { exportLoginMigrationBackup } from '@/application/identity/login-migration'
+import { stripMemoryItemEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
+import type { MemoryItem } from '@/core/memory/memory-item'
+import {
+  getAccountBinding,
+  getCurrentOwnerId
+} from '@/infrastructure/identity/local-profile-service'
+import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import type {
+  MemoryNoteRecord,
+  MemoryNotesMeta
+} from '@/infrastructure/indexeddb/memory-notes-types'
+import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
+
+/** 当前 owner Backup 载荷（与历史 EXPORT_LOCAL_MEMORY 成功体同构，已剥向量）。 */
+export type AssembledLocalMemoryBackup = {
+  ownerId: string
+  items: MemoryItem[]
+  memoryNotes: MemoryNoteRecord[]
+  memoryNotesMeta: MemoryNotesMeta | null
+  preferences: Awaited<ReturnType<typeof userPreferencesRepository.listByOwner>>
+  portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>>
+}
+
+/** 剥离 MemoryItem 列表上的本机向量字段。 */
+export function stripEmbeddingsFromBackupItems(items: readonly MemoryItem[]): MemoryItem[] {
+  return items.map(stripMemoryItemEmbeddingsForUi)
+}
+
+/**
+ * 页面侧组装当前 owner 整库 Backup（含软删 + L3 + v2 偏好/画像）。
+ * 禁止经 chrome.runtime.sendMessage 回传全库。
+ */
+export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<AssembledLocalMemoryBackup> {
+  const startedAt = flowStart('Privacy', '页面组装 Backup')
+  try {
+    const ownerId = await getCurrentOwnerId()
+    const items = stripEmbeddingsFromBackupItems(
+      await memoryItemRepository.listAllByOwnerId(ownerId, { includeDeleted: true })
+    )
+    const noteCount = await memoryNotesRepository.countByOwner(ownerId)
+    const memoryNotes =
+      noteCount === 0
+        ? []
+        : await memoryNotesRepository.listByOwnerUpdated({ ownerId, limit: noteCount })
+    const memoryNotesMeta = await memoryNotesMetaRepository.getMeta(ownerId)
+    const preferences = await userPreferencesRepository.listByOwner(ownerId)
+    const portraitFacts = (await portraitFactsRepository.listByOwner(ownerId)).filter(
+      fact => fact.inPortrait || fact.state !== 'invalid'
+    )
+    flowOk('Privacy', '页面组装 Backup', startedAt, {
+      ownerId,
+      itemCount: items.length,
+      noteCount: memoryNotes.length,
+      hasMeta: memoryNotesMeta != null,
+      preferenceCount: preferences.length,
+      portraitFactCount: portraitFacts.length
+    })
+    return {
+      ownerId,
+      items,
+      memoryNotes,
+      memoryNotesMeta,
+      preferences,
+      portraitFacts
+    }
+  } catch (error) {
+    flowFail('Privacy', '页面组装 Backup', startedAt, error)
+    throw error
+  }
+}
+
+/**
+ * 页面侧组装登录残留 Export（多源桶）；已剥向量。
+ * 须已登录（AccountBinding 存在）。
+ */
+export async function assembleLoginMigrationLocalMemoryBackup(): Promise<LoginMigrationExportPayload> {
+  const binding = await getAccountBinding()
+  if (!binding) {
+    throw new Error('SYNC_NOT_AUTHENTICATED')
+  }
+  const payload = await exportLoginMigrationBackup(binding.accountId)
+  return {
+    ...payload,
+    items: stripEmbeddingsFromBackupItems(payload.items)
+  }
+}

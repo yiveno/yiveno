@@ -29,6 +29,8 @@ export const AccountSyncErrorCodeSchema = z.enum([
   'SYNC_MERGE_FAILED', // 本机与云端并集合并失败
   'SYNC_INCREMENTAL_FAILED', // 增量/定时同步失败
   'SYNC_INCREMENTAL_OFFLINE', // 增量同步时浏览器离线
+  'SYNC_PULL_LIMIT_EXCEEDED', // 云端条数超过压力点边界（禁止静默截断）
+  'SYNC_PULL_COUNT_MISMATCH', // 拉取条数与服务端 count 不一致
   'PRIVACY_NOTICE_REQUIRED', // 开同步前须确认隐私说明
   'PRIVACY_ACK_FAILED', // 确认隐私说明失败
   'CLOUD_DELETE_FAILED', // 删除云端记忆失败

@@ -2267,6 +2267,12 @@
   "settings_error_sync_incremental": {
     "message": "增量同步失败"
   },
+  "settings_error_sync_pull_limit_exceeded": {
+    "message": "云端库超过同步安全上限。已停手，不会悄悄截断你的数据。"
+  },
+  "settings_error_sync_pull_count_mismatch": {
+    "message": "云同步这一页没拿全。已停手，避免静默丢条。"
+  },
   "settings_sync_local_count": {
     "message": "本机：$COUNT$",
     "placeholders": {

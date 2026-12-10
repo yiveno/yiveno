@@ -24,6 +24,7 @@ import type {
   AckPrivacyNoticeResponse
 } from '@/core/messaging/account-sync-messages'
 
+import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import {
   getAccountBinding,
   getOrCreateLocalProfile
@@ -108,16 +109,21 @@ export async function handleResolveLoginMigration(
       return { ok: true, action: 'import', ...result }
     }
     if (action === 'export') {
+      // UI 已改页面侧组装；遗留消息路径仍剥向量，避免 IPC 撞上限
       const payload = await exportLoginMigrationBackup(accountId)
+      const stripped = {
+        ...payload,
+        items: stripMemoryItemsEmbeddingsForUi(payload.items)
+      }
       flowOk('Identity', 'RESOLVE_LOGIN_MIGRATION', startedAt, {
         action,
-        ownerId: payload.ownerId,
-        itemCount: payload.items.length,
-        noteCount: payload.memoryNotes.length,
-        hasMeta: payload.memoryNotesMeta != null,
-        sourceOwnerCount: payload.sourceOwnerIds.length
+        ownerId: stripped.ownerId,
+        itemCount: stripped.items.length,
+        noteCount: stripped.memoryNotes.length,
+        hasMeta: stripped.memoryNotesMeta != null,
+        sourceOwnerCount: stripped.sourceOwnerIds.length
       })
-      return { ok: true, action: 'export', ...payload }
+      return { ok: true, action: 'export', ...stripped }
     }
     const deleted = await deleteLoginMigrationExcerpts(accountId)
     flowOk('Identity', 'RESOLVE_LOGIN_MIGRATION', startedAt, { action, ...deleted })
@@ -237,17 +243,19 @@ export async function handleDeleteAccount(): Promise<DeleteAccountResponse> {
 }
 
 /**
- * EXPORT_LOCAL_MEMORY — 导出当前 owner 本机全部 Memory（含软删）+ L3 命题/meta。
- * notes/meta 读取失败则整次失败（fail-closed，避免残缺 Backup）。
+ * EXPORT_LOCAL_MEMORY — 遗留消息路径（UI 已改页面侧 IDB 组装）。
+ * 若仍被调用：剥离 embedding 后返回，避免 IPC 撞 64MiB；notes/meta 失败则 fail-closed。
  */
 export async function handleExportLocalMemory(): Promise<ExportLocalMemoryResponse> {
   const startedAt = flowStart('Privacy', 'EXPORT_LOCAL_MEMORY')
   try {
     const ownerId =
       (await getAccountBinding())?.accountId ?? (await getOrCreateLocalProfile()).localProfileId
-    const items = await memoryItemRepository.listAllByOwnerId(ownerId, {
-      includeDeleted: true
-    })
+    const items = stripMemoryItemsEmbeddingsForUi(
+      await memoryItemRepository.listAllByOwnerId(ownerId, {
+        includeDeleted: true
+      })
+    )
     // limit 先 count 再一次扫完，避开同 updatedAt 开区间分页丢行
     const noteCount = await memoryNotesRepository.countByOwner(ownerId)
     const memoryNotes =

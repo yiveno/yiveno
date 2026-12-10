@@ -50,7 +50,6 @@ import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import {
   authConnectWebsite,
   cancelRecall,
-  exportLocalMemory,
   fetchAuthState,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
@@ -996,17 +995,18 @@ async function exportAfterSignOutRemap(): Promise<void> {
   }
   signOutRemapExportBusy.value = true
   try {
-    const response = await exportLocalMemory()
-    if (!response.ok) {
-      showToastError(t('sidepanel_sign_out_remap_export_failed'))
-      return
-    }
+    // 动态 import：避免 application/IDB 进入 Side Panel 首帧闭包
+    const { assembleCurrentOwnerLocalMemoryBackup } =
+      await import('@/application/capture/assemble-local-memory-export')
+    const payload = await assembleCurrentOwnerLocalMemoryBackup()
     downloadLocalMemoryBackup({
       filename: localMemoryBackupFilename('yiveno-memory-export'),
-      ownerId: response.ownerId,
-      items: response.items,
-      memoryNotes: response.memoryNotes,
-      memoryNotesMeta: response.memoryNotesMeta
+      ownerId: payload.ownerId,
+      items: payload.items,
+      memoryNotes: payload.memoryNotes,
+      memoryNotesMeta: payload.memoryNotesMeta,
+      preferences: payload.preferences,
+      portraitFacts: payload.portraitFacts
     })
   } catch {
     showToastError(t('sidepanel_sign_out_remap_export_failed'))
