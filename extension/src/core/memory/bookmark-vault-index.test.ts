@@ -4,10 +4,14 @@ import { buildSyntheticChromeBookmarkTree } from '@/core/memory/bookmark-vault-f
 import {
   BOOKMARK_VAULT_ROW_GAP_PX,
   buildBookmarkVaultNodeMap,
+  collectAllFolderIdsFromIndex,
+  collectDefaultExpandedFolderIdsFromIndex,
   computeBookmarkVaultStructureHash,
   flattenBookmarkVaultVisibleRows,
   getBookmarkVaultRowHeight,
   getBookmarkVaultRowStride,
+  isBookmarkVaultTreeFullyCollapsed,
+  isBookmarkVaultTreeFullyExpanded,
   mapChromeBookmarkTreeToVaultIndex,
   resolveBookmarkFolderExpanded
 } from '@/core/memory/bookmark-vault-index'
@@ -202,5 +206,50 @@ describe('bookmark-vault-index', () => {
     expect(getBookmarkVaultRowStride(bookmarkRow)).toBe(
       getBookmarkVaultRowHeight(bookmarkRow) + BOOKMARK_VAULT_ROW_GAP_PX
     )
+  })
+
+  it('一键展开/收起：全量 folder id 与全开/全收判定', () => {
+    const index = mapChromeBookmarkTreeToVaultIndex(
+      [
+        {
+          id: '0',
+          title: '',
+          children: [
+            {
+              id: '1',
+              title: 'Bar',
+              children: [
+                {
+                  id: '2',
+                  title: 'Nested',
+                  children: [
+                    {
+                      id: '3',
+                      title: 'Leaf',
+                      url: 'https://example.com'
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      new Map(),
+      { unnamedFolderTitle: 'Unnamed' }
+    )
+    const nodeById = buildBookmarkVaultNodeMap(index)
+    const allFolders = collectAllFolderIdsFromIndex(index)
+    const defaults = collectDefaultExpandedFolderIdsFromIndex(index, nodeById)
+
+    expect(allFolders.has('1')).toBe(true)
+    expect(allFolders.has('2')).toBe(true)
+    expect(allFolders.has('3')).toBe(false)
+
+    expect(isBookmarkVaultTreeFullyExpanded(null, allFolders, defaults)).toBe(false)
+    expect(isBookmarkVaultTreeFullyCollapsed(null, allFolders)).toBe(false)
+    expect(isBookmarkVaultTreeFullyExpanded(allFolders, allFolders, defaults)).toBe(true)
+    expect(isBookmarkVaultTreeFullyCollapsed(new Set(), allFolders)).toBe(true)
+    expect(isBookmarkVaultTreeFullyExpanded(defaults, allFolders, defaults)).toBe(false)
   })
 })

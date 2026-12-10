@@ -10,8 +10,8 @@ import {
   type Point2D
 } from '@/infrastructure/ui/place-near-point'
 
-/** 悬停多久后出浮层（避免划过闪烁）。 */
-export const RECALL_CARD_PREVIEW_HOVER_DELAY_MS = 250
+/** 悬停多久后出浮层（避免划过闪烁；设计标准 §6.2.6）。 */
+export const RECALL_CARD_PREVIEW_HOVER_DELAY_MS = 600
 
 /** 浮层目标宽（与截图 320px 对齐）。 */
 export const RECALL_CARD_PREVIEW_WIDTH_PX = 320

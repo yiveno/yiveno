@@ -29,6 +29,7 @@ export const APP_ICON_NAMES = [
   'edit_note',
   'expand_more',
   'flip_vertical',
+  'fold_vertical',
   'folder',
   'folder_open',
   'format_quote',
@@ -62,6 +63,7 @@ export const APP_ICON_NAMES = [
   'sparkles',
   'stacks',
   'triangle_alert',
+  'unfold_vertical',
   'user',
   'wifi_off'
 ] as const
@@ -95,6 +97,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   edit_note: 'Pen',
   expand_more: 'ChevronDown',
   flip_vertical: 'FlipVertical2',
+  fold_vertical: 'FoldVertical',
   folder: 'Folder',
   folder_open: 'FolderOpen',
   format_quote: 'Quote',
@@ -128,6 +131,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   sparkles: 'Sparkles',
   stacks: 'Layers',
   triangle_alert: 'TriangleAlert',
+  unfold_vertical: 'UnfoldVertical',
   user: 'User',
   wifi_off: 'WifiOff'
 }
@@ -261,6 +265,17 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M12 3v18' }],
     ['path', { d: 'm16 7-4-4-4 4' }],
     ['path', { d: 'M8 17l4 4 4-4' }]
+  ] as const,
+  // Lucide FoldVertical：书签树全部收起
+  fold_vertical: [
+    ['path', { d: 'M12 22v-6' }],
+    ['path', { d: 'M12 8V2' }],
+    ['path', { d: 'M4 12H2' }],
+    ['path', { d: 'M10 12H8' }],
+    ['path', { d: 'M16 12h-2' }],
+    ['path', { d: 'M22 12h-2' }],
+    ['path', { d: 'm15 19-3-3-3 3' }],
+    ['path', { d: 'm15 5-3 3-3-3' }]
   ] as const,
   folder: [
     [
@@ -500,6 +515,17 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3' }],
     ['path', { d: 'M12 9v4' }],
     ['path', { d: 'M12 17h.01' }]
+  ] as const,
+  // Lucide UnfoldVertical：书签树全部展开
+  unfold_vertical: [
+    ['path', { d: 'M12 22v-6' }],
+    ['path', { d: 'M12 8V2' }],
+    ['path', { d: 'M4 12H2' }],
+    ['path', { d: 'M10 12H8' }],
+    ['path', { d: 'M16 12h-2' }],
+    ['path', { d: 'M22 12h-2' }],
+    ['path', { d: 'm15 19-3 3-3-3' }],
+    ['path', { d: 'm15 5-3-3-3 3' }]
   ] as const,
   user: [
     ['path', { d: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' }],

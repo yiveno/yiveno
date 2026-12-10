@@ -64,11 +64,11 @@ describe('createHoverPreviewDelayController', () => {
     const first = vi.fn()
     const second = vi.fn()
     const controller = createHoverPreviewDelayController({
-      delayMs: 250
+      delayMs: RECALL_CARD_PREVIEW_HOVER_DELAY_MS
     })
     controller.enter('a', first)
     controller.enter('b', second)
-    vi.advanceTimersByTime(250)
+    vi.advanceTimersByTime(RECALL_CARD_PREVIEW_HOVER_DELAY_MS)
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
@@ -77,13 +77,19 @@ describe('createHoverPreviewDelayController', () => {
   it('cancelAll 取消待显示（会话区滚动收起路径）', () => {
     vi.useFakeTimers()
     const onShow = vi.fn()
-    const controller = createHoverPreviewDelayController({ delayMs: 250 })
+    const controller = createHoverPreviewDelayController({
+      delayMs: RECALL_CARD_PREVIEW_HOVER_DELAY_MS
+    })
     controller.enter('card-1', onShow)
     controller.cancelAll()
-    vi.advanceTimersByTime(300)
+    vi.advanceTimersByTime(RECALL_CARD_PREVIEW_HOVER_DELAY_MS + 50)
     expect(onShow).not.toHaveBeenCalled()
     expect(controller.getActiveCardId()).toBeNull()
     vi.useRealTimers()
+  })
+
+  it('默认延迟常量为 600ms（设计标准 §6.2.6）', () => {
+    expect(RECALL_CARD_PREVIEW_HOVER_DELAY_MS).toBe(600)
   })
 })
 

@@ -2502,6 +2502,15 @@
   "vault_bookmark_tree_aria": {
     "message": "书签文件夹"
   },
+  "vault_bookmark_tree_toolbar_aria": {
+    "message": "书签树操作"
+  },
+  "vault_bookmark_tree_expand_all_aria": {
+    "message": "全部展开"
+  },
+  "vault_bookmark_tree_collapse_all_aria": {
+    "message": "全部收起"
+  },
   "vault_hover_detail_aria": {
     "message": "条目详情"
   },

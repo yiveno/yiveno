@@ -371,3 +371,55 @@ export function collectDefaultExpandedFolderIdsFromIndex(
   }
   return ids
 }
+
+/** 收集索引内全部文件夹 chromeId（一键全部展开用）。 */
+export function collectAllFolderIdsFromIndex(index: BookmarkVaultIndex): Set<string> {
+  const ids = new Set<string>()
+  for (const node of index.nodes) {
+    if (node.kind === 'folder') {
+      ids.add(node.chromeId)
+    }
+  }
+  return ids
+}
+
+/**
+ * 当前展开集是否已含全部文件夹。
+ * `null` = 默认仅顶层：若存在更深文件夹则未全开。
+ */
+export function isBookmarkVaultTreeFullyExpanded(
+  expandedFolderIds: ReadonlySet<string> | null,
+  allFolderIds: ReadonlySet<string>,
+  defaultExpandedFolderIds: ReadonlySet<string>
+): boolean {
+  if (allFolderIds.size === 0) {
+    return true
+  }
+  const effective = expandedFolderIds ?? defaultExpandedFolderIds
+  if (effective.size < allFolderIds.size) {
+    return false
+  }
+  for (const id of allFolderIds) {
+    if (!effective.has(id)) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * 当前是否全部收起。
+ * `null` = 默认顶层展开 → 未全收。
+ */
+export function isBookmarkVaultTreeFullyCollapsed(
+  expandedFolderIds: ReadonlySet<string> | null,
+  allFolderIds: ReadonlySet<string>
+): boolean {
+  if (allFolderIds.size === 0) {
+    return true
+  }
+  if (expandedFolderIds === null) {
+    return false
+  }
+  return expandedFolderIds.size === 0
+}

@@ -2505,6 +2505,15 @@
   "vault_bookmark_tree_aria": {
     "message": "Bookmark folders"
   },
+  "vault_bookmark_tree_toolbar_aria": {
+    "message": "Bookmark tree actions"
+  },
+  "vault_bookmark_tree_expand_all_aria": {
+    "message": "Expand all folders"
+  },
+  "vault_bookmark_tree_collapse_all_aria": {
+    "message": "Collapse all folders"
+  },
   "vault_hover_detail_aria": {
     "message": "Item details"
   },

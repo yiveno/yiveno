@@ -7,8 +7,11 @@ import type {
 } from '@/core/memory/bookmark-vault-index'
 import {
   buildBookmarkVaultNodeMap,
+  collectAllFolderIdsFromIndex,
   collectDefaultExpandedFolderIdsFromIndex,
-  flattenBookmarkVaultVisibleRows
+  flattenBookmarkVaultVisibleRows,
+  isBookmarkVaultTreeFullyCollapsed,
+  isBookmarkVaultTreeFullyExpanded
 } from '@/core/memory/bookmark-vault-index'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 import { flattenBookmarkVaultSearchVisibleRows } from '@/core/memory/bookmark-vault-tree-search'
@@ -17,6 +20,8 @@ import {
   resolveBookmarkVaultVisibleSlice
 } from '@/core/memory/bookmark-vault-virtual-list'
 import { t } from '@/infrastructure/i18n/t'
+import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
+import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import {
   readBookmarkVaultTreeExpandedSession,
   schedulePersistBookmarkVaultTreeExpanded
@@ -206,6 +211,46 @@ function setFolderExpanded(chromeId: string, depth: number, expanded: boolean): 
   toggleFolder(chromeId, depth)
 }
 
+const allFolderIds = computed(() => collectAllFolderIdsFromIndex(props.index))
+
+const defaultExpandedFolderIds = computed(() =>
+  collectDefaultExpandedFolderIdsFromIndex(props.index, nodeById.value)
+)
+
+/** 全部已展开 → 展开钮 disabled；全部已收起 → 收起钮 disabled。 */
+const expandAllDisabled = computed(() =>
+  isBookmarkVaultTreeFullyExpanded(
+    expandedFolderIds.value,
+    allFolderIds.value,
+    defaultExpandedFolderIds.value
+  )
+)
+
+const collapseAllDisabled = computed(() =>
+  isBookmarkVaultTreeFullyCollapsed(expandedFolderIds.value, allFolderIds.value)
+)
+
+/**
+ * 一键全部展开：一次写入全量 folder id Set。
+ * 可见行变多仍只经虚拟列表切片渲染，不挂全量 DOM。
+ */
+function expandAllFolders(): void {
+  if (expandAllDisabled.value) {
+    return
+  }
+  expandedFolderIds.value = new Set(allFolderIds.value)
+  schedulePersistBookmarkVaultTreeExpanded(expandedFolderIds.value)
+}
+
+/** 一键全部收起：空 Set；不碰 detail export 选中与树焦点 id。 */
+function collapseAllFolders(): void {
+  if (collapseAllDisabled.value) {
+    return
+  }
+  expandedFolderIds.value = new Set()
+  schedulePersistBookmarkVaultTreeExpanded(expandedFolderIds.value)
+}
+
 function treeRowTabIndex(chromeId: string): 0 | -1 {
   const focused = treeFocusChromeId.value
   if (focused === null) {
@@ -382,61 +427,107 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
 </script>
 
 <template>
-  <div
-    ref="scrollContainerRef"
-    class="bookmark-tree-scroll"
-    :class="{ 'bookmark-tree-scroll--hover-focus': hoverVisible }"
-    role="tree"
-    :aria-label="t('vault_bookmark_tree_aria')"
-    @scroll="handleScroll"
-    @keydown="onTreeKeydown"
-  >
-    <div class="bookmark-tree-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
-      <div
-        class="bookmark-tree-window"
-        :style="{ transform: `translateY(${visibleSlice.paddingTop}px)` }"
+  <div class="bookmark-tree">
+    <div
+      class="bookmark-tree-toolbar"
+      role="toolbar"
+      :aria-label="t('vault_bookmark_tree_toolbar_aria')"
+    >
+      <AppIconButton
+        type="button"
+        :title="t('vault_bookmark_tree_expand_all_aria')"
+        :aria-label="t('vault_bookmark_tree_expand_all_aria')"
+        :disabled="expandAllDisabled"
+        data-testid="bookmark-tree-expand-all"
+        @mousedown.prevent
+        @click="expandAllFolders"
       >
-        <BookmarkVaultTreeRow
-          v-for="row in renderedRows"
-          :key="`${row.kind}-${row.chromeId}`"
-          v-memo="bookmarkRowMemoDeps(row)"
-          :row="row"
-          :show-unsynced-flags="showUnsyncedFlags"
-          :show-detail-export-selection="showDetailExportSelection === true"
-          :detail-export-selected="
-            row.kind === 'bookmark' && row.memoryItemId
-              ? selectedDetailExportIds?.has(row.memoryItemId) === true
-              : false
-          "
-          :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
-          :extracted-detail-href="bookmarkExtractHref(row)"
-          :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
-          :hover-focus-active="hoverActiveCardId === row.chromeId"
-          :highlight-terms="highlightTerms"
-          :tree-tab-index="treeRowTabIndex(row.chromeId)"
-          :data-tree-chrome-id="row.chromeId"
-          @toggle-folder="toggleFolder"
-          @edit-note="$emit('editNote', $event)"
-          @open-bookmark="$emit('openBookmark', $event)"
-          @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
-          @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
-          @hover-leave="onCardPointerLeave"
-          @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
-          @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"
-          @tree-focus="onTreeRowFocus"
-        />
-      </div>
+        <AppIcon name="unfold_vertical" size="20px" />
+      </AppIconButton>
+      <AppIconButton
+        type="button"
+        :title="t('vault_bookmark_tree_collapse_all_aria')"
+        :aria-label="t('vault_bookmark_tree_collapse_all_aria')"
+        :disabled="collapseAllDisabled"
+        data-testid="bookmark-tree-collapse-all"
+        @mousedown.prevent
+        @click="collapseAllFolders"
+      >
+        <AppIcon name="fold_vertical" size="20px" />
+      </AppIconButton>
     </div>
-    <VaultItemHoverDetailCard
-      :visible="hoverVisible"
-      :fields="hoverFields"
-      :placement="hoverPlacement"
-      :highlight-terms="highlightTerms"
-    />
+    <div
+      ref="scrollContainerRef"
+      class="bookmark-tree-scroll"
+      :class="{ 'bookmark-tree-scroll--hover-focus': hoverVisible }"
+      role="tree"
+      :aria-label="t('vault_bookmark_tree_aria')"
+      @scroll="handleScroll"
+      @keydown="onTreeKeydown"
+    >
+      <div class="bookmark-tree-spacer" :style="{ height: `${rowMetrics.totalHeight}px` }">
+        <div
+          class="bookmark-tree-window"
+          :style="{ transform: `translateY(${visibleSlice.paddingTop}px)` }"
+        >
+          <BookmarkVaultTreeRow
+            v-for="row in renderedRows"
+            :key="`${row.kind}-${row.chromeId}`"
+            v-memo="bookmarkRowMemoDeps(row)"
+            :row="row"
+            :show-unsynced-flags="showUnsyncedFlags"
+            :show-detail-export-selection="showDetailExportSelection === true"
+            :detail-export-selected="
+              row.kind === 'bookmark' && row.memoryItemId
+                ? selectedDetailExportIds?.has(row.memoryItemId) === true
+                : false
+            "
+            :detail-export-selection-disabled="row.kind === 'bookmark' && !row.memoryItemId"
+            :extracted-detail-href="bookmarkExtractHref(row)"
+            :hover-detail-fields="buildHoverFieldsForBookmarkRow(row)"
+            :hover-focus-active="hoverActiveCardId === row.chromeId"
+            :highlight-terms="highlightTerms"
+            :tree-tab-index="treeRowTabIndex(row.chromeId)"
+            :data-tree-chrome-id="row.chromeId"
+            @toggle-folder="toggleFolder"
+            @edit-note="$emit('editNote', $event)"
+            @open-bookmark="$emit('openBookmark', $event)"
+            @toggle-detail-export-selection="$emit('toggleDetailExportSelection', $event)"
+            @hover-enter="onCardPointerEnter($event.cardId, $event.anchorEl, $event.fields)"
+            @hover-leave="onCardPointerLeave"
+            @hover-focus-in="onCardFocusIn($event.cardId, $event.anchorEl, $event.fields)"
+            @hover-focus-out="onCardFocusOut($event.cardId, $event.relatedTarget, $event.cardRoot)"
+            @tree-focus="onTreeRowFocus"
+          />
+        </div>
+      </div>
+      <VaultItemHoverDetailCard
+        :visible="hoverVisible"
+        :fields="hoverFields"
+        :placement="hoverPlacement"
+        :highlight-terms="highlightTerms"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped>
+.bookmark-tree {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.bookmark-tree-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: 0 var(--space-2xs) var(--space-2xs);
+}
+
 .bookmark-tree-scroll {
   --vault-list-row-gap: var(--space-xs);
 
@@ -444,6 +535,8 @@ function bookmarkRowMemoDeps(row: (typeof renderedRows.value)[number]): unknown[
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* P1：整树节点文本禁选；查找输入在页头工具栏，不在本容器内 */
+  user-select: none;
 }
 
 /* 悬浮详情可见：其余行降对比；换卡时父级类保持，不闪 */
