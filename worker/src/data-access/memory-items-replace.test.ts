@@ -46,11 +46,22 @@ function rowToItem(row: MemoryItemRow): MemoryItem {
     ownerId: row.owner_id,
     sourceLocalProfileId: row.source_local_profile_id,
     type: 'bookmark',
-    payload: row.payload as MemoryItem['payload'],
-    clues: row.clues as MemoryItem['clues'],
+    payload: {
+      title: String(row.payload.title ?? `t`),
+      url: String(row.payload.url ?? 'https://example.com/'),
+      domain: String(row.payload.domain ?? 'example.com')
+    },
+    clues: {
+      keywords: [],
+      entities: [],
+      tags: [],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0
+    },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    deletedAt: row.deleted_at
+    ...(row.deleted_at != null ? { deletedAt: row.deleted_at } : {})
   }
 }
 
@@ -60,7 +71,7 @@ type MockState = {
   upsertCalls: number
   /** 第几次 upsert（1-based）起失败；0 = 不失败 */
   failUpsertFromCall: number
-  deleteCalls: { ids?: string[] }[]
+  deleteCalls: Array<{ ids?: string[] }>
 }
 
 function createReplaceMockClient(state: MockState) {
@@ -142,10 +153,11 @@ function createReplaceMockClient(state: MockState) {
             return
           }
           if (selectMode === 'delete') {
-            state.deleteCalls.push({ ids: idsFilter ?? undefined })
             if (idsFilter) {
+              state.deleteCalls.push({ ids: idsFilter })
               state.rows = state.rows.filter(r => !idsFilter!.includes(r.id))
             } else {
+              state.deleteCalls.push({})
               state.rows = []
             }
             resolve({ data: null, count: null, error: null })
