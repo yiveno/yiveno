@@ -270,7 +270,8 @@ describe('Worker embed 配额熔断', () => {
     expect(result).toMatchObject({
       attempted: 0,
       written: 0,
-      workerQuotaHit: false
+      workerQuotaHit: false,
+      transientHit: false
     })
     expect(requestWorkerEmbeddingsMock).toHaveBeenCalledTimes(0)
     expect(fetchHostedQuotaMock).toHaveBeenCalledTimes(1)

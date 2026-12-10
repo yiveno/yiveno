@@ -88,7 +88,8 @@ export async function runSilentMemoryEmbeddingMaintenance(
           failed: 0,
           scanned: 0,
           quotaHit: false,
-          workerQuotaHit: false
+          workerQuotaHit: false,
+          transientHit: false
         }
       }
 
@@ -112,7 +113,22 @@ export async function runSilentMemoryEmbeddingMaintenance(
           excerptFailed: excerptResult.failed,
           excerptAttempted: excerptResult.attempted,
           quotaHit: excerptResult.quotaHit,
-          workerQuotaHit: excerptResult.workerQuotaHit
+          workerQuotaHit: excerptResult.workerQuotaHit,
+          transientHit: excerptResult.transientHit
+        })
+        return excerptResult
+      }
+
+      // 同步已触瞬时退避：勿再入队（退避期内零网络；跳过以免空转）
+      if (excerptResult.transientHit) {
+        logger.info('MemoryEmbed', '无感 embedding 维护结束（同步已触瞬时退避）', {
+          reason,
+          excerptWritten: excerptResult.written,
+          excerptFailed: excerptResult.failed,
+          excerptAttempted: excerptResult.attempted,
+          quotaHit: excerptResult.quotaHit,
+          workerQuotaHit: excerptResult.workerQuotaHit,
+          transientHit: excerptResult.transientHit
         })
         return excerptResult
       }
@@ -138,6 +154,7 @@ export async function runSilentMemoryEmbeddingMaintenance(
         excerptAttempted: excerptResult.attempted,
         quotaHit: excerptResult.quotaHit,
         workerQuotaHit: excerptResult.workerQuotaHit,
+        transientHit: excerptResult.transientHit,
         embedBudget,
         syncLimit,
         enqueueLimit,

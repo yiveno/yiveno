@@ -30,6 +30,14 @@ import {
   resetEmbedQuotaCircuitBreakerForTests,
   tripEmbedQuotaBreakerFromError
 } from '@/infrastructure/ai/embed-quota-circuit-breaker'
+import {
+  clearEmbedTransientBreaker,
+  isEmbedTransientBreakerOpen,
+  isEmbedTransientBreakerOpenSync,
+  isTransientEmbedError,
+  resetEmbedTransientCircuitBreakerForTests,
+  tripEmbedTransientBreakerFromError
+} from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import {
   memoryItemRepository,
@@ -43,6 +51,12 @@ const EMBEDDING_JOB_GAP_MS = 500
 
 /** 回填单次最多入队条数。 */
 export const EMBEDDING_BACKFILL_BATCH_LIMIT = 40
+
+/**
+ * 后台 embed 请求超时（ms）。
+ * 与命题向量 `schedule-proposition-embeddings` 对齐；交互路径（Recall 等）仍用客户端默认 10s。
+ */
+const BACKGROUND_EMBED_FETCH_TIMEOUT_MS = 30_000
 
 /** 配额满时一次最多物理删掉的无附注 sync 书签数（腾出写 embedding 空间）。 */
 const QUOTA_FREE_BOOKMARK_BATCH = 200
@@ -126,6 +140,7 @@ export function resetAsyncMemoryEmbeddingStateForTests(): void {
   authPaused = false
   quotaPaused = false
   resetEmbedQuotaCircuitBreakerForTests()
+  resetEmbedTransientCircuitBreakerForTests()
   clearAsyncMemoryEmbeddingQueue('test_reset')
 }
 
@@ -201,6 +216,7 @@ export type MemoryEmbedOutcome =
   | 'failed' // API 或其它失败
   | 'quota' // IndexedDB 配额耗尽
   | 'worker_quota' // Worker embed 配额耗尽
+  | 'transient_paused' // 瞬时失败退避中（timeout / network / ai_run_failed）
 
 /**
  * 对单条 MemoryItem 生成 embedding 并写回（不改 updatedAt）。
@@ -223,6 +239,11 @@ export async function runAsyncMemoryEmbedding(
   if (isEmbedQuotaBreakerOpenSync()) {
     logger.info('MemoryEmbed', '异步 embed 跳过：Worker 配额已熔断', { itemId })
     return 'worker_quota'
+  }
+
+  if (await isEmbedTransientBreakerOpen()) {
+    logger.info('MemoryEmbed', '异步 embed 跳过：瞬时失败退避中', { itemId })
+    return 'transient_paused'
   }
 
   const accessToken = await getWorkerApiAccessToken()
@@ -300,7 +321,11 @@ export async function runAsyncMemoryEmbedding(
   logger.info('MemoryEmbed', '异步 embed 开始', { itemId, type: item.type })
 
   try {
-    const result = await requestWorkerEmbeddings(accessToken, [text])
+    const result = await requestWorkerEmbeddings(
+      accessToken,
+      [text],
+      BACKGROUND_EMBED_FETCH_TIMEOUT_MS
+    )
     const vector = result.embeddings[0]
     if (!vector || vector.length === 0) {
       throw new Error('empty_embedding')
@@ -322,6 +347,7 @@ export async function runAsyncMemoryEmbedding(
       return 'quota'
     }
 
+    clearEmbedTransientBreaker('memory_embed_success')
     logger.info('MemoryEmbed', '异步 embed 已写回', {
       itemId,
       dim: vector.length,
@@ -354,6 +380,15 @@ export async function runAsyncMemoryEmbedding(
       })
       return 'worker_quota'
     }
+    if (isTransientEmbedError(error)) {
+      tripEmbedTransientBreakerFromError(error)
+      clearAsyncMemoryEmbeddingQueue('transient_embed_failed')
+      logger.warn('MemoryEmbed', '异步 embed 因瞬时失败退避并清空队列', {
+        itemId,
+        error: error instanceof Error ? error.message : String(error)
+      })
+      return 'transient_paused'
+    }
     logger.warn('MemoryEmbed', '异步 embed 失败', {
       itemId,
       error: error instanceof Error ? error.message : String(error)
@@ -380,6 +415,10 @@ export function scheduleAsyncMemoryEmbedding(itemId: string): void {
   }
   if (isEmbedQuotaBreakerOpenSync()) {
     logger.info('MemoryEmbed', '异步 embed 跳过入队：Worker 配额已熔断', { itemId: id })
+    return
+  }
+  if (isEmbedTransientBreakerOpenSync()) {
+    logger.info('MemoryEmbed', '异步 embed 跳过入队：瞬时失败退避中', { itemId: id })
     return
   }
 
@@ -458,6 +497,10 @@ export async function enqueueMissingMemoryEmbeddings(
   repository: MemoryItemRepository = memoryItemRepository,
   limit = EMBEDDING_BACKFILL_BATCH_LIMIT
 ): Promise<{ enqueued: number; scanned: number }> {
+  if (await isEmbedTransientBreakerOpen()) {
+    logger.info('MemoryEmbed', '回填入队跳过：瞬时失败退避中')
+    return { enqueued: 0, scanned: 0 }
+  }
   const accessToken = await getWorkerApiAccessToken()
   if (!accessToken) {
     return { enqueued: 0, scanned: 0 }
@@ -488,6 +531,8 @@ export type MemoryEmbedBackfillResult = {
   quotaHit: boolean
   /** 任一条因 Worker embed 配额失败 */
   workerQuotaHit: boolean
+  /** 任一条因瞬时失败（timeout / network / ai_run_failed）退避 */
+  transientHit: boolean
 }
 
 /**
@@ -509,7 +554,8 @@ export async function backfillMissingMemoryEmbeddings(
       failed: 0,
       scanned: 0,
       quotaHit: false,
-      workerQuotaHit: false
+      workerQuotaHit: false,
+      transientHit: false
     }
   }
   await resumeAsyncMemoryEmbeddingAfterAuth(accessToken)
@@ -527,6 +573,7 @@ export async function backfillMissingMemoryEmbeddings(
   let failed = 0
   let quotaHit = false
   let workerQuotaHit = false
+  let transientHit = false
   logger.info('MemoryEmbed', '同步回填开始（摘录）', {
     scanned,
     attempted: missing.length
@@ -547,6 +594,11 @@ export async function backfillMissingMemoryEmbeddings(
       workerQuotaHit = true
       // Worker 配额熔断后继续扫只会空转 / 再烧额度
       break
+    } else if (outcome === 'transient_paused') {
+      failed += 1
+      transientHit = true
+      // 瞬时退避后继续扫只会空转 / 再打同一缺口
+      break
     }
     await sleep(EMBEDDING_JOB_GAP_MS)
   }
@@ -555,7 +607,8 @@ export async function backfillMissingMemoryEmbeddings(
     written,
     failed,
     quotaHit,
-    workerQuotaHit
+    workerQuotaHit,
+    transientHit
   })
   return {
     attempted: missing.length,
@@ -563,6 +616,7 @@ export async function backfillMissingMemoryEmbeddings(
     failed,
     scanned,
     quotaHit,
-    workerQuotaHit
+    workerQuotaHit,
+    transientHit
   }
 }

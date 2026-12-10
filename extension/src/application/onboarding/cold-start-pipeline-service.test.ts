@@ -101,7 +101,8 @@ describe('runColdStartPipeline', () => {
       failed: 0,
       scanned: 0,
       quotaHit: false,
-      workerQuotaHit: false
+      workerQuotaHit: false,
+      transientHit: false
     })
     listByOwnerMock.mockResolvedValue([])
     getWorkerApiAccessTokenMock.mockResolvedValue('tok')

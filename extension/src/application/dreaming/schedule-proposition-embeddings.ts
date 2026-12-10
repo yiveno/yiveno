@@ -19,6 +19,11 @@ import {
   gateWorkerEmbedRequest,
   tripEmbedQuotaBreakerFromError
 } from '@/infrastructure/ai/embed-quota-circuit-breaker'
+import {
+  clearEmbedTransientBreaker,
+  isEmbedTransientBreakerOpen,
+  tripEmbedTransientBreakerFromError
+} from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
@@ -98,6 +103,14 @@ export async function embedPropositionsForWrittenNotes(input: {
 
   for (let offset = 0; offset < pending.length; offset += DREAMING_PROPOSITION_EMBED_MAX_BATCH) {
     const batch = pending.slice(offset, offset + DREAMING_PROPOSITION_EMBED_MAX_BATCH)
+    if (await isEmbedTransientBreakerOpen()) {
+      const remaining = pending.length - offset
+      logger.warn('Dreaming', '命题向量跳过：瞬时失败退避中', {
+        remaining
+      })
+      skipped += remaining
+      break
+    }
     const gate = await gateWorkerEmbedRequest({
       accessToken: input.accessToken,
       allowNetworkPrecheck: true
@@ -146,7 +159,18 @@ export async function embedPropositionsForWrittenNotes(input: {
         })
         written += 1
       }
+      clearEmbedTransientBreaker('proposition_embed_success')
     } catch (error) {
+      if (tripEmbedTransientBreakerFromError(error)) {
+        const remainingAfterBatch = pending.length - offset - batch.length
+        logger.warn('Dreaming', '命题向量瞬时失败，退避并跳过剩余批次', {
+          batchSize: batch.length,
+          remainingAfterBatch,
+          error: error instanceof Error ? error.message : String(error)
+        })
+        skipped += batch.length + remainingAfterBatch
+        break
+      }
       tripEmbedQuotaBreakerFromError(input.accessToken, error)
       logger.warn('Dreaming', '命题向量生产失败，fail-open', {
         batchSize: batch.length,

@@ -20,6 +20,24 @@ describe('formatFlowError', () => {
     })
   })
 
+  it('透传 WorkerApiError 的 cause / reason', () => {
+    const error = new WorkerApiError('embed_failed', {
+      status: 502,
+      cause: 'ai_run_failed',
+      reason: 'upstream',
+      detail: '上游模型调用失败'
+    })
+    expect(formatFlowError(error)).toEqual({
+      name: 'WorkerApiError',
+      message: 'embed_failed',
+      detail: '上游模型调用失败',
+      status: 502,
+      code: 'embed_failed',
+      cause: 'ai_run_failed',
+      reason: 'upstream'
+    })
+  })
+
   it('普通 Error 仅 name + message', () => {
     expect(formatFlowError(new Error('plain'))).toEqual({
       name: 'Error',
@@ -39,6 +57,22 @@ describe('formatFlowError', () => {
       detail: '网络不可达：http://localhost:8787/api/ai/hosted/quota',
       failureKind: 'network',
       url: 'http://localhost:8787/api/ai/hosted/quota'
+    })
+  })
+
+  it('普通对象分支透传非空 cause / reason', () => {
+    expect(
+      formatFlowError({
+        name: 'WorkerApiError',
+        message: 'embed_failed',
+        cause: 'ai_run_failed',
+        reason: 'upstream'
+      })
+    ).toEqual({
+      name: 'WorkerApiError',
+      message: 'embed_failed',
+      cause: 'ai_run_failed',
+      reason: 'upstream'
     })
   })
 })

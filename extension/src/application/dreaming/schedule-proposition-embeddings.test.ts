@@ -8,6 +8,9 @@ const {
   requestWorkerEmbeddingsMock,
   gateWorkerEmbedRequestMock,
   tripEmbedQuotaBreakerFromErrorMock,
+  isEmbedTransientBreakerOpenMock,
+  tripEmbedTransientBreakerFromErrorMock,
+  clearEmbedTransientBreakerMock,
   putRecordMock,
   listByOwnerUpdatedMock,
   listByOwnerEmbedMock,
@@ -18,6 +21,9 @@ const {
   requestWorkerEmbeddingsMock: vi.fn(),
   gateWorkerEmbedRequestMock: vi.fn(),
   tripEmbedQuotaBreakerFromErrorMock: vi.fn(),
+  isEmbedTransientBreakerOpenMock: vi.fn(),
+  tripEmbedTransientBreakerFromErrorMock: vi.fn(),
+  clearEmbedTransientBreakerMock: vi.fn(),
   putRecordMock: vi.fn(),
   listByOwnerUpdatedMock: vi.fn(),
   listByOwnerEmbedMock: vi.fn(),
@@ -34,6 +40,12 @@ vi.mock('@/infrastructure/ai/embed-api-client', () => ({
 vi.mock('@/infrastructure/ai/embed-quota-circuit-breaker', () => ({
   gateWorkerEmbedRequest: gateWorkerEmbedRequestMock,
   tripEmbedQuotaBreakerFromError: tripEmbedQuotaBreakerFromErrorMock
+}))
+
+vi.mock('@/infrastructure/ai/embed-transient-circuit-breaker', () => ({
+  isEmbedTransientBreakerOpen: isEmbedTransientBreakerOpenMock,
+  tripEmbedTransientBreakerFromError: tripEmbedTransientBreakerFromErrorMock,
+  clearEmbedTransientBreaker: clearEmbedTransientBreakerMock
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-note-embedding-repository', () => ({
@@ -87,6 +99,9 @@ describe('schedule-proposition-embeddings', () => {
     requestWorkerEmbeddingsMock.mockReset()
     gateWorkerEmbedRequestMock.mockReset()
     tripEmbedQuotaBreakerFromErrorMock.mockReset()
+    isEmbedTransientBreakerOpenMock.mockReset()
+    tripEmbedTransientBreakerFromErrorMock.mockReset()
+    clearEmbedTransientBreakerMock.mockReset()
     putRecordMock.mockReset()
     listByOwnerUpdatedMock.mockReset()
     listByOwnerEmbedMock.mockReset()
@@ -95,6 +110,8 @@ describe('schedule-proposition-embeddings', () => {
     getCurrentOwnerIdMock.mockReset()
     putRecordMock.mockResolvedValue({})
     gateWorkerEmbedRequestMock.mockResolvedValue({ allow: true })
+    isEmbedTransientBreakerOpenMock.mockResolvedValue(false)
+    tripEmbedTransientBreakerFromErrorMock.mockReturnValue(false)
     getUserSettingsMock.mockResolvedValue({ aiFeaturesEnabled: true })
     getWorkerApiAccessTokenMock.mockResolvedValue('tok')
     getCurrentOwnerIdMock.mockResolvedValue(OWNER)
@@ -242,6 +259,48 @@ describe('schedule-proposition-embeddings', () => {
     expect(tripEmbedQuotaBreakerFromErrorMock).toHaveBeenCalledWith('tok', quotaError)
     expect(result.written).toBe(0)
     expect(result.skipped).toBe(1)
+  })
+
+  it('瞬时熔断暂停中：零请求，剩余批次计 skipped', async () => {
+    isEmbedTransientBreakerOpenMock.mockResolvedValue(true)
+    const result = await embedPropositionsForWrittenNotes({
+      accessToken: 'tok',
+      notes: Array.from({ length: 10 }, (_v, i) =>
+        makeNoteInput(i, `Proposition text number ${i} about travel costs.`)
+      )
+    })
+    expect(requestWorkerEmbeddingsMock).not.toHaveBeenCalled()
+    expect(result.written).toBe(0)
+    expect(result.skipped).toBe(10)
+  })
+
+  it('瞬时失败后剩余批次不再请求', async () => {
+    const transientError = new Error('signal timed out')
+    tripEmbedTransientBreakerFromErrorMock.mockReturnValue(true)
+    requestWorkerEmbeddingsMock.mockRejectedValue(transientError)
+    const result = await embedPropositionsForWrittenNotes({
+      accessToken: 'tok',
+      notes: Array.from({ length: 10 }, (_v, i) =>
+        makeNoteInput(i, `Proposition text number ${i} about travel costs.`)
+      )
+    })
+    expect(requestWorkerEmbeddingsMock).toHaveBeenCalledTimes(1)
+    expect(tripEmbedTransientBreakerFromErrorMock).toHaveBeenCalledWith(transientError)
+    expect(result.written).toBe(0)
+    expect(result.skipped).toBe(10)
+  })
+
+  it('批次成功清零瞬时退避', async () => {
+    requestWorkerEmbeddingsMock.mockResolvedValue({
+      model: '@cf/baai/bge-m3',
+      dim: 4,
+      embeddings: [[0.1, 0.2, 0.3, 0.4]]
+    })
+    await embedPropositionsForWrittenNotes({
+      accessToken: 'tok',
+      notes: [makeNoteInput(0, 'Proposition text about travel costs.')]
+    })
+    expect(clearEmbedTransientBreakerMock).toHaveBeenCalledWith('proposition_embed_success')
   })
 
   it('回填 pacing：单次不超过 BACKFILL_BATCH_LIMIT 条缺口', async () => {

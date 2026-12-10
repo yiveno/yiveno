@@ -1,0 +1,183 @@
+/**
+ * embed 瞬时失败熔断：分类 / 15·30·60 升档 / storage 重载 / 成功清零 / 6h 重算。
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
+
+import {
+  clearEmbedTransientBreaker,
+  isEmbedTransientBreakerOpen,
+  isEmbedTransientBreakerOpenSync,
+  isTransientEmbedError,
+  reloadEmbedTransientCircuitBreakerFromStorageForTests,
+  resetEmbedTransientCircuitBreakerForTests,
+  tripEmbedTransientBreaker
+} from '@/infrastructure/ai/embed-transient-circuit-breaker'
+
+type StorageMap = Record<string, unknown>
+
+function createChromeStorageMock(initial: StorageMap = {}) {
+  const store: StorageMap = { ...initial }
+  return {
+    storage: {
+      local: {
+        get: vi.fn(async (keys: string | string[] | Record<string, unknown>) => {
+          if (typeof keys === 'string') {
+            return { [keys]: store[keys] }
+          }
+          if (Array.isArray(keys)) {
+            return Object.fromEntries(keys.map(key => [key, store[key]]))
+          }
+          return { ...store, ...keys }
+        }),
+        set: vi.fn(async (items: StorageMap) => {
+          Object.assign(store, items)
+        }),
+        remove: vi.fn(async (keys: string | string[]) => {
+          for (const key of Array.isArray(keys) ? keys : [keys]) {
+            delete store[key]
+          }
+        })
+      }
+    },
+    _store: store
+  }
+}
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+
+describe('isTransientEmbedError', () => {
+  it('timeout / network / ai_run_failed 为真', () => {
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'timeout',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'signal timed out'
+        })
+      )
+    ).toBe(true)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'network',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'Failed to fetch'
+        })
+      )
+    ).toBe(true)
+    expect(
+      isTransientEmbedError(
+        new WorkerApiError('embed_failed', { cause: 'ai_run_failed', status: 502 })
+      )
+    ).toBe(true)
+  })
+
+  it('quota / auth / invalid_response / empty_embedding / aborted / unknown 为假', () => {
+    expect(isTransientEmbedError(new Error('quota_exceeded'))).toBe(false)
+    expect(isTransientEmbedError(new WorkerApiError('quota_exceeded', { status: 429 }))).toBe(false)
+    expect(isTransientEmbedError(new WorkerApiError('invalid_token', { status: 401 }))).toBe(false)
+    expect(isTransientEmbedError(new WorkerApiError('unauthorized', { status: 401 }))).toBe(false)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'invalid_response',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'invalid_ai_response'
+        })
+      )
+    ).toBe(false)
+    expect(isTransientEmbedError(new Error('empty_embedding'))).toBe(false)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'aborted',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'aborted'
+        })
+      )
+    ).toBe(false)
+    expect(
+      isTransientEmbedError(
+        new FetchFailureError({
+          failureKind: 'unknown',
+          url: 'http://localhost:8787/api/ai/embed',
+          message: 'boom'
+        })
+      )
+    ).toBe(false)
+    expect(
+      isTransientEmbedError(new WorkerApiError('embed_failed', { cause: 'other_cause' }))
+    ).toBe(false)
+  })
+})
+
+describe('embed-transient-circuit-breaker', () => {
+  beforeEach(async () => {
+    vi.stubGlobal('chrome', createChromeStorageMock())
+    resetEmbedTransientCircuitBreakerForTests()
+    await Promise.resolve()
+  })
+
+  it('连续失败升档 15 / 30 / 60 / 60', () => {
+    const t0 = Date.UTC(2026, 11, 11, 0, 0, 0)
+    tripEmbedTransientBreaker('timeout', t0)
+    expect(isEmbedTransientBreakerOpenSync(t0)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t0 + 15 * MINUTE - 1)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t0 + 15 * MINUTE)).toBe(false)
+
+    const t1 = t0 + 15 * MINUTE
+    tripEmbedTransientBreaker('network', t1)
+    expect(isEmbedTransientBreakerOpenSync(t1 + 30 * MINUTE - 1)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t1 + 30 * MINUTE)).toBe(false)
+
+    const t2 = t1 + 30 * MINUTE
+    tripEmbedTransientBreaker('ai_run_failed', t2)
+    expect(isEmbedTransientBreakerOpenSync(t2 + 60 * MINUTE - 1)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t2 + 60 * MINUTE)).toBe(false)
+
+    const t3 = t2 + 60 * MINUTE
+    tripEmbedTransientBreaker('timeout', t3)
+    expect(isEmbedTransientBreakerOpenSync(t3 + 60 * MINUTE - 1)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t3 + 60 * MINUTE)).toBe(false)
+  })
+
+  it('storage 重载后仍暂停（模拟 SW 重启）', async () => {
+    const now = Date.UTC(2026, 11, 11, 1, 0, 0)
+    tripEmbedTransientBreaker('timeout', now)
+    await Promise.resolve()
+
+    await reloadEmbedTransientCircuitBreakerFromStorageForTests()
+    expect(await isEmbedTransientBreakerOpen(now + MINUTE)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(now + MINUTE)).toBe(true)
+  })
+
+  it('过期放行；成功清零；超 6 小时重算', async () => {
+    const t0 = Date.UTC(2026, 11, 11, 2, 0, 0)
+    tripEmbedTransientBreaker('timeout', t0)
+    expect(await isEmbedTransientBreakerOpen(t0 + 15 * MINUTE)).toBe(false)
+
+    // 过期后再 trip → 升到 30 分钟档
+    const t1 = t0 + 15 * MINUTE
+    tripEmbedTransientBreaker('network', t1)
+    expect(isEmbedTransientBreakerOpenSync(t1 + 15 * MINUTE)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t1 + 30 * MINUTE)).toBe(false)
+
+    clearEmbedTransientBreaker('embed_success')
+    expect(isEmbedTransientBreakerOpenSync(t1)).toBe(false)
+
+    // 清零后再 trip → 回到 15 分钟档
+    tripEmbedTransientBreaker('timeout', t1)
+    expect(isEmbedTransientBreakerOpenSync(t1 + 15 * MINUTE - 1)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(t1 + 15 * MINUTE)).toBe(false)
+
+    // 距上次 trip > 6h → failureCount 从 1 重算
+    const tFar = t1 + 6 * HOUR + 1
+    tripEmbedTransientBreaker('ai_run_failed', tFar)
+    expect(isEmbedTransientBreakerOpenSync(tFar + 15 * MINUTE - 1)).toBe(true)
+    expect(isEmbedTransientBreakerOpenSync(tFar + 15 * MINUTE)).toBe(false)
+  })
+})

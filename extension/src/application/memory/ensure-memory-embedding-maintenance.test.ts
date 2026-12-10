@@ -7,7 +7,8 @@ vi.mock('@/application/memory/schedule-async-memory-embedding', () => ({
     failed: 0,
     scanned: 1,
     quotaHit: false,
-    workerQuotaHit: false
+    workerQuotaHit: false,
+    transientHit: false
   })),
   enqueueMissingMemoryEmbeddings: vi.fn(async () => ({ enqueued: 0, scanned: 0 })),
   clearWorkerQuotaEmbedPause: vi.fn(),
@@ -63,5 +64,19 @@ describe('ensure-memory-embedding-maintenance', () => {
     await vi.advanceTimersByTimeAsync(100)
     // 合并为一次 run
     expect(backfillMissingMemoryEmbeddings).toHaveBeenCalledTimes(1)
+  })
+
+  it('transientHit 时跳过 enqueue', async () => {
+    vi.mocked(backfillMissingMemoryEmbeddings).mockResolvedValueOnce({
+      attempted: 1,
+      written: 0,
+      failed: 1,
+      scanned: 1,
+      quotaHit: false,
+      workerQuotaHit: false,
+      transientHit: true
+    })
+    await runSilentMemoryEmbeddingMaintenance('test_transient')
+    expect(enqueueMissingMemoryEmbeddings).not.toHaveBeenCalled()
   })
 })
