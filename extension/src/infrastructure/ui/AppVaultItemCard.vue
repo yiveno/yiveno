@@ -111,7 +111,10 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
       />
 
       <div class="app-vault-item-card__content">
-        <!-- 编辑态：Telegram 式圆形对号（overlay，不占流式宽 → 模式切换零跳位） -->
+        <!--
+          编辑态：Telegram 式圆形对号，锚定页脚来源 favicon 位（左下）；
+          overlay 不占流式宽 → 模式切换零跳位；aria 仍在主激活 checkbox。
+        -->
         <span
           v-if="props.detailExportActive === true"
           class="app-vault-item-card__selected-mark"
@@ -124,7 +127,7 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
             v-if="props.detailExportSelected === true"
             class="app-vault-item-card__selected-check"
             name="check"
-            size="12px"
+            size="10px"
           />
         </span>
 
@@ -328,18 +331,21 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
     inset 0 0 0 2px var(--focus-ring);
 }
 
-/* Telegram 式多选：空圆占位；选中 = accent 圆底 + 对号（on-accent） */
+/*
+ * Telegram 式多选：空圆 / 对号同位锚定页脚来源 favicon（14px · 左下）。
+ * absolute overlay → 不遮标题、模式切换零跳位；页脚 favicon 仅视觉隐藏保槽位。
+ */
 .app-vault-item-card__selected-mark {
   position: absolute;
-  top: var(--space-xs);
-  right: var(--space-xs);
+  bottom: var(--space-sm);
+  left: var(--space-sm);
   z-index: 1;
   display: inline-flex;
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   border: 1.5px solid var(--border-control);
   border-radius: var(--radius-full);
   color: transparent;
@@ -356,6 +362,11 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
 .app-vault-item-card__selected-check {
   display: block;
   flex-shrink: 0;
+}
+
+/* 操作模式：盖住页脚 favicon，槽位几何不变（visibility 保占位） */
+.app-vault-item-card--detail-export :deep(.lib-item-source-row__origin .app-vault-item-favicon) {
+  visibility: hidden;
 }
 
 /* 尺寸由槽位内容决定（混排类型位 24px / 书签树 favicon 等） */

@@ -475,6 +475,11 @@ const batchSelectAllHint = computed(() =>
   allVisibleSelected.value ? t('vault_batch_deselect_all_hint') : t('vault_batch_select_all_hint')
 )
 
+/** 未全选 = list_checks（全选）；已全选 = list_x（取消全选）。 */
+const batchSelectAllIcon = computed(() =>
+  allVisibleSelected.value ? ('list_x' as const) : ('list_checks' as const)
+)
+
 /** 书签树展开/收起单 icon（仅书签 tab 树浏览；状态由保活树上报）。 */
 const treeExpandToggleState = shallowRef<VaultTreeExpandToggleState>({
   action: 'expand',
@@ -1705,7 +1710,7 @@ onUnmounted(() => {
                 :disabled="exportableDetailExportIds.length === 0"
                 @click="handleBatchSelectAllOrClear"
               >
-                <AppIcon name="list_checks" size="22px" />
+                <AppIcon :name="batchSelectAllIcon" size="22px" />
               </AppIconButton>
             </template>
           </div>

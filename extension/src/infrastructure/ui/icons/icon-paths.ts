@@ -44,6 +44,7 @@ export const APP_ICON_NAMES = [
   'keyboard',
   'library_books',
   'list_checks',
+  'list_x',
   'loader_circle',
   'looks_one',
   'looks_two',
@@ -116,6 +117,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   keyboard: 'Keyboard',
   library_books: 'Library',
   list_checks: 'ListChecks',
+  list_x: 'ListX',
   loader_circle: 'LoaderCircle',
   looks_one: 'custom-step-1',
   looks_two: 'custom-step-2',
@@ -386,6 +388,14 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'm15 18 2 2 4-4' }],
     ['path', { d: 'm15 12 2 2 4-4' }],
     ['path', { d: 'm15 6 2 2 4-4' }]
+  ] as const,
+  // Lucide ListX：Vault 编辑态「取消全选」（与 list_checks 成对）
+  list_x: [
+    ['path', { d: 'M16 5H3' }],
+    ['path', { d: 'M11 12H3' }],
+    ['path', { d: 'M16 19H3' }],
+    ['path', { d: 'm15.5 9.5 5 5' }],
+    ['path', { d: 'm20.5 9.5-5 5' }]
   ] as const,
   // Lucide LoaderCircle：内容刷新等待（模糊遮罩中心）
   loader_circle: [['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }]] as const,

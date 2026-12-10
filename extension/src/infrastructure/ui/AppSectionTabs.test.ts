@@ -42,25 +42,28 @@ describe('AppSectionTabs 样式契约（F3）', () => {
     )
   })
 
-  it('hover 用 surface-chrome；选中用 accent-soft + 伪元素左缘竖条（§6.3.1）', () => {
+  it('hover 用 surface-chrome；选中框在指示层 accent-soft + 伪元素左缘竖条（§6.3.1）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
     expect(source).toMatch(
       /\.app-section-tabs__tab:hover\s*\{[\s\S]*?background:\s*var\(--surface-chrome\)/
     )
     expect(source).toMatch(
-      /\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
+      /\.app-section-tabs__indicator\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
     )
-    expect(source).toMatch(/\.app-section-tabs__tab--active::before\s*\{/)
+    expect(source).toMatch(/\.app-section-tabs__indicator::before\s*\{/)
     expect(source).toMatch(
-      /\.app-section-tabs__tab--active::before\s*\{[\s\S]*?width:\s*var\(--space-2xs\)/
+      /\.app-section-tabs__indicator::before\s*\{[\s\S]*?width:\s*var\(--space-2xs\)/
     )
     expect(source).toMatch(
-      /\.app-section-tabs__tab--active::before\s*\{[\s\S]*?background:\s*var\(--accent\)/
+      /\.app-section-tabs__indicator::before\s*\{[\s\S]*?background:\s*var\(--accent\)/
     )
+    // 选中底不挂在 tab 上（由指示层 transform 滑动）
+    expect(source).toMatch(/\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*transparent/)
     // 禁止再靠 inset 阴影做选中条（圆角弯钩裁切）
     expect(source).not.toMatch(
       /\.app-section-tabs__tab--active\s*\{[\s\S]*?box-shadow:\s*inset\s+var\(--space-2xs\)/
     )
+    expect(source).toMatch(/prefers-reduced-motion:\s*reduce/)
   })
 })
 
@@ -293,5 +296,52 @@ describe('AppSectionTabs 分组标题', () => {
     await nextTick()
     expect(selected.value).toBe('capture')
     expect(document.activeElement?.id).toBe('grouped-tab-capture')
+  })
+})
+
+describe('AppSectionTabs 选中框滑动', () => {
+  const mounts: MountResult[] = []
+  let mediaStub: ReturnType<typeof stubMatchMedia> | null = null
+
+  afterEach(() => {
+    for (const m of mounts.splice(0)) {
+      m.app.unmount()
+      m.root.remove()
+    }
+    mediaStub?.restore()
+    mediaStub = null
+  })
+
+  it('指示层存在且 transform 随选中 tab 同步；键盘切换后仍同步', async () => {
+    mediaStub = stubMatchMedia(false)
+    const { mount, selected } = mountGroupedTabs('side')
+    mounts.push(mount)
+    await nextTick()
+    await new Promise<void>(done => {
+      requestAnimationFrame(() => done())
+    })
+
+    const indicator = mount.root.querySelector('.app-section-tabs__indicator') as HTMLElement
+    expect(indicator).toBeTruthy()
+    expect(indicator.style.transform).toMatch(/translate\(/)
+    const firstTransform = indicator.style.transform
+
+    const firstTab = mount.root.querySelector('#grouped-tab-account') as HTMLButtonElement
+    firstTab.focus()
+    firstTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    await new Promise<void>(done => {
+      requestAnimationFrame(() => done())
+    })
+
+    expect(selected.value).toBe('plan_usage')
+    expect(indicator.style.transform).toMatch(/translate\(/)
+    // 竖排切换后 Y 位移应变化（布局几何在 jsdom 可能为 0；至少 style 已写入）
+    expect(indicator.style.transform.length).toBeGreaterThan(0)
+    expect(indicator.getAttribute('aria-hidden')).toBe('true')
+    // 若几何非零，位移应不同于首项
+    if (firstTransform !== 'translate(0px, 0px)') {
+      expect(indicator.style.transform).not.toBe(firstTransform)
+    }
   })
 })

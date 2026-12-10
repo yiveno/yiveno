@@ -2,6 +2,7 @@
 /**
  * 页内分区 Tab（侧栏 / 窄屏顶栏 chips）；WAI-ARIA Tabs 模式。
  * 跨页导航用 AppPageHeader nav，不用本组件。
+ * 选中框：绝对定位指示层 transform 平移（竖排上下 / 横排左右）；减动效直落。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -64,20 +65,46 @@ function onNarrowMediaChange(event: MediaQueryListEvent): void {
   syncNarrowViewport(event.matches)
 }
 
-onMounted(() => {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    syncNarrowViewport(false)
-    return
-  }
-  narrowMediaQuery = window.matchMedia(NARROW_VIEWPORT_MQ)
-  syncNarrowViewport(narrowMediaQuery.matches)
-  narrowMediaQuery.addEventListener('change', onNarrowMediaChange)
+const rootRef = ref<HTMLElement | null>(null)
+const tabButtonRefs = ref<Array<HTMLButtonElement | null>>([])
+/** 首帧量完几何后再开 transition，避免挂载时从 0 滑入 */
+const indicatorReady = ref(false)
+const indicatorStyle = ref<Record<string, string>>({
+  width: '0px',
+  height: '0px',
+  transform: 'translate(0px, 0px)'
 })
 
-onBeforeUnmount(() => {
-  narrowMediaQuery?.removeEventListener('change', onNarrowMediaChange)
-  narrowMediaQuery = null
-})
+function setTabButtonRef(el: unknown, index: number): void {
+  if (el instanceof HTMLButtonElement) {
+    tabButtonRefs.value[index] = el
+  } else if (el == null) {
+    tabButtonRefs.value[index] = null
+  }
+}
+
+const selectedIndex = computed(() =>
+  Math.max(
+    0,
+    props.items.findIndex(item => item.id === props.modelValue)
+  )
+)
+
+/** 按选中 tab 几何写指示框（相对 tablist 根；仅 transform/宽高，零重排）。 */
+function syncIndicator(): void {
+  const root = rootRef.value
+  const button = tabButtonRefs.value[selectedIndex.value]
+  if (!root || !button) {
+    return
+  }
+  const rootRect = root.getBoundingClientRect()
+  const buttonRect = button.getBoundingClientRect()
+  indicatorStyle.value = {
+    width: `${Math.round(buttonRect.width)}px`,
+    height: `${Math.round(buttonRect.height)}px`,
+    transform: `translate(${Math.round(buttonRect.left - rootRect.left)}px, ${Math.round(buttonRect.top - rootRect.top)}px)`
+  }
+}
 
 const tabOrientation = computed<'horizontal' | 'vertical'>(() => {
   if (props.layout === 'top') {
@@ -122,8 +149,50 @@ watch(
   async () => {
     await nextTick()
     scrollActiveTabIntoView()
+    syncIndicator()
   }
 )
+
+watch(
+  () => props.items,
+  async () => {
+    await nextTick()
+    syncIndicator()
+  },
+  { deep: true }
+)
+
+let resizeObserver: ResizeObserver | null = null
+
+onMounted(async () => {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    narrowMediaQuery = window.matchMedia(NARROW_VIEWPORT_MQ)
+    syncNarrowViewport(narrowMediaQuery.matches)
+    narrowMediaQuery.addEventListener('change', onNarrowMediaChange)
+  } else {
+    syncNarrowViewport(false)
+  }
+
+  await nextTick()
+  syncIndicator()
+  // 下一帧再开过渡，避免首帧 width 0→实宽动画
+  requestAnimationFrame(() => {
+    indicatorReady.value = true
+  })
+  if (typeof ResizeObserver === 'function' && rootRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      syncIndicator()
+    })
+    resizeObserver.observe(rootRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  narrowMediaQuery?.removeEventListener('change', onNarrowMediaChange)
+  narrowMediaQuery = null
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
 
 /** 方向键 / Home / End 在 tab 间移动焦点与选中态。 */
 function onTabKeyDown(event: KeyboardEvent, index: number): void {
@@ -148,6 +217,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 <template>
   <div
+    ref="rootRef"
     class="app-section-tabs"
     :class="{
       'app-section-tabs--side': layout === 'side',
@@ -160,6 +230,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     :aria-label="ariaLabel"
     :aria-orientation="tabOrientation"
   >
+    <!-- 选中框：transform 平移；不进 tab 序列、不改布局 -->
+    <div
+      class="app-section-tabs__indicator"
+      :class="{ 'app-section-tabs__indicator--ready': indicatorReady }"
+      :style="indicatorStyle"
+      aria-hidden="true"
+    />
     <!-- display:contents 包装：避开 vue2/vue3 v-for key 规则互斥，布局仍由子节点参与 grid -->
     <div v-for="(item, index) in items" :key="item.id" class="app-section-tabs__item">
       <!-- 竖排才渲染分组标题；横排（窄屏 / top）跳过，避免占位干扰横滚 -->
@@ -172,6 +249,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
       </div>
       <button
         :id="tabButtonId(item.id)"
+        :ref="el => setTabButtonRef(el, index)"
         type="button"
         role="tab"
         class="app-section-tabs__tab"
@@ -196,6 +274,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 <style scoped>
 .app-section-tabs {
+  position: relative;
   display: grid;
 
   /* 父列 stretch 时勿把 auto 行均分拉高（Settings 682px 列 → 每项曾 ~80px） */
@@ -275,8 +354,40 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   margin-top: 0;
 }
 
+/* 选中框：绝对层 transform 滑动；底 + 左缘竖条；tab 本身不重排 */
+.app-section-tabs__indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  background: var(--surface-accent-soft);
+  pointer-events: none;
+}
+
+.app-section-tabs__indicator::before {
+  position: absolute;
+  top: var(--space-2xs);
+  bottom: var(--space-2xs);
+  left: 0;
+  width: var(--space-2xs);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--accent);
+  pointer-events: none;
+  content: '';
+}
+
+.app-section-tabs__indicator--ready {
+  transition:
+    transform var(--motion-duration-medium) var(--motion-easing-standard),
+    width var(--motion-duration-medium) var(--motion-easing-standard),
+    height var(--motion-duration-medium) var(--motion-easing-standard);
+}
+
 .app-section-tabs__tab {
   position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
@@ -316,7 +427,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   text-align: center;
 }
 
-/* hover：中性 chrome 浅底；与选中 accent-soft + 左缘条一眼可分（§6.3） */
+/* hover：中性 chrome 浅底；与选中指示层一眼可分（§6.3） */
 .app-section-tabs__tab:hover {
   background: var(--surface-chrome);
 }
@@ -326,30 +437,15 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   outline-offset: 2px;
 }
 
+/* 选中仅改字重/字色；底与左缘条由指示层承担（滑动不跳位） */
 .app-section-tabs__tab--active {
   font-weight: var(--font-weight-semibold);
   color: var(--on-surface);
-  background: var(--surface-accent-soft);
-}
-
-/*
- * 选中竖条：独立伪元素，避开 border-radius 对 inset 阴影的弯钩裁切
- * （金库 card / 设置 plain 共用）
- */
-.app-section-tabs__tab--active::before {
-  position: absolute;
-  top: var(--space-2xs);
-  bottom: var(--space-2xs);
-  left: 0;
-  width: var(--space-2xs);
-  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
-  background: var(--accent);
-  pointer-events: none;
-  content: '';
+  background: transparent;
 }
 
 .app-section-tabs__tab--active:hover {
-  background: var(--surface-accent-soft);
+  background: transparent;
 }
 
 .app-section-tabs__tab--active:focus-visible {
@@ -380,6 +476,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 @media (prefers-reduced-motion: reduce) {
   .app-section-tabs__tab {
+    transition: none;
+  }
+
+  .app-section-tabs__indicator--ready {
     transition: none;
   }
 }
