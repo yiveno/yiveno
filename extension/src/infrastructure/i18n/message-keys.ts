@@ -1181,7 +1181,6 @@ export const MESSAGE_KEYS = [
   'settings_personalization_learning_on',
   'settings_personalization_learning_unknown',
   'settings_personalization_load_error',
-  'settings_personalization_manage_link',
   'settings_personalization_merge_append',
   'settings_personalization_merge_legend',
   'settings_personalization_merge_replace',
@@ -1232,8 +1231,7 @@ export const MESSAGE_KEYS = [
   'settings_personalization_unrecognized_ignore',
   'settings_personalization_unrecognized_to_chip',
   'settings_personalization_write_label',
-  'settings_personalization_write_placeholder',
-  'portrait_manage_personalization'
+  'settings_personalization_write_placeholder'
 ] as const
 
 /** Chrome `_locales` message key。 */

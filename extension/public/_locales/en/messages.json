@@ -4766,12 +4766,6 @@
   "settings_personalization_err_preference_failed": {
     "message": "Something went wrong."
   },
-  "settings_personalization_manage_link": {
-    "message": "Manage in Settings"
-  },
-  "portrait_manage_personalization": {
-    "message": "Manage preferences & understanding"
-  },
   "settings_personalization_import_open": {
     "message": "Import from another AI"
   },

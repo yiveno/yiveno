@@ -25,7 +25,6 @@ import {
   buildPortraitSummaryViewModel,
   type PortraitSummaryViewModel
 } from '@/core/portrait/render-portrait-summary'
-import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { logger } from '@/infrastructure/logging/logger'
 import {
   generatePortraitClustersViaBackground,
@@ -425,15 +424,6 @@ defineExpose({
     >
       {{ t('portrait_entry_open') }}
     </AppButton>
-    <AppButton
-      type="button"
-      variant="text"
-      :title="t('portrait_manage_personalization')"
-      :aria-label="t('portrait_manage_personalization')"
-      @click="void focusOrOpenSettingsTab({ section: 'personalization' })"
-    >
-      {{ t('settings_personalization_manage_link') }}
-    </AppButton>
   </div>
 </template>
 
@@ -442,6 +432,6 @@ defineExpose({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2xs) var(--space-xs);
+  gap: var(--space-2xs);
 }
 </style>

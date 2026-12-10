@@ -818,13 +818,37 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   background: var(--surface-card);
 }
 
-.recall-card-shell:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+/*
+ * 焦点环画在圆角壳上（对齐 AppVaultItemCard）：内描边贴合 --radius-lg。
+ * 可聚焦的是壳内 <a.recall-card>；:focus 清默认环，仅 :focus-visible 出环 → 鼠标点击不常驻。
+ */
+.recall-card:focus {
+  outline: none;
 }
 
-.recall-card-shell--detail-export-selected:focus-visible {
-  outline-color: var(--accent);
+.recall-card-shell:has(> .recall-card:focus-visible) {
+  outline: 2px solid transparent; /* forced-colors：box-shadow 被抑时仍可见 */
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.recall-card-shell--excerpt:has(> .recall-card:focus-visible) {
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
+    inset 0 0 0 2px var(--focus-ring);
+}
+
+.recall-card-shell--top:has(> .recall-card:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.recall-card-shell--top.recall-card-shell--excerpt:has(> .recall-card:focus-visible) {
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
+    inset 0 0 0 2px var(--focus-ring);
+}
+
+.recall-card-shell--detail-export-selected:has(> .recall-card:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .recall-card-shell--detail-export-mode .recall-card {
@@ -918,7 +942,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 
 /* 书签：标题 / URL 单行省略；完整内容靠原生 title；展开后见 --expanded */
 .recall-card--bookmark .recall-card-title {
-  margin: 0 0 var(--space-2xs);
+  margin: 0 0 var(--space-xs);
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.015em;
   white-space: nowrap;
@@ -1049,7 +1073,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-card-title {
-  margin: 0 0 var(--space-2xs);
+  margin: 0 0 var(--space-xs);
   font-size: var(--text-body);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
@@ -1060,9 +1084,10 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   font-size: var(--text-body);
 }
 
+/* 正文预览块：底边用 --space-xs，与下方命中解释分层 */
 .recall-card-body {
   display: -webkit-box;
-  margin: 0 0 var(--space-2xs);
+  margin: 0 0 var(--space-xs);
   font-size: var(--text-body);
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
@@ -1115,9 +1140,10 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   color: var(--accent);
 }
 
+/* 命中解释：顶边再抬一层，与正文预览拉开；底边留给展开全文热区 */
 .recall-card-reason {
   display: -webkit-box;
-  margin: 0 0 var(--space-2xs);
+  margin: var(--space-2xs) 0 var(--space-xs);
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
 

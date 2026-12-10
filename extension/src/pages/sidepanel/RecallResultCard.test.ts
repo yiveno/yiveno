@@ -313,3 +313,33 @@ describe('RecallResultCard UIUX-20 布局（角标/pill 不挤正文）', () => 
     expect(siblings[1]?.querySelector('.recall-type-chip--corner')).toBeTruthy()
   })
 })
+
+/**
+ * 侧边面板排版批：焦点环贴合圆角壳；鼠标 :focus 无环；间距走 space token。
+ */
+describe('RecallResultCard 焦点环与内距（排版批）', () => {
+  it('焦点：:focus 清默认环；:focus-visible 内描边画在圆角壳上', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    const styleMatch = source.match(/<style scoped>([\s\S]*?)<\/style>/)
+    expect(styleMatch?.[1]).toBeTruthy()
+    const style = styleMatch![1]!
+
+    expect(style).toMatch(/\.recall-card:focus\s*\{[^}]*outline:\s*none/)
+    expect(style).toContain('.recall-card-shell:has(> .recall-card:focus-visible)')
+    expect(style).toContain('inset 0 0 0 2px var(--focus-ring)')
+    // 旧方案：壳自身 :focus-visible（壳不可聚焦，环也贴不上圆角）
+    expect(style).not.toMatch(/\.recall-card-shell:focus-visible\s*\{/)
+  })
+
+  it('内距：正文 / 命中解释分层用 --space-xs / --space-2xs，无裸 px 层间距', () => {
+    const source = readFileSync(RESULT_CARD_VUE_PATH, 'utf8')
+    const styleMatch = source.match(/<style scoped>([\s\S]*?)<\/style>/)
+    expect(styleMatch?.[1]).toBeTruthy()
+    const style = styleMatch![1]!
+
+    expect(style).toMatch(/\.recall-card-body\s*\{[^}]*margin:\s*0\s+0\s+var\(--space-xs\)/)
+    expect(style).toMatch(
+      /\.recall-card-reason\s*\{[^}]*margin:\s*var\(--space-2xs\)\s+0\s+var\(--space-xs\)/
+    )
+  })
+})

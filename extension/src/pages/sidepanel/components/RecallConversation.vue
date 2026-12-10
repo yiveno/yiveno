@@ -1009,7 +1009,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
           <!--
             快速反馈区：追问芯片（硬收窄）+「都不是」（否定本轮候选）同区异形。
-            芯片在前；否定控件在末尾，用 text 钮而非 pill，避免读成又一条 clue。
+            芯片在前；否定用 outlined 轻量钮（非 pill），可点形态清晰且不读成又一条 clue。
           -->
           <div
             v-if="
@@ -1027,14 +1027,15 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             >
               {{ suggestion.label }}
             </button>
-            <button
+            <AppButton
               v-if="turn.allowDismiss && latestDismissibleAssistantId === turn.id"
               type="button"
+              variant="outlined"
               class="assistant-turn-dismiss"
               @click="onDismissClick"
             >
               {{ t('popup_dismiss_candidates') }}
-            </button>
+            </AppButton>
           </div>
         </div>
       </template>
@@ -1836,30 +1837,13 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   outline-offset: 2px;
 }
 
-/* 否定反馈：同区末尾弱化文字钮，禁止做成追问 pill */
-.assistant-turn-dismiss {
-  display: inline-flex;
-  align-items: center;
+/* 否定反馈：outlined 轻量钮（AppButton），密度对齐追问芯片，禁止做成 pill */
+:deep(.assistant-turn-dismiss) {
   min-height: 32px;
-  padding: 0 var(--space-2xs);
-  border: none;
-  border-radius: var(--radius-sm);
-  font: inherit;
+  padding: 0 var(--space-sm);
   font-size: var(--text-meta);
   line-height: 1;
   color: var(--on-surface-muted);
-  background: transparent;
-  cursor: pointer;
-}
-
-.assistant-turn-dismiss:hover {
-  color: var(--on-surface);
-  background: var(--surface-chrome);
-}
-
-.assistant-turn-dismiss:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .assistant-turn-candidates {

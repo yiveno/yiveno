@@ -4766,12 +4766,6 @@
   "settings_personalization_err_preference_failed": {
     "message": "出了点问题。"
   },
-  "settings_personalization_manage_link": {
-    "message": "去设置管理"
-  },
-  "portrait_manage_personalization": {
-    "message": "管理偏好与了解"
-  },
   "settings_personalization_import_open": {
     "message": "从其他 AI 导入"
   },

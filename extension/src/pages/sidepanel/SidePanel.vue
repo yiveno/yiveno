@@ -2757,17 +2757,43 @@ onUnmounted(() => {
 .recall-header {
   flex-shrink: 0;
   min-width: 0;
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-xs);
 }
 
 .recall-review-entry {
   display: flex;
-  gap: var(--space-xs);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2xs);
+  min-height: 0;
   margin: 0;
 }
 
 .recall-header-top {
-  margin-bottom: 2px;
+  margin-bottom: 0;
+}
+
+/*
+ * 顶栏工具行收紧：图标间距压到 0（热区仍 40×40 叠边）、身份签贴导航；
+ * 头高只靠减行距 / 去重复入口下降，不改 AppIconButton 规范尺寸。
+ */
+.recall-header-top :deep(.app-page-header__nav) {
+  gap: 0;
+}
+
+.recall-header-top :deep(.app-page-header__tools) {
+  column-gap: 0;
+}
+
+.recall-header-top :deep(.app-page-header__identity-chip) {
+  margin-left: 0;
+}
+
+/* 次行入口：text 钮纵向压到 meta 密度，避免与工具行叠出第三视觉带 */
+.recall-review-entry :deep(.app-button--text) {
+  min-height: 32px;
+  padding: 0 var(--space-2xs);
+  font-size: var(--text-meta);
 }
 
 /* 页头 icon 跟 AppIconButton 默认 accent（批 V6；勿再盖中性色） */
