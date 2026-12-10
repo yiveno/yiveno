@@ -1,0 +1,321 @@
+{
+  "seed": 20261210,
+  "embedding": {
+    "model": "@cf/baai/bge-m3",
+    "dim": 1024,
+    "strategy": "hash-mulberry-cluster-mix-v1",
+    "note": "优先复用 tests/eval/hybrid-fake-embedding 的 makeFakeEmbedding；dim=1024 与生产 number[] 同形。已知差异：无真实语义；簇内靠 shared anchor 混入制造近邻拥挤。既有 hybrid/user-sim 结论：fake 与 bge-m3 两轨排序近乎一致，本批仅作机制证据。"
+  },
+  "machine": {
+    "note": "Apple M4 Pro · 24 GB · darwin arm64（Step 0 实测）",
+    "heapUsedMbAtStart": 63.12648963928223
+  },
+  "baseline": {
+    "ladderId": "baseline_1k",
+    "label": "1k 基线态",
+    "corpusHash": "97adab2ca723e5904a6f0a9d37c38784d15c25f20692d89166c02bbfb396c712",
+    "clueHash": "ebd740a2e5d2fff21bdd18bb6693ae4c057c12e02c4b98ecabd9bb1e1c9b7a7b",
+    "planHash": "4d52a0f8705d805b493806e448e895e06109291910d92ce2e6f96f943001ea81",
+    "itemCount": 1000,
+    "peakHeapMb": 90.3095760345459,
+    "recall": {
+      "n": 500,
+      "poolRate": 0.8635294117647059,
+      "recallAt1": 0.36470588235294116,
+      "recallAt5": 0.7764705882352941,
+      "negativeFalseHitRate": 0.6,
+      "negativeAbstainRate": 0.4,
+      "latency": {
+        "p50TotalMs": 493.92964600000414,
+        "p95TotalMs": 2819.792116649994,
+        "p50Parts": {
+          "idbReadMs": 0,
+          "deserMs": 0,
+          "keywordMs": 490.75237450000714,
+          "cosineMs": 0.3387294999847654,
+          "fusionMs": 2.0327085000026273,
+          "totalMs": 493.92964600000414
+        },
+        "p95Parts": {
+          "idbReadMs": 0,
+          "deserMs": 0,
+          "keywordMs": 2810.4705851000035,
+          "cosineMs": 1.464798249983869,
+          "fusionMs": 8.124833949981248,
+          "totalMs": 2819.792116649994
+        }
+      },
+      "errorCount": 0
+    },
+    "echo": {
+      "n": 200,
+      "anchoredTop1Rate": 0.007142857142857143,
+      "falseDisturbRate": 0.25,
+      "p50Ms": 45.77897899999516,
+      "p95Ms": 58.338220199997885
+    },
+    "storage": {
+      "itemBodyBytes": 1171703,
+      "embeddingBytes": 21613728,
+      "propositionBytes": 657109,
+      "postingBytesEstimate": 599334,
+      "totalMeasuredBytes": 24041874,
+      "theory": {
+        "embeddingBytes": 8192000,
+        "note": "理论向量=条数×1024×8（number/float64）；实测为 JSON 数字数组，通常更大"
+      }
+    },
+    "propositionHashes": {
+      "full": "2f9d1fc58675663f71d2cf868f89594b6b6c9d9b1bf074a31e5fc3ab9fa0fdb1",
+      "uneven": "99709db05fde166bae4dd6605f6f0729e0053feb59db8e85d4b7ea6678b79632"
+    },
+    "propositionCoverage": {
+      "full": 1,
+      "uneven": 0.3
+    },
+    "syncExport": {
+      "pullCount": 250,
+      "pullOk": true,
+      "pullError": null,
+      "exportOk": true,
+      "exportResidual": 0,
+      "exportDurationMs": 0,
+      "pullDurationMs": 0
+    },
+    "durationMs": 377815,
+    "stageMs": {
+      "corpusMs": 71,
+      "indexMs": 134,
+      "recallMs": 368123,
+      "echoMs": 9409,
+      "propsStorageMs": 64
+    },
+    "latencyProfile": {
+      "n": 500,
+      "avgTotalMs": 736.237561006001,
+      "avgKeywordMs": 732.4221108979995,
+      "avgCosineMs": 0.6289458479990572,
+      "avgFusionMs": 2.89642665600003,
+      "p50": {
+        "idbReadMs": 0,
+        "deserMs": 0,
+        "keywordMs": 490.75237450000714,
+        "cosineMs": 0.3387294999847654,
+        "fusionMs": 2.0327085000026273,
+        "totalMs": 493.92964600000414
+      },
+      "p95": {
+        "idbReadMs": 0,
+        "deserMs": 0,
+        "keywordMs": 2810.4705851000035,
+        "cosineMs": 1.464798249983869,
+        "fusionMs": 8.124833949981248,
+        "totalMs": 2819.792116649994
+      }
+    }
+  },
+  "design": {
+    "ladderId": "design",
+    "label": "设计点对齐态",
+    "corpusHash": "2e8f83c4e7b81267a97b8f04f4f7529d83b792606b8abc287b6340d5087f4efa",
+    "clueHash": "298132b7a07889b8894f30a0cde982fa3dd311f56ee76a9d07f97ff3850ef12a",
+    "planHash": "4d52a0f8705d805b493806e448e895e06109291910d92ce2e6f96f943001ea81",
+    "itemCount": 20000,
+    "peakHeapMb": 678.9310998916626,
+    "recall": {
+      "n": 500,
+      "poolRate": 0.6658823529411765,
+      "recallAt1": 0.05411764705882353,
+      "recallAt5": 0.2541176470588235,
+      "negativeFalseHitRate": 0.6,
+      "negativeAbstainRate": 0.4,
+      "latency": {
+        "p50TotalMs": 1351.8477709999424,
+        "p95TotalMs": 9469.06589614999,
+        "p50Parts": {
+          "idbReadMs": 0,
+          "deserMs": 0,
+          "keywordMs": 1331.6172084999853,
+          "cosineMs": 3.253937999892514,
+          "fusionMs": 1.8302079999702983,
+          "totalMs": 1351.8477709999424
+        },
+        "p95Parts": {
+          "idbReadMs": 0,
+          "deserMs": 0,
+          "keywordMs": 9460.587371450098,
+          "cosineMs": 15.493010699952697,
+          "fusionMs": 5.6945271001080915,
+          "totalMs": 9469.06589614999
+        }
+      },
+      "errorCount": 0
+    },
+    "echo": {
+      "n": 200,
+      "anchoredTop1Rate": 0,
+      "falseDisturbRate": 1,
+      "p50Ms": 956.8402915000916,
+      "p95Ms": 1217.9891558999893
+    },
+    "storage": {
+      "itemBodyBytes": 23705511,
+      "embeddingBytes": 432297316,
+      "propositionBytes": 13199291,
+      "postingBytesEstimate": 10642906,
+      "totalMeasuredBytes": 479845024,
+      "theory": {
+        "embeddingBytes": 163840000,
+        "note": "理论向量=条数×1024×8（number/float64）；实测为 JSON 数字数组，通常更大"
+      }
+    },
+    "propositionHashes": {
+      "full": "d92158b7c2dc3a155fbfe7f173e8e0deaf58716c8b3afe4a71e98ca35bc1e131",
+      "uneven": "c8f14457beef440895f2583142fc5424e9b960a905fa519d5d0ff2dfd142fb37"
+    },
+    "propositionCoverage": {
+      "full": 1,
+      "uneven": 0.3
+    },
+    "syncExport": {
+      "pullCount": 5000,
+      "pullOk": true,
+      "pullError": null,
+      "exportOk": true,
+      "exportResidual": 0,
+      "exportDurationMs": 1,
+      "pullDurationMs": 2
+    },
+    "durationMs": 1461026,
+    "stageMs": {
+      "corpusMs": 1858,
+      "indexMs": 2989,
+      "recallMs": 1261354,
+      "echoMs": 193829,
+      "propsStorageMs": 873
+    },
+    "latencyProfile": {
+      "n": 500,
+      "avgTotalMs": 2522.7409240320017,
+      "avgKeywordMs": 2511.9629658019935,
+      "avgCosineMs": 5.423792917994549,
+      "avgFusionMs": 2.3915116440037965,
+      "p50": {
+        "idbReadMs": 0,
+        "deserMs": 0,
+        "keywordMs": 1331.6172084999853,
+        "cosineMs": 3.253937999892514,
+        "fusionMs": 1.8302079999702983,
+        "totalMs": 1351.8477709999424
+      },
+      "p95": {
+        "idbReadMs": 0,
+        "deserMs": 0,
+        "keywordMs": 9460.587371450098,
+        "cosineMs": 15.493010699952697,
+        "fusionMs": 5.6945271001080915,
+        "totalMs": 9469.06589614999
+      }
+    }
+  },
+  "gates": [
+    {
+      "id": "pool_rate_drop",
+      "label": "入池率跌幅 ≤ 5pp",
+      "passed": false,
+      "actual": 0.1976470588235294,
+      "threshold": 0.05,
+      "detail": "基线=0.8635 设计点=0.6659 Δpp=0.1976"
+    },
+    {
+      "id": "r5_drop",
+      "label": "R@5 跌幅 ≤ 5pp",
+      "passed": false,
+      "actual": 0.5223529411764707,
+      "threshold": 0.05,
+      "detail": "基线=0.7765 设计点=0.2541 Δpp=0.5224"
+    },
+    {
+      "id": "negfh_abs",
+      "label": "negFH 绝对 ≤ 0.18",
+      "passed": false,
+      "actual": 0.6,
+      "threshold": 0.18,
+      "detail": "设计点 negFH=0.6000"
+    },
+    {
+      "id": "negfh_delta",
+      "label": "negFH 相对增幅 ≤ 0.05",
+      "passed": true,
+      "actual": 0.0,
+      "threshold": 0.05,
+      "detail": "基线=0.6000 设计点=0.6000 Δ=0.0000"
+    },
+    {
+      "id": "echo_top1_drop",
+      "label": "P0 Top-1 跌幅 ≤ 5pp",
+      "passed": true,
+      "actual": 0.007142857142857143,
+      "threshold": 0.05,
+      "detail": "基线=0.0071 设计点=0.0000 Δpp=0.0071"
+    },
+    {
+      "id": "echo_false_disturb",
+      "label": "误打扰率 ≤ 0.15",
+      "passed": false,
+      "actual": 1.0,
+      "threshold": 0.15,
+      "detail": "设计点误打扰=1.0000"
+    },
+    {
+      "id": "echo_p95",
+      "label": "P0 P95 ≤ 100ms",
+      "passed": false,
+      "actual": 1217.9891558999893,
+      "threshold": 100,
+      "detail": "设计点 echo P95=1217.9892ms"
+    },
+    {
+      "id": "recall_p50",
+      "label": "Recall p50 ≤ 60ms",
+      "passed": false,
+      "actual": 1351.8477709999424,
+      "threshold": 60,
+      "detail": "设计点 Recall p50=1351.8478ms"
+    },
+    {
+      "id": "recall_p95",
+      "label": "Recall p95 ≤ 150ms",
+      "passed": false,
+      "actual": 9469.06589614999,
+      "threshold": 150,
+      "detail": "设计点 Recall p95=9469.0659ms"
+    },
+    {
+      "id": "peak_heap",
+      "label": "峰值堆 ≤ 150MB",
+      "passed": false,
+      "actual": 678.9310998916626,
+      "threshold": 150,
+      "detail": "设计点峰值堆=678.9311MB"
+    },
+    {
+      "id": "oom",
+      "label": "OOM 计数 = 0",
+      "passed": true,
+      "actual": 0,
+      "threshold": 0,
+      "detail": "oomCount=0"
+    }
+  ],
+  "dropDiagnosis": {
+    "stages": ["posting_truncation", "fusion_rank"],
+    "evidence": [
+      "入池率跌 0.1976：更可能词面池/语义 K 截断（HYBRID_KEYWORD_POOL=100 / semantic K=24）",
+      "入池未进 Top5 共 175：偏向融合排序拥挤",
+      "命题覆盖两态对照见 propositions 指标；Recall 主路径未强制命题臂"
+    ]
+  },
+  "disclaimer": "合成语料与线索由固定 seed 确定性生成；结论为机制证据，明示不等于真实用户分布。Ground truth 未进入 MemoryItem 可见检索字段。",
+  "totalDurationMs": 1838843
+}

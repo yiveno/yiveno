@@ -37,6 +37,7 @@
     "rag-memorysim:run": "bun scripts/rag-memorysim-run.mjs",
     "behavior-ablation:run": "bun scripts/behavior-ablation-run.mjs",
     "pressure:try": "bun scripts/pressure-try.mjs",
+    "capacity:harness": "bun scripts/capacity-harness-run.mjs",
     "decider-flash:gate-a-eval": "bun scripts/decider-flash-gate-a-eval.mjs",
     "behavior-preference:eval": "bun scripts/behavior-preference-eval.mjs",
     "condition-certainty:eval": "bun scripts/condition-certainty-eval.mjs",
