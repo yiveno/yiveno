@@ -2767,6 +2767,9 @@
   "detail_open_vault": {
     "message": "打开金库"
   },
+  "detail_back_to_vault": {
+    "message": "返回金库"
+  },
   "detail_error_title": {
     "message": "无法加载"
   },

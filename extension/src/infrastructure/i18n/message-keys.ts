@@ -787,6 +787,7 @@ export const MESSAGE_KEYS = [
   'detail_deleted_title',
   'detail_deleted_body',
   'detail_open_vault',
+  'detail_back_to_vault',
   'detail_error_title',
   'detail_retry',
   'detail_wrong_type_title',

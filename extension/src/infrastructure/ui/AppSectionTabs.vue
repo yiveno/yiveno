@@ -201,9 +201,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   /* 父列 stretch 时勿把 auto 行均分拉高（Settings 682px 列 → 每项曾 ~80px） */
   align-content: start;
 
-  /* 侧栏分区列表：项间紧、轨道边距薄，避免 8 项被撑成「大按钮墙」 */
+  /* 侧栏分区列表：项间紧；水平 padding 0 → 胶囊左缘与页标题同对齐轴（§6.3） */
   gap: var(--space-2xs);
-  padding: var(--space-2xs);
+  padding: var(--space-2xs) 0;
 }
 
 /* 默认卡片壳：Vault / Getting Started 等保持既有抬升面 */
@@ -213,7 +213,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   background: var(--surface-raised);
 }
 
-/* 纯导航列：无边框无底色（Settings 左栏 GPT 式） */
+/* 纯导航列：无边框无底色（Settings 左栏）；水平仍贴齐对齐轴 */
 .app-section-tabs--plain {
   padding: 0;
   border: none;
@@ -244,7 +244,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   /* 组前 ≥ 2× 行间 gap（gap=2xs=4 → 至少 xs=8）；首组归零 */
   margin: var(--space-sm) 0 var(--space-2xs);
 
-  /* 与 tab 图标列左缘对齐（同 tab 水平内边距） */
+  /*
+   * 对齐轴（§6.3）：分组标题左缘 = 菜单图标左缘
+   * （与 tab 水平内边距 --space-sm 同值；图标在 padding 之后）
+   */
   padding: 0 var(--space-sm);
   font-size: var(--text-caption);
   font-weight: var(--font-weight-semibold);
@@ -257,12 +260,11 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 /*
- * Settings 左栏 plain：分组间距加大（sm→lg），标题更小更淡（medium + muted）
- * 与子项 body/medium、选中 semibold/on-surface 拉开总类 vs 子类；宽 176 不变。
+ * Settings 左栏 plain：压缩组距以一屏装下 13 项（§6.3）；
+ * 仍用 medium + muted 与子项 body/semibold 拉开总类 vs 子类；宽 176 不变。
  */
 .app-section-tabs--plain .app-section-tabs__group-label {
-  /* 改前：margin-top --space-sm(12) / bottom --space-2xs(4)；改后：lg(24) / xs(8) */
-  margin: var(--space-lg) 0 var(--space-xs);
+  margin: var(--space-sm) 0 var(--space-2xs);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.06em;
   color: var(--on-surface-muted);
@@ -278,10 +280,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   align-items: center;
   gap: var(--space-xs);
 
-  /* 触达 ≥36px；视觉紧凑 */
+  /* 触达 ≥36px；垂直内边距压到 2xs，视觉更紧仍守热区 */
   min-height: 36px;
   margin: 0;
-  padding: var(--space-xs) var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
   border: none;
   border-radius: var(--radius-sm);
 
@@ -296,7 +298,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   cursor: pointer;
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
-    color var(--motion-duration-fast) var(--motion-easing-standard);
+    color var(--motion-duration-fast) var(--motion-easing-standard),
+    box-shadow var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 /* 导航 icon 常态 accent；标签字色仍跟 tab（批 V6） */
@@ -313,8 +316,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   text-align: center;
 }
 
+/* hover：中性 chrome 浅底；与选中 accent-soft + 左缘条一眼可分（§6.3） */
 .app-section-tabs__tab:hover {
-  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  background: var(--surface-chrome);
 }
 
 .app-section-tabs__tab:focus-visible {
@@ -326,6 +330,9 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   font-weight: var(--font-weight-semibold);
   color: var(--on-surface);
   background: var(--surface-accent-soft);
+
+  /* 选中专属：内侧左缘 accent 条（非 hover 几何变换） */
+  box-shadow: inset var(--space-2xs) 0 0 0 var(--accent);
 }
 
 .app-section-tabs__tab--active:hover {

@@ -1514,11 +1514,8 @@ onUnmounted(() => {
   <main class="vault-shell">
     <header class="vault-header">
       <AppPageHeader current="vault" class="vault-header-top" @navigate-error="showToastError" />
-      <div class="vault-title-row">
-        <h1 class="vault-title">{{ t('vault_title') }}</h1>
-        <span class="vault-title-sep" aria-hidden="true">·</span>
-        <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
-      </div>
+      <h1 class="vault-title">{{ t('vault_title') }}</h1>
+      <p class="vault-subtitle">{{ t('vault_subtitle') }}</p>
     </header>
 
     <div class="vault-layout">
@@ -1810,37 +1807,20 @@ onUnmounted(() => {
   visibility: hidden;
 }
 
-.vault-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
-}
-
 .vault-title {
-  flex: 0 0 auto;
-  margin: 0;
+  margin: 0 0 var(--space-xs);
   font-size: var(--text-display);
   font-weight: var(--font-weight-semibold, 600);
   line-height: var(--leading-tight);
 }
 
-.vault-title-sep {
-  flex: 0 0 auto;
-  font-size: var(--text-body);
-  line-height: 1;
-  color: var(--on-surface-muted);
-  user-select: none;
-}
-
 .vault-subtitle {
-  flex: 0 1 auto;
   margin: 0;
 
-  /* 双栏壳副标题对齐 Settings：--text-meta（§6.3.1） */
+  /* 双栏壳副标题对齐 Settings：--text-meta（§6.3.1）；页头两行 · §6.3 */
   font-size: var(--text-meta);
-  line-height: var(--leading-snug);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
 }
 

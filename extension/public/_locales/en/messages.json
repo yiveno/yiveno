@@ -2770,6 +2770,9 @@
   "detail_open_vault": {
     "message": "Open vault"
   },
+  "detail_back_to_vault": {
+    "message": "Back to vault"
+  },
   "detail_error_title": {
     "message": "Could not load"
   },

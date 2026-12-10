@@ -111,9 +111,16 @@ const {
   min-height: 0;
 }
 
-/* 侧栏轨道随内容收缩，勿被右栏高度拉成整列空壳 */
+/*
+ * 侧栏：随内容收缩；sticky 钉在壳内可视区（§6.3 一屏装下 + 溢出仍可见）
+ * 勿被右栏高度拉成整列空壳
+ */
 .settings-section-tabs {
+  position: sticky;
+  top: 0;
   align-self: start;
+  max-height: 100%;
+  overflow: hidden auto;
 }
 
 .settings-panel {

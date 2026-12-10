@@ -29,6 +29,31 @@ describe('AppSectionTabs 样式契约（F3）', () => {
     expect(source).toMatch(/box-shadow:\s*inset/)
     expect(source).toContain('scrollIntoView')
   })
+
+  it('对齐轴：轨道水平 padding 0；group-label 与 tab 同 --space-sm（§6.3.0）', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    expect(source).toMatch(/\.app-section-tabs\s*\{[\s\S]*?padding:\s*var\(--space-2xs\)\s+0/)
+    expect(source).toMatch(/\.app-section-tabs--plain\s*\{[\s\S]*?padding:\s*0/)
+    expect(source).toMatch(
+      /\.app-section-tabs__group-label\s*\{[\s\S]*?padding:\s*0\s+var\(--space-sm\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs__tab\s*\{[\s\S]*?padding:\s*var\(--space-2xs\)\s+var\(--space-sm\)/
+    )
+  })
+
+  it('hover 用 surface-chrome；选中用 accent-soft + inset 左缘条（§6.3.1）', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    expect(source).toMatch(
+      /\.app-section-tabs__tab:hover\s*\{[\s\S]*?background:\s*var\(--surface-chrome\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs__tab--active\s*\{[\s\S]*?box-shadow:\s*inset\s+var\(--space-2xs\)/
+    )
+  })
 })
 
 type MountResult = {

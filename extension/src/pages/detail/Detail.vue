@@ -379,6 +379,18 @@ onMounted(() => {
   <main class="detail-shell">
     <header class="detail-header">
       <AppPageHeader class="detail-header-top" @navigate-error="showToastError" />
+      <!-- 轻量返回金库：常驻路径（异常态另有 Open vault CTA） -->
+      <AppButton
+        type="button"
+        variant="text"
+        class="detail-back"
+        data-testid="detail-back-to-vault"
+        :title="t('detail_back_to_vault')"
+        :aria-label="t('detail_back_to_vault')"
+        @click="handleOpenVault"
+      >
+        {{ t('detail_back_to_vault') }}
+      </AppButton>
       <h1 class="detail-title">{{ t('detail_title') }}</h1>
       <!-- D1：副标题定高槽，异步到达只填充、不增高推挤正文 -->
       <p
@@ -386,6 +398,10 @@ onMounted(() => {
         :data-ready="detailSubtitleKey ? 'true' : 'false'"
       >
         <span v-if="detailSubtitleKey">{{ t(detailSubtitleKey) }}</span>
+      </p>
+      <!-- 仅 ready 态在页头报错；异常空态各自槽位已有 vaultOpenError -->
+      <p v-if="vaultOpenError && viewState === 'ready'" class="detail-action-error" role="alert">
+        {{ vaultOpenError }}
       </p>
     </header>
 
@@ -745,7 +761,10 @@ onMounted(() => {
 
 <style scoped>
 .detail-shell {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 720px;
+  min-height: 100vh;
   margin: 0 auto;
   padding: var(--page-shell-padding-top) var(--page-shell-padding-x)
     var(--page-shell-padding-bottom);
@@ -758,6 +777,11 @@ onMounted(() => {
 
 .detail-header-top {
   margin-bottom: var(--space-2xs);
+}
+
+.detail-back {
+  margin: 0 0 var(--space-xs);
+  padding-inline: 0;
 }
 
 .detail-title {
