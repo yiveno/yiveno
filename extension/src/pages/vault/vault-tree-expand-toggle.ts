@@ -3,10 +3,7 @@
  * 混合态取舍：未全开 → 显示展开（点击补全展开）；仅全开 → 显示收起。
  */
 
-import {
-  isBookmarkVaultTreeFullyExpanded,
-  type BookmarkVaultIndex
-} from '@/core/memory/bookmark-vault-index'
+import { isBookmarkVaultTreeFullyExpanded } from '@/core/memory/bookmark-vault-index'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 
 /** 单钮下一动作。 */
@@ -53,11 +50,4 @@ export function shouldShowVaultTreeExpandToggle(input: {
   showingBookmarkTreeBrowse: boolean
 }): boolean {
   return input.activeFilter === 'bookmark' && input.showingBookmarkTreeBrowse
-}
-
-/** 类型收窄：索引存在时才可驱动树展开（供测试与调用方守卫）。 */
-export function hasBookmarkVaultIndexForExpandToggle(
-  index: BookmarkVaultIndex | null
-): index is BookmarkVaultIndex {
-  return index !== null
 }
