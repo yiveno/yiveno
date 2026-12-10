@@ -345,7 +345,7 @@ describe('AppPageHeader identity chip', () => {
     ).toBe(false)
   })
 
-  it('unknown / 未登录：页头签默认出试用文案（定槽不塌），无 Pro 头像环类', async () => {
+  it('unknown / 未登录：无档位文案、无 trial 冒充，无 Pro 头像环类', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -358,15 +358,17 @@ describe('AppPageHeader identity chip', () => {
     const chip = m.root.querySelector('.app-account-identity-chip')
     expect(capsule).toBeTruthy()
     expect(chip).toBeTruthy()
-    expect(chip!.textContent?.trim()).toBe('account_identity_trial')
+    expect(chip!.textContent?.trim()).toBe('')
+    expect(chip!.textContent).not.toContain('account_identity_trial')
+    expect(chip!.classList.contains('app-account-identity-chip--unknown')).toBe(true)
+    expect(chip!.classList.contains('app-account-identity-chip--pending')).toBe(false)
     // embedded：读屏挂胶囊按钮；内嵌档位字 aria-hidden
     expect(chip!.getAttribute('aria-hidden')).toBe('true')
-    expect(capsule!.getAttribute('aria-label')).toBeTruthy()
-    expect(chip!.classList.contains('app-account-identity-chip--unknown')).toBe(false)
+    expect(capsule!.getAttribute('aria-label')).toBe('nav_sign_in')
     expect(hasProAvatarRing(m.root)).toBe(false)
   })
 
-  it('挂载瞬间（auth 未回）已出试用默认文案', async () => {
+  it('挂载瞬间（auth 未回）：加载槽同几何，不出档位文案', async () => {
     let resolveAuth!: (value: { ok: boolean; signedIn: boolean; isAnonymous: boolean }) => void
     fetchAuthStateMock.mockImplementation(
       () =>
@@ -382,7 +384,13 @@ describe('AppPageHeader identity chip', () => {
     mounts.push(m)
     await nextTick()
     const chip = m.root.querySelector('.app-account-identity-chip')
-    expect(chip?.textContent?.trim()).toBe('account_identity_trial')
+    const capsule = m.root.querySelector('.app-page-header__identity-capsule')
+    expect(chip?.classList.contains('app-account-identity-chip--pending')).toBe(true)
+    expect(chip?.querySelector('.app-account-identity-chip__slot')).toBeTruthy()
+    expect(chip?.textContent?.trim()).toBe('')
+    expect(chip?.textContent).not.toContain('account_identity_trial')
+    expect(capsule?.getAttribute('aria-busy')).toBe('true')
+    expect(capsule?.getAttribute('aria-label')).toBe('nav_account')
     resolveAuth!({ ok: true, signedIn: true, isAnonymous: false })
     await flushAuth({ expectSubscription: true })
     await vi.waitFor(() => {
@@ -547,6 +555,9 @@ describe('AppPageHeader Pro 头像环源码契约', () => {
     expect(headerSource).toContain('app-page-header__avatar-wrap--pro')
     expect(headerSource).toContain('var(--pro-gradient)')
     expect(headerSource).toContain("identityState === 'pro'")
+    expect(headerSource).toContain('identityPending')
+    expect(headerSource).not.toContain('headerIdentityState')
+    expect(headerSource).not.toMatch(/unknown['"]\s*\?\s*['"]trial/)
     expect(headerSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
   })
 

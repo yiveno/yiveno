@@ -95,6 +95,10 @@ const emit = defineEmits<{
 const signedIn = ref(false)
 /** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
 const authKnown = ref(false)
+/** 首轮鉴权请求已结束（成功或失败）；失败不得把 authKnown 置 true。 */
+const authFetchSettled = ref(false)
+/** 已登录后首轮订阅拉取已结束（成功或失败）。 */
+const subscriptionFetchSettled = ref(false)
 const isAnonymous = ref(false)
 const avatarUrl = ref('')
 const accountLabel = ref('')
@@ -132,18 +136,30 @@ const identityState = computed(() =>
 )
 
 /**
- * 页头签展示态：槽位定宽，unknown/未就绪默认按试用（匿名）出文案，
- * 仅文字在 trial / free / pro 间切换，不挪位置、不塌槽。
+ * 档位尚未可展示：首轮鉴权未结束，或已登录非匿名且订阅未 settle。
+ * pending 用同几何槽，禁止用 trial/Free/Pro 文案冒充。
  */
-const headerIdentityState = computed(() =>
-  identityState.value === 'unknown' ? 'trial' : identityState.value
-)
+const identityPending = computed(() => {
+  if (!authFetchSettled.value) {
+    return true
+  }
+  if (!authKnown.value || signedIn.value !== true) {
+    return false
+  }
+  if (isAnonymous.value) {
+    return false
+  }
+  return !subscriptionFetchSettled.value
+})
 
 /** 扩展包内 logo：浅色保持主标；深色切 mono-dark（跟随系统，零布局偏移）。 */
 const brandLogoLightUrl = chrome.runtime.getURL('images/logo-mark.svg')
 const brandLogoDarkUrl = chrome.runtime.getURL('images/logo-mark-mono-dark.svg')
 
 const accountTitle = computed(() => {
+  if (identityPending.value || !authKnown.value) {
+    return t('nav_account')
+  }
   if (!signedIn.value) {
     return t('nav_sign_in')
   }
@@ -181,6 +197,8 @@ async function refreshProChip(): Promise<void> {
     subscriptionSnapshot.value = snapshot
   } catch {
     // 读失败保留既有快照，不猜测
+  } finally {
+    subscriptionFetchSettled.value = true
   }
 }
 
@@ -216,6 +234,8 @@ async function refreshAuthChip() {
     void refreshProChip()
   } catch {
     // 抛错保留既有状态，不猜测未登录
+  } finally {
+    authFetchSettled.value = true
   }
 }
 
@@ -462,6 +482,7 @@ onUnmounted(() => {
         :class="{ 'app-page-header__identity-capsule--pro': identityState === 'pro' }"
         :title="accountTitle"
         :aria-label="accountTitle"
+        :aria-busy="identityPending ? 'true' : undefined"
         :disabled="accountBusy"
         @click="handleOpenAccount"
       >
@@ -499,7 +520,12 @@ onUnmounted(() => {
           </span>
           <AppIcon v-else name="account_circle" size="22px" />
         </span>
-        <AppAccountIdentityChip :state="headerIdentityState" variant="pill" embedded />
+        <AppAccountIdentityChip
+          :state="identityState"
+          :pending="identityPending"
+          variant="pill"
+          embedded
+        />
       </button>
     </div>
   </div>

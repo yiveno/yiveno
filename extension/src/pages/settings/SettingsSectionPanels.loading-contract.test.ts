@@ -263,6 +263,38 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     return host
   }
 
+  it('plan_usage 套餐档位未就绪：数值槽占位，无 trial 冒充', async () => {
+    const page = basePage({
+      identityState: refOf('unknown'),
+      authStateKnown: refOf(false),
+      accountSectionState: refOf<LoadState>('loading'),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('loading')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.textContent).not.toContain('account_identity_trial')
+    expect(root.querySelector('.settings-value-slot__line')).toBeTruthy()
+    expect(root.querySelector('.app-skeleton')).toBeNull()
+  })
+
+  it('plan_usage 已 settle 未登录：无档位文案、无 trial 冒充', async () => {
+    const page = basePage({
+      identityState: refOf('unknown'),
+      signedIn: refOf(false),
+      authStateKnown: refOf(true),
+      accountSectionState: refOf<LoadState>('ready'),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('ready')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.textContent).not.toContain('account_identity_trial')
+    expect(root.textContent).toContain('settings_account_sign_in_hint')
+  })
+
   it('plan_usage pending：分组标题静态文案在 DOM，无 AppSkeleton', async () => {
     const page = basePage()
     const root = mountWithPage(page)

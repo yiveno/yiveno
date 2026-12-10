@@ -31,7 +31,12 @@ type MountResult = {
   root: HTMLElement
 }
 
-function mountChip(props: { state: AccountIdentityState; variant?: 'pill' | 'tab' }): MountResult {
+function mountChip(props: {
+  state: AccountIdentityState
+  variant?: 'pill' | 'tab'
+  pending?: boolean
+  embedded?: boolean
+}): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
   const app = createApp({
@@ -128,6 +133,24 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip!.querySelector('svg.app-icon')).toBeNull()
     expect(chip!.textContent?.trim()).toBe('')
     expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(false)
+  })
+
+  it('pending：同几何槽、无档位文案、aria-busy；即便 state=pro 也不上渐变签', async () => {
+    const m = mountChip({ state: 'pro', pending: true })
+    mounts.push(m)
+    await nextTick()
+
+    const chip = m.root.querySelector('.app-account-identity-chip')
+    expect(chip).toBeTruthy()
+    expect(chip!.classList.contains('app-account-identity-chip--pending')).toBe(true)
+    expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(false)
+    expect(chip!.getAttribute('aria-busy')).toBe('true')
+    expect(chip!.getAttribute('aria-hidden')).toBe('true')
+    expect(chip!.querySelector('.app-account-identity-chip__slot')).toBeTruthy()
+    expect(chip!.querySelector('svg.app-icon')).toBeNull()
+    expect(chip!.textContent?.trim()).toBe('')
+    expect(chip!.textContent).not.toContain('account_identity_trial')
+    expect(chip!.textContent).not.toContain('settings_subscription_tier_pro')
   })
 
   it('四态渐变签：仅 pro 带 --pro 类', async () => {

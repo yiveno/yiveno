@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * 账号档位签：trial / free / pro 出真实文案；unknown 不出档位文案。
+ * pending = 异步未 settle → 同几何加载占位（禁用 trial 等猜测值冒充）。
+ */
 import { computed } from 'vue'
 
 import type { AccountIdentityState } from '@/core/identity/account-identity-state'
@@ -10,11 +14,16 @@ defineOptions({ name: 'AppAccountIdentityChip' })
 
 const props = withDefaults(
   defineProps<{
-    /** 账号身份态；unknown 仅占位不显文案 */
+    /** 账号身份态；unknown 不显档位文案 */
     state: AccountIdentityState
     /**
+     * 异步未 settle（鉴权/订阅尚在飞）：同几何加载占位，无档位文案。
+     * 与 unknown 可并存；pending 优先于文案。
+     */
+    pending?: boolean
+    /**
      * 外观：pill = 全圆角签；tab = 左圆右方贴边页签（遗留）；
-     * Side Panel 页头现用 pill + embedded 嵌进身份胶囊。
+     * 页头现用 pill + embedded 嵌进身份胶囊。
      */
     variant?: 'pill' | 'tab'
     /**
@@ -24,25 +33,18 @@ const props = withDefaults(
     embedded?: boolean
   }>(),
   {
+    pending: false,
     variant: 'pill',
     embedded: false
   }
 )
 
-/**
- * 展示态：pill 的 unknown 仍空占位；tab（页头）unknown 默认按试用，
- * 避免鉴权回包前顶栏空白。
- */
-const displayState = computed(() => {
-  if (props.variant === 'tab' && props.state === 'unknown') {
-    return 'trial'
-  }
-  return props.state
-})
-
-/** 已知态 / tab 默认试用文案；pill+unknown 为空。 */
+/** 仅 confirmed 档位出文案；unknown / pending 为空。 */
 const label = computed(() => {
-  switch (displayState.value) {
+  if (props.pending || props.state === 'unknown') {
+    return ''
+  }
+  switch (props.state) {
     case 'trial':
       return t('account_identity_trial')
     case 'free':
@@ -56,10 +58,13 @@ const label = computed(() => {
 
 /**
  * 已知态图标：按「数据在哪」区分（本机 / 账号无云同步 / 云同步可用）；
- * 同尺寸同色，不做颜色或填充等级编码。
+ * 同尺寸同色，不做颜色或填充等级编码。pending / unknown 无图标。
  */
 const iconName = computed((): AppIconName | null => {
-  switch (displayState.value) {
+  if (props.pending || props.state === 'unknown') {
+    return null
+  }
+  switch (props.state) {
     case 'trial':
       return 'smartphone'
     case 'free':
@@ -71,9 +76,12 @@ const iconName = computed((): AppIconName | null => {
   }
 })
 
-/** 读屏全句事实；unknown 不暴露。 */
+/** 读屏全句事实；pending / unknown 不暴露档位。 */
 const ariaLabel = computed(() => {
-  switch (displayState.value) {
+  if (props.pending || props.state === 'unknown') {
+    return undefined
+  }
+  switch (props.state) {
     case 'trial':
       return t('account_identity_aria_trial')
     case 'free':
@@ -85,27 +93,31 @@ const ariaLabel = computed(() => {
   }
 })
 
-/** 仅 pill 的 unknown 走透明占位；tab / embedded 已映射为 trial，不透明。 */
-const isUnknown = computed(() => displayState.value === 'unknown')
+const showLoadingSlot = computed(() => props.pending)
+const isUnresolved = computed(() => props.state === 'unknown' || props.pending)
 const isTab = computed(() => props.variant === 'tab' && !props.embedded)
 const isEmbedded = computed(() => props.embedded)
+const showProPaint = computed(() => props.state === 'pro' && !props.pending && !props.embedded)
 </script>
 
 <template>
   <span
     class="app-account-identity-chip"
     :class="{
-      'app-account-identity-chip--unknown': isUnknown,
+      'app-account-identity-chip--unknown': isUnresolved && !showLoadingSlot,
+      'app-account-identity-chip--pending': showLoadingSlot,
       'app-account-identity-chip--tab': isTab,
       'app-account-identity-chip--embedded': isEmbedded,
-      'app-account-identity-chip--pro': displayState === 'pro' && !isEmbedded
+      'app-account-identity-chip--pro': showProPaint
     }"
-    :role="isUnknown || isEmbedded ? undefined : 'status'"
-    :aria-label="isUnknown || isEmbedded ? undefined : ariaLabel"
-    :aria-hidden="isUnknown || isEmbedded ? true : undefined"
+    :role="isUnresolved || isEmbedded ? undefined : 'status'"
+    :aria-label="isUnresolved || isEmbedded ? undefined : ariaLabel"
+    :aria-hidden="isUnresolved || isEmbedded ? true : undefined"
+    :aria-busy="showLoadingSlot ? 'true' : undefined"
   >
     <AppIcon v-if="iconName && !isEmbedded" :name="iconName" :size="14" />
-    {{ label }}
+    <span v-if="showLoadingSlot" class="app-account-identity-chip__slot" aria-hidden="true" />
+    <template v-else>{{ label }}</template>
   </span>
 </template>
 
@@ -137,9 +149,9 @@ const isEmbedded = computed(() => props.embedded)
   border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 
-/* 嵌进身份胶囊：透明底、自适应宽，只贡献档位字 */
+/* 嵌进身份胶囊：透明底、自适应宽，只贡献档位字 / 占位槽 */
 .app-account-identity-chip--embedded {
-  min-width: 0;
+  min-width: 3.5rem;
   height: auto;
   padding: 0;
   border-radius: 0;
@@ -147,13 +159,31 @@ const isEmbedded = computed(() => props.embedded)
   background: transparent;
 }
 
-/* 未知：只占槽位，无底色无文案 */
+/* 已解析 unknown：占几何槽，无底色无文案（不猜档位） */
 .app-account-identity-chip--unknown {
   color: transparent;
   background: transparent;
 }
 
-/* confirmed Pro：浅渐变底 + 深色字（对比度见设计标准 §6.2.12）；trial/Free/unknown 保持中性签 */
+/* 加载占位：同 min-width，禁可见「加载中」文案 */
+.app-account-identity-chip--pending {
+  color: transparent;
+}
+
+.app-account-identity-chip__slot {
+  display: block;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 0.625rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--on-surface) 14%, transparent);
+}
+
+.app-account-identity-chip--embedded .app-account-identity-chip__slot {
+  background: color-mix(in srgb, currentColor 28%, transparent);
+}
+
+/* confirmed Pro：浅渐变底 + 深色字；trial/Free/unknown/pending 保持中性 */
 .app-account-identity-chip--pro {
   color: var(--pro-on-soft);
   background: var(--pro-gradient-soft);

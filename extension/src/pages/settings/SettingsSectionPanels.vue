@@ -126,6 +126,7 @@ const {
   loadVaultInventoryCounts,
   vaultInventoryError,
   identityState,
+  authStateKnown,
   mcpReadOnlyEnabled,
   recallOutcomePairSoftAdjustEnabled,
   dualThreadLocalLearningEnabled,
@@ -195,6 +196,7 @@ const {
   signingOut,
   subscriptionIsPro,
   subscriptionKnown,
+  subscriptionState,
   subscriptionSnapshot,
   syncEnabled,
   syncLastPulledAt,
@@ -365,11 +367,10 @@ const quotaResetsAtLabel = computed(() => {
 
 /**
  * 套餐档位纯文案（不用身份签组件；档位签只在页头身份胶囊）。
- * 未登录按试用文案，与历史套餐行默认一致。
+ * unknown / 未就绪：空串，禁止用 trial 等档位文案冒充。
  */
 const planTierLabel = computed(() => {
-  const state = signedIn.value ? identityState.value : 'trial'
-  switch (state) {
+  switch (identityState.value) {
     case 'pro':
       return t('settings_subscription_tier_pro')
     case 'free':
@@ -377,8 +378,35 @@ const planTierLabel = computed(() => {
     case 'trial':
       return t('account_identity_trial')
     default:
-      return t('account_identity_trial')
+      return ''
   }
+})
+
+/**
+ * 套餐行仍在飞：鉴权未 settle，或已登录非匿名且订阅未 settle。
+ * 与页头身份胶囊 pending 同口径。
+ */
+const planTierPending = computed(() => {
+  if (accountSectionState.value === 'loading' || !authStateKnown.value) {
+    return true
+  }
+  if (
+    signedIn.value &&
+    !isAnonymous.value &&
+    !subscriptionKnown.value &&
+    subscriptionState.value === 'loading'
+  ) {
+    return true
+  }
+  return false
+})
+
+/** 套餐跳转读屏：有档位才带档位名；pending/unknown 只用分区名。 */
+const planTierNavAria = computed(() => {
+  if (planTierLabel.value) {
+    return t('settings_account_plan_nav_aria', [planTierLabel.value])
+  }
+  return t('settings_tab_plan_usage')
 })
 
 /** 上次同步：本地时区人类可读；无记录时由模板走 sync_off 占位。 */
@@ -748,10 +776,20 @@ const syncLastPulledAtLabel = computed(() => {
                   type="button"
                   class="settings-field-row__nav"
                   :title="t('settings_tab_plan_usage')"
-                  :aria-label="t('settings_account_plan_nav_aria', [planTierLabel])"
+                  :aria-label="planTierNavAria"
                   @click="openSettingsSection('plan_usage')"
                 >
-                  <span class="settings-plan-tier-label">{{ planTierLabel }}</span>
+                  <span
+                    class="settings-plan-tier-label"
+                    :aria-busy="planTierPending ? 'true' : undefined"
+                  >
+                    <span
+                      v-if="planTierPending"
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
+                    <template v-else>{{ planTierLabel }}</template>
+                  </span>
                   <AppIcon name="chevron_right" size="18px" />
                 </button>
               </div>
@@ -842,8 +880,18 @@ const syncLastPulledAtLabel = computed(() => {
             <div class="settings-group__card">
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ planTierLabel }}</p>
-                  <template v-if="!signedIn || identityState === 'unknown'">
+                  <p
+                    class="settings-field-row__label settings-plan-tier-label"
+                    :aria-busy="planTierPending ? 'true' : undefined"
+                  >
+                    <span
+                      v-if="planTierPending"
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
+                    <template v-else>{{ planTierLabel }}</template>
+                  </p>
+                  <template v-if="!planTierPending && (!signedIn || identityState === 'unknown')">
                     <p class="settings-field-row__hint">{{ t('settings_account_sign_in_hint') }}</p>
                   </template>
                   <template v-else-if="identityState === 'pro'">
@@ -870,7 +918,7 @@ const syncLastPulledAtLabel = computed(() => {
                 </div>
                 <div class="settings-field-row__value">
                   <AppButton
-                    v-if="identityState === 'pro'"
+                    v-if="!planTierPending && identityState === 'pro'"
                     type="button"
                     variant="outlined"
                     :title="t('settings_usage_manage_plan')"
@@ -881,7 +929,7 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_usage_manage_plan') }}
                   </AppButton>
                   <AppButton
-                    v-else-if="identityState === 'free' || !signedIn"
+                    v-else-if="!planTierPending && (identityState === 'free' || !signedIn)"
                     type="button"
                     variant="outlined"
                     :title="t('settings_usage_view_plans')"
@@ -892,7 +940,7 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_usage_view_plans') }}
                   </AppButton>
                   <AppButton
-                    v-else-if="identityState === 'trial'"
+                    v-else-if="!planTierPending && identityState === 'trial'"
                     type="button"
                     variant="filled"
                     :title="t('bind_otp_modal_trigger')"

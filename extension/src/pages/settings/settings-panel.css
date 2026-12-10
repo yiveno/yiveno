@@ -34,8 +34,12 @@
   margin-left: auto;
 }
 
-/** 套餐行档位纯文案（非身份签） */
+/** 套餐行档位纯文案（非身份签）；min-width 对齐档位字槽，pending/unknown 不塌 */
 .settings-plan-tier-label {
+  display: inline-flex;
+  align-items: center;
+  min-width: 3.5rem;
+  min-height: calc(var(--text-meta) * var(--leading-snug));
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
