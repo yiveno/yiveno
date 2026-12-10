@@ -7,16 +7,44 @@ import {
   remainingOtpResendSecFor
 } from './otp-resend-cooldown'
 
+/**
+ * Map stub：website vitest 默认 node 环境；本机 Node 26 偶有实验性 sessionStorage，
+ * CI（无该全局）裸调 sessionStorage.clear 会 ReferenceError。用例级安装/恢复，不改全仓环境。
+ */
+function createStubStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear() {
+      map.clear()
+    },
+    getItem(key: string) {
+      return map.has(key) ? (map.get(key) as string) : null
+    },
+    key() {
+      return null
+    },
+    removeItem(key: string) {
+      map.delete(key)
+    },
+    setItem(key: string, value: string) {
+      map.set(key, value)
+    }
+  }
+}
+
 describe('otp-resend-cooldown', () => {
   beforeEach(() => {
-    sessionStorage.clear()
+    vi.stubGlobal('sessionStorage', createStubStorage())
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-27T12:00:00.000Z'))
   })
 
   afterEach(() => {
     vi.useRealTimers()
-    sessionStorage.clear()
+    vi.unstubAllGlobals()
   })
 
   test('mark 后同邮箱可读剩余秒；不同邮箱为 0', () => {
