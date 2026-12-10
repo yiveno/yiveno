@@ -474,7 +474,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
 
 .vault-refresh-spinner {
   display: flex;
-  color: var(--on-surface-muted);
+  color: var(--accent);
   animation: vault-refresh-spin 0.85s linear infinite;
 }
 

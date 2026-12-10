@@ -66,7 +66,7 @@
 .settings-privacy-banner__icon {
   flex-shrink: 0;
   margin-top: 2px;
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 .settings-privacy-banner__copy {
@@ -828,7 +828,7 @@ button.settings-privacy-banner__link {
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 .settings-details__chevron--up {
@@ -1085,6 +1085,13 @@ button.settings-privacy-banner__link {
   cursor: pointer;
 }
 
+/* 导航 / 外链行内 icon 吃 accent（批 V6） */
+.settings-field-row--nav-row > .app-icon,
+.settings-field-row__nav > .app-icon,
+.settings-link-row .app-icon {
+  color: var(--accent);
+}
+
 .settings-field-row__nav {
   display: inline-flex;
   align-items: center;
@@ -1335,7 +1342,7 @@ button.settings-privacy-banner__link {
 
 .settings-accent-picker__chevron {
   flex-shrink: 0;
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 /*

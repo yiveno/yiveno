@@ -1013,7 +1013,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 }
 
 .recall-type-chip--bookmark {
-  color: var(--on-surface);
+  /* favicon 豁免色相；回退 AppIcon / 文案跟 accent（批 V6） */
+  color: var(--accent);
   background: color-mix(in srgb, var(--surface-chrome) 88%, var(--surface-card));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
 }
@@ -1271,6 +1272,10 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   cursor: pointer;
 }
 
+.recall-card-open-source :deep(.app-icon) {
+  color: var(--accent);
+}
+
 .recall-card-open-source:hover {
   background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
 }
@@ -1300,13 +1305,14 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: inherit;
-  color: var(--on-surface);
+  color: var(--accent);
   background: var(--surface-chrome);
   cursor: pointer;
 }
 
 .recall-duplicate-more:hover {
-  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-chrome));
+  color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-chrome));
 }
 
 .recall-duplicate-more:focus-visible {

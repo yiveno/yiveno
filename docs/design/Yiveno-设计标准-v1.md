@@ -1,11 +1,11 @@
-# Yiveno 设计标准 v1.42
+# Yiveno 设计标准 v1.43
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 状态                    | **Normative（规范）**                                                                                                                                                  |
 | 生效                    | 2026-08-15（v1.5：2026-08-20；**官网响应式契约**：2026-10-26；**扩展颜色模式**：2026-12-09；**UI/UX 审计裁决**：2026-12-10；**批 3E 页壳/官网/阅读字号**：2026-12-10） |
 | 品牌色 / Roles 权威实现 | [`packages/design-tokens/css/brand.css`](../../packages/design-tokens/css/brand.css)（官网已接入；`site-critical.css` 仅壳层）                                         |
-| 机器可读摘要            | [`docs/design/DESIGN.md`](./DESIGN.md)                                                                                                                                 |
+| 机器可读摘要            | [`docs/design/DESIGN.md`](./DESIGN.md)（含批 **V6** icon accent 摘要）                                                                                                 |
 | 产品定位权威            | [`docs/product/Yiveno-产品文档-v4.0.md`](../product/Yiveno-产品文档-v4.0.md) §0                                                                                        |
 | 冲突时                  | **产品文档 §0 > 本标准 > 旧实验色 / 历史 logo 备注色**                                                                                                                 |
 
@@ -578,7 +578,21 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **Side Panel composer 壳布局（Normative · 2026-11-02 · ChatGPT 式）：** 壳内**上下分行**——上行 = 线索编辑（或听写波形）；下行工具条 = 左 Recall settings（听写中为取消）· 右语音 + 发送。composer **浮在**会话滚动区底（四周留白；内容可滚到半透明壳下隐约透出）；壳底约 **62%** `surface-white` + `backdrop-filter: blur`；圆角 `--radius-xl`；**扁平**——无抬升投影，靠边框分区，焦点用 border / outline（非 soft glow 阴影环）。会话区底垫由浮底实测高度写入 `--recall-dock-clearance`。**禁止**在浮底外再铺实色/高不透明渐变遮罩（易在输入框上方留下白带）。会话区滚动条：细轨（约 5px）、低对比、贴面板右缘；track 透明。hover/focus 交互仍禁几何变换。
 
-**Side Panel composer 工具条 icon（Normative · 强调色跟随 · 批 V5 / V5.1）：** 设置 / 麦克风 / 发送三枚 idle·enabled 吃 accent 系 token（设置与麦克风 `color: var(--accent)`，hover `var(--accent-hover)`；发送 filled `background: var(--accent)` + `color: var(--on-accent)`），随 Appearance Accent 预设切换；圆角 `--radius`；常态**无**可见描边（发送靠填充底区分，非描边框）。**disabled** = 保留原色相 + `filter: var(--disabled-filter)`（**取代**旧「统一中性灰 / 禁止 opacity」口径；批 **V5.1**）。听写中取消钮 idle 仍为中性字色（非强调 CTA），disabled 同样走滤镜。图标对壳底（按 `surface-card`）≥3:1；发送 on-accent 对 accent ≥4.5:1（与 §3.3.2 同门）。
+**全站 Icon 强调色（Normative · 批 V6）：** 产品面线性 `AppIcon` / 纯 icon 控件（`AppIconButton`、`AppMenuButton` `iconOnly`、页头导航、空状态井、工具栏、树展开 chevron、注入面关闭钮等）**常态 idle·enabled** 吃 accent 系 token（`color: var(--accent)`；hover/active `var(--accent-hover)` 或 filled 底 `var(--accent)` + `var(--on-accent)`），随 Appearance Accent 预设与深浅模式切换；**禁止**用 `--on-surface` / `--on-surface-muted` 冒充默认 icon 色。深浅两态：accent 对 `surface` / `surface-card` ≥3:1（图标门，与 §3.3.1 / §3.3.2 同尺）。**disabled** = 保留原色相 + `filter: var(--disabled-filter)`（批 **V5.1**）。
+
+**豁免（须登记；豁免之外不许留中性色 icon）：**
+
+| 豁免面                                                                             | 理由                                           |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------- |
+| 语义色 icon（`tone=danger` 删除、Toast info/success/warning/error、划词 error 态） | 语义优先于强调色                               |
+| 头像 / IdP 图 / 无头像品牌标回退                                                   | 身份识别，非工具 icon                          |
+| favicon / Chrome 源站标                                                            | 来源识别                                       |
+| 品牌 Logo（页头 / OG / 商店图）                                                    | 品牌资产                                       |
+| 多选圆形底对号 / Accent 菜单选中对勾                                               | 选中态几何，对号吃 `on-accent` 或已登记 accent |
+| 身份签（`AppAccountIdentityChip`）                                                 | 订阅身份文案/色，非工具 icon                   |
+| 听写中取消钮（`.recall-voice-cancel`）                                             | 非强调 CTA；既有 V5 条文：idle 中性字色        |
+
+**Side Panel composer 工具条 icon（Normative · 批 V5 / V5.1 / V6）：** 设置 / 麦克风 / 发送三枚遵守上表全站口径（设置与麦克风 `color: var(--accent)`，hover `var(--accent-hover)`；发送 filled `background: var(--accent)` + `color: var(--on-accent)`）；圆角 `--radius`；常态**无**可见描边。听写中取消钮见豁免表。发送 on-accent 对 accent ≥4.5:1（与 §3.3.2 同门）。
 
 **Icon 按钮常态无边框（Normative · 批 V5 / V5.1 · 全站统一）：** `AppIconButton` / `AppMenuButton` `iconOnly` / 各面手写纯 icon 钮——常态**无**边框、**无**圆形/方形描边、**无**圆形底，**只显示 icon**；圆角 `--radius`（对齐常规按钮；**禁止** `--radius-full` 作按钮壳）。hover / focus-visible / active 保留可感知浅底或色变；热区尺寸不缩小；布局零跳位（可用透明边占位，但**禁止**常态可见描边）。**豁免（非按钮描边）：** 头像圆形裁切、多选**圆形底对号**、Chip / 划词工具条外壳 / Switch 轨道拇指 / 徽标圆点（仍走 §5.1 `--radius-full` 闭集）。
 
@@ -690,7 +704,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **硬规则：** 空状态**一律**走 `AppEmptyState`；**禁止**页面自拼标题+描述空态布局（导入等待/失败等带进度或主按钮的专用面除外，可继续自有结构）。
 
-**结构：** 居中纵向——柔和圆形底（surface-muted 合成底 + `--border`）内 **48px** 线性 `AppIcon`（默认 `inbox`；查找无结果用 `search_x`）→ **semibold** 标题 → 可选 muted 描述（`max-width` ≈ 320px / `20rem`）→ 可选 `#action` 插槽。上下留白充足，**禁止**把空态 flex 撑满整块面板。
+**结构：** 居中纵向——柔和圆形底（accent 低透明合成底 + `--border`）内 **48px** 线性 `AppIcon`（默认 `inbox`；查找无结果用 `search_x`；**icon 色 = `--accent`**，批 **V6**）→ **semibold** 标题 → 可选 muted 描述（`max-width` ≈ 320px / `20rem`）→ 可选 `#action` 插槽。上下留白充足，**禁止**把空态 flex 撑满整块面板。
 
 **开关未启 / 未登录类空态（v1.29）：** 必须在 `#action`（actions 区）给出**直达设置或登录**的按钮（`AppButton`）；禁止只写说明、无下一步。
 
@@ -804,7 +818,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | 组件                                       | 默认                                                                                                                                                                   | 空                            | 加载                                                              | 错误                                                   | 禁用                                                                     | 悬停                                | 聚焦                      | 选中                    |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------- | ------------------------- | ----------------------- |
 | **AppButton**                              | `min-height 40px`；字 `--text-body` / weight 500；圆角 `--radius` 10px（批 **2C**）；`outlined` 字色 `--on-surface`                                                    | —                             | `busy`：禁用 + `aria-busy`；可选 `busyLabel` 替换文案（几何不变） | `tone=danger` 着色                                     | disabled/busy → `--disabled-filter`（保留变体色相；**取代**中性 chrome） | 仅背景/字色；禁几何变换             | `outline: 2px focus-ring` | —                       |
-| **AppIconButton**                          | **40×40**；圆角 `--radius`（批 **V5.1**；常态无边框/无圆底）；无可见字时必 `title`+`aria-label`                                                                        | —                             | 由父用 disabled 占位（§5.6 规则 7）                               | `tone=danger`                                          | `--disabled-filter`（**取代**裸 opacity）                                | state layer                         | focus-ring                | —                       |
+| **AppIconButton**                          | **40×40**；圆角 `--radius`（批 **V5.1**；常态无边框/无圆底）；默认 `color: var(--accent)`（批 **V6**）；无可见字时必 `title`+`aria-label`                              | —                             | 由父用 disabled 占位（§5.6 规则 7）                               | `tone=danger`                                          | `--disabled-filter`（**取代**裸 opacity）                                | accent-hover + state layer          | focus-ring                | —                       |
 | **AppInput**（批 **2A** 已落地）           | 高 **36px**（批 2A 提示词口径；矩阵原「对齐 40」为按钮触达高）；圆角 `--radius`；空闲边 `--border-control`                                                             | placeholder = muted           | —                                                                 | 错误描边 `--danger` + 字段级说明（`aria-describedby`） | disabled → `--disabled-filter`（**取代** chrome / muted）                | border-strong                       | focus-ring                | —                       |
 | **AppTextarea**（批 **2A** 已对齐）        | padding `space-sm`；边 `--border-control`；圆角 `--radius`；焦点/错误/禁用与 AppInput 同口径                                                                           | placeholder muted             | —                                                                 | 字段级错误（父或内置 `error`）                         | disabled → `--disabled-filter`                                           | border-strong                       | focus-ring                | —                       |
 | **AppSwitch**                              | 轨道 **52×32**、拇指 24；轨道/拇指 `--radius-full`；外钮 `min-height 40`；`role=switch`                                                                                | 关态轨道 `on-surface` 18% mix | `busy`：阻切换 + thumb 呼吸                                       | —                                                      | disabled → `--disabled-filter`（保留开/关色相；**取代**弱化底换色）      | —                                   | track focus-ring          | `aria-checked`          |
@@ -943,6 +957,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.43  | 2026-12-11 | **批 V6 全站 icon 强调色**：线性 icon / 纯 icon 控件常态吃 `--accent`（hover `--accent-hover`），随 Accent 预设与深浅切换；豁免语义色/头像/favicon/品牌标/多选对号/身份签/听写取消；§6.2 composer·空态·矩阵同步；防复发契约测试                                                                                                                                                                                                                          |
 | v1.42  | 2026-12-11 | **批 V5.1 disabled 蒙版滤镜**：disabled = 保留原色相 + `--disabled-filter`（opacity 0.55×saturate 0.65，以旧 icon 裸 opacity 校准）；**取代**统一中性灰 / 裸透明度口径；§2.4 / token 表 / 组件矩阵 / composer 条文同步；防复发契约测试                                                                                                                                                                                                                   |
 | v1.41  | 2026-12-11 | **批 V5.1 icon 去边框**：订正 V5「去圈变方框」——icon 钮常态无可见描边；Vault 工具栏 / `iconOnly` outlined / 查找收起态去边；展开查找仍可显示输入壳描边                                                                                                                                                                                                                                                                                                   |
 | v1.40  | 2026-12-10 | **批 V5 icon 去圈**：`AppIconButton` / `iconOnly` / 各面纯 icon 钮常态不带圈（圆角 `--radius`）；composer 强调色条文并入；Vault 查找入口与会话滚动跳转去圈；豁免头像与多选圆形底对号                                                                                                                                                                                                                                                                     |

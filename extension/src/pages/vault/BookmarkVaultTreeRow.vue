@@ -372,7 +372,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
   align-items: center;
   width: 18px;
   height: 18px;
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 .tree-icon {

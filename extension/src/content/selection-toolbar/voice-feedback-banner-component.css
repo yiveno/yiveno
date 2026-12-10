@@ -85,7 +85,7 @@
   padding: var(--space-2xs);
   border: none;
   border-radius: var(--radius);
-  color: var(--on-surface-muted);
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
   font:
@@ -95,6 +95,7 @@
 }
 
 .banner__dismiss:hover {
+  color: var(--accent-hover);
   background: var(--yiveno-primary-alpha-10);
 }
 

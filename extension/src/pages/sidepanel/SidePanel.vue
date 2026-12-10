@@ -2770,9 +2770,7 @@ onUnmounted(() => {
   margin-bottom: 2px;
 }
 
-.recall-header-top:deep(.app-icon-button) {
-  color: var(--on-surface-muted);
-}
+/* 页头 icon 跟 AppIconButton 默认 accent（批 V6；勿再盖中性色） */
 
 .recall-website-connect {
   position: relative;
@@ -2811,7 +2809,9 @@ onUnmounted(() => {
 .recall-offline-icon {
   flex: 0 0 auto;
   margin-top: 1px;
-  color: var(--on-surface);
+
+  /* 状态提示 icon 仍走 accent（非 danger/warning 语义色；批 V6） */
+  color: var(--accent);
 }
 
 .recall-offline-copy {
@@ -3012,31 +3012,32 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* 去圈图标钮：仅 arrow；常态只显 icon；文案只走 title / aria-label（产品文档 §7.0 交互 9） */
+/* 去圈图标钮：仅 arrow；常态只显 icon；吃 accent（批 V6）；文案只走 title / aria-label */
 .recall-scroll-jump .recall-scroll-jump__btn {
   width: 36px;
   height: 36px;
   padding: 0;
   border: none;
-  color: var(--on-surface);
+  color: var(--accent);
   background: transparent;
   pointer-events: auto;
   box-shadow: none;
 }
 
 .recall-scroll-jump .recall-scroll-jump__btn:hover:not(:disabled) {
-  color: var(--on-surface);
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
 }
 
 .recall-scroll-jump .recall-scroll-jump__btn:active:not(:disabled) {
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }

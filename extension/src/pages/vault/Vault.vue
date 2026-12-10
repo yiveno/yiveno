@@ -1972,7 +1972,9 @@ onUnmounted(() => {
   padding: 0;
   border: none;
   border-radius: inherit;
-  color: inherit;
+
+  /* 收起/展开均保持 accent icon；展开壳字色另走 muted（批 V6） */
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
 }

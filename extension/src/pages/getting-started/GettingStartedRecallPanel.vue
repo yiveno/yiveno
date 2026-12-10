@@ -456,17 +456,17 @@ defineExpose({
   padding: 0;
   border: none;
   border-radius: var(--radius);
-  color: var(--on-surface-muted);
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
 }
 
 .gs-recall__oral-shuffle:hover:not(:disabled),
 .gs-recall__oral-shuffle:focus-visible:not(:disabled) {
-  color: var(--on-surface);
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
 }

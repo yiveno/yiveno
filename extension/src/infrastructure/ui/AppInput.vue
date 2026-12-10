@@ -218,7 +218,9 @@ defineExpose({
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  color: var(--on-surface-muted);
+
+  /* 前/后缀 icon 吃 accent（批 V6） */
+  color: var(--accent);
 }
 
 .app-input__error {

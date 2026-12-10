@@ -46,7 +46,9 @@ withDefaults(
   border: none;
   border-radius: var(--radius);
   font: inherit;
-  color: var(--on-surface-muted);
+
+  /* 常态吃 accent；随 Appearance 强调色预设切换（批 V6） */
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
   transition:
@@ -62,18 +64,19 @@ withDefaults(
 }
 
 .app-icon-button:hover:not(:disabled) {
-  color: var(--on-surface);
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
 }
 
 .app-icon-button:active:not(:disabled) {
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-pressed-opacity) * 100%),
+    var(--accent) calc(var(--state-pressed-opacity) * 100%),
     transparent
   );
 }

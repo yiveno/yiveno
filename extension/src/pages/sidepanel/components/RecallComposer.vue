@@ -980,13 +980,13 @@ defineExpose({ focus, startVoiceDictation })
   padding: 0;
   border: 0;
   border-radius: var(--radius);
-  color: var(--on-surface-muted);
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
 }
 
 .recall-voice-permission__dismiss:hover:not(:disabled) {
-  color: var(--on-surface);
+  color: var(--accent-hover);
   background: color-mix(in srgb, var(--on-surface) 6%, transparent);
 }
 

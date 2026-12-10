@@ -117,7 +117,7 @@ function handleFocusOut(event: FocusEvent): void {
   overflow-wrap: anywhere;
 }
 
-/* ghost 小关闭：去圈；不抢语气色，仅 hover 提对比 */
+/* ghost 小关闭：去圈；icon 吃 accent（批 V6）；语气色留给左侧 status icon */
 .app-toast__dismiss {
   display: inline-flex;
   flex-shrink: 0;
@@ -129,7 +129,7 @@ function handleFocusOut(event: FocusEvent): void {
   padding: 0;
   border: 0;
   border-radius: var(--radius);
-  color: var(--on-surface-muted);
+  color: var(--accent);
   background: transparent;
   cursor: pointer;
   transition:
@@ -138,10 +138,10 @@ function handleFocusOut(event: FocusEvent): void {
 }
 
 .app-toast__dismiss:hover {
-  color: var(--on-surface);
+  color: var(--accent-hover);
   background: color-mix(
     in srgb,
-    var(--on-surface) calc(var(--state-hover-opacity) * 100%),
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
     transparent
   );
 }

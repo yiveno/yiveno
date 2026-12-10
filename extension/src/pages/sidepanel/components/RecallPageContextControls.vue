@@ -481,6 +481,11 @@ onUnmounted(() => {
   font: inherit;
 }
 
+/* 选项 icon 常态 accent；标签字色仍 muted（批 V6） */
+.page-context__source :deep(.app-icon) {
+  color: var(--accent);
+}
+
 .page-context__source-label {
   max-width: 100%;
   font-size: var(--text-caption);
@@ -502,7 +507,7 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-card));
 }
 
-.page-context__source--on :deep(svg) {
+.page-context__source--on :deep(.app-icon) {
   color: var(--accent);
 }
 

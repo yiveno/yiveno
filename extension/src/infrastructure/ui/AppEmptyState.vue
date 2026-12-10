@@ -64,9 +64,9 @@ withDefaults(
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
 
-  /* surface-muted：在既有 Roles 上合成柔和底，无独立 token */
-  color: var(--on-surface-muted);
-  background: color-mix(in srgb, var(--on-surface-muted) 10%, var(--surface));
+  /* icon 吃 accent；浅底仍用 accent 低透明合成（批 V6） */
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
 
 .app-empty-state-title {

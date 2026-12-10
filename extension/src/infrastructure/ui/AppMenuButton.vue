@@ -352,10 +352,23 @@ onBeforeUnmount(() => {
   border-radius: var(--radius);
 }
 
-/* iconOnly + outlined：取消方框描边与卡片底，常态只显 icon */
+/* iconOnly + outlined：取消方框描边与卡片底；icon 吃 accent（批 V6） */
 .app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined {
   border-color: transparent;
+  color: var(--accent);
   background: transparent;
+}
+
+.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined:hover:not(:disabled),
+.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined.app-menu-button__trigger--open:not(
+    :disabled
+  ) {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
 }
 
 .app-menu-button__trigger--text:hover:not(:disabled),

@@ -299,9 +299,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
+/* 导航 icon 常态 accent；标签字色仍跟 tab（批 V6） */
 .app-section-tabs__icon {
   flex-shrink: 0;
-  color: inherit;
+  color: var(--accent);
 }
 
 .app-section-tabs__label {
