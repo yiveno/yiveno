@@ -146,16 +146,16 @@ defineExpose({
 .app-input {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2xs);
   box-sizing: border-box;
   width: 100%;
   height: 36px;
   margin: 0;
   padding: 0 var(--space-sm);
-  gap: var(--space-2xs);
   border: 1px solid var(--border-control);
   border-radius: var(--radius);
-  background: var(--surface-card);
   color: var(--on-surface);
+  background: var(--surface-card);
 }
 
 .app-input:hover:not(.app-input--disabled) {
@@ -211,7 +211,6 @@ defineExpose({
 /* type=search：隐藏原生清除，留给业务自有清除钮（Vault 对齐） */
 .app-input__control[type='search']::-webkit-search-cancel-button,
 .app-input__control[type='search']::-webkit-search-decoration {
-  -webkit-appearance: none;
   appearance: none;
 }
 

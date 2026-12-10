@@ -160,7 +160,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     :aria-label="ariaLabel"
     :aria-orientation="tabOrientation"
   >
-    <template v-for="(item, index) in items" :key="item.id">
+    <!-- display:contents 包装：避开 vue2/vue3 v-for key 规则互斥，布局仍由子节点参与 grid -->
+    <div v-for="(item, index) in items" :key="item.id" class="app-section-tabs__item">
       <!-- 竖排才渲染分组标题；横排（窄屏 / top）跳过，避免占位干扰横滚 -->
       <div
         v-if="item.groupLabel && tabOrientation === 'vertical'"
@@ -189,7 +190,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
         />
         <span class="app-section-tabs__label">{{ item.label }}</span>
       </button>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -235,6 +236,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   scrollbar-width: thin;
 }
 
+.app-section-tabs__item {
+  display: contents;
+}
+
 .app-section-tabs__group-label {
   /* 组前 ≥ 2× 行间 gap（gap=2xs=4 → 至少 xs=8）；首组归零 */
   margin: var(--space-sm) 0 var(--space-2xs);
@@ -251,7 +256,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   pointer-events: none;
 }
 
-.app-section-tabs__group-label:first-child {
+/* contents 包装后 :first-child 相对 wrapper；改用首项选择器 */
+.app-section-tabs__item:first-child .app-section-tabs__group-label {
   margin-top: 0;
 }
 

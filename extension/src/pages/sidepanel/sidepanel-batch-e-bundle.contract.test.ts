@@ -27,6 +27,21 @@ describe('Side Panel Batch E 包体积契约', () => {
     expect(portraitPanelSource).toContain('generatePortraitNarrativeViaBackground')
   })
 
+  it('PortraitPanel setup 不缓存 props 回调、不与 prop 同名本地包装', () => {
+    const script = portraitPanelSource.slice(
+      0,
+      portraitPanelSource.indexOf('</script>') === -1
+        ? portraitPanelSource.length
+        : portraitPanelSource.indexOf('</script>')
+    )
+    expect(script).not.toMatch(/const\s+\w+\s*=\s*props\.createAssistantTurn\b/)
+    expect(script).not.toMatch(/\bfunction\s+t\s*\(/)
+    expect(script).not.toMatch(/\bfunction\s+nextTurnId\s*\(/)
+    expect(script).not.toMatch(/\bfunction\s+showToastError\s*\(/)
+    expect(script).toContain('props.createAssistantTurn(')
+    expect(script).toContain('props.t(')
+  })
+
   it('SidePanel 不静态引 application/voice-recall-open', () => {
     expect(sidePanelSource).not.toContain('@/application/recall/voice-recall-open')
     expect(sidePanelSource).toContain('@/core/recall/pick-voice-recall-open-candidate')

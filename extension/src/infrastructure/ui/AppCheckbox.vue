@@ -45,9 +45,9 @@ function onChange(event: Event): void {
     :class="{ 'app-checkbox--disabled': disabled, 'app-checkbox--checked': modelValue }"
   >
     <input
+      :id="id"
       class="app-checkbox__input"
       type="checkbox"
-      :id="id"
       :name="name"
       :checked="modelValue"
       :disabled="disabled"
@@ -92,8 +92,8 @@ function onChange(event: Event): void {
 
 .app-checkbox--disabled {
   color: var(--on-surface-muted);
-  cursor: not-allowed;
   opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 
 .app-checkbox__input {
@@ -103,22 +103,24 @@ function onChange(event: Event): void {
   margin: -1px;
   padding: 0;
   border: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
   white-space: nowrap;
+  overflow: hidden;
+
+  /* sr-only：clip 已弃用 */
+  clip-path: inset(50%);
 }
 
 .app-checkbox__box {
-  box-sizing: border-box;
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box;
   width: 18px;
   height: 18px;
   margin-top: 0.2rem;
   border: 1.5px solid var(--border-control);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--on-accent);
   background: transparent;
 }
@@ -130,8 +132,8 @@ function onChange(event: Event): void {
 
 .app-checkbox--disabled .app-checkbox__box {
   border-color: var(--border);
-  background: var(--surface-chrome);
   color: var(--on-surface-muted);
+  background: var(--surface-chrome);
 }
 
 .app-checkbox__input:focus-visible + .app-checkbox__box {

@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { createApp, h, nextTick, type App } from 'vue'
+import { createApp, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import AppSectionTabs from '@/infrastructure/ui/AppSectionTabs.vue'
@@ -84,21 +84,18 @@ function stubMatchMedia(matches: boolean): {
 function mountTabs(layout: 'side' | 'top' | 'responsive'): MountResult {
   const root = document.createElement('div')
   document.body.appendChild(root)
-  const app = createApp({
-    render() {
-      return h(AppSectionTabs, {
-        items: [
-          { id: 'a', label: 'A' },
-          { id: 'b', label: 'B' }
-        ],
-        modelValue: 'a',
-        ariaLabel: 'Sections',
-        panelId: 'panel',
-        idPrefix: 'test',
-        layout,
-        'onUpdate:modelValue': () => undefined
-      })
-    }
+  // 直接挂目标组件，避免 createApp({ render }) 触发 vue/one-component-per-file
+  const app = createApp(AppSectionTabs, {
+    items: [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' }
+    ],
+    modelValue: 'a',
+    ariaLabel: 'Sections',
+    panelId: 'panel',
+    idPrefix: 'test',
+    layout,
+    'onUpdate:modelValue': () => undefined
   })
   app.mount(root)
   return { app, root }
@@ -176,25 +173,23 @@ function mountGroupedTabs(layout: 'side' | 'top' | 'responsive'): {
   const selected = { value: 'account' }
   const root = document.createElement('div')
   document.body.appendChild(root)
-  const app = createApp({
-    render() {
-      return h(AppSectionTabs, {
-        items: [
-          { id: 'account', label: 'Account', groupLabel: 'Account group' },
-          { id: 'plan_usage', label: 'Usage' },
-          { id: 'capture', label: 'Capture', groupLabel: 'App group' }
-        ],
-        modelValue: selected.value,
-        ariaLabel: 'Sections',
-        panelId: 'panel',
-        idPrefix: 'grouped',
-        layout,
-        'onUpdate:modelValue': (id: string) => {
-          selected.value = id
-        }
-      })
+  const rootProps = {
+    items: [
+      { id: 'account', label: 'Account', groupLabel: 'Account group' },
+      { id: 'plan_usage', label: 'Usage' },
+      { id: 'capture', label: 'Capture', groupLabel: 'App group' }
+    ],
+    modelValue: selected.value,
+    ariaLabel: 'Sections',
+    panelId: 'panel',
+    idPrefix: 'grouped',
+    layout,
+    'onUpdate:modelValue': (id: string) => {
+      selected.value = id
+      rootProps.modelValue = id
     }
-  })
+  }
+  const app = createApp(AppSectionTabs, rootProps)
   app.mount(root)
   return { mount: { app, root }, selected }
 }

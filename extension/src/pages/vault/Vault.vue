@@ -1907,7 +1907,7 @@ onUnmounted(() => {
 
 .vault-toolbar-search-input:hover,
 .vault-toolbar-search-input:focus-within {
-  border: none;
+  border-color: transparent;
   outline: none;
 }
 

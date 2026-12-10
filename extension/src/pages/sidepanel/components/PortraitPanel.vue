@@ -2,11 +2,15 @@
 /**
  * Side Panel 画像块：常驻入口 + 摘要簇/叙事调度 + 批准/忽略。
  * 依赖（t / locale / 会话 turns / stickToBottom 等）经 props / v-model 注入，不用 provide/inject。
+ *
+ * 禁止在 setup 根作用域缓存 props 回调（会丢响应性）；禁止与 prop 同名的本地函数（vue/no-dupe-keys）。
+ * 脚本内一律 props.*；模板仍可用 prop 名（t 等）。
  */
 import { ref } from 'vue'
 
 import type { TranslateFn } from '@/core/i18n/translate'
 import type { UiLocaleId } from '@/core/i18n/ui-locale'
+import type { PortraitNarrativeWireView } from '@/core/messaging/recall-messages'
 import {
   collectPendingItemsFromPortraitSummary,
   PORTRAIT_CLUSTER_INPUT_CAP,
@@ -21,10 +25,8 @@ import {
   buildPortraitSummaryViewModel,
   type PortraitSummaryViewModel
 } from '@/core/portrait/render-portrait-summary'
-import type { PortraitNarrativeWireView } from '@/core/messaging/recall-messages'
-import AppButton from '@/infrastructure/ui/AppButton.vue'
-import { logger } from '@/infrastructure/logging/logger'
 import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
+import { logger } from '@/infrastructure/logging/logger'
 import {
   generatePortraitClustersViaBackground,
   generatePortraitNarrativeViaBackground,
@@ -32,22 +34,17 @@ import {
   portraitApproveFact,
   portraitDeclineFact
 } from '@/infrastructure/messaging/background-client'
-
-/** 与 portrait-facts sources 并集上限对齐；发送前确定性裁剪。 */
-const PORTRAIT_WIRE_SOURCE_NOTE_REFS_MAX = 64
-
-/** 叙事消息不传 hiddenPendingItems 全量。 */
-function toPortraitNarrativeWireView(view: PortraitSummaryViewModel): PortraitNarrativeWireView {
-  const { hiddenPendingItems: _omit, ...wire } = view
-  return wire
-}
-import { createAssistantTurn } from '@/pages/sidepanel/build-assistant-turn'
+import AppButton from '@/infrastructure/ui/AppButton.vue'
 import {
   portraitActionFailureToastKey,
   selectIdlePortraitFactIds,
   shouldSkipPortraitFactAction
 } from '@/pages/sidepanel/portrait-action-busy'
 import type { ConversationTurn } from '@/pages/sidepanel/recall-conversation-types'
+
+/** 避免 import 名与 prop 撞 vue/no-dupe-keys；仅作 prop 类型 */
+type CreateAssistantTurnFn =
+  typeof import('@/pages/sidepanel/build-assistant-turn').createAssistantTurn
 
 defineOptions({ name: 'PortraitPanel' })
 
@@ -59,7 +56,7 @@ const props = defineProps<{
   /** 下一回合 id */
   nextTurnId: () => string
   /** 构造助手回合 */
-  createAssistantTurn: typeof createAssistantTurn
+  createAssistantTurn: CreateAssistantTurnFn
   /** Toast 错误（父级 useAppToast） */
   showToastError: (message: string) => void
 }>()
@@ -67,24 +64,22 @@ const props = defineProps<{
 /** 无向上业务事件；动作经 v-model / expose。显式空 emits 以满足拆分契约。 */
 defineEmits<{}>()
 
+/** 与 portrait-facts sources 并集上限对齐；发送前确定性裁剪。 */
+const PORTRAIT_WIRE_SOURCE_NOTE_REFS_MAX = 64
+
+/** 叙事消息不传 hiddenPendingItems 全量。 */
+function toPortraitNarrativeWireView(view: PortraitSummaryViewModel): PortraitNarrativeWireView {
+  const { hiddenPendingItems: _omit, ...wire } = view
+  return wire
+}
+
 const conversationTurns = defineModel<ConversationTurn[]>('conversationTurns', { required: true })
 const stickToBottom = defineModel<boolean>('stickToBottom', { required: true })
 /** 父级挂 RecallConversation 用的 busy factId 列表（与内部 Set 同步）。 */
 const busyFactIds = defineModel<string[]>('busyFactIds', { required: true })
 
-/** 经 props 注入的别名，保持下方逻辑体与抽离前一致。 */
-function t(key: string, substitutions?: string | string[]): string {
-  return props.t(key, substitutions)
-}
 function getEffectiveUiLocale(): UiLocaleId {
   return props.getLocale()
-}
-function nextTurnId(): string {
-  return props.nextTurnId()
-}
-const createAssistantTurnFn = props.createAssistantTurn
-function showToastError(message: string): void {
-  props.showToastError(message)
 }
 
 /** 画像批准/忽略进行中的 factId（pending 唯一真相）。 */
@@ -106,13 +101,13 @@ async function openPortraitSummary(): Promise<void> {
   try {
     const response = await getPortraitSummary().catch(() => null)
     if (!response || !response.ok) {
-      showToastError(t('portrait_entry_failed'))
+      props.showToastError(props.t('portrait_entry_failed'))
       return
     }
-    const portraitView = buildPortraitSummaryViewModel(response.summary, t)
-    const turnId = nextTurnId()
+    const portraitView = buildPortraitSummaryViewModel(response.summary, props.t)
+    const turnId = props.nextTurnId()
     conversationTurns.value.push(
-      createAssistantTurnFn({
+      props.createAssistantTurn({
         id: turnId,
         tone: 'confident',
         text: portraitView.empty ? portraitView.emptyText : portraitView.introText,
@@ -164,7 +159,7 @@ function schedulePortraitClusterThenNarrative(
           current.portraitSummaryView.factSignature === requestSignature
         ) {
           const nextSummary = replacePortraitSummaryClusters(summary, clustered.clusters)
-          view = buildPortraitSummaryViewModel(nextSummary, t)
+          view = buildPortraitSummaryViewModel(nextSummary, props.t)
           conversationTurns.value = conversationTurns.value.map(turn => {
             if (turn.role !== 'assistant' || turn.id !== turnId || !turn.portraitSummaryView) {
               return turn
@@ -251,7 +246,7 @@ async function handlePortraitApprove(factId: string): Promise<void> {
   try {
     const response = await portraitApproveFact(factId).catch(() => null)
     if (!response?.ok) {
-      showToastError(t('portrait_action_failed'))
+      props.showToastError(props.t('portrait_action_failed'))
       return
     }
     let targetTurnId: string | null = null
@@ -262,7 +257,7 @@ async function handlePortraitApprove(factId: string): Promise<void> {
       targetTurnId = turn.id
       return {
         ...turn,
-        portraitSummaryView: applyPortraitApproveToView(turn.portraitSummaryView, factId, t)
+        portraitSummaryView: applyPortraitApproveToView(turn.portraitSummaryView, factId, props.t)
       }
     })
     const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
@@ -301,7 +296,11 @@ async function handlePortraitApproveCluster(factIds: string[]): Promise<void> {
         targetTurnId = turn.id
         return {
           ...turn,
-          portraitSummaryView: applyPortraitApproveClusterToView(turn.portraitSummaryView, okIds, t)
+          portraitSummaryView: applyPortraitApproveClusterToView(
+            turn.portraitSummaryView,
+            okIds,
+            props.t
+          )
         }
       })
       const updated = conversationTurns.value.find(turn => turn.id === targetTurnId)
@@ -311,7 +310,7 @@ async function handlePortraitApproveCluster(factIds: string[]): Promise<void> {
     }
     const toastKey = portraitActionFailureToastKey(okIds.length, failCount)
     if (toastKey) {
-      showToastError(t(toastKey))
+      props.showToastError(props.t(toastKey))
     }
   } finally {
     removePortraitBusyFactIds(idleIds)
@@ -327,7 +326,7 @@ async function handlePortraitDecline(factId: string): Promise<void> {
   try {
     const response = await portraitDeclineFact(factId).catch(() => null)
     if (!response?.ok) {
-      showToastError(t('portrait_action_failed'))
+      props.showToastError(props.t('portrait_action_failed'))
       return
     }
     let targetTurnId: string | null = null
@@ -336,10 +335,10 @@ async function handlePortraitDecline(factId: string): Promise<void> {
         return turn
       }
       targetTurnId = turn.id
-      const nextView = applyPortraitDeclineToView(turn.portraitSummaryView, factId, t)
+      const nextView = applyPortraitDeclineToView(turn.portraitSummaryView, factId, props.t)
       return {
         ...turn,
-        text: nextView.empty ? t('portrait_empty') : turn.text,
+        text: nextView.empty ? props.t('portrait_empty') : turn.text,
         portraitSummaryView: nextView
       }
     })
@@ -381,10 +380,10 @@ async function handlePortraitDeclineCluster(factIds: string[]): Promise<void> {
           return turn
         }
         targetTurnId = turn.id
-        const nextView = applyPortraitDeclineClusterToView(turn.portraitSummaryView, okIds, t)
+        const nextView = applyPortraitDeclineClusterToView(turn.portraitSummaryView, okIds, props.t)
         return {
           ...turn,
-          text: nextView.empty ? t('portrait_empty') : turn.text,
+          text: nextView.empty ? props.t('portrait_empty') : turn.text,
           portraitSummaryView: nextView
         }
       })
@@ -399,7 +398,7 @@ async function handlePortraitDeclineCluster(factIds: string[]): Promise<void> {
     }
     const toastKey = portraitActionFailureToastKey(okIds.length, failCount)
     if (toastKey) {
-      showToastError(t(toastKey))
+      props.showToastError(props.t(toastKey))
     }
   } finally {
     removePortraitBusyFactIds(idleIds)
@@ -442,7 +441,7 @@ defineExpose({
 .portrait-panel-entry {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
   align-items: center;
+  gap: 0.25rem 0.5rem;
 }
 </style>

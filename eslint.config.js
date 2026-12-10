@@ -859,6 +859,22 @@ export default [
     }
   },
 
+  // 扩展页首帧 FOUC 经典脚本：浏览器全局（非 Bun/Node）；保持 classic IIFE 语义
+  // files 相对 eslint.config.js（仓根），勿用 eslintScopePath（子目录 cwd 会裁成匹配不到的 public/...）
+  {
+    files: ['extension/public/scripts/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        console: 'readonly'
+      }
+    }
+  },
+
   // 测试文件纳入 lint，但放宽 console / Chrome API 约束（测试需 mock Chrome API）
   {
     files: testFiles,

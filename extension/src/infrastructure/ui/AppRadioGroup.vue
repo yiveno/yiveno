@@ -171,8 +171,8 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
 
 .app-radio--disabled {
   color: var(--on-surface-muted);
-  cursor: not-allowed;
   opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 
 .app-radio__input {
@@ -182,17 +182,19 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   margin: -1px;
   padding: 0;
   border: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
   white-space: nowrap;
+  overflow: hidden;
+
+  /* sr-only：clip 已弃用 */
+  clip-path: inset(50%);
 }
 
 .app-radio__dot {
-  box-sizing: border-box;
   display: inline-flex;
   flex-shrink: 0;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box;
   width: 18px;
   height: 18px;
   margin-top: 0.2rem;
@@ -232,8 +234,8 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
 
 .app-radio__copy {
   display: flex;
-  flex: 1;
   flex-direction: column;
+  flex: 1;
   gap: var(--space-2xs);
   min-width: 0;
   padding-top: 0.1rem;

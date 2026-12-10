@@ -133,8 +133,8 @@ defineExpose({
   margin: 0;
   border: 1px solid var(--border-control);
   border-radius: var(--radius);
-  background: var(--surface-card);
   color: var(--on-surface);
+  background: var(--surface-card);
 }
 
 .app-textarea-field:hover:not(.app-textarea-field--disabled) {

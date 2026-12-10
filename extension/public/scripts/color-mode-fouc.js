@@ -4,16 +4,16 @@
  */
 ;(function () {
   try {
-    var colorKey = 'yiveno.colorModePreference'
-    var preference = localStorage.getItem(colorKey) || 'system'
-    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    var dark = preference === 'dark' || (preference !== 'light' && prefersDark)
-    var scheme = dark ? 'dark' : 'light'
+    const colorKey = 'yiveno.colorModePreference'
+    const preference = localStorage.getItem(colorKey) || 'system'
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = preference === 'dark' || (preference !== 'light' && prefersDark)
+    const scheme = dark ? 'dark' : 'light'
     document.documentElement.setAttribute('data-color-scheme', scheme)
     document.documentElement.style.colorScheme = scheme
 
-    var accentKey = 'yiveno.accentPreference'
-    var accent = localStorage.getItem(accentKey) || 'sage'
+    const accentKey = 'yiveno.accentPreference'
+    let accent = localStorage.getItem(accentKey) || 'sage'
     if (
       accent !== 'sage' &&
       accent !== 'blue' &&

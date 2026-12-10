@@ -54,14 +54,14 @@ function mountCheckbox(options: {
 }
 
 describe('AppCheckbox 样式契约', () => {
-  it('框 18px、边 1.5px --border-control、圆角 4px、热区 min-height 36', () => {
+  it('框 18px、边 1.5px --border-control、圆角 token、热区 min-height 36', () => {
     expect(source).toMatch(/\.app-checkbox\s*\{[\s\S]*?min-height:\s*36px/)
     expect(source).toMatch(/\.app-checkbox__box\s*\{[\s\S]*?width:\s*18px/)
     expect(source).toMatch(/\.app-checkbox__box\s*\{[\s\S]*?height:\s*18px/)
     expect(source).toMatch(
       /\.app-checkbox__box\s*\{[\s\S]*?border:\s*1\.5px solid var\(--border-control\)/
     )
-    expect(source).toMatch(/\.app-checkbox__box\s*\{[\s\S]*?border-radius:\s*4px/)
+    expect(source).toMatch(/\.app-checkbox__box\s*\{[\s\S]*?border-radius:\s*var\(--radius-xs\)/)
   })
 })
 

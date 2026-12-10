@@ -251,6 +251,7 @@ const progressValue = computed((): number | null => {
   justify-content: center;
   align-items: center;
   padding: var(--space-lg);
+
   /* 模糊门：半透明表面压暗（非压暗 scrim；见设计标准 §6.2.11 同类） */
   background: color-mix(in srgb, var(--surface) 88%, transparent);
 }

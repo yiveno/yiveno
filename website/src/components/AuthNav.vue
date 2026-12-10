@@ -141,6 +141,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+
   /* 定宽槽：头像 28 + gap + 约 8–10 字符名；加载前后总宽不变 */
   min-width: 9.75rem;
   justify-content: flex-end;

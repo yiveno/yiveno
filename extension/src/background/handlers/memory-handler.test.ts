@@ -319,7 +319,6 @@ describe('memory-handler', () => {
     const alignmentSpy = vi.spyOn(alignmentCache, 'invalidateBookmarkSyncAlignmentCache')
     const treeSpy = vi.spyOn(importHandler, 'invalidateBookmarkVaultTreeOnChromeChange')
 
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const item = await memoryItemService.upsertBookmarkFromChrome({
       payload: {
         title: 'Keep in Chrome',
@@ -350,7 +349,6 @@ describe('memory-handler', () => {
       .spyOn(tombstoneStorage, 'addChromeBookmarkDeleteTombstone')
       .mockRejectedValueOnce(new Error('storage full'))
 
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const item = await memoryItemService.upsertBookmarkFromChrome({
       payload: {
         title: 'Tomb fail',
@@ -376,7 +374,6 @@ describe('memory-handler', () => {
   it('handleDeleteMemoryItem 书签：先写墓碑再软删', async () => {
     const tombstoneStorage =
       await import('@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage')
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const callOrder: string[] = []
     const realAdd = tombstoneStorage.addChromeBookmarkDeleteTombstone
     const wrapAdd = vi
@@ -433,7 +430,6 @@ describe('memory-handler', () => {
   })
 
   it('handleRecordRecallDismiss 接受全池 50 条 ids', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const ids = Array.from({ length: 50 }, (_, i) => {
       const hex = i.toString(16).padStart(12, '0')
       return `22222222-2222-4222-8222-${hex}`
@@ -454,7 +450,6 @@ describe('memory-handler', () => {
   })
 
   it('handleListMemoryItems 透传 offset 给 service.list', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const listSpy = vi.spyOn(memoryItemService, 'list').mockResolvedValue([])
     const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(0)
     try {
@@ -479,7 +474,6 @@ describe('memory-handler', () => {
   })
 
   it('handleListMemoryItems all=true：单遍全量且 total=items.length，不做 count', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const items = [
       (await import('@/core/memory/create-memory-item')).createBookmarkMemoryItem({
         ownerId: '11111111-1111-4111-8111-111111111111',
@@ -520,7 +514,6 @@ describe('memory-handler', () => {
   })
 
   it('handleListMemoryItems 透传 query/sort 且 total 为过滤后总数', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const listSpy = vi.spyOn(memoryItemService, 'list').mockResolvedValue([])
     const countSpy = vi.spyOn(memoryItemService, 'countActive').mockResolvedValue(7)
     try {
@@ -551,7 +544,6 @@ describe('memory-handler', () => {
   })
 
   it('handleListMemoryItems / search 出口剥 embedding 三字段；存储不受影响', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const { createTextExcerptMemoryItem } = await import('@/core/memory/create-memory-item')
     const withEmbedding = createTextExcerptMemoryItem({
       ownerId: '11111111-1111-4111-8111-111111111111',
@@ -624,7 +616,6 @@ describe('memory-handler', () => {
   })
 
   it('handleListMemoryItems all=true：带 query、空集 total=0、抛错 MEMORY_OPERATION_FAILED', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const listAllSpy = vi.spyOn(memoryItemService, 'listAllActive')
 
     listAllSpy.mockResolvedValueOnce([])
@@ -647,7 +638,6 @@ describe('memory-handler', () => {
   })
 
   it('handleListAutoExtractIndex：只返回 auto_extract 且有 sourceUrl 的最小条目', async () => {
-    const { memoryItemService } = await import('@/application/memory/memory-item-service')
     const entriesSpy = vi
       .spyOn(memoryItemService, 'listAutoExtractIndexEntries')
       .mockResolvedValue([
