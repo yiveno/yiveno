@@ -256,6 +256,18 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   pointer-events: none;
 }
 
+/*
+ * Settings 左栏 plain：分组间距加大（sm→lg），标题更小更淡（medium + muted）
+ * 与子项 body/medium、选中 semibold/on-surface 拉开总类 vs 子类；宽 176 不变。
+ */
+.app-section-tabs--plain .app-section-tabs__group-label {
+  /* 改前：margin-top --space-sm(12) / bottom --space-2xs(4)；改后：lg(24) / xs(8) */
+  margin: var(--space-lg) 0 var(--space-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  color: var(--on-surface-muted);
+}
+
 /* contents 包装后 :first-child 相对 wrapper；改用首项选择器 */
 .app-section-tabs__item:first-child .app-section-tabs__group-label {
   margin-top: 0;

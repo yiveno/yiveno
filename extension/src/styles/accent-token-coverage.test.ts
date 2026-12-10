@@ -39,7 +39,7 @@ describe('accent.css 覆盖完整性', () => {
     expect(accentCss).not.toMatch(/data-accent\s*=\s*['"]sage['"]/)
   })
 
-  it('五个非默认预设 × 浅/深 各有选择器且三元齐全', () => {
+  it('七个非默认预设 × 浅/深 各有选择器且三元齐全', () => {
     const nonDefault = ACCENT_PREFERENCES.filter(id => id !== 'sage')
     for (const id of nonDefault) {
       const lightSel = `:root[data-accent='${id}']`

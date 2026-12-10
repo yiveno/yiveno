@@ -226,7 +226,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | 项         | 口径                                                                                                                                                                                          |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **范围**   | **仅 Chrome 扩展**（与 §3.3.1 同表面）；与颜色模式正交（任意预设 × 任意模式）                                                                                                                 |
-| **偏好**   | Settings → Appearance：`accentPreference` = `sage`（默认）/ `blue` / `amber` / `rose` / `violet` / `graphite`；旧数据缺字段按 `sage`                                                          |
+| **偏好**   | Settings → Appearance：`accentPreference` = `sage`（默认）/ `blue` / `amber` / `rose` / `violet` / `graphite` / `teal` / `terracotta`；旧数据缺字段按 `sage`                                  |
 | **生效**   | DOM `data-accent`；覆盖层 [`packages/design-tokens/css/accent.css`](../../packages/design-tokens/css/accent.css)（官网不 import）；Sage **不写**选择器，吃 brand/dark 原值（默认零差异）      |
 | **只覆盖** | `--accent` / `--accent-hover` / `--on-accent`；派生 `focus-ring` / `surface-accent-soft` / `voice-meter-bar` / `yiveno-semantic-info` / `yiveno-primary-alpha-10` 经 `var(--accent)` 自动跟随 |
 | **不覆盖** | surface / on-surface / border / danger 等其余 Roles；**Pro 渐变 token 钉死 Sage**（品牌身份装饰，不随 Accent）                                                                                |
@@ -236,10 +236,10 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 ### 3.4 明确不做什么
 
-- 不维护 forest/ocean/violet 等多品牌预设（Accent 闭集六色除外，见 §3.3.2）
+- 不维护 forest/ocean 等多品牌预设（Accent 闭集八色除外，见 §3.3.2）
 - 不把 Theme Builder 当长期色板源
 - 不为了「和 MD 一样全」而一次发明 40+ 角色——**按真实组件需要增量添加，并回写 §3.3**
-- **不做**主题商店 / Custom 取色 / 字号调节 / 背景前景自选；颜色模式仅 system/light/dark 三档；Accent 仅闭集六预设
+- **不做**主题商店 / Custom 取色 / 字号调节 / 背景前景自选；颜色模式仅 system/light/dark 三档；Accent 仅闭集八预设
 - **不**让官网整站跟随系统深色或扩展 Accent（本批口径；营销深段仍用局部 `surface-ink`）
 
 **产品壳明确不做（v1.29 · 全面 UI/UX 审计裁决）：**
@@ -886,7 +886,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 - [x] 间距/形状自研；`semantic-colors.css` 直连 Roles
 - [x] §4.5 字号阶梯语义档已冻结；`--text-*` / `--font-weight-*` / `--leading-*` 已进 brand
 - [x] §3.3.1 扩展颜色模式：`system`/`light`/`dark` + `data-color-scheme`；`dark.css` 覆盖层；官网不跟随；新增主题敏感语义 token 须同批补 dark 值
-- [x] §3.3.2 扩展 Accent 闭集六预设 + `data-accent` / `accent.css`；Pro 渐变钉死 Sage；官网不跟随
+- [x] §3.3.2 扩展 Accent 闭集八预设 + `data-accent` / `accent.css`；Pro 渐变钉死 Sage；官网不跟随
 - [ ] 新角色仍先在官网验证，再写入 §3.3 / `brand.css` 再外推
 
 ### 9.4 营销 / 证明
@@ -917,6 +917,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.35  | 2026-12-10 | **设置页视觉批 S2**：左栏 plain 分组间距 `--space-sm`→`--space-lg`、标题更小更淡；颜色模式选中框 transform 滑动 + `prefers-reduced-motion` 直落；颜色切换 View Transitions 圆形扩散（不支持/减动效直切，FOUC 不回退）；Accent 色相拉大并新增 `teal` / `terracotta`（闭集八；对比度门禁）；Pro 渐变仍钉死 Sage                                                                                                                                            |
 | v1.34  | 2026-12-10 | **设置页视觉批 S1**：§6.2.1 补草稿弹窗禁遮罩关闭契约；新增 §6.2.1a 用量**剩余量**指示器（条长/百分比=剩余占比；条高 4→8px、条长 100%→5.5rem；电池色谱）；提醒栏删 intro /「始终提醒」呈现块、开关 hint 压到一行                                                                                                                                                                                                                                          |
 | v1.33  | 2026-12-10 | **批 3E**：§6.3 Vault/Review 页壳 padding·侧栏 176·副标题字号对齐；官网 `.ui-btn` / `account__sign-out` 圆角 `--radius`；落地 `--text-reading-*` 并收口摘录 Markdown / Detail 原文裸 px；版本头与组件清单对齐批 2A–2C 已落地项（`AppInput`/`AppCheckbox`/`AppRadioGroup`/`AppFieldRow`；`AppSelect` 暂缓；Modal 默认禁点遮罩；框选 Shadow）                                                                                                              |
 | v1.32  | 2026-12-10 | **批 2C**：`AppModal` `closeOnBackdrop` 默认 false；`AppButton`/`AppMenuButton` 圆角 `--radius`、outlined 字色 on-surface、菜单补 tonal/text、禁悬停预展开、disabled 对齐 chrome；`AppConfirmModal` 非 danger 确认默认 filled、危险初焦取消；Toast 停表续计 + Host 去重复 aria-live；右对齐双按钮左取消右主操作收口                                                                                                                                      |

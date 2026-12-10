@@ -2118,7 +2118,9 @@ const syncLastPulledAtLabel = computed(() => {
                     amber: t('settings_accent_amber'),
                     rose: t('settings_accent_rose'),
                     violet: t('settings_accent_violet'),
-                    graphite: t('settings_accent_graphite')
+                    graphite: t('settings_accent_graphite'),
+                    teal: t('settings_accent_teal'),
+                    terracotta: t('settings_accent_terracotta')
                   }"
                   @update:model-value="handleAccentPreferenceChange"
                 />

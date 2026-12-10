@@ -107,6 +107,49 @@ select {
   }
 }
 
+/*
+ * 颜色模式圆形扩散（View Transitions API）。
+ * 仅 html.yiveno-theme-vt-active 时生效；不支持 / 减动效走直切（theme-view-transition.ts）。
+ * 扩展页 chrome-extension:// 同源 document 可用；失败则 JS catch 直切，不闪错色。
+ */
+@supports (view-transition-name: none) {
+  html.yiveno-theme-vt-active::view-transition-old(root),
+  html.yiveno-theme-vt-active::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+
+  html.yiveno-theme-vt-active::view-transition-old(root) {
+    z-index: 1;
+  }
+
+  html.yiveno-theme-vt-active::view-transition-new(root) {
+    z-index: 2;
+    animation: yiveno-theme-circle-reveal var(--motion-duration-medium)
+      var(--motion-easing-standard) both;
+  }
+}
+
+@keyframes yiveno-theme-circle-reveal {
+  from {
+    clip-path: circle(0 at var(--yiveno-theme-vt-x, 50%) var(--yiveno-theme-vt-y, 50%));
+  }
+
+  to {
+    clip-path: circle(
+      var(--yiveno-theme-vt-r, 100vmax) at var(--yiveno-theme-vt-x, 50%)
+        var(--yiveno-theme-vt-y, 50%)
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.yiveno-theme-vt-active::view-transition-old(root),
+  html.yiveno-theme-vt-active::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
 *:hover::-webkit-scrollbar-thumb,
 *.is-scrolling::-webkit-scrollbar-thumb {
   background-color: var(--scrollbar-thumb);

@@ -10,6 +10,7 @@ import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 import { applyAccentPreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorModePreferenceToDocument } from '@/infrastructure/ui/color-mode/apply-color-scheme'
+import { runColorSchemeViewTransition } from '@/infrastructure/ui/color-mode/theme-view-transition'
 import { resolveScrollBehavior } from '@/infrastructure/ui/prefers-reduced-motion'
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
 import {
@@ -1495,9 +1496,11 @@ export function useSettingsPage() {
     savingColorMode.value = true
     settingsError.value = ''
     const previous = colorModePreference.value
-    // 先本地套用，避免等 round-trip 闪一下
+    // 先本地套用，避免等 round-trip 闪一下；有 VT 则圆形扩散，否则直切
     colorModePreference.value = nextValue
-    applyColorModePreferenceToDocument(nextValue)
+    runColorSchemeViewTransition(() => {
+      applyColorModePreferenceToDocument(nextValue)
+    })
     try {
       const response = await updateUserSettings({ colorModePreference: nextValue })
       if (!response.ok) {

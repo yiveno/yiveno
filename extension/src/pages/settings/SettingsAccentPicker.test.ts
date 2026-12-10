@@ -14,7 +14,9 @@ const LABELS: Record<AccentPreference, string> = {
   amber: 'Amber',
   rose: 'Rose',
   violet: 'Violet',
-  graphite: 'Graphite'
+  graphite: 'Graphite',
+  teal: 'Teal',
+  terracotta: 'Terracotta'
 }
 
 describe('SettingsAccentPicker', () => {
@@ -90,7 +92,7 @@ describe('SettingsAccentPicker', () => {
     expect(menu!.getAttribute('style') ?? '').toMatch(/position:\s*fixed/)
     expect(menu!.getAttribute('role')).toBe('listbox')
     expect(menu!.hasAttribute('aria-activedescendant')).toBe(false)
-    expect(menu!.querySelectorAll('[role="option"]')).toHaveLength(6)
+    expect(menu!.querySelectorAll('[role="option"]')).toHaveLength(8)
 
     const heightAfter = card.getBoundingClientRect().height
     expect(heightAfter).toBe(heightBefore)

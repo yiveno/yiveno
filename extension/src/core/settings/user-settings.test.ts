@@ -100,13 +100,19 @@ describe('user-settings', () => {
     ).toBe('light')
   })
 
-  it('mergeUserSettings 可写 Accent 六预设', () => {
+  it('mergeUserSettings 可写 Accent 八预设', () => {
     expect(
       mergeUserSettings(DEFAULT_USER_SETTINGS, { accentPreference: 'blue' }).accentPreference
     ).toBe('blue')
     expect(
       mergeUserSettings(DEFAULT_USER_SETTINGS, { accentPreference: 'graphite' }).accentPreference
     ).toBe('graphite')
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { accentPreference: 'teal' }).accentPreference
+    ).toBe('teal')
+    expect(
+      mergeUserSettings(DEFAULT_USER_SETTINGS, { accentPreference: 'terracotta' }).accentPreference
+    ).toBe('terracotta')
   })
 
   it('暗线同意 flag 与内容提炼、浏览习惯缺省为 false', () => {

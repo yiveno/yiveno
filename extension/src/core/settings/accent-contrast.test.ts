@@ -1,5 +1,5 @@
 /**
- * Accent 12 组对比度：基础三元 + 叠加混色态（selection / tonal / 选中卡 / active / soft 焦点环）。
+ * Accent 16 组对比度（8 预设 × 浅/深）：基础三元 + 叠加混色态（selection / tonal / 选中卡 / active / soft 焦点环）。
  */
 import { describe, expect, it } from 'vitest'
 
@@ -57,7 +57,7 @@ const SURFACES = {
   }
 } as const
 
-describe('Accent 对比度（12 组）', () => {
+describe('Accent 对比度（16 组）', () => {
   it('基础 + 叠加混色态全达标（正文≥4.5；图标/焦点环≥3）', () => {
     const rows: {
       preset: string
@@ -129,6 +129,6 @@ describe('Accent 对比度（12 组）', () => {
       }
     }
 
-    expect(rows).toHaveLength(12)
+    expect(rows).toHaveLength(16)
   })
 })

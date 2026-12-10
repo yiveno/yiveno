@@ -20,7 +20,9 @@
       accent !== 'amber' &&
       accent !== 'rose' &&
       accent !== 'violet' &&
-      accent !== 'graphite'
+      accent !== 'graphite' &&
+      accent !== 'teal' &&
+      accent !== 'terracotta'
     ) {
       accent = 'sage'
     }

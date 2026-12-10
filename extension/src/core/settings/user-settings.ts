@@ -73,9 +73,11 @@ export const UserSettingsSchema = z.object({
    */
   colorModePreference: z.enum(['system', 'light', 'dark']).default('system'),
   /**
-   * Accent 强调色：闭集六预设；旧数据缺字段 → sage（与历史品牌强调一致）。
+   * Accent 强调色：闭集八预设；旧数据缺字段 → sage（与历史品牌强调一致）。
    */
-  accentPreference: z.enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite']).default('sage'),
+  accentPreference: z
+    .enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite', 'teal', 'terracotta'])
+    .default('sage'),
   /**
    * 语音快捷键「听写 → 找 → 高置信自动开新标签」。
    * 默认开（与 composer 麦克风听写同一浏览器语音服务）；关则按快捷键无动作。
@@ -111,7 +113,9 @@ export const UserSettingsPatchSchema = z.object({
   behaviorHistoryEnabled: z.boolean().optional(),
   uiLocalePreference: z.enum(['system', 'en', 'zh_CN']).optional(),
   colorModePreference: z.enum(['system', 'light', 'dark']).optional(),
-  accentPreference: z.enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite']).optional(),
+  accentPreference: z
+    .enum(['sage', 'blue', 'amber', 'rose', 'violet', 'graphite', 'teal', 'terracotta'])
+    .optional(),
   voiceRecallOpenEnabled: z.boolean().optional(),
   captureEchoEnabled: z.boolean().optional(),
   voiceResultNotificationEnabled: z.boolean().optional()

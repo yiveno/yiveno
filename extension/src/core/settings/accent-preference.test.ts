@@ -15,7 +15,8 @@ describe('accent-preference', () => {
     expect(parseAccentPreference(null)).toBe('sage')
   })
 
-  it('六预设均可解析', () => {
+  it('八预设均可解析', () => {
+    expect(ACCENT_PREFERENCES).toHaveLength(8)
     for (const id of ACCENT_PREFERENCES) {
       expect(parseAccentPreference(id)).toBe(id)
     }

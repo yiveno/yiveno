@@ -1408,6 +1408,12 @@
   "settings_accent_graphite": {
     "message": "石墨"
   },
+  "settings_accent_teal": {
+    "message": "青玉"
+  },
+  "settings_accent_terracotta": {
+    "message": "陶土"
+  },
   "settings_accent_saving": {
     "message": "正在更新强调色…"
   },

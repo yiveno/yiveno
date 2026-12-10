@@ -64,4 +64,13 @@ describe('SettingsColorModePicker', () => {
     expect(emitted).toEqual(['dark'])
     expect(document.activeElement).toBe(dark)
   })
+
+  it('选中指示层存在且用 transform 定位（不依赖 aria-pressed）', async () => {
+    mountPicker('system')
+    await nextTick()
+    const indicator = host!.querySelector('.settings-color-mode-picker__indicator')
+    expect(indicator).toBeTruthy()
+    expect((indicator as HTMLElement).style.transform).toMatch(/translate\(/)
+    expect(host!.querySelector('[aria-pressed]')).toBeNull()
+  })
 })

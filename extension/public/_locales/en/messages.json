@@ -1408,6 +1408,12 @@
   "settings_accent_graphite": {
     "message": "Graphite"
   },
+  "settings_accent_teal": {
+    "message": "Teal"
+  },
+  "settings_accent_terracotta": {
+    "message": "Terracotta"
+  },
   "settings_accent_saving": {
     "message": "Updating accent…"
   },

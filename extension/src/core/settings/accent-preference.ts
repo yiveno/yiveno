@@ -6,20 +6,24 @@
 /** 闭集 Accent 预设 id（与 CSS `data-accent` / i18n 后缀对齐）。 */
 export type AccentPreference =
   | 'sage' // 鼠尾草绿（默认 · 与现状零差异）
-  | 'blue' // 雾蓝
-  | 'amber' // 琥珀棕
-  | 'rose' // 雾玫瑰
-  | 'violet' // 雾紫
+  | 'blue' // 雾蓝（色相拉大）
+  | 'amber' // 琥珀棕（色相拉大）
+  | 'rose' // 雾玫瑰（色相拉大）
+  | 'violet' // 雾紫（色相拉大）
   | 'graphite' // 石墨灰
+  | 'teal' // 青玉（新增 · 与蓝/绿拉开）
+  | 'terracotta' // 陶土（新增 · 与琥珀/玫瑰拉开）
 
-/** 六预设有序列表（设置下拉与覆盖完整性测试共用）。 */
+/** 八预设有序列表（设置下拉与覆盖完整性测试共用）。 */
 export const ACCENT_PREFERENCES = [
   'sage',
   'blue',
   'amber',
   'rose',
   'violet',
-  'graphite'
+  'graphite',
+  'teal',
+  'terracotta'
 ] as const satisfies readonly AccentPreference[]
 
 /** 默认：Sage（与 brand.css / dark.css 原强调色一致）。 */
@@ -37,31 +41,39 @@ export const ACCENT_DOM_ATTR = 'data-accent' as const
  */
 export const ACCENT_LOCAL_STORAGE_KEY = 'yiveno.accentPreference' as const
 
-/** 各预设浅/深两态强调三元（与 accent.css / brand·dark Sage 原值对齐）。 */
+/** 各预设浅/深两态强调三元（Sage 与 brand·dark 原值对齐；其余色相差异加大）。 */
 export const ACCENT_TOKEN_VALUES = {
   sage: {
     light: { accent: '#4b6054', accentHover: '#3a4e44', onAccent: '#d8ede2' },
     dark: { accent: '#8fad9c', accentHover: '#a8c4b4', onAccent: '#14201a' }
   },
   blue: {
-    light: { accent: '#455a6e', accentHover: '#36485a', onAccent: '#dce8f0' },
-    dark: { accent: '#8aa3b8', accentHover: '#a3bbcc', onAccent: '#141c24' }
+    light: { accent: '#2a5a8c', accentHover: '#224a73', onAccent: '#d6e8f7' },
+    dark: { accent: '#6eb0e8', accentHover: '#88beec', onAccent: '#0f1a24' }
   },
   amber: {
-    light: { accent: '#6f5638', accentHover: '#58442c', onAccent: '#f3e9d8' },
-    dark: { accent: '#c4a574', accentHover: '#d4bc94', onAccent: '#1a1610' }
+    light: { accent: '#7a4e14', accentHover: '#644010', onAccent: '#f7ecd8' },
+    dark: { accent: '#e0b05a', accentHover: '#e6be78', onAccent: '#1a1408' }
   },
   rose: {
-    light: { accent: '#6e4a52', accentHover: '#583b42', onAccent: '#f0e2e5' },
-    dark: { accent: '#c49aa3', accentHover: '#d4b4ba', onAccent: '#1e1416' }
+    light: { accent: '#8a3048', accentHover: '#71273b', onAccent: '#f7dfe6' },
+    dark: { accent: '#e088a0', accentHover: '#e69db1', onAccent: '#1c1014' }
   },
   violet: {
-    light: { accent: '#564a66', accentHover: '#453b52', onAccent: '#e8e2ef' },
-    dark: { accent: '#a89ab8', accentHover: '#c0b2cc', onAccent: '#18141c' }
+    light: { accent: '#5a3488', accentHover: '#4a2b70', onAccent: '#ebe0f7' },
+    dark: { accent: '#b894e0', accentHover: '#c5a7e6', onAccent: '#140f1c' }
   },
   graphite: {
-    light: { accent: '#4a524e', accentHover: '#3b423e', onAccent: '#e2e6e4' },
-    dark: { accent: '#9aa4a0', accentHover: '#b4bcb8', onAccent: '#161a18' }
+    light: { accent: '#3a4240', accentHover: '#303634', onAccent: '#e4e8e6' },
+    dark: { accent: '#a8b2ae', accentHover: '#b8c0bd', onAccent: '#121614' }
+  },
+  teal: {
+    light: { accent: '#1a5f5b', accentHover: '#154e4b', onAccent: '#d5f0ed' },
+    dark: { accent: '#5ec4bc', accentHover: '#7bcfc8', onAccent: '#0c1a18' }
+  },
+  terracotta: {
+    light: { accent: '#8a3d28', accentHover: '#713221', onAccent: '#f6e4dc' },
+    dark: { accent: '#e09270', accentHover: '#e6a68a', onAccent: '#1a120e' }
   }
 } as const satisfies Record<
   AccentPreference,
@@ -76,7 +88,9 @@ export function parseAccentPreference(value: unknown): AccentPreference {
     value === 'amber' ||
     value === 'rose' ||
     value === 'violet' ||
-    value === 'graphite'
+    value === 'graphite' ||
+    value === 'teal' ||
+    value === 'terracotta'
   ) {
     return value
   }

@@ -2,10 +2,15 @@
 /**
  * 外观 · 颜色模式三档卡片单选。
  * 评估：AppRadioGroup 仅承载圆点+文案行，无卡面预览壳 → 保留手写 radiogroup；键盘与 aria 对齐原语。
+ * 选中框：绝对定位指示层 transform 滑动（不重排）；减动效时无过渡直接落位。
  */
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import {
+  setThemeTransitionOrigin,
+  setThemeTransitionOriginFromElement
+} from '@/infrastructure/ui/color-mode/theme-view-transition'
 
 defineOptions({ name: 'SettingsColorModePicker' })
 
@@ -44,7 +49,22 @@ const options: readonly {
   }
 ]
 
+const rootRef = ref<HTMLElement | null>(null)
 const buttonRefs = ref<Array<HTMLButtonElement | null>>([])
+/** 首帧量完几何后再开 transition，避免挂载时从 0 滑入 */
+const indicatorReady = ref(false)
+const indicatorStyle = ref<Record<string, string>>({
+  width: '0px',
+  height: '0px',
+  transform: 'translate(0px, 0px)'
+})
+
+const selectedIndex = computed(() =>
+  Math.max(
+    0,
+    options.findIndex(option => option.value === props.modelValue)
+  )
+)
 
 function setButtonRef(el: unknown, index: number): void {
   if (el instanceof HTMLButtonElement) {
@@ -54,11 +74,46 @@ function setButtonRef(el: unknown, index: number): void {
   }
 }
 
-function select(value: ColorModePreference): void {
+/** 按选中卡几何写指示框（相对 picker 根；仅 transform/宽高，不重排卡）。 */
+function syncIndicator(): void {
+  const root = rootRef.value
+  const button = buttonRefs.value[selectedIndex.value]
+  if (!root || !button) {
+    return
+  }
+  const rootRect = root.getBoundingClientRect()
+  const buttonRect = button.getBoundingClientRect()
+  indicatorStyle.value = {
+    width: `${Math.round(buttonRect.width)}px`,
+    height: `${Math.round(buttonRect.height)}px`,
+    transform: `translate(${Math.round(buttonRect.left - rootRect.left)}px, ${Math.round(buttonRect.top - rootRect.top)}px)`
+  }
+}
+
+function select(
+  value: ColorModePreference,
+  originEl?: HTMLElement | null,
+  point?: {
+    x: number
+    y: number
+  }
+): void {
   if (props.disabled || value === props.modelValue) {
     return
   }
+  if (point) {
+    setThemeTransitionOrigin(point.x, point.y)
+  } else if (originEl) {
+    setThemeTransitionOriginFromElement(originEl)
+  }
   emit('update:modelValue', value)
+}
+
+function onCardClick(event: MouseEvent, value: ColorModePreference): void {
+  select(value, event.currentTarget instanceof HTMLElement ? event.currentTarget : null, {
+    x: event.clientX,
+    y: event.clientY
+  })
 }
 
 async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
@@ -74,19 +129,57 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
     return
   }
   event.preventDefault()
-  select(options[next]!.value)
+  const nextButton = buttonRefs.value[next]
+  select(options[next]!.value, nextButton)
   await nextTick()
   buttonRefs.value[next]?.focus()
 }
+
+watch(
+  () => props.modelValue,
+  async () => {
+    await nextTick()
+    syncIndicator()
+  }
+)
+
+let resizeObserver: ResizeObserver | null = null
+
+onMounted(async () => {
+  await nextTick()
+  syncIndicator()
+  // 下一帧再开过渡，避免首帧 width 0→实宽动画
+  requestAnimationFrame(() => {
+    indicatorReady.value = true
+  })
+  if (typeof ResizeObserver === 'function' && rootRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      syncIndicator()
+    })
+    resizeObserver.observe(rootRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
 </script>
 
 <template>
   <div
+    ref="rootRef"
     class="settings-color-mode-picker"
     role="radiogroup"
     :aria-label="groupLabel"
     :aria-disabled="disabled ? 'true' : undefined"
   >
+    <div
+      class="settings-color-mode-picker__indicator"
+      :class="{ 'settings-color-mode-picker__indicator--ready': indicatorReady }"
+      :style="indicatorStyle"
+      aria-hidden="true"
+    />
     <button
       v-for="(option, index) in options"
       :key="option.value"
@@ -98,7 +191,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
       :aria-label="option.label()"
       :disabled="disabled"
       :tabindex="modelValue === option.value ? 0 : -1"
-      @click="select(option.value)"
+      @click="onCardClick($event, option.value)"
       @keydown="onKeydown($event, index)"
     >
       <span

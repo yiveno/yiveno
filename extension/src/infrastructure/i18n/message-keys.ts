@@ -392,6 +392,8 @@ export const MESSAGE_KEYS = [
   'settings_accent_rose',
   'settings_accent_violet',
   'settings_accent_graphite',
+  'settings_accent_teal',
+  'settings_accent_terracotta',
   'settings_accent_saving',
   'settings_language_legend',
   'settings_language_system',
