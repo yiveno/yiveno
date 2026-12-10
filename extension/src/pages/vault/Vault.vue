@@ -1899,9 +1899,9 @@ onUnmounted(() => {
   margin-left: auto;
 }
 
-/* 与查找收起态 / 导出钮同口径：圆形描边 + accent */
+/* 与其它工具栏 icon 同口径：常态无描边，仅 accent 色（批 V5.1） */
 .vault-manual-excerpt-btn {
-  border: 1px solid var(--border-strong);
+  border-color: transparent;
   color: var(--accent);
 }
 
@@ -1915,7 +1915,7 @@ onUnmounted(() => {
 }
 
 /*
- * 查找入口单容器形变：收起=去圈描边（同导出边框、--radius）；展开=同容器向左加宽、图标留左、输入淡入。
+ * 查找入口单容器形变：收起=纯 icon（无可见描边；透明边占位防跳位）；展开=加宽 + 描边作输入壳。
  */
 .vault-toolbar-search {
   display: flex;
@@ -1924,14 +1924,15 @@ onUnmounted(() => {
   width: 40px;
   min-width: 40px;
   height: 40px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--accent);
   background: transparent;
   transition:
     width 220ms var(--motion-easing-standard),
     min-width 220ms var(--motion-easing-standard),
-    background-color 220ms var(--motion-easing-standard);
+    background-color 220ms var(--motion-easing-standard),
+    border-color 220ms var(--motion-easing-standard);
   overflow: hidden;
 }
 
@@ -1946,6 +1947,7 @@ onUnmounted(() => {
 .vault-toolbar-search--expanded {
   width: min(16rem, 42vw);
   min-width: min(16rem, 42vw);
+  border-color: var(--border-strong);
   color: var(--on-surface-muted);
   background: var(--surface-card);
 }
@@ -2035,11 +2037,11 @@ onUnmounted(() => {
   pointer-events: auto;
 }
 
-/* 浏览组操作 icon：与搜索收起态同口径圆形描边 */
+/* 浏览组操作 icon：常态无描边，仅 accent 色（批 V5.1） */
 .vault-batch-enter-btn,
 .vault-tree-expand-toggle {
   flex-shrink: 0;
-  border: 1px solid var(--border-strong);
+  border-color: transparent;
   color: var(--accent);
 }
 
@@ -2060,8 +2062,9 @@ onUnmounted(() => {
 
 .vault-export-menu-btn
   :deep(.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined) {
-  border-color: var(--border-strong);
+  border-color: transparent;
   color: var(--accent);
+  background: transparent;
 }
 
 .vault-export-menu-btn

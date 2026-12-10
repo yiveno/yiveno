@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-/* 纯 icon：对齐 AppIconButton 40 去圈（--radius）；outlined 时保留描边（非圆） */
+/* 纯 icon：对齐 AppIconButton 40；常态无可见描边（批 V5.1） */
 .app-menu-button__trigger--icon-only {
   gap: 0;
   width: 40px;
@@ -350,6 +350,12 @@ onBeforeUnmount(() => {
   min-height: 40px;
   padding: 0;
   border-radius: var(--radius);
+}
+
+/* iconOnly + outlined：取消方框描边与卡片底，常态只显 icon */
+.app-menu-button__trigger--icon-only.app-menu-button__trigger--outlined {
+  border-color: transparent;
+  background: transparent;
 }
 
 .app-menu-button__trigger--text:hover:not(:disabled),

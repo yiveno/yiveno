@@ -35,7 +35,7 @@ withDefaults(
 </template>
 
 <style scoped>
-/* 常态不带圈：无圆形底/描边；热区仍 40×40；hover/active 浅底走 --radius */
+/* 常态只显 icon：无边框/无圆形或方形描边/无圆底；热区 40×40；hover/active 浅底 */
 .app-icon-button {
   display: inline-flex;
   justify-content: center;
