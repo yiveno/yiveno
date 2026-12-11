@@ -1,49 +1,87 @@
 /**
- * 删除单条了解：三选一语义。
+ * 删除单条了解：soft（撤销窗）/ commit_tombstone / undo / immediate。
  */
 
+import {
+  hashPreferenceTextVersion,
+  preferenceTextContainsTheme,
+  type PortraitTombstoneRecord
+} from '@/core/portrait/portrait-tombstone'
 import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
-import type { ConditionSource } from '@/core/recall/condition-credibility'
-import { deletePreferenceStatement } from '@/application/preferences/delete-preference-statement'
+import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
-import { addPortraitSuppression } from '@/infrastructure/storage/portrait-suppression-storage'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import { ensurePortraitSuppressionsMigratedToTombstones } from '@/infrastructure/storage/migrate-portrait-suppressions-to-tombstones'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
-import {
-  portraitFactHasNonDeletableSourceHere,
-  type DeletePortraitUnderstandingMode
-} from '@/core/preferences/delete-portrait-understanding-mode'
-
 export type { DeletePortraitUnderstandingMode }
-export { portraitFactHasNonDeletableSourceHere }
 
 export type DeletePortraitUnderstandingResult =
-  | { ok: true; mode: DeletePortraitUnderstandingMode }
+  | {
+      ok: true
+      mode: DeletePortraitUnderstandingMode
+      /** soft 时回传快照，供 UI 撤销 */
+      restoreFact?: PortraitFactRecord
+    }
   | {
       ok: false
-      errorCode: 'FACT_NOT_FOUND' | 'SOURCE_NOT_DELETABLE_HERE' // 行为/命题源须去别处删
-      hint?: 'behavior' | 'inference' | 'note'
+      errorCode: 'FACT_NOT_FOUND' | 'TOMBSTONE_NOT_PENDING'
     }
 
-function preferenceIdFromSources(sources: readonly { type: string; ref: string }[]): string | null {
-  for (const source of sources) {
-    if (
-      (source.type === 'manual' || source.type === 'imported') &&
-      source.ref.startsWith('preference:')
-    ) {
-      return source.ref.slice('preference:'.length)
-    }
+async function resolvePreferenceTextForOwner(ownerId: string): Promise<string> {
+  const prefs = await userPreferencesRepository.listByOwner(ownerId)
+  // canonical：按 createdAt 升序空行拼接（与产品文档一致）
+  const sorted = [...prefs].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return sorted
+    .map(p => p.text.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+function buildTombstoneForFact(input: {
+  fact: PortraitFactRecord
+  preferenceText: string
+  nowIso: string
+}): PortraitTombstoneRecord {
+  const value = normalizePortraitValue(input.fact.value)
+  return {
+    id: input.fact.id,
+    ownerId: input.fact.ownerId,
+    slot: input.fact.slot,
+    value,
+    preferenceTextVersion: hashPreferenceTextVersion(input.preferenceText),
+    themeInTextAtDelete: preferenceTextContainsTheme(input.preferenceText, value),
+    clearedFromText: false,
+    deletedAt: input.nowIso
   }
-  return null
+}
+
+async function invalidateFact(
+  fact: PortraitFactRecord,
+  nowIso: string
+): Promise<PortraitFactRecord> {
+  const next: PortraitFactRecord = {
+    ...fact,
+    state: 'invalid',
+    inPortrait: false,
+    credibility: 0.2,
+    updatedAt: nowIso
+  }
+  await portraitFactsRepository.put(next)
+  return next
 }
 
 /**
- * 执行删除三选一。
+ * 执行删除相位。
  */
 export async function deletePortraitUnderstanding(input: {
   ownerId: string
   factId: string
   mode: DeletePortraitUnderstandingMode
+  /** undo 时必填：soft 返回的快照 */
+  restoreFact?: PortraitFactRecord
 }): Promise<DeletePortraitUnderstandingResult> {
   const startedAt = flowStart('Preferences', 'deletePortraitUnderstanding', {
     ownerId: input.ownerId,
@@ -51,80 +89,66 @@ export async function deletePortraitUnderstanding(input: {
     mode: input.mode
   })
   try {
+    await ensurePortraitSuppressionsMigratedToTombstones(input.ownerId)
+    const nowIso = new Date().toISOString()
+
+    if (input.mode === 'undo') {
+      const snapshot = input.restoreFact
+      if (!snapshot || snapshot.id !== input.factId || snapshot.ownerId !== input.ownerId) {
+        flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, {
+          ok: false,
+          reason: 'undo_snapshot_missing'
+        })
+        return { ok: false, errorCode: 'FACT_NOT_FOUND' }
+      }
+      await portraitFactsRepository.put(snapshot)
+      await portraitTombstonesRepository.deleteById(input.factId)
+      flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, { mode: 'undo' })
+      return { ok: true, mode: 'undo' }
+    }
+
     const fact = await portraitFactsRepository.getById(input.factId)
     if (!fact || fact.ownerId !== input.ownerId) {
       flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, { ok: false })
       return { ok: false, errorCode: 'FACT_NOT_FOUND' }
     }
 
-    const nowIso = new Date().toISOString()
-
-    if (input.mode === 'with_source') {
-      const gate = portraitFactHasNonDeletableSourceHere(fact.sources)
-      if (gate.blocked) {
-        flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, {
-          ok: false,
-          reason: 'source_elsewhere'
-        })
-        return {
-          ok: false,
-          errorCode: 'SOURCE_NOT_DELETABLE_HERE',
-          hint: gate.hint
-        }
-      }
-      const preferenceId = preferenceIdFromSources(fact.sources)
-      await portraitFactsRepository.put({
-        ...fact,
-        state: 'invalid',
-        inPortrait: false,
-        credibility: 0.2,
-        updatedAt: nowIso
-      })
-      if (preferenceId) {
-        await deletePreferenceStatement({
-          ownerId: input.ownerId,
-          preferenceId,
-          alsoDeleteChips: true
-        })
-      }
-      flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, { mode: 'with_source' })
-      return { ok: true, mode: 'with_source' }
+    if (input.mode === 'soft') {
+      const restoreFact = { ...fact }
+      await invalidateFact(fact, nowIso)
+      flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, { mode: 'soft' })
+      return { ok: true, mode: 'soft', restoreFact }
     }
 
-    if (input.mode === 'suppress_source_type') {
-      await portraitFactsRepository.put({
-        ...fact,
-        state: 'invalid',
-        inPortrait: false,
-        credibility: 0.2,
-        updatedAt: nowIso
-      })
-      // 抑制认全部 sources 类型，不只首源
-      const sourceTypes = [...new Set(fact.sources.map(s => s.type as ConditionSource))]
-      for (const sourceType of sourceTypes) {
-        await addPortraitSuppression({
-          ownerId: input.ownerId,
-          value: normalizePortraitValue(fact.value),
-          sourceType,
-          createdAt: nowIso
-        })
+    if (input.mode === 'commit_tombstone') {
+      if (fact.state !== 'invalid') {
+        // 防御：未 soft 也可提交——先 invalid 再记墓碑
+        await invalidateFact(fact, nowIso)
       }
+      const preferenceText = await resolvePreferenceTextForOwner(input.ownerId)
+      const tombstone = buildTombstoneForFact({
+        fact,
+        preferenceText,
+        nowIso
+      })
+      await portraitTombstonesRepository.put(tombstone)
       flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, {
-        mode: 'suppress_source_type',
-        sourceTypes: sourceTypes.length
+        mode: 'commit_tombstone'
       })
-      return { ok: true, mode: 'suppress_source_type' }
+      return { ok: true, mode: 'commit_tombstone' }
     }
 
-    await portraitFactsRepository.put({
-      ...fact,
-      state: 'invalid',
-      inPortrait: false,
-      credibility: 0.2,
-      updatedAt: nowIso
+    // immediate
+    await invalidateFact(fact, nowIso)
+    const preferenceText = await resolvePreferenceTextForOwner(input.ownerId)
+    const tombstone = buildTombstoneForFact({
+      fact,
+      preferenceText,
+      nowIso
     })
-    flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, { mode: 'fact_only' })
-    return { ok: true, mode: 'fact_only' }
+    await portraitTombstonesRepository.put(tombstone)
+    flowOk('Preferences', 'deletePortraitUnderstanding', startedAt, { mode: 'immediate' })
+    return { ok: true, mode: 'immediate' }
   } catch (error) {
     flowFail('Preferences', 'deletePortraitUnderstanding', startedAt, error)
     throw error

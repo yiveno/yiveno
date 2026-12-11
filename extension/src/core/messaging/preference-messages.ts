@@ -53,6 +53,8 @@ export type DeletePortraitUnderstandingMessage = {
   payload: {
     factId: string
     mode: DeletePortraitUnderstandingMode
+    /** undo 时必填：soft 返回的事实快照 */
+    restoreFact?: PortraitFactRecord
   }
 }
 
@@ -68,6 +70,11 @@ export type ParsePreferenceImportMessage = {
     text: string
     /** 自由文本路：用户已确认消耗 1 次 AI 配额 */
     confirmAi?: boolean
+    /**
+     * 批 A0：仅本机模板解析；非模板不调 AI、不扣配额。
+     * 自动提炼路径须 true。
+     */
+    localOnly?: boolean
     locale?: 'en' | 'zh_CN'
   }
 }
@@ -109,7 +116,7 @@ export type PreferenceErrorCode =
   | 'PREFERENCE_TEXT_TOO_LONG'
   | 'PREFERENCE_COUNT_EXCEEDED'
   | 'FACT_NOT_FOUND'
-  | 'SOURCE_NOT_DELETABLE_HERE'
+  | 'TOMBSTONE_NOT_PENDING'
   | 'PREFERENCE_AI_CONFIRM_REQUIRED'
   | 'PREFERENCE_AI_PARSE_FAILED'
   | 'PREFERENCE_OPTIMIZE_PROVIDER'
@@ -146,10 +153,16 @@ export type ListPortraitUnderstandingResponse =
   | PreferenceErrorResponse
 
 export type DeletePortraitUnderstandingResponse =
-  { ok: true; mode: DeletePortraitUnderstandingMode } | PreferenceErrorResponse
+  | {
+      ok: true
+      mode: DeletePortraitUnderstandingMode
+      /** soft 时回传快照供撤销 */
+      restoreFact?: PortraitFactRecord
+    }
+  | PreferenceErrorResponse
 
 export type ClearAllPortraitUnderstandingResponse =
-  { ok: true; clearedFacts: number } | PreferenceErrorResponse
+  { ok: true; clearedFacts: number; tombstonesWritten?: number } | PreferenceErrorResponse
 
 export type ParsePreferenceImportResponse =
   | {
@@ -182,6 +195,15 @@ export type ParsePreferenceImportResponse =
       ok: true
       path: 'ai_confirm_required'
       rawText: string
+    }
+  | {
+      ok: true
+      /** 本机-only：非模板跳过，不调 AI、不扣配额 */
+      path: 'local_skip'
+      candidates: []
+      unrecognized: []
+      statementTexts: []
+      quotaCharged: false
     }
   | PreferenceErrorResponse
 

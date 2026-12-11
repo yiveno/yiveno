@@ -4529,6 +4529,30 @@
   "settings_personalization_state_invalid": {
     "message": "已失效"
   },
+  "settings_personalization_source_type_count": {
+    "message": "$1 ×$2"
+  },
+  "settings_personalization_undo_done": {
+    "message": "已恢复。"
+  },
+  "settings_personalization_undo_delete": {
+    "message": "撤销"
+  },
+  "settings_personalization_deleted": {
+    "message": "已从了解里去掉。"
+  },
+  "settings_personalization_trust_contested": {
+    "message": "有争议"
+  },
+  "settings_personalization_trust_unconfirmed": {
+    "message": "未确认"
+  },
+  "settings_personalization_trust_corroborated": {
+    "message": "已佐证"
+  },
+  "settings_personalization_trust_confirmed": {
+    "message": "已确认"
+  },
   "settings_personalization_delete_fact": {
     "message": "删除这条了解"
   },
@@ -4579,24 +4603,6 @@
   },
   "settings_personalization_export_done": {
     "message": "导出已就绪。"
-  },
-  "settings_personalization_delete_fact_title": {
-    "message": "怎么删除这条了解？"
-  },
-  "settings_personalization_delete_mode_fact_only": {
-    "message": "只删这条了解（默认）"
-  },
-  "settings_personalization_delete_mode_with_source": {
-    "message": "连源一起删"
-  },
-  "settings_personalization_delete_mode_suppress": {
-    "message": "以后不再从这类来源推断"
-  },
-  "settings_personalization_delete_source_behavior_hint": {
-    "message": "这条来自浏览习惯。请到隐私与学习栏处理。"
-  },
-  "settings_personalization_delete_source_inference_hint": {
-    "message": "这条来自命题。请打开每日回顾处理。"
   },
   "settings_personalization_err_failed": {
     "message": "出了点问题。"

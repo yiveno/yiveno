@@ -1978,7 +1978,8 @@ export function useSettingsPage() {
         memoryNotes: payload.memoryNotes,
         memoryNotesMeta: payload.memoryNotesMeta,
         preferences: payload.preferences,
-        portraitFacts: payload.portraitFacts
+        portraitFacts: payload.portraitFacts,
+        portraitTombstones: payload.portraitTombstones
       })
       showToastSuccess(t('settings_privacy_export_done', [String(payload.items.length)]))
     } catch {

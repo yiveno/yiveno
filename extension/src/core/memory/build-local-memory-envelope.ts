@@ -3,7 +3,7 @@
  * formatVersion 与 parse-local-memory-export 同源；禁止页面侧手拼信封字段。
  *
  * 文件名用 envelope 而非 backup：根 .gitignore 有 `*-backup.*`。
- * v2：可选 preferences / portraitFacts / behaviorDomainSummaries。
+ * v2：可选 preferences / portraitFacts / portraitTombstones / behaviorDomainSummaries。
  */
 
 import { LOCAL_MEMORY_BACKUP_FORMAT_VERSION } from '@/core/memory/parse-local-memory-export'
@@ -29,6 +29,8 @@ export type LocalMemoryBackupEnvelope = {
   preferences?: unknown[]
   /** v2：画像事实 */
   portraitFacts?: unknown[]
+  /** v2：画像了解墓碑（删除抑制；恢复须回导入） */
+  portraitTombstones?: unknown[]
   /** v2：行为域名汇总 */
   behaviorDomainSummaries?: BehaviorDomainSummaryExport[]
 }
@@ -44,6 +46,7 @@ export type BuildLocalMemoryBackupInput = {
   exportedAt?: string
   preferences?: unknown[]
   portraitFacts?: unknown[]
+  portraitTombstones?: unknown[]
   behaviorDomainSummaries?: BehaviorDomainSummaryExport[]
 }
 
@@ -70,6 +73,9 @@ export function buildLocalMemoryBackupEnvelope(
   }
   if (input.portraitFacts != null) {
     envelope.portraitFacts = [...input.portraitFacts]
+  }
+  if (input.portraitTombstones != null) {
+    envelope.portraitTombstones = [...input.portraitTombstones]
   }
   if (input.behaviorDomainSummaries != null) {
     envelope.behaviorDomainSummaries = [...input.behaviorDomainSummaries]

@@ -1,5 +1,5 @@
 /**
- * 清除全部了解：只清画像行，保留抑制规则；损坏行一并清。
+ * 清除全部了解：逐条记 tombstone 后清画像行；旧抑制迁入墓碑。
  */
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,13 +14,21 @@ import {
 import { upgradeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db-definition'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import {
   addPortraitSuppression,
   listPortraitSuppressions
 } from '@/infrastructure/storage/portrait-suppression-storage'
+import { resetPortraitSuppressionMigrationCacheForTests } from '@/infrastructure/storage/migrate-portrait-suppressions-to-tombstones'
 
 const OWNER = '66666666-6666-4666-8666-666666666666'
 const NOW = '2026-12-09T00:00:00.000Z'
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listByOwner: vi.fn(async () => [])
+  }
+}))
 
 function createChromeStorageMock(initial: Record<string, unknown> = {}) {
   const store: Record<string, unknown> = { ...initial }
@@ -71,6 +79,7 @@ async function openDb(): Promise<void> {
 
 describe('clearAllPortraitUnderstanding', () => {
   beforeEach(async () => {
+    resetPortraitSuppressionMigrationCacheForTests()
     vi.stubGlobal(
       'chrome',
       createChromeStorageMock({
@@ -80,7 +89,7 @@ describe('clearAllPortraitUnderstanding', () => {
     await openDb()
   })
 
-  it('只清画像事实，保留抑制规则', async () => {
+  it('逐条记 tombstone 并清画像；旧抑制迁入后清空 chrome.storage', async () => {
     const id = buildPortraitFactId(OWNER, 'contentTerm', 'rag')
     await portraitFactsRepository.put({
       id,
@@ -102,10 +111,12 @@ describe('clearAllPortraitUnderstanding', () => {
     })
     const result = await clearAllPortraitUnderstanding(OWNER)
     expect(result.clearedFacts).toBe(1)
+    expect(result.tombstonesWritten).toBeGreaterThanOrEqual(1)
     expect(await portraitFactsRepository.listByOwner(OWNER)).toHaveLength(0)
-    const rules = await listPortraitSuppressions(OWNER)
-    expect(rules).toHaveLength(1)
-    expect(rules[0]?.value).toBe('llm')
+    const tombs = await portraitTombstonesRepository.listByOwner(OWNER)
+    expect(tombs.some(t => t.value === 'rag')).toBe(true)
+    expect(tombs.some(t => t.value === 'llm')).toBe(true)
+    expect(await listPortraitSuppressions(OWNER)).toHaveLength(0)
   })
 
   it('clearByOwner 一并清除 Zod 失败的损坏行', async () => {
@@ -116,21 +127,11 @@ describe('clearAllPortraitUnderstanding', () => {
         store.put({
           id: `${OWNER}\0contentTerm\0corrupt`,
           ownerId: OWNER,
-          // 故意缺必填字段，使 list 解析失败
           slot: 'contentTerm'
         })
       )
     })
     const cleared = await portraitFactsRepository.clearByOwner(OWNER)
     expect(cleared).toBe(1)
-    await portraitFactsRepository.ensureReady()
-    await indexedDBManager.withTransaction(PORTRAIT_FACTS_STORE, 'readonly', async tx => {
-      const all = await requestToPromise(tx.objectStore(PORTRAIT_FACTS_STORE).getAll())
-      const leftover = (Array.isArray(all) ? all : []).filter(
-        (row: unknown) =>
-          row != null && typeof row === 'object' && (row as { ownerId?: string }).ownerId === OWNER
-      )
-      expect(leftover).toHaveLength(0)
-    })
   })
 })

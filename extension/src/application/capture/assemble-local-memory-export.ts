@@ -15,6 +15,7 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import type {
   MemoryNoteRecord,
@@ -30,6 +31,7 @@ export type AssembledLocalMemoryBackup = {
   memoryNotesMeta: MemoryNotesMeta | null
   preferences: Awaited<ReturnType<typeof userPreferencesRepository.listByOwner>>
   portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>>
+  portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>>
 }
 
 /** 剥离 MemoryItem 列表上的本机向量字段。 */
@@ -58,13 +60,15 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
     const portraitFacts = (await portraitFactsRepository.listByOwner(ownerId)).filter(
       fact => fact.inPortrait || fact.state !== 'invalid'
     )
+    const portraitTombstones = await portraitTombstonesRepository.listByOwner(ownerId)
     flowOk('Privacy', '页面组装 Backup', startedAt, {
       ownerId,
       itemCount: items.length,
       noteCount: memoryNotes.length,
       hasMeta: memoryNotesMeta != null,
       preferenceCount: preferences.length,
-      portraitFactCount: portraitFacts.length
+      portraitFactCount: portraitFacts.length,
+      portraitTombstoneCount: portraitTombstones.length
     })
     return {
       ownerId,
@@ -72,7 +76,8 @@ export async function assembleCurrentOwnerLocalMemoryBackup(): Promise<Assembled
       memoryNotes,
       memoryNotesMeta,
       preferences,
-      portraitFacts
+      portraitFacts,
+      portraitTombstones
     }
   } catch (error) {
     flowFail('Privacy', '页面组装 Backup', startedAt, error)

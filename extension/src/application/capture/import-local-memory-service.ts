@@ -9,6 +9,7 @@ import {
 import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
 import { PortraitFactRecordSchema } from '@/core/portrait/portrait-facts'
+import { PortraitTombstoneRecordSchema } from '@/core/portrait/portrait-tombstone'
 import { UserPreferenceRecordSchema } from '@/core/preferences/user-preference'
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
@@ -17,6 +18,7 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import {
   buildMemoryNoteId,
@@ -244,6 +246,28 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       }
       if (factsToPut.length > 0) {
         await portraitFactsRepository.putMany(factsToPut)
+      }
+    }
+    if (parsed.portraitTombstones.length > 0) {
+      const tombsToPut = []
+      for (const raw of parsed.portraitTombstones) {
+        const withOwner =
+          typeof raw === 'object' && raw != null
+            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+            : raw
+        const tombParsed = PortraitTombstoneRecordSchema.safeParse(withOwner)
+        if (!tombParsed.success) {
+          continue
+        }
+        const local = await portraitTombstonesRepository.getById(tombParsed.data.id)
+        // newer-wins：较新 deletedAt 覆盖；平局备份胜
+        if (local != null && local.deletedAt > tombParsed.data.deletedAt) {
+          continue
+        }
+        tombsToPut.push(tombParsed.data)
+      }
+      if (tombsToPut.length > 0) {
+        await portraitTombstonesRepository.putMany(tombsToPut)
       }
     }
 

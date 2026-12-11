@@ -16,7 +16,10 @@ import {
   PreferenceAiParseProposalSchema
 } from '@/core/preferences/parse-preference-import'
 import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
-import { listPortraitSuppressions } from '@/infrastructure/storage/portrait-suppression-storage'
+import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import { ensurePortraitSuppressionsMigratedToTombstones } from '@/infrastructure/storage/migrate-portrait-suppressions-to-tombstones'
 import type {
   ClearAllPortraitUnderstandingResponse,
   CreateUserPreferenceResponse,
@@ -212,7 +215,8 @@ export async function handleListPortraitUnderstanding(): Promise<ListPortraitUnd
 
 export async function handleDeletePortraitUnderstanding(payload: {
   factId: string
-  mode: 'fact_only' | 'with_source' | 'suppress_source_type'
+  mode: DeletePortraitUnderstandingMode
+  restoreFact?: PortraitFactRecord
 }): Promise<DeletePortraitUnderstandingResponse> {
   const startedAt = flowStart('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING')
   try {
@@ -220,18 +224,22 @@ export async function handleDeletePortraitUnderstanding(payload: {
     const result = await deletePortraitUnderstanding({
       ownerId,
       factId: payload.factId,
-      mode: payload.mode
+      mode: payload.mode,
+      ...(payload.restoreFact ? { restoreFact: payload.restoreFact } : {})
     })
     if (!result.ok) {
       flowOk('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING', startedAt, result)
       return {
         ok: false,
-        errorCode: result.errorCode,
-        ...(result.hint ? { hint: result.hint } : {})
+        errorCode: result.errorCode
       }
     }
     flowOk('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING', startedAt, { mode: result.mode })
-    return { ok: true, mode: result.mode }
+    return {
+      ok: true,
+      mode: result.mode,
+      ...(result.restoreFact ? { restoreFact: result.restoreFact } : {})
+    }
   } catch (error) {
     flowFail('Preferences', 'DELETE_PORTRAIT_UNDERSTANDING', startedAt, error)
     return preferenceFail(
@@ -247,7 +255,11 @@ export async function handleClearAllPortraitUnderstanding(): Promise<ClearAllPor
     const ownerId = await getCurrentOwnerId()
     const result = await clearAllPortraitUnderstanding(ownerId)
     flowOk('Preferences', 'CLEAR_ALL_PORTRAIT_UNDERSTANDING', startedAt, result)
-    return { ok: true, clearedFacts: result.clearedFacts }
+    return {
+      ok: true,
+      clearedFacts: result.clearedFacts,
+      tombstonesWritten: result.tombstonesWritten
+    }
   } catch (error) {
     flowFail('Preferences', 'CLEAR_ALL_PORTRAIT_UNDERSTANDING', startedAt, error)
     return preferenceFail(
@@ -257,21 +269,22 @@ export async function handleClearAllPortraitUnderstanding(): Promise<ClearAllPor
   }
 }
 
-async function loadSuppressedPreferenceValues(ownerId: string): Promise<Set<string>> {
-  const rules = await listPortraitSuppressions(ownerId)
-  // 抑制判定认全部 sources 类型：任一 sourceType 命中同 value 即视为已抑制
-  return new Set(rules.map(r => normalizePortraitValue(r.value)))
+async function loadTombstonedPreferenceValues(ownerId: string): Promise<Set<string>> {
+  await ensurePortraitSuppressionsMigratedToTombstones(ownerId)
+  const tombs = await portraitTombstonesRepository.listByOwner(ownerId)
+  return new Set(tombs.map(t => normalizePortraitValue(t.value)))
 }
 
 export async function handleParsePreferenceImport(payload: {
   text: string
   confirmAi?: boolean
+  localOnly?: boolean
   locale?: 'en' | 'zh_CN'
 }): Promise<ParsePreferenceImportResponse> {
   const startedAt = flowStart('Preferences', 'PARSE_PREFERENCE_IMPORT')
   try {
     const ownerId = await getCurrentOwnerId()
-    const suppressedValues = await loadSuppressedPreferenceValues(ownerId)
+    const suppressedValues = await loadTombstonedPreferenceValues(ownerId)
     const parsed = parsePreferenceImportPaste(payload.text)
     if (parsed.kind === 'template') {
       const candidates = applyPreferenceImportSuppressions(parsed.candidates, suppressedValues)
@@ -285,6 +298,22 @@ export async function handleParsePreferenceImport(payload: {
         candidates,
         unrecognized: parsed.unrecognized,
         statementTexts: parsed.statementTexts
+      }
+    }
+
+    // A0：自动提炼本机-only — 非模板不调 AI、不扣配额
+    if (payload.localOnly === true) {
+      flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
+        path: 'local_skip',
+        quotaCharged: false
+      })
+      return {
+        ok: true,
+        path: 'local_skip',
+        candidates: [],
+        unrecognized: [],
+        statementTexts: [],
+        quotaCharged: false
       }
     }
 
@@ -482,6 +511,7 @@ export async function handleExportPersonalization(payload?: {
       )
     }
 
+    const portraitTombstones = await portraitTombstonesRepository.listByOwner(ownerId)
     const envelope = buildLocalMemoryBackupEnvelope({
       ownerId,
       items: [],
@@ -489,6 +519,7 @@ export async function handleExportPersonalization(payload?: {
       memoryNotesMeta: null,
       preferences,
       portraitFacts,
+      portraitTombstones,
       ...(behaviorDomainSummaries ? { behaviorDomainSummaries } : {})
     })
 

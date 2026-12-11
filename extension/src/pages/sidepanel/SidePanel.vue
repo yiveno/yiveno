@@ -1014,7 +1014,8 @@ async function exportAfterSignOutRemap(): Promise<void> {
       memoryNotes: payload.memoryNotes,
       memoryNotesMeta: payload.memoryNotesMeta,
       preferences: payload.preferences,
-      portraitFacts: payload.portraitFacts
+      portraitFacts: payload.portraitFacts,
+      portraitTombstones: payload.portraitTombstones
     })
   } catch {
     showToastError(t('sidepanel_sign_out_remap_export_failed'))

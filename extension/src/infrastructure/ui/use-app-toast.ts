@@ -8,10 +8,19 @@ import { ref, type Ref } from 'vue'
 /** Toast 语气：info=中性提示；success=操作成功；warning=需注意；error=失败可重试 */
 export type AppToastTone = 'info' | 'success' | 'warning' | 'error'
 
+export interface AppToastAction {
+  /** 按钮文案 */
+  label: string
+  /** 点击回调（先执行再关 toast） */
+  onClick: () => void
+}
+
 export interface AppToastItem {
   id: number
   tone: AppToastTone
   message: string
+  /** 可选操作（如撤销） */
+  action?: AppToastAction
 }
 
 export interface AppToastShowInput {
@@ -19,6 +28,8 @@ export interface AppToastShowInput {
   message: string
   /** 自动消失毫秒；未传时按语气：error=6000，其余=3200 */
   durationMs?: number
+  /** 可选操作按钮 */
+  action?: AppToastAction
 }
 
 /** info / success / warning 默认停留时长 */
@@ -129,18 +140,22 @@ export function showAppToast(input: AppToastShowInput): number {
   }
 
   const durationMs = resolveDurationMs(input.tone, input.durationMs)
-  const existing = toasts.value.find(item => item.tone === input.tone && item.message === message)
-  if (existing) {
-    dismissPauseDepth.delete(existing.id)
-    scheduleDismiss(existing.id, durationMs)
-    return existing.id
+  // 带 action 的 toast 不做同文去重（撤销态各自独立）
+  if (input.action == null) {
+    const existing = toasts.value.find(item => item.tone === input.tone && item.message === message)
+    if (existing) {
+      dismissPauseDepth.delete(existing.id)
+      scheduleDismiss(existing.id, durationMs)
+      return existing.id
+    }
   }
 
   const id = ++nextToastId
   const item: AppToastItem = {
     id,
     tone: input.tone,
-    message
+    message,
+    ...(input.action ? { action: input.action } : {})
   }
   toasts.value = [...toasts.value, item].slice(-MAX_VISIBLE_TOASTS)
   scheduleDismiss(id, durationMs)

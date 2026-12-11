@@ -2,6 +2,7 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v14：画像了解墓碑 `portrait_tombstones`（本地-only；Backup v2 可选含；旧 chrome.storage 抑制迁入）。
  * v13：亲写偏好 `user_preferences`（本地-only；不上云；Backup v2 可选含）。
  * v12：预览 LRU 聚合 meta + LRU 复合索引；摘录去重 `dedupeSourceKey` 索引 + meta。
  * v11：框选裁剪 `memory_region_previews`（本地-only；不进 Backup / 云同步）。
@@ -11,7 +12,7 @@ export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 13 as const
+export const MEMORY_DATABASE_VERSION = 14 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -78,6 +79,12 @@ export const BEHAVIOR_STATS_STORE = 'behavior_stats' as const
 export const PORTRAIT_FACTS_STORE = 'portrait_facts' as const
 
 /**
+ * 画像了解墓碑（独立；本地-only；不上云；Backup v2 可选含）。
+ * keyPath = id（与 portrait_facts 同形）；删除永久抑制，亲写新增主题才可清。
+ */
+export const PORTRAIT_TOMBSTONES_STORE = 'portrait_tombstones' as const
+
+/**
  * 亲写偏好说明（独立；本地-only；不上云；Backup v2 可选含）。
  * keyPath = id（uuid）；按 ownerId 分桶。
  */
@@ -94,6 +101,9 @@ export const MEMORY_REGION_PREVIEW_STORE = 'memory_region_previews' as const
 
 /** ownerId，按归属枚举画像事实。 */
 export const PORTRAIT_FACTS_INDEX_BY_OWNER = 'by_owner' as const
+
+/** ownerId，按归属枚举画像墓碑。 */
+export const PORTRAIT_TOMBSTONES_INDEX_BY_OWNER = 'by_owner' as const
 
 /** ownerId，按归属枚举框选裁剪（清库 / 淘汰扫描）。 */
 export const MEMORY_REGION_PREVIEW_INDEX_BY_OWNER = 'by_owner' as const

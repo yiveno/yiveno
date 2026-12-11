@@ -24,6 +24,10 @@ import {
   isPortraitInferenceSuppressed,
   type PortraitSuppressionRule
 } from '@/core/portrait/portrait-suppression'
+import {
+  isPortraitValueTombstoned,
+  type PortraitTombstoneRecord
+} from '@/core/portrait/portrait-tombstone'
 import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
 import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
 
@@ -39,8 +43,10 @@ export type CompilePortraitFactsInput = {
   notes: readonly MemoryNoteRecord[]
   nowMs: number
   nowIso: string
-  /** 抑制规则：同 value + 同 source type 不再新建/刷新入画像 */
+  /** @deprecated 旧抑制；tombstones 优先。迁移期双读。 */
   suppressions?: readonly PortraitSuppressionRule[]
+  /** 墓碑：被抑制主题不生成（复活只走亲写提炼清墓碑） */
+  tombstones?: readonly PortraitTombstoneRecord[]
 }
 
 export type CompilePortraitFactsResult = {
@@ -91,8 +97,12 @@ function mergeBehaviorFacts(
   const ranked = rankBehaviorDomains(input.behaviorRows, 'favorite', input.nowMs, BEHAVIOR_TOP_N)
   stats.behaviorCandidates = ranked.length
   const suppressions = input.suppressions ?? []
+  const tombstones = input.tombstones ?? []
   for (const row of ranked) {
     const value = normalizePortraitValue(row.domain)
+    if (isPortraitValueTombstoned(tombstones, input.ownerId, value)) {
+      continue
+    }
     if (isPortraitInferenceSuppressed(suppressions, input.ownerId, value, 'behavior')) {
       continue
     }
@@ -152,6 +162,7 @@ function mergeInferenceFacts(
 ): void {
   const seen = new Set<string>()
   const suppressions = input.suppressions ?? []
+  const tombstones = input.tombstones ?? []
   for (const note of input.notes) {
     const candidates: string[] = []
     for (const term of note.topicAnchor) {
@@ -179,6 +190,9 @@ function mergeInferenceFacts(
         continue
       }
       seen.add(dedupe)
+      if (isPortraitValueTombstoned(tombstones, input.ownerId, value)) {
+        continue
+      }
       if (isPortraitInferenceSuppressed(suppressions, input.ownerId, value, 'inference')) {
         continue
       }

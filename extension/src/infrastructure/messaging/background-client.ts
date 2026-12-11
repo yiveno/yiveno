@@ -965,10 +965,11 @@ export async function listPortraitUnderstanding(): Promise<ListPortraitUnderstan
   })
 }
 
-/** 删除单条了解（三选一）。 */
+/** 删除单条了解（soft / commit_tombstone / undo / immediate）。 */
 export async function deletePortraitUnderstandingFact(payload: {
   factId: string
   mode: DeletePortraitUnderstandingMode
+  restoreFact?: import('@/core/portrait/portrait-facts').PortraitFactRecord
 }): Promise<DeletePortraitUnderstandingResponse> {
   return sendBackgroundMessage<DeletePortraitUnderstandingResponse>({
     scope: 'background',
@@ -985,10 +986,11 @@ export async function clearAllPortraitUnderstanding(): Promise<ClearAllPortraitU
   })
 }
 
-/** 解析偏好正文提炼芯片（模板本机 / 自由文本 AI；保存后自动提炼复用）。 */
+/** 解析偏好正文提炼芯片（模板本机 / 自由文本 AI；自动提炼须 localOnly）。 */
 export async function parsePreferenceImport(payload: {
   text: string
   confirmAi?: boolean
+  localOnly?: boolean
   locale?: 'en' | 'zh_CN'
 }): Promise<ParsePreferenceImportResponse> {
   return sendBackgroundMessage<ParsePreferenceImportResponse>({

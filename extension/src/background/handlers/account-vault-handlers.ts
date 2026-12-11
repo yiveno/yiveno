@@ -46,6 +46,7 @@ import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-rep
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -267,13 +268,15 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
     const portraitFacts = (await portraitFactsRepository.listByOwner(ownerId)).filter(
       fact => fact.inPortrait || fact.state !== 'invalid'
     )
+    const portraitTombstones = await portraitTombstonesRepository.listByOwner(ownerId)
     flowOk('Privacy', 'EXPORT_LOCAL_MEMORY', startedAt, {
       ownerId,
       itemCount: items.length,
       noteCount: memoryNotes.length,
       hasMeta: memoryNotesMeta != null,
       preferenceCount: preferences.length,
-      portraitFactCount: portraitFacts.length
+      portraitFactCount: portraitFacts.length,
+      portraitTombstoneCount: portraitTombstones.length
     })
     return {
       ok: true,
@@ -282,7 +285,8 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
       memoryNotes,
       memoryNotesMeta,
       preferences,
-      portraitFacts
+      portraitFacts,
+      portraitTombstones
     }
   } catch (error) {
     flowFail('Privacy', 'EXPORT_LOCAL_MEMORY', startedAt, error)

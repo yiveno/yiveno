@@ -31,6 +31,8 @@ import {
   type MemoryNotesMeta
 } from '@/infrastructure/indexeddb/memory-notes-types'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import type { PortraitTombstoneRecord } from '@/core/portrait/portrait-tombstone'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
 import type { UserPreferenceRecord } from '@/core/preferences/user-preference'
@@ -252,6 +254,8 @@ export type LoginMigrationExportPayload = {
   preferences: UserPreferenceRecord[]
   /** v2：画像事实（各源桶合并；过滤纯 invalid 且未进画像）。 */
   portraitFacts: PortraitFactRecord[]
+  /** v2：画像墓碑（各源桶合并）。 */
+  portraitTombstones: PortraitTombstoneRecord[]
 }
 
 /**
@@ -333,6 +337,7 @@ export async function exportLoginMigrationBackup(
     const metas: MemoryNotesMeta[] = []
     const preferences: UserPreferenceRecord[] = []
     const portraitFacts: PortraitFactRecord[] = []
+    const portraitTombstones: PortraitTombstoneRecord[] = []
 
     for (const ownerId of sourceOwnerIds) {
       const bucket = await memoryItemRepository.listAllByOwnerId(ownerId, {
@@ -357,6 +362,7 @@ export async function exportLoginMigrationBackup(
       preferences.push(...(await userPreferencesRepository.listByOwner(ownerId)))
       const facts = await portraitFactsRepository.listByOwner(ownerId)
       portraitFacts.push(...facts.filter(f => f.inPortrait || f.state !== 'invalid'))
+      portraitTombstones.push(...(await portraitTombstonesRepository.listByOwner(ownerId)))
     }
 
     const primaryOwnerId = sourceOwnerIds[0] ?? accountId
@@ -373,7 +379,8 @@ export async function exportLoginMigrationBackup(
       memoryNotesMeta,
       sourceOwnerIds,
       preferences,
-      portraitFacts
+      portraitFacts,
+      portraitTombstones
     }
     flowOk('Identity', '登录残留 Export', startedAt, {
       ownerId: payload.ownerId,
@@ -382,7 +389,8 @@ export async function exportLoginMigrationBackup(
       hasMeta: payload.memoryNotesMeta != null,
       sourceOwnerCount: payload.sourceOwnerIds.length,
       preferenceCount: preferences.length,
-      portraitFactCount: portraitFacts.length
+      portraitFactCount: portraitFacts.length,
+      portraitTombstoneCount: portraitTombstones.length
     })
     return payload
   } catch (error) {

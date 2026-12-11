@@ -6,6 +6,7 @@ import {
   dismissToast,
   pauseToastDismiss,
   resumeToastDismiss,
+  type AppToastAction,
   type AppToastTone
 } from '@/infrastructure/ui/use-app-toast'
 
@@ -15,6 +16,7 @@ const props = defineProps<{
   id: number
   tone: AppToastTone
   message: string
+  action?: AppToastAction
 }>()
 
 const iconByTone: Record<AppToastTone, AppIconName> = {
@@ -25,6 +27,11 @@ const iconByTone: Record<AppToastTone, AppIconName> = {
 }
 
 function handleDismiss(): void {
+  dismissToast(props.id)
+}
+
+function handleAction(): void {
+  props.action?.onClick()
   dismissToast(props.id)
 }
 
@@ -59,6 +66,9 @@ function handleFocusOut(event: FocusEvent): void {
   >
     <AppIcon class="app-toast__icon" :name="iconByTone[props.tone]" size="18px" />
     <p class="app-toast__message">{{ props.message }}</p>
+    <button v-if="props.action" type="button" class="app-toast__action" @click="handleAction">
+      {{ props.action.label }}
+    </button>
     <button
       type="button"
       class="app-toast__dismiss"
@@ -115,6 +125,34 @@ function handleFocusOut(event: FocusEvent): void {
   line-height: var(--leading-relaxed);
   color: var(--on-surface);
   overflow-wrap: anywhere;
+}
+
+.app-toast__action {
+  flex-shrink: 0;
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border: 0;
+  border-radius: var(--radius);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: var(--leading-relaxed);
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+
+.app-toast__action:hover {
+  color: var(--accent-hover);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--state-hover-opacity) * 100%),
+    transparent
+  );
+}
+
+.app-toast__action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* ghost 小关闭：去圈；icon 吃 accent（批 V6）；语气色留给左侧 status icon */

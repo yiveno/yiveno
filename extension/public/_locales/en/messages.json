@@ -4529,6 +4529,30 @@
   "settings_personalization_state_invalid": {
     "message": "Removed"
   },
+  "settings_personalization_source_type_count": {
+    "message": "$1 ×$2"
+  },
+  "settings_personalization_undo_done": {
+    "message": "Restored."
+  },
+  "settings_personalization_undo_delete": {
+    "message": "Undo"
+  },
+  "settings_personalization_deleted": {
+    "message": "Removed from understanding."
+  },
+  "settings_personalization_trust_contested": {
+    "message": "Contested"
+  },
+  "settings_personalization_trust_unconfirmed": {
+    "message": "Unconfirmed"
+  },
+  "settings_personalization_trust_corroborated": {
+    "message": "Corroborated"
+  },
+  "settings_personalization_trust_confirmed": {
+    "message": "Confirmed"
+  },
   "settings_personalization_delete_fact": {
     "message": "Delete this understanding"
   },
@@ -4579,24 +4603,6 @@
   },
   "settings_personalization_export_done": {
     "message": "Export ready."
-  },
-  "settings_personalization_delete_fact_title": {
-    "message": "How should we remove this understanding?"
-  },
-  "settings_personalization_delete_mode_fact_only": {
-    "message": "Remove only this understanding (default)"
-  },
-  "settings_personalization_delete_mode_with_source": {
-    "message": "Remove it and its preference source"
-  },
-  "settings_personalization_delete_mode_suppress": {
-    "message": "Don’t infer this again from the same kind of source"
-  },
-  "settings_personalization_delete_source_behavior_hint": {
-    "message": "This came from browsing habits. Clear or adjust that under Privacy & learning."
-  },
-  "settings_personalization_delete_source_inference_hint": {
-    "message": "This came from derived notes. Open daily review to manage notes."
   },
   "settings_personalization_err_failed": {
     "message": "Something went wrong."

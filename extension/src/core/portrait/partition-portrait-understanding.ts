@@ -1,47 +1,42 @@
 /**
- * 了解清单分区：默认展示已确认；未确认推断折叠计数。
+ * 了解清单分区：默认可信档（已确认/已佐证/有争议）；未确认折叠计数。
  */
 
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
-
-/** 亲写 / 导入源视为用户已确认（即便分数未到佐证档）。 */
-const CONFIRMED_SOURCE_TYPES = new Set(['manual', 'imported'])
+import { resolvePortraitTrustTier } from '@/core/portrait/portrait-trust-tier'
 
 /**
- * 是否已确认展示行：亲写/导入源，或已佐证/已核实/有争议态。
+ * 是否默认展示行：已确认 / 已佐证 / 有争议。
  * invalid 不进清单。
  */
 export function isConfirmedUnderstandingFact(fact: PortraitFactRecord): boolean {
-  if (fact.state === 'invalid') {
-    return false
-  }
-  if (fact.sources.some(s => CONFIRMED_SOURCE_TYPES.has(s.type))) {
-    return true
-  }
-  return fact.state === 'corroborated' || fact.state === 'verified' || fact.state === 'contested'
+  const tier = resolvePortraitTrustTier(fact)
+  return tier === 'confirmed' || tier === 'corroborated' || tier === 'contested'
 }
 
 /** 分区结果。 */
 export type PortraitUnderstandingPartition = {
+  /** 默认展示：已确认 / 已佐证 / 有争议 */
   confirmed: PortraitFactRecord[]
+  /** 未确认折叠行 */
   unconfirmedInferred: PortraitFactRecord[]
 }
 
-/** 将了解清单分成已确认默认展示 / 未确认推断折叠。 */
+/** 将了解清单分成默认可信档 / 未确认折叠。 */
 export function partitionPortraitUnderstandingFacts(
   facts: readonly PortraitFactRecord[]
 ): PortraitUnderstandingPartition {
   const confirmed: PortraitFactRecord[] = []
   const unconfirmedInferred: PortraitFactRecord[] = []
   for (const fact of facts) {
-    if (fact.state === 'invalid') {
+    const tier = resolvePortraitTrustTier(fact)
+    if (tier == null) {
       continue
     }
-    if (isConfirmedUnderstandingFact(fact)) {
-      confirmed.push(fact)
-    } else {
-      // 未确认推断折叠行（典型 = 纯 inference 初始 0.4）
+    if (tier === 'unconfirmed') {
       unconfirmedInferred.push(fact)
+    } else {
+      confirmed.push(fact)
     }
   }
   return { confirmed, unconfirmedInferred }

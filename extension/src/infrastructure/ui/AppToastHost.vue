@@ -26,6 +26,7 @@ const { toasts } = useAppToast()
         :key="item.id"
         :tone="item.tone"
         :message="item.message"
+        v-bind="item.action ? { action: item.action } : {}"
       />
     </div>
   </Teleport>

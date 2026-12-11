@@ -30,6 +30,8 @@ import {
   BEHAVIOR_STATS_INDEX_BY_OWNER_VISIT_COUNT,
   PORTRAIT_FACTS_STORE,
   PORTRAIT_FACTS_INDEX_BY_OWNER,
+  PORTRAIT_TOMBSTONES_STORE,
+  PORTRAIT_TOMBSTONES_INDEX_BY_OWNER,
   USER_PREFERENCES_STORE,
   USER_PREFERENCES_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_STORE,
@@ -40,7 +42,7 @@ import {
 import type { IndexedDBDefinition } from '@/infrastructure/indexeddb/manager'
 
 /**
- * 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引；v13 亲写偏好。
+ * 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引；v13 亲写偏好；v14 画像墓碑。
  * @param newVersion 目标版本（缺省 = 无穷：兼容旧单测只传 oldVersion；生产由 manager 传入 event.newVersion）
  */
 export function upgradeMemoryDatabase(
@@ -235,6 +237,16 @@ export function upgradeMemoryDatabase(
         keyPath: 'id'
       })
       prefStore.createIndex(USER_PREFERENCES_INDEX_BY_OWNER, 'ownerId', { unique: false })
+    }
+  }
+
+  // v14：画像了解墓碑（本地-only；Backup 可选含；build-only + contains guard）。
+  if (oldVersion < 14 && newVersion >= 14) {
+    if (!database.objectStoreNames.contains(PORTRAIT_TOMBSTONES_STORE)) {
+      const tombStore = database.createObjectStore(PORTRAIT_TOMBSTONES_STORE, {
+        keyPath: 'id'
+      })
+      tombStore.createIndex(PORTRAIT_TOMBSTONES_INDEX_BY_OWNER, 'ownerId', { unique: false })
     }
   }
 }

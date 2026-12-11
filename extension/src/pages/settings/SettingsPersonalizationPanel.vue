@@ -26,11 +26,12 @@ import {
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
-import {
-  portraitFactHasNonDeletableSourceHere,
-  type DeletePortraitUnderstandingMode
-} from '@/core/preferences/delete-portrait-understanding-mode'
+import { formatPortraitSourceLine } from '@/core/portrait/format-portrait-sources'
 import { partitionPortraitUnderstandingFacts } from '@/core/portrait/partition-portrait-understanding'
+import {
+  portraitTrustTierMessageKey,
+  resolvePortraitTrustTier
+} from '@/core/portrait/portrait-trust-tier'
 import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
 import type { ConditionSource } from '@/core/recall/condition-credibility'
@@ -61,13 +62,11 @@ import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
-import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
-import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 defineOptions({ name: 'SettingsPersonalizationPanel' })
@@ -81,12 +80,12 @@ const props = defineProps<{
   behaviorHistoryEnabled: boolean | null
 }>()
 
-const { success: showToastSuccess, error: showToastError } = useAppToast()
+const { success: showToastSuccess, error: showToastError, show: showToast } = useAppToast()
 
 const TEXTAREA_MIN_PX = 120
 const TEXTAREA_MAX_PX = 280
 const AUTOSAVE_MS = 800
-/** 保存成功后合并自动提炼，避免连敲触发多次 AI 解析 */
+/** 保存成功后合并自动提炼（本机模板）；避免连敲重复解析 */
 const AUTO_EXTRACT_SETTLE_MS = 2500
 
 const loadState = ref<'loading' | 'ready' | 'error'>('loading')
@@ -128,10 +127,15 @@ const optimizeApplyBusy = ref(false)
 const optimizeOriginal = ref('')
 const optimizeResult = ref('')
 
-const deleteFactId = ref<string | null>(null)
-const deleteMode = ref<DeletePortraitUnderstandingMode>('fact_only')
 const deleteBusy = ref(false)
-const deleteWithSourceBlockedHint = ref<'behavior' | 'inference' | null>(null)
+/** soft 删除待提交墓碑：撤销窗内可恢复且不记 tombstone */
+type PendingDelete = {
+  factId: string
+  restoreFact: PortraitFactRecord
+  commitTimer: ReturnType<typeof setTimeout>
+}
+let pendingDelete: PendingDelete | null = null
+const UNDO_DELETE_MS = 5000
 
 const clearAllBusy = ref(false)
 const clearAllConfirm = ref(false)
@@ -252,6 +256,12 @@ onUnmounted(() => {
   if (autoExtractTimer != null) {
     clearTimeout(autoExtractTimer)
     autoExtractTimer = null
+  }
+  // 卸载前补记墓碑，避免撤销窗未关就丢抑制
+  if (pendingDelete != null) {
+    const factId = pendingDelete.factId
+    clearPendingDeleteTimer()
+    void commitPendingTombstone(factId)
   }
   clearCopyInstructionResetTimer()
 })
@@ -393,18 +403,18 @@ async function runAutoExtract(text: string): Promise<void> {
   autoExtractBusy = true
   autoExtractQueuedText = null
   try {
+    // A0：只走本机模板；非模板不发 AI、不扣配额
     const parseRes = await parsePreferenceImport({
       text: trimmed,
-      confirmAi: true,
+      localOnly: true,
       locale: props.locale === 'zh_CN' ? 'zh_CN' : 'en'
     })
     if (!parseRes.ok) {
       logger.warn('Preferences', '自动提炼解析失败（静默）', { errorCode: parseRes.errorCode })
       return
     }
-    if (parseRes.path === 'ai_confirm_required') {
-      // confirmAi=true 时不应出现；防御性静默
-      logger.warn('Preferences', '自动提炼仍要求确认（静默跳过）')
+    if (parseRes.path === 'local_skip' || parseRes.path === 'ai_confirm_required') {
+      lastAutoExtractText = trimmed
       return
     }
     const candidates = 'candidates' in parseRes ? parseRes.candidates : []
@@ -602,36 +612,85 @@ async function applyOptimizeResult(): Promise<void> {
   }
 }
 
-async function confirmDeleteFact(): Promise<void> {
-  if (!deleteFactId.value || deleteBusy.value) {
+function clearPendingDeleteTimer(): void {
+  if (pendingDelete != null) {
+    clearTimeout(pendingDelete.commitTimer)
+    pendingDelete = null
+  }
+}
+
+async function commitPendingTombstone(factId: string): Promise<void> {
+  const res = await deletePortraitUnderstandingFact({
+    factId,
+    mode: 'commit_tombstone'
+  })
+  if (!res.ok) {
+    logger.warn('Preferences', '补记墓碑失败', { errorCode: res.errorCode, factId })
+  }
+}
+
+async function handleDeleteFact(factId: string): Promise<void> {
+  if (deleteBusy.value) {
     return
+  }
+  // 若有未提交墓碑的上一条，先提交再删下一条
+  if (pendingDelete != null) {
+    const prev = pendingDelete
+    clearPendingDeleteTimer()
+    await commitPendingTombstone(prev.factId)
   }
   deleteBusy.value = true
   try {
     const res = await deletePortraitUnderstandingFact({
-      factId: deleteFactId.value,
-      mode: deleteMode.value
+      factId,
+      mode: 'soft'
     })
-    if (!res.ok) {
-      if (res.errorCode === 'SOURCE_NOT_DELETABLE_HERE') {
-        showToastError(
-          props.t(
-            res.hint === 'behavior'
-              ? 'settings_personalization_delete_source_behavior_hint'
-              : 'settings_personalization_delete_source_inference_hint'
-          )
-        )
-      } else {
-        showToastError(props.t('settings_personalization_err_failed'))
-      }
+    if (!res.ok || !res.restoreFact) {
+      showToastError(props.t('settings_personalization_err_failed'))
       return
     }
-    deleteFactId.value = null
-    deleteMode.value = 'fact_only'
+    const restoreFact = res.restoreFact
+    const commitTimer = setTimeout(() => {
+      if (pendingDelete?.factId !== factId) {
+        return
+      }
+      pendingDelete = null
+      void commitPendingTombstone(factId)
+    }, UNDO_DELETE_MS)
+    pendingDelete = { factId, restoreFact, commitTimer }
     await reload()
+    showToast({
+      tone: 'success',
+      message: props.t('settings_personalization_deleted'),
+      durationMs: UNDO_DELETE_MS,
+      action: {
+        label: props.t('settings_personalization_undo_delete'),
+        onClick: () => {
+          void undoDeleteFact(factId, restoreFact)
+        }
+      }
+    })
   } finally {
     deleteBusy.value = false
   }
+}
+
+async function undoDeleteFact(factId: string, restoreFact: PortraitFactRecord): Promise<void> {
+  if (pendingDelete?.factId === factId) {
+    clearTimeout(pendingDelete.commitTimer)
+    pendingDelete = null
+  }
+  const res = await deletePortraitUnderstandingFact({
+    factId,
+    mode: 'undo',
+    restoreFact
+  })
+  if (!res.ok) {
+    showToastError(props.t('settings_personalization_err_failed'))
+    return
+  }
+  showToastSuccess(props.t('settings_personalization_undo_done'))
+  await reload()
 }
 
 async function handleClearAll(): Promise<void> {
@@ -692,27 +751,6 @@ function openPrivacyLearning(): void {
   void focusOrOpenSettingsTab({ section: 'privacy' })
 }
 
-function openDeleteFact(factId: string): void {
-  deleteFactId.value = factId
-  deleteMode.value = 'fact_only'
-  const fact = facts.value.find(f => f.id === factId)
-  if (!fact) {
-    deleteWithSourceBlockedHint.value = null
-    return
-  }
-  const gate = portraitFactHasNonDeletableSourceHere(fact.sources)
-  deleteWithSourceBlockedHint.value = gate.blocked ? gate.hint : null
-}
-
-function closeDeleteFact(): void {
-  if (deleteBusy.value) {
-    return
-  }
-  deleteFactId.value = null
-  deleteMode.value = 'fact_only'
-  deleteWithSourceBlockedHint.value = null
-}
-
 function openDailyReview(): void {
   void focusOrOpenReviewTab()
 }
@@ -739,9 +777,20 @@ function sourceTypeLabel(type: ConditionSource): string {
 }
 
 function sourceLine(fact: PortraitFactRecord): string {
-  return fact.sources
-    .map(s => `${sourceTypeLabel(s.type)} · ${formatSourceDate(s.observedAt)}`)
-    .join(' · ')
+  return formatPortraitSourceLine(fact.sources, {
+    typeLabel: sourceTypeLabel,
+    formatDate: formatSourceDate,
+    countLabel: (typeLabel, count) =>
+      props.t('settings_personalization_source_type_count', [typeLabel, String(count)])
+  })
+}
+
+function factTrustHint(fact: PortraitFactRecord): string {
+  const tier = resolvePortraitTrustTier(fact)
+  const tierLabel = tier
+    ? props.t(portraitTrustTierMessageKey(tier))
+    : props.t('settings_personalization_state_invalid')
+  return `${tierLabel} · ${sourceLine(fact)}`
 }
 
 const understandingPartition = computed(() => partitionPortraitUnderstandingFacts(facts.value))
@@ -894,7 +943,7 @@ function toggleUnconfirmedInferred(): void {
             v-for="fact in confirmedFacts"
             :key="fact.id"
             :label="fact.value"
-            :hint="`${t(`settings_personalization_state_${fact.state}`)} · ${sourceLine(fact)}`"
+            :hint="factTrustHint(fact)"
           >
             <template #value>
               <AppIconButton
@@ -902,7 +951,7 @@ function toggleUnconfirmedInferred(): void {
                 tone="danger"
                 :title="t('settings_personalization_delete_fact')"
                 :aria-label="t('settings_personalization_delete_fact')"
-                @click="openDeleteFact(fact.id)"
+                @click="handleDeleteFact(fact.id)"
               >
                 <AppIcon name="delete" />
               </AppIconButton>
@@ -933,7 +982,7 @@ function toggleUnconfirmedInferred(): void {
             v-for="fact in unconfirmedInferredExpanded ? unconfirmedInferredFacts : []"
             :key="fact.id"
             :label="fact.value"
-            :hint="`${t(`settings_personalization_state_${fact.state}`)} · ${sourceLine(fact)}`"
+            :hint="factTrustHint(fact)"
           >
             <template #value>
               <AppIconButton
@@ -941,7 +990,7 @@ function toggleUnconfirmedInferred(): void {
                 tone="danger"
                 :title="t('settings_personalization_delete_fact')"
                 :aria-label="t('settings_personalization_delete_fact')"
-                @click="openDeleteFact(fact.id)"
+                @click="handleDeleteFact(fact.id)"
               >
                 <AppIcon name="delete" />
               </AppIconButton>
@@ -1121,48 +1170,6 @@ function toggleUnconfirmedInferred(): void {
         </AppButton>
       </template>
     </AppModal>
-
-    <!-- 删了解三选一 -->
-    <AppConfirmModal
-      :open="deleteFactId != null"
-      :title="t('settings_personalization_delete_fact_title')"
-      :cancel-label="t('common_cancel')"
-      :confirm-label="t('settings_personalization_confirm')"
-      confirm-tone="danger"
-      :loading="deleteBusy"
-      @close="closeDeleteFact"
-      @confirm="confirmDeleteFact"
-    >
-      <AppRadioGroup
-        v-model="deleteMode"
-        name="personalization-delete-mode"
-        :aria-label="t('settings_personalization_delete_fact_title')"
-        :options="[
-          {
-            value: 'fact_only',
-            label: t('settings_personalization_delete_mode_fact_only')
-          },
-          {
-            value: 'with_source',
-            label: t('settings_personalization_delete_mode_with_source'),
-            disabled: deleteWithSourceBlockedHint != null
-          },
-          {
-            value: 'suppress_source_type',
-            label: t('settings_personalization_delete_mode_suppress')
-          }
-        ]"
-      />
-      <p v-if="deleteWithSourceBlockedHint" class="settings-field-row__hint">
-        {{
-          t(
-            deleteWithSourceBlockedHint === 'behavior'
-              ? 'settings_personalization_delete_source_behavior_hint'
-              : 'settings_personalization_delete_source_inference_hint'
-          )
-        }}
-      </p>
-    </AppConfirmModal>
   </div>
 </template>
 

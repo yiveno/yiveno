@@ -7,6 +7,8 @@ import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-servi
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import { ensurePortraitSuppressionsMigratedToTombstones } from '@/infrastructure/storage/migrate-portrait-suppressions-to-tombstones'
 import { listPortraitSuppressions } from '@/infrastructure/storage/portrait-suppression-storage'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -28,14 +30,16 @@ export async function compilePortraitFactsTick(
   let ownerId: string | null = null
   try {
     ownerId = await getCurrentOwnerId()
-    const [existing, behaviorRows, notes, suppressions] = await Promise.all([
+    await ensurePortraitSuppressionsMigratedToTombstones(ownerId)
+    const [existing, behaviorRows, notes, suppressions, tombstones] = await Promise.all([
       portraitFactsRepository.listByOwner(ownerId),
       behaviorStatsRepository.listByOwner(ownerId),
       memoryNotesRepository.listByOwnerUpdated({
         ownerId,
         limit: NOTE_SCAN_LIMIT
       }),
-      listPortraitSuppressions(ownerId)
+      listPortraitSuppressions(ownerId),
+      portraitTombstonesRepository.listByOwner(ownerId)
     ])
     const nowIso = new Date(nowMs).toISOString()
     const compiled = compilePortraitFactsCore({
@@ -45,7 +49,8 @@ export async function compilePortraitFactsTick(
       notes,
       nowMs,
       nowIso,
-      suppressions
+      suppressions,
+      tombstones
     })
     const written = await portraitFactsRepository.putMany(compiled.upserts)
     logger.info('Portrait', '夜间编译完成', {

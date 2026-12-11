@@ -202,6 +202,8 @@ export type ResolveLoginMigrationResponse =
       preferences: unknown[]
       /** v2：画像事实（各源桶合并）。 */
       portraitFacts: unknown[]
+      /** v2：画像墓碑（各源桶合并）。 */
+      portraitTombstones: unknown[]
     }
   | {
       ok: true
@@ -567,6 +569,8 @@ export type ExportLocalMemoryResponse =
       preferences?: unknown[]
       /** v2：画像事实（可空数组）。 */
       portraitFacts?: unknown[]
+      /** v2：画像墓碑（可空数组）。 */
+      portraitTombstones?: unknown[]
     }
   | {
       ok: false

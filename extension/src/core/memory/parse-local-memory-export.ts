@@ -1,7 +1,7 @@
 /**
  * 本地 Backup JSON 解析（Settings「数据与隐私」恢复）。
  * 文件信封版本 ≠ L3 meta.schemaVersion。
- * v2：可选 preferences / portraitFacts / behaviorDomainSummaries。
+ * v2：可选 preferences / portraitFacts / portraitTombstones / behaviorDomainSummaries。
  */
 
 import { z } from 'zod'
@@ -40,6 +40,8 @@ const localMemoryBackupEnvelopeSchema = z.object({
   preferences: z.array(z.unknown()).optional(),
   /** v2：画像事实（含 state / sources） */
   portraitFacts: z.array(z.unknown()).optional(),
+  /** v2：画像了解墓碑 */
+  portraitTombstones: z.array(z.unknown()).optional(),
   /** v2：可选行为域名汇总（不含完整 URL） */
   behaviorDomainSummaries: z.array(behaviorDomainSummarySchema).optional()
 })
@@ -55,6 +57,7 @@ export type ParsedLocalMemoryBackup = {
   memoryNotesMeta: unknown | null
   preferences: unknown[]
   portraitFacts: unknown[]
+  portraitTombstones: unknown[]
   behaviorDomainSummaries: ParsedBehaviorDomainSummary[]
 }
 
@@ -86,6 +89,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     memoryNotesMeta,
     preferences,
     portraitFacts,
+    portraitTombstones,
     behaviorDomainSummaries
   } = parsed.data
 
@@ -116,6 +120,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     memoryNotesMeta: memoryNotesMeta === undefined ? null : memoryNotesMeta,
     preferences: preferences ?? [],
     portraitFacts: portraitFacts ?? [],
+    portraitTombstones: portraitTombstones ?? [],
     behaviorDomainSummaries: behaviorDomainSummaries ?? []
   }
 }

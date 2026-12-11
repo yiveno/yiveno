@@ -13,6 +13,7 @@ import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-not
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -133,6 +134,7 @@ export async function remapOwnerBucket(
       toOwnerId
     )
     const remappedPortraitFacts = await portraitFactsRepository.remapOwnerId(fromOwnerId, toOwnerId)
+    await portraitTombstonesRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedPagePreviews = await pagePreviewRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedBehaviorStats = await behaviorStatsRepository.remapOwnerId(fromOwnerId, toOwnerId)
 

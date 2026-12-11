@@ -13,6 +13,7 @@ const {
   getMetaMock,
   listPreferencesMock,
   listPortraitFactsMock,
+  listPortraitTombstonesMock,
   exportLoginMigrationBackupMock
 } = vi.hoisted(() => ({
   getCurrentOwnerIdMock: vi.fn(),
@@ -23,6 +24,7 @@ const {
   getMetaMock: vi.fn(),
   listPreferencesMock: vi.fn(),
   listPortraitFactsMock: vi.fn(),
+  listPortraitTombstonesMock: vi.fn(),
   exportLoginMigrationBackupMock: vi.fn()
 }))
 
@@ -59,6 +61,12 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
 vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   portraitFactsRepository: {
     listByOwner: (...args: unknown[]) => listPortraitFactsMock(...args)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    listByOwner: (...args: unknown[]) => listPortraitTombstonesMock(...args)
   }
 }))
 
@@ -109,6 +117,7 @@ describe('assemble-local-memory-export', () => {
     getMetaMock.mockResolvedValue(null)
     listPreferencesMock.mockResolvedValue([])
     listPortraitFactsMock.mockResolvedValue([])
+    listPortraitTombstonesMock.mockResolvedValue([])
   })
 
   it('stripEmbeddingsFromBackupItems 去掉 embedding 三字段', () => {
@@ -145,7 +154,8 @@ describe('assemble-local-memory-export', () => {
       memoryNotesMeta: null,
       sourceOwnerIds: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
       preferences: [],
-      portraitFacts: []
+      portraitFacts: [],
+      portraitTombstones: []
     })
     const payload = await assembleLoginMigrationLocalMemoryBackup()
     expect(payload.items[0]?.clues.embedding).toBeUndefined()
