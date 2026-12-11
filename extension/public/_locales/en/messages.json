@@ -4460,18 +4460,6 @@
   "settings_personalization_intro": {
     "message": "Write what matters to you, optionally bring in a summary from another AI, and review what Yiveno has learned on this device. This does not change how find works yet."
   },
-  "settings_personalization_privacy_before": {
-    "message": "After parsing starts, we’ll say whether it stayed on this device or used Yiveno AI."
-  },
-  "settings_personalization_privacy_ai_done": {
-    "message": "This paste was parsed with Yiveno AI (counts as 1 use)."
-  },
-  "settings_personalization_privacy_ai_fallback_free": {
-    "message": "AI parsing didn’t succeed. Nothing was written. This try doesn’t count toward your quota."
-  },
-  "settings_personalization_privacy_ai_fallback_charged": {
-    "message": "AI didn’t return usable chips. Nothing was written automatically. This try still counts as 1 use."
-  },
   "settings_personalization_behavior_mirror": {
     "message": "Browsing habits"
   },
@@ -4504,21 +4492,6 @@
   },
   "settings_personalization_instruction_copied_btn": {
     "message": "Copied"
-  },
-  "settings_personalization_privacy_local": {
-    "message": "Template headings detected: parsing stays on this device. Nothing is uploaded."
-  },
-  "settings_personalization_privacy_ai": {
-    "message": "This text doesn’t match the template. Parsing will use Yiveno AI once (counts as 1 use) and send the text to Yiveno’s AI service."
-  },
-  "settings_personalization_confirm_ai": {
-    "message": "Parse with Yiveno AI"
-  },
-  "settings_personalization_sensitive_tag": {
-    "message": "Sensitive"
-  },
-  "settings_personalization_inferred_tag": {
-    "message": "Inferred"
   },
   "settings_personalization_confirm": {
     "message": "Confirm"
@@ -4628,9 +4601,6 @@
   "settings_personalization_err_failed": {
     "message": "Something went wrong."
   },
-  "settings_personalization_err_parse_failed": {
-    "message": "Couldn’t parse that paste."
-  },
   "settings_personalization_err_preference_text_too_long": {
     "message": "That note is too long (max 20000 characters). Nothing was truncated."
   },
@@ -4647,7 +4617,7 @@
     "message": "Import from another AI"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "Copy the export instruction, send it to an AI you already use, paste the reply into your preference note, then tap the sparkle icon at the bottom right to extract understanding."
+    "message": "Copy the export instruction, send it to an AI you already use, then paste the reply into your preference note. Understanding chips are extracted automatically after it saves."
   },
   "settings_personalization_save_status_saving": {
     "message": "Saving…"
@@ -4660,27 +4630,6 @@
   },
   "settings_personalization_save_status_dirty": {
     "message": "Unsaved changes"
-  },
-  "settings_personalization_reextract_title": {
-    "message": "Re-extract understanding"
-  },
-  "settings_personalization_reextract_desc": {
-    "message": "Review chip candidates from your preference note. Existing chips stay; nothing is deleted automatically."
-  },
-  "settings_personalization_reextract_hint": {
-    "message": "New vs already present is labeled. Check only what you want to add or refresh."
-  },
-  "settings_personalization_reextract_confirm": {
-    "message": "Update chips"
-  },
-  "settings_personalization_reextract_saved": {
-    "message": "Updated $1 chips."
-  },
-  "settings_personalization_chip_new": {
-    "message": "New"
-  },
-  "settings_personalization_chip_existing": {
-    "message": "Already present"
   },
   "settings_personalization_source_type_behavior": {
     "message": "Behavior"
@@ -4706,32 +4655,23 @@
   "portrait_summary_region_aria": {
     "message": "Portrait summary"
   },
-  "settings_personalization_ai_menu_aria": {
-    "message": "Preference AI actions"
-  },
   "settings_personalization_ai_busy": {
     "message": "Working…"
   },
-  "settings_personalization_ai_extract": {
-    "message": "Extract to understanding"
-  },
   "settings_personalization_ai_optimize": {
     "message": "Optimize wording"
-  },
-  "settings_personalization_optimize_confirm_title": {
-    "message": "Optimize with Yiveno AI?"
-  },
-  "settings_personalization_optimize_confirm_desc": {
-    "message": "Yiveno AI will smooth this note (counts as 1 use). It only tightens wording and keeps every fact—no new guesses. You’ll review before anything changes."
-  },
-  "settings_personalization_optimize_confirm_btn": {
-    "message": "Use Yiveno AI"
   },
   "settings_personalization_optimize_preview_title": {
     "message": "Review optimized note"
   },
   "settings_personalization_optimize_preview_desc": {
     "message": "Compare the original and the rewrite. Confirm to replace your note and save. Cancel leaves the original untouched."
+  },
+  "settings_personalization_auto_extract_added": {
+    "message": "Added $1 understanding chips."
+  },
+  "settings_personalization_optimize_quota_hint": {
+    "message": "This try counted as 1 AI use. Confirm to replace your note and save; cancel leaves the original untouched."
   },
   "settings_personalization_optimize_original": {
     "message": "Original"
@@ -4759,8 +4699,5 @@
   },
   "settings_personalization_clear_all_btn": {
     "message": "Clear"
-  },
-  "settings_personalization_chip_candidate_aria": {
-    "message": "Understanding chip candidate"
   }
 }

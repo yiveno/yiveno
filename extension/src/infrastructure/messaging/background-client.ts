@@ -932,7 +932,7 @@ export async function createUserPreference(payload: {
   })
 }
 
-/** 更新亲写偏好原文（可选芯片：重新提炼）。 */
+/** 更新亲写偏好原文（可选芯片：自动提炼写入）。 */
 export async function updateUserPreference(payload: {
   id: string
   text: string
@@ -985,7 +985,7 @@ export async function clearAllPortraitUnderstanding(): Promise<ClearAllPortraitU
   })
 }
 
-/** 解析偏好正文提炼芯片（模板本机 / 自由文本 AI；亦用于「提炼为了解」）。 */
+/** 解析偏好正文提炼芯片（模板本机 / 自由文本 AI；保存后自动提炼复用）。 */
 export async function parsePreferenceImport(payload: {
   text: string
   confirmAi?: boolean

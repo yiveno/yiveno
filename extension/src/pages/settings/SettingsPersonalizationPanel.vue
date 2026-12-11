@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * Settings「偏好与了解」：canonical 文本域（右下角 AI 菜单）+ 瘦身导入弹窗 + 了解清单 + 导出。
+ * Settings「偏好与了解」：canonical 文本域（右下角 sparkles 单击优化）+ 瘦身导入弹窗 + 了解清单 + 导出。
+ * 芯片自动提炼：正文保存成功或优化确认替换后后台跑；失败静默只记日志。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { buildPreferenceExportInstruction } from '@/core/preferences/preference-export-instruction'
-import type { PreferenceImportCandidate } from '@/core/preferences/parse-preference-import'
 import {
   beginPreferenceAutosave,
   completePreferenceAutosaveFailure,
@@ -21,6 +21,7 @@ import {
   succeedCopyInstructionFeedback
 } from '@/core/preferences/copy-instruction-feedback'
 import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/preference-optimize-limit'
+import { selectAutoExtractChipTexts } from '@/core/preferences/select-auto-extract-chips'
 import {
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
@@ -55,6 +56,7 @@ import {
   copyTextToClipboard,
   downloadTextFile
 } from '@/infrastructure/browser/clipboard-and-download'
+import { logger } from '@/infrastructure/logging/logger'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
@@ -62,9 +64,8 @@ import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
-import AppInput from '@/infrastructure/ui/AppInput.vue'
-import AppMenuButton from '@/infrastructure/ui/AppMenuButton.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
@@ -85,6 +86,8 @@ const { success: showToastSuccess, error: showToastError } = useAppToast()
 const TEXTAREA_MIN_PX = 120
 const TEXTAREA_MAX_PX = 280
 const AUTOSAVE_MS = 800
+/** 保存成功后合并自动提炼，避免连敲触发多次 AI 解析 */
+const AUTO_EXTRACT_SETTLE_MS = 2500
 
 const loadState = ref<'loading' | 'ready' | 'error'>('loading')
 const preference = ref<UserPreferenceRecord | null>(null)
@@ -111,17 +114,14 @@ let copyInstructionResetTimer: ReturnType<typeof setTimeout> | null = null
 /** 未确认推断折叠：默认收起，展开不持久化 */
 const unconfirmedInferredExpanded = ref(false)
 
-/** 提炼为了解：复用预览区，不改亲写正文 */
-const reextractModalOpen = ref(false)
-const reextractBusy = ref(false)
-const reextractSaveBusy = ref(false)
-const reextractCandidates = ref<(PreferenceImportCandidate & { alreadyExists: boolean })[]>([])
-const reextractAiConfirm = ref(false)
-const reextractParsePath = ref<'template' | 'ai' | 'ai_fallback' | null>(null)
-const reextractQuotaCharged = ref<boolean | null>(null)
+/** 自动提炼：不挡编辑；不转 sparkles loading */
+let autoExtractTimer: ReturnType<typeof setTimeout> | null = null
+let autoExtractBusy = false
+let autoExtractQueuedText: string | null = null
+/** 已对这段正文跑过自动提炼（成功或无可写芯片），同文不重跑 */
+let lastAutoExtractText = ''
 
-/** 优化表达 */
-const optimizeConfirmOpen = ref(false)
+/** 优化表达：单击 sparkles 即调；对照预览确认后替换 */
 const optimizePreviewOpen = ref(false)
 const optimizeBusy = ref(false)
 const optimizeApplyBusy = ref(false)
@@ -190,22 +190,16 @@ const showPreferenceStatusChrome = computed(
 
 const hasDraftText = computed(() => draftText.value.trim().length > 0)
 
-/** 提炼 / 优化进行中：图标 loading，禁重复触发；编辑不阻塞 */
-const aiActionBusy = computed(
-  () =>
-    reextractBusy.value || reextractSaveBusy.value || optimizeBusy.value || optimizeApplyBusy.value
-)
+/** 优化进行中：sparkles 转 loading，禁重复触发；编辑与自动提炼不阻塞 */
+const aiActionBusy = computed(() => optimizeBusy.value || optimizeApplyBusy.value)
 
-const canOpenAiMenu = computed(
+const canTriggerOptimize = computed(
   () => loadState.value === 'ready' && hasDraftText.value && !overLimit.value && !aiActionBusy.value
 )
 
-const aiMenuItems = computed(() => [
-  { id: 'extract', label: props.t('settings_personalization_ai_extract') },
-  { id: 'optimize', label: props.t('settings_personalization_ai_optimize') }
-])
-
-const aiMenuIcon = computed(() => (aiActionBusy.value ? 'loader_circle' : 'sparkles'))
+const aiActionIcon = computed((): AppIconName =>
+  aiActionBusy.value ? 'loader_circle' : 'sparkles'
+)
 
 function resizeTextarea(): void {
   const el = textareaRef.value?.textareaEl
@@ -254,6 +248,10 @@ onMounted(() => {
 onUnmounted(() => {
   if (autosaveTimer != null) {
     clearTimeout(autosaveTimer)
+  }
+  if (autoExtractTimer != null) {
+    clearTimeout(autoExtractTimer)
+    autoExtractTimer = null
   }
   clearCopyInstructionResetTimer()
 })
@@ -320,6 +318,8 @@ async function persistDraft(): Promise<void> {
         preference.value = null
       }
       persistedText = text
+      // 正文清空：下次再写同文仍可自动提炼；旧芯片不在此删
+      lastAutoExtractText = ''
     } else {
       const res = preference.value
         ? await updateUserPreference({ id: preference.value.id, text: trimmed })
@@ -349,10 +349,100 @@ async function persistDraft(): Promise<void> {
     }
     if (done.shouldResave) {
       scheduleAutosave()
+    } else if (preference.value != null && persistedText.trim()) {
+      // 正文已落盘且无排队再存 → 合并调度自动提炼
+      scheduleAutoExtract(persistedText.trim())
     }
   } catch {
     autosave.value = completePreferenceAutosaveFailure(autosave.value)
     showToastError(props.t('settings_personalization_err_failed'))
+  }
+}
+
+function scheduleAutoExtract(text: string): void {
+  const trimmed = text.trim()
+  if (!trimmed || trimmed === lastAutoExtractText) {
+    return
+  }
+  if (autoExtractTimer != null) {
+    clearTimeout(autoExtractTimer)
+  }
+  autoExtractTimer = setTimeout(() => {
+    autoExtractTimer = null
+    void runAutoExtract(trimmed)
+  }, AUTO_EXTRACT_SETTLE_MS)
+}
+
+/**
+ * 系统自动提炼芯片：敏感/推断/抑制默认不写；已存在跳过；旧芯片不删。
+ * 失败只打日志，不打扰正文保存态。
+ */
+async function runAutoExtract(text: string): Promise<void> {
+  const trimmed = text.trim()
+  if (!trimmed || trimmed === lastAutoExtractText) {
+    return
+  }
+  if (autoExtractBusy) {
+    autoExtractQueuedText = trimmed
+    return
+  }
+  const pref = preference.value
+  if (!pref || loadState.value !== 'ready') {
+    return
+  }
+  autoExtractBusy = true
+  autoExtractQueuedText = null
+  try {
+    const parseRes = await parsePreferenceImport({
+      text: trimmed,
+      confirmAi: true,
+      locale: props.locale === 'zh_CN' ? 'zh_CN' : 'en'
+    })
+    if (!parseRes.ok) {
+      logger.warn('Preferences', '自动提炼解析失败（静默）', { errorCode: parseRes.errorCode })
+      return
+    }
+    if (parseRes.path === 'ai_confirm_required') {
+      // confirmAi=true 时不应出现；防御性静默
+      logger.warn('Preferences', '自动提炼仍要求确认（静默跳过）')
+      return
+    }
+    const candidates = 'candidates' in parseRes ? parseRes.candidates : []
+    const chipTexts = selectAutoExtractChipTexts(candidates, existingFactValues.value)
+    if (chipTexts.length === 0) {
+      lastAutoExtractText = trimmed
+      return
+    }
+    const writeRes = await updateUserPreference({
+      id: pref.id,
+      text: pref.text,
+      chips: chipTexts
+    })
+    if (!writeRes.ok) {
+      logger.warn('Preferences', '自动提炼写芯片失败（静默）', { errorCode: writeRes.errorCode })
+      return
+    }
+    lastAutoExtractText = trimmed
+    const added = writeRes.chipsWritten
+    if (added > 0) {
+      showToastSuccess(props.t('settings_personalization_auto_extract_added', [String(added)]))
+      const factRes = await listPortraitUnderstanding()
+      if (factRes.ok) {
+        facts.value = factRes.facts
+        noteCount.value = factRes.noteCount
+      }
+    }
+  } catch (error) {
+    logger.warn('Preferences', '自动提炼异常（静默）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  } finally {
+    autoExtractBusy = false
+    const queued = autoExtractQueuedText
+    autoExtractQueuedText = null
+    if (queued != null && queued !== lastAutoExtractText) {
+      scheduleAutoExtract(queued)
+    }
   }
 }
 
@@ -419,129 +509,17 @@ function closeImportModal(): void {
   importModalOpen.value = false
 }
 
-function handleAiMenuSelect(id: string): void {
-  if (id === 'extract') {
-    void openReextractModal()
-    return
-  }
-  if (id === 'optimize') {
-    openOptimizeConfirm()
-  }
-}
-
-async function openReextractModal(): Promise<void> {
-  if (!hasDraftText.value || overLimit.value || loadState.value !== 'ready' || aiActionBusy.value) {
-    return
-  }
-  // 先落盘未保存改动
-  await persistDraft()
-  if (saveStatus.value === 'error' || !draftText.value.trim()) {
-    return
-  }
-  reextractModalOpen.value = true
-  reextractCandidates.value = []
-  reextractAiConfirm.value = false
-  reextractParsePath.value = null
-  reextractQuotaCharged.value = null
-  await runReextractParse(false)
-}
-
-function closeReextractModal(): void {
-  if (reextractBusy.value || reextractSaveBusy.value) {
-    return
-  }
-  reextractModalOpen.value = false
-  reextractAiConfirm.value = false
-}
-
-function annotateExisting(
-  candidates: PreferenceImportCandidate[]
-): (PreferenceImportCandidate & { alreadyExists: boolean })[] {
-  return candidates.map(c => ({
-    ...c,
-    alreadyExists: existingFactValues.value.has(normalizePortraitValue(c.text))
-  }))
-}
-
-async function runReextractParse(confirmAi: boolean): Promise<void> {
-  if (reextractBusy.value) {
+/** sparkles 单击：直接触发优化表达（无菜单、无配额确认弹窗）。 */
+async function handleOptimizeClick(): Promise<void> {
+  if (!canTriggerOptimize.value) {
     return
   }
   const text = draftText.value.trim()
   if (!text) {
     return
   }
-  reextractBusy.value = true
-  reextractAiConfirm.value = false
-  try {
-    const res = await parsePreferenceImport({
-      text,
-      confirmAi,
-      locale: props.locale === 'zh_CN' ? 'zh_CN' : 'en'
-    })
-    if (!res.ok) {
-      showToastError(props.t('settings_personalization_err_parse_failed'))
-      return
-    }
-    if (res.path === 'ai_confirm_required') {
-      reextractAiConfirm.value = true
-      reextractParsePath.value = null
-      return
-    }
-    if (res.path === 'template') {
-      reextractParsePath.value = 'template'
-      reextractQuotaCharged.value = null
-      reextractCandidates.value = annotateExisting(res.candidates)
-      return
-    }
-    reextractParsePath.value = res.path
-    reextractQuotaCharged.value = res.quotaCharged
-    reextractCandidates.value = annotateExisting(res.candidates)
-  } catch {
-    showToastError(props.t('settings_personalization_err_parse_failed'))
-  } finally {
-    reextractBusy.value = false
-  }
-}
-
-async function handleSaveReextract(): Promise<void> {
-  if (reextractSaveBusy.value || !preference.value) {
-    return
-  }
-  const chips = reextractCandidates.value.filter(c => c.selected).map(c => c.text)
-  if (chips.length === 0) {
-    showToastError(props.t('settings_personalization_err_failed'))
-    return
-  }
-  reextractSaveBusy.value = true
-  try {
-    const res = await updateUserPreference({
-      id: preference.value.id,
-      text: preference.value.text,
-      chips
-    })
-    if (!res.ok) {
-      showToastError(props.t(`settings_personalization_err_${res.errorCode.toLowerCase()}`))
-      return
-    }
-    showToastSuccess(
-      props.t('settings_personalization_reextract_saved', [String(res.chipsWritten)])
-    )
-    reextractModalOpen.value = false
-    await reload()
-  } catch {
-    showToastError(props.t('settings_personalization_err_failed'))
-  } finally {
-    reextractSaveBusy.value = false
-  }
-}
-
-function openOptimizeConfirm(): void {
-  if (!hasDraftText.value || overLimit.value || loadState.value !== 'ready' || aiActionBusy.value) {
-    return
-  }
-  // 触发前诚实提示：超可优化上限不打开配额确认、不调 AI
-  if (draftText.value.trim().length > PREFERENCE_OPTIMIZE_TEXT_MAX) {
+  // 触发前诚实门禁：超可优化上限不调 AI
+  if (text.length > PREFERENCE_OPTIMIZE_TEXT_MAX) {
     showToastError(
       props.t('settings_personalization_err_optimize_input_too_long', [
         String(PREFERENCE_OPTIMIZE_TEXT_MAX)
@@ -549,25 +527,6 @@ function openOptimizeConfirm(): void {
     )
     return
   }
-  optimizeConfirmOpen.value = true
-}
-
-function closeOptimizeConfirm(): void {
-  if (optimizeBusy.value) {
-    return
-  }
-  optimizeConfirmOpen.value = false
-}
-
-async function confirmOptimizeQuota(): Promise<void> {
-  if (optimizeBusy.value) {
-    return
-  }
-  const text = draftText.value.trim()
-  if (!text) {
-    return
-  }
-  optimizeConfirmOpen.value = false
   optimizeBusy.value = true
   optimizeOriginal.value = text
   optimizeResult.value = ''
@@ -860,21 +819,23 @@ function toggleUnconfirmedInferred(): void {
               class="settings-personalization-ai-anchor"
               :class="{ 'settings-personalization-ai-anchor--busy': aiActionBusy }"
             >
-              <AppMenuButton
-                :label="t('settings_personalization_ai_menu_aria')"
+              <AppIconButton
+                type="button"
+                :disabled="!canTriggerOptimize"
+                :title="
+                  aiActionBusy
+                    ? t('settings_personalization_ai_busy')
+                    : t('settings_personalization_ai_optimize')
+                "
                 :aria-label="
                   aiActionBusy
                     ? t('settings_personalization_ai_busy')
-                    : t('settings_personalization_ai_menu_aria')
+                    : t('settings_personalization_ai_optimize')
                 "
-                :icon="aiMenuIcon"
-                icon-only
-                variant="text"
-                placement="top"
-                :disabled="!canOpenAiMenu"
-                :items="aiMenuItems"
-                @select="handleAiMenuSelect"
-              />
+                @click="handleOptimizeClick"
+              >
+                <AppIcon :name="aiActionIcon" />
+              </AppIconButton>
             </div>
           </div>
           <p
@@ -1129,107 +1090,7 @@ function toggleUnconfirmedInferred(): void {
       </div>
     </AppModal>
 
-    <!-- 提炼为了解 -->
-    <AppModal
-      :open="reextractModalOpen"
-      :title="t('settings_personalization_reextract_title')"
-      :description="t('settings_personalization_reextract_desc')"
-      size="md"
-      :loading="reextractBusy || reextractSaveBusy"
-      @close="closeReextractModal"
-    >
-      <p class="settings-field-row__hint">
-        {{
-          reextractAiConfirm
-            ? t('settings_personalization_privacy_ai')
-            : reextractParsePath === 'template'
-              ? t('settings_personalization_privacy_local')
-              : reextractParsePath === 'ai'
-                ? t('settings_personalization_privacy_ai_done')
-                : reextractParsePath === 'ai_fallback'
-                  ? reextractQuotaCharged
-                    ? t('settings_personalization_privacy_ai_fallback_charged')
-                    : t('settings_personalization_privacy_ai_fallback_free')
-                  : t('settings_personalization_privacy_before')
-        }}
-      </p>
-      <div v-if="reextractAiConfirm" class="settings-field-row__value">
-        <AppButton type="button" variant="text" @click="reextractAiConfirm = false">
-          {{ t('common_cancel') }}
-        </AppButton>
-        <AppButton
-          type="button"
-          variant="filled"
-          :busy="reextractBusy"
-          @click="runReextractParse(true)"
-        >
-          {{ t('settings_personalization_confirm_ai') }}
-        </AppButton>
-      </div>
-      <p class="settings-field-row__hint">{{ t('settings_personalization_reextract_hint') }}</p>
-      <div
-        v-for="cand in reextractCandidates"
-        :key="cand.id"
-        class="settings-field-row settings-personalization-candidate"
-      >
-        <AppCheckbox
-          v-model="cand.selected"
-          :aria-label="t('settings_personalization_chip_candidate_aria')"
-        />
-        <AppInput
-          v-model="cand.text"
-          class="settings-personalization-chip-input"
-          :aria-label="t('settings_personalization_chip_candidate_aria')"
-        />
-        <span
-          class="settings-field-row__hint"
-          :class="{ 'settings-personalization-chip-existing': cand.alreadyExists }"
-        >
-          {{
-            cand.alreadyExists
-              ? t('settings_personalization_chip_existing')
-              : t('settings_personalization_chip_new')
-          }}
-        </span>
-        <span v-if="cand.sensitive" class="settings-field-row__hint">{{
-          t('settings_personalization_sensitive_tag')
-        }}</span>
-        <span v-if="cand.inferred" class="settings-field-row__hint">{{
-          t('settings_personalization_inferred_tag')
-        }}</span>
-      </div>
-      <template #actions>
-        <AppButton type="button" variant="text" @click="closeReextractModal">
-          {{ t('common_cancel') }}
-        </AppButton>
-        <AppButton
-          type="button"
-          variant="filled"
-          :busy="reextractSaveBusy"
-          :disabled="reextractCandidates.filter(c => c.selected).length === 0"
-          @click="handleSaveReextract"
-        >
-          {{ t('settings_personalization_reextract_confirm') }}
-        </AppButton>
-      </template>
-    </AppModal>
-
-    <!-- 优化表达：配额确认 -->
-    <AppConfirmModal
-      :open="optimizeConfirmOpen"
-      :title="t('settings_personalization_optimize_confirm_title')"
-      :cancel-label="t('common_cancel')"
-      :confirm-label="t('settings_personalization_optimize_confirm_btn')"
-      :loading="optimizeBusy"
-      @close="closeOptimizeConfirm"
-      @confirm="confirmOptimizeQuota"
-    >
-      <p class="settings-field-row__hint settings-field-row__hint--block">
-        {{ t('settings_personalization_optimize_confirm_desc') }}
-      </p>
-    </AppConfirmModal>
-
-    <!-- 优化表达：原文 / 改写对照 -->
+    <!-- 优化表达：原文 / 改写对照；小字明示本次已计 1 次配额 -->
     <AppModal
       :open="optimizePreviewOpen"
       :title="t('settings_personalization_optimize_preview_title')"
@@ -1242,6 +1103,9 @@ function toggleUnconfirmedInferred(): void {
       <pre class="settings-personalization-compare">{{ optimizeOriginal }}</pre>
       <p class="settings-field-row__label">{{ t('settings_personalization_optimize_result') }}</p>
       <pre class="settings-personalization-compare">{{ optimizeResult }}</pre>
+      <p class="settings-field-row__hint settings-field-row__hint--block">
+        {{ t('settings_personalization_optimize_quota_hint') }}
+      </p>
       <template #actions>
         <AppButton type="button" variant="text" @click="closeOptimizePreview">
           {{ t('common_cancel') }}
@@ -1401,16 +1265,6 @@ function toggleUnconfirmedInferred(): void {
   color: var(--danger);
 }
 
-.settings-personalization-candidate {
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-.settings-personalization-chip-input {
-  flex: 1;
-  min-width: 128px;
-}
-
 /* E1：语义浅灰圆角 prompt 容器 */
 .settings-personalization-instruction-box {
   position: relative;
@@ -1488,9 +1342,5 @@ function toggleUnconfirmedInferred(): void {
   color: var(--on-surface);
   background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
   overflow: auto;
-}
-
-.settings-personalization-chip-existing {
-  opacity: 0.75;
 }
 </style>

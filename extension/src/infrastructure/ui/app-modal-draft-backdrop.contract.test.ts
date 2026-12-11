@@ -38,10 +38,6 @@ const DRAFT_BEARING_MODAL_HOSTS: ReadonlyArray<{
     reason: 'Vault 手动摘录：正文 + 来源草稿'
   },
   {
-    rel: 'pages/settings/SettingsPersonalizationPanel.vue',
-    reason: '偏好导入 / 重新提炼：粘贴与候选可编辑草稿'
-  },
-  {
     rel: 'pages/shared/BindOtpModal.vue',
     reason: '绑定 OTP：邮箱与验证码输入草稿'
   },
