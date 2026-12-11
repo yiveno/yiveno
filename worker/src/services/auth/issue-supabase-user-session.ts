@@ -32,7 +32,7 @@ export type IssueSupabaseUserSessionResult =
 
 /**
  * 为已认证 userId 铸造一条新 session（独立 refresh）。
- * @param logTag 日志前缀，如 `[Auth] website-session`
+ * @param logTag 日志前缀，如 `[Eval] mint-session`（官网反铸 website-session 已下线；本函数仅 eval 等签发）
  */
 export async function issueSupabaseUserSession(
   env: Env,

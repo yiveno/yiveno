@@ -272,7 +272,7 @@ function startPassiveConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
 /**
  * 官网已登录时把设备接到扩展（手动 / 被动共用）。
  * 1) UI 桥 `request_extension_connect`（零导航）
- * 2) 无 ack → 打开 `/account?connect_extension=1`（被动走后台标签）
+ * 2) 无 ack → 打开 `/login?connect_extension=1`（被动走后台标签）
  * 等到 website_connect_result / handoff 写 device session / 超时。
  */
 async function runAuthConnectWebsite(options: {

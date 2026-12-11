@@ -1,17 +1,60 @@
 ---
-import MainLayout from '../layouts/MainLayout.astro'
-import AppNav from '../components/AppNav.astro'
-import AccountPage from '../components/AccountPage.vue'
+/**
+ * 历史 `/account` 入口：账户页已下线（账户管理在扩展 Settings）。
+ * 官网 `output: 'static'`：构建期无请求 query，须客户端按 URL 分流。
+ * - 接通意图 → `/login`（保留 connect 参）
+ * - 结账回跳 → `/pricing`（保留 checkout 参）
+ * - 其余 → `/pricing`
+ */
 import { en } from '../i18n/en'
-import '../styles/pages.css'
 ---
 
-<MainLayout
-  noindex
-  title={en['account.meta.title']}
-  description={en['account.meta.description']}
-  i18nTitleKey="account.meta.title"
->
-  <AppNav slot="nav" />
-  <AccountPage client:load />
-</MainLayout>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>{en['account.loading']}</title>
+    <script is:inline>
+      ;(function () {
+        try {
+          var params = new URLSearchParams(window.location.search)
+          var wantConnect = params.get('connect_extension') === '1'
+          var extensionId = (params.get('extension_id') || '').trim()
+          var checkout = params.get('checkout')
+          var fromCheckout =
+            checkout === 'return' ||
+            checkout === 'success' ||
+            params.has('payment_id') ||
+            params.has('subscription_id')
+
+          if (wantConnect && extensionId) {
+            var login = new URLSearchParams()
+            login.set('connect_extension', '1')
+            login.set('extension_id', extensionId)
+            window.location.replace('/login?' + login.toString())
+            return
+          }
+
+          if (fromCheckout) {
+            if (!params.get('checkout')) params.set('checkout', 'return')
+            window.location.replace('/pricing?' + params.toString())
+            return
+          }
+
+          if (params.has('extension_connected')) {
+            window.location.replace('/login?' + params.toString())
+            return
+          }
+
+          window.location.replace('/pricing')
+        } catch (e) {
+          window.location.replace('/pricing')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <p>Continuing…</p>
+  </body>
+</html>

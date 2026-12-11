@@ -39,7 +39,7 @@ alwaysApply: true
 - **双线程（ADR-016）：** 明线=找东西体验；暗线=记忆探索；方案五问必过、回归可 N/A；行为≠脑规律；研究笔记在 `dual-thread-notes/`；**禁止**为研究损体验或放松 §5.9；不得把未实现能力写成已上线
 - **云同步面（ADR-017）：** 上云/拉回仅 `text_excerpt`；书签 Memory 本机灌库、不上云、不经云并书签林；Backup 仍含全书签
 - **身份隔离（ADR-018）：** 未登录≟Free 本机能力（书签+摘录）；Pro=摘录换机同步；登录迁移门闸仅未登录无主摘录，禁止静默 absorb；扩展退出清本机账号桶（书签回本地档）；**官网/扩展退出解耦**（各退各的）
-- **同浏览器 UI 桥（ADR-019）：** Port 同步登录 UI / 资料展示；禁止 Port 传 token；可见才刷 DOM；官网→扩展 mint+handoff；扩展→官网 `/auth/from-extension` + `website-session`
+- **同浏览器 UI 桥（ADR-019）：** Port 同步登录 UI / 资料展示；禁止 Port 传 token；可见才刷 DOM；接通只剩官网→扩展 mint+handoff（批 B：反向 `/auth/from-extension` + `website-session` 已下线）
 - **Chromium 双店（ADR-020）：** 同包上 CWS + Edge Add-ons；ID 分离；大陆桌面主路径 Edge；书签本机不跨浏览器合并；禁止侧载 ZIP 当主 CTA
 - **在线默认（ADR-021 / §0.1.4）：** 业务履约默认有网；离线仅薄适配；禁止为「断网找开放页」扩 sprint；Omnibox/规则≠离线产品叙事
 - **Dreaming 派生表（ADR-022）：** `memory_notes` / meta 为独立 IDB store（v5）；L3；Backup 含；v1 本地-only 不上云；只写派生永不改用户原文；无引用不入库；`CLEAR_LOCAL_MEMORY` 连带清；未过离线评估前不进 Recall 主路径

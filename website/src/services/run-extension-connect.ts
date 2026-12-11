@@ -1,6 +1,6 @@
 /**
  * 官网已登录时：用本浏览器会话 mint+handoff 接到扩展。
- * 供 UI 桥零导航 Connect 与 `/account?connect_extension=1` 共用。
+ * 供 UI 桥零导航 Connect 与 `/login?connect_extension=1` 共用。
  */
 
 import { getSession } from './auth'

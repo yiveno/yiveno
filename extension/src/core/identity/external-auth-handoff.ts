@@ -43,27 +43,13 @@ export const ExtensionAuthStatusProbeSchema = z.object({
     .optional()
 })
 
-/**
- * 官网 → 扩展：请求用扩展登录态为官网铸造会话（反向接通；扩展调 Worker，回传 token）。
- * 仅 externally_connectable 官网源；**禁止**经 UI 桥 Port 传 token。
- */
-export const WebsiteSessionRequestSchema = z.object({
-  type: z.literal('YIVENO_WEBSITE_SESSION_REQUEST'), // 官网向扩展要官网会话
-  payload: z
-    .object({
-      nextPath: z.string().min(1).optional() // 官网落地路径提示（扩展可忽略）
-    })
-    .optional()
-})
-
 export const ExternalAuthHandoffMessageSchema = z.union([
   ExternalAuthDeviceHandoffSchema,
   WebsiteAuthProbeHandoffSchema,
-  ExtensionAuthStatusProbeSchema,
-  WebsiteSessionRequestSchema
+  ExtensionAuthStatusProbeSchema
 ])
 
-/** 扩展处理 handoff 后的响应（ok / 错误码；状态/官网会话可附带字段）。 */
+/** 扩展处理 handoff 后的响应（ok / 错误码；状态探测可附带字段）。 */
 export type ExternalAuthHandoffResponse =
   | {
       ok: true
@@ -71,7 +57,7 @@ export type ExternalAuthHandoffResponse =
       userId?: string
       /** STATUS_PROBE：扩展当前会话是否为匿名占位（官网 Connect 据此决定是否覆盖） */
       isAnonymous?: boolean
-      /** STATUS_PROBE / WEBSITE_SESSION_REQUEST：展示用 */
+      /** STATUS_PROBE：展示用 */
       email?: string
       displayName?: string
       /** STATUS_PROBE：扩展实际 API 基址（官网按此注册 device；禁止回传 token） */
@@ -80,9 +66,5 @@ export type ExternalAuthHandoffResponse =
       installId?: string
       /** STATUS_PROBE：当前 deviceId（有 device session 时） */
       deviceId?: string
-      /** 仅 WEBSITE_SESSION_REQUEST 成功时 */
-      accessToken?: string
-      refreshToken?: string
-      expiresAt?: number
     }
   | { ok: false; error: string }

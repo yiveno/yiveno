@@ -47,9 +47,9 @@ async function tryRegisterHandoff(session: Session): Promise<RegisterAndHandoffR
 
 /**
  * 登录成功收尾优先级：
- * 1) 本次从扩展打开（sessionStorage `connect_extension`）→ device-register + handoff + /account
+ * 1) 本次从扩展打开（sessionStorage `connect_extension`）→ device-register + handoff → 登录页接通完成态
  * 2) 有 next（如续付）→ 只回跳官网意图；**不**因 last_extension_id 静默 register
- * 3) 默认 /account；纯官网登录**不**动扩展设备（须显式 Connect / connect_extension）
+ * 3) 默认 /pricing；纯官网登录**不**动扩展设备（须显式 Connect / connect_extension）
  */
 async function finishWithSession(session: Session): Promise<void> {
   const pendingConnect = getPendingExtensionId()
@@ -59,32 +59,32 @@ async function finishWithSession(session: Session): Promise<void> {
     status.value = t('login.status.connectingExtension')
     const handoff = await tryRegisterHandoff(session)
     if (handoff.status === 'ok') {
-      window.location.href = '/account?extension_connected=1'
+      window.location.href = '/login?extension_connected=1'
       return
     }
     if (handoff.status === 'account_mismatch') {
       status.value = t('login.status.connectAccountMismatch')
       window.setTimeout(() => {
-        window.location.href = '/account?extension_connected=0&connect_error=account_mismatch'
+        window.location.href = '/login?extension_connected=0&connect_error=account_mismatch'
       }, 3200)
       return
     }
     status.value = t('login.status.connectFailed')
     window.setTimeout(() => {
-      window.location.href = '/account?extension_connected=0'
+      window.location.href = '/login?extension_connected=0'
     }, 2800)
     return
   }
 
   // 无本次 connect：只完成官网会话。禁止用 last_extension_id 顺带 register
   if (authReturn.next) {
-    const href = buildPostAuthHref('/account')
+    const href = buildPostAuthHref('/pricing')
     console.warn('[AuthCallback] 登录成功，回跳续意图（不 mint 扩展）', { href })
     window.location.href = href
     return
   }
 
-  window.location.href = '/account'
+  window.location.href = '/pricing'
 }
 
 onMounted(async () => {

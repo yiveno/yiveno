@@ -3,7 +3,7 @@
  *
  * - D 方案：`POST /device-register` 发设备 token；设备列表 / 撤销 / 改名；`POST /device-revoke-self`
  * - 旧 `POST /extension-session` → 410（设计 §2.1 推荐 ②）
- * - `POST /website-session`：扩展双栈 Bearer 为官网铸造独立会话
+ * - 旧 `POST /website-session`（扩展→官网反铸）已删除；接通只剩官网→扩展
  * - uninstall-revoke：一次性票撤 device token（payload={userId,deviceId}）
  * - 遗留自建 OAuth（/providers /start /callback）已退役
  */
@@ -24,7 +24,6 @@ import {
   revokeDeviceTokenSelf
 } from '../services/auth/device-token-kv'
 import { getPreferredNameForUser, setPreferredNameForUser } from '../data-access/preferred-name'
-import { mintWebsiteSessionFromExtension } from '../services/auth/mint-website-session'
 import { normalizeBindEmail, type BindOtpKv } from '../services/auth/bind-otp-codes'
 import type { BindOtpLocale } from '../services/auth/bind-otp-mail'
 import {
@@ -117,10 +116,10 @@ authRouter.post('/device-revoke-self', deviceAuth(), async c => {
 /**
  * GET /api/auth/devices
  *
- * 设备列表（扩展 Settings + 官网账户页）。双栈 Bearer；匿名 device → 403。
+ * 设备列表（扩展 Settings）。仅 device Bearer；匿名 device → 403。
  * 索引漂移 id 不返回（逐个核对 `devtok:`）。
  */
-authRouter.get('/devices', deviceAuthOrSupabaseAuth(), async c => {
+authRouter.get('/devices', deviceAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')
@@ -140,10 +139,10 @@ authRouter.get('/devices', deviceAuthOrSupabaseAuth(), async c => {
 /**
  * POST /api/auth/device-revoke
  *
- * 撤销指定设备（body `{ deviceId }`）。双栈 Bearer；匿名拒绝。
+ * 撤销指定设备（body `{ deviceId }`）。仅 device Bearer；匿名拒绝。
  * 仅限本用户；含撤销自身（等同该设备退出）。不存在 / 非本人 → 404。
  */
-authRouter.post('/device-revoke', deviceAuthOrSupabaseAuth(), async c => {
+authRouter.post('/device-revoke', deviceAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')
@@ -181,9 +180,9 @@ authRouter.post('/device-revoke', deviceAuthOrSupabaseAuth(), async c => {
 /**
  * POST /api/auth/device-rename
  *
- * 改设备名（body `{ deviceId, name }`）；双栈 Bearer；匿名拒绝；trim 后空或超 64 → 400。
+ * 改设备名（body `{ deviceId, name }`）；仅 device Bearer；匿名拒绝；trim 后空或超 64 → 400。
  */
-authRouter.post('/device-rename', deviceAuthOrSupabaseAuth(), async c => {
+authRouter.post('/device-rename', deviceAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')
@@ -532,44 +531,6 @@ authRouter.post('/extension-session', async c => {
     },
     410
   )
-})
-
-/**
- * POST /api/auth/website-session
- *
- * Bearer=扩展 access 或 device token。为官网铸造独立会话（反向接通）。
- */
-authRouter.post('/website-session', deviceAuthOrSupabaseAuth(), async c => {
-  const userId = c.get('supabaseUserId')
-  const email = c.get('supabaseUserEmail')
-  try {
-    const result = await mintWebsiteSessionFromExtension(c.env, userId, email)
-    if (!result.ok) {
-      const status =
-        result.error === 'supabase_not_configured'
-          ? 500
-          : result.error === 'email_required'
-            ? 400
-            : 502
-      logErrorMessage('[Auth] website-session 铸造失败', { userId, error: result.error })
-      return c.json({ error: result.error }, status)
-    }
-    info('[Auth] website-session 已返回', { userId })
-    return c.json({
-      success: true,
-      data: {
-        accessToken: result.session.accessToken,
-        refreshToken: result.session.refreshToken,
-        userId: result.session.userId,
-        email: result.session.email,
-        expiresAt: result.session.expiresAt
-      }
-    })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    logErrorMessage('[Auth] website-session 异常', { userId, detail: msg })
-    return c.json({ error: 'website_session_failed' }, 500)
-  }
 })
 
 /**

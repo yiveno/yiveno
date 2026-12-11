@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { billingCycleAriaPressed } from '../billing/billing-cycle-pressed'
 import { getPaidTiers, type Tier } from '../billing/tiers'
 import { isCnMarketHost } from '../geo/resolve-geo-domain-redirect'
 import { t } from '../i18n/t'
 import { buildLoginHref } from '../services/auth-return'
-import { createCheckoutSession, createPortalSession } from '../services/billing'
+import { createCheckoutSession, verifyCheckoutSubscription } from '../services/billing'
+import {
+  captureExtensionConnectParamsFromUrl,
+  getPendingExtensionId
+} from '../services/extension-auth-handoff'
+import { runExtensionConnectFromWebsite } from '../services/run-extension-connect'
 import { getSupabase } from '../services/supabase'
 import { loadUserSubscription } from '../services/subscription'
 import { writeNavIsProCacheOnVerified } from '../services/nav-pro-badge-cache'
@@ -13,13 +18,14 @@ import { writeNavIsProCacheOnVerified } from '../services/nav-pro-badge-cache'
 defineOptions({ name: 'PricingPage' })
 
 type BillingCycle = 'month' | 'year'
+/** 结账回跳提示：禁止把 URL success 当授 Pro */
+type CheckoutReturnHint = 'pending' | 'failed'
 
 const proTier = ref<Tier | null>(getPaidTiers()[0] ?? null)
 const cycle = ref<BillingCycle>('month')
 const checkoutBusy = ref(false)
 const checkoutError = ref('')
-const portalBusy = ref(false)
-const portalError = ref('')
+const checkoutReturnHint = ref<CheckoutReturnHint | null>(null)
 const customerUserId = ref<string | null>(null)
 const accessToken = ref<string | null>(null)
 const isPro = ref(false)
@@ -30,6 +36,7 @@ const isPro = ref(false)
 const authSettled = ref(false)
 /** 大陆市场域名：展示换汇旁注（仍只标 USD 锚点） */
 const showFxNote = ref(false)
+let checkoutPollTimer: ReturnType<typeof setTimeout> | null = null
 
 const intervalLabel = computed(() =>
   cycle.value === 'month' ? t('pricing.interval.month') : t('pricing.interval.year')
@@ -130,39 +137,108 @@ async function resumeSubscribeIntentIfNeeded(): Promise<void> {
   await subscribePro()
 }
 
-async function openPortal(): Promise<void> {
-  if (!accessToken.value) return
-  portalError.value = ''
-  portalBusy.value = true
-  try {
-    const url = await createPortalSession(accessToken.value)
-    if (!url) {
-      console.warn('[Pricing] portal-session refused')
-      portalError.value = t('pricing.error.portal_refused')
-      return
-    }
-    window.location.assign(url)
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err)
-    console.error('[Pricing] portal-session network/failed', detail)
-    portalError.value = t('pricing.error.portal_network')
-  } finally {
-    portalBusy.value = false
+function isFailedCheckoutStatus(status: string | null): boolean {
+  if (!status) return false
+  return status === 'failed' || status === 'expired'
+}
+
+/**
+ * 消费结账回跳 query（含 Dodo 追加的 id/status），避免刷新重复提示。
+ * 兼容旧 `checkout=success`（历史 return_url / `/welcome` 301）。
+ */
+function consumeCheckoutReturnParams(): {
+  fromCheckout: boolean
+  dodoStatus: string | null
+  subscriptionId: string | null
+} {
+  const params = new URLSearchParams(window.location.search)
+  const checkout = params.get('checkout')
+  const fromMarker = checkout === 'return' || checkout === 'success'
+  const hasDodoIds = params.has('payment_id') || params.has('subscription_id')
+  const dodoStatus = params.get('status')?.trim().toLowerCase() || null
+  const subscriptionId = params.get('subscription_id')?.trim() || null
+  if (!fromMarker && !hasDodoIds) {
+    return { fromCheckout: false, dodoStatus: null, subscriptionId: null }
   }
+  const clean = new URL(window.location.href)
+  for (const key of [
+    'checkout',
+    'payment_id',
+    'subscription_id',
+    'status',
+    'email',
+    'license_key'
+  ]) {
+    clean.searchParams.delete(key)
+  }
+  window.history.replaceState({}, '', clean.pathname + clean.search)
+  return { fromCheckout: true, dodoStatus, subscriptionId }
+}
+
+const checkoutReturnHintText = computed(() => {
+  if (checkoutReturnHint.value === 'failed') {
+    return t('pricing.checkout.failed')
+  }
+  if (checkoutReturnHint.value === 'pending') {
+    return t('pricing.checkout.pending')
+  }
+  return ''
+})
+
+function dismissCheckoutReturnHint(): void {
+  checkoutReturnHint.value = null
 }
 
 onMounted(async () => {
   showFxNote.value = isCnMarketHost(window.location.hostname)
+  captureExtensionConnectParamsFromUrl()
+  const { fromCheckout, dodoStatus, subscriptionId } = consumeCheckoutReturnParams()
+  if (fromCheckout) {
+    checkoutReturnHint.value = isFailedCheckoutStatus(dodoStatus) ? 'failed' : 'pending'
+  }
+
   try {
     const supabase = await getSupabase()
     const { data } = await supabase.auth.getSession()
     customerUserId.value = data.session?.user.id ?? null
     accessToken.value = data.session?.access_token ?? null
+
+    if (!data.session?.user && fromCheckout) {
+      const next = new URLSearchParams()
+      next.set('checkout', 'return')
+      if (isFailedCheckoutStatus(dodoStatus)) next.set('status', 'failed')
+      if (subscriptionId) next.set('subscription_id', subscriptionId)
+      window.location.replace(buildLoginHref(`/pricing?${next.toString()}`))
+      return
+    }
+
     if (data.session?.access_token) {
+      if (fromCheckout && subscriptionId && checkoutReturnHint.value === 'pending') {
+        const verified = await verifyCheckoutSubscription(data.session.access_token, subscriptionId)
+        if (verified.status === 'failed') {
+          console.warn('[Pricing] checkout verify failed', { subscriptionId })
+          checkoutReturnHint.value = 'failed'
+        }
+      }
       const result = await loadUserSubscription(data.session.access_token)
       if (result.status === 'ok') {
         isPro.value = result.isPro
         writeNavIsProCacheOnVerified(result.isPro)
+        if (result.isPro && checkoutReturnHint.value === 'pending') {
+          checkoutReturnHint.value = null
+        }
+      }
+      if (fromCheckout && !isPro.value && checkoutReturnHint.value === 'pending') {
+        checkoutPollTimer = setTimeout(() => {
+          checkoutPollTimer = null
+          void loadUserSubscription(data.session!.access_token).then(again => {
+            if (again.status === 'ok' && again.isPro && checkoutReturnHint.value === 'pending') {
+              isPro.value = true
+              writeNavIsProCacheOnVerified(true)
+              checkoutReturnHint.value = null
+            }
+          })
+        }, 2500)
       }
     }
   } catch (err) {
@@ -171,7 +247,21 @@ onMounted(async () => {
     // 无论对账成败：customerUserId / isPro 已定稿，一次切到真实 CTA
     authSettled.value = true
   }
+
+  // 结账回跳顺带 Connect：有 pending 扩展 id 则原地正向接通（不挡定价 CTA）
+  const pendingExt = getPendingExtensionId()
+  if (pendingExt && customerUserId.value) {
+    void runExtensionConnectFromWebsite(pendingExt, { announceViaBridge: true })
+  }
+
   await resumeSubscribeIntentIfNeeded()
+})
+
+onUnmounted(() => {
+  if (checkoutPollTimer) {
+    clearTimeout(checkoutPollTimer)
+    checkoutPollTimer = null
+  }
 })
 </script>
 
@@ -205,8 +295,14 @@ onMounted(async () => {
       <p v-if="showFxNote" class="pricing-page__fx-note">{{ fxNote }}</p>
     </header>
 
-    <p v-if="checkoutError || portalError" class="ui-banner" role="alert">
-      {{ checkoutError || portalError }}
+    <p v-if="checkoutReturnHintText" class="ui-banner" role="status">
+      {{ checkoutReturnHintText }}
+      <button type="button" class="ui-banner__dismiss" @click="dismissCheckoutReturnHint">
+        {{ t('pricing.checkout.dismiss') }}
+      </button>
+    </p>
+    <p v-if="checkoutError" class="ui-banner" role="alert">
+      {{ checkoutError }}
     </p>
 
     <div class="plans">
@@ -246,15 +342,9 @@ onMounted(async () => {
           >
             <span class="plan__cta-skel-bar" aria-hidden="true" />
           </button>
-          <button
-            v-else-if="isPro"
-            class="ui-btn ui-btn--block"
-            type="button"
-            :disabled="portalBusy"
-            @click="openPortal"
-          >
-            {{ portalBusy ? t('pricing.pro.opening') : t('pricing.pro.manage') }}
-          </button>
+          <p v-else-if="isPro" class="plan__manage-note">
+            {{ t('pricing.pro.manage_in_extension') }}
+          </p>
           <button
             v-else
             class="ui-btn ui-btn--primary ui-btn--block"
@@ -279,6 +369,14 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.plan__manage-note {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: center;
+}
+
 .pricing-page__hero {
   text-align: center;
   margin-bottom: clamp(var(--space-xl), 5vw, var(--space-2xl));

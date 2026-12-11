@@ -492,12 +492,12 @@ describe('external auth handoff（device）', () => {
     ).toBe(true)
   })
 
-  it('官网会话请求：扩展未登录 → 失败', async () => {
+  it('已删除的反向接通消息 → invalid_handoff_payload', async () => {
     const result = await applyExternalAuthHandoff({
       type: 'YIVENO_WEBSITE_SESSION_REQUEST',
       payload: { nextPath: '/account' }
     })
-    expect(result).toEqual({ ok: false, error: 'not_signed_in' })
+    expect(result).toEqual({ ok: false, error: 'invalid_handoff_payload' })
   })
 
   it('register 只挂一次监听', () => {

@@ -58,3 +58,7 @@
 | 仅聚焦再 probe | 不够「官网一退 Connect 马上没」；且难扩资料同步 |
 | 云端总线       | 超出同浏览器 + UI 范围；成本高                  |
 | 定时互探       | 空转、SW 噪音、复杂度高                         |
+
+## 取代说明（批 B · 2026-12）
+
+反向接通（`/auth/from-extension` + `YIVENO_WEBSITE_SESSION_REQUEST` + Worker `POST /api/auth/website-session`）已下线。接通只剩**官网→扩展**正向路径；扩展头像改开 Settings 账户分区。上文「扩展→官网 Open account」历史描述保留作考古，**不再**为现行 Normative。

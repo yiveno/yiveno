@@ -1,9 +1,8 @@
 /**
- * 官网产品页打开：login / account 走 {@link focusOrOpenTab}（有则聚焦，无则新建）。
+ * 官网产品页打开：login / Connect 回退走 {@link focusOrOpenTab}（有则聚焦，无则新建）。
  * logout：例外——不抢焦点，优先改址任一官网页。
  *
- * 账户/登录复用同一 session tabId：反向接通常会落到 `/login`，若只认
- * `/auth/from-extension` 会每次新建，堆出多份「Sign in」。
+ * 账户管理已迁入扩展 Settings；头像入口不再开官网账户页。
  */
 
 import {
@@ -11,12 +10,10 @@ import {
   isSameOriginPathTabUrl,
   normalizeUrlPathname
 } from '@/infrastructure/browser/focus-or-open-tab'
-import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
-import { getAuthSession } from '@/infrastructure/identity/auth-session-service'
-import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import { focusOrOpenSettingsTab } from '@/infrastructure/browser/extension-tab'
 import { logger } from '@/infrastructure/logging/logger'
 
-/** 官网账户/登录流共用：from-extension → login/account 跳转后仍聚焦同一标签。 */
+/** 官网登录/接通流共用：login 跳转后仍聚焦同一标签。 */
 const WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY = 'yiveno.websiteAccountAuthTabId'
 
 /** 从官网环境读取站点根 URL。 */
@@ -26,111 +23,38 @@ export function getWebsiteBaseUrl(): string {
 }
 
 /**
- * 账户接通相关页：from-extension / login / account（同 origin）。
- * from-extension 失败或需转正时常 `replace` 到 `/login?next=/account`。
+ * 官网接通相关页：login（同 origin）。
+ * 历史 `/account` / `/auth/from-extension` 已下线，不再当作可复用标签。
  */
 export function isWebsiteAccountAuthFlowTabUrl(tabUrl: string, originBase: string): boolean {
-  return (
-    isSameOriginPathTabUrl(tabUrl, originBase, '/auth/from-extension') ||
-    isSameOriginPathTabUrl(tabUrl, originBase, '/login') ||
-    isSameOriginPathTabUrl(tabUrl, originBase, '/account')
-  )
+  return isSameOriginPathTabUrl(tabUrl, originBase, '/login')
 }
 
 /**
- * 打开官网账户页（扩展已登录）。
- * - 桥态显示官网已是同一 userId → 直接 `/account`
- * - 否则 → `/auth/from-extension` 反向接通（扩展铸官网会话）后再进账户页
+ * 打开扩展 Settings 账户分区（取代旧官网账户页 / 反向接通）。
  */
-export async function openWebsiteAccountPage(): Promise<void> {
-  const extensionId = chrome.runtime.id
-  const base = getWebsiteBaseUrl()
-  let useReverseHandoff = true
-  try {
-    // 优先真实 device.userId；匿名占位回退 legacy auth session
-    const [device, session, websiteUi] = await Promise.all([
-      getDeviceSession(),
-      getAuthSession(),
-      readWebsiteAuthUiState()
-    ])
-    const extUserId =
-      device?.userId && device.isAnonymous !== true ? device.userId.trim() : session?.userId?.trim()
-    if (extUserId && websiteUi?.signedIn === true && websiteUi.userId?.trim() === extUserId) {
-      useReverseHandoff = false
-    }
-  } catch (error) {
-    logger.warn('Auth', '打开账户页前读官网 UI 态失败，走反向接通', error)
+export async function openExtensionAccountSettings(): Promise<void> {
+  logger.info('Auth', '打开扩展 Settings 账户分区')
+  const ok = await focusOrOpenSettingsTab({ section: 'account' })
+  if (!ok) {
+    throw new Error('open_settings_account_failed')
   }
-
-  if (!useReverseHandoff) {
-    const url = new URL('/account', `${base}/`)
-    url.searchParams.set('extension_id', extensionId)
-    await focusOrOpenTab({
-      targetUrl: url.toString(),
-      match: {
-        kind: 'predicate',
-        match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
-      },
-      canKeepExistingUrl: current => {
-        const path = normalizeUrlPathname(current.pathname)
-        // 仅同 extension 的 /account 可原样保留；/login、from-extension 须改址
-        if (path === '/account') {
-          return current.searchParams.get('extension_id') === extensionId
-        }
-        return false
-      },
-      sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
-      logScope: 'Auth'
-    })
-    return
-  }
-
-  const url = new URL('/auth/from-extension', `${base}/`)
-  url.searchParams.set('extension_id', extensionId)
-  url.searchParams.set('next', '/account')
-  logger.info('Auth', '打开官网反向接通页', { next: '/account' })
-  await focusOrOpenTab({
-    targetUrl: url.toString(),
-    match: {
-      kind: 'predicate',
-      match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
-    },
-    canKeepExistingUrl: current => {
-      const path = normalizeUrlPathname(current.pathname)
-      if (path === '/auth/from-extension') {
-        return current.searchParams.get('extension_id') === extensionId
-      }
-      if (path === '/account') {
-        return current.searchParams.get('extension_id') === extensionId
-      }
-      // 空登录表单不可保留；仅带 connect 参的 /login 可复用
-      if (path === '/login') {
-        return (
-          current.searchParams.get('connect_extension') === '1' &&
-          current.searchParams.get('extension_id') === extensionId
-        )
-      }
-      return false
-    },
-    sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
-    logScope: 'Auth'
-  })
 }
 
-/** 构造 `/account?connect_extension=1&extension_id=…`（Connect 回退与被动接通共用）。 */
-function buildWebsiteAccountConnectUrl(): string {
-  const url = new URL('/account', `${getWebsiteBaseUrl()}/`)
+/** 构造 `/login?connect_extension=1&extension_id=…`（Connect 回退与被动接通共用）。 */
+function buildWebsiteConnectUrl(): string {
+  const url = new URL('/login', `${getWebsiteBaseUrl()}/`)
   url.searchParams.set('connect_extension', '1')
   url.searchParams.set('extension_id', chrome.runtime.id)
   return url.toString()
 }
 
 /**
- * Connect 回退：打开/聚焦 `/account?connect_extension=1&extension_id=…` 原地 mint。
- * **不**进 `/login`（避免已登录仍出 Google 壳）。
+ * Connect 回退：打开/聚焦 `/login?connect_extension=1&extension_id=…`。
+ * 已登录时 LoginForm 原地正向接通并落完成态；未登录走登录表单。
  */
 export async function openWebsiteAccountConnectPage(): Promise<void> {
-  const target = buildWebsiteAccountConnectUrl()
+  const target = buildWebsiteConnectUrl()
   const base = getWebsiteBaseUrl()
 
   const result = await focusOrOpenTab({
@@ -140,7 +64,7 @@ export async function openWebsiteAccountConnectPage(): Promise<void> {
       match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
     },
     canKeepExistingUrl: current =>
-      normalizeUrlPathname(current.pathname) === '/account' &&
+      normalizeUrlPathname(current.pathname) === '/login' &&
       current.searchParams.get('connect_extension') === '1' &&
       current.searchParams.get('extension_id') === chrome.runtime.id,
     sessionKey: WEBSITE_ACCOUNT_AUTH_TAB_SESSION_KEY,
@@ -153,12 +77,12 @@ export async function openWebsiteAccountConnectPage(): Promise<void> {
 }
 
 /**
- * 被动接通回退：后台新建账户接通页，绝不聚焦、绝不复用/改址已有标签。
+ * 被动接通回退：后台新建接通页，绝不聚焦、绝不复用/改址已有标签。
  * @returns 新建 tabId；无 tabId 时返回 null
  */
 export async function openWebsiteAccountConnectPagePassive(): Promise<number | null> {
   const result = await focusOrOpenTab({
-    targetUrl: buildWebsiteAccountConnectUrl(),
+    targetUrl: buildWebsiteConnectUrl(),
     match: {
       kind: 'predicate',
       match: () => false
@@ -202,13 +126,11 @@ export async function openWebsiteLoginPage(url?: string): Promise<void> {
     targetUrl: target,
     match: {
       kind: 'predicate',
-      // 与账户流共用：头像反向接通落到 /login 后，未登录入口也应复用同一标签
       match: tabUrl => isWebsiteAccountAuthFlowTabUrl(tabUrl, base)
     },
     canKeepExistingUrl: current => {
       const path = normalizeUrlPathname(current.pathname)
       if (path !== '/login') {
-        // 已在 from-extension / account：改址到目标 login（补 connect 参）
         return false
       }
       if (wantConnect && current.searchParams.get('connect_extension') !== '1') {

@@ -388,39 +388,39 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/auth/devices',
     routePathLiteral: '/devices',
     routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'authRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/auth/devices'],
-    note: '扩展 Settings + 官网账户页；正式账号；保留 supabase 旧路'
+    note: '扩展 Settings；正式账号；官网 supabase 旧路已删'
   },
   {
     method: 'POST',
     path: '/api/auth/device-revoke',
     routePathLiteral: '/device-revoke',
     routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'authRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/auth/device-revoke'],
-    note: '撤销指定设备；正式账号；保留 supabase 旧路'
+    note: '撤销指定设备；正式账号；仅 deviceAuth'
   },
   {
     method: 'POST',
     path: '/api/auth/device-rename',
     routePathLiteral: '/device-rename',
     routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'authRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/auth/device-rename'],
-    note: '改设备名；正式账号；保留 supabase 旧路'
+    note: '改设备名；正式账号；仅 deviceAuth'
   },
   {
     method: 'GET',
@@ -453,25 +453,13 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/billing/portal-session',
     routePathLiteral: '/portal-session',
     routeFile: 'routes/billing.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'billingRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/billing/portal-session'],
-    note: 'Dodo Customer Portal；正式 Pro；保留 supabase 旧路'
-  },
-  {
-    method: 'POST',
-    path: '/api/auth/website-session',
-    routePathLiteral: '/website-session',
-    routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
-    middlewareMount: 'per_route',
-    routerVar: 'authRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
-    extensionPathLiterals: ['/api/auth/website-session']
+    note: 'Dodo Customer Portal；正式 Pro；仅扩展 deviceAuth'
   },
   {
     method: 'POST',

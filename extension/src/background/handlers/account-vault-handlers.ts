@@ -395,7 +395,7 @@ function buildSubscriptionUrls(accountId: string | null): {
 } {
   return {
     upgradeUrl: accountId ? `${getWebsiteBaseUrl()}/pricing` : null,
-    manageUrl: `${getWebsiteBaseUrl()}/account`
+    manageUrl: `${getWebsiteBaseUrl()}/pricing`
   }
 }
 

@@ -136,7 +136,7 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     expect(((await revoke.json()) as { error?: string }).error).toBe('anonymous_not_allowed')
   })
 
-  test('supabase JWT 旧路 → GET /devices 仍放行', async () => {
+  test('supabase JWT 旧路 → GET /devices 401（官网账户页已下线）', async () => {
     const userId = '44444444-4444-4444-8444-444444444444'
     const spy = spyOn(verifyMod, 'verifySupabaseAccessToken').mockResolvedValue({
       ok: true,
@@ -150,10 +150,8 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
         { headers: { authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.supabase.old' } },
         env
       )
-      expect(res.status).toBe(200)
-      const body = (await res.json()) as { success?: boolean }
-      expect(body.success).toBe(true)
-      expect(spy).toHaveBeenCalled()
+      expect(res.status).toBe(401)
+      expect(spy).not.toHaveBeenCalled()
     } finally {
       spy.mockRestore()
     }

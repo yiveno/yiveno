@@ -34,7 +34,7 @@
   /* 浅底卡片 / 输入框（原 --surface-white 浅色用途） */
   --surface-card: #fff;
   /*
-   * 官网仍引用 --surface-white（FromExtensionAuth / home-deferred）；
+   * 官网仍引用 --surface-white（home-deferred 等）；
    * 扩展组件层已迁 --surface-card / --on-inverse。保留别名，值不变。
    */
   --surface-white: #fff;

@@ -14,7 +14,7 @@
 2. 登录方式（并列）：Email OTP / Google / Microsoft（细节同下表）。
 3. 若本次带接通参数 `connect_extension=1`：官网用当前 access 调 Worker `POST /api/auth/device-register`（`mode=website_connect`）签发 device token → **交接**（`YIVENO_AUTH_DEVICE_HANDOFF`）。多设备可并存（软上限 20）；**无** 409 / 挤掉弹窗。
 4. 纯官网登录（无接通参数）**不**改扩展设备；扩展靠 Connect / UI 桥接通（ADR-018 / ADR-019）。
-5. 反向接通：扩展 device Bearer → `POST /api/auth/website-session`（匿名无 email → `email_required`）。
+5. ~~反向接通~~（批 B 已下线）：不再提供 `POST /api/auth/website-session` / `/auth/from-extension`；账户管理在扩展 Settings。
 6. **统一绑定（ADR-029）：** 匿名试用在扩展内绑邮箱——发 OTP → 验码 → 分叉 **promote**（邮箱未注册，同 `userId` 原地升级）或 **claim**（邮箱已注册，签发目标账号新 device token）。`POST /api/auth/promote` **必填** `claimToken`（无兼容期）；旧无 token 调用 → **401**。
 7. 账户页 **Devices**：列表 / 改名 / 撤销（官网 JWT）。
 8. 匿名超期清理：周日 UTC 03:00 cron（默认 dry-run）→ 撤 device / meta / 配额 KV → Admin `deleteUser`（见下「匿名生命周期」· ADR-028）。
@@ -115,7 +115,7 @@ A: **自动关联（Automatic linking）默认始终开启，Dashboard 没有开
 
 ### Q: 设备注册 / 反向接通为什么有时要求 email？
 
-A: **官网→扩展** `device-register`（`website_connect`）可用匿名官网会话签发 device token。**扩展→官网** `website-session` 仍依赖带 email 的用户才能铸官网会话；匿名无 email → `email_required`（引导转正）。勿把两条路径的 email 要求混为一谈。
+A: **官网→扩展** `device-register`（`website_connect`）可用匿名官网会话签发 device token。**扩展→官网反铸已下线**（批 B）；匿名试用转正走 bind OTP，不经 website-session。
 
 ---
 
@@ -187,13 +187,13 @@ flowchart TD
 
 **入口对照（勿混）：**
 
-| 入口       | 代码路径                                                        | 何时用                                     |
-| ---------- | --------------------------------------------------------------- | ------------------------------------------ |
-| Sign in    | `AUTH_SIGN_IN` → `/login?connect_extension=1`                   | 扩展**未**登录；须用户在官网完成 OTP/OAuth |
-| Connect    | `AUTH_CONNECT_WEBSITE` → UI 桥或 `/account?connect_extension=1` | 官网**已**登录；**禁止**先开登录壳         |
-| 纯官网登录 | `/login` 无接通参数                                             | **不**注册、**不**改扩展设备               |
+| 入口       | 代码路径                                                      | 何时用                                     |
+| ---------- | ------------------------------------------------------------- | ------------------------------------------ |
+| Sign in    | `AUTH_SIGN_IN` → `/login?connect_extension=1`                 | 扩展**未**登录；须用户在官网完成 OTP/OAuth |
+| Connect    | `AUTH_CONNECT_WEBSITE` → UI 桥或 `/login?connect_extension=1` | 官网**已**登录；**禁止**先开登录壳         |
+| 纯官网登录 | `/login` 无接通参数                                           | **不**注册、**不**改扩展设备               |
 
-**故意不画：** 扩展→官网 `website-session`；登录迁移三选一；账户页 Devices 管理；卸载落地页全时序。
+**故意不画：** 登录迁移三选一；卸载落地页全时序。（扩展→官网 website-session / 官网账户页 Devices：批 B 已删，勿再画）
 
 ---
 

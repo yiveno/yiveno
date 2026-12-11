@@ -9,6 +9,7 @@ import { verifyCheckoutSubscription } from '../services/billing/checkout-verify'
 import { parseBillingPlanId, resolveDodoProductId } from '../services/billing/plans'
 import { getLatestUserSubscriptionRow } from '../data-access/supabase'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
+import { deviceAuth } from '../middleware/device-auth'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { supabaseAuth } from '../middleware/supabase-auth'
@@ -79,8 +80,8 @@ billingRouter.post('/checkout-session', async c => {
     userId,
     productId,
     email,
-    // 回跳账户页（中性标记）：成败由 Dodo 追加的 status + 投影对账判定；产品致谢归欢迎信
-    returnUrl: `${websiteBase(c.env)}/account?checkout=return`
+    // 回跳定价页（中性标记）：成败由 Dodo 追加的 status + 投影对账判定；产品致谢归欢迎信
+    returnUrl: `${websiteBase(c.env)}/pricing?checkout=return`
   })
   if (!result.ok) {
     return c.json(
@@ -130,10 +131,10 @@ billingRouter.post('/checkout/verify', async c => {
 
 /**
  * POST /api/billing/portal-session
- * 双栈 Bearer；匿名拒绝；须有效 Pro + Dodo customer，否则诚实归因。
- * 官网旧 supabase 路径与扩展正式 device 路径并存（批 B 再收官网侧）。
+ * 仅 device Bearer；匿名拒绝；须有效 Pro + Dodo customer，否则诚实归因。
+ * 官网账户页已下线；管套餐走扩展 Settings → Dodo portal。
  */
-billingRouter.post('/portal-session', deviceAuthOrSupabaseAuth(), async c => {
+billingRouter.post('/portal-session', deviceAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')
@@ -151,7 +152,7 @@ billingRouter.post('/portal-session', deviceAuthOrSupabaseAuth(), async c => {
   }
 
   info('[Billing] 创建 portal-session', { userId })
-  const result = await createDodoPortalSession(c.env, customerId, `${websiteBase(c.env)}/account`)
+  const result = await createDodoPortalSession(c.env, customerId, `${websiteBase(c.env)}/pricing`)
   if (!result.ok) {
     return c.json(
       { error: result.reason === 'not_configured' ? 'dodo_not_configured' : 'portal_failed' },

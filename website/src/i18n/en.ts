@@ -21,11 +21,17 @@ export const en = {
     "The check couldn't run. You can close this tab — Yiveno keeps working on this device, and cloud features will wait until the check passes. You can try again from Yiveno's settings.",
 
   'login.title': 'Sign in to Yiveno',
-  'login.hint.redirecting': 'Taking you to your account…',
+  'login.hint.redirecting': 'Continuing…',
   'login.hint.subscribe':
     "Sign in to continue checkout. We'll bring you back to pricing to finish.",
   'login.hint.extension':
     "Connect this extension to your account. What you've saved stays on this device — sync is optional.",
+  'login.connect_done.title': 'Extension connected',
+  'login.connect_done.lede':
+    'This browser’s extension is connected to your account. You can close this tab and go back to Yiveno.',
+  'login.connect_done.guide':
+    'Manage account, devices, and your plan in the extension: Settings → Account.',
+  'login.connect_done.pricing': 'View pricing',
   'login.hint.default':
     "For account and billing. What you've saved stays on this device — sync is optional.",
 
@@ -167,110 +173,22 @@ export const en = {
   'pricing.pro.f2': 'Cloud sync across devices',
   'pricing.pro.f3': 'Higher limit for cloud clue help',
   'pricing.pro.f4': 'Higher daily limit for smarter matching in the cloud',
-  'pricing.pro.manage': 'Manage subscription',
+  'pricing.pro.manage_in_extension':
+    'Manage your subscription in the extension: Settings → Account.',
   'pricing.pro.subscribe': 'Subscribe',
   'pricing.pro.sign_in_subscribe': 'Sign in to subscribe',
   'pricing.pro.opening': 'Opening…',
+  'pricing.checkout.pending':
+    'Checking your checkout. If you paid, Pro usually shows within a few seconds — refresh if the plan below still says Free.',
+  'pricing.checkout.failed': "Payment didn't go through. You can try Subscribe again.",
+  'pricing.checkout.dismiss': 'Dismiss',
   'pricing.error.already_pro': 'This account already has Pro. Manage it from your subscription.',
   'pricing.error.checkout_failed': 'Could not start checkout. Try again.',
-  'pricing.error.portal_network': "Couldn't reach billing. Check your connection and try again.",
-  'pricing.error.portal_refused':
-    "Couldn't open subscription management right now. Try again in a moment.",
+
   'pricing.footnote':
     'Roadmap only (not for sale): Power User, Team. Displayed totals are list prices before tax. Checkout happens on our secure checkout page after you sign in.',
 
-  'account.meta.title': 'Account · Yiveno',
-  'account.meta.description': 'Your Yiveno account, plan, and billing.',
-  'account.sign_out': 'Sign out',
-  'account.sign_out_scope_hint':
-    'This signs out only this browser. Your extension stays signed in.',
-  'account.cancel': 'Cancel',
-  'account.plan_heading': 'Plan',
-  'from_extension.title': 'Continue on the website',
-  'from_extension.loading': 'Checking your extension…',
-  'from_extension.already_signed_in': 'Already signed in',
-  'from_extension.copy_switch':
-    'The website is signed in with a different account. Continue will switch this browser to your extension account.',
-  'from_extension.switch_warn':
-    'Continuing replaces the website session on this browser. Your extension login is unchanged.',
-  'from_extension.extension_account': 'Extension account',
-  'from_extension.website_account': 'Website account now',
-  'from_extension.unknown_account': 'Signed-in account',
-  'from_extension.anonymous_extension': 'Extension not signed in',
-  'from_extension.continue': 'Switch to the extension account',
-  'from_extension.keep_current': 'Keep the website account',
-  'from_extension.signed_in_via_extension': 'Signed in via the extension as {account}',
-  'from_extension.signing_in': 'Signing you in…',
-  'from_extension.missing_extension': 'Missing extension. Open Account from the Yiveno side panel.',
-  'from_extension.extension_not_signed_in':
-    'The extension is not signed in. Sign in there first, then try again.',
-  'from_extension.error_mint': 'Could not sign in from the extension. Try Sign in on this page.',
-  'from_extension.error_email_required':
-    'This extension is still in anonymous trial. Add an email in the extension first, then open Account again.',
-  'from_extension.error_save': 'Could not save the website session.',
-  'account.devices_heading': 'Devices',
-  'account.devices_loading': 'Loading devices…',
-  'account.devices_empty': 'No extension devices yet. Connect from the extension to add one.',
-  'account.devices_load_error': "Couldn't load devices. Try again.",
-  'account.devices_name': 'Name',
-  'account.devices_last_seen': 'Last active',
-  'account.devices_created': 'Created',
-  'account.devices_rename': 'Rename',
-  'account.devices_rename_aria': 'Rename {name}',
-  'account.devices_rename_save': 'Save',
-  'account.devices_rename_cancel': 'Cancel',
-  'account.devices_rename_invalid': 'Enter a name up to 64 characters.',
-  'account.devices_revoke': 'Revoke',
-  'account.devices_revoke_aria': 'Revoke {name}',
-  'account.devices_revoke_confirm':
-    'Revoke this device? The extension on that browser will sign out next time it talks to Yiveno.',
-  'account.devices_revoke_confirm_current':
-    'This is the device your browser is using right now. Revoking it will sign the extension out on this computer.',
-  'account.devices_revoke_busy': 'Revoking…',
-  'account.devices_revoke_error': "Couldn't revoke that device. Try again.",
-  'account.devices_current': 'This device',
-  'account.devices_env_dev': 'Development',
-  'account.devices_env_prod': 'Production',
-  'account.devices_env_unknown': 'Extension ·{suffix}',
-  'account.time.just_now': 'Just now',
-  'account.time.minutes_ago': '{count} minutes ago',
-  'account.time.hours_ago': '{count} hours ago',
-  'account.time.days_ago': '{count} days ago',
-  'account.checking_plan': 'Checking your plan…',
-  'account.plan.pro': 'Pro',
-  'account.plan.free': 'Free',
-  'account.plan.load_failed': "Couldn't load plan",
-  'account.plan.updating': 'Updating…',
-  'account.plan.verify_error':
-    "We couldn't verify your plan right now. Your paid access is unchanged if you already subscribe.",
-  'account.plan.renews': 'Renews {date}',
-  'account.plan.pro_until': 'Pro until {datetime} (local time)',
-  'account.plan.status.active': 'Active',
-  'account.plan.status.past_due': 'Past due',
-  'account.plan.status.cancelled': 'Cancelled',
-  'account.plan.status.expired': 'Expired',
-  'account.plan.status.paused': 'Paused',
-  'account.plan.status.inactive': 'Inactive',
-  'account.plan.status.unknown': 'Unknown status',
-  'account.retry': 'Retry',
-  'account.upgrade': 'Upgrade to Pro',
-  'account.manage': 'Manage subscription',
-  'account.view_pricing': 'View pricing',
-  'account.opening': 'Opening…',
   'account.loading': 'Loading…',
-  'account.dismiss': 'Dismiss',
-  'account.provider.unknown': 'Unknown',
-  'account.provider.google': 'Google',
-  'account.provider.microsoft': 'Microsoft',
-  'account.provider.email': 'Email',
-  'account.checkout.pending':
-    'Checking your checkout. If you paid, Pro usually shows within a few seconds — refresh if the plan below still says Free.',
-  'account.checkout.failed': "Payment didn't go through. You can try Upgrade to Pro again.",
-  'account.checkout.error': 'Could not start checkout. Try again.',
-  'account.error.portal_network': "Couldn't reach billing. Check your connection and try again.",
-  'account.error.portal_refused':
-    "Couldn't open subscription management right now. Try again in a moment.",
-  'account.date.unknown': 'Unknown',
 
   'privacy.meta.title': 'Privacy Policy · Yiveno',
   'privacy.meta.description':

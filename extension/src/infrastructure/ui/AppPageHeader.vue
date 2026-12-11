@@ -10,7 +10,7 @@ import {
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pages'
-import { openWebsiteAccountPage } from '@/infrastructure/browser/website-page'
+import { openExtensionAccountSettings } from '@/infrastructure/browser/website-page'
 import { t } from '@/infrastructure/i18n/t'
 import {
   authSignIn,
@@ -275,7 +275,7 @@ async function handleOpenAccount() {
   accountBusy.value = true
   try {
     if (signedIn.value) {
-      await openWebsiteAccountPage()
+      await openExtensionAccountSettings()
       return
     }
     const response = await authSignIn()

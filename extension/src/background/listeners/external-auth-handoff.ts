@@ -1,6 +1,7 @@
 /**
- * 接收官网回传的 device handoff / 探测 / 反向接通请求。
+ * 接收官网回传的 device handoff / 探测请求（正向接通）。
  * device 写入：不静默 absorb（ADR-018 门闸由 UI 处理）。
+ * 反向接通 `YIVENO_WEBSITE_SESSION_REQUEST` 已删除。
  */
 
 import { scheduleSilentMemoryEmbeddingMaintenance } from '@/application/memory/ensure-memory-embedding-maintenance'
@@ -18,7 +19,6 @@ import {
   getExtensionApiBaseUrl,
   probeDeviceSessionAlive
 } from '@/infrastructure/auth/device-session-revalidate'
-import { requestWebsiteSessionFromExtension } from '@/infrastructure/auth/website-session-from-extension'
 import { resolveWebsiteAuthProbeFromExternal } from '@/infrastructure/auth/website-auth-probe'
 import { clearAnonExchange401Backoff } from '@/infrastructure/identity/anon-exchange-401-backoff-service'
 import { getAuthSession } from '@/infrastructure/identity/auth-session-service'
@@ -204,36 +204,6 @@ export async function applyExtensionAuthStatusProbe(
   }
 }
 
-/**
- * 官网请求：用扩展登录态铸官网会话（反向接通）。
- */
-export async function applyWebsiteSessionRequest(
-  message: unknown
-): Promise<ExternalAuthHandoffResponse> {
-  const parsed = ExternalAuthHandoffMessageSchema.safeParse(message)
-  if (!parsed.success || parsed.data.type !== 'YIVENO_WEBSITE_SESSION_REQUEST') {
-    return { ok: false, error: 'invalid_website_session_request' }
-  }
-  const issued = await requestWebsiteSessionFromExtension()
-  if (issued.status === 'email_required') {
-    return { ok: false, error: 'email_required' }
-  }
-  if (issued.status !== 'ok') {
-    return {
-      ok: false,
-      error: issued.status === 'not_signed_in' ? 'not_signed_in' : issued.error
-    }
-  }
-  return {
-    ok: true,
-    accessToken: issued.session.accessToken,
-    refreshToken: issued.session.refreshToken,
-    userId: issued.session.userId,
-    ...(issued.session.email ? { email: issued.session.email } : {}),
-    ...(issued.session.expiresAt != null ? { expiresAt: issued.session.expiresAt } : {})
-  }
-}
-
 /** 按 type 分发官网 external 消息。 */
 export async function applyExternalAuthHandoff(
   message: unknown
@@ -248,9 +218,6 @@ export async function applyExternalAuthHandoff(
   }
   if (parsed.data.type === 'YIVENO_EXTENSION_AUTH_STATUS_PROBE') {
     return applyExtensionAuthStatusProbe(message)
-  }
-  if (parsed.data.type === 'YIVENO_WEBSITE_SESSION_REQUEST') {
-    return applyWebsiteSessionRequest(message)
   }
   return applyExternalAuthDeviceHandoff(message)
 }

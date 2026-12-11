@@ -85,7 +85,7 @@ ADR-017 已钉云同步面仅摘录、书签不上云。本 ADR 钉 **身份平�
 
 - 产品文档 §5.1 / 账户与同步 Normative 与本 ADR 对齐（含 G1-a 默认全量回迁）。
 - `GET_LOGIN_MIGRATION_STATUS` / `RESOLVE_LOGIN_MIGRATION` + Side Panel / Settings 门闸 UI；拆除静默 absorb；门闸计本地档无主摘录（含退出回迁）。
-- 扩展退出 `keep_local` / `flush_then_keep` → `remapAccountLibraryToLocalProfile`（默认全量回迁；`deleteLocalExcerpts` opt-in 旧口径 A）；被挤掉同回迁。官网 Sign out **退出解耦**，不踢扩展；反向接通（`FromExtensionAuth` · RV1）：官网未登录自动铸会话；不同账号仍确认。
+- 扩展退出 `keep_local` / `flush_then_keep` → `remapAccountLibraryToLocalProfile`（默认全量回迁；`deleteLocalExcerpts` opt-in 旧口径 A）；被挤掉同回迁。官网 Sign out **退出解耦**，不踢扩展。~~反向接通（`FromExtensionAuth` · RV1）~~：**批 B 已下线**（见 ADR-019 取代说明）；现行接通只剩官网→扩展。
 - 设置/隐私文案：未登录可划存；Free 登录不增加本机能力；Pro = 摘录换机；**扩展**退出默认保留本机库。
 
 **禁止：**

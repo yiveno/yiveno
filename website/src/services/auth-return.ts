@@ -69,7 +69,7 @@ export function consumeAuthReturn(): { next: string | null; intent: string | nul
  * 登录成功后的站内落点（扩展 handoff 优先，由调用方先处理）。
  * 有 next 时拼回 intent，便于目标页自动续意图。
  */
-export function buildPostAuthHref(fallback = '/account'): string {
+export function buildPostAuthHref(fallback = '/pricing'): string {
   const { next, intent } = consumeAuthReturn()
   if (!next) return fallback
   if (!intent) return next

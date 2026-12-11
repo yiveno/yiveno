@@ -91,7 +91,7 @@ export type AuthSignInResponse =
 
 /**
  * 将本浏览器官网已登录会话接到扩展（Connect 软条）。
- * 优先 UI 桥零导航；无 ack 则打开 `/account?connect_extension=1`。
+ * 优先 UI 桥零导航；无 ack 则打开 `/login?connect_extension=1`。
  */
 export type AuthConnectWebsiteMessage = {
   scope: BackgroundMessageScope

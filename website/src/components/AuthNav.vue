@@ -113,7 +113,7 @@ onUnmounted(() => {
     >
       {{ t('nav.sign_in') }}
     </a>
-    <a v-else-if="user" href="/account" class="nav-link user-info auth-nav__slot">
+    <a v-else-if="user" href="/pricing" class="nav-link user-info auth-nav__slot">
       <img
         v-if="user.avatarUrl"
         :src="user.avatarUrl"

@@ -47,19 +47,6 @@ export async function createCheckoutSession(
   return { status: 'ok', checkoutUrl }
 }
 
-export async function createPortalSession(accessToken: string): Promise<string | null> {
-  const res = await fetch(`${API_BASE}/api/billing/portal-session`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      'content-type': 'application/json'
-    }
-  })
-  if (!res.ok) return null
-  const body = (await res.json()) as { success?: boolean; data?: { portalUrl?: string } }
-  return body.data?.portalUrl ?? null
-}
-
 /**
  * 结账回跳复核：用 Dodo subscriptionId 向 Worker 拉 API 投影。
  * 不信任 URL 本身；成功后调用方再刷新订阅状态。

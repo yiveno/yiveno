@@ -1,13 +1,37 @@
 ---
-import MainLayout from '../../layouts/MainLayout.astro'
-import FromExtensionAuth from '../../components/FromExtensionAuth.vue'
-import '../../styles/pages.css'
+/**
+ * 历史反向接通入口已下线（只保留官网→扩展正向 Connect）。
+ * 静态站：客户端读 query；带 extension_id 时附接通意图去 `/login`。
+ */
+import { en } from '../../i18n/en'
 ---
 
-<MainLayout
-  noindex
-  title="Opening account · Yiveno"
-  description="Signing you into the Yiveno website from the extension."
->
-  <FromExtensionAuth client:load />
-</MainLayout>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>{en['account.loading']}</title>
+    <script is:inline>
+      ;(function () {
+        try {
+          var params = new URLSearchParams(window.location.search)
+          var extensionId = (params.get('extension_id') || '').trim()
+          if (extensionId) {
+            var next = new URLSearchParams()
+            next.set('connect_extension', '1')
+            next.set('extension_id', extensionId)
+            window.location.replace('/login?' + next.toString())
+            return
+          }
+          window.location.replace('/login')
+        } catch (e) {
+          window.location.replace('/login')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <p>Continuing…</p>
+  </body>
+</html>

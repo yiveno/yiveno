@@ -19,7 +19,8 @@ downstream:
 # 设备 token（D 方案）设计稿
 
 > **本文件 = 设计规格，不改产品代码。**  
-> 基线核对：HEAD `425d199b`（提示词预期 `2bc8489b` 已漂移，以实测为准）；`test:must` 127 / `test:run` 1802 / `i18n` 844 / `worker` 211。
+> 基线核对：HEAD `425d199b`（提示词预期 `2bc8489b` 已漂移，以实测为准）；`test:must` 127 / `test:run` 1802 / `i18n` 844 / `worker` 211。  
+> **批 B（2026-12）取代：** 反向接通（`website-session` / `FromExtensionAuth` / 官网 AccountPage）已下线；下文相关句保留作考古，现行口径见 `AUTH_GUIDE.md` / 产品文档 §登录态对齐。
 
 ## 0. 背景与目标
 

@@ -43,7 +43,7 @@ vi.mock('@/infrastructure/browser/extension-pages', () => ({
 }))
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
-  openWebsiteAccountPage: vi.fn()
+  openExtensionAccountSettings: vi.fn()
 }))
 
 vi.mock('@/infrastructure/i18n/t', () => ({

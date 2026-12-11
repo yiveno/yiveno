@@ -90,11 +90,11 @@ const EMAIL_LOGO_URL = `${EMAIL_ASSET_ORIGIN}/apple-touch-icon.png`
 
 /**
  * Pro 欢迎信定稿文案（美式英语 · 轻品牌单栏）。
- * 产品致谢归本信；支付确认归 Dodo；主 CTA → /account。
+ * 产品致谢归本信；支付确认归 Dodo；主 CTA → /pricing（账户页已下线）。
  */
 export function welcomeCopy(origin: string): { subject: string; text: string; html: string } {
   const siteOrigin = (origin || EMAIL_ASSET_ORIGIN).replace(/\/$/, '') || EMAIL_ASSET_ORIGIN
-  const accountUrl = `${siteOrigin}/account`
+  const accountUrl = `${siteOrigin}/pricing`
   const logoUrl = EMAIL_LOGO_URL
   const subject = "You're on Yiveno Pro"
   const preview = 'Cloud sync and more room for clue understanding are ready.'
