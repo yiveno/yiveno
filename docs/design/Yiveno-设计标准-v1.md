@@ -396,24 +396,26 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 凡用户可见、值来自异步的字段/签/计数，须对照规则 2 / 5 / 8。本表 = 盘点；**已处置**可机械回归，**backlog** 不阻塞本批身份胶囊。
 
-| 面                                 | 异步位            | 处置                                                                                     |
-| ---------------------------------- | ----------------- | ---------------------------------------------------------------------------------------- |
-| 页头身份胶囊档位字                 | 鉴权 / 订阅       | **本批**：pending 同几何槽；`unknown` 空槽无档位文案；禁止 unknown→trial                 |
-| Settings 套餐行档位名 / CTA        | 同上              | **本批**：pending 槽；settle 后才出档位与按钮；未登录不写试用                            |
-| Settings 用量限额 / 金库计数       | hosted 配额、库存 | **已合规**：`settings-value-slot`；失败字段级重试                                        |
-| Settings Capture / 外观开关        | 偏好              | **已合规**：loading 禁用开关，静态标签首帧定版                                           |
-| Settings 偏好 canonical            | 文本              | **已合规**：loading 禁用文本域，零猜测正文                                               |
-| Vault 列表行                       | 资产列表          | **已合规**：`AppSkeleton` G-1 镜像行高；静默刷新不闪骨架                                 |
-| Vault 工具栏计数                   | N                 | **已合规**：§5.5 ready 恒占位                                                            |
-| Detail 字段                        | 条目              | **已合规**：`detail-value-slot`                                                          |
-| Review 节内容                      | 每日回顾          | **已合规**：同高槽 + 读屏 `review_loading` 视觉隐藏                                      |
-| Getting Started 摘录 / 书签 / 试听 | 库存与 CTA        | **已合规**：value-slot；失败诚实区                                                       |
-| 结果卡悬停预览媒体                 | 图                | **已合规**：`data-media-state=loading` 同槽                                              |
-| 官网顶栏 AuthNav                   | 头像 + 名         | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                           |
-| 页头头像图形                       | 登录头像          | **backlog**：未就绪仍 `account_circle`（22px 同槽，不猜档位字）；可选同槽占位条          |
-| 页头鉴权失败                       | 胶囊              | **backlog**：失败停猜（空档位），无字段级重试（随 storage 再刷）；不本批加 header 错误条 |
-| 官网 Account 套餐面板              | 计划 / 设备       | **backlog**：核 `account__plan-panel--loading` 是否仍有档位猜测                          |
-| Side Panel 邻域卡                  | Recall 结果       | **不本批**：会话路径；已有内容刷新走 §6.2.11                                             |
+| 面                                  | 异步位             | 处置                                                                                                                       |
+| ----------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| 页头身份胶囊档位字                  | 鉴权 / 订阅        | **本批**：pending 同几何槽；`unknown` 空槽无档位文案；禁止 unknown→trial                                                   |
+| Settings 账户栏登录区 / 称呼 / 套餐 | 鉴权 / 称呼 / 订阅 | **已合规**：`authStateKnown` 前不渲染未登录文案与登录按钮；称呼 `value-slot`；套餐 chip `pending` 槽；已登录刷新零猜态塌缩 |
+| Settings 账户栏节头标题 + 退出      | 鉴权（退出钮）     | **已合规**：节头 `min-height` + `__action-slot` 恒在；按钮到达只填充；`scrollbar-gutter: stable` 防滚动条横移              |
+| Settings 套餐行档位名 / CTA         | 同上               | **已合规**：pending 槽；settle 后才出档位与按钮；未登录不写试用；配额区身份未定用 `value-slot` 禁「登录后配额」猜文案      |
+| Settings 用量限额 / 金库计数        | hosted 配额、库存  | **已合规**：`settings-value-slot`；失败字段级重试                                                                          |
+| Settings Capture / 外观开关         | 偏好               | **已合规**：loading 禁用开关，静态标签首帧定版                                                                             |
+| Settings 偏好 canonical             | 文本               | **已合规**：loading 禁用文本域，零猜测正文                                                                                 |
+| Vault 列表行                        | 资产列表           | **已合规**：`AppSkeleton` G-1 镜像行高；静默刷新不闪骨架                                                                   |
+| Vault 工具栏计数                    | N                  | **已合规**：§5.5 ready 恒占位                                                                                              |
+| Detail 字段                         | 条目               | **已合规**：`detail-value-slot`                                                                                            |
+| Review 节内容                       | 每日回顾           | **已合规**：同高槽 + 读屏 `review_loading` 视觉隐藏                                                                        |
+| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规**：value-slot；失败诚实区                                                                                         |
+| 结果卡悬停预览媒体                  | 图                 | **已合规**：`data-media-state=loading` 同槽                                                                                |
+| 官网顶栏 AuthNav                    | 头像 + 名          | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                                                             |
+| 页头头像图形                        | 登录头像           | **backlog**：未就绪仍 `account_circle`（22px 同槽，不猜档位字）；可选同槽占位条                                            |
+| 页头鉴权失败                        | 胶囊               | **backlog**：失败停猜（空档位），无字段级重试（随 storage 再刷）；不本批加 header 错误条                                   |
+| 官网 Account 套餐面板               | 计划 / 设备        | **backlog**：核 `account__plan-panel--loading` 是否仍有档位猜测                                                            |
+| Side Panel 邻域卡                   | Recall 结果        | **不本批**：会话路径；已有内容刷新走 §6.2.11                                                                               |
 
 **反例（骨架）：** Settings「使用情况」栏整页套与最终版式不镜像的通用列表/卡片骨架；把静态标题与说明也骨架化；数据到达后整页换成真版式导致重排移位。**= 违规，须改。**
 
@@ -445,7 +447,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
   - **H1（最大字）：** _Find what you saved._ — 可验证履约
   - **禁止**把裸 _Find things._ 单独占最大标题（易读成通用搜）
   - **首页标题排版：** 禁止用 `<br>` 做装饰性断行；桌面尽量一行读完，**窄屏/平板按词自然折行**（`text-wrap: balance`），禁止 `nowrap` 撑出横向滚动
-- 预发阶段：Nav 诚实（勿假装已上线完整账号体系）；营销 / 账号域顶栏均挂 **AuthNav**——未登录 **Sign in**（`/login`），已登录头像+展示名进 `/account`；Pricing 入口可仍隐藏；首页**不**挂邮箱预约 / Notify me；双店未上架时 Install 屏写 Coming soon（见 `EDGEADDONS.md` / `CHROMEWEBSTORE.md`）
+- 预发阶段：Nav 诚实（勿假装已上线完整账号体系）；营销 / 账号域顶栏均挂 **AuthNav**——未登录 **Sign in**（`/login`），已登录头像+展示名进 `/pricing`；Pricing 入口可仍隐藏；首页**不**挂邮箱预约 / Notify me；双店未上架时 Install 屏写 Coming soon（见 `EDGEADDONS.md` / `CHROMEWEBSTORE.md`）
 - **语言切换（页脚）：** 触发器 = 地球标 + **当前语言本语种名**（`English` / `中文`）+ chevron → 浮层**向上**展开；标题 **LANGUAGE / 语言** + 选项列表。仅 en / zh_CN。首访默认 `system`；点选后持久化为 `en` / `zh_CN`，刷新后壳 + 首页 + FAQ 可见文案跟 locale（字典 `website/src/i18n`）。**不**再挂营销顶栏
 - 产品证明放在屏 3–5（Mechanism 流程动画 + Capture / Recall mock）；若展示 Closest/邻域 mock，**禁止空结果区**
 - 文案禁用用户可见的「搜索 / Search」产品名词（见产品文档）
@@ -915,7 +917,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | 2      | **Yiveno 品牌标**（`logo-mark.svg`；浅底圆 + 内边距 `object-fit: contain`） |
 | —      | **禁止**用邮箱 / 展示名**首字符**作默认（数字、符号无识别价值）             |
 
-- 官网：`/account`、顶栏 `AuthNav`
+- 官网：顶栏 `AuthNav`（已登录 → `/pricing`；`/account` 已下线）
 - 扩展：已登录顶栏账户钮；**未登录**仍可用 Lucide `account_circle` 作「去登录」入口暗示
 - 现阶段**不**另开专用「默认头像」插画；复用现有 mark。专用画风物料须先过品牌评审再替换本条
 
@@ -1013,6 +1015,8 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.52  | 2026-12-12 | **Settings 账户栏节头锁高：** 标题行 `min-height` + `__action-slot` 恒在；退出钮到达只填充；面板 `scrollbar-gutter: stable`                                                                                                                                                                                                                                                                                                                              |
+| v1.51  | 2026-12-12 | **Settings 账户栏身份未定：** §5.6.1 补账户栏登录区/称呼/套餐；`authStateKnown` 前禁未登录文案与登录按钮；套餐 chip 始终 pending 同几何；用量配额区身份未定用 value-slot 禁「登录后配额」猜文案                                                                                                                                                                                                                                                          |
 | v1.50  | 2026-12-11 | **Vault 切 tab 零 loading：** §6.2.5 / §6.2.11 — ready 切 tab/换筛/查询重拉禁止骨架与模糊遮罩；遮罩仅显式长任务；枚举 Vault 等待面处置；门禁 `shouldSetExcerptListLoadingOnFlatReload` / `resolveReadyTabSwitchLoadingFlags`                                                                                                                                                                                                                             |
 | v1.49  | 2026-12-11 | **Vault 三处 UI**：§6.2.4 多选圆点锚定页脚 favicon 位；全选/取消全选 `list_checks`↔`list_x`；§6.2.2 / §6.3.1 `AppSectionTabs` 选中框 transform 滑动（减动效直落）                                                                                                                                                                                                                                                                                        |
 | v1.48  | 2026-12-11 | **异步占位 / 身份胶囊**：§5.6 规则 8（先占位、禁猜测值）+ §5.6.1 展示面枚举；§6.2.12 废除 unknown→trial，未获取用同几何加载槽                                                                                                                                                                                                                                                                                                                            |

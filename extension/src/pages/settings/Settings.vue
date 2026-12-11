@@ -124,6 +124,9 @@ const {
     calc(100dvh - var(--page-shell-padding-top) - var(--page-shell-padding-bottom-compact))
   );
   overflow: hidden auto;
+
+  /* 内容变高出现滚动条时不挤内容横移 */
+  scrollbar-gutter: stable;
 }
 
 .settings-panel {
@@ -131,6 +134,9 @@ const {
   min-height: 0;
   padding: var(--space-md);
   overflow: hidden auto;
+
+  /* 账户等区异步填充后出滚动条：预留 gutter，标题/栏位不横跳 */
+  scrollbar-gutter: stable;
 }
 
 @media (width <= 640px) {

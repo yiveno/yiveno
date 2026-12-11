@@ -3,11 +3,18 @@
   contain-intrinsic-size: auto 320px;
 }
 
+/**
+ * 节头：标题 + 可选动作槽。
+ * 定高对齐 AppButton 默认 40px（§5.6 规则 7）；grid 固定两列，标题左缘不随按钮显隐跳动。
+ */
 .settings-section-head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   align-items: center;
-  gap: var(--space-sm);
+  column-gap: var(--space-sm);
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  /* 对齐 AppButton min-height: 40px；与 --space-section 同值 */
+  min-height: var(--space-section);
   margin-bottom: var(--space-md);
 }
 
@@ -19,9 +26,8 @@
   letter-spacing: -0.02em;
 }
 
-/** 节头内标题：与右侧动作垂直居中；窄宽可截断，动作换行靠右 */
+/** 节头内标题：单行省略；几何不依赖右侧动作是否填充 */
 .settings-section-head .settings-section-title {
-  flex: 1 1 8rem;
   min-width: 0;
   margin: 0;
   white-space: nowrap;
@@ -29,9 +35,17 @@
   text-overflow: ellipsis;
 }
 
+/** 动作槽：身份未定亦占同行高；空槽不占宽（auto 列塌缩），标题左缘仍钉死 */
+.settings-section-head__action-slot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--space-section);
+}
+
 .settings-section-head__action {
   flex-shrink: 0;
-  margin-left: auto;
 }
 
 /** 套餐行档位纯文案（非身份签）；min-width 对齐档位字槽，pending/unknown 不塌 */

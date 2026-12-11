@@ -670,21 +670,29 @@ const syncLastPulledAtLabel = computed(() => {
         <h2 id="settings-account-heading" class="settings-section-title">
           {{ t('settings_tab_account') }}
         </h2>
-        <AppButton
-          v-if="accountSectionState === 'ready' && signedIn && !isAnonymous"
-          type="button"
-          class="settings-section-head__action"
-          :busy="openingSignOut || signingOut"
-          :busy-label="
-            openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
+        <!-- 动作槽恒在：身份未定不渲染按钮但锁行高；标题对齐不依赖按钮存在（§5.6 规则 7） -->
+        <div
+          class="settings-section-head__action-slot"
+          :aria-hidden="
+            !(accountSectionState === 'ready' && signedIn && !isAnonymous) ? 'true' : undefined
           "
-          :disabled="savingSync"
-          :title="t('settings_account_sign_out')"
-          variant="outlined"
-          @click="openSignOutDialog"
         >
-          {{ t('settings_account_sign_out') }}
-        </AppButton>
+          <AppButton
+            v-if="accountSectionState === 'ready' && signedIn && !isAnonymous"
+            type="button"
+            class="settings-section-head__action"
+            :busy="openingSignOut || signingOut"
+            :busy-label="
+              openingSignOut ? t('settings_privacy_working') : t('settings_account_signing_out')
+            "
+            :disabled="savingSync"
+            :title="t('settings_account_sign_out')"
+            variant="outlined"
+            @click="openSignOutDialog"
+          >
+            {{ t('settings_account_sign_out') }}
+          </AppButton>
+        </div>
       </div>
 
       <template v-if="accountSectionState === 'error'">
@@ -698,7 +706,15 @@ const syncLastPulledAtLabel = computed(() => {
 
       <template v-if="true">
         <div class="settings-card-stack">
-          <div v-if="!signedIn" class="settings-sign-in-row">
+          <!--
+            身份未定：登录区不渲染猜态（禁未登录文案/按钮）；已登录终态同为无此行 → 刷新零塌缩。
+            确认未登录后才填登录入口。共享槽（称呼/套餐）始终同几何占位。
+          -->
+          <div
+            v-if="authStateKnown && !signedIn"
+            class="settings-sign-in-row"
+            data-account-auth="signed_out"
+          >
             <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
             <AppButton
               type="button"
@@ -801,15 +817,10 @@ const syncLastPulledAtLabel = computed(() => {
                     class="settings-plan-tier-label"
                     :aria-busy="planTierPending ? 'true' : undefined"
                   >
-                    <span
-                      v-if="planTierPending"
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
+                    <!-- 始终用 chip 几何：pending 槽 → 确认后只填档位，禁空胶囊跳变 -->
                     <AppAccountIdentityChip
-                      v-else
                       :state="identityState"
-                      :pending="false"
+                      :pending="planTierPending"
                       variant="pill"
                     />
                   </span>
@@ -1090,7 +1101,19 @@ const syncLastPulledAtLabel = computed(() => {
                 {{ t('settings_usage_quota_scope') }}
               </p>
 
-              <template v-if="signedIn && isAnonymous">
+              <!-- 身份未定：配额同几何槽；确认未登录才写「登录后可用」 -->
+              <template v-if="!authStateKnown">
+                <div
+                  class="settings-value-slot settings-value-slot--quota"
+                  aria-hidden="true"
+                  data-quota-auth="pending"
+                >
+                  <span class="settings-value-slot__bar" />
+                  <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                </div>
+              </template>
+
+              <template v-else-if="signedIn && isAnonymous">
                 <div class="settings-quota-meter" role="status">
                   <template
                     v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null"
@@ -1462,7 +1485,7 @@ const syncLastPulledAtLabel = computed(() => {
                       {{ t('settings_privacy_export_action') }}
                     </AppButton>
                     <AppButton
-                      v-if="!signedIn"
+                      v-if="authStateKnown && !signedIn"
                       type="button"
                       variant="tonal"
                       :busy="signingIn"

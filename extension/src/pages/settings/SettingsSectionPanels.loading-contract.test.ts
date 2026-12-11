@@ -284,6 +284,24 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.querySelector('.app-skeleton')).toBeNull()
   })
 
+  it('plan_usage 身份未定：无「登录后配额」猜测文案，配额位同几何槽', async () => {
+    const page = basePage({
+      identityState: refOf('unknown'),
+      signedIn: refOf(false),
+      authStateKnown: refOf(false),
+      accountSectionState: refOf<LoadState>('loading'),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('loading'),
+      hostedQuotaState: refOf<LoadState>('loading')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.textContent).not.toContain('settings_ai_quota_sign_in')
+    expect(root.textContent).not.toContain('settings_account_sign_in_hint')
+    expect(root.querySelector('.settings-value-slot--quota')).toBeTruthy()
+  })
+
   it('plan_usage 已 settle 未登录：无档位文案、无 trial 冒充', async () => {
     const page = basePage({
       identityState: refOf('unknown'),
@@ -298,6 +316,167 @@ describe('SettingsSectionPanels 加载占位契约', () => {
 
     expect(root.textContent).not.toContain('account_identity_trial')
     expect(root.textContent).toContain('settings_account_sign_in_hint')
+  })
+
+  it('account 首帧 unknown：标题定版，不渲染未登录文案/登录按钮', async () => {
+    const page = basePage({
+      activeSection: refOf('account'),
+      identityState: refOf('unknown'),
+      signedIn: refOf(false),
+      authStateKnown: refOf(false),
+      accountSectionState: refOf<LoadState>('loading'),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('loading'),
+      preferredNameEditable: refOf(false)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.textContent).toContain('settings_tab_account')
+    expect(root.textContent).toContain('settings_account_details_heading')
+    expect(root.textContent).toContain('settings_account_plan')
+    expect(root.textContent).not.toContain('settings_account_sign_in_hint')
+    expect(root.textContent).not.toContain('nav_sign_in')
+    expect(root.textContent).not.toContain('account_identity_trial')
+    expect(root.textContent).not.toContain('settings_subscription_tier_free')
+    expect(root.textContent).not.toContain('settings_account_sign_out')
+    expect(root.querySelector('.settings-sign-in-row')).toBeNull()
+    // 节头动作槽恒在（禁标题随按钮显隐跳位）
+    expect(root.querySelector('.settings-section-head__action-slot')).toBeTruthy()
+    // 称呼数值槽 + 套餐 chip pending 槽
+    expect(root.querySelector('.settings-value-slot__line')).toBeTruthy()
+    const planChip = root.querySelector('.app-account-identity-chip')
+    expect(planChip?.classList.contains('app-account-identity-chip--pending')).toBe(true)
+    expect(planChip?.querySelector('.app-account-identity-chip__slot')).toBeTruthy()
+    expect(root.querySelector('.app-skeleton')).toBeNull()
+  })
+
+  it('account 标题行：action 槽恒在，auth settle 不改标题 DOM 几何锚点', async () => {
+    const signedIn = refOf(false)
+    const authStateKnown = refOf(false)
+    const accountSectionState = refOf<LoadState>('loading')
+    const isAnonymous = refOf(false)
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn,
+      authStateKnown,
+      accountSectionState,
+      isAnonymous,
+      identityState: refOf('unknown'),
+      preferredNameEditable: refOf(false),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('loading')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    const head = root.querySelector('.settings-section-head')
+    const title = root.querySelector('#settings-account-heading')
+    const slot = root.querySelector('.settings-section-head__action-slot')
+    expect(head).toBeTruthy()
+    expect(title).toBeTruthy()
+    expect(slot).toBeTruthy()
+    expect(title!.parentElement).toBe(head)
+    expect(slot!.parentElement).toBe(head)
+    expect(title!.nextElementSibling).toBe(slot)
+    expect(root.textContent).not.toContain('settings_account_sign_out')
+    const titleTextBefore = title!.textContent
+    const headClassBefore = head!.className
+
+    signedIn.value = true
+    authStateKnown.value = true
+    accountSectionState.value = 'ready'
+    isAnonymous.value = false
+    await nextTick()
+
+    expect(title!.textContent).toBe(titleTextBefore)
+    expect(head!.className).toBe(headClassBefore)
+    expect(root.querySelector('.settings-section-head__action-slot')).toBe(slot)
+    expect(title!.nextElementSibling).toBe(slot)
+    expect(root.textContent).toContain('settings_account_sign_out')
+    expect(slot!.querySelector('.settings-section-head__action')).toBeTruthy()
+  })
+
+  it('account unknown→已登录：版式槽填充，仍无登录入口', async () => {
+    const signedIn = refOf(false)
+    const authStateKnown = refOf(false)
+    const accountSectionState = refOf<LoadState>('loading')
+    const preferredName = refOf('')
+    const identityState = refOf('unknown')
+    const subscriptionKnown = refOf(false)
+    const subscriptionState = refOf<LoadState>('loading')
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn,
+      authStateKnown,
+      accountSectionState,
+      preferredName,
+      identityState,
+      preferredNameEditable: refOf(false),
+      subscriptionKnown,
+      subscriptionState
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    const detailsBefore = root.querySelector('.settings-group__card')
+    expect(detailsBefore).toBeTruthy()
+    expect(root.textContent).not.toContain('settings_account_sign_in_hint')
+    expect(root.querySelector('.settings-sign-in-row')).toBeNull()
+    const planChipPending = root.querySelector('.app-account-identity-chip--pending')
+    expect(planChipPending).toBeTruthy()
+
+    signedIn.value = true
+    authStateKnown.value = true
+    accountSectionState.value = 'ready'
+    preferredName.value = '奇文'
+    identityState.value = 'pro'
+    subscriptionKnown.value = true
+    subscriptionState.value = 'ready'
+    await nextTick()
+
+    expect(root.textContent).not.toContain('settings_account_sign_in_hint')
+    expect(root.textContent).not.toContain('nav_sign_in')
+    expect(root.querySelector('.settings-sign-in-row')).toBeNull()
+    expect(root.textContent).toContain('奇文')
+    expect(root.querySelector('.settings-group__card')).toBeTruthy()
+    const planChip = root.querySelector('.app-account-identity-chip')
+    expect(planChip).toBeTruthy()
+    expect(planChip?.classList.contains('app-account-identity-chip--pending')).toBe(false)
+    expect(planChip?.textContent?.trim()).toBe('settings_subscription_tier_pro')
+  })
+
+  it('account unknown→未登录：确认后才出现登录入口，槽位仍在', async () => {
+    const signedIn = refOf(false)
+    const authStateKnown = refOf(false)
+    const accountSectionState = refOf<LoadState>('loading')
+    const identityState = refOf('unknown')
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn,
+      authStateKnown,
+      accountSectionState,
+      identityState,
+      preferredNameEditable: refOf(false),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('ready')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.textContent).not.toContain('settings_account_sign_in_hint')
+    expect(root.querySelector('.settings-sign-in-row')).toBeNull()
+    expect(root.querySelector('.settings-group__card')).toBeTruthy()
+
+    authStateKnown.value = true
+    accountSectionState.value = 'ready'
+    await nextTick()
+
+    expect(root.textContent).toContain('settings_account_sign_in_hint')
+    expect(root.textContent).toContain('nav_sign_in')
+    expect(root.querySelector('.settings-sign-in-row')).toBeTruthy()
+    expect(root.textContent).toContain('settings_account_details_heading')
+    expect(root.textContent).toContain('settings_account_plan')
   })
 
   it('plan_usage pending：分组标题静态文案在 DOM，无 AppSkeleton', async () => {

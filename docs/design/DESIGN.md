@@ -191,7 +191,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Empty state:** `AppEmptyState` — centered icon well + title + optional description/action; required for empty/no-hit surfaces (Vault / Detail / Review / GS no-hit; import progress faces exempt); see §6.2.10.
 - **Content refresh wait:** blur overlay + centered `loader_circle` (opacity ~120ms; ≥150ms before show) only for **explicit** ready-state long tasks (`listRefreshing`); **ready tab switch / filter / query reload** keep list visible — no skeleton, no blur overlay; first paint uses mirrored list skeleton; `AppLinearProgress` only for determinate long tasks (e.g. bookmark import); see §6.2.11 / §6.2.5.
 - **Account identity capsule:** All navigable extension page headers (`AppPageHeader`, default on) merge avatar + tier into one full-radius capsule at the top-right (Side Panel / Vault / Settings / Detail / Review); Settings in-page pills retired (v1.29); **pending** = same-geometry slot (no Trial/Free/Pro guess); **unknown ≠ any tier copy**; confirmed Pro only: soft gradient capsule + avatar ring via `--pro-*` tokens; see §5.6.1 / §6.2.12 / product §2.5.1.
-- **Async value slots:** Unknown async values use same-geometry placeholders — never a guessed default (tier, count, name). Failures attribute in-field with retry (design standard §5.6 rules 2 / 5 / 8).
+- **Async value slots:** Unknown async values use same-geometry placeholders — never a guessed default (tier, count, name). Settings account bar: no signed-out CTA until `authStateKnown`; plan chip pending slot; quota area no “sign in for quota” guess while auth unsettled; section head locks height via action slot + `scrollbar-gutter: stable`. Failures attribute in-field with retry (design standard §5.6 rules 2 / 5 / 8 / §5.6.1).
 - **Account avatar fallback:** IdP `avatarUrl` first; else Yiveno `logo-mark` in a soft circle — **never** email/name first letter. Design standard §6.7.1.
 - **Modal Dialog:** Use `AppModal` for blocking confirms/forms; Esc + focus trap required; **backdrop click dismiss default OFF** (opt-in only for pure read-only browse; **draft/form modals never opt in**); optional top-right close X via `showCloseButton` (default OFF); footer cancel left / primary filled right; danger confirm initial focus on cancel; no hand-rolled `role=dialog`; no `window.confirm`. Binary confirms use `AppConfirmModal`. Overlay scrim = `--overlay-scrim`. See §6.2.1.
 - **Settings quota meter (remaining / battery):** Bar length and % = remaining/limit; taller shorter bar (8px × 5.5rem) on one row with used/remaining copy; `spectrum=battery` accent→danger mix. See §6.2.1a.
@@ -276,7 +276,7 @@ Ladder: 28 → 20 → 14 ≈ 1.4×; within a size, weight separates content (600
 **Do**
 
 - Lead with find / remember / closest matches / pick.
-- Nav AuthNav: signed-out Sign in → `/login`; signed-in avatar/name → `/account` (marketing + account chrome). Pricing nav may stay hidden pre-launch.
+- Nav AuthNav: signed-out Sign in → `/login`; signed-in avatar/name → `/pricing` (marketing + account chrome). Pricing nav may stay hidden pre-launch.
 - Derive product roles on the website; extension consumes Brand Roles directly.
 - Keep motion sparse: reveal, result stagger, cursor blink; honor `prefers-reduced-motion`.
 
