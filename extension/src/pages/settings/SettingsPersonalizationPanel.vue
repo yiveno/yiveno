@@ -839,9 +839,8 @@ function toggleUnconfirmedInferred(): void {
             {{ t('settings_personalization_import_open') }}
           </AppButton>
         </div>
-        <div
-          class="settings-group__card settings-personalization-card settings-personalization-notes-card"
-        >
+        <!-- 包裹层仅相对定位：无卡片边框/内边距；边框只在 AppTextarea -->
+        <div class="settings-personalization-notes-wrap">
           <!-- 首帧直出文本域同几何；仅一个「我的偏好」标题；loading 仅禁用 -->
           <div class="settings-personalization-editor">
             <AppTextarea
@@ -1318,16 +1317,20 @@ function toggleUnconfirmedInferred(): void {
 }
 
 /**
- * F2/F3：卡片默认 overflow:hidden 会裁焦环；本区三块改为 visible。
- * notes 卡再加内边距，outline-offset 四边完整。
+ * 了解 / 导出卡：默认 settings-group__card overflow:hidden 会裁焦环 → visible。
+ * 偏好文本域已脱离卡片，见 .settings-personalization-notes-wrap。
  */
 .settings-personalization-card {
   overflow: visible;
 }
 
-.settings-personalization-notes-card {
+/**
+ * H1/H2：仅相对定位 + overflow visible，无边框/背景/内边距；
+ * 供 sparkles 与状态行绝对定位；焦环四边不被裁。
+ */
+.settings-personalization-notes-wrap {
   position: relative;
-  padding: var(--space-xs);
+  overflow: visible;
 }
 
 .settings-personalization-editor {
@@ -1371,7 +1374,7 @@ function toggleUnconfirmedInferred(): void {
   }
 }
 
-/* F1：挂在卡片底外，不占布局高度 */
+/* F1：挂在包裹层底外，不占布局高度；不压下方「了解」标题 */
 .settings-personalization-status-row {
   position: absolute;
   top: 100%;
