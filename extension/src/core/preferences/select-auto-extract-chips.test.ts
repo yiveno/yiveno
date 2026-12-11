@@ -52,4 +52,19 @@ describe('selectAutoExtractChipTexts', () => {
     )
     expect(texts).toEqual(['Brand New'])
   })
+
+  it('亲写否定句不建正向芯片；同主题正向候选也跳过', () => {
+    const preferenceText = '喜欢 TypeScript\n不关注 React\navoid overtime'
+    const texts = selectAutoExtractChipTexts(
+      [
+        cand({ id: '1', text: '不关注 React' }),
+        cand({ id: '2', text: 'React' }),
+        cand({ id: '3', text: 'avoid overtime' }),
+        cand({ id: '4', text: 'TypeScript' })
+      ],
+      new Set(),
+      preferenceText
+    )
+    expect(texts).toEqual(['TypeScript'])
+  })
 })

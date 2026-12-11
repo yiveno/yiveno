@@ -100,4 +100,23 @@ describe('compilePortraitFactsCore · 裁决管线', () => {
       )
     ).toBe(true)
   })
+
+  it('中文否定前缀：编译不生成对立正向推断', async () => {
+    const result = await compilePortraitFactsCore({
+      ownerId: OWNER,
+      existing: [],
+      behaviorRows: [],
+      notes: [note('User explores React patterns', ['React'], 0)],
+      nowMs: NOW_MS,
+      nowIso: NOW_ISO,
+      tombstones: [],
+      preferenceText: '不关注 React，喜欢 TypeScript'
+    })
+    expect(result.upserts.some(r => r.value.toLowerCase() === 'react')).toBe(false)
+    expect(
+      result.adjudicationLogs.some(
+        l => l.value.toLowerCase() === 'react' && l.steps.includes('user_write_denial')
+      )
+    ).toBe(true)
+  })
 })

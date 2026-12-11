@@ -1,6 +1,6 @@
 /**
  * 画像写入裁决管线（定版⑤）：新证据入画像前五步。
- * 墓碑 → 亲写矛盾 → 同主题归并 → 质量门槛 → 分级判定。
+ * 墓碑 → 亲写矛盾（含否定句不得建正向芯片）→ 同主题归并 → 质量门槛 → 分级判定。
  * 确定性优先。
  *
  * **语义归并（接口预留 · 未生产落地）：** `semanticMerge` 仅供测试/未来注入；
@@ -33,7 +33,11 @@ import {
   isPortraitThemeSuppressedByTombstone,
   type PortraitTombstoneRecord
 } from '@/core/portrait/portrait-tombstone'
-import { preferenceTextDeniesTheme } from '@/core/portrait/portrait-user-write-contradiction'
+import {
+  collectContestedUpdatesForDeniedTheme,
+  parsePreferenceDenialPhrase,
+  preferenceTextDeniesTheme
+} from '@/core/portrait/portrait-user-write-contradiction'
 import type { ConditionSlot } from '@/core/recall/condition-credibility'
 
 /** 芯片 / 编译等生成通道（非 Backup 恢复 / 用户批准等旁路）。 */
@@ -265,31 +269,36 @@ export async function adjudicatePortraitEvidence(
   const clearTombstoneId = tombstone != null && !gate.suppressed ? tombstone.id : undefined
   const tombstoneUpdate = gate.nextTombstone
 
-  // —— 2. 亲写矛盾：标 contested，不生成对立断言 ——
+  // —— 2. 亲写矛盾：标 contested，不生成对立正向断言 ——
   steps.push('user_write_contradiction_check')
-  if (
-    !USER_CONFIRMED.has(candidate.source.type) &&
-    preferenceTextDeniesTheme(preferenceText, displayValue)
-  ) {
-    steps.push('user_write_denial')
-    const contestedUpdates: PortraitFactRecord[] = []
-    for (const row of existing) {
-      if (row.ownerId !== candidate.ownerId || row.slot !== candidate.slot) {
-        continue
-      }
-      if (row.state === 'invalid') {
-        continue
-      }
-      if (!portraitThemesDeterministicallySame(row.value, displayValue)) {
-        continue
-      }
-      contestedUpdates.push({
-        ...row,
-        state: 'contested',
-        updatedAt: nowIso,
-        inPortrait: shouldEnterPortrait({ ...row, state: 'contested' })
-      })
+  // 2a. 候选本身是否定句（如「不关注 React」）→ 不建正向芯片；同主题已有 → contested
+  const denialPhrase = parsePreferenceDenialPhrase(displayValue)
+  if (denialPhrase) {
+    steps.push('user_write_denial_phrase')
+    const contestedUpdates = collectContestedUpdatesForDeniedTheme({
+      existing,
+      ownerId: candidate.ownerId,
+      slot: candidate.slot,
+      themeRaw: denialPhrase.themeSurface,
+      nowIso
+    })
+    return {
+      action: 'skip',
+      reason: 'user_write_contradiction',
+      contestedUpdates,
+      log: { ...baseLog(), mergeKind: 'skipped' }
     }
+  }
+  // 2b. 亲写全文否定该主题（含芯片通道：否定句不得落地为正向）
+  if (preferenceTextDeniesTheme(preferenceText, displayValue)) {
+    steps.push('user_write_denial')
+    const contestedUpdates = collectContestedUpdatesForDeniedTheme({
+      existing,
+      ownerId: candidate.ownerId,
+      slot: candidate.slot,
+      themeRaw: displayValue,
+      nowIso
+    })
     return {
       action: 'skip',
       reason: 'user_write_contradiction',

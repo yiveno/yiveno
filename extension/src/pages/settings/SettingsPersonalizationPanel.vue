@@ -418,7 +418,7 @@ async function runAutoExtract(text: string): Promise<void> {
       return
     }
     const candidates = 'candidates' in parseRes ? parseRes.candidates : []
-    const chipTexts = selectAutoExtractChipTexts(candidates, existingFactValues.value)
+    const chipTexts = selectAutoExtractChipTexts(candidates, existingFactValues.value, trimmed)
     if (chipTexts.length === 0) {
       lastAutoExtractText = trimmed
       return

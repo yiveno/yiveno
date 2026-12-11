@@ -7,6 +7,7 @@ import { deletePortraitUnderstanding } from '@/application/preferences/delete-po
 import { deletePreferenceStatement } from '@/application/preferences/delete-preference-statement'
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
 import { syncPortraitTombstonesClearedFromPreferenceText } from '@/application/preferences/sync-portrait-tombstones-cleared'
+import { syncPortraitContestedFromPreferenceDenials } from '@/application/preferences/sync-portrait-denial-contested'
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import {
@@ -104,6 +105,11 @@ export async function handleCreateUserPreference(payload: {
       ownerId,
       preferenceText: preference.text
     })
+    // 亲写否定主题 → 已有同主题条目标 contested（无条目则不建芯片）
+    await syncPortraitContestedFromPreferenceDenials({
+      ownerId,
+      preferenceText: preference.text
+    })
     let chipsWritten = 0
     if (payload.chips && payload.chips.length > 0) {
       const result = await writePreferenceChips({
@@ -151,6 +157,11 @@ export async function handleUpdateUserPreference(payload: {
     })
     // 保存成功：全量扫描墓碑缺席主题 → clearedFromText（复活门主路径）
     await syncPortraitTombstonesClearedFromPreferenceText({
+      ownerId,
+      preferenceText: preference.text
+    })
+    // 亲写否定主题 → 已有同主题条目标 contested（无条目则不建芯片）
+    await syncPortraitContestedFromPreferenceDenials({
       ownerId,
       preferenceText: preference.text
     })

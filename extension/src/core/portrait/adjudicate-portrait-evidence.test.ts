@@ -123,6 +123,81 @@ describe('adjudicatePortraitEvidence', () => {
     expect(decision.contestedUpdates?.[0]?.state).toBe('contested')
   })
 
+  it('亲写否定句候选不得建正向芯片；已有同主题 → contested', async () => {
+    const existing = [userFact('React')]
+    const decision = await adjudicatePortraitEvidence({
+      candidate: {
+        ownerId: OWNER,
+        slot: 'contentTerm',
+        value: '不关注 React',
+        source: {
+          type: 'manual',
+          ref: 'preference:1',
+          score: PORTRAIT_APPROVE_SCORE,
+          observedAt: NOW
+        },
+        initialCredibility: PORTRAIT_APPROVE_SCORE,
+        channel: 'preference_chip'
+      },
+      existing,
+      tombstones: [],
+      preferenceText: '不关注 React',
+      nowIso: NOW
+    })
+    expect(decision.action).toBe('skip')
+    if (decision.action !== 'skip') {
+      return
+    }
+    expect(decision.reason).toBe('user_write_contradiction')
+    expect(decision.log.steps).toContain('user_write_denial_phrase')
+    expect(decision.contestedUpdates?.length).toBe(1)
+    expect(decision.contestedUpdates?.[0]?.state).toBe('contested')
+  })
+
+  it('否定句且无已有条目 → skip、无 contested、不新建', async () => {
+    const decision = await adjudicatePortraitEvidence({
+      candidate: {
+        ownerId: OWNER,
+        slot: 'contentTerm',
+        value: '避免 overtime',
+        source: {
+          type: 'manual',
+          ref: 'preference:1',
+          score: PORTRAIT_APPROVE_SCORE,
+          observedAt: NOW
+        },
+        initialCredibility: PORTRAIT_APPROVE_SCORE,
+        channel: 'preference_chip'
+      },
+      existing: [],
+      tombstones: [],
+      preferenceText: '避免 overtime',
+      nowIso: NOW
+    })
+    expect(decision.action).toBe('skip')
+    if (decision.action !== 'skip') {
+      return
+    }
+    expect(decision.reason).toBe('user_write_contradiction')
+    expect(decision.contestedUpdates ?? []).toHaveLength(0)
+  })
+
+  it('中文亲写否定：推断同主题不生成对立正向', async () => {
+    const decision = await adjudicatePortraitEvidence({
+      candidate: inferenceCandidate('React'),
+      existing: [],
+      tombstones: [],
+      preferenceText: '平时不关注 React',
+      nowIso: NOW
+    })
+    expect(decision.action).toBe('skip')
+    if (decision.action !== 'skip') {
+      return
+    }
+    expect(decision.reason).toBe('user_write_contradiction')
+    expect(decision.log.steps).toContain('user_write_denial')
+  })
+
   it('域名通道通用词被质量门槛拦截', async () => {
     const decision = await adjudicatePortraitEvidence({
       candidate: domainCandidate('ai'),
