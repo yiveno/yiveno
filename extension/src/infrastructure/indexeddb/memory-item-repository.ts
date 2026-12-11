@@ -12,14 +12,6 @@ import {
   type CreateBookmarkInput,
   type CreateTextExcerptInput
 } from '@/core/memory/create-memory-item'
-
-/**
- * 摘录保存去重用的正文归一化：trim + 10_000 截断。
- * 与 `normalizeTextExcerptSelection` 对齐，保证浮层 / 右键 / 快捷键三路同一键。
- */
-function normalizeExcerptDedupeText(selectedText: string): string {
-  return selectedText.trim().slice(0, TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
-}
 import { mergeUniqueStrings } from '@/core/memory/enrich-memory-clues'
 import { resolveMemoryItemSavedAtIso } from '@/core/memory/memory-item-saved-at'
 import { MemoryItemSchema, safeParseMemoryItem, type MemoryItem } from '@/core/memory/memory-item'
@@ -60,6 +52,14 @@ import {
   sameTokenSet
 } from '@/core/recall/extract-document-index-tokens'
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
+
+/**
+ * 摘录保存去重用的正文归一化：trim + 10_000 截断。
+ * 与 `normalizeTextExcerptSelection` 对齐，保证浮层 / 右键 / 快捷键三路同一键。
+ */
+function normalizeExcerptDedupeText(selectedText: string): string {
+  return selectedText.trim().slice(0, TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH)
+}
 
 /** 条目主 URL（书签 url / 摘录 sourceUrl）；无则 null。 */
 function memoryItemPrimaryUrl(item: MemoryItem): string | null {
