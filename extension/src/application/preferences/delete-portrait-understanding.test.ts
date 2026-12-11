@@ -2,7 +2,7 @@
  * 删除了解：soft / commit_tombstone / undo / immediate。
  */
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { deletePortraitUnderstanding } from '@/application/preferences/delete-portrait-understanding'
 import { buildPortraitFactId, type PortraitFactRecord } from '@/core/portrait/portrait-facts'

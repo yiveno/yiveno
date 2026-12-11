@@ -2,7 +2,7 @@
  * 自动提炼写芯片尊重 tombstone：删后不再生；文本新增可复活；清除全部后不整批再生。
  */
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearAllPortraitUnderstanding } from '@/application/preferences/clear-all-portrait-understanding'
 import { deletePortraitUnderstanding } from '@/application/preferences/delete-portrait-understanding'
