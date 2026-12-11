@@ -81,4 +81,23 @@ describe('compilePortraitFactsCore · 裁决管线', () => {
     })
     expect(result.upserts.some(r => r.value === 'ai')).toBe(false)
   })
+
+  it('亲写否定主题：夜间编译不生成对立推断', async () => {
+    const result = await compilePortraitFactsCore({
+      ownerId: OWNER,
+      existing: [],
+      behaviorRows: [],
+      notes: [note('User explores React patterns', ['React'], 0)],
+      nowMs: NOW_MS,
+      nowIso: NOW_ISO,
+      tombstones: [],
+      preferenceText: "I don't like React anymore"
+    })
+    expect(result.upserts.some(r => r.value.toLowerCase() === 'react')).toBe(false)
+    expect(
+      result.adjudicationLogs.some(
+        l => l.value.toLowerCase() === 'react' && l.steps.includes('user_write_denial')
+      )
+    ).toBe(true)
+  })
 })

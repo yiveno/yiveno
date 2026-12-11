@@ -81,7 +81,7 @@ export function portraitThemeEditDistance(a: string, b: string): number {
 }
 
 /**
- * 确定性未命中时：是否够近以触发可选 LLM 语义归并。
+ * 确定性未命中时：是否够近（供未来语义归并注入门；生产未接线）。
  * - 较短边 ≥4
  * - 编辑距离 ≤2，或一方包含另一方
  */

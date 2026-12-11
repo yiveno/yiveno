@@ -247,7 +247,7 @@ function applyBehaviorCrossCheck(
 
 /**
  * 编译主路径：候选 → 裁决管线 → 交叉核查 → 重评。
- * async：裁决可注入语义归并（编译默认不注入 → 无 LLM）。
+ * async：裁决接口可注入语义归并，但编译路径**永不**注入（接口预留 · 无 LLM）。
  */
 export async function compilePortraitFactsCore(
   input: CompilePortraitFactsInput

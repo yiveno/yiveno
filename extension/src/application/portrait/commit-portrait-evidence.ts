@@ -21,7 +21,10 @@ export type CommitPortraitEvidenceInput = {
   nowIso?: string
   /** 可选注入亲写全文（测复活 / 矛盾） */
   preferenceText?: string
-  /** 可选 LLM 语义归并；缺省不调（相近未命中 → 新建） */
+  /**
+   * 可选语义归并（接口预留 · 未生产落地）。
+   * 生产 `writePreferenceChips` **不**传；缺省不调 LLM（相近未命中 → 新建）。
+   */
   semanticMerge?: PortraitSemanticMergeFn
 }
 

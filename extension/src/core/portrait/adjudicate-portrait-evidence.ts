@@ -1,7 +1,11 @@
 /**
  * 画像写入裁决管线（定版⑤）：新证据入画像前五步。
  * 墓碑 → 亲写矛盾 → 同主题归并 → 质量门槛 → 分级判定。
- * 确定性优先；LLM 语义归并仅确定性未命中且相近时由调用方注入，失败降级新建。
+ * 确定性优先。
+ *
+ * **语义归并（接口预留 · 未生产落地）：** `semanticMerge` 仅供测试/未来注入；
+ * 生产芯片写入与夜间编译**不**传入实现、**不**调 LLM、**不**计配额。
+ * 未注入时相近未命中一律新建（与「失败降级」同语义）。禁止对外宣称语义归并已上线。
  */
 
 import { isLowSignalPortraitInferenceTerm } from '@/core/portrait/portrait-inference-term-quality'
@@ -57,7 +61,11 @@ export type PortraitSemanticMergeResult =
   | { kind: 'no_match' }
   | { kind: 'unavailable'; reason: 'quota' | 'error' | 'skipped' }
 
-/** 注入：仅在确定性未命中且相近时调用；计配额由实现方负责。 */
+/**
+ * 语义归并注入点（接口预留 · 未接线生产）。
+ * 仅在确定性未命中且相近时由调用方可选传入；计配额由实现方负责。
+ * 当前无生产调用方。
+ */
 export type PortraitSemanticMergeFn = (input: {
   candidateValue: string
   nearby: readonly PortraitFactRecord[]
@@ -71,7 +79,8 @@ export type AdjudicatePortraitEvidenceInput = {
   preferenceText: string
   nowIso: string
   /**
-   * 可选语义归并。缺省 = 不调 LLM，相近未命中则新建（失败降级语义）。
+   * 可选语义归并（接口预留 · 生产路径勿传）。
+   * 缺省 = 不调 LLM，相近未命中则新建。
    */
   semanticMerge?: PortraitSemanticMergeFn
 }

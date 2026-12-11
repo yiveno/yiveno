@@ -8,9 +8,20 @@ import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-sta
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { ensurePortraitSuppressionsMigratedToTombstones } from '@/infrastructure/storage/migrate-portrait-suppressions-to-tombstones'
 import { listPortraitSuppressions } from '@/infrastructure/storage/portrait-suppression-storage'
 import { logger } from '@/infrastructure/logging/logger'
+
+/** 拼接当前 owner 亲写全文（供矛盾检测 / 墓碑复活门）。 */
+async function resolvePreferenceText(ownerId: string): Promise<string> {
+  const prefs = await userPreferencesRepository.listByOwner(ownerId)
+  const sorted = [...prefs].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return sorted
+    .map(p => p.text.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
 
 /** 编译命题扫描上限（避免一次扫爆）。 */
 const NOTE_SCAN_LIMIT = 500
@@ -31,16 +42,18 @@ export async function compilePortraitFactsTick(
   try {
     ownerId = await getCurrentOwnerId()
     await ensurePortraitSuppressionsMigratedToTombstones(ownerId)
-    const [existing, behaviorRows, notes, suppressions, tombstones] = await Promise.all([
-      portraitFactsRepository.listByOwner(ownerId),
-      behaviorStatsRepository.listByOwner(ownerId),
-      memoryNotesRepository.listByOwnerUpdated({
-        ownerId,
-        limit: NOTE_SCAN_LIMIT
-      }),
-      listPortraitSuppressions(ownerId),
-      portraitTombstonesRepository.listByOwner(ownerId)
-    ])
+    const [existing, behaviorRows, notes, suppressions, tombstones, preferenceText] =
+      await Promise.all([
+        portraitFactsRepository.listByOwner(ownerId),
+        behaviorStatsRepository.listByOwner(ownerId),
+        memoryNotesRepository.listByOwnerUpdated({
+          ownerId,
+          limit: NOTE_SCAN_LIMIT
+        }),
+        listPortraitSuppressions(ownerId),
+        portraitTombstonesRepository.listByOwner(ownerId),
+        resolvePreferenceText(ownerId)
+      ])
     const nowIso = new Date(nowMs).toISOString()
     const compiled = await compilePortraitFactsCore({
       ownerId,
@@ -50,7 +63,8 @@ export async function compilePortraitFactsTick(
       nowMs,
       nowIso,
       suppressions,
-      tombstones
+      tombstones,
+      preferenceText
     })
     for (const log of compiled.adjudicationLogs) {
       logger.info('Portrait', '画像编译裁决', {
