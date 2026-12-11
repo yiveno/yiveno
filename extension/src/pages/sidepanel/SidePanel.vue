@@ -5,6 +5,7 @@ import {
   toCloneableAccumulated
 } from '@/pages/sidepanel/cloneable-recall-dialog-accumulated'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
@@ -2432,7 +2433,7 @@ onUnmounted(() => {
               {{ candidate.title }}
             </button>
           </div>
-          <div class="recall-outcome-exit__actions">
+          <AppButtonGroup class="recall-outcome-exit__actions">
             <AppButton
               type="button"
               variant="filled"
@@ -2454,7 +2455,7 @@ onUnmounted(() => {
             <AppButton type="button" variant="text" @click="handleOutcomeExitSkip">
               {{ t('popup_outcome_exit_skip') }}
             </AppButton>
-          </div>
+          </AppButtonGroup>
         </div>
 
         <div
@@ -2477,7 +2478,7 @@ onUnmounted(() => {
           <pre v-if="pendingPivotClue" class="recall-thread-pivot__pending">{{
             pendingPivotClue
           }}</pre>
-          <div class="recall-thread-pivot__actions">
+          <AppButtonGroup class="recall-thread-pivot__actions">
             <AppButton type="button" variant="filled" @click="handleThreadPivotContinue">
               {{ t('popup_thread_pivot_continue') }}
             </AppButton>
@@ -2490,7 +2491,7 @@ onUnmounted(() => {
             <AppButton type="button" variant="text" @click="handleThreadPivotDismiss">
               {{ t('popup_thread_pivot_dismiss') }}
             </AppButton>
-          </div>
+          </AppButtonGroup>
         </div>
 
         <div class="recall-bottom-chrome">
@@ -2752,23 +2753,11 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-.recall-thread-pivot__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
 .recall-outcome-exit__prompt {
   margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface);
-}
-
-.recall-outcome-exit__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
 }
 
 .recall-header {

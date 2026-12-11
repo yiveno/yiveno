@@ -6,6 +6,7 @@
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 
 import { t } from '@/infrastructure/i18n/t'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import {
@@ -192,9 +193,9 @@ onUnmounted(() => {
         <slot name="error" />
       </div>
 
-      <div v-if="$slots.actions" class="app-modal__actions">
+      <AppButtonGroup v-if="$slots.actions" class="app-modal__actions" justify="end" align="center">
         <slot name="actions" />
-      </div>
+      </AppButtonGroup>
     </div>
   </div>
 </template>
@@ -270,11 +271,8 @@ onUnmounted(() => {
   color: var(--danger);
 }
 
+/* 排布由 AppButtonGroup（gap --space-xs）；此处仅保留页脚语义钩子 */
 .app-modal__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-xs);
+  width: 100%;
 }
 </style>

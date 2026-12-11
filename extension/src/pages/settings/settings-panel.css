@@ -1054,10 +1054,8 @@ button.settings-privacy-banner__link {
   color: var(--on-surface-muted);
 }
 
+/* 排布由 AppButtonGroup（标准 --space-xs）；此处仅保留上边距 */
 .settings-device-row__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
   margin-top: var(--space-2xs);
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 
 import {
@@ -588,7 +589,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 
 <template>
   <section class="conversation-list" aria-live="polite">
-    <div v-if="hiddenEarlierTurnCount > 0" class="conversation-show-earlier">
+    <AppButtonGroup
+      v-if="hiddenEarlierTurnCount > 0"
+      class="conversation-show-earlier"
+      justify="center"
+    >
       <AppButton
         v-if="canShowEarlierPage"
         type="button"
@@ -600,7 +605,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
       <AppButton type="button" variant="text" @click="onShowEarlierClick('all')">
         {{ showAllEarlierCountLabel(hiddenEarlierTurnCount) }}
       </AppButton>
-    </div>
+    </AppButtonGroup>
 
     <div
       v-for="turn in visibleTurns"
@@ -964,7 +969,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 v-if="canShowMore(turn) || visibleCapNoteLabel(turn)"
                 class="assistant-turn-show-more"
               >
-                <div v-if="canShowMore(turn)" class="assistant-turn-show-more__actions">
+                <AppButtonGroup v-if="canShowMore(turn)" class="assistant-turn-show-more__actions">
                   <AppButton
                     v-if="canShowMorePage(turn)"
                     type="button"
@@ -976,7 +981,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   <AppButton type="button" variant="text" @click="onShowMoreClick(turn.id, 'all')">
                     {{ showAllCountLabel(remainingCount(turn)) }}
                   </AppButton>
-                </div>
+                </AppButtonGroup>
                 <p
                   v-if="visibleCapNoteLabel(turn)"
                   class="assistant-turn-neighborhood-count"
@@ -1195,7 +1200,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             {{ formatClusterRepresentativeValues(cluster.items.map(item => item.value)) }}
           </p>
         </header>
-        <div class="portrait-pending-cluster__actions">
+        <AppButtonGroup class="portrait-pending-cluster__actions">
           <AppButton
             type="button"
             variant="text"
@@ -1239,7 +1244,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
           >
             {{ expandedPendingClusterIds.has(cluster.clusterId) ? collapseLabel : expandLabel }}
           </AppButton>
-        </div>
+        </AppButtonGroup>
         <ul
           v-if="expandedPendingClusterIds.has(cluster.clusterId)"
           class="portrait-pending-cluster__list"
@@ -1250,7 +1255,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             class="portrait-pending-cluster__item"
           >
             <span>{{ item.value }}</span>
-            <span class="portrait-summary__actions">
+            <AppButtonGroup class="portrait-summary__actions">
               <AppButton
                 type="button"
                 variant="text"
@@ -1273,7 +1278,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               >
                 {{ t('portrait_decline') }}
               </AppButton>
-            </span>
+            </AppButtonGroup>
           </li>
         </ul>
       </article>
@@ -1295,7 +1300,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             class="portrait-pending-cluster__item"
           >
             <span>{{ item.value }}</span>
-            <span class="portrait-summary__actions">
+            <AppButtonGroup class="portrait-summary__actions">
               <AppButton
                 type="button"
                 variant="text"
@@ -1318,7 +1323,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
               >
                 {{ t('portrait_decline') }}
               </AppButton>
-            </span>
+            </AppButtonGroup>
           </li>
         </ul>
         <AppButton
@@ -1358,14 +1363,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
 </template>
 
 <style scoped>
+/* 排布由 AppButtonGroup（justify=center · gap --space-xs） */
 .conversation-show-earlier {
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-xs) var(--space-sm);
   padding-bottom: var(--space-2xs);
   background: var(--surface);
 }
@@ -1561,12 +1563,6 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   color: var(--on-surface-muted);
 }
 
-.portrait-summary__actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}
-
 .portrait-summary__pending-entry {
   justify-self: start;
 }
@@ -1609,12 +1605,6 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
   overflow-wrap: anywhere;
-}
-
-.portrait-pending-cluster__actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
 }
 
 .portrait-pending-cluster__list {
@@ -2006,13 +1996,6 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   gap: var(--space-2xs);
   justify-items: start;
   padding-top: var(--space-2xs);
-}
-
-.assistant-turn-show-more__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: var(--space-xs) var(--space-sm);
 }
 
 @keyframes recall-result-card-enter {

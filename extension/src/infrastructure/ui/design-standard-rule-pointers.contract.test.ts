@@ -9,10 +9,11 @@ import { describe, expect, it } from 'vitest'
 const REPO_ROOT = join(import.meta.dirname, '../../../..')
 const PROJECT_MDC = join(REPO_ROOT, '.cursor/rules/project.mdc')
 
-/** §6.5 矩阵 12 个 App 原语（AppSelect 暂缓不入表）。 */
+/** §6.5 矩阵 13 个 App 原语（AppSelect 暂缓不入表）。 */
 const APP_PRIMITIVES = [
   'extension/src/infrastructure/ui/AppButton.vue',
   'extension/src/infrastructure/ui/AppIconButton.vue',
+  'extension/src/infrastructure/ui/AppButtonGroup.vue',
   'extension/src/infrastructure/ui/AppInput.vue',
   'extension/src/infrastructure/ui/AppTextarea.vue',
   'extension/src/infrastructure/ui/AppSwitch.vue',
@@ -47,8 +48,8 @@ describe('RULE-1 设计标准 §6 规则指针', () => {
     expect(text).toMatch(/左.*取消|取消.*右|页脚按钮/)
   })
 
-  it('绿灯：12 个 App 原语 + 四大 PageShell 路径均存在', () => {
-    expect(APP_PRIMITIVES).toHaveLength(12)
+  it('绿灯：13 个 App 原语 + 四大 PageShell 路径均存在', () => {
+    expect(APP_PRIMITIVES).toHaveLength(13)
     expect(PAGE_SHELLS).toHaveLength(4)
     assertPathsExist(APP_PRIMITIVES)
     assertPathsExist(PAGE_SHELLS)

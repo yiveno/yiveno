@@ -47,6 +47,7 @@ downstream:
 | Figma Component      | 代码                                                               |
 | -------------------- | ------------------------------------------------------------------ |
 | `AppButton`          | `extension/src/infrastructure/ui/AppButton.vue`                    |
+| `AppButtonGroup`     | `…/AppButtonGroup.vue`（相邻按钮唯一容器 · `gap: --space-xs`）     |
 | `AppSwitch`          | `…/AppSwitch.vue`                                                  |
 | `AppIconButton`      | `…/AppIconButton.vue`（字形占位；真 path → `icons/icon-paths.ts`） |
 | `AppToast`           | `…/AppToast.vue`                                                   |

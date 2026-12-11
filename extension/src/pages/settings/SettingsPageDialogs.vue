@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, useId } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
@@ -177,7 +178,7 @@ const {
       <AppButton type="button" :disabled="signingOut" variant="text" @click="closeSignOutDialog">
         {{ t('common_cancel') }}
       </AppButton>
-      <template v-if="signOutFlushFailed">
+      <AppButtonGroup v-if="signOutFlushFailed">
         <AppButton
           type="button"
           :busy="exportWorking"
@@ -197,7 +198,7 @@ const {
         >
           {{ t('settings_sign_out_flush_failed_still') }}
         </AppButton>
-      </template>
+      </AppButtonGroup>
     </template>
   </AppModal>
 

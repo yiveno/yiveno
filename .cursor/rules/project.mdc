@@ -293,10 +293,11 @@ Background **无** `window` / `document` / `localStorage`。用全局 `setTimeou
 
 > **条文权威：** [`docs/design/Yiveno-设计标准-v1.md`](../../docs/design/Yiveno-设计标准-v1.md) **§6**（组件 × 状态 / 页壳 / 弹窗交互）。本处**只列路径**，不复制条文。
 
-**12 个 App 原语（§6.5；`AppSelect` 暂缓）：**
+**13 个 App 原语（§6.5；`AppSelect` 暂缓）：**
 
 - `extension/src/infrastructure/ui/AppButton.vue`
 - `extension/src/infrastructure/ui/AppIconButton.vue`
+- `extension/src/infrastructure/ui/AppButtonGroup.vue`
 - `extension/src/infrastructure/ui/AppInput.vue`
 - `extension/src/infrastructure/ui/AppTextarea.vue`
 - `extension/src/infrastructure/ui/AppSwitch.vue`

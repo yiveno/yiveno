@@ -29,6 +29,7 @@ import {
   writeSyncSuggestionDismissed
 } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import { shouldShowChromeBookmarkSyncSuggestion } from '@/pages/getting-started/chrome-bookmark-sync-suggestion'
 import {
@@ -539,7 +540,7 @@ onUnmounted(() => {
           <p v-if="consentError" class="gs-bookmarks__consent-error" role="alert">
             {{ consentError }}
           </p>
-          <div class="gs-bookmarks__consent-actions">
+          <AppButtonGroup class="gs-bookmarks__consent-actions" align="center">
             <AppButton
               type="button"
               variant="filled"
@@ -572,7 +573,7 @@ onUnmounted(() => {
             >
               {{ t('getting_started_try_demo_line') }}
             </AppButton>
-          </div>
+          </AppButtonGroup>
         </div>
       </template>
 
@@ -643,7 +644,7 @@ onUnmounted(() => {
         <p v-if="syncSuggestError" class="gs-bookmarks__consent-error" role="alert">
           {{ syncSuggestError }}
         </p>
-        <div class="gs-bookmarks__sync-suggest-actions">
+        <AppButtonGroup class="gs-bookmarks__sync-suggest-actions">
           <AppButton
             type="button"
             variant="filled"
@@ -661,7 +662,7 @@ onUnmounted(() => {
           >
             {{ t('getting_started_sync_suggest_dismiss') }}
           </AppButton>
-        </div>
+        </AppButtonGroup>
       </div>
     </section>
 
@@ -770,9 +771,6 @@ onUnmounted(() => {
 }
 
 .gs-bookmarks__sync-suggest-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
   margin-top: var(--space-2xs);
 }
 
@@ -784,10 +782,6 @@ onUnmounted(() => {
 }
 
 .gs-bookmarks__consent-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
   margin-top: var(--space-2xs);
 }
 

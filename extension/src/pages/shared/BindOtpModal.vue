@@ -30,6 +30,7 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { getEffectiveUiLocale, t } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import { tBindOtpError } from '@/pages/shared/bind-otp-error-copy'
@@ -262,7 +263,7 @@ const sendLabel = computed(() => {
         :disabled="loading || state.phase === 'idle'"
         @update:model-value="onCodeInput"
       />
-      <div class="bind-otp-modal__actions-row">
+      <AppButtonGroup class="bind-otp-modal__actions-row">
         <AppButton
           type="button"
           variant="outlined"
@@ -297,7 +298,7 @@ const sendLabel = computed(() => {
         >
           {{ t('settings_bind_captcha_retry') }}
         </AppButton>
-      </div>
+      </AppButtonGroup>
     </template>
 
     <template v-if="errorText && !isSuccess" #error>{{ errorText }}</template>
@@ -333,12 +334,6 @@ const sendLabel = computed(() => {
 .bind-otp-modal__input--code :deep(.app-input__control) {
   letter-spacing: 0.2em;
   font-variant-numeric: tabular-nums;
-}
-
-.bind-otp-modal__actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
 }
 
 .bind-otp-modal__success {

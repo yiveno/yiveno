@@ -17,6 +17,7 @@ import {
 } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
@@ -878,7 +879,7 @@ const syncLastPulledAtLabel = computed(() => {
                         :invalid="Boolean(accountDeviceRenameError)"
                         :error="accountDeviceRenameError || ''"
                       />
-                      <div class="settings-device-row__actions">
+                      <AppButtonGroup class="settings-device-row__actions">
                         <AppButton
                           type="button"
                           variant="filled"
@@ -896,7 +897,7 @@ const syncLastPulledAtLabel = computed(() => {
                         >
                           {{ t('settings_account_devices_rename_cancel') }}
                         </AppButton>
-                      </div>
+                      </AppButtonGroup>
                     </template>
                     <template v-else>
                       <p class="settings-field-row__label">
@@ -916,7 +917,7 @@ const syncLastPulledAtLabel = computed(() => {
                             .join(' · ')
                         }}
                       </p>
-                      <div class="settings-device-row__actions">
+                      <AppButtonGroup class="settings-device-row__actions">
                         <AppButton
                           type="button"
                           variant="text"
@@ -938,7 +939,7 @@ const syncLastPulledAtLabel = computed(() => {
                         >
                           {{ t('settings_account_devices_revoke') }}
                         </AppButton>
-                      </div>
+                      </AppButtonGroup>
                     </template>
                   </div>
                 </div>
@@ -1490,7 +1491,7 @@ const syncLastPulledAtLabel = computed(() => {
                   >
                     {{ t('action_retry') }}
                   </AppButton>
-                  <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
+                  <AppButtonGroup v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
                     <AppButton
                       type="button"
                       :busy="exportWorking"
@@ -1512,7 +1513,7 @@ const syncLastPulledAtLabel = computed(() => {
                     >
                       {{ t('nav_sign_in') }}
                     </AppButton>
-                  </template>
+                  </AppButtonGroup>
                 </div>
               </div>
             </div>

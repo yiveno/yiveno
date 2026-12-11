@@ -10,6 +10,7 @@ import {
   useId,
   watch
 } from 'vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
@@ -1625,103 +1626,109 @@ onUnmounted(() => {
                   <AppIcon name="close" size="16px" />
                 </AppIconButton>
               </div>
-              <!-- 书签树展开/收起：搜索右侧单 icon；仅书签 tab -->
-              <AppIconButton
-                v-if="showTreeExpandToggle"
-                type="button"
-                class="vault-tree-expand-toggle"
-                data-testid="vault-tree-expand-toggle"
-                :title="treeExpandToggleAria"
-                :aria-label="treeExpandToggleAria"
-                :disabled="treeExpandToggleState.disabled"
-                @mousedown.prevent
-                @click="handleTreeExpandToggleClick"
-              >
-                <AppIcon :name="treeExpandToggleState.icon" size="22px" />
-              </AppIconButton>
-              <AppIconButton
-                v-if="showToolbarAdd"
-                type="button"
-                class="vault-manual-excerpt-btn"
-                :title="t('manual_excerpt_open_aria')"
-                :aria-label="t('manual_excerpt_open_aria')"
-                @click="openManualExcerptModal"
-              >
-                <AppIcon name="plus" size="22px" />
-              </AppIconButton>
-              <AppIconButton
-                v-if="showToolbarEdit"
-                type="button"
-                class="vault-batch-enter-btn"
-                data-testid="vault-batch-enter"
-                :disabled="loadState !== 'ready'"
-                :title="t('vault_batch_enter_hint')"
-                :aria-label="t('vault_batch_enter_aria')"
-                @click="enterBatchMode"
-              >
-                <AppIcon name="square_pen" size="22px" />
-              </AppIconButton>
+              <!-- 书签树展开/收起：搜索右侧；仅书签 tab；与新增/编辑同组 -->
+              <AppButtonGroup>
+                <AppIconButton
+                  v-if="showTreeExpandToggle"
+                  type="button"
+                  class="vault-tree-expand-toggle"
+                  data-testid="vault-tree-expand-toggle"
+                  :title="treeExpandToggleAria"
+                  :aria-label="treeExpandToggleAria"
+                  :disabled="treeExpandToggleState.disabled"
+                  @mousedown.prevent
+                  @click="handleTreeExpandToggleClick"
+                >
+                  <AppIcon :name="treeExpandToggleState.icon" size="22px" />
+                </AppIconButton>
+                <AppIconButton
+                  v-if="showToolbarAdd"
+                  type="button"
+                  class="vault-manual-excerpt-btn"
+                  :title="t('manual_excerpt_open_aria')"
+                  :aria-label="t('manual_excerpt_open_aria')"
+                  @click="openManualExcerptModal"
+                >
+                  <AppIcon name="plus" size="22px" />
+                </AppIconButton>
+                <AppIconButton
+                  v-if="showToolbarEdit"
+                  type="button"
+                  class="vault-batch-enter-btn"
+                  data-testid="vault-batch-enter"
+                  :disabled="loadState !== 'ready'"
+                  :title="t('vault_batch_enter_hint')"
+                  :aria-label="t('vault_batch_enter_aria')"
+                  @click="enterBatchMode"
+                >
+                  <AppIcon name="square_pen" size="22px" />
+                </AppIconButton>
+              </AppButtonGroup>
             </template>
 
             <!-- 编辑组：退出 → 删除 → 导出 → 复制 → 全选；隐藏搜索与显示组 -->
             <template v-else>
-              <AppIconButton
-                type="button"
-                data-testid="vault-batch-exit"
-                :title="t('vault_batch_exit_aria')"
-                :aria-label="t('vault_batch_exit_aria')"
-                @click="exitBatchMode"
-              >
-                <AppIcon name="close" size="22px" />
-              </AppIconButton>
-              <AppIconButton
-                type="button"
-                tone="danger"
-                data-testid="vault-batch-delete"
-                :disabled="!batchActionsEnabled || batchDeleting"
-                :title="batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint"
-                :aria-label="
-                  batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint
-                "
-                @click="openBatchDeleteConfirm"
-              >
-                <AppIcon name="delete" size="22px" />
-              </AppIconButton>
-              <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
-                <AppMenuButton
-                  class="vault-export-menu-btn"
-                  :label="vaultExportMenuLabel"
-                  icon="download"
-                  icon-only
-                  variant="outlined"
-                  placement="bottom"
-                  :items="vaultExportFormatMenuItems"
-                  :disabled="vaultExportMenuDisabled"
-                  :aria-label="vaultExportMenuHint"
-                  data-testid="vault-batch-export"
-                  @select="handleVaultExportMenuSelect"
-                />
-              </span>
-              <AppIconButton
-                type="button"
-                data-testid="vault-batch-copy"
-                :disabled="!batchActionsEnabled || detailExportExporting"
-                :title="vaultBatchCopyHint"
-                :aria-label="batchActionsEnabled ? t('vault_batch_copy') : batchActionsDisabledHint"
-                @click="handleVaultBatchCopy"
-              >
-                <AppIcon name="content_copy" size="22px" />
-              </AppIconButton>
-              <AppIconButton
-                type="button"
-                data-testid="vault-batch-select-all"
-                :title="batchSelectAllHint"
-                :aria-label="batchSelectAllLabel"
-                :disabled="exportableDetailExportIds.length === 0"
-                @click="handleBatchSelectAllOrClear"
-              >
-                <AppIcon :name="batchSelectAllIcon" size="22px" />
-              </AppIconButton>
+              <AppButtonGroup>
+                <AppIconButton
+                  type="button"
+                  data-testid="vault-batch-exit"
+                  :title="t('vault_batch_exit_aria')"
+                  :aria-label="t('vault_batch_exit_aria')"
+                  @click="exitBatchMode"
+                >
+                  <AppIcon name="close" size="22px" />
+                </AppIconButton>
+                <AppIconButton
+                  type="button"
+                  tone="danger"
+                  data-testid="vault-batch-delete"
+                  :disabled="!batchActionsEnabled || batchDeleting"
+                  :title="batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint"
+                  :aria-label="
+                    batchActionsEnabled ? t('vault_batch_delete') : batchActionsDisabledHint
+                  "
+                  @click="openBatchDeleteConfirm"
+                >
+                  <AppIcon name="delete" size="22px" />
+                </AppIconButton>
+                <span class="vault-export-menu-wrap" :title="vaultExportMenuHint">
+                  <AppMenuButton
+                    class="vault-export-menu-btn"
+                    :label="vaultExportMenuLabel"
+                    icon="download"
+                    icon-only
+                    variant="outlined"
+                    placement="bottom"
+                    :items="vaultExportFormatMenuItems"
+                    :disabled="vaultExportMenuDisabled"
+                    :aria-label="vaultExportMenuHint"
+                    data-testid="vault-batch-export"
+                    @select="handleVaultExportMenuSelect"
+                  />
+                </span>
+                <AppIconButton
+                  type="button"
+                  data-testid="vault-batch-copy"
+                  :disabled="!batchActionsEnabled || detailExportExporting"
+                  :title="vaultBatchCopyHint"
+                  :aria-label="
+                    batchActionsEnabled ? t('vault_batch_copy') : batchActionsDisabledHint
+                  "
+                  @click="handleVaultBatchCopy"
+                >
+                  <AppIcon name="content_copy" size="22px" />
+                </AppIconButton>
+                <AppIconButton
+                  type="button"
+                  data-testid="vault-batch-select-all"
+                  :title="batchSelectAllHint"
+                  :aria-label="batchSelectAllLabel"
+                  :disabled="exportableDetailExportIds.length === 0"
+                  @click="handleBatchSelectAllOrClear"
+                >
+                  <AppIcon :name="batchSelectAllIcon" size="22px" />
+                </AppIconButton>
+              </AppButtonGroup>
             </template>
           </div>
         </header>

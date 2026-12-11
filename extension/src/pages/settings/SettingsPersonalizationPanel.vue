@@ -64,6 +64,7 @@ import { logger } from '@/infrastructure/logging/logger'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
@@ -1160,7 +1161,7 @@ function toggleExpiredUnderstanding(): void {
               >
                 {{ t('settings_personalization_clear_all_btn') }}
               </AppButton>
-              <template v-else>
+              <AppButtonGroup v-else justify="end">
                 <AppButton type="button" variant="text" @click="clearAllConfirm = false">
                   {{ t('common_cancel') }}
                 </AppButton>
@@ -1172,7 +1173,7 @@ function toggleExpiredUnderstanding(): void {
                 >
                   {{ t('settings_personalization_clear_all_confirm') }}
                 </AppButton>
-              </template>
+              </AppButtonGroup>
             </template>
           </AppFieldRow>
         </div>
@@ -1185,11 +1186,15 @@ function toggleExpiredUnderstanding(): void {
           <p class="settings-field-row__hint settings-field-row__hint--block">
             {{ t('settings_personalization_export_v2_hint') }}
           </p>
-          <AppCheckbox v-model="exportIncludeBehavior" class="settings-field-row">
-            {{ t('settings_personalization_export_behavior') }}
-          </AppCheckbox>
+          <AppFieldRow>
+            <template #label>
+              <AppCheckbox v-model="exportIncludeBehavior">
+                {{ t('settings_personalization_export_behavior') }}
+              </AppCheckbox>
+            </template>
+          </AppFieldRow>
           <div class="settings-field-row">
-            <div class="settings-field-row__value">
+            <AppButtonGroup justify="end" class="settings-field-row__value">
               <AppButton
                 type="button"
                 variant="outlined"
@@ -1206,7 +1211,7 @@ function toggleExpiredUnderstanding(): void {
               >
                 {{ t('settings_personalization_export_json') }}
               </AppButton>
-            </div>
+            </AppButtonGroup>
           </div>
         </div>
       </section>

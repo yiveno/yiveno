@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppEmptyState from '@/infrastructure/ui/AppEmptyState.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
@@ -490,26 +491,28 @@ onMounted(() => {
         :description="errorMessage || t('detail_not_found_body')"
       >
         <template #action>
-          <AppButton
-            type="button"
-            data-testid="detail-not-found-retry"
-            :title="t('detail_retry')"
-            variant="outlined"
-            @click="loadDetail"
-          >
-            <AppIcon name="refresh" size="18px" />
-            {{ t('detail_retry') }}
-          </AppButton>
-          <AppButton
-            type="button"
-            data-testid="detail-not-found-open-vault"
-            :title="t('detail_open_vault')"
-            variant="outlined"
-            @click="handleOpenVault"
-          >
-            <AppIcon name="library_books" size="18px" />
-            {{ t('detail_open_vault') }}
-          </AppButton>
+          <AppButtonGroup>
+            <AppButton
+              type="button"
+              data-testid="detail-not-found-retry"
+              :title="t('detail_retry')"
+              variant="outlined"
+              @click="loadDetail"
+            >
+              <AppIcon name="refresh" size="18px" />
+              {{ t('detail_retry') }}
+            </AppButton>
+            <AppButton
+              type="button"
+              data-testid="detail-not-found-open-vault"
+              :title="t('detail_open_vault')"
+              variant="outlined"
+              @click="handleOpenVault"
+            >
+              <AppIcon name="library_books" size="18px" />
+              {{ t('detail_open_vault') }}
+            </AppButton>
+          </AppButtonGroup>
           <p v-if="vaultOpenError" class="detail-action-error" role="alert">{{ vaultOpenError }}</p>
         </template>
       </AppEmptyState>
@@ -694,7 +697,7 @@ onMounted(() => {
               :aria-label="t('detail_note_label')"
             />
             <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
-            <div class="detail-note-actions">
+            <AppButtonGroup class="detail-note-actions" justify="end">
               <AppButton
                 type="button"
                 variant="outlined"
@@ -712,7 +715,7 @@ onMounted(() => {
               >
                 {{ t('selection_toolbar_note_save') }}
               </AppButton>
-            </div>
+            </AppButtonGroup>
           </template>
           <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
           <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
@@ -1063,13 +1066,6 @@ onMounted(() => {
   font-size: var(--text-meta);
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
-}
-
-.detail-note-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-xs);
 }
 
 .detail-actions {
