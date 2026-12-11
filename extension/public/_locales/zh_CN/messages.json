@@ -4458,22 +4458,16 @@
     "message": "写下对你重要的事，需要时从其他 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。目前还不会改变找东西的结果。"
   },
   "settings_personalization_privacy_before": {
-    "message": "点预览之后，会说明是本机解析还是用了 Yiveno AI。"
+    "message": "开始解析后，会说明是本机解析还是用了 Yiveno AI。"
   },
   "settings_personalization_privacy_ai_done": {
     "message": "这段已用 Yiveno AI 解析（计 1 次配额）。"
   },
   "settings_personalization_privacy_ai_fallback_free": {
-    "message": "AI 解析没成功，会退回把粘贴内容当说明保存。这次不计配额。"
+    "message": "AI 解析没成功，没有写入。这次不计配额。"
   },
   "settings_personalization_privacy_ai_fallback_charged": {
-    "message": "AI 没有给出可用结果，会退回把粘贴内容当说明保存。这次仍计 1 次配额。"
-  },
-  "settings_personalization_statements_exclude_hint": {
-    "message": "保存的原文默认不含敏感、推断或已抑制行；只有你勾选对应芯片时才会写进原文。"
-  },
-  "settings_personalization_suppressed_tag": {
-    "message": "已抑制"
+    "message": "AI 没有给出可用芯片，没有自动写入。这次仍计 1 次配额。"
   },
   "settings_personalization_behavior_mirror": {
     "message": "浏览习惯"
@@ -4496,20 +4490,8 @@
   "settings_personalization_note_source": {
     "message": "$1 · $2"
   },
-  "settings_personalization_write_label": {
-    "message": "我的偏好"
-  },
   "settings_personalization_write_placeholder": {
     "message": "示例：我关注检索与本地优先工具。常看 Ars Technica 和 HN。更喜欢短答、带具体链接。"
-  },
-  "settings_personalization_import_step1": {
-    "message": "1. 复制导出指令，粘贴到 ChatGPT / Claude / Gemini，再把回复带回来。"
-  },
-  "settings_personalization_import_step2": {
-    "message": "2. 把回复贴到这里。需要的话选个来源签。"
-  },
-  "settings_personalization_import_step3": {
-    "message": "3. 逐条核对。敏感或推断行默认不勾。"
   },
   "settings_personalization_copy_instruction": {
     "message": "复制导出指令"
@@ -4520,20 +4502,11 @@
   "settings_personalization_instruction_copied_btn": {
     "message": "已复制"
   },
-  "settings_personalization_paste_placeholder": {
-    "message": "把 AI 回复贴在这里…"
-  },
-  "settings_personalization_source_placeholder": {
-    "message": "来源签（可选）"
-  },
   "settings_personalization_privacy_local": {
     "message": "已识别模板标题：在本机解析，不会上传。"
   },
   "settings_personalization_privacy_ai": {
     "message": "这段不像模板格式。解析会调用一次 Yiveno AI（计 1 次配额），并把文本发到 Yiveno 的 AI 服务。"
-  },
-  "settings_personalization_preview": {
-    "message": "预览"
   },
   "settings_personalization_confirm_ai": {
     "message": "用 Yiveno AI 解析"
@@ -4543,24 +4516,6 @@
   },
   "settings_personalization_inferred_tag": {
     "message": "推断"
-  },
-  "settings_personalization_unrecognized": {
-    "message": "未识别段落"
-  },
-  "settings_personalization_unrecognized_to_chip": {
-    "message": "加为芯片"
-  },
-  "settings_personalization_unrecognized_ignore": {
-    "message": "忽略"
-  },
-  "settings_personalization_save_import": {
-    "message": "保存 · 正文 $1 · 芯片 $2"
-  },
-  "settings_personalization_import_saved": {
-    "message": "已更新偏好（$1）与了解芯片（$2）。"
-  },
-  "settings_personalization_remove": {
-    "message": "去掉"
   },
   "settings_personalization_confirm": {
     "message": "确认"
@@ -4677,7 +4632,7 @@
     "message": "从其他 AI 导入"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "这是往偏好正文里灌内容的快捷入口。保存前请逐条核对。"
+    "message": "复制导出指令，发给你常用的 AI，再把回复贴回偏好正文。"
   },
   "settings_personalization_save_status_saving": {
     "message": "保存中…"
@@ -4690,24 +4645,6 @@
   },
   "settings_personalization_save_status_dirty": {
     "message": "有未保存改动"
-  },
-  "settings_personalization_merge_legend": {
-    "message": "如何合入选中行"
-  },
-  "settings_personalization_merge_append": {
-    "message": "追加到现有偏好（默认）"
-  },
-  "settings_personalization_merge_replace": {
-    "message": "替换现有偏好"
-  },
-  "settings_personalization_merge_replace_confirm": {
-    "message": "这将覆盖你现在的偏好全文。确认后继续。"
-  },
-  "settings_personalization_merge_replace_confirm_btn": {
-    "message": "确认替换"
-  },
-  "settings_personalization_reextract": {
-    "message": "重新提炼了解"
   },
   "settings_personalization_reextract_title": {
     "message": "重新提炼了解"
@@ -4729,12 +4666,6 @@
   },
   "settings_personalization_chip_existing": {
     "message": "已存在"
-  },
-  "settings_personalization_keep_statements": {
-    "message": "同时保存这些偏好原文"
-  },
-  "settings_personalization_statements_no_chips_hint": {
-    "message": "没有提炼出芯片。原文默认不勾——只有你想保存时才勾选。"
   },
   "settings_personalization_source_type_behavior": {
     "message": "行为"
@@ -4759,5 +4690,65 @@
   },
   "portrait_summary_region_aria": {
     "message": "画像摘要"
+  },
+  "settings_personalization_ai_menu_aria": {
+    "message": "偏好 AI 操作"
+  },
+  "settings_personalization_ai_busy": {
+    "message": "处理中…"
+  },
+  "settings_personalization_ai_extract": {
+    "message": "提炼为了解"
+  },
+  "settings_personalization_ai_optimize": {
+    "message": "优化表达"
+  },
+  "settings_personalization_optimize_confirm_title": {
+    "message": "用 Yiveno AI 优化表达？"
+  },
+  "settings_personalization_optimize_confirm_desc": {
+    "message": "会调用 Yiveno AI（计 1 次配额），只压缩理顺文字、保留全部事实，不新增推断。确认前不会改你的原文。"
+  },
+  "settings_personalization_optimize_confirm_btn": {
+    "message": "用 Yiveno AI"
+  },
+  "settings_personalization_optimize_preview_title": {
+    "message": "核对优化结果"
+  },
+  "settings_personalization_optimize_preview_desc": {
+    "message": "对照原文与改写版。确认后才会替换并自动保存；取消则原文不动。"
+  },
+  "settings_personalization_optimize_original": {
+    "message": "原文"
+  },
+  "settings_personalization_optimize_result": {
+    "message": "改写版"
+  },
+  "settings_personalization_optimize_apply": {
+    "message": "替换并保存"
+  },
+  "settings_personalization_optimize_applied": {
+    "message": "偏好正文已更新。"
+  },
+  "settings_personalization_err_optimize_provider": {
+    "message": "连不上 Yiveno AI。原文没改，这次通常不计配额。"
+  },
+  "settings_personalization_err_optimize_schema": {
+    "message": "Yiveno AI 返回了不可用结果。原文没改。"
+  },
+  "settings_personalization_err_optimize_quota": {
+    "message": "AI 配额暂时用完了。原文没改。"
+  },
+  "settings_personalization_err_optimize_failed": {
+    "message": "这次优化没做成。原文没改。"
+  },
+  "settings_personalization_import_tip": {
+    "message": "复制后发给常用 AI，把回复贴回偏好正文，再点右下角图标提炼为了解。"
+  },
+  "settings_personalization_clear_all_btn": {
+    "message": "清除"
+  },
+  "settings_personalization_chip_candidate_aria": {
+    "message": "了解芯片候选"
   }
 }

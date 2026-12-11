@@ -72,6 +72,17 @@ export type ParsePreferenceImportMessage = {
   }
 }
 
+export type OptimizePreferenceTextMessage = {
+  scope: BackgroundMessageScope
+  type: 'OPTIMIZE_PREFERENCE_TEXT'
+  payload: {
+    text: string
+    /** 用户已确认消耗 1 次 AI 配额 */
+    confirmAi: true
+    locale?: 'en' | 'zh_CN'
+  }
+}
+
 export type SavePreferenceImportMessage = {
   scope: BackgroundMessageScope
   type: 'SAVE_PREFERENCE_IMPORT'
@@ -105,6 +116,7 @@ export type PreferenceBackgroundMessage =
   | DeletePortraitUnderstandingMessage
   | ClearAllPortraitUnderstandingMessage
   | ParsePreferenceImportMessage
+  | OptimizePreferenceTextMessage
   | SavePreferenceImportMessage
   | ExportPersonalizationMessage
 
@@ -116,6 +128,10 @@ export type PreferenceErrorCode =
   | 'SOURCE_NOT_DELETABLE_HERE'
   | 'PREFERENCE_AI_CONFIRM_REQUIRED'
   | 'PREFERENCE_AI_PARSE_FAILED'
+  | 'PREFERENCE_OPTIMIZE_PROVIDER'
+  | 'PREFERENCE_OPTIMIZE_SCHEMA'
+  | 'PREFERENCE_OPTIMIZE_QUOTA'
+  | 'PREFERENCE_OPTIMIZE_FAILED'
 
 export type PreferenceErrorResponse = {
   ok: false
@@ -194,6 +210,15 @@ export type SavePreferenceImportResponse =
       savedChips: number
       preferenceId: string | null
       text: string
+    }
+  | PreferenceErrorResponse
+
+export type OptimizePreferenceTextResponse =
+  | {
+      ok: true
+      optimizedText: string
+      /** 成功路径已记 1 次配额 */
+      quotaCharged: true
     }
   | PreferenceErrorResponse
 

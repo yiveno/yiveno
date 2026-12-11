@@ -26,7 +26,9 @@ import type {
   ExportPersonalizationResponse,
   ListPortraitUnderstandingResponse,
   ListUserPreferencesResponse,
+  OptimizePreferenceTextResponse,
   ParsePreferenceImportResponse,
+  PreferenceErrorCode,
   SavePreferenceImportResponse,
   UpdateUserPreferenceResponse
 } from '@/core/messaging/preference-messages'
@@ -38,21 +40,15 @@ import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-fac
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { requestPreferenceOptimize } from '@/infrastructure/ai/preference-optimize-api-client'
 import { requestPreferenceAiParse } from '@/infrastructure/ai/preference-parse-api-client'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
 function preferenceFail(
-  errorCode:
-    | 'PREFERENCE_FAILED'
-    | 'PREFERENCE_TEXT_TOO_LONG'
-    | 'PREFERENCE_COUNT_EXCEEDED'
-    | 'FACT_NOT_FOUND'
-    | 'SOURCE_NOT_DELETABLE_HERE'
-    | 'PREFERENCE_AI_CONFIRM_REQUIRED'
-    | 'PREFERENCE_AI_PARSE_FAILED',
+  errorCode: PreferenceErrorCode,
   error?: string
-): { ok: false; errorCode: typeof errorCode; error?: string } {
+): { ok: false; errorCode: PreferenceErrorCode; error?: string } {
   return error ? { ok: false, errorCode, error } : { ok: false, errorCode }
 }
 
@@ -366,6 +362,63 @@ export async function handleParsePreferenceImport(payload: {
     flowFail('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, error)
     return preferenceFail(
       'PREFERENCE_AI_PARSE_FAILED',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
+}
+
+/**
+ * 偏好正文改写（hosted optimize；须 confirmAi=true）。
+ * 失败诚实归因 provider / schema / quota；失败路径通常未计配额。
+ */
+export async function handleOptimizePreferenceText(payload: {
+  text: string
+  confirmAi: true
+  locale?: 'en' | 'zh_CN'
+}): Promise<OptimizePreferenceTextResponse> {
+  const startedAt = flowStart('Preferences', 'OPTIMIZE_PREFERENCE_TEXT')
+  try {
+    if (payload.confirmAi !== true) {
+      flowOk('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, {
+        path: 'ai_confirm_required'
+      })
+      return preferenceFail('PREFERENCE_AI_CONFIRM_REQUIRED')
+    }
+    const trimmed = payload.text.trim()
+    if (!trimmed) {
+      return preferenceFail('PREFERENCE_FAILED', 'empty_text')
+    }
+    const aiResult = await requestPreferenceOptimize({
+      text: trimmed,
+      locale: payload.locale ?? 'en'
+    })
+    if (!aiResult.ok) {
+      const code = aiResult.errorCode
+      let errorCode: PreferenceErrorCode = 'PREFERENCE_OPTIMIZE_FAILED'
+      if (code === 'provider_failed' || code === 'network_error' || code === 'no_token') {
+        errorCode = 'PREFERENCE_OPTIMIZE_PROVIDER'
+      } else if (code === 'schema_failed') {
+        errorCode = 'PREFERENCE_OPTIMIZE_SCHEMA'
+      } else if (code === 'quota_exceeded' || code.includes('quota') || code.includes('limit')) {
+        errorCode = 'PREFERENCE_OPTIMIZE_QUOTA'
+      }
+      logger.warn('Preferences', '偏好改写失败', { errorCode: code })
+      flowOk('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, {
+        ok: false,
+        errorCode,
+        upstream: code
+      })
+      return preferenceFail(errorCode, code)
+    }
+    flowOk('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, {
+      ok: true,
+      length: aiResult.optimizedText.length
+    })
+    return { ok: true, optimizedText: aiResult.optimizedText, quotaCharged: true }
+  } catch (error) {
+    flowFail('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, error)
+    return preferenceFail(
+      'PREFERENCE_OPTIMIZE_FAILED',
       error instanceof Error ? error.message : String(error)
     )
   }

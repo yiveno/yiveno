@@ -55,6 +55,7 @@ import type {
   ExportPersonalizationResponse,
   ListPortraitUnderstandingResponse,
   ListUserPreferencesResponse,
+  OptimizePreferenceTextResponse,
   ParsePreferenceImportResponse,
   SavePreferenceImportResponse,
   UpdateUserPreferenceResponse
@@ -128,6 +129,7 @@ export type BackgroundMessageResponse =
   | DeletePortraitUnderstandingResponse
   | ClearAllPortraitUnderstandingResponse
   | ParsePreferenceImportResponse
+  | OptimizePreferenceTextResponse
   | SavePreferenceImportResponse
   | ExportPersonalizationResponse
   | DebugBackgroundResponse

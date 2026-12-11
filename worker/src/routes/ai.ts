@@ -8,6 +8,7 @@
  * - `/dreaming/complete`：夜间命题批量编译（双栈 Bearer；匿名 403）
  * - `/extract/complete`：打开库内页内容提炼（双栈 Bearer；匿名 403；独立配额）
  * - `/preference/parse`：偏好自由文本轻量解析（双栈 Bearer；计 1 次 hosted 配额）
+ * - `/preference/optimize`：偏好正文改写（双栈 Bearer；计 1 次 hosted 配额；失败不扣）
  */
 
 import { Hono } from 'hono'
@@ -18,6 +19,7 @@ import { handleEnrichmentComplete } from '../handlers/ai-enrichment'
 import { handleGsClueSamplesComplete } from '../handlers/ai-gs-clue-samples'
 import { handleDreamingComplete } from '../handlers/ai-dreaming'
 import { handleExtractComplete } from '../handlers/ai-extract'
+import { handlePreferenceOptimize } from '../handlers/ai-preference-optimize'
 import { handlePreferenceParse } from '../handlers/ai-preference-parse'
 import { handleHostedComplete, handleHostedQuota } from '../handlers/ai-hosted'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
@@ -127,4 +129,14 @@ aiRouter.post('/extract/complete', deviceAuthOrSupabaseAuth(), async c => {
 aiRouter.post('/preference/parse', deviceAuthOrSupabaseAuth(), async c => {
   const userId = c.get('supabaseUserId')
   return handlePreferenceParse(c.req.raw, c.env, userId, readIsAnonymous(c))
+})
+
+/**
+ * POST /api/ai/preference/optimize
+ *
+ * 偏好正文改写（只压缩理顺、保留事实）；计 1 次 hosted 配额；失败不扣。
+ */
+aiRouter.post('/preference/optimize', deviceAuthOrSupabaseAuth(), async c => {
+  const userId = c.get('supabaseUserId')
+  return handlePreferenceOptimize(c.req.raw, c.env, userId, readIsAnonymous(c))
 })

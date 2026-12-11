@@ -1,0 +1,117 @@
+/**
+ * 偏好正文改写：POST /api/ai/preference/optimize（计 1 次配额；失败不扣）。
+ */
+
+import { z } from 'zod'
+
+import { USER_PREFERENCE_TEXT_MAX } from '@/core/preferences/user-preference'
+import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
+import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
+import { logger } from '@/infrastructure/logging/logger'
+
+function resolveApiBaseUrl(): string {
+  const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (fromEnv) {
+    return fromEnv.replace(/\/$/, '')
+  }
+  return 'http://localhost:8787'
+}
+
+const PreferenceOptimizeProposalSchema = z.object({
+  optimizedText: z.string().min(1).max(USER_PREFERENCE_TEXT_MAX)
+})
+
+const PreferenceOptimizeHttpSchema = z.object({
+  proposal: PreferenceOptimizeProposalSchema,
+  model: z.string().optional()
+})
+
+export type PreferenceOptimizeErrorCode =
+  | 'no_token'
+  | 'network_error'
+  | 'provider_failed'
+  | 'schema_failed'
+  | 'quota_exceeded'
+  | 'quota_commit_failed'
+  | 'invalid_body'
+  | 'ai_provider_not_configured'
+  | 'kv_not_configured'
+  | string
+
+export type PreferenceOptimizeClientResult =
+  { ok: true; optimizedText: string } | { ok: false; errorCode: PreferenceOptimizeErrorCode }
+
+/**
+ * 请求偏好改写。无票 / 网络 / 非 2xx / schema → ok:false（调用方诚实归因；失败通常未计配额）。
+ */
+export async function requestPreferenceOptimize(input: {
+  text: string
+  locale: 'en' | 'zh_CN'
+}): Promise<PreferenceOptimizeClientResult> {
+  const accessToken = await getWorkerApiAccessToken()
+  if (!accessToken) {
+    logger.warn('Preferences', '偏好改写无 accessToken')
+    return { ok: false, errorCode: 'no_token' }
+  }
+
+  const url = `${resolveApiBaseUrl()}/api/ai/preference/optimize`
+  logger.info('Preferences', '偏好改写开始', {
+    textLength: input.text.length,
+    locale: input.locale
+  })
+
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${accessToken}`
+      },
+      body: JSON.stringify({
+        text: input.text.slice(0, USER_PREFERENCE_TEXT_MAX),
+        locale: input.locale
+      }),
+      signal: AbortSignal.timeout(60_000)
+    })
+  } catch (error) {
+    logger.warn('Preferences', '偏好改写网络失败', {
+      failureKind: classifyFetchFailureKind(error),
+      error: error instanceof Error ? error.message : String(error)
+    })
+    return { ok: false, errorCode: 'network_error' }
+  }
+
+  const raw = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  if (!response.ok) {
+    const errorCode = typeof raw.error === 'string' ? raw.error : `http_${response.status}`
+    logger.warn('Preferences', '偏好改写 HTTP 失败', {
+      status: response.status,
+      errorCode
+    })
+    // 429 / 配额类 → 统一 quota 归因面
+    if (
+      response.status === 429 ||
+      errorCode.includes('quota') ||
+      errorCode === 'daily_limit' ||
+      errorCode === 'monthly_limit' ||
+      errorCode === 'lifetime_limit'
+    ) {
+      return { ok: false, errorCode: 'quota_exceeded' }
+    }
+    if (errorCode === 'provider_failed' || errorCode === 'ai_provider_not_configured') {
+      return { ok: false, errorCode: 'provider_failed' }
+    }
+    if (errorCode === 'schema_failed' || errorCode === 'json_failed') {
+      return { ok: false, errorCode: 'schema_failed' }
+    }
+    return { ok: false, errorCode }
+  }
+
+  const parsed = PreferenceOptimizeHttpSchema.safeParse(raw)
+  if (!parsed.success) {
+    logger.warn('Preferences', '偏好改写响应 schema 失败')
+    return { ok: false, errorCode: 'schema_failed' }
+  }
+  return { ok: true, optimizedText: parsed.data.proposal.optimizedText }
+}

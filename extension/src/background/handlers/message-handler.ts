@@ -42,6 +42,7 @@ import {
   handleExportPersonalization,
   handleListPortraitUnderstanding,
   handleListUserPreferences,
+  handleOptimizePreferenceText,
   handleParsePreferenceImport,
   handleSavePreferenceImport,
   handleUpdateUserPreference
@@ -224,6 +225,8 @@ async function dispatchBackgroundMessage(
       return handleClearAllPortraitUnderstanding()
     case 'PARSE_PREFERENCE_IMPORT':
       return handleParsePreferenceImport(message.payload)
+    case 'OPTIMIZE_PREFERENCE_TEXT':
+      return handleOptimizePreferenceText(message.payload)
     case 'SAVE_PREFERENCE_IMPORT':
       return handleSavePreferenceImport(message.payload)
     case 'EXPORT_PERSONALIZATION':

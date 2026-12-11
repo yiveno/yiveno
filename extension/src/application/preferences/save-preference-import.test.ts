@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { savePreferenceImport } from '@/application/preferences/save-preference-import'
 import {
   buildPreferenceImportStatementTexts,
+  joinPreferenceStatementTexts,
   mapPreferenceAiProposalToPreview,
   parsePreferenceImportPaste
 } from '@/core/preferences/parse-preference-import'
@@ -37,13 +38,6 @@ async function openDb(): Promise<void> {
   }).then(db => db.close())
 }
 
-function joinStatements(texts: readonly string[]): string {
-  return texts
-    .map(t => t.trim())
-    .filter(Boolean)
-    .join('\n\n')
-}
-
 describe('savePreferenceImport', () => {
   beforeEach(async () => {
     await openDb()
@@ -60,7 +54,9 @@ describe('savePreferenceImport', () => {
     if (parsed.kind !== 'template') {
       return
     }
-    const statementText = joinStatements(buildPreferenceImportStatementTexts(parsed.candidates))
+    const statementText = joinPreferenceStatementTexts(
+      buildPreferenceImportStatementTexts(parsed.candidates)
+    )
     const chips = parsed.candidates.filter(c => c.selected).map(c => c.text)
     const result = await savePreferenceImport({
       ownerId: OWNER,
@@ -87,7 +83,9 @@ describe('savePreferenceImport', () => {
         { text: 'passport number', sensitive: true, sectionKey: 'Sensitive' }
       ]
     })
-    const statementText = joinStatements(buildPreferenceImportStatementTexts(preview.candidates))
+    const statementText = joinPreferenceStatementTexts(
+      buildPreferenceImportStatementTexts(preview.candidates)
+    )
     const chips = preview.candidates.filter(c => c.selected).map(c => c.text)
     const result = await savePreferenceImport({
       ownerId: OWNER,
@@ -147,7 +145,7 @@ describe('savePreferenceImport', () => {
     expect(await userPreferencesRepository.listByOwner(OWNER)).toHaveLength(0)
 
     // 对照：若错误地整段写入会含敏感 —— 默认路径不得如此
-    const wronglyKept = joinStatements(preview.statementTexts)
+    const wronglyKept = joinPreferenceStatementTexts(preview.statementTexts)
     expect(wronglyKept).toContain('passport number')
     const gatedDefault = preview.statementsKeepDefault ? wronglyKept : ''
     expect(gatedDefault).toBe('')

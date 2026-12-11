@@ -4458,22 +4458,16 @@
     "message": "Write what matters to you, optionally bring in a summary from another AI, and review what Yiveno has learned on this device. This does not change how find works yet."
   },
   "settings_personalization_privacy_before": {
-    "message": "After you preview, we’ll say whether parsing stayed on this device or used Yiveno AI."
+    "message": "After parsing starts, we’ll say whether it stayed on this device or used Yiveno AI."
   },
   "settings_personalization_privacy_ai_done": {
     "message": "This paste was parsed with Yiveno AI (counts as 1 use)."
   },
   "settings_personalization_privacy_ai_fallback_free": {
-    "message": "AI parsing didn’t succeed. Falling back to saving the paste as notes. This attempt was not counted against your quota."
+    "message": "AI parsing didn’t succeed. Nothing was written. This try doesn’t count toward your quota."
   },
   "settings_personalization_privacy_ai_fallback_charged": {
-    "message": "AI parsing didn’t return a usable result. Falling back to saving the paste as notes. This attempt still counted as 1 use."
-  },
-  "settings_personalization_statements_exclude_hint": {
-    "message": "Saved notes omit sensitive, inferred, and suppressed lines unless you check those chips."
-  },
-  "settings_personalization_suppressed_tag": {
-    "message": "Suppressed"
+    "message": "AI didn’t return usable chips. Nothing was written automatically. This try still counts as 1 use."
   },
   "settings_personalization_behavior_mirror": {
     "message": "Browsing habits"
@@ -4496,20 +4490,8 @@
   "settings_personalization_note_source": {
     "message": "$1 · $2"
   },
-  "settings_personalization_write_label": {
-    "message": "Your preferences"
-  },
   "settings_personalization_write_placeholder": {
     "message": "Example: I follow retrieval and local-first tools. I often read Ars Technica and HN. I prefer short answers with concrete links."
-  },
-  "settings_personalization_import_step1": {
-    "message": "1. Copy the export instruction, paste it into ChatGPT / Claude / Gemini, then bring the reply back."
-  },
-  "settings_personalization_import_step2": {
-    "message": "2. Paste the reply here. Pick a source label if you want."
-  },
-  "settings_personalization_import_step3": {
-    "message": "3. Review lines. Sensitive or inferred lines stay unchecked by default."
   },
   "settings_personalization_copy_instruction": {
     "message": "Copy export instruction"
@@ -4520,20 +4502,11 @@
   "settings_personalization_instruction_copied_btn": {
     "message": "Copied"
   },
-  "settings_personalization_paste_placeholder": {
-    "message": "Paste the AI reply here…"
-  },
-  "settings_personalization_source_placeholder": {
-    "message": "Source label (optional)"
-  },
   "settings_personalization_privacy_local": {
     "message": "Template headings detected: parsing stays on this device. Nothing is uploaded."
   },
   "settings_personalization_privacy_ai": {
     "message": "This text doesn’t match the template. Parsing will use Yiveno AI once (counts as 1 use) and send the text to Yiveno’s AI service."
-  },
-  "settings_personalization_preview": {
-    "message": "Preview"
   },
   "settings_personalization_confirm_ai": {
     "message": "Parse with Yiveno AI"
@@ -4543,24 +4516,6 @@
   },
   "settings_personalization_inferred_tag": {
     "message": "Inferred"
-  },
-  "settings_personalization_unrecognized": {
-    "message": "Unrecognized passages"
-  },
-  "settings_personalization_unrecognized_to_chip": {
-    "message": "Add as chip"
-  },
-  "settings_personalization_unrecognized_ignore": {
-    "message": "Ignore"
-  },
-  "settings_personalization_save_import": {
-    "message": "Save · $1 text · $2 chips"
-  },
-  "settings_personalization_import_saved": {
-    "message": "Updated preferences ($1) and chips ($2)."
-  },
-  "settings_personalization_remove": {
-    "message": "Remove"
   },
   "settings_personalization_confirm": {
     "message": "Confirm"
@@ -4677,7 +4632,7 @@
     "message": "Import from another AI"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "A shortcut that fills your preference note. Review every line before saving."
+    "message": "Copy the export instruction, send it to an AI you already use, then paste the reply into your preference note."
   },
   "settings_personalization_save_status_saving": {
     "message": "Saving…"
@@ -4690,24 +4645,6 @@
   },
   "settings_personalization_save_status_dirty": {
     "message": "Unsaved changes"
-  },
-  "settings_personalization_merge_legend": {
-    "message": "How to apply selected lines"
-  },
-  "settings_personalization_merge_append": {
-    "message": "Append to my current preferences (default)"
-  },
-  "settings_personalization_merge_replace": {
-    "message": "Replace my current preferences"
-  },
-  "settings_personalization_merge_replace_confirm": {
-    "message": "This will overwrite your current preference note. Confirm to continue."
-  },
-  "settings_personalization_merge_replace_confirm_btn": {
-    "message": "Yes, replace"
-  },
-  "settings_personalization_reextract": {
-    "message": "Re-extract understanding"
   },
   "settings_personalization_reextract_title": {
     "message": "Re-extract understanding"
@@ -4729,12 +4666,6 @@
   },
   "settings_personalization_chip_existing": {
     "message": "Already present"
-  },
-  "settings_personalization_keep_statements": {
-    "message": "Also save these preference notes"
-  },
-  "settings_personalization_statements_no_chips_hint": {
-    "message": "No chips were extracted. Notes stay unchecked by default—check the box only if you want them saved."
   },
   "settings_personalization_source_type_behavior": {
     "message": "Behavior"
@@ -4759,5 +4690,65 @@
   },
   "portrait_summary_region_aria": {
     "message": "Portrait summary"
+  },
+  "settings_personalization_ai_menu_aria": {
+    "message": "Preference AI actions"
+  },
+  "settings_personalization_ai_busy": {
+    "message": "Working…"
+  },
+  "settings_personalization_ai_extract": {
+    "message": "Extract to understanding"
+  },
+  "settings_personalization_ai_optimize": {
+    "message": "Optimize wording"
+  },
+  "settings_personalization_optimize_confirm_title": {
+    "message": "Optimize with Yiveno AI?"
+  },
+  "settings_personalization_optimize_confirm_desc": {
+    "message": "Yiveno AI will smooth this note (counts as 1 use). It only tightens wording and keeps every fact—no new guesses. You’ll review before anything changes."
+  },
+  "settings_personalization_optimize_confirm_btn": {
+    "message": "Use Yiveno AI"
+  },
+  "settings_personalization_optimize_preview_title": {
+    "message": "Review optimized note"
+  },
+  "settings_personalization_optimize_preview_desc": {
+    "message": "Compare the original and the rewrite. Confirm to replace your note and save. Cancel leaves the original untouched."
+  },
+  "settings_personalization_optimize_original": {
+    "message": "Original"
+  },
+  "settings_personalization_optimize_result": {
+    "message": "Optimized"
+  },
+  "settings_personalization_optimize_apply": {
+    "message": "Replace and save"
+  },
+  "settings_personalization_optimize_applied": {
+    "message": "Preference note updated."
+  },
+  "settings_personalization_err_optimize_provider": {
+    "message": "Couldn’t reach Yiveno AI. Your note wasn’t changed, and this try shouldn’t count."
+  },
+  "settings_personalization_err_optimize_schema": {
+    "message": "Yiveno AI returned something we couldn’t use. Your note wasn’t changed."
+  },
+  "settings_personalization_err_optimize_quota": {
+    "message": "AI quota is used up for now. Your note wasn’t changed."
+  },
+  "settings_personalization_err_optimize_failed": {
+    "message": "Couldn’t optimize that note. Nothing was changed."
+  },
+  "settings_personalization_import_tip": {
+    "message": "Copy this, send it to an AI you already use, paste the reply into your preference note, then tap the sparkle icon to extract understanding."
+  },
+  "settings_personalization_clear_all_btn": {
+    "message": "Clear"
+  },
+  "settings_personalization_chip_candidate_aria": {
+    "message": "Understanding chip candidate"
   }
 }

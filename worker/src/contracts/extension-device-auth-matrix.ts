@@ -283,6 +283,18 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
+    path: '/api/ai/preference/optimize',
+    routePathLiteral: '/preference/optimize',
+    routeFile: 'routes/ai.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'aiRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'allow',
+    extensionPathLiterals: ['/api/ai/preference/optimize']
+  },
+  {
+    method: 'POST',
     path: '/api/ai/dreaming/complete',
     routePathLiteral: '/dreaming/complete',
     routeFile: 'routes/ai.ts',

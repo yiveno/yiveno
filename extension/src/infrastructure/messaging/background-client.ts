@@ -124,8 +124,8 @@ import type {
   ExportPersonalizationResponse,
   ListPortraitUnderstandingResponse,
   ListUserPreferencesResponse,
+  OptimizePreferenceTextResponse,
   ParsePreferenceImportResponse,
-  SavePreferenceImportResponse,
   UpdateUserPreferenceResponse
 } from '@/core/messaging/preference-messages'
 import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
@@ -985,7 +985,7 @@ export async function clearAllPortraitUnderstanding(): Promise<ClearAllPortraitU
   })
 }
 
-/** 解析 AI 导入粘贴（模板本机 / 自由文本 AI）。 */
+/** 解析偏好正文提炼芯片（模板本机 / 自由文本 AI；亦用于「提炼为了解」）。 */
 export async function parsePreferenceImport(payload: {
   text: string
   confirmAi?: boolean
@@ -998,17 +998,15 @@ export async function parsePreferenceImport(payload: {
   })
 }
 
-/** 保存导入预览：追加/替换 canonical + 芯片。 */
-export async function savePreferenceImport(payload: {
-  statementText: string
-  mergeMode: 'append' | 'replace'
-  chips: string[]
-  sourceLabel?: string
-  chipSourceType?: 'manual' | 'imported'
-}): Promise<SavePreferenceImportResponse> {
-  return sendBackgroundMessage<SavePreferenceImportResponse>({
+/** 偏好正文改写（须已确认计 1 次配额）。 */
+export async function optimizePreferenceText(payload: {
+  text: string
+  confirmAi: true
+  locale?: 'en' | 'zh_CN'
+}): Promise<OptimizePreferenceTextResponse> {
+  return sendBackgroundMessage<OptimizePreferenceTextResponse>({
     scope: 'background',
-    type: 'SAVE_PREFERENCE_IMPORT',
+    type: 'OPTIMIZE_PREFERENCE_TEXT',
     payload
   })
 }
