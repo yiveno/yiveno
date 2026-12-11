@@ -715,18 +715,15 @@ const syncLastPulledAtLabel = computed(() => {
                 <template #value>{{ accountEmail }}</template>
               </AppFieldRow>
 
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_account_plan') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_account_plan_hint') }}</p>
-                </div>
-                <button
-                  type="button"
-                  class="settings-field-row__nav"
-                  :title="t('settings_tab_plan_usage')"
-                  :aria-label="planTierNavAria"
-                  @click="openSettingsSection('plan_usage')"
-                >
+              <AppFieldRow
+                variant="nav"
+                :label="t('settings_account_plan')"
+                :hint="t('settings_account_plan_hint')"
+                :title="t('settings_tab_plan_usage')"
+                :aria-label="planTierNavAria"
+                @click="openSettingsSection('plan_usage')"
+              >
+                <template #value>
                   <span
                     class="settings-plan-tier-label"
                     :aria-busy="planTierPending ? 'true' : undefined"
@@ -738,9 +735,8 @@ const syncLastPulledAtLabel = computed(() => {
                     />
                     <template v-else>{{ planTierLabel }}</template>
                   </span>
-                  <AppIcon name="chevron_right" size="18px" />
-                </button>
-              </div>
+                </template>
+              </AppFieldRow>
 
               <a
                 class="settings-field-row settings-field-row--link"

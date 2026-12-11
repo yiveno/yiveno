@@ -90,6 +90,27 @@ describe('AppFieldRow 行为', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it('nav 可带右侧 value，与 chevron 同在 trail；点左侧 copy 仍触发 click', async () => {
+    const onClick = vi.fn<(event: MouseEvent) => void>()
+    const m = mountRow({
+      label: '套餐',
+      hint: '查看套餐与用量',
+      variant: 'nav',
+      valueText: 'Free',
+      onClick
+    })
+    mounts.push(m)
+    await nextTick()
+    const btn = m.root.querySelector('button.settings-field-row--nav-row') as HTMLButtonElement
+    expect(btn.querySelector('.settings-field-row__trail')).toBeTruthy()
+    expect(btn.querySelector('.settings-field-row__value')!.textContent).toContain('Free')
+    expect(btn.querySelector('.app-icon, svg')).toBeTruthy()
+    const copy = btn.querySelector('.settings-field-row__copy') as HTMLElement
+    copy.click()
+    await nextTick()
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
   it('danger tone 带 settings-field-row--danger', async () => {
     const m = mountRow({ label: 'Delete', tone: 'danger', valueText: 'Go' })
     mounts.push(m)

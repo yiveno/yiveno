@@ -376,6 +376,16 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   background: var(--accent);
   pointer-events: none;
   content: '';
+  transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+/*
+ * 当前项键盘聚焦时收起左缘竖条：内缩焦环与竖条同抢左缘会叠成「截断」；
+ * 选中底仍由指示层承担，焦点环单独表意。
+ */
+.app-section-tabs:has(.app-section-tabs__tab--active:focus-visible)
+  .app-section-tabs__indicator::before {
+  opacity: 0;
 }
 
 .app-section-tabs__indicator--ready {
@@ -432,9 +442,13 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   background: var(--surface-chrome);
 }
 
+/*
+ * 内缩焦环：Settings 左栏（.settings-section-tabs overflow）会裁外扩 outline；
+ * 内缩落在 tab 盒内，左缘/上下邻项不再被截断（与 AppMenuButton 项同口径）。
+ */
 .app-section-tabs__tab:focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /* 选中仅改字重/字色；底与左缘条由指示层承担（滑动不跳位） */
@@ -479,7 +493,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
     transition: none;
   }
 
-  .app-section-tabs__indicator--ready {
+  .app-section-tabs__indicator--ready,
+  .app-section-tabs__indicator::before {
     transition: none;
   }
 }

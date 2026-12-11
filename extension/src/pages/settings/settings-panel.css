@@ -1056,39 +1056,34 @@ button.settings-privacy-banner__link {
   overflow-wrap: anywhere;
 }
 
-.settings-field-row__nav,
-.settings-field-row--nav-row,
-.settings-field-row--link {
-  cursor: pointer;
-}
-
-/* 导航 / 外链行内 icon 吃 accent（批 V6） */
-.settings-field-row--nav-row > .app-icon,
-.settings-field-row__nav > .app-icon,
-.settings-link-row .app-icon {
-  color: var(--accent);
-}
-
-.settings-field-row__nav {
+/* nav 行右侧：可选档位文案 + chevron；热区在整行 button 上 */
+.settings-field-row__trail {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2xs);
-  margin: 0;
-  padding: 0;
-  border: none;
-  color: var(--on-surface);
-  background: transparent;
+  max-width: 55%;
+}
+
+.settings-field-row__trail > .settings-field-row__value {
+  max-width: none;
 }
 
 .settings-field-row--nav-row,
 .settings-field-row--link {
   box-sizing: border-box;
   width: 100%;
+  cursor: pointer;
+}
+
+/* 导航 / 外链行内 icon 吃 accent（批 V6） */
+.settings-field-row--nav-row .app-icon,
+.settings-link-row .app-icon {
+  color: var(--accent);
 }
 
 .settings-field-row--nav-row:hover,
-.settings-field-row--link:hover,
-.settings-field-row__nav:hover {
+.settings-field-row--link:hover {
   background: color-mix(
     in srgb,
     var(--on-surface) calc(var(--state-hover-opacity) * 100%),
@@ -1097,8 +1092,7 @@ button.settings-privacy-banner__link {
 }
 
 .settings-field-row--nav-row:focus-visible,
-.settings-field-row--link:focus-visible,
-.settings-field-row__nav:focus-visible {
+.settings-field-row--link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Settings 字段行原语：左 copy（标题+说明）/ 右 value；导航型整行 button + chevron。
- * 类名沿用 settings-field-row*，与 settings-panel.css 兼容，迁移以视觉零变化为目标。
+ * Settings 字段行原语：左 copy（标题+说明）/ 右 value；
+ * 导航型整行 button（可点热区铺满行）+ 可选右侧 value + chevron。
+ * 类名沿用 settings-field-row*，与 settings-panel.css 兼容。
  */
 import { useSlots } from 'vue'
 
@@ -62,7 +63,12 @@ function onNavClick(event: MouseEvent): void {
         <slot name="hint">{{ hint }}</slot>
       </p>
     </div>
-    <AppIcon name="chevron_right" size="18px" />
+    <span class="settings-field-row__trail">
+      <span v-if="slots.value" class="settings-field-row__value">
+        <slot name="value" />
+      </span>
+      <AppIcon name="chevron_right" size="18px" />
+    </span>
   </button>
   <div
     v-else
