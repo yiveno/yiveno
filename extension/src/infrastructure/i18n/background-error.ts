@@ -106,7 +106,50 @@ export function tSettingsError(errorCode: SettingsErrorCode): string {
 
 /** 账户 / 同步 errorCode → 用户文案。 */
 export function tAccountSyncError(errorCode: AccountSyncErrorCode): string {
-  return t(ACCOUNT_SYNC_ERROR_MESSAGE_KEYS[errorCode])
+  const key = ACCOUNT_SYNC_ERROR_MESSAGE_KEYS[errorCode]
+  if (!key) {
+    return t('settings_account_devices_load_failed')
+  }
+  return t(key)
+}
+
+/**
+ * 设备列表 / 改名 / 撤销失败文案：按 Worker / 网络 detail 诚实分流，禁止一律 load_failed。
+ */
+export function formatAccountDevicesError(input: {
+  errorCode: AccountSyncErrorCode
+  error?: string
+}): string {
+  if (input.errorCode === 'ACCOUNT_DEVICES_NOT_SIGNED_IN') {
+    return tAccountSyncError(input.errorCode)
+  }
+  const detail = input.error?.trim() ?? ''
+  if (detail === 'offline') {
+    return t('settings_account_devices_offline')
+  }
+  if (detail === 'anonymous_not_allowed') {
+    return t('settings_account_devices_anonymous_not_allowed')
+  }
+  if (
+    detail === 'invalid_token' ||
+    detail === 'missing_authorization' ||
+    detail === 'http_401' ||
+    /^http_401\b/.test(detail)
+  ) {
+    return t('settings_account_devices_unauthorized')
+  }
+  if (
+    detail === 'kv_unavailable' ||
+    detail === 'auth_unavailable' ||
+    detail === 'kv_not_configured' ||
+    detail === 'devices_list_failed'
+  ) {
+    return t('settings_account_devices_unavailable')
+  }
+  if (detail) {
+    return `${t('settings_account_devices_load_failed')}（${detail}）`
+  }
+  return t('settings_account_devices_load_failed')
 }
 
 /** Recall errorCode → 用户文案。 */

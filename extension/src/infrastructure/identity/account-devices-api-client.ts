@@ -27,11 +27,15 @@ export type AccountDeviceRow = {
   browserVersion: string | null
 }
 
-function authHeaders(accessToken: string): HeadersInit {
-  return {
-    authorization: `Bearer ${accessToken.trim()}`,
-    'content-type': 'application/json'
+/** Bearer；GET 不带 Content-Type（与官网 account-devices 对齐，避免无体 GET 触发多余预检）。 */
+function authHeaders(accessToken: string, withJsonContentType: boolean): HeadersInit {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${accessToken.trim()}`
   }
+  if (withJsonContentType) {
+    headers['content-type'] = 'application/json'
+  }
+  return headers
 }
 
 function readOptionalNullableString(value: unknown): string | null {
@@ -84,7 +88,7 @@ export async function fetchAccountDevices(accessToken: string): Promise<AccountD
   try {
     const response = await fetch(url, {
       method: 'GET',
-      headers: authHeaders(accessToken)
+      headers: authHeaders(accessToken, false)
     })
     const body: unknown = await response.json().catch(() => null)
     if (!response.ok) {
@@ -128,7 +132,7 @@ export async function renameAccountDeviceRemote(
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: authHeaders(accessToken),
+      headers: authHeaders(accessToken, true),
       body: JSON.stringify({ deviceId: deviceId.trim(), name: name.trim() })
     })
     const body: unknown = await response.json().catch(() => null)
@@ -161,7 +165,7 @@ export async function revokeAccountDeviceRemote(
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: authHeaders(accessToken),
+      headers: authHeaders(accessToken, true),
       body: JSON.stringify({ deviceId: deviceId.trim() })
     })
     const body: unknown = await response.json().catch(() => null)

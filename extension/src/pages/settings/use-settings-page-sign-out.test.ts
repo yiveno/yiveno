@@ -58,6 +58,8 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 }))
 
 vi.mock('@/infrastructure/i18n/background-error', () => ({
+  formatAccountDevicesError: (input: { errorCode: string; error?: string }) =>
+    input.error ? `${input.errorCode}:${input.error}` : input.errorCode,
   tAccountSyncError: (code: string) => code,
   tChromeBookmarkImportError: (code: string) => code,
   tCommandsError: (code: string) => code,

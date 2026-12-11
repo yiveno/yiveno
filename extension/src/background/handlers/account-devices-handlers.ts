@@ -29,9 +29,21 @@ function toListItem(row: AccountDeviceRow, currentDeviceId: string | null): Acco
   }
 }
 
+/**
+ * 设备 API 失败 → 稳定 error + 可区分 detail（UI 按 detail 诚实归因，禁止一律 load_failed）。
+ * detail 约定：offline | anonymous_not_allowed | invalid_token | missing_authorization |
+ * auth_unavailable | kv_unavailable | kv_not_configured | 其它 Worker error / http_N。
+ */
 function mapDeviceFailure(error: unknown): { errorCode: 'ACCOUNT_DEVICES_FAILED'; error?: string } {
   if (error instanceof FetchFailureError) {
-    return { errorCode: 'ACCOUNT_DEVICES_FAILED', error: error.message }
+    if (error.failureKind === 'network' || error.failureKind === 'timeout') {
+      return { errorCode: 'ACCOUNT_DEVICES_FAILED', error: 'offline' }
+    }
+    const code = error.message.trim()
+    return {
+      errorCode: 'ACCOUNT_DEVICES_FAILED',
+      error: code || `http_${error.status ?? 0}`
+    }
   }
   return {
     errorCode: 'ACCOUNT_DEVICES_FAILED',

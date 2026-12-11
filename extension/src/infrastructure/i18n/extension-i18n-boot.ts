@@ -32,7 +32,13 @@ const CRITICAL_MESSAGE_KEYS_BY_PAGE: Record<ExtensionPageId, readonly MessageKey
     'popup_outcome_exit_none',
     'nav_aria_label'
   ],
-  settings: ['settings_title', 'settings_tabs_aria', 'nav_aria_label'],
+  settings: [
+    'settings_title',
+    'settings_tabs_aria',
+    'nav_aria_label',
+    'settings_account_devices_heading',
+    'settings_account_devices_load_failed'
+  ],
   vault: ['vault_title', 'vault_tabs_aria', 'nav_aria_label'],
   detail: ['detail_title', 'nav_aria_label'],
   getting_started: [

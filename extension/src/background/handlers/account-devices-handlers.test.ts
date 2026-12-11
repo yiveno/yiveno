@@ -151,22 +151,40 @@ describe('account-devices-handlers', () => {
     expect(revokeAccountDeviceRemoteMock).toHaveBeenCalled()
   })
 
-  it('列表网络失败 → ACCOUNT_DEVICES_FAILED', async () => {
+  it('列表 HTTP 失败保留 Worker error code', async () => {
     getDeviceSessionMock.mockResolvedValue(formalSession)
     getWorkerApiAccessTokenMock.mockResolvedValue(formalSession.deviceToken)
     fetchAccountDevicesMock.mockRejectedValue(
       new FetchFailureError({
         failureKind: 'http',
         url: 'http://localhost/api/auth/devices',
-        message: 'devices_list_failed',
-        status: 503
+        message: 'invalid_token',
+        status: 401
       })
     )
     const res = await handleListAccountDevices()
     expect(res.ok).toBe(false)
     if (!res.ok) {
       expect(res.errorCode).toBe('ACCOUNT_DEVICES_FAILED')
-      expect(res.error).toBe('devices_list_failed')
+      expect(res.error).toBe('invalid_token')
+    }
+  })
+
+  it('列表网络不可达 → error=offline', async () => {
+    getDeviceSessionMock.mockResolvedValue(formalSession)
+    getWorkerApiAccessTokenMock.mockResolvedValue(formalSession.deviceToken)
+    fetchAccountDevicesMock.mockRejectedValue(
+      new FetchFailureError({
+        failureKind: 'network',
+        url: 'http://localhost/api/auth/devices',
+        message: 'fetch failed'
+      })
+    )
+    const res = await handleListAccountDevices()
+    expect(res.ok).toBe(false)
+    if (!res.ok) {
+      expect(res.errorCode).toBe('ACCOUNT_DEVICES_FAILED')
+      expect(res.error).toBe('offline')
     }
   })
 

@@ -1205,6 +1205,18 @@
   "settings_account_devices_load_failed": {
     "message": "设备列表加载失败"
   },
+  "settings_account_devices_offline": {
+    "message": "连不上服务器，请检查网络后重试。"
+  },
+  "settings_account_devices_unauthorized": {
+    "message": "登录已失效，请重新登录后再试。"
+  },
+  "settings_account_devices_anonymous_not_allowed": {
+    "message": "管理设备需要正式登录账号（试用不可用）。"
+  },
+  "settings_account_devices_unavailable": {
+    "message": "设备服务暂时不可用，请稍后再试。"
+  },
   "settings_account_devices_empty": {
     "message": "暂无其它设备"
   },

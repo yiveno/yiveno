@@ -1,17 +1,23 @@
 #!/usr/bin/env bun
 /**
  * Validate en/zh_CN messages.json keys against MESSAGE_KEYS and product-surface forbidden labels.
+ * 另扫设置页 `t('…')` 字面 key，防止漏登 messages（设备区 raw key 真机回归）。
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { scanEnMessagesForProductSurfaceViolations } from '../src/infrastructure/i18n/product-surface-label-policy.ts'
+import {
+  collectTLiteralKeysFromSources,
+  findMissingSettingsPageLocaleKeys
+} from '../src/infrastructure/i18n/settings-page-message-keys.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const enPath = join(root, 'public/_locales/en/messages.json')
 const zhPath = join(root, 'public/_locales/zh_CN/messages.json')
 const keysTsPath = join(root, 'src/infrastructure/i18n/message-keys.ts')
+const settingsDir = join(root, 'src/pages/settings')
 
 function loadMessageKeys(path) {
   const json = JSON.parse(readFileSync(path, 'utf8'))
@@ -107,6 +113,57 @@ if (zhLibraryHits.length > 0) {
   errors.push(`zh_CN 含禁用「资料库/Library」: ${zhLibraryHits.slice(0, 8).join(', ')}`)
 }
 
+function listSettingsPageSources(dir) {
+  const sources = []
+  const walk = d => {
+    let entries
+    try {
+      entries = readdirSync(d)
+    } catch {
+      return
+    }
+    for (const name of entries) {
+      const full = join(d, name)
+      let st
+      try {
+        st = statSync(full)
+      } catch {
+        continue
+      }
+      if (st.isDirectory()) {
+        walk(full)
+        continue
+      }
+      if (/\.(vue|ts)$/.test(name) && !/\.test\.ts$/.test(name)) {
+        sources.push(readFileSync(full, 'utf8'))
+      }
+    }
+  }
+  walk(dir)
+  return sources
+}
+
+const settingsKeys = collectTLiteralKeysFromSources(listSettingsPageSources(settingsDir))
+const settingsMissing = findMissingSettingsPageLocaleKeys({
+  referencedKeys: settingsKeys,
+  enKeys: en,
+  zhKeys: zh
+})
+if (settingsMissing.enMissing.length > 0) {
+  errors.push(
+    `设置页 t() 引用但 en 缺键: ${settingsMissing.enMissing.slice(0, 12).join(', ')}${
+      settingsMissing.enMissing.length > 12 ? ` …共 ${settingsMissing.enMissing.length}` : ''
+    }`
+  )
+}
+if (settingsMissing.zhMissing.length > 0) {
+  errors.push(
+    `设置页 t() 引用但 zh_CN 缺键: ${settingsMissing.zhMissing.slice(0, 12).join(', ')}${
+      settingsMissing.zhMissing.length > 12 ? ` …共 ${settingsMissing.zhMissing.length}` : ''
+    }`
+  )
+}
+
 if (errors.length > 0) {
   console.error('❌ i18n key 校验失败:')
   for (const line of errors) {
@@ -116,5 +173,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `✅ i18n keys aligned (en / zh_CN / MESSAGE_KEYS, ${en.size} keys, forbidden-label scan ok)`
+  `✅ i18n keys aligned (en / zh_CN / MESSAGE_KEYS, ${en.size} keys, settings t() ${settingsKeys.length}, forbidden-label scan ok)`
 )

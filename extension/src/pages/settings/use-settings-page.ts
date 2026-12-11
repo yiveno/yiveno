@@ -81,6 +81,7 @@ import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-a
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
 import {
+  formatAccountDevicesError,
   tAccountSyncError,
   tChromeBookmarkImportError,
   tCommandsError,
@@ -1696,7 +1697,7 @@ export function useSettingsPage() {
     }
   }
 
-  /** 拉取正式账号设备列表（字段级失败可重试）。 */
+  /** 拉取正式账号设备列表（字段级失败可重试；失败文案按 detail 诚实归因）。 */
   async function loadAccountDevices(): Promise<void> {
     if (accountDevicesState.value !== 'ready') {
       accountDevicesState.value = 'loading'
@@ -1706,14 +1707,17 @@ export function useSettingsPage() {
       const response = await listAccountDevices()
       if (!response.ok) {
         accountDevicesState.value = 'error'
-        accountDevicesError.value = tAccountSyncError(response.errorCode)
+        accountDevicesError.value = formatAccountDevicesError(response)
         return
       }
       accountDevices.value = response.devices
       accountDevicesState.value = 'ready'
     } catch {
       accountDevicesState.value = 'error'
-      accountDevicesError.value = t('settings_account_devices_load_failed')
+      accountDevicesError.value = formatAccountDevicesError({
+        errorCode: 'ACCOUNT_DEVICES_FAILED',
+        error: 'offline'
+      })
     }
   }
 
@@ -1868,7 +1872,7 @@ export function useSettingsPage() {
         accountDeviceRenameError.value =
           response.error === 'invalid_name'
             ? t('settings_account_devices_name_invalid')
-            : tAccountSyncError(response.errorCode)
+            : formatAccountDevicesError(response)
         return
       }
       accountDevices.value = accountDevices.value.map(d =>
@@ -1876,7 +1880,10 @@ export function useSettingsPage() {
       )
       cancelRenameAccountDevice()
     } catch {
-      accountDeviceRenameError.value = t('settings_account_devices_load_failed')
+      accountDeviceRenameError.value = formatAccountDevicesError({
+        errorCode: 'ACCOUNT_DEVICES_FAILED',
+        error: 'offline'
+      })
     } finally {
       accountDevicesBusyId.value = null
     }
@@ -1900,13 +1907,16 @@ export function useSettingsPage() {
     try {
       const response = await revokeAccountDevice({ deviceId: device.deviceId })
       if (!response.ok) {
-        accountDevicesError.value = tAccountSyncError(response.errorCode)
+        accountDevicesError.value = formatAccountDevicesError(response)
         return
       }
       accountDevices.value = accountDevices.value.filter(d => d.deviceId !== device.deviceId)
       closeRevokeDeviceDialog()
     } catch {
-      accountDevicesError.value = t('settings_account_devices_load_failed')
+      accountDevicesError.value = formatAccountDevicesError({
+        errorCode: 'ACCOUNT_DEVICES_FAILED',
+        error: 'offline'
+      })
     } finally {
       accountDevicesBusyId.value = null
     }
