@@ -68,7 +68,10 @@ function fact(value: string): PortraitFactRecord {
     sources: [{ type: 'manual', ref: 'preference:pref-1', score: 0.8, observedAt: NOW }],
     inPortrait: true,
     createdAt: NOW,
-    updatedAt: NOW
+    updatedAt: NOW,
+    validFrom: NOW,
+    validTo: null,
+    learnedAt: NOW
   }
 }
 

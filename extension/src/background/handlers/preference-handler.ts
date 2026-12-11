@@ -18,6 +18,7 @@ import {
   PreferenceAiParseProposalSchema
 } from '@/core/preferences/parse-preference-import'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import { applyPortraitTemporalEffectsToList } from '@/core/portrait/portrait-temporal'
 import { collectActivelySuppressedPortraitThemeValues } from '@/core/portrait/portrait-tombstone'
 import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
@@ -230,10 +231,44 @@ export async function handleListPortraitUnderstanding(): Promise<ListPortraitUnd
   const startedAt = flowStart('Preferences', 'LIST_PORTRAIT_UNDERSTANDING')
   try {
     const ownerId = await getCurrentOwnerId()
-    const facts = await portraitFactsRepository.listByOwner(ownerId)
+    const rawFacts = await portraitFactsRepository.listByOwner(ownerId)
+    const nowMs = Date.now()
+    const nowIso = new Date(nowMs).toISOString()
+    // 与编译 tick 同一套衰减/失效；读路径也生效，不依赖开设置页才更新呈现
+    const facts = applyPortraitTemporalEffectsToList(rawFacts, nowMs, {
+      nowIso,
+      applyExclusiveInvalidation: true
+    })
+    // 存量双时间填充 + 衰减/失效写回（幂等；失败不影响返回）
+    const dirty = facts.filter((next, i) => {
+      const prev = rawFacts[i]
+      if (!prev || prev.id !== next.id) {
+        return true
+      }
+      return (
+        prev.validFrom !== next.validFrom ||
+        prev.validTo !== next.validTo ||
+        prev.learnedAt !== next.learnedAt ||
+        prev.credibility !== next.credibility ||
+        prev.state !== next.state ||
+        prev.inPortrait !== next.inPortrait
+      )
+    })
+    if (dirty.length > 0) {
+      try {
+        await portraitFactsRepository.putMany(dirty)
+      } catch (persistError) {
+        logger.warn('Preferences', '了解清单时序写回失败（仍返回呈现态）', {
+          ownerId,
+          dirty: dirty.length,
+          error: persistError instanceof Error ? persistError.message : String(persistError)
+        })
+      }
+    }
     const noteCount = await memoryNotesRepository.countByOwner(ownerId)
     flowOk('Preferences', 'LIST_PORTRAIT_UNDERSTANDING', startedAt, {
       facts: facts.length,
+      dirty: dirty.length,
       noteCount
     })
     return { ok: true, facts, noteCount }

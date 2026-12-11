@@ -4705,5 +4705,17 @@
   },
   "settings_personalization_clear_all_btn": {
     "message": "清除"
+  },
+  "settings_personalization_expired_count": {
+    "message": "还有 $1 条已失效"
+  },
+  "settings_personalization_expired_expand": {
+    "message": "展开"
+  },
+  "settings_personalization_expired_collapse": {
+    "message": "收起"
+  },
+  "settings_personalization_trust_expired": {
+    "message": "已失效"
   }
 }

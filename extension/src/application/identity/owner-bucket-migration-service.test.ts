@@ -179,7 +179,10 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       sources: [{ type: 'behavior', ref: 'example.com', score: 0.7, observedAt: nowIso }],
       inPortrait: true,
       createdAt: nowIso,
-      updatedAt: nowIso
+      updatedAt: nowIso,
+      validFrom: nowIso,
+      validTo: null,
+      learnedAt: nowIso
     })
 
     await behaviorStatsRepository.upsert({
@@ -228,7 +231,10 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       sources: [{ type: 'behavior', ref: 'a.com', score: 0.75, observedAt: nowIso }],
       inPortrait: true,
       createdAt: olderIso,
-      updatedAt: nowIso
+      updatedAt: nowIso,
+      validFrom: nowIso,
+      validTo: null,
+      learnedAt: nowIso
     }
     const existing: PortraitFactRecord = {
       id: buildPortraitFactId(toOwnerId, 'contentTerm', slotValue),
@@ -240,7 +246,10 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       sources: [{ type: 'statement', ref: 'note:1', score: 0.4, observedAt: olderIso }],
       inPortrait: false,
       createdAt: olderIso,
-      updatedAt: olderIso
+      updatedAt: olderIso,
+      validFrom: olderIso,
+      validTo: null,
+      learnedAt: olderIso
     }
     await portraitFactsRepository.put(existing)
     await portraitFactsRepository.put(incoming)
@@ -568,7 +577,10 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       sources: [{ type: 'statement', ref: 's1', score: 0.9, observedAt: nowIso }],
       inPortrait: true,
       createdAt: olderIso,
-      updatedAt: olderIso
+      updatedAt: olderIso,
+      validFrom: olderIso,
+      validTo: null,
+      learnedAt: olderIso
     }
     const incoming: PortraitFactRecord = {
       id: buildPortraitFactId(fromOwnerId, 'contentTerm', 'x'),
@@ -580,7 +592,10 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       sources: [{ type: 'behavior', ref: 'b1', score: 0.2, observedAt: nowIso }],
       inPortrait: false,
       createdAt: nowIso,
-      updatedAt: nowIso
+      updatedAt: nowIso,
+      validFrom: nowIso,
+      validTo: null,
+      learnedAt: nowIso
     }
     const merged = mergePortraitFactsForOwnerRemap(toOwnerId, existing, incoming)
     expect(merged.state).toBe('invalid')

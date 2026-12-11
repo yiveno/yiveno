@@ -1,6 +1,7 @@
 /**
  * B 层画像事实：确定性算术（编译门 / 晋升 / 批准忽略 / trait 汇总 / 措辞）。
  * 数值来自设计 §9；不改 A 层 condition-credibility 初值表。
+ * 双时间 / 衰减 / 失效见 `portrait-temporal.ts`（批 C · 定版③）。
  */
 
 import { z } from 'zod'
@@ -43,8 +44,54 @@ export const PortraitFactSourceSchema = z.object({
 
 export type PortraitFactSource = z.infer<typeof PortraitFactSourceSchema>
 
-/** B 层画像事实行（永不物理删除）。 */
-export const PortraitFactRecordSchema = z.object({
+/** 缺双时间字段时的填充种子（存量迁移 / 旧 Backup）。 */
+export type PortraitFactTemporalSeed = {
+  createdAt: string
+  updatedAt?: string | undefined
+  sources?: readonly PortraitFactSource[] | undefined
+  state?: PortraitFactState | undefined
+  validFrom?: string | null | undefined
+  validTo?: string | null | undefined
+  learnedAt?: string | null | undefined
+}
+
+/**
+ * 从创建时间 / 最早证据填充双时间。
+ * validTo：仅当已是 invalid 且缺字段时用 updatedAt/createdAt；否则 null。
+ */
+export function fillPortraitFactTemporalFields(seed: PortraitFactTemporalSeed): {
+  validFrom: string
+  validTo: string | null
+  learnedAt: string
+} {
+  let earliestSource: string | null = null
+  for (const source of seed.sources ?? []) {
+    if (!earliestSource || source.observedAt < earliestSource) {
+      earliestSource = source.observedAt
+    }
+  }
+  const learnedAt =
+    (typeof seed.learnedAt === 'string' && seed.learnedAt.length > 0 ? seed.learnedAt : null) ??
+    earliestSource ??
+    seed.createdAt
+  const validFrom =
+    (typeof seed.validFrom === 'string' && seed.validFrom.length > 0 ? seed.validFrom : null) ??
+    learnedAt
+  let validTo: string | null
+  if (seed.validTo === null) {
+    validTo = null
+  } else if (typeof seed.validTo === 'string' && seed.validTo.length > 0) {
+    validTo = seed.validTo
+  } else if (seed.state === 'invalid') {
+    validTo = seed.updatedAt ?? seed.createdAt
+  } else {
+    validTo = null
+  }
+  return { validFrom, validTo, learnedAt }
+}
+
+/** B 层画像事实行（永不物理删除）。存量缺双时间字段时 parse 侧填充。 */
+const PortraitFactRecordFieldsSchema = z.object({
   /** 主键：`${ownerId}\\0${slot}\\0${normalizedValue}` */
   id: z.string().min(1),
   /** 账号归属 */
@@ -64,10 +111,35 @@ export const PortraitFactRecordSchema = z.object({
   /** 创建时间 ISO */
   createdAt: z.string().datetime(),
   /** 最近更新 ISO */
-  updatedAt: z.string().datetime()
+  updatedAt: z.string().datetime(),
+  /**
+   * 何时为真 · 起（世界时间轴）。
+   * 存量可缺 → transform 用最早证据 / createdAt 填充。
+   */
+  validFrom: z.string().datetime().optional(),
+  /**
+   * 何时为真 · 止；null = 仍有效。
+   * 矛盾失效写此字段，不删行；与 contested 有争议区分。
+   */
+  validTo: z.string().datetime().nullable().optional(),
+  /**
+   * 何时得知（系统获知）。
+   * 存量可缺 → transform 用最早证据 / createdAt 填充。
+   */
+  learnedAt: z.string().datetime().optional()
 })
 
-export type PortraitFactRecord = z.infer<typeof PortraitFactRecordSchema>
+export const PortraitFactRecordSchema = PortraitFactRecordFieldsSchema.transform(row => {
+  const temporal = fillPortraitFactTemporalFields(row)
+  return {
+    ...row,
+    validFrom: temporal.validFrom,
+    validTo: temporal.validTo,
+    learnedAt: temporal.learnedAt
+  }
+})
+
+export type PortraitFactRecord = z.output<typeof PortraitFactRecordSchema>
 
 /** 编译门：进画像最低分。 */
 export const PORTRAIT_ENTER_MIN_CREDIBILITY = 0.6
@@ -178,6 +250,19 @@ export function mergePortraitFactsForOwnerRemap(
     existing.createdAt <= incoming.createdAt ? existing.createdAt : incoming.createdAt
   const updatedAt =
     existing.updatedAt >= incoming.updatedAt ? existing.updatedAt : incoming.updatedAt
+  const learnedAt =
+    existing.learnedAt <= incoming.learnedAt ? existing.learnedAt : incoming.learnedAt
+  const validFrom =
+    existing.validFrom <= incoming.validFrom ? existing.validFrom : incoming.validFrom
+  const validTo = eitherInvalid
+    ? (existing.validTo ??
+      incoming.validTo ??
+      (existing.state === 'invalid' ? existing.updatedAt : incoming.updatedAt))
+    : existing.validTo != null && incoming.validTo != null
+      ? existing.validTo >= incoming.validTo
+        ? existing.validTo
+        : incoming.validTo
+      : (existing.validTo ?? incoming.validTo)
   const mergedBase = {
     id: buildPortraitFactId(targetOwnerId, existing.slot, value),
     ownerId: targetOwnerId,
@@ -187,7 +272,10 @@ export function mergePortraitFactsForOwnerRemap(
     state,
     sources,
     createdAt,
-    updatedAt
+    updatedAt,
+    validFrom,
+    validTo,
+    learnedAt
   }
   return {
     ...mergedBase,
@@ -253,6 +341,13 @@ export function promoteConditionToPortraitFact(input: {
         observedAt: input.nowIso
       }
     ]
+    const temporal = fillPortraitFactTemporalFields({
+      createdAt: input.nowIso,
+      sources,
+      learnedAt: input.nowIso,
+      validFrom: input.nowIso,
+      validTo: null
+    })
     const draft = {
       id,
       ownerId: input.ownerId,
@@ -263,7 +358,8 @@ export function promoteConditionToPortraitFact(input: {
       sources,
       inPortrait: false,
       createdAt: input.nowIso,
-      updatedAt: input.nowIso
+      updatedAt: input.nowIso,
+      ...temporal
     }
     return {
       ...draft,
@@ -346,14 +442,15 @@ export function applyPortraitApprove(
   return draft
 }
 
-/** 用户忽略 → invalid、分 0.2、出画像；行保留。 */
+/** 用户忽略 → invalid、分 0.2、出画像；行保留；补 validTo（何时不再为真）。 */
 export function applyPortraitDecline(fact: PortraitFactRecord, nowIso: string): PortraitFactRecord {
   return {
     ...fact,
     credibility: PORTRAIT_DECLINE_SCORE,
     state: 'invalid',
     inPortrait: false,
-    updatedAt: nowIso
+    updatedAt: nowIso,
+    validTo: fact.validTo ?? nowIso
   }
 }
 
@@ -400,6 +497,10 @@ export function portraitContestedSlots(facts: readonly PortraitFactRecord[]): Se
   const bySlot = new Map<string, PortraitFactRecord[]>()
   for (const fact of facts) {
     if (fact.state === 'invalid') {
+      continue
+    }
+    // validTo 已失效不参与「有争议」；与失效语义分开
+    if (fact.validTo != null && fact.validTo !== '') {
       continue
     }
     if (!EXCLUSIVE_CONDITION_SLOTS.has(fact.slot)) {

@@ -33,7 +33,10 @@ function inferenceFact(
     })),
     inPortrait: false,
     createdAt: NOW,
-    updatedAt: NOW
+    updatedAt: NOW,
+    validFrom: NOW,
+    validTo: null,
+    learnedAt: NOW
   }
 }
 

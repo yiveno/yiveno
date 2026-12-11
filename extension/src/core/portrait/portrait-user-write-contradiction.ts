@@ -288,6 +288,10 @@ export function collectContestedUpdatesForDeniedTheme(input: {
     if (row.state === 'invalid') {
       continue
     }
+    // 已失效行不改标 contested（失效 ≠ 有争议）
+    if (row.validTo != null && row.validTo !== '') {
+      continue
+    }
     if (!portraitThemesDeterministicallySame(row.value, input.themeRaw)) {
       continue
     }

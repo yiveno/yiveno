@@ -88,7 +88,10 @@ describe('compilePortraitFactsCore', () => {
       sources: [{ type: 'statement', ref: 's', score: 0.5, observedAt: NOW_ISO }],
       inPortrait: false,
       createdAt: NOW_ISO,
-      updatedAt: NOW_ISO
+      updatedAt: NOW_ISO,
+      validFrom: NOW_ISO,
+      validTo: null,
+      learnedAt: NOW_ISO
     }
     const result = await compilePortraitFactsCore({
       ownerId: OWNER,
@@ -148,7 +151,10 @@ describe('compilePortraitFactsCore', () => {
         sources: [{ type: 'statement', ref: 's1', score: 0.7, observedAt: NOW_ISO }],
         inPortrait: true,
         createdAt: NOW_ISO,
-        updatedAt: NOW_ISO
+        updatedAt: NOW_ISO,
+        validFrom: NOW_ISO,
+        validTo: null,
+        learnedAt: NOW_ISO
       },
       {
         id: `${OWNER}\0timeRange\0last_month`,
@@ -160,7 +166,10 @@ describe('compilePortraitFactsCore', () => {
         sources: [{ type: 'statement', ref: 's2', score: 0.75, observedAt: NOW_ISO }],
         inPortrait: true,
         createdAt: NOW_ISO,
-        updatedAt: NOW_ISO
+        updatedAt: NOW_ISO,
+        validFrom: NOW_ISO,
+        validTo: null,
+        learnedAt: NOW_ISO
       }
     ]
     const result = await compilePortraitFactsCore({

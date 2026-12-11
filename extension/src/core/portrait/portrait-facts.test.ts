@@ -53,6 +53,9 @@ function fact(overrides: Partial<PortraitFactRecord> = {}): PortraitFactRecord {
     inPortrait: false,
     createdAt: NOW,
     updatedAt: NOW,
+    validFrom: NOW,
+    validTo: null,
+    learnedAt: NOW,
     ...overrides
   }
 }

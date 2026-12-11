@@ -101,7 +101,10 @@ describe('clearAllPortraitUnderstanding', () => {
       sources: [{ type: 'manual', ref: 'preference:p', score: 0.7, observedAt: NOW }],
       inPortrait: true,
       createdAt: NOW,
-      updatedAt: NOW
+      updatedAt: NOW,
+      validFrom: NOW,
+      validTo: null,
+      learnedAt: NOW
     })
     await addPortraitSuppression({
       ownerId: OWNER,

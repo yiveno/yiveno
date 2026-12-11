@@ -91,7 +91,10 @@ describe('portrait_facts · v10 迁移', () => {
       sources: [{ type: 'behavior', ref: 'behavior:github.com', score: 0.8, observedAt: now }],
       inPortrait: true,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
+      validFrom: now,
+      validTo: null,
+      learnedAt: now
     }
     await portraitFactsRepository.put(record)
     const listed = await portraitFactsRepository.listByOwner(item.ownerId)
@@ -124,7 +127,10 @@ describe('portrait_facts · v10 迁移', () => {
       sources: [{ type: 'inference', ref: 'n', score: 0.4, observedAt: now }],
       inPortrait: false,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
+      validFrom: now,
+      validTo: null,
+      learnedAt: now
     })
     const row = await portraitFactsRepository.getById(id)
     expect(row?.state).toBe('invalid')

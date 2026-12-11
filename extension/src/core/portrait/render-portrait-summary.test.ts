@@ -42,7 +42,10 @@ function dualSourcePending(value: string, refs: string[], credibility = 0.55): P
     })),
     inPortrait: false,
     createdAt: NOW,
-    updatedAt: NOW
+    updatedAt: NOW,
+    validFrom: NOW,
+    validTo: null,
+    learnedAt: NOW
   }
 }
 
@@ -107,7 +110,10 @@ describe('render-portrait-summary', () => {
         ],
         inPortrait: false,
         createdAt: NOW,
-        updatedAt: NOW
+        updatedAt: NOW,
+        validFrom: NOW,
+        validTo: null,
+        learnedAt: NOW
       },
       {
         id: `${OWNER}\0contentTerm\0vector`,
@@ -122,7 +128,10 @@ describe('render-portrait-summary', () => {
         ],
         inPortrait: false,
         createdAt: NOW,
-        updatedAt: NOW
+        updatedAt: NOW,
+        validFrom: NOW,
+        validTo: null,
+        learnedAt: NOW
       }
     ]
     const summary = buildPortraitSummary(facts)
@@ -206,7 +215,10 @@ describe('render-portrait-summary', () => {
         ],
         inPortrait: true,
         createdAt: NOW,
-        updatedAt: NOW
+        updatedAt: NOW,
+        validFrom: NOW,
+        validTo: null,
+        learnedAt: NOW
       },
       dualSourcePending('zig', ['note:1', 'note:2'])
     ]

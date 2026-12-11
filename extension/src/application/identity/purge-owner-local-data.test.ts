@@ -275,7 +275,10 @@ async function seedOwnerDerived(ownerId: string, keepId: string, dropId: string)
     sources: [{ type: 'behavior', ref: 'example.com', score: 0.7, observedAt: nowIso }],
     inPortrait: true,
     createdAt: nowIso,
-    updatedAt: nowIso
+    updatedAt: nowIso,
+    validFrom: nowIso,
+    validTo: null,
+    learnedAt: nowIso
   })
 
   await userPreferencesRepository.create({

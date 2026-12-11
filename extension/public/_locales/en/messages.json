@@ -4705,5 +4705,17 @@
   },
   "settings_personalization_clear_all_btn": {
     "message": "Clear"
+  },
+  "settings_personalization_expired_count": {
+    "message": "$1 no longer current"
+  },
+  "settings_personalization_expired_expand": {
+    "message": "Show"
+  },
+  "settings_personalization_expired_collapse": {
+    "message": "Hide"
+  },
+  "settings_personalization_trust_expired": {
+    "message": "No longer current"
   }
 }

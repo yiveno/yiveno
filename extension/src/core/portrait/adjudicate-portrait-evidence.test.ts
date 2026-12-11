@@ -66,7 +66,10 @@ function userFact(value: string): PortraitFactRecord {
     ],
     inPortrait: true,
     createdAt: NOW,
-    updatedAt: NOW
+    updatedAt: NOW,
+    validFrom: NOW,
+    validTo: null,
+    learnedAt: NOW
   }
 }
 
@@ -246,7 +249,10 @@ describe('adjudicatePortraitEvidence', () => {
       ],
       inPortrait: true,
       createdAt: NOW,
-      updatedAt: NOW
+      updatedAt: NOW,
+      validFrom: NOW,
+      validTo: null,
+      learnedAt: NOW
     }
     // typescript ↔ typescriptlang：相近（包含）但确定性不同键
     const decision = await adjudicatePortraitEvidence({

@@ -112,6 +112,8 @@ const copyInstructionDone = ref(false)
 let copyInstructionResetTimer: ReturnType<typeof setTimeout> | null = null
 /** 未确认推断折叠：默认收起，展开不持久化 */
 const unconfirmedInferredExpanded = ref(false)
+/** 已失效条目可查折叠 */
+const expiredUnderstandingExpanded = ref(false)
 
 /** 自动提炼：不挡编辑；不转 sparkles loading */
 let autoExtractTimer: ReturnType<typeof setTimeout> | null = null
@@ -792,6 +794,9 @@ function sourceLine(fact: PortraitFactRecord): string {
 }
 
 function factTrustHint(fact: PortraitFactRecord): string {
+  if (fact.state === 'invalid' || (fact.validTo != null && fact.validTo !== '')) {
+    return `${props.t('settings_personalization_trust_expired')} · ${sourceLine(fact)}`
+  }
   const tier = resolvePortraitTrustTier(fact)
   const tierLabel = tier
     ? props.t(portraitTrustTierMessageKey(tier))
@@ -809,6 +814,11 @@ const unconfirmedInferredFacts = computed(() => understandingPartition.value.unc
 
 const unconfirmedInferredCount = computed(() => unconfirmedInferredFacts.value.length)
 
+/** 已失效：默认不展示，展开可查 */
+const expiredUnderstandingFacts = computed(() => understandingPartition.value.expired)
+
+const expiredUnderstandingCount = computed(() => expiredUnderstandingFacts.value.length)
+
 const showUnderstandingEmpty = computed(
   () =>
     loadState.value === 'ready' &&
@@ -818,6 +828,10 @@ const showUnderstandingEmpty = computed(
 
 function toggleUnconfirmedInferred(): void {
   unconfirmedInferredExpanded.value = !unconfirmedInferredExpanded.value
+}
+
+function toggleExpiredUnderstanding(): void {
+  expiredUnderstandingExpanded.value = !expiredUnderstandingExpanded.value
 }
 </script>
 
@@ -987,6 +1001,41 @@ function toggleUnconfirmedInferred(): void {
           <AppFieldRow
             v-for="fact in unconfirmedInferredExpanded ? unconfirmedInferredFacts : []"
             :key="fact.id"
+            :label="fact.value"
+            :hint="factTrustHint(fact)"
+          >
+            <template #value>
+              <AppIconButton
+                type="button"
+                tone="danger"
+                :title="t('settings_personalization_delete_fact')"
+                :aria-label="t('settings_personalization_delete_fact')"
+                @click="handleDeleteFact(fact.id)"
+              >
+                <AppIcon name="delete" />
+              </AppIconButton>
+            </template>
+          </AppFieldRow>
+
+          <AppFieldRow
+            v-if="expiredUnderstandingCount > 0"
+            variant="nav"
+            :label="
+              t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
+            "
+            :hint="
+              expiredUnderstandingExpanded
+                ? t('settings_personalization_expired_collapse')
+                : t('settings_personalization_expired_expand')
+            "
+            :aria-label="
+              t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
+            "
+            @click="toggleExpiredUnderstanding"
+          />
+          <AppFieldRow
+            v-for="fact in expiredUnderstandingExpanded ? expiredUnderstandingFacts : []"
+            :key="`expired:${fact.id}`"
             :label="fact.value"
             :hint="factTrustHint(fact)"
           >

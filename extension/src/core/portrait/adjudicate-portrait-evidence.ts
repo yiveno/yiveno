@@ -13,6 +13,7 @@ import { mergePortraitEvidenceSources } from '@/core/portrait/merge-portrait-evi
 import {
   PORTRAIT_APPROVE_SCORE,
   buildPortraitFactId,
+  fillPortraitFactTemporalFields,
   normalizePortraitValue,
   resolvePortraitFactState,
   shouldEnterPortrait,
@@ -20,6 +21,7 @@ import {
   type PortraitFactSource,
   type PortraitFactState
 } from '@/core/portrait/portrait-facts'
+import { isPortraitFactTemporallyActive } from '@/core/portrait/portrait-temporal'
 import {
   resolvePortraitTrustTier,
   type PortraitTrustTier
@@ -141,6 +143,10 @@ function findByMergeKey(
     if (row.ownerId !== ownerId || row.slot !== slot || row.state === 'invalid') {
       continue
     }
+    // 已失效（validTo）不归并进旧行；同主题可新建或另议
+    if (!isPortraitFactTemporallyActive(row)) {
+      continue
+    }
     if (portraitThemeMergeKey(row.value) === mergeKey) {
       return row
     }
@@ -157,6 +163,9 @@ function findNearbyForSemantic(
   const out: PortraitFactRecord[] = []
   for (const row of existing) {
     if (row.ownerId !== ownerId || row.slot !== slot || row.state === 'invalid') {
+      continue
+    }
+    if (!isPortraitFactTemporallyActive(row)) {
       continue
     }
     if (arePortraitThemesCloseForSemanticMerge(candidateValue, row.value)) {
@@ -212,6 +221,8 @@ function mergeIntoExisting(
     state,
     sources,
     updatedAt: nowIso,
+    // 新证据恢复衰减呈现：不清 validFrom/learnedAt；失效行不在此归并
+    validTo: null,
     inPortrait: false
   }
 }
@@ -397,6 +408,13 @@ export async function adjudicatePortraitEvidence(
 
   // —— 5. 分级判定（写入 state / inPortrait / trustTier）——
   steps.push('tier_assign')
+  const temporal = fillPortraitFactTemporalFields({
+    createdAt: nowIso,
+    sources: [candidate.source],
+    learnedAt: nowIso,
+    validFrom: nowIso,
+    validTo: null
+  })
   const draft: PortraitFactRecord = {
     id: factId,
     ownerId: candidate.ownerId,
@@ -407,7 +425,8 @@ export async function adjudicatePortraitEvidence(
     sources: [candidate.source],
     inPortrait: false,
     createdAt: nowIso,
-    updatedAt: nowIso
+    updatedAt: nowIso,
+    ...temporal
   }
   if (USER_CONFIRMED.has(candidate.source.type)) {
     draft.credibility = Math.max(draft.credibility, PORTRAIT_APPROVE_SCORE)

@@ -21,6 +21,11 @@ import {
   type PortraitFactRecord,
   type PortraitFactSource
 } from '@/core/portrait/portrait-facts'
+import {
+  applyExclusiveSlotContradictionInvalidation,
+  applyPortraitTemporalEffects,
+  isPortraitFactTemporallyActive
+} from '@/core/portrait/portrait-temporal'
 import { isPortraitFunctionalTopicAnchor } from '@/core/portrait/portrait-functional-terms'
 import { isLowSignalPortraitInferenceTerm } from '@/core/portrait/portrait-inference-term-quality'
 import {
@@ -204,7 +209,7 @@ function applyBehaviorCrossCheck(
   }
 
   for (const [id, fact] of map) {
-    if (fact.state === 'invalid') {
+    if (fact.state === 'invalid' || !isPortraitFactTemporallyActive(fact, input.nowMs)) {
       continue
     }
     if (!looksLikeSiteFact(fact.value)) {
@@ -277,13 +282,27 @@ export async function compilePortraitFactsCore(
 
   applyBehaviorCrossCheck(map, input, stats)
 
-  const contested = portraitContestedSlots([...map.values()])
+  // 互斥槽明确胜者 → 旧推断标 validTo 失效（与 close-gap contested 区分）
+  for (const row of applyExclusiveSlotContradictionInvalidation(
+    [...map.values()],
+    input.nowIso,
+    input.nowMs
+  )) {
+    map.set(row.id, row)
+  }
+
+  const contested = portraitContestedSlots(
+    [...map.values()].filter(f => isPortraitFactTemporallyActive(f, input.nowMs))
+  )
   const upserts: PortraitFactRecord[] = []
   for (const fact of map.values()) {
-    const next = reevaluatePortraitFact(fact, {
-      hasCloseContradiction: contested.has(fact.slot),
+    let next = reevaluatePortraitFact(fact, {
+      hasCloseContradiction:
+        isPortraitFactTemporallyActive(fact, input.nowMs) && contested.has(fact.slot),
       nowIso: input.nowIso
     })
+    // 衰减 / 失效呈现与清单读取共用同一套（不依赖开设置页）
+    next = applyPortraitTemporalEffects(next, input.nowMs, { nowIso: input.nowIso })
     upserts.push(next)
     map.set(next.id, next)
   }
