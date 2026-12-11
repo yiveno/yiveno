@@ -4494,7 +4494,7 @@
     "message": "Example: I follow retrieval and local-first tools. I often read Ars Technica and HN. I prefer short answers with concrete links."
   },
   "settings_personalization_copy_instruction": {
-    "message": "Copy export instruction"
+    "message": "Copy"
   },
   "settings_personalization_instruction_copied": {
     "message": "Copied."
@@ -4644,7 +4644,7 @@
     "message": "Import from another AI"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "Copy the export instruction, send it to an AI you already use, then paste the reply into your preference note."
+    "message": "Copy the export instruction, send it to an AI you already use, paste the reply into your preference note, then tap the sparkle icon at the bottom right to extract understanding."
   },
   "settings_personalization_save_status_saving": {
     "message": "Saving…"
@@ -4753,9 +4753,6 @@
   },
   "settings_personalization_err_optimize_failed": {
     "message": "Couldn’t optimize that note. Nothing was changed."
-  },
-  "settings_personalization_import_tip": {
-    "message": "Copy this, send it to an AI you already use, paste the reply into your preference note, then tap the sparkle icon to extract understanding."
   },
   "settings_personalization_clear_all_btn": {
     "message": "Clear"

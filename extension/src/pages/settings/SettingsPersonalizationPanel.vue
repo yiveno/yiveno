@@ -170,6 +170,24 @@ const sourceMetaLine = computed(() => {
   ])
 })
 
+/** 保存态是否有可见文案（idle 不占位） */
+const preferenceSaveStatusLabel = computed(() => {
+  if (loadState.value !== 'ready') {
+    return false
+  }
+  return (
+    saveStatus.value === 'saving' ||
+    saveStatus.value === 'saved' ||
+    saveStatus.value === 'error' ||
+    saveStatus.value === 'dirty'
+  )
+})
+
+/** 状态条：有保存态或来源行才挂 DOM，绝对定位不占布局高 */
+const showPreferenceStatusChrome = computed(
+  () => preferenceSaveStatusLabel.value || Boolean(sourceMetaLine.value)
+)
+
 const hasDraftText = computed(() => draftText.value.trim().length > 0)
 
 /** 提炼 / 优化进行中：图标 loading，禁重复触发；编辑不阻塞 */
@@ -821,7 +839,9 @@ function toggleUnconfirmedInferred(): void {
             {{ t('settings_personalization_import_open') }}
           </AppButton>
         </div>
-        <div class="settings-group__card">
+        <div
+          class="settings-group__card settings-personalization-card settings-personalization-notes-card"
+        >
           <!-- 首帧直出文本域同几何；仅一个「我的偏好」标题；loading 仅禁用 -->
           <div class="settings-personalization-editor">
             <AppTextarea
@@ -865,16 +885,17 @@ function toggleUnconfirmedInferred(): void {
           >
             {{ t('settings_personalization_err_preference_text_too_long') }}
           </p>
-          <div class="settings-personalization-status-row">
+          <!-- F1：绝对定位，无状态不占高；出现/消失零跳动 -->
+          <div v-if="showPreferenceStatusChrome" class="settings-personalization-status-row">
             <p
+              v-if="preferenceSaveStatusLabel"
               class="settings-field-row__hint settings-personalization-status"
               :class="{
                 'settings-personalization-status--error': saveStatus === 'error'
               }"
               aria-live="polite"
             >
-              <template v-if="loadState !== 'ready'">&nbsp;</template>
-              <template v-else-if="saveStatus === 'saving'">{{
+              <template v-if="saveStatus === 'saving'">{{
                 t('settings_personalization_save_status_saving')
               }}</template>
               <template v-else-if="saveStatus === 'saved'">{{
@@ -889,7 +910,6 @@ function toggleUnconfirmedInferred(): void {
               <template v-else-if="saveStatus === 'dirty'">{{
                 t('settings_personalization_save_status_dirty')
               }}</template>
-              <template v-else>&nbsp;</template>
             </p>
             <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
           </div>
@@ -904,7 +924,7 @@ function toggleUnconfirmedInferred(): void {
         <h3 class="settings-group__label">
           {{ t('settings_personalization_block_understanding') }}
         </h3>
-        <div class="settings-group__card">
+        <div class="settings-group__card settings-personalization-card">
           <template v-if="showUnderstandingEmpty">
             <p class="settings-field-row__hint settings-field-row__hint--block">
               {{ t('settings_personalization_understanding_empty') }}
@@ -1039,7 +1059,7 @@ function toggleUnconfirmedInferred(): void {
       <!-- 导出 -->
       <section class="settings-group" :aria-label="t('settings_personalization_block_export')">
         <h3 class="settings-group__label">{{ t('settings_personalization_block_export') }}</h3>
-        <div class="settings-group__card">
+        <div class="settings-group__card settings-personalization-card">
           <p class="settings-field-row__hint settings-field-row__hint--block">
             {{ t('settings_personalization_export_v2_hint') }}
           </p>
@@ -1070,7 +1090,7 @@ function toggleUnconfirmedInferred(): void {
       </section>
     </div>
 
-    <!-- 从其他 AI 导入（瘦身：只读 prompt + 复制 + 友情提示） -->
+    <!-- 从其他 AI 导入（Gemini 形态：圆角浅灰 prompt 框 + 框内复制胶囊；无底部取消） -->
     <AppModal
       :open="importModalOpen"
       :title="t('settings_personalization_import_modal_title')"
@@ -1080,8 +1100,11 @@ function toggleUnconfirmedInferred(): void {
     >
       <div class="settings-personalization-instruction-box">
         <pre class="settings-personalization-instruction">{{ instructionText }}</pre>
-        <AppIconButton
+        <div class="settings-personalization-instruction-fade" aria-hidden="true" />
+        <AppButton
           type="button"
+          variant="outlined"
+          class="settings-personalization-copy-capsule"
           :disabled="copyInstructionBusy"
           :data-copy-state="copyInstructionDone ? 'done' : copyInstructionBusy ? 'busy' : 'idle'"
           :title="
@@ -1089,20 +1112,21 @@ function toggleUnconfirmedInferred(): void {
               ? t('settings_personalization_instruction_copied_btn')
               : t('settings_personalization_copy_instruction')
           "
-          :aria-label="t('settings_personalization_copy_instruction')"
+          :aria-label="
+            copyInstructionDone
+              ? t('settings_personalization_instruction_copied_btn')
+              : t('settings_personalization_copy_instruction')
+          "
           @click="handleCopyInstruction"
         >
           <AppIcon :name="copyInstructionDone ? 'check_circle' : 'content_copy'" />
-        </AppIconButton>
-      </div>
-      <p class="settings-field-row__hint settings-field-row__hint--block">
-        {{ t('settings_personalization_import_tip') }}
-      </p>
-      <template #actions>
-        <AppButton type="button" variant="text" @click="closeImportModal">
-          {{ t('common_cancel') }}
+          <span>{{
+            copyInstructionDone
+              ? t('settings_personalization_instruction_copied_btn')
+              : t('settings_personalization_copy_instruction')
+          }}</span>
         </AppButton>
-      </template>
+      </div>
     </AppModal>
 
     <!-- 提炼为了解 -->
@@ -1292,6 +1316,19 @@ function toggleUnconfirmedInferred(): void {
   margin: 0;
 }
 
+/**
+ * F2/F3：卡片默认 overflow:hidden 会裁焦环；本区三块改为 visible。
+ * notes 卡再加内边距，outline-offset 四边完整。
+ */
+.settings-personalization-card {
+  overflow: visible;
+}
+
+.settings-personalization-notes-card {
+  position: relative;
+  padding: var(--space-xs);
+}
+
 .settings-personalization-editor {
   position: relative;
 }
@@ -1333,13 +1370,23 @@ function toggleUnconfirmedInferred(): void {
   }
 }
 
+/* F1：挂在卡片底外，不占布局高度 */
 .settings-personalization-status-row {
+  position: absolute;
+  top: 100%;
+  right: var(--space-xs);
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-2xs);
-  min-height: var(--space-lg);
+  margin-top: var(--space-2xs);
+  pointer-events: none;
+}
+
+.settings-personalization-status-row :deep(.app-button) {
+  pointer-events: auto;
 }
 
 .settings-personalization-status {
@@ -1360,14 +1407,70 @@ function toggleUnconfirmedInferred(): void {
   min-width: 128px;
 }
 
+/* E1：语义浅灰圆角 prompt 容器 */
 .settings-personalization-instruction-box {
-  display: grid;
-  align-items: start;
-  gap: var(--space-2xs);
-  grid-template-columns: 1fr auto;
+  position: relative;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  overflow: hidden;
 }
 
-.settings-personalization-instruction,
+.settings-personalization-instruction {
+  max-height: 200px;
+  margin: 0;
+
+  /* 底边为复制胶囊 + 渐隐留位，避免遮挡首行与末行可读 */
+  padding: var(--space-sm) var(--space-sm) calc(var(--space-section) + var(--space-sm));
+  border: none;
+  border-radius: 0;
+  font-family: inherit;
+  font-size: var(--text-meta);
+  line-height: inherit;
+  white-space: pre-wrap;
+  color: var(--on-surface);
+  background: transparent;
+  overflow: auto;
+}
+
+/* 底部渐隐：色跟 surface-2，深浅模式自动正确 */
+.settings-personalization-instruction-fade {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: calc(var(--space-section) + var(--space-sm));
+  background: linear-gradient(to top, var(--surface-2) 28%, transparent);
+  pointer-events: none;
+}
+
+/* E2：框内右下角复制胶囊；定高定最小宽，复制态不挤弹窗 */
+.settings-personalization-instruction-box :deep(.settings-personalization-copy-capsule) {
+  position: absolute;
+  right: var(--space-sm);
+  bottom: var(--space-sm);
+  z-index: 2;
+  min-width: 5.5rem;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-full);
+  font-size: var(--text-caption);
+  color: var(--on-surface);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.settings-personalization-instruction-box
+  :deep(.settings-personalization-copy-capsule:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-raised));
+}
+
+.settings-personalization-instruction-box
+  :deep(.settings-personalization-copy-capsule:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .settings-personalization-compare {
   max-height: 160px;
   margin: 0 0 var(--space-xs);

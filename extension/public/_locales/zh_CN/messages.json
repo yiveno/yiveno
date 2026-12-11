@@ -4494,7 +4494,7 @@
     "message": "示例：我关注检索与本地优先工具。常看 Ars Technica 和 HN。更喜欢短答、带具体链接。"
   },
   "settings_personalization_copy_instruction": {
-    "message": "复制导出指令"
+    "message": "复制"
   },
   "settings_personalization_instruction_copied": {
     "message": "已复制。"
@@ -4644,7 +4644,7 @@
     "message": "从其他 AI 导入"
   },
   "settings_personalization_import_modal_desc": {
-    "message": "复制导出指令，发给你常用的 AI，再把回复贴回偏好正文。"
+    "message": "复制导出指令，发给常用 AI，再把回复贴回偏好正文，点右下角图标提炼。"
   },
   "settings_personalization_save_status_saving": {
     "message": "保存中…"
@@ -4753,9 +4753,6 @@
   },
   "settings_personalization_err_optimize_failed": {
     "message": "这次优化没做成。原文没改。"
-  },
-  "settings_personalization_import_tip": {
-    "message": "复制后发给常用 AI，把回复贴回偏好正文，再点右下角图标提炼为了解。"
   },
   "settings_personalization_clear_all_btn": {
     "message": "清除"

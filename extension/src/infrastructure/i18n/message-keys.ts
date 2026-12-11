@@ -1124,7 +1124,6 @@ export const MESSAGE_KEYS = [
   'settings_personalization_err_optimize_provider',
   'settings_personalization_err_optimize_quota',
   'settings_personalization_err_optimize_schema',
-  'settings_personalization_import_tip',
   'settings_personalization_unconfirmed_inferred_collapse',
   'settings_personalization_unconfirmed_inferred_count',
   'settings_personalization_unconfirmed_inferred_expand',
