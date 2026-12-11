@@ -83,21 +83,6 @@ export type OptimizePreferenceTextMessage = {
   }
 }
 
-export type SavePreferenceImportMessage = {
-  scope: BackgroundMessageScope
-  type: 'SAVE_PREFERENCE_IMPORT'
-  payload: {
-    /** 勾选行拼成的 canonical 文本（可空：仅写芯片） */
-    statementText: string
-    /** 追加到现有 / 替换全文 */
-    mergeMode: 'append' | 'replace'
-    chips: string[]
-    sourceLabel?: string
-    /** 芯片来源；缺省 imported */
-    chipSourceType?: 'manual' | 'imported'
-  }
-}
-
 export type ExportPersonalizationMessage = {
   scope: BackgroundMessageScope
   type: 'EXPORT_PERSONALIZATION'
@@ -117,7 +102,6 @@ export type PreferenceBackgroundMessage =
   | ClearAllPortraitUnderstandingMessage
   | ParsePreferenceImportMessage
   | OptimizePreferenceTextMessage
-  | SavePreferenceImportMessage
   | ExportPersonalizationMessage
 
 export type PreferenceErrorCode =
@@ -131,6 +115,7 @@ export type PreferenceErrorCode =
   | 'PREFERENCE_OPTIMIZE_PROVIDER'
   | 'PREFERENCE_OPTIMIZE_SCHEMA'
   | 'PREFERENCE_OPTIMIZE_QUOTA'
+  | 'PREFERENCE_OPTIMIZE_INPUT_TOO_LONG'
   | 'PREFERENCE_OPTIMIZE_FAILED'
 
 export type PreferenceErrorResponse = {
@@ -182,8 +167,6 @@ export type ParsePreferenceImportResponse =
       statementTexts: string[]
       /** AI 成功且已记 1 次配额 */
       quotaCharged: true
-      /** 原文勾选默认值（无候选时为 false） */
-      statementsKeepDefault: boolean
     }
   | {
       ok: true
@@ -194,22 +177,11 @@ export type ParsePreferenceImportResponse =
       statementTexts: string[]
       /** 是否已记配额（provider/网络失败通常 false；偶发 schema 失败可能 true） */
       quotaCharged: boolean
-      statementsKeepDefault: boolean
     }
   | {
       ok: true
       path: 'ai_confirm_required'
       rawText: string
-    }
-  | PreferenceErrorResponse
-
-export type SavePreferenceImportResponse =
-  | {
-      ok: true
-      savedStatements: number
-      savedChips: number
-      preferenceId: string | null
-      text: string
     }
   | PreferenceErrorResponse
 

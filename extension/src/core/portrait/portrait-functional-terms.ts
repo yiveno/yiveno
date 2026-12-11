@@ -18,7 +18,7 @@ export const PORTRAIT_FUNCTIONAL_TERMS_ZH = [
   '周五发布'
 ] as const
 
-/** 英文功能词（大小写不敏感；含空格短语）。 */
+/** 英文功能词（大小写不敏感；含空格短语）。含站点控制台类（account/admin）。 */
 export const PORTRAIT_FUNCTIONAL_TERMS_EN = [
   'contact',
   'subscribe',
@@ -28,7 +28,9 @@ export const PORTRAIT_FUNCTIONAL_TERMS_EN = [
   'about',
   'download',
   'jobs',
-  'careers'
+  'careers',
+  'account',
+  'admin'
 ] as const
 
 const ZH_SET = new Set<string>(PORTRAIT_FUNCTIONAL_TERMS_ZH)

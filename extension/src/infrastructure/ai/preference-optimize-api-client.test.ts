@@ -1,5 +1,5 @@
 /**
- * 偏好改写客户端：错误码归因映射（quota / provider / schema）。
+ * 偏好改写客户端：错误码归因映射（quota / provider / schema）+ 长文本前置门禁。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,6 +11,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
+import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/user-preference'
 import { requestPreferenceOptimize } from '@/infrastructure/ai/preference-optimize-api-client'
 
 describe('requestPreferenceOptimize', () => {
@@ -26,6 +27,30 @@ describe('requestPreferenceOptimize', () => {
     )
     const res = await requestPreferenceOptimize({ text: 'raw note', locale: 'en' })
     expect(res).toEqual({ ok: true, optimizedText: 'smoothed note' })
+  })
+
+  it('接近 20000 字：触发前 input_too_long，不发 fetch', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await requestPreferenceOptimize({
+      text: 'x'.repeat(PREFERENCE_OPTIMIZE_TEXT_MAX + 1),
+      locale: 'en'
+    })
+    expect(res).toEqual({ ok: false, errorCode: 'input_too_long' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('刚好上限长度仍可请求', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ proposal: { optimizedText: 'ok' }, model: 'x' })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await requestPreferenceOptimize({
+      text: 'y'.repeat(PREFERENCE_OPTIMIZE_TEXT_MAX),
+      locale: 'en'
+    })
+    expect(res).toEqual({ ok: true, optimizedText: 'ok' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('429 → quota_exceeded', async () => {

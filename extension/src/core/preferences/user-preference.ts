@@ -11,12 +11,27 @@ import { z } from 'zod'
  */
 export const USER_PREFERENCE_TEXT_MAX = 20000 as const
 /**
+ * 优化表达可送改写的输入上限（字符）。
+ * 低于 canonical 20000：hosted completion 硬顶约 1024 token，近满仓正文无法整段可靠回写 JSON；
+ * 超限须在触发前诚实提示，禁止调用后 schema 失败。
+ */
+export const PREFERENCE_OPTIMIZE_TEXT_MAX = 3500 as const
+/**
  * 每 owner 段数上限。
  * 产品面已收敛为每 owner 一段 canonical；保留 1 作硬门禁（迁移后不得再多段）。
  */
 export const USER_PREFERENCE_COUNT_MAX = 1 as const
 /** 画像芯片 value 上限（剥控制字符后）。 */
 export const PREFERENCE_CHIP_VALUE_MAX = 80 as const
+
+/**
+ * 按输入长度缩放 optimize maxTokens（落在 [400, 1024]）。
+ * 与 Worker `nlu` 任务硬顶对齐；长文靠 PREFERENCE_OPTIMIZE_TEXT_MAX 前置门禁。
+ */
+export function resolvePreferenceOptimizeMaxTokens(inputLength: number): number {
+  const length = Number.isFinite(inputLength) ? Math.max(0, Math.floor(inputLength)) : 0
+  return Math.min(1024, Math.max(400, Math.ceil(length / 3) + 200))
+}
 
 /** 亲写段来源。 */
 export const UserPreferenceSourceSchema = z.enum([

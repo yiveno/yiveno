@@ -1,6 +1,9 @@
 /**
  * POST /api/ai/preference/optimize — 偏好正文改写（只压缩理顺；计 1 次 hosted 配额）。
  * 失败路径（provider / schema / 无票）在 commit 前返回，不扣配额。
+ *
+ * 上限策略：明示可优化输入上限 3500 字（与扩展 PREFERENCE_OPTIMIZE_TEXT_MAX 对齐）；
+ * maxTokens 按输入长度缩放，钳到 nlu 任务硬顶 1024。近 20000 字须触发前拒，禁止调用后 schema 失败。
  */
 
 import { z } from 'zod'
@@ -14,16 +17,19 @@ import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
 
-/** 与扩展 USER_PREFERENCE_TEXT_MAX 对齐 */
-const TEXT_MAX = 20_000
+/** 与扩展 PREFERENCE_OPTIMIZE_TEXT_MAX 对齐 */
+const OPTIMIZE_TEXT_MAX = 3500
+/** 与扩展 USER_PREFERENCE_TEXT_MAX 对齐（输出仍可写回 canonical） */
+const OUTPUT_TEXT_MAX = 20_000
 
 const RequestSchema = z.object({
-  text: z.string().min(1).max(TEXT_MAX),
-  locale: z.enum(['en', 'zh_CN']).optional()
+  text: z.string().min(1).max(OPTIMIZE_TEXT_MAX),
+  locale: z.enum(['en', 'zh_CN']).optional(),
+  maxTokens: z.number().int().positive().max(1024).optional()
 })
 
 const ProposalSchema = z.object({
-  optimizedText: z.string().min(1).max(TEXT_MAX)
+  optimizedText: z.string().min(1).max(OUTPUT_TEXT_MAX)
 })
 
 const SYSTEM_PROMPT = `You rewrite a user's personal preference note for a find tool.
@@ -38,6 +44,12 @@ Rules:
 
 const USER_TEXT_BEGIN = '<<<YIVENO_USER_TEXT_BEGIN>>>'
 const USER_TEXT_END = '<<<YIVENO_USER_TEXT_END>>>'
+
+/** 按输入长度缩放 maxTokens（[400, 1024]）。 */
+export function resolvePreferenceOptimizeMaxTokens(inputLength: number): number {
+  const length = Number.isFinite(inputLength) ? Math.max(0, Math.floor(inputLength)) : 0
+  return Math.min(1024, Math.max(400, Math.ceil(length / 3) + 200))
+}
 
 function extractJsonObject(text: string): unknown {
   const trimmed = text.trim()
@@ -70,6 +82,23 @@ export async function handlePreferenceOptimize(
   } catch {
     bodyUnknown = {}
   }
+
+  // 超限：触发前诚实拒（与扩展门禁双保险）；勿落到 provider 截断后 schema_failed
+  if (
+    typeof bodyUnknown === 'object' &&
+    bodyUnknown !== null &&
+    'text' in bodyUnknown &&
+    typeof (bodyUnknown as { text: unknown }).text === 'string' &&
+    (bodyUnknown as { text: string }).text.length > OPTIMIZE_TEXT_MAX
+  ) {
+    logInfo('preference_optimize_input_too_long', {
+      userId,
+      length: (bodyUnknown as { text: string }).text.length,
+      max: OPTIMIZE_TEXT_MAX
+    })
+    return errorJson({ error: 'input_too_long', max: OPTIMIZE_TEXT_MAX }, 400, origin)
+  }
+
   const bodyParsed = RequestSchema.safeParse(bodyUnknown)
   if (!bodyParsed.success) {
     return errorJson({ error: 'invalid_body' }, 400, origin)
@@ -98,12 +127,14 @@ export async function handlePreferenceOptimize(
 
   const model = resolveHostedModel(env)
   const completer = resolveAiChatCompleter(env)
+  const maxTokens =
+    bodyParsed.data.maxTokens ?? resolvePreferenceOptimizeMaxTokens(bodyParsed.data.text.length)
   let completionText = ''
   try {
     const completion = await completer.complete(env, {
       model,
       temperature: 0,
-      maxTokens: 2500,
+      maxTokens,
       disableThinking: true,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
@@ -152,7 +183,8 @@ export async function handlePreferenceOptimize(
       userId,
       ms: Date.now() - startedAt,
       inputLength: bodyParsed.data.text.length,
-      outputLength: proposalParsed.data.optimizedText.length
+      outputLength: proposalParsed.data.optimizedText.length,
+      maxTokens
     })
     return okJson({ proposal: proposalParsed.data, model: completion.model }, origin)
   } catch (error) {

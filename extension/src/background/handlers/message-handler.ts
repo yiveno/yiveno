@@ -44,7 +44,6 @@ import {
   handleListUserPreferences,
   handleOptimizePreferenceText,
   handleParsePreferenceImport,
-  handleSavePreferenceImport,
   handleUpdateUserPreference
 } from '@/background/handlers/preference-handler'
 import {
@@ -227,8 +226,6 @@ async function dispatchBackgroundMessage(
       return handleParsePreferenceImport(message.payload)
     case 'OPTIMIZE_PREFERENCE_TEXT':
       return handleOptimizePreferenceText(message.payload)
-    case 'SAVE_PREFERENCE_IMPORT':
-      return handleSavePreferenceImport(message.payload)
     case 'EXPORT_PERSONALIZATION':
       return handleExportPersonalization(message.payload)
     case 'CLEAR_LOCAL_MEMORY':

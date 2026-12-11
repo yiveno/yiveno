@@ -4523,6 +4523,18 @@
   "settings_personalization_block_understanding": {
     "message": "What Yiveno knows about me"
   },
+  "settings_personalization_unconfirmed_inferred_count": {
+    "message": "$1 more unconfirmed inferences"
+  },
+  "settings_personalization_unconfirmed_inferred_expand": {
+    "message": "Show"
+  },
+  "settings_personalization_unconfirmed_inferred_collapse": {
+    "message": "Hide"
+  },
+  "settings_personalization_err_optimize_input_too_long": {
+    "message": "Too long to polish in one go (max $1 characters). Shorten the note first."
+  },
   "settings_personalization_understanding_empty": {
     "message": "Nothing confirmed on this device yet."
   },

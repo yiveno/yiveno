@@ -57,7 +57,6 @@ import type {
   ListUserPreferencesResponse,
   OptimizePreferenceTextResponse,
   ParsePreferenceImportResponse,
-  SavePreferenceImportResponse,
   UpdateUserPreferenceResponse
 } from '@/core/messaging/preference-messages'
 
@@ -130,7 +129,6 @@ export type BackgroundMessageResponse =
   | ClearAllPortraitUnderstandingResponse
   | ParsePreferenceImportResponse
   | OptimizePreferenceTextResponse
-  | SavePreferenceImportResponse
   | ExportPersonalizationResponse
   | DebugBackgroundResponse
   | BackgroundDispatchErrorResponse

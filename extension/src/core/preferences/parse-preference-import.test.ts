@@ -158,10 +158,9 @@ Other preferences:
     expect(joined).toContain('ok')
     expect(joined).not.toContain('secret')
     expect(joined).not.toContain('guess')
-    expect(preview.statementsKeepDefault).toBe(true)
   })
 
-  it('AI 路仅 statements 无候选：保留原文预览但默认不 keep', () => {
+  it('AI 路仅 statements 无候选：保留原文预览供调用方决定', () => {
     const preview = mapPreferenceAiProposalToPreview({
       statements: ['Sensitive\n- passport number', 'I like retrieval'],
       chips: [],
@@ -169,7 +168,6 @@ Other preferences:
     })
     expect(preview.candidates).toHaveLength(0)
     expect(preview.statementTexts).toEqual(['Sensitive\n- passport number', 'I like retrieval'])
-    expect(preview.statementsKeepDefault).toBe(false)
   })
 
   it('AI 路含敏感段：默认拼回后亲写段不含敏感行', () => {

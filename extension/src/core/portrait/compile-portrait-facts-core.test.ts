@@ -231,4 +231,38 @@ describe('compilePortraitFactsCore', () => {
     expect(result.stats.inferenceCandidates).toBe(1)
     expect(result.upserts.some(r => r.value === 'rag')).toBe(true)
   })
+
+  it('通用词 account/admin/ai 不入未确认推断；有区分度主题词正常入', () => {
+    const note = {
+      id: `${OWNER}\u0000item\u0000noise`,
+      ownerId: OWNER,
+      sourceMemoryItemId: '22222222-2222-4222-8222-222222222222',
+      sourceType: 'text_excerpt',
+      text: 'Admin account AI settings for vector search',
+      sourceQuote: 'vector',
+      topicAnchor: ['account', 'admin', 'ai', 'vector'],
+      dreamRunId: 'run',
+      version: 1,
+      schemaVersion: 1,
+      sourceUpdatedAt: NOW_ISO,
+      createdAt: NOW_ISO,
+      updatedAt: NOW_ISO
+    } satisfies MemoryNoteRecord
+    const result = compilePortraitFactsCore({
+      ownerId: OWNER,
+      existing: [],
+      behaviorRows: [],
+      notes: [note],
+      nowMs: NOW_MS,
+      nowIso: NOW_ISO
+    })
+    const values = result.upserts
+      .filter(r => r.sources.some(s => s.type === 'inference'))
+      .map(r => r.value)
+    expect(values).toContain('vector')
+    expect(values).not.toContain('account')
+    expect(values).not.toContain('admin')
+    expect(values).not.toContain('ai')
+    expect(result.stats.inferenceCandidates).toBe(1)
+  })
 })

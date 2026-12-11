@@ -14,6 +14,14 @@ import {
   type PreferenceAutosaveSnapshot
 } from '@/core/preferences/preference-autosave-state'
 import {
+  COPY_INSTRUCTION_FEEDBACK_MS,
+  beginCopyInstructionFeedback,
+  failCopyInstructionFeedback,
+  resetCopyInstructionFeedback,
+  succeedCopyInstructionFeedback
+} from '@/core/preferences/copy-instruction-feedback'
+import {
+  PREFERENCE_OPTIMIZE_TEXT_MAX,
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
@@ -21,6 +29,7 @@ import {
   portraitFactHasNonDeletableSourceHere,
   type DeletePortraitUnderstandingMode
 } from '@/core/preferences/delete-portrait-understanding-mode'
+import { partitionPortraitUnderstandingFacts } from '@/core/portrait/partition-portrait-understanding'
 import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
 import type { ConditionSource } from '@/core/recall/condition-credibility'
@@ -97,6 +106,10 @@ let suppressDraftWatch = false
 const importModalOpen = ref(false)
 const copyInstructionBusy = ref(false)
 const copyInstructionDone = ref(false)
+/** 复制成功 check 图标复位定时器 */
+let copyInstructionResetTimer: ReturnType<typeof setTimeout> | null = null
+/** 未确认推断折叠：默认收起，展开不持久化 */
+const unconfirmedInferredExpanded = ref(false)
 
 /** 提炼为了解：复用预览区，不改亲写正文 */
 const reextractModalOpen = ref(false)
@@ -224,6 +237,7 @@ onUnmounted(() => {
   if (autosaveTimer != null) {
     clearTimeout(autosaveTimer)
   }
+  clearCopyInstructionResetTimer()
 })
 
 function scheduleAutosave(): void {
@@ -332,30 +346,55 @@ function handleTextareaBlur(): void {
   void persistDraft()
 }
 
+function clearCopyInstructionResetTimer(): void {
+  if (copyInstructionResetTimer != null) {
+    clearTimeout(copyInstructionResetTimer)
+    copyInstructionResetTimer = null
+  }
+}
+
 async function handleCopyInstruction(): Promise<void> {
   if (copyInstructionBusy.value) {
     return
   }
-  copyInstructionBusy.value = true
-  copyInstructionDone.value = false
+  clearCopyInstructionResetTimer()
+  const begun = beginCopyInstructionFeedback()
+  copyInstructionBusy.value = begun.busy
+  copyInstructionDone.value = begun.done
   try {
     const ok = await copyTextToClipboard(instructionText.value)
     if (!ok) {
+      const failed = failCopyInstructionFeedback()
+      copyInstructionBusy.value = failed.busy
+      copyInstructionDone.value = failed.done
       showToastError(props.t('settings_personalization_err_failed'))
       return
     }
-    copyInstructionDone.value = true
+    const succeeded = succeedCopyInstructionFeedback()
+    copyInstructionBusy.value = succeeded.busy
+    copyInstructionDone.value = succeeded.done
     showToastSuccess(props.t('settings_personalization_instruction_copied'))
+    // 可见反馈：check 图标保持约 1.5s 后复位
+    copyInstructionResetTimer = setTimeout(() => {
+      const reset = resetCopyInstructionFeedback()
+      copyInstructionBusy.value = reset.busy
+      copyInstructionDone.value = reset.done
+      copyInstructionResetTimer = null
+    }, COPY_INSTRUCTION_FEEDBACK_MS)
   } catch {
+    const failed = failCopyInstructionFeedback()
+    copyInstructionBusy.value = failed.busy
+    copyInstructionDone.value = failed.done
     showToastError(props.t('settings_personalization_err_failed'))
-  } finally {
-    copyInstructionBusy.value = false
   }
 }
 
 function openImportModal(): void {
   importModalOpen.value = true
-  copyInstructionDone.value = false
+  clearCopyInstructionResetTimer()
+  const reset = resetCopyInstructionFeedback()
+  copyInstructionBusy.value = reset.busy
+  copyInstructionDone.value = reset.done
 }
 
 function closeImportModal(): void {
@@ -483,6 +522,15 @@ function openOptimizeConfirm(): void {
   if (!hasDraftText.value || overLimit.value || loadState.value !== 'ready' || aiActionBusy.value) {
     return
   }
+  // 触发前诚实提示：超可优化上限不打开配额确认、不调 AI
+  if (draftText.value.trim().length > PREFERENCE_OPTIMIZE_TEXT_MAX) {
+    showToastError(
+      props.t('settings_personalization_err_optimize_input_too_long', [
+        String(PREFERENCE_OPTIMIZE_TEXT_MAX)
+      ])
+    )
+    return
+  }
   optimizeConfirmOpen.value = true
 }
 
@@ -519,6 +567,12 @@ async function confirmOptimizeQuota(): Promise<void> {
         showToastError(props.t('settings_personalization_err_optimize_schema'))
       } else if (code === 'PREFERENCE_OPTIMIZE_PROVIDER') {
         showToastError(props.t('settings_personalization_err_optimize_provider'))
+      } else if (code === 'PREFERENCE_OPTIMIZE_INPUT_TOO_LONG') {
+        showToastError(
+          props.t('settings_personalization_err_optimize_input_too_long', [
+            String(PREFERENCE_OPTIMIZE_TEXT_MAX)
+          ])
+        )
       } else {
         showToastError(props.t('settings_personalization_err_optimize_failed'))
       }
@@ -713,7 +767,26 @@ function sourceLine(fact: PortraitFactRecord): string {
     .join(' · ')
 }
 
-const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'))
+const understandingPartition = computed(() => partitionPortraitUnderstandingFacts(facts.value))
+
+/** 默认展示：亲写 / 导入 / 已佐证（含行为核实、有争议） */
+const confirmedFacts = computed(() => understandingPartition.value.confirmed)
+
+/** 未确认推断：折叠为一行计数入口 */
+const unconfirmedInferredFacts = computed(() => understandingPartition.value.unconfirmedInferred)
+
+const unconfirmedInferredCount = computed(() => unconfirmedInferredFacts.value.length)
+
+const showUnderstandingEmpty = computed(
+  () =>
+    loadState.value === 'ready' &&
+    confirmedFacts.value.length === 0 &&
+    unconfirmedInferredCount.value === 0
+)
+
+function toggleUnconfirmedInferred(): void {
+  unconfirmedInferredExpanded.value = !unconfirmedInferredExpanded.value
+}
 </script>
 
 <template>
@@ -832,13 +905,52 @@ const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'
           {{ t('settings_personalization_block_understanding') }}
         </h3>
         <div class="settings-group__card">
-          <template v-if="activeFacts.length === 0 && loadState === 'ready'">
+          <template v-if="showUnderstandingEmpty">
             <p class="settings-field-row__hint settings-field-row__hint--block">
               {{ t('settings_personalization_understanding_empty') }}
             </p>
           </template>
           <AppFieldRow
-            v-for="fact in activeFacts"
+            v-for="fact in confirmedFacts"
+            :key="fact.id"
+            :label="fact.value"
+            :hint="`${t(`settings_personalization_state_${fact.state}`)} · ${sourceLine(fact)}`"
+          >
+            <template #value>
+              <AppIconButton
+                type="button"
+                tone="danger"
+                :title="t('settings_personalization_delete_fact')"
+                :aria-label="t('settings_personalization_delete_fact')"
+                @click="openDeleteFact(fact.id)"
+              >
+                <AppIcon name="delete" />
+              </AppIconButton>
+            </template>
+          </AppFieldRow>
+
+          <AppFieldRow
+            v-if="unconfirmedInferredCount > 0"
+            variant="nav"
+            :label="
+              t('settings_personalization_unconfirmed_inferred_count', [
+                String(unconfirmedInferredCount)
+              ])
+            "
+            :hint="
+              unconfirmedInferredExpanded
+                ? t('settings_personalization_unconfirmed_inferred_collapse')
+                : t('settings_personalization_unconfirmed_inferred_expand')
+            "
+            :aria-label="
+              t('settings_personalization_unconfirmed_inferred_count', [
+                String(unconfirmedInferredCount)
+              ])
+            "
+            @click="toggleUnconfirmedInferred"
+          />
+          <AppFieldRow
+            v-for="fact in unconfirmedInferredExpanded ? unconfirmedInferredFacts : []"
             :key="fact.id"
             :label="fact.value"
             :hint="`${t(`settings_personalization_state_${fact.state}`)} · ${sourceLine(fact)}`"
@@ -971,6 +1083,7 @@ const activeFacts = computed(() => facts.value.filter(f => f.state !== 'invalid'
         <AppIconButton
           type="button"
           :disabled="copyInstructionBusy"
+          :data-copy-state="copyInstructionDone ? 'done' : copyInstructionBusy ? 'busy' : 'idle'"
           :title="
             copyInstructionDone
               ? t('settings_personalization_instruction_copied_btn')

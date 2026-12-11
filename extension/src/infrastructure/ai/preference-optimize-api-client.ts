@@ -4,7 +4,11 @@
 
 import { z } from 'zod'
 
-import { USER_PREFERENCE_TEXT_MAX } from '@/core/preferences/user-preference'
+import {
+  PREFERENCE_OPTIMIZE_TEXT_MAX,
+  USER_PREFERENCE_TEXT_MAX,
+  resolvePreferenceOptimizeMaxTokens
+} from '@/core/preferences/user-preference'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
@@ -34,6 +38,7 @@ export type PreferenceOptimizeErrorCode =
   | 'quota_exceeded'
   | 'quota_commit_failed'
   | 'invalid_body'
+  | 'input_too_long'
   | 'ai_provider_not_configured'
   | 'kv_not_configured'
   | string
@@ -43,11 +48,22 @@ export type PreferenceOptimizeClientResult =
 
 /**
  * 请求偏好改写。无票 / 网络 / 非 2xx / schema → ok:false（调用方诚实归因；失败通常未计配额）。
+ * 超 PREFERENCE_OPTIMIZE_TEXT_MAX 时本机直接拒，不发请求。
  */
 export async function requestPreferenceOptimize(input: {
   text: string
   locale: 'en' | 'zh_CN'
+  /** 可选；缺省按输入长度缩放 */
+  maxTokens?: number
 }): Promise<PreferenceOptimizeClientResult> {
+  if (input.text.length > PREFERENCE_OPTIMIZE_TEXT_MAX) {
+    logger.warn('Preferences', '偏好改写输入超可优化上限', {
+      textLength: input.text.length,
+      max: PREFERENCE_OPTIMIZE_TEXT_MAX
+    })
+    return { ok: false, errorCode: 'input_too_long' }
+  }
+
   const accessToken = await getWorkerApiAccessToken()
   if (!accessToken) {
     logger.warn('Preferences', '偏好改写无 accessToken')
@@ -55,9 +71,11 @@ export async function requestPreferenceOptimize(input: {
   }
 
   const url = `${resolveApiBaseUrl()}/api/ai/preference/optimize`
+  const maxTokens = input.maxTokens ?? resolvePreferenceOptimizeMaxTokens(input.text.length)
   logger.info('Preferences', '偏好改写开始', {
     textLength: input.text.length,
-    locale: input.locale
+    locale: input.locale,
+    maxTokens
   })
 
   let response: Response
@@ -69,8 +87,9 @@ export async function requestPreferenceOptimize(input: {
         authorization: `Bearer ${accessToken}`
       },
       body: JSON.stringify({
-        text: input.text.slice(0, USER_PREFERENCE_TEXT_MAX),
-        locale: input.locale
+        text: input.text.slice(0, PREFERENCE_OPTIMIZE_TEXT_MAX),
+        locale: input.locale,
+        maxTokens
       }),
       signal: AbortSignal.timeout(60_000)
     })
@@ -89,6 +108,9 @@ export async function requestPreferenceOptimize(input: {
       status: response.status,
       errorCode
     })
+    if (errorCode === 'input_too_long') {
+      return { ok: false, errorCode: 'input_too_long' }
+    }
     // 429 / 配额类 → 统一 quota 归因面
     if (
       response.status === 429 ||

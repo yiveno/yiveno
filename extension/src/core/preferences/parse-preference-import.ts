@@ -39,16 +39,6 @@ const HEADING_KEYS = [
 ] as const
 
 /**
- * 多段 statement 空行拼成 canonical 一段（导入确认 / 追加 / 替换共用）。
- */
-export function joinPreferenceStatementTexts(texts: readonly string[]): string {
-  return texts
-    .map(t => t.trim())
-    .filter(Boolean)
-    .join('\n\n')
-}
-
-/**
  * 按候选拼回可保存原文段。
  * 敏感 / 推断 / 已抑制行：仅当用户显式勾选才进原文；其余默认进。
  */
@@ -274,11 +264,11 @@ export type PreferenceAiParseProposal = z.infer<typeof PreferenceAiParseProposal
 /**
  * 将 AI 提案映射为预览候选（敏感/推断默认不勾）。
  * statementTexts 与模板路同走 gated：敏感/推断仅勾选后进原文。
- * 无候选时保留 statements 原文供预览，但 `statementsKeepDefault=false`（UI 默认不保存）。
+ * 无芯片候选时保留 statements 原文供预览（调用方勿默认整段写入）。
  */
 export function mapPreferenceAiProposalToPreview(
   proposal: PreferenceAiParseProposal
-): PreferenceTemplateParseResult & { statementsKeepDefault: boolean } {
+): PreferenceTemplateParseResult {
   const candidates: PreferenceImportCandidate[] = []
   let seq = 0
   for (const chip of proposal.chips) {
@@ -302,23 +292,19 @@ export function mapPreferenceAiProposalToPreview(
   }
 
   if (candidates.length > 0) {
-    const statementTexts = buildPreferenceImportStatementTexts(candidates)
     return {
       kind: 'template',
       candidates,
       unrecognized: [...(proposal.unrecognized ?? [])],
-      statementTexts,
-      statementsKeepDefault: statementTexts.length > 0
+      statementTexts: buildPreferenceImportStatementTexts(candidates)
     }
   }
 
-  // 无芯片候选：原文可预览，默认不 keep（避免敏感段静默进亲写）
-  const statementTexts = proposal.statements.map(s => s.trim()).filter(Boolean)
+  // 无芯片候选：原文可预览；提炼主路径只写勾选芯片，不默认灌 statements
   return {
     kind: 'template',
     candidates,
     unrecognized: [...(proposal.unrecognized ?? [])],
-    statementTexts,
-    statementsKeepDefault: false
+    statementTexts: proposal.statements.map(s => s.trim()).filter(Boolean)
   }
 }

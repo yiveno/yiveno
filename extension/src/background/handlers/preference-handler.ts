@@ -6,7 +6,6 @@ import { clearAllPortraitUnderstanding } from '@/application/preferences/clear-a
 import { deletePortraitUnderstanding } from '@/application/preferences/delete-portrait-understanding'
 import { deletePreferenceStatement } from '@/application/preferences/delete-preference-statement'
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
-import { savePreferenceImport } from '@/application/preferences/save-preference-import'
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import {
@@ -29,9 +28,12 @@ import type {
   OptimizePreferenceTextResponse,
   ParsePreferenceImportResponse,
   PreferenceErrorCode,
-  SavePreferenceImportResponse,
   UpdateUserPreferenceResponse
 } from '@/core/messaging/preference-messages'
+import {
+  PREFERENCE_OPTIMIZE_TEXT_MAX,
+  resolvePreferenceOptimizeMaxTokens
+} from '@/core/preferences/user-preference'
 import {
   UserPreferenceLimitError,
   userPreferencesRepository
@@ -313,8 +315,7 @@ export async function handleParsePreferenceImport(payload: {
         candidates: [],
         unrecognized: [],
         statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : [],
-        quotaCharged: false,
-        statementsKeepDefault: false
+        quotaCharged: false
       }
     }
 
@@ -332,8 +333,7 @@ export async function handleParsePreferenceImport(payload: {
         candidates: [],
         unrecognized: [],
         statementTexts: parsed.rawText.trim() ? [parsed.rawText.trim()] : [],
-        quotaCharged: true,
-        statementsKeepDefault: false
+        quotaCharged: true
       }
     }
     const preview = mapPreferenceAiProposalToPreview(gated.data)
@@ -342,12 +342,9 @@ export async function handleParsePreferenceImport(payload: {
       candidates.length > 0
         ? buildPreferenceImportStatementTexts(candidates)
         : preview.statementTexts
-    const statementsKeepDefault =
-      candidates.length > 0 ? statementTexts.length > 0 : preview.statementsKeepDefault
     flowOk('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, {
       path: 'ai',
-      candidates: candidates.length,
-      statementsKeepDefault
+      candidates: candidates.length
     })
     return {
       ok: true,
@@ -355,8 +352,7 @@ export async function handleParsePreferenceImport(payload: {
       candidates,
       unrecognized: preview.unrecognized,
       statementTexts,
-      quotaCharged: true,
-      statementsKeepDefault
+      quotaCharged: true
     }
   } catch (error) {
     flowFail('Preferences', 'PARSE_PREFERENCE_IMPORT', startedAt, error)
@@ -388,9 +384,23 @@ export async function handleOptimizePreferenceText(payload: {
     if (!trimmed) {
       return preferenceFail('PREFERENCE_FAILED', 'empty_text')
     }
+    // 触发前诚实门禁：超可优化上限不调 hosted，避免截断后 schema 失败
+    if (trimmed.length > PREFERENCE_OPTIMIZE_TEXT_MAX) {
+      flowOk('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, {
+        ok: false,
+        errorCode: 'PREFERENCE_OPTIMIZE_INPUT_TOO_LONG',
+        length: trimmed.length,
+        max: PREFERENCE_OPTIMIZE_TEXT_MAX
+      })
+      return preferenceFail(
+        'PREFERENCE_OPTIMIZE_INPUT_TOO_LONG',
+        `optimize_input_max_${PREFERENCE_OPTIMIZE_TEXT_MAX}`
+      )
+    }
     const aiResult = await requestPreferenceOptimize({
       text: trimmed,
-      locale: payload.locale ?? 'en'
+      locale: payload.locale ?? 'en',
+      maxTokens: resolvePreferenceOptimizeMaxTokens(trimmed.length)
     })
     if (!aiResult.ok) {
       const code = aiResult.errorCode
@@ -399,6 +409,8 @@ export async function handleOptimizePreferenceText(payload: {
         errorCode = 'PREFERENCE_OPTIMIZE_PROVIDER'
       } else if (code === 'schema_failed') {
         errorCode = 'PREFERENCE_OPTIMIZE_SCHEMA'
+      } else if (code === 'input_too_long') {
+        errorCode = 'PREFERENCE_OPTIMIZE_INPUT_TOO_LONG'
       } else if (code === 'quota_exceeded' || code.includes('quota') || code.includes('limit')) {
         errorCode = 'PREFERENCE_OPTIMIZE_QUOTA'
       }
@@ -419,45 +431,6 @@ export async function handleOptimizePreferenceText(payload: {
     flowFail('Preferences', 'OPTIMIZE_PREFERENCE_TEXT', startedAt, error)
     return preferenceFail(
       'PREFERENCE_OPTIMIZE_FAILED',
-      error instanceof Error ? error.message : String(error)
-    )
-  }
-}
-
-export async function handleSavePreferenceImport(payload: {
-  statementText: string
-  mergeMode: 'append' | 'replace'
-  chips: string[]
-  sourceLabel?: string
-  chipSourceType?: 'manual' | 'imported'
-}): Promise<SavePreferenceImportResponse> {
-  const startedAt = flowStart('Preferences', 'SAVE_PREFERENCE_IMPORT')
-  try {
-    const ownerId = await getCurrentOwnerId()
-    const result = await savePreferenceImport({
-      ownerId,
-      statementText: payload.statementText,
-      mergeMode: payload.mergeMode,
-      chips: payload.chips,
-      ...(payload.sourceLabel ? { sourceLabel: payload.sourceLabel } : {}),
-      ...(payload.chipSourceType ? { chipSourceType: payload.chipSourceType } : {})
-    })
-    if (!result.ok) {
-      flowOk('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, result)
-      return preferenceFail(result.errorCode)
-    }
-    flowOk('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, result)
-    return {
-      ok: true,
-      savedStatements: result.savedStatements,
-      savedChips: result.savedChips,
-      preferenceId: result.preferenceId,
-      text: result.text
-    }
-  } catch (error) {
-    flowFail('Preferences', 'SAVE_PREFERENCE_IMPORT', startedAt, error)
-    return preferenceFail(
-      'PREFERENCE_FAILED',
       error instanceof Error ? error.message : String(error)
     )
   }

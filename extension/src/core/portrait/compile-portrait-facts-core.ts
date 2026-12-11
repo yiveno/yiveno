@@ -19,6 +19,7 @@ import {
   type PortraitFactSource
 } from '@/core/portrait/portrait-facts'
 import { isPortraitFunctionalTopicAnchor } from '@/core/portrait/portrait-functional-terms'
+import { isLowSignalPortraitInferenceTerm } from '@/core/portrait/portrait-inference-term-quality'
 import {
   isPortraitInferenceSuppressed,
   type PortraitSuppressionRule
@@ -155,8 +156,14 @@ function mergeInferenceFacts(
     const candidates: string[] = []
     for (const term of note.topicAnchor) {
       const t = normalizePortraitValue(term)
-      // 功能词（联系/订阅等）不生成 inference 行
-      if (t && !isPortraitFunctionalTopicAnchor(t) && !isPortraitFunctionalTopicAnchor(term)) {
+      // 功能词 / 泛词 / 过短无区分度词不生成未确认推断
+      if (
+        t &&
+        !isPortraitFunctionalTopicAnchor(t) &&
+        !isPortraitFunctionalTopicAnchor(term) &&
+        !isLowSignalPortraitInferenceTerm(t) &&
+        !isLowSignalPortraitInferenceTerm(term)
+      ) {
         candidates.push(t)
       }
     }
