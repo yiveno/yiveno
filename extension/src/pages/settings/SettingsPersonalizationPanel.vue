@@ -1202,11 +1202,13 @@ function toggleUnconfirmedInferred(): void {
 }
 
 /**
- * H1/H2：仅相对定位 + overflow visible，无边框/背景/内边距；
- * 供 sparkles 与状态行绝对定位；焦环四边不被裁。
+ * 仅相对定位 + overflow visible；无卡片边框/背景。
+ * 内边距 ≥ outline(2)+offset(2)：祖先 .settings-block 的
+ * content-visibility:auto 带 paint containment，全宽控件左右边/焦环会被裁。
  */
 .settings-personalization-notes-wrap {
   position: relative;
+  padding: var(--space-xs);
   overflow: visible;
 }
 
