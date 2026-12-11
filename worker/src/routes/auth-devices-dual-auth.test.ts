@@ -140,7 +140,7 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     const userId = '44444444-4444-4444-8444-444444444444'
     const spy = spyOn(verifyMod, 'verifySupabaseAccessToken').mockResolvedValue({
       ok: true,
-      user: { id: userId, email: 'web@example.com' }
+      user: { id: userId, email: 'web@example.com', isAnonymous: false }
     })
     try {
       const env = createEnv()

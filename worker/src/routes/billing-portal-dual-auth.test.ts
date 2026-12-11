@@ -175,7 +175,7 @@ describe('POST /api/billing/portal-session 双栈鉴权', () => {
     const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const verifySpy = spyOn(verifyMod, 'verifySupabaseAccessToken').mockResolvedValue({
       ok: true,
-      user: { id: userId, email: 'pro@example.com' }
+      user: { id: userId, email: 'pro@example.com', isAnonymous: false }
     })
     const subSpy = spyOn(subscriptionMod, 'getSubscriptionStatusOrThrow').mockResolvedValue({
       isPro: true,
@@ -183,7 +183,7 @@ describe('POST /api/billing/portal-session 双栈鉴权', () => {
       status: 'active',
       currentPeriodEnd: '2099-01-01T00:00:00.000Z',
       cancelAtPeriodEnd: false,
-      planId: 'pro_yearly'
+      planId: 'pro_monthly'
     })
     const rowSpy = spyOn(supabaseData, 'getLatestUserSubscriptionRow').mockResolvedValue({
       provider_customer_id: 'cus_web_456'
