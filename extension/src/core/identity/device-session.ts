@@ -15,6 +15,11 @@ export const DeviceSessionSchema = z.object({
   email: z.email().optional(),
   avatarUrl: z.url().optional(),
   displayName: z.string().optional(),
+  /**
+   * 账号称呼缓存（profiles.preferred_name）。
+   * 权威在云端；本机仅缓存供问候 / 设置首帧；空=无称呼。
+   */
+  preferredName: z.string().optional(),
   /** true = GoTrue 匿名号经 session_exchange 所得 */
   isAnonymous: z.boolean(),
   /** 本机写入该会话的时间（ISO） */

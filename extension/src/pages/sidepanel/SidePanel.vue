@@ -51,14 +51,14 @@ import {
   authConnectWebsite,
   cancelRecall,
   fetchAuthState,
-  fetchUserSettings,
+  fetchPreferredName,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
   probeWebsiteSignedIn,
   recallWithClue,
   ensureAnonymousSessionBackground
 } from '@/infrastructure/messaging/background-client'
-import { USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings-model'
+import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import {
   clearSignOutRemapNotice,
   readSignOutRemapNotice,
@@ -855,7 +855,7 @@ function handleSidePanelStorageChanged(
   if (areaName === 'local' && ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY in changes) {
     void loadGreetingIdentity()
   }
-  if (areaName === 'local' && USER_SETTINGS_STORAGE_KEY in changes) {
+  if (areaName === 'local' && DEVICE_SESSION_STORAGE_KEY in changes) {
     void loadPreferredName()
   }
 }
@@ -893,15 +893,15 @@ function scheduleCaptchaRetryIfNeeded(): void {
   }, ms)
 }
 
-/** 读取本地称呼供空态问候；失败不阻塞主路径。 */
+/** 读取账号称呼供空态问候；未登录为空；失败不阻塞主路径。 */
 async function loadPreferredName(): Promise<void> {
   try {
-    const response = await fetchUserSettings()
+    const response = await fetchPreferredName()
     if (!response.ok) {
       preferredName.value = ''
       return
     }
-    preferredName.value = response.settings.preferredName?.trim() ?? ''
+    preferredName.value = response.preferredName?.trim() ?? ''
   } catch {
     preferredName.value = ''
   }

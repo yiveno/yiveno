@@ -41,6 +41,10 @@ import {
   handleRevokeAccountDevice
 } from '@/background/handlers/account-devices-handlers'
 import {
+  handleGetPreferredName,
+  handleUpdatePreferredName
+} from '@/background/handlers/account-preferred-name-handlers'
+import {
   handleClearAllPortraitUnderstanding,
   handleCreateUserPreference,
   handleDeletePortraitUnderstanding,
@@ -200,6 +204,10 @@ async function dispatchBackgroundMessage(
       return handleRevokeAccountDevice(message.payload)
     case 'CREATE_BILLING_PORTAL_SESSION':
       return handleCreateBillingPortalSession()
+    case 'GET_PREFERRED_NAME':
+      return handleGetPreferredName()
+    case 'UPDATE_PREFERRED_NAME':
+      return handleUpdatePreferredName(message.payload)
     case 'REFRESH_AUTH_PROFILE':
       return handleRefreshAuthProfile()
     case 'GET_SYNC_STATUS':

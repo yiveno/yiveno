@@ -1058,10 +1058,36 @@ button.settings-privacy-banner__link {
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-2xs);
+
+  /* 文本态 / 编辑态同高，切换零跳动（§5.6） */
+  min-height: 40px;
+}
+
+.settings-preferred-name-value--editing {
+  flex: 1;
+  justify-content: stretch;
+  min-width: 0;
+}
+
+.settings-preferred-name-input {
+  width: 100%;
+  max-width: 16rem;
+}
+
+.settings-preferred-name-text {
+  max-width: 16rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .settings-preferred-name-text--empty {
   color: var(--on-surface-muted);
+}
+
+/* 套餐行胶囊：无独立 hover（整行 nav 仍可点） */
+.settings-plan-tier-label .app-account-identity-chip {
+  pointer-events: none;
 }
 
 .settings-device-row__badge {

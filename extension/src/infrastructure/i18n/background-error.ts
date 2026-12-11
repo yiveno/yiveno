@@ -58,7 +58,9 @@ const ACCOUNT_SYNC_ERROR_MESSAGE_KEYS: Record<AccountSyncErrorCode, MessageKey> 
   ACCOUNT_DEVICES_FAILED: 'settings_account_devices_load_failed',
   ACCOUNT_DEVICES_NOT_SIGNED_IN: 'settings_error_auth_state',
   BILLING_PORTAL_FAILED: 'settings_usage_manage_plan_failed',
-  BILLING_PORTAL_NOT_PRO: 'settings_usage_manage_plan_not_pro'
+  BILLING_PORTAL_NOT_PRO: 'settings_usage_manage_plan_not_pro',
+  PREFERRED_NAME_NOT_SIGNED_IN: 'settings_error_auth_state',
+  PREFERRED_NAME_UPDATE_FAILED: 'settings_error_update'
 }
 
 const RECALL_ERROR_MESSAGE_KEYS: Record<RecallErrorCode, MessageKey> = {

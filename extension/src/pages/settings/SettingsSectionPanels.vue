@@ -5,8 +5,10 @@ import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
-import { PREFERRED_NAME_MAX_LENGTH } from '@/core/settings/user-settings-model'
+import { PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
+import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
+import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
 import {
@@ -45,16 +47,26 @@ function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): voi
   page.restoreFileInputRef.value = el as HTMLInputElement | null
 }
 
+/** 称呼输入框实例（聚焦全选）。 */
+function bindPreferredNameInput(el: Element | ComponentPublicInstance | null): void {
+  page.preferredNameInputRef.value = el as {
+    focus: () => void
+    inputEl?: HTMLInputElement | null
+  } | null
+}
+
 const {
   accountDisplayName,
   preferredName,
+  preferredNameEditable,
   preferredNameEditing,
   preferredNameDraft,
   preferredNameError,
   savingPreferredName,
   startEditPreferredName,
-  cancelEditPreferredName,
-  savePreferredName,
+  onPreferredNameBlur,
+  onPreferredNameKeydown,
+  onPreferredNameDraftInput,
   accountEmail,
   accountSectionState,
   websiteAccountMismatch,
@@ -703,59 +715,34 @@ const syncLastPulledAtLabel = computed(() => {
           <section class="settings-group" :aria-label="t('settings_account_details_heading')">
             <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
             <div class="settings-group__card">
-              <!-- 称呼在用户名上方：本地陪伴取名，与账号 displayName 解耦 -->
-              <div
-                v-if="preferredNameEditing"
-                class="settings-field-row settings-preferred-name-row"
-              >
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_account_preferred_name') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_account_preferred_name_hint') }}
-                  </p>
-                  <AppInput
-                    v-model="preferredNameDraft"
-                    :aria-label="t('settings_account_preferred_name')"
-                    :placeholder="t('settings_account_preferred_name_placeholder')"
-                    :maxlength="PREFERRED_NAME_MAX_LENGTH"
-                    :invalid="Boolean(preferredNameError)"
-                    :error="preferredNameError || ''"
-                  />
-                  <div class="settings-device-row__actions">
-                    <AppButton
-                      type="button"
-                      variant="filled"
-                      :busy="savingPreferredName"
-                      :busy-label="t('settings_account_preferred_name_save')"
-                      @click="savePreferredName"
-                    >
-                      {{ t('settings_account_preferred_name_save') }}
-                    </AppButton>
-                    <AppButton
-                      type="button"
-                      variant="text"
-                      :disabled="savingPreferredName"
-                      @click="cancelEditPreferredName"
-                    >
-                      {{ t('settings_account_preferred_name_cancel') }}
-                    </AppButton>
-                  </div>
-                </div>
-              </div>
-              <AppFieldRow
-                v-else
-                :label="t('settings_account_preferred_name')"
-                :hint="t('settings_account_preferred_name_hint')"
-              >
+              <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
+              <AppFieldRow :label="t('settings_account_preferred_name')">
                 <template #value>
-                  <template v-if="settingsState !== 'ready'">
+                  <template v-if="accountSectionState !== 'ready'">
                     <span
                       class="settings-value-slot__line settings-value-slot__line--mid"
                       aria-hidden="true"
                     />
                   </template>
+                  <div
+                    v-else-if="preferredNameEditing"
+                    class="settings-preferred-name-value settings-preferred-name-value--editing"
+                  >
+                    <AppInput
+                      :ref="bindPreferredNameInput"
+                      class="settings-preferred-name-input"
+                      :model-value="preferredNameDraft"
+                      :aria-label="t('settings_account_preferred_name')"
+                      :placeholder="t('settings_account_preferred_name_placeholder')"
+                      :maxlength="PREFERRED_NAME_MAX_LENGTH"
+                      :disabled="savingPreferredName"
+                      :invalid="Boolean(preferredNameError)"
+                      :error="preferredNameError || ''"
+                      @update:model-value="onPreferredNameDraftInput"
+                      @blur="onPreferredNameBlur"
+                      @keydown="onPreferredNameKeydown"
+                    />
+                  </div>
                   <div v-else class="settings-preferred-name-value">
                     <span
                       class="settings-preferred-name-text"
@@ -765,15 +752,16 @@ const syncLastPulledAtLabel = computed(() => {
                     >
                       {{ preferredName || t('settings_account_preferred_name_placeholder') }}
                     </span>
-                    <AppButton
+                    <AppIconButton
+                      v-if="preferredNameEditable"
                       type="button"
-                      variant="text"
                       :title="t('settings_account_preferred_name_edit')"
                       :aria-label="t('settings_account_preferred_name_edit')"
+                      :disabled="savingPreferredName"
                       @click="startEditPreferredName"
                     >
-                      {{ t('settings_account_preferred_name_edit') }}
-                    </AppButton>
+                      <AppIcon name="edit_note" size="18px" />
+                    </AppIconButton>
                   </div>
                 </template>
               </AppFieldRow>
@@ -781,16 +769,11 @@ const syncLastPulledAtLabel = computed(() => {
               <AppFieldRow
                 v-if="signedIn && accountDisplayName"
                 :label="t('settings_account_name')"
-                :hint="t('settings_account_name_hint')"
               >
                 <template #value>{{ accountDisplayName }}</template>
               </AppFieldRow>
 
-              <AppFieldRow
-                v-if="signedIn && isAnonymous"
-                :label="t('settings_account_email')"
-                :hint="t('settings_trial_account_hint')"
-              >
+              <AppFieldRow v-if="signedIn && isAnonymous" :label="t('settings_account_email')">
                 <template #value>
                   <AppButton
                     type="button"
@@ -802,11 +785,7 @@ const syncLastPulledAtLabel = computed(() => {
                   </AppButton>
                 </template>
               </AppFieldRow>
-              <AppFieldRow
-                v-else-if="signedIn"
-                :label="t('settings_account_email')"
-                :hint="t('settings_account_email_hint')"
-              >
+              <AppFieldRow v-else-if="signedIn" :label="t('settings_account_email')">
                 <template #value>{{ accountEmail }}</template>
               </AppFieldRow>
 
@@ -828,7 +807,12 @@ const syncLastPulledAtLabel = computed(() => {
                       class="settings-value-slot__line settings-value-slot__line--mid"
                       aria-hidden="true"
                     />
-                    <template v-else>{{ planTierLabel }}</template>
+                    <AppAccountIdentityChip
+                      v-else
+                      :state="identityState"
+                      :pending="false"
+                      variant="pill"
+                    />
                   </span>
                 </template>
               </AppFieldRow>

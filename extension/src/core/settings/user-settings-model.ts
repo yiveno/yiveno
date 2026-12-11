@@ -1,41 +1,20 @@
 /**
  * 用户设置的类型与默认值（无 Zod，供 Side Panel 首帧静态闭包引用）。
  * 校验 / merge 仍在 `user-settings.ts`（含 Zod），由 storage 服务动态或后台路径加载。
+ *
+ * 称呼（preferredName）已迁至账号资料（profiles.preferred_name），不在本机设置表。
  */
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
 
+export { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
+
 /** chrome.storage.local 中的用户设置键。 */
 export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
 
-/** 称呼（preferredName）最大字符数（trim 后）。 */
-export const PREFERRED_NAME_MAX_LENGTH = 40
-
-/**
- * 归一化称呼：trim；纯空白 → 空串；超长截断。
- * 空串 = 无称呼（陪伴文案走无名字版本；禁止用 displayName/用户名兜底）。
- */
-export function normalizePreferredName(raw: unknown): string {
-  if (typeof raw !== 'string') {
-    return ''
-  }
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return ''
-  }
-  return trimmed.length > PREFERRED_NAME_MAX_LENGTH
-    ? trimmed.slice(0, PREFERRED_NAME_MAX_LENGTH)
-    : trimmed
-}
-
 /** 用户可配置项（Settings 页写入）。 */
 export type UserSettings = {
-  /**
-   * 本地称呼：陪伴问候等取名唯一来源。
-   * 默认空；只存本机 `yiveno.userSettings`，不进云同步 / 账号画像。
-   */
-  preferredName: string
   /** 划词后显示保存浮层。 */
   selectionToolbarEnabled: boolean
   /**
@@ -112,7 +91,6 @@ export type UserSettings = {
 
 /** 默认用户设置。 */
 export const DEFAULT_USER_SETTINGS: UserSettings = {
-  preferredName: '',
   selectionToolbarEnabled: true,
   aiFeaturesEnabled: true,
   contentExtractEnabled: false,

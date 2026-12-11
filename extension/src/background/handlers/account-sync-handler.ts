@@ -17,6 +17,7 @@ import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
 import { requestAnonymousSessionForCloudNeed } from '@/application/auth/request-anonymous-session-for-cloud'
+import { refreshPreferredNameCacheQuietly } from '@/background/handlers/account-preferred-name-handlers'
 import type {
   AccountSyncErrorCode,
   AuthConnectWebsiteResponse,
@@ -880,6 +881,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     const profileEmail = latestDevice?.email ?? latestLegacy?.email
     const profileAvatar = latestDevice?.avatarUrl ?? latestLegacy?.avatarUrl
     const profileName = latestDevice?.displayName ?? latestLegacy?.displayName
+    const cachedPreferredName = latestDevice?.preferredName?.trim() ?? ''
     const captchaRetry = !signedIn && (await isAnonymousCaptchaRetryNeeded())
     // 无凭证、无 binding：匿名会话尚未创建（懒创建 pending）
     const anonymousSessionPending = !signedIn && !latestDevice && !latestLegacy && !stillBound
@@ -912,6 +914,10 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     if (signedIn && latestDevice?.isAnonymous === true) {
       void maybePassiveConnectWebsiteAccount().catch(() => undefined)
     }
+    // 有设备会话时静默拉远端称呼（本机旧值不上传覆盖账号）
+    if (latestDevice) {
+      void refreshPreferredNameCacheQuietly()
+    }
     return {
       ok: true,
       signedIn,
@@ -920,6 +926,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       ...(profileEmail ? { email: profileEmail } : {}),
       ...(profileAvatar ? { avatarUrl: profileAvatar } : {}),
       ...(profileName ? { displayName: profileName } : {}),
+      ...(cachedPreferredName ? { preferredName: cachedPreferredName } : {}),
       ...(latestDevice ? { isAnonymous: latestDevice.isAnonymous } : {}),
       ...(captchaRetry ? { anonymousCaptchaRetryNeeded: true } : {}),
       ...(anonymousCaptchaFailureReason ? { anonymousCaptchaFailureReason } : {}),

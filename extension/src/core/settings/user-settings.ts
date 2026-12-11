@@ -16,16 +16,11 @@ export {
   USER_SETTINGS_STORAGE_KEY
 }
 
-/** 用户可配置项（Settings 页写入）— Zod 校验。 */
+/**
+ * 用户可配置项（Settings 页写入）— Zod 校验。
+ * 称呼已迁账号资料；旧本机 `preferredName` 键在 parse 时剥离，不回写覆盖账号。
+ */
 export const UserSettingsSchema = z.object({
-  /**
-   * 本地称呼：陪伴取名唯一来源；默认空；纯空白按无值。
-   * 不进云同步 / 账号数据。
-   */
-  preferredName: z.preprocess(
-    value => normalizePreferredName(value),
-    z.string().max(PREFERRED_NAME_MAX_LENGTH)
-  ),
   /** 划词后显示保存浮层。 */
   selectionToolbarEnabled: z.boolean(),
   /**
@@ -115,9 +110,6 @@ export const UserSettingsSchema = z.object({
  * patch 必须用不带 default 的 schema，避免误写整表。
  */
 export const UserSettingsPatchSchema = z.object({
-  preferredName: z
-    .preprocess(value => normalizePreferredName(value), z.string().max(PREFERRED_NAME_MAX_LENGTH))
-    .optional(),
   selectionToolbarEnabled: z.boolean().optional(),
   aiFeaturesEnabled: z.boolean().optional(),
   contentExtractEnabled: z.boolean().optional(),
@@ -147,7 +139,7 @@ export function mergeUserSettings(
   return UserSettingsSchema.parse({ ...current, ...patch })
 }
 
-/** 安全解析存储值；失败时回退默认。 */
+/** 安全解析存储值；失败时回退默认。旧 `preferredName` 键忽略。 */
 export function parseUserSettings(value: unknown): UserSettings {
   if (value && typeof value === 'object') {
     const raw = value as Record<string, unknown>
@@ -160,6 +152,8 @@ export function parseUserSettings(value: unknown): UserSettings {
           : DEFAULT_USER_SETTINGS.chromeBookmarkIngestEnabled
       merged.chromeBookmarkSyncEnabled = ingest
     }
+    // 称呼已跟账号走：剥离本机旧键，避免误当设置源
+    delete merged.preferredName
     const parsed = UserSettingsSchema.safeParse(merged)
     if (parsed.success) {
       return parsed.data

@@ -52,7 +52,9 @@ export const AccountSyncErrorCodeSchema = z.enum([
   'ACCOUNT_DEVICES_FAILED', // 设备列表 / 改名 / 撤销失败
   'ACCOUNT_DEVICES_NOT_SIGNED_IN', // 未正式登录不可管设备
   'BILLING_PORTAL_FAILED', // 打开 Dodo portal 失败
-  'BILLING_PORTAL_NOT_PRO' // 非 Pro 不可开 portal
+  'BILLING_PORTAL_NOT_PRO', // 非 Pro 不可开 portal
+  'PREFERRED_NAME_NOT_SIGNED_IN', // 无设备会话不可读写称呼
+  'PREFERRED_NAME_UPDATE_FAILED' // 称呼读写失败
 ])
 
 export type AccountSyncErrorCode = z.infer<typeof AccountSyncErrorCodeSchema>
@@ -250,6 +252,11 @@ export type GetAuthStateResponse =
       email?: string
       avatarUrl?: string
       displayName?: string
+      /**
+       * 账号称呼缓存（profiles.preferred_name）。
+       * 空/缺省=无称呼；禁止用 displayName 兜底。
+       */
+      preferredName?: string
       /** 来自 device session；匿名试用为 true */
       isAnonymous?: boolean
       /** Turnstile 曾失败，等待自愈重试 */
@@ -727,6 +734,43 @@ export type RevokeAccountDeviceResponse =
       error?: string
     }
 
+/** 拉取账号称呼（远端优先，失败回落本机缓存）。 */
+export type GetPreferredNameMessage = {
+  scope: BackgroundMessageScope
+  type: 'GET_PREFERRED_NAME'
+}
+
+export type GetPreferredNameResponse =
+  | {
+      ok: true
+      preferredName: string
+    }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
+/** 更新账号称呼（空白=清空）；成功写回本机缓存。 */
+export type UpdatePreferredNameMessage = {
+  scope: BackgroundMessageScope
+  type: 'UPDATE_PREFERRED_NAME'
+  payload: {
+    preferredName: string
+  }
+}
+
+export type UpdatePreferredNameResponse =
+  | {
+      ok: true
+      preferredName: string
+    }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
 /** 创建 Dodo Customer Portal 短时链接（正式 Pro）。 */
 export type CreateBillingPortalSessionMessage = {
   scope: BackgroundMessageScope
@@ -771,6 +815,8 @@ export type AccountSyncBackgroundMessage =
   | ListAccountDevicesMessage
   | RenameAccountDeviceMessage
   | RevokeAccountDeviceMessage
+  | GetPreferredNameMessage
+  | UpdatePreferredNameMessage
   | CreateBillingPortalSessionMessage
 
 export type AccountSyncBackgroundResponse =
@@ -802,4 +848,6 @@ export type AccountSyncBackgroundResponse =
   | ListAccountDevicesResponse
   | RenameAccountDeviceResponse
   | RevokeAccountDeviceResponse
+  | GetPreferredNameResponse
+  | UpdatePreferredNameResponse
   | CreateBillingPortalSessionResponse

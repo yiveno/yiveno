@@ -102,7 +102,6 @@ function createChromeStorageMock(initial: StorageMap = {}) {
 
 function defaultSettings() {
   return {
-    preferredName: '',
     selectionToolbarEnabled: true,
     aiFeaturesEnabled: true,
     contentExtractEnabled: false,

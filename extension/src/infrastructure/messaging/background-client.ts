@@ -25,6 +25,8 @@ import type {
   ListAccountDevicesResponse,
   RenameAccountDeviceResponse,
   RevokeAccountDeviceResponse,
+  GetPreferredNameResponse,
+  UpdatePreferredNameResponse,
   CreateBillingPortalSessionResponse,
   RefreshAuthProfileResponse,
   AckPrivacyNoticeResponse,
@@ -913,6 +915,25 @@ export async function fetchSubscriptionStatus(options?: {
     scope: 'background',
     type: 'GET_SUBSCRIPTION_STATUS',
     ...(options?.refresh ? { payload: { refresh: true } } : {})
+  })
+}
+
+/** 拉取账号称呼（远端优先）。 */
+export async function fetchPreferredName(): Promise<GetPreferredNameResponse> {
+  return sendBackgroundMessage<GetPreferredNameResponse>({
+    scope: 'background',
+    type: 'GET_PREFERRED_NAME'
+  })
+}
+
+/** 更新账号称呼（空白=清空）。 */
+export async function updatePreferredName(payload: {
+  preferredName: string
+}): Promise<UpdatePreferredNameResponse> {
+  return sendBackgroundMessage<UpdatePreferredNameResponse>({
+    scope: 'background',
+    type: 'UPDATE_PREFERRED_NAME',
+    payload
   })
 }
 

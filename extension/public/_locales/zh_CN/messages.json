@@ -1143,32 +1143,17 @@
   "settings_account_preferred_name": {
     "message": "称呼"
   },
-  "settings_account_preferred_name_hint": {
-    "message": "本机陪伴问候用；不上传、不同步到账号。"
-  },
   "settings_account_preferred_name_placeholder": {
     "message": "你希望我称呼你什么呢？"
   },
   "settings_account_preferred_name_edit": {
-    "message": "编辑"
-  },
-  "settings_account_preferred_name_save": {
-    "message": "保存"
-  },
-  "settings_account_preferred_name_cancel": {
-    "message": "取消"
+    "message": "编辑称呼"
   },
   "settings_account_name": {
     "message": "用户名"
   },
-  "settings_account_name_hint": {
-    "message": "这个账户的用户名"
-  },
   "settings_account_email": {
     "message": "电子邮箱"
-  },
-  "settings_account_email_hint": {
-    "message": "这个账户绑定的邮箱"
   },
   "settings_account_plan": {
     "message": "套餐"

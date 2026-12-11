@@ -46,6 +46,8 @@ import {
   fetchSubscriptionStatus,
   fetchSyncStatus,
   fetchUserSettings,
+  fetchPreferredName,
+  updatePreferredName,
   listMemoryItems,
   listAccountDevices,
   renameAccountDevice,
@@ -61,6 +63,7 @@ import {
   updateUserSettings,
   importLocalMemory
 } from '@/infrastructure/messaging/background-client'
+import { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
 import type { DualThreadAggregateSketch } from '@/core/recall/dual-thread/dual-thread-aggregate'
 import {
@@ -285,13 +288,21 @@ export function useSettingsPage() {
   const subscriptionState = ref<SettingsLoadState>('loading')
   const accountEmail = ref('')
   const accountDisplayName = ref('')
-  /** 本地称呼（陪伴取名）；与账号 displayName 解耦。 */
+  /**
+   * 账号称呼（profiles.preferred_name）；与 displayName 解耦。
+   * 未登录无值、不可编辑；不上传本机旧 userSettings 覆盖账号。
+   */
   const preferredName = ref('')
   /** 称呼行内编辑态 */
   const preferredNameEditing = ref(false)
   const preferredNameDraft = ref('')
   const preferredNameError = ref('')
   const savingPreferredName = ref(false)
+  /** 输入框 ref：进入编辑后聚焦全选 */
+  const preferredNameInputRef = ref<{
+    focus: () => void
+    inputEl?: HTMLInputElement | null
+  } | null>(null)
   /** device session 匿名试用 */
   const isAnonymous = ref(false)
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
@@ -760,7 +771,6 @@ export function useSettingsPage() {
       }
 
       selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
-      preferredName.value = response.settings.preferredName
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
@@ -1640,6 +1650,13 @@ export function useSettingsPage() {
       isAnonymous.value = nextIsAnonymous
       accountId.value = nextAccountId
       syncEnabled.value = response.syncPrefs.enabled
+      // 称呼跟账号：登录态拉远端；未登录清空（本机旧值不覆盖账号）
+      if (response.signedIn) {
+        preferredName.value = response.preferredName?.trim() ?? preferredName.value
+        void loadPreferredName()
+      } else {
+        preferredName.value = ''
+      }
       await refreshWebsiteAuthMismatch()
 
       // auth 已 settle → 账号/使用情况/同步壳可独立填充，不再等远端瀑布
@@ -1724,44 +1741,115 @@ export function useSettingsPage() {
     accountDeviceRenameError.value = ''
   }
 
-  /** 开始编辑本地称呼。 */
+  /** 有登录会话（含匿名试用）才可编辑称呼；未登录不假装已同步。 */
+  const preferredNameEditable = computed(() => signedIn.value)
+
+  /** 拉取账号称呼；未登录清空。本机旧值不覆盖账号。 */
+  async function loadPreferredName(): Promise<void> {
+    if (!signedIn.value) {
+      preferredName.value = ''
+      return
+    }
+    try {
+      const response = await fetchPreferredName()
+      if (!response.ok) {
+        // 保持现有缓存值；不装空成功
+        return
+      }
+      preferredName.value = response.preferredName
+    } catch {
+      // 失败不覆盖已有展示
+    }
+  }
+
+  /** 开始行内编辑称呼。 */
   function startEditPreferredName(): void {
+    if (!preferredNameEditable.value || savingPreferredName.value) {
+      return
+    }
     preferredNameDraft.value = preferredName.value
     preferredNameError.value = ''
     preferredNameEditing.value = true
+    void nextTick(() => {
+      preferredNameInputRef.value?.focus()
+      const el = preferredNameInputRef.value?.inputEl
+      el?.select()
+    })
   }
 
-  /** 取消称呼编辑。 */
+  /** 取消称呼编辑（Esc）；回滚草稿。 */
   function cancelEditPreferredName(): void {
     preferredNameEditing.value = false
-    preferredNameDraft.value = ''
+    preferredNameDraft.value = preferredName.value
     preferredNameError.value = ''
   }
 
   /**
    * 保存称呼（空/纯空白 = 清空）。
-   * pending + 真实成功/失败收口；只写本机 userSettings。
+   * pending 防重复；失败回滚展示旧值 + 诚实提示。
    */
   async function savePreferredName(): Promise<void> {
-    if (savingPreferredName.value) {
+    if (!preferredNameEditable.value || savingPreferredName.value) {
+      return
+    }
+    const previous = preferredName.value
+    const draft = normalizePreferredName(preferredNameDraft.value)
+    if (draft === previous) {
+      preferredNameEditing.value = false
+      preferredNameError.value = ''
       return
     }
     savingPreferredName.value = true
     preferredNameError.value = ''
     try {
-      const response = await updateUserSettings({ preferredName: preferredNameDraft.value })
+      const response = await updatePreferredName({ preferredName: draft })
       if (!response.ok) {
-        preferredNameError.value = tSettingsError(response.errorCode)
+        preferredName.value = previous
+        preferredNameDraft.value = previous
+        preferredNameEditing.value = false
+        preferredNameError.value = ''
+        showToastError(tAccountSyncError(response.errorCode))
         return
       }
-      preferredName.value = response.settings.preferredName
+      preferredName.value = response.preferredName
       preferredNameEditing.value = false
-      preferredNameDraft.value = ''
+      preferredNameDraft.value = response.preferredName
     } catch {
-      preferredNameError.value = t('settings_error_update')
+      preferredName.value = previous
+      preferredNameDraft.value = previous
+      preferredNameEditing.value = false
+      preferredNameError.value = ''
+      showToastError(t('settings_error_update'))
     } finally {
       savingPreferredName.value = false
     }
+  }
+
+  /** 失焦自动保存。 */
+  function onPreferredNameBlur(): void {
+    if (!preferredNameEditing.value || savingPreferredName.value) {
+      return
+    }
+    void savePreferredName()
+  }
+
+  /** 回车保存；Esc 取消。 */
+  function onPreferredNameKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      void savePreferredName()
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      cancelEditPreferredName()
+    }
+  }
+
+  /** 草稿输入：硬挡超长（maxlength 外再截断防御）。 */
+  function onPreferredNameDraftInput(value: string): void {
+    preferredNameDraft.value =
+      value.length > PREFERRED_NAME_MAX_LENGTH ? value.slice(0, PREFERRED_NAME_MAX_LENGTH) : value
   }
 
   async function saveRenameAccountDevice(): Promise<void> {
@@ -2526,13 +2614,18 @@ export function useSettingsPage() {
   return {
     accountDisplayName,
     preferredName,
+    preferredNameEditable,
     preferredNameEditing,
     preferredNameDraft,
     preferredNameError,
+    preferredNameInputRef,
     savingPreferredName,
     startEditPreferredName,
     cancelEditPreferredName,
     savePreferredName,
+    onPreferredNameBlur,
+    onPreferredNameKeydown,
+    onPreferredNameDraftInput,
     accountEmail,
     websiteAccountMismatch,
     accountDevices,

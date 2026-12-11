@@ -23,6 +23,7 @@ import {
   revokeDeviceById,
   revokeDeviceTokenSelf
 } from '../services/auth/device-token-kv'
+import { getPreferredNameForUser, setPreferredNameForUser } from '../data-access/preferred-name'
 import { mintWebsiteSessionFromExtension } from '../services/auth/mint-website-session'
 import { normalizeBindEmail, type BindOtpKv } from '../services/auth/bind-otp-codes'
 import type { BindOtpLocale } from '../services/auth/bind-otp-mail'
@@ -227,6 +228,62 @@ authRouter.post('/device-rename', deviceAuthOrSupabaseAuth(), async c => {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[Auth] device-rename 异常', { userId, detail: msg })
     return c.json({ error: 'device_rename_failed' }, 500)
+  }
+})
+
+/**
+ * GET /api/auth/profile
+ *
+ * 读账号资料（当前仅称呼 preferredName）。双栈 Bearer；匿名可用（同 userId 转正后保留）。
+ */
+authRouter.get('/profile', deviceAuthOrSupabaseAuth(), async c => {
+  const userId = c.get('supabaseUserId')
+  try {
+    const result = await getPreferredNameForUser(c.env, userId)
+    if (!result.ok) {
+      const status = result.error === 'supabase_unavailable' ? 503 : 500
+      return c.json({ error: result.error }, status)
+    }
+    return c.json({ success: true, data: { preferredName: result.preferredName } })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Auth] profile 读取异常', { userId, detail: msg })
+    return c.json({ error: 'profile_read_failed' }, 500)
+  }
+})
+
+/**
+ * PATCH /api/auth/profile
+ *
+ * 更新称呼（body `{ preferredName }`）。双栈 Bearer；匿名可用；纯空白=清空。
+ */
+authRouter.patch('/profile', deviceAuthOrSupabaseAuth(), async c => {
+  const userId = c.get('supabaseUserId')
+  let preferredNameRaw: unknown = ''
+  try {
+    const body = await c.req.json().catch(() => null)
+    if (typeof body === 'object' && body !== null && 'preferredName' in body) {
+      preferredNameRaw = (body as { preferredName: unknown }).preferredName
+    }
+  } catch {
+    preferredNameRaw = ''
+  }
+  try {
+    const result = await setPreferredNameForUser(c.env, userId, preferredNameRaw)
+    if (!result.ok) {
+      const status = result.error === 'supabase_unavailable' ? 503 : 500
+      return c.json({ error: result.error }, status)
+    }
+    info('[Auth] profile preferredName 已更新', {
+      userId,
+      empty: result.preferredName.length === 0,
+      length: result.preferredName.length
+    })
+    return c.json({ success: true, data: { preferredName: result.preferredName } })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Auth] profile 写入异常', { userId, detail: msg })
+    return c.json({ error: 'profile_write_failed' }, 500)
   }
 })
 

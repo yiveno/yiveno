@@ -25,7 +25,7 @@ export type MiddlewareMount =
   | 'none' // 无 device/supabase 中间件
 
 export interface ExtensionDeviceAuthEndpoint {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** 完整路径 */
   path: string
   /** 路由文件内相对 path 字面 */
@@ -421,6 +421,32 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/auth/device-rename'],
     note: '改设备名；正式账号；保留 supabase 旧路'
+  },
+  {
+    method: 'GET',
+    path: '/api/auth/profile',
+    routePathLiteral: '/profile',
+    routeFile: 'routes/auth.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'authRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'allow',
+    extensionPathLiterals: ['/api/auth/profile'],
+    note: '读账号称呼 preferredName；匿名可用（转正同 userId 保留）'
+  },
+  {
+    method: 'PATCH',
+    path: '/api/auth/profile',
+    routePathLiteral: '/profile',
+    routeFile: 'routes/auth.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'authRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'allow',
+    extensionPathLiterals: ['/api/auth/profile'],
+    note: '写账号称呼 preferredName；匿名可用；空白清空'
   },
   {
     method: 'POST',

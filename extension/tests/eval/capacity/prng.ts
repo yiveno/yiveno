@@ -28,7 +28,7 @@ export function sampleLogNormal(rng: SeededRng, mu: number, sigma: number): numb
 /** 稳定 UUID v4 形态（从 seed 串派生；非加密）。 */
 export function uuidFromSeed(seedStr: string): string {
   const h = [0, 1, 2, 3].map(i => {
-    let x = mixSeed(0xc0ffee, seedStr, i)
+    const x = mixSeed(0xc0ffee, seedStr, i)
     return x.toString(16).padStart(8, '0')
   })
   const raw = h.join('')
