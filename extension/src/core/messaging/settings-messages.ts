@@ -17,7 +17,8 @@ export type SettingsErrorCode = z.infer<typeof SettingsErrorCodeSchema>
 export type AiHostedQuotaSnapshot = {
   model: string
   /** free=登录免费档；pro=有效 Pro；anonymous=试用终身档 */
-  tier: 'free' | 'pro' | 'anonymous'
+  /** free/pro=正式；anonymous=匿名账号试用；trial=安装级试用令牌 */
+  tier: 'free' | 'pro' | 'anonymous' | 'trial'
   used: number
   limit: number
   remaining: number

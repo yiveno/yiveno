@@ -563,6 +563,8 @@ export const MESSAGE_KEYS = [
   'settings_account_fact_local_only',
   'settings_trial_account_title',
   'settings_trial_account_hint',
+  'settings_trial_install_hint',
+  'settings_trial_token_unavailable',
   'settings_trial_quota_embed',
   'settings_promote_email_label',
   'settings_promote_email_placeholder',

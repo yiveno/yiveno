@@ -100,6 +100,8 @@ const authFetchSettled = ref(false)
 /** 已登录后首轮订阅拉取已结束（成功或失败）。 */
 const subscriptionFetchSettled = ref(false)
 const isAnonymous = ref(false)
+/** 安装级试用令牌（无账号） */
+const hasInstallTrialToken = ref(false)
 const avatarUrl = ref('')
 const accountLabel = ref('')
 const accountBusy = ref(false)
@@ -131,7 +133,8 @@ const identityState = computed(() =>
   resolveAccountIdentityState({
     signedIn: authKnown.value ? signedIn.value : null,
     isAnonymous: authKnown.value ? isAnonymous.value : null,
-    snapshot: subscriptionSnapshot.value
+    snapshot: subscriptionSnapshot.value,
+    hasInstallTrialToken: authKnown.value ? hasInstallTrialToken.value : null
   })
 )
 
@@ -212,6 +215,7 @@ async function refreshAuthChip() {
     authKnown.value = true
     signedIn.value = response.signedIn
     isAnonymous.value = response.isAnonymous === true
+    hasInstallTrialToken.value = response.hasInstallTrialToken === true
     avatarUrl.value = response.avatarUrl?.trim() ?? ''
     accountLabel.value = response.displayName?.trim() || response.email?.trim() || ''
     avatarBroken.value = false

@@ -1,11 +1,12 @@
 # 认证系统使用指南
 
-> **最后更新：** 2026-11-22  
+> **最后更新：** 2026-12-12  
 > **状态：** Phase C 主路径 = **官网 Supabase Auth**（Email OTP + Google / Microsoft OAuth）→ Worker **`device-register`** 签发 **device token** → **交接写入扩展**（`YIVENO_AUTH_DEVICE_HANDOFF`）。  
 > 旧 `POST /api/auth/extension-session`（Supabase 会话 mint + 单活跃租约）→ **410**；设计见 [`docs/device-token-design.md`](./device-token-design.md)。  
 > Worker 遗留的自建 OAuth → 自定义 JWT（`/api/auth/start|callback`）**不是**用户主路径。  
 > **登录迁移门闸：** §「登录迁移门闸」· registry `auth.login-migration-gate`。  
 > **统一绑定 OTP：** §「统一绑定（匿名 → promote / claim）」· [ADR-029](./architecture/decisions/ADR-029-unified-bind-otp.md)。  
+> **安装级试用令牌（批 C1）：** 未登录云 AI 默认走 `ytt_` 试用令牌（无 userId）；匿名账号路径**暂留**，删除待批 C2。  
 > **用词：** 业内词可直用；本仓专有步骤须白话+释义（与 `.cursor/rules/dev-chinese-plain.mdc` 一致）。
 
 ## 概述
@@ -15,9 +16,10 @@
 3. 若本次带接通参数 `connect_extension=1`：官网用当前 access 调 Worker `POST /api/auth/device-register`（`mode=website_connect`）签发 device token → **交接**（`YIVENO_AUTH_DEVICE_HANDOFF`）。多设备可并存（软上限 20）；**无** 409 / 挤掉弹窗。
 4. 纯官网登录（无接通参数）**不**改扩展设备；扩展靠 Connect / UI 桥接通（ADR-018 / ADR-019）。
 5. ~~反向接通~~（批 B 已下线）：不再提供 `POST /api/auth/website-session` / `/auth/from-extension`；账户管理在扩展 Settings。
-6. **统一绑定（ADR-029）：** 匿名试用在扩展内绑邮箱——发 OTP → 验码 → 分叉 **promote**（邮箱未注册，同 `userId` 原地升级）或 **claim**（邮箱已注册，签发目标账号新 device token）。`POST /api/auth/promote` **必填** `claimToken`（无兼容期）；旧无 token 调用 → **401**。
-7. 账户页 **Devices**：列表 / 改名 / 撤销（官网 JWT）。
-8. 匿名超期清理：周日 UTC 03:00 cron（默认 dry-run）→ 撤 device / meta / 配额 KV → Admin `deleteUser`（见下「匿名生命周期」· ADR-028）。
+6. **安装级试用令牌（批 C1 · 默认未登录云 AI）：** 扩展持 `yiveno:extension_install_id` → Turnstile（既有官网桥）→ Worker `POST /api/auth/trial-token` 签发 opaque **`ytt_`**；本机存 `yiveno:trial_token_session`。**不是账号**：无 userId、无同步、无 owner 桶；只放行 `hosted/complete` · `hosted/quota` · `embed`（终身 LLM **15** / embed **30**）。同步 / MCP / Dreaming / 删号 / 设备等遇 `ytt_` → **403** `trial_token_not_allowed`。同 installId 幂等重取；重装（新 installId）重置额度（接受，不做 IP 指纹）。
+7. **统一绑定（ADR-029）：** 匿名试用在扩展内绑邮箱——发 OTP → 验码 → 分叉 **promote**（邮箱未注册，同 `userId` 原地升级）或 **claim**（邮箱已注册，签发目标账号新 device token）。`POST /api/auth/promote` **必填** `claimToken`（无兼容期）；旧无 token 调用 → **401**。**匿名创建路径本批暂留不删（C2）**；云 AI 默认触发已改走试用令牌，不再默认 `ensureAnonymous`。
+8. 设备列表 / 改名 / 撤销：扩展 Settings（正式 device Bearer）；匿名拒绝。
+9. 匿名超期清理：周日 UTC 03:00 cron（默认 dry-run）→ 撤 device / meta / 配额 KV → Admin `deleteUser`（见下「匿名生命周期」· ADR-028）。**安装级试用令牌不进此清理**（无 Auth 用户行）。
 
 权威行为契约：产品文档 **§登录态对齐**；身份隔离见 ADR-018；UI 桥见 ADR-019；设备 token 规格见 `docs/device-token-design.md`；匿名决策见 ADR-028；统一绑定见 ADR-029。
 
@@ -74,19 +76,20 @@
 
 ## 关键代码路径
 
-| 面                    | 路径                                                    | 职责                                                                |
-| --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------- |
-| 官网登录 UI           | `website/src/components/LoginForm.vue`                  | Email OTP + OAuth；connect 收尾                                     |
-| 官网 Auth API         | `website/src/services/auth.ts`                          | `signInWithOAuth` / `signInWithEmailOtp` / `verifyEmailOtp`         |
-| 邮箱格式              | `website/src/services/auth-email.ts`                    | 校验 / 规范化                                                       |
-| OAuth·magic link 回调 | `website/src/components/AuthCallback.vue`               | setSession / exchangeCode → 设备注册并交接                          |
-| 设备注册              | `worker/src/services/auth/device-register.ts`           | 签发 `ydt_` device token；软上限 20                                 |
-| 统一绑定 OTP          | `worker/.../bind-otp-service.ts` + `claim-by-otp.ts`    | `bind-code` / `bind-verify` / `promote` / `claim-by-otp`（ADR-029） |
-| 匿名转正（promote）   | `worker/.../promote-anonymous-user.ts`                  | 须先持 promote 分支 `claimToken`；同 userId；token 继续有效         |
-| 匿名超期清理          | `worker/.../anonymous-cleanup.ts` + scheduled handler   | 周日 cron；90 天；默认 dry-run；每轮 ≤500（ADR-028）                |
-| 设备列表/改名/撤销    | `worker/.../device-token-kv.ts` + `/api/auth/devices*`  | 双栈（正式 device / 官网 JWT）；扩展 Settings + 官网账户页 Devices  |
-| 官网 register+handoff | `website/.../register-device-from-website.ts` + handoff | `registerAndHandoffDeviceToExtension`                               |
-| 扩展接收并写入        | `extension/.../external-auth-handoff.ts`                | 写入 `yiveno:device_session`；**不**发起 OAuth                      |
+| 面                    | 路径                                                    | 职责                                                                 |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| 官网登录 UI           | `website/src/components/LoginForm.vue`                  | Email OTP + OAuth；connect 收尾                                      |
+| 官网 Auth API         | `website/src/services/auth.ts`                          | `signInWithOAuth` / `signInWithEmailOtp` / `verifyEmailOtp`          |
+| 邮箱格式              | `website/src/services/auth-email.ts`                    | 校验 / 规范化                                                        |
+| OAuth·magic link 回调 | `website/src/components/AuthCallback.vue`               | setSession / exchangeCode → 设备注册并交接                           |
+| 设备注册              | `worker/src/services/auth/device-register.ts`           | 签发 `ydt_` device token；软上限 20                                  |
+| 安装级试用令牌        | `worker/.../issue-trial-token.ts` + `trial-token-kv.ts` | `POST /api/auth/trial-token`；`ytt_`；仅 AI hosted/embed/quota（C1） |
+| 统一绑定 OTP          | `worker/.../bind-otp-service.ts` + `claim-by-otp.ts`    | `bind-code` / `bind-verify` / `promote` / `claim-by-otp`（ADR-029）  |
+| 匿名转正（promote）   | `worker/.../promote-anonymous-user.ts`                  | 须先持 promote 分支 `claimToken`；同 userId；token 继续有效          |
+| 匿名超期清理          | `worker/.../anonymous-cleanup.ts` + scheduled handler   | 周日 cron；90 天；默认 dry-run；每轮 ≤500（ADR-028）                 |
+| 设备列表/改名/撤销    | `worker/.../device-token-kv.ts` + `/api/auth/devices*`  | 双栈（正式 device / 官网 JWT）；扩展 Settings + 官网账户页 Devices   |
+| 官网 register+handoff | `website/.../register-device-from-website.ts` + handoff | `registerAndHandoffDeviceToExtension`                                |
+| 扩展接收并写入        | `extension/.../external-auth-handoff.ts`                | 写入 `yiveno:device_session`；**不**发起 OAuth                       |
 
 ---
 
@@ -269,9 +272,26 @@ flowchart TD
 账号交接成功路径只强调「禁止静默并库」；**真正弹窗**靠上述界面刷新，与上节「设备注册并交接」**分图**。
 ---
 
+## 安装级试用令牌（批 C1 · 默认未登录云 AI）
+
+> **不是账号。** 无 userId、无同步、无 owner 桶。匿名 Auth 用户路径（ADR-028）**暂留**，删除见批 **C2**。
+
+| 项         | 口径                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| **签发**   | `POST /api/auth/trial-token` + `{ installId, turnstileToken }`；首次须 Turnstile；同 installId 幂等  |
+| **本机键** | `yiveno:extension_install_id`（签出不清）· `yiveno:trial_token_session`                              |
+| **Bearer** | `ytt_` + 64 hex；扩展 `getWorkerApiAccessToken` 在无 device/legacy 时回落至此                        |
+| **允许**   | `GET/POST /api/ai/hosted/quota                                                                       | complete`·`POST /api/ai/embed`（终身 15 / 30） |
+| **拒绝**   | 同步 / MCP / Dreaming / extract / 设备 / 删号 / portal 等 → **403** `trial_token_not_allowed`        |
+| **触发**   | 云 AI 需求（Recall clue LLM 等）默认 `ensureTrialToken`；**不再**默认 `ensureAnonymousDeviceSession` |
+| **呈现**   | Settings 使用情况：`tier=trial`；令牌失效 / 额度耗尽诚实文案 + 登录引导                              |
+
+---
+
 ## 匿名生命周期（试用 → 绑定 → 清理）
 
-> **权威决策：** [ADR-028](./architecture/decisions/ADR-028-anonymous-device-auth.md)（试用 / 配额 / 清理）；绑定分叉见 [ADR-029](./architecture/decisions/ADR-029-unified-bind-otp.md)。行为契约见产品文档 §登录态对齐。
+> **权威决策：** [ADR-028](./architecture/decisions/ADR-028-anonymous-device-auth.md)（试用 / 配额 / 清理）；绑定分叉见 [ADR-029](./architecture/decisions/ADR-029-unified-bind-otp.md)。行为契约见产品文档 §登录态对齐。  
+> **批 C1：** 云 AI 默认改安装级试用令牌；本节匿名路径**仍保留**（代码未删），**删除待 C2**。
 
 | 阶段     | 做什么                                                            | 要点                                                                                    |
 | -------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

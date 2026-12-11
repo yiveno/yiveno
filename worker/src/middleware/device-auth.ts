@@ -16,6 +16,7 @@ import {
   isDeviceTokenKvUnavailableError,
   type DeviceTokenRecord
 } from '../services/auth/device-token-kv'
+import { TRIAL_TOKEN_PREFIX } from '../services/auth/trial-token-kv'
 import { info, warn } from '../utils/logger'
 
 /** 实例内缓存 TTL（毫秒）；跨 isolate 撤销最多延迟至此窗口 */
@@ -101,6 +102,10 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       return c.json({ error: 'missing_authorization' }, 401)
     }
     const token = authHeader.slice('Bearer '.length).trim()
+    // 试用令牌不得走 device 门；诚实 403（非 401 malformed）
+    if (token.startsWith(TRIAL_TOKEN_PREFIX)) {
+      return c.json({ error: 'trial_token_not_allowed' }, 403)
+    }
     if (!token || !isDeviceTokenFormat(token)) {
       return c.json({ error: 'invalid_token', reason: 'malformed' }, 401)
     }

@@ -178,7 +178,8 @@ function flowFailData(
 /** 与 Worker `handleHostedQuota` 响应对齐。 */
 export type HostedQuotaSnapshot = {
   model: string
-  tier: 'free' | 'pro' | 'anonymous'
+  /** free/pro=正式账号；anonymous=匿名账号试用；trial=安装级试用令牌 */
+  tier: 'free' | 'pro' | 'anonymous' | 'trial'
   used: number
   limit: number
   remaining: number
@@ -187,11 +188,11 @@ export type HostedQuotaSnapshot = {
   dailyRemaining: number
   monthKey: string
   /**
-   * 下个 UTC 月界 ISO；匿名终身为 null。
+   * 下个 UTC 月界 ISO；匿名/试用终身为 null。
    * 旧 Worker 可缺省——UI 须隐藏重置行，禁止客户端推导日期。
    */
   resetsAt?: string | null
-  /** 匿名试用 embedding 终身计数（正式档通常缺省） */
+  /** 匿名/试用 embedding 终身计数（正式档通常缺省） */
   embedUsed?: number
   embedLimit?: number
   embedRemaining?: number
@@ -218,7 +219,11 @@ export function isHostedQuotaSnapshot(body: unknown): body is HostedQuotaSnapsho
     return false
   }
   const record = body as Record<string, unknown>
-  const tierOk = record.tier === 'free' || record.tier === 'pro' || record.tier === 'anonymous'
+  const tierOk =
+    record.tier === 'free' ||
+    record.tier === 'pro' ||
+    record.tier === 'anonymous' ||
+    record.tier === 'trial'
   if (!(
     typeof record.model === 'string' &&
     tierOk &&
@@ -236,8 +241,8 @@ export function isHostedQuotaSnapshot(body: unknown): body is HostedQuotaSnapsho
   )) {
     return false
   }
-  // 匿名契约：monthKey=lifetime；daily* 镜像终身（W1'）
-  if (record.tier === 'anonymous' && record.monthKey !== 'lifetime') {
+  // 匿名/试用契约：monthKey=lifetime；daily* 镜像终身（W1'）
+  if ((record.tier === 'anonymous' || record.tier === 'trial') && record.monthKey !== 'lifetime') {
     return false
   }
   return true

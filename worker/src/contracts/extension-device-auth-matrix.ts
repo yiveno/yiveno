@@ -10,6 +10,7 @@
 export type AuthTokenKind =
   | 'device' // ydt_ device token
   | 'supabase' // 官网/迁移窗 Supabase access JWT
+  | 'trial' // ytt_ 安装级试用令牌（无 userId；仅 AI hosted/embed/quota）
   | 'none' // 公开、内联鉴权或无 Bearer
 
 /** 匿名 device token 策略。 */
@@ -17,6 +18,12 @@ export type AnonymousPolicy =
   | 'allow' // 匿名可用（配额/Pro 另计）
   | 'forbid_403' // 匿名 → 403 anonymous_not_allowed
   | 'n/a' // 非 device Bearer 主路径
+
+/** 试用令牌策略（与匿名独立；无账号路径）。 */
+export type TrialTokenPolicy =
+  | 'allow' // 试用令牌可用（仅 AI hosted/embed/quota）
+  | 'forbid_403' // 试用令牌 → 403 trial_token_not_allowed
+  | 'n/a' // 非 Bearer 主路径 / 公开
 
 /** 中间件挂载方式（源码绑定用）。 */
 export type MiddlewareMount =
@@ -34,12 +41,15 @@ export interface ExtensionDeviceAuthEndpoint {
   routeFile: string
   /** 匿名拒绝实现文件；缺省 = routeFile */
   anonymousRejectFile?: string
-  middlewareLiteral: 'deviceAuthOrSupabaseAuth' | 'deviceAuth' | 'none'
+  middlewareLiteral:
+    'deviceAuthOrSupabaseAuth' | 'deviceAuthOrSupabaseAuthOrTrialAuth' | 'deviceAuth' | 'none'
   middlewareMount: MiddlewareMount
   /** router 变量名（源码绑定；router_use_all / per_route 用） */
   routerVar: string
   allowedTokens: readonly AuthTokenKind[]
   anonymous: AnonymousPolicy
+  /** 缺省 = forbid_403（除允许试用的 AI 三端点） */
+  trialToken?: TrialTokenPolicy
   /**
    * 扩展生产源码中出现的完整 `/api/...` 字面（精确匹配）；
    * 仅经 helper 相对 path 调用的端点可省略，改由动态模板 resolvedPaths 覆盖。
@@ -213,37 +223,42 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/hosted/complete',
     routePathLiteral: '/hosted/complete',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuthOrTrialAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device', 'supabase', 'trial'],
     anonymous: 'allow',
+    trialToken: 'allow',
     extensionPathLiterals: ['/api/ai/hosted/complete'],
-    note: '托管 LLM；匿名终身配额'
+    note: '托管 LLM；匿名/试用终身配额'
   },
   {
     method: 'GET',
     path: '/api/ai/hosted/quota',
     routePathLiteral: '/hosted/quota',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuthOrTrialAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device', 'supabase', 'trial'],
     anonymous: 'allow',
-    extensionPathLiterals: ['/api/ai/hosted/quota']
+    trialToken: 'allow',
+    extensionPathLiterals: ['/api/ai/hosted/quota'],
+    note: '配额只读；含试用令牌'
   },
   {
     method: 'POST',
     path: '/api/ai/embed',
     routePathLiteral: '/embed',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuthOrTrialAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device', 'supabase', 'trial'],
     anonymous: 'allow',
-    extensionPathLiterals: ['/api/ai/embed']
+    trialToken: 'allow',
+    extensionPathLiterals: ['/api/ai/embed'],
+    note: 'embeddings；匿名/试用终身 30'
   },
   {
     method: 'POST',
@@ -512,6 +527,12 @@ export const EXTENSION_WORKER_API_EXEMPTIONS: readonly ExtensionWorkerApiExempti
       method: 'POST',
       reason: '扩展调用，但无 ydt_ Bearer；mode 内联鉴权（Turnstile / website_connect）',
       extensionPathLiterals: ['/api/auth/device-register']
+    },
+    {
+      path: '/api/auth/trial-token',
+      method: 'POST',
+      reason: '安装级试用令牌签发；无 Bearer；body=installId+Turnstile；幂等按 installId',
+      extensionPathLiterals: ['/api/auth/trial-token']
     },
     {
       path: '/api/auth/extension-uninstall-revoke',

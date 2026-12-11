@@ -1892,6 +1892,12 @@
   "settings_trial_account_hint": {
     "message": "你正在试用。绑定邮箱后，可用 Free 每月额度继续找东西。"
   },
+  "settings_trial_install_hint": {
+    "message": "你正在这台安装上试用。登录后可用 Free 每月额度继续找；升级后还能跨端同步。"
+  },
+  "settings_trial_token_unavailable": {
+    "message": "试用额度暂时不可用。登录后可继续用云端 AI，或稍后再试。"
+  },
   "settings_trial_quota_embed": {
     "message": "摘录向量剩余：$REMAINING$/$LIMIT$",
     "placeholders": {

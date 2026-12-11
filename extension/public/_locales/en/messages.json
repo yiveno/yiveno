@@ -1895,6 +1895,12 @@
   "settings_trial_account_hint": {
     "message": "You're on a trial. Bind an email to keep finding with the Free monthly allowance."
   },
+  "settings_trial_install_hint": {
+    "message": "You're trying Yiveno on this install. Sign in to keep finding with a Free monthly allowance—and sync later if you upgrade."
+  },
+  "settings_trial_token_unavailable": {
+    "message": "Your trial allowance isn't available right now. Sign in to keep using cloud AI, or try again later."
+  },
   "settings_trial_quota_embed": {
     "message": "Excerpt embeddings left: $REMAINING$/$LIMIT$",
     "placeholders": {

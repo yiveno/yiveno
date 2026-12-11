@@ -259,6 +259,11 @@ export type GetAuthStateResponse =
       preferredName?: string
       /** 来自 device session；匿名试用为 true */
       isAnonymous?: boolean
+      /**
+       * 是否持有安装级试用令牌（无 userId；非账号）。
+       * 未登录时用于 Settings / 身份签呈现试用额度。
+       */
+      hasInstallTrialToken?: boolean
       /** Turnstile 曾失败，等待自愈重试 */
       anonymousCaptchaRetryNeeded?: boolean
       /** 最近一次失败原因；无失败态时不带；旧状态无 reason 时为 unreachable */

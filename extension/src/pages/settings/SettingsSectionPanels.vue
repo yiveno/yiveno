@@ -1048,7 +1048,13 @@ const syncLastPulledAtLabel = computed(() => {
                     </p>
                   </template>
                   <template v-else-if="identityState === 'trial'">
-                    <p class="settings-field-row__hint">{{ t('settings_trial_account_hint') }}</p>
+                    <p class="settings-field-row__hint">
+                      {{
+                        signedIn
+                          ? t('settings_trial_account_hint')
+                          : t('settings_trial_install_hint')
+                      }}
+                    </p>
                   </template>
                 </div>
                 <div class="settings-field-row__value">
@@ -1064,7 +1070,10 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_usage_manage_plan') }}
                   </AppButton>
                   <AppButton
-                    v-else-if="!planTierPending && (identityState === 'free' || !signedIn)"
+                    v-else-if="
+                      !planTierPending &&
+                      (identityState === 'free' || (!signedIn && identityState !== 'trial'))
+                    "
                     type="button"
                     variant="outlined"
                     :title="t('settings_usage_view_plans')"
@@ -1075,13 +1084,22 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_usage_view_plans') }}
                   </AppButton>
                   <AppButton
-                    v-else-if="!planTierPending && identityState === 'trial'"
+                    v-else-if="!planTierPending && identityState === 'trial' && signedIn"
                     type="button"
                     variant="filled"
                     :title="t('bind_otp_modal_trigger')"
                     @click="openBindOtpModal"
                   >
                     {{ t('bind_otp_modal_trigger') }}
+                  </AppButton>
+                  <AppButton
+                    v-else-if="!planTierPending && identityState === 'trial' && !signedIn"
+                    type="button"
+                    variant="filled"
+                    :title="t('nav_sign_in')"
+                    @click="handleSignIn"
+                  >
+                    {{ t('nav_sign_in') }}
                   </AppButton>
                 </div>
               </div>

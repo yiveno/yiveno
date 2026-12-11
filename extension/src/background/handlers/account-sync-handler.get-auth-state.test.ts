@@ -26,7 +26,8 @@ const {
   readPassiveWebsiteConnectAttemptMock,
   writePassiveWebsiteConnectAttemptMock,
   shouldSkipPassiveConnectAttemptMock,
-  buildPassiveConnectPairKeyMock
+  buildPassiveConnectPairKeyMock,
+  getTrialTokenSessionMock
 } = vi.hoisted(() => ({
   clearAuthSessionMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -56,7 +57,8 @@ const {
   buildPassiveConnectPairKeyMock: vi.fn(
     (anonymousUserId: string, websiteUserId: string) =>
       `${anonymousUserId.trim()}|${websiteUserId.trim() || 'probe'}`
-  )
+  ),
+  getTrialTokenSessionMock: vi.fn(async () => null)
 }))
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
@@ -69,6 +71,12 @@ vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: getDeviceSessionMock,
   clearDeviceSession: clearDeviceSessionMock,
   setDeviceSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/trial-token-session-service', () => ({
+  getTrialTokenSession: getTrialTokenSessionMock,
+  setTrialTokenSession: vi.fn(),
+  clearTrialTokenSession: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
@@ -223,6 +231,7 @@ describe('handleGetAuthState · refresh 作废', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('chrome', { runtime: { id: 'ext-under-test' } })
+    getTrialTokenSessionMock.mockResolvedValue(null)
     getAccountBindingMock.mockResolvedValue({
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'

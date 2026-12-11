@@ -43,6 +43,30 @@ describe('resolveAccountIdentityState', () => {
     ).toBe('unknown')
   })
 
+  it('未登录但有安装级试用令牌 → trial', () => {
+    expect(
+      resolveAccountIdentityState({
+        signedIn: false,
+        isAnonymous: false,
+        snapshot: null,
+        hasInstallTrialToken: true,
+        nowMs: NOW_MS
+      })
+    ).toBe('trial')
+  })
+
+  it('signedIn null 即使有试用令牌 → unknown（auth 未就绪不猜）', () => {
+    expect(
+      resolveAccountIdentityState({
+        signedIn: null,
+        isAnonymous: null,
+        snapshot: null,
+        hasInstallTrialToken: true,
+        nowMs: NOW_MS
+      })
+    ).toBe('unknown')
+  })
+
   it('isAnonymous null → unknown', () => {
     expect(
       resolveAccountIdentityState({

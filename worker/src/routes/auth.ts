@@ -32,6 +32,7 @@ import {
   verifyBindCode
 } from '../services/auth/bind-otp-service'
 import { claimByOtp } from '../services/auth/claim-by-otp'
+import { issueTrialToken } from '../services/auth/issue-trial-token'
 import { maskEmailForLog, promoteAnonymousUser } from '../services/auth/promote-anonymous-user'
 import { error as logErrorMessage, info } from '../utils/logger'
 
@@ -80,6 +81,61 @@ authRouter.post('/device-register', async c => {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[Auth] device-register 异常', { detail: msg })
     return c.json({ error: 'device_register_failed' }, 500)
+  }
+})
+
+/**
+ * POST /api/auth/trial-token
+ *
+ * 安装级试用令牌签发（无账号）：`{ installId, turnstileToken }`。
+ * 同 installId 幂等重取；首次须 Turnstile；限频防刷。
+ */
+authRouter.post('/trial-token', async c => {
+  let installId: string | undefined
+  let turnstileToken: string | undefined
+  try {
+    const body = (await c.req.json().catch(() => null)) as {
+      installId?: unknown
+      turnstileToken?: unknown
+    } | null
+    if (typeof body?.installId === 'string') installId = body.installId
+    if (typeof body?.turnstileToken === 'string') turnstileToken = body.turnstileToken
+  } catch {
+    installId = undefined
+    turnstileToken = undefined
+  }
+
+  const ipHeader = c.req.header('CF-Connecting-IP')
+  const ip = ipHeader?.trim() || null
+
+  try {
+    const result = await issueTrialToken(c.env, { installId, turnstileToken, ip })
+    if (!result.ok) {
+      return c.json({ error: result.error }, result.status)
+    }
+    info('[Auth] trial-token 已返回', {
+      installId: result.installId,
+      reused: result.reused,
+      hostedUsed: result.hostedUsed,
+      embedUsed: result.embedUsed
+    })
+    return c.json({
+      success: true,
+      data: {
+        trialToken: result.trialToken,
+        installId: result.installId,
+        createdAt: result.createdAt,
+        reused: result.reused,
+        hostedLimit: result.hostedLimit,
+        embedLimit: result.embedLimit,
+        hostedUsed: result.hostedUsed,
+        embedUsed: result.embedUsed
+      }
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Auth] trial-token 异常', { detail: msg })
+    return c.json({ error: 'trial_token_issue_failed' }, 500)
   }
 })
 

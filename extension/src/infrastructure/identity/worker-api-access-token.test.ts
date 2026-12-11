@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getDeviceSessionMock, getAuthSessionMock, refreshAuthSessionMock, setAuthSessionMock } =
-  vi.hoisted(() => ({
-    getDeviceSessionMock: vi.fn(),
-    getAuthSessionMock: vi.fn(),
-    refreshAuthSessionMock: vi.fn(),
-    setAuthSessionMock: vi.fn()
-  }))
+const {
+  getDeviceSessionMock,
+  getAuthSessionMock,
+  refreshAuthSessionMock,
+  setAuthSessionMock,
+  getTrialTokenSessionMock
+} = vi.hoisted(() => ({
+  getDeviceSessionMock: vi.fn(),
+  getAuthSessionMock: vi.fn(),
+  refreshAuthSessionMock: vi.fn(),
+  setAuthSessionMock: vi.fn(),
+  getTrialTokenSessionMock: vi.fn()
+}))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: getDeviceSessionMock
@@ -21,11 +27,16 @@ vi.mock('@/infrastructure/auth/extension-oauth', () => ({
   refreshAuthSession: refreshAuthSessionMock
 }))
 
+vi.mock('@/infrastructure/identity/trial-token-session-service', () => ({
+  getTrialTokenSession: getTrialTokenSessionMock
+}))
+
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 
 describe('getWorkerApiAccessToken', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getTrialTokenSessionMock.mockResolvedValue(null)
   })
 
   it('优先返回 device token', async () => {
@@ -57,9 +68,23 @@ describe('getWorkerApiAccessToken', () => {
     expect(await getWorkerApiAccessToken()).toBe('supabase-at')
   })
 
+  it('无 device/legacy 时回落试用令牌', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
+    getAuthSessionMock.mockResolvedValue(null)
+    getTrialTokenSessionMock.mockResolvedValue({
+      trialToken: 'ytt_' + 'a'.repeat(64),
+      installId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      createdAt: '2026-12-12T00:00:00.000Z',
+      hostedLimit: 15,
+      embedLimit: 30
+    })
+    expect(await getWorkerApiAccessToken()).toBe('ytt_' + 'a'.repeat(64))
+  })
+
   it('皆无时返回 null', async () => {
     getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
+    getTrialTokenSessionMock.mockResolvedValue(null)
     expect(await getWorkerApiAccessToken()).toBeNull()
   })
 })

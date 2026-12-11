@@ -306,6 +306,8 @@ export function useSettingsPage() {
   } | null>(null)
   /** device session 匿名试用 */
   const isAnonymous = ref(false)
+  /** 安装级试用令牌（无 userId；非账号） */
+  const hasInstallTrialToken = ref(false)
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
   const accountId = ref<string | null>(null)
   /** 官网 UI 桥登录态 userId（无桥行则为 null） */
@@ -330,7 +332,8 @@ export function useSettingsPage() {
     resolveAccountIdentityState({
       signedIn: authStateKnown.value ? signedIn.value : null,
       isAnonymous: authStateKnown.value ? isAnonymous.value : null,
-      snapshot: subscriptionSnapshot.value
+      snapshot: subscriptionSnapshot.value,
+      hasInstallTrialToken: authStateKnown.value ? hasInstallTrialToken.value : null
     })
   )
   /** 扩展与官网登录账号不一致（匿名占位豁免，见 AN5） */
@@ -1492,12 +1495,13 @@ export function useSettingsPage() {
   }
 
   /**
-   * 刷新托管 Clue LLM 配额展示；匿名试用另填 trial* 数字。
-   * 开头不清空既有数字/文案：仅成功回包替换；失败保留旧值并字段级报错（匿名不再静默）。
+   * 刷新托管 Clue LLM 配额展示；匿名账号 / 安装级试用令牌另填 trial* 数字。
+   * 开头不清空既有数字/文案：仅成功回包替换；失败保留旧值并字段级报错（试用不再静默）。
+   * 未登录但有试用令牌时仍可读配额；无任何 Bearer → 引导登录。
    */
   async function loadHostedQuota(): Promise<void> {
     hostedQuotaError.value = ''
-    if (!signedIn.value) {
+    if (!signedIn.value && !hasInstallTrialToken.value) {
       hostedQuotaText.value = t('settings_ai_quota_sign_in')
       hostedQuotaState.value = 'ready'
       hostedQuotaLoading.value = false
@@ -1510,11 +1514,18 @@ export function useSettingsPage() {
     try {
       const response = await fetchAiHostedQuota()
       if (!response.ok) {
+        if (!signedIn.value && response.errorCode === 'AI_HOSTED_QUOTA_AUTH_REQUIRED') {
+          // 试用令牌缺失/失效：诚实引导登录，不装成有额度
+          hostedQuotaText.value = t('settings_ai_quota_sign_in')
+          hostedQuotaError.value = t('settings_trial_token_unavailable')
+          hostedQuotaState.value = 'error'
+          return
+        }
         hostedQuotaError.value = tSettingsError(response.errorCode)
         hostedQuotaState.value = 'error'
         return
       }
-      if (response.quota.tier === 'anonymous') {
+      if (response.quota.tier === 'anonymous' || response.quota.tier === 'trial') {
         trialLlmUsed.value = response.quota.used
         trialLlmRemaining.value = response.quota.remaining
         trialLlmLimit.value = response.quota.limit
@@ -1528,7 +1539,7 @@ export function useSettingsPage() {
           trialEmbedRemaining.value = response.quota.embedRemaining
           trialEmbedLimit.value = response.quota.embedLimit
         }
-        // AI 分区摘要：试用档
+        // AI 分区摘要：试用档（匿名账号或安装令牌）
         hostedQuotaText.value = t('settings_ai_quota_summary', [
           t('settings_trial_account_title'),
           String(response.quota.used),
@@ -1649,6 +1660,7 @@ export function useSettingsPage() {
       accountEmail.value = response.email?.trim() ?? ''
       accountDisplayName.value = response.displayName?.trim() ?? ''
       isAnonymous.value = nextIsAnonymous
+      hasInstallTrialToken.value = response.hasInstallTrialToken === true
       accountId.value = nextAccountId
       syncEnabled.value = response.syncPrefs.enabled
       // 称呼跟账号：登录态拉远端；未登录清空（本机旧值不覆盖账号）
@@ -1682,8 +1694,8 @@ export function useSettingsPage() {
           accountDevicesError.value = ''
         }
       } else {
-        hostedQuotaState.value = 'ready'
-        hostedQuotaText.value = t('settings_ai_quota_sign_in')
+        // 未登录：有试用令牌则拉试用额度；否则引导登录
+        parallelTasks.push(loadHostedQuota())
         accountDevices.value = []
         accountDevicesState.value = 'ready'
         accountDevicesError.value = ''

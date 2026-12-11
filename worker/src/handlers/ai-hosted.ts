@@ -21,6 +21,13 @@ import {
 } from '../services/ai/usage-quota'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
+  commitTrialHostedQuota,
+  peekTrialHostedQuota,
+  trialEmbedSnapshotFromRecord,
+  trialHostedSnapshotFromRecord,
+  type TrialTokenRecord
+} from '../services/auth/trial-token-kv'
+import {
   parseHostedCompleteTaskKind,
   validateHostedSystemPrompt,
   type HostedCompleteTaskKind
@@ -29,20 +36,52 @@ import { info as logInfo, logError } from '../utils/logger'
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
+/** 试用令牌路径：配额读令牌记录（无 userId） */
+export type HostedTrialAuthContext = {
+  isTrial: true
+  trialToken: string
+  trialRecord: TrialTokenRecord
+}
+
 /**
- * 获取托管 LLM 配额信息（须登录；不要求 Pro）。
+ * 获取托管 LLM 配额信息（须登录或试用令牌；不要求 Pro）。
  * @param isAnonymous 设备 token 路径读自 user_meta；Supabase 过渡路径传 false
  */
 export async function handleHostedQuota(
   request: Request,
   env: Env,
   userId: string,
-  isAnonymous = false
+  isAnonymous = false,
+  trial?: HostedTrialAuthContext
 ): Promise<Response> {
   const origin = request.headers.get('origin')
 
   if (!env.AI_USAGE_KV) {
     return errorJson({ error: 'kv_not_configured' }, 503, origin)
+  }
+
+  // 安装级试用令牌：无 userId；tier=trial；附 embed 终身剩余
+  if (trial?.isTrial) {
+    const snapshot = trialHostedSnapshotFromRecord(env, trial.trialRecord)
+    const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
+    return okJson(
+      {
+        model: resolveHostedModel(env),
+        tier: snapshot.tier,
+        used: snapshot.used,
+        limit: snapshot.limit,
+        remaining: snapshot.remaining,
+        dailyUsed: snapshot.dailyUsed,
+        dailyLimit: snapshot.dailyLimit,
+        dailyRemaining: snapshot.dailyRemaining,
+        monthKey: snapshot.monthKey,
+        resetsAt: snapshot.resetsAt,
+        embedUsed: embed.used,
+        embedLimit: embed.limit,
+        embedRemaining: embed.remaining
+      },
+      origin
+    )
   }
 
   // 匿名必须在 isPro 之前短路，避免落入 Free 月配额
@@ -168,20 +207,26 @@ function validateHostedCompleteBody(
 }
 
 /**
- * 处理托管 LLM 文本补全（须登录；Free/Pro/匿名配额分档）。
+ * 处理托管 LLM 文本补全（须登录或试用令牌；Free/Pro/匿名/试用配额分档）。
  * @param isAnonymous 设备 token 路径读自 user_meta；Supabase 过渡路径传 false
  */
 export async function handleHostedComplete(
   request: Request,
   env: Env,
   userId: string,
-  isAnonymous = false
+  isAnonymous = false,
+  trial?: HostedTrialAuthContext
 ): Promise<Response> {
   const origin = request.headers.get('origin')
   const startedAt = Date.now()
+  const subjectId = trial?.isTrial ? trial.trialRecord.installId : userId
 
   if (!isAiChatProviderConfigured(env)) {
-    logInfo('hosted_complete_rejected', { reason: 'ai_provider_not_configured', userId })
+    logInfo('hosted_complete_rejected', {
+      reason: 'ai_provider_not_configured',
+      userId: subjectId,
+      isTrial: Boolean(trial?.isTrial)
+    })
     return errorJson({ error: 'ai_provider_not_configured' }, 503, origin)
   }
 
@@ -190,7 +235,7 @@ export async function handleHostedComplete(
     body = (await request.json().catch(() => ({}))) as AIHostedCompleteRequest
   }
 
-  const validated = validateHostedCompleteBody(body, userId, origin)
+  const validated = validateHostedCompleteBody(body, subjectId, origin)
   if (!validated.ok) {
     return validated.response
   }
@@ -198,6 +243,115 @@ export async function handleHostedComplete(
 
   const model = resolveHostedModelForTask(env, taskKind)
   const maxTokens = resolveHostedMaxTokensForTask(taskKind, body.maxTokens)
+
+  // 试用令牌：peek/commit 走令牌记录终身档
+  if (trial?.isTrial) {
+    if (!env.AI_USAGE_KV) {
+      return errorJson({ error: 'kv_not_configured' }, 503, origin)
+    }
+    const quotaPeek = peekTrialHostedQuota(env, trial.trialRecord)
+    if (!quotaPeek.allowed) {
+      logInfo('hosted_complete_quota_exceeded', {
+        installId: trial.trialRecord.installId,
+        taskKind,
+        model,
+        reason: 'quota_exceeded',
+        tier: 'trial',
+        used: quotaPeek.snapshot.used,
+        limit: quotaPeek.snapshot.limit
+      })
+      return errorJson(
+        {
+          error: 'quota_exceeded',
+          tier: 'trial',
+          used: quotaPeek.snapshot.used,
+          limit: quotaPeek.snapshot.limit,
+          remaining: quotaPeek.snapshot.remaining,
+          dailyUsed: quotaPeek.snapshot.dailyUsed,
+          dailyLimit: quotaPeek.snapshot.dailyLimit,
+          dailyRemaining: quotaPeek.snapshot.dailyRemaining,
+          resetsAt: null
+        },
+        429,
+        origin
+      )
+    }
+
+    logInfo('hosted_complete_start', {
+      installId: trial.trialRecord.installId,
+      isTrial: true,
+      taskKind,
+      model,
+      hasMessages: true,
+      messageCount: messages.length,
+      maxTokens,
+      requestedMaxTokens: body.maxTokens ?? null
+    })
+
+    try {
+      const completer = resolveAiChatCompleter(env)
+      const result = await completer.complete(env, {
+        messages,
+        maxTokens,
+        ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
+        model,
+        disableThinking: true,
+        taskKind,
+        priority: 'interactive'
+      })
+
+      const snapshot = await commitTrialHostedQuota(env, trial.trialToken, trial.trialRecord)
+
+      logInfo('hosted_complete_ok', {
+        installId: trial.trialRecord.installId,
+        isTrial: true,
+        taskKind,
+        model: result.model,
+        providerId: result.providerId,
+        latencyMs: Date.now() - startedAt,
+        tokensUsed: result.tokensUsed ?? null,
+        textLength: result.text.length,
+        outcome: 'ok'
+      })
+
+      return okJson(
+        {
+          text: result.text,
+          provider: 'hosted',
+          providerId: result.providerId,
+          model: result.model,
+          taskKind,
+          tokensUsed: result.tokensUsed,
+          promptTokens: result.promptTokens,
+          completionTokens: result.completionTokens,
+          quota: {
+            tier: snapshot.tier,
+            used: snapshot.used,
+            limit: snapshot.limit,
+            remaining: snapshot.remaining,
+            dailyUsed: snapshot.dailyUsed,
+            dailyLimit: snapshot.dailyLimit,
+            dailyRemaining: snapshot.dailyRemaining,
+            resetsAt: snapshot.resetsAt
+          }
+        },
+        origin
+      )
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      logError(err, {
+        path: '/api/ai/hosted/complete',
+        installId: trial.trialRecord.installId,
+        isTrial: true,
+        taskKind,
+        model,
+        latencyMs: Date.now() - startedAt,
+        outcome: 'provider_error',
+        detail: message
+      })
+      return errorJson({ error: 'hosted_complete_failed' }, 500, origin)
+    }
+  }
 
   const isPro = isAnonymous ? false : await isActiveProUser(env, userId)
   const quotaOpts = { isAnonymous, isPro }

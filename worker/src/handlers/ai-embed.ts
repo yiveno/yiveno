@@ -7,8 +7,20 @@
 import type { Env } from '../types/env'
 import { isQuotaExemptUser } from '../config/ai-hosted'
 import { isActiveProUser } from '../services/ai/require-pro-user'
+import {
+  commitTrialEmbedQuota,
+  peekTrialEmbedQuota,
+  type TrialTokenRecord
+} from '../services/auth/trial-token-kv'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
+
+/** 试用令牌路径：embed 计数写令牌记录 */
+export type EmbedTrialAuthContext = {
+  isTrial: true
+  trialToken: string
+  trialRecord: TrialTokenRecord
+}
 
 export const EMBEDDING_MODEL = '@cf/baai/bge-m3'
 const MAX_BATCH = 8
@@ -322,18 +334,21 @@ export function extractEmbeddingsFromAiResponse(
 /**
  * POST /api/ai/embed
  * @param isAnonymous 匿名走终身 embed_anon:{userId}；保留 fail-open
+ * @param trial 试用令牌路径：计数写令牌记录（无 userId）
  */
 export async function handleEmbed(
   request: Request,
   env: Env,
   userId: string,
-  isAnonymous = false
+  isAnonymous = false,
+  trial?: EmbedTrialAuthContext
 ): Promise<Response> {
   const origin = request.headers.get('origin')
   const startedAt = Date.now()
+  const subjectId = trial?.isTrial ? trial.trialRecord.installId : userId
 
   if (!env.AI) {
-    logInfo('embed_rejected', { reason: 'ai_binding_missing', userId })
+    logInfo('embed_rejected', { reason: 'ai_binding_missing', userId: subjectId })
     return errorJson({ error: 'ai_binding_missing' }, 503, origin)
   }
 
@@ -348,6 +363,139 @@ export async function handleEmbed(
   const texts = normalizeTexts(body.texts)
   if (!texts) {
     return errorJson({ error: 'invalid_texts' }, 400, origin)
+  }
+
+  /** 子因标记：外泄仅枚举 cause，不带上游原文。 */
+  type EmbedFailCause = 'ai_run_failed' | 'invalid_ai_response' | 'empty_embedding'
+  class EmbedFailMarkedError extends Error {
+    readonly causeCode: EmbedFailCause
+    constructor(causeCode: EmbedFailCause) {
+      super(causeCode)
+      this.name = 'EmbedFailMarkedError'
+      this.causeCode = causeCode
+    }
+  }
+
+  // —— 试用令牌路径 ——
+  if (trial?.isTrial) {
+    if (!env.AI_USAGE_KV) {
+      return errorJson(
+        {
+          error: 'kv_not_configured',
+          tier: 'trial',
+          used: 0,
+          limit: 0,
+          remaining: 0,
+          dailyUsed: 0,
+          dailyLimit: 0,
+          dailyRemaining: 0,
+          quota: { used: 0, limit: 0 }
+        },
+        503,
+        origin
+      )
+    }
+    const trialPeek = peekTrialEmbedQuota(env, trial.trialRecord)
+    if (!trialPeek.allowed) {
+      logInfo('embed_rejected', {
+        reason: 'quota_exceeded',
+        installId: trial.trialRecord.installId,
+        isTrial: true,
+        used: trialPeek.snapshot.used,
+        limit: trialPeek.snapshot.limit,
+        tier: 'trial'
+      })
+      return errorJson(
+        {
+          error: 'quota_exceeded',
+          tier: 'trial',
+          used: trialPeek.snapshot.used,
+          limit: trialPeek.snapshot.limit,
+          remaining: trialPeek.snapshot.remaining,
+          dailyUsed: trialPeek.snapshot.used,
+          dailyLimit: trialPeek.snapshot.limit,
+          dailyRemaining: trialPeek.snapshot.remaining,
+          quota: { used: trialPeek.snapshot.used, limit: trialPeek.snapshot.limit }
+        },
+        429,
+        origin
+      )
+    }
+
+    try {
+      let result: unknown
+      try {
+        result = (await env.AI.run(EMBEDDING_MODEL, {
+          text: texts,
+          truncate_inputs: true
+        })) as unknown
+      } catch (err) {
+        logError(err, {
+          path: '/api/ai/embed',
+          installId: trial.trialRecord.installId,
+          isTrial: true,
+          cause: 'ai_run_failed'
+        })
+        throw new EmbedFailMarkedError('ai_run_failed')
+      }
+
+      let embeddings: number[][]
+      try {
+        embeddings = extractEmbeddingsFromAiResponse(result, texts.length)
+      } catch (err) {
+        logError(err, {
+          path: '/api/ai/embed',
+          installId: trial.trialRecord.installId,
+          isTrial: true,
+          cause: 'invalid_ai_response'
+        })
+        throw new EmbedFailMarkedError('invalid_ai_response')
+      }
+
+      const dim = embeddings[0]?.length ?? 0
+      if (dim === 0) {
+        throw new EmbedFailMarkedError('empty_embedding')
+      }
+
+      const quota = await commitTrialEmbedQuota(env, trial.trialToken, trial.trialRecord)
+
+      logInfo('embed_ok', {
+        installId: trial.trialRecord.installId,
+        isTrial: true,
+        count: texts.length,
+        dim,
+        durationMs: Date.now() - startedAt,
+        quotaUsed: quota.used
+      })
+
+      return okJson(
+        {
+          success: true,
+          data: {
+            model: EMBEDDING_MODEL,
+            dim,
+            embeddings,
+            quota: {
+              used: quota.used,
+              limit: quota.limit,
+              remaining: quota.remaining,
+              tier: 'trial' as const
+            }
+          }
+        },
+        origin
+      )
+    } catch (err) {
+      if (err instanceof EmbedFailMarkedError) {
+        return errorJson({ error: 'embed_failed', cause: err.causeCode }, 502, origin)
+      }
+      logError(err, {
+        path: '/api/ai/embed',
+        installId: trial.trialRecord.installId,
+        isTrial: true
+      })
+      return errorJson({ error: 'embed_failed' }, 502, origin)
+    }
   }
 
   const peek = isAnonymous
@@ -377,17 +525,6 @@ export async function handleEmbed(
       status,
       origin
     )
-  }
-
-  /** 子因标记：外泄仅枚举 cause，不带上游原文。 */
-  type EmbedFailCause = 'ai_run_failed' | 'invalid_ai_response' | 'empty_embedding'
-  class EmbedFailMarkedError extends Error {
-    readonly causeCode: EmbedFailCause
-    constructor(causeCode: EmbedFailCause) {
-      super(causeCode)
-      this.name = 'EmbedFailMarkedError'
-      this.causeCode = causeCode
-    }
   }
 
   try {

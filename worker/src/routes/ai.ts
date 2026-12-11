@@ -4,8 +4,9 @@
  * - `/clue/complete`：开发/未登录降级路径（IP 日配额；正式 Pro 走 hosted）
  * - `/enrichment/complete`：Capture enrichment（双栈 Bearer；用户+IP 日配额）
  * - `/gs-clue-samples/complete`：Getting Started 示意 clue（双栈 Bearer 含匿名；用户+IP 日配额）
- * - `/hosted/*`：托管口语 LLM（双栈 Bearer + 月/终身配额；[system,user] + system 指纹）
- * - `/dreaming/complete`：夜间命题批量编译（双栈 Bearer；匿名 403）
+ * - `/hosted/*`：托管口语 LLM（三栈：device / supabase / 试用令牌 + 月/终身配额）
+ * - `/embed`：embeddings（三栈；试用终身 30）
+ * - `/dreaming/complete`：夜间命题批量编译（双栈 Bearer；匿名 403；拒试用令牌）
  * - `/extract/complete`：打开库内页内容提炼（双栈 Bearer；匿名 403；独立配额）
  * - `/preference/parse`：偏好自由文本轻量解析（双栈 Bearer；计 1 次 hosted 配额）
  * - `/preference/optimize`：偏好正文改写（双栈 Bearer；计 1 次 hosted 配额；失败不扣）
@@ -23,6 +24,8 @@ import { handlePreferenceOptimize } from '../handlers/ai-preference-optimize'
 import { handlePreferenceParse } from '../handlers/ai-preference-parse'
 import { handleHostedComplete, handleHostedQuota } from '../handlers/ai-hosted'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
+import { deviceAuthOrSupabaseAuthOrTrialAuth } from '../middleware/device-or-supabase-or-trial-auth'
+import type { TrialTokenRecord } from '../services/auth/trial-token-kv'
 
 interface AiRouteEnv {
   Bindings: Env
@@ -31,11 +34,19 @@ interface AiRouteEnv {
     supabaseAccessToken: string
     supabaseUserEmail: string | null
     deviceIsAnonymous: boolean
+    isTrialToken?: boolean
+    trialToken?: string
+    trialInstallId?: string
+    trialRecord?: TrialTokenRecord
   }
 }
 
 function readIsAnonymous(c: { get: (key: 'deviceIsAnonymous') => boolean | undefined }): boolean {
   return c.get('deviceIsAnonymous') === true
+}
+
+function readIsTrial(c: { get: (key: 'isTrialToken') => boolean | undefined }): boolean {
+  return c.get('isTrialToken') === true
 }
 
 export const aiRouter = new Hono<AiRouteEnv>()
@@ -74,9 +85,21 @@ aiRouter.post('/gs-clue-samples/complete', deviceAuthOrSupabaseAuth(), async c =
 /**
  * POST /api/ai/embed
  *
- * Workers AI bge-m3；双栈鉴权；匿名终身 30 次调用。
+ * Workers AI bge-m3；三栈鉴权；匿名/试用终身 30 次调用。
  */
-aiRouter.post('/embed', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/embed', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
+  if (readIsTrial(c)) {
+    const trialToken = c.get('trialToken')
+    const trialRecord = c.get('trialRecord')
+    if (!trialToken || !trialRecord) {
+      return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
+    }
+    return handleEmbed(c.req.raw, c.env, trialRecord.installId, false, {
+      isTrial: true,
+      trialToken,
+      trialRecord
+    })
+  }
   const userId = c.get('supabaseUserId')
   return handleEmbed(c.req.raw, c.env, userId, readIsAnonymous(c))
 })
@@ -84,9 +107,21 @@ aiRouter.post('/embed', deviceAuthOrSupabaseAuth(), async c => {
 /**
  * GET /api/ai/hosted/quota
  *
- * 托管 LLM 配额查询（含匿名终身档）
+ * 托管 LLM 配额查询（含匿名/试用终身档）
  */
-aiRouter.get('/hosted/quota', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.get('/hosted/quota', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
+  if (readIsTrial(c)) {
+    const trialToken = c.get('trialToken')
+    const trialRecord = c.get('trialRecord')
+    if (!trialToken || !trialRecord) {
+      return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
+    }
+    return handleHostedQuota(c.req.raw, c.env, trialRecord.installId, false, {
+      isTrial: true,
+      trialToken,
+      trialRecord
+    })
+  }
   const userId = c.get('supabaseUserId')
   return handleHostedQuota(c.req.raw, c.env, userId, readIsAnonymous(c))
 })
@@ -96,7 +131,19 @@ aiRouter.get('/hosted/quota', deviceAuthOrSupabaseAuth(), async c => {
  *
  * 托管 LLM 文本补全（须 [system, user]；taskKind 闭集含 nlu/framing_nlg/follow_up_nlg/narrow_polish/portrait_narrative）
  */
-aiRouter.post('/hosted/complete', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/hosted/complete', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
+  if (readIsTrial(c)) {
+    const trialToken = c.get('trialToken')
+    const trialRecord = c.get('trialRecord')
+    if (!trialToken || !trialRecord) {
+      return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
+    }
+    return handleHostedComplete(c.req.raw, c.env, trialRecord.installId, false, {
+      isTrial: true,
+      trialToken,
+      trialRecord
+    })
+  }
   const userId = c.get('supabaseUserId')
   return handleHostedComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
 })

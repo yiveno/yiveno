@@ -90,6 +90,7 @@ import {
   getDeviceSession,
   setDeviceSession
 } from '@/infrastructure/identity/device-session-service'
+import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
 import {
   clearAccountBinding,
   getAccountBinding,
@@ -885,6 +886,8 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     const captchaRetry = !signedIn && (await isAnonymousCaptchaRetryNeeded())
     // 无凭证、无 binding：匿名会话尚未创建（懒创建 pending）
     const anonymousSessionPending = !signedIn && !latestDevice && !latestLegacy && !stillBound
+    const trialSession = await getTrialTokenSession()
+    const hasInstallTrialToken = Boolean(trialSession?.trialToken)
 
     let anonymousCaptchaFailureReason: 'timeout' | 'unreachable' | undefined
     let anonymousCaptchaRetryAt: string | undefined
@@ -904,6 +907,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       syncEnabled: syncPrefs.enabled,
       hasAvatar: Boolean(profileAvatar),
       isAnonymous: latestDevice?.isAnonymous ?? false,
+      hasInstallTrialToken,
       anonymousCaptchaRetryNeeded: captchaRetry,
       anonymousCaptchaFailureReason,
       anonymousCaptchaRetryAt,
@@ -928,6 +932,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       ...(profileName ? { displayName: profileName } : {}),
       ...(cachedPreferredName ? { preferredName: cachedPreferredName } : {}),
       ...(latestDevice ? { isAnonymous: latestDevice.isAnonymous } : {}),
+      ...(hasInstallTrialToken ? { hasInstallTrialToken: true } : {}),
       ...(captchaRetry ? { anonymousCaptchaRetryNeeded: true } : {}),
       ...(anonymousCaptchaFailureReason ? { anonymousCaptchaFailureReason } : {}),
       ...(anonymousCaptchaRetryAt ? { anonymousCaptchaRetryAt } : {}),
