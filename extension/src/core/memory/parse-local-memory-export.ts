@@ -1,7 +1,7 @@
 /**
  * 本地 Backup JSON 解析（Settings「数据与隐私」恢复）。
  * 文件信封版本 ≠ L3 meta.schemaVersion。
- * v2：可选 preferences / portraitFacts / portraitTombstones / behaviorDomainSummaries。
+ * v2：可选 preferences / portraitFacts / portraitTombstones / portraitDenialEvidence / behaviorDomainSummaries。
  */
 
 import { z } from 'zod'
@@ -42,6 +42,8 @@ const localMemoryBackupEnvelopeSchema = z.object({
   portraitFacts: z.array(z.unknown()).optional(),
   /** v2：画像了解墓碑 */
   portraitTombstones: z.array(z.unknown()).optional(),
+  /** v2：亲写否定证据（本批导出写入；恢复不消费） */
+  portraitDenialEvidence: z.array(z.unknown()).optional(),
   /** v2：可选行为域名汇总（不含完整 URL） */
   behaviorDomainSummaries: z.array(behaviorDomainSummarySchema).optional()
 })

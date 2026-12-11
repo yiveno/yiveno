@@ -26,7 +26,10 @@ import {
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'
-import { formatPortraitSourceLine } from '@/core/portrait/format-portrait-sources'
+import {
+  formatPortraitSourceLine,
+  joinMiddleDotSegments
+} from '@/core/portrait/format-portrait-sources'
 import { partitionPortraitUnderstandingFacts } from '@/core/portrait/partition-portrait-understanding'
 import {
   portraitTrustTierMessageKey,
@@ -66,6 +69,7 @@ import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
+import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
@@ -144,6 +148,13 @@ const clearAllConfirm = ref(false)
 
 const exportBusy = ref(false)
 const exportIncludeBehavior = ref(false)
+/** 敏感条目明示：下载前待确认的导出结果 */
+const pendingSensitiveExport = ref<{
+  format: 'md' | 'json'
+  markdown: string
+  envelope: unknown
+  sensitiveItems: string[]
+} | null>(null)
 
 const instructionText = computed(() => buildPreferenceExportInstruction(props.locale))
 
@@ -720,6 +731,28 @@ async function handleClearAll(): Promise<void> {
   }
 }
 
+function downloadPersonalizationExport(input: {
+  format: 'md' | 'json'
+  markdown: string
+  envelope: unknown
+}): void {
+  const day = new Date().toISOString().slice(0, 10)
+  if (input.format === 'md') {
+    downloadTextFile({
+      filename: `yiveno-personalization-${day}.md`,
+      content: input.markdown,
+      mimeType: 'text/markdown'
+    })
+  } else {
+    downloadTextFile({
+      filename: `yiveno-personalization-${day}.json`,
+      content: JSON.stringify(input.envelope),
+      mimeType: 'application/json'
+    })
+  }
+  showToastSuccess(props.t('settings_personalization_export_done'))
+}
+
 async function handleExport(format: 'md' | 'json'): Promise<void> {
   if (exportBusy.value) {
     return
@@ -733,27 +766,49 @@ async function handleExport(format: 'md' | 'json'): Promise<void> {
       showToastError(props.t('settings_personalization_err_failed'))
       return
     }
-    const day = new Date().toISOString().slice(0, 10)
-    if (format === 'md') {
-      downloadTextFile({
-        filename: `yiveno-personalization-${day}.md`,
-        content: res.markdown,
-        mimeType: 'text/markdown'
-      })
-    } else {
-      downloadTextFile({
-        filename: `yiveno-personalization-${day}.json`,
-        content: JSON.stringify(res.envelope),
-        mimeType: 'application/json'
-      })
+    if (res.sensitiveItems.length > 0) {
+      pendingSensitiveExport.value = {
+        format,
+        markdown: res.markdown,
+        envelope: res.envelope,
+        sensitiveItems: res.sensitiveItems
+      }
+      return
     }
-    showToastSuccess(props.t('settings_personalization_export_done'))
+    downloadPersonalizationExport({
+      format,
+      markdown: res.markdown,
+      envelope: res.envelope
+    })
   } catch {
     showToastError(props.t('settings_personalization_err_failed'))
   } finally {
     exportBusy.value = false
   }
 }
+
+function closeSensitiveExportConfirm(): void {
+  pendingSensitiveExport.value = null
+}
+
+function confirmSensitiveExport(): void {
+  const pending = pendingSensitiveExport.value
+  if (!pending) {
+    return
+  }
+  pendingSensitiveExport.value = null
+  downloadPersonalizationExport(pending)
+}
+
+const sensitiveExportConfirmBody = computed(() => {
+  const pending = pendingSensitiveExport.value
+  if (!pending) {
+    return ''
+  }
+  return props.t('settings_personalization_export_sensitive_body', [
+    pending.sensitiveItems.join(' · ')
+  ])
+})
 
 function openPrivacyLearning(): void {
   void focusOrOpenSettingsTab({ section: 'privacy' })
@@ -795,13 +850,16 @@ function sourceLine(fact: PortraitFactRecord): string {
 
 function factTrustHint(fact: PortraitFactRecord): string {
   if (fact.state === 'invalid' || (fact.validTo != null && fact.validTo !== '')) {
-    return `${props.t('settings_personalization_trust_expired')} · ${sourceLine(fact)}`
+    return joinMiddleDotSegments([
+      props.t('settings_personalization_trust_expired'),
+      sourceLine(fact)
+    ])
   }
   const tier = resolvePortraitTrustTier(fact)
   const tierLabel = tier
     ? props.t(portraitTrustTierMessageKey(tier))
     : props.t('settings_personalization_state_invalid')
-  return `${tierLabel} · ${sourceLine(fact)}`
+  return joinMiddleDotSegments([tierLabel, sourceLine(fact)])
 }
 
 const understandingPartition = computed(() => partitionPortraitUnderstandingFacts(facts.value))
@@ -1153,6 +1211,16 @@ function toggleExpiredUnderstanding(): void {
         </div>
       </section>
     </div>
+
+    <AppConfirmModal
+      :open="pendingSensitiveExport != null"
+      :title="t('settings_personalization_export_sensitive_title')"
+      :body="sensitiveExportConfirmBody"
+      :cancel-label="t('common_cancel')"
+      :confirm-label="t('settings_personalization_export_sensitive_confirm')"
+      @close="closeSensitiveExportConfirm"
+      @confirm="confirmSensitiveExport"
+    />
 
     <!-- 从其他 AI 导入（Gemini 形态：圆角浅灰 prompt 框 + 框内复制胶囊；无底部取消；右上角 X） -->
     <AppModal

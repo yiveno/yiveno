@@ -40,6 +40,16 @@ export function groupPortraitSourcesForDisplay(
 }
 
 /**
+ * 用间隔点拼接副文案；空段丢弃，避免「已失效 · 」尾随分隔点。
+ */
+export function joinMiddleDotSegments(parts: readonly string[]): string {
+  return parts
+    .map(part => part.trim())
+    .filter(part => part.length > 0)
+    .join(' · ')
+}
+
+/**
  * 拼来源行文案。
  * - 单条：`Type · date`
  * - 多条同类型：`Type ×N`（不堆日期）

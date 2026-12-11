@@ -4590,10 +4590,19 @@
     "message": "Export"
   },
   "settings_personalization_export_v2_hint": {
-    "message": "JSON uses backup format v2. Restoring preferences needs a newer Yiveno build."
+    "message": "Markdown has your own words, four trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials. Browsing habits stay out unless you check the box (domains only). Sensitive notes ask before download."
   },
   "settings_personalization_export_behavior": {
     "message": "Include browsing habit domain summaries (no full URLs)"
+  },
+  "settings_personalization_export_sensitive_title": {
+    "message": "This file includes sensitive notes"
+  },
+  "settings_personalization_export_sensitive_body": {
+    "message": "These lines are in Sensitive: $1. Download only if you meant to keep them."
+  },
+  "settings_personalization_export_sensitive_confirm": {
+    "message": "Export anyway"
   },
   "settings_personalization_export_md": {
     "message": "Export Markdown"

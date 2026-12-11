@@ -39,4 +39,21 @@ describe('buildLocalMemoryBackupEnvelope', () => {
     })
     expect(multi.sourceOwnerIds).toEqual(['a', 'b'])
   })
+
+  it('可选写入 tombstone / 否定证据；行为域名无 url', () => {
+    const envelope = buildLocalMemoryBackupEnvelope({
+      ownerId: 'owner-1',
+      items: [],
+      portraitTombstones: [{ id: 't1' }],
+      portraitDenialEvidence: [{ themeSurface: 'spam', source: 'preference_text' }],
+      behaviorDomainSummaries: [{ domain: 'example.com', visitCount: 1, lastVisitTime: 1 }],
+      exportedAt: '2026-12-12T00:00:00.000Z'
+    })
+    expect(envelope.portraitTombstones).toEqual([{ id: 't1' }])
+    expect(envelope.portraitDenialEvidence).toHaveLength(1)
+    expect(envelope.behaviorDomainSummaries).toEqual([
+      { domain: 'example.com', visitCount: 1, lastVisitTime: 1 }
+    ])
+    expect(JSON.stringify(envelope.behaviorDomainSummaries)).not.toContain('http')
+  })
 })

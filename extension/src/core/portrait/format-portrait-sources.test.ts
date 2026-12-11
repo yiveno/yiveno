@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatPortraitSourceLine,
-  groupPortraitSourcesForDisplay
+  groupPortraitSourcesForDisplay,
+  joinMiddleDotSegments
 } from '@/core/portrait/format-portrait-sources'
 
 const NOW = '2026-12-11T00:00:00.000Z'
@@ -31,5 +32,13 @@ describe('format-portrait-sources', () => {
       }
     )
     expect(line).toBe('manual ×2')
+  })
+
+  it('空来源不尾随间隔点', () => {
+    expect(joinMiddleDotSegments(['No longer current', ''])).toBe('No longer current')
+    expect(joinMiddleDotSegments(['已失效', '  '])).toBe('已失效')
+    expect(joinMiddleDotSegments(['已失效', '亲写 · 2026-12-12'])).toBe(
+      '已失效 · 亲写 · 2026-12-12'
+    )
   })
 })

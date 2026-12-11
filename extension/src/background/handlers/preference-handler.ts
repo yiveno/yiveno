@@ -10,6 +10,7 @@ import { syncPortraitTombstonesClearedFromPreferenceText } from '@/application/p
 import { syncPortraitContestedFromPreferenceDenials } from '@/application/preferences/sync-portrait-denial-contested'
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
+import { buildPersonalizationExport } from '@/core/preferences/build-personalization-export'
 import {
   applyPreferenceImportSuppressions,
   buildPreferenceImportStatementTexts,
@@ -541,13 +542,6 @@ export async function handleOptimizePreferenceText(payload: {
   }
 }
 
-/** 过滤可导出的画像行。 */
-function filterPortraitFactsForExport<T extends { inPortrait: boolean; state: string }>(
-  facts: readonly T[]
-): T[] {
-  return facts.filter(f => f.inPortrait || f.state !== 'invalid')
-}
-
 export async function handleExportPersonalization(payload?: {
   includeBehaviorSummaries?: boolean
 }): Promise<ExportPersonalizationResponse> {
@@ -556,92 +550,54 @@ export async function handleExportPersonalization(payload?: {
     const ownerId = await getCurrentOwnerId()
     const canonical = await ensureCanonicalUserPreference(ownerId)
     const preferences = canonical ? [canonical] : []
-    const facts = await portraitFactsRepository.listByOwner(ownerId)
-    const portraitFacts = filterPortraitFactsForExport(facts)
-    let behaviorDomainSummaries:
-      { domain: string; visitCount: number; lastVisitTime: number }[] | undefined
+    const rawFacts = await portraitFactsRepository.listByOwner(ownerId)
+    const nowMs = Date.now()
+    const nowIso = new Date(nowMs).toISOString()
+    const facts = applyPortraitTemporalEffectsToList(rawFacts, nowMs, {
+      nowIso,
+      applyExclusiveInvalidation: true
+    })
+    const portraitTombstones = await portraitTombstonesRepository.listByOwner(ownerId)
+    let behaviorRows: Awaited<ReturnType<typeof behaviorStatsRepository.listByOwner>> | undefined
     if (payload?.includeBehaviorSummaries === true) {
-      const rows = await behaviorStatsRepository.listByOwner(ownerId)
-      const byDomain = new Map<
-        string,
-        { domain: string; visitCount: number; lastVisitTime: number }
-      >()
-      for (const row of rows) {
-        const prev = byDomain.get(row.domain)
-        if (!prev) {
-          byDomain.set(row.domain, {
-            domain: row.domain,
-            visitCount: row.visitCount,
-            lastVisitTime: row.lastVisitTime
-          })
-        } else {
-          byDomain.set(row.domain, {
-            domain: row.domain,
-            visitCount: Math.max(prev.visitCount, row.visitCount),
-            lastVisitTime: Math.max(prev.lastVisitTime, row.lastVisitTime)
-          })
-        }
-      }
-      behaviorDomainSummaries = [...byDomain.values()].sort((a, b) =>
-        a.domain.localeCompare(b.domain)
-      )
+      behaviorRows = await behaviorStatsRepository.listByOwner(ownerId)
     }
 
-    const portraitTombstones = await portraitTombstonesRepository.listByOwner(ownerId)
+    const built = buildPersonalizationExport({
+      preference: canonical,
+      facts,
+      tombstones: portraitTombstones,
+      ...(behaviorRows ? { behaviorRows } : {}),
+      nowMs
+    })
     const envelope = buildLocalMemoryBackupEnvelope({
       ownerId,
       items: [],
       memoryNotes: [],
       memoryNotesMeta: null,
       preferences,
-      portraitFacts,
-      portraitTombstones,
-      ...(behaviorDomainSummaries ? { behaviorDomainSummaries } : {})
+      portraitFacts: built.portraitFacts,
+      portraitTombstones: built.portraitTombstones,
+      portraitDenialEvidence: built.portraitDenialEvidence,
+      ...(built.behaviorDomainSummaries
+        ? { behaviorDomainSummaries: built.behaviorDomainSummaries }
+        : {})
     })
-
-    const mdLines: string[] = ['# Yiveno personalization export', '']
-    mdLines.push('## My preferences', '')
-    if (!canonical) {
-      mdLines.push('_None_', '')
-    } else {
-      const sourceBits = [
-        canonical.sourceLabel || canonical.source,
-        canonical.updatedAt.slice(0, 10)
-      ]
-      mdLines.push(`_Source: ${sourceBits.join(' · ')}_`, '', canonical.text, '')
-    }
-    mdLines.push('## Confirmed understanding', '')
-    if (portraitFacts.length === 0) {
-      mdLines.push('_None_', '')
-    } else {
-      for (const fact of portraitFacts) {
-        const sourceLine = fact.sources
-          .map(s => `${s.type}@${s.observedAt.slice(0, 10)}`)
-          .join(', ')
-        mdLines.push(`- **${fact.value}** (${fact.state}) — ${sourceLine}`)
-      }
-      mdLines.push('')
-    }
-    if (behaviorDomainSummaries && behaviorDomainSummaries.length > 0) {
-      mdLines.push('## Browsing habit domains', '')
-      for (const row of behaviorDomainSummaries) {
-        mdLines.push(
-          `- **${row.domain}** — visits ${row.visitCount} · last ${new Date(row.lastVisitTime).toISOString().slice(0, 10)}`
-        )
-      }
-      mdLines.push('')
-    }
 
     flowOk('Preferences', 'EXPORT_PERSONALIZATION', startedAt, {
       preferences: preferences.length,
-      portraitFacts: portraitFacts.length,
-      behaviorDomains: behaviorDomainSummaries?.length ?? 0
+      portraitFacts: built.portraitFacts.length,
+      tombstones: built.portraitTombstones.length,
+      denials: built.portraitDenialEvidence.length,
+      behaviorDomains: built.behaviorDomainSummaries?.length ?? 0,
+      sensitiveItems: built.sensitiveItems.length
     })
     return {
       ok: true,
       ownerId,
-      markdown: mdLines.join('\n'),
-      envelope
+      markdown: built.markdown,
+      envelope,
+      sensitiveItems: built.sensitiveItems
     }
   } catch (error) {
     flowFail('Preferences', 'EXPORT_PERSONALIZATION', startedAt, error)

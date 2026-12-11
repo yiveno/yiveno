@@ -222,5 +222,7 @@ export type ExportPersonalizationResponse =
       ownerId: string
       markdown: string
       envelope: unknown
+      /** 敏感块条目；非空时 UI 须在下载前明示 */
+      sensitiveItems: string[]
     }
   | PreferenceErrorResponse
