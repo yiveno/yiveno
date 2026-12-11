@@ -12,6 +12,7 @@ import {
 } from '@/core/portrait/portrait-facts'
 import {
   isPortraitThemeSuppressedByTombstone,
+  scanPortraitTombstonesForClearedFromText,
   type PortraitTombstoneRecord
 } from '@/core/portrait/portrait-tombstone'
 import { sanitizePreferenceChipValue } from '@/core/preferences/user-preference'
@@ -65,9 +66,14 @@ export async function writePreferenceChips(
     const nowIso = input.nowIso ?? new Date().toISOString()
     const preferenceText = await resolvePreferenceText(input.ownerId, input.preferenceText)
     const tombstones = await portraitTombstonesRepository.listByOwner(input.ownerId)
+    // 兜底：写芯片前先全量扫描缺席主题（主路径仍是偏好保存成功时 sync）
+    const presenceUpdates = scanPortraitTombstonesForClearedFromText(tombstones, preferenceText)
     const tombstoneById = new Map(tombstones.map(t => [t.id, t]))
+    for (const row of presenceUpdates) {
+      tombstoneById.set(row.id, row)
+    }
     const toPut: PortraitFactRecord[] = []
-    const tombstoneUpdates: PortraitTombstoneRecord[] = []
+    const tombstoneUpdates: PortraitTombstoneRecord[] = [...presenceUpdates]
     const tombstonesToClear: string[] = []
     let skipped = 0
     const sourceRef =
@@ -92,7 +98,8 @@ export async function writePreferenceChips(
         skipped += 1
         continue
       }
-      if (tombstone != null) {
+      if (tombstoneById.has(id)) {
+        // 复活：清墓碑
         tombstonesToClear.push(id)
       }
       const existing = await portraitFactsRepository.getById(id)

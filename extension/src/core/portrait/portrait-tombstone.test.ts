@@ -7,6 +7,7 @@ import {
   hashPreferenceTextVersion,
   isPortraitThemeSuppressedByTombstone,
   preferenceTextContainsTheme,
+  scanPortraitTombstonesForClearedFromText,
   type PortraitTombstoneRecord
 } from '@/core/portrait/portrait-tombstone'
 
@@ -64,5 +65,17 @@ describe('portrait-tombstone', () => {
       '关注主题：\n- embeddings'
     )
     expect(gate.suppressed).toBe(false)
+  })
+
+  it('全量扫描：缺席主题置 cleared；仍在场不动', () => {
+    const rows = [
+      tomb({ value: 'typescript', themeInTextAtDelete: true, clearedFromText: false }),
+      tomb({ value: 'rust', themeInTextAtDelete: true, clearedFromText: false }),
+      tomb({ value: 'zig', themeInTextAtDelete: true, clearedFromText: true })
+    ]
+    const updates = scanPortraitTombstonesForClearedFromText(rows, '关注主题：\n- Rust')
+    expect(updates).toHaveLength(1)
+    expect(updates[0]?.value).toBe('typescript')
+    expect(updates[0]?.clearedFromText).toBe(true)
   })
 })

@@ -6,6 +6,7 @@ import { clearAllPortraitUnderstanding } from '@/application/preferences/clear-a
 import { deletePortraitUnderstanding } from '@/application/preferences/delete-portrait-understanding'
 import { deletePreferenceStatement } from '@/application/preferences/delete-preference-statement'
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
+import { syncPortraitTombstonesClearedFromPreferenceText } from '@/application/preferences/sync-portrait-tombstones-cleared'
 import { writePreferenceChips } from '@/application/preferences/write-preference-chips'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import {
@@ -98,6 +99,11 @@ export async function handleCreateUserPreference(payload: {
         source: 'manual'
       })
     }
+    // 保存成功：全量扫描墓碑缺席主题 → clearedFromText（复活门主路径）
+    await syncPortraitTombstonesClearedFromPreferenceText({
+      ownerId,
+      preferenceText: preference.text
+    })
     let chipsWritten = 0
     if (payload.chips && payload.chips.length > 0) {
       const result = await writePreferenceChips({
@@ -143,6 +149,11 @@ export async function handleUpdateUserPreference(payload: {
       ownerId,
       text: payload.text
     })
+    // 保存成功：全量扫描墓碑缺席主题 → clearedFromText（复活门主路径）
+    await syncPortraitTombstonesClearedFromPreferenceText({
+      ownerId,
+      preferenceText: preference.text
+    })
     let chipsWritten = 0
     if (payload.chips && payload.chips.length > 0) {
       const result = await writePreferenceChips({
@@ -181,6 +192,17 @@ export async function handleDeleteUserPreference(payload: {
       ownerId,
       preferenceId: payload.id,
       alsoDeleteChips: payload.alsoDeleteChips === true
+    })
+    // 正文清空/删段后：剩余亲写文本再扫墓碑（常为空文 → 全部可置 cleared）
+    const remaining = await userPreferencesRepository.listByOwner(ownerId)
+    const remainingText = [...remaining]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map(p => p.text.trim())
+      .filter(Boolean)
+      .join('\n\n')
+    await syncPortraitTombstonesClearedFromPreferenceText({
+      ownerId,
+      preferenceText: remainingText
     })
     flowOk('Preferences', 'DELETE_USER_PREFERENCE', startedAt, result)
     return { ok: true, ...result }

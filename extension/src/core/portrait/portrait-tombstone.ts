@@ -106,10 +106,34 @@ export function preferenceTextContainsTheme(text: string, normalizedValue: strin
 }
 
 /**
+ * 保存成功时：对全部墓碑做文本在场扫描。
+ * 删除时曾在文本中、且当前文本已不含该主题 → 置 clearedFromText（不依赖写芯片候选）。
+ * @returns 需要落库的更新行（无变化 → 空数组）
+ */
+export function scanPortraitTombstonesForClearedFromText(
+  tombstones: readonly PortraitTombstoneRecord[],
+  currentPreferenceText: string
+): PortraitTombstoneRecord[] {
+  const themesNow = extractNormalizedThemesFromPreferenceText(currentPreferenceText)
+  const updates: PortraitTombstoneRecord[] = []
+  for (const row of tombstones) {
+    if (!row.themeInTextAtDelete || row.clearedFromText) {
+      continue
+    }
+    if (!themesNow.has(row.value)) {
+      updates.push({ ...row, clearedFromText: true })
+    }
+  }
+  return updates
+}
+
+/**
  * 墓碑是否仍抑制写入。
  * 复活条件：删除后亲写文本 diff 新增该主题——
  * - 删除时不在文本中：当前文本首次出现 → 可复活
  * - 删除时已在文本中：须先 clearedFromText，再重新出现 → 可复活
+ *
+ * 注意：clearedFromText 主路径由保存成功时的全量扫描更新；本函数仍可顺带返回 nextTombstone（写芯片兜底）。
  */
 export function isPortraitThemeSuppressedByTombstone(
   tombstone: PortraitTombstoneRecord | null | undefined,
@@ -157,11 +181,16 @@ export function isPortraitValueTombstoned(
   return tombstones.some(row => row.id === id)
 }
 
-/** 由旧抑制规则构造等价墓碑（themeInTextAtDelete=false → 仅亲写新增可复活）。 */
+/**
+ * 由旧抑制规则构造等价墓碑。
+ * themeInTextAtDelete 须按迁移时亲写文本实际在场传入，禁止默认 false。
+ */
 export function tombstoneFromLegacySuppression(input: {
   ownerId: string
   value: string
   createdAt: string
+  /** 迁移时该主题是否出现在当前亲写文本 */
+  themeInTextAtDelete: boolean
   slot?: ConditionSlot
 }): PortraitTombstoneRecord {
   const slot = input.slot ?? 'contentTerm'
@@ -172,8 +201,9 @@ export function tombstoneFromLegacySuppression(input: {
     slot,
     value,
     preferenceTextVersion: PORTRAIT_TOMBSTONE_LEGACY_SUPPRESSION_VERSION,
-    themeInTextAtDelete: false,
-    clearedFromText: false,
+    themeInTextAtDelete: input.themeInTextAtDelete,
+    // 迁移时已不在文本 → 视为已缺席，避免再要求一次「先删文」
+    clearedFromText: !input.themeInTextAtDelete,
     deletedAt: input.createdAt
   }
 }
