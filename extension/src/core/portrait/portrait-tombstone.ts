@@ -187,19 +187,6 @@ export function isPortraitThemeSuppressedByTombstone(
 }
 
 /**
- * 编译器侧：墓碑存在即抑制（复活只走亲写提炼路径清墓碑）。
- */
-export function isPortraitValueTombstoned(
-  tombstones: readonly PortraitTombstoneRecord[],
-  ownerId: string,
-  value: string,
-  slot: ConditionSlot = 'contentTerm'
-): boolean {
-  const id = buildPortraitTombstoneId(ownerId, slot, value)
-  return tombstones.some(row => row.id === id)
-}
-
-/**
  * 由旧抑制规则构造等价墓碑。
  * themeInTextAtDelete 须按迁移时亲写文本实际在场传入，禁止默认 false。
  */

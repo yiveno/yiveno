@@ -1,14 +1,17 @@
 /**
- * 画像夜间编译纯函数：行为 top3 / 命题推断 / 交叉核查 / 重评 inPortrait。
- * 无 IO；application 层负责读写仓库。
+ * 画像夜间编译：行为 top3 / 命题推断 / 域名通道 → 统一裁决管线 → 交叉核查 / 重评。
+ * 无 IO；application 层负责读写仓库。新证据禁止旁路直写 portrait_facts。
  */
 
 import { rankBehaviorDomains } from '@/core/behavior/rank-behavior-domains'
+import {
+  adjudicatePortraitEvidenceBatch,
+  type PortraitEvidenceCandidate
+} from '@/core/portrait/adjudicate-portrait-evidence'
 import { applyCredibilityEvent } from '@/core/recall/condition-credibility'
 import {
   PORTRAIT_BEHAVIOR_INITIAL,
   PORTRAIT_INFERENCE_INITIAL,
-  buildPortraitFactId,
   looksLikeSiteFact,
   normalizePortraitValue,
   portraitContestedSlots,
@@ -24,10 +27,7 @@ import {
   isPortraitInferenceSuppressed,
   type PortraitSuppressionRule
 } from '@/core/portrait/portrait-suppression'
-import {
-  isPortraitValueTombstoned,
-  type PortraitTombstoneRecord
-} from '@/core/portrait/portrait-tombstone'
+import { type PortraitTombstoneRecord } from '@/core/portrait/portrait-tombstone'
 import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
 import type { MemoryNoteRecord } from '@/infrastructure/indexeddb/memory-notes-types'
 
@@ -47,6 +47,8 @@ export type CompilePortraitFactsInput = {
   suppressions?: readonly PortraitSuppressionRule[]
   /** 墓碑：被抑制主题不生成（复活只走亲写提炼清墓碑） */
   tombstones?: readonly PortraitTombstoneRecord[]
+  /** 亲写全文（矛盾检测；编译默认空串） */
+  preferenceText?: string
 }
 
 export type CompilePortraitFactsResult = {
@@ -62,7 +64,10 @@ export type CompilePortraitFactsResult = {
     inferenceCandidates: number
     crossBoosted: number
     crossContradicted: number
+    adjudicationSkipped: number
   }
+  /** 裁决审计日志（application 可再打） */
+  adjudicationLogs: Awaited<ReturnType<typeof adjudicatePortraitEvidenceBatch>>['logs']
 }
 
 function emptyStats(): CompilePortraitFactsResult['stats'] {
@@ -74,100 +79,58 @@ function emptyStats(): CompilePortraitFactsResult['stats'] {
     behaviorCandidates: 0,
     inferenceCandidates: 0,
     crossBoosted: 0,
-    crossContradicted: 0
+    crossContradicted: 0,
+    adjudicationSkipped: 0
   }
-}
-
-function upsertMap(existing: readonly PortraitFactRecord[]): Map<string, PortraitFactRecord> {
-  const map = new Map<string, PortraitFactRecord>()
-  for (const row of existing) {
-    map.set(row.id, row)
-  }
-  return map
 }
 
 /**
- * 行为 top3 → 行为来源事实（初始 0.8，1 观察即可进）。
+ * 收集行为 / 推断 / 域名通道候选（尚未裁决）。
  */
-function mergeBehaviorFacts(
-  map: Map<string, PortraitFactRecord>,
+function collectCompileCandidates(
   input: CompilePortraitFactsInput,
   stats: CompilePortraitFactsResult['stats']
-): void {
+): PortraitEvidenceCandidate[] {
+  const candidates: PortraitEvidenceCandidate[] = []
+  const suppressions = input.suppressions ?? []
+  const seen = new Set<string>()
+
   const ranked = rankBehaviorDomains(input.behaviorRows, 'favorite', input.nowMs, BEHAVIOR_TOP_N)
   stats.behaviorCandidates = ranked.length
-  const suppressions = input.suppressions ?? []
-  const tombstones = input.tombstones ?? []
   for (const row of ranked) {
     const value = normalizePortraitValue(row.domain)
-    if (isPortraitValueTombstoned(tombstones, input.ownerId, value)) {
+    if (!value) {
       continue
     }
+    // 旧抑制仍挡（墓碑由裁决管线处理）
     if (isPortraitInferenceSuppressed(suppressions, input.ownerId, value, 'behavior')) {
       continue
     }
-    const id = buildPortraitFactId(input.ownerId, 'contentTerm', value)
+    const dedupe = `behavior:${value}`
+    if (seen.has(dedupe)) {
+      continue
+    }
+    seen.add(dedupe)
     const source: PortraitFactSource = {
       type: 'behavior',
       ref: `behavior:${row.domain}`,
       score: PORTRAIT_BEHAVIOR_INITIAL,
       observedAt: input.nowIso
     }
-    const prior = map.get(id)
-    if (!prior) {
-      const draft: PortraitFactRecord = {
-        id,
-        ownerId: input.ownerId,
-        slot: 'contentTerm',
-        value,
-        credibility: PORTRAIT_BEHAVIOR_INITIAL,
-        state: resolvePortraitFactState(PORTRAIT_BEHAVIOR_INITIAL),
-        sources: [source],
-        inPortrait: false,
-        createdAt: input.nowIso,
-        updatedAt: input.nowIso
-      }
-      draft.inPortrait = shouldEnterPortrait(draft)
-      map.set(id, draft)
-      stats.created += 1
-      continue
-    }
-    if (prior.state === 'invalid') {
-      continue
-    }
-    const hasBehavior = prior.sources.some(s => s.type === 'behavior' && s.ref === source.ref)
-    const sources = hasBehavior ? prior.sources : [...prior.sources, source]
-    // 刷新行为分：取 max(既有, 0.8)
-    const credibility = Math.max(prior.credibility, PORTRAIT_BEHAVIOR_INITIAL)
-    const next: PortraitFactRecord = {
-      ...prior,
-      credibility,
-      sources,
-      updatedAt: input.nowIso,
-      state: resolvePortraitFactState(credibility)
-    }
-    next.inPortrait = shouldEnterPortrait(next)
-    map.set(id, next)
-    stats.updated += 1
+    candidates.push({
+      ownerId: input.ownerId,
+      slot: 'contentTerm',
+      value,
+      source,
+      initialCredibility: PORTRAIT_BEHAVIOR_INITIAL,
+      channel: 'behavior'
+    })
   }
-}
 
-/**
- * Dreaming 命题 → 推断候选（初始 0.4；topicAnchor / 站点样值）。
- */
-function mergeInferenceFacts(
-  map: Map<string, PortraitFactRecord>,
-  input: CompilePortraitFactsInput,
-  stats: CompilePortraitFactsResult['stats']
-): void {
-  const seen = new Set<string>()
-  const suppressions = input.suppressions ?? []
-  const tombstones = input.tombstones ?? []
   for (const note of input.notes) {
-    const candidates: string[] = []
+    const noteCandidates: { value: string; channel: 'inference' | 'domain' }[] = []
     for (const term of note.topicAnchor) {
       const t = normalizePortraitValue(term)
-      // 功能词 / 泛词 / 过短无区分度词不生成未确认推断
       if (
         t &&
         !isPortraitFunctionalTopicAnchor(t) &&
@@ -175,73 +138,45 @@ function mergeInferenceFacts(
         !isLowSignalPortraitInferenceTerm(t) &&
         !isLowSignalPortraitInferenceTerm(term)
       ) {
-        candidates.push(t)
+        noteCandidates.push({ value: t, channel: 'inference' })
       }
     }
-    // 正文里若像域名，也收一条站点推断
     const text = note.text.trim()
     const domainMatch = text.match(/\b([a-z0-9][a-z0-9.-]*\.[a-z]{2,})\b/i)
     if (domainMatch?.[1] && looksLikeSiteFact(domainMatch[1])) {
-      candidates.push(normalizePortraitValue(domainMatch[1]))
+      noteCandidates.push({
+        value: normalizePortraitValue(domainMatch[1]),
+        channel: 'domain'
+      })
     }
-    for (const value of candidates) {
-      const dedupe = `${value}`
+    for (const item of noteCandidates) {
+      const dedupe = `${item.channel}:${item.value}`
       if (seen.has(dedupe)) {
         continue
       }
       seen.add(dedupe)
-      if (isPortraitValueTombstoned(tombstones, input.ownerId, value)) {
+      if (isPortraitInferenceSuppressed(suppressions, input.ownerId, item.value, 'inference')) {
         continue
       }
-      if (isPortraitInferenceSuppressed(suppressions, input.ownerId, value, 'inference')) {
-        continue
-      }
-      const id = buildPortraitFactId(input.ownerId, 'contentTerm', value)
       const source: PortraitFactSource = {
         type: 'inference',
         ref: `note:${note.id}`,
         score: PORTRAIT_INFERENCE_INITIAL,
         observedAt: input.nowIso
       }
-      const prior = map.get(id)
-      if (!prior) {
-        const draft: PortraitFactRecord = {
-          id,
-          ownerId: input.ownerId,
-          slot: 'contentTerm',
-          value,
-          credibility: PORTRAIT_INFERENCE_INITIAL,
-          state: resolvePortraitFactState(PORTRAIT_INFERENCE_INITIAL),
-          sources: [source],
-          inPortrait: false,
-          createdAt: input.nowIso,
-          updatedAt: input.nowIso
-        }
-        draft.inPortrait = shouldEnterPortrait(draft)
-        map.set(id, draft)
-        stats.created += 1
-        stats.inferenceCandidates += 1
-        continue
-      }
-      if (prior.state === 'invalid') {
-        continue
-      }
-      if (prior.sources.some(s => s.ref === source.ref)) {
-        continue
-      }
-      const sources = [...prior.sources, source]
-      const next: PortraitFactRecord = {
-        ...prior,
-        sources,
-        updatedAt: input.nowIso
-      }
-      next.inPortrait = shouldEnterPortrait(next)
-      next.state = resolvePortraitFactState(next.credibility)
-      map.set(id, next)
-      stats.updated += 1
+      candidates.push({
+        ownerId: input.ownerId,
+        slot: 'contentTerm',
+        value: item.value,
+        source,
+        initialCredibility: PORTRAIT_INFERENCE_INITIAL,
+        channel: item.channel
+      })
       stats.inferenceCandidates += 1
     }
   }
+
+  return candidates
 }
 
 /**
@@ -310,16 +245,36 @@ function applyBehaviorCrossCheck(
   }
 }
 
-/** 纯函数编译：返回应落库的 upserts 与计数。 */
-export function compilePortraitFactsCore(
+/**
+ * 编译主路径：候选 → 裁决管线 → 交叉核查 → 重评。
+ * async：裁决可注入语义归并（编译默认不注入 → 无 LLM）。
+ */
+export async function compilePortraitFactsCore(
   input: CompilePortraitFactsInput
-): CompilePortraitFactsResult {
+): Promise<CompilePortraitFactsResult> {
   const stats = emptyStats()
-  const map = upsertMap(input.existing)
+  const map = new Map<string, PortraitFactRecord>()
+  for (const row of input.existing) {
+    map.set(row.id, row)
+  }
   const beforeIn = new Set([...map.values()].filter(f => f.inPortrait).map(f => f.id))
 
-  mergeBehaviorFacts(map, input, stats)
-  mergeInferenceFacts(map, input, stats)
+  const candidates = collectCompileCandidates(input, stats)
+  const batch = await adjudicatePortraitEvidenceBatch({
+    candidates,
+    existing: [...map.values()],
+    tombstones: input.tombstones ?? [],
+    preferenceText: input.preferenceText ?? '',
+    nowIso: input.nowIso
+  })
+  stats.adjudicationSkipped = batch.skipped.length
+  stats.created += batch.created
+  stats.updated += batch.merged
+
+  for (const row of batch.upserts) {
+    map.set(row.id, row)
+  }
+
   applyBehaviorCrossCheck(map, input, stats)
 
   const contested = portraitContestedSlots([...map.values()])
@@ -345,5 +300,5 @@ export function compilePortraitFactsCore(
     }
   }
 
-  return { upserts, stats }
+  return { upserts, stats, adjudicationLogs: batch.logs }
 }

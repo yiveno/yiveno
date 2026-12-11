@@ -28,7 +28,7 @@ describe('portrait-suppression', () => {
     )
   })
 
-  it('夜间编译尊重抑制：不再新建同 value 推断', () => {
+  it('夜间编译尊重抑制：不再新建同 value 推断', async () => {
     const note = {
       id: `${OWNER}\u0000item\u00000`,
       ownerId: OWNER,
@@ -45,7 +45,7 @@ describe('portrait-suppression', () => {
       updatedAt: NOW_ISO
     } satisfies MemoryNoteRecord
 
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [],

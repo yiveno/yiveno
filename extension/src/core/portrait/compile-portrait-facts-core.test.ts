@@ -26,8 +26,8 @@ function behavior(domain: string, visitCount: number, lastVisitTime: number): Be
 }
 
 describe('compilePortraitFactsCore', () => {
-  it('行为 favorite top3 → 行为事实进画像', () => {
-    const result = compilePortraitFactsCore({
+  it('行为 favorite top3 → 行为事实进画像', async () => {
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [
@@ -46,7 +46,7 @@ describe('compilePortraitFactsCore', () => {
     expect(result.upserts.every(r => r.credibility >= 0.8)).toBe(true)
   })
 
-  it('命题推断候选初始 0.4 不进画像', () => {
+  it('命题推断候选初始 0.4 不进画像', async () => {
     const note = {
       id: `${OWNER}\u0000item\u00000`,
       ownerId: OWNER,
@@ -62,7 +62,7 @@ describe('compilePortraitFactsCore', () => {
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO
     } satisfies MemoryNoteRecord
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [],
@@ -77,7 +77,7 @@ describe('compilePortraitFactsCore', () => {
     expect(inference.every(r => !r.inPortrait)).toBe(true)
   })
 
-  it('陈述站点事实：90 天 top10 有访问 → 跨类 +0.15', () => {
+  it('陈述站点事实：90 天 top10 有访问 → 跨类 +0.15', async () => {
     const existing: PortraitFactRecord = {
       id: `${OWNER}\0contentTerm\0github.com`,
       ownerId: OWNER,
@@ -90,7 +90,7 @@ describe('compilePortraitFactsCore', () => {
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO
     }
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [existing],
       behaviorRows: [behavior('github.com', 8, NOW_MS)],
@@ -105,7 +105,7 @@ describe('compilePortraitFactsCore', () => {
     expect(result.stats.crossBoosted).toBeGreaterThanOrEqual(1)
   })
 
-  it('多条 contentTerm inference 同分 → 均 unconfirmed、无一 contested', () => {
+  it('多条 contentTerm inference 同分 → 均 unconfirmed、无一 contested', async () => {
     const note = (topic: string, idx: number): MemoryNoteRecord =>
       ({
         id: `${OWNER}\u0000note\u0000${idx}`,
@@ -122,7 +122,7 @@ describe('compilePortraitFactsCore', () => {
         createdAt: NOW_ISO,
         updatedAt: NOW_ISO
       }) satisfies MemoryNoteRecord
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [],
@@ -136,7 +136,7 @@ describe('compilePortraitFactsCore', () => {
     expect(inferences.every(r => r.state !== 'contested')).toBe(true)
   })
 
-  it('互斥槽 timeRange 真冲突 → contested', () => {
+  it('互斥槽 timeRange 真冲突 → contested', async () => {
     const existing: PortraitFactRecord[] = [
       {
         id: `${OWNER}\0timeRange\0last_week`,
@@ -163,7 +163,7 @@ describe('compilePortraitFactsCore', () => {
         updatedAt: NOW_ISO
       }
     ]
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing,
       behaviorRows: [],
@@ -176,7 +176,7 @@ describe('compilePortraitFactsCore', () => {
     expect(timeRows.every(r => r.state === 'contested')).toBe(true)
   })
 
-  it('功能词 topicAnchor 不生成 inference 行', () => {
+  it('功能词 topicAnchor 不生成 inference 行', async () => {
     const note = {
       id: `${OWNER}\u0000item\u0000fn`,
       ownerId: OWNER,
@@ -192,7 +192,7 @@ describe('compilePortraitFactsCore', () => {
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO
     } satisfies MemoryNoteRecord
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [],
@@ -204,7 +204,7 @@ describe('compilePortraitFactsCore', () => {
     expect(result.upserts.filter(r => r.sources.some(s => s.type === 'inference'))).toHaveLength(0)
   })
 
-  it('正常词 topicAnchor 仍生成 inference 行', () => {
+  it('正常词 topicAnchor 仍生成 inference 行', async () => {
     const note = {
       id: `${OWNER}\u0000item\u0000ok`,
       ownerId: OWNER,
@@ -220,7 +220,7 @@ describe('compilePortraitFactsCore', () => {
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO
     } satisfies MemoryNoteRecord
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [],
@@ -232,7 +232,7 @@ describe('compilePortraitFactsCore', () => {
     expect(result.upserts.some(r => r.value === 'rag')).toBe(true)
   })
 
-  it('通用词 account/admin/ai 不入未确认推断；有区分度主题词正常入', () => {
+  it('通用词 account/admin/ai 不入未确认推断；有区分度主题词正常入', async () => {
     const note = {
       id: `${OWNER}\u0000item\u0000noise`,
       ownerId: OWNER,
@@ -248,7 +248,7 @@ describe('compilePortraitFactsCore', () => {
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO
     } satisfies MemoryNoteRecord
-    const result = compilePortraitFactsCore({
+    const result = await compilePortraitFactsCore({
       ownerId: OWNER,
       existing: [],
       behaviorRows: [],

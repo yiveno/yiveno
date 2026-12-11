@@ -19,7 +19,7 @@ export type CompilePortraitFactsTickResult = {
   ok: boolean
   ownerId: string | null
   written: number
-  stats: ReturnType<typeof compilePortraitFactsCore>['stats'] | null
+  stats: Awaited<ReturnType<typeof compilePortraitFactsCore>>['stats'] | null
   error?: string
 }
 
@@ -42,7 +42,7 @@ export async function compilePortraitFactsTick(
       portraitTombstonesRepository.listByOwner(ownerId)
     ])
     const nowIso = new Date(nowMs).toISOString()
-    const compiled = compilePortraitFactsCore({
+    const compiled = await compilePortraitFactsCore({
       ownerId,
       existing,
       behaviorRows,
@@ -52,6 +52,16 @@ export async function compilePortraitFactsTick(
       suppressions,
       tombstones
     })
+    for (const log of compiled.adjudicationLogs) {
+      logger.info('Portrait', '画像编译裁决', {
+        ownerId,
+        channel: log.channel,
+        value: log.value,
+        mergeKey: log.mergeKey,
+        mergeKind: log.mergeKind,
+        steps: log.steps
+      })
+    }
     const written = await portraitFactsRepository.putMany(compiled.upserts)
     logger.info('Portrait', '夜间编译完成', {
       ownerId,
