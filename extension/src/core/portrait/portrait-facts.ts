@@ -126,7 +126,12 @@ const PortraitFactRecordFieldsSchema = z.object({
    * 何时得知（系统获知）。
    * 存量可缺 → transform 用最早证据 / createdAt 填充。
    */
-  learnedAt: z.string().datetime().optional()
+  learnedAt: z.string().datetime().optional(),
+  /**
+   * 最近一次衰减落档时间；null = 本证据窗口尚未衰减。
+   * 用于同一证据窗口只降一档，清单重复读不连降。
+   */
+  lastDecayAt: z.string().datetime().nullable().optional()
 })
 
 export const PortraitFactRecordSchema = PortraitFactRecordFieldsSchema.transform(row => {
@@ -135,7 +140,8 @@ export const PortraitFactRecordSchema = PortraitFactRecordFieldsSchema.transform
     ...row,
     validFrom: temporal.validFrom,
     validTo: temporal.validTo,
-    learnedAt: temporal.learnedAt
+    learnedAt: temporal.learnedAt,
+    lastDecayAt: row.lastDecayAt === undefined ? null : row.lastDecayAt
   }
 })
 
@@ -263,6 +269,13 @@ export function mergePortraitFactsForOwnerRemap(
         ? existing.validTo
         : incoming.validTo
       : (existing.validTo ?? incoming.validTo)
+  // 任一侧已清衰减标记 → null；否则保留较新的一次衰减戳
+  const lastDecayAt =
+    existing.lastDecayAt == null || incoming.lastDecayAt == null
+      ? null
+      : existing.lastDecayAt >= incoming.lastDecayAt
+        ? existing.lastDecayAt
+        : incoming.lastDecayAt
   const mergedBase = {
     id: buildPortraitFactId(targetOwnerId, existing.slot, value),
     ownerId: targetOwnerId,
@@ -275,7 +288,8 @@ export function mergePortraitFactsForOwnerRemap(
     updatedAt,
     validFrom,
     validTo,
-    learnedAt
+    learnedAt,
+    lastDecayAt
   }
   return {
     ...mergedBase,
@@ -359,6 +373,7 @@ export function promoteConditionToPortraitFact(input: {
       inPortrait: false,
       createdAt: input.nowIso,
       updatedAt: input.nowIso,
+      lastDecayAt: null,
       ...temporal
     }
     return {
@@ -367,10 +382,13 @@ export function promoteConditionToPortraitFact(input: {
     }
   }
 
-  const nextCredibility = applyCredibilityEvent(
+  // 从证据快照起算再加跨类佐证，避免衰减封顶分锁死恢复
+  const baseFromSources = Math.max(
     input.existing.credibility,
-    'crossTypeCorroboration'
+    ...input.existing.sources.map(s => s.score),
+    input.condition.credibility
   )
+  const nextCredibility = applyCredibilityEvent(baseFromSources, 'crossTypeCorroboration')
   const sources: PortraitFactSource[] = [
     ...input.existing.sources,
     {
@@ -385,7 +403,9 @@ export function promoteConditionToPortraitFact(input: {
     credibility: nextCredibility,
     sources,
     updatedAt: input.nowIso,
-    state: resolvePortraitFactState(nextCredibility) as PortraitFactState
+    state: resolvePortraitFactState(nextCredibility) as PortraitFactState,
+    lastDecayAt: null,
+    validTo: null
   }
   return {
     ...draft,

@@ -36,7 +36,8 @@ function inferenceFact(
     updatedAt: NOW,
     validFrom: NOW,
     validTo: null,
-    learnedAt: NOW
+    learnedAt: NOW,
+    lastDecayAt: null
   }
 }
 

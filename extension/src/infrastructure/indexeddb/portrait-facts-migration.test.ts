@@ -94,7 +94,8 @@ describe('portrait_facts · v10 迁移', () => {
       updatedAt: now,
       validFrom: now,
       validTo: null,
-      learnedAt: now
+      learnedAt: now,
+      lastDecayAt: null
     }
     await portraitFactsRepository.put(record)
     const listed = await portraitFactsRepository.listByOwner(item.ownerId)
@@ -130,7 +131,8 @@ describe('portrait_facts · v10 迁移', () => {
       updatedAt: now,
       validFrom: now,
       validTo: null,
-      learnedAt: now
+      learnedAt: now,
+      lastDecayAt: null
     })
     const row = await portraitFactsRepository.getById(id)
     expect(row?.state).toBe('invalid')

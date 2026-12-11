@@ -182,7 +182,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       updatedAt: nowIso,
       validFrom: nowIso,
       validTo: null,
-      learnedAt: nowIso
+      learnedAt: nowIso,
+      lastDecayAt: null
     })
 
     await behaviorStatsRepository.upsert({
@@ -234,7 +235,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       updatedAt: nowIso,
       validFrom: nowIso,
       validTo: null,
-      learnedAt: nowIso
+      learnedAt: nowIso,
+      lastDecayAt: null
     }
     const existing: PortraitFactRecord = {
       id: buildPortraitFactId(toOwnerId, 'contentTerm', slotValue),
@@ -249,7 +251,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       updatedAt: olderIso,
       validFrom: olderIso,
       validTo: null,
-      learnedAt: olderIso
+      learnedAt: olderIso,
+      lastDecayAt: null
     }
     await portraitFactsRepository.put(existing)
     await portraitFactsRepository.put(incoming)
@@ -580,7 +583,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       updatedAt: olderIso,
       validFrom: olderIso,
       validTo: null,
-      learnedAt: olderIso
+      learnedAt: olderIso,
+      lastDecayAt: null
     }
     const incoming: PortraitFactRecord = {
       id: buildPortraitFactId(fromOwnerId, 'contentTerm', 'x'),
@@ -595,7 +599,8 @@ describe('remapOwnerBucket / 不可重建资产 + L3', () => {
       updatedAt: nowIso,
       validFrom: nowIso,
       validTo: null,
-      learnedAt: nowIso
+      learnedAt: nowIso,
+      lastDecayAt: null
     }
     const merged = mergePortraitFactsForOwnerRemap(toOwnerId, existing, incoming)
     expect(merged.state).toBe('invalid')

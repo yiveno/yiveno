@@ -14,7 +14,8 @@ import {
   fillPortraitFactTemporalFields,
   invalidatePortraitFactByContradiction,
   isPortraitFactDecayExempt,
-  isPortraitFactTemporallyActive
+  isPortraitFactTemporallyActive,
+  restorePortraitFactAfterNewEvidence
 } from '@/core/portrait/portrait-temporal'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
@@ -45,6 +46,7 @@ function fact(overrides: Partial<PortraitFactRecord> = {}): PortraitFactRecord {
     validFrom: CREATED,
     validTo: null as string | null,
     learnedAt: CREATED,
+    lastDecayAt: null,
     ...overrides
   }
   return PortraitFactRecordSchema.parse(base)
@@ -83,21 +85,23 @@ describe('fillPortraitFactTemporalFields · 迁移填充', () => {
 })
 
 describe('衰减降级与恢复', () => {
-  it('推断已佐证超过命名常量天数无新证据 → 降未确认', () => {
+  it('推断已佐证超过命名常量天数无新证据 → 降未确认并记 lastDecayAt', () => {
     expect(PORTRAIT_INFERENCE_STALE_DECAY_DAYS).toBe(90)
     const stale = fact({
       credibility: 0.7,
       state: 'corroborated',
       sources: [{ type: 'inference', ref: 'old', score: 0.7, observedAt: STALE_OBS }],
-      inPortrait: true
+      inPortrait: true,
+      lastDecayAt: null
     })
     const next = applyPortraitInferenceDecay(stale, NOW_MS)
     expect(next.state).toBe('unconfirmed')
     expect(next.credibility).toBeLessThan(0.6)
     expect(next.inPortrait).toBe(false)
+    expect(next.lastDecayAt).toBe(new Date(NOW_MS).toISOString())
   })
 
-  it('新证据在窗口内 → 不降级（恢复路径）', () => {
+  it('新证据在窗口内 → 不降级', () => {
     const fresh = fact({
       credibility: 0.7,
       state: 'corroborated',
@@ -106,6 +110,42 @@ describe('衰减降级与恢复', () => {
     const next = applyPortraitInferenceDecay(fresh, NOW_MS)
     expect(next.state).toBe('corroborated')
     expect(next.credibility).toBe(0.7)
+  })
+
+  it('重复套用 / 清单重复读不连降（同一证据窗口）', () => {
+    const stale = fact({
+      credibility: 0.7,
+      state: 'corroborated',
+      sources: [{ type: 'inference', ref: 'old', score: 0.7, observedAt: STALE_OBS }],
+      lastDecayAt: null
+    })
+    const once = applyPortraitInferenceDecay(stale, NOW_MS)
+    expect(once.state).toBe('unconfirmed')
+    expect(once.lastDecayAt).not.toBeNull()
+    const twice = applyPortraitInferenceDecay(once, NOW_MS)
+    expect(twice).toEqual(once)
+    const thrice = applyPortraitTemporalEffects(once, NOW_MS)
+    expect(thrice.state).toBe('unconfirmed')
+    expect(thrice.credibility).toBe(once.credibility)
+    expect(thrice.lastDecayAt).toBe(once.lastDecayAt)
+  })
+
+  it('衰减后新证据按源分数重算恢复档，不被封顶分锁死', () => {
+    const demoted = fact({
+      credibility: 0.59,
+      state: 'unconfirmed',
+      sources: [{ type: 'inference', ref: 'old', score: 0.7, observedAt: STALE_OBS }],
+      lastDecayAt: new Date(NOW_MS).toISOString(),
+      inPortrait: false
+    })
+    const sources = [
+      ...demoted.sources,
+      { type: 'inference' as const, ref: 'new', score: 0.4, observedAt: FRESH }
+    ]
+    const restored = restorePortraitFactAfterNewEvidence(demoted, sources, FRESH)
+    expect(restored.lastDecayAt).toBeNull()
+    expect(restored.credibility).toBe(0.7)
+    expect(restored.state).toBe('corroborated')
   })
 
   it('亲写 / 导入永不衰减', () => {

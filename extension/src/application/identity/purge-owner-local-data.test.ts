@@ -278,7 +278,8 @@ async function seedOwnerDerived(ownerId: string, keepId: string, dropId: string)
     updatedAt: nowIso,
     validFrom: nowIso,
     validTo: null,
-    learnedAt: nowIso
+    learnedAt: nowIso,
+    lastDecayAt: null
   })
 
   await userPreferencesRepository.create({

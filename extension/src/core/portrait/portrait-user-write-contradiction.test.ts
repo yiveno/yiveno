@@ -37,7 +37,8 @@ function fact(value: string): PortraitFactRecord {
     updatedAt: NOW,
     validFrom: NOW,
     validTo: null,
-    learnedAt: NOW
+    learnedAt: NOW,
+    lastDecayAt: null
   }
 }
 

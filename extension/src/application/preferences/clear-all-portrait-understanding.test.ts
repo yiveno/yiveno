@@ -104,7 +104,8 @@ describe('clearAllPortraitUnderstanding', () => {
       updatedAt: NOW,
       validFrom: NOW,
       validTo: null,
-      learnedAt: NOW
+      learnedAt: NOW,
+      lastDecayAt: null
     })
     await addPortraitSuppression({
       ownerId: OWNER,

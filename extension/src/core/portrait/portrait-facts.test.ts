@@ -56,6 +56,7 @@ function fact(overrides: Partial<PortraitFactRecord> = {}): PortraitFactRecord {
     validFrom: NOW,
     validTo: null,
     learnedAt: NOW,
+    lastDecayAt: null,
     ...overrides
   }
 }
@@ -155,8 +156,10 @@ describe('portrait-facts · 晋升', () => {
       sourceRef: 'turn:1'
     })
     expect(next.id).toBe(existing.id)
-    expect(next.credibility).toBeCloseTo(0.75, 5)
+    // 从证据快照 max(0.6 行分, 源分, 条件 0.7)=0.7 再跨类 +0.15
+    expect(next.credibility).toBeCloseTo(0.85, 5)
     expect(next.sources.length).toBe(existing.sources.length + 1)
+    expect(next.lastDecayAt).toBeNull()
   })
 })
 

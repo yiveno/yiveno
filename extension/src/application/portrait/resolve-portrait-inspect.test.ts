@@ -75,7 +75,8 @@ describe('resolvePortraitInspect', () => {
         updatedAt: NOW,
         validFrom: NOW,
         validTo: null,
-        learnedAt: NOW
+        learnedAt: NOW,
+        lastDecayAt: null
       },
       {
         id: `${OWNER}\0contentTerm\0rag`,
@@ -90,7 +91,8 @@ describe('resolvePortraitInspect', () => {
         updatedAt: NOW,
         validFrom: NOW,
         validTo: null,
-        learnedAt: NOW
+        learnedAt: NOW,
+        lastDecayAt: null
       }
     ]
     listByOwnerMock.mockResolvedValue(facts)
@@ -136,7 +138,8 @@ describe('loadPortraitSummary', () => {
         updatedAt: NOW,
         validFrom: NOW,
         validTo: null,
-        learnedAt: NOW
+        learnedAt: NOW,
+        lastDecayAt: null
       },
       {
         id: `${OWNER}\0contentTerm\0rag`,
@@ -151,7 +154,8 @@ describe('loadPortraitSummary', () => {
         updatedAt: NOW,
         validFrom: NOW,
         validTo: null,
-        learnedAt: NOW
+        learnedAt: NOW,
+        lastDecayAt: null
       }
     ]
     listByOwnerMock.mockResolvedValue(facts)

@@ -21,7 +21,10 @@ import {
   type PortraitFactSource,
   type PortraitFactState
 } from '@/core/portrait/portrait-facts'
-import { isPortraitFactTemporallyActive } from '@/core/portrait/portrait-temporal'
+import {
+  isPortraitFactTemporallyActive,
+  restorePortraitFactAfterNewEvidence
+} from '@/core/portrait/portrait-temporal'
 import {
   resolvePortraitTrustTier,
   type PortraitTrustTier
@@ -202,27 +205,21 @@ function mergeIntoExisting(
 ): PortraitFactRecord {
   const sources = mergePortraitEvidenceSources(prior.sources, [candidate.source])
   const userConfirmed = isUserConfirmedFact(prior) || USER_CONFIRMED.has(candidate.source.type)
-  // 亲写赢：用户确认源保持 verified / 高分；归并不压低
-  let credibility = Math.max(prior.credibility, candidate.initialCredibility)
-  let state: PortraitFactState = prior.state
-  if (userConfirmed || USER_CONFIRMED.has(candidate.source.type)) {
-    credibility = Math.max(credibility, PORTRAIT_APPROVE_SCORE)
-    state = 'verified'
-  } else if (prior.state === 'contested') {
-    state = 'contested'
-  } else {
-    state = resolvePortraitFactState(credibility)
-  }
+  // 按证据源分数重算档位（不被衰减封顶分锁死）；清 lastDecayAt 以便日后可再衰减
+  const restored = restorePortraitFactAfterNewEvidence(prior, sources, nowIso, {
+    forceVerified: userConfirmed,
+    keepContested: prior.state === 'contested' && !userConfirmed
+  })
   return {
     ...prior,
     // 亲写展示值优先
     value: isUserConfirmedFact(prior) ? prior.value : prior.value || candidate.value.slice(0, 200),
-    credibility,
-    state,
+    credibility: restored.credibility,
+    state: restored.state,
     sources,
-    updatedAt: nowIso,
-    // 新证据恢复衰减呈现：不清 validFrom/learnedAt；失效行不在此归并
-    validTo: null,
+    updatedAt: restored.updatedAt,
+    validTo: restored.validTo,
+    lastDecayAt: restored.lastDecayAt,
     inPortrait: false
   }
 }
@@ -426,6 +423,7 @@ export async function adjudicatePortraitEvidence(
     inPortrait: false,
     createdAt: nowIso,
     updatedAt: nowIso,
+    lastDecayAt: null,
     ...temporal
   }
   if (USER_CONFIRMED.has(candidate.source.type)) {

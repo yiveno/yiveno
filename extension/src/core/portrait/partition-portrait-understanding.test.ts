@@ -26,6 +26,7 @@ function fact(
     validFrom: NOW,
     validTo: partial.validTo ?? null,
     learnedAt: NOW,
+    lastDecayAt: null,
     ...partial
   })
 }

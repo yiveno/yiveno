@@ -2,6 +2,7 @@
  * 画像双时间与衰减 / 失效（定版③ · 批 C）。
  * - validFrom / validTo：何时为真（世界时间轴）
  * - learnedAt：何时得知（系统获知时间）
+ * - lastDecayAt：本证据窗口是否已降过一档（防清单重复读连降）
  * 亲写 / 导入 / 已确认永不衰减；推断按证据新鲜度降档不删行；
  * 矛盾新证据给旧推断标 validTo 失效（与 contested 有争议区分）。
  */
@@ -9,8 +10,10 @@
 import { EXCLUSIVE_CONDITION_SLOTS, type ConditionSlot } from '@/core/recall/condition-credibility'
 import {
   fillPortraitFactTemporalFields,
+  resolvePortraitFactState,
   shouldEnterPortrait,
-  type PortraitFactRecord
+  type PortraitFactRecord,
+  type PortraitFactSource
 } from '@/core/portrait/portrait-facts'
 import { resolvePortraitTrustTier } from '@/core/portrait/portrait-trust-tier'
 
@@ -33,17 +36,19 @@ const EXCLUSIVE_INVALIDATION_GAP = 0.15
 
 const USER_CONFIRMED_SOURCE_TYPES = new Set(['manual', 'imported'])
 
-/** 给缺双时间字段的行补齐（幂等）。 */
+/** 给缺双时间字段的行补齐（幂等）；lastDecayAt 缺省 → null。 */
 export function hydratePortraitFactTemporal(fact: PortraitFactRecord): PortraitFactRecord {
   const filled = fillPortraitFactTemporalFields(fact)
+  const lastDecayAt = fact.lastDecayAt === undefined ? null : fact.lastDecayAt
   if (
     fact.validFrom === filled.validFrom &&
     fact.validTo === filled.validTo &&
-    fact.learnedAt === filled.learnedAt
+    fact.learnedAt === filled.learnedAt &&
+    fact.lastDecayAt === lastDecayAt
   ) {
     return fact
   }
-  return { ...fact, ...filled }
+  return { ...fact, ...filled, lastDecayAt }
 }
 
 /** 是否仍「为真」：validTo 为空或尚未到期；invalid 态亦视为失效。 */
@@ -75,6 +80,23 @@ export function latestPortraitEvidenceAt(fact: PortraitFactRecord): string {
   return latest ?? fact.learnedAt ?? fact.createdAt
 }
 
+/**
+ * 按证据源分数重算可信度（不受衰减封顶分锁死）。
+ * 归并恢复档位用：sources[].score 仍是观察时快照。
+ */
+export function recalculatePortraitCredibilityFromSources(
+  sources: readonly PortraitFactSource[],
+  floor = 0
+): number {
+  let max = floor
+  for (const source of sources) {
+    if (source.score > max) {
+      max = source.score
+    }
+  }
+  return max
+}
+
 /** 亲写 / 导入 / 已确认 / 有争议 / 已失效 → 不衰减。 */
 export function isPortraitFactDecayExempt(fact: PortraitFactRecord): boolean {
   if (fact.state === 'invalid' || fact.state === 'contested') {
@@ -89,6 +111,7 @@ export function isPortraitFactDecayExempt(fact: PortraitFactRecord): boolean {
 
 /**
  * 推断长期无新证据：已佐证→未确认（一档）；已核实且非用户确认→已佐证。
+ * 同一证据窗口（latestEvidence ≤ lastDecayAt）只降一次，清单重复读不连降。
  * 不改 validFrom / learnedAt；不删行。
  */
 export function applyPortraitInferenceDecay(
@@ -111,12 +134,23 @@ export function applyPortraitInferenceDecay(
     return fact
   }
 
+  // 本证据窗口已降过一档 → 不再连降（重复 LIST / 同 tick 二次套用）
+  if (fact.lastDecayAt != null && fact.lastDecayAt !== '') {
+    const lastDecayMs = Date.parse(fact.lastDecayAt)
+    if (Number.isFinite(lastDecayMs) && latestMs <= lastDecayMs) {
+      return fact
+    }
+  }
+
+  const nowIso = new Date(nowMs).toISOString()
+
   if (fact.state === 'corroborated' || (fact.credibility >= 0.6 && fact.credibility < 0.8)) {
     const credibility = Math.min(fact.credibility, DECAY_UNCONFIRMED_SCORE_CAP)
     const draft: PortraitFactRecord = {
       ...fact,
       credibility,
       state: 'unconfirmed',
+      lastDecayAt: nowIso,
       inPortrait: false
     }
     draft.inPortrait = shouldEnterPortrait(draft)
@@ -129,6 +163,7 @@ export function applyPortraitInferenceDecay(
       ...fact,
       credibility,
       state: 'corroborated',
+      lastDecayAt: nowIso,
       inPortrait: false
     }
     draft.inPortrait = shouldEnterPortrait(draft)
@@ -136,6 +171,32 @@ export function applyPortraitInferenceDecay(
   }
 
   return fact
+}
+
+/**
+ * 新证据入档后恢复：按 sources 分数重算档位，并清 lastDecayAt。
+ * 供归并路径调用，避免衰减封顶分永久锁死。
+ */
+export function restorePortraitFactAfterNewEvidence(
+  fact: PortraitFactRecord,
+  sources: readonly PortraitFactSource[],
+  nowIso: string,
+  options: { forceVerified?: boolean; keepContested?: boolean } = {}
+): Pick<PortraitFactRecord, 'credibility' | 'state' | 'lastDecayAt' | 'validTo' | 'updatedAt'> {
+  const credibility = recalculatePortraitCredibilityFromSources(sources, 0)
+  let state = resolvePortraitFactState(credibility)
+  if (options.forceVerified === true) {
+    state = 'verified'
+  } else if (options.keepContested === true && fact.state === 'contested') {
+    state = 'contested'
+  }
+  return {
+    credibility: options.forceVerified === true ? Math.max(credibility, 0.8) : credibility,
+    state,
+    lastDecayAt: null,
+    validTo: null,
+    updatedAt: nowIso
+  }
 }
 
 /**

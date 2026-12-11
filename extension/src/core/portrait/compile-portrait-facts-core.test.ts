@@ -91,7 +91,8 @@ describe('compilePortraitFactsCore', () => {
       updatedAt: NOW_ISO,
       validFrom: NOW_ISO,
       validTo: null,
-      learnedAt: NOW_ISO
+      learnedAt: NOW_ISO,
+      lastDecayAt: null
     }
     const result = await compilePortraitFactsCore({
       ownerId: OWNER,
@@ -154,7 +155,8 @@ describe('compilePortraitFactsCore', () => {
         updatedAt: NOW_ISO,
         validFrom: NOW_ISO,
         validTo: null,
-        learnedAt: NOW_ISO
+        learnedAt: NOW_ISO,
+        lastDecayAt: null
       },
       {
         id: `${OWNER}\0timeRange\0last_month`,
@@ -169,7 +171,8 @@ describe('compilePortraitFactsCore', () => {
         updatedAt: NOW_ISO,
         validFrom: NOW_ISO,
         validTo: null,
-        learnedAt: NOW_ISO
+        learnedAt: NOW_ISO,
+        lastDecayAt: null
       }
     ]
     const result = await compilePortraitFactsCore({

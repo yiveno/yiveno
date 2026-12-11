@@ -69,9 +69,61 @@ function userFact(value: string): PortraitFactRecord {
     updatedAt: NOW,
     validFrom: NOW,
     validTo: null,
-    learnedAt: NOW
+    learnedAt: NOW,
+    lastDecayAt: null
   }
 }
+
+describe('adjudicatePortraitEvidence · 衰减后新证据恢复', () => {
+  it('衰减封顶分后归并按源分数恢复已佐证并清 lastDecayAt', async () => {
+    const id = buildPortraitFactId(OWNER, 'contentTerm', 'react')
+    const demoted: PortraitFactRecord = {
+      id,
+      ownerId: OWNER,
+      slot: 'contentTerm',
+      value: 'React',
+      credibility: 0.59,
+      state: 'unconfirmed',
+      sources: [
+        { type: 'inference', ref: 'old', score: 0.7, observedAt: '2026-06-01T00:00:00.000Z' }
+      ],
+      inPortrait: false,
+      createdAt: NOW,
+      updatedAt: NOW,
+      validFrom: NOW,
+      validTo: null,
+      learnedAt: NOW,
+      lastDecayAt: NOW
+    }
+    const decision = await adjudicatePortraitEvidence({
+      candidate: {
+        ownerId: OWNER,
+        slot: 'contentTerm',
+        value: 'React',
+        source: {
+          type: 'inference',
+          ref: 'fresh',
+          score: PORTRAIT_INFERENCE_INITIAL,
+          observedAt: NOW
+        },
+        initialCredibility: PORTRAIT_INFERENCE_INITIAL,
+        channel: 'inference'
+      },
+      existing: [demoted],
+      tombstones: [],
+      preferenceText: '',
+      nowIso: NOW
+    })
+    expect(decision.action).toBe('upsert')
+    if (decision.action !== 'upsert') {
+      return
+    }
+    expect(decision.created).toBe(false)
+    expect(decision.record.lastDecayAt).toBeNull()
+    expect(decision.record.credibility).toBe(0.7)
+    expect(decision.record.state).toBe('corroborated')
+  })
+})
 
 function tombstone(value: string): PortraitTombstoneRecord {
   return {
@@ -252,7 +304,8 @@ describe('adjudicatePortraitEvidence', () => {
       updatedAt: NOW,
       validFrom: NOW,
       validTo: null,
-      learnedAt: NOW
+      learnedAt: NOW,
+      lastDecayAt: null
     }
     // typescript ↔ typescriptlang：相近（包含）但确定性不同键
     const decision = await adjudicatePortraitEvidence({

@@ -249,6 +249,7 @@ export async function handleListPortraitUnderstanding(): Promise<ListPortraitUnd
         prev.validFrom !== next.validFrom ||
         prev.validTo !== next.validTo ||
         prev.learnedAt !== next.learnedAt ||
+        prev.lastDecayAt !== next.lastDecayAt ||
         prev.credibility !== next.credibility ||
         prev.state !== next.state ||
         prev.inPortrait !== next.inPortrait
