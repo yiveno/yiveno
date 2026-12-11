@@ -20,12 +20,15 @@ const {
   bumpMemoryVaultRevisionMock,
   listPreferencesByOwnerMock,
   listPortraitFactsByOwnerMock,
+  listPortraitTombstonesByOwnerMock,
   listPrefDistinctOwnerIdsMock,
   listFactDistinctOwnerIdsMock,
   putPreferencesManyMock,
   putPortraitFactsManyMock,
+  putPortraitTombstonesManyMock,
   getPreferenceByIdMock,
-  getPortraitFactByIdMock
+  getPortraitFactByIdMock,
+  getPortraitTombstoneByIdMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -43,12 +46,15 @@ const {
   bumpMemoryVaultRevisionMock: vi.fn(),
   listPreferencesByOwnerMock: vi.fn(),
   listPortraitFactsByOwnerMock: vi.fn(),
+  listPortraitTombstonesByOwnerMock: vi.fn(),
   listPrefDistinctOwnerIdsMock: vi.fn(),
   listFactDistinctOwnerIdsMock: vi.fn(),
   putPreferencesManyMock: vi.fn(),
   putPortraitFactsManyMock: vi.fn(),
+  putPortraitTombstonesManyMock: vi.fn(),
   getPreferenceByIdMock: vi.fn(),
-  getPortraitFactByIdMock: vi.fn()
+  getPortraitFactByIdMock: vi.fn(),
+  getPortraitTombstoneByIdMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -117,6 +123,14 @@ vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
     getById: getPortraitFactByIdMock,
     put: vi.fn(async (row: unknown) => row),
     putMany: putPortraitFactsManyMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    listByOwner: listPortraitTombstonesByOwnerMock,
+    getById: getPortraitTombstoneByIdMock,
+    putMany: putPortraitTombstonesManyMock
   }
 }))
 
@@ -225,9 +239,12 @@ describe('login-migration Export 往返', () => {
     bumpMemoryVaultRevisionMock.mockResolvedValue(1)
     listPreferencesByOwnerMock.mockResolvedValue([])
     listPortraitFactsByOwnerMock.mockResolvedValue([])
+    listPortraitTombstonesByOwnerMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([])
     listFactDistinctOwnerIdsMock.mockResolvedValue([])
     putPreferencesManyMock.mockResolvedValue(0)
+    putPortraitTombstonesManyMock.mockResolvedValue(0)
+    getPortraitTombstoneByIdMock.mockResolvedValue(null)
     putPortraitFactsManyMock.mockResolvedValue(0)
     getPreferenceByIdMock.mockResolvedValue(null)
     getPortraitFactByIdMock.mockResolvedValue(null)
@@ -288,6 +305,7 @@ describe('login-migration Export 往返', () => {
     const payload = await exportLoginMigrationBackup(accountId)
     expect(payload.preferences).toHaveLength(1)
     expect(payload.portraitFacts).toHaveLength(1)
+    expect(payload.portraitTombstones).toEqual([])
     const envelope = buildLocalMemoryBackupEnvelope({
       ...payload,
       exportedAt: '2026-12-05T00:00:00.000Z'
@@ -297,6 +315,7 @@ describe('login-migration Export 往返', () => {
     expect(envelope.sourceOwnerIds).toBeUndefined()
     expect(envelope.preferences).toHaveLength(1)
     expect(envelope.portraitFacts).toHaveLength(1)
+    expect(envelope.portraitTombstones).toEqual([])
 
     const content = JSON.stringify(envelope)
     const parsed = parseLocalMemoryBackup(content)
@@ -458,6 +477,7 @@ describe('login-migration Export 往返', () => {
     expect(payload.sourceOwnerIds).toEqual([localProfileId, orphanId])
     expect(payload.preferences).toHaveLength(2)
     expect(payload.portraitFacts).toHaveLength(2)
+    expect(payload.portraitTombstones).toEqual([])
     expect(payload.memoryNotesMeta).toMatchObject({
       ownerId: localProfileId,
       noteHitCounts: { [noteA.id]: 2, [noteB.id]: 5 },
@@ -474,6 +494,7 @@ describe('login-migration Export 往返', () => {
     expect(envelope.sourceOwnerIds).toEqual([localProfileId, orphanId])
     expect(envelope.preferences).toHaveLength(2)
     expect(envelope.portraitFacts).toHaveLength(2)
+    expect(envelope.portraitTombstones).toEqual([])
 
     const content = JSON.stringify(envelope)
     const parsed = parseLocalMemoryBackup(content)
@@ -482,6 +503,7 @@ describe('login-migration Export 往返', () => {
     expect(parsed.memoryNotes).toHaveLength(2)
     expect(parsed.preferences).toHaveLength(2)
     expect(parsed.portraitFacts).toHaveLength(2)
+    expect(parsed.portraitTombstones).toEqual([])
 
     countByOwnerMock.mockResolvedValue(2)
     const result = await importLocalMemoryBackup({ content })

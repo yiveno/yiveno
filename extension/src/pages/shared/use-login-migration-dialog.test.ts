@@ -112,7 +112,8 @@ describe('useLoginMigrationDialog action 置位', () => {
       memoryNotesMeta: null,
       sourceOwnerIds: ['owner-1'],
       preferences: [{ id: 'p1' }],
-      portraitFacts: [{ id: 'f1' }]
+      portraitFacts: [{ id: 'f1' }],
+      portraitTombstones: []
     })
     await pending
 
@@ -126,7 +127,8 @@ describe('useLoginMigrationDialog action 置位', () => {
         memoryNotesMeta: null,
         sourceOwnerIds: ['owner-1'],
         preferences: [{ id: 'p1' }],
-        portraitFacts: [{ id: 'f1' }]
+        portraitFacts: [{ id: 'f1' }],
+        portraitTombstones: []
       })
     )
   })

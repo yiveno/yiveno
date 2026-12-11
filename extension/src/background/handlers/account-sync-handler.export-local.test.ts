@@ -8,7 +8,8 @@ const {
   listByOwnerUpdatedMock,
   getMetaMock,
   listPreferencesMock,
-  listPortraitFactsMock
+  listPortraitFactsMock,
+  listPortraitTombstonesMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -17,7 +18,8 @@ const {
   listByOwnerUpdatedMock: vi.fn(),
   getMetaMock: vi.fn(),
   listPreferencesMock: vi.fn(),
-  listPortraitFactsMock: vi.fn()
+  listPortraitFactsMock: vi.fn(),
+  listPortraitTombstonesMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -58,6 +60,12 @@ vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    listByOwner: listPortraitTombstonesMock
+  }
+}))
+
 import { handleExportLocalMemory } from '@/background/handlers/account-sync-handler'
 
 const LOCAL_PROFILE = {
@@ -89,6 +97,7 @@ describe('handleExportLocalMemory', () => {
     getMetaMock.mockResolvedValue(SAMPLE_META)
     listPreferencesMock.mockResolvedValue([])
     listPortraitFactsMock.mockResolvedValue([])
+    listPortraitTombstonesMock.mockResolvedValue([])
   })
 
   it('成功返回 items + notes + meta，且 listAll 含软删；剥 embedding', async () => {
@@ -201,7 +210,8 @@ describe('handleExportLocalMemory', () => {
       memoryNotes: [],
       memoryNotesMeta: null,
       preferences: [],
-      portraitFacts: []
+      portraitFacts: [],
+      portraitTombstones: []
     })
   })
 })

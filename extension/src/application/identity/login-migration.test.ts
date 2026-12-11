@@ -20,6 +20,7 @@ const {
   getMetaMock,
   listPreferencesByOwnerMock,
   listPortraitFactsByOwnerMock,
+  listPortraitTombstonesByOwnerMock,
   listPrefDistinctOwnerIdsMock,
   listFactDistinctOwnerIdsMock
 } = vi.hoisted(() => ({
@@ -42,6 +43,7 @@ const {
   getMetaMock: vi.fn(),
   listPreferencesByOwnerMock: vi.fn(),
   listPortraitFactsByOwnerMock: vi.fn(),
+  listPortraitTombstonesByOwnerMock: vi.fn(),
   listPrefDistinctOwnerIdsMock: vi.fn(),
   listFactDistinctOwnerIdsMock: vi.fn()
 }))
@@ -117,6 +119,12 @@ vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    listByOwner: listPortraitTombstonesByOwnerMock
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -143,6 +151,7 @@ describe('login-migration', () => {
     vi.clearAllMocks()
     listPreferencesByOwnerMock.mockResolvedValue([])
     listPortraitFactsByOwnerMock.mockResolvedValue([])
+    listPortraitTombstonesByOwnerMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([])
     listFactDistinctOwnerIdsMock.mockResolvedValue([])
     getOrCreateLocalProfileMock.mockResolvedValue({
