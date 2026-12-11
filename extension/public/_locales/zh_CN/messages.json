@@ -1169,12 +1169,6 @@
       }
     }
   },
-  "settings_account_security": {
-    "message": "设备与登录"
-  },
-  "settings_account_security_hint": {
-    "message": "查看用本账号登录的设备"
-  },
   "settings_account_devices_heading": {
     "message": "设备"
   },

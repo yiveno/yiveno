@@ -325,8 +325,6 @@ export const MESSAGE_KEYS = [
   'settings_account_plan',
   'settings_account_plan_hint',
   'settings_account_plan_nav_aria',
-  'settings_account_security',
-  'settings_account_security_hint',
   'settings_account_devices_heading',
   'settings_account_devices_current',
   'settings_account_devices_last_seen',

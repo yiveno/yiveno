@@ -187,7 +187,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     openSignOutDialog: vi.fn(),
     openDeleteAccountDialog: vi.fn(),
     loadAccountDevices: vi.fn(),
-    openAccountDevicesSection: vi.fn(),
     startRenameAccountDevice: vi.fn(),
     cancelRenameAccountDevice: vi.fn(),
     saveRenameAccountDevice: vi.fn(),

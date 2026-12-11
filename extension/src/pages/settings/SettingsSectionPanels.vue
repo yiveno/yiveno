@@ -78,7 +78,6 @@ const {
   accountDeviceRenameDraft,
   accountDeviceRenameError,
   loadAccountDevices,
-  openAccountDevicesSection,
   startRenameAccountDevice,
   cancelRenameAccountDevice,
   saveRenameAccountDevice,
@@ -816,16 +815,6 @@ const syncLastPulledAtLabel = computed(() => {
                   </span>
                 </template>
               </AppFieldRow>
-
-              <AppFieldRow
-                v-if="signedIn && !isAnonymous"
-                variant="nav"
-                :label="t('settings_account_security')"
-                :hint="t('settings_account_security_hint')"
-                :title="t('settings_account_security')"
-                :aria-label="t('settings_account_security')"
-                @click="openAccountDevicesSection"
-              />
             </div>
           </section>
 

@@ -1169,12 +1169,6 @@
       }
     }
   },
-  "settings_account_security": {
-    "message": "Devices & sign-in"
-  },
-  "settings_account_security_hint": {
-    "message": "See devices signed in with this account"
-  },
   "settings_account_devices_heading": {
     "message": "Devices"
   },

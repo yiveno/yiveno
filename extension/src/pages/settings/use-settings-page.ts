@@ -1721,18 +1721,6 @@ export function useSettingsPage() {
     }
   }
 
-  /** 安全行：切到账户区并滚到设备列表。 */
-  function openAccountDevicesSection(): void {
-    if (activeSection.value !== 'account') {
-      activeSection.value = 'account'
-    }
-    void nextTick().then(() => {
-      const el = document.getElementById(SETTINGS_HASH_ACCOUNT_DEVICES)
-      if (!el) return
-      el.scrollIntoView({ block: 'center', behavior: resolveScrollBehavior('smooth') })
-    })
-  }
-
   function startRenameAccountDevice(device: AccountDeviceListItem): void {
     accountDeviceRenameId.value = device.deviceId
     accountDeviceRenameDraft.value = device.name
@@ -2650,7 +2638,6 @@ export function useSettingsPage() {
     managePlanBusy,
     managePlanError,
     loadAccountDevices,
-    openAccountDevicesSection,
     startRenameAccountDevice,
     cancelRenameAccountDevice,
     saveRenameAccountDevice,
