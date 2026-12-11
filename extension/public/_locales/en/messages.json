@@ -4493,9 +4493,6 @@
   "settings_personalization_block_notes": {
     "message": "My preferences"
   },
-  "settings_personalization_notes_hint": {
-    "message": "This note stays on this device. It is not used in find ranking or understanding prompts."
-  },
   "settings_personalization_note_source": {
     "message": "$1 · $2"
   },

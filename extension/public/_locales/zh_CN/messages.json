@@ -4493,9 +4493,6 @@
   "settings_personalization_block_notes": {
     "message": "我的偏好"
   },
-  "settings_personalization_notes_hint": {
-    "message": "这段说明只留在本机，不会进入找东西排序或理解提示。"
-  },
   "settings_personalization_note_source": {
     "message": "$1 · $2"
   },

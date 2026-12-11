@@ -808,10 +808,6 @@ watch(importPaste, () => {
           </AppButton>
         </div>
         <div class="settings-group__card">
-          <p class="settings-field-row__hint settings-field-row__hint--block">
-            {{ t('settings_personalization_notes_hint') }}
-          </p>
-
           <!-- 首帧直出标签+文本域同几何；loading 仅禁用，零文案占位、零重排 -->
           <label class="settings-field-row__label" for="personalization-canonical">
             {{ t('settings_personalization_write_label') }}

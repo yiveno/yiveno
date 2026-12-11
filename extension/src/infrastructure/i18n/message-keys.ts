@@ -1171,7 +1171,6 @@ export const MESSAGE_KEYS = [
   'settings_personalization_note_source',
   'settings_personalization_notes_count',
   'settings_personalization_notes_count_value',
-  'settings_personalization_notes_hint',
   'settings_personalization_paste_placeholder',
   'settings_personalization_preview',
   'settings_personalization_privacy_ai',
