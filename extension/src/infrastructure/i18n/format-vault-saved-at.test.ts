@@ -43,22 +43,25 @@ describe('formatLocalizedDateTime', () => {
     getUILanguageMock.mockReturnValue('en-US')
   })
 
-  it('en：含年月日与时间，非原始 ISO', () => {
+  it('en：含年月日与时分，非原始 ISO', () => {
     getUILanguageMock.mockReturnValue('en-US')
     const label = formatLocalizedDateTime('2026-12-08T09:59:07.072Z')
     expect(label).toMatch(/2026/)
     expect(label).toMatch(/Dec/)
     expect(label).toMatch(/8/)
+    // 本地时区换算后须含时分（如 5:59 PM）；不锁死具体时区数字
+    expect(label).toMatch(/\d{1,2}:\d{2}/)
     expect(label).not.toContain('T')
     expect(label).not.toContain('Z')
   })
 
-  it('zh_CN：含年月日与时间，非原始 ISO', () => {
+  it('zh_CN：含年月日与时分，非原始 ISO', () => {
     getUILanguageMock.mockReturnValue('zh-CN')
     const label = formatLocalizedDateTime('2026-12-08T09:59:07.072Z')
     expect(label).toMatch(/2026/)
     expect(label).toMatch(/12/)
     expect(label).toMatch(/8/)
+    expect(label).toMatch(/\d{1,2}:\d{2}/)
     expect(label).not.toContain('T09:59:07')
     expect(label).not.toContain('.072Z')
   })

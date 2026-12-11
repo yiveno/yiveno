@@ -330,22 +330,16 @@ const proPlanPriceLabel = computed(() => {
 })
 
 /**
- * 用量限额重置日（本地时区仅日期）；非法 / 缺失 → null（整行不渲染）。
+ * 用量限额重置时刻（本地时区年月日+时分，与同步时间行同口径）；
+ * 非法 / 缺失 → null（整行不渲染；禁止客户端推导）。
  */
 const quotaResetsAtLabel = computed(() => {
   const raw = hostedQuotaResetsAt.value
   if (!raw) {
     return null
   }
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return date.toLocaleDateString(getUILanguage(), {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  })
+  const label = formatLocalizedDateTime(raw)
+  return label || null
 })
 
 /**
