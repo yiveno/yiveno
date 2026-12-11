@@ -128,6 +128,24 @@ export function scanPortraitTombstonesForClearedFromText(
 }
 
 /**
+ * 解析/自动提炼侧：仍被墓碑门拦截的主题键（规范化）。
+ * 已 cleared 且当前文本含该主题 → 不在集合内（允许候选进入写芯片复活）。
+ */
+export function collectActivelySuppressedPortraitThemeValues(
+  tombstones: readonly PortraitTombstoneRecord[],
+  currentPreferenceText: string
+): Set<string> {
+  const out = new Set<string>()
+  for (const row of tombstones) {
+    const gate = isPortraitThemeSuppressedByTombstone(row, currentPreferenceText)
+    if (gate.suppressed) {
+      out.add(normalizePortraitValue(row.value))
+    }
+  }
+  return out
+}
+
+/**
  * 墓碑是否仍抑制写入。
  * 复活条件：删除后亲写文本 diff 新增该主题——
  * - 删除时不在文本中：当前文本首次出现 → 可复活

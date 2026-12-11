@@ -77,7 +77,8 @@ export function buildPreferenceImportStatementTexts(
 }
 
 /**
- * 用抑制规则标注候选：命中则标 suppressed 且默认不勾（禁止静默复活）。
+ * 用仍生效的抑制主题标注候选：命中则标 suppressed（自动提炼会跳过）。
+ * suppressedValues 须已按当前亲写文本过墓碑门（cleared 后写回主题不得再标 suppressed）。
  */
 export function applyPreferenceImportSuppressions(
   candidates: readonly PreferenceImportCandidate[],

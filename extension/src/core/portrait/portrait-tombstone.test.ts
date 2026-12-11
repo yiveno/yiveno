@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  collectActivelySuppressedPortraitThemeValues,
   hashPreferenceTextVersion,
   isPortraitThemeSuppressedByTombstone,
   preferenceTextContainsTheme,
@@ -77,5 +78,18 @@ describe('portrait-tombstone', () => {
     expect(updates).toHaveLength(1)
     expect(updates[0]?.value).toBe('typescript')
     expect(updates[0]?.clearedFromText).toBe(true)
+  })
+
+  it('主动抑制集：cleared 且文本已含主题 → 不进 suppressed', () => {
+    const rows = [
+      tomb({ value: 'typescript', themeInTextAtDelete: true, clearedFromText: true }),
+      tomb({ value: 'rust', themeInTextAtDelete: true, clearedFromText: false })
+    ]
+    const active = collectActivelySuppressedPortraitThemeValues(
+      rows,
+      '关注主题：\n- TypeScript\n- Rust'
+    )
+    expect(active.has('typescript')).toBe(false)
+    expect(active.has('rust')).toBe(true)
   })
 })

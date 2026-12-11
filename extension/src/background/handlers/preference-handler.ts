@@ -16,8 +16,8 @@ import {
   parsePreferenceImportPaste,
   PreferenceAiParseProposalSchema
 } from '@/core/preferences/parse-preference-import'
-import { normalizePortraitValue } from '@/core/portrait/portrait-facts'
 import type { PortraitFactRecord } from '@/core/portrait/portrait-facts'
+import { collectActivelySuppressedPortraitThemeValues } from '@/core/portrait/portrait-tombstone'
 import type { DeletePortraitUnderstandingMode } from '@/core/preferences/delete-portrait-understanding-mode'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { ensurePortraitSuppressionsMigratedToTombstones } from '@/infrastructure/storage/migrate-portrait-suppressions-to-tombstones'
@@ -291,10 +291,17 @@ export async function handleClearAllPortraitUnderstanding(): Promise<ClearAllPor
   }
 }
 
-async function loadTombstonedPreferenceValues(ownerId: string): Promise<Set<string>> {
+/**
+ * 仍被墓碑门拦截的主题（按当前亲写文本判定）。
+ * 禁止：凡有墓碑一律 suppressed——cleared 后写回主题须能进自动提炼候选。
+ */
+async function loadActivelySuppressedPreferenceValues(
+  ownerId: string,
+  preferenceText: string
+): Promise<Set<string>> {
   await ensurePortraitSuppressionsMigratedToTombstones(ownerId)
   const tombs = await portraitTombstonesRepository.listByOwner(ownerId)
-  return new Set(tombs.map(t => normalizePortraitValue(t.value)))
+  return collectActivelySuppressedPortraitThemeValues(tombs, preferenceText)
 }
 
 export async function handleParsePreferenceImport(payload: {
@@ -306,7 +313,7 @@ export async function handleParsePreferenceImport(payload: {
   const startedAt = flowStart('Preferences', 'PARSE_PREFERENCE_IMPORT')
   try {
     const ownerId = await getCurrentOwnerId()
-    const suppressedValues = await loadTombstonedPreferenceValues(ownerId)
+    const suppressedValues = await loadActivelySuppressedPreferenceValues(ownerId, payload.text)
     const parsed = parsePreferenceImportPaste(payload.text)
     if (parsed.kind === 'template') {
       const candidates = applyPreferenceImportSuppressions(parsed.candidates, suppressedValues)
