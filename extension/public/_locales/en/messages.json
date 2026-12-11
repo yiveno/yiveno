@@ -4373,6 +4373,9 @@
   "common_cancel": {
     "message": "Cancel"
   },
+  "common_close": {
+    "message": "Close"
+  },
   "settings_sign_out_clear_confirm_title": {
     "message": "Sign out and wipe this vault?"
   },

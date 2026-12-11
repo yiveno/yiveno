@@ -4373,6 +4373,9 @@
   "common_cancel": {
     "message": "取消"
   },
+  "common_close": {
+    "message": "关闭"
+  },
   "settings_sign_out_clear_confirm_title": {
     "message": "退出并清空此账号金库？"
   },

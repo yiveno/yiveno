@@ -493,20 +493,21 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **何时不用：** 能用 inline 编辑、toast、侧栏说明解决的，不弹 Modal。
 
-**结构（固定）：** 遮罩（`var(--overlay-scrim)`）→ 卡片（`--surface-card` + `--shadow-ink-md`）→ 标题 → 可选说明 → 内容 slot → 错误 → actions（`AppButton`）。
+**结构（固定）：** 遮罩（`var(--overlay-scrim)`）→ 卡片（`--surface-card` + `--shadow-ink-md`）→ 标题行（标题 + **可选**右上角关闭 X）→ 可选说明 → 内容 slot → 错误 → actions（`AppButton`）。
 
 **尺寸：** `sm` = 420px（默认）；`md` = 520px（多选项，如 Sign out）。
 
-**交互（必须 · v1.29 裁决）：**
+**交互（必须 · v1.29 裁决；关闭 X · 2026-12-11）：**
 
-| 行为           | 默认                                                                                                                              |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Esc 关闭       | ✅（`loading` 时禁用）                                                                                                            |
-| Tab 焦点陷阱   | ✅                                                                                                                                |
-| 关闭后焦点还原 | ✅                                                                                                                                |
-| **点遮罩关闭** | **默认 ❌**（须显式 Cancel / 操作按钮 / Esc）。**仅**纯只读浏览弹窗可**显式放行**（opt-in prop）；确认 / 表单 / 不可逆 **一律禁** |
-| 页脚按钮序     | **右对齐**：左 = 取消（`outlined` / `text`）；右 = 主操作（`filled`）。不可逆主操作 **必** `tone="danger"`                        |
-| 危险确认初焦   | 初始焦点落**取消**（防误触）                                                                                                      |
+| 行为             | 默认                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Esc 关闭         | ✅（`loading` 时禁用）                                                                                                                     |
+| Tab 焦点陷阱     | ✅                                                                                                                                         |
+| 关闭后焦点还原   | ✅                                                                                                                                         |
+| **点遮罩关闭**   | **默认 ❌**（须显式 Cancel / 操作按钮 / Esc / 可选 X）。**仅**纯只读浏览弹窗可**显式放行**（opt-in prop）；确认 / 表单 / 不可逆 **一律禁** |
+| **右上角关闭 X** | **默认 ❌**（`showCloseButton` opt-in）；无页脚取消又需鼠标可见关闭时开启；`loading` 时禁用；`common_close` aria                           |
+| 页脚按钮序       | **右对齐**：左 = 取消（`outlined` / `text`）；右 = 主操作（`filled`）。不可逆主操作 **必** `tone="danger"`                                 |
+| 危险确认初焦     | 初始焦点落**取消**（防误触）                                                                                                               |
 
 **禁止：**
 
@@ -883,7 +884,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | **AppMenuButton**                          | 触发器圆角 `--radius`（批 **2C**）；`filled` / `tonal` / `outlined` / `text`；菜单项 `--radius-sm`；面板 `--radius`                                                    | 无项不挂                      | —                                                                 | —                                                      | disabled → `--disabled-filter`（对齐 AppButton；**取代**中性 chrome）    | **点击 / 键盘**展开（禁悬停预展开） | 键盘箭头/Esc              | `aria-expanded`         |
 | **AppFieldRow**（批 **2B** 已落地）        | 左 copy（标题+说明）/ 右 value；`variant=nav` 整行 button + `chevron_right`；类名兼容 `settings-field-row*`                                                            | 无控件值                      | 数值位占位                                                        | 行内错误文案                                           | 控件 disabled                                                            | nav：既有 chrome hover              | nav：整行 focus-ring      | —                       |
 | **AppVaultItemCard / RecallResultCard**    | Vault：行高 71、圆角 `--radius-lg`、边 `--border`；Recall：底 `--surface-white`/`card`、同 hover chrome                                                                | 列表空走 `AppEmptyState`      | 镜像骨架 / 刷新遮罩（§6.2.5/11）                                  | —                                                      | 多选时行操作隐藏                                                         | 列表卡 attention / 结果卡 chrome    | 键盘选中 accent 描边      | Top Pick wash；多选角标 |
-| **AppModal / AppConfirmModal**             | 遮罩 `--overlay-scrim`；面板 `--surface-card`、圆角 `--radius-lg`；sm 420 / md 520；`closeOnBackdrop` 默认 false                                                       | —                             | `loading` 禁关                                                    | `#error` `role=alert`                                  | —                                                                        | —                                   | 焦点陷阱；危险初焦取消    | —                       |
+| **AppModal / AppConfirmModal**             | 遮罩 `--overlay-scrim`；面板 `--surface-card`、圆角 `--radius-lg`；sm 420 / md 520；`closeOnBackdrop` 默认 false；`showCloseButton` 默认 false（opt-in 右上角 X）      | —                             | `loading` 禁关（含 X）                                            | `#error` `role=alert`                                  | —                                                                        | —                                   | 焦点陷阱；危险初焦取消    | —                       |
 | **AppToast**                               | raised 底、圆角 `--radius-lg`、图标 18、关钮 40×40、`pointer-events: auto`；Host **不**重复 `aria-live`                                                                | —                             | —                                                                 | tone=error → `role=alert`                              | —                                                                        | pointerenter 停表（批 **2C**）      | focusin 停表（批 **2C**） | —                       |
 
 ### 6.6 交互模式表（Normative · v1.29）

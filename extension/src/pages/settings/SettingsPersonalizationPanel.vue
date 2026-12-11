@@ -1090,12 +1090,13 @@ function toggleUnconfirmedInferred(): void {
       </section>
     </div>
 
-    <!-- 从其他 AI 导入（Gemini 形态：圆角浅灰 prompt 框 + 框内复制胶囊；无底部取消） -->
+    <!-- 从其他 AI 导入（Gemini 形态：圆角浅灰 prompt 框 + 框内复制胶囊；无底部取消；右上角 X） -->
     <AppModal
       :open="importModalOpen"
       :title="t('settings_personalization_import_modal_title')"
       :description="t('settings_personalization_import_modal_desc')"
       size="md"
+      show-close-button
       @close="closeImportModal"
     >
       <div class="settings-personalization-instruction-box">

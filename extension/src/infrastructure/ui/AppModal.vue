@@ -1,9 +1,13 @@
 <script setup lang="ts">
 /**
  * Yiveno Modal Dialog：遮罩 + 卡片 + 标题/内容/操作区；内置 Esc、焦点陷阱。
+ * 可选右上角关闭 X（showCloseButton；默认关，不改变既有弹窗）。
  */
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 
+import { t } from '@/infrastructure/i18n/t'
+import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import {
   bindModalFocusTrap,
   ensureModalFocusRestoreTracking,
@@ -34,6 +38,11 @@ const props = withDefaults(
      * 仅纯只读浏览弹窗可显式 true；确认 / 表单 / 不可逆一律禁。
      */
     closeOnBackdrop?: boolean
+    /**
+     * 右上角关闭 X（默认关）。
+     * 无页脚取消、又需鼠标可见关闭时显式开启；loading 时禁用。
+     */
+    showCloseButton?: boolean
     /** 进行中时禁止关闭 */
     loading?: boolean
   }>(),
@@ -41,6 +50,7 @@ const props = withDefaults(
     size: 'sm',
     closeOnEscape: true,
     closeOnBackdrop: false,
+    showCloseButton: false,
     loading: false
   }
 )
@@ -144,7 +154,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 点遮罩默认不关（须 closeOnBackdrop）；内容区点击不关；Esc / 操作按钮不变 -->
+  <!-- 点遮罩默认不关（须 closeOnBackdrop）；内容区点击不关；Esc / 可选 X / 操作按钮不变 -->
   <div v-if="open" class="app-modal-backdrop" @click.self="handleBackdropClick">
     <div
       ref="panelRef"
@@ -156,7 +166,20 @@ onUnmounted(() => {
       :aria-describedby="ariaDescribedBy"
       tabindex="-1"
     >
-      <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>
+      <div class="app-modal__header">
+        <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>
+        <AppIconButton
+          v-if="showCloseButton"
+          type="button"
+          class="app-modal__close"
+          :disabled="loading"
+          :title="t('common_close')"
+          :aria-label="t('common_close')"
+          @click="requestClose"
+        >
+          <AppIcon name="close" />
+        </AppIconButton>
+      </div>
       <p v-if="description" :id="descriptionId" class="app-modal__description">
         {{ description }}
       </p>
@@ -205,10 +228,26 @@ onUnmounted(() => {
   width: min(100%, 520px);
 }
 
+.app-modal__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
 .app-modal__title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-title);
   line-height: var(--leading-tight);
+}
+
+.app-modal__close {
+  flex-shrink: 0;
+
+  /* 与标题顶对齐：略负边距抵消 icon 钮热区，避免顶栏虚胖 */
+  margin: calc(var(--space-2xs) * -1) calc(var(--space-2xs) * -1) 0 0;
 }
 
 .app-modal__description {

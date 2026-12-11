@@ -7,6 +7,7 @@ export const MESSAGE_KEYS = [
   'app_description',
   'app_toast_dismiss',
   'common_cancel',
+  'common_close',
   'manual_excerpt_open_aria',
   'manual_excerpt_title',
   'manual_excerpt_body_label',
