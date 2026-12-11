@@ -3,14 +3,29 @@ import { z } from 'zod'
 import type { UserSettings } from '@/core/settings/user-settings-model'
 import {
   DEFAULT_USER_SETTINGS,
+  normalizePreferredName,
+  PREFERRED_NAME_MAX_LENGTH,
   USER_SETTINGS_STORAGE_KEY
 } from '@/core/settings/user-settings-model'
 
 export type { UserSettings } from '@/core/settings/user-settings-model'
-export { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY }
+export {
+  DEFAULT_USER_SETTINGS,
+  normalizePreferredName,
+  PREFERRED_NAME_MAX_LENGTH,
+  USER_SETTINGS_STORAGE_KEY
+}
 
 /** 用户可配置项（Settings 页写入）— Zod 校验。 */
 export const UserSettingsSchema = z.object({
+  /**
+   * 本地称呼：陪伴取名唯一来源；默认空；纯空白按无值。
+   * 不进云同步 / 账号数据。
+   */
+  preferredName: z.preprocess(
+    value => normalizePreferredName(value),
+    z.string().max(PREFERRED_NAME_MAX_LENGTH)
+  ),
   /** 划词后显示保存浮层。 */
   selectionToolbarEnabled: z.boolean(),
   /**
@@ -100,6 +115,9 @@ export const UserSettingsSchema = z.object({
  * patch 必须用不带 default 的 schema，避免误写整表。
  */
 export const UserSettingsPatchSchema = z.object({
+  preferredName: z
+    .preprocess(value => normalizePreferredName(value), z.string().max(PREFERRED_NAME_MAX_LENGTH))
+    .optional(),
   selectionToolbarEnabled: z.boolean().optional(),
   aiFeaturesEnabled: z.boolean().optional(),
   contentExtractEnabled: z.boolean().optional(),

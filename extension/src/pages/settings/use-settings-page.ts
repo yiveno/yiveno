@@ -285,6 +285,13 @@ export function useSettingsPage() {
   const subscriptionState = ref<SettingsLoadState>('loading')
   const accountEmail = ref('')
   const accountDisplayName = ref('')
+  /** 本地称呼（陪伴取名）；与账号 displayName 解耦。 */
+  const preferredName = ref('')
+  /** 称呼行内编辑态 */
+  const preferredNameEditing = ref(false)
+  const preferredNameDraft = ref('')
+  const preferredNameError = ref('')
+  const savingPreferredName = ref(false)
   /** device session 匿名试用 */
   const isAnonymous = ref(false)
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
@@ -753,6 +760,7 @@ export function useSettingsPage() {
       }
 
       selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
+      preferredName.value = response.settings.preferredName
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
@@ -1716,6 +1724,46 @@ export function useSettingsPage() {
     accountDeviceRenameError.value = ''
   }
 
+  /** 开始编辑本地称呼。 */
+  function startEditPreferredName(): void {
+    preferredNameDraft.value = preferredName.value
+    preferredNameError.value = ''
+    preferredNameEditing.value = true
+  }
+
+  /** 取消称呼编辑。 */
+  function cancelEditPreferredName(): void {
+    preferredNameEditing.value = false
+    preferredNameDraft.value = ''
+    preferredNameError.value = ''
+  }
+
+  /**
+   * 保存称呼（空/纯空白 = 清空）。
+   * pending + 真实成功/失败收口；只写本机 userSettings。
+   */
+  async function savePreferredName(): Promise<void> {
+    if (savingPreferredName.value) {
+      return
+    }
+    savingPreferredName.value = true
+    preferredNameError.value = ''
+    try {
+      const response = await updateUserSettings({ preferredName: preferredNameDraft.value })
+      if (!response.ok) {
+        preferredNameError.value = tSettingsError(response.errorCode)
+        return
+      }
+      preferredName.value = response.settings.preferredName
+      preferredNameEditing.value = false
+      preferredNameDraft.value = ''
+    } catch {
+      preferredNameError.value = t('settings_error_update')
+    } finally {
+      savingPreferredName.value = false
+    }
+  }
+
   async function saveRenameAccountDevice(): Promise<void> {
     const deviceId = accountDeviceRenameId.value
     if (!deviceId || accountDevicesBusyId.value) return
@@ -2477,6 +2525,14 @@ export function useSettingsPage() {
 
   return {
     accountDisplayName,
+    preferredName,
+    preferredNameEditing,
+    preferredNameDraft,
+    preferredNameError,
+    savingPreferredName,
+    startEditPreferredName,
+    cancelEditPreferredName,
+    savePreferredName,
     accountEmail,
     websiteAccountMismatch,
     accountDevices,

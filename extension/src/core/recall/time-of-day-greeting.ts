@@ -30,14 +30,15 @@ export function resolveTimeOfDayPeriod(now: Date = new Date()): TimeOfDayPeriod 
 }
 
 /**
- * 生成空态问候语。有展示名时带名；无名则仅时段问候。
+ * 生成空态问候语。有称呼（preferredName）时带名；无称呼则仅时段问候。
+ * 禁止用账号 displayName / 用户名兜底。
  */
 export function getTimeOfDayGreeting(
   translate: TranslateFn,
-  options: { displayName?: string; now?: Date } = {}
+  options: { preferredName?: string; now?: Date } = {}
 ): string {
   const period = resolveTimeOfDayPeriod(options.now ?? new Date())
-  const name = options.displayName?.trim()
+  const name = options.preferredName?.trim()
   if (name) {
     return translate(`popup_greeting_${period}_named`, name)
   }

@@ -51,12 +51,14 @@ import {
   authConnectWebsite,
   cancelRecall,
   fetchAuthState,
+  fetchUserSettings,
   getRecallPageContext,
   maybeUploadDualThreadSketch,
   probeWebsiteSignedIn,
   recallWithClue,
   ensureAnonymousSessionBackground
 } from '@/infrastructure/messaging/background-client'
+import { USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings-model'
 import {
   clearSignOutRemapNotice,
   readSignOutRemapNotice,
@@ -218,8 +220,8 @@ const showOfflineBanner = computed(() => !isBrowserOnline.value)
 const bannerStackExpanded = ref(false)
 const { error: showToastError, success: showToastSuccess } = useAppToast()
 const lastSentClue = ref('')
-/** 登录展示名；未登录或无名则空，问候退化为仅时段。 */
-const accountDisplayName = ref('')
+/** 本地称呼（preferredName）；空则问候仅时段，禁止用账号名/用户名兜底。 */
+const preferredName = ref('')
 /** 扩展绑定账号 id（对照官网 UI 桥） */
 const extensionAccountId = ref<string | null>(null)
 /** 扩展当前是否匿名占位（异账号提示豁免） */
@@ -275,7 +277,7 @@ const {
 } = useSidepanelColdStart({
   clue,
   clueInputRef,
-  accountDisplayName,
+  preferredName,
   onAutoSubmitPrefill: clueText => {
     autoSubmitPrefillClue(clueText)
   }
@@ -853,6 +855,9 @@ function handleSidePanelStorageChanged(
   if (areaName === 'local' && ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY in changes) {
     void loadGreetingIdentity()
   }
+  if (areaName === 'local' && USER_SETTINGS_STORAGE_KEY in changes) {
+    void loadPreferredName()
+  }
 }
 
 /** 清理冷却到期补触发定时器。 */
@@ -888,13 +893,26 @@ function scheduleCaptchaRetryIfNeeded(): void {
   }, ms)
 }
 
-/** 读取展示名供空态问候；无展示名时用邮箱本地段。失败不阻塞主路径。 */
+/** 读取本地称呼供空态问候；失败不阻塞主路径。 */
+async function loadPreferredName(): Promise<void> {
+  try {
+    const response = await fetchUserSettings()
+    if (!response.ok) {
+      preferredName.value = ''
+      return
+    }
+    preferredName.value = response.settings.preferredName?.trim() ?? ''
+  } catch {
+    preferredName.value = ''
+  }
+}
+
+/** 读取鉴权态（登录 / 匿名 / captcha）；与称呼解耦。失败不阻塞主路径。 */
 async function loadGreetingIdentity(): Promise<void> {
   try {
     const response = await fetchAuthState()
     if (!response.ok) {
       signedIn.value = null
-      accountDisplayName.value = ''
       extensionAccountId.value = null
       extensionIsAnonymous.value = false
       anonymousCaptchaRetryNeeded.value = false
@@ -931,17 +949,8 @@ async function loadGreetingIdentity(): Promise<void> {
         // 忽略
       }
     }
-    const fromProfile = response.displayName?.trim() ?? ''
-    if (fromProfile) {
-      accountDisplayName.value = fromProfile
-      return
-    }
-    const email = response.email?.trim() ?? ''
-    const localPart = email.includes('@') ? email.slice(0, email.indexOf('@')).trim() : ''
-    accountDisplayName.value = localPart
   } catch {
     signedIn.value = null
-    accountDisplayName.value = ''
     extensionAccountId.value = null
     extensionIsAnonymous.value = false
     anonymousCaptchaRetryNeeded.value = false
@@ -1856,6 +1865,7 @@ function handleSidePanelVisibilityChange(): void {
   void loadFirstSaveState()
   void refreshGettingStartedTabOpen()
   void loadGreetingIdentity()
+  void loadPreferredName()
   void refreshPageContextDomain()
   void refreshBookmarkIngestSetting()
   void refreshBookmarkImportSkipped()
@@ -1905,6 +1915,7 @@ onMounted(() => {
   void maybeUploadDualThreadSketch().catch(() => {
     // 忽略：上传失败不挡找东西
   })
+  void loadPreferredName()
   void (async () => {
     await loadGreetingIdentity()
     // pending 或失败态：挂载补触发后台匿名会话（每挂载至多一次；冷却由 provider 把关）

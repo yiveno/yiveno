@@ -89,6 +89,7 @@ import {
 } from '@/background/handlers/settings-handler'
 
 const fullSettings = {
+  preferredName: '',
   selectionToolbarEnabled: true,
   aiFeaturesEnabled: true,
   contentExtractEnabled: false,

@@ -146,8 +146,8 @@ export type UseSidepanelColdStartOptions = {
   clue: Ref<string>
   /** composer 实例，用于预填后聚焦。 */
   clueInputRef: Ref<{ focus: () => void } | null>
-  /** 登录展示名；未登录或无名则空，问候退化为仅时段。 */
-  accountDisplayName: Ref<string>
+  /** 本地称呼；空则问候仅时段（禁止账号名/用户名兜底）。 */
+  preferredName: Ref<string>
   /**
    * 门禁放行后自动提交预填线索。
    * 壳可稍后改写此函数（handleSendTurn 定义之后）。
@@ -245,7 +245,7 @@ export type UseSidepanelColdStartResult = {
 export function useSidepanelColdStart(
   options: UseSidepanelColdStartOptions
 ): UseSidepanelColdStartResult {
-  const { clue, clueInputRef, accountDisplayName, onAutoSubmitPrefill } = options
+  const { clue, clueInputRef, preferredName, onAutoSubmitPrefill } = options
 
   const importState = ref<ChromeBookmarkImportState | null>(null)
   /** 书签灌库开关（空库文案分流；默认关与 UserSettings 一致）。 */
@@ -675,10 +675,10 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 空线程时占位问候：按时段，有名则带名。 */
+  /** 空线程时占位问候：按时段，有称呼则带名。 */
   const idleGreeting = computed(() =>
     getTimeOfDayGreeting(t, {
-      ...(accountDisplayName.value ? { displayName: accountDisplayName.value } : {})
+      ...(preferredName.value ? { preferredName: preferredName.value } : {})
     })
   )
 

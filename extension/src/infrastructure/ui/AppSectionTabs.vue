@@ -375,14 +375,16 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   background: var(--accent);
   pointer-events: none;
-  content: '';
   transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
+  content: '';
 }
 
 /*
  * 当前项键盘聚焦时收起左缘竖条：内缩焦环与竖条同抢左缘会叠成「截断」；
  * 选中底仍由指示层承担，焦点环单独表意。
+ * :has(active:focus-visible) 必要；specificity 略超 0,4,0 上限。
  */
+/* stylelint-disable-next-line selector-max-specificity -- 见上 :has 焦环避让 */
 .app-section-tabs:has(.app-section-tabs__tab--active:focus-visible)
   .app-section-tabs__indicator::before {
   opacity: 0;

@@ -2009,13 +2009,19 @@ onUnmounted(() => {
   transition: opacity 220ms var(--motion-easing-standard);
 }
 
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input),
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:hover),
-.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:focus-within) {
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input) {
   height: 100%;
   padding: 0;
   border: none;
   border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 交互态只锁色面，不重复几何属性（stylelint no-motion-on-interaction） */
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:hover),
+.vault-toolbar-search :deep(.app-input.vault-toolbar-search-input:focus-within) {
   outline: none;
   background: transparent;
   box-shadow: none;

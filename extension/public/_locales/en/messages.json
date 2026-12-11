@@ -1140,11 +1140,29 @@
   "settings_account_details_heading": {
     "message": "Details"
   },
+  "settings_account_preferred_name": {
+    "message": "What to call you"
+  },
+  "settings_account_preferred_name_hint": {
+    "message": "Used in greetings on this device. Not synced to your account."
+  },
+  "settings_account_preferred_name_placeholder": {
+    "message": "What would you like me to call you?"
+  },
+  "settings_account_preferred_name_edit": {
+    "message": "Edit"
+  },
+  "settings_account_preferred_name_save": {
+    "message": "Save"
+  },
+  "settings_account_preferred_name_cancel": {
+    "message": "Cancel"
+  },
   "settings_account_name": {
-    "message": "Name"
+    "message": "Username"
   },
   "settings_account_name_hint": {
-    "message": "How your account is shown"
+    "message": "The username on this account"
   },
   "settings_account_email": {
     "message": "Email"

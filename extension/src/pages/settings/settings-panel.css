@@ -1047,6 +1047,23 @@ button.settings-privacy-banner__link {
   margin-top: var(--space-2xs);
 }
 
+.settings-preferred-name-row .settings-field-row__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-preferred-name-value {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.settings-preferred-name-text--empty {
+  color: var(--on-surface-muted);
+}
+
 .settings-device-row__badge {
   margin-left: var(--space-2xs);
   font-size: var(--text-caption);

@@ -97,7 +97,7 @@ function mountColdStart(): Harness {
     useSidepanelColdStart({
       clue: ref(''),
       clueInputRef: ref(null),
-      accountDisplayName: ref(''),
+      preferredName: ref(''),
       onAutoSubmitPrefill: () => undefined
     })
   )

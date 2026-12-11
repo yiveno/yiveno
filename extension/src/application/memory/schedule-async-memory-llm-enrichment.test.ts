@@ -46,6 +46,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
     resetAsyncMemoryLlmEnrichmentQueueForTests()
     vi.mocked(buildMergedMemoryEnrichment).mockReset()
     vi.mocked(getUserSettings).mockResolvedValue({
+      preferredName: '',
       selectionToolbarEnabled: true,
       aiFeaturesEnabled: true,
       contentExtractEnabled: false,
@@ -68,6 +69,7 @@ describe('runAsyncMemoryLlmEnrichment', () => {
 
   it('用户关闭 AI 时跳过', async () => {
     vi.mocked(getUserSettings).mockResolvedValue({
+      preferredName: '',
       selectionToolbarEnabled: true,
       aiFeaturesEnabled: false,
       contentExtractEnabled: false,

@@ -5,6 +5,7 @@ import {
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
+import { PREFERRED_NAME_MAX_LENGTH } from '@/core/settings/user-settings-model'
 import AppInput from '@/infrastructure/ui/AppInput.vue'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
@@ -46,6 +47,14 @@ function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): voi
 
 const {
   accountDisplayName,
+  preferredName,
+  preferredNameEditing,
+  preferredNameDraft,
+  preferredNameError,
+  savingPreferredName,
+  startEditPreferredName,
+  cancelEditPreferredName,
+  savePreferredName,
   accountEmail,
   accountSectionState,
   websiteAccountMismatch,
@@ -694,6 +703,81 @@ const syncLastPulledAtLabel = computed(() => {
           <section class="settings-group" :aria-label="t('settings_account_details_heading')">
             <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
             <div class="settings-group__card">
+              <!-- 称呼在用户名上方：本地陪伴取名，与账号 displayName 解耦 -->
+              <div
+                v-if="preferredNameEditing"
+                class="settings-field-row settings-preferred-name-row"
+              >
+                <div class="settings-field-row__copy">
+                  <p class="settings-field-row__label">
+                    {{ t('settings_account_preferred_name') }}
+                  </p>
+                  <p class="settings-field-row__hint">
+                    {{ t('settings_account_preferred_name_hint') }}
+                  </p>
+                  <AppInput
+                    v-model="preferredNameDraft"
+                    :aria-label="t('settings_account_preferred_name')"
+                    :placeholder="t('settings_account_preferred_name_placeholder')"
+                    :maxlength="PREFERRED_NAME_MAX_LENGTH"
+                    :invalid="Boolean(preferredNameError)"
+                    :error="preferredNameError || ''"
+                  />
+                  <div class="settings-device-row__actions">
+                    <AppButton
+                      type="button"
+                      variant="filled"
+                      :busy="savingPreferredName"
+                      :busy-label="t('settings_account_preferred_name_save')"
+                      @click="savePreferredName"
+                    >
+                      {{ t('settings_account_preferred_name_save') }}
+                    </AppButton>
+                    <AppButton
+                      type="button"
+                      variant="text"
+                      :disabled="savingPreferredName"
+                      @click="cancelEditPreferredName"
+                    >
+                      {{ t('settings_account_preferred_name_cancel') }}
+                    </AppButton>
+                  </div>
+                </div>
+              </div>
+              <AppFieldRow
+                v-else
+                :label="t('settings_account_preferred_name')"
+                :hint="t('settings_account_preferred_name_hint')"
+              >
+                <template #value>
+                  <template v-if="settingsState !== 'ready'">
+                    <span
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
+                  </template>
+                  <div v-else class="settings-preferred-name-value">
+                    <span
+                      class="settings-preferred-name-text"
+                      :class="{
+                        'settings-preferred-name-text--empty': !preferredName
+                      }"
+                    >
+                      {{ preferredName || t('settings_account_preferred_name_placeholder') }}
+                    </span>
+                    <AppButton
+                      type="button"
+                      variant="text"
+                      :title="t('settings_account_preferred_name_edit')"
+                      :aria-label="t('settings_account_preferred_name_edit')"
+                      @click="startEditPreferredName"
+                    >
+                      {{ t('settings_account_preferred_name_edit') }}
+                    </AppButton>
+                  </div>
+                </template>
+              </AppFieldRow>
+
               <AppFieldRow
                 v-if="signedIn && accountDisplayName"
                 :label="t('settings_account_name')"
