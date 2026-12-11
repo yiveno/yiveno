@@ -75,4 +75,17 @@ describe('partitionPortraitUnderstandingFacts', () => {
     expect(isConfirmedUnderstandingFact(inferred)).toBe(false)
     expect(isConfirmedUnderstandingFact(manual)).toBe(true)
   })
+
+  it('亲写源 contested 仍进默认展示档（有争议）', () => {
+    const contestedManual = fact({
+      id: 'cm',
+      value: 'React',
+      state: 'contested',
+      credibility: 0.8,
+      sources: [{ type: 'manual', ref: 'preference:1', score: 0.8, observedAt: NOW }]
+    })
+    const part = partitionPortraitUnderstandingFacts([contestedManual])
+    expect(part.confirmed.map(f => f.value)).toEqual(['React'])
+    expect(isConfirmedUnderstandingFact(contestedManual)).toBe(true)
+  })
 })

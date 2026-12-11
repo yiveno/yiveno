@@ -17,11 +17,16 @@ const USER_CONFIRMED_SOURCE_TYPES = new Set(['manual', 'imported'])
 
 /**
  * 将事实映射为四档展示态。
- * 用户确认源 → confirmed（最高）；否则按 state：verified→confirmed，其余同名。
+ * **有争议优先于用户确认源**（亲写否定与芯片并存时诚实展示「有争议」）；
+ * 否则用户确认源 → confirmed；再否则按 state：verified→confirmed，其余同名。
  */
 export function resolvePortraitTrustTier(fact: PortraitFactRecord): PortraitTrustTier | null {
   if (fact.state === 'invalid') {
     return null
+  }
+  // contested 盖过 manual/imported：否则芯片源永远显示「已确认」，真机否定保存无效
+  if (fact.state === 'contested') {
+    return 'contested'
   }
   if (fact.sources.some(s => USER_CONFIRMED_SOURCE_TYPES.has(s.type))) {
     return 'confirmed'

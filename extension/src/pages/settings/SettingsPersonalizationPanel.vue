@@ -357,6 +357,12 @@ async function persistDraft(): Promise<void> {
       lastSavedText: done.lastSavedText,
       resaveQueued: done.resaveQueued
     }
+    // 正文保存已跑否定 contested 同步：刷新了解清单（不等提炼/整页 reload）
+    const factRes = await listPortraitUnderstanding()
+    if (factRes.ok) {
+      facts.value = factRes.facts
+      noteCount.value = factRes.noteCount
+    }
     if (done.shouldResave) {
       scheduleAutosave()
     } else if (preference.value != null && persistedText.trim()) {
