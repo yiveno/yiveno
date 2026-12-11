@@ -2,7 +2,8 @@
 /**
  * 金库结果内容区：按 VaultResultView 渲染平铺 / 树 / 状态面。
  * 不持有 query 与类型筛选；树在有索引时保活（v-show 显隐，不重挂）。
- * 静默刷新：延迟防闪后叠模糊遮罩 + loading 图标（不用进度条）。
+ * 显式 listRefreshing：延迟防闪后叠模糊遮罩 + loading 图标（不用进度条）。
+ * ready 切 tab / 默认同视图静默重拉不置本态（见 vault-excerpt-list-loading）。
  */
 import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 

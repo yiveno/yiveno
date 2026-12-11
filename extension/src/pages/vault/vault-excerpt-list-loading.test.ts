@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   shouldClearExcerptListLoading,
+  shouldSetExcerptListLoadingOnFlatReload,
   shouldSetLoadStateReadyAfterBookmarkTree,
   shouldShowVaultListRefreshing
 } from './vault-excerpt-list-loading'
@@ -18,6 +19,17 @@ describe('shouldSetLoadStateReadyAfterBookmarkTree', () => {
   it('silent 不置 ready；非 silent 可置 ready', () => {
     expect(shouldSetLoadStateReadyAfterBookmarkTree(true)).toBe(false)
     expect(shouldSetLoadStateReadyAfterBookmarkTree(false)).toBe(true)
+  })
+})
+
+describe('shouldSetExcerptListLoadingOnFlatReload', () => {
+  it('ready 切 tab / 重拉不得置 excerptListLoading（防遮罩复发）', () => {
+    expect(shouldSetExcerptListLoadingOnFlatReload('ready')).toBe(false)
+  })
+
+  it('仅非 ready（首屏 / 错误重试）才置 excerptListLoading', () => {
+    expect(shouldSetExcerptListLoadingOnFlatReload('loading')).toBe(true)
+    expect(shouldSetExcerptListLoadingOnFlatReload('error')).toBe(true)
   })
 })
 
@@ -49,6 +61,17 @@ describe('shouldShowVaultListRefreshing', () => {
         excerptListLoading: false,
         loadState: 'ready',
         listRowCount: 3
+      })
+    ).toBe(false)
+  })
+
+  it('ready 切 tab 默认不置 excerptListLoading → 不进刷新遮罩', () => {
+    expect(shouldSetExcerptListLoadingOnFlatReload('ready')).toBe(false)
+    expect(
+      shouldShowVaultListRefreshing({
+        excerptListLoading: shouldSetExcerptListLoadingOnFlatReload('ready'),
+        loadState: 'ready',
+        listRowCount: 12
       })
     ).toBe(false)
   })

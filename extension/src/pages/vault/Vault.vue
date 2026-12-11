@@ -73,6 +73,7 @@ import { splitI18nAroundSubstitution } from '@/infrastructure/ui/app-animated-nu
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
 import {
   shouldClearExcerptListLoading,
+  shouldSetExcerptListLoadingOnFlatReload,
   shouldSetLoadStateReadyAfterBookmarkTree,
   shouldShowVaultListRefreshing
 } from '@/pages/vault/vault-excerpt-list-loading'
@@ -1174,7 +1175,11 @@ function failFlatAssetListLoad(message: string): void {
 
 async function loadFlatAssetList() {
   const requestToken = ++excerptListRequestToken
-  excerptListLoading.value = true
+  // ready 切 tab / 查询重拉：禁止置 excerptListLoading（避免模糊遮罩）；仅首屏骨架路径置位
+  const setExcerptLoading = shouldSetExcerptListLoadingOnFlatReload(loadState.value)
+  if (setExcerptLoading) {
+    excerptListLoading.value = true
+  }
   try {
     if (hasActiveVaultQuery.value) {
       const response = await searchVaultItems(buildSearchVaultPayload(VAULT_LIST_LIMIT, 0))
@@ -1242,7 +1247,7 @@ async function loadFlatAssetList() {
   } catch {
     failFlatAssetListLoad(t('vault_load_failed'))
   } finally {
-    if (shouldClearExcerptListLoading(requestToken, excerptListRequestToken)) {
+    if (setExcerptLoading && shouldClearExcerptListLoading(requestToken, excerptListRequestToken)) {
       excerptListLoading.value = false
     }
   }
@@ -1300,8 +1305,13 @@ async function loadPanel() {
       await loadBookmarkTree({ silent: keepVisible })
       return
     }
-    // 并集已在：同步切平铺，再后台静默刷新（不闪骨架）
-    if (keepVisible && applyBrowseFlatFromUnionCacheSync()) {
+    // ready：同步派生或静默重拉，禁止走会叠遮罩的 excerptListLoading 路径
+    if (keepVisible) {
+      if (applyBrowseFlatFromUnionCacheSync()) {
+        void refreshFlatListSilent()
+        return
+      }
+      // 并集未在：保持当前列表可见，后台静默对齐（零骨架 / 零遮罩）
       void refreshFlatListSilent()
       return
     }

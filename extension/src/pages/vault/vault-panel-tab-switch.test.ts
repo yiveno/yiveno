@@ -6,11 +6,13 @@ import {
 } from '@/core/memory/create-memory-item'
 import { deriveVaultResultView } from '@/pages/vault/vault-result-view'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
+import { shouldSetExcerptListLoadingOnFlatReload } from '@/pages/vault/vault-excerpt-list-loading'
 import {
   buildBrowseFlatSliceFromUnionCache,
   canSyncApplyBrowseFlatFromUnionCache,
   canSyncShowBookmarkTree,
   filterBrowseUnionToExcerptAssets,
+  resolveReadyTabSwitchLoadingFlags,
   shouldSetLoadStateLoadingOnPanelLoad
 } from '@/pages/vault/vault-panel-tab-switch'
 
@@ -44,6 +46,27 @@ describe('shouldSetLoadStateLoadingOnPanelLoad', () => {
     expect(shouldSetLoadStateLoadingOnPanelLoad('loading')).toBe(true)
     expect(shouldSetLoadStateLoadingOnPanelLoad('error')).toBe(true)
     expect(shouldSetLoadStateLoadingOnPanelLoad('ready')).toBe(false)
+  })
+})
+
+describe('resolveReadyTabSwitchLoadingFlags（防复发契约）', () => {
+  it('ready 切 tab：不得进 loadState loading，也不得进 excerptListLoading / 遮罩', () => {
+    expect(resolveReadyTabSwitchLoadingFlags('ready')).toEqual({
+      setLoadStateLoading: false,
+      setExcerptListLoading: false
+    })
+    expect(shouldSetExcerptListLoadingOnFlatReload('ready')).toBe(false)
+  })
+
+  it('首屏 / 错误重试仍可进双 loading 门', () => {
+    expect(resolveReadyTabSwitchLoadingFlags('loading')).toEqual({
+      setLoadStateLoading: true,
+      setExcerptListLoading: true
+    })
+    expect(resolveReadyTabSwitchLoadingFlags('error')).toEqual({
+      setLoadStateLoading: true,
+      setExcerptListLoading: true
+    })
   })
 })
 
@@ -216,5 +239,38 @@ describe('ready 切 tab 视图保持列表态', () => {
     })
     expect(readyTree.kind).toBe('tree')
     expect(readyTree.kind === 'loading').toBe(false)
+  })
+
+  it('ready 切 tab：listRefreshing 须为 false（零模糊遮罩）', () => {
+    const flags = resolveReadyTabSwitchLoadingFlags('ready')
+    expect(flags.setLoadStateLoading).toBe(false)
+    expect(flags.setExcerptListLoading).toBe(false)
+
+    const rows = [stubRow('a')]
+    const view = deriveVaultResultView({
+      loadState: 'ready',
+      errorMessage: '',
+      showingBookmarkTreeBrowse: false,
+      listRows: rows,
+      listTotal: 10,
+      hasActiveVaultQuery: false,
+      emptyTitle: 'empty',
+      emptyBody: 'body',
+      // 切 tab 策略禁止置 excerptListLoading → listRefreshing 必 false
+      listRefreshing: flags.setExcerptListLoading,
+      bookmarkIndex: null,
+      showBookmarkImportWaiting: false,
+      showBookmarkImportFailedEmpty: false,
+      showBookmarkImportProgress: false,
+      showBookmarkImportFailedBanner: false,
+      bookmarkImportDetailLine: '',
+      bookmarkImportPercent: undefined,
+      bookmarkImportFailedReason: '',
+      bookmarkSyncReady: true
+    })
+    expect(view.kind).toBe('flat')
+    if (view.kind === 'flat') {
+      expect(view.listRefreshing).toBe(false)
+    }
   })
 })

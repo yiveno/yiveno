@@ -651,7 +651,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**平铺无缝加载（Normative · 2026-12-03 · 对齐 §5.6）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部异步态：`vault_loading` 等文案**视觉隐藏**（读屏 `role="status"` 可保留）；加载更多失败须**行内重试**（不自动重试、不用 indeterminate 进度条冒充）。已全部加载显示到底文案（`vault_list_end`）。工具栏 / 分区标题 / 导出钮等静态 chrome **首帧定版、不骨架化**（导出钮可 `disabled`，禁止整钮卸载）。列表内容区尚无行时，可用**镜像终态行**的 `AppSkeleton`：平铺/混排同 `BOOKMARK_VAULT_ROW_HEIGHT`（71）与 `--space-xs` 间距；**书签树浏览**用文件夹行高 **32px** 骨架行（`listShape: tree`）——**仅**异步列表区，非整页；**静默刷新（`listRefreshing`）不闪骨架**——内容区叠模糊遮罩 + `loader_circle`（§6.2.11），视觉隐藏 `role="status"` 文案保留；**禁止**用 `AppLinearProgress` 冒充刷新等待。`AppSkeleton` 生产引用白名单仅 Vault 平铺/树镜像 + 原语自身（防复发门禁 G-1）。
+**平铺无缝加载（Normative · 2026-12-03 · 对齐 §5.6；2026-12-11 切 tab 零遮罩）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部异步态：`vault_loading` 等文案**视觉隐藏**（读屏 `role="status"` 可保留）；加载更多失败须**行内重试**（不自动重试、不用 indeterminate 进度条冒充）。已全部加载显示到底文案（`vault_list_end`）。工具栏 / 分区标题 / 导出钮等静态 chrome **首帧定版、不骨架化**（导出钮可 `disabled`，禁止整钮卸载）。**首屏真加载**用镜像终态行的 `AppSkeleton`：平铺/混排同 `BOOKMARK_VAULT_ROW_HEIGHT`（71）与 `--space-xs` 间距；**书签树浏览**用文件夹行高 **32px** 骨架行（`listShape: tree`）——**仅**异步列表区，非整页。**已 ready 切 tab / 换筛：** 保持当前列表可见，同步派生或静默原子替换；**禁止**进 `loadState=loading` 骨架，**禁止**置 `excerptListLoading` 叠模糊遮罩（零跳位）。`listRefreshing` 模糊遮罩（§6.2.11）仅留给调用方在 ready 下**显式**置位的长任务；现行切 tab / 查询重拉 / `refreshFlatListSilent` **不**置位。**禁止**用 `AppLinearProgress` 冒充刷新等待。`AppSkeleton` 生产引用白名单仅 Vault 平铺/树镜像 + 原语自身（防复发门禁 G-1）。
 
 **资产面板查找入口（Normative · 2026-12-03 · 批 V5.1 无边框）：** 工具栏右侧、导出左侧；**单容器形变**——收起=纯 icon（无可见描边；透明边可占位防跳位；accent 图标；圆角 `--radius`）；展开=同容器向左加宽并显示**外框一层**描边（`border-strong`），查找图标留左，输入与清除钮淡入；**禁止**内层 `AppInput` 再画描边 / 焦点环（焦点态只走外框 `focus-within`）。宽/淡入约 **220ms** `--motion-easing-standard`；`prefers-reduced-motion` 直接切换。行为：空失焦收回、有字保持、Esc 清空收回、清除保焦；`aria-expanded` 反映状态。
 
@@ -744,22 +744,34 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 #### 6.2.11 内容刷新等待（模糊遮罩 + loading 图标）
 
-**何时用：** 列表/面板**已有内容**、后台静默重算或换筛（如 Vault `listRefreshing`），需要挡住交互又不拆布局。
+**何时用：** 列表/面板**已有内容**、且调用方在 ready 下**显式**置 `listRefreshing`（长任务需挡住交互又不拆布局）。**不是**切 tab / 换筛的默认态。
 
 **何时不用 / 分工：**
 
-| 场景                               | 控件                                                                         |
-| ---------------------------------- | ---------------------------------------------------------------------------- |
-| 有确定进度的长任务（导入百分比等） | `AppLinearProgress`                                                          |
-| 异步内容区尚无终态行且能镜像版式   | `AppSkeleton`（须过 §5.6 门禁；非整页、不骨架化静态文案）                    |
-| 单个异步数值 / 短文本位            | **同几何数值位占位**（§5.6 规则 2；优先于骨架）                              |
-| 内容已在、短暂重刷                 | **本条**：半透明 surface + `backdrop-filter` 模糊遮罩 + 居中 `loader_circle` |
+| 场景                                  | 控件                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| 有确定进度的长任务（导入百分比等）    | `AppLinearProgress`                                                          |
+| 异步内容区尚无终态行且能镜像版式      | `AppSkeleton`（须过 §5.6 门禁；非整页、不骨架化静态文案）                    |
+| 单个异步数值 / 短文本位               | **同几何数值位占位**（§5.6 规则 2；优先于骨架）                              |
+| **已 ready 切 tab / 换筛 / 查询重拉** | **保持列表可见**；同步派生或静默原子替换；**禁止**本条遮罩 / 首屏骨架        |
+| 内容已在、确需挡住的显式长任务        | **本条**：半透明 surface + `backdrop-filter` 模糊遮罩 + 居中 `loader_circle` |
+
+**Vault 同类等待面枚举（2026-12-11）：**
+
+| 入口                                                                | 处置                                                                                                                        |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `VaultResultContent` 模糊遮罩 + `loader_circle`（`listRefreshing`） | **保留组件能力**；切 tab / 查询 / `refreshFlatListSilent` **不**置 `excerptListLoading`；仅未来 ready 下显式长任务可 opt-in |
+| 首屏 `loadState=loading` 列表骨架                                   | **保留**：镜像终态平铺卡 / 树行                                                                                             |
+| 平铺底部 `loadingMoreExcerpts`                                      | **保留**：行内读屏 status，非遮罩                                                                                           |
+| 书签导入 `AppLinearProgress`                                        | **保留**：确定进度长任务                                                                                                    |
+| 批量删除 `AppConfirmModal` `:loading`                               | **保留**：确认框 busy，非列表遮罩                                                                                           |
+| 手动摘录弹窗 `saving`                                               | **保留**：表单提交 busy                                                                                                     |
 
 **硬规则：** **禁止**用不确定进度条冒充内容刷新等待；遮罩**恒占位**（`position: absolute; inset: 0`），显隐只走 **opacity ≈ 120ms**，零布局位移；刷新持续不足 **150ms** 不显现（延迟防闪）；遮罩可见时 `pointer-events` 拦截点击；`role="status"` 文案视觉隐藏保留（**禁止**可见「加载中」）。图标 CSS 旋转；`prefers-reduced-motion: reduce` 时取消旋转与 opacity 过渡（直接显隐）。
 
-**已接线：** Vault `VaultResultContent` 静默刷新。
+**已接线：** Vault `VaultResultContent` 刷新遮罩组件（现行切 tab 路径不触发）。
 
-**实现：** `extension/src/pages/vault/VaultResultContent.vue` · 图标 `loader_circle`（Lucide LoaderCircle）。
+**实现：** `extension/src/pages/vault/VaultResultContent.vue` · 图标 `loader_circle`（Lucide LoaderCircle）；门禁 `shouldSetExcerptListLoadingOnFlatReload` / `resolveReadyTabSwitchLoadingFlags`。
 
 #### 6.2.12 账号身份签 / 身份胶囊（`AppAccountIdentityChip` · `AppPageHeader`）
 
@@ -1000,6 +1012,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.50  | 2026-12-11 | **Vault 切 tab 零 loading：** §6.2.5 / §6.2.11 — ready 切 tab/换筛/查询重拉禁止骨架与模糊遮罩；遮罩仅显式长任务；枚举 Vault 等待面处置；门禁 `shouldSetExcerptListLoadingOnFlatReload` / `resolveReadyTabSwitchLoadingFlags`                                                                                                                                                                                                                             |
 | v1.49  | 2026-12-11 | **Vault 三处 UI**：§6.2.4 多选圆点锚定页脚 favicon 位；全选/取消全选 `list_checks`↔`list_x`；§6.2.2 / §6.3.1 `AppSectionTabs` 选中框 transform 滑动（减动效直落）                                                                                                                                                                                                                                                                                        |
 | v1.48  | 2026-12-11 | **异步占位 / 身份胶囊**：§5.6 规则 8（先占位、禁猜测值）+ §5.6.1 展示面枚举；§6.2.12 废除 unknown→trial，未获取用同几何加载槽                                                                                                                                                                                                                                                                                                                            |
 | v1.47  | 2026-12-11 | **用户五条建议批**：§6.2.6 悬停预览等宽盖邻项；§6.2.5 类型改 paint（去 leading icon，三 tab 几何同构）+ 查找外框单层描边 + `square_pen` 进编辑；§6.2.12 身份胶囊全页顶栏最右侧统一                                                                                                                                                                                                                                                                       |

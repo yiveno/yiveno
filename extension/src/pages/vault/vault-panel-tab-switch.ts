@@ -19,6 +19,21 @@ export function shouldSetLoadStateLoadingOnPanelLoad(loadState: VaultPanelLoadSt
 }
 
 /**
+ * ready 切 tab 的加载策略：骨架与刷新遮罩均不得进入。
+ * 与 shouldSetLoadStateLoadingOnPanelLoad / shouldSetExcerptListLoadingOnFlatReload 对齐。
+ */
+export function resolveReadyTabSwitchLoadingFlags(loadState: VaultPanelLoadState): {
+  setLoadStateLoading: boolean
+  setExcerptListLoading: boolean
+} {
+  const enterLoading = shouldSetLoadStateLoadingOnPanelLoad(loadState)
+  return {
+    setLoadStateLoading: enterLoading,
+    setExcerptListLoading: enterLoading
+  }
+}
+
+/**
  * 浏览态能否从并集缓存同步派生平铺列表（全部 / 摘录）。
  * 有 query 或并集未加载时走异步重查。
  */
