@@ -22,6 +22,10 @@ import type {
   ResolveLoginMigrationResponse,
   GetSubscriptionStatusResponse,
   GetSyncStatusResponse,
+  ListAccountDevicesResponse,
+  RenameAccountDeviceResponse,
+  RevokeAccountDeviceResponse,
+  CreateBillingPortalSessionResponse,
   RefreshAuthProfileResponse,
   AckPrivacyNoticeResponse,
   RunIncrementalMemorySyncResponse,
@@ -909,6 +913,45 @@ export async function fetchSubscriptionStatus(options?: {
     scope: 'background',
     type: 'GET_SUBSCRIPTION_STATUS',
     ...(options?.refresh ? { payload: { refresh: true } } : {})
+  })
+}
+
+/** 列出本账号设备（正式登录）。 */
+export async function listAccountDevices(): Promise<ListAccountDevicesResponse> {
+  return sendBackgroundMessage<ListAccountDevicesResponse>({
+    scope: 'background',
+    type: 'LIST_ACCOUNT_DEVICES'
+  })
+}
+
+/** 改设备显示名。 */
+export async function renameAccountDevice(payload: {
+  deviceId: string
+  name: string
+}): Promise<RenameAccountDeviceResponse> {
+  return sendBackgroundMessage<RenameAccountDeviceResponse>({
+    scope: 'background',
+    type: 'RENAME_ACCOUNT_DEVICE',
+    payload
+  })
+}
+
+/** 撤销其它设备。 */
+export async function revokeAccountDevice(payload: {
+  deviceId: string
+}): Promise<RevokeAccountDeviceResponse> {
+  return sendBackgroundMessage<RevokeAccountDeviceResponse>({
+    scope: 'background',
+    type: 'REVOKE_ACCOUNT_DEVICE',
+    payload
+  })
+}
+
+/** 打开 Dodo Customer Portal（SW 取链接并新开标签）。 */
+export async function createBillingPortalSession(): Promise<CreateBillingPortalSessionResponse> {
+  return sendBackgroundMessage<CreateBillingPortalSessionResponse>({
+    scope: 'background',
+    type: 'CREATE_BILLING_PORTAL_SESSION'
   })
 }
 

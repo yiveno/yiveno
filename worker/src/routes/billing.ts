@@ -10,6 +10,7 @@ import { parseBillingPlanId, resolveDodoProductId } from '../services/billing/pl
 import { getLatestUserSubscriptionRow } from '../data-access/supabase'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
+import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { supabaseAuth } from '../middleware/supabase-auth'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -31,7 +32,6 @@ function websiteBase(env: Env): string {
 }
 
 billingRouter.use('/checkout-session', supabaseAuth())
-billingRouter.use('/portal-session', supabaseAuth())
 billingRouter.use('/checkout/verify', deviceAuthOrSupabaseAuth())
 
 /** POST /api/billing/checkout-session */
@@ -128,9 +128,22 @@ billingRouter.post('/checkout/verify', async c => {
   return c.json({ success: true, data: { reason: result.reason } })
 })
 
-/** POST /api/billing/portal-session */
-billingRouter.post('/portal-session', async c => {
+/**
+ * POST /api/billing/portal-session
+ * 双栈 Bearer；匿名拒绝；须有效 Pro + Dodo customer，否则诚实归因。
+ * 官网旧 supabase 路径与扩展正式 device 路径并存（批 B 再收官网侧）。
+ */
+billingRouter.post('/portal-session', deviceAuthOrSupabaseAuth(), async c => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
   const userId = c.get('supabaseUserId')
+
+  const entitlement = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile: false })
+  if (!entitlement.isPro) {
+    info('[Billing] portal-session 拒绝：非 Pro', { userId, status: entitlement.status })
+    return c.json({ error: 'not_pro' }, 403)
+  }
+
   const row = await getLatestUserSubscriptionRow(c.env, userId)
   const customerId = row?.provider_customer_id?.trim()
   if (!customerId) {

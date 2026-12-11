@@ -4,7 +4,7 @@ import {
   getExtensionCommandDisplayTitle
 } from '@/core/commands/command-display'
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
-import type { AuthSignOutMode } from '@/core/messaging/account-sync-messages'
+import type { AccountDeviceListItem, AuthSignOutMode } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
@@ -22,6 +22,7 @@ import {
   DEFAULT_SETTINGS_SECTION,
   parseSettingsSectionFromLocationSearch,
   resolveSettingsSectionTab,
+  SETTINGS_HASH_ACCOUNT_DEVICES,
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC,
   SETTINGS_SECTION_TABS,
@@ -46,6 +47,10 @@ import {
   fetchSyncStatus,
   fetchUserSettings,
   listMemoryItems,
+  listAccountDevices,
+  renameAccountDevice,
+  revokeAccountDevice,
+  createBillingPortalSession,
   openChromeShortcutsPage,
   fetchAiHostedQuota,
   fetchDualThreadLearningStatus,
@@ -289,6 +294,18 @@ export function useSettingsPage() {
   const subscriptionIsPro = ref(false)
   /** 本机订阅快照（账号身份签；不新鲜时最多强制再拉一次） */
   const subscriptionSnapshot = ref<SubscriptionSnapshot | null>(null)
+  /** 正式账号设备列表（匿名不拉） */
+  const accountDevices = ref<AccountDeviceListItem[]>([])
+  const accountDevicesState = ref<SettingsLoadState>('loading')
+  const accountDevicesError = ref('')
+  const accountDevicesBusyId = ref<string | null>(null)
+  const accountDeviceRenameId = ref<string | null>(null)
+  const accountDeviceRenameDraft = ref('')
+  const accountDeviceRenameError = ref('')
+  const revokeDeviceDialogOpen = ref(false)
+  const pendingRevokeDevice = ref<AccountDeviceListItem | null>(null)
+  const managePlanBusy = ref(false)
+  const managePlanError = ref('')
   /** 账号中性身份签；auth 未就绪时传 null。 */
   const identityState = computed(() =>
     resolveAccountIdentityState({
@@ -339,8 +356,6 @@ export function useSettingsPage() {
   const privacyPolicyUrl = `${websiteBaseUrl}/privacy`
   const termsOfServiceUrl = `${websiteBaseUrl}/terms`
   const pricingUrl = `${websiteBaseUrl}/pricing`
-  /** 官网账号页（管理套餐 / 账户安全入口）。 */
-  const accountPageUrl = `${websiteBaseUrl}/account`
   const faqUrl = `${websiteBaseUrl}/faq`
   /** Support 已并入 FAQ Contact（官网 `/support` 软跳同锚点） */
   const supportUrl = `${websiteBaseUrl}/faq#contact`
@@ -1633,9 +1648,19 @@ export function useSettingsPage() {
       if (response.signedIn) {
         parallelTasks.push(refreshLoginMigrationGate())
         parallelTasks.push(loadHostedQuota())
+        if (!nextIsAnonymous) {
+          parallelTasks.push(loadAccountDevices())
+        } else {
+          accountDevices.value = []
+          accountDevicesState.value = 'ready'
+          accountDevicesError.value = ''
+        }
       } else {
         hostedQuotaState.value = 'ready'
         hostedQuotaText.value = t('settings_ai_quota_sign_in')
+        accountDevices.value = []
+        accountDevicesState.value = 'ready'
+        accountDevicesError.value = ''
       }
       await Promise.all(parallelTasks)
     } catch {
@@ -1646,7 +1671,130 @@ export function useSettingsPage() {
     }
   }
 
-  /** 加载订阅快照（仅门禁用 isPro；升级/管理在官网）。 */
+  /** 拉取正式账号设备列表（字段级失败可重试）。 */
+  async function loadAccountDevices(): Promise<void> {
+    if (accountDevicesState.value !== 'ready') {
+      accountDevicesState.value = 'loading'
+    }
+    accountDevicesError.value = ''
+    try {
+      const response = await listAccountDevices()
+      if (!response.ok) {
+        accountDevicesState.value = 'error'
+        accountDevicesError.value = tAccountSyncError(response.errorCode)
+        return
+      }
+      accountDevices.value = response.devices
+      accountDevicesState.value = 'ready'
+    } catch {
+      accountDevicesState.value = 'error'
+      accountDevicesError.value = t('settings_account_devices_load_failed')
+    }
+  }
+
+  /** 安全行：切到账户区并滚到设备列表。 */
+  function openAccountDevicesSection(): void {
+    if (activeSection.value !== 'account') {
+      activeSection.value = 'account'
+    }
+    void nextTick().then(() => {
+      const el = document.getElementById(SETTINGS_HASH_ACCOUNT_DEVICES)
+      if (!el) return
+      el.scrollIntoView({ block: 'center', behavior: resolveScrollBehavior('smooth') })
+    })
+  }
+
+  function startRenameAccountDevice(device: AccountDeviceListItem): void {
+    accountDeviceRenameId.value = device.deviceId
+    accountDeviceRenameDraft.value = device.name
+    accountDeviceRenameError.value = ''
+  }
+
+  function cancelRenameAccountDevice(): void {
+    accountDeviceRenameId.value = null
+    accountDeviceRenameDraft.value = ''
+    accountDeviceRenameError.value = ''
+  }
+
+  async function saveRenameAccountDevice(): Promise<void> {
+    const deviceId = accountDeviceRenameId.value
+    if (!deviceId || accountDevicesBusyId.value) return
+    const name = accountDeviceRenameDraft.value.trim()
+    if (!name || name.length > 64) {
+      accountDeviceRenameError.value = t('settings_account_devices_name_invalid')
+      return
+    }
+    accountDevicesBusyId.value = deviceId
+    accountDeviceRenameError.value = ''
+    try {
+      const response = await renameAccountDevice({ deviceId, name })
+      if (!response.ok) {
+        accountDeviceRenameError.value =
+          response.error === 'invalid_name'
+            ? t('settings_account_devices_name_invalid')
+            : tAccountSyncError(response.errorCode)
+        return
+      }
+      accountDevices.value = accountDevices.value.map(d =>
+        d.deviceId === deviceId ? response.device : d
+      )
+      cancelRenameAccountDevice()
+    } catch {
+      accountDeviceRenameError.value = t('settings_account_devices_load_failed')
+    } finally {
+      accountDevicesBusyId.value = null
+    }
+  }
+
+  function openRevokeDeviceDialog(device: AccountDeviceListItem): void {
+    if (device.isCurrent) return
+    pendingRevokeDevice.value = device
+    revokeDeviceDialogOpen.value = true
+  }
+
+  function closeRevokeDeviceDialog(): void {
+    revokeDeviceDialogOpen.value = false
+    pendingRevokeDevice.value = null
+  }
+
+  async function confirmRevokeAccountDevice(): Promise<void> {
+    const device = pendingRevokeDevice.value
+    if (!device || accountDevicesBusyId.value) return
+    accountDevicesBusyId.value = device.deviceId
+    try {
+      const response = await revokeAccountDevice({ deviceId: device.deviceId })
+      if (!response.ok) {
+        accountDevicesError.value = tAccountSyncError(response.errorCode)
+        return
+      }
+      accountDevices.value = accountDevices.value.filter(d => d.deviceId !== device.deviceId)
+      closeRevokeDeviceDialog()
+    } catch {
+      accountDevicesError.value = t('settings_account_devices_load_failed')
+    } finally {
+      accountDevicesBusyId.value = null
+    }
+  }
+
+  /** 管理套餐：调 portal-session 后由 SW 打开链接。 */
+  async function openManagePlanPortal(): Promise<void> {
+    if (managePlanBusy.value) return
+    managePlanBusy.value = true
+    managePlanError.value = ''
+    try {
+      const response = await createBillingPortalSession()
+      if (!response.ok) {
+        managePlanError.value = tAccountSyncError(response.errorCode)
+        return
+      }
+    } catch {
+      managePlanError.value = t('settings_usage_manage_plan_failed')
+    } finally {
+      managePlanBusy.value = false
+    }
+  }
+
+  /** 加载订阅快照（仅门禁用 isPro；升级走定价页，管理走 portal）。 */
   async function loadSubscriptionStatus(forceRefresh = false): Promise<void> {
     if (subscriptionState.value !== 'ready') {
       subscriptionState.value = 'loading'
@@ -2259,7 +2407,8 @@ export function useSettingsPage() {
 
   /**
    * 深链 hash：
-   * `#chrome-bookmark-sync` → 保存与导入；`#behavior-history-import` → 隐私与学习。
+   * `#chrome-bookmark-sync` → 保存与导入；`#behavior-history-import` → 隐私与学习；
+   * `#account-devices` → 账户设备区。
    */
   function scrollToSettingsHashTarget(): void {
     const raw = window.location.hash.replace(/^#/, '').trim()
@@ -2271,6 +2420,9 @@ export function useSettingsPage() {
     }
     if (raw === SETTINGS_HASH_BEHAVIOR_IMPORT && activeSection.value !== 'privacy') {
       activeSection.value = 'privacy'
+    }
+    if (raw === SETTINGS_HASH_ACCOUNT_DEVICES && activeSection.value !== 'account') {
+      activeSection.value = 'account'
     }
     requestAnimationFrame(() => {
       const el = document.getElementById(raw)
@@ -2326,8 +2478,27 @@ export function useSettingsPage() {
   return {
     accountDisplayName,
     accountEmail,
-    accountPageUrl,
     websiteAccountMismatch,
+    accountDevices,
+    accountDevicesState,
+    accountDevicesError,
+    accountDevicesBusyId,
+    accountDeviceRenameId,
+    accountDeviceRenameDraft,
+    accountDeviceRenameError,
+    revokeDeviceDialogOpen,
+    pendingRevokeDevice,
+    managePlanBusy,
+    managePlanError,
+    loadAccountDevices,
+    openAccountDevicesSection,
+    startRenameAccountDevice,
+    cancelRenameAccountDevice,
+    saveRenameAccountDevice,
+    openRevokeDeviceDialog,
+    closeRevokeDeviceDialog,
+    confirmRevokeAccountDevice,
+    openManagePlanPortal,
     activeSection,
     activeSectionLabel,
     activeSectionTab,

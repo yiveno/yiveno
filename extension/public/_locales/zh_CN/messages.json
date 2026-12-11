@@ -1167,10 +1167,46 @@
     }
   },
   "settings_account_security": {
-    "message": "账户安全与登录"
+    "message": "设备与登录"
   },
   "settings_account_security_hint": {
-    "message": "在官网管理密码和登录方式"
+    "message": "查看用本账号登录的设备"
+  },
+  "settings_account_devices_heading": {
+    "message": "设备"
+  },
+  "settings_account_devices_current": {
+    "message": "本设备"
+  },
+  "settings_account_devices_last_seen": {
+    "message": "最近活跃"
+  },
+  "settings_account_devices_rename": {
+    "message": "改名"
+  },
+  "settings_account_devices_rename_save": {
+    "message": "保存名称"
+  },
+  "settings_account_devices_rename_cancel": {
+    "message": "取消"
+  },
+  "settings_account_devices_revoke": {
+    "message": "退出该设备"
+  },
+  "settings_account_devices_revoke_confirm_title": {
+    "message": "退出该设备？"
+  },
+  "settings_account_devices_revoke_confirm_body": {
+    "message": "该设备需要重新登录。设备上的本机库仍留在当地。"
+  },
+  "settings_account_devices_load_failed": {
+    "message": "设备列表加载失败"
+  },
+  "settings_account_devices_empty": {
+    "message": "暂无其它设备"
+  },
+  "settings_account_devices_name_invalid": {
+    "message": "名称需为 1–64 个字符"
   },
   "settings_usage_current_plan": {
     "message": "当前套餐"
@@ -1178,6 +1214,16 @@
   "settings_usage_manage_plan": {
     "message": "管理套餐"
   },
+  "settings_usage_manage_plan_opening": {
+    "message": "正在打开套餐…"
+  },
+  "settings_usage_manage_plan_failed": {
+    "message": "打不开套餐管理"
+  },
+  "settings_usage_manage_plan_not_pro": {
+    "message": "管理套餐需要有效的 Pro"
+  },
+
   "settings_usage_view_plans": {
     "message": "查看套餐"
   },

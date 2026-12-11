@@ -33,11 +33,16 @@ const {
   confirmDialogTitle,
   confirmDialogTone,
   confirmSignOut,
+  confirmRevokeAccountDevice,
+  closeRevokeDeviceDialog,
   privacySyncConsentChecked,
   confirmSignOutAnywayAfterFlushFail,
   dataError,
   dataWorking,
   deleteAccountDialogOpen,
+  revokeDeviceDialogOpen,
+  pendingRevokeDevice,
+  accountDevicesBusyId,
   dismissDeleteAfterExport,
   exportBeforeSignOutAfterFlushFail,
   exportWorking,
@@ -223,6 +228,23 @@ const {
     :loading="dataWorking"
     @close="closeDeleteAccountDialog"
     @confirm="confirmDeleteAccount"
+  />
+
+  <AppConfirmModal
+    :open="revokeDeviceDialogOpen"
+    :title="t('settings_account_devices_revoke_confirm_title')"
+    :body="
+      pendingRevokeDevice
+        ? `${t('settings_account_devices_revoke_confirm_body')}\n${pendingRevokeDevice.name}`
+        : t('settings_account_devices_revoke_confirm_body')
+    "
+    :cancel-label="t('common_cancel')"
+    :confirm-label="t('settings_account_devices_revoke')"
+    :confirm-loading-label="t('settings_account_devices_revoke')"
+    confirm-tone="danger"
+    :loading="Boolean(pendingRevokeDevice && accountDevicesBusyId === pendingRevokeDevice.deviceId)"
+    @close="closeRevokeDeviceDialog"
+    @confirm="confirmRevokeAccountDevice"
   />
 
   <AppConfirmModal

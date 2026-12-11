@@ -12,7 +12,7 @@ import { Hono } from 'hono'
 import type { Env } from '../types/env'
 import { deviceAuth, invalidateDeviceAuthCacheEntry } from '../middleware/device-auth'
 import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
-import { supabaseAuth } from '../middleware/supabase-auth'
+import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { consumeExtensionUninstallRevoke } from '../services/auth/consume-extension-uninstall-revoke'
 import { handleDeviceRegister } from '../services/auth/device-register'
 import {
@@ -116,10 +116,12 @@ authRouter.post('/device-revoke-self', deviceAuth(), async c => {
 /**
  * GET /api/auth/devices
  *
- * 官网账户页设备列表。鉴权：官网 Supabase JWT（设计 §2.3；AccountPage 持官网会话）。
+ * 设备列表（扩展 Settings + 官网账户页）。双栈 Bearer；匿名 device → 403。
  * 索引漂移 id 不返回（逐个核对 `devtok:`）。
  */
-authRouter.get('/devices', supabaseAuth(), async c => {
+authRouter.get('/devices', deviceAuthOrSupabaseAuth(), async c => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
   const userId = c.get('supabaseUserId')
   try {
     const result = await listDevicesForUser(c.env, userId)
@@ -137,10 +139,12 @@ authRouter.get('/devices', supabaseAuth(), async c => {
 /**
  * POST /api/auth/device-revoke
  *
- * 官网撤销指定设备（body `{ deviceId }`）。仅限本用户；含撤销自身。
- * 不存在 / 非本人 → 404（不泄露归属）。
+ * 撤销指定设备（body `{ deviceId }`）。双栈 Bearer；匿名拒绝。
+ * 仅限本用户；含撤销自身（等同该设备退出）。不存在 / 非本人 → 404。
  */
-authRouter.post('/device-revoke', supabaseAuth(), async c => {
+authRouter.post('/device-revoke', deviceAuthOrSupabaseAuth(), async c => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
   const userId = c.get('supabaseUserId')
   let deviceId = ''
   try {
@@ -176,9 +180,11 @@ authRouter.post('/device-revoke', supabaseAuth(), async c => {
 /**
  * POST /api/auth/device-rename
  *
- * 改设备名（body `{ deviceId, name }`）；trim 后空或超 64 → 400。
+ * 改设备名（body `{ deviceId, name }`）；双栈 Bearer；匿名拒绝；trim 后空或超 64 → 400。
  */
-authRouter.post('/device-rename', supabaseAuth(), async c => {
+authRouter.post('/device-rename', deviceAuthOrSupabaseAuth(), async c => {
+  const anon = rejectIfAnonymous(c)
+  if (anon) return anon
   const userId = c.get('supabaseUserId')
   let deviceId = ''
   let name = ''

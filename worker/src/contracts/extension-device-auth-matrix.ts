@@ -384,6 +384,58 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     extensionPathLiterals: ['/api/auth/device-revoke-self']
   },
   {
+    method: 'GET',
+    path: '/api/auth/devices',
+    routePathLiteral: '/devices',
+    routeFile: 'routes/auth.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'authRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/auth/devices'],
+    note: '扩展 Settings + 官网账户页；正式账号；保留 supabase 旧路'
+  },
+  {
+    method: 'POST',
+    path: '/api/auth/device-revoke',
+    routePathLiteral: '/device-revoke',
+    routeFile: 'routes/auth.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'authRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/auth/device-revoke'],
+    note: '撤销指定设备；正式账号；保留 supabase 旧路'
+  },
+  {
+    method: 'POST',
+    path: '/api/auth/device-rename',
+    routePathLiteral: '/device-rename',
+    routeFile: 'routes/auth.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'authRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/auth/device-rename'],
+    note: '改设备名；正式账号；保留 supabase 旧路'
+  },
+  {
+    method: 'POST',
+    path: '/api/billing/portal-session',
+    routePathLiteral: '/portal-session',
+    routeFile: 'routes/billing.ts',
+    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'billingRouter',
+    allowedTokens: ['device', 'supabase'],
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/billing/portal-session'],
+    note: 'Dodo Customer Portal；正式 Pro；保留 supabase 旧路'
+  },
+  {
     method: 'POST',
     path: '/api/auth/website-session',
     routePathLiteral: '/website-session',
@@ -479,29 +531,9 @@ export const EXTENSION_WORKER_API_EXEMPTIONS: readonly ExtensionWorkerApiExempti
       reason: '官网-only（website/src/services/billing.ts）；supabaseAuth'
     },
     {
-      path: '/api/billing/portal-session',
-      method: 'POST',
-      reason: '官网-only；supabaseAuth'
-    },
-    {
       path: '/api/billing/checkout/verify',
       method: 'POST',
       reason: '官网-only；双栈但扩展无调用'
-    },
-    {
-      path: '/api/auth/devices',
-      method: 'GET',
-      reason: '官网-only（account-devices.ts）；supabaseAuth'
-    },
-    {
-      path: '/api/auth/device-revoke',
-      method: 'POST',
-      reason: '官网-only；supabaseAuth（非 device-revoke-self）'
-    },
-    {
-      path: '/api/auth/device-rename',
-      method: 'POST',
-      reason: '官网-only；supabaseAuth'
     },
     {
       path: '/api/website/subscription',

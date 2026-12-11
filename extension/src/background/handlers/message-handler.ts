@@ -35,6 +35,12 @@ import {
   handleSetMcpReadOnly
 } from '@/background/handlers/account-sync-handler'
 import {
+  handleCreateBillingPortalSession,
+  handleListAccountDevices,
+  handleRenameAccountDevice,
+  handleRevokeAccountDevice
+} from '@/background/handlers/account-devices-handlers'
+import {
   handleClearAllPortraitUnderstanding,
   handleCreateUserPreference,
   handleDeletePortraitUnderstanding,
@@ -186,6 +192,14 @@ async function dispatchBackgroundMessage(
       return handleConvertAnonymousAccount(message.payload)
     case 'GET_SUBSCRIPTION_STATUS':
       return handleGetSubscriptionStatus(message.payload)
+    case 'LIST_ACCOUNT_DEVICES':
+      return handleListAccountDevices()
+    case 'RENAME_ACCOUNT_DEVICE':
+      return handleRenameAccountDevice(message.payload)
+    case 'REVOKE_ACCOUNT_DEVICE':
+      return handleRevokeAccountDevice(message.payload)
+    case 'CREATE_BILLING_PORTAL_SESSION':
+      return handleCreateBillingPortalSession()
     case 'REFRESH_AUTH_PROFILE':
       return handleRefreshAuthProfile()
     case 'GET_SYNC_STATUS':

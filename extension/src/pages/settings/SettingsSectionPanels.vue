@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, type ComponentPublicInstance } from 'vue'
 import {
+  SETTINGS_HASH_ACCOUNT_DEVICES,
   SETTINGS_HASH_BEHAVIOR_IMPORT,
   SETTINGS_HASH_CHROME_BOOKMARK_SYNC
 } from '@/core/settings/settings-sections'
+import AppInput from '@/infrastructure/ui/AppInput.vue'
 import { BILLING_PLAN_DISPLAY } from '@/core/identity/billing-plan-display'
 import { resolveUiLocale, type UiLocalePreference } from '@/core/i18n/ui-locale'
 import {
@@ -45,9 +47,24 @@ function bindRestoreFileInput(el: Element | ComponentPublicInstance | null): voi
 const {
   accountDisplayName,
   accountEmail,
-  accountPageUrl,
   accountSectionState,
   websiteAccountMismatch,
+  accountDevices,
+  accountDevicesState,
+  accountDevicesError,
+  accountDevicesBusyId,
+  accountDeviceRenameId,
+  accountDeviceRenameDraft,
+  accountDeviceRenameError,
+  loadAccountDevices,
+  openAccountDevicesSection,
+  startRenameAccountDevice,
+  cancelRenameAccountDevice,
+  saveRenameAccountDevice,
+  openRevokeDeviceDialog,
+  managePlanBusy,
+  managePlanError,
+  openManagePlanPortal,
   activeSection,
   openSettingsSection,
   bookmarkInventoryCount,
@@ -732,20 +749,132 @@ const syncLastPulledAtLabel = computed(() => {
                 </template>
               </AppFieldRow>
 
-              <a
-                class="settings-field-row settings-field-row--link"
-                :href="accountPageUrl"
-                target="_blank"
-                rel="noopener noreferrer"
+              <AppFieldRow
+                v-if="signedIn && !isAnonymous"
+                variant="nav"
+                :label="t('settings_account_security')"
+                :hint="t('settings_account_security_hint')"
                 :title="t('settings_account_security')"
                 :aria-label="t('settings_account_security')"
-              >
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_account_security') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_account_security_hint') }}</p>
+                @click="openAccountDevicesSection"
+              />
+            </div>
+          </section>
+
+          <section
+            v-if="signedIn && !isAnonymous"
+            :id="SETTINGS_HASH_ACCOUNT_DEVICES"
+            class="settings-group"
+            :aria-label="t('settings_account_devices_heading')"
+          >
+            <h3 class="settings-group__label">{{ t('settings_account_devices_heading') }}</h3>
+            <div class="settings-group__card">
+              <template v-if="accountDevicesState === 'error'">
+                <div class="settings-field-retry" role="alert">
+                  <p class="settings-error">
+                    {{ accountDevicesError || t('settings_account_devices_load_failed') }}
+                  </p>
+                  <AppButton type="button" variant="outlined" @click="loadAccountDevices">
+                    {{ t('action_retry') }}
+                  </AppButton>
                 </div>
-                <AppIcon name="arrow_up_right" size="18px" />
-              </a>
+              </template>
+              <template v-else-if="accountDevicesState === 'loading'">
+                <div
+                  v-for="slot in 2"
+                  :key="`device-skel-${slot}`"
+                  class="settings-field-row"
+                  aria-hidden="true"
+                >
+                  <div class="settings-field-row__copy">
+                    <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                    <span class="settings-value-slot__line settings-value-slot__line--short" />
+                  </div>
+                </div>
+              </template>
+              <template v-else-if="accountDevices.length === 0">
+                <p class="settings-section-copy">{{ t('settings_account_devices_empty') }}</p>
+              </template>
+              <template v-else>
+                <div
+                  v-for="device in accountDevices"
+                  :key="device.deviceId"
+                  class="settings-field-row settings-device-row"
+                >
+                  <div class="settings-field-row__copy">
+                    <template v-if="accountDeviceRenameId === device.deviceId">
+                      <AppInput
+                        v-model="accountDeviceRenameDraft"
+                        :aria-label="t('settings_account_devices_rename')"
+                        :maxlength="64"
+                        :invalid="Boolean(accountDeviceRenameError)"
+                        :error="accountDeviceRenameError || ''"
+                      />
+                      <div class="settings-device-row__actions">
+                        <AppButton
+                          type="button"
+                          variant="filled"
+                          :busy="accountDevicesBusyId === device.deviceId"
+                          :busy-label="t('settings_account_devices_rename_save')"
+                          @click="saveRenameAccountDevice"
+                        >
+                          {{ t('settings_account_devices_rename_save') }}
+                        </AppButton>
+                        <AppButton
+                          type="button"
+                          variant="text"
+                          :disabled="accountDevicesBusyId === device.deviceId"
+                          @click="cancelRenameAccountDevice"
+                        >
+                          {{ t('settings_account_devices_rename_cancel') }}
+                        </AppButton>
+                      </div>
+                    </template>
+                    <template v-else>
+                      <p class="settings-field-row__label">
+                        {{ device.name }}
+                        <span v-if="device.isCurrent" class="settings-device-row__badge">
+                          {{ t('settings_account_devices_current') }}
+                        </span>
+                      </p>
+                      <p class="settings-field-row__hint">
+                        {{
+                          [
+                            device.platform,
+                            device.browserVersion,
+                            `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        }}
+                      </p>
+                      <div class="settings-device-row__actions">
+                        <AppButton
+                          type="button"
+                          variant="text"
+                          :disabled="Boolean(accountDevicesBusyId)"
+                          :title="t('settings_account_devices_rename')"
+                          @click="startRenameAccountDevice(device)"
+                        >
+                          {{ t('settings_account_devices_rename') }}
+                        </AppButton>
+                        <AppButton
+                          v-if="!device.isCurrent"
+                          type="button"
+                          variant="text"
+                          tone="danger"
+                          :busy="accountDevicesBusyId === device.deviceId"
+                          :busy-label="t('settings_account_devices_revoke')"
+                          :title="t('settings_account_devices_revoke')"
+                          @click="openRevokeDeviceDialog(device)"
+                        >
+                          {{ t('settings_account_devices_revoke') }}
+                        </AppButton>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
             </div>
           </section>
 
@@ -860,9 +989,9 @@ const syncLastPulledAtLabel = computed(() => {
                     type="button"
                     variant="outlined"
                     :title="t('settings_usage_manage_plan')"
-                    :href="accountPageUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    :busy="managePlanBusy"
+                    :busy-label="t('settings_usage_manage_plan_opening')"
+                    @click="openManagePlanPortal"
                   >
                     {{ t('settings_usage_manage_plan') }}
                   </AppButton>
@@ -887,6 +1016,12 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('bind_otp_modal_trigger') }}
                   </AppButton>
                 </div>
+              </div>
+              <div v-if="managePlanError" class="settings-field-retry" role="alert">
+                <p class="settings-error">{{ managePlanError }}</p>
+                <AppButton type="button" variant="outlined" @click="openManagePlanPortal">
+                  {{ t('action_retry') }}
+                </AppButton>
               </div>
             </div>
           </section>

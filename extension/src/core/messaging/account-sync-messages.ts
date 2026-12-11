@@ -48,7 +48,11 @@ export const AccountSyncErrorCodeSchema = z.enum([
   'AUTH_PROMOTE_NOT_ANONYMOUS', // 当前非匿名会话，无法转正
   'AUTH_BIND_CAPTCHA_REQUIRED', // 绑定发码需前景 Turnstile
   'AUTH_BIND_FAILED', // 绑定发码 / 验码失败（细节见 error）
-  'AUTH_CLAIM_FAILED' // claim-by-otp 失败（细节见 error）
+  'AUTH_CLAIM_FAILED', // claim-by-otp 失败（细节见 error）
+  'ACCOUNT_DEVICES_FAILED', // 设备列表 / 改名 / 撤销失败
+  'ACCOUNT_DEVICES_NOT_SIGNED_IN', // 未正式登录不可管设备
+  'BILLING_PORTAL_FAILED', // 打开 Dodo portal 失败
+  'BILLING_PORTAL_NOT_PRO' // 非 Pro 不可开 portal
 ])
 
 export type AccountSyncErrorCode = z.infer<typeof AccountSyncErrorCodeSchema>
@@ -642,8 +646,97 @@ export type GetSubscriptionStatusResponse =
       snapshot: SubscriptionSnapshot
       /** 官网定价页；未登录时 null */
       upgradeUrl: string | null
-      /** 官网账户页（管理订阅） */
+      /** 官网账户页（遗留 manage 入口；扩展内改走 portal） */
       manageUrl: string | null
+    }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
+/** 设置页设备列表行。 */
+export type AccountDeviceListItem = {
+  deviceId: string
+  name: string
+  platform: string
+  lastSeenAt: string
+  createdAt: string
+  extensionId: string | null
+  browserVersion: string | null
+  /** 是否为本扩展当前 device session */
+  isCurrent: boolean
+}
+
+/** 列出本账号设备（正式登录）。 */
+export type ListAccountDevicesMessage = {
+  scope: BackgroundMessageScope
+  type: 'LIST_ACCOUNT_DEVICES'
+}
+
+export type ListAccountDevicesResponse =
+  | {
+      ok: true
+      devices: AccountDeviceListItem[]
+      currentDeviceId: string | null
+    }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
+/** 改设备显示名。 */
+export type RenameAccountDeviceMessage = {
+  scope: BackgroundMessageScope
+  type: 'RENAME_ACCOUNT_DEVICE'
+  payload: {
+    deviceId: string
+    name: string
+  }
+}
+
+export type RenameAccountDeviceResponse =
+  | {
+      ok: true
+      device: AccountDeviceListItem
+    }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
+/** 撤销其它设备（不得撤当前设备；当前设备走退出）。 */
+export type RevokeAccountDeviceMessage = {
+  scope: BackgroundMessageScope
+  type: 'REVOKE_ACCOUNT_DEVICE'
+  payload: {
+    deviceId: string
+  }
+}
+
+export type RevokeAccountDeviceResponse =
+  | {
+      ok: true
+      revokedDeviceId: string
+    }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
+/** 创建 Dodo Customer Portal 短时链接（正式 Pro）。 */
+export type CreateBillingPortalSessionMessage = {
+  scope: BackgroundMessageScope
+  type: 'CREATE_BILLING_PORTAL_SESSION'
+}
+
+export type CreateBillingPortalSessionResponse =
+  | {
+      ok: true
+      portalUrl: string
     }
   | {
       ok: false
@@ -675,6 +768,10 @@ export type AccountSyncBackgroundMessage =
   | ClearLocalMemoryMessage
   | ClearLocalRecallAdaptationMessage
   | GetSubscriptionStatusMessage
+  | ListAccountDevicesMessage
+  | RenameAccountDeviceMessage
+  | RevokeAccountDeviceMessage
+  | CreateBillingPortalSessionMessage
 
 export type AccountSyncBackgroundResponse =
   | AuthSignInResponse
@@ -702,3 +799,7 @@ export type AccountSyncBackgroundResponse =
   | ClearLocalMemoryResponse
   | ClearLocalRecallAdaptationResponse
   | GetSubscriptionStatusResponse
+  | ListAccountDevicesResponse
+  | RenameAccountDeviceResponse
+  | RevokeAccountDeviceResponse
+  | CreateBillingPortalSessionResponse

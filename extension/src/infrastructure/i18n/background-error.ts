@@ -54,7 +54,11 @@ const ACCOUNT_SYNC_ERROR_MESSAGE_KEYS: Record<AccountSyncErrorCode, MessageKey> 
   AUTH_PROMOTE_NOT_ANONYMOUS: 'settings_promote_error_not_anonymous',
   AUTH_BIND_CAPTCHA_REQUIRED: 'settings_bind_error_captcha',
   AUTH_BIND_FAILED: 'settings_bind_error_failed',
-  AUTH_CLAIM_FAILED: 'settings_bind_error_failed'
+  AUTH_CLAIM_FAILED: 'settings_bind_error_failed',
+  ACCOUNT_DEVICES_FAILED: 'settings_account_devices_load_failed',
+  ACCOUNT_DEVICES_NOT_SIGNED_IN: 'settings_error_auth_state',
+  BILLING_PORTAL_FAILED: 'settings_usage_manage_plan_failed',
+  BILLING_PORTAL_NOT_PRO: 'settings_usage_manage_plan_not_pro'
 }
 
 const RECALL_ERROR_MESSAGE_KEYS: Record<RecallErrorCode, MessageKey> = {

@@ -1167,10 +1167,46 @@
     }
   },
   "settings_account_security": {
-    "message": "Account security & sign-in"
+    "message": "Devices & sign-in"
   },
   "settings_account_security_hint": {
-    "message": "Manage password and sign-in on the website"
+    "message": "See devices signed in with this account"
+  },
+  "settings_account_devices_heading": {
+    "message": "Devices"
+  },
+  "settings_account_devices_current": {
+    "message": "This device"
+  },
+  "settings_account_devices_last_seen": {
+    "message": "Last active"
+  },
+  "settings_account_devices_rename": {
+    "message": "Rename"
+  },
+  "settings_account_devices_rename_save": {
+    "message": "Save name"
+  },
+  "settings_account_devices_rename_cancel": {
+    "message": "Cancel"
+  },
+  "settings_account_devices_revoke": {
+    "message": "Sign out device"
+  },
+  "settings_account_devices_revoke_confirm_title": {
+    "message": "Sign out this device?"
+  },
+  "settings_account_devices_revoke_confirm_body": {
+    "message": "That device will need to sign in again. Saved items on that device stay local."
+  },
+  "settings_account_devices_load_failed": {
+    "message": "Couldn’t load devices"
+  },
+  "settings_account_devices_empty": {
+    "message": "No other devices yet"
+  },
+  "settings_account_devices_name_invalid": {
+    "message": "Name must be 1–64 characters"
   },
   "settings_usage_current_plan": {
     "message": "Current plan"
@@ -1178,6 +1214,16 @@
   "settings_usage_manage_plan": {
     "message": "Manage plan"
   },
+  "settings_usage_manage_plan_opening": {
+    "message": "Opening plan…"
+  },
+  "settings_usage_manage_plan_failed": {
+    "message": "Couldn’t open plan management"
+  },
+  "settings_usage_manage_plan_not_pro": {
+    "message": "Plan management needs an active Pro plan"
+  },
+
   "settings_usage_view_plans": {
     "message": "View plans"
   },

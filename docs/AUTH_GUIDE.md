@@ -84,7 +84,7 @@
 | 统一绑定 OTP          | `worker/.../bind-otp-service.ts` + `claim-by-otp.ts`    | `bind-code` / `bind-verify` / `promote` / `claim-by-otp`（ADR-029） |
 | 匿名转正（promote）   | `worker/.../promote-anonymous-user.ts`                  | 须先持 promote 分支 `claimToken`；同 userId；token 继续有效         |
 | 匿名超期清理          | `worker/.../anonymous-cleanup.ts` + scheduled handler   | 周日 cron；90 天；默认 dry-run；每轮 ≤500（ADR-028）                |
-| 设备列表/改名/撤销    | `worker/.../device-token-kv.ts` + `/api/auth/devices*`  | 官网 JWT；账户页 Devices                                            |
+| 设备列表/改名/撤销    | `worker/.../device-token-kv.ts` + `/api/auth/devices*`  | 双栈（正式 device / 官网 JWT）；扩展 Settings + 官网账户页 Devices  |
 | 官网 register+handoff | `website/.../register-device-from-website.ts` + handoff | `registerAndHandoffDeviceToExtension`                               |
 | 扩展接收并写入        | `extension/.../external-auth-handoff.ts`                | 写入 `yiveno:device_session`；**不**发起 OAuth                      |
 
