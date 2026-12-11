@@ -11,7 +11,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
-import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/user-preference'
+import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/preference-optimize-limit'
 import { requestPreferenceOptimize } from '@/infrastructure/ai/preference-optimize-api-client'
 
 describe('requestPreferenceOptimize', () => {

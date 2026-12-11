@@ -33,7 +33,7 @@ import type {
 import {
   PREFERENCE_OPTIMIZE_TEXT_MAX,
   resolvePreferenceOptimizeMaxTokens
-} from '@/core/preferences/user-preference'
+} from '@/core/preferences/preference-optimize-limit'
 import {
   UserPreferenceLimitError,
   userPreferencesRepository

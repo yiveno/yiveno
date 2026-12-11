@@ -20,8 +20,8 @@ import {
   resetCopyInstructionFeedback,
   succeedCopyInstructionFeedback
 } from '@/core/preferences/copy-instruction-feedback'
+import { PREFERENCE_OPTIMIZE_TEXT_MAX } from '@/core/preferences/preference-optimize-limit'
 import {
-  PREFERENCE_OPTIMIZE_TEXT_MAX,
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
 } from '@/core/preferences/user-preference'

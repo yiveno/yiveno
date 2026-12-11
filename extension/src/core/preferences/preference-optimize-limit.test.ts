@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   PREFERENCE_OPTIMIZE_TEXT_MAX,
-  USER_PREFERENCE_TEXT_MAX,
   resolvePreferenceOptimizeMaxTokens
-} from '@/core/preferences/user-preference'
+} from '@/core/preferences/preference-optimize-limit'
+import { USER_PREFERENCE_TEXT_MAX } from '@/core/preferences/user-preference'
 
 describe('preference optimize limit', () => {
   it('可优化上限低于 canonical 且为 3500', () => {

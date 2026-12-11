@@ -6,9 +6,9 @@ import { z } from 'zod'
 
 import {
   PREFERENCE_OPTIMIZE_TEXT_MAX,
-  USER_PREFERENCE_TEXT_MAX,
   resolvePreferenceOptimizeMaxTokens
-} from '@/core/preferences/user-preference'
+} from '@/core/preferences/preference-optimize-limit'
+import { USER_PREFERENCE_TEXT_MAX } from '@/core/preferences/user-preference'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
