@@ -35,7 +35,7 @@ describe('parseLocalMemoryBackup', () => {
     expect(parsed.memoryNotesMeta).toBeNull()
   })
 
-  it('有效 v2 信封含 preferences / portraitFacts', () => {
+  it('有效 v2 信封含 preferences / portraitFacts / tombstones / 否定证据', () => {
     const parsed = parseLocalMemoryBackup(
       JSON.stringify({
         formatVersion: 2,
@@ -43,12 +43,18 @@ describe('parseLocalMemoryBackup', () => {
         items: [],
         preferences: [{ id: 'p1' }],
         portraitFacts: [{ id: 'f1', state: 'corroborated' }],
+        portraitTombstones: [{ id: 't1' }],
+        portraitDenialEvidence: [
+          { themeSurface: 'spam', rawSpan: "don't like spam", source: 'preference_text' }
+        ],
         behaviorDomainSummaries: [{ domain: 'example.com', visitCount: 2, lastVisitTime: 1 }]
       })
     )
     expect(parsed.formatVersion).toBe(2)
     expect(parsed.preferences).toHaveLength(1)
     expect(parsed.portraitFacts).toHaveLength(1)
+    expect(parsed.portraitTombstones).toHaveLength(1)
+    expect(parsed.portraitDenialEvidence).toHaveLength(1)
     expect(parsed.behaviorDomainSummaries).toEqual([
       { domain: 'example.com', visitCount: 2, lastVisitTime: 1 }
     ])

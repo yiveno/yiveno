@@ -1,5 +1,6 @@
 /**
  * 本地 Backup 恢复（merge/upsert · newer-wins · 含 L3）。
+ * v2 画像：tombstone 先落库 → 亲写原文 → 了解清单经裁决管线回导入（不绕墓碑/质量门槛）。
  */
 
 import {
@@ -8,10 +9,20 @@ import {
 } from '@/core/memory/parse-local-memory-export'
 import type { LocalMemoryImportErrorCode } from '@/core/memory/local-memory-import-error'
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
-import { PortraitFactRecordSchema } from '@/core/portrait/portrait-facts'
-import { PortraitTombstoneRecordSchema } from '@/core/portrait/portrait-tombstone'
+import {
+  buildPortraitFactId,
+  PortraitFactRecordSchema,
+  type PortraitFactRecord
+} from '@/core/portrait/portrait-facts'
+import {
+  buildPortraitTombstoneId,
+  PortraitTombstoneRecordSchema
+} from '@/core/portrait/portrait-tombstone'
+import { extractPortraitDenialEvidence } from '@/core/portrait/portrait-user-write-contradiction'
 import { UserPreferenceRecordSchema } from '@/core/preferences/user-preference'
+import { restorePortraitFactsOnImport } from '@/application/portrait/restore-portrait-facts-on-import'
 import { ensureCanonicalUserPreference } from '@/application/preferences/ensure-canonical-user-preference'
+import { syncPortraitContestedFromPreferenceDenials } from '@/application/preferences/sync-portrait-denial-contested'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -87,7 +98,8 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       parsed.items.length === 0 &&
       parsed.memoryNotes.length === 0 &&
       parsed.preferences.length === 0 &&
-      parsed.portraitFacts.length === 0
+      parsed.portraitFacts.length === 0 &&
+      parsed.portraitTombstones.length === 0
     ) {
       throw new LocalMemoryImportError('LOCAL_IMPORT_EMPTY')
     }
@@ -203,7 +215,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       })
     }
 
-    // v2：亲写偏好 / 画像事实 — merge · newer-wins（与条目同语义）
+    // v2：亲写原文 → 墓碑 → 了解清单（裁决管线）→ 否定证据校验
     if (parsed.preferences.length > 0) {
       const prefsToPut = []
       for (const raw of parsed.preferences) {
@@ -227,27 +239,8 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         await ensureCanonicalUserPreference(currentOwnerId)
       }
     }
-    if (parsed.portraitFacts.length > 0) {
-      const factsToPut = []
-      for (const raw of parsed.portraitFacts) {
-        const withOwner =
-          typeof raw === 'object' && raw != null
-            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
-            : raw
-        const factParsed = PortraitFactRecordSchema.safeParse(withOwner)
-        if (!factParsed.success) {
-          continue
-        }
-        const local = await portraitFactsRepository.getById(factParsed.data.id)
-        if (local != null && local.updatedAt > factParsed.data.updatedAt) {
-          continue
-        }
-        factsToPut.push(factParsed.data)
-      }
-      if (factsToPut.length > 0) {
-        await portraitFactsRepository.putMany(factsToPut)
-      }
-    }
+
+    // 墓碑须先于事实：删除抑制导入后不复活
     if (parsed.portraitTombstones.length > 0) {
       const tombsToPut = []
       for (const raw of parsed.portraitTombstones) {
@@ -259,16 +252,83 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         if (!tombParsed.success) {
           continue
         }
-        const local = await portraitTombstonesRepository.getById(tombParsed.data.id)
+        const row = {
+          ...tombParsed.data,
+          ownerId: currentOwnerId,
+          id: buildPortraitTombstoneId(currentOwnerId, tombParsed.data.slot, tombParsed.data.value)
+        }
+        const local = await portraitTombstonesRepository.getById(row.id)
         // newer-wins：较新 deletedAt 覆盖；平局备份胜
-        if (local != null && local.deletedAt > tombParsed.data.deletedAt) {
+        if (local != null && local.deletedAt > row.deletedAt) {
           continue
         }
-        tombsToPut.push(tombParsed.data)
+        tombsToPut.push(row)
       }
       if (tombsToPut.length > 0) {
         await portraitTombstonesRepository.putMany(tombsToPut)
       }
+    }
+
+    const needPreferenceText =
+      parsed.portraitFacts.length > 0 ||
+      parsed.portraitDenialEvidence.length > 0 ||
+      parsed.preferences.length > 0
+    let preferenceText = ''
+    if (needPreferenceText) {
+      const preferenceRows = await userPreferencesRepository.listByOwner(currentOwnerId)
+      preferenceText = [...preferenceRows]
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map(p => p.text.trim())
+        .filter(Boolean)
+        .join('\n\n')
+    }
+
+    if (parsed.portraitFacts.length > 0) {
+      const factsForAdjudication: PortraitFactRecord[] = []
+      for (const raw of parsed.portraitFacts) {
+        const withOwner =
+          typeof raw === 'object' && raw != null
+            ? { ...(raw as Record<string, unknown>), ownerId: currentOwnerId }
+            : raw
+        const factParsed = PortraitFactRecordSchema.safeParse(withOwner)
+        if (!factParsed.success) {
+          continue
+        }
+        const row: PortraitFactRecord = {
+          ...factParsed.data,
+          ownerId: currentOwnerId,
+          id: buildPortraitFactId(currentOwnerId, factParsed.data.slot, factParsed.data.value)
+        }
+        const local = await portraitFactsRepository.getById(row.id)
+        if (local != null && local.updatedAt > row.updatedAt) {
+          continue
+        }
+        factsForAdjudication.push(row)
+      }
+      if (factsForAdjudication.length > 0) {
+        const portraitRestore = await restorePortraitFactsOnImport({
+          ownerId: currentOwnerId,
+          facts: factsForAdjudication,
+          preferenceText
+        })
+        logger.info('Import', '画像清单经裁决回导入', portraitRestore)
+      }
+    }
+
+    // 否定证据：亲写正文承载；信封清单与 extract 对照；再扫一遍标争议
+    if (preferenceText.length > 0) {
+      const fromText = extractPortraitDenialEvidence(preferenceText)
+      const envelopeDenialCount = parsed.portraitDenialEvidence.length
+      if (envelopeDenialCount > 0 && fromText.length !== envelopeDenialCount) {
+        logger.info('Import', '否定证据信封与亲写正文抽取数量不一致', {
+          envelope: envelopeDenialCount,
+          fromText: fromText.length
+        })
+      }
+      await syncPortraitContestedFromPreferenceDenials({
+        ownerId: currentOwnerId,
+        preferenceText
+      })
     }
 
     invalidateBookmarkSyncAlignmentCache()
@@ -286,7 +346,8 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       ...result,
       reown,
       fileOwnerId: parsed.ownerId,
-      currentOwnerId
+      currentOwnerId,
+      denialEvidence: parsed.portraitDenialEvidence.length
     })
     return result
   } catch (error) {

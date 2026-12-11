@@ -4590,7 +4590,7 @@
     "message": "导出"
   },
   "settings_personalization_export_v2_hint": {
-    "message": "Markdown 含亲写原文、了解四档与来源日期、已失效分区。JSON 含双时间、墓碑和否定证据。浏览习惯默认不导出，勾选后只含域名汇总。敏感条目会先问你再下载。"
+    "message": "Markdown 含亲写原文、了解四档与来源日期、已失效分区。JSON 含双时间、墓碑和否定证据，可经数据管理 Backup 恢复回导入。浏览习惯默认不导出，勾选后只含域名汇总。敏感条目会先问你再下载。"
   },
   "settings_personalization_export_behavior": {
     "message": "包含浏览习惯的域名汇总（不含完整网址）"

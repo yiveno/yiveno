@@ -42,7 +42,7 @@ const localMemoryBackupEnvelopeSchema = z.object({
   portraitFacts: z.array(z.unknown()).optional(),
   /** v2：画像了解墓碑 */
   portraitTombstones: z.array(z.unknown()).optional(),
-  /** v2：亲写否定证据（本批导出写入；恢复不消费） */
+  /** v2：亲写否定证据（回导入校验；正文由 preferences 承载） */
   portraitDenialEvidence: z.array(z.unknown()).optional(),
   /** v2：可选行为域名汇总（不含完整 URL） */
   behaviorDomainSummaries: z.array(behaviorDomainSummarySchema).optional()
@@ -60,6 +60,8 @@ export type ParsedLocalMemoryBackup = {
   preferences: unknown[]
   portraitFacts: unknown[]
   portraitTombstones: unknown[]
+  /** v2：亲写否定证据清单（与亲写正文对照；无独立 IDB 表） */
+  portraitDenialEvidence: unknown[]
   behaviorDomainSummaries: ParsedBehaviorDomainSummary[]
 }
 
@@ -92,6 +94,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     preferences,
     portraitFacts,
     portraitTombstones,
+    portraitDenialEvidence,
     behaviorDomainSummaries
   } = parsed.data
 
@@ -123,6 +126,7 @@ export function parseLocalMemoryBackup(content: string): ParsedLocalMemoryBackup
     preferences: preferences ?? [],
     portraitFacts: portraitFacts ?? [],
     portraitTombstones: portraitTombstones ?? [],
+    portraitDenialEvidence: portraitDenialEvidence ?? [],
     behaviorDomainSummaries: behaviorDomainSummaries ?? []
   }
 }

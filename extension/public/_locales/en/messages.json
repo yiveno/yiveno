@@ -4590,7 +4590,7 @@
     "message": "Export"
   },
   "settings_personalization_export_v2_hint": {
-    "message": "Markdown has your own words, four trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials. Browsing habits stay out unless you check the box (domains only). Sensitive notes ask before download."
+    "message": "Markdown has your own words, four trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials—re-import the same JSON via Backup restore. Browsing habits stay out unless you check the box (domains only). Sensitive notes ask before download."
   },
   "settings_personalization_export_behavior": {
     "message": "Include browsing habit domain summaries (no full URLs)"

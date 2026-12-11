@@ -130,7 +130,8 @@ vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
   portraitTombstonesRepository: {
     listByOwner: listPortraitTombstonesByOwnerMock,
     getById: getPortraitTombstoneByIdMock,
-    putMany: putPortraitTombstonesManyMock
+    putMany: putPortraitTombstonesManyMock,
+    deleteById: vi.fn(async () => true)
   }
 }))
 
