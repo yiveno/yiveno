@@ -105,6 +105,13 @@ const localProfile: LocalProfile = {
   schemaVersion: 1
 }
 
+/** ADR-031：ensure 须 sync 开（ingest 随 sync；只导入会被 parse 映射关）。 */
+const settingsBookmarkSyncOn = {
+  ...DEFAULT_USER_SETTINGS,
+  chromeBookmarkIngestEnabled: true,
+  chromeBookmarkSyncEnabled: true
+}
+
 describe('import-chrome-bookmarks-service', () => {
   beforeEach(async () => {
     resetPendingChromeBookmarkSyncForTests()
@@ -113,10 +120,7 @@ describe('import-chrome-bookmarks-service', () => {
       'chrome',
       createChromeMock({
         [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
-        [USER_SETTINGS_STORAGE_KEY]: {
-          ...DEFAULT_USER_SETTINGS,
-          chromeBookmarkIngestEnabled: true
-        }
+        [USER_SETTINGS_STORAGE_KEY]: settingsBookmarkSyncOn
       })
     )
 
@@ -149,11 +153,7 @@ describe('import-chrome-bookmarks-service', () => {
       'chrome',
       createChromeMock({
         [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
-        [USER_SETTINGS_STORAGE_KEY]: {
-          ...DEFAULT_USER_SETTINGS,
-          chromeBookmarkIngestEnabled: true,
-          chromeBookmarkSyncEnabled: true
-        }
+        [USER_SETTINGS_STORAGE_KEY]: settingsBookmarkSyncOn
       })
     )
     await ensureChromeBookmarksImported()
@@ -181,10 +181,7 @@ describe('import-chrome-bookmarks-service', () => {
         'chrome',
         createChromeMock({
           [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
-          [USER_SETTINGS_STORAGE_KEY]: {
-            ...DEFAULT_USER_SETTINGS,
-            chromeBookmarkIngestEnabled: true
-          }
+          [USER_SETTINGS_STORAGE_KEY]: settingsBookmarkSyncOn
         })
       )
       ;(chrome.bookmarks.getTree as ReturnType<typeof vi.fn>).mockResolvedValue([
@@ -235,10 +232,7 @@ describe('import-chrome-bookmarks-service', () => {
           startedAt: '2026-07-22T05:00:00.000Z',
           error: 'previous failure'
         },
-        [USER_SETTINGS_STORAGE_KEY]: {
-          ...DEFAULT_USER_SETTINGS,
-          chromeBookmarkIngestEnabled: true
-        }
+        [USER_SETTINGS_STORAGE_KEY]: settingsBookmarkSyncOn
       })
     )
 
@@ -262,10 +256,7 @@ describe('import-chrome-bookmarks-service', () => {
             startedAt: '2026-07-22T05:00:00.000Z',
             error: 'interrupted'
           },
-          [USER_SETTINGS_STORAGE_KEY]: {
-            ...DEFAULT_USER_SETTINGS,
-            chromeBookmarkIngestEnabled: true
-          }
+          [USER_SETTINGS_STORAGE_KEY]: settingsBookmarkSyncOn
         }),
         bookmarks: {
           getTree: vi.fn(async () => [
@@ -495,7 +486,7 @@ describe('import-chrome-bookmarks-service', () => {
     }
   })
 
-  it('completed 且库存 0 无标记 → 不调 bulk（补洞语义）', async () => {
+  it('completed 且库存 0 无标记 → 不调 bulk（finalize/reconcile 补洞）', async () => {
     await ensureChromeBookmarksImported()
     const existing = await memoryItemRepository.listByOwner({ type: 'bookmark' })
     await memoryItemRepository.hardDeleteMany(existing.map(item => item.id))
@@ -506,7 +497,8 @@ describe('import-chrome-bookmarks-service', () => {
       const state = await ensureChromeBookmarksImported()
       expect(state.status).toBe('completed')
       expect(bulkSpy).not.toHaveBeenCalled()
-      expect(await memoryItemRepository.listByOwner({ type: 'bookmark' })).toHaveLength(0)
+      // ADR-031：sync 开时 finalize → reconcile 补洞，不是 bulk 重跑
+      expect(await memoryItemRepository.listByOwner({ type: 'bookmark' })).toHaveLength(1)
     } finally {
       bulkSpy.mockRestore()
     }
@@ -517,10 +509,7 @@ describe('import-chrome-bookmarks-service', () => {
       'chrome',
       createChromeMock({
         [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
-        [USER_SETTINGS_STORAGE_KEY]: {
-          ...DEFAULT_USER_SETTINGS,
-          chromeBookmarkIngestEnabled: true
-        }
+        [USER_SETTINGS_STORAGE_KEY]: settingsBookmarkSyncOn
       })
     )
     ;(chrome.bookmarks.getTree as ReturnType<typeof vi.fn>).mockResolvedValue([

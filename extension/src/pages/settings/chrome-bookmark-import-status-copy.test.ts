@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
-import {
-  resolveChromeBookmarkImportEntryVisible,
-  resolveChromeBookmarkImportStatusView
-} from '@/pages/settings/chrome-bookmark-import-status-copy'
+import { resolveChromeBookmarkImportStatusView } from '@/pages/settings/chrome-bookmark-import-status-copy'
 
 function makeState(
   overrides: Partial<ChromeBookmarkImportState> & Pick<ChromeBookmarkImportState, 'status'>
@@ -133,49 +130,5 @@ describe('resolveChromeBookmarkImportStatusView', () => {
         0
       )
     ).toEqual({ kind: 'failed', errorCode: null })
-  })
-})
-
-describe('resolveChromeBookmarkImportEntryVisible', () => {
-  it('库存 0 → 显示入口', () => {
-    expect(resolveChromeBookmarkImportEntryVisible({ inventoryCount: 0, statusKind: 'none' })).toBe(
-      true
-    )
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: 0, statusKind: 'completed' })
-    ).toBe(true)
-  })
-
-  it('库存>0 + completed → 隐藏', () => {
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: 12, statusKind: 'completed' })
-    ).toBe(false)
-  })
-
-  it('库存>0 + running → 显示', () => {
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: 12, statusKind: 'running' })
-    ).toBe(true)
-  })
-
-  it('库存>0 + failed → 显示', () => {
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: 12, statusKind: 'failed' })
-    ).toBe(true)
-  })
-
-  it('库存>0 + none → 隐藏', () => {
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: 12, statusKind: 'none' })
-    ).toBe(false)
-  })
-
-  it('库存 null → 隐藏（含 failed）', () => {
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: null, statusKind: 'none' })
-    ).toBe(false)
-    expect(
-      resolveChromeBookmarkImportEntryVisible({ inventoryCount: null, statusKind: 'failed' })
-    ).toBe(false)
   })
 })

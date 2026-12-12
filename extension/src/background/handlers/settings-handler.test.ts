@@ -210,17 +210,28 @@ describe('settings-handler', () => {
     expect(ensureChromeBookmarksImportedMock).toHaveBeenCalledTimes(1)
   })
 
-  it('关闭书签同步时卸载监听且不改 ingest、不触发导入', async () => {
+  it('关闭书签同步时连带关 ingest、卸载监听且不触发 ensure', async () => {
+    getUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      chromeBookmarkIngestEnabled: true,
+      chromeBookmarkSyncEnabled: true
+    })
     updateUserSettingsMock.mockResolvedValue({
       ...fullSettings,
+      chromeBookmarkIngestEnabled: false,
       chromeBookmarkSyncEnabled: false
     })
 
     const response = await handleUpdateUserSettings({ chromeBookmarkSyncEnabled: false })
     expect(response.ok).toBe(true)
-    expect(updateUserSettingsMock).toHaveBeenCalledWith({ chromeBookmarkSyncEnabled: false })
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({
+      chromeBookmarkSyncEnabled: false,
+      chromeBookmarkIngestEnabled: false
+    })
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).toHaveBeenCalledWith(false)
     expect(ensureChromeBookmarksImportedMock).not.toHaveBeenCalled()
+    expect(writeBookmarkImportSkippedMock).toHaveBeenCalledTimes(1)
+    expect(invalidateChromeBookmarkRepairCompletionMock).toHaveBeenCalledTimes(1)
   })
 
   it('可关闭本机 Outcome 软调且不触其它副作用', async () => {

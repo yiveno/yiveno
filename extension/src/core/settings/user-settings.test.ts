@@ -156,18 +156,30 @@ describe('user-settings', () => {
     ).toBe(false)
   })
 
-  it('存量已有 sync 值时不被 ingest 覆盖', () => {
-    expect(
-      parseUserSettings({
-        chromeBookmarkIngestEnabled: true,
-        chromeBookmarkSyncEnabled: false
-      }).chromeBookmarkSyncEnabled
-    ).toBe(false)
+  it('存量已有 sync=true 时不被 ingest 覆盖', () => {
     expect(
       parseUserSettings({
         chromeBookmarkIngestEnabled: false,
         chromeBookmarkSyncEnabled: true
       }).chromeBookmarkSyncEnabled
     ).toBe(true)
+  })
+
+  it('ADR-031 只导入（ingest 开 + sync 关）→ 映射为关', () => {
+    const parsed = parseUserSettings({
+      chromeBookmarkIngestEnabled: true,
+      chromeBookmarkSyncEnabled: false
+    })
+    expect(parsed.chromeBookmarkSyncEnabled).toBe(false)
+    expect(parsed.chromeBookmarkIngestEnabled).toBe(false)
+  })
+
+  it('ADR-031 同步开保持 ingest/sync 同开', () => {
+    const parsed = parseUserSettings({
+      chromeBookmarkIngestEnabled: true,
+      chromeBookmarkSyncEnabled: true
+    })
+    expect(parsed.chromeBookmarkSyncEnabled).toBe(true)
+    expect(parsed.chromeBookmarkIngestEnabled).toBe(true)
   })
 })

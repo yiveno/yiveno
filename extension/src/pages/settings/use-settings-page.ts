@@ -37,7 +37,6 @@ import {
   deleteAccount,
   deleteCloudMemory,
   clearBehaviorHistoryMessage,
-  ensureChromeBookmarksImportedMessage,
   fetchBehaviorHistoryImportStatus,
   importBehaviorHistoryMessage,
   fetchAuthState,
@@ -90,10 +89,7 @@ import {
   tSettingsError
 } from '@/infrastructure/i18n/background-error'
 import { resolveBehaviorHistoryStatusView } from '@/pages/settings/behavior-history-status-copy'
-import {
-  resolveChromeBookmarkImportEntryVisible,
-  resolveChromeBookmarkImportStatusView
-} from '@/pages/settings/chrome-bookmark-import-status-copy'
+import { resolveChromeBookmarkImportStatusView } from '@/pages/settings/chrome-bookmark-import-status-copy'
 import {
   resolveChromeBookmarkImportProgressValue,
   resolveSyncProgressSlot,
@@ -224,8 +220,6 @@ export function useSettingsPage() {
   const settingsError = ref('')
   const savingSelectionToolbar = ref(false)
   const savingChromeBookmarkSync = ref(false)
-  const reimportChromeBookmarksBusy = ref(false)
-  const reimportChromeBookmarksDone = ref(false)
   const behaviorImportState = ref<BehaviorHistoryImportState | null>(null)
   const behaviorHistoryEnabled = ref(false)
   const behaviorHistoryIntent = ref(false)
@@ -237,7 +231,6 @@ export function useSettingsPage() {
   const behaviorClearDone = ref(false)
   let behaviorImportPollTimer: ReturnType<typeof setInterval> | null = null
   let behaviorClearDoneTimer: ReturnType<typeof setTimeout> | null = null
-  let reimportDoneTimer: ReturnType<typeof setTimeout> | null = null
   const savingAiFeatures = ref(false)
   const savingContentExtract = ref(false)
   const savingLinkStatusSweep = ref(false)
@@ -604,18 +597,7 @@ export function useSettingsPage() {
 
   const chromeBookmarkImportStatusKind = computed(() => chromeBookmarkImportStatusView.value.kind)
 
-  /** 导入入口整行可见性：绑真实库存，不绑 ingest 一次性标记。 */
-  const showChromeBookmarkImportEntry = computed(() =>
-    resolveChromeBookmarkImportEntryVisible({
-      inventoryCount: bookmarkInventoryCount.value,
-      statusKind: chromeBookmarkImportStatusKind.value
-    })
-  )
-
-  /** 按钮文案：有库存 → 重新导入；未知/空库 → 导入。 */
-  const chromeBookmarkImportIsReimport = computed(() => (bookmarkInventoryCount.value ?? 0) > 0)
-
-  /** 书签导入状态行文案（none → 空串；模板靠 kind 决定是否渲染）。 */
+  /** 书签同步状态行文案（none → 空串；模板靠 kind 决定是否渲染）。 */
   const chromeBookmarkImportStatusCopy = computed(() => {
     const view = chromeBookmarkImportStatusView.value
     if (view.kind === 'none') {
@@ -640,22 +622,13 @@ export function useSettingsPage() {
   })
 
   /**
-   * 书签导入进度条派生：running + 有总量 → 0–1；running 无总量 → undefined；非 running → null（不渲染）。
+   * 书签同步进度条派生：running + 有总量 → 0–1；running 无总量 → undefined；非 running → null（不渲染）。
    */
   const chromeBookmarkImportProgressValue = computed(() =>
     resolveChromeBookmarkImportProgressValue(chromeBookmarkImportStatusView.value)
   )
 
-  /** 重新导入完成提示（带条数）；优先真实库存，缺省回退 import state。 */
-  const reimportChromeBookmarksDoneText = computed(() => {
-    if (!reimportChromeBookmarksDone.value || chromeBookmarkImportState.value == null) {
-      return ''
-    }
-    const count = bookmarkInventoryCount.value ?? chromeBookmarkImportState.value.importedCount
-    return t('settings_reimport_chrome_bookmarks_done_count', [String(count)])
-  })
-
-  /** 仅在 capture 且导入进行中时轮询（1500ms）。 */
+  /** 仅在 capture 且同步进行中时轮询（1500ms）。 */
   function startBookmarkImportPolling(): void {
     stopBookmarkImportPolling()
     bookmarkImportPollTimer = setInterval(() => {
@@ -878,7 +851,7 @@ export function useSettingsPage() {
     }
   }
 
-  /** Chrome 书签持续同步开关（开时会导入现有书签并挂监听）。 */
+  /** Chrome 书签同步开关（开=全量+跟随；关=保留已入库、停跟随 · ADR-031）。 */
   async function handleChromeBookmarkSyncToggle(nextValue: boolean) {
     savingChromeBookmarkSync.value = true
     settingsError.value = ''
@@ -894,70 +867,15 @@ export function useSettingsPage() {
       chromeBookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
       await loadChromeBookmarkImportStatus()
       const status = chromeBookmarkImportState.value?.status
-      if (status === 'running' || status === 'pending') {
+      if (nextValue && (status === 'running' || status === 'pending')) {
         startBookmarkImportPolling()
+      } else if (!nextValue) {
+        stopBookmarkImportPolling()
       }
     } catch {
       settingsError.value = t('settings_error_update')
     } finally {
       savingChromeBookmarkSync.value = false
-    }
-  }
-
-  /**
-   * 一次性导入 / 重新导入 Chrome 书签。
-   * ingest=false 时只开 ingest（不改 sync）；已开则走 ensure 重导。
-   */
-  async function handleImportChromeBookmarks() {
-    if (reimportChromeBookmarksBusy.value) {
-      return
-    }
-    reimportChromeBookmarksBusy.value = true
-    reimportChromeBookmarksDone.value = false
-    settingsError.value = ''
-    if (reimportDoneTimer !== null) {
-      clearTimeout(reimportDoneTimer)
-      reimportDoneTimer = null
-    }
-
-    try {
-      if (!chromeBookmarkIngestEnabled.value) {
-        const response = await updateUserSettings({ chromeBookmarkIngestEnabled: true })
-        if (!response.ok) {
-          settingsError.value = t('settings_error_update')
-          return
-        }
-        chromeBookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
-        chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
-        await loadChromeBookmarkImportStatus()
-        const status = chromeBookmarkImportState.value?.status
-        if (status === 'running' || status === 'pending') {
-          startBookmarkImportPolling()
-        }
-        return
-      }
-
-      const response = await ensureChromeBookmarksImportedMessage()
-      if (!response.ok) {
-        settingsError.value = t('settings_error_update')
-        return
-      }
-      chromeBookmarkImportState.value = response.state
-      chromeBookmarkImportQueryFailed.value = false
-      chromeBookmarkImportErrorCode.value = null
-      await loadBookmarkInventoryCount()
-      reimportChromeBookmarksDone.value = true
-      reimportDoneTimer = setTimeout(() => {
-        reimportChromeBookmarksDone.value = false
-        reimportDoneTimer = null
-      }, 2500)
-      if (response.state.status === 'running' || response.state.status === 'pending') {
-        startBookmarkImportPolling()
-      }
-    } catch {
-      settingsError.value = t('settings_error_update')
-    } finally {
-      reimportChromeBookmarksBusy.value = false
     }
   }
 
@@ -2641,12 +2559,10 @@ export function useSettingsPage() {
     contentExtractBeyondScanCapVisible,
     awaitingShortcutsReturn,
     chromeBookmarkIngestEnabled,
-    chromeBookmarkImportIsReimport,
     chromeBookmarkImportStatusCopy,
     chromeBookmarkImportStatusKind,
     chromeBookmarkImportProgressValue,
     chromeBookmarkSyncEnabled,
-    showChromeBookmarkImportEntry,
     linkStatusSweepEnabled,
     closeConfirmDialog,
     closeDeleteAccountDialog,
@@ -2685,7 +2601,6 @@ export function useSettingsPage() {
     handleContentExtractToggle,
     handleLinkStatusSweepToggle,
     handleChromeBookmarkSyncToggle,
-    handleImportChromeBookmarks,
     handleBehaviorHistoryToggle,
     handleClearBehaviorHistory,
     handleClearLocalMemory,
@@ -2772,9 +2687,6 @@ export function useSettingsPage() {
     savingContentExtract,
     savingLinkStatusSweep,
     savingChromeBookmarkSync,
-    reimportChromeBookmarksBusy,
-    reimportChromeBookmarksDone,
-    reimportChromeBookmarksDoneText,
     behaviorHistoryEnabled,
     behaviorHistoryIntent,
     behaviorHistoryPermissionGranted,

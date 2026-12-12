@@ -61,7 +61,6 @@ export async function handleUpdateUserSettings(
   const startedAt = flowStart('Settings', '更新用户设置')
   try {
     const parsed = UserSettingsPatchSchema.parse(payload)
-    const current = await getUserSettings()
     const patch: Partial<UserSettings> = {}
     if (typeof parsed.selectionToolbarEnabled === 'boolean') {
       patch.selectionToolbarEnabled = parsed.selectionToolbarEnabled
@@ -77,13 +76,8 @@ export async function handleUpdateUserSettings(
     }
     if (typeof parsed.chromeBookmarkSyncEnabled === 'boolean') {
       patch.chromeBookmarkSyncEnabled = parsed.chromeBookmarkSyncEnabled
-      // Settings 开同步：文案已披露会导入现有书签；若尚未授权导入则一并置 ingest
-      if (
-        parsed.chromeBookmarkSyncEnabled === true &&
-        !(patch.chromeBookmarkIngestEnabled ?? current.chromeBookmarkIngestEnabled)
-      ) {
-        patch.chromeBookmarkIngestEnabled = true
-      }
+      // ADR-031：sync 权威——开则 ingest 开；关则 ingest 关（数据不动）
+      patch.chromeBookmarkIngestEnabled = parsed.chromeBookmarkSyncEnabled === true
     }
     if (typeof parsed.mcpReadOnlyEnabled === 'boolean') {
       patch.mcpReadOnlyEnabled = parsed.mcpReadOnlyEnabled
@@ -171,16 +165,18 @@ export async function handleUpdateUserSettings(
         logger.info('Settings', '已关闭书签导入授权（不删已导入条目）')
       }
     }
-    // 持续同步：挂/卸监听；开同步时 ensure/reconcile；切换时失效 repair 完成标记
+    // 单一同步：挂/卸监听；开 → ensure；关 → 停 ensure（不调用）+ 卸监听 + 停对账门禁
     if (typeof patch.chromeBookmarkSyncEnabled === 'boolean') {
       await invalidateChromeBookmarkRepairCompletion()
       await syncChromeBookmarkSyncListenersWithSyncSetting(patch.chromeBookmarkSyncEnabled)
       if (patch.chromeBookmarkSyncEnabled) {
+        // ingest 同批已置 true：跳过标记清理由上方 ingest 分支负责
         void ensureChromeBookmarksImported().catch(error => {
-          logger.warn('Settings', '开启书签同步后导入/对齐失败', error)
+          logger.warn('Settings', '开启书签同步后全量/对齐失败', error)
         })
       } else {
-        logger.info('Settings', '已关闭书签同步，增量监听已卸载')
+        // ingest 同批已置 false：跳过标记由上方 ingest 分支写入
+        logger.info('Settings', '已关闭书签同步：ingest 已关、增量监听已卸载、ensure 不触发')
       }
     }
     flowOk('Settings', '更新用户设置', startedAt, {

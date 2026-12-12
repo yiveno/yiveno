@@ -411,10 +411,6 @@ button.settings-privacy-banner__link {
   padding: var(--space-sm) var(--space-md);
 }
 
-.settings-bookmark-import-slot {
-  min-height: 3.25rem;
-}
-
 .settings-toggle {
   display: flex;
   justify-content: space-between;

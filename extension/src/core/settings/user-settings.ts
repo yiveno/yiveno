@@ -39,13 +39,13 @@ export const UserSettingsSchema = z.object({
    */
   linkStatusSweepEnabled: z.boolean().default(true),
   /**
-   * 是否已授权一次性把 Chrome 书签导入本机 Memory（GS / Settings 重新导入）。
-   * 与持续同步（chromeBookmarkSyncEnabled）分开；关开关不删除已导入条目。
+   * 书签灌库内部门闩（随 sync 开关联动；非 Settings 用户面独立开关 · ADR-031）。
+   * 开 sync 时为 true；关 sync 时为 false；关不删除已入库条目。
    */
   chromeBookmarkIngestEnabled: z.boolean().default(false),
   /**
-   * 是否持续同步 Chrome 书签（bookmarks.* 增量监听 + repair alarm + reconcile 门禁）。
-   * 与一次性导入授权（chromeBookmarkIngestEnabled）分开；默认关。
+   * 是否开启 Chrome 书签同步（用户面唯一开关 · ADR-031）。
+   * 开 = 全量 ensure + bookmarks.* 跟随 + repair/reconcile；关 = 保留已入库、停跟随。
    */
   chromeBookmarkSyncEnabled: z.boolean().default(false),
   /**
@@ -144,13 +144,22 @@ export function parseUserSettings(value: unknown): UserSettings {
   if (value && typeof value === 'object') {
     const raw = value as Record<string, unknown>
     const merged: Record<string, unknown> = { ...DEFAULT_USER_SETTINGS, ...raw }
-    // 存量缺少 sync 时：sync = ingest（以前开着灌库的升级后同步保持开；关着的保持关）
+    // 存量缺少 sync 时：sync = ingest（旧升级语义）
     if (!('chromeBookmarkSyncEnabled' in raw)) {
       const ingest =
         typeof raw.chromeBookmarkIngestEnabled === 'boolean'
           ? raw.chromeBookmarkIngestEnabled
           : DEFAULT_USER_SETTINGS.chromeBookmarkIngestEnabled
       merged.chromeBookmarkSyncEnabled = ingest
+    }
+    // ADR-031：只导入（ingest 开 + sync 关）→ 映射为关；数据不动、不重全量
+    if (
+      'chromeBookmarkSyncEnabled' in raw &&
+      raw.chromeBookmarkIngestEnabled === true &&
+      raw.chromeBookmarkSyncEnabled === false
+    ) {
+      merged.chromeBookmarkIngestEnabled = false
+      merged.chromeBookmarkSyncEnabled = false
     }
     // 称呼已跟账号走：剥离本机旧键，避免误当设置源
     delete merged.preferredName

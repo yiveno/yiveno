@@ -3486,7 +3486,7 @@
     "message": "正在打开…"
   },
   "settings_chrome_bookmark_import_done": {
-    "message": "已导入 $COUNT$ 条书签",
+    "message": "库内已有 $COUNT$ 条书签",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -3494,7 +3494,7 @@
     }
   },
   "settings_chrome_bookmark_import_progress": {
-    "message": "正在导入书签：$imported$ / $total$ 条",
+    "message": "正在同步书签：$imported$ / $total$ 条",
     "placeholders": {
       "imported": {
         "content": "$1"
@@ -3505,13 +3505,13 @@
     }
   },
   "settings_chrome_bookmark_import_progress_unknown": {
-    "message": "正在导入书签…"
+    "message": "正在同步书签…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "开启后，现有 Chrome 书签会导入到这台设备上的本机库，之后新增的书签也会持续同步进来。书签只存在这台设备上，不上传。"
+    "message": "开启后，现有 Chrome 书签会全部进入这台设备上的本机库，之后新增的也会跟着进来。书签只存在这台设备上，不上传。"
   },
   "settings_chrome_bookmark_sync_off_note": {
-    "message": "关闭同步后，已导入的书签仍保留在库中。"
+    "message": "关闭后，已入库的书签会保留，但不再跟随 Chrome 的变更。"
   },
   "settings_toggle_chrome_bookmark_sync": {
     "message": "同步 Chrome 书签到本机金库"

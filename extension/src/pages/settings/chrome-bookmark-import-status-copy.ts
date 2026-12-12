@@ -43,21 +43,3 @@ export function resolveChromeBookmarkImportStatusView(
   }
   return { kind: 'failed', errorCode: state.errorCode ?? null }
 }
-
-/**
- * Settings「导入现有书签」整行是否可见。
- * 绑定真实库存：未知隐藏；空库显示；有库存仅 running/failed 时保留（进度/失败态）。
- */
-export function resolveChromeBookmarkImportEntryVisible(input: {
-  inventoryCount: number | null
-  statusKind: ChromeBookmarkImportStatusView['kind']
-}): boolean {
-  const { inventoryCount, statusKind } = input
-  if (inventoryCount === null) {
-    return false
-  }
-  if (inventoryCount === 0) {
-    return true
-  }
-  return statusKind === 'running' || statusKind === 'failed'
-}

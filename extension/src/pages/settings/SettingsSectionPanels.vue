@@ -94,12 +94,10 @@ const {
   contentExtractEnabled,
   contentExtractBeyondScanCapVisible,
   linkStatusSweepEnabled,
-  chromeBookmarkImportIsReimport,
   chromeBookmarkImportStatusCopy,
   chromeBookmarkImportStatusKind,
   chromeBookmarkImportProgressValue,
   chromeBookmarkSyncEnabled,
-  showChromeBookmarkImportEntry,
   commandRows,
   commandsError,
   commandsState,
@@ -109,7 +107,6 @@ const {
   handleContentExtractToggle,
   handleLinkStatusSweepToggle,
   handleChromeBookmarkSyncToggle,
-  handleImportChromeBookmarks,
   handleBehaviorHistoryToggle,
   handleClearBehaviorHistory,
   handleSignIn,
@@ -182,9 +179,6 @@ const {
   loadCommands,
   loadSyncContext,
   loadUserSettings,
-  reimportChromeBookmarksBusy,
-  reimportChromeBookmarksDone,
-  reimportChromeBookmarksDoneText,
   behaviorHistoryEnabled,
   savingBehaviorHistory,
   behaviorClearBusy,
@@ -522,42 +516,6 @@ const syncLastPulledAtLabel = computed(() => {
                 :value="chromeBookmarkImportProgressValue ?? undefined"
                 :aria-label="chromeBookmarkImportStatusCopy"
               />
-              <!-- 定高槽：有入口填按钮，无入口留空，避免插入重排 -->
-              <div class="settings-field-row settings-bookmark-import-slot">
-                <template v-if="showChromeBookmarkImportEntry">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_chrome_bookmark_import_title') }}
-                    </p>
-                    <p class="settings-field-row__hint">
-                      {{ t('settings_chrome_bookmark_import_hint') }}
-                    </p>
-                    <p
-                      v-if="reimportChromeBookmarksDone"
-                      class="settings-field-row__hint"
-                      role="status"
-                    >
-                      {{ reimportChromeBookmarksDoneText }}
-                    </p>
-                  </div>
-                  <div class="settings-field-row__value">
-                    <AppButton
-                      type="button"
-                      variant="outlined"
-                      :busy="
-                        reimportChromeBookmarksBusy || chromeBookmarkImportStatusKind === 'running'
-                      "
-                      @click="handleImportChromeBookmarks"
-                    >
-                      {{
-                        chromeBookmarkImportIsReimport
-                          ? t('settings_action_reimport_chrome_bookmarks')
-                          : t('settings_action_import_chrome_bookmarks')
-                      }}
-                    </AppButton>
-                  </div>
-                </template>
-              </div>
             </div>
           </section>
         </div>

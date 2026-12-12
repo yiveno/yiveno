@@ -29,13 +29,14 @@
 | [ADR-021](./ADR-021-online-default-thin-offline.md)               | 在线默认 · 离线仅薄适配（非离线优先产品）                             | 已接受   |
 | [ADR-022](./ADR-022-dreaming-derived-stores.md)                   | Dreaming 派生表（独立 IDB store；L3；v1 本地-only）                   | 已接受   |
 | [ADR-023](./ADR-023-chrome-bookmark-delete-tombstone.md)          | 书签删除墓碑（用户删除优先于 Chrome 权威同步）                        | 已接受   |
-| [ADR-024](./ADR-024-chrome-bookmark-ingest-vs-sync.md)            | 书签一次性导入与持续同步拆分                                          | 已接受   |
+| [ADR-024](./ADR-024-chrome-bookmark-ingest-vs-sync.md)            | 书签一次性导入与持续同步拆分                                          | 已取代   |
 | [ADR-025](./ADR-025-third-party-data-section.md)                  | 第三方数据独立分区与按来源管理                                        | 已取代   |
 | [ADR-026](./ADR-026-honest-attribution.md)                        | 用户可见失败/空态/降级诚实归因                                        | 已接受   |
 | [ADR-027](./ADR-027-dual-thread-consent-and-research-endpoint.md) | 暗线同意开关 + 匿名汇总接收端                                         | 已接受   |
 | [ADR-028](./ADR-028-anonymous-device-auth.md)                     | 匿名认证（方案 C）+ 设备 token（D）+ 超期清理                         | 已接受   |
 | [ADR-029](./ADR-029-unified-bind-otp.md)                          | 统一绑定 OTP（验邮箱归属后分叉 promote / claim）                      | 已接受   |
 | [ADR-030](./ADR-030-proactive-presence-contextual-echo.md)        | 主动在场提醒（Contextual Echo）边界与交互                             | 已接受   |
+| [ADR-031](./ADR-031-chrome-bookmark-sync-single-switch.md)        | 书签单一同步开关（取代 Import ≠ Sync）                                | 已接受   |
 
 **新增 ADR：** 先写本文目录 + 文件，再在产品文档 / `CURRENT.md` 引用。
 

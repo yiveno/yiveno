@@ -3486,7 +3486,7 @@
     "message": "Opening…"
   },
   "settings_chrome_bookmark_import_done": {
-    "message": "$COUNT$ bookmarks imported",
+    "message": "$COUNT$ bookmarks in the vault",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -3494,7 +3494,7 @@
     }
   },
   "settings_chrome_bookmark_import_progress": {
-    "message": "Importing bookmarks: $imported$ of $total$",
+    "message": "Syncing bookmarks: $imported$ of $total$",
     "placeholders": {
       "imported": {
         "content": "$1"
@@ -3505,13 +3505,13 @@
     }
   },
   "settings_chrome_bookmark_import_progress_unknown": {
-    "message": "Importing bookmarks…"
+    "message": "Syncing bookmarks…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "Turn this on to import your existing Chrome bookmarks into the vault on this device and keep new ones in sync. Bookmarks stay on this device and are never uploaded."
+    "message": "Turn on to bring all existing Chrome bookmarks into the vault on this device and keep following new ones. Bookmarks stay on this device and are never uploaded."
   },
   "settings_chrome_bookmark_sync_off_note": {
-    "message": "Turning sync off keeps your imported bookmarks in the vault."
+    "message": "Turn off to keep bookmarks already in the vault and stop following Chrome changes."
   },
   "settings_toggle_chrome_bookmark_sync": {
     "message": "Sync Chrome bookmarks to the local vault"
