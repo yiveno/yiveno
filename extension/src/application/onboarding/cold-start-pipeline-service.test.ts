@@ -88,7 +88,10 @@ describe('runColdStartPipeline', () => {
     vi.useFakeTimers()
     resetColdStartPipelineForTests()
     writeChromeStorageLocalMock.mockImplementation(async (_key: string, value: unknown) => value)
-    getUserSettingsMock.mockResolvedValue({ chromeBookmarkIngestEnabled: true })
+    getUserSettingsMock.mockResolvedValue({
+      chromeBookmarkIngestEnabled: true,
+      chromeBookmarkSyncEnabled: true
+    })
     ensureMemoryEnrichmentBackfilledMock.mockResolvedValue({
       status: 'completed',
       scanned: 3,
@@ -212,8 +215,11 @@ describe('runColdStartPipeline', () => {
     expect(requestTrialTokenForCloudNeedMock).toHaveBeenCalledWith('cold_start_preparation')
   })
 
-  it('灌库关闭：不调 ensure，ingest_disabled 放行', async () => {
-    getUserSettingsMock.mockResolvedValue({ chromeBookmarkIngestEnabled: false })
+  it('同步关闭：不调 ensure，ingest_disabled 放行（语义=同步未开）', async () => {
+    getUserSettingsMock.mockResolvedValue({
+      chromeBookmarkIngestEnabled: false,
+      chromeBookmarkSyncEnabled: false
+    })
     getWorkerApiAccessTokenMock.mockResolvedValue(null)
     listByOwnerMock.mockResolvedValue([])
     let stored: Record<string, unknown> | null = null
@@ -240,8 +246,11 @@ describe('runColdStartPipeline', () => {
     expect(requestTrialTokenForCloudNeedMock).toHaveBeenCalledWith('cold_start_preparation')
   })
 
-  it('灌库开启且 import 未完成：幂等调用 ensure 作对齐/等待兜底', async () => {
-    getUserSettingsMock.mockResolvedValue({ chromeBookmarkIngestEnabled: true })
+  it('同步开启且 import 未完成：幂等调用 ensure 作对齐/等待兜底', async () => {
+    getUserSettingsMock.mockResolvedValue({
+      chromeBookmarkIngestEnabled: true,
+      chromeBookmarkSyncEnabled: true
+    })
     let stored: Record<string, unknown> | null = null
     readChromeStorageLocalMock.mockImplementation(async () => stored)
     writeChromeStorageLocalMock.mockImplementation(

@@ -151,7 +151,7 @@ export const MemoryErrorCodeSchema = z.enum([
   'MEMORY_OPERATION_FAILED', // 通用 Memory 操作失败
   'CAPTURE_UNSAVABLE_PAGE', // 当前页不可存
   'CAPTURE_EMPTY_SELECTION', // 无有效选区
-  'BOOKMARK_INGEST_DISABLED', // 用户关闭了书签灌库
+  'BOOKMARK_INGEST_DISABLED', // 书签同步未开（ADR-031；错误码字面批 5 再改）
   'DETAIL_EXPORT_INVALID_COUNT', // detail export 至少 1 条
   'DETAIL_EXPORT_ITEM_NOT_FOUND', // 所选条目不存在或已删
   'DETAIL_EXPORT_OPERATION_FAILED', // detail export 导出失败

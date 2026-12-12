@@ -1,6 +1,6 @@
 ---
 created: 2026-12-13T06:15:53+08:00
-updated: 2026-12-13T06:55:00+08:00
+updated: 2026-12-13T07:00:00+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
 status: 已接受
@@ -25,7 +25,7 @@ ADR-024 把 `chromeBookmarkIngestEnabled`（一次性导入授权）与 `chromeB
 1. **用户面只问同步：** Settings 与 Getting Started Bookmarks tab 只暴露 **是否开启书签同步**；**删除**用户面「一次性导入 / 重新导入」按钮、一次性条款与 GS 同步建议卡。
 2. **开 = 全量 + 跟随：** `chromeBookmarkSyncEnabled=true` 时一并置 `chromeBookmarkIngestEnabled=true`，触发幂等 `ensure`（首次全量 / 补洞为**内部**结果）并挂 `bookmarks.on*` + repair / reconcile 门禁。
 3. **关 = 保留已入库、停止跟随：** `chromeBookmarkSyncEnabled=false` 时**连带**置 `chromeBookmarkIngestEnabled=false`；卸监听、停 ensure 触发、停对账门禁；**不删**已入库书签 Memory。
-4. **内部字段：** `chromeBookmarkIngestEnabled` 仍可作实现门闩（存量路径 / 后续批收敛）；**禁止**再作为 Settings 用户面独立开关或「只导入不开同步」产品路径。
+4. **内部字段：** `chromeBookmarkIngestEnabled` 为 sync 的内部派生（开 sync 写 true、关写 false；读路径 parse 强制相等）；service 门禁（ensure / scheduleEnsure / 冷启动）查 **sync**；**禁止**再作为 Settings 用户面独立开关或「只导入不开同步」产品路径。
 5. **迁移（sync 权威）：** 存量「只导入」（`ingest=true` 且 `sync=false`）→ **映射为关**（两键均 false）；**数据不动**、**不重跑全量**。缺 `chromeBookmarkSyncEnabled` 字段时仍 `sync = ingest`（旧升级语义保留）。
 6. **披露：** 商店 `bookmarks` 权限口径 = 用户**开启同步**后读浏览器书签入本机库并跟随变更；非静默扫描、非独立「Import」CTA。
 
@@ -33,7 +33,7 @@ ADR-024 把 `chromeBookmarkIngestEnabled`（一次性导入授权）与 `chromeB
 
 - ~~不改 GS 书签 tab 产品壳（批 2）~~ → **已落地**（同意即写 `chromeBookmarkSyncEnabled=true`；删 onetime / 建议卡）。
 - ~~不扫空态 / 残留 i18n 导入词（批 3）~~ → **已落地**（空态 fuel `sync_off`；Vault/Side Panel 用户面 Import→Sync；删 Settings 导入专用 i18n key）。
-- 不收敛 service 层 ingest vs sync 门禁细节（批 4）。
+- ~~不收敛 service 层 ingest vs sync 门禁细节（批 4）~~ → **已落地**（ensure/scheduleEnsure/冷启动门查 sync；ingest 读路径派生自 sync；handler 忽略单独 ingest patch）。
 - 不改摘录 Tab / Omnibox / 云同步叙事；不把书签写成云 sync。
 
 ## 后果

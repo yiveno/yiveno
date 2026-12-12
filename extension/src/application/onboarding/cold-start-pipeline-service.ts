@@ -179,13 +179,13 @@ function stopImportProgressPolling(): void {
 
 /**
  * Import 阶段：非二次授权课。
- * - ingest 关：跳过（外层已直接进 rules；此处兜底）
- * - ingest 开：幂等 `ensureChromeBookmarksImported`（已 completed 则立刻返回）= 对齐/等待已有导入终态
+ * - sync 关：跳过（外层已直接进 rules；此处兜底）
+ * - sync 开：幂等 `ensureChromeBookmarksImported`（已 completed 则立刻返回）= 对齐/等待已有导入终态
  */
 async function runImportStage(): Promise<{ failed: boolean; error?: string }> {
   const settings = await getUserSettings()
-  if (!settings.chromeBookmarkIngestEnabled) {
-    // ingest 关：不落盘假 import 阶段（外层已直进 rules；此处兜底直接返回）
+  if (!settings.chromeBookmarkSyncEnabled) {
+    // 同步未开：不落盘假 import 阶段（外层已直进 rules；此处兜底直接返回）
     return { failed: false }
   }
 
@@ -410,7 +410,7 @@ export async function runColdStartPipeline(): Promise<ColdStartPipelineState> {
       requestTrialTokenForCloudNeed('cold_start_preparation')
 
       const settings = await getUserSettings()
-      if (!settings.chromeBookmarkIngestEnabled) {
+      if (!settings.chromeBookmarkSyncEnabled) {
         await patchState({
           status: 'running',
           stage: 'rules',
@@ -419,10 +419,11 @@ export async function runColdStartPipeline(): Promise<ColdStartPipelineState> {
         })
         const { ms: rulesMs } = await timedColdStartStage('rules', () => runRulesStage())
         const { ms: aiMs } = await timedColdStartStage('ai', () => runAiBestEffortStage())
+        // releaseReason 字面仍 ingest_disabled（批 5 再改消息名）；语义 = 同步未开
         const ready = await markReady('ingest_disabled')
         flowOk('ColdStart', '冷启动 pipeline', startedAt, {
           releaseReason: ready.releaseReason,
-          ingestDisabled: true,
+          syncDisabled: true,
           stageMs: { rules: rulesMs, ai: aiMs }
         })
         return ready

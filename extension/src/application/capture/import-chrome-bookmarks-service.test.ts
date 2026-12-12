@@ -313,7 +313,7 @@ describe('import-chrome-bookmarks-service', () => {
     }
   })
 
-  it('用户关闭书签灌库时跳过 bulk 导入', async () => {
+  it('书签同步未开时跳过 bulk 导入', async () => {
     const { USER_SETTINGS_STORAGE_KEY: userSettingsStorageKey } =
       await import('@/core/settings/user-settings')
     vi.stubGlobal(
@@ -321,9 +321,9 @@ describe('import-chrome-bookmarks-service', () => {
       createChromeMock({
         [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
         [userSettingsStorageKey]: {
-          selectionToolbarEnabled: true,
-          aiFeaturesEnabled: true,
-          chromeBookmarkIngestEnabled: false
+          ...DEFAULT_USER_SETTINGS,
+          chromeBookmarkIngestEnabled: false,
+          chromeBookmarkSyncEnabled: false
         }
       })
     )
@@ -333,6 +333,35 @@ describe('import-chrome-bookmarks-service', () => {
     expect(state.importedCount).toBe(0)
     expect(await memoryItemRepository.listByOwner({ type: 'bookmark' })).toHaveLength(0)
     expect(chrome.bookmarks.getTree).not.toHaveBeenCalled()
+  })
+
+  it('关同步后 scheduleEnsure 不得触发补洞', async () => {
+    const { USER_SETTINGS_STORAGE_KEY: userSettingsStorageKey } =
+      await import('@/core/settings/user-settings')
+    vi.stubGlobal(
+      'chrome',
+      createChromeMock({
+        [LOCAL_PROFILE_STORAGE_KEY]: localProfile,
+        [userSettingsStorageKey]: {
+          ...DEFAULT_USER_SETTINGS,
+          chromeBookmarkIngestEnabled: false,
+          chromeBookmarkSyncEnabled: false
+        }
+      })
+    )
+
+    const bulkSpy = vi.spyOn(bulkImport, 'bulkPutChromeBookmarkLeaves')
+    try {
+      scheduleEnsureChromeBookmarksImportedIfNeeded('test_sync_off_no_heal')
+      await flushScheduledChromeBookmarkEnsureForTests()
+      // schedule 内查 sync 早退：不得读树 / 不得 bulk
+      expect(chrome.bookmarks.getTree).not.toHaveBeenCalled()
+      expect(bulkSpy).not.toHaveBeenCalled()
+      expect(await memoryItemRepository.listByOwner({ type: 'bookmark' })).toHaveLength(0)
+      expect(await bulkImport.readChromeBookmarkImportState()).toBeNull()
+    } finally {
+      bulkSpy.mockRestore()
+    }
   })
 
   it('导入完成后失效对齐缓存，下次读取反映新对齐', async () => {

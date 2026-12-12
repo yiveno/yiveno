@@ -145,7 +145,7 @@ export async function handleGetChromeBookmarkImportStatus(): Promise<ChromeBookm
   const startedAt = Date.now()
   try {
     const state = await getChromeBookmarkImportStatus()
-    // Side Panel / GS 读状态时顺便会话级补洞（灌库开且 Memory 被掏空后的 completed 残留）
+    // Side Panel / GS 读状态时顺便会话级补洞（sync 开且 Memory 被掏空后的 completed 残留；关 sync 门内早退）
     scheduleEnsureChromeBookmarksImportedIfNeeded('import_status_read')
     return { ok: true, state }
   } catch (error) {

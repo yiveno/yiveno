@@ -50,9 +50,9 @@ export async function getChromeBookmarkImportStatus(): Promise<ChromeBookmarkImp
 }
 
 /**
- * 导入已授权时调度 ensure（completed → finalize；running/pending → 续跑 bulk）。
+ * 同步开启时调度 ensure（completed → finalize；running/pending → 续跑 bulk）。
  * 终态（completed/failed）本会话只自动跑一次；failed 不风暴重试（显式 ENSURE 消息直调 ensure，不受本守卫）。
- * 门仍查 ingest：ingest 开 + sync 关时仍须补洞/续传；finalize 内 reconcile 另受 sync 门禁。
+ * 门查 sync（ADR-031 唯一权威）；关同步后冷启动/会话补洞不得触发；finalize 内 reconcile 同受 sync 门禁。
  */
 export function scheduleEnsureChromeBookmarksImportedIfNeeded(reason: string): void {
   if (ensureHoleHealScheduleInFlight) {
@@ -62,8 +62,8 @@ export function scheduleEnsureChromeBookmarksImportedIfNeeded(reason: string): v
   ensureHoleHealSchedulePromise = (async () => {
     try {
       const settings = await getUserSettings()
-      if (!settings.chromeBookmarkIngestEnabled) {
-        // 未授权：不置终态标志，稍后授权仍可再调度
+      if (!settings.chromeBookmarkSyncEnabled) {
+        // 同步未开：不置终态标志，稍后开 sync 仍可再调度
         return
       }
       const existing = await readChromeBookmarkImportState()
@@ -125,9 +125,9 @@ export async function ensureChromeBookmarksImported(options?: {
   rerunWhenInventoryEmpty?: boolean
 }): Promise<ChromeBookmarkImportState> {
   const settings = await getUserSettings()
-  if (!settings.chromeBookmarkIngestEnabled) {
+  if (!settings.chromeBookmarkSyncEnabled) {
     const existing = await readChromeBookmarkImportState()
-    logger.info('ChromeBookmarkImport', '用户已关闭书签灌库，跳过 bulk 导入', {
+    logger.info('ChromeBookmarkImport', '书签同步未开，跳过 bulk 导入', {
       previousStatus: existing?.status ?? null
     })
     if (existing) {

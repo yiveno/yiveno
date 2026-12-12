@@ -71,9 +71,7 @@ export async function handleUpdateUserSettings(
     if (typeof parsed.linkStatusSweepEnabled === 'boolean') {
       patch.linkStatusSweepEnabled = parsed.linkStatusSweepEnabled
     }
-    if (typeof parsed.chromeBookmarkIngestEnabled === 'boolean') {
-      patch.chromeBookmarkIngestEnabled = parsed.chromeBookmarkIngestEnabled
-    }
+    // 批 4：忽略客户端单独传 ingest（内部派生）；仅 sync 可写，并连带写 ingest
     if (typeof parsed.chromeBookmarkSyncEnabled === 'boolean') {
       patch.chromeBookmarkSyncEnabled = parsed.chromeBookmarkSyncEnabled
       // ADR-031：sync 权威——开则 ingest 开；关则 ingest 关（数据不动）
@@ -145,38 +143,22 @@ export async function handleUpdateUserSettings(
         await cancelBehaviorHistoryImport()
       }
     }
-    // 一次性导入授权：只跑 bulk，不挂持续监听（同批开 sync 时由下方 sync 分支 ensure）
-    if (typeof patch.chromeBookmarkIngestEnabled === 'boolean') {
-      if (patch.chromeBookmarkIngestEnabled) {
-        // 同意导入：清跳过标记（与首存决策卡 / GS skip 对齐）
-        void clearBookmarkImportDecision().catch(error => {
-          logger.warn('Settings', '清除书签导入跳过标记失败', error)
-        })
-        if (patch.chromeBookmarkSyncEnabled !== true) {
-          void ensureChromeBookmarksImported().catch(error => {
-            logger.warn('Settings', '开启书签导入授权后导入失败', error)
-          })
-        }
-      } else {
-        // 关 ingest：记为跳过，避免 Side Panel 再弹未选决策卡
-        void writeBookmarkImportSkipped().catch(error => {
-          logger.warn('Settings', '写入书签导入跳过标记失败', error)
-        })
-        logger.info('Settings', '已关闭书签导入授权（不删已导入条目）')
-      }
-    }
-    // 单一同步：挂/卸监听；开 → ensure；关 → 停 ensure（不调用）+ 卸监听 + 停对账门禁
+    // 单一同步：挂/卸监听；开 → ensure + 清跳过；关 → 写跳过 + 停 ensure + 卸监听 + 停对账
     if (typeof patch.chromeBookmarkSyncEnabled === 'boolean') {
       await invalidateChromeBookmarkRepairCompletion()
       await syncChromeBookmarkSyncListenersWithSyncSetting(patch.chromeBookmarkSyncEnabled)
       if (patch.chromeBookmarkSyncEnabled) {
-        // ingest 同批已置 true：跳过标记清理由上方 ingest 分支负责
+        void clearBookmarkImportDecision().catch(error => {
+          logger.warn('Settings', '清除书签导入跳过标记失败', error)
+        })
         void ensureChromeBookmarksImported().catch(error => {
           logger.warn('Settings', '开启书签同步后全量/对齐失败', error)
         })
       } else {
-        // ingest 同批已置 false：跳过标记由上方 ingest 分支写入
-        logger.info('Settings', '已关闭书签同步：ingest 已关、增量监听已卸载、ensure 不触发')
+        void writeBookmarkImportSkipped().catch(error => {
+          logger.warn('Settings', '写入书签导入跳过标记失败', error)
+        })
+        logger.info('Settings', '已关闭书签同步：ingest 派生关、增量监听已卸载、ensure 不触发')
       }
     }
     flowOk('Settings', '更新用户设置', startedAt, {

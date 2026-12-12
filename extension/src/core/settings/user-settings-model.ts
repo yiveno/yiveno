@@ -32,11 +32,11 @@ export type UserSettings = {
    */
   linkStatusSweepEnabled: boolean
   /**
-   * 是否已授权一次性把 Chrome 书签导入本机 Memory。
+   * 书签灌库内部门闩（派生自 sync；非用户面独立开关 · ADR-031）。
    */
   chromeBookmarkIngestEnabled: boolean
   /**
-   * 是否持续同步 Chrome 书签。
+   * 是否开启 Chrome 书签同步（用户面唯一开关 · ADR-031）。
    */
   chromeBookmarkSyncEnabled: boolean
   /**

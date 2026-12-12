@@ -182,4 +182,22 @@ describe('user-settings', () => {
     expect(parsed.chromeBookmarkSyncEnabled).toBe(true)
     expect(parsed.chromeBookmarkIngestEnabled).toBe(true)
   })
+
+  it('批4 双关：ingest/sync 均 false', () => {
+    const parsed = parseUserSettings({
+      chromeBookmarkIngestEnabled: false,
+      chromeBookmarkSyncEnabled: false
+    })
+    expect(parsed.chromeBookmarkSyncEnabled).toBe(false)
+    expect(parsed.chromeBookmarkIngestEnabled).toBe(false)
+  })
+
+  it('批4 读路径强制 ingest=sync（sync 开 + 残留 ingest 关 → ingest 派生真）', () => {
+    const parsed = parseUserSettings({
+      chromeBookmarkIngestEnabled: false,
+      chromeBookmarkSyncEnabled: true
+    })
+    expect(parsed.chromeBookmarkSyncEnabled).toBe(true)
+    expect(parsed.chromeBookmarkIngestEnabled).toBe(true)
+  })
 })

@@ -39,8 +39,8 @@ export const UserSettingsSchema = z.object({
    */
   linkStatusSweepEnabled: z.boolean().default(true),
   /**
-   * 书签灌库内部门闩（随 sync 开关联动；非 Settings 用户面独立开关 · ADR-031）。
-   * 开 sync 时为 true；关 sync 时为 false；关不删除已入库条目。
+   * 书签灌库内部门闩（**派生**自 sync；非 Settings 用户面独立开关 · ADR-031 批 4）。
+   * 开 sync → true；关 sync → false；读路径 parse 强制 ingest=sync；关不删除已入库条目。
    */
   chromeBookmarkIngestEnabled: z.boolean().default(false),
   /**
@@ -161,6 +161,8 @@ export function parseUserSettings(value: unknown): UserSettings {
       merged.chromeBookmarkIngestEnabled = false
       merged.chromeBookmarkSyncEnabled = false
     }
+    // 批 4：ingest 收成内部派生——读路径强制 ingest = sync（忽略残留旧值漂移）
+    merged.chromeBookmarkIngestEnabled = merged.chromeBookmarkSyncEnabled === true
     // 称呼已跟账号走：剥离本机旧键，避免误当设置源
     delete merged.preferredName
     const parsed = UserSettingsSchema.safeParse(merged)
