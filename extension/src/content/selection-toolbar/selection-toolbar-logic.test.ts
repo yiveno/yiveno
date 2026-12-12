@@ -6,6 +6,7 @@ import {
   matchNoteDraft,
   resolveScrolledSelectionAnchor,
   resolveSelectionAnchorRect,
+  SELECTION_TOOLBAR_ANCHOR_GAP_PX,
   shouldEvaluateSelectionOnChange,
   shouldHideToolbarOnEmptySelection,
   shouldShowSelectionToolbar,
@@ -171,6 +172,44 @@ describe('selection-toolbar-logic', () => {
         isSavablePage: true
       })
     ).toBe(false)
+  })
+
+  it('computeSelectionToolbarAnchor 鼠标锚：贴近释放点上方（不居中选区）', () => {
+    // 选区很宽且中心在 400；释放点在右端 520 → 水平应对齐指针而非选区中心
+    const selection = { top: 100, left: 100, width: 600, height: 40 }
+    expect(
+      computeSelectionToolbarAnchor(selection, {
+        estimatedHeight: 36,
+        pointer: { x: 520, y: 130 }
+      })
+    ).toEqual({
+      top: 130 - 36 - SELECTION_TOOLBAR_ANCHOR_GAP_PX,
+      left: 520
+    })
+  })
+
+  it('computeSelectionToolbarAnchor 鼠标锚右沿钳制', () => {
+    expect(
+      computeSelectionToolbarAnchor(
+        { top: 80, left: 100, width: 50, height: 20 },
+        {
+          estimatedHeight: 36,
+          viewportWidth: 1000,
+          toolbarWidth: 280,
+          pointer: { x: 980, y: 120 }
+        }
+      )
+    ).toEqual({ top: 120 - 36 - SELECTION_TOOLBAR_ANCHOR_GAP_PX, left: 852 })
+  })
+
+  it('computeSelectionToolbarAnchor 无 pointer 回落选区矩形（键盘选区）', () => {
+    // 与「优先显示在选区上方」同输入：无 pointer 时 left = 选区中心
+    expect(
+      computeSelectionToolbarAnchor(
+        { top: 80, left: 100, width: 120, height: 20 },
+        { estimatedHeight: 36, viewportWidth: 800, toolbarWidth: 220 }
+      )
+    ).toEqual({ top: 36, left: 160 })
   })
 
   it('computeSelectionToolbarAnchor 右沿钳制：中心点按实测宽度左移', () => {

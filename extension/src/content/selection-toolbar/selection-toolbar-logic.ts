@@ -9,9 +9,18 @@ export interface SelectionToolbarAnchor {
 }
 
 /**
+ * 浮层与锚点的竖直间距（= design token `--space-xs`）。
+ * 鼠标锚定与选区锚定共用，避免遮住释放点 / 选区首行。
+ */
+export const SELECTION_TOOLBAR_ANCHOR_GAP_PX = 8
+
+/**
  * 根据选区矩形计算浮层位置（viewport 坐标，供 fixed 定位）。
+ * - 有 `pointer`（mouseup 释放点）：锚到指针附近；优先放在指针上方，避免压住选区首行。
+ * - 无 `pointer`（键盘选区等）：回落选区矩形中心锚定（旧行为）。
  * 可选 viewportWidth / viewportHeight / toolbarWidth：按实测宽度钳制中心点，防右/底溢出。
  * 缺省时行为与旧版一致（仅左侧 Math.max(8, centerX)）。
+ * 注意：CSS `.shell` 使用 `translateX(-50%)`，返回的 `left` 为浮层水平中心。
  */
 export function computeSelectionToolbarAnchor(
   rect: {
@@ -25,12 +34,21 @@ export function computeSelectionToolbarAnchor(
     viewportWidth?: number
     viewportHeight?: number
     toolbarWidth?: number
+    /** mouseup 视口坐标；缺省则按选区矩形锚定 */
+    pointer?: { x: number; y: number }
   } = {}
 ): SelectionToolbarAnchor {
-  const toolbarOffset = 8
+  const toolbarOffset = SELECTION_TOOLBAR_ANCHOR_GAP_PX
   const estimatedToolbarHeight = options.estimatedHeight ?? 36
-  const topAbove = rect.top - estimatedToolbarHeight - toolbarOffset
-  const topBelow = rect.top + rect.height + toolbarOffset
+  const pointer = options.pointer
+
+  // 鼠标锚：零高矩形落在释放点；键盘/无指针：用选区矩形（优先上方，不挡首行）
+  const anchorTop = pointer ? pointer.y : rect.top
+  const anchorHeight = pointer ? 0 : rect.height
+  const centerX = pointer ? pointer.x : rect.left + rect.width / 2
+
+  const topAbove = anchorTop - estimatedToolbarHeight - toolbarOffset
+  const topBelow = anchorTop + anchorHeight + toolbarOffset
 
   let top: number
   if (options.viewportHeight !== undefined) {
@@ -46,7 +64,6 @@ export function computeSelectionToolbarAnchor(
     top = topAbove >= 8 ? topAbove : topBelow
   }
 
-  const centerX = rect.left + rect.width / 2
   const width = options.toolbarWidth ?? 320
   let left: number
   if (options.viewportWidth !== undefined) {

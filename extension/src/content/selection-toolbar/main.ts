@@ -214,6 +214,11 @@ let regionConfirmNote: string | undefined = undefined
 let regionConfirmAnchor: { top: number; left: number; width: number; height: number } | null = null
 /** 鼠标按下中（拖拽选词过程中 selectionchange 不评估展示） */
 let mouseDown = false
+/**
+ * 最近一次划选 mouseup 的视口坐标；键盘选区路径会清掉。
+ * 仅初次展示 actions 浮层时传入定位；附注滚动跟随 / 框选确认仍用选区矩形。
+ */
+let lastPointerAnchor: { x: number; y: number } | null = null
 /** 最近一次选区类按键时间（键盘唤出守卫） */
 let lastSelectionKeyDownAt: number | null = null
 /** 扩展热重载后旧 content script 仍存活时置 true，停止一切 Chrome API / DOM 交互 */
@@ -1455,7 +1460,8 @@ function closeNotePanel(): void {
 
 function positionToolbar(
   rect: { top: number; left: number; width: number; height: number },
-  estimatedHeight: number
+  estimatedHeight: number,
+  pointer: { x: number; y: number } | null = null
 ): void {
   if (!hostElement) {
     return
@@ -1467,7 +1473,8 @@ function positionToolbar(
     estimatedHeight,
     viewportWidth: window.innerWidth,
     viewportHeight: window.innerHeight,
-    toolbarWidth
+    toolbarWidth,
+    ...(pointer ? { pointer } : {})
   })
   hostElement.style.top = `${anchor.top}px`
   hostElement.style.left = `${anchor.left}px`
@@ -1495,6 +1502,7 @@ function repositionNoteToolbar(): void {
 function hideToolbar(): void {
   clearShowTimer()
   clearHideTimer()
+  lastPointerAnchor = null
   if (hostElement) {
     hostElement.style.display = 'none'
   }
@@ -1513,7 +1521,8 @@ function showToolbarAt(rect: DOMRect): void {
 
   resetActionsView()
   capturePendingSelection()
-  positionToolbar(rect, 36)
+  // 有 mouseup 点则锚释放点；键盘选区 lastPointerAnchor 为 null → 选区矩形回落
+  positionToolbar(rect, 36, lastPointerAnchor)
 }
 
 function scheduleHideToolbar(delayMs = 0): void {
@@ -2322,6 +2331,8 @@ function handleMouseUp(event: MouseEvent): void {
     if (isEventInsideToolbar(event)) {
       return
     }
+    // 记录释放点：延迟展示期间选区矩形可能漂移，菜单仍应贴近鼠标
+    lastPointerAnchor = { x: event.clientX, y: event.clientY }
     evaluateSelectionAndMaybeShow()
   })
 }
@@ -2387,6 +2398,8 @@ function handleSelectionChange(): void {
           isSavablePage: isSavablePageUrl(window.location.href)
         })
       ) {
+        // 键盘选区无 mouseup 释放点 → 清掉陈旧指针，回落选区矩形锚定
+        lastPointerAnchor = null
         evaluateSelectionAndMaybeShow()
       }
       return
