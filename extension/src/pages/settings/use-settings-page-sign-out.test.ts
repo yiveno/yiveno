@@ -112,7 +112,6 @@ function okAuthState(overrides?: Record<string, unknown>) {
   return {
     ok: true,
     signedIn: true,
-    isAnonymous: false,
     email: 'a@example.com',
     displayName: 'A',
     binding: { accountId: 'acc-1' },

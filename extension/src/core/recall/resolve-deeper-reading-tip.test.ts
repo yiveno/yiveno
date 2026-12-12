@@ -19,7 +19,8 @@ describe('resolveDeeperReadingTip', () => {
     sidepanel_recall_deeper_reading_provider_error: 'provider tip',
     sidepanel_recall_deeper_reading_not_configured: 'not configured tip',
     sidepanel_recall_deeper_reading_empty_response: 'empty tip',
-    sidepanel_recall_anonymous_promote_copy: 'trial promote copy'
+    sidepanel_recall_trial_sign_in_copy: 'trial sign-in copy',
+    sidepanel_recall_anonymous_promote_copy: 'legacy promote copy'
   }
 
   const translate = (key: string, substitutions?: string | string[]) => {
@@ -37,7 +38,8 @@ describe('resolveDeeperReadingTip', () => {
 
   it('全部 kind 均映射到对应 key 文案', () => {
     const kinds = Object.keys(DEEPER_READING_TIP_KEYS) as ClueLlmFailureKind[]
-    expect(kinds).toHaveLength(10)
+    // C2：含 trial_quota_exhausted + 存量 anonymous_quota_exhausted
+    expect(kinds).toHaveLength(11)
     for (const kind of kinds) {
       if (kind === 'quota_monthly' || kind === 'quota_daily') {
         continue

@@ -20,7 +20,8 @@ downstream:
 
 > **本文件 = 设计规格，不改产品代码。**  
 > 基线核对：HEAD `425d199b`（提示词预期 `2bc8489b` 已漂移，以实测为准）；`test:must` 127 / `test:run` 1802 / `i18n` 844 / `worker` 211。  
-> **批 B（2026-12）取代：** 反向接通（`website-session` / `FromExtensionAuth` / 官网 AccountPage）已下线；下文相关句保留作考古，现行口径见 `AUTH_GUIDE.md` / 产品文档 §登录态对齐。
+> **批 B（2026-12）取代：** 反向接通（`website-session` / `FromExtensionAuth` / 官网 AccountPage）已下线；下文相关句保留作考古，现行口径见 `AUTH_GUIDE.md` / 产品文档 §登录态对齐。  
+> **批 D 补批 2（2026-12-13）：** 生产清零 `isAnonymous` / `deviceIsAnonymous`；`DeviceSession` / register 出参 / handoff 载荷均无该字段；残留匿名仅靠 KV 遗留 `isAnonymousAtIssue===true` → 403 `anonymous_not_allowed`。下文仍写 `isAnonymous` 的段落视为考古。
 
 ## 0. 背景与目标
 
@@ -88,12 +89,12 @@ downstream:
 
 ### 1.4 扩展侧存储
 
-| 项                | 结论                                                                                                                                          |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **新键**          | `yiveno:device_session`（替换 `yiveno:auth_session`）                                                                                         |
-| **Schema（Zod）** | `{ deviceToken: string.min(32), userId: uuid, email?: email, avatarUrl?: url, displayName?: string, deviceId?: uuid, isAnonymous?: boolean }` |
-| **删除字段**      | `accessToken`、`refreshToken`、`expiresAt`（全部属于 Supabase 会话）                                                                          |
-| **服务层**        | `auth-session-service.ts` 改为读写新键 / 新 schema（或更名为 `device-session-service`，调用方批量改 import）                                  |
+| 项                | 结论                                                                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **新键**          | `yiveno:device_session`（替换 `yiveno:auth_session`）                                                                                                                                                 |
+| **Schema（Zod）** | `{ deviceToken: string.min(32), userId: uuid, email?: email, avatarUrl?: url, displayName?: string, deviceId?: uuid, preferredName?: string, createdAt }`（**无** `isAnonymous`；旧落盘未知键 strip） |
+| **删除字段**      | `accessToken`、`refreshToken`、`expiresAt`（全部属于 Supabase 会话）                                                                                                                                  |
+| **服务层**        | `auth-session-service.ts` 改为读写新键 / 新 schema（或更名为 `device-session-service`，调用方批量改 import）                                                                                          |
 
 `AccountBinding`（`yiveno:account_binding`）**保留**：`accountId` = `userId`（`local-profile.ts`）；与设备 token 并列，供 owner 解析。
 

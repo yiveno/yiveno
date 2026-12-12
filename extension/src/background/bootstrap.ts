@@ -15,6 +15,8 @@ import { registerLinkStatusSweepAlarmListener } from '@/background/listeners/lin
 import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/memory-cloud-sync-alarm'
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
 import { registerSelectionToolbarKeepaliveListener } from '@/background/listeners/selection-toolbar-keepalive'
+import { clearLegacyAnonymousDeviceSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-anonymous-device-session'
+import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import { ensureExtensionUninstallFeedbackUrl } from '@/infrastructure/auth/extension-uninstall-url'
 import { ensureSidePanelOpensOnActionClick } from '@/infrastructure/browser/side-panel'
@@ -98,8 +100,14 @@ async function bootstrapDeferred(settings: UserSettings): Promise<void> {
     logger.warn('Background', '延后加载 UI 文案目录失败，继续用 chrome.i18n', error)
   })
 
-  // passive ensure：已有 device / legacy migrate；匿名会话改懒创建（首次云端需求）
-  await ensureDeviceSessionReady({ createAnonymous: false }).catch(error => {
+  // C2：清残留匿名 device；批 D：清 legacy auth_session；再 ensure device
+  await clearLegacyAnonymousDeviceSessionIfNeeded().catch(error => {
+    logger.warn('Background', '清残留匿名会话失败（fail-open）', error)
+  })
+  await clearLegacyAuthSessionIfNeeded().catch(error => {
+    logger.warn('Background', '清 legacy auth_session 失败（fail-open）', error)
+  })
+  await ensureDeviceSessionReady().catch(error => {
     logger.warn('Background', 'ensure device session 失败（fail-open）', error)
   })
 

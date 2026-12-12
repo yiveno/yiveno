@@ -13,7 +13,6 @@ import { resolveHostedModel } from '../config/ai-hosted'
 import { resolveHostedMaxTokensForTask, resolveHostedModelForTask } from '../config/ai-task-kind'
 import { isAiChatProviderConfigured } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
-import { peekAnonymousEmbedQuota } from './ai-embed'
 import {
   commitHostedQuota,
   getHostedQuotaSnapshot,
@@ -45,13 +44,11 @@ export type HostedTrialAuthContext = {
 
 /**
  * 获取托管 LLM 配额信息（须登录或试用令牌；不要求 Pro）。
- * @param isAnonymous 设备 token 路径读自 user_meta；Supabase 过渡路径传 false
  */
 export async function handleHostedQuota(
   request: Request,
   env: Env,
   userId: string,
-  isAnonymous = false,
   trial?: HostedTrialAuthContext
 ): Promise<Response> {
   const origin = request.headers.get('origin')
@@ -84,13 +81,8 @@ export async function handleHostedQuota(
     )
   }
 
-  // 匿名必须在 isPro 之前短路，避免落入 Free 月配额
-  const isPro = isAnonymous ? false : await isActiveProUser(env, userId)
-  const snapshot = await getHostedQuotaSnapshot(env, userId, { isAnonymous, isPro })
-
-  // 匿名试用：附加 embedding 终身剩余（Settings 展示）；正式档不附
-  const embed =
-    isAnonymous && snapshot.tier === 'anonymous' ? await peekAnonymousEmbedQuota(env, userId) : null
+  const isPro = await isActiveProUser(env, userId)
+  const snapshot = await getHostedQuotaSnapshot(env, userId, { isPro })
 
   return okJson(
     {
@@ -103,14 +95,7 @@ export async function handleHostedQuota(
       dailyLimit: snapshot.dailyLimit,
       dailyRemaining: snapshot.dailyRemaining,
       monthKey: snapshot.monthKey,
-      resetsAt: snapshot.resetsAt,
-      ...(embed
-        ? {
-            embedUsed: embed.used,
-            embedLimit: embed.limit,
-            embedRemaining: embed.remaining
-          }
-        : {})
+      resetsAt: snapshot.resetsAt
     },
     origin
   )
@@ -208,13 +193,11 @@ function validateHostedCompleteBody(
 
 /**
  * 处理托管 LLM 文本补全（须登录或试用令牌；Free/Pro/匿名/试用配额分档）。
- * @param isAnonymous 设备 token 路径读自 user_meta；Supabase 过渡路径传 false
  */
 export async function handleHostedComplete(
   request: Request,
   env: Env,
   userId: string,
-  isAnonymous = false,
   trial?: HostedTrialAuthContext
 ): Promise<Response> {
   const origin = request.headers.get('origin')
@@ -353,8 +336,8 @@ export async function handleHostedComplete(
     }
   }
 
-  const isPro = isAnonymous ? false : await isActiveProUser(env, userId)
-  const quotaOpts = { isAnonymous, isPro }
+  const isPro = await isActiveProUser(env, userId)
+  const quotaOpts = { isPro }
   // peek-then-commit：不足仍 429/503；provider 失败不扣
   const quotaPeek = await peekHostedQuota(env, userId, quotaOpts)
   if (!quotaPeek.allowed) {

@@ -36,13 +36,12 @@ describe('device-session-service', () => {
     storage.clear()
   })
 
-  it('读写往返保留 deviceToken / isAnonymous，无 Supabase 字段', async () => {
+  it('读写往返保留 deviceToken，无 Supabase 字段 / 无匿名字段', async () => {
     const session = {
       deviceToken: 'ydt_' + 'a'.repeat(64),
       deviceId: '11111111-1111-4111-8111-111111111111',
       userId: '22222222-2222-4222-8222-222222222222',
       email: 'user@example.com',
-      isAnonymous: false,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
     await setDeviceSession(session)
@@ -51,7 +50,7 @@ describe('device-session-service', () => {
     expect(raw).not.toHaveProperty('refreshToken')
     expect(raw).not.toHaveProperty('expiresAt')
     expect(raw.deviceToken).toBe(session.deviceToken)
-    expect(raw.isAnonymous).toBe(false)
+    expect(raw).not.toHaveProperty('isAnonymous')
 
     const loaded = await getDeviceSession()
     expect(loaded).toEqual(session)
@@ -62,14 +61,13 @@ describe('device-session-service', () => {
       deviceToken: 'ydt_' + 'b'.repeat(64),
       deviceId: '11111111-1111-4111-8111-111111111111',
       userId: '22222222-2222-4222-8222-222222222222',
-      isAnonymous: true,
       createdAt: '2026-11-20T08:00:00.000Z'
     })
     await clearDeviceSession()
     expect(await getDeviceSession()).toBeNull()
   })
 
-  it('缺少 isAnonymous / createdAt 的旧形状校验失败 → null', async () => {
+  it('缺少 createdAt 的旧形状校验失败 → null', async () => {
     storage.set(DEVICE_SESSION_STORAGE_KEY, {
       deviceToken: 'ydt_' + 'c'.repeat(64),
       deviceId: '11111111-1111-4111-8111-111111111111',

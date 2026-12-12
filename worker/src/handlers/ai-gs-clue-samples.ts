@@ -82,13 +82,11 @@ async function commitGsDailyQuota(
 
 /**
  * POST /api/ai/gs-clue-samples/complete
- * @param isAnonymous 设备 token 路径读自 user_meta；匿名同样放行（GS 登录前会跑）
  */
 export async function handleGsClueSamplesComplete(
   request: Request,
   env: Env,
-  userId: string,
-  _isAnonymous = false
+  userId: string
 ): Promise<Response> {
   const origin = request.headers.get('origin')
   const startedAt = Date.now()

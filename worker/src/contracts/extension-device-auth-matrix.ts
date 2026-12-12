@@ -9,7 +9,7 @@
 /** 允许的 Bearer 形态。 */
 export type AuthTokenKind =
   | 'device' // ydt_ device token
-  | 'supabase' // 官网/迁移窗 Supabase access JWT
+  | 'supabase' // 仅官网路由；扩展矩阵不再声明
   | 'trial' // ytt_ 安装级试用令牌（无 userId；仅 AI hosted/embed/quota）
   | 'none' // 公开、内联鉴权或无 Bearer
 
@@ -41,8 +41,7 @@ export interface ExtensionDeviceAuthEndpoint {
   routeFile: string
   /** 匿名拒绝实现文件；缺省 = routeFile */
   anonymousRejectFile?: string
-  middlewareLiteral:
-    'deviceAuthOrSupabaseAuth' | 'deviceAuthOrSupabaseAuthOrTrialAuth' | 'deviceAuth' | 'none'
+  middlewareLiteral: 'deviceAuthOrTrialAuth' | 'deviceAuth' | 'none'
   middlewareMount: MiddlewareMount
   /** router 变量名（源码绑定；router_use_all / per_route 用） */
   routerVar: string
@@ -89,7 +88,7 @@ export interface ExtensionWorkerApiDynamicTemplate {
 }
 
 /**
- * 扩展用 device / 双栈 / 公开降级调用的 Worker 端点声明。
+ * 扩展用 device / device+trial / 公开降级调用的 Worker 端点声明。
  * 官网-only、外部 MCP 包、公开票、无 Bearer 注册 → 见豁免清单。
  */
 export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[] = Object.freeze([
@@ -98,23 +97,23 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/account/subscription',
     routePathLiteral: '/subscription',
     routeFile: 'routes/account.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'accountRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/account/subscription'],
-    note: '订阅探测；匿名可读 Free 快照'
+    note: '订阅探测；C2 拒匿名 device'
   },
   {
     method: 'PUT',
     path: '/api/account/mcp',
     routePathLiteral: '/mcp',
     routeFile: 'routes/account.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'accountRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/account/mcp'],
     note: '只读 MCP 云端开关；须正式账号'
@@ -124,10 +123,10 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/account/delete',
     routePathLiteral: '/delete',
     routeFile: 'routes/account.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'accountRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/account/delete'],
     note: '删除账号；须正式账号'
@@ -137,10 +136,10 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/research/sketch',
     routePathLiteral: '/sketch',
     routeFile: 'routes/research.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'researchRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/research'],
     note: '暗线草图上传；须正式账号；researchFetch 实参 /sketch'
@@ -150,10 +149,10 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/research/sketch',
     routePathLiteral: '/sketch',
     routeFile: 'routes/research.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'researchRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/research'],
     note: '暗线草图清空；须正式账号'
@@ -163,11 +162,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/memory/sync/status',
     routePathLiteral: '/status',
     routeFile: 'routes/memory-sync.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'memorySyncRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     note: '同步 status；Pro 另层门禁'
   },
   {
@@ -175,11 +174,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/memory/sync/pull',
     routePathLiteral: '/pull',
     routeFile: 'routes/memory-sync.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'memorySyncRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     note: '同步 pull；Pro 另层门禁'
   },
   {
@@ -187,11 +186,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/memory/sync/push',
     routePathLiteral: '/push',
     routeFile: 'routes/memory-sync.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'memorySyncRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     note: '同步 push；Pro 另层门禁'
   },
   {
@@ -199,11 +198,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/memory/sync/replace',
     routePathLiteral: '/replace',
     routeFile: 'routes/memory-sync.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'memorySyncRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     note: '同步 replace；Pro 另层门禁'
   },
   {
@@ -211,11 +210,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/memory/sync/delete-all',
     routePathLiteral: '/delete-all',
     routeFile: 'routes/memory-sync.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'router_use_all',
     routerVar: 'memorySyncRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     note: '隐私删云；仅需登录（与 status 同层）；Pro 不挡'
   },
   {
@@ -223,11 +222,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/hosted/complete',
     routePathLiteral: '/hosted/complete',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuthOrTrialAuth',
+    middlewareLiteral: 'deviceAuthOrTrialAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase', 'trial'],
-    anonymous: 'allow',
+    allowedTokens: ['device', 'trial'],
+    anonymous: 'forbid_403',
     trialToken: 'allow',
     extensionPathLiterals: ['/api/ai/hosted/complete'],
     note: '托管 LLM；匿名/试用终身配额'
@@ -237,11 +236,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/hosted/quota',
     routePathLiteral: '/hosted/quota',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuthOrTrialAuth',
+    middlewareLiteral: 'deviceAuthOrTrialAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase', 'trial'],
-    anonymous: 'allow',
+    allowedTokens: ['device', 'trial'],
+    anonymous: 'forbid_403',
     trialToken: 'allow',
     extensionPathLiterals: ['/api/ai/hosted/quota'],
     note: '配额只读；含试用令牌'
@@ -251,11 +250,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/embed',
     routePathLiteral: '/embed',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuthOrTrialAuth',
+    middlewareLiteral: 'deviceAuthOrTrialAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase', 'trial'],
-    anonymous: 'allow',
+    allowedTokens: ['device', 'trial'],
+    anonymous: 'forbid_403',
     trialToken: 'allow',
     extensionPathLiterals: ['/api/ai/embed'],
     note: 'embeddings；匿名/试用终身 30'
@@ -265,11 +264,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/enrichment/complete',
     routePathLiteral: '/enrichment/complete',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/ai/enrichment/complete']
   },
   {
@@ -277,11 +276,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/gs-clue-samples/complete',
     routePathLiteral: '/gs-clue-samples/complete',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/ai/gs-clue-samples/complete']
   },
   {
@@ -289,11 +288,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/preference/parse',
     routePathLiteral: '/preference/parse',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/ai/preference/parse']
   },
   {
@@ -301,11 +300,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/ai/preference/optimize',
     routePathLiteral: '/preference/optimize',
     routeFile: 'routes/ai.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/ai/preference/optimize']
   },
   {
@@ -314,10 +313,10 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routePathLiteral: '/dreaming/complete',
     routeFile: 'routes/ai.ts',
     anonymousRejectFile: 'handlers/ai-dreaming.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/ai/dreaming/complete'],
     note: 'handler 内 reject anonymous'
@@ -328,63 +327,13 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     routePathLiteral: '/extract/complete',
     routeFile: 'routes/ai.ts',
     anonymousRejectFile: 'handlers/ai-extract.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'aiRouter',
-    allowedTokens: ['device', 'supabase'],
+    allowedTokens: ['device'],
     anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/ai/extract/complete'],
     note: 'handler 内 reject anonymous'
-  },
-  {
-    method: 'POST',
-    path: '/api/auth/bind-code',
-    routePathLiteral: '/bind-code',
-    routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuth',
-    middlewareMount: 'per_route',
-    routerVar: 'authRouter',
-    allowedTokens: ['device'],
-    anonymous: 'allow',
-    extensionPathLiterals: ['/api/auth/bind-code'],
-    note: '绑定 OTP；仅 device'
-  },
-  {
-    method: 'POST',
-    path: '/api/auth/bind-verify',
-    routePathLiteral: '/bind-verify',
-    routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuth',
-    middlewareMount: 'per_route',
-    routerVar: 'authRouter',
-    allowedTokens: ['device'],
-    anonymous: 'allow',
-    extensionPathLiterals: ['/api/auth/bind-verify']
-  },
-  {
-    method: 'POST',
-    path: '/api/auth/promote',
-    routePathLiteral: '/promote',
-    routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuth',
-    middlewareMount: 'per_route',
-    routerVar: 'authRouter',
-    allowedTokens: ['device'],
-    anonymous: 'allow',
-    extensionPathLiterals: ['/api/auth/promote'],
-    note: '匿名转正；调用方本身可为匿名'
-  },
-  {
-    method: 'POST',
-    path: '/api/auth/claim-by-otp',
-    routePathLiteral: '/claim-by-otp',
-    routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuth',
-    middlewareMount: 'per_route',
-    routerVar: 'authRouter',
-    allowedTokens: ['device'],
-    anonymous: 'allow',
-    extensionPathLiterals: ['/api/auth/claim-by-otp']
   },
   {
     method: 'POST',
@@ -395,8 +344,9 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     middlewareMount: 'per_route',
     routerVar: 'authRouter',
     allowedTokens: ['device'],
-    anonymous: 'allow',
-    extensionPathLiterals: ['/api/auth/device-revoke-self']
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/auth/device-revoke-self'],
+    note: 'C2：deviceAuth 拒匿名'
   },
   {
     method: 'GET',
@@ -442,11 +392,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/auth/profile',
     routePathLiteral: '/profile',
     routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'authRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/auth/profile'],
     note: '读账号称呼 preferredName；匿名可用（转正同 userId 保留）'
   },
@@ -455,11 +405,11 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
     path: '/api/auth/profile',
     routePathLiteral: '/profile',
     routeFile: 'routes/auth.ts',
-    middlewareLiteral: 'deviceAuthOrSupabaseAuth',
+    middlewareLiteral: 'deviceAuth',
     middlewareMount: 'per_route',
     routerVar: 'authRouter',
-    allowedTokens: ['device', 'supabase'],
-    anonymous: 'allow',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
     extensionPathLiterals: ['/api/auth/profile'],
     note: '写账号称呼 preferredName；匿名可用；空白清空'
   },

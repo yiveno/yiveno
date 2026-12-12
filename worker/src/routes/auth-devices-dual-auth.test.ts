@@ -40,6 +40,19 @@ function createEnv(kv = createKvMock()): Env {
   } as unknown as Env
 }
 
+/** 测试用：把已签发 device 标成遗留匿名（isAnonymousAtIssue）。 */
+async function plantLegacyAnonymous(env: Env, deviceToken: string): Promise<void> {
+  const { getDeviceTokenRecord, putDeviceTokenRecord } =
+    await import('../services/auth/device-token-kv')
+  const rec = await getDeviceTokenRecord(env, deviceToken)
+  if (!rec) throw new Error('missing device record')
+  const put = await putDeviceTokenRecord(env, deviceToken, {
+    ...rec,
+    isAnonymousAtIssue: true
+  })
+  if (!put.ok) throw new Error(put.error)
+}
+
 describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
   beforeEach(() => {
     clearDeviceAuthCache()
@@ -57,7 +70,6 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     const userId = '11111111-1111-4111-8111-111111111111'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'devices-formal'
     })
     expect(issued.ok).toBe(true)
@@ -75,15 +87,15 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     expect(Array.isArray(body.data?.devices)).toBe(true)
   })
 
-  test('匿名 device token → GET /devices 403 anonymous_not_allowed', async () => {
+  test('残留匿名 device token → GET /devices 403 anonymous_not_allowed', async () => {
     const env = createEnv()
     const issued = await issueDeviceToken(env, {
       userId: '22222222-2222-4222-8222-222222222222',
-      isAnonymous: true,
       installId: 'devices-anon'
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
+    await plantLegacyAnonymous(env, issued.deviceToken)
 
     const app = createApp()
     const res = await app.request(
@@ -96,15 +108,15 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     expect(body.error).toBe('anonymous_not_allowed')
   })
 
-  test('匿名 → device-rename / device-revoke 均 403', async () => {
+  test('残留匿名 → device-rename / device-revoke 均 403', async () => {
     const env = createEnv()
     const issued = await issueDeviceToken(env, {
       userId: '33333333-3333-4333-8333-333333333333',
-      isAnonymous: true,
       installId: 'devices-anon-mutate'
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
+    await plantLegacyAnonymous(env, issued.deviceToken)
 
     const app = createApp()
     const headers = {
@@ -140,7 +152,7 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     const userId = '44444444-4444-4444-8444-444444444444'
     const spy = spyOn(verifyMod, 'verifySupabaseAccessToken').mockResolvedValue({
       ok: true,
-      user: { id: userId, email: 'web@example.com', isAnonymous: false }
+      user: { id: userId, email: 'web@example.com', supabaseAuthAnonymous: false }
     })
     try {
       const env = createEnv()
@@ -162,12 +174,10 @@ describe('设备端点双栈鉴权（devices / rename / revoke）', () => {
     const userId = '55555555-5555-4555-8555-555555555555'
     const self = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'devices-self'
     })
     const other = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'devices-other'
     })
     expect(self.ok && other.ok).toBe(true)

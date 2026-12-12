@@ -13,7 +13,7 @@ const {
   listByOwnerMock,
   readChromeStorageLocalMock,
   writeChromeStorageLocalMock,
-  requestAnonymousSessionForCloudNeedMock
+  requestTrialTokenForCloudNeedMock
 } = vi.hoisted(() => ({
   ensureChromeBookmarksImportedMock: vi.fn(),
   getChromeBookmarkImportStatusMock: vi.fn(),
@@ -27,11 +27,11 @@ const {
   listByOwnerMock: vi.fn(),
   readChromeStorageLocalMock: vi.fn(),
   writeChromeStorageLocalMock: vi.fn(),
-  requestAnonymousSessionForCloudNeedMock: vi.fn()
+  requestTrialTokenForCloudNeedMock: vi.fn()
 }))
 
-vi.mock('@/application/auth/request-anonymous-session-for-cloud', () => ({
-  requestAnonymousSessionForCloudNeed: requestAnonymousSessionForCloudNeedMock
+vi.mock('@/application/auth/request-trial-token-for-cloud', () => ({
+  requestTrialTokenForCloudNeed: requestTrialTokenForCloudNeedMock
 }))
 
 vi.mock('@/application/capture/import-chrome-bookmarks-service', () => ({
@@ -128,7 +128,7 @@ describe('runColdStartPipeline', () => {
       'cold_start_migrated_or_ready'
     )
     expect(scheduleSilentMemoryEmbeddingMaintenanceMock).toHaveBeenCalled()
-    expect(requestAnonymousSessionForCloudNeedMock).not.toHaveBeenCalled()
+    expect(requestTrialTokenForCloudNeedMock).not.toHaveBeenCalled()
     expect(writeChromeStorageLocalMock).toHaveBeenCalledWith(
       COLD_START_PIPELINE_STORAGE_KEY,
       expect.objectContaining({ status: 'ready' })
@@ -161,7 +161,7 @@ describe('runColdStartPipeline', () => {
     expect(scheduleEnsureChromeBookmarksImportedIfNeededMock).toHaveBeenCalledWith(
       'cold_start_migrated_or_ready'
     )
-    expect(requestAnonymousSessionForCloudNeedMock).not.toHaveBeenCalled()
+    expect(requestTrialTokenForCloudNeedMock).not.toHaveBeenCalled()
   })
 
   it('import completed 时即便 installOnboardingDone=false 仍可 migrated_existing', async () => {
@@ -208,8 +208,8 @@ describe('runColdStartPipeline', () => {
     expect(ensureChromeBookmarksImportedMock).toHaveBeenCalled()
     expect(state.releaseReason).not.toBe('migrated_existing')
     expect(state.status).toBe('ready')
-    expect(requestAnonymousSessionForCloudNeedMock).toHaveBeenCalledTimes(1)
-    expect(requestAnonymousSessionForCloudNeedMock).toHaveBeenCalledWith('cold_start_preparation')
+    expect(requestTrialTokenForCloudNeedMock).toHaveBeenCalledTimes(1)
+    expect(requestTrialTokenForCloudNeedMock).toHaveBeenCalledWith('cold_start_preparation')
   })
 
   it('灌库关闭：不调 ensure，ingest_disabled 放行', async () => {
@@ -236,8 +236,8 @@ describe('runColdStartPipeline', () => {
     expect(ensureChromeBookmarksImportedMock).not.toHaveBeenCalled()
     expect(state.releaseReason).toBe('ingest_disabled')
     expect(state.status).toBe('ready')
-    expect(requestAnonymousSessionForCloudNeedMock).toHaveBeenCalledTimes(1)
-    expect(requestAnonymousSessionForCloudNeedMock).toHaveBeenCalledWith('cold_start_preparation')
+    expect(requestTrialTokenForCloudNeedMock).toHaveBeenCalledTimes(1)
+    expect(requestTrialTokenForCloudNeedMock).toHaveBeenCalledWith('cold_start_preparation')
   })
 
   it('灌库开启且 import 未完成：幂等调用 ensure 作对齐/等待兜底', async () => {

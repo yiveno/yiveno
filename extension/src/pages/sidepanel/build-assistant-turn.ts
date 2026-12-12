@@ -27,7 +27,7 @@ export function createAssistantTurn(input: {
   recallFramingFacts?: RecallFramingFacts
   understandingEcho?: RecallUnderstandingEchoChip[]
   deeperReadingTip?: string
-  showAnonymousPromote?: boolean
+  showTrialSignInPrompt?: boolean
   clueTruncatedTip?: string
   /** 系统样式轻提示行（dismiss 等）；不伪造用户发言 */
   systemNote?: string
@@ -68,9 +68,9 @@ export function createAssistantTurn(input: {
       ? {}
       : { understandingEcho: input.understandingEcho }),
     ...(input.deeperReadingTip === undefined ? {} : { deeperReadingTip: input.deeperReadingTip }),
-    ...(input.showAnonymousPromote === undefined
+    ...(input.showTrialSignInPrompt === undefined
       ? {}
-      : { showAnonymousPromote: input.showAnonymousPromote }),
+      : { showTrialSignInPrompt: input.showTrialSignInPrompt }),
     ...(input.clueTruncatedTip === undefined ? {} : { clueTruncatedTip: input.clueTruncatedTip }),
     ...(input.systemNote === undefined ? {} : { systemNote: input.systemNote }),
     ...(input.retryClue === undefined ? {} : { retryClue: input.retryClue }),

@@ -1,6 +1,7 @@
 /**
- * 匿名用户定期清理：超期 is_anonymous 行 → 先清 KV（device / meta / 配额）再 Admin deleteUser。
- * 默认 dry-run（ANON_CLEANUP_DRY_RUN !== 'false'）；每轮上限 500。
+ * 存量 GoTrue 匿名用户清理（周日 cron）。
+ * C2 退役条件：Auth 侧 `is_anonymous` 孤儿清零（或一次性 Admin 清完）后可关 cron / 删本模块；
+ * 在此之前保留——扩展已停发匿名号，本任务只清服务端存量。
  */
 
 import { buildLifetimeUsageKey } from '../../config/ai-hosted'

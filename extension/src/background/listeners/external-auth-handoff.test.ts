@@ -33,7 +33,6 @@ import {
 } from '@/background/listeners/external-auth-handoff'
 import { scheduleSilentMemoryEmbeddingMaintenance } from '@/application/memory/ensure-memory-embedding-maintenance'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
-import { ANON_EXCHANGE_401_BACKOFF_STORAGE_KEY } from '@/core/identity/pending-anonymous-session'
 import { ACCOUNT_BINDING_STORAGE_KEY } from '@/core/identity/local-profile'
 
 type StorageMap = Record<string, unknown>
@@ -50,7 +49,6 @@ function devicePayload(overrides: Record<string, unknown> = {}) {
       deviceToken: 'ydt_' + 'a'.repeat(64),
       deviceId: DEVICE_A,
       userId: USER_A,
-      isAnonymous: false,
       email: 'u@example.com',
       displayName: 'User',
       ...overrides
@@ -119,8 +117,7 @@ describe('external auth handoff（device）', () => {
     const flattened = Object.assign({}, ...setCalls.map(call => call[0] as StorageMap))
     expect(flattened[DEVICE_SESSION_STORAGE_KEY]).toMatchObject({
       userId: USER_A,
-      deviceId: DEVICE_A,
-      isAnonymous: false
+      deviceId: DEVICE_A
     })
     expect(flattened[DEVICE_SESSION_STORAGE_KEY]).toHaveProperty('createdAt')
     expect(flattened[ACCOUNT_BINDING_STORAGE_KEY]).toMatchObject({
@@ -149,7 +146,6 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'b'.repeat(64),
           deviceId: DEVICE_B,
           userId: USER_A,
-          isAnonymous: false,
           createdAt: '2026-01-01T00:00:00.000Z'
         },
         [ACCOUNT_BINDING_STORAGE_KEY]: {
@@ -180,7 +176,6 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'b'.repeat(64),
           deviceId: DEVICE_B,
           userId: USER_A,
-          isAnonymous: false,
           createdAt: '2026-01-01T00:00:00.000Z'
         },
         [ACCOUNT_BINDING_STORAGE_KEY]: {
@@ -194,7 +189,7 @@ describe('external auth handoff（device）', () => {
     expect(scheduleSilentMemoryEmbeddingMaintenance).not.toHaveBeenCalled()
   })
 
-  it('AN5：匿名占位 + 真实账号 handoff → 覆盖成功', async () => {
+  it('AN5：残留匿名（probe 403）+ 真实账号 handoff → 覆盖成功', async () => {
     vi.stubGlobal(
       'chrome',
       createChromeStorageMock({
@@ -202,7 +197,6 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'b'.repeat(64),
           deviceId: DEVICE_B,
           userId: USER_A,
-          isAnonymous: true,
           createdAt: '2026-01-01T00:00:00.000Z'
         },
         [ACCOUNT_BINDING_STORAGE_KEY]: {
@@ -211,15 +205,16 @@ describe('external auth handoff（device）', () => {
         }
       })
     )
-    const result = await applyExternalAuthDeviceHandoff(
-      devicePayload({ userId: USER_B, isAnonymous: false })
-    )
+    // 先 probe 本机残留 → anonymous_not_allowed；再 probe 入站 token → alive
+    probeDeviceSessionAliveMock
+      .mockResolvedValueOnce({ kind: 'invalid', reason: 'anonymous_not_allowed' })
+      .mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
+    const result = await applyExternalAuthDeviceHandoff(devicePayload({ userId: USER_B }))
     expect(result).toEqual({ ok: true })
     const setCalls = vi.mocked(chrome.storage.local.set).mock.calls
     const flattened = Object.assign({}, ...setCalls.map(call => call[0] as StorageMap))
     expect(flattened[DEVICE_SESSION_STORAGE_KEY]).toMatchObject({
-      userId: USER_B,
-      isAnonymous: false
+      userId: USER_B
     })
     expect(flattened[ACCOUNT_BINDING_STORAGE_KEY]).toMatchObject({
       accountId: USER_B
@@ -234,7 +229,6 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'b'.repeat(64),
           deviceId: DEVICE_B,
           userId: USER_A,
-          isAnonymous: false,
           createdAt: '2026-01-01T00:00:00.000Z'
         },
         [ACCOUNT_BINDING_STORAGE_KEY]: {
@@ -243,9 +237,7 @@ describe('external auth handoff（device）', () => {
         }
       })
     )
-    const result = await applyExternalAuthDeviceHandoff(
-      devicePayload({ userId: USER_B, isAnonymous: false })
-    )
+    const result = await applyExternalAuthDeviceHandoff(devicePayload({ userId: USER_B }))
     expect(result).toEqual({ ok: false, error: 'account_mismatch' })
   })
 
@@ -257,7 +249,6 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'b'.repeat(64),
           deviceId: DEVICE_B,
           userId: USER_A,
-          isAnonymous: true,
           createdAt: '2026-01-01T00:00:00.000Z'
         },
         [ACCOUNT_BINDING_STORAGE_KEY]: {
@@ -267,60 +258,9 @@ describe('external auth handoff（device）', () => {
       })
     )
     const result = await applyExternalAuthDeviceHandoff(
-      devicePayload({ userId: USER_B, isAnonymous: true, email: undefined, displayName: undefined })
+      devicePayload({ userId: USER_B, email: undefined, displayName: undefined })
     )
     expect(result).toEqual({ ok: false, error: 'account_mismatch' })
-  })
-
-  it('AN2.1：成功 handoff 清除预置 401 熔断键', async () => {
-    const chromeMock = createChromeStorageMock({
-      [ANON_EXCHANGE_401_BACKOFF_STORAGE_KEY]: {
-        last401At: '2026-11-21T12:00:00.000Z',
-        count: 1
-      }
-    })
-    vi.stubGlobal('chrome', chromeMock)
-
-    const result = await applyExternalAuthDeviceHandoff(devicePayload())
-    expect(result).toEqual({ ok: true })
-    await vi.waitFor(() => {
-      expect(chromeMock.store[ANON_EXCHANGE_401_BACKOFF_STORAGE_KEY]).toBeUndefined()
-    })
-    expect(chromeMock.store[DEVICE_SESSION_STORAGE_KEY]).toMatchObject({
-      userId: USER_A,
-      deviceId: DEVICE_A
-    })
-    expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toMatchObject({
-      accountId: USER_A
-    })
-  })
-
-  it('AN2.1：account_mismatch 拒绝时不动 401 熔断键', async () => {
-    const chromeMock = createChromeStorageMock({
-      [DEVICE_SESSION_STORAGE_KEY]: {
-        deviceToken: 'ydt_' + 'b'.repeat(64),
-        deviceId: DEVICE_B,
-        userId: USER_A,
-        isAnonymous: false,
-        createdAt: '2026-01-01T00:00:00.000Z'
-      },
-      [ACCOUNT_BINDING_STORAGE_KEY]: {
-        accountId: USER_A,
-        boundAt: '2026-01-01T00:00:00.000Z'
-      },
-      [ANON_EXCHANGE_401_BACKOFF_STORAGE_KEY]: {
-        last401At: '2026-11-21T12:00:00.000Z',
-        count: 2
-      }
-    })
-    vi.stubGlobal('chrome', chromeMock)
-
-    const result = await applyExternalAuthDeviceHandoff(devicePayload({ userId: USER_B }))
-    expect(result).toEqual({ ok: false, error: 'account_mismatch' })
-    expect(chromeMock.store[ANON_EXCHANGE_401_BACKOFF_STORAGE_KEY]).toEqual({
-      last401At: '2026-11-21T12:00:00.000Z',
-      count: 2
-    })
   })
 
   it('device 写入后立即 ok，embedding 在 bootstrap 后调度', async () => {
@@ -369,7 +309,6 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'a'.repeat(64),
           deviceId: DEVICE_A,
           userId: USER_A,
-          isAnonymous: false,
           email: 'u@example.com',
           displayName: 'User',
           createdAt: '2026-01-01T00:00:00.000Z'
@@ -385,16 +324,16 @@ describe('external auth handoff（device）', () => {
       ok: true,
       signedIn: true,
       userId: USER_A,
-      isAnonymous: false,
       email: 'u@example.com',
       displayName: 'User',
       apiBaseUrl: 'http://localhost:8787',
       deviceId: DEVICE_A
     })
     expect(typeof result.installId).toBe('string')
+    expect(result).not.toHaveProperty('isAnonymous')
   })
 
-  it('AN5：STATUS_PROBE 匿名会话 → isAnonymous true；真实会话 → false', async () => {
+  it('STATUS_PROBE：Worker 403 anonymous_not_allowed → signedIn false；alive → true', async () => {
     vi.stubGlobal(
       'chrome',
       createChromeStorageMock({
@@ -402,11 +341,14 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'a'.repeat(64),
           deviceId: DEVICE_A,
           userId: USER_A,
-          isAnonymous: true,
           createdAt: '2026-01-01T00:00:00.000Z'
         }
       })
     )
+    probeDeviceSessionAliveMock.mockResolvedValueOnce({
+      kind: 'invalid',
+      reason: 'anonymous_not_allowed'
+    })
     const anonProbe = await applyExtensionAuthStatusProbe({
       type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE'
     })
@@ -414,12 +356,11 @@ describe('external auth handoff（device）', () => {
     if (!anonProbe.ok) return
     expect(anonProbe).toMatchObject({
       ok: true,
-      signedIn: true,
-      userId: USER_A,
-      isAnonymous: true,
-      apiBaseUrl: 'http://localhost:8787',
-      deviceId: DEVICE_A
+      signedIn: false,
+      apiBaseUrl: 'http://localhost:8787'
     })
+    expect(anonProbe).not.toHaveProperty('isAnonymous')
+    expect(anonProbe).not.toHaveProperty('userId')
 
     vi.stubGlobal(
       'chrome',
@@ -428,11 +369,11 @@ describe('external auth handoff（device）', () => {
           deviceToken: 'ydt_' + 'a'.repeat(64),
           deviceId: DEVICE_A,
           userId: USER_B,
-          isAnonymous: false,
           createdAt: '2026-01-01T00:00:00.000Z'
         }
       })
     )
+    probeDeviceSessionAliveMock.mockResolvedValueOnce({ kind: 'alive', reason: 'ok' })
     const realProbe = await applyExtensionAuthStatusProbe({
       type: 'YIVENO_EXTENSION_AUTH_STATUS_PROBE'
     })
@@ -442,10 +383,10 @@ describe('external auth handoff（device）', () => {
       ok: true,
       signedIn: true,
       userId: USER_B,
-      isAnonymous: false,
       apiBaseUrl: 'http://localhost:8787',
       deviceId: DEVICE_A
     })
+    expect(realProbe).not.toHaveProperty('isAnonymous')
   })
 
   it('probeDeviceSessionAlive invalid → device_token_rejected 且不写 session', async () => {
@@ -454,7 +395,6 @@ describe('external auth handoff（device）', () => {
         deviceToken: 'ydt_' + 'b'.repeat(64),
         deviceId: DEVICE_B,
         userId: USER_A,
-        isAnonymous: true,
         createdAt: '2026-01-01T00:00:00.000Z'
       }
     })
@@ -470,7 +410,6 @@ describe('external auth handoff（device）', () => {
       deviceToken: 'ydt_' + 'b'.repeat(64),
       deviceId: DEVICE_B,
       userId: USER_A,
-      isAnonymous: true,
       createdAt: '2026-01-01T00:00:00.000Z'
     })
     expect(chromeMock.store[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()

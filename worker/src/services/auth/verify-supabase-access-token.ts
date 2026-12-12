@@ -35,8 +35,8 @@ const supabaseAccessTokenPayloadSchema = z.object({
 export type VerifiedSupabaseUser = {
   id: string
   email: string | null
-  /** 来自 JWT `is_anonymous`；缺失按非匿名 */
-  isAnonymous: boolean
+  /** 来自外部 JWT claim `is_anonymous`；缺失按非匿名 */
+  supabaseAuthAnonymous: boolean
 }
 
 export type VerifySupabaseAccessTokenResult =
@@ -120,7 +120,8 @@ export function decodeJwtForDiagnostics(accessToken: string): DecodedJwtDiagnost
   const role = typeof payloadObj.role === 'string' ? payloadObj.role : null
   const iss = typeof payloadObj.iss === 'string' ? payloadObj.iss : null
   const exp = typeof payloadObj.exp === 'number' ? payloadObj.exp : null
-  const isAnonymous = typeof payloadObj.is_anonymous === 'boolean' ? payloadObj.is_anonymous : null
+  const supabaseAuthAnonymousClaim =
+    typeof payloadObj.is_anonymous === 'boolean' ? payloadObj.is_anonymous : null
   const sub = typeof payloadObj.sub === 'string' ? payloadObj.sub : null
   const audRaw = payloadObj.aud
   const aud =
@@ -149,7 +150,7 @@ export function decodeJwtForDiagnostics(accessToken: string): DecodedJwtDiagnost
       role,
       aud,
       iss,
-      is_anonymous: isAnonymous,
+      is_anonymous: supabaseAuthAnonymousClaim,
       exp,
       subPrefix: sub ? sub.slice(0, 8) : null
     },
@@ -209,7 +210,7 @@ function logClaimsToUserRejection(
       role: typeof obj?.role === 'string' ? obj.role : null,
       hasSub: typeof obj?.sub === 'string' && obj.sub.length > 0,
       emailIsEmpty: obj?.email === '',
-      isAnonymous: typeof obj?.is_anonymous === 'boolean' ? obj.is_anonymous : null
+      supabaseAuthAnonymous: typeof obj?.is_anonymous === 'boolean' ? obj.is_anonymous : null
     })
     return
   }
@@ -239,7 +240,7 @@ function claimsToUser(payload: unknown): VerifySupabaseAccessTokenResult {
     user: {
       id: parsed.data.sub,
       email: parsed.data.email ?? null,
-      isAnonymous: parsed.data.is_anonymous ?? false
+      supabaseAuthAnonymous: parsed.data.is_anonymous ?? false
     }
   }
 }

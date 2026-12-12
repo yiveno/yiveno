@@ -344,7 +344,7 @@ describe('trial-token 全链', () => {
 
   test('正式 device token 调 hosted/quota 不回归', async () => {
     const env = createEnv()
-    const issued = await issueDeviceToken(env, { userId: USER_ID, isAnonymous: false })
+    const issued = await issueDeviceToken(env, { userId: USER_ID })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
 

@@ -62,7 +62,6 @@ const formalSession = {
   deviceToken: 'ydt_' + 'a'.repeat(64),
   deviceId: '11111111-1111-4111-8111-111111111111',
   userId: '22222222-2222-4222-8222-222222222222',
-  isAnonymous: false,
   createdAt: '2026-01-01T00:00:00.000Z'
 }
 
@@ -78,7 +77,7 @@ describe('account-devices-handlers', () => {
   })
 
   it('匿名会话 → LIST 拒绝', async () => {
-    getDeviceSessionMock.mockResolvedValue({ ...formalSession, isAnonymous: true })
+    getDeviceSessionMock.mockResolvedValue({ ...formalSession })
     const res = await handleListAccountDevices()
     expect(res.ok).toBe(false)
     if (!res.ok) expect(res.errorCode).toBe('ACCOUNT_DEVICES_NOT_SIGNED_IN')

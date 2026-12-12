@@ -3,7 +3,6 @@
  * 可见性：只写 storage / 广播；Panel DOM 由页面可见时自行读。
  */
 
-import { AUTH_SESSION_STORAGE_KEY } from '@/core/identity/auth-session'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import { isExternallyConnectableOrigin } from '@/core/extension/externally-connectable-origins'
 import {
@@ -15,8 +14,10 @@ import {
 } from '@/core/identity/ui-bridge-messages'
 import { resolveTurnstileTokenFromUiBridge } from '@/infrastructure/auth/turnstile-token-provider'
 import { writeWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
-import { getAuthSession, setAuthSession } from '@/infrastructure/identity/auth-session-service'
-import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import {
+  getDeviceSession,
+  setDeviceSession
+} from '@/infrastructure/identity/device-session-service'
 import { logger } from '@/infrastructure/logging/logger'
 
 const ports = new Set<chrome.runtime.Port>()
@@ -39,15 +40,12 @@ function broadcast(msg: UiBridgeInnerMessage): void {
 
 /**
  * 广播用登录态：以 device session 为准（ADR-019 / device handoff）。
- * 有 device session 且非匿名 → signedIn；匿名或无会话 → false；
- * 无 device session 时回退旧 `yiveno:auth_session`（兼容迁移窗口）。
+ * 有 device session → signedIn；无会话 → signedOut。
+ * 残留匿名由启动 clearLegacy（Worker 403）清掉，不在此读匿名字段。
  */
 async function buildExtensionAuthChangedMessage(): Promise<UiBridgeInnerMessage> {
   const deviceSession = await getDeviceSession()
   if (deviceSession) {
-    if (deviceSession.isAnonymous) {
-      return { type: 'extension_auth_changed', payload: { signedIn: false } }
-    }
     return {
       type: 'extension_auth_changed',
       payload: {
@@ -61,19 +59,7 @@ async function buildExtensionAuthChangedMessage(): Promise<UiBridgeInnerMessage>
     }
   }
 
-  const session = await getAuthSession()
-  if (!session?.userId) {
-    return { type: 'extension_auth_changed', payload: { signedIn: false } }
-  }
-  return {
-    type: 'extension_auth_changed',
-    payload: {
-      signedIn: true,
-      userId: session.userId,
-      ...(session.displayName?.trim() ? { displayName: session.displayName.trim() } : {}),
-      ...(session.avatarUrl?.trim() ? { avatarUrl: session.avatarUrl.trim() } : {})
-    }
-  }
+  return { type: 'extension_auth_changed', payload: { signedIn: false } }
 }
 
 async function applyWebsiteAuthChanged(payload: {
@@ -97,20 +83,19 @@ async function applyWebsiteProfileChanged(payload: {
   displayName?: string | undefined
   avatarUrl?: string | undefined
 }): Promise<void> {
-  const session = await getAuthSession()
-  if (!session || session.userId !== payload.userId) {
+  const device = await getDeviceSession()
+  if (!device || device.userId !== payload.userId) {
     logger.info('Auth', 'UI 桥：资料变更与扩展账号不一致，忽略', {
       payloadUserId: payload.userId,
-      localUserId: session?.userId ?? null
+      localUserId: device?.userId ?? null
     })
     return
   }
-  const next = {
-    ...session,
+  await setDeviceSession({
+    ...device,
     ...(payload.displayName !== undefined ? { displayName: payload.displayName } : {}),
     ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {})
-  }
-  await setAuthSession(next)
+  })
   logger.info('Auth', 'UI 桥：已更新扩展展示资料', {
     userId: payload.userId,
     hasDisplayName: Boolean(payload.displayName),
@@ -254,7 +239,7 @@ function registerStorageBroadcast(): void {
     if (area !== 'local') {
       return
     }
-    if (!(DEVICE_SESSION_STORAGE_KEY in changes) && !(AUTH_SESSION_STORAGE_KEY in changes)) {
+    if (!(DEVICE_SESSION_STORAGE_KEY in changes)) {
       return
     }
     void buildExtensionAuthChangedMessage().then(msg => {

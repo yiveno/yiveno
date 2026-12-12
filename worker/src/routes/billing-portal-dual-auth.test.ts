@@ -53,15 +53,20 @@ describe('POST /api/billing/portal-session 双栈鉴权', () => {
     setDeviceAuthCacheForTests(null)
   })
 
-  test('匿名 device → 403 anonymous_not_allowed', async () => {
+  test('残留匿名 device → 403 anonymous_not_allowed', async () => {
     const env = createEnv()
     const issued = await issueDeviceToken(env, {
       userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      isAnonymous: true,
       installId: 'portal-anon'
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
+    const { getDeviceTokenRecord, putDeviceTokenRecord } =
+      await import('../services/auth/device-token-kv')
+    const rec = await getDeviceTokenRecord(env, issued.deviceToken)
+    expect(rec).toBeTruthy()
+    if (!rec) return
+    await putDeviceTokenRecord(env, issued.deviceToken, { ...rec, isAnonymousAtIssue: true })
 
     const app = createApp()
     const res = await app.request(
@@ -85,7 +90,6 @@ describe('POST /api/billing/portal-session 双栈鉴权', () => {
     const userId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'portal-free'
     })
     expect(issued.ok).toBe(true)
@@ -125,7 +129,6 @@ describe('POST /api/billing/portal-session 双栈鉴权', () => {
     const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'portal-pro'
     })
     expect(issued.ok).toBe(true)
@@ -175,7 +178,7 @@ describe('POST /api/billing/portal-session 双栈鉴权', () => {
     const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const verifySpy = spyOn(verifyMod, 'verifySupabaseAccessToken').mockResolvedValue({
       ok: true,
-      user: { id: userId, email: 'pro@example.com', isAnonymous: false }
+      user: { id: userId, email: 'pro@example.com', supabaseAuthAnonymous: false }
     })
     try {
       const env = createEnv()

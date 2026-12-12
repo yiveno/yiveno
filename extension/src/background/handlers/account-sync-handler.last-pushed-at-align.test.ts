@@ -57,7 +57,6 @@ vi.mock('@/infrastructure/identity/device-session-service', () => ({
     deviceToken: 'ydt_' + 'a'.repeat(64),
     deviceId: '33333333-3333-4333-8333-333333333333',
     userId: '22222222-2222-4222-8222-222222222222',
-    isAnonymous: false,
     createdAt: '2026-01-01T00:00:00.000Z'
   })),
   clearDeviceSession: vi.fn(),
@@ -133,7 +132,7 @@ vi.mock('@/infrastructure/auth/extension-oauth', () => ({
   refreshAuthProfileFields: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
   clearAuthValidationTimestamp: vi.fn(),
   revalidateAuthSession: vi.fn()
 }))

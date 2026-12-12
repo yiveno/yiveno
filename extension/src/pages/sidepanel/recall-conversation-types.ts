@@ -59,13 +59,13 @@ export type AssistantTurn = {
   /**
    * LLM 失败/超时降级后的结果轻提示（已翻译）。
    * 仅 `rules_fallback`；断网 omit LLM（source=`rules`）不叠。
-   * 与 `showAnonymousPromote` 互斥（转正块自带文案）。
+   * 与 `showTrialSignInPrompt` 互斥（登录块自带文案）。
    */
   deeperReadingTip?: string
   /**
-   * 匿名试用 LLM 配额用尽：本回合展示绑定邮箱入口（共享 BindOtpModal）。
+   * 试用 LLM 配额用尽：本回合展示登录入口。
    */
-  showAnonymousPromote?: boolean
+  showTrialSignInPrompt?: boolean
   /**
    * 线索超长截断后的轻提示（已翻译）。
    * 仅 `clueTruncated`；与 `deeperReadingTip` 可叠加（两者独立）。

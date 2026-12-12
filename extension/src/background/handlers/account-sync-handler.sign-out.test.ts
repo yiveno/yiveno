@@ -16,7 +16,6 @@ const {
   clearDeviceSessionMock,
   setAuthSessionMock,
   setAccountBindingMock,
-  refreshAuthSessionMock,
   revokeOwnDeviceTokenMock,
   clearSubscriptionSnapshotMock,
   ensureMemoryCloudSyncAlarmMock,
@@ -39,7 +38,6 @@ const {
   clearDeviceSessionMock: vi.fn(),
   setAuthSessionMock: vi.fn(),
   setAccountBindingMock: vi.fn(),
-  refreshAuthSessionMock: vi.fn(),
   revokeOwnDeviceTokenMock: vi.fn(),
   clearSubscriptionSnapshotMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
@@ -110,13 +108,12 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
 }))
 
-vi.mock('@/infrastructure/auth/extension-oauth', () => ({
-  refreshAuthSession: refreshAuthSessionMock
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  clearAuthValidationTimestamp: vi.fn(async () => undefined)
 }))
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
-  clearAuthValidationTimestamp: vi.fn(async () => undefined),
-  revalidateAuthSession: vi.fn(async () => ({ status: 'skipped' }))
+vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
+  clearLegacyAuthSessionIfNeeded: vi.fn(async () => ({ cleared: false }))
 }))
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
@@ -138,6 +135,14 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
 
 vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
+}))
+
+vi.mock('@/infrastructure/storage/sign-out-remap-notice-storage', () => ({
+  writeSignOutRemapNotice: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/logging/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
 import { handleAuthSignOut } from '@/background/handlers/account-sync-handler'
@@ -167,13 +172,13 @@ describe('handleAuthSignOut', () => {
     })
     listAllByOwnerIdMock.mockResolvedValue([])
     replaceOwnerItemsMock.mockResolvedValue(0)
-    getDeviceSessionMock.mockResolvedValue(null)
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'at',
-      refreshToken: 'rt',
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 't'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      expiresAt: Math.floor(Date.now() / 1000) + 3600
+      createdAt: '2026-08-01T00:00:00.000Z'
     })
+    getAuthSessionMock.mockResolvedValue(null)
     clearDeviceSessionMock.mockResolvedValue(undefined)
     revokeOwnDeviceTokenMock.mockResolvedValue(true)
     clearSubscriptionSnapshotMock.mockResolvedValue(undefined)
@@ -193,9 +198,9 @@ describe('handleAuthSignOut', () => {
       deleteLocalExcerpts: false
     })
     expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({
-      revokeRemote: true
+      revokeRemote: false
     })
-    expect(clearAuthSessionMock).toHaveBeenCalled()
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
   })
 
@@ -247,7 +252,7 @@ describe('handleAuthSignOut', () => {
       expect(result.errorCode).toBe('SYNC_REPLACE_LOCAL_FAILED')
       expect(result.flushFailed).toBe(true)
     }
-    expect(clearAuthSessionMock).not.toHaveBeenCalled()
+    expect(clearDeviceSessionMock).not.toHaveBeenCalled()
     expect(clearAccountVaultOnSignOutMock).not.toHaveBeenCalled()
   })
 
@@ -274,7 +279,6 @@ describe('handleAuthSignOut', () => {
       deviceToken,
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: false,
       createdAt: '2026-11-20T08:00:00.000Z'
     })
     getAuthSessionMock.mockResolvedValue(null)
@@ -284,7 +288,6 @@ describe('handleAuthSignOut', () => {
     expect(revokeOwnDeviceTokenMock).toHaveBeenCalledWith(deviceToken)
     expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
     expect(clearDeviceSessionMock).toHaveBeenCalled()
-    expect(clearAuthSessionMock).toHaveBeenCalled()
   })
 
   it('device revoke 失败仍退出成功', async () => {
@@ -292,7 +295,6 @@ describe('handleAuthSignOut', () => {
       deviceToken: 'ydt_' + 'f'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: false,
       createdAt: '2026-11-20T08:00:00.000Z'
     })
     getAuthSessionMock.mockResolvedValue(null)

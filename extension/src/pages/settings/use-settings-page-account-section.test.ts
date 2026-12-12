@@ -118,7 +118,6 @@ function okAuthState(overrides?: Record<string, unknown>) {
   return {
     ok: true,
     signedIn: true,
-    isAnonymous: false,
     email: 'a@example.com',
     displayName: 'A',
     binding: { accountId: 'acc-1' },
@@ -286,8 +285,10 @@ describe('账号与同步分区首帧门禁', () => {
     expect(harness.api.hostedQuotaUsed.value).toBe(1)
   })
 
-  it('匿名配额失败 → hostedQuotaError 非空（不再静默）', async () => {
-    fetchAuthStateMock.mockResolvedValue(okAuthState({ isAnonymous: true }))
+  it('未登录试用配额失败 → hostedQuotaError 非空（不再静默）', async () => {
+    fetchAuthStateMock.mockResolvedValue(
+      okAuthState({ signedIn: false, hasInstallTrialToken: true })
+    )
     fetchSyncStatusMock.mockResolvedValue(okSyncStatus())
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
@@ -297,8 +298,7 @@ describe('账号与同步分区首帧门禁', () => {
 
     harness = mountPage()
     await harness.api.loadSyncContext()
-
-    expect(harness.api.isAnonymous.value).toBe(true)
+    expect(harness.api.hasInstallTrialToken.value).toBe(true)
     expect(harness.api.hostedQuotaState.value).toBe('error')
     expect(harness.api.hostedQuotaError.value).toBe('QUOTA_READ_FAILED')
   })

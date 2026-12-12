@@ -81,7 +81,7 @@ vi.mock('@/infrastructure/identity/subscription-service', () => ({
   refreshSubscriptionSnapshot: vi.fn(),
   isProActiveFromSnapshot: vi.fn(() => false)
 }))
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
   clearAuthValidationTimestamp: vi.fn(),
   revalidateAuthSession: vi.fn()
 }))
@@ -91,14 +91,11 @@ vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
 vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
   ensureDeviceSessionReady: vi.fn()
 }))
-vi.mock('@/infrastructure/auth/ensure-anonymous-device-session', () => ({
-  ensureAnonymousDeviceSession: vi.fn()
-}))
 vi.mock('@/infrastructure/auth/turnstile-token-provider', () => ({
-  clearAnonymousCaptchaRetryNeeded: vi.fn(async () => undefined),
+  clearTurnstileCaptchaRetryNeeded: vi.fn(async () => undefined),
   getTurnstileToken: vi.fn(),
-  isAnonymousCaptchaRetryNeeded: vi.fn(async () => false),
-  markAnonymousCaptchaRetryNeeded: vi.fn(async () => undefined)
+  isTurnstileCaptchaRetryNeeded: vi.fn(async () => false),
+  markTurnstileCaptchaRetryNeeded: vi.fn(async () => undefined)
 }))
 vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
   clearExtensionUninstallRevoke: vi.fn()
@@ -109,20 +106,9 @@ vi.mock('@/infrastructure/auth/website-auth-probe', () => ({
 vi.mock('@/infrastructure/auth/apply-incoming-device-session', () => ({
   applyIncomingDeviceSession: vi.fn()
 }))
-vi.mock('@/infrastructure/auth/bind-otp-api-client', () => ({
-  claimByOtpApi: vi.fn(),
-  requestBindCodeApi: vi.fn(),
-  verifyBindCodeApi: vi.fn()
-}))
 vi.mock('@/infrastructure/auth/device-register-api-client', () => ({
   deviceSessionFromRegisterData: vi.fn(),
   revokeOwnDeviceToken: vi.fn()
-}))
-vi.mock('@/infrastructure/auth/promote-anonymous-api-client', () => ({
-  promoteAnonymousViaApi: vi.fn()
-}))
-vi.mock('@/infrastructure/identity/anon-exchange-401-backoff-service', () => ({
-  clearAnonExchange401Backoff: vi.fn()
 }))
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   getPrivacyPrefs: vi.fn()
@@ -161,7 +147,7 @@ vi.mock('@/infrastructure/browser/browser-online', () => ({
 
 import { handleAuthConnectWebsite } from './account-sync-handler'
 
-describe('handleAuthConnectWebsite（AN5 三态）', () => {
+describe('handleAuthConnectWebsite（批 D 补批 2）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('chrome', {
@@ -177,14 +163,8 @@ describe('handleAuthConnectWebsite（AN5 三态）', () => {
     broadcastRequestExtensionConnectMock.mockReturnValue(1)
   })
 
-  it('匿名扩展 + 官网接通路径：不 alreadySignedIn 短路，会广播 Connect', async () => {
-    getDeviceSessionMock.mockResolvedValue({
-      userId: 'anon-user',
-      deviceToken: 'ydt_' + 'a'.repeat(64),
-      deviceId: 'dev-anon',
-      isAnonymous: true,
-      createdAt: new Date().toISOString()
-    })
+  it('无 device → 广播 Connect，不 alreadySignedIn 短路', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
 
     beginUiBridgeConnectWaitMock.mockImplementation(
@@ -199,12 +179,11 @@ describe('handleAuthConnectWebsite（AN5 三态）', () => {
     expect(beginUiBridgeConnectWaitMock).toHaveBeenCalled()
   })
 
-  it('真实异账号已登录：alreadySignedIn 短路（不静默覆盖；mismatch 由官网 probe 处理）', async () => {
+  it('已有 device → alreadySignedIn 短路（不静默覆盖；mismatch 由官网 probe 处理）', async () => {
     getDeviceSessionMock.mockResolvedValue({
       userId: 'real-user-a',
       deviceToken: 'ydt_' + 'b'.repeat(64),
       deviceId: 'dev-a',
-      isAnonymous: false,
       createdAt: new Date().toISOString()
     })
 
@@ -213,12 +192,11 @@ describe('handleAuthConnectWebsite（AN5 三态）', () => {
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
 
-  it('同账号已真实登录：alreadySignedIn 幂等，不重 register', async () => {
+  it('同账号已登录：alreadySignedIn 幂等，不重 register', async () => {
     getDeviceSessionMock.mockResolvedValue({
       userId: 'same-user',
       deviceToken: 'ydt_' + 'c'.repeat(64),
       deviceId: 'dev-same',
-      isAnonymous: false,
       createdAt: new Date().toISOString()
     })
 
@@ -227,14 +205,8 @@ describe('handleAuthConnectWebsite（AN5 三态）', () => {
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
 
-  it('onResult device_token_rejected → 失败带回 error，不设 cancelled', async () => {
-    getDeviceSessionMock.mockResolvedValue({
-      userId: 'anon-user',
-      deviceToken: 'ydt_' + 'a'.repeat(64),
-      deviceId: 'dev-anon',
-      isAnonymous: true,
-      createdAt: new Date().toISOString()
-    })
+  it('无 device + onResult device_token_rejected → 失败带回 error，不设 cancelled', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
 
     beginUiBridgeConnectWaitMock.mockImplementation(

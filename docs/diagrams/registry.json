@@ -168,8 +168,8 @@
         "extension/src/background/listeners/ui-bridge.ts",
         "extension/src/core/identity/external-auth-handoff.ts",
         "extension/src/infrastructure/auth/apply-incoming-device-session.ts",
-        "extension/src/infrastructure/auth/auth-session-revalidate.ts",
-        "extension/src/infrastructure/auth/extension-oauth.ts"
+        "extension/src/infrastructure/auth/device-session-revalidate.ts",
+        "extension/src/infrastructure/auth/clear-legacy-auth-session.ts"
       ],
       "docPaths": [
         "docs/AUTH_GUIDE.md",

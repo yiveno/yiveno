@@ -7,15 +7,15 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 }))
 
 import {
-  ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS,
-  ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY
-} from '@/core/identity/pending-anonymous-session'
+  TURNSTILE_CAPTCHA_BACKGROUND_COOLDOWN_MS,
+  TURNSTILE_CAPTCHA_STATE_STORAGE_KEY
+} from '@/core/identity/turnstile-captcha-state'
 import {
-  clearAnonymousCaptchaRetryNeeded,
+  clearTurnstileCaptchaRetryNeeded,
   closeStaleTurnstileTabs,
   getTurnstileToken,
-  isAnonymousCaptchaRetryNeeded,
-  markAnonymousCaptchaRetryNeeded,
+  isTurnstileCaptchaRetryNeeded,
+  markTurnstileCaptchaRetryNeeded,
   resetTurnstileTokenProviderForTests,
   resolveTurnstileTokenFromUiBridge
 } from '@/infrastructure/auth/turnstile-token-provider'
@@ -98,8 +98,8 @@ describe('getTurnstileToken', () => {
     expect(resolveTurnstileTokenFromUiBridge('tok-abc-123')).toBe(true)
     await expect(pending).resolves.toBe('tok-abc-123')
     expect(tabsRemove).toHaveBeenCalledWith(42)
-    expect(localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY]).toBeUndefined()
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(false)
+    expect(localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY]).toBeUndefined()
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(false)
   })
 
   it('超时返回 null 且关 tab，标记需重试并写入 reason=timeout', async () => {
@@ -109,8 +109,8 @@ describe('getTurnstileToken', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await expect(pending).resolves.toBeNull()
     expect(tabsRemove).toHaveBeenCalledWith(42)
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
-    const persisted = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(true)
+    const persisted = localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY] as {
       lastFailedAt: string
       count: number
       reason?: string
@@ -124,8 +124,8 @@ describe('getTurnstileToken', () => {
   it('开页失败返回 null 且 reason=unreachable、count 只 +1', async () => {
     tabsCreate.mockRejectedValueOnce(new Error('create failed'))
     await expect(getTurnstileToken()).resolves.toBeNull()
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
-    const persisted = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(true)
+    const persisted = localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY] as {
       lastFailedAt: string
       count: number
       reason?: string
@@ -162,8 +162,8 @@ describe('getTurnstileToken', () => {
     await flushTabOpen(tabsCreate)
     await vi.advanceTimersByTimeAsync(30_000)
     await first
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
-    const beforeSkip = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(true)
+    const beforeSkip = localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY] as {
       lastFailedAt: string
       count: number
     }
@@ -174,7 +174,7 @@ describe('getTurnstileToken', () => {
     tabsQuery.mockClear()
     await expect(getTurnstileToken()).resolves.toBeNull()
     expect(tabsCreate).not.toHaveBeenCalled()
-    const afterSkip = localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY] as {
+    const afterSkip = localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY] as {
       lastFailedAt: string
       count: number
     }
@@ -190,7 +190,7 @@ describe('getTurnstileToken', () => {
     await first
     tabsCreate.mockClear()
     // 推进超过 24h 冷却
-    await vi.advanceTimersByTimeAsync(ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS + 1)
+    await vi.advanceTimersByTimeAsync(TURNSTILE_CAPTCHA_BACKGROUND_COOLDOWN_MS + 1)
     const second = getTurnstileToken()
     await flushTabOpen(tabsCreate, 1)
     expect(tabsCreate).toHaveBeenCalledTimes(1)
@@ -213,20 +213,20 @@ describe('getTurnstileToken', () => {
   })
 
   it('clear 后持久化状态移除', async () => {
-    await markAnonymousCaptchaRetryNeeded()
-    expect(localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY]).toBeTruthy()
-    await clearAnonymousCaptchaRetryNeeded()
-    expect(localStore[ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY]).toBeUndefined()
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(false)
+    await markTurnstileCaptchaRetryNeeded()
+    expect(localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY]).toBeTruthy()
+    await clearTurnstileCaptchaRetryNeeded()
+    expect(localStore[TURNSTILE_CAPTCHA_STATE_STORAGE_KEY]).toBeUndefined()
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(false)
   })
 
   it('storage 读写抛错时 fail-open 不抛', async () => {
     storageGet.mockRejectedValue(new Error('get boom'))
     storageSet.mockRejectedValue(new Error('set boom'))
     storageRemove.mockRejectedValue(new Error('remove boom'))
-    await expect(markAnonymousCaptchaRetryNeeded()).resolves.toBeUndefined()
-    await expect(isAnonymousCaptchaRetryNeeded()).resolves.toBe(true)
-    await expect(clearAnonymousCaptchaRetryNeeded()).resolves.toBeUndefined()
+    await expect(markTurnstileCaptchaRetryNeeded()).resolves.toBeUndefined()
+    await expect(isTurnstileCaptchaRetryNeeded()).resolves.toBe(true)
+    await expect(clearTurnstileCaptchaRetryNeeded()).resolves.toBeUndefined()
     // 清失败后内存仍可能为 true；后台冷却读 storage 抛错 → fail-open 仍开 tab
     const pending = getTurnstileToken()
     await flushTabOpen(tabsCreate)

@@ -1,16 +1,18 @@
 ---
 created: 2026-11-20T21:04:08+08:00
-updated: 2026-11-28T00:37:00+08:00
+updated: 2026-12-13T03:52:00+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
-status: 已接受
+status: 部分取代（2026-12-13 · 批 C2/D）
 upstream: docs/device-token-design.md；docs/AUTH_GUIDE.md；docs/product/Yiveno-产品文档-v4.0.md（§登录态对齐）
-downstream: worker anonymous-cleanup cron；device-register / promote / dual-auth；扩展 yiveno:device_session
+downstream: worker anonymous-cleanup cron；device-register；扩展 yiveno:device_session / trial_token
 ---
 
 # ADR-028: 匿名认证（方案 C）+ 设备 token（D）+ 超期清理
 
-- **状态：** 已接受
+> **取代注（2026-12-13 · 批 C2/D + 补批 2）：** GoTrue 匿名 signup / `session_exchange` / 扩展内匿名试用与转正 **已删除**。未登录云 AI 改安装级试用令牌（`ytt_`）；已登录仅 `ydt_` device。生产代码与落盘 **已清零** `isAnonymous` / `deviceIsAnonymous` 标识符；残留匿名判据 = Worker 遗留 `isAnonymousAtIssue===true` → 403 `anonymous_not_allowed`，扩展 probe/clearLegacy 清本机会话。外部 JWT 仍可读 snake `is_anonymous`（映射为 `supabaseAuthAnonymous`）。**仍有效：** device token 多设备模型、软上限 20、`anonymous-cleanup` 对**存量** `is_anonymous` Auth 行的 90 天清理（默认 dry-run）。下文为历史原文。
+
+- **状态：** 部分取代（2026-12-13）；历史：已接受（2026-11-20）
 - **日期：** 2026-11-20
 - **决策者：** 维护者（账号体系重构 · O1 收尾）
 - **前置：** ADR-018 / ADR-019；设计稿 `docs/device-token-design.md`

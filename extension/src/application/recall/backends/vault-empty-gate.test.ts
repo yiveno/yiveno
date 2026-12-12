@@ -54,8 +54,8 @@ vi.mock('@/application/memory/memory-item-service', () => ({
   }
 }))
 
-vi.mock('@/application/auth/request-anonymous-session-for-cloud', () => ({
-  requestAnonymousSessionForCloudNeed: requestAnonymousSessionMock
+vi.mock('@/application/auth/request-trial-token-for-cloud', () => ({
+  requestTrialTokenForCloudNeed: requestAnonymousSessionMock
 }))
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({

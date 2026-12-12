@@ -6,7 +6,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
+import { deviceAuth } from '../middleware/device-auth'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
   McpRecallArgsSchema,
@@ -25,13 +25,12 @@ type McpVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous?: boolean
   }
 }
 
 export const mcpRouter = new Hono<McpVars>()
 
-mcpRouter.use('*', deviceAuthOrSupabaseAuth())
+mcpRouter.use('*', deviceAuth())
 
 const toolDescriptors = [
   {

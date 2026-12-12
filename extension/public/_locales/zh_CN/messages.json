@@ -1205,9 +1205,6 @@
   "settings_account_devices_unauthorized": {
     "message": "登录已失效，请重新登录后再试。"
   },
-  "settings_account_devices_anonymous_not_allowed": {
-    "message": "管理设备需要正式登录账号（试用不可用）。"
-  },
   "settings_account_devices_unavailable": {
     "message": "设备服务暂时不可用，请稍后再试。"
   },
@@ -1232,7 +1229,6 @@
   "settings_usage_manage_plan_not_pro": {
     "message": "管理套餐需要有效的 Pro"
   },
-
   "settings_usage_view_plans": {
     "message": "查看套餐"
   },
@@ -1908,106 +1904,6 @@
         "content": "$2"
       }
     }
-  },
-  "settings_promote_email_label": {
-    "message": "邮箱"
-  },
-  "settings_promote_email_placeholder": {
-    "message": "you@example.com"
-  },
-  "settings_promote_error_invalid_email": {
-    "message": "邮箱格式不对。"
-  },
-  "settings_promote_error_failed": {
-    "message": "绑定失败。请检查网络后再试。"
-  },
-  "settings_promote_error_not_anonymous": {
-    "message": "当前账号已绑定邮箱。"
-  },
-  "bind_otp_modal_title": {
-    "message": "绑定邮箱"
-  },
-  "bind_otp_modal_description": {
-    "message": "我们会发验证码确认是你。绑定后可继续用 Free 额度找东西。"
-  },
-  "bind_otp_modal_trigger": {
-    "message": "绑定邮箱"
-  },
-  "bind_otp_modal_success_promote": {
-    "message": "已转为 Free。每月线索帮助额度已解锁。"
-  },
-  "bind_otp_modal_success_claim": {
-    "message": "已登录该账号。若本机还有未同步的内容，接下来可能会问你要不要搬过去。"
-  },
-  "bind_otp_modal_done": {
-    "message": "完成"
-  },
-  "settings_bind_send_code": {
-    "message": "发送验证码"
-  },
-  "settings_bind_code_label": {
-    "message": "验证码"
-  },
-  "settings_bind_code_placeholder": {
-    "message": "8 位验证码"
-  },
-  "settings_bind_verify": {
-    "message": "验证并继续"
-  },
-  "settings_bind_verifying": {
-    "message": "验证中…"
-  },
-  "settings_bind_sending": {
-    "message": "发送中…"
-  },
-  "settings_bind_resend": {
-    "message": "重新发送"
-  },
-  "settings_bind_resend_cooldown": {
-    "message": "$1 秒后可重发",
-    "placeholders": {
-      "SECONDS": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_bind_captcha_retry": {
-    "message": "完成验证并重发"
-  },
-  "settings_bind_error_rate_limited": {
-    "message": "发送太频繁，请稍后再试。"
-  },
-  "settings_bind_error_invalid_code": {
-    "message": "验证码不正确，还可试 $1 次。",
-    "placeholders": {
-      "REMAINING": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_bind_error_too_many_attempts": {
-    "message": "尝试次数过多，验证码已作废，请重新发送。"
-  },
-  "settings_bind_error_code_expired": {
-    "message": "验证码已过期或失效，请重新发送。"
-  },
-  "settings_bind_error_captcha": {
-    "message": "需要完成验证后才能发送验证码。"
-  },
-  "settings_bind_error_captcha_not_configured": {
-    "message": "服务端验证服务暂不可用，请稍后再试。"
-  },
-  "settings_bind_error_email_conflict": {
-    "message": "该邮箱刚刚被绑定，请重新验证。"
-  },
-  "settings_bind_error_claim_user_not_found": {
-    "message": "目标账号不存在，请重新验证。"
-  },
-  "settings_bind_error_device_limit": {
-    "message": "该账号设备已满 20 台，请到官网设备管理删除旧设备后重试。"
-  },
-  "settings_bind_error_failed": {
-    "message": "绑定未完成。请检查网络后再试。"
   },
   "settings_account_sign_out": {
     "message": "退出登录"
@@ -3654,9 +3550,6 @@
   "sidepanel_recall_deeper_reading_quota_monthly_no_numbers": {
     "message": "本月线索帮助次数已用完，已改用本机规则理解。下月恢复。"
   },
-  "sidepanel_recall_anonymous_promote_copy": {
-    "message": "试用 15 次线索帮助已用完。绑定邮箱后可继续用 Free 额度找东西。"
-  },
   "sidepanel_recall_deeper_reading_quota_daily": {
     "message": "今日线索帮助次数已用完（$DAILY_USED$/$DAILY_LIMIT$），已改用本机规则理解。明天恢复。",
     "placeholders": {
@@ -4787,5 +4680,9 @@
   },
   "settings_personalization_trust_expired": {
     "message": "已失效"
+  },
+  "sidepanel_recall_trial_sign_in_copy": {
+    "message": "试用云端找东西次数用完了。登录账号后可以继续。",
+    "description": "Side Panel：试用 LLM 配额用尽 → 登录引导"
   }
 }

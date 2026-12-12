@@ -4,7 +4,6 @@
  * 凡缓存 signedIn / 展示名 / 问候语的页面都应挂此监听，避免与顶栏脱节。
  */
 
-import { AUTH_SESSION_STORAGE_KEY } from '@/core/identity/auth-session'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import { ACCOUNT_BINDING_STORAGE_KEY } from '@/core/identity/local-profile'
 
@@ -17,11 +16,7 @@ export function watchAuthSessionStorage(onChange: () => void): () => void {
     if (areaName !== 'local') {
       return
     }
-    if (
-      !(DEVICE_SESSION_STORAGE_KEY in changes) &&
-      !(AUTH_SESSION_STORAGE_KEY in changes) &&
-      !(ACCOUNT_BINDING_STORAGE_KEY in changes)
-    ) {
+    if (!(DEVICE_SESSION_STORAGE_KEY in changes) && !(ACCOUNT_BINDING_STORAGE_KEY in changes)) {
       return
     }
     onChange()

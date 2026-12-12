@@ -55,7 +55,6 @@ describe('device token 生成与 KV', () => {
     const userId = '11111111-1111-1111-1111-111111111111'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       email: 'a@example.com',
       deviceLabel: 'Test',
       platform: 'chrome'
@@ -69,7 +68,6 @@ describe('device token 生成与 KV', () => {
     expect(record?.deviceId).toBe(issued.deviceId)
 
     const meta = await getUserMeta(env, userId)
-    expect(meta?.isAnonymous).toBe(false)
     expect(meta?.email).toBe('a@example.com')
 
     const revoked = await revokeDeviceTokenSelf(env, issued.deviceToken)
@@ -78,10 +76,9 @@ describe('device token 生成与 KV', () => {
     expect(kv.store.has(deviceTokenKvKey(issued.deviceToken))).toBe(false)
   })
 
-  test('第二次签发不覆盖已有 isAnonymous=false', async () => {
+  test('第二次签发保留已有 email', async () => {
     const kv = createKvMock({
       [userMetaKvKey('u1')]: JSON.stringify({
-        isAnonymous: false,
         email: 'kept@example.com',
         updatedAt: '2026-01-01T00:00:00.000Z'
       })
@@ -89,14 +86,11 @@ describe('device token 生成与 KV', () => {
     const env = createEnv(kv)
     const issued = await issueDeviceToken(env, {
       userId: 'u1',
-      isAnonymous: true,
       email: null
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
-    expect(issued.isAnonymous).toBe(false)
     const meta = await getUserMeta(env, 'u1')
-    expect(meta?.isAnonymous).toBe(false)
     expect(meta?.email).toBe('kept@example.com')
   })
 
@@ -152,7 +146,6 @@ describe('device token 生成与 KV', () => {
     const env = createEnv()
     const issued = await issueDeviceToken(env, {
       userId: owner,
-      isAnonymous: false,
       deviceLabel: 'Mine'
     })
     expect(issued.ok).toBe(true)
@@ -169,7 +162,6 @@ describe('device token 生成与 KV', () => {
     const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       deviceLabel: 'Old',
       extensionId: 'npaopcapgknadgooegpkondgfhphkjld',
       browserVersion: 'Chrome 131'
@@ -198,14 +190,12 @@ describe('device token 生成与 KV', () => {
     for (let i = 0; i < DEVICE_CAP_PER_USER; i++) {
       const issued = await issueDeviceToken(env, {
         userId,
-        isAnonymous: false,
         deviceLabel: `D${i}`
       })
       expect(issued.ok).toBe(true)
     }
     const over = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       deviceLabel: 'over'
     })
     expect(over.ok).toBe(false)
@@ -219,7 +209,6 @@ describe('device token 生成与 KV', () => {
     const installId = '11111111-1111-4111-8111-111111111111'
     const first = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       deviceLabel: 'Chrome A'
     })
@@ -228,7 +217,6 @@ describe('device token 生成与 KV', () => {
 
     const second = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       deviceLabel: 'Chrome B'
     })
@@ -253,12 +241,10 @@ describe('device token 生成与 KV', () => {
     const userId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
     const a = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     })
     const b = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     })
     expect(a.ok && b.ok).toBe(true)
@@ -270,8 +256,8 @@ describe('device token 生成与 KV', () => {
     if (!listed.ok) return
     expect(listed.devices).toHaveLength(2)
 
-    const noId1 = await issueDeviceToken(env, { userId, isAnonymous: false })
-    const noId2 = await issueDeviceToken(env, { userId, isAnonymous: false })
+    const noId1 = await issueDeviceToken(env, { userId })
+    const noId2 = await issueDeviceToken(env, { userId })
     expect(noId1.ok && noId2.ok).toBe(true)
     if (!noId1.ok || !noId2.ok) return
     expect(noId1.deviceId).not.toBe(noId2.deviceId)
@@ -287,7 +273,6 @@ describe('device token 生成与 KV', () => {
     const installId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const first = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       deviceLabel: 'Keep'
     })
@@ -297,7 +282,6 @@ describe('device token 生成与 KV', () => {
     for (let i = 0; i < DEVICE_CAP_PER_USER - 1; i++) {
       const issued = await issueDeviceToken(env, {
         userId,
-        isAnonymous: false,
         deviceLabel: `Fill${i}`
       })
       expect(issued.ok).toBe(true)
@@ -310,7 +294,6 @@ describe('device token 生成与 KV', () => {
 
     const replaced = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       deviceLabel: 'Replaced'
     })
@@ -331,7 +314,6 @@ describe('device token 生成与 KV', () => {
     const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       deviceLabel: 'Chrome on macOS',
       platform: 'macOS',
       extensionId: 'npaopcapgknadgooegpkondgfhphkjld',
@@ -358,7 +340,6 @@ describe('device token 生成与 KV', () => {
     const userId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
     const issued = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       browserVersion: ' Chrome 142 '
     })
     expect(issued.ok).toBe(true)
@@ -368,7 +349,6 @@ describe('device token 生成与 KV', () => {
 
     const tooLong = await issueDeviceToken(env, {
       userId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef',
-      isAnonymous: false,
       browserVersion: 'X'.repeat(33)
     })
     expect(tooLong.ok).toBe(true)
@@ -383,7 +363,6 @@ describe('device token 生成与 KV', () => {
     const installId = '22222222-2222-4222-8222-222222222222'
     const first = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       browserVersion: 'Chrome 130',
       extensionId: 'iagoaebpfopfhidcimjehlokhoadphcd'
@@ -393,7 +372,6 @@ describe('device token 生成与 KV', () => {
 
     const second = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       deviceLabel: 'Chrome on macOS'
     })
@@ -406,7 +384,6 @@ describe('device token 生成与 KV', () => {
 
     const third = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       browserVersion: 'Chrome 131'
     })
@@ -423,7 +400,6 @@ describe('device token 生成与 KV', () => {
     const installId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
     const older = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId,
       deviceLabel: 'Old'
     })
@@ -432,7 +408,6 @@ describe('device token 生成与 KV', () => {
     // 绕过同 installId 替换：直接再签一条无 installId，再手工改成同 installId + 更新 lastSeen
     const newer = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       deviceLabel: 'New'
     })
     expect(newer.ok).toBe(true)
@@ -468,9 +443,9 @@ describe('device token 生成与 KV', () => {
     const kv = createKvMock()
     const env = createEnv(kv)
     const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-    const stale = await issueDeviceToken(env, { userId, isAnonymous: false, deviceLabel: 'Stale' })
-    const fresh = await issueDeviceToken(env, { userId, isAnonymous: false, deviceLabel: 'Fresh' })
-    const bad = await issueDeviceToken(env, { userId, isAnonymous: false, deviceLabel: 'Bad' })
+    const stale = await issueDeviceToken(env, { userId, deviceLabel: 'Stale' })
+    const fresh = await issueDeviceToken(env, { userId, deviceLabel: 'Fresh' })
+    const bad = await issueDeviceToken(env, { userId, deviceLabel: 'Bad' })
     expect(stale.ok && fresh.ok && bad.ok).toBe(true)
     if (!stale.ok || !fresh.ok || !bad.ok) return
 
@@ -514,16 +489,14 @@ describe('device token 生成与 KV', () => {
     const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
     const a = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: '11111111-1111-4111-8111-111111111111'
     })
     const b = await issueDeviceToken(env, {
       userId,
-      isAnonymous: false,
       installId: '22222222-2222-4222-8222-222222222222'
     })
-    const c = await issueDeviceToken(env, { userId, isAnonymous: false })
-    const d = await issueDeviceToken(env, { userId, isAnonymous: false })
+    const c = await issueDeviceToken(env, { userId })
+    const d = await issueDeviceToken(env, { userId })
     expect(a.ok && b.ok && c.ok && d.ok).toBe(true)
     if (!a.ok || !b.ok || !c.ok || !d.ok) return
 

@@ -1,16 +1,18 @@
 ---
 created: 2026-11-22T14:07:51+08:00
-updated: 2026-11-22T14:07:51+08:00
+updated: 2026-12-13T03:52:00+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
-status: 已接受
+status: 已取代（2026-12-13 · 批 C2）
 upstream: ADR-028；ADR-018；docs/device-token-design.md；docs/AUTH_GUIDE.md
-downstream: Worker bind-code / bind-verify / promote / claim-by-otp；扩展 BIND_* + CONVERT_ANONYMOUS_ACCOUNT；AUTH_GUIDE 统一绑定章
+downstream: （代码已删）原 Worker bind-code / promote / claim-by-otp；扩展改官网 `/login` Connect
 ---
 
 # ADR-029: 统一绑定 OTP（验邮箱归属后分叉 promote / claim）
 
-- **状态：** 已接受（V1–V3 实现已接线；本 ADR 固化决策）
+> **取代注（2026-12-13 · 批 C2）：** 扩展内统一绑定 OTP / promote / claim **整链删除**。登录与转正不再经匿名 device；用户在官网 `/login` 完成 Email OTP / OAuth 后 Connect 写入 `ydt_`。下文为历史原文，不再是现行契约。
+
+- **状态：** 已取代（2026-12-13）；历史：已接受（2026-11-22 · V1–V3 曾接线）
 - **日期：** 2026-11-22
 - **决策者：** 维护者（统一绑定 · 文档收尾）
 - **前置：** ADR-028（匿名试用 + device token）；ADR-018（登录迁移门闸）

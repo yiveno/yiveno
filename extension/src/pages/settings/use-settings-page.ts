@@ -267,11 +267,9 @@ export function useSettingsPage() {
   const trialLlmLimit = ref<number | null>(null)
   const trialEmbedRemaining = ref<number | null>(null)
   const trialEmbedLimit = ref<number | null>(null)
-  /** 绑定 OTP 共享弹窗（表单自持于 BindOtpModal） */
-  const bindOtpModalOpen = ref(false)
 
   const signedIn = ref(false)
-  /** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
+  /** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn。 */
   const authStateKnown = ref(false)
   /**
    * 账号栏 auth 态：auth settle 后即 ready（不等远端配额/订阅）。
@@ -304,8 +302,6 @@ export function useSettingsPage() {
     focus: () => void
     inputEl?: HTMLInputElement | null
   } | null>(null)
-  /** device session 匿名试用 */
-  const isAnonymous = ref(false)
   /** 安装级试用令牌（无 userId；非账号） */
   const hasInstallTrialToken = ref(false)
   /** 扩展当前绑定账号 id（与官网 UI 桥 userId 对照） */
@@ -315,7 +311,7 @@ export function useSettingsPage() {
   const subscriptionIsPro = ref(false)
   /** 本机订阅快照（账号身份签；不新鲜时最多强制再拉一次） */
   const subscriptionSnapshot = ref<SubscriptionSnapshot | null>(null)
-  /** 正式账号设备列表（匿名不拉） */
+  /** 正式账号设备列表 */
   const accountDevices = ref<AccountDeviceListItem[]>([])
   const accountDevicesState = ref<SettingsLoadState>('loading')
   const accountDevicesError = ref('')
@@ -331,18 +327,16 @@ export function useSettingsPage() {
   const identityState = computed(() =>
     resolveAccountIdentityState({
       signedIn: authStateKnown.value ? signedIn.value : null,
-      isAnonymous: authStateKnown.value ? isAnonymous.value : null,
       snapshot: subscriptionSnapshot.value,
       hasInstallTrialToken: authStateKnown.value ? hasInstallTrialToken.value : null
     })
   )
-  /** 扩展与官网登录账号不一致（匿名占位豁免，见 AN5） */
+  /** 扩展与官网登录账号不一致 */
   const websiteAccountMismatch = computed(() =>
     isWebsiteAccountMismatch({
       extensionSignedIn: signedIn.value,
       extensionAccountId: accountId.value,
-      websiteUserId: websiteAuthUserId.value,
-      isAnonymous: isAnonymous.value
+      websiteUserId: websiteAuthUserId.value
     })
   )
 
@@ -1576,22 +1570,6 @@ export function useSettingsPage() {
     }
   }
 
-  function openBindOtpModal(): void {
-    if (!isAnonymous.value) {
-      return
-    }
-    bindOtpModalOpen.value = true
-  }
-
-  function closeBindOtpModal(): void {
-    bindOtpModalOpen.value = false
-  }
-
-  /** 绑定成功关闭后刷新账号态（含迁移门闸 / 配额）。 */
-  async function handleBindOtpSuccess(): Promise<void> {
-    await loadSyncContext()
-  }
-
   async function refreshSyncStatus() {
     syncStatusError.value = ''
     if (syncStatusState.value !== 'ready') {
@@ -1653,13 +1631,11 @@ export function useSettingsPage() {
       }
 
       const nextAccountId = response.binding?.accountId?.trim() || null
-      const nextIsAnonymous = response.isAnonymous === true
 
       authStateKnown.value = true
       signedIn.value = response.signedIn
       accountEmail.value = response.email?.trim() ?? ''
       accountDisplayName.value = response.displayName?.trim() ?? ''
-      isAnonymous.value = nextIsAnonymous
       hasInstallTrialToken.value = response.hasInstallTrialToken === true
       accountId.value = nextAccountId
       syncEnabled.value = response.syncPrefs.enabled
@@ -1686,13 +1662,7 @@ export function useSettingsPage() {
       if (response.signedIn) {
         parallelTasks.push(refreshLoginMigrationGate())
         parallelTasks.push(loadHostedQuota())
-        if (!nextIsAnonymous) {
-          parallelTasks.push(loadAccountDevices())
-        } else {
-          accountDevices.value = []
-          accountDevicesState.value = 'ready'
-          accountDevicesError.value = ''
-        }
+        parallelTasks.push(loadAccountDevices())
       } else {
         // 未登录：有试用令牌则拉试用额度；否则引导登录
         parallelTasks.push(loadHostedQuota())
@@ -2740,10 +2710,6 @@ export function useSettingsPage() {
     handleColorModePreferenceChange,
     handleAccentPreferenceChange,
     hasCompletedInitialSectionSync,
-    bindOtpModalOpen,
-    openBindOtpModal,
-    closeBindOtpModal,
-    handleBindOtpSuccess,
     hostedQuotaError,
     hostedQuotaState,
     hostedQuotaLoading,
@@ -2756,7 +2722,7 @@ export function useSettingsPage() {
     accountSectionState,
     authStateKnown,
     identityState,
-    isAnonymous,
+    hasInstallTrialToken,
     loadCommands,
     loadHostedQuota,
     syncStatusKnown,

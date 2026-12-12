@@ -1,6 +1,6 @@
 /**
- * POST /api/auth/device-register 业务逻辑（两 mode：website_connect / session_exchange）。
- * 匿名：扩展 GoTrue signup 后走 session_exchange；Worker 不直接建匿名号。
+ * POST /api/auth/device-register 业务逻辑（mode：website_connect）。
+ * 批 D：session_exchange（legacy auth_session 迁移）已删；C2 已拒匿名 JWT。
  */
 
 import type { Env } from '../../types/env'
@@ -25,7 +25,6 @@ type DeviceRegisterSuccess = {
   email: string | null
   displayName: string | null
   avatarUrl: string | null
-  isAnonymous: boolean
   /** 一次性卸载票；失败时为 null（扩展仍可 device-revoke-self） */
   uninstallRevokeToken: string | null
 }
@@ -41,16 +40,13 @@ export type DeviceRegisterResult = { ok: true; data: DeviceRegisterSuccess } | D
 async function ensureUserMeta(
   env: Env,
   userId: string,
-  isAnonymous: boolean,
   email: string | null
 ): Promise<
   { ok: true; meta: UserMetaRecord } | { ok: false; error: 'kv_unavailable' | 'kv_put_failed' }
 > {
   const existing = await getUserMeta(env, userId)
   if (existing) {
-    // 已有 meta：保留 isAnonymous（转正后旧设备继续有效）
     const next: UserMetaRecord = {
-      isAnonymous: existing.isAnonymous,
       updatedAt: new Date().toISOString(),
       ...(email ? { email } : existing.email ? { email: existing.email } : {})
     }
@@ -59,7 +55,6 @@ async function ensureUserMeta(
     return { ok: true, meta: next }
   }
   const meta: UserMetaRecord = {
-    isAnonymous,
     updatedAt: new Date().toISOString(),
     ...(email ? { email } : {})
   }
@@ -69,17 +64,14 @@ async function ensureUserMeta(
 }
 
 /**
- * 已鉴权用户（website_connect / session_exchange / claim-by-otp）发 device token。
- * 不挤掉其它设备；不写 ext_auth_session；不撤销旧 Supabase 会话。
- * 导出供 claim-by-otp 复用（AN6：可传 deviceLabel/platform）。
+ * 已鉴权用户（website_connect）发 device token。
+ * 不挤掉其它设备；不撤销旧 Supabase 会话。
  */
 export async function issueForAuthenticatedUser(
   env: Env,
   input: {
     userId: string
     email: string | null
-    /** 来自 JWT `is_anonymous`；新建 user_meta 时用 */
-    isAnonymous: boolean
     extensionId?: string | null
     deviceLabel?: string | null
     platform?: string | null
@@ -89,14 +81,13 @@ export async function issueForAuthenticatedUser(
     installId?: string | null
   }
 ): Promise<DeviceRegisterResult> {
-  const metaEnsured = await ensureUserMeta(env, input.userId, input.isAnonymous, input.email)
+  const metaEnsured = await ensureUserMeta(env, input.userId, input.email)
   if (!metaEnsured.ok) {
     return { ok: false, status: 503, error: metaEnsured.error }
   }
 
   const issued = await issueDeviceToken(env, {
     userId: input.userId,
-    isAnonymous: metaEnsured.meta.isAnonymous,
     email: metaEnsured.meta.email ?? input.email,
     ...(input.deviceLabel ? { deviceLabel: input.deviceLabel } : {}),
     ...(input.platform ? { platform: input.platform } : {}),
@@ -111,7 +102,6 @@ export async function issueForAuthenticatedUser(
     return { ok: false, status: 503, error: issued.error }
   }
 
-  // 卸载票：payload={userId,deviceId}；写失败不阻断 register（warn）
   let uninstallRevokeToken: string | null = null
   const candidate = createExtensionUninstallRevokeToken()
   const tokenPut = await putExtensionUninstallRevokeToken(env, candidate, {
@@ -139,7 +129,6 @@ export async function issueForAuthenticatedUser(
       email: issued.email,
       displayName: null,
       avatarUrl: null,
-      isAnonymous: issued.isAnonymous,
       uninstallRevokeToken
     }
   }
@@ -155,58 +144,58 @@ async function requireSupabaseUser(
   request: Request,
   verifyFn: VerifyAccessTokenFn = verifySupabaseAccessToken
 ): Promise<
-  | { ok: true; userId: string; email: string | null; isAnonymous: boolean }
+  | { ok: true; userId: string; email: string | null; supabaseAuthAnonymous: boolean }
   | { ok: false; status: 401 | 500 | 503; error: string }
 > {
   const authHeader = request.headers.get('authorization')
   if (!authHeader?.startsWith('Bearer ')) {
     return { ok: false, status: 401, error: 'missing_authorization' }
   }
-  const token = authHeader.slice('Bearer '.length).trim()
-  if (!token) {
+  const accessToken = authHeader.slice('Bearer '.length).trim()
+  if (!accessToken) {
     return { ok: false, status: 401, error: 'missing_authorization' }
   }
-  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-    return { ok: false, status: 500, error: 'supabase_not_configured' }
+
+  if (!env.SUPABASE_URL?.trim()) {
+    return { ok: false, status: 503, error: 'auth_unreachable' }
   }
-  const verified = await verifyFn(env.SUPABASE_URL, token, {
+  const verified = await verifyFn(env.SUPABASE_URL, accessToken, {
     anonKey: env.SUPABASE_ANON_KEY
   })
   if (!verified.ok) {
     if (verified.reason === 'auth_unreachable') {
       return { ok: false, status: 503, error: 'auth_unreachable' }
     }
-    return { ok: false, status: 401, error: 'invalid_token' }
+    return { ok: false, status: 401, error: verified.reason }
   }
+
   return {
     ok: true,
     userId: verified.user.id,
     email: verified.user.email,
-    isAnonymous: verified.user.isAnonymous
+    supabaseAuthAnonymous: verified.user.supabaseAuthAnonymous
   }
 }
 
-export type DeviceRegisterBody = {
-  mode?: unknown
-  extensionId?: unknown
-  deviceLabel?: unknown
-  platform?: unknown
-  browserVersion?: unknown
-  installId?: unknown
+export type HandleDeviceRegisterOptions = {
+  verifyAccessToken?: VerifyAccessTokenFn
 }
 
 /**
- * 处理设备注册两 mode。
- * @param options.verifyAccessToken 测试可注入，避免 mock.module 污染其它套件
+ * 解析 body + website_connect 鉴权后签发 device。
+ * `body` 由路由预解析传入（避免 request.json 二次消费）。
  */
 export async function handleDeviceRegister(
   env: Env,
   request: Request,
-  body: DeviceRegisterBody,
-  options?: { verifyAccessToken?: VerifyAccessTokenFn }
+  body: Record<string, unknown>,
+  options?: HandleDeviceRegisterOptions
 ): Promise<DeviceRegisterResult> {
-  const mode = body.mode
-  if (mode !== 'website_connect' && mode !== 'session_exchange') {
+  const mode = typeof body.mode === 'string' ? body.mode.trim() : ''
+  if (mode === 'session_exchange') {
+    return { ok: false, status: 400, error: 'invalid_mode' }
+  }
+  if (mode !== 'website_connect') {
     return { ok: false, status: 400, error: 'invalid_mode' }
   }
 
@@ -216,18 +205,15 @@ export async function handleDeviceRegister(
     typeof body.deviceLabel === 'string' && body.deviceLabel.trim() ? body.deviceLabel.trim() : null
   const platform =
     typeof body.platform === 'string' && body.platform.trim() ? body.platform.trim() : null
-  // browserVersion：string 且 1..上限才取用；非 string / 超长按未传，不拒绝注册
   const browserVersionRaw =
     typeof body.browserVersion === 'string' ? body.browserVersion.trim() : ''
   const browserVersion =
     browserVersionRaw.length >= 1 && browserVersionRaw.length <= BROWSER_VERSION_MAX_LEN
       ? browserVersionRaw
       : null
-  // installId：1..64 才取用；非法不拒绝请求（等同未传）
   const installIdRaw = typeof body.installId === 'string' ? body.installId.trim() : ''
   const installId = installIdRaw.length >= 1 && installIdRaw.length <= 64 ? installIdRaw : null
 
-  // website_connect | session_exchange：须 Supabase Bearer；不撤销旧会话
   const auth = await requireSupabaseUser(
     env,
     request,
@@ -237,10 +223,14 @@ export async function handleDeviceRegister(
     return { ok: false, status: auth.status, error: auth.error }
   }
 
+  // 拒 GoTrue 匿名用户换 device（外部 claim：is_anonymous）
+  if (auth.supabaseAuthAnonymous) {
+    return { ok: false, status: 403, error: 'anonymous_signup_disabled' }
+  }
+
   info('[DeviceRegister] 已鉴权用户发 device token', {
     mode,
     userId: auth.userId,
-    isAnonymous: auth.isAnonymous,
     hasExtensionId: Boolean(extensionId),
     hasInstallId: Boolean(installId),
     hasBrowserVersion: Boolean(browserVersion)
@@ -249,7 +239,6 @@ export async function handleDeviceRegister(
   return issueForAuthenticatedUser(env, {
     userId: auth.userId,
     email: auth.email,
-    isAnonymous: auth.isAnonymous,
     extensionId,
     deviceLabel,
     platform,

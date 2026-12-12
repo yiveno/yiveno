@@ -10,8 +10,8 @@ import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import {
   resolveCloudPrepFailedCopyKey,
   type CloudPreparationStatus
-} from '@/core/identity/anonymous-captcha-retry'
-import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session-model'
+} from '@/core/identity/turnstile-cloud-prep'
+import type { TurnstileCaptchaFailureReason } from '@/core/identity/turnstile-captcha-state'
 import type { ColdStartImportStepState } from '@/core/memory/chrome-bookmark-import-decision'
 import {
   type ColdStartPipelineState,
@@ -33,7 +33,7 @@ const props = defineProps<{
   /** 云端准备态（内部仍派生 preparing/ready/failed）；仅 failed 渲染文案 */
   cloudStatus?: CloudPreparationStatus | null
   /** 失败原因；旧状态无 reason 按 unreachable */
-  cloudFailureReason?: AnonymousCaptchaFailureReason | null
+  cloudFailureReason?: TurnstileCaptchaFailureReason | null
 }>()
 
 const emit = defineEmits<{

@@ -26,7 +26,6 @@ interface TrialAuthEnv {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous: boolean
   }
 }
 
@@ -72,7 +71,6 @@ export function trialAuth(): MiddlewareHandler<TrialAuthEnv> {
     c.set('supabaseUserId', '')
     c.set('supabaseAccessToken', '')
     c.set('supabaseUserEmail', null)
-    c.set('deviceIsAnonymous', false)
     return await next()
   }
 }

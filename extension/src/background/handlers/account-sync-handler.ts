@@ -16,7 +16,7 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
-import { requestAnonymousSessionForCloudNeed } from '@/application/auth/request-anonymous-session-for-cloud'
+import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-token-for-cloud'
 import { refreshPreferredNameCacheQuietly } from '@/background/handlers/account-preferred-name-handlers'
 import type {
   AccountSyncErrorCode,
@@ -24,10 +24,7 @@ import type {
   AuthSignInResponse,
   AuthSignOutMode,
   AuthSignOutResponse,
-  BindRequestCodeResponse,
-  BindVerifyCodeResponse,
-  ConvertAnonymousAccountResponse,
-  EnsureAnonymousSessionBackgroundResponse,
+  EnsureTrialTokenBackgroundResponse,
   GetAuthStateResponse,
   ProbeWebsiteSignedInResponse,
   GetSyncStatusResponse,
@@ -40,51 +37,18 @@ import type {
 } from '@/core/messaging/account-sync-messages'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
-import {
-  clearAuthValidationTimestamp,
-  revalidateAuthSession
-} from '@/infrastructure/auth/auth-session-revalidate'
+import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
 import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import {
-  clearAnonymousCaptchaRetryNeeded,
-  getTurnstileToken,
-  isAnonymousCaptchaRetryNeeded
+  clearTurnstileCaptchaRetryNeeded,
+  isTurnstileCaptchaRetryNeeded
 } from '@/infrastructure/auth/turnstile-token-provider'
-import { getAnonymousCaptchaState } from '@/infrastructure/identity/anonymous-captcha-state-service'
-import { ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/pending-anonymous-session'
-import {
-  clearExtensionUninstallRevoke,
-  registerExtensionUninstallRevoke
-} from '@/infrastructure/auth/extension-uninstall-url'
+import { getTurnstileCaptchaState } from '@/infrastructure/identity/turnstile-captcha-state-service'
+import { TURNSTILE_CAPTCHA_BACKGROUND_COOLDOWN_MS } from '@/core/identity/turnstile-captcha-state'
 import { probeWebsiteSignedIn } from '@/infrastructure/auth/website-auth-probe'
-import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
-import {
-  buildPassiveConnectPairKey,
-  readPassiveWebsiteConnectAttempt,
-  shouldSkipPassiveConnectAttempt,
-  writePassiveWebsiteConnectAttempt
-} from '@/infrastructure/auth/passive-website-connect-state'
 import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap-notice-storage'
-import { refreshAuthProfileFields } from '@/infrastructure/auth/extension-oauth'
-import {
-  clearAuthSession,
-  getAuthSession,
-  setAuthSession
-} from '@/infrastructure/identity/auth-session-service'
-import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
-import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
-import {
-  claimByOtpApi,
-  requestBindCodeApi,
-  verifyBindCodeApi
-} from '@/infrastructure/auth/bind-otp-api-client'
-import {
-  deviceSessionFromRegisterData,
-  revokeOwnDeviceToken
-} from '@/infrastructure/auth/device-register-api-client'
-import { promoteAnonymousViaApi } from '@/infrastructure/auth/promote-anonymous-api-client'
-import { clearAnonExchange401Backoff } from '@/infrastructure/identity/anon-exchange-401-backoff-service'
+import { fetchAccountPreferredName } from '@/infrastructure/identity/account-profile-api-client'
 import {
   clearDeviceSession,
   getDeviceSession,
@@ -119,7 +83,6 @@ import {
   clearUiBridgeConnectWait,
   getUiBridgePortCount
 } from '@/background/listeners/ui-bridge'
-import { AUTH_SESSION_STORAGE_KEY } from '@/core/identity/auth-session'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import {
   readChromeStorageSession,
@@ -201,9 +164,6 @@ let connectWebsiteInFlight: {
   passive: boolean
 } | null = null
 
-/** maybePassiveConnectWebsiteAccount 函数级单飞。 */
-let passiveConnectInFlight: Promise<void> | null = null
-
 /** 持久化被动接通后台 tabId（失败忽略）。 */
 async function persistPassiveConnectTabId(tabId: number): Promise<void> {
   try {
@@ -259,17 +219,6 @@ function startManualConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
   return promise
 }
 
-/** 启动一次被动接通并登记单飞。 */
-function startPassiveConnectWebsite(): Promise<AuthConnectWebsiteResponse> {
-  const promise = runAuthConnectWebsite({ passive: true }).finally(() => {
-    if (connectWebsiteInFlight?.promise === promise) {
-      connectWebsiteInFlight = null
-    }
-  })
-  connectWebsiteInFlight = { promise, passive: true }
-  return promise
-}
-
 /**
  * 官网已登录时把设备接到扩展（手动 / 被动共用）。
  * 1) UI 桥 `request_extension_connect`（零导航）
@@ -283,25 +232,12 @@ async function runAuthConnectWebsite(options: {
   const extensionId = chrome.runtime.id
   const doneTimeoutMs = options.passive ? PASSIVE_CONNECT_DONE_TIMEOUT_MS : CONNECT_DONE_TIMEOUT_MS
 
-  // 已是**真实**登录态：幂等成功（device 或迁移窗旧会话）
-  // AN5：匿名会话是可接通占位，不得当 alreadySignedIn 短路——否则 Connect 永不 register/handoff
+  // 已有 device 会话：幂等成功（残留匿名由启动 clearLegacy / probe 清掉）
   const existingDevice = await getDeviceSession()
-  if (existingDevice?.userId && existingDevice.isAnonymous !== true) {
+  if (existingDevice?.userId) {
     flowOk('Auth', 'AUTH_CONNECT_WEBSITE', startedAt, { alreadySignedIn: true })
     return { ok: true, path: 'bridge' }
   }
-  if (existingDevice?.isAnonymous === true) {
-    logger.info('Auth', 'Connect：扩展为匿名占位，继续接通官网账号', {
-      anonymousUserId: existingDevice.userId,
-      passive: options.passive
-    })
-  }
-  const existing = await getAuthSession()
-  if (existing?.userId) {
-    flowOk('Auth', 'AUTH_CONNECT_WEBSITE', startedAt, { alreadySignedIn: true })
-    return { ok: true, path: 'bridge' }
-  }
-
   let path: 'bridge' | 'account_tab' = 'bridge'
   let settled = false
   let ackTimer: ReturnType<typeof setTimeout> | undefined
@@ -401,27 +337,20 @@ async function runAuthConnectWebsite(options: {
       if (area !== 'local') {
         return
       }
-      // handoff 写 device session（非 legacy auth）；真实账号写入即接通成功
+      // handoff 写 device session；有 userId 即接通成功
       if (DEVICE_SESSION_STORAGE_KEY in changes) {
         const nextDevice = changes[DEVICE_SESSION_STORAGE_KEY]?.newValue
         if (
           nextDevice &&
           typeof nextDevice === 'object' &&
           nextDevice !== null &&
-          'userId' in nextDevice &&
-          (nextDevice as { isAnonymous?: unknown }).isAnonymous !== true
+          'userId' in nextDevice
         ) {
           finish({ ok: true, path })
           return
         }
       }
       // 迁移窗：旧 auth_session 仍可能被写入
-      if (AUTH_SESSION_STORAGE_KEY in changes) {
-        const next = changes[AUTH_SESSION_STORAGE_KEY]?.newValue
-        if (next && typeof next === 'object' && next !== null && 'userId' in next) {
-          finish({ ok: true, path })
-        }
-      }
     }
     chrome.storage.onChanged.addListener(onStorageChanged)
 
@@ -520,86 +449,10 @@ export async function handleAuthConnectWebsite(): Promise<AuthConnectWebsiteResp
 }
 
 /**
- * 匿名试用 + 同浏览器官网已登录 → 自动接通。
- * 任何异常只 warn；不抛错、不挡 GET_AUTH_STATE。
+ * 批 D：GoTrue 匿名试用已退役；被动接通入口保留为 no-op（调用方仍可 await）。
  */
 export async function maybePassiveConnectWebsiteAccount(): Promise<void> {
-  if (passiveConnectInFlight) {
-    return passiveConnectInFlight
-  }
-  passiveConnectInFlight = runMaybePassiveConnectWebsiteAccount().finally(() => {
-    passiveConnectInFlight = null
-  })
-  return passiveConnectInFlight
-}
-
-/** 被动接通主体（由 {@link maybePassiveConnectWebsiteAccount} 单飞包裹）。 */
-async function runMaybePassiveConnectWebsiteAccount(): Promise<void> {
-  try {
-    const device = await getDeviceSession()
-    if (!device || device.isAnonymous !== true) {
-      return
-    }
-
-    const legacy = await getAuthSession()
-    if (legacy?.userId) {
-      return
-    }
-
-    const ui = await readWebsiteAuthUiState()
-    let pairKey: string
-    let needsProbe = false
-    if (ui?.signedIn === true && ui.userId?.trim()) {
-      pairKey = buildPassiveConnectPairKey(device.userId, ui.userId.trim())
-    } else if (ui && ui.signedIn === false) {
-      // 官网已明确登出：不 probe、不接通
-      return
-    } else {
-      // ui 为 null，或 signedIn 为 true 但无 userId → 先 skip 再 probe
-      pairKey = buildPassiveConnectPairKey(device.userId, '')
-      needsProbe = true
-    }
-
-    const attempt = await readPassiveWebsiteConnectAttempt()
-    if (shouldSkipPassiveConnectAttempt(attempt, pairKey, Date.now())) {
-      return
-    }
-
-    if (needsProbe) {
-      const websiteSignedIn = await probeWebsiteSignedIn()
-      if (!websiteSignedIn) {
-        await writePassiveWebsiteConnectAttempt({
-          pairKey,
-          at: Date.now(),
-          outcome: 'failed'
-        })
-        return
-      }
-      // probe 成功：不再二次 shouldSkip，直接接通
-    }
-
-    await writePassiveWebsiteConnectAttempt({
-      pairKey,
-      at: Date.now(),
-      outcome: 'started'
-    })
-
-    let result: AuthConnectWebsiteResponse
-    if (connectWebsiteInFlight) {
-      result = await connectWebsiteInFlight.promise
-    } else {
-      result = await startPassiveConnectWebsite()
-    }
-
-    const outcome = result.ok ? 'ok' : result.cancelled === true ? 'mismatch' : 'failed'
-    await writePassiveWebsiteConnectAttempt({
-      pairKey,
-      at: Date.now(),
-      outcome
-    })
-  } catch (error) {
-    logger.warn('Auth', '被动接通检查失败（忽略）', error)
-  }
+  return
 }
 
 /**
@@ -714,52 +567,25 @@ export async function handleAuthSignOut(
 }
 
 /**
- * GET_AUTH_STATE — ensure device 会话 → 按凭证面 revalidate。
- * device：subscription 探针；invalid 匿名仅清会话，正式走 L1 全量回迁。
- * 旧 Supabase（迁移窗口）：租约+refresh 路径不变。
+ * GET_AUTH_STATE — ensure device 会话 → revalidate device。
+ * 批 D：无 legacy Supabase 会话路径。
  */
 export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
   const startedAt = flowStart('Auth', 'GET_AUTH_STATE')
   try {
-    await ensureDeviceSessionReady({ createAnonymous: false })
+    await ensureDeviceSessionReady()
     const [binding, syncPrefs, deviceSession] = await Promise.all([
       getAccountBinding(),
       getSyncPrefs(),
       getDeviceSession()
     ])
-    let session = deviceSession ? null : await getAuthSession()
     /** 本次 revalidate 结果；无 binding/session 时不拉订阅。 */
     let authRevalidateStatus: 'skipped' | 'valid' | 'invalid' | 'uncertain' | 'none' = 'none'
 
-    // —— device 会话路径（无租约 / 无 refresh）——
     if (binding && deviceSession) {
       const revalidated = await revalidateDeviceSession(deviceSession, { force: true })
       authRevalidateStatus = revalidated.status
       if (revalidated.status === 'invalid') {
-        if (deviceSession.isAnonymous) {
-          // 匿名：不 flush、不清数据、不远程释放；仅清会话 + binding → 孤儿桶
-          await recordResidualProvenance(binding.accountId, 'anonymous')
-          await clearDeviceSession()
-          await clearAccountBinding()
-          await clearSubscriptionSnapshot()
-          await patchSyncPrefs({ enabled: false })
-          await ensureMemoryCloudSyncAlarm(false)
-          await clearAuthValidationTimestamp()
-          flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
-            signedIn: false,
-            reason: 'device_revalidate_invalid_anonymous',
-            detail: revalidated.reason,
-            orphanedBucket: true
-          })
-          return {
-            ok: true,
-            signedIn: false,
-            binding: null,
-            syncPrefs: await getSyncPrefs()
-          }
-        }
-
-        // 正式：复用 L1 remap + 回迁提示；本分支只清本机会话，不调远程 revoke
         const displacedAccountId = binding.accountId
         let flushOk = false
         try {
@@ -798,73 +624,11 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
           syncPrefs: await getSyncPrefs()
         }
       }
-      // valid / skipped / uncertain：继续用 deviceSession
-    } else if (binding && session) {
-      // —— 旧 Supabase 会话（迁移失败 fail-open 窗口）——
-      const revalidated = await revalidateAuthSession(session, { force: true })
-      authRevalidateStatus = revalidated.status
-      if (revalidated.status === 'valid') {
-        if (
-          revalidated.session.accessToken !== session.accessToken ||
-          revalidated.session.refreshToken !== session.refreshToken ||
-          revalidated.session.avatarUrl !== session.avatarUrl
-        ) {
-          await setAuthSession(revalidated.session)
-        }
-        session = revalidated.session
-      } else if (revalidated.status === 'invalid') {
-        const displacedAccountId = binding.accountId
-        let flushOk = false
-        try {
-          await flushAccountExcerptsToCloud(displacedAccountId)
-          flushOk = true
-        } catch (error) {
-          logger.warn('Auth', '会话作废退登前 flush 失败（仍全量回迁保留本机）', error)
-        }
-        try {
-          await remapAccountVaultToLocalProfile(displacedAccountId)
-        } catch (error) {
-          logger.warn('Auth', '会话作废退登回迁账号桶失败', error)
-        }
-        try {
-          await writeSignOutRemapNotice(flushOk)
-        } catch (error) {
-          logger.warn('Auth', '写回迁提示失败', error)
-        }
-        // 旧会话作废：尽力消费本地卸载票（若有）；无票则无法远程撤（租约/release 端点已删）
-        try {
-          await clearExtensionUninstallRevoke({ revokeRemote: true })
-        } catch (error) {
-          logger.warn('Auth', '会话作废退登清卸载票失败', error)
-        }
-        await clearAuthSession()
-        await clearAccountBinding()
-        await clearSubscriptionSnapshot()
-        await patchSyncPrefs({ enabled: false })
-        await ensureMemoryCloudSyncAlarm(false)
-        await clearAuthValidationTimestamp()
-        session = null
-        flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
-          signedIn: false,
-          reason: 'revalidate_invalid',
-          detail: revalidated.reason,
-          flushOk,
-          openedLogin: false,
-          remappedVault: true
-        })
-        return {
-          ok: true,
-          signedIn: false,
-          binding: null,
-          syncPrefs: await getSyncPrefs()
-        }
-      }
     }
 
     const stillBound = await getAccountBinding()
     const latestDevice = await getDeviceSession()
-    const latestLegacy = latestDevice ? null : await getAuthSession()
-    const hasCredential = Boolean(latestDevice || latestLegacy)
+    const hasCredential = Boolean(latestDevice)
 
     if (stillBound && hasCredential) {
       if (authRevalidateStatus === 'valid' || authRevalidateStatus === 'skipped') {
@@ -876,28 +640,27 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
 
     const signedIn = Boolean(stillBound && hasCredential)
     if (signedIn) {
-      await clearAnonymousCaptchaRetryNeeded()
+      await clearTurnstileCaptchaRetryNeeded()
     }
 
-    const profileEmail = latestDevice?.email ?? latestLegacy?.email
-    const profileAvatar = latestDevice?.avatarUrl ?? latestLegacy?.avatarUrl
-    const profileName = latestDevice?.displayName ?? latestLegacy?.displayName
+    const profileEmail = latestDevice?.email
+    const profileAvatar = latestDevice?.avatarUrl
+    const profileName = latestDevice?.displayName
     const cachedPreferredName = latestDevice?.preferredName?.trim() ?? ''
-    const captchaRetry = !signedIn && (await isAnonymousCaptchaRetryNeeded())
-    // 无凭证、无 binding：匿名会话尚未创建（懒创建 pending）
-    const anonymousSessionPending = !signedIn && !latestDevice && !latestLegacy && !stillBound
+    const captchaRetry = !signedIn && (await isTurnstileCaptchaRetryNeeded())
     const trialSession = await getTrialTokenSession()
     const hasInstallTrialToken = Boolean(trialSession?.trialToken)
+    const trialTokenPending = !signedIn && !hasInstallTrialToken
 
-    let anonymousCaptchaFailureReason: 'timeout' | 'unreachable' | undefined
-    let anonymousCaptchaRetryAt: string | undefined
+    let turnstileCaptchaFailureReason: 'timeout' | 'unreachable' | undefined
+    let turnstileCaptchaRetryAt: string | undefined
     if (captchaRetry) {
-      const captchaState = await getAnonymousCaptchaState()
-      anonymousCaptchaFailureReason = captchaState?.reason ?? 'unreachable'
+      const captchaState = await getTurnstileCaptchaState()
+      turnstileCaptchaFailureReason = captchaState?.reason ?? 'unreachable'
       const failedAtMs = captchaState ? Date.parse(captchaState.lastFailedAt) : Number.NaN
       if (Number.isFinite(failedAtMs)) {
-        anonymousCaptchaRetryAt = new Date(
-          failedAtMs + ANONYMOUS_CAPTCHA_BACKGROUND_COOLDOWN_MS
+        turnstileCaptchaRetryAt = new Date(
+          failedAtMs + TURNSTILE_CAPTCHA_BACKGROUND_COOLDOWN_MS
         ).toISOString()
       }
     }
@@ -906,19 +669,13 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       signedIn,
       syncEnabled: syncPrefs.enabled,
       hasAvatar: Boolean(profileAvatar),
-      isAnonymous: latestDevice?.isAnonymous ?? false,
       hasInstallTrialToken,
-      anonymousCaptchaRetryNeeded: captchaRetry,
-      anonymousCaptchaFailureReason,
-      anonymousCaptchaRetryAt,
-      anonymousSessionPending,
-      credential: latestDevice ? 'device' : latestLegacy ? 'legacy' : 'none'
+      turnstileCaptchaRetryNeeded: captchaRetry,
+      turnstileCaptchaFailureReason,
+      turnstileCaptchaRetryAt,
+      trialTokenPending,
+      credential: latestDevice ? 'device' : 'none'
     })
-    // 匿名试用 + 官网可能已登录：触发被动接通（不等待；结果经 device session 回流）
-    if (signedIn && latestDevice?.isAnonymous === true) {
-      void maybePassiveConnectWebsiteAccount().catch(() => undefined)
-    }
-    // 有设备会话时静默拉远端称呼（本机旧值不上传覆盖账号）
     if (latestDevice) {
       void refreshPreferredNameCacheQuietly()
     }
@@ -931,12 +688,11 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       ...(profileAvatar ? { avatarUrl: profileAvatar } : {}),
       ...(profileName ? { displayName: profileName } : {}),
       ...(cachedPreferredName ? { preferredName: cachedPreferredName } : {}),
-      ...(latestDevice ? { isAnonymous: latestDevice.isAnonymous } : {}),
       ...(hasInstallTrialToken ? { hasInstallTrialToken: true } : {}),
-      ...(captchaRetry ? { anonymousCaptchaRetryNeeded: true } : {}),
-      ...(anonymousCaptchaFailureReason ? { anonymousCaptchaFailureReason } : {}),
-      ...(anonymousCaptchaRetryAt ? { anonymousCaptchaRetryAt } : {}),
-      ...(anonymousSessionPending ? { anonymousSessionPending: true } : {})
+      ...(captchaRetry ? { turnstileCaptchaRetryNeeded: true } : {}),
+      ...(turnstileCaptchaFailureReason ? { turnstileCaptchaFailureReason } : {}),
+      ...(turnstileCaptchaRetryAt ? { turnstileCaptchaRetryAt } : {}),
+      ...(trialTokenPending ? { trialTokenPending: true } : {})
     }
   } catch (error) {
     flowFail('Auth', 'GET_AUTH_STATE', startedAt, error)
@@ -949,296 +705,52 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
 }
 
 /**
- * BIND_REQUEST_CODE — 发绑定 OTP；后台 Turnstile 默认非前景，拿不到 token → fail-closed。
+ * ENSURE_TRIAL_TOKEN_BACKGROUND — Side Panel 准备阶段补触发试用令牌。
+ * fire-and-forget：不 await 建成；冷却由 Turnstile provider 把关。
  */
-export async function handleBindRequestCode(input: {
-  email: string
-  locale: 'en' | 'zh'
-  foreground?: boolean
-}): Promise<BindRequestCodeResponse> {
-  const startedAt = flowStart('Auth', 'BIND_REQUEST_CODE')
-  try {
-    const device = await getDeviceSession()
-    if (!device) {
-      flowOk('Auth', 'BIND_REQUEST_CODE', startedAt, { reason: 'no_device' })
-      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
-    }
-    if (!device.isAnonymous) {
-      flowOk('Auth', 'BIND_REQUEST_CODE', startedAt, { reason: 'not_anonymous' })
-      return { ok: false, errorCode: 'AUTH_PROMOTE_NOT_ANONYMOUS' }
-    }
-
-    const turnstileToken = await getTurnstileToken({
-      foreground: input.foreground === true
-    })
-    if (!turnstileToken) {
-      flowOk('Auth', 'BIND_REQUEST_CODE', startedAt, { reason: 'captcha_required' })
-      return { ok: false, errorCode: 'AUTH_BIND_CAPTCHA_REQUIRED', error: 'captcha_required' }
-    }
-
-    const result = await requestBindCodeApi({
-      deviceToken: device.deviceToken,
-      email: input.email,
-      turnstileToken,
-      locale: input.locale
-    })
-    if (!result.ok) {
-      flowOk('Auth', 'BIND_REQUEST_CODE', startedAt, {
-        ok: false,
-        status: result.status,
-        error: result.error
-      })
-      return {
-        ok: false,
-        errorCode: 'AUTH_BIND_FAILED',
-        error: result.error
-      }
-    }
-
-    flowOk('Auth', 'BIND_REQUEST_CODE', startedAt, { ok: true })
-    return { ok: true }
-  } catch (error) {
-    flowFail('Auth', 'BIND_REQUEST_CODE', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'AUTH_BIND_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/**
- * BIND_VERIFY_CODE — 验 OTP → `{ branch, claimToken }`（不 log claimToken）。
- */
-export async function handleBindVerifyCode(input: {
-  email: string
-  code: string
-}): Promise<BindVerifyCodeResponse> {
-  const startedAt = flowStart('Auth', 'BIND_VERIFY_CODE')
-  try {
-    const device = await getDeviceSession()
-    if (!device) {
-      flowOk('Auth', 'BIND_VERIFY_CODE', startedAt, { reason: 'no_device' })
-      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
-    }
-    if (!device.isAnonymous) {
-      flowOk('Auth', 'BIND_VERIFY_CODE', startedAt, { reason: 'not_anonymous' })
-      return { ok: false, errorCode: 'AUTH_PROMOTE_NOT_ANONYMOUS' }
-    }
-
-    const result = await verifyBindCodeApi({
-      deviceToken: device.deviceToken,
-      email: input.email,
-      code: input.code
-    })
-    if (!result.ok) {
-      flowOk('Auth', 'BIND_VERIFY_CODE', startedAt, {
-        ok: false,
-        status: result.status,
-        error: result.error
-      })
-      return {
-        ok: false,
-        errorCode: 'AUTH_BIND_FAILED',
-        error: result.error,
-        ...(result.remainingAttempts !== undefined
-          ? { remainingAttempts: result.remainingAttempts }
-          : {})
-      }
-    }
-
-    flowOk('Auth', 'BIND_VERIFY_CODE', startedAt, { branch: result.data.branch })
-    return {
-      ok: true,
-      branch: result.data.branch,
-      claimToken: result.data.claimToken
-    }
-  } catch (error) {
-    flowFail('Auth', 'BIND_VERIFY_CODE', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'AUTH_BIND_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/**
- * CONVERT_ANONYMOUS_ACCOUNT — 持 claimToken 走 promote / claim（Side Panel / Settings 共用）。
- */
-export async function handleConvertAnonymousAccount(input: {
-  email: string
-  claimToken: string
-  branch: 'promote' | 'claim'
-}): Promise<ConvertAnonymousAccountResponse> {
-  const startedAt = flowStart('Auth', 'CONVERT_ANONYMOUS_ACCOUNT')
-  try {
-    const device = await getDeviceSession()
-    if (!device) {
-      flowOk('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, { reason: 'no_device' })
-      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
-    }
-    if (!device.isAnonymous) {
-      flowOk('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, { reason: 'not_anonymous' })
-      return { ok: false, errorCode: 'AUTH_PROMOTE_NOT_ANONYMOUS' }
-    }
-
-    if (input.branch === 'promote') {
-      const result = await promoteAnonymousViaApi(device.deviceToken, input.email, input.claimToken)
-      if (!result.ok) {
-        const errorCode: AccountSyncErrorCode =
-          result.error === 'invalid_email' || result.status === 400
-            ? 'AUTH_PROMOTE_INVALID_EMAIL'
-            : result.error === 'email_conflict' || result.status === 409
-              ? 'AUTH_PROMOTE_EMAIL_CONFLICT'
-              : 'AUTH_PROMOTE_FAILED'
-        flowOk('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, {
-          ok: false,
-          branch: 'promote',
-          errorCode,
-          status: result.status
-        })
-        return {
-          ok: false,
-          errorCode,
-          ...(result.error ? { error: result.error } : {})
-        }
-      }
-
-      // promote：同 token 翻转 isAnonymous；binding 不变
-      await setDeviceSession({
-        ...device,
-        isAnonymous: false,
-        email: result.data.email
-      })
-      flowOk('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, {
-        branch: 'promote',
-        userId: result.data.userId
-      })
-      return {
-        ok: true,
-        email: result.data.email,
-        userId: result.data.userId,
-        branch: 'promote'
-      }
-    }
-
-    // claim：签发目标账号新 device → 撤旧匿名 token → 切会话
-    const claimResult = await claimByOtpApi({
-      deviceToken: device.deviceToken,
-      claimToken: input.claimToken
-    })
-    if (!claimResult.ok) {
-      const errorCode: AccountSyncErrorCode =
-        claimResult.error === 'email_conflict' || claimResult.status === 409
-          ? 'AUTH_PROMOTE_EMAIL_CONFLICT'
-          : 'AUTH_CLAIM_FAILED'
-      flowOk('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, {
-        ok: false,
-        branch: 'claim',
-        errorCode,
-        status: claimResult.status,
-        error: claimResult.error
-      })
-      return {
-        ok: false,
-        errorCode,
-        ...(claimResult.error ? { error: claimResult.error } : {})
-      }
-    }
-
-    const oldToken = device.deviceToken
-    // ① best-effort 撤旧匿名 device token；失败只记日志
-    try {
-      const revoked = await revokeOwnDeviceToken(oldToken)
-      if (!revoked) {
-        logger.warn('Auth', 'claim 后撤销旧匿名 device token 失败（不阻塞）')
-      }
-    } catch (error) {
-      logger.warn('Auth', 'claim 后撤销旧匿名 device token 异常（不阻塞）', error)
-    }
-
-    const newSession = deviceSessionFromRegisterData(claimResult.data)
-    // ② 与 handoff 匿名覆盖同款写入（共用 applyIncomingDeviceSession）
-    await applyIncomingDeviceSession({
-      deviceSession: newSession,
-      bindAccountId: claimResult.data.userId
-    })
-    // claim 换发新 device token 后登记卸载票；失败不挡主流程
-    try {
-      await registerExtensionUninstallRevoke(claimResult.data.uninstallRevokeToken ?? null)
-    } catch (error) {
-      logger.warn('Auth', 'claim 卸载 revoke 登记失败（不阻断）', error)
-    }
-    // ④ 清匿名 401 退避；③ 迁移门闸由 UI 见 binding 变更后 refreshLoginMigrationGate
-    void clearAnonExchange401Backoff().catch(() => undefined)
-
-    const email = claimResult.data.email?.trim() || input.email
-    flowOk('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, {
-      branch: 'claim',
-      userId: claimResult.data.userId
-    })
-    return {
-      ok: true,
-      email,
-      userId: claimResult.data.userId,
-      branch: 'claim'
-    }
-  } catch (error) {
-    flowFail('Auth', 'CONVERT_ANONYMOUS_ACCOUNT', startedAt, error)
-    return {
-      ok: false,
-      errorCode: 'AUTH_PROMOTE_FAILED',
-      ...(error instanceof Error ? { error: error.message } : {})
-    }
-  }
-}
-
-/**
- * ENSURE_ANONYMOUS_SESSION_BACKGROUND — Side Panel 准备阶段 / 冷却到期补触发后台匿名会话。
- * fire-and-forget：不 await 建成；冷却由 provider 把关。
- */
-export function handleEnsureAnonymousSessionBackground(): EnsureAnonymousSessionBackgroundResponse {
-  const startedAt = flowStart('Auth', 'ENSURE_ANONYMOUS_SESSION_BACKGROUND')
-  requestAnonymousSessionForCloudNeed('sidepanel_preparation')
-  flowOk('Auth', 'ENSURE_ANONYMOUS_SESSION_BACKGROUND', startedAt, { outcome: 'triggered' })
+export function handleEnsureTrialTokenBackground(): EnsureTrialTokenBackgroundResponse {
+  const startedAt = flowStart('Auth', 'ENSURE_TRIAL_TOKEN_BACKGROUND')
+  requestTrialTokenForCloudNeed('sidepanel_preparation')
+  flowOk('Auth', 'ENSURE_TRIAL_TOKEN_BACKGROUND', startedAt, { outcome: 'triggered' })
   return { ok: true }
 }
 
 /**
- * REFRESH_AUTH_PROFILE — 主动 getUser 刷新头像/展示名（Settings / Header 缺图自愈）。
- * 不替代登录；失败保留原 session。
+ * REFRESH_AUTH_PROFILE — 用 Worker 称呼 + 本机 device 会话字段自愈。
+ * 批 D：不再调 GoTrue getUser。
  */
 export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResponse> {
   const startedAt = flowStart('Auth', 'REFRESH_AUTH_PROFILE')
   try {
-    const [binding, session] = await Promise.all([getAccountBinding(), getAuthSession()])
-    if (!binding || !session) {
+    const [binding, device] = await Promise.all([getAccountBinding(), getDeviceSession()])
+    if (!binding || !device?.deviceToken) {
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
 
-    // access 将过期时先 refresh，再 getUser
-    const token = await requireAccessToken()
-    if (!token) {
-      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
-    }
-    const latestSession = (await getAuthSession()) ?? session
-    const updated = await refreshAuthProfileFields(latestSession)
-    if (!updated) {
-      flowFail('Auth', 'REFRESH_AUTH_PROFILE', startedAt, new Error('getUser_failed'))
-      return { ok: false, errorCode: 'AUTH_PROFILE_REFRESH_FAILED' }
+    let preferredName = device.preferredName?.trim() ?? ''
+    try {
+      preferredName = await fetchAccountPreferredName(device.deviceToken)
+      if (preferredName !== (device.preferredName ?? '')) {
+        await setDeviceSession({
+          ...device,
+          ...(preferredName ? { preferredName } : { preferredName: undefined })
+        })
+      }
+    } catch (error) {
+      logger.warn('Auth', 'REFRESH_AUTH_PROFILE 拉称呼失败（仍返回本机资料）', error)
     }
 
-    await setAuthSession(updated)
     flowOk('Auth', 'REFRESH_AUTH_PROFILE', startedAt, {
-      hasAvatar: Boolean(updated.avatarUrl),
-      hasDisplayName: Boolean(updated.displayName)
+      hasAvatar: Boolean(device.avatarUrl),
+      hasDisplayName: Boolean(device.displayName),
+      hasPreferredName: preferredName.length > 0
     })
     return {
       ok: true,
-      ...(updated.email ? { email: updated.email } : {}),
-      ...(updated.avatarUrl ? { avatarUrl: updated.avatarUrl } : {}),
-      ...(updated.displayName ? { displayName: updated.displayName } : {})
+      ...(device.email ? { email: device.email } : {}),
+      ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
+      ...(device.displayName ? { displayName: device.displayName } : {}),
+      ...(preferredName ? { preferredName } : {})
     }
   } catch (error) {
     flowFail('Auth', 'REFRESH_AUTH_PROFILE', startedAt, error)

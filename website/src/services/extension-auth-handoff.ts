@@ -28,7 +28,6 @@ export type ExtensionDeviceHandoffPayload = {
   deviceToken: string
   deviceId: string
   userId: string
-  isAnonymous: boolean
   email?: string
   avatarUrl?: string
   displayName?: string
@@ -314,17 +313,13 @@ export async function probeExtensionAuthStatus(
     typeof (response as { userId?: unknown }).userId === 'string'
       ? (response as { userId: string }).userId.trim()
       : ''
-  const responseIsAnonymous = (response as { isAnonymous?: unknown }).isAnonymous === true
   // signed_out / unreachable 不带 deviceId
+  // 残留匿名由扩展 STATUS_PROBE 直接报 signedIn:false
   if (!signedIn || !responseUserId) {
     return { kind: 'signed_out', ...envFields }
   }
   if (responseUserId === expected) {
     return { kind: 'same_account', userId: responseUserId, ...accountFields }
-  }
-  // AN5：扩展是匿名占位（非真实账号），允许官网真实账号 Connect 覆盖
-  if (responseIsAnonymous) {
-    return { kind: 'anonymous_placeholder', userId: responseUserId, ...accountFields }
   }
   return { kind: 'other_account', userId: responseUserId, ...accountFields }
 }
@@ -349,7 +344,6 @@ export async function handoffDeviceToExtension(
       deviceToken: payload.deviceToken,
       deviceId: payload.deviceId,
       userId: payload.userId,
-      isAnonymous: payload.isAnonymous,
       ...(payload.email ? { email: payload.email } : {}),
       ...(payload.avatarUrl ? { avatarUrl: payload.avatarUrl } : {}),
       ...(payload.displayName ? { displayName: payload.displayName } : {}),
@@ -384,7 +378,6 @@ function deviceHandoffPayloadFromRegister(
     deviceToken: data.deviceToken,
     deviceId: data.deviceId,
     userId: data.userId,
-    isAnonymous: data.isAnonymous,
     ...(data.email ? { email: data.email } : profile.email ? { email: profile.email } : {}),
     ...(data.avatarUrl
       ? { avatarUrl: data.avatarUrl }
@@ -446,12 +439,7 @@ export async function registerAndHandoffDeviceToExtension(input: {
     })
     return { status: 'account_mismatch' }
   }
-  if (probed.kind === 'anonymous_placeholder') {
-    console.warn('[ExtensionHandoff] 扩展是匿名占位，继续 register + handoff 覆盖', {
-      extensionUserId: probed.userId,
-      websiteUserId: input.userId
-    })
-  }
+  // C2：anonymous_placeholder 已不再由 probe 返回（残留匿名当 signed_out）
 
   // 可达但旧版扩展无 installId：保持兼容，继续注册（豁免幂等）
   const registerApiBase = probed.apiBaseUrl ? probed.apiBaseUrl : undefined

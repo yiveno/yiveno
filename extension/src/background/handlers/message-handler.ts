@@ -19,13 +19,10 @@ import {
   handleDeleteCloudMemory,
   handleDeleteAccount,
   handleExportLocalMemory,
+  handleEnsureTrialTokenBackground,
   handleGetAuthState,
   handleGetLoginMigrationStatus,
   handleProbeWebsiteSignedIn,
-  handleBindRequestCode,
-  handleBindVerifyCode,
-  handleConvertAnonymousAccount,
-  handleEnsureAnonymousSessionBackground,
   handleGetSubscriptionStatus,
   handleGetSyncStatus,
   handleRefreshAuthProfile,
@@ -184,16 +181,10 @@ async function dispatchBackgroundMessage(
       })
     case 'GET_AUTH_STATE':
       return handleGetAuthState()
+    case 'ENSURE_TRIAL_TOKEN_BACKGROUND':
+      return handleEnsureTrialTokenBackground()
     case 'PROBE_WEBSITE_SIGNED_IN':
       return handleProbeWebsiteSignedIn()
-    case 'ENSURE_ANONYMOUS_SESSION_BACKGROUND':
-      return handleEnsureAnonymousSessionBackground()
-    case 'BIND_REQUEST_CODE':
-      return handleBindRequestCode(message.payload)
-    case 'BIND_VERIFY_CODE':
-      return handleBindVerifyCode(message.payload)
-    case 'CONVERT_ANONYMOUS_ACCOUNT':
-      return handleConvertAnonymousAccount(message.payload)
     case 'GET_SUBSCRIPTION_STATUS':
       return handleGetSubscriptionStatus(message.payload)
     case 'LIST_ACCOUNT_DEVICES':

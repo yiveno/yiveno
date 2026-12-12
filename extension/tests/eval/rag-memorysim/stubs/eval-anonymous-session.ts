@@ -1,4 +1,2 @@
-/** Vite alias：@/application/auth/request-anonymous-session-for-cloud */
-export function requestAnonymousSessionForCloudNeed(_reason: string): void {
-  // no-op：评测已有 Bearer；不拉起匿名会话
-}
+/** eval stub：试用令牌云端需求 no-op */
+export function requestTrialTokenForCloudNeed(_reason: string): void {}

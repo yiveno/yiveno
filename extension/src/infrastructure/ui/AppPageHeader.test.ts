@@ -9,7 +9,16 @@ import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fetchAuthStateMock = vi.hoisted(() =>
-  vi.fn(async () => ({ ok: true, signedIn: false, isAnonymous: false }))
+  vi.fn(
+    async (): Promise<{
+      ok: boolean
+      signedIn: boolean
+      hasInstallTrialToken?: boolean
+      avatarUrl?: string
+      email?: string
+      displayName?: string
+    }> => ({ ok: true, signedIn: false })
+  )
 )
 const fetchSubscriptionStatusMock = vi.hoisted(() =>
   vi.fn(async () => ({
@@ -105,7 +114,7 @@ describe('AppPageHeader titleHeading', () => {
   beforeEach(() => {
     fetchAuthStateMock.mockReset()
     fetchSubscriptionStatusMock.mockReset()
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot()
@@ -206,7 +215,7 @@ describe('AppPageHeader identity chip', () => {
   const withChip = { showBrand: true, showNav: true, showIdentityChip: true }
 
   it('显式关签时不渲染身份胶囊；独立头像入口上 Pro 环仍可出现', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot({
@@ -225,7 +234,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('默认（有导航）渲染身份胶囊于工具行最右侧', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
     const m = mountHeader({ showBrand: true, showNav: true })
     mounts.push(m)
     await flushAuth()
@@ -233,14 +242,14 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('试用态签文案为 account_identity_trial', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
+    fetchAuthStateMock.mockResolvedValue({
       ok: true,
-      snapshot: freshSnapshot()
+      signedIn: false,
+      hasInstallTrialToken: true
     })
     const m = mountHeader(withChip)
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
+    await flushAuth()
     const chip = m.root.querySelector('.app-account-identity-chip')
     expect(chip).toBeTruthy()
     expect(chip!.textContent?.trim()).toBe('account_identity_trial')
@@ -249,7 +258,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('Free 态签文案为 settings_subscription_tier_free', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot({ isPro: false, tier: 'free', status: 'inactive' })
@@ -271,7 +280,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('Pro 态签文案为 settings_subscription_tier_pro，且有头像环与签渐变类', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot({
@@ -304,7 +313,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('Pro 降级为 Free 后头像环与签渐变类消失', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot({
@@ -346,7 +355,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('unknown / 未登录：无档位文案、无 trial 冒充，无 Pro 头像环类', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot()
@@ -369,10 +378,18 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('挂载瞬间（auth 未回）：加载槽同几何，不出档位文案', async () => {
-    let resolveAuth!: (value: { ok: boolean; signedIn: boolean; isAnonymous: boolean }) => void
+    let resolveAuth!: (value: {
+      ok: boolean
+      signedIn: boolean
+      hasInstallTrialToken?: boolean
+    }) => void
     fetchAuthStateMock.mockImplementation(
       () =>
-        new Promise<{ ok: boolean; signedIn: boolean; isAnonymous: boolean }>(resolve => {
+        new Promise<{
+          ok: boolean
+          signedIn: boolean
+          hasInstallTrialToken?: boolean
+        }>(resolve => {
           resolveAuth = resolve
         })
     )
@@ -391,7 +408,7 @@ describe('AppPageHeader identity chip', () => {
     expect(chip?.textContent).not.toContain('account_identity_trial')
     expect(capsule?.getAttribute('aria-busy')).toBe('true')
     expect(capsule?.getAttribute('aria-label')).toBe('nav_account')
-    resolveAuth!({ ok: true, signedIn: true, isAnonymous: false })
+    resolveAuth!({ ok: true, signedIn: true })
     await flushAuth({ expectSubscription: true })
     await vi.waitFor(() => {
       expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
@@ -426,7 +443,7 @@ describe('AppPageHeader identity chip', () => {
   }
 
   it('brand 模式：身份胶囊与 nav 同在 tools 行（头像+档位合并）', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot()
@@ -438,10 +455,10 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('session 模式：身份胶囊与 nav 同在 tools 行，不跟会话标题', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true, isAnonymous: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
+    fetchAuthStateMock.mockResolvedValue({
       ok: true,
-      snapshot: freshSnapshot()
+      signedIn: false,
+      hasInstallTrialToken: true
     })
     const m = mountHeader({
       showBrand: false,
@@ -450,13 +467,13 @@ describe('AppPageHeader identity chip', () => {
       sessionTitle: 'Find something'
     })
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
+    await flushAuth()
     const chip = expectIdentityCapsuleWithTools(m.root)
     expect(chip.textContent?.trim()).toBe('account_identity_trial')
   })
 
   it('nav-only 模式：仅渲染一个身份胶囊，且与 nav 同在 tools 行', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false, isAnonymous: false })
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
       snapshot: freshSnapshot()
@@ -502,7 +519,6 @@ describe('AppPageHeader 头像有无两态', () => {
     fetchAuthStateMock.mockResolvedValue({
       ok: true,
       signedIn: true,
-      isAnonymous: false,
       avatarUrl: 'https://example.com/avatar.png',
       displayName: 'Ada'
     } as never)
@@ -522,7 +538,6 @@ describe('AppPageHeader 头像有无两态', () => {
     fetchAuthStateMock.mockResolvedValue({
       ok: true,
       signedIn: true,
-      isAnonymous: false,
       avatarUrl: '',
       displayName: 'Ada'
     } as never)

@@ -39,15 +39,6 @@ describe('nextUtcMonthBoundaryIso', () => {
 })
 
 describe('HostedQuotaSnapshot.resetsAt', () => {
-  test('匿名终身档 → resetsAt null', async () => {
-    const snap = await getHostedQuotaSnapshot(envWithKv(), 'user-anon', {
-      isAnonymous: true,
-      isPro: false
-    })
-    expect(snap.tier).toBe('anonymous')
-    expect(snap.resetsAt).toBeNull()
-  })
-
   test('free 月档 → resetsAt 为下个 UTC 月界', async () => {
     const snap: HostedQuotaSnapshot = await getHostedQuotaSnapshot(envWithKv(), 'user-free', false)
     expect(snap.tier).toBe('free')

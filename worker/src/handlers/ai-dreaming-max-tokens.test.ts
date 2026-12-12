@@ -91,8 +91,7 @@ describe('handleDreamingComplete max_tokens 透传', () => {
           body: JSON.stringify({ sources })
         }),
         createEnv(),
-        'dream-max-tokens-user',
-        false
+        'dream-max-tokens-user'
       )
 
       expect(response.status).toBe(200)

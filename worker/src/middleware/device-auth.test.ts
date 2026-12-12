@@ -13,9 +13,10 @@ import {
   createDeviceToken,
   deviceTokenKvKey,
   issueDeviceToken,
+  putDeviceTokenRecord,
   type DeviceTokenRecord
 } from '../services/auth/device-token-kv'
-import { deviceAuthOrSupabaseAuth } from './device-or-supabase-auth'
+import { deviceAuthOrTrialAuth } from './device-or-trial-auth'
 
 function createKvMock(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial))
@@ -48,24 +49,23 @@ afterEach(() => {
 })
 
 describe('deviceAuth', () => {
-  test('有效 token → 200 并设置 userId', async () => {
+  test('有效正式 token → 200 并设置 userId', async () => {
     const kv = createKvMock()
     const env = createEnv(kv)
     const issued = await issueDeviceToken(env, {
-      userId: '22222222-2222-2222-2222-222222222222',
-      isAnonymous: true
+      userId: '22222222-2222-2222-2222-222222222222'
     })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
 
     const app = new Hono<{
       Bindings: Env
-      Variables: { supabaseUserId: string; deviceIsAnonymous: boolean }
+      Variables: { supabaseUserId: string; deviceId: string }
     }>()
     app.get('/t', deviceAuth(), c =>
       c.json({
         userId: c.get('supabaseUserId'),
-        isAnonymous: c.get('deviceIsAnonymous')
+        deviceId: c.get('deviceId')
       })
     )
     const res = await app.request(
@@ -74,9 +74,34 @@ describe('deviceAuth', () => {
       env
     )
     expect(res.status).toBe(200)
-    const data = (await res.json()) as { userId: string; isAnonymous: boolean }
+    const data = (await res.json()) as { userId: string; deviceId: string }
     expect(data.userId).toBe(issued.userId)
-    expect(data.isAnonymous).toBe(true)
+    expect(data.deviceId).toBe(issued.deviceId)
+  })
+
+  test('残留匿名 device（isAnonymousAtIssue）→ 403 anonymous_not_allowed', async () => {
+    const kv = createKvMock()
+    const env = createEnv(kv)
+    const token = createDeviceToken()
+    const userId = '33333333-3333-3333-3333-333333333333'
+    const deviceId = '44444444-4444-4444-4444-444444444444'
+    const now = new Date().toISOString()
+    const put = await putDeviceTokenRecord(env, token, {
+      deviceId,
+      userId,
+      createdAt: now,
+      lastSeenAt: now,
+      deviceLabel: 'legacy-anon',
+      platform: 'test',
+      isAnonymousAtIssue: true
+    })
+    expect(put.ok).toBe(true)
+
+    const app = new Hono<{ Bindings: Env }>()
+    app.get('/t', deviceAuth(), c => c.json({ ok: true }))
+    const res = await app.request('/t', { headers: { authorization: `Bearer ${token}` } }, env)
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as { error: string }).error).toBe('anonymous_not_allowed')
   })
 
   test('无效 / 已撤销 → 401 invalid_token + reason', async () => {
@@ -92,7 +117,7 @@ describe('deviceAuth', () => {
     expect(bodyBad.error).toBe('invalid_token')
     expect(bodyBad.reason).toBe('unknown')
 
-    const issued = await issueDeviceToken(env, { userId: 'u-rev', isAnonymous: false })
+    const issued = await issueDeviceToken(env, { userId: 'u-rev' })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
     const raw = await kv.get(deviceTokenKvKey(issued.deviceToken))
@@ -148,7 +173,7 @@ describe('deviceAuth', () => {
   test('内存缓存 TTL：过期前不重复读 KV get 路径仍可用', async () => {
     const kv = createKvMock()
     const env = createEnv(kv)
-    const issued = await issueDeviceToken(env, { userId: 'u-cache', isAnonymous: false })
+    const issued = await issueDeviceToken(env, { userId: 'u-cache' })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
 
@@ -168,7 +193,6 @@ describe('deviceAuth', () => {
     cache.set(issued.deviceToken, {
       userId: 'u-cache',
       deviceId: 'd',
-      isAnonymous: false,
       email: null,
       expiresAt: Date.now() - 1,
       lastSeenWrittenAt: Date.now()
@@ -180,7 +204,7 @@ describe('deviceAuth', () => {
   test('lastSeenAt 节流：5 分钟内二次鉴权不重复写', async () => {
     const kv = createKvMock()
     const env = createEnv(kv)
-    const issued = await issueDeviceToken(env, { userId: 'u-seen', isAnonymous: false })
+    const issued = await issueDeviceToken(env, { userId: 'u-seen' })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
 
@@ -197,21 +221,19 @@ describe('deviceAuth', () => {
   })
 })
 
-describe('deviceAuthOrSupabaseAuth', () => {
-  test('ydt_ 走 device；非法非 JWT 形态仍 401', async () => {
+describe('deviceAuthOrTrialAuth', () => {
+  test('ydt_ 走 device；非 ydt_/ytt_ 形态仍 401', async () => {
     const kv = createKvMock()
     const env = createEnv(kv)
-    const issued = await issueDeviceToken(env, { userId: 'u-dual', isAnonymous: false })
+    const issued = await issueDeviceToken(env, { userId: 'u-dual' })
     expect(issued.ok).toBe(true)
     if (!issued.ok) return
 
     const app = new Hono<{
       Bindings: Env
-      Variables: { supabaseUserId: string; deviceIsAnonymous: boolean }
+      Variables: { supabaseUserId: string }
     }>()
-    app.get('/t', deviceAuthOrSupabaseAuth(), c =>
-      c.json({ userId: c.get('supabaseUserId'), anon: c.get('deviceIsAnonymous') })
-    )
+    app.get('/t', deviceAuthOrTrialAuth(), c => c.json({ userId: c.get('supabaseUserId') }))
 
     const ok = await app.request(
       '/t',

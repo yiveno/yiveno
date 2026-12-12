@@ -11,7 +11,7 @@ import {
   deleteAllDualThreadSketchesForUser,
   upsertDualThreadSketch
 } from '../data-access/dual-thread-sketches'
-import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
+import { deviceAuth } from '../middleware/device-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -22,13 +22,12 @@ type ResearchVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous?: boolean
   }
 }
 
 export const researchRouter = new Hono<ResearchVars>()
 
-researchRouter.use('*', deviceAuthOrSupabaseAuth())
+researchRouter.use('*', deviceAuth())
 researchRouter.use('*', async (c, next) => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon

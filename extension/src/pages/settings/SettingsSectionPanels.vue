@@ -113,8 +113,6 @@ const {
   handleBehaviorHistoryToggle,
   handleClearBehaviorHistory,
   handleSignIn,
-  openBindOtpModal,
-  isAnonymous,
   trialEmbedLimit,
   trialEmbedRemaining,
   trialLlmUsed,
@@ -405,12 +403,7 @@ const planTierPending = computed(() => {
   if (accountSectionState.value === 'loading' || !authStateKnown.value) {
     return true
   }
-  if (
-    signedIn.value &&
-    !isAnonymous.value &&
-    !subscriptionKnown.value &&
-    subscriptionState.value === 'loading'
-  ) {
+  if (signedIn.value && !subscriptionKnown.value && subscriptionState.value === 'loading') {
     return true
   }
   return false
@@ -674,12 +667,10 @@ const syncLastPulledAtLabel = computed(() => {
         <!-- 动作槽恒在：身份未定不渲染按钮但锁行高；标题对齐不依赖按钮存在（§5.6 规则 7） -->
         <div
           class="settings-section-head__action-slot"
-          :aria-hidden="
-            !(accountSectionState === 'ready' && signedIn && !isAnonymous) ? 'true' : undefined
-          "
+          :aria-hidden="!(accountSectionState === 'ready' && signedIn) ? 'true' : undefined"
         >
           <AppButton
-            v-if="accountSectionState === 'ready' && signedIn && !isAnonymous"
+            v-if="accountSectionState === 'ready' && signedIn"
             type="button"
             class="settings-section-head__action"
             :busy="openingSignOut || signingOut"
@@ -789,19 +780,7 @@ const syncLastPulledAtLabel = computed(() => {
                 <template #value>{{ accountDisplayName }}</template>
               </AppFieldRow>
 
-              <AppFieldRow v-if="signedIn && isAnonymous" :label="t('settings_account_email')">
-                <template #value>
-                  <AppButton
-                    type="button"
-                    variant="filled"
-                    :title="t('bind_otp_modal_trigger')"
-                    @click="openBindOtpModal"
-                  >
-                    {{ t('bind_otp_modal_trigger') }}
-                  </AppButton>
-                </template>
-              </AppFieldRow>
-              <AppFieldRow v-else-if="signedIn" :label="t('settings_account_email')">
+              <AppFieldRow v-if="signedIn" :label="t('settings_account_email')">
                 <template #value>{{ accountEmail }}</template>
               </AppFieldRow>
 
@@ -831,7 +810,7 @@ const syncLastPulledAtLabel = computed(() => {
           </section>
 
           <section
-            v-if="signedIn && !isAnonymous"
+            v-if="signedIn"
             :id="SETTINGS_HASH_ACCOUNT_DEVICES"
             class="settings-group"
             :aria-label="t('settings_account_devices_heading')"
@@ -946,10 +925,6 @@ const syncLastPulledAtLabel = computed(() => {
               </template>
             </div>
           </section>
-
-          <p v-if="signedIn && isAnonymous" class="settings-section-copy" role="status">
-            {{ t('settings_account_fact_local_only') }}
-          </p>
 
           <p
             v-if="websiteAccountMismatch"
@@ -1085,16 +1060,7 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_usage_view_plans') }}
                   </AppButton>
                   <AppButton
-                    v-else-if="!planTierPending && identityState === 'trial' && signedIn"
-                    type="button"
-                    variant="filled"
-                    :title="t('bind_otp_modal_trigger')"
-                    @click="openBindOtpModal"
-                  >
-                    {{ t('bind_otp_modal_trigger') }}
-                  </AppButton>
-                  <AppButton
-                    v-else-if="!planTierPending && identityState === 'trial' && !signedIn"
+                    v-else-if="!planTierPending && identityState === 'trial'"
                     type="button"
                     variant="filled"
                     :title="t('nav_sign_in')"
@@ -1132,7 +1098,7 @@ const syncLastPulledAtLabel = computed(() => {
                 </div>
               </template>
 
-              <template v-else-if="signedIn && isAnonymous">
+              <template v-else-if="!signedIn && identityState === 'trial'">
                 <div class="settings-quota-meter" role="status">
                   <template
                     v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null"

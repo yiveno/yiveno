@@ -7,14 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   ensureTrialTokenMock,
   getWorkerApiAccessTokenMock,
-  getAuthSessionMock,
   getUserSettingsMock,
   refreshClueLlmCompleterFromDevConfigMock,
   scheduleSilentMemoryEmbeddingMaintenanceMock
 } = vi.hoisted(() => ({
   ensureTrialTokenMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
-  getAuthSessionMock: vi.fn(),
   getUserSettingsMock: vi.fn(),
   refreshClueLlmCompleterFromDevConfigMock: vi.fn(),
   scheduleSilentMemoryEmbeddingMaintenanceMock: vi.fn()
@@ -25,9 +23,6 @@ vi.mock('@/infrastructure/auth/ensure-trial-token', () => ({
 }))
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
   getWorkerApiAccessToken: getWorkerApiAccessTokenMock
-}))
-vi.mock('@/infrastructure/identity/auth-session-service', () => ({
-  getAuthSession: getAuthSessionMock
 }))
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
   getUserSettings: getUserSettingsMock
@@ -42,31 +37,29 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
-import { requestAnonymousSessionForCloudNeed } from '@/application/auth/request-anonymous-session-for-cloud'
+import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-token-for-cloud'
 
-describe('requestAnonymousSessionForCloudNeed', () => {
+describe('requestTrialTokenForCloudNeed', () => {
   beforeEach(() => {
     ensureTrialTokenMock.mockReset()
     getWorkerApiAccessTokenMock.mockReset()
-    getAuthSessionMock.mockReset()
     getUserSettingsMock.mockReset()
     refreshClueLlmCompleterFromDevConfigMock.mockReset()
     scheduleSilentMemoryEmbeddingMaintenanceMock.mockReset()
     getUserSettingsMock.mockResolvedValue({ aiFeaturesEnabled: true })
     getWorkerApiAccessTokenMock.mockResolvedValue(null)
-    getAuthSessionMock.mockResolvedValue(null)
   })
 
   it('aiFeaturesEnabled=false → 不 ensure', async () => {
     getUserSettingsMock.mockResolvedValue({ aiFeaturesEnabled: false })
-    requestAnonymousSessionForCloudNeed('test')
+    requestTrialTokenForCloudNeed('test')
     await vi.waitFor(() => expect(getUserSettingsMock).toHaveBeenCalled())
     expect(ensureTrialTokenMock).not.toHaveBeenCalled()
   })
 
   it('已有 bearer → 不 ensure', async () => {
     getWorkerApiAccessTokenMock.mockResolvedValue('ydt_existing')
-    requestAnonymousSessionForCloudNeed('test')
+    requestTrialTokenForCloudNeed('test')
     await vi.waitFor(() => expect(getWorkerApiAccessTokenMock).toHaveBeenCalled())
     expect(ensureTrialTokenMock).not.toHaveBeenCalled()
   })
@@ -77,7 +70,7 @@ describe('requestAnonymousSessionForCloudNeed', () => {
       note: 'issued',
       session: { installId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
     })
-    requestAnonymousSessionForCloudNeed('recall_clue_llm')
+    requestTrialTokenForCloudNeed('recall_clue_llm')
     await vi.waitFor(() => expect(ensureTrialTokenMock).toHaveBeenCalledTimes(1))
     await vi.waitFor(() =>
       expect(refreshClueLlmCompleterFromDevConfigMock).toHaveBeenCalledTimes(1)
@@ -87,7 +80,7 @@ describe('requestAnonymousSessionForCloudNeed', () => {
 
   it('ensure 失败 → 不补挂', async () => {
     ensureTrialTokenMock.mockResolvedValue({ status: 'failed', error: 'captcha_unavailable' })
-    requestAnonymousSessionForCloudNeed('test')
+    requestTrialTokenForCloudNeed('test')
     await vi.waitFor(() => expect(ensureTrialTokenMock).toHaveBeenCalled())
     await new Promise(r => setTimeout(r, 20))
     expect(refreshClueLlmCompleterFromDevConfigMock).not.toHaveBeenCalled()

@@ -20,8 +20,6 @@ import {
   probeDeviceSessionAlive
 } from '@/infrastructure/auth/device-session-revalidate'
 import { resolveWebsiteAuthProbeFromExternal } from '@/infrastructure/auth/website-auth-probe'
-import { clearAnonExchange401Backoff } from '@/infrastructure/identity/anon-exchange-401-backoff-service'
-import { getAuthSession } from '@/infrastructure/identity/auth-session-service'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { maskDeviceTokenForLog } from '@/core/identity/device-session'
@@ -57,19 +55,17 @@ export async function applyExternalAuthDeviceHandoff(
 
     const existingDevice = await getDeviceSession()
     const existingBinding = await getAccountBinding()
-    // AN5：匿名会话不是真实账号。扩展签出后任意 GET_AUTH_STATE 都会 ensure 出新匿名会话，
-    // 若匿名也算冲突，官网 Connect 永远撞 account_mismatch。匿名占位 + 真实账号接通 = 升级，直接覆盖。
-    const existingIsAnonymousPlaceholder =
-      existingDevice?.isAnonymous === true && registerFields.isAnonymous === false
-    const existingUserId = existingIsAnonymousPlaceholder
-      ? ''
-      : existingDevice?.userId?.trim() || existingBinding?.accountId?.trim() || ''
-
-    if (existingIsAnonymousPlaceholder) {
-      logger.info('Auth', 'device handoff 覆盖匿名占位会话', {
-        existingUserId: existingDevice?.userId?.trim() ?? null,
-        incomingUserId
-      })
+    // 残留匿名 device（Worker 403 anonymous_not_allowed）：占位非真实账号，允许真实账号覆盖
+    let existingUserId = existingDevice?.userId?.trim() || existingBinding?.accountId?.trim() || ''
+    if (existingDevice?.deviceToken && existingUserId) {
+      const existingProbe = await probeDeviceSessionAlive(existingDevice.deviceToken)
+      if (existingProbe.kind === 'invalid' && existingProbe.reason === 'anonymous_not_allowed') {
+        logger.info('Auth', 'device handoff 覆盖残留匿名会话', {
+          existingUserId,
+          incomingUserId
+        })
+        existingUserId = ''
+      }
     }
 
     if (existingUserId && existingUserId !== incomingUserId) {
@@ -89,7 +85,6 @@ export async function applyExternalAuthDeviceHandoff(
       deviceToken: registerFields.deviceToken,
       deviceId: registerFields.deviceId,
       userId: registerFields.userId,
-      isAnonymous: registerFields.isAnonymous,
       email: registerFields.email ?? null,
       displayName: registerFields.displayName ?? null,
       avatarUrl: registerFields.avatarUrl ?? null
@@ -110,7 +105,6 @@ export async function applyExternalAuthDeviceHandoff(
       ...(sameAccount ? {} : { bindAccountId: incomingUserId })
     })
     // AN2.1：device 已建立则清匿名 401 熔断（best-effort；失败不得拖垮 handoff / 触发官网回滚）
-    void clearAnonExchange401Backoff().catch(() => undefined)
 
     // 无条件登记：有票写票；null/空则清旧票并保留无 token 反馈 URL（Worker KV 失败时勿残留旧票）
     try {
@@ -170,11 +164,15 @@ export async function applyExtensionAuthStatusProbe(
     const installId = await getOrCreateExtensionInstallId()
     const device = await getDeviceSession()
     if (device?.userId?.trim()) {
+      // 残留匿名：Worker 403 → 对外未登录（启动 clearLegacy 亦会清）
+      const probe = await probeDeviceSessionAlive(device.deviceToken)
+      if (probe.kind === 'invalid' && probe.reason === 'anonymous_not_allowed') {
+        return { ok: true, signedIn: false, apiBaseUrl, installId }
+      }
       return {
         ok: true,
         signedIn: true,
         userId: device.userId.trim(),
-        isAnonymous: device.isAnonymous === true,
         apiBaseUrl,
         installId,
         deviceId: device.deviceId,
@@ -182,22 +180,7 @@ export async function applyExtensionAuthStatusProbe(
         ...(device.displayName?.trim() ? { displayName: device.displayName.trim() } : {})
       }
     }
-    const session = await getAuthSession()
-    const userId = session?.userId?.trim()
-    if (!session || !userId) {
-      return { ok: true, signedIn: false, apiBaseUrl, installId }
-    }
-    // 旧 Supabase 会话回退：均为真实账号
-    return {
-      ok: true,
-      signedIn: true,
-      userId,
-      isAnonymous: false,
-      apiBaseUrl,
-      installId,
-      ...(session.email?.trim() ? { email: session.email.trim() } : {}),
-      ...(session.displayName?.trim() ? { displayName: session.displayName.trim() } : {})
-    }
+    return { ok: true, signedIn: false, apiBaseUrl, installId }
   } catch (error) {
     logger.warn('Auth', '扩展登录态探测失败', error)
     return { ok: false, error: 'status_probe_failed' }

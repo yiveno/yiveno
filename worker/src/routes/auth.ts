@@ -11,12 +11,10 @@
 import { Hono } from 'hono'
 import type { Env } from '../types/env'
 import { deviceAuth, invalidateDeviceAuthCacheEntry } from '../middleware/device-auth'
-import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { consumeExtensionUninstallRevoke } from '../services/auth/consume-extension-uninstall-revoke'
 import { handleDeviceRegister } from '../services/auth/device-register'
 import {
-  BROWSER_VERSION_MAX_LEN,
   DEVICE_LABEL_MAX_LEN,
   listDevicesForUser,
   renameDeviceById,
@@ -24,16 +22,7 @@ import {
   revokeDeviceTokenSelf
 } from '../services/auth/device-token-kv'
 import { getPreferredNameForUser, setPreferredNameForUser } from '../data-access/preferred-name'
-import { normalizeBindEmail, type BindOtpKv } from '../services/auth/bind-otp-codes'
-import type { BindOtpLocale } from '../services/auth/bind-otp-mail'
-import {
-  requestBindCode,
-  validateAndConsumeClaimToken,
-  verifyBindCode
-} from '../services/auth/bind-otp-service'
-import { claimByOtp } from '../services/auth/claim-by-otp'
 import { issueTrialToken } from '../services/auth/issue-trial-token'
-import { maskEmailForLog, promoteAnonymousUser } from '../services/auth/promote-anonymous-user'
 import { error as logErrorMessage, info } from '../utils/logger'
 
 type AuthVars = {
@@ -42,7 +31,6 @@ type AuthVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous?: boolean
     deviceId?: string
   }
 }
@@ -52,7 +40,7 @@ export const authRouter = new Hono<AuthVars>()
 /**
  * POST /api/auth/device-register
  *
- * 扩展首次拿 device token（website_connect / session_exchange）。
+ * 扩展拿 device token：官网 website_connect（批 D：session_exchange 已删）。
  * 鉴权按 mode 内联；不写 ext_auth_session、不挤掉其它设备。
  */
 authRouter.post('/device-register', async c => {
@@ -73,8 +61,7 @@ authRouter.post('/device-register', async c => {
     }
     info('[Auth] device-register 已返回', {
       userId: result.data.userId,
-      deviceId: result.data.deviceId,
-      isAnonymous: result.data.isAnonymous
+      deviceId: result.data.deviceId
     })
     return c.json({ success: true, data: result.data })
   } catch (err) {
@@ -291,7 +278,7 @@ authRouter.post('/device-rename', deviceAuth(), async c => {
  *
  * 读账号资料（当前仅称呼 preferredName）。双栈 Bearer；匿名可用（同 userId 转正后保留）。
  */
-authRouter.get('/profile', deviceAuthOrSupabaseAuth(), async c => {
+authRouter.get('/profile', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
   try {
     const result = await getPreferredNameForUser(c.env, userId)
@@ -312,7 +299,7 @@ authRouter.get('/profile', deviceAuthOrSupabaseAuth(), async c => {
  *
  * 更新称呼（body `{ preferredName }`）。双栈 Bearer；匿名可用；纯空白=清空。
  */
-authRouter.patch('/profile', deviceAuthOrSupabaseAuth(), async c => {
+authRouter.patch('/profile', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
   let preferredNameRaw: unknown = ''
   try {
@@ -339,237 +326,6 @@ authRouter.patch('/profile', deviceAuthOrSupabaseAuth(), async c => {
     const msg = err instanceof Error ? err.message : String(err)
     logErrorMessage('[Auth] profile 写入异常', { userId, detail: msg })
     return c.json({ error: 'profile_write_failed' }, 500)
-  }
-})
-
-/**
- * POST /api/auth/bind-code
- *
- * 发绑定 OTP：device Bearer + `{ email, turnstileToken, locale? }`。
- * 成功不透露邮箱是否已注册；消费 claim 在 V2。
- */
-authRouter.post('/bind-code', deviceAuth(), async c => {
-  const userId = c.get('supabaseUserId')
-  const deviceIdRaw = c.get('deviceId')
-  const deviceId =
-    typeof deviceIdRaw === 'string' && deviceIdRaw.trim() ? deviceIdRaw.trim() : userId
-  const ipHeader = c.req.header('CF-Connecting-IP')
-  const ip = ipHeader?.trim() || null
-
-  let email = ''
-  let turnstileToken: string | undefined
-  let locale: BindOtpLocale = 'zh'
-  try {
-    const parsed = await c.req.json().catch(() => null)
-    if (typeof parsed === 'object' && parsed !== null) {
-      const body = parsed as {
-        email?: unknown
-        turnstileToken?: unknown
-        locale?: unknown
-      }
-      if (typeof body.email === 'string') email = body.email
-      if (typeof body.turnstileToken === 'string') turnstileToken = body.turnstileToken
-      if (body.locale === 'en' || body.locale === 'zh') locale = body.locale
-    }
-  } catch {
-    email = ''
-    turnstileToken = undefined
-    locale = 'zh'
-  }
-
-  try {
-    const result = await requestBindCode(c.env, {
-      userId,
-      deviceId,
-      ip,
-      email,
-      turnstileToken,
-      locale
-    })
-    if (!result.ok) {
-      return c.json({ error: result.error }, result.status)
-    }
-    return c.json({ success: true })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    logErrorMessage('[Auth] bind-code 异常', { userId, detail: msg })
-    return c.json({ error: 'bind_code_failed' }, 500)
-  }
-})
-
-/**
- * POST /api/auth/bind-verify
- *
- * 验绑定 OTP：device Bearer + `{ email, code }` → `{ branch, claimToken }`。
- * claimToken 消费在 V2（promote / claim 端点）。
- */
-authRouter.post('/bind-verify', deviceAuth(), async c => {
-  const userId = c.get('supabaseUserId')
-
-  let email = ''
-  let code = ''
-  try {
-    const parsed = await c.req.json().catch(() => null)
-    if (typeof parsed === 'object' && parsed !== null) {
-      const body = parsed as { email?: unknown; code?: unknown }
-      if (typeof body.email === 'string') email = body.email
-      if (typeof body.code === 'string') code = body.code
-    }
-  } catch {
-    email = ''
-    code = ''
-  }
-
-  try {
-    const result = await verifyBindCode(c.env, { userId, email, code })
-    if (!result.ok) {
-      const payload: { error: string; remainingAttempts?: number } = { error: result.error }
-      if (typeof result.remainingAttempts === 'number') {
-        payload.remainingAttempts = result.remainingAttempts
-      }
-      return c.json(payload, result.status)
-    }
-    return c.json({ success: true, data: result.data })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    logErrorMessage('[Auth] bind-verify 异常', { userId, detail: msg })
-    return c.json({ error: 'bind_verify_failed' }, 500)
-  }
-})
-
-/**
- * POST /api/auth/promote
- *
- * 匿名转正：device Bearer + `{ email, claimToken }` → 消费 promote 分支 token → Admin 绑邮箱。
- * 无兼容期：缺 / 无效 claimToken → 401 invalid_claim。冲突 → 409；已非匿名 → 200 幂等。
- */
-authRouter.post('/promote', deviceAuth(), async c => {
-  const userId = c.get('supabaseUserId')
-  const authHeader = c.req.header('authorization') ?? ''
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : ''
-
-  let rawEmail = ''
-  let claimToken: string | undefined
-  try {
-    const parsed = await c.req.json().catch(() => null)
-    if (typeof parsed === 'object' && parsed !== null) {
-      const body = parsed as { email?: unknown; claimToken?: unknown }
-      if (typeof body.email === 'string') {
-        rawEmail = body.email
-      }
-      if (typeof body.claimToken === 'string') {
-        claimToken = body.claimToken
-      }
-    }
-  } catch {
-    rawEmail = ''
-    claimToken = undefined
-  }
-
-  if (typeof claimToken !== 'string' || !claimToken.trim()) {
-    return c.json({ error: 'invalid_claim' }, 401)
-  }
-
-  const kv = c.env.AI_USAGE_KV as unknown as BindOtpKv | undefined
-  if (!kv) {
-    return c.json({ error: 'kv_unavailable' }, 503)
-  }
-
-  const emailNormalized = normalizeBindEmail(rawEmail)
-  const consumed = await validateAndConsumeClaimToken(kv, claimToken, {
-    anonUserId: userId,
-    email: emailNormalized,
-    branch: 'promote'
-  })
-  if (!consumed.ok) {
-    return c.json({ error: 'invalid_claim' }, 401)
-  }
-
-  try {
-    const result = await promoteAnonymousUser(c.env, userId, rawEmail)
-    if (!result.ok) {
-      return c.json({ error: result.error }, result.status)
-    }
-    // 转正后清 deviceAuth 缓存，避免 isAnonymous 短窗仍为 true
-    if (token) {
-      invalidateDeviceAuthCacheEntry(token)
-    }
-    info('[Auth] promote 已返回', {
-      userId,
-      emailMasked: maskEmailForLog(result.data.email),
-      idempotent: result.idempotent === true
-    })
-    return c.json({ success: true, data: result.data })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    logErrorMessage('[Auth] promote 异常', { userId, detail: msg })
-    return c.json({ error: 'promote_failed' }, 500)
-  }
-})
-
-/**
- * POST /api/auth/claim-by-otp
- *
- * 持 claim 分支 claimToken → 为目标账号签发新 device token。
- * 邮箱取自 claim 记录；不碰旧匿名会话。
- */
-authRouter.post('/claim-by-otp', deviceAuth(), async c => {
-  const userId = c.get('supabaseUserId')
-
-  let claimToken = ''
-  let deviceLabel: string | null = null
-  let platform: string | null = null
-  let installId: string | null = null
-  let browserVersion: string | null = null
-  try {
-    const parsed = await c.req.json().catch(() => null)
-    if (typeof parsed === 'object' && parsed !== null) {
-      const body = parsed as {
-        claimToken?: unknown
-        deviceLabel?: unknown
-        platform?: unknown
-        installId?: unknown
-        browserVersion?: unknown
-      }
-      if (typeof body.claimToken === 'string') claimToken = body.claimToken
-      if (typeof body.deviceLabel === 'string' && body.deviceLabel.trim()) {
-        deviceLabel = body.deviceLabel.trim()
-      }
-      if (typeof body.platform === 'string' && body.platform.trim()) {
-        platform = body.platform.trim()
-      }
-      // installId：1..64 才取用；非法按未传，不拒绝请求（与 device-register 同口径）
-      const installIdRaw = typeof body.installId === 'string' ? body.installId.trim() : ''
-      installId = installIdRaw.length >= 1 && installIdRaw.length <= 64 ? installIdRaw : null
-      // browserVersion：1..上限才取用；非法按未传
-      const browserVersionRaw =
-        typeof body.browserVersion === 'string' ? body.browserVersion.trim() : ''
-      browserVersion =
-        browserVersionRaw.length >= 1 && browserVersionRaw.length <= BROWSER_VERSION_MAX_LEN
-          ? browserVersionRaw
-          : null
-    }
-  } catch {
-    claimToken = ''
-  }
-
-  try {
-    const result = await claimByOtp(c.env, {
-      anonUserId: userId,
-      claimToken,
-      deviceLabel,
-      platform,
-      installId,
-      browserVersion
-    })
-    if (!result.ok) {
-      return c.json({ error: result.error }, result.status)
-    }
-    return c.json({ success: true, data: result.data })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    logErrorMessage('[Auth] claim-by-otp 异常', { userId, detail: msg })
-    return c.json({ error: 'claim_failed' }, 500)
   }
 })
 

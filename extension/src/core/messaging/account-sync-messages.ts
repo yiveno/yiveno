@@ -42,13 +42,6 @@ export const AccountSyncErrorCodeSchema = z.enum([
   'LOGIN_MIGRATION_FAILED', // 执行登录迁移（导入/导出/删除）失败
   'SUBSCRIPTION_STATUS_FAILED', // 拉取订阅状态失败
   'MCP_REMOTE_UPDATE_FAILED', // 同步 MCP 开关到云端失败
-  'AUTH_PROMOTE_INVALID_EMAIL', // 转正邮箱格式非法
-  'AUTH_PROMOTE_EMAIL_CONFLICT', // 转正邮箱已被其它账号占用（promote 竞态）
-  'AUTH_PROMOTE_FAILED', // 转正失败（网络 / Worker）
-  'AUTH_PROMOTE_NOT_ANONYMOUS', // 当前非匿名会话，无法转正
-  'AUTH_BIND_CAPTCHA_REQUIRED', // 绑定发码需前景 Turnstile
-  'AUTH_BIND_FAILED', // 绑定发码 / 验码失败（细节见 error）
-  'AUTH_CLAIM_FAILED', // claim-by-otp 失败（细节见 error）
   'ACCOUNT_DEVICES_FAILED', // 设备列表 / 改名 / 撤销失败
   'ACCOUNT_DEVICES_NOT_SIGNED_IN', // 未正式登录不可管设备
   'BILLING_PORTAL_FAILED', // 打开 Dodo portal 失败
@@ -257,21 +250,17 @@ export type GetAuthStateResponse =
        * 空/缺省=无称呼；禁止用 displayName 兜底。
        */
       preferredName?: string
-      /** 来自 device session；匿名试用为 true */
-      isAnonymous?: boolean
       /**
        * 是否持有安装级试用令牌（无 userId；非账号）。
        * 未登录时用于 Settings / 身份签呈现试用额度。
        */
       hasInstallTrialToken?: boolean
-      /** Turnstile 曾失败，等待自愈重试 */
-      anonymousCaptchaRetryNeeded?: boolean
-      /** 最近一次失败原因；无失败态时不带；旧状态无 reason 时为 unreachable */
-      anonymousCaptchaFailureReason?: 'timeout' | 'unreachable'
-      /** 冷却到期时刻（lastFailedAt + 冷却时长 ISO）；无失败态时不带 */
-      anonymousCaptchaRetryAt?: string
-      /** 未登录且尚无匿名会话（懒创建 pending）；孤儿 binding 不为 true */
-      anonymousSessionPending?: boolean
+      /** Turnstile 曾失败（试用签发），等待自愈重试 */
+      turnstileCaptchaRetryNeeded?: boolean
+      turnstileCaptchaFailureReason?: 'timeout' | 'unreachable'
+      turnstileCaptchaRetryAt?: string
+      /** 未登录且尚无试用令牌（准备中） */
+      trialTokenPending?: boolean
       syncPrefs: SyncPrefs
     }
   | {
@@ -280,93 +269,21 @@ export type GetAuthStateResponse =
       error?: string
     }
 
-/** Side Panel：准备阶段补触发后台匿名会话（fire-and-forget）。 */
-export type EnsureAnonymousSessionBackgroundMessage = {
-  scope: BackgroundMessageScope
-  type: 'ENSURE_ANONYMOUS_SESSION_BACKGROUND'
-}
-
-export type EnsureAnonymousSessionBackgroundResponse =
-  | { ok: true }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
-/** Settings / Side Panel：发绑定 OTP。 */
-export type BindRequestCodeMessage = {
-  scope: BackgroundMessageScope
-  type: 'BIND_REQUEST_CODE'
-  payload: {
-    email: string
-    /** Worker locale：en | zh */
-    locale: 'en' | 'zh'
-    /** true：前景打开 Turnstile（captcha 重试） */
-    foreground?: boolean
-  }
-}
-
-export type BindRequestCodeResponse =
-  | { ok: true }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      /** Worker / 客户端错误字面（如 rate_limited、captcha_failed） */
-      error?: string
-    }
-
-/** Settings / Side Panel：验绑定 OTP → branch + claimToken。 */
-export type BindVerifyCodeMessage = {
-  scope: BackgroundMessageScope
-  type: 'BIND_VERIFY_CODE'
-  payload: {
-    email: string
-    code: string
-  }
-}
-
-export type BindVerifyCodeResponse =
-  | {
-      ok: true
-      branch: 'promote' | 'claim'
-      claimToken: string
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-      remainingAttempts?: number
-    }
-
-/**
- * 匿名试用转正 / 认领：持 claimToken 走 promote 或 claim-by-otp。
- * Side Panel 内联提示与 Settings 账号区共用。
- */
-export type ConvertAnonymousAccountMessage = {
-  scope: BackgroundMessageScope
-  type: 'CONVERT_ANONYMOUS_ACCOUNT'
-  payload: {
-    email: string
-    claimToken: string
-    branch: 'promote' | 'claim'
-  }
-}
-
-export type ConvertAnonymousAccountResponse =
-  | {
-      ok: true
-      email: string
-      userId: string
-      branch: 'promote' | 'claim'
-    }
-  | {
-      ok: false
-      errorCode: AccountSyncErrorCode
-      error?: string
-    }
-
 /** 从 Supabase getUser 刷新本机 session 的头像 / 展示名（非热路径）。 */
+/** Side Panel：准备阶段补触发试用令牌（fire-and-forget）。 */
+export type EnsureTrialTokenBackgroundMessage = {
+  scope: BackgroundMessageScope
+  type: 'ENSURE_TRIAL_TOKEN_BACKGROUND'
+}
+
+export type EnsureTrialTokenBackgroundResponse =
+  | { ok: true }
+  | {
+      ok: false
+      errorCode: AccountSyncErrorCode
+      error?: string
+    }
+
 export type RefreshAuthProfileMessage = {
   scope: BackgroundMessageScope
   type: 'REFRESH_AUTH_PROFILE'
@@ -799,10 +716,7 @@ export type AccountSyncBackgroundMessage =
   | AuthSignOutMessage
   | GetAuthStateMessage
   | ProbeWebsiteSignedInMessage
-  | EnsureAnonymousSessionBackgroundMessage
-  | BindRequestCodeMessage
-  | BindVerifyCodeMessage
-  | ConvertAnonymousAccountMessage
+  | EnsureTrialTokenBackgroundMessage
   | RefreshAuthProfileMessage
   | GetSyncStatusMessage
   | GetLoginMigrationStatusMessage
@@ -830,10 +744,7 @@ export type AccountSyncBackgroundResponse =
   | AuthSignOutResponse
   | GetAuthStateResponse
   | ProbeWebsiteSignedInResponse
-  | EnsureAnonymousSessionBackgroundResponse
-  | BindRequestCodeResponse
-  | BindVerifyCodeResponse
-  | ConvertAnonymousAccountResponse
+  | EnsureTrialTokenBackgroundResponse
   | RefreshAuthProfileResponse
   | GetSyncStatusResponse
   | GetLoginMigrationStatusResponse

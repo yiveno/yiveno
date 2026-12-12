@@ -4,7 +4,7 @@
  */
 
 import { warn } from '../../utils/logger'
-import { maskEmailForLog } from './promote-anonymous-user'
+import { maskEmailForLog } from './mask-email-for-log'
 
 /** listUsers 每页条数（请求侧；是否被服务端截断以响应为准） */
 export const ADMIN_USER_LOOKUP_PER_PAGE = 1000

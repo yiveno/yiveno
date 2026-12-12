@@ -15,11 +15,9 @@ import {
   msUntilCaptchaRetry,
   resolveCloudPrepFailedCopyKey,
   resolveCloudPreparationStatus
-} from '@/core/identity/anonymous-captcha-retry'
-import {
-  ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY,
-  type AnonymousCaptchaFailureReason
-} from '@/core/identity/pending-anonymous-session-model'
+} from '@/core/identity/turnstile-cloud-prep'
+import type { TurnstileCaptchaFailureReason } from '@/core/identity/turnstile-captcha-state'
+import { TURNSTILE_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/turnstile-captcha-state'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
@@ -50,6 +48,7 @@ import { buildPortraitSummaryViewModel } from '@/core/portrait/render-portrait-s
 import { getEffectiveUiLocale } from '@/infrastructure/i18n/t'
 import {
   authConnectWebsite,
+  authSignIn,
   cancelRecall,
   fetchAuthState,
   fetchPreferredName,
@@ -57,7 +56,7 @@ import {
   maybeUploadDualThreadSketch,
   probeWebsiteSignedIn,
   recallWithClue,
-  ensureAnonymousSessionBackground
+  ensureTrialTokenBackground
 } from '@/infrastructure/messaging/background-client'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import {
@@ -192,15 +191,15 @@ const websiteConnectBusy = ref(false)
 /** Connect 失败/超时短提示（成功则条消失）。 */
 const websiteConnectError = ref('')
 /** Turnstile 失败 → 次级状态行（仅 failed，不含 pending） */
-const anonymousCaptchaRetryNeeded = ref(false)
+const turnstileCaptchaRetryNeeded = ref(false)
 /** 最近一次失败原因；旧状态无 reason 按 unreachable 呈现 */
-const anonymousCaptchaFailureReason = ref<AnonymousCaptchaFailureReason | null>(null)
+const turnstileCaptchaFailureReason = ref<TurnstileCaptchaFailureReason | null>(null)
 /** 冷却到期时刻 ISO；用于自愈定时器 */
-const anonymousCaptchaRetryAt = ref<string | null>(null)
+const turnstileCaptchaRetryAt = ref<string | null>(null)
 /** 未登录且尚无匿名会话（懒创建 pending） */
-const anonymousSessionPending = ref(false)
+const trialTokenPending = ref(false)
 /** 本挂载周期至多补触发一次后台匿名会话 */
-const ensureAnonymousBackgroundOnce = ref(false)
+const ensureTrialBackgroundOnce = ref(false)
 /** 冷却到期补触发定时器；新状态 / 卸载时清理 */
 let captchaRetryTimer: ReturnType<typeof setTimeout> | null = null
 /** invalid 退登后：全量回迁提示（flush 成败分文案） */
@@ -226,7 +225,7 @@ const preferredName = ref('')
 /** 扩展绑定账号 id（对照官网 UI 桥） */
 const extensionAccountId = ref<string | null>(null)
 /** 扩展当前是否匿名占位（异账号提示豁免） */
-const extensionIsAnonymous = ref(false)
+const extensionSignedInFormal = ref(false)
 
 /** handleSendTurn 定义前占位；定义后改写，供预填自动提交。 */
 let autoSubmitPrefillClue: (clueText: string) => void = () => {}
@@ -288,13 +287,13 @@ const {
 const cloudPreparationStatus = computed(() =>
   resolveCloudPreparationStatus({
     signedIn: signedIn.value,
-    anonymousSessionPending: anonymousSessionPending.value,
-    anonymousCaptchaRetryNeeded: anonymousCaptchaRetryNeeded.value
+    trialTokenPending: trialTokenPending.value,
+    turnstileCaptchaRetryNeeded: turnstileCaptchaRetryNeeded.value
   })
 )
 /** 失败态次级文案 key（timeout / unreachable） */
 const cloudPrepFailedCopyKey = computed(() =>
-  resolveCloudPrepFailedCopyKey(anonymousCaptchaFailureReason.value)
+  resolveCloudPrepFailedCopyKey(turnstileCaptchaFailureReason.value)
 )
 /** 门禁未挡 + 库未就绪时在首存空态仅展示 failed 次级文案 */
 const showCloudFailureInEmpty = computed(() => {
@@ -853,7 +852,7 @@ function handleSidePanelStorageChanged(
   handleRecallPrefillStorageChanged(changes, areaName)
   handleVaultMembershipStorageChanged(changes, areaName)
   handleVoiceRecallHandoffStorageChanged(changes, areaName)
-  if (areaName === 'local' && ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY in changes) {
+  if (areaName === 'local' && TURNSTILE_CAPTCHA_STATE_STORAGE_KEY in changes) {
     void loadGreetingIdentity()
   }
   if (areaName === 'local' && DEVICE_SESSION_STORAGE_KEY in changes) {
@@ -878,7 +877,7 @@ function scheduleCaptchaRetryIfNeeded(): void {
   if (cloudPreparationStatus.value !== 'failed') {
     return
   }
-  const retryAt = anonymousCaptchaRetryAt.value
+  const retryAt = turnstileCaptchaRetryAt.value
   if (!retryAt) {
     return
   }
@@ -888,7 +887,7 @@ function scheduleCaptchaRetryIfNeeded(): void {
   }
   captchaRetryTimer = setTimeout(() => {
     captchaRetryTimer = null
-    void ensureAnonymousSessionBackground().catch(() => {
+    void ensureTrialTokenBackground().catch(() => {
       // 忽略：后台触发失败不挡主路径
     })
   }, ms)
@@ -915,11 +914,11 @@ async function loadGreetingIdentity(): Promise<void> {
     if (!response.ok) {
       signedIn.value = null
       extensionAccountId.value = null
-      extensionIsAnonymous.value = false
-      anonymousCaptchaRetryNeeded.value = false
-      anonymousCaptchaFailureReason.value = null
-      anonymousCaptchaRetryAt.value = null
-      anonymousSessionPending.value = false
+      extensionSignedInFormal.value = false
+      turnstileCaptchaRetryNeeded.value = false
+      turnstileCaptchaFailureReason.value = null
+      turnstileCaptchaRetryAt.value = null
+      trialTokenPending.value = false
       showWebsiteAccountMismatch.value = false
       clearCaptchaRetryTimer()
       void refreshWebsiteConnectBanner(false)
@@ -928,15 +927,15 @@ async function loadGreetingIdentity(): Promise<void> {
     }
     signedIn.value = response.signedIn
     extensionAccountId.value = response.binding?.accountId?.trim() || null
-    extensionIsAnonymous.value = response.isAnonymous === true
-    anonymousCaptchaRetryNeeded.value = response.anonymousCaptchaRetryNeeded === true
-    anonymousCaptchaFailureReason.value =
-      response.anonymousCaptchaFailureReason === 'timeout' ||
-      response.anonymousCaptchaFailureReason === 'unreachable'
-        ? response.anonymousCaptchaFailureReason
+    extensionSignedInFormal.value = response.signedIn === true
+    turnstileCaptchaRetryNeeded.value = response.turnstileCaptchaRetryNeeded === true
+    turnstileCaptchaFailureReason.value =
+      response.turnstileCaptchaFailureReason === 'timeout' ||
+      response.turnstileCaptchaFailureReason === 'unreachable'
+        ? response.turnstileCaptchaFailureReason
         : null
-    anonymousCaptchaRetryAt.value = response.anonymousCaptchaRetryAt?.trim() || null
-    anonymousSessionPending.value = response.anonymousSessionPending === true
+    turnstileCaptchaRetryAt.value = response.turnstileCaptchaRetryAt?.trim() || null
+    trialTokenPending.value = response.trialTokenPending === true
     scheduleCaptchaRetryIfNeeded()
     void refreshWebsiteConnectBanner(response.signedIn)
     void refreshWebsiteAccountMismatch(response.signedIn)
@@ -953,26 +952,31 @@ async function loadGreetingIdentity(): Promise<void> {
   } catch {
     signedIn.value = null
     extensionAccountId.value = null
-    extensionIsAnonymous.value = false
-    anonymousCaptchaRetryNeeded.value = false
-    anonymousCaptchaFailureReason.value = null
-    anonymousCaptchaRetryAt.value = null
-    anonymousSessionPending.value = false
+    extensionSignedInFormal.value = false
+    turnstileCaptchaRetryNeeded.value = false
+    turnstileCaptchaFailureReason.value = null
+    turnstileCaptchaRetryAt.value = null
+    trialTokenPending.value = false
     showWebsiteAccountMismatch.value = false
     clearCaptchaRetryTimer()
   }
 }
 
-/** 绑定 OTP 成功：刷新账号态，并清掉会话里残留的试用尽提示。 */
-async function handleAnonymousBound(_payload: { branch: 'promote' | 'claim' }): Promise<void> {
-  await loadGreetingIdentity()
+/** 试用额度用尽：打开官网登录，并清掉会话里残留的登录提示。 */
+async function handleRequestSignInFromRecall(): Promise<void> {
   conversationTurns.value = conversationTurns.value.map(turn => {
-    if (turn.role !== 'assistant' || turn.showAnonymousPromote !== true) {
+    if (turn.role !== 'assistant' || turn.showTrialSignInPrompt !== true) {
       return turn
     }
-    const { showAnonymousPromote: _cleared, ...rest } = turn
+    const { showTrialSignInPrompt: _cleared, ...rest } = turn
     return rest
   })
+  try {
+    await authSignIn()
+  } catch {
+    // 打开登录页失败不挡主路径
+  }
+  await loadGreetingIdentity()
 }
 
 async function refreshSignOutRemapNotice(): Promise<void> {
@@ -990,8 +994,7 @@ async function refreshWebsiteAccountMismatch(extensionSignedIn: boolean): Promis
     showWebsiteAccountMismatch.value = isWebsiteAccountMismatch({
       extensionSignedIn,
       extensionAccountId: extensionAccountId.value,
-      websiteUserId: websiteId || null,
-      isAnonymous: extensionIsAnonymous.value
+      websiteUserId: websiteId || null
     })
   } catch {
     showWebsiteAccountMismatch.value = false
@@ -1291,13 +1294,14 @@ async function runRecall(
 
     const highlightClue = response.result.effectiveClue ?? response.result.clue
     const resultIds = collectResultIdsFromRecall(response.result)
-    /** 匿名试用配额用尽：绑定邮箱入口；与 deeperReadingTip 互斥 */
-    const showAnonymousPromote =
+    /** 试用配额用尽：登录入口；与 deeperReadingTip 互斥 */
+    const showTrialSignInPrompt =
       response.result.understandSource === 'rules_fallback' &&
-      response.result.understandErrorKind === 'anonymous_quota_exhausted'
+      (response.result.understandErrorKind === 'trial_quota_exhausted' ||
+        response.result.understandErrorKind === 'anonymous_quota_exhausted')
     /** rules_fallback 结果轻提示；按失败 kind 诚实归因；断网 omit LLM（source=rules）不叠 */
     const deeperReadingTip =
-      response.result.understandSource === 'rules_fallback' && !showAnonymousPromote
+      response.result.understandSource === 'rules_fallback' && !showTrialSignInPrompt
         ? resolveDeeperReadingTip(
             response.result.understandErrorKind ?? 'unknown',
             t,
@@ -1305,9 +1309,7 @@ async function runRecall(
           )
         : null
     const deeperReadingTipFields = deeperReadingTip !== null ? { deeperReadingTip } : {}
-    const anonymousPromoteFields = showAnonymousPromote
-      ? { showAnonymousPromote: true as const }
-      : {}
+    const trialSignInFields = showTrialSignInPrompt ? { showTrialSignInPrompt: true as const } : {}
     /** 超长线索截断轻提示；与 deeperReadingTip 可叠加 */
     const clueTruncatedTipFields =
       response.result.clueTruncated === true
@@ -1395,7 +1397,7 @@ async function runRecall(
           text: listReply.text,
           ...contextStatusFields,
           ...deeperReadingTipFields,
-          ...anonymousPromoteFields,
+          ...trialSignInFields,
           ...clueTruncatedTipFields,
           ...(understandingEcho ? { understandingEcho } : {}),
           candidateCards: rankedCards,
@@ -1442,7 +1444,7 @@ async function runRecall(
           text: listReply.text,
           ...contextStatusFields,
           ...deeperReadingTipFields,
-          ...anonymousPromoteFields,
+          ...trialSignInFields,
           ...clueTruncatedTipFields,
           ...(understandingEcho ? { understandingEcho } : {}),
           candidateCards,
@@ -1472,7 +1474,7 @@ async function runRecall(
           text: portraitView.empty ? portraitView.emptyText : portraitView.introText,
           ...contextStatusFields,
           ...deeperReadingTipFields,
-          ...anonymousPromoteFields,
+          ...trialSignInFields,
           ...clueTruncatedTipFields,
           portraitSummaryView: portraitView,
           allowDismiss: false
@@ -1563,7 +1565,7 @@ async function runRecall(
           ...(emptyFuelSegments && preferEmptyFuelCopy ? { textSegments: emptyFuelSegments } : {}),
           ...contextStatusFields,
           ...deeperReadingTipFields,
-          ...anonymousPromoteFields,
+          ...trialSignInFields,
           ...clueTruncatedTipFields,
           ...(understandingEcho ? { understandingEcho } : {}),
           ...('recallFramingFacts' in missReply && missReply.recallFramingFacts !== undefined
@@ -1921,11 +1923,11 @@ onMounted(() => {
     await loadGreetingIdentity()
     // pending 或失败态：挂载补触发后台匿名会话（每挂载至多一次；冷却由 provider 把关）
     if (
-      (anonymousSessionPending.value || anonymousCaptchaRetryNeeded.value) &&
-      !ensureAnonymousBackgroundOnce.value
+      (trialTokenPending.value || turnstileCaptchaRetryNeeded.value) &&
+      !ensureTrialBackgroundOnce.value
     ) {
-      ensureAnonymousBackgroundOnce.value = true
-      void ensureAnonymousSessionBackground().catch(() => {
+      ensureTrialBackgroundOnce.value = true
+      void ensureTrialTokenBackground().catch(() => {
         // 忽略：后台触发失败不挡主路径；状态行仍可由 GET_AUTH_STATE 刷新
       })
     }
@@ -2027,7 +2029,7 @@ onUnmounted(() => {
       :stalled="coldStartGateStalled"
       :read-failed="coldStartStatusReadFailed"
       :cloud-status="cloudPreparationStatus"
-      :cloud-failure-reason="anonymousCaptchaFailureReason"
+      :cloud-failure-reason="turnstileCaptchaFailureReason"
       @skip="skipColdStartGateForSession"
       @retry="retryColdStartStatusRefresh"
     />
@@ -2369,7 +2371,7 @@ onUnmounted(() => {
           @open-behavior-import-settings="handleOpenBehaviorImportSettings"
           @open-ai-settings="handleOpenAiSettings"
           @open-account-settings="handleOpenAccountSettings"
-          @anonymous-bound="handleAnonymousBound"
+          @request-sign-in="handleRequestSignInFromRecall"
           @retry-turn="handleRetryTurn"
         />
       </div>

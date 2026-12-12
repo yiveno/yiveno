@@ -21,6 +21,7 @@ import {
 } from './extension-device-auth-matrix'
 import { clearDeviceAuthCache, setDeviceAuthCacheForTests } from '../middleware/device-auth'
 import { issueDeviceToken } from '../services/auth/device-token-kv'
+import { createTrialToken, putTrialTokenRecord } from '../services/auth/trial-token-kv'
 import type { Env } from '../types/env'
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -310,9 +311,12 @@ describe('声明表 ↔ 路由注册段中间件（逐端点绑定）', () => {
         const rejectSource = endpoint.anonymousRejectFile
           ? readFileSync(join(SRC_ROOT, endpoint.anonymousRejectFile), 'utf8')
           : source
+        // C2：匿名拒绝集中在 deviceAuth；路由/handler 可另挂 rejectIfAnonymous
+        const deviceAuthSource = readFileSync(join(SRC_ROOT, 'middleware/device-auth.ts'), 'utf8')
         const hasReject =
           rejectSource.includes('rejectIfAnonymous') ||
-          rejectSource.includes('anonymous_not_allowed')
+          rejectSource.includes('anonymous_not_allowed') ||
+          deviceAuthSource.includes('anonymous_not_allowed')
         expect(hasReject).toBe(true)
       }
     }
@@ -421,17 +425,29 @@ describe('运行时遍历声明表：正式 / 匿名 device token', () => {
         const isRevokeSelf = endpoint.path === '/api/auth/device-revoke-self'
         const formal = await issueDeviceToken(env, {
           userId: formalUser,
-          isAnonymous: false,
           installId: isRevokeSelf ? 'matrix-formal-revoke-once' : 'matrix-formal-install'
         })
         const anon = await issueDeviceToken(env, {
           userId: anonUser,
-          isAnonymous: true,
           installId: isRevokeSelf ? 'matrix-anon-revoke-once' : 'matrix-anon-install'
         })
         expect(formal.ok, `${endpoint.path} 签发正式 token`).toBe(true)
         expect(anon.ok, `${endpoint.path} 签发匿名 token`).toBe(true)
         if (!formal.ok || !anon.ok) continue
+        // 矩阵「匿名」= 遗留 isAnonymousAtIssue（新签发不再写该字段）
+        {
+          const { getDeviceTokenRecord, putDeviceTokenRecord } =
+            await import('../services/auth/device-token-kv')
+          const rec = await getDeviceTokenRecord(env, anon.deviceToken)
+          expect(rec, `${endpoint.path} anon record`).toBeTruthy()
+          if (rec) {
+            const put = await putDeviceTokenRecord(env, anon.deviceToken, {
+              ...rec,
+              isAnonymousAtIssue: true
+            })
+            expect(put.ok, `${endpoint.path} plant anon flag`).toBe(true)
+          }
+        }
         clearDeviceAuthCache()
 
         if (endpoint.middlewareLiteral === 'none' || endpoint.anonymous === 'n/a') {
@@ -503,6 +519,87 @@ describe('运行时遍历声明表：正式 / 匿名 device token', () => {
           expect(anonErr, `${endpoint.path} 匿名 allow 不得 anonymous_not_allowed`).not.toBe(
             'anonymous_not_allowed'
           )
+        }
+      }
+    },
+    { timeout: 60_000 }
+  )
+})
+
+describe('批 D 契约 d：试用令牌矩阵（device 拒 ytt_；放行面仅 AI 三端点）', () => {
+  beforeEach(() => {
+    clearDeviceAuthCache()
+    setDeviceAuthCacheForTests(null)
+    installOfflineFetchStub()
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    clearDeviceAuthCache()
+    setDeviceAuthCacheForTests(null)
+  })
+
+  test('声明表：trial allow 闭集 = hosted/complete · hosted/quota · embed', () => {
+    const allow = EXTENSION_DEVICE_AUTH_MATRIX.filter(
+      ep => (ep.trialToken ?? 'forbid_403') === 'allow'
+    )
+      .map(ep => ep.path)
+      .sort()
+    expect(allow).toEqual(
+      ['/api/ai/embed', '/api/ai/hosted/complete', '/api/ai/hosted/quota'].sort()
+    )
+    for (const ep of allow.map(p => EXTENSION_DEVICE_AUTH_MATRIX.find(e => e.path === p)!)) {
+      expect(ep.middlewareLiteral).toBe('deviceAuthOrTrialAuth')
+      expect(ep.allowedTokens).toContain('trial')
+    }
+  })
+
+  test(
+    '逐端点：ytt_ → allow 不得 trial_token_not_allowed；其余 device 门 403',
+    async () => {
+      const kv = createKvMock()
+      const env = createBaseEnv({ AI_USAGE_KV: kv })
+      const trialToken = createTrialToken()
+      const put = await putTrialTokenRecord(env, trialToken, {
+        installId: 'matrix-trial-install',
+        createdAt: new Date().toISOString(),
+        hostedUsed: 0,
+        embedUsed: 0
+      })
+      expect(put.ok).toBe(true)
+
+      const app = createApp()
+
+      for (const endpoint of EXTENSION_DEVICE_AUTH_MATRIX) {
+        if (endpoint.middlewareLiteral === 'none') continue
+
+        const policy = endpoint.trialToken ?? 'forbid_403'
+        const reqBody = defaultBody(endpoint)
+        const init: RequestInit = {
+          method: endpoint.method,
+          headers: {
+            authorization: `Bearer ${trialToken}`,
+            'content-type': 'application/json'
+          }
+        }
+        if (reqBody !== undefined) init.body = reqBody
+
+        clearDeviceAuthCache()
+        const res = await requestWithCap(
+          app,
+          endpoint.path,
+          init,
+          env,
+          `${endpoint.method} ${endpoint.path} trial`
+        )
+        const err = await parseError(res)
+
+        if (policy === 'allow') {
+          expect(err, `${endpoint.path} 试用 allow`).not.toBe('trial_token_not_allowed')
+          expect(err, `${endpoint.path} 试用 allow`).not.toBe('invalid_token')
+        } else {
+          expect(res.status, `${endpoint.path} 试用应 403`).toBe(403)
+          expect(err).toBe('trial_token_not_allowed')
         }
       }
     },

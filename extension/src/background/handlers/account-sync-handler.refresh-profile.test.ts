@@ -2,28 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   getAccountBindingMock,
-  getAuthSessionMock,
-  setAuthSessionMock,
-  refreshAuthProfileFieldsMock,
-  refreshAuthSessionMock
+  getDeviceSessionMock,
+  setDeviceSessionMock,
+  fetchAccountPreferredNameMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
-  getAuthSessionMock: vi.fn(),
-  setAuthSessionMock: vi.fn(),
-  refreshAuthProfileFieldsMock: vi.fn(),
-  refreshAuthSessionMock: vi.fn()
-}))
-
-vi.mock('@/infrastructure/identity/auth-session-service', () => ({
-  clearAuthSession: vi.fn(),
-  getAuthSession: getAuthSessionMock,
-  setAuthSession: setAuthSessionMock
+  getDeviceSessionMock: vi.fn(),
+  setDeviceSessionMock: vi.fn(),
+  fetchAccountPreferredNameMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
-  getDeviceSession: vi.fn(async () => null),
+  getDeviceSession: getDeviceSessionMock,
   clearDeviceSession: vi.fn(),
-  setDeviceSession: vi.fn()
+  setDeviceSession: setDeviceSessionMock
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -36,6 +28,10 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: vi.fn(async () => ({ enabled: false })),
   patchSyncPrefs: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/account-profile-api-client', () => ({
+  fetchAccountPreferredName: fetchAccountPreferredNameMock
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
@@ -53,14 +49,12 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   replaceRemoteWithLocalItems: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/extension-oauth', () => ({
-  refreshAuthSession: refreshAuthSessionMock,
-  refreshAuthProfileFields: refreshAuthProfileFieldsMock
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  clearAuthValidationTimestamp: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
-  clearAuthValidationTimestamp: vi.fn(),
-  revalidateAuthSession: vi.fn()
+vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
+  clearLegacyAuthSessionIfNeeded: vi.fn(async () => ({ cleared: false }))
 }))
 
 vi.mock('@/application/identity/orphan-owner-buckets', () => ({
@@ -79,9 +73,24 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
+vi.mock('@/infrastructure/logging/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+}))
+
 import { handleRefreshAuthProfile } from '@/background/handlers/account-sync-handler'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
+
+const device = {
+  deviceToken: 'ydt_' + 't'.repeat(64),
+  deviceId: '33333333-3333-4333-8333-333333333333',
+  userId: accountId,
+  email: 'old@example.com',
+  avatarUrl: 'https://example.com/a.png',
+  displayName: '奇文',
+  preferredName: '旧称',
+  createdAt: '2026-08-01T00:00:00.000Z'
+}
 
 describe('handleRefreshAuthProfile', () => {
   beforeEach(() => {
@@ -90,13 +99,8 @@ describe('handleRefreshAuthProfile', () => {
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
     })
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'at',
-      refreshToken: 'rt',
-      userId: accountId,
-      expiresAt: Math.floor(Date.now() / 1000) + 3600,
-      email: 'old@example.com'
-    })
+    getDeviceSessionMock.mockResolvedValue(device)
+    fetchAccountPreferredNameMock.mockResolvedValue('新称')
   })
 
   it('未登录 → SYNC_NOT_AUTHENTICATED', async () => {
@@ -108,34 +112,30 @@ describe('handleRefreshAuthProfile', () => {
     }
   })
 
-  it('getUser 成功则写回 session 并返回头像', async () => {
-    refreshAuthProfileFieldsMock.mockResolvedValue({
-      accessToken: 'at',
-      refreshToken: 'rt',
-      userId: accountId,
-      expiresAt: Math.floor(Date.now() / 1000) + 3600,
-      email: 'u@example.com',
-      avatarUrl: 'https://example.com/a.png',
-      displayName: '奇文'
-    })
-
+  it('有 device：返回本机资料并刷新称呼', async () => {
     const result = await handleRefreshAuthProfile()
     expect(result).toEqual({
       ok: true,
-      email: 'u@example.com',
+      email: 'old@example.com',
       avatarUrl: 'https://example.com/a.png',
-      displayName: '奇文'
+      displayName: '奇文',
+      preferredName: '新称'
     })
-    expect(setAuthSessionMock).toHaveBeenCalled()
+    expect(setDeviceSessionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ preferredName: '新称' })
+    )
   })
 
-  it('getUser 失败 → AUTH_PROFILE_REFRESH_FAILED', async () => {
-    refreshAuthProfileFieldsMock.mockResolvedValue(null)
+  it('拉称呼失败仍返回本机资料', async () => {
+    fetchAccountPreferredNameMock.mockRejectedValue(new Error('network'))
     const result = await handleRefreshAuthProfile()
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.errorCode).toBe('AUTH_PROFILE_REFRESH_FAILED')
-    }
-    expect(setAuthSessionMock).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      ok: true,
+      email: 'old@example.com',
+      avatarUrl: 'https://example.com/a.png',
+      displayName: '奇文',
+      preferredName: '旧称'
+    })
+    expect(setDeviceSessionMock).not.toHaveBeenCalled()
   })
 })

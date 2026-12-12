@@ -104,12 +104,12 @@ describe('verifySupabaseAccessToken', () => {
       user: {
         id: '63f46a67-9083-418e-a693-f576e47cc4a9',
         email: 'user@example.com',
-        isAnonymous: false
+        supabaseAuthAnonymous: false
       }
     })
   })
 
-  test('getClaims 含 is_anonymous:true → isAnonymous true', async () => {
+  test('getClaims 含 is_anonymous:true → supabaseAuthAnonymous true', async () => {
     jest.spyOn(supabaseJs, 'createClient').mockReturnValue({
       auth: {
         getClaims: async () => ({
@@ -135,7 +135,7 @@ describe('verifySupabaseAccessToken', () => {
       user: {
         id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
         email: null,
-        isAnonymous: true
+        supabaseAuthAnonymous: true
       }
     })
   })
@@ -235,7 +235,7 @@ describe('verifySupabaseAccessToken', () => {
     expect(result).toEqual({ ok: false, reason: 'auth_unreachable' })
   })
 
-  test('AN3：匿名 claims 含 email:"" → ok，email null，isAnonymous true', async () => {
+  test('AN3：匿名 claims 含 email:"" → ok，email null，supabaseAuthAnonymous true', async () => {
     jest.spyOn(supabaseJs, 'createClient').mockReturnValue({
       auth: {
         getClaims: async () => ({
@@ -262,12 +262,12 @@ describe('verifySupabaseAccessToken', () => {
       user: {
         id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
         email: null,
-        isAnonymous: true
+        supabaseAuthAnonymous: true
       }
     })
   })
 
-  test('AN3：非匿名 claims 含 email:"" → ok，email null，isAnonymous false', async () => {
+  test('AN3：非匿名 claims 含 email:"" → ok，email null，supabaseAuthAnonymous false', async () => {
     jest.spyOn(supabaseJs, 'createClient').mockReturnValue({
       auth: {
         getClaims: async () => ({
@@ -293,7 +293,7 @@ describe('verifySupabaseAccessToken', () => {
       user: {
         id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
         email: null,
-        isAnonymous: false
+        supabaseAuthAnonymous: false
       }
     })
   })

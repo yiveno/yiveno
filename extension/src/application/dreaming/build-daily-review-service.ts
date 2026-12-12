@@ -6,7 +6,6 @@
 import { buildDailyReview, partitionNotesByLocalDay } from '@/core/dreaming/build-daily-review'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { GetDailyReviewResponse } from '@/core/messaging/daily-review-messages'
-import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -37,10 +36,9 @@ export async function buildDailyReviewForCurrentOwner(): Promise<GetDailyReviewR
   const ownerId = await getCurrentOwnerId()
   const settings = await getUserSettings()
   const aiFeaturesEnabled = settings.aiFeaturesEnabled
-  // 与编译门对齐：无 Worker token 或匿名 device → not_signed_in（服务端亦拒匿名 dreaming）
-  const [accessToken, device] = await Promise.all([getWorkerApiAccessToken(), getDeviceSession()])
-  const compileBlockedReason =
-    !accessToken || device?.isAnonymous === true ? ('not_signed_in' as const) : null
+  // 与编译门对齐：无 Worker token → not_signed_in（残留匿名由 clearLegacy / deviceAuth 拒）
+  const accessToken = await getWorkerApiAccessToken()
+  const compileBlockedReason = !accessToken ? ('not_signed_in' as const) : null
 
   const [notes, totalNotes, linkRows] = await Promise.all([
     memoryNotesRepository.listByOwnerUpdated({

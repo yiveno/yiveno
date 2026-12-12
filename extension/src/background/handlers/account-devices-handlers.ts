@@ -60,9 +60,6 @@ async function requireFormalDeviceAccess(): Promise<
   if (!device?.deviceToken) {
     return { ok: false, errorCode: 'ACCOUNT_DEVICES_NOT_SIGNED_IN' }
   }
-  if (device.isAnonymous === true) {
-    return { ok: false, errorCode: 'ACCOUNT_DEVICES_NOT_SIGNED_IN' }
-  }
   const accessToken = await getWorkerApiAccessToken()
   if (!accessToken) {
     return { ok: false, errorCode: 'ACCOUNT_DEVICES_NOT_SIGNED_IN' }
@@ -181,7 +178,7 @@ export async function handleCreateBillingPortalSession(): Promise<CreateBillingP
   const startedAt = flowStart('Subscription', 'CREATE_BILLING_PORTAL_SESSION')
   try {
     const device = await getDeviceSession()
-    if (!device?.deviceToken || device.isAnonymous === true) {
+    if (!device?.deviceToken) {
       return { ok: false, errorCode: 'BILLING_PORTAL_FAILED', error: 'not_signed_in' }
     }
     const accessToken = await getWorkerApiAccessToken()

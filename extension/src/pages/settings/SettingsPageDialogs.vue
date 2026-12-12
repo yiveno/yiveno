@@ -5,7 +5,6 @@ import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
-import BindOtpModal from '@/pages/shared/BindOtpModal.vue'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
@@ -16,8 +15,6 @@ const signOutDescribedById = useId()
 
 const {
   accountEmail,
-  bindOtpModalOpen,
-  closeBindOtpModal,
   closeConfirmDialog,
   closeDeleteAccountDialog,
   closeSignOutClearConfirm,
@@ -47,7 +44,6 @@ const {
   dismissDeleteAfterExport,
   exportBeforeSignOutAfterFlushFail,
   exportWorking,
-  handleBindOtpSuccess,
   loginMigrationAction,
   loginMigrationBookmarkCount,
   loginMigrationDeleteAfterExportOpen,
@@ -91,12 +87,6 @@ const {
     @delete="runLoginMigrationDelete"
     @dismiss-delete-after-export="dismissDeleteAfterExport"
     @confirm-delete-after-export="runLoginMigrationDelete"
-  />
-
-  <BindOtpModal
-    :open="bindOtpModalOpen"
-    @close="closeBindOtpModal"
-    @success="handleBindOtpSuccess"
   />
 
   <AppModal

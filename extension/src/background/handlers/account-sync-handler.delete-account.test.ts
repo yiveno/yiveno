@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
-  clearAuthSessionMock,
   getAccountBindingMock,
   clearAccountBindingMock,
+  clearDeviceSessionMock,
   patchSyncPrefsMock,
   purgeOwnerLocalDataMock,
-  getAuthSessionMock,
+  getDeviceSessionMock,
   deleteRemoteAccountMock,
   clearPrivacyPrefsMock,
   ensureMemoryCloudSyncAlarmMock,
@@ -14,12 +14,12 @@ const {
   openWebsiteLogoutFromExtensionMock,
   invalidateBookmarkSyncAlignmentCacheMock
 } = vi.hoisted(() => ({
-  clearAuthSessionMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
   clearAccountBindingMock: vi.fn(),
+  clearDeviceSessionMock: vi.fn(async () => undefined),
   patchSyncPrefsMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
-  getAuthSessionMock: vi.fn(),
+  getDeviceSessionMock: vi.fn(),
   deleteRemoteAccountMock: vi.fn(),
   clearPrivacyPrefsMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
@@ -28,15 +28,9 @@ const {
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
 }))
 
-vi.mock('@/infrastructure/identity/auth-session-service', () => ({
-  clearAuthSession: clearAuthSessionMock,
-  getAuthSession: getAuthSessionMock,
-  setAuthSession: vi.fn()
-}))
-
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
-  getDeviceSession: vi.fn(async () => null),
-  clearDeviceSession: vi.fn(async () => undefined),
+  getDeviceSession: getDeviceSessionMock,
+  clearDeviceSession: clearDeviceSessionMock,
   setDeviceSession: vi.fn()
 }))
 
@@ -94,14 +88,12 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   replaceRemoteWithLocalItems: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/extension-oauth', () => ({
-  refreshAuthSession: vi.fn(),
-  refreshAuthProfileFields: vi.fn()
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  clearAuthValidationTimestamp: vi.fn(async () => undefined)
 }))
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
-  clearAuthValidationTimestamp: vi.fn(async () => undefined),
-  revalidateAuthSession: vi.fn(async () => ({ status: 'skipped' }))
+vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
+  clearLegacyAuthSessionIfNeeded: vi.fn(async () => ({ cleared: false }))
 }))
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
@@ -136,16 +128,15 @@ describe('handleDeleteAccount', () => {
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
     })
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'at',
-      refreshToken: 'rt',
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 't'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      expiresAt: Math.floor(Date.now() / 1000) + 3600
+      createdAt: '2026-08-01T00:00:00.000Z'
     })
     deleteRemoteAccountMock.mockResolvedValue({ deletedItems: 3, deletedBackups: 1 })
     purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
     clearPrivacyPrefsMock.mockResolvedValue(undefined)
-    clearAuthSessionMock.mockResolvedValue(undefined)
     clearAccountBindingMock.mockResolvedValue(undefined)
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
@@ -168,13 +159,13 @@ describe('handleDeleteAccount', () => {
       deletedBackups: 1,
       clearedLocalCount: 2
     })
-    expect(deleteRemoteAccountMock).toHaveBeenCalledWith('at')
+    expect(deleteRemoteAccountMock).toHaveBeenCalledWith('ydt_' + 't'.repeat(64))
     expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(accountId, {
       clearGlobalPrivacyCaches: true
     })
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(clearPrivacyPrefsMock).toHaveBeenCalled()
-    expect(clearAuthSessionMock).toHaveBeenCalled()
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
     expect(patchSyncPrefsMock).toHaveBeenCalledWith({ enabled: false })
     expect(openWebsiteLogoutFromExtensionMock).toHaveBeenCalled()
@@ -189,6 +180,6 @@ describe('handleDeleteAccount', () => {
       error: 'account_delete_failed'
     })
     expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
-    expect(clearAuthSessionMock).not.toHaveBeenCalled()
+    expect(clearDeviceSessionMock).not.toHaveBeenCalled()
   })
 })

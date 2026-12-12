@@ -1205,9 +1205,6 @@
   "settings_account_devices_unauthorized": {
     "message": "Session expired or invalid. Sign in again, then retry."
   },
-  "settings_account_devices_anonymous_not_allowed": {
-    "message": "Device management needs a signed-in account (not trial)."
-  },
   "settings_account_devices_unavailable": {
     "message": "Device service is temporarily unavailable. Try again shortly."
   },
@@ -1232,7 +1229,6 @@
   "settings_usage_manage_plan_not_pro": {
     "message": "Plan management needs an active Pro plan"
   },
-
   "settings_usage_view_plans": {
     "message": "View plans"
   },
@@ -1911,106 +1907,6 @@
         "content": "$2"
       }
     }
-  },
-  "settings_promote_email_label": {
-    "message": "Email"
-  },
-  "settings_promote_email_placeholder": {
-    "message": "you@example.com"
-  },
-  "settings_promote_error_invalid_email": {
-    "message": "That doesn't look like a valid email."
-  },
-  "settings_promote_error_failed": {
-    "message": "Couldn't bind that email. Check your connection and try again."
-  },
-  "settings_promote_error_not_anonymous": {
-    "message": "This account is already signed in with an email."
-  },
-  "bind_otp_modal_title": {
-    "message": "Bind email"
-  },
-  "bind_otp_modal_description": {
-    "message": "We'll send a code to confirm it's you. Then you can keep finding on Free."
-  },
-  "bind_otp_modal_trigger": {
-    "message": "Bind email"
-  },
-  "bind_otp_modal_success_promote": {
-    "message": "You're on Free now. Monthly clue-help allowance unlocked."
-  },
-  "bind_otp_modal_success_claim": {
-    "message": "You're signed in to that account. If you have local saves, we may ask about moving them next."
-  },
-  "bind_otp_modal_done": {
-    "message": "Done"
-  },
-  "settings_bind_send_code": {
-    "message": "Send code"
-  },
-  "settings_bind_code_label": {
-    "message": "Verification code"
-  },
-  "settings_bind_code_placeholder": {
-    "message": "8-digit code"
-  },
-  "settings_bind_verify": {
-    "message": "Verify and continue"
-  },
-  "settings_bind_verifying": {
-    "message": "Verifying…"
-  },
-  "settings_bind_sending": {
-    "message": "Sending…"
-  },
-  "settings_bind_resend": {
-    "message": "Resend code"
-  },
-  "settings_bind_resend_cooldown": {
-    "message": "Resend in $1s",
-    "placeholders": {
-      "SECONDS": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_bind_captcha_retry": {
-    "message": "Complete verification and resend"
-  },
-  "settings_bind_error_rate_limited": {
-    "message": "Too many sends. Wait a bit and try again."
-  },
-  "settings_bind_error_invalid_code": {
-    "message": "That code is incorrect. $1 attempts left.",
-    "placeholders": {
-      "REMAINING": {
-        "content": "$1"
-      }
-    }
-  },
-  "settings_bind_error_too_many_attempts": {
-    "message": "Too many attempts. That code is void — request a new one."
-  },
-  "settings_bind_error_code_expired": {
-    "message": "That code expired or is no longer valid. Request a new one."
-  },
-  "settings_bind_error_captcha": {
-    "message": "Verification needed before we can send a code."
-  },
-  "settings_bind_error_captcha_not_configured": {
-    "message": "Email verification is temporarily unavailable on our side. Try again later."
-  },
-  "settings_bind_error_email_conflict": {
-    "message": "That email was just bound. Verify again with a new code."
-  },
-  "settings_bind_error_claim_user_not_found": {
-    "message": "That account no longer exists. Verify again with a new code."
-  },
-  "settings_bind_error_device_limit": {
-    "message": "This account already has 20 devices. Remove an old one on the website, then try again."
-  },
-  "settings_bind_error_failed": {
-    "message": "Couldn't finish binding. Check your connection and try again."
   },
   "settings_account_sign_out": {
     "message": "Sign out"
@@ -3654,9 +3550,6 @@
   "sidepanel_recall_deeper_reading_quota_monthly_no_numbers": {
     "message": "This month's clue-help allowance is used up. Using on-device rules instead. It resets next month."
   },
-  "sidepanel_recall_anonymous_promote_copy": {
-    "message": "Your trial of 15 clue-help uses is up. Bind an email to keep going on Free."
-  },
   "sidepanel_recall_deeper_reading_quota_daily": {
     "message": "Today's clue-help allowance is used up ($DAILY_USED$/$DAILY_LIMIT$). Using on-device rules instead. It resets tomorrow.",
     "placeholders": {
@@ -4787,5 +4680,9 @@
   },
   "settings_personalization_trust_expired": {
     "message": "No longer current"
+  },
+  "sidepanel_recall_trial_sign_in_copy": {
+    "message": "Trial cloud finds used up. Sign in to keep going with your account.",
+    "description": "Side Panel: trial LLM quota exhausted → sign-in CTA"
   }
 }

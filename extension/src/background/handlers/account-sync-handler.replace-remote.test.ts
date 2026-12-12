@@ -5,7 +5,7 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 const {
   getAccountBindingMock,
   getOrCreateLocalProfileMock,
-  getAuthSessionMock,
+  getDeviceSessionMock,
   patchSyncPrefsMock,
   remapOwnerIdMock,
   listAllByOwnerIdMock,
@@ -16,7 +16,7 @@ const {
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
-  getAuthSessionMock: vi.fn(),
+  getDeviceSessionMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
   remapOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
@@ -26,14 +26,8 @@ const {
   fetchRemoteSyncStatusMock: vi.fn()
 }))
 
-vi.mock('@/infrastructure/identity/auth-session-service', () => ({
-  clearAuthSession: vi.fn(),
-  getAuthSession: getAuthSessionMock,
-  setAuthSession: vi.fn()
-}))
-
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
-  getDeviceSession: vi.fn(async () => null),
+  getDeviceSession: getDeviceSessionMock,
   clearDeviceSession: vi.fn(),
   setDeviceSession: vi.fn()
 }))
@@ -83,13 +77,12 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   replaceRemoteWithLocalItems: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/extension-oauth', () => ({
-  refreshAuthSession: vi.fn()
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  clearAuthValidationTimestamp: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
-  clearAuthValidationTimestamp: vi.fn(),
-  revalidateAuthSession: vi.fn()
+vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
+  clearLegacyAuthSessionIfNeeded: vi.fn(async () => ({ cleared: false }))
 }))
 
 vi.mock('@/infrastructure/browser/website-page', () => ({
@@ -145,11 +138,11 @@ describe('handleSyncReplaceWithRemote', () => {
       localProfileId,
       createdAt: '2026-08-01T00:00:00.000Z'
     })
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'at',
-      refreshToken: 'rt',
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 't'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      expiresAt: Math.floor(Date.now() / 1000) + 3600
+      createdAt: '2026-08-01T00:00:00.000Z'
     })
     patchSyncPrefsMock.mockResolvedValue({ enabled: true })
     remapOwnerIdMock.mockResolvedValue(0)

@@ -57,31 +57,17 @@ describe('AN5：probeExtensionAuthStatus 匿名豁免', () => {
     })
   }
 
-  it('扩展匿名占位 → anonymous_placeholder', async () => {
+  it('扩展残留匿名（STATUS_PROBE 报 signedIn false）→ signed_out', async () => {
     stubSendMessage({
       ok: true,
-      signedIn: true,
-      userId: 'A',
-      isAnonymous: true
+      signedIn: false
     })
     await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
-      kind: 'anonymous_placeholder',
-      userId: 'A'
+      kind: 'signed_out'
     })
   })
 
-  it('扩展真实其它账号（含缺 isAnonymous）→ other_account', async () => {
-    stubSendMessage({
-      ok: true,
-      signedIn: true,
-      userId: 'A',
-      isAnonymous: false
-    })
-    await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
-      kind: 'other_account',
-      userId: 'A'
-    })
-
+  it('扩展真实其它账号 → other_account', async () => {
     stubSendMessage({
       ok: true,
       signedIn: true,
@@ -97,8 +83,7 @@ describe('AN5：probeExtensionAuthStatus 匿名豁免', () => {
     stubSendMessage({
       ok: true,
       signedIn: true,
-      userId: 'same',
-      isAnonymous: false
+      userId: 'same'
     })
     await expect(probeExtensionAuthStatus('ext-id', 'same')).resolves.toEqual({
       kind: 'same_account',
@@ -112,7 +97,6 @@ describe('AN5：probeExtensionAuthStatus 匿名豁免', () => {
       ok: true,
       signedIn: true,
       userId: 'same',
-      isAnonymous: false,
       deviceId
     })
     await expect(probeExtensionAuthStatus('ext-id', 'same')).resolves.toEqual({
@@ -123,22 +107,17 @@ describe('AN5：probeExtensionAuthStatus 匿名豁免', () => {
 
     stubSendMessage({
       ok: true,
-      signedIn: true,
-      userId: 'A',
-      isAnonymous: true,
+      signedIn: false,
       deviceId: `  ${deviceId}  `
     })
     await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
-      kind: 'anonymous_placeholder',
-      userId: 'A',
-      deviceId
+      kind: 'signed_out'
     })
 
     stubSendMessage({
       ok: true,
       signedIn: true,
       userId: 'A',
-      isAnonymous: false,
       deviceId: 'x'.repeat(65)
     })
     await expect(probeExtensionAuthStatus('ext-id', 'B')).resolves.toEqual({
@@ -231,11 +210,10 @@ describe('registerAndHandoffDeviceToExtension：按扩展基址注册 + token �
   }
 
   it('用 probed 基址发 register 且 body 带 installId；handoff device_token_rejected 时回滚', async () => {
+    // 残留匿名由扩展报 signedIn:false；仍带回 apiBaseUrl / installId 供 register
     const probeResponse = {
       ok: true,
-      signedIn: true,
-      userId: 'anon',
-      isAnonymous: true,
+      signedIn: false,
       apiBaseUrl: 'http://127.0.0.1:8787',
       installId: '11111111-1111-4111-8111-111111111111'
     }
@@ -258,7 +236,6 @@ describe('registerAndHandoffDeviceToExtension：按扩展基址注册 + token �
             email: null,
             displayName: null,
             avatarUrl: null,
-            isAnonymous: false,
             uninstallRevokeToken: null
           }
         }),
@@ -327,7 +304,6 @@ describe('registerAndHandoffDeviceToExtension：按扩展基址注册 + token �
             email: null,
             displayName: null,
             avatarUrl: null,
-            isAnonymous: false,
             uninstallRevokeToken: null
           }
         }),

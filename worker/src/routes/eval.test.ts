@@ -54,7 +54,7 @@ describe('POST /api/eval/mint-session', () => {
     expect(data.error).toBe('unauthorized')
   })
 
-  test('对 token → 200，只返回 accessToken 与 userId', async () => {
+  test('对 token → 200，返回 deviceToken（accessToken 兼容别名）与 userId', async () => {
     const userId = '11111111-1111-4111-8111-111111111111'
     const response = await handleEvalMintSession(
       {
@@ -67,21 +67,16 @@ describe('POST /api/eval/mint-session', () => {
         lookup: async () => ({ found: true, userId }),
         issue: async () => ({
           ok: true,
-          session: {
-            accessToken: 'minted-access',
-            refreshToken: 'minted-refresh',
-            userId,
-            email: 'retrieval-ablation-local@yiveno.dev',
-            expiresAt: null,
-            sessionId: null
-          }
+          deviceToken: 'ydt_' + 'm'.repeat(64),
+          userId
         })
       }
     )
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     const data = (await response.json()) as Record<string, unknown>
-    expect(data.accessToken).toBe('minted-access')
+    expect(data.deviceToken).toBe('ydt_' + 'm'.repeat(64))
+    expect(data.accessToken).toBe(data.deviceToken)
     expect(data.userId).toBe(userId)
     expect(data.refreshToken).toBeUndefined()
   })

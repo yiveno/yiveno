@@ -1,15 +1,12 @@
 /**
- * 写入新 device 会话并清旧 Supabase 会话键。
- * claim（OTP 认领）与官网 handoff 匿名覆盖共用；binding 仅在换账号时写入。
- * 调用方负责：旧 token 撤销、clearAnonExchange401Backoff、迁移门闸触发。
+ * 写入新 device 会话。
+ * 官网 handoff 写入 device 会话；binding 仅在换账号时写入。
+ * 调用方负责：旧 token 撤销、迁移门闸触发。
  */
 
-import { markAuthValidatedNow } from '@/infrastructure/auth/auth-session-revalidate'
-import { clearAuthSession } from '@/infrastructure/identity/auth-session-service'
-import {
-  getDeviceSession,
-  setDeviceSession
-} from '@/infrastructure/identity/device-session-service'
+import { markAuthValidatedNow } from '@/infrastructure/auth/auth-validation-timestamp'
+import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
+import { setDeviceSession } from '@/infrastructure/identity/device-session-service'
 import {
   getAccountBinding,
   setAccountBinding
@@ -18,27 +15,22 @@ import { recordResidualProvenance } from '@/infrastructure/identity/residual-pro
 import type { DeviceSession } from '@/core/identity/device-session'
 
 /**
- * ① setDeviceSession → ② clearAuthSession → ③（可选）setAccountBinding → ④ markAuthValidatedNow
- * 与 `applyExternalAuthDeviceHandoff` 匿名覆盖写入顺序对齐（backoff 由调用方处理）。
- * 换账号写入前记录旧桶 provenance（供残留一次决策推荐动作）。
+ * ① setDeviceSession → ② 清 legacy auth_session 键 → ③（可选）setAccountBinding → ④ markAuthValidatedNow
  */
 export async function applyIncomingDeviceSession(input: {
   deviceSession: DeviceSession
-  /** 换账号 / 匿名升级时写入 AccountBinding；同账号覆盖 token 时省略 */
+  /** 换账号时写入 AccountBinding；同账号覆盖 token 时省略 */
   bindAccountId?: string
 }): Promise<void> {
   if (input.bindAccountId) {
-    const [prevBinding, prevDevice] = await Promise.all([getAccountBinding(), getDeviceSession()])
+    const prevBinding = await getAccountBinding()
     if (prevBinding && prevBinding.accountId !== input.bindAccountId) {
-      await recordResidualProvenance(
-        prevBinding.accountId,
-        prevDevice?.isAnonymous ? 'anonymous' : 'account'
-      )
+      await recordResidualProvenance(prevBinding.accountId, 'account')
     }
   }
 
   await setDeviceSession(input.deviceSession)
-  await clearAuthSession()
+  await clearLegacyAuthSessionIfNeeded()
   if (input.bindAccountId) {
     await setAccountBinding({
       accountId: input.bindAccountId,

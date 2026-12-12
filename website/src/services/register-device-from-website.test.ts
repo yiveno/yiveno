@@ -18,7 +18,6 @@ const okData = {
   email: 'u@example.com',
   displayName: 'User',
   avatarUrl: null,
-  isAnonymous: false,
   uninstallRevokeToken: null
 }
 
@@ -109,7 +108,7 @@ describe('registerDeviceFromWebsite', () => {
         new Response(
           JSON.stringify({
             success: true,
-            data: { deviceToken: 'short', userId: 'x', isAnonymous: false }
+            data: { deviceToken: 'short', userId: 'x' }
           }),
           { status: 200 }
         )

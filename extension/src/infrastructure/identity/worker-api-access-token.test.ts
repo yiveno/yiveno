@@ -1,30 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const {
-  getDeviceSessionMock,
-  getAuthSessionMock,
-  refreshAuthSessionMock,
-  setAuthSessionMock,
-  getTrialTokenSessionMock
-} = vi.hoisted(() => ({
+const { getDeviceSessionMock, getTrialTokenSessionMock } = vi.hoisted(() => ({
   getDeviceSessionMock: vi.fn(),
-  getAuthSessionMock: vi.fn(),
-  refreshAuthSessionMock: vi.fn(),
-  setAuthSessionMock: vi.fn(),
   getTrialTokenSessionMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: getDeviceSessionMock
-}))
-
-vi.mock('@/infrastructure/identity/auth-session-service', () => ({
-  getAuthSession: getAuthSessionMock,
-  setAuthSession: setAuthSessionMock
-}))
-
-vi.mock('@/infrastructure/auth/extension-oauth', () => ({
-  refreshAuthSession: refreshAuthSessionMock
 }))
 
 vi.mock('@/infrastructure/identity/trial-token-session-service', () => ({
@@ -35,56 +17,34 @@ import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-ac
 
 describe('getWorkerApiAccessToken', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    getTrialTokenSessionMock.mockResolvedValue(null)
+    getDeviceSessionMock.mockReset()
+    getTrialTokenSessionMock.mockReset()
   })
 
-  it('优先返回 device token', async () => {
+  it('优先 device token', async () => {
     getDeviceSessionMock.mockResolvedValue({
-      deviceToken: 'ydt_device_token_prefer',
-      deviceId: '33333333-3333-4333-8333-333333333333',
+      deviceToken: 'ydt_device',
+      deviceId: '11111111-1111-4111-8111-111111111111',
       userId: '22222222-2222-4222-8222-222222222222',
-      isAnonymous: false,
-      createdAt: '2026-11-20T08:00:00.000Z'
+      createdAt: '2026-12-01T00:00:00.000Z'
     })
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'supabase-at',
-      refreshToken: 'rt',
-      userId: '22222222-2222-4222-8222-222222222222',
-      expiresAt: Math.floor(Date.now() / 1000) + 3600
-    })
-    expect(await getWorkerApiAccessToken()).toBe('ydt_device_token_prefer')
-    expect(refreshAuthSessionMock).not.toHaveBeenCalled()
+    await expect(getWorkerApiAccessToken()).resolves.toBe('ydt_device')
+    expect(getTrialTokenSessionMock).not.toHaveBeenCalled()
   })
 
-  it('无 device 时回退旧 accessToken', async () => {
+  it('无 device 时回退试用令牌', async () => {
     getDeviceSessionMock.mockResolvedValue(null)
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'supabase-at',
-      refreshToken: 'rt',
-      userId: '22222222-2222-4222-8222-222222222222',
-      expiresAt: Math.floor(Date.now() / 1000) + 3600
-    })
-    expect(await getWorkerApiAccessToken()).toBe('supabase-at')
-  })
-
-  it('无 device/legacy 时回落试用令牌', async () => {
-    getDeviceSessionMock.mockResolvedValue(null)
-    getAuthSessionMock.mockResolvedValue(null)
     getTrialTokenSessionMock.mockResolvedValue({
-      trialToken: 'ytt_' + 'a'.repeat(64),
-      installId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      createdAt: '2026-12-12T00:00:00.000Z',
-      hostedLimit: 15,
-      embedLimit: 30
+      trialToken: 'ytt_trial',
+      installId: 'install-1',
+      createdAt: '2026-12-01T00:00:00.000Z'
     })
-    expect(await getWorkerApiAccessToken()).toBe('ytt_' + 'a'.repeat(64))
+    await expect(getWorkerApiAccessToken()).resolves.toBe('ytt_trial')
   })
 
-  it('皆无时返回 null', async () => {
+  it('皆无 → null', async () => {
     getDeviceSessionMock.mockResolvedValue(null)
-    getAuthSessionMock.mockResolvedValue(null)
     getTrialTokenSessionMock.mockResolvedValue(null)
-    expect(await getWorkerApiAccessToken()).toBeNull()
+    await expect(getWorkerApiAccessToken()).resolves.toBeNull()
   })
 })

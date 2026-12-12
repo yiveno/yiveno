@@ -23,8 +23,8 @@ import { handleExtractComplete } from '../handlers/ai-extract'
 import { handlePreferenceOptimize } from '../handlers/ai-preference-optimize'
 import { handlePreferenceParse } from '../handlers/ai-preference-parse'
 import { handleHostedComplete, handleHostedQuota } from '../handlers/ai-hosted'
-import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
-import { deviceAuthOrSupabaseAuthOrTrialAuth } from '../middleware/device-or-supabase-or-trial-auth'
+import { deviceAuth } from '../middleware/device-auth'
+import { deviceAuthOrTrialAuth } from '../middleware/device-or-trial-auth'
 import type { TrialTokenRecord } from '../services/auth/trial-token-kv'
 
 interface AiRouteEnv {
@@ -33,16 +33,11 @@ interface AiRouteEnv {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous: boolean
     isTrialToken?: boolean
     trialToken?: string
     trialInstallId?: string
     trialRecord?: TrialTokenRecord
   }
-}
-
-function readIsAnonymous(c: { get: (key: 'deviceIsAnonymous') => boolean | undefined }): boolean {
-  return c.get('deviceIsAnonymous') === true
 }
 
 function readIsTrial(c: { get: (key: 'isTrialToken') => boolean | undefined }): boolean {
@@ -66,9 +61,9 @@ aiRouter.post('/clue/complete', async c => {
  * Capture enrichment 结构化提议（返回 proposal；扩展 Zod/merge 后写 IndexedDB）。
  * 双栈 Bearer；用户日配额 + IP 日配额双道。
  */
-aiRouter.post('/enrichment/complete', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/enrichment/complete', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
-  return handleEnrichmentComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleEnrichmentComplete(c.req.raw, c.env, userId)
 })
 
 /**
@@ -77,9 +72,9 @@ aiRouter.post('/enrichment/complete', deviceAuthOrSupabaseAuth(), async c => {
  * Getting Started：一次生成 4 条口语示意 clue（返回 JSON；扩展缓存后展示）。
  * 双栈 Bearer（含匿名）；用户日配额 + IP 日配额双道。
  */
-aiRouter.post('/gs-clue-samples/complete', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/gs-clue-samples/complete', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
-  return handleGsClueSamplesComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleGsClueSamplesComplete(c.req.raw, c.env, userId)
 })
 
 /**
@@ -87,21 +82,21 @@ aiRouter.post('/gs-clue-samples/complete', deviceAuthOrSupabaseAuth(), async c =
  *
  * Workers AI bge-m3；三栈鉴权；匿名/试用终身 30 次调用。
  */
-aiRouter.post('/embed', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
+aiRouter.post('/embed', deviceAuthOrTrialAuth(), async c => {
   if (readIsTrial(c)) {
     const trialToken = c.get('trialToken')
     const trialRecord = c.get('trialRecord')
     if (!trialToken || !trialRecord) {
       return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
     }
-    return handleEmbed(c.req.raw, c.env, trialRecord.installId, false, {
+    return handleEmbed(c.req.raw, c.env, trialRecord.installId, {
       isTrial: true,
       trialToken,
       trialRecord
     })
   }
   const userId = c.get('supabaseUserId')
-  return handleEmbed(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleEmbed(c.req.raw, c.env, userId)
 })
 
 /**
@@ -109,21 +104,21 @@ aiRouter.post('/embed', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
  *
  * 托管 LLM 配额查询（含匿名/试用终身档）
  */
-aiRouter.get('/hosted/quota', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
+aiRouter.get('/hosted/quota', deviceAuthOrTrialAuth(), async c => {
   if (readIsTrial(c)) {
     const trialToken = c.get('trialToken')
     const trialRecord = c.get('trialRecord')
     if (!trialToken || !trialRecord) {
       return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
     }
-    return handleHostedQuota(c.req.raw, c.env, trialRecord.installId, false, {
+    return handleHostedQuota(c.req.raw, c.env, trialRecord.installId, {
       isTrial: true,
       trialToken,
       trialRecord
     })
   }
   const userId = c.get('supabaseUserId')
-  return handleHostedQuota(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleHostedQuota(c.req.raw, c.env, userId)
 })
 
 /**
@@ -131,21 +126,21 @@ aiRouter.get('/hosted/quota', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => 
  *
  * 托管 LLM 文本补全（须 [system, user]；taskKind 闭集含 nlu/framing_nlg/follow_up_nlg/narrow_polish/portrait_narrative）
  */
-aiRouter.post('/hosted/complete', deviceAuthOrSupabaseAuthOrTrialAuth(), async c => {
+aiRouter.post('/hosted/complete', deviceAuthOrTrialAuth(), async c => {
   if (readIsTrial(c)) {
     const trialToken = c.get('trialToken')
     const trialRecord = c.get('trialRecord')
     if (!trialToken || !trialRecord) {
       return c.json({ error: 'invalid_token', reason: 'unknown' }, 401)
     }
-    return handleHostedComplete(c.req.raw, c.env, trialRecord.installId, false, {
+    return handleHostedComplete(c.req.raw, c.env, trialRecord.installId, {
       isTrial: true,
       trialToken,
       trialRecord
     })
   }
   const userId = c.get('supabaseUserId')
-  return handleHostedComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleHostedComplete(c.req.raw, c.env, userId)
 })
 
 /**
@@ -153,19 +148,19 @@ aiRouter.post('/hosted/complete', deviceAuthOrSupabaseAuthOrTrialAuth(), async c
  *
  * 夜间命题批量编译；匿名 403。
  */
-aiRouter.post('/dreaming/complete', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/dreaming/complete', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
-  return handleDreamingComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleDreamingComplete(c.req.raw, c.env, userId)
 })
 
 /**
  * POST /api/ai/extract/complete
  *
- * 打开库内页内容提炼；匿名 403；与 Dreaming 分桶记账。
+ * 打开库内页内容提炼；与 Dreaming 分桶记账（残留匿名由 deviceAuth 403）。
  */
-aiRouter.post('/extract/complete', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/extract/complete', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
-  return handleExtractComplete(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handleExtractComplete(c.req.raw, c.env, userId)
 })
 
 /**
@@ -173,9 +168,9 @@ aiRouter.post('/extract/complete', deviceAuthOrSupabaseAuth(), async c => {
  *
  * 偏好自由文本轻量解析；计 1 次 hosted 配额；返回 Zod 门禁后的 proposal。
  */
-aiRouter.post('/preference/parse', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/preference/parse', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
-  return handlePreferenceParse(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handlePreferenceParse(c.req.raw, c.env, userId)
 })
 
 /**
@@ -183,7 +178,7 @@ aiRouter.post('/preference/parse', deviceAuthOrSupabaseAuth(), async c => {
  *
  * 偏好正文改写（只压缩理顺、保留事实）；计 1 次 hosted 配额；失败不扣。
  */
-aiRouter.post('/preference/optimize', deviceAuthOrSupabaseAuth(), async c => {
+aiRouter.post('/preference/optimize', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
-  return handlePreferenceOptimize(c.req.raw, c.env, userId, readIsAnonymous(c))
+  return handlePreferenceOptimize(c.req.raw, c.env, userId)
 })

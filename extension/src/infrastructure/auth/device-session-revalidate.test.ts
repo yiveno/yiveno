@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
   markAuthValidatedNow: vi.fn(async () => undefined),
   shouldRevalidateAuthSession: vi.fn(async () => true)
 }))
@@ -17,7 +17,6 @@ const session = {
   deviceToken: 'ydt_' + 't'.repeat(64),
   deviceId: '33333333-3333-4333-8333-333333333333',
   userId: '22222222-2222-4222-8222-222222222222',
-  isAnonymous: false,
   createdAt: '2026-11-20T08:00:00.000Z'
 }
 

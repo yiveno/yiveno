@@ -15,10 +15,6 @@ import type {
   GetLoginMigrationStatusResponse,
   LoginMigrationAction,
   ProbeWebsiteSignedInResponse,
-  BindRequestCodeResponse,
-  BindVerifyCodeResponse,
-  ConvertAnonymousAccountResponse,
-  EnsureAnonymousSessionBackgroundResponse,
   ResolveLoginMigrationResponse,
   GetSubscriptionStatusResponse,
   GetSyncStatusResponse,
@@ -689,57 +685,13 @@ export async function probeWebsiteSignedIn(): Promise<ProbeWebsiteSignedInRespon
   })
 }
 
-/** Side Panel：准备阶段补触发后台匿名会话（fire-and-forget）。 */
-export async function ensureAnonymousSessionBackground(): Promise<EnsureAnonymousSessionBackgroundResponse> {
-  return sendBackgroundMessage<EnsureAnonymousSessionBackgroundResponse>({
+/** Side Panel：准备阶段补触发试用令牌（fire-and-forget）。 */
+export async function ensureTrialTokenBackground(): Promise<
+  { ok: true } | { ok: false; errorCode?: string; error?: string }
+> {
+  return sendBackgroundMessage({
     scope: 'background',
-    type: 'ENSURE_ANONYMOUS_SESSION_BACKGROUND'
-  })
-}
-
-/** 发绑定 OTP（Side Panel / Settings 共用）。 */
-export async function bindRequestCode(input: {
-  email: string
-  locale: 'en' | 'zh'
-  foreground?: boolean
-}): Promise<BindRequestCodeResponse> {
-  return sendBackgroundMessage<BindRequestCodeResponse>({
-    scope: 'background',
-    type: 'BIND_REQUEST_CODE',
-    payload: {
-      email: input.email,
-      locale: input.locale,
-      ...(input.foreground === true ? { foreground: true } : {})
-    }
-  })
-}
-
-/** 验绑定 OTP → branch + claimToken。 */
-export async function bindVerifyCode(input: {
-  email: string
-  code: string
-}): Promise<BindVerifyCodeResponse> {
-  return sendBackgroundMessage<BindVerifyCodeResponse>({
-    scope: 'background',
-    type: 'BIND_VERIFY_CODE',
-    payload: { email: input.email, code: input.code }
-  })
-}
-
-/** 匿名试用持 claimToken 转正 / 认领（Side Panel / Settings 共用）。 */
-export async function convertAnonymousAccount(input: {
-  email: string
-  claimToken: string
-  branch: 'promote' | 'claim'
-}): Promise<ConvertAnonymousAccountResponse> {
-  return sendBackgroundMessage<ConvertAnonymousAccountResponse>({
-    scope: 'background',
-    type: 'CONVERT_ANONYMOUS_ACCOUNT',
-    payload: {
-      email: input.email,
-      claimToken: input.claimToken,
-      branch: input.branch
-    }
+    type: 'ENSURE_TRIAL_TOKEN_BACKGROUND'
   })
 }
 

@@ -37,7 +37,6 @@ import {
 } from '@/pages/sidepanel/recall-result-card-helpers'
 import ClueFormattedText from '@/pages/sidepanel/composer/ClueFormattedText.vue'
 import RecallResultCard from '@/pages/sidepanel/RecallResultCard.vue'
-import BindOtpModal from '@/pages/shared/BindOtpModal.vue'
 import { formatPortraitClusterMemberLine } from '@/core/portrait/render-portrait-summary'
 import { t } from '@/infrastructure/i18n/t'
 
@@ -97,8 +96,8 @@ const emit = defineEmits<{
   openAiSettings: []
   /** miss 降级：Settings 账户与同步 */
   openAccountSettings: []
-  /** 绑定 OTP 成功：父级刷新账号态并清 quota 提示 */
-  anonymousBound: [payload: { branch: 'promote' | 'claim' }]
+  /** 试用额度用尽：请求登录 */
+  requestSignIn: []
   /** 失败轮重试：用原线索再召回（不重复用户气泡） */
   retryTurn: [payload: { clue: string }]
 }>()
@@ -107,9 +106,6 @@ const emit = defineEmits<{
 const openEchoMenuKey = ref<string | null>(null)
 /** 打开纠错菜单的芯片按钮；Escape 关闭后还原焦点（UIUX-26） */
 const echoMenuTriggerEl = ref<HTMLElement | null>(null)
-
-/** 绑定 OTP 共享弹窗（各 turn 共用一份）。 */
-const bindOtpModalOpen = ref(false)
 
 /** 画像待确认簇弹窗：绑定到打开它的 turn id。 */
 const pendingClustersModalTurnId = ref<string | null>(null)
@@ -185,18 +181,6 @@ watch(
     }
   }
 )
-
-function openBindOtpModal(): void {
-  bindOtpModalOpen.value = true
-}
-
-function closeBindOtpModal(): void {
-  bindOtpModalOpen.value = false
-}
-
-function handleBindOtpSuccess(payload: { branch: 'promote' | 'claim' }): void {
-  emit('anonymousBound', payload)
-}
 
 const ALL_OBJECT_TYPES = Object.keys(RECALL_OBJECT_TYPE_CANONICAL_SURFACES) as RecallObjectType[]
 
@@ -717,21 +701,21 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             {{ turn.deeperReadingTip }}
           </p>
           <div
-            v-if="turn.showAnonymousPromote"
+            v-if="turn.showTrialSignInPrompt"
             class="assistant-turn-promote"
             role="group"
-            :aria-label="t('sidepanel_recall_anonymous_promote_copy')"
+            :aria-label="t('sidepanel_recall_trial_sign_in_copy')"
           >
             <p class="assistant-turn-deeper-tip" role="status">
-              {{ t('sidepanel_recall_anonymous_promote_copy') }}
+              {{ t('sidepanel_recall_trial_sign_in_copy') }}
             </p>
             <AppButton
               type="button"
               variant="filled"
-              :title="t('bind_otp_modal_trigger')"
-              @click="openBindOtpModal"
+              :title="t('nav_sign_in')"
+              @click="emit('requestSignIn')"
             >
-              {{ t('bind_otp_modal_trigger') }}
+              {{ t('nav_sign_in') }}
             </AppButton>
           </div>
           <p v-if="turn.clueTruncatedTip" class="assistant-turn-deeper-tip" role="status">
@@ -1170,12 +1154,6 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
       </div>
     </div>
   </section>
-
-  <BindOtpModal
-    :open="bindOtpModalOpen"
-    @close="closeBindOtpModal"
-    @success="handleBindOtpSuccess"
-  />
 
   <AppModal
     :open="

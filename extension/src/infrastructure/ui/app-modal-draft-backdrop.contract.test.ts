@@ -38,10 +38,6 @@ const DRAFT_BEARING_MODAL_HOSTS: ReadonlyArray<{
     reason: 'Vault 手动摘录：正文 + 来源草稿'
   },
   {
-    rel: 'pages/shared/BindOtpModal.vue',
-    reason: '绑定 OTP：邮箱与验证码输入草稿'
-  },
-  {
     rel: 'pages/settings/SettingsPageDialogs.vue',
     reason: '退出登录等：勾选/确认表单态，禁遮罩误关'
   },

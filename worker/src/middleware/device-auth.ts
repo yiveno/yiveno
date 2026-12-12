@@ -1,6 +1,7 @@
 /**
  * 设备 token 鉴权中间件（D 方案）。
  * Bearer → KV `devtok:`；短 TTL 内存缓存；lastSeenAt 节流写。
+ * 残留匿名：遗留字段 `isAnonymousAtIssue === true` → 403 anonymous_not_allowed。
  */
 
 import type { MiddlewareHandler } from 'hono'
@@ -28,7 +29,6 @@ export const DEVICE_LAST_SEEN_THROTTLE_MS = 5 * 60_000
 type DeviceAuthCacheEntry = {
   userId: string
   deviceId: string
-  isAnonymous: boolean
   email: string | null
   /** 完整 token 仅存于 Map key；勿打日志 */
   expiresAt: number
@@ -56,11 +56,15 @@ export function invalidateDeviceAuthCacheEntry(token: string): void {
   activeCache.delete(token)
 }
 
+/** 遗留匿名签发标记（旧 KV）；新签发不再写入该字段。 */
+export function deviceTokenRecordIsLegacyAnonymous(record: DeviceTokenRecord): boolean {
+  return record.isAnonymousAtIssue === true
+}
+
 interface DeviceAuthEnv {
   Bindings: Env
   Variables: {
     deviceUserId: string
-    deviceIsAnonymous: boolean
     deviceId: string
     /** 与 supabase 路径对齐：双栈路由可读同一键 */
     supabaseUserId: string
@@ -118,15 +122,17 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
     const cached = activeCache.get(token)
     if (cached && cached.expiresAt > now) {
       c.set('deviceUserId', cached.userId)
-      c.set('deviceIsAnonymous', cached.isAnonymous)
       c.set('deviceId', cached.deviceId)
       c.set('supabaseUserId', cached.userId)
       c.set('supabaseAccessToken', '')
       c.set('supabaseUserEmail', cached.email)
-      // 节流写仍需 record；缓存命中时异步读一次（失败则跳过 touch）
       void getDeviceTokenRecord(c.env, token)
         .then(record => {
           if (record && !record.revokedAt) {
+            if (deviceTokenRecordIsLegacyAnonymous(record)) {
+              activeCache.delete(token)
+              return
+            }
             void maybeTouchLastSeen(c.env, token, record, cached, now)
           }
         })
@@ -163,19 +169,26 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       return c.json({ error: 'invalid_token', reason: 'revoked' }, 401)
     }
 
+    // 残留匿名 device（遗留 isAnonymousAtIssue）一律 403；扩展启动 probe 会清本机会话
+    if (deviceTokenRecordIsLegacyAnonymous(record)) {
+      warn('[DeviceAuth] 拒绝遗留匿名 device token', {
+        deviceId: record.deviceId,
+        userId: record.userId,
+        tokenSuffix: deviceTokenLogSuffix(token)
+      })
+      return c.json({ error: 'anonymous_not_allowed' }, 403)
+    }
+
     const meta = await getUserMeta(c.env, record.userId)
-    const isAnonymous = meta?.isAnonymous ?? record.isAnonymousAtIssue
     const email = meta?.email ?? null
 
     const entry: DeviceAuthCacheEntry = {
       userId: record.userId,
       deviceId: record.deviceId,
-      isAnonymous,
       email,
       expiresAt: now + DEVICE_AUTH_CACHE_TTL_MS,
       lastSeenWrittenAt: 0
     }
-    // 若 record.lastSeenAt 很新，避免立即再写
     const lastSeenMs = Date.parse(record.lastSeenAt)
     if (Number.isFinite(lastSeenMs)) {
       entry.lastSeenWrittenAt = lastSeenMs
@@ -187,12 +200,10 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
     info('[DeviceAuth] 鉴权通过', {
       deviceId: record.deviceId,
       userId: record.userId,
-      isAnonymous,
       tokenSuffix: deviceTokenLogSuffix(token)
     })
 
     c.set('deviceUserId', record.userId)
-    c.set('deviceIsAnonymous', isAnonymous)
     c.set('deviceId', record.deviceId)
     c.set('supabaseUserId', record.userId)
     c.set('supabaseAccessToken', '')

@@ -165,7 +165,6 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       deviceToken: 'ydt_' + 'a'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: false,
       createdAt: '2026-01-01T00:00:00.000Z'
     })
     fetchRemoteSyncStatusMock.mockResolvedValue({

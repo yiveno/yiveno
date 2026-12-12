@@ -30,9 +30,8 @@ const MAX_CHARS_PER_TEXT = 2000
 const DEFAULT_FREE_DAILY_LIMIT = 100
 /** Pro 默认日调用上限 */
 const DEFAULT_PRO_DAILY_LIMIT = 500
-/** 匿名终身调用上限（次数，非条数） */
-const DEFAULT_ANON_LIFETIME_LIMIT = 30
 
+/** 残留匿名 embed 用量 KV 键（anonymous-cleanup 删除用）。 */
 export function buildAnonymousEmbedUsageKey(userId: string): string {
   return `embed_anon:${userId}`
 }
@@ -87,98 +86,6 @@ type EmbedQuotaDenied = {
   dailyLimit: number
   dailyRemaining: number
   reason: 'quota_exceeded' | 'kv_not_configured'
-}
-
-function resolveAnonEmbedLimit(env: Env): number {
-  const parsed = Number.parseInt(env.AI_EMBED_ANONYMOUS_LIFETIME_LIMIT ?? '', 10)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_ANON_LIFETIME_LIMIT
-}
-
-/** 匿名 embedding 终身配额快照（只读；供 hosted/quota 展示）。 */
-export async function peekAnonymousEmbedQuota(
-  env: Env,
-  userId: string
-): Promise<{ used: number; limit: number; remaining: number }> {
-  const limit = isQuotaExemptUser(env, userId)
-    ? Number.MAX_SAFE_INTEGER
-    : resolveAnonEmbedLimit(env)
-  const kv = env.AI_USAGE_KV
-  if (!kv) {
-    return { used: 0, limit, remaining: limit }
-  }
-  try {
-    const raw = await kv.get(buildAnonymousEmbedUsageKey(userId))
-    const used = raw ? Number.parseInt(raw, 10) || 0 : 0
-    return { used, limit, remaining: Math.max(0, limit - used) }
-  } catch {
-    return { used: 0, limit, remaining: limit }
-  }
-}
-
-async function peekEmbedAnonymousQuota(
-  env: Env,
-  userId: string
-): Promise<EmbedQuotaOk | EmbedQuotaDenied> {
-  const exempt = isQuotaExemptUser(env, userId)
-  const limit = exempt ? Number.MAX_SAFE_INTEGER : resolveAnonEmbedLimit(env)
-  const kv = env.AI_USAGE_KV
-  if (!kv) {
-    return {
-      allowed: false,
-      used: 0,
-      limit: resolveAnonEmbedLimit(env),
-      remaining: 0,
-      tier: 'anonymous',
-      dailyUsed: 0,
-      dailyLimit: resolveAnonEmbedLimit(env),
-      dailyRemaining: 0,
-      reason: 'kv_not_configured'
-    }
-  }
-  const key = buildAnonymousEmbedUsageKey(userId)
-  try {
-    const raw = await kv.get(key)
-    const used = raw ? Number.parseInt(raw, 10) || 0 : 0
-    // 豁免账号跳过拒绝，仍允许后续 commit 计数
-    if (!exempt && used >= resolveAnonEmbedLimit(env)) {
-      return {
-        allowed: false,
-        used,
-        limit: resolveAnonEmbedLimit(env),
-        remaining: 0,
-        tier: 'anonymous',
-        dailyUsed: used,
-        dailyLimit: resolveAnonEmbedLimit(env),
-        dailyRemaining: 0,
-        reason: 'quota_exceeded'
-      }
-    }
-    const remaining = Math.max(0, limit - used)
-    return {
-      allowed: true,
-      used,
-      limit,
-      remaining,
-      tier: 'anonymous',
-      dailyUsed: used,
-      dailyLimit: limit,
-      dailyRemaining: remaining,
-      key
-    }
-  } catch (err) {
-    logError(err, { path: '/api/ai/embed', userId })
-    return {
-      allowed: true,
-      used: 0,
-      limit,
-      remaining: limit,
-      tier: 'anonymous',
-      dailyUsed: 0,
-      dailyLimit: limit,
-      dailyRemaining: limit,
-      degraded: true
-    }
-  }
 }
 
 async function peekEmbedDailyQuota(
@@ -333,14 +240,12 @@ export function extractEmbeddingsFromAiResponse(
 
 /**
  * POST /api/ai/embed
- * @param isAnonymous 匿名走终身 embed_anon:{userId}；保留 fail-open
  * @param trial 试用令牌路径：计数写令牌记录（无 userId）
  */
 export async function handleEmbed(
   request: Request,
   env: Env,
   userId: string,
-  isAnonymous = false,
   trial?: EmbedTrialAuthContext
 ): Promise<Response> {
   const origin = request.headers.get('origin')
@@ -498,9 +403,8 @@ export async function handleEmbed(
     }
   }
 
-  const peek = isAnonymous
-    ? await peekEmbedAnonymousQuota(env, userId)
-    : await peekEmbedDailyQuota(env, userId, await isActiveProUser(env, userId))
+  // C2：匿名终身 embed 已拆除；正式账号走日/月配额
+  const peek = await peekEmbedDailyQuota(env, userId, await isActiveProUser(env, userId))
   if (!peek.allowed) {
     logInfo('embed_rejected', {
       reason: peek.reason,

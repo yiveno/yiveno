@@ -60,8 +60,7 @@ function extractJsonObject(text: string): unknown {
 export async function handlePreferenceParse(
   request: Request,
   env: Env,
-  userId: string,
-  isAnonymous = false
+  userId: string
 ): Promise<Response> {
   const origin = request.headers.get('origin')
   const startedAt = Date.now()
@@ -81,8 +80,8 @@ export async function handlePreferenceParse(
     return errorJson({ error: 'invalid_body' }, 400, origin)
   }
 
-  const isPro = isAnonymous ? false : await isActiveProUser(env, userId)
-  const quotaOpts = { isAnonymous, isPro }
+  const isPro = await isActiveProUser(env, userId)
+  const quotaOpts = { isPro }
   const quotaPeek = await peekHostedQuota(env, userId, quotaOpts)
   if (!quotaPeek.allowed) {
     logInfo('preference_parse_deferred', {

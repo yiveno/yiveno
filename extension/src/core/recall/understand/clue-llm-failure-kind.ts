@@ -7,7 +7,8 @@
 export type ClueLlmFailureKind =
   | 'quota_monthly' // 本月配额用完（429 + quota_exceeded；非匿名）
   | 'quota_daily' // 当日软盖用完（429 + daily_cap_exceeded）
-  | 'anonymous_quota_exhausted' // 匿名试用 LLM 终身用尽（429 + quota_exceeded + tier=anonymous）
+  | 'trial_quota_exhausted' // 安装级试用 LLM 终身用尽（429 + quota_exceeded + tier=trial）
+  | 'anonymous_quota_exhausted' // 存量兼容：旧 tier=anonymous（C2 后不应再签发）
   | 'timeout' // 12 秒超时（AbortSignal TimeoutError / AbortError）
   | 'network' // fetch 抛错（连不上 Worker / 断网）
   | 'auth' // 无 token 或 401（登录过期/缺失）
@@ -69,6 +70,9 @@ export function classifyClueLlmFailure(input: ClassifyClueLlmFailureInput): Clue
   if (status === 429) {
     if (workerError === 'quota_exceeded') {
       // 匿名终身档与 Free/Pro 月配额共用 error 码；靠 tier 分流
+      if (input.tier === 'trial') {
+        return 'trial_quota_exhausted'
+      }
       if (input.tier === 'anonymous') {
         return 'anonymous_quota_exhausted'
       }

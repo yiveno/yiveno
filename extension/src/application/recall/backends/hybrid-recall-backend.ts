@@ -20,7 +20,7 @@ import {
   DREAMING_SEMANTIC_NOTE_MATCH_ENABLED
 } from '@/core/dreaming/dreaming-constants'
 import type { NoteMatchSet } from '@/core/recall/note-match'
-import { requestAnonymousSessionForCloudNeed } from '@/application/auth/request-anonymous-session-for-cloud'
+import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-token-for-cloud'
 import { createRecallFlowTrace } from '@/application/recall/create-recall-flow-trace'
 import {
   getClueLlmCompleter,
@@ -1176,7 +1176,7 @@ export class HybridRecallBackend implements RecallBackend {
     }
     // 线索 LLM 解析入口：云端需求时懒创建匿名会话（不等待；本次可走规则降级）
     if (!isOmniboxEntry && !omitClueLlmForBrowserOffline) {
-      requestAnonymousSessionForCloudNeed('recall_clue_llm')
+      requestTrialTokenForCloudNeed('recall_clue_llm')
       // 按需 single-flight：冷启动首条 Recall 不等 bootstrap 延后步
       await ensureClueLlmCompleterReady()
     }

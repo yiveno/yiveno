@@ -10,7 +10,6 @@ import { parseBillingPlanId, resolveDodoProductId } from '../services/billing/pl
 import { getLatestUserSubscriptionRow } from '../data-access/supabase'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
 import { deviceAuth } from '../middleware/device-auth'
-import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { supabaseAuth } from '../middleware/supabase-auth'
 import type { Env } from '../types/env'
@@ -22,7 +21,6 @@ type BillingVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous?: boolean
   }
 }
 
@@ -33,7 +31,7 @@ function websiteBase(env: Env): string {
 }
 
 billingRouter.use('/checkout-session', supabaseAuth())
-billingRouter.use('/checkout/verify', deviceAuthOrSupabaseAuth())
+billingRouter.use('/checkout/verify', supabaseAuth())
 
 /** POST /api/billing/checkout-session */
 billingRouter.post('/checkout-session', async c => {

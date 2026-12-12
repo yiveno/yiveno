@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { deleteAccountForOwner } from '../data-access/account-delete'
 import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
-import { deviceAuthOrSupabaseAuth } from '../middleware/device-or-supabase-auth'
+import { deviceAuth } from '../middleware/device-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { putMcpReadOnlyEnabled } from '../services/mcp/mcp-preference-kv'
 import type { Env } from '../types/env'
@@ -20,7 +20,6 @@ type AccountVars = {
     supabaseUserId: string
     supabaseAccessToken: string
     supabaseUserEmail: string | null
-    deviceIsAnonymous?: boolean
   }
 }
 
@@ -30,7 +29,7 @@ export const accountRouter = new Hono<AccountVars>()
  * GET /api/account/subscription
  * 扩展主路径：当前用户是否 Pro（双栈 Bearer）。
  */
-accountRouter.get('/subscription', deviceAuthOrSupabaseAuth(), async c => {
+accountRouter.get('/subscription', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
   try {
     const data = await getSubscriptionStatusOrThrow(c.env, userId)
@@ -58,7 +57,7 @@ const McpPreferenceBodySchema = z.object({
  * 同步 Settings「只读 MCP」开关到 AI_USAGE_KV（供 /api/mcp 门禁）。
  * 双栈 Bearer；匿名 device token → 403 anonymous_not_allowed。
  */
-accountRouter.put('/mcp', deviceAuthOrSupabaseAuth(), async c => {
+accountRouter.put('/mcp', deviceAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')
@@ -86,7 +85,7 @@ accountRouter.put('/mcp', deviceAuthOrSupabaseAuth(), async c => {
  * 删除云端 Memory/backups 并注销 Auth 用户（不可恢复）。
  * 双栈 Bearer；匿名 device token → 403 anonymous_not_allowed。
  */
-accountRouter.post('/delete', deviceAuthOrSupabaseAuth(), async c => {
+accountRouter.post('/delete', deviceAuth(), async c => {
   const anon = rejectIfAnonymous(c)
   if (anon) return anon
   const userId = c.get('supabaseUserId')

@@ -4,24 +4,17 @@
 # 新增 type：先改 core/messaging/* → handler → 本文件 → 产品文档 §4（若属核心表）。
 # 校验：bun run doc:check
 #
-# 统一绑定（ADR-029）契约摘要（本文件仍只登记 type 名；shape 以 core/messaging 为准）：
-#   BIND_REQUEST_CODE  payload { email, locale: 'en'|'zh', foreground? } → { ok } | { ok:false, errorCode, error? }
-#   BIND_VERIFY_CODE   payload { email, code } → { ok, branch, claimToken } | { ok:false, errorCode, error?, remainingAttempts? }
-#   CONVERT_ANONYMOUS_ACCOUNT  payload { email, claimToken, branch: 'promote'|'claim' } → { ok, email, userId, branch } | { ok:false, errorCode, error? }
 
 ACK_PRIVACY_NOTICE
 AUTH_SIGN_IN
 AUTH_CONNECT_WEBSITE
 AUTH_SIGN_OUT
-BIND_REQUEST_CODE
-BIND_VERIFY_CODE
 CAPTURE_MANUAL_TEXT_EXCERPT
 CAPTURE_REGION_PREVIEW
 CAPTURE_TEXT_EXCERPT
 CLEAR_ALL_PORTRAIT_UNDERSTANDING
 CLEAR_LOCAL_MEMORY
 CLEAR_LOCAL_RECALL_ADAPTATION
-CONVERT_ANONYMOUS_ACCOUNT
 CREATE_BILLING_PORTAL_SESSION
 CREATE_USER_PREFERENCE
 DELETE_ACCOUNT
@@ -50,10 +43,10 @@ EXPORT_DETAIL_EXPORT
 EXPORT_LOCAL_MEMORY
 EXPORT_PERSONALIZATION
 GET_AI_HOSTED_QUOTA
+ENSURE_TRIAL_TOKEN_BACKGROUND
 GET_AUTH_STATE
 GET_LOGIN_MIGRATION_STATUS
 PROBE_WEBSITE_SIGNED_IN
-ENSURE_ANONYMOUS_SESSION_BACKGROUND
 GET_BOOKMARK_VAULT_TREE
 GET_BOOKMARK_SYNC_STALENESS
 GET_CHROME_BOOKMARK_IMPORT_STATUS

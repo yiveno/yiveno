@@ -49,7 +49,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     commandsError: refOf(''),
     commandRows: refOf([]),
     signedIn: refOf(true),
-    isAnonymous: refOf(false),
     authStateKnown: refOf(true),
     identityState: refOf('free'),
     subscriptionKnown: refOf(true),
@@ -183,7 +182,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     loadCommands: vi.fn(),
     loadDualThreadLearningStatus: vi.fn(),
     openSettingsSection: vi.fn(),
-    openBindOtpModal: vi.fn(),
     openSignOutDialog: vi.fn(),
     openDeleteAccountDialog: vi.fn(),
     loadAccountDevices: vi.fn(),
@@ -355,13 +353,11 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     const signedIn = refOf(false)
     const authStateKnown = refOf(false)
     const accountSectionState = refOf<LoadState>('loading')
-    const isAnonymous = refOf(false)
     const page = basePage({
       activeSection: refOf('account'),
       signedIn,
       authStateKnown,
       accountSectionState,
-      isAnonymous,
       identityState: refOf('unknown'),
       preferredNameEditable: refOf(false),
       subscriptionKnown: refOf(false),
@@ -386,7 +382,6 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     signedIn.value = true
     authStateKnown.value = true
     accountSectionState.value = 'ready'
-    isAnonymous.value = false
     await nextTick()
 
     expect(title!.textContent).toBe(titleTextBefore)

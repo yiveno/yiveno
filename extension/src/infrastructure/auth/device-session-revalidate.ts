@@ -1,5 +1,5 @@
 /**
- * 设备会话存活校验：轻量 GET /api/account/subscription（双栈已接）。
+ * 设备会话存活校验：轻量 GET /api/account/subscription（deviceAuth）。
  * 401 → invalid；其它错误 → uncertain（不断登录）。无 refresh、无租约。
  */
 
@@ -8,7 +8,7 @@ import { maskDeviceTokenForLog } from '@/core/identity/device-session'
 import {
   markAuthValidatedNow,
   shouldRevalidateAuthSession
-} from '@/infrastructure/auth/auth-session-revalidate'
+} from '@/infrastructure/auth/auth-validation-timestamp'
 import {
   classifyFetchFailure,
   type FetchFailureKind,
@@ -52,6 +52,24 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
     })
     if (response.status === 401) {
       return { kind: 'invalid', reason: 'device_token_unauthorized', failureKind: 'http', url }
+    }
+    // 残留匿名 device（Worker 遗留 isAnonymousAtIssue）→ 403；按 invalid 清会话
+    if (response.status === 403) {
+      const body = (await response.json().catch(() => null)) as { error?: unknown } | null
+      if (body?.error === 'anonymous_not_allowed') {
+        return {
+          kind: 'invalid',
+          reason: 'anonymous_not_allowed',
+          failureKind: 'http',
+          url
+        }
+      }
+      return {
+        kind: 'uncertain',
+        reason: 'http_403',
+        failureKind: 'http',
+        url
+      }
     }
     if (!response.ok) {
       return {

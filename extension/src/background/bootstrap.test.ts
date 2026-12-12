@@ -207,7 +207,7 @@ describe('ensureBackgroundBootstrapped', () => {
     await vi.waitFor(() => {
       expect(scheduleColdStartPipelineMock).toHaveBeenCalledTimes(1)
       expect(loadUiLocaleCatalogIfNeededMock).toHaveBeenCalledTimes(1)
-      expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+      expect(ensureDeviceSessionReadyMock).toHaveBeenCalled()
       expect(refreshClueLlmCompleterFromDevConfigMock).toHaveBeenCalledWith({
         settings: expect.objectContaining({ chromeBookmarkSyncEnabled: false })
       })
@@ -224,7 +224,7 @@ describe('ensureBackgroundBootstrapped', () => {
   it('无会话时 bootstrap 完成且 passive ensure，不打开 Turnstile 页', async () => {
     await ensureBackgroundBootstrapped()
     await vi.waitFor(() => {
-      expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+      expect(ensureDeviceSessionReadyMock).toHaveBeenCalled()
     })
     expect(tabsCreateMock).not.toHaveBeenCalled()
   })

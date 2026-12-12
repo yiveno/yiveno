@@ -37,23 +37,6 @@ describe('handleExtractComplete', () => {
     mock.restore()
   })
 
-  test('isAnonymous → 403 anonymous_not_allowed（不进 peek）', async () => {
-    const { handleExtractComplete } = await import('./ai-extract')
-    const res = await handleExtractComplete(
-      new Request('http://localhost/api/ai/extract/complete', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(validBody)
-      }),
-      createEnv(),
-      'extract-anon',
-      true
-    )
-    expect(res.status).toBe(403)
-    const data = (await res.json()) as { error: string }
-    expect(data.error).toBe('anonymous_not_allowed')
-  })
-
   test('日盖满 → 429 deferred（peek 前拦，不调 provider）', async () => {
     mock.module('../services/ai/require-pro-user', () => ({
       isActiveProUser: async () => false
@@ -73,8 +56,7 @@ describe('handleExtractComplete', () => {
         body: JSON.stringify(validBody)
       }),
       createEnv({ AI_USAGE_KV: kv }),
-      userId,
-      false
+      userId
     )
     expect(res.status).toBe(429)
     const data = (await res.json()) as { error: string; deferred?: boolean }
@@ -107,8 +89,7 @@ describe('handleExtractComplete', () => {
           body: JSON.stringify(validBody)
         }),
         createEnv({ AI_USAGE_KV: kv }),
-        userId,
-        false
+        userId
       )
       expect(res.status).toBe(422)
       const data = (await res.json()) as { error: string }

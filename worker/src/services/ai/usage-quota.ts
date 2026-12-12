@@ -1,15 +1,13 @@
 /**
- * 托管 LLM 配额服务：Free/Pro 月度+日盖；匿名终身档（无月重置、无日盖）。
+ * 托管 LLM 配额服务：Free/Pro 月度+日盖。
  * peek-then-commit：先探额，成功后再扣。
  * 测试账号可通过 AI_HOSTED_QUOTA_EXEMPT_USER_IDS 豁免拒绝（仍计数）。
  */
 
 import {
   buildDailyUsageKey,
-  buildLifetimeUsageKey,
   buildMonthlyUsageKey,
   isQuotaExemptUser,
-  resolveHostedAnonymousLifetimeQuota,
   resolveHostedDailyCap,
   resolveHostedMonthlyQuota
 } from '../../config/ai-hosted'
@@ -23,17 +21,15 @@ export interface HostedQuotaSnapshot {
   dailyUsed: number
   dailyLimit: number
   dailyRemaining: number
-  tier: 'free' | 'pro' | 'anonymous'
+  tier: 'free' | 'pro'
   /**
-   * 下个 UTC 月界（ISO）；匿名终身档为 null。
+   * 下个 UTC 月界（ISO）。
    * 扩展对缺失字段须兼容（隐藏重置行，禁止客户端推导日期）。
    */
   resetsAt: string | null
 }
 
 export type HostedQuotaOptions = {
-  /** 必须在 isPro 之前短路；匿名走终身 key */
-  isAnonymous?: boolean
   isPro: boolean
 }
 
@@ -48,34 +44,12 @@ export function nextUtcMonthBoundaryIso(from: Date = new Date()): string {
   ).toISOString()
 }
 
-function anonymousSnapshot(env: Env, userId: string, used: number): HostedQuotaSnapshot {
-  const limit = isQuotaExemptUser(env, userId)
-    ? Number.MAX_SAFE_INTEGER
-    : resolveHostedAnonymousLifetimeQuota(env)
-  const remaining = Math.max(0, limit - used)
-  return {
-    used,
-    limit,
-    remaining,
-    monthKey: 'lifetime',
-    // 429 契约：匿名档 daily* 镜像终身数
-    dailyUsed: used,
-    dailyLimit: limit,
-    dailyRemaining: remaining,
-    tier: 'anonymous',
-    resetsAt: null
-  }
-}
-
 function resolveOpts(isProOrOptions: boolean | HostedQuotaOptions): HostedQuotaOptions {
-  return typeof isProOrOptions === 'boolean'
-    ? { isPro: isProOrOptions, isAnonymous: false }
-    : isProOrOptions
+  return typeof isProOrOptions === 'boolean' ? { isPro: isProOrOptions } : isProOrOptions
 }
 
 /**
  * 读取配额快照（不递增）。
- * 匿名分支必须在 isPro 判断之前短路。
  * 豁免账号：limit/dailyLimit 展示为 Number.MAX_SAFE_INTEGER；used 仍为真实计数。
  */
 export async function getHostedQuotaSnapshot(
@@ -84,14 +58,6 @@ export async function getHostedQuotaSnapshot(
   isProOrOptions: boolean | HostedQuotaOptions
 ): Promise<HostedQuotaSnapshot> {
   const opts = resolveOpts(isProOrOptions)
-
-  if (opts.isAnonymous) {
-    const kv = env.AI_USAGE_KV
-    const key = buildLifetimeUsageKey(userId)
-    const raw = kv ? await kv.get(key) : null
-    const used = Number.parseInt(raw ?? '0', 10) || 0
-    return anonymousSnapshot(env, userId, used)
-  }
 
   const isPro = opts.isPro
   const exempt = isQuotaExemptUser(env, userId)
@@ -123,10 +89,6 @@ function kvMissingSnapshot(
   userId: string,
   opts: HostedQuotaOptions
 ): HostedQuotaSnapshot {
-  if (opts.isAnonymous) {
-    const snapshot = anonymousSnapshot(env, userId, 0)
-    return { ...snapshot, remaining: 0, dailyRemaining: 0 }
-  }
   const limit = resolveHostedMonthlyQuota(env, opts.isPro)
   const dailyLimit = resolveHostedDailyCap(env, opts.isPro)
   return {
@@ -172,13 +134,6 @@ export async function peekHostedQuota(
   const exempt = isQuotaExemptUser(env, userId)
   const snapshot = await getHostedQuotaSnapshot(env, userId, opts)
 
-  if (opts.isAnonymous) {
-    if (!exempt && snapshot.used >= snapshot.limit) {
-      return { allowed: false, reason: 'quota_exceeded', snapshot }
-    }
-    return { allowed: true, snapshot }
-  }
-
   if (!exempt && snapshot.used >= snapshot.limit) {
     return { allowed: false, reason: 'quota_exceeded', snapshot }
   }
@@ -199,16 +154,10 @@ export async function commitHostedQuota(
   peeked: HostedQuotaSnapshot,
   isProOrOptions: boolean | HostedQuotaOptions
 ): Promise<HostedQuotaSnapshot> {
-  const opts = resolveOpts(isProOrOptions)
+  void resolveOpts(isProOrOptions)
   const kv = env.AI_USAGE_KV
   if (!kv) {
     return peeked
-  }
-
-  if (opts.isAnonymous || peeked.tier === 'anonymous') {
-    const nextUsed = peeked.used + 1
-    await kv.put(buildLifetimeUsageKey(userId), String(nextUsed))
-    return anonymousSnapshot(env, userId, nextUsed)
   }
 
   const nextUsed = peeked.used + 1

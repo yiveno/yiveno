@@ -18,7 +18,6 @@ export type RegisteredDeviceFromWebsite = {
   email: string | null
   displayName: string | null
   avatarUrl: string | null
-  isAnonymous: boolean
   uninstallRevokeToken: string | null
 }
 
@@ -34,7 +33,6 @@ type RegisterApiData = {
   email?: unknown
   displayName?: unknown
   avatarUrl?: unknown
-  isAnonymous?: unknown
   uninstallRevokeToken?: unknown
 }
 
@@ -114,8 +112,7 @@ export async function registerDeviceFromWebsite(
       typeof data.deviceToken !== 'string' ||
       data.deviceToken.length < 32 ||
       typeof data.deviceId !== 'string' ||
-      typeof data.userId !== 'string' ||
-      typeof data.isAnonymous !== 'boolean'
+      typeof data.userId !== 'string'
     ) {
       console.warn('[RegisterDevice] 响应缺字段')
       return { status: 'failed', error: 'invalid_device_register_response', httpStatus: res.status }
@@ -130,7 +127,6 @@ export async function registerDeviceFromWebsite(
         email: readNullableString(data.email),
         displayName: readNullableString(data.displayName),
         avatarUrl: readNullableString(data.avatarUrl),
-        isAnonymous: data.isAnonymous,
         uninstallRevokeToken: readNullableString(data.uninstallRevokeToken)
       }
     }

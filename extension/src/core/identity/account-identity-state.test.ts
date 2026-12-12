@@ -25,7 +25,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: null,
-        isAnonymous: false,
         snapshot: makeSnapshot(),
         nowMs: NOW_MS
       })
@@ -36,7 +35,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: false,
-        isAnonymous: false,
         snapshot: makeSnapshot(),
         nowMs: NOW_MS
       })
@@ -47,7 +45,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: false,
-        isAnonymous: false,
         snapshot: null,
         hasInstallTrialToken: true,
         nowMs: NOW_MS
@@ -59,7 +56,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: null,
-        isAnonymous: null,
         snapshot: null,
         hasInstallTrialToken: true,
         nowMs: NOW_MS
@@ -67,49 +63,10 @@ describe('resolveAccountIdentityState', () => {
     ).toBe('unknown')
   })
 
-  it('isAnonymous null → unknown', () => {
+  it('已登录无快照 → unknown', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: null,
-        snapshot: makeSnapshot(),
-        nowMs: NOW_MS
-      })
-    ).toBe('unknown')
-  })
-
-  it('匿名无快照 → trial', () => {
-    expect(
-      resolveAccountIdentityState({
-        signedIn: true,
-        isAnonymous: true,
-        snapshot: null,
-        nowMs: NOW_MS
-      })
-    ).toBe('trial')
-  })
-
-  it('匿名带 Pro 快照 → trial', () => {
-    expect(
-      resolveAccountIdentityState({
-        signedIn: true,
-        isAnonymous: true,
-        snapshot: makeSnapshot({
-          isPro: true,
-          tier: 'pro',
-          status: 'active',
-          currentPeriodEnd: new Date(NOW_MS + 86_400_000).toISOString()
-        }),
-        nowMs: NOW_MS
-      })
-    ).toBe('trial')
-  })
-
-  it('非匿名无快照 → unknown', () => {
-    expect(
-      resolveAccountIdentityState({
-        signedIn: true,
-        isAnonymous: false,
         snapshot: null,
         nowMs: NOW_MS
       })
@@ -120,7 +77,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: false,
         snapshot: makeSnapshot({
           isPro: false,
           tier: 'free',
@@ -131,11 +87,10 @@ describe('resolveAccountIdentityState', () => {
     ).toBe('free')
   })
 
-  it('Pro 有效 → pro', () => {
+  it('有效 Pro → pro', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: false,
         snapshot: makeSnapshot({
           isPro: true,
           tier: 'pro',
@@ -151,7 +106,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: false,
         snapshot: makeSnapshot({
           isPro: true,
           tier: 'pro',
@@ -167,12 +121,11 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: false,
         snapshot: makeSnapshot({
           isPro: true,
           tier: 'pro',
           status: 'active',
-          currentPeriodEnd: new Date(NOW_MS - 1_000).toISOString()
+          currentPeriodEnd: new Date(NOW_MS - 1).toISOString()
         }),
         nowMs: NOW_MS
       })
@@ -183,7 +136,6 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: false,
         snapshot: makeSnapshot({
           isPro: true,
           tier: 'pro',
@@ -200,12 +152,7 @@ describe('resolveAccountIdentityState', () => {
     expect(
       resolveAccountIdentityState({
         signedIn: true,
-        isAnonymous: false,
-        snapshot: makeSnapshot({
-          isPro: false,
-          tier: 'free',
-          status: 'active'
-        }),
+        snapshot: makeSnapshot({ tier: 'free' }),
         nowMs: NOW_MS
       })
     ).toBe('free')

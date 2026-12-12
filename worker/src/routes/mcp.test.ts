@@ -185,21 +185,6 @@ function createBaseEnv(overrides: Record<string, unknown> = {}): Env {
   } as unknown as Env
 }
 
-function fakeJwtForUser(userId: string): string {
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
-  const payload = Buffer.from(
-    JSON.stringify({
-      sub: userId,
-      role: 'authenticated',
-      email: 'pro@example.com',
-      aud: 'authenticated',
-      iss: `${SUPABASE_URL}/auth/v1`,
-      exp: Math.floor(Date.now() / 1000) + 3600
-    })
-  ).toString('base64url')
-  return `${header}.${payload}.testsig`
-}
-
 async function seedAuthedEnv(options: {
   mcpEnabled?: boolean
   subscription?: Record<string, unknown> | null
@@ -207,7 +192,7 @@ async function seedAuthedEnv(options: {
 }): Promise<{ env: Env; deviceToken: string; kv: ReturnType<typeof createKvMock> }> {
   const kv = createKvMock()
   const env = createBaseEnv({ AI_USAGE_KV: kv })
-  const issued = await issueDeviceToken(env, { userId: USER_ID, isAnonymous: false })
+  const issued = await issueDeviceToken(env, { userId: USER_ID })
   expect(issued.ok).toBe(true)
   if (!issued.ok) {
     throw new Error('issueDeviceToken failed in test setup')
@@ -602,21 +587,19 @@ describe('只读 MCP 成功路径', () => {
     expect(body.error).toBe('mcp_pro_required')
   })
 
-  test('KV 绑定缺失 → 503 kv_unavailable', async () => {
-    // deviceAuth 在无 AI_USAGE_KV 时先回 kv_not_configured；
-    // 要测 MCP 门禁的 kv_unavailable，须走 supabase JWT 鉴权（不依赖 KV）。
+  test('无 AI_USAGE_KV → 503 kv_not_configured（deviceAuth 先挡；批 D 无 JWT 旁路）', async () => {
     installFetchStub()
     const env = createBaseEnv() // 无 AI_USAGE_KV
-    const jwt = fakeJwtForUser(USER_ID)
+    const deviceShaped = `ydt_${'a'.repeat(64)}`
     const app = createApp()
     const response = await app.request(
       '/api/mcp/tools',
-      { headers: { authorization: `Bearer ${jwt}` } },
+      { headers: { authorization: `Bearer ${deviceShaped}` } },
       env
     )
     expect(response.status).toBe(503)
     const body = (await response.json()) as { error: string }
-    expect(body.error).toBe('kv_unavailable')
+    expect(body.error).toBe('kv_not_configured')
   })
 
   test('参数非法与未知工具 → 400', async () => {
@@ -782,10 +765,7 @@ describe('只读 MCP 成功路径', () => {
   })
 
   test('PUT /api/account/mcp 写 KV 1/0；非法 body → 400', async () => {
-    const kv = createKvMock()
-    const env = createBaseEnv({ AI_USAGE_KV: kv })
-    installFetchStub()
-    const jwt = fakeJwtForUser(USER_ID)
+    const { env, deviceToken, kv } = await seedAuthedEnv({ mcpEnabled: false })
     const app = createApp()
 
     const enable = await app.request(
@@ -793,7 +773,7 @@ describe('只读 MCP 成功路径', () => {
       {
         method: 'PUT',
         headers: {
-          authorization: `Bearer ${jwt}`,
+          authorization: `Bearer ${deviceToken}`,
           'content-type': 'application/json'
         },
         body: JSON.stringify({ enabled: true })
@@ -810,7 +790,7 @@ describe('只读 MCP 成功路径', () => {
       {
         method: 'PUT',
         headers: {
-          authorization: `Bearer ${jwt}`,
+          authorization: `Bearer ${deviceToken}`,
           'content-type': 'application/json'
         },
         body: JSON.stringify({ enabled: false })
@@ -825,7 +805,7 @@ describe('只读 MCP 成功路径', () => {
       {
         method: 'PUT',
         headers: {
-          authorization: `Bearer ${jwt}`,
+          authorization: `Bearer ${deviceToken}`,
           'content-type': 'application/json'
         },
         body: JSON.stringify({ enabled: 'yes' })

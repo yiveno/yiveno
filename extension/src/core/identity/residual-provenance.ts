@@ -6,9 +6,13 @@ export const RESIDUAL_PROVENANCE_STORAGE_KEY = 'yiveno:residual_provenance' as c
 /** chrome.storage.local：同账号退出回迁标记（重登自动恢复）。 */
 export const SIGNOUT_REMAP_MARKER_STORAGE_KEY = 'yiveno:signout_remap_marker' as const
 
-/** 残留桶 origin：匿名试用 / 正式账号。localProfile 不入表（盘点时恒视为 local）。 */
+/**
+ * 残留桶 origin。
+ * C2：生产不再写入 `anonymous`；读到存量 `anonymous` 时按 local 待遇（见 login-migration）。
+ * localProfile 不入表（盘点时恒视为 local）。
+ */
 export const ResidualProvenanceOriginSchema = z.enum([
-  'anonymous', // 匿名 device 会话留下的桶
+  'anonymous', // 存量：旧匿名 device 桶（只读；新写入禁止）
   'account' // 正式账号留下的桶
 ])
 

@@ -1,9 +1,9 @@
 /**
- * 匿名试用云端准备态：派生准备行 + 失败文案 key + 冷却倒计时。
+ * 试用令牌云端准备态：派生准备行 + 失败文案 key + 冷却倒计时。
  * 失败态靠系统自愈重试；UI 只作次级状态说明，不要求用户操作。
  */
 
-import type { AnonymousCaptchaFailureReason } from '@/core/identity/pending-anonymous-session-model'
+import type { TurnstileCaptchaFailureReason } from '@/core/identity/turnstile-captcha-state'
 
 /** 准备阶段云端验证状态（Gate / 首存空态共用）。 */
 export type CloudPreparationStatus = 'preparing' | 'ready' | 'failed'
@@ -14,16 +14,17 @@ export type CloudPreparationStatus = 'preparing' | 'ready' | 'failed'
  */
 export function resolveCloudPreparationStatus(input: {
   signedIn: boolean | null
-  anonymousSessionPending: boolean
-  anonymousCaptchaRetryNeeded: boolean
+  /** 未登录且尚无试用令牌（准备中） */
+  trialTokenPending: boolean
+  turnstileCaptchaRetryNeeded: boolean
 }): CloudPreparationStatus | null {
   if (input.signedIn === null) {
     return null
   }
-  if (input.anonymousCaptchaRetryNeeded) {
+  if (input.turnstileCaptchaRetryNeeded) {
     return 'failed'
   }
-  if (input.anonymousSessionPending) {
+  if (input.trialTokenPending) {
     return 'preparing'
   }
   return 'ready'
@@ -33,7 +34,7 @@ export function resolveCloudPreparationStatus(input: {
  * 失败态次级文案 key：旧状态无 reason 按 unreachable。
  */
 export function resolveCloudPrepFailedCopyKey(
-  reason: AnonymousCaptchaFailureReason | null | undefined
+  reason: TurnstileCaptchaFailureReason | null | undefined
 ): 'sidepanel_cloud_prep_failed_timeout' | 'sidepanel_cloud_prep_failed_unreachable' {
   if (reason === 'timeout') {
     return 'sidepanel_cloud_prep_failed_timeout'

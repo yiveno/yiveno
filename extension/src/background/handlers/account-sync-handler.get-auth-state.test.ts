@@ -16,9 +16,9 @@ const {
   clearAuthValidationTimestampMock,
   clearExtensionUninstallRevokeMock,
   openWebsiteLoginPageMock,
-  isAnonymousCaptchaRetryNeededMock,
-  clearAnonymousCaptchaRetryNeededMock,
-  getAnonymousCaptchaStateMock,
+  isTurnstileCaptchaRetryNeededMock,
+  clearTurnstileCaptchaRetryNeededMock,
+  getTurnstileCaptchaStateMock,
   readWebsiteAuthUiStateMock,
   broadcastRequestExtensionConnectMock,
   beginUiBridgeConnectWaitMock,
@@ -44,9 +44,9 @@ const {
   clearAuthValidationTimestampMock: vi.fn(),
   clearExtensionUninstallRevokeMock: vi.fn(),
   openWebsiteLoginPageMock: vi.fn(),
-  isAnonymousCaptchaRetryNeededMock: vi.fn(),
-  clearAnonymousCaptchaRetryNeededMock: vi.fn(),
-  getAnonymousCaptchaStateMock: vi.fn(),
+  isTurnstileCaptchaRetryNeededMock: vi.fn(),
+  clearTurnstileCaptchaRetryNeededMock: vi.fn(),
+  getTurnstileCaptchaStateMock: vi.fn(),
   readWebsiteAuthUiStateMock: vi.fn(),
   broadcastRequestExtensionConnectMock: vi.fn(() => 1),
   beginUiBridgeConnectWaitMock: vi.fn(),
@@ -84,16 +84,16 @@ vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
 }))
 
 vi.mock('@/infrastructure/auth/turnstile-token-provider', () => ({
-  isAnonymousCaptchaRetryNeeded: isAnonymousCaptchaRetryNeededMock,
-  clearAnonymousCaptchaRetryNeeded: clearAnonymousCaptchaRetryNeededMock,
+  isTurnstileCaptchaRetryNeeded: isTurnstileCaptchaRetryNeededMock,
+  clearTurnstileCaptchaRetryNeeded: clearTurnstileCaptchaRetryNeededMock,
   getTurnstileToken: vi.fn(),
-  markAnonymousCaptchaRetryNeeded: vi.fn()
+  markTurnstileCaptchaRetryNeeded: vi.fn()
 }))
 
-vi.mock('@/infrastructure/identity/anonymous-captcha-state-service', () => ({
-  getAnonymousCaptchaState: getAnonymousCaptchaStateMock,
-  recordAnonymousCaptchaFailure: vi.fn(),
-  clearAnonymousCaptchaState: vi.fn()
+vi.mock('@/infrastructure/identity/turnstile-captcha-state-service', () => ({
+  getTurnstileCaptchaState: getTurnstileCaptchaStateMock,
+  recordTurnstileCaptchaFailure: vi.fn(),
+  clearTurnstileCaptchaState: vi.fn()
 }))
 
 vi.mock('@/infrastructure/auth/device-session-revalidate', () => ({
@@ -173,7 +173,7 @@ vi.mock('@/infrastructure/auth/extension-oauth', () => ({
   refreshAuthSession: vi.fn()
 }))
 
-vi.mock('@/infrastructure/auth/auth-session-revalidate', () => ({
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
   clearAuthValidationTimestamp: clearAuthValidationTimestampMock,
   revalidateAuthSession: revalidateAuthSessionMock
 }))
@@ -238,16 +238,9 @@ describe('handleGetAuthState · refresh 作废', () => {
     })
     getDeviceSessionMock.mockResolvedValue(null)
     ensureDeviceSessionReadyMock.mockResolvedValue({ device: null, note: 'no_anonymous_passive' })
-    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
-    clearAnonymousCaptchaRetryNeededMock.mockResolvedValue(undefined)
-    getAnonymousCaptchaStateMock.mockResolvedValue(null)
-    getAuthSessionMock.mockResolvedValue({
-      accessToken: 'at',
-      refreshToken: 'rt',
-      userId: accountId,
-      expiresAt: Math.floor(Date.now() / 1000) + 3600
-    })
-    clearAuthSessionMock.mockResolvedValue(undefined)
+    isTurnstileCaptchaRetryNeededMock.mockResolvedValue(false)
+    clearTurnstileCaptchaRetryNeededMock.mockResolvedValue(undefined)
+    getTurnstileCaptchaStateMock.mockResolvedValue(null)
     clearDeviceSessionMock.mockResolvedValue(undefined)
     clearAccountBindingMock.mockResolvedValue(undefined)
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
@@ -265,68 +258,11 @@ describe('handleGetAuthState · refresh 作废', () => {
     writeSignOutRemapNoticeMock.mockResolvedValue(undefined)
   })
 
-  it('revalidate invalid → 全量回迁 + flush 成功文案', async () => {
-    revalidateAuthSessionMock.mockResolvedValue({
-      status: 'invalid',
-      reason: 'session_revoked'
-    })
-
-    const result = await handleGetAuthState()
-
-    expect(result).toEqual({
-      ok: true,
-      signedIn: false,
-      binding: null,
-      syncPrefs: { enabled: true }
-    })
-    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
-    expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(true)
-    expect(clearAuthSessionMock).toHaveBeenCalled()
-    expect(clearAccountBindingMock).toHaveBeenCalled()
-    expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({
-      revokeRemote: true
-    })
-    expect(openWebsiteLoginPageMock).not.toHaveBeenCalled()
-  })
-
-  it('revalidate invalid + flush 失败 → 回迁保留并写 flushOk=false 提示', async () => {
-    revalidateAuthSessionMock.mockResolvedValue({
-      status: 'invalid',
-      reason: 'session_revoked'
-    })
-    listAllByOwnerIdMock.mockResolvedValue([
-      { id: 'e1', ownerId: accountId, type: 'text_excerpt', updatedAt: '2026-01-01T00:00:00.000Z' }
-    ])
-    replaceRemoteWithLocalItemsMock.mockRejectedValue(new Error('network'))
-
-    await handleGetAuthState()
-
-    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
-    expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(false)
-    expect(clearAuthSessionMock).toHaveBeenCalled()
-  })
-
-  it('revalidate uncertain → 保留登录态，不打开 login', async () => {
-    revalidateAuthSessionMock.mockResolvedValue({
-      status: 'uncertain',
-      reason: 'network'
-    })
-
-    const result = await handleGetAuthState()
-
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.signedIn).toBe(true)
-    expect(clearAuthSessionMock).not.toHaveBeenCalled()
-    expect(openWebsiteLoginPageMock).not.toHaveBeenCalled()
-  })
-
   it('device 会话 401 invalid + 正式 → 全量回迁，不走 uninstall revoke', async () => {
     const device = {
       deviceToken: 'ydt_' + 'd'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: false,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
     getDeviceSessionMock.mockResolvedValue(device)
@@ -349,15 +285,13 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
     expect(clearExtensionUninstallRevokeMock).not.toHaveBeenCalled()
-    expect(revalidateAuthSessionMock).not.toHaveBeenCalled()
   })
 
-  it('device 会话 401 invalid + 匿名 → 仅清会话/binding，不回迁', async () => {
+  it('device 会话 401 invalid + 残留匿名标记 → 回迁本地档并清会话（C2）', async () => {
     const device = {
       deviceToken: 'ydt_' + 'a'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: true,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
     getDeviceSessionMock.mockResolvedValue(device)
@@ -369,8 +303,8 @@ describe('handleGetAuthState · refresh 作废', () => {
 
     await handleGetAuthState()
 
-    expect(remapAccountVaultToLocalProfileMock).not.toHaveBeenCalled()
-    expect(writeSignOutRemapNoticeMock).not.toHaveBeenCalled()
+    expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith(accountId)
+    expect(writeSignOutRemapNoticeMock).toHaveBeenCalled()
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
     expect(clearExtensionUninstallRevokeMock).not.toHaveBeenCalled()
@@ -382,7 +316,6 @@ describe('handleGetAuthState · refresh 作废', () => {
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
       email: 'u@example.com',
-      isAnonymous: false,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
     getDeviceSessionMock.mockResolvedValue(device)
@@ -397,12 +330,11 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.signedIn).toBe(true)
-    expect(result.isAnonymous).toBe(false)
     expect(result.email).toBe('u@example.com')
     expect(clearDeviceSessionMock).not.toHaveBeenCalled()
   })
 
-  it('passive ensure：不创建匿名会话；无凭证无 binding → anonymousSessionPending', async () => {
+  it('passive ensure：不创建匿名会话；无凭证无 binding → trialTokenPending', async () => {
     getAccountBindingMock.mockResolvedValue(null)
     getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
@@ -410,21 +342,21 @@ describe('handleGetAuthState · refresh 作废', () => {
       device: null,
       note: 'no_anonymous_passive'
     })
-    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
+    isTurnstileCaptchaRetryNeededMock.mockResolvedValue(false)
 
     const result = await handleGetAuthState()
 
-    expect(ensureDeviceSessionReadyMock).toHaveBeenCalledWith({ createAnonymous: false })
+    expect(ensureDeviceSessionReadyMock).toHaveBeenCalled()
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.signedIn).toBe(false)
-    expect(result.anonymousSessionPending).toBe(true)
-    expect(result.anonymousCaptchaRetryNeeded).toBeUndefined()
-    expect(result.anonymousCaptchaFailureReason).toBeUndefined()
-    expect(result.anonymousCaptchaRetryAt).toBeUndefined()
+    expect(result.trialTokenPending).toBe(true)
+    expect(result.turnstileCaptchaRetryNeeded).toBeUndefined()
+    expect(result.turnstileCaptchaFailureReason).toBeUndefined()
+    expect(result.turnstileCaptchaRetryAt).toBeUndefined()
   })
 
-  it('有 binding 无凭证（孤儿）时 anonymousSessionPending 不为 true', async () => {
+  it('有 binding 无凭证（孤儿）且无试用令牌 → trialTokenPending 仍可为 true', async () => {
     getAccountBindingMock.mockResolvedValue({
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -433,19 +365,19 @@ describe('handleGetAuthState · refresh 作废', () => {
     getAuthSessionMock.mockResolvedValue(null)
     ensureDeviceSessionReadyMock.mockResolvedValue({
       device: null,
-      note: 'no_anonymous_passive'
+      note: 'no_device'
     })
-    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(false)
+    isTurnstileCaptchaRetryNeededMock.mockResolvedValue(false)
 
     const result = await handleGetAuthState()
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.signedIn).toBe(false)
-    expect(result.anonymousSessionPending).toBeUndefined()
+    expect(result.trialTokenPending).toBe(true)
   })
 
-  it('持久化失败态下带 anonymousCaptchaFailureReason 与 anonymousCaptchaRetryAt', async () => {
+  it('持久化失败态下带 turnstileCaptchaFailureReason 与 turnstileCaptchaRetryAt', async () => {
     getAccountBindingMock.mockResolvedValue(null)
     getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
@@ -453,8 +385,8 @@ describe('handleGetAuthState · refresh 作废', () => {
       device: null,
       note: 'no_anonymous_passive'
     })
-    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(true)
-    getAnonymousCaptchaStateMock.mockResolvedValue({
+    isTurnstileCaptchaRetryNeededMock.mockResolvedValue(true)
+    getTurnstileCaptchaStateMock.mockResolvedValue({
       lastFailedAt: '2026-11-30T00:00:00.000Z',
       count: 1,
       reason: 'timeout'
@@ -464,13 +396,13 @@ describe('handleGetAuthState · refresh 作废', () => {
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.anonymousCaptchaRetryNeeded).toBe(true)
-    expect(result.anonymousCaptchaFailureReason).toBe('timeout')
-    expect(result.anonymousCaptchaRetryAt).toBe('2026-12-01T00:00:00.000Z')
-    expect(result.anonymousSessionPending).toBe(true)
+    expect(result.turnstileCaptchaRetryNeeded).toBe(true)
+    expect(result.turnstileCaptchaFailureReason).toBe('timeout')
+    expect(result.turnstileCaptchaRetryAt).toBe('2026-12-01T00:00:00.000Z')
+    expect(result.trialTokenPending).toBe(true)
   })
 
-  it('失败态无 reason 时 anonymousCaptchaFailureReason 为 unreachable', async () => {
+  it('失败态无 reason 时 turnstileCaptchaFailureReason 为 unreachable', async () => {
     getAccountBindingMock.mockResolvedValue(null)
     getDeviceSessionMock.mockResolvedValue(null)
     getAuthSessionMock.mockResolvedValue(null)
@@ -478,8 +410,8 @@ describe('handleGetAuthState · refresh 作废', () => {
       device: null,
       note: 'no_anonymous_passive'
     })
-    isAnonymousCaptchaRetryNeededMock.mockResolvedValue(true)
-    getAnonymousCaptchaStateMock.mockResolvedValue({
+    isTurnstileCaptchaRetryNeededMock.mockResolvedValue(true)
+    getTurnstileCaptchaStateMock.mockResolvedValue({
       lastFailedAt: '2026-11-30T12:00:00.000Z',
       count: 2
     })
@@ -488,17 +420,16 @@ describe('handleGetAuthState · refresh 作废', () => {
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.anonymousCaptchaRetryNeeded).toBe(true)
-    expect(result.anonymousCaptchaFailureReason).toBe('unreachable')
-    expect(result.anonymousCaptchaRetryAt).toBe('2026-12-01T12:00:00.000Z')
+    expect(result.turnstileCaptchaRetryNeeded).toBe(true)
+    expect(result.turnstileCaptchaFailureReason).toBe('unreachable')
+    expect(result.turnstileCaptchaRetryAt).toBe('2026-12-01T12:00:00.000Z')
   })
 
-  it('匿名 device revalidate valid + UI 态 signedIn → 返回后触发被动接通广播', async () => {
+  it('C2：GET_AUTH_STATE 不再从本路径触发被动接通', async () => {
     const device = {
       deviceToken: 'ydt_' + 'a'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: true,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
     getDeviceSessionMock.mockResolvedValue(device)
@@ -507,38 +438,13 @@ describe('handleGetAuthState · refresh 作废', () => {
       status: 'valid',
       reason: 'device_token_ok'
     })
-    readWebsiteAuthUiStateMock.mockResolvedValue({
-      signedIn: true,
-      userId: '44444444-4444-4444-8444-444444444444',
-      at: Date.now()
-    })
-    readPassiveWebsiteConnectAttemptMock.mockResolvedValue(null)
-    shouldSkipPassiveConnectAttemptMock.mockReturnValue(false)
     getAuthSessionMock.mockResolvedValue(null)
-    beginUiBridgeConnectWaitMock.mockImplementation(
-      (handlers: { onResult: (status: string) => void }) => {
-        queueMicrotask(() => handlers.onResult('ok'))
-      }
-    )
-    vi.stubGlobal('chrome', {
-      runtime: { id: 'ext-under-test' },
-      storage: {
-        onChanged: {
-          addListener: vi.fn(),
-          removeListener: vi.fn()
-        }
-      }
-    })
 
     const result = await handleGetAuthState()
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.signedIn).toBe(true)
-    expect(result.isAnonymous).toBe(true)
-
-    await vi.waitFor(() => {
-      expect(broadcastRequestExtensionConnectMock).toHaveBeenCalledWith('ext-under-test')
-    })
+    expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
   })
 
   it('真实 device revalidate valid → 不触发被动接通广播', async () => {
@@ -546,7 +452,6 @@ describe('handleGetAuthState · refresh 作废', () => {
       deviceToken: 'ydt_' + 'r'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
       userId: accountId,
-      isAnonymous: false,
       createdAt: '2026-11-20T08:00:00.000Z'
     }
     getDeviceSessionMock.mockResolvedValue(device)
@@ -565,7 +470,6 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.signedIn).toBe(true)
-    expect(result.isAnonymous).toBe(false)
 
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()

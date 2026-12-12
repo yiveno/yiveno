@@ -93,13 +93,12 @@ const emit = defineEmits<{
 }>()
 
 const signedIn = ref(false)
-/** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn/isAnonymous。 */
+/** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn。 */
 const authKnown = ref(false)
 /** 首轮鉴权请求已结束（成功或失败）；失败不得把 authKnown 置 true。 */
 const authFetchSettled = ref(false)
 /** 已登录后首轮订阅拉取已结束（成功或失败）。 */
 const subscriptionFetchSettled = ref(false)
-const isAnonymous = ref(false)
 /** 安装级试用令牌（无账号） */
 const hasInstallTrialToken = ref(false)
 const avatarUrl = ref('')
@@ -132,14 +131,13 @@ const showAvatarImage = computed(
 const identityState = computed(() =>
   resolveAccountIdentityState({
     signedIn: authKnown.value ? signedIn.value : null,
-    isAnonymous: authKnown.value ? isAnonymous.value : null,
     snapshot: subscriptionSnapshot.value,
     hasInstallTrialToken: authKnown.value ? hasInstallTrialToken.value : null
   })
 )
 
 /**
- * 档位尚未可展示：首轮鉴权未结束，或已登录非匿名且订阅未 settle。
+ * 档位尚未可展示：首轮鉴权未结束，或已登录且订阅未 settle。
  * pending 用同几何槽，禁止用 trial/Free/Pro 文案冒充。
  */
 const identityPending = computed(() => {
@@ -147,9 +145,6 @@ const identityPending = computed(() => {
     return true
   }
   if (!authKnown.value || signedIn.value !== true) {
-    return false
-  }
-  if (isAnonymous.value) {
     return false
   }
   return !subscriptionFetchSettled.value
@@ -214,7 +209,6 @@ async function refreshAuthChip() {
     }
     authKnown.value = true
     signedIn.value = response.signedIn
-    isAnonymous.value = response.isAnonymous === true
     hasInstallTrialToken.value = response.hasInstallTrialToken === true
     avatarUrl.value = response.avatarUrl?.trim() ?? ''
     accountLabel.value = response.displayName?.trim() || response.email?.trim() || ''

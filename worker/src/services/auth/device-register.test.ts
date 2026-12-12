@@ -31,9 +31,12 @@ function createEnv(overrides: Record<string, unknown> = {}): Env {
 function fakeVerify(
   userId: string,
   email: string | null,
-  isAnonymous = false
+  supabaseAuthAnonymous = false
 ): VerifyAccessTokenFn {
-  return async () => ({ ok: true, user: { id: userId, email, isAnonymous } })
+  return async () => ({
+    ok: true,
+    user: { id: userId, email, supabaseAuthAnonymous }
+  })
 }
 
 describe('handleDeviceRegister', () => {
@@ -72,10 +75,10 @@ describe('handleDeviceRegister', () => {
     const index = await getUserDevicesIndex(env, first.data.userId)
     expect(index.devices.length).toBe(2)
     const meta = await getUserMeta(env, first.data.userId)
-    expect(meta?.isAnonymous).toBe(false)
+    expect(meta?.email).toBeTruthy()
   })
 
-  test('session_exchange 发 token（非匿名；不撤销旧会话）', async () => {
+  test('session_exchange mode → 400 invalid_mode（批 D 已删）', async () => {
     const result = await handleDeviceRegister(
       createEnv(),
       new Request('http://localhost/api/auth/device-register', {
@@ -91,13 +94,13 @@ describe('handleDeviceRegister', () => {
         )
       }
     )
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(isDeviceTokenFormat(result.data.deviceToken)).toBe(true)
-    expect(result.data.isAnonymous).toBe(false)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.status).toBe(400)
+    expect(result.error).toBe('invalid_mode')
   })
 
-  test('session_exchange 匿名 JWT → isAnonymous true 且 user_meta 正确', async () => {
+  test('website_connect 匿名 JWT → 403 anonymous_signup_disabled', async () => {
     const kv = createKvMock()
     const env = createEnv({ AI_USAGE_KV: kv as unknown as Env['AI_USAGE_KV'] })
     const userId = '55555555-5555-5555-5555-555555555555'
@@ -107,16 +110,12 @@ describe('handleDeviceRegister', () => {
         method: 'POST',
         headers: { authorization: 'Bearer anon-access' }
       }),
-      { mode: 'session_exchange' },
+      { mode: 'website_connect' },
       { verifyAccessToken: fakeVerify(userId, null, true) }
     )
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.data.isAnonymous).toBe(true)
-    expect(result.data.email).toBeNull()
-    expect(isDeviceTokenFormat(result.data.deviceToken)).toBe(true)
-    expect(result.data.uninstallRevokeToken).toBeTruthy()
-    const meta = await getUserMeta(env, userId)
-    expect(meta?.isAnonymous).toBe(true)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.status).toBe(403)
+    expect(result.error).toBe('anonymous_signup_disabled')
   })
 })

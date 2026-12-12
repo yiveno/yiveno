@@ -1,27 +1,19 @@
 /**
  * 账户/同步 handler 共用辅助（从 account-sync-handler 机械抽出）。
+ * 批 D：Bearer 仅 device token。
  */
 
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
-import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-session-revalidate'
+import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
 import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import { revokeOwnDeviceToken } from '@/infrastructure/auth/device-register-api-client'
-import { refreshAuthSession } from '@/infrastructure/auth/extension-oauth'
-import {
-  clearAuthSession,
-  getAuthSession,
-  setAuthSession
-} from '@/infrastructure/identity/auth-session-service'
+import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import {
   clearDeviceSession,
   getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
-import {
-  clearAccountBinding,
-  getAccountBinding,
-  setAccountBinding
-} from '@/infrastructure/identity/local-profile-service'
+import { clearAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
@@ -31,11 +23,8 @@ import { logger } from '@/infrastructure/logging/logger'
 import { replaceRemoteWithLocalItems } from '@/infrastructure/messaging/memory-sync-api-client'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 
-/** access token 提前刷新余量（秒），避免边界过期。 */
-const ACCESS_TOKEN_REFRESH_SKEW_SEC = 60
-
 /**
- * 确保有可用 Worker Bearer（优先 device token；迁移窗口回退 Supabase access）。
+ * 确保有可用 Worker Bearer（仅 device token）。
  * 字段名仍叫 accessToken，兼容既有 sync / AI 调用方。
  */
 export async function requireAccessToken(): Promise<{
@@ -46,39 +35,7 @@ export async function requireAccessToken(): Promise<{
   if (device?.deviceToken) {
     return { accessToken: device.deviceToken, userId: device.userId }
   }
-
-  const session = await getAuthSession()
-  if (!session) {
-    return null
-  }
-
-  const nowSec = Math.floor(Date.now() / 1000)
-  const stillValid =
-    session.expiresAt != null && session.expiresAt > nowSec + ACCESS_TOKEN_REFRESH_SKEW_SEC
-  if (stillValid) {
-    return { accessToken: session.accessToken, userId: session.userId }
-  }
-
-  const refreshed = await refreshAuthSession(session.refreshToken, {
-    ...(session.email ? { email: session.email } : {}),
-    ...(session.avatarUrl ? { avatarUrl: session.avatarUrl } : {}),
-    ...(session.displayName ? { displayName: session.displayName } : {})
-  })
-  if (refreshed) {
-    await setAuthSession(refreshed)
-    // refresh 后若 binding 缺失则补写（防御）
-    const binding = await getAccountBinding()
-    if (!binding) {
-      await setAccountBinding({
-        accountId: refreshed.userId,
-        boundAt: new Date().toISOString()
-      })
-    }
-    return { accessToken: refreshed.accessToken, userId: refreshed.userId }
-  }
-
-  // refresh 失败时仍尝试旧 token（调用方会收到 API 401）
-  return { accessToken: session.accessToken, userId: session.userId }
+  return null
 }
 
 export function parseCloudItems(rawItems: MemoryItem[]): MemoryItem[] {
@@ -105,10 +62,8 @@ export function parseCloudItems(rawItems: MemoryItem[]): MemoryItem[] {
 /** 清本机会话绑定、订阅快照与同步闹钟（退出 / 删账号共用）。 */
 export async function finishSignOutSession(): Promise<void> {
   const deviceBeforeClear = await getDeviceSession()
-  const sessionBeforeClear = await getAuthSession()
 
   if (deviceBeforeClear?.deviceToken) {
-    // device 会话：尽力 revoke-self；失败不挡退出
     try {
       await revokeOwnDeviceToken(deviceBeforeClear.deviceToken)
     } catch (error) {
@@ -120,25 +75,20 @@ export async function finishSignOutSession(): Promise<void> {
       logger.warn('Auth', '退出时清本地卸载票失败', error)
     }
   } else {
-    // 旧 Supabase 会话：有 uninstall 票则消费；无票则无法远程撤（租约端点已删）
     try {
       await clearExtensionUninstallRevoke({ revokeRemote: true })
     } catch (error) {
       logger.warn('Auth', '退出时卸载 revoke / 清 token 失败', error)
     }
-    if (sessionBeforeClear?.accessToken) {
-      logger.info('Auth', '旧会话退出：无 device token，跳过 session-release（端点已删）')
-    }
   }
 
   await clearDeviceSession()
-  await clearAuthSession()
+  await clearLegacyAuthSessionIfNeeded()
   await clearAccountBinding()
   await clearSubscriptionSnapshot()
   await patchSyncPrefs({ enabled: false })
   await ensureMemoryCloudSyncAlarm(false)
   await clearAuthValidationTimestamp()
-  // 扩展退出**不**清官网会话（与 Connect 显式接通对称：各自只退自己）
 }
 
 /**

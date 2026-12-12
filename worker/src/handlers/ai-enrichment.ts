@@ -88,13 +88,11 @@ async function commitEnrichmentDailyQuota(
 
 /**
  * POST /api/ai/enrichment/complete
- * @param isAnonymous 设备 token 路径读自 user_meta；Supabase 过渡路径传 false（本 handler 不区分档）
  */
 export async function handleEnrichmentComplete(
   request: Request,
   env: Env,
-  userId: string,
-  _isAnonymous = false
+  userId: string
 ): Promise<Response> {
   const origin = request.headers.get('origin')
   const startedAt = Date.now()

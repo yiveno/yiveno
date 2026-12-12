@@ -1,15 +1,13 @@
 /**
- * 评测专用 mint：Actions 用 x-eval-mint-token 换短期 Supabase accessToken。
+ * 评测专用 mint：Actions 用 x-eval-mint-token 换短期 device token。
+ * 批 D：不再签发 Supabase session；扩展 API 仅认 ydt_。
  * 禁止接受请求体传入的 email/userId；邮箱仅来自 env.EVAL_MINT_USER_EMAIL。
  */
 
 import { Hono } from 'hono'
 import { createSupabaseClient } from '../data-access/supabase'
 import { AdminUserLookupError, findUserByEmail } from '../services/auth/admin-user-lookup'
-import {
-  issueSupabaseUserSession,
-  type IssueSupabaseUserSessionResult
-} from '../services/auth/issue-supabase-user-session'
+import { issueDeviceToken } from '../services/auth/device-token-kv'
 import type { Env } from '../types/env'
 import { info, warn } from '../utils/logger'
 
@@ -43,7 +41,7 @@ export type EvalMintIssuer = (
   userId: string,
   email: string,
   logTag: string
-) => Promise<IssueSupabaseUserSessionResult>
+) => Promise<{ ok: true; deviceToken: string; userId: string } | { ok: false; error: string }>
 
 export type EvalMintLookup = (
   env: Env,
@@ -60,6 +58,21 @@ const defaultLookup: EvalMintLookup = async (env, email) => {
     const code = err instanceof AdminUserLookupError ? err.code : 'auth_lookup_failed'
     return { error: code }
   }
+}
+
+const defaultIssue: EvalMintIssuer = async (env, userId, email, logTag) => {
+  const issued = await issueDeviceToken(env, {
+    userId,
+    email,
+    deviceLabel: 'eval-mint',
+    platform: 'eval',
+    installId: `eval-${userId.slice(0, 8)}`
+  })
+  if (!issued.ok) {
+    warn(`${logTag} issueDeviceToken 失败`, { error: issued.error, userId })
+    return { ok: false, error: issued.error }
+  }
+  return { ok: true, deviceToken: issued.deviceToken, userId: issued.userId }
 }
 
 /**
@@ -93,18 +106,20 @@ export async function handleEvalMintSession(
     return Response.json({ error: 'user_not_found' }, { status: 404 })
   }
 
-  const issue = deps?.issue ?? issueSupabaseUserSession
+  const issue = deps?.issue ?? defaultIssue
   const issued = await issue(env, looked.userId, email, '[Eval] mint-session')
   if (!issued.ok) {
     warn('[Eval] mint 签发失败', { error: issued.error })
     return Response.json({ error: issued.error }, { status: 502 })
   }
 
-  info('[Eval] mint-session 成功', { userId: issued.session.userId })
+  info('[Eval] mint-session 成功', { userId: issued.userId })
   return Response.json(
     {
-      accessToken: issued.session.accessToken,
-      userId: issued.session.userId
+      /** 批 D：device token；字段名保留 accessToken 兼容旧 ablation 读方 */
+      accessToken: issued.deviceToken,
+      deviceToken: issued.deviceToken,
+      userId: issued.userId
     },
     {
       status: 200,
