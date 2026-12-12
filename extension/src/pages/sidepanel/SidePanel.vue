@@ -2080,137 +2080,158 @@ onUnmounted(() => {
         />
       </p>
 
-      <section
-        v-if="isBannerRendered('offline')"
-        class="recall-website-connect recall-website-connect--offline"
-        role="status"
-        aria-live="polite"
-        :aria-label="t('sidepanel_offline_banner_aria')"
+      <!--
+        横幅栈定高槽（§5.6 规则 9 / §5.7）：同屏 cap=2 + 「更多」行几何恒在；
+        无横幅占空槽，禁止 settle 后长高；超槽内部滚动，折叠语义不变。
+      -->
+      <div
+        class="recall-banner-stack"
+        data-testid="recall-banner-stack"
+        :data-banner-count="renderedBannerIds.length"
       >
-        <AppIcon class="recall-offline-icon" name="wifi_off" size="18px" aria-hidden="true" />
-        <div class="recall-offline-copy">
-          <p class="recall-website-connect-label">{{ t('sidepanel_offline_banner') }}</p>
-          <p class="recall-offline-mode-chip">{{ t('sidepanel_offline_mode_chip') }}</p>
+        <div class="recall-banner-stack__body">
+          <section
+            v-if="isBannerRendered('offline')"
+            class="recall-website-connect recall-website-connect--offline"
+            role="status"
+            aria-live="polite"
+            :aria-label="t('sidepanel_offline_banner_aria')"
+          >
+            <AppIcon class="recall-offline-icon" name="wifi_off" size="18px" aria-hidden="true" />
+            <div class="recall-offline-copy">
+              <p class="recall-website-connect-label">{{ t('sidepanel_offline_banner') }}</p>
+              <p class="recall-offline-mode-chip">{{ t('sidepanel_offline_mode_chip') }}</p>
+            </div>
+          </section>
+
+          <section
+            v-if="isBannerRendered('website_mismatch')"
+            class="recall-website-connect recall-website-connect--mismatch"
+            role="status"
+            aria-live="polite"
+          >
+            <p class="recall-website-connect-label">
+              {{ t('sidepanel_account_website_mismatch') }}
+            </p>
+          </section>
+
+          <section
+            v-if="isBannerRendered('sign_out_remap') && signOutRemapNotice"
+            class="recall-website-connect recall-website-connect--remap"
+            role="status"
+            aria-live="polite"
+          >
+            <AppIconButton
+              class="recall-website-connect-close"
+              type="button"
+              :title="t('sidepanel_sign_out_remap_dismiss_aria')"
+              :aria-label="t('sidepanel_sign_out_remap_dismiss_aria')"
+              @click="dismissSignOutRemapNotice"
+            >
+              <AppIcon name="close" size="16px" />
+            </AppIconButton>
+            <p class="recall-website-connect-label">
+              {{
+                signOutRemapNotice.flushOk
+                  ? t('sidepanel_sign_out_remap_flush_ok')
+                  : t('sidepanel_sign_out_remap_flush_failed')
+              }}
+            </p>
+            <AppButton
+              v-if="!signOutRemapNotice.flushOk"
+              type="button"
+              variant="text"
+              class="recall-website-connect-cta"
+              :busy="signOutRemapExportBusy"
+              :busy-label="t('settings_privacy_working')"
+              :title="t('sidepanel_sign_out_remap_export')"
+              :aria-label="t('sidepanel_sign_out_remap_export')"
+              @click="exportAfterSignOutRemap"
+            >
+              {{ t('sidepanel_sign_out_remap_export') }}
+            </AppButton>
+          </section>
+
+          <!-- website_connect：探针 settle 后才填内容；槽本身始终在栈内 -->
+          <section
+            v-if="websiteConnectProbeSettled && isBannerRendered('website_connect')"
+            class="recall-website-connect"
+            role="status"
+            aria-live="polite"
+          >
+            <AppIconButton
+              class="recall-website-connect-close"
+              type="button"
+              :title="t('sidepanel_website_connect_dismiss_aria')"
+              :aria-label="t('sidepanel_website_connect_dismiss_aria')"
+              @click="closeWebsiteConnectBanner"
+            >
+              <AppIcon name="close" size="16px" />
+            </AppIconButton>
+            <p class="recall-website-connect-label">{{ t('sidepanel_website_connect_banner') }}</p>
+            <AppButton
+              type="button"
+              variant="text"
+              class="recall-website-connect-cta"
+              :busy="websiteConnectBusy"
+              :busy-label="t('sidepanel_website_connect_cta_busy')"
+              :title="t('sidepanel_website_connect_cta')"
+              :aria-label="t('sidepanel_website_connect_cta_aria')"
+              @click="connectWebsiteSessionFromBanner"
+            >
+              {{ t('sidepanel_website_connect_cta') }}
+            </AppButton>
+            <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
+              {{ websiteConnectError }}
+            </p>
+          </section>
+
+          <section
+            v-if="isBannerRendered('post_release')"
+            class="recall-post-release"
+            role="status"
+            aria-live="polite"
+          >
+            <div class="recall-post-release-main">
+              <p class="recall-post-release-label">{{ coldStartPostReleaseBannerLabel }}</p>
+              <AppLinearProgress
+                v-if="showColdStartEnrichmentProgressBar"
+                class="recall-post-release-bar"
+                :value="coldStartEnrichmentProgressRatio"
+                :aria-label="t('cold_start_post_release_progress_aria')"
+              />
+            </div>
+            <AppButton
+              type="button"
+              variant="text"
+              class="recall-post-release-dismiss"
+              :title="t('cold_start_post_release_dismiss')"
+              :aria-label="t('cold_start_post_release_dismiss_aria')"
+              @click="dismissColdStartPostReleaseBanner"
+            >
+              {{ t('cold_start_post_release_dismiss') }}
+            </AppButton>
+          </section>
         </div>
-      </section>
 
-      <section
-        v-if="isBannerRendered('website_mismatch')"
-        class="recall-website-connect recall-website-connect--mismatch"
-        role="status"
-        aria-live="polite"
-      >
-        <p class="recall-website-connect-label">{{ t('sidepanel_account_website_mismatch') }}</p>
-      </section>
-
-      <section
-        v-if="isBannerRendered('sign_out_remap') && signOutRemapNotice"
-        class="recall-website-connect recall-website-connect--remap"
-        role="status"
-        aria-live="polite"
-      >
-        <AppIconButton
-          class="recall-website-connect-close"
-          type="button"
-          :title="t('sidepanel_sign_out_remap_dismiss_aria')"
-          :aria-label="t('sidepanel_sign_out_remap_dismiss_aria')"
-          @click="dismissSignOutRemapNotice"
+        <!-- 「更多」行定高槽：无 overflow 时占空槽，不增删邻区高度 -->
+        <div
+          class="recall-banner-more-slot"
+          data-testid="recall-banner-more-slot"
+          :aria-hidden="showBannerMoreRow ? undefined : 'true'"
         >
-          <AppIcon name="close" size="16px" />
-        </AppIconButton>
-        <p class="recall-website-connect-label">
-          {{
-            signOutRemapNotice.flushOk
-              ? t('sidepanel_sign_out_remap_flush_ok')
-              : t('sidepanel_sign_out_remap_flush_failed')
-          }}
-        </p>
-        <AppButton
-          v-if="!signOutRemapNotice.flushOk"
-          type="button"
-          variant="text"
-          class="recall-website-connect-cta"
-          :busy="signOutRemapExportBusy"
-          :busy-label="t('settings_privacy_working')"
-          :title="t('sidepanel_sign_out_remap_export')"
-          :aria-label="t('sidepanel_sign_out_remap_export')"
-          @click="exportAfterSignOutRemap"
-        >
-          {{ t('sidepanel_sign_out_remap_export') }}
-        </AppButton>
-      </section>
-
-      <!-- website_connect：无横幅零跳动；有横幅才挂区（探针期不插骨架槽） -->
-      <section
-        v-if="websiteConnectProbeSettled && isBannerRendered('website_connect')"
-        class="recall-website-connect"
-        role="status"
-        aria-live="polite"
-      >
-        <AppIconButton
-          class="recall-website-connect-close"
-          type="button"
-          :title="t('sidepanel_website_connect_dismiss_aria')"
-          :aria-label="t('sidepanel_website_connect_dismiss_aria')"
-          @click="closeWebsiteConnectBanner"
-        >
-          <AppIcon name="close" size="16px" />
-        </AppIconButton>
-        <p class="recall-website-connect-label">{{ t('sidepanel_website_connect_banner') }}</p>
-        <AppButton
-          type="button"
-          variant="text"
-          class="recall-website-connect-cta"
-          :busy="websiteConnectBusy"
-          :busy-label="t('sidepanel_website_connect_cta_busy')"
-          :title="t('sidepanel_website_connect_cta')"
-          :aria-label="t('sidepanel_website_connect_cta_aria')"
-          @click="connectWebsiteSessionFromBanner"
-        >
-          {{ t('sidepanel_website_connect_cta') }}
-        </AppButton>
-        <p v-if="websiteConnectError" class="recall-website-connect-error" role="alert">
-          {{ websiteConnectError }}
-        </p>
-      </section>
-
-      <section
-        v-if="isBannerRendered('post_release')"
-        class="recall-post-release"
-        role="status"
-        aria-live="polite"
-      >
-        <div class="recall-post-release-main">
-          <p class="recall-post-release-label">{{ coldStartPostReleaseBannerLabel }}</p>
-          <AppLinearProgress
-            v-if="showColdStartEnrichmentProgressBar"
-            class="recall-post-release-bar"
-            :value="coldStartEnrichmentProgressRatio"
-            :aria-label="t('cold_start_post_release_progress_aria')"
-          />
+          <button
+            v-if="showBannerMoreRow"
+            type="button"
+            class="recall-banner-more"
+            :title="t('sidepanel_banner_more_hints', String(bannerOverflowCount))"
+            :aria-label="t('sidepanel_banner_more_hints', String(bannerOverflowCount))"
+            @click="expandBannerStack"
+          >
+            {{ t('sidepanel_banner_more_hints', String(bannerOverflowCount)) }}
+          </button>
         </div>
-        <AppButton
-          type="button"
-          variant="text"
-          class="recall-post-release-dismiss"
-          :title="t('cold_start_post_release_dismiss')"
-          :aria-label="t('cold_start_post_release_dismiss_aria')"
-          @click="dismissColdStartPostReleaseBanner"
-        >
-          {{ t('cold_start_post_release_dismiss') }}
-        </AppButton>
-      </section>
-
-      <button
-        v-if="showBannerMoreRow"
-        type="button"
-        class="recall-banner-more"
-        :title="t('sidepanel_banner_more_hints', String(bannerOverflowCount))"
-        :aria-label="t('sidepanel_banner_more_hints', String(bannerOverflowCount))"
-        @click="expandBannerStack"
-      >
-        {{ t('sidepanel_banner_more_hints', String(bannerOverflowCount)) }}
-      </button>
+      </div>
     </header>
 
     <div ref="recallScrollRegionRef" class="recall-scroll-region">
@@ -2513,8 +2534,14 @@ onUnmounted(() => {
             />
           </DetailExportBarDock>
 
-          <p v-if="showOfflineBanner" class="recall-offline-composer-hint" role="status">
-            {{ t('sidepanel_offline_composer_hint') }}
+          <!-- 离线 composer 提示定高槽：无文案时空槽，禁 v-if 增删推挤 dock -->
+          <p
+            class="recall-offline-composer-hint"
+            role="status"
+            data-testid="recall-offline-composer-hint-slot"
+            :aria-hidden="showOfflineBanner ? undefined : 'true'"
+          >
+            <template v-if="showOfflineBanner">{{ t('sidepanel_offline_composer_hint') }}</template>
           </p>
           <div class="recall-composer-dock">
             <RecallComposer
@@ -2802,13 +2829,58 @@ onUnmounted(() => {
 
 /* 页头 icon 跟 AppIconButton 默认 accent（批 V6；勿再盖中性色） */
 
+/**
+ * 横幅栈定高槽（§5.6 规则 9）：
+ * 几何 = 同屏 cap 2 条单行横幅 + 「更多」行；无横幅占空槽；超高内部滚动。
+ */
+.recall-banner-stack {
+  /* 单行横幅近似高：上下 padding + 一行 caption + 边框 */
+  --recall-banner-row-height: calc(
+    (var(--space-sm) * 2) + (var(--text-caption) * var(--leading-snug)) + 2px
+  );
+  --recall-banner-more-height: calc(
+    (var(--space-2xs) * 2) + (var(--text-caption) * var(--leading-snug))
+  );
+
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: calc(
+    (var(--recall-banner-row-height) * 2) + var(--space-xs) + var(--recall-banner-more-height)
+  );
+  max-height: calc(
+    (var(--recall-banner-row-height) * 2) + var(--space-xs) + var(--recall-banner-more-height)
+  );
+  margin-top: var(--space-xs);
+  overflow: hidden;
+}
+
+.recall-banner-stack__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--space-xs);
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.recall-banner-more-slot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--recall-banner-more-height);
+}
+
 .recall-website-connect {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-  margin-top: var(--space-xs);
+  margin-top: 0;
   margin-bottom: 0;
   padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-sm);
   border: 1px solid var(--border);
@@ -2869,7 +2941,11 @@ onUnmounted(() => {
 }
 
 .recall-offline-composer-hint {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(var(--text-caption) * var(--leading-snug));
   margin: 0 var(--space-2xs);
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
@@ -2955,7 +3031,7 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-sm);
-  margin-top: var(--space-xs);
+  margin-top: 0;
   margin-bottom: 0;
   padding: var(--space-sm);
   border: 1px solid var(--border);
@@ -3016,6 +3092,7 @@ onUnmounted(() => {
   overflow: hidden auto;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: reduce) {

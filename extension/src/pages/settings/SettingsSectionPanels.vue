@@ -699,24 +699,27 @@ const syncLastPulledAtLabel = computed(() => {
       <template v-if="true">
         <div class="settings-card-stack">
           <!--
-            身份未定：登录区不渲染猜态（禁未登录文案/按钮）；已登录终态同为无此行 → 刷新零塌缩。
-            确认未登录后才填登录入口。共享槽（称呼/套餐）始终同几何占位。
+            账户主卡首帧定版壳（§5.6 规则 9）：登录 CTA / 名 / 邮箱行恒在；
+            身份未定不填猜态文案；settle 只填充槽，不增删行。
           -->
           <div
-            v-if="authStateKnown && !signedIn"
             class="settings-sign-in-row"
-            data-account-auth="signed_out"
+            data-testid="settings-sign-in-slot"
+            :data-account-auth="!authStateKnown ? 'pending' : signedIn ? 'signed_in' : 'signed_out'"
+            :aria-hidden="authStateKnown && !signedIn ? undefined : 'true'"
           >
-            <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
-            <AppButton
-              type="button"
-              variant="tonal"
-              :busy="signingIn"
-              :busy-label="t('settings_account_signing_in')"
-              @click="handleSignIn"
-            >
-              {{ t('nav_sign_in') }}
-            </AppButton>
+            <template v-if="authStateKnown && !signedIn">
+              <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
+              <AppButton
+                type="button"
+                variant="tonal"
+                :busy="signingIn"
+                :busy-label="t('settings_account_signing_in')"
+                @click="handleSignIn"
+              >
+                {{ t('nav_sign_in') }}
+              </AppButton>
+            </template>
           </div>
 
           <section class="settings-group" :aria-label="t('settings_account_details_heading')">
@@ -773,15 +776,28 @@ const syncLastPulledAtLabel = computed(() => {
                 </template>
               </AppFieldRow>
 
-              <AppFieldRow
-                v-if="signedIn && accountDisplayName"
-                :label="t('settings_account_name')"
-              >
-                <template #value>{{ accountDisplayName }}</template>
+              <AppFieldRow :label="t('settings_account_name')">
+                <template #value>
+                  <template v-if="signedIn && accountDisplayName">{{
+                    accountDisplayName
+                  }}</template>
+                  <span
+                    v-else
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </template>
               </AppFieldRow>
 
-              <AppFieldRow v-if="signedIn" :label="t('settings_account_email')">
-                <template #value>{{ accountEmail }}</template>
+              <AppFieldRow :label="t('settings_account_email')">
+                <template #value>
+                  <template v-if="signedIn">{{ accountEmail }}</template>
+                  <span
+                    v-else
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </template>
               </AppFieldRow>
 
               <AppFieldRow
@@ -1002,38 +1018,48 @@ const syncLastPulledAtLabel = computed(() => {
                     />
                     <template v-else>{{ planTierLabel }}</template>
                   </p>
-                  <template v-if="!planTierPending && (!signedIn || identityState === 'unknown')">
-                    <p class="settings-field-row__hint">{{ t('settings_account_sign_in_hint') }}</p>
-                  </template>
-                  <template v-else-if="identityState === 'pro'">
-                    <p class="settings-field-row__hint">{{ proPlanPriceLabel }}</p>
-                    <p v-if="subscriptionPeriodEndLabel" class="settings-field-row__hint">
-                      {{
-                        subscriptionSnapshot?.cancelAtPeriodEnd
-                          ? t('settings_usage_plan_ends', [subscriptionPeriodEndLabel])
-                          : t('settings_usage_plan_renews', [subscriptionPeriodEndLabel])
-                      }}
-                    </p>
-                  </template>
-                  <template v-else-if="identityState === 'free'">
-                    <p class="settings-field-row__hint">
-                      {{ t('settings_usage_plan_free_price') }}
-                    </p>
-                    <p class="settings-field-row__hint">
-                      {{ t('settings_usage_plan_pro_price_hint') }}
-                    </p>
-                  </template>
-                  <template v-else-if="identityState === 'trial'">
-                    <p class="settings-field-row__hint">
-                      {{
-                        signedIn
-                          ? t('settings_trial_account_hint')
-                          : t('settings_trial_install_hint')
-                      }}
-                    </p>
-                  </template>
+                  <!-- hint 区定高两行：pending/单行/双行只填充，不增删推挤 CTA -->
+                  <div class="settings-plan-hint-slot" data-testid="settings-plan-hint-slot">
+                    <template v-if="!planTierPending && (!signedIn || identityState === 'unknown')">
+                      <p class="settings-field-row__hint">
+                        {{ t('settings_account_sign_in_hint') }}
+                      </p>
+                    </template>
+                    <template v-else-if="identityState === 'pro'">
+                      <p class="settings-field-row__hint">{{ proPlanPriceLabel }}</p>
+                      <p v-if="subscriptionPeriodEndLabel" class="settings-field-row__hint">
+                        {{
+                          subscriptionSnapshot?.cancelAtPeriodEnd
+                            ? t('settings_usage_plan_ends', [subscriptionPeriodEndLabel])
+                            : t('settings_usage_plan_renews', [subscriptionPeriodEndLabel])
+                        }}
+                      </p>
+                    </template>
+                    <template v-else-if="identityState === 'free'">
+                      <p class="settings-field-row__hint">
+                        {{ t('settings_usage_plan_free_price') }}
+                      </p>
+                      <p class="settings-field-row__hint">
+                        {{ t('settings_usage_plan_pro_price_hint') }}
+                      </p>
+                    </template>
+                    <template v-else-if="identityState === 'trial'">
+                      <p class="settings-field-row__hint">
+                        {{
+                          signedIn
+                            ? t('settings_trial_account_hint')
+                            : t('settings_trial_install_hint')
+                        }}
+                      </p>
+                    </template>
+                  </div>
                 </div>
-                <div class="settings-field-row__value">
+                <!-- CTA 右侧 40px 槽恒在；pending 不猜档位、不挂幽灵钮文案 -->
+                <div
+                  class="settings-field-row__value settings-plan-cta-slot"
+                  data-testid="settings-plan-cta-slot"
+                  :aria-hidden="planTierPending ? 'true' : undefined"
+                >
                   <AppButton
                     v-if="!planTierPending && identityState === 'pro'"
                     type="button"

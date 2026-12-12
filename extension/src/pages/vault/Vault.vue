@@ -1573,10 +1573,11 @@ onUnmounted(() => {
               }}</span
             >
           </p>
-          <!-- loading：同高空槽，数据到达填充时面板头高度不变 -->
+          <!-- loading / error：同高空槽，禁 error 塌缩推挤工具栏（§5.6 规则 9） -->
           <p
-            v-else-if="loadState === 'loading'"
+            v-else
             class="vault-asset-total vault-asset-total--slot"
+            data-testid="vault-asset-total-slot"
             aria-hidden="true"
           />
           <div class="vault-panel-header-actions">
@@ -1867,6 +1868,7 @@ onUnmounted(() => {
   border-radius: 0;
   background: var(--surface);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .vault-panel {
@@ -2117,6 +2119,7 @@ onUnmounted(() => {
   min-height: 0;
   padding: var(--space-md);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .vault-panel-body--inner-scroll {

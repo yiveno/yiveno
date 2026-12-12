@@ -453,10 +453,17 @@ button.settings-privacy-banner__link {
   color: var(--on-surface-muted);
 }
 
+/**
+ * 登录 CTA 定高槽：身份未定 / 已登录占空槽；确认未登录才填充。
+ * 几何对齐「说明 caption + gap + AppButton 40px」，settle 不增删邻行。
+ */
 .settings-sign-in-row {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-xs);
+  box-sizing: border-box;
+  min-height: calc((var(--text-caption) * var(--leading-snug)) + var(--space-xs) + 40px);
 }
 
 .settings-dual-thread-block {
@@ -1052,6 +1059,27 @@ button.settings-privacy-banner__link {
   font-weight: var(--font-weight-regular);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
+}
+
+/**
+ * plan_usage 当前套餐 hint 区：最多两行 caption 定高；
+ * pending / 单行 / 双行只填充，不因段数增减推挤右侧 CTA。
+ */
+.settings-plan-hint-slot {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: calc((var(--text-caption) * var(--leading-snug) * 2) + var(--space-2xs));
+}
+
+/** plan_usage CTA 右侧槽：对齐 AppButton min-height 40px；pending 空槽不塌 */
+.settings-plan-cta-slot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 40px;
 }
 
 /* 排布由 AppButtonGroup（标准 --space-xs）；此处仅保留上边距 */

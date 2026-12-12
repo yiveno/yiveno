@@ -423,7 +423,20 @@ onMounted(() => {
             <span class="detail-value-slot detail-value-slot--time" />
           </div>
 
-          <div class="detail-excerpt-toolbar detail-excerpt-toolbar--plain">
+          <!-- loading 壳镜像 ready 工具条行（模式组 + 复制），禁 ready 增行推挤正文 -->
+          <div class="detail-excerpt-toolbar">
+            <div
+              class="detail-excerpt-mode"
+              role="group"
+              :aria-label="t('detail_excerpt_view_mode_aria')"
+            >
+              <button type="button" class="detail-excerpt-mode__btn" disabled aria-pressed="true">
+                {{ t('detail_excerpt_view_formatted') }}
+              </button>
+              <button type="button" class="detail-excerpt-mode__btn" disabled>
+                {{ t('detail_excerpt_view_original') }}
+              </button>
+            </div>
             <AppButton type="button" variant="outlined" disabled>
               {{ t('detail_copy_original') }}
             </AppButton>
