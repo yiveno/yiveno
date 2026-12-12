@@ -24,7 +24,7 @@ describe('resolveMissAssistantCopy · rejected_noise', () => {
 
   it('空库 + rejected_noise：专属文案，不回显 clue', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -64,7 +64,7 @@ describe('resolveMissAssistantCopy · chitchat', () => {
 
   it('chitchat + 有 assistantReply → 返回该回复原文，不回显 clue', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -90,7 +90,7 @@ describe('resolveMissAssistantCopy · chitchat', () => {
 
   it('chitchat + 无 assistantReply → 回落通用 miss 文案（不 crash）', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -131,7 +131,7 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
 
   it('missing_topic + 库 ready → 专属文案，不回显 clue', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -157,7 +157,7 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
 
   it('missing_topic + usedRulesFallback → 仍走专属文案（不回落 after_simpler_pass）', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -179,7 +179,7 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
 
   it('missing_topic + 空库 → 仍走专属文案（不走空库文案）', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -208,15 +208,15 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
-      popup_empty_import_bookmarks: { message: 'Import bookmarks' },
-      popup_empty_import_bookmarks_aria: { message: 'Open Settings to import bookmarks' },
+      popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
+      popup_empty_import_bookmarks_aria: { message: 'Open Settings to turn on bookmark sync' },
       popup_reply_miss: { message: 'Nothing close enough turned up.' }
     })
   })
 
-  it('emptyKind=vault_empty：即使 UI vault=ready 也走空库文案且含导入链接片段', () => {
+  it('emptyKind=vault_empty：即使 UI vault=ready 也走空库文案且含同步链接片段', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -233,7 +233,7 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
     })
 
     expect(copy.text).toContain('Nothing saved yet')
-    expect(copy.text).toContain('Import bookmarks')
+    expect(copy.text).toContain('Sync bookmarks')
     expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
     expect(copy.text).not.toBe('Nothing close enough turned up.')
   })

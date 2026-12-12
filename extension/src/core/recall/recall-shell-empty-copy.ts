@@ -17,17 +17,17 @@ export type RecallShellVaultState =
   | 'error' // 探测失败（诚实错误 + 重试）
 
 /**
- * 空库时书签灌库燃料提示（决定文案分流，不单独挡 composer）。
- * - ingest_off：未开灌库（关 GS / Continue without）
- * - importing：已开且 bulk 进行中（pending/running）
- * - ingest_on_empty：已开但库仍空（无书签 / 失败 / 已完成 0）
+ * 空库时书签同步燃料提示（决定文案分流，不单独挡 composer）。
+ * - sync_off：未开书签同步（Settings / GS 关）
+ * - importing：已开且首次全量 / bulk 进行中（pending/running；内部进度态）
+ * - sync_on_empty：已开但库仍空（无书签 / 失败 / 已完成 0）
  */
 export type RecallShellBookmarkFuel =
-  | 'ingest_off' // 未开书签灌库
-  | 'importing' // 已开且导入进行中
-  | 'ingest_on_empty' // 已开但库仍空
+  | 'sync_off' // 未开书签同步
+  | 'importing' // 已开且同步首次全量进行中
+  | 'sync_on_empty' // 已开但库仍空
 
-/** 空态正文片段：可内嵌「打开 Settings 书签开关 / 帮助区」等链接。 */
+/** 空态正文片段：可内嵌「打开 Settings 书签同步 / 帮助区」等链接。 */
 export type RecallShellTextSegment =
   | { kind: 'text'; text: string }
   | { kind: 'open_bookmark_ingest_settings'; text: string }
@@ -40,7 +40,7 @@ export interface RecallShellEmptyCopy {
   title: string
   /** 纯文本（片段拼接）；测试 / a11y 回退 */
   body: string
-  /** 有「导入」可点链时提供；UI 优先渲染片段 */
+  /** 有「同步书签」可点链时提供；UI 优先渲染片段 */
   bodySegments?: RecallShellTextSegment[]
 }
 
@@ -58,39 +58,40 @@ function joinTextSegments(segments: RecallShellTextSegment[]): string {
 }
 
 /**
- * 由灌库开关 + 导入状态推导空库燃料态。
- * 开关关时忽略导入状态（避免从未导入的残留 pending 误导文案）。
+ * 由同步开关 + 导入/全量状态推导空库燃料态。
+ * 开关关时忽略进度状态（避免从未同步的残留 pending 误导文案）。
+ * 入参名仍用 bookmarkIngestEnabled（与 sync 连带；service 门禁收敛见批 4）。
  */
 export function resolveRecallShellBookmarkFuel(input: {
   bookmarkIngestEnabled: boolean
   importStatus?: 'pending' | 'running' | 'completed' | 'failed' | null | undefined
 }): RecallShellBookmarkFuel {
   if (!input.bookmarkIngestEnabled) {
-    return 'ingest_off'
+    return 'sync_off'
   }
   if (input.importStatus === 'running' || input.importStatus === 'pending') {
     return 'importing'
   }
-  return 'ingest_on_empty'
+  return 'sync_on_empty'
 }
 
-/** 空库 Idle：未开灌库时展示「导入书签」CTA（非首存引导）。 */
+/** 空库 Idle：未开同步时展示「同步书签」CTA（非首存引导）。 */
 export function shouldShowRecallEmptyImportCta(input: {
   vault: RecallShellVaultState
   firstSaveGuidance: boolean
   bookmarkFuel: RecallShellBookmarkFuel
 }): boolean {
-  return input.vault === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'ingest_off'
+  return input.vault === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'sync_off'
 }
 
-/** 空库 Idle：已开灌库但仍空时，提供打开书签设置的软后路。 */
+/** 空库 Idle：已开同步但仍空时，提供打开书签设置的软后路。 */
 export function shouldShowRecallEmptyBookmarkSettingsCta(input: {
   vault: RecallShellVaultState
   firstSaveGuidance: boolean
   bookmarkFuel: RecallShellBookmarkFuel
 }): boolean {
   return (
-    input.vault === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'ingest_on_empty'
+    input.vault === 'empty' && !input.firstSaveGuidance && input.bookmarkFuel === 'sync_on_empty'
   )
 }
 
@@ -102,8 +103,8 @@ function pushTextSegment(segments: RecallShellTextSegment[], text: string): void
   segments.push({ kind: 'text', text })
 }
 
-/** 未开灌库：Idle 正文（「导入书签」可链到 Settings 开关）。 */
-function idleIngestOffSegments(translate: TranslateFn): RecallShellTextSegment[] {
+/** 未开同步：Idle 正文（「同步书签」可链到 Settings `#chrome-bookmark-sync`）。 */
+function idleSyncOffSegments(translate: TranslateFn): RecallShellTextSegment[] {
   const segments: RecallShellTextSegment[] = []
   pushTextSegment(segments, translate('popup_empty_no_memory_body_prefix'))
   segments.push({
@@ -114,8 +115,8 @@ function idleIngestOffSegments(translate: TranslateFn): RecallShellTextSegment[]
   return segments
 }
 
-/** 未开灌库：空库 no_match 正文（同上链接）。 */
-function noMatchIngestOffSegments(translate: TranslateFn): RecallShellTextSegment[] {
+/** 未开同步：空库 no_match 正文（同上链接）。 */
+function noMatchSyncOffSegments(translate: TranslateFn): RecallShellTextSegment[] {
   const segments: RecallShellTextSegment[] = []
   pushTextSegment(segments, translate('popup_empty_vault_empty_body_prefix'))
   segments.push({
@@ -130,8 +131,8 @@ function idleBodyForFuel(
   fuel: RecallShellBookmarkFuel,
   translate: TranslateFn
 ): Pick<RecallShellEmptyCopy, 'body' | 'bodySegments'> {
-  if (fuel === 'ingest_off') {
-    const bodySegments = idleIngestOffSegments(translate)
+  if (fuel === 'sync_off') {
+    const bodySegments = idleSyncOffSegments(translate)
     return { body: joinTextSegments(bodySegments), bodySegments }
   }
   if (fuel === 'importing') {
@@ -144,8 +145,8 @@ function noMatchEmptyBodyForFuel(
   fuel: RecallShellBookmarkFuel,
   translate: TranslateFn
 ): Pick<RecallShellEmptyCopy, 'body' | 'bodySegments'> {
-  if (fuel === 'ingest_off') {
-    const bodySegments = noMatchIngestOffSegments(translate)
+  if (fuel === 'sync_off') {
+    const bodySegments = noMatchSyncOffSegments(translate)
     return { body: joinTextSegments(bodySegments), bodySegments }
   }
   if (fuel === 'importing') {
@@ -162,7 +163,7 @@ export function getRecallShellIdleEmptyCopy(
     firstSaveGuidance?: boolean
     /** GS 同窗开着：首存引导让位安静文案，避免双屏重复提示。 */
     gettingStartedOpen?: boolean
-    /** 空库燃料分流；缺省按未开灌库（双路径引导）。 */
+    /** 空库燃料分流；缺省按未开同步（双路径引导）。 */
     bookmarkFuel?: RecallShellBookmarkFuel
     /**
      * 首存正文导入态：仅 decision==='importing' 用 importing 文案；
@@ -178,7 +179,7 @@ export function getRecallShellIdleEmptyCopy(
     firstDataEncouragement?: boolean
   } = {}
 ): RecallShellEmptyCopy | null {
-  const bookmarkFuel = options.bookmarkFuel ?? 'ingest_off'
+  const bookmarkFuel = options.bookmarkFuel ?? 'sync_off'
   const greetingTitle = options.greeting?.trim() || undefined
 
   // 库态未知：探测中不挂可见「正在确认」文案（§5.6）；读屏由 UI 视觉隐藏 status 承担
@@ -201,7 +202,7 @@ export function getRecallShellIdleEmptyCopy(
         body: translate('popup_getting_started_quiet_body')
       }
     }
-    // 导入进行中：纯文本（无帮助内联链）
+    // 同步首次全量进行中：纯文本（无帮助内联链）
     if (options.bookmarkImportDecision === 'importing') {
       return {
         title: greetingTitle ?? translate('popup_first_save_title'),
@@ -247,19 +248,19 @@ export function getRecallShellIdleEmptyCopy(
 /**
  * no_match 区文案。
  * 诚实终局：不附带「缩短再试」等暗示「换查询或许还有」的补救 CTA。
- * 空库时按书签灌库燃料分流（与 Idle 同口径）。
+ * 空库时按书签同步燃料分流（与 Idle 同口径）。
  */
 export function getRecallShellNoMatchCopy(
   input: {
     vault: RecallShellVaultState
     clue: string
-    /** 空库燃料分流；缺省按未开灌库。 */
+    /** 空库燃料分流；缺省按未开同步。 */
     bookmarkFuel?: RecallShellBookmarkFuel
   },
   translate: TranslateFn
 ): RecallShellEmptyCopy {
   const clueLabel = normalizeClueForCopy(input.clue)
-  const bookmarkFuel = input.bookmarkFuel ?? 'ingest_off'
+  const bookmarkFuel = input.bookmarkFuel ?? 'sync_off'
 
   if (input.vault === 'empty') {
     const bodyPart = noMatchEmptyBodyForFuel(bookmarkFuel, translate)

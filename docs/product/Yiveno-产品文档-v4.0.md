@@ -1294,7 +1294,7 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 - **实现：** 首次 `install` 打开 `getting-started.html`；`AppSectionTabs`；Getting Started bundle 打入划词脚本（扩展页不可 `executeScript`）。
 - **首存引导空态（Normative · 2026-11-29）：** 仅当**无可召库存**（无书签且无摘录）时展示；**仅有书签**时走普通 Idle。**不**读 `installOnboardingDone`。同窗 Getting Started 开着时 Side Panel 只显示安静文案（避让）；关掉 GS 后已开 Panel 不重开即可恢复首存引导。首存态**无** Open Getting Started / Skip for now CTA。
 - **书签同步入口（Normative · 2026-09-14 · 2026-11-16 拆同步 · 2026-11-29 Settings 导入 · **2026-12-13 单一同步 ADR-031**）：** **Settings** 与 **GS Bookmarks tab** = 只问是否开启书签同步（`chromeBookmarkSyncEnabled`；**无**「导入现有 / 重新导入」按钮、**无** GS 同步建议卡）；开 → 连带 ingest + 幂等 `ensure`（首次全量为**内部**结果）+ 挂监听；关 → 连带关 ingest、卸监听、停 ensure/对账，**保留**已入库。Side Panel **不**展示书签 bulk 顶栏细条。冷启动门禁 Import 阶段 = 工程等待/幂等 `ensure` 对齐，**不是**二次授权导入课；存量「只导入」映射为关（数据不动、不重全量）；缺 sync 字段时 `sync = ingest`。
-- **空库燃料反馈（Normative · 2026-10-28 · 2026-11-29）：** Side Panel 在 **库空** 时按 `chromeBookmarkIngestEnabled` × 导入状态分流 Idle / 空库 `no_match` 文案（未授权导入 / 导入中 / 已授权仍空）；未授权时正文 **「同步书签 / Sync bookmarks」为可点链接**（及 Idle CTA）→ Settings 保存分区 `#chrome-bookmark-sync`；已授权仍空时 CTA / 正文指向 Settings（检查导入与同步），**不再**导向 Getting Started。GS 书签捷径 CTA = _Agree and sync_（与 Settings 同一开关语义）。**禁止**静默灌库；**禁止**有库 `no_match` 误说「请先导入/同步」；**禁止**把 Side Panel 做成 bulk 进度课；**禁止**与云记忆 sync 文案混淆。实现：`resolveRecallShellBookmarkFuel` + `recall-shell-empty-copy` + `focusOrOpenSettingsTab({ hash })`。（空态/残留「导入」词面全量清理见后续批。）
+- **空库燃料反馈（Normative · 2026-10-28 · 2026-11-29 · **2026-12-13 批 3 同步词面**）：** Side Panel 在 **库空** 时按书签同步开关 × 首次全量状态分流 Idle / 空库 `no_match` 文案（`sync_off` / `importing` / `sync_on_empty`）；未开同步时正文 **「同步书签 / Sync bookmarks」为可点链接**（及 Idle CTA）→ Settings 保存分区 `#chrome-bookmark-sync`；已开仍空时 CTA / 正文指向 Settings（检查书签同步），**不再**导向 Getting Started。GS 书签捷径 CTA = _Agree and sync_（与 Settings 同一开关语义）。Vault 书签 Tab 失败/进度文案对齐「同步首次全量」（机制仍走 ensure）。**禁止**静默灌库；**禁止**有库 `no_match` 误说「请先导入/同步」；**禁止**把 Side Panel 做成 bulk 进度课；**禁止**与云记忆 sync 文案混淆。实现：`resolveRecallShellBookmarkFuel` + `recall-shell-empty-copy` + `focusOrOpenSettingsTab({ hash })`。
 - **空库态可见刷新（Normative · 2026-11-06）：** Side Panel **可见**且开着时，库成员变化须立刻重探库空/非空并刷新首存引导 / 空态文案——含 **划存入库存** 与 **删光 / 清库变空**；**禁止**依赖关壳重开或 `visibilitychange` 才更新。实现：`chrome.storage.onChanged` 听 `yiveno.excerptCaptureCount`（划存）与 `yiveno.memoryVaultRevision`（划存 / 删摘录 / `CLEAR_LOCAL_MEMORY`）；**不**另造库变更总线。灌库完成 / 冷启动 ready 仍走既有轮询 → `probeMemoryVault`。回前台 `visibilitychange` 仍补读首存库存（P1-17）。
 - **金库列表可见刷新（Normative · 2026-11-06）：** Vault **可见**时摘录列表须跟进划存/删除（切回页签或页仍开着）；回前台 `visibilitychange` **静默重拉当前 Tab**（摘录重拉 / 书签树仍防抖）；并听 `yiveno.memoryVaultRevision`。**禁止**仅依赖整页刷新才看到新摘录；**禁止**回前台只刷书签树、摘录 Tab 仍陈旧。
 
@@ -2344,7 +2344,7 @@ Chrome API / 选区
 | **缺主题**（`no_match` · `missing_topic`）      | clue 无主题锚     | **未进检索**；明示缺主题 + 只问一问（R11 长版同一句；Framing / miss 层不分流短版）；**无**猜测卡 |
 | **噪音拒绝**（`no_match` · `rejected_noise`）   | Gate A 判定硬噪音 | **未进理解/检索**；专属提示，不回显原 clue；**无**猜测卡                                         |
 | **闲聊**（`no_match` · `chitchat`）             | 意图非找东西      | **未进检索**；自然回复并引回找东西；**无**猜测卡；不计入 no_match 结算                           |
-| **空库**（`no_match` · `vault_empty`）          | 库存计数确认为 0  | **未进理解/检索**；空库引导（导入书签 / 划存）；**无**猜测卡；不计入 no_match 结算；不消耗配额   |
+| **空库**（`no_match` · `vault_empty`）          | 库存计数确认为 0  | **未进理解/检索**；空库引导（同步书签 / 划存）；**无**猜测卡；不计入 no_match 结算；不消耗配额   |
 
 **流水线：**
 

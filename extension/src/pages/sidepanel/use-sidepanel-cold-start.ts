@@ -248,7 +248,7 @@ export function useSidepanelColdStart(
   const { clue, clueInputRef, preferredName, onAutoSubmitPrefill } = options
 
   const importState = ref<ChromeBookmarkImportState | null>(null)
-  /** 书签灌库开关（空库文案分流；默认关与 UserSettings 一致）。 */
+  /** 书签同步开关（空库文案分流；默认关与 UserSettings 一致）。 */
   const bookmarkIngestEnabled = ref(false)
   /** 书签导入「先跳过」持久标记。 */
   const bookmarkImportSkipped = ref(false)
@@ -693,7 +693,7 @@ export function useSidepanelColdStart(
     })
   )
 
-  /** 空库 + 未开灌库：Idle 展示导入书签 CTA。 */
+  /** 空库 + 未开同步：Idle 展示同步书签 CTA。 */
   const showEmptyImportCta = computed(() =>
     shouldShowRecallEmptyImportCta({
       vault: vaultState.value,
@@ -758,7 +758,7 @@ export function useSidepanelColdStart(
     }
   }
 
-  /** 空库「导入书签」→ Settings 保存分区书签灌库开关。 */
+  /** 空库「同步书签」→ Settings 保存分区书签同步开关。 */
   function handleOpenBookmarkIngestSettings(): void {
     void focusOrOpenSettingsTab({ hash: SETTINGS_HASH_CHROME_BOOKMARK_SYNC })
   }
@@ -835,7 +835,7 @@ export function useSidepanelColdStart(
     }
   }
 
-  /** 读取书签灌库开关；失败保持现值，不阻塞空态。 */
+  /** 读取书签同步开关；失败保持现值，不阻塞空态。 */
   async function refreshBookmarkIngestSetting(): Promise<void> {
     try {
       const response = await fetchUserSettings()
@@ -852,7 +852,7 @@ export function useSidepanelColdStart(
         }
       }
     } catch {
-      // 忽略：缺省关，文案走 ingest_off
+      // 忽略：缺省关，文案走 sync_off
     }
   }
 

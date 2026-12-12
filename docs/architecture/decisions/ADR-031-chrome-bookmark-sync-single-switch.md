@@ -1,6 +1,6 @@
 ---
 created: 2026-12-13T06:15:53+08:00
-updated: 2026-12-13T06:40:00+08:00
+updated: 2026-12-13T06:55:00+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
 status: 已接受
@@ -32,7 +32,7 @@ ADR-024 把 `chromeBookmarkIngestEnabled`（一次性导入授权）与 `chromeB
 ## 不做（本 ADR；分批落地）
 
 - ~~不改 GS 书签 tab 产品壳（批 2）~~ → **已落地**（同意即写 `chromeBookmarkSyncEnabled=true`；删 onetime / 建议卡）。
-- 不扫空态 / 残留 i18n 导入词（批 3）。
+- ~~不扫空态 / 残留 i18n 导入词（批 3）~~ → **已落地**（空态 fuel `sync_off`；Vault/Side Panel 用户面 Import→Sync；删 Settings 导入专用 i18n key）。
 - 不收敛 service 层 ingest vs sync 门禁细节（批 4）。
 - 不改摘录 Tab / Omnibox / 云同步叙事；不把书签写成云 sync。
 

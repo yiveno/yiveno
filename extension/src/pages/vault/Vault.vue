@@ -200,7 +200,7 @@ const bookmarkStructureHash = ref('')
 const bookmarkSyncReady = ref(false)
 /** Chrome 书签导入状态（与树并行拉取；storage 事件驱动刷新）。 */
 const bookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
-/** 书签导入失败后点「重新导入」busy。 */
+/** 书签导入失败后点「重试同步」busy。 */
 const retryingBookmarkImport = ref(false)
 let bookmarkTreeRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let bookmarkTreeRefreshInFlight = false
@@ -1095,7 +1095,7 @@ async function loadMoreExcerpts(): Promise<void> {
   }
 }
 
-/** 书签导入失败后重试：ingest OFF 时只 toast 指路；否则复用 ENSURE。 */
+/** 书签同步失败后重试：sync OFF 时只 toast 指路；否则复用 ENSURE。 */
 async function retryBookmarkImport(): Promise<void> {
   if (retryingBookmarkImport.value) {
     return
@@ -1112,7 +1112,7 @@ async function retryBookmarkImport(): Promise<void> {
     } catch {
       ingestEnabled = undefined
     }
-    if (resolveVaultBookmarkRetryBlockedReason(ingestEnabled) === 'ingest_off') {
+    if (resolveVaultBookmarkRetryBlockedReason(ingestEnabled) === 'sync_off') {
       showToastError(t('vault_bookmark_import_ingest_off'))
       return
     }

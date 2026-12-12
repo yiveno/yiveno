@@ -33,8 +33,8 @@ describe('isVaultBookmarkImportFailed', () => {
 })
 
 describe('resolveVaultBookmarkRetryBlockedReason', () => {
-  it('false → ingest_off', () => {
-    expect(resolveVaultBookmarkRetryBlockedReason(false)).toBe('ingest_off')
+  it('false → sync_off', () => {
+    expect(resolveVaultBookmarkRetryBlockedReason(false)).toBe('sync_off')
   })
 
   it('true → null', () => {

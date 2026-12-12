@@ -14,7 +14,7 @@ describe('handleOutcomeExitFound', () => {
   it('传 id 认领指定 open', () => {
     const onComplete = vi.fn()
     const { outcomeSession, handleOutcomeExitFound } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {
@@ -41,7 +41,7 @@ describe('handleOutcomeExitFound', () => {
   it('不传或非法 id 回落最后一次 open', () => {
     const onComplete = vi.fn()
     const { outcomeSession, handleOutcomeExitFound } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: {

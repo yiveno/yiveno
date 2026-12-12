@@ -78,7 +78,7 @@ const emit = defineEmits<{
   /** 理解回声纠错：合成英文 refine clue */
   correctUnderstanding: [value: string]
   toggleDetailExportSelection: [memoryItemId: string]
-  /** 空库「导入书签」→ Settings 书签灌库开关 */
+  /** 空库「同步书签」→ Settings 书签同步开关 */
   openBookmarkIngestSettings: []
   /** 偏好空态「开启浏览习惯」→ Settings 行为分区 */
   openBehaviorImportSettings: []

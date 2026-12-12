@@ -23,9 +23,9 @@ const FORBIDDEN_NO_MATCH_RESCUE = /shorten|retry with a shorter|try a different 
 
 function allColdStartCopyStrings(): string[] {
   const idleVariants = [
-    getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'ingest_off' }),
+    getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'sync_off' }),
     getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'importing' }),
-    getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'ingest_on_empty' }),
+    getRecallShellIdleEmptyCopy('empty', testTranslateEn, { bookmarkFuel: 'sync_on_empty' }),
     getRecallShellIdleEmptyCopy('ready', testTranslateEn, { firstSaveGuidance: true }),
     getRecallShellIdleEmptyCopy('ready', testTranslateEn, {
       firstSaveGuidance: true,
@@ -39,7 +39,7 @@ function allColdStartCopyStrings(): string[] {
 
   const noMatchVariants = [
     getRecallShellNoMatchCopy(
-      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'ingest_off' },
+      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'sync_off' },
       testTranslateEn
     ),
     getRecallShellNoMatchCopy(
@@ -47,7 +47,7 @@ function allColdStartCopyStrings(): string[] {
       testTranslateEn
     ),
     getRecallShellNoMatchCopy(
-      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'ingest_on_empty' },
+      { vault: 'empty', clue: 'the song I used to love', bookmarkFuel: 'sync_on_empty' },
       testTranslateEn
     ),
     getRecallShellNoMatchCopy({ vault: 'ready', clue: 'poem I saved yesterday' }, testTranslateEn)
@@ -74,7 +74,7 @@ describe('cold-start-shell-contract §5.8', () => {
       {
         vault: 'empty',
         clue: 'the song I used to love',
-        bookmarkFuel: 'ingest_off'
+        bookmarkFuel: 'sync_off'
       },
       testTranslateEn
     )

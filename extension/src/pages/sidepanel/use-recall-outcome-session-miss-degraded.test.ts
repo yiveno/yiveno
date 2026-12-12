@@ -18,10 +18,10 @@ const MISSING_TOPIC = 'Need a topic.'
 function session(opts: {
   bookmarkCount?: number | null
   unsynced?: number | null
-  fuel?: 'ingest_off' | 'importing' | 'ingest_on_empty'
+  fuel?: 'sync_off' | 'importing' | 'sync_on_empty'
 }) {
   return useRecallOutcomeSession({
-    bookmarkFuel: ref(opts.fuel ?? 'ingest_off'),
+    bookmarkFuel: ref(opts.fuel ?? 'sync_off'),
     bookmarkCount: ref(opts.bookmarkCount ?? 12),
     unsyncedBookmarkCount: ref(opts.unsynced ?? null),
     recallTelemetry: { recordUserConfirmed: vi.fn() } as never,
@@ -126,7 +126,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
   })
 
   it('空库 → 不追加降级段', () => {
-    const { resolveMissAssistantCopy } = session({ bookmarkCount: 0, fuel: 'ingest_off' })
+    const { resolveMissAssistantCopy } = session({ bookmarkCount: 0, fuel: 'sync_off' })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,
       vault: 'empty',
@@ -152,7 +152,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     const { resolveMissAssistantCopy } = session({
       bookmarkCount: 0,
       unsynced: 4,
-      fuel: 'ingest_off'
+      fuel: 'sync_off'
     })
     const copy = resolveMissAssistantCopy({
       hasRelatedGuess: false,

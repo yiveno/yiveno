@@ -22,9 +22,9 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     })
   })
 
-  it('ready + 0 书签 + ingest_off → 追加导入段（含 Settings 链）', () => {
+  it('ready + 0 书签 + sync_off → 追加同步段（含 Settings 链）', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(0),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: { recordUserConfirmed: vi.fn() } as never,
@@ -56,9 +56,9 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
     expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBeFalsy()
   })
 
-  it('ready + 0 书签 + ingest_on_empty → 不追加', () => {
+  it('ready + 0 书签 + sync_on_empty → 不追加', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_on_empty'),
+      bookmarkFuel: ref('sync_on_empty'),
       bookmarkCount: ref(0),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: { recordUserConfirmed: vi.fn() } as never,
@@ -75,7 +75,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
 
   it('ready + 有书签 → 不追加', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(12),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: { recordUserConfirmed: vi.fn() } as never,
@@ -92,7 +92,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
 
   it('计数失败（null）→ 不追加且不抛错', () => {
     const { resolveMissAssistantCopy } = useRecallOutcomeSession({
-      bookmarkFuel: ref('ingest_off'),
+      bookmarkFuel: ref('sync_off'),
       bookmarkCount: ref(null),
       unsyncedBookmarkCount: ref(null),
       recallTelemetry: { recordUserConfirmed: vi.fn() } as never,

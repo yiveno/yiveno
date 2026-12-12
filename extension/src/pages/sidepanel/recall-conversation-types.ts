@@ -22,7 +22,7 @@ export type AssistantTurn = {
   tone: 'confident' | 'uncertain' | 'miss' | 'error'
   text: string
   /**
-   * 空库 miss 等：正文可点片段（如「导入书签」→ Settings 开关）。
+   * 空库 miss 等：正文可点片段（如「同步书签」→ Settings 同步行）。
    * 有则优先于纯 `text` 渲染；`text` 仍为拼接纯文本回退。
    */
   textSegments?: RecallShellTextSegment[]

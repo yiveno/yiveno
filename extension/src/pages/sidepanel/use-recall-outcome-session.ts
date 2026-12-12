@@ -296,9 +296,9 @@ export function useRecallOutcomeSession(
       appended = true
     }
 
-    // 库非空但书签语料为 0：追加导入/导入中说明（触发案例：youtube 找不到未导入书签）
+    // 库非空但书签语料为 0：追加同步/同步中说明（触发案例：youtube 找不到未同步书签）
     if (bookmarkCount.value === 0) {
-      if (bookmarkFuel.value === 'ingest_off') {
+      if (bookmarkFuel.value === 'sync_off') {
         if (appended) {
           segments.push({ kind: 'text', text: ' ' })
         }
@@ -318,7 +318,7 @@ export function useRecallOutcomeSession(
         segments.push({ kind: 'text', text: t('popup_miss_bookmarks_importing') })
         appended = true
       }
-      // ingest_on_empty：已开导入但本机无 Chrome 书签 → 不追加（「还没导入」是假话）
+      // sync_on_empty：已开同步但本机无 Chrome 书签 → 不追加（「还没同步」是假话）
     }
 
     const unsynced = unsyncedBookmarkCount.value

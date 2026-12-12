@@ -4,24 +4,24 @@ import type { TranslateFn } from '@/core/i18n/translate'
 const EN: Record<string, string> = {
   popup_empty_no_memory_title: 'Nothing in your vault yet',
   popup_empty_no_memory_body_importing:
-    'Your bookmarks are still importing. You can also highlight a line to keep—once it’s saved, find it in your own words.',
+    'Your bookmarks are still syncing. You can also highlight a line to keep—once it’s saved, find it in your own words.',
   popup_empty_no_memory_body_prefix: ' ',
   popup_empty_no_memory_body_suffix:
     ', or highlight a line to save. Then come back and find it in your own words.',
   popup_empty_no_memory_body_ingest_on_empty:
-    'Save a highlight, or check bookmark import and sync in Settings.',
-  popup_empty_import_bookmarks: 'Import bookmarks',
-  popup_empty_import_bookmarks_aria: 'Open Settings to import bookmarks',
+    'Save a highlight, or check bookmark sync in Settings.',
+  popup_empty_import_bookmarks: 'Sync bookmarks',
+  popup_empty_import_bookmarks_aria: 'Open Settings to turn on bookmark sync',
   popup_first_save_title: 'Save a line first',
   popup_first_save_body_prefix:
     "Let's start right here. Save a line first. If anything's unclear, check ",
   popup_first_save_help_link: 'Help',
   popup_first_save_body_suffix: '.',
   popup_first_save_body_importing:
-    'Your bookmarks are importing. You can also highlight a line now—once it is saved, find it in your own words.',
+    'Your bookmarks are syncing. You can also highlight a line now—once it is saved, find it in your own words.',
   popup_getting_started_quiet_title: 'What you save will appear here',
   popup_getting_started_quiet_body:
-    "There's nothing here yet. Start with the Getting Started guide—import your bookmarks or save a demo line.",
+    "There's nothing here yet. Start with the Getting Started guide—turn on bookmark sync or save a demo line.",
   popup_first_data_title: 'Nice work',
   popup_first_data_body: 'Your first memories are in. Ask me whenever you want to find something.',
   popup_open_bookmark_settings: 'Open bookmark settings',
@@ -30,7 +30,7 @@ const EN: Record<string, string> = {
   popup_empty_vault_empty_body_suffix:
     ' or save an excerpt first, then try again in your own words.',
   popup_empty_vault_empty_body_importing:
-    'Your bookmarks are still importing. Save an excerpt if you want something to find right away.',
+    'Your bookmarks are still syncing. Save an excerpt if you want something to find right away.',
   popup_empty_vault_empty_body_ingest_on_empty:
     'Your vault is still empty. Save a highlight, then come back with any clue in your own words.',
   popup_no_match_title_with_clue: 'No match for "$1"',

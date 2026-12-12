@@ -608,15 +608,15 @@ export function useSettingsPage() {
     }
     if (view.kind === 'running') {
       if (view.totalCount != null) {
-        return t('settings_chrome_bookmark_import_progress', [
+        return t('settings_chrome_bookmark_sync_progress', [
           String(view.importedCount),
           String(view.totalCount)
         ])
       }
-      return t('settings_chrome_bookmark_import_progress_unknown')
+      return t('settings_chrome_bookmark_sync_progress_unknown')
     }
     if (view.kind === 'completed') {
-      return t('settings_chrome_bookmark_import_done', [String(view.bookmarkCount)])
+      return t('settings_chrome_bookmark_sync_done', [String(view.bookmarkCount)])
     }
     return tChromeBookmarkImportError(view.errorCode ?? 'BOOKMARK_IMPORT_FAILED')
   })
