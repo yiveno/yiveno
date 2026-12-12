@@ -86,9 +86,12 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('saved-undo-button')
     expect(mainSource).toContain('handleRegionCaptureUndo')
 
-    // CLS：hidden 保 grid 几何，禁 display:none 卸载
-    expect(stylesSource).toMatch(
+    // CLS：空态 is-slot-empty 保几何；禁用 .is-hidden + display:grid !important 打穿显隐
+    expect(stylesSource).toMatch(/\.saved-echo\.is-slot-empty\s*\{[\s\S]*?visibility:\s*hidden/s)
+    expect(stylesSource).not.toMatch(
       /\.saved-echo\.is-hidden\s*\{[\s\S]*?display:\s*grid\s*!important/s
     )
+    expect(mainSource).toContain('is-slot-empty')
+    expect(mainSource).toContain("savedEchoEl.className = 'saved-echo is-slot-empty'")
   })
 })

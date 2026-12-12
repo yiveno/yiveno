@@ -4,6 +4,8 @@
  */
 
 :host {
+  /* all:initial 必须置顶；其后才写定位/命中，否则会整段被 reset 掉导致无法框选 */
+  all: initial;
   position: fixed;
   inset: 0;
   z-index: 2147483647;
@@ -18,7 +20,6 @@
   cursor: crosshair;
   user-select: none;
   pointer-events: auto;
-  all: initial;
 }
 
 :host([data-color-scheme='light']) {

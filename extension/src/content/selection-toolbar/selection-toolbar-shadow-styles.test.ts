@@ -69,9 +69,12 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.action-button:focus-visible/)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-preview')
-    // CLS 批2：saved-echo 定高（禁 display:none 卸载）；thumb 固定 aspect 盒
+    // CLS 批2：saved-echo 定高；空态 is-slot-empty（禁打穿 .is-hidden）；thumb aspect 盒
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.saved-echo\s*\{[\s\S]*?min-height:\s*calc\(/)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
+      /\.saved-echo\.is-slot-empty\s*\{[\s\S]*?visibility:\s*hidden/s
+    )
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(
       /\.saved-echo\.is-hidden\s*\{[\s\S]*?display:\s*grid\s*!important/s
     )
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('.saved-region-thumb-slot')

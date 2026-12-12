@@ -24,6 +24,18 @@ describe('region-capture 取消与几何', () => {
     expect(REGION_CAPTURE_COMPONENT_CSS).toContain('.region-capture__live')
   })
 
+  it(':host 中 all:initial 必须在 position/pointer-events 之前（否则框选层失效）', () => {
+    const hostMatch = REGION_CAPTURE_COMPONENT_CSS.match(/:host\s*\{([^}]+)\}/)
+    expect(hostMatch).not.toBeNull()
+    const body = hostMatch?.[1] ?? ''
+    const allIdx = body.indexOf('all:')
+    const posIdx = body.indexOf('position:')
+    const peIdx = body.indexOf('pointer-events:')
+    expect(allIdx).toBeGreaterThanOrEqual(0)
+    expect(posIdx).toBeGreaterThan(allIdx)
+    expect(peIdx).toBeGreaterThan(allIdx)
+  })
+
   it('组件 CSS 无硬编码 hex / rgb（走 design token var）', () => {
     expect(REGION_CAPTURE_COMPONENT_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
     expect(REGION_CAPTURE_COMPONENT_CSS).not.toMatch(/rgba?\(/i)

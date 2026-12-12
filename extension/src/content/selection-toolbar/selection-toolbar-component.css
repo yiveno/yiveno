@@ -177,7 +177,7 @@
 
 /*
  * 回响卡定高槽（§5.6 规则 9）：saved 面板打开即占位；
- * 命中只填充，禁止 display:none 卸载导致邻区上跳。
+ * 命中只填充。空态用 .is-slot-empty（visibility），禁止打穿 .is-hidden 的 display:none 语义。
  */
 .saved-echo {
   display: grid;
@@ -187,9 +187,8 @@
   margin-top: 2px;
 }
 
-.saved-echo.is-hidden {
-  /* 压过全局 .is-hidden { display:none !important }，保几何 */
-  display: grid !important;
+/* 定高空态：保 grid 几何；不碰 .is-hidden */
+.saved-echo.is-slot-empty {
   visibility: hidden;
   pointer-events: none;
 }
