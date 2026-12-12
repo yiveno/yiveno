@@ -121,7 +121,7 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.37**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.54**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  
@@ -202,7 +202,7 @@ Canonical CSS names in `site-critical.css`. Prefer roles over raw Brand Core in 
 - **Recall quick feedback:** Follow-up chips + None of these share one strip (chips first; dismiss last, not a pill); chips only when neighborhood ≥2 with cut power (product §7.0 · 1a); see §6.2.7.
 - **Vault item card:** `AppVaultItemCard` + `AppVaultItemFavicon`; identify-only (single-line title/excerpt; footer = 14px favicon + domain, optional muted「Note」mark; type via paint/`itemKind` only — excerpt left accent rail, no leading type icons; All/Excerpt/Bookmark tabs share identical card geometry; bookmark-tree may keep favicon in `#leading`); note/time/page title on hover detail; hover-detail attention (active border/fill, others ~0.82 opacity); row actions reserved in-flow (no overlay), slide+fade on hover; see §6.2.5.
 - **Vault / Omnibox keyword find:** exact character-match (deterministic; not Side Panel natural-language Recall); Vault result highlight uses the same token set as match selection (`mark` wash, no layout shift); Omnibox suggestions are Chrome-rendered; see design standard §6.2.5.
-- **Layout stability:** show/hide must not shift neighbors; prefer disabled / reserved slot / in-place morph over unmount; see §5.5 (Vault toolbar total + export when ready).
+- **Layout stability:** show/hide must not shift neighbors; prefer disabled / reserved slot / in-place morph over unmount; see §5.5 (Vault toolbar total + export when ready). Async same-row enter/exit or conditional nodes need same-geometry placeholder or fixed-height container (§5.6 rule 9). Acceptance metrics: §5.7 Core Web Vitals.
 - Old multi-presets: removed.
 - **Extension color mode (2026-12-09):** Settings Appearance `system` / `light` / `dark` (default `system`); resolved onto `data-color-scheme`; overlay `packages/design-tokens/css/dark.css`. **Website does not follow.** New theme-sensitive semantic tokens **must** ship a dark value in `dark.css`. Light values in `brand.css` stay frozen. Design standard §3.3.1.
 - **Extension Accent (2026-12-10 S2):** Closed set `sage` (default) / `blue` / `amber` / `rose` / `violet` / `graphite` / `teal` / `terracotta` via `data-accent` + `packages/design-tokens/css/accent.css` (after dark). Only accent triad (+ derived via `var(--accent)`). Pro gradient pinned to Sage. No Custom / font-size / bg-fg. **Website does not follow.** Design standard §3.3.2.
@@ -250,6 +250,7 @@ Ladder: 28 → 20 → 14 ≈ 1.4×; within a size, weight separates content (600
 - First viewport (persuade): brand + one headline + one support line — pure copy, **horizontally centered** on the homepage (no product mock, no waitlist CTA in hero). Product proof lives in later sections (Capture mock + Recall examples). Not a dashboard collage. Homepage H1/H2: no decorative `<br>`; natural wrap on narrow viewports (no nowrap overflow).
 - Homepage IA: seven screens — Hero → Boundary (short is/isn't) → Mechanism (Save→Forget→Recall loop demo) → Capture mock → Recall Side Panel mock → Install (Edge/.cn or Chrome/.com; Coming soon until listed; ADR-020) → Trust (privacy only; no email waitlist).
 - Product (operate): denser, scannable; same color axis, less editorial theater.
+- **Page experience / Core Web Vitals (v1.54 · §5.7):** Metrics = LCP / INP / CLS; Lighthouse = lab tool; CrUX = field. **Website:** LCP ≤2.5s · INP ≤200ms · CLS ≤0.1 (Google “good”); measure with Lighthouse before launch + major redesigns — **not** every-batch CI. **Extension:** CLS target ≈0 (local fill, no 0.1 tolerance); do **not** hard-apply LCP/INP (no Lighthouse on `chrome-extension://`; local/SW fill ≠ network LCP). Measure extension CLS via Layout Instability API (`hadRecentInput === false` only) on refresh / tab switch / find / scroll / open settings rail. §5.6 = implementation rules (incl. rule 9: same-row enter/exit needs placeholder or fixed-height); §5.7 = acceptance gates. New surfaces / major redesigns attach CLS results; website redesigns attach Lighthouse reports (§9.6).
 
 ## Elevation & Depth
 
