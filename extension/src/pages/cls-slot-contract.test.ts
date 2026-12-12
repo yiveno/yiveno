@@ -57,17 +57,15 @@ describe('CLS 槽 · 5 Vault error 计数同高', () => {
   })
 })
 
-describe('CLS 槽 · 批2 GS sync 收入授权态槽', () => {
-  it('无独立 sync section；授权槽 min-height + 槽内替换文案', () => {
+describe('CLS 槽 · GS 书签授权卡无 sync 建议卡', () => {
+  it('无独立 sync-suggest section / 建议卡文案；授权态只展示 authorized 文案', () => {
     const vue = readSrc('getting-started/GettingStartedBookmarksPanel.vue')
-    // 红绿：若写回独立 gs-bookmarks__sync-suggest section → 红
-    expect(vue).not.toContain('gs-bookmarks__sync-suggest"')
-    expect(vue).not.toMatch(/class="gs-bookmarks__sync-suggest"/)
-    expect(vue).toContain('gs-bookmarks__consent-copy--authorized-slot')
-    expect(vue).toMatch(
-      /\.gs-bookmarks__consent-copy--authorized-slot\s*\{[\s\S]*?min-height:\s*9\.5rem/
-    )
-    expect(vue).toContain('getting_started_sync_suggest_title')
-    expect(vue).toContain('gs-bookmarks__sync-suggest-actions')
+    // 红绿：若写回 sync 建议卡 → 红
+    expect(vue).not.toContain('gs-bookmarks__sync-suggest')
+    expect(vue).not.toContain('getting_started_sync_suggest_')
+    expect(vue).not.toContain('showSyncSuggestion')
+    expect(vue).not.toContain('handleEnableSyncSuggestion')
+    expect(vue).toContain('getting_started_consent_authorized_title')
+    expect(vue).toContain('chromeBookmarkSyncEnabled')
   })
 })

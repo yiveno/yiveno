@@ -1,11 +1,11 @@
 ---
 created: 2026-12-13T06:15:53+08:00
-updated: 2026-12-13T06:15:53+08:00
+updated: 2026-12-13T06:40:00+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
 status: 已接受
 upstream: 用户定版（书签同步合并：只问是否开启同步；首次全量=内部结果）；取代 ADR-024；产品文档 Settings / 书签 Normative
-downstream: extension/src/core/settings/user-settings.ts；settings-handler；Settings 保存分区；CHROMEWEBSTORE.md；CURRENT / session-boot 冻结句；GS 对齐（批 2）· 空态/i18n（批 3）· service 门禁收敛（批 4）
+downstream: extension/src/core/settings/user-settings.ts；settings-handler；Settings 保存分区；GS Bookmarks tab；CHROMEWEBSTORE.md；CURRENT / session-boot 冻结句；空态/i18n（批 3）· service 门禁收敛（批 4）
 ---
 
 # ADR-031: 书签单一同步开关（取代 Import ≠ Sync）
@@ -22,16 +22,16 @@ ADR-024 把 `chromeBookmarkIngestEnabled`（一次性导入授权）与 `chromeB
 
 ## 决定
 
-1. **用户面只问同步：** Settings（及后续 GS 对齐）只暴露 **是否开启书签同步**；**删除**用户面「一次性导入 / 重新导入」按钮与一次性概念。
+1. **用户面只问同步：** Settings 与 Getting Started Bookmarks tab 只暴露 **是否开启书签同步**；**删除**用户面「一次性导入 / 重新导入」按钮、一次性条款与 GS 同步建议卡。
 2. **开 = 全量 + 跟随：** `chromeBookmarkSyncEnabled=true` 时一并置 `chromeBookmarkIngestEnabled=true`，触发幂等 `ensure`（首次全量 / 补洞为**内部**结果）并挂 `bookmarks.on*` + repair / reconcile 门禁。
 3. **关 = 保留已入库、停止跟随：** `chromeBookmarkSyncEnabled=false` 时**连带**置 `chromeBookmarkIngestEnabled=false`；卸监听、停 ensure 触发、停对账门禁；**不删**已入库书签 Memory。
 4. **内部字段：** `chromeBookmarkIngestEnabled` 仍可作实现门闩（存量路径 / 后续批收敛）；**禁止**再作为 Settings 用户面独立开关或「只导入不开同步」产品路径。
 5. **迁移（sync 权威）：** 存量「只导入」（`ingest=true` 且 `sync=false`）→ **映射为关**（两键均 false）；**数据不动**、**不重跑全量**。缺 `chromeBookmarkSyncEnabled` 字段时仍 `sync = ingest`（旧升级语义保留）。
 6. **披露：** 商店 `bookmarks` 权限口径 = 用户**开启同步**后读浏览器书签入本机库并跟随变更；非静默扫描、非独立「Import」CTA。
 
-## 不做（本 ADR / 本批）
+## 不做（本 ADR；分批落地）
 
-- 不改 GS 书签 tab 产品壳（批 2）。
+- ~~不改 GS 书签 tab 产品壳（批 2）~~ → **已落地**（同意即写 `chromeBookmarkSyncEnabled=true`；删 onetime / 建议卡）。
 - 不扫空态 / 残留 i18n 导入词（批 3）。
 - 不收敛 service 层 ingest vs sync 门禁细节（批 4）。
 - 不改摘录 Tab / Omnibox / 云同步叙事；不把书签写成云 sync。
@@ -39,5 +39,6 @@ ADR-024 把 `chromeBookmarkIngestEnabled`（一次性导入授权）与 `chromeB
 ## 后果
 
 - Settings 保存分区：单一 sync 开关 + 开关下进度（「同步中」）；无导入按钮。
+- GS Bookmarks tab：与 Settings 同语义；一点开启同步（handler 连带 ingest + ensure）；无同步建议卡。
 - `handleUpdateUserSettings`：用户面以 sync 为权威；关 sync 必关 ingest 且不调用 ensure。
 - 产品文档 / CURRENT / session-boot 冻结句以本 ADR 为准；ADR-024 标为已取代。

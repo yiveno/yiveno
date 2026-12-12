@@ -23,15 +23,10 @@ import {
   readFirstRecallOpenDone,
   writeRecallPrefill
 } from '@/infrastructure/storage/first-recall-onboarding-storage'
-import {
-  markInstallOnboardingDone,
-  readSyncSuggestionDismissed,
-  writeSyncSuggestionDismissed
-} from '@/infrastructure/storage/install-onboarding-storage'
+import { markInstallOnboardingDone } from '@/infrastructure/storage/install-onboarding-storage'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
-import { shouldShowChromeBookmarkSyncSuggestion } from '@/pages/getting-started/chrome-bookmark-sync-suggestion'
 import {
   deriveGettingStartedProgress,
   isGettingStartedInventorySettling,
@@ -46,7 +41,7 @@ defineOptions({ name: 'GettingStartedBookmarksPanel' })
 
 const props = withDefaults(
   defineProps<{
-    /** 授权卡旁「不导入，继续」文案（仅 need_consent）。 */
+    /** 授权卡旁「不同步，继续」文案（仅 need_consent）。 */
     skipContinueLabel?: string
     skipContinueBusy?: boolean
   }>(),
@@ -57,13 +52,16 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  /** 授权卡旁软出口：不导入并继续进产品 */
+  /** 授权卡旁软出口：不同步并继续进产品 */
   skipContinue: []
   /** 切到摘录 tab 试演示句（不 mark done、不 skip continue） */
   showExcerpts: []
 }>()
 
-/** 书签一次性导入授权（与 settings.chromeBookmarkIngestEnabled 同步）。 */
+/**
+ * 书签同步是否开启（ADR-031 单一开关；与 settings.chromeBookmarkSyncEnabled 同步）。
+ * ingest 由 handler 连带，本页不另轨。
+ */
 const bookmarkConsent = ref(false)
 /** 设置读取三态：首帧 loading 定版壳，禁未授权误导态换脸。 */
 const consentLoadState = ref<'loading' | 'ready' | 'error'>('loading')
@@ -72,12 +70,6 @@ const consentBusy = ref(false)
 const consentError = ref('')
 /** Try it 开壳失败时的可见提示 */
 const trySidePanelError = ref('')
-/** 持续同步开关（与 settings.chromeBookmarkSyncEnabled 同步）。 */
-const bookmarkSyncEnabled = ref(false)
-const syncSuggestionDismissed = ref(false)
-const syncSuggestBusy = ref(false)
-/** 开启同步建议失败时的可见错误行 */
-const syncSuggestError = ref('')
 /** Try it 开壳 busy（防重复） */
 const trySidePanelBusy = ref(false)
 /** 未同意前不展示召回区。 */
@@ -89,7 +81,6 @@ const importState = ref<ChromeBookmarkImportState | null>(null)
 const consentDetailKeys = [
   'getting_started_consent_detail_what',
   'getting_started_consent_detail_local',
-  'getting_started_consent_detail_onetime',
   'getting_started_consent_detail_control'
 ] as const
 
@@ -110,10 +101,10 @@ const importPercent = computed(() => {
 })
 
 /**
- * 授权卡 UI 阶段：征求 → 导入中 → 已授权 → 失败可重试。
- * 关灌库只能去 Settings，本页不做 toggle。
+ * 授权卡 UI 阶段：征求 → 同步中 → 已授权 → 失败可重试。
+ * 关同步只能去 Settings，本页不做 toggle。
  */
-/** 导入失败正文：有结构化 errorCode 则用诚实归因，否则 GS 通用兜底。 */
+/** 同步失败正文：有结构化 errorCode 则用诚实归因，否则 GS 通用兜底。 */
 const consentFailedBody = computed(() => {
   const code = importState.value?.errorCode
   if (code) {
@@ -133,15 +124,6 @@ const showRecall = computed(
   () =>
     bookmarkConsent.value &&
     (consentUiPhase.value === 'authorized' || consentUiPhase.value === 'failed')
-)
-
-const showSyncSuggestion = computed(() =>
-  shouldShowChromeBookmarkSyncSuggestion({
-    importCompleted: importState.value?.status === 'completed',
-    syncEnabled: bookmarkSyncEnabled.value,
-    dismissed: syncSuggestionDismissed.value,
-    vaultPhase: vaultPhase.value
-  })
 )
 
 const importDetailLine = computed(() => {
@@ -191,20 +173,20 @@ async function loadConsentFromSettings(): Promise<void> {
     if (!response.ok) {
       consentLoadState.value = 'error'
       consentLoadError.value = tSettingsError(response.errorCode)
-      logger.warn('Onboarding', '读取导入同意失败', { errorCode: response.errorCode })
+      logger.warn('Onboarding', '读取书签同步设置失败', { errorCode: response.errorCode })
       return
     }
-    bookmarkConsent.value = response.settings.chromeBookmarkIngestEnabled
-    bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
+    // 单一开关：只认 sync（ingest 为 handler 连带门闩）
+    bookmarkConsent.value = response.settings.chromeBookmarkSyncEnabled
     consentLoadState.value = 'ready'
   } catch (error) {
-    logger.warn('Onboarding', '读取导入同意异常', { error })
+    logger.warn('Onboarding', '读取书签同步设置异常', { error })
     consentLoadState.value = 'error'
     consentLoadError.value = t('getting_started_consent_load_failed')
   }
 }
 
-/** 明示授权一次性导入（不碰 sync）。失败可再点重试。 */
+/** 明示开启书签同步（handler 连带 ingest + ensure + 挂监听）。失败可再点重试。 */
 async function handleAuthorize(): Promise<void> {
   if (consentBusy.value) {
     return
@@ -212,66 +194,23 @@ async function handleAuthorize(): Promise<void> {
   consentBusy.value = true
   consentError.value = ''
   try {
-    const response = await updateUserSettings({ chromeBookmarkIngestEnabled: true })
+    const response = await updateUserSettings({ chromeBookmarkSyncEnabled: true })
     if (!response.ok) {
       consentError.value = tSettingsError(response.errorCode)
-      logger.warn('Onboarding', '写入导入同意失败', { errorCode: response.errorCode })
+      logger.warn('Onboarding', '开启书签同步失败', { errorCode: response.errorCode })
       return
     }
-    bookmarkConsent.value = response.settings.chromeBookmarkIngestEnabled
-    bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
-    logger.info('Onboarding', '书签导入已授权，开始一次性导入', { enabled: bookmarkConsent.value })
+    bookmarkConsent.value = response.settings.chromeBookmarkSyncEnabled
+    logger.info('Onboarding', '书签同步已开启，开始全量对齐', { enabled: bookmarkConsent.value })
     if (bookmarkConsent.value) {
       vaultPhase.value = 'importing'
       void refreshInventory()
     }
   } catch (error) {
     consentError.value = t('getting_started_consent_failed')
-    logger.warn('Onboarding', '写入导入同意异常', { error })
-  } finally {
-    consentBusy.value = false
-  }
-}
-
-/** 开启持续同步建议。 */
-async function handleEnableSyncSuggestion(): Promise<void> {
-  if (syncSuggestBusy.value) {
-    return
-  }
-  syncSuggestBusy.value = true
-  syncSuggestError.value = ''
-  try {
-    const response = await updateUserSettings({ chromeBookmarkSyncEnabled: true })
-    if (!response.ok) {
-      syncSuggestError.value = t('getting_started_sync_suggest_failed')
-      logger.warn('Onboarding', '开启书签同步失败', { errorCode: response.errorCode })
-      return
-    }
-    bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
-    bookmarkConsent.value = response.settings.chromeBookmarkIngestEnabled
-    logger.info('Onboarding', 'GS 已开启书签同步', { enabled: bookmarkSyncEnabled.value })
-  } catch (error) {
-    syncSuggestError.value = t('getting_started_sync_suggest_failed')
     logger.warn('Onboarding', '开启书签同步异常', { error })
   } finally {
-    syncSuggestBusy.value = false
-  }
-}
-
-/** 关掉同步建议卡（持久 dismissal）。 */
-async function handleDismissSyncSuggestion(): Promise<void> {
-  if (syncSuggestBusy.value) {
-    return
-  }
-  syncSuggestBusy.value = true
-  try {
-    await writeSyncSuggestionDismissed()
-    syncSuggestionDismissed.value = true
-    logger.info('Onboarding', 'GS 书签同步建议已关掉')
-  } catch (error) {
-    logger.warn('Onboarding', '写入同步建议 dismissal 失败', { error })
-  } finally {
-    syncSuggestBusy.value = false
+    consentBusy.value = false
   }
 }
 
@@ -464,7 +403,6 @@ function stopInventoryPolling(): void {
 
 onMounted(() => {
   void (async () => {
-    syncSuggestionDismissed.value = await readSyncSuggestionDismissed()
     await loadConsentFromSettings()
     await syncRecallDoneFlag()
     if (bookmarkConsent.value) {
@@ -622,50 +560,13 @@ onUnmounted(() => {
       </template>
 
       <template v-else>
-        <!--
-          CLS §5.6 规则 9：sync 建议收入授权态同槽替换文案/CTA，
-          不定高另挂 section（避免邻区下推）。
-        -->
-        <div
-          class="gs-bookmarks__consent-copy gs-bookmarks__consent-copy--authorized-slot"
-          :aria-label="showSyncSuggestion ? t('getting_started_sync_suggest_title') : undefined"
-        >
-          <template v-if="showSyncSuggestion">
-            <h2 class="gs-bookmarks__consent-title">
-              {{ t('getting_started_sync_suggest_title') }}
-            </h2>
-            <p class="gs-bookmarks__consent-body">{{ t('getting_started_sync_suggest_body') }}</p>
-            <p v-if="syncSuggestError" class="gs-bookmarks__consent-error" role="alert">
-              {{ syncSuggestError }}
-            </p>
-            <AppButtonGroup class="gs-bookmarks__sync-suggest-actions">
-              <AppButton
-                type="button"
-                variant="filled"
-                :busy="syncSuggestBusy"
-                :busy-label="t('settings_sync_working')"
-                @click="handleEnableSyncSuggestion"
-              >
-                {{ t('getting_started_sync_suggest_enable') }}
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="text"
-                :disabled="syncSuggestBusy"
-                @click="handleDismissSyncSuggestion"
-              >
-                {{ t('getting_started_sync_suggest_dismiss') }}
-              </AppButton>
-            </AppButtonGroup>
-          </template>
-          <template v-else>
-            <h2 class="gs-bookmarks__consent-title">
-              {{ t('getting_started_consent_authorized_title') }}
-            </h2>
-            <p class="gs-bookmarks__consent-body">
-              {{ t('getting_started_consent_authorized_body') }}
-            </p>
-          </template>
+        <div class="gs-bookmarks__consent-copy">
+          <h2 class="gs-bookmarks__consent-title">
+            {{ t('getting_started_consent_authorized_title') }}
+          </h2>
+          <p class="gs-bookmarks__consent-body">
+            {{ t('getting_started_consent_authorized_body') }}
+          </p>
         </div>
       </template>
     </section>
@@ -765,18 +666,6 @@ onUnmounted(() => {
   line-height: var(--leading-relaxed);
   color: var(--on-surface-muted);
   text-wrap: pretty;
-}
-
-/*
- * 授权态槽：按 sync 建议（标题+正文+双钮）锁最小高，
- * 无建议时只填授权文案，邻区不因增删卡面跳动。
- */
-.gs-bookmarks__consent-copy--authorized-slot {
-  min-height: 9.5rem;
-}
-
-.gs-bookmarks__sync-suggest-actions {
-  margin-top: var(--space-2xs);
 }
 
 .gs-bookmarks__consent-error {

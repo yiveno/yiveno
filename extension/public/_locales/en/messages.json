@@ -2803,16 +2803,16 @@
     "message": "Getting started"
   },
   "getting_started_consent_aria": {
-    "message": "Browser bookmark import"
+    "message": "Browser bookmark sync"
   },
   "getting_started_consent_title": {
-    "message": "Import your browser bookmarks"
+    "message": "Sync your browser bookmarks"
   },
   "getting_started_consent_body": {
-    "message": "Bring your bookmarks to Yiveno so you can find them later, even when you don’t remember exactly what they’re called."
+    "message": "Turn on sync to bring your Chrome bookmarks into Yiveno on this device and keep following new ones — so you can find them later, even when you don’t remember exactly what they’re called."
   },
   "getting_started_consent_cta": {
-    "message": "Agree and import"
+    "message": "Agree and sync"
   },
   "getting_started_consent_failed": {
     "message": "Couldn’t start that just now. Try again."
@@ -2824,13 +2824,13 @@
     "message": "Couldn’t check your excerpts. Try again."
   },
   "getting_started_consent_importing_title": {
-    "message": "Importing your bookmarks…"
+    "message": "Syncing your bookmarks…"
   },
   "getting_started_consent_importing_body": {
     "message": "You can keep going while we bring them in."
   },
   "getting_started_consent_progress_aria": {
-    "message": "Bookmark import progress"
+    "message": "Bookmark sync progress"
   },
   "getting_started_consent_progress_detail": {
     "message": "$imported$ of $total$",
@@ -2849,19 +2849,19 @@
     "message": "Working on it…"
   },
   "getting_started_consent_authorized_title": {
-    "message": "Your bookmarks are ready."
+    "message": "Bookmark sync is on."
   },
   "getting_started_consent_authorized_body": {
     "message": "Pick a clue below to try finding one."
   },
   "getting_started_consent_failed_title": {
-    "message": "Couldn’t finish importing"
+    "message": "Couldn’t finish syncing"
   },
   "getting_started_consent_failed_body": {
-    "message": "Your permission is saved. Retry the import, or try finding what you already have."
+    "message": "Your permission is saved. Retry sync, or try finding what you already have."
   },
   "getting_started_consent_retry": {
-    "message": "Try importing again"
+    "message": "Try syncing again"
   },
   "getting_started_hero_title": {
     "message": "Give Yiveno something to remember."
@@ -2873,7 +2873,7 @@
     "message": "Continue to Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "Continue without importing"
+    "message": "Continue without syncing"
   },
   "getting_started_tabs_aria": {
     "message": "Vault sources"
@@ -3456,31 +3456,13 @@
     "message": "Not set"
   },
   "getting_started_consent_detail_what": {
-    "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) and imports them into the vault on this device."
+    "message": "Yiveno reads your Chrome bookmarks (titles, URLs, folders) into the vault on this device, then keeps following new ones."
   },
   "getting_started_consent_detail_local": {
     "message": "Your bookmarks stay on this device. They are never uploaded or shared with anyone."
   },
-  "getting_started_consent_detail_onetime": {
-    "message": "This is a one-time import. Bookmarks you add later won't come in automatically unless you turn on sync."
-  },
   "getting_started_consent_detail_control": {
     "message": "Bookmarks stay managed in Chrome. Yiveno keeps a read-only index on this device so you can find them."
-  },
-  "getting_started_sync_suggest_title": {
-    "message": "Keep your bookmarks in sync?"
-  },
-  "getting_started_sync_suggest_body": {
-    "message": "New bookmarks you save in Chrome will appear in Yiveno automatically, and deleted ones will be removed — so Yiveno keeps finding what you saved recently. Sync stays on this device; nothing is uploaded."
-  },
-  "getting_started_sync_suggest_enable": {
-    "message": "Turn on sync"
-  },
-  "getting_started_sync_suggest_dismiss": {
-    "message": "No thanks"
-  },
-  "getting_started_sync_suggest_failed": {
-    "message": "Couldn’t turn on sync. Try again."
   },
   "getting_started_opening_side_panel": {
     "message": "Opening…"

@@ -2800,16 +2800,16 @@
     "message": "开始使用"
   },
   "getting_started_consent_aria": {
-    "message": "浏览器书签导入"
+    "message": "浏览器书签同步"
   },
   "getting_started_consent_title": {
-    "message": "导入你的浏览器书签"
+    "message": "同步你的浏览器书签"
   },
   "getting_started_consent_body": {
-    "message": "把书签带到 Yiveno，即使记不清名字，之后也能找到。"
+    "message": "开启同步后，Chrome 书签会进入这台设备上的本机库，之后新增的也会跟着进来——即使记不清名字，之后也能找到。"
   },
   "getting_started_consent_cta": {
-    "message": "同意并导入"
+    "message": "同意并同步"
   },
   "getting_started_consent_failed": {
     "message": "刚才没能开始。请再试一次。"
@@ -2821,13 +2821,13 @@
     "message": "没能检查摘录库存。请再试一次。"
   },
   "getting_started_consent_importing_title": {
-    "message": "正在导入书签…"
+    "message": "正在同步书签…"
   },
   "getting_started_consent_importing_body": {
-    "message": "导入期间你可以继续操作。"
+    "message": "同步期间你可以继续操作。"
   },
   "getting_started_consent_progress_aria": {
-    "message": "书签导入进度"
+    "message": "书签同步进度"
   },
   "getting_started_consent_progress_detail": {
     "message": "$imported$ / $total$",
@@ -2846,19 +2846,19 @@
     "message": "正在处理…"
   },
   "getting_started_consent_authorized_title": {
-    "message": "书签已就绪。"
+    "message": "书签同步已开启。"
   },
   "getting_started_consent_authorized_body": {
     "message": "选下方一条线索试试找。"
   },
   "getting_started_consent_failed_title": {
-    "message": "导入未能完成"
+    "message": "同步未能完成"
   },
   "getting_started_consent_failed_body": {
-    "message": "你的授权已保存。可重试导入，或对已有内容试试找东西。"
+    "message": "你的授权已保存。可重试同步，或对已有内容试试找东西。"
   },
   "getting_started_consent_retry": {
-    "message": "再次尝试导入"
+    "message": "再次尝试同步"
   },
   "getting_started_hero_title": {
     "message": "给 Yiveno 一些可记住的东西。"
@@ -2870,7 +2870,7 @@
     "message": "继续使用 Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "不导入，继续"
+    "message": "不同步，继续"
   },
   "getting_started_tabs_aria": {
     "message": "金库来源"
@@ -3456,31 +3456,13 @@
     "message": "跟随浏览器语言（中文浏览器默认简体中文）。"
   },
   "getting_started_consent_detail_what": {
-    "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹），导入到这台设备上的本机库。"
+    "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）进入这台设备上的本机库，之后新增的也会跟着进来。"
   },
   "getting_started_consent_detail_local": {
     "message": "书签只存在这台设备上，不上传、不分享给第三方。"
   },
-  "getting_started_consent_detail_onetime": {
-    "message": "这是一次性导入；之后新增的书签不会自动进来，除非另外开启同步。"
-  },
   "getting_started_consent_detail_control": {
     "message": "书签仍在 Chrome 里管理；Yiveno 只在本机保留只读索引，方便你找。"
-  },
-  "getting_started_sync_suggest_title": {
-    "message": "建议开启同步，让书签库保持最新"
-  },
-  "getting_started_sync_suggest_body": {
-    "message": "以后在 Chrome 里新增的书签会自动进入 Yiveno，删除的也会同步移除，这样才能找到你最近存的东西。同步只在本地进行，不上传。"
-  },
-  "getting_started_sync_suggest_enable": {
-    "message": "开启同步"
-  },
-  "getting_started_sync_suggest_dismiss": {
-    "message": "不用了"
-  },
-  "getting_started_sync_suggest_failed": {
-    "message": "同步没开启，再试一次。"
   },
   "getting_started_opening_side_panel": {
     "message": "正在打开…"

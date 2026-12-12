@@ -411,7 +411,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | Detail 字段                         | 条目               | **已合规**：`detail-value-slot`；loading 壳镜像摘录工具条（模式组+复制）                                                                                            |
 | Side Panel 横幅栈 / 离线提示        | 条件横幅           | **已合规**：`recall-banner-stack` 定高（cap 2 + 更多行）；超槽内部滚动；composer 离线 hint / banner-more 定高空槽                                                   |
 | Review 节内容                       | 每日回顾           | **已合规**：同高槽 + 读屏 `review_loading` 视觉隐藏                                                                                                                 |
-| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规**：value-slot；失败诚实区；书签 sync 建议收入授权态同槽替换（`--authorized-slot` min-height），不另挂 section                                              |
+| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规**：value-slot；失败诚实区；书签授权卡无 sync 建议卡（ADR-031 单一同步：同意即同步）                                                                        |
 | 划词 saved-echo / region thumb      | 回响 / 预览图      | **已合规（批 2）**：`.saved-echo` 定高槽（hidden 保 grid）；`.saved-region-thumb-slot` / `.region-confirm-thumb-slot` 固定 16:9 aspect 盒                           |
 | 结果卡悬停预览媒体                  | 图                 | **已合规**：`data-media-state=loading` 同槽                                                                                                                         |
 | 官网顶栏 AuthNav                    | 头像 + 名          | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                                                                                                      |

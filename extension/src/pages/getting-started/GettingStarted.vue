@@ -24,7 +24,7 @@ import {
 defineOptions({ name: 'GettingStartedPage' })
 
 const activeTab = ref<GettingStartedTabId>(DEFAULT_GETTING_STARTED_TAB)
-/** 已授权书签灌库或已有摘录 → 强出口文案；否则弱出口 */
+/** 已开启书签同步或已有摘录 → 强出口文案；否则弱出口 */
 const hasVaultSeed = ref(false)
 /** Continue 种子探测是否已 settle（成功或失败）；settle 前按钮禁用且不翻文案 */
 const seedKnown = ref(false)
@@ -77,7 +77,8 @@ async function refreshContinueState(): Promise<void> {
       fetchUserSettings(),
       readExcerptCaptureCount()
     ])
-    const bookmarksOn = settingsRes.ok ? settingsRes.settings.chromeBookmarkIngestEnabled : false
+    // ADR-031：书签库种以 sync 权威（ingest 为连带门闩）
+    const bookmarksOn = settingsRes.ok ? settingsRes.settings.chromeBookmarkSyncEnabled : false
     hasVaultSeed.value = bookmarksOn || excerptCount > 0
   } catch (error) {
     logger.warn('Onboarding', 'GS Continue 状态探测失败（保持上一帧）', { error })
@@ -111,7 +112,7 @@ async function handleContinue(): Promise<void> {
   }
 }
 
-/** 授权卡「不导入，继续」：先记跳过，再走原 Continue。 */
+/** 授权卡「不同步，继续」：先记跳过，再走原 Continue。 */
 async function handleSkipContinue(): Promise<void> {
   try {
     await writeBookmarkImportSkipped()
