@@ -28,6 +28,12 @@ import {
 import { deleteCustomRecipe, listAllRecipes, upsertCustomRecipe } from '../recipe/recipe-storage'
 import type { ProbeSeedPayload } from '../presets/seed-payload'
 import {
+  clearClsProbeConsoleState,
+  readClsProbeConsoleState,
+  type ClsProbeConsoleEntry,
+  type ClsProbeConsoleState
+} from './cls-probe-console'
+import {
   probeCleanup,
   probeDiffRuns,
   probeExportRunHistory,
@@ -909,6 +915,41 @@ function formatDelta(delta: number, metric: string): string {
   return `${sign}${Number.isInteger(delta) ? delta : delta.toFixed(1)}`
 }
 
+/** DEV CLS 探针会话态（扩展页 PerformanceObserver → storage.session） */
+const clsProbeState = ref<ClsProbeConsoleState>({ entries: [], cumulativeScore: 0 })
+const clsProbeBusy = ref(false)
+
+const clsProbeScoredCount = computed(
+  () => clsProbeState.value.entries.filter(e => !e.hadRecentInput).length
+)
+
+const clsProbeRecent = computed((): ClsProbeConsoleEntry[] =>
+  [...clsProbeState.value.entries].slice(-12).reverse()
+)
+
+async function refreshClsProbe(): Promise<void> {
+  clsProbeBusy.value = true
+  try {
+    clsProbeState.value = await readClsProbeConsoleState()
+  } finally {
+    clsProbeBusy.value = false
+  }
+}
+
+async function clearClsProbe(): Promise<void> {
+  clsProbeBusy.value = true
+  try {
+    clsProbeState.value = await clearClsProbeConsoleState()
+    setStatus('CLS 探针已清零')
+  } finally {
+    clsProbeBusy.value = false
+  }
+}
+
+function formatClsValue(v: number): string {
+  return v.toFixed(4)
+}
+
 onMounted(() => {
   refreshRecipeCatalog()
   const initial = findRecipe(selectedRecipeId.value)
@@ -917,6 +958,7 @@ onMounted(() => {
     setStatus('就绪 · 可写入、清理或运行探针')
   }
   void refreshRunHistory()
+  void refreshClsProbe()
 })
 
 onUnmounted(() => {
@@ -1308,8 +1350,9 @@ onUnmounted(() => {
 
         <ul v-if="lastDiffRows.length" class="pc-list">
           <li v-for="row in lastDiffRows" :key="row.metric">
-            <span class="pc-mono">{{ row.metric }}</span
-            >：{{ row.before }} → {{ row.after }}（{{ formatDelta(row.delta, row.metric) }}）
+            <span class="pc-mono">{{ row.metric }}</span>：{{ row.before }} → {{ row.after }}（{{
+              formatDelta(row.delta, row.metric)
+            }}）
           </li>
         </ul>
       </details>
@@ -1356,6 +1399,42 @@ onUnmounted(() => {
         </button>
       </div>
       <p v-if="usersimImportResultLine" class="pc-estimate">{{ usersimImportResultLine }}</p>
+    </section>
+
+    <section class="pc-card" aria-labelledby="pc-cls">
+      <h2 id="pc-cls">CLS 探针（DEV）</h2>
+      <p class="pc-hint">
+        扩展页（Vault / Settings / Side Panel / Detail / Review / GS）加载时挂
+        PerformanceObserver(layout-shift)。累计分仅计
+        <code>hadRecentInput === false</code>（§5.7）。单条 &gt;0.01 或累计 &gt;0.05 会在页控制台
+        warn。生产包不含本探针。
+      </p>
+      <p class="pc-estimate">
+        累计 CLS（计分）
+        <strong>{{ formatClsValue(clsProbeState.cumulativeScore) }}</strong>
+        · 计分条 {{ clsProbeScoredCount }} / 全量 {{ clsProbeState.entries.length }}
+      </p>
+      <div class="pc-actions">
+        <button type="button" class="pc-btn" :disabled="clsProbeBusy" @click="refreshClsProbe">
+          刷新
+        </button>
+        <button
+          type="button"
+          class="pc-btn ghost"
+          :disabled="clsProbeBusy || clsProbeState.entries.length === 0"
+          @click="clearClsProbe"
+        >
+          清零
+        </button>
+      </div>
+      <ul v-if="clsProbeRecent.length > 0" class="pc-list pc-cls-list">
+        <li v-for="(row, idx) in clsProbeRecent" :key="`${row.recordedAt}-${idx}`">
+          <code>{{ formatClsValue(row.value) }}</code>
+          · {{ row.page }} · input={{ row.hadRecentInput ? 'yes' : 'no' }}
+          <template v-if="row.sources.length"> · {{ row.sources.join(', ') }}</template>
+        </li>
+      </ul>
+      <p v-else class="pc-hint">尚无条目。打开任一扩展页操作后点刷新。</p>
     </section>
 
     <section class="pc-card" aria-labelledby="pc-clean">

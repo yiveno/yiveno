@@ -2,6 +2,7 @@
 /**
  * 账号档位签：trial / free / pro 出真实文案；unknown 不出档位文案。
  * pending = 异步未 settle → 同几何加载占位（禁用 trial 等猜测值冒充）。
+ * 已 settle 文案：tabular + 多 locale sizer 定宽（对齐最长档位字，禁 Trial↔Free 挤宽）。
  */
 import { computed } from 'vue'
 
@@ -116,8 +117,27 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
     :aria-busy="showLoadingSlot ? 'true' : undefined"
   >
     <AppIcon v-if="iconName && !isEmbedded" :name="iconName" :size="14" />
+    <!-- pending：原几何加载条不变；已 settle：tabular + ::before sizer 定宽（不进 textContent） -->
     <span v-if="showLoadingSlot" class="app-account-identity-chip__slot" aria-hidden="true" />
-    <template v-else>{{ label }}</template>
+    <span v-else class="app-account-identity-chip__label-stack">
+      <span
+        class="app-account-identity-chip__sizer app-account-identity-chip__sizer--trial"
+        aria-hidden="true"
+      />
+      <span
+        class="app-account-identity-chip__sizer app-account-identity-chip__sizer--free"
+        aria-hidden="true"
+      />
+      <span
+        class="app-account-identity-chip__sizer app-account-identity-chip__sizer--pro"
+        aria-hidden="true"
+      />
+      <span
+        class="app-account-identity-chip__sizer app-account-identity-chip__sizer--trial-zh"
+        aria-hidden="true"
+      />
+      <span class="app-account-identity-chip__label">{{ label }}</span>
+    </span>
   </span>
 </template>
 
@@ -181,6 +201,41 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
 
 .app-account-identity-chip--embedded .app-account-identity-chip__slot {
   background: color-mix(in srgb, currentColor 28%, transparent);
+}
+
+/* 定宽字槽：叠放 ::before sizer 取最长 locale；tabular 减档位残差 */
+.app-account-identity-chip__label-stack {
+  display: grid;
+  justify-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-account-identity-chip__sizer,
+.app-account-identity-chip__label {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-account-identity-chip__sizer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.app-account-identity-chip__sizer--trial::before {
+  content: 'Trial';
+}
+
+.app-account-identity-chip__sizer--free::before {
+  content: 'Free';
+}
+
+.app-account-identity-chip__sizer--pro::before {
+  content: 'Pro';
+}
+
+.app-account-identity-chip__sizer--trial-zh::before {
+  content: '试用';
 }
 
 /* confirmed Pro：浅渐变底 + 深色字；trial/Free/unknown/pending 保持中性 */

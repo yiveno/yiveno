@@ -175,4 +175,13 @@ describe('AppAccountIdentityChip 源码契约 · Pro 渐变只消费 token', () 
     expect(chipSource).toContain('var(--pro-on-soft)')
     expect(chipSource).not.toMatch(/background:\s*linear-gradient\([^v]*#[0-9a-fA-F]{3,8}/)
   })
+
+  it('CLS 批2：tabular + ::before sizer；pending 仍用 __slot', () => {
+    expect(chipSource).toContain('font-variant-numeric: tabular-nums')
+    expect(chipSource).toContain("content: 'Trial'")
+    expect(chipSource).toContain("content: '试用'")
+    expect(chipSource).toContain('app-account-identity-chip__sizer')
+    expect(chipSource).toContain('showLoadingSlot')
+    expect(chipSource).toContain('app-account-identity-chip__slot')
+  })
 })

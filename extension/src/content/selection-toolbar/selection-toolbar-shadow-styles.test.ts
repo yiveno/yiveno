@@ -65,13 +65,19 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
   })
 
-  it('浮层按钮有 :focus-visible 焦点环；无预览/定高槽；回响钮 ≥24px', () => {
+  it('浮层按钮有 :focus-visible 焦点环；无预览；回响定高槽 + thumb aspect；回响钮 ≥24px', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.action-button:focus-visible/)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-preview')
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-echo-slot')
+    // CLS 批2：saved-echo 定高（禁 display:none 卸载）；thumb 固定 aspect 盒
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.saved-echo\s*\{[\s\S]*?min-height:\s*calc\(/)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
-      /\.saved-echo\.is-hidden\s*\{[^}]*display:\s*none/s
+      /\.saved-echo\.is-hidden\s*\{[\s\S]*?display:\s*grid\s*!important/s
+    )
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('.saved-region-thumb-slot')
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('.region-confirm-thumb-slot')
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
+      /\.saved-region-thumb-slot\s*\{[\s\S]*?aspect-ratio:\s*16\s*\/\s*9/
     )
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
       /\.saved-echo-open\s*\{[^}]*min-height:\s*24px/s

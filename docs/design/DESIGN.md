@@ -121,7 +121,7 @@ components:
 
 # Yiveno Design System
 
-> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.55**  
+> **Normative companion (中文完整标准):** [`docs/design/Yiveno-设计标准-v1.md`](docs/design/Yiveno-设计标准-v1.md) **v1.56**  
 > **Product truth:** [`docs/product/Yiveno-产品文档-v4.0.md`](docs/product/Yiveno-产品文档-v4.0.md) §0  
 > **Terminology (Glossary):** [`docs/product/Yiveno-术语表.md`](docs/product/Yiveno-术语表.md) — user Recall input = **clue**; `clues.note` = **note** (附注)
 > **Brand assets:** [`docs/design/brand-assets/README.md`](docs/design/brand-assets/README.md)  
@@ -250,7 +250,7 @@ Ladder: 28 → 20 → 14 ≈ 1.4×; within a size, weight separates content (600
 - First viewport (persuade): brand + one headline + one support line — pure copy, **horizontally centered** on the homepage (no product mock, no waitlist CTA in hero). Product proof lives in later sections (Capture mock + Recall examples). Not a dashboard collage. Homepage H1/H2: no decorative `<br>`; natural wrap on narrow viewports (no nowrap overflow).
 - Homepage IA: seven screens — Hero → Boundary (short is/isn't) → Mechanism (Save→Forget→Recall loop demo) → Capture mock → Recall Side Panel mock → Install (Edge/.cn or Chrome/.com; Coming soon until listed; ADR-020) → Trust (privacy only; no email waitlist).
 - Product (operate): denser, scannable; same color axis, less editorial theater.
-- **Page experience / Core Web Vitals (v1.54–v1.55 · §5.7):** Metrics = LCP / INP / CLS; Lighthouse = lab tool; CrUX = field. **Website:** LCP ≤2.5s · INP ≤200ms · CLS ≤0.1 (Google “good”); measure with Lighthouse before launch + major redesigns — **not** every-batch CI. **Extension:** CLS target ≈0 (local fill, no 0.1 tolerance); do **not** hard-apply LCP/INP (no Lighthouse on `chrome-extension://`; local/SW fill ≠ network LCP). Measure extension CLS via Layout Instability API (`hadRecentInput === false` only) on refresh / tab switch / find / scroll / open settings rail. §5.6 = implementation rules (incl. rule 9: same-row enter/exit needs placeholder or fixed-height); §5.7 = acceptance gates. v1.55 CLS batch 1: banner stack / account shell / plan CTA·hint / Vault error count / Detail loading toolbar mirror. New surfaces / major redesigns attach CLS results; website redesigns attach Lighthouse reports (§9.6).
+- **Page experience / Core Web Vitals (v1.54–v1.56 · §5.7):** Metrics = LCP / INP / CLS; Lighthouse = lab tool; CrUX = field. **Website:** LCP ≤2.5s · INP ≤200ms · CLS ≤0.1 (Google “good”); measure with Lighthouse before launch + major redesigns — **not** every-batch CI. **Extension:** CLS target ≈0 (local fill, no 0.1 tolerance); do **not** hard-apply LCP/INP (no Lighthouse on `chrome-extension://`; local/SW fill ≠ network LCP). Measure extension CLS via Layout Instability API (`hadRecentInput === false` only) on refresh / tab switch / find / scroll / open settings rail. **DEV** Probe Console hosts a layout-shift observer (session storage; prod DCE). §5.6 = implementation rules (incl. rule 9: same-row enter/exit needs placeholder or fixed-height); §5.7 = acceptance gates. v1.55 CLS batch 1: banner stack / account shell / plan CTA·hint / Vault error count / Detail loading toolbar mirror. v1.56 CLS batch 2: GS sync in-slot / selection-toolbar echo+thumb / identity capsule sizer width. New surfaces / major redesigns attach CLS results; website redesigns attach Lighthouse reports (§9.6).
 
 ## Elevation & Depth
 

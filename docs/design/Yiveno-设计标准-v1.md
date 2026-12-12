@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.55
+# Yiveno 设计标准 v1.56
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -399,7 +399,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 面                                  | 异步位             | 处置                                                                                                                                                                |
 | ----------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 页头身份胶囊档位字                  | 鉴权 / 订阅        | **本批**：pending 同几何槽；`unknown` 空槽无档位文案；禁止 unknown→trial                                                                                            |
+| 页头身份胶囊档位字                  | 鉴权 / 订阅        | **已合规**：pending 同几何 `__slot`；`unknown` 空槽无档位文案；禁止 unknown→trial；**批 2** tabular + en/zh_CN sizer 定宽（Trial/Free/Pro/试用）                    |
 | Settings 账户栏登录区 / 称呼 / 套餐 | 鉴权 / 称呼 / 订阅 | **已合规**：登录 CTA 定高槽恒在（pending/已登录空槽，确认未登录才填文案与钮）；称呼/名/邮箱行首帧定版 + `value-slot`；套餐 chip `pending` 槽；settle 只填充不增删行 |
 | Settings 账户栏节头标题 + 退出      | 鉴权（退出钮）     | **已合规**：节头 `min-height` + `__action-slot` 恒在；按钮到达只填充；`scrollbar-gutter: stable` 防滚动条横移                                                       |
 | Settings 套餐行档位名 / CTA         | 同上               | **已合规**：档位 pending 槽；hint 区两行定高；CTA 右侧 `min-height: 40px` 槽恒在（pending 空槽不猜档）；配额区身份未定用 `value-slot`                               |
@@ -411,7 +411,8 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | Detail 字段                         | 条目               | **已合规**：`detail-value-slot`；loading 壳镜像摘录工具条（模式组+复制）                                                                                            |
 | Side Panel 横幅栈 / 离线提示        | 条件横幅           | **已合规**：`recall-banner-stack` 定高（cap 2 + 更多行）；超槽内部滚动；composer 离线 hint / banner-more 定高空槽                                                   |
 | Review 节内容                       | 每日回顾           | **已合规**：同高槽 + 读屏 `review_loading` 视觉隐藏                                                                                                                 |
-| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规**：value-slot；失败诚实区                                                                                                                                  |
+| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规**：value-slot；失败诚实区；书签 sync 建议收入授权态同槽替换（`--authorized-slot` min-height），不另挂 section                                              |
+| 划词 saved-echo / region thumb      | 回响 / 预览图      | **已合规（批 2）**：`.saved-echo` 定高槽（hidden 保 grid）；`.saved-region-thumb-slot` / `.region-confirm-thumb-slot` 固定 16:9 aspect 盒                           |
 | 结果卡悬停预览媒体                  | 图                 | **已合规**：`data-media-state=loading` 同槽                                                                                                                         |
 | 官网顶栏 AuthNav                    | 头像 + 名          | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                                                                                                      |
 | 页头头像图形                        | 登录头像           | **backlog**：未就绪仍 `account_circle`（22px 同槽，不猜档位字）；可选同槽占位条                                                                                     |
@@ -473,6 +474,8 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 5. **开设置栏 / 侧栏**或等价 chrome 展开（若有）
 
 每步后读取累计 CLS（仅 `hadRecentInput === false`）。目标：**接近 0**；若显著 > 0 → 对照 §5.5 / §5.6 修实现后再测。
+
+**DEV 常驻探针（批 2 · 非生产）：** 扩展页（Vault / Settings / Side Panel / Detail / Review / GS）经 `bootstrap-extension-ui` 在 `import.meta.env.DEV` 下挂 `PerformanceObserver({ type: 'layout-shift' })`；条目写入 `chrome.storage.session`（`yiveno.dev.clsProbe.v1`），Probe Console 可查看累计分与清零。单条 `value > 0.01` 或计分累计 `> 0.05` → 页控制台 `warn`。生产 mode DCE 剔除（源码契约 `cls-probe-prod-strip`）；**不得**进 CWS 包。
 
 #### 5.7.3 与 §5.6 的关系
 
@@ -1075,6 +1078,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.56  | 2026-12-13 | **CLS 批 2（低项 + DEV 探针）：** GS sync 建议收入授权态同槽；划词 saved-echo 定高 + region thumb aspect 盒；身份胶囊 tabular/sizer 定宽；§5.7 DEV Layout Instability 常驻探针（Probe Console 查看/清零；生产 DCE）；防复发契约 + 聚合单测                                                                                                                                                                                                               |
 | v1.55  | 2026-12-13 | **CLS 批 1（条件挂载）：** §5.6.1 同步 Side Panel 横幅栈定高、账户主卡/套餐 CTA·hint 槽、Vault 计数 error 同高、Detail loading 镜像工具条、scrollbar-gutter；防复发 `cls-slot-contract` + loading-contract 挂载探针                                                                                                                                                                                                                                      |
 | v1.54  | 2026-12-13 | **页面体验 / Core Web Vitals：** 新增 §5.7（官网 LCP/INP/CLS 良好线；扩展 CLS≈0、LCP/INP 不硬套；官网 Lighthouse / 扩展 Layout Instability；与 §5.6 实现 vs 验收分工）；§5.6 规则 9（同排进出·条件节点占位）；§9.6 增 CLS/Lighthouse 验收两条；`DESIGN.md` 摘要同步                                                                                                                                                                                      |
 | v1.53  | 2026-12-12 | **间距标准收敛：** 新增 `AppButtonGroup`（相邻按钮唯一容器 · `gap: --space-xs`）；§5.1 可判定条款——按钮组唯一容器 + 原语禁借 `settings-field-row*` 等布局类；§6.5 矩阵入表；契约扫描防复发                                                                                                                                                                                                                                                               |

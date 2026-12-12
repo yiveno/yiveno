@@ -622,48 +622,52 @@ onUnmounted(() => {
       </template>
 
       <template v-else>
-        <div class="gs-bookmarks__consent-copy">
-          <h2 class="gs-bookmarks__consent-title">
-            {{ t('getting_started_consent_authorized_title') }}
-          </h2>
-          <p class="gs-bookmarks__consent-body">
-            {{ t('getting_started_consent_authorized_body') }}
-          </p>
+        <!--
+          CLS §5.6 规则 9：sync 建议收入授权态同槽替换文案/CTA，
+          不定高另挂 section（避免邻区下推）。
+        -->
+        <div
+          class="gs-bookmarks__consent-copy gs-bookmarks__consent-copy--authorized-slot"
+          :aria-label="showSyncSuggestion ? t('getting_started_sync_suggest_title') : undefined"
+        >
+          <template v-if="showSyncSuggestion">
+            <h2 class="gs-bookmarks__consent-title">
+              {{ t('getting_started_sync_suggest_title') }}
+            </h2>
+            <p class="gs-bookmarks__consent-body">{{ t('getting_started_sync_suggest_body') }}</p>
+            <p v-if="syncSuggestError" class="gs-bookmarks__consent-error" role="alert">
+              {{ syncSuggestError }}
+            </p>
+            <AppButtonGroup class="gs-bookmarks__sync-suggest-actions">
+              <AppButton
+                type="button"
+                variant="filled"
+                :busy="syncSuggestBusy"
+                :busy-label="t('settings_sync_working')"
+                @click="handleEnableSyncSuggestion"
+              >
+                {{ t('getting_started_sync_suggest_enable') }}
+              </AppButton>
+              <AppButton
+                type="button"
+                variant="text"
+                :disabled="syncSuggestBusy"
+                @click="handleDismissSyncSuggestion"
+              >
+                {{ t('getting_started_sync_suggest_dismiss') }}
+              </AppButton>
+            </AppButtonGroup>
+          </template>
+          <template v-else>
+            <h2 class="gs-bookmarks__consent-title">
+              {{ t('getting_started_consent_authorized_title') }}
+            </h2>
+            <p class="gs-bookmarks__consent-body">
+              {{ t('getting_started_consent_authorized_body') }}
+            </p>
+          </template>
         </div>
       </template>
-    </section>
-
-    <section
-      v-if="showSyncSuggestion"
-      class="gs-bookmarks__sync-suggest"
-      :aria-label="t('getting_started_sync_suggest_title')"
-    >
-      <div class="gs-bookmarks__consent-copy">
-        <h2 class="gs-bookmarks__consent-title">{{ t('getting_started_sync_suggest_title') }}</h2>
-        <p class="gs-bookmarks__consent-body">{{ t('getting_started_sync_suggest_body') }}</p>
-        <p v-if="syncSuggestError" class="gs-bookmarks__consent-error" role="alert">
-          {{ syncSuggestError }}
-        </p>
-        <AppButtonGroup class="gs-bookmarks__sync-suggest-actions">
-          <AppButton
-            type="button"
-            variant="filled"
-            :busy="syncSuggestBusy"
-            :busy-label="t('settings_sync_working')"
-            @click="handleEnableSyncSuggestion"
-          >
-            {{ t('getting_started_sync_suggest_enable') }}
-          </AppButton>
-          <AppButton
-            type="button"
-            variant="text"
-            :disabled="syncSuggestBusy"
-            @click="handleDismissSyncSuggestion"
-          >
-            {{ t('getting_started_sync_suggest_dismiss') }}
-          </AppButton>
-        </AppButtonGroup>
-      </div>
     </section>
 
     <div v-if="showRecall" class="gs-bookmarks__recall">
@@ -763,11 +767,12 @@ onUnmounted(() => {
   text-wrap: pretty;
 }
 
-.gs-bookmarks__sync-suggest {
-  padding: var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
+/*
+ * 授权态槽：按 sync 建议（标题+正文+双钮）锁最小高，
+ * 无建议时只填授权文案，邻区不因增删卡面跳动。
+ */
+.gs-bookmarks__consent-copy--authorized-slot {
+  min-height: 9.5rem;
 }
 
 .gs-bookmarks__sync-suggest-actions {

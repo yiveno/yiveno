@@ -120,12 +120,28 @@
   gap: var(--space-2xs);
 }
 
-.saved-region-thumb {
-  display: block;
+/* CLS：缩略图固定 aspect 盒；图到只填充，禁靠 max-height 长高 */
+.saved-region-thumb-slot {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 100%;
   max-height: 96px;
   margin: 2px 0 0;
   border-radius: var(--radius);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-card));
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+}
+
+.saved-region-thumb-slot:has(.saved-region-thumb.is-hidden) {
+  /* 无预览时收起盒（undo/echo 仍定高）；有图时占位 */
+  display: none;
+}
+
+.saved-region-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 
@@ -159,15 +175,23 @@
   cursor: wait;
 }
 
-/* 回响卡：命中才进 DOM 流；无定高占位，浮层可向下长高 */
+/*
+ * 回响卡定高槽（§5.6 规则 9）：saved 面板打开即占位；
+ * 命中只填充，禁止 display:none 卸载导致邻区上跳。
+ */
 .saved-echo {
   display: grid;
   gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: calc(3 * 1.35em + 24px + var(--space-2xs));
   margin-top: 2px;
 }
 
 .saved-echo.is-hidden {
-  display: none;
+  /* 压过全局 .is-hidden { display:none !important }，保几何 */
+  display: grid !important;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .saved-echo-text {
@@ -321,11 +345,26 @@
   gap: calc(var(--space-2xs) + 2px);
 }
 
-.region-confirm-thumb {
-  display: block;
+/* 框选确认缩略：同 saved 路径固定 aspect 盒 */
+.region-confirm-thumb-slot {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 100%;
   max-height: 96px;
   border-radius: var(--radius);
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-card));
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+}
+
+.region-confirm-thumb-slot:has(.region-confirm-thumb.is-hidden) {
+  display: none;
+}
+
+.region-confirm-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 

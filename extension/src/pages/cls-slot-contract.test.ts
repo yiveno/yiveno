@@ -56,3 +56,18 @@ describe('CLS 槽 · 5 Vault error 计数同高', () => {
     expect(vue).toMatch(/\.vault-panel-body\s*\{[\s\S]*?scrollbar-gutter:\s*stable/)
   })
 })
+
+describe('CLS 槽 · 批2 GS sync 收入授权态槽', () => {
+  it('无独立 sync section；授权槽 min-height + 槽内替换文案', () => {
+    const vue = readSrc('getting-started/GettingStartedBookmarksPanel.vue')
+    // 红绿：若写回独立 gs-bookmarks__sync-suggest section → 红
+    expect(vue).not.toContain('gs-bookmarks__sync-suggest"')
+    expect(vue).not.toMatch(/class="gs-bookmarks__sync-suggest"/)
+    expect(vue).toContain('gs-bookmarks__consent-copy--authorized-slot')
+    expect(vue).toMatch(
+      /\.gs-bookmarks__consent-copy--authorized-slot\s*\{[\s\S]*?min-height:\s*9\.5rem/
+    )
+    expect(vue).toContain('getting_started_sync_suggest_title')
+    expect(vue).toContain('gs-bookmarks__sync-suggest-actions')
+  })
+})

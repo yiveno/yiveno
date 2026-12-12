@@ -17,3 +17,17 @@ void import('@/infrastructure/storage/nlg-gate-metrics-storage')
   .catch(() => {
     // 静默
   })
+
+/*
+ * DEV-only CLS 探针（§5.7 Layout Instability）：动态 import + import.meta.env.DEV，
+ * 生产 mode 下 Vite 将 DEV 置 false → 整段 DCE，产物不含 install-cls-probe。
+ */
+if (import.meta.env.DEV) {
+  void import('@/dev/cls-probe/install-cls-probe')
+    .then(({ installClsProbe }) => {
+      installClsProbe()
+    })
+    .catch(() => {
+      // 静默：探针失败不影响产品页
+    })
+}

@@ -47,7 +47,7 @@ describe('selection-toolbar Batch E 契约', () => {
   })
 
   it('四态：普通存无面板；回响命中开卡；框选缩略图+撤销；无定高空白占位', () => {
-    // 否定：预览 / 定高槽已拆除（本断言为「零命中」期望）
+    // 否定：旧预览路径已拆除；CLS 批2 用 .saved-echo 定高 + thumb-slot（非旧 echo-slot 常量）
     expect(mainSource).not.toContain('savedPreviewEl')
     expect(mainSource).not.toContain('saved-preview')
     expect(mainSource).not.toContain('buildCaptureSavedPreview')
@@ -57,6 +57,9 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(stylesSource).not.toContain('.saved-preview')
     expect(stylesSource).not.toContain('.saved-echo-slot')
     expect(stylesSource).not.toContain('ECHO_SLOT_MIN_HEIGHT_PX')
+    expect(stylesSource).toMatch(/\.saved-echo\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(mainSource).toContain('saved-region-thumb-slot')
+    expect(mainSource).toContain('region-confirm-thumb-slot')
 
     // 普通保存：只开存后窗口 + 状态条；卡片仅框选路径 openSavedCardPanel
     expect(mainSource).toContain('savedFeedbackWindowOpen = true')
@@ -83,7 +86,9 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('saved-undo-button')
     expect(mainSource).toContain('handleRegionCaptureUndo')
 
-    // 无回响无空白：hidden 用 display:none，不定高槽
-    expect(stylesSource).toMatch(/\.saved-echo\.is-hidden\s*\{[^}]*display:\s*none/s)
+    // CLS：hidden 保 grid 几何，禁 display:none 卸载
+    expect(stylesSource).toMatch(
+      /\.saved-echo\.is-hidden\s*\{[\s\S]*?display:\s*grid\s*!important/s
+    )
   })
 })

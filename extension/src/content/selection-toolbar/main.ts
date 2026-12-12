@@ -659,9 +659,12 @@ function ensureToolbarHost(): void {
     }
     resumeHideTimer()
   })
+  const savedRegionThumbSlot = document.createElement('div')
+  savedRegionThumbSlot.className = 'saved-region-thumb-slot'
   savedRegionThumbEl = document.createElement('img')
   savedRegionThumbEl.className = 'saved-region-thumb is-hidden'
   savedRegionThumbEl.alt = ''
+  savedRegionThumbSlot.append(savedRegionThumbEl)
   savedUndoButton = document.createElement('button')
   savedUndoButton.type = 'button'
   savedUndoButton.className = 'saved-undo-button is-hidden'
@@ -701,7 +704,7 @@ function ensureToolbarHost(): void {
     }
     resumeEchoCollapseTimer()
   })
-  savedFeedbackPanel.append(savedRegionThumbEl, savedUndoButton, savedEchoEl)
+  savedFeedbackPanel.append(savedRegionThumbSlot, savedUndoButton, savedEchoEl)
 
   // 框选确认编辑区：工具条下方（缩略图 + 正文 + 可见取消）
   regionConfirmPanel = document.createElement('div')
@@ -710,9 +713,12 @@ function ensureToolbarHost(): void {
     'aria-label',
     safeT('region_capture_confirm_aria') ?? 'Confirm what to save'
   )
+  const regionConfirmThumbSlot = document.createElement('div')
+  regionConfirmThumbSlot.className = 'region-confirm-thumb-slot'
   regionConfirmThumbEl = document.createElement('img')
   regionConfirmThumbEl.className = 'region-confirm-thumb is-hidden'
   regionConfirmThumbEl.alt = ''
+  regionConfirmThumbSlot.append(regionConfirmThumbEl)
   regionConfirmInput = document.createElement('textarea')
   regionConfirmInput.className = 'region-confirm-input'
   regionConfirmInput.rows = 4
@@ -758,7 +764,7 @@ function ensureToolbarHost(): void {
   })
   regionConfirmActions.append(regionConfirmCancelButton)
   regionConfirmPanel.append(
-    regionConfirmThumbEl,
+    regionConfirmThumbSlot,
     regionConfirmInput,
     regionConfirmEmptyEl,
     regionConfirmActions

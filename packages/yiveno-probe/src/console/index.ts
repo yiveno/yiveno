@@ -5,6 +5,13 @@
 export { default as ProbeConsole } from './ProbeConsole.vue'
 export * from './probe-console-client'
 export {
+  CLS_PROBE_STORAGE_KEY,
+  clearClsProbeConsoleState,
+  readClsProbeConsoleState,
+  type ClsProbeConsoleEntry,
+  type ClsProbeConsoleState
+} from './cls-probe-console'
+export {
   BUILTIN_PROBE_DATA_RECIPES,
   compareSeedResultToRecipe,
   createCustomRecipeDraft,
