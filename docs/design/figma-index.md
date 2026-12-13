@@ -44,31 +44,29 @@ downstream:
 
 ## 组件 ↔ 代码对照（Extension · App\*）
 
-| Figma Component      | 代码                                                               |
-| -------------------- | ------------------------------------------------------------------ |
-| `AppButton`          | `extension/src/infrastructure/ui/AppButton.vue`                    |
-| `AppButtonGroup`     | `…/AppButtonGroup.vue`（相邻按钮唯一容器 · `gap: --space-xs`）     |
-| `AppSwitch`          | `…/AppSwitch.vue`                                                  |
-| `AppIconButton`      | `…/AppIconButton.vue`（字形占位；真 path → `icons/icon-paths.ts`） |
-| `AppToast`           | `…/AppToast.vue`                                                   |
-| `AppModal / size=sm` | `…/AppModal.vue`                                                   |
-| `AppConfirmModal`    | `…/AppConfirmModal.vue`                                            |
-| `AppSectionTabs`     | `…/AppSectionTabs.vue`                                             |
-| `AppVaultItemCard`   | `…/AppVaultItemCard.vue`                                           |
-| `AppTextarea`        | `…/AppTextarea.vue`                                                |
-| `AppInput`           | `…/AppInput.vue`                                                   |
-| `AppCheckbox`        | `…/AppCheckbox.vue`                                                |
-| `AppRadioGroup`      | `…/AppRadioGroup.vue`                                              |
-| `AppFieldRow`        | `…/AppFieldRow.vue`（类名兼容 `settings-field-row*`）              |
-| `AppLinearProgress`  | `…/AppLinearProgress.vue`                                          |
-| `AppSkeleton`        | `…/AppSkeleton.vue`                                                |
-| `AppAnimatedNumber`  | `…/AppAnimatedNumber.vue`                                          |
-| `AppPageHeader`      | `…/AppPageHeader.vue`                                              |
-| `AppHoverTip`        | `…/AppHoverTip.vue`                                                |
-| `AppMenuButton`      | `…/AppMenuButton.vue`                                              |
-| `DetailExportBar`    | `…/DetailExportBar.vue`                                            |
-
-未移植（仍以代码为准）：`AppToastHost`（宿主壳）、`DetailExportBarDock`、`AppVaultItemFavicon`、全量 `AppIcon` 闭集。
+| Figma Component                                                                                                                                                          | 代码                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `AppButton`                                                                                                                                                              | `extension/src/infrastructure/ui/AppButton.vue`                    |
+| `AppButtonGroup`                                                                                                                                                         | `…/AppButtonGroup.vue`（相邻按钮唯一容器 · `gap: --space-xs`）     |
+| `AppSwitch`                                                                                                                                                              | `…/AppSwitch.vue`                                                  |
+| `AppIconButton`                                                                                                                                                          | `…/AppIconButton.vue`（字形占位；真 path → `icons/icon-paths.ts`） |
+| `AppToast`                                                                                                                                                               | `…/AppToast.vue`                                                   |
+| `AppModal / size=sm`                                                                                                                                                     | `…/AppModal.vue`                                                   |
+| `AppConfirmModal`                                                                                                                                                        | `…/AppConfirmModal.vue`                                            |
+| `AppSectionTabs`                                                                                                                                                         | `…/AppSectionTabs.vue`                                             |
+| `AppVaultItemCard`                                                                                                                                                       | `…/AppVaultItemCard.vue`                                           |
+| `AppTextarea`                                                                                                                                                            | `…/AppTextarea.vue`                                                |
+| `AppInput`                                                                                                                                                               | `…/AppInput.vue`                                                   |
+| `AppCheckbox`                                                                                                                                                            | `…/AppCheckbox.vue`                                                |
+| `AppRadioGroup`                                                                                                                                                          | `…/AppRadioGroup.vue`                                              |
+| `AppFieldRow`                                                                                                                                                            | `…/AppFieldRow.vue`（类名兼容 `settings-field-row*`）              |
+| `AppLinearProgress`                                                                                                                                                      | `…/AppLinearProgress.vue`                                          |
+| `AppSkeleton`                                                                                                                                                            | `…/AppSkeleton.vue`                                                |
+| `AppAnimatedNumber`                                                                                                                                                      | `…/AppAnimatedNumber.vue`                                          |
+| `AppPageHeader`                                                                                                                                                          | `…/AppPageHeader.vue`                                              |
+| `AppHoverTip`                                                                                                                                                            | `…/AppHoverTip.vue`                                                |
+| `AppMenuButton`                                                                                                                                                          | `…/AppMenuButton.vue`                                              |
+| 未移植（仍以代码为准）：`AppToastHost`（宿主壳）、`AppVaultItemFavicon`、全量 `AppIcon` 闭集。`DetailExportBar` / `DetailExportBarDock` 已随 Side Panel 只找不导出下线。 |
 
 ## Brand Assets 页对照（00）
 

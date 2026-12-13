@@ -8,28 +8,8 @@ describe('resolveRecallCardClickAction', () => {
     url: 'https://example.com',
     rank: 2,
     metaKey: false,
-    ctrlKey: false,
-    detailExportDisabled: false
+    ctrlKey: false
   }
-
-  it('detail export 模式：切换选中', () => {
-    expect(
-      resolveRecallCardClickAction({
-        ...base,
-        showDetailExportSelection: true
-      })
-    ).toEqual({ type: 'toggle-export', memoryItemId: 'mem-1' })
-  })
-
-  it('detail export 模式且 disabled：noop', () => {
-    expect(
-      resolveRecallCardClickAction({
-        ...base,
-        showDetailExportSelection: true,
-        detailExportDisabled: true
-      })
-    ).toEqual({ type: 'noop' })
-  })
 
   it('默认模式：当前标签打开', () => {
     expect(resolveRecallCardClickAction(base)).toEqual({

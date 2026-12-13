@@ -53,9 +53,6 @@ const props = defineProps<{
   pendingLabel: string
   /** 可见进展：慢请求揭示后的步骤（已完成 + 当前） */
   pendingSteps?: Array<{ label: string; active: boolean }>
-  selectedDetailExportIds?: Set<string>
-  /** 为 true 时结果卡才显示 detail export 勾选框 */
-  detailExportSelectionActive?: boolean
   /** 画像批准/忽略进行中的 factId（父级 busy 真相） */
   portraitBusyFactIds?: string[]
 }>()
@@ -77,7 +74,6 @@ const emit = defineEmits<{
   useSuggestion: [value: string]
   /** 理解回声纠错：合成英文 refine clue */
   correctUnderstanding: [value: string]
-  toggleDetailExportSelection: [memoryItemId: string]
   /** 空库「同步书签」→ Settings 书签同步开关 */
   openBookmarkIngestSettings: []
   /** 偏好空态「开启浏览习惯」→ Settings 行为分区 */
@@ -497,14 +493,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onEchoMenuDocumentKeyDown)
 })
 
-function isDetailExportSelected(id: string): boolean {
-  return props.selectedDetailExportIds?.has(id) === true
-}
-
-function handleToggleDetailExportSelection(id: string): void {
-  emit('toggleDetailExportSelection', id)
-}
-
 /** 本轮是否有可点选结果卡（有卡时 Framing 说明书放到卡后，先扫邻域）。 */
 function hasAssistantResultCards(turn: AssistantTurn): boolean {
   if (turn.primaryCard) {
@@ -888,15 +876,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 result-dom-id="conversation-primary-card"
                 :keyboard-selected="false"
                 top-pick
-                :show-detail-export-selection="detailExportSelectionActive === true"
-                :detail-export-item-selected="isDetailExportSelected"
                 :expanded="expandedDuplicateGroupId === turn.primaryCard.id"
                 :expand-label="expandLabel"
                 :collapse-label="collapseLabel"
                 :note-field-label="noteFieldLabel"
                 @open="handleOpen"
                 @evidence-visible="handleEvidenceVisible"
-                @toggle-detail-export-selection="handleToggleDetailExportSelection"
                 @toggle-expand="() => handleToggleExpand(turn.primaryCard!.id)"
               />
             </div>
@@ -908,15 +893,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 result-dom-id="conversation-related-guess-card"
                 :keyboard-selected="false"
                 compact
-                :show-detail-export-selection="detailExportSelectionActive === true"
-                :detail-export-item-selected="isDetailExportSelected"
                 :expanded="expandedDuplicateGroupId === turn.relatedGuessCard.id"
                 :expand-label="expandLabel"
                 :collapse-label="collapseLabel"
                 :note-field-label="noteFieldLabel"
                 @open="handleOpen"
                 @evidence-visible="handleEvidenceVisible"
-                @toggle-detail-export-selection="handleToggleDetailExportSelection"
                 @toggle-expand="() => handleToggleExpand(turn.relatedGuessCard!.id)"
               />
             </div>
@@ -936,15 +918,12 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                     :keyboard-selected="false"
                     :top-pick="turn.tone === 'confident' && index === 0"
                     :compact="!(turn.tone === 'confident' && index === 0)"
-                    :show-detail-export-selection="detailExportSelectionActive === true"
-                    :detail-export-item-selected="isDetailExportSelected"
                     :expanded="expandedDuplicateGroupId === item.id"
                     :expand-label="expandLabel"
                     :collapse-label="collapseLabel"
                     :note-field-label="noteFieldLabel"
                     @open="handleOpen"
                     @evidence-visible="handleEvidenceVisible"
-                    @toggle-detail-export-selection="handleToggleDetailExportSelection"
                     @toggle-expand="() => handleToggleExpand(item.id)"
                   />
                 </li>

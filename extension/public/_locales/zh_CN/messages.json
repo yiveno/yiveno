@@ -1867,7 +1867,6 @@
   "settings_selection_toolbar_action_find": {
     "message": "用这段来找"
   },
-
   "settings_open_shortcuts_action": {
     "message": "打开浏览器快捷键设置"
   },
@@ -2591,67 +2590,14 @@
   "vault_note_save_failed": {
     "message": "无法保存附注"
   },
-  "detail_export_selection_status": {
-    "message": "已选 $count$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "detail_export_exporting": {
-    "message": "正在导出…"
-  },
-  "detail_export_copy": {
-    "message": "复制"
-  },
-  "detail_export_download": {
-    "message": "下载"
-  },
   "detail_export_format_markdown": {
     "message": "Markdown"
   },
   "detail_export_format_json": {
     "message": "JSON"
   },
-  "detail_export_copy_menu_aria": {
-    "message": "复制，选择格式"
-  },
-  "detail_export_download_menu_aria": {
-    "message": "下载，选择格式"
-  },
-  "detail_export_cancel": {
-    "message": "取消"
-  },
-  "detail_export_start": {
-    "message": "导出"
-  },
-  "detail_export_select_all": {
-    "message": "全选"
-  },
-  "detail_export_select_all_hint": {
-    "message": "选中已加载的全部条目"
-  },
-  "detail_export_invert_selection": {
-    "message": "反选"
-  },
-  "detail_export_invert_selection_hint": {
-    "message": "翻转选中状态"
-  },
-  "detail_export_start_hint": {
-    "message": "选择要复制或下载的条目（含出处）"
-  },
-  "detail_export_unavailable_hint": {
-    "message": "这些书签还没进入金库，开启跟随 Chrome 书签后才能导出。"
-  },
-  "detail_export_bar_aria": {
-    "message": "导出选择"
-  },
   "detail_export_copy_success": {
     "message": "已复制到剪贴板"
-  },
-  "detail_export_download_success": {
-    "message": "已开始下载"
   },
   "error_detail_export_invalid_count": {
     "message": "请至少选择一项"

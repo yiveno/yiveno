@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  invertDetailExportSelection,
-  selectAllDetailExportItems,
-  toggleDetailExportSelection
-} from '@/infrastructure/recall/detail-export-selection'
+import { toggleDetailExportSelection } from '@/infrastructure/recall/detail-export-selection'
 
 describe('detail-export-selection', () => {
   it('toggleDetailExportSelection 无条数上限', () => {
@@ -16,14 +12,10 @@ describe('detail-export-selection', () => {
     expect(selected.size).toBe(8)
   })
 
-  it('selectAllDetailExportItems 全选', () => {
-    const selected = selectAllDetailExportItems(['z', 'y', 'x'])
-    expect([...selected]).toEqual(['z', 'y', 'x'])
-  })
-
-  it('invertDetailExportSelection 翻转', () => {
-    const exportable = ['a', 'b', 'c', 'd']
-    const inverted = invertDetailExportSelection(exportable, new Set(['a', 'b']))
-    expect([...inverted]).toEqual(['c', 'd'])
+  it('toggleDetailExportSelection 再点取消', () => {
+    let selected = toggleDetailExportSelection(new Set(), 'a')
+    expect([...selected]).toEqual(['a'])
+    selected = toggleDetailExportSelection(selected, 'a')
+    expect(selected.size).toBe(0)
   })
 })

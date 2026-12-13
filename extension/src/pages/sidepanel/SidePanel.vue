@@ -92,8 +92,6 @@ import { readBrowserOnline, subscribeBrowserOnline } from '@/infrastructure/brow
 import { subscribeActiveTabNavigation } from '@/infrastructure/browser/subscribe-active-tab-navigation'
 import { subscribeGettingStartedTabOpen } from '@/infrastructure/browser/subscribe-getting-started-tab-open'
 import AppPageHeader from '@/infrastructure/ui/AppPageHeader.vue'
-import DetailExportBar from '@/infrastructure/ui/DetailExportBar.vue'
-import DetailExportBarDock from '@/infrastructure/ui/DetailExportBarDock.vue'
 import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
@@ -122,7 +120,6 @@ import { bucketSemanticNoteScore } from '@/core/recall/semantic-note-score-bucke
 import { useRecallVisibleProgress } from '@/pages/sidepanel/use-recall-visible-progress'
 import { useSidepanelColdStart } from '@/pages/sidepanel/use-sidepanel-cold-start'
 import { useRecallOutcomeSession } from '@/pages/sidepanel/use-recall-outcome-session'
-import { useDetailExport } from '@/pages/sidepanel/use-detail-export'
 import { useRecallResultCards } from '@/pages/sidepanel/use-recall-result-cards'
 import { resolveWebsiteConnectFailedMessageKey } from '@/pages/sidepanel/resolve-website-connect-failed-copy'
 import {
@@ -506,26 +503,8 @@ function handleOutcomeExitPicksKeyDown(event: KeyboardEvent): void {
 
 let turnSeq = 0
 
-const {
-  selectedDetailExportIds,
-  detailExportMode,
-  detailExportExporting,
-  detailExportSelectedCount,
-  showDetailExportBar,
-  hasRecallResultCards,
-  detailExportBulkAction,
-  enterDetailExportMode,
-  handleToggleDetailExportSelection,
-  handleDetailExportBulk,
-  clearDetailExportSelection,
-  runDetailExportAction
-} = useDetailExport({
-  conversationTurns,
-  outcomeSession
-})
-
 const recallBodyRef = ref<HTMLElement | null>(null)
-/** 浮底 composer 栈（含出口条 / 导出条）；量高给会话区底 padding，内容可滚到半透明壳下。 */
+/** 浮底 composer 栈（含出口条）；量高给会话区底 padding，内容可滚到半透明壳下。 */
 const recallFloatDockRef = ref<HTMLElement | null>(null)
 const recallScrollRegionRef = ref<HTMLElement | null>(null)
 
@@ -732,7 +711,6 @@ async function completeNewFindSession(reason: string): Promise<void> {
   lastSubmitAtMs.value = null
   errorMessage.value = ''
   expandedDuplicateGroupId.value = null
-  clearDetailExportSelection()
   stickToBottom.value = true
   pageContextExpanded.value = false
   pageContextMode.value = 'none'
@@ -2079,19 +2057,8 @@ onUnmounted(() => {
         :session-title="showHeaderFindTitle ? threadFindTitleDisplay : null"
         :session-title-label="null"
         :session-title-aria="showHeaderFindTitle ? threadTitleAria : null"
-        :show-detail-export="true"
-        :detail-export-enabled="
-          hasRecallResultCards &&
-          !detailExportMode &&
-          !showOutcomeExitStrip &&
-          !showThreadPivotStrip &&
-          !isRecallRefreshing
-        "
-        :detail-export-pressed="detailExportMode"
-        :detail-export-label="t('detail_export_start')"
         @navigate-error="handleNavigateError"
         @new-find="startNewFindSession"
-        @detail-export="enterDetailExportMode"
       />
       <p class="recall-review-entry">
         <AppButton
@@ -2415,11 +2382,8 @@ onUnmounted(() => {
           :pendingLabel="recallPendingLabel"
           :pendingSteps="recallPendingSteps"
           :portrait-busy-fact-ids="portraitBusyFactIds"
-          :selected-detail-export-ids="selectedDetailExportIds"
-          :detail-export-selection-active="detailExportMode"
           @open="handleCardOpen"
           @evidence-visible="handleEvidenceVisible"
-          @toggle-detail-export-selection="handleToggleDetailExportSelection"
           @toggle-expand="toggleDuplicateGroup"
           @dismiss="handleDismissCandidates"
           @show-more="handleShowMoreMatches"
@@ -2566,22 +2530,6 @@ onUnmounted(() => {
         </div>
 
         <div class="recall-bottom-chrome">
-          <DetailExportBarDock :visible="showDetailExportBar">
-            <DetailExportBar
-              class="recall-detail-export-bar"
-              :selected-count="detailExportSelectedCount"
-              :exporting="detailExportExporting"
-              show-bulk-action
-              :bulk-action="detailExportBulkAction"
-              @copy-json="runDetailExportAction('json', 'copy')"
-              @copy-markdown="runDetailExportAction('markdown', 'copy')"
-              @download-json="runDetailExportAction('json', 'download')"
-              @download-markdown="runDetailExportAction('markdown', 'download')"
-              @clear="clearDetailExportSelection"
-              @bulk="handleDetailExportBulk"
-            />
-          </DetailExportBarDock>
-
           <!-- 离线 composer 提示：在线不挂载（容器原则）；离线才占高，dock clearance 由 RO 实测 -->
           <p
             v-if="showOfflineBanner"
@@ -2724,15 +2672,6 @@ onUnmounted(() => {
   flex-shrink: 0;
   gap: var(--space-sm);
   min-width: 0;
-}
-
-.recall-detail-export-bar {
-  flex-shrink: 0;
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lift-up);
-  overflow: visible;
 }
 
 .recall-outcome-exit {

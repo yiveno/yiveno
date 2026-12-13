@@ -48,14 +48,6 @@ const props = withDefaults(
     sessionTitleLabel?: string | null
     /** 标题 a11y（This find: …）。 */
     sessionTitleAria?: string | null
-    /** Side Panel：展示详情导出入口（图标；常驻位，只切 disabled / pressed）。 */
-    showDetailExport?: boolean
-    /** 有可导出结果卡且未在导出模式时可点。 */
-    detailExportEnabled?: boolean
-    /** 导出多选进行中：aria-pressed=true，图标位不卸载。 */
-    detailExportPressed?: boolean
-    /** 导出入口 title / aria（如 Export）。 */
-    detailExportLabel?: string
     /**
      * 为 true 时品牌文案 / 会话标题渲染为 h1（视觉 class 不变）。
      * Side Panel 主壳传 true；其它页保持默认，避免重复 h1。
@@ -77,10 +69,6 @@ const props = withDefaults(
     sessionTitle: null,
     sessionTitleLabel: null,
     sessionTitleAria: null,
-    showDetailExport: false,
-    detailExportEnabled: false,
-    detailExportPressed: false,
-    detailExportLabel: '',
     titleHeading: false,
     showIdentityChip: true
   }
@@ -91,8 +79,6 @@ const emit = defineEmits<{
   navigateError: [message: string]
   /** 用户显式开新找回线程。 */
   newFind: []
-  /** 用户进入详情导出多选。 */
-  detailExport: []
 }>()
 
 const signedIn = ref(false)
@@ -300,13 +286,6 @@ function handleNewFind() {
   emit('newFind')
 }
 
-function handleDetailExport() {
-  if (!props.detailExportEnabled) {
-    return
-  }
-  emit('detailExport')
-}
-
 function handleSubscriptionStorageChanged(
   changes: Record<string, chrome.storage.StorageChange>,
   areaName: string
@@ -381,28 +360,14 @@ onUnmounted(() => {
     <div v-if="showNav" class="app-page-header__tools">
       <nav class="app-page-header__nav" :aria-label="t('nav_aria_label')">
         <!-- 操作组：本场找相关 -->
-        <span
-          v-if="showNewFind || showDetailExport"
-          class="app-page-header__nav-group app-page-header__nav-group--ops"
-        >
+        <span v-if="showNewFind" class="app-page-header__nav-group app-page-header__nav-group--ops">
           <AppIconButton
-            v-if="showNewFind"
             :title="t('nav_new_find')"
             :aria-label="t('nav_new_find')"
             :disabled="!newFindEnabled"
             @click="handleNewFind"
           >
             <AppIcon name="message_circle_plus" size="22px" />
-          </AppIconButton>
-          <AppIconButton
-            v-if="showDetailExport"
-            :title="detailExportLabel || t('detail_export_start')"
-            :aria-label="detailExportLabel || t('detail_export_start')"
-            :disabled="!detailExportEnabled"
-            :aria-pressed="detailExportPressed ? 'true' : 'false'"
-            @click="handleDetailExport"
-          >
-            <AppIcon name="download" size="22px" />
           </AppIconButton>
         </span>
         <!-- 导航组：跨页入口；无身份胶囊时账号入口也在此 -->

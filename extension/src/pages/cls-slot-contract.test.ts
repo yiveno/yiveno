@@ -1,6 +1,6 @@
 /**
  * CLS 槽位防复发（§5.6 规则 9 / §5.7 + 容器原则）：
- * 1 Side Panel：0 横幅不占高 · 离线槽在线不渲染 · 导出钮常驻 · greeting/empty pending 盒高恒等
+ * 1 Side Panel：0 横幅不占高 · 离线槽在线不渲染 · 无导出入口 · greeting/empty pending 盒高恒等
  * 3 plan CTA 槽 · 5 Vault error 计数同高（源码契约）。
  * 项 2（账户 settle）见 SettingsSectionPanels.loading-contract.test.ts 挂载探针。
  * 红绿：拿掉 v-if / data-testid / 恒等盒高表达式即红。
@@ -43,20 +43,14 @@ describe('CLS 槽 · 1 SidePanel 空槽清理（DEF-12/13/14）', () => {
     expect(vue).toMatch(/--recall-dock-clearance:\s*96px/)
   })
 
-  it('导出按钮常驻只切 disabled / aria-pressed，不卸载', () => {
+  it('Side Panel 无结果导出入口（只找不导出）', () => {
     const panel = readSrc('sidepanel/SidePanel.vue')
     const header = readSrc('../infrastructure/ui/AppPageHeader.vue')
-    // Side Panel：入口常驻；可用性与按下态分传
-    expect(panel).toMatch(/:show-detail-export="true"/)
-    expect(panel).toMatch(/:detail-export-pressed="detailExportMode"/)
-    expect(panel).toMatch(/:detail-export-enabled="/)
-    // 禁止按 hasRecallResultCards 卸载入口
-    expect(panel).not.toMatch(/:show-detail-export="\s*hasRecallResultCards/)
-    // AppPageHeader：有 showDetailExport 时按钮常驻；disabled + aria-pressed
-    expect(header).toMatch(
-      /v-if="showDetailExport"[\s\S]*?:disabled="!detailExportEnabled"[\s\S]*?aria-pressed/
-    )
-    expect(header).toMatch(/detailExportPressed/)
+    // 禁止顶栏导出 / 底栏导出条 / 多选接线
+    expect(panel).not.toMatch(/show-detail-export|DetailExportBar|useDetailExport|detailExportMode/)
+    expect(panel).not.toMatch(/detail-export-pressed|enterDetailExportMode/)
+    expect(header).not.toMatch(/showDetailExport|detailExportEnabled|detailExportPressed/)
+    expect(header).not.toMatch(/detail_export_start|emit\('detailExport'\)/)
   })
 
   it('固定容器 pending/ready：greeting 盒高与 vault unknown 占位表达式恒等', () => {

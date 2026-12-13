@@ -1870,7 +1870,6 @@
   "settings_selection_toolbar_action_find": {
     "message": "Find with this"
   },
-
   "settings_open_shortcuts_action": {
     "message": "Open browser shortcut settings"
   },
@@ -2594,67 +2593,14 @@
   "vault_note_save_failed": {
     "message": "Could not save note"
   },
-  "detail_export_selection_status": {
-    "message": "$count$ selected",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "detail_export_exporting": {
-    "message": "Exporting…"
-  },
-  "detail_export_copy": {
-    "message": "Copy"
-  },
-  "detail_export_download": {
-    "message": "Download"
-  },
   "detail_export_format_markdown": {
     "message": "Markdown"
   },
   "detail_export_format_json": {
     "message": "JSON"
   },
-  "detail_export_copy_menu_aria": {
-    "message": "Copy, choose format"
-  },
-  "detail_export_download_menu_aria": {
-    "message": "Download, choose format"
-  },
-  "detail_export_cancel": {
-    "message": "Cancel"
-  },
-  "detail_export_start": {
-    "message": "Export"
-  },
-  "detail_export_select_all": {
-    "message": "Select all"
-  },
-  "detail_export_select_all_hint": {
-    "message": "Select all loaded items"
-  },
-  "detail_export_invert_selection": {
-    "message": "Invert selection"
-  },
-  "detail_export_invert_selection_hint": {
-    "message": "Flip which items are selected"
-  },
-  "detail_export_start_hint": {
-    "message": "Pick items to copy or download with sources"
-  },
-  "detail_export_unavailable_hint": {
-    "message": "These bookmarks are not in your vault yet. Turn on following Chrome bookmarks to export them."
-  },
-  "detail_export_bar_aria": {
-    "message": "Export selection"
-  },
   "detail_export_copy_success": {
     "message": "Copied to clipboard"
-  },
-  "detail_export_download_success": {
-    "message": "Download started"
   },
   "error_detail_export_invalid_count": {
     "message": "Pick at least one item"

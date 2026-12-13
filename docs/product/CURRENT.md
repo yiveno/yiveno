@@ -55,7 +55,7 @@
 
 ## 能力真相（速查）
 
-**已上线（§1）：** Side Panel Recall（含悬停预览/点击确认 · P1/P2 polish）、**偏好问题行为排序 + 浏览习惯开关**、Hybrid、倒排 Phase 1、ECS 卡面、detail export、只读 MCP beta、TTE 本机埋点、Dodo Pro 门禁、安装级试用令牌 + 官网登录 Connect（device）、书签 tombstone / 单一同步开关（ADR-031）、诚实归因、暗线同意开关、Dreaming 每日回顾楔子（只读狗粮）等——**完整表见产品文档 §1**。
+**已上线（§1）：** Side Panel Recall（含悬停预览/点击确认 · P1/P2 polish；**只找不导出**）、**偏好问题行为排序 + 浏览习惯开关**、Hybrid、倒排 Phase 1、ECS 卡面、Vault detail export、只读 MCP beta、TTE 本机埋点、Dodo Pro 门禁、安装级试用令牌 + 官网登录 Connect（device）、书签 tombstone / 单一同步开关（ADR-031）、诚实归因、暗线同意开关、Dreaming 每日回顾楔子（只读狗粮）等——**完整表见产品文档 §1**。
 
 **工程卫生：** extension Skills 复查 backlog **已结案**；CWS / Edge 最低物料母本已落盘（`CHROMEWEBSTORE.md` · `EDGEADDONS.md`）；双店均 **Not submitted**（Edge 账号核验未完成）。
 

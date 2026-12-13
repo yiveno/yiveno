@@ -79,9 +79,6 @@ const props = defineProps<{
   expandLabel: string
   collapseLabel: string
   noteFieldLabel: string
-  /** detail export 多选：点卡面切换选中 */
-  showDetailExportSelection?: boolean
-  detailExportItemSelected?: (memoryItemId: string) => boolean
 }>()
 
 const emit = defineEmits<{
@@ -96,7 +93,6 @@ const emit = defineEmits<{
       anchor?: string
     }
   ]
-  toggleDetailExportSelection: [memoryItemId: string]
 }>()
 
 const isCollection = computed(() => (props.card.duplicateTotalCount ?? 0) >= 2)
@@ -162,8 +158,6 @@ function siblingNativeTitle(sibling: RecallCardModel): string | undefined {
 function handleOpen(event: MouseEvent, id: string, url: string, rank?: number): void {
   event.preventDefault()
   const action = resolveRecallCardClickAction({
-    showDetailExportSelection: props.showDetailExportSelection,
-    detailExportDisabled: false,
     memoryItemId: id,
     url,
     ...(rank !== undefined ? { rank } : {}),
@@ -174,15 +168,7 @@ function handleOpen(event: MouseEvent, id: string, url: string, rank?: number): 
   if (action.type === 'noop') {
     return
   }
-  if (action.type === 'toggle-export') {
-    emit('toggleDetailExportSelection', action.memoryItemId)
-    return
-  }
   emit('open', action.payload)
-}
-
-function isDetailExportItemSelected(id: string): boolean {
-  return props.detailExportItemSelected?.(id) === true
 }
 
 const cardGroupRef = ref<HTMLElement | null>(null)
@@ -247,7 +233,7 @@ function hideHoverPreviewLayer(): void {
 
 function scheduleHoverPreviewShow(): void {
   hoverPreviewController.enter(props.card.id, () => {
-    if (!hoverPointerInside || props.showDetailExportSelection) {
+    if (!hoverPointerInside) {
       return
     }
     const rects = readHoverRects()
@@ -268,7 +254,7 @@ function scheduleHoverPreviewShow(): void {
 function onHoverPreviewSessionScroll(): void {
   hideHoverPreviewLayer()
   hoverPreviewScrollRearm.noteScroll(
-    () => hoverPointerInside && !props.showDetailExportSelection,
+    () => hoverPointerInside,
     () => {
       scheduleHoverPreviewShow()
     }
@@ -292,9 +278,6 @@ function dismissHoverPreviewFully(): void {
 }
 
 function handlePreviewPointerEnter(): void {
-  if (props.showDetailExportSelection) {
-    return
-  }
   hoverPointerInside = true
   hoverPreviewScrollRearm.cancel()
   // 延迟未出层时滚动也要取消：进入即绑 scroll
@@ -326,9 +309,7 @@ const isBodyTruncated = ref(false)
 const bodyClampRef = ref<HTMLElement | null>(null)
 let bodyResizeObserver: ResizeObserver | undefined
 
-const showBodyExpandControl = computed(
-  () => !props.showDetailExportSelection && (isBodyExpanded.value || isBodyTruncated.value)
-)
+const showBodyExpandControl = computed(() => isBodyExpanded.value || isBodyTruncated.value)
 
 /** 线夹 / 单行省略均可能截断：line-clamp 看高度，书签标题看宽度 */
 function measureBodyTruncation(): void {
@@ -414,9 +395,6 @@ function handleMoreClick(event: MouseEvent): void {
 function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank?: number): void {
   event.preventDefault()
   event.stopPropagation()
-  if (props.showDetailExportSelection) {
-    return
-  }
   emit('open', {
     id,
     url: sourceUrl,
@@ -441,11 +419,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         'recall-card-shell--top': topPick,
         'recall-card-shell--excerpt': card.itemKind === 'text_excerpt',
         'recall-card-shell--bookmark': card.itemKind === 'bookmark',
-        'recall-card-shell--detail-export-mode': showDetailExportSelection,
-        'recall-card-shell--detail-export-selected':
-          showDetailExportSelection && isDetailExportItemSelected(card.id),
         'recall-card-shell--has-open-source':
-          card.itemKind === 'text_excerpt' && Boolean(card.sourceUrl) && !showDetailExportSelection,
+          card.itemKind === 'text_excerpt' && Boolean(card.sourceUrl),
         'recall-card-shell--has-expand': showBodyExpandControl,
         'recall-card-shell--hover-preview-focus': hoverPreviewVisible,
         'is-keyboard-selected': keyboardSelected
@@ -453,13 +428,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
       @pointerenter="handlePreviewPointerEnter"
       @pointerleave="handlePreviewPointerLeave"
     >
-      <span
-        v-if="showDetailExportSelection && isDetailExportItemSelected(card.id)"
-        class="recall-card-selected-mark"
-        aria-hidden="true"
-      >
-        <AppIcon name="check_circle" size="16px" />
-      </span>
       <span
         class="recall-type-chip recall-type-chip--corner"
         :class="
@@ -490,13 +458,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           'recall-card--compact': compact,
           'recall-card--has-more': isCollection,
           'recall-card--excerpt': card.itemKind === 'text_excerpt',
-          'recall-card--bookmark': card.itemKind === 'bookmark',
-          'recall-card--detail-export-mode': showDetailExportSelection
+          'recall-card--bookmark': card.itemKind === 'bookmark'
         }"
         :href="card.url"
         :title="bookmarkNativeTitle"
         rel="noopener noreferrer"
-        :aria-selected="showDetailExportSelection ? isDetailExportItemSelected(card.id) : undefined"
         @click="handleOpen($event, card.id, card.url, card.telemetryRank)"
       >
         <!-- 摘录：正文 → 出处+时间同排 → 附注 → 理由；书签：标题 → 附注 → 理由 → 域名+时间同排 -->
@@ -600,8 +566,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         v-if="
           card.itemKind === 'text_excerpt' &&
           card.sourceUrl &&
-          isOpenableExternalSourceUrl(card.sourceUrl) &&
-          !showDetailExportSelection
+          isOpenableExternalSourceUrl(card.sourceUrl)
         "
         type="button"
         class="recall-card-open-source"
@@ -635,12 +600,8 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
         :key="sibling.id"
         class="recall-sibling-item"
         :class="{
-          'recall-sibling-item--detail-export-selected':
-            showDetailExportSelection && isDetailExportItemSelected(sibling.id),
           'recall-sibling-item--has-open-source':
-            sibling.itemKind === 'text_excerpt' &&
-            Boolean(sibling.sourceUrl) &&
-            !showDetailExportSelection
+            sibling.itemKind === 'text_excerpt' && Boolean(sibling.sourceUrl)
         }"
       >
         <span
@@ -673,15 +634,11 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           class="recall-card recall-card--sibling"
           :class="{
             'recall-card--excerpt': sibling.itemKind === 'text_excerpt',
-            'recall-card--bookmark': sibling.itemKind === 'bookmark',
-            'recall-card--detail-export-mode': showDetailExportSelection
+            'recall-card--bookmark': sibling.itemKind === 'bookmark'
           }"
           :href="sibling.url"
           :title="siblingNativeTitle(sibling)"
           rel="noopener noreferrer"
-          :aria-selected="
-            showDetailExportSelection ? isDetailExportItemSelected(sibling.id) : undefined
-          "
           @click="handleOpen($event, sibling.id, sibling.url, sibling.telemetryRank)"
         >
           <p v-if="sibling.excerpt" class="recall-card-body recall-card-body--compact">
@@ -753,8 +710,7 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
           v-if="
             sibling.itemKind === 'text_excerpt' &&
             sibling.sourceUrl &&
-            isOpenableExternalSourceUrl(sibling.sourceUrl) &&
-            !showDetailExportSelection
+            isOpenableExternalSourceUrl(sibling.sourceUrl)
           "
           type="button"
           class="recall-card-open-source recall-card-open-source--sibling"
@@ -829,30 +785,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
   box-shadow:
     inset 1px 0 0 color-mix(in srgb, var(--accent) 55%, var(--border)),
     inset 0 0 0 2px var(--focus-ring);
-}
-
-.recall-card-shell--detail-export-selected:has(> .recall-card:focus-visible) {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.recall-card-shell--detail-export-mode .recall-card {
-  cursor: pointer;
-}
-
-.recall-card-shell--detail-export-selected {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  background: var(--surface-accent-soft);
-}
-
-.recall-card-selected-mark {
-  position: absolute;
-  top: var(--space-xs);
-  right: var(--space-xs);
-  z-index: 2;
-  display: inline-flex;
-  color: var(--accent);
-  pointer-events: none;
 }
 
 /*
@@ -997,11 +929,6 @@ function handleOpenSource(event: MouseEvent, id: string, sourceUrl: string, rank
 .recall-sibling-item--has-open-source > .recall-card {
   /* pill 在右下角：只抬底边，禁止全高 padding-right 把正文夹成竖条 */
   padding-bottom: calc(var(--space-sm) + var(--space-xl));
-}
-
-.recall-sibling-item--detail-export-selected > .recall-card {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .recall-type-chip {
