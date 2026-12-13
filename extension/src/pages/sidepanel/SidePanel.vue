@@ -59,6 +59,8 @@ import {
   ensureTrialTokenBackground
 } from '@/infrastructure/messaging/background-client'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
+import { normalizePreferredName } from '@/core/identity/preferred-name'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import {
   clearSignOutRemapNotice,
   readSignOutRemapNotice,
@@ -222,6 +224,20 @@ const { error: showToastError, success: showToastSuccess } = useAppToast()
 const lastSentClue = ref('')
 /** 本地称呼（preferredName）；空则问候仅时段，禁止用账号名/用户名兜底。 */
 const preferredName = ref('')
+/**
+ * 本机 device_session 称呼快照 → 首帧定态（拓扑可定）；
+ * 与远端不一致时由 loadPreferredName 明确更正，禁止空串冒充「未设置」。
+ */
+async function hydratePreferredNameFromLocalSnapshot(): Promise<void> {
+  try {
+    const session = await getDeviceSession()
+    preferredName.value = normalizePreferredName(session?.preferredName ?? '')
+  } catch {
+    // 忽略：快照失败不挡主路径；后续 loadPreferredName 更正
+  }
+}
+// 挂载前尽早读本机快照，缩短问候首帧空窗（几何已锁单行，仍减少文案闪烁）
+void hydratePreferredNameFromLocalSnapshot()
 /** 扩展绑定账号 id（对照官网 UI 桥） */
 const extensionAccountId = ref<string | null>(null)
 /** 扩展当前是否匿名占位（异账号提示豁免） */
@@ -856,7 +872,10 @@ function handleSidePanelStorageChanged(
     void loadGreetingIdentity()
   }
   if (areaName === 'local' && DEVICE_SESSION_STORAGE_KEY in changes) {
-    void loadPreferredName()
+    // 先本机快照定态，再拉远端更正（不一致时覆盖）
+    void hydratePreferredNameFromLocalSnapshot().then(() => {
+      void loadPreferredName()
+    })
   }
 }
 
@@ -1869,7 +1888,9 @@ function handleSidePanelVisibilityChange(): void {
   void loadFirstSaveState()
   void refreshGettingStartedTabOpen()
   void loadGreetingIdentity()
-  void loadPreferredName()
+  void hydratePreferredNameFromLocalSnapshot().then(() => {
+    void loadPreferredName()
+  })
   void refreshPageContextDomain()
   void refreshBookmarkSyncSetting()
   void refreshBookmarkImportSkipped()
@@ -1919,7 +1940,9 @@ onMounted(() => {
   void maybeUploadDualThreadSketch().catch(() => {
     // 忽略：上传失败不挡找东西
   })
-  void loadPreferredName()
+  void hydratePreferredNameFromLocalSnapshot().then(() => {
+    void loadPreferredName()
+  })
   void (async () => {
     await loadGreetingIdentity()
     // pending 或失败态：挂载补触发后台匿名会话（每挂载至多一次；冷却由 provider 把关）
@@ -2046,13 +2069,15 @@ onUnmounted(() => {
         :session-title="showHeaderFindTitle ? threadFindTitleDisplay : null"
         :session-title-label="null"
         :session-title-aria="showHeaderFindTitle ? threadTitleAria : null"
-        :show-detail-export="
+        :show-detail-export="true"
+        :detail-export-enabled="
           hasRecallResultCards &&
           !detailExportMode &&
           !showOutcomeExitStrip &&
-          !showThreadPivotStrip
+          !showThreadPivotStrip &&
+          !isRecallRefreshing
         "
-        :detail-export-enabled="!isRecallRefreshing"
+        :detail-export-pressed="detailExportMode"
         :detail-export-label="t('detail_export_start')"
         @navigate-error="handleNavigateError"
         @new-find="startNewFindSession"
@@ -2082,10 +2107,11 @@ onUnmounted(() => {
       </p>
 
       <!--
-        横幅栈定高槽（§5.6 规则 9 / §5.7）：同屏 cap=2 + 「更多」行几何恒在；
-        无横幅占空槽，禁止 settle 后长高；超槽内部滚动，折叠语义不变。
+        横幅栈（容器原则）：0 横幅不挂载、不占高；有横幅按实高渲染，同屏 cap=2，
+        超上限内部滚动；「更多」行仅 overflow 时挂载（非恒在空槽）。
       -->
       <div
+        v-if="renderedBannerIds.length > 0"
         class="recall-banner-stack"
         data-testid="recall-banner-stack"
         :data-banner-count="renderedBannerIds.length"
@@ -2215,14 +2241,13 @@ onUnmounted(() => {
           </section>
         </div>
 
-        <!-- 「更多」行定高槽：无 overflow 时占空槽，不增删邻区高度 -->
+        <!-- 「更多」行：仅有 overflow 时挂载；0 overflow 不占高 -->
         <div
+          v-if="showBannerMoreRow"
           class="recall-banner-more-slot"
           data-testid="recall-banner-more-slot"
-          :aria-hidden="showBannerMoreRow ? undefined : 'true'"
         >
           <button
-            v-if="showBannerMoreRow"
             type="button"
             class="recall-banner-more"
             :title="t('sidepanel_banner_more_hints', String(bannerOverflowCount))"
@@ -2243,7 +2268,7 @@ onUnmounted(() => {
         @scroll="recallShellScrollListener"
       >
         <section v-if="conversationTurns.length === 0" class="recall-empty" aria-live="polite">
-          <!-- 问候槽定高：探测中/失败也占位，避免 CTA 上顶跳动 -->
+          <!-- 问候槽单行定高（36.4px）：unknown 不猜业务文案；ready 填充，称呼变更不折行 -->
           <div class="recall-greeting-slot">
             <p v-if="vaultState === 'ready' && !firstSaveGuidanceMode" class="recall-greeting">
               {{ idleGreeting }}
@@ -2264,6 +2289,18 @@ onUnmounted(() => {
                 <AppButton type="button" variant="outlined" @click="probeMemoryVault">
                   {{ t('action_retry') }}
                 </AppButton>
+              </template>
+            </AppEmptyState>
+            <!-- unknown：同几何占位，禁止猜欢迎语 / 提前挂 CTA -->
+            <AppEmptyState
+              v-else-if="vaultState === 'unknown'"
+              class="recall-empty--vault-pending"
+              icon="inbox"
+              title=""
+              role="status"
+            >
+              <template #description>
+                <div class="recall-empty-copy recall-empty-copy--pending" aria-hidden="true" />
               </template>
             </AppEmptyState>
             <AppEmptyState
@@ -2535,14 +2572,14 @@ onUnmounted(() => {
             />
           </DetailExportBarDock>
 
-          <!-- 离线 composer 提示定高槽：无文案时空槽，禁 v-if 增删推挤 dock -->
+          <!-- 离线 composer 提示：在线不挂载（容器原则）；离线才占高，dock clearance 由 RO 实测 -->
           <p
+            v-if="showOfflineBanner"
             class="recall-offline-composer-hint"
             role="status"
             data-testid="recall-offline-composer-hint-slot"
-            :aria-hidden="showOfflineBanner ? undefined : 'true'"
           >
-            <template v-if="showOfflineBanner">{{ t('sidepanel_offline_composer_hint') }}</template>
+            {{ t('sidepanel_offline_composer_hint') }}
           </p>
           <div class="recall-composer-dock">
             <RecallComposer
@@ -2831,14 +2868,11 @@ onUnmounted(() => {
 /* 页头 icon 跟 AppIconButton 默认 accent（批 V6；勿再盖中性色） */
 
 /**
- * 横幅栈定高槽（§5.6 规则 9）：
- * 几何 = 同屏 cap 2 条单行横幅 + 「更多」行；无横幅占空槽；超高内部滚动。
+ * 横幅栈（容器原则）：0 横幅不挂载；有横幅按实高，同屏 cap 2。
+ * 行高按含 CTA 按钮的实高 62px（禁止 caption 单行 42.8 级错误预算）。
  */
 .recall-banner-stack {
-  /* 单行横幅近似高：上下 padding + 一行 caption + 边框 */
-  --recall-banner-row-height: calc(
-    (var(--space-sm) * 2) + (var(--text-caption) * var(--leading-snug)) + 2px
-  );
+  --recall-banner-row-height: 62px;
   --recall-banner-more-height: calc(
     (var(--space-2xs) * 2) + (var(--text-caption) * var(--leading-snug))
   );
@@ -2846,9 +2880,6 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  min-height: calc(
-    (var(--recall-banner-row-height) * 2) + var(--space-xs) + var(--recall-banner-more-height)
-  );
   max-height: calc(
     (var(--recall-banner-row-height) * 2) + var(--space-xs) + var(--recall-banner-more-height)
   );
@@ -2942,11 +2973,8 @@ onUnmounted(() => {
 }
 
 .recall-offline-composer-hint {
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
   box-sizing: border-box;
-  min-height: calc(var(--text-caption) * var(--leading-snug));
   margin: 0 var(--space-2xs);
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
@@ -3068,8 +3096,11 @@ onUnmounted(() => {
 
 /* 会话滚动区铺满；左右负边距让滚动条贴面板右缘；浮底 composer 叠在上方。 */
 .recall-scroll-region {
-  /* 由 syncRecallFloatDockClearance 写入；兜底避免首帧裁切 */
-  --recall-dock-clearance: 120px;
+  /*
+   * 由 syncRecallFloatDockClearance 写入；初值 = 在线常态理论总高
+   *（composer dock + 空隙，对齐 JS Math.max(96, …) 下限；不含离线 hint）。
+   */
+  --recall-dock-clearance: 96px;
 
   position: relative;
   flex: 1 1 auto;
@@ -3178,29 +3209,49 @@ onUnmounted(() => {
   background: transparent;
 }
 
-/* 占满中间空白，问候垂直居中，成为空态主视觉 */
+/*
+ * 问候单行定高：text-display × leading-tight = 36.4px；
+ * 称呼长短只改字面（ellipsis），盒高恒等。
+ */
 .recall-greeting-slot {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   align-items: center;
-  min-height: 120px;
-  padding: var(--space-xs) 0;
+  box-sizing: border-box;
+  height: calc(var(--text-display) * var(--leading-tight));
+  min-height: calc(var(--text-display) * var(--leading-tight));
+  max-height: calc(var(--text-display) * var(--leading-tight));
+  padding: 0;
 }
 
 .recall-greeting {
-  max-width: 18ch;
+  width: 100%;
+  max-width: 100%;
+  height: calc(var(--text-display) * var(--leading-tight));
   margin: 0;
-  font-size: clamp(var(--text-display), 7vw, var(--text-fluid-36));
+  font-size: var(--text-display);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-tight);
   letter-spacing: -0.03em;
+  white-space: nowrap;
   color: var(--on-surface);
   animation: recall-greeting-in var(--motion-duration-medium) var(--motion-easing-emphasized) both;
-  text-wrap: balance;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* unknown 库态：与 AppEmptyState 标题/正文行同几何，无业务文案、无 CTA */
+.recall-empty--vault-pending :deep(.app-empty-state-title) {
+  min-height: calc(var(--text-body) * var(--leading-snug));
+}
+
+.recall-empty-copy--pending {
+  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
 }
 
 .recall-empty-main {
   display: grid;
+  flex: 1 1 auto;
   justify-items: start;
   flex-shrink: 0;
   gap: var(--space-xs);

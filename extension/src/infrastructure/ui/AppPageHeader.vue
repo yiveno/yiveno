@@ -48,10 +48,12 @@ const props = withDefaults(
     sessionTitleLabel?: string | null
     /** 标题 a11y（This find: …）。 */
     sessionTitleAria?: string | null
-    /** Side Panel：展示详情导出入口（图标）。 */
+    /** Side Panel：展示详情导出入口（图标；常驻位，只切 disabled / pressed）。 */
     showDetailExport?: boolean
-    /** 有可导出结果卡时可点。 */
+    /** 有可导出结果卡且未在导出模式时可点。 */
     detailExportEnabled?: boolean
+    /** 导出多选进行中：aria-pressed=true，图标位不卸载。 */
+    detailExportPressed?: boolean
     /** 导出入口 title / aria（如 Export）。 */
     detailExportLabel?: string
     /**
@@ -77,6 +79,7 @@ const props = withDefaults(
     sessionTitleAria: null,
     showDetailExport: false,
     detailExportEnabled: false,
+    detailExportPressed: false,
     detailExportLabel: '',
     titleHeading: false,
     showIdentityChip: true
@@ -396,6 +399,7 @@ onUnmounted(() => {
             :title="detailExportLabel || t('detail_export_start')"
             :aria-label="detailExportLabel || t('detail_export_start')"
             :disabled="!detailExportEnabled"
+            :aria-pressed="detailExportPressed ? 'true' : 'false'"
             @click="handleDetailExport"
           >
             <AppIcon name="download" size="22px" />
