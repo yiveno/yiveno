@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildSelectionToolbarRenderSlots,
   computeSelectionToolbarAnchor,
   joinToolbarAriaLabels,
   matchNoteDraft,
@@ -283,5 +284,71 @@ describe('selection-toolbar-logic', () => {
   it('joinToolbarAriaLabels 中文用句号、英文用点号拼接', () => {
     expect(joinToolbarAriaLabels(['保存', '找', '附注'], 'zh-CN')).toBe('保存。找。附注')
     expect(joinToolbarAriaLabels(['Save', 'Find', 'Note'], 'en')).toBe('Save. Find. Note')
+  })
+
+  describe('buildSelectionToolbarRenderSlots（可配置渲染）', () => {
+    it('默认三动作：save → find → note，分隔线随可见集', () => {
+      expect(
+        buildSelectionToolbarRenderSlots({
+          actions: [
+            { id: 'save', visible: true },
+            { id: 'note', visible: true }
+          ],
+          findVisible: true
+        })
+      ).toEqual([
+        { kind: 'action', id: 'save' },
+        { kind: 'divider' },
+        { kind: 'action', id: 'find' },
+        { kind: 'divider' },
+        { kind: 'action', id: 'note' }
+      ])
+    })
+
+    it('隐藏 note：只剩 save → find，无多余分隔', () => {
+      expect(
+        buildSelectionToolbarRenderSlots({
+          actions: [
+            { id: 'save', visible: true },
+            { id: 'note', visible: false }
+          ],
+          findVisible: true
+        })
+      ).toEqual([
+        { kind: 'action', id: 'save' },
+        { kind: 'divider' },
+        { kind: 'action', id: 'find' }
+      ])
+    })
+
+    it('顺序 note→save：note → find → save', () => {
+      expect(
+        buildSelectionToolbarRenderSlots({
+          actions: [
+            { id: 'note', visible: true },
+            { id: 'save', visible: true }
+          ],
+          findVisible: true
+        })
+      ).toEqual([
+        { kind: 'action', id: 'note' },
+        { kind: 'divider' },
+        { kind: 'action', id: 'find' },
+        { kind: 'divider' },
+        { kind: 'action', id: 'save' }
+      ])
+    })
+
+    it('只剩 save（find 不可见时不占位）：仅 save', () => {
+      expect(
+        buildSelectionToolbarRenderSlots({
+          actions: [
+            { id: 'save', visible: true },
+            { id: 'note', visible: false }
+          ],
+          findVisible: false
+        })
+      ).toEqual([{ kind: 'action', id: 'save' }])
+    })
   })
 })

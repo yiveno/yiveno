@@ -33,6 +33,7 @@ import {
   type RegionCaptureExtracted
 } from '@/content/selection-toolbar/region-capture'
 import {
+  buildSelectionToolbarRenderSlots,
   computeSelectionToolbarAnchor,
   joinToolbarAriaLabels,
   matchNoteDraft,
@@ -69,15 +70,18 @@ import {
 } from '@/content/selection-toolbar/voice-feedback-banner'
 import {
   DEFAULT_CAPTURE_ECHO_ENABLED,
+  DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE,
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
   readAccentPreference,
   readCaptureEchoEnabled,
   readColorModePreference,
+  readSelectionToolbarActions,
   readSelectionToolbarEnabled,
   resolveSelectionToolbarColorScheme,
   resolveSelectionToolbarLocale,
   USER_SETTINGS_STORAGE_KEY
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
+import type { SelectionToolbarActionConfig } from '@/core/settings/selection-toolbar-actions'
 import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
 import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
@@ -129,6 +133,10 @@ interface PendingSelectionCapture {
 }
 
 let toolbarEnabled = DEFAULT_SELECTION_TOOLBAR_ENABLED
+/** 划选可配置动作表缓存（save/note 顺序与可见性；find 不在此表）。 */
+let toolbarActions: SelectionToolbarActionConfig[] = DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE.map(
+  action => ({ ...action })
+)
 /** 保存时回响开关缓存（与划词浮层开关独立；关则不调 SW 解析）。 */
 let captureEchoEnabled = DEFAULT_CAPTURE_ECHO_ENABLED
 /** 注入面颜色模式缓存（storage 变更时更新；唤起时写到 host）。 */
@@ -433,6 +441,7 @@ async function refreshToolbarEnabledFromStorage(): Promise<void> {
     }
     const raw = result[USER_SETTINGS_STORAGE_KEY]
     toolbarEnabled = readSelectionToolbarEnabled(raw)
+    toolbarActions = readSelectionToolbarActions(raw)
     captureEchoEnabled = readCaptureEchoEnabled(raw)
     colorModePreference = readColorModePreference(raw)
     accentPreference = readAccentPreference(raw)
@@ -442,6 +451,8 @@ async function refreshToolbarEnabledFromStorage(): Promise<void> {
     } catch {
       // locale 解析失败不挡浮层开关
     }
+    // 动作表可能变了：已挂载则按配置重排（状态条态不打穿）
+    syncConfigurableToolbarLayout()
   } catch (error) {
     if (isContextInvalidatedError(error) || !isExtensionContextValid()) {
       teardown()
@@ -456,11 +467,16 @@ function preserveSelectionOnMouseDown(event: MouseEvent): void {
   event.stopPropagation()
 }
 
-/** 划词浮层图标按钮：可见图标 + title/aria-label 完整文案。 */
-function createIconActionButton(icon: AppIconName, label: string): HTMLButtonElement {
+/** 划词浮层图标按钮：可见图标 + title/aria-label 完整文案；aria 随动作 id 不变。 */
+function createIconActionButton(
+  icon: AppIconName,
+  label: string,
+  actionId: 'save' | 'note' | 'find'
+): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'action-button action-button--icon'
+  button.dataset.action = actionId
   button.title = label
   button.setAttribute('aria-label', label)
 
@@ -527,12 +543,8 @@ function ensureToolbarHost(): void {
   actionsRow = document.createElement('div')
   actionsRow.className = 'toolbar'
   actionsRow.setAttribute('role', 'toolbar')
-  actionsRow.setAttribute(
-    'aria-label',
-    joinToolbarAriaLabels([saveLabel, findLabel, noteLabel], getContentScriptUILanguage())
-  )
 
-  saveButton = createIconActionButton('bookmark_add', saveLabel)
+  saveButton = createIconActionButton('bookmark_add', saveLabel, 'save')
   saveButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   saveButton.addEventListener('click', event => {
     event.preventDefault()
@@ -540,12 +552,8 @@ function ensureToolbarHost(): void {
     void handleSaveClick()
   })
 
-  const dividerAfterSave = document.createElement('span')
-  dividerAfterSave.className = 'divider'
-  dividerAfterSave.setAttribute('aria-hidden', 'true')
-
   // 选区当 clue 开 Recall（不必先存）；GS 页隐藏，避免与 Step 2 抢路径
-  findButton = createIconActionButton('format_quote', findLabel)
+  findButton = createIconActionButton('format_quote', findLabel, 'find')
   findButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   findButton.addEventListener('click', event => {
     event.preventDefault()
@@ -553,11 +561,7 @@ function ensureToolbarHost(): void {
     void handleFindWithSelectionClick()
   })
 
-  const dividerAfterFind = document.createElement('span')
-  dividerAfterFind.className = 'divider'
-  dividerAfterFind.setAttribute('aria-hidden', 'true')
-
-  noteButton = createIconActionButton('edit_note', noteLabel)
+  noteButton = createIconActionButton('edit_note', noteLabel, 'note')
   noteButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   noteButton.addEventListener('click', event => {
     event.preventDefault()
@@ -570,15 +574,8 @@ function ensureToolbarHost(): void {
   statusButton.className = 'status-button is-hidden'
   statusButton.disabled = true
 
-  actionsRow.append(
-    saveButton,
-    dividerAfterSave,
-    findButton,
-    dividerAfterFind,
-    noteButton,
-    statusButton
-  )
-  syncFindButtonVisibility()
+  // 初始按配置顺序挂载（默认 save→find→note）；分隔线随可见集生成
+  syncConfigurableToolbarLayout()
 
   notePanel = document.createElement('div')
   notePanel.className = 'note-panel'
@@ -785,30 +782,61 @@ function ensureToolbarHost(): void {
   buttonState = 'idle'
 }
 
-/** Getting Started 有独立试找；普通页才展示划选「用这段来找」。 */
-function syncFindButtonVisibility(): void {
-  if (!findButton || !actionsRow) {
+/**
+ * 按配置重排 save/note，find 固定第二位；隐藏项不占位，分隔线随可见集。
+ * GS 页不展示 find（规则不变）。保存中/已保存/错误态不重排，避免打穿状态条。
+ */
+function syncConfigurableToolbarLayout(): void {
+  if (!actionsRow || !saveButton || !findButton || !noteButton || !statusButton) {
     return
   }
-  const onGettingStarted = isGettingStartedPageUrl(window.location.href)
-  // DOM: save | d0 | find | d1 | note → GS 藏 find+d1，剩下 save | d0 | note
-  const afterFindDivider = actionsRow.querySelectorAll('.divider').item(1)
-  if (onGettingStarted) {
-    findButton.classList.add('is-hidden')
-    if (afterFindDivider instanceof HTMLElement) {
-      afterFindDivider.classList.add('is-hidden')
+  // 状态条展示中：动作已由 showStatus 隐藏，勿重排
+  if (buttonState !== 'idle') {
+    return
+  }
+
+  const findVisible = !isGettingStartedPageUrl(window.location.href)
+  const slots = buildSelectionToolbarRenderSlots({
+    actions: toolbarActions,
+    findVisible
+  })
+
+  const buttonById = {
+    save: saveButton,
+    find: findButton,
+    note: noteButton
+  } as const
+
+  // 先全部藏起，再按槽位显式挂上可见项（隐藏不占位）
+  saveButton.classList.add('is-hidden')
+  findButton.classList.add('is-hidden')
+  noteButton.classList.add('is-hidden')
+
+  const nodes: Node[] = []
+  const visibleLabels: string[] = []
+  for (const slot of slots) {
+    if (slot.kind === 'divider') {
+      const divider = document.createElement('span')
+      divider.className = 'divider'
+      divider.setAttribute('aria-hidden', 'true')
+      nodes.push(divider)
+      continue
     }
-    return
+    const button = buttonById[slot.id]
+    button.classList.remove('is-hidden')
+    nodes.push(button)
+    const label = button.getAttribute('aria-label')?.trim()
+    if (label) {
+      visibleLabels.push(label)
+    }
   }
-  findButton.classList.remove('is-hidden')
-  // actions / region_confirm 同线都展示分隔；status 态由 showStatus 自行隐藏
-  if (
-    afterFindDivider instanceof HTMLElement &&
-    buttonState === 'idle' &&
-    (uiMode === 'actions' || uiMode === 'region_confirm')
-  ) {
-    afterFindDivider.classList.remove('is-hidden')
-  }
+  statusButton.classList.add('is-hidden')
+  nodes.push(statusButton)
+  actionsRow.replaceChildren(...nodes)
+  actionsRow.setAttribute(
+    'aria-label',
+    joinToolbarAriaLabels(visibleLabels, getContentScriptUILanguage())
+  )
 }
 
 function setBusy(busy: boolean): void {
@@ -1271,26 +1299,16 @@ function resetActionsView(): void {
   hideSavedFeedback()
   hideRegionConfirmUi()
 
-  if (saveButton) {
-    saveButton.classList.remove('is-hidden')
-  }
-  if (noteButton) {
-    noteButton.classList.remove('is-hidden')
-  }
   if (actionsRow) {
     actionsRow.classList.remove('is-hidden')
-    for (const divider of actionsRow.querySelectorAll('.divider')) {
-      if (divider instanceof HTMLElement) {
-        divider.classList.remove('is-hidden')
-      }
-    }
   }
-  syncFindButtonVisibility()
   if (statusButton) {
     statusButton.classList.add('is-hidden')
     statusButton.classList.remove('status-button--saved', 'status-button--error')
     statusButton.textContent = ''
   }
+  // 按配置重挂可见动作（含 find GS 规则）；隐藏项不占位
+  syncConfigurableToolbarLayout()
   if (notePanel) {
     notePanel.classList.remove('is-open')
   }
@@ -1937,25 +1955,12 @@ function openRegionConfirmPanel(input: {
   if (actionsRow) {
     actionsRow.classList.remove('is-hidden')
   }
-  if (saveButton) {
-    saveButton.classList.remove('is-hidden')
-  }
-  if (noteButton) {
-    noteButton.classList.remove('is-hidden')
-  }
   if (statusButton) {
     statusButton.classList.add('is-hidden')
     statusButton.classList.remove('status-button--saved', 'status-button--error')
     statusButton.textContent = ''
   }
   buttonState = 'idle'
-  if (actionsRow) {
-    for (const divider of actionsRow.querySelectorAll('.divider')) {
-      if (divider instanceof HTMLElement) {
-        divider.classList.remove('is-hidden')
-      }
-    }
-  }
 
   regionConfirmExtracted = input.extracted
   regionConfirmAnchor = input.anchor
@@ -1975,7 +1980,7 @@ function openRegionConfirmPanel(input: {
   }
 
   uiMode = 'region_confirm'
-  syncFindButtonVisibility()
+  syncConfigurableToolbarLayout()
   syncRegionConfirmSaveEnabled()
   regionConfirmPanel.classList.add('is-open')
   positionToolbar(input.anchor, 200)
@@ -2429,6 +2434,7 @@ function handleStorageChanged(
     }
     const raw = changes[USER_SETTINGS_STORAGE_KEY]?.newValue
     toolbarEnabled = readSelectionToolbarEnabled(raw)
+    toolbarActions = readSelectionToolbarActions(raw)
     captureEchoEnabled = readCaptureEchoEnabled(raw)
     colorModePreference = readColorModePreference(raw)
     accentPreference = readAccentPreference(raw)
@@ -2441,7 +2447,10 @@ function handleStorageChanged(
     }
     if (!toolbarEnabled) {
       hideToolbar()
+      return
     }
+    // 总开关仍开：动作表变更时重排可见集（状态条态不打穿）
+    syncConfigurableToolbarLayout()
   })
 }
 
@@ -2754,6 +2763,7 @@ export function bootSelectionToolbar(options?: { translate?: TranslateFn }): boo
       return
     }
     toolbarEnabled = DEFAULT_SELECTION_TOOLBAR_ENABLED
+    toolbarActions = DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE.map(action => ({ ...action }))
   })
   return isSelectionToolbarBooted()
 }
