@@ -66,5 +66,7 @@ describe('buildChitchatReplyMessages · 策略补齐', () => {
     expect(system).toContain('奇忆')
     expect(system).toContain('Yiveno')
     expect(system).toContain('Never invent saved items')
+    expect(system).toContain('never invent any other name')
+    expect(system).toContain('introduce yourself')
   })
 })

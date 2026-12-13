@@ -16,7 +16,15 @@ const ZH_IDENTITY_EXACT = new Set([
   '你是做什么的',
   '你是什么大模型',
   '你是哪个大模型',
-  '你用的什么模型'
+  '你用的什么模型',
+  // 自我介绍整句（与「找介绍下自己那篇文章」等混合检索句区分：仅整句命中）
+  '介绍一下自己',
+  '介绍下自己',
+  '自我介绍一下',
+  '介绍一下你自己',
+  '介绍下你自己',
+  '请介绍一下自己',
+  '请介绍下自己'
 ])
 
 const EN_IDENTITY_EXACT = new Set([
@@ -30,7 +38,11 @@ const EN_IDENTITY_EXACT = new Set([
   'what is your name',
   'what model are you',
   'which model are you',
-  'what llm are you'
+  'what llm are you',
+  // 自我介绍整句
+  'introduce yourself',
+  'please introduce yourself',
+  'tell me about yourself'
 ])
 
 function normalizeIdentityKey(raw: string): string {

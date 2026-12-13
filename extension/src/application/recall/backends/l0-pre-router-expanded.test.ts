@@ -138,6 +138,25 @@ describe('HybridRecallBackend · L0 扩集', () => {
     expect(c.assistantReply).toMatch(/model may change|may change/i)
   })
 
+  it('自我介绍整句中英：零 LLM + 身份 canned', async () => {
+    const completer = vi.fn()
+    getClueLlmCompleterMock.mockReturnValue(completer)
+    const backend = new HybridRecallBackend()
+
+    setUiLocaleCatalogForTests('zh_CN', zhMessages as never)
+    const zhIntro = await backend.recallWithClue('介绍下自己', { entry: 'sidepanel' })
+    expect(zhIntro.emptyKind).toBe('chitchat')
+    expect(zhIntro.assistantReply).toContain('奇忆')
+    expect(completer).not.toHaveBeenCalled()
+    expect(understandRecallClueMock).not.toHaveBeenCalled()
+
+    setUiLocaleCatalogForTests('en', enMessages as never)
+    const enIntro = await backend.recallWithClue('introduce yourself', { entry: 'sidepanel' })
+    expect(enIntro.emptyKind).toBe('chitchat')
+    expect(enIntro.assistantReply).toContain('Yiveno')
+    expect(completer).not.toHaveBeenCalled()
+  })
+
   it('操作类：出口存在 + 删除绝不删 + 零 LLM', async () => {
     expect(listL0ActionExits()).toEqual([
       'settings',
@@ -180,7 +199,12 @@ describe('HybridRecallBackend · L0 扩集', () => {
       filterClue: 'ai'
     })
     const backend = new HybridRecallBackend()
-    const mixed = ['你是什么大模型顺便找我昨天存的 AI 文章', '找你好那篇文章', '导出功能那篇摘录']
+    const mixed = [
+      '你是什么大模型顺便找我昨天存的 AI 文章',
+      '找你好那篇文章',
+      '导出功能那篇摘录',
+      '找介绍下自己那篇文章'
+    ]
     for (const clue of mixed) {
       const result = await backend.recallWithClue(clue, { entry: 'sidepanel' })
       expect(result.emptyKind).not.toBe('chitchat')
