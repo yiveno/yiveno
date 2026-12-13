@@ -230,3 +230,103 @@ describe('Settings · 划选动作列表写路径', () => {
     expect(updateUserSettingsMock).not.toHaveBeenCalled()
   })
 })
+
+describe('Settings · 设置加载（划选动作字段容错）', () => {
+  let harness: Harness | null = null
+
+  beforeEach(() => {
+    fetchAuthStateMock.mockReset()
+    fetchSyncStatusMock.mockReset()
+    fetchSubscriptionStatusMock.mockReset()
+    fetchUserSettingsMock.mockReset()
+    fetchExtensionCommandsMock.mockReset()
+    fetchChromeBookmarkImportStatusMock.mockReset()
+    fetchBehaviorHistoryImportStatusMock.mockReset()
+    fetchLoginMigrationStatusMock.mockReset()
+    fetchAiHostedQuotaMock.mockReset()
+    updateUserSettingsMock.mockReset()
+
+    fetchAuthStateMock.mockResolvedValue({
+      ok: true,
+      signedIn: false,
+      user: null
+    })
+    fetchSyncStatusMock.mockResolvedValue({ ok: true, enabled: false })
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, isPro: false })
+    fetchExtensionCommandsMock.mockResolvedValue({ ok: true, commands: [] })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({ ok: true, state: null })
+    fetchBehaviorHistoryImportStatusMock.mockResolvedValue({ ok: true, state: null })
+    fetchLoginMigrationStatusMock.mockResolvedValue({ ok: true, needed: false })
+    fetchAiHostedQuotaMock.mockResolvedValue({
+      ok: false,
+      errorCode: 'AI_HOSTED_QUOTA_AUTH_REQUIRED'
+    })
+  })
+
+  afterEach(() => {
+    harness?.scope.stop()
+    harness = null
+  })
+
+  it('成功路径：完整 settings → ready，动作表就位', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: {
+        ...DEFAULT_USER_SETTINGS,
+        selectionToolbarActions: [
+          { id: 'note', visible: true },
+          { id: 'save', visible: false }
+        ]
+      }
+    })
+    harness = mountPage()
+    await harness.api.loadUserSettings()
+    await nextTick()
+
+    expect(harness.api.settingsState.value).toBe('ready')
+    expect(harness.api.settingsError.value).toBe('')
+    expect(harness.api.selectionToolbarActions.value).toEqual([
+      { id: 'note', visible: true },
+      { id: 'save', visible: false }
+    ])
+    expect(harness.api.selectionToolbarActionsDisabled.value).toBe(false)
+  })
+
+  it('旧 SW / 缺 selectionToolbarActions：字段回落默认，整页不得 error', async () => {
+    // 复现批 C 真机：响应缺新字段时 .map 抛错 → settings_error_load
+    const legacySettings = { ...DEFAULT_USER_SETTINGS } as Record<string, unknown>
+    delete legacySettings.selectionToolbarActions
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: legacySettings
+    })
+    harness = mountPage()
+    await harness.api.loadUserSettings()
+    await nextTick()
+
+    expect(harness.api.settingsState.value).toBe('ready')
+    expect(harness.api.settingsError.value).toBe('')
+    expect(harness.api.selectionToolbarActions.value).toEqual(
+      DEFAULT_USER_SETTINGS.selectionToolbarActions
+    )
+    expect(harness.api.selectionToolbarEnabled.value).toBe(true)
+    expect(harness.api.chromeBookmarkSyncEnabled.value).toBe(
+      DEFAULT_USER_SETTINGS.chromeBookmarkSyncEnabled
+    )
+  })
+
+  it('失败路径：SETTINGS_READ_FAILED → error + 诚实文案 key，不假装 ready', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: false,
+      errorCode: 'SETTINGS_READ_FAILED',
+      error: 'storage.get failed'
+    })
+    harness = mountPage()
+    await harness.api.loadUserSettings()
+    await nextTick()
+
+    expect(harness.api.settingsState.value).toBe('error')
+    expect(harness.api.settingsError.value).toBe('SETTINGS_READ_FAILED')
+    expect(harness.api.selectionToolbarActionsDisabled.value).toBe(true)
+  })
+})

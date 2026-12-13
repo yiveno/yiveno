@@ -2261,7 +2261,7 @@
     "message": "Could not open the shortcuts page"
   },
   "settings_error_load": {
-    "message": "Could not load settings"
+    "message": "Couldn't load settings. Tap Retry. If it keeps failing, reload the extension on chrome://extensions."
   },
   "settings_error_update": {
     "message": "Could not update settings"

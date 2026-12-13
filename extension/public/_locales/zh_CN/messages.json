@@ -2258,7 +2258,7 @@
     "message": "无法打开快捷键页"
   },
   "settings_error_load": {
-    "message": "无法加载设置"
+    "message": "没法加载设置。先点重试；还不行就到 chrome://extensions 重新加载扩展。"
   },
   "settings_error_update": {
     "message": "无法更新设置"

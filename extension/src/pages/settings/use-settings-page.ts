@@ -32,10 +32,12 @@ import {
   buildSelectionToolbarSettingsRows,
   DEFAULT_SELECTION_TOOLBAR_ACTIONS,
   moveSelectionToolbarAction,
+  sanitizeSelectionToolbarActions,
   setSelectionToolbarActionVisible,
   type SelectionToolbarActionConfig,
   type SelectionToolbarConfigurableActionId
 } from '@/core/settings/selection-toolbar-actions'
+import { logger } from '@/infrastructure/logging/logger'
 import {
   ackPrivacyNotice,
   authSignIn,
@@ -741,6 +743,18 @@ export function useSettingsPage() {
     }
   }
 
+  /**
+   * 从响应拷贝划选动作表；缺字段 / 旧 SW / 非法值 → sanitize 回落默认，禁止整页崩溃。
+   */
+  function copySelectionToolbarActionsFromResponse(raw: unknown): SelectionToolbarActionConfig[] {
+    if (raw == null) {
+      logger.warn('Settings', '划选动作表缺字段，设置页回落默认', {
+        reason: 'selection_toolbar_actions_missing'
+      })
+    }
+    return sanitizeSelectionToolbarActions(raw).actions.map(action => ({ ...action }))
+  }
+
   async function loadUserSettings() {
     settingsState.value = 'loading'
     settingsError.value = ''
@@ -749,14 +763,23 @@ export function useSettingsPage() {
       const response = await fetchUserSettings()
       if (!response.ok) {
         settingsState.value = 'error'
-        settingsError.value = tSettingsError(response.errorCode)
+        // MESSAGE_DISPATCH_FAILED 等非 Settings 码不能走 tSettingsError（会得到 undefined）
+        const code = response.errorCode as string
+        if (code === 'MESSAGE_DISPATCH_FAILED') {
+          logger.warn('Settings', '读取设置消息分发失败', {
+            error: 'error' in response ? response.error : undefined
+          })
+          settingsError.value = t('settings_error_load')
+        } else {
+          settingsError.value = tSettingsError(response.errorCode)
+        }
         return
       }
 
       selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
-      selectionToolbarActions.value = response.settings.selectionToolbarActions.map(action => ({
-        ...action
-      }))
+      selectionToolbarActions.value = copySelectionToolbarActionsFromResponse(
+        response.settings.selectionToolbarActions
+      )
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
@@ -779,8 +802,11 @@ export function useSettingsPage() {
       if (activeSection.value === 'privacy') {
         void loadDualThreadLearningStatus()
       }
-    } catch {
+    } catch (error) {
       settingsState.value = 'error'
+      logger.warn('Settings', '设置页加载抛错', {
+        error: error instanceof Error ? error.message : String(error)
+      })
       settingsError.value = t('settings_error_load')
     }
   }
@@ -807,9 +833,9 @@ export function useSettingsPage() {
       }
 
       selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
-      selectionToolbarActions.value = response.settings.selectionToolbarActions.map(action => ({
-        ...action
-      }))
+      selectionToolbarActions.value = copySelectionToolbarActionsFromResponse(
+        response.settings.selectionToolbarActions
+      )
     } catch {
       settingsError.value = t('settings_error_update')
     } finally {
@@ -842,9 +868,9 @@ export function useSettingsPage() {
         settingsError.value = tSettingsError(response.errorCode)
         return false
       }
-      selectionToolbarActions.value = response.settings.selectionToolbarActions.map(action => ({
-        ...action
-      }))
+      selectionToolbarActions.value = copySelectionToolbarActionsFromResponse(
+        response.settings.selectionToolbarActions
+      )
       return true
     } catch {
       settingsError.value = t('settings_error_update')

@@ -33,9 +33,12 @@ export const UserSettingsSchema = z.object({
   selectionToolbarEnabled: z.boolean(),
   /**
    * 划选浮层可配置动作有序表（save / note；find 固定不进表）。
-   * 本机存储、不云同步；至少一条可见。
+   * 本机存储、不云同步；至少一条可见。缺字段（旧数据 / merge）→ 默认表。
    */
-  selectionToolbarActions: z.array(SelectionToolbarActionConfigSchema),
+  selectionToolbarActions: z.array(SelectionToolbarActionConfigSchema).default([
+    { id: 'save', visible: true },
+    { id: 'note', visible: true }
+  ]),
   /**
    * 是否允许经 Worker 的 AI（线索理解 LLM + Capture enrichment）。
    * 关闭后理解层降级规则；不向模型发送请求。
