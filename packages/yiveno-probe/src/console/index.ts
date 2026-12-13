@@ -12,6 +12,18 @@ export {
   type ClsProbeConsoleState
 } from './cls-probe-console'
 export {
+  WARN_ERROR_LOG_RING_STORAGE_KEY,
+  clearWarnErrorLogConsole,
+  emitProbeTestError,
+  emitProbeTestWarn,
+  formatWarnErrorLogConsoleLine,
+  readWarnErrorLogConsole,
+  registerProbeTestLogEmitter,
+  type ProbeTestLogEmitter,
+  type WarnErrorLogConsoleEntry,
+  type WarnErrorLogConsoleLevel
+} from './warn-error-log-console'
+export {
   BUILTIN_PROBE_DATA_RECIPES,
   compareSeedResultToRecipe,
   createCustomRecipeDraft,

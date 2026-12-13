@@ -34,6 +34,14 @@ import {
   type ClsProbeConsoleState
 } from './cls-probe-console'
 import {
+  clearWarnErrorLogConsole,
+  emitProbeTestError,
+  emitProbeTestWarn,
+  formatWarnErrorLogConsoleLine,
+  readWarnErrorLogConsole,
+  type WarnErrorLogConsoleEntry
+} from './warn-error-log-console'
+import {
   probeCleanup,
   probeDiffRuns,
   probeExportRunHistory,
@@ -950,6 +958,63 @@ function formatClsValue(v: number): string {
   return v.toFixed(4)
 }
 
+/** DEV warn/error 环形缓冲（logger → chrome.storage.local） */
+const warnErrorLogEntries = ref<WarnErrorLogConsoleEntry[]>([])
+const warnErrorLogBusy = ref(false)
+
+const warnErrorLogWarnCount = computed(
+  () => warnErrorLogEntries.value.filter(e => e.level === 'warn').length
+)
+const warnErrorLogErrorCount = computed(
+  () => warnErrorLogEntries.value.filter(e => e.level === 'error').length
+)
+
+/** 时间倒序展示 */
+const warnErrorLogNewestFirst = computed((): WarnErrorLogConsoleEntry[] =>
+  [...warnErrorLogEntries.value].reverse()
+)
+
+async function refreshWarnErrorLog(): Promise<void> {
+  warnErrorLogBusy.value = true
+  try {
+    warnErrorLogEntries.value = await readWarnErrorLogConsole()
+  } finally {
+    warnErrorLogBusy.value = false
+  }
+}
+
+async function clearWarnErrorLog(): Promise<void> {
+  warnErrorLogBusy.value = true
+  try {
+    warnErrorLogEntries.value = await clearWarnErrorLogConsole()
+    setStatus('扩展 warn/error 日志已清空')
+  } finally {
+    warnErrorLogBusy.value = false
+  }
+}
+
+async function triggerTestWarnLog(): Promise<void> {
+  warnErrorLogBusy.value = true
+  try {
+    await emitProbeTestWarn()
+    warnErrorLogEntries.value = await readWarnErrorLogConsole()
+    setStatus('已触发测试 warn（经 logger）')
+  } finally {
+    warnErrorLogBusy.value = false
+  }
+}
+
+async function triggerTestErrorLog(): Promise<void> {
+  warnErrorLogBusy.value = true
+  try {
+    await emitProbeTestError()
+    warnErrorLogEntries.value = await readWarnErrorLogConsole()
+    setStatus('已触发测试 error（经 logger）')
+  } finally {
+    warnErrorLogBusy.value = false
+  }
+}
+
 onMounted(() => {
   refreshRecipeCatalog()
   const initial = findRecipe(selectedRecipeId.value)
@@ -959,6 +1024,7 @@ onMounted(() => {
   }
   void refreshRunHistory()
   void refreshClsProbe()
+  void refreshWarnErrorLog()
 })
 
 onUnmounted(() => {
@@ -1437,6 +1503,63 @@ onUnmounted(() => {
       <p v-else class="pc-hint">尚无条目。打开任一扩展页操作后点刷新。</p>
     </section>
 
+    <section class="pc-card" aria-labelledby="pc-warn-error-log">
+      <h2 id="pc-warn-error-log">
+        扩展 warn/error 日志（{{ warnErrorLogEntries.length }} · warn {{ warnErrorLogWarnCount }} ·
+        error {{ warnErrorLogErrorCount }}）
+      </h2>
+      <p class="pc-hint">
+        DEV-only 环形缓冲（上限 200）。logger 的 warn/error 落
+        <code>chrome.storage.local</code>，供巡检读本面；生产构建不写。条目时间倒序；level
+        写在文本里，不只靠颜色。
+      </p>
+      <div class="pc-actions">
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="warnErrorLogBusy"
+          @click="refreshWarnErrorLog"
+        >
+          刷新
+        </button>
+        <button
+          type="button"
+          class="pc-btn ghost"
+          :disabled="warnErrorLogBusy || warnErrorLogEntries.length === 0"
+          @click="clearWarnErrorLog"
+        >
+          清空日志
+        </button>
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="warnErrorLogBusy"
+          @click="triggerTestWarnLog"
+        >
+          触发测试 warn
+        </button>
+        <button
+          type="button"
+          class="pc-btn"
+          :disabled="warnErrorLogBusy"
+          @click="triggerTestErrorLog"
+        >
+          触发测试 error
+        </button>
+      </div>
+      <ul v-if="warnErrorLogNewestFirst.length > 0" class="pc-list pc-warn-error-log-list">
+        <li
+          v-for="(row, idx) in warnErrorLogNewestFirst"
+          :key="`${row.ts}-${row.level}-${row.scope}-${idx}`"
+        >
+          <code>{{ formatWarnErrorLogConsoleLine(row) }}</code>
+        </li>
+      </ul>
+      <p v-else class="pc-hint">
+        尚无 warn/error 日志。点「触发测试 warn/error」或等扩展打出告警后刷新。
+      </p>
+    </section>
+
     <section class="pc-card" aria-labelledby="pc-clean">
       <h2 id="pc-clean">清理</h2>
       <p class="pc-hint">
@@ -1836,6 +1959,24 @@ onUnmounted(() => {
 .pc-list li {
   padding: 2px 0;
   font-size: 12px;
+}
+
+.pc-warn-error-log-list {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.pc-warn-error-log-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.pc-warn-error-log-list code {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .pc-muted {

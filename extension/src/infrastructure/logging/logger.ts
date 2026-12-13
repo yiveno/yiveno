@@ -4,6 +4,7 @@ import {
   sanitizeUrlForLog,
   type FetchFailureKind
 } from '@/infrastructure/logging/fetch-failure'
+import { appendWarnErrorLogRing } from '@/infrastructure/logging/warn-error-log-ring'
 
 /** Service Worker 与页面均可使用的轻量日志接口。 */
 type LogData = unknown
@@ -239,10 +240,13 @@ function write(
     }
     line = deduped
   }
-  const prefix = `[${formatLogTimestamp()}] [Yiveno:${scope}] ${line}`
+  const ts = formatLogTimestamp()
+  const prefix = `[${ts}] [Yiveno:${scope}] ${line}`
   // warn/error：只打一行字符串。第二参对象在 chrome://extensions 错误页会变成「… [object Object]」
   if (level === 'error' || level === 'warn') {
     console[level](prefix)
+    // DEV 环形缓冲：门控在 append 模块内；失败吞掉、不阻塞本调用
+    appendWarnErrorLogRing({ ts, level, scope, message: line })
     return
   }
   if (data === undefined) {
