@@ -830,11 +830,6 @@ export function useSettingsPage() {
       savingSelectionToolbarActions.value
   )
 
-  /** 三动作是否全关（设置页显示「已关闭」提示）。 */
-  const selectionToolbarAllHidden = computed(
-    () => !deriveSelectionToolbarEnabled(selectionToolbarActions.value)
-  )
-
   async function persistSelectionToolbarActions(
     nextActions: SelectionToolbarActionConfig[]
   ): Promise<boolean> {
@@ -2796,7 +2791,6 @@ export function useSettingsPage() {
     savingAccent,
     selectionToolbarEnabled,
     selectionToolbarActions,
-    selectionToolbarAllHidden,
     selectionToolbarActionsDisabled,
     handleSelectionToolbarActionVisibility,
     handleSelectionToolbarActionToggle,

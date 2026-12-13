@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getSelectionToolbarShadowStyles,
   scopeDesignTokensToShadowHost,
+  SELECTION_TOOLBAR_CHROME_CSS,
   SELECTION_TOOLBAR_COMPONENT_CSS
 } from '@/content/selection-toolbar/selection-toolbar-shadow-styles'
 
@@ -10,12 +11,14 @@ describe('selection-toolbar-shadow-styles', () => {
   it('组件样式不含硬编码 hex（走 design token var）', () => {
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/rgb\(/i)
+    expect(SELECTION_TOOLBAR_CHROME_CSS).not.toMatch(/#[0-9a-f]{3,8}/i)
+    expect(SELECTION_TOOLBAR_CHROME_CSS).not.toMatch(/rgb\(/i)
   })
 
-  it('组件样式引用品牌 role token', () => {
+  it('chrome + 组件样式引用品牌 role token', () => {
+    expect(SELECTION_TOOLBAR_CHROME_CSS).toContain('var(--surface-accent-soft)')
+    expect(SELECTION_TOOLBAR_CHROME_CSS).toContain('var(--shadow-ink-sm)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('var(--accent)')
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('var(--surface-accent-soft)')
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('var(--shadow-ink-sm)')
   })
 
   it('scopeDesignTokensToShadowHost：裸 :root → :host', () => {
@@ -66,7 +69,9 @@ describe('selection-toolbar-shadow-styles', () => {
   })
 
   it('浮层按钮有 :focus-visible 焦点环；无预览；回响定高槽 + thumb aspect；回响钮 ≥24px', () => {
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.action-button:focus-visible/)
+    // action-button 焦点环在共享 chrome；其它控件仍在组件 CSS
+    expect(SELECTION_TOOLBAR_CHROME_CSS).toMatch(/\.action-button:focus-visible/)
+    expect(SELECTION_TOOLBAR_CHROME_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-preview')
     // CLS 批2：saved-echo 定高；空态 is-slot-empty（禁打穿 .is-hidden）；thumb aspect 盒

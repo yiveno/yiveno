@@ -1,0 +1,97 @@
+/**
+ * 划选菜单 chrome 共享样式（注入浮层 + Settings 配置标签同源）。
+ * 禁止各面另写近似背景/边框/圆角/阴影/分隔线/按钮几何。
+ * 配置面唯一允许差异：`.action-button--labeled`（图标+文字）与 `.action-button.is-off`（未选中）。
+ */
+
+.toolbar {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface-accent-soft);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.action-button,
+.status-button {
+  margin: 0;
+  padding: calc(var(--space-2xs) + 2px) var(--space-sm);
+  border: none;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  color: var(--accent-hover);
+  background: transparent;
+  cursor: pointer;
+  font:
+    600 13px/1.2 ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.action-button--icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+/**
+ * 配置面：同高 34px，图标+文字；注入菜单仍用 --icon 纯图标。
+ */
+.action-button--labeled {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
+  height: 34px;
+  padding: 0 var(--space-sm);
+}
+
+.action-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.action-button:hover:not(:disabled),
+.status-button:hover:not(:disabled) {
+  background: var(--yiveno-primary-alpha-10);
+}
+
+.action-button:focus-visible,
+.status-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.action-button:disabled,
+.status-button:disabled {
+  filter: var(--disabled-filter);
+  cursor: wait;
+}
+
+/**
+ * 配置未选中：灰字 + 降不透明度，保留图标描边（currentColor）。
+ * 注入菜单不使用本态。
+ */
+.action-button.is-off {
+  color: var(--on-surface-muted);
+  opacity: 0.45;
+}
+
+.action-button.is-off:hover:not(:disabled) {
+  background: var(--yiveno-primary-alpha-10);
+}
+
+.divider {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-2xs) 0;
+  background: var(--border);
+}

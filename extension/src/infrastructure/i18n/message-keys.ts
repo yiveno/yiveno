@@ -526,7 +526,6 @@ export const MESSAGE_KEYS = [
   'settings_selection_toolbar_action_save',
   'settings_selection_toolbar_action_note',
   'settings_selection_toolbar_action_find',
-  'settings_selection_toolbar_closed',
 
   'settings_chrome_bookmark_sync_done',
   'settings_chrome_bookmark_sync_progress',

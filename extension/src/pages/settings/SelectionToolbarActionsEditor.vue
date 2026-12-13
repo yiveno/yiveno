@@ -11,6 +11,9 @@ import type {
   SelectionToolbarActionId
 } from '@/core/settings/selection-toolbar-actions'
 import { prefersReducedMotion } from '@/infrastructure/ui/prefers-reduced-motion'
+import { SELECTION_TOOLBAR_ACTION_ICONS } from '@/infrastructure/ui/selection-toolbar-chrome'
+import '@/infrastructure/ui/selection-toolbar-chrome.css'
+import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { t } from '@/infrastructure/i18n/t'
 
 defineOptions({ name: 'SelectionToolbarActionsEditor' })
@@ -20,8 +23,6 @@ const props = defineProps<{
   actions: readonly SelectionToolbarActionConfig[]
   /** 禁用交互（加载 / 写盘中） */
   disabled?: boolean
-  /** 全关时显示「已关闭」提示 */
-  allHidden?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +33,8 @@ const emit = defineEmits<{
 const DRAG_THRESHOLD_PX = 4
 const FLIP_MS = 160
 const SETTLE_MS = 120
+/** 与共享 `.divider` 宽度一致（toolbar 内无 flex gap）。 */
+const DIVIDER_GAP_PX = 1
 
 /** 展示序：跟 props（拖拽中 DOM 不换序，仅 transform） */
 const displayActions = computed(() => props.actions.map(action => ({ ...action })))
@@ -136,7 +139,7 @@ function orderByDragCenter(
 
 function applyVisuals(state: DragState) {
   const reduce = prefersReducedMotion()
-  const gap = 8
+  const gap = DIVIDER_GAP_PX
   const from = state.originOrder
   const to = state.tentativeOrder
 
@@ -150,9 +153,8 @@ function applyVisuals(state: DragState) {
       el.style.transition = 'none'
       el.style.zIndex = '5'
       el.style.transform = `translateX(${state.translateX}px)${lift}`
-      el.style.boxShadow = state.dragging
-        ? '0 4px 12px color-mix(in srgb, var(--text) 16%, transparent)'
-        : ''
+      // 抬升用与菜单同源阴影 token，不另写近似色
+      el.style.boxShadow = state.dragging ? 'var(--shadow-ink-sm)' : ''
       continue
     }
     const fromIdx = from.indexOf(id)
@@ -261,7 +263,7 @@ function finishDrag(commit: boolean) {
 
   const finalOrder = state.tentativeOrder
   const reduce = prefersReducedMotion()
-  const gap = 8
+  const gap = DIVIDER_GAP_PX
   const fromIdx = state.originOrder.indexOf(state.id)
   const toIdx = finalOrder.indexOf(state.id)
   const settleDx =
@@ -351,32 +353,40 @@ onUnmounted(() => {
     :aria-label="t('settings_selection_toolbar_actions_aria')"
     :aria-disabled="disabled ? 'true' : undefined"
   >
-    <div class="selection-toolbar-actions-editor__chips" role="group">
-      <button
-        v-for="action in displayActions"
+    <!-- 与注入菜单同源 .toolbar / .action-button / .divider（见 selection-toolbar-chrome.css） -->
+    <div class="toolbar selection-toolbar-actions-editor__toolbar" role="group">
+      <!-- display:contents：子节点仍参与 .toolbar 的 inline-flex，避开 template v-for key 规则互斥 -->
+      <span
+        v-for="(action, index) in displayActions"
         :key="action.id"
-        :ref="el => setChipRef(action.id, el)"
-        type="button"
-        class="selection-toolbar-actions-editor__chip"
-        :class="{
-          'is-on': action.visible,
-          'is-off': !action.visible,
-          'is-dragging': drag?.id === action.id && drag.dragging
-        }"
-        :disabled="disabled"
-        :aria-pressed="action.visible"
-        :aria-label="labelFor(action.id)"
-        @pointerdown="onPointerDown($event, action.id)"
-        @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerCancel"
+        class="selection-toolbar-actions-editor__slot"
       >
-        {{ labelFor(action.id) }}
-      </button>
+        <span v-if="index > 0" class="divider" aria-hidden="true" />
+        <button
+          :ref="el => setChipRef(action.id, el)"
+          type="button"
+          class="action-button action-button--labeled"
+          :class="{
+            'is-off': !action.visible,
+            'is-dragging': drag?.id === action.id && drag.dragging
+          }"
+          :disabled="disabled"
+          :aria-pressed="action.visible"
+          :aria-label="labelFor(action.id)"
+          @pointerdown="onPointerDown($event, action.id)"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerCancel"
+        >
+          <AppIcon
+            class="action-icon"
+            :name="SELECTION_TOOLBAR_ACTION_ICONS[action.id]"
+            size="18px"
+          />
+          <span class="action-label">{{ labelFor(action.id) }}</span>
+        </button>
+      </span>
     </div>
-    <p v-if="allHidden" class="selection-toolbar-actions-editor__closed">
-      {{ t('settings_selection_toolbar_closed') }}
-    </p>
   </div>
 </template>
 
@@ -393,62 +403,29 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-.selection-toolbar-actions-editor__chips {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
+.selection-toolbar-actions-editor__slot {
+  display: contents;
+}
+
+.selection-toolbar-actions-editor__toolbar {
+  max-width: 100%;
   touch-action: none;
   user-select: none;
 }
 
-.selection-toolbar-actions-editor__chip {
+.selection-toolbar-actions-editor__toolbar .action-button {
   position: relative;
-  flex: 0 1 auto;
-  margin: 0;
-  padding: var(--space-2xs) var(--space-sm);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: var(--text-body);
-  line-height: 1.3;
-  white-space: nowrap;
-  color: var(--on-surface-muted);
-  background: transparent;
   cursor: grab;
   touch-action: none;
   will-change: transform;
 }
 
-.selection-toolbar-actions-editor__chip.is-on {
-  border-color: var(--accent);
-  color: var(--on-surface);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-}
-
-.selection-toolbar-actions-editor__chip.is-off {
-  border-color: transparent;
-  color: var(--on-surface-muted);
-}
-
-.selection-toolbar-actions-editor__chip.is-dragging {
+.selection-toolbar-actions-editor__toolbar .action-button.is-dragging {
   cursor: grabbing;
 }
 
-.selection-toolbar-actions-editor__chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.selection-toolbar-actions-editor__closed {
-  margin: 0;
-  font-size: var(--text-caption);
-  color: var(--on-surface-muted);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .selection-toolbar-actions-editor__chip {
+  .selection-toolbar-actions-editor__toolbar .action-button {
     transition: none;
   }
 }

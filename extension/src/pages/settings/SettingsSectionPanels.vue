@@ -197,7 +197,6 @@ const {
   savingColorMode,
   savingAccent,
   selectionToolbarActions,
-  selectionToolbarAllHidden,
   selectionToolbarActionsDisabled,
   voiceRecallOpenEnabled,
   savingVoiceRecallOpen,
@@ -458,7 +457,6 @@ const syncLastPulledAtLabel = computed(() => {
                   <SelectionToolbarActionsEditor
                     :actions="selectionToolbarActions"
                     :disabled="selectionToolbarActionsDisabled"
-                    :all-hidden="selectionToolbarAllHidden"
                     @toggle="handleSelectionToolbarActionToggle"
                     @reorder="handleSelectionToolbarActionsReorder"
                   />

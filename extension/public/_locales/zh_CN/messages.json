@@ -1807,9 +1807,6 @@
   "settings_selection_toolbar_action_find": {
     "message": "用这段来找"
   },
-  "settings_selection_toolbar_closed": {
-    "message": "已关闭 — 点任意一项重新打开"
-  },
 
   "settings_open_shortcuts_action": {
     "message": "打开浏览器快捷键设置"

@@ -1810,9 +1810,6 @@
   "settings_selection_toolbar_action_find": {
     "message": "Find with this"
   },
-  "settings_selection_toolbar_closed": {
-    "message": "Closed — click any tag to reopen"
-  },
 
   "settings_open_shortcuts_action": {
     "message": "Open browser shortcut settings"

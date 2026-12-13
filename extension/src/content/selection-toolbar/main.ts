@@ -82,6 +82,7 @@ import {
   USER_SETTINGS_STORAGE_KEY
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
 import type { SelectionToolbarActionConfig } from '@/core/settings/selection-toolbar-actions'
+import { SELECTION_TOOLBAR_ACTION_ICONS } from '@/infrastructure/ui/selection-toolbar-chrome'
 import { applyAccentPreferenceToElement } from '@/infrastructure/ui/color-mode/apply-accent-preference'
 import { applyColorSchemeToElement } from '@/infrastructure/ui/color-mode/apply-color-scheme'
 import { DEFAULT_ACCENT_PREFERENCE, type AccentPreference } from '@/core/settings/accent-preference'
@@ -544,7 +545,7 @@ function ensureToolbarHost(): void {
   actionsRow.className = 'toolbar'
   actionsRow.setAttribute('role', 'toolbar')
 
-  saveButton = createIconActionButton('bookmark_add', saveLabel, 'save')
+  saveButton = createIconActionButton(SELECTION_TOOLBAR_ACTION_ICONS.save, saveLabel, 'save')
   saveButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   saveButton.addEventListener('click', event => {
     event.preventDefault()
@@ -553,7 +554,7 @@ function ensureToolbarHost(): void {
   })
 
   // 选区当 clue 开 Recall（不必先存）；GS 页隐藏，避免与 Step 2 抢路径
-  findButton = createIconActionButton('format_quote', findLabel, 'find')
+  findButton = createIconActionButton(SELECTION_TOOLBAR_ACTION_ICONS.find, findLabel, 'find')
   findButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   findButton.addEventListener('click', event => {
     event.preventDefault()
@@ -561,7 +562,7 @@ function ensureToolbarHost(): void {
     void handleFindWithSelectionClick()
   })
 
-  noteButton = createIconActionButton('edit_note', noteLabel, 'note')
+  noteButton = createIconActionButton(SELECTION_TOOLBAR_ACTION_ICONS.note, noteLabel, 'note')
   noteButton.addEventListener('mousedown', preserveSelectionOnMouseDown)
   noteButton.addEventListener('click', event => {
     event.preventDefault()

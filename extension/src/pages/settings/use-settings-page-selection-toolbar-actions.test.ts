@@ -179,7 +179,6 @@ describe('Settings · 划选动作标签写路径', () => {
       selectionToolbarActions: nextActions
     })
     expect(api.selectionToolbarActions.value).toEqual(nextActions)
-    expect(api.selectionToolbarAllHidden.value).toBe(false)
     expect(api.settingsError.value).toBe('')
   })
 
@@ -203,7 +202,7 @@ describe('Settings · 划选动作标签写路径', () => {
     expect(api.selectionToolbarActions.value).toEqual(nextActions)
   })
 
-  it('全取消：允许写盘；allHidden=true', async () => {
+  it('全取消：允许写盘；enabled=false', async () => {
     const api = await readyPage()
     const nextActions = [
       { id: 'save' as const, visible: false },
@@ -225,7 +224,6 @@ describe('Settings · 划选动作标签写路径', () => {
 
     expect(updateUserSettingsMock).toHaveBeenCalled()
     expect(api.selectionToolbarActions.value).toEqual(nextActions)
-    expect(api.selectionToolbarAllHidden.value).toBe(true)
     expect(api.selectionToolbarEnabled.value).toBe(false)
   })
 
@@ -249,7 +247,7 @@ describe('Settings · 划选动作标签写路径', () => {
     await api.handleSelectionToolbarActionVisibility('note', false)
 
     expect(api.selectionToolbarActions.value).toEqual(nextActions)
-    expect(api.selectionToolbarAllHidden.value).toBe(false)
+    expect(api.selectionToolbarEnabled.value).toBe(true)
   })
 
   it('加载中禁用：写路径早退', async () => {

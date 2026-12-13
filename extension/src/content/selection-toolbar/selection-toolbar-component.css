@@ -1,6 +1,7 @@
 /**
  * 划词浮层组件样式（仅 var()；stylelint 覆盖本文件）。
- * token 由 selection-toolbar-shadow-styles.ts 经 scopeDesignTokensToShadowHost 注入。
+ * chrome（.toolbar / .action-button / .divider）见 infrastructure/ui/selection-toolbar-chrome.css，
+ * 由 selection-toolbar-shadow-styles.ts 与本文件拼接注入。
  */
 
 :host {
@@ -23,56 +24,6 @@
   transform: translateX(-50%);
 }
 
-.toolbar {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--surface-accent-soft);
-  box-shadow: var(--shadow-ink-sm);
-}
-
-.action-button,
-.status-button {
-  margin: 0;
-  padding: calc(var(--space-2xs) + 2px) var(--space-sm);
-  border: none;
-  border-radius: var(--radius);
-  white-space: nowrap;
-  color: var(--accent-hover);
-  background: transparent;
-  cursor: pointer;
-  font:
-    600 13px/1.2 ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-}
-
-.action-button--icon {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-}
-
-.action-icon {
-  display: block;
-  flex-shrink: 0;
-}
-
-.action-button:hover:not(:disabled),
-.status-button:hover:not(:disabled) {
-  background: var(--yiveno-primary-alpha-10);
-}
-
-.action-button:focus-visible,
-.status-button:focus-visible,
 .note-action-button:focus-visible,
 .saved-undo-button:focus-visible,
 .saved-echo-open:focus-visible {
@@ -80,18 +31,9 @@
   outline-offset: 2px;
 }
 
-.action-button:disabled,
-.status-button:disabled,
 .note-input:disabled {
   filter: var(--disabled-filter);
   cursor: wait;
-}
-
-.divider {
-  align-self: stretch;
-  width: 1px;
-  margin: var(--space-2xs) 0;
-  background: var(--border);
 }
 
 .status-button--saved {
