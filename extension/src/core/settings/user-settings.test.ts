@@ -11,6 +11,10 @@ import {
 describe('user-settings', () => {
   it('默认开启划词浮层与 AI；内容提炼默认关；书签导入与同步默认关；浏览习惯默认关', () => {
     expect(DEFAULT_USER_SETTINGS.selectionToolbarEnabled).toBe(true)
+    expect(DEFAULT_USER_SETTINGS.selectionToolbarActions).toEqual([
+      { id: 'save', visible: true },
+      { id: 'note', visible: true }
+    ])
     expect(DEFAULT_USER_SETTINGS.aiFeaturesEnabled).toBe(true)
     expect(DEFAULT_USER_SETTINGS.contentExtractEnabled).toBe(false)
     expect(DEFAULT_USER_SETTINGS.linkStatusSweepEnabled).toBe(true)
@@ -28,6 +32,10 @@ describe('user-settings', () => {
   it('mergeUserSettings 合并局部更新', () => {
     expect(mergeUserSettings(DEFAULT_USER_SETTINGS, { selectionToolbarEnabled: false })).toEqual({
       selectionToolbarEnabled: false,
+      selectionToolbarActions: [
+        { id: 'save', visible: true },
+        { id: 'note', visible: true }
+      ],
       aiFeaturesEnabled: true,
       contentExtractEnabled: false,
       linkStatusSweepEnabled: true,
@@ -50,6 +58,10 @@ describe('user-settings', () => {
   it('parseUserSettings 损坏数据回退默认；缺字段补默认', () => {
     expect(parseUserSettings({ selectionToolbarEnabled: false })).toEqual({
       selectionToolbarEnabled: false,
+      selectionToolbarActions: [
+        { id: 'save', visible: true },
+        { id: 'note', visible: true }
+      ],
       aiFeaturesEnabled: true,
       contentExtractEnabled: false,
       linkStatusSweepEnabled: true,
@@ -69,6 +81,32 @@ describe('user-settings', () => {
     })
     expect(parseUserSettings({ selectionToolbarEnabled: 'yes' })).toEqual(DEFAULT_USER_SETTINGS)
     expect(parseUserSettings({ uiLocalePreference: 'zh_CN' }).uiLocalePreference).toBe('zh_CN')
+  })
+
+  it('parseUserSettings 容错划选动作：未知丢弃、全关回落默认、顺序可配', () => {
+    expect(
+      parseUserSettings({
+        selectionToolbarActions: [
+          { id: 'note', visible: true },
+          { id: 'copy', visible: true },
+          { id: 'save', visible: false }
+        ]
+      }).selectionToolbarActions
+    ).toEqual([
+      { id: 'note', visible: true },
+      { id: 'save', visible: false }
+    ])
+    expect(
+      parseUserSettings({
+        selectionToolbarActions: [
+          { id: 'save', visible: false },
+          { id: 'note', visible: false }
+        ]
+      }).selectionToolbarActions
+    ).toEqual([
+      { id: 'save', visible: true },
+      { id: 'note', visible: true }
+    ])
   })
 
   it('旧本机 preferredName 键剥离；不进 UserSettings（称呼跟账号）', () => {

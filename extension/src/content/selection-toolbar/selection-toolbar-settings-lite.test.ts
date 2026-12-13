@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_CAPTURE_ECHO_ENABLED,
+  DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE,
   DEFAULT_SELECTION_TOOLBAR_ENABLED,
   readAccentPreference,
   readCaptureEchoEnabled,
   readColorModePreference,
+  readSelectionToolbarActions,
   readSelectionToolbarEnabled,
   readUiLocalePreference,
   resolveSelectionToolbarColorScheme,
@@ -18,6 +20,37 @@ describe('selection-toolbar-settings-lite', () => {
     expect(readSelectionToolbarEnabled(null)).toBe(true)
     expect(readSelectionToolbarEnabled({})).toBe(true)
     expect(readSelectionToolbarEnabled({ selectionToolbarEnabled: false })).toBe(false)
+  })
+
+  it('划选动作：默认 / 容错 / 全关回落 / 顺序（无 Zod）', () => {
+    expect(readSelectionToolbarActions(undefined)).toEqual(DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE)
+    expect(readSelectionToolbarActions({})).toEqual([
+      { id: 'save', visible: true },
+      { id: 'note', visible: true }
+    ])
+    expect(
+      readSelectionToolbarActions({
+        selectionToolbarActions: [
+          { id: 'note', visible: true },
+          { id: 'copy', visible: true },
+          { id: 'save', visible: false }
+        ]
+      })
+    ).toEqual([
+      { id: 'note', visible: true },
+      { id: 'save', visible: false }
+    ])
+    expect(
+      readSelectionToolbarActions({
+        selectionToolbarActions: [
+          { id: 'save', visible: false },
+          { id: 'note', visible: false }
+        ]
+      })
+    ).toEqual([
+      { id: 'save', visible: true },
+      { id: 'note', visible: true }
+    ])
   })
 
   it('缺省 / 非法 → 保存时回响默认开；可关', () => {

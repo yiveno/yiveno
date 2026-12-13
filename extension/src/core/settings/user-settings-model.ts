@@ -7,6 +7,10 @@
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
+import {
+  DEFAULT_SELECTION_TOOLBAR_ACTIONS,
+  type SelectionToolbarActionConfig
+} from '@/core/settings/selection-toolbar-actions'
 
 export { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 
@@ -17,6 +21,11 @@ export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
 export type UserSettings = {
   /** 划词后显示保存浮层。 */
   selectionToolbarEnabled: boolean
+  /**
+   * 划选浮层可配置动作有序表（仅 save / note；find 固定第二位不进本表）。
+   * 本机 `chrome.storage.local`，不云同步；至少一条 visible；全关走总开关。
+   */
+  selectionToolbarActions: SelectionToolbarActionConfig[]
   /**
    * 是否允许经 Worker 的 AI（线索理解 LLM + Capture enrichment）。
    * 关闭后理解层降级规则；不向模型发送请求。
@@ -92,6 +101,7 @@ export type UserSettings = {
 /** 默认用户设置。 */
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   selectionToolbarEnabled: true,
+  selectionToolbarActions: DEFAULT_SELECTION_TOOLBAR_ACTIONS.map(action => ({ ...action })),
   aiFeaturesEnabled: true,
   contentExtractEnabled: false,
   linkStatusSweepEnabled: true,

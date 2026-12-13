@@ -2245,6 +2245,9 @@
   "settings_error_update": {
     "message": "Could not update settings"
   },
+  "settings_error_selection_toolbar_actions_all_hidden": {
+    "message": "Keep at least one toolbar action, or turn off the selection toolbar."
+  },
   "vault_title": {
     "message": "Vault"
   },

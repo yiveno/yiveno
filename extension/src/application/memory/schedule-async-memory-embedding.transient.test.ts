@@ -103,6 +103,10 @@ function createChromeStorageMock(initial: StorageMap = {}) {
 function defaultSettings() {
   return {
     selectionToolbarEnabled: true,
+    selectionToolbarActions: [
+      { id: 'save' as const, visible: true },
+      { id: 'note' as const, visible: true }
+    ],
     aiFeaturesEnabled: true,
     contentExtractEnabled: false,
     linkStatusSweepEnabled: true,

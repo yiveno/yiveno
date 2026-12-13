@@ -4,6 +4,7 @@ import type {
   UpdateUserSettingsResponse
 } from '@/core/messaging/settings-messages'
 import { UserSettingsPatchSchema, type UserSettings } from '@/core/settings/user-settings'
+import { resolveSelectionToolbarActionsForWrite } from '@/core/settings/selection-toolbar-actions'
 import { invalidateChromeBookmarkRepairCompletion } from '@/application/capture/chrome-bookmark-sync-service'
 import { ensureChromeBookmarksImported } from '@/application/capture/import-chrome-bookmarks-service'
 import { resumeAsyncMemoryEmbeddingAfterAuth } from '@/application/memory/schedule-async-memory-embedding'
@@ -64,6 +65,19 @@ export async function handleUpdateUserSettings(
     const patch: Partial<UserSettings> = {}
     if (typeof parsed.selectionToolbarEnabled === 'boolean') {
       patch.selectionToolbarEnabled = parsed.selectionToolbarEnabled
+    }
+    if (parsed.selectionToolbarActions !== undefined) {
+      // 至少留一：全关拒写，走总开关；诚实归因
+      const resolved = resolveSelectionToolbarActionsForWrite(parsed.selectionToolbarActions)
+      if (!resolved.ok) {
+        flowFail('Settings', '更新用户设置', startedAt, resolved.reason)
+        return {
+          ok: false,
+          errorCode: 'SETTINGS_SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN',
+          error: resolved.reason
+        }
+      }
+      patch.selectionToolbarActions = resolved.actions
     }
     if (typeof parsed.aiFeaturesEnabled === 'boolean') {
       patch.aiFeaturesEnabled = parsed.aiFeaturesEnabled

@@ -16,6 +16,10 @@ vi.mock('@/application/memory/build-merged-memory-enrichment', () => ({
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
   getUserSettings: vi.fn(async () => ({
     selectionToolbarEnabled: true,
+    selectionToolbarActions: [
+      { id: 'save', visible: true },
+      { id: 'note', visible: true }
+    ],
     aiFeaturesEnabled: true
   }))
 }))
@@ -47,6 +51,10 @@ describe('runAsyncMemoryLlmEnrichment', () => {
     vi.mocked(buildMergedMemoryEnrichment).mockReset()
     vi.mocked(getUserSettings).mockResolvedValue({
       selectionToolbarEnabled: true,
+      selectionToolbarActions: [
+        { id: 'save', visible: true },
+        { id: 'note', visible: true }
+      ],
       aiFeaturesEnabled: true,
       contentExtractEnabled: false,
       linkStatusSweepEnabled: true,
@@ -69,6 +77,10 @@ describe('runAsyncMemoryLlmEnrichment', () => {
   it('用户关闭 AI 时跳过', async () => {
     vi.mocked(getUserSettings).mockResolvedValue({
       selectionToolbarEnabled: true,
+      selectionToolbarActions: [
+        { id: 'save', visible: true },
+        { id: 'note', visible: true }
+      ],
       aiFeaturesEnabled: false,
       contentExtractEnabled: false,
       linkStatusSweepEnabled: true,

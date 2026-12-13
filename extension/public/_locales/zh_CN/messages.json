@@ -2242,6 +2242,9 @@
   "settings_error_update": {
     "message": "无法更新设置"
   },
+  "settings_error_selection_toolbar_actions_all_hidden": {
+    "message": "至少留一个划选动作，或关掉划选浮层总开关。"
+  },
   "vault_title": {
     "message": "金库"
   },

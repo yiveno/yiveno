@@ -1,6 +1,6 @@
 /**
  * 划词浮层首帧设置读取（无 Zod）。
- * 只取浮层开关、UI locale、颜色模式；完整 UserSettings 仍走 core/settings（扩展页 / SW）。
+ * 只取浮层开关、动作表、UI locale、颜色模式；完整 UserSettings 仍走 core/settings（扩展页 / SW）。
  */
 
 import { resolveUiLocale, type UiLocaleId, type UiLocalePreference } from '@/core/i18n/ui-locale'
@@ -11,6 +11,11 @@ import {
   type ColorModePreference,
   type EffectiveColorScheme
 } from '@/core/settings/color-mode'
+import {
+  DEFAULT_SELECTION_TOOLBAR_ACTIONS,
+  sanitizeSelectionToolbarActions,
+  type SelectionToolbarActionConfig
+} from '@/core/settings/selection-toolbar-actions'
 
 /** 与 `core/settings/user-settings` 同键；本文件禁止 import 该模块以免拖入 Zod。 */
 export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
@@ -21,6 +26,10 @@ export const DEFAULT_SELECTION_TOOLBAR_ENABLED = true
 /** 与 DEFAULT_USER_SETTINGS.captureEchoEnabled 对齐。 */
 export const DEFAULT_CAPTURE_ECHO_ENABLED = true
 
+/** 与 DEFAULT_USER_SETTINGS.selectionToolbarActions 对齐（可配置 save/note）。 */
+export const DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE: readonly SelectionToolbarActionConfig[] =
+  DEFAULT_SELECTION_TOOLBAR_ACTIONS
+
 /** 从 storage 原始值读划词浮层开关；缺省 / 非法 → 默认开。 */
 export function readSelectionToolbarEnabled(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -28,6 +37,18 @@ export function readSelectionToolbarEnabled(value: unknown): boolean {
   }
   const raw = (value as Record<string, unknown>).selectionToolbarEnabled
   return typeof raw === 'boolean' ? raw : DEFAULT_SELECTION_TOOLBAR_ENABLED
+}
+
+/**
+ * 从 storage 原始值读划选可配置动作表（无 Zod，规则同 core sanitize）。
+ * 未知 id 丢弃、重复去重、缺项补默认；全关回落默认。
+ */
+export function readSelectionToolbarActions(value: unknown): SelectionToolbarActionConfig[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE.map(action => ({ ...action }))
+  }
+  const raw = (value as Record<string, unknown>).selectionToolbarActions
+  return sanitizeSelectionToolbarActions(raw).actions
 }
 
 /** 从 storage 原始值读保存时回响开关；缺省 / 非法 → 默认开。 */

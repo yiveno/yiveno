@@ -641,6 +641,7 @@ export const MESSAGE_KEYS = [
   'settings_error_open_shortcuts',
   'settings_error_load',
   'settings_error_update',
+  'settings_error_selection_toolbar_actions_all_hidden',
   'vault_title',
   'vault_subtitle',
   'vault_tabs_aria',

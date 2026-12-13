@@ -7,6 +7,8 @@ import {
   PREFERRED_NAME_MAX_LENGTH,
   USER_SETTINGS_STORAGE_KEY
 } from '@/core/settings/user-settings-model'
+import { sanitizeSelectionToolbarActions } from '@/core/settings/selection-toolbar-actions'
+import { logger } from '@/infrastructure/logging/logger'
 
 export type { UserSettings } from '@/core/settings/user-settings-model'
 export {
@@ -20,9 +22,20 @@ export {
  * 用户可配置项（Settings 页写入）— Zod 校验。
  * 称呼已迁账号资料；旧本机 `preferredName` 键在 parse 时剥离，不回写覆盖账号。
  */
+/** 划选可配置动作单条（Zod；读路径先经 sanitize 再入本 schema）。 */
+const SelectionToolbarActionConfigSchema = z.object({
+  id: z.enum(['save', 'note']),
+  visible: z.boolean()
+})
+
 export const UserSettingsSchema = z.object({
   /** 划词后显示保存浮层。 */
   selectionToolbarEnabled: z.boolean(),
+  /**
+   * 划选浮层可配置动作有序表（save / note；find 固定不进表）。
+   * 本机存储、不云同步；至少一条可见。
+   */
+  selectionToolbarActions: z.array(SelectionToolbarActionConfigSchema),
   /**
    * 是否允许经 Worker 的 AI（线索理解 LLM + Capture enrichment）。
    * 关闭后理解层降级规则；不向模型发送请求。
@@ -111,6 +124,18 @@ export const UserSettingsSchema = z.object({
  */
 export const UserSettingsPatchSchema = z.object({
   selectionToolbarEnabled: z.boolean().optional(),
+  /**
+   * 写路径由 handler 再跑 resolveSelectionToolbarActionsForWrite（拒全关）。
+   * 此处只收「有 id + boolean visible」的松散数组，未知 id 留给 resolve 丢弃。
+   */
+  selectionToolbarActions: z
+    .array(
+      z.object({
+        id: z.string(),
+        visible: z.boolean()
+      })
+    )
+    .optional(),
   aiFeaturesEnabled: z.boolean().optional(),
   contentExtractEnabled: z.boolean().optional(),
   linkStatusSweepEnabled: z.boolean().optional(),
@@ -165,6 +190,14 @@ export function parseUserSettings(value: unknown): UserSettings {
     merged.chromeBookmarkIngestEnabled = merged.chromeBookmarkSyncEnabled === true
     // 称呼已跟账号走：剥离本机旧键，避免误当设置源
     delete merged.preferredName
+    // 划选动作：未知 id 丢弃、重复去重、缺项补默认；全关回落默认并登记理由
+    const actionsSanitized = sanitizeSelectionToolbarActions(merged.selectionToolbarActions)
+    if (actionsSanitized.usedFallback && actionsSanitized.fallbackReason) {
+      logger.warn('Settings', '划选动作表全关，读路径回落默认', {
+        reason: actionsSanitized.fallbackReason
+      })
+    }
+    merged.selectionToolbarActions = actionsSanitized.actions
     const parsed = UserSettingsSchema.safeParse(merged)
     if (parsed.success) {
       return parsed.data

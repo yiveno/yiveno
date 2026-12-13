@@ -90,6 +90,10 @@ import {
 
 const fullSettings = {
   selectionToolbarEnabled: true,
+  selectionToolbarActions: [
+    { id: 'save' as const, visible: true },
+    { id: 'note' as const, visible: true }
+  ],
   aiFeaturesEnabled: true,
   contentExtractEnabled: false,
   linkStatusSweepEnabled: true,
@@ -149,6 +153,46 @@ describe('settings-handler', () => {
     expect(updateUserSettingsMock).toHaveBeenCalledWith({ selectionToolbarEnabled: false })
     expect(ensureChromeBookmarksImportedMock).not.toHaveBeenCalled()
     expect(syncChromeBookmarkSyncListenersWithSyncSettingMock).not.toHaveBeenCalled()
+  })
+
+  it('划选动作合法写入；丢弃未知 id', async () => {
+    updateUserSettingsMock.mockResolvedValue({
+      ...fullSettings,
+      selectionToolbarActions: [
+        { id: 'note', visible: true },
+        { id: 'save', visible: false }
+      ]
+    })
+
+    const response = await handleUpdateUserSettings({
+      selectionToolbarActions: [
+        { id: 'note', visible: true },
+        { id: 'copy', visible: true },
+        { id: 'save', visible: false }
+      ]
+    })
+    expect(response.ok).toBe(true)
+    expect(updateUserSettingsMock).toHaveBeenCalledWith({
+      selectionToolbarActions: [
+        { id: 'note', visible: true },
+        { id: 'save', visible: false }
+      ]
+    })
+  })
+
+  it('划选动作全关拒写并诚实归因', async () => {
+    const response = await handleUpdateUserSettings({
+      selectionToolbarActions: [
+        { id: 'save', visible: false },
+        { id: 'note', visible: false }
+      ]
+    })
+    expect(response).toEqual({
+      ok: false,
+      errorCode: 'SETTINGS_SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN',
+      error: 'selection_toolbar_actions_all_hidden'
+    })
+    expect(updateUserSettingsMock).not.toHaveBeenCalled()
   })
 
   it('批4：单独传 ingest 被忽略，不写库、不 ensure、不挂监听', async () => {
