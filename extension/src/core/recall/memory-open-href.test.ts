@@ -41,6 +41,7 @@ describe('memory-open-href', () => {
     const href = getMemoryItemOpenHref(item, { detailPageUrl })
     expect(href).toContain('/detail.html?id=')
     expect(href).toContain(item.id)
+    expect(href).toContain('type=excerpt')
   })
 
   it('tryParseNavigableUrl 接受 http 与扩展详情页', () => {

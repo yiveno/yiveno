@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } f
 import type { BookmarkVaultIndex, BookmarkVaultIndexNode } from '@/core/memory/bookmark-vault-index'
 import {
   BOOKMARK_VAULT_FOLDER_ROW_HEIGHT,
+  BOOKMARK_VAULT_ROW_GAP_PX,
   BOOKMARK_VAULT_ROW_HEIGHT
 } from '@/core/memory/bookmark-vault-index'
 import { t } from '@/infrastructure/i18n/t'
@@ -154,6 +155,14 @@ onBeforeUnmount(() => {
 })
 
 const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, (_, i) => i)
+
+/** 树骨架行：文件夹 stride=行高+间距；隔行掺书签卡几何（与真树混排同节奏）。 */
+function treeSkeletonRowKind(index: number): 'folder' | 'bookmark' {
+  return index % 3 === 2 ? 'bookmark' : 'folder'
+}
+
+const treeFolderSkeletonHeightPx = BOOKMARK_VAULT_FOLDER_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
+const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_ROW_GAP_PX
 </script>
 
 <template>
@@ -164,7 +173,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
 
     <template v-if="result.kind === 'loading'">
       <p class="vault-visually-hidden" role="status">{{ t('vault_loading') }}</p>
-      <!-- V2：书签树镜像 32px 目录行；平铺仍用 71px 卡骨架（白名单） -->
+      <!-- V2：树骨架 stride=真实行高+间距；平铺卡同 71+gap（白名单） -->
       <ul
         v-if="result.listShape === 'tree'"
         class="vault-skeleton-list vault-skeleton-list--tree"
@@ -173,11 +182,32 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         <li
           v-for="index in skeletonRowIndexes"
           :key="`tree-skel-${index}`"
-          class="vault-skeleton-folder-row"
-          :style="{ height: `${BOOKMARK_VAULT_FOLDER_ROW_HEIGHT}px` }"
+          :class="
+            treeSkeletonRowKind(index) === 'bookmark'
+              ? 'vault-skeleton-card vault-skeleton-card--tree'
+              : 'vault-skeleton-folder-row'
+          "
+          :style="{
+            height: `${
+              treeSkeletonRowKind(index) === 'bookmark'
+                ? treeBookmarkSkeletonHeightPx
+                : treeFolderSkeletonHeightPx
+            }px`
+          }"
         >
-          <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
-          <AppSkeleton width="48%" height="12px" />
+          <template v-if="treeSkeletonRowKind(index) === 'bookmark'">
+            <div class="vault-skeleton-card__main">
+              <AppSkeleton width="62%" height="14px" />
+            </div>
+            <div class="vault-skeleton-card__footer">
+              <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+              <AppSkeleton width="28%" height="12px" />
+            </div>
+          </template>
+          <template v-else>
+            <AppSkeleton width="14px" height="14px" radius="var(--radius-xs)" />
+            <AppSkeleton width="48%" height="12px" />
+          </template>
         </li>
       </ul>
       <ul v-else class="vault-skeleton-list" aria-hidden="true">
@@ -392,7 +422,9 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  margin: var(--space-sm) 0 0;
+
+  /* 与就绪态 .vault-list-scroll-host / 树宿主顶距一致：禁 space-sm 首行跳 */
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -423,6 +455,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
 }
 
 .vault-skeleton-list--tree {
+  /* 步长已含行间距（与 tree-row height=stride + padding-bottom 同几何） */
   gap: 0;
 }
 
@@ -431,7 +464,14 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
   align-items: center;
   gap: var(--space-2xs);
   box-sizing: border-box;
-  padding: 0 var(--space-xs) 0 0;
+
+  /* 与 .tree-row 一致：stride 内含 gap，padding 吃进 height */
+  padding: 0 var(--space-xs) var(--space-xs) 0;
+}
+
+.vault-skeleton-card--tree {
+  /* 树内书签卡：padding-bottom 计入 stride，与 BookmarkVaultTreeRow 对齐 */
+  padding-bottom: calc(var(--space-sm) + var(--space-xs));
 }
 
 .vault-visually-hidden {

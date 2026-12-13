@@ -19,6 +19,8 @@ export function getMemoryItemOpenHref(
 
   const url = new URL(options.detailPageUrl)
   url.searchParams.set('id', item.id)
+  // DEF-22：首帧骨架按 type 分流，禁等 IDB 再换摘录/书签壳
+  url.searchParams.set('type', 'excerpt')
   return url.href
 }
 

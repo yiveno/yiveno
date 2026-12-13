@@ -32,6 +32,7 @@ export function buildAutoExtractUrlIndex(
     }
     const href = new URL(detailPageUrl)
     href.searchParams.set('id', entry.id)
+    href.searchParams.set('type', 'excerpt')
     map.set(urlKey, { id: entry.id, href: href.href })
   }
   return map

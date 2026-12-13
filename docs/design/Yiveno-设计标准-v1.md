@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.58
+# Yiveno 设计标准 v1.61
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -409,12 +409,12 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | Settings 快捷键列表                 | commands           | **已合规（DEF-08）**：静态 7 行首帧渲染；异步只填键位；未绑定走缺省占位同几何                                                                                                                                                        |
 | Settings Capture / 外观开关         | 偏好               | **已合规**：loading 禁用开关，静态标签首帧定版                                                                                                                                                                                       |
 | Settings 偏好 canonical / 了解卡    | 文本 / 笔记数      | **已合规（DEF-09）**：节头单列（副标题不进动作列）；textarea 固定 120px + `resize:vertical`（禁异步撑高）；了解卡定高 + 笔记数 null 骨架槽；状态行流内定高底栏                                                                       |
-| Vault 列表行                        | 资产列表           | **已合规**：`AppSkeleton` G-1 镜像行高；静默刷新不闪骨架                                                                                                                                                                             |
+| Vault 列表行                        | 资产列表           | **已合规（DEF-19）**：骨架 `margin: 0` 与就绪滚动区顶距一致；树骨架 stride=`行高+间距`（夹文件夹 40 / 书签卡 79），隔行掺书签卡几何；平铺仍 71+gap；静默刷新不闪骨架                                                                 |
 | Vault 工具栏计数                    | N                  | **已合规**：§5.5 ready 恒占位；loading/error 同高 `--slot`；面板 `scrollbar-gutter: stable`                                                                                                                                          |
-| Detail 字段                         | 条目               | **已合规**：`detail-value-slot`；loading 壳镜像摘录工具条（模式组+复制）                                                                                                                                                             |
+| Detail 字段                         | 条目               | **已合规（DEF-21/22）**：URL `type=bookmark\|excerpt` 分流骨架壳（禁等 IDB）；附注头 `min-height: 40px` + loading 禁用编辑钮；附注槽对齐缺省行高；摘录壳镜像工具条                                                                   |
 | Side Panel 横幅栈 / 离线提示        | 条件横幅           | **已合规（空槽清理）**：0 横幅不挂载栈；有横幅按含 CTA 实高（62px）+ cap 2 上限内滚；「更多」/ 离线 composer hint **仅有内容时挂载**（禁恒在空槽）；**无**结果导出入口/导出条；问候单行 36.4px；vault `unknown` 同几何占位不猜欢迎语 |
 | Review 节内容                       | 每日回顾           | **已合规**：同高槽 + 读屏 `review_loading` 视觉隐藏                                                                                                                                                                                  |
-| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规**：value-slot；失败诚实区；书签授权卡无 sync 建议卡（ADR-031 单一同步：同意即同步）                                                                                                                                         |
+| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规（DEF-24/25）**：书签本机快照定授权拓扑（禁 loading 猜未授权大卡）；CTA 槽与 actions 同 `margin-top`；摘录 loading 镜像 Passage 字号/导语/选文卡/按钮；样句槽补齐 oral-row 框体；失败诚实区；无 sync 建议卡（ADR-031）       |
 | 划词 saved-echo / region thumb      | 回响 / 预览图      | **已合规（DEF-26）**：`.saved-echo` 状态专属——无回响 `is-slot-empty`→`display:none` 零占高（禁恒在 min-height / visibility 空行盒）；有回响按内容高。region thumb 仍固定 16:9 aspect 盒                                              |
 | 结果卡悬停预览媒体                  | 图                 | **已合规**：`data-media-state=loading` 同槽                                                                                                                                                                                          |
 | 官网顶栏 AuthNav                    | 头像 + 名          | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                                                                                                                                                                       |
@@ -693,7 +693,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 **条目壳：** `AppVaultItemCard` 只承担**识别**（统一行高）；详情归悬浮卡。
 
 1. **标题 + 标记 + 操作**（`space-between`；`#title` + `#actions`；可选 `#leading` **仅**书签树 favicon 等来源位）——主标识；已提炼 / 未同步徽标；**备注不以标题行 icon 表示**
-2. **来源行**（`#footer`，可选）——左：源站 favicon（14px；失败回退 `globe`）+ 域名；右：有备注时小字「备注」（`vault_hover_label_note`，与域名同字号 muted）。无来源/域名/备注时不渲染
+2. **来源行**（`#footer`，可选）——左：有 `sourceUrl` → 源站 favicon（14px；失败回退 `globe`）+ 域名/来源说明；摘录无 URL/域名/说明 → `keyboard` icon（同 14px · muted）+「手动录入」占位；右：有备注时小字「备注」（`vault_hover_label_note`，与域名同字号 muted）。书签无来源/域名/备注时不渲染；摘录恒显来源行（手动占位保等高）
 
 **下沉悬浮卡（Normative）：** 附注全文、创建/收藏时刻、摘录页面标题（`sourceTitle`）等不在列表卡上展开。时间仍经 `formatVaultSavedAt()`；摘录 = `createdAt`；书签 = `payload.chromeCreatedAt`（Chrome `dateAdded`），未同步 Memory 时回退 Chrome `dateAdded`。悬浮卡描边 `--border-strong`、投影 `--shadow-ink-md`（比列表卡高一档）。
 
@@ -715,7 +715,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 **圆角/描边：** `--radius-lg` + `--border`；背景 `--surface`。文件夹行非 `AppVaultItemCard`。
 
-**平铺无缝加载（Normative · 2026-12-03 · 对齐 §5.6；2026-12-11 切 tab 零遮罩）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部异步态：`vault_loading` 等文案**视觉隐藏**（读屏 `role="status"` 可保留）；加载更多失败须**行内重试**（不自动重试、不用 indeterminate 进度条冒充）。已全部加载显示到底文案（`vault_list_end`）。工具栏 / 分区标题 / 导出钮等静态 chrome **首帧定版、不骨架化**（导出钮可 `disabled`，禁止整钮卸载）。**首屏真加载**用镜像终态行的 `AppSkeleton`：平铺/混排同 `BOOKMARK_VAULT_ROW_HEIGHT`（71）与 `--space-xs` 间距；**书签树浏览**用文件夹行高 **32px** 骨架行（`listShape: tree`）——**仅**异步列表区，非整页。**已 ready 切 tab / 换筛：** 保持当前列表可见，同步派生或静默原子替换；**禁止**进 `loadState=loading` 骨架，**禁止**置 `excerptListLoading` 叠模糊遮罩（零跳位）。`listRefreshing` 模糊遮罩（§6.2.11）仅留给调用方在 ready 下**显式**置位的长任务；现行切 tab / 查询重拉 / `refreshFlatListSilent` **不**置位。**禁止**用 `AppLinearProgress` 冒充刷新等待。`AppSkeleton` 生产引用白名单仅 Vault 平铺/树镜像 + 原语自身（防复发门禁 G-1）。
+**平铺无缝加载（Normative · 2026-12-03 · 对齐 §5.6；2026-12-11 切 tab 零遮罩）：** 摘录/全部平铺列表底部用 `IntersectionObserver` 哨兵预取（`root` = 列表滚动容器，`rootMargin` ≈ 600px），触发既有 `loadMore`；**禁止**「加载更多」按钮。底部异步态：`vault_loading` 等文案**视觉隐藏**（读屏 `role="status"` 可保留）；加载更多失败须**行内重试**（不自动重试、不用 indeterminate 进度条冒充）。已全部加载显示到底文案（`vault_list_end`）。工具栏 / 分区标题 / 导出钮等静态 chrome **首帧定版、不骨架化**（导出钮可 `disabled`，禁止整钮卸载）。**首屏真加载**用镜像终态行的 `AppSkeleton`：平铺/混排同 `BOOKMARK_VAULT_ROW_HEIGHT`（71）与 `--space-xs` 间距；骨架列表 `margin: 0`（与就绪滚动区顶距一致 · DEF-19）；**书签树浏览**骨架 stride=`行高+间距`（文件夹 40 / 隔行书签卡 79；`listShape: tree`）——**仅**异步列表区，非整页。**已 ready 切 tab / 换筛：** 保持当前列表可见，同步派生或静默原子替换；**禁止**进 `loadState=loading` 骨架，**禁止**置 `excerptListLoading` 叠模糊遮罩（零跳位）。`listRefreshing` 模糊遮罩（§6.2.11）仅留给调用方在 ready 下**显式**置位的长任务；现行切 tab / 查询重拉 / `refreshFlatListSilent` **不**置位。**禁止**用 `AppLinearProgress` 冒充刷新等待。`AppSkeleton` 生产引用白名单仅 Vault 平铺/树镜像 + 原语自身（防复发门禁 G-1）。
 
 **资产面板查找入口（Normative · 2026-12-03 · 批 V5.1 无边框）：** 工具栏右侧、导出左侧；**单容器形变**——收起=纯 icon（无可见描边；透明边可占位防跳位；accent 图标；圆角 `--radius`）；展开=同容器向左加宽并显示**外框一层**描边（`border-strong`），查找图标留左，输入与清除钮淡入；**禁止**内层 `AppInput` 再画描边 / 焦点环（焦点态只走外框 `focus-within`）。宽/淡入约 **220ms** `--motion-easing-standard`；`prefers-reduced-motion` 直接切换。行为：空失焦收回、有字保持、Esc 清空收回、清除保焦；`aria-expanded` 反映状态。
 
@@ -900,7 +900,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | 内边距          | **现状** Detail / Review 用 `--page-shell-padding-top`/`x`/`bottom`（批 **3E** Review 已收口）。Getting Started 仍有 `space-lg` 直写路径——**归属**薄维护 / 非 3E 四页范围 |
 | 副标题字号      | **现状** Detail / Review `--text-body`（单栏阅读壳模板）                                                                                                                  |
 | **Detail 返回** | **现状** 阅读栏主标题上方轻量 `text` 钮 + 左箭头图标（`arrow_left`）「返回金库 / Back to vault」（`detail_back_to_vault`）；异常空态仍保留「打开金库」CTA。               |
-| 附注标题栏      | **目标**首帧锁高（§5.6 规则 7）；异步图标钮不得改变行高                                                                                                                   |
+| 附注标题栏      | **已合规（DEF-21）**：`.detail-note-head` `min-height: 40px`；loading 同步渲染禁用编辑钮；异步图标钮不得改变行高                                                          |
 | 底栏删除        | **目标**删除钮右缘锚定（与内容栏右缘对齐）；不可逆走 `AppConfirmModal` + `tone="danger"`                                                                                  |
 
 #### 6.3.3 Side Panel 窄宽壳
@@ -1079,6 +1079,8 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.61  | 2026-12-14 | **Vault 手动录入来源行：** 无 URL/域名/说明时页脚 `keyboard` icon（14px · muted）+「手动录入」；与 favicon 同位；多选模式同槽隐藏；§6.2.5 / 产品文档 TextExcerpt 展示同步                                                                                                                                                                                                                                                                                |
+| v1.60  | 2026-12-14 | **CLS 批 4 Vault/Detail/GS（DEF-19/21/22/24/25）：** Vault 骨架顶距 0 + 树 stride 含间距/书签卡；Detail 附注头 40px + URL `type` 分流书签/摘录骨架 + 附注槽对齐缺省行；GS 书签本机拓扑定授权壳 + CTA 同 margin；摘录 loading 镜像 Passage、样句槽补框体；§5.6.1 / §6.2.5 / §6.3.2 同步                                                                                                                                                                   |
 | v1.59  | 2026-12-14 | **CLS 批 3 Settings（DEF-03~09）：** 本机快照定账户拓扑；骨架 rem 定宽 + ready 缺省符；设备卡同几何；配额 meter 同结构 + 空重置行不挂；sync 固定第二行 / 无动作空槽；快捷键静态 7 行；personalization 单列节头 / 固定 textarea / 笔记数禁猜 0 / 状态行流内；§5.6.1 表更新                                                                                                                                                                                |
 | v1.58  | 2026-12-14 | **DEF-26 注入面回响零占高：** `.saved-echo` 取消恒在 min-height / visibility 空行盒；无回响 `display:none`，有回响按内容高（§5.6.1 行更新）                                                                                                                                                                                                                                                                                                              |
 | v1.57  | 2026-12-14 | **Vault 书签只读：** §6.2.4 书签 tab 无编辑入口；全部 tab 编辑仅摘录可选；切到书签退出编辑                                                                                                                                                                                                                                                                                                                                                               |

@@ -17,6 +17,7 @@ import {
   generateGettingStartedClueSamplesMessage,
   updateUserSettings
 } from '@/infrastructure/messaging/background-client'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { openRecallSidePanelFromExtensionPage } from '@/infrastructure/browser/side-panel'
 import { openGettingStartedRecallShell } from '@/pages/getting-started/getting-started-actions'
 import {
@@ -63,6 +64,11 @@ const emit = defineEmits<{
  * ingest 由 handler 连带，本页不另轨。
  */
 const bookmarkConsent = ref(false)
+/**
+ * 本机快照是否已定授权拓扑（DEF-24）：
+ * true 后 loading 可走授权短卡，禁未授权大卡猜态。
+ */
+const consentTopologyKnown = ref(false)
 /** 设置读取三态：首帧 loading 定版壳，禁未授权误导态换脸。 */
 const consentLoadState = ref<'loading' | 'ready' | 'error'>('loading')
 const consentLoadError = ref('')
@@ -165,6 +171,24 @@ const {
   logLabel: '书签'
 })
 
+/**
+ * 本机 chrome.storage 快照首帧定授权拓扑（DEF-24）：
+ * 拓扑可定、不冒充库存/导入进度；SW fetchUserSettings 再校正。
+ */
+async function hydrateConsentTopologyFromLocalSnapshot(): Promise<void> {
+  try {
+    const settings = await getUserSettings()
+    bookmarkConsent.value = settings.chromeBookmarkSyncEnabled === true
+    consentTopologyKnown.value = true
+    logger.info('Onboarding', 'GS 书签授权拓扑已本机定版', {
+      bookmarkConsent: bookmarkConsent.value
+    })
+  } catch (error) {
+    // 快照失败不挡主路径；仍等 loadConsentFromSettings
+    logger.warn('Onboarding', 'GS 书签授权拓扑本机快照失败（保持 loading）', { error })
+  }
+}
+
 async function loadConsentFromSettings(): Promise<void> {
   consentLoadState.value = 'loading'
   consentLoadError.value = ''
@@ -178,6 +202,7 @@ async function loadConsentFromSettings(): Promise<void> {
     }
     // 单一开关：只认 sync（ingest 为 handler 连带门闩）
     bookmarkConsent.value = response.settings.chromeBookmarkSyncEnabled
+    consentTopologyKnown.value = true
     consentLoadState.value = 'ready'
   } catch (error) {
     logger.warn('Onboarding', '读取书签同步设置异常', { error })
@@ -401,6 +426,9 @@ function stopInventoryPolling(): void {
   }
 }
 
+// 挂载前尽早读本机快照，缩短授权大卡 → 短卡空窗（DEF-24）
+void hydrateConsentTopologyFromLocalSnapshot()
+
 onMounted(() => {
   void (async () => {
     await loadConsentFromSettings()
@@ -428,10 +456,22 @@ onUnmounted(() => {
 <template>
   <div class="gs-bookmarks">
     <section class="gs-bookmarks__consent" :aria-label="t('getting_started_consent_aria')">
-      <!-- G2：首帧定版壳 + 数值位；读失败诚实报错，不闪未授权卡 -->
+      <!-- G2 / DEF-24：本机拓扑定版；授权短卡 vs 未授权大卡，禁猜未授权换脸 -->
       <template v-if="consentLoadState === 'loading'">
-        <!-- 静态说明首帧定版（含细节列表）；仅 CTA 位占位，禁未授权误导态换脸 -->
         <div
+          v-if="consentTopologyKnown && bookmarkConsent"
+          class="gs-bookmarks__consent-copy gs-bookmarks__consent-copy--pending"
+          aria-hidden="true"
+        >
+          <h2 class="gs-bookmarks__consent-title">
+            {{ t('getting_started_consent_authorized_title') }}
+          </h2>
+          <p class="gs-bookmarks__consent-body">
+            {{ t('getting_started_consent_authorized_body') }}
+          </p>
+        </div>
+        <div
+          v-else
           class="gs-bookmarks__consent-copy gs-bookmarks__consent-copy--pending"
           aria-hidden="true"
         >
@@ -627,6 +667,9 @@ onUnmounted(() => {
 .gs-bookmarks__value-slot--cta {
   width: 9.5rem;
   height: 2.5rem;
+
+  /* 与 .gs-bookmarks__consent-actions 同顶距，禁 loading→need_consent +4px */
+  margin-top: var(--space-2xs);
 }
 
 .gs-bookmarks__visually-hidden {

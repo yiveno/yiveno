@@ -358,8 +358,15 @@ defineExpose({
 }
 
 .gs-recall__value-slot--oral {
+  box-sizing: border-box;
   width: 100%;
-  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
+
+  /* DEF-25：镜像 .gs-recall__oral-row 框体（padding + border），禁裸条失配 */
+  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2 + var(--space-sm) * 2);
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-card));
 }
 
 .gs-recall__value-slot--cta {

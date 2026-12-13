@@ -157,10 +157,24 @@ onUnmounted(() => {
 <template>
   <div class="gs-excerpts">
     <!-- G3：首帧定版壳；失败诚实报错；ready 后再出演示文/召回区 -->
+    <!-- DEF-25：loading 镜像 Passage 字号/导语/选文卡/按钮，禁 title 小字号推低 Continue -->
     <template v-if="inventoryLoadState === 'loading'">
       <div class="gs-excerpts__pending" aria-hidden="true">
-        <h2 class="gs-excerpts__pending-title">{{ t('getting_started_excerpts_heading') }}</h2>
-        <div class="gs-excerpts__value-slot gs-excerpts__value-slot--body" />
+        <div class="gs-excerpts__pending-intro">
+          <h2 class="gs-excerpts__pending-title">{{ t('getting_started_excerpts_heading') }}</h2>
+          <p class="gs-excerpts__pending-lead">{{ t('getting_started_excerpt_empty_body') }}</p>
+          <p class="gs-excerpts__pending-lead">{{ t('getting_started_passage_lead') }}</p>
+        </div>
+        <div class="gs-excerpts__pending-body">
+          <div class="gs-excerpts__value-slot gs-excerpts__value-slot--line" />
+          <div class="gs-excerpts__value-slot gs-excerpts__value-slot--line" />
+          <div
+            class="gs-excerpts__value-slot gs-excerpts__value-slot--line gs-excerpts__value-slot--line-short"
+          />
+        </div>
+        <div class="gs-excerpts__pending-actions">
+          <div class="gs-excerpts__value-slot gs-excerpts__value-slot--cta" />
+        </div>
       </div>
       <p class="gs-excerpts__visually-hidden" role="status">
         {{ t('getting_started_consent_progress_indeterminate') }}
@@ -218,11 +232,42 @@ onUnmounted(() => {
   gap: var(--space-sm);
 }
 
+.gs-excerpts__pending-intro {
+  display: grid;
+  gap: var(--space-2xs);
+}
+
 .gs-excerpts__pending-title {
   margin: 0;
-  font-size: var(--text-body);
+
+  /* 与 .gs-passage__title 同字号，禁 --text-body 矮一截 */
+  font-size: var(--text-title);
   font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
+  line-height: var(--leading-tight);
+  color: var(--on-surface);
+}
+
+.gs-excerpts__pending-lead {
+  max-width: 42ch;
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+}
+
+.gs-excerpts__pending-body {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+
+.gs-excerpts__pending-actions {
+  display: grid;
+  justify-items: start;
 }
 
 .gs-excerpts__value-slot {
@@ -230,11 +275,18 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--on-surface) 8%, var(--surface));
 }
 
-.gs-excerpts__value-slot--body {
+.gs-excerpts__value-slot--line {
   width: 100%;
+  height: calc(var(--text-body) * var(--leading-relaxed));
+}
 
-  /* 与 Passage 文学段区大致同高，库存 settle 后换脸少跳 */
-  min-height: 14rem;
+.gs-excerpts__value-slot--line-short {
+  width: 62%;
+}
+
+.gs-excerpts__value-slot--cta {
+  width: 9.5rem;
+  height: 2.5rem;
 }
 
 .gs-excerpts__visually-hidden {

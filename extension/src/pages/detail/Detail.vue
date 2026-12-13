@@ -25,6 +25,7 @@ import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
+import { readDetailSkeletonKindFromLocation } from '@/pages/detail/detail-skeleton-kind'
 import {
   resolveDetailSubtitleKey,
   shouldReserveExtractedBadgeSlot
@@ -43,6 +44,8 @@ type DetailViewState =
   'loading' | 'ready' | 'not_found' | 'wrong_type' | 'error' | 'missing_id' | 'deleted'
 
 const viewState = ref<DetailViewState>('loading')
+/** 首帧骨架壳：仅 URL type，禁猜 IDB（DEF-22） */
+const detailSkeletonKind = ref(readDetailSkeletonKindFromLocation())
 const errorMessage = ref('')
 const item = ref<MemoryItem | null>(null)
 const deleting = ref(false)
@@ -414,8 +417,27 @@ onMounted(() => {
 
       <template v-if="viewState === 'loading'">
         <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
-        <!-- D2：静态标签/附注标题/工具栏首帧定版；仅元信息与正文槽占位 -->
-        <article class="detail-article detail-pending" aria-hidden="true">
+        <!-- DEF-22：type=bookmark 不挂摘录工具栏/正文（ready 为 wrong_type 空态）；摘录壳镜像 ready -->
+        <article
+          v-if="detailSkeletonKind === 'bookmark'"
+          class="detail-article detail-pending detail-pending--bookmark"
+          aria-hidden="true"
+        >
+          <div class="detail-meta">
+            <span class="detail-type">{{ t('type_label_bookmark') }}</span>
+            <span class="detail-value-slot detail-value-slot--page" />
+            <span class="detail-value-slot detail-value-slot--domain" />
+          </div>
+          <div class="detail-actions">
+            <div class="detail-actions-primary">
+              <AppButton type="button" variant="outlined" disabled>
+                <AppIcon name="open_in_new" size="16px" />
+                {{ t('detail_open_bookmark') }}
+              </AppButton>
+            </div>
+          </div>
+        </article>
+        <article v-else class="detail-article detail-pending" aria-hidden="true">
           <div class="detail-meta">
             <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
             <span class="detail-value-slot detail-value-slot--page" />
@@ -449,6 +471,15 @@ onMounted(() => {
           <section class="detail-note" :aria-label="t('detail_note_label')">
             <div class="detail-note-head">
               <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+              <!-- DEF-21：与 ready 同几何禁用编辑钮，禁标题行 +22px 跳 -->
+              <AppIconButton
+                type="button"
+                disabled
+                :title="t('detail_note_add_aria')"
+                :aria-label="t('detail_note_add_aria')"
+              >
+                <AppIcon name="edit_note" size="20px" />
+              </AppIconButton>
             </div>
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
@@ -882,7 +913,10 @@ onMounted(() => {
 .detail-value-slot--note {
   display: block;
   width: 100%;
-  height: 48px;
+
+  /* 与 .detail-note-empty 缺省行同几何（禁定死 48px 推挤） */
+  height: calc(var(--text-meta) * var(--leading-relaxed));
+  min-height: calc(var(--text-meta) * var(--leading-relaxed));
   border-radius: var(--radius-sm);
 }
 
@@ -1057,6 +1091,9 @@ onMounted(() => {
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
+
+  /* DEF-21：与 AppIconButton 40×40 同高，loading/ready 零跳 */
+  min-height: 40px;
 }
 
 .detail-note-label {

@@ -218,3 +218,78 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?min-height:\s*calc\(/)
   })
 })
+
+describe('CLS 槽 · Vault/Detail/GS DEF-19/21/22/24/25', () => {
+  it('DEF-19：骨架顶距与就绪态一致；树步长=行高+间距（含书签卡）', () => {
+    const vue = readSrc('vault/VaultResultContent.vue')
+    // 红绿：骨架 margin-top space-sm / 树行只用 FOLDER 不加 GAP → 红
+    expect(vue).toMatch(/\.vault-skeleton-list\s*\{[^}]*margin:\s*0\b/)
+    expect(vue).not.toMatch(/\.vault-skeleton-list\s*\{[^}]*margin:\s*var\(--space-sm\)/)
+    expect(vue).toMatch(/BOOKMARK_VAULT_FOLDER_ROW_HEIGHT\s*\+\s*BOOKMARK_VAULT_ROW_GAP_PX/)
+    expect(vue).toMatch(/BOOKMARK_VAULT_ROW_HEIGHT\s*\+\s*BOOKMARK_VAULT_ROW_GAP_PX/)
+    expect(vue).toMatch(/vault-skeleton-card|vault-skeleton-folder-row/)
+  })
+
+  it('DEF-21：附注头 min-height 40px；loading 同步渲染禁用编辑钮', () => {
+    const vue = readSrc('detail/Detail.vue')
+    expect(vue).toMatch(/\.detail-note-head\s*\{[\s\S]*?min-height:\s*40px/)
+    // loading 壳内须有禁用编辑钮（与 ready 同几何）
+    expect(vue).toMatch(
+      /viewState === 'loading'[\s\S]*?detail-note-head[\s\S]*?AppIconButton[\s\S]*?disabled/
+    )
+  })
+
+  it('DEF-22：URL type 分流书签/摘录骨架；附注槽对齐缺省态行高', () => {
+    const vue = readSrc('detail/Detail.vue')
+    const href = readSrc('../core/recall/memory-open-href.ts')
+    // 红绿：拿掉 type 分流 / 写回 note 48px → 红
+    expect(vue).toMatch(/readDetailSkeletonKindFromLocation/)
+    expect(vue).toMatch(/detailSkeletonKind === 'bookmark'/)
+    expect(vue).toMatch(
+      /detailSkeletonKind === 'bookmark'[\s\S]*?detail-excerpt-toolbar|v-else[\s\S]*?detail-excerpt-toolbar/
+    )
+    expect(vue).not.toMatch(/\.detail-value-slot--note\s*\{[^}]*height:\s*48px/)
+    expect(vue).toMatch(
+      /\.detail-value-slot--note\s*\{[^}]*min-height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\)/
+    )
+    expect(href).toMatch(/searchParams\.set\(\s*['"]type['"]\s*,\s*['"]excerpt['"]\s*\)/)
+  })
+
+  it('DEF-24：骨架 CTA 边距对齐动作区；本机快照定授权拓扑禁猜未授权大卡', () => {
+    const vue = readSrc('getting-started/GettingStartedBookmarksPanel.vue')
+    expect(vue).toMatch(/hydrateConsentTopologyFromLocalSnapshot/)
+    expect(vue).toMatch(/getUserSettings/)
+    // loading 授权拓扑：不挂细节列表大卡
+    expect(vue).toMatch(/consentTopologyKnown && bookmarkConsent/)
+    expect(vue).toMatch(/getting_started_consent_authorized_title/)
+
+    // CTA 槽与 need_consent actions 同 margin-top
+    expect(vue).toMatch(
+      /\.gs-bookmarks__value-slot--cta\s*\{[\s\S]*?margin-top:\s*var\(--space-2xs\)/
+    )
+    expect(vue).toMatch(
+      /\.gs-bookmarks__consent-actions\s*\{[\s\S]*?margin-top:\s*var\(--space-2xs\)/
+    )
+  })
+
+  it('DEF-25：摘录 loading 镜像 Passage 字号/导语/选文卡/按钮；样句槽有框体', () => {
+    const excerpts = readSrc('getting-started/GettingStartedExcerptsPanel.vue')
+    const recall = readSrc('getting-started/GettingStartedRecallPanel.vue')
+    const passage = readSrc('getting-started/GettingStartedPassage.vue')
+    // Passage 标题 --text-title；loading 不得停在 --text-body
+    expect(passage).toMatch(/\.gs-passage__title\s*\{[\s\S]*?font-size:\s*var\(--text-title\)/)
+    expect(excerpts).toMatch(
+      /inventoryLoadState === 'loading'[\s\S]*?gs-excerpts__pending-title|gs-passage__title/
+    )
+    expect(excerpts).toMatch(
+      /\.gs-excerpts__pending-title\s*\{[\s\S]*?font-size:\s*var\(--text-title\)/
+    )
+    expect(excerpts).toMatch(
+      /gs-excerpts__pending-lead|gs-excerpts__pending-body|gs-excerpts__pending-actions/
+    )
+    // 样句骨架镜像 oral-row 框体（border + padding）
+    expect(recall).toMatch(
+      /\.gs-recall__value-slot--oral\s*\{[\s\S]*?border:\s*1px\s+solid|\.gs-recall__oral-slot[\s\S]*?border:\s*1px\s+solid/
+    )
+  })
+})
