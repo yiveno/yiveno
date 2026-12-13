@@ -30,6 +30,7 @@ import {
 } from '@/core/recall/extract-composer-narrow-examples'
 import { resolveThreadFindTitle } from '@/core/recall/resolve-thread-anchor-label'
 import { formatCluePlainForUserDisplay } from '@/core/recall/clue-plain-url'
+import { detectCrisisInput } from '@/core/recall/l0-pre-router/detect-crisis-input'
 import {
   collectThreadAnchorTerms,
   shouldOfferThreadPivotConfirm
@@ -1732,6 +1733,15 @@ async function handleSendTurn(
   // 出口条开着时先按 skip 结算并重置会话，再继续本轮发送（线索不丢）
   if (showOutcomeExitStrip.value) {
     await completeNewFindSession('exit_skip')
+  }
+
+  // 危机优先于一切交互条：命中则直接发送，不弹 / 不暂存 ThreadPivot
+  if (!options?.skipPivotCheck && detectCrisisInput(trimmed)) {
+    if (showThreadPivotStrip.value) {
+      clearThreadPivotStrip()
+    }
+    await commitSendTurn(trimmed)
+    return
   }
 
   // 确认条已开：再发送只更新暂存线索，仍等用户点选

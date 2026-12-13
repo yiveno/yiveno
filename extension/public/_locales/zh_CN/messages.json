@@ -999,6 +999,48 @@
   "popup_reply_crisis_continue_find": {
     "message": "如果你还想找收藏里的东西，告诉我你记得的线索，我可以帮你找。"
   },
+  "popup_reply_l0_greeting_1": {
+    "message": "嗨——有想找的存过的东西吗？跟我说你记得的就行。"
+  },
+  "popup_reply_l0_greeting_2": {
+    "message": "你好呀。丢一条线索给我，我帮你把存过的找出来。"
+  },
+  "popup_reply_l0_greeting_3": {
+    "message": "你好！说说主题、大概时间，或你记得的细节——我帮你找。"
+  },
+  "popup_reply_l0_identity": {
+    "message": "我是奇忆（Yiveno），帮你找存过的东西。底层模型以后可能会换，我不会编造模型名。想找什么直接说。"
+  },
+  "popup_reply_l0_action_settings_1": {
+    "message": "这边改不了设置——去扩展的设置页就行。或者跟我说你想找什么。"
+  },
+  "popup_reply_l0_action_settings_2": {
+    "message": "设置在扩展的设置页里。要不要先找点存过的东西？"
+  },
+  "popup_reply_l0_action_export_1": {
+    "message": "聊天里不会替你导出——去设置 → 数据分区。或者给我一条找东西的线索。"
+  },
+  "popup_reply_l0_action_export_2": {
+    "message": "导出在设置的数据分区。顺便，想找哪件存过的东西？"
+  },
+  "popup_reply_l0_action_billing_1": {
+    "message": "升级 Pro 在设置的账号 / 方案页。或者直接说你想找什么。"
+  },
+  "popup_reply_l0_action_billing_2": {
+    "message": "打开设置 → 账号就能管 Pro。要我帮你找存过的东西吗？"
+  },
+  "popup_reply_l0_action_vault_1": {
+    "message": "金库入口在扩展里，可以自己翻库。或者跟我说线索，我帮你找。"
+  },
+  "popup_reply_l0_action_vault_2": {
+    "message": "想自己逛库就开金库。有想找的，丢一条线索给我也行。"
+  },
+  "popup_reply_l0_action_delete_refused_1": {
+    "message": "我绝不会删任何东西。要整理可以去金库；想找什么直接说。"
+  },
+  "popup_reply_l0_action_delete_refused_2": {
+    "message": "我绝不会删任何东西。条目可以在金库里管，或者给我一条找的线索。"
+  },
   "popup_session_status_continuing": {
     "message": "仍在细化这次找 — 不是新的。"
   },

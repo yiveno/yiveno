@@ -276,7 +276,11 @@ export const ParsedRecallClueSchema = z.object({
   /** 用户意图；缺省 = recall（规则路径不产意图） */
   intent: RecallClueIntentSchema.optional(),
   /** intent=chitchat|question|instruction 时的自然回复（LLM 生成，同 clue 语言）；recall 时缺省 */
-  assistantReply: z.string().optional()
+  assistantReply: z.string().optional(),
+  /**
+   * LLM crisis_flag：第一人称明确自伤/自杀；true → 出危机卡（L0 未拦时的 L1 兜底）。
+   */
+  crisisFlag: z.boolean().optional()
 })
 
 export type ParsedRecallClue = z.infer<typeof ParsedRecallClueSchema>

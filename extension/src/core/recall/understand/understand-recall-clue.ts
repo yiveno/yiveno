@@ -112,6 +112,10 @@ export interface UnderstandRecallClueOptions {
   trace?: ClueFlowTrace
   /** 单测：跳过网关，强制 proceed。 */
   skipNoiseGateway?: boolean
+  /**
+   * MCP 等入口：非召回不生成对话回复（仍 ≤1 次 structured call）。
+   */
+  skipNonRecallReply?: boolean
 }
 
 /** 规则解析后补非召回 intent + 降级回复；skip 时原样返回。 */
@@ -240,6 +244,7 @@ export async function understandRecallClue(
       nowMs,
       complete: options.complete,
       ...(options.completeDetailed ? { completeDetailed: options.completeDetailed } : {}),
+      ...(options.skipNonRecallReply ? { skipNonRecallReply: true } : {}),
       trace
     })
     const filterClue = buildFilterClueFromParsed(parsed)

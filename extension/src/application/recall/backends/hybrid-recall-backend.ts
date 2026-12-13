@@ -97,6 +97,7 @@ import {
   shouldSkipRecallAsZeroAnchor
 } from '@/core/recall/orchestrate-keyword-recall'
 import { isExplicitBehaviorFollowUpClue } from '@/core/recall/behavior-follow-up-lexicon'
+import { buildCrisisSupportReply } from '@/core/recall/l0-pre-router/build-crisis-support-reply'
 import {
   buildL0PreRouterRecallResult,
   routeL0PreRouter
@@ -1096,6 +1097,7 @@ export class HybridRecallBackend implements RecallBackend {
     const normalizedClue = clue.trim()
     const entry = options?.entry ?? 'sidepanel'
     const isOmniboxEntry = entry === 'omnibox'
+    const isMcpEntry = entry === 'mcp'
     const context = isOmniboxEntry ? undefined : options?.context
     const priorUserUtterances = context?.priorUserUtterances ?? []
     const accumulated = context?.accumulated ?? null
@@ -1137,8 +1139,7 @@ export class HybridRecallBackend implements RecallBackend {
     }
 
     // 空库门禁：在 understanding / 匿名会话 / LLM 之前；噪音与规则可识别非召回意图不拦截。
-    // 已知近似：规则意图未覆盖的问候语（如「你好」）在空库走 vault_empty 而非闲聊——
-    // 属 classifyRulesClueIntent fail-open 既定取舍，本批不扩词表。
+    // 寒暄/身份/操作闭集已由上方 L0 短路（空库亦出 canned）；未命中闭集的仍 fail-open。
     const noiseDisposition = selectClueProcessingDisposition(normalizedClue)
     if (noiseDisposition.disposition !== 'reject_noise') {
       const bypassEmptyGateForPreferenceSession = Boolean(accumulated?.preferenceOperator)
@@ -1218,9 +1219,29 @@ export class HybridRecallBackend implements RecallBackend {
       ...(complete ? { complete } : {}),
       ...(completeDetailed ? { completeDetailed } : {}),
       ...(isOmniboxEntry ? { forceMode: 'lexical' as const, skipRulesIntent: true } : {}),
+      ...(isMcpEntry ? { skipNonRecallReply: true } : {}),
       trace
     })
     const understandMs = Date.now() - understandStartedAt
+
+    // L1 crisis_flag：L0 未拦时的危机兜底（出危机卡，不用模型回复）
+    if (understood.parsed.crisisFlag === true) {
+      const totalMs = Date.now() - pipelineStartedAt
+      trace('info', 'Recall：LLM crisis_flag → 危机卡', {
+        clue: normalizedClue,
+        understandSource: understood.source,
+        totalMs
+      })
+      return buildL0PreRouterRecallResult(
+        normalizedClue,
+        {
+          kind: 'crisis_support',
+          emptyKind: 'crisis_support',
+          assistantReply: buildCrisisSupportReply(t)
+        },
+        { totalMs }
+      )
+    }
 
     if (understood.disposition === 'reject_noise') {
       const pipelineTiming: RecallPipelineTiming = {
@@ -1292,6 +1313,32 @@ export class HybridRecallBackend implements RecallBackend {
       understood.parsed.intent === 'chitchat' ||
       understood.parsed.intent === 'question' ||
       understood.parsed.intent === 'instruction'
+    // MCP：非召回直接 no_match，不生成对话回复
+    if (isMcpEntry && isNonRecallIntent && !bypassNonRecallGateForBehaviorFollowUp) {
+      const pipelineTiming: RecallPipelineTiming = {
+        understandMs,
+        candidateLoadMs: 0,
+        retrieveMs: 0,
+        totalMs: Date.now() - pipelineStartedAt,
+        understandSource: understood.source
+      }
+      trace('info', 'Recall：MCP 非召回短路（无对话回复）', {
+        clue: normalizedClue,
+        intent: understood.parsed.intent ?? null,
+        understandSource: understood.source
+      })
+      return {
+        outcome: 'no_match',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: normalizedClue,
+        emptyKind: 'chitchat',
+        pipelineTiming,
+        ...pickUnderstandAttributionFields(understood),
+        visibleProgressStages: [...visibleProgressStages]
+      }
+    }
     if (
       isNonRecallIntent &&
       understood.parsed.assistantReply?.trim() &&

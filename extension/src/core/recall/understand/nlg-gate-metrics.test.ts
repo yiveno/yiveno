@@ -181,27 +181,21 @@ describe('nlg-gate-metrics 五处接入', () => {
     expect(store.days[0]?.counts.narrow_polish?.fallback).toBe(1)
   })
 
-  it('chitchat 语言不匹配 → rejected:language_mismatch', async () => {
-    const original = '天气不错哦，想找点什么吗？'
-    let n = 0
+  it('chitchat 语言不匹配 → rejected:language_mismatch（单次 call + canned）', async () => {
     await parseRecallClueWithLlm('今天天气不错', {
       useCache: false,
-      complete: async () => {
-        n += 1
-        if (n === 1) {
-          return JSON.stringify({
-            timeLabel: null,
-            objectTypes: [],
-            behaviorHints: [],
-            noteHint: false,
-            contentTerms: [],
-            intent: 'chitchat',
-            assistantReply: original,
-            confidence: 'low'
-          })
-        }
-        return 'Nice day — looking for something saved?'
-      }
+      complete: async () =>
+        JSON.stringify({
+          timeLabel: null,
+          objectTypes: [],
+          behaviorHints: [],
+          noteHint: false,
+          contentTerms: [],
+          intent: 'chitchat',
+          crisis_flag: false,
+          reply_if_non_recall: 'Nice day — looking for something saved?',
+          confidence: 'low'
+        })
     })
     const store = await readNlgGateMetrics()
     expect(store.days[0]?.counts.chitchat?.['rejected:language_mismatch']).toBe(1)

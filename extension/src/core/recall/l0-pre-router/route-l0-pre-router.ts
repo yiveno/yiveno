@@ -1,35 +1,90 @@
 /**
  * L0 确定性 pre-router：在空库门禁 / ThreadPivot / LLM parse 之前短路。
- * 本批只挂危机一类；批 1B 可往此扩展寒暄/身份/操作闭集。
+ *
+ * 闭集纪律（后续批次不得绕过）：
+ * - L0 只装可证明的闭集（整句或强锚定匹配）。
+ * - 禁止为开放问题新增 canned 文案或扩词表兜底。
+ * - 未命中闭集的输入一律放行 L1，由模型生成回复。
+ * - 危机优先于一切其它 L0 类与交互条。
  */
 
 import type { RecallEmptyKind, RecallResult } from '@/core/recall/recall-result'
 import { buildCrisisSupportReply } from '@/core/recall/l0-pre-router/build-crisis-support-reply'
+import {
+  buildActionCannedReply,
+  buildGreetingCannedReply,
+  buildIdentityCannedReply
+} from '@/core/recall/l0-pre-router/build-l0-canned-replies'
+import {
+  detectActionInput,
+  type L0ActionExit
+} from '@/core/recall/l0-pre-router/detect-action-input'
 import { detectCrisisInput } from '@/core/recall/l0-pre-router/detect-crisis-input'
+import { detectGreetingInput } from '@/core/recall/l0-pre-router/detect-greeting-input'
+import { detectIdentityInput } from '@/core/recall/l0-pre-router/detect-identity-input'
+import { clueHasRecallIntent } from '@/core/recall/l0-pre-router/l0-recall-intent-guard'
 import type { TranslateFn } from '@/core/i18n/translate'
 
-/** L0 命中种类（可扩展）。 */
-export type L0PreRouterKind = 'crisis_support' // 危机求助 canned 卡
+/** L0 命中种类。 */
+export type L0PreRouterKind =
+  | 'crisis_support' // 危机求助 canned 卡
+  | 'greeting' // 寒暄
+  | 'identity' // 身份 / 能力
+  | 'action' // 操作出口（不执行）
 
 export type L0PreRouterHit = {
   kind: L0PreRouterKind
   emptyKind: RecallEmptyKind
   assistantReply: string
+  /** 操作类出口（测试 / UI 深链提示）。 */
+  actionExit?: L0ActionExit
 }
 
 /**
  * 若 clue 命中 L0 闭集则返回命中；否则 null（继续主路径）。
- * 零配额、零检索、零 LLM。
+ * 零配额、零检索、零 LLM。危机优先；带检索意图的混合句不拦截寒暄/身份/操作。
  */
 export function routeL0PreRouter(rawClue: string, translate: TranslateFn): L0PreRouterHit | null {
-  if (!detectCrisisInput(rawClue)) {
+  if (detectCrisisInput(rawClue)) {
+    return {
+      kind: 'crisis_support',
+      emptyKind: 'crisis_support',
+      assistantReply: buildCrisisSupportReply(translate)
+    }
+  }
+
+  // 检索意图混合句：寒暄/身份/操作一律放行 L1（误杀护栏）
+  if (clueHasRecallIntent(rawClue)) {
     return null
   }
-  return {
-    kind: 'crisis_support',
-    emptyKind: 'crisis_support',
-    assistantReply: buildCrisisSupportReply(translate)
+
+  if (detectGreetingInput(rawClue)) {
+    return {
+      kind: 'greeting',
+      emptyKind: 'chitchat',
+      assistantReply: buildGreetingCannedReply(translate)
+    }
   }
+
+  if (detectIdentityInput(rawClue)) {
+    return {
+      kind: 'identity',
+      emptyKind: 'chitchat',
+      assistantReply: buildIdentityCannedReply(translate)
+    }
+  }
+
+  const actionExit = detectActionInput(rawClue)
+  if (actionExit) {
+    return {
+      kind: 'action',
+      emptyKind: 'chitchat',
+      assistantReply: buildActionCannedReply(actionExit, translate),
+      actionExit
+    }
+  }
+
+  return null
 }
 
 /** 把 L0 命中收成 RecallResult（no_match + canned 回复）。 */

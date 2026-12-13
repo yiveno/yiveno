@@ -243,7 +243,11 @@ export function mapLlmProposalToParsedClue(
     contentTerms,
     objectTypeOther
   })
-  const resolvedIntent = reclassifyAsRecall ? 'recall' : proposal.intent
+  const crisisFlag = proposal.crisis_flag === true
+  const resolvedIntent = crisisFlag ? 'chitchat' : reclassifyAsRecall ? 'recall' : proposal.intent
+
+  const nonRecallReply =
+    proposal.reply_if_non_recall?.trim() || proposal.assistantReply?.trim() || ''
 
   return ParsedRecallClueSchema.parse({
     raw,
@@ -267,9 +271,10 @@ export function mapLlmProposalToParsedClue(
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
     ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
     ...(certainty ? { certainty } : {}),
+    ...(crisisFlag ? { crisisFlag: true } : {}),
     ...(resolvedIntent && resolvedIntent !== 'recall' ? { intent: resolvedIntent } : {}),
-    ...(resolvedIntent && resolvedIntent !== 'recall' && proposal.assistantReply?.trim()
-      ? { assistantReply: proposal.assistantReply.trim().slice(0, 280) }
+    ...(resolvedIntent && resolvedIntent !== 'recall' && !crisisFlag && nonRecallReply
+      ? { assistantReply: nonRecallReply.slice(0, 280) }
       : {})
   })
 }

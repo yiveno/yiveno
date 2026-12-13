@@ -1,12 +1,10 @@
 import type { RecallClueIntent } from '@/core/recall/parse-recall-clue-types'
 
-/** 非召回回复第二次调用的 temperature（解析仍为 0）。 */
-export const CHITCHAT_REPLY_TEMPERATURE = 0.8
-
 /**
  * 构造非召回回复专用 messages（身份/边界定死；有 previousReply 时要求换说法）。
+ * 批 1B 起生产路径已并入单次 parse（reply_if_non_recall）；本 builder 仅保留供
+ * hosted system 指纹 / 契约对照（NLU_CHITCHAT），不再二次扣额调用。
  * 回复按 intent 选策略：chitchat 按质地（问候/心情/乱写），question 简答后引回，instruction 直说做不了后引回。
- * 措辞不固定，只定策略。
  */
 export function buildChitchatReplyMessages(
   clue: string,

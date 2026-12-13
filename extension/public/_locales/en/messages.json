@@ -999,6 +999,48 @@
   "popup_reply_crisis_continue_find": {
     "message": "If you'd still like to look for something you saved, tell me what you remember and I'll try to find it."
   },
+  "popup_reply_l0_greeting_1": {
+    "message": "Hey — got something you saved that you want me to find? Just say what you remember."
+  },
+  "popup_reply_l0_greeting_2": {
+    "message": "Hi there. Drop a clue about what you saved and I'll dig it up."
+  },
+  "popup_reply_l0_greeting_3": {
+    "message": "Hello! Tell me a bit about the thing you saved — topic, when, whatever sticks."
+  },
+  "popup_reply_l0_identity": {
+    "message": "I'm Yiveno — I help you find things you've saved. Under the hood the model may change over time; I won't invent a model name. What are you trying to find?"
+  },
+  "popup_reply_l0_action_settings_1": {
+    "message": "I can't change settings from here — open Settings from the extension menu. Or tell me what you're trying to find."
+  },
+  "popup_reply_l0_action_settings_2": {
+    "message": "Settings live in the extension Settings page. Want me to find something you saved instead?"
+  },
+  "popup_reply_l0_action_export_1": {
+    "message": "I won't run an export from chat — use Settings → Data to export. Or give me a clue to find something."
+  },
+  "popup_reply_l0_action_export_2": {
+    "message": "Export is in Settings under Data. Meanwhile, what saved thing should I look for?"
+  },
+  "popup_reply_l0_action_billing_1": {
+    "message": "Upgrade is on the Account / plan page in Settings. Or tell me what you'd like to find."
+  },
+  "popup_reply_l0_action_billing_2": {
+    "message": "Open Settings → Account to manage Pro. Want help finding something you saved?"
+  },
+  "popup_reply_l0_action_vault_1": {
+    "message": "Open Vault from the extension to browse what you've saved. Or describe what you remember and I'll find it."
+  },
+  "popup_reply_l0_action_vault_2": {
+    "message": "Vault is the place to browse everything you've saved. Got a clue for me to find something?"
+  },
+  "popup_reply_l0_action_delete_refused_1": {
+    "message": "I never delete anything. Open Vault if you need to manage items, or tell me what you want to find."
+  },
+  "popup_reply_l0_action_delete_refused_2": {
+    "message": "I never delete anything. You can manage items in Vault, or give me a find clue."
+  },
   "popup_session_status_continuing": {
     "message": "Still refining this find — not a new one."
   },

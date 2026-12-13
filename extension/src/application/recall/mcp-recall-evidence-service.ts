@@ -51,7 +51,8 @@ export async function mcpRecallEvidenceLocal(rawArgs: unknown): Promise<{
 
   const limit = parsed.data.limit ?? 3
   try {
-    const result = await recallService.recallWithClue(parsed.data.clue)
+    // 显式 entry=mcp：非召回不生成对话回复、不二次调用；召回路径同轨
+    const result = await recallService.recallWithClue(parsed.data.clue, { entry: 'mcp' })
     const ranked: typeof result.alsoPossible = []
     if (result.topPick) {
       ranked.push(result.topPick)

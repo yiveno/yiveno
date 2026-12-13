@@ -1,8 +1,5 @@
-import {
-  buildChitchatReplyMessages,
-  CHITCHAT_REPLY_TEMPERATURE
-} from '@/core/recall/understand/build-chitchat-reply-prompt'
 import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-parse-prompt'
+import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
 import { type ClueFlowTrace, noopClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
 import { parseJsonObjectFromLlmText } from '@/core/recall/understand/extract-llm-json'
 import { getCachedLlmParse, setCachedLlmParse } from '@/core/recall/understand/llm-parse-cache'
@@ -19,7 +16,7 @@ import type { LlmChatDetailedResult } from '@/core/recall/understand/llm-chat-us
 import type { LlmParsedClueProposal } from '@/core/recall/understand/llm-parsed-clue-proposal'
 import { recordNlgGateOutcome } from '@/core/recall/understand/nlg-gate-metrics'
 
-/** 非召回意图：走二次回复 + 短路，不进检索。 */
+/** 非召回意图：走 Gate A+ 短路，不进检索。 */
 function isNonRecallIntent(
   intent: RecallClueIntent | undefined
 ): intent is 'chitchat' | 'question' | 'instruction' {
@@ -48,7 +45,7 @@ export function isCjkPrimary(text: string): boolean {
 export type ChitchatReplyGateReason = 'too_long' | 'language_mismatch' | 'missing_delete_boundary'
 
 /**
- * 非召回二次回复门禁：长度 / 语言粗检 / 删除边界。
+ * 非召回回复门禁：长度 / 语言粗检 / 删除边界。
  * 失败返回 reason；通过返回 null。
  */
 export function gateChitchatReply(clue: string, reply: string): ChitchatReplyGateReason | null {
@@ -110,80 +107,57 @@ export interface ParseRecallClueWithLlmOptions {
    * 离线换模对比仍须 false：切换后有最多一次陈旧命中窗口（见 llm-parse-cache）。
    */
   useCache?: boolean
+  /**
+   * MCP 等入口：非召回不需要对话回复（仍一次 structured call；不写 assistantReply）。
+   */
+  skipNonRecallReply?: boolean
+}
+
+/** 从提议取非召回回复候选（新字段优先，兼容旧 assistantReply）。 */
+function pickNonRecallReplyCandidate(proposal: LlmParsedClueProposal): string | undefined {
+  const primary = proposal.reply_if_non_recall?.trim()
+  if (primary) {
+    return primary
+  }
+  const legacy = proposal.assistantReply?.trim()
+  return legacy || undefined
 }
 
 /**
- * 非召回回复第二次调用：temperature 0.8；任何失败返回 null（调用方回落，不抛错）。
+ * 门禁通过则用模型回复；失败 / 空 → 确定性 canned（不 reask、不二次调用）。
  */
-async function refreshChitchatReply(args: {
+function resolveNonRecallReply(args: {
   clue: string
-  complete: LlmChatCompleter
   intent: RecallClueIntent
-  previousReply?: string
-  nowMs?: number
+  proposal: LlmParsedClueProposal
+  skipReply: boolean
   trace: ClueFlowTrace
-}): Promise<string | null> {
-  const { clue, complete, intent, previousReply, nowMs, trace } = args
-  const startedAt = Date.now()
-  try {
-    const messages = buildChitchatReplyMessages(clue, {
-      intent,
-      ...(previousReply !== undefined ? { previousReply } : {}),
-      ...(nowMs !== undefined ? { nowMs } : {})
-    })
-    const text = await complete(messages, {
-      taskKind: 'nlu',
-      temperature: CHITCHAT_REPLY_TEMPERATURE
-    })
-    const trimmed = text.trim()
-    if (!trimmed) {
-      trace('warn', 'LLM 非召回回复：空回复，回落', {
-        durationMs: Date.now() - startedAt,
-        reason: 'empty',
-        hasPreviousReply: Boolean(previousReply?.trim())
-      })
-      return null
-    }
-    const gateReason = gateChitchatReply(clue, trimmed)
-    if (gateReason != null) {
-      trace('warn', 'LLM 非召回回复：门禁拒收，回落', {
-        durationMs: Date.now() - startedAt,
-        reason: gateReason,
-        textLength: trimmed.length,
-        hasPreviousReply: Boolean(previousReply?.trim())
-      })
-      recordNlgGateOutcome('chitchat', `rejected:${gateReason}`)
-      return null
-    }
-    trace('info', 'LLM 非召回回复：completer 返回', {
-      durationMs: Date.now() - startedAt,
-      textLength: trimmed.length,
-      hasPreviousReply: Boolean(previousReply?.trim())
-    })
-    recordNlgGateOutcome('chitchat', 'accepted')
-    return trimmed
-  } catch (error) {
-    const aborted =
-      (error instanceof DOMException && error.name === 'TimeoutError') ||
-      (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
-    trace('warn', 'LLM 非召回回复：失败，回落', {
-      durationMs: Date.now() - startedAt,
-      reason: aborted ? 'timeout' : 'error',
-      hasPreviousReply: Boolean(previousReply?.trim()),
-      error: error instanceof Error ? error.message : String(error)
-    })
-    return null
+}): string | undefined {
+  if (args.skipReply || args.proposal.crisis_flag) {
+    return undefined
   }
+  const candidate = pickNonRecallReplyCandidate(args.proposal)
+  if (candidate) {
+    const gateReason = gateChitchatReply(args.clue, candidate)
+    if (gateReason == null) {
+      recordNlgGateOutcome('chitchat', 'accepted')
+      return candidate
+    }
+    args.trace('warn', 'LLM 非召回回复：门禁拒收，走 canned', {
+      reason: gateReason,
+      textLength: candidate.length
+    })
+    recordNlgGateOutcome('chitchat', `rejected:${gateReason}`)
+  } else {
+    args.trace('warn', 'LLM 非召回回复：空字段，走 canned', {})
+  }
+  return buildNonRecallCannedFallback(args.clue, args.intent)
 }
 
 /**
  * LLM 口语 → ParsedRecallClue。
- * 流程：LLM prompt → 文本 → JSON → Zod 提议 →（非召回则二次生成回复）→ 确定性映射。不碰数据平面。
- *
- * 缓存策略：同 clue 5min 内复用 LLM proposal（时间相关字段仍按调用方 nowMs 重算）。
- * 非召回回复每次另调 temperature 0.8；缓存内回复仅作「上一句」提示与失败回落。
- * 见 `llm-parse-cache.ts`。条目打写入模型标记，读取只采信与最近一次写入模型一致的条目；
- * 手动 `clearLlmParseCache()` 仍可用于紧急复位；离线换模对比仍建议 `useCache: false`。
+ * 流程：LLM prompt → 文本 → JSON → Zod 提议 →（非召回用同次 reply_if_non_recall）→ 确定性映射。
+ * 无二次闲聊调用。缓存命中也不再发第二次调用。
  */
 export async function parseRecallClueWithLlm(
   clue: string,
@@ -192,9 +166,32 @@ export async function parseRecallClueWithLlm(
   const nowMs = options.nowMs ?? Date.now()
   const trace = options.trace ?? noopClueFlowTrace
   const useCache = options.useCache !== false
+  const skipNonRecallReply = options.skipNonRecallReply === true
   const messages = buildLlmParseClueMessages(clue)
 
-  // 1) cache 命中：跳过解析 LLM；非召回仍二次生成回复
+  const applyNonRecallReply = (proposal: LlmParsedClueProposal): LlmParsedClueProposal => {
+    if (!isNonRecallIntent(proposal.intent) || proposal.crisis_flag) {
+      return {
+        ...proposal,
+        assistantReply: null,
+        reply_if_non_recall: null
+      }
+    }
+    const reply = resolveNonRecallReply({
+      clue,
+      intent: proposal.intent,
+      proposal,
+      skipReply: skipNonRecallReply,
+      trace
+    })
+    return {
+      ...proposal,
+      reply_if_non_recall: reply ?? null,
+      assistantReply: reply ?? null
+    }
+  }
+
+  // 1) cache 命中：跳过解析 LLM；非召回直接用缓存回复，不再二次调用
   if (useCache) {
     const cached = getCachedLlmParse(clue, { nowMs })
     if (cached) {
@@ -202,22 +199,8 @@ export async function parseRecallClueWithLlm(
         clue,
         contentTerms: cached.contentTerms
       })
-      if (isNonRecallIntent(cached.intent)) {
-        const previousReply = cached.assistantReply?.trim() ? cached.assistantReply : undefined
-        const fresh = await refreshChitchatReply({
-          clue,
-          complete: options.complete,
-          intent: cached.intent,
-          ...(previousReply !== undefined ? { previousReply } : {}),
-          nowMs,
-          trace
-        })
-        const proposalForMap: LlmParsedClueProposal = fresh
-          ? { ...cached, assistantReply: fresh }
-          : cached
-        return mapLlmProposalToParsedClue(clue, proposalForMap, nowMs)
-      }
-      return mapLlmProposalToParsedClue(clue, cached, nowMs)
+      const withReply = applyNonRecallReply(cached)
+      return mapLlmProposalToParsedClue(clue, withReply, nowMs)
     }
   }
 
@@ -262,26 +245,10 @@ export async function parseRecallClueWithLlm(
     keys: jsonKeys
   })
 
-  const proposal = LlmParsedClueProposalSchema.parse(rawJson)
+  // 整单 Zod 失败仍抛错 → understand 走 rules_fallback；回复门禁失败才 canned
+  const proposalRaw = LlmParsedClueProposalSchema.parse(rawJson)
+  const proposal = applyNonRecallReply(proposalRaw)
 
-  // 非召回：写缓存前二次生成回复（失败则保留提议原回复）
-  if (isNonRecallIntent(proposal.intent)) {
-    const previousReply = proposal.assistantReply?.trim() ? proposal.assistantReply : undefined
-    const fresh = await refreshChitchatReply({
-      clue,
-      complete: options.complete,
-      intent: proposal.intent,
-      ...(previousReply !== undefined ? { previousReply } : {}),
-      nowMs,
-      trace
-    })
-    if (fresh) {
-      proposal.assistantReply = fresh
-    }
-  }
-
-  // 2) 写入 cache（不含时间戳；下次复用；非召回缓存回复仅作提示/回落）
-  // plain 路径不传 model → 缓存按 'unknown'；detailed 有则写入模型标记
   if (useCache) {
     setCachedLlmParse(clue, proposal, {
       nowMs: Date.now(),
@@ -294,7 +261,9 @@ export async function parseRecallClueWithLlm(
     behaviorHints: proposal.behaviorHints ?? null,
     noteHint: proposal.noteHint ?? false,
     contentTerms: proposal.contentTerms,
-    confidence: proposal.confidence
+    confidence: proposal.confidence,
+    crisis_flag: proposal.crisis_flag,
+    intent: proposal.intent
   })
 
   const mapped = mapLlmProposalToParsedClue(clue, proposal, nowMs)
@@ -304,7 +273,8 @@ export async function parseRecallClueWithLlm(
     timeFrom: mapped.timeRange?.from ?? null,
     timeTo: mapped.timeRange?.to ?? null,
     objectTypes: mapped.objectTypes ?? null,
-    confidence: mapped.confidence
+    confidence: mapped.confidence,
+    crisisFlag: mapped.crisisFlag ?? false
   })
   return mapped
 }

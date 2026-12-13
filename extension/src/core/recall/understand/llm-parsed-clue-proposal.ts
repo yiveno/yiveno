@@ -98,10 +98,18 @@ export const LlmParsedClueProposalSchema = z.object({
    */
   intent: RecallClueIntentSchema.optional().default('recall').catch('recall'),
   /**
-   * intent=chitchat|question|instruction 时的自然回复（与 clue 同语言，短 + 往 recall 引）。
-   * recall 时必须为空。
-   * 长度由 map 层截断（不靠 schema max，避免整单解析失败）。
-   * 非字符串仍整单抛错：丢掉 reply 会让非召回短路缺回复、误入检索。
+   * 危机旗标：第一人称明确自伤/自杀意图时为 true（与 L0 危机闭集同口径）。
+   * true 时服务端出危机卡，忽略模型闲聊回复。缺省 / 非布尔 → false。
+   */
+  crisis_flag: z.boolean().optional().catch(false),
+  /**
+   * intent=chitchat|question|instruction 时的正式回复（与 clue 同语言，短 + 往 recall 引）。
+   * 一次 structured call 产出；不再二次调用。recall 时必须为空。
+   * 长度由 map 层截断；门禁失败走确定性 canned，不 reask。
+   */
+  reply_if_non_recall: z.string().nullable().optional(),
+  /**
+   * @deprecated 兼容旧 mock / 缓存：与 reply_if_non_recall 同义；正式字段优先 reply_if_non_recall。
    */
   assistantReply: z.string().nullable().optional(),
   /** 仅作提示；map 时会按槽位重算；越枚举 → 回落 low */

@@ -493,7 +493,7 @@ describe('parseRecallClueWithLlm · verse 主词典（mock）', () => {
   })
 })
 
-describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
+describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B）', () => {
   beforeEach(() => {
     clearLlmParseCache()
   })
@@ -502,7 +502,7 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
     clearLlmParseCache()
   })
 
-  const chitchatProposalJson = (assistantReply: string) =>
+  const chitchatProposalJson = (reply: string) =>
     JSON.stringify({
       timeLabel: null,
       objectTypes: [],
@@ -510,34 +510,31 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
       noteHint: false,
       contentTerms: [],
       intent: 'chitchat',
-      assistantReply,
+      crisis_flag: false,
+      reply_if_non_recall: reply,
       confidence: 'low'
     })
 
-  it('chitchat 新解析调 2 次，第 2 次 temperature 0.8，返回第 2 次回复', async () => {
+  it('chitchat 只调 1 次，采用 reply_if_non_recall', async () => {
     const calls: Array<{
       options: LlmChatCompleteOptions
       messages: Array<{ role: string; content: string }>
     }> = []
-    const freshReply = '阳光挺好的——要找你存过的什么吗？'
+    const reply = '阳光挺好的——要找你存过的什么吗？'
     const complete: LlmChatCompleter = async (messages, options) => {
       calls.push({ options, messages })
-      if (calls.length === 1) {
-        return chitchatProposalJson('天气不错哦，想找点什么吗？')
-      }
-      return freshReply
+      return chitchatProposalJson(reply)
     }
 
     const parsed = await parseRecallClueWithLlm('今天天气不错', { complete })
-    expect(calls).toHaveLength(2)
-    expect(calls[1]?.options).toEqual({ taskKind: 'nlu', temperature: 0.8 })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.options).toEqual({ taskKind: 'nlu' })
     expect(parsed.intent).toBe('chitchat')
-    expect(parsed.assistantReply).toBe(freshReply)
+    expect(parsed.assistantReply).toBe(reply)
   })
 
-  it('缓存命中 chitchat 也调第 2 次，prompt 含缓存回复作换说法提示', async () => {
+  it('缓存命中 chitchat 不再发第二次调用', async () => {
     const cachedReply = '天气不错哦，想找点什么吗？'
-    const freshReply = '挺暖和的——有存过的东西要找吗？'
     const clue = '今天天气不错'
     setCachedLlmParse(
       clue,
@@ -548,68 +545,40 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
         noteHint: false,
         contentTerms: [],
         intent: 'chitchat',
+        crisis_flag: false,
+        reply_if_non_recall: cachedReply,
         assistantReply: cachedReply,
         confidence: 'low'
       })
     )
 
     let callCount = 0
-    let replyMessages: Array<{ role: string; content: string }> = []
-    const complete: LlmChatCompleter = async (messages, options) => {
+    const complete: LlmChatCompleter = async () => {
       callCount += 1
-      expect(options).toEqual({ taskKind: 'nlu', temperature: 0.8 })
-      replyMessages = messages
-      return freshReply
+      return chitchatProposalJson('不应走到这里')
     }
 
     const parsed = await parseRecallClueWithLlm(clue, { complete })
-    expect(callCount).toBe(1)
-    expect(replyMessages.some(m => m.content.includes(cachedReply))).toBe(true)
-    expect(replyMessages.some(m => m.content.includes('say it differently'))).toBe(true)
-    expect(parsed.assistantReply).toBe(freshReply)
+    expect(callCount).toBe(0)
+    expect(parsed.assistantReply).toBe(cachedReply)
   })
 
-  it('回复调用抛错/超时/空回复时回落提议原回复，解析不抛错', async () => {
-    const originalReply = '天气不错——有想找的吗？'
-
-    const makeFailing = (second: () => Promise<string>): LlmChatCompleter => {
-      let n = 0
-      return async () => {
-        n += 1
-        if (n === 1) {
-          return chitchatProposalJson(originalReply)
-        }
-        return second()
-      }
-    }
-
-    const errorParsed = await parseRecallClueWithLlm('今天天气不错', {
-      complete: makeFailing(async () => {
-        throw new Error('boom')
-      }),
+  it('reply 门禁失败走 canned，仍只 1 次调用', async () => {
+    let calls = 0
+    const parsed = await parseRecallClueWithLlm('今天天气不错', {
+      complete: async () => {
+        calls += 1
+        return chitchatProposalJson('啊'.repeat(161))
+      },
       useCache: false
     })
-    expect(errorParsed.intent).toBe('chitchat')
-    expect(errorParsed.assistantReply).toBe(originalReply)
-
-    const timeoutErr = new Error('aborted')
-    timeoutErr.name = 'TimeoutError'
-    const timeoutParsed = await parseRecallClueWithLlm('今天天气不错', {
-      complete: makeFailing(async () => {
-        throw timeoutErr
-      }),
-      useCache: false
-    })
-    expect(timeoutParsed.assistantReply).toBe(originalReply)
-
-    const emptyParsed = await parseRecallClueWithLlm('今天天气不错', {
-      complete: makeFailing(async () => '   '),
-      useCache: false
-    })
-    expect(emptyParsed.assistantReply).toBe(originalReply)
+    expect(calls).toBe(1)
+    expect(parsed.intent).toBe('chitchat')
+    expect(parsed.assistantReply).toBeTruthy()
+    expect(parsed.assistantReply!.length).toBeLessThan(160)
   })
 
-  it('recall 输入只调 1 次（无第 2 次调用）', async () => {
+  it('recall 输入只调 1 次', async () => {
     let callCount = 0
     const complete: LlmChatCompleter = async (_messages, options) => {
       callCount += 1
@@ -621,6 +590,7 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
         noteHint: false,
         contentTerms: [],
         intent: 'recall',
+        crisis_flag: false,
         confidence: 'medium'
       })
     }
@@ -634,24 +604,22 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
     expect(parsed.objectTypes).toEqual(['poem'])
   })
 
-  it('回复调用的 messages 含身份行与 clue 原文', async () => {
-    let replyMessages: Array<{ role: string; content: string }> = []
-    const complete: LlmChatCompleter = async (messages, options) => {
-      if (options.temperature === 0.8) {
-        replyMessages = messages
-        return '换个说法——要找存过的东西吗？'
-      }
-      return chitchatProposalJson('原回复')
+  it('单次 parse messages 含 clue 原文与 schema 字段', async () => {
+    let parseMessages: Array<{ role: string; content: string }> = []
+    const complete: LlmChatCompleter = async messages => {
+      parseMessages = messages
+      return chitchatProposalJson('想找存过的什么吗？')
     }
 
     await parseRecallClueWithLlm('今天天气不错', { complete, useCache: false })
-    const system = replyMessages.find(m => m.role === 'system')?.content ?? ''
-    const user = replyMessages.find(m => m.role === 'user')?.content ?? ''
-    expect(system).toContain('You are Yiveno')
+    const system = parseMessages.find(m => m.role === 'system')?.content ?? ''
+    const user = parseMessages.find(m => m.role === 'user')?.content ?? ''
+    expect(system).toContain('reply_if_non_recall')
+    expect(system).toContain('crisis_flag')
     expect(user).toBe('Clue:\n今天天气不错')
   })
 
-  it('回复 prompt 的 system 含身份 Yiveno / 奇忆 / finds things', () => {
+  it('legacy 指纹 builder：system 含身份 Yiveno / 奇忆 / finds things', () => {
     const messages = buildChitchatReplyMessages('你叫什么', { intent: 'chitchat' })
     const system = messages.find(m => m.role === 'system')?.content ?? ''
     expect(system).toContain('Yiveno')
@@ -659,7 +627,7 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
     expect(system).toContain('finds things')
   })
 
-  it('回复 prompt 含乱写诚实规则与禁脑补', () => {
+  it('legacy 指纹 builder：含乱写诚实规则与禁脑补', () => {
     const messages = buildChitchatReplyMessages('啊上课了大街上', { intent: 'chitchat' })
     const system = messages.find(m => m.role === 'system')?.content ?? ''
     expect(system).toContain('Incoherent, accidental, voice-mess, or nonsense')
@@ -668,7 +636,7 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
     expect(system).toContain('你今天挺忙')
   })
 
-  it('身份提问走回复调用且 system 含奇忆', async () => {
+  it('身份提问单次 call，采用 reply_if_non_recall', async () => {
     const calls: Array<{
       options: LlmChatCompleteOptions
       messages: Array<{ role: string; content: string }>
@@ -676,16 +644,14 @@ describe('parseRecallClueWithLlm · 闲聊回复第二次调用', () => {
     const identityReply = '我是奇忆，帮你找你想要的东西——想到什么就说。'
     const complete: LlmChatCompleter = async (messages, options) => {
       calls.push({ options, messages })
-      if (calls.length === 1) {
-        return chitchatProposalJson('我是找东西的。')
-      }
-      return identityReply
+      return chitchatProposalJson(identityReply)
     }
 
-    const parsed = await parseRecallClueWithLlm('你叫什么', { complete, useCache: false })
-    expect(calls).toHaveLength(2)
-    const replySystem = calls[1]?.messages.find(m => m.role === 'system')?.content ?? ''
-    expect(replySystem).toContain('奇忆')
+    const parsed = await parseRecallClueWithLlm('你是谁呀这是什么', {
+      complete,
+      useCache: false
+    })
+    expect(calls).toHaveLength(1)
     expect(parsed.intent).toBe('chitchat')
     expect(parsed.assistantReply).toBe(identityReply)
   })
