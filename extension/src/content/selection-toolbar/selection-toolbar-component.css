@@ -76,7 +76,7 @@
 }
 
 .saved-region-thumb-slot:has(.saved-region-thumb.is-hidden) {
-  /* 无预览时收起盒（undo/echo 仍定高）；有图时占位 */
+  /* 无预览时收起盒；回响另走 is-slot-empty 零占高（DEF-26） */
   display: none;
 }
 
@@ -118,21 +118,20 @@
 }
 
 /*
- * 回响卡定高槽（§5.6 规则 9）：saved 面板打开即占位；
- * 命中只填充。空态用 .is-slot-empty（visibility），禁止打穿 .is-hidden 的 display:none 语义。
+ * DEF-26：回响为状态专属内容，不是固定槽。
+ * 有回响按内容高；无回响 .is-slot-empty → display:none（零占高、零推挤宿主）。
+ * 禁止恒在 min-height / visibility 空行盒（em 相对 :host 会虚高约 90px+）。
  */
 .saved-echo {
   display: grid;
   gap: var(--space-2xs);
   box-sizing: border-box;
-  min-height: calc(3 * 1.35em + 24px + var(--space-2xs));
   margin-top: 2px;
 }
 
-/* 定高空态：保 grid 几何；不碰 .is-hidden */
+/* 无回响：完整回收布局；不碰全局 .is-hidden */
 .saved-echo.is-slot-empty {
-  visibility: hidden;
-  pointer-events: none;
+  display: none;
 }
 
 .saved-echo-text {

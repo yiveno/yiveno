@@ -47,7 +47,7 @@ describe('selection-toolbar Batch E 契约', () => {
   })
 
   it('四态：普通存无面板；回响命中开卡；框选缩略图+撤销；无定高空白占位', () => {
-    // 否定：旧预览路径已拆除；CLS 批2 用 .saved-echo 定高 + thumb-slot（非旧 echo-slot 常量）
+    // 否定：旧预览路径已拆除；DEF-26：无恒在 echo 定高；thumb-slot 仍在（非旧 echo-slot 常量）
     expect(mainSource).not.toContain('savedPreviewEl')
     expect(mainSource).not.toContain('saved-preview')
     expect(mainSource).not.toContain('buildCaptureSavedPreview')
@@ -57,7 +57,7 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(stylesSource).not.toContain('.saved-preview')
     expect(stylesSource).not.toContain('.saved-echo-slot')
     expect(stylesSource).not.toContain('ECHO_SLOT_MIN_HEIGHT_PX')
-    expect(stylesSource).toMatch(/\.saved-echo\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(stylesSource).not.toMatch(/\.saved-echo\s*\{[^}]*min-height\s*:/s)
     expect(mainSource).toContain('saved-region-thumb-slot')
     expect(mainSource).toContain('region-confirm-thumb-slot')
 
@@ -86,8 +86,11 @@ describe('selection-toolbar Batch E 契约', () => {
     expect(mainSource).toContain('saved-undo-button')
     expect(mainSource).toContain('handleRegionCaptureUndo')
 
-    // CLS：空态 is-slot-empty 保几何；禁用 .is-hidden + display:grid !important 打穿显隐
-    expect(stylesSource).toMatch(/\.saved-echo\.is-slot-empty\s*\{[\s\S]*?visibility:\s*hidden/s)
+    // DEF-26：空态 is-slot-empty → display:none 零占高；禁用打穿 .is-hidden
+    expect(stylesSource).toMatch(/\.saved-echo\.is-slot-empty\s*\{[\s\S]*?display:\s*none/s)
+    expect(stylesSource).not.toMatch(
+      /\.saved-echo\.is-slot-empty\s*\{[\s\S]*?visibility:\s*hidden/s
+    )
     expect(stylesSource).not.toMatch(
       /\.saved-echo\.is-hidden\s*\{[\s\S]*?display:\s*grid\s*!important/s
     )

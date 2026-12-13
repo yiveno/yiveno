@@ -680,7 +680,7 @@ function ensureToolbarHost(): void {
     void handleRegionCaptureUndo()
   })
   savedEchoEl = document.createElement('div')
-  // 空态用 is-slot-empty 保定高；禁止用 is-hidden（会被定高样式打穿 display:none 语义）
+  // DEF-26：无回响挂 is-slot-empty → display:none 零占高；有回响再去掉
   savedEchoEl.className = 'saved-echo is-slot-empty'
   savedEchoTextEl = document.createElement('p')
   savedEchoTextEl.className = 'saved-echo-text'

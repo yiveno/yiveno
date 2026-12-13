@@ -74,9 +74,12 @@ describe('selection-toolbar-shadow-styles', () => {
     expect(SELECTION_TOOLBAR_CHROME_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toContain('outline: 2px solid var(--focus-ring)')
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toContain('.saved-preview')
-    // CLS 批2：saved-echo 定高；空态 is-slot-empty（禁打穿 .is-hidden）；thumb aspect 盒
-    expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(/\.saved-echo\s*\{[\s\S]*?min-height:\s*calc\(/)
+    // DEF-26：saved-echo 无恒在 min-height；空态 display:none；thumb aspect 盒保留
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(/\.saved-echo\s*\{[^}]*min-height\s*:/s)
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).toMatch(
+      /\.saved-echo\.is-slot-empty\s*\{[\s\S]*?display:\s*none/s
+    )
+    expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(
       /\.saved-echo\.is-slot-empty\s*\{[\s\S]*?visibility:\s*hidden/s
     )
     expect(SELECTION_TOOLBAR_COMPONENT_CSS).not.toMatch(
