@@ -367,14 +367,14 @@ function excerptRowMemoDeps(row: ExcerptVaultListRow): unknown[] {
 }
 
 /**
- * 页脚：摘录恒显元信息行（手动无来源补「手动」→ 与有来源卡对称、等高零空底）；
- * 书签等仍按来源/备注有值才显。
+ * 页脚：平铺卡恒显（左来源 / 手动占位；右创建或收藏时刻）。
+ * 附注全文仍只在悬浮卡，列表不再挂「备注」短标签。
  */
 function showSourceFooter(row: ExcerptVaultListRow): boolean {
   if (row.kind === 'text_excerpt') {
     return true
   }
-  return Boolean(row.sourceUrl || row.domain || row.sourceLabel || row.note)
+  return Boolean(row.sourceUrl || row.domain || row.sourceLabel || row.savedAtLabel)
 }
 
 /** 页脚文案：域名优先，否则来源说明；摘录无来源时补手动占位。 */
@@ -386,6 +386,11 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
     return t('manual_excerpt_source_manual')
   }
   return null
+}
+
+/** 摘录无 URL/域名/说明 → 页脚「手动录入」占位（配 keyboard icon，同 favicon 14px）。 */
+function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
+  return row.kind === 'text_excerpt' && !row.sourceUrl && !row.domain && !row.sourceLabel
 }
 </script>
 
@@ -461,13 +466,20 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
                     fallback-icon="globe"
                     :size="14"
                   />
+                  <!-- 手动无来源：与 favicon 同位同尺，保多选勾选槽 -->
+                  <AppIcon
+                    v-else-if="isManualSourcePlaceholder(row)"
+                    name="keyboard"
+                    :size="14"
+                    class="lib-item-source-row__manual-icon"
+                  />
                   <p v-if="sourceFooterLabel(row)" class="lib-item-subtitle">
                     <VaultHighlightText :text="sourceFooterLabel(row)!" :terms="highlightTerms" />
                   </p>
                 </span>
-                <span v-if="row.note" class="lib-item-note-mark" aria-hidden="true">{{
-                  t('vault_hover_label_note')
-                }}</span>
+                <time v-if="row.savedAtLabel" class="lib-item-saved-at" :datetime="row.savedAt">{{
+                  row.savedAtLabel
+                }}</time>
               </div>
             </template>
           </AppVaultItemCard>

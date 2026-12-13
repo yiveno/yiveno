@@ -364,8 +364,10 @@ function handleSurfaceKeydown(event: KeyboardEvent): void {
   flex-shrink: 0;
 }
 
-/* 操作模式：盖住页脚 favicon，槽位几何不变（visibility 保占位） */
-.app-vault-item-card--detail-export :deep(.lib-item-source-row__origin .app-vault-item-favicon) {
+/* 操作模式：盖住页脚 favicon / 手动录入 icon，槽位几何不变（visibility 保占位） */
+.app-vault-item-card--detail-export :deep(.lib-item-source-row__origin .app-vault-item-favicon),
+.app-vault-item-card--detail-export
+  :deep(.lib-item-source-row__origin .lib-item-source-row__manual-icon) {
   visibility: hidden;
 }
 

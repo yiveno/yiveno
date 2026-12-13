@@ -1056,7 +1056,7 @@ Side Panel 内：有命中时按符合度排序交付邻域（**首屏 ≤5**；
 - **TextExcerpt**：`selectedText`（必填）；`pageTitle`（字符串，手动未知时写空字符串）；可选 `sourceUrl`（须为 URL）、`domain`（有则 min 1）、`sourceLabel`（非 URL 来源说明）、contextBefore/After、`origin`；捕获可选 `note` → `clues.note`（附注，≠ 独立 `note` 类型）；亦可事后 `UPDATE_MEMORY_NOTE`
   - **来源抽象（Normative）**：划词 / 框选截图 / 手动录入 / 自动提炼为等价来源类别；网页 URL、页标题、域名只是可选出处属性。**禁止**为无来源文本伪造 URL、域名或页标题。出处展示优先 `sourceLabel`，否则页标题 · 域名组合。
   - **手动录入（Normative）**：Vault 摘录 tab 页头「存一段文字」入口 → `CAPTURE_MANUAL_TEXT_EXCERPT`；正文上限 10_000；可选来源 trim 上限 200——能解析为 http(s) 则写 `sourceUrl`+派生 `domain`，其余写 `sourceLabel`（含 `example.com`、`javascript:` 等，**永不**生成 href）。`clues.title` 取正文首非空行截断 80；`pageTitle` 恒空。不经页面可存性检查、不触发框选或页预览截图。
-  - **展示（Normative）**：无强制标题；`selectedText` 为主内容；Vault 列表卡只承担识别（有附注时页脚右侧小字「备注」，不展开全文；footer = 有 `sourceUrl` 才 favicon +（域名或来源说明）；无 URL/域名/说明/附注则无页脚；类型只用 paint 区分、禁止标题前类型 icon；全部/摘录/书签三 tab 卡片几何同构）；附注全文 / 页名或来源说明 / 时间下沉悬浮卡与详情页。详情：域名与「打开原文」仅在有对应字段且 openable 时渲染；手动且无来源说明时元信息显示「手动录入」。用户自拟附注标题属后续能力，未上线前不得用页名冒充标题。
+  - **展示（Normative）**：无强制标题；`selectedText` 为主内容；Vault 列表卡只承担识别（footer 左：有 `sourceUrl` → favicon（14px）+（域名或来源说明）；摘录无 URL/域名/说明 → `keyboard` icon（同 14px）+「手动录入」占位；footer 右：创建时刻 `formatVaultSavedAt(createdAt)`；**禁止**平铺卡页脚再挂「备注」短标签；摘录恒显来源行保等高；类型只用 paint 区分、禁止标题前类型 icon；全部/摘录/书签三 tab 卡片几何同构）；附注全文 / 页名或来源说明 /「更新于」下沉悬浮卡与详情页（创建短标签已在列表页脚）。详情：域名与「打开原文」仅在有对应字段且 openable 时渲染；手动且无来源说明时元信息显示「手动录入」。用户自拟附注标题属后续能力，未上线前不得用页名冒充标题。
   - **召回（Normative）**：`clues.note` 为强线索字段（权重大于标题，计入主文命中加成）。Vault 关键词 / 倒排覆盖 `sourceLabel` 与 `clues.title`。
 
 ### 2.4 Clues

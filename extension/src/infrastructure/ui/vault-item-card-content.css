@@ -85,8 +85,23 @@
   min-width: 0;
 }
 
-/* 有备注时的页脚/行尾短标签（与域名同字号 muted） */
+/* 手动录入占位 icon：与页脚域名同 muted，几何同 favicon 14px */
+.lib-item-source-row__manual-icon {
+  flex-shrink: 0;
+  color: var(--on-surface-muted);
+}
+
+/* 有备注时的行尾短标签（书签树标题行；与域名同字号 muted） */
 .lib-item-note-mark {
+  flex-shrink: 0;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+}
+
+/* 平铺列表页脚右侧：创建/收藏时刻（取代原「备注」短标签位） */
+.lib-item-saved-at {
   flex-shrink: 0;
   font-size: var(--text-caption);
   line-height: var(--leading-snug);
