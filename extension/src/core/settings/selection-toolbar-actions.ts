@@ -124,3 +124,80 @@ export function resolveSelectionToolbarActionsForWrite(raw: unknown):
   }
   return { ok: true, actions: collected.actions }
 }
+
+/** 设置页动作行：可配置项或固定 find 说明。 */
+export type SelectionToolbarSettingsRow =
+  | {
+      kind: 'action'
+      action: SelectionToolbarActionConfig
+      /** 在可配置序列中能否上移 */
+      canMoveUp: boolean
+      /** 在可配置序列中能否下移 */
+      canMoveDown: boolean
+    }
+  | { kind: 'find' }
+
+/**
+ * 设置页展示序：可配置项按配置顺序，find 固定插在第二位（与浮层一致）。
+ */
+export function buildSelectionToolbarSettingsRows(
+  actions: readonly SelectionToolbarActionConfig[]
+): SelectionToolbarSettingsRow[] {
+  const sanitized = sanitizeSelectionToolbarActions(actions).actions
+  const rows: SelectionToolbarSettingsRow[] = []
+  for (let index = 0; index < sanitized.length; index += 1) {
+    // find 固定浮层第二位：插在第二条可配置动作之前
+    if (index === 1) {
+      rows.push({ kind: 'find' })
+    }
+    rows.push({
+      kind: 'action',
+      action: sanitized[index]!,
+      canMoveUp: index > 0,
+      canMoveDown: index < sanitized.length - 1
+    })
+  }
+  return rows
+}
+
+/**
+ * 切换单条可见性；全关则拒写（与 handler 同口径）。
+ */
+export function setSelectionToolbarActionVisible(
+  actions: readonly SelectionToolbarActionConfig[],
+  id: SelectionToolbarConfigurableActionId,
+  visible: boolean
+):
+  | { ok: true; actions: SelectionToolbarActionConfig[] }
+  | {
+      ok: false
+      reason: typeof SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN_REASON
+    } {
+  const next = sanitizeSelectionToolbarActions(actions).actions.map(action =>
+    action.id === id ? { ...action, visible } : { ...action }
+  )
+  return resolveSelectionToolbarActionsForWrite(next)
+}
+
+/**
+ * 在可配置序列中上/下移一条；越界返回 null（调用方应禁用按钮）。
+ */
+export function moveSelectionToolbarAction(
+  actions: readonly SelectionToolbarActionConfig[],
+  id: SelectionToolbarConfigurableActionId,
+  direction: 'up' | 'down'
+): SelectionToolbarActionConfig[] | null {
+  const ordered = sanitizeSelectionToolbarActions(actions).actions.map(action => ({ ...action }))
+  const index = ordered.findIndex(action => action.id === id)
+  if (index < 0) {
+    return null
+  }
+  const target = direction === 'up' ? index - 1 : index + 1
+  if (target < 0 || target >= ordered.length) {
+    return null
+  }
+  const current = ordered[index]!
+  ordered[index] = ordered[target]!
+  ordered[target] = current
+  return ordered
+}

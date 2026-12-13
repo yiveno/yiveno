@@ -117,7 +117,28 @@ function basePage(overrides: Record<string, unknown> = {}) {
     supportUrl: refOf('https://yiveno.com/faq#contact'),
     termsOfServiceUrl: refOf('https://yiveno.com/terms'),
     selectionToolbarEnabled: refOf(true),
+    selectionToolbarActions: refOf([
+      { id: 'save' as const, visible: true },
+      { id: 'note' as const, visible: true }
+    ]),
+    selectionToolbarSettingsRows: refOf([
+      {
+        kind: 'action' as const,
+        action: { id: 'save' as const, visible: true },
+        canMoveUp: false,
+        canMoveDown: true
+      },
+      { kind: 'find' as const },
+      {
+        kind: 'action' as const,
+        action: { id: 'note' as const, visible: true },
+        canMoveUp: true,
+        canMoveDown: false
+      }
+    ]),
+    selectionToolbarActionsDisabled: refOf(false),
     savingSelectionToolbar: refOf(false),
+    savingSelectionToolbarActions: refOf(false),
     chromeBookmarkSyncEnabled: refOf(false),
     savingChromeBookmarkSync: refOf(false),
     chromeBookmarkImportStatusKind: refOf('none'),
@@ -190,6 +211,8 @@ function basePage(overrides: Record<string, unknown> = {}) {
     handleRunIncrementalSync: vi.fn(),
     handleExportLocalMemory: vi.fn(),
     handleSelectionToolbarToggle: vi.fn(),
+    handleSelectionToolbarActionVisibility: vi.fn(),
+    handleSelectionToolbarActionMove: vi.fn(),
     handleChromeBookmarkSyncToggle: vi.fn(),
     handlePickRestoreBackupFile: vi.fn(),
     handleRestoreBackupFileSelected: vi.fn(),
@@ -560,18 +583,50 @@ describe('SettingsSectionPanels 加载占位契约', () => {
   it('capture pending：静态字段名在 DOM，开关禁用', async () => {
     const page = basePage({
       activeSection: refOf('capture'),
-      settingsState: refOf<LoadState>('loading')
+      settingsState: refOf<LoadState>('loading'),
+      selectionToolbarActionsDisabled: refOf(true)
     })
     const root = mountWithPage(page)
     await nextTick()
 
     expect(root.textContent).toContain('settings_toggle_selection_toolbar')
     expect(root.textContent).toContain('settings_capture_group_save')
+    expect(root.textContent).toContain('settings_selection_toolbar_action_save')
+    expect(root.textContent).toContain('settings_selection_toolbar_action_note')
+    expect(root.textContent).toContain('settings_selection_toolbar_action_find')
     const switches = root.querySelectorAll('.app-switch')
     expect(switches.length).toBeGreaterThan(0)
     for (const el of switches) {
       expect((el as HTMLButtonElement).disabled).toBe(true)
     }
+    const checkboxes = root.querySelectorAll(
+      '.settings-selection-toolbar-actions input[type="checkbox"]'
+    )
+    expect(checkboxes.length).toBe(2)
+    for (const el of checkboxes) {
+      expect((el as HTMLInputElement).disabled).toBe(true)
+    }
     expect(root.querySelector('.app-skeleton')).toBeNull()
+  })
+
+  it('capture：总开关关 → 动作列表禁用态同几何', async () => {
+    const page = basePage({
+      activeSection: refOf('capture'),
+      settingsState: refOf<LoadState>('ready'),
+      selectionToolbarEnabled: refOf(false),
+      selectionToolbarActionsDisabled: refOf(true)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('.settings-selection-toolbar-actions--disabled')).toBeTruthy()
+    expect(root.textContent).toContain('settings_selection_toolbar_action_find')
+    const checkboxes = root.querySelectorAll(
+      '.settings-selection-toolbar-actions input[type="checkbox"]'
+    )
+    expect(checkboxes.length).toBe(2)
+    for (const el of checkboxes) {
+      expect((el as HTMLInputElement).disabled).toBe(true)
+    }
   })
 })

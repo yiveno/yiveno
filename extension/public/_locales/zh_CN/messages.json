@@ -1793,7 +1793,28 @@
     "message": "划选时显示保存菜单"
   },
   "settings_toggle_selection_toolbar_hint": {
-    "message": "选中网页文字时，弹出保存按钮。"
+    "message": "选中网页文字时弹出保存菜单。下面可勾选要显示的动作，并调整顺序。"
+  },
+  "settings_selection_toolbar_actions_aria": {
+    "message": "划选菜单动作"
+  },
+  "settings_selection_toolbar_action_save": {
+    "message": "保存"
+  },
+  "settings_selection_toolbar_action_note": {
+    "message": "加附注"
+  },
+  "settings_selection_toolbar_action_find": {
+    "message": "用这段来找"
+  },
+  "settings_selection_toolbar_action_find_hint": {
+    "message": "固定在菜单中间，不能隐藏或改顺序。"
+  },
+  "settings_selection_toolbar_action_move_up": {
+    "message": "上移"
+  },
+  "settings_selection_toolbar_action_move_down": {
+    "message": "下移"
   },
   "settings_open_shortcuts_action": {
     "message": "打开浏览器快捷键设置"

@@ -1796,7 +1796,28 @@
     "message": "Show save menu on selection"
   },
   "settings_toggle_selection_toolbar_hint": {
-    "message": "Shows a save button when you select text on a web page."
+    "message": "Shows a save menu when you select text on a web page. Choose which actions appear and their order below."
+  },
+  "settings_selection_toolbar_actions_aria": {
+    "message": "Selection menu actions"
+  },
+  "settings_selection_toolbar_action_save": {
+    "message": "Save"
+  },
+  "settings_selection_toolbar_action_note": {
+    "message": "Add note"
+  },
+  "settings_selection_toolbar_action_find": {
+    "message": "Find with this"
+  },
+  "settings_selection_toolbar_action_find_hint": {
+    "message": "Always stays in the middle of the menu. You can’t hide or reorder it."
+  },
+  "settings_selection_toolbar_action_move_up": {
+    "message": "Move up"
+  },
+  "settings_selection_toolbar_action_move_down": {
+    "message": "Move down"
   },
   "settings_open_shortcuts_action": {
     "message": "Open browser shortcut settings"
