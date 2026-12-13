@@ -47,6 +47,7 @@ import {
 } from '@/content/selection-toolbar/selection-toolbar-logic'
 import {
   isSelectionToolbarStatusLocked,
+  shouldEvaluateSelectionWhileFeedback,
   type SelectionToolbarButtonState
 } from '@/content/selection-toolbar/selection-toolbar-guards'
 import { createSelectionToolbarScrollDismissHandler } from '@/content/selection-toolbar/selection-toolbar-scroll'
@@ -2244,24 +2245,48 @@ function handleRuntimeMessage(
   return true
 }
 
+/**
+ * 新选区抢占已保存/错误回执：取消收起与回响计时，撤提示，丢弃未展示完的回响。
+ * 不清理 lastPointerAnchor（菜单仍锚 mouseup 释放点）。
+ */
+function preemptStatusFeedbackForNewSelection(): void {
+  clearHideTimer()
+  // hideSavedFeedback → hideCaptureEcho：清 echo 计时 + savedFeedbackWindowOpen=false
+  // 迟到的 RESOLVE_CAPTURE_ECHO 因窗口已关被丢弃，不排队
+  hideSavedFeedback()
+  buttonState = 'idle'
+  setBusy(false)
+}
+
 function evaluateSelectionAndMaybeShow(): void {
   if (!ensureLiveContext()) {
     return
   }
-  // 保存反馈期间勿因选区变化重建/拆掉浮层
-  if (isStatusFeedbackLocked()) {
-    return
-  }
-  clearShowTimer()
 
   const selectedText = getSelectedText()
+  const hasValidNewSelection = shouldShowSelectionToolbar({
+    enabled: toolbarEnabled,
+    selectedText,
+    isSavablePage: isSavablePageUrl(window.location.href)
+  })
+
+  // 已保存/回响：新有效选区抢占；无新选区或附注输入中保持回执（意图优先于回执）
   if (
-    !shouldShowSelectionToolbar({
-      enabled: toolbarEnabled,
-      selectedText,
-      isSavablePage: isSavablePageUrl(window.location.href)
+    !shouldEvaluateSelectionWhileFeedback({
+      buttonState,
+      uiMode,
+      hasValidNewSelection
     })
   ) {
+    return
+  }
+  if (isStatusFeedbackLocked()) {
+    preemptStatusFeedbackForNewSelection()
+  }
+
+  clearShowTimer()
+
+  if (!hasValidNewSelection) {
     hideToolbar()
     return
   }
@@ -2272,7 +2297,8 @@ function evaluateSelectionAndMaybeShow(): void {
   showTimer = setTimeout(() => {
     showTimer = null
     runGuarded(() => {
-      if (isStatusFeedbackLocked()) {
+      // delay 内若又进入 saving，勿打断；saved/error 已在入口抢占清掉
+      if (buttonState === 'saving') {
         return
       }
       const latestText = getSelectedText()
