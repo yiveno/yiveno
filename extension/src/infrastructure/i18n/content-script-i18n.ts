@@ -66,7 +66,7 @@ const MEMORY_ERROR_KEYS = {
   MEMORY_OPERATION_FAILED: 'error_memory_operation_failed',
   CAPTURE_UNSAVABLE_PAGE: 'error_capture_unsavable_page',
   CAPTURE_EMPTY_SELECTION: 'error_capture_empty_selection',
-  BOOKMARK_INGEST_DISABLED: 'error_bookmark_ingest_disabled',
+  BOOKMARK_SYNC_DISABLED: 'error_bookmark_sync_disabled',
   DETAIL_EXPORT_INVALID_COUNT: 'error_detail_export_invalid_count',
   DETAIL_EXPORT_ITEM_NOT_FOUND: 'error_detail_export_item_not_found',
   DETAIL_EXPORT_OPERATION_FAILED: 'error_detail_export_operation_failed',

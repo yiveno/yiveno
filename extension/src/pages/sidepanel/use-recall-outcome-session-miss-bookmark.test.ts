@@ -36,7 +36,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
       clue: 'youtube'
     })
     expect(copy.text).toBe(`${BASE_MISS} ${PREFIX}${LINK}${SUFFIX}`)
-    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
+    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBe(true)
   })
 
   it('ready + 0 书签 + importing → 追加导入中段（无链）', () => {
@@ -53,7 +53,7 @@ describe('resolveMissAssistantCopy · 书签语料为空追加段', () => {
       clue: 'youtube'
     })
     expect(copy.text).toBe(`${BASE_MISS} ${IMPORTING}`)
-    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBeFalsy()
+    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBeFalsy()
   })
 
   it('ready + 0 书签 + sync_on_empty → 不追加', () => {

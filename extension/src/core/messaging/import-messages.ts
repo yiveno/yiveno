@@ -21,13 +21,20 @@ export const ImportErrorCodeSchema = z.enum([
 
 export type ImportErrorCode = z.infer<typeof ImportErrorCodeSchema>
 
-/** 查询 Chrome 书签导入进度。 */
+/**
+ * 查询 Chrome 书签同步首次全量进度。
+ * 消息 type 字面保留 IMPORT_STATUS（载荷仍为 ChromeBookmarkImportState 进度机；
+ * 用户面文案已是 sync；改 type 字面收益仅标签、blast 大 → 批 5 登记保留）。
+ */
 export type GetChromeBookmarkImportStatusMessage = {
   scope: BackgroundMessageScope
   type: 'GET_CHROME_BOOKMARK_IMPORT_STATUS'
 }
 
-/** 重新跑 Chrome 书签一次性导入 / ensure（Settings「重新导入」）。 */
+/**
+ * 触发 / 续跑书签 ensure（Vault 重试、开 sync 后内部 ensure）。
+ * 消息 type 字面保留 IMPORTED（同上；非用户面「重新导入」按钮）。
+ */
 export type EnsureChromeBookmarksImportedMessage = {
   scope: BackgroundMessageScope
   type: 'ENSURE_CHROME_BOOKMARKS_IMPORTED'

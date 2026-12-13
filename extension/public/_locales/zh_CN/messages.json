@@ -2458,7 +2458,7 @@
   "vault_bookmark_import_retry": {
     "message": "重试同步"
   },
-  "vault_bookmark_import_ingest_off": {
+  "vault_bookmark_sync_off": {
     "message": "书签同步未开启。请在设置 → 保存中开启同步，然后再试。"
   },
   "vault_bookmark_unsynced": {
@@ -2712,7 +2712,7 @@
   "error_capture_empty_selection": {
     "message": "选区为空。请重新选中文字后再保存。"
   },
-  "error_bookmark_ingest_disabled": {
+  "error_bookmark_sync_disabled": {
     "message": "「同步本浏览器书签到本机金库」已关闭。请在设置 → 保存 中开启。"
   },
   "error_import_status_read_failed": {

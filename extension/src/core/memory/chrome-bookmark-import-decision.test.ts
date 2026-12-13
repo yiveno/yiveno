@@ -9,14 +9,14 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('completed → completed（ingest 关亦同）', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         importStatus: 'completed',
         skipped: false
       })
     ).toBe('completed')
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         importStatus: 'completed',
         skipped: true
       })
@@ -26,14 +26,14 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('running → importing（ingest 关亦同）', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         importStatus: 'running',
         skipped: false
       })
     ).toBe('importing')
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: true,
+        syncEnabled: true,
         importStatus: 'running',
         skipped: true
       })
@@ -43,14 +43,14 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('failed 优先于 skipped', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         importStatus: 'failed',
         skipped: true
       })
     ).toBe('failed')
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: true,
+        syncEnabled: true,
         importStatus: 'failed',
         skipped: false
       })
@@ -60,7 +60,7 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('pending + ingest 开 → waiting', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: true,
+        syncEnabled: true,
         importStatus: 'pending',
         skipped: false
       })
@@ -70,7 +70,7 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('null + ingest 开 → waiting（覆盖无落盘）', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: true,
+        syncEnabled: true,
         importStatus: null,
         skipped: true
       })
@@ -80,7 +80,7 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('pending + ingest 关 + skipped → skipped', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         importStatus: 'pending',
         skipped: true
       })
@@ -90,14 +90,14 @@ describe('resolveChromeBookmarkImportDecision', () => {
   it('无状态且未跳过 → not_chosen', () => {
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         importStatus: null,
         skipped: false
       })
     ).toBe('not_chosen')
     expect(
       resolveChromeBookmarkImportDecision({
-        ingestEnabled: false,
+        syncEnabled: false,
         skipped: false
       })
     ).toBe('not_chosen')

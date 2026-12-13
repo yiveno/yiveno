@@ -234,7 +234,7 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
 
     expect(copy.text).toContain('Nothing saved yet')
     expect(copy.text).toContain('Sync bookmarks')
-    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
+    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBe(true)
     expect(copy.text).not.toBe('Nothing close enough turned up.')
   })
 })

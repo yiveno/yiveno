@@ -184,8 +184,6 @@ export function useSettingsPage() {
   const savingCaptureEcho = ref(false)
   const voiceResultNotificationEnabled = ref(true)
   const savingVoiceResultNotification = ref(false)
-  /** 只读：是否已授权一次性导入（导入动作分支用；入口显隐改绑库存）。 */
-  const chromeBookmarkIngestEnabled = ref(false)
   const chromeBookmarkSyncEnabled = ref(false)
   /** 库内活跃书签条数；null=未知（未加载/失败）。入口显隐与 completed 文案绑此值。 */
   const bookmarkInventoryCount = ref<number | null>(null)
@@ -745,7 +743,6 @@ export function useSettingsPage() {
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
-      chromeBookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
       chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
       aiFeaturesEnabled.value = response.settings.aiFeaturesEnabled
       contentExtractEnabled.value = response.settings.contentExtractEnabled
@@ -864,7 +861,6 @@ export function useSettingsPage() {
       }
 
       chromeBookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
-      chromeBookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
       await loadChromeBookmarkImportStatus()
       const status = chromeBookmarkImportState.value?.status
       if (nextValue && (status === 'running' || status === 'pending')) {
@@ -2239,7 +2235,6 @@ export function useSettingsPage() {
         confirmDialogError.value = tAccountSyncError(response.errorCode)
         return false
       }
-      chromeBookmarkIngestEnabled.value = false
       chromeBookmarkSyncEnabled.value = false
       if (response.syncDisabled) {
         syncEnabled.value = false
@@ -2558,7 +2553,6 @@ export function useSettingsPage() {
     contentExtractEnabled,
     contentExtractBeyondScanCapVisible,
     awaitingShortcutsReturn,
-    chromeBookmarkIngestEnabled,
     chromeBookmarkImportStatusCopy,
     chromeBookmarkImportStatusKind,
     chromeBookmarkImportProgressValue,

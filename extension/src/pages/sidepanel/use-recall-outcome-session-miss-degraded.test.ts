@@ -87,7 +87,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
       clue: 'new bookmark'
     })
     expect(copy.text).toBe(`${BASE_MISS} Also: 3 new bookmarks. Please ${BOOKMARK_LINK}${SUFFIX}`)
-    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
+    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBe(true)
   })
 
   it('降级 + stale 同时出现', () => {
@@ -101,7 +101,7 @@ describe('resolveMissAssistantCopy · 降级 + stale', () => {
     expect(copy.text).toContain(AI_LINK)
     expect(copy.text).toContain('Also: 2 new bookmarks')
     expect(copy.textSegments?.some(s => s.kind === 'open_ai_settings')).toBe(true)
-    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
+    expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBe(true)
   })
 
   it('两者都不成立 → 不追加', () => {

@@ -47,21 +47,21 @@ import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 
 /**
- * Settings「重新导入」：跑 ensure（ingest 已开时 bulk；
- * completed 且库存 0 时重跑 bulk；其余 completed 时 finalize）。
+ * 书签 ensure（Vault 重试 / 内部续跑）：sync 门禁由 service 查；
+ * completed 且库存 0 时重跑 bulk；其余 completed 时 finalize。
  */
 export async function handleEnsureChromeBookmarksImported(): Promise<EnsureChromeBookmarksImportedResponse> {
-  const startedAt = flowStart('Import', '重新导入 Chrome 书签')
+  const startedAt = flowStart('Import', 'ensure Chrome 书签同步')
   try {
     const state = await ensureChromeBookmarksImported({ rerunWhenInventoryEmpty: true })
-    flowOk('Import', '重新导入 Chrome 书签', startedAt, {
+    flowOk('Import', 'ensure Chrome 书签同步', startedAt, {
       status: state.status,
       importedCount: state.importedCount,
       totalCount: state.totalCount ?? null
     })
     return { ok: true, state }
   } catch (error) {
-    flowFail('Import', '重新导入 Chrome 书签', startedAt, error)
+    flowFail('Import', 'ensure Chrome 书签同步', startedAt, error)
     return {
       ok: false,
       errorCode: 'IMPORT_STATUS_READ_FAILED',

@@ -305,7 +305,7 @@ export function useRecallOutcomeSession(
         segments.push(
           { kind: 'text', text: t('popup_miss_bookmarks_not_imported_prefix') },
           {
-            kind: 'open_bookmark_ingest_settings',
+            kind: 'open_bookmark_sync_settings',
             text: t('popup_empty_import_bookmarks')
           },
           { kind: 'text', text: t('popup_miss_bookmarks_not_imported_suffix') }
@@ -332,7 +332,7 @@ export function useRecallOutcomeSession(
           text: t('popup_miss_bookmarks_stale_prefix', [String(unsynced)])
         },
         {
-          kind: 'open_bookmark_ingest_settings',
+          kind: 'open_bookmark_sync_settings',
           text: t('popup_empty_import_bookmarks')
         },
         { kind: 'text', text: t('popup_miss_bookmarks_not_imported_suffix') }

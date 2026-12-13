@@ -1,23 +1,23 @@
 /**
- * Chrome 书签一次性导入：准备界面决策态与冷启动 Gate import 步可见性。
+ * Chrome 书签同步同意决策：准备界面决策态与冷启动 Gate import 步可见性。
  * 纯函数；无 storage / Chrome 依赖。
  */
 
-/** 准备界面书签导入决策（由开关 × 导入状态 × 跳过标记派生）。 */
+/** 准备界面书签同步决策（由 sync 开关 × 首次全量状态 × 跳过标记派生）。 */
 export type ChromeBookmarkImportDecisionState =
   | 'not_chosen' // 尚未选同意或跳过
   | 'skipped' // 用户跳过
-  | 'waiting' // 已开 ingest，等待导入进度落盘
-  | 'importing' // 导入进行中
-  | 'completed' // 导入完成
-  | 'failed' // 导入失败
+  | 'waiting' // 已开 sync，等待首次全量进度落盘
+  | 'importing' // 首次全量进行中
+  | 'completed' // 首次全量完成
+  | 'failed' // 首次全量失败
 
 /**
- * 由 ingest 开关、导入状态与跳过标记推导决策态。
- * 判定顺序写死：completed → running → failed → ingestEnabled(waiting) → skipped → not_chosen。
+ * 由 sync 开关、首次全量状态与跳过标记推导决策态。
+ * 判定顺序写死：completed → running → failed → syncEnabled(waiting) → skipped → not_chosen。
  */
 export function resolveChromeBookmarkImportDecision(input: {
-  ingestEnabled: boolean
+  syncEnabled: boolean
   importStatus?: 'pending' | 'running' | 'completed' | 'failed' | null
   skipped: boolean
 }): ChromeBookmarkImportDecisionState {
@@ -31,7 +31,7 @@ export function resolveChromeBookmarkImportDecision(input: {
   if (status === 'failed') {
     return 'failed'
   }
-  if (input.ingestEnabled) {
+  if (input.syncEnabled) {
     // pending 与 null 均算等待真实进度
     return 'waiting'
   }

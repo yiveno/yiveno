@@ -489,7 +489,7 @@ export async function getRegionPreview(
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
 }
 
-/** 查询 Chrome 书签导入进度。 */
+/** 查询 Chrome 书签同步首次全量进度（消息 type 字面见 import-messages 保留理由）。 */
 export async function fetchChromeBookmarkImportStatus(): Promise<ChromeBookmarkImportStatusResponse> {
   const message: GetChromeBookmarkImportStatusMessage = {
     scope: 'background',
@@ -498,7 +498,7 @@ export async function fetchChromeBookmarkImportStatus(): Promise<ChromeBookmarkI
   return sendBackgroundMessage<ChromeBookmarkImportStatusResponse>(message)
 }
 
-/** Settings：重新导入 Chrome 书签（ensure）。 */
+/** Vault 重试 / 内部 ensure：续跑书签首次全量（非用户面「重新导入」按钮）。 */
 export async function ensureChromeBookmarksImportedMessage(): Promise<EnsureChromeBookmarksImportedResponse> {
   const message: EnsureChromeBookmarksImportedMessage = {
     scope: 'background',

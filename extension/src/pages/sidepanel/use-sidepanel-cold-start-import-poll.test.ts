@@ -189,7 +189,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
   it('ingest 开 + import completed：probe 不启轮询，且不产生循环', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: true }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: true }
     })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({
       ok: true,
@@ -225,7 +225,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
   it('ingest 开 + import running：轮询启动，completed 后停且只 probe 一次', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: true }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: true }
     })
     fetchChromeBookmarkImportStatusMock
       .mockResolvedValueOnce({ ok: true, state: runningImport() })
@@ -261,7 +261,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
   it('ingest 关：probe 不启导入轮询', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({
       ok: true,
@@ -277,13 +277,13 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     await flushMicrotasks()
 
     expect(fetchChromeBookmarkImportStatusMock.mock.calls.length).toBe(0)
-    expect(harness.api.bookmarkIngestEnabled.value).toBe(false)
+    expect(harness.api.bookmarkSyncEnabled.value).toBe(false)
   })
 
   it('导入：请求未 resolve 时推进不堆叠；resolve 后按 500ms 调度', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: true }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: true }
     })
     const first = deferred<{ ok: true; state: ChromeBookmarkImportState }>()
     fetchChromeBookmarkImportStatusMock
@@ -315,7 +315,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
   it('导入：completed 后停止且同一快照只 probe 一次', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: true }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: true }
     })
     fetchChromeBookmarkImportStatusMock
       .mockResolvedValueOnce({ ok: true, state: runningImport() })
@@ -346,7 +346,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     })
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     // 初始空库 + 旧 completed(0)；storage 变更后读到新 importedCount
     listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
@@ -390,7 +390,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
   it('首存 true→false 且有库存：鼓励只触发一次并 mark', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({
@@ -427,7 +427,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     readFirstDataEncouragementShownMock.mockResolvedValue(true)
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     listMemoryItemsMock.mockResolvedValue({ ok: true, items: [], total: 0 })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({
@@ -458,7 +458,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     })
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({
       ok: true,
@@ -473,7 +473,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
 
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({
       ok: true,
@@ -483,7 +483,7 @@ describe('useSidepanelColdStart · 导入轮询 / probe 死循环', () => {
     harness.api.handleVaultMembershipStorageChanged(
       {
         [USER_SETTINGS_STORAGE_KEY]: {
-          newValue: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+          newValue: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
         }
       },
       'local'
@@ -510,7 +510,7 @@ describe('useSidepanelColdStart · 冷启动状态轮询单飞 / 退避', () => 
     fetchBookmarkSyncStalenessMock.mockResolvedValue({ ok: true, unsyncedCount: 0 })
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
-      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkIngestEnabled: false }
+      settings: { ...DEFAULT_USER_SETTINGS, chromeBookmarkSyncEnabled: false }
     })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({ ok: true, state: null })
   })

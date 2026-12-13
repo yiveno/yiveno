@@ -2461,7 +2461,7 @@
   "vault_bookmark_import_retry": {
     "message": "Retry sync"
   },
-  "vault_bookmark_import_ingest_off": {
+  "vault_bookmark_sync_off": {
     "message": "Bookmark sync is off. Turn it on in Settings → Capture, then try again."
   },
   "vault_bookmark_unsynced": {
@@ -2715,7 +2715,7 @@
   "error_capture_empty_selection": {
     "message": "Selection is empty. Select text again, then save."
   },
-  "error_bookmark_ingest_disabled": {
+  "error_bookmark_sync_disabled": {
     "message": "“Sync browser bookmarks to your local vault” is off. Turn it on in Settings → Capture."
   },
   "error_import_status_read_failed": {

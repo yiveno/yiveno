@@ -731,7 +731,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             <template v-if="turn.textSegments && turn.textSegments.length > 0">
               <template v-for="(segment, segmentIndex) in turn.textSegments">
                 <button
-                  v-if="segment.kind === 'open_bookmark_ingest_settings'"
+                  v-if="segment.kind === 'open_bookmark_sync_settings'"
                   :key="`bookmark-${segmentIndex}`"
                   type="button"
                   class="assistant-turn-inline-link"
@@ -986,7 +986,7 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
             <template v-if="turn.textSegments && turn.textSegments.length > 0">
               <template v-for="(segment, segmentIndex) in turn.textSegments">
                 <button
-                  v-if="segment.kind === 'open_bookmark_ingest_settings'"
+                  v-if="segment.kind === 'open_bookmark_sync_settings'"
                   :key="`after-bookmark-${segmentIndex}`"
                   type="button"
                   class="assistant-turn-inline-link"

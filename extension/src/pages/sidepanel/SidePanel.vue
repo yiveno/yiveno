@@ -265,7 +265,7 @@ const {
   handleOpenAiSettings,
   handleOpenAccountSettings,
   probeMemoryVault,
-  refreshBookmarkIngestSetting,
+  refreshBookmarkSyncSetting,
   refreshBookmarkImportSkipped,
   startImportPolling,
   stopImportPolling,
@@ -1870,7 +1870,7 @@ function handleSidePanelVisibilityChange(): void {
   void loadGreetingIdentity()
   void loadPreferredName()
   void refreshPageContextDomain()
-  void refreshBookmarkIngestSetting()
+  void refreshBookmarkSyncSetting()
   void refreshBookmarkImportSkipped()
   void probeMemoryVault()
 }
@@ -1968,7 +1968,7 @@ onMounted(() => {
   void loadFirstSaveState()
   void refreshGettingStartedTabOpen()
   void probeMemoryVault()
-  void refreshBookmarkIngestSetting()
+  void refreshBookmarkSyncSetting()
   void refreshBookmarkImportSkipped()
   void refreshPageContextDomain()
   startImportPolling()
@@ -2278,7 +2278,7 @@ onUnmounted(() => {
                   >
                     <template v-for="(segment, segmentIndex) in idleEmptyCopy.bodySegments">
                       <button
-                        v-if="segment.kind === 'open_bookmark_ingest_settings'"
+                        v-if="segment.kind === 'open_bookmark_sync_settings'"
                         :key="`bookmark-${segmentIndex}`"
                         type="button"
                         class="recall-empty-inline-link"

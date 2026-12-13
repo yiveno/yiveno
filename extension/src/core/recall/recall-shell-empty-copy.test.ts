@@ -17,7 +17,7 @@ describe('resolveRecallShellBookmarkFuel', () => {
   it('开关关 → sync_off（忽略导入状态）', () => {
     expect(
       resolveRecallShellBookmarkFuel({
-        bookmarkIngestEnabled: false,
+        bookmarkSyncEnabled: false,
         importStatus: 'running'
       })
     ).toBe('sync_off')
@@ -26,13 +26,13 @@ describe('resolveRecallShellBookmarkFuel', () => {
   it('开关开 + pending/running → importing', () => {
     expect(
       resolveRecallShellBookmarkFuel({
-        bookmarkIngestEnabled: true,
+        bookmarkSyncEnabled: true,
         importStatus: 'pending'
       })
     ).toBe('importing')
     expect(
       resolveRecallShellBookmarkFuel({
-        bookmarkIngestEnabled: true,
+        bookmarkSyncEnabled: true,
         importStatus: 'running'
       })
     ).toBe('importing')
@@ -41,13 +41,13 @@ describe('resolveRecallShellBookmarkFuel', () => {
   it('开关开 + 终态/无状态 → sync_on_empty', () => {
     expect(
       resolveRecallShellBookmarkFuel({
-        bookmarkIngestEnabled: true,
+        bookmarkSyncEnabled: true,
         importStatus: 'completed'
       })
     ).toBe('sync_on_empty')
     expect(
       resolveRecallShellBookmarkFuel({
-        bookmarkIngestEnabled: true,
+        bookmarkSyncEnabled: true,
         importStatus: null
       })
     ).toBe('sync_on_empty')
@@ -64,7 +64,7 @@ describe('recall-shell-empty-copy', () => {
     expect(copy?.body).toMatch(/highlight|save/i)
     expect(copy?.body).toMatch(/find/i)
     expect(copy?.body).not.toMatch(FORBIDDEN)
-    expect(copy?.bodySegments?.some(s => s.kind === 'open_bookmark_ingest_settings')).toBe(true)
+    expect(copy?.bodySegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBe(true)
     // en 前缀为故意单空格；不得被 pushTextSegment 当「空白」丢弃
     expect(copy?.bodySegments?.[0]).toEqual({ kind: 'text', text: ' ' })
     expect(copy?.body.startsWith(' Sync bookmarks')).toBe(true)
@@ -308,7 +308,7 @@ describe('recall-shell-empty-copy', () => {
     expect(copy.title).toBe('Nothing saved yet')
     expect(copy.body).toMatch(/empty|import|excerpt|bookmark/i)
     expect(copy.body).not.toMatch(FORBIDDEN)
-    const link = copy.bodySegments?.find(s => s.kind === 'open_bookmark_ingest_settings')
+    const link = copy.bodySegments?.find(s => s.kind === 'open_bookmark_sync_settings')
     expect(link?.text).toBe('Sync bookmarks')
     // 前缀尾空格须保留，否则链钮会贴上句号
     expect(copy.bodySegments?.[0]).toEqual({

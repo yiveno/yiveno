@@ -157,7 +157,7 @@ export type UseSidepanelColdStartOptions = {
 
 export type UseSidepanelColdStartResult = {
   importState: Ref<ChromeBookmarkImportState | null>
-  bookmarkIngestEnabled: Ref<boolean>
+  bookmarkSyncEnabled: Ref<boolean>
   /** 用户是否已跳过书签导入（storage 标记）。 */
   bookmarkImportSkipped: Ref<boolean>
   /** 首存决策卡派生态。 */
@@ -227,7 +227,7 @@ export type UseSidepanelColdStartResult = {
   aiFeaturesEnabled: Ref<boolean | null>
   /** 同步关时未进库书签数；探测失败为 null。 */
   unsyncedBookmarkCount: Ref<number | null>
-  refreshBookmarkIngestSetting: () => Promise<void>
+  refreshBookmarkSyncSetting: () => Promise<void>
   /** 刷新书签导入跳过标记。 */
   refreshBookmarkImportSkipped: () => Promise<void>
   startImportPolling: () => void
@@ -249,7 +249,7 @@ export function useSidepanelColdStart(
 
   const importState = ref<ChromeBookmarkImportState | null>(null)
   /** 书签同步开关（空库文案分流；默认关与 UserSettings 一致）。 */
-  const bookmarkIngestEnabled = ref(false)
+  const bookmarkSyncEnabled = ref(false)
   /** 书签导入「先跳过」持久标记。 */
   const bookmarkImportSkipped = ref(false)
   const coldStartState = ref<ColdStartPipelineState | null>(null)
@@ -508,9 +508,9 @@ export function useSidepanelColdStart(
     }
     if (settingsOrImportTouched) {
       // 一次性导入可能已 completed：须直接 startImportPolling 读最新 importedCount，
-      // 不能只靠 refreshBookmarkIngestSetting（终态不会启轮询）。
+      // 不能只靠 refreshBookmarkSyncSetting（终态不会启轮询）。
       void refreshBookmarkImportSkipped()
-      void refreshBookmarkIngestSetting()
+      void refreshBookmarkSyncSetting()
       startImportPolling()
       void probeMemoryVault()
     }
@@ -627,7 +627,7 @@ export function useSidepanelColdStart(
    */
   const bookmarkFuel = computed(() =>
     resolveRecallShellBookmarkFuel({
-      bookmarkIngestEnabled: bookmarkIngestEnabled.value,
+      bookmarkSyncEnabled: bookmarkSyncEnabled.value,
       importStatus: importState.value?.status ?? null
     })
   )
@@ -635,7 +635,7 @@ export function useSidepanelColdStart(
   /** 首存决策卡：开关 × 导入状态 × 跳过标记。 */
   const bookmarkImportDecision = computed((): ChromeBookmarkImportDecisionState =>
     resolveChromeBookmarkImportDecision({
-      ingestEnabled: bookmarkIngestEnabled.value,
+      syncEnabled: bookmarkSyncEnabled.value,
       importStatus: importState.value?.status ?? null,
       skipped: bookmarkImportSkipped.value
     })
@@ -808,10 +808,10 @@ export function useSidepanelColdStart(
       }
       if (settingsResponse.ok) {
         aiFeaturesEnabled.value = settingsResponse.settings.aiFeaturesEnabled
-        bookmarkIngestEnabled.value = settingsResponse.settings.chromeBookmarkIngestEnabled
+        bookmarkSyncEnabled.value = settingsResponse.settings.chromeBookmarkSyncEnabled
         // 仅 running/pending 启轮询；completed/failed/无记录为终态，禁止与 refresh 互重启
         if (
-          bookmarkIngestEnabled.value &&
+          bookmarkSyncEnabled.value &&
           !importPollActive &&
           isChromeBookmarkImportInProgress(importState.value)
         ) {
@@ -836,16 +836,16 @@ export function useSidepanelColdStart(
   }
 
   /** 读取书签同步开关；失败保持现值，不阻塞空态。 */
-  async function refreshBookmarkIngestSetting(): Promise<void> {
+  async function refreshBookmarkSyncSetting(): Promise<void> {
     try {
       const response = await fetchUserSettings()
       if (!response.ok) {
         return
       }
-      bookmarkIngestEnabled.value = response.settings.chromeBookmarkIngestEnabled
+      bookmarkSyncEnabled.value = response.settings.chromeBookmarkSyncEnabled
       aiFeaturesEnabled.value = response.settings.aiFeaturesEnabled
       // 用户在 GS 刚打开开关时，确保导入轮询已启动（终态 completed/failed 不启）
-      if (bookmarkIngestEnabled.value && !importPollActive) {
+      if (bookmarkSyncEnabled.value && !importPollActive) {
         const status = importState.value?.status
         if (status !== 'completed' && status !== 'failed') {
           startImportPolling()
@@ -1128,7 +1128,7 @@ export function useSidepanelColdStart(
 
   return {
     importState,
-    bookmarkIngestEnabled,
+    bookmarkSyncEnabled,
     bookmarkImportSkipped,
     bookmarkImportDecision,
     coldStartImportStepState,
@@ -1173,7 +1173,7 @@ export function useSidepanelColdStart(
     handleOpenAiSettings,
     handleOpenAccountSettings,
     probeMemoryVault,
-    refreshBookmarkIngestSetting,
+    refreshBookmarkSyncSetting,
     refreshBookmarkImportSkipped,
     startImportPolling,
     stopImportPolling,

@@ -30,7 +30,7 @@ export type RecallShellBookmarkFuel =
 /** 空态正文片段：可内嵌「打开 Settings 书签同步 / 帮助区」等链接。 */
 export type RecallShellTextSegment =
   | { kind: 'text'; text: string }
-  | { kind: 'open_bookmark_ingest_settings'; text: string }
+  | { kind: 'open_bookmark_sync_settings'; text: string }
   | { kind: 'open_behavior_import_settings'; text: string }
   | { kind: 'open_ai_settings'; text: string }
   | { kind: 'open_account_settings'; text: string }
@@ -60,13 +60,13 @@ function joinTextSegments(segments: RecallShellTextSegment[]): string {
 /**
  * 由同步开关 + 导入/全量状态推导空库燃料态。
  * 开关关时忽略进度状态（避免从未同步的残留 pending 误导文案）。
- * 入参名仍用 bookmarkIngestEnabled（与 sync 连带；service 门禁收敛见批 4）。
+ * 入参 bookmarkSyncEnabled = Settings/权威同步开关（ADR-031）。
  */
 export function resolveRecallShellBookmarkFuel(input: {
-  bookmarkIngestEnabled: boolean
+  bookmarkSyncEnabled: boolean
   importStatus?: 'pending' | 'running' | 'completed' | 'failed' | null | undefined
 }): RecallShellBookmarkFuel {
-  if (!input.bookmarkIngestEnabled) {
+  if (!input.bookmarkSyncEnabled) {
     return 'sync_off'
   }
   if (input.importStatus === 'running' || input.importStatus === 'pending') {
@@ -108,7 +108,7 @@ function idleSyncOffSegments(translate: TranslateFn): RecallShellTextSegment[] {
   const segments: RecallShellTextSegment[] = []
   pushTextSegment(segments, translate('popup_empty_no_memory_body_prefix'))
   segments.push({
-    kind: 'open_bookmark_ingest_settings',
+    kind: 'open_bookmark_sync_settings',
     text: translate('popup_empty_import_bookmarks')
   })
   pushTextSegment(segments, translate('popup_empty_no_memory_body_suffix'))
@@ -120,7 +120,7 @@ function noMatchSyncOffSegments(translate: TranslateFn): RecallShellTextSegment[
   const segments: RecallShellTextSegment[] = []
   pushTextSegment(segments, translate('popup_empty_vault_empty_body_prefix'))
   segments.push({
-    kind: 'open_bookmark_ingest_settings',
+    kind: 'open_bookmark_sync_settings',
     text: translate('popup_empty_import_bookmarks')
   })
   pushTextSegment(segments, translate('popup_empty_vault_empty_body_suffix'))

@@ -769,7 +769,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 - 静态标题 / 字段名 / 说明 / 按钮（§5.6 规则 1）
 - 与最终版式无关的通用列表/卡片/整页骨架（§5.6 规则 4；Settings 使用情况栏整页通用骨架 = 反例）
 - 单个异步数字/短文本位 → **数值位同几何占位**，不必上骨架组合（§5.6 规则 2）
-- 静默刷新 / 列表内容刷新等待（§6.2.11）；按钮 busy（`AppButton` busy）；**有确定百分比的长任务**进度条（`AppLinearProgress`，如书签导入）
+- 静默刷新 / 列表内容刷新等待（§6.2.11）；按钮 busy（`AppButton` busy）；**有确定百分比的长任务**进度条（`AppLinearProgress`，如书签同步首次全量）
 
 **原语：** 单块占位——`width` / `height` / `radius` 可配（默认宽 `100%`、高 `1rem`、圆角 `--radius-sm`）。微光扫过；`prefers-reduced-motion: reduce` 时取消动画，保留静态底。`aria-hidden`（可访问名由外层视觉隐藏的 `role="status"` 文案承担；**禁止**可见「加载中」）。
 
@@ -826,7 +826,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | `VaultResultContent` 模糊遮罩 + `loader_circle`（`listRefreshing`） | **保留组件能力**；切 tab / 查询 / `refreshFlatListSilent` **不**置 `excerptListLoading`；仅未来 ready 下显式长任务可 opt-in |
 | 首屏 `loadState=loading` 列表骨架                                   | **保留**：镜像终态平铺卡 / 树行                                                                                             |
 | 平铺底部 `loadingMoreExcerpts`                                      | **保留**：行内读屏 status，非遮罩                                                                                           |
-| 书签导入 `AppLinearProgress`                                        | **保留**：确定进度长任务                                                                                                    |
+| 书签同步首次全量 `AppLinearProgress`                                | **保留**：确定进度长任务（Settings / GS；ADR-031）                                                                          |
 | 批量删除 `AppConfirmModal` `:loading`                               | **保留**：确认框 busy，非列表遮罩                                                                                           |
 | 手动摘录弹窗 `saving`                                               | **保留**：表单提交 busy                                                                                                     |
 

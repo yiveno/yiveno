@@ -309,7 +309,7 @@ sequenceDiagram
 
 > **本图范围：** Chrome 书签树 → 本机 `MemoryItem type=bookmark` → 倒排可检索。  
 > **不是**划词 `CAPTURE_TEXT_EXCERPT`；**不是** Pro **云同步**（ADR-017 书签不上云；模块名 `*-bookmark-sync*` ≠ Cloud Sync）。  
-> **权限：** manifest `"bookmarks"`；写路径须 `chromeBookmarkIngestEnabled`（默认关；GS Import / Settings 开灌库）。
+> **权限：** manifest `"bookmarks"`；写路径须 `chromeBookmarkSyncEnabled`（默认关；ADR-031 单一同步；GS / Settings 开同步 → 内部 ensure + 跟随）。
 
 **关键点**
 
@@ -322,9 +322,9 @@ sequenceDiagram
 | 增量   | `bookmarks.onCreated/Changed/Removed/Moved`；导入未完成 → session pending；完成后才直写                                                                                                                                            |
 | 对账   | holes reconcile（只补缺）；full repair（upsert 全叶子 + 软删孤儿；无 `chromeBookmarkId` 第三方不动）；完成标记持久化（跨 SW 重启；TTL 48h；配额中止不写；清库/重导入/sync 切换失效）+ 每日 alarm `force`（已存在且周期一致不重建） |
 | Recall | `put` / `putMany` 同步倒排 diff（大批量可 markDirty）；增量可单条 embedding；bulk/reconcile **不**刷万级 embed                                                                                                                     |
-| 关灌库 | 卸 `on*`、停 bulk；**不删**已有书签 Memory                                                                                                                                                                                         |
+| 关同步 | 卸 `on*`、停 ensure / bulk / 对账；**不删**已有书签 Memory（ADR-031）                                                                                                                                                              |
 
-**读图小词：** **灌库（ingest）** = Chrome 书签 → 本机 IDB（≠ 云同步）；**full repair** = 全叶子对账 upsert + 软删孤儿（每日 alarm 可用 `force:true`；≠ Settings 手动）；**holes reconcile** = 只补缺口；**pending** = 导入未完成时暂存在 session 的增量事件。
+**读图小词：** **同步（sync · ADR-031）** = 用户唯一开关；开 → 首次全量 ensure + `on*` 跟随；关 → 停跟随/ensure，保留已入库。**灌库（ingest）** = 内部派生门闩 / 工程进度机（≠ 用户面「导入」；≠ 云同步）；**full repair** = 全叶子对账 upsert + 软删孤儿（每日 alarm 可用 `force:true`；≠ Settings 手动）；**holes reconcile** = 只补缺口；**pending** = 首次全量未完成时暂存在 session 的增量事件。
 
 <!-- diagram: id=runtime.bookmark-chrome-ingest kind=sequence status=implemented -->
 
@@ -339,9 +339,9 @@ sequenceDiagram
   participant Repo as memory-item-repository
   participant IDB as IndexedDB
 
-  Note over L,S: 门禁 chromeBookmarkIngestEnabled<br/>关 → 卸 on* / 清每日 alarm（不删已有 Memory）
+  Note over L,S: 门禁 chromeBookmarkSyncEnabled（ADR-031）<br/>关 → 卸 on* / 清每日 alarm / 停 ensure（不删已有 Memory）
 
-  alt 全量 Import（GS / Settings 开灌库）
+  alt 首次全量 ensure（GS / Settings 开同步）
     Imp->>R: readChromeBookmarkLeaves（getTree 扁平化）
     alt 首次
       Imp->>Repo: bulkPutChromeBookmarkLeaves（putMany 分批）
@@ -375,7 +375,7 @@ sequenceDiagram
 ```
 
 > **故意不画：** GS/Settings 进度 UI、文件夹只读树、embedding 队列内部、Pro 云同步。  
-> **full repair 触发（已实现）：** ① 导入 finalize / 自动路径：成功后写入持久化完成标记（时间戳 + 数据版本）；无 `force` 且标记有效则跳过全量（SW 重启不重跑）；未变 Chrome 字段的 upsert 跳过 put、不刷 `updatedAt`；② 灌库开启时**每日** `chrome.alarms` → `repairChromeBookmarksWithMemory({ force: true })`（绕过完成标记；见 `listeners/chrome-bookmark-repair-alarm.ts`）。**禁止**把 `force: true` 归因于 Settings 手动修复——产品 Normative **禁止** Settings 暴露「修复」类用户操作；Settings 仅开/关灌库（可触发 `ensureChromeBookmarksImported`）。
+> **full repair 触发（已实现）：** ① ensure finalize / 自动路径：成功后写入持久化完成标记（时间戳 + 数据版本）；无 `force` 且标记有效则跳过全量（SW 重启不重跑）；未变 Chrome 字段的 upsert 跳过 put、不刷 `updatedAt`；② **sync 开**时**每日** `chrome.alarms` → `repairChromeBookmarksWithMemory({ force: true })`（绕过完成标记；见 `listeners/chrome-bookmark-repair-alarm.ts`）。**禁止**把 `force: true` 归因于 Settings 手动修复——产品 Normative **禁止** Settings 暴露「修复」类用户操作；Settings 仅开/关书签同步（开同步可触发 `ensureChromeBookmarksImported`；ADR-031）。
 
 ### 3.2 Recall：用线索找（现行 = Hybrid 主路径）
 

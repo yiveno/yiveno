@@ -35,7 +35,8 @@
 - [`architecture/decisions/ADR-021-online-default-thin-offline.md`](./architecture/decisions/ADR-021-online-default-thin-offline.md) — 在线默认 · 离线仅薄适配
 - [`architecture/decisions/ADR-022-dreaming-derived-stores.md`](./architecture/decisions/ADR-022-dreaming-derived-stores.md) — Dreaming 派生表（独立 IDB；L3；v1 本地-only）
 - [`architecture/decisions/ADR-023-chrome-bookmark-delete-tombstone.md`](./architecture/decisions/ADR-023-chrome-bookmark-delete-tombstone.md) — 书签删除墓碑
-- [`architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md`](./architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md) — 书签一次性导入与持续同步拆分
+- [`architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md`](./architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md) — 书签一次性导入与持续同步拆分（**已取代** · 见 ADR-031）
+- [`architecture/decisions/ADR-031-chrome-bookmark-sync-single-switch.md`](./architecture/decisions/ADR-031-chrome-bookmark-sync-single-switch.md) — 书签单一同步开关
 - [`architecture/decisions/ADR-025-third-party-data-section.md`](./architecture/decisions/ADR-025-third-party-data-section.md) — 第三方数据独立分区（已取代）
 - [`architecture/decisions/ADR-026-honest-attribution.md`](./architecture/decisions/ADR-026-honest-attribution.md) — 用户可见失败/空态/降级诚实归因
 - [`architecture/decisions/ADR-027-dual-thread-consent-and-research-endpoint.md`](./architecture/decisions/ADR-027-dual-thread-consent-and-research-endpoint.md) — 暗线同意开关 + 匿名汇总接收端

@@ -1102,18 +1102,18 @@ async function retryBookmarkImport(): Promise<void> {
   }
   retryingBookmarkImport.value = true
   try {
-    // 读设置失败 → fail-open 仍发 ENSURE；明确 OFF 才拦（ADR-024 不替用户开开关）
-    let ingestEnabled: boolean | undefined
+    // 读设置失败 → fail-open 仍发 ENSURE；明确 OFF 才拦（ADR-031 不替用户开开关）
+    let syncEnabled: boolean | undefined
     try {
       const settingsResponse = await fetchUserSettings()
       if (settingsResponse.ok) {
-        ingestEnabled = settingsResponse.settings.chromeBookmarkIngestEnabled
+        syncEnabled = settingsResponse.settings.chromeBookmarkSyncEnabled
       }
     } catch {
-      ingestEnabled = undefined
+      syncEnabled = undefined
     }
-    if (resolveVaultBookmarkRetryBlockedReason(ingestEnabled) === 'sync_off') {
-      showToastError(t('vault_bookmark_import_ingest_off'))
+    if (resolveVaultBookmarkRetryBlockedReason(syncEnabled) === 'sync_off') {
+      showToastError(t('vault_bookmark_sync_off'))
       return
     }
 

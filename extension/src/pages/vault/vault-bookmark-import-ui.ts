@@ -20,9 +20,9 @@ export function isVaultBookmarkImportFailed(
  * 不自动开同步（ADR-031）；只归因到同步开关关闭。
  */
 export function resolveVaultBookmarkRetryBlockedReason(
-  ingestEnabled: boolean | undefined
+  syncEnabled: boolean | undefined
 ): 'sync_off' | null {
-  if (ingestEnabled === false) {
+  if (syncEnabled === false) {
     return 'sync_off'
   }
   return null
