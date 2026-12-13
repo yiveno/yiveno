@@ -117,9 +117,10 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
     :aria-busy="showLoadingSlot ? 'true' : undefined"
   >
     <AppIcon v-if="iconName && !isEmbedded" :name="iconName" :size="14" />
-    <!-- pending：原几何加载条不变；已 settle：tabular + ::before sizer 定宽（不进 textContent） -->
-    <span v-if="showLoadingSlot" class="app-account-identity-chip__slot" aria-hidden="true" />
-    <span v-else class="app-account-identity-chip__label-stack">
+    <!--
+      pending / settle 同宽：共用 sizer 栈定宽；pending 叠加载条，settle 叠档位文案。
+    -->
+    <span class="app-account-identity-chip__label-stack">
       <span
         class="app-account-identity-chip__sizer app-account-identity-chip__sizer--trial"
         aria-hidden="true"
@@ -136,7 +137,8 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
         class="app-account-identity-chip__sizer app-account-identity-chip__sizer--trial-zh"
         aria-hidden="true"
       />
-      <span class="app-account-identity-chip__label">{{ label }}</span>
+      <span v-if="showLoadingSlot" class="app-account-identity-chip__slot" aria-hidden="true" />
+      <span v-else class="app-account-identity-chip__label">{{ label }}</span>
     </span>
   </span>
 </template>
@@ -211,10 +213,19 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
 }
 
 .app-account-identity-chip__sizer,
-.app-account-identity-chip__label {
+.app-account-identity-chip__label,
+.app-account-identity-chip__slot {
   grid-area: 1 / 1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.app-account-identity-chip__label-stack > .app-account-identity-chip__slot {
+  place-self: center center;
+
+  /* 叠在 sizer 格内时取消白空约束，保持加载条几何 */
+  white-space: normal;
+  font-variant-numeric: normal;
 }
 
 .app-account-identity-chip__sizer {

@@ -340,14 +340,16 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.textContent).not.toContain('account_identity_trial')
     expect(root.textContent).not.toContain('settings_subscription_tier_free')
     expect(root.textContent).not.toContain('settings_account_sign_out')
-    // 登录 CTA 槽：pending 渲染空槽锁高，不填猜态文案（§5.6）
-    const signInSlot = root.querySelector('[data-testid="settings-sign-in-slot"]')
-    expect(signInSlot).toBeTruthy()
-    expect(signInSlot?.getAttribute('data-account-auth')).toBe('pending')
-    expect(signInSlot?.getAttribute('aria-hidden')).toBe('true')
-    expect(signInSlot?.textContent?.trim()).toBe('')
+    // pending：不挂登录槽，避免空占高再塌缩（标题下方直接接详细信息）
+    expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeNull()
     // 节头动作槽恒在（禁标题随按钮显隐跳位）
     expect(root.querySelector('.settings-section-head__action-slot')).toBeTruthy()
+    // 称呼 pending：骨架在与 ready 同高的 preferred-name-value 容器内
+    const preferredPending = root.querySelector(
+      '.settings-preferred-name-value .settings-value-slot__line'
+    )
+    expect(preferredPending).toBeTruthy()
+    expect(preferredPending?.closest('.settings-preferred-name-value')).toBeTruthy()
     // 称呼数值槽 + 套餐 chip pending 槽
     expect(root.querySelector('.settings-value-slot__line')).toBeTruthy()
     const planChip = root.querySelector('.app-account-identity-chip')
@@ -424,10 +426,8 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     const detailsBefore = root.querySelector('.settings-group__card')
     expect(detailsBefore).toBeTruthy()
     expect(root.textContent).not.toContain('settings_account_sign_in_hint')
-    const signInSlotBefore = root.querySelector('[data-testid="settings-sign-in-slot"]')
-    expect(signInSlotBefore).toBeTruthy()
-    expect(signInSlotBefore?.getAttribute('data-account-auth')).toBe('pending')
-    expect(signInSlotBefore?.textContent?.trim()).toBe('')
+    // pending 不挂槽：标题下直接详细信息，settle 到已登录仍无槽 → 零上跳
+    expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeNull()
     const planChipPending = root.querySelector('.app-account-identity-chip--pending')
     expect(planChipPending).toBeTruthy()
 
@@ -442,8 +442,6 @@ describe('SettingsSectionPanels 加载占位契约', () => {
 
     expect(root.textContent).not.toContain('settings_account_sign_in_hint')
     expect(root.textContent).not.toContain('nav_sign_in')
-    // signed_in settle：整槽不渲染，避免空 div 占高
-    expect(signInSlotBefore).toBeTruthy()
     expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeNull()
     expect(root.textContent).toContain('奇文')
     expect(root.querySelector('.settings-group__card')).toBeTruthy()
@@ -453,7 +451,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(planChip?.textContent?.trim()).toBe('settings_subscription_tier_pro')
   })
 
-  it('account unknown→未登录：确认后才填充登录入口，槽节点仍在', async () => {
+  it('account unknown→未登录：确认后才挂登录槽并填入口', async () => {
     const signedIn = refOf(false)
     const authStateKnown = refOf(false)
     const accountSectionState = refOf<LoadState>('loading')
@@ -472,10 +470,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     await nextTick()
 
     expect(root.textContent).not.toContain('settings_account_sign_in_hint')
-    const signInSlot = root.querySelector('[data-testid="settings-sign-in-slot"]')
-    expect(signInSlot).toBeTruthy()
-    expect(signInSlot?.getAttribute('data-account-auth')).toBe('pending')
-    expect(signInSlot?.textContent?.trim()).toBe('')
+    expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeNull()
     expect(root.querySelector('.settings-group__card')).toBeTruthy()
 
     authStateKnown.value = true
@@ -485,14 +480,13 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     const signInSlotAfter = root.querySelector('[data-testid="settings-sign-in-slot"]')
     expect(signInSlotAfter).toBeTruthy()
     expect(signInSlotAfter?.getAttribute('data-account-auth')).toBe('signed_out')
-    expect(signInSlotAfter?.hasAttribute('aria-hidden')).toBe(false)
     expect(root.textContent).toContain('settings_account_sign_in_hint')
     expect(root.textContent).toContain('nav_sign_in')
     expect(root.textContent).toContain('settings_account_details_heading')
     expect(root.textContent).toContain('settings_account_plan')
   })
 
-  it('CLS·2 账户主卡：signed_in settle 移除登录槽；名/邮箱行只填充不增删', async () => {
+  it('CLS·2 账户主卡：pending/signed_in 均无登录槽；名/邮箱行只填充不增删', async () => {
     const signedIn = refOf(false)
     const authStateKnown = refOf(false)
     const accountSectionState = refOf<LoadState>('loading')
@@ -513,9 +507,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     const root = mountWithPage(page)
     await nextTick()
 
-    const signInSlot = root.querySelector('[data-testid="settings-sign-in-slot"]')
-    expect(signInSlot).toBeTruthy()
-    expect(signInSlot?.getAttribute('data-account-auth')).toBe('pending')
+    expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeNull()
     expect(root.textContent).toContain('settings_account_name')
     expect(root.textContent).toContain('settings_account_email')
     expect(root.textContent).not.toContain('nav_sign_in')
@@ -527,7 +519,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     accountEmail.value = 'qiwen@example.com'
     await nextTick()
 
-    // 红绿探针：signed_in 整槽不在 DOM（非空占高）
+    // 红绿探针：全程无登录槽（无空占高塌缩）；名/邮箱行只填充
     expect(root.querySelector('[data-testid="settings-sign-in-slot"]')).toBeNull()
     expect(root.textContent).toContain('奇文')
     expect(root.textContent).toContain('qiwen@example.com')

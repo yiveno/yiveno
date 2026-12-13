@@ -658,30 +658,26 @@ const syncLastPulledAtLabel = computed(() => {
       <template v-if="true">
         <div class="settings-card-stack">
           <!--
-            登录 CTA 槽三态（§5.6）：
-            · pending（身份未定）：渲染空槽锁预留高度，不填猜态文案
-            · signed_out（已定未登录）：填充登录提示 + 登录按钮
-            · signed_in（已定已登录）：整槽不渲染——名/邮箱/套餐在下方详细信息区，勿重复填槽、勿留空占高
+            登录 CTA 槽（仅 signed_out 挂 DOM）：
+            · pending / signed_in：不渲染——禁止空槽占高再塌缩导致详细信息上跳
+            · signed_out：登录提示 + 登录按钮；名/邮箱/套餐仍在下方详细信息区
           -->
           <div
-            v-if="!authStateKnown || !signedIn"
+            v-if="authStateKnown && !signedIn"
             class="settings-sign-in-row"
             data-testid="settings-sign-in-slot"
-            :data-account-auth="!authStateKnown ? 'pending' : 'signed_out'"
-            :aria-hidden="authStateKnown ? undefined : 'true'"
+            data-account-auth="signed_out"
           >
-            <template v-if="authStateKnown && !signedIn">
-              <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
-              <AppButton
-                type="button"
-                variant="tonal"
-                :busy="signingIn"
-                :busy-label="t('settings_account_signing_in')"
-                @click="handleSignIn"
-              >
-                {{ t('nav_sign_in') }}
-              </AppButton>
-            </template>
+            <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
+            <AppButton
+              type="button"
+              variant="tonal"
+              :busy="signingIn"
+              :busy-label="t('settings_account_signing_in')"
+              @click="handleSignIn"
+            >
+              {{ t('nav_sign_in') }}
+            </AppButton>
           </div>
 
           <section class="settings-group" :aria-label="t('settings_account_details_heading')">
@@ -690,12 +686,14 @@ const syncLastPulledAtLabel = computed(() => {
               <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
               <AppFieldRow :label="t('settings_account_preferred_name')">
                 <template #value>
-                  <template v-if="accountSectionState !== 'ready'">
-                    <span
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
-                  </template>
+                  <!-- pending 骨架进与 ready/editing 同 40px 容器，禁裸线矮于终态 -->
+                  <div
+                    v-if="accountSectionState !== 'ready'"
+                    class="settings-preferred-name-value"
+                    aria-hidden="true"
+                  >
+                    <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                  </div>
                   <div
                     v-else-if="preferredNameEditing"
                     class="settings-preferred-name-value settings-preferred-name-value--editing"

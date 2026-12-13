@@ -42,6 +42,24 @@ describe('CLS 槽 · 3 plan_usage CTA 右侧槽', () => {
   })
 })
 
+describe('CLS 槽 · 账户详细信息行高定版', () => {
+  it('settings-field-row 有 min-height；骨架线对齐 text-body×leading', () => {
+    const css = readSrc('settings/settings-panel.css')
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    // 红绿：拿掉行 min-height / 骨架仍用 text-meta → 红（[^}] 限本规则块，防跨选择器假绿）
+    expect(css).toMatch(
+      /\.settings-field-row\s*\{[^}]*min-height:\s*calc\(\s*\(var\(--space-sm\)\s*\*\s*2\)/
+    )
+    expect(css).toMatch(
+      /\.settings-value-slot__line\s*\{[^}]*height:\s*calc\(var\(--text-body\)\s*\*\s*var\(--leading-snug\)\)/
+    )
+    // 称呼 pending 骨架进与 ready 同 40px 容器
+    expect(vue).toMatch(
+      /accountSectionState !== 'ready'[\s\S]*?settings-preferred-name-value[\s\S]*?settings-value-slot__line/
+    )
+  })
+})
+
 describe('CLS 槽 · 5 Vault error 计数同高', () => {
   it('非 ready 走 vault-asset-total--slot（含 error），不再仅 loading', () => {
     const vue = readSrc('vault/Vault.vue')
