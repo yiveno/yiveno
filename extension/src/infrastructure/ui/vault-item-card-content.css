@@ -85,10 +85,10 @@
   min-width: 0;
 }
 
-/* 手动录入占位 icon：与页脚域名同 muted，几何同 favicon 14px */
+/* 手动录入占位 icon：几何同 favicon 14px；色吃 accent（批 V6 icon 契约） */
 .lib-item-source-row__manual-icon {
   flex-shrink: 0;
-  color: var(--on-surface-muted);
+  color: var(--accent);
 }
 
 /* 有备注时的行尾短标签（书签树标题行；与域名同字号 muted） */
