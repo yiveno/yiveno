@@ -133,6 +133,121 @@
   outline-offset: 2px;
 }
 
-.ex-md-img-chip {
-  display: inline;
+/* 远程图片未入库占位：不渲染 img，不触发第三方请求 */
+.ex-md-img-ph--block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 112px;
+  max-height: 220px;
+  margin: 0 0 0.9em;
+  overflow: hidden;
+}
+
+.ex-md-img-ph--block:last-child {
+  margin-bottom: 0;
+}
+
+.ex-md-img-ph__frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  color: var(--on-surface-muted);
+  background: var(--surface-2);
+}
+
+.ex-md-img-ph__status {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--on-surface);
+}
+
+.ex-md-img-ph__alt {
+  display: -webkit-box;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ex-md-img-ph__host {
+  max-width: 100%;
+  margin: 0;
+  font-size: var(--text-meta);
+  white-space: nowrap;
+  color: var(--on-surface-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-md-img-ph__actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  justify-content: center;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.ex-md-img-ph__action {
+  font-size: var(--text-meta);
+  text-decoration: underline;
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+.ex-md-img-ph__action:hover {
+  color: var(--accent-hover);
+}
+
+.ex-md-img-ph__action:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ex-md-img-ph--inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  max-width: 100%;
+  padding: 0.05em 0.35em;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-xs);
+  vertical-align: baseline;
+  color: var(--on-surface-muted);
+  background: var(--surface-2);
+}
+
+.ex-md-img-ph__status-link {
+  text-decoration: underline;
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+.ex-md-img-ph__status-link:hover {
+  color: var(--accent-hover);
+}
+
+.ex-md-img-ph__status-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }

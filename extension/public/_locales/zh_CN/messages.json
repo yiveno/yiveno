@@ -2713,6 +2713,18 @@
   "detail_copy_original_done": {
     "message": "已复制"
   },
+  "detail_excerpt_image_not_saved": {
+    "message": "图片尚未入库"
+  },
+  "detail_excerpt_view_original_image": {
+    "message": "查看原图"
+  },
+  "detail_excerpt_open_image_source": {
+    "message": "打开来源"
+  },
+  "detail_excerpt_untitled_image": {
+    "message": "未命名图片"
+  },
   "error_memory_not_found": {
     "message": "找不到这条记忆。可能已删除。"
   },

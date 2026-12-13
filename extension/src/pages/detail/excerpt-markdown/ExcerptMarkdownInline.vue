@@ -1,11 +1,57 @@
 <script setup lang="ts">
-import type { MdInline } from '@/pages/detail/excerpt-markdown/types'
+import ExcerptRemoteImagePlaceholder from '@/pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue'
+import type { MdInline, MdRemoteImagePlaceholder } from '@/pages/detail/excerpt-markdown/types'
 
 defineOptions({ name: 'ExcerptMarkdownInline' })
 
 defineProps<{
   nodes: readonly MdInline[]
 }>()
+
+/** 链接子树是否仅为单张图片（行内避免 a>a 嵌套）。 */
+function soloImageInLink(
+  link: Extract<MdInline, { type: 'link' }>
+): Extract<MdInline, { type: 'image_chip' }> | null {
+  const meaningful = link.children.filter(n => {
+    if (n.type === 'br') {
+      return false
+    }
+    if (n.type === 'text') {
+      return n.value.trim() !== ''
+    }
+    return true
+  })
+  if (meaningful.length === 1 && meaningful[0]?.type === 'image_chip') {
+    return meaningful[0]
+  }
+  return null
+}
+
+function toInlinePlaceholder(
+  chip: Extract<MdInline, { type: 'image_chip' }>,
+  wrapperHref?: string
+): MdRemoteImagePlaceholder {
+  const imageHref = chip.href
+  const sourceHref = wrapperHref && wrapperHref !== imageHref ? wrapperHref : null
+  return {
+    type: 'remote_image_placeholder',
+    alt: chip.alt,
+    domain: chip.domain,
+    imageHref,
+    // 行内仅保留查看原图；图片不可点时回退到来源
+    sourceHref: imageHref ? null : sourceHref
+  }
+}
+
+function inlinePlaceholderFromLink(
+  link: Extract<MdInline, { type: 'link' }>
+): MdRemoteImagePlaceholder | null {
+  const chip = soloImageInLink(link)
+  if (!chip) {
+    return null
+  }
+  return toInlinePlaceholder(chip, link.href)
+}
 </script>
 
 <template>
@@ -24,28 +70,29 @@ defineProps<{
     <del v-else-if="node.type === 'del'" :key="'del-' + index">
       <ExcerptMarkdownInline :nodes="node.children" />
     </del>
-    <a
-      v-else-if="node.type === 'link'"
-      :key="'link-' + index"
-      class="ex-md-link"
-      :href="node.href"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <ExcerptMarkdownInline :nodes="node.children" />
-    </a>
-    <span v-else-if="node.type === 'image_chip'" :key="'img-' + index" class="ex-md-img-chip">
+    <template v-else-if="node.type === 'link'">
+      <ExcerptRemoteImagePlaceholder
+        v-if="inlinePlaceholderFromLink(node)"
+        :key="'imglink-' + index"
+        :node="inlinePlaceholderFromLink(node)!"
+        layout="inline"
+      />
       <a
-        v-if="node.href"
+        v-else
+        :key="'link-' + index"
         class="ex-md-link"
         :href="node.href"
         target="_blank"
         rel="noopener noreferrer"
-        :title="node.href"
       >
-        {{ node.alt || node.domain }}
+        <ExcerptMarkdownInline :nodes="node.children" />
       </a>
-      <template v-else>{{ node.alt || node.domain }}</template>
-    </span>
+    </template>
+    <ExcerptRemoteImagePlaceholder
+      v-else-if="node.type === 'image_chip'"
+      :key="'img-' + index"
+      :node="toInlinePlaceholder(node)"
+      layout="inline"
+    />
   </template>
 </template>

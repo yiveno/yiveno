@@ -2716,6 +2716,18 @@
   "detail_copy_original_done": {
     "message": "Copied"
   },
+  "detail_excerpt_image_not_saved": {
+    "message": "Image not saved yet"
+  },
+  "detail_excerpt_view_original_image": {
+    "message": "View original image"
+  },
+  "detail_excerpt_open_image_source": {
+    "message": "Open source"
+  },
+  "detail_excerpt_untitled_image": {
+    "message": "Untitled image"
+  },
   "error_memory_not_found": {
     "message": "This memory was not found. It may have been deleted."
   },

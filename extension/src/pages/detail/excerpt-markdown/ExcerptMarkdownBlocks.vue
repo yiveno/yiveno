@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import ExcerptMarkdownInline from '@/pages/detail/excerpt-markdown/ExcerptMarkdownInline.vue'
-import type { MdAlign, MdBlock } from '@/pages/detail/excerpt-markdown/types'
+import ExcerptRemoteImagePlaceholder from '@/pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue'
+import type { MdAlign, MdProjectedBlock } from '@/pages/detail/excerpt-markdown/types'
 
 defineOptions({ name: 'ExcerptMarkdownBlocks' })
 
 defineProps<{
-  blocks: readonly MdBlock[]
+  blocks: readonly MdProjectedBlock[]
 }>()
 
 /** ATX level → 相对页面 h1 降一级，钳制 h6。 */
@@ -33,6 +34,13 @@ function alignStyle(align: MdAlign | undefined): Record<string, string> | undefi
     >
       <ExcerptMarkdownInline :nodes="block.children" />
     </component>
+
+    <ExcerptRemoteImagePlaceholder
+      v-else-if="block.type === 'remote_image_placeholder'"
+      :key="'imgph-' + index"
+      :node="block"
+      layout="block"
+    />
 
     <p v-else-if="block.type === 'paragraph'" :key="'p-' + index" class="ex-md-p">
       <ExcerptMarkdownInline :nodes="block.children" />

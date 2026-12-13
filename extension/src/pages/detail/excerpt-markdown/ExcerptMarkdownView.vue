@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import ExcerptMarkdownBlocks from '@/pages/detail/excerpt-markdown/ExcerptMarkdownBlocks.vue'
 import { parseMarkdown } from '@/pages/detail/excerpt-markdown/parse-markdown'
+import { projectRemoteImages } from '@/pages/detail/excerpt-markdown/project-remote-images'
 
 import '@/pages/detail/excerpt-markdown/excerpt-markdown.css'
 
@@ -13,7 +14,7 @@ const props = defineProps<{
   source: string
 }>()
 
-const blocks = computed(() => parseMarkdown(props.source))
+const blocks = computed(() => projectRemoteImages(parseMarkdown(props.source)))
 </script>
 
 <template>

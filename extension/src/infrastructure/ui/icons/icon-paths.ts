@@ -39,6 +39,7 @@ export const APP_ICON_NAMES = [
   'gauge',
   'globe',
   'highlighter',
+  'image',
   'inbox',
   'info',
   'keyboard',
@@ -112,6 +113,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   gauge: 'Gauge',
   globe: 'Globe',
   highlighter: 'Highlighter',
+  image: 'Image',
   inbox: 'Inbox',
   info: 'Info',
   keyboard: 'Keyboard',
@@ -396,6 +398,12 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['path', { d: 'M16 19H3' }],
     ['path', { d: 'm15.5 9.5 5 5' }],
     ['path', { d: 'm20.5 9.5-5 5' }]
+  ] as const,
+  // Lucide Image：摘录远程图片未入库占位
+  image: [
+    ['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2', ry: '2' }],
+    ['circle', { cx: '9', cy: '9', r: '2' }],
+    ['path', { d: 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21' }]
   ] as const,
   // Lucide LoaderCircle：内容刷新等待（模糊遮罩中心）
   loader_circle: [['path', { d: 'M21 12a9 9 0 1 1-6.219-8.56' }]] as const,

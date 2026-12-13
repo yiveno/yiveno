@@ -13,7 +13,7 @@ export type MdInline =
   | { type: 'em'; children: MdInline[] } // 斜体
   | { type: 'del'; children: MdInline[] } // 删除线
   | { type: 'link'; href: string; children: MdInline[] } // 安全协议链接
-  | { type: 'image_chip'; alt: string; href: string | null; domain: string } // 图片 chip（不发网）
+  | { type: 'image_chip'; alt: string; href: string | null; domain: string } // 远程图片节点（不发网；渲染成占位）
   | { type: 'br' } // 段内软换行
 
 /** 列表项（可嵌套块）。 */
@@ -21,7 +21,7 @@ export interface MdListItem {
   children: MdBlock[]
 }
 
-/** 块节点。 */
+/** 块节点（解析 AST；不含渲染投影）。 */
 export type MdBlock =
   | { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; children: MdInline[] } // ATX 标题
   | { type: 'paragraph'; children: MdInline[] } // 段落（breaks）
@@ -36,3 +36,40 @@ export type MdBlock =
       rows: MdInline[][][]
     } // GFM 表格
   | { type: 'hr' } // 分隔线
+
+/**
+ * 远程图片未入库占位（仅渲染层投影；不改 AST / 存储）。
+ * `imageHref` / `sourceHref` 仅 http(s) 可点；不安全协议为 null。
+ */
+export type MdRemoteImagePlaceholder = {
+  type: 'remote_image_placeholder'
+  alt: string
+  domain: string
+  imageHref: string | null
+  sourceHref: string | null
+}
+
+/** 投影后的列表项。 */
+export interface MdProjectedListItem {
+  children: MdProjectedBlock[]
+}
+
+/**
+ * 详情排版视图用的块（AST + 图片占位投影）。
+ * 容器块在投影后改持 `MdProjectedBlock`，以便嵌套占位。
+ */
+export type MdProjectedBlock =
+  | { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; children: MdInline[] }
+  | { type: 'paragraph'; children: MdInline[] }
+  | { type: 'ul'; items: MdProjectedListItem[] }
+  | { type: 'ol'; start: number; items: MdProjectedListItem[] }
+  | { type: 'blockquote'; children: MdProjectedBlock[] }
+  | { type: 'code'; lang: string; value: string }
+  | {
+      type: 'table'
+      align: MdAlign[]
+      header: MdInline[][]
+      rows: MdInline[][][]
+    }
+  | { type: 'hr' }
+  | MdRemoteImagePlaceholder
