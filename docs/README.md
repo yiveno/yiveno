@@ -20,6 +20,7 @@
 - [`product/Yiveno-改版计划-v1.md`](./product/Yiveno-改版计划-v1.md) — 执行计划（R0–R∞ / R5）；与正文冲突时先改产品文档
 - [`product/Yiveno-双线程发展原则.md`](./product/Yiveno-双线程发展原则.md) — **长期权威**：明线找 + 暗线记忆探索；五问 / 四边界 / 研究记录；产品文档 §0.1.2 短锚；ADR-016
 - [`product/Yiveno-可见与契约分面-体验原则.md`](./product/Yiveno-可见与契约分面-体验原则.md) — **长期权威**：用户可见展示 vs 契约/传输字面；产品文档 §0.1.3 短锚；Recall 核心首波核查表
+- [`product/Yiveno-来源连接契约.md`](./product/Yiveno-来源连接契约.md) — **Normative**：来源命名（跟随/连接 vs 云同步）· M/V/S/D 所有权 · 十二问 · 四轴；ADR-032
 - [`product/Yiveno-国际化-CN-NA.md`](./product/Yiveno-国际化-CN-NA.md) — **Normative**：中国 + 北美双市场 i18n 八项轴、冻结与残差（en / zh_CN）
 - [`product/Yiveno-环境反馈驱动进化-原则.md`](./product/Yiveno-环境反馈驱动进化-原则.md) — **工程子集**：证据 → 受控手段适应与 R5 分期（服从双线程正文）
 - [`product/Yiveno-数据授权与本机反馈链路.md`](./product/Yiveno-数据授权与本机反馈链路.md) — **细节权威**：A/B/C 用途授权 + 本机链路；短锚在产品文档 §5.5.1；清除适应信号已接线
@@ -37,6 +38,7 @@
 - [`architecture/decisions/ADR-023-chrome-bookmark-delete-tombstone.md`](./architecture/decisions/ADR-023-chrome-bookmark-delete-tombstone.md) — 书签删除墓碑
 - [`architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md`](./architecture/decisions/ADR-024-chrome-bookmark-ingest-vs-sync.md) — 书签一次性导入与持续同步拆分（**已取代** · 见 ADR-031）
 - [`architecture/decisions/ADR-031-chrome-bookmark-sync-single-switch.md`](./architecture/decisions/ADR-031-chrome-bookmark-sync-single-switch.md) — 书签单一同步开关
+- [`architecture/decisions/ADR-032-source-connection-naming-and-ownership.md`](./architecture/decisions/ADR-032-source-connection-naming-and-ownership.md) — 来源命名消歧与连接所有权契约（跟随 vs 云同步）
 - [`architecture/decisions/ADR-025-third-party-data-section.md`](./architecture/decisions/ADR-025-third-party-data-section.md) — 第三方数据独立分区（已取代）
 - [`architecture/decisions/ADR-026-honest-attribution.md`](./architecture/decisions/ADR-026-honest-attribution.md) — 用户可见失败/空态/降级诚实归因
 - [`architecture/decisions/ADR-027-dual-thread-consent-and-research-endpoint.md`](./architecture/decisions/ADR-027-dual-thread-consent-and-research-endpoint.md) — 暗线同意开关 + 匿名汇总接收端

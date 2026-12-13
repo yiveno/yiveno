@@ -218,7 +218,7 @@
     "message": "Saving…"
   },
   "popup_import_failed_fallback": {
-    "message": "Bookmark sync failed. Try again. If it keeps failing, reload the extension and try again."
+    "message": "Bookmark follow failed. Try again. If it keeps failing, reload the extension and try again."
   },
   "cold_start_eyebrow": {
     "message": "First-time setup"
@@ -1099,7 +1099,7 @@
     "message": "Settings sections"
   },
   "settings_tab_capture_import": {
-    "message": "Save & import"
+    "message": "Save & sources"
   },
   "settings_tab_privacy_learning": {
     "message": "Privacy & learning"
@@ -1456,7 +1456,7 @@
     "message": "Nothing to clear — your vault is empty."
   },
   "settings_data_clear_local_confirm": {
-    "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Bookmark sync will turn off. Local finding ranking records are cleared as well. Export first if you need a backup. Continue?"
+    "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Following Chrome bookmarks will turn off. Local finding ranking records are cleared as well. Export first if you need a backup. Continue?"
   },
   "settings_data_clear_local_done": {
     "message": "Cleared $COUNT$ local items (browser bookmarks unchanged)",
@@ -1467,7 +1467,7 @@
     }
   },
   "settings_data_clear_local_done_sync_off": {
-    "message": "Cleared $COUNT$ local items; bookmark sync is off (browser bookmarks unchanged)",
+    "message": "Cleared $COUNT$ local items; following Chrome bookmarks is off (browser bookmarks unchanged)",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -2276,13 +2276,13 @@
     "message": "Nothing saved yet"
   },
   "vault_empty_all_body": {
-    "message": "Save an excerpt or turn on bookmark sync—your vault stream will show up here."
+    "message": "Save an excerpt or turn on following Chrome bookmarks—your vault stream will show up here."
   },
   "vault_empty_bookmarks_title": {
     "message": "No bookmarks yet"
   },
   "vault_empty_bookmarks_body": {
-    "message": "Bookmarks you add in this browser show up in this tree; once synced to Yiveno you can find them."
+    "message": "Bookmarks you add in this browser show up in this tree; once they're followed into Yiveno you can find them."
   },
   "vault_empty_excerpts_title": {
     "message": "No text excerpts yet"
@@ -2431,10 +2431,10 @@
     "message": "Delete excerpt"
   },
   "vault_bookmark_importing_title": {
-    "message": "Syncing bookmarks…"
+    "message": "Following bookmarks…"
   },
   "vault_bookmark_importing_body": {
-    "message": "Yiveno is bringing your Chrome bookmarks into this vault (first full sync). This can take a moment on a large set."
+    "message": "Yiveno is bringing your Chrome bookmarks into this vault (first full follow). This can take a moment on a large set."
   },
   "vault_bookmark_import_progress_detail": {
     "message": "$imported$ / $total$",
@@ -2453,16 +2453,16 @@
     "message": "Working on it…"
   },
   "vault_bookmark_import_progress_aria": {
-    "message": "Bookmark sync progress"
+    "message": "Bookmark follow progress"
   },
   "vault_bookmark_import_failed_title": {
-    "message": "Bookmark sync failed"
+    "message": "Bookmark follow failed"
   },
   "vault_bookmark_import_retry": {
-    "message": "Retry sync"
+    "message": "Retry follow"
   },
   "vault_bookmark_sync_off": {
-    "message": "Bookmark sync is off. Turn it on in Settings → Capture, then try again."
+    "message": "Following Chrome bookmarks is off. Turn it on in Settings → Capture, then try again."
   },
   "vault_bookmark_unsynced": {
     "message": "Not in memory"
@@ -2572,7 +2572,7 @@
     "message": "Pick items to copy or download with sources"
   },
   "detail_export_unavailable_hint": {
-    "message": "These bookmarks are not in your vault yet. Turn on bookmark sync to export them."
+    "message": "These bookmarks are not in your vault yet. Turn on following Chrome bookmarks to export them."
   },
   "detail_export_bar_aria": {
     "message": "Export selection"
@@ -2716,10 +2716,10 @@
     "message": "Selection is empty. Select text again, then save."
   },
   "error_bookmark_sync_disabled": {
-    "message": "“Sync browser bookmarks to your local vault” is off. Turn it on in Settings → Capture."
+    "message": "“Follow Chrome bookmarks” is off. Turn it on in Settings → Capture."
   },
   "error_import_status_read_failed": {
-    "message": "Could not read bookmark sync status"
+    "message": "Could not read bookmark follow status"
   },
   "error_cold_start_status_read_failed": {
     "message": "Could not read first-time setup status"
@@ -2734,7 +2734,7 @@
     "message": "Nothing in your vault yet"
   },
   "popup_empty_no_memory_body_importing": {
-    "message": "Your bookmarks are still syncing. You can also highlight a line to keep—once it’s saved, find it in your own words."
+    "message": "We're still following your bookmarks. You can also highlight a line to keep—once it’s saved, find it in your own words."
   },
   "popup_empty_no_memory_body_prefix": {
     "message": " "
@@ -2743,7 +2743,7 @@
     "message": ", or highlight a line to save. Then come back and find it in your own words."
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
-    "message": "Save a highlight, or check bookmark sync in Settings."
+    "message": "Save a highlight, or check following Chrome bookmarks in Settings."
   },
   "popup_empty_vault_empty_title": {
     "message": "Nothing saved yet"
@@ -2755,16 +2755,16 @@
     "message": " or save an excerpt first, then try again in your own words."
   },
   "popup_empty_vault_empty_body_importing": {
-    "message": "Your bookmarks are still syncing. Save an excerpt if you want something to find right away."
+    "message": "We're still following your bookmarks. Save an excerpt if you want something to find right away."
   },
   "popup_empty_vault_empty_body_ingest_on_empty": {
     "message": "Your vault is still empty. Save a highlight, then come back with any clue in your own words."
   },
   "popup_empty_import_bookmarks": {
-    "message": "Sync bookmarks"
+    "message": "Follow Chrome bookmarks"
   },
   "popup_empty_import_bookmarks_aria": {
-    "message": "Open Settings to turn on bookmark sync"
+    "message": "Open Settings to turn on following Chrome bookmarks"
   },
   "popup_first_save_title": {
     "message": "Save a line first"
@@ -2779,13 +2779,13 @@
     "message": "."
   },
   "popup_first_save_body_importing": {
-    "message": "Your bookmarks are syncing. You can also highlight a line now—once it is saved, find it in your own words."
+    "message": "We're following your bookmarks. You can also highlight a line now—once it is saved, find it in your own words."
   },
   "popup_getting_started_quiet_title": {
     "message": "What you save will appear here"
   },
   "popup_getting_started_quiet_body": {
-    "message": "There's nothing here yet. Start with the Getting Started guide—turn on bookmark sync or save a demo line."
+    "message": "There's nothing here yet. Start with the Getting Started guide—turn on following Chrome bookmarks or save a demo line."
   },
   "popup_first_data_title": {
     "message": "Nice work"
@@ -2803,16 +2803,16 @@
     "message": "Getting started"
   },
   "getting_started_consent_aria": {
-    "message": "Browser bookmark sync"
+    "message": "Follow Chrome bookmarks"
   },
   "getting_started_consent_title": {
-    "message": "Sync your browser bookmarks"
+    "message": "Follow your browser bookmarks"
   },
   "getting_started_consent_body": {
-    "message": "Turn on sync to bring your Chrome bookmarks into Yiveno on this device and keep following new ones — so you can find them later, even when you don’t remember exactly what they’re called."
+    "message": "Turn on following to bring your Chrome bookmarks into Yiveno on this device and keep following new ones — so you can find them later, even when you don’t remember exactly what they’re called."
   },
   "getting_started_consent_cta": {
-    "message": "Agree and sync"
+    "message": "Agree and follow"
   },
   "getting_started_consent_failed": {
     "message": "Couldn’t start that just now. Try again."
@@ -2824,13 +2824,13 @@
     "message": "Couldn’t check your excerpts. Try again."
   },
   "getting_started_consent_importing_title": {
-    "message": "Syncing your bookmarks…"
+    "message": "Following your bookmarks…"
   },
   "getting_started_consent_importing_body": {
     "message": "You can keep going while we bring them in."
   },
   "getting_started_consent_progress_aria": {
-    "message": "Bookmark sync progress"
+    "message": "Bookmark follow progress"
   },
   "getting_started_consent_progress_detail": {
     "message": "$imported$ of $total$",
@@ -2849,19 +2849,19 @@
     "message": "Working on it…"
   },
   "getting_started_consent_authorized_title": {
-    "message": "Bookmark sync is on."
+    "message": "Following Chrome bookmarks is on."
   },
   "getting_started_consent_authorized_body": {
     "message": "Pick a clue below to try finding one."
   },
   "getting_started_consent_failed_title": {
-    "message": "Couldn’t finish syncing"
+    "message": "Couldn’t finish following"
   },
   "getting_started_consent_failed_body": {
-    "message": "Your permission is saved. Retry sync, or try finding what you already have."
+    "message": "Your permission is saved. Retry follow, or try finding what you already have."
   },
   "getting_started_consent_retry": {
-    "message": "Try syncing again"
+    "message": "Try following again"
   },
   "getting_started_hero_title": {
     "message": "Give Yiveno something to remember."
@@ -2873,7 +2873,7 @@
     "message": "Continue to Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "Continue without syncing"
+    "message": "Continue without following"
   },
   "getting_started_tabs_aria": {
     "message": "Vault sources"
@@ -2924,10 +2924,10 @@
     "message": "I remember reading something about missing things that never happened. It had a quiet, almost nostalgic feeling."
   },
   "getting_started_importing_title": {
-    "message": "Syncing bookmarks…"
+    "message": "Following bookmarks…"
   },
   "getting_started_importing_body": {
-    "message": "Hang tight—once the first sync finishes, you can try finding one in your own words."
+    "message": "Hang tight—once the first follow finishes, you can try finding one in your own words."
   },
   "getting_started_empty_title": {
     "message": "No bookmarks to find yet"
@@ -3474,7 +3474,7 @@
     "message": "Turn off to keep bookmarks already in the vault and stop following Chrome changes."
   },
   "settings_toggle_chrome_bookmark_sync": {
-    "message": "Sync Chrome bookmarks to the local vault"
+    "message": "Follow Chrome bookmarks"
   },
   "sidepanel_recall_deeper_reading_quota_monthly": {
     "message": "This month's clue-help allowance is used up ($USED$/$LIMIT$). Using on-device rules instead. It resets next month.",
@@ -3523,22 +3523,22 @@
     "message": "Cloud understanding returned an empty result. Using on-device rules instead."
   },
   "popup_miss_bookmarks_not_imported_prefix": {
-    "message": "Also: Chrome bookmark sync is off, so bookmark content isn't findable right now. Please "
+    "message": "Also: following Chrome bookmarks is off, so bookmark content isn't findable right now. Please "
   },
   "popup_miss_bookmarks_not_imported_suffix": {
     "message": " first, then come back and find it."
   },
   "popup_miss_bookmarks_importing": {
-    "message": "Also: your Chrome bookmarks are still syncing. Try again once the first sync finishes."
+    "message": "Also: we're still following your Chrome bookmarks. Try again once the first follow finishes."
   },
   "popup_recall_failed_offline": {
     "message": "You're offline, and Find needs a connection. Reconnect and try again."
   },
   "error_bookmark_import_read_failed": {
-    "message": "Couldn't read Chrome bookmarks. Check bookmark permission, then retry sync."
+    "message": "Couldn't read Chrome bookmarks. Check bookmark permission, then retry follow."
   },
   "error_bookmark_import_write_failed": {
-    "message": "Couldn't save synced bookmarks to Yiveno storage. Free some space and retry."
+    "message": "Couldn't save followed bookmarks to Yiveno storage. Free some space and retry."
   },
   "settings_error_sync_incremental_offline": {
     "message": "You're offline, so incremental sync can't run. Reconnect and try again."
@@ -3562,7 +3562,7 @@
     "message": "open Settings to sign in"
   },
   "popup_miss_bookmarks_stale_prefix": {
-    "message": "Also: $COUNT$ new Chrome bookmarks haven't synced in yet (sync is off) — what you're looking for might be among them. Please ",
+    "message": "Also: $COUNT$ new Chrome bookmarks haven't been followed in yet (follow is off) — what you're looking for might be among them. Please ",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4634,7 +4634,7 @@
     }
   },
   "settings_chrome_bookmark_sync_progress": {
-    "message": "Syncing bookmarks: $imported$ of $total$",
+    "message": "Following bookmarks: $imported$ of $total$",
     "placeholders": {
       "imported": {
         "content": "$1"
@@ -4645,6 +4645,6 @@
     }
   },
   "settings_chrome_bookmark_sync_progress_unknown": {
-    "message": "Syncing bookmarks…"
+    "message": "Following bookmarks…"
   }
 }

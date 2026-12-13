@@ -6,7 +6,7 @@ import { setUiLocaleCatalogForTests } from '@/infrastructure/i18n/t'
 
 const BASE_MISS = 'Nothing close enough turned up.'
 const PREFIX = 'Also: bookmarks not imported. Please '
-const LINK = 'Sync bookmarks'
+const LINK = 'Follow Chrome bookmarks'
 const SUFFIX = ' first, then come back.'
 const IMPORTING = 'Also: bookmarks still importing.'
 

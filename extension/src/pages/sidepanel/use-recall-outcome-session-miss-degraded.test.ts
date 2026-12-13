@@ -11,7 +11,7 @@ const SIGN_PREFIX = 'Also: not signed in. Please '
 const SIGN_LINK = 'open Settings to sign in'
 const SUFFIX = ' first, then come back and find it.'
 const STALE_PREFIX_TEMPLATE = 'Also: $COUNT$ new bookmarks. Please '
-const BOOKMARK_LINK = 'Sync bookmarks'
+const BOOKMARK_LINK = 'Follow Chrome bookmarks'
 const NOT_IMPORTED_PREFIX = 'Also: bookmarks not imported. Please '
 const MISSING_TOPIC = 'Need a topic.'
 

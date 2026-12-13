@@ -37,6 +37,7 @@
 | [ADR-029](./ADR-029-unified-bind-otp.md)                          | 统一绑定 OTP（验邮箱归属后分叉 promote / claim）                      | 已接受   |
 | [ADR-030](./ADR-030-proactive-presence-contextual-echo.md)        | 主动在场提醒（Contextual Echo）边界与交互                             | 已接受   |
 | [ADR-031](./ADR-031-chrome-bookmark-sync-single-switch.md)        | 书签单一同步开关（取代 Import ≠ Sync）                                | 已接受   |
+| [ADR-032](./ADR-032-source-connection-naming-and-ownership.md)    | 来源命名消歧与连接所有权契约（跟随 vs 云同步 · M/V/S/D）              | 已接受   |
 
 **新增 ADR：** 先写本文目录 + 文件，再在产品文档 / `CURRENT.md` 引用。
 

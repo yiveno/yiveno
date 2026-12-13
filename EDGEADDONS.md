@@ -63,7 +63,7 @@ Edge Add-ons requires at least a **logo** and **small promotional tile**. Reuse 
 
 ## Permissions Justification
 
-与 [`CHROMEWEBSTORE.md`](./CHROMEWEBSTORE.md) **同一表**（同包；含 `scripting` / `host_permissions` / Privacy Website content 等现行措辞）。书签权限文案对审核说明：optional sync of the user’s **browser bookmarks** when they explicitly turn on bookmark sync — not silent scanning.
+与 [`CHROMEWEBSTORE.md`](./CHROMEWEBSTORE.md) **同一表**（同包；含 `scripting` / `host_permissions` / Privacy Website content 等现行措辞）。书签权限文案对审核说明：optional follow of the user’s **browser bookmarks** when they explicitly turn on following Chrome bookmarks — not silent scanning.
 
 `externally_connectable` 生产域：`yiveno.com`、`www.yiveno.com`、`yiveno.cn`、`www.yiveno.cn`（大陆官网登录 handoff）。
 

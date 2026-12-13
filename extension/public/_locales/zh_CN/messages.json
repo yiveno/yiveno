@@ -218,7 +218,7 @@
     "message": "正在保存…"
   },
   "popup_import_failed_fallback": {
-    "message": "书签同步失败。请再试一次；若反复失败，重新加载扩展后再试。"
+    "message": "书签跟随失败。请再试一次；若反复失败，重新加载扩展后再试。"
   },
   "cold_start_eyebrow": {
     "message": "首次设置"
@@ -1099,7 +1099,7 @@
     "message": "设置分区"
   },
   "settings_tab_capture_import": {
-    "message": "保存与导入"
+    "message": "保存与来源"
   },
   "settings_tab_privacy_learning": {
     "message": "隐私与学习"
@@ -1453,7 +1453,7 @@
     "message": "金库是空的，没有可清的内容。"
   },
   "settings_data_clear_local_confirm": {
-    "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。书签同步会关闭。本机找东西排序记录一并清除。需要备份请先导出。继续？"
+    "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。跟随 Chrome 书签会关闭。本机找东西排序记录一并清除。需要备份请先导出。继续？"
   },
   "settings_data_clear_local_done": {
     "message": "已清空 $COUNT$ 条本机条目（本浏览器书签未改动）",
@@ -1464,7 +1464,7 @@
     }
   },
   "settings_data_clear_local_done_sync_off": {
-    "message": "已清空 $COUNT$ 条本机条目；书签同步已关闭（本浏览器书签未改动）",
+    "message": "已清空 $COUNT$ 条本机条目；跟随 Chrome 书签已关闭（本浏览器书签未改动）",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -2273,13 +2273,13 @@
     "message": "还没有内容"
   },
   "vault_empty_all_body": {
-    "message": "存一条摘录，或开启书签同步，混排资产流会出现在这里。"
+    "message": "存一条摘录，或开启跟随 Chrome 书签，混排资产流会出现在这里。"
   },
   "vault_empty_bookmarks_title": {
     "message": "还没有书签"
   },
   "vault_empty_bookmarks_body": {
-    "message": "你在本浏览器添加的书签会出现在此树中；同步到 Yiveno 后即可找到。"
+    "message": "你在本浏览器添加的书签会出现在此树中；跟随进 Yiveno 后即可找到。"
   },
   "vault_empty_excerpts_title": {
     "message": "还没有文本摘录"
@@ -2428,10 +2428,10 @@
     "message": "删除摘录"
   },
   "vault_bookmark_importing_title": {
-    "message": "正在同步书签…"
+    "message": "正在跟随书签…"
   },
   "vault_bookmark_importing_body": {
-    "message": "Yiveno 正在把 Chrome 书签写入本金库（同步开启后的首次全量）。书签很多时可能要一会儿。"
+    "message": "Yiveno 正在把 Chrome 书签写入本金库（跟随开启后的首次全量）。书签很多时可能要一会儿。"
   },
   "vault_bookmark_import_progress_detail": {
     "message": "$imported$ / $total$",
@@ -2450,16 +2450,16 @@
     "message": "正在处理…"
   },
   "vault_bookmark_import_progress_aria": {
-    "message": "书签同步进度"
+    "message": "书签跟随进度"
   },
   "vault_bookmark_import_failed_title": {
-    "message": "书签同步失败"
+    "message": "书签跟随失败"
   },
   "vault_bookmark_import_retry": {
-    "message": "重试同步"
+    "message": "重试跟随"
   },
   "vault_bookmark_sync_off": {
-    "message": "书签同步未开启。请在设置 → 保存中开启同步，然后再试。"
+    "message": "跟随 Chrome 书签未开启。请在设置 → 保存中开启跟随，然后再试。"
   },
   "vault_bookmark_unsynced": {
     "message": "未进入记忆"
@@ -2569,7 +2569,7 @@
     "message": "选择要复制或下载的条目（含出处）"
   },
   "detail_export_unavailable_hint": {
-    "message": "这些书签还没进入金库，开启书签同步后才能导出。"
+    "message": "这些书签还没进入金库，开启跟随 Chrome 书签后才能导出。"
   },
   "detail_export_bar_aria": {
     "message": "导出选择"
@@ -2713,10 +2713,10 @@
     "message": "选区为空。请重新选中文字后再保存。"
   },
   "error_bookmark_sync_disabled": {
-    "message": "「同步本浏览器书签到本机金库」已关闭。请在设置 → 保存 中开启。"
+    "message": "「跟随 Chrome 书签」已关闭。请在设置 → 保存 中开启。"
   },
   "error_import_status_read_failed": {
-    "message": "无法读取书签同步状态"
+    "message": "无法读取书签跟随状态"
   },
   "error_cold_start_status_read_failed": {
     "message": "无法读取首次设置状态"
@@ -2731,7 +2731,7 @@
     "message": "金库还是空的"
   },
   "popup_empty_no_memory_body_importing": {
-    "message": "书签正在同步。你也可以先划存一行——保存后，用自己的话就能找到。"
+    "message": "书签还在跟随中。你也可以先划存一行——保存后，用自己的话就能找到。"
   },
   "popup_empty_no_memory_body_prefix": {
     "message": "可以先"
@@ -2740,7 +2740,7 @@
     "message": "，或划存一段文字。有了内容，再用自己的话找到。"
   },
   "popup_empty_no_memory_body_ingest_on_empty": {
-    "message": "保存一条摘录，或到设置里检查书签同步。"
+    "message": "保存一条摘录，或到设置里检查跟随 Chrome 书签。"
   },
   "popup_empty_vault_empty_title": {
     "message": "还没有任何保存"
@@ -2752,16 +2752,16 @@
     "message": "或保存一条摘录，再用自己的话试试。"
   },
   "popup_empty_vault_empty_body_importing": {
-    "message": "书签还在同步中。想马上找东西的话，可以先划存一条摘录。"
+    "message": "书签还在跟随中。想马上找东西的话，可以先划存一条摘录。"
   },
   "popup_empty_vault_empty_body_ingest_on_empty": {
     "message": "金库还是空的。先划存一段文字，再用自己的线索回来找。"
   },
   "popup_empty_import_bookmarks": {
-    "message": "同步书签"
+    "message": "跟随 Chrome 书签"
   },
   "popup_empty_import_bookmarks_aria": {
-    "message": "打开设置，开启书签同步"
+    "message": "打开设置，开启跟随 Chrome 书签"
   },
   "popup_first_save_title": {
     "message": "先保存一行"
@@ -2776,13 +2776,13 @@
     "message": "。"
   },
   "popup_first_save_body_importing": {
-    "message": "书签正在同步。你也可以先划存一句，保存后就能用自己的话找到。"
+    "message": "书签正在跟随。你也可以先划存一句，保存后就能用自己的话找到。"
   },
   "popup_getting_started_quiet_title": {
     "message": "保存后会出现在这里"
   },
   "popup_getting_started_quiet_body": {
-    "message": "这里还没有任何数据。先看看开始使用页的介绍吧，开启书签同步或存一句演示都可以。"
+    "message": "这里还没有任何数据。先看看开始使用页的介绍吧，开启跟随 Chrome 书签或存一句演示都可以。"
   },
   "popup_first_data_title": {
     "message": "干得漂亮"
@@ -2800,16 +2800,16 @@
     "message": "开始使用"
   },
   "getting_started_consent_aria": {
-    "message": "浏览器书签同步"
+    "message": "跟随 Chrome 书签"
   },
   "getting_started_consent_title": {
-    "message": "同步你的浏览器书签"
+    "message": "跟随你的浏览器书签"
   },
   "getting_started_consent_body": {
-    "message": "开启同步后，Chrome 书签会进入这台设备上的本机库，之后新增的也会跟着进来——即使记不清名字，之后也能找到。"
+    "message": "开启跟随后，Chrome 书签会进入这台设备上的本机库，之后新增的也会跟着进来——即使记不清名字，之后也能找到。"
   },
   "getting_started_consent_cta": {
-    "message": "同意并同步"
+    "message": "同意并跟随"
   },
   "getting_started_consent_failed": {
     "message": "刚才没能开始。请再试一次。"
@@ -2821,13 +2821,13 @@
     "message": "没能检查摘录库存。请再试一次。"
   },
   "getting_started_consent_importing_title": {
-    "message": "正在同步书签…"
+    "message": "正在跟随书签…"
   },
   "getting_started_consent_importing_body": {
-    "message": "同步期间你可以继续操作。"
+    "message": "跟随期间你可以继续操作。"
   },
   "getting_started_consent_progress_aria": {
-    "message": "书签同步进度"
+    "message": "书签跟随进度"
   },
   "getting_started_consent_progress_detail": {
     "message": "$imported$ / $total$",
@@ -2846,19 +2846,19 @@
     "message": "正在处理…"
   },
   "getting_started_consent_authorized_title": {
-    "message": "书签同步已开启。"
+    "message": "跟随 Chrome 书签已开启。"
   },
   "getting_started_consent_authorized_body": {
     "message": "选下方一条线索试试找。"
   },
   "getting_started_consent_failed_title": {
-    "message": "同步未能完成"
+    "message": "跟随未能完成"
   },
   "getting_started_consent_failed_body": {
-    "message": "你的授权已保存。可重试同步，或对已有内容试试找东西。"
+    "message": "你的授权已保存。可重试跟随，或对已有内容试试找东西。"
   },
   "getting_started_consent_retry": {
-    "message": "再次尝试同步"
+    "message": "再次尝试跟随"
   },
   "getting_started_hero_title": {
     "message": "给 Yiveno 一些可记住的东西。"
@@ -2870,7 +2870,7 @@
     "message": "继续使用 Yiveno"
   },
   "getting_started_continue_without": {
-    "message": "不同步，继续"
+    "message": "暂不跟随，继续"
   },
   "getting_started_tabs_aria": {
     "message": "金库来源"
@@ -2921,10 +2921,10 @@
     "message": "我记得读过关于「错过了却从未发生过的事」的内容。语气安静，有点怀念。"
   },
   "getting_started_importing_title": {
-    "message": "正在同步书签…"
+    "message": "正在跟随书签…"
   },
   "getting_started_importing_body": {
-    "message": "稍等——首次同步完成后，你可以用自己的话试试找一条。"
+    "message": "稍等——首次跟随完成后，你可以用自己的话试试找一条。"
   },
   "getting_started_empty_title": {
     "message": "还没有可找的书签"
@@ -3474,7 +3474,7 @@
     "message": "关闭后，已入库的书签会保留，但不再跟随 Chrome 的变更。"
   },
   "settings_toggle_chrome_bookmark_sync": {
-    "message": "同步 Chrome 书签到本机金库"
+    "message": "跟随 Chrome 书签"
   },
   "sidepanel_recall_deeper_reading_quota_monthly": {
     "message": "本月线索帮助次数已用完（$USED$/$LIMIT$），已改用本机规则理解。下月恢复。",
@@ -3523,22 +3523,22 @@
     "message": "云端理解返回了空结果，已改用本机规则理解。"
   },
   "popup_miss_bookmarks_not_imported_prefix": {
-    "message": "另外：书签同步还没开，书签类内容现在找不到。请先"
+    "message": "另外：跟随 Chrome 书签还没开，书签类内容现在找不到。请先"
   },
   "popup_miss_bookmarks_not_imported_suffix": {
     "message": "，再回来找。"
   },
   "popup_miss_bookmarks_importing": {
-    "message": "另外：你的 Chrome 书签还在首次同步中，完成后请再试一次。"
+    "message": "另外：你的 Chrome 书签还在首次跟随中，完成后请再试一次。"
   },
   "popup_recall_failed_offline": {
     "message": "网络已断开，联网后才能找东西。请联网后再试。"
   },
   "error_bookmark_import_read_failed": {
-    "message": "读不了 Chrome 书签。请确认书签权限后重试同步。"
+    "message": "读不了 Chrome 书签。请确认书签权限后重试跟随。"
   },
   "error_bookmark_import_write_failed": {
-    "message": "同步的书签写不进 Yiveno 存储。请腾出一些空间后重试。"
+    "message": "跟随的书签写不进 Yiveno 存储。请腾出一些空间后重试。"
   },
   "settings_error_sync_incremental_offline": {
     "message": "网络已断开，无法做增量同步。请联网后再试。"
@@ -3562,7 +3562,7 @@
     "message": "打开设置，登录账号"
   },
   "popup_miss_bookmarks_stale_prefix": {
-    "message": "另外：Chrome 里还有 $COUNT$ 条新书签没同步进来（同步已关闭），你要找的可能在其中。请先",
+    "message": "另外：Chrome 里还有 $COUNT$ 条新书签没跟随进来（跟随已关闭），你要找的可能在其中。请先",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4634,7 +4634,7 @@
     }
   },
   "settings_chrome_bookmark_sync_progress": {
-    "message": "正在同步书签：$imported$ / $total$ 条",
+    "message": "正在跟随书签：$imported$ / $total$ 条",
     "placeholders": {
       "imported": {
         "content": "$1"
@@ -4645,6 +4645,6 @@
     }
   },
   "settings_chrome_bookmark_sync_progress_unknown": {
-    "message": "正在同步书签…"
+    "message": "正在跟随书签…"
   }
 }

@@ -16,8 +16,10 @@ describe('resolveMissAssistantCopy · rejected_noise', () => {
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
-      popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
-      popup_empty_import_bookmarks_aria: { message: 'Open Settings to turn on bookmark sync' },
+      popup_empty_import_bookmarks: { message: 'Follow Chrome bookmarks' },
+      popup_empty_import_bookmarks_aria: {
+        message: 'Open Settings to turn on following Chrome bookmarks'
+      },
       popup_reply_miss: { message: 'Nothing close enough turned up.' }
     })
   })
@@ -56,8 +58,10 @@ describe('resolveMissAssistantCopy · chitchat', () => {
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
-      popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
-      popup_empty_import_bookmarks_aria: { message: 'Open Settings to turn on bookmark sync' },
+      popup_empty_import_bookmarks: { message: 'Follow Chrome bookmarks' },
+      popup_empty_import_bookmarks_aria: {
+        message: 'Open Settings to turn on following Chrome bookmarks'
+      },
       popup_reply_miss: { message: 'Nothing close enough turned up.' }
     })
   })
@@ -119,8 +123,10 @@ describe('resolveMissAssistantCopy · missing_topic', () => {
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
-      popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
-      popup_empty_import_bookmarks_aria: { message: 'Open Settings to turn on bookmark sync' },
+      popup_empty_import_bookmarks: { message: 'Follow Chrome bookmarks' },
+      popup_empty_import_bookmarks_aria: {
+        message: 'Open Settings to turn on following Chrome bookmarks'
+      },
       popup_reply_miss: { message: 'Nothing close enough turned up.' },
       popup_reply_miss_missing_topic: {
         message:
@@ -208,8 +214,10 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
       popup_empty_vault_empty_body_suffix: {
         message: ' or save an excerpt first, then try again in your own words.'
       },
-      popup_empty_import_bookmarks: { message: 'Sync bookmarks' },
-      popup_empty_import_bookmarks_aria: { message: 'Open Settings to turn on bookmark sync' },
+      popup_empty_import_bookmarks: { message: 'Follow Chrome bookmarks' },
+      popup_empty_import_bookmarks_aria: {
+        message: 'Open Settings to turn on following Chrome bookmarks'
+      },
       popup_reply_miss: { message: 'Nothing close enough turned up.' }
     })
   })
@@ -233,7 +241,7 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
     })
 
     expect(copy.text).toContain('Nothing saved yet')
-    expect(copy.text).toContain('Sync bookmarks')
+    expect(copy.text).toContain('Follow Chrome bookmarks')
     expect(copy.textSegments?.some(s => s.kind === 'open_bookmark_sync_settings')).toBe(true)
     expect(copy.text).not.toBe('Nothing close enough turned up.')
   })
