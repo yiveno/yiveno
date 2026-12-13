@@ -76,7 +76,8 @@ describe('buildFilterClueFromParsed / buildPostingLookupClueFromParsed', () => {
       }
     })
     const videoParsed = parseRecallClue('the video about cooking tips', { nowMs: NOW_MS })
-    const pageParsed = parseRecallClue('the page about pricing draft', { nowMs: NOW_MS })
+    // 弱 page 不撑类型；用 website 强表面测类型桥接
+    const pageParsed = parseRecallClue('the website about pricing draft', { nowMs: NOW_MS })
     expect(videoParsed.objectTypes).toEqual(['video'])
     expect(pageParsed.objectTypes).toEqual(['page'])
 
@@ -110,8 +111,8 @@ describe('buildFilterClueFromParsed / buildPostingLookupClueFromParsed', () => {
     ).toBe(false)
     expect(pickPostingLookupTokensFromParsed(videoParsed).some(t => typeOnlyDoc.has(t))).toBe(true)
 
-    // 分词隔离：content「tidy-up」与类型词 page 分别分词，拼句不得吞掉 content 侧 token
-    const hyphenParsed = parseRecallClue('the page about tidy-up tips', { nowMs: NOW_MS })
+    // 分词隔离：content「tidy-up」与类型 canonical「page」分别分词，拼句不得吞掉 content 侧 token
+    const hyphenParsed = parseRecallClue('the website about tidy-up tips', { nowMs: NOW_MS })
     expect(hyphenParsed.objectTypes).toEqual(['page'])
     const contentOnly = pickPostingLookupTokens(buildFilterClueFromParsed(hyphenParsed))
     const separate = pickPostingLookupTokensFromParsed(hyphenParsed)

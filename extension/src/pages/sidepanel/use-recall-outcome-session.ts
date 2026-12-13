@@ -71,6 +71,10 @@ export type UseRecallOutcomeSessionResult = {
     assistantReply?: string
     /** 本轮 in-Recall 降级原因（调用方用 resolveRecallDegradedReason 算好） */
     degradedReason?: RecallDegradedReason
+    /** 类型锚硬门弃答：按类型诚实归因 */
+    typeAnchor?: string
+    /** 是否同时有时间硬约束（有则走时间+类型文案） */
+    hasTimeConstraint?: boolean
   }) => { text: string; textSegments?: RecallShellTextSegment[] }
   resetOutcomeSession: () => void
 }
@@ -213,6 +217,10 @@ export function useRecallOutcomeSession(
     assistantReply?: string
     /** 本轮 in-Recall 降级原因（调用方算好；专属 emptyKind / 空库不叠） */
     degradedReason?: RecallDegradedReason
+    /** 类型锚硬门弃答：按类型诚实归因 */
+    typeAnchor?: string
+    /** 是否同时有时间硬约束（有则走时间+类型文案） */
+    hasTimeConstraint?: boolean
   }): { text: string; textSegments?: RecallShellTextSegment[] } {
     if (input.emptyKind === 'rejected_noise') {
       return { text: t('popup_reply_miss_rejected_noise') }
@@ -224,6 +232,13 @@ export function useRecallOutcomeSession(
       return { text: input.assistantReply.trim() }
     }
     if (input.emptyKind === 'constrained_none') {
+      // 仅类型硬门空：按类型归因 + 出口（换个类型 / 看全部收藏）
+      if (input.typeAnchor && !input.hasTimeConstraint && !input.hasRelatedGuess) {
+        const typeLabel = t(`framing_object_${input.typeAnchor}`)
+        const body = t('popup_followup_miss_type_empty', [typeLabel])
+        const exits = `${t('popup_followup_miss_type_empty_exit_change_type')} · ${t('popup_followup_miss_type_empty_exit_browse_all')}`
+        return { text: `${body} ${exits}` }
+      }
       return {
         text: input.hasRelatedGuess
           ? t('popup_followup_miss_constrained_empty_with_guess')

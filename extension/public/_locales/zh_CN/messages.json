@@ -1062,6 +1062,21 @@
   "popup_followup_miss_constrained_empty_with_guess": {
     "message": "金库里没有同时符合该时间和类型的条目。如果你可能记错了日期，这是最近一条类似保存——只是猜测，不是答案。"
   },
+  "popup_followup_miss_type_empty": {
+    "message": "库里没有相关的$1。",
+    "placeholders": {
+      "type": {
+        "content": "$1",
+        "example": "歌曲"
+      }
+    }
+  },
+  "popup_followup_miss_type_empty_exit_change_type": {
+    "message": "换个类型"
+  },
+  "popup_followup_miss_type_empty_exit_browse_all": {
+    "message": "看全部收藏"
+  },
   "popup_related_guess_label": {
     "message": "猜测（不是答案）"
   },
@@ -3303,6 +3318,9 @@
   "framing_p2_mixed": {
     "message": "类型与措辞共同形成了这份列表。"
   },
+  "framing_p2_weak_possible": {
+    "message": "这些可能相关——还没有足够把握定下来。"
+  },
   "framing_p3_prefix": {
     "message": "主要是：$1。",
     "placeholders": {
@@ -3365,7 +3383,34 @@
     "message": "这里看起来是个不错的起点。"
   },
   "framing_p4_weak": {
-    "message": "这里还没有足够强的结果可以定下来。"
+    "message": "这些可能相关——还没有足够强的结果可以定下来。"
+  },
+  "framing_p4_evidence_terms": {
+    "message": "对上了「$1」这类措辞。",
+    "placeholders": {
+      "terms": {
+        "content": "$1",
+        "example": "deploy"
+      }
+    }
+  },
+  "framing_p4_evidence_type": {
+    "message": "对上了你说的$1。",
+    "placeholders": {
+      "type": {
+        "content": "$1",
+        "example": "歌曲"
+      }
+    }
+  },
+  "framing_p4_evidence_time": {
+    "message": "对上了你说的时间（$1）。",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "昨天"
+      }
+    }
   },
   "framing_ambiguity_site": {
     "message": "你想到的是哪个站点或平台？"

@@ -183,6 +183,15 @@ export function mergeParsedRecallClues(
     current.objectTypes && current.objectTypes.length > 0
       ? current.objectTypes
       : accumulated.objectTypes
+  // 类型锚：本轮有则覆盖；否则随 objectTypes 派生 / 继承
+  const typeAnchor =
+    current.typeAnchor ??
+    (current.objectTypes && current.objectTypes.length > 0
+      ? current.objectTypes[0]
+      : (accumulated.typeAnchor ??
+        (accumulated.objectTypes && accumulated.objectTypes.length > 0
+          ? accumulated.objectTypes[0]
+          : undefined)))
   const behaviorHints = unionBehaviorHints(accumulated.behaviorHints, current.behaviorHints)
   const noteHint = current.noteHint === true || accumulated.noteHint === true ? true : undefined
   // 偏好算子：本轮有则覆盖；无则继承 accumulated
@@ -211,6 +220,7 @@ export function mergeParsedRecallClues(
     ...(timeRange ? { timeRange } : {}),
     ...(timeRange && timeConfidence ? { timeConfidence } : {}),
     ...(objectTypes && objectTypes.length > 0 ? { objectTypes } : {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
     ...(behaviorHints ? { behaviorHints } : {}),
     ...(preferenceOperator ? { preferenceOperator } : {}),
     ...(preferenceTarget ? { preferenceTarget } : {}),

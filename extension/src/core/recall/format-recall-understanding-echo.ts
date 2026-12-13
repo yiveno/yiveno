@@ -94,8 +94,15 @@ export function recallUnderstandingEchoSourceFromParsed(
   if (!parsed) {
     return null
   }
+  // 类型锚进理解回声：与检索硬门一致，禁止类型词蒸发后只剩属性词
+  const objectTypes =
+    parsed.objectTypes && parsed.objectTypes.length > 0
+      ? parsed.objectTypes
+      : parsed.typeAnchor
+        ? [parsed.typeAnchor]
+        : []
   return {
-    objectTypes: parsed.objectTypes ?? [],
+    objectTypes,
     contentTerms: parsed.contentTerms ?? [],
     behaviorHints: parsed.behaviorHints ?? [],
     noteHint: parsed.noteHint === true,

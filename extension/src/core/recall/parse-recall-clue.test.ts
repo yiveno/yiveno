@@ -162,14 +162,24 @@ describe('parseRecallClue', () => {
     expect(lastWeek.timeConfidence).toBe('high')
   })
 
-  it('left a note + page + deployment → high', () => {
+  it('left a note + page + deployment → high（弱 page 不撑类型硬门）', () => {
     const parsed = parseRecallClue('yesterday left a note about the deployment page', {
       nowMs: NOW_MS
     })
     expect(parsed.noteHint).toBe(true)
-    expect(parsed.objectTypes).toEqual(['page'])
+    // 弱「page」仅剥词，不进 objectTypes / typeAnchor（与 LLM grounding 同规）
+    expect(parsed.objectTypes).toBeUndefined()
+    expect(parsed.typeAnchor).toBeUndefined()
     expect(parsed.contentTerms).toEqual(expect.arrayContaining(['deployment']))
     expect(parsed.confidence).toBe('high')
+  })
+
+  it('website 强表面 → page 类型锚', () => {
+    const parsed = parseRecallClue('the website about deployment I saved yesterday', {
+      nowMs: NOW_MS
+    })
+    expect(parsed.objectTypes).toEqual(['page'])
+    expect(parsed.typeAnchor).toBe('page')
   })
 
   it('played on repeat + song + yesterday → medium', () => {

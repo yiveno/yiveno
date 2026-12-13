@@ -227,8 +227,15 @@ export const ParsedRecallClueSchema = z.object({
   timeRange: RecallTimeRangeSchema.optional(),
   /** 有 timeRange 时必有；high=硬筛，low=软排（ADR-011）。 */
   timeConfidence: RecallTimeConfidenceSchema.optional(),
-  /** 对象类型闭集（可多选）；缺省 = 未听出类型 */
+  /** 对象类型闭集（可多选）；缺省 = 未听出类型；检索侧可软排/加权 */
   objectTypes: z.array(RecallObjectTypeSchema).optional(),
+  /**
+   * 语义类型锚（硬门）：线索点名的形态（歌/视频/文章…）。
+   * 与 MemoryItem.type（bookmark / text_excerpt 资产 kind）分计；
+   * 与 objectTypes 同源闭集，但本字段专供硬过滤与理解回声，避免类型词仅被剥进 content 后蒸发。
+   * 有值时候选须过类型证据硬门；空集 → 按类型诚实弃答。
+   */
+  typeAnchor: RecallObjectTypeSchema.optional(),
   /**
    * 未知对象类型的原文词（如“播客”“菜谱”）；只进 contentTerms，永不进硬筛。
    * R7：10 类闭集装不下时，模型填这里、不要猜枚举。

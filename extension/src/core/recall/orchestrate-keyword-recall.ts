@@ -400,7 +400,50 @@ function itemBlobHasSurface(normalizedBlob: string, surface: string): boolean {
   return false
 }
 
-/** 条目是否像指定对象类型（tags slug 或正文含类型词面）。 */
+/** 与 article 硬门冲突的媒体/专有类型 tag（有则摘录/书签不再默认算文章）。 */
+const ARTICLE_CONFLICT_TYPE_TAGS = new Set(['song', 'video', 'poem', 'code', 'command', 'password'])
+
+/** 线索含明确视频形态（不含歧义 clip）。 */
+const STRONG_VIDEO_CLUE_PATTERN = /\b(video|movie|film|youtube)\b|视频|电影|影片/
+
+/**
+ * 该 typeAnchor 是否启用硬门（否则仅软加分）。
+ * - song/poem/code/…：始终硬门
+ * - article：硬门（证据含无冲突 tag 的摘录/书签载体）
+ * - video：仅强表面硬门（clip 口语不硬切，避免误杀摘录）
+ * - quote/page/bookmark：易与资产 kind / excerpt 词面混淆 → 仅软排
+ */
+export function shouldApplyTypeHardGate(typeAnchor: RecallObjectType, clue: string): boolean {
+  switch (typeAnchor) {
+    case 'song':
+    case 'poem':
+    case 'code':
+    case 'command':
+    case 'password':
+    case 'article':
+      return true
+    case 'video':
+      return STRONG_VIDEO_CLUE_PATTERN.test(normalizeRecallText(clue))
+    case 'quote':
+    case 'page':
+    case 'bookmark':
+      return false
+    default:
+      return false
+  }
+}
+
+/**
+ * 条目是否像指定对象类型（软加分 / 约束邻域主证据）。
+ *
+ * 证据规则：
+ * - bookmark（objectType）：资产 kind → MemoryItem.type === 'bookmark'
+ * - 其余：tags 含 slug，或标题/域名/正文/附注/URL/keywords 含词典词面
+ *   （跳过 clueOnly；ASCII 词边界；**禁止** host→类型灰名单）
+ *
+ * 注意：article 软加分**不含**「凡摘录/书签皆文章」——否则全库齐加分压扁排序。
+ * 硬门空集判定另见 {@link memoryItemMatchesObjectTypeForHardGate}。
+ */
 export function memoryItemMatchesObjectType(
   item: MemoryItem,
   objectType: RecallObjectType
@@ -418,6 +461,45 @@ export function memoryItemMatchesObjectType(
   const blob = collectItemMatchBlob(item)
   const surfaces = OBJECT_TYPE_SURFACES.get(objectType) ?? []
   return surfaces.some(surface => surface.length > 0 && itemBlobHasSurface(blob, surface))
+}
+
+/**
+ * 硬门用类型证据：在软证据之上，article 额外认「无冲突媒体 tag 的摘录/书签载体」。
+ * 新闻书签常无 article 词面，硬切不得整池清空；软排仍靠字面/标签区分。
+ */
+export function memoryItemMatchesObjectTypeForHardGate(
+  item: MemoryItem,
+  objectType: RecallObjectType
+): boolean {
+  if (memoryItemMatchesObjectType(item, objectType)) {
+    return true
+  }
+  if (objectType !== 'article') {
+    return false
+  }
+  const tags = item.clues.tags.map(tag => normalizeRecallText(tag))
+  if (tags.some(tag => ARTICLE_CONFLICT_TYPE_TAGS.has(tag))) {
+    return false
+  }
+  return item.type === 'text_excerpt' || item.type === 'bookmark'
+}
+
+/**
+ * typeAnchor 硬门：有锚点且应硬切时只保留有类型证据的候选；否则原样返回。
+ * 空集由调用方诚实弃答（禁止属性词跨类型凑数）。
+ */
+export function filterMatchesByTypeAnchor(
+  matches: readonly RecallMatch[],
+  typeAnchor: RecallObjectType | undefined,
+  options: { clue?: string } = {}
+): RecallMatch[] {
+  if (!typeAnchor) {
+    return [...matches]
+  }
+  if (!shouldApplyTypeHardGate(typeAnchor, options.clue ?? '')) {
+    return [...matches]
+  }
+  return matches.filter(match => memoryItemMatchesObjectTypeForHardGate(match.item, typeAnchor))
 }
 
 /**
@@ -786,9 +868,34 @@ export function recallByKeywordWithParsedClue(
     )
 
   // soft 回退时用 softParsed 再叠一次时间软加分（窗内 +12）
-  const rescored = timeSoftReopen
+  let rescored = timeSoftReopen
     ? matches.map(match => applyParsedClueScoreBoosts(match, effectiveParsed, nowMs))
     : matches
+
+  // 类型硬门：属性词弱匹配不得跨类型凑数；空集 → 诚实 no_match
+  const typeAnchor = effectiveParsed.typeAnchor ?? parsed.typeAnchor
+  const applyHardGate = Boolean(
+    typeAnchor && shouldApplyTypeHardGate(typeAnchor, effectiveParsed.raw || raw)
+  )
+  rescored = filterMatchesByTypeAnchor(rescored, typeAnchor, {
+    clue: effectiveParsed.raw || raw
+  })
+
+  if (applyHardGate && rescored.length === 0) {
+    return injectTopic(
+      {
+        outcome: 'no_match',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: raw,
+        parsed: effectiveParsed,
+        emptyKind: 'constrained_none',
+        relatedGuess: null
+      },
+      effectiveParsed
+    )
+  }
 
   rescored.sort((left, right) => {
     if (right.score !== left.score) {

@@ -17,7 +17,15 @@ const translate = (key: string, subs?: string | string[]) => {
     framing_time_last_week: 'last week',
     framing_time_a_while_ago: 'a while ago',
     framing_p2_constraint: 'These match the kind you pointed at.',
-    framing_p4_weak: 'Nothing here is strong enough to pin down yet.',
+    framing_p2_weak_possible: 'These might be related — nothing is pinned yet.',
+    framing_p2_literal: 'Ranked by the wording in what you saved.',
+    framing_p2_hybrid: 'Wording and related meaning shaped this list.',
+    framing_p2_memory_note: 'A restated note of what you saved shaped this list.',
+    framing_p2_mixed: 'Type and wording both shaped this list.',
+    framing_p4_weak: 'These might be related — nothing here is strong enough to pin down yet.',
+    framing_p4_evidence_terms: 'Matched wording like “$1”.',
+    framing_p4_evidence_type: 'Matched the $1 kind you named.',
+    framing_p4_evidence_time: 'Matched the time you named ($1).',
     framing_p6_partial: '$1 related · showing $2–$3:',
     framing_object_video: 'video',
     popup_reply_miss_missing_topic:
@@ -143,8 +151,53 @@ describe('renderRecallFraming', () => {
 
     const text = renderRecallFraming(facts, translate, { omitUnderstood: true })
     expect(text).not.toContain('Looking for')
-    expect(text).toContain('These match the kind you pointed at.')
+    // 弱候选：不宣称「按类型对上了」，改可能相关口径
+    expect(text).toContain('These might be related — nothing is pinned yet.')
+    expect(text).not.toContain('good place to start')
+    expect(text).not.toContain('不错的起点')
     expect(text).toContain('12 related')
+  })
+
+  it('弱候选 framing 无过度宣称词（找到 / 不错的起点）', () => {
+    const facts: RecallFramingCandidateFacts = {
+      kind: 'candidates',
+      understood: {
+        objectTypes: ['song'],
+        contentTerms: ['mood'],
+        behaviorHints: [],
+        noteHint: false
+      },
+      retrievalPath: 'literal',
+      buckets: [],
+      stance: 'weak_candidates',
+      counts: { total: 3, shown: 3 },
+      isWideNeighborhood: false
+    }
+    const text = renderRecallFraming(facts, translate)
+    expect(text).toMatch(/might be related/i)
+    expect(text).not.toMatch(/good place to start/i)
+    expect(text).not.toMatch(/found in/i)
+    expect(text).not.toContain('framing_p4_confident')
+  })
+
+  it('强邻域立场句由命中词证据生成，不写死不错的起点', () => {
+    const facts: RecallFramingCandidateFacts = {
+      kind: 'candidates',
+      understood: {
+        objectTypes: ['song'],
+        contentTerms: ['calm'],
+        behaviorHints: [],
+        noteHint: false
+      },
+      retrievalPath: 'literal',
+      buckets: [],
+      stance: 'confident_neighborhood',
+      counts: { total: 1, shown: 1 },
+      isWideNeighborhood: false
+    }
+    const text = renderRecallFraming(facts, translate)
+    expect(text).toContain('Matched wording like “calm”')
+    expect(text).not.toMatch(/good place to start/i)
   })
 
   it('missing_topic 只问一问缺主题，不带猜测免责句', () => {

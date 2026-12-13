@@ -1062,6 +1062,21 @@
   "popup_followup_miss_constrained_empty_with_guess": {
     "message": "Nothing in your vault matches that time and type. If you might have the day wrong, here’s your most recent similar save — a guess, not the answer."
   },
+  "popup_followup_miss_type_empty": {
+    "message": "Nothing related to that $1 in your vault.",
+    "placeholders": {
+      "type": {
+        "content": "$1",
+        "example": "song"
+      }
+    }
+  },
+  "popup_followup_miss_type_empty_exit_change_type": {
+    "message": "Try another type"
+  },
+  "popup_followup_miss_type_empty_exit_browse_all": {
+    "message": "Browse everything you saved"
+  },
   "popup_related_guess_label": {
     "message": "Guess (not the answer)"
   },
@@ -3306,6 +3321,9 @@
   "framing_p2_mixed": {
     "message": "Type and wording both shaped this list."
   },
+  "framing_p2_weak_possible": {
+    "message": "These might be related — nothing is pinned yet."
+  },
   "framing_p3_prefix": {
     "message": "Mostly: $1.",
     "placeholders": {
@@ -3368,7 +3386,34 @@
     "message": "This looks like a good place to start."
   },
   "framing_p4_weak": {
-    "message": "Nothing here is strong enough to pin down yet."
+    "message": "These might be related — nothing here is strong enough to pin down yet."
+  },
+  "framing_p4_evidence_terms": {
+    "message": "Matched wording like “$1”.",
+    "placeholders": {
+      "terms": {
+        "content": "$1",
+        "example": "deploy"
+      }
+    }
+  },
+  "framing_p4_evidence_type": {
+    "message": "Matched the $1 kind you named.",
+    "placeholders": {
+      "type": {
+        "content": "$1",
+        "example": "song"
+      }
+    }
+  },
+  "framing_p4_evidence_time": {
+    "message": "Matched the time you named ($1).",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "yesterday"
+      }
+    }
   },
   "framing_ambiguity_site": {
     "message": "Which site or platform were you thinking of?"

@@ -201,13 +201,13 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: 'cli command', value: 'command' },
   { surface: 'command', value: 'command' },
 
-  // page
+  // page（强表面才进 objectTypes / typeAnchor；弱 page/site/link 仅 clueOnly 剥词，不撑硬门）
   { surface: 'web page', value: 'page' },
   { surface: 'webpage', value: 'page' },
   { surface: 'website', value: 'page' },
-  { surface: 'link', value: 'page' },
-  { surface: 'site', value: 'page' },
-  { surface: 'page', value: 'page' },
+  { surface: 'link', value: 'page', clueOnly: true },
+  { surface: 'site', value: 'page', clueOnly: true },
+  { surface: 'page', value: 'page', clueOnly: true },
 
   // password（勿加裸 login：登录页 ≠ 密码条目）
   { surface: 'credentials', value: 'password' },
@@ -240,6 +240,12 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '唱歌', value: 'song' },
   { surface: '听歌', value: 'song' },
   { surface: '音乐', value: 'song' },
+  // 量词/「的」+歌：认类型锚；裸「歌」仍不进表（误伤歌颂/歌剧/歌手）
+  { surface: '一首歌', value: 'song', clueOnly: true },
+  { surface: '首歌', value: 'song', clueOnly: true },
+  { surface: '个歌', value: 'song', clueOnly: true },
+  { surface: '的歌', value: 'song', clueOnly: true },
+  { surface: '找歌', value: 'song', clueOnly: true },
   { surface: '视频', value: 'video' },
   { surface: '电影', value: 'video' },
   { surface: '影片', value: 'video' },
@@ -248,10 +254,10 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '源码', value: 'code' },
   { surface: '命令', value: 'command' },
   { surface: '指令', value: 'command' },
-  { surface: '页面', value: 'page' },
-  { surface: '网页', value: 'page' },
+  { surface: '页面', value: 'page', clueOnly: true },
+  { surface: '网页', value: 'page', clueOnly: true },
   { surface: '网站', value: 'page' },
-  { surface: '链接', value: 'page' },
+  { surface: '链接', value: 'page', clueOnly: true },
   { surface: '密码', value: 'password' },
   { surface: '口令', value: 'password' },
   { surface: '引文', value: 'quote' },
@@ -259,6 +265,13 @@ export const RECALL_OBJECT_TYPE_LEXICON: RecallLexiconEntry<RecallObjectType>[] 
   { surface: '金句', value: 'quote' },
   { surface: '书签', value: 'bookmark' }
 ]
+
+/**
+ * 语义类型锚扩展登记（尚未并入 RecallObjectType 硬门闭集 · 备忘，勿 export）：
+ * 图片/照片/image/photo · 书/本书/book · 播客/podcast
+ * → 当前走 objectTypeOther → contentTerms（R7），**不**冒充硬筛通解。
+ * 日后扩硬门须先改产品文档再并入 RecallObjectType + 证据规则。
+ */
 
 /**
  * 行为词：闭集 behaviorHint 口语。
@@ -415,11 +428,19 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   'my',
   'i',
 
-  // 中文起手式 / 指示词
+  // 中文起手式 / 指示词 / 量词（勿把「一个缓解心情」整块当内容词）
+  '帮我找一个',
+  '帮我找一篇',
   '帮我找',
   '找一下',
   '我想找',
   '帮我找一下',
+  '找一个',
+  '找一篇',
+  '找个',
+  '找篇',
+  '一篇',
+  '一个',
   '那个',
   '这个',
   '找找'

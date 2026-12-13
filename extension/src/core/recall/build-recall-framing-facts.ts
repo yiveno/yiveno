@@ -34,8 +34,15 @@ function collectPoolMatches(result: RecallResult): RecallMatch[] {
 function buildUnderstood(parsed: ParsedRecallClue | undefined): RecallFramingUnderstood {
   // Gap 2：topicTerms 独立表述（与 contentTerms 分工不同：Topic=找什么的，contentTerms=基于什么线索）
   const topicTerms = parsed?.topic?.terms ?? []
+  // 类型锚必须进理解行：有 typeAnchor 而无 objectTypes 时仍露出（与检索硬门一致）
+  const objectTypes =
+    parsed?.objectTypes && parsed.objectTypes.length > 0
+      ? parsed.objectTypes
+      : parsed?.typeAnchor
+        ? [parsed.typeAnchor]
+        : []
   return {
-    objectTypes: parsed?.objectTypes ?? [],
+    objectTypes,
     ...(parsed?.timeRange?.label ? { timeLabel: parsed.timeRange.label } : {}),
     ...(parsed?.timeConfidence ? { timeConfidence: parsed.timeConfidence } : {}),
     contentTerms: parsed?.contentTerms ?? [],

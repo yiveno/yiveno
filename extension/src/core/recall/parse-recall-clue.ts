@@ -362,8 +362,12 @@ export function parseRecallClue(
   let behaviorHints = behaviorHits.values as RecallBehaviorHint[]
   const noteHint = noteHits.values.length > 0 ? true : undefined
 
+  // page：与 LLM grounding 同规——仅强表面撑类型；弱 page/site/link 只剥词不进硬门
+  objectTypes = dropWeakPageObjectType(normalized, objectTypes)
   // 「just bookmarked」整句先被行为词典占满时，仍补上 bookmark 类型意图
   objectTypes = reinforceBookmarkObjectType(normalized, objectTypes)
+  // 「缓解心情的歌」等：量词/的+歌 作类型锚（词典已登记；再兜底一次）
+  objectTypes = reinforceSongObjectType(normalized, objectTypes)
   // 「recently collected」若时间词先占 recently，仍补 recently_saved
   behaviorHints = reinforceRecentlySavedBehavior(normalized, behaviorHints)
 
@@ -378,6 +382,7 @@ export function parseRecallClue(
   const hasBehavior = behaviorHints.length > 0
   const hasNote = noteHint === true
   const hasContent = contentTerms.length > 0
+  const typeAnchor = hasObject ? objectTypes[0] : undefined
 
   const parsed: ParsedRecallClue = {
     raw,
@@ -392,6 +397,7 @@ export function parseRecallClue(
     ...(timeRange ? { timeRange } : {}),
     ...(timeConfidence ? { timeConfidence } : {}),
     ...(hasObject ? { objectTypes } : {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
     ...(hasBehavior ? { behaviorHints } : {}),
     ...(noteHint ? { noteHint } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {})
@@ -412,6 +418,48 @@ export function reinforceBookmarkObjectType(
     return [...objectTypes, 'bookmark']
   }
   return objectTypes
+}
+
+/**
+ * 中文「…的歌 / 一首歌 / 首歌」等作 song 类型锚。
+ * 禁止裸「歌」：避免歌颂/歌剧/歌手误钉。
+ */
+export function reinforceSongObjectType(
+  normalizedClue: string,
+  objectTypes: RecallObjectType[]
+): RecallObjectType[] {
+  if (objectTypes.includes('song')) {
+    return objectTypes
+  }
+  // 量词或「的」+歌；后接颂/剧/手/功/咏 则不是歌曲类型
+  if (/(?:一?[首个]|的)歌(?![颂剧手功咏])/.test(normalizedClue)) {
+    return [...objectTypes, 'song']
+  }
+  return objectTypes
+}
+
+/** page 强表面（与 ground-llm-parse-slots 同闭集）。 */
+const STRONG_PAGE_SURFACES = ['网站', 'website', 'webpage', 'web page'] as const
+
+/**
+ * 弱 page 表面不撑 typeAnchor / objectTypes 硬门（产品：page 仅强表面）。
+ * 弱词仍可由词典占 span，避免漏进 contentTerms。
+ */
+export function dropWeakPageObjectType(
+  normalizedClue: string,
+  objectTypes: RecallObjectType[]
+): RecallObjectType[] {
+  if (!objectTypes.includes('page')) {
+    return objectTypes
+  }
+  const hasStrong = STRONG_PAGE_SURFACES.some(surface => {
+    const needle = normalizeRecallText(surface)
+    return Boolean(needle) && normalizedClue.includes(needle)
+  })
+  if (hasStrong) {
+    return objectTypes
+  }
+  return objectTypes.filter(type => type !== 'page')
 }
 
 /**

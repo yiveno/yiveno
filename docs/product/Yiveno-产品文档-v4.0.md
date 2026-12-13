@@ -736,8 +736,14 @@ NA 分立：`a while ago` / `some time ago` → 数周；`a while back` → `few
        条件二次 LLM：仅 ADR-010 门禁触发（host 归一 / gist 重抽 / Zod 重试）；**非默认**
   → 无 completer：规则 parseRecallClue（mode=lexical 降级垫片；§0.1.4）
   → 倒排 posting：`buildPostingLookupClueFromParsed`（contentTerms ∪ 闭集 objectType canonical）→ 候选入池
-  → 精排：`buildFilterClueFromParsed`（contentTerms；无内容时回退类型词面）→ keyword Filter；**timeConfidence=high 则硬过滤；low 则软排不硬空**；类型等可软排
-  → Hybrid（有向量则 RRF）
+  → 精排：`buildFilterClueFromParsed`（contentTerms；无内容时回退类型词面）→ keyword Filter；**timeConfidence=high 则硬过滤；low 则软排不硬空**
+  → **类型硬门（`typeAnchor`）**：线索点名语义类型时，候选须过类型证据后才交付；属性词仅软排。硬门后空集 → 诚实 `no_match`（`constrained_none`），文案按类型归因（如「库里没有相关的歌曲」）并带换类型 / 看全部收藏出口。无 `typeAnchor` 行为不变。`typeAnchor` 与 MemoryItem.type（资产 kind）分计；与 `objectTypes` 同源闭集。
+    - **始终硬门：** `song` / `poem` / `code` / `command` / `password` / `article`
+      - 软加分：tags / 词面（与其它类型同规）
+      - 硬门额外：无冲突媒体 tag 的摘录/书签可作文章载体（防新闻书签无词面被整池切空）；**禁止**把载体规则用于软加分（否则全摘录齐加分压扁排序）
+    - **条件硬门：** `video` 仅当线索含 video/movie/film/视频等强表面（裸 `clip` 不硬切，避免误杀摘录）
+    - **仅软排：** `quote` / `page` / `bookmark`（`excerpt`→quote、弱 page 等易与资产词面混淆）
+  → Hybrid（有向量则 RRF；交付前同样过类型硬门，空集不降级关键词绕过）
 ```
 
 - **网关：** 只答「要不要花资源」（硬噪音）；禁止用 LLM 判噪音。

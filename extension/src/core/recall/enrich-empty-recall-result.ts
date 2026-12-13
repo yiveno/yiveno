@@ -13,8 +13,14 @@ import { hasRecallTopicAnchor } from '@/core/recall/recall-topic'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
-/** 强约束：至少时间窗 + 对象类型（产品文档 §7.0 约束下库空）。 */
+/**
+ * 强约束：时间+类型，或仅类型锚硬门（产品文档 §7.0 约束下库空）。
+ * typeAnchor 单独即可触发类型诚实弃答（无歌曲存量 → 按类型归因）。
+ */
 export function hasStrongRecallConstraints(parsed: ParsedRecallClue): boolean {
+  if (parsed.typeAnchor) {
+    return true
+  }
   return Boolean(parsed.timeRange && parsed.objectTypes && parsed.objectTypes.length > 0)
 }
 
@@ -33,12 +39,24 @@ function itemRecencyMs(item: MemoryItem): number {
   return Number.isNaN(created) ? 0 : created
 }
 
-/** 库内是否存在同时满足时间窗与对象类型的痕迹。 */
+/** 库内是否存在同时满足时间窗与对象类型的痕迹（仅类型锚时只查类型证据）。 */
 export function hasConstrainedMemoryHit(items: MemoryItem[], parsed: ParsedRecallClue): boolean {
-  if (!parsed.timeRange || !parsed.objectTypes || parsed.objectTypes.length === 0) {
+  const typeAnchor = parsed.typeAnchor
+  const types = typeAnchor
+    ? [typeAnchor]
+    : parsed.objectTypes && parsed.objectTypes.length > 0
+      ? parsed.objectTypes
+      : undefined
+  if (!types || types.length === 0) {
     return false
   }
-  const types = parsed.objectTypes
+  // 仅类型硬门：库内有该类证据即不算「类型空」
+  if (!parsed.timeRange && typeAnchor) {
+    return items.some(item => types.some(type => memoryItemMatchesObjectType(item, type)))
+  }
+  if (!parsed.timeRange) {
+    return false
+  }
   return items.some(
     item =>
       memoryItemInTimeRange(item, parsed.timeRange!) &&
@@ -54,7 +72,11 @@ export function findRelatedGuessMatch(
   items: MemoryItem[],
   parsed: ParsedRecallClue
 ): RecallMatch | null {
-  const types = parsed.objectTypes
+  const types = parsed.typeAnchor
+    ? [parsed.typeAnchor]
+    : parsed.objectTypes && parsed.objectTypes.length > 0
+      ? parsed.objectTypes
+      : undefined
   if (!types || types.length === 0) {
     return null
   }
@@ -108,6 +130,15 @@ export function enrichEmptyRecallResult(
     return {
       ...result,
       emptyKind: 'unconstrained',
+      relatedGuess: null
+    }
+  }
+
+  // 仅类型锚硬门空：按类型诚实弃答（「没有相关的歌曲」）；不挂无关同类猜测
+  if (parsed.typeAnchor && !parsed.timeRange) {
+    return {
+      ...result,
+      emptyKind: 'constrained_none',
       relatedGuess: null
     }
   }

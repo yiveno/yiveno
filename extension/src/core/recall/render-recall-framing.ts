@@ -78,7 +78,15 @@ function renderUnderstood(understood: RecallFramingUnderstood, translate: Transl
   return segments.join(' ')
 }
 
-function renderRetrievalPath(path: RecallFramingRetrievalPath, translate: TranslateFn): string {
+function renderRetrievalPath(
+  path: RecallFramingRetrievalPath,
+  stance: 'confident_neighborhood' | 'weak_candidates',
+  translate: TranslateFn
+): string {
+  // 弱候选：不宣称「按措辞排好了 / 在摘录中找到」；改可能相关口径
+  if (stance === 'weak_candidates') {
+    return translate('framing_p2_weak_possible')
+  }
   const keyByPath: Record<RecallFramingRetrievalPath, string> = {
     literal: 'framing_p2_literal',
     constraint_neighborhood: 'framing_p2_constraint',
@@ -104,11 +112,36 @@ function renderBuckets(buckets: RecallFramingBucket[], translate: TranslateFn): 
   return translate('framing_p3_prefix', [labels.join(translate('framing_list_sep'))])
 }
 
+/**
+ * 立场句：由真实理解证据参数化；无证据不编造「不错的起点」等过度宣称。
+ * - 弱候选 → 可能相关
+ * - 强邻域 + 命中词 / 类型 / 时间 → 对应证据句
+ * - 强邻域但无槽位证据 → 省略立场句（不写死模板冒充理解）
+ */
 function renderStance(
   stance: 'confident_neighborhood' | 'weak_candidates',
+  understood: RecallFramingUnderstood,
   translate: TranslateFn
 ): string {
-  return translate(stance === 'confident_neighborhood' ? 'framing_p4_confident' : 'framing_p4_weak')
+  if (stance === 'weak_candidates') {
+    return translate('framing_p4_weak')
+  }
+  if (understood.contentTerms.length > 0) {
+    const terms = understood.contentTerms.slice(0, 3).join(translate('framing_list_sep'))
+    return translate('framing_p4_evidence_terms', [terms])
+  }
+  if (understood.objectTypes.length > 0) {
+    const labels = understood.objectTypes.map(type =>
+      translate(OBJECT_TYPE_LABEL_KEYS[type] ?? 'framing_object_generic', [type])
+    )
+    return translate('framing_p4_evidence_type', [labels.join(translate('framing_list_sep'))])
+  }
+  if (understood.timeLabel) {
+    const timeKey = TIME_LABEL_MESSAGE_KEYS[understood.timeLabel]
+    const timePhrase = timeKey ? translate(timeKey) : understood.timeLabel.split('_').join(' ')
+    return translate('framing_p4_evidence_time', [timePhrase])
+  }
+  return ''
 }
 
 function renderAmbiguity(promptKey: string, translate: TranslateFn, objectType?: string): string {
@@ -185,9 +218,9 @@ export function renderRecallFramingRulesBody(
 
   const parts: string[] = [
     ...(includeUnderstood ? [renderUnderstood(facts.understood, translate)] : []),
-    renderRetrievalPath(facts.retrievalPath, translate),
+    renderRetrievalPath(facts.retrievalPath, facts.stance, translate),
     renderBuckets(facts.buckets, translate),
-    renderStance(facts.stance, translate)
+    renderStance(facts.stance, facts.understood, translate)
   ]
 
   if (facts.ambiguity) {

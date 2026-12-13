@@ -91,8 +91,10 @@ import {
   applyParsedClueScoreBoosts,
   buildFilterClueFromParsed,
   filterMatchesByParsedTimeRange,
+  filterMatchesByTypeAnchor,
   injectTopic,
   recallByKeywordWithParsedClue,
+  shouldApplyTypeHardGate,
   shouldRecallByConstraintNeighborhood,
   shouldSkipRecallAsZeroAnchor
 } from '@/core/recall/orchestrate-keyword-recall'
@@ -1056,6 +1058,32 @@ export async function fuseHybridMatches(input: {
     input.noteMatches
   )
   afterPairs = filterMatchesByExcludeContentTerms(afterPairs, effectiveParsed.excludeContentTerms)
+
+  // 类型硬门：属性词不得跨类型凑数；空集诚实弃答（不再降级关键词绕过类型）
+  const typeAnchor = effectiveParsed.typeAnchor
+  const hardGateClue = effectiveParsed.raw || input.displayClue
+  const applyHardGate = Boolean(typeAnchor && shouldApplyTypeHardGate(typeAnchor, hardGateClue))
+  afterPairs = filterMatchesByTypeAnchor(afterPairs, typeAnchor, { clue: hardGateClue })
+  if (applyHardGate && afterPairs.length === 0) {
+    input.trace('info', 'Hybrid：类型硬门空集，诚实弃答', { typeAnchor })
+    return {
+      result: injectTopic(
+        {
+          outcome: 'no_match',
+          topPick: null,
+          alsoPossible: [],
+          totalRankedCount: 0,
+          clue: input.displayClue,
+          parsed: effectiveParsed,
+          emptyKind: 'constrained_none',
+          relatedGuess: null
+        },
+        effectiveParsed
+      ),
+      effectiveParsed,
+      timeSoftReopen
+    }
+  }
 
   const collapsed = collapseRecallMatches(afterPairs, {
     limit: RECALL_RESULT_POOL_LIMIT + RECALL_COLLAPSE_BACKFILL_EXTRA,

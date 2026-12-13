@@ -37,9 +37,30 @@ function videoBookmark(createdAt: string, title: string): MemoryItem {
 }
 
 describe('enrichEmptyRecallResult', () => {
-  it('强约束 = 时间 + 类型', () => {
+  it('强约束 = 时间 + 类型，或仅 typeAnchor', () => {
     const parsed = parseRecallClue('the movie I watched yesterday', { nowMs: NOW_MS })
     expect(hasStrongRecallConstraints(parsed)).toBe(true)
+    const typeOnly = parseRecallClue('帮我找一个缓解心情的歌', { nowMs: NOW_MS })
+    expect(typeOnly.typeAnchor).toBe('song')
+    expect(hasStrongRecallConstraints(typeOnly)).toBe(true)
+  })
+
+  it('仅类型锚硬门空 → constrained_none 且不挂猜测', () => {
+    const parsed = parseRecallClue('帮我找一个缓解心情的歌', { nowMs: NOW_MS })
+    const result = enrichEmptyRecallResult(
+      {
+        outcome: 'no_match',
+        topPick: null,
+        alsoPossible: [],
+        totalRankedCount: 0,
+        clue: parsed.raw,
+        emptyKind: 'constrained_none'
+      },
+      [videoBookmark('2026-07-01T10:00:00.000Z', 'Old film notes')],
+      parsed
+    )
+    expect(result.emptyKind).toBe('constrained_none')
+    expect(result.relatedGuess).toBeNull()
   })
 
   it('窗内无同类 → constrained_none + 最近同类猜测', () => {

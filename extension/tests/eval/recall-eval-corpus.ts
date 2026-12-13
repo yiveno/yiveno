@@ -32,6 +32,10 @@ export function buildRecallEvalCorpus(): MemoryItem[] {
           title: 'Yiveno Product Doc v4.0',
           url: 'https://docs.yiveno.com/product/v4'
         },
+        clues: {
+          // 类型硬门：docs→article 须有类型证据（tag 或正文词面）
+          tags: ['article']
+        },
         now: () => '2026-07-20T08:00:00.000Z'
       }),
       RECALL_EVAL_IDS.yivenoProductDoc,
@@ -50,7 +54,9 @@ export function buildRecallEvalCorpus(): MemoryItem[] {
           openCount: 20,
           settledCount: 20,
           lastOpenedAt: '2026-07-24T10:00:00.000Z',
-          lastSettledAt: '2026-07-24T10:00:00.000Z'
+          lastSettledAt: '2026-07-24T10:00:00.000Z',
+          // 「Yiveno docs」线索 → article 硬门；本条亦属文档簇
+          tags: ['article']
         },
         now: () => '2026-07-19T08:00:00.000Z'
       }),
@@ -344,6 +350,10 @@ export function buildRecallEvalCorpus(): MemoryItem[] {
         payload: {
           title: 'Phones listening for ads',
           url: 'https://news.example.com/story/phone-listening-ads-privacy/'
+        },
+        clues: {
+          // 「privacy article」类型硬门证据
+          tags: ['article']
         },
         now: () => '2026-07-22T12:00:00.000Z'
       }),

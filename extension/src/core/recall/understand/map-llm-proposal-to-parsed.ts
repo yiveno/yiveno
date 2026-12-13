@@ -11,9 +11,11 @@ import { shouldReclassifyQuestionAsRecall } from '@/core/recall/understand/recla
 import { normalizeRecallText } from '@/core/recall/keyword-filter'
 import { reconcilePositiveAndExcludeTerms } from '@/core/recall/exclude-content-terms'
 import {
+  dropWeakPageObjectType,
   extractContentTerms,
   reinforceBookmarkObjectType,
   reinforceRecentlySavedBehavior,
+  reinforceSongObjectType,
   resolveRecallClueConfidence,
   resolveRelativeTimeRange,
   timeConfidenceForRelativeLabel
@@ -132,7 +134,9 @@ export function mapLlmProposalToParsedClue(
 
   let objectTypes = groundObjectTypes(clue, proposal.objectTypes ?? undefined) ?? []
   let behaviorHints = groundBehaviorHints(clue, proposal.behaviorHints ?? undefined) ?? []
+  objectTypes = dropWeakPageObjectType(normalized, objectTypes)
   objectTypes = reinforceBookmarkObjectType(normalized, objectTypes)
+  objectTypes = reinforceSongObjectType(normalized, objectTypes)
   behaviorHints = reinforceRecentlySavedBehavior(normalized, behaviorHints)
 
   const noteHint = proposal.noteHint === true ? true : undefined
@@ -234,6 +238,7 @@ export function mapLlmProposalToParsedClue(
   const hasNote = noteHint === true
   // confidence / certainty：hasContent 仍只看 contentTerms（bridgeTerms 不抬置信度）
   const hasContent = contentTerms.length > 0
+  const typeAnchor = hasObject ? objectTypes[0] : undefined
   const certainty = mapProposalCertainty(proposal)
 
   // 问句式召回护栏：已有具体槽位 + 找回锚 → 改判 recall，清空 assistantReply
@@ -262,6 +267,7 @@ export function mapLlmProposalToParsedClue(
     ...(timeRange ? { timeRange } : {}),
     ...(timeConfidence ? { timeConfidence } : {}),
     ...(hasObject ? { objectTypes } : {}),
+    ...(typeAnchor ? { typeAnchor } : {}),
     ...(objectTypeOther ? { objectTypeOther } : {}),
     ...(hasBehavior ? { behaviorHints } : {}),
     ...(preferenceOperator ? { preferenceOperator } : {}),

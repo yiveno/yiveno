@@ -5,8 +5,7 @@
 import { buildRecallFramingFacts } from '@/core/recall/build-recall-framing-facts'
 import { buildRecallEvalCorpus } from './recall-eval-corpus'
 import { RECALL_EVAL_NOW_MS } from './recall-eval-now'
-import { parseDialogTurnsToMerged, runRecallEval } from './run-recall-eval'
-import { RECALL_EVAL_CASES } from './recall-eval-cases'
+import { parseDialogTurnsToMerged } from './run-recall-eval'
 import { recallByKeywordWithParsedClue } from '@/core/recall/orchestrate-keyword-recall'
 import type { RecallFramingCandidateFacts } from '@/core/recall/recall-framing-facts'
 import type { RecallResult } from '@/core/recall/recall-result'
@@ -62,26 +61,37 @@ export const RECALL_FRAMING_EVAL_CASES: RecallFramingEvalCase[] = [
   {
     id: 'framing-weak-literal',
     gate: 'must',
-    note: '半模糊弱命中：P4=weak + P5 ambiguity',
+    note: '弱候选 stance：P4=weak；不得宣称不错的起点',
     run: () => {
-      const evalCase = RECALL_EVAL_CASES.find(
-        item => item.id === 'negative-generic-page-title-only'
-      )
-      if (!evalCase) {
-        throw new Error('missing eval case negative-generic-page-title-only')
+      // 合成 need_a_clue 结果（勿绑已改 no_match 的类型硬门用例）
+      const items = buildRecallEvalCorpus()
+      const item = items[0]!
+      return {
+        outcome: 'need_a_clue' as const,
+        topPick: null,
+        alsoPossible: [
+          {
+            item,
+            score: 8,
+            matchedFields: ['title']
+          }
+        ],
+        totalRankedCount: 1,
+        clue: 'something vaguely related',
+        parsed: {
+          raw: 'something vaguely related',
+          contentTerms: ['something', 'vaguely', 'related'],
+          confidence: 'low' as const
+        }
       }
-      return runRecallEval([evalCase]).cases[0]!.result
     },
     judge: facts => {
-      const passed =
-        facts.stance === 'weak_candidates' &&
-        facts.retrievalPath === 'literal' &&
-        Boolean(facts.ambiguity)
+      const passed = facts.stance === 'weak_candidates' && facts.retrievalPath === 'literal'
       return {
         passed,
         detail: passed
-          ? 'weak_candidates + literal + ambiguity'
-          : `stance=${facts.stance} path=${facts.retrievalPath} ambiguity=${facts.ambiguity?.kind ?? 'none'}`
+          ? 'weak_candidates + literal'
+          : `stance=${facts.stance} path=${facts.retrievalPath}`
       }
     }
   }

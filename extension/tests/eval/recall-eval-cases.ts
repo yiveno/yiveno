@@ -140,8 +140,9 @@ export const RECALL_EVAL_CASES: RecallEvalCase[] = [
     clue: 'movie review I saved',
     clueClass: 'vague',
     gate: 'must',
-    expectation: { kind: 'need_a_clue', expectedId: RECALL_EVAL_IDS.weeklyReviewNote },
-    note: '全泛词 clue 不得仅凭 pageTitle 升 Top1；Weekly review 可作弱候选'
+    // 类型硬门：movie → video；库内无视频证据时诚实 no_match（禁止跨类型用 Weekly review 弱凑）
+    expectation: { kind: 'no_match' },
+    note: '类型硬门后禁止跨类型弱凑；无相关视频证据 → 诚实 no_match'
   },
 
   {

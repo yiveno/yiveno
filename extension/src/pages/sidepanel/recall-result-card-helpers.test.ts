@@ -54,7 +54,8 @@ describe('formatRankedReplyText', () => {
 
 describe('resolveListReplyText', () => {
   const genericP2 = 'Ranked by the wording in what you saved.'
-  const genericP4 = 'This looks like a good place to start.'
+  // 强邻域立场句改为类型证据参数化（不再写死 nice starting point）
+  const evidenceP4 = 'Matched the page kind you named.'
   const behaviorBaseline = 'I’d look at github.com. Visited 42 times; last visit yesterday.'
 
   const candidateFacts: RecallFramingCandidateFacts = {
@@ -95,7 +96,10 @@ describe('resolveListReplyText', () => {
       },
       framing_object_page: { message: 'page' },
       framing_p2_literal: { message: genericP2 },
-      framing_p4_confident: { message: genericP4 },
+      framing_p4_evidence_type: {
+        message: 'Matched the $1 kind you named.',
+        placeholders: { type: { content: '$1' } }
+      },
       framing_p6_all: {
         message: '$1 related items:',
         placeholders: { total: { content: '$1' } }
@@ -129,7 +133,7 @@ describe('resolveListReplyText', () => {
 
     expect(text).toContain('github.com')
     expect(text).toContain('42')
-    expect(text).not.toBe(`${genericP2} ${genericP4}`)
+    expect(text).not.toBe(`${genericP2} ${evidenceP4}`)
     expect(text).toContain(behaviorBaseline)
   })
 
@@ -153,7 +157,8 @@ describe('resolveListReplyText', () => {
     })
 
     expect(text).toContain(genericP2)
-    expect(text).toContain(genericP4)
+    expect(text).toContain(evidenceP4)
     expect(text).not.toContain('should-not-win-when-facts-present')
+    expect(text).not.toMatch(/good place to start/i)
   })
 })

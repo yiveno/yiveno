@@ -1493,6 +1493,8 @@ async function runRecall(
         signedIn: signedIn.value,
         aiFeaturesEnabled: aiFeaturesEnabled.value
       })
+      const missTypeAnchor =
+        response.result.parsed?.typeAnchor ?? response.result.parsed?.objectTypes?.[0]
       const missFallback = resolveMissAssistantCopy({
         ...(response.result.emptyKind !== undefined
           ? { emptyKind: response.result.emptyKind }
@@ -1504,7 +1506,9 @@ async function runRecall(
         ...(response.result.assistantReply !== undefined
           ? { assistantReply: response.result.assistantReply }
           : {}),
-        ...(degradedReason ? { degradedReason } : {})
+        ...(degradedReason ? { degradedReason } : {}),
+        ...(missTypeAnchor ? { typeAnchor: missTypeAnchor } : {}),
+        hasTimeConstraint: Boolean(response.result.parsed?.timeRange)
       })
       const understandingEcho = resolveUnderstandingEchoChips(response.result.parsed)
       const omitUnderstood = Boolean(understandingEcho)
