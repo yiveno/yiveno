@@ -287,11 +287,12 @@ describe('selection-toolbar-logic', () => {
   })
 
   describe('buildSelectionToolbarRenderSlots（可配置渲染）', () => {
-    it('默认三动作：save → find → note，分隔线随可见集', () => {
+    it('默认三动作：按配置序 save → find → note，分隔线随可见集', () => {
       expect(
         buildSelectionToolbarRenderSlots({
           actions: [
             { id: 'save', visible: true },
+            { id: 'find', visible: true },
             { id: 'note', visible: true }
           ],
           findVisible: true
@@ -310,6 +311,7 @@ describe('selection-toolbar-logic', () => {
         buildSelectionToolbarRenderSlots({
           actions: [
             { id: 'save', visible: true },
+            { id: 'find', visible: true },
             { id: 'note', visible: false }
           ],
           findVisible: true
@@ -321,34 +323,59 @@ describe('selection-toolbar-logic', () => {
       ])
     })
 
-    it('顺序 note→save：note → find → save', () => {
+    it('换序 note→save→find：按配置，find 不再固定第二位', () => {
       expect(
         buildSelectionToolbarRenderSlots({
           actions: [
             { id: 'note', visible: true },
-            { id: 'save', visible: true }
+            { id: 'save', visible: true },
+            { id: 'find', visible: true }
           ],
           findVisible: true
         })
       ).toEqual([
         { kind: 'action', id: 'note' },
         { kind: 'divider' },
-        { kind: 'action', id: 'find' },
+        { kind: 'action', id: 'save' },
         { kind: 'divider' },
-        { kind: 'action', id: 'save' }
+        { kind: 'action', id: 'find' }
       ])
     })
 
-    it('只剩 save（find 不可见时不占位）：仅 save', () => {
+    it('只剩 find；GS 藏 find 时空槽', () => {
       expect(
         buildSelectionToolbarRenderSlots({
           actions: [
-            { id: 'save', visible: true },
+            { id: 'save', visible: false },
+            { id: 'find', visible: true },
+            { id: 'note', visible: false }
+          ],
+          findVisible: true
+        })
+      ).toEqual([{ kind: 'action', id: 'find' }])
+      expect(
+        buildSelectionToolbarRenderSlots({
+          actions: [
+            { id: 'save', visible: false },
+            { id: 'find', visible: true },
             { id: 'note', visible: false }
           ],
           findVisible: false
         })
-      ).toEqual([{ kind: 'action', id: 'save' }])
+      ).toEqual([])
+    })
+
+    it('全取消 → 空槽', () => {
+      expect(
+        buildSelectionToolbarRenderSlots({
+          actions: [
+            { id: 'save', visible: false },
+            { id: 'find', visible: false },
+            { id: 'note', visible: false }
+          ],
+          findVisible: true
+        })
+      ).toEqual([])
     })
   })
 })

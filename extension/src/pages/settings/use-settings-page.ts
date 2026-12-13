@@ -29,13 +29,13 @@ import {
   type SettingsSectionId
 } from '@/core/settings/settings-sections'
 import {
-  buildSelectionToolbarSettingsRows,
   DEFAULT_SELECTION_TOOLBAR_ACTIONS,
-  moveSelectionToolbarAction,
+  deriveSelectionToolbarEnabled,
+  reorderSelectionToolbarActions,
   sanitizeSelectionToolbarActions,
   setSelectionToolbarActionVisible,
   type SelectionToolbarActionConfig,
-  type SelectionToolbarConfigurableActionId
+  type SelectionToolbarActionId
 } from '@/core/settings/selection-toolbar-actions'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -187,8 +187,9 @@ export function useSettingsPage() {
   /** 已打开原生快捷键页，待用户返回后静默刷新绑定。 */
   const awaitingShortcutsReturn = ref(false)
 
+  /** 划选浮层是否出现（派生自动作表；UI 只读展示用）。 */
   const selectionToolbarEnabled = ref(true)
-  /** 划选可配置动作表（save/note）；find 不在此表。 */
+  /** 划选动作表（save / find / note；均可隐藏可换位）。 */
   const selectionToolbarActions = ref<SelectionToolbarActionConfig[]>(
     DEFAULT_SELECTION_TOOLBAR_ACTIONS.map(action => ({ ...action }))
   )
@@ -776,10 +777,10 @@ export function useSettingsPage() {
         return
       }
 
-      selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
       selectionToolbarActions.value = copySelectionToolbarActionsFromResponse(
         response.settings.selectionToolbarActions
       )
+      selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
       voiceRecallOpenEnabled.value = response.settings.voiceRecallOpenEnabled
       captureEchoEnabled.value = response.settings.captureEchoEnabled
       voiceResultNotificationEnabled.value = response.settings.voiceResultNotificationEnabled
@@ -821,40 +822,17 @@ export function useSettingsPage() {
     }
   }
 
-  async function handleSelectionToolbarToggle(nextValue: boolean) {
-    savingSelectionToolbar.value = true
-    settingsError.value = ''
-
-    try {
-      const response = await updateUserSettings({ selectionToolbarEnabled: nextValue })
-      if (!response.ok) {
-        settingsError.value = tSettingsError(response.errorCode)
-        return
-      }
-
-      selectionToolbarEnabled.value = response.settings.selectionToolbarEnabled
-      selectionToolbarActions.value = copySelectionToolbarActionsFromResponse(
-        response.settings.selectionToolbarActions
-      )
-    } catch {
-      settingsError.value = t('settings_error_update')
-    } finally {
-      savingSelectionToolbar.value = false
-    }
-  }
-
-  /** 设置页动作列表行（含固定 find）。 */
-  const selectionToolbarSettingsRows = computed(() =>
-    buildSelectionToolbarSettingsRows(selectionToolbarActions.value)
-  )
-
-  /** 总开关关或加载中时，动作列表整表禁用。 */
+  /** 加载中或写盘中时，动作标签禁用交互。 */
   const selectionToolbarActionsDisabled = computed(
     () =>
-      selectionToolbarEnabled.value !== true ||
       settingsState.value !== 'ready' ||
       savingSelectionToolbar.value ||
       savingSelectionToolbarActions.value
+  )
+
+  /** 三动作是否全关（设置页显示「已关闭」提示）。 */
+  const selectionToolbarAllHidden = computed(
+    () => !deriveSelectionToolbarEnabled(selectionToolbarActions.value)
   )
 
   async function persistSelectionToolbarActions(
@@ -871,6 +849,7 @@ export function useSettingsPage() {
       selectionToolbarActions.value = copySelectionToolbarActionsFromResponse(
         response.settings.selectionToolbarActions
       )
+      selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
       return true
     } catch {
       settingsError.value = t('settings_error_update')
@@ -880,34 +859,33 @@ export function useSettingsPage() {
     }
   }
 
-  /** 划选动作可见性；全关拦截并诚实提示走总开关。 */
+  /** 划选动作可见性；允许全关（= 关闭菜单）。 */
   async function handleSelectionToolbarActionVisibility(
-    id: SelectionToolbarConfigurableActionId,
+    id: SelectionToolbarActionId,
     visible: boolean
   ): Promise<void> {
     if (selectionToolbarActionsDisabled.value) {
       return
     }
     const resolved = setSelectionToolbarActionVisible(selectionToolbarActions.value, id, visible)
-    if (!resolved.ok) {
-      settingsError.value = tSettingsError('SETTINGS_SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN')
-      return
-    }
     await persistSelectionToolbarActions(resolved.actions)
   }
 
-  /** 划选动作上下移排序（仅 save/note）。 */
-  async function handleSelectionToolbarActionMove(
-    id: SelectionToolbarConfigurableActionId,
-    direction: 'up' | 'down'
+  /** 点击标签：切换该动作可见性。 */
+  async function handleSelectionToolbarActionToggle(id: SelectionToolbarActionId): Promise<void> {
+    const current = selectionToolbarActions.value.find(action => action.id === id)
+    const nextVisible = !(current?.visible ?? false)
+    await handleSelectionToolbarActionVisibility(id, nextVisible)
+  }
+
+  /** 划选动作拖拽落位后按新序写盘。 */
+  async function handleSelectionToolbarActionsReorder(
+    orderedIds: readonly SelectionToolbarActionId[]
   ): Promise<void> {
     if (selectionToolbarActionsDisabled.value) {
       return
     }
-    const next = moveSelectionToolbarAction(selectionToolbarActions.value, id, direction)
-    if (!next) {
-      return
-    }
+    const next = reorderSelectionToolbarActions(selectionToolbarActions.value, orderedIds)
     await persistSelectionToolbarActions(next)
   }
 
@@ -2726,7 +2704,6 @@ export function useSettingsPage() {
     handleRestoreBackupFileSelected,
     handlePopState,
     handleRunIncrementalSync,
-    handleSelectionToolbarToggle,
     handleSignIn,
     handleSyncToggle,
     handleUiLocalePreferenceChange,
@@ -2819,10 +2796,11 @@ export function useSettingsPage() {
     savingAccent,
     selectionToolbarEnabled,
     selectionToolbarActions,
-    selectionToolbarSettingsRows,
+    selectionToolbarAllHidden,
     selectionToolbarActionsDisabled,
     handleSelectionToolbarActionVisibility,
-    handleSelectionToolbarActionMove,
+    handleSelectionToolbarActionToggle,
+    handleSelectionToolbarActionsReorder,
     voiceRecallOpenEnabled,
     handleVoiceRecallOpenToggle,
     captureEchoEnabled,

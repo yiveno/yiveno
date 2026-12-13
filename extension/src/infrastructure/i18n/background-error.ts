@@ -11,8 +11,6 @@ import { t } from '@/infrastructure/i18n/t'
 const SETTINGS_ERROR_MESSAGE_KEYS: Record<SettingsErrorCode, MessageKey> = {
   SETTINGS_READ_FAILED: 'settings_error_load',
   SETTINGS_UPDATE_FAILED: 'settings_error_update',
-  SETTINGS_SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN:
-    'settings_error_selection_toolbar_actions_all_hidden',
   AI_HOSTED_QUOTA_AUTH_REQUIRED: 'settings_ai_quota_sign_in',
   AI_HOSTED_QUOTA_FAILED: 'settings_ai_quota_failed_server',
   AI_HOSTED_QUOTA_OFFLINE: 'settings_ai_quota_failed_offline'

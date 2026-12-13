@@ -1790,10 +1790,10 @@
     "message": "正在加载设置…"
   },
   "settings_toggle_selection_toolbar": {
-    "message": "划选时显示保存菜单"
+    "message": "划选菜单"
   },
   "settings_toggle_selection_toolbar_hint": {
-    "message": "选中网页文字时弹出保存菜单。下面可勾选要显示的动作，并调整顺序。"
+    "message": "选中网页文字时可弹出这些动作。点标签开或关；拖拽改顺序。全取消即关闭菜单。"
   },
   "settings_selection_toolbar_actions_aria": {
     "message": "划选菜单动作"
@@ -1807,15 +1807,10 @@
   "settings_selection_toolbar_action_find": {
     "message": "用这段来找"
   },
-  "settings_selection_toolbar_action_find_hint": {
-    "message": "固定在菜单中间，不能隐藏或改顺序。"
+  "settings_selection_toolbar_closed": {
+    "message": "已关闭 — 点任意一项重新打开"
   },
-  "settings_selection_toolbar_action_move_up": {
-    "message": "上移"
-  },
-  "settings_selection_toolbar_action_move_down": {
-    "message": "下移"
-  },
+
   "settings_open_shortcuts_action": {
     "message": "打开浏览器快捷键设置"
   },
@@ -2262,9 +2257,6 @@
   },
   "settings_error_update": {
     "message": "无法更新设置"
-  },
-  "settings_error_selection_toolbar_actions_all_hidden": {
-    "message": "至少留一个划选动作，或关掉划选浮层总开关。"
   },
   "vault_title": {
     "message": "金库"

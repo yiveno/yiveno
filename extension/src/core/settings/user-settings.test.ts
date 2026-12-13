@@ -13,6 +13,7 @@ describe('user-settings', () => {
     expect(DEFAULT_USER_SETTINGS.selectionToolbarEnabled).toBe(true)
     expect(DEFAULT_USER_SETTINGS.selectionToolbarActions).toEqual([
       { id: 'save', visible: true },
+      { id: 'find', visible: true },
       { id: 'note', visible: true }
     ])
     expect(DEFAULT_USER_SETTINGS.aiFeaturesEnabled).toBe(true)
@@ -29,61 +30,30 @@ describe('user-settings', () => {
     expect(DEFAULT_USER_SETTINGS.voiceResultNotificationEnabled).toBe(true)
   })
 
-  it('mergeUserSettings 合并局部更新', () => {
-    expect(mergeUserSettings(DEFAULT_USER_SETTINGS, { selectionToolbarEnabled: false })).toEqual({
-      selectionToolbarEnabled: false,
-      selectionToolbarActions: [
-        { id: 'save', visible: true },
-        { id: 'note', visible: true }
-      ],
-      aiFeaturesEnabled: true,
-      contentExtractEnabled: false,
-      linkStatusSweepEnabled: true,
-      chromeBookmarkIngestEnabled: false,
-      chromeBookmarkSyncEnabled: false,
-      mcpReadOnlyEnabled: false,
-      recallOutcomePairSoftAdjustEnabled: true,
-      dualThreadLocalLearningEnabled: false,
-      dualThreadContributeAggregatesEnabled: false,
-      behaviorHistoryEnabled: false,
-      uiLocalePreference: 'system',
-      colorModePreference: 'system',
-      accentPreference: 'sage',
-      voiceRecallOpenEnabled: true,
-      captureEchoEnabled: true,
-      voiceResultNotificationEnabled: true
-    })
+  it('mergeUserSettings：旧总开关 false → 全取消保序并派生 enabled', () => {
+    const merged = mergeUserSettings(DEFAULT_USER_SETTINGS, { selectionToolbarEnabled: false })
+    expect(merged.selectionToolbarEnabled).toBe(false)
+    expect(merged.selectionToolbarActions).toEqual([
+      { id: 'save', visible: false },
+      { id: 'find', visible: false },
+      { id: 'note', visible: false }
+    ])
   })
 
-  it('parseUserSettings 损坏数据回退默认；缺字段补默认', () => {
-    expect(parseUserSettings({ selectionToolbarEnabled: false })).toEqual({
+  it('parseUserSettings：旧总开关 false → 全取消保序；非法 enabled 回落默认', () => {
+    expect(parseUserSettings({ selectionToolbarEnabled: false })).toMatchObject({
       selectionToolbarEnabled: false,
       selectionToolbarActions: [
-        { id: 'save', visible: true },
-        { id: 'note', visible: true }
-      ],
-      aiFeaturesEnabled: true,
-      contentExtractEnabled: false,
-      linkStatusSweepEnabled: true,
-      chromeBookmarkIngestEnabled: false,
-      chromeBookmarkSyncEnabled: false,
-      mcpReadOnlyEnabled: false,
-      recallOutcomePairSoftAdjustEnabled: true,
-      dualThreadLocalLearningEnabled: false,
-      dualThreadContributeAggregatesEnabled: false,
-      behaviorHistoryEnabled: false,
-      uiLocalePreference: 'system',
-      colorModePreference: 'system',
-      accentPreference: 'sage',
-      voiceRecallOpenEnabled: true,
-      captureEchoEnabled: true,
-      voiceResultNotificationEnabled: true
+        { id: 'save', visible: false },
+        { id: 'find', visible: false },
+        { id: 'note', visible: false }
+      ]
     })
     expect(parseUserSettings({ selectionToolbarEnabled: 'yes' })).toEqual(DEFAULT_USER_SETTINGS)
     expect(parseUserSettings({ uiLocalePreference: 'zh_CN' }).uiLocalePreference).toBe('zh_CN')
   })
 
-  it('parseUserSettings 容错划选动作：未知丢弃、全关回落默认、顺序可配', () => {
+  it('parseUserSettings 容错划选动作：未知丢弃、缺 find 插第二位、全关保留、顺序可配', () => {
     expect(
       parseUserSettings({
         selectionToolbarActions: [
@@ -94,19 +64,25 @@ describe('user-settings', () => {
       }).selectionToolbarActions
     ).toEqual([
       { id: 'note', visible: true },
+      { id: 'find', visible: true },
       { id: 'save', visible: false }
     ])
     expect(
       parseUserSettings({
         selectionToolbarActions: [
           { id: 'save', visible: false },
+          { id: 'find', visible: false },
           { id: 'note', visible: false }
         ]
-      }).selectionToolbarActions
-    ).toEqual([
-      { id: 'save', visible: true },
-      { id: 'note', visible: true }
-    ])
+      })
+    ).toMatchObject({
+      selectionToolbarEnabled: false,
+      selectionToolbarActions: [
+        { id: 'save', visible: false },
+        { id: 'find', visible: false },
+        { id: 'note', visible: false }
+      ]
+    })
   })
 
   it('旧本机 preferredName 键剥离；不进 UserSettings（称呼跟账号）', () => {

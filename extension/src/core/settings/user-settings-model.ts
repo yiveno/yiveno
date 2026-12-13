@@ -19,11 +19,14 @@ export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
 
 /** 用户可配置项（Settings 页写入）。 */
 export type UserSettings = {
-  /** 划词后显示保存浮层。 */
+  /**
+   * 划选浮层是否出现（**派生**自 selectionToolbarActions：任一可见 = true）。
+   * 旧独立总开关已退役；读路径由动作表推导，写路径随动作表同步。
+   */
   selectionToolbarEnabled: boolean
   /**
-   * 划选浮层可配置动作有序表（仅 save / note；find 固定第二位不进本表）。
-   * 本机 `chrome.storage.local`，不云同步；至少一条 visible；全关走总开关。
+   * 划选浮层动作有序表（save / find / note；均可隐藏可换位）。
+   * 本机 `chrome.storage.local`，不云同步；允许全关（= 关闭菜单）。
    */
   selectionToolbarActions: SelectionToolbarActionConfig[]
   /**

@@ -783,7 +783,7 @@ function ensureToolbarHost(): void {
 }
 
 /**
- * 按配置重排 save/note，find 固定第二位；隐藏项不占位，分隔线随可见集。
+ * 按配置序重排可见动作（含 find）；隐藏项不占位，分隔线随可见集；GS 仍可藏 find。
  * GS 页不展示 find（规则不变）。保存中/已保存/错误态不重排，避免打穿状态条。
  */
 function syncConfigurableToolbarLayout(): void {

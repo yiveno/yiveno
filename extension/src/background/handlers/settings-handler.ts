@@ -63,21 +63,33 @@ export async function handleUpdateUserSettings(
   try {
     const parsed = UserSettingsPatchSchema.parse(payload)
     const patch: Partial<UserSettings> = {}
-    if (typeof parsed.selectionToolbarEnabled === 'boolean') {
-      patch.selectionToolbarEnabled = parsed.selectionToolbarEnabled
-    }
+    // 划选：以动作表为准；旧 enabled patch 映射为全取消/保持；enabled 字段随动作派生
     if (parsed.selectionToolbarActions !== undefined) {
-      // 至少留一：全关拒写，走总开关；诚实归因
       const resolved = resolveSelectionToolbarActionsForWrite(parsed.selectionToolbarActions)
-      if (!resolved.ok) {
-        flowFail('Settings', '更新用户设置', startedAt, resolved.reason)
-        return {
-          ok: false,
-          errorCode: 'SETTINGS_SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN',
-          error: resolved.reason
+      patch.selectionToolbarActions = resolved.actions
+      patch.selectionToolbarEnabled = resolved.actions.some(action => action.visible)
+    } else if (typeof parsed.selectionToolbarEnabled === 'boolean') {
+      const current = await getUserSettings()
+      if (parsed.selectionToolbarEnabled === false) {
+        const hidden = current.selectionToolbarActions.map(action => ({
+          ...action,
+          visible: false
+        }))
+        patch.selectionToolbarActions = hidden
+        patch.selectionToolbarEnabled = false
+      } else {
+        // 旧客户端开总开关：若当前全关则回落默认全可见；否则只同步派生位
+        const anyVisible = current.selectionToolbarActions.some(action => action.visible)
+        if (!anyVisible) {
+          const restored = resolveSelectionToolbarActionsForWrite(
+            current.selectionToolbarActions.map(action => ({ ...action, visible: true }))
+          )
+          patch.selectionToolbarActions = restored.actions
+          patch.selectionToolbarEnabled = true
+        } else {
+          patch.selectionToolbarEnabled = true
         }
       }
-      patch.selectionToolbarActions = resolved.actions
     }
     if (typeof parsed.aiFeaturesEnabled === 'boolean') {
       patch.aiFeaturesEnabled = parsed.aiFeaturesEnabled

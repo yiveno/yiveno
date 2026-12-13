@@ -119,25 +119,11 @@ function basePage(overrides: Record<string, unknown> = {}) {
     selectionToolbarEnabled: refOf(true),
     selectionToolbarActions: refOf([
       { id: 'save' as const, visible: true },
+      { id: 'find' as const, visible: true },
       { id: 'note' as const, visible: true }
     ]),
-    selectionToolbarSettingsRows: refOf([
-      {
-        kind: 'action' as const,
-        action: { id: 'save' as const, visible: true },
-        canMoveUp: false,
-        canMoveDown: true
-      },
-      { kind: 'find' as const },
-      {
-        kind: 'action' as const,
-        action: { id: 'note' as const, visible: true },
-        canMoveUp: true,
-        canMoveDown: false
-      }
-    ]),
+    selectionToolbarAllHidden: refOf(false),
     selectionToolbarActionsDisabled: refOf(false),
-    savingSelectionToolbar: refOf(false),
     savingSelectionToolbarActions: refOf(false),
     chromeBookmarkSyncEnabled: refOf(false),
     savingChromeBookmarkSync: refOf(false),
@@ -210,9 +196,9 @@ function basePage(overrides: Record<string, unknown> = {}) {
     handleSyncToggle: vi.fn(),
     handleRunIncrementalSync: vi.fn(),
     handleExportLocalMemory: vi.fn(),
-    handleSelectionToolbarToggle: vi.fn(),
+    handleSelectionToolbarActionToggle: vi.fn(),
     handleSelectionToolbarActionVisibility: vi.fn(),
-    handleSelectionToolbarActionMove: vi.fn(),
+    handleSelectionToolbarActionsReorder: vi.fn(),
     handleChromeBookmarkSyncToggle: vi.fn(),
     handlePickRestoreBackupFile: vi.fn(),
     handleRestoreBackupFileSelected: vi.fn(),
@@ -580,7 +566,7 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(page.loadHostedQuota).toHaveBeenCalled()
   })
 
-  it('capture pending：静态字段名在 DOM，开关禁用', async () => {
+  it('capture pending：静态字段名在 DOM，三标签禁用', async () => {
     const page = basePage({
       activeSection: refOf('capture'),
       settingsState: refOf<LoadState>('loading'),
@@ -594,39 +580,36 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.textContent).toContain('settings_selection_toolbar_action_save')
     expect(root.textContent).toContain('settings_selection_toolbar_action_note')
     expect(root.textContent).toContain('settings_selection_toolbar_action_find')
-    const switches = root.querySelectorAll('.app-switch')
-    expect(switches.length).toBeGreaterThan(0)
-    for (const el of switches) {
+    const chips = root.querySelectorAll('.selection-toolbar-actions-editor__chip')
+    expect(chips.length).toBe(3)
+    for (const el of chips) {
       expect((el as HTMLButtonElement).disabled).toBe(true)
-    }
-    const checkboxes = root.querySelectorAll(
-      '.settings-selection-toolbar-actions input[type="checkbox"]'
-    )
-    expect(checkboxes.length).toBe(2)
-    for (const el of checkboxes) {
-      expect((el as HTMLInputElement).disabled).toBe(true)
     }
     expect(root.querySelector('.app-skeleton')).toBeNull()
   })
 
-  it('capture：总开关关 → 动作列表禁用态同几何', async () => {
+  it('capture：全取消 → 已关闭提示 + 标签仍可点（未 disabled 时）', async () => {
     const page = basePage({
       activeSection: refOf('capture'),
       settingsState: refOf<LoadState>('ready'),
       selectionToolbarEnabled: refOf(false),
-      selectionToolbarActionsDisabled: refOf(true)
+      selectionToolbarAllHidden: refOf(true),
+      selectionToolbarActions: refOf([
+        { id: 'save' as const, visible: false },
+        { id: 'find' as const, visible: false },
+        { id: 'note' as const, visible: false }
+      ]),
+      selectionToolbarActionsDisabled: refOf(false)
     })
     const root = mountWithPage(page)
     await nextTick()
 
-    expect(root.querySelector('.settings-selection-toolbar-actions--disabled')).toBeTruthy()
+    expect(root.textContent).toContain('settings_selection_toolbar_closed')
     expect(root.textContent).toContain('settings_selection_toolbar_action_find')
-    const checkboxes = root.querySelectorAll(
-      '.settings-selection-toolbar-actions input[type="checkbox"]'
-    )
-    expect(checkboxes.length).toBe(2)
-    for (const el of checkboxes) {
-      expect((el as HTMLInputElement).disabled).toBe(true)
+    const chips = root.querySelectorAll('.selection-toolbar-actions-editor__chip')
+    expect(chips.length).toBe(3)
+    for (const el of chips) {
+      expect((el as HTMLButtonElement).disabled).toBe(false)
     }
   })
 })

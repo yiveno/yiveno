@@ -1021,33 +1021,6 @@ button.settings-privacy-banner__link {
 .settings-group__card > .settings-quota-meter__scope + .settings-quota-meter,
 .settings-group__card > .settings-field-row__hint--block + .settings-field-row,
 .settings-group__card > .settings-field-row + .settings-quota-meter,
-.settings-group__card > .settings-field-row + .settings-selection-toolbar-actions {
-  border-top: 1px solid var(--border);
-}
-
-/** 划选动作列表：总开关下缩进；行间细分隔；禁用态蒙版 */
-.settings-selection-toolbar-actions {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.settings-selection-toolbar-actions__item + .settings-selection-toolbar-actions__item {
-  border-top: 1px solid var(--border);
-}
-
-.settings-selection-toolbar-actions .settings-field-row {
-  padding-left: calc(var(--space-md) + var(--space-indent));
-}
-
-.settings-selection-toolbar-actions--disabled {
-  filter: var(--disabled-filter);
-}
-
-.settings-selection-toolbar-actions__reorder {
-  flex-shrink: 0;
-}
-
 .settings-field-row--danger {
   border-color: transparent;
 }

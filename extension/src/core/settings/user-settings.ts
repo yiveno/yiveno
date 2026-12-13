@@ -7,7 +7,11 @@ import {
   PREFERRED_NAME_MAX_LENGTH,
   USER_SETTINGS_STORAGE_KEY
 } from '@/core/settings/user-settings-model'
-import { sanitizeSelectionToolbarActions } from '@/core/settings/selection-toolbar-actions'
+import {
+  applySelectionToolbarEnabledFalseMigration,
+  deriveSelectionToolbarEnabled,
+  sanitizeSelectionToolbarActions
+} from '@/core/settings/selection-toolbar-actions'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type { UserSettings } from '@/core/settings/user-settings-model'
@@ -22,21 +26,24 @@ export {
  * 用户可配置项（Settings 页写入）— Zod 校验。
  * 称呼已迁账号资料；旧本机 `preferredName` 键在 parse 时剥离，不回写覆盖账号。
  */
-/** 划选可配置动作单条（Zod；读路径先经 sanitize 再入本 schema）。 */
+/** 划选动作单条（Zod；读路径先经 sanitize 再入本 schema）。 */
 const SelectionToolbarActionConfigSchema = z.object({
-  id: z.enum(['save', 'note']),
+  id: z.enum(['save', 'find', 'note']),
   visible: z.boolean()
 })
 
 export const UserSettingsSchema = z.object({
-  /** 划词后显示保存浮层。 */
+  /**
+   * 划选浮层是否出现（派生自动作表；schema 仍收 boolean 以便落盘与旧读）。
+   */
   selectionToolbarEnabled: z.boolean(),
   /**
-   * 划选浮层可配置动作有序表（save / note；find 固定不进表）。
-   * 本机存储、不云同步；至少一条可见。缺字段（旧数据 / merge）→ 默认表。
+   * 划选浮层动作有序表（save / find / note）。
+   * 本机存储、不云同步；允许全关。缺字段（旧数据 / merge）→ 默认表。
    */
   selectionToolbarActions: z.array(SelectionToolbarActionConfigSchema).default([
     { id: 'save', visible: true },
+    { id: 'find', visible: true },
     { id: 'note', visible: true }
   ]),
   /**
@@ -126,9 +133,13 @@ export const UserSettingsSchema = z.object({
  * patch 必须用不带 default 的 schema，避免误写整表。
  */
 export const UserSettingsPatchSchema = z.object({
+  /**
+   * 旧独立总开关（退役派生）。写路径：true 保持当前动作；false → 全取消保序。
+   * 新 UI 不再单独写此字段；以 selectionToolbarActions 为准。
+   */
   selectionToolbarEnabled: z.boolean().optional(),
   /**
-   * 写路径由 handler 再跑 resolveSelectionToolbarActionsForWrite（拒全关）。
+   * 写路径由 handler 再跑 resolveSelectionToolbarActionsForWrite（允许全关）。
    * 此处只收「有 id + boolean visible」的松散数组，未知 id 留给 resolve 丢弃。
    */
   selectionToolbarActions: z
@@ -159,12 +170,34 @@ export const UserSettingsPatchSchema = z.object({
   voiceResultNotificationEnabled: z.boolean().optional()
 })
 
-/** 合并局部更新并校验。 */
+/** 合并局部更新并校验；划选 enabled 始终由动作表派生。 */
 export function mergeUserSettings(
   current: UserSettings,
   patch: Partial<UserSettings>
 ): UserSettings {
-  return UserSettingsSchema.parse({ ...current, ...patch })
+  const merged = { ...current, ...patch }
+  if (patch.selectionToolbarActions !== undefined) {
+    const actions = sanitizeSelectionToolbarActions(patch.selectionToolbarActions).actions
+    merged.selectionToolbarActions = actions
+    merged.selectionToolbarEnabled = deriveSelectionToolbarEnabled(actions)
+  } else if (patch.selectionToolbarEnabled === false) {
+    // 旧独立总开关：全取消保序
+    const hidden = applySelectionToolbarEnabledFalseMigration(
+      sanitizeSelectionToolbarActions(current.selectionToolbarActions).actions
+    )
+    merged.selectionToolbarActions = hidden
+    merged.selectionToolbarEnabled = false
+  } else if (patch.selectionToolbarEnabled === true) {
+    const currentActions = sanitizeSelectionToolbarActions(current.selectionToolbarActions).actions
+    if (!deriveSelectionToolbarEnabled(currentActions)) {
+      const restored = currentActions.map(action => ({ ...action, visible: true }))
+      merged.selectionToolbarActions = restored
+      merged.selectionToolbarEnabled = true
+    } else {
+      merged.selectionToolbarEnabled = true
+    }
+  }
+  return UserSettingsSchema.parse(merged)
 }
 
 /** 安全解析存储值；失败时回退默认。旧 `preferredName` 键忽略。 */
@@ -193,14 +226,26 @@ export function parseUserSettings(value: unknown): UserSettings {
     merged.chromeBookmarkIngestEnabled = merged.chromeBookmarkSyncEnabled === true
     // 称呼已跟账号走：剥离本机旧键，避免误当设置源
     delete merged.preferredName
-    // 划选动作：未知 id 丢弃、重复去重、缺项补默认；全关回落默认并登记理由
-    const actionsSanitized = sanitizeSelectionToolbarActions(merged.selectionToolbarActions)
-    if (actionsSanitized.usedFallback && actionsSanitized.fallbackReason) {
-      logger.warn('Settings', '划选动作表全关，读路径回落默认', {
-        reason: actionsSanitized.fallbackReason
+    // 划选动作：未知 id 丢弃、重复去重、缺 find 插第二位；允许全关
+    let actionsSanitized = sanitizeSelectionToolbarActions(merged.selectionToolbarActions)
+    if (actionsSanitized.usedFallback) {
+      logger.warn('Settings', '划选动作表缺字段或非法，读路径回落默认', {
+        reason: 'selection_toolbar_actions_missing_or_invalid'
+      })
+    }
+    // 旧总开关 false → 全取消保序（字段退役派生）
+    if (raw.selectionToolbarEnabled === false) {
+      actionsSanitized = {
+        ...actionsSanitized,
+        actions: applySelectionToolbarEnabledFalseMigration(actionsSanitized.actions),
+        allHidden: true
+      }
+      logger.warn('Settings', '旧划选总开关 false 已迁移为动作全取消', {
+        reason: 'selection_toolbar_enabled_false_migrated'
       })
     }
     merged.selectionToolbarActions = actionsSanitized.actions
+    merged.selectionToolbarEnabled = deriveSelectionToolbarEnabled(actionsSanitized.actions)
     const parsed = UserSettingsSchema.safeParse(merged)
     if (parsed.success) {
       return parsed.data

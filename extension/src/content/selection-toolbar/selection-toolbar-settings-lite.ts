@@ -12,7 +12,9 @@ import {
   type EffectiveColorScheme
 } from '@/core/settings/color-mode'
 import {
+  applySelectionToolbarEnabledFalseMigration,
   DEFAULT_SELECTION_TOOLBAR_ACTIONS,
+  deriveSelectionToolbarEnabled,
   sanitizeSelectionToolbarActions,
   type SelectionToolbarActionConfig
 } from '@/core/settings/selection-toolbar-actions'
@@ -20,35 +22,38 @@ import {
 /** 与 `core/settings/user-settings` 同键；本文件禁止 import 该模块以免拖入 Zod。 */
 export const USER_SETTINGS_STORAGE_KEY = 'yiveno.userSettings' as const
 
-/** 与 DEFAULT_USER_SETTINGS.selectionToolbarEnabled 对齐。 */
+/** 与 DEFAULT_USER_SETTINGS.selectionToolbarEnabled 对齐（派生位默认开）。 */
 export const DEFAULT_SELECTION_TOOLBAR_ENABLED = true
 
 /** 与 DEFAULT_USER_SETTINGS.captureEchoEnabled 对齐。 */
 export const DEFAULT_CAPTURE_ECHO_ENABLED = true
 
-/** 与 DEFAULT_USER_SETTINGS.selectionToolbarActions 对齐（可配置 save/note）。 */
+/** 与 DEFAULT_USER_SETTINGS.selectionToolbarActions 对齐。 */
 export const DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE: readonly SelectionToolbarActionConfig[] =
   DEFAULT_SELECTION_TOOLBAR_ACTIONS
 
-/** 从 storage 原始值读划词浮层开关；缺省 / 非法 → 默认开。 */
-export function readSelectionToolbarEnabled(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return DEFAULT_SELECTION_TOOLBAR_ENABLED
-  }
-  const raw = (value as Record<string, unknown>).selectionToolbarEnabled
-  return typeof raw === 'boolean' ? raw : DEFAULT_SELECTION_TOOLBAR_ENABLED
-}
-
 /**
- * 从 storage 原始值读划选可配置动作表（无 Zod，规则同 core sanitize）。
- * 未知 id 丢弃、重复去重、缺项补默认；全关回落默认。
+ * 从 storage 原始值读划选动作表（无 Zod，规则同 core sanitize + 旧总开关迁移）。
  */
 export function readSelectionToolbarActions(value: unknown): SelectionToolbarActionConfig[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE.map(action => ({ ...action }))
   }
-  const raw = (value as Record<string, unknown>).selectionToolbarActions
-  return sanitizeSelectionToolbarActions(raw).actions
+  const record = value as Record<string, unknown>
+  let actions = sanitizeSelectionToolbarActions(record.selectionToolbarActions).actions
+  // 旧总开关 false → 全取消保序（与 parseUserSettings 同口径）
+  if (record.selectionToolbarEnabled === false) {
+    actions = applySelectionToolbarEnabledFalseMigration(actions)
+  }
+  return actions
+}
+
+/**
+ * 从 storage 原始值读划词浮层是否出现。
+ * 权威 = 动作表是否任一可见（旧 enabled 字段经迁移后派生）。
+ */
+export function readSelectionToolbarEnabled(value: unknown): boolean {
+  return deriveSelectionToolbarEnabled(readSelectionToolbarActions(value))
 }
 
 /** 从 storage 原始值读保存时回响开关；缺省 / 非法 → 默认开。 */

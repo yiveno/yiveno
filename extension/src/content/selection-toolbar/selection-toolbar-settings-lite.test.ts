@@ -15,17 +15,18 @@ import {
 } from '@/content/selection-toolbar/selection-toolbar-settings-lite'
 
 describe('selection-toolbar-settings-lite', () => {
-  it('缺省 / 非法 → 浮层默认开', () => {
+  it('缺省 / 非法 → 浮层默认开；旧总开关 false → 关', () => {
     expect(readSelectionToolbarEnabled(undefined)).toBe(DEFAULT_SELECTION_TOOLBAR_ENABLED)
     expect(readSelectionToolbarEnabled(null)).toBe(true)
     expect(readSelectionToolbarEnabled({})).toBe(true)
     expect(readSelectionToolbarEnabled({ selectionToolbarEnabled: false })).toBe(false)
   })
 
-  it('划选动作：默认 / 容错 / 全关回落 / 顺序（无 Zod）', () => {
+  it('划选动作：默认 / 容错 / 全关保留 / 旧 enabled 迁移（无 Zod）', () => {
     expect(readSelectionToolbarActions(undefined)).toEqual(DEFAULT_SELECTION_TOOLBAR_ACTIONS_LITE)
     expect(readSelectionToolbarActions({})).toEqual([
       { id: 'save', visible: true },
+      { id: 'find', visible: true },
       { id: 'note', visible: true }
     ])
     expect(
@@ -38,18 +39,34 @@ describe('selection-toolbar-settings-lite', () => {
       })
     ).toEqual([
       { id: 'note', visible: true },
+      { id: 'find', visible: true },
       { id: 'save', visible: false }
     ])
     expect(
       readSelectionToolbarActions({
         selectionToolbarActions: [
           { id: 'save', visible: false },
+          { id: 'find', visible: false },
           { id: 'note', visible: false }
         ]
       })
     ).toEqual([
-      { id: 'save', visible: true },
-      { id: 'note', visible: true }
+      { id: 'save', visible: false },
+      { id: 'find', visible: false },
+      { id: 'note', visible: false }
+    ])
+    expect(
+      readSelectionToolbarActions({
+        selectionToolbarEnabled: false,
+        selectionToolbarActions: [
+          { id: 'note', visible: true },
+          { id: 'save', visible: true }
+        ]
+      })
+    ).toEqual([
+      { id: 'note', visible: false },
+      { id: 'find', visible: false },
+      { id: 'save', visible: false }
     ])
   })
 

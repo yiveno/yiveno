@@ -18,7 +18,6 @@ import {
 import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
-import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
@@ -28,6 +27,7 @@ import {
   formatRemainingQuotaPercentLabel,
   resolveQuotaMeterState
 } from '@/infrastructure/ui/quota-meter-state'
+import SelectionToolbarActionsEditor from '@/pages/settings/SelectionToolbarActionsEditor.vue'
 import SettingsAccentPicker from '@/pages/settings/SettingsAccentPicker.vue'
 import SettingsColorModePicker from '@/pages/settings/SettingsColorModePicker.vue'
 import SettingsPersonalizationPanel from '@/pages/settings/SettingsPersonalizationPanel.vue'
@@ -128,9 +128,8 @@ const {
   handlePickRestoreBackupFile,
   handleRestoreBackupFileSelected,
   handleRunIncrementalSync,
-  handleSelectionToolbarToggle,
-  handleSelectionToolbarActionVisibility,
-  handleSelectionToolbarActionMove,
+  handleSelectionToolbarActionToggle,
+  handleSelectionToolbarActionsReorder,
   handleVoiceRecallOpenToggle,
   handleCaptureEchoToggle,
   handleVoiceResultNotificationToggle,
@@ -193,13 +192,12 @@ const {
   savingRecallOutcomeSoftAdjust,
   savingDualThreadLocalLearning,
   savingDualThreadContribute,
-  savingSelectionToolbar,
   savingSync,
   savingUiLocale,
   savingColorMode,
   savingAccent,
-  selectionToolbarEnabled,
-  selectionToolbarSettingsRows,
+  selectionToolbarActions,
+  selectionToolbarAllHidden,
   selectionToolbarActionsDisabled,
   voiceRecallOpenEnabled,
   savingVoiceRecallOpen,
@@ -457,84 +455,15 @@ const syncLastPulledAtLabel = computed(() => {
                 :hint="t('settings_toggle_selection_toolbar_hint')"
               >
                 <template #value>
-                  <AppSwitch
-                    :aria-label="t('settings_toggle_selection_toolbar')"
-                    :model-value="selectionToolbarEnabled"
-                    :busy="savingSelectionToolbar"
-                    :disabled="settingsState !== 'ready'"
-                    @update:model-value="handleSelectionToolbarToggle"
+                  <SelectionToolbarActionsEditor
+                    :actions="selectionToolbarActions"
+                    :disabled="selectionToolbarActionsDisabled"
+                    :all-hidden="selectionToolbarAllHidden"
+                    @toggle="handleSelectionToolbarActionToggle"
+                    @reorder="handleSelectionToolbarActionsReorder"
                   />
                 </template>
               </AppFieldRow>
-
-              <ul
-                class="settings-selection-toolbar-actions"
-                :class="{
-                  'settings-selection-toolbar-actions--disabled': selectionToolbarActionsDisabled
-                }"
-                :aria-label="t('settings_selection_toolbar_actions_aria')"
-                :aria-disabled="selectionToolbarActionsDisabled ? 'true' : undefined"
-              >
-                <li
-                  v-for="row in selectionToolbarSettingsRows"
-                  :key="row.kind === 'find' ? 'find' : row.action.id"
-                  class="settings-selection-toolbar-actions__item"
-                >
-                  <AppFieldRow
-                    v-if="row.kind === 'find'"
-                    :label="t('settings_selection_toolbar_action_find')"
-                    :hint="t('settings_selection_toolbar_action_find_hint')"
-                  />
-                  <AppFieldRow v-else>
-                    <template #label>
-                      <AppCheckbox
-                        :model-value="row.action.visible"
-                        :disabled="selectionToolbarActionsDisabled"
-                        :aria-label="
-                          row.action.id === 'save'
-                            ? t('settings_selection_toolbar_action_save')
-                            : t('settings_selection_toolbar_action_note')
-                        "
-                        @update:model-value="
-                          value => handleSelectionToolbarActionVisibility(row.action.id, value)
-                        "
-                      >
-                        {{
-                          row.action.id === 'save'
-                            ? t('settings_selection_toolbar_action_save')
-                            : t('settings_selection_toolbar_action_note')
-                        }}
-                      </AppCheckbox>
-                    </template>
-                    <template #value>
-                      <AppButtonGroup
-                        class="settings-selection-toolbar-actions__reorder"
-                        :wrap="false"
-                        justify="end"
-                      >
-                        <AppIconButton
-                          type="button"
-                          :disabled="selectionToolbarActionsDisabled || !row.canMoveUp"
-                          :title="t('settings_selection_toolbar_action_move_up')"
-                          :aria-label="t('settings_selection_toolbar_action_move_up')"
-                          @click="handleSelectionToolbarActionMove(row.action.id, 'up')"
-                        >
-                          <AppIcon name="arrow_upward" size="18px" />
-                        </AppIconButton>
-                        <AppIconButton
-                          type="button"
-                          :disabled="selectionToolbarActionsDisabled || !row.canMoveDown"
-                          :title="t('settings_selection_toolbar_action_move_down')"
-                          :aria-label="t('settings_selection_toolbar_action_move_down')"
-                          @click="handleSelectionToolbarActionMove(row.action.id, 'down')"
-                        >
-                          <AppIcon name="arrow_downward" size="18px" />
-                        </AppIconButton>
-                      </AppButtonGroup>
-                    </template>
-                  </AppFieldRow>
-                </li>
-              </ul>
             </div>
           </section>
 

@@ -1,4 +1,7 @@
-import type { SelectionToolbarActionConfig } from '@/core/settings/selection-toolbar-actions'
+import type {
+  SelectionToolbarActionConfig,
+  SelectionToolbarActionId
+} from '@/core/settings/selection-toolbar-actions'
 
 /** mouseup 后延迟展示，避开 Chrome / 站点自带选区条的短暂空选区。 */
 export const SELECTION_TOOLBAR_SHOW_DELAY_MS = 120
@@ -12,38 +15,28 @@ export interface SelectionToolbarAnchor {
 
 /** 划选浮层可见渲染槽：动作或分隔线（隐藏动作不进列表、不占位）。 */
 export type SelectionToolbarRenderSlot =
-  { kind: 'action'; id: 'save' | 'note' | 'find' } | { kind: 'divider' }
+  { kind: 'action'; id: SelectionToolbarActionId } | { kind: 'divider' }
 
 /**
- * 按可配置动作有序表 + find 固定第二位，生成可见渲染槽。
- * - save/note：仅 `visible` 进入，顺序跟配置
- * - find：`findVisible` 时插入为动作序列第 2 位；GS 等关闭时不占位
+ * 按配置动作有序表生成可见渲染槽。
+ * - 三动作均可隐藏可换位；仅 `visible` 进入，顺序跟配置
+ * - find：配置可见且 `findVisible`（GS 页强制藏）才进槽；不另插固定位
+ * - 全取消 → 空槽（调用方整条不出现）
  * - 相邻可见动作之间插 divider
  */
 export function buildSelectionToolbarRenderSlots(input: {
   actions: readonly Pick<SelectionToolbarActionConfig, 'id' | 'visible'>[]
   findVisible: boolean
 }): SelectionToolbarRenderSlot[] {
-  const visibleConfigurable = input.actions
-    .filter(action => action.visible)
-    .map(action => action.id)
-
-  const actionIds: Array<'save' | 'note' | 'find'> = []
-  if (input.findVisible) {
-    if (visibleConfigurable.length === 0) {
-      // 写路径禁全关；读路径 sanitize 会回落。此处兜底只显示 find。
-      actionIds.push('find')
-    } else {
-      actionIds.push(visibleConfigurable[0]!)
-      actionIds.push('find')
-      for (let i = 1; i < visibleConfigurable.length; i += 1) {
-        actionIds.push(visibleConfigurable[i]!)
-      }
+  const actionIds: SelectionToolbarActionId[] = []
+  for (const action of input.actions) {
+    if (!action.visible) {
+      continue
     }
-  } else {
-    for (const id of visibleConfigurable) {
-      actionIds.push(id)
+    if (action.id === 'find' && !input.findVisible) {
+      continue
     }
+    actionIds.push(action.id)
   }
 
   const slots: SelectionToolbarRenderSlot[] = []

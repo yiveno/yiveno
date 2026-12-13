@@ -1,5 +1,5 @@
 /**
- * 划选动作设置写路径：可见性 / 排序 / 全关拦截 / 总开关关禁用。
+ * 划选动作设置写路径：可见性 / 换序 / 全取消 / 缺字段容错。
  */
 import { effectScope, nextTick, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,7 +112,7 @@ function mountPage(): Harness {
   return { api, scope }
 }
 
-describe('Settings · 划选动作列表写路径', () => {
+describe('Settings · 划选动作标签写路径', () => {
   let harness: Harness | null = null
 
   beforeEach(() => {
@@ -161,10 +161,11 @@ describe('Settings · 划选动作列表写路径', () => {
     return harness.api
   }
 
-  it('可见性写路径：关 note → updateUserSettings 带 patch', async () => {
+  it('可见性：关 note → 仍保留 find；写盘', async () => {
     const api = await readyPage()
     const nextActions = [
       { id: 'save' as const, visible: true },
+      { id: 'find' as const, visible: true },
       { id: 'note' as const, visible: false }
     ]
     updateUserSettingsMock.mockResolvedValue({
@@ -178,21 +179,23 @@ describe('Settings · 划选动作列表写路径', () => {
       selectionToolbarActions: nextActions
     })
     expect(api.selectionToolbarActions.value).toEqual(nextActions)
+    expect(api.selectionToolbarAllHidden.value).toBe(false)
     expect(api.settingsError.value).toBe('')
   })
 
-  it('排序写路径：save 下移 → note 在前', async () => {
+  it('换序：reorder note→save→find', async () => {
     const api = await readyPage()
     const nextActions = [
       { id: 'note' as const, visible: true },
-      { id: 'save' as const, visible: true }
+      { id: 'save' as const, visible: true },
+      { id: 'find' as const, visible: true }
     ]
     updateUserSettingsMock.mockResolvedValue({
       ok: true,
       settings: { ...DEFAULT_USER_SETTINGS, selectionToolbarActions: nextActions }
     })
 
-    await api.handleSelectionToolbarActionMove('save', 'down')
+    await api.handleSelectionToolbarActionsReorder(['note', 'save', 'find'])
 
     expect(updateUserSettingsMock).toHaveBeenCalledWith({
       selectionToolbarActions: nextActions
@@ -200,33 +203,64 @@ describe('Settings · 划选动作列表写路径', () => {
     expect(api.selectionToolbarActions.value).toEqual(nextActions)
   })
 
-  it('全关拦截：不写盘，诚实提示走总开关', async () => {
+  it('全取消：允许写盘；allHidden=true', async () => {
     const api = await readyPage()
-    api.selectionToolbarActions.value = [
-      { id: 'save', visible: true },
-      { id: 'note', visible: false }
+    const nextActions = [
+      { id: 'save' as const, visible: false },
+      { id: 'find' as const, visible: false },
+      { id: 'note' as const, visible: false }
     ]
+    updateUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: {
+        ...DEFAULT_USER_SETTINGS,
+        selectionToolbarEnabled: false,
+        selectionToolbarActions: nextActions
+      }
+    })
 
     await api.handleSelectionToolbarActionVisibility('save', false)
+    await api.handleSelectionToolbarActionVisibility('find', false)
+    await api.handleSelectionToolbarActionVisibility('note', false)
 
-    expect(updateUserSettingsMock).not.toHaveBeenCalled()
-    expect(api.settingsError.value).toBe('SETTINGS_SELECTION_TOOLBAR_ACTIONS_ALL_HIDDEN')
-    expect(api.selectionToolbarActions.value).toEqual([
-      { id: 'save', visible: true },
-      { id: 'note', visible: false }
-    ])
+    expect(updateUserSettingsMock).toHaveBeenCalled()
+    expect(api.selectionToolbarActions.value).toEqual(nextActions)
+    expect(api.selectionToolbarAllHidden.value).toBe(true)
+    expect(api.selectionToolbarEnabled.value).toBe(false)
   })
 
-  it('总开关关 → 列表禁用；可见性/排序写路径早退', async () => {
+  it('只剩 find：可写盘', async () => {
     const api = await readyPage()
-    api.selectionToolbarEnabled.value = false
-    await nextTick()
+    const nextActions = [
+      { id: 'save' as const, visible: false },
+      { id: 'find' as const, visible: true },
+      { id: 'note' as const, visible: false }
+    ]
+    updateUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, selectionToolbarActions: nextActions }
+    })
 
+    await api.handleSelectionToolbarActionVisibility('save', false)
+    updateUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: { ...DEFAULT_USER_SETTINGS, selectionToolbarActions: nextActions }
+    })
+    await api.handleSelectionToolbarActionVisibility('note', false)
+
+    expect(api.selectionToolbarActions.value).toEqual(nextActions)
+    expect(api.selectionToolbarAllHidden.value).toBe(false)
+  })
+
+  it('加载中禁用：写路径早退', async () => {
+    const api = await readyPage()
+    api.settingsState.value = 'loading'
+    await nextTick()
     expect(api.selectionToolbarActionsDisabled.value).toBe(true)
 
     updateUserSettingsMock.mockClear()
     await api.handleSelectionToolbarActionVisibility('note', false)
-    await api.handleSelectionToolbarActionMove('save', 'down')
+    await api.handleSelectionToolbarActionsReorder(['note', 'save', 'find'])
     expect(updateUserSettingsMock).not.toHaveBeenCalled()
   })
 })
@@ -268,13 +302,14 @@ describe('Settings · 设置加载（划选动作字段容错）', () => {
     harness = null
   })
 
-  it('成功路径：完整 settings → ready，动作表就位', async () => {
+  it('成功路径：完整 settings → ready，动作表就位（含 find）', async () => {
     fetchUserSettingsMock.mockResolvedValue({
       ok: true,
       settings: {
         ...DEFAULT_USER_SETTINGS,
         selectionToolbarActions: [
           { id: 'note', visible: true },
+          { id: 'find', visible: true },
           { id: 'save', visible: false }
         ]
       }
@@ -287,13 +322,13 @@ describe('Settings · 设置加载（划选动作字段容错）', () => {
     expect(harness.api.settingsError.value).toBe('')
     expect(harness.api.selectionToolbarActions.value).toEqual([
       { id: 'note', visible: true },
+      { id: 'find', visible: true },
       { id: 'save', visible: false }
     ])
     expect(harness.api.selectionToolbarActionsDisabled.value).toBe(false)
   })
 
   it('旧 SW / 缺 selectionToolbarActions：字段回落默认，整页不得 error', async () => {
-    // 复现批 C 真机：响应缺新字段时 .map 抛错 → settings_error_load
     const legacySettings = { ...DEFAULT_USER_SETTINGS } as Record<string, unknown>
     delete legacySettings.selectionToolbarActions
     fetchUserSettingsMock.mockResolvedValue({
@@ -310,9 +345,29 @@ describe('Settings · 设置加载（划选动作字段容错）', () => {
       DEFAULT_USER_SETTINGS.selectionToolbarActions
     )
     expect(harness.api.selectionToolbarEnabled.value).toBe(true)
-    expect(harness.api.chromeBookmarkSyncEnabled.value).toBe(
-      DEFAULT_USER_SETTINGS.chromeBookmarkSyncEnabled
-    )
+  })
+
+  it('旧两动作表缺 find：加载后插第二位，不炸页', async () => {
+    fetchUserSettingsMock.mockResolvedValue({
+      ok: true,
+      settings: {
+        ...DEFAULT_USER_SETTINGS,
+        selectionToolbarActions: [
+          { id: 'save', visible: true },
+          { id: 'note', visible: true }
+        ]
+      }
+    })
+    harness = mountPage()
+    await harness.api.loadUserSettings()
+    await nextTick()
+
+    expect(harness.api.settingsState.value).toBe('ready')
+    expect(harness.api.selectionToolbarActions.value).toEqual([
+      { id: 'save', visible: true },
+      { id: 'find', visible: true },
+      { id: 'note', visible: true }
+    ])
   })
 
   it('失败路径：SETTINGS_READ_FAILED → error + 诚实文案 key，不假装 ready', async () => {
