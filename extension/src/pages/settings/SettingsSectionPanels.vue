@@ -658,8 +658,8 @@ const syncLastPulledAtLabel = computed(() => {
       <template v-if="true">
         <div class="settings-card-stack">
           <!--
-            登录 CTA 槽（仅 signed_out 挂 DOM）：
-            · pending / signed_in：不渲染——禁止空槽占高再塌缩导致详细信息上跳
+            登录 CTA 槽（仅 signed_out 挂 DOM；拓扑由本机快照首帧定）：
+            · signed_in：不渲染
             · signed_out：登录提示 + 登录按钮；名/邮箱/套餐仍在下方详细信息区
           -->
           <div
@@ -738,25 +738,29 @@ const syncLastPulledAtLabel = computed(() => {
 
               <AppFieldRow :label="t('settings_account_name')">
                 <template #value>
-                  <template v-if="signedIn && accountDisplayName">{{
+                  <template v-if="accountSectionState !== 'ready'">
+                    <span
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
+                  </template>
+                  <template v-else-if="signedIn && accountDisplayName">{{
                     accountDisplayName
                   }}</template>
-                  <span
-                    v-else
-                    class="settings-value-slot__line settings-value-slot__line--mid"
-                    aria-hidden="true"
-                  />
+                  <span v-else class="settings-value-empty" aria-hidden="true">—</span>
                 </template>
               </AppFieldRow>
 
               <AppFieldRow :label="t('settings_account_email')">
                 <template #value>
-                  <template v-if="signedIn">{{ accountEmail }}</template>
-                  <span
-                    v-else
-                    class="settings-value-slot__line settings-value-slot__line--mid"
-                    aria-hidden="true"
-                  />
+                  <template v-if="accountSectionState !== 'ready'">
+                    <span
+                      class="settings-value-slot__line settings-value-slot__line--mid"
+                      aria-hidden="true"
+                    />
+                  </template>
+                  <template v-else-if="signedIn && accountEmail">{{ accountEmail }}</template>
+                  <span v-else class="settings-value-empty" aria-hidden="true">—</span>
                 </template>
               </AppFieldRow>
 
@@ -793,112 +797,109 @@ const syncLastPulledAtLabel = computed(() => {
           >
             <h3 class="settings-group__label">{{ t('settings_account_devices_heading') }}</h3>
             <div class="settings-group__card">
-              <template v-if="accountDevicesState === 'error'">
-                <div class="settings-field-retry" role="alert">
-                  <p class="settings-error">
-                    {{ accountDevicesError || t('settings_account_devices_load_failed') }}
-                  </p>
-                  <AppButton type="button" variant="outlined" @click="loadAccountDevices">
-                    {{ t('action_retry') }}
-                  </AppButton>
-                </div>
-              </template>
-              <template v-else-if="accountDevicesState === 'loading'">
-                <div
-                  v-for="slot in 2"
-                  :key="`device-skel-${slot}`"
-                  class="settings-field-row"
-                  aria-hidden="true"
-                >
-                  <div class="settings-field-row__copy">
-                    <span class="settings-value-slot__line settings-value-slot__line--mid" />
-                    <span class="settings-value-slot__line settings-value-slot__line--short" />
+              <div class="settings-devices-body">
+                <template v-if="accountDevicesState === 'error'">
+                  <div class="settings-field-retry" role="alert">
+                    <p class="settings-error">
+                      {{ accountDevicesError || t('settings_account_devices_load_failed') }}
+                    </p>
+                    <AppButton type="button" variant="outlined" @click="loadAccountDevices">
+                      {{ t('action_retry') }}
+                    </AppButton>
                   </div>
-                </div>
-              </template>
-              <template v-else-if="accountDevices.length === 0">
-                <p class="settings-section-copy">{{ t('settings_account_devices_empty') }}</p>
-              </template>
-              <template v-else>
-                <div
-                  v-for="device in accountDevices"
-                  :key="device.deviceId"
-                  class="settings-field-row settings-device-row"
-                >
-                  <div class="settings-field-row__copy">
-                    <template v-if="accountDeviceRenameId === device.deviceId">
-                      <AppInput
-                        v-model="accountDeviceRenameDraft"
-                        :aria-label="t('settings_account_devices_rename')"
-                        :maxlength="64"
-                        :invalid="Boolean(accountDeviceRenameError)"
-                        :error="accountDeviceRenameError || ''"
-                      />
-                      <AppButtonGroup class="settings-device-row__actions">
-                        <AppButton
-                          type="button"
-                          variant="filled"
-                          :busy="accountDevicesBusyId === device.deviceId"
-                          :busy-label="t('settings_account_devices_rename_save')"
-                          @click="saveRenameAccountDevice"
-                        >
-                          {{ t('settings_account_devices_rename_save') }}
-                        </AppButton>
-                        <AppButton
-                          type="button"
-                          variant="text"
-                          :disabled="accountDevicesBusyId === device.deviceId"
-                          @click="cancelRenameAccountDevice"
-                        >
-                          {{ t('settings_account_devices_rename_cancel') }}
-                        </AppButton>
-                      </AppButtonGroup>
-                    </template>
-                    <template v-else>
-                      <p class="settings-field-row__label">
-                        {{ device.name }}
-                        <span v-if="device.isCurrent" class="settings-device-row__badge">
-                          {{ t('settings_account_devices_current') }}
-                        </span>
-                      </p>
-                      <p class="settings-field-row__hint">
-                        {{
-                          [
-                            device.platform,
-                            device.browserVersion,
-                            `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                        }}
-                      </p>
-                      <AppButtonGroup class="settings-device-row__actions">
-                        <AppButton
-                          type="button"
-                          variant="text"
-                          :disabled="Boolean(accountDevicesBusyId)"
-                          :title="t('settings_account_devices_rename')"
-                          @click="startRenameAccountDevice(device)"
-                        >
-                          {{ t('settings_account_devices_rename') }}
-                        </AppButton>
-                        <AppButton
-                          v-if="!device.isCurrent"
-                          type="button"
-                          variant="text"
-                          tone="danger"
-                          :busy="accountDevicesBusyId === device.deviceId"
-                          :busy-label="t('settings_account_devices_revoke')"
-                          :title="t('settings_account_devices_revoke')"
-                          @click="openRevokeDeviceDialog(device)"
-                        >
-                          {{ t('settings_account_devices_revoke') }}
-                        </AppButton>
-                      </AppButtonGroup>
-                    </template>
+                </template>
+                <template v-else-if="accountDevicesState === 'loading'">
+                  <div class="settings-field-row" aria-hidden="true">
+                    <div class="settings-field-row__copy">
+                      <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                      <span class="settings-value-slot__line settings-value-slot__line--short" />
+                    </div>
                   </div>
-                </div>
-              </template>
+                </template>
+                <template v-else-if="accountDevices.length === 0">
+                  <p class="settings-section-copy">{{ t('settings_account_devices_empty') }}</p>
+                </template>
+                <template v-else>
+                  <div
+                    v-for="device in accountDevices"
+                    :key="device.deviceId"
+                    class="settings-field-row settings-device-row"
+                  >
+                    <div class="settings-field-row__copy">
+                      <template v-if="accountDeviceRenameId === device.deviceId">
+                        <AppInput
+                          v-model="accountDeviceRenameDraft"
+                          :aria-label="t('settings_account_devices_rename')"
+                          :maxlength="64"
+                          :invalid="Boolean(accountDeviceRenameError)"
+                          :error="accountDeviceRenameError || ''"
+                        />
+                        <AppButtonGroup class="settings-device-row__actions">
+                          <AppButton
+                            type="button"
+                            variant="filled"
+                            :busy="accountDevicesBusyId === device.deviceId"
+                            :busy-label="t('settings_account_devices_rename_save')"
+                            @click="saveRenameAccountDevice"
+                          >
+                            {{ t('settings_account_devices_rename_save') }}
+                          </AppButton>
+                          <AppButton
+                            type="button"
+                            variant="text"
+                            :disabled="accountDevicesBusyId === device.deviceId"
+                            @click="cancelRenameAccountDevice"
+                          >
+                            {{ t('settings_account_devices_rename_cancel') }}
+                          </AppButton>
+                        </AppButtonGroup>
+                      </template>
+                      <template v-else>
+                        <p class="settings-field-row__label">
+                          {{ device.name }}
+                          <span v-if="device.isCurrent" class="settings-device-row__badge">
+                            {{ t('settings_account_devices_current') }}
+                          </span>
+                        </p>
+                        <p class="settings-field-row__hint">
+                          {{
+                            [
+                              device.platform,
+                              device.browserVersion,
+                              `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
+                          }}
+                        </p>
+                        <AppButtonGroup class="settings-device-row__actions">
+                          <AppButton
+                            type="button"
+                            variant="text"
+                            :disabled="Boolean(accountDevicesBusyId)"
+                            :title="t('settings_account_devices_rename')"
+                            @click="startRenameAccountDevice(device)"
+                          >
+                            {{ t('settings_account_devices_rename') }}
+                          </AppButton>
+                          <AppButton
+                            v-if="!device.isCurrent"
+                            type="button"
+                            variant="text"
+                            tone="danger"
+                            :busy="accountDevicesBusyId === device.deviceId"
+                            :busy-label="t('settings_account_devices_revoke')"
+                            :title="t('settings_account_devices_revoke')"
+                            @click="openRevokeDeviceDialog(device)"
+                          >
+                            {{ t('settings_account_devices_revoke') }}
+                          </AppButton>
+                        </AppButtonGroup>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
             </div>
           </section>
 
@@ -1072,15 +1073,16 @@ const syncLastPulledAtLabel = computed(() => {
                 {{ t('settings_usage_quota_scope') }}
               </p>
 
-              <!-- 身份未定：配额同几何槽；确认未登录才写「登录后可用」 -->
+              <!-- 身份未定：配额进 meter 同结构（条+主文案同行 + 副文案槽） -->
               <template v-if="!authStateKnown">
-                <div
-                  class="settings-value-slot settings-value-slot--quota"
-                  aria-hidden="true"
-                  data-quota-auth="pending"
-                >
-                  <span class="settings-value-slot__bar" />
-                  <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                <div class="settings-quota-meter" aria-hidden="true" data-quota-auth="pending">
+                  <div class="settings-quota-meter__row">
+                    <span class="settings-value-slot__bar settings-quota-meter__bar" />
+                    <div class="settings-quota-meter__stats">
+                      <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                    </div>
+                  </div>
+                  <span class="settings-value-slot__line settings-value-slot__line--narrow" />
                 </div>
               </template>
 
@@ -1114,13 +1116,13 @@ const syncLastPulledAtLabel = computed(() => {
                       {{ t('settings_quota_exhausted_trial') }}
                     </p>
                   </template>
-                  <div
-                    v-else
-                    class="settings-value-slot settings-value-slot--quota"
-                    aria-hidden="true"
-                  >
-                    <span class="settings-value-slot__bar" />
-                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                  <div v-else aria-hidden="true">
+                    <div class="settings-quota-meter__row">
+                      <span class="settings-value-slot__bar settings-quota-meter__bar" />
+                      <div class="settings-quota-meter__stats">
+                        <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="settings-field-row">
@@ -1191,23 +1193,26 @@ const syncLastPulledAtLabel = computed(() => {
                       {{ t('settings_quota_exhausted_today') }}
                     </p>
                   </template>
-                  <div
-                    v-else
-                    class="settings-value-slot settings-value-slot--quota"
-                    aria-hidden="true"
-                  >
-                    <span class="settings-value-slot__bar" />
-                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                  <div v-else aria-hidden="true">
+                    <div class="settings-quota-meter__row">
+                      <span class="settings-value-slot__bar settings-quota-meter__bar" />
+                      <div class="settings-quota-meter__stats">
+                        <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                      </div>
+                    </div>
                     <span class="settings-value-slot__line settings-value-slot__line--narrow" />
                   </div>
                 </div>
-                <div class="settings-field-row settings-field-row--quota-reset">
+                <div
+                  v-if="quotaResetsAtLabel || hostedQuotaState === 'loading'"
+                  class="settings-field-row settings-field-row--quota-reset"
+                >
                   <div class="settings-field-row__copy">
                     <p v-if="quotaResetsAtLabel" class="settings-field-row__label">
                       {{ t('settings_usage_quota_resets', [quotaResetsAtLabel]) }}
                     </p>
                     <span
-                      v-else-if="hostedQuotaState === 'loading'"
+                      v-else
                       class="settings-value-slot__line settings-value-slot__line--mid"
                       aria-hidden="true"
                     />
@@ -1352,20 +1357,20 @@ const syncLastPulledAtLabel = computed(() => {
                 indeterminate-reason="settings-sync-saving"
                 :aria-label="t('settings_sync_working')"
               />
-              <p
-                v-if="showAccountSyncProHint"
-                class="settings-status settings-group__status"
-                role="status"
-              >
-                {{ t('settings_sync_pro_required_hint') }}
-                <a
-                  class="settings-privacy-banner__link"
-                  :href="pricingUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {{ t('settings_legal_link_pricing') }}
-                </a>
+              <!-- 卡内固定第二行：缺省符 / Pro 提示只填充，禁整块异步插入 -->
+              <p class="settings-sync-status-line" role="status">
+                <template v-if="showAccountSyncProHint">
+                  {{ t('settings_sync_pro_required_hint') }}
+                  <a
+                    class="settings-privacy-banner__link"
+                    :href="pricingUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {{ t('settings_legal_link_pricing') }}
+                  </a>
+                </template>
+                <template v-else>—</template>
               </p>
             </div>
           </section>
@@ -1434,7 +1439,12 @@ const syncLastPulledAtLabel = computed(() => {
                     {{ t('settings_uninstall_caution_local_ok') }}
                   </template>
                 </p>
-                <div class="settings-uninstall-caution__actions settings-actions">
+                <div
+                  v-if="
+                    syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'
+                  "
+                  class="settings-uninstall-caution__actions settings-actions"
+                >
                   <AppButton
                     v-if="syncStatusState === 'error'"
                     type="button"

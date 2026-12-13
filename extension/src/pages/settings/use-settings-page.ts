@@ -3,6 +3,7 @@ import {
   formatExtensionCommandShortcut,
   getExtensionCommandDisplayTitle
 } from '@/core/commands/command-display'
+import { EXTENSION_COMMAND_IDS, OPEN_RECALL_ACTION_COMMAND } from '@/core/commands/command-ids'
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
 import type { AccountDeviceListItem, AuthSignOutMode } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
@@ -88,6 +89,10 @@ import type { ImportErrorCode } from '@/core/messaging/import-messages'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
+import { getSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
+import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
 import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
 import {
   formatAccountDevicesError,
@@ -441,14 +446,32 @@ export function useSettingsPage() {
   /** 可选：退出时清除本机账号桶（强确认路径） */
   const showSignOutClearAction = computed(() => signOutLocalCount.value > 0)
 
-  const commandRows = computed(() =>
-    commands.value.map(command => ({
-      name: command.name,
-      title: getExtensionCommandDisplayTitle(command, t),
-      shortcutLabel: formatExtensionCommandShortcut(command.shortcut, t),
-      unbound: command.shortcut.trim().length === 0
-    }))
-  )
+  /**
+   * 设置页快捷键静态目录（首帧定行；异步只填键位值）。
+   * = `_execute_action` + manifest 自定义命令白名单。
+   */
+  const STATIC_SETTINGS_COMMAND_NAMES = [
+    OPEN_RECALL_ACTION_COMMAND,
+    ...EXTENSION_COMMAND_IDS
+  ] as const
+
+  const commandRows = computed(() => {
+    const byName = new Map(commands.value.map(command => [command.name, command]))
+    return STATIC_SETTINGS_COMMAND_NAMES.map(name => {
+      const live = byName.get(name)
+      const command: ExtensionCommandInfo = live ?? {
+        name,
+        description: name,
+        shortcut: ''
+      }
+      return {
+        name,
+        title: getExtensionCommandDisplayTitle(command, t),
+        shortcutLabel: formatExtensionCommandShortcut(command.shortcut, t),
+        unbound: command.shortcut.trim().length === 0
+      }
+    })
+  })
 
   const activeSectionTab = computed(() => resolveSettingsSectionTab(activeSection.value))
   const activeSectionLabel = computed(() => t(activeSectionTab.value.labelKey))
@@ -2552,6 +2575,60 @@ export function useSettingsPage() {
   function handleHashChange(): void {
     scrollToSettingsHashTarget()
   }
+
+  /**
+   * 本机快照首帧定鉴权拓扑（signed_in / signed_out / trial 位）：
+   * 拓扑可定、字段有快照才填；GET_AUTH_STATE 不一致时明确更正。
+   * 禁止等 SW 往返才挂登录行 / 设备区导致整块推挤。
+   */
+  async function hydrateAuthTopologyFromLocalSnapshot(): Promise<void> {
+    try {
+      const [deviceSession, trialSession, syncPrefs, subscription] = await Promise.all([
+        getDeviceSession(),
+        getTrialTokenSession(),
+        getSyncPrefs(),
+        getSubscriptionSnapshot()
+      ])
+
+      if (deviceSession) {
+        signedIn.value = true
+        authStateKnown.value = true
+        accountId.value = deviceSession.userId
+        // 有快照才填；空串不冒充「未设置」——留给 ready 缺省符
+        const email = deviceSession.email?.trim() ?? ''
+        const displayName = deviceSession.displayName?.trim() ?? ''
+        if (email) {
+          accountEmail.value = email
+        }
+        if (displayName) {
+          accountDisplayName.value = displayName
+        }
+        preferredName.value = normalizePreferredName(deviceSession.preferredName ?? '')
+        hasInstallTrialToken.value = false
+      } else {
+        signedIn.value = false
+        authStateKnown.value = true
+        hasInstallTrialToken.value = Boolean(trialSession?.trialToken)
+        accountId.value = null
+        accountEmail.value = ''
+        accountDisplayName.value = ''
+        preferredName.value = ''
+      }
+
+      syncEnabled.value = syncPrefs.enabled
+      if (subscription && isSubscriptionSnapshotFresh(subscription)) {
+        subscriptionSnapshot.value = subscription
+        subscriptionIsPro.value = subscription.isPro
+        subscriptionKnown.value = true
+        subscriptionState.value = 'ready'
+      }
+    } catch {
+      // 快照失败不挡主路径；仍等 loadSyncContext 更正
+    }
+  }
+
+  // 挂载前尽早读本机快照，缩短账户/同步拓扑空窗
+  void hydrateAuthTopologyFromLocalSnapshot()
 
   onMounted(() => {
     void loadCommands()

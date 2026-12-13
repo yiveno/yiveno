@@ -184,9 +184,21 @@ button.settings-privacy-banner__link {
   margin: 0;
 }
 
+/** 仅有动作按钮时挂载；禁恒在 min-height 空底栏 */
 .settings-uninstall-caution__actions {
-  min-height: 2.5rem;
   margin: 0;
+}
+
+/** sync 卡内固定第二行：pending/缺省/Pro 提示只换文案，不整块插入推挤 */
+.settings-sync-status-line {
+  box-sizing: border-box;
+  min-height: calc(var(--text-caption) * var(--leading-snug));
+  margin: 0;
+  padding: 0 var(--space-md) var(--space-sm);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
 }
 
 .settings-group__card .settings-toggle {
@@ -384,16 +396,35 @@ button.settings-privacy-banner__link {
   background: var(--surface-2);
 }
 
+/**
+ * 骨架线定宽（rem）：禁百分比——父为 width:auto 的 flex 子时 % 解析为 0px。
+ */
 .settings-value-slot__line--wide {
-  width: 58%;
+  width: 7.25rem;
+  min-width: 7.25rem;
 }
 
 .settings-value-slot__line--mid {
-  width: 42%;
+  width: 5.25rem;
+  min-width: 5.25rem;
 }
 
 .settings-value-slot__line--narrow {
-  width: 28%;
+  width: 3.5rem;
+  min-width: 3.5rem;
+}
+
+.settings-value-slot__line--short {
+  width: 2.75rem;
+  min-width: 2.75rem;
+}
+
+/** ready 无值缺省符：与 text-body 行同高，禁用骨架冒充「未到」 */
+.settings-value-empty {
+  display: inline-block;
+  min-height: calc(var(--text-body) * var(--leading-snug));
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
 }
 
 .settings-value-slot__num {
@@ -452,8 +483,8 @@ button.settings-privacy-banner__link {
 }
 
 /**
- * 登录 CTA 槽：仅 signed_out 挂 DOM（pending / signed_in 不渲染，禁空占高再塌缩）。
- * 几何对齐「说明 caption + gap + AppButton 40px」。
+ * 登录 CTA 槽：仅 signed_out 挂 DOM（本机快照定拓扑；signed_in 不渲染）。
+ * 几何对齐「说明 caption×relaxed（与 .settings-section-copy 同行高）+ gap + AppButton 40px」。
  */
 .settings-sign-in-row {
   display: flex;
@@ -461,7 +492,7 @@ button.settings-privacy-banner__link {
   justify-content: center;
   gap: var(--space-xs);
   box-sizing: border-box;
-  min-height: calc((var(--text-caption) * var(--leading-snug)) + var(--space-xs) + 40px);
+  min-height: calc((var(--text-caption) * var(--leading-relaxed)) + var(--space-xs) + 40px);
 }
 
 .settings-dual-thread-block {
@@ -1085,6 +1116,25 @@ button.settings-privacy-banner__link {
 }
 
 /* 排布由 AppButtonGroup（标准 --space-xs）；此处仅保留上边距 */
+
+/**
+ * 设备列表体：loading / empty / ≥1 台共用最低几何（对齐单行 field-row），
+ * 多台可增高；禁 loading 双骨架与 empty 单行 caption 高度互跳。
+ */
+.settings-devices-body {
+  box-sizing: border-box;
+  min-height: calc(
+    (var(--space-sm) * 2) + (var(--text-body) * var(--leading-snug)) + var(--space-2xs) +
+      (var(--text-caption) * var(--leading-snug))
+  );
+}
+
+.settings-devices-body > .settings-section-copy {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  line-height: var(--leading-snug);
+}
+
 .settings-device-row__actions {
   margin-top: var(--space-2xs);
 }

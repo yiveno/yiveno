@@ -299,7 +299,9 @@ describe('SettingsSectionPanels 加载占位契约', () => {
 
     expect(root.textContent).not.toContain('settings_ai_quota_sign_in')
     expect(root.textContent).not.toContain('settings_account_sign_in_hint')
-    expect(root.querySelector('.settings-value-slot--quota')).toBeTruthy()
+    // pending 配额进 meter 同结构（条+主文案同行）
+    expect(root.querySelector('.settings-quota-meter[data-quota-auth="pending"]')).toBeTruthy()
+    expect(root.querySelector('.settings-quota-meter__row')).toBeTruthy()
   })
 
   it('plan_usage 已 settle 未登录：无档位文案、无 trial 冒充', async () => {

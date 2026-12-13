@@ -60,6 +60,9 @@ export function getExtensionCommandDisplayTitle(
   if (command.name === 'region_capture') {
     return translate('command_region_capture')
   }
+  if (command.name === 'voice_recall_open') {
+    return translate('command_voice_recall_open')
+  }
   if (command.description && command.description !== command.name) {
     return command.description
   }

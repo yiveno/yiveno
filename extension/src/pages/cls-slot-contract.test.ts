@@ -135,3 +135,92 @@ describe('CLS 槽 · GS 书签授权卡无 sync 建议卡', () => {
     expect(vue).toContain('chromeBookmarkSyncEnabled')
   })
 })
+
+describe('CLS 槽 · Settings DEF-03~09', () => {
+  it('DEF-03：本机快照定拓扑；登录行 min-height 对齐 caption×relaxed', () => {
+    const page = readSrc('settings/use-settings-page.ts')
+    const css = readSrc('settings/settings-panel.css')
+    // 红绿：拿掉 hydrateAuthTopologyFromLocalSnapshot → 红
+    expect(page).toMatch(/hydrateAuthTopologyFromLocalSnapshot/)
+    expect(page).toMatch(/getDeviceSession/)
+    expect(css).toMatch(
+      /\.settings-sign-in-row\s*\{[^}]*min-height:\s*calc\(\s*\(var\(--text-caption\)\s*\*\s*var\(--leading-relaxed\)\)/
+    )
+  })
+
+  it('DEF-04：骨架线确定宽度；ready 无显示名走缺省符非骨架', () => {
+    const css = readSrc('settings/settings-panel.css')
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    // 百分比 width 在 flex auto 子内会塌成 0；须 px/rem 定宽
+    expect(css).toMatch(/\.settings-value-slot__line--mid\s*\{[^}]*min-width:\s*[\d.]+rem/)
+    expect(css).not.toMatch(/\.settings-value-slot__line--mid\s*\{[^}]*width:\s*\d+%/)
+    // ready 且无 accountDisplayName：缺省符，禁永驻骨架
+    expect(vue).toMatch(
+      /accountSectionState === 'ready'[\s\S]*?accountDisplayName[\s\S]*?settings-value-empty|settings-value-empty[\s\S]*?accountDisplayName/
+    )
+    expect(vue).toMatch(/settings-value-empty/)
+  })
+
+  it('DEF-05：设备卡同几何容器；骨架线 --short 有定义', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    const css = readSrc('settings/settings-panel.css')
+    expect(vue).toMatch(/settings-devices-body/)
+    expect(css).toMatch(/\.settings-devices-body\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(css).toMatch(/\.settings-value-slot__line--short\s*\{[^}]*min-width:/)
+  })
+
+  it('DEF-06：配额 pending 进 quota-meter 同结构；空重置行不挂载', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    // pending 骨架须在 settings-quota-meter 内（条+主文案同行）
+    expect(vue).toMatch(
+      /!authStateKnown[\s\S]*?settings-quota-meter[\s\S]*?settings-quota-meter__row/
+    )
+    // 重置行：有文案或 loading 才挂；禁恒挂空 div
+    expect(vue).toMatch(
+      /v-if="[^"]*(quotaResetsAtLabel|hostedQuotaState)[^"]*"[\s\S]*?settings-field-row--quota-reset/
+    )
+  })
+
+  it('DEF-07：无动作不渲染 uninstall actions 空槽；sync 卡内固定第二行', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    const css = readSrc('settings/settings-panel.css')
+    // 动作槽条件挂载，禁恒在 min-height 空底栏
+    expect(vue).toMatch(
+      /v-if="[^"]*(syncStatusState|uninstallSyncCautionKind)[^"]*"[\s\S]*?settings-uninstall-caution__actions/
+    )
+    expect(css).not.toMatch(/\.settings-uninstall-caution__actions\s*\{[^}]*min-height:\s*2\.5rem/)
+    // sync 卡内第二行常驻；Pro 文案仅行内填充（禁整行 v-if 挂载）
+    expect(vue).toMatch(/<p class="settings-sync-status-line"/)
+    expect(vue).not.toMatch(
+      /v-if="showAccountSyncProHint"[\s\S]{0,120}class="settings-(?:status|sync-status-line)/
+    )
+    expect(css).toMatch(/\.settings-sync-status-line\s*\{[\s\S]*?min-height:\s*calc\(/)
+  })
+
+  it('DEF-08：快捷键静态行首帧；异步只填键位', () => {
+    const page = readSrc('settings/use-settings-page.ts')
+    expect(page).toMatch(/STATIC_SETTINGS_COMMAND_NAMES|OPEN_RECALL_ACTION_COMMAND/)
+    expect(page).toMatch(/EXTENSION_COMMAND_IDS/)
+    // commandRows 不以空 commands 数组为唯一来源
+    expect(page).toMatch(
+      /STATIC_SETTINGS_COMMAND_NAMES[\s\S]*?commandRows|commandRows[\s\S]*?STATIC_SETTINGS_COMMAND_NAMES|OPEN_RECALL_ACTION_COMMAND[\s\S]*?commandRows/
+    )
+  })
+
+  it('DEF-09：personalization 单列节头、固定 textarea、笔记数禁猜 0、状态行流内', () => {
+    const vue = readSrc('settings/SettingsPersonalizationPanel.vue')
+    // ① 副标题在节头闭合之后单列堆叠（不进双列动作列）
+    expect(vue).toMatch(
+      /<div class="settings-section-head">\s*<h2[\s\S]*?<\/h2>\s*<\/div>\s*<p[^>]*settings-personalization-intro/
+    )
+    // ② 禁异步自动撑高
+    expect(vue).not.toMatch(/function resizeTextarea/)
+    expect(vue).toMatch(/resize="vertical"/)
+    expect(vue).toMatch(/\.settings-personalization-textarea[^{]*\{[\s\S]*?height:\s*120px/)
+    // ③ 笔记数 null 槽，禁 loading 猜 0
+    expect(vue).toMatch(/noteCount\s*=\s*ref<\s*number\s*\|\s*null\s*>\(\s*null\s*\)/)
+    // ④ 状态行流内定高，非 absolute 溢出
+    expect(vue).not.toMatch(/\.settings-personalization-status-row\s*\{[^}]*position:\s*absolute/)
+    expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?min-height:\s*calc\(/)
+  })
+})

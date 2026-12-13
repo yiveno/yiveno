@@ -87,8 +87,6 @@ const props = defineProps<{
 
 const { success: showToastSuccess, error: showToastError, show: showToast } = useAppToast()
 
-const TEXTAREA_MIN_PX = 120
-const TEXTAREA_MAX_PX = 280
 const AUTOSAVE_MS = 800
 /** 保存成功后合并自动提炼（本机模板）；避免连敲重复解析 */
 const AUTO_EXTRACT_SETTLE_MS = 2500
@@ -96,7 +94,8 @@ const AUTO_EXTRACT_SETTLE_MS = 2500
 const loadState = ref<'loading' | 'ready' | 'error'>('loading')
 const preference = ref<UserPreferenceRecord | null>(null)
 const facts = ref<PortraitFactRecord[]>([])
-const noteCount = ref(0)
+/** null = 未 settle；禁 loading 猜 0 */
+const noteCount = ref<number | null>(null)
 
 const draftText = ref('')
 const autosave = ref<PreferenceAutosaveSnapshot>({
@@ -104,8 +103,6 @@ const autosave = ref<PreferenceAutosaveSnapshot>({
   lastSavedText: '',
   resaveQueued: false
 })
-/** AppTextarea 暴露 textareaEl，供自动增高读取 scrollHeight */
-const textareaRef = ref<{ textareaEl: HTMLTextAreaElement | null } | null>(null)
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 /** 跳过首次 draft 赋值触发的 dirty */
 let suppressDraftWatch = false
@@ -201,7 +198,7 @@ const preferenceSaveStatusLabel = computed(() => {
   )
 })
 
-/** 状态条：有保存态或来源行才挂 DOM，绝对定位不占布局高 */
+/** 状态条：有保存态或来源行才填文案；底栏容器恒在（流内定高，禁 absolute 压下节） */
 const showPreferenceStatusChrome = computed(
   () => preferenceSaveStatusLabel.value || Boolean(sourceMetaLine.value)
 )
@@ -219,18 +216,9 @@ const aiActionIcon = computed((): AppIconName =>
   aiActionBusy.value ? 'loader_circle' : 'sparkles'
 )
 
-function resizeTextarea(): void {
-  const el = textareaRef.value?.textareaEl
-  if (!el) {
-    return
-  }
-  el.style.height = 'auto'
-  const next = Math.min(Math.max(el.scrollHeight, TEXTAREA_MIN_PX), TEXTAREA_MAX_PX)
-  el.style.height = `${next}px`
-}
-
 async function reload(): Promise<void> {
   loadState.value = 'loading'
+  noteCount.value = null
   try {
     const [prefRes, factRes] = await Promise.all([
       listUserPreferences(),
@@ -253,7 +241,6 @@ async function reload(): Promise<void> {
     loadState.value = 'ready'
     await nextTick()
     suppressDraftWatch = false
-    resizeTextarea()
   } catch {
     loadState.value = 'error'
   }
@@ -293,7 +280,6 @@ watch(draftText, () => {
   if (suppressDraftWatch || loadState.value !== 'ready') {
     return
   }
-  resizeTextarea()
   autosave.value = onPreferenceDraftEdited(autosave.value, draftText.value)
   if (autosave.value.status === 'dirty') {
     scheduleAutosave()
@@ -626,7 +612,6 @@ async function applyOptimizeResult(): Promise<void> {
     optimizePreviewOpen.value = false
     optimizeResult.value = ''
     optimizeOriginal.value = ''
-    resizeTextarea()
   } finally {
     optimizeApplyBusy.value = false
   }
@@ -900,8 +885,10 @@ function toggleExpiredUnderstanding(): void {
       <h2 id="settings-personalization-heading" class="settings-section-title">
         {{ t('settings_tab_personalization') }}
       </h2>
-      <p class="settings-section-copy">{{ t('settings_personalization_intro') }}</p>
     </div>
+    <p class="settings-section-copy settings-personalization-intro">
+      {{ t('settings_personalization_intro') }}
+    </p>
 
     <div v-if="loadState === 'error'" class="settings-card-stack">
       <p class="settings-error" role="alert">{{ t('settings_personalization_load_error') }}</p>
@@ -932,11 +919,10 @@ function toggleExpiredUnderstanding(): void {
           <div class="settings-personalization-editor">
             <AppTextarea
               id="personalization-canonical"
-              ref="textareaRef"
               v-model="draftText"
               class="settings-personalization-textarea"
               :rows="5"
-              resize="none"
+              resize="vertical"
               :invalid="overLimit"
               :placeholder="t('settings_personalization_write_placeholder')"
               :aria-label="t('settings_personalization_block_notes')"
@@ -973,33 +959,34 @@ function toggleExpiredUnderstanding(): void {
           >
             {{ t('settings_personalization_err_preference_text_too_long') }}
           </p>
-          <!-- F1：绝对定位，无状态不占高；出现/消失零跳动 -->
-          <div v-if="showPreferenceStatusChrome" class="settings-personalization-status-row">
-            <p
-              v-if="preferenceSaveStatusLabel"
-              class="settings-field-row__hint settings-personalization-status"
-              :class="{
-                'settings-personalization-status--error': saveStatus === 'error'
-              }"
-              aria-live="polite"
-            >
-              <template v-if="saveStatus === 'saving'">{{
-                t('settings_personalization_save_status_saving')
-              }}</template>
-              <template v-else-if="saveStatus === 'saved'">{{
-                t('settings_personalization_save_status_saved')
-              }}</template>
-              <template v-else-if="saveStatus === 'error'">
-                {{ t('settings_personalization_save_status_error') }}
-                <AppButton type="button" variant="text" @click="persistDraft">{{
-                  t('action_retry')
-                }}</AppButton>
-              </template>
-              <template v-else-if="saveStatus === 'dirty'">{{
-                t('settings_personalization_save_status_dirty')
-              }}</template>
-            </p>
-            <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
+          <!-- 流内定高底栏：有文案只填充，禁 absolute 溢出压下节标题 -->
+          <div class="settings-personalization-status-row" aria-live="polite">
+            <template v-if="showPreferenceStatusChrome">
+              <p
+                v-if="preferenceSaveStatusLabel"
+                class="settings-field-row__hint settings-personalization-status"
+                :class="{
+                  'settings-personalization-status--error': saveStatus === 'error'
+                }"
+              >
+                <template v-if="saveStatus === 'saving'">{{
+                  t('settings_personalization_save_status_saving')
+                }}</template>
+                <template v-else-if="saveStatus === 'saved'">{{
+                  t('settings_personalization_save_status_saved')
+                }}</template>
+                <template v-else-if="saveStatus === 'error'">
+                  {{ t('settings_personalization_save_status_error') }}
+                  <AppButton type="button" variant="text" @click="persistDraft">{{
+                    t('action_retry')
+                  }}</AppButton>
+                </template>
+                <template v-else-if="saveStatus === 'dirty'">{{
+                  t('settings_personalization_save_status_dirty')
+                }}</template>
+              </p>
+              <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
+            </template>
           </div>
         </div>
       </section>
@@ -1012,7 +999,9 @@ function toggleExpiredUnderstanding(): void {
         <h3 class="settings-group__label">
           {{ t('settings_personalization_block_understanding') }}
         </h3>
-        <div class="settings-group__card settings-personalization-card">
+        <div
+          class="settings-group__card settings-personalization-card settings-personalization-card--understanding"
+        >
           <template v-if="showUnderstandingEmpty">
             <p class="settings-field-row__hint settings-field-row__hint--block">
               {{ t('settings_personalization_understanding_empty') }}
@@ -1114,10 +1103,20 @@ function toggleExpiredUnderstanding(): void {
           <AppFieldRow
             variant="nav"
             :label="t('settings_personalization_notes_count')"
-            :hint="t('settings_personalization_notes_count_value', [String(noteCount)])"
             :aria-label="t('settings_personalization_notes_count')"
             @click="openDailyReview"
-          />
+          >
+            <template #hint>
+              <span
+                v-if="noteCount === null"
+                class="settings-value-slot__line settings-value-slot__line--narrow"
+                aria-hidden="true"
+              />
+              <template v-else>{{
+                t('settings_personalization_notes_count_value', [String(noteCount)])
+              }}</template>
+            </template>
+          </AppFieldRow>
 
           <AppFieldRow
             variant="nav"
@@ -1302,6 +1301,10 @@ function toggleExpiredUnderstanding(): void {
 </template>
 
 <style scoped>
+.settings-personalization-intro {
+  margin-bottom: var(--space-md);
+}
+
 .settings-personalization-title-row {
   display: flex;
   flex-wrap: wrap;
@@ -1324,6 +1327,20 @@ function toggleExpiredUnderstanding(): void {
 }
 
 /**
+ * 了解卡：首帧起至少锁三行导航几何（笔记数 / 学习镜 / 行为镜），
+ * 数值位骨架填充；禁 loading 猜笔记数 0 再突插。
+ */
+.settings-personalization-card--understanding {
+  min-height: calc(
+    3 *
+      (
+        (var(--space-sm) * 2) + (var(--text-body) * var(--leading-snug)) + var(--space-2xs) +
+          (var(--text-caption) * var(--leading-snug))
+      )
+  );
+}
+
+/**
  * 仅相对定位 + overflow visible；无卡片边框/背景。
  * 内边距 ≥ outline(2)+offset(2)：祖先 .settings-block 的
  * content-visibility:auto 带 paint containment，全宽控件左右边/焦环会被裁。
@@ -1343,8 +1360,11 @@ function toggleExpiredUnderstanding(): void {
 }
 
 .settings-personalization-textarea :deep(.app-textarea) {
+  /* 固定默认高度；溢出内部滚动；允许用户纵向拖高，禁异步自动撑高推挤下卡 */
+  height: 120px;
   min-height: 120px;
   max-height: 280px;
+  resize: vertical;
 
   /* 右下角 AI 图标留位（热区对齐 --space-section=40），避免遮字 */
   padding-right: calc(var(--space-section) + var(--space-sm));
@@ -1375,23 +1395,16 @@ function toggleExpiredUnderstanding(): void {
   }
 }
 
-/* F1：挂在包裹层底外，不占布局高度；不压下方「了解」标题 */
+/* 流内定高底栏：空/有文案同高，不压下方「了解」标题 */
 .settings-personalization-status-row {
-  position: absolute;
-  top: 100%;
-  right: var(--space-xs);
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-height: calc(var(--text-caption) * var(--leading-snug));
   margin-top: var(--space-2xs);
-  pointer-events: none;
-}
-
-.settings-personalization-status-row :deep(.app-button) {
-  pointer-events: auto;
 }
 
 .settings-personalization-status {
