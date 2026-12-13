@@ -7,13 +7,22 @@ import type { MdRemoteImagePlaceholder } from '@/pages/detail/excerpt-markdown/t
 
 defineOptions({ name: 'ExcerptRemoteImagePlaceholder' })
 
-const props = defineProps<{
-  node: MdRemoteImagePlaceholder
-  /** block=独立占位；inline=与正文同段的紧凑占位 */
-  layout: 'block' | 'inline'
-}>()
+const props = withDefaults(
+  defineProps<{
+    node: MdRemoteImagePlaceholder
+    /** block=独立占位；inline=与正文同段的紧凑占位 */
+    layout: 'block' | 'inline'
+    /** not_saved=不安全协议等未渲染；load_failed=img 加载失败 */
+    reason?: 'not_saved' | 'load_failed'
+  }>(),
+  { reason: 'not_saved' }
+)
 
-const statusLabel = computed(() => t('detail_excerpt_image_not_saved'))
+const statusLabel = computed(() =>
+  props.reason === 'load_failed'
+    ? t('detail_excerpt_image_load_failed')
+    : t('detail_excerpt_image_not_saved')
+)
 const untitledLabel = computed(() => t('detail_excerpt_untitled_image'))
 const viewImageLabel = computed(() => t('detail_excerpt_view_original_image'))
 const openSourceLabel = computed(() => t('detail_excerpt_open_image_source'))
@@ -32,6 +41,9 @@ const accessibleName = computed(() => {
 })
 
 const hostLabel = computed(() => props.node.domain.trim())
+
+/** 行内紧凑：优先原图，其次来源（不安全图 + 安全来源时须可点） */
+const inlineActionHref = computed(() => props.node.imageHref || props.node.sourceHref)
 </script>
 
 <template>
@@ -39,23 +51,24 @@ const hostLabel = computed(() => props.node.domain.trim())
     v-if="layout === 'inline'"
     class="ex-md-img-ph ex-md-img-ph--inline"
     :title="accessibleName"
-    :aria-label="accessibleName"
-    role="img"
   >
     <AppIcon name="image" size="14px" />
     <a
-      v-if="node.imageHref"
+      v-if="inlineActionHref"
       class="ex-md-img-ph__status-link"
-      :href="node.imageHref"
+      :href="inlineActionHref"
       target="_blank"
       rel="noopener noreferrer"
+      :aria-label="accessibleName"
     >
       {{ statusLabel }}
     </a>
-    <span v-else class="ex-md-img-ph__status">{{ statusLabel }}</span>
+    <span v-else class="ex-md-img-ph__status" role="img" :aria-label="accessibleName">
+      {{ statusLabel }}
+    </span>
   </span>
 
-  <figure v-else class="ex-md-img-ph ex-md-img-ph--block" :aria-label="accessibleName">
+  <figure v-else class="ex-md-img-ph ex-md-img-ph--block">
     <div
       class="ex-md-img-ph__frame"
       role="img"

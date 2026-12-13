@@ -13,7 +13,7 @@ export type MdInline =
   | { type: 'em'; children: MdInline[] } // 斜体
   | { type: 'del'; children: MdInline[] } // 删除线
   | { type: 'link'; href: string; children: MdInline[] } // 安全协议链接
-  | { type: 'image_chip'; alt: string; href: string | null; domain: string } // 远程图片节点（不发网；渲染成占位）
+  | { type: 'image_chip'; alt: string; href: string | null; domain: string } // 远程图片节点（排版层渲染 img；失败/不安全回退占位）
   | { type: 'br' } // 段内软换行
 
 /** 列表项（可嵌套块）。 */
@@ -38,8 +38,9 @@ export type MdBlock =
   | { type: 'hr' } // 分隔线
 
 /**
- * 远程图片未入库占位（仅渲染层投影；不改 AST / 存储）。
- * `imageHref` / `sourceHref` 仅 http(s) 可点；不安全协议为 null。
+ * 远程图片投影节点（仅渲染层；不改 AST / 存储）。
+ * 安全 http(s) 时详情排版直接渲染 img；失败或不安全协议回退占位。
+ * `imageHref` / `sourceHref` 仅 http(s) 可作 src/href；不安全协议为 null。
  */
 export type MdRemoteImagePlaceholder = {
   type: 'remote_image_placeholder'

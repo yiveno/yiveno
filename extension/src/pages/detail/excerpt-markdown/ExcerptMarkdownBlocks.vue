@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ExcerptMarkdownInline from '@/pages/detail/excerpt-markdown/ExcerptMarkdownInline.vue'
-import ExcerptRemoteImagePlaceholder from '@/pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue'
+import ExcerptRemoteImage from '@/pages/detail/excerpt-markdown/ExcerptRemoteImage.vue'
 import type { MdAlign, MdProjectedBlock } from '@/pages/detail/excerpt-markdown/types'
 
 defineOptions({ name: 'ExcerptMarkdownBlocks' })
@@ -35,7 +35,7 @@ function alignStyle(align: MdAlign | undefined): Record<string, string> | undefi
       <ExcerptMarkdownInline :nodes="block.children" />
     </component>
 
-    <ExcerptRemoteImagePlaceholder
+    <ExcerptRemoteImage
       v-else-if="block.type === 'remote_image_placeholder'"
       :key="'imgph-' + index"
       :node="block"

@@ -2737,6 +2737,9 @@
   "detail_excerpt_image_not_saved": {
     "message": "Image not saved yet"
   },
+  "detail_excerpt_image_load_failed": {
+    "message": "Couldn't load image"
+  },
   "detail_excerpt_view_original_image": {
     "message": "View original image"
   },

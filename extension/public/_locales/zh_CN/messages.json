@@ -2734,6 +2734,9 @@
   "detail_excerpt_image_not_saved": {
     "message": "图片尚未入库"
   },
+  "detail_excerpt_image_load_failed": {
+    "message": "图片加载失败"
+  },
   "detail_excerpt_view_original_image": {
     "message": "查看原图"
   },

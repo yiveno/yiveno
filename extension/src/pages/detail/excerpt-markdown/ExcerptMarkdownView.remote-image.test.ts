@@ -1,5 +1,5 @@
 /**
- * 摘录排版：远程图片未入库占位（无 img、无第三方请求属性）。
+ * 摘录排版：远程图片直接渲染；失败 / 不安全协议回退占位。
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -25,9 +25,17 @@ function mountView(source: string): MountResult {
   return { app, root }
 }
 
+async function triggerImgError(root: HTMLElement): Promise<void> {
+  const img = root.querySelector('img')
+  expect(img).toBeTruthy()
+  img!.dispatchEvent(new Event('error'))
+  await nextTick()
+}
+
 beforeEach(() => {
   setUiLocaleCatalogForTests('en', {
     detail_excerpt_image_not_saved: { message: 'Image not saved yet' },
+    detail_excerpt_image_load_failed: { message: "Couldn't load image" },
     detail_excerpt_view_original_image: { message: 'View original image' },
     detail_excerpt_open_image_source: { message: 'Open source' },
     detail_excerpt_untitled_image: { message: 'Untitled image' }
@@ -42,35 +50,80 @@ afterEach(() => {
   setUiLocaleCatalogForTests('en', null)
 })
 
-describe('ExcerptMarkdownView · 远程图片占位', () => {
-  it('独立远程图片渲染为块级占位：状态 / alt / 主机 / 查看原图；无 img', async () => {
+describe('ExcerptMarkdownView · 远程图片渲染', () => {
+  it('独立远程图片渲染 img：src / alt / lazy / async / no-referrer；无未入库文案', async () => {
     const { root } = mountView('![diagram of cats](https://cdn.example.com/a.png)')
     await nextTick()
 
+    const img = root.querySelector<HTMLImageElement>('img.ex-md-remote-img__img')
+    expect(img).toBeTruthy()
+    expect(img!.getAttribute('src')).toBe('https://cdn.example.com/a.png')
+    expect(img!.getAttribute('alt')).toBe('diagram of cats')
+    expect(img!.getAttribute('loading')).toBe('lazy')
+    expect(img!.getAttribute('decoding')).toBe('async')
+    expect(img!.getAttribute('referrerpolicy')).toBe('no-referrer')
+
+    expect(root.querySelector('.ex-md-remote-img')).toBeTruthy()
+    expect(root.querySelector('.ex-md-img-ph--block')).toBeNull()
+    expect(root.textContent).not.toContain('Image not saved yet')
+    expect(root.textContent).not.toContain("Couldn't load image")
+    expect(root.textContent).toContain('diagram of cats')
+    expect(root.textContent).toContain('cdn.example.com')
+    expect(root.textContent).not.toContain('View original image')
+    expect(root.textContent).not.toContain('Open source')
+
+    const mediaLink = root.querySelector<HTMLAnchorElement>('a.ex-md-remote-img__media-link')
+    expect(mediaLink?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
+  })
+
+  it('独立图片 error 后回退占位：加载失败状态 / alt / 主机 / 动作齐全', async () => {
+    const { root } = mountView('![diagram of cats](https://cdn.example.com/a.png)')
+    await nextTick()
+    await triggerImgError(root)
+
     expect(root.querySelectorAll('img')).toHaveLength(0)
     expect(root.querySelector('.ex-md-img-ph--block')).toBeTruthy()
-    expect(root.textContent).toContain('Image not saved yet')
+    expect(root.textContent).toContain("Couldn't load image")
+    expect(root.textContent).not.toContain('Image not saved yet')
     expect(root.textContent).toContain('diagram of cats')
     expect(root.textContent).toContain('cdn.example.com')
     expect(root.textContent).toContain('View original image')
-    expect(root.textContent).not.toContain('Open source')
 
     const action = root.querySelector<HTMLAnchorElement>('.ex-md-img-ph__action')
     expect(action?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
-    expect(root.innerHTML).not.toMatch(/\ssrc=["']https?:/i)
   })
 
-  it('外层链接不同地址 → 两个动作', async () => {
+  it('外层链接不同地址 → 成功时仅来源动作；失败时两个动作', async () => {
     const { root } = mountView(
       '[![shot](https://cdn.example.com/a.png)](https://cdn.example.com/post)'
     )
     await nextTick()
-    const hrefs = [...root.querySelectorAll<HTMLAnchorElement>('.ex-md-img-ph__action')].map(a =>
-      a.getAttribute('href')
+
+    const mediaLink = root.querySelector<HTMLAnchorElement>('a.ex-md-remote-img__media-link')
+    expect(mediaLink?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
+    expect(root.textContent).toContain('Open source')
+    expect(root.textContent).not.toContain('View original image')
+    const successActions = [
+      ...root.querySelectorAll<HTMLAnchorElement>('.ex-md-remote-img__action')
+    ].map(a => a.getAttribute('href'))
+    expect(successActions).toEqual(['https://cdn.example.com/post'])
+
+    await triggerImgError(root)
+    const failHrefs = [...root.querySelectorAll<HTMLAnchorElement>('.ex-md-img-ph__action')].map(
+      a => a.getAttribute('href')
     )
-    expect(hrefs).toEqual(['https://cdn.example.com/a.png', 'https://cdn.example.com/post'])
+    expect(failHrefs).toEqual(['https://cdn.example.com/a.png', 'https://cdn.example.com/post'])
     expect(root.textContent).toContain('View original image')
     expect(root.textContent).toContain('Open source')
+  })
+
+  it('外层链接与图片地址相同 → 不重复来源动作', async () => {
+    const { root } = mountView(
+      '[![shot](https://cdn.example.com/a.png)](https://cdn.example.com/a.png)'
+    )
+    await nextTick()
+    expect(root.querySelectorAll('.ex-md-remote-img__action')).toHaveLength(0)
+    expect(root.textContent).not.toContain('Open source')
   })
 
   it('相邻同主机来源行合并，不再单独出现重复域名段落', async () => {
@@ -81,51 +134,107 @@ describe('ExcerptMarkdownView · 远程图片占位', () => {
     ].join('\n')
     const { root } = mountView(src)
     await nextTick()
-    expect(root.querySelectorAll('.ex-md-img-ph--block')).toHaveLength(1)
+    expect(root.querySelectorAll('.ex-md-remote-img')).toHaveLength(1)
     expect(root.querySelectorAll('.ex-md-p')).toHaveLength(0)
-    expect(root.querySelectorAll('img')).toHaveLength(0)
+    expect(root.querySelectorAll('img.ex-md-remote-img__img')).toHaveLength(1)
   })
 
-  it('行内图片为紧凑占位，不生成块级占位', async () => {
+  it('行内图片渲染行内 img，不生成块级 figure；error 回退紧凑占位', async () => {
     const { root } = mountView('See ![tiny](https://cdn.example.com/t.png) here.')
     await nextTick()
+    expect(root.querySelector('.ex-md-remote-img')).toBeNull()
     expect(root.querySelector('.ex-md-img-ph--block')).toBeNull()
-    expect(root.querySelector('.ex-md-img-ph--inline')).toBeTruthy()
     expect(root.querySelector('p.ex-md-p')).toBeTruthy()
     expect(root.textContent).toContain('See')
     expect(root.textContent).toContain('here.')
+
+    const inlineImg = root.querySelector<HTMLImageElement>('img.ex-md-remote-img-inline')
+    expect(inlineImg).toBeTruthy()
+    expect(inlineImg!.getAttribute('src')).toBe('https://cdn.example.com/t.png')
+    expect(inlineImg!.getAttribute('alt')).toBe('tiny')
+    expect(inlineImg!.getAttribute('loading')).toBe('lazy')
+    expect(inlineImg!.getAttribute('decoding')).toBe('async')
+    expect(inlineImg!.getAttribute('referrerpolicy')).toBe('no-referrer')
+
+    const inlineLink = root.querySelector<HTMLAnchorElement>('a.ex-md-remote-img-inline-link')
+    expect(inlineLink?.getAttribute('href')).toBe('https://cdn.example.com/t.png')
+
+    await triggerImgError(root)
     expect(root.querySelectorAll('img')).toHaveLength(0)
+    expect(root.querySelector('.ex-md-img-ph--inline')).toBeTruthy()
+    expect(root.textContent).toContain("Couldn't load image")
+  })
+
+  it('行内地址不安全但来源安全时，紧凑占位可点击打开来源', async () => {
+    // 混入正文，避免独立段被投影成块级占位
+    const { root } = mountView(
+      'See [![x](javascript:alert(1))](https://cdn.example.com/post) here.'
+    )
+    await nextTick()
+    expect(root.querySelectorAll('img')).toHaveLength(0)
+    expect(root.querySelector('.ex-md-img-ph--inline')).toBeTruthy()
+    expect(root.querySelector('.ex-md-img-ph--block')).toBeNull()
+    const link = root.querySelector<HTMLAnchorElement>('a.ex-md-img-ph__status-link')
+    expect(link?.getAttribute('href')).toBe('https://cdn.example.com/post')
+    expect(root.innerHTML).not.toMatch(/href=["']javascript:/i)
+    expect(root.textContent).toContain('Image not saved yet')
+    // 可点击链接不在 role=img 包裹内：role=img 仅无链接时出现在 status 上
+    expect(root.querySelector('.ex-md-img-ph--inline[role="img"]')).toBeNull()
+    expect(link?.closest('[role="img"]')).toBeNull()
+  })
+
+  it('独立段不安全图 + 安全来源 → 块级占位带来源动作（无 img / 无 javascript href）', async () => {
+    const { root } = mountView('[![x](javascript:alert(1))](https://cdn.example.com/post)')
+    await nextTick()
+    expect(root.querySelectorAll('img')).toHaveLength(0)
+    expect(root.querySelector('.ex-md-img-ph--block')).toBeTruthy()
+    const hrefs = [...root.querySelectorAll<HTMLAnchorElement>('.ex-md-img-ph__action')].map(a =>
+      a.getAttribute('href')
+    )
+    expect(hrefs).toEqual(['https://cdn.example.com/post'])
+    expect(root.innerHTML).not.toMatch(/href=["']javascript:/i)
+    // figure/frame：role=img 在无链接的 frame 上，动作链接在外侧
+    const frame = root.querySelector('.ex-md-img-ph__frame')
+    expect(frame?.getAttribute('role')).toBe('img')
+    expect(frame?.querySelector('a')).toBeNull()
   })
 
   it('空 alt / 超长 alt / 不安全协议', async () => {
     const empty = mountView('![](https://cdn.example.com/a.png)')
     await nextTick()
-    expect(empty.root.textContent).toContain('Untitled image')
+    const emptyImg = empty.root.querySelector<HTMLImageElement>('img.ex-md-remote-img__img')
+    expect(emptyImg?.getAttribute('alt')).toBe('Untitled image')
+    expect(empty.root.querySelector('.ex-md-remote-img__alt')).toBeNull()
 
     const longAlt = 'A'.repeat(240)
     const long = mountView(`![${longAlt}](https://cdn.example.com/a.png)`)
     await nextTick()
-    const altEl = long.root.querySelector('.ex-md-img-ph__alt')
+    const altEl = long.root.querySelector('.ex-md-remote-img__alt')
     expect(altEl).toBeTruthy()
     expect(altEl!.textContent).toBe(longAlt)
-    const frame = long.root.querySelector('.ex-md-img-ph__frame')
-    expect(frame?.getAttribute('aria-label') || frame?.getAttribute('title') || '').toContain(
-      longAlt
-    )
+    expect(altEl!.getAttribute('title')).toBe(longAlt)
+    const longImg = long.root.querySelector<HTMLImageElement>('img.ex-md-remote-img__img')
+    expect(longImg?.getAttribute('alt')).toBe(longAlt)
     const css = readFileSync(resolve(here, 'excerpt-markdown.css'), 'utf8')
-    expect(css).toMatch(/\.ex-md-img-ph__alt\s*\{[\s\S]*line-clamp:\s*2/)
+    expect(css).toMatch(/\.ex-md-remote-img__alt\s*\{[\s\S]*line-clamp:\s*2/)
 
     const unsafe = mountView('![bad](javascript:alert(1))')
     await nextTick()
     expect(unsafe.root.querySelectorAll('img')).toHaveLength(0)
     expect(unsafe.root.querySelectorAll('a.ex-md-img-ph__action')).toHaveLength(0)
+    expect(unsafe.root.querySelectorAll('a.ex-md-img-ph__status-link')).toHaveLength(0)
     expect(unsafe.root.innerHTML).not.toMatch(/href=["']javascript:/i)
+    expect(unsafe.root.textContent).toContain('Image not saved yet')
+    const frame = unsafe.root.querySelector('.ex-md-img-ph__frame')
+    expect(frame?.getAttribute('role')).toBe('img')
+    expect(frame?.querySelector('a')).toBeNull()
   })
 
   it('原文视图与复制原文不经占位投影（PlainView / Detail 仍绑 selectedText）', () => {
     const plain = readFileSync(resolve(here, 'ExcerptPlainView.vue'), 'utf8')
     expect(plain).not.toContain('projectRemoteImages')
     expect(plain).not.toContain('ex-md-img-ph')
+    expect(plain).not.toContain('ex-md-remote-img')
     expect(plain).toContain('props.source')
 
     const detail = readFileSync(resolve(here, '../Detail.vue'), 'utf8')

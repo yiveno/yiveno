@@ -786,6 +786,7 @@ export const MESSAGE_KEYS = [
   'detail_copy_original_failed',
   'detail_copy_original_done',
   'detail_excerpt_image_not_saved',
+  'detail_excerpt_image_load_failed',
   'detail_excerpt_view_original_image',
   'detail_excerpt_open_image_source',
   'detail_excerpt_untitled_image',

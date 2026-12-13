@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ExcerptRemoteImagePlaceholder from '@/pages/detail/excerpt-markdown/ExcerptRemoteImagePlaceholder.vue'
+import ExcerptRemoteImage from '@/pages/detail/excerpt-markdown/ExcerptRemoteImage.vue'
 import type { MdInline, MdRemoteImagePlaceholder } from '@/pages/detail/excerpt-markdown/types'
 
 defineOptions({ name: 'ExcerptMarkdownInline' })
@@ -71,7 +71,7 @@ function inlinePlaceholderFromLink(
       <ExcerptMarkdownInline :nodes="node.children" />
     </del>
     <template v-else-if="node.type === 'link'">
-      <ExcerptRemoteImagePlaceholder
+      <ExcerptRemoteImage
         v-if="inlinePlaceholderFromLink(node)"
         :key="'imglink-' + index"
         :node="inlinePlaceholderFromLink(node)!"
@@ -88,7 +88,7 @@ function inlinePlaceholderFromLink(
         <ExcerptMarkdownInline :nodes="node.children" />
       </a>
     </template>
-    <ExcerptRemoteImagePlaceholder
+    <ExcerptRemoteImage
       v-else-if="node.type === 'image_chip'"
       :key="'img-' + index"
       :node="toInlinePlaceholder(node)"
