@@ -450,8 +450,9 @@ button.settings-privacy-banner__link {
 }
 
 /**
- * 登录 CTA 定高槽：身份未定 / 已登录占空槽；确认未登录才填充。
- * 几何对齐「说明 caption + gap + AppButton 40px」，settle 不增删邻行。
+ * 登录 CTA 定高槽：仅 pending / signed_out 挂 DOM。
+ * pending 空槽锁高；signed_out 填提示+按钮；signed_in 整槽不渲染（避免空占高）。
+ * 几何对齐「说明 caption + gap + AppButton 40px」。
  */
 .settings-sign-in-row {
   display: flex;

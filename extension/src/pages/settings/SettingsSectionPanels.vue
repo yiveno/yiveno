@@ -658,14 +658,17 @@ const syncLastPulledAtLabel = computed(() => {
       <template v-if="true">
         <div class="settings-card-stack">
           <!--
-            账户主卡首帧定版壳（§5.6 规则 9）：登录 CTA / 名 / 邮箱行恒在；
-            身份未定不填猜态文案；settle 只填充槽，不增删行。
+            登录 CTA 槽三态（§5.6）：
+            · pending（身份未定）：渲染空槽锁预留高度，不填猜态文案
+            · signed_out（已定未登录）：填充登录提示 + 登录按钮
+            · signed_in（已定已登录）：整槽不渲染——名/邮箱/套餐在下方详细信息区，勿重复填槽、勿留空占高
           -->
           <div
+            v-if="!authStateKnown || !signedIn"
             class="settings-sign-in-row"
             data-testid="settings-sign-in-slot"
-            :data-account-auth="!authStateKnown ? 'pending' : signedIn ? 'signed_in' : 'signed_out'"
-            :aria-hidden="authStateKnown && !signedIn ? undefined : 'true'"
+            :data-account-auth="!authStateKnown ? 'pending' : 'signed_out'"
+            :aria-hidden="authStateKnown ? undefined : 'true'"
           >
             <template v-if="authStateKnown && !signedIn">
               <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
