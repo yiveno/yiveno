@@ -5,8 +5,11 @@ import {
   areAllVisibleVaultItemsSelected,
   countVaultBatchSelectionByKind,
   isVaultBatchActionEnabled,
+  isVaultBatchSelectableItem,
+  listVaultBatchSelectableIds,
   resolveVaultExportScopeMode,
   shouldClearVaultBatchSelectionOnViewChange,
+  shouldExitVaultBatchModeForTab,
   vaultBatchDeleteConfirmPlaceholders,
   type VaultBatchItemKind
 } from '@/pages/vault/vault-batch-selection'
@@ -25,6 +28,28 @@ describe('vault-batch-selection', () => {
       expect(areAllVisibleVaultItemsSelected(visible, selected)).toBe(true)
       const cleared = applyVaultBatchSelectAllOrClear(visible, selected)
       expect(cleared.size).toBe(0)
+    })
+  })
+
+  describe('书签只读与摘录可选', () => {
+    it('切到书签 tab 须退出编辑态', () => {
+      expect(shouldExitVaultBatchModeForTab('bookmark')).toBe(true)
+      expect(shouldExitVaultBatchModeForTab('all')).toBe(false)
+      expect(shouldExitVaultBatchModeForTab('text_excerpt')).toBe(false)
+    })
+
+    it('全部 tab 书签不可选；仅摘录可进选中/全选', () => {
+      expect(isVaultBatchSelectableItem({ kind: 'bookmark' })).toBe(false)
+      expect(isVaultBatchSelectableItem({ kind: 'bookmark', chromeOnly: true })).toBe(false)
+      expect(isVaultBatchSelectableItem({ kind: 'text_excerpt' })).toBe(true)
+      expect(isVaultBatchSelectableItem({ kind: 'text_excerpt', chromeOnly: true })).toBe(false)
+      expect(
+        listVaultBatchSelectableIds([
+          { id: 'e1', kind: 'text_excerpt' },
+          { id: 'b1', kind: 'bookmark' },
+          { id: 'b2', kind: 'bookmark', chromeOnly: true }
+        ])
+      ).toEqual(['e1'])
     })
   })
 

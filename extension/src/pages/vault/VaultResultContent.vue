@@ -338,6 +338,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
           </AppButton>
         </div>
       </template>
+      <!-- 书签树只读：永不进编辑勾选 -->
       <BookmarkVaultTree
         v-if="keepTreeMounted && treeKeepaliveIndex"
         ref="bookmarkTreeRef"
@@ -345,7 +346,7 @@ const skeletonRowIndexes = Array.from({ length: VAULT_LOADING_SKELETON_COUNT }, 
         query=""
         :surface-active="treeHostVisible"
         :show-unsynced-flags="treeSyncReady"
-        :show-detail-export-selection="detailExportMode"
+        :show-detail-export-selection="false"
         :selected-detail-export-ids="selectedDetailExportIds"
         :detail-export-selection-revision="detailExportSelectionRevision"
         :auto-extract-index="autoExtractIndex"

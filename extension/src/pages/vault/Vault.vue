@@ -117,7 +117,10 @@ import {
   areAllVisibleVaultItemsSelected,
   countVaultBatchSelectionByKind,
   isVaultBatchActionEnabled,
+  isVaultBatchSelectableItem,
+  listVaultBatchSelectableIds,
   shouldClearVaultBatchSelectionOnViewChange,
+  shouldExitVaultBatchModeForTab,
   vaultBatchDeleteConfirmPlaceholders,
   type VaultBatchItemKind
 } from '@/pages/vault/vault-batch-selection'
@@ -227,12 +230,12 @@ const { success: showToastSuccess, error: showToastError, info: showToastInfo } 
 
 const detailExportSelectedCount = computed(() => selectedDetailExportIds.value.size)
 
-/** 可导出条目 id（平铺态排除未导入的 chromeOnly 书签）。 */
+/** 可导出条目 id（编辑只属摘录；书签树无可选项）。 */
 const exportableDetailExportIds = computed(() => {
   if (showingBookmarkTreeBrowse.value) {
-    return bookmarkExportableIds.value
+    return []
   }
-  return listRows.value.filter(row => !row.chromeOnly).map(row => row.id)
+  return listVaultBatchSelectableIds(listRows.value)
 })
 
 function rebuildListRows(): void {
@@ -689,12 +692,11 @@ function handleToggleDetailExportSelection(id: string): void {
 
 function handleVaultRowActivate(
   event: MouseEvent | KeyboardEvent,
-  row: { id: string; href: string; chromeOnly?: boolean }
+  row: { id: string; href: string; kind?: string; chromeOnly?: boolean }
 ): void {
   if (detailExportMode.value) {
     event.preventDefault()
-    // 合成树条目不可选
-    if (row.chromeOnly) {
+    if (!isVaultBatchSelectableItem({ kind: row.kind ?? '', chromeOnly: row.chromeOnly })) {
       return
     }
     handleToggleDetailExportSelection(row.id)
@@ -1453,10 +1455,11 @@ watch(
   (filter, previousFilter) => {
     if (
       previousFilter !== undefined &&
-      shouldClearVaultBatchSelectionOnViewChange(
-        { filter: previousFilter, query: debouncedQuery.value },
-        { filter, query: debouncedQuery.value }
-      )
+      (shouldExitVaultBatchModeForTab(filter) ||
+        shouldClearVaultBatchSelectionOnViewChange(
+          { filter: previousFilter, query: debouncedQuery.value },
+          { filter, query: debouncedQuery.value }
+        ))
     ) {
       clearBatchSelectionForViewChange()
     }
@@ -1581,7 +1584,7 @@ onUnmounted(() => {
             aria-hidden="true"
           />
           <div class="vault-panel-header-actions">
-            <!-- 显示组：按 tab 露出搜索 / 新增 / 编辑；书签树展开紧挨搜索右侧 -->
+            <!-- 显示组：按 tab 露出搜索 / 新增 / 编辑；书签 tab 无编辑，树展开紧挨搜索右侧 -->
             <template v-if="toolbarChromeGroup === 'browse'">
               <div
                 class="vault-toolbar-search"
@@ -1627,7 +1630,7 @@ onUnmounted(() => {
                   <AppIcon name="close" size="16px" />
                 </AppIconButton>
               </div>
-              <!-- 书签树展开/收起：搜索右侧；仅书签 tab；与新增/编辑同组 -->
+              <!-- 书签树展开/收起：搜索右侧；仅书签 tab；与摘录/全部的新增或编辑同组 -->
               <AppButtonGroup>
                 <AppIconButton
                   v-if="showTreeExpandToggle"

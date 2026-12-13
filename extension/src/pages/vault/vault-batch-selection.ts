@@ -1,7 +1,10 @@
 /**
  * Vault 批量选中（浏览 / 操作模式）纯逻辑。
  * 选中集合与 detail-export-selection 共用 Set 语义；本模块只管模式、范围与删除构成。
+ * 编辑只属摘录：书签只读索引，不进选中集。
  */
+
+import type { VaultTypeFilter } from '@/core/memory/vault-tabs'
 
 /** 浏览 = 点开详情；操作 = 勾选切换。 */
 export type VaultBatchUiMode = 'browse' | 'operation'
@@ -33,6 +36,26 @@ export function shouldClearVaultBatchSelectionOnViewChange(
   next: { filter: string; query: string }
 ): boolean {
   return previous.filter !== next.filter || previous.query !== next.query
+}
+
+/** 书签 tab 只读：切过去必须退出编辑并清选中。 */
+export function shouldExitVaultBatchModeForTab(filter: VaultTypeFilter): boolean {
+  return filter === 'bookmark'
+}
+
+/** 编辑态仅摘录可选；书签（含合成 chromeOnly）一律不可选。 */
+export function isVaultBatchSelectableItem(input: {
+  kind: string
+  chromeOnly?: boolean | undefined
+}): boolean {
+  return input.kind === 'text_excerpt' && input.chromeOnly !== true
+}
+
+/** 当前平铺可见行里可进全选的 id（仅摘录）。 */
+export function listVaultBatchSelectableIds(
+  rows: readonly { id: string; kind: string; chromeOnly?: boolean | undefined }[]
+): string[] {
+  return rows.filter(isVaultBatchSelectableItem).map(row => row.id)
 }
 
 /** 按 id→类型表统计选中构成；缺映射的 id 不计入（不对看不见/未知项动手）。 */

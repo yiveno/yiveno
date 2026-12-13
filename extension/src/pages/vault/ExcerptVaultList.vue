@@ -34,6 +34,7 @@ import {
 } from '@/pages/vault/vault-item-hover-detail'
 import { useVaultItemHoverDetail } from '@/pages/vault/use-vault-item-hover-detail'
 import { createVaultVirtualScrollHandler } from '@/pages/vault/use-vault-virtual-scroll'
+import { isVaultBatchSelectableItem } from '@/pages/vault/vault-batch-selection'
 
 defineOptions({ name: 'ExcerptVaultList' })
 
@@ -418,7 +419,10 @@ function sourceFooterLabel(row: ExcerptVaultListRow): string | null {
           <AppVaultItemCard
             :href="row.href"
             :activate-aria-label="activateAriaLabelFor(row)"
-            :detail-export-active="detailExportMode && !row.chromeOnly"
+            :detail-export-active="
+              detailExportMode &&
+              isVaultBatchSelectableItem({ kind: row.kind, chromeOnly: row.chromeOnly })
+            "
             :detail-export-selected="isDetailExportSelected(row.id)"
             :hover-focus-active="hoverActiveCardId === row.id"
             :item-kind="row.kind === 'bookmark' ? 'bookmark' : 'text_excerpt'"

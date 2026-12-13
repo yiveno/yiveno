@@ -11,16 +11,16 @@ import { isVaultBatchActionEnabled } from '@/pages/vault/vault-batch-selection'
 
 describe('vault-toolbar-chrome（批 V4）', () => {
   describe('三 tab 显示组', () => {
-    it('全部 tab 只露出搜索（无新增/编辑）', () => {
-      expect(resolveVaultToolbarBrowseActions('all')).toEqual([])
+    it('全部 tab 露出编辑（无新增；书签卡另门控不可选）', () => {
+      expect(resolveVaultToolbarBrowseActions('all')).toEqual(['edit'])
     })
 
     it('摘录 tab 露出新增 + 编辑', () => {
       expect(resolveVaultToolbarBrowseActions('text_excerpt')).toEqual(['add', 'edit'])
     })
 
-    it('书签 tab 露出编辑（树展开另门控）', () => {
-      expect(resolveVaultToolbarBrowseActions('bookmark')).toEqual(['edit'])
+    it('书签 tab 无编辑入口（树展开另门控）', () => {
+      expect(resolveVaultToolbarBrowseActions('bookmark')).toEqual([])
     })
   })
 

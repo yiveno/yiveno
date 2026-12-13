@@ -29,9 +29,9 @@ export function resolveVaultHeaderCountMode(detailExportMode: boolean): VaultHea
 
 /**
  * 显示组按 tab 的操作 icon（不含搜索 / 树展开）。
- * - 全部：仅搜索（空数组）
+ * - 全部：编辑（仅摘录可批量；书签卡不可选）
  * - 摘录：新增 + 编辑
- * - 书签：编辑（树展开由 shouldShowVaultTreeExpandToggle 另控，紧挨搜索右侧）
+ * - 书签：无（只读索引；树展开由 shouldShowVaultTreeExpandToggle 另控，紧挨搜索右侧）
  */
 export function resolveVaultToolbarBrowseActions(
   filter: VaultTypeFilter
@@ -39,7 +39,7 @@ export function resolveVaultToolbarBrowseActions(
   if (filter === 'text_excerpt') {
     return ['add', 'edit']
   }
-  if (filter === 'bookmark') {
+  if (filter === 'all') {
     return ['edit']
   }
   return []
