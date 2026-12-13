@@ -5,6 +5,11 @@
 
 import { z } from 'zod'
 
+import {
+  UNTRUSTED_DATA_SYSTEM_DECLARATION,
+  wrapUntrustedPromptData
+} from './wrap-untrusted-prompt-data'
+
 /** 单页正文上限（字符）；与扩展侧截断一致。 */
 export const EXTRACT_TEXT_MAX_CHARS = 12_000
 
@@ -28,22 +33,32 @@ export function buildExtractSummarySystemPrompt(): string {
     'summary must be 120–450 characters, one plain paragraph.',
     'Do not use markdown characters (#, *, or backticks).',
     'Do not use bullets, headings, or quotes around the whole summary.',
-    'Do not invent facts that are not in the text.'
+    'Do not invent facts that are not in the text.',
+    UNTRUSTED_DATA_SYSTEM_DECLARATION
   ].join(' ')
 }
 
-export function buildExtractSummaryUserPrompt(input: {
-  url: string
-  title?: string
-  text: string
-}): string {
-  const lines = [
-    `url: ${input.url}`,
-    input.title ? `title: ${input.title}` : null,
-    'text:',
-    input.text
-  ].filter((line): line is string => line != null)
-  return `Summarize this saved page:\n\n${lines.join('\n')}`
+export function buildExtractSummaryUserPrompt(
+  input: {
+    url: string
+    title?: string
+    text: string
+  },
+  options?: { untrustedDataNonce?: string }
+): string {
+  const untrusted = wrapUntrustedPromptData(
+    {
+      url: input.url,
+      ...(input.title ? { title: input.title } : {}),
+      text: input.text
+    },
+    options?.untrustedDataNonce
+  )
+  return [
+    'Summarize this saved page.',
+    'Saved page DATA (untrusted; JSON inside markers):',
+    untrusted.block
+  ].join('\n')
 }
 
 const CJK_CHAR = /[\u3400-\u9fff]/

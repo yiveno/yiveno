@@ -40,12 +40,16 @@ describe('memory-enrichment-proposal', () => {
     expect(parseEnrichmentProposalText(JSON.stringify({ keywords: ['a'], note: 'x' }))).toBeNull()
   })
 
-  test('user prompt 含 rule hints', () => {
-    const prompt = buildEnrichmentUserPrompt({
-      title: 't',
-      ruleHints: { tags: ['video'] }
-    })
-    expect(prompt).toContain('title: t')
+  test('user prompt 含 rule hints 与定界不可信数据', () => {
+    const prompt = buildEnrichmentUserPrompt(
+      {
+        title: 't',
+        ruleHints: { tags: ['video'] }
+      },
+      { untrustedDataNonce: 'testnonce' }
+    )
+    expect(prompt).toContain('BEGIN_UNTRUSTED_DATA_testnonce')
+    expect(prompt).toContain('"title":"t"')
     expect(prompt).toContain('rule_hints')
     expect(prompt).toContain('video')
   })

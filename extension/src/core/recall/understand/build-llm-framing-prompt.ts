@@ -1,8 +1,13 @@
 /**
  * 构造 LLM Recall Framing NLG 的 chat messages。
  * 输入仅 RecallFramingFacts + 规则基线；P6 计数由客户端 deterministic 拼接。
+ * 保存标题等不可信数据经 nonce 定界 + JSON 编码隔离。
  */
 
+import {
+  UNTRUSTED_DATA_SYSTEM_DECLARATION,
+  wrapUntrustedPromptData
+} from '@/core/ai/wrap-untrusted-prompt-data'
 import type { BehaviorPreferenceRankingMeta } from '@/core/behavior/build-behavior-preference-result'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 import type { RecallFramingFacts } from '@/core/recall/recall-framing-facts'
@@ -18,17 +23,8 @@ export type BuildLlmFramingPromptInput = {
   weakCandidateTitles?: string[]
   /** 行为偏好依据（次数/时间/算子）；有则按依据改写，勿报内部分数。 */
   behaviorPreference?: BehaviorPreferenceRankingMeta
-}
-
-function previewList(values: string[] | undefined, limit = 3): string {
-  if (!values || values.length === 0) {
-    return '(none)'
-  }
-  return values
-    .slice(0, limit)
-    .map(value => value.trim())
-    .filter(Boolean)
-    .join(' | ')
+  /** 测试可注入固定 nonce */
+  untrustedDataNonce?: string
 }
 
 /** 系统提示：Framing 润色边界。 */
@@ -51,21 +47,27 @@ export function buildLlmFramingSystemPrompt(): string {
     '- When behaviorPreference is present: name the top domain and ground the reply in visitCount + lastVisitTime only (never invent scores). most_frequent = total visits; favorite = visits with recent weight; recent_frequent = recently frequent. Never say "past 90 days" — counts accumulate across re-imports.',
     '- chips: 0–5 only when outcome is need_a_clue AND weakCandidateTitles lists ≥2 distinct candidates; else empty array.',
     '- chips must differentiate those candidates (type / host / unique word present in some but not all). Never meta chips like "I don\'t remember" / "not sure".',
-    '- empty array for top_pick. label matches reply language; value MUST be stable English phrases.'
+    '- empty array for top_pick. label matches reply language; value MUST be stable English phrases.',
+    UNTRUSTED_DATA_SYSTEM_DECLARATION
   ].join('\n')
 }
 
-/** 用户提示：注入事实 JSON 与基线文案。 */
+/** 用户提示：注入事实 JSON 与基线文案；保存标题进定界数据块。 */
 export function buildLlmFramingUserPrompt(input: BuildLlmFramingPromptInput): string {
+  const untrusted = wrapUntrustedPromptData(
+    {
+      weakCandidateTitles: input.weakCandidateTitles ?? [],
+      framingFacts: input.facts,
+      ...(input.behaviorPreference ? { behaviorPreference: input.behaviorPreference } : {})
+    },
+    input.untrustedDataNonce
+  )
   return [
     `userClue: ${input.clue}`,
     `outcome: ${input.outcome}`,
-    `framingFacts: ${JSON.stringify(input.facts)}`,
     `rulesBaseline: ${input.rulesBaseline}`,
-    `weakCandidateTitles: ${previewList(input.weakCandidateTitles)}`,
-    ...(input.behaviorPreference
-      ? [`behaviorPreference: ${JSON.stringify(input.behaviorPreference)}`]
-      : []),
+    'Saved/candidate DATA (untrusted; JSON inside markers):',
+    untrusted.block,
     '',
     'Write the framing JSON now.'
   ].join('\n')

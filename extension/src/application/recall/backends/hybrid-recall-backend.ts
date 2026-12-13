@@ -96,6 +96,11 @@ import {
   shouldRecallByConstraintNeighborhood,
   shouldSkipRecallAsZeroAnchor
 } from '@/core/recall/orchestrate-keyword-recall'
+import { isExplicitBehaviorFollowUpClue } from '@/core/recall/behavior-follow-up-lexicon'
+import {
+  buildL0PreRouterRecallResult,
+  routeL0PreRouter
+} from '@/core/recall/l0-pre-router/route-l0-pre-router'
 import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
 import { selectClueProcessingDisposition } from '@/core/recall/understand/select-clue-processing-disposition'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
@@ -1119,6 +1124,18 @@ export class HybridRecallBackend implements RecallBackend {
       currentTabDomain: currentTabDomain ?? null
     })
 
+    // L0 pre-router：危机等确定性短路（空库门禁 / ThreadPivot / LLM 之前；零配额）
+    const l0Hit = routeL0PreRouter(normalizedClue, t)
+    if (l0Hit) {
+      const totalMs = Date.now() - pipelineStartedAt
+      trace('info', 'Recall：L0 pre-router 短路', {
+        kind: l0Hit.kind,
+        clue: normalizedClue,
+        totalMs
+      })
+      return buildL0PreRouterRecallResult(normalizedClue, l0Hit, { totalMs })
+    }
+
     // 空库门禁：在 understanding / 匿名会话 / LLM 之前；噪音与规则可识别非召回意图不拦截。
     // 已知近似：规则意图未覆盖的问候语（如「你好」）在空库走 vault_empty 而非闲聊——
     // 属 classifyRulesClueIntent fail-open 既定取舍，本批不扩词表。
@@ -1251,8 +1268,8 @@ export class HybridRecallBackend implements RecallBackend {
     }
 
     // Gate A+：非召回意图短路（须 intent + 非空回复双全；缺一则 fail-open 走正常 recall）
-    // 行为偏好空跟进豁免：活跃算子 + 本轮纯跟进 + instruction → 不短路，交给 merge / 行为轮换
-    // （口径与 behavior-preference-recall isPureFollowUp 的「当前解析」侧一致；不按「换一个」等词面匹配）
+    // 行为偏好跟进豁免：活跃算子 + 无新槽位 + instruction + 显式跟进闭集（换一个/next/more…）
+    // 删书签/导出/写诗等 instruction 不得豁免
     const currentParsedForGate = understood.parsed
     const isPureBehaviorFollowUpForGate =
       !currentParsedForGate.preferenceOperator &&
@@ -1262,7 +1279,8 @@ export class HybridRecallBackend implements RecallBackend {
       !isOmniboxEntry &&
       Boolean(accumulated?.preferenceOperator) &&
       isPureBehaviorFollowUpForGate &&
-      currentParsedForGate.intent === 'instruction'
+      currentParsedForGate.intent === 'instruction' &&
+      isExplicitBehaviorFollowUpClue(normalizedClue)
     if (bypassNonRecallGateForBehaviorFollowUp) {
       trace('info', 'Recall：行为偏好空跟进豁免 Gate A+', {
         clue: normalizedClue,
@@ -1426,7 +1444,7 @@ export class HybridRecallBackend implements RecallBackend {
 
     // H-topic 主题必填（ADR-014 · D1-B 退化弱 Topic，2026-10-06 裁决）：
     // - 完全无锚点（既无 C/G，也无强约束）→ `missing_topic`，未进检索
-    // - 约束邻域（仅时间 high + 类型 / 刚存）→ 进下方 `shouldRecallByConstraintNeighborhood` 分支
+    // - 约束邻域（高置信时间 / 类型 / 刚存；纯低置信时间已排除）→ 进下方分支
     // 多轮 accumulated 的主题由 merged 自然承接；误判时用户补一句即可继续。
     if (!hasRecallTopicAnchor(merged) && !shouldRecallByConstraintNeighborhood(merged)) {
       const pipelineTiming: RecallPipelineTiming = {

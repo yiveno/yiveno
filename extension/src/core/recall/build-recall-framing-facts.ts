@@ -251,6 +251,10 @@ export function buildRecallFramingFacts(
     if (result.emptyKind === 'chitchat') {
       return null
     }
+    // L0 危机 canned 卡：无 Framing（UI 消费 assistantReply）
+    if (result.emptyKind === 'crisis_support') {
+      return null
+    }
     // 空库门禁：无 Framing（专属空库文案由 UI 消费 emptyKind）
     if (result.emptyKind === 'vault_empty') {
       return null

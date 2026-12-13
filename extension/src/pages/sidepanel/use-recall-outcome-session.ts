@@ -220,6 +220,9 @@ export function useRecallOutcomeSession(
     if (input.emptyKind === 'chitchat' && input.assistantReply?.trim()) {
       return { text: input.assistantReply.trim() }
     }
+    if (input.emptyKind === 'crisis_support' && input.assistantReply?.trim()) {
+      return { text: input.assistantReply.trim() }
+    }
     if (input.emptyKind === 'constrained_none') {
       return {
         text: input.hasRelatedGuess

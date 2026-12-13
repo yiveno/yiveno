@@ -1327,10 +1327,11 @@ async function runRecall(
       }
     } else if (
       response.result.emptyKind === 'chitchat' ||
+      response.result.emptyKind === 'crisis_support' ||
       response.result.emptyKind === 'portrait_inspect' ||
       response.result.emptyKind === 'vault_empty'
     ) {
-      // 闲聊 / 画像 / 空库门禁：不是一次没找到的 recall，不计入 no_match 结算
+      // 闲聊 / 危机 / 画像 / 空库门禁：不是一次没找到的 recall，不计入 no_match 结算
       outcomeSession.value = {
         ...outcomeSession.value,
         effectiveClue: highlightClue,

@@ -438,6 +438,13 @@ export function shouldRecallByConstraintNeighborhood(parsed: ParsedRecallClue): 
   const hasType = Boolean(parsed.objectTypes && parsed.objectTypes.length > 0)
   const hasRecentSaved = Boolean(parsed.behaviorHints?.includes('recently_saved'))
   const hasTime = Boolean(parsed.timeRange)
+  // 纯低置信时间 + 无类型 + 无刚存 → 不进约束邻域（「上次那个」假 top_pick 止血）
+  if (hasTime && !hasType && !hasRecentSaved) {
+    const confidence = resolveEffectiveTimeConfidence(parsed, parsed.timeRange)
+    if (confidence !== 'high') {
+      return false
+    }
+  }
   // 仅「just saved」也成立：不要求再说 bookmark / article
   return hasRecentSaved || hasTime || hasType
 }

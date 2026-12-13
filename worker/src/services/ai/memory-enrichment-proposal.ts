@@ -5,6 +5,11 @@
 
 import { z } from 'zod'
 
+import {
+  UNTRUSTED_DATA_SYSTEM_DECLARATION,
+  wrapUntrustedPromptData
+} from './wrap-untrusted-prompt-data'
+
 /**
  * Capture enrichment 对象类型闭集（9 类）。
  * 与扩展 parse canonical（RecallObjectTypeSchema 10 类）的差集：无 `bookmark`。
@@ -107,28 +112,27 @@ export function buildEnrichmentSystemPrompt(): string {
     'Use English canonical tokens for tags, keywords, entities, objectType.',
     'Do NOT invent URLs, ids, or write commands. Do NOT include note or embedding.',
     'Prefer recall hooks (topic, entity, type) over long reviews.',
-    `JSON shape: ${JSON_SHAPE}`
+    `JSON shape: ${JSON_SHAPE}`,
+    UNTRUSTED_DATA_SYSTEM_DECLARATION
   ].join(' ')
 }
 
-/** 用户提示：原始字段 + 规则层 hint。 */
-export function buildEnrichmentUserPrompt(input: EnrichmentCompleteRequest): string {
-  const lines: string[] = ['Memory fields:']
-  if (input.title?.trim()) {
-    lines.push(`title: ${input.title.trim()}`)
-  }
-  if (input.text?.trim()) {
-    lines.push(`text: ${input.text.trim().slice(0, 2000)}`)
-  }
-  if (input.url?.trim()) {
-    lines.push(`url: ${input.url.trim()}`)
-  }
-  if (input.domain?.trim()) {
-    lines.push(`domain: ${input.domain.trim()}`)
-  }
-  if (input.note?.trim()) {
-    lines.push(`user_note: ${input.note.trim()}`)
-  }
+/** 用户提示：原始字段 + 规则层 hint；保存文本进定界数据块。 */
+export function buildEnrichmentUserPrompt(
+  input: EnrichmentCompleteRequest,
+  options?: { untrustedDataNonce?: string }
+): string {
+  const untrusted = wrapUntrustedPromptData(
+    {
+      ...(input.title?.trim() ? { title: input.title.trim() } : {}),
+      ...(input.text?.trim() ? { text: input.text.trim().slice(0, 2000) } : {}),
+      ...(input.url?.trim() ? { url: input.url.trim() } : {}),
+      ...(input.domain?.trim() ? { domain: input.domain.trim() } : {}),
+      ...(input.note?.trim() ? { user_note: input.note.trim() } : {})
+    },
+    options?.untrustedDataNonce
+  )
+  const lines: string[] = ['Saved memory DATA (untrusted; JSON inside markers):', untrusted.block]
   if (input.ruleHints) {
     lines.push(`rule_hints: ${JSON.stringify(input.ruleHints)}`)
   }

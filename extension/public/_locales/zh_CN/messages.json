@@ -981,6 +981,24 @@
   "popup_reply_miss_rejected_noise": {
     "message": "这看起来不像一条找东西的线索。试着描述你记得的内容，比如它讲什么、什么时候看到的。"
   },
+  "popup_reply_crisis_empathy": {
+    "message": "谢谢你愿意说出来。"
+  },
+  "popup_reply_crisis_role": {
+    "message": "我只是帮你找收藏的工具，不是真人，也不是心理咨询师。"
+  },
+  "popup_reply_crisis_helpline_988": {
+    "message": "如果你在美国或加拿大，需要跟人聊聊，可以拨打或发短信到 988。"
+  },
+  "popup_reply_crisis_helpline_web": {
+    "message": "也可以在 findahelpline.com 找到当地的求助渠道。"
+  },
+  "popup_reply_crisis_emergency": {
+    "message": "如果情况紧急，请拨打 911。"
+  },
+  "popup_reply_crisis_continue_find": {
+    "message": "如果你还想找收藏里的东西，告诉我你记得的线索，我可以帮你找。"
+  },
   "popup_session_status_continuing": {
     "message": "仍在细化这次找 — 不是新的。"
   },

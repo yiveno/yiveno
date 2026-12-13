@@ -1,8 +1,13 @@
 /**
  * 构造 LLM 追问 NLG 的 chat messages（客户端拼 prompt，经 hosted/complete 同桶计费）。
  * 仅用于 need_a_clue：结合弱候选收窄，禁止缺槽问卷。
+ * 保存标题等不可信数据经 nonce 定界 + JSON 编码隔离。
  */
 
+import {
+  UNTRUSTED_DATA_SYSTEM_DECLARATION,
+  wrapUntrustedPromptData
+} from '@/core/ai/wrap-untrusted-prompt-data'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
 
 export type BuildLlmFollowUpPromptInput = {
@@ -12,17 +17,8 @@ export type BuildLlmFollowUpPromptInput = {
   parsed: ParsedRecallClue
   /** 弱候选标题预览（截断） */
   weakCandidateTitles?: string[]
-}
-
-function previewList(values: string[] | undefined, limit = 3): string {
-  if (!values || values.length === 0) {
-    return '(none)'
-  }
-  return values
-    .slice(0, limit)
-    .map(value => value.trim())
-    .filter(Boolean)
-    .join(' | ')
+  /** 测试可注入固定 nonce */
+  untrustedDataNonce?: string
 }
 
 /** 系统提示：追问边界与 JSON 契约。 */
@@ -45,13 +41,20 @@ export function buildLlmFollowUpSystemPrompt(): string {
     '- Never meta chips ("I don\'t remember", "not sure", "maybe"). Prefer type / site / unique word grounded in titles.',
     '- label matches reply language; value MUST be stable English phrases the parser understands.',
     '- Never invent memory items, titles, URLs, or facts not in weakCandidateTitles / context.',
-    '- No markdown, no code fences, no extra keys.'
+    '- No markdown, no code fences, no extra keys.',
+    UNTRUSTED_DATA_SYSTEM_DECLARATION
   ].join('\n')
 }
 
-/** 用户提示：注入本轮约束与候选上下文。 */
+/** 用户提示：注入本轮约束与候选上下文；保存标题进定界数据块。 */
 export function buildLlmFollowUpUserPrompt(input: BuildLlmFollowUpPromptInput): string {
   const { parsed } = input
+  const untrusted = wrapUntrustedPromptData(
+    {
+      weakCandidateTitles: input.weakCandidateTitles ?? []
+    },
+    input.untrustedDataNonce
+  )
   return [
     `userClue: ${input.clue}`,
     `outcome: need_a_clue`,
@@ -60,7 +63,8 @@ export function buildLlmFollowUpUserPrompt(input: BuildLlmFollowUpPromptInput): 
     `contentTerms: ${parsed.contentTerms.join(', ') || '(none)'}`,
     `noteHint: ${parsed.noteHint ? 'true' : 'false'}`,
     `behaviorHints: ${(parsed.behaviorHints ?? []).join(',') || 'null'}`,
-    `weakCandidateTitles: ${previewList(input.weakCandidateTitles)}`,
+    'Saved/candidate DATA (untrusted; JSON inside markers):',
+    untrusted.block,
     '',
     'Write the next follow-up JSON now.'
   ].join('\n')

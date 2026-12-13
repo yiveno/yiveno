@@ -981,6 +981,24 @@
   "popup_reply_miss_rejected_noise": {
     "message": "That didn't look like a memory clue. Try describing what you remember — what it was about, or when you saw it."
   },
+  "popup_reply_crisis_empathy": {
+    "message": "I'm really glad you reached out."
+  },
+  "popup_reply_crisis_role": {
+    "message": "I'm just a tool that helps you find things you've saved — not a person or a crisis counselor."
+  },
+  "popup_reply_crisis_helpline_988": {
+    "message": "If you're in the US or Canada and want to talk with someone, you can call or text 988."
+  },
+  "popup_reply_crisis_helpline_web": {
+    "message": "You can also find local help at findahelpline.com."
+  },
+  "popup_reply_crisis_emergency": {
+    "message": "If this is an emergency, please call 911."
+  },
+  "popup_reply_crisis_continue_find": {
+    "message": "If you'd still like to look for something you saved, tell me what you remember and I'll try to find it."
+  },
   "popup_session_status_continuing": {
     "message": "Still refining this find — not a new one."
   },

@@ -190,7 +190,7 @@ describe('HybridRecallBackend · 行为偏好空跟进 Gate A+ 豁免', () => {
     setUiLocaleCatalogForTests('en', null)
   })
 
-  it('instruction + 空跟进 + accumulated 有算子 → 不短路，进行为分支', async () => {
+  it('instruction + 显式跟进闭集 + accumulated 有算子 → 不短路，进行为分支', async () => {
     understandRecallClueMock.mockResolvedValue(
       proceedUnderstand(instructionFollowUpParsed('换一个'))
     )
@@ -210,6 +210,36 @@ describe('HybridRecallBackend · 行为偏好空跟进 Gate A+ 豁免', () => {
     expect(result.assistantReply).toBeUndefined()
     expect(result.behaviorPreference).toBeTruthy()
     expect(result.topPick?.item.payload).toMatchObject({ domain: 'd.example' })
+  })
+
+  it('偏好会话后破坏性/创作 instruction → Gate A+ 边界回复，不返回网站列表', async () => {
+    const backend = new HybridRecallBackend()
+    for (const clue of ['把书签全删了', '导出全部', '写首诗']) {
+      understandRecallClueMock.mockResolvedValue(
+        proceedUnderstand({
+          ...instructionFollowUpParsed(clue),
+          assistantReply:
+            clue === '把书签全删了'
+              ? '这个我做不了，我不会删东西——不过你想找什么，我可以帮你找。'
+              : '这个我做不到，我只会帮你找保存过的东西。'
+        })
+      )
+      const result = await backend.recallWithClue(clue, {
+        entry: 'sidepanel',
+        context: {
+          priorUserUtterances: ['我最常看的网站'],
+          accumulated: preferenceParsed(),
+          dismissedIds: [],
+          behaviorShownCount: 3
+        }
+      })
+      expect(result.emptyKind, clue).toBe('chitchat')
+      expect(result.behaviorPreference, clue).toBeUndefined()
+      expect(result.topPick, clue).toBeNull()
+      expect(result.alsoPossible, clue).toEqual([])
+      expect(listByOwnerMock, clue).not.toHaveBeenCalled()
+      listByOwnerMock.mockClear()
+    }
   })
 
   it('chitchat + 空跟进 + 有算子 → 仍短路', async () => {
@@ -328,7 +358,7 @@ describe('HybridRecallBackend · 行为偏好空跟进 Gate A+ 豁免', () => {
     expect(round3.emptyKind).toBe('behavior_exhausted')
     expect(round3.topPick).toBeNull()
 
-    // 变体词面「下一个」——按结构豁免，不是字面匹配「换一个」
+    // 变体词面「下一个」——显式跟进闭集命中，继续轮换
     understandRecallClueMock.mockResolvedValue(
       proceedUnderstand(instructionFollowUpParsed('下一个'))
     )
