@@ -143,7 +143,13 @@ vi.mock('@/infrastructure/indexeddb/behavior-stats-repository', () => ({
   behaviorStatsRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
 }))
 vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
-  keywordIndexRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+  keywordIndexRepository: {
+    listDistinctOwnerIds: emptyDistinctOwnersMock,
+    listDistinctOwnerIdsFromPostings: emptyDistinctOwnersMock
+  }
+}))
+vi.mock('@/infrastructure/storage/portrait-suppression-storage', () => ({
+  listPortraitSuppressionOwnerIds: emptyDistinctOwnersMock
 }))
 vi.mock('@/infrastructure/indexeddb/page-preview-repository', () => ({
   pagePreviewRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }

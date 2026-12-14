@@ -161,31 +161,6 @@ export function shouldShowAccountSyncFacts(input: { syncStatusKnown: boolean }):
   return input.syncStatusKnown
 }
 
-/** 卸载前提示行状态（行恒在，只换文案）。 */
-export type UninstallSyncCautionKind =
-  | 'unknown' // 同步状态尚未确认
-  | 'pending_push' // 已开同步且有待上云摘录
-  | 'all_synced' // 已开同步且无待上云
-  | 'local_only_risk' // 未开同步路径且本机有摘录
-  | 'local_only_ok' // 未开同步路径且本机无摘录
-
-/** 由 sync 状态字段映射卸载提示态；未知态禁止把初始 0 当成「已同步」。 */
-export function resolveUninstallSyncCaution(input: {
-  syncStatusKnown: boolean
-  signedIn: boolean
-  syncEnabled: boolean
-  pendingPushCount: number
-  localSyncableCount: number
-}): UninstallSyncCautionKind {
-  if (!input.syncStatusKnown) {
-    return 'unknown'
-  }
-  if (input.signedIn && input.syncEnabled) {
-    return input.pendingPushCount > 0 ? 'pending_push' : 'all_synced'
-  }
-  return input.localSyncableCount > 0 ? 'local_only_risk' : 'local_only_ok'
-}
-
 /** 设置页状态与动作（从 Settings.vue 拆出，供分区子组件复用）。 */
 export function useSettingsPage() {
   const { success: showToastSuccess, error: showToastError } = useAppToast()
@@ -309,7 +284,7 @@ export function useSettingsPage() {
   const accountSectionState = ref<SettingsLoadState>('loading')
   /** refreshSyncStatus 成功后才为 true；未成功前不渲染 0/0 /「未开启」。 */
   const syncStatusKnown = ref(false)
-  /** sync 拉取态（与 accountSectionState 解耦；卸载提示失败可重试）。 */
+  /** sync 拉取态（与 accountSectionState 解耦；使用情况区失败可重试）。 */
   const syncStatusState = ref<SettingsLoadState>('loading')
   const syncStatusError = ref('')
   /** loadSubscriptionStatus 成功后才为 true；未成功前不渲染 Pro 提示。 */
@@ -378,6 +353,8 @@ export function useSettingsPage() {
   const syncRemoteCount = ref(0)
   /** 账号 owner 待上云摘录数（GET_SYNC_STATUS.pendingPushCount） */
   const pendingPushCount = ref(0)
+  /** 活跃条目为 0 时仍可清的偏好/孤儿残留（GET_SYNC_STATUS.hasClearableLocalResidue） */
+  const hasClearableLocalResidue = ref(false)
   /** 本机全部可云同步摘录数（GET_SYNC_STATUS.localSyncableCount） */
   const localSyncableCount = ref(0)
   /** localProfile 桶可云同步摘录数（GET_SYNC_STATUS.localProfileSyncableCount） */
@@ -1654,6 +1631,7 @@ export function useSettingsPage() {
       localSyncableCount.value = response.localSyncableCount ?? 0
       localProfileSyncableCount.value = response.localProfileSyncableCount ?? 0
       bookmarkNoteCount.value = response.bookmarkNoteCount ?? 0
+      hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       syncLastPulledAt.value = response.lastPulledAt ?? null
       privacyNoticeAcked.value = response.privacyNoticeAcked
       syncStatusKnown.value = true
@@ -1664,17 +1642,6 @@ export function useSettingsPage() {
       showToastError(t('settings_error_sync_status'))
     }
   }
-
-  /** 卸载前提示行：行恒在，只换状态。 */
-  const uninstallSyncCautionKind = computed(() =>
-    resolveUninstallSyncCaution({
-      syncStatusKnown: syncStatusKnown.value,
-      signedIn: signedIn.value,
-      syncEnabled: syncEnabled.value,
-      pendingPushCount: pendingPushCount.value,
-      localSyncableCount: localSyncableCount.value
-    })
-  )
 
   /**
    * 拉取账号区上下文。auth settle 后即 ready（不等远端）；
@@ -2405,13 +2372,23 @@ export function useSettingsPage() {
             String(skipped)
           ])
         )
-        if (result.unresolvedImageRefs.length > 0) {
+        const sidecarCorrupt = result.unresolvedImageRefs.some(
+          imageRef =>
+            imageRef.reason.startsWith('manifest_') || imageRef.reason.startsWith('media_index_')
+        )
+        const imageFailures = result.unresolvedImageRefs.filter(
+          imageRef =>
+            !imageRef.reason.startsWith('manifest_') && !imageRef.reason.startsWith('media_index_')
+        )
+        if (sidecarCorrupt) {
+          // 侧车损坏：单独提示文件损坏，不报「1 张图片」
+          showToastError(t('settings_privacy_restore_sidecar_corrupt'))
+        } else if (imageFailures.length > 0) {
           showToastError(
-            t('settings_privacy_restore_images_partial', [
-              String(result.unresolvedImageRefs.length)
-            ])
+            t('settings_privacy_restore_images_partial', [String(imageFailures.length)])
           )
         }
+        await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
         return
       }
 
@@ -2429,6 +2406,7 @@ export function useSettingsPage() {
           String(skipped)
         ])
       )
+      await Promise.all([refreshSyncStatus(), loadMemoryMediaUsage()])
     } catch (error) {
       if (error instanceof LocalMemoryImportError) {
         showToastError(tLocalMemoryImportError(error.errorCode))
@@ -2568,6 +2546,7 @@ export function useSettingsPage() {
     accountId.value = null
     preferredName.value = ''
     syncEnabled.value = false
+    chromeBookmarkSyncEnabled.value = false
     syncLocalCount.value = 0
     syncAccountOwnerCount.value = 0
     syncLocalProfileOwnerCount.value = 0
@@ -2576,6 +2555,7 @@ export function useSettingsPage() {
     localSyncableCount.value = 0
     localProfileSyncableCount.value = 0
     bookmarkNoteCount.value = 0
+    hasClearableLocalResidue.value = false
     subscriptionIsPro.value = false
     subscriptionSnapshot.value = null
     subscriptionKnown.value = true
@@ -2599,6 +2579,11 @@ export function useSettingsPage() {
     syncStatusState.value = 'loading'
     try {
       await loadSyncContext()
+      // loadSyncContext 后若已未登录（会话失效）→ 关弹窗
+      if (!signedIn.value) {
+        signOutDialogOpen.value = false
+        return
+      }
       // 等同步状态 settle（loadSyncContext 并行拉 sync；再强制 refresh 一次）
       if (!syncStatusKnown.value) {
         await refreshSyncStatus()
@@ -3249,10 +3234,10 @@ export function useSettingsPage() {
     syncLocalProfileOwnerCount,
     syncRemoteCount,
     pendingPushCount,
+    hasClearableLocalResidue,
     localSyncableCount,
     localProfileSyncableCount,
     bookmarkNoteCount,
-    uninstallSyncCautionKind,
     termsOfServiceUrl,
     t
   }

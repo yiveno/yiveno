@@ -90,3 +90,8 @@ export async function writeSignOutRemapMarker(accountId: string): Promise<void> 
 export async function clearSignOutRemapMarker(): Promise<void> {
   await removeChromeStorageLocal(SIGNOUT_REMAP_MARKER_STORAGE_KEY)
 }
+
+/** 清空残留 provenance 全表（整机 purge / clear_local）。 */
+export async function clearAllResidualProvenance(): Promise<void> {
+  await removeChromeStorageLocal(RESIDUAL_PROVENANCE_STORAGE_KEY)
+}

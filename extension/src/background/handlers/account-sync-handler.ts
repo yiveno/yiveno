@@ -10,6 +10,7 @@ import {
   remapAccountVaultToLocalProfile
 } from '@/application/identity/clear-account-vault-on-sign-out'
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
+import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
 import type { MemoryItem } from '@/core/memory/memory-item'
@@ -60,7 +61,11 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
-import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import {
+  getSyncPrefs,
+  patchSyncPrefs,
+  resetSyncPrefsToDefault
+} from '@/infrastructure/identity/sync-prefs-service'
 import {
   clearSubscriptionSnapshot,
   isProActiveFromSnapshot,
@@ -69,6 +74,7 @@ import {
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -608,7 +614,7 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
         await clearDeviceSession()
         await clearAccountBinding()
         await clearSubscriptionSnapshot()
-        await patchSyncPrefs({ enabled: false })
+        await resetSyncPrefsToDefault()
         await ensureMemoryCloudSyncAlarm(false)
         await clearAuthValidationTimestamp()
         flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
@@ -775,7 +781,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     ])
     const privacyNoticeAcked = hasAckedCurrentPrivacyNotice(privacyPrefs)
 
-    // 单事务单游标聚合；syncable / pending 复用 isCloudSyncableMemoryItem（默认不含软删）
+    // 单事务单游标聚合；syncable/bookmarkNote 不含软删；pending 含待推软删且 > 水位
     const sameOwnerAsLocal = Boolean(binding) && binding!.accountId === profile.localProfileId
     const accountAgg = binding
       ? await memoryItemRepository.aggregateOwnerSyncCounts(
@@ -808,6 +814,18 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     const bookmarkNoteCount =
       accountAgg.bookmarkNote + (sameOwnerAsLocal ? 0 : localProfileAgg.bookmarkNote)
 
+    // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改三分计数）
+    const [orphanSummary, preferenceOwnerIds] = await Promise.all([
+      summarizeOrphanOwnerBuckets(),
+      userPreferencesRepository.listDistinctOwnerIds()
+    ])
+    const keptOwnerIds = new Set<string>([profile.localProfileId])
+    if (binding) {
+      keptOwnerIds.add(binding.accountId)
+    }
+    const hasKeptOwnerPreferences = preferenceOwnerIds.some(id => keptOwnerIds.has(id))
+    const hasClearableLocalResidue = orphanSummary.orphanBucketCount > 0 || hasKeptOwnerPreferences
+
     const localFields = {
       syncEnabled: syncPrefs.enabled,
       localCount,
@@ -818,6 +836,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       localSyncableCount,
       localProfileSyncableCount,
       bookmarkNoteCount,
+      hasClearableLocalResidue,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
     } as const

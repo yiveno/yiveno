@@ -47,9 +47,23 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   setAccountBinding: vi.fn()
 }))
 
+const { resetSyncPrefsToDefaultMock } = vi.hoisted(() => ({
+  resetSyncPrefsToDefaultMock: vi.fn(async () => ({ enabled: false }))
+}))
+
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: vi.fn(async () => ({ enabled: false })),
-  patchSyncPrefs: patchSyncPrefsMock
+  patchSyncPrefs: patchSyncPrefsMock,
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
+}))
+
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  clearSignOutRemapMarker: vi.fn(async () => undefined),
+  clearAllResidualProvenance: vi.fn(async () => undefined),
+  clearResidualProvenanceForOwners: vi.fn(async () => undefined),
+  getSignOutRemapMarker: vi.fn(async () => null),
+  writeSignOutRemapMarker: vi.fn(async () => undefined),
+  recordResidualProvenance: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -167,7 +181,8 @@ describe('handleDeleteAccount', () => {
     expect(clearPrivacyPrefsMock).toHaveBeenCalled()
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
-    expect(patchSyncPrefsMock).toHaveBeenCalledWith({ enabled: false })
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
     expect(openWebsiteLogoutFromExtensionMock).toHaveBeenCalled()
   })
 

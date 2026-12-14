@@ -28,3 +28,13 @@ export async function patchSyncPrefs(patch: Partial<SyncPrefs>): Promise<SyncPre
   await setSyncPrefs(next)
   return next
 }
+
+/**
+ * 重置为默认同步偏好（enabled=false；物理移除 lastPushedAt / lastPulledAt）。
+ * 退出 / 删账号 / handoff 换绑账号时用，避免旧水位残留导致假 pending。
+ */
+export async function resetSyncPrefsToDefault(): Promise<SyncPrefs> {
+  const next = createDefaultSyncPrefs()
+  await setSyncPrefs(next)
+  return next
+}

@@ -82,6 +82,22 @@ describe('saveBinaryFile / acquire / write', () => {
     }
   })
 
+  it('写入失败时调用 writable.abort', async () => {
+    const abort = vi.fn(async () => undefined)
+    const handle = {
+      createWritable: async () => ({
+        write: async () => {
+          throw new Error('disk_full')
+        },
+        close: async () => undefined,
+        abort
+      })
+    }
+    const result = await writeBytesToSaveFileHandle(handle, new Uint8Array([9]))
+    expect(result).toEqual({ kind: 'failed', error: 'disk_full' })
+    expect(abort).toHaveBeenCalledOnce()
+  })
+
   it('acquire 不可用 → unavailable；triggerBinaryDownload 三态', async () => {
     vi.stubGlobal('window', {})
     const acquired = await acquireSaveFilePickerHandle({ filename: 'a.zip' })

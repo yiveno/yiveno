@@ -22,6 +22,7 @@ import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-fac
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
+import { listPortraitSuppressionOwnerIds } from '@/infrastructure/storage/portrait-suppression-storage'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 export interface OrphanOwnerBucketSummary {
@@ -59,12 +60,14 @@ export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
     tombstoneOwners,
     behaviorOwners,
     keywordOwners,
+    keywordPostingOwners,
     pagePreviewOwners,
     regionPreviewOwners,
     linkStatusOwners,
     dreamingOwners,
     noteEmbeddingOwners,
-    dedupeMetaOwners
+    dedupeMetaOwners,
+    suppressionOwners
   ] = await Promise.all([
     memoryItemRepository.listOwnerBucketSummaries(),
     userPreferencesRepository.listDistinctOwnerIds(),
@@ -75,12 +78,14 @@ export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
     portraitTombstonesRepository.listDistinctOwnerIds(),
     behaviorStatsRepository.listDistinctOwnerIds(),
     keywordIndexRepository.listDistinctOwnerIds(),
+    keywordIndexRepository.listDistinctOwnerIdsFromPostings(),
     pagePreviewRepository.listDistinctOwnerIds(),
     regionPreviewRepository.listDistinctOwnerIds(),
     memoryLinkStatusRepository.listDistinctOwnerIds(),
     dreamingDuplicateGroupRepository.listDistinctOwnerIds(),
     memoryNoteEmbeddingRepository.listDistinctOwnerIds(),
-    memoryItemRepository.listDistinctExcerptDedupeMetaOwnerIds()
+    memoryItemRepository.listDistinctExcerptDedupeMetaOwnerIds(),
+    listPortraitSuppressionOwnerIds()
   ])
   const owners = new Set<string>()
   for (const row of memorySummaries) {
@@ -95,12 +100,14 @@ export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
     tombstoneOwners,
     behaviorOwners,
     keywordOwners,
+    keywordPostingOwners,
     pagePreviewOwners,
     regionPreviewOwners,
     linkStatusOwners,
     dreamingOwners,
     noteEmbeddingOwners,
-    dedupeMetaOwners
+    dedupeMetaOwners,
+    suppressionOwners
   ]) {
     for (const ownerId of list) {
       owners.add(ownerId)

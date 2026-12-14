@@ -72,7 +72,23 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
-  patchSyncPrefs: patchSyncPrefsMock
+  patchSyncPrefs: patchSyncPrefsMock,
+  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+}))
+
+vi.mock('@/application/identity/orphan-owner-buckets', () => ({
+  summarizeOrphanOwnerBuckets: vi.fn(async () => ({
+    orphanBucketCount: 0,
+    orphanActiveCount: 0,
+    orphanTotalCount: 0,
+    orphanOwnerIds: []
+  }))
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listDistinctOwnerIds: vi.fn(async () => [])
+  }
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -231,23 +247,23 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
       return { ...syncPrefsState }
     })
     listAllByOwnerIdMock.mockResolvedValue([])
-    // GET_SYNC_STATUS：单游标聚合从 listAll mock 派生（>= 水位）
+    // GET_SYNC_STATUS：pending 严格大于水位；含软删待推
     aggregateOwnerSyncCountsMock.mockImplementation(
       async (ownerId: string, options: { lastPushedAt?: string } = {}) => {
-        const items = ((await listAllByOwnerIdMock(ownerId)) as MemoryItem[]).filter(
-          item => item.deletedAt == null
-        )
-        const syncable = items.filter(item => item.type === 'text_excerpt')
+        const all = (await listAllByOwnerIdMock(ownerId)) as MemoryItem[]
+        const active = all.filter(item => item.deletedAt == null)
+        const syncable = active.filter(item => item.type === 'text_excerpt')
+        const pendingCandidates = all.filter(item => item.type === 'text_excerpt')
         const pendingPush = options.lastPushedAt
-          ? syncable.filter(item => item.updatedAt >= options.lastPushedAt!).length
-          : syncable.length
-        const bookmarkNote = items.filter(
+          ? pendingCandidates.filter(item => item.updatedAt > options.lastPushedAt!).length
+          : pendingCandidates.length
+        const bookmarkNote = active.filter(
           item =>
             item.type === 'bookmark' &&
             typeof item.clues?.note === 'string' &&
             item.clues.note.trim().length > 0
         ).length
-        return { total: items.length, syncable: syncable.length, pendingPush, bookmarkNote }
+        return { total: active.length, syncable: syncable.length, pendingPush, bookmarkNote }
       }
     )
     listByOwnerUpdatedAfterMock.mockImplementation(async (ownerId: string, after: string) => {

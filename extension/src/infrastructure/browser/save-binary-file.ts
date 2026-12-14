@@ -15,6 +15,8 @@ export type SaveFilePickerHandle = {
   createWritable: () => Promise<{
     write: (data: BufferSource | Blob) => Promise<void>
     close: () => Promise<void>
+    /** 写入失败时尽力中止，避免留下半截文件 */
+    abort: () => Promise<void>
   }>
 }
 
@@ -82,14 +84,23 @@ export async function writeBytesToSaveFileHandle(
   handle: SaveFilePickerHandle,
   bytes: Uint8Array
 ): Promise<SaveBinaryFileResult> {
+  let writable: Awaited<ReturnType<SaveFilePickerHandle['createWritable']>> | null = null
   try {
-    const writable = await handle.createWritable()
+    writable = await handle.createWritable()
     const copy = new Uint8Array(bytes.byteLength)
     copy.set(bytes)
     await writable.write(copy)
     await writable.close()
+    writable = null
     return { kind: 'saved_via_picker' }
   } catch (error) {
+    if (writable != null) {
+      try {
+        await writable.abort()
+      } catch {
+        // 写入失败后 abort 尽力而为
+      }
+    }
     if (isAbortError(error)) {
       return { kind: 'cancelled' }
     }

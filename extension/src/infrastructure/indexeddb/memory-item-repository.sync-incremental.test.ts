@@ -118,7 +118,7 @@ describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
     expect(count).toBe(1)
   })
 
-  it('aggregateOwnerSyncCounts 与全量过滤口径等价（含同毫秒 pending）', async () => {
+  it('aggregateOwnerSyncCounts：pending 严格大于水位；同毫秒不计；软删待推计入', async () => {
     const watermark = '2026-02-01T12:00:00.000Z'
     await memoryItemRepository.createTextExcerpt({
       payload: {
@@ -138,6 +138,15 @@ describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
       },
       now: () => watermark
     })
+    const { item: newer } = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'newer',
+        sourceUrl: 'https://example.com/newer',
+        pageTitle: 'newer',
+        domain: 'example.com'
+      },
+      now: () => '2026-02-01T12:00:01.000Z'
+    })
     await memoryItemRepository.createBookmark({
       payload: {
         title: 'bm',
@@ -150,9 +159,22 @@ describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
     const agg = await memoryItemRepository.aggregateOwnerSyncCounts(localProfile.localProfileId, {
       lastPushedAt: watermark
     })
-    const all = await memoryItemRepository.listAllByOwnerId(localProfile.localProfileId)
-    expect(agg.total).toBe(all.length)
-    expect(agg.syncable).toBe(all.filter(item => item.type === 'text_excerpt').length)
+    const all = await memoryItemRepository.listAllByOwnerId(localProfile.localProfileId, {
+      includeDeleted: true
+    })
+    expect(agg.total).toBe(all.filter(item => item.deletedAt == null).length)
+    expect(agg.syncable).toBe(
+      all.filter(item => item.deletedAt == null && item.type === 'text_excerpt').length
+    )
+    // 同毫秒不计；仅 newer
     expect(agg.pendingPush).toBe(1)
+
+    await memoryItemRepository.softDelete(newer.id)
+    const afterSoft = await memoryItemRepository.aggregateOwnerSyncCounts(
+      localProfile.localProfileId,
+      { lastPushedAt: watermark }
+    )
+    expect(afterSoft.syncable).toBe(2)
+    expect(afterSoft.pendingPush).toBe(1)
   })
 })

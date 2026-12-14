@@ -9,6 +9,7 @@ import {
   loadReadyMediaAssetsForZip,
   ReadyMediaBlobReadError
 } from '@/application/capture/export-ready-media-assets'
+import { mergeLoginMigrationNotesMeta } from '@/application/identity/login-migration'
 import { buildLocalMemoryBackupEnvelope } from '@/core/memory/build-local-memory-envelope'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { ZipStoreEntry } from '@/core/common/zip-store'
@@ -104,7 +105,7 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
   const portraitFacts: Awaited<ReturnType<typeof portraitFactsRepository.listByOwner>> = []
   const portraitTombstones: Awaited<ReturnType<typeof portraitTombstonesRepository.listByOwner>> =
     []
-  let primaryMeta: MemoryNotesMeta | null = null
+  const metas: MemoryNotesMeta[] = []
   let bookmarkNoteCount = 0
 
   for (const ownerId of sourceOwnerIds) {
@@ -113,7 +114,9 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
     })
     items.push(...bucket)
     for (const item of bucket) {
+      // 软删书签不计入 bookmarkNoteCount（manifest 口径）
       if (
+        item.deletedAt == null &&
         item.type === 'bookmark' &&
         typeof item.clues?.note === 'string' &&
         item.clues.note.trim().length > 0
@@ -129,8 +132,8 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
       )
     }
     const meta = await memoryNotesMetaRepository.getMeta(ownerId)
-    if (meta != null && primaryMeta == null) {
-      primaryMeta = meta
+    if (meta != null) {
+      metas.push(meta)
     }
     preferences.push(...(await userPreferencesRepository.listByOwner(ownerId)))
     portraitFacts.push(
@@ -141,12 +144,19 @@ export async function assembleSignOutOwnerBucketsBackup(): Promise<{
     portraitTombstones.push(...(await portraitTombstonesRepository.listByOwner(ownerId)))
   }
 
+  const primaryOwnerId = sourceOwnerIds[0]!
+  const memoryNotesMeta = mergeLoginMigrationNotesMeta({
+    primaryOwnerId,
+    metas,
+    noteCount: memoryNotes.length
+  })
+
   return {
-    ownerId: sourceOwnerIds[0]!,
+    ownerId: primaryOwnerId,
     sourceOwnerIds,
     items: stripEmbeddingsFromBackupItems(items),
     memoryNotes,
-    memoryNotesMeta: primaryMeta,
+    memoryNotesMeta,
     preferences,
     portraitFacts,
     portraitTombstones,

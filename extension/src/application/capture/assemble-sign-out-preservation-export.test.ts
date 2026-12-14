@@ -89,6 +89,7 @@ import {
   assembleSignOutPreservationZip,
   ReadyMediaBlobReadError
 } from '@/application/capture/assemble-sign-out-preservation-export'
+import { buildMemoryNoteId } from '@/infrastructure/indexeddb/memory-notes-types'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
 const localProfileId = '11111111-1111-4111-8111-111111111111'
@@ -315,6 +316,107 @@ describe('assembleSignOutPreservationZip', () => {
     ) as Array<{ relativePath: string }>
     expect(mediaIndex).toHaveLength(1)
     expect(mediaIndex[0]?.relativePath).toBe(assetEntry!.path)
+  })
+
+  it('两桶 memoryNotesMeta 合并命中计数（F-03）', async () => {
+    const accountExcerpt = excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId)
+    const localExcerpt = excerpt('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', localProfileId)
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [accountExcerpt]
+      if (ownerId === localProfileId) return [localExcerpt]
+      return []
+    })
+    listRefsByItemMock.mockResolvedValue([])
+
+    const noteA = {
+      id: buildMemoryNoteId(accountId, accountExcerpt.id, 0),
+      ownerId: accountId,
+      sourceMemoryItemId: accountExcerpt.id,
+      kind: 'proposition' as const,
+      text: 'a',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z'
+    }
+    const noteB = {
+      id: buildMemoryNoteId(localProfileId, localExcerpt.id, 0),
+      ownerId: localProfileId,
+      sourceMemoryItemId: localExcerpt.id,
+      kind: 'proposition' as const,
+      text: 'b',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z'
+    }
+    countByOwnerMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId || ownerId === localProfileId) return 1
+      return 0
+    })
+    listByOwnerUpdatedMock.mockImplementation(async (input: { ownerId: string }) => {
+      if (input.ownerId === accountId) return [noteA]
+      if (input.ownerId === localProfileId) return [noteB]
+      return []
+    })
+    getMetaMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) {
+        return {
+          ownerId: accountId,
+          schemaVersion: 1,
+          itemCount: 1,
+          dirty: false,
+          lastDreamRunId: null,
+          lastCursor: 'a',
+          lastRunAt: null,
+          builtAt: null,
+          noteHitCounts: { [noteA.id]: 3 },
+          emptyCompileSourceUpdatedAt: {},
+          compilePromptTokensTotal: 1,
+          compileCompletionTokensTotal: 2,
+          compileTotalTokensTotal: 3,
+          compileUsageCallCount: 1
+        }
+      }
+      if (ownerId === localProfileId) {
+        return {
+          ownerId: localProfileId,
+          schemaVersion: 1,
+          itemCount: 1,
+          dirty: false,
+          lastDreamRunId: null,
+          lastCursor: 'b',
+          lastRunAt: null,
+          builtAt: null,
+          noteHitCounts: { [noteB.id]: 5 },
+          emptyCompileSourceUpdatedAt: {},
+          compilePromptTokensTotal: 4,
+          compileCompletionTokensTotal: 5,
+          compileTotalTokensTotal: 9,
+          compileUsageCallCount: 2
+        }
+      }
+      return null
+    })
+
+    const result = await assembleSignOutPreservationZip()
+    const entries = readZipStore(result.zipBytes)
+    const backup = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'backup.json')!.bytes)
+    ) as {
+      memoryNotes: unknown[]
+      memoryNotesMeta: {
+        ownerId: string
+        noteHitCounts: Record<string, number>
+        compileUsageCallCount: number
+        lastCursor: string
+        dirty: boolean
+      } | null
+    }
+    expect(backup.memoryNotes).toHaveLength(2)
+    // primaryOwnerId = sourceOwnerIds[0] = localProfile
+    expect(backup.memoryNotesMeta?.ownerId).toBe(localProfileId)
+    expect(backup.memoryNotesMeta?.noteHitCounts[noteA.id]).toBe(3)
+    expect(backup.memoryNotesMeta?.noteHitCounts[noteB.id]).toBe(5)
+    expect(backup.memoryNotesMeta?.compileUsageCallCount).toBe(3)
+    expect(backup.memoryNotesMeta?.lastCursor).toBe('')
+    expect(backup.memoryNotesMeta?.dirty).toBe(true)
   })
 
   it('ready blob 读取失败 → 导出失败', async () => {

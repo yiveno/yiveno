@@ -30,7 +30,23 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
-  patchSyncPrefs: vi.fn()
+  patchSyncPrefs: vi.fn(),
+  resetSyncPrefsToDefault: vi.fn()
+}))
+
+vi.mock('@/application/identity/orphan-owner-buckets', () => ({
+  summarizeOrphanOwnerBuckets: vi.fn(async () => ({
+    orphanBucketCount: 0,
+    orphanActiveCount: 0,
+    orphanTotalCount: 0,
+    orphanOwnerIds: []
+  }))
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listDistinctOwnerIds: vi.fn(async () => [])
+  }
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
@@ -131,24 +147,26 @@ function bookmark(id: string, ownerId: string, updatedAt: string): MemoryItem {
   }
 }
 
-/** 按 list 结果驱动聚合游标口径（>= 水位；不含软删）。 */
+/** 按 list 结果驱动聚合游标口径（pending 为 > 水位；含待推软删；syncable 不含软删）。 */
 function wireOwnerListMocks(
   listImpl: (ownerId: string) => MemoryItem[] | Promise<MemoryItem[]>
 ): void {
   aggregateOwnerSyncCountsMock.mockImplementation(
     async (ownerId: string, options: { lastPushedAt?: string } = {}) => {
-      const items = (await listImpl(ownerId)).filter(item => item.deletedAt == null)
-      const syncable = items.filter(item => item.type === 'text_excerpt')
+      const all = await listImpl(ownerId)
+      const active = all.filter(item => item.deletedAt == null)
+      const syncable = active.filter(item => item.type === 'text_excerpt')
+      const pendingCandidates = all.filter(item => item.type === 'text_excerpt')
       const pendingPush = options.lastPushedAt
-        ? syncable.filter(item => item.updatedAt >= options.lastPushedAt!).length
-        : syncable.length
-      const bookmarkNote = items.filter(
+        ? pendingCandidates.filter(item => item.updatedAt > options.lastPushedAt!).length
+        : pendingCandidates.length
+      const bookmarkNote = active.filter(
         item =>
           item.type === 'bookmark' &&
           typeof item.clues?.note === 'string' &&
           item.clues.note.trim().length > 0
       ).length
-      return { total: items.length, syncable: syncable.length, pendingPush, bookmarkNote }
+      return { total: active.length, syncable: syncable.length, pendingPush, bookmarkNote }
     }
   )
 }
@@ -202,7 +220,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     })
   })
 
-  it('updatedAt >= lastPushedAt 的更新计入 pendingPushCount（含同毫秒）', async () => {
+  it('updatedAt > lastPushedAt 才计入 pendingPushCount（同毫秒不计）', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(ownerId => {
       if (ownerId === accountId) {
@@ -218,18 +236,28 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     const result = await handleGetSyncStatus()
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.pendingPushCount).toBe(2)
+    expect(result.pendingPushCount).toBe(1)
     expect(result.localSyncableCount).toBe(3)
   })
 
-  it('软删不计：聚合默认不含软删行', async () => {
+  it('待推软删墓碑计入 pendingPush；syncable 不含软删', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
-    wireOwnerListMocks(() => [])
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === accountId) {
+        const soft = excerpt(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          accountId,
+          '2026-03-01T00:00:00.000Z'
+        )
+        return [{ ...soft, deletedAt: '2026-03-01T00:00:00.000Z' }]
+      }
+      return []
+    })
 
     const result = await handleGetSyncStatus()
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.pendingPushCount).toBe(0)
+    expect(result.pendingPushCount).toBe(1)
     expect(result.localSyncableCount).toBe(0)
     expect(aggregateOwnerSyncCountsMock).toHaveBeenCalledWith(accountId, {
       lastPushedAt: '2026-02-01T12:00:00.000Z'

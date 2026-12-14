@@ -17,7 +17,9 @@ const {
   listLinkStatusOwnersMock,
   listDreamingOwnersMock,
   listNoteEmbeddingOwnersMock,
-  listDedupeMetaOwnersMock
+  listDedupeMetaOwnersMock,
+  listKeywordPostingOwnersMock,
+  listSuppressionOwnersMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -30,12 +32,14 @@ const {
   listTombstoneOwnersMock: vi.fn(),
   listBehaviorOwnersMock: vi.fn(),
   listKeywordOwnersMock: vi.fn(),
+  listKeywordPostingOwnersMock: vi.fn(),
   listPagePreviewOwnersMock: vi.fn(),
   listRegionPreviewOwnersMock: vi.fn(),
   listLinkStatusOwnersMock: vi.fn(),
   listDreamingOwnersMock: vi.fn(),
   listNoteEmbeddingOwnersMock: vi.fn(),
-  listDedupeMetaOwnersMock: vi.fn()
+  listDedupeMetaOwnersMock: vi.fn(),
+  listSuppressionOwnersMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -94,8 +98,13 @@ vi.mock('@/infrastructure/indexeddb/behavior-stats-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
   keywordIndexRepository: {
-    listDistinctOwnerIds: listKeywordOwnersMock
+    listDistinctOwnerIds: listKeywordOwnersMock,
+    listDistinctOwnerIdsFromPostings: listKeywordPostingOwnersMock
   }
+}))
+
+vi.mock('@/infrastructure/storage/portrait-suppression-storage', () => ({
+  listPortraitSuppressionOwnerIds: listSuppressionOwnersMock
 }))
 
 vi.mock('@/infrastructure/indexeddb/page-preview-repository', () => ({
@@ -152,12 +161,14 @@ function stubEmptyDistinctOwners() {
   listTombstoneOwnersMock.mockResolvedValue([])
   listBehaviorOwnersMock.mockResolvedValue([])
   listKeywordOwnersMock.mockResolvedValue([])
+  listKeywordPostingOwnersMock.mockResolvedValue([])
   listPagePreviewOwnersMock.mockResolvedValue([])
   listRegionPreviewOwnersMock.mockResolvedValue([])
   listLinkStatusOwnersMock.mockResolvedValue([])
   listDreamingOwnersMock.mockResolvedValue([])
   listNoteEmbeddingOwnersMock.mockResolvedValue([])
   listDedupeMetaOwnersMock.mockResolvedValue([])
+  listSuppressionOwnersMock.mockResolvedValue([])
 }
 
 describe('orphan-owner-buckets', () => {
@@ -240,5 +251,45 @@ describe('orphan-owner-buckets', () => {
     const summary = await summarizeOrphanOwnerBuckets()
     expect(summary.orphanOwnerIds).toContain(behaviorOnlyOrphanId)
     expect(summary.orphanBucketCount).toBe(1)
+  })
+
+  it('仅有 portraitInferenceSuppressions 残留的 owner 仍进 orphanOwnerIds', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: localProfileId, activeCount: 0, totalCount: 0 },
+      { ownerId: accountId, activeCount: 0, totalCount: 0 }
+    ])
+    const suppressionOnly = '77777777-7777-4777-8777-777777777777'
+    listSuppressionOwnersMock.mockResolvedValue([suppressionOnly])
+
+    const summary = await summarizeOrphanOwnerBuckets()
+    expect(summary.orphanOwnerIds).toContain(suppressionOnly)
+    expect(summary.orphanBucketCount).toBe(1)
+  })
+
+  it('仅有 keyword_postings 残留的 owner 仍进 orphanOwnerIds', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: localProfileId, activeCount: 0, totalCount: 0 },
+      { ownerId: accountId, activeCount: 0, totalCount: 0 }
+    ])
+    const postingOnly = '88888888-8888-4888-8888-888888888888'
+    listKeywordPostingOwnersMock.mockResolvedValue([postingOnly])
+
+    const summary = await summarizeOrphanOwnerBuckets()
+    expect(summary.orphanOwnerIds).toContain(postingOnly)
+    expect(summary.orphanBucketCount).toBe(1)
+  })
+
+  it('memory_items 损坏行上报的 owner 仍进 orphanOwnerIds', async () => {
+    const corruptOnly = '99999999-9999-4999-8999-999999999999'
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: localProfileId, activeCount: 0, totalCount: 0 },
+      { ownerId: accountId, activeCount: 0, totalCount: 0 },
+      { ownerId: corruptOnly, activeCount: 0, totalCount: 1 }
+    ])
+
+    const summary = await summarizeOrphanOwnerBuckets()
+    expect(summary.orphanOwnerIds).toContain(corruptOnly)
+    expect(summary.orphanBucketCount).toBe(1)
+    expect(summary.orphanTotalCount).toBe(1)
   })
 })

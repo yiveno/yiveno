@@ -160,6 +160,7 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     localSyncableCount: 2,
     localProfileSyncableCount: 0,
     bookmarkNoteCount: 0,
+    hasClearableLocalResidue: false,
     lastPulledAt: null,
     privacyNoticeAcked: true,
     ...overrides

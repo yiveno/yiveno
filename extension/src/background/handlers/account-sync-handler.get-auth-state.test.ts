@@ -109,7 +109,17 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: vi.fn(async () => ({ enabled: true })),
-  patchSyncPrefs: patchSyncPrefsMock
+  patchSyncPrefs: patchSyncPrefsMock,
+  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+}))
+
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  clearSignOutRemapMarker: vi.fn(async () => undefined),
+  clearAllResidualProvenance: vi.fn(async () => undefined),
+  clearResidualProvenanceForOwners: vi.fn(async () => undefined),
+  getSignOutRemapMarker: vi.fn(async () => null),
+  writeSignOutRemapMarker: vi.fn(async () => undefined),
+  recordResidualProvenance: vi.fn(async () => undefined)
 }))
 
 const {

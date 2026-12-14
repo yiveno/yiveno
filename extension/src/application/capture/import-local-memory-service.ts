@@ -106,7 +106,6 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
     }
 
     const currentOwnerId = await getCurrentOwnerId()
-    const reown = parsed.ownerId !== currentOwnerId
 
     const localItems = await memoryItemRepository.listAllByOwnerId(currentOwnerId, {
       includeDeleted: true
@@ -158,6 +157,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
     let restoredNotes = 0
     let skippedNotes = 0
     const noteIdRemap = new Map<string, string>()
+    let notesReowned = 0
 
     for (const raw of parsed.memoryNotes) {
       const noteParsed = MemoryNoteRecordSchema.safeParse(raw)
@@ -184,11 +184,14 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         continue
       }
 
-      const nextId = reown
+      // 按条目自身 ownerId 判 reown（多桶保全 zip 顶层 ownerId 不可靠）
+      const noteNeedsReown = fileNote.ownerId !== currentOwnerId
+      const nextId = noteNeedsReown
         ? buildMemoryNoteId(currentOwnerId, fileNote.sourceMemoryItemId, propositionIndex)
         : fileNote.id
-      if (reown) {
+      if (noteNeedsReown) {
         noteIdRemap.set(fileNote.id, nextId)
+        notesReowned += 1
       }
 
       const record: MemoryNoteRecord = {
@@ -216,7 +219,6 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       await restoreMeta({
         rawMeta: parsed.memoryNotesMeta,
         currentOwnerId,
-        reown,
         noteIdRemap
       })
     }
@@ -350,7 +352,7 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
     }
     flowOk('Import', '完成', startedAt, {
       ...result,
-      reown,
+      notesReowned,
       fileOwnerId: parsed.ownerId,
       currentOwnerId,
       denialEvidence: parsed.portraitDenialEvidence.length
@@ -366,7 +368,6 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
 async function restoreMeta(input: {
   rawMeta: unknown
   currentOwnerId: string
-  reown: boolean
   noteIdRemap: Map<string, string>
 }): Promise<void> {
   const metaParsed = MemoryNotesMetaSchema.safeParse({
@@ -382,38 +383,34 @@ async function restoreMeta(input: {
     return
   }
 
-  let noteHitCounts = { ...metaParsed.data.noteHitCounts }
-  if (input.reown) {
-    const remapped: Record<string, number> = {}
-    for (const [oldId, count] of Object.entries(noteHitCounts)) {
-      // Phase 4.1 键为 `${noteId}#literal|#semantic`；旧格式为裸 noteId
-      const { noteId: baseNoteId, suffix } = splitNoteHitKey(oldId)
-      const fromMap = input.noteIdRemap.get(baseNoteId)
-      if (fromMap != null) {
-        remapped[fromMap + suffix] = count
+  // 按条目 remap 表 + 外号主键重建 noteHitCounts（多桶合并 meta 亦适用）
+  const remapped: Record<string, number> = {}
+  for (const [oldId, count] of Object.entries(metaParsed.data.noteHitCounts)) {
+    // Phase 4.1 键为 `${noteId}#literal|#semantic`；旧格式为裸 noteId
+    const { noteId: baseNoteId, suffix } = splitNoteHitKey(oldId)
+    const fromMap = input.noteIdRemap.get(baseNoteId)
+    if (fromMap != null) {
+      remapped[fromMap + suffix] = count
+      continue
+    }
+    const parts = baseNoteId.split('\0')
+    if (parts.length >= 3 && parts[0] !== input.currentOwnerId) {
+      const sourceMemoryItemId = parts[parts.length - 2]
+      const index = parsePropositionIndexFromNoteId(baseNoteId)
+      if (sourceMemoryItemId && index != null) {
+        remapped[buildMemoryNoteId(input.currentOwnerId, sourceMemoryItemId, index) + suffix] =
+          count
         continue
       }
-      // 未写入的命中键：仍按 id 三段重建到当前 owner，避免残留外号 id
-      const parts = baseNoteId.split('\0')
-      if (parts.length >= 3) {
-        const sourceMemoryItemId = parts[parts.length - 2]
-        const index = parsePropositionIndexFromNoteId(baseNoteId)
-        if (sourceMemoryItemId && index != null) {
-          remapped[buildMemoryNoteId(input.currentOwnerId, sourceMemoryItemId, index) + suffix] =
-            count
-          continue
-        }
-      }
-      remapped[oldId] = count
     }
-    noteHitCounts = remapped
+    remapped[oldId] = count
   }
 
   const itemCount = await memoryNotesRepository.countByOwner(input.currentOwnerId)
   const nextMeta: MemoryNotesMeta = {
     ...metaParsed.data,
     ownerId: input.currentOwnerId,
-    noteHitCounts,
+    noteHitCounts: remapped,
     // 游标重置，避免过期游标饿死缺口
     lastDreamRunId: null,
     lastCursor: '',

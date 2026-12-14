@@ -465,6 +465,15 @@ export class KeywordIndexRepository {
     await this.ensureReady()
     return listDistinctOwnerIdsFromStore(KEYWORD_INDEX_META_STORE, { keyPathIsOwnerId: true })
   }
+
+  /**
+   * 直扫 keyword_postings 去重 ownerId（孤儿盘点）。
+   * 仅有 posting、无 meta 空壳时仍须进盘点。
+   */
+  async listDistinctOwnerIdsFromPostings(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(KEYWORD_POSTING_STORE)
+  }
 }
 
 export const keywordIndexRepository = new KeywordIndexRepository()

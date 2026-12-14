@@ -1321,6 +1321,17 @@ export class MemoryItemRepository {
               prev.activeCount += 1
             }
             tallies.set(item.ownerId, prev)
+          } else {
+            // 损坏行：轻量读 ownerId，仍上报孤儿盘点（不全行 Zod）
+            const raw = cursor.value
+            if (raw && typeof raw === 'object') {
+              const ownerId = (raw as { ownerId?: unknown }).ownerId
+              if (typeof ownerId === 'string' && ownerId.length > 0) {
+                const prev = tallies.get(ownerId) ?? { activeCount: 0, totalCount: 0 }
+                prev.totalCount += 1
+                tallies.set(ownerId, prev)
+              }
+            }
           }
           cursor.continue()
         }
@@ -1472,7 +1483,8 @@ export class MemoryItemRepository {
 
   /**
    * GET_SYNC_STATUS：单事务单游标聚合 total / syncable / pendingPush / bookmarkNote。
-   * 轻量字段检查（不全行 Zod）；syncable 复用 {@link isCloudSyncableMemoryItem}。
+   * 轻量字段检查（不全行 Zod）；syncable / bookmarkNote 默认不含软删。
+   * pendingPush：云同步面摘录相对水位**严格大于**才计；待推软删墓碑计入（与 selectMemoryItemsToPush 的 ≥ 水位重推分工）。
    */
   async aggregateOwnerSyncCounts(
     ownerId: string,
@@ -1506,14 +1518,20 @@ export class MemoryItemRepository {
             return
           }
           const light = lightParseMemoryItemForSyncCount(cursor.value)
-          if (light && (includeDeleted || light.deletedAt == null)) {
-            total += 1
-            if (light.hasBookmarkNote) {
-              bookmarkNote += 1
+          if (light) {
+            const isActive = light.deletedAt == null
+            if (includeDeleted || isActive) {
+              total += 1
+              if (isActive && light.hasBookmarkNote) {
+                bookmarkNote += 1
+              }
+              if (isActive && isCloudSyncableMemoryItem(light)) {
+                syncable += 1
+              }
             }
+            // 待推：含软删墓碑；水位边界条目不算 pending（由 push 侧 ≥ 水位幂等重推）
             if (isCloudSyncableMemoryItem(light)) {
-              syncable += 1
-              if (!lastPushedAt || light.updatedAt >= lastPushedAt) {
+              if (!lastPushedAt || light.updatedAt > lastPushedAt) {
                 pendingPush += 1
               }
             }

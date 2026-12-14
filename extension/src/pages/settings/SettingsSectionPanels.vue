@@ -230,12 +230,9 @@ const {
   syncLocalCount,
   syncRemoteCount,
   syncStatusKnown,
-  syncStatusState,
   syncStatusError,
   refreshSyncStatus,
-  pendingPushCount,
-  localSyncableCount,
-  uninstallSyncCautionKind,
+  hasClearableLocalResidue,
   t,
   termsOfServiceUrl
 } = page
@@ -1443,87 +1440,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             :aria-label="t('settings_sync_now_working')"
           />
         </div>
-
-        <section class="settings-group" :aria-label="t('settings_uninstall_caution_title')">
-          <div
-            class="settings-group__card"
-            :class="{
-              'settings-group__card--danger':
-                syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'
-            }"
-          >
-            <div class="settings-uninstall-caution">
-              <div class="settings-toggle-copy">
-                <span class="settings-toggle-title">{{
-                  t('settings_uninstall_caution_title')
-                }}</span>
-                <span class="settings-toggle-hint">{{ t('settings_uninstall_caution_body') }}</span>
-              </div>
-              <p
-                class="settings-section-copy settings-uninstall-caution__status"
-                role="status"
-                :data-caution-kind="uninstallSyncCautionKind"
-              >
-                <template v-if="syncStatusState === 'error'">
-                  {{ syncStatusError || t('settings_error_sync_status') }}
-                </template>
-                <template v-else-if="uninstallSyncCautionKind === 'unknown'">
-                  <span class="settings-visually-hidden">{{
-                    t('settings_uninstall_caution_checking')
-                  }}</span>
-                </template>
-                <template v-else-if="uninstallSyncCautionKind === 'pending_push'">
-                  {{ t('settings_uninstall_caution_pending', [String(pendingPushCount)]) }}
-                </template>
-                <template v-else-if="uninstallSyncCautionKind === 'all_synced'">
-                  {{ t('settings_uninstall_caution_synced') }}
-                </template>
-                <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
-                  {{ t('settings_uninstall_caution_local_only', [String(localSyncableCount)]) }}
-                </template>
-                <template v-else>
-                  {{ t('settings_uninstall_caution_local_ok') }}
-                </template>
-              </p>
-              <div
-                v-if="syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'"
-                class="settings-uninstall-caution__actions settings-actions"
-              >
-                <AppButton
-                  v-if="syncStatusState === 'error'"
-                  type="button"
-                  variant="outlined"
-                  @click="refreshSyncStatus"
-                >
-                  {{ t('action_retry') }}
-                </AppButton>
-                <AppButtonGroup v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
-                  <AppButton
-                    type="button"
-                    :busy="exportWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="restoreWorking || dataWorking || signingOut"
-                    :title="t('settings_privacy_export')"
-                    variant="outlined"
-                    @click="handleExportLocalMemory"
-                  >
-                    {{ t('settings_privacy_export_action') }}
-                  </AppButton>
-                  <AppButton
-                    v-if="authStateKnown && !signedIn"
-                    type="button"
-                    variant="tonal"
-                    :busy="signingIn"
-                    :busy-label="t('settings_account_signing_in')"
-                    @click="handleSignIn"
-                  >
-                    {{ t('nav_sign_in') }}
-                  </AppButton>
-                </AppButtonGroup>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   </template>
@@ -2245,8 +2161,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <div class="settings-field-row settings-field-row--danger">
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_data_clear_device') }}</p>
-                <!-- DEF-11：空库判定门控 syncStatusKnown -->
-                <p v-if="syncStatusKnown && syncLocalCount === 0" class="settings-field-row__hint">
+                <!-- DEF-11：空库判定门控 syncStatusKnown；偏好/孤儿残留仍可清 -->
+                <p
+                  v-if="syncStatusKnown && syncLocalCount === 0 && !hasClearableLocalResidue"
+                  class="settings-field-row__hint"
+                >
                   {{ t('settings_data_clear_disabled_vault_empty') }}
                 </p>
               </div>
@@ -2258,14 +2177,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :busy-label="t('settings_privacy_working')"
                   :disabled="
                     !syncStatusKnown ||
-                    syncLocalCount === 0 ||
+                    (syncLocalCount === 0 && !hasClearableLocalResidue) ||
                     dataWorking ||
                     exportWorking ||
                     restoreWorking ||
                     signingOut
                   "
                   :title="
-                    syncStatusKnown && syncLocalCount === 0
+                    syncStatusKnown && syncLocalCount === 0 && !hasClearableLocalResidue
                       ? t('settings_data_clear_disabled_vault_empty')
                       : t('settings_data_clear_device')
                   "

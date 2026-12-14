@@ -8,9 +8,9 @@ import { describe, expect, it } from 'vitest'
 const panelsSource = readFileSync(resolve(import.meta.dirname, 'SettingsSectionPanels.vue'), 'utf8')
 
 describe('Settings 库空禁用清理钮（UIUX-15）', () => {
-  it('清空本机记忆 / 清适应信号在 syncLocalCount===0 时禁用', () => {
+  it('清设备：活跃为 0 且无偏好/孤儿残留才禁用；清适应信号仍看 syncLocalCount', () => {
     expect(panelsSource).toMatch(
-      /data-testid="settings-clear-local-memory"[\s\S]*?syncLocalCount === 0/
+      /data-testid="settings-clear-local-memory"[\s\S]*?syncLocalCount === 0 && !hasClearableLocalResidue/
     )
     expect(panelsSource).toMatch(
       /data-testid="settings-clear-recall-adaptation"[\s\S]*?syncLocalCount === 0/
@@ -19,9 +19,9 @@ describe('Settings 库空禁用清理钮（UIUX-15）', () => {
 
   it('禁用时附 settings_data_clear_disabled_vault_empty 可见原因', () => {
     expect(panelsSource).toContain("t('settings_data_clear_disabled_vault_empty')")
-    // 字段行：库空时 hint 展示禁用原因（DEF-11：须门控 syncStatusKnown，禁初值 0 猜空）
+    // 清设备：须门控 syncStatusKnown，且无残留才提示空库
     expect(panelsSource).toMatch(
-      /v-if="syncStatusKnown && syncLocalCount === 0"[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-local-memory/
+      /syncStatusKnown && syncLocalCount === 0 && !hasClearableLocalResidue[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-local-memory/
     )
     expect(panelsSource).toMatch(
       /v-if="syncStatusKnown && syncLocalCount === 0"[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-recall-adaptation/

@@ -17,7 +17,15 @@ import {
   getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
 import { clearAccountBinding } from '@/infrastructure/identity/local-profile-service'
-import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import {
+  getSyncPrefs,
+  patchSyncPrefs,
+  resetSyncPrefsToDefault
+} from '@/infrastructure/identity/sync-prefs-service'
+import {
+  clearAllResidualProvenance,
+  clearSignOutRemapMarker
+} from '@/infrastructure/identity/residual-provenance-service'
 import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
 import { clearRecallOutcomePairs } from '@/infrastructure/storage/recall-outcome-pairs-storage'
@@ -92,7 +100,8 @@ export async function finishSignOutSession(): Promise<void> {
   await clearLegacyAuthSessionIfNeeded()
   await clearAccountBinding()
   await clearSubscriptionSnapshot()
-  await patchSyncPrefs({ enabled: false })
+  // 整对象重置：物理去掉水位，避免下次登录假 pending
+  await resetSyncPrefsToDefault()
   await ensureMemoryCloudSyncAlarm(false)
   await clearAuthValidationTimestamp()
 }
@@ -157,5 +166,10 @@ export async function finalizeDeviceLocalVaultPurge(): Promise<{ syncDisabled: b
     await ensureMemoryCloudSyncAlarm(false)
     syncDisabled = true
   }
+
+  // 整机 purge / clear_local：清身份残留键；keep_local 回迁写 marker 不经此路径
+  await clearSignOutRemapMarker()
+  await clearAllResidualProvenance()
+
   return { syncDisabled }
 }

@@ -32,8 +32,16 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getAccountBinding: getAccountBindingMock
 }))
 
+const { resetSyncPrefsToDefaultMock } = vi.hoisted(() => ({
+  resetSyncPrefsToDefaultMock: vi.fn()
+}))
+
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
   recordResidualProvenance: recordResidualProvenanceMock
+}))
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -63,6 +71,7 @@ describe('applyIncomingDeviceSession', () => {
     getAccountBindingMock.mockResolvedValue(null)
     markAuthValidatedNowMock.mockResolvedValue(undefined)
     recordResidualProvenanceMock.mockResolvedValue(undefined)
+    resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
   })
 
   it('换账号：按序 setDevice → clearAuth → setBinding → markValidated', async () => {
@@ -93,7 +102,7 @@ describe('applyIncomingDeviceSession', () => {
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
   })
 
-  it('换账号且有旧 binding：写入 provenance', async () => {
+  it('换账号且有旧 binding：写入 provenance 并重置 sync 水位', async () => {
     getAccountBindingMock.mockResolvedValue({
       accountId: prevAccountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -109,6 +118,7 @@ describe('applyIncomingDeviceSession', () => {
     })
 
     expect(recordResidualProvenanceMock).toHaveBeenCalledWith(prevAccountId, 'account')
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
   })
 
   it('同账号覆盖：不写 binding', async () => {
@@ -118,5 +128,6 @@ describe('applyIncomingDeviceSession', () => {
     expect(setAccountBindingMock).not.toHaveBeenCalled()
     expect(markAuthValidatedNowMock).toHaveBeenCalled()
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
+    expect(resetSyncPrefsToDefaultMock).not.toHaveBeenCalled()
   })
 })

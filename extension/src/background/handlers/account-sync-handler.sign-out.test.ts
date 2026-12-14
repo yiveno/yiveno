@@ -6,6 +6,7 @@ const {
   clearAccountBindingMock,
   getOrCreateLocalProfileMock,
   patchSyncPrefsMock,
+  resetSyncPrefsToDefaultMock,
   remapOwnerIdMock,
   listAllByOwnerIdMock,
   replaceOwnerItemsMock,
@@ -33,6 +34,7 @@ const {
   clearAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
+  resetSyncPrefsToDefaultMock: vi.fn(),
   remapOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
@@ -83,7 +85,17 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: vi.fn(async () => ({ enabled: false })),
-  patchSyncPrefs: patchSyncPrefsMock
+  patchSyncPrefs: patchSyncPrefsMock,
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
+}))
+
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  clearSignOutRemapMarker: vi.fn(async () => undefined),
+  clearAllResidualProvenance: vi.fn(async () => undefined),
+  clearResidualProvenanceForOwners: vi.fn(async () => undefined),
+  getSignOutRemapMarker: vi.fn(async () => null),
+  writeSignOutRemapMarker: vi.fn(async () => undefined),
+  recordResidualProvenance: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
@@ -199,6 +211,7 @@ describe('handleAuthSignOut', () => {
     clearAuthSessionMock.mockResolvedValue(undefined)
     clearAccountBindingMock.mockResolvedValue(undefined)
     patchSyncPrefsMock.mockResolvedValue({ enabled: false })
+    resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
     remapOwnerIdMock.mockResolvedValue(0)
     clearAccountVaultOnSignOutMock.mockResolvedValue({
       clearedCount: 0,
@@ -237,6 +250,9 @@ describe('handleAuthSignOut', () => {
     })
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
+    // F-02：退出重置 syncPrefs（物理移除水位）
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
 
   it('keep_local + deleteLocalExcerpts 走旧口径 A', async () => {

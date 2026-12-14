@@ -69,3 +69,15 @@ export async function clearPortraitSuppressionsForOwner(ownerId: string): Promis
   }
   return deleted
 }
+
+/** 枚举抑制表出现过的 ownerId（孤儿盘点）。 */
+export async function listPortraitSuppressionOwnerIds(): Promise<string[]> {
+  const all = await readAll()
+  const owners = new Set<string>()
+  for (const rule of all) {
+    if (rule.ownerId.length > 0) {
+      owners.add(rule.ownerId)
+    }
+  }
+  return [...owners]
+}

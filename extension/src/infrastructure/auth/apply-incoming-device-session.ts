@@ -12,6 +12,7 @@ import {
   setAccountBinding
 } from '@/infrastructure/identity/local-profile-service'
 import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
+import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import type { DeviceSession } from '@/core/identity/device-session'
 
 /**
@@ -22,10 +23,12 @@ export async function applyIncomingDeviceSession(input: {
   /** 换账号时写入 AccountBinding；同账号覆盖 token 时省略 */
   bindAccountId?: string
 }): Promise<void> {
+  let accountBindingChanged = false
   if (input.bindAccountId) {
     const prevBinding = await getAccountBinding()
     if (prevBinding && prevBinding.accountId !== input.bindAccountId) {
       await recordResidualProvenance(prevBinding.accountId, 'account')
+      accountBindingChanged = true
     }
   }
 
@@ -36,6 +39,10 @@ export async function applyIncomingDeviceSession(input: {
       accountId: input.bindAccountId,
       boundAt: new Date().toISOString()
     })
+  }
+  // binding 账号变化：重置 sync 水位，避免沿用上一账号的 lastPushedAt
+  if (accountBindingChanged) {
+    await resetSyncPrefsToDefault()
   }
   await markAuthValidatedNow()
 }

@@ -15,6 +15,7 @@ import {
 import { sha256HexOfBytes } from '@/core/excerpt-format/sha256-hex'
 import { readZipStore } from '@/core/common/zip-store'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
+import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
 import {
   MemoryMediaBlobMetaSchema,
   MemoryMediaRefRecordSchema,
@@ -155,10 +156,41 @@ export async function importSignOutPreservationZip(
         } else {
           const currentOwnerId = await getCurrentOwnerId()
           for (const entry of indexParsed.data) {
+            // 落库前：ref 指向的摘录须在当前 owner 下存在且未软删
+            const liveRefs = []
+            for (const ref of entry.refs) {
+              const item = await memoryItemRepository.getById(ref.memoryItemId, currentOwnerId, {
+                includeDeleted: true
+              })
+              if (item == null || item.ownerId !== currentOwnerId) {
+                unresolvedImageRefs.push({
+                  ownerId: currentOwnerId,
+                  memoryItemId: ref.memoryItemId,
+                  refId: ref.id,
+                  reason: 'memory_item_missing'
+                })
+                continue
+              }
+              if (item.deletedAt != null) {
+                unresolvedImageRefs.push({
+                  ownerId: currentOwnerId,
+                  memoryItemId: ref.memoryItemId,
+                  refId: ref.id,
+                  reason: 'memory_item_soft_deleted'
+                })
+                continue
+              }
+              liveRefs.push(ref)
+            }
+            if (liveRefs.length === 0) {
+              skippedAssets += 1
+              continue
+            }
+
             const assetBytes = byPath.get(entry.relativePath)
             if (!assetBytes) {
               skippedAssets += 1
-              for (const ref of entry.refs) {
+              for (const ref of liveRefs) {
                 unresolvedImageRefs.push({
                   ownerId: currentOwnerId,
                   memoryItemId: ref.memoryItemId,
@@ -170,7 +202,7 @@ export async function importSignOutPreservationZip(
             }
             if (assetBytes.byteLength !== entry.blob.byteSize) {
               skippedAssets += 1
-              for (const ref of entry.refs) {
+              for (const ref of liveRefs) {
                 unresolvedImageRefs.push({
                   ownerId: currentOwnerId,
                   memoryItemId: ref.memoryItemId,
@@ -184,7 +216,7 @@ export async function importSignOutPreservationZip(
             const actualSha = await sha256HexOfBytes(assetBytes)
             if (actualSha !== entry.blob.sha256) {
               skippedAssets += 1
-              for (const ref of entry.refs) {
+              for (const ref of liveRefs) {
                 unresolvedImageRefs.push({
                   ownerId: currentOwnerId,
                   memoryItemId: ref.memoryItemId,
@@ -213,7 +245,7 @@ export async function importSignOutPreservationZip(
               lastAccessedAt: new Date().toISOString()
             }
 
-            const refs = entry.refs.map(ref => ({
+            const refs = liveRefs.map(ref => ({
               ...ref,
               id: buildMemoryMediaRefId(currentOwnerId, ref.memoryItemId, ref.refKey),
               ownerId: currentOwnerId,
@@ -233,7 +265,7 @@ export async function importSignOutPreservationZip(
                 relativePath: entry.relativePath,
                 error: error instanceof Error ? error.message : String(error)
               })
-              for (const ref of entry.refs) {
+              for (const ref of liveRefs) {
                 unresolvedImageRefs.push({
                   ownerId: currentOwnerId,
                   memoryItemId: ref.memoryItemId,
