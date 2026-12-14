@@ -46,7 +46,7 @@ describe('Settings 描边分组契约（三修）', () => {
     const tabs = readUi('AppSectionTabs.vue')
     const panelCss = readSettings('settings-panel.css')
 
-    expect(shared).toMatch(/--app-outlined-group-gap:\s*var\(--space-md\)/)
+    expect(shared).toMatch(/--app-outlined-group-gap:\s*var\(--space-lg\)/)
     expect(tabs).toMatch(/gap:\s*var\(--app-outlined-group-gap\)/)
     expect(tabs).toMatch(
       /\.app-section-tabs--plain\s+\.app-section-tabs__group\s*\{[\s\S]*?gap:\s*var\(--space-2xs\)/
@@ -110,18 +110,24 @@ describe('Settings 描边分组契约（三修）', () => {
     )
   })
 
-  it('字阶单调：分组标题 --text-title ≥ 行 label --text-body；禁 caption 父级', () => {
+  it('字阶单调：分组标题 --text-body ≥ 行 label --text-body（同档 OK）；禁 caption 父级', () => {
     const shared = readUi('app-outlined-group.css')
     const panelCss = readSettings('settings-panel.css')
 
     expect(shared).toMatch(
-      /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-title\)/
+      /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-body\)/
     )
     expect(shared).toMatch(
       /\.app-outlined-group__label\s*\{[\s\S]*?font-weight:\s*var\(--font-weight-semibold\)/
     )
+    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?letter-spacing:\s*0\.04em/)
+    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?padding:\s*0\s+2px/)
+    expect(shared).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?background:\s*var\(--surface\)/)
     expect(shared).not.toMatch(
       /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-caption\)/
+    )
+    expect(shared).not.toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-title\)/
     )
     expect(panelCss).toMatch(
       /\.settings-field-row__label\s*\{[\s\S]*?font-size:\s*var\(--text-body\)/
