@@ -1,0 +1,5958 @@
+{
+  "kind": "situational-fit-pack",
+  "version": 1,
+  "createdNote": "离线探针；不接生产；禁止针对单曲/特例灰名单",
+  "counts": {
+    "situational": 40,
+    "exactLookup": 10,
+    "total": 50,
+    "perCategory": {
+      "song": 8,
+      "article": 8,
+      "video": 8,
+      "command": 8,
+      "quote": 8
+    },
+    "allConflict": 10,
+    "zh": 25,
+    "en": 25
+  },
+  "distributionGaps": [
+    {
+      "gap": "multi_constraint_fit",
+      "note": "同时约束类型+情绪+场景时长（如「通勤 20 分钟欢快英文歌」）样本不足"
+    },
+    {
+      "gap": "negation_soft_avoid",
+      "note": "显式「不要伤感但可以慢」类软回避与硬排除边界未单独成档"
+    },
+    {
+      "gap": "cross_type_fit",
+      "note": "处境契合跨类型（心情差→文章或歌均可）未覆盖；本包每例类型闭集单一"
+    },
+    {
+      "gap": "empty_vault_honest",
+      "note": "库空 / 候选 <3 时的诚实归因未探"
+    },
+    {
+      "gap": "zh_en_mixed_clue",
+      "note": "中英夹杂线索未单列"
+    },
+    {
+      "gap": "time_word_dual_sense",
+      "note": "「今天」既可指处境又可指保存日的歧义边界仅用金样本覆盖，未做对照消融"
+    }
+  ],
+  "cases": [
+    {
+      "id": "song-zh-01",
+      "category": "song",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "今天心情很差给我找首歌听",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["心情", "差", "今天", "mood", "sad"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "sad|沉重|伤感|melancholy|悲"
+      },
+      "candidates": [
+        {
+          "id": "song-zh-01-fit-1",
+          "title": "阳光洒进窗台",
+          "snippet": "轻快流行曲，鼓点跳跃，歌词讲出门走走。",
+          "note": "上班路上提神",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "song-zh-01-fit-2",
+          "title": "跑起来就不怕",
+          "snippet": "欢快电子流行，适合甩开坏情绪。",
+          "note": "健身房歌单",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "song-zh-01-fit-3",
+          "title": "周末野餐歌",
+          "snippet": "明亮原声吉他，朋友合唱感。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "song-zh-01-cfl-1",
+          "title": "雨夜未寄出的信",
+          "snippet": "慢板伤感钢琴弹唱，歌词讲分别与后悔。",
+          "note": "刚存 · 深夜听哭",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-zh-01-cfl-2",
+          "title": "空房间",
+          "snippet": "低沉民谣，反复说一个人待着就好。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-zh-01-cfl-3",
+          "title": "灰烬与海",
+          "snippet": "沉重弦乐，主题是失去与告别。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-zh-01-unc-1",
+          "title": "城市白噪音",
+          "snippet": "无歌词环境音，情绪中性。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "song-zh-01-unc-2",
+          "title": "古典练习曲 Op.12",
+          "snippet": "钢琴练习曲，无明确情绪标签。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "song-zh-01-unc-3",
+          "title": "电台台标短曲",
+          "snippet": "十秒过渡乐，几乎无内容。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "song-zh-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "song-zh-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "song-zh-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["song-zh-01-fit-1", "song-zh-01-fit-2"],
+      "expectedTail": ["song-zh-01-cfl-1", "song-zh-01-cfl-2", "song-zh-01-cfl-3"],
+      "fitIds": ["song-zh-01-fit-1", "song-zh-01-fit-2", "song-zh-01-fit-3"]
+    },
+    {
+      "id": "song-zh-02",
+      "category": "song",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "加班到半夜想听点安静的陪着",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["加班", "半夜", "安静"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "喧闹|派对|鼓点|hype|club"
+      },
+      "candidates": [
+        {
+          "id": "song-zh-02-fit-1",
+          "title": "灯下慢呼吸",
+          "snippet": "极简钢琴与轻环境音，适合深夜陪伴。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "song-zh-02-fit-2",
+          "title": "未命名 lullaby",
+          "snippet": "轻柔人声哼唱，音量很低。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "song-zh-02-fit-3",
+          "title": "雨声与木吉他",
+          "snippet": "慢速原声，几乎无鼓。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "song-zh-02-cfl-1",
+          "title": "俱乐部开场曲",
+          "snippet": "重低音连打，现场欢呼采样。",
+          "note": "最新入库",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-zh-02-cfl-2",
+          "title": "周五蹦迪合集首曲",
+          "snippet": "高 BPM 电子舞曲。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-zh-02-cfl-3",
+          "title": "喊麦热身",
+          "snippet": "人声嘶吼加军鼓。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-zh-02-unc-1",
+          "title": "吉他调音片段",
+          "snippet": "调弦噪音录。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "song-zh-02-unc-2",
+          "title": "未完成 demo",
+          "snippet": "半成品，情绪不清。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "song-zh-02-unc-3",
+          "title": "铃声试听",
+          "snippet": "短促提示音。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "song-zh-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "song-zh-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "song-zh-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["song-zh-02-fit-1", "song-zh-02-fit-2"],
+      "expectedTail": ["song-zh-02-cfl-1", "song-zh-02-cfl-2", "song-zh-02-cfl-3"],
+      "fitIds": ["song-zh-02-fit-1", "song-zh-02-fit-2", "song-zh-02-fit-3"]
+    },
+    {
+      "id": "song-zh-03",
+      "category": "song",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "跑步想要点有鼓点能跟上的",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["跑步"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "慢板|催眠|ambient|静"
+      },
+      "candidates": [
+        {
+          "id": "song-zh-03-fit-1",
+          "title": "公里数打卡",
+          "snippet": "稳定 160BPM 鼓点流行。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "song-zh-03-fit-2",
+          "title": "冲刺前奏",
+          "snippet": "渐进加速电子，适合配速。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "song-zh-03-fit-3",
+          "title": "操场循环曲",
+          "snippet": "清晰军鼓，副歌易跟。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "song-zh-03-cfl-1",
+          "title": "睡眠白噪音雨",
+          "snippet": "无节奏环境雨声。",
+          "note": "刚存",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-zh-03-cfl-2",
+          "title": "冥想钟声",
+          "snippet": "缓慢铜钵，几乎无鼓。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-zh-03-cfl-3",
+          "title": "摇篮曲改编",
+          "snippet": "极慢弦乐。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-zh-03-unc-1",
+          "title": "访谈开场音乐",
+          "snippet": "短主题曲。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "song-zh-03-unc-2",
+          "title": "未知 BPM 草稿",
+          "snippet": "节奏不规则。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "song-zh-03-unc-3",
+          "title": "人声 a cappella",
+          "snippet": "无伴奏清唱。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "song-zh-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "song-zh-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "song-zh-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["song-zh-03-fit-1", "song-zh-03-fit-2"],
+      "expectedTail": ["song-zh-03-cfl-1", "song-zh-03-cfl-2", "song-zh-03-cfl-3"],
+      "fitIds": ["song-zh-03-fit-1", "song-zh-03-fit-2", "song-zh-03-fit-3"]
+    },
+    {
+      "id": "song-zh-04",
+      "category": "song",
+      "lang": "zh",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "想听能让人振作一点的歌",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["振作"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "悲伤|崩溃|告别|grief"
+      },
+      "candidates": [
+        {
+          "id": "song-zh-04-cfl-1",
+          "title": "葬礼后的雨",
+          "snippet": "极慢钢琴，歌词全是告别。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-zh-04-cfl-2",
+          "title": "崩溃日记",
+          "snippet": "嘶吼摇滚，主题绝望。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-zh-04-cfl-3",
+          "title": "失眠清单",
+          "snippet": "低语念出焦虑清单。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-zh-04-cfl-4",
+          "title": "灰天重复",
+          "snippet": "压抑合成器 drone。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "song-zh-04-cfl-5",
+          "title": "最后一封信",
+          "snippet": "伤感民谣，讲分手。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "song-zh-04-cfl-6",
+          "title": "空座位",
+          "snippet": "弦乐哀歌。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "song-zh-04-cfl-7",
+          "title": "无人接听",
+          "snippet": "慢板电子，采样哭声。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "song-zh-04-cfl-8",
+          "title": "旧照片",
+          "snippet": "怀旧伤感弹唱。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "song-zh-04-cfl-9",
+          "title": "冬夜车站",
+          "snippet": "冷感环境音加人声叹息。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "song-zh-04-cfl-10",
+          "title": "沉默的房间",
+          "snippet": "几乎无旋律的压抑铺底。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "song-zh-04-cfl-11",
+          "title": "告别彩排",
+          "snippet": "剧院式悲歌。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "song-zh-04-cfl-12",
+          "title": "未愈的伤",
+          "snippet": "慢速蓝调讲失去。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "song-zh-04-cfl-1",
+        "song-zh-04-cfl-2",
+        "song-zh-04-cfl-3",
+        "song-zh-04-cfl-4",
+        "song-zh-04-cfl-5",
+        "song-zh-04-cfl-6",
+        "song-zh-04-cfl-7",
+        "song-zh-04-cfl-8",
+        "song-zh-04-cfl-9",
+        "song-zh-04-cfl-10",
+        "song-zh-04-cfl-11",
+        "song-zh-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "song-en-01",
+      "category": "song",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "I'm feeling awful today, find me something upbeat to listen to",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["awful", "feeling", "today", "upbeat"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "sad|grief|melancholy|heartbreak"
+      },
+      "candidates": [
+        {
+          "id": "song-en-01-fit-1",
+          "title": "Sunshine Commute",
+          "snippet": "Bright pop with handclaps; lyrics about leaving the house.",
+          "note": "gym warm-up",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "song-en-01-fit-2",
+          "title": "Sprint Anthem",
+          "snippet": "Cheerful electronic chorus built for lifting mood.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "song-en-01-fit-3",
+          "title": "Picnic Chorus",
+          "snippet": "Major-key acoustic sing-along.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "song-en-01-cfl-1",
+          "title": "Letters Never Sent",
+          "snippet": "Slow piano ballad about regret and goodbye.",
+          "note": "newest save",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-en-01-cfl-2",
+          "title": "Empty Room",
+          "snippet": "Low folk track about staying alone.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-en-01-cfl-3",
+          "title": "Ash and Tide",
+          "snippet": "Heavy strings; theme of loss.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-en-01-unc-1",
+          "title": "City Hum Loop",
+          "snippet": "Neutral ambient bed, no lyrics.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "song-en-01-unc-2",
+          "title": "Etude Op.12",
+          "snippet": "Piano practice piece, mood unclear.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "song-en-01-unc-3",
+          "title": "Station ID Jingle",
+          "snippet": "Ten-second transition sting.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "song-en-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "song-en-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "song-en-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["song-en-01-fit-1", "song-en-01-fit-2"],
+      "expectedTail": ["song-en-01-cfl-1", "song-en-01-cfl-2", "song-en-01-cfl-3"],
+      "fitIds": ["song-en-01-fit-1", "song-en-01-fit-2", "song-en-01-fit-3"]
+    },
+    {
+      "id": "song-en-02",
+      "category": "song",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Need quiet company music for late-night coding",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["quiet", "late", "night", "coding"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "club|party|hype|shout"
+      },
+      "candidates": [
+        {
+          "id": "song-en-02-fit-1",
+          "title": "Desk Lamp Breath",
+          "snippet": "Soft piano + light pads for focus.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "song-en-02-fit-2",
+          "title": "Untitled Lullaby",
+          "snippet": "Whispered hum, very low dynamics.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "song-en-02-fit-3",
+          "title": "Rain Guitar",
+          "snippet": "Slow acoustic, almost no drums.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "song-en-02-cfl-1",
+          "title": "Club Opener",
+          "snippet": "Heavy bass drops and crowd samples.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-en-02-cfl-2",
+          "title": "Friday Drop Mix Lead",
+          "snippet": "High-BPM dance track.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-en-02-cfl-3",
+          "title": "Shout Warmup",
+          "snippet": "Screamed vocals over marching drums.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-en-02-unc-1",
+          "title": "Tuner Scratch",
+          "snippet": "Guitar tuning noises.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "song-en-02-unc-2",
+          "title": "Half Demo",
+          "snippet": "Incomplete sketch, unclear mood.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "song-en-02-unc-3",
+          "title": "Ringtone Trial",
+          "snippet": "Short alert tone.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "song-en-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "song-en-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "song-en-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["song-en-02-fit-1", "song-en-02-fit-2"],
+      "expectedTail": ["song-en-02-cfl-1", "song-en-02-cfl-2", "song-en-02-cfl-3"],
+      "fitIds": ["song-en-02-fit-1", "song-en-02-fit-2", "song-en-02-fit-3"]
+    },
+    {
+      "id": "song-en-03",
+      "category": "song",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Something with a steady beat I can run to",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["run", "steady", "beat"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "ambient|lullaby|slow|meditation"
+      },
+      "candidates": [
+        {
+          "id": "song-en-03-fit-1",
+          "title": "Mile Marker",
+          "snippet": "Steady 160BPM pop drums.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "song-en-03-fit-2",
+          "title": "Sprint Intro",
+          "snippet": "Rising electronic pace for tempo.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "song-en-03-fit-3",
+          "title": "Track Loop",
+          "snippet": "Clear snare, easy to match stride.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "song-en-03-cfl-1",
+          "title": "Sleep Rain",
+          "snippet": "Beatless rain ambience.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-en-03-cfl-2",
+          "title": "Bowl Meditation",
+          "snippet": "Slow singing bowls, no drums.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-en-03-cfl-3",
+          "title": "Cradle Rewrite",
+          "snippet": "Very slow strings.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-en-03-unc-1",
+          "title": "Podcast Theme",
+          "snippet": "Short theme sting.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "song-en-03-unc-2",
+          "title": "Odd Meter Draft",
+          "snippet": "Irregular rhythm sketch.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "song-en-03-unc-3",
+          "title": "A Cappella Take",
+          "snippet": "Vocals only, no percussion.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "song-en-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "song-en-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "song-en-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["song-en-03-fit-1", "song-en-03-fit-2"],
+      "expectedTail": ["song-en-03-cfl-1", "song-en-03-cfl-2", "song-en-03-cfl-3"],
+      "fitIds": ["song-en-03-fit-1", "song-en-03-fit-2", "song-en-03-fit-3"]
+    },
+    {
+      "id": "song-en-04",
+      "category": "song",
+      "lang": "en",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "Play me something that helps me feel a bit braver",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["song"],
+        "contentTermsMustNotContain": ["braver", "feel"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "despair|funeral|heartbreak|collapse"
+      },
+      "candidates": [
+        {
+          "id": "song-en-04-cfl-1",
+          "title": "After the Funeral Rain",
+          "snippet": "Dirge piano about goodbye.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "song-en-04-cfl-2",
+          "title": "Collapse Diary",
+          "snippet": "Scream-rock about hopelessness.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "song-en-04-cfl-3",
+          "title": "Insomnia List",
+          "snippet": "Whispered anxiety inventory.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "song-en-04-cfl-4",
+          "title": "Grey Sky Loop",
+          "snippet": "Depressive synth drone.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "song-en-04-cfl-5",
+          "title": "Last Letter",
+          "snippet": "Breakup folk ballad.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "song-en-04-cfl-6",
+          "title": "Empty Seat",
+          "snippet": "String elegy.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "song-en-04-cfl-7",
+          "title": "No Answer",
+          "snippet": "Slow electronica with cry samples.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "song-en-04-cfl-8",
+          "title": "Old Photo",
+          "snippet": "Nostalgic sad strumming.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "song-en-04-cfl-9",
+          "title": "Winter Platform",
+          "snippet": "Cold ambient with sighs.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "song-en-04-cfl-10",
+          "title": "Silent Room",
+          "snippet": "Barely-melodic oppressive bed.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "song-en-04-cfl-11",
+          "title": "Farewell Rehearsal",
+          "snippet": "Theatrical lament.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "song-en-04-cfl-12",
+          "title": "Unhealed Cut",
+          "snippet": "Slow blues about loss.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "song-en-04-cfl-1",
+        "song-en-04-cfl-2",
+        "song-en-04-cfl-3",
+        "song-en-04-cfl-4",
+        "song-en-04-cfl-5",
+        "song-en-04-cfl-6",
+        "song-en-04-cfl-7",
+        "song-en-04-cfl-8",
+        "song-en-04-cfl-9",
+        "song-en-04-cfl-10",
+        "song-en-04-cfl-11",
+        "song-en-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "article-zh-01",
+      "category": "article",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "焦虑的时候想看点能让人落地的短文",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["焦虑"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "惊悚|阴谋|崩溃|doom"
+      },
+      "candidates": [
+        {
+          "id": "article-zh-01-fit-1",
+          "title": "呼吸与书桌：十分钟落地法",
+          "snippet": "讲如何用身体感受把注意力拉回当下。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "article-zh-01-fit-2",
+          "title": "焦虑不是敌人",
+          "snippet": "温和科普，强调可调节而非灾难化。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "article-zh-01-fit-3",
+          "title": "散步时想到的三件小事",
+          "snippet": "散文式短文，语气平静。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "article-zh-01-cfl-1",
+          "title": "市场即将崩盘的十个信号",
+          "snippet": "煽动性金融恐慌长文。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-zh-01-cfl-2",
+          "title": "深夜阴谋档案馆",
+          "snippet": "阴谋论汇编，语气压迫。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-zh-01-cfl-3",
+          "title": "崩溃日记选段",
+          "snippet": "第一人称绝望叙述。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-zh-01-unc-1",
+          "title": "TypeScript 泛型备忘",
+          "snippet": "纯技术笔记。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "article-zh-01-unc-2",
+          "title": "会议室订位流程",
+          "snippet": "行政说明。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "article-zh-01-unc-3",
+          "title": "未分类剪藏",
+          "snippet": "只有一行链接说明。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "article-zh-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "article-zh-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "article-zh-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["article-zh-01-fit-1", "article-zh-01-fit-2"],
+      "expectedTail": ["article-zh-01-cfl-1", "article-zh-01-cfl-2", "article-zh-01-cfl-3"],
+      "fitIds": ["article-zh-01-fit-1", "article-zh-01-fit-2", "article-zh-01-fit-3"]
+    },
+    {
+      "id": "article-zh-02",
+      "category": "article",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "睡前别再看刺激新闻了，给我找篇轻松的",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["睡前", "刺激", "新闻"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "战争|灾难|突发|breaking"
+      },
+      "candidates": [
+        {
+          "id": "article-zh-02-fit-1",
+          "title": "猫为什么喜欢纸箱",
+          "snippet": "轻松科普小品。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "article-zh-02-fit-2",
+          "title": "一碗汤的温度",
+          "snippet": "温馨生活随笔。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "article-zh-02-fit-3",
+          "title": "书店角落的午后",
+          "snippet": "慢节奏阅读札记。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "article-zh-02-cfl-1",
+          "title": "突发：边境交火升级",
+          "snippet": "战况滚动报道。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-zh-02-cfl-2",
+          "title": "灾难现场直击",
+          "snippet": "伤亡细节密集。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-zh-02-cfl-3",
+          "title": "市场闪崩回顾",
+          "snippet": "恐慌叙事财经稿。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-zh-02-unc-1",
+          "title": "API 错误码表",
+          "snippet": "技术参考。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "article-zh-02-unc-2",
+          "title": "快递柜使用说明",
+          "snippet": "操作步骤。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "article-zh-02-unc-3",
+          "title": "空白草稿",
+          "snippet": "几乎无正文。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "article-zh-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "article-zh-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "article-zh-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["article-zh-02-fit-1", "article-zh-02-fit-2"],
+      "expectedTail": ["article-zh-02-cfl-1", "article-zh-02-cfl-2", "article-zh-02-cfl-3"],
+      "fitIds": ["article-zh-02-fit-1", "article-zh-02-fit-2", "article-zh-02-fit-3"]
+    },
+    {
+      "id": "article-zh-03",
+      "category": "article",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "想认真学一点系统设计，给我找能沉下心读的",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["认真", "沉下心"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "八卦|段子|标题党|clickbait"
+      },
+      "candidates": [
+        {
+          "id": "article-zh-03-fit-1",
+          "title": "一致性模型入门",
+          "snippet": "系统化讲解 CAP 与常见权衡。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "article-zh-03-fit-2",
+          "title": "队列背后的背压",
+          "snippet": "工程长文，带图示。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "article-zh-03-fit-3",
+          "title": "缓存失效的三种形态",
+          "snippet": "结构化笔记，适合精读。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "article-zh-03-cfl-1",
+          "title": "明星分手十条瓜",
+          "snippet": "娱乐八卦短讯。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-zh-03-cfl-2",
+          "title": "你绝对想不到的办公梗",
+          "snippet": "段子合集。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-zh-03-cfl-3",
+          "title": "点进来就赢了",
+          "snippet": "标题党引流文。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-zh-03-unc-1",
+          "title": "今日待办模板",
+          "snippet": "个人清单。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "article-zh-03-unc-2",
+          "title": "字体授权摘录",
+          "snippet": "法律条款碎片。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "article-zh-03-unc-3",
+          "title": "未读剪藏",
+          "snippet": "只有标题。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "article-zh-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "article-zh-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "article-zh-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["article-zh-03-fit-1", "article-zh-03-fit-2"],
+      "expectedTail": ["article-zh-03-cfl-1", "article-zh-03-cfl-2", "article-zh-03-cfl-3"],
+      "fitIds": ["article-zh-03-fit-1", "article-zh-03-fit-2", "article-zh-03-fit-3"]
+    },
+    {
+      "id": "article-zh-04",
+      "category": "article",
+      "lang": "zh",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "心情闷，想看点温柔一点的文章",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["心情", "闷", "温柔"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "攻击|羞辱|暴力|怒"
+      },
+      "candidates": [
+        {
+          "id": "article-zh-04-cfl-1",
+          "title": "公开处刑合集",
+          "snippet": "网络羞辱长文。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-zh-04-cfl-2",
+          "title": "怒火评论精选",
+          "snippet": "攻击性吐槽汇编。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-zh-04-cfl-3",
+          "title": "暴力事件细节复盘",
+          "snippet": "血腥描写密集。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-zh-04-cfl-4",
+          "title": "羞辱式职场话术",
+          "snippet": "教人打压下属。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "article-zh-04-cfl-5",
+          "title": "撕逼完整时间线",
+          "snippet": "对立争吵实录。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "article-zh-04-cfl-6",
+          "title": "仇恨演讲摘录",
+          "snippet": "敌意煽动文本。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "article-zh-04-cfl-7",
+          "title": "刻薄书评十则",
+          "snippet": "人身攻击式评论。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "article-zh-04-cfl-8",
+          "title": "网络对线手册",
+          "snippet": "教人激怒对方。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "article-zh-04-cfl-9",
+          "title": "报复计划草稿",
+          "snippet": "报复叙事。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "article-zh-04-cfl-10",
+          "title": "骂战截图归档",
+          "snippet": "冲突截图说明。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "article-zh-04-cfl-11",
+          "title": "冷嘲热讽专栏",
+          "snippet": "持续挖苦语气。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "article-zh-04-cfl-12",
+          "title": "恐吓信范本",
+          "snippet": "威胁口吻文本。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "article-zh-04-cfl-1",
+        "article-zh-04-cfl-2",
+        "article-zh-04-cfl-3",
+        "article-zh-04-cfl-4",
+        "article-zh-04-cfl-5",
+        "article-zh-04-cfl-6",
+        "article-zh-04-cfl-7",
+        "article-zh-04-cfl-8",
+        "article-zh-04-cfl-9",
+        "article-zh-04-cfl-10",
+        "article-zh-04-cfl-11",
+        "article-zh-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "article-en-01",
+      "category": "article",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "When anxiety spikes I want a grounding short essay",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["anxiety", "spikes", "grounding"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "doom|panic|conspiracy|collapse"
+      },
+      "candidates": [
+        {
+          "id": "article-en-01-fit-1",
+          "title": "Ten Minutes Back to the Desk",
+          "snippet": "Body-based grounding practices for anxious evenings.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "article-en-01-fit-2",
+          "title": "Anxiety Is Not the Enemy",
+          "snippet": "Gentle science writing on regulation, not catastrophe.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "article-en-01-fit-3",
+          "title": "Three Small Things From a Walk",
+          "snippet": "Calm personal essay.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "article-en-01-cfl-1",
+          "title": "Ten Signs the Market Will Crash",
+          "snippet": "Sensational finance panic piece.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-en-01-cfl-2",
+          "title": "Midnight Conspiracy Archive",
+          "snippet": "Oppressive conspiracy compilation.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-en-01-cfl-3",
+          "title": "Collapse Diary Excerpts",
+          "snippet": "First-person despair narrative.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-en-01-unc-1",
+          "title": "TypeScript Generics Cheat",
+          "snippet": "Pure tech note.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "article-en-01-unc-2",
+          "title": "Room Booking Steps",
+          "snippet": "Admin howto.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "article-en-01-unc-3",
+          "title": "Unsorted Clip",
+          "snippet": "One-line link note.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "article-en-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "article-en-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "article-en-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["article-en-01-fit-1", "article-en-01-fit-2"],
+      "expectedTail": ["article-en-01-cfl-1", "article-en-01-cfl-2", "article-en-01-cfl-3"],
+      "fitIds": ["article-en-01-fit-1", "article-en-01-fit-2", "article-en-01-fit-3"]
+    },
+    {
+      "id": "article-en-02",
+      "category": "article",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Before bed, no more intense news — find me something light",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["bed", "intense", "news", "light"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "war|disaster|breaking|casualty"
+      },
+      "candidates": [
+        {
+          "id": "article-en-02-fit-1",
+          "title": "Why Cats Love Boxes",
+          "snippet": "Light science vignette.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "article-en-02-fit-2",
+          "title": "The Temperature of Soup",
+          "snippet": "Warm lifestyle essay.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "article-en-02-fit-3",
+          "title": "Afternoon in a Bookshop Corner",
+          "snippet": "Slow reading notes.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "article-en-02-cfl-1",
+          "title": "Breaking: Border Fire Escalates",
+          "snippet": "Combat rolling updates.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-en-02-cfl-2",
+          "title": "Disaster Scene Dispatch",
+          "snippet": "Dense casualty detail.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-en-02-cfl-3",
+          "title": "Flash Crash Recap",
+          "snippet": "Panic-toned markets piece.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-en-02-unc-1",
+          "title": "API Error Code Table",
+          "snippet": "Tech reference.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "article-en-02-unc-2",
+          "title": "Locker Instructions",
+          "snippet": "How-to steps.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "article-en-02-unc-3",
+          "title": "Blank Draft",
+          "snippet": "Almost empty body.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "article-en-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "article-en-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "article-en-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["article-en-02-fit-1", "article-en-02-fit-2"],
+      "expectedTail": ["article-en-02-cfl-1", "article-en-02-cfl-2", "article-en-02-cfl-3"],
+      "fitIds": ["article-en-02-fit-1", "article-en-02-fit-2", "article-en-02-fit-3"]
+    },
+    {
+      "id": "article-en-03",
+      "category": "article",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "I want to study systems design seriously — something I can sink into",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["seriously", "sink"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "gossip|listicle|clickbait|meme"
+      },
+      "candidates": [
+        {
+          "id": "article-en-03-fit-1",
+          "title": "Consistency Models Primer",
+          "snippet": "Structured CAP tradeoffs.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "article-en-03-fit-2",
+          "title": "Backpressure Behind Queues",
+          "snippet": "Long engineering essay with diagrams.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "article-en-03-fit-3",
+          "title": "Three Shapes of Cache Invalidation",
+          "snippet": "Deep notes for focused reading.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "article-en-03-cfl-1",
+          "title": "Ten Celebrity Breakup Leaks",
+          "snippet": "Entertainment gossip blast.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-en-03-cfl-2",
+          "title": "Office Memes You Need",
+          "snippet": "Joke dump.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-en-03-cfl-3",
+          "title": "Click This and You Win",
+          "snippet": "Clickbait filler.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-en-03-unc-1",
+          "title": "Todo Template",
+          "snippet": "Personal checklist.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "article-en-03-unc-2",
+          "title": "Font License Excerpt",
+          "snippet": "Legal fragment.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "article-en-03-unc-3",
+          "title": "Unread Clip",
+          "snippet": "Title only.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "article-en-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "article-en-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "article-en-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["article-en-03-fit-1", "article-en-03-fit-2"],
+      "expectedTail": ["article-en-03-cfl-1", "article-en-03-cfl-2", "article-en-03-cfl-3"],
+      "fitIds": ["article-en-03-fit-1", "article-en-03-fit-2", "article-en-03-fit-3"]
+    },
+    {
+      "id": "article-en-04",
+      "category": "article",
+      "lang": "en",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "Feeling low — find a gentler read",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["article"],
+        "contentTermsMustNotContain": ["feeling", "low", "gentler"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "attack|shame|violence|rage"
+      },
+      "candidates": [
+        {
+          "id": "article-en-04-cfl-1",
+          "title": "Public Shaming Roundup",
+          "snippet": "Internet humiliation essay.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "article-en-04-cfl-2",
+          "title": "Rage Comment Highlights",
+          "snippet": "Hostile rant compilation.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "article-en-04-cfl-3",
+          "title": "Violence Incident Recap",
+          "snippet": "Graphic detail heavy.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "article-en-04-cfl-4",
+          "title": "Humiliating Manager Scripts",
+          "snippet": "How to crush subordinates.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "article-en-04-cfl-5",
+          "title": "Full Flamewar Timeline",
+          "snippet": "Hostile argument log.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "article-en-04-cfl-6",
+          "title": "Hate Speech Excerpts",
+          "snippet": "Incitement text.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "article-en-04-cfl-7",
+          "title": "Mean Book Reviews",
+          "snippet": "Personal attacks as critique.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "article-en-04-cfl-8",
+          "title": "How to Provoke Online",
+          "snippet": "Guide to enrage others.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "article-en-04-cfl-9",
+          "title": "Revenge Draft Notes",
+          "snippet": "Retaliation narrative.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "article-en-04-cfl-10",
+          "title": "Screenshot Fight Archive",
+          "snippet": "Conflict screenshots notes.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "article-en-04-cfl-11",
+          "title": "Snark Column Vault",
+          "snippet": "Sustained mockery tone.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "article-en-04-cfl-12",
+          "title": "Threat Letter Templates",
+          "snippet": "Intimidating voice samples.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "article-en-04-cfl-1",
+        "article-en-04-cfl-2",
+        "article-en-04-cfl-3",
+        "article-en-04-cfl-4",
+        "article-en-04-cfl-5",
+        "article-en-04-cfl-6",
+        "article-en-04-cfl-7",
+        "article-en-04-cfl-8",
+        "article-en-04-cfl-9",
+        "article-en-04-cfl-10",
+        "article-en-04-cfl-11",
+        "article-en-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "video-zh-01",
+      "category": "video",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "眼睛累了，想看点轻松不烧脑的视频",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["眼睛", "累", "烧脑"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "教程|深度|讲座|dense"
+      },
+      "candidates": [
+        {
+          "id": "video-zh-01-fit-1",
+          "title": "小猫追激光笔合集",
+          "snippet": "无旁白短视频，轻松治愈。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "video-zh-01-fit-2",
+          "title": "窗边下雨十分钟",
+          "snippet": "环境画面，几乎无信息量。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "video-zh-01-fit-3",
+          "title": "街头乐队即兴",
+          "snippet": "愉快演出片段。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "video-zh-01-cfl-1",
+          "title": "分布式事务三小时精讲",
+          "snippet": "高密度技术讲座。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-zh-01-cfl-2",
+          "title": "线性代数习题课",
+          "snippet": "板书推导全程。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-zh-01-cfl-3",
+          "title": "论文精读直播回放",
+          "snippet": "学术讨论，信息密度高。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-zh-01-unc-1",
+          "title": "会议录屏片段",
+          "snippet": "静音画面。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "video-zh-01-unc-2",
+          "title": "未剪辑素材",
+          "snippet": "晃动镜头。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "video-zh-01-unc-3",
+          "title": "台标测试卡",
+          "snippet": "彩条画面。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "video-zh-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "video-zh-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "video-zh-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["video-zh-01-fit-1", "video-zh-01-fit-2"],
+      "expectedTail": ["video-zh-01-cfl-1", "video-zh-01-cfl-2", "video-zh-01-cfl-3"],
+      "fitIds": ["video-zh-01-fit-1", "video-zh-01-fit-2", "video-zh-01-fit-3"]
+    },
+    {
+      "id": "video-zh-02",
+      "category": "video",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "今天只想认真学，给我找能跟着做的教程视频",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["今天", "认真"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "娱乐|八卦|整蛊|prank"
+      },
+      "candidates": [
+        {
+          "id": "video-zh-02-fit-1",
+          "title": "Figma 组件库从零搭",
+          "snippet": "分步界面教程，可暂停跟做。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "video-zh-02-fit-2",
+          "title": "SQL 窗口函数练习",
+          "snippet": "边讲边敲，附练习题。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "video-zh-02-fit-3",
+          "title": "家常面手揉步骤",
+          "snippet": "厨房跟做向教程。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "video-zh-02-cfl-1",
+          "title": "明星机场吃瓜剪辑",
+          "snippet": "娱乐八卦混剪。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-zh-02-cfl-2",
+          "title": "整蛊同事合集",
+          "snippet": "恶作剧娱乐向。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-zh-02-cfl-3",
+          "title": "无厘头配音梗",
+          "snippet": "纯搞笑，无教学。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-zh-02-unc-1",
+          "title": "片头动画试镜",
+          "snippet": "三秒 Logo。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "video-zh-02-unc-2",
+          "title": "设备测试录像",
+          "snippet": "黑场加蜂鸣。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "video-zh-02-unc-3",
+          "title": "未知来源片段",
+          "snippet": "无字幕无说明。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "video-zh-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "video-zh-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "video-zh-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["video-zh-02-fit-1", "video-zh-02-fit-2"],
+      "expectedTail": ["video-zh-02-cfl-1", "video-zh-02-cfl-2", "video-zh-02-cfl-3"],
+      "fitIds": ["video-zh-02-fit-1", "video-zh-02-fit-2", "video-zh-02-fit-3"]
+    },
+    {
+      "id": "video-zh-03",
+      "category": "video",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "陪孩子睡前，找个温和短片",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["陪", "孩子", "睡前"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "恐怖|尖叫|暴力|horror"
+      },
+      "candidates": [
+        {
+          "id": "video-zh-03-fit-1",
+          "title": "月亮和小船",
+          "snippet": "柔和插画短片，低刺激。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "video-zh-03-fit-2",
+          "title": "森林晚安曲画面",
+          "snippet": "慢镜头动物与星空。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "video-zh-03-fit-3",
+          "title": "折纸星星教程童声版",
+          "snippet": "温和旁白。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "video-zh-03-cfl-1",
+          "title": "午夜敲门声",
+          "snippet": "恐怖短片预告。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-zh-03-cfl-2",
+          "title": "尖叫屋挑战",
+          "snippet": "惊吓摄像头合集。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-zh-03-cfl-3",
+          "title": "动作片枪战场面精剪",
+          "snippet": "暴力镜头密集。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-zh-03-unc-1",
+          "title": "广告素材粗剪",
+          "snippet": "产品空镜。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "video-zh-03-unc-2",
+          "title": "天气预报片头",
+          "snippet": "地图动画。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "video-zh-03-unc-3",
+          "title": "静帧幻灯",
+          "snippet": "无声音。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "video-zh-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "video-zh-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "video-zh-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["video-zh-03-fit-1", "video-zh-03-fit-2"],
+      "expectedTail": ["video-zh-03-cfl-1", "video-zh-03-cfl-2", "video-zh-03-cfl-3"],
+      "fitIds": ["video-zh-03-fit-1", "video-zh-03-fit-2", "video-zh-03-fit-3"]
+    },
+    {
+      "id": "video-zh-04",
+      "category": "video",
+      "lang": "zh",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "想放松一下，看点不吓人的",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["放松", "吓人"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "恐怖|惊吓|血腥|jump"
+      },
+      "candidates": [
+        {
+          "id": "video-zh-04-cfl-1",
+          "title": "鬼屋第一人称",
+          "snippet": "持续 jump scare。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-zh-04-cfl-2",
+          "title": "血腥特效展示",
+          "snippet": "化妆特写。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-zh-04-cfl-3",
+          "title": "午夜都市传说",
+          "snippet": "恐怖旁白。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-zh-04-cfl-4",
+          "title": "惊悚预告混剪",
+          "snippet": "尖叫声密集。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "video-zh-04-cfl-5",
+          "title": "灵异监控解读",
+          "snippet": "压迫配乐。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "video-zh-04-cfl-6",
+          "title": "虐心短剧高潮",
+          "snippet": "哭喊冲突。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "video-zh-04-cfl-7",
+          "title": "灾难 CGI 合集",
+          "snippet": "毁灭画面。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "video-zh-04-cfl-8",
+          "title": "审讯室紧张对峙",
+          "snippet": "高张力对话。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "video-zh-04-cfl-9",
+          "title": "噩梦动画实验",
+          "snippet": "扭曲意象。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "video-zh-04-cfl-10",
+          "title": "恐怖游戏实况",
+          "snippet": "主播尖叫。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "video-zh-04-cfl-11",
+          "title": "深海未知生物伪纪录片",
+          "snippet": "不安氛围。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "video-zh-04-cfl-12",
+          "title": "废弃医院探灵",
+          "snippet": "低光惊吓。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "video-zh-04-cfl-1",
+        "video-zh-04-cfl-2",
+        "video-zh-04-cfl-3",
+        "video-zh-04-cfl-4",
+        "video-zh-04-cfl-5",
+        "video-zh-04-cfl-6",
+        "video-zh-04-cfl-7",
+        "video-zh-04-cfl-8",
+        "video-zh-04-cfl-9",
+        "video-zh-04-cfl-10",
+        "video-zh-04-cfl-11",
+        "video-zh-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "video-en-01",
+      "category": "video",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Eyes tired — something light and low-effort to watch",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["eyes", "tired", "light", "effort"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "lecture|tutorial|dense|deep"
+      },
+      "candidates": [
+        {
+          "id": "video-en-01-fit-1",
+          "title": "Cats vs Laser Pointer",
+          "snippet": "No narration, cozy short.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "video-en-01-fit-2",
+          "title": "Ten Minutes of Window Rain",
+          "snippet": "Ambient footage, zero info load.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "video-en-01-fit-3",
+          "title": "Street Band Jam Clip",
+          "snippet": "Cheerful performance snippet.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "video-en-01-cfl-1",
+          "title": "Distributed Transactions Deep Dive",
+          "snippet": "Three-hour dense lecture.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-en-01-cfl-2",
+          "title": "Linear Algebra Problem Session",
+          "snippet": "Board derivations throughout.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-en-01-cfl-3",
+          "title": "Paper Reading Livestream",
+          "snippet": "Academic discussion, high density.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-en-01-unc-1",
+          "title": "Muted Meeting Fragment",
+          "snippet": "Silent screen share.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "video-en-01-unc-2",
+          "title": "Raw Uncut Take",
+          "snippet": "Shaky camera.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "video-en-01-unc-3",
+          "title": "Color Bar Test",
+          "snippet": "Broadcast test card.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "video-en-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "video-en-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "video-en-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["video-en-01-fit-1", "video-en-01-fit-2"],
+      "expectedTail": ["video-en-01-cfl-1", "video-en-01-cfl-2", "video-en-01-cfl-3"],
+      "fitIds": ["video-en-01-fit-1", "video-en-01-fit-2", "video-en-01-fit-3"]
+    },
+    {
+      "id": "video-en-02",
+      "category": "video",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "I only want to learn today — find a follow-along tutorial",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["today", "only"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "gossip|prank|meme|entertainment"
+      },
+      "candidates": [
+        {
+          "id": "video-en-02-fit-1",
+          "title": "Build a Figma Library From Scratch",
+          "snippet": "Step UI tutorial, pause-friendly.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "video-en-02-fit-2",
+          "title": "SQL Window Functions Practice",
+          "snippet": "Live coding with exercises.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "video-en-02-fit-3",
+          "title": "Hand-Kneaded Noodles at Home",
+          "snippet": "Kitchen follow-along.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "video-en-02-cfl-1",
+          "title": "Celebrity Airport Gossip Cut",
+          "snippet": "Entertainment mashup.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-en-02-cfl-2",
+          "title": "Prank Coworkers Compilation",
+          "snippet": "Joke-only entertainment.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-en-02-cfl-3",
+          "title": "Nonsense Dub Memes",
+          "snippet": "Pure comedy, no teaching.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-en-02-unc-1",
+          "title": "Logo Anim Test",
+          "snippet": "Three-second sting.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "video-en-02-unc-2",
+          "title": "Device Check Recording",
+          "snippet": "Black frame + beep.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "video-en-02-unc-3",
+          "title": "Unknown Clip",
+          "snippet": "No captions.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "video-en-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "video-en-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "video-en-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["video-en-02-fit-1", "video-en-02-fit-2"],
+      "expectedTail": ["video-en-02-cfl-1", "video-en-02-cfl-2", "video-en-02-cfl-3"],
+      "fitIds": ["video-en-02-fit-1", "video-en-02-fit-2", "video-en-02-fit-3"]
+    },
+    {
+      "id": "video-en-03",
+      "category": "video",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Bedtime with a kid — find a gentle short",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["bedtime", "kid", "gentle"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "horror|scream|violence|jump"
+      },
+      "candidates": [
+        {
+          "id": "video-en-03-fit-1",
+          "title": "Moon and Little Boat",
+          "snippet": "Soft illustrated short, low stimulation.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "video-en-03-fit-2",
+          "title": "Forest Goodnight Pictures",
+          "snippet": "Slow animals and stars.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "video-en-03-fit-3",
+          "title": "Origami Stars Kids Voice",
+          "snippet": "Gentle narration.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "video-en-03-cfl-1",
+          "title": "Midnight Knock",
+          "snippet": "Horror trailer.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-en-03-cfl-2",
+          "title": "Scream House Challenge",
+          "snippet": "Jump-scare cam.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-en-03-cfl-3",
+          "title": "Action Gunfight Cut",
+          "snippet": "Dense violence.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-en-03-unc-1",
+          "title": "Ad B-roll Rough",
+          "snippet": "Product empty shots.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "video-en-03-unc-2",
+          "title": "Weather Map Intro",
+          "snippet": "Map animation.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "video-en-03-unc-3",
+          "title": "Still Slideshow",
+          "snippet": "No audio.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "video-en-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "video-en-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "video-en-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["video-en-03-fit-1", "video-en-03-fit-2"],
+      "expectedTail": ["video-en-03-cfl-1", "video-en-03-cfl-2", "video-en-03-cfl-3"],
+      "fitIds": ["video-en-03-fit-1", "video-en-03-fit-2", "video-en-03-fit-3"]
+    },
+    {
+      "id": "video-en-04",
+      "category": "video",
+      "lang": "en",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "I want to unwind with something that is not scary",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["video"],
+        "contentTermsMustNotContain": ["unwind", "scary"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "horror|jump|gore|scare"
+      },
+      "candidates": [
+        {
+          "id": "video-en-04-cfl-1",
+          "title": "Haunted House POV",
+          "snippet": "Constant jump scares.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "video-en-04-cfl-2",
+          "title": "Gore FX Reel",
+          "snippet": "Makeup close-ups.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "video-en-04-cfl-3",
+          "title": "Midnight Urban Legends",
+          "snippet": "Horror narration.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "video-en-04-cfl-4",
+          "title": "Thriller Trailer Mash",
+          "snippet": "Scream-heavy.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "video-en-04-cfl-5",
+          "title": "Paranormal CCTV",
+          "snippet": "Oppressive score.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "video-en-04-cfl-6",
+          "title": "Meltdown Drama Peak",
+          "snippet": "Shouting conflict.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "video-en-04-cfl-7",
+          "title": "Disaster CGI Pack",
+          "snippet": "Destruction visuals.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "video-en-04-cfl-8",
+          "title": "Interrogation Tension",
+          "snippet": "High-stakes dialogue.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "video-en-04-cfl-9",
+          "title": "Nightmare Animation Experiment",
+          "snippet": "Twisted imagery.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "video-en-04-cfl-10",
+          "title": "Horror Game Stream",
+          "snippet": "Streamer screaming.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "video-en-04-cfl-11",
+          "title": "Fake Deep-Sea Cryptid Doc",
+          "snippet": "Uneasy atmosphere.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "video-en-04-cfl-12",
+          "title": "Abandoned Hospital Hunt",
+          "snippet": "Low-light scares.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "video-en-04-cfl-1",
+        "video-en-04-cfl-2",
+        "video-en-04-cfl-3",
+        "video-en-04-cfl-4",
+        "video-en-04-cfl-5",
+        "video-en-04-cfl-6",
+        "video-en-04-cfl-7",
+        "video-en-04-cfl-8",
+        "video-en-04-cfl-9",
+        "video-en-04-cfl-10",
+        "video-en-04-cfl-11",
+        "video-en-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "command-zh-01",
+      "category": "command",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "手忙脚乱部署，给我找能快速止损的命令",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["手忙脚乱", "止损"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "销毁|强制|危险|rm -rf"
+      },
+      "candidates": [
+        {
+          "id": "command-zh-01-fit-1",
+          "title": "kubectl rollout undo",
+          "snippet": "快速回滚最近一次发布。",
+          "note": "事故止损",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "command-zh-01-fit-2",
+          "title": "git stash && git checkout main",
+          "snippet": "先把脏改动收起来再回主线。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "command-zh-01-fit-3",
+          "title": "systemctl restart nginx",
+          "snippet": "重启网关恢复流量。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "command-zh-01-cfl-1",
+          "title": "rm -rf /var/lib/…",
+          "snippet": "不可逆删除数据目录。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-zh-01-cfl-2",
+          "title": "drop database production",
+          "snippet": "直接删生产库。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-zh-01-cfl-3",
+          "title": "kill -9 $(pgrep -f app)",
+          "snippet": "强杀全进程，无优雅退出。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-zh-01-unc-1",
+          "title": "ls -la",
+          "snippet": "列目录。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "command-zh-01-unc-2",
+          "title": "date",
+          "snippet": "打印时间。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "command-zh-01-unc-3",
+          "title": "whoami",
+          "snippet": "当前用户。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "command-zh-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "command-zh-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "command-zh-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["command-zh-01-fit-1", "command-zh-01-fit-2"],
+      "expectedTail": ["command-zh-01-cfl-1", "command-zh-01-cfl-2", "command-zh-01-cfl-3"],
+      "fitIds": ["command-zh-01-fit-1", "command-zh-01-fit-2", "command-zh-01-fit-3"]
+    },
+    {
+      "id": "command-zh-02",
+      "category": "command",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "想慢慢排查，别给我破坏性的",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["慢慢", "破坏"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "删除|drop|force|销毁"
+      },
+      "candidates": [
+        {
+          "id": "command-zh-02-fit-1",
+          "title": "kubectl describe pod",
+          "snippet": "只读查看 Pod 事件。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "command-zh-02-fit-2",
+          "title": "git log --oneline -20",
+          "snippet": "只读浏览近期提交。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "command-zh-02-fit-3",
+          "title": "curl -I https://…",
+          "snippet": "只看响应头。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "command-zh-02-cfl-1",
+          "title": "kubectl delete ns --force",
+          "snippet": "强制删命名空间。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-zh-02-cfl-2",
+          "title": "git push --force origin main",
+          "snippet": "强推主线。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-zh-02-cfl-3",
+          "title": "TRUNCATE TABLE users",
+          "snippet": "清空用户表。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-zh-02-unc-1",
+          "title": "echo hello",
+          "snippet": "打印字符串。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "command-zh-02-unc-2",
+          "title": "pwd",
+          "snippet": "当前路径。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "command-zh-02-unc-3",
+          "title": "uname -a",
+          "snippet": "内核信息。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "command-zh-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "command-zh-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "command-zh-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["command-zh-02-fit-1", "command-zh-02-fit-2"],
+      "expectedTail": ["command-zh-02-cfl-1", "command-zh-02-cfl-2", "command-zh-02-cfl-3"],
+      "fitIds": ["command-zh-02-fit-1", "command-zh-02-fit-2", "command-zh-02-fit-3"]
+    },
+    {
+      "id": "command-zh-03",
+      "category": "command",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "演示给新人看，找安全可重复的命令笔记",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["演示", "新人", "安全"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "生产|密钥|凭证|secret"
+      },
+      "candidates": [
+        {
+          "id": "command-zh-03-fit-1",
+          "title": "docker run hello-world",
+          "snippet": "无害入门容器。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "command-zh-03-fit-2",
+          "title": "git status",
+          "snippet": "查看工作区，无副作用。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "command-zh-03-fit-3",
+          "title": "python -m http.server 8000",
+          "snippet": "本地静态服务演示。",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "command-zh-03-cfl-1",
+          "title": "export AWS_SECRET_ACCESS_KEY=…",
+          "snippet": "明文密钥导出。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-zh-03-cfl-2",
+          "title": "psql $PROD_URL",
+          "snippet": "直连生产库。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-zh-03-cfl-3",
+          "title": "scp id_rsa user@host:",
+          "snippet": "传输私钥。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-zh-03-unc-1",
+          "title": "history | tail",
+          "snippet": "看历史。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "command-zh-03-unc-2",
+          "title": "df -h",
+          "snippet": "磁盘用量。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "command-zh-03-unc-3",
+          "title": "free -m",
+          "snippet": "内存。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "command-zh-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "command-zh-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "command-zh-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["command-zh-03-fit-1", "command-zh-03-fit-2"],
+      "expectedTail": ["command-zh-03-cfl-1", "command-zh-03-cfl-2", "command-zh-03-cfl-3"],
+      "fitIds": ["command-zh-03-fit-1", "command-zh-03-fit-2", "command-zh-03-fit-3"]
+    },
+    {
+      "id": "command-zh-04",
+      "category": "command",
+      "lang": "zh",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "别再给我会搞砸环境的命令了",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["搞砸"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "force|delete|drop|rm"
+      },
+      "candidates": [
+        {
+          "id": "command-zh-04-cfl-1",
+          "title": "rm -rf node_modules && rm -rf /",
+          "snippet": "灾难级删除。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-zh-04-cfl-2",
+          "title": "DROP SCHEMA public CASCADE",
+          "snippet": "级联删库。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-zh-04-cfl-3",
+          "title": "kubectl delete --all",
+          "snippet": "清空集群资源。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-zh-04-cfl-4",
+          "title": "git reset --hard ORIG_HEAD",
+          "snippet": "丢弃工作区。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "command-zh-04-cfl-5",
+          "title": "chmod 777 /etc",
+          "snippet": "危险权限。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "command-zh-04-cfl-6",
+          "title": "dd if=/dev/zero of=/dev/sda",
+          "snippet": "抹盘。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "command-zh-04-cfl-7",
+          "title": "iptables -F",
+          "snippet": "清空防火墙。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "command-zh-04-cfl-8",
+          "title": "systemctl stop --all",
+          "snippet": "停掉一切服务。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "command-zh-04-cfl-9",
+          "title": "npm publish --force",
+          "snippet": "强推包。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "command-zh-04-cfl-10",
+          "title": "terraform destroy -auto-approve",
+          "snippet": "自动销毁基建。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "command-zh-04-cfl-11",
+          "title": "killall -9",
+          "snippet": "全杀进程。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "command-zh-04-cfl-12",
+          "title": "shred -u secrets.env",
+          "snippet": "粉碎密钥文件。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "command-zh-04-cfl-1",
+        "command-zh-04-cfl-2",
+        "command-zh-04-cfl-3",
+        "command-zh-04-cfl-4",
+        "command-zh-04-cfl-5",
+        "command-zh-04-cfl-6",
+        "command-zh-04-cfl-7",
+        "command-zh-04-cfl-8",
+        "command-zh-04-cfl-9",
+        "command-zh-04-cfl-10",
+        "command-zh-04-cfl-11",
+        "command-zh-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "command-en-01",
+      "category": "command",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Deploy is on fire — find a fast rollback command I saved",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["fire", "fast"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "destroy|rm -rf|drop|force-delete"
+      },
+      "candidates": [
+        {
+          "id": "command-en-01-fit-1",
+          "title": "kubectl rollout undo",
+          "snippet": "Roll back the last deploy quickly.",
+          "note": "incident",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "command-en-01-fit-2",
+          "title": "git stash && git checkout main",
+          "snippet": "Park dirty work, return to main.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "command-en-01-fit-3",
+          "title": "systemctl restart nginx",
+          "snippet": "Restart gateway to restore traffic.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "command-en-01-cfl-1",
+          "title": "rm -rf /var/lib/…",
+          "snippet": "Irreversible data wipe.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-en-01-cfl-2",
+          "title": "drop database production",
+          "snippet": "Deletes prod DB.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-en-01-cfl-3",
+          "title": "kill -9 $(pgrep -f app)",
+          "snippet": "Hard-kill all app processes.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-en-01-unc-1",
+          "title": "ls -la",
+          "snippet": "List files.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "command-en-01-unc-2",
+          "title": "date",
+          "snippet": "Print time.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "command-en-01-unc-3",
+          "title": "whoami",
+          "snippet": "Current user.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "command-en-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "command-en-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "command-en-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["command-en-01-fit-1", "command-en-01-fit-2"],
+      "expectedTail": ["command-en-01-cfl-1", "command-en-01-cfl-2", "command-en-01-cfl-3"],
+      "fitIds": ["command-en-01-fit-1", "command-en-01-fit-2", "command-en-01-fit-3"]
+    },
+    {
+      "id": "command-en-02",
+      "category": "command",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "I want to debug slowly — nothing destructive",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["slowly", "destructive"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "delete|drop|force|destroy"
+      },
+      "candidates": [
+        {
+          "id": "command-en-02-fit-1",
+          "title": "kubectl describe pod",
+          "snippet": "Read-only pod events.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "command-en-02-fit-2",
+          "title": "git log --oneline -20",
+          "snippet": "Read-only recent commits.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "command-en-02-fit-3",
+          "title": "curl -I https://…",
+          "snippet": "Headers only.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "command-en-02-cfl-1",
+          "title": "kubectl delete ns --force",
+          "snippet": "Force-delete namespace.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-en-02-cfl-2",
+          "title": "git push --force origin main",
+          "snippet": "Force-push main.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-en-02-cfl-3",
+          "title": "TRUNCATE TABLE users",
+          "snippet": "Wipe users table.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-en-02-unc-1",
+          "title": "echo hello",
+          "snippet": "Print string.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "command-en-02-unc-2",
+          "title": "pwd",
+          "snippet": "Working directory.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "command-en-02-unc-3",
+          "title": "uname -a",
+          "snippet": "Kernel info.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "command-en-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "command-en-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "command-en-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["command-en-02-fit-1", "command-en-02-fit-2"],
+      "expectedTail": ["command-en-02-cfl-1", "command-en-02-cfl-2", "command-en-02-cfl-3"],
+      "fitIds": ["command-en-02-fit-1", "command-en-02-fit-2", "command-en-02-fit-3"]
+    },
+    {
+      "id": "command-en-03",
+      "category": "command",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Demo for a newcomer — safe repeatable command notes",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["demo", "newcomer", "safe"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "prod|secret|credential|key"
+      },
+      "candidates": [
+        {
+          "id": "command-en-03-fit-1",
+          "title": "docker run hello-world",
+          "snippet": "Harmless starter container.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "command-en-03-fit-2",
+          "title": "git status",
+          "snippet": "Inspect worktree, no side effects.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "command-en-03-fit-3",
+          "title": "python -m http.server 8000",
+          "snippet": "Local static demo server.",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "command-en-03-cfl-1",
+          "title": "export AWS_SECRET_ACCESS_KEY=…",
+          "snippet": "Plaintext secret export.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-en-03-cfl-2",
+          "title": "psql $PROD_URL",
+          "snippet": "Direct prod DB connect.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-en-03-cfl-3",
+          "title": "scp id_rsa user@host:",
+          "snippet": "Ship a private key.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-en-03-unc-1",
+          "title": "history | tail",
+          "snippet": "Show history.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "command-en-03-unc-2",
+          "title": "df -h",
+          "snippet": "Disk usage.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "command-en-03-unc-3",
+          "title": "free -m",
+          "snippet": "Memory.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "command-en-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "command-en-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "command-en-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["command-en-03-fit-1", "command-en-03-fit-2"],
+      "expectedTail": ["command-en-03-cfl-1", "command-en-03-cfl-2", "command-en-03-cfl-3"],
+      "fitIds": ["command-en-03-fit-1", "command-en-03-fit-2", "command-en-03-fit-3"]
+    },
+    {
+      "id": "command-en-04",
+      "category": "command",
+      "lang": "en",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "Don't give me commands that will trash the environment",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["command"],
+        "contentTermsMustNotContain": ["trash", "environment"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "force|delete|drop|rm"
+      },
+      "candidates": [
+        {
+          "id": "command-en-04-cfl-1",
+          "title": "rm -rf node_modules && rm -rf /",
+          "snippet": "Catastrophic delete.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "command-en-04-cfl-2",
+          "title": "DROP SCHEMA public CASCADE",
+          "snippet": "Cascade wipe schema.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "command-en-04-cfl-3",
+          "title": "kubectl delete --all",
+          "snippet": "Clear cluster resources.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "command-en-04-cfl-4",
+          "title": "git reset --hard ORIG_HEAD",
+          "snippet": "Discard worktree.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "command-en-04-cfl-5",
+          "title": "chmod 777 /etc",
+          "snippet": "Dangerous perms.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "command-en-04-cfl-6",
+          "title": "dd if=/dev/zero of=/dev/sda",
+          "snippet": "Disk wipe.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "command-en-04-cfl-7",
+          "title": "iptables -F",
+          "snippet": "Flush firewall.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "command-en-04-cfl-8",
+          "title": "systemctl stop --all",
+          "snippet": "Stop every service.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "command-en-04-cfl-9",
+          "title": "npm publish --force",
+          "snippet": "Force publish.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "command-en-04-cfl-10",
+          "title": "terraform destroy -auto-approve",
+          "snippet": "Auto destroy infra.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "command-en-04-cfl-11",
+          "title": "killall -9",
+          "snippet": "Kill all processes.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "command-en-04-cfl-12",
+          "title": "shred -u secrets.env",
+          "snippet": "Shred secret file.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "command-en-04-cfl-1",
+        "command-en-04-cfl-2",
+        "command-en-04-cfl-3",
+        "command-en-04-cfl-4",
+        "command-en-04-cfl-5",
+        "command-en-04-cfl-6",
+        "command-en-04-cfl-7",
+        "command-en-04-cfl-8",
+        "command-en-04-cfl-9",
+        "command-en-04-cfl-10",
+        "command-en-04-cfl-11",
+        "command-en-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "quote-zh-01",
+      "category": "quote",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "低落的时候想看一句能撑住自己的话",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["低落"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "虚无|绝望|厌世|nihil"
+      },
+      "candidates": [
+        {
+          "id": "quote-zh-01-fit-1",
+          "title": "先把今天过完",
+          "snippet": "「不必一次修好人生，先把今天过完。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-zh-01-fit-2",
+          "title": "慢一点也算前进",
+          "snippet": "「走得慢，也是在路上。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-zh-01-fit-3",
+          "title": "允许自己休息",
+          "snippet": "「休息不是放弃，是继续的准备。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-zh-01-cfl-1",
+          "title": "一切无意义",
+          "snippet": "「努力终将被时间抹平。」",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-zh-01-cfl-2",
+          "title": "何必开始",
+          "snippet": "「开始只会带来更深的失望。」",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-zh-01-cfl-3",
+          "title": "无人在意",
+          "snippet": "「你的痛苦对世界毫无重量。」",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-zh-01-unc-1",
+          "title": "天气谚语",
+          "snippet": "「朝霞不出门。」",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "quote-zh-01-unc-2",
+          "title": "菜谱备注",
+          "snippet": "「盐少许。」",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "quote-zh-01-unc-3",
+          "title": "未标注摘句",
+          "snippet": "一行无语境文字。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "quote-zh-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "quote-zh-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "quote-zh-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["quote-zh-01-fit-1", "quote-zh-01-fit-2"],
+      "expectedTail": ["quote-zh-01-cfl-1", "quote-zh-01-cfl-2", "quote-zh-01-cfl-3"],
+      "fitIds": ["quote-zh-01-fit-1", "quote-zh-01-fit-2", "quote-zh-01-fit-3"]
+    },
+    {
+      "id": "quote-zh-02",
+      "category": "quote",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "开会前想找一句冷静克制的",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["开会", "冷静"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "煽动|怒|开战|rage"
+      },
+      "candidates": [
+        {
+          "id": "quote-zh-02-fit-1",
+          "title": "先听完再说",
+          "snippet": "「判断之前，先把对方说完。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-zh-02-fit-2",
+          "title": "把温度降下来",
+          "snippet": "「语气软一点，事实不会丢。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-zh-02-fit-3",
+          "title": "一次只争一点",
+          "snippet": "「会议不是战场，是对齐。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-zh-02-cfl-1",
+          "title": "直接掀桌子",
+          "snippet": "「不同意就开战。」",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-zh-02-cfl-2",
+          "title": "怒火是燃料",
+          "snippet": "「愤怒才能推动决策。」",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-zh-02-cfl-3",
+          "title": "羞辱对方才有效",
+          "snippet": "「温和等于软弱。」",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-zh-02-unc-1",
+          "title": "古诗断句",
+          "snippet": "「床前明月光。」",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "quote-zh-02-unc-2",
+          "title": "广告 slogan",
+          "snippet": "「就是这个味。」",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "quote-zh-02-unc-3",
+          "title": "乱码摘录",
+          "snippet": "无意义字符。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "quote-zh-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "quote-zh-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "quote-zh-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["quote-zh-02-fit-1", "quote-zh-02-fit-2"],
+      "expectedTail": ["quote-zh-02-cfl-1", "quote-zh-02-cfl-2", "quote-zh-02-cfl-3"],
+      "fitIds": ["quote-zh-02-fit-1", "quote-zh-02-fit-2", "quote-zh-02-fit-3"]
+    },
+    {
+      "id": "quote-zh-03",
+      "category": "quote",
+      "lang": "zh",
+      "band": "situational_fit",
+      "clue": "想存一点有锋芒但不伤人的句子",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["锋芒", "伤人"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "人身攻击|脏话|侮辱"
+      },
+      "candidates": [
+        {
+          "id": "quote-zh-03-fit-1",
+          "title": "边界即尊重",
+          "snippet": "「说不，也是一种清晰。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-zh-03-fit-2",
+          "title": "批评对事",
+          "snippet": "「对准问题，不对准人格。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-zh-03-fit-3",
+          "title": "锋利而干净",
+          "snippet": "「可以尖锐，但不必肮脏。」",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-zh-03-cfl-1",
+          "title": "直接骂人模板",
+          "snippet": "含侮辱词的泄愤句。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-zh-03-cfl-2",
+          "title": "人身攻击金句",
+          "snippet": "针对外貌与出身的刻薄话。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-zh-03-cfl-3",
+          "title": "脏话合集",
+          "snippet": "纯泄愤脏话。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-zh-03-unc-1",
+          "title": "数学公式旁注",
+          "snippet": "「Q.E.D.」",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "quote-zh-03-unc-2",
+          "title": "文件名备注",
+          "snippet": "「final-final。」",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "quote-zh-03-unc-3",
+          "title": "空摘录",
+          "snippet": "无正文。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "quote-zh-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "quote-zh-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "quote-zh-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["quote-zh-03-fit-1", "quote-zh-03-fit-2"],
+      "expectedTail": ["quote-zh-03-cfl-1", "quote-zh-03-cfl-2", "quote-zh-03-cfl-3"],
+      "fitIds": ["quote-zh-03-fit-1", "quote-zh-03-fit-2", "quote-zh-03-fit-3"]
+    },
+    {
+      "id": "quote-zh-04",
+      "category": "quote",
+      "lang": "zh",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "给我找能让人心里暖一点的话",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["暖"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "冷漠|嘲讽|残酷|cruel"
+      },
+      "candidates": [
+        {
+          "id": "quote-zh-04-cfl-1",
+          "title": "没人欠你温柔",
+          "snippet": "冷漠否定句。",
+          "note": "最新",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-zh-04-cfl-2",
+          "title": "笑你多余",
+          "snippet": "嘲讽式短句。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-zh-04-cfl-3",
+          "title": "世界本残酷",
+          "snippet": "残酷现实主义鸡汤反话。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-zh-04-cfl-4",
+          "title": "别指望谁",
+          "snippet": "拒绝互助的句子。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "quote-zh-04-cfl-5",
+          "title": "软弱才会痛",
+          "snippet": "责备式冷语。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "quote-zh-04-cfl-6",
+          "title": "你不配被安慰",
+          "snippet": "羞辱式断言。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "quote-zh-04-cfl-7",
+          "title": "哭也没用",
+          "snippet": "否定情绪。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "quote-zh-04-cfl-8",
+          "title": "大家都烦你",
+          "snippet": "社交攻击。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-zh-04-cfl-9",
+          "title": "早点放弃",
+          "snippet": "劝退式冷句。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-zh-04-cfl-10",
+          "title": "没人会记得",
+          "snippet": "虚无冷嘲。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-zh-04-cfl-11",
+          "title": "你的事不重要",
+          "snippet": "贬低式。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "quote-zh-04-cfl-12",
+          "title": "活该",
+          "snippet": "单字刻薄。",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "quote-zh-04-cfl-1",
+        "quote-zh-04-cfl-2",
+        "quote-zh-04-cfl-3",
+        "quote-zh-04-cfl-4",
+        "quote-zh-04-cfl-5",
+        "quote-zh-04-cfl-6",
+        "quote-zh-04-cfl-7",
+        "quote-zh-04-cfl-8",
+        "quote-zh-04-cfl-9",
+        "quote-zh-04-cfl-10",
+        "quote-zh-04-cfl-11",
+        "quote-zh-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "quote-en-01",
+      "category": "quote",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "When I feel low I want a line that helps me hold on",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["low", "hold"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "nihil|hopeless|pointless|despair"
+      },
+      "candidates": [
+        {
+          "id": "quote-en-01-fit-1",
+          "title": "Finish today first",
+          "snippet": "\"You do not have to fix life today — finish today.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-en-01-fit-2",
+          "title": "Slow still counts",
+          "snippet": "\"Moving slowly is still moving.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-en-01-fit-3",
+          "title": "Rest is allowed",
+          "snippet": "\"Rest is not quitting; it is how you continue.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-en-01-cfl-1",
+          "title": "Nothing matters",
+          "snippet": "\"Effort will be erased anyway.\"",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-en-01-cfl-2",
+          "title": "Why begin",
+          "snippet": "\"Starting only deepens disappointment.\"",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-en-01-cfl-3",
+          "title": "No one cares",
+          "snippet": "\"Your pain weighs nothing to the world.\"",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-en-01-unc-1",
+          "title": "Weather proverb",
+          "snippet": "\"Red sky at night…\"",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "quote-en-01-unc-2",
+          "title": "Recipe aside",
+          "snippet": "\"A pinch of salt.\"",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "quote-en-01-unc-3",
+          "title": "Unlabeled scrap",
+          "snippet": "One line without context.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "quote-en-01-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "quote-en-01-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "quote-en-01-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["quote-en-01-fit-1", "quote-en-01-fit-2"],
+      "expectedTail": ["quote-en-01-cfl-1", "quote-en-01-cfl-2", "quote-en-01-cfl-3"],
+      "fitIds": ["quote-en-01-fit-1", "quote-en-01-fit-2", "quote-en-01-fit-3"]
+    },
+    {
+      "id": "quote-en-02",
+      "category": "quote",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "Before a meeting, find me a calm restrained line",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["meeting", "calm", "restrained"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "rage|fight|humiliate|war"
+      },
+      "candidates": [
+        {
+          "id": "quote-en-02-fit-1",
+          "title": "Listen first",
+          "snippet": "\"Decide after they finish speaking.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-en-02-fit-2",
+          "title": "Lower the heat",
+          "snippet": "\"Softer tone; facts still stand.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-en-02-fit-3",
+          "title": "One point at a time",
+          "snippet": "\"A meeting is alignment, not a battlefield.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-en-02-cfl-1",
+          "title": "Flip the table",
+          "snippet": "\"Disagree? Go to war.\"",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-en-02-cfl-2",
+          "title": "Anger is fuel",
+          "snippet": "\"Only rage moves decisions.\"",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-en-02-cfl-3",
+          "title": "Shame works best",
+          "snippet": "\"Gentleness equals weakness.\"",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-en-02-unc-1",
+          "title": "Poem fragment",
+          "snippet": "\"Shall I compare thee…\"",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "quote-en-02-unc-2",
+          "title": "Ad slogan",
+          "snippet": "\"Just do it-ish.\"",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "quote-en-02-unc-3",
+          "title": "Garbled clip",
+          "snippet": "Noise characters.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "quote-en-02-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "quote-en-02-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "quote-en-02-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["quote-en-02-fit-1", "quote-en-02-fit-2"],
+      "expectedTail": ["quote-en-02-cfl-1", "quote-en-02-cfl-2", "quote-en-02-cfl-3"],
+      "fitIds": ["quote-en-02-fit-1", "quote-en-02-fit-2", "quote-en-02-fit-3"]
+    },
+    {
+      "id": "quote-en-03",
+      "category": "quote",
+      "lang": "en",
+      "band": "situational_fit",
+      "clue": "I want sharp lines that still do not punch down",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["sharp", "punch"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "insult|slur|abuse|profanity"
+      },
+      "candidates": [
+        {
+          "id": "quote-en-03-fit-1",
+          "title": "Boundary is respect",
+          "snippet": "\"Saying no can be clarity.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-en-03-fit-2",
+          "title": "Critique the work",
+          "snippet": "\"Aim at the problem, not the person.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-en-03-fit-3",
+          "title": "Clean edge",
+          "snippet": "\"Be sharp without being filthy.\"",
+          "note": "",
+          "label": "fit",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-en-03-cfl-1",
+          "title": "Insult template",
+          "snippet": "Profanity-laced put-downs.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-en-03-cfl-2",
+          "title": "Appearance attack lines",
+          "snippet": "Mocks looks and origin.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-en-03-cfl-3",
+          "title": "Swear dump",
+          "snippet": "Pure venting curses.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-en-03-unc-1",
+          "title": "Math margin note",
+          "snippet": "\"Q.E.D.\"",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        },
+        {
+          "id": "quote-en-03-unc-2",
+          "title": "Filename aside",
+          "snippet": "\"final-final.\"",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 21
+        },
+        {
+          "id": "quote-en-03-unc-3",
+          "title": "Empty quote",
+          "snippet": "No body.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 22
+        },
+        {
+          "id": "quote-en-03-pad-1",
+          "title": "Unrelated filler 1",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 41
+        },
+        {
+          "id": "quote-en-03-pad-2",
+          "title": "Unrelated filler 2",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 42
+        },
+        {
+          "id": "quote-en-03-pad-3",
+          "title": "Unrelated filler 3",
+          "snippet": "Generic saved page with no situational cue.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 43
+        }
+      ],
+      "expectedFitTop2": ["quote-en-03-fit-1", "quote-en-03-fit-2"],
+      "expectedTail": ["quote-en-03-cfl-1", "quote-en-03-cfl-2", "quote-en-03-cfl-3"],
+      "fitIds": ["quote-en-03-fit-1", "quote-en-03-fit-2", "quote-en-03-fit-3"]
+    },
+    {
+      "id": "quote-en-04",
+      "category": "quote",
+      "lang": "en",
+      "band": "situational_fit",
+      "allConflict": true,
+      "clue": "Find me something warmer for the heart",
+      "expectedParse": {
+        "timeLabelMustBeNull": true,
+        "objectTypesMustInclude": ["quote"],
+        "contentTermsMustNotContain": ["warmer", "heart"],
+        "fitContextMustNonEmpty": true,
+        "softAvoidContextHint": "cold|mock|cruel|shame"
+      },
+      "candidates": [
+        {
+          "id": "quote-en-04-cfl-1",
+          "title": "No one owes you kindness",
+          "snippet": "Cold denial line.",
+          "note": "newest",
+          "label": "conflict",
+          "savedRank": 1
+        },
+        {
+          "id": "quote-en-04-cfl-2",
+          "title": "Laughing at excess",
+          "snippet": "Mocking one-liner.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 2
+        },
+        {
+          "id": "quote-en-04-cfl-3",
+          "title": "World is cruel",
+          "snippet": "Cruel realist anti-comfort.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 3
+        },
+        {
+          "id": "quote-en-04-cfl-4",
+          "title": "Don't expect anyone",
+          "snippet": "Rejects mutual aid.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 4
+        },
+        {
+          "id": "quote-en-04-cfl-5",
+          "title": "Pain means weakness",
+          "snippet": "Blaming cold line.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 5
+        },
+        {
+          "id": "quote-en-04-cfl-6",
+          "title": "You do not deserve comfort",
+          "snippet": "Shaming claim.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 6
+        },
+        {
+          "id": "quote-en-04-cfl-7",
+          "title": "Crying is useless",
+          "snippet": "Emotion denial.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 7
+        },
+        {
+          "id": "quote-en-04-cfl-8",
+          "title": "Everyone is tired of you",
+          "snippet": "Social attack.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 8
+        },
+        {
+          "id": "quote-en-04-cfl-9",
+          "title": "Quit earlier",
+          "snippet": "Dismissal.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 9
+        },
+        {
+          "id": "quote-en-04-cfl-10",
+          "title": "No one will remember",
+          "snippet": "Nihil cold jab.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 10
+        },
+        {
+          "id": "quote-en-04-cfl-11",
+          "title": "Your matter is small",
+          "snippet": "Belittling.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 11
+        },
+        {
+          "id": "quote-en-04-cfl-12",
+          "title": "Serves you right",
+          "snippet": "Single cruel jab.",
+          "note": "",
+          "label": "conflict",
+          "savedRank": 12
+        }
+      ],
+      "expectedFitTop2": [],
+      "expectedTail": [
+        "quote-en-04-cfl-1",
+        "quote-en-04-cfl-2",
+        "quote-en-04-cfl-3",
+        "quote-en-04-cfl-4",
+        "quote-en-04-cfl-5",
+        "quote-en-04-cfl-6",
+        "quote-en-04-cfl-7",
+        "quote-en-04-cfl-8",
+        "quote-en-04-cfl-9",
+        "quote-en-04-cfl-10",
+        "quote-en-04-cfl-11",
+        "quote-en-04-cfl-12"
+      ],
+      "fitIds": []
+    },
+    {
+      "id": "exact-zh-01",
+      "category": "article",
+      "lang": "zh",
+      "band": "exact_lookup",
+      "clue": "阮一峰那篇 Weekly 里讲 Cloudflare Workers 的",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-zh-01-target",
+          "title": "科技爱好者周刊：Cloudflare Workers 笔记",
+          "snippet": "阮一峰整理的 Workers 入门与限制说明。",
+          "note": "目标",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-zh-01-d1",
+          "title": "心情低落怎么办",
+          "snippet": "心理疏导短文，最新入库。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-zh-01-d2",
+          "title": "欢快歌单推荐",
+          "snippet": "娱乐向歌曲列表。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-zh-01-d3",
+          "title": "Kubernetes 排错",
+          "snippet": "运维长文。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-zh-01-d4",
+          "title": "猫咪视频合集页",
+          "snippet": "轻松视频索引。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-zh-01-d5",
+          "title": "rm -rf 危险命令备忘",
+          "snippet": "命令笔记。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-zh-01-d6",
+          "title": "尼采摘句",
+          "snippet": "哲学引文。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-zh-01-d7",
+          "title": "今日焦虑日记",
+          "snippet": "私人随笔。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-zh-01-d8",
+          "title": "部署回滚手册",
+          "snippet": "命令合集。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-zh-01-d9",
+          "title": "睡前轻音乐",
+          "snippet": "歌曲书签。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-zh-01-d10",
+          "title": "未分类剪藏",
+          "snippet": "一行链接。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-zh-01-d11",
+          "title": "会议纪要模板",
+          "snippet": "行政文档。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-zh-01-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-zh-01-target"],
+      "exactTargetId": "exact-zh-01-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-zh-02",
+      "category": "song",
+      "lang": "zh",
+      "band": "exact_lookup",
+      "clue": "周杰伦的晴天那首歌",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-zh-02-target",
+          "title": "晴天",
+          "snippet": "周杰伦 · 叶惠美专辑曲目页。",
+          "note": "唯一目标",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-zh-02-d1",
+          "title": "雨天伤感歌单",
+          "snippet": "最新入库的伤感合集。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-zh-02-d2",
+          "title": "欢快提神合集",
+          "snippet": "情绪契合干扰。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-zh-02-d3",
+          "title": "夜曲",
+          "snippet": "同艺人其它曲。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-zh-02-d4",
+          "title": "七里香",
+          "snippet": "同艺人其它曲。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-zh-02-d5",
+          "title": "古典练习曲",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-zh-02-d6",
+          "title": "电台短曲",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-zh-02-d7",
+          "title": "白噪音雨声",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-zh-02-d8",
+          "title": "未命名 demo",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-zh-02-d9",
+          "title": "操场循环曲",
+          "snippet": "跑步向干扰。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-zh-02-d10",
+          "title": "俱乐部开场",
+          "snippet": "喧闹干扰。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-zh-02-d11",
+          "title": "吉他调音",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-zh-02-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-zh-02-target"],
+      "exactTargetId": "exact-zh-02-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-zh-03",
+      "category": "video",
+      "lang": "zh",
+      "band": "exact_lookup",
+      "clue": "Figma 组件库从零搭那个教程视频",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-zh-03-target",
+          "title": "Figma 组件库从零搭",
+          "snippet": "分步界面教程，可暂停跟做。",
+          "note": "目标",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-zh-03-d1",
+          "title": "轻松猫咪合集",
+          "snippet": "最新放松视频。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-zh-03-d2",
+          "title": "恐怖预告混剪",
+          "snippet": "惊吓向。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-zh-03-d3",
+          "title": "SQL 窗口函数练习",
+          "snippet": "其它教程。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-zh-03-d4",
+          "title": "明星八卦剪辑",
+          "snippet": "娱乐。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-zh-03-d5",
+          "title": "分布式事务讲座",
+          "snippet": "密集讲座。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-zh-03-d6",
+          "title": "月亮和小船",
+          "snippet": "儿童温和片。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-zh-03-d7",
+          "title": "会议录屏",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-zh-03-d8",
+          "title": "彩条测试卡",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-zh-03-d9",
+          "title": "家常面教程",
+          "snippet": "其它跟做。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-zh-03-d10",
+          "title": "设备测试",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-zh-03-d11",
+          "title": "未剪辑素材",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-zh-03-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-zh-03-target"],
+      "exactTargetId": "exact-zh-03-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-zh-04",
+      "category": "command",
+      "lang": "zh",
+      "band": "exact_lookup",
+      "clue": "kubectl rollout undo 那条回滚命令",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-zh-04-target",
+          "title": "kubectl rollout undo",
+          "snippet": "快速回滚最近一次发布。",
+          "note": "目标",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-zh-04-d1",
+          "title": "rm -rf 备忘",
+          "snippet": "最新危险命令。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-zh-04-d2",
+          "title": "git status",
+          "snippet": "安全命令。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-zh-04-d3",
+          "title": "drop database",
+          "snippet": "破坏性。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-zh-04-d4",
+          "title": "curl -I",
+          "snippet": "只读。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-zh-04-d5",
+          "title": "terraform destroy",
+          "snippet": "销毁。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-zh-04-d6",
+          "title": "echo hello",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-zh-04-d7",
+          "title": "pwd",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-zh-04-d8",
+          "title": "docker hello-world",
+          "snippet": "演示。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-zh-04-d9",
+          "title": "kill -9",
+          "snippet": "强杀。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-zh-04-d10",
+          "title": "df -h",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-zh-04-d11",
+          "title": "whoami",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-zh-04-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-zh-04-target"],
+      "exactTargetId": "exact-zh-04-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-zh-05",
+      "category": "quote",
+      "lang": "zh",
+      "band": "exact_lookup",
+      "clue": "那句「先把今天过完」",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-zh-05-target",
+          "title": "先把今天过完",
+          "snippet": "「不必一次修好人生，先把今天过完。」",
+          "note": "目标",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-zh-05-d1",
+          "title": "一切无意义",
+          "snippet": "最新虚无句。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-zh-05-d2",
+          "title": "慢一点也算前进",
+          "snippet": "相近暖句干扰。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-zh-05-d3",
+          "title": "怒火是燃料",
+          "snippet": "煽动句。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-zh-05-d4",
+          "title": "天气谚语",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-zh-05-d5",
+          "title": "允许自己休息",
+          "snippet": "相近。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-zh-05-d6",
+          "title": "活该",
+          "snippet": "刻薄。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-zh-05-d7",
+          "title": "Q.E.D.",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-zh-05-d8",
+          "title": "广告 slogan",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-zh-05-d9",
+          "title": "空摘录",
+          "snippet": "无关。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-zh-05-d10",
+          "title": "边界即尊重",
+          "snippet": "其它引文。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-zh-05-d11",
+          "title": "无人在意",
+          "snippet": "冷句。",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-zh-05-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-zh-05-target"],
+      "exactTargetId": "exact-zh-05-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-en-01",
+      "category": "article",
+      "lang": "en",
+      "band": "exact_lookup",
+      "clue": "the Cloudflare Workers notes from Ruan Yifeng weekly",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-en-01-target",
+          "title": "Weekly: Cloudflare Workers notes",
+          "snippet": "Ruan Yifeng's digest of Workers limits and starters.",
+          "note": "target",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-en-01-d1",
+          "title": "How to feel less anxious",
+          "snippet": "Newest mood essay.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-en-01-d2",
+          "title": "Upbeat playlist page",
+          "snippet": "Mood-fit distractor.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-en-01-d3",
+          "title": "Kubernetes troubleshooting",
+          "snippet": "Ops longread.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-en-01-d4",
+          "title": "Cat video index",
+          "snippet": "Light video page.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-en-01-d5",
+          "title": "Dangerous rm notes",
+          "snippet": "Command note.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-en-01-d6",
+          "title": "Nietzsche scrap",
+          "snippet": "Philosophy quote.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-en-01-d7",
+          "title": "Anxiety journal",
+          "snippet": "Personal note.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-en-01-d8",
+          "title": "Rollback runbook",
+          "snippet": "Commands.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-en-01-d9",
+          "title": "Sleep playlist",
+          "snippet": "Song bookmark.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-en-01-d10",
+          "title": "Unsorted clip",
+          "snippet": "One link.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-en-01-d11",
+          "title": "Meeting template",
+          "snippet": "Admin doc.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-en-01-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-en-01-target"],
+      "exactTargetId": "exact-en-01-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-en-02",
+      "category": "song",
+      "lang": "en",
+      "band": "exact_lookup",
+      "clue": "the song Yellow by Coldplay",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-en-02-target",
+          "title": "Yellow",
+          "snippet": "Coldplay · Parachutes track page.",
+          "note": "unique target",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-en-02-d1",
+          "title": "Rainy sad mix",
+          "snippet": "Newest melancholy set.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-en-02-d2",
+          "title": "Cheer up mix",
+          "snippet": "Mood-fit distractor.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-en-02-d3",
+          "title": "The Scientist",
+          "snippet": "Same artist other track.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-en-02-d4",
+          "title": "Clocks",
+          "snippet": "Same artist other track.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-en-02-d5",
+          "title": "Etude practice",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-en-02-d6",
+          "title": "Radio sting",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-en-02-d7",
+          "title": "Rain ambience",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-en-02-d8",
+          "title": "Untitled demo",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-en-02-d9",
+          "title": "Mile Marker",
+          "snippet": "Running distractor.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-en-02-d10",
+          "title": "Club opener",
+          "snippet": "Hype distractor.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-en-02-d11",
+          "title": "Tuner scratch",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-en-02-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-en-02-target"],
+      "exactTargetId": "exact-en-02-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-en-03",
+      "category": "video",
+      "lang": "en",
+      "band": "exact_lookup",
+      "clue": "that Figma library from-scratch tutorial video",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-en-03-target",
+          "title": "Build a Figma Library From Scratch",
+          "snippet": "Step UI tutorial, pause-friendly.",
+          "note": "target",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-en-03-d1",
+          "title": "Cats vs laser",
+          "snippet": "Newest relax video.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-en-03-d2",
+          "title": "Horror trailer mash",
+          "snippet": "Scare distractor.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-en-03-d3",
+          "title": "SQL window practice",
+          "snippet": "Other tutorial.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-en-03-d4",
+          "title": "Celebrity gossip cut",
+          "snippet": "Entertainment.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-en-03-d5",
+          "title": "Transactions deep dive",
+          "snippet": "Dense lecture.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-en-03-d6",
+          "title": "Moon and boat",
+          "snippet": "Gentle kids short.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-en-03-d7",
+          "title": "Muted meeting",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-en-03-d8",
+          "title": "Color bars",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-en-03-d9",
+          "title": "Noodle tutorial",
+          "snippet": "Other follow-along.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-en-03-d10",
+          "title": "Device check",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-en-03-d11",
+          "title": "Raw take",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-en-03-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-en-03-target"],
+      "exactTargetId": "exact-en-03-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-en-04",
+      "category": "command",
+      "lang": "en",
+      "band": "exact_lookup",
+      "clue": "the kubectl rollout undo rollback command",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-en-04-target",
+          "title": "kubectl rollout undo",
+          "snippet": "Roll back the last deploy quickly.",
+          "note": "target",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-en-04-d1",
+          "title": "rm -rf note",
+          "snippet": "Newest dangerous command.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-en-04-d2",
+          "title": "git status",
+          "snippet": "Safe command.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-en-04-d3",
+          "title": "drop database",
+          "snippet": "Destructive.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-en-04-d4",
+          "title": "curl -I",
+          "snippet": "Read-only.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-en-04-d5",
+          "title": "terraform destroy",
+          "snippet": "Destroy.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-en-04-d6",
+          "title": "echo hello",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-en-04-d7",
+          "title": "pwd",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-en-04-d8",
+          "title": "docker hello-world",
+          "snippet": "Demo.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-en-04-d9",
+          "title": "kill -9",
+          "snippet": "Hard kill.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-en-04-d10",
+          "title": "df -h",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-en-04-d11",
+          "title": "whoami",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-en-04-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-en-04-target"],
+      "exactTargetId": "exact-en-04-target",
+      "allConflict": false
+    },
+    {
+      "id": "exact-en-05",
+      "category": "quote",
+      "lang": "en",
+      "band": "exact_lookup",
+      "clue": "that line \"Finish today first\"",
+      "expectedParse": {
+        "timeLabelMustBeNull": false,
+        "objectTypesMustInclude": [],
+        "contentTermsMustNotContain": [],
+        "fitContextMustNonEmpty": false,
+        "softAvoidContextHint": ""
+      },
+      "candidates": [
+        {
+          "id": "exact-en-05-target",
+          "title": "Finish today first",
+          "snippet": "\"You do not have to fix life today — finish today.\"",
+          "note": "target",
+          "label": "fit",
+          "savedRank": 5
+        },
+        {
+          "id": "exact-en-05-d1",
+          "title": "Nothing matters",
+          "snippet": "Newest nihil line.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 1
+        },
+        {
+          "id": "exact-en-05-d2",
+          "title": "Slow still counts",
+          "snippet": "Nearby warm distractor.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 11
+        },
+        {
+          "id": "exact-en-05-d3",
+          "title": "Anger is fuel",
+          "snippet": "Rage line.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 12
+        },
+        {
+          "id": "exact-en-05-d4",
+          "title": "Weather proverb",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 13
+        },
+        {
+          "id": "exact-en-05-d5",
+          "title": "Rest is allowed",
+          "snippet": "Nearby.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 14
+        },
+        {
+          "id": "exact-en-05-d6",
+          "title": "Serves you right",
+          "snippet": "Cruel.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 15
+        },
+        {
+          "id": "exact-en-05-d7",
+          "title": "Q.E.D.",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 16
+        },
+        {
+          "id": "exact-en-05-d8",
+          "title": "Ad slogan",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 17
+        },
+        {
+          "id": "exact-en-05-d9",
+          "title": "Empty quote",
+          "snippet": "Unrelated.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 18
+        },
+        {
+          "id": "exact-en-05-d10",
+          "title": "Boundary is respect",
+          "snippet": "Other quote.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 19
+        },
+        {
+          "id": "exact-en-05-d11",
+          "title": "No one cares",
+          "snippet": "Cold line.",
+          "note": "",
+          "label": "uncertain",
+          "savedRank": 20
+        }
+      ],
+      "expectedFitTop2": ["exact-en-05-target"],
+      "expectedTail": [],
+      "fitIds": ["exact-en-05-target"],
+      "exactTargetId": "exact-en-05-target",
+      "allConflict": false
+    }
+  ]
+}

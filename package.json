@@ -85,7 +85,10 @@
     "reranker:2b0:fixtures": "bun ./extension/tests/eval/reranker-2b0/scripts/generate-fixtures.mjs",
     "reranker:2b0:probe": "node ./extension/tests/eval/reranker-2b0/scripts/run-probe.mjs",
     "reranker:2b0:calibrate": "node ./extension/tests/eval/reranker-2b0/scripts/run-calibration.mjs",
-    "llm-adjudicate:2b1": "node ./extension/tests/eval/llm-adjudicate-2b1/scripts/run-adjudicate.mjs"
+    "llm-adjudicate:2b1": "node ./extension/tests/eval/llm-adjudicate-2b1/scripts/run-adjudicate.mjs",
+    "fit-context:fixtures": "bun ./extension/tests/eval/fit-context-probe/scripts/generate-fixtures.mjs",
+    "fit-context:parse": "node ./extension/tests/eval/fit-context-probe/scripts/run-parse-probe.mjs",
+    "fit-context:rank": "node ./extension/tests/eval/fit-context-probe/scripts/run-rank-probe.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

@@ -304,6 +304,24 @@ bun run llm-adjudicate:2b1
 
 **代码位置：** `extension/tests/eval/llm-adjudicate-2b1/`。结论文档：`docs/audits/2026-12-意外输入批2B-1-条件LLM裁决离线探针.md`。
 
+### `fit-context:*`（双向 NLU · 处境契合离线探针）
+
+**作用：** 跨品类处境契合包（40+10）上验证 fitContext 解析 + listwise 契合重排。**非 CI / 非生产路径**；不碰冻结集、不改配额。
+
+**运行：**
+
+```bash
+bun run fit-context:fixtures
+# 冒烟
+FIT_CTX_LIMIT=5 bun run fit-context:parse
+FIT_CTX_LIMIT=5 bun run fit-context:rank
+# 全量
+bun run fit-context:parse
+bun run fit-context:rank
+```
+
+**代码位置：** `extension/tests/eval/fit-context-probe/`。结论文档：`docs/audits/2026-12-双向NLU-处境契合离线探针.md`。
+
 ---
 
 ## 本地绿检（开发自检，非 CI 替代）

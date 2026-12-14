@@ -1,0 +1,6 @@
+runs/parse-*.json
+runs/rank-*.json
+!runs/latest-parse-summary.json
+!runs/latest-parse-slim.json
+!runs/latest-rank-summary.json
+!runs/latest-rank-slim.json
