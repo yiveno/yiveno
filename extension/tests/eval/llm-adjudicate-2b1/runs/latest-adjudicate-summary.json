@@ -1,7 +1,7 @@
 {
   "kind": "llm-adjudicate-2b1-summary",
-  "startedAt": "2026-12-14T12:59:03.579Z",
-  "finishedAt": "2026-12-14T13:00:31.953Z",
+  "startedAt": "2026-12-14T13:24:13.685Z",
+  "finishedAt": "2026-12-14T13:25:40.191Z",
   "model": "deepseek-flash",
   "serialMode": "B",
   "topK": 5,
@@ -10,61 +10,61 @@
   "frozenSetsUntouched": ["validation-2026-12-07-v2", "E3-holdout"],
   "usage": {
     "networkCalls": 200,
-    "promptTokens": 151491,
-    "completionTokens": 68141,
-    "totalTokens": 219632,
-    "costUsdEstimate": 0.040288,
+    "promptTokens": 181261,
+    "completionTokens": 71491,
+    "totalTokens": 252752,
+    "costUsdEstimate": 0.045394,
     "priceNote": "approx deepseek chat public rates; flash may be lower"
   },
   "metrics": {
     "n": 200,
-    "usable": 199,
-    "degradedCount": 1,
-    "hardNegAbstainRate": 0.9813084112149533,
-    "hardNegTotal": 107,
-    "hardNegUnrelated": 105,
+    "usable": 191,
+    "degradedCount": 9,
+    "hardNegAbstainRate": 0.8910891089108911,
+    "hardNegTotal": 101,
+    "hardNegUnrelated": 90,
     "exactKillRate": 0,
-    "exactTotal": 51,
+    "exactTotal": 49,
     "exactKill": 0,
     "retainByBand": {
       "vague": {
-        "total": 49,
-        "retained": 44,
-        "rate": 0.8979591836734694
+        "total": 48,
+        "retained": 48,
+        "rate": 1
       },
       "false_memory": {
-        "total": 48,
+        "total": 47,
         "retained": 47,
-        "rate": 0.9791666666666666
+        "rate": 1
       },
       "semi_vague": {
-        "total": 51,
-        "retained": 51,
+        "total": 47,
+        "retained": 47,
         "rate": 1
       },
       "exact": {
-        "total": 51,
-        "retained": 51,
+        "total": 49,
+        "retained": 49,
         "rate": 1
       }
     },
-    "vagueRetain": 0.8979591836734694,
-    "fmRetain": 0.9791666666666666,
-    "nonePrecision": 0,
-    "noneFalseRateOnGoldInTop": 0.02512562814070352,
-    "nonePred": 5,
+    "vagueRetain": 1,
+    "fmRetain": 1,
+    "nonePrecision": null,
+    "noneFalseRateOnGoldInTop": 0,
+    "nonePred": 0,
     "latency": {
-      "p50": 1890,
-      "p95": 3877,
-      "mean": 2142.809045226131
+      "p50": 1759,
+      "p95": 3717,
+      "mean": 2021.9057591623036
     },
     "gateCheck": {
       "exactKill": true,
       "hardNegAbstain": true,
-      "vagueRetain": false,
-      "fmRetain": false
+      "vagueRetain": true,
+      "fmRetain": true
     },
-    "allPass": false,
+    "allPass": true,
     "gates": {
       "exactKillMax": 0.01,
       "hardNegAbstainMin": 0.65,
@@ -76,35 +76,35 @@
     "triggerCount": 157,
     "total": 200,
     "triggeredLatency": {
-      "p50": 1950,
-      "p95": 4628,
-      "mean": 2243.503184713376
+      "p50": 1757,
+      "p95": 4083,
+      "mean": 2078.2101910828023
     },
     "alwaysOnGates": {
       "exactKill": true,
       "hardNegAbstain": true,
-      "vagueRetain": false,
-      "fmRetain": false
+      "vagueRetain": true,
+      "fmRetain": true
     },
     "conditionalGates": {
       "exactKill": true,
       "hardNegAbstain": true,
-      "vagueRetain": false,
-      "fmRetain": false
+      "vagueRetain": true,
+      "fmRetain": true
     },
     "alwaysOn": {
-      "hardNegAbstainRate": 0.9813084112149533,
+      "hardNegAbstainRate": 0.8910891089108911,
       "exactKillRate": 0,
-      "vagueRetain": 0.8979591836734694,
-      "fmRetain": 0.9791666666666666,
-      "noneFalseRateOnGoldInTop": 0.02512562814070352
+      "vagueRetain": 1,
+      "fmRetain": 1,
+      "noneFalseRateOnGoldInTop": 0
     },
     "conditional": {
-      "hardNegAbstainRate": 0.7570093457943925,
+      "hardNegAbstainRate": 0.6534653465346535,
       "exactKillRate": 0,
-      "vagueRetain": 0.8979591836734694,
-      "fmRetain": 0.9791666666666666,
-      "noneFalseRateOnGoldInTop": 0.02512562814070352
+      "vagueRetain": 1,
+      "fmRetain": 1,
+      "noneFalseRateOnGoldInTop": 0
     },
     "recommended": {
       "trigger": "band ∈ {semi_vague,vague,false_memory} OR top1 lexicalOverlap < 3（无强词面命中）",
@@ -114,7 +114,7 @@
       "emptyKind": "low_relevance_abstain（独立 emptyKind，不复用 constrained_none）"
     }
   },
-  "decisionHint": "retune_prompt_or_k_and_reprobe",
+  "decisionHint": "wire_conditional_to_prod",
   "fixtureMeta": {
     "kind": "reranker-2b0-calibration-pack",
     "seed": 42,

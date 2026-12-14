@@ -2,3 +2,7 @@ runs/latest-adjudicate.json
 runs/adjudicate-*.json
 !runs/latest-adjudicate-summary.json
 !runs/latest-adjudicate-slim.json
+!runs/round1-adjudicate-summary.json
+!runs/round1-adjudicate-slim.json
+!runs/round2-adjudicate-summary.json
+!runs/round2-adjudicate-slim.json
