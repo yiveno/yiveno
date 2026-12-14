@@ -25,6 +25,7 @@
 | `setup-git-lfs.sh`                   | `setup:git-lfs`                              | 工具                                           |
 | `tte-summarize-telemetry.mjs`        | `tte:summarize`                              | 研究工具                                       |
 | `dev-green-check.mjs`                | `dev:check`                                  | 本地绿检                                       |
+| `reranker-2b0`（eval 目录）          | `reranker:2b0:*`                             | 研究工具（非 CI；Workers AI reranker 探针）    |
 
 ---
 
@@ -272,6 +273,20 @@ cat export.json | bun run tte:summarize
 ```
 
 **注意：** 本工具为研究用，**非** Beta 宣称或生产监控。详见 `docs/archive/research/`。
+
+### `reranker:2b0:*`（意外输入批 2B-0）
+
+**作用：** Workers AI `bge-reranker-base` 探针（schema/标度/四象限/延迟）与独立校准包（ROC/双阈值）。**非 CI / 非生产路径**。
+
+**运行：**
+
+```bash
+bun run reranker:2b0:fixtures
+bun run reranker:2b0:probe
+bun run reranker:2b0:calibrate
+```
+
+**代码位置：** `extension/tests/eval/reranker-2b0/`（见该目录 README）。结论文档：`docs/audits/2026-12-意外输入批2B-0-reranker探针与校准.md`。
 
 ---
 

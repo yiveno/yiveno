@@ -1,0 +1,3303 @@
+{
+  "summary": {
+    "kind": "reranker-2b0-calibration-summary",
+    "startedAt": "2026-12-14T09:06:26.206Z",
+    "finishedAt": "2026-12-14T09:12:53.235Z",
+    "model": "@cf/baai/bge-reranker-base",
+    "serialMode": "B",
+    "pairAuroc": 0.59155,
+    "pairQuantiles": {
+      "pos": {
+        "n": 200,
+        "p10": 0.0011879054363816977,
+        "p25": 0.007204769179224968,
+        "p50": 0.8707072734832764,
+        "p75": 0.997285008430481,
+        "p90": 0.9994207620620728,
+        "mean": 0.6300380415985274
+      },
+      "neg": {
+        "n": 100,
+        "p10": 0.26798248291015625,
+        "p25": 0.5450738668441772,
+        "p50": 0.7140302062034607,
+        "p75": 0.9054896235466005,
+        "p90": 0.9418684244155884,
+        "mean": 0.6894741210341454
+      }
+    },
+    "rocPoints": [
+      {
+        "threshold": 0.9999657869338988,
+        "tpr": 0.005,
+        "fpr": 0,
+        "tp": 1,
+        "fp": 0,
+        "tn": 100,
+        "fn": 199
+      },
+      {
+        "threshold": 0.9999538660049438,
+        "tpr": 0.01,
+        "fpr": 0,
+        "tp": 2,
+        "fp": 0,
+        "tn": 100,
+        "fn": 198
+      },
+      {
+        "threshold": 0.99991774559021,
+        "tpr": 0.02,
+        "fpr": 0,
+        "tp": 4,
+        "fp": 0,
+        "tn": 100,
+        "fn": 196
+      },
+      {
+        "threshold": 0.9999110698699952,
+        "tpr": 0.03,
+        "fpr": 0,
+        "tp": 6,
+        "fp": 0,
+        "tn": 100,
+        "fn": 194
+      },
+      {
+        "threshold": 0.9998273253440856,
+        "tpr": 0.035,
+        "fpr": 0,
+        "tp": 7,
+        "fp": 0,
+        "tn": 100,
+        "fn": 193
+      },
+      {
+        "threshold": 0.9998190999031068,
+        "tpr": 0.04,
+        "fpr": 0,
+        "tp": 8,
+        "fp": 0,
+        "tn": 100,
+        "fn": 192
+      },
+      {
+        "threshold": 0.9998074173927308,
+        "tpr": 0.055,
+        "fpr": 0,
+        "tp": 11,
+        "fp": 0,
+        "tn": 100,
+        "fn": 189
+      },
+      {
+        "threshold": 0.9997817873954772,
+        "tpr": 0.06,
+        "fpr": 0,
+        "tp": 12,
+        "fp": 0,
+        "tn": 100,
+        "fn": 188
+      },
+      {
+        "threshold": 0.9997063279151917,
+        "tpr": 0.065,
+        "fpr": 0,
+        "tp": 13,
+        "fp": 0,
+        "tn": 100,
+        "fn": 187
+      },
+      {
+        "threshold": 0.9996724128723145,
+        "tpr": 0.07,
+        "fpr": 0,
+        "tp": 14,
+        "fp": 0,
+        "tn": 100,
+        "fn": 186
+      },
+      {
+        "threshold": 0.9996620416641236,
+        "tpr": 0.075,
+        "fpr": 0,
+        "tp": 15,
+        "fp": 0,
+        "tn": 100,
+        "fn": 185
+      },
+      {
+        "threshold": 0.999606430530548,
+        "tpr": 0.08,
+        "fpr": 0,
+        "tp": 16,
+        "fp": 0,
+        "tn": 100,
+        "fn": 184
+      },
+      {
+        "threshold": 0.9995891451835632,
+        "tpr": 0.095,
+        "fpr": 0,
+        "tp": 19,
+        "fp": 0,
+        "tn": 100,
+        "fn": 181
+      },
+      {
+        "threshold": 0.9995539784431458,
+        "tpr": 0.1,
+        "fpr": 0,
+        "tp": 20,
+        "fp": 0,
+        "tn": 100,
+        "fn": 180
+      },
+      {
+        "threshold": 0.9994207620620728,
+        "tpr": 0.105,
+        "fpr": 0,
+        "tp": 21,
+        "fp": 0,
+        "tn": 100,
+        "fn": 179
+      },
+      {
+        "threshold": 0.9993785619735718,
+        "tpr": 0.115,
+        "fpr": 0,
+        "tp": 23,
+        "fp": 0,
+        "tn": 100,
+        "fn": 177
+      },
+      {
+        "threshold": 0.9993687272071838,
+        "tpr": 0.13,
+        "fpr": 0,
+        "tp": 26,
+        "fp": 0,
+        "tn": 100,
+        "fn": 174
+      },
+      {
+        "threshold": 0.9993563294410706,
+        "tpr": 0.14,
+        "fpr": 0,
+        "tp": 28,
+        "fp": 0,
+        "tn": 100,
+        "fn": 172
+      },
+      {
+        "threshold": 0.999267876148224,
+        "tpr": 0.15,
+        "fpr": 0,
+        "tp": 30,
+        "fp": 0,
+        "tn": 100,
+        "fn": 170
+      },
+      {
+        "threshold": 0.9992296695709229,
+        "tpr": 0.155,
+        "fpr": 0,
+        "tp": 31,
+        "fp": 0,
+        "tn": 100,
+        "fn": 169
+      },
+      {
+        "threshold": 0.9991864562034608,
+        "tpr": 0.16,
+        "fpr": 0,
+        "tp": 32,
+        "fp": 0,
+        "tn": 100,
+        "fn": 168
+      },
+      {
+        "threshold": 0.99909245967865,
+        "tpr": 0.165,
+        "fpr": 0,
+        "tp": 33,
+        "fp": 0,
+        "tn": 100,
+        "fn": 167
+      },
+      {
+        "threshold": 0.9990302324295044,
+        "tpr": 0.17,
+        "fpr": 0,
+        "tp": 34,
+        "fp": 0,
+        "tn": 100,
+        "fn": 166
+      },
+      {
+        "threshold": 0.9989266991615297,
+        "tpr": 0.185,
+        "fpr": 0,
+        "tp": 37,
+        "fp": 0,
+        "tn": 100,
+        "fn": 163
+      },
+      {
+        "threshold": 0.998830497264862,
+        "tpr": 0.19,
+        "fpr": 0,
+        "tp": 38,
+        "fp": 0,
+        "tn": 100,
+        "fn": 162
+      },
+      {
+        "threshold": 0.9985392093658448,
+        "tpr": 0.195,
+        "fpr": 0,
+        "tp": 39,
+        "fp": 0,
+        "tn": 100,
+        "fn": 161
+      },
+      {
+        "threshold": 0.9985334873199464,
+        "tpr": 0.2,
+        "fpr": 0,
+        "tp": 40,
+        "fp": 0,
+        "tn": 100,
+        "fn": 160
+      },
+      {
+        "threshold": 0.9984330534934998,
+        "tpr": 0.21,
+        "fpr": 0,
+        "tp": 42,
+        "fp": 0,
+        "tn": 100,
+        "fn": 158
+      },
+      {
+        "threshold": 0.9983124732971193,
+        "tpr": 0.215,
+        "fpr": 0,
+        "tp": 43,
+        "fp": 0,
+        "tn": 100,
+        "fn": 157
+      },
+      {
+        "threshold": 0.9981104135513306,
+        "tpr": 0.22,
+        "fpr": 0,
+        "tp": 44,
+        "fp": 0,
+        "tn": 100,
+        "fn": 156
+      },
+      {
+        "threshold": 0.9979572296142578,
+        "tpr": 0.225,
+        "fpr": 0,
+        "tp": 45,
+        "fp": 0,
+        "tn": 100,
+        "fn": 155
+      },
+      {
+        "threshold": 0.9976677298545836,
+        "tpr": 0.23,
+        "fpr": 0,
+        "tp": 46,
+        "fp": 0,
+        "tn": 100,
+        "fn": 154
+      },
+      {
+        "threshold": 0.9976125955581664,
+        "tpr": 0.235,
+        "fpr": 0,
+        "tp": 47,
+        "fp": 0,
+        "tn": 100,
+        "fn": 153
+      },
+      {
+        "threshold": 0.9973477125167848,
+        "tpr": 0.25,
+        "fpr": 0,
+        "tp": 50,
+        "fp": 0,
+        "tn": 100,
+        "fn": 150
+      },
+      {
+        "threshold": 0.997285008430481,
+        "tpr": 0.265,
+        "fpr": 0,
+        "tp": 53,
+        "fp": 0,
+        "tn": 100,
+        "fn": 147
+      },
+      {
+        "threshold": 0.9970765113830566,
+        "tpr": 0.27,
+        "fpr": 0,
+        "tp": 54,
+        "fp": 0,
+        "tn": 100,
+        "fn": 146
+      },
+      {
+        "threshold": 0.9969722032546996,
+        "tpr": 0.275,
+        "fpr": 0,
+        "tp": 55,
+        "fp": 0,
+        "tn": 100,
+        "fn": 145
+      },
+      {
+        "threshold": 0.9968396425247192,
+        "tpr": 0.28,
+        "fpr": 0,
+        "tp": 56,
+        "fp": 0,
+        "tn": 100,
+        "fn": 144
+      },
+      {
+        "threshold": 0.9965837001800536,
+        "tpr": 0.295,
+        "fpr": 0,
+        "tp": 59,
+        "fp": 0,
+        "tn": 100,
+        "fn": 141
+      },
+      {
+        "threshold": 0.996434211730957,
+        "tpr": 0.3,
+        "fpr": 0,
+        "tp": 60,
+        "fp": 0,
+        "tn": 100,
+        "fn": 140
+      }
+    ],
+    "dualThresholdSearch": {
+      "passingCount": 0,
+      "gridSize": 26106,
+      "bestPassing": null,
+      "bestEffort": {
+        "tauLow": 0.00003734356869244948,
+        "tauHigh": 0.00003734356869244948,
+        "exactKillRate": 0,
+        "exactKillCount": 0,
+        "exactN": 51,
+        "deltaPosFalseAbsPp": 0,
+        "posFalseAbsRate": 0,
+        "deltaRAt5ProxyPp": 0,
+        "proxyRAt5": 1,
+        "fmRescueAfter": 1,
+        "fmRescueDropPp": 0,
+        "hardNegAbstainRate": 0,
+        "exactSemiKeepRate": 1,
+        "softBandPosRate": 0,
+        "pass": false
+      }
+    },
+    "candidateBaseline": {
+      "rAt5": 0.97,
+      "fmRescue": 1,
+      "exactKillRate": 0,
+      "posFalseAbsRate": 0,
+      "posTotal": 200,
+      "exactTotal": 51,
+      "fmTotal": 49
+    },
+    "candidateAfter": {
+      "rAt5": 0.97,
+      "fmRescue": 1,
+      "exactKillRate": 0,
+      "posFalseAbsRate": 0,
+      "posTotal": 200,
+      "exactTotal": 51,
+      "fmTotal": 49
+    },
+    "recommended": {
+      "tau_low": 0.00003734356869244948,
+      "tau_high": 0.00003734356869244948,
+      "exactKillRate": 0,
+      "deltaPosFalseAbsPp": 0,
+      "deltaRAt5Pp": 0,
+      "fmRescueDropPp": 0,
+      "hardNegAbstainRate": 0,
+      "gateCheck": {
+        "exactKill": true,
+        "deltaPosFalseAbs": true,
+        "deltaRAt5": true,
+        "fmRescueDrop": true,
+        "hardNegAbstain": false
+      },
+      "allPass": false
+    },
+    "neighborTaus": [
+      {
+        "tauLow": 0.000029874854953959586,
+        "candidate": {
+          "rAt5": 0.97,
+          "fmRescue": 1,
+          "exactKillRate": 0,
+          "posFalseAbsRate": 0,
+          "posTotal": 200,
+          "exactTotal": 51,
+          "fmTotal": 49
+        },
+        "pair": {
+          "tauLow": 0.000029874854953959586,
+          "tauHigh": 0.00003734356869244948,
+          "exactKillRate": 0,
+          "exactKillCount": 0,
+          "exactN": 51,
+          "deltaPosFalseAbsPp": 0,
+          "posFalseAbsRate": 0,
+          "deltaRAt5ProxyPp": 0,
+          "proxyRAt5": 1,
+          "fmRescueAfter": 1,
+          "fmRescueDropPp": 0,
+          "hardNegAbstainRate": 0,
+          "exactSemiKeepRate": 1,
+          "softBandPosRate": 0
+        }
+      },
+      {
+        "tauLow": 0.00003734356869244948,
+        "candidate": {
+          "rAt5": 0.97,
+          "fmRescue": 1,
+          "exactKillRate": 0,
+          "posFalseAbsRate": 0,
+          "posTotal": 200,
+          "exactTotal": 51,
+          "fmTotal": 49
+        },
+        "pair": {
+          "tauLow": 0.00003734356869244948,
+          "tauHigh": 0.00003734356869244948,
+          "exactKillRate": 0,
+          "exactKillCount": 0,
+          "exactN": 51,
+          "deltaPosFalseAbsPp": 0,
+          "posFalseAbsRate": 0,
+          "deltaRAt5ProxyPp": 0,
+          "proxyRAt5": 1,
+          "fmRescueAfter": 1,
+          "fmRescueDropPp": 0,
+          "hardNegAbstainRate": 0,
+          "exactSemiKeepRate": 1,
+          "softBandPosRate": 0
+        }
+      },
+      {
+        "tauLow": 0.00004107792556169443,
+        "candidate": {
+          "rAt5": 0.96,
+          "fmRescue": 1,
+          "exactKillRate": 0,
+          "posFalseAbsRate": 0.04,
+          "posTotal": 200,
+          "exactTotal": 51,
+          "fmTotal": 49
+        },
+        "pair": {
+          "tauLow": 0.00004107792556169443,
+          "tauHigh": 0.00004107792556169443,
+          "exactKillRate": 0,
+          "exactKillCount": 0,
+          "exactN": 51,
+          "deltaPosFalseAbsPp": 4,
+          "posFalseAbsRate": 0.04,
+          "deltaRAt5ProxyPp": -4.0000000000000036,
+          "proxyRAt5": 0.96,
+          "fmRescueAfter": 1,
+          "fmRescueDropPp": 0,
+          "hardNegAbstainRate": 0,
+          "exactSemiKeepRate": 1,
+          "softBandPosRate": 0
+        }
+      },
+      {
+        "tauLow": 0.00004667946086556185,
+        "candidate": {
+          "rAt5": 0.96,
+          "fmRescue": 1,
+          "exactKillRate": 0,
+          "posFalseAbsRate": 0.04,
+          "posTotal": 200,
+          "exactTotal": 51,
+          "fmTotal": 49
+        },
+        "pair": {
+          "tauLow": 0.00004667946086556185,
+          "tauHigh": 0.00004667946086556185,
+          "exactKillRate": 0,
+          "exactKillCount": 0,
+          "exactN": 51,
+          "deltaPosFalseAbsPp": 4,
+          "posFalseAbsRate": 0.04,
+          "deltaRAt5ProxyPp": -4.0000000000000036,
+          "proxyRAt5": 0.96,
+          "fmRescueAfter": 1,
+          "fmRescueDropPp": 0,
+          "hardNegAbstainRate": 0,
+          "exactSemiKeepRate": 1,
+          "softBandPosRate": 0
+        }
+      }
+    ],
+    "fixtureMeta": {
+      "kind": "reranker-2b0-calibration-pack",
+      "seed": 42,
+      "model": "@cf/baai/bge-reranker-base",
+      "frozenSetsUntouched": ["validation-2026-12-07-v2", "E3-holdout"],
+      "counts": {
+        "total": 300,
+        "pos": 200,
+        "hard_neg": 100,
+        "hardNegEn": 50,
+        "hardNegZh": 50,
+        "byBand": {
+          "exact": 51,
+          "semi_vague": 51,
+          "vague": 49,
+          "false_memory": 49
+        },
+        "longExcerpt": 137
+      },
+      "acceptanceGates": {
+        "exactKillMax": 0.01,
+        "deltaPosFalseAbsMaxPp": 2,
+        "deltaRAt5MinPp": -1,
+        "fmRescueDropMaxPp": 2,
+        "hardNegAbstainMin": 0.65
+      },
+      "distributionGap": [
+        "合成模板扩写，非真实个人库词频 / 长度分布",
+        "硬负例刻意词面重合+意图错位，真实负例更多样且更弱词面",
+        "跨语种正例按主题对齐人工配对，非平行语料",
+        "vague / false_memory 线索为规则改写，非真人标注"
+      ],
+      "generation": {
+        "method": "deterministic-template-expansion",
+        "annotationDiscipline": "正例=主题对齐；硬负=共享 contentTerms 但意图错位且声明可过词面佐证门；禁止内容别名灰名单；不碰冻结集",
+        "humanReview": "本批为合成狗粮；上线前须真实库抽检，不得用本包数字对外宣称 §5.9"
+      }
+    }
+  },
+  "pairScores": [
+    {
+      "id": "cal-0001-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9942920207977296,
+      "latencyMs": 870,
+      "error": null
+    },
+    {
+      "id": "cal-0002-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.007204769179224968,
+      "latencyMs": 661,
+      "error": null
+    },
+    {
+      "id": "cal-0003-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00004870464181294665,
+      "latencyMs": 411,
+      "error": null
+    },
+    {
+      "id": "cal-0004-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.001566988765262067,
+      "latencyMs": 418,
+      "error": null
+    },
+    {
+      "id": "cal-0005-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9976677298545836,
+      "latencyMs": 511,
+      "error": null
+    },
+    {
+      "id": "cal-0006-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.014281935058534144,
+      "latencyMs": 407,
+      "error": null
+    },
+    {
+      "id": "cal-0007-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00003734356869244948,
+      "latencyMs": 1129,
+      "error": null
+    },
+    {
+      "id": "cal-0008-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.003273064736276865,
+      "latencyMs": 549,
+      "error": null
+    },
+    {
+      "id": "cal-0009-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9826908707618712,
+      "latencyMs": 469,
+      "error": null
+    },
+    {
+      "id": "cal-0010-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.0020033332984894514,
+      "latencyMs": 694,
+      "error": null
+    },
+    {
+      "id": "cal-0011-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.0033374049235135317,
+      "latencyMs": 289,
+      "error": null
+    },
+    {
+      "id": "cal-0012-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0013045065570622685,
+      "latencyMs": 499,
+      "error": null
+    },
+    {
+      "id": "cal-0013-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9877113699913024,
+      "latencyMs": 686,
+      "error": null
+    },
+    {
+      "id": "cal-0014-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.0011972112115472555,
+      "latencyMs": 425,
+      "error": null
+    },
+    {
+      "id": "cal-0015-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00013032974675297737,
+      "latencyMs": 420,
+      "error": null
+    },
+    {
+      "id": "cal-0016-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0010649627074599266,
+      "latencyMs": 566,
+      "error": null
+    },
+    {
+      "id": "cal-0017-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9996724128723145,
+      "latencyMs": 511,
+      "error": null
+    },
+    {
+      "id": "cal-0018-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.0140095679089427,
+      "latencyMs": 289,
+      "error": null
+    },
+    {
+      "id": "cal-0019-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00003734356869244948,
+      "latencyMs": 550,
+      "error": null
+    },
+    {
+      "id": "cal-0020-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0014437558129429815,
+      "latencyMs": 254,
+      "error": null
+    },
+    {
+      "id": "cal-0021-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9976125955581664,
+      "latencyMs": 294,
+      "error": null
+    },
+    {
+      "id": "cal-0022-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.006338921841233969,
+      "latencyMs": 494,
+      "error": null
+    },
+    {
+      "id": "cal-0023-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00007782753527862951,
+      "latencyMs": 243,
+      "error": null
+    },
+    {
+      "id": "cal-0024-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.004297939129173756,
+      "latencyMs": 490,
+      "error": null
+    },
+    {
+      "id": "cal-0025-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9992296695709229,
+      "latencyMs": 523,
+      "error": null
+    },
+    {
+      "id": "cal-0026-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.015247589908540247,
+      "latencyMs": 395,
+      "error": null
+    },
+    {
+      "id": "cal-0027-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00003734356869244948,
+      "latencyMs": 460,
+      "error": null
+    },
+    {
+      "id": "cal-0028-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.003087369492277503,
+      "latencyMs": 477,
+      "error": null
+    },
+    {
+      "id": "cal-0029-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9797453284263612,
+      "latencyMs": 415,
+      "error": null
+    },
+    {
+      "id": "cal-0030-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.00172745855525136,
+      "latencyMs": 411,
+      "error": null
+    },
+    {
+      "id": "cal-0031-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.0033634924329817295,
+      "latencyMs": 394,
+      "error": null
+    },
+    {
+      "id": "cal-0032-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0011469158343970776,
+      "latencyMs": 393,
+      "error": null
+    },
+    {
+      "id": "cal-0033-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9846936464309692,
+      "latencyMs": 508,
+      "error": null
+    },
+    {
+      "id": "cal-0034-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.001356401713564992,
+      "latencyMs": 287,
+      "error": null
+    },
+    {
+      "id": "cal-0035-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00011682839976856484,
+      "latencyMs": 427,
+      "error": null
+    },
+    {
+      "id": "cal-0036-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0012255674228072166,
+      "latencyMs": 533,
+      "error": null
+    },
+    {
+      "id": "cal-0037-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9997063279151917,
+      "latencyMs": 280,
+      "error": null
+    },
+    {
+      "id": "cal-0038-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.013902058824896812,
+      "latencyMs": 662,
+      "error": null
+    },
+    {
+      "id": "cal-0039-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00003734356869244948,
+      "latencyMs": 414,
+      "error": null
+    },
+    {
+      "id": "cal-0040-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0013250223128125072,
+      "latencyMs": 513,
+      "error": null
+    },
+    {
+      "id": "cal-0041-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.996434211730957,
+      "latencyMs": 489,
+      "error": null
+    },
+    {
+      "id": "cal-0042-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.006903838831931353,
+      "latencyMs": 508,
+      "error": null
+    },
+    {
+      "id": "cal-0043-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00007662102143513039,
+      "latencyMs": 422,
+      "error": null
+    },
+    {
+      "id": "cal-0044-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.004007289186120033,
+      "latencyMs": 426,
+      "error": null
+    },
+    {
+      "id": "cal-0045-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9990302324295044,
+      "latencyMs": 437,
+      "error": null
+    },
+    {
+      "id": "cal-0046-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.01615283451974392,
+      "latencyMs": 452,
+      "error": null
+    },
+    {
+      "id": "cal-0047-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00003734356869244948,
+      "latencyMs": 283,
+      "error": null
+    },
+    {
+      "id": "cal-0048-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.002736221067607403,
+      "latencyMs": 893,
+      "error": null
+    },
+    {
+      "id": "cal-0049-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9716179370880128,
+      "latencyMs": 449,
+      "error": null
+    },
+    {
+      "id": "cal-0050-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.0021573416888713837,
+      "latencyMs": 513,
+      "error": null
+    },
+    {
+      "id": "cal-0051-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.002992665395140648,
+      "latencyMs": 421,
+      "error": null
+    },
+    {
+      "id": "cal-0052-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0008009536541067064,
+      "latencyMs": 438,
+      "error": null
+    },
+    {
+      "id": "cal-0053-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9776712656021118,
+      "latencyMs": 533,
+      "error": null
+    },
+    {
+      "id": "cal-0054-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.0011879054363816977,
+      "latencyMs": 426,
+      "error": null
+    },
+    {
+      "id": "cal-0055-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00010804955672938377,
+      "latencyMs": 280,
+      "error": null
+    },
+    {
+      "id": "cal-0056-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0012255674228072166,
+      "latencyMs": 449,
+      "error": null
+    },
+    {
+      "id": "cal-0057-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "en_en",
+      "score": 0.9995539784431458,
+      "latencyMs": 594,
+      "error": null
+    },
+    {
+      "id": "cal-0058-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "en_en",
+      "score": 0.016979992389678955,
+      "latencyMs": 535,
+      "error": null
+    },
+    {
+      "id": "cal-0059-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "en_en",
+      "score": 0.00003734356869244948,
+      "latencyMs": 403,
+      "error": null
+    },
+    {
+      "id": "cal-0060-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "en_en",
+      "score": 0.0014269596431404352,
+      "latencyMs": 616,
+      "error": null
+    },
+    {
+      "id": "cal-0061-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.998830497264862,
+      "latencyMs": 499,
+      "error": null
+    },
+    {
+      "id": "cal-0062-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9985334873199464,
+      "latencyMs": 466,
+      "error": null
+    },
+    {
+      "id": "cal-0063-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.02186455763876438,
+      "latencyMs": 494,
+      "error": null
+    },
+    {
+      "id": "cal-0064-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.15469497442245483,
+      "latencyMs": 442,
+      "error": null
+    },
+    {
+      "id": "cal-0065-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.999606430530548,
+      "latencyMs": 391,
+      "error": null
+    },
+    {
+      "id": "cal-0066-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9815244078636168,
+      "latencyMs": 277,
+      "error": null
+    },
+    {
+      "id": "cal-0067-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.012821214273571968,
+      "latencyMs": 591,
+      "error": null
+    },
+    {
+      "id": "cal-0068-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.025083139538764954,
+      "latencyMs": 437,
+      "error": null
+    },
+    {
+      "id": "cal-0069-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9991864562034608,
+      "latencyMs": 462,
+      "error": null
+    },
+    {
+      "id": "cal-0070-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9985392093658448,
+      "latencyMs": 494,
+      "error": null
+    },
+    {
+      "id": "cal-0071-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.005281333811581135,
+      "latencyMs": 513,
+      "error": null
+    },
+    {
+      "id": "cal-0072-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.005001672077924013,
+      "latencyMs": 482,
+      "error": null
+    },
+    {
+      "id": "cal-0073-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9905874133110046,
+      "latencyMs": 538,
+      "error": null
+    },
+    {
+      "id": "cal-0074-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9835337996482848,
+      "latencyMs": 409,
+      "error": null
+    },
+    {
+      "id": "cal-0075-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.00003734356869244948,
+      "latencyMs": 525,
+      "error": null
+    },
+    {
+      "id": "cal-0076-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.0398624911904335,
+      "latencyMs": 424,
+      "error": null
+    },
+    {
+      "id": "cal-0077-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9999538660049438,
+      "latencyMs": 283,
+      "error": null
+    },
+    {
+      "id": "cal-0078-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.8465777039527893,
+      "latencyMs": 534,
+      "error": null
+    },
+    {
+      "id": "cal-0079-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.001056683831848204,
+      "latencyMs": 868,
+      "error": null
+    },
+    {
+      "id": "cal-0080-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.0028671587351709604,
+      "latencyMs": 419,
+      "error": null
+    },
+    {
+      "id": "cal-0081-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9993687272071838,
+      "latencyMs": 528,
+      "error": null
+    },
+    {
+      "id": "cal-0082-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9968396425247192,
+      "latencyMs": 391,
+      "error": null
+    },
+    {
+      "id": "cal-0083-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.007785655092447996,
+      "latencyMs": 438,
+      "error": null
+    },
+    {
+      "id": "cal-0084-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.07807816565036774,
+      "latencyMs": 1367,
+      "error": null
+    },
+    {
+      "id": "cal-0085-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9998190999031068,
+      "latencyMs": 473,
+      "error": null
+    },
+    {
+      "id": "cal-0086-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.980356216430664,
+      "latencyMs": 395,
+      "error": null
+    },
+    {
+      "id": "cal-0087-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.013955709524452686,
+      "latencyMs": 430,
+      "error": null
+    },
+    {
+      "id": "cal-0088-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.02132808044552803,
+      "latencyMs": 599,
+      "error": null
+    },
+    {
+      "id": "cal-0089-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9984330534934998,
+      "latencyMs": 495,
+      "error": null
+    },
+    {
+      "id": "cal-0090-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9984330534934998,
+      "latencyMs": 516,
+      "error": null
+    },
+    {
+      "id": "cal-0091-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.004591683857142925,
+      "latencyMs": 538,
+      "error": null
+    },
+    {
+      "id": "cal-0092-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.005730246659368277,
+      "latencyMs": 585,
+      "error": null
+    },
+    {
+      "id": "cal-0093-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9925969839096068,
+      "latencyMs": 396,
+      "error": null
+    },
+    {
+      "id": "cal-0094-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9875683188438416,
+      "latencyMs": 461,
+      "error": null
+    },
+    {
+      "id": "cal-0095-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.00003734356869244948,
+      "latencyMs": 417,
+      "error": null
+    },
+    {
+      "id": "cal-0096-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.03753800690174103,
+      "latencyMs": 440,
+      "error": null
+    },
+    {
+      "id": "cal-0097-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9999657869338988,
+      "latencyMs": 414,
+      "error": null
+    },
+    {
+      "id": "cal-0098-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.848846971988678,
+      "latencyMs": 735,
+      "error": null
+    },
+    {
+      "id": "cal-0099-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.001098731067031622,
+      "latencyMs": 464,
+      "error": null
+    },
+    {
+      "id": "cal-0100-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.002912178402766586,
+      "latencyMs": 409,
+      "error": null
+    },
+    {
+      "id": "cal-0101-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9994207620620728,
+      "latencyMs": 505,
+      "error": null
+    },
+    {
+      "id": "cal-0102-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9969722032546996,
+      "latencyMs": 405,
+      "error": null
+    },
+    {
+      "id": "cal-0103-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.005469274241477251,
+      "latencyMs": 408,
+      "error": null
+    },
+    {
+      "id": "cal-0104-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.05460060387849808,
+      "latencyMs": 627,
+      "error": null
+    },
+    {
+      "id": "cal-0105-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9998273253440856,
+      "latencyMs": 452,
+      "error": null
+    },
+    {
+      "id": "cal-0106-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9783018827438354,
+      "latencyMs": 485,
+      "error": null
+    },
+    {
+      "id": "cal-0107-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_zh",
+      "score": 0.015663648024201393,
+      "latencyMs": 418,
+      "error": null
+    },
+    {
+      "id": "cal-0108-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_zh",
+      "score": 0.0235992930829525,
+      "latencyMs": 1060,
+      "error": null
+    },
+    {
+      "id": "cal-0109-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_zh",
+      "score": 0.9983124732971193,
+      "latencyMs": 434,
+      "error": null
+    },
+    {
+      "id": "cal-0110-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_zh",
+      "score": 0.9981104135513306,
+      "latencyMs": 423,
+      "error": null
+    },
+    {
+      "id": "cal-0111-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8490973711013794,
+      "latencyMs": 781,
+      "error": null
+    },
+    {
+      "id": "cal-0112-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 492,
+      "error": null
+    },
+    {
+      "id": "cal-0113-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 499,
+      "error": null
+    },
+    {
+      "id": "cal-0114-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 715,
+      "error": null
+    },
+    {
+      "id": "cal-0115-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.9965837001800536,
+      "latencyMs": 289,
+      "error": null
+    },
+    {
+      "id": "cal-0116-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 717,
+      "error": null
+    },
+    {
+      "id": "cal-0117-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 536,
+      "error": null
+    },
+    {
+      "id": "cal-0118-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 896,
+      "error": null
+    },
+    {
+      "id": "cal-0119-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8559715747833252,
+      "latencyMs": 419,
+      "error": null
+    },
+    {
+      "id": "cal-0120-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 406,
+      "error": null
+    },
+    {
+      "id": "cal-0121-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 541,
+      "error": null
+    },
+    {
+      "id": "cal-0122-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 761,
+      "error": null
+    },
+    {
+      "id": "cal-0123-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8054792284965515,
+      "latencyMs": 481,
+      "error": null
+    },
+    {
+      "id": "cal-0124-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 470,
+      "error": null
+    },
+    {
+      "id": "cal-0125-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 445,
+      "error": null
+    },
+    {
+      "id": "cal-0126-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 449,
+      "error": null
+    },
+    {
+      "id": "cal-0127-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.9922744631767272,
+      "latencyMs": 534,
+      "error": null
+    },
+    {
+      "id": "cal-0128-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 437,
+      "error": null
+    },
+    {
+      "id": "cal-0129-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 540,
+      "error": null
+    },
+    {
+      "id": "cal-0130-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 442,
+      "error": null
+    },
+    {
+      "id": "cal-0131-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8490973711013794,
+      "latencyMs": 514,
+      "error": null
+    },
+    {
+      "id": "cal-0132-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 442,
+      "error": null
+    },
+    {
+      "id": "cal-0133-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 578,
+      "error": null
+    },
+    {
+      "id": "cal-0134-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 550,
+      "error": null
+    },
+    {
+      "id": "cal-0135-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.9965837001800536,
+      "latencyMs": 431,
+      "error": null
+    },
+    {
+      "id": "cal-0136-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 531,
+      "error": null
+    },
+    {
+      "id": "cal-0137-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 1100,
+      "error": null
+    },
+    {
+      "id": "cal-0138-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 403,
+      "error": null
+    },
+    {
+      "id": "cal-0139-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8559715747833252,
+      "latencyMs": 522,
+      "error": null
+    },
+    {
+      "id": "cal-0140-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 1001,
+      "error": null
+    },
+    {
+      "id": "cal-0141-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 270,
+      "error": null
+    },
+    {
+      "id": "cal-0142-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 422,
+      "error": null
+    },
+    {
+      "id": "cal-0143-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8054792284965515,
+      "latencyMs": 518,
+      "error": null
+    },
+    {
+      "id": "cal-0144-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 428,
+      "error": null
+    },
+    {
+      "id": "cal-0145-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 717,
+      "error": null
+    },
+    {
+      "id": "cal-0146-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 1577,
+      "error": null
+    },
+    {
+      "id": "cal-0147-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.9922744631767272,
+      "latencyMs": 454,
+      "error": null
+    },
+    {
+      "id": "cal-0148-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 365,
+      "error": null
+    },
+    {
+      "id": "cal-0149-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 412,
+      "error": null
+    },
+    {
+      "id": "cal-0150-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 295,
+      "error": null
+    },
+    {
+      "id": "cal-0151-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8490973711013794,
+      "latencyMs": 507,
+      "error": null
+    },
+    {
+      "id": "cal-0152-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 454,
+      "error": null
+    },
+    {
+      "id": "cal-0153-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 756,
+      "error": null
+    },
+    {
+      "id": "cal-0154-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8065480589866638,
+      "latencyMs": 449,
+      "error": null
+    },
+    {
+      "id": "cal-0155-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.9965837001800536,
+      "latencyMs": 789,
+      "error": null
+    },
+    {
+      "id": "cal-0156-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.8707072734832764,
+      "latencyMs": 431,
+      "error": null
+    },
+    {
+      "id": "cal-0157-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "zh_en",
+      "score": 0.9915215969085692,
+      "latencyMs": 439,
+      "error": null
+    },
+    {
+      "id": "cal-0158-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "zh_en",
+      "score": 0.8251674771308899,
+      "latencyMs": 398,
+      "error": null
+    },
+    {
+      "id": "cal-0159-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "zh_en",
+      "score": 0.8559715747833252,
+      "latencyMs": 431,
+      "error": null
+    },
+    {
+      "id": "cal-0160-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "zh_en",
+      "score": 0.9951514005661012,
+      "latencyMs": 479,
+      "error": null
+    },
+    {
+      "id": "cal-0161-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9993563294410706,
+      "latencyMs": 1673,
+      "error": null
+    },
+    {
+      "id": "cal-0162-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9995891451835632,
+      "latencyMs": 1550,
+      "error": null
+    },
+    {
+      "id": "cal-0163-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9958499670028688,
+      "latencyMs": 1531,
+      "error": null
+    },
+    {
+      "id": "cal-0164-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9949001669883728,
+      "latencyMs": 578,
+      "error": null
+    },
+    {
+      "id": "cal-0165-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9998074173927308,
+      "latencyMs": 726,
+      "error": null
+    },
+    {
+      "id": "cal-0166-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9989266991615297,
+      "latencyMs": 832,
+      "error": null
+    },
+    {
+      "id": "cal-0167-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9999110698699952,
+      "latencyMs": 850,
+      "error": null
+    },
+    {
+      "id": "cal-0168-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9973477125167848,
+      "latencyMs": 515,
+      "error": null
+    },
+    {
+      "id": "cal-0169-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.997285008430481,
+      "latencyMs": 490,
+      "error": null
+    },
+    {
+      "id": "cal-0170-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.999267876148224,
+      "latencyMs": 767,
+      "error": null
+    },
+    {
+      "id": "cal-0171-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9993785619735718,
+      "latencyMs": 532,
+      "error": null
+    },
+    {
+      "id": "cal-0172-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9995891451835632,
+      "latencyMs": 267,
+      "error": null
+    },
+    {
+      "id": "cal-0173-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9952999353408812,
+      "latencyMs": 552,
+      "error": null
+    },
+    {
+      "id": "cal-0174-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9939496517181396,
+      "latencyMs": 575,
+      "error": null
+    },
+    {
+      "id": "cal-0175-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9998074173927308,
+      "latencyMs": 493,
+      "error": null
+    },
+    {
+      "id": "cal-0176-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.99909245967865,
+      "latencyMs": 533,
+      "error": null
+    },
+    {
+      "id": "cal-0177-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.99991774559021,
+      "latencyMs": 471,
+      "error": null
+    },
+    {
+      "id": "cal-0178-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9973477125167848,
+      "latencyMs": 495,
+      "error": null
+    },
+    {
+      "id": "cal-0179-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9979572296142578,
+      "latencyMs": 704,
+      "error": null
+    },
+    {
+      "id": "cal-0180-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9993687272071838,
+      "latencyMs": 398,
+      "error": null
+    },
+    {
+      "id": "cal-0181-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9993785619735718,
+      "latencyMs": 536,
+      "error": null
+    },
+    {
+      "id": "cal-0182-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9996620416641236,
+      "latencyMs": 1030,
+      "error": null
+    },
+    {
+      "id": "cal-0183-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9958499670028688,
+      "latencyMs": 502,
+      "error": null
+    },
+    {
+      "id": "cal-0184-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9939496517181396,
+      "latencyMs": 980,
+      "error": null
+    },
+    {
+      "id": "cal-0185-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9997817873954772,
+      "latencyMs": 786,
+      "error": null
+    },
+    {
+      "id": "cal-0186-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9989266991615297,
+      "latencyMs": 511,
+      "error": null
+    },
+    {
+      "id": "cal-0187-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.99991774559021,
+      "latencyMs": 431,
+      "error": null
+    },
+    {
+      "id": "cal-0188-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9970765113830566,
+      "latencyMs": 597,
+      "error": null
+    },
+    {
+      "id": "cal-0189-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.997285008430481,
+      "latencyMs": 583,
+      "error": null
+    },
+    {
+      "id": "cal-0190-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9993687272071838,
+      "latencyMs": 1288,
+      "error": null
+    },
+    {
+      "id": "cal-0191-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9993563294410706,
+      "latencyMs": 818,
+      "error": null
+    },
+    {
+      "id": "cal-0192-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9995891451835632,
+      "latencyMs": 395,
+      "error": null
+    },
+    {
+      "id": "cal-0193-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9958499670028688,
+      "latencyMs": 431,
+      "error": null
+    },
+    {
+      "id": "cal-0194-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9949001669883728,
+      "latencyMs": 505,
+      "error": null
+    },
+    {
+      "id": "cal-0195-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.9998074173927308,
+      "latencyMs": 485,
+      "error": null
+    },
+    {
+      "id": "cal-0196-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.9989266991615297,
+      "latencyMs": 523,
+      "error": null
+    },
+    {
+      "id": "cal-0197-pos",
+      "label": "pos",
+      "band": "exact",
+      "quadrant": "mixed",
+      "score": 0.9999110698699952,
+      "latencyMs": 628,
+      "error": null
+    },
+    {
+      "id": "cal-0198-pos",
+      "label": "pos",
+      "band": "semi_vague",
+      "quadrant": "mixed",
+      "score": 0.9973477125167848,
+      "latencyMs": 383,
+      "error": null
+    },
+    {
+      "id": "cal-0199-pos",
+      "label": "pos",
+      "band": "vague",
+      "quadrant": "mixed",
+      "score": 0.997285008430481,
+      "latencyMs": 858,
+      "error": null
+    },
+    {
+      "id": "cal-0200-pos",
+      "label": "pos",
+      "band": "false_memory",
+      "quadrant": "mixed",
+      "score": 0.999267876148224,
+      "latencyMs": 875,
+      "error": null
+    },
+    {
+      "id": "cal-0201-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6910805702209473,
+      "latencyMs": 436,
+      "error": null
+    },
+    {
+      "id": "cal-0202-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6494675278663635,
+      "latencyMs": 1398,
+      "error": null
+    },
+    {
+      "id": "cal-0203-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.9749646186828612,
+      "latencyMs": 496,
+      "error": null
+    },
+    {
+      "id": "cal-0204-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.8611882925033569,
+      "latencyMs": 401,
+      "error": null
+    },
+    {
+      "id": "cal-0205-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.4186375141143799,
+      "latencyMs": 405,
+      "error": null
+    },
+    {
+      "id": "cal-0206-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5193994641304016,
+      "latencyMs": 426,
+      "error": null
+    },
+    {
+      "id": "cal-0207-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6867902874946594,
+      "latencyMs": 437,
+      "error": null
+    },
+    {
+      "id": "cal-0208-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.9457011222839355,
+      "latencyMs": 288,
+      "error": null
+    },
+    {
+      "id": "cal-0209-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6796041131019592,
+      "latencyMs": 579,
+      "error": null
+    },
+    {
+      "id": "cal-0210-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.26798248291015625,
+      "latencyMs": 487,
+      "error": null
+    },
+    {
+      "id": "cal-0211-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5341873168945312,
+      "latencyMs": 648,
+      "error": null
+    },
+    {
+      "id": "cal-0212-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6420959234237671,
+      "latencyMs": 781,
+      "error": null
+    },
+    {
+      "id": "cal-0213-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.9581479430198668,
+      "latencyMs": 571,
+      "error": null
+    },
+    {
+      "id": "cal-0214-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.8005360960960388,
+      "latencyMs": 412,
+      "error": null
+    },
+    {
+      "id": "cal-0215-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.4242330491542816,
+      "latencyMs": 1020,
+      "error": null
+    },
+    {
+      "id": "cal-0216-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5450738668441772,
+      "latencyMs": 588,
+      "error": null
+    },
+    {
+      "id": "cal-0217-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.7140302062034607,
+      "latencyMs": 504,
+      "error": null
+    },
+    {
+      "id": "cal-0218-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.941439151763916,
+      "latencyMs": 414,
+      "error": null
+    },
+    {
+      "id": "cal-0219-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6192409992218018,
+      "latencyMs": 793,
+      "error": null
+    },
+    {
+      "id": "cal-0220-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.24095316231250763,
+      "latencyMs": 1003,
+      "error": null
+    },
+    {
+      "id": "cal-0221-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5186223983764648,
+      "latencyMs": 1019,
+      "error": null
+    },
+    {
+      "id": "cal-0222-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.659514844417572,
+      "latencyMs": 483,
+      "error": null
+    },
+    {
+      "id": "cal-0223-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.967777669429779,
+      "latencyMs": 524,
+      "error": null
+    },
+    {
+      "id": "cal-0224-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.7648916244506836,
+      "latencyMs": 622,
+      "error": null
+    },
+    {
+      "id": "cal-0225-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.4019224941730499,
+      "latencyMs": 615,
+      "error": null
+    },
+    {
+      "id": "cal-0226-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5739172101020813,
+      "latencyMs": 439,
+      "error": null
+    },
+    {
+      "id": "cal-0227-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6649755239486694,
+      "latencyMs": 1422,
+      "error": null
+    },
+    {
+      "id": "cal-0228-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.939136564731598,
+      "latencyMs": 562,
+      "error": null
+    },
+    {
+      "id": "cal-0229-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6180891394615173,
+      "latencyMs": 462,
+      "error": null
+    },
+    {
+      "id": "cal-0230-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.2225311249494553,
+      "latencyMs": 470,
+      "error": null
+    },
+    {
+      "id": "cal-0231-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5661984086036682,
+      "latencyMs": 269,
+      "error": null
+    },
+    {
+      "id": "cal-0232-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6677979230880737,
+      "latencyMs": 502,
+      "error": null
+    },
+    {
+      "id": "cal-0233-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.967777669429779,
+      "latencyMs": 1040,
+      "error": null
+    },
+    {
+      "id": "cal-0234-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.7586894631385803,
+      "latencyMs": 522,
+      "error": null
+    },
+    {
+      "id": "cal-0235-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.3889661133289337,
+      "latencyMs": 257,
+      "error": null
+    },
+    {
+      "id": "cal-0236-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5663183927536011,
+      "latencyMs": 448,
+      "error": null
+    },
+    {
+      "id": "cal-0237-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6759784817695618,
+      "latencyMs": 471,
+      "error": null
+    },
+    {
+      "id": "cal-0238-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.9383503198623656,
+      "latencyMs": 1455,
+      "error": null
+    },
+    {
+      "id": "cal-0239-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.616070032119751,
+      "latencyMs": 349,
+      "error": null
+    },
+    {
+      "id": "cal-0240-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.22439517080783844,
+      "latencyMs": 1226,
+      "error": null
+    },
+    {
+      "id": "cal-0241-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5697928071022034,
+      "latencyMs": 1858,
+      "error": null
+    },
+    {
+      "id": "cal-0242-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6796041131019592,
+      "latencyMs": 634,
+      "error": null
+    },
+    {
+      "id": "cal-0243-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.9685600996017456,
+      "latencyMs": 489,
+      "error": null
+    },
+    {
+      "id": "cal-0244-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.7550956010818481,
+      "latencyMs": 843,
+      "error": null
+    },
+    {
+      "id": "cal-0245-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.3974705636501312,
+      "latencyMs": 1446,
+      "error": null
+    },
+    {
+      "id": "cal-0246-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.5202221274375916,
+      "latencyMs": 1676,
+      "error": null
+    },
+    {
+      "id": "cal-0247-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.642768919467926,
+      "latencyMs": 678,
+      "error": null
+    },
+    {
+      "id": "cal-0248-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.9405717849731444,
+      "latencyMs": 523,
+      "error": null
+    },
+    {
+      "id": "cal-0249-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.6159545183181763,
+      "latencyMs": 549,
+      "error": null
+    },
+    {
+      "id": "cal-0250-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "en_en",
+      "score": 0.2252461463212967,
+      "latencyMs": 532,
+      "error": null
+    },
+    {
+      "id": "cal-0251-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9320833086967468,
+      "latencyMs": 429,
+      "error": null
+    },
+    {
+      "id": "cal-0252-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9310875535011292,
+      "latencyMs": 456,
+      "error": null
+    },
+    {
+      "id": "cal-0253-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.29930996894836426,
+      "latencyMs": 1308,
+      "error": null
+    },
+    {
+      "id": "cal-0254-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9351099133491516,
+      "latencyMs": 609,
+      "error": null
+    },
+    {
+      "id": "cal-0255-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9418684244155884,
+      "latencyMs": 894,
+      "error": null
+    },
+    {
+      "id": "cal-0256-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.837221086025238,
+      "latencyMs": 598,
+      "error": null
+    },
+    {
+      "id": "cal-0257-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8767399191856384,
+      "latencyMs": 428,
+      "error": null
+    },
+    {
+      "id": "cal-0258-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.19868534803390503,
+      "latencyMs": 448,
+      "error": null
+    },
+    {
+      "id": "cal-0259-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.6372565627098083,
+      "latencyMs": 429,
+      "error": null
+    },
+    {
+      "id": "cal-0260-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8031737804412842,
+      "latencyMs": 1525,
+      "error": null
+    },
+    {
+      "id": "cal-0261-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9054896235466005,
+      "latencyMs": 478,
+      "error": null
+    },
+    {
+      "id": "cal-0262-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9493885040283204,
+      "latencyMs": 448,
+      "error": null
+    },
+    {
+      "id": "cal-0263-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.31048527359962463,
+      "latencyMs": 1018,
+      "error": null
+    },
+    {
+      "id": "cal-0264-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8708171844482422,
+      "latencyMs": 398,
+      "error": null
+    },
+    {
+      "id": "cal-0265-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9089417457580566,
+      "latencyMs": 483,
+      "error": null
+    },
+    {
+      "id": "cal-0266-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8557305932044983,
+      "latencyMs": 833,
+      "error": null
+    },
+    {
+      "id": "cal-0267-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8964328765869141,
+      "latencyMs": 617,
+      "error": null
+    },
+    {
+      "id": "cal-0268-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.17342814803123474,
+      "latencyMs": 418,
+      "error": null
+    },
+    {
+      "id": "cal-0269-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.6655192375183105,
+      "latencyMs": 420,
+      "error": null
+    },
+    {
+      "id": "cal-0270-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.819749116897583,
+      "latencyMs": 1080,
+      "error": null
+    },
+    {
+      "id": "cal-0271-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9155072569847108,
+      "latencyMs": 542,
+      "error": null
+    },
+    {
+      "id": "cal-0272-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9554855227470398,
+      "latencyMs": 517,
+      "error": null
+    },
+    {
+      "id": "cal-0273-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.3086068332195282,
+      "latencyMs": 428,
+      "error": null
+    },
+    {
+      "id": "cal-0274-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8870089650154114,
+      "latencyMs": 466,
+      "error": null
+    },
+    {
+      "id": "cal-0275-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9066531658172609,
+      "latencyMs": 542,
+      "error": null
+    },
+    {
+      "id": "cal-0276-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8554893136024475,
+      "latencyMs": 538,
+      "error": null
+    },
+    {
+      "id": "cal-0277-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9008791446685792,
+      "latencyMs": 553,
+      "error": null
+    },
+    {
+      "id": "cal-0278-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.1626458615064621,
+      "latencyMs": 956,
+      "error": null
+    },
+    {
+      "id": "cal-0279-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.6748009920120239,
+      "latencyMs": 525,
+      "error": null
+    },
+    {
+      "id": "cal-0280-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8010035157203674,
+      "latencyMs": 440,
+      "error": null
+    },
+    {
+      "id": "cal-0281-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9177460074424744,
+      "latencyMs": 389,
+      "error": null
+    },
+    {
+      "id": "cal-0282-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9559813141822816,
+      "latencyMs": 549,
+      "error": null
+    },
+    {
+      "id": "cal-0283-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.3127897083759308,
+      "latencyMs": 1542,
+      "error": null
+    },
+    {
+      "id": "cal-0284-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.889720618724823,
+      "latencyMs": 481,
+      "error": null
+    },
+    {
+      "id": "cal-0285-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9136765599250792,
+      "latencyMs": 513,
+      "error": null
+    },
+    {
+      "id": "cal-0286-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8551267385482788,
+      "latencyMs": 420,
+      "error": null
+    },
+    {
+      "id": "cal-0287-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8925625681877136,
+      "latencyMs": 431,
+      "error": null
+    },
+    {
+      "id": "cal-0288-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.1563623547554016,
+      "latencyMs": 1066,
+      "error": null
+    },
+    {
+      "id": "cal-0289-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.6690964698791504,
+      "latencyMs": 594,
+      "error": null
+    },
+    {
+      "id": "cal-0290-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8080672025680542,
+      "latencyMs": 495,
+      "error": null
+    },
+    {
+      "id": "cal-0291-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.916857123374939,
+      "latencyMs": 739,
+      "error": null
+    },
+    {
+      "id": "cal-0292-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9555686116218568,
+      "latencyMs": 601,
+      "error": null
+    },
+    {
+      "id": "cal-0293-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.3039383590221405,
+      "latencyMs": 357,
+      "error": null
+    },
+    {
+      "id": "cal-0294-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8852352499961853,
+      "latencyMs": 432,
+      "error": null
+    },
+    {
+      "id": "cal-0295-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.9105454087257384,
+      "latencyMs": 507,
+      "error": null
+    },
+    {
+      "id": "cal-0296-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8493474125862122,
+      "latencyMs": 447,
+      "error": null
+    },
+    {
+      "id": "cal-0297-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.8866168856620789,
+      "latencyMs": 507,
+      "error": null
+    },
+    {
+      "id": "cal-0298-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.16052906215190887,
+      "latencyMs": 268,
+      "error": null
+    },
+    {
+      "id": "cal-0299-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.6645402908325195,
+      "latencyMs": 716,
+      "error": null
+    },
+    {
+      "id": "cal-0300-hard_neg",
+      "label": "hard_neg",
+      "band": null,
+      "quadrant": "zh_zh",
+      "score": 0.7945444583892822,
+      "latencyMs": 462,
+      "error": null
+    }
+  ]
+}

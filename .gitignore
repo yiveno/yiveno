@@ -2,6 +2,8 @@ worker/node_modules/
 node_modules/
 worker/.cache/
 worker/.wrangler/
+# getPlatformProxy / 仓根探针也会写 .wrangler/
+.wrangler/
 dist/
 dist-prod/
 .DS_Store

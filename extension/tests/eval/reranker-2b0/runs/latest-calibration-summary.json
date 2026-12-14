@@ -1,0 +1,599 @@
+{
+  "kind": "reranker-2b0-calibration-summary",
+  "startedAt": "2026-12-14T09:06:26.206Z",
+  "finishedAt": "2026-12-14T09:12:53.235Z",
+  "model": "@cf/baai/bge-reranker-base",
+  "serialMode": "B",
+  "pairAuroc": 0.59155,
+  "pairQuantiles": {
+    "pos": {
+      "n": 200,
+      "p10": 0.0011879054363816977,
+      "p25": 0.007204769179224968,
+      "p50": 0.8707072734832764,
+      "p75": 0.997285008430481,
+      "p90": 0.9994207620620728,
+      "mean": 0.6300380415985274
+    },
+    "neg": {
+      "n": 100,
+      "p10": 0.26798248291015625,
+      "p25": 0.5450738668441772,
+      "p50": 0.7140302062034607,
+      "p75": 0.9054896235466005,
+      "p90": 0.9418684244155884,
+      "mean": 0.6894741210341454
+    }
+  },
+  "rocPoints": [
+    {
+      "threshold": 0.9999657869338988,
+      "tpr": 0.005,
+      "fpr": 0,
+      "tp": 1,
+      "fp": 0,
+      "tn": 100,
+      "fn": 199
+    },
+    {
+      "threshold": 0.9999538660049438,
+      "tpr": 0.01,
+      "fpr": 0,
+      "tp": 2,
+      "fp": 0,
+      "tn": 100,
+      "fn": 198
+    },
+    {
+      "threshold": 0.99991774559021,
+      "tpr": 0.02,
+      "fpr": 0,
+      "tp": 4,
+      "fp": 0,
+      "tn": 100,
+      "fn": 196
+    },
+    {
+      "threshold": 0.9999110698699952,
+      "tpr": 0.03,
+      "fpr": 0,
+      "tp": 6,
+      "fp": 0,
+      "tn": 100,
+      "fn": 194
+    },
+    {
+      "threshold": 0.9998273253440856,
+      "tpr": 0.035,
+      "fpr": 0,
+      "tp": 7,
+      "fp": 0,
+      "tn": 100,
+      "fn": 193
+    },
+    {
+      "threshold": 0.9998190999031068,
+      "tpr": 0.04,
+      "fpr": 0,
+      "tp": 8,
+      "fp": 0,
+      "tn": 100,
+      "fn": 192
+    },
+    {
+      "threshold": 0.9998074173927308,
+      "tpr": 0.055,
+      "fpr": 0,
+      "tp": 11,
+      "fp": 0,
+      "tn": 100,
+      "fn": 189
+    },
+    {
+      "threshold": 0.9997817873954772,
+      "tpr": 0.06,
+      "fpr": 0,
+      "tp": 12,
+      "fp": 0,
+      "tn": 100,
+      "fn": 188
+    },
+    {
+      "threshold": 0.9997063279151917,
+      "tpr": 0.065,
+      "fpr": 0,
+      "tp": 13,
+      "fp": 0,
+      "tn": 100,
+      "fn": 187
+    },
+    {
+      "threshold": 0.9996724128723145,
+      "tpr": 0.07,
+      "fpr": 0,
+      "tp": 14,
+      "fp": 0,
+      "tn": 100,
+      "fn": 186
+    },
+    {
+      "threshold": 0.9996620416641236,
+      "tpr": 0.075,
+      "fpr": 0,
+      "tp": 15,
+      "fp": 0,
+      "tn": 100,
+      "fn": 185
+    },
+    {
+      "threshold": 0.999606430530548,
+      "tpr": 0.08,
+      "fpr": 0,
+      "tp": 16,
+      "fp": 0,
+      "tn": 100,
+      "fn": 184
+    },
+    {
+      "threshold": 0.9995891451835632,
+      "tpr": 0.095,
+      "fpr": 0,
+      "tp": 19,
+      "fp": 0,
+      "tn": 100,
+      "fn": 181
+    },
+    {
+      "threshold": 0.9995539784431458,
+      "tpr": 0.1,
+      "fpr": 0,
+      "tp": 20,
+      "fp": 0,
+      "tn": 100,
+      "fn": 180
+    },
+    {
+      "threshold": 0.9994207620620728,
+      "tpr": 0.105,
+      "fpr": 0,
+      "tp": 21,
+      "fp": 0,
+      "tn": 100,
+      "fn": 179
+    },
+    {
+      "threshold": 0.9993785619735718,
+      "tpr": 0.115,
+      "fpr": 0,
+      "tp": 23,
+      "fp": 0,
+      "tn": 100,
+      "fn": 177
+    },
+    {
+      "threshold": 0.9993687272071838,
+      "tpr": 0.13,
+      "fpr": 0,
+      "tp": 26,
+      "fp": 0,
+      "tn": 100,
+      "fn": 174
+    },
+    {
+      "threshold": 0.9993563294410706,
+      "tpr": 0.14,
+      "fpr": 0,
+      "tp": 28,
+      "fp": 0,
+      "tn": 100,
+      "fn": 172
+    },
+    {
+      "threshold": 0.999267876148224,
+      "tpr": 0.15,
+      "fpr": 0,
+      "tp": 30,
+      "fp": 0,
+      "tn": 100,
+      "fn": 170
+    },
+    {
+      "threshold": 0.9992296695709229,
+      "tpr": 0.155,
+      "fpr": 0,
+      "tp": 31,
+      "fp": 0,
+      "tn": 100,
+      "fn": 169
+    },
+    {
+      "threshold": 0.9991864562034608,
+      "tpr": 0.16,
+      "fpr": 0,
+      "tp": 32,
+      "fp": 0,
+      "tn": 100,
+      "fn": 168
+    },
+    {
+      "threshold": 0.99909245967865,
+      "tpr": 0.165,
+      "fpr": 0,
+      "tp": 33,
+      "fp": 0,
+      "tn": 100,
+      "fn": 167
+    },
+    {
+      "threshold": 0.9990302324295044,
+      "tpr": 0.17,
+      "fpr": 0,
+      "tp": 34,
+      "fp": 0,
+      "tn": 100,
+      "fn": 166
+    },
+    {
+      "threshold": 0.9989266991615297,
+      "tpr": 0.185,
+      "fpr": 0,
+      "tp": 37,
+      "fp": 0,
+      "tn": 100,
+      "fn": 163
+    },
+    {
+      "threshold": 0.998830497264862,
+      "tpr": 0.19,
+      "fpr": 0,
+      "tp": 38,
+      "fp": 0,
+      "tn": 100,
+      "fn": 162
+    },
+    {
+      "threshold": 0.9985392093658448,
+      "tpr": 0.195,
+      "fpr": 0,
+      "tp": 39,
+      "fp": 0,
+      "tn": 100,
+      "fn": 161
+    },
+    {
+      "threshold": 0.9985334873199464,
+      "tpr": 0.2,
+      "fpr": 0,
+      "tp": 40,
+      "fp": 0,
+      "tn": 100,
+      "fn": 160
+    },
+    {
+      "threshold": 0.9984330534934998,
+      "tpr": 0.21,
+      "fpr": 0,
+      "tp": 42,
+      "fp": 0,
+      "tn": 100,
+      "fn": 158
+    },
+    {
+      "threshold": 0.9983124732971193,
+      "tpr": 0.215,
+      "fpr": 0,
+      "tp": 43,
+      "fp": 0,
+      "tn": 100,
+      "fn": 157
+    },
+    {
+      "threshold": 0.9981104135513306,
+      "tpr": 0.22,
+      "fpr": 0,
+      "tp": 44,
+      "fp": 0,
+      "tn": 100,
+      "fn": 156
+    },
+    {
+      "threshold": 0.9979572296142578,
+      "tpr": 0.225,
+      "fpr": 0,
+      "tp": 45,
+      "fp": 0,
+      "tn": 100,
+      "fn": 155
+    },
+    {
+      "threshold": 0.9976677298545836,
+      "tpr": 0.23,
+      "fpr": 0,
+      "tp": 46,
+      "fp": 0,
+      "tn": 100,
+      "fn": 154
+    },
+    {
+      "threshold": 0.9976125955581664,
+      "tpr": 0.235,
+      "fpr": 0,
+      "tp": 47,
+      "fp": 0,
+      "tn": 100,
+      "fn": 153
+    },
+    {
+      "threshold": 0.9973477125167848,
+      "tpr": 0.25,
+      "fpr": 0,
+      "tp": 50,
+      "fp": 0,
+      "tn": 100,
+      "fn": 150
+    },
+    {
+      "threshold": 0.997285008430481,
+      "tpr": 0.265,
+      "fpr": 0,
+      "tp": 53,
+      "fp": 0,
+      "tn": 100,
+      "fn": 147
+    },
+    {
+      "threshold": 0.9970765113830566,
+      "tpr": 0.27,
+      "fpr": 0,
+      "tp": 54,
+      "fp": 0,
+      "tn": 100,
+      "fn": 146
+    },
+    {
+      "threshold": 0.9969722032546996,
+      "tpr": 0.275,
+      "fpr": 0,
+      "tp": 55,
+      "fp": 0,
+      "tn": 100,
+      "fn": 145
+    },
+    {
+      "threshold": 0.9968396425247192,
+      "tpr": 0.28,
+      "fpr": 0,
+      "tp": 56,
+      "fp": 0,
+      "tn": 100,
+      "fn": 144
+    },
+    {
+      "threshold": 0.9965837001800536,
+      "tpr": 0.295,
+      "fpr": 0,
+      "tp": 59,
+      "fp": 0,
+      "tn": 100,
+      "fn": 141
+    },
+    {
+      "threshold": 0.996434211730957,
+      "tpr": 0.3,
+      "fpr": 0,
+      "tp": 60,
+      "fp": 0,
+      "tn": 100,
+      "fn": 140
+    }
+  ],
+  "dualThresholdSearch": {
+    "passingCount": 0,
+    "gridSize": 26106,
+    "bestPassing": null,
+    "bestEffort": {
+      "tauLow": 0.00003734356869244948,
+      "tauHigh": 0.00003734356869244948,
+      "exactKillRate": 0,
+      "exactKillCount": 0,
+      "exactN": 51,
+      "deltaPosFalseAbsPp": 0,
+      "posFalseAbsRate": 0,
+      "deltaRAt5ProxyPp": 0,
+      "proxyRAt5": 1,
+      "fmRescueAfter": 1,
+      "fmRescueDropPp": 0,
+      "hardNegAbstainRate": 0,
+      "exactSemiKeepRate": 1,
+      "softBandPosRate": 0,
+      "pass": false
+    }
+  },
+  "candidateBaseline": {
+    "rAt5": 0.97,
+    "fmRescue": 1,
+    "exactKillRate": 0,
+    "posFalseAbsRate": 0,
+    "posTotal": 200,
+    "exactTotal": 51,
+    "fmTotal": 49
+  },
+  "candidateAfter": {
+    "rAt5": 0.97,
+    "fmRescue": 1,
+    "exactKillRate": 0,
+    "posFalseAbsRate": 0,
+    "posTotal": 200,
+    "exactTotal": 51,
+    "fmTotal": 49
+  },
+  "recommended": {
+    "tau_low": 0.00003734356869244948,
+    "tau_high": 0.00003734356869244948,
+    "exactKillRate": 0,
+    "deltaPosFalseAbsPp": 0,
+    "deltaRAt5Pp": 0,
+    "fmRescueDropPp": 0,
+    "hardNegAbstainRate": 0,
+    "gateCheck": {
+      "exactKill": true,
+      "deltaPosFalseAbs": true,
+      "deltaRAt5": true,
+      "fmRescueDrop": true,
+      "hardNegAbstain": false
+    },
+    "allPass": false
+  },
+  "neighborTaus": [
+    {
+      "tauLow": 0.000029874854953959586,
+      "candidate": {
+        "rAt5": 0.97,
+        "fmRescue": 1,
+        "exactKillRate": 0,
+        "posFalseAbsRate": 0,
+        "posTotal": 200,
+        "exactTotal": 51,
+        "fmTotal": 49
+      },
+      "pair": {
+        "tauLow": 0.000029874854953959586,
+        "tauHigh": 0.00003734356869244948,
+        "exactKillRate": 0,
+        "exactKillCount": 0,
+        "exactN": 51,
+        "deltaPosFalseAbsPp": 0,
+        "posFalseAbsRate": 0,
+        "deltaRAt5ProxyPp": 0,
+        "proxyRAt5": 1,
+        "fmRescueAfter": 1,
+        "fmRescueDropPp": 0,
+        "hardNegAbstainRate": 0,
+        "exactSemiKeepRate": 1,
+        "softBandPosRate": 0
+      }
+    },
+    {
+      "tauLow": 0.00003734356869244948,
+      "candidate": {
+        "rAt5": 0.97,
+        "fmRescue": 1,
+        "exactKillRate": 0,
+        "posFalseAbsRate": 0,
+        "posTotal": 200,
+        "exactTotal": 51,
+        "fmTotal": 49
+      },
+      "pair": {
+        "tauLow": 0.00003734356869244948,
+        "tauHigh": 0.00003734356869244948,
+        "exactKillRate": 0,
+        "exactKillCount": 0,
+        "exactN": 51,
+        "deltaPosFalseAbsPp": 0,
+        "posFalseAbsRate": 0,
+        "deltaRAt5ProxyPp": 0,
+        "proxyRAt5": 1,
+        "fmRescueAfter": 1,
+        "fmRescueDropPp": 0,
+        "hardNegAbstainRate": 0,
+        "exactSemiKeepRate": 1,
+        "softBandPosRate": 0
+      }
+    },
+    {
+      "tauLow": 0.00004107792556169443,
+      "candidate": {
+        "rAt5": 0.96,
+        "fmRescue": 1,
+        "exactKillRate": 0,
+        "posFalseAbsRate": 0.04,
+        "posTotal": 200,
+        "exactTotal": 51,
+        "fmTotal": 49
+      },
+      "pair": {
+        "tauLow": 0.00004107792556169443,
+        "tauHigh": 0.00004107792556169443,
+        "exactKillRate": 0,
+        "exactKillCount": 0,
+        "exactN": 51,
+        "deltaPosFalseAbsPp": 4,
+        "posFalseAbsRate": 0.04,
+        "deltaRAt5ProxyPp": -4.0000000000000036,
+        "proxyRAt5": 0.96,
+        "fmRescueAfter": 1,
+        "fmRescueDropPp": 0,
+        "hardNegAbstainRate": 0,
+        "exactSemiKeepRate": 1,
+        "softBandPosRate": 0
+      }
+    },
+    {
+      "tauLow": 0.00004667946086556185,
+      "candidate": {
+        "rAt5": 0.96,
+        "fmRescue": 1,
+        "exactKillRate": 0,
+        "posFalseAbsRate": 0.04,
+        "posTotal": 200,
+        "exactTotal": 51,
+        "fmTotal": 49
+      },
+      "pair": {
+        "tauLow": 0.00004667946086556185,
+        "tauHigh": 0.00004667946086556185,
+        "exactKillRate": 0,
+        "exactKillCount": 0,
+        "exactN": 51,
+        "deltaPosFalseAbsPp": 4,
+        "posFalseAbsRate": 0.04,
+        "deltaRAt5ProxyPp": -4.0000000000000036,
+        "proxyRAt5": 0.96,
+        "fmRescueAfter": 1,
+        "fmRescueDropPp": 0,
+        "hardNegAbstainRate": 0,
+        "exactSemiKeepRate": 1,
+        "softBandPosRate": 0
+      }
+    }
+  ],
+  "fixtureMeta": {
+    "kind": "reranker-2b0-calibration-pack",
+    "seed": 42,
+    "model": "@cf/baai/bge-reranker-base",
+    "frozenSetsUntouched": ["validation-2026-12-07-v2", "E3-holdout"],
+    "counts": {
+      "total": 300,
+      "pos": 200,
+      "hard_neg": 100,
+      "hardNegEn": 50,
+      "hardNegZh": 50,
+      "byBand": {
+        "exact": 51,
+        "semi_vague": 51,
+        "vague": 49,
+        "false_memory": 49
+      },
+      "longExcerpt": 137
+    },
+    "acceptanceGates": {
+      "exactKillMax": 0.01,
+      "deltaPosFalseAbsMaxPp": 2,
+      "deltaRAt5MinPp": -1,
+      "fmRescueDropMaxPp": 2,
+      "hardNegAbstainMin": 0.65
+    },
+    "distributionGap": [
+      "合成模板扩写，非真实个人库词频 / 长度分布",
+      "硬负例刻意词面重合+意图错位，真实负例更多样且更弱词面",
+      "跨语种正例按主题对齐人工配对，非平行语料",
+      "vague / false_memory 线索为规则改写，非真人标注"
+    ],
+    "generation": {
+      "method": "deterministic-template-expansion",
+      "annotationDiscipline": "正例=主题对齐；硬负=共享 contentTerms 但意图错位且声明可过词面佐证门；禁止内容别名灰名单；不碰冻结集",
+      "humanReview": "本批为合成狗粮；上线前须真实库抽检，不得用本包数字对外宣称 §5.9"
+    }
+  }
+}

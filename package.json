@@ -81,7 +81,10 @@
     "clean": "bun run --cwd extension clean && bun run --cwd worker clean",
     "knip": "bun ./scripts/run-knip.mjs",
     "knip:extension": "bun ./scripts/run-knip.mjs --workspace extension",
-    "secrets:scan": "bash -c 'command -v gitleaks >/dev/null || { echo \"ERR gitleaks not in PATH; install gitleaks 8.x (see .github/workflows/ci.yml secrets-scan)\"; exit 1; }; gitleaks detect --redact --source . --no-banner --exit-code 1'"
+    "secrets:scan": "bash -c 'command -v gitleaks >/dev/null || { echo \"ERR gitleaks not in PATH; install gitleaks 8.x (see .github/workflows/ci.yml secrets-scan)\"; exit 1; }; gitleaks detect --redact --source . --no-banner --exit-code 1'",
+    "reranker:2b0:fixtures": "bun ./extension/tests/eval/reranker-2b0/scripts/generate-fixtures.mjs",
+    "reranker:2b0:probe": "node ./extension/tests/eval/reranker-2b0/scripts/run-probe.mjs",
+    "reranker:2b0:calibrate": "node ./extension/tests/eval/reranker-2b0/scripts/run-calibration.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
