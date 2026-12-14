@@ -440,6 +440,7 @@ export const MESSAGE_KEYS = [
   'settings_data_group_media',
   'settings_media_usage_label',
   'settings_media_usage_detail',
+  'settings_media_usage_unavailable',
   'settings_media_usage_meter_aria',
   'settings_media_soft_quota_warn',
   'settings_media_clear_previews',

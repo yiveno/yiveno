@@ -1,3 +1,4 @@
+import { invalidateChromeBookmarkRepairCompletion } from '@/application/capture/chrome-bookmark-repair-session-gate'
 import {
   CHROME_BOOKMARK_IMPORT_STORAGE_KEY,
   ChromeBookmarkImportStateSchema,
@@ -244,7 +245,5 @@ export async function writeChromeBookmarkImportState(
  */
 export async function clearChromeBookmarkImportState(): Promise<void> {
   await removeChromeStorageLocal(CHROME_BOOKMARK_IMPORT_STORAGE_KEY)
-  const { invalidateChromeBookmarkRepairCompletion } =
-    await import('@/application/capture/chrome-bookmark-sync-service')
   await invalidateChromeBookmarkRepairCompletion()
 }

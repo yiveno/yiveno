@@ -2693,6 +2693,9 @@
   "settings_media_usage_detail": {
     "message": "已用 $1 MB · $2 张图 · 软警告线 $3 MB"
   },
+  "settings_media_usage_unavailable": {
+    "message": "暂时读不到用量，稍后再试。"
+  },
   "settings_media_usage_meter_aria": {
     "message": "本机摘录图片相对 500 MB 软警告线的用量"
   },

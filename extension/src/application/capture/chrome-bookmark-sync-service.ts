@@ -1,5 +1,11 @@
 import { readChromeBookmarkImportState } from '@/application/capture/chrome-bookmark-bulk-import'
 import {
+  invalidateChromeBookmarkRepairCompletion,
+  isChromeBookmarkFullRepairDoneThisSwSession,
+  markChromeBookmarkFullRepairDoneThisSwSession,
+  resetChromeBookmarkFullRepairDoneThisSwSession
+} from '@/application/capture/chrome-bookmark-repair-session-gate'
+import {
   EMBEDDING_MAINTENANCE_AFTER_SYNC_DELAY_MS,
   scheduleSilentMemoryEmbeddingMaintenance
 } from '@/application/memory/ensure-memory-embedding-maintenance'
@@ -46,12 +52,6 @@ const pendingRemoveIds = new Set<string>()
 /** 是否已从 session 灌入过 pending（避免覆盖未 hydrate 的持久队列）。 */
 let pendingHydrated = false
 let pendingHydratePromise: Promise<void> | null = null
-
-/**
- * 本 SW 会话是否已确认 full repair 可跳过（内存加速）。
- * 权威完成标记在 chrome.storage.local；SW 重启后先读持久化再决定。
- */
-let fullRepairDoneThisSwSession = false
 
 /** 用户是否开启持续书签同步（bookmarks.* / repair / reconcile）。 */
 export async function isChromeBookmarkSyncEnabled(): Promise<boolean> {
@@ -459,7 +459,7 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
   }
 
   if (!force) {
-    if (fullRepairDoneThisSwSession) {
+    if (isChromeBookmarkFullRepairDoneThisSwSession()) {
       logger.info('ChromeBookmarkSync', 'full repair 已跳过（本 SW 会话已完成）')
       return {
         upserted: 0,
@@ -471,7 +471,7 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
     }
     // 跨 SW 重启：持久化完成标记仍在 TTL 内则不再全量
     if (await hasCompletedChromeBookmarkRepair()) {
-      fullRepairDoneThisSwSession = true
+      markChromeBookmarkFullRepairDoneThisSwSession()
       logger.info('ChromeBookmarkSync', 'full repair 已跳过（持久化完成标记有效）')
       return {
         upserted: 0,
@@ -520,7 +520,7 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
           }
         )
         // 仅本会话内存闸门，避免本轮反复重扫；不写持久化标记，便于配额恢复 / 次日 alarm / force 再试
-        fullRepairDoneThisSwSession = true
+        markChromeBookmarkFullRepairDoneThisSwSession()
         invalidateBookmarkSyncAlignmentCache()
         return { upserted, softDeleted, unchangedSkipped, skipped: false }
       }
@@ -560,7 +560,7 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
     }
   }
 
-  fullRepairDoneThisSwSession = true
+  markChromeBookmarkFullRepairDoneThisSwSession()
   await markChromeBookmarkRepairCompleted()
   invalidateBookmarkSyncAlignmentCache()
   logger.info('ChromeBookmarkSync', 'full repair 完成', {
@@ -573,14 +573,8 @@ export async function repairChromeBookmarksWithMemory(options: { force?: boolean
   return { upserted, softDeleted, unchangedSkipped, skipped: false }
 }
 
-/**
- * 清除 repair 完成标记并重置本 SW 会话内存闸门。
- * 清本地数据 / 重导入 / 同步开关切换等路径调用。
- */
-export async function invalidateChromeBookmarkRepairCompletion(): Promise<void> {
-  fullRepairDoneThisSwSession = false
-  await clearChromeBookmarkRepairState()
-}
+/** 清除 repair 完成标记并重置本 SW 会话内存闸门（再导出，调用方可仍从本模块取）。 */
+export { invalidateChromeBookmarkRepairCompletion }
 
 /**
  * 导入完成或启动时：先 flush pending，再按会话选择 full repair 或 holes 补洞。
@@ -592,7 +586,7 @@ export async function finalizeChromeBookmarkSyncAfterImport(): Promise<void> {
   clearAsyncMemoryLlmEnrichmentQueue('chrome_bookmark_sync_finalize')
   clearAsyncMemoryEmbeddingQueue('chrome_bookmark_sync_finalize')
   await flushPendingChromeBookmarkSync()
-  if (fullRepairDoneThisSwSession) {
+  if (isChromeBookmarkFullRepairDoneThisSwSession()) {
     await reconcileChromeBookmarksWithMemory()
   } else {
     const repair = await repairChromeBookmarksWithMemory()
@@ -618,7 +612,7 @@ export function resetPendingChromeBookmarkSyncForTests(): void {
   pendingRemoveIds.clear()
   pendingHydrated = false
   pendingHydratePromise = null
-  fullRepairDoneThisSwSession = false
+  resetChromeBookmarkFullRepairDoneThisSwSession()
   resetIndexedDbWriteQuotaExhaustedForTests()
 }
 

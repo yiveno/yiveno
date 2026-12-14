@@ -2111,23 +2111,24 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_media_usage_label') }}</p>
                 <p
-                  v-if="mediaUsageState === 'ready' && mediaUsageTotalBytes != null"
                   class="settings-field-row__hint"
+                  data-testid="settings-media-usage-hint"
+                  :aria-hidden="mediaUsageState === 'loading' ? 'true' : undefined"
+                  :role="mediaUsageState === 'error' ? 'status' : undefined"
                 >
-                  {{
-                    t('settings_media_usage_detail', [
-                      formatMediaBytes(mediaUsageTotalBytes),
-                      String(mediaUsageBlobCount ?? 0),
-                      formatMediaBytes(mediaUsageSoftQuotaBytes ?? 0)
-                    ])
-                  }}
-                </p>
-                <p
-                  v-else-if="mediaUsageState === 'loading'"
-                  class="settings-field-row__hint"
-                  aria-hidden="true"
-                >
-                  —
+                  <template v-if="mediaUsageState === 'ready' && mediaUsageTotalBytes != null">
+                    {{
+                      t('settings_media_usage_detail', [
+                        formatMediaBytes(mediaUsageTotalBytes),
+                        String(mediaUsageBlobCount ?? 0),
+                        formatMediaBytes(mediaUsageSoftQuotaBytes ?? 0)
+                      ])
+                    }}
+                  </template>
+                  <template v-else-if="mediaUsageState === 'error'">
+                    {{ t('settings_media_usage_unavailable') }}
+                  </template>
+                  <template v-else>—</template>
                 </p>
                 <p
                   v-if="mediaUsageState === 'ready' && mediaUsageOverSoftQuota"

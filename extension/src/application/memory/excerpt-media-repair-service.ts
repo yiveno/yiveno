@@ -12,10 +12,12 @@ import {
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
-import type {
-  MemoryMediaFailureCode,
-  MemoryMediaRefRecord
+import {
+  MEMORY_MEDIA_SOFT_QUOTA_BYTES,
+  type MemoryMediaFailureCode,
+  type MemoryMediaRefRecord
 } from '@/infrastructure/indexeddb/memory-media-types'
+import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { logger } from '@/infrastructure/logging/logger'
 import {
   clearExcerptMediaRepairInventoryCache,
@@ -402,8 +404,6 @@ export async function getMemoryMediaUsage(): Promise<{
   softQuotaWarnedAt: string | null
   overSoftQuota: boolean
 }> {
-  const { MEMORY_MEDIA_SOFT_QUOTA_BYTES } =
-    await import('@/infrastructure/indexeddb/memory-media-types')
   const ownerId = await getCurrentOwnerId()
   let meta = await memoryMediaRepository.getMeta(ownerId)
   if (!meta) {
@@ -421,8 +421,6 @@ export async function getMemoryMediaUsage(): Promise<{
 
 /** 清理可重建 page preview 缓存（不清用户摘录图）。 */
 export async function clearPagePreviewCacheForCurrentOwner(): Promise<{ cleared: number }> {
-  const { pagePreviewRepository } =
-    await import('@/infrastructure/indexeddb/page-preview-repository')
   const ownerId = await getCurrentOwnerId()
   const cleared = await pagePreviewRepository.clearOwner(ownerId)
   logger.info('Memory', '已清理 page preview 缓存', { ownerId, cleared })

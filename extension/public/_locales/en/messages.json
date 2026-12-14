@@ -2696,6 +2696,9 @@
   "settings_media_usage_detail": {
     "message": "$1 MB used · $2 images · soft warning at $3 MB"
   },
+  "settings_media_usage_unavailable": {
+    "message": "Couldn't read usage right now. Try again later."
+  },
   "settings_media_usage_meter_aria": {
     "message": "On-device excerpt image storage versus the 500 MB soft warning line"
   },

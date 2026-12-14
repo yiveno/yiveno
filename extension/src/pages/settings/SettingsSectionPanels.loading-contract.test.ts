@@ -609,4 +609,39 @@ describe('SettingsSectionPanels 加载占位契约', () => {
       expect(el.classList.contains('is-off')).toBe(true)
     }
   })
+
+  it('data_management：mediaUsage error 态明示不可用文案，提示行恒在', async () => {
+    const mediaUsageState = refOf<LoadState>('error')
+    const page = basePage({
+      activeSection: refOf('data_management'),
+      settingsState: refOf<LoadState>('ready'),
+      mediaUsageState,
+      mediaUsageTotalBytes: refOf(null),
+      mediaUsageBlobCount: refOf(null),
+      mediaUsageSoftQuotaBytes: refOf(null),
+      mediaUsageOverSoftQuota: refOf(false)
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    const hint = root.querySelector('[data-testid="settings-media-usage-hint"]')
+    expect(hint).toBeTruthy()
+    expect(hint?.textContent).toContain('settings_media_usage_unavailable')
+    expect(root.textContent).toContain('settings_media_usage_label')
+
+    mediaUsageState.value = 'loading'
+    await nextTick()
+    expect(
+      root.querySelector('[data-testid="settings-media-usage-hint"]')?.textContent?.trim()
+    ).toBe('—')
+
+    mediaUsageState.value = 'ready'
+    ;(page.mediaUsageTotalBytes as Ref<number | null>).value = 1024
+    ;(page.mediaUsageBlobCount as Ref<number | null>).value = 1
+    ;(page.mediaUsageSoftQuotaBytes as Ref<number | null>).value = 500 * 1024 * 1024
+    await nextTick()
+    expect(root.querySelector('[data-testid="settings-media-usage-hint"]')?.textContent).toContain(
+      'settings_media_usage_detail'
+    )
+  })
 })

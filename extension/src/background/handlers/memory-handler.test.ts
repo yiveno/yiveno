@@ -6,14 +6,17 @@ import { LOCAL_PROFILE_STORAGE_KEY, type LocalProfile } from '@/core/identity/lo
 import { DEFAULT_USER_SETTINGS, USER_SETTINGS_STORAGE_KEY } from '@/core/settings/user-settings'
 import {
   handleCaptureTextExcerpt,
+  handleClearPagePreviewCache,
   handleDeleteMemoryItem,
   handleGetMemoryItem,
+  handleGetMemoryMediaUsage,
   handleListAutoExtractIndex,
   handleListMemoryItems,
   handleRecordRecallDismiss,
   handleSearchVaultItems,
   handleUpdateMemoryNote
 } from '@/background/handlers/memory-handler'
+import * as excerptMediaRepairService from '@/application/memory/excerpt-media-repair-service'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import { resetMemoryDatabaseInitializationForTests } from '@/infrastructure/indexeddb/memory-db'
 import { EXCERPT_CAPTURE_COUNT_LOCAL_KEY } from '@/infrastructure/storage/first-recall-onboarding-storage'
@@ -655,6 +658,45 @@ describe('memory-handler', () => {
       expect(entriesSpy).toHaveBeenCalledOnce()
     } finally {
       entriesSpy.mockRestore()
+    }
+  })
+
+  it('handleGetMemoryMediaUsage：成功返回 totalBytes 与 blobCount', async () => {
+    const usageSpy = vi.spyOn(excerptMediaRepairService, 'getMemoryMediaUsage').mockResolvedValue({
+      totalBytes: 4096,
+      blobCount: 2,
+      softQuotaBytes: 500 * 1024 * 1024,
+      softQuotaWarnedAt: null,
+      overSoftQuota: false
+    })
+    try {
+      const response = await handleGetMemoryMediaUsage()
+      expect(response.ok).toBe(true)
+      if (!response.ok || !('totalBytes' in response) || !('blobCount' in response)) {
+        return
+      }
+      expect(response.totalBytes).toBe(4096)
+      expect(response.blobCount).toBe(2)
+      expect(usageSpy).toHaveBeenCalledOnce()
+    } finally {
+      usageSpy.mockRestore()
+    }
+  })
+
+  it('handleClearPagePreviewCache：成功返回 cleared', async () => {
+    const clearSpy = vi
+      .spyOn(excerptMediaRepairService, 'clearPagePreviewCacheForCurrentOwner')
+      .mockResolvedValue({ cleared: 3 })
+    try {
+      const response = await handleClearPagePreviewCache()
+      expect(response.ok).toBe(true)
+      if (!response.ok || !('cleared' in response)) {
+        return
+      }
+      expect(response.cleared).toBe(3)
+      expect(clearSpy).toHaveBeenCalledOnce()
+    } finally {
+      clearSpy.mockRestore()
     }
   })
 })

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   cancelExcerptMediaRepair,
+  clearPagePreviewCacheForCurrentOwner,
   getExcerptMediaRepairInventory,
   getExcerptMediaRepairProgress,
   getMemoryMediaUsage,
@@ -28,6 +29,8 @@ import {
   buildMemoryMediaBlobId,
   type MemoryMediaBlobRecord
 } from '@/infrastructure/indexeddb/memory-media-types'
+import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
+import { buildPagePreviewId } from '@/infrastructure/indexeddb/page-preview-types'
 import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { clearExcerptMediaRepairJob } from '@/infrastructure/storage/excerpt-media-repair-job-storage'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
@@ -269,5 +272,98 @@ describe('excerpt-media-repair-service', () => {
     expect(usage.overSoftQuota).toBe(true)
     expect(usage.softQuotaBytes).toBe(MEMORY_MEDIA_SOFT_QUOTA_BYTES)
     expect(usage.softQuotaWarnedAt).not.toBeNull()
+  })
+
+  it('清预览缓存返回 cleared 且不动媒体表', async () => {
+    await putExcerpt('body keeps media')
+    const sha = 'e'.repeat(64)
+    const blob: MemoryMediaBlobRecord = {
+      id: buildMemoryMediaBlobId(OWNER, sha),
+      ownerId: OWNER,
+      sha256: sha,
+      mimeType: 'image/png',
+      byteSize: 128,
+      width: 8,
+      height: 8,
+      originalByteSize: 128,
+      originalMimeType: 'image/png',
+      encodedKind: 'png',
+      isAnimated: false,
+      hasAlpha: false,
+      thumbByteSize: 0,
+      thumbWidth: 0,
+      thumbHeight: 0,
+      thumbMimeType: null,
+      createdAt: NOW,
+      lastAccessedAt: NOW,
+      bytes: new ArrayBuffer(8),
+      thumbBytes: null
+    }
+    await memoryMediaRepository.putBlobWithRefsAtomic({
+      blob,
+      refs: [
+        {
+          id: `${OWNER}\0${ITEM}\0mdkeepmedia000001`,
+          ownerId: OWNER,
+          memoryItemId: ITEM,
+          refKey: 'mdkeepmedia000001',
+          sourceKind: 'markdown_image',
+          sourceUrl: 'https://cdn.example.com/keep.png',
+          sourceUrlHash: sha,
+          urlLooksSigned: false,
+          alt: '',
+          status: 'ready',
+          blobSha256: sha,
+          failureCode: null,
+          firstFrameOnly: false,
+          attemptCount: 1,
+          lastAttemptAt: NOW,
+          nextRetryAt: null,
+          createdAt: NOW,
+          updatedAt: NOW
+        }
+      ]
+    })
+
+    const previewBlob = new Blob([new Uint8Array(40)], { type: 'image/jpeg' })
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(OWNER, 'https://example.com/preview-a'),
+      ownerId: OWNER,
+      urlKey: 'https://example.com/preview-a',
+      blob: previewBlob,
+      byteSize: previewBlob.size,
+      width: 320,
+      height: 200,
+      capturedAt: NOW,
+      lastShownAt: NOW,
+      source: 'capture'
+    })
+    await pagePreviewRepository.putRecord({
+      id: buildPagePreviewId(OWNER, 'https://example.com/preview-b'),
+      ownerId: OWNER,
+      urlKey: 'https://example.com/preview-b',
+      blob: previewBlob,
+      byteSize: previewBlob.size,
+      width: 320,
+      height: 200,
+      capturedAt: NOW,
+      lastShownAt: NOW,
+      source: 'capture'
+    })
+
+    const beforeMeta = await memoryMediaRepository.getMeta(OWNER)
+    expect(beforeMeta?.blobCount).toBe(1)
+    expect(await pagePreviewRepository.listByOwner(OWNER)).toHaveLength(2)
+
+    const result = await clearPagePreviewCacheForCurrentOwner()
+    expect(result.cleared).toBe(2)
+    expect(await pagePreviewRepository.listByOwner(OWNER)).toHaveLength(0)
+
+    const afterMeta = await memoryMediaRepository.getMeta(OWNER)
+    expect(afterMeta?.blobCount).toBe(beforeMeta?.blobCount)
+    expect(afterMeta?.totalBytes).toBe(beforeMeta?.totalBytes)
+    const refs = await memoryMediaRepository.listRefsByItem(OWNER, ITEM)
+    expect(refs).toHaveLength(1)
+    expect(await memoryMediaRepository.getBlob(OWNER, sha)).not.toBeNull()
   })
 })

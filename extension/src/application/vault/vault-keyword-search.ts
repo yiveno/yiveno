@@ -4,7 +4,8 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import {
   paginateVaultUnionAssets,
-  unionMemoryItemsWithChromeBookmarkLeaves
+  unionMemoryItemsWithChromeBookmarkLeaves,
+  type VaultChromeBookmarkLeaf
 } from '@/core/memory/vault-asset-union'
 import { rankMemoryItemsByKeywordConformance } from '@/core/search/keyword-conformance'
 
@@ -19,7 +20,7 @@ export interface SearchVaultByKeywordInput {
    * 可选：调用方已持有的书签树叶子（避免 UI 已加载树时 SW 再拉一次）。
    * 未传且 `includeChromeBookmarkLeaves !== false` 时自行只读加载 Chrome 书签树。
    */
-  chromeBookmarkLeaves?: readonly import('@/core/memory/vault-asset-union').VaultChromeBookmarkLeaf[]
+  chromeBookmarkLeaves?: readonly VaultChromeBookmarkLeaf[]
   /**
    * 是否并集 Chrome 书签树叶子（Vault / Omnibox 默认 true）。
    * 保存时回响须 false：候选仅当前 owner 已入库 MemoryItem，禁止 getTree / 合成伪条目。

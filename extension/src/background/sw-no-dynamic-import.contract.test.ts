@@ -1,6 +1,17 @@
 /**
  * MV3 Service Worker 禁止动态 import()（HTML 规范）。
- * 机械扫描 background 生产源 + capture 核心 memory-item-service，防回归。
+ * 机械扫描 background 生产源 + src/application 全部生产 ts，防 SW 可达路径回归。
+ *
+ * 枚举（2026-12-15 · 扩围前命中 → 处置）：
+ * | 文件:行 | 分类 | 处置 |
+ * | --- | --- | --- |
+ * | application/memory/excerpt-media-repair-service.ts:406 | SW 可达（memory-handler） | 改静态 import MEMORY_MEDIA_SOFT_QUOTA_BYTES |
+ * | application/memory/excerpt-media-repair-service.ts:425 | SW 可达（memory-handler） | 改静态 import pagePreviewRepository |
+ * | application/capture/chrome-bookmark-bulk-import.ts:248 | SW 可达（清库/重导入） | 抽 chrome-bookmark-repair-session-gate 破环后静态 import |
+ * | application/vault/vault-keyword-search.ts:22 | SW 可达（类型位 inline import()） | 改顶层 import type VaultChromeBookmarkLeaf |
+ *
+ * 纯页面 allowlist：当前为空。新增动态 import 仅当确认非 SW 可达时，
+ * 按确切相对路径加入 DYNAMIC_IMPORT_ALLOWLIST，并在本注释写明为何纯页面、由谁调用。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -10,7 +21,15 @@ import { describe, expect, it } from 'vitest'
 /** 本文件在 extension/src/background/；上两级 = extension 根。 */
 const EXTENSION_ROOT = join(import.meta.dirname, '../..')
 const BACKGROUND_ROOT = join(EXTENSION_ROOT, 'src/background')
-const MEMORY_ITEM_SERVICE = join(EXTENSION_ROOT, 'src/application/memory/memory-item-service.ts')
+const APPLICATION_ROOT = join(EXTENSION_ROOT, 'src/application')
+
+/**
+ * 纯页面 / 非 SW 可达的确切相对路径（相对 extension 根，posix）。
+ * 空 = 无豁免；扩围后生产命中已全部改为静态或抽边界。
+ */
+const DYNAMIC_IMPORT_ALLOWLIST = new Set<string>([
+  // 例：'src/application/foo/page-only.ts' — 仅 pages/X 调用；SW 消息链不经此文件
+])
 
 /** 去掉块注释 / 行注释（粗切；够拦生产动态 import）。 */
 function stripComments(source: string): string {
@@ -126,7 +145,7 @@ function walkTsFiles(root: string): string[] {
 }
 
 function scanTargets(): Array<{ rel: string; abs: string }> {
-  const files = [...walkTsFiles(BACKGROUND_ROOT), MEMORY_ITEM_SERVICE]
+  const files = [...walkTsFiles(BACKGROUND_ROOT), ...walkTsFiles(APPLICATION_ROOT)]
   return files.map(abs => ({
     abs,
     rel: relative(EXTENSION_ROOT, abs).replaceAll('\\', '/')
@@ -160,9 +179,22 @@ describe('SW 禁止动态 import 契约', () => {
     expect(findDynamicImportHits(ok)).toEqual([])
   })
 
-  it('绿灯：background 生产源与 memory-item-service 无动态 import', () => {
+  it('红灯：修复前 excerpt-media-repair-service 两处动态 import 必被检出', () => {
+    const legacy = `
+      const { MEMORY_MEDIA_SOFT_QUOTA_BYTES } =
+        await import('@/infrastructure/indexeddb/memory-media-types')
+      const { pagePreviewRepository } =
+        await import('@/infrastructure/indexeddb/page-preview-repository')
+    `
+    expect(findDynamicImportHits(legacy).length).toBe(2)
+  })
+
+  it('绿灯：background 与 application 生产源无未豁免动态 import', () => {
     const violations: string[] = []
     for (const { abs, rel } of scanTargets()) {
+      if (DYNAMIC_IMPORT_ALLOWLIST.has(rel)) {
+        continue
+      }
       const source = readFileSync(abs, 'utf8')
       const hits = findDynamicImportHits(source)
       for (const hit of hits) {
