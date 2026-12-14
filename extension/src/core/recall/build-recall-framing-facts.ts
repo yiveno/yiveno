@@ -279,6 +279,10 @@ export function buildRecallFramingFacts(
     ) {
       return null
     }
+    // 条件 LLM 裁决弃答：专属 miss 文案；不挂 guess framing
+    if (result.emptyKind === 'low_relevance_abstain') {
+      return null
+    }
     if (!result.relatedGuess) {
       return null
     }

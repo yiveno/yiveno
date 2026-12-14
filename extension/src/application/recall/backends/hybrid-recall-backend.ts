@@ -86,6 +86,7 @@ import {
   mergeRecallDialogTurn
 } from '@/core/recall/merge-recall-dialog-turn'
 import { enrichEmptyRecallResult } from '@/core/recall/enrich-empty-recall-result'
+import { completeConditionalLlmAdjudicate } from '@/core/recall/adjudicate/complete-llm-adjudicate'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import {
   applyParsedClueScoreBoosts,
@@ -214,16 +215,58 @@ function pickUnderstandAttributionFields(
   }
 }
 
-/** 列表级邻域说明（规则模板；Phase A）。 */
+/**
+ * 列表级邻域说明（规则模板；Phase A）。
+ * 裁决超时/降级：追加诚实归因，禁止强档宣称；成功时可用证据理由（不暴露分数）。
+ */
 function attachRecallFraming(result: RecallResult): RecallResult {
-  const facts = buildRecallFramingFacts(result, { shownCount: RECALL_RESULT_PAGE_SIZE })
+  // 裁决弃答：无候选 framing；文案由 miss 层 emptyKind 消费
+  if (result.emptyKind === 'low_relevance_abstain') {
+    return result
+  }
+
+  let facts = buildRecallFramingFacts(result, { shownCount: RECALL_RESULT_PAGE_SIZE })
+  // fail-open：相关性复核暂不可用 → 不得以 confident_neighborhood 强档宣称
+  if (
+    facts?.kind === 'candidates' &&
+    (result.rerankStatus === 'llm_adjudicate_timeout' ||
+      result.rerankStatus === 'llm_adjudicate_degraded') &&
+    facts.stance === 'confident_neighborhood'
+  ) {
+    facts = { ...facts, stance: 'weak_candidates' }
+  }
+
   if (!facts) {
     return result
   }
-  const text = renderRecallFraming(facts, t).trim()
+  let text = renderRecallFraming(facts, t).trim()
   if (!text) {
     return result
   }
+
+  if (
+    result.rerankStatus === 'llm_adjudicate_timeout' ||
+    result.rerankStatus === 'llm_adjudicate_degraded'
+  ) {
+    const honesty = t('framing_adjudicate_unavailable').trim()
+    if (honesty) {
+      text = `${text} ${honesty}`.trim()
+    }
+  } else if (
+    result.rerankStatus === 'llm_adjudicate_ok' &&
+    result.adjudicationEvidenceReason?.trim() &&
+    result.outcome === 'top_pick'
+  ) {
+    // 引用裁决理由，不暴露分数
+    text = `${text} ${result.adjudicationEvidenceReason.trim()}`.trim()
+  } else if (result.rerankStatus === 'llm_adjudicate_ok' && result.outcome === 'need_a_clue') {
+    // weak_only：软引导句（不可点芯片）
+    const soft = t('framing_adjudicate_soft_rewrite').trim()
+    if (soft) {
+      text = `${text} ${soft}`.trim()
+    }
+  }
+
   return {
     ...result,
     recallFraming: {
@@ -537,6 +580,13 @@ function collectWeakCandidateTitles(result: RecallResult): string[] {
 /** 宽邻域 top_pick 或 need_a_clue 才尝试 LLM 润色（窄 top_pick 省配额）。 */
 function shouldPolishFramingWithLlm(result: RecallResult): boolean {
   if (!result.recallFraming?.facts || result.recallFraming.facts.kind !== 'candidates') {
+    return false
+  }
+  // 裁决超时/降级：禁止再 LLM 润色成强档宣称
+  if (
+    result.rerankStatus === 'llm_adjudicate_timeout' ||
+    result.rerankStatus === 'llm_adjudicate_degraded'
+  ) {
     return false
   }
   // 行为偏好：始终允许润色（需点名 top1 + 依据）
@@ -1694,6 +1744,8 @@ export class HybridRecallBackend implements RecallBackend {
     const pairClue = merge.effectiveRaw
     let effectiveParsedForFraming = merged
     let timeSoftReopen = false
+    /** 纯约束浏览：豁免条件 LLM 裁决。 */
+    let usedConstraintNeighborhood = false
 
     // 零锚点助手发令 / 无内容且无约束：诚实空，禁止 raw 整句或类型邻域冒充推荐
     if (shouldSkipRecallAsZeroAnchor(normalizedClue, merged)) {
@@ -1707,6 +1759,7 @@ export class HybridRecallBackend implements RecallBackend {
     } else if (shouldRecallByConstraintNeighborhood(merged)) {
       // 无内容词的时间+类型（如 recently collected bookmark）：Preference-driven 弱 Topic（ADR-014 · D1-B），
       // 走近因邻域 `finalizeKeywordResult`；不走关键词 / 向量扫虚词。
+      usedConstraintNeighborhood = true
       const finalized = await finalizeKeywordResult(
         normalizedClue,
         items,
@@ -1789,6 +1842,38 @@ export class HybridRecallBackend implements RecallBackend {
 
     const retrieveMs = Date.now() - retrieveStartedAt
     const postProcessStartedAt = Date.now()
+
+    // 条件 LLM 裁决：Hybrid/关键词汇合 + 硬佐证/类型硬门/折叠之后、outcome 定版呈现之前。
+    // 豁免：omnibox / 纯约束浏览 / 行为偏好（已早退）/ 零候选 / 离线。
+    // query 吃 merge.effectiveRaw（细化轮合并线索），不吃当轮裸句。
+    if (!isOmniboxEntry) {
+      if (!shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())) {
+        await ensureClueLlmCompleterReady()
+      }
+      const adjudicateComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())
+        ? null
+        : getClueLlmCompleter()
+      const adjudicated = await completeConditionalLlmAdjudicate({
+        result,
+        query: merge.effectiveRaw,
+        complete: adjudicateComplete,
+        online: readBrowserOnline(),
+        skip: usedConstraintNeighborhood,
+        trace
+      })
+      result = adjudicated.result
+      if (adjudicated.meta.triggered) {
+        trace('info', 'LLM 裁决：汇合点完成', {
+          called: adjudicated.meta.called,
+          rerankStatus: adjudicated.meta.rerankStatus,
+          triggerReason: adjudicated.meta.triggerReason,
+          top1LexicalHits: adjudicated.meta.top1LexicalHits,
+          latencyMs: adjudicated.meta.latencyMs,
+          outcome: result.outcome,
+          emptyKind: result.emptyKind ?? null
+        })
+      }
+    }
 
     const withMeta = attachDialogMeta(result, {
       clue: normalizedClue,

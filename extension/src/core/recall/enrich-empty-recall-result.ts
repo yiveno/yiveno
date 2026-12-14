@@ -117,6 +117,15 @@ export function enrichEmptyRecallResult(
     return result
   }
 
+  // 条件 LLM 裁决弃答：保留独立 emptyKind，不挂 relatedGuess，不落入 constrained_none。
+  if (result.emptyKind === 'low_relevance_abstain') {
+    return {
+      ...result,
+      emptyKind: 'low_relevance_abstain',
+      relatedGuess: null
+    }
+  }
+
   // H-topic 主题必填：无主题锚且非约束邻域直接标缺主题，不进约束判定，不挂猜测。
   if (!hasRecallTopicAnchor(parsed) && !shouldRecallByConstraintNeighborhood(parsed)) {
     return {

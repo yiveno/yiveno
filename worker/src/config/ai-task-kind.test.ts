@@ -22,13 +22,14 @@ const FINGERPRINT_HOSTED_TASK_KINDS = [
   'follow_up_nlg',
   'narrow_polish',
   'portrait_narrative',
-  'portrait_cluster'
+  'portrait_cluster',
+  'llm_adjudicate'
 ] as const
 
 describe('AI_CHAT_TASK_REGISTRY 内部一致性', () => {
-  test('kind 全集 10 个且无重复', () => {
-    expect(AI_CHAT_TASK_REGISTRY).toHaveLength(10)
-    expect(new Set(AI_CHAT_TASK_KINDS).size).toBe(10)
+  test('kind 全集 11 个且无重复', () => {
+    expect(AI_CHAT_TASK_REGISTRY).toHaveLength(11)
+    expect(new Set(AI_CHAT_TASK_KINDS).size).toBe(11)
   })
 
   test('每 kind 有 maxTokens', () => {
@@ -59,6 +60,7 @@ describe('parseAiChatTaskKind', () => {
     expect(parseAiChatTaskKind('narrow_polish')).toBe('narrow_polish')
     expect(parseAiChatTaskKind('portrait_narrative')).toBe('portrait_narrative')
     expect(parseAiChatTaskKind('portrait_cluster')).toBe('portrait_cluster')
+    expect(parseAiChatTaskKind('llm_adjudicate')).toBe('llm_adjudicate')
     expect(parseAiChatTaskKind('dreaming')).toBe('dreaming')
     expect(parseAiChatTaskKind('extract')).toBe('extract')
   })
@@ -108,6 +110,7 @@ describe('isNlgAiChatTaskKind', () => {
     expect(isNlgAiChatTaskKind('portrait_narrative')).toBe(true)
     expect(isNlgAiChatTaskKind('portrait_cluster')).toBe(true)
     expect(isNlgAiChatTaskKind('nlu')).toBe(false)
+    expect(isNlgAiChatTaskKind('llm_adjudicate')).toBe(false)
   })
 })
 
@@ -127,6 +130,7 @@ describe('resolveHostedMaxTokensForTask', () => {
     expect(resolveHostedMaxTokensForTask('narrow_polish', undefined)).toBe(128)
     expect(resolveHostedMaxTokensForTask('portrait_narrative', undefined)).toBe(256)
     expect(resolveHostedMaxTokensForTask('portrait_cluster', undefined)).toBe(512)
+    expect(resolveHostedMaxTokensForTask('llm_adjudicate', undefined)).toBe(512)
     expect(resolveHostedMaxTokensForTask('gs_samples', undefined)).toBe(700)
     expect(resolveHostedMaxTokensForTask('extract', undefined)).toBe(800)
   })

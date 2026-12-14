@@ -978,6 +978,15 @@
   "popup_reply_miss_missing_topic": {
     "message": "我还不知道你要找什么。这是关于什么的？告诉我主题或名字，我再帮你找。"
   },
+  "popup_reply_miss_low_relevance_abstain": {
+    "message": "有几条保存沾了这些词，但主题对不上。试着点出它讲什么——标题、网站或大意都行。"
+  },
+  "framing_adjudicate_unavailable": {
+    "message": "刚才没法做相关性复核，下面先按粗结果看。"
+  },
+  "framing_adjudicate_soft_rewrite": {
+    "message": "如果不是这些，换个更准的主题词，或你记得的网站再试。"
+  },
   "popup_reply_miss_rejected_noise": {
     "message": "这看起来不像一条找东西的线索。试着描述你记得的内容，比如它讲什么、什么时候看到的。"
   },

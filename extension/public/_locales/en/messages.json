@@ -978,6 +978,15 @@
   "popup_reply_miss_missing_topic": {
     "message": "I don't know what to look for yet. What's this about? Tell me a topic or a name, and I'll look for it."
   },
+  "popup_reply_miss_low_relevance_abstain": {
+    "message": "A few saves share some of those words, but none match the topic you mean. Try naming what it was about — a title, a site, or the main idea."
+  },
+  "framing_adjudicate_unavailable": {
+    "message": "A relevance check wasn't available just now; take these as a rough pass."
+  },
+  "framing_adjudicate_soft_rewrite": {
+    "message": "If this isn't it, try a sharper topic word or a site you remember."
+  },
   "popup_reply_miss_rejected_noise": {
     "message": "That didn't look like a memory clue. Try describing what you remember — what it was about, or when you saw it."
   },

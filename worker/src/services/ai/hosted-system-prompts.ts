@@ -92,6 +92,15 @@ const PORTRAIT_CLUSTER: SystemFingerprint = {
   ]
 }
 
+/** 与扩展 build-llm-adjudicate-prompt.ts 首段 / 锚行逐字一致。 */
+const LLM_ADJUDICATE: SystemFingerprint = {
+  prefix: 'You are a listwise topic adjudicator for a personal memory vault recall system.',
+  anchors: [
+    'Output ONE JSON object only (no markdown fences) with this shape:',
+    '- found if any candidate is strong; weak_only if none strong but at least one weak;'
+  ]
+}
+
 function matchesFingerprint(system: string, fp: SystemFingerprint): boolean {
   if (!system.startsWith(fp.prefix)) {
     return false
@@ -140,6 +149,8 @@ export function validateHostedSystemPrompt(
       return matchesFingerprint(text, PORTRAIT_NARRATIVE)
     case 'portrait_cluster':
       return matchesFingerprint(text, PORTRAIT_CLUSTER)
+    case 'llm_adjudicate':
+      return matchesFingerprint(text, LLM_ADJUDICATE)
   }
 }
 
@@ -151,5 +162,6 @@ export const HOSTED_SYSTEM_PROMPT_PREFIXES = {
   follow_up_nlg: FOLLOW_UP_NLG.prefix,
   narrow_polish: NARROW_POLISH.prefix,
   portrait_narrative: PORTRAIT_NARRATIVE.prefix,
-  portrait_cluster: PORTRAIT_CLUSTER.prefix
+  portrait_cluster: PORTRAIT_CLUSTER.prefix,
+  llm_adjudicate: LLM_ADJUDICATE.prefix
 } as const

@@ -19,6 +19,7 @@ import type {
   ClueUnderstandingSource
 } from '@/core/recall/understand/understand-recall-clue'
 import type { RecallVisibleProgressStage } from '@/core/recall/visible-progress'
+import type { RecallRerankStatus } from '@/core/recall/adjudicate/llm-adjudicate-types'
 
 /**
  * 命题出处（随 RecallMatch 走；设计稿 §1.1 + 本批扩展）。
@@ -92,6 +93,7 @@ export type RecallOutcome =
  * - behavior_empty：已开启但无可统计访问
  * - behavior_topic_unsupported：偏好 + 主题筛选尚未支持
  * - behavior_exhausted：行为候选轮换已到顶
+ * - low_relevance_abstain：条件 LLM 裁决弃答（词面擦边但主题对不上；独立 emptyKind）
  */
 export type RecallEmptyKind =
   | 'constrained_none' // 强约束下库空
@@ -106,6 +108,7 @@ export type RecallEmptyKind =
   | 'behavior_topic_unsupported' // 还不能按主题筛行为
   | 'behavior_exhausted' // 行为轮换到顶
   | 'portrait_inspect' // 画像可查性（「你了解我多少」）
+  | 'low_relevance_abstain' // 条件 LLM 裁决：主题不对弃答
 
 /** 关键词 Filter / Hybrid 召回结果（UI 与 eval 共用）。 */
 export interface RecallResult {
@@ -225,6 +228,16 @@ export interface RecallResult {
    * 确定性构建；UI 按状态分组 + 批准/忽略。
    */
   portraitSummary?: PortraitSummary
+  /**
+   * 条件 LLM 裁决状态（邻域成形后可选复核）。
+   * 缺省 = 未走裁决路径；skipped/timeout/degraded 须诚实归因，禁止当强档宣称。
+   */
+  rerankStatus?: RecallRerankStatus
+  /**
+   * 裁决证据理由（一句话；供 framing 引用，不暴露分数）。
+   * 仅 llm_adjudicate_ok 时可能出现。
+   */
+  adjudicationEvidenceReason?: string
 }
 
 /** UI 展示用的 MemoryItem 摘要（可见面；非存储契约）。 */

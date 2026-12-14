@@ -245,6 +245,10 @@ export function useRecallOutcomeSession(
           : t('popup_followup_miss_constrained_empty')
       }
     }
+    if (input.emptyKind === 'low_relevance_abstain') {
+      // 词面擦边但主题对不上；软引导句，无可点芯片
+      return { text: t('popup_reply_miss_low_relevance_abstain') }
+    }
     if (input.emptyKind === 'missing_topic') {
       return { text: t('popup_reply_miss_missing_topic') }
     }

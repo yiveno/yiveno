@@ -246,3 +246,41 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
     expect(copy.text).not.toBe('Nothing close enough turned up.')
   })
 })
+
+describe('resolveMissAssistantCopy · low_relevance_abstain', () => {
+  const ABSTAIN =
+    'A few saves share some of those words, but none match the topic you mean. Try naming what it was about — a title, a site, or the main idea.'
+
+  beforeEach(() => {
+    setUiLocaleCatalogForTests('en', {
+      popup_reply_miss_rejected_noise: { message: REJECTED_NOISE_COPY },
+      popup_reply_miss: { message: 'Nothing close enough turned up.' },
+      popup_followup_miss_constrained_empty: {
+        message: 'Nothing in your vault matches that time and type.'
+      },
+      popup_reply_miss_low_relevance_abstain: { message: ABSTAIN }
+    })
+  })
+
+  it('独立 emptyKind 文案，不复用 constrained_none', () => {
+    const { resolveMissAssistantCopy } = useRecallOutcomeSession({
+      bookmarkFuel: ref('sync_off'),
+      bookmarkCount: ref(null),
+      unsyncedBookmarkCount: ref(null),
+      recallTelemetry: {
+        recordUserConfirmed: vi.fn()
+      } as never,
+      onCompleteNewFindSession: vi.fn()
+    })
+
+    const copy = resolveMissAssistantCopy({
+      emptyKind: 'low_relevance_abstain',
+      hasRelatedGuess: false,
+      vault: 'ready',
+      clue: 'calming songs'
+    })
+
+    expect(copy.text).toBe(ABSTAIN)
+    expect(copy.text).not.toContain('time and type')
+  })
+})

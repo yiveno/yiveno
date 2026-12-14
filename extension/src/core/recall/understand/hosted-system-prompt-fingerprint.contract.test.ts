@@ -16,6 +16,7 @@ import { buildLlmFollowUpSystemPrompt } from '@/core/recall/understand/build-llm
 import { buildLlmFramingSystemPrompt } from '@/core/recall/understand/build-llm-framing-prompt'
 import { buildLlmNarrowExamplePolishSystemPrompt } from '@/core/recall/understand/build-llm-narrow-example-polish-prompt'
 import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-parse-prompt'
+import { buildLlmAdjudicateSystemPrompt } from '@/core/recall/adjudicate/build-llm-adjudicate-prompt'
 
 /** extension/src/core/recall/understand → 仓库根 → worker 指纹表。 */
 const WORKER_FINGERPRINT_PATH = resolve(
@@ -120,7 +121,7 @@ function assertFingerprint(system: string, fp: ParsedFingerprint): void {
 }
 
 describe('hosted-system-prompt 指纹跨包契约', () => {
-  it('Worker 指纹表可达且六个 hosted kind 的 builder system 命中 prefix+anchors', () => {
+  it('Worker 指纹表可达且 hosted kind 的 builder system 命中 prefix+anchors', () => {
     expect(
       existsSync(WORKER_FINGERPRINT_PATH),
       `Worker 指纹表不可达: ${WORKER_FINGERPRINT_PATH}`
@@ -136,7 +137,8 @@ describe('hosted-system-prompt 指纹跨包契约', () => {
       'FOLLOW_UP_NLG',
       'NARROW_POLISH',
       'PORTRAIT_NARRATIVE',
-      'PORTRAIT_CLUSTER'
+      'PORTRAIT_CLUSTER',
+      'LLM_ADJUDICATE'
     ] as const
     for (const name of required) {
       expect(byName.has(name), `缺指纹常量 ${name}`).toBe(true)
@@ -160,5 +162,6 @@ describe('hosted-system-prompt 指纹跨包契约', () => {
     // portrait（既有单测最小 locale=en）
     assertFingerprint(buildPortraitNarrativeSystemPrompt('en'), byName.get('PORTRAIT_NARRATIVE')!)
     assertFingerprint(buildPortraitClusterSystemPrompt(), byName.get('PORTRAIT_CLUSTER')!)
+    assertFingerprint(buildLlmAdjudicateSystemPrompt(), byName.get('LLM_ADJUDICATE')!)
   })
 })

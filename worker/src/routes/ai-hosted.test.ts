@@ -48,7 +48,8 @@ function validMessages(
     | 'follow_up_nlg'
     | 'narrow_polish'
     | 'portrait_narrative'
-    | 'portrait_cluster',
+    | 'portrait_cluster'
+    | 'llm_adjudicate',
   userContent = 'find that note'
 ): Array<{ role: 'system' | 'user'; content: string }> {
   let system: string
@@ -93,6 +94,13 @@ function validMessages(
         HOSTED_SYSTEM_PROMPT_PREFIXES.portrait_cluster,
         '- Every input item must appear in exactly one cluster. No omissions, no duplicates, no invented items.',
         '- Output ONLY one JSON object. No markdown, no commentary.'
+      ].join('\n')
+      break
+    case 'llm_adjudicate':
+      system = [
+        HOSTED_SYSTEM_PROMPT_PREFIXES.llm_adjudicate,
+        'Output ONE JSON object only (no markdown fences) with this shape:',
+        '- found if any candidate is strong; weak_only if none strong but at least one weak;'
       ].join('\n')
       break
   }

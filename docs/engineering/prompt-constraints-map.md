@@ -1,8 +1,8 @@
 ---
 created: 2026-11-27T05:47:34Z
-updated: 2026-12-04T04:53:39Z
+updated: 2026-12-14T14:10:46Z
 author: agent:cursor
-scope: prompt 约束↔校验对照表 + 变更纪律（11 处 prompt）
+scope: prompt 约束↔校验对照表 + 变更纪律（12 处 prompt）
 status: active
 upstream:
   - worker/src/services/ai/hosted-system-prompts.ts
@@ -33,6 +33,7 @@ downstream:
 | 9   | **enrichment**（`memory-enrichment-proposal.ts` · dedicated）    | 只出 JSON；英文本地 token；不发明 URL/id；无 note/embedding                                    | **有校验：** Zod + `parseEnrichmentProposalText` / `filterEnrichmentProposal`（同文件；弱 grounding + 去 CJK）。**无** hosted 指纹                                                                                                                                                                                   | 无 Stage 1；无 NLG 门禁表行                                                                     |
 | 10  | **gs_samples**（`gs-clue-samples-proposal.ts` · dedicated）      | 4 条自然回忆线索；禁复述 title/URL；禁发明事实                                                 | **有校验：** Zod + `validateGsClueSamplesResult`（互异 / 无 CJK / 词数 / 不含完整 title·url）。**无** hosted 指纹                                                                                                                                                                                                    | 无 Stage 1；拒收日志经 `buildAiGateRejectedLogFields('gs_samples', …)`                          |
 | 11  | **extract**（`extract-summary-proposal.ts` · dedicated）         | 只出 `{"summary"}`；同语言；禁 markdown 列表标题；不发明事实                                   | **有校验：** Zod + `parseExtractSummaryText` / `isValidExtractSummary`（长度 / markdown / 语言粗检）。**无** hosted 指纹                                                                                                                                                                                             | 无 Stage 1；无 NLG 门禁表行                                                                     |
+| 12  | **llm_adjudicate**（`build-llm-adjudicate-prompt.ts`）           | listwise 主题裁决；碎片线索优先 weak；候选 JSON+nonce 定界；只出 found/weak_only/none          | **有校验：** `validateAdjudication`（id 集合一致 + judgment 闭集）；超时/schema → fail-open。**指纹：** `validateHostedSystemPrompt('llm_adjudicate', …)`                                                                                                                                                            | 单测 `complete-llm-adjudicate.test.ts`；离线探针 `tests/eval/llm-adjudicate-2b1`                |
 
 ### 共用层（非单 prompt，但挡住漂移）
 
