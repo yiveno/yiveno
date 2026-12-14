@@ -1,8 +1,9 @@
 /**
  * 渲染层：把独立远程图片（及同主机来源行）投影为远程图片节点。
- * 排版视图据此渲染 img 或失败/不安全占位；不改 AST / selectedText；相邻合并只发生在本层。
+ * 含语法图与独立成段链接图（URL 判定走 core `isImageLinkUrl`）；不改 AST / selectedText。
  */
 
+import { isImageLinkUrl } from '@/core/excerpt-format/is-image-link-reference'
 import type {
   MdBlock,
   MdInline,
@@ -91,6 +92,30 @@ function linkTextMatchesHost(text: string, host: string): boolean {
   }
 }
 
+/** 文案空 / 等于自身 host / 等于自身 URL → 来源归因链。 */
+function isSourceAttributionLink(link: Extract<MdInline, { type: 'link' }>): boolean {
+  const linkHost = hostnameOf(link.href)
+  if (!linkHost) {
+    return false
+  }
+  const text = linkPlainText(link.children)
+  if (!text) {
+    return true
+  }
+  if (linkTextMatchesHost(text, linkHost)) {
+    return true
+  }
+  const hrefNorm = link.href.replace(/\/$/, '').toLowerCase()
+  if (text.replace(/\/$/, '').toLowerCase() === hrefNorm) {
+    return true
+  }
+  return false
+}
+
+/**
+ * 同主机可合并来源（相邻同域规则）。
+ * 文案为空、等于图片主机、或整段就是该 URL → 视为重复来源行。
+ */
 function isMergeableSourceLink(
   link: Extract<MdInline, { type: 'link' }>,
   imageHost: string
@@ -102,19 +127,23 @@ function isMergeableSourceLink(
   if (linkHost.toLowerCase() !== imageHost.toLowerCase()) {
     return false
   }
-  const text = linkPlainText(link.children)
-  // 文案为空、等于主机、或整段就是该 URL → 视为重复来源行
-  if (!text) {
+  return isSourceAttributionLink(link)
+}
+
+/**
+ * 段内尾随链是否可并入图片占位：
+ * - 同域合并（语法图 / 链接图共用）；或
+ * - 链接图：跨域来源归因链（ChatGPT 复制形态）
+ */
+function canAbsorbTrailingSource(
+  link: Extract<MdInline, { type: 'link' }>,
+  imageHost: string,
+  fromLinkImage: boolean
+): boolean {
+  if (imageHost && isMergeableSourceLink(link, imageHost)) {
     return true
   }
-  if (linkTextMatchesHost(text, imageHost)) {
-    return true
-  }
-  const hrefNorm = link.href.replace(/\/$/, '').toLowerCase()
-  if (text.replace(/\/$/, '').toLowerCase() === hrefNorm) {
-    return true
-  }
-  return false
+  return fromLinkImage && isSourceAttributionLink(link)
 }
 
 function trySoloImage(nodes: readonly MdInline[]): SoloImageHit | null {
@@ -123,9 +152,14 @@ function trySoloImage(nodes: readonly MdInline[]): SoloImageHit | null {
     return null
   }
 
-  let image: Extract<MdInline, { type: 'image_chip' }> | null = null
+  let image: {
+    alt: string
+    domain: string
+    href: string | null
+  } | null = null
   let wrapperHref: string | null = null
   let restStart = 0
+  let fromLinkImage = false
 
   const first = meaningful[0]
   if (first?.type === 'image_chip') {
@@ -137,6 +171,13 @@ function trySoloImage(nodes: readonly MdInline[]): SoloImageHit | null {
       image = inner[0]
       wrapperHref = first.href
       restStart = 1
+    } else if (isImageLinkUrl(first.href)) {
+      // 独立成段链接图：URL 判定与 extractMarkdownImages 共用 isImageLinkUrl
+      const alt = linkPlainText(first.children)
+      const host = hostnameOf(first.href) || ''
+      image = { alt, domain: host, href: first.href }
+      restStart = 1
+      fromLinkImage = true
     }
   }
 
@@ -148,7 +189,7 @@ function trySoloImage(nodes: readonly MdInline[]): SoloImageHit | null {
   let trailingSourceHref: string | null = null
   if (rest.length === 1 && rest[0]?.type === 'link') {
     const host = image.domain || (image.href ? hostnameOf(image.href) : null) || ''
-    if (host && isMergeableSourceLink(rest[0], host)) {
+    if (canAbsorbTrailingSource(rest[0], host, fromLinkImage)) {
       trailingSourceHref = rest[0].href
     } else {
       return null

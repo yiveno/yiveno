@@ -154,4 +154,45 @@ describe('projectRemoteImages', () => {
     expect(placeholders(blocks)).toHaveLength(1)
     expect(blocks.some(b => b.type === 'paragraph')).toBe(false)
   })
+
+  it('独立成段链接图 → 块级占位；句中链接图不升块', () => {
+    const solo = projectRemoteImages(
+      parseMarkdown(
+        '[Chart](https://images.openai.com/static-rsc/a?purpose=inline)\n\n[publinews.gt](https://publinews.gt/x)'
+      )
+    )
+    expect(placeholders(solo)).toHaveLength(1)
+    expect(solo.some(b => b.type === 'paragraph')).toBe(true)
+
+    const inline = projectRemoteImages(
+      parseMarkdown('See [Chart](https://images.openai.com/static-rsc/a?purpose=inline) here.')
+    )
+    expect(placeholders(inline)).toHaveLength(0)
+    expect(inline[0]?.type).toBe('paragraph')
+  })
+
+  it('扩展名链接独立成段判图；svg 链接不投影为图', () => {
+    const png = projectRemoteImages(parseMarkdown('[shot](https://cdn.example.com/a.png)'))
+    expect(placeholders(png)).toHaveLength(1)
+
+    const svg = projectRemoteImages(parseMarkdown('[icon](https://cdn.example.com/a.svg)'))
+    expect(placeholders(svg)).toHaveLength(0)
+  })
+
+  it('金样本两图 + 跨域来源链：投影两处 remote_image_placeholder', () => {
+    const gold = [
+      '[Chart of regional coverage](https://images.openai.com/static-rsc/img-aaa?purpose=inline&sig=1)',
+      '',
+      '[publinews.gt](https://publinews.gt/story/regional-coverage)',
+      '',
+      '[Second figure](https://images.openai.com/static-rsc/img-bbb?purpose=inline)',
+      '',
+      '[publinews.gt](https://publinews.gt/story/regional-coverage#fig2)'
+    ].join('\n')
+    const blocks = projectRemoteImages(parseMarkdown(gold))
+    expect(placeholders(blocks)).toHaveLength(2)
+    expect(placeholders(blocks)[0]).toMatchObject({
+      imageHref: 'https://images.openai.com/static-rsc/img-aaa?purpose=inline&sig=1'
+    })
+  })
 })

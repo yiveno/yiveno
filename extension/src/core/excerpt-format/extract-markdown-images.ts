@@ -1,18 +1,25 @@
 /**
- * Markdown 图片语法解析（纯函数 · 零平台依赖）。
- * 供 detectMarkdown / 内联解析 / 纯文本投影共用；不改 selectedText 存储。
+ * Markdown 图片语法 / 链接图解析（纯函数 · 零平台依赖）。
+ * 供 detectMarkdown / 内联解析 / 纯文本投影 / 盘点入队 / 导出共用；不改 selectedText 存储。
  */
+
+import { isImageLinkReference, isImageLinkUrl } from '@/core/excerpt-format/is-image-link-reference'
+
+/** 提取来源：语法图 `![…](…)` vs 链接图 `[…](…)`（判定为图片引用）。 */
+export type ExtractedMarkdownImageSourceKind = 'syntax' | 'link'
 
 /** 单张解析出的 Markdown 图片（含可选外层链接包裹）。 */
 export type ExtractedMarkdownImage = {
-  /** 图片 alt 文本（可为空串） */
+  /** 图片 alt 文本（可为空串）；链接图取链接文案 */
   alt: string
   /** 目标地址原文（已去尖括号包裹；未改 query） */
   rawUrl: string
   /** 可选 title；无则为 null */
   title: string | null
-  /** `[![…](…)](source)` 外层来源地址；无包裹则为 null */
+  /** `[![…](…)](source)` 或段内同域来源链；无则为 null */
   wrapperHref: string | null
+  /** 语法图 vs 链接图 */
+  sourceKind: ExtractedMarkdownImageSourceKind
   /** 在原文中的起始下标（含外层 `[` 若有包裹） */
   start: number
   /** 在原文中的结束下标（不含；含外层 `)` 若有包裹） */
@@ -215,9 +222,306 @@ function tryParseBareImageAt(input: string, bangStart: number): BareImageHit | n
   }
 }
 
+type BareLinkHit = {
+  alt: string
+  rawUrl: string
+  title: string | null
+  start: number
+  afterLink: number
+}
+
+/** 从 `[` 起尝试解析普通链接 `[…](…)`（前面不得是 `!`）。 */
+function tryParseBareLinkAt(input: string, startBracket: number): BareLinkHit | null {
+  if (input[startBracket] !== '[') {
+    return null
+  }
+  if (startBracket > 0 && input[startBracket - 1] === '!') {
+    return null
+  }
+  const label = parseBracketLabel(input, startBracket)
+  if (!label) {
+    return null
+  }
+  if (input[label.afterClose] !== '(') {
+    return null
+  }
+  const dest = parseMarkdownLinkDestination(input, label.afterClose)
+  if (!dest) {
+    return null
+  }
+  return {
+    alt: label.label,
+    rawUrl: dest.href,
+    title: dest.title,
+    start: startBracket,
+    afterLink: dest.closeParenIndex + 1
+  }
+}
+
+function hostnameOf(href: string): string | null {
+  try {
+    const host = new URL(href).hostname
+    return host || null
+  } catch {
+    return null
+  }
+}
+
+/** 链接文案是否等于主机名 / 域名（含裸 host、带协议的 host）。 */
+function linkTextMatchesHost(text: string, host: string): boolean {
+  const t = text.trim().toLowerCase()
+  const h = host.trim().toLowerCase()
+  if (!t || !h) {
+    return false
+  }
+  if (t === h) {
+    return true
+  }
+  try {
+    const asUrl = new URL(t.startsWith('http') ? t : `https://${t}`)
+    return asUrl.hostname.toLowerCase() === h
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 是否像「来源域名」链：文案空 / 等于自身 host / 等于自身 URL。
+ * 用于段内「链接 + 来源」上下文（主机可与图片不同）。
+ */
+function isSourceAttributionLink(alt: string, href: string): boolean {
+  const text = alt.trim()
+  const host = hostnameOf(href)
+  if (!host) {
+    return false
+  }
+  if (!text) {
+    return true
+  }
+  if (linkTextMatchesHost(text, host)) {
+    return true
+  }
+  const hrefNorm = href.replace(/\/$/, '').toLowerCase()
+  if (text.replace(/\/$/, '').toLowerCase() === hrefNorm) {
+    return true
+  }
+  return false
+}
+
+/** 同主机可合并来源（与详情投影相邻同域规则对齐）。 */
+function isSameHostMergeableSource(
+  imageHref: string,
+  sourceAlt: string,
+  sourceHref: string
+): boolean {
+  const imageHost = hostnameOf(imageHref)
+  const sourceHost = hostnameOf(sourceHref)
+  if (!imageHost || !sourceHost) {
+    return false
+  }
+  if (imageHost.toLowerCase() !== sourceHost.toLowerCase()) {
+    return false
+  }
+  return isSourceAttributionLink(sourceAlt, sourceHref)
+}
+
+/**
+ * 含 `pos` 的「段落」起止（按空行分块；与详情块解析一致：连续非空行同段）。
+ * 返回 [paraStart, paraEnd) 原文下标。
+ */
+function paragraphBounds(text: string, pos: number): { start: number; end: number } {
+  let start = pos
+  while (start > 0) {
+    if (text[start - 1] === '\n') {
+      // 上一行是否空行：找上一段行首
+      let lineStart = start - 1
+      while (lineStart > 0 && text[lineStart - 1] !== '\n') {
+        lineStart -= 1
+      }
+      const prevLine = text.slice(lineStart, start - 1)
+      if (prevLine.trim() === '') {
+        break
+      }
+      start = lineStart
+      continue
+    }
+    start -= 1
+  }
+
+  let end = pos
+  while (end < text.length) {
+    if (text[end] === '\n') {
+      let next = end + 1
+      while (next < text.length && text[next] !== '\n') {
+        next += 1
+      }
+      const nextLine = text.slice(end + 1, next)
+      if (nextLine.trim() === '') {
+        break
+      }
+      end = next
+      continue
+    }
+    end += 1
+  }
+  return { start, end }
+}
+
+type ParaLink = {
+  alt: string
+  rawUrl: string
+  title: string | null
+  start: number
+  end: number
+  /** 是否为语法图（本段扫描时跳过，不参与链接图判定） */
+  isBangImage: boolean
+}
+
+/**
+ * 扫描段落内链接/语法图命中（跳过行内代码）；下标相对全文。
+ */
+function scanParagraphLinks(text: string, paraStart: number, paraEnd: number): ParaLink[] {
+  const slice = text.slice(paraStart, paraEnd)
+  const out: ParaLink[] = []
+  let i = 0
+  while (i < slice.length) {
+    if (slice[i] === '`') {
+      const end = slice.indexOf('`', i + 1)
+      if (end > i) {
+        i = end + 1
+        continue
+      }
+    }
+    if (slice[i] === '!' && slice[i + 1] === '[') {
+      const bare = tryParseBareImageAt(slice, i)
+      if (bare) {
+        out.push({
+          alt: bare.alt,
+          rawUrl: bare.rawUrl,
+          title: bare.title,
+          start: paraStart + bare.bangStart,
+          end: paraStart + bare.afterImage,
+          isBangImage: true
+        })
+        i = bare.afterImage
+        continue
+      }
+    }
+    if (slice[i] === '[') {
+      const link = tryParseBareLinkAt(slice, i)
+      if (link) {
+        out.push({
+          alt: link.alt,
+          rawUrl: link.rawUrl,
+          title: link.title,
+          start: paraStart + link.start,
+          end: paraStart + link.afterLink,
+          isBangImage: false
+        })
+        i = link.afterLink
+        continue
+      }
+    }
+    i += 1
+  }
+  return out
+}
+
+/**
+ * 去掉段内已识别链接区间后，剩余是否仅空白 / 换行。
+ */
+function paragraphRestIsIgnorable(
+  text: string,
+  paraStart: number,
+  paraEnd: number,
+  covered: readonly { start: number; end: number }[]
+): boolean {
+  let i = paraStart
+  while (i < paraEnd) {
+    const hit = covered.find(c => i >= c.start && i < c.end)
+    if (hit) {
+      i = hit.end
+      continue
+    }
+    const ch = text[i]
+    if (ch !== ' ' && ch !== '\t' && ch !== '\n' && ch !== '\r') {
+      return false
+    }
+    i += 1
+  }
+  return true
+}
+
+/**
+ * 链接是否处在「独立成段 / 段内仅链+来源」上下文；若可合并同域来源则带回 wrapper。
+ */
+function resolveLinkImageContext(
+  text: string,
+  link: BareLinkHit
+): { ok: boolean; wrapperHref: string | null; end: number } {
+  if (!isImageLinkUrl(link.rawUrl)) {
+    return { ok: false, wrapperHref: null, end: link.afterLink }
+  }
+
+  const bounds = paragraphBounds(text, link.start)
+  const paraLinks = scanParagraphLinks(text, bounds.start, bounds.end).filter(l => !l.isBangImage)
+
+  if (paraLinks.length === 0) {
+    return { ok: false, wrapperHref: null, end: link.afterLink }
+  }
+
+  // 本链必须是段内第一条普通链接
+  const first = paraLinks[0]
+  if (!first || first.start !== link.start) {
+    return { ok: false, wrapperHref: null, end: link.afterLink }
+  }
+
+  if (paraLinks.length === 1) {
+    const standalone = paragraphRestIsIgnorable(text, bounds.start, bounds.end, [first])
+    if (
+      !isImageLinkReference(link.rawUrl, {
+        isStandaloneOrLinkWithSourceOnly: standalone
+      })
+    ) {
+      return { ok: false, wrapperHref: null, end: link.afterLink }
+    }
+    return { ok: true, wrapperHref: null, end: link.afterLink }
+  }
+
+  if (paraLinks.length === 2) {
+    const second = paraLinks[1]
+    if (!second) {
+      return { ok: false, wrapperHref: null, end: link.afterLink }
+    }
+    const onlyTwo = paragraphRestIsIgnorable(text, bounds.start, bounds.end, [first, second])
+    if (!onlyTwo) {
+      return { ok: false, wrapperHref: null, end: link.afterLink }
+    }
+    // 第二链须为来源归因形态（文案≈域名）；同域则写入 wrapperHref
+    if (!isSourceAttributionLink(second.alt, second.rawUrl)) {
+      return { ok: false, wrapperHref: null, end: link.afterLink }
+    }
+    if (
+      !isImageLinkReference(link.rawUrl, {
+        isStandaloneOrLinkWithSourceOnly: true
+      })
+    ) {
+      return { ok: false, wrapperHref: null, end: link.afterLink }
+    }
+    const wrapperHref = isSameHostMergeableSource(link.rawUrl, second.alt, second.rawUrl)
+      ? second.rawUrl
+      : null
+    // 同域合并时 start/end 覆盖到来源链；跨域仅标图片链本身，来源留给详情段
+    const end = wrapperHref != null ? second.end : link.afterLink
+    return { ok: true, wrapperHref, end }
+  }
+
+  return { ok: false, wrapperHref: null, end: link.afterLink }
+}
+
 /**
  * 扫描全文图片命中（含围栏/行内代码跳过）；不去重。
- * 外层链接包裹时 start/end 覆盖整段 `[![…](…)](…)`。
+ * 含语法图与独立成段链接图；外层链接包裹时 start/end 覆盖整段。
  */
 export function findMarkdownImagesAll(text: string): ExtractedMarkdownImage[] {
   const out: ExtractedMarkdownImage[] = []
@@ -277,11 +581,38 @@ export function findMarkdownImagesAll(text: string): ExtractedMarkdownImage[] {
           rawUrl: bare.rawUrl,
           title: bare.title,
           wrapperHref,
+          sourceKind: 'syntax',
           start,
           end
         })
         i = end
         continue
+      }
+    }
+
+    // 链接图：`[alt](url)` 且独立成段 / 段内仅链+来源
+    // 外层包裹语法图 `[![…](…)](…)` 先交给 `!` 分支，避免把整段误判成链接图
+    if (text[i] === '[') {
+      if (text[i + 1] === '!' && text[i + 2] === '[') {
+        i += 1
+        continue
+      }
+      const link = tryParseBareLinkAt(text, i)
+      if (link) {
+        const ctx = resolveLinkImageContext(text, link)
+        if (ctx.ok) {
+          out.push({
+            alt: link.alt,
+            rawUrl: link.rawUrl,
+            title: link.title,
+            wrapperHref: ctx.wrapperHref,
+            sourceKind: 'link',
+            start: link.start,
+            end: ctx.end
+          })
+          i = ctx.end
+          continue
+        }
       }
     }
 
@@ -323,8 +654,8 @@ export function hasParseableHttpMarkdownImage(text: string): boolean {
 }
 
 /**
- * 纯文本投影：图片语法（含外层包裹）替换为 alt；空 alt → 空串并收敛多余空白。
- * 普通链接语法不动。
+ * 纯文本投影：图片语法/链接图（含外层包裹）替换为 alt；空 alt → 空串并收敛多余空白。
+ * 普通（非图片）链接语法不动。
  */
 export function replaceMarkdownImagesWithAlt(text: string): string {
   if (!text) {

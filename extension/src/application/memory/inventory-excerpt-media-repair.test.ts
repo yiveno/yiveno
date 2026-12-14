@@ -81,6 +81,28 @@ describe('inventory-excerpt-media-repair', () => {
     expect(urls).toEqual(['https://cdn.example.com/fail.png', 'https://cdn.example.com/miss.png'])
   })
 
+  it('金样本链接图盘点计数大于零', async () => {
+    const gold = [
+      '[Chart of regional coverage](https://images.openai.com/static-rsc/img-aaa?purpose=inline&sig=1)',
+      '',
+      '[publinews.gt](https://publinews.gt/story/regional-coverage)',
+      '',
+      '[Second figure](https://images.openai.com/static-rsc/img-bbb?purpose=inline)',
+      '',
+      '[publinews.gt](https://publinews.gt/story/regional-coverage#fig2)'
+    ].join('\n')
+    const inventory = await inventoryExcerptMediaRepairNeeds([
+      {
+        memoryItemId: ITEM,
+        selectedText: gold,
+        refs: []
+      }
+    ])
+    expect(inventory.excerptCount).toBe(1)
+    expect(inventory.imageCount).toBeGreaterThan(0)
+    expect(inventory.imageCount).toBe(2)
+  })
+
   it('盘点计数：摘录数与图片数', async () => {
     const itemA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     const itemB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
