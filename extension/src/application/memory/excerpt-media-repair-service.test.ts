@@ -31,7 +31,10 @@ import {
 } from '@/infrastructure/indexeddb/memory-media-types'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { buildPagePreviewId } from '@/infrastructure/indexeddb/page-preview-types'
-import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
+import {
+  clearExcerptMediaRepairInventoryCache,
+  writeExcerptMediaRepairInventoryCache
+} from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import { clearExcerptMediaRepairJob } from '@/infrastructure/storage/excerpt-media-repair-job-storage'
 import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 
@@ -185,6 +188,79 @@ describe('excerpt-media-repair-service', () => {
     const second = await getExcerptMediaRepairInventory()
     expect(second.fromCache).toBe(true)
     expect(second.imageCount).toBe(1)
+  })
+
+  it('盘点缓存：指纹一致命中；meta 指纹变化后重扫；旧缓存缺指纹重扫不报错', async () => {
+    await putExcerpt('![a](https://cdn.example.com/a.png)')
+
+    const first = await getExcerptMediaRepairInventory()
+    expect(first.fromCache).toBe(false)
+    expect(first.imageCount).toBe(1)
+
+    const hit = await getExcerptMediaRepairInventory()
+    expect(hit.fromCache).toBe(true)
+    expect(hit.imageCount).toBe(1)
+
+    // 图入本机 → meta 指纹变（vaultRevision 不变）→ 缓存失效重扫
+    const sha = 'f'.repeat(64)
+    const built = await (
+      await import('@/application/memory/build-excerpt-media-pending-refs')
+    ).buildExcerptMediaPendingRefs({
+      ownerId: OWNER,
+      memoryItemId: ITEM,
+      selectedText: '![a](https://cdn.example.com/a.png)'
+    })
+    const ref = built[0]!
+    const blob: MemoryMediaBlobRecord = {
+      id: buildMemoryMediaBlobId(OWNER, sha),
+      ownerId: OWNER,
+      sha256: sha,
+      mimeType: 'image/png',
+      byteSize: 64,
+      width: 8,
+      height: 8,
+      originalByteSize: 64,
+      originalMimeType: 'image/png',
+      encodedKind: 'png',
+      isAnimated: false,
+      hasAlpha: false,
+      thumbByteSize: 0,
+      thumbWidth: 0,
+      thumbHeight: 0,
+      thumbMimeType: null,
+      createdAt: NOW,
+      lastAccessedAt: NOW,
+      bytes: new ArrayBuffer(8),
+      thumbBytes: null
+    }
+    await memoryMediaRepository.putBlobWithRefsAtomic({
+      blob,
+      refs: [
+        {
+          ...ref,
+          status: 'ready',
+          blobSha256: sha,
+          failureCode: null,
+          updatedAt: NOW
+        }
+      ]
+    })
+
+    const afterMeta = await getExcerptMediaRepairInventory()
+    expect(afterMeta.fromCache).toBe(false)
+    expect(afterMeta.imageCount).toBe(0)
+
+    // 旧缓存缺指纹 → 按未命中重扫，不抛错
+    await writeExcerptMediaRepairInventoryCache({
+      ownerId: OWNER,
+      vaultRevision: 1,
+      excerptCount: 99,
+      imageCount: 99,
+      scannedAt: NOW
+    })
+    const legacy = await getExcerptMediaRepairInventory()
+    expect(legacy.fromCache).toBe(false)
+    expect(legacy.imageCount).toBe(0)
   })
 
   it('启动修复批量入队；重复启动拒绝；取消删 pending 无脏', async () => {

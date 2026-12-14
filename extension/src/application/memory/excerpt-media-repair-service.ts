@@ -21,8 +21,10 @@ import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-r
 import { logger } from '@/infrastructure/logging/logger'
 import {
   clearExcerptMediaRepairInventoryCache,
+  mediaMetaFingerprintsEqual,
   readExcerptMediaRepairInventoryCache,
-  writeExcerptMediaRepairInventoryCache
+  writeExcerptMediaRepairInventoryCache,
+  type ExcerptMediaRepairMediaMetaFingerprint
 } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
 import {
   clearExcerptMediaRepairJob,
@@ -74,6 +76,40 @@ async function readVaultRevision(): Promise<number> {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0
 }
 
+/** 当前 owner 的媒体 meta 指纹；无 meta 行时用零计数空时刻。 */
+async function readMediaMetaFingerprint(
+  ownerId: string
+): Promise<ExcerptMediaRepairMediaMetaFingerprint> {
+  const meta = await memoryMediaRepository.getMeta(ownerId)
+  if (!meta) {
+    return { blobCount: 0, totalBytes: 0, updatedAt: '' }
+  }
+  return {
+    blobCount: meta.blobCount,
+    totalBytes: meta.totalBytes,
+    updatedAt: meta.updatedAt
+  }
+}
+
+/** 写盘点缓存（始终带当前媒体 meta 指纹）。 */
+async function writeInventoryCacheWithFingerprint(input: {
+  ownerId: string
+  vaultRevision: number
+  excerptCount: number
+  imageCount: number
+  scannedAt?: string
+}): Promise<void> {
+  const mediaMetaFingerprint = await readMediaMetaFingerprint(input.ownerId)
+  await writeExcerptMediaRepairInventoryCache({
+    ownerId: input.ownerId,
+    vaultRevision: input.vaultRevision,
+    excerptCount: input.excerptCount,
+    imageCount: input.imageCount,
+    scannedAt: input.scannedAt ?? new Date().toISOString(),
+    mediaMetaFingerprint
+  })
+}
+
 /** 全量扫描当前 owner 摘录（只读 IDB；无网络）。 */
 async function scanInventoryFresh(ownerId: string): Promise<ExcerptMediaRepairInventory> {
   const items = await memoryItemService.listAllActive({ type: 'text_excerpt' })
@@ -99,17 +135,23 @@ async function scanInventoryFresh(ownerId: string): Promise<ExcerptMediaRepairIn
 }
 
 /**
- * 盘点：命中同 owner + vaultRevision 缓存则直接返回；否则全扫并写缓存。
- * 绝不发网络。
+ * 盘点：命中同 owner + vaultRevision + 媒体 meta 指纹则直接返回；否则全扫并写缓存。
+ * 旧缓存缺指纹按未命中。绝不发网络。
  */
 export async function getExcerptMediaRepairInventory(options?: {
   forceRefresh?: boolean
 }): Promise<ExcerptMediaRepairInventoryResult> {
   const ownerId = await getCurrentOwnerId()
   const vaultRevision = await readVaultRevision()
+  const mediaMetaFingerprint = await readMediaMetaFingerprint(ownerId)
   if (!options?.forceRefresh) {
     const cached = await readExcerptMediaRepairInventoryCache()
-    if (cached && cached.ownerId === ownerId && cached.vaultRevision === vaultRevision) {
+    if (
+      cached &&
+      cached.ownerId === ownerId &&
+      cached.vaultRevision === vaultRevision &&
+      mediaMetaFingerprintsEqual(cached.mediaMetaFingerprint, mediaMetaFingerprint)
+    ) {
       return {
         excerptCount: cached.excerptCount,
         imageCount: cached.imageCount,
@@ -126,7 +168,8 @@ export async function getExcerptMediaRepairInventory(options?: {
     vaultRevision,
     excerptCount: inventory.excerptCount,
     imageCount: inventory.imageCount,
-    scannedAt: new Date().toISOString()
+    scannedAt: new Date().toISOString(),
+    mediaMetaFingerprint
   })
   logger.info('Memory', '存量媒体盘点完成', {
     excerptCount: inventory.excerptCount,
@@ -168,12 +211,11 @@ export async function startExcerptMediaRepair(): Promise<ExcerptMediaRepairStart
   const ownerId = await getCurrentOwnerId()
   const inventory = await scanInventoryFresh(ownerId)
   if (inventory.imageCount === 0) {
-    await writeExcerptMediaRepairInventoryCache({
+    await writeInventoryCacheWithFingerprint({
       ownerId,
       vaultRevision: await readVaultRevision(),
       excerptCount: 0,
-      imageCount: 0,
-      scannedAt: new Date().toISOString()
+      imageCount: 0
     })
     await clearExcerptMediaRepairJob()
     return {
@@ -346,7 +388,7 @@ export async function getExcerptMediaRepairProgress(): Promise<ExcerptMediaRepai
       updatedAt: nowIso
     })
     const ownerId = await getCurrentOwnerId()
-    await writeExcerptMediaRepairInventoryCache({
+    await writeInventoryCacheWithFingerprint({
       ownerId,
       vaultRevision: await readVaultRevision(),
       excerptCount: 0,

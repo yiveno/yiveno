@@ -19,7 +19,10 @@ import { logger } from '@/infrastructure/logging/logger'
 
 defineOptions({ name: 'VaultExcerptMediaRepairBar' })
 
-const POLL_MS = 2_000 as const
+/** 修复作业进度轮询间隔。 */
+const PROGRESS_POLL_MS = 2_000 as const
+/** idle 且仍有未入库图时，盘点轮询间隔（靠 meta 指纹失效拿新数）。 */
+const INVENTORY_POLL_MS = 3_000 as const
 
 type Phase = 'idle' | 'running' | 'summary'
 
@@ -35,7 +38,8 @@ const goneCount = ref(0)
 const authRequiredCount = ref(0)
 const failureSummary = ref('')
 
-let pollTimer: ReturnType<typeof setInterval> | null = null
+let progressPollTimer: ReturnType<typeof setInterval> | null = null
+let inventoryPollTimer: ReturnType<typeof setInterval> | null = null
 
 const showContent = computed(
   () => excerptCount.value > 0 || phase.value === 'running' || phase.value === 'summary'
@@ -50,16 +54,40 @@ const progressValue = computed(() => {
   return Math.min(1, done / total.value)
 })
 
+function stopInventoryPoll(): void {
+  if (inventoryPollTimer != null) {
+    clearInterval(inventoryPollTimer)
+    inventoryPollTimer = null
+  }
+}
+
+/** 计数大于零且非修复运行中 → 轮询盘点；否则停。 */
+function syncInventoryPoll(): void {
+  const needsPoll = phase.value !== 'running' && (excerptCount.value > 0 || imageCount.value > 0)
+  if (!needsPoll) {
+    stopInventoryPoll()
+    return
+  }
+  if (inventoryPollTimer != null) {
+    return
+  }
+  inventoryPollTimer = setInterval(() => {
+    void refreshInventory(false)
+  }, INVENTORY_POLL_MS)
+}
+
 async function refreshInventory(forceRefresh = false): Promise<void> {
   try {
     const res = await getExcerptMediaRepairInventory(
       forceRefresh ? { forceRefresh: true } : undefined
     )
     if (!res.ok) {
+      // 失败保留上次计数，不闪烁、不装零
       return
     }
     excerptCount.value = res.excerptCount
     imageCount.value = res.imageCount
+    syncInventoryPoll()
   } catch (error) {
     logger.warn('Memory', 'Vault 存量媒体盘点失败', {
       error: error instanceof Error ? error.message : String(error)
@@ -82,10 +110,11 @@ async function refreshProgress(): Promise<void> {
 
     if (res.status === 'running') {
       phase.value = 'running'
+      stopInventoryPoll()
       return
     }
     if (res.status === 'completed' || res.status === 'cancelled') {
-      stopPoll()
+      stopProgressPoll()
       busy.value = false
       phase.value = 'summary'
       const parts: string[] = [
@@ -102,7 +131,7 @@ async function refreshProgress(): Promise<void> {
       return
     }
     if (res.status === 'idle' && phase.value === 'running') {
-      stopPoll()
+      stopProgressPoll()
       busy.value = false
       phase.value = 'idle'
       await refreshInventory(true)
@@ -114,17 +143,18 @@ async function refreshProgress(): Promise<void> {
   }
 }
 
-function startPoll(): void {
-  stopPoll()
-  pollTimer = setInterval(() => {
+function startProgressPoll(): void {
+  stopProgressPoll()
+  stopInventoryPoll()
+  progressPollTimer = setInterval(() => {
     void refreshProgress()
-  }, POLL_MS)
+  }, PROGRESS_POLL_MS)
 }
 
-function stopPoll(): void {
-  if (pollTimer != null) {
-    clearInterval(pollTimer)
-    pollTimer = null
+function stopProgressPoll(): void {
+  if (progressPollTimer != null) {
+    clearInterval(progressPollTimer)
+    progressPollTimer = null
   }
 }
 
@@ -150,7 +180,7 @@ async function handleRepairClick(): Promise<void> {
     completed.value = 0
     failed.value = 0
     remaining.value = res.enqueuedCount
-    startPoll()
+    startProgressPoll()
     await refreshProgress()
   } catch (error) {
     busy.value = false
@@ -200,7 +230,7 @@ onMounted(() => {
     if (progress.ok && progress.status === 'running') {
       phase.value = 'running'
       busy.value = true
-      startPoll()
+      startProgressPoll()
       await refreshProgress()
     }
   })()
@@ -211,7 +241,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  stopPoll()
+  stopProgressPoll()
+  stopInventoryPoll()
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
     chrome.storage.onChanged.removeListener(handleVaultRevisionChanged)
   }
