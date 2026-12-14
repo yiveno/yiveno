@@ -40,6 +40,7 @@ import {
   shouldShowAccountSyncProHint,
   type SettingsPageController
 } from '@/pages/settings/use-settings-page'
+import type { AccountDeviceListItem } from '@/core/messaging/account-sync-messages'
 
 defineOptions({ name: 'SettingsSectionPanels' })
 
@@ -423,6 +424,17 @@ const syncLastPulledAtLabel = computed(() => {
   const label = formatLocalizedDateTime(raw)
   return label || null
 })
+
+/** 设备行副文案：平台 · 浏览器 · 最近活跃（空段过滤）。 */
+function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
+  return [
+    device.platform,
+    device.browserVersion,
+    `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 </script>
 
 <template>
@@ -831,6 +843,9 @@ const syncLastPulledAtLabel = computed(() => {
                   v-for="device in accountDevices"
                   :key="device.deviceId"
                   class="settings-field-row settings-device-row"
+                  :class="{
+                    'settings-device-row--editing': accountDeviceRenameId === device.deviceId
+                  }"
                 >
                   <div class="settings-field-row__copy">
                     <template v-if="accountDeviceRenameId === device.deviceId">
@@ -841,69 +856,67 @@ const syncLastPulledAtLabel = computed(() => {
                         :invalid="Boolean(accountDeviceRenameError)"
                         :error="accountDeviceRenameError || ''"
                       />
-                      <AppButtonGroup class="settings-device-row__actions">
-                        <AppButton
-                          type="button"
-                          variant="filled"
-                          :busy="accountDevicesBusyId === device.deviceId"
-                          :busy-label="t('settings_account_devices_rename_save')"
-                          @click="saveRenameAccountDevice"
-                        >
-                          {{ t('settings_account_devices_rename_save') }}
-                        </AppButton>
-                        <AppButton
-                          type="button"
-                          variant="text"
-                          :disabled="accountDevicesBusyId === device.deviceId"
-                          @click="cancelRenameAccountDevice"
-                        >
-                          {{ t('settings_account_devices_rename_cancel') }}
-                        </AppButton>
-                      </AppButtonGroup>
                     </template>
                     <template v-else>
-                      <p class="settings-field-row__label">
-                        {{ device.name }}
+                      <p class="settings-field-row__label settings-device-row__name">
+                        <span class="settings-device-row__name-text" :title="device.name">{{
+                          device.name
+                        }}</span>
                         <span v-if="device.isCurrent" class="settings-device-row__badge">
                           {{ t('settings_account_devices_current') }}
                         </span>
                       </p>
-                      <p class="settings-field-row__hint">
-                        {{
-                          [
-                            device.platform,
-                            device.browserVersion,
-                            `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                        }}
+                      <p
+                        class="settings-field-row__hint settings-device-row__meta"
+                        :title="formatAccountDeviceMeta(device)"
+                      >
+                        {{ formatAccountDeviceMeta(device) }}
                       </p>
-                      <AppButtonGroup class="settings-device-row__actions">
-                        <AppButton
-                          type="button"
-                          variant="text"
-                          :disabled="Boolean(accountDevicesBusyId)"
-                          :title="t('settings_account_devices_rename')"
-                          @click="startRenameAccountDevice(device)"
-                        >
-                          {{ t('settings_account_devices_rename') }}
-                        </AppButton>
-                        <AppButton
-                          v-if="!device.isCurrent"
-                          type="button"
-                          variant="text"
-                          tone="danger"
-                          :busy="accountDevicesBusyId === device.deviceId"
-                          :busy-label="t('settings_account_devices_revoke')"
-                          :title="t('settings_account_devices_revoke')"
-                          @click="openRevokeDeviceDialog(device)"
-                        >
-                          {{ t('settings_account_devices_revoke') }}
-                        </AppButton>
-                      </AppButtonGroup>
                     </template>
                   </div>
+                  <AppButtonGroup class="settings-device-row__actions" justify="end" :wrap="false">
+                    <template v-if="accountDeviceRenameId === device.deviceId">
+                      <AppButton
+                        type="button"
+                        variant="filled"
+                        :busy="accountDevicesBusyId === device.deviceId"
+                        :busy-label="t('settings_account_devices_rename_save')"
+                        @click="saveRenameAccountDevice"
+                      >
+                        {{ t('settings_account_devices_rename_save') }}
+                      </AppButton>
+                      <AppButton
+                        type="button"
+                        variant="text"
+                        :disabled="accountDevicesBusyId === device.deviceId"
+                        @click="cancelRenameAccountDevice"
+                      >
+                        {{ t('settings_account_devices_rename_cancel') }}
+                      </AppButton>
+                    </template>
+                    <template v-else>
+                      <AppIconButton
+                        type="button"
+                        :disabled="Boolean(accountDevicesBusyId)"
+                        :title="t('settings_account_devices_rename')"
+                        :aria-label="t('settings_account_devices_rename')"
+                        @click="startRenameAccountDevice(device)"
+                      >
+                        <AppIcon name="edit_note" size="18px" />
+                      </AppIconButton>
+                      <AppIconButton
+                        v-if="!device.isCurrent"
+                        type="button"
+                        tone="danger"
+                        :disabled="Boolean(accountDevicesBusyId)"
+                        :title="t('settings_account_devices_revoke')"
+                        :aria-label="t('settings_account_devices_revoke')"
+                        @click="openRevokeDeviceDialog(device)"
+                      >
+                        <AppIcon name="delete" size="18px" />
+                      </AppIconButton>
+                    </template>
+                  </AppButtonGroup>
                 </div>
               </template>
             </div>
