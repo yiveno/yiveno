@@ -1539,17 +1539,8 @@
   "error_local_import_failed": {
     "message": "Could not restore that backup"
   },
-  "settings_data_clear_local": {
-    "message": "Clear local memory"
-  },
-  "settings_data_clear_local_action": {
-    "message": "Clear"
-  },
   "settings_data_clear_disabled_vault_empty": {
     "message": "Nothing to clear — your vault is empty."
-  },
-  "settings_data_clear_local_confirm": {
-    "message": "This permanently clears Yiveno’s local vault and will not change browser bookmarks. Following Chrome bookmarks will turn off. Local finding ranking records are cleared as well. Export first if you need a backup. Continue?"
   },
   "settings_data_clear_local_done": {
     "message": "Cleared $COUNT$ local items (browser bookmarks unchanged)",
@@ -2027,53 +2018,6 @@
   },
   "settings_sign_out_dialog_title": {
     "message": "Sign out"
-  },
-  "settings_sign_out_dialog_copy": {
-    "message": "Signing out keeps this account’s vault on this device (moved to your local profile). Sign in again and you’ll be asked whether to bring those saves into the account. A full wipe is optional and needs a second confirmation."
-  },
-  "settings_sign_out_dialog_counts": {
-    "message": "This account on device: $ACCOUNT$. Other local saves: $LOCAL$. Cloud: $REMOTE$.",
-    "placeholders": {
-      "ACCOUNT": {
-        "content": "$1"
-      },
-      "LOCAL": {
-        "content": "$2"
-      },
-      "REMOTE": {
-        "content": "$3"
-      }
-    }
-  },
-  "settings_sign_out_keep_local": {
-    "message": "Sign out"
-  },
-  "settings_sign_out_keep_local_hint": {
-    "message": "Recommended — keeps excerpts and bookmarks on this device under your local profile. Next sign-in can import them into the account."
-  },
-  "settings_sign_out_delete_excerpts_opt_in": {
-    "message": "Also delete this account’s excerpts on this device (bookmarks still stay; not the same as wiping the whole vault)"
-  },
-  "settings_sign_out_flush_then_keep": {
-    "message": "Sync excerpts, then sign out"
-  },
-  "settings_sign_out_flush_then_keep_hint": {
-    "message": "Upload excerpts to the cloud first, then keep the full vault on this device under your local profile"
-  },
-  "settings_sign_out_flush_failed_keep_anyway": {
-    "message": "Sync failed — excerpts stay only on this device and were not uploaded. Export a backup first if you need one, or sign out anyway (vault stays locally)."
-  },
-  "settings_sign_out_flush_failed_export": {
-    "message": "Export backup first"
-  },
-  "settings_sign_out_flush_failed_still": {
-    "message": "Sign out anyway"
-  },
-  "settings_sign_out_clear_local": {
-    "message": "Sign out and wipe this account’s vault on device"
-  },
-  "settings_sign_out_clear_local_hint": {
-    "message": "Also removes bookmarks tied to this account on this device (not remapped). Cannot recover if never synced."
   },
   "settings_login_migration_title": {
     "message": "Decide on other saves on this device?"
@@ -4506,12 +4450,6 @@
   "common_close": {
     "message": "Close"
   },
-  "settings_sign_out_clear_confirm_title": {
-    "message": "Sign out and wipe this vault?"
-  },
-  "settings_sign_out_clear_confirm_body": {
-    "message": "This wipes this account's vault on this device, including bookmarks tied to this account. Anything never synced cannot be recovered. Your cloud data is not changed."
-  },
   "settings_dual_thread_delete_contributed_confirm": {
     "message": "This deletes the anonymized summaries you contributed. It can't be undone."
   },
@@ -4891,5 +4829,82 @@
   },
   "popup_reply_after_dismiss_with_hint": {
     "message": "Okay — those are out. Try adding “$1”."
+  },
+  "settings_sign_out_synced_copy": {
+    "message": "Your vault is synced to the cloud. Signing out clears the copy on this device. Sign in again to restore it."
+  },
+  "settings_sign_out_empty_copy": {
+    "message": "Signing out clears the local data on this device."
+  },
+  "settings_sign_out_unsynced_can_sync_one": {
+    "message": "$COUNT$ excerpt has not synced to the cloud. Signing out will permanently delete it.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_unsynced_can_sync_other": {
+    "message": "$COUNT$ excerpts have not synced to the cloud. Signing out will permanently delete them.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_unsynced_cannot_sync_one": {
+    "message": "$COUNT$ excerpt exists only on this device. Signing out will permanently delete it. This cannot be undone.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_unsynced_cannot_sync_other": {
+    "message": "$COUNT$ excerpts exist only on this device. Signing out will permanently delete them. This cannot be undone.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_status_unknown": {
+    "message": "We couldn’t confirm sync status. Signing out will clear data on this device. Cancel if you need to check first."
+  },
+  "settings_sign_out_status_loading": {
+    "message": "Checking sync status…"
+  },
+  "settings_sign_out_sync_then_exit": {
+    "message": "Sync and sign out"
+  },
+  "settings_sign_out_export_then_exit": {
+    "message": "Export and sign out"
+  },
+  "settings_sign_out_anyway": {
+    "message": "Sign out anyway"
+  },
+  "settings_sign_out_syncing": {
+    "message": "Syncing…"
+  },
+  "settings_sign_out_exporting": {
+    "message": "Exporting…"
+  },
+  "settings_sign_out_sync_failed": {
+    "message": "Sync didn’t finish. Your data on this device was not cleared."
+  },
+  "settings_sign_out_export_failed": {
+    "message": "Export didn’t finish. Your data on this device was not cleared."
+  },
+  "settings_data_clear_device": {
+    "message": "Clear data on this device"
+  },
+  "settings_data_clear_device_action": {
+    "message": "Clear"
+  },
+  "settings_data_clear_device_confirm": {
+    "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
+  },
+  "settings_data_clear_device_confirm_signed_in": {
+    "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device, and signs you out so sync can’t refill it. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
   }
 }

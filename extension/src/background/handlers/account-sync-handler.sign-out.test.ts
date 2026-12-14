@@ -10,6 +10,7 @@ const {
   listAllByOwnerIdMock,
   replaceOwnerItemsMock,
   purgeOwnerLocalDataMock,
+  purgeDeviceLocalVaultMock,
   replaceRemoteWithLocalItemsMock,
   getAuthSessionMock,
   getDeviceSessionMock,
@@ -21,7 +22,11 @@ const {
   ensureMemoryCloudSyncAlarmMock,
   clearAccountVaultOnSignOutMock,
   clearExtensionUninstallRevokeMock,
-  invalidateBookmarkSyncAlignmentCacheMock
+  invalidateBookmarkSyncAlignmentCacheMock,
+  updateUserSettingsMock,
+  syncListenersMock,
+  resetChromeBookmarkImportAfterLocalClearMock,
+  clearChromeBookmarkDeleteTombstonesMock
 } = vi.hoisted(() => ({
   clearAuthSessionMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
@@ -32,6 +37,7 @@ const {
   listAllByOwnerIdMock: vi.fn(),
   replaceOwnerItemsMock: vi.fn(),
   purgeOwnerLocalDataMock: vi.fn(),
+  purgeDeviceLocalVaultMock: vi.fn(),
   replaceRemoteWithLocalItemsMock: vi.fn(),
   getAuthSessionMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
@@ -43,7 +49,11 @@ const {
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
   clearAccountVaultOnSignOutMock: vi.fn(),
   clearExtensionUninstallRevokeMock: vi.fn(async () => true),
-  invalidateBookmarkSyncAlignmentCacheMock: vi.fn()
+  invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
+  updateUserSettingsMock: vi.fn(),
+  syncListenersMock: vi.fn(),
+  resetChromeBookmarkImportAfterLocalClearMock: vi.fn(),
+  clearChromeBookmarkDeleteTombstonesMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/auth-session-service', () => ({
@@ -90,6 +100,31 @@ vi.mock('@/application/identity/clear-account-vault-on-sign-out', () => ({
 
 vi.mock('@/application/identity/purge-owner-local-data', () => ({
   purgeOwnerLocalData: purgeOwnerLocalDataMock
+}))
+
+vi.mock('@/application/identity/purge-device-local-vault', () => ({
+  purgeDeviceLocalVault: purgeDeviceLocalVaultMock
+}))
+
+vi.mock('@/infrastructure/settings/user-settings-service', () => ({
+  updateUserSettings: updateUserSettingsMock,
+  getUserSettings: vi.fn()
+}))
+
+vi.mock('@/background/listeners/chrome-bookmark-sync', () => ({
+  syncChromeBookmarkSyncListenersWithSyncSetting: syncListenersMock
+}))
+
+vi.mock('@/application/capture/import-chrome-bookmarks-service', () => ({
+  resetChromeBookmarkImportAfterLocalClear: resetChromeBookmarkImportAfterLocalClearMock
+}))
+
+vi.mock('@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage', () => ({
+  clearChromeBookmarkDeleteTombstones: clearChromeBookmarkDeleteTombstonesMock
+}))
+
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: vi.fn(async () => undefined)
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -256,8 +291,16 @@ describe('handleAuthSignOut', () => {
     expect(clearAccountVaultOnSignOutMock).not.toHaveBeenCalled()
   })
 
-  it('clear_local 删除当前账号桶后退出', async () => {
-    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
+  it('clear_local 整机清空后退出；不 remap、不调云端删除', async () => {
+    purgeDeviceLocalVaultMock.mockResolvedValue({
+      clearedItemCount: 2,
+      purgedOwnerIds: [accountId, localProfileId]
+    })
+    updateUserSettingsMock.mockResolvedValue({})
+    syncListenersMock.mockResolvedValue(undefined)
+    resetChromeBookmarkImportAfterLocalClearMock.mockResolvedValue(undefined)
+    clearChromeBookmarkDeleteTombstonesMock.mockResolvedValue(undefined)
+
     const result = await handleAuthSignOut('clear_local')
     expect(result).toMatchObject({
       ok: true,
@@ -266,11 +309,11 @@ describe('handleAuthSignOut', () => {
       syncedCount: 0,
       releasedToLocalCount: 0
     })
-    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith(accountId, {
-      clearGlobalPrivacyCaches: true
-    })
+    expect(purgeDeviceLocalVaultMock).toHaveBeenCalledOnce()
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(clearAccountVaultOnSignOutMock).not.toHaveBeenCalled()
+    expect(clearDeviceSessionMock).toHaveBeenCalled()
+    expect(clearAccountBindingMock).toHaveBeenCalled()
   })
 
   it('device 会话退出调 revoke-self，不走 uninstall revoke', async () => {

@@ -1,5 +1,5 @@
 /**
- * openSignOutDialog：opening 期间二次调用不重复 loadSyncContext（fetchAuthState）。
+ * 退出弹窗：三分支文案/按钮、状态未知不按已同步、同步失败不清空、导出失败不清空。
  */
 import { effectScope, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,10 @@ const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
 const authSignOutMock = vi.hoisted(() => vi.fn())
+const runIncrementalMemorySyncMock = vi.hoisted(() => vi.fn())
+const setSyncEnabledMock = vi.hoisted(() => vi.fn())
+const assembleBackupMock = vi.hoisted(() => vi.fn())
+const downloadBackupMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   ackPrivacyNotice: vi.fn(),
@@ -44,17 +48,26 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   fetchAiHostedQuota: (...args: unknown[]) => fetchAiHostedQuotaMock(...args),
   fetchDualThreadLearningStatus: vi.fn(async () => ({ ok: false })),
   deleteDualThreadContributedSketches: vi.fn(),
-  setSyncEnabled: vi.fn(),
+  setSyncEnabled: (...args: unknown[]) => setSyncEnabledMock(...args),
   setMcpReadOnly: vi.fn(),
-  runIncrementalMemorySync: vi.fn(),
+  runIncrementalMemorySync: (...args: unknown[]) => runIncrementalMemorySyncMock(...args),
   updateUserSettings: vi.fn(),
   importLocalMemory: vi.fn(),
   fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args),
   resolveLoginMigration: vi.fn()
 }))
 
+vi.mock('@/application/capture/assemble-local-memory-export', () => ({
+  assembleCurrentOwnerLocalMemoryBackup: (...args: unknown[]) => assembleBackupMock(...args)
+}))
+
+vi.mock('@/infrastructure/browser/download-local-memory-envelope', () => ({
+  downloadLocalMemoryBackup: (...args: unknown[]) => downloadBackupMock(...args),
+  localMemoryBackupFilename: () => 'yiveno-memory-export.json'
+}))
+
 vi.mock('@/infrastructure/i18n/t', () => ({
-  t: (key: string) => key
+  t: (key: string, subs?: string[]) => (subs?.length ? `${key}:${subs.join(',')}` : key)
 }))
 
 vi.mock('@/infrastructure/i18n/background-error', () => ({
@@ -115,7 +128,24 @@ function okAuthState(overrides?: Record<string, unknown>) {
     email: 'a@example.com',
     displayName: 'A',
     binding: { accountId: 'acc-1' },
-    syncPrefs: { enabled: false },
+    syncPrefs: { enabled: true },
+    ...overrides
+  }
+}
+
+function okSyncStatus(overrides?: Record<string, unknown>) {
+  return {
+    ok: true,
+    syncEnabled: true,
+    localCount: 2,
+    accountOwnerCount: 2,
+    localProfileOwnerCount: 0,
+    remoteCount: 2,
+    pendingPushCount: 0,
+    localSyncableCount: 2,
+    bookmarkNoteCount: 0,
+    lastPulledAt: null,
+    privacyNoticeAcked: true,
     ...overrides
   }
 }
@@ -135,19 +165,10 @@ describe('openSignOutDialog 重入守卫', () => {
     fetchAiHostedQuotaMock.mockReset()
     authSignOutMock.mockReset()
 
-    fetchSyncStatusMock.mockResolvedValue({
-      ok: true,
-      syncEnabled: false,
-      localCount: 2,
-      accountOwnerCount: 2,
-      localProfileOwnerCount: 0,
-      remoteCount: 0,
-      lastPulledAt: null,
-      privacyNoticeAcked: true
-    })
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus())
     fetchSubscriptionStatusMock.mockResolvedValue({
       ok: true,
-      snapshot: { isPro: false }
+      snapshot: { isPro: true }
     })
     fetchLoginMigrationStatusMock.mockResolvedValue({
       ok: true,
@@ -191,35 +212,22 @@ describe('openSignOutDialog 重入守卫', () => {
   })
 })
 
-describe('clear_local 二次确认', () => {
+describe('退出弹窗三分支', () => {
   let harness: Harness | null = null
 
   beforeEach(() => {
     fetchAuthStateMock.mockReset()
     fetchSyncStatusMock.mockReset()
     fetchSubscriptionStatusMock.mockReset()
-    fetchUserSettingsMock.mockReset()
-    fetchExtensionCommandsMock.mockReset()
-    fetchChromeBookmarkImportStatusMock.mockReset()
-    fetchBehaviorHistoryImportStatusMock.mockReset()
     fetchLoginMigrationStatusMock.mockReset()
     fetchAiHostedQuotaMock.mockReset()
     authSignOutMock.mockReset()
+    runIncrementalMemorySyncMock.mockReset()
+    setSyncEnabledMock.mockReset()
+    assembleBackupMock.mockReset()
+    downloadBackupMock.mockReset()
 
-    fetchSyncStatusMock.mockResolvedValue({
-      ok: true,
-      syncEnabled: false,
-      localCount: 2,
-      accountOwnerCount: 2,
-      localProfileOwnerCount: 0,
-      remoteCount: 0,
-      lastPulledAt: null,
-      privacyNoticeAcked: true
-    })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: { isPro: false }
-    })
+    fetchAuthStateMock.mockResolvedValue(okAuthState())
     fetchLoginMigrationStatusMock.mockResolvedValue({
       ok: true,
       pending: false,
@@ -228,7 +236,13 @@ describe('clear_local 二次确认', () => {
       recommendedAction: 'import'
     })
     fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
-    authSignOutMock.mockResolvedValue({ ok: true })
+    authSignOutMock.mockResolvedValue({
+      ok: true,
+      mode: 'clear_local',
+      clearedCount: 1,
+      syncedCount: 0,
+      releasedToLocalCount: 0
+    })
   })
 
   afterEach(() => {
@@ -236,46 +250,105 @@ describe('clear_local 二次确认', () => {
     harness = null
   })
 
-  it('requestSignOutClearConfirm 不调用 authSignOut，并打开二次确认', () => {
+  it('全部已同步 → all_synced 分支；退出走 clear_local', async () => {
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ pendingPushCount: 0 }))
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
     harness = mountPage()
     harness.api.signedIn.value = true
-    harness.api.syncAccountOwnerCount.value = 2
-    harness.api.signOutDialogOpen.value = true
+    await harness.api.openSignOutDialog()
 
-    harness.api.requestSignOutClearConfirm()
-
-    expect(authSignOutMock).not.toHaveBeenCalled()
-    expect(harness.api.signOutDialogOpen.value).toBe(false)
-    expect(harness.api.signOutClearConfirmOpen.value).toBe(true)
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('all_synced')
+    await harness.api.confirmSignOutClear()
+    expect(authSignOutMock).toHaveBeenCalledWith('clear_local')
+    expect(harness.api.signedIn.value).toBe(false)
+    expect(harness.api.accountEmail.value).toBe('')
   })
 
-  it('确认后才调用 authSignOut(clear_local)', async () => {
-    harness = mountPage()
-    harness.api.signedIn.value = true
-    harness.api.syncAccountOwnerCount.value = 2
-    harness.api.signOutClearConfirmOpen.value = true
-
-    await harness.api.confirmSignOut('clear_local')
-
-    expect(authSignOutMock).toHaveBeenCalledTimes(1)
-    expect(authSignOutMock).toHaveBeenCalledWith('clear_local', {
-      deleteLocalExcerpts: false
+  it('有未同步且 Pro → unsynced_can_sync；同步失败不清空', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({ pendingPushCount: 3, localSyncableCount: 5 })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+    runIncrementalMemorySyncMock.mockResolvedValue({
+      ok: false,
+      errorCode: 'SYNC_INCREMENTAL_FAILED'
     })
-    expect(harness.api.signOutClearConfirmOpen.value).toBe(false)
-  })
 
-  it('取消二次确认重开退出弹窗且不调用 authSignOut', () => {
     harness = mountPage()
     harness.api.signedIn.value = true
-    harness.api.syncAccountOwnerCount.value = 2
-    harness.api.signOutDeleteLocalExcerpts.value = true
-    harness.api.signOutClearConfirmOpen.value = true
+    await harness.api.openSignOutDialog()
 
-    harness.api.closeSignOutClearConfirm()
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_can_sync',
+      unsyncedCount: 3
+    })
 
+    await harness.api.runSignOutSyncThenClear()
     expect(authSignOutMock).not.toHaveBeenCalled()
-    expect(harness.api.signOutClearConfirmOpen.value).toBe(false)
-    expect(harness.api.signOutDialogOpen.value).toBe(true)
-    expect(harness.api.signOutDeleteLocalExcerpts.value).toBe(true)
+    expect(harness.api.signedIn.value).toBe(true)
+    expect(harness.api.signOutError.value).toBe('SYNC_INCREMENTAL_FAILED')
+  })
+
+  it('Free 有未同步 → unsynced_cannot_sync；无升级文案 key；导出失败不清空', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        syncEnabled: false,
+        pendingPushCount: 0,
+        localSyncableCount: 4,
+        bookmarkNoteCount: 0
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+    assembleBackupMock.mockRejectedValue(new Error('export boom'))
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_cannot_sync',
+      unsyncedCount: 4
+    })
+    // Free 分支不得露出定价/升级文案 key
+    expect(JSON.stringify(harness.api.signOutDialogBranch.value)).not.toMatch(
+      /pricing|upgrade|pro/i
+    )
+
+    await harness.api.runSignOutExportThenClear()
+    expect(authSignOutMock).not.toHaveBeenCalled()
+    expect(harness.api.signedIn.value).toBe(true)
+    expect(harness.api.signOutError.value).toBe('settings_sign_out_export_failed')
+  })
+
+  it('状态取不到 → status_unknown，不按已同步', async () => {
+    fetchSyncStatusMock.mockResolvedValue({ ok: false, errorCode: 'SYNC_STATUS_FAILED' })
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('status_unknown')
+  })
+
+  it('试用未登录无退出入口：openSignOutDialog 直接 return', async () => {
+    harness = mountPage()
+    harness.api.signedIn.value = false
+    await harness.api.openSignOutDialog()
+    expect(harness.api.signOutDialogOpen.value).toBe(false)
+    expect(authSignOutMock).not.toHaveBeenCalled()
+  })
+
+  it('仍然退出直接 clear_local', async () => {
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ pendingPushCount: 2 }))
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    await harness.api.confirmSignOutAnyway()
+
+    expect(authSignOutMock).toHaveBeenCalledWith('clear_local')
   })
 })

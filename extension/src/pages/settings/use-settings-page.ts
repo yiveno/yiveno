@@ -5,7 +5,7 @@ import {
 } from '@/core/commands/command-display'
 import { EXTENSION_COMMAND_IDS, OPEN_RECALL_ACTION_COMMAND } from '@/core/commands/command-ids'
 import type { ExtensionCommandInfo } from '@/core/messaging/commands-messages'
-import type { AccountDeviceListItem, AuthSignOutMode } from '@/core/messaging/account-sync-messages'
+import type { AccountDeviceListItem } from '@/core/messaging/account-sync-messages'
 import type { UiLocalePreference } from '@/core/i18n/ui-locale'
 import type { AccentPreference } from '@/core/settings/accent-preference'
 import type { ColorModePreference } from '@/core/settings/color-mode'
@@ -113,6 +113,10 @@ import {
   resolveSyncProgressSlot,
   shouldShowBehaviorImportProgress
 } from '@/pages/settings/settings-long-running-progress'
+import {
+  resolveSignOutDialogBranch,
+  type SignOutDialogBranch
+} from '@/pages/settings/resolve-sign-out-dialog-branch'
 import { t } from '@/infrastructure/i18n/t'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import {
@@ -400,12 +404,15 @@ export function useSettingsPage() {
   const supportUrl = `${websiteBaseUrl}/faq#contact`
 
   const signOutDialogOpen = ref(false)
-  /** 退出并清空：二次确认弹窗（与退出选项弹窗互斥） */
-  const signOutClearConfirmOpen = ref(false)
-  /** 退出时 opt-in：删本机账号桶摘录（默认不勾选） */
-  const signOutDeleteLocalExcerpts = ref(false)
-  /** flush_then_keep 失败后展示导出 / 仍退出 */
-  const signOutFlushFailed = ref(false)
+  /** 退出弹窗内同步/导出进行中（与 signingOut 并列禁用按钮） */
+  const signOutDialogBusy = ref(false)
+  /** 退出弹窗进度文案（同步中… / 退出中…） */
+  const signOutProgressLabel = ref('')
+  /**
+   * 开启同步同意后继续「同步后退出」。
+   * privacy_sync 确认成功后若此标志为 true → 继续 flush + clear。
+   */
+  const pendingSignOutAfterSyncEnable = ref(false)
   const deleteAccountDialogOpen = ref(false)
   /** 通用危险/确认弹窗（替代 window.confirm） */
   type SettingsConfirmAction =
@@ -443,18 +450,21 @@ export function useSettingsPage() {
     runLoginMigrationImport
   } = useLoginMigrationDialog()
 
-  /** 退出相关：本机当前账号桶 + 未 remap 的本地档。 */
-  const signOutLocalCount = computed(
-    () => syncAccountOwnerCount.value + syncLocalProfileOwnerCount.value
-  )
+  /** 本机带亲写附注的书签数（GET_SYNC_STATUS.bookmarkNoteCount） */
+  const bookmarkNoteCount = ref(0)
 
-  /** Pro 且同步曾开启：主按钮先 flush 再留库 */
-  const showSignOutFlushAction = computed(
-    () => subscriptionIsPro.value && syncEnabled.value && signOutLocalCount.value > 0
+  /** 退出弹窗当前分支（仅真实同步状态；未知态不按已同步） */
+  const signOutDialogBranch = computed<SignOutDialogBranch>(() =>
+    resolveSignOutDialogBranch({
+      syncStatusKnown: syncStatusKnown.value,
+      syncStatusLoading: syncStatusState.value === 'loading',
+      canSync: subscriptionIsPro.value,
+      syncEnabled: syncEnabled.value,
+      pendingPushCount: pendingPushCount.value,
+      localSyncableCount: localSyncableCount.value,
+      bookmarkNoteCount: bookmarkNoteCount.value
+    })
   )
-
-  /** 可选：退出时清除本机账号桶（强确认路径） */
-  const showSignOutClearAction = computed(() => signOutLocalCount.value > 0)
 
   /**
    * 设置页快捷键静态目录（首帧定行；异步只填键位值）。
@@ -1628,6 +1638,7 @@ export function useSettingsPage() {
       syncRemoteCount.value = response.remoteCount
       pendingPushCount.value = response.pendingPushCount ?? 0
       localSyncableCount.value = response.localSyncableCount ?? 0
+      bookmarkNoteCount.value = response.bookmarkNoteCount ?? 0
       syncLastPulledAt.value = response.lastPulledAt ?? null
       privacyNoticeAcked.value = response.privacyNoticeAcked
       syncStatusKnown.value = true
@@ -2116,7 +2127,7 @@ export function useSettingsPage() {
   const confirmDialogTitle = computed(() => {
     switch (confirmDialogAction.value) {
       case 'clear_local':
-        return t('settings_data_clear_local')
+        return t('settings_data_clear_device')
       case 'clear_recall_adaptation':
         return t('settings_data_clear_recall_adaptation')
       case 'delete_cloud':
@@ -2135,7 +2146,9 @@ export function useSettingsPage() {
   const confirmDialogBody = computed(() => {
     switch (confirmDialogAction.value) {
       case 'clear_local':
-        return t('settings_data_clear_local_confirm')
+        return signedIn.value
+          ? t('settings_data_clear_device_confirm_signed_in')
+          : t('settings_data_clear_device_confirm')
       case 'clear_recall_adaptation':
         return t('settings_data_clear_recall_adaptation_confirm')
       case 'delete_cloud':
@@ -2192,6 +2205,7 @@ export function useSettingsPage() {
     confirmDialogError.value = ''
     pendingSyncEnable.value = null
     privacySyncConsentChecked.value = false
+    pendingSignOutAfterSyncEnable.value = false
   }
 
   async function executePrivacySyncEnable(): Promise<boolean> {
@@ -2199,6 +2213,7 @@ export function useSettingsPage() {
     if (nextValue === null) {
       return false
     }
+    const continueSignOut = pendingSignOutAfterSyncEnable.value
 
     savingSync.value = true
     try {
@@ -2216,6 +2231,11 @@ export function useSettingsPage() {
       }
       syncEnabled.value = response.syncPrefs.enabled
       await refreshSyncStatus()
+      pendingSignOutAfterSyncEnable.value = false
+      if (continueSignOut) {
+        // 同意并开启后继续同步 + 退出（异步，不挡关确认弹窗）
+        void flushSyncThenClearForSignOut()
+      }
       return true
     } catch {
       confirmDialogError.value = t('settings_error_sync_prefs')
@@ -2396,6 +2416,19 @@ export function useSettingsPage() {
   async function executeClearLocalMemory(): Promise<boolean> {
     dataWorking.value = true
     try {
+      // 已登录：清空同时退出，防止同步回灌（与退出 clear_local 同核）
+      if (signedIn.value) {
+        const response = await authSignOut('clear_local')
+        if (!response.ok) {
+          confirmDialogError.value = tAccountSyncError(response.errorCode)
+          return false
+        }
+        applySignedOutUiState()
+        showToastSuccess(t('settings_data_clear_local_done', [String(response.clearedCount)]))
+        await refreshSyncStatus()
+        return true
+      }
+
       const response = await clearLocalMemory()
       if (!response.ok) {
         confirmDialogError.value = tAccountSyncError(response.errorCode)
@@ -2482,118 +2515,201 @@ export function useSettingsPage() {
     }
   }
 
+  /** 退出成功后清 UI 身份残留（头像/邮箱等）。 */
+  function applySignedOutUiState(): void {
+    signedIn.value = false
+    accountEmail.value = ''
+    accountDisplayName.value = ''
+    accountId.value = null
+    preferredName.value = ''
+    syncEnabled.value = false
+    syncLocalCount.value = 0
+    syncAccountOwnerCount.value = 0
+    syncLocalProfileOwnerCount.value = 0
+    syncRemoteCount.value = 0
+    pendingPushCount.value = 0
+    localSyncableCount.value = 0
+    bookmarkNoteCount.value = 0
+    subscriptionIsPro.value = false
+    subscriptionSnapshot.value = null
+    subscriptionKnown.value = true
+  }
+
   async function openSignOutDialog() {
     signOutError.value = ''
-    signOutFlushFailed.value = false
-    signOutDeleteLocalExcerpts.value = false
+    signOutProgressLabel.value = ''
+    pendingSignOutAfterSyncEnable.value = false
     if (!signedIn.value) {
       return
     }
     // 打开中或退出中：防重复（须在首个 await 之前）
-    if (openingSignOut.value || signingOut.value) {
+    if (openingSignOut.value || signingOut.value || signOutDialogBusy.value) {
       return
     }
     openingSignOut.value = true
+    // 先开弹窗（loading 分支），取数期间禁用主操作；绝不猜测已同步
+    signOutDialogOpen.value = true
+    syncStatusKnown.value = false
+    syncStatusState.value = 'loading'
     try {
       await loadSyncContext()
-      // 本机无数 → 直接 keep_local 退出
-      if (signOutLocalCount.value === 0) {
-        await confirmSignOut('keep_local')
-        return
+      // 等同步状态 settle（loadSyncContext 并行拉 sync；再强制 refresh 一次）
+      if (!syncStatusKnown.value) {
+        await refreshSyncStatus()
       }
-      signOutDialogOpen.value = true
+      if (!subscriptionKnown.value) {
+        await loadSubscriptionStatus()
+      }
     } finally {
       openingSignOut.value = false
     }
   }
 
   function closeSignOutDialog() {
-    if (signingOut.value) {
+    if (signingOut.value || signOutDialogBusy.value) {
       return
     }
     signOutDialogOpen.value = false
     signOutError.value = ''
-    signOutFlushFailed.value = false
-    signOutDeleteLocalExcerpts.value = false
+    signOutProgressLabel.value = ''
+    pendingSignOutAfterSyncEnable.value = false
   }
 
-  /** 退出弹窗 → 关闭选项层并打开清空二次确认。 */
-  function requestSignOutClearConfirm() {
-    if (signingOut.value || !showSignOutClearAction.value) {
+  /** 清空本机后断开 session（用户主动退出唯一路径）。 */
+  async function confirmSignOutClear(): Promise<void> {
+    if (signingOut.value || signOutDialogBusy.value) {
       return
     }
-    signOutError.value = ''
-    signOutDialogOpen.value = false
-    signOutClearConfirmOpen.value = true
-  }
-
-  /** 取消清空二次确认 → 重开退出选项弹窗（保留 opt-in 勾选）。 */
-  function closeSignOutClearConfirm() {
-    if (signingOut.value) {
-      return
-    }
-    signOutClearConfirmOpen.value = false
-    signOutError.value = ''
-    signOutDialogOpen.value = true
-  }
-
-  async function confirmSignOut(mode: AuthSignOutMode) {
-    if (signingOut.value) {
-      return
-    }
-    if (mode === 'flush_then_keep' && !showSignOutFlushAction.value) {
-      return
-    }
-    if (mode === 'clear_local' && !showSignOutClearAction.value) {
-      return
-    }
-
     signingOut.value = true
     signOutError.value = ''
-    signOutFlushFailed.value = false
+    signOutProgressLabel.value = t('settings_account_signing_out')
     try {
-      const response = await authSignOut(mode, {
-        deleteLocalExcerpts: signOutDeleteLocalExcerpts.value
-      })
+      const response = await authSignOut('clear_local')
       if (!response.ok) {
-        if (mode === 'flush_then_keep' && response.flushFailed) {
-          signOutError.value = t('settings_sign_out_flush_failed_keep_anyway')
-          signOutFlushFailed.value = true
-        } else {
-          signOutError.value = tAccountSyncError(response.errorCode)
-        }
+        // 清空失败：保持已登录，诚实报错（禁止已退出但资料残留可见）
+        signOutError.value = tAccountSyncError(response.errorCode)
         return
       }
       signOutDialogOpen.value = false
-      signOutClearConfirmOpen.value = false
-      signOutFlushFailed.value = false
-      signedIn.value = false
-      accountEmail.value = ''
-      accountDisplayName.value = ''
-      accountId.value = null
-      syncEnabled.value = false
-      syncLocalCount.value = 0
-      syncAccountOwnerCount.value = 0
-      syncLocalProfileOwnerCount.value = 0
-      syncRemoteCount.value = 0
-      // 退出后以服务端/本机最新同步状态为准（覆盖上方置 0）
+      applySignedOutUiState()
       await refreshSyncStatus()
     } catch {
       signOutError.value = t('settings_error_auth_sign_out')
     } finally {
       signingOut.value = false
+      signOutProgressLabel.value = ''
     }
   }
 
-  /** flush 失败后：先导出本机备份（不退出）。 */
-  async function exportBeforeSignOutAfterFlushFail(): Promise<void> {
-    await handleExportLocalMemory()
+  /** 仍然退出：跳过同步/导出，直接清空。 */
+  async function confirmSignOutAnyway(): Promise<void> {
+    await confirmSignOutClear()
   }
 
-  /** flush 失败后：用户确认仍退出 → keep_local（资料回迁保留）。 */
-  async function confirmSignOutAnywayAfterFlushFail(): Promise<void> {
-    signOutFlushFailed.value = false
-    await confirmSignOut('keep_local')
+  /**
+   * 同步后退出：未开同步时先走隐私同意；同步失败不清空。
+   * 成功且复查未同步为零后自动 clear_local。
+   */
+  async function runSignOutSyncThenClear(): Promise<void> {
+    if (signingOut.value || signOutDialogBusy.value || !signedIn.value) {
+      return
+    }
+    if (!subscriptionIsPro.value) {
+      signOutError.value = t('settings_error_sync_pro_required')
+      return
+    }
+
+    // 同步未开 → 复用既有隐私同意弹窗，不绕过
+    if (!syncEnabled.value) {
+      if (!privacyNoticeAcked.value) {
+        pendingSignOutAfterSyncEnable.value = true
+        pendingSyncEnable.value = true
+        confirmDialogError.value = ''
+        privacySyncConsentChecked.value = false
+        confirmDialogAction.value = 'privacy_sync'
+        return
+      }
+      signOutDialogBusy.value = true
+      signOutProgressLabel.value = t('settings_sign_out_syncing')
+      signOutError.value = ''
+      try {
+        const enabled = await setSyncEnabled(true)
+        if (!enabled.ok) {
+          signOutError.value = tAccountSyncError(enabled.errorCode)
+          return
+        }
+        syncEnabled.value = enabled.syncPrefs.enabled
+      } catch {
+        signOutError.value = t('settings_error_sync_prefs')
+        return
+      } finally {
+        signOutDialogBusy.value = false
+        signOutProgressLabel.value = ''
+      }
+    }
+
+    await flushSyncThenClearForSignOut()
+  }
+
+  /** 已开同步（或刚开启）后：增量同步 → 复查 pending=0 → clear。 */
+  async function flushSyncThenClearForSignOut(): Promise<void> {
+    if (signingOut.value || signOutDialogBusy.value) {
+      return
+    }
+    signOutDialogBusy.value = true
+    signOutProgressLabel.value = t('settings_sign_out_syncing')
+    signOutError.value = ''
+    try {
+      const response = await runIncrementalMemorySync()
+      if (!response.ok) {
+        signOutError.value = tAccountSyncError(response.errorCode)
+        return
+      }
+      await refreshSyncStatus()
+      const stillUnsynced =
+        pendingPushCount.value > 0 || (!syncEnabled.value && localSyncableCount.value > 0)
+      if (stillUnsynced) {
+        signOutError.value = t('settings_sign_out_sync_failed')
+        return
+      }
+    } catch {
+      signOutError.value = t('settings_sign_out_sync_failed')
+      return
+    } finally {
+      signOutDialogBusy.value = false
+      signOutProgressLabel.value = ''
+    }
+    await confirmSignOutClear()
+  }
+
+  /** 导出后退出：失败/取消不清空。 */
+  async function runSignOutExportThenClear(): Promise<void> {
+    if (signingOut.value || signOutDialogBusy.value || exportWorking.value) {
+      return
+    }
+    exportWorking.value = true
+    signOutProgressLabel.value = t('settings_sign_out_exporting')
+    signOutError.value = ''
+    try {
+      const payload = await assembleCurrentOwnerLocalMemoryBackup()
+      downloadLocalMemoryBackup({
+        filename: localMemoryBackupFilename('yiveno-memory-export'),
+        ownerId: payload.ownerId,
+        items: payload.items,
+        memoryNotes: payload.memoryNotes,
+        memoryNotesMeta: payload.memoryNotesMeta,
+        preferences: payload.preferences,
+        portraitFacts: payload.portraitFacts,
+        portraitTombstones: payload.portraitTombstones
+      })
+    } catch {
+      signOutError.value = t('settings_sign_out_export_failed')
+      return
+    } finally {
+      exportWorking.value = false
+      signOutProgressLabel.value = ''
+    }
+    await confirmSignOutClear()
   }
 
   /** 取消登录态 / 官网 UI 桥 storage 订阅。 */
@@ -2816,11 +2932,7 @@ export function useSettingsPage() {
     linkStatusSweepEnabled,
     closeConfirmDialog,
     closeDeleteAccountDialog,
-    closeSignOutClearConfirm,
     closeSignOutDialog,
-    confirmSignOutAnywayAfterFlushFail,
-    exportBeforeSignOutAfterFlushFail,
-    requestSignOutClearConfirm,
     commandRows,
     commands,
     commandsError,
@@ -2837,7 +2949,6 @@ export function useSettingsPage() {
     confirmDialogTitle,
     confirmDialogTone,
     privacySyncConsentChecked,
-    confirmSignOut,
     dataError,
     dataWorking,
     deleteAccountDialogOpen,
@@ -2928,6 +3039,10 @@ export function useSettingsPage() {
     openShortcutsError,
     openSignOutDialog,
     openingShortcuts,
+    confirmSignOutClear,
+    confirmSignOutAnyway,
+    runSignOutSyncThenClear,
+    runSignOutExportThenClear,
     pendingSyncEnable,
     privacyNoticeAcked,
     faqUrl,
@@ -3001,14 +3116,11 @@ export function useSettingsPage() {
     runLoginMigrationDelete,
     runLoginMigrationExport,
     runLoginMigrationImport,
-    showSignOutClearAction,
-    showSignOutFlushAction,
-    signOutClearConfirmOpen,
-    signOutDeleteLocalExcerpts,
+    signOutDialogBranch,
+    signOutDialogBusy,
     signOutDialogOpen,
     signOutError,
-    signOutFlushFailed,
-    signOutLocalCount,
+    signOutProgressLabel,
     signedIn,
     signingIn,
     signingOut,
@@ -3024,6 +3136,7 @@ export function useSettingsPage() {
     syncRemoteCount,
     pendingPushCount,
     localSyncableCount,
+    bookmarkNoteCount,
     uninstallSyncCautionKind,
     termsOfServiceUrl,
     t

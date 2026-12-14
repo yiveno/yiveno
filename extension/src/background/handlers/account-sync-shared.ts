@@ -3,6 +3,9 @@
  * 批 D：Bearer 仅 device token。
  */
 
+import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
+import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/listeners/chrome-bookmark-sync'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
 import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
@@ -14,11 +17,14 @@ import {
   getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
 import { clearAccountBinding } from '@/infrastructure/identity/local-profile-service'
-import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
 import { clearRecallOutcomePairs } from '@/infrastructure/storage/recall-outcome-pairs-storage'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { updateUserSettings } from '@/infrastructure/settings/user-settings-service'
+import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
+import { clearChromeBookmarkDeleteTombstones } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
 import { logger } from '@/infrastructure/logging/logger'
 import { replaceRemoteWithLocalItems } from '@/infrastructure/messaging/memory-sync-api-client'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
@@ -124,4 +130,32 @@ export async function flushAccountExcerptsToCloud(accountId: string): Promise<nu
 export async function clearLocalRecallAdaptationBuffers(): Promise<void> {
   await clearRecallOutcomePairs()
   await clearRecallTelemetryEvents()
+}
+
+/**
+ * 整机清空 IDB 桶后的派生副作用：关灌库/跟随、清墓碑、关同步闹钟。
+ * 不动 Chrome 书签树；不调云端删除。
+ */
+export async function finalizeDeviceLocalVaultPurge(): Promise<{ syncDisabled: boolean }> {
+  invalidateBookmarkSyncAlignmentCache()
+  void bumpMemoryVaultRevision().catch(error => {
+    logger.warn('Data', '库修订信号更新失败', error)
+  })
+
+  await updateUserSettings({
+    chromeBookmarkIngestEnabled: false,
+    chromeBookmarkSyncEnabled: false
+  })
+  await syncChromeBookmarkSyncListenersWithSyncSetting(false)
+  await resetChromeBookmarkImportAfterLocalClear()
+  await clearChromeBookmarkDeleteTombstones()
+
+  const syncPrefs = await getSyncPrefs()
+  let syncDisabled = false
+  if (syncPrefs.enabled) {
+    await patchSyncPrefs({ enabled: false })
+    await ensureMemoryCloudSyncAlarm(false)
+    syncDisabled = true
+  }
+  return { syncDisabled }
 }

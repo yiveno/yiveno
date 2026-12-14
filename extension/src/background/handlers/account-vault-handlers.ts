@@ -8,8 +8,8 @@ import {
   importLoginMigration,
   summarizeLoginMigrationForCurrentBinding
 } from '@/application/identity/login-migration'
-import { resetChromeBookmarkImportAfterLocalClear } from '@/application/capture/import-chrome-bookmarks-service'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
+import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import type {
   ClearLocalMemoryResponse,
@@ -29,15 +29,12 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
-import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import {
   getSubscriptionSnapshot,
   refreshSubscriptionSnapshot
 } from '@/infrastructure/identity/subscription-service'
-import { updateUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
-import { clearChromeBookmarkDeleteTombstones } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
-import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/listeners/chrome-bookmark-sync'
 import {
   ackCurrentPrivacyNotice,
   clearPrivacyPrefs
@@ -62,6 +59,7 @@ import {
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
   clearLocalRecallAdaptationBuffers,
+  finalizeDeviceLocalVaultPurge,
   finishSignOutSession,
   requireAccessToken
 } from '@/background/handlers/account-sync-shared'
@@ -299,9 +297,9 @@ export async function handleExportLocalMemory(): Promise<ExportLocalMemoryRespon
 }
 
 /**
- * CLEAR_LOCAL_MEMORY — 硬清当前 owner 本机 Memory。
- * 不动 Chrome 原生书签；关书签灌库；若同步开着则关同步（云端副本需用户另删）；
- * 并清 Outcome 对 / TTE / 画像缓存 / 行为表；并清书签删除墓碑（文档 §6：清本地数据后墓碑丢失）。
+ * CLEAR_LOCAL_MEMORY — 硬清本机全部账号相关 Memory 桶。
+ * 不动 Chrome 原生书签 / 不调云端删除；关书签灌库；若同步开着则关同步；
+ * 与 AUTH_SIGN_OUT clear_local 共用 purgeDeviceLocalVault。
  */
 export async function handleClearLocalMemory(): Promise<ClearLocalMemoryResponse> {
   const startedAt = flowStart('Data', 'CLEAR_LOCAL_MEMORY')
@@ -309,35 +307,14 @@ export async function handleClearLocalMemory(): Promise<ClearLocalMemoryResponse
     const ownerId =
       (await getAccountBinding())?.accountId ?? (await getOrCreateLocalProfile()).localProfileId
 
-    const { clearedItemCount: clearedCount } = await purgeOwnerLocalData(ownerId, {
-      clearGlobalPrivacyCaches: true
-    })
-    // 清掉书签行后对齐表失效（与库修订信号并列）
-    invalidateBookmarkSyncAlignmentCache()
-    void bumpMemoryVaultRevision().catch(error => {
-      logger.warn('Data', '库修订信号更新失败', error)
-    })
-
-    await updateUserSettings({
-      chromeBookmarkIngestEnabled: false,
-      chromeBookmarkSyncEnabled: false
-    })
-    await syncChromeBookmarkSyncListenersWithSyncSetting(false)
-    // Memory 已空：抹掉 completed 导入进度，避免再开灌库时误以为已灌满
-    await resetChromeBookmarkImportAfterLocalClear()
-    await clearChromeBookmarkDeleteTombstones()
-
-    const syncPrefs = await getSyncPrefs()
-    let syncDisabled = false
-    if (syncPrefs.enabled) {
-      await patchSyncPrefs({ enabled: false })
-      await ensureMemoryCloudSyncAlarm(false)
-      syncDisabled = true
-    }
+    const purged = await purgeDeviceLocalVault()
+    const { syncDisabled } = await finalizeDeviceLocalVaultPurge()
+    const clearedCount = purged.clearedItemCount
 
     flowOk('Data', 'CLEAR_LOCAL_MEMORY', startedAt, {
       ownerId,
       clearedCount,
+      purgedOwnerCount: purged.purgedOwnerIds.length,
       syncDisabled
     })
     logger.info('Data', '已清除本机记忆（未改 Chrome 原生书签）', {

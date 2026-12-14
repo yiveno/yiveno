@@ -53,14 +53,14 @@ export const AccountSyncErrorCodeSchema = z.enum([
 export type AccountSyncErrorCode = z.infer<typeof AccountSyncErrorCodeSchema>
 
 /**
- * 退出登录对本机 Memory 的处理策略（ADR-018 · G1-a）。
- * 默认 keep_local：账号桶（摘录+书签）全量回迁 localProfileId；
- * `deleteLocalExcerpts: true` 才走旧口径 A（删摘录）；Pro 可先 flush_then_keep。
+ * 退出登录对本机 Memory 的处理策略（ADR-018）。
+ * 用户主动退出默认 `clear_local`（清本机账号资料）；
+ * `keep_local` / `flush_then_keep` 仅保留给设备撤销等非用户主动路径。
  */
 export const AuthSignOutModeSchema = z.enum([
-  'keep_local', // 默认：账号桶全量回迁本地档后退出；opt-in 可删摘录
-  'flush_then_keep', // 先 flush 摘录上云，再同 keep_local 回迁（失败不退出，UI 可仍退出）
-  'clear_local' // 整桶清空账号桶（含已归属书签，不回迁；强确认）
+  'keep_local', // 设备撤销等：账号桶全量回迁本地档后退出；opt-in 可删摘录
+  'flush_then_keep', // 先 flush 摘录上云，再同 keep_local 回迁（失败不退出）
+  'clear_local' // 用户主动退出默认：整机清空本机账号资料后退出（不回迁）
 ])
 
 export type AuthSignOutMode = z.infer<typeof AuthSignOutModeSchema>
@@ -334,6 +334,11 @@ export type GetSyncStatusResponse =
        * 本机全部可云同步摘录数（账号 owner + localProfile 两桶；书签/软删不计）。
        */
       localSyncableCount: number
+      /**
+       * 本机带用户亲写附注的书签条数（标注层；不上云；退出警告/导出计入）。
+       * 账号桶 + localProfile 两桶合计（同 id 不重复扫时按两桶相加）。
+       */
+      bookmarkNoteCount: number
     }
   | {
       ok: false

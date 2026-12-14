@@ -11,7 +11,7 @@ import {
 } from '@/application/identity/clear-account-vault-on-sign-out'
 import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/identity/login-migration'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
-import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
+import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
@@ -97,6 +97,7 @@ import {
 } from '@/infrastructure/messaging/memory-sync-api-client'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
+  finalizeDeviceLocalVaultPurge,
   finishSignOutSession,
   flushAccountExcerptsToCloud,
   parseCloudItems,
@@ -541,11 +542,11 @@ export async function handleAuthSignOut(
         releasedToLocalCount = cleared.remappedBookmarks + cleared.remappedExcerpts
       }
     } else if (mode === 'clear_local') {
-      const purged = await purgeOwnerLocalData(binding.accountId, {
-        clearGlobalPrivacyCaches: true
-      })
+      // 用户主动退出：整机清账号桶 + localProfile + 孤儿桶，再断 session
+      const purged = await purgeDeviceLocalVault()
+      const finalized = await finalizeDeviceLocalVaultPurge()
       clearedCount = purged.clearedItemCount
-      invalidateBookmarkSyncAlignmentCache()
+      void finalized
     }
 
     await finishSignOutSession()
@@ -781,7 +782,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
           binding.accountId,
           syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}
         )
-      : { total: 0, syncable: 0, pendingPush: 0 }
+      : { total: 0, syncable: 0, pendingPush: 0, bookmarkNote: 0 }
     const localProfileAgg = sameOwnerAsLocal
       ? accountAgg
       : await memoryItemRepository.aggregateOwnerSyncCounts(profile.localProfileId)
@@ -801,12 +802,17 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     const localSyncableCount =
       accountAgg.syncable + (sameOwnerAsLocal ? 0 : localProfileAgg.syncable)
 
+    // 带亲写附注的书签（两桶去重）
+    const bookmarkNoteCount =
+      accountAgg.bookmarkNote + (sameOwnerAsLocal ? 0 : localProfileAgg.bookmarkNote)
+
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: false,
         localCount,
         pendingPushCount,
-        localSyncableCount
+        localSyncableCount,
+        bookmarkNoteCount
       })
       return {
         ok: true,
@@ -820,6 +826,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         privacyNoticeAcked,
         pendingPushCount,
         localSyncableCount,
+        bookmarkNoteCount,
         ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
         ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
       }
@@ -837,7 +844,8 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       remoteCount: remote.remoteCount,
       privacyNoticeAcked,
       pendingPushCount,
-      localSyncableCount
+      localSyncableCount,
+      bookmarkNoteCount
     })
 
     return {
@@ -852,6 +860,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       privacyNoticeAcked,
       pendingPushCount,
       localSyncableCount,
+      bookmarkNoteCount,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
     }

@@ -2249,7 +2249,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <div class="settings-group__card settings-group__card--danger">
             <div class="settings-field-row settings-field-row--danger">
               <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">{{ t('settings_data_clear_local') }}</p>
+                <p class="settings-field-row__label">{{ t('settings_data_clear_device') }}</p>
                 <!-- DEF-11：空库判定门控 syncStatusKnown -->
                 <p v-if="syncStatusKnown && syncLocalCount === 0" class="settings-field-row__hint">
                   {{ t('settings_data_clear_disabled_vault_empty') }}
@@ -2259,7 +2259,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <AppButton
                   type="button"
                   data-testid="settings-clear-local-memory"
-                  :busy="dataWorking"
+                  :busy="dataWorking || signingOut"
                   :busy-label="t('settings_privacy_working')"
                   :disabled="
                     !syncStatusKnown ||
@@ -2272,13 +2272,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :title="
                     syncStatusKnown && syncLocalCount === 0
                       ? t('settings_data_clear_disabled_vault_empty')
-                      : t('settings_data_clear_local')
+                      : t('settings_data_clear_device')
                   "
                   variant="outlined"
                   tone="danger"
                   @click="handleClearLocalMemory"
                 >
-                  {{ t('settings_data_clear_local_action') }}
+                  {{ t('settings_data_clear_device_action') }}
                 </AppButton>
               </div>
             </div>

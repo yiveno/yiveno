@@ -241,7 +241,13 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
         const pendingPush = options.lastPushedAt
           ? syncable.filter(item => item.updatedAt >= options.lastPushedAt!).length
           : syncable.length
-        return { total: items.length, syncable: syncable.length, pendingPush }
+        const bookmarkNote = items.filter(
+          item =>
+            item.type === 'bookmark' &&
+            typeof item.clues?.note === 'string' &&
+            item.clues.note.trim().length > 0
+        ).length
+        return { total: items.length, syncable: syncable.length, pendingPush, bookmarkNote }
       }
     )
     listByOwnerUpdatedAfterMock.mockImplementation(async (ownerId: string, after: string) => {

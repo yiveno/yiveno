@@ -150,9 +150,13 @@ export type UpsertBookmarkFromChromeResult = {
 /**
  * GET_SYNC_STATUS 计数游标用：只读 type / updatedAt / deletedAt，不全行 Zod。
  */
-function lightParseMemoryItemForSyncCount(
-  raw: unknown
-): { type: MemoryItem['type']; updatedAt: string; deletedAt: string | null } | null {
+function lightParseMemoryItemForSyncCount(raw: unknown): {
+  type: MemoryItem['type']
+  updatedAt: string
+  deletedAt: string | null
+  /** 书签是否带用户亲写附注（clues.note） */
+  hasBookmarkNote: boolean
+} | null {
   if (!raw || typeof raw !== 'object') {
     return null
   }
@@ -165,10 +169,19 @@ function lightParseMemoryItemForSyncCount(
   if (record.deletedAt != null && deletedAt == null) {
     return null
   }
+  let hasBookmarkNote = false
+  if (record.type === 'bookmark') {
+    const clues = record.clues
+    if (clues && typeof clues === 'object' && !Array.isArray(clues)) {
+      const note = (clues as Record<string, unknown>).note
+      hasBookmarkNote = typeof note === 'string' && note.trim().length > 0
+    }
+  }
   return {
     type: record.type as MemoryItem['type'],
     updatedAt: record.updatedAt,
-    deletedAt
+    deletedAt,
+    hasBookmarkNote
   }
 }
 
@@ -1451,13 +1464,18 @@ export class MemoryItemRepository {
   }
 
   /**
-   * GET_SYNC_STATUS：单事务单游标聚合 total / syncable / pendingPush。
+   * GET_SYNC_STATUS：单事务单游标聚合 total / syncable / pendingPush / bookmarkNote。
    * 轻量字段检查（不全行 Zod）；syncable 复用 {@link isCloudSyncableMemoryItem}。
    */
   async aggregateOwnerSyncCounts(
     ownerId: string,
     options: { lastPushedAt?: string; includeDeleted?: boolean } = {}
-  ): Promise<{ total: number; syncable: number; pendingPush: number }> {
+  ): Promise<{
+    total: number
+    syncable: number
+    pendingPush: number
+    bookmarkNote: number
+  }> {
     await this.ensureReady()
     const includeDeleted = options.includeDeleted ?? false
     const lastPushedAt = options.lastPushedAt
@@ -1470,6 +1488,7 @@ export class MemoryItemRepository {
       let total = 0
       let syncable = 0
       let pendingPush = 0
+      let bookmarkNote = 0
 
       await new Promise<void>((resolve, reject) => {
         const request = index.openCursor(range)
@@ -1482,6 +1501,9 @@ export class MemoryItemRepository {
           const light = lightParseMemoryItemForSyncCount(cursor.value)
           if (light && (includeDeleted || light.deletedAt == null)) {
             total += 1
+            if (light.hasBookmarkNote) {
+              bookmarkNote += 1
+            }
             if (isCloudSyncableMemoryItem(light)) {
               syncable += 1
               if (!lastPushedAt || light.updatedAt >= lastPushedAt) {
@@ -1494,7 +1516,7 @@ export class MemoryItemRepository {
         request.onerror = () => reject(request.error ?? new Error('IndexedDB 游标读取失败'))
       })
 
-      return { total, syncable, pendingPush }
+      return { total, syncable, pendingPush, bookmarkNote }
     })
   }
 

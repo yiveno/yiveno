@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, useId } from 'vue'
+import { computed, inject, useId } from 'vue'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
@@ -17,7 +17,6 @@ const {
   accountEmail,
   closeConfirmDialog,
   closeDeleteAccountDialog,
-  closeSignOutClearConfirm,
   closeSignOutDialog,
   confirmDeleteAccount,
   confirmDialogAction,
@@ -30,11 +29,11 @@ const {
   confirmDialogOpen,
   confirmDialogTitle,
   confirmDialogTone,
-  confirmSignOut,
+  confirmSignOutClear,
+  confirmSignOutAnyway,
   confirmRevokeAccountDevice,
   closeRevokeDeviceDialog,
   privacySyncConsentChecked,
-  confirmSignOutAnywayAfterFlushFail,
   dataError,
   dataWorking,
   deleteAccountDialogOpen,
@@ -42,7 +41,6 @@ const {
   pendingRevokeDevice,
   accountDevicesBusyId,
   dismissDeleteAfterExport,
-  exportBeforeSignOutAfterFlushFail,
   exportWorking,
   loginMigrationAction,
   loginMigrationBookmarkCount,
@@ -52,24 +50,53 @@ const {
   loginMigrationLoading,
   loginMigrationOpen,
   loginMigrationRecommendedAction,
-  requestSignOutClearConfirm,
   runConfirmDialog,
   runLoginMigrationDelete,
   runLoginMigrationExport,
   runLoginMigrationImport,
-  showSignOutClearAction,
-  showSignOutFlushAction,
-  signOutClearConfirmOpen,
-  signOutDeleteLocalExcerpts,
+  runSignOutExportThenClear,
+  runSignOutSyncThenClear,
+  signOutDialogBranch,
+  signOutDialogBusy,
   signOutDialogOpen,
   signOutError,
-  signOutFlushFailed,
+  signOutProgressLabel,
   signingOut,
-  syncAccountOwnerCount,
-  syncLocalProfileOwnerCount,
-  syncRemoteCount,
   t
 } = inject<SettingsPageController>('settingsPage')!
+
+/** 英文复数：one / other */
+function signOutUnsyncedCopy(kind: 'can_sync' | 'cannot_sync', count: number): string {
+  const plural = new Intl.PluralRules('en').select(count) === 'one' ? 'one' : 'other'
+  const key =
+    kind === 'can_sync'
+      ? (`settings_sign_out_unsynced_can_sync_${plural}` as const)
+      : (`settings_sign_out_unsynced_cannot_sync_${plural}` as const)
+  return t(key, [String(count)])
+}
+
+const signOutBodyCopy = computed(() => {
+  const branch = signOutDialogBranch.value
+  if (branch.kind === 'loading') {
+    return t('settings_sign_out_status_loading')
+  }
+  if (branch.kind === 'status_unknown') {
+    return t('settings_sign_out_status_unknown')
+  }
+  if (branch.kind === 'all_synced') {
+    return branch.localSyncableCount === 0
+      ? t('settings_sign_out_empty_copy')
+      : t('settings_sign_out_synced_copy')
+  }
+  if (branch.kind === 'unsynced_can_sync') {
+    return signOutUnsyncedCopy('can_sync', branch.unsyncedCount)
+  }
+  return signOutUnsyncedCopy('cannot_sync', branch.unsyncedCount)
+})
+
+const signOutButtonsDisabled = computed(
+  () => signOutDialogBusy.value || signingOut.value || exportWorking.value
+)
 </script>
 
 <template>
@@ -99,112 +126,104 @@ const {
   >
     <div :id="signOutDescribedById" class="settings-dialog-copy">
       <p v-if="accountEmail" class="settings-section-copy">{{ accountEmail }}</p>
-      <p class="settings-section-copy">{{ t('settings_sign_out_dialog_copy') }}</p>
-    </div>
-    <p class="settings-sync-counts">
-      {{
-        t('settings_sign_out_dialog_counts', [
-          String(syncAccountOwnerCount),
-          String(syncLocalProfileOwnerCount),
-          String(syncRemoteCount)
-        ])
-      }}
-    </p>
-
-    <AppCheckbox
-      v-model="signOutDeleteLocalExcerpts"
-      class="settings-sign-out-opt-in"
-      :disabled="signingOut"
-    >
-      {{ t('settings_sign_out_delete_excerpts_opt_in') }}
-    </AppCheckbox>
-
-    <div class="settings-sign-out-options">
-      <AppButton
-        v-if="showSignOutFlushAction"
-        type="button"
-        :busy="signingOut"
-        :busy-label="t('settings_account_signing_out')"
-        variant="filled"
-        @click="confirmSignOut('flush_then_keep')"
-      >
-        {{ t('settings_sign_out_flush_then_keep') }}
-      </AppButton>
-      <p v-if="showSignOutFlushAction" class="settings-sign-out-option-hint">
-        {{ t('settings_sign_out_flush_then_keep_hint') }}
+      <p class="settings-section-copy">{{ signOutBodyCopy }}</p>
+      <p v-if="signOutProgressLabel" class="settings-section-copy settings-sign-out-progress">
+        {{ signOutProgressLabel }}
       </p>
-
-      <AppButton
-        type="button"
-        :busy="signingOut"
-        :busy-label="t('settings_account_signing_out')"
-        :variant="showSignOutFlushAction ? 'outlined' : 'filled'"
-        @click="confirmSignOut('keep_local')"
-      >
-        {{ t('settings_sign_out_keep_local') }}
-      </AppButton>
-      <p class="settings-sign-out-option-hint">{{ t('settings_sign_out_keep_local_hint') }}</p>
-
-      <template v-if="showSignOutClearAction">
-        <AppButton
-          type="button"
-          :busy="signingOut"
-          :busy-label="t('settings_account_signing_out')"
-          variant="outlined"
-          tone="danger"
-          @click="requestSignOutClearConfirm"
-        >
-          {{ t('settings_sign_out_clear_local') }}
-        </AppButton>
-        <p class="settings-sign-out-option-hint">
-          {{ t('settings_sign_out_clear_local_hint') }}
-        </p>
-      </template>
     </div>
 
     <template v-if="signOutError" #error>{{ signOutError }}</template>
 
     <template #actions>
-      <AppButton type="button" :disabled="signingOut" variant="text" @click="closeSignOutDialog">
+      <AppButton
+        type="button"
+        :disabled="signOutButtonsDisabled"
+        variant="text"
+        @click="closeSignOutDialog"
+      >
         {{ t('common_cancel') }}
       </AppButton>
-      <AppButtonGroup v-if="signOutFlushFailed">
-        <AppButton
-          type="button"
-          :busy="exportWorking"
-          :busy-label="t('settings_privacy_working')"
-          :disabled="signingOut"
-          variant="outlined"
-          @click="exportBeforeSignOutAfterFlushFail"
-        >
-          {{ t('settings_sign_out_flush_failed_export') }}
-        </AppButton>
+
+      <!-- 状态未知：仅取消 + 仍然退出 -->
+      <AppButton
+        v-if="signOutDialogBranch.kind === 'status_unknown'"
+        type="button"
+        :busy="signingOut"
+        :busy-label="t('settings_account_signing_out')"
+        :disabled="signOutButtonsDisabled && !signingOut"
+        variant="filled"
+        tone="danger"
+        @click="confirmSignOutAnyway"
+      >
+        {{ t('settings_sign_out_anyway') }}
+      </AppButton>
+
+      <!-- 已同步 / 空库：取消 + 退出登录 -->
+      <AppButton
+        v-else-if="signOutDialogBranch.kind === 'all_synced'"
+        type="button"
+        :busy="signingOut"
+        :busy-label="t('settings_account_signing_out')"
+        :disabled="signOutButtonsDisabled && !signingOut"
+        variant="filled"
+        @click="confirmSignOutClear"
+      >
+        {{ t('settings_account_sign_out') }}
+      </AppButton>
+
+      <!-- 有未同步且能同步：同步后退出 / 仍然退出 / 取消 -->
+      <AppButtonGroup v-else-if="signOutDialogBranch.kind === 'unsynced_can_sync'">
         <AppButton
           type="button"
           :busy="signingOut"
           :busy-label="t('settings_account_signing_out')"
-          variant="filled"
-          @click="confirmSignOutAnywayAfterFlushFail"
+          :disabled="signOutButtonsDisabled && !signingOut"
+          variant="outlined"
+          tone="danger"
+          @click="confirmSignOutAnyway"
         >
-          {{ t('settings_sign_out_flush_failed_still') }}
+          {{ t('settings_sign_out_anyway') }}
+        </AppButton>
+        <AppButton
+          type="button"
+          :busy="signOutDialogBusy || signingOut"
+          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+          :disabled="signOutButtonsDisabled && !signingOut && !signOutDialogBusy"
+          variant="filled"
+          @click="runSignOutSyncThenClear"
+        >
+          {{ t('settings_sign_out_sync_then_exit') }}
         </AppButton>
       </AppButtonGroup>
+
+      <!-- 有未同步且不能同步：导出后退出 / 仍然退出 / 取消 -->
+      <AppButtonGroup v-else-if="signOutDialogBranch.kind === 'unsynced_cannot_sync'">
+        <AppButton
+          type="button"
+          :busy="signingOut"
+          :busy-label="t('settings_account_signing_out')"
+          :disabled="signOutButtonsDisabled && !signingOut"
+          variant="outlined"
+          tone="danger"
+          @click="confirmSignOutAnyway"
+        >
+          {{ t('settings_sign_out_anyway') }}
+        </AppButton>
+        <AppButton
+          type="button"
+          :busy="exportWorking || signingOut"
+          :busy-label="signOutProgressLabel || t('settings_account_signing_out')"
+          :disabled="signOutButtonsDisabled && !signingOut && !exportWorking"
+          variant="filled"
+          @click="runSignOutExportThenClear"
+        >
+          {{ t('settings_sign_out_export_then_exit') }}
+        </AppButton>
+      </AppButtonGroup>
+
+      <!-- loading：仅取消（按钮已因 busy 禁用主操作） -->
     </template>
   </AppModal>
-
-  <AppConfirmModal
-    :open="signOutClearConfirmOpen"
-    :title="t('settings_sign_out_clear_confirm_title')"
-    :body="t('settings_sign_out_clear_confirm_body')"
-    :cancel-label="t('common_cancel')"
-    :confirm-label="t('settings_sign_out_clear_local')"
-    :confirm-loading-label="t('settings_account_signing_out')"
-    confirm-tone="danger"
-    :error="signOutError || undefined"
-    :loading="signingOut"
-    @close="closeSignOutClearConfirm"
-    @confirm="confirmSignOut('clear_local')"
-  />
 
   <AppConfirmModal
     :open="deleteAccountDialogOpen"
@@ -266,13 +285,12 @@ const {
 </template>
 
 <style scoped>
-.settings-sign-out-opt-in {
-  display: flex;
-  margin: var(--space-sm) 0 var(--space-md);
-}
-
 .settings-privacy-sync-consent {
   display: flex;
   margin: var(--space-sm) 0 0;
+}
+
+.settings-sign-out-progress {
+  opacity: 0.85;
 }
 </style>

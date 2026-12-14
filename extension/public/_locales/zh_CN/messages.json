@@ -1536,17 +1536,8 @@
   "error_local_import_failed": {
     "message": "无法恢复该备份"
   },
-  "settings_data_clear_local": {
-    "message": "清空本机记忆"
-  },
-  "settings_data_clear_local_action": {
-    "message": "清空"
-  },
   "settings_data_clear_disabled_vault_empty": {
     "message": "金库是空的，没有可清的内容。"
-  },
-  "settings_data_clear_local_confirm": {
-    "message": "这将永久清空 Yiveno 的本机金库，不会改动本浏览器书签。跟随 Chrome 书签会关闭。本机找东西排序记录一并清除。需要备份请先导出。继续？"
   },
   "settings_data_clear_local_done": {
     "message": "已清空 $COUNT$ 条本机条目（本浏览器书签未改动）",
@@ -2014,7 +2005,7 @@
     "message": "退出登录"
   },
   "settings_account_signing_out": {
-    "message": "正在退出…"
+    "message": "退出中…"
   },
   "settings_account_signing_in": {
     "message": "登录中…"
@@ -2024,53 +2015,6 @@
   },
   "settings_sign_out_dialog_title": {
     "message": "退出登录"
-  },
-  "settings_sign_out_dialog_copy": {
-    "message": "退出后此账号在本机的资料会保留（迁到本地档）。再次登录时会询问是否并入账号。完整清空是可选操作，需要二次确认。"
-  },
-  "settings_sign_out_dialog_counts": {
-    "message": "此账号本机：$ACCOUNT$。其他本机保存：$LOCAL$。云端：$REMOTE$。",
-    "placeholders": {
-      "ACCOUNT": {
-        "content": "$1"
-      },
-      "LOCAL": {
-        "content": "$2"
-      },
-      "REMOTE": {
-        "content": "$3"
-      }
-    }
-  },
-  "settings_sign_out_keep_local": {
-    "message": "退出登录"
-  },
-  "settings_sign_out_keep_local_hint": {
-    "message": "推荐 — 摘录与书签都保留在本机本地档。下次登录可选择并入账号。"
-  },
-  "settings_sign_out_delete_excerpts_opt_in": {
-    "message": "同时删除本设备上此账号的摘录（书签仍保留；与「清空全部本机库」不同）"
-  },
-  "settings_sign_out_flush_then_keep": {
-    "message": "先同步摘录，再退出"
-  },
-  "settings_sign_out_flush_then_keep_hint": {
-    "message": "先把摘录上传云端，再把整库保留到本机本地档"
-  },
-  "settings_sign_out_flush_failed_keep_anyway": {
-    "message": "同步失败——摘录只留在本机、未上传云端。需要的话请先导出备份，或仍退出（资料仍留本机）。"
-  },
-  "settings_sign_out_flush_failed_export": {
-    "message": "先导出备份"
-  },
-  "settings_sign_out_flush_failed_still": {
-    "message": "仍退出"
-  },
-  "settings_sign_out_clear_local": {
-    "message": "退出并清空此账号本机金库"
-  },
-  "settings_sign_out_clear_local_hint": {
-    "message": "同时移除此账号在本机绑定的书签（不会重映射）。若从未同步则无法恢复。"
   },
   "settings_login_migration_title": {
     "message": "处理本机上的其他保存？"
@@ -4506,12 +4450,6 @@
   "common_close": {
     "message": "关闭"
   },
-  "settings_sign_out_clear_confirm_title": {
-    "message": "退出并清空此账号金库？"
-  },
-  "settings_sign_out_clear_confirm_body": {
-    "message": "这会清空此账号在本机的金库，包括此账号绑定的书签。从未同步过的内容无法恢复。云端数据不受影响。"
-  },
   "settings_dual_thread_delete_contributed_confirm": {
     "message": "这会删除你已贡献的匿名汇总，无法撤销。"
   },
@@ -4891,5 +4829,82 @@
   },
   "popup_reply_after_dismiss_with_hint": {
     "message": "好，那些先排除。试试加上「$1」。"
+  },
+  "settings_sign_out_synced_copy": {
+    "message": "你的资料已同步到云端。退出将清除这台设备上的副本，重新登录可恢复。"
+  },
+  "settings_sign_out_empty_copy": {
+    "message": "退出将清除这台设备上的本地资料。"
+  },
+  "settings_sign_out_unsynced_can_sync_one": {
+    "message": "还有 $COUNT$ 条摘录未同步到云端，退出将永久删除它们。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_unsynced_can_sync_other": {
+    "message": "还有 $COUNT$ 条摘录未同步到云端，退出将永久删除它们。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_unsynced_cannot_sync_one": {
+    "message": "$COUNT$ 条摘录只存在这台设备上，退出将永久删除它们，无法恢复。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_unsynced_cannot_sync_other": {
+    "message": "$COUNT$ 条摘录只存在这台设备上，退出将永久删除它们，无法恢复。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_status_unknown": {
+    "message": "无法确认同步状态。退出将清除这台设备上的资料。若要先核对，请取消。"
+  },
+  "settings_sign_out_status_loading": {
+    "message": "正在确认同步状态…"
+  },
+  "settings_sign_out_sync_then_exit": {
+    "message": "同步后退出"
+  },
+  "settings_sign_out_export_then_exit": {
+    "message": "导出后退出"
+  },
+  "settings_sign_out_anyway": {
+    "message": "仍然退出"
+  },
+  "settings_sign_out_syncing": {
+    "message": "同步中…"
+  },
+  "settings_sign_out_exporting": {
+    "message": "导出中…"
+  },
+  "settings_sign_out_sync_failed": {
+    "message": "同步未完成，这台设备上的资料没有清除。"
+  },
+  "settings_sign_out_export_failed": {
+    "message": "导出未完成，这台设备上的资料没有清除。"
+  },
+  "settings_data_clear_device": {
+    "message": "清空这台设备上的资料"
+  },
+  "settings_data_clear_device_action": {
+    "message": "清空"
+  },
+  "settings_data_clear_device_confirm": {
+    "message": "将永久删除本机由 Yiveno 保存的摘录、图片、书签索引、偏好与行为数据。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
+  },
+  "settings_data_clear_device_confirm_signed_in": {
+    "message": "将永久删除本机由 Yiveno 保存的摘录、图片、书签索引、偏好与行为数据，并同时退出登录以免同步回灌。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
   }
 }

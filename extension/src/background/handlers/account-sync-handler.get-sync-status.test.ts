@@ -142,7 +142,13 @@ function wireOwnerListMocks(
       const pendingPush = options.lastPushedAt
         ? syncable.filter(item => item.updatedAt >= options.lastPushedAt!).length
         : syncable.length
-      return { total: items.length, syncable: syncable.length, pendingPush }
+      const bookmarkNote = items.filter(
+        item =>
+          item.type === 'bookmark' &&
+          typeof item.clues?.note === 'string' &&
+          item.clues.note.trim().length > 0
+      ).length
+      return { total: items.length, syncable: syncable.length, pendingPush, bookmarkNote }
     }
   )
 }

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   getAccountBindingMock,
   getOrCreateLocalProfileMock,
-  purgeOwnerLocalDataMock,
+  purgeDeviceLocalVaultMock,
   getSyncPrefsMock,
   patchSyncPrefsMock,
   ensureMemoryCloudSyncAlarmMock,
@@ -17,7 +17,7 @@ const {
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
-  purgeOwnerLocalDataMock: vi.fn(),
+  purgeDeviceLocalVaultMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
@@ -38,8 +38,12 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   setAccountBinding: vi.fn()
 }))
 
+vi.mock('@/application/identity/purge-device-local-vault', () => ({
+  purgeDeviceLocalVault: purgeDeviceLocalVaultMock
+}))
+
 vi.mock('@/application/identity/purge-owner-local-data', () => ({
-  purgeOwnerLocalData: purgeOwnerLocalDataMock
+  purgeOwnerLocalData: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
@@ -80,6 +84,10 @@ vi.mock('@/infrastructure/analytics/recall-telemetry-store', () => ({
   clearRecallTelemetryEvents: clearRecallTelemetryEventsMock
 }))
 
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: vi.fn(async () => undefined)
+}))
+
 import {
   handleClearLocalMemory,
   handleClearLocalRecallAdaptation
@@ -94,7 +102,10 @@ describe('handleClearLocalMemory', () => {
       createdAt: '2026-08-07T00:00:00.000Z',
       schemaVersion: 1
     })
-    purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 2 })
+    purgeDeviceLocalVaultMock.mockResolvedValue({
+      clearedItemCount: 2,
+      purgedOwnerIds: ['local-1']
+    })
     getSyncPrefsMock.mockResolvedValue({ enabled: false })
     updateUserSettingsMock.mockResolvedValue({
       selectionToolbarEnabled: true,
@@ -119,9 +130,7 @@ describe('handleClearLocalMemory', () => {
       bookmarkIngestDisabled: true,
       syncDisabled: false
     })
-    expect(purgeOwnerLocalDataMock).toHaveBeenCalledWith('local-1', {
-      clearGlobalPrivacyCaches: true
-    })
+    expect(purgeDeviceLocalVaultMock).toHaveBeenCalledOnce()
     // 本路径不得碰 chrome.bookmarks（软断言：测试环境未挂 bookmarks API）
     expect((globalThis as { chrome?: { bookmarks?: unknown } }).chrome?.bookmarks).toBeUndefined()
     expect(updateUserSettingsMock).toHaveBeenCalledWith({
@@ -135,10 +144,16 @@ describe('handleClearLocalMemory', () => {
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
 
-  it('CLEAR_LOCAL_MEMORY 清书签删除墓碑', async () => {
+  it('CLEAR_LOCAL_MEMORY 清书签删除墓碑；不调云端删除', async () => {
     await handleClearLocalMemory()
     expect(clearChromeBookmarkDeleteTombstonesMock).toHaveBeenCalledOnce()
     expect(resetChromeBookmarkImportAfterLocalClearMock).toHaveBeenCalledOnce()
+    expect(purgeDeviceLocalVaultMock).toHaveBeenCalledOnce()
+  })
+
+  it('CLEAR_LOCAL_RECALL_ADAPTATION 不走 purgeDeviceLocalVault', async () => {
+    await handleClearLocalRecallAdaptation()
+    expect(purgeDeviceLocalVaultMock).not.toHaveBeenCalled()
   })
 
   it('同步开着时一并关闭同步', async () => {
@@ -172,6 +187,6 @@ describe('handleClearLocalRecallAdaptation', () => {
     })
     expect(clearRecallOutcomePairsMock).toHaveBeenCalledOnce()
     expect(clearRecallTelemetryEventsMock).toHaveBeenCalledOnce()
-    expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
+    expect(purgeDeviceLocalVaultMock).not.toHaveBeenCalled()
   })
 })
