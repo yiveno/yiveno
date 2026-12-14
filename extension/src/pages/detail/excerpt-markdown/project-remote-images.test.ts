@@ -156,9 +156,10 @@ describe('projectRemoteImages', () => {
   })
 
   it('独立成段链接图 → 块级占位；句中链接图不升块', () => {
+    // 下一段用标题文案，避免被来源归因吸收，专测「句中不升块」对照
     const solo = projectRemoteImages(
       parseMarkdown(
-        '[Chart](https://images.openai.com/static-rsc/a?purpose=inline)\n\n[publinews.gt](https://publinews.gt/x)'
+        '[Chart](https://images.openai.com/static-rsc/a?purpose=inline)\n\n[Regional story](https://publinews.gt/x)'
       )
     )
     expect(placeholders(solo)).toHaveLength(1)
@@ -179,7 +180,7 @@ describe('projectRemoteImages', () => {
     expect(placeholders(svg)).toHaveLength(0)
   })
 
-  it('金样本两图 + 跨域来源链：投影两处 remote_image_placeholder', () => {
+  it('金样本两图 + 跨域来源链：投影两处 remote_image_placeholder 并吸收下一段来源', () => {
     const gold = [
       '[Chart of regional coverage](https://images.openai.com/static-rsc/img-aaa?purpose=inline&sig=1)',
       '',
@@ -191,8 +192,88 @@ describe('projectRemoteImages', () => {
     ].join('\n')
     const blocks = projectRemoteImages(parseMarkdown(gold))
     expect(placeholders(blocks)).toHaveLength(2)
+    expect(blocks.every(b => b.type === 'remote_image_placeholder')).toBe(true)
     expect(placeholders(blocks)[0]).toMatchObject({
-      imageHref: 'https://images.openai.com/static-rsc/img-aaa?purpose=inline&sig=1'
+      imageHref: 'https://images.openai.com/static-rsc/img-aaa?purpose=inline&sig=1',
+      sourceHref: 'https://publinews.gt/story/regional-coverage'
     })
+    expect(placeholders(blocks)[1]).toMatchObject({
+      imageHref: 'https://images.openai.com/static-rsc/img-bbb?purpose=inline',
+      sourceHref: 'https://publinews.gt/story/regional-coverage#fig2'
+    })
+  })
+
+  it('金样本链接图 + 下一段 medium.com 来源：吸收为 sourceHref，不单独渲染下一段', () => {
+    const src = [
+      '[Medium](https://images.openai.com/static-rsc/img?purpose=inline&sig=1)',
+      '',
+      '[medium.com](https://medium.com/@author/post-title)'
+    ].join('\n')
+    const blocks = projectRemoteImages(parseMarkdown(src))
+    expect(blocks).toHaveLength(1)
+    const ph = blocks[0]
+    expect(ph?.type).toBe('remote_image_placeholder')
+    if (ph?.type === 'remote_image_placeholder') {
+      expect(ph.alt).toBe('Medium')
+      expect(ph.imageHref).toBe('https://images.openai.com/static-rsc/img?purpose=inline&sig=1')
+      expect(ph.sourceHref).toBe('https://medium.com/@author/post-title')
+    }
+  })
+
+  it('语法图下一段跨域来源归因链 → 不吸收', () => {
+    const blocks = projectRemoteImages(
+      parseMarkdown(
+        [
+          '![Medium](https://images.openai.com/static-rsc/img?purpose=inline)',
+          '',
+          '[medium.com](https://medium.com/@author/post-title)'
+        ].join('\n')
+      )
+    )
+    expect(placeholders(blocks)).toHaveLength(1)
+    const ph = placeholders(blocks)[0]
+    if (ph?.type === 'remote_image_placeholder') {
+      expect(ph.sourceHref).toBeNull()
+    }
+    expect(blocks.some(b => b.type === 'paragraph')).toBe(true)
+    const para = blocks.find(b => b.type === 'paragraph')
+    if (para?.type === 'paragraph') {
+      expect(para.children.some(c => c.type === 'link')).toBe(true)
+    }
+  })
+
+  it('链接图下一段标题文案跨域链接 → 不吸收', () => {
+    const blocks = projectRemoteImages(
+      parseMarkdown(
+        [
+          '[Medium](https://images.openai.com/static-rsc/img?purpose=inline)',
+          '',
+          '[A thoughtful essay on design](https://medium.com/@author/post-title)'
+        ].join('\n')
+      )
+    )
+    expect(placeholders(blocks)).toHaveLength(1)
+    const ph = placeholders(blocks)[0]
+    if (ph?.type === 'remote_image_placeholder') {
+      expect(ph.sourceHref).toBeNull()
+    }
+    expect(blocks.some(b => b.type === 'paragraph')).toBe(true)
+  })
+
+  it('链接图下一段同 host 来源 → 仍合并', () => {
+    const blocks = projectRemoteImages(
+      parseMarkdown(
+        [
+          '[shot](https://cdn.example.com/a.png)',
+          '',
+          '[cdn.example.com](https://cdn.example.com/page)'
+        ].join('\n')
+      )
+    )
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.type).toBe('remote_image_placeholder')
+    if (blocks[0]?.type === 'remote_image_placeholder') {
+      expect(blocks[0].sourceHref).toBe('https://cdn.example.com/page')
+    }
   })
 })

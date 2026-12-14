@@ -160,6 +160,27 @@ describe('ExcerptMarkdownView · 远程图片渲染', () => {
     expect(caption!.querySelectorAll('p, a')).toHaveLength(1)
   })
 
+  it('金样本两段：链接图 alt=Medium + 下一段 medium.com → 图注仅来源域名可点', async () => {
+    const src = [
+      '[Medium](https://images.openai.com/static-rsc/img?purpose=inline&sig=1)',
+      '',
+      '[medium.com](https://medium.com/@author/post-title)'
+    ].join('\n')
+    const { root } = mountView(src)
+    await nextTick()
+    expect(root.querySelectorAll('.ex-md-remote-img')).toHaveLength(1)
+    expect(root.querySelector('.ex-md-remote-img__alt')).toBeNull()
+    expect(root.textContent).not.toContain('images.openai.com')
+    // 下一段来源已吸收，不再单独成段渲染
+    expect(root.querySelectorAll('p a')).toHaveLength(0)
+    const sourceAction = root.querySelector<HTMLAnchorElement>('.ex-md-remote-img__action')
+    expect(sourceAction?.textContent?.trim()).toBe('medium.com')
+    expect(sourceAction?.getAttribute('href')).toBe('https://medium.com/@author/post-title')
+    const caption = root.querySelector('.ex-md-remote-img__caption')
+    expect(caption).toBeTruthy()
+    expect(caption!.querySelectorAll('p, a')).toHaveLength(1)
+  })
+
   it('描述性 alt + 来源 → 图注两行（alt + 可点域名）', async () => {
     const { root } = mountView(
       '[![A cat on a windowsill](https://cdn.example.com/a.png)](https://example.com/post)'

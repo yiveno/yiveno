@@ -19,6 +19,11 @@ type SoloImageHit = {
   wrapperHref: string | null
   /** 同段内尾随的来源链接（已判定可合并）。 */
   trailingSourceHref: string | null
+  /**
+   * 是否为独立成段链接图（URL 走 `isImageLinkUrl`）。
+   * 为 true 时下一段跨域来源归因链可与同段尾随同规则吸收；语法图为 false。
+   */
+  fromLinkImage: boolean
 }
 
 function hostnameOf(href: string): string | null {
@@ -203,7 +208,8 @@ function trySoloImage(nodes: readonly MdInline[]): SoloImageHit | null {
     domain: image.domain || (image.href ? hostnameOf(image.href) : '') || '',
     imageHref: image.href,
     wrapperHref,
-    trailingSourceHref
+    trailingSourceHref,
+    fromLinkImage
   }
 }
 
@@ -262,7 +268,8 @@ function projectBlockList(blocks: readonly MdBlock[]): MdProjectedBlock[] {
         if (next?.type === 'paragraph') {
           const solo = trySoloSourceLink(next.children)
           const host = hit.domain || (hit.imageHref ? hostnameOf(hit.imageHref) : '') || ''
-          if (solo && host && isMergeableSourceLink(solo, host)) {
+          // 与同段尾随同一规则：同 host 合并；仅链接图可吸收跨域来源归因链
+          if (solo && canAbsorbTrailingSource(solo, host, hit.fromLinkImage)) {
             nextLinkHref = solo.href
             i += 1
           }
