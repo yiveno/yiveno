@@ -64,7 +64,11 @@ export const RecallFramingUnderstoodSchema = z.object({
    * 仅当 parsed.topic 存在时出现；在 contentTerms 之外另列。
    * 语义角色：Topic 是「找什么的」根节点，与 contentTerms（「基于什么线索」）不同。
    */
-  topicTerms: z.array(z.string()).optional()
+  topicTerms: z.array(z.string()).optional(),
+  /** 处境契合软槽摘要（供 framing / 理解回声；不进检索硬门）。 */
+  fitContext: z.array(z.string()).optional(),
+  /** 软避让调性摘要。 */
+  softAvoidContext: z.array(z.string()).optional()
 })
 
 export type RecallFramingUnderstood = z.infer<typeof RecallFramingUnderstoodSchema>
@@ -83,7 +87,19 @@ export const RecallFramingCandidateFactsSchema = z.object({
   stance: RecallFramingStanceSchema,
   ambiguity: RecallFramingAmbiguitySchema.optional(),
   counts: RecallFramingCountsSchema,
-  isWideNeighborhood: z.boolean()
+  isWideNeighborhood: z.boolean(),
+  /**
+   * 契合重排结论：all_conflict 时 framing 须诚实说明库内调性偏差，禁止谎报没找到。
+   */
+  fitRerankVerdict: z
+    .enum([
+      'has_fit', // 至少一条契合
+      'all_conflict', // 全库冲突仍展示邻域
+      'uncertain_only' // 无明确契合亦无明确冲突
+    ])
+    .optional(),
+  /** 裁决/契合证据句（标题/附注/摘要可见证据；禁神谕百分比）。 */
+  rankingEvidenceReason: z.string().optional()
 })
 
 export type RecallFramingCandidateFacts = z.infer<typeof RecallFramingCandidateFactsSchema>

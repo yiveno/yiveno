@@ -26,7 +26,7 @@ export const AI_CHAT_TASK_REGISTRY = [
   { kind: 'narrow_polish', route: 'hosted', maxTokens: 128 }, // Narrow 举例润色
   { kind: 'portrait_narrative', route: 'hosted', maxTokens: 256 }, // 画像摘要自然语言组装
   { kind: 'portrait_cluster', route: 'hosted', maxTokens: 512 }, // 待确认项语义聚类
-  { kind: 'llm_adjudicate', route: 'hosted', maxTokens: 512 }, // 条件相关性裁决
+  { kind: 'llm_adjudicate', route: 'hosted', maxTokens: 1600 }, // 条件裁决 / 契合重排
   { kind: 'enrichment', route: 'dedicated', maxTokens: 400 }, // enrichment（专用端点）
   { kind: 'gs_samples', route: 'dedicated', maxTokens: 700 }, // GS 示意 clue（专用端点）
   { kind: 'dreaming', route: 'dedicated', maxTokens: 3000 }, // 夜间命题编译（专用端点）

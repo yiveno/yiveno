@@ -130,7 +130,7 @@ describe('resolveHostedMaxTokensForTask', () => {
     expect(resolveHostedMaxTokensForTask('narrow_polish', undefined)).toBe(128)
     expect(resolveHostedMaxTokensForTask('portrait_narrative', undefined)).toBe(256)
     expect(resolveHostedMaxTokensForTask('portrait_cluster', undefined)).toBe(512)
-    expect(resolveHostedMaxTokensForTask('llm_adjudicate', undefined)).toBe(512)
+    expect(resolveHostedMaxTokensForTask('llm_adjudicate', undefined)).toBe(1600)
     expect(resolveHostedMaxTokensForTask('gs_samples', undefined)).toBe(700)
     expect(resolveHostedMaxTokensForTask('extract', undefined)).toBe(800)
   })

@@ -54,6 +54,10 @@ export type RecallUnderstandingEchoChipKind =
   | 'behavior' // 行为提示（本切片只读）
   | 'note' // 附注指向（本切片只读）
   | 'content_term' // 内容词
+  | 'fit_context' // 处境契合摘要（只读）
+
+/** 处境摘要芯片最多展示短语数。 */
+const MAX_FIT_CONTEXT_PHRASES_IN_CHIP = 2
 
 /**
  * 理解回声芯片模型。
@@ -71,7 +75,7 @@ export type RecallUnderstandingEchoChip = {
 
 export type RecallUnderstandingEchoSource = Pick<
   RecallFramingUnderstood,
-  'objectTypes' | 'contentTerms' | 'behaviorHints' | 'noteHint'
+  'objectTypes' | 'contentTerms' | 'behaviorHints' | 'noteHint' | 'fitContext'
 > & {
   timeLabel?: string
   timeConfidence?: 'high' | 'low'
@@ -107,13 +111,14 @@ export function recallUnderstandingEchoSourceFromParsed(
     behaviorHints: parsed.behaviorHints ?? [],
     noteHint: parsed.noteHint === true,
     ...(parsed.timeRange?.label ? { timeLabel: parsed.timeRange.label } : {}),
-    ...(parsed.timeConfidence ? { timeConfidence: parsed.timeConfidence } : {})
+    ...(parsed.timeConfidence ? { timeConfidence: parsed.timeConfidence } : {}),
+    ...(parsed.fitContext && parsed.fitContext.length > 0 ? { fitContext: parsed.fitContext } : {})
   }
 }
 
 /**
  * 生成用户可见芯片模型（已翻译 label）。
- * 顺序：类型 → 时间 → 行为 → 附注 → 内容词。
+ * 顺序：类型 → 时间 → 行为 → 附注 → 处境 → 内容词。
  */
 export function formatRecallUnderstandingEchoChips(
   source: RecallUnderstandingEchoSource,
@@ -169,6 +174,19 @@ export function formatRecallUnderstandingEchoChips(
       id: 'note',
       kind: 'note',
       label: translate('popup_recall_echo_note'),
+      correctable: false
+    })
+  }
+
+  const fitPhrases = (source.fitContext ?? [])
+    .map(p => p.trim())
+    .filter(Boolean)
+    .slice(0, MAX_FIT_CONTEXT_PHRASES_IN_CHIP)
+  if (fitPhrases.length > 0) {
+    chips.push({
+      id: `fit_context:${fitPhrases.map(p => p.toLowerCase()).join('|')}`,
+      kind: 'fit_context',
+      label: translate('popup_recall_echo_fit_context', [fitPhrases.join(' · ')]),
       correctable: false
     })
   }

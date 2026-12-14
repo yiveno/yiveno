@@ -41,6 +41,8 @@ function buildUnderstood(parsed: ParsedRecallClue | undefined): RecallFramingUnd
       : parsed?.typeAnchor
         ? [parsed.typeAnchor]
         : []
+  const fitContext = parsed?.fitContext ?? []
+  const softAvoidContext = parsed?.softAvoidContext ?? []
   return {
     objectTypes,
     ...(parsed?.timeRange?.label ? { timeLabel: parsed.timeRange.label } : {}),
@@ -48,7 +50,9 @@ function buildUnderstood(parsed: ParsedRecallClue | undefined): RecallFramingUnd
     contentTerms: parsed?.contentTerms ?? [],
     behaviorHints: parsed?.behaviorHints ?? [],
     noteHint: parsed?.noteHint === true,
-    ...(topicTerms.length > 0 ? { topicTerms } : {})
+    ...(topicTerms.length > 0 ? { topicTerms } : {}),
+    ...(fitContext.length > 0 ? { fitContext } : {}),
+    ...(softAvoidContext.length > 0 ? { softAvoidContext } : {})
   }
 }
 
@@ -323,6 +327,10 @@ export function buildRecallFramingFacts(
     stance: result.outcome === 'top_pick' ? 'confident_neighborhood' : 'weak_candidates',
     ...(ambiguity ? { ambiguity } : {}),
     counts: { total, shown },
-    isWideNeighborhood: isWide
+    isWideNeighborhood: isWide,
+    ...(result.fitRerankVerdict ? { fitRerankVerdict: result.fitRerankVerdict } : {}),
+    ...(result.adjudicationEvidenceReason
+      ? { rankingEvidenceReason: result.adjudicationEvidenceReason }
+      : {})
   }
 }

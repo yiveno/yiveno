@@ -92,12 +92,21 @@ const PORTRAIT_CLUSTER: SystemFingerprint = {
   ]
 }
 
-/** 与扩展 build-llm-adjudicate-prompt.ts 首段 / 锚行逐字一致。 */
+/** 与扩展 build-llm-adjudicate-prompt.ts 主题裁决首段 / 锚行逐字一致。 */
 const LLM_ADJUDICATE: SystemFingerprint = {
   prefix: 'You are a listwise topic adjudicator for a personal memory vault recall system.',
   anchors: [
     'Output ONE JSON object only (no markdown fences) with this shape:',
     '- found if any candidate is strong; weak_only if none strong but at least one weak;'
+  ]
+}
+
+/** 与扩展 buildLlmFitRerankSystemPrompt 首段 / 锚行逐字一致（同 taskKind 双指纹）。 */
+const LLM_FIT_RERANK: SystemFingerprint = {
+  prefix: 'You are a listwise situational-fit ranker for a personal memory vault.',
+  anchors: [
+    'Output ONE JSON object only (no markdown fences):',
+    '- orderedIds must list EVERY candidate id exactly once (same set).'
   ]
 }
 
@@ -150,7 +159,7 @@ export function validateHostedSystemPrompt(
     case 'portrait_cluster':
       return matchesFingerprint(text, PORTRAIT_CLUSTER)
     case 'llm_adjudicate':
-      return matchesFingerprint(text, LLM_ADJUDICATE)
+      return matchesFingerprint(text, LLM_ADJUDICATE) || matchesFingerprint(text, LLM_FIT_RERANK)
   }
 }
 

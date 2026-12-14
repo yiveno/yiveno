@@ -1,6 +1,9 @@
 /**
- * 条件 LLM 裁决触发：弱证据档或 Top1 词面命中 < 3；强档不触发。
- * 豁免（调用方）：omnibox / 纯约束浏览 / behaviorPreference / 零候选 / 离线。
+ * 条件 LLM 裁决 / 契合重排触发：
+ * - fitContext 非空 → 契合有序重排（即使强词面 / 约束邻域）
+ * - 否则弱证据档或 Top1 词面命中 < 3
+ * 豁免（调用方）：omnibox / 行为偏好 / 零候选 / 离线；
+ * 纯约束浏览豁免仅在无 fitContext 时生效。
  */
 
 import type { LlmAdjudicateTriggerReason } from '@/core/recall/adjudicate/llm-adjudicate-types'
@@ -14,11 +17,15 @@ export type ShouldTriggerLlmAdjudicateInput = {
   result: RecallResult
   /** 合并后有效线索。 */
   query: string
+  /** 合并后 fitContext；非空优先触发契合模式。 */
+  fitContext?: readonly string[]
 }
 
 export type ShouldTriggerLlmAdjudicateDecision = {
   trigger: boolean
   reason: LlmAdjudicateTriggerReason | null
+  /** 契合有序重排（vs 主题裁决）。 */
+  fitMode: boolean
   top1LexicalHits: number
   /** 弱证据档：outcome=need_a_clue。 */
   weakOutcome: boolean
@@ -34,18 +41,23 @@ export function collectAdjudicatePool(result: RecallResult): RecallMatch[] {
 }
 
 /**
- * 是否应触发裁决。
- * - 强档 = top_pick 且 Top1 词面 ≥ 3 → 不触发
- * - 弱档（need_a_clue）或词面 < 3 → 触发
+ * 是否应触发裁决席位。
+ * - fitContext 非空 → 触发 fit 模式（不因强词面跳过）
+ * - 强档 = top_pick 且 Top1 词面 ≥ 3 → 不触发（无 fit）
+ * - 弱档（need_a_clue）或词面 < 3 → 主题裁决
  */
 export function shouldTriggerLlmAdjudicate(
   input: ShouldTriggerLlmAdjudicateInput
 ): ShouldTriggerLlmAdjudicateDecision {
   const pool = collectAdjudicatePool(input.result)
+  const fitContext = (input.fitContext ?? []).map(p => p.trim()).filter(Boolean)
+  const hasFit = fitContext.length > 0
+
   if (pool.length === 0 || input.result.outcome === 'no_match') {
     return {
       trigger: false,
       reason: null,
+      fitMode: false,
       top1LexicalHits: 0,
       weakOutcome: false,
       lexicalWeak: false,
@@ -58,11 +70,24 @@ export function shouldTriggerLlmAdjudicate(
   const weakOutcome = input.result.outcome === 'need_a_clue'
   const lexicalWeak = top1LexicalHits < STRONG_LEXICAL_HIT_MIN
 
+  if (hasFit) {
+    return {
+      trigger: true,
+      reason: 'fit_context',
+      fitMode: true,
+      top1LexicalHits,
+      weakOutcome,
+      lexicalWeak,
+      zeroCandidates: false
+    }
+  }
+
   // 强档：top_pick + 强词面 → 零延迟零配额
   if (input.result.outcome === 'top_pick' && !lexicalWeak) {
     return {
       trigger: false,
       reason: null,
+      fitMode: false,
       top1LexicalHits,
       weakOutcome: false,
       lexicalWeak: false,
@@ -74,6 +99,7 @@ export function shouldTriggerLlmAdjudicate(
     return {
       trigger: false,
       reason: null,
+      fitMode: false,
       top1LexicalHits,
       weakOutcome: false,
       lexicalWeak: false,
@@ -91,6 +117,7 @@ export function shouldTriggerLlmAdjudicate(
   return {
     trigger: true,
     reason,
+    fitMode: false,
     top1LexicalHits,
     weakOutcome,
     lexicalWeak,

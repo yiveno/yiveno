@@ -803,6 +803,15 @@
   "popup_recall_echo_note": {
     "message": "note"
   },
+  "popup_recall_echo_fit_context": {
+    "message": "for $1",
+    "placeholders": {
+      "fit": {
+        "content": "$1",
+        "example": "bad mood · comforting"
+      }
+    }
+  },
   "popup_recall_echo_term": {
     "message": "“$1”",
     "placeholders": {

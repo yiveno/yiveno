@@ -91,6 +91,17 @@ export const LlmParsedClueProposalSchema = z.object({
    */
   excludeContentTerms: z.array(z.string()).nullable().optional(),
   /**
+   * 处境契合软槽：用户当下处境 / 动机 / 期望调性（短短语 0–4）。
+   * 不进 contentTerms / exclude / ConditionSlot 持久画像；精确具名查找须 []。
+   * 畸形 → 置空本字段，不丢整单。
+   */
+  fitContext: z.array(z.string()).nullable().optional().catch(undefined),
+  /**
+   * 软避让调性：希望降队的调性短语（0–4）；与 fitContext 同属软槽，不硬切。
+   * 畸形 → 置空本字段，不丢整单。
+   */
+  softAvoidContext: z.array(z.string()).nullable().optional().catch(undefined),
+  /**
    * 用户意图；缺省 = recall；不确定时模型必须选 recall。
    * recall = 找东西；chitchat = 闲聊；question = 事实问题；instruction = 指令/生成/提醒/删除。
    * （本字段不进检索，只供后端短路判断。）

@@ -1,10 +1,11 @@
 /**
- * 条件 LLM 裁决调用：Top5 + 2500ms 超时；错误/超时/schema → fail-open。
+ * 条件 LLM 裁决 / 契合重排调用：主题 Top5 / 契合 Top12 + 2500ms 超时；错误/超时/schema → fail-open。
  * 配额经 hosted/complete 同桶；失败不扣（Worker peek-then-commit）。
  */
 
 import {
   applyLlmAdjudicationToResult,
+  applyLlmFitRerankToResult,
   attachAdjudicateFailOpen
 } from '@/core/recall/adjudicate/apply-llm-adjudication'
 import { buildLlmAdjudicateMessages } from '@/core/recall/adjudicate/build-llm-adjudicate-prompt'
@@ -13,7 +14,10 @@ import {
   collectAdjudicatePool,
   shouldTriggerLlmAdjudicate
 } from '@/core/recall/adjudicate/should-trigger-llm-adjudicate'
-import { parseAndValidateAdjudicationText } from '@/core/recall/adjudicate/validate-adjudication'
+import {
+  parseAndValidateAdjudicationText,
+  parseAndValidateFitRerankText
+} from '@/core/recall/adjudicate/validate-adjudication'
 import type { RecallResult } from '@/core/recall/recall-result'
 import type { ClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
 import { noopClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
@@ -23,8 +27,11 @@ import { HostedCompleteError } from '@/core/recall/understand/clue-llm-failure-k
 /** 裁决硬超时（毫秒）；超时 fail-open。 */
 export const LLM_ADJUDICATE_TIMEOUT_MS = 2500
 
-/** 送入裁决的候选上限。 */
+/** 主题裁决候选上限。 */
 export const LLM_ADJUDICATE_TOP_K = 5
+
+/** 契合有序重排候选上限。 */
+export const LLM_FIT_RERANK_TOP_K = 12
 
 export type CompleteConditionalLlmAdjudicateInput = {
   result: RecallResult
@@ -33,8 +40,15 @@ export type CompleteConditionalLlmAdjudicateInput = {
   complete: LlmChatCompleter | null
   /** 浏览器在线；离线不触发。 */
   online: boolean
-  /** 豁免：omnibox / 纯约束 / 行为偏好等由调用方置 true。 */
+  /**
+   * 豁免：omnibox / 行为偏好等由调用方置 true。
+   * 纯约束邻域豁免：仅当无 fitContext 时生效（调用方在有 fit 时勿 skip）。
+   */
   skip: boolean
+  /** 合并后 fitContext；非空走契合模式并解除强档豁免。 */
+  fitContext?: readonly string[]
+  softAvoidContext?: readonly string[]
+  objectTypes?: readonly string[]
   trace?: ClueFlowTrace
   /** 测试可注入固定 nonce。 */
   untrustedDataNonce?: string
@@ -49,6 +63,7 @@ export type CompleteConditionalLlmAdjudicateMeta = {
   called: boolean
   rerankStatus: RecallRerankStatus
   triggerReason: string | null
+  fitMode: boolean
   top1LexicalHits: number
   latencyMs: number | null
   degradeError: string | null
@@ -73,25 +88,32 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 }
 
 /**
- * 条件触发 → hosted 裁决 → 改写邻域；未触发 / 失败一律不挡主路径。
+ * 条件触发 → hosted 裁决/契合重排 → 改写邻域；未触发 / 失败一律不挡主路径。
  */
 export async function completeConditionalLlmAdjudicate(
   input: CompleteConditionalLlmAdjudicateInput
 ): Promise<{ result: RecallResult; meta: CompleteConditionalLlmAdjudicateMeta }> {
   const trace = input.trace ?? noopClueFlowTrace
+  const fitContext = (input.fitContext ?? []).map(p => p.trim()).filter(Boolean)
   const baseMeta = {
     triggered: false,
     called: false,
     rerankStatus: 'llm_adjudicate_skipped' as RecallRerankStatus,
     triggerReason: null as string | null,
+    fitMode: false,
     top1LexicalHits: 0,
     latencyMs: null as number | null,
     degradeError: null as string | null
   }
 
-  if (input.skip || !input.online || !input.complete) {
+  // 有 fitContext 时解除约束邻域豁免（skip 仅挡 omnibox / 行为偏好等）
+  const effectiveSkip = fitContext.length > 0 ? false : input.skip
+
+  if (effectiveSkip || !input.online || !input.complete) {
     trace('info', 'LLM 裁决：跳过（豁免/离线/无 completer）', {
-      skip: input.skip,
+      skip: effectiveSkip,
+      callerSkip: input.skip,
+      fitContextCount: fitContext.length,
       online: input.online,
       hasComplete: Boolean(input.complete)
     })
@@ -103,9 +125,11 @@ export async function completeConditionalLlmAdjudicate(
 
   const decision = shouldTriggerLlmAdjudicate({
     result: input.result,
-    query: input.query
+    query: input.query,
+    fitContext
   })
   baseMeta.top1LexicalHits = decision.top1LexicalHits
+  baseMeta.fitMode = decision.fitMode
 
   if (!decision.trigger) {
     trace('info', 'LLM 裁决：强档或不满足触发，跳过', {
@@ -119,7 +143,8 @@ export async function completeConditionalLlmAdjudicate(
     }
   }
 
-  const pool = collectAdjudicatePool(input.result).slice(0, LLM_ADJUDICATE_TOP_K)
+  const topK = decision.fitMode ? LLM_FIT_RERANK_TOP_K : LLM_ADJUDICATE_TOP_K
+  const pool = collectAdjudicatePool(input.result).slice(0, topK)
   if (pool.length === 0) {
     return {
       result: { ...input.result, rerankStatus: 'llm_adjudicate_skipped' },
@@ -133,13 +158,21 @@ export async function completeConditionalLlmAdjudicate(
     ...(input.untrustedDataNonce !== undefined
       ? { untrustedDataNonce: input.untrustedDataNonce }
       : {}),
-    ...(input.replyLanguage ? { replyLanguage: input.replyLanguage } : {})
+    ...(input.replyLanguage ? { replyLanguage: input.replyLanguage } : {}),
+    ...(decision.fitMode
+      ? {
+          fitContext,
+          softAvoidContext: input.softAvoidContext ?? [],
+          objectTypes: input.objectTypes ?? []
+        }
+      : {})
   })
 
   const timeoutMs = input.timeoutMs ?? LLM_ADJUDICATE_TIMEOUT_MS
   const startedAt = Date.now()
   trace('info', 'LLM 裁决：开始调用', {
     triggerReason: decision.reason,
+    fitMode: decision.fitMode,
     candidateCount: pool.length,
     top1LexicalHits: decision.top1LexicalHits,
     timeoutMs,
@@ -152,6 +185,51 @@ export async function completeConditionalLlmAdjudicate(
       timeoutMs
     )
     const latencyMs = Date.now() - startedAt
+
+    if (decision.fitMode) {
+      const validated = parseAndValidateFitRerankText(text, built.candidateIds)
+      if (!validated.ok) {
+        trace('warn', 'LLM 契合重排：schema 失败，fail-open', {
+          error: validated.error,
+          latencyMs
+        })
+        return {
+          result: attachAdjudicateFailOpen(input.result, 'llm_adjudicate_degraded'),
+          meta: {
+            triggered: true,
+            called: true,
+            rerankStatus: 'llm_adjudicate_degraded',
+            triggerReason: decision.reason,
+            fitMode: true,
+            top1LexicalHits: decision.top1LexicalHits,
+            latencyMs,
+            degradeError: validated.error
+          }
+        }
+      }
+
+      const next = applyLlmFitRerankToResult(input.result, pool, validated.value)
+      trace('info', 'LLM 契合重排：成功', {
+        fitVerdict: validated.value.fitVerdict,
+        outcome: next.outcome,
+        kept: next.totalRankedCount,
+        latencyMs
+      })
+      return {
+        result: next,
+        meta: {
+          triggered: true,
+          called: true,
+          rerankStatus: 'llm_adjudicate_ok',
+          triggerReason: decision.reason,
+          fitMode: true,
+          top1LexicalHits: decision.top1LexicalHits,
+          latencyMs,
+          degradeError: null
+        }
+      }
+    }
+
     const validated = parseAndValidateAdjudicationText(text, built.candidateIds)
     if (!validated.ok) {
       trace('warn', 'LLM 裁决：schema 失败，fail-open', {
@@ -165,6 +243,7 @@ export async function completeConditionalLlmAdjudicate(
           called: true,
           rerankStatus: 'llm_adjudicate_degraded',
           triggerReason: decision.reason,
+          fitMode: false,
           top1LexicalHits: decision.top1LexicalHits,
           latencyMs,
           degradeError: validated.error
@@ -188,6 +267,7 @@ export async function completeConditionalLlmAdjudicate(
         called: true,
         rerankStatus: 'llm_adjudicate_ok',
         triggerReason: decision.reason,
+        fitMode: false,
         top1LexicalHits: decision.top1LexicalHits,
         latencyMs,
         degradeError: null
@@ -205,6 +285,7 @@ export async function completeConditionalLlmAdjudicate(
     trace('warn', 'LLM 裁决：调用失败，fail-open', {
       status,
       detail,
+      fitMode: decision.fitMode,
       latencyMs
     })
     return {
@@ -214,6 +295,7 @@ export async function completeConditionalLlmAdjudicate(
         called: true,
         rerankStatus: status,
         triggerReason: decision.reason,
+        fitMode: decision.fitMode,
         top1LexicalHits: decision.top1LexicalHits,
         latencyMs,
         degradeError: detail

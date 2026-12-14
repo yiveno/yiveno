@@ -803,6 +803,15 @@
   "popup_recall_echo_note": {
     "message": "附注"
   },
+  "popup_recall_echo_fit_context": {
+    "message": "当下 $1",
+    "placeholders": {
+      "fit": {
+        "content": "$1",
+        "example": "心情差 · 想听点安慰的"
+      }
+    }
+  },
   "popup_recall_echo_term": {
     "message": "「$1」",
     "placeholders": {

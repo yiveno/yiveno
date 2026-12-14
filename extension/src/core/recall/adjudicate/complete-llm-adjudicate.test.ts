@@ -74,6 +74,28 @@ describe('shouldTriggerLlmAdjudicate', () => {
       query: 'songs to calm my mood'
     })
     expect(decision.trigger).toBe(true)
+    expect(decision.fitMode).toBe(false)
+  })
+
+  it('fitContext 非空 → 即使强档也触发契合模式', () => {
+    const hit = bookmark(
+      'JavaScript modern tutorial checklist release notes',
+      'https://example.com/js-tutorial'
+    )
+    hit.score = 40
+    const decision = shouldTriggerLlmAdjudicate({
+      result: baseResult({
+        outcome: 'top_pick',
+        topPick: hit,
+        alsoPossible: [],
+        clue: 'javascript modern tutorial'
+      }),
+      query: 'javascript modern tutorial',
+      fitContext: ['bad mood', 'comforting']
+    })
+    expect(decision.trigger).toBe(true)
+    expect(decision.fitMode).toBe(true)
+    expect(decision.reason).toBe('fit_context')
   })
 })
 
@@ -285,6 +307,72 @@ describe('completeConditionalLlmAdjudicate', () => {
       skip: true
     })
     expect(meta.called).toBe(false)
+    expect(complete).not.toHaveBeenCalled()
+  })
+
+  it('fitContext + skip 约束豁免 → 仍调用契合重排；冲突降尾不消失', async () => {
+    const calm = bookmark('Quiet late-night piano', 'https://example.com/calm', 'gentle')
+    const upbeat = bookmark('Party anthem upbeat dance', 'https://example.com/party', 'upbeat')
+    const complete = vi.fn<LlmChatCompleter>(async messages => {
+      const system = messages.find(m => m.role === 'system')?.content ?? ''
+      expect(system).toContain('situational-fit ranker')
+      return JSON.stringify({
+        orderedIds: [calm.item.id, upbeat.item.id],
+        fitVerdict: 'has_fit',
+        evidence: [
+          { id: calm.item.id, reason: 'Title suggests quiet company.' },
+          { id: upbeat.item.id, reason: 'Title is upbeat; demoted.' }
+        ]
+      })
+    })
+
+    const { result, meta } = await completeConditionalLlmAdjudicate({
+      result: baseResult({
+        outcome: 'top_pick',
+        topPick: upbeat,
+        alsoPossible: [calm],
+        clue: '今天心情很差给我找首歌听'
+      }),
+      query: '今天心情很差给我找首歌听',
+      complete,
+      online: true,
+      skip: true,
+      fitContext: ['bad mood', 'comforting'],
+      softAvoidContext: ['upbeat'],
+      objectTypes: ['song']
+    })
+
+    expect(meta.called).toBe(true)
+    expect(meta.fitMode).toBe(true)
+    expect(result.rerankStatus).toBe('llm_adjudicate_ok')
+    expect(result.fitRerankVerdict).toBe('has_fit')
+    expect(result.topPick?.item.id).toBe(calm.item.id)
+    expect(result.alsoPossible.map(m => m.item.id)).toContain(upbeat.item.id)
+  })
+
+  it('精确查找无 fitContext → 强档零污染不触发', async () => {
+    const hit = bookmark(
+      'Deploy release checklist for modern JavaScript tutorial',
+      'https://example.com/release-checklist'
+    )
+    hit.score = 42
+    const complete = vi.fn<LlmChatCompleter>(async () => {
+      throw new Error('exact lookup must not call')
+    })
+    const { meta } = await completeConditionalLlmAdjudicate({
+      result: baseResult({
+        outcome: 'top_pick',
+        topPick: hit,
+        alsoPossible: [],
+        clue: 'modern javascript release checklist'
+      }),
+      query: 'modern javascript release checklist',
+      complete,
+      online: true,
+      skip: false,
+      fitContext: []
+    })
+    expect(meta.triggered).toBe(false)
     expect(complete).not.toHaveBeenCalled()
   })
 })

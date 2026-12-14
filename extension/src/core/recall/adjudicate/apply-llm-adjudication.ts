@@ -1,9 +1,12 @@
 /**
- * 将裁决 verdict 落到 RecallResult：found / weak_only / none。
- * alsoPossible 只含 weak 及以上；none 走独立 emptyKind，不挂 relatedGuess。
+ * 将裁决 / 契合重排落到 RecallResult。
+ * 主题裁决：found / weak_only / none；契合：有序重排且不藏卡。
  */
 
-import type { LlmAdjudicateValidated } from '@/core/recall/adjudicate/llm-adjudicate-types'
+import type {
+  LlmAdjudicateValidated,
+  LlmFitRerankValidated
+} from '@/core/recall/adjudicate/llm-adjudicate-types'
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
 
 const JUDGMENT_RANK: Record<'strong' | 'weak' | 'unrelated', number> = {
@@ -19,18 +22,20 @@ function stripPresentationFields(prior: RecallResult): RecallResult {
     relatedGuess: _relatedGuess,
     assistantFollowUp: _assistantFollowUp,
     adjudicationEvidenceReason: _reason,
+    fitRerankVerdict: _fitVerdict,
     ...rest
   } = prior
   void _emptyKind
   void _relatedGuess
   void _assistantFollowUp
   void _reason
+  void _fitVerdict
   return rest
 }
 
 /**
  * 按裁决重排：strong → weak；丢弃 unrelated（保护「都不是」不全池否定误拉黑尾部——
- * 尾部未进 Top5 的原序候选也不因 unrelated 误杀；此处仅对已裁决 TopK 生效）。
+ * 尾部未进 TopK 的原序候选也不因 unrelated 误杀；此处仅对已裁决 TopK 生效）。
  */
 export function applyLlmAdjudicationToResult(
   prior: RecallResult,
@@ -99,6 +104,70 @@ export function applyLlmAdjudicationToResult(
     alsoPossible: rest,
     totalRankedCount: kept.length,
     rerankStatus: 'llm_adjudicate_ok',
+    ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
+  }
+}
+
+/**
+ * 契合有序重排：按 orderedIds 重排已裁决窗；窗外原序尾随；不隐藏冲突卡。
+ * all_conflict 仍保留完整邻域，挂 fitRerankVerdict 供 framing 诚实说明调性偏差。
+ */
+export function applyLlmFitRerankToResult(
+  prior: RecallResult,
+  pool: readonly RecallMatch[],
+  validated: LlmFitRerankValidated
+): RecallResult {
+  const byId = new Map(pool.map(match => [match.item.id, match]))
+  const base = stripPresentationFields(prior)
+
+  const ordered: RecallMatch[] = []
+  const used = new Set<string>()
+  for (const id of validated.orderedIds) {
+    const match = byId.get(id)
+    if (!match || used.has(id)) {
+      continue
+    }
+    used.add(id)
+    ordered.push(match)
+  }
+  // 窗内漏排兜底：按原池相对序补回（不藏卡）
+  for (const match of pool) {
+    if (!used.has(match.item.id)) {
+      ordered.push(match)
+    }
+  }
+
+  // 窗外原邻域（未进 TopK）按 prior 相对序尾随
+  const priorPool = [...(prior.topPick ? [prior.topPick] : []), ...prior.alsoPossible]
+  for (const match of priorPool) {
+    if (!used.has(match.item.id) && !byId.has(match.item.id)) {
+      ordered.push(match)
+      used.add(match.item.id)
+    }
+  }
+
+  const topReason =
+    validated.evidence.find(row => row.id === ordered[0]?.item.id)?.reason ??
+    validated.evidence[0]?.reason ??
+    null
+
+  // 契合只改序：保留原 outcome 档；全冲突也不谎报没找到
+  const head = ordered[0] ?? null
+  const rest = ordered.slice(1)
+  const keepTopPick = prior.outcome === 'top_pick' && head !== null
+
+  return {
+    ...base,
+    outcome: keepTopPick
+      ? 'top_pick'
+      : prior.outcome === 'need_a_clue'
+        ? 'need_a_clue'
+        : 'top_pick',
+    topPick: keepTopPick ? head : prior.outcome === 'need_a_clue' ? null : head,
+    alsoPossible: keepTopPick ? rest : prior.outcome === 'need_a_clue' ? ordered : rest,
+    totalRankedCount: ordered.length,
+    rerankStatus: 'llm_adjudicate_ok',
+    fitRerankVerdict: validated.fitVerdict,
     ...(topReason ? { adjudicationEvidenceReason: topReason } : {})
   }
 }

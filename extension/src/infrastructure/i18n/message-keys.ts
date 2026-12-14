@@ -246,6 +246,7 @@ export const MESSAGE_KEYS = [
   'popup_recall_echo_behavior_often_opened',
   'popup_recall_echo_behavior_recently_saved',
   'popup_recall_echo_note',
+  'popup_recall_echo_fit_context',
   'popup_recall_echo_term',
   'popup_recall_echo_correct_aria',
   'popup_recall_echo_change_time',

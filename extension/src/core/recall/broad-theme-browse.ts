@@ -49,6 +49,10 @@ export function isBroadThemeBrowseClue(parsed: ParsedRecallClue, clue: string): 
   if (parsed.timeRange || (parsed.excludeContentTerms?.length ?? 0) > 0) {
     return false
   }
+  // 带处境契合软槽：保类型硬门，不走宽主题去锚
+  if ((parsed.fitContext?.length ?? 0) > 0) {
+    return false
+  }
   if (parsed.behaviorHints && parsed.behaviorHints.length > 0) {
     return false
   }

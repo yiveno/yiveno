@@ -244,6 +244,11 @@ export interface RecallResult {
    */
   adjudicationEvidenceReason?: string
   /**
+   * 处境契合重排结论（fitContext 触发时）。
+   * all_conflict → framing 诚实说明库内调性偏差，禁止谎报没找到。
+   */
+  fitRerankVerdict?: 'has_fit' | 'all_conflict' | 'uncertain_only'
+  /**
    * 本轮对话气泡回复语言决策的可钉结果（en|zh）。
    * bilingual 危机卡不钉；UI 写入 activeReplyLanguage。
    */

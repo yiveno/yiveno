@@ -293,6 +293,16 @@ export function mergeParsedRecallClues(
     ? (current.preferenceTarget ?? 'site')
     : (current.preferenceTarget ?? accumulated.preferenceTarget)
 
+  // 处境软槽：同主题本轮有则覆盖、无则继承；话题切换由调用方以 accumulated=null 清零
+  const fitContext =
+    current.fitContext && current.fitContext.length > 0
+      ? current.fitContext
+      : accumulated.fitContext
+  const softAvoidContext =
+    current.softAvoidContext && current.softAvoidContext.length > 0
+      ? current.softAvoidContext
+      : accumulated.softAvoidContext
+
   const hasTime = Boolean(timeRange)
   const hasObject = Boolean(objectTypes && objectTypes.length > 0)
   const hasBehavior = Boolean(behaviorHints && behaviorHints.length > 0)
@@ -319,6 +329,8 @@ export function mergeParsedRecallClues(
     ...(noteHint ? { noteHint } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
     ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
+    ...(fitContext && fitContext.length > 0 ? { fitContext } : {}),
+    ...(softAvoidContext && softAvoidContext.length > 0 ? { softAvoidContext } : {}),
     ...(certainty ? { certainty } : {})
   })
 }

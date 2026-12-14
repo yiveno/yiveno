@@ -16,7 +16,10 @@ import { buildLlmFollowUpSystemPrompt } from '@/core/recall/understand/build-llm
 import { buildLlmFramingSystemPrompt } from '@/core/recall/understand/build-llm-framing-prompt'
 import { buildLlmNarrowExamplePolishSystemPrompt } from '@/core/recall/understand/build-llm-narrow-example-polish-prompt'
 import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-parse-prompt'
-import { buildLlmAdjudicateSystemPrompt } from '@/core/recall/adjudicate/build-llm-adjudicate-prompt'
+import {
+  buildLlmAdjudicateSystemPrompt,
+  buildLlmFitRerankSystemPrompt
+} from '@/core/recall/adjudicate/build-llm-adjudicate-prompt'
 
 /** extension/src/core/recall/understand → 仓库根 → worker 指纹表。 */
 const WORKER_FINGERPRINT_PATH = resolve(
@@ -138,7 +141,8 @@ describe('hosted-system-prompt 指纹跨包契约', () => {
       'NARROW_POLISH',
       'PORTRAIT_NARRATIVE',
       'PORTRAIT_CLUSTER',
-      'LLM_ADJUDICATE'
+      'LLM_ADJUDICATE',
+      'LLM_FIT_RERANK'
     ] as const
     for (const name of required) {
       expect(byName.has(name), `缺指纹常量 ${name}`).toBe(true)
@@ -163,5 +167,6 @@ describe('hosted-system-prompt 指纹跨包契约', () => {
     assertFingerprint(buildPortraitNarrativeSystemPrompt('en'), byName.get('PORTRAIT_NARRATIVE')!)
     assertFingerprint(buildPortraitClusterSystemPrompt(), byName.get('PORTRAIT_CLUSTER')!)
     assertFingerprint(buildLlmAdjudicateSystemPrompt(), byName.get('LLM_ADJUDICATE')!)
+    assertFingerprint(buildLlmFitRerankSystemPrompt(), byName.get('LLM_FIT_RERANK')!)
   })
 })

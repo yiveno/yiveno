@@ -110,11 +110,73 @@ const CONSTRAINT_SLOT_NOISE_TERMS = new Set([
 /** bridgeTerms 写入 Parsed 的上限（与检索侧去重后截断一致）。 */
 const BRIDGE_TERMS_MAX = 12
 
+/** fitContext / softAvoidContext 短语上限。 */
+const FIT_CONTEXT_PHRASE_MAX = 4
+const FIT_CONTEXT_PHRASE_CHAR_MAX = 48
+
+/**
+ * 规范化处境软槽短语：去空、截长、去重、上限 4。
+ * 不拆 token——保留「late-night coding」类短语供重排与回声。
+ */
+export function normalizeFitContextPhrases(raw: readonly string[] | null | undefined): string[] {
+  if (!raw || raw.length === 0) {
+    return []
+  }
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      continue
+    }
+    const trimmed = item.trim().replace(/\s+/g, ' ').slice(0, FIT_CONTEXT_PHRASE_CHAR_MAX)
+    if (!trimmed) {
+      continue
+    }
+    const key = normalizeRecallText(trimmed)
+    if (!key || seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    out.push(trimmed)
+    if (out.length >= FIT_CONTEXT_PHRASE_MAX) {
+      break
+    }
+  }
+  return out
+}
+
+/**
+ * 从正词 / 排除词中剔除已落入 fit/softAvoid 的 token，防情绪状态词污染检索。
+ */
+function stripFitPhrasesFromTerms(terms: string[], fitPhrases: readonly string[]): string[] {
+  if (terms.length === 0 || fitPhrases.length === 0) {
+    return terms
+  }
+  const blocked = new Set<string>()
+  for (const phrase of fitPhrases) {
+    const folded = normalizeRecallText(phrase)
+    if (!folded) {
+      continue
+    }
+    blocked.add(folded)
+    for (const token of folded.split(/[^\p{L}\p{N}]+/u)) {
+      if (token.length >= 2) {
+        blocked.add(token)
+      }
+    }
+  }
+  return terms.filter(term => {
+    const folded = normalizeRecallText(term)
+    return Boolean(folded) && !blocked.has(folded)
+  })
+}
+
 /**
  * 将 LLM 提议映射为编排层可消费的 ParsedRecallClue（确定性）。
  * - contentTerms：短语拆 token（正向）
  * - bridgeTerms：跨语言桥接（retrieval-only）；与 contentTerms 去重、与 exclude 冲突剔除、上限 12
  * - excludeContentTerms：明确排除；与正词冲突时消解
+ * - fitContext / softAvoidContext：处境软槽；不进 ConditionSlot；情绪词从 content/exclude 剥离
  * - objectTypes / behaviorHints：须在线索中有词面支撑
  * - objectTypeOther：未知类型原文词 → 去重追加进 contentTerms，永不进 objectTypes 硬筛
  * - confidence：按槽位重算（忽略模型自评；hasContent 仍只看 contentTerms）
@@ -128,7 +190,14 @@ export function mapLlmProposalToParsedClue(
   const raw = clue.trim()
   const normalized = normalizeRecallText(raw)
 
-  const timeLabel = groundTimeLabel(clue, proposal.timeLabel)
+  const fitContext = normalizeFitContextPhrases(proposal.fitContext ?? undefined)
+  const softAvoidContext = normalizeFitContextPhrases(proposal.softAvoidContext ?? undefined)
+  const fitPhrasePool = [...fitContext, ...softAvoidContext]
+
+  // fitContext 非空且模型未填 timeLabel → 不词典覆写状态时间词（今天心情 ≠ 今天存的）
+  const modelTimeEmpty = proposal.timeLabel == null || proposal.timeLabel === undefined
+  const timeLabel =
+    fitContext.length > 0 && modelTimeEmpty ? undefined : groundTimeLabel(clue, proposal.timeLabel)
   const timeRange = timeLabel ? resolveRelativeTimeRange(timeLabel, nowMs) : undefined
   const timeConfidence = timeLabel ? timeConfidenceForRelativeLabel(timeLabel) : undefined
 
@@ -201,8 +270,11 @@ export function mapLlmProposalToParsedClue(
     contentTerms,
     excludeContentTerms: excludeFromProposal
   })
-  contentTerms = reconciled.contentTerms
-  const excludeContentTerms = reconciled.excludeContentTerms
+  contentTerms = stripFitPhrasesFromTerms(reconciled.contentTerms, fitPhrasePool)
+  const excludeContentTerms = stripFitPhrasesFromTerms(
+    reconciled.excludeContentTerms,
+    fitPhrasePool
+  )
 
   // bridgeTerms：仅检索用；与 contentTerms 去重；与 exclude 冲突时 exclude 优先；上限 12
   const contentTermNorm = new Set(
@@ -276,6 +348,8 @@ export function mapLlmProposalToParsedClue(
     ...(portraitQuery ? { portraitQuery } : {}),
     ...(excludeContentTerms.length > 0 ? { excludeContentTerms } : {}),
     ...(bridgeTerms.length > 0 ? { bridgeTerms } : {}),
+    ...(fitContext.length > 0 ? { fitContext } : {}),
+    ...(softAvoidContext.length > 0 ? { softAvoidContext } : {}),
     ...(certainty ? { certainty } : {}),
     ...(crisisFlag ? { crisisFlag: true } : {}),
     ...(resolvedIntent && resolvedIntent !== 'recall' ? { intent: resolvedIntent } : {}),

@@ -268,6 +268,16 @@ export const ParsedRecallClueSchema = z.object({
    * 与 contentTerms 互斥（同词保留正词、移出本槽）；检索侧对命中词面的候选硬过滤。
    */
   excludeContentTerms: z.array(z.string()).optional(),
+  /**
+   * 处境契合软槽（LLM 抽取；不进检索硬门 / ConditionSlot）。
+   * 描述用户当下处境、动机、期望调性；仅供契合重排与理解回声。
+   */
+  fitContext: z.array(z.string()).optional(),
+  /**
+   * 软避让调性（LLM 抽取；不硬切、不进 ConditionSlot）。
+   * 与 fitContext 配套：冲突候选降队尾，不隐藏。
+   */
+  softAvoidContext: z.array(z.string()).optional(),
   /** 解析整体置信度；编排据此决定直给 / 弱邻域 / 追问 */
   confidence: RecallClueConfidenceSchema,
   /**

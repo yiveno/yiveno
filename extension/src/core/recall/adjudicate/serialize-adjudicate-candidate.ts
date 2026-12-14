@@ -81,6 +81,26 @@ export function serializeAdjudicateCandidateText(
   return parts.join('\n').slice(0, SERIALIZE_CAP)
 }
 
+/** 契合重排紧凑序列化：Title / Snippet / Note，截到 280 字（Top12 窗口）。 */
+const FIT_SERIALIZE_CAP = 280
+const FIT_SNIPPET_LEN = 160
+
+export function serializeFitCandidateText(item: MemoryItem): string {
+  const fields = extractAdjudicateDocFields(item)
+  const snippet = fields.body.slice(0, FIT_SNIPPET_LEN)
+  const parts: string[] = []
+  if (fields.title) {
+    parts.push(`Title: ${fields.title}`)
+  }
+  if (snippet) {
+    parts.push(`Snippet: ${snippet}`)
+  }
+  if (fields.note) {
+    parts.push(`Note: ${fields.note}`)
+  }
+  return parts.join('\n').slice(0, FIT_SERIALIZE_CAP)
+}
+
 /** Top1 相对线索的词面命中数（token 出现在序列化正文中计 1）。 */
 export function countTop1LexicalHits(clue: string, topMatch: RecallMatch | null): number {
   if (!topMatch) {

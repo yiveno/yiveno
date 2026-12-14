@@ -1821,6 +1821,8 @@ export class HybridRecallBackend implements RecallBackend {
     let timeSoftReopen = false
     /** 纯约束浏览：豁免条件 LLM 裁决。 */
     let usedConstraintNeighborhood = false
+    /** 本轮已调用裁决席位 → 跳过 narrow_polish 抵消配额。 */
+    let skipNarrowPolishForQuota = false
 
     // 零锚点助手发令 / 无内容且无约束：诚实空，禁止 raw 整句或类型邻域冒充推荐
     if (shouldSkipRecallAsZeroAnchor(normalizedClue, merged)) {
@@ -1928,19 +1930,29 @@ export class HybridRecallBackend implements RecallBackend {
       const adjudicateComplete = shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())
         ? null
         : getClueLlmCompleter()
+      const fitContext = effectiveParsedForFraming.fitContext ?? []
       const adjudicated = await completeConditionalLlmAdjudicate({
         result,
         query: merge.effectiveRaw,
         complete: adjudicateComplete,
         online: readBrowserOnline(),
-        skip: usedConstraintNeighborhood,
+        // fitContext 非空时解除约束邻域豁免（席位内再判）
+        skip: usedConstraintNeighborhood && fitContext.length === 0,
+        fitContext,
+        softAvoidContext: effectiveParsedForFraming.softAvoidContext ?? [],
+        objectTypes: effectiveParsedForFraming.objectTypes ?? [],
         trace,
         replyLanguage: stickyReply
       })
       result = adjudicated.result
+      // 契合/裁决触发轮：跳过 narrow_polish，抵消配额（单轮总调用不增）
+      if (adjudicated.meta.triggered && adjudicated.meta.called) {
+        skipNarrowPolishForQuota = true
+      }
       if (adjudicated.meta.triggered) {
         trace('info', 'LLM 裁决：汇合点完成', {
           called: adjudicated.meta.called,
+          fitMode: adjudicated.meta.fitMode,
           rerankStatus: adjudicated.meta.rerankStatus,
           triggerReason: adjudicated.meta.triggerReason,
           top1LexicalHits: adjudicated.meta.top1LexicalHits,
@@ -2006,11 +2018,17 @@ export class HybridRecallBackend implements RecallBackend {
     // narrow 与 framing LLM 输入互不依赖（narrow 看芯片/邻域宽；framing 看 facts）→ 并行
     // 已知权衡：并行可能同轮双计 hosted LLM 配额（竞态）；不改计数实现，记为已知取舍。
     const withFramingRules = attachRecallFraming(enriched, replyTranslate)
+    if (skipNarrowPolishForQuota) {
+      trace('info', 'Narrow 举例：本轮已用裁决席位，跳过 LLM 润色以抵消配额', {
+        rerankStatus: enriched.rerankStatus ?? null
+      })
+    }
+    // 触发轮不传 complete → 只用确定性举例，不烧 narrow_polish 配额
     const narrowPromise = attachComposerNarrowExamplesIfNeeded(enriched, {
       clue: normalizedClue,
       parsed: effectiveParsedForFraming,
       trace,
-      ...(complete ? { complete } : {})
+      ...(!skipNarrowPolishForQuota && complete ? { complete } : {})
     })
     const framingLlmPromise = complete
       ? attachRecallFramingLlmPolish(withFramingRules, {

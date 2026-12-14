@@ -16,6 +16,7 @@ const translate = (key: string, subs?: string | string[]) => {
     popup_recall_echo_time_soft: '~$1',
     popup_recall_echo_behavior_recently_saved: 'just saved',
     popup_recall_echo_note: 'note',
+    popup_recall_echo_fit_context: 'for $1',
     popup_recall_echo_term: '“$1”'
   }
   let text = table[key] ?? key
@@ -41,7 +42,7 @@ describe('formatRecallUnderstandingEchoChips', () => {
     ).toEqual([])
   })
 
-  it('按类型→时间→行为→附注→内容词排序；low 时间加 ~；可纠字段正确', () => {
+  it('按类型→时间→行为→附注→处境→内容词排序；low 时间加 ~；可纠字段正确', () => {
     const chips = formatRecallUnderstandingEchoChips(
       {
         objectTypes: ['video'],
@@ -49,6 +50,7 @@ describe('formatRecallUnderstandingEchoChips', () => {
         timeConfidence: 'low',
         behaviorHints: ['recently_saved'],
         noteHint: true,
+        fitContext: ['bad mood', 'comforting'],
         contentTerms: ['retention', 'deploy', 'extra', 'dropped']
       },
       translate
@@ -58,6 +60,7 @@ describe('formatRecallUnderstandingEchoChips', () => {
       '~a while ago',
       'just saved',
       'note',
+      'for bad mood · comforting',
       '“retention”',
       '“deploy”',
       '“extra”'
@@ -67,13 +70,15 @@ describe('formatRecallUnderstandingEchoChips', () => {
       true,
       false,
       false,
+      false,
       true,
       true,
       true
     ])
     expect(chips[0]?.objectType).toBe('video')
     expect(chips[1]?.timeLabel).toBe('a_while_ago')
-    expect(chips[4]?.contentTerm).toBe('retention')
+    expect(chips[4]?.kind).toBe('fit_context')
+    expect(chips[5]?.contentTerm).toBe('retention')
     expect(chips.map(chip => chip.label).join(' ')).not.toContain('a_while_ago')
   })
 
