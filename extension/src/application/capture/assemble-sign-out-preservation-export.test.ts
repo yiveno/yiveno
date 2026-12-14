@@ -1,0 +1,286 @@
+/**
+ * 退出保全 zip：两桶 Backup + 书签 note + ready 图片；blob 读失败整单失败。
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  getAccountBindingMock,
+  getOrCreateLocalProfileMock,
+  listAllByOwnerIdMock,
+  countByOwnerMock,
+  listByOwnerUpdatedMock,
+  getMetaMock,
+  listPrefsMock,
+  listFactsMock,
+  listTombstonesMock,
+  listRefsByItemMock,
+  getBlobMock
+} = vi.hoisted(() => ({
+  getAccountBindingMock: vi.fn(),
+  getOrCreateLocalProfileMock: vi.fn(),
+  listAllByOwnerIdMock: vi.fn(),
+  countByOwnerMock: vi.fn(),
+  listByOwnerUpdatedMock: vi.fn(),
+  getMetaMock: vi.fn(),
+  listPrefsMock: vi.fn(),
+  listFactsMock: vi.fn(),
+  listTombstonesMock: vi.fn(),
+  listRefsByItemMock: vi.fn(),
+  getBlobMock: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: getAccountBindingMock,
+  getOrCreateLocalProfile: getOrCreateLocalProfileMock
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
+  memoryItemRepository: {
+    listAllByOwnerId: listAllByOwnerIdMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
+  memoryNotesRepository: {
+    countByOwner: countByOwnerMock,
+    listByOwnerUpdated: listByOwnerUpdatedMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
+  memoryNotesMetaRepository: {
+    getMeta: getMetaMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listByOwner: listPrefsMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
+  portraitFactsRepository: {
+    listByOwner: listFactsMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    listByOwner: listTombstonesMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    listRefsByItem: listRefsByItemMock,
+    getBlob: getBlobMock
+  }
+}))
+
+vi.mock('@/infrastructure/logging/flow-log', () => ({
+  flowStart: () => 0,
+  flowOk: vi.fn(),
+  flowFail: vi.fn()
+}))
+
+import { readZipStore } from '@/core/common/zip-store'
+import {
+  assembleSignOutPreservationZip,
+  ReadyMediaBlobReadError
+} from '@/application/capture/assemble-sign-out-preservation-export'
+
+const accountId = '22222222-2222-4222-8222-222222222222'
+const localProfileId = '11111111-1111-4111-8111-111111111111'
+const sha = 'a'.repeat(64)
+
+function excerpt(id: string, ownerId: string) {
+  return {
+    id,
+    ownerId,
+    sourceLocalProfileId: ownerId,
+    type: 'text_excerpt' as const,
+    payload: {
+      selectedText: 'hello',
+      sourceUrl: 'https://example.com/a',
+      pageTitle: 't',
+      domain: 'example.com'
+    },
+    clues: {
+      keywords: [],
+      entities: [],
+      tags: [],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0
+    },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+    deletedAt: null
+  }
+}
+
+function bookmarkWithNote(id: string, ownerId: string) {
+  return {
+    id,
+    ownerId,
+    sourceLocalProfileId: ownerId,
+    type: 'bookmark' as const,
+    payload: {
+      title: 'b',
+      url: 'https://example.com/b',
+      domain: 'example.com',
+      chromeBookmarkId: '1'
+    },
+    clues: {
+      note: 'my note',
+      keywords: [],
+      entities: [],
+      tags: [],
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0
+    },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+    deletedAt: null
+  }
+}
+
+describe('assembleSignOutPreservationZip', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getAccountBindingMock.mockResolvedValue({
+      accountId,
+      boundAt: '2026-01-01T00:00:00.000Z'
+    })
+    getOrCreateLocalProfileMock.mockResolvedValue({
+      localProfileId,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      schemaVersion: 1
+    })
+    countByOwnerMock.mockResolvedValue(0)
+    listByOwnerUpdatedMock.mockResolvedValue([])
+    getMetaMock.mockResolvedValue(null)
+    listPrefsMock.mockResolvedValue([{ id: 'pref-1' }])
+    listFactsMock.mockResolvedValue([])
+    listTombstonesMock.mockResolvedValue([])
+  })
+
+  it('zip 含账号桶、localProfile 桶、书签 note 与图片 blob', async () => {
+    const accountExcerpt = excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId)
+    const localExcerpt = excerpt('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', localProfileId)
+    const noteBookmark = bookmarkWithNote('cccccccc-cccc-4ccc-8ccc-cccccccccccc', accountId)
+
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [accountExcerpt, noteBookmark]
+      if (ownerId === localProfileId) return [localExcerpt]
+      return []
+    })
+
+    listRefsByItemMock.mockImplementation(async (ownerId: string, itemId: string) => {
+      if (itemId === accountExcerpt.id) {
+        return [
+          {
+            id: `${ownerId}\0${itemId}\0k1`,
+            ownerId,
+            memoryItemId: itemId,
+            refKey: 'k1',
+            sourceKind: 'markdown_image',
+            sourceUrl: 'https://cdn.example.com/a.png',
+            sourceUrlHash: 'h',
+            urlLooksSigned: false,
+            alt: '',
+            status: 'ready',
+            blobSha256: sha,
+            failureCode: null,
+            firstFrameOnly: false,
+            attemptCount: 1,
+            lastAttemptAt: '2026-01-01T00:00:00.000Z',
+            nextRetryAt: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z'
+          }
+        ]
+      }
+      return []
+    })
+
+    const bytes = new Uint8Array([1, 2, 3, 4])
+    getBlobMock.mockResolvedValue({
+      id: `${accountId}\0${sha}`,
+      ownerId: accountId,
+      sha256: sha,
+      mimeType: 'image/png',
+      byteSize: 4,
+      width: 10,
+      height: 10,
+      originalByteSize: 4,
+      originalMimeType: 'image/png',
+      encodedKind: 'original',
+      isAnimated: false,
+      hasAlpha: false,
+      thumbByteSize: 0,
+      thumbWidth: 0,
+      thumbHeight: 0,
+      thumbMimeType: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastAccessedAt: '2026-01-01T00:00:00.000Z',
+      bytes: bytes.buffer,
+      thumbBytes: null
+    })
+
+    const result = await assembleSignOutPreservationZip()
+    const entries = readZipStore(result.zipBytes)
+    const paths = entries.map(e => e.path)
+    expect(paths).toContain('backup.json')
+    expect(paths).toContain('manifest.json')
+    expect(paths).toContain('media-index.json')
+    expect(paths.some(p => p.startsWith('assets/'))).toBe(true)
+
+    const backup = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'backup.json')!.bytes)
+    ) as { items: unknown[]; sourceOwnerIds?: string[] }
+    expect(backup.items).toHaveLength(3)
+    expect(new Set(backup.sourceOwnerIds)).toEqual(new Set([localProfileId, accountId]))
+
+    const manifest = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'manifest.json')!.bytes)
+    ) as { bookmarkNoteCount: number; assetCount: number }
+    expect(manifest.bookmarkNoteCount).toBe(1)
+    expect(manifest.assetCount).toBe(1)
+  })
+
+  it('ready blob 读取失败 → 导出失败', async () => {
+    const accountExcerpt = excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId)
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [accountExcerpt]
+      return []
+    })
+    listRefsByItemMock.mockResolvedValue([
+      {
+        id: `${accountId}\0${accountExcerpt.id}\0k1`,
+        ownerId: accountId,
+        memoryItemId: accountExcerpt.id,
+        refKey: 'k1',
+        sourceKind: 'markdown_image',
+        sourceUrl: 'https://cdn.example.com/a.png',
+        sourceUrlHash: 'h',
+        urlLooksSigned: false,
+        alt: '',
+        status: 'ready',
+        blobSha256: sha,
+        failureCode: null,
+        firstFrameOnly: false,
+        attemptCount: 1,
+        lastAttemptAt: '2026-01-01T00:00:00.000Z',
+        nextRetryAt: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z'
+      }
+    ])
+    getBlobMock.mockResolvedValue(null)
+
+    await expect(assembleSignOutPreservationZip()).rejects.toBeInstanceOf(ReadyMediaBlobReadError)
+  })
+})

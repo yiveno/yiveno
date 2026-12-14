@@ -22,7 +22,8 @@ const {
   listPortraitFactsByOwnerMock,
   listPortraitTombstonesByOwnerMock,
   listPrefDistinctOwnerIdsMock,
-  listFactDistinctOwnerIdsMock
+  listFactDistinctOwnerIdsMock,
+  listMediaDistinctOwnerIdsMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -45,7 +46,8 @@ const {
   listPortraitFactsByOwnerMock: vi.fn(),
   listPortraitTombstonesByOwnerMock: vi.fn(),
   listPrefDistinctOwnerIdsMock: vi.fn(),
-  listFactDistinctOwnerIdsMock: vi.fn()
+  listFactDistinctOwnerIdsMock: vi.fn(),
+  listMediaDistinctOwnerIdsMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -125,6 +127,12 @@ vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    listDistinctOwnerIds: listMediaDistinctOwnerIdsMock
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -154,6 +162,7 @@ describe('login-migration', () => {
     listPortraitTombstonesByOwnerMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([])
     listFactDistinctOwnerIdsMock.mockResolvedValue([])
+    listMediaDistinctOwnerIdsMock.mockResolvedValue([])
     getOrCreateLocalProfileMock.mockResolvedValue({
       localProfileId,
       createdAt: '2026-08-01T00:00:00.000Z'

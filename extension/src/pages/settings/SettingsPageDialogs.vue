@@ -31,8 +31,10 @@ const {
   confirmDialogTone,
   confirmSignOutClear,
   confirmSignOutAnyway,
+  confirmSignOutExportSaved,
   confirmRevokeAccountDevice,
   closeRevokeDeviceDialog,
+  dismissSignOutExportSaveConfirm,
   privacySyncConsentChecked,
   dataError,
   dataWorking,
@@ -60,13 +62,14 @@ const {
   signOutDialogBusy,
   signOutDialogOpen,
   signOutError,
+  signOutExportAwaitingSaveConfirm,
   signOutProgressLabel,
   signingOut,
   t
 } = inject<SettingsPageController>('settingsPage')!
 
 /** 英文复数：one / other */
-function signOutUnsyncedCopy(kind: 'can_sync' | 'cannot_sync', count: number): string {
+function signOutCountCopy(kind: 'can_sync' | 'cannot_sync', count: number): string {
   const plural = new Intl.PluralRules('en').select(count) === 'one' ? 'one' : 'other'
   const key =
     kind === 'can_sync'
@@ -76,6 +79,9 @@ function signOutUnsyncedCopy(kind: 'can_sync' | 'cannot_sync', count: number): s
 }
 
 const signOutBodyCopy = computed(() => {
+  if (signOutExportAwaitingSaveConfirm.value) {
+    return t('settings_sign_out_confirm_saved_body')
+  }
   const branch = signOutDialogBranch.value
   if (branch.kind === 'loading') {
     return t('settings_sign_out_status_loading')
@@ -89,13 +95,17 @@ const signOutBodyCopy = computed(() => {
       : t('settings_sign_out_synced_copy')
   }
   if (branch.kind === 'unsynced_can_sync') {
-    return signOutUnsyncedCopy('can_sync', branch.unsyncedCount)
+    return signOutCountCopy('can_sync', branch.unsyncedCount)
   }
-  return signOutUnsyncedCopy('cannot_sync', branch.unsyncedCount)
+  return signOutCountCopy('cannot_sync', branch.unsyncedCount)
 })
 
 const signOutButtonsDisabled = computed(
-  () => signOutDialogBusy.value || signingOut.value || exportWorking.value
+  () =>
+    signOutDialogBusy.value ||
+    signingOut.value ||
+    exportWorking.value ||
+    signOutExportAwaitingSaveConfirm.value
 )
 </script>
 
@@ -135,7 +145,30 @@ const signOutButtonsDisabled = computed(
     <template v-if="signOutError" #error>{{ signOutError }}</template>
 
     <template #actions>
+      <!-- 下载回退：须确认已保存才清空（#actions 直挂；勿再套 template 以免间距契约红） -->
       <AppButton
+        v-if="signOutExportAwaitingSaveConfirm"
+        type="button"
+        :disabled="signingOut"
+        variant="text"
+        @click="dismissSignOutExportSaveConfirm"
+      >
+        {{ t('common_cancel') }}
+      </AppButton>
+      <AppButton
+        v-if="signOutExportAwaitingSaveConfirm"
+        type="button"
+        :busy="signingOut"
+        :busy-label="t('settings_account_signing_out')"
+        :disabled="signingOut"
+        variant="filled"
+        @click="confirmSignOutExportSaved"
+      >
+        {{ t('settings_sign_out_confirm_saved') }}
+      </AppButton>
+
+      <AppButton
+        v-if="!signOutExportAwaitingSaveConfirm"
         type="button"
         :disabled="signOutButtonsDisabled"
         variant="text"
@@ -146,7 +179,7 @@ const signOutButtonsDisabled = computed(
 
       <!-- 状态未知：仅取消 + 仍然退出 -->
       <AppButton
-        v-if="signOutDialogBranch.kind === 'status_unknown'"
+        v-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'status_unknown'"
         type="button"
         :busy="signingOut"
         :busy-label="t('settings_account_signing_out')"
@@ -160,7 +193,7 @@ const signOutButtonsDisabled = computed(
 
       <!-- 已同步 / 空库：取消 + 退出登录 -->
       <AppButton
-        v-else-if="signOutDialogBranch.kind === 'all_synced'"
+        v-else-if="!signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'all_synced'"
         type="button"
         :busy="signingOut"
         :busy-label="t('settings_account_signing_out')"
@@ -171,8 +204,12 @@ const signOutButtonsDisabled = computed(
         {{ t('settings_account_sign_out') }}
       </AppButton>
 
-      <!-- 有未同步且能同步：同步后退出 / 仍然退出 / 取消 -->
-      <AppButtonGroup v-else-if="signOutDialogBranch.kind === 'unsynced_can_sync'">
+      <!-- 仅账号待同步且能同步：同步后退出 / 仍然退出 / 取消 -->
+      <AppButtonGroup
+        v-else-if="
+          !signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'unsynced_can_sync'
+        "
+      >
         <AppButton
           type="button"
           :busy="signingOut"
@@ -196,8 +233,12 @@ const signOutButtonsDisabled = computed(
         </AppButton>
       </AppButtonGroup>
 
-      <!-- 有未同步且不能同步：导出后退出 / 仍然退出 / 取消 -->
-      <AppButtonGroup v-else-if="signOutDialogBranch.kind === 'unsynced_cannot_sync'">
+      <!-- 须导出保全：导出后退出 / 仍然退出 / 取消（无升级文案） -->
+      <AppButtonGroup
+        v-else-if="
+          !signOutExportAwaitingSaveConfirm && signOutDialogBranch.kind === 'unsynced_cannot_sync'
+        "
+      >
         <AppButton
           type="button"
           :busy="signingOut"
@@ -220,8 +261,6 @@ const signOutButtonsDisabled = computed(
           {{ t('settings_sign_out_export_then_exit') }}
         </AppButton>
       </AppButtonGroup>
-
-      <!-- loading：仅取消（按钮已因 busy 禁用主操作） -->
     </template>
   </AppModal>
 

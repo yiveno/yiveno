@@ -4883,7 +4883,7 @@
     }
   },
   "settings_sign_out_unsynced_cannot_sync_one": {
-    "message": "$COUNT$ 条摘录只存在这台设备上，退出将永久删除它们，无法恢复。",
+    "message": "$COUNT$ 条本机资料只存在这台设备上，退出将永久删除，无法恢复。",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4891,7 +4891,7 @@
     }
   },
   "settings_sign_out_unsynced_cannot_sync_other": {
-    "message": "$COUNT$ 条摘录只存在这台设备上，退出将永久删除它们，无法恢复。",
+    "message": "$COUNT$ 条本机资料只存在这台设备上，退出将永久删除，无法恢复。",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4922,8 +4922,31 @@
   "settings_sign_out_sync_failed": {
     "message": "同步未完成，这台设备上的资料没有清除。"
   },
+  "settings_sign_out_recheck_failed": {
+    "message": "同步后无法复查本机状态，这台设备上的资料没有清除。"
+  },
   "settings_sign_out_export_failed": {
     "message": "导出未完成，这台设备上的资料没有清除。"
+  },
+  "settings_sign_out_export_cancelled": {
+    "message": "已取消导出，这台设备上的资料没有清除。"
+  },
+  "settings_sign_out_confirm_saved_body": {
+    "message": "已开始下载。请确认文件已保存在本机后再继续。退出将清除本机资料。"
+  },
+  "settings_sign_out_confirm_saved": {
+    "message": "已保存，继续退出"
+  },
+  "settings_sign_out_clear_incomplete": {
+    "message": "清空未完成，你仍处于登录状态，可以重试。"
+  },
+  "settings_privacy_restore_images_partial": {
+    "message": "有 $COUNT$ 张图片未能从文件恢复，其余内容已恢复。",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "settings_data_clear_device": {
     "message": "清空这台设备上的资料"

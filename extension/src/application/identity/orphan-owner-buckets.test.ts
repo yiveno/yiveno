@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getOrCreateLocalProfileMock, getAccountBindingMock, listOwnerBucketSummariesMock } =
-  vi.hoisted(() => ({
-    getOrCreateLocalProfileMock: vi.fn(),
-    getAccountBindingMock: vi.fn(),
-    listOwnerBucketSummariesMock: vi.fn()
-  }))
+const {
+  getOrCreateLocalProfileMock,
+  getAccountBindingMock,
+  listOwnerBucketSummariesMock,
+  listPrefOwnersMock,
+  listFactOwnersMock,
+  listMediaOwnersMock
+} = vi.hoisted(() => ({
+  getOrCreateLocalProfileMock: vi.fn(),
+  getAccountBindingMock: vi.fn(),
+  listOwnerBucketSummariesMock: vi.fn(),
+  listPrefOwnersMock: vi.fn(),
+  listFactOwnersMock: vi.fn(),
+  listMediaOwnersMock: vi.fn()
+}))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getOrCreateLocalProfile: getOrCreateLocalProfileMock,
@@ -15,6 +24,24 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     listOwnerBucketSummaries: listOwnerBucketSummariesMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listDistinctOwnerIds: listPrefOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-facts-repository', () => ({
+  portraitFactsRepository: {
+    listDistinctOwnerIds: listFactOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    listDistinctOwnerIds: listMediaOwnersMock
   }
 }))
 
@@ -29,6 +56,7 @@ import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner
 const localProfileId = '11111111-1111-4111-8111-111111111111'
 const accountId = '22222222-2222-4222-8222-222222222222'
 const orphanId = '33333333-3333-4333-8333-333333333333'
+const mediaOnlyOrphanId = '44444444-4444-4444-8444-444444444444'
 
 describe('orphan-owner-buckets', () => {
   beforeEach(() => {
@@ -41,6 +69,9 @@ describe('orphan-owner-buckets', () => {
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
     })
+    listPrefOwnersMock.mockResolvedValue([])
+    listFactOwnersMock.mockResolvedValue([])
+    listMediaOwnersMock.mockResolvedValue([])
   })
 
   it('盘点时排除当前账号与 localProfile', async () => {
@@ -70,5 +101,19 @@ describe('orphan-owner-buckets', () => {
     expect(summary.orphanBucketCount).toBe(1)
     expect(summary.orphanOwnerIds).toEqual([accountId])
     expect(summary.orphanActiveCount).toBe(3)
+  })
+
+  it('仅有非 memory_items 残留（媒体）的 owner 仍被盘为孤儿', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: localProfileId, activeCount: 0, totalCount: 0 },
+      { ownerId: accountId, activeCount: 1, totalCount: 1 }
+    ])
+    listMediaOwnersMock.mockResolvedValue([mediaOnlyOrphanId])
+
+    const summary = await summarizeOrphanOwnerBuckets()
+    expect(summary.orphanOwnerIds).toContain(mediaOnlyOrphanId)
+    expect(summary.orphanBucketCount).toBe(1)
+    expect(summary.orphanActiveCount).toBe(0)
+    expect(summary.orphanTotalCount).toBe(0)
   })
 })

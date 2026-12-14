@@ -281,6 +281,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     // 账号桶摘录早于水位 → pending 0；localProfile 摘录仍进 localSyncable
     expect(result.pendingPushCount).toBe(0)
     expect(result.localSyncableCount).toBe(2)
+    expect(result.localProfileSyncableCount).toBe(1)
   })
 
   it('未登录：pendingPushCount=0，localSyncableCount 计 localProfile 摘录', async () => {
@@ -296,5 +297,36 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.signedIn).toBe(false)
     expect(result.pendingPushCount).toBe(0)
     expect(result.localSyncableCount).toBe(1)
+    expect(result.localProfileSyncableCount).toBe(1)
+  })
+
+  it('远端状态失败仍返回本机三分计数并标记 remoteStatusUnknown', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === accountId) {
+        return [
+          excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId, '2026-03-01T00:00:00.000Z')
+        ]
+      }
+      if (ownerId === localProfileId) {
+        return [
+          excerpt(
+            'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            localProfileId,
+            '2026-03-01T00:00:00.000Z'
+          )
+        ]
+      }
+      return []
+    })
+    fetchRemoteSyncStatusMock.mockRejectedValue(new Error('remote down'))
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.remoteStatusUnknown).toBe(true)
+    expect(result.pendingPushCount).toBe(1)
+    expect(result.localProfileSyncableCount).toBe(1)
+    expect(result.localSyncableCount).toBe(2)
   })
 })

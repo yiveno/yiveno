@@ -798,13 +798,29 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     // 待上云：仅账号 owner 桶
     const pendingPushCount = binding ? accountAgg.pendingPush : 0
 
-    // 本机可云同步摘录数（两桶去重）
-    const localSyncableCount =
-      accountAgg.syncable + (sameOwnerAsLocal ? 0 : localProfileAgg.syncable)
+    // localProfile 可云同步摘录（与账号同 owner 时不计第二份）
+    const localProfileSyncableCount = sameOwnerAsLocal ? 0 : localProfileAgg.syncable
+
+    // 本机可云同步摘录数（两桶去重；兼容字段）
+    const localSyncableCount = accountAgg.syncable + localProfileSyncableCount
 
     // 带亲写附注的书签（两桶去重）
     const bookmarkNoteCount =
       accountAgg.bookmarkNote + (sameOwnerAsLocal ? 0 : localProfileAgg.bookmarkNote)
+
+    const localFields = {
+      syncEnabled: syncPrefs.enabled,
+      localCount,
+      accountOwnerCount: binding ? accountOwnerCount : 0,
+      localProfileOwnerCount,
+      privacyNoticeAcked,
+      pendingPushCount,
+      localSyncableCount,
+      localProfileSyncableCount,
+      bookmarkNoteCount,
+      ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
+      ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
+    } as const
 
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
@@ -812,57 +828,83 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         localCount,
         pendingPushCount,
         localSyncableCount,
+        localProfileSyncableCount,
         bookmarkNoteCount
       })
       return {
         ok: true,
         signedIn: false,
-        syncEnabled: syncPrefs.enabled,
-        localCount,
-        accountOwnerCount: 0,
-        localProfileOwnerCount,
         remoteCount: 0,
         latestRemoteUpdatedAt: null,
-        privacyNoticeAcked,
-        pendingPushCount,
-        localSyncableCount,
-        bookmarkNoteCount,
-        ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
-        ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
+        ...localFields
       }
     }
 
     const token = await requireAccessToken()
     if (!token) {
-      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+      // 远端未知：仍返回本机三分计数，不整包失败
+      flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
+        signedIn: true,
+        remoteStatusUnknown: true,
+        localCount,
+        pendingPushCount,
+        localSyncableCount,
+        localProfileSyncableCount,
+        bookmarkNoteCount
+      })
+      return {
+        ok: true,
+        signedIn: true,
+        remoteCount: 0,
+        latestRemoteUpdatedAt: null,
+        remoteStatusUnknown: true,
+        ...localFields,
+        accountOwnerCount
+      }
     }
 
-    const remote = await fetchRemoteSyncStatus(token.accessToken)
+    try {
+      const remote = await fetchRemoteSyncStatus(token.accessToken)
 
-    flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
-      localCount,
-      remoteCount: remote.remoteCount,
-      privacyNoticeAcked,
-      pendingPushCount,
-      localSyncableCount,
-      bookmarkNoteCount
-    })
+      flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
+        localCount,
+        remoteCount: remote.remoteCount,
+        privacyNoticeAcked,
+        pendingPushCount,
+        localSyncableCount,
+        localProfileSyncableCount,
+        bookmarkNoteCount
+      })
 
-    return {
-      ok: true,
-      signedIn: true,
-      syncEnabled: syncPrefs.enabled,
-      localCount,
-      accountOwnerCount,
-      localProfileOwnerCount,
-      remoteCount: remote.remoteCount,
-      latestRemoteUpdatedAt: remote.latestUpdatedAt,
-      privacyNoticeAcked,
-      pendingPushCount,
-      localSyncableCount,
-      bookmarkNoteCount,
-      ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
-      ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
+      return {
+        ok: true,
+        signedIn: true,
+        remoteCount: remote.remoteCount,
+        latestRemoteUpdatedAt: remote.latestUpdatedAt,
+        ...localFields,
+        accountOwnerCount
+      }
+    } catch (remoteError) {
+      // 远端探测失败：本机计数仍可用
+      flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
+        signedIn: true,
+        remoteStatusUnknown: true,
+        localCount,
+        pendingPushCount,
+        localSyncableCount,
+        localProfileSyncableCount,
+        bookmarkNoteCount,
+        remoteError: remoteError instanceof Error ? remoteError.message : String(remoteError)
+      })
+      return {
+        ok: true,
+        signedIn: true,
+        remoteCount: 0,
+        latestRemoteUpdatedAt: null,
+        remoteStatusUnknown: true,
+        ...localFields,
+        accountOwnerCount
+      }
     }
   } catch (error) {
     flowFail('MemorySync', 'GET_SYNC_STATUS', startedAt, error)

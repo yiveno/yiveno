@@ -23,6 +23,7 @@ const {
   listPortraitTombstonesByOwnerMock,
   listPrefDistinctOwnerIdsMock,
   listFactDistinctOwnerIdsMock,
+  listMediaDistinctOwnerIdsMock,
   putPreferencesManyMock,
   putPortraitFactsManyMock,
   putPortraitTombstonesManyMock,
@@ -49,6 +50,7 @@ const {
   listPortraitTombstonesByOwnerMock: vi.fn(),
   listPrefDistinctOwnerIdsMock: vi.fn(),
   listFactDistinctOwnerIdsMock: vi.fn(),
+  listMediaDistinctOwnerIdsMock: vi.fn(),
   putPreferencesManyMock: vi.fn(),
   putPortraitFactsManyMock: vi.fn(),
   putPortraitTombstonesManyMock: vi.fn(),
@@ -132,6 +134,13 @@ vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
     getById: getPortraitTombstoneByIdMock,
     putMany: putPortraitTombstonesManyMock,
     deleteById: vi.fn(async () => true)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    listDistinctOwnerIds: listMediaDistinctOwnerIdsMock,
+    releaseMediaForMemoryItems: vi.fn(async () => undefined)
   }
 }))
 
@@ -243,6 +252,7 @@ describe('login-migration Export 往返', () => {
     listPortraitTombstonesByOwnerMock.mockResolvedValue([])
     listPrefDistinctOwnerIdsMock.mockResolvedValue([])
     listFactDistinctOwnerIdsMock.mockResolvedValue([])
+    listMediaDistinctOwnerIdsMock.mockResolvedValue([])
     putPreferencesManyMock.mockResolvedValue(0)
     putPortraitTombstonesManyMock.mockResolvedValue(0)
     getPortraitTombstoneByIdMock.mockResolvedValue(null)

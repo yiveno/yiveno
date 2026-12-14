@@ -77,6 +77,9 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
+import { assembleSignOutPreservationZip } from '@/application/capture/assemble-sign-out-preservation-export'
+import { LocalMemoryImportError } from '@/application/capture/import-local-memory-service'
+import { importSignOutPreservationZip } from '@/application/capture/import-sign-out-preservation-zip'
 import type { DualThreadAggregateSketch } from '@/core/recall/dual-thread/dual-thread-aggregate'
 import {
   hasAnyFailureStageCounts,
@@ -123,6 +126,7 @@ import {
   downloadLocalMemoryBackup,
   localMemoryBackupFilename
 } from '@/infrastructure/browser/download-local-memory-envelope'
+import { saveBinaryFile } from '@/infrastructure/browser/save-binary-file'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
 import { readContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
@@ -369,6 +373,8 @@ export function useSettingsPage() {
   const pendingPushCount = ref(0)
   /** 本机全部可云同步摘录数（GET_SYNC_STATUS.localSyncableCount） */
   const localSyncableCount = ref(0)
+  /** localProfile 桶可云同步摘录数（GET_SYNC_STATUS.localProfileSyncableCount） */
+  const localProfileSyncableCount = ref(0)
   const savingSync = ref(false)
   const runningIncrementalSync = ref(false)
   const syncLastPulledAt = ref<string | null>(null)
@@ -453,18 +459,27 @@ export function useSettingsPage() {
   /** 本机带亲写附注的书签数（GET_SYNC_STATUS.bookmarkNoteCount） */
   const bookmarkNoteCount = ref(0)
 
-  /** 退出弹窗当前分支（仅真实同步状态；未知态不按已同步） */
+  /** 退出弹窗当前分支（三分计数；未知态不按已同步） */
   const signOutDialogBranch = computed<SignOutDialogBranch>(() =>
     resolveSignOutDialogBranch({
       syncStatusKnown: syncStatusKnown.value,
       syncStatusLoading: syncStatusState.value === 'loading',
+      subscriptionKnown: subscriptionKnown.value,
+      subscriptionLoading: subscriptionState.value === 'loading',
       canSync: subscriptionIsPro.value,
       syncEnabled: syncEnabled.value,
       pendingPushCount: pendingPushCount.value,
+      localProfileSyncableCount: localProfileSyncableCount.value,
       localSyncableCount: localSyncableCount.value,
       bookmarkNoteCount: bookmarkNoteCount.value
     })
   )
+
+  /**
+   * 下载回退路径：触发下载后须用户确认已保存，才继续清空。
+   * null = 无待确认；非 null = 等待确认（zip 已触发下载）。
+   */
+  const signOutExportAwaitingSaveConfirm = ref(false)
 
   /**
    * 设置页快捷键静态目录（首帧定行；异步只填键位值）。
@@ -1638,6 +1653,7 @@ export function useSettingsPage() {
       syncRemoteCount.value = response.remoteCount
       pendingPushCount.value = response.pendingPushCount ?? 0
       localSyncableCount.value = response.localSyncableCount ?? 0
+      localProfileSyncableCount.value = response.localProfileSyncableCount ?? 0
       bookmarkNoteCount.value = response.bookmarkNoteCount ?? 0
       syncLastPulledAt.value = response.lastPulledAt ?? null
       privacyNoticeAcked.value = response.privacyNoticeAcked
@@ -2361,7 +2377,7 @@ export function useSettingsPage() {
     restoreFileInputRef.value?.click()
   }
 
-  /** 读取所选 Backup JSON 并恢复（merge/upsert）。 */
+  /** 读取所选 Backup JSON 或退出保全 zip 并恢复（merge/upsert）。 */
   async function handleRestoreBackupFileSelected(event: Event): Promise<void> {
     const input = event.target
     if (!(input instanceof HTMLInputElement)) {
@@ -2374,6 +2390,32 @@ export function useSettingsPage() {
     }
     restoreWorking.value = true
     try {
+      const isZip =
+        file.name.toLowerCase().endsWith('.zip') ||
+        file.type === 'application/zip' ||
+        file.type === 'application/x-zip-compressed'
+
+      if (isZip) {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const result = await importSignOutPreservationZip(bytes)
+        const skipped = result.skippedItems + result.skippedNotes + result.skippedAssets
+        showToastSuccess(
+          t('settings_privacy_restore_done', [
+            String(result.restoredItems),
+            String(result.restoredNotes),
+            String(skipped)
+          ])
+        )
+        if (result.unresolvedImageRefs.length > 0) {
+          showToastError(
+            t('settings_privacy_restore_images_partial', [
+              String(result.unresolvedImageRefs.length)
+            ])
+          )
+        }
+        return
+      }
+
       const content = await file.text()
       const response = await importLocalMemory({ content })
       if (!response.ok) {
@@ -2388,8 +2430,12 @@ export function useSettingsPage() {
           String(skipped)
         ])
       )
-    } catch {
-      showToastError(t('error_local_import_failed'))
+    } catch (error) {
+      if (error instanceof LocalMemoryImportError) {
+        showToastError(tLocalMemoryImportError(error.errorCode))
+      } else {
+        showToastError(t('error_local_import_failed'))
+      }
     } finally {
       restoreWorking.value = false
     }
@@ -2529,6 +2575,7 @@ export function useSettingsPage() {
     syncRemoteCount.value = 0
     pendingPushCount.value = 0
     localSyncableCount.value = 0
+    localProfileSyncableCount.value = 0
     bookmarkNoteCount.value = 0
     subscriptionIsPro.value = false
     subscriptionSnapshot.value = null
@@ -2566,16 +2613,17 @@ export function useSettingsPage() {
   }
 
   function closeSignOutDialog() {
-    if (signingOut.value || signOutDialogBusy.value) {
+    if (signingOut.value || signOutDialogBusy.value || exportWorking.value) {
       return
     }
     signOutDialogOpen.value = false
     signOutError.value = ''
     signOutProgressLabel.value = ''
+    signOutExportAwaitingSaveConfirm.value = false
     pendingSignOutAfterSyncEnable.value = false
   }
 
-  /** 清空本机后断开 session（用户主动退出唯一路径）。 */
+  /** 清空本机后断开 session（用户主动退出唯一路径；失败可重试、幂等）。 */
   async function confirmSignOutClear(): Promise<void> {
     if (signingOut.value || signOutDialogBusy.value) {
       return
@@ -2586,15 +2634,16 @@ export function useSettingsPage() {
     try {
       const response = await authSignOut('clear_local')
       if (!response.ok) {
-        // 清空失败：保持已登录，诚实报错（禁止已退出但资料残留可见）
-        signOutError.value = tAccountSyncError(response.errorCode)
+        // 清空失败：保持已登录；明示未完成，禁止宣称资料完好
+        signOutError.value = t('settings_sign_out_clear_incomplete')
         return
       }
       signOutDialogOpen.value = false
+      signOutExportAwaitingSaveConfirm.value = false
       applySignedOutUiState()
       await refreshSyncStatus()
     } catch {
-      signOutError.value = t('settings_error_auth_sign_out')
+      signOutError.value = t('settings_sign_out_clear_incomplete')
     } finally {
       signingOut.value = false
       signOutProgressLabel.value = ''
@@ -2651,7 +2700,7 @@ export function useSettingsPage() {
     await flushSyncThenClearForSignOut()
   }
 
-  /** 已开同步（或刚开启）后：增量同步 → 复查 pending=0 → clear。 */
+  /** 已开同步（或刚开启）后：增量同步 → 复查三类计数全零 → clear。 */
   async function flushSyncThenClearForSignOut(): Promise<void> {
     if (signingOut.value || signOutDialogBusy.value) {
       return
@@ -2665,10 +2714,18 @@ export function useSettingsPage() {
         signOutError.value = tAccountSyncError(response.errorCode)
         return
       }
+      // 复查必须成功取到本机计数；失败则停留弹窗
+      syncStatusKnown.value = false
       await refreshSyncStatus()
-      const stillUnsynced =
-        pendingPushCount.value > 0 || (!syncEnabled.value && localSyncableCount.value > 0)
-      if (stillUnsynced) {
+      if (!syncStatusKnown.value || syncStatusState.value === 'error') {
+        signOutError.value = t('settings_sign_out_recheck_failed')
+        return
+      }
+      const stillUnpreserved =
+        pendingPushCount.value > 0 ||
+        localProfileSyncableCount.value > 0 ||
+        bookmarkNoteCount.value > 0
+      if (stillUnpreserved) {
         signOutError.value = t('settings_sign_out_sync_failed')
         return
       }
@@ -2682,34 +2739,69 @@ export function useSettingsPage() {
     await confirmSignOutClear()
   }
 
-  /** 导出后退出：失败/取消不清空。 */
+  /** 导出后退出：zip 含两桶 + 图片；保存取消/失败/未确认均不清空。 */
   async function runSignOutExportThenClear(): Promise<void> {
-    if (signingOut.value || signOutDialogBusy.value || exportWorking.value) {
+    if (
+      signingOut.value ||
+      signOutDialogBusy.value ||
+      exportWorking.value ||
+      signOutExportAwaitingSaveConfirm.value
+    ) {
       return
     }
     exportWorking.value = true
     signOutProgressLabel.value = t('settings_sign_out_exporting')
     signOutError.value = ''
     try {
-      const payload = await assembleCurrentOwnerLocalMemoryBackup()
-      downloadLocalMemoryBackup({
-        filename: localMemoryBackupFilename('yiveno-memory-export'),
-        ownerId: payload.ownerId,
-        items: payload.items,
-        memoryNotes: payload.memoryNotes,
-        memoryNotesMeta: payload.memoryNotesMeta,
-        preferences: payload.preferences,
-        portraitFacts: payload.portraitFacts,
-        portraitTombstones: payload.portraitTombstones
+      const packed = await assembleSignOutPreservationZip()
+      const saveResult = await saveBinaryFile({
+        filename: packed.filename,
+        bytes: packed.zipBytes,
+        mimeType: 'application/zip'
       })
+      if (saveResult.kind === 'cancelled') {
+        signOutError.value = t('settings_sign_out_export_cancelled')
+        return
+      }
+      if (saveResult.kind === 'failed') {
+        signOutError.value = t('settings_sign_out_export_failed')
+        return
+      }
+      if (saveResult.kind === 'download_triggered') {
+        // 触发下载 ≠ 导出成功；等用户确认已保存
+        signOutExportAwaitingSaveConfirm.value = true
+        signOutProgressLabel.value = ''
+        return
+      }
+      // saved_via_picker：写完才继续清空
     } catch {
       signOutError.value = t('settings_sign_out_export_failed')
       return
     } finally {
       exportWorking.value = false
-      signOutProgressLabel.value = ''
+      if (!signOutExportAwaitingSaveConfirm.value) {
+        signOutProgressLabel.value = ''
+      }
     }
     await confirmSignOutClear()
+  }
+
+  /** 下载回退：用户确认已保存后继续清空。 */
+  async function confirmSignOutExportSaved(): Promise<void> {
+    if (!signOutExportAwaitingSaveConfirm.value || signingOut.value) {
+      return
+    }
+    signOutExportAwaitingSaveConfirm.value = false
+    await confirmSignOutClear()
+  }
+
+  /** 下载回退：用户表示未保存 / 取消确认 → 停留弹窗、不清空。 */
+  function dismissSignOutExportSaveConfirm(): void {
+    if (signingOut.value) {
+      return
+    }
+    signOutExportAwaitingSaveConfirm.value = false
+    signOutError.value = t('settings_sign_out_export_cancelled')
   }
 
   /** 取消登录态 / 官网 UI 桥 storage 订阅。 */
@@ -3041,6 +3133,8 @@ export function useSettingsPage() {
     openingShortcuts,
     confirmSignOutClear,
     confirmSignOutAnyway,
+    confirmSignOutExportSaved,
+    dismissSignOutExportSaveConfirm,
     runSignOutSyncThenClear,
     runSignOutExportThenClear,
     pendingSyncEnable,
@@ -3120,6 +3214,7 @@ export function useSettingsPage() {
     signOutDialogBusy,
     signOutDialogOpen,
     signOutError,
+    signOutExportAwaitingSaveConfirm,
     signOutProgressLabel,
     signedIn,
     signingIn,
@@ -3136,6 +3231,7 @@ export function useSettingsPage() {
     syncRemoteCount,
     pendingPushCount,
     localSyncableCount,
+    localProfileSyncableCount,
     bookmarkNoteCount,
     uninstallSyncCautionKind,
     termsOfServiceUrl,

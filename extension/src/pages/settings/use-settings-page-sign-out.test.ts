@@ -18,6 +18,8 @@ const runIncrementalMemorySyncMock = vi.hoisted(() => vi.fn())
 const setSyncEnabledMock = vi.hoisted(() => vi.fn())
 const assembleBackupMock = vi.hoisted(() => vi.fn())
 const downloadBackupMock = vi.hoisted(() => vi.fn())
+const assembleSignOutZipMock = vi.hoisted(() => vi.fn())
+const saveBinaryFileMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   ackPrivacyNotice: vi.fn(),
@@ -61,9 +63,17 @@ vi.mock('@/application/capture/assemble-local-memory-export', () => ({
   assembleCurrentOwnerLocalMemoryBackup: (...args: unknown[]) => assembleBackupMock(...args)
 }))
 
+vi.mock('@/application/capture/assemble-sign-out-preservation-export', () => ({
+  assembleSignOutPreservationZip: (...args: unknown[]) => assembleSignOutZipMock(...args)
+}))
+
 vi.mock('@/infrastructure/browser/download-local-memory-envelope', () => ({
   downloadLocalMemoryBackup: (...args: unknown[]) => downloadBackupMock(...args),
   localMemoryBackupFilename: () => 'yiveno-memory-export.json'
+}))
+
+vi.mock('@/infrastructure/browser/save-binary-file', () => ({
+  saveBinaryFile: (...args: unknown[]) => saveBinaryFileMock(...args)
 }))
 
 vi.mock('@/infrastructure/i18n/t', () => ({
@@ -143,6 +153,7 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     remoteCount: 2,
     pendingPushCount: 0,
     localSyncableCount: 2,
+    localProfileSyncableCount: 0,
     bookmarkNoteCount: 0,
     lastPulledAt: null,
     privacyNoticeAcked: true,
@@ -294,13 +305,14 @@ describe('退出弹窗三分支', () => {
     fetchSyncStatusMock.mockResolvedValue(
       okSyncStatus({
         syncEnabled: false,
-        pendingPushCount: 0,
+        pendingPushCount: 4,
         localSyncableCount: 4,
+        localProfileSyncableCount: 0,
         bookmarkNoteCount: 0
       })
     )
     fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
-    assembleBackupMock.mockRejectedValue(new Error('export boom'))
+    assembleSignOutZipMock.mockRejectedValue(new Error('export boom'))
 
     harness = mountPage()
     harness.api.signedIn.value = true
@@ -319,6 +331,92 @@ describe('退出弹窗三分支', () => {
     expect(authSignOutMock).not.toHaveBeenCalled()
     expect(harness.api.signedIn.value).toBe(true)
     expect(harness.api.signOutError.value).toBe('settings_sign_out_export_failed')
+  })
+
+  it('仅书签附注 → 导出分支；同步路径不会被当成主按钮', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingPushCount: 0,
+        localSyncableCount: 2,
+        bookmarkNoteCount: 3
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_cannot_sync',
+      unsyncedCount: 3
+    })
+  })
+
+  it('localProfile 有摘录且账号 pending=0 → 不进 all_synced', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingPushCount: 0,
+        localSyncableCount: 2,
+        localProfileSyncableCount: 2
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('unsynced_cannot_sync')
+  })
+
+  it('导出保存取消不清空', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({ pendingPushCount: 1, localProfileSyncableCount: 0 })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+    assembleSignOutZipMock.mockResolvedValue({
+      zipBytes: new Uint8Array([1, 2, 3]),
+      filename: 'yiveno-sign-out-preservation.zip',
+      manifest: { assetCount: 0 }
+    })
+    saveBinaryFileMock.mockResolvedValue({ kind: 'cancelled' })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    await harness.api.runSignOutExportThenClear()
+
+    expect(authSignOutMock).not.toHaveBeenCalled()
+    expect(harness.api.signOutError.value).toBe('settings_sign_out_export_cancelled')
+  })
+
+  it('同步后复查计数非零不清空', async () => {
+    fetchSyncStatusMock
+      .mockResolvedValueOnce(okSyncStatus({ pendingPushCount: 2 }))
+      .mockResolvedValueOnce(okSyncStatus({ pendingPushCount: 1 }))
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+    runIncrementalMemorySyncMock.mockResolvedValue({ ok: true })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    await harness.api.runSignOutSyncThenClear()
+
+    expect(authSignOutMock).not.toHaveBeenCalled()
+    expect(harness.api.signedIn.value).toBe(true)
+    expect(harness.api.signOutError.value).toBe('settings_sign_out_sync_failed')
+  })
+
+  it('订阅未知不露 cannot_sync', async () => {
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ pendingPushCount: 2 }))
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: false, errorCode: 'SUBSCRIPTION_FAILED' })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value.kind).toBe('status_unknown')
   })
 
   it('状态取不到 → status_unknown，不按已同步', async () => {

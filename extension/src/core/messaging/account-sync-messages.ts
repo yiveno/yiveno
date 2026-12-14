@@ -332,13 +332,24 @@ export type GetSyncStatusResponse =
       pendingPushCount: number
       /**
        * 本机全部可云同步摘录数（账号 owner + localProfile 两桶；书签/软删不计）。
+       * 兼容既有消费者；退出分支请用三分计数字段。
        */
       localSyncableCount: number
+      /**
+       * localProfile 桶可云同步摘录数（书签/软删不计）。
+       * 与账号桶同 id 时不重复计（sameOwner 时为 0）。
+       */
+      localProfileSyncableCount: number
       /**
        * 本机带用户亲写附注的书签条数（标注层；不上云；退出警告/导出计入）。
        * 账号桶 + localProfile 两桶合计（同 id 不重复扫时按两桶相加）。
        */
       bookmarkNoteCount: number
+      /**
+       * 远端同步状态未知（token / 远端探测失败）；本机三分计数仍有效。
+       * 缺省 / false = 远端已取到或未登录无需远端。
+       */
+      remoteStatusUnknown?: boolean
     }
   | {
       ok: false

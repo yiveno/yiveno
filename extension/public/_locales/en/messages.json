@@ -4883,7 +4883,7 @@
     }
   },
   "settings_sign_out_unsynced_cannot_sync_one": {
-    "message": "$COUNT$ excerpt exists only on this device. Signing out will permanently delete it. This cannot be undone.",
+    "message": "$COUNT$ item exists only on this device. Signing out will permanently delete it. This cannot be undone.",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4891,7 +4891,7 @@
     }
   },
   "settings_sign_out_unsynced_cannot_sync_other": {
-    "message": "$COUNT$ excerpts exist only on this device. Signing out will permanently delete them. This cannot be undone.",
+    "message": "$COUNT$ items exist only on this device. Signing out will permanently delete them. This cannot be undone.",
     "placeholders": {
       "COUNT": {
         "content": "$1"
@@ -4922,8 +4922,31 @@
   "settings_sign_out_sync_failed": {
     "message": "Sync didn’t finish. Your data on this device was not cleared."
   },
+  "settings_sign_out_recheck_failed": {
+    "message": "Couldn’t recheck local status after sync. Your data on this device was not cleared."
+  },
   "settings_sign_out_export_failed": {
     "message": "Export didn’t finish. Your data on this device was not cleared."
+  },
+  "settings_sign_out_export_cancelled": {
+    "message": "Export was cancelled. Your data on this device was not cleared."
+  },
+  "settings_sign_out_confirm_saved_body": {
+    "message": "A download was started. Confirm only after the file is saved on this device. Signing out will clear local data."
+  },
+  "settings_sign_out_confirm_saved": {
+    "message": "File saved — continue"
+  },
+  "settings_sign_out_clear_incomplete": {
+    "message": "Clearing didn’t finish. You’re still signed in. You can retry."
+  },
+  "settings_privacy_restore_images_partial": {
+    "message": "$COUNT$ image(s) couldn’t be restored from the file. Other items were restored.",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
   },
   "settings_data_clear_device": {
     "message": "Clear data on this device"

@@ -2219,7 +2219,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :ref="bindRestoreFileInput"
                   type="file"
                   class="settings-file-input"
-                  accept=".json,application/json"
+                  accept=".json,.zip,application/json,application/zip"
                   tabindex="-1"
                   aria-hidden="true"
                   :aria-label="t('settings_privacy_restore')"

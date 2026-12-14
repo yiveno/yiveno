@@ -3,7 +3,8 @@
  */
 
 import { isCodedError } from '@/core/common/coded-error'
-import { buildZipStore, type ZipStoreEntry } from '@/core/common/zip-store'
+import { buildZipStore } from '@/core/common/zip-store'
+import { loadReadyMediaAssetsForZip } from '@/application/capture/export-ready-media-assets'
 import { memoryItemService } from '@/application/memory/memory-item-service'
 import {
   buildDetailExport,
@@ -13,16 +14,11 @@ import {
   type DetailExportItem
 } from '@/core/recall/detail-export'
 import {
-  buildDetailExportAssetFileName,
   buildDetailExportDownloadFileName,
-  mediaUrlMatchKey,
   rewriteDetailExportImages,
-  sanitizeDetailExportSelectedText,
-  type DetailExportLocalImageAsset
+  sanitizeDetailExportSelectedText
 } from '@/core/recall/detail-export-media'
-import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
-import { logger } from '@/infrastructure/logging/logger'
 
 export class DetailExportError extends Error {
   readonly errorCode:
@@ -78,88 +74,9 @@ function clonePackWithExcerptText(
   }
 }
 
-type ReadyAssetLoad = {
-  assetsByItemId: Map<string, Map<string, DetailExportLocalImageAsset>>
-  zipFiles: ZipStoreEntry[]
-  /** 成功写入 zip 的图数（去重按 sha） */
-  imageCount: number
-  /** ready 但读失败 / 字节不符的次数 */
-  missingImageCount: number
-}
-
-/** 为所选摘录加载 ready 本机图；失败单图缺失不整单失败。 */
-async function loadReadyAssetsForExport(
-  items: { id: string; type: string; ownerId: string }[]
-): Promise<ReadyAssetLoad> {
-  const assetsByItemId = new Map<string, Map<string, DetailExportLocalImageAsset>>()
-  const zipFiles: ZipStoreEntry[] = []
-  const usedPaths = new Set<string>()
-  let imageCount = 0
-  let missingImageCount = 0
-
-  for (const item of items) {
-    if (item.type !== 'text_excerpt') {
-      continue
-    }
-    const refs = await memoryMediaRepository.listRefsByItem(item.ownerId, item.id)
-    const perItem = new Map<string, DetailExportLocalImageAsset>()
-
-    for (const ref of refs) {
-      if (ref.status !== 'ready' || !ref.blobSha256) {
-        continue
-      }
-      const sourceKey = mediaUrlMatchKey(ref.sourceUrl)
-      if (!sourceKey) {
-        continue
-      }
-
-      try {
-        const blob = await memoryMediaRepository.getBlob(item.ownerId, ref.blobSha256)
-        if (!blob) {
-          logger.warn('DetailExport', '导出读图：ready ref 缺 blob', {
-            itemId: item.id,
-            refId: ref.id,
-            sha256: ref.blobSha256
-          })
-          missingImageCount += 1
-          continue
-        }
-        const bytes = new Uint8Array(blob.bytes)
-        if (bytes.byteLength !== blob.byteSize) {
-          logger.warn('DetailExport', '导出读图：字节与元数据不符', {
-            itemId: item.id,
-            refId: ref.id,
-            expected: blob.byteSize,
-            actual: bytes.byteLength
-          })
-          missingImageCount += 1
-          continue
-        }
-
-        const fileName = buildDetailExportAssetFileName(blob.sha256, blob.mimeType)
-        const relativePath = `assets/${fileName}`
-        if (!usedPaths.has(relativePath)) {
-          usedPaths.add(relativePath)
-          zipFiles.push({ path: relativePath, bytes })
-          imageCount += 1
-        }
-        perItem.set(sourceKey, { sourceUrlKey: sourceKey, relativePath })
-      } catch (error) {
-        logger.warn('DetailExport', '导出读图失败（单图缺失）', {
-          itemId: item.id,
-          refId: ref.id,
-          error: error instanceof Error ? error.message : String(error)
-        })
-        missingImageCount += 1
-      }
-    }
-
-    if (perItem.size > 0) {
-      assetsByItemId.set(item.id, perItem)
-    }
-  }
-
-  return { assetsByItemId, zipFiles, imageCount, missingImageCount }
+/** 为所选摘录加载 ready 本机图；失败单图缺失不整单失败（复用共用遍历）。 */
+async function loadReadyAssetsForExport(items: { id: string; type: string; ownerId: string }[]) {
+  return loadReadyMediaAssetsForZip(items, { failOnReadyBlobMiss: false })
 }
 
 export type DetailExportResult = {
