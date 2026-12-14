@@ -4,6 +4,7 @@ import {
   classifyExcerptMediaUrlForEnqueue,
   isForbiddenMediaFetchHost,
   mediaFetchUrlBlockReason,
+  stripSignedUrlQueryParams,
   urlLooksSigned
 } from '@/core/excerpt-format/excerpt-media-url'
 
@@ -15,6 +16,12 @@ describe('excerpt-media-url', () => {
     expect(urlLooksSigned('https://cdn.example/a.png?Expires=1')).toBe(true)
     expect(urlLooksSigned('https://cdn.example/a.png?se=1')).toBe(true)
     expect(urlLooksSigned('https://cdn.example/a.png?w=100')).toBe(false)
+  })
+
+  it('stripSignedUrlQueryParams 脱敏', () => {
+    expect(stripSignedUrlQueryParams('https://cdn.example/a.png?sig=1&w=2')).toBe(
+      'https://cdn.example/a.png?w=2'
+    )
   })
 
   it('classifyExcerptMediaUrlForEnqueue 区分 https/http/other', () => {

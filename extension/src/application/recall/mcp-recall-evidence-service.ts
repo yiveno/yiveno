@@ -7,8 +7,13 @@ import { recallService } from '@/application/recall/recall-service'
 import {
   mapMemoryItemToDetailExportItem,
   renderDetailExportMarkdown,
-  type DetailExport
+  type DetailExport,
+  type DetailExportItem
 } from '@/core/recall/detail-export'
+import {
+  rewriteDetailExportImages,
+  sanitizeDetailExportSelectedText
+} from '@/core/recall/detail-export-media'
 import {
   buildMcpDetailExport,
   McpRecallEvidenceArgsSchema,
@@ -75,11 +80,27 @@ export async function mcpRecallEvidenceLocal(rawArgs: unknown): Promise<{
       throw new McpRecallError('MCP_NO_MATCH')
     }
 
-    const pack = buildMcpDetailExport(items.map(mapMemoryItemToDetailExportItem))
+    const rawPack = buildMcpDetailExport(items.map(mapMemoryItemToDetailExportItem))
+    const pack = {
+      ...rawPack,
+      items: rawPack.items.map(item => {
+        if (item.type !== 'text_excerpt') {
+          return item
+        }
+        return {
+          ...item,
+          selectedText: sanitizeDetailExportSelectedText(item.selectedText)
+        }
+      })
+    }
+    const markdownPack = {
+      ...rawPack,
+      items: rawPack.items.map(item => prepareMcpExportItemForMarkdown(item))
+    }
     const markdown =
-      pack.items.length >= 2
-        ? renderDetailExportMarkdown(pack as DetailExport)
-        : renderSingleItemMarkdown(pack)
+      markdownPack.items.length >= 2
+        ? renderDetailExportMarkdown(markdownPack as DetailExport)
+        : renderSingleItemMarkdown(markdownPack)
 
     flowOk('Mcp', '本机召回', startedAt, {
       itemCount: pack.items.length,
@@ -98,12 +119,31 @@ export async function mcpRecallEvidenceLocal(rawArgs: unknown): Promise<{
   }
 }
 
+/** MCP Markdown：无 zip 资产 → 去签外部地址 + 尚未存入本机明示。 */
+function prepareMcpExportItemForMarkdown(item: DetailExportItem): DetailExportItem {
+  if (item.type !== 'text_excerpt') {
+    return item
+  }
+  return {
+    ...item,
+    selectedText: rewriteDetailExportImages(item.selectedText, {
+      mode: 'download',
+      assetsBySourceUrl: new Map()
+    }).text
+  }
+}
+
 function renderSingleItemMarkdown(pack: McpDetailExport): string {
   const item = pack.items[0]
   if (!item) {
     return '# Yiveno detail export\n\n(empty)\n'
   }
   if (item.type === 'text_excerpt') {
+    const sourceLine = item.sourceUrl
+      ? `- **Source:** [${item.pageTitle || item.sourceUrl}](${item.sourceUrl})`
+      : item.sourceLabel?.trim()
+        ? `- **Source:** ${item.sourceLabel.trim()}`
+        : null
     return [
       '# Yiveno detail export',
       '',
@@ -112,9 +152,9 @@ function renderSingleItemMarkdown(pack: McpDetailExport): string {
       '## 1. Text excerpt',
       '',
       `- **ID:** \`${item.id}\``,
-      `- **Source:** [${item.pageTitle}](${item.sourceUrl})`,
+      ...(sourceLine ? [sourceLine] : []),
       '',
-      `> ${item.selectedText}`,
+      `> ${item.selectedText.replace(/\n/g, '\n> ')}`,
       ''
     ].join('\n')
   }

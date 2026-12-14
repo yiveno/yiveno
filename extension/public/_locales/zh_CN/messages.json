@@ -2614,6 +2614,22 @@
   "detail_export_copy_success": {
     "message": "已复制到剪贴板"
   },
+  "detail_export_copy_success_images_omitted": {
+    "message": "已复制——未含本机图片。要用带图文件请点导出。"
+  },
+  "detail_export_success_with_images": {
+    "message": "已开始导出（含 $1 张图，缺 $2 张）",
+    "placeholders": {
+      "included": {
+        "content": "$1",
+        "example": "3"
+      },
+      "missing": {
+        "content": "$2",
+        "example": "1"
+      }
+    }
+  },
   "error_detail_export_invalid_count": {
     "message": "请至少选择一项"
   },

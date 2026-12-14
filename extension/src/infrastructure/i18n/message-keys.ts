@@ -757,6 +757,8 @@ export const MESSAGE_KEYS = [
   'detail_export_format_markdown',
   'detail_export_format_json',
   'detail_export_copy_success',
+  'detail_export_copy_success_images_omitted',
+  'detail_export_success_with_images',
   'error_detail_export_invalid_count',
   'error_detail_export_item_not_found',
   'error_detail_export_operation_failed',

@@ -219,7 +219,7 @@ function tryParseBareImageAt(input: string, bangStart: number): BareImageHit | n
  * 扫描全文图片命中（含围栏/行内代码跳过）；不去重。
  * 外层链接包裹时 start/end 覆盖整段 `[![…](…)](…)`。
  */
-function findMarkdownImagesAll(text: string): ExtractedMarkdownImage[] {
+export function findMarkdownImagesAll(text: string): ExtractedMarkdownImage[] {
   const out: ExtractedMarkdownImage[] = []
   let i = 0
   let inFence = false

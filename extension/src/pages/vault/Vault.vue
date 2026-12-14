@@ -728,9 +728,23 @@ async function runDetailExportAction(
       showToastError(tMemoryError(result.errorCode))
       return
     }
-    showToastSuccess(
-      channel === 'copy' ? t('detail_export_copy_success') : t('vault_export_success')
-    )
+    if (channel === 'copy') {
+      const hasImages = result.imageCount > 0 || result.missingImageCount > 0
+      showToastSuccess(
+        hasImages ? t('detail_export_copy_success_images_omitted') : t('detail_export_copy_success')
+      )
+      return
+    }
+    if (result.imageCount > 0 || result.missingImageCount > 0) {
+      showToastSuccess(
+        t('detail_export_success_with_images', [
+          String(result.imageCount),
+          String(result.missingImageCount)
+        ])
+      )
+      return
+    }
+    showToastSuccess(t('vault_export_success'))
   } catch {
     showToastError(t('error_detail_export_operation_failed'))
   } finally {

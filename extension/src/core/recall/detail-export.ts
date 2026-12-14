@@ -4,6 +4,7 @@
 
 import { z } from 'zod'
 
+import { stripSignedUrlQueryParams } from '@/core/excerpt-format/excerpt-media-url'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { DETAIL_EXPORT_MIN_ITEMS } from '@/core/recall/detail-export-limits'
 
@@ -51,18 +52,22 @@ export function validateDetailExportSelectionCount(count: number): boolean {
   return count >= DETAIL_EXPORT_MIN_ITEMS
 }
 
-/** 单条 MemoryItem → Detail export 条目。 */
+/** 单条 MemoryItem → Detail export 条目（出处 URL 去签；正文改写交给导出管线）。 */
 export function mapMemoryItemToDetailExportItem(item: MemoryItem): DetailExportItem {
   const note = item.clues.note?.trim() || undefined
   if (item.type === 'text_excerpt') {
     const sourceLabel = item.payload.sourceLabel?.trim() || undefined
+    const sourceUrl = item.payload.sourceUrl
+      ? stripSignedUrlQueryParams(item.payload.sourceUrl)
+      : undefined
     return {
       id: item.id,
       type: 'text_excerpt',
       createdAt: item.createdAt,
+      // 暂保留原文以便匹配本机 ref / 判定曾签名；返回前再 sanitize
       selectedText: item.payload.selectedText,
       pageTitle: item.payload.pageTitle,
-      ...(item.payload.sourceUrl ? { sourceUrl: item.payload.sourceUrl } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
       ...(item.payload.domain ? { domain: item.payload.domain } : {}),
       ...(sourceLabel ? { sourceLabel } : {}),
       ...(note ? { note } : {})
@@ -72,7 +77,7 @@ export function mapMemoryItemToDetailExportItem(item: MemoryItem): DetailExportI
     id: item.id,
     type: 'bookmark',
     createdAt: item.createdAt,
-    url: item.payload.url,
+    url: stripSignedUrlQueryParams(item.payload.url),
     title: item.payload.title,
     domain: item.payload.domain,
     ...(note ? { note } : {})
@@ -119,9 +124,10 @@ function renderExcerptMarkdown(
     `- **Saved:** ${formatIsoForMarkdown(item.createdAt)}`
   ]
   if (item.sourceUrl) {
+    const safeSource = stripSignedUrlQueryParams(item.sourceUrl)
     const linkText =
-      item.pageTitle.trim() || item.sourceLabel?.trim() || item.domain?.trim() || item.sourceUrl
-    lines.push(`- **Source:** [${linkText}](${item.sourceUrl})`)
+      item.pageTitle.trim() || item.sourceLabel?.trim() || item.domain?.trim() || safeSource
+    lines.push(`- **Source:** [${linkText}](${safeSource})`)
   } else if (item.sourceLabel?.trim()) {
     lines.push(`- **Source:** ${item.sourceLabel.trim()}`)
   }

@@ -7,6 +7,15 @@
 const SIGNED_QUERY_NAME_RE =
   /^(sig|signature|x-amz-|token|se|expires|x-goog-|x-oss-|Policy|Key-Pair-Id|X-Amz-Algorithm|X-Amz-Credential|X-Amz-Date|X-Amz-Expires|X-Amz-SignedHeaders|X-Amz-Signature)/i
 
+/** query 参数名是否像签名（大小写不敏感；含 X-Amz- 前缀）。 */
+export function isSignedQueryParamName(name: string): boolean {
+  const key = name.trim()
+  if (!key) {
+    return false
+  }
+  return SIGNED_QUERY_NAME_RE.test(key) || /^x-amz-/i.test(key)
+}
+
 /**
  * 规范化地址的 query 是否含常见签名参数名。
  * 解析失败时回退：在 `?` 后扫描 `name=` 片段。
@@ -19,7 +28,7 @@ export function urlLooksSigned(url: string): boolean {
   try {
     const parsed = new URL(trimmed)
     for (const key of parsed.searchParams.keys()) {
-      if (SIGNED_QUERY_NAME_RE.test(key) || /^x-amz-/i.test(key)) {
+      if (isSignedQueryParamName(key)) {
         return true
       }
     }
@@ -35,11 +44,54 @@ export function urlLooksSigned(url: string): boolean {
       if (!name) {
         continue
       }
-      if (SIGNED_QUERY_NAME_RE.test(name) || /^x-amz-/i.test(name)) {
+      if (isSignedQueryParamName(name)) {
         return true
       }
     }
     return false
+  }
+}
+
+/**
+ * 剥离图片/资源地址上的签名 query（导出脱敏）。
+ * 保留非签名参数与 hash；解析失败时手切 query。
+ */
+export function stripSignedUrlQueryParams(url: string): string {
+  const trimmed = url.trim()
+  if (!trimmed) {
+    return trimmed
+  }
+  try {
+    const parsed = new URL(trimmed)
+    const keys = [...parsed.searchParams.keys()]
+    for (const key of keys) {
+      if (isSignedQueryParamName(key)) {
+        parsed.searchParams.delete(key)
+      }
+    }
+    return parsed.href
+  } catch {
+    const hashIndex = trimmed.indexOf('#')
+    const hash = hashIndex >= 0 ? trimmed.slice(hashIndex) : ''
+    const withoutHash = hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed
+    const q = withoutHash.indexOf('?')
+    if (q < 0) {
+      return trimmed
+    }
+    const base = withoutHash.slice(0, q)
+    const query = withoutHash.slice(q + 1)
+    const kept: string[] = []
+    for (const part of query.split('&')) {
+      if (!part) {
+        continue
+      }
+      const name = decodeURIComponent((part.split('=')[0] ?? '').trim())
+      if (!name || isSignedQueryParamName(name)) {
+        continue
+      }
+      kept.push(part)
+    }
+    return kept.length > 0 ? `${base}?${kept.join('&')}${hash}` : `${base}${hash}`
   }
 }
 

@@ -435,7 +435,18 @@ export type MemoryEmbeddingBackfillSuccessResponse = {
 export type ExportDetailExportSuccessResponse = {
   ok: true
   pack: DetailExport
+  /** 下载用 Markdown（相对路径或去签外部地址 + 明示） */
   markdown: string
+  /** 剪贴板用 Markdown（图片位不含外部地址假装完整） */
+  clipboardMarkdown: string
+  /** 有 ready 本机图时的 zip（base64）；无则省略 */
+  zipBase64?: string
+  /** 建议下载文件名（含扩展名） */
+  downloadFileName: string
+  /** zip 内成功写入的图片数 */
+  imageCount: number
+  /** 正文侧缺失本机图次数 */
+  missingImageCount: number
 }
 
 /**

@@ -36,3 +36,37 @@ export function downloadTextFile(input: {
   anchor.remove()
   URL.revokeObjectURL(url)
 }
+
+/**
+ * 触发浏览器下载二进制（如 detail export zip）。
+ */
+export function downloadBinaryFile(input: {
+  filename: string
+  bytes: Uint8Array
+  mimeType?: string
+}): void {
+  const copy = new Uint8Array(input.bytes.byteLength)
+  copy.set(input.bytes)
+  const blob = new Blob([copy], {
+    type: input.mimeType ?? 'application/octet-stream'
+  })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = input.filename
+  anchor.rel = 'noopener'
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
+/** base64 → Uint8Array（扩展页解码 SW 回传的 zip）。 */
+export function base64ToUint8Array(base64: string): Uint8Array {
+  const binary = atob(base64)
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    out[i] = binary.charCodeAt(i)
+  }
+  return out
+}

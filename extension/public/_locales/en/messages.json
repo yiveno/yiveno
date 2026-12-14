@@ -2617,6 +2617,22 @@
   "detail_export_copy_success": {
     "message": "Copied to clipboard"
   },
+  "detail_export_copy_success_images_omitted": {
+    "message": "Copied — local images aren’t included. Use Export for a zip with images."
+  },
+  "detail_export_success_with_images": {
+    "message": "Export started ($1 images included, $2 missing)",
+    "placeholders": {
+      "included": {
+        "content": "$1",
+        "example": "3"
+      },
+      "missing": {
+        "content": "$2",
+        "example": "1"
+      }
+    }
+  },
   "error_detail_export_invalid_count": {
     "message": "Pick at least one item"
   },

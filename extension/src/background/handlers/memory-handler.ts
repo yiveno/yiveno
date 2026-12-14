@@ -616,9 +616,21 @@ export async function handleExportDetailExport(
     const input = parseExportDetailExportPayload(payload)
     const result = await exportDetailExport(input.ids)
     flowOk('Memory', '导出 detail export', startedAt, {
-      itemCount: result.pack.items.length
+      itemCount: result.pack.items.length,
+      imageCount: result.imageCount,
+      missingImageCount: result.missingImageCount,
+      zip: Boolean(result.zipBase64)
     })
-    return { ok: true, pack: result.pack, markdown: result.markdown }
+    return {
+      ok: true,
+      pack: result.pack,
+      markdown: result.markdown,
+      clipboardMarkdown: result.clipboardMarkdown,
+      ...(result.zipBase64 ? { zipBase64: result.zipBase64 } : {}),
+      downloadFileName: result.downloadFileName,
+      imageCount: result.imageCount,
+      missingImageCount: result.missingImageCount
+    }
   } catch (error) {
     if (error instanceof DetailExportError) {
       flowFail('Memory', '导出 detail export', startedAt, error)
