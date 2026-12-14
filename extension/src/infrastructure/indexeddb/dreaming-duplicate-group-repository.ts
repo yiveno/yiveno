@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { DreamingDuplicateGroupLink } from '@/core/dreaming/capture-dreaming-preprocess'
 import { DREAMING_DUPLICATE_GROUP_STORE } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -156,6 +157,12 @@ export class DreamingDuplicateGroupRepository {
         return deleted
       }
     )
+  }
+
+  /** 全表去重 ownerId（孤儿盘点）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(DREAMING_DUPLICATE_GROUP_STORE)
   }
 }
 

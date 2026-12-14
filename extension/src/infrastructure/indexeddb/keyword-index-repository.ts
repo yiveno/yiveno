@@ -28,6 +28,7 @@ import {
   type KeywordIndexMeta,
   type KeywordPostingRecord
 } from '@/infrastructure/indexeddb/keyword-index-types'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 
 function parseMeta(raw: unknown): KeywordIndexMeta | null {
@@ -457,6 +458,12 @@ export class KeywordIndexRepository {
 
     const ids = selectPostingCandidateIds(lists, KEYWORD_INDEX_CANDIDATE_ID_CAP)
     return { ids, rebuilt }
+  }
+
+  /** 全表去重 ownerId（孤儿盘点；meta 主键即 ownerId）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(KEYWORD_INDEX_META_STORE, { keyPathIsOwnerId: true })
   }
 }
 

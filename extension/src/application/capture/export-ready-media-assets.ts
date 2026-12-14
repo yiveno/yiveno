@@ -71,8 +71,10 @@ export async function loadReadyMediaAssetsForZip(
         })
         continue
       }
+      // Detail Export：无 match key 则跳过（旧口径）。
+      // 保全 failHard：仍装入 zip；sourceKey 只影响 assetsByItemId 映射。
       const sourceKey = mediaUrlMatchKey(ref.sourceUrl)
-      if (!sourceKey) {
+      if (!sourceKey && !failHard) {
         continue
       }
 
@@ -128,7 +130,9 @@ export async function loadReadyMediaAssetsForZip(
           zipFiles.push({ path: relativePath, bytes })
           imageCount += 1
         }
-        perItem.set(sourceKey, { sourceUrlKey: sourceKey, relativePath })
+        if (sourceKey) {
+          perItem.set(sourceKey, { sourceUrlKey: sourceKey, relativePath })
+        }
       } catch (error) {
         if (error instanceof ReadyMediaBlobReadError) {
           throw error

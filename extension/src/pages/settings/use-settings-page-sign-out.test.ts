@@ -19,7 +19,9 @@ const setSyncEnabledMock = vi.hoisted(() => vi.fn())
 const assembleBackupMock = vi.hoisted(() => vi.fn())
 const downloadBackupMock = vi.hoisted(() => vi.fn())
 const assembleSignOutZipMock = vi.hoisted(() => vi.fn())
-const saveBinaryFileMock = vi.hoisted(() => vi.fn())
+const acquireSaveFilePickerHandleMock = vi.hoisted(() => vi.fn())
+const writeBytesToSaveFileHandleMock = vi.hoisted(() => vi.fn())
+const triggerBinaryDownloadMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   ackPrivacyNotice: vi.fn(),
@@ -64,7 +66,8 @@ vi.mock('@/application/capture/assemble-local-memory-export', () => ({
 }))
 
 vi.mock('@/application/capture/assemble-sign-out-preservation-export', () => ({
-  assembleSignOutPreservationZip: (...args: unknown[]) => assembleSignOutZipMock(...args)
+  assembleSignOutPreservationZip: (...args: unknown[]) => assembleSignOutZipMock(...args),
+  signOutPreservationZipFilename: () => 'yiveno-sign-out-preservation.zip'
 }))
 
 vi.mock('@/infrastructure/browser/download-local-memory-envelope', () => ({
@@ -73,7 +76,9 @@ vi.mock('@/infrastructure/browser/download-local-memory-envelope', () => ({
 }))
 
 vi.mock('@/infrastructure/browser/save-binary-file', () => ({
-  saveBinaryFile: (...args: unknown[]) => saveBinaryFileMock(...args)
+  acquireSaveFilePickerHandle: (...args: unknown[]) => acquireSaveFilePickerHandleMock(...args),
+  writeBytesToSaveFileHandle: (...args: unknown[]) => writeBytesToSaveFileHandleMock(...args),
+  triggerBinaryDownload: (...args: unknown[]) => triggerBinaryDownloadMock(...args)
 }))
 
 vi.mock('@/infrastructure/i18n/t', () => ({
@@ -237,6 +242,10 @@ describe('退出弹窗三分支', () => {
     setSyncEnabledMock.mockReset()
     assembleBackupMock.mockReset()
     downloadBackupMock.mockReset()
+    assembleSignOutZipMock.mockReset()
+    acquireSaveFilePickerHandleMock.mockReset()
+    writeBytesToSaveFileHandleMock.mockReset()
+    triggerBinaryDownloadMock.mockReset()
 
     fetchAuthStateMock.mockResolvedValue(okAuthState())
     fetchLoginMigrationStatusMock.mockResolvedValue({
@@ -312,6 +321,13 @@ describe('退出弹窗三分支', () => {
       })
     )
     fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+    acquireSaveFilePickerHandleMock.mockResolvedValue({
+      kind: 'handle',
+      handle: {
+        createWritable: async () => ({ write: async () => undefined, close: async () => undefined })
+      },
+      mimeType: 'application/zip'
+    })
     assembleSignOutZipMock.mockRejectedValue(new Error('export boom'))
 
     harness = mountPage()
@@ -328,6 +344,7 @@ describe('退出弹窗三分支', () => {
     )
 
     await harness.api.runSignOutExportThenClear()
+    expect(acquireSaveFilePickerHandleMock).toHaveBeenCalled()
     expect(authSignOutMock).not.toHaveBeenCalled()
     expect(harness.api.signedIn.value).toBe(true)
     expect(harness.api.signOutError.value).toBe('settings_sign_out_export_failed')
@@ -375,20 +392,57 @@ describe('退出弹窗三分支', () => {
       okSyncStatus({ pendingPushCount: 1, localProfileSyncableCount: 0 })
     )
     fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
-    assembleSignOutZipMock.mockResolvedValue({
-      zipBytes: new Uint8Array([1, 2, 3]),
-      filename: 'yiveno-sign-out-preservation.zip',
-      manifest: { assetCount: 0 }
-    })
-    saveBinaryFileMock.mockResolvedValue({ kind: 'cancelled' })
+    acquireSaveFilePickerHandleMock.mockResolvedValue({ kind: 'cancelled' })
 
     harness = mountPage()
     harness.api.signedIn.value = true
     await harness.api.openSignOutDialog()
     await harness.api.runSignOutExportThenClear()
 
+    expect(assembleSignOutZipMock).not.toHaveBeenCalled()
     expect(authSignOutMock).not.toHaveBeenCalled()
     expect(harness.api.signOutError.value).toBe('settings_sign_out_export_cancelled')
+  })
+
+  it('先取 handle 再组装；写入成功后清空', async () => {
+    const callOrder: string[] = []
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({ pendingPushCount: 1, localProfileSyncableCount: 0 })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: false } })
+    acquireSaveFilePickerHandleMock.mockImplementation(async () => {
+      callOrder.push('acquire')
+      return {
+        kind: 'handle',
+        handle: {
+          createWritable: async () => ({
+            write: async () => undefined,
+            close: async () => undefined
+          })
+        },
+        mimeType: 'application/zip'
+      }
+    })
+    assembleSignOutZipMock.mockImplementation(async () => {
+      callOrder.push('assemble')
+      return {
+        zipBytes: new Uint8Array([1, 2, 3]),
+        filename: 'yiveno-sign-out-preservation.zip',
+        manifest: { assetCount: 0 }
+      }
+    })
+    writeBytesToSaveFileHandleMock.mockImplementation(async () => {
+      callOrder.push('write')
+      return { kind: 'saved_via_picker' }
+    })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    await harness.api.runSignOutExportThenClear()
+
+    expect(callOrder).toEqual(['acquire', 'assemble', 'write'])
+    expect(authSignOutMock).toHaveBeenCalledWith('clear_local')
   })
 
   it('同步后复查计数非零不清空', async () => {

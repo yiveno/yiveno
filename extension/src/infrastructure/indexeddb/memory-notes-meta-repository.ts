@@ -14,6 +14,7 @@ import {
   type MemoryNotesMeta
 } from '@/infrastructure/indexeddb/memory-notes-types'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -313,6 +314,12 @@ export class MemoryNotesMetaRepository {
       hitKeys: Object.keys(remappedHits).length
     })
     return 1
+  }
+
+  /** 全表去重 ownerId（孤儿盘点；主键即 ownerId）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(MEMORY_NOTES_META_STORE, { keyPathIsOwnerId: true })
   }
 }
 

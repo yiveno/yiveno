@@ -17,6 +17,7 @@ import {
   buildMemoryNoteId,
   parsePropositionIndexFromNoteId
 } from '@/infrastructure/indexeddb/memory-notes-types'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -248,6 +249,12 @@ export class MemoryNoteEmbeddingRepository {
         return remapped
       }
     )
+  }
+
+  /** 全表去重 ownerId（孤儿盘点）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(MEMORY_NOTE_EMBEDDING_STORE)
   }
 }
 

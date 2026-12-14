@@ -251,6 +251,72 @@ describe('assembleSignOutPreservationZip', () => {
     expect(manifest.assetCount).toBe(1)
   })
 
+  it('ready ref sourceUrl 无 match key 时保全 zip 仍含图且 media-index 对齐', async () => {
+    const accountExcerpt = excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId)
+    listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+      if (ownerId === accountId) return [accountExcerpt]
+      return []
+    })
+    // 空白 sourceUrl：schema 仍过 min(1)，但 mediaUrlMatchKey 为空
+    listRefsByItemMock.mockResolvedValue([
+      {
+        id: `${accountId}\0${accountExcerpt.id}\0k1`,
+        ownerId: accountId,
+        memoryItemId: accountExcerpt.id,
+        refKey: 'k1',
+        sourceKind: 'markdown_image',
+        sourceUrl: '   ',
+        sourceUrlHash: 'h',
+        urlLooksSigned: false,
+        alt: '',
+        status: 'ready',
+        blobSha256: sha,
+        failureCode: null,
+        firstFrameOnly: false,
+        attemptCount: 1,
+        lastAttemptAt: '2026-01-01T00:00:00.000Z',
+        nextRetryAt: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z'
+      }
+    ])
+    const bytes = new Uint8Array([9, 8, 7, 6])
+    getBlobMock.mockResolvedValue({
+      id: `${accountId}\0${sha}`,
+      ownerId: accountId,
+      sha256: sha,
+      mimeType: 'image/png',
+      byteSize: 4,
+      width: 10,
+      height: 10,
+      originalByteSize: 4,
+      originalMimeType: 'image/png',
+      encodedKind: 'original',
+      isAnimated: false,
+      hasAlpha: false,
+      thumbByteSize: 0,
+      thumbWidth: 0,
+      thumbHeight: 0,
+      thumbMimeType: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastAccessedAt: '2026-01-01T00:00:00.000Z',
+      bytes: bytes.buffer,
+      thumbBytes: null
+    })
+
+    const result = await assembleSignOutPreservationZip()
+    const entries = readZipStore(result.zipBytes)
+    const assetEntry = entries.find(e => e.path.startsWith('assets/'))
+    expect(assetEntry).toBeTruthy()
+    expect(result.manifest.assetCount).toBe(1)
+
+    const mediaIndex = JSON.parse(
+      new TextDecoder().decode(entries.find(e => e.path === 'media-index.json')!.bytes)
+    ) as Array<{ relativePath: string }>
+    expect(mediaIndex).toHaveLength(1)
+    expect(mediaIndex[0]?.relativePath).toBe(assetEntry!.path)
+  })
+
   it('ready blob 读取失败 → 导出失败', async () => {
     const accountExcerpt = excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId)
     listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {

@@ -8,6 +8,7 @@ import {
 } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import {
   PortraitTombstoneRecordSchema,
   buildPortraitTombstoneId,
@@ -212,6 +213,12 @@ export class PortraitTombstonesRepository {
         return remapped
       }
     )
+  }
+
+  /** 全表去重 ownerId（孤儿盘点）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(PORTRAIT_TOMBSTONES_STORE)
   }
 }
 

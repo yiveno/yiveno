@@ -24,6 +24,7 @@ const {
   listPrefDistinctOwnerIdsMock,
   listFactDistinctOwnerIdsMock,
   listMediaDistinctOwnerIdsMock,
+  emptyDistinctOwnersMock,
   putPreferencesManyMock,
   putPortraitFactsManyMock,
   putPortraitTombstonesManyMock,
@@ -51,6 +52,7 @@ const {
   listPrefDistinctOwnerIdsMock: vi.fn(),
   listFactDistinctOwnerIdsMock: vi.fn(),
   listMediaDistinctOwnerIdsMock: vi.fn(),
+  emptyDistinctOwnersMock: vi.fn(async () => []),
   putPreferencesManyMock: vi.fn(),
   putPortraitFactsManyMock: vi.fn(),
   putPortraitTombstonesManyMock: vi.fn(),
@@ -69,7 +71,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     listOwnerBucketSummaries: listOwnerBucketSummariesMock,
     listAllByOwnerId: listAllByOwnerIdMock,
-    putMany: putManyMock
+    putMany: putManyMock,
+    listDistinctExcerptDedupeMetaOwnerIds: emptyDistinctOwnersMock
   }
 }))
 
@@ -78,14 +81,16 @@ vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
     countByOwner: countByOwnerMock,
     listByOwnerUpdated: listByOwnerUpdatedMock,
     getById: getByIdMock,
-    putNoteRecord: putNoteRecordMock
+    putNoteRecord: putNoteRecordMock,
+    listDistinctOwnerIds: emptyDistinctOwnersMock
   }
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
   memoryNotesMetaRepository: {
     getMeta: getMetaMock,
-    putMeta: putMetaMock
+    putMeta: putMetaMock,
+    listDistinctOwnerIds: emptyDistinctOwnersMock
   }
 }))
 
@@ -133,7 +138,8 @@ vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
     listByOwner: listPortraitTombstonesByOwnerMock,
     getById: getPortraitTombstoneByIdMock,
     putMany: putPortraitTombstonesManyMock,
-    deleteById: vi.fn(async () => true)
+    deleteById: vi.fn(async () => true),
+    listDistinctOwnerIds: emptyDistinctOwnersMock
   }
 }))
 
@@ -142,6 +148,28 @@ vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
     listDistinctOwnerIds: listMediaDistinctOwnerIdsMock,
     releaseMediaForMemoryItems: vi.fn(async () => undefined)
   }
+}))
+
+vi.mock('@/infrastructure/indexeddb/behavior-stats-repository', () => ({
+  behaviorStatsRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+}))
+vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
+  keywordIndexRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+}))
+vi.mock('@/infrastructure/indexeddb/page-preview-repository', () => ({
+  pagePreviewRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+}))
+vi.mock('@/infrastructure/indexeddb/region-preview-repository', () => ({
+  regionPreviewRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+}))
+vi.mock('@/infrastructure/indexeddb/memory-link-status-repository', () => ({
+  memoryLinkStatusRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+}))
+vi.mock('@/infrastructure/indexeddb/dreaming-duplicate-group-repository', () => ({
+  dreamingDuplicateGroupRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
+}))
+vi.mock('@/infrastructure/indexeddb/memory-note-embedding-repository', () => ({
+  memoryNoteEmbeddingRepository: { listDistinctOwnerIds: emptyDistinctOwnersMock }
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({

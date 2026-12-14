@@ -6,9 +6,14 @@ vi.mock('@/infrastructure/browser/clipboard-and-download', () => ({
   downloadBinaryFile: (...args: unknown[]) => downloadBinaryFileMock(...args)
 }))
 
-import { saveBinaryFile } from '@/infrastructure/browser/save-binary-file'
+import {
+  acquireSaveFilePickerHandle,
+  saveBinaryFile,
+  triggerBinaryDownload,
+  writeBytesToSaveFileHandle
+} from '@/infrastructure/browser/save-binary-file'
 
-describe('saveBinaryFile', () => {
+describe('saveBinaryFile / acquire / write', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
@@ -55,5 +60,37 @@ describe('saveBinaryFile', () => {
     })
     expect(result).toEqual({ kind: 'download_triggered' })
     expect(downloadBinaryFileMock).toHaveBeenCalled()
+  })
+
+  it('acquire 只取 handle 不写字节', async () => {
+    const write = vi.fn()
+    const handle = {
+      createWritable: async () => ({ write, close: async () => undefined })
+    }
+    vi.stubGlobal('window', {
+      showSaveFilePicker: vi.fn(async () => handle)
+    })
+
+    const acquired = await acquireSaveFilePickerHandle({ filename: 'a.zip' })
+    expect(acquired.kind).toBe('handle')
+    expect(write).not.toHaveBeenCalled()
+
+    if (acquired.kind === 'handle') {
+      const written = await writeBytesToSaveFileHandle(acquired.handle, new Uint8Array([1, 2]))
+      expect(written).toEqual({ kind: 'saved_via_picker' })
+      expect(write).toHaveBeenCalled()
+    }
+  })
+
+  it('acquire 不可用 → unavailable；triggerBinaryDownload 三态', async () => {
+    vi.stubGlobal('window', {})
+    const acquired = await acquireSaveFilePickerHandle({ filename: 'a.zip' })
+    expect(acquired).toEqual({ kind: 'unavailable' })
+
+    const triggered = triggerBinaryDownload({
+      filename: 'a.zip',
+      bytes: new Uint8Array([1])
+    })
+    expect(triggered).toEqual({ kind: 'download_triggered' })
   })
 })

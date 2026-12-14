@@ -9,6 +9,7 @@ import {
   MemoryLinkStatusRecordSchema,
   type MemoryLinkStatusRecord
 } from '@/infrastructure/indexeddb/memory-link-status-types'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -187,6 +188,12 @@ export class MemoryLinkStatusRepository {
         return deleted
       }
     )
+  }
+
+  /** 全表去重 ownerId（孤儿盘点）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(MEMORY_LINK_STATUS_STORE)
   }
 }
 

@@ -6,14 +6,36 @@ const {
   listOwnerBucketSummariesMock,
   listPrefOwnersMock,
   listFactOwnersMock,
-  listMediaOwnersMock
+  listMediaOwnersMock,
+  listNoteOwnersMock,
+  listNoteMetaOwnersMock,
+  listTombstoneOwnersMock,
+  listBehaviorOwnersMock,
+  listKeywordOwnersMock,
+  listPagePreviewOwnersMock,
+  listRegionPreviewOwnersMock,
+  listLinkStatusOwnersMock,
+  listDreamingOwnersMock,
+  listNoteEmbeddingOwnersMock,
+  listDedupeMetaOwnersMock
 } = vi.hoisted(() => ({
   getOrCreateLocalProfileMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
   listOwnerBucketSummariesMock: vi.fn(),
   listPrefOwnersMock: vi.fn(),
   listFactOwnersMock: vi.fn(),
-  listMediaOwnersMock: vi.fn()
+  listMediaOwnersMock: vi.fn(),
+  listNoteOwnersMock: vi.fn(),
+  listNoteMetaOwnersMock: vi.fn(),
+  listTombstoneOwnersMock: vi.fn(),
+  listBehaviorOwnersMock: vi.fn(),
+  listKeywordOwnersMock: vi.fn(),
+  listPagePreviewOwnersMock: vi.fn(),
+  listRegionPreviewOwnersMock: vi.fn(),
+  listLinkStatusOwnersMock: vi.fn(),
+  listDreamingOwnersMock: vi.fn(),
+  listNoteEmbeddingOwnersMock: vi.fn(),
+  listDedupeMetaOwnersMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -23,7 +45,8 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
-    listOwnerBucketSummaries: listOwnerBucketSummariesMock
+    listOwnerBucketSummaries: listOwnerBucketSummariesMock,
+    listDistinctExcerptDedupeMetaOwnerIds: listDedupeMetaOwnersMock
   }
 }))
 
@@ -45,6 +68,66 @@ vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/indexeddb/memory-notes-repository', () => ({
+  memoryNotesRepository: {
+    listDistinctOwnerIds: listNoteOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-notes-meta-repository', () => ({
+  memoryNotesMetaRepository: {
+    listDistinctOwnerIds: listNoteMetaOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/portrait-tombstones-repository', () => ({
+  portraitTombstonesRepository: {
+    listDistinctOwnerIds: listTombstoneOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/behavior-stats-repository', () => ({
+  behaviorStatsRepository: {
+    listDistinctOwnerIds: listBehaviorOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
+  keywordIndexRepository: {
+    listDistinctOwnerIds: listKeywordOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/page-preview-repository', () => ({
+  pagePreviewRepository: {
+    listDistinctOwnerIds: listPagePreviewOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/region-preview-repository', () => ({
+  regionPreviewRepository: {
+    listDistinctOwnerIds: listRegionPreviewOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-link-status-repository', () => ({
+  memoryLinkStatusRepository: {
+    listDistinctOwnerIds: listLinkStatusOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/dreaming-duplicate-group-repository', () => ({
+  dreamingDuplicateGroupRepository: {
+    listDistinctOwnerIds: listDreamingOwnersMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-note-embedding-repository', () => ({
+  memoryNoteEmbeddingRepository: {
+    listDistinctOwnerIds: listNoteEmbeddingOwnersMock
+  }
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -57,6 +140,25 @@ const localProfileId = '11111111-1111-4111-8111-111111111111'
 const accountId = '22222222-2222-4222-8222-222222222222'
 const orphanId = '33333333-3333-4333-8333-333333333333'
 const mediaOnlyOrphanId = '44444444-4444-4444-8444-444444444444'
+const notesOnlyOrphanId = '55555555-5555-4555-8555-555555555555'
+const behaviorOnlyOrphanId = '66666666-6666-4666-8666-666666666666'
+
+function stubEmptyDistinctOwners() {
+  listPrefOwnersMock.mockResolvedValue([])
+  listFactOwnersMock.mockResolvedValue([])
+  listMediaOwnersMock.mockResolvedValue([])
+  listNoteOwnersMock.mockResolvedValue([])
+  listNoteMetaOwnersMock.mockResolvedValue([])
+  listTombstoneOwnersMock.mockResolvedValue([])
+  listBehaviorOwnersMock.mockResolvedValue([])
+  listKeywordOwnersMock.mockResolvedValue([])
+  listPagePreviewOwnersMock.mockResolvedValue([])
+  listRegionPreviewOwnersMock.mockResolvedValue([])
+  listLinkStatusOwnersMock.mockResolvedValue([])
+  listDreamingOwnersMock.mockResolvedValue([])
+  listNoteEmbeddingOwnersMock.mockResolvedValue([])
+  listDedupeMetaOwnersMock.mockResolvedValue([])
+}
 
 describe('orphan-owner-buckets', () => {
   beforeEach(() => {
@@ -69,9 +171,7 @@ describe('orphan-owner-buckets', () => {
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
     })
-    listPrefOwnersMock.mockResolvedValue([])
-    listFactOwnersMock.mockResolvedValue([])
-    listMediaOwnersMock.mockResolvedValue([])
+    stubEmptyDistinctOwners()
   })
 
   it('盘点时排除当前账号与 localProfile', async () => {
@@ -115,5 +215,30 @@ describe('orphan-owner-buckets', () => {
     expect(summary.orphanBucketCount).toBe(1)
     expect(summary.orphanActiveCount).toBe(0)
     expect(summary.orphanTotalCount).toBe(0)
+  })
+
+  it('仅有 notes 残留的 owner 仍进 orphanOwnerIds', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: localProfileId, activeCount: 0, totalCount: 0 },
+      { ownerId: accountId, activeCount: 0, totalCount: 0 }
+    ])
+    listNoteOwnersMock.mockResolvedValue([notesOnlyOrphanId])
+
+    const summary = await summarizeOrphanOwnerBuckets()
+    expect(summary.orphanOwnerIds).toContain(notesOnlyOrphanId)
+    expect(summary.orphanBucketCount).toBe(1)
+    expect(summary.orphanActiveCount).toBe(0)
+  })
+
+  it('仅有 behaviorStats 残留的 owner 仍进 orphanOwnerIds', async () => {
+    listOwnerBucketSummariesMock.mockResolvedValue([
+      { ownerId: localProfileId, activeCount: 0, totalCount: 0 },
+      { ownerId: accountId, activeCount: 0, totalCount: 0 }
+    ])
+    listBehaviorOwnersMock.mockResolvedValue([behaviorOnlyOrphanId])
+
+    const summary = await summarizeOrphanOwnerBuckets()
+    expect(summary.orphanOwnerIds).toContain(behaviorOnlyOrphanId)
+    expect(summary.orphanBucketCount).toBe(1)
   })
 })

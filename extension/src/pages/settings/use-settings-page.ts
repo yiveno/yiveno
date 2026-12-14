@@ -77,7 +77,10 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
-import { assembleSignOutPreservationZip } from '@/application/capture/assemble-sign-out-preservation-export'
+import {
+  assembleSignOutPreservationZip,
+  signOutPreservationZipFilename
+} from '@/application/capture/assemble-sign-out-preservation-export'
 import { LocalMemoryImportError } from '@/application/capture/import-local-memory-service'
 import { importSignOutPreservationZip } from '@/application/capture/import-sign-out-preservation-zip'
 import type { DualThreadAggregateSketch } from '@/core/recall/dual-thread/dual-thread-aggregate'
@@ -126,7 +129,11 @@ import {
   downloadLocalMemoryBackup,
   localMemoryBackupFilename
 } from '@/infrastructure/browser/download-local-memory-envelope'
-import { saveBinaryFile } from '@/infrastructure/browser/save-binary-file'
+import {
+  acquireSaveFilePickerHandle,
+  triggerBinaryDownload,
+  writeBytesToSaveFileHandle
+} from '@/infrastructure/browser/save-binary-file'
 import { getWebsiteBaseUrl } from '@/infrastructure/browser/website-page'
 import { readContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
@@ -2739,7 +2746,7 @@ export function useSettingsPage() {
     await confirmSignOutClear()
   }
 
-  /** 导出后退出：zip 含两桶 + 图片；保存取消/失败/未确认均不清空。 */
+  /** 导出后退出：先取保存 handle（保 user activation），再组装 zip 写入；取消/失败不清空。 */
   async function runSignOutExportThenClear(): Promise<void> {
     if (
       signingOut.value ||
@@ -2753,24 +2760,46 @@ export function useSettingsPage() {
     signOutProgressLabel.value = t('settings_sign_out_exporting')
     signOutError.value = ''
     try {
-      const packed = await assembleSignOutPreservationZip()
-      const saveResult = await saveBinaryFile({
-        filename: packed.filename,
-        bytes: packed.zipBytes,
+      // 须在点击手势内先取 handle；大库组装不得抢在 picker 之前
+      const filename = signOutPreservationZipFilename()
+      const acquired = await acquireSaveFilePickerHandle({
+        filename,
         mimeType: 'application/zip'
       })
-      if (saveResult.kind === 'cancelled') {
+      if (acquired.kind === 'cancelled') {
         signOutError.value = t('settings_sign_out_export_cancelled')
         return
       }
-      if (saveResult.kind === 'failed') {
+      if (acquired.kind === 'failed') {
         signOutError.value = t('settings_sign_out_export_failed')
         return
       }
-      if (saveResult.kind === 'download_triggered') {
+
+      const packed = await assembleSignOutPreservationZip()
+
+      if (acquired.kind === 'unavailable') {
+        const downloadResult = triggerBinaryDownload({
+          filename: packed.filename,
+          bytes: packed.zipBytes,
+          mimeType: 'application/zip'
+        })
+        if (downloadResult.kind === 'failed') {
+          signOutError.value = t('settings_sign_out_export_failed')
+          return
+        }
         // 触发下载 ≠ 导出成功；等用户确认已保存
         signOutExportAwaitingSaveConfirm.value = true
         signOutProgressLabel.value = ''
+        return
+      }
+
+      const writeResult = await writeBytesToSaveFileHandle(acquired.handle, packed.zipBytes)
+      if (writeResult.kind === 'cancelled') {
+        signOutError.value = t('settings_sign_out_export_cancelled')
+        return
+      }
+      if (writeResult.kind === 'failed') {
+        signOutError.value = t('settings_sign_out_export_failed')
         return
       }
       // saved_via_picker：写完才继续清空

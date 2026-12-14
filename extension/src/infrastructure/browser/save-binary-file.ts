@@ -1,6 +1,6 @@
 /**
  * 二进制保存：优先 File System Access API；不可用时回退触发下载。
- * 退出保全 zip 用：选位置并写完才算保存成功；用户取消不算成功。
+ * 退出保全 zip：须在 user activation 内先取 handle，再组装字节写入。
  */
 
 import { downloadBinaryFile } from '@/infrastructure/browser/clipboard-and-download'
@@ -11,12 +11,19 @@ export type SaveBinaryFileResult =
   | { kind: 'cancelled' } // 用户取消选位置
   | { kind: 'failed'; error: string } // 写入失败
 
-type SaveFilePickerHandle = {
+export type SaveFilePickerHandle = {
   createWritable: () => Promise<{
     write: (data: BufferSource | Blob) => Promise<void>
     close: () => Promise<void>
   }>
 }
+
+/** 取 handle 阶段结果（尚未写入字节）。 */
+export type AcquireSaveFilePickerResult =
+  | { kind: 'handle'; handle: SaveFilePickerHandle; mimeType: string }
+  | { kind: 'unavailable' } // 无 showSaveFilePicker
+  | { kind: 'cancelled' }
+  | { kind: 'failed'; error: string }
 
 type WindowWithSavePicker = Window & {
   showSaveFilePicker?: (options?: {
@@ -36,51 +43,74 @@ function isAbortError(error: unknown): boolean {
 }
 
 /**
- * 保存二进制文件。
- * picker 可用 → 用户选位置并写入；取消返回 cancelled。
- * picker 不可用 → 触发下载并返回 download_triggered（调用方须等用户确认已保存）。
+ * 在用户手势同步前缀内调用：只取保存 handle，不写字节。
+ * 不可用 → unavailable（调用方组装后再走下载回退）。
  */
-export async function saveBinaryFile(input: {
+export async function acquireSaveFilePickerHandle(input: {
+  filename: string
+  mimeType?: string
+}): Promise<AcquireSaveFilePickerResult> {
+  const mimeType = input.mimeType ?? 'application/zip'
+  const win = window as WindowWithSavePicker
+  if (typeof win.showSaveFilePicker !== 'function') {
+    return { kind: 'unavailable' }
+  }
+  try {
+    const handle = await win.showSaveFilePicker({
+      suggestedName: input.filename,
+      types: [
+        {
+          description: 'ZIP',
+          accept: { [mimeType]: ['.zip'] }
+        }
+      ]
+    })
+    return { kind: 'handle', handle, mimeType }
+  } catch (error) {
+    if (isAbortError(error)) {
+      return { kind: 'cancelled' }
+    }
+    return {
+      kind: 'failed',
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+}
+
+/** 向已取得的 handle 写入字节并关闭。 */
+export async function writeBytesToSaveFileHandle(
+  handle: SaveFilePickerHandle,
+  bytes: Uint8Array
+): Promise<SaveBinaryFileResult> {
+  try {
+    const writable = await handle.createWritable()
+    const copy = new Uint8Array(bytes.byteLength)
+    copy.set(bytes)
+    await writable.write(copy)
+    await writable.close()
+    return { kind: 'saved_via_picker' }
+  } catch (error) {
+    if (isAbortError(error)) {
+      return { kind: 'cancelled' }
+    }
+    return {
+      kind: 'failed',
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+}
+
+/** 无 picker 时触发浏览器下载（须 UI 二次确认已保存）。 */
+export function triggerBinaryDownload(input: {
   filename: string
   bytes: Uint8Array
   mimeType?: string
-}): Promise<SaveBinaryFileResult> {
-  const mimeType = input.mimeType ?? 'application/zip'
-  const win = window as WindowWithSavePicker
-  if (typeof win.showSaveFilePicker === 'function') {
-    try {
-      const handle = await win.showSaveFilePicker({
-        suggestedName: input.filename,
-        types: [
-          {
-            description: 'ZIP',
-            accept: { [mimeType]: ['.zip'] }
-          }
-        ]
-      })
-      const writable = await handle.createWritable()
-      // 拷贝一份再写，避免 SharedArrayBuffer / 视图偏移问题
-      const copy = new Uint8Array(input.bytes.byteLength)
-      copy.set(input.bytes)
-      await writable.write(copy)
-      await writable.close()
-      return { kind: 'saved_via_picker' }
-    } catch (error) {
-      if (isAbortError(error)) {
-        return { kind: 'cancelled' }
-      }
-      return {
-        kind: 'failed',
-        error: error instanceof Error ? error.message : String(error)
-      }
-    }
-  }
-
+}): SaveBinaryFileResult {
   try {
     downloadBinaryFile({
       filename: input.filename,
       bytes: input.bytes,
-      mimeType
+      mimeType: input.mimeType ?? 'application/zip'
     })
     return { kind: 'download_triggered' }
   } catch (error) {
@@ -89,4 +119,29 @@ export async function saveBinaryFile(input: {
       error: error instanceof Error ? error.message : String(error)
     }
   }
+}
+
+/**
+ * 一次性保存（测试 / 小文件兼容）：有 picker 则取 handle 并写入；否则下载。
+ * 大库路径请用 acquire → 组装 → write / triggerDownload，以免吃掉 user activation。
+ */
+export async function saveBinaryFile(input: {
+  filename: string
+  bytes: Uint8Array
+  mimeType?: string
+}): Promise<SaveBinaryFileResult> {
+  const acquired = await acquireSaveFilePickerHandle({
+    filename: input.filename,
+    ...(input.mimeType !== undefined ? { mimeType: input.mimeType } : {})
+  })
+  if (acquired.kind === 'cancelled') {
+    return { kind: 'cancelled' }
+  }
+  if (acquired.kind === 'failed') {
+    return { kind: 'failed', error: acquired.error }
+  }
+  if (acquired.kind === 'unavailable') {
+    return triggerBinaryDownload(input)
+  }
+  return writeBytesToSaveFileHandle(acquired.handle, input.bytes)
 }

@@ -40,6 +40,7 @@ import {
   MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE
 } from '@/infrastructure/indexeddb/memory-owner-type-scan'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import { buildCaptureDreamingPreprocess } from '@/core/dreaming/capture-dreaming-preprocess'
 import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
@@ -1332,6 +1333,12 @@ export class MemoryItemRepository {
         totalCount: counts.totalCount
       }))
     })
+  }
+
+  /** 摘录去重 meta 表去重 ownerId（孤儿盘点；主键即 ownerId）。 */
+  async listDistinctExcerptDedupeMetaOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(EXCERPT_DEDUPE_META_STORE, { keyPathIsOwnerId: true })
   }
 
   /**

@@ -1,6 +1,7 @@
 /**
  * 退出保全 zip 恢复：读 backup.json → 既有 Backup 导入；读 media-index + assets → 媒体表。
  * 无法恢复的引用在结果中明示，不静默宣称完整。
+ * manifest / media-index 非法 JSON 记 unresolved 并继续，不在 Backup 已落后整单抛错。
  */
 
 import { z } from 'zod'
@@ -11,6 +12,7 @@ import {
   importLocalMemoryBackup,
   type LocalMemoryImportResult
 } from '@/application/capture/import-local-memory-service'
+import { sha256HexOfBytes } from '@/core/excerpt-format/sha256-hex'
 import { readZipStore } from '@/core/common/zip-store'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import {
@@ -61,13 +63,18 @@ export type ImportSignOutPreservationZipResult = LocalMemoryImportResult & {
   manifest: SignOutPreservationManifest | null
 }
 
-function decodeUtf8Json(bytes: Uint8Array): unknown {
-  return JSON.parse(new TextDecoder().decode(bytes)) as unknown
+/** 安全解析 UTF-8 JSON；失败返回 null（不抛）。 */
+function tryDecodeUtf8Json(bytes: Uint8Array): unknown | null {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
+  } catch {
+    return null
+  }
 }
 
 /**
  * 从保全 zip 恢复 Backup + 媒体。
- * 无 backup.json → 失败；媒体失败记入 unresolved，不整单翻车（Backup 已落）。
+ * 无 backup.json → 失败；媒体 / 侧车 JSON 失败记入 unresolved，不整单翻车（Backup 已落）。
  */
 export async function importSignOutPreservationZip(
   zipBytes: Uint8Array
@@ -90,14 +97,31 @@ export async function importSignOutPreservationZip(
     const unresolvedImageRefs: ImportSignOutPreservationZipResult['unresolvedImageRefs'] = []
     const manifestBytes = byPath.get('manifest.json')
     if (manifestBytes) {
-      const parsedManifest = manifestSchema.safeParse(decodeUtf8Json(manifestBytes))
-      if (parsedManifest.success) {
-        manifest = parsedManifest.data
-        unresolvedImageRefs.push(...parsedManifest.data.missingImageRefs)
-      } else {
-        logger.warn('Import', '保全 zip manifest 无法解析，继续恢复 Backup', {
-          issues: parsedManifest.error.issues.slice(0, 3)
+      const rawManifest = tryDecodeUtf8Json(manifestBytes)
+      if (rawManifest == null) {
+        logger.warn('Import', '保全 zip manifest 非法 JSON，继续恢复')
+        unresolvedImageRefs.push({
+          ownerId: '',
+          memoryItemId: '',
+          refId: 'manifest.json',
+          reason: 'manifest_json_invalid'
         })
+      } else {
+        const parsedManifest = manifestSchema.safeParse(rawManifest)
+        if (parsedManifest.success) {
+          manifest = parsedManifest.data
+          unresolvedImageRefs.push(...parsedManifest.data.missingImageRefs)
+        } else {
+          logger.warn('Import', '保全 zip manifest schema 失败，继续恢复', {
+            issues: parsedManifest.error.issues.slice(0, 3)
+          })
+          unresolvedImageRefs.push({
+            ownerId: '',
+            memoryItemId: '',
+            refId: 'manifest.json',
+            reason: 'manifest_schema_invalid'
+          })
+        }
       }
     }
 
@@ -105,86 +129,118 @@ export async function importSignOutPreservationZip(
     let skippedAssets = 0
     const mediaIndexBytes = byPath.get('media-index.json')
     if (mediaIndexBytes) {
-      const rawIndex = decodeUtf8Json(mediaIndexBytes)
-      const indexParsed = z.array(mediaIndexEntrySchema).safeParse(rawIndex)
-      if (!indexParsed.success) {
-        logger.warn('Import', '保全 zip media-index 无法解析', {
-          issues: indexParsed.error.issues.slice(0, 3)
+      const rawIndex = tryDecodeUtf8Json(mediaIndexBytes)
+      if (rawIndex == null) {
+        logger.warn('Import', '保全 zip media-index 非法 JSON，跳过媒体恢复')
+        skippedAssets += 1
+        unresolvedImageRefs.push({
+          ownerId: '',
+          memoryItemId: '',
+          refId: 'media-index.json',
+          reason: 'media_index_json_invalid'
         })
       } else {
-        const currentOwnerId = await getCurrentOwnerId()
-        for (const entry of indexParsed.data) {
-          const assetBytes = byPath.get(entry.relativePath)
-          if (!assetBytes) {
-            skippedAssets += 1
-            for (const ref of entry.refs) {
-              unresolvedImageRefs.push({
-                ownerId: currentOwnerId,
-                memoryItemId: ref.memoryItemId,
-                refId: ref.id,
-                reason: 'asset_bytes_missing'
-              })
+        const indexParsed = z.array(mediaIndexEntrySchema).safeParse(rawIndex)
+        if (!indexParsed.success) {
+          logger.warn('Import', '保全 zip media-index schema 失败', {
+            issues: indexParsed.error.issues.slice(0, 3)
+          })
+          skippedAssets += 1
+          unresolvedImageRefs.push({
+            ownerId: '',
+            memoryItemId: '',
+            refId: 'media-index.json',
+            reason: 'media_index_schema_invalid'
+          })
+        } else {
+          const currentOwnerId = await getCurrentOwnerId()
+          for (const entry of indexParsed.data) {
+            const assetBytes = byPath.get(entry.relativePath)
+            if (!assetBytes) {
+              skippedAssets += 1
+              for (const ref of entry.refs) {
+                unresolvedImageRefs.push({
+                  ownerId: currentOwnerId,
+                  memoryItemId: ref.memoryItemId,
+                  refId: ref.id,
+                  reason: 'asset_bytes_missing'
+                })
+              }
+              continue
             }
-            continue
-          }
-          if (assetBytes.byteLength !== entry.blob.byteSize) {
-            skippedAssets += 1
-            for (const ref of entry.refs) {
-              unresolvedImageRefs.push({
-                ownerId: currentOwnerId,
-                memoryItemId: ref.memoryItemId,
-                refId: ref.id,
-                reason: 'asset_byte_mismatch'
-              })
+            if (assetBytes.byteLength !== entry.blob.byteSize) {
+              skippedAssets += 1
+              for (const ref of entry.refs) {
+                unresolvedImageRefs.push({
+                  ownerId: currentOwnerId,
+                  memoryItemId: ref.memoryItemId,
+                  refId: ref.id,
+                  reason: 'asset_byte_mismatch'
+                })
+              }
+              continue
             }
-            continue
-          }
 
-          const buffer = assetBytes.buffer.slice(
-            assetBytes.byteOffset,
-            assetBytes.byteOffset + assetBytes.byteLength
-          ) as ArrayBuffer
+            const actualSha = await sha256HexOfBytes(assetBytes)
+            if (actualSha !== entry.blob.sha256) {
+              skippedAssets += 1
+              for (const ref of entry.refs) {
+                unresolvedImageRefs.push({
+                  ownerId: currentOwnerId,
+                  memoryItemId: ref.memoryItemId,
+                  refId: ref.id,
+                  reason: 'asset_sha256_mismatch'
+                })
+              }
+              continue
+            }
 
-          const blobRecord = {
-            ...entry.blob,
-            id: buildMemoryMediaBlobId(currentOwnerId, entry.blob.sha256),
-            ownerId: currentOwnerId,
-            bytes: buffer,
-            thumbBytes: null,
-            thumbByteSize: 0,
-            thumbWidth: 0,
-            thumbHeight: 0,
-            thumbMimeType: null,
-            lastAccessedAt: new Date().toISOString()
-          }
+            const buffer = assetBytes.buffer.slice(
+              assetBytes.byteOffset,
+              assetBytes.byteOffset + assetBytes.byteLength
+            ) as ArrayBuffer
 
-          const refs = entry.refs.map(ref => ({
-            ...ref,
-            id: buildMemoryMediaRefId(currentOwnerId, ref.memoryItemId, ref.refKey),
-            ownerId: currentOwnerId,
-            blobSha256: entry.blob.sha256,
-            status: 'ready' as const
-          }))
+            const blobRecord = {
+              ...entry.blob,
+              id: buildMemoryMediaBlobId(currentOwnerId, entry.blob.sha256),
+              ownerId: currentOwnerId,
+              bytes: buffer,
+              thumbBytes: null,
+              thumbByteSize: 0,
+              thumbWidth: 0,
+              thumbHeight: 0,
+              thumbMimeType: null,
+              lastAccessedAt: new Date().toISOString()
+            }
 
-          try {
-            await memoryMediaRepository.putBlobWithRefsAtomic({
-              blob: blobRecord,
-              refs
-            })
-            restoredAssets += 1
-          } catch (error) {
-            skippedAssets += 1
-            logger.warn('Import', '保全 zip 媒体落库失败', {
-              relativePath: entry.relativePath,
-              error: error instanceof Error ? error.message : String(error)
-            })
-            for (const ref of entry.refs) {
-              unresolvedImageRefs.push({
-                ownerId: currentOwnerId,
-                memoryItemId: ref.memoryItemId,
-                refId: ref.id,
-                reason: 'put_failed'
+            const refs = entry.refs.map(ref => ({
+              ...ref,
+              id: buildMemoryMediaRefId(currentOwnerId, ref.memoryItemId, ref.refKey),
+              ownerId: currentOwnerId,
+              blobSha256: entry.blob.sha256,
+              status: 'ready' as const
+            }))
+
+            try {
+              await memoryMediaRepository.putBlobWithRefsAtomic({
+                blob: blobRecord,
+                refs
               })
+              restoredAssets += 1
+            } catch (error) {
+              skippedAssets += 1
+              logger.warn('Import', '保全 zip 媒体落库失败', {
+                relativePath: entry.relativePath,
+                error: error instanceof Error ? error.message : String(error)
+              })
+              for (const ref of entry.refs) {
+                unresolvedImageRefs.push({
+                  ownerId: currentOwnerId,
+                  memoryItemId: ref.memoryItemId,
+                  refId: ref.id,
+                  reason: 'put_failed'
+                })
+              }
             }
           }
         }

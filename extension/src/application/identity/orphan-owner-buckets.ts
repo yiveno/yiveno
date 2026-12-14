@@ -8,9 +8,19 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
+import { behaviorStatsRepository } from '@/infrastructure/indexeddb/behavior-stats-repository'
+import { dreamingDuplicateGroupRepository } from '@/infrastructure/indexeddb/dreaming-duplicate-group-repository'
+import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-link-status-repository'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
+import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
+import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
+import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
+import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
+import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -35,28 +45,66 @@ export async function resolveKeptOwnerIds(): Promise<Set<string>> {
 }
 
 /**
- * 汇总全部 owner 键控存储出现过的 ownerId（memory / 偏好 / 画像 / 媒体）。
- * 无 memory_items 仅有媒体或偏好的残留也须进孤儿盘点。
+ * 汇总全部 owner 键控存储出现过的 ownerId。
+ * 无 memory_items 仅有 notes / behavior / 媒体等残留也须进孤儿盘点。
  */
 export async function listAllOwnerKeyedOwnerIds(): Promise<string[]> {
-  const [memorySummaries, prefOwners, factOwners, mediaOwners] = await Promise.all([
+  const [
+    memorySummaries,
+    prefOwners,
+    factOwners,
+    mediaOwners,
+    noteOwners,
+    noteMetaOwners,
+    tombstoneOwners,
+    behaviorOwners,
+    keywordOwners,
+    pagePreviewOwners,
+    regionPreviewOwners,
+    linkStatusOwners,
+    dreamingOwners,
+    noteEmbeddingOwners,
+    dedupeMetaOwners
+  ] = await Promise.all([
     memoryItemRepository.listOwnerBucketSummaries(),
     userPreferencesRepository.listDistinctOwnerIds(),
     portraitFactsRepository.listDistinctOwnerIds(),
-    memoryMediaRepository.listDistinctOwnerIds()
+    memoryMediaRepository.listDistinctOwnerIds(),
+    memoryNotesRepository.listDistinctOwnerIds(),
+    memoryNotesMetaRepository.listDistinctOwnerIds(),
+    portraitTombstonesRepository.listDistinctOwnerIds(),
+    behaviorStatsRepository.listDistinctOwnerIds(),
+    keywordIndexRepository.listDistinctOwnerIds(),
+    pagePreviewRepository.listDistinctOwnerIds(),
+    regionPreviewRepository.listDistinctOwnerIds(),
+    memoryLinkStatusRepository.listDistinctOwnerIds(),
+    dreamingDuplicateGroupRepository.listDistinctOwnerIds(),
+    memoryNoteEmbeddingRepository.listDistinctOwnerIds(),
+    memoryItemRepository.listDistinctExcerptDedupeMetaOwnerIds()
   ])
   const owners = new Set<string>()
   for (const row of memorySummaries) {
     owners.add(row.ownerId)
   }
-  for (const ownerId of prefOwners) {
-    owners.add(ownerId)
-  }
-  for (const ownerId of factOwners) {
-    owners.add(ownerId)
-  }
-  for (const ownerId of mediaOwners) {
-    owners.add(ownerId)
+  for (const list of [
+    prefOwners,
+    factOwners,
+    mediaOwners,
+    noteOwners,
+    noteMetaOwners,
+    tombstoneOwners,
+    behaviorOwners,
+    keywordOwners,
+    pagePreviewOwners,
+    regionPreviewOwners,
+    linkStatusOwners,
+    dreamingOwners,
+    noteEmbeddingOwners,
+    dedupeMetaOwners
+  ]) {
+    for (const ownerId of list) {
+      owners.add(ownerId)
+    }
   }
   return [...owners]
 }

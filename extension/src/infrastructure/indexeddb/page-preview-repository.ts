@@ -10,6 +10,7 @@ import {
   MEMORY_PAGE_PREVIEW_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
   PagePreviewMetaRowSchema,
@@ -490,6 +491,19 @@ export class PagePreviewRepository {
         return remapped
       }
     )
+  }
+
+  /**
+   * 全表去重 ownerId（孤儿盘点）。
+   * 合并预览行与 meta（仅有 meta 残留也须盘到）。
+   */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    const [fromRows, fromMeta] = await Promise.all([
+      listDistinctOwnerIdsFromStore(MEMORY_PAGE_PREVIEW_STORE),
+      listDistinctOwnerIdsFromStore(MEMORY_PAGE_PREVIEW_META_STORE, { keyPathIsOwnerId: true })
+    ])
+    return [...new Set([...fromRows, ...fromMeta])]
   }
 }
 

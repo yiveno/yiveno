@@ -9,6 +9,7 @@ import {
   MEMORY_REGION_PREVIEW_STORE
 } from '@/infrastructure/indexeddb/constants'
 import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
+import { listDistinctOwnerIdsFromStore } from '@/infrastructure/indexeddb/list-distinct-owner-ids'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
   REGION_PREVIEW_MAX_ENTRIES,
@@ -231,6 +232,12 @@ export class RegionPreviewRepository {
         return remapped
       }
     )
+  }
+
+  /** 全表去重 ownerId（孤儿盘点）。 */
+  async listDistinctOwnerIds(): Promise<string[]> {
+    await this.ensureReady()
+    return listDistinctOwnerIdsFromStore(MEMORY_REGION_PREVIEW_STORE)
   }
 }
 
