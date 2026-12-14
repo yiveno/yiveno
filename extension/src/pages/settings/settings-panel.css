@@ -135,11 +135,17 @@ button.settings-privacy-banner__link {
   outline-offset: 2px;
 }
 
-/** 设置页卡片纵向堆叠：块间距统一用 --space-md */
+/**
+ * 设置页卡片纵向堆叠。
+ * 含描边分组时用同源组间距 token（> 组内行距；容纳嵌边 label）。
+ */
 .settings-card-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: var(--app-outlined-group-gap, var(--space-md));
+
+  /* 首枚描边组 label 半高不被面板顶裁 */
+  padding-top: var(--app-outlined-group-label-overhang, 0);
 }
 
 /** 数据分区等：分组标题 + 单卡内多行（Meta 式分组，非单行散卡） */
@@ -149,14 +155,24 @@ button.settings-privacy-banner__link {
   gap: var(--space-2xs);
 }
 
-.settings-group__label {
-  margin: 0;
-  padding-inline: var(--space-md);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  letter-spacing: 0.02em;
-  color: var(--on-surface-muted);
+/**
+ * 有分区标题的组：Material outlined（同源 .app-outlined-group）。
+ * 组框最淡 --border；卡去外框防三层同强；卡内行分隔保留。
+ */
+.settings-group.app-outlined-group {
+  gap: 0;
+  padding-top: var(--space-sm);
+}
+
+.settings-group.app-outlined-group > .settings-group__card {
+  /* 去外框防与组框三层同强；抬升底保留；行分隔仍用 --border */
+  border: none;
+  border-radius: 0;
+  background: var(--surface-raised);
+}
+
+.settings-group.app-outlined-group:has(> .settings-group__card--danger) {
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
 }
 
 .settings-group__card {
@@ -933,18 +949,18 @@ button.settings-privacy-banner__link {
 .settings-language-fieldset {
   margin: 0;
   padding: 0;
-  border: none;
   min-inline-size: 0;
 }
 
-.settings-language-legend {
-  margin: 0 0 var(--space-sm);
-  padding: 0;
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  letter-spacing: 0.02em;
-  color: var(--on-surface-muted);
+/* 描边组内 legend：清浏览器默认 legend 浮动，走同源嵌边框 label */
+.settings-language-fieldset.app-outlined-group {
+  padding-top: var(--space-sm);
+}
+
+.settings-language-fieldset.app-outlined-group > .settings-group__card {
+  border: none;
+  border-radius: 0;
+  background: var(--surface-raised);
 }
 
 .settings-link-row {

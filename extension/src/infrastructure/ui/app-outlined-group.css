@@ -1,0 +1,43 @@
+/**
+ * Material outlined 分组容器（Settings 左栏导航组 / 右栏内容分区同源）。
+ * 组框 = 最淡 --border；label 嵌上边框，背景 --surface（深浅同构）。
+ */
+
+:root {
+  /* 组间距 > 组内行距（--space-2xs）；容纳相邻嵌边 label 半高 */
+  --app-outlined-group-gap: var(--space-md);
+
+  /* 嵌边 label 半高顶距，防 sticky / overflow 裁切 */
+  --app-outlined-group-label-overhang: calc(var(--text-caption) * var(--leading-snug) / 2);
+}
+
+.app-outlined-group {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: transparent;
+}
+
+/**
+ * 嵌上边框 label：左右呼吸 padding 遮断边框线；
+ * 背景取页面底色 token（勿写死色）。
+ */
+.app-outlined-group__label {
+  position: absolute;
+  top: 0;
+  left: calc(var(--space-sm) - var(--space-2xs));
+  z-index: 1;
+  margin: 0;
+  padding: 0 var(--space-2xs);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  letter-spacing: 0.02em;
+  color: var(--on-surface-muted);
+  background: var(--surface);
+  user-select: none;
+  pointer-events: none;
+  transform: translateY(-50%);
+}

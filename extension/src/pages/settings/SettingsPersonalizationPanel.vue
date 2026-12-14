@@ -72,6 +72,7 @@ import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
+import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
 defineOptions({ name: 'SettingsPersonalizationPanel' })
@@ -899,20 +900,24 @@ function toggleExpiredUnderstanding(): void {
 
     <div class="settings-card-stack" :aria-busy="loadState === 'loading'">
       <!-- 我的偏好（canonical 文本域） -->
-      <section class="settings-group" :aria-label="t('settings_personalization_block_notes')">
-        <div class="settings-personalization-title-row">
-          <h3 class="settings-group__label">{{ t('settings_personalization_block_notes') }}</h3>
-          <AppButton
-            type="button"
-            variant="text"
-            :disabled="loadState !== 'ready'"
-            :title="t('settings_personalization_import_open')"
-            :aria-label="t('settings_personalization_import_open')"
-            @click="openImportModal"
-          >
-            {{ t('settings_personalization_import_open') }}
-          </AppButton>
-        </div>
+      <section
+        class="settings-group app-outlined-group settings-personalization-notes-group"
+        :aria-label="t('settings_personalization_block_notes')"
+      >
+        <AppOutlinedGroupLabel>{{
+          t('settings_personalization_block_notes')
+        }}</AppOutlinedGroupLabel>
+        <AppButton
+          type="button"
+          class="settings-personalization-import-btn"
+          variant="text"
+          :disabled="loadState !== 'ready'"
+          :title="t('settings_personalization_import_open')"
+          :aria-label="t('settings_personalization_import_open')"
+          @click="openImportModal"
+        >
+          {{ t('settings_personalization_import_open') }}
+        </AppButton>
         <!-- 包裹层仅相对定位：无卡片边框/内边距；边框只在 AppTextarea -->
         <div class="settings-personalization-notes-wrap">
           <!-- 首帧直出文本域同几何；仅一个「我的偏好」标题；loading 仅禁用 -->
@@ -993,12 +998,12 @@ function toggleExpiredUnderstanding(): void {
 
       <!-- Yiveno 对我的了解 -->
       <section
-        class="settings-group"
+        class="settings-group app-outlined-group"
         :aria-label="t('settings_personalization_block_understanding')"
       >
-        <h3 class="settings-group__label">
-          {{ t('settings_personalization_block_understanding') }}
-        </h3>
+        <AppOutlinedGroupLabel>{{
+          t('settings_personalization_block_understanding')
+        }}</AppOutlinedGroupLabel>
         <div
           class="settings-group__card settings-personalization-card settings-personalization-card--understanding"
         >
@@ -1179,8 +1184,13 @@ function toggleExpiredUnderstanding(): void {
       </section>
 
       <!-- 导出 -->
-      <section class="settings-group" :aria-label="t('settings_personalization_block_export')">
-        <h3 class="settings-group__label">{{ t('settings_personalization_block_export') }}</h3>
+      <section
+        class="settings-group app-outlined-group"
+        :aria-label="t('settings_personalization_block_export')"
+      >
+        <AppOutlinedGroupLabel>{{
+          t('settings_personalization_block_export')
+        }}</AppOutlinedGroupLabel>
         <div class="settings-group__card settings-personalization-card">
           <p class="settings-field-row__hint settings-field-row__hint--block">
             {{ t('settings_personalization_export_v2_hint') }}
@@ -1305,17 +1315,17 @@ function toggleExpiredUnderstanding(): void {
   margin-bottom: var(--space-md);
 }
 
-.settings-personalization-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-xs);
-  margin-bottom: var(--space-2xs);
+/* 偏好组：导入钮钉在描边框右上，避开嵌边 label */
+.settings-personalization-notes-group {
+  padding-top: var(--space-md);
 }
 
-.settings-personalization-title-row .settings-group__label {
-  margin: 0;
+.settings-personalization-import-btn {
+  position: absolute;
+  top: 0;
+  right: var(--space-2xs);
+  z-index: 1;
+  transform: translateY(-50%);
 }
 
 /**

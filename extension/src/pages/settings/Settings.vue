@@ -123,6 +123,12 @@ const {
     100%,
     calc(100dvh - var(--page-shell-padding-top) - var(--page-shell-padding-bottom-compact))
   );
+
+  /*
+   * 仅纵滚（shorthand = x hidden / y auto）；横 hidden 避免焦环外扩。
+   * 顶距由 AppSectionTabs plain 的 --app-outlined-group-label-overhang 承担，
+   * 首组嵌边 label 在 scrollTop=0 / sticky 钉住时不被裁。
+   */
   overflow: hidden auto;
 
   /* 内容变高出现滚动条时不挤内容横移 */

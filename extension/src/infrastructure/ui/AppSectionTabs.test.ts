@@ -33,7 +33,9 @@ describe('AppSectionTabs 样式契约（F3）', () => {
   it('对齐轴：轨道水平 padding 0；group-label 与 tab 同 --space-sm（§6.3.0）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
     expect(source).toMatch(/\.app-section-tabs\s*\{[\s\S]*?padding:\s*var\(--space-2xs\)\s+0/)
-    expect(source).toMatch(/\.app-section-tabs--plain\s*\{[\s\S]*?padding:\s*0/)
+    expect(source).toMatch(
+      /\.app-section-tabs--plain\s*\{[\s\S]*?padding:\s*var\(--app-outlined-group-label-overhang\)/
+    )
     expect(source).toMatch(
       /\.app-section-tabs__group-label\s*\{[\s\S]*?padding:\s*0\s+var\(--space-sm\)/
     )
@@ -68,21 +70,23 @@ describe('AppSectionTabs 样式契约（F3）', () => {
 
   it('Settings plain：描边分组容器 + 上边框嵌 label（Material outlined）', () => {
     const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    const sharedCss = readFileSync(resolve(import.meta.dirname, 'app-outlined-group.css'), 'utf8')
     expect(source).toContain('app-section-tabs__group')
-    expect(source).toMatch(
-      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group\s*\{[\s\S]*?border:\s*1px\s+solid\s+var\(--border\)/
+    expect(source).toContain('app-outlined-group')
+    expect(source).toContain('AppOutlinedGroupLabel')
+    expect(source).toMatch(/gap:\s*var\(--app-outlined-group-gap\)/)
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group\s*\{[\s\S]*?border:\s*1px\s+solid\s+var\(--border\)/
     )
-    expect(source).toMatch(
-      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group\s*\{[\s\S]*?border-radius:\s*var\(--radius-lg\)/
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group\s*\{[\s\S]*?border-radius:\s*var\(--radius-lg\)/
     )
-    expect(source).toMatch(
-      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group-label\s*\{[\s\S]*?position:\s*absolute/
+    expect(sharedCss).toMatch(/\.app-outlined-group__label\s*\{[\s\S]*?position:\s*absolute/)
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?background:\s*var\(--surface\)/
     )
-    expect(source).toMatch(
-      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group-label\s*\{[\s\S]*?background:\s*var\(--surface\)/
-    )
-    expect(source).toMatch(
-      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group-label\s*\{[\s\S]*?transform:\s*translateY\(-50%\)/
+    expect(sharedCss).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?transform:\s*translateY\(-50%\)/
     )
   })
 
@@ -317,7 +321,7 @@ describe('AppSectionTabs 分组标题', () => {
     await nextTick()
 
     const labels = [
-      ...mount.root.querySelectorAll('.app-section-tabs__group-label')
+      ...mount.root.querySelectorAll('.app-section-tabs__group-label, .app-outlined-group__label')
     ] as HTMLElement[]
     expect(labels.map(el => el.textContent?.trim())).toEqual(['Account group', 'App group'])
     for (const label of labels) {
@@ -341,10 +345,10 @@ describe('AppSectionTabs 分组标题', () => {
     mounts.push(mount)
     await nextTick()
 
-    const groups = [...mount.root.querySelectorAll('.app-section-tabs__group')]
+    const groups = [...mount.root.querySelectorAll('.app-section-tabs__group.app-outlined-group')]
     expect(groups).toHaveLength(3)
     expect(
-      groups.map(g => g.querySelector('.app-section-tabs__group-label')?.textContent?.trim())
+      groups.map(g => g.querySelector('.app-outlined-group__label')?.textContent?.trim())
     ).toEqual(['Account group', 'App group', 'Data group'])
     expect(groups[0]?.querySelectorAll('[role="tab"]')).toHaveLength(2)
     expect(groups[1]?.querySelectorAll('[role="tab"]')).toHaveLength(1)
@@ -357,7 +361,9 @@ describe('AppSectionTabs 分组标题', () => {
     const { mount } = mountGroupedTabs('responsive')
     mounts.push(mount)
     await nextTick()
-    expect(mount.root.querySelectorAll('.app-section-tabs__group-label')).toHaveLength(0)
+    expect(
+      mount.root.querySelectorAll('.app-section-tabs__group-label, .app-outlined-group__label')
+    ).toHaveLength(0)
     expect(mount.root.querySelectorAll('[role="tab"]')).toHaveLength(3)
   })
 

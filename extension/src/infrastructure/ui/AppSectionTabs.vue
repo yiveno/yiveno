@@ -7,6 +7,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { resolveAppSectionTabIndex } from '@/infrastructure/ui/app-section-tabs-keyboard'
+import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import { resolveScrollBehavior } from '@/infrastructure/ui/prefers-reduced-motion'
@@ -270,16 +271,16 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
       :style="indicatorStyle"
       aria-hidden="true"
     />
-    <!-- Settings plain 竖排：描边分组容器；label 嵌上边框 -->
+    <!-- Settings plain 竖排：描边分组容器；label 嵌上边框（同源 app-outlined-group） -->
     <template v-if="showOutlinedGroups">
       <div
         v-for="(group, groupIndex) in tabGroups"
         :key="group.label ?? `group-${groupIndex}`"
-        class="app-section-tabs__group"
+        class="app-section-tabs__group app-outlined-group"
       >
-        <div v-if="group.label" class="app-section-tabs__group-label" aria-hidden="true">
+        <AppOutlinedGroupLabel v-if="group.label" tag="div" aria-hidden="true">
           {{ group.label }}
-        </div>
+        </AppOutlinedGroupLabel>
         <button
           v-for="{ item, index } in group.entries"
           :id="tabButtonId(item.id)"
@@ -342,6 +343,8 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   </div>
 </template>
 
+<style src="./app-outlined-group.css"></style>
+
 <style scoped>
 .app-section-tabs {
   position: relative;
@@ -364,29 +367,21 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 
 /* 纯导航列：无整轨卡片壳（Settings 左栏）；组间用描边容器分区 */
 .app-section-tabs--plain {
-  /* 组间间距 > 组内行距（组内 gap=2xs） */
-  gap: var(--space-sm);
-  padding: var(--space-2xs) 0 0;
+  /* 组间距 token > 组内行距（2xs）；防相邻嵌边 label 互压 */
+  gap: var(--app-outlined-group-gap);
+
+  /* 首组 label 半高顶距：sticky + overflow 不裁 */
+  padding: var(--app-outlined-group-label-overhang) 0 0;
   border: none;
   border-radius: 0;
   background: transparent;
 }
 
-/*
- * Settings 左栏描边分组（Material outlined label）：
- * 1px 最淡边框 + 圆角比输入框（--radius）大一档（--radius-lg）；
- * 标题绝对定位压上边框，背景取页面底色 --surface（深浅同构）。
- */
+/* 组内布局：描边壳来自 .app-outlined-group；此处只管 tab 网格 */
 .app-section-tabs--plain .app-section-tabs__group {
-  position: relative;
   display: grid;
   gap: var(--space-2xs);
-  box-sizing: border-box;
-  min-width: 0;
   padding: var(--space-sm) 0 var(--space-2xs);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: transparent;
 }
 
 .app-section-tabs--side,
@@ -409,7 +404,7 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 .app-section-tabs__group-label {
-  /* 组前 ≥ 2× 行间 gap（gap=2xs=4 → 至少 xs=8）；首组归零 */
+  /* 组前 ≥ 2× 行间 gap（gap=2xs=4 → 至少 xs=8）；首组归零；card 扁平行 */
   margin: var(--space-sm) 0 var(--space-2xs);
 
   /*
@@ -427,23 +422,10 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   pointer-events: none;
 }
 
-/*
- * Settings 左栏 plain：label 嵌上边框（省独立行高）；
- * 字阶仍 caption / medium / muted；左右呼吸 padding 遮断边框线。
- * 文字左缘 ≈ 图标左缘：left = space-sm − 呼吸 pad。
- */
-.app-section-tabs--plain .app-section-tabs__group-label {
-  position: absolute;
-  top: 0;
-  left: calc(var(--space-sm) - var(--space-2xs));
-  z-index: 1;
-  margin: 0;
-  padding: 0 var(--space-2xs);
-  font-weight: var(--font-weight-medium);
+/* plain 描边组：同源 label 再加导航组大写字距 */
+.app-section-tabs--plain :deep(.app-outlined-group__label) {
+  text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--on-surface-muted);
-  background: var(--surface);
-  transform: translateY(-50%);
 }
 
 /* contents 包装后 :first-child 相对 wrapper；改用首项选择器（card 扁平行） */

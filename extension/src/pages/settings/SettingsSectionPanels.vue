@@ -19,6 +19,7 @@ import { getUILanguage } from '@/infrastructure/i18n/t'
 import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
+import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
 import AppRadioGroup from '@/infrastructure/ui/AppRadioGroup.vue'
@@ -452,8 +453,11 @@ const syncLastPulledAtLabel = computed(() => {
       </div>
 
       <div class="settings-card-stack">
-        <section class="settings-group" :aria-label="t('settings_capture_group_save')">
-          <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_capture_group_save')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_capture_group_save') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <AppFieldRow
               :label="t('settings_toggle_selection_toolbar')"
@@ -471,10 +475,13 @@ const syncLastPulledAtLabel = computed(() => {
           </div>
         </section>
 
-        <section class="settings-group" :aria-label="t('settings_capture_group_chrome_bookmarks')">
-          <h3 class="settings-group__label">
-            {{ t('settings_capture_group_chrome_bookmarks') }}
-          </h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_capture_group_chrome_bookmarks')"
+        >
+          <AppOutlinedGroupLabel>{{
+            t('settings_capture_group_chrome_bookmarks')
+          }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <AppFieldRow
               :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC"
@@ -677,8 +684,11 @@ const syncLastPulledAtLabel = computed(() => {
           </AppButton>
         </div>
 
-        <section class="settings-group" :aria-label="t('settings_account_details_heading')">
-          <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_account_details_heading')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_account_details_heading') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
             <AppFieldRow :label="t('settings_account_preferred_name')">
@@ -789,10 +799,10 @@ const syncLastPulledAtLabel = computed(() => {
         <section
           v-if="signedIn"
           :id="SETTINGS_HASH_ACCOUNT_DEVICES"
-          class="settings-group"
+          class="settings-group app-outlined-group"
           :aria-label="t('settings_account_devices_heading')"
         >
-          <h3 class="settings-group__label">{{ t('settings_account_devices_heading') }}</h3>
+          <AppOutlinedGroupLabel>{{ t('settings_account_devices_heading') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-devices-body">
               <template v-if="accountDevicesState === 'error'">
@@ -958,8 +968,11 @@ const syncLastPulledAtLabel = computed(() => {
       </template>
 
       <div class="settings-card-stack">
-        <section class="settings-group" :aria-label="t('settings_usage_current_plan')">
-          <h3 class="settings-group__label">{{ t('settings_usage_current_plan') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_usage_current_plan')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_usage_current_plan') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -1061,8 +1074,8 @@ const syncLastPulledAtLabel = computed(() => {
           </div>
         </section>
 
-        <section class="settings-group" :aria-label="t('settings_usage_limits')">
-          <h3 class="settings-group__label">{{ t('settings_usage_limits') }}</h3>
+        <section class="settings-group app-outlined-group" :aria-label="t('settings_usage_limits')">
+          <AppOutlinedGroupLabel>{{ t('settings_usage_limits') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <p class="settings-quota-meter__scope">
               {{ t('settings_usage_quota_scope') }}
@@ -1224,8 +1237,8 @@ const syncLastPulledAtLabel = computed(() => {
           </div>
         </section>
 
-        <section class="settings-group" :aria-label="t('settings_usage_vault')">
-          <h3 class="settings-group__label">{{ t('settings_usage_vault') }}</h3>
+        <section class="settings-group app-outlined-group" :aria-label="t('settings_usage_vault')">
+          <AppOutlinedGroupLabel>{{ t('settings_usage_vault') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -1671,8 +1684,11 @@ const syncLastPulledAtLabel = computed(() => {
 
         <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
 
-        <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
-          <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_data_group_adaptation')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_data_group_adaptation') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -1941,8 +1957,11 @@ const syncLastPulledAtLabel = computed(() => {
           </div>
         </section>
 
-        <section class="settings-group" :aria-label="t('settings_behavior_group_label')">
-          <h3 class="settings-group__label">{{ t('settings_behavior_group_label') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_behavior_group_label')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_behavior_group_label') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -2031,8 +2050,11 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </div>
       <div class="settings-card-stack">
-        <section class="settings-group" :aria-label="t('settings_data_group_backup')">
-          <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_data_group_backup')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_data_group_backup') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -2083,8 +2105,11 @@ const syncLastPulledAtLabel = computed(() => {
           </div>
         </section>
 
-        <section class="settings-group" :aria-label="t('settings_data_group_remove')">
-          <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_data_group_remove')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_data_group_remove') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card settings-group__card--danger">
             <div class="settings-field-row settings-field-row--danger">
               <div class="settings-field-row__copy">
@@ -2157,8 +2182,8 @@ const syncLastPulledAtLabel = computed(() => {
       </div>
 
       <div class="settings-card-stack">
-        <section class="settings-group" :aria-label="t('settings_tab_help')">
-          <h3 class="settings-group__label">{{ t('settings_tab_help') }}</h3>
+        <section class="settings-group app-outlined-group" :aria-label="t('settings_tab_help')">
+          <AppOutlinedGroupLabel>{{ t('settings_tab_help') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <a
               class="settings-field-row settings-field-row--link"
@@ -2189,8 +2214,8 @@ const syncLastPulledAtLabel = computed(() => {
           </div>
         </section>
 
-        <section class="settings-group" :aria-label="t('settings_tab_legal')">
-          <h3 class="settings-group__label">{{ t('settings_tab_legal') }}</h3>
+        <section class="settings-group app-outlined-group" :aria-label="t('settings_tab_legal')">
+          <AppOutlinedGroupLabel>{{ t('settings_tab_legal') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <a
               class="settings-field-row settings-field-row--link"
@@ -2345,8 +2370,13 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </div>
       <div class="settings-card-stack">
-        <section class="settings-group" :aria-label="t('settings_reminders_group_capture_echo')">
-          <h3 class="settings-group__label">{{ t('settings_reminders_group_capture_echo') }}</h3>
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_reminders_group_capture_echo')"
+        >
+          <AppOutlinedGroupLabel>{{
+            t('settings_reminders_group_capture_echo')
+          }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -2371,12 +2401,12 @@ const syncLastPulledAtLabel = computed(() => {
         </section>
 
         <section
-          class="settings-group"
+          class="settings-group app-outlined-group"
           :aria-label="t('settings_reminders_group_voice_notification')"
         >
-          <h3 class="settings-group__label">
-            {{ t('settings_reminders_group_voice_notification') }}
-          </h3>
+          <AppOutlinedGroupLabel>{{
+            t('settings_reminders_group_voice_notification')
+          }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
@@ -2442,10 +2472,12 @@ const syncLastPulledAtLabel = computed(() => {
       </div>
       <div class="settings-card-stack">
         <fieldset
-          class="settings-language-fieldset"
+          class="settings-group app-outlined-group settings-language-fieldset"
           :disabled="savingUiLocale || settingsState !== 'ready'"
         >
-          <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
+          <AppOutlinedGroupLabel tag="legend">{{
+            t('settings_language_legend')
+          }}</AppOutlinedGroupLabel>
 
           <div class="settings-group__card">
             <AppRadioGroup
