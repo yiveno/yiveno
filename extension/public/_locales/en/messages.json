@@ -2846,9 +2846,6 @@
   "detail_excerpt_media_saving": {
     "message": "Saving a local copy…"
   },
-  "detail_excerpt_media_saved": {
-    "message": "Saved on this device"
-  },
   "detail_excerpt_media_first_frame_only": {
     "message": "Saved first frame only"
   },

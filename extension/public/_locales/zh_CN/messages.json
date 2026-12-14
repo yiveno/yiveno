@@ -2843,9 +2843,6 @@
   "detail_excerpt_media_saving": {
     "message": "正在保存本机副本…"
   },
-  "detail_excerpt_media_saved": {
-    "message": "已保存在本机"
-  },
   "detail_excerpt_media_first_frame_only": {
     "message": "已保存首帧"
   },

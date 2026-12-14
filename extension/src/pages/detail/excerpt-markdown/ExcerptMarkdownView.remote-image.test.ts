@@ -68,7 +68,9 @@ describe('ExcerptMarkdownView · 远程图片渲染', () => {
     expect(root.textContent).not.toContain('Image not saved yet')
     expect(root.textContent).not.toContain("Couldn't load image")
     expect(root.textContent).toContain('diagram of cats')
-    expect(root.textContent).toContain('cdn.example.com')
+    // 成功态图注：不把图片/CDN hostname 当独立行
+    expect(root.querySelector('.ex-md-remote-img__host')).toBeNull()
+    expect(root.querySelector('.ex-md-remote-img__action')).toBeNull()
     expect(root.textContent).not.toContain('View original image')
     expect(root.textContent).not.toContain('Open source')
 
@@ -107,7 +109,7 @@ describe('ExcerptMarkdownView · 远程图片渲染', () => {
     expect(action?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
   })
 
-  it('外层链接不同地址 → 成功时仅来源动作；失败时两个动作', async () => {
+  it('外层链接不同地址 → 成功时来源行显示可点 hostname；失败时两个动作', async () => {
     const { root } = mountView(
       '[![shot](https://cdn.example.com/a.png)](https://cdn.example.com/post)'
     )
@@ -115,12 +117,14 @@ describe('ExcerptMarkdownView · 远程图片渲染', () => {
 
     const mediaLink = root.querySelector<HTMLAnchorElement>('a.ex-md-remote-img__media-link')
     expect(mediaLink?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
-    expect(root.textContent).toContain('Open source')
     expect(root.textContent).not.toContain('View original image')
-    const successActions = [
-      ...root.querySelectorAll<HTMLAnchorElement>('.ex-md-remote-img__action')
-    ].map(a => a.getAttribute('href'))
-    expect(successActions).toEqual(['https://cdn.example.com/post'])
+    const sourceAction = root.querySelector<HTMLAnchorElement>('.ex-md-remote-img__action')
+    expect(sourceAction?.getAttribute('href')).toBe('https://cdn.example.com/post')
+    expect(sourceAction?.textContent?.trim()).toBe('cdn.example.com')
+    expect(sourceAction?.getAttribute('aria-label')).toContain('Open source')
+    expect(sourceAction?.getAttribute('aria-label')).toContain('cdn.example.com')
+    // 可见文案是域名，不再另写「打开来源」
+    expect(root.textContent).not.toContain('Open source')
 
     await triggerImgError(root)
     const failHrefs = [...root.querySelectorAll<HTMLAnchorElement>('.ex-md-img-ph__action')].map(
@@ -138,6 +142,42 @@ describe('ExcerptMarkdownView · 远程图片渲染', () => {
     await nextTick()
     expect(root.querySelectorAll('.ex-md-remote-img__action')).toHaveLength(0)
     expect(root.textContent).not.toContain('Open source')
+  })
+
+  it('金样本形态：alt=Medium + CDN 图 + 外链 medium.com → 图注仅 medium.com 可点', async () => {
+    const { root } = mountView(
+      '[![Medium](https://images.openai.com/shot.png)](https://medium.com/@author/post)'
+    )
+    await nextTick()
+    const caption = root.querySelector('.ex-md-remote-img__caption')
+    expect(caption).toBeTruthy()
+    expect(root.querySelector('.ex-md-remote-img__alt')).toBeNull()
+    expect(root.querySelector('.ex-md-remote-img__host')).toBeNull()
+    expect(root.textContent).not.toContain('images.openai.com')
+    const sourceAction = root.querySelector<HTMLAnchorElement>('.ex-md-remote-img__action')
+    expect(sourceAction?.textContent?.trim()).toBe('medium.com')
+    expect(sourceAction?.getAttribute('href')).toBe('https://medium.com/@author/post')
+    expect(caption!.querySelectorAll('p, a')).toHaveLength(1)
+  })
+
+  it('描述性 alt + 来源 → 图注两行（alt + 可点域名）', async () => {
+    const { root } = mountView(
+      '[![A cat on a windowsill](https://cdn.example.com/a.png)](https://example.com/post)'
+    )
+    await nextTick()
+    expect(root.querySelector('.ex-md-remote-img__alt')?.textContent).toBe('A cat on a windowsill')
+    const sourceAction = root.querySelector<HTMLAnchorElement>('.ex-md-remote-img__action')
+    expect(sourceAction?.textContent?.trim()).toBe('example.com')
+    expect(root.textContent).not.toContain('cdn.example.com')
+  })
+
+  it('无来源且 alt 等于图片 hostname 主标签 → 不显示 CDN host、不渲染空图注', async () => {
+    const { root } = mountView('![cdn.example.com](https://cdn.example.com/a.png)')
+    await nextTick()
+    expect(root.querySelector('.ex-md-remote-img__caption')).toBeNull()
+    expect(root.textContent).not.toContain('cdn.example.com')
+    // img 无障碍 alt 仍保留原文
+    expect(root.querySelector('img')?.getAttribute('alt')).toBe('cdn.example.com')
   })
 
   it('相邻同主机来源行合并，不再单独出现重复域名段落', async () => {

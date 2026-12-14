@@ -26,7 +26,6 @@ const I18N = {
   detail_excerpt_open_image_source: { message: 'Open source' },
   detail_excerpt_untitled_image: { message: 'Untitled image' },
   detail_excerpt_media_saving: { message: 'Saving a local copy…' },
-  detail_excerpt_media_saved: { message: 'Saved on this device' },
   detail_excerpt_media_first_frame_only: { message: 'Saved first frame only' },
   detail_excerpt_media_retry: { message: 'Try again' },
   detail_excerpt_media_manual_save: { message: 'Save local copy' },
@@ -50,11 +49,12 @@ const I18N = {
 
 function mountRemoteImage(
   node: MdRemoteImagePlaceholder,
-  session: ExcerptMediaSessionApi
+  session: ExcerptMediaSessionApi,
+  layout: 'block' | 'inline' = 'block'
 ): MountResult & { vm: InstanceType<typeof ExcerptRemoteImage> } {
   const root = document.createElement('div')
   document.body.appendChild(root)
-  const app = createApp(ExcerptRemoteImage, { node, layout: 'block' })
+  const app = createApp(ExcerptRemoteImage, { node, layout })
   app.provide(excerptMediaSessionKey, session)
   const vm = app.mount(root) as unknown as InstanceType<typeof ExcerptRemoteImage>
   mounts.push({ app, root })
@@ -126,7 +126,12 @@ describe('ExcerptRemoteImage · 本机优先', () => {
     // 零第三方：img 不挂远程；查看原图链接可保留远程 href
     expect(root.querySelectorAll('img[src^="https://"]')).toHaveLength(0)
     expect(root.textContent).not.toContain('Image not saved yet')
-    expect(root.textContent).toContain('Saved on this device')
+    // ready 本机成功默认沉默：不显示「已保存在本机」
+    expect(root.textContent).not.toContain('Saved on this device')
+    expect(root.querySelector('.ex-md-remote-img__status')).toBeNull()
+    // 描述性 alt 保留；CDN hostname 不进图注
+    expect(root.querySelector('.ex-md-remote-img__alt')?.textContent).toBe('diagram')
+    expect(root.textContent).not.toContain('cdn.example.com')
     const frame = root.querySelector('.ex-md-remote-img__frame--locked')
     expect(frame).toBeTruthy()
     expect((frame as HTMLElement).style.aspectRatio).toBe('80 / 40')
@@ -157,6 +162,38 @@ describe('ExcerptRemoteImage · 本机优先', () => {
     )
     await nextTick()
     expect(root.textContent).toContain('Saved first frame only')
+    expect(root.textContent).not.toContain('Saved on this device')
+    expect(root.querySelector('.ex-md-remote-img__status')?.textContent?.trim()).toBe(
+      'Saved first frame only'
+    )
+  })
+
+  it('行内 ready 不显示 saved badge', async () => {
+    const entry: ExcerptMediaDisplayEntry = {
+      refId: 'ref-1',
+      refKey: 'md1',
+      sourceUrl: 'https://cdn.example.com/a.png',
+      status: 'ready',
+      failureCode: null,
+      firstFrameOnly: false,
+      width: 10,
+      height: 10,
+      objectUrl: 'blob:inline-ready'
+    }
+    const { root } = mountRemoteImage(
+      {
+        type: 'remote_image_placeholder',
+        alt: 'tiny',
+        domain: 'cdn.example.com',
+        imageHref: 'https://cdn.example.com/a.png',
+        sourceHref: null
+      },
+      makeSession(entry),
+      'inline'
+    )
+    await nextTick()
+    expect(root.querySelector('img.ex-md-remote-img-inline')).toBeTruthy()
+    expect(root.querySelector('.ex-md-remote-img__badge')).toBeNull()
     expect(root.textContent).not.toContain('Saved on this device')
   })
 
@@ -252,7 +289,7 @@ describe('ExcerptRemoteImage · 本机优先', () => {
     expect(requestRetry).toHaveBeenCalledWith('ref-http')
   })
 
-  it('远程已加载后 ready 不换 src，只更新已保存标记', async () => {
+  it('远程已加载后 ready 不换 src，且不显示已保存在本机', async () => {
     const entries = ref<readonly ExcerptMediaDisplayEntry[]>([
       {
         refId: 'ref-1',
@@ -283,6 +320,7 @@ describe('ExcerptRemoteImage · 本机优先', () => {
     await nextTick()
     const img = root.querySelector<HTMLImageElement>('img')!
     expect(img.getAttribute('src')).toBe('https://cdn.example.com/a.png')
+    expect(root.textContent).toContain('Saving a local copy…')
     img.dispatchEvent(new Event('load'))
     await nextTick()
 
@@ -296,10 +334,10 @@ describe('ExcerptRemoteImage · 本机优先', () => {
       }
     ]
     await nextTick()
-    // 远程已成功：不换 src，只出现已保存标记
+    // 远程已成功：不换 src；ready 沉默，不出现「已保存在本机」
     expect(img.getAttribute('src')).toBe('https://cdn.example.com/a.png')
     expect(root.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example.com/a.png')
-    expect(root.textContent).toContain('Saved on this device')
+    expect(root.textContent).not.toContain('Saved on this device')
     expect(root.textContent).not.toContain('Saving a local copy…')
   })
 

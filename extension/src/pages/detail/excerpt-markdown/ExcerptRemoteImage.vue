@@ -46,13 +46,96 @@ const rawAlt = computed(() => props.node.alt.trim())
 const untitledLabel = computed(() => t('detail_excerpt_untitled_image'))
 const openSourceLabel = computed(() => t('detail_excerpt_open_image_source'))
 const savingLabel = computed(() => t('detail_excerpt_media_saving'))
-const savedLabel = computed(() => t('detail_excerpt_media_saved'))
 const firstFrameLabel = computed(() => t('detail_excerpt_media_first_frame_only'))
 
 const accessibleAlt = computed(() => rawAlt.value || untitledLabel.value)
-const hostLabel = computed(() => props.node.domain.trim())
 
-const showLocalBadge = computed(() => {
+/** 图注比较键：大小写不敏感，忽略空白与常见分隔符 */
+function normalizeCaptionKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s._\-]+/g, '')
+}
+
+/** 域名主标签：medium.com → medium；images.openai.com → openai */
+function hostPrimaryLabel(hostname: string): string {
+  const parts = hostname.trim().toLowerCase().replace(/\.$/, '').split('.').filter(Boolean)
+  if (parts.length === 0) {
+    return ''
+  }
+  if (parts.length === 1) {
+    return parts[0]!
+  }
+  return parts[parts.length - 2]!
+}
+
+function hostnameFromHref(href: string | null | undefined): string | null {
+  if (!href) {
+    return null
+  }
+  try {
+    const host = new URL(href).hostname.trim()
+    return host || null
+  } catch {
+    return null
+  }
+}
+
+function captionTokensEquivalent(a: string, b: string): boolean {
+  const left = normalizeCaptionKey(a)
+  const right = normalizeCaptionKey(b)
+  return Boolean(left) && left === right
+}
+
+/** 图片 hostname（仅作 alt 冗余判定；永不作为独立图注行） */
+const imageHost = computed(() => {
+  const fromDomain = props.node.domain.trim()
+  if (fromDomain) {
+    return fromDomain
+  }
+  return hostnameFromHref(props.node.imageHref) ?? ''
+})
+
+/** 来源域名：仅 sourceHref 存在时显示，不编造、不用 CDN host 冒充 */
+const sourceHostname = computed((): string | null => {
+  return hostnameFromHref(props.node.sourceHref)
+})
+
+const sourceOpenLabel = computed(() => {
+  const host = sourceHostname.value
+  if (!host) {
+    return openSourceLabel.value
+  }
+  return `${openSourceLabel.value} ${host}`
+})
+
+/**
+ * 可见 alt：仅有实际说明价值时显示。
+ * 与来源域名 / 来源主标签 / 图片 hostname / 图片主标签等价则抑制。
+ */
+const visibleAlt = computed((): string | null => {
+  const alt = rawAlt.value
+  if (!alt) {
+    return null
+  }
+  const candidates: string[] = []
+  const sourceHost = sourceHostname.value
+  if (sourceHost) {
+    candidates.push(sourceHost, hostPrimaryLabel(sourceHost))
+  }
+  const imgHost = imageHost.value
+  if (imgHost) {
+    candidates.push(imgHost, hostPrimaryLabel(imgHost))
+  }
+  if (candidates.some(c => captionTokensEquivalent(alt, c))) {
+    return null
+  }
+  return alt
+})
+
+/** 本机 ready 且正在用本机/远程保真帧（不含「已保存」文案；仅 firstFrame 提示） */
+const showLocalReadyFrame = computed(() => {
   const entry = mediaEntry.value
   if (!entry || entry.status !== 'ready') {
     return false
@@ -74,6 +157,19 @@ const showSavingBadge = computed(() => {
     (displayMode.value === 'remote' || displayMode.value === 'remote_kept')
   )
 })
+
+/** 首帧-only 是实质信息损失，保留提示；普通 ready 沉默 */
+const showFirstFrameBadge = computed(() =>
+  Boolean(showLocalReadyFrame.value && mediaEntry.value?.firstFrameOnly)
+)
+
+const hasCaptionContent = computed(
+  () =>
+    Boolean(visibleAlt.value) ||
+    showSavingBadge.value ||
+    showFirstFrameBadge.value ||
+    Boolean(sourceHostname.value)
+)
 
 const showPlaceholder = computed(() => {
   const entry = mediaEntry.value
@@ -387,14 +483,9 @@ defineExpose({
       savingLabel
     }}</span>
     <span
-      v-else-if="showLocalBadge && mediaEntry?.firstFrameOnly"
+      v-else-if="showFirstFrameBadge"
       class="ex-md-remote-img__badge ex-md-remote-img__badge--inline"
       >{{ firstFrameLabel }}</span
-    >
-    <span
-      v-else-if="showLocalBadge"
-      class="ex-md-remote-img__badge ex-md-remote-img__badge--inline"
-      >{{ savedLabel }}</span
     >
   </a>
 
@@ -429,22 +520,22 @@ defineExpose({
         />
       </span>
     </a>
-    <figcaption class="ex-md-remote-img__caption">
-      <p v-if="rawAlt" class="ex-md-remote-img__alt" :title="rawAlt">{{ rawAlt }}</p>
-      <p v-if="hostLabel" class="ex-md-remote-img__host">{{ hostLabel }}</p>
+    <figcaption v-if="hasCaptionContent" class="ex-md-remote-img__caption">
+      <p v-if="visibleAlt" class="ex-md-remote-img__alt" :title="visibleAlt">{{ visibleAlt }}</p>
       <p v-if="showSavingBadge" class="ex-md-remote-img__status">{{ savingLabel }}</p>
-      <p v-else-if="showLocalBadge && mediaEntry?.firstFrameOnly" class="ex-md-remote-img__status">
+      <p v-else-if="showFirstFrameBadge" class="ex-md-remote-img__status">
         {{ firstFrameLabel }}
       </p>
-      <p v-else-if="showLocalBadge" class="ex-md-remote-img__status">{{ savedLabel }}</p>
-      <div v-if="node.sourceHref" class="ex-md-remote-img__actions">
+      <div v-if="sourceHostname && node.sourceHref" class="ex-md-remote-img__actions">
         <a
           class="ex-md-remote-img__action"
           :href="node.sourceHref"
           target="_blank"
           rel="noopener noreferrer"
+          :aria-label="sourceOpenLabel"
+          :title="sourceOpenLabel"
         >
-          {{ openSourceLabel }}
+          {{ sourceHostname }}
         </a>
       </div>
     </figcaption>
