@@ -3466,6 +3466,9 @@
   "framing_p2_constraint": {
     "message": "这些符合你指出的类型。"
   },
+  "framing_rules_quota_degraded": {
+    "message": "当前用本机规则理解；契合排序暂不可用，明天恢复。"
+  },
   "framing_p2_hybrid": {
     "message": "措辞与相关含义共同形成了这份列表。"
   },

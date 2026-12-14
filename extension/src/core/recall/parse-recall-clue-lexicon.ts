@@ -443,5 +443,98 @@ export const RECALL_CLUE_FILLER_SURFACES: string[] = [
   '一个',
   '那个',
   '这个',
-  '找找'
+  '找找',
+  // 听/找 残留动作（类型词剥后常见；勿把整句 CJK 实体当内容词）
+  '来听',
+  '想听',
+  '听听',
+  '听一听'
+]
+
+/**
+ * 状态 / 情绪闭集（规则路径从 contentTerms 剥离，不参与硬佐证）。
+ * 通用处境语义（心情/开心/难过/累/焦虑类）——禁止按歌曲等具体类型加特例。
+ * 更长 surface 优先（mask 时排序）。刻意不加 stress/压力/down 等易当主题词的字面，
+ * 避免「讲压力的文章」被剥成类型邻域乱推。LLM 路径由 fitContext 承接；本表仅规则垫片。
+ */
+export const RECALL_STATUS_EMOTION_SURFACES: string[] = [
+  // 中文复合
+  '心情很差',
+  '心情不好',
+  '心情不错',
+  '心情很好',
+  '心情差',
+  '心情好',
+  '情绪低落',
+  '情绪不好',
+  // 中文词干（用户处境 / 调性诉求，非主题专名）
+  '心情',
+  '情绪',
+  '缓解',
+  '安慰',
+  '开心',
+  '高兴',
+  '快乐',
+  '愉快',
+  '难过',
+  '伤心',
+  '悲伤',
+  '郁闷',
+  '沮丧',
+  '疲惫',
+  '疲劳',
+  '焦虑',
+  '紧张',
+  '烦躁',
+  '崩溃',
+  '无聊',
+  '寂寞',
+  '孤独',
+  '难受',
+  '烦',
+  '累',
+  '困',
+  // 英文复合（明确用户处境；裸 bored/tired/sad 常是库内主题词，不得剥）
+  'in a bad mood',
+  'feeling sad',
+  'feeling down',
+  'feeling anxious',
+  'feeling tired',
+  'feeling lonely',
+  'feeling upset',
+  'feeling happy',
+  'feeling bored',
+  'bad mood',
+  'good mood',
+  // 英文词干：仅不易单独当主题的处境标记
+  'mood',
+  'feelings',
+  'unhappy',
+  'depressed',
+  'exhausted',
+  'drained',
+  'anxious',
+  'nervous',
+  'frustrated',
+  'overwhelmed'
+]
+
+/**
+ * 规则路径 contentTerms 整词噪声：状态剥净后仍可能留下的起手/发令残片。
+ * 仅整词剔除（不子串），避免误伤「找周杰伦的晴天」类实体块。
+ */
+export const RECALL_RULES_CONTENT_RESIDUAL_NOISE: string[] = [
+  '找',
+  '想',
+  '现在',
+  '有点',
+  '真的',
+  '好想',
+  'im',
+  "i'm",
+  'need',
+  'wanna',
+  'gimme',
+  'pls',
+  'please'
 ]

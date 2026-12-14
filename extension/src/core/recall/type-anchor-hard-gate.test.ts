@@ -58,14 +58,16 @@ function excerpt(input: {
 }
 
 describe('typeAnchor · 解析不蒸发', () => {
-  it('帮我找一个缓解心情的歌 → typeAnchor=song，内容词保留缓解/心情', () => {
+  it('帮我找一个缓解心情的歌 → typeAnchor=song；状态/调性词从 contentTerms 剥离', () => {
     const parsed = parseRecallClue('帮我找一个缓解心情的歌', { nowMs: NOW_MS })
     expect(parsed.typeAnchor).toBe('song')
     expect(parsed.objectTypes).toEqual(['song'])
-    expect(parsed.contentTerms.join(' ')).toMatch(/缓解|心情/)
+    // 心情/缓解属状态闭集 → 不进硬佐证；理解成不展示垃圾状态词
+    expect(parsed.contentTerms).toEqual([])
     expect(parsed.contentTerms.every(term => !term.includes('一个'))).toBe(true)
     const echo = recallUnderstandingEchoSourceFromParsed(parsed)
     expect(echo?.objectTypes).toContain('song')
+    expect(echo?.contentTerms).toEqual([])
   })
 
   it('找个视频 / 找篇文章 → 类型锚透传', () => {

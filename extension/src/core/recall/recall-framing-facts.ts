@@ -99,7 +99,12 @@ export const RecallFramingCandidateFactsSchema = z.object({
     ])
     .optional(),
   /** 裁决/契合证据句（标题/附注/摘要可见证据；禁神谕百分比）。 */
-  rankingEvidenceReason: z.string().optional()
+  rankingEvidenceReason: z.string().optional(),
+  /**
+   * 日/月配额耗尽 → rules_fallback：framing 须明示本机规则、契合排序暂不可用、明天恢复。
+   * 与 deeper-reading 配额 tip 并存；禁止假装智能排序。
+   */
+  rulesQuotaDegraded: z.boolean().optional()
 })
 
 export type RecallFramingCandidateFacts = z.infer<typeof RecallFramingCandidateFactsSchema>

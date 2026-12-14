@@ -319,6 +319,10 @@ export function buildRecallFramingFacts(
     understood
   })
 
+  const rulesQuotaDegraded =
+    result.understandSource === 'rules_fallback' &&
+    (result.understandErrorKind === 'quota_daily' || result.understandErrorKind === 'quota_monthly')
+
   return {
     kind: 'candidates',
     understood,
@@ -331,6 +335,7 @@ export function buildRecallFramingFacts(
     ...(result.fitRerankVerdict ? { fitRerankVerdict: result.fitRerankVerdict } : {}),
     ...(result.adjudicationEvidenceReason
       ? { rankingEvidenceReason: result.adjudicationEvidenceReason }
-      : {})
+      : {}),
+    ...(rulesQuotaDegraded ? { rulesQuotaDegraded: true } : {})
   }
 }

@@ -736,6 +736,7 @@ NA 分立：`a while ago` / `some time ago` → 数周；`a while back` → `few
        条件二次 LLM：仅 ADR-010 门禁触发（host 归一 / gist 重抽 / Zod 重试）；**非默认**
        **处境软槽（Normative · 2026-12-15）：** 同一次 L1 顺带产出可选 `fitContext` / `softAvoidContext`（处境 / 动机 / 期望调性；精确具名查找须空）。情绪状态词**不**进 `contentTerms` / `excludeContentTerms` / ConditionSlot 持久画像。`fitContext` 非空且模型 `timeLabel` 为空 → **不**词典覆写状态时间词（「今天心情」≠「今天存的」）。无类型无主题只有状态 → 仍走 `missing_topic` / chitchat，不冒充主题。多轮：同主题继承、话题切换清零。
   → 无 completer：规则 parseRecallClue（mode=lexical 降级垫片；§0.1.4）；规则路径**不**产 fitContext
+       **规则状态词剥离（Normative · 2026-12-15）：** 闭集状态/情绪 surface（心情/开心/难过/累/焦虑类 · 中英；**禁止**按歌曲等类型加特例）从 `contentTerms` 剥离，**不**参与硬佐证；类型词照常产 `typeAnchor`。剥净后仅剩类型锚 → 走约束邻域列该类型；库无该类型诚实弃答。理解成行不展示状态垃圾词。日/月配额耗尽 `rules_fallback` 时 Framing 明示本机规则理解、契合排序暂不可用、明天恢复（与既有配额 tip 并存；**不**假装智能排序；**不**改配额数字）。
   → 倒排 posting：`buildPostingLookupClueFromParsed`（contentTerms ∪ 闭集 objectType canonical）→ 候选入池
   → 精排：`buildFilterClueFromParsed`（contentTerms；无内容时回退类型词面）→ keyword Filter；**timeConfidence=high 则硬过滤；low 则软排不硬空**
   → **类型硬门（`typeAnchor`）**：线索点名语义类型时，候选须过类型证据后才交付；属性词仅软排。硬门后空集 → 诚实 `no_match`（`constrained_none`），文案按类型归因（如「库里没有相关的歌曲」）并带**可点**出口：换类型（清类型锚再找）/ 看全部收藏（开金库）。无 `typeAnchor` 行为不变。`typeAnchor` 与 MemoryItem.type（资产 kind）分计；与 `objectTypes` 同源闭集。

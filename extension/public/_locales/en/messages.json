@@ -3469,6 +3469,9 @@
   "framing_p2_constraint": {
     "message": "These match the kind you pointed at."
   },
+  "framing_rules_quota_degraded": {
+    "message": "Using on-device rules for now — situational fit ranking isn't available until tomorrow."
+  },
   "framing_p2_hybrid": {
     "message": "Wording and related meaning shaped this list."
   },

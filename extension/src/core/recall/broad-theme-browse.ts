@@ -61,9 +61,10 @@ export function isBroadThemeBrowseClue(parsed: ParsedRecallClue, clue: string): 
   const types = parsed.objectTypes ?? []
   const wrapper = BROAD_WRAPPER_PATTERN.test(trimmed)
 
-  // 类型-only（LLM 常把「关于代码的东西」落成 objectTypes=code、无 content）
+  // 类型-only + 宽包装（「关于代码的东西」）：去锚浏览。
+  // 裸「找首歌」/状态词剥净后的类型锚 → 约束邻域硬门，禁止当宽主题去锚。
   if (content.length === 0 && types.length === 1) {
-    return true
+    return wrapper
   }
   // 单内容词 + 无类型，或宽包装
   if (content.length === 1 && types.length === 0) {

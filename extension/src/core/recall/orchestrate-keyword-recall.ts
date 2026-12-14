@@ -809,6 +809,28 @@ export function recallByKeywordWithParsedClue(
       options.behaviorProfile
     )
 
+    // 类型/时间约束邻域空池 → 诚实弃答（禁止缺 emptyKind；与类型硬门空集同口径）
+    if (constraintMatches.length === 0 && constraintPool.length === 0) {
+      const hasTypeConstraint = Boolean(parsed.objectTypes && parsed.objectTypes.length > 0)
+      const range = effectiveParsedTimeRange(parsed, nowMs)
+      const hasHardTime = Boolean(range) && resolveEffectiveTimeConfidence(parsed, range) === 'high'
+      if (hasTypeConstraint || hasHardTime) {
+        return injectTopic(
+          {
+            outcome: 'no_match',
+            topPick: null,
+            alsoPossible: [],
+            totalRankedCount: 0,
+            clue: raw,
+            parsed,
+            emptyKind: 'constrained_none',
+            relatedGuess: null
+          },
+          parsed
+        )
+      }
+    }
+
     // TopicLookup：约束邻域池中补充 topic 相关条目（并集 · 不删现有）。
     // 注意：用过滤后的 constraintPool 而非全量 items，避免 TopicLookup 绕过时间过滤。
     // D3-C：Gap 5 Topic 语义化——topicEmbedding 从 parsed.topic 透传；有则走 embedding 路径，无则走词法路径。

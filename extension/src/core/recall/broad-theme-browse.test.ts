@@ -31,12 +31,19 @@ describe('isBroadThemeBrowseClue / applyBroadThemeBrowseNormalization', () => {
     expect(next.topic).toBeTruthy()
   })
 
-  it('精确类型线索（有内容词）→ 不改 typeAnchor', () => {
+  it('精确类型线索（状态词剥净后类型-only）→ 非宽浏览，保留 typeAnchor', () => {
     const parsed = parseRecallClue('帮我找一个缓解心情的歌', { nowMs: NOW_MS })
     expect(parsed.typeAnchor).toBe('song')
+    expect(parsed.contentTerms).toEqual([])
     expect(isBroadThemeBrowseClue(parsed, '帮我找一个缓解心情的歌')).toBe(false)
     const next = applyBroadThemeBrowseNormalization(parsed, '帮我找一个缓解心情的歌')
     expect(next.typeAnchor).toBe('song')
+  })
+
+  it('裸找首歌 → 非宽浏览（走类型约束邻域）', () => {
+    const parsed = parseRecallClue('找首歌', { nowMs: NOW_MS })
+    expect(parsed.typeAnchor).toBe('song')
+    expect(isBroadThemeBrowseClue(parsed, '找首歌')).toBe(false)
   })
 
   it('有时间硬窗 → 非宽浏览', () => {

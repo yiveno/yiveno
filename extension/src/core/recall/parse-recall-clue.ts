@@ -13,6 +13,8 @@ import {
   RECALL_CLUE_FILLER_SURFACES,
   RECALL_NOTE_HINT_LEXICON,
   RECALL_OBJECT_TYPE_LEXICON,
+  RECALL_RULES_CONTENT_RESIDUAL_NOISE,
+  RECALL_STATUS_EMOTION_SURFACES,
   RECALL_TIME_LEXICON,
   type RecallLexiconEntry,
   type RecallRelativeTimeLabel
@@ -220,15 +222,18 @@ function maskSpans(text: string, spans: MatchedSpan[]): string {
   return chars.join('')
 }
 
-function maskFillerSurfaces(text: string): string {
+/**
+ * 按 surface 列表把命中区间盖成空格（更长优先；ASCII 近似词边界）。
+ * filler / 状态情绪闭集共用，避免两套扫描分叉。
+ */
+function maskSurfaceList(text: string, surfaces: readonly string[]): string {
   let masked = text
-  const fillers = RECALL_CLUE_FILLER_SURFACES.sort((a, b) => b.length - a.length)
-  for (const filler of fillers) {
-    const needle = normalizeRecallText(filler)
+  const ordered = [...surfaces].sort((a, b) => b.length - a.length)
+  for (const surface of ordered) {
+    const needle = normalizeRecallText(surface)
     if (!needle) {
       continue
     }
-    // 全局替换为等长空格，ASCII filler 需满足近似词边界，避免吞掉 about / cloudflare 等词内片段。
     let next = ''
     let cursor = 0
     while (cursor < masked.length) {
@@ -249,6 +254,27 @@ function maskFillerSurfaces(text: string): string {
     masked = next
   }
   return masked
+}
+
+function maskFillerSurfaces(text: string): string {
+  return maskSurfaceList(text, RECALL_CLUE_FILLER_SURFACES)
+}
+
+/** 状态/情绪词盖掉，避免进 contentTerms 硬佐证（规则降级垫片）。 */
+function maskStatusEmotionSurfaces(text: string): string {
+  return maskSurfaceList(text, RECALL_STATUS_EMOTION_SURFACES)
+}
+
+const RULES_CONTENT_RESIDUAL_NOISE = new Set(
+  RECALL_RULES_CONTENT_RESIDUAL_NOISE.map(term => normalizeRecallText(term)).filter(Boolean)
+)
+
+/** 整词剔除规则路径残片（找/现在/need…）；不子串，保实体块。 */
+function stripRulesContentResidualNoise(terms: string[]): string[] {
+  return terms.filter(term => {
+    const folded = normalizeRecallText(term)
+    return Boolean(folded) && !RULES_CONTENT_RESIDUAL_NOISE.has(folded)
+  })
 }
 
 /**
@@ -352,8 +378,9 @@ export function parseRecallClue(
     ...noteHits.spans
   ]
 
-  const residue = maskFillerSurfaces(maskSpans(normalized, allSpans))
-  const rawContentTerms = extractContentTerms(residue)
+  // filler → 状态/情绪：后者须在抽 contentTerms 前盖掉，避免「心情很差」整块硬佐证
+  const residue = maskStatusEmotionSurfaces(maskFillerSurfaces(maskSpans(normalized, allSpans)))
+  const rawContentTerms = stripRulesContentResidualNoise(extractContentTerms(residue))
 
   const timeLabel = timeHits.values[0]
   const timeRange = timeLabel ? resolveRelativeTimeRange(timeLabel, nowMs) : undefined
@@ -372,10 +399,12 @@ export function parseRecallClue(
   behaviorHints = reinforceRecentlySavedBehavior(normalized, behaviorHints)
 
   // 明确排除跨度 → excludeContentTerms；否则仅剥孤立否定标记，不猜排除范围
-  const { contentTerms, excludeContentTerms } = applyRuleExcludeToContentTerms(
+  const { contentTerms: excludedTerms, excludeContentTerms } = applyRuleExcludeToContentTerms(
     normalized,
     rawContentTerms
   )
+  // 排除侧也可能沾状态词残片；正词再剥一次残噪声
+  const contentTerms = stripRulesContentResidualNoise(excludedTerms)
 
   const hasTime = Boolean(timeRange)
   const hasObject = objectTypes.length > 0

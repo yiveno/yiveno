@@ -220,6 +220,11 @@ export function renderRecallFramingRulesBody(
     parts.push(renderAmbiguity(facts.ambiguity.promptKey, translate, facts.ambiguity.objectType))
   }
 
+  // 配额降级：明示本机规则 + 契合排序暂不可用；不假装智能排序（配额 tip 另保留）
+  if (facts.rulesQuotaDegraded === true) {
+    parts.push(translate('framing_rules_quota_degraded'))
+  }
+
   return joinSentences(parts)
 }
 
