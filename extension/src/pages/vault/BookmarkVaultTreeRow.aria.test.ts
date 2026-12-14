@@ -95,4 +95,22 @@ describe('BookmarkVaultTreeRow aria', () => {
     expect(activate?.getAttribute('tabindex')).toBe('-1')
     expect(activate?.getAttribute('aria-label')?.length ?? 0).toBeLessThanOrEqual(120)
   })
+
+  it('书签行页脚右：创建/收藏时刻', async () => {
+    const m = mountRow({
+      kind: 'bookmark',
+      chromeId: 'b2',
+      depth: 0,
+      title: 'Guide',
+      url: 'https://owl.purdue.edu/owl/apa',
+      hasNote: false,
+      savedAt: '2026-06-01T00:00:00.000Z'
+    })
+    mounts.push(m)
+    await nextTick()
+    const time = m.root.querySelector('time.lib-item-saved-at')
+    expect(time).toBeTruthy()
+    expect(time?.getAttribute('datetime')).toBe('2026-06-01T00:00:00.000Z')
+    expect(time?.textContent?.trim()).toBe('Jun 1')
+  })
 })

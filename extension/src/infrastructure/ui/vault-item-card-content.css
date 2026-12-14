@@ -1,9 +1,9 @@
 /**
  * AppVaultItemCard 排版（摘录 / 书签共用）。
  *
- * 行 1：标题 + 标记 + 操作（space-between）；类型靠卡面 paint，无 leading icon
- * 行 2：来源行（favicon + 域名；有备注时右侧小字「备注」）
- * 附注全文 / 时间 / 页面标题 → 悬浮详情卡
+ * 行 1：标题 + 标记 + 操作（space-between）；类型靠卡面 paint；书签树 favicon 可走 #leading
+ * 行 2：来源行（左域名/favicon；右创建/收藏时刻）
+ * 附注全文 / 页面标题 /「更新于」→ 悬浮详情卡；书签树有附注时标题行尾仍可挂「备注」短标签
  */
 
 .lib-item-row {

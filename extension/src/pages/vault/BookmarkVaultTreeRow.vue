@@ -96,16 +96,28 @@ const bookmarkDomain = computed(() => {
   }
 })
 
+/** 页脚右侧创建/收藏时刻；无 savedAt 或格式化空则不显。 */
+const bookmarkSavedAtLabel = computed(() => {
+  if (props.row.kind !== 'bookmark' || !props.row.savedAt) {
+    return ''
+  }
+  return formatVaultSavedAt(props.row.savedAt)
+})
+
+/** 有域名或时刻即显页脚（与平铺书签同口径）。 */
+const showBookmarkFooter = computed(
+  () => Boolean(bookmarkDomain.value) || Boolean(bookmarkSavedAtLabel.value)
+)
+
 /** 书签卡 aria 与平铺摘录同口径：摘要 + 来源 + 时间 ≤120。 */
 const bookmarkActivateAriaLabel = computed(() => {
   if (props.row.kind !== 'bookmark') {
     return ''
   }
-  const savedAtLabel = props.row.savedAt ? formatVaultSavedAt(props.row.savedAt) : null
   return buildVaultCardActivateAriaLabel({
     summary: bookmarkTitleDisplay.value,
     sourceName: bookmarkDomain.value || null,
-    savedAtLabel
+    savedAtLabel: bookmarkSavedAtLabel.value || null
   })
 })
 
@@ -299,10 +311,20 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
           {{ t('vault_extracted_badge') }}
         </button>
       </template>
-      <template v-if="bookmarkDomain" #footer>
-        <p class="lib-item-subtitle">
-          <VaultHighlightText :text="bookmarkDomain" :terms="highlightTerms" />
-        </p>
+      <template v-if="showBookmarkFooter" #footer>
+        <div class="lib-item-source-row">
+          <span class="lib-item-source-row__origin">
+            <p v-if="bookmarkDomain" class="lib-item-subtitle">
+              <VaultHighlightText :text="bookmarkDomain" :terms="highlightTerms" />
+            </p>
+          </span>
+          <time
+            v-if="bookmarkSavedAtLabel && row.savedAt"
+            class="lib-item-saved-at"
+            :datetime="row.savedAt"
+            >{{ bookmarkSavedAtLabel }}</time
+          >
+        </div>
       </template>
     </AppVaultItemCard>
   </div>
