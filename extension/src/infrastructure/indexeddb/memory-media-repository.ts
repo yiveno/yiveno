@@ -1101,6 +1101,38 @@ export class MemoryMediaRepository {
   }
 
   /**
+   * 取消批量修复：只删仍为 `pending` 的 ref（未认领 / 未开始），不碰 fetching/ready/failed。
+   * 返回实际删除条数。
+   */
+  async deletePendingRefsByIds(refIds: readonly string[]): Promise<number> {
+    const unique = [...new Set(refIds.map(id => id.trim()).filter(Boolean))]
+    if (unique.length === 0) {
+      return 0
+    }
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        let deleted = 0
+        for (const refId of unique) {
+          const existing = parseRefRecord(await requestToPromise(store.get(refId)))
+          if (!existing || existing.status !== 'pending') {
+            continue
+          }
+          await requestToPromise(store.delete(refId))
+          deleted += 1
+        }
+        if (deleted > 0) {
+          logger.info('Memory', '已删除未开始的 pending 媒体 refs', { deleted })
+        }
+        return deleted
+      }
+    )
+  }
+
+  /**
    * 手动重试 / 手动保存 http：
    * - `failed` → pending
    * - `blocked_unsafe` + `http_not_auto_fetched` → pending（点按才抓）

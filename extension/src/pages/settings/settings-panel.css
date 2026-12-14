@@ -1126,6 +1126,10 @@ button.settings-privacy-banner__link {
   color: var(--on-surface-muted);
 }
 
+.settings-field-row__hint--warn {
+  color: var(--on-surface);
+}
+
 /**
  * plan_usage 当前套餐 hint 区：最多两行 caption 定高；
  * pending / 单行 / 双行只填充，不因段数增减推挤右侧 CTA。

@@ -122,6 +122,13 @@ const {
   handleRecallOutcomePairSoftAdjustToggle,
   handleDeleteCloudMemory,
   handleExportLocalMemory,
+  mediaUsageTotalBytes,
+  mediaUsageBlobCount,
+  mediaUsageSoftQuotaBytes,
+  mediaUsageOverSoftQuota,
+  mediaUsageState,
+  mediaUsageClearWorking,
+  handleClearPagePreviewCache,
   handleMcpReadOnlyToggle,
   handleDualThreadLocalLearningToggle,
   handleDualThreadContributeToggle,
@@ -250,6 +257,27 @@ const accountQuotaMeter = computed(() => {
     dailyLimit: hostedQuotaDailyLimit.value ?? 0,
     lifetime: false
   })
+})
+
+/** 媒体字节 → 可读 MB（一位小数）。 */
+function formatMediaBytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024)
+  if (mb < 0.1 && bytes > 0) {
+    return '<0.1'
+  }
+  return mb.toFixed(1)
+}
+
+/** 媒体用量相对 500MB 软线的 0–1 进度（可超过 1，条截到 1）。 */
+const mediaUsageMeterRatio = computed(() => {
+  if (
+    mediaUsageTotalBytes.value == null ||
+    mediaUsageSoftQuotaBytes.value == null ||
+    mediaUsageSoftQuotaBytes.value <= 0
+  ) {
+    return null
+  }
+  return Math.min(1, mediaUsageTotalBytes.value / mediaUsageSoftQuotaBytes.value)
 })
 
 /** 月额度文案全文（已用 / 上限 / 剩余）。 */
@@ -2075,6 +2103,87 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
       <div class="settings-card-stack">
         <section
           class="settings-group app-outlined-group"
+          :aria-label="t('settings_data_group_media')"
+        >
+          <AppOutlinedGroupLabel>{{ t('settings_data_group_media') }}</AppOutlinedGroupLabel>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_media_usage_label') }}</p>
+                <p
+                  v-if="mediaUsageState === 'ready' && mediaUsageTotalBytes != null"
+                  class="settings-field-row__hint"
+                >
+                  {{
+                    t('settings_media_usage_detail', [
+                      formatMediaBytes(mediaUsageTotalBytes),
+                      String(mediaUsageBlobCount ?? 0),
+                      formatMediaBytes(mediaUsageSoftQuotaBytes ?? 0)
+                    ])
+                  }}
+                </p>
+                <p
+                  v-else-if="mediaUsageState === 'loading'"
+                  class="settings-field-row__hint"
+                  aria-hidden="true"
+                >
+                  —
+                </p>
+                <p
+                  v-if="mediaUsageState === 'ready' && mediaUsageOverSoftQuota"
+                  class="settings-field-row__hint settings-field-row__hint--warn"
+                  role="status"
+                  data-testid="settings-media-soft-quota-warn"
+                >
+                  {{ t('settings_media_soft_quota_warn') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <div
+                  v-if="mediaUsageState === 'ready' && mediaUsageMeterRatio != null"
+                  class="settings-quota-meter"
+                  role="status"
+                >
+                  <div class="settings-quota-meter__row">
+                    <AppLinearProgress
+                      class="settings-quota-meter__bar"
+                      :value="mediaUsageMeterRatio"
+                      :aria-label="t('settings_media_usage_meter_aria')"
+                      spectrum="battery"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_media_clear_previews') }}</p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_media_clear_previews_hint') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  data-testid="settings-clear-page-previews"
+                  :busy="mediaUsageClearWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="
+                    mediaUsageClearWorking || dataWorking || exportWorking || restoreWorking
+                  "
+                  :title="t('settings_media_clear_previews')"
+                  variant="outlined"
+                  @click="handleClearPagePreviewCache"
+                >
+                  {{ t('settings_media_clear_previews_action') }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="settings-group app-outlined-group"
           :aria-label="t('settings_data_group_backup')"
         >
           <AppOutlinedGroupLabel>{{ t('settings_data_group_backup') }}</AppOutlinedGroupLabel>
@@ -2082,6 +2191,9 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_privacy_export') }}</p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_privacy_export_media_note') }}
+                </p>
               </div>
               <div class="settings-field-row__value">
                 <AppButton

@@ -82,6 +82,12 @@ import { handleSelectionFindClicked } from '@/background/handlers/selection-find
 import {
   handleCaptureManualTextExcerpt,
   handleRetryExcerptMediaRef,
+  handleGetExcerptMediaRepairInventory,
+  handleStartExcerptMediaRepair,
+  handleGetExcerptMediaRepairProgress,
+  handleCancelExcerptMediaRepair,
+  handleGetMemoryMediaUsage,
+  handleClearPagePreviewCache,
   handleCaptureRegionPreview,
   handleCaptureTextExcerpt,
   handleDeleteMemoryItem,
@@ -252,6 +258,18 @@ async function dispatchBackgroundMessage(
       return handleCaptureManualTextExcerpt(message.payload)
     case 'RETRY_EXCERPT_MEDIA_REF':
       return handleRetryExcerptMediaRef(message.payload)
+    case 'GET_EXCERPT_MEDIA_REPAIR_INVENTORY':
+      return handleGetExcerptMediaRepairInventory(message.payload)
+    case 'START_EXCERPT_MEDIA_REPAIR':
+      return handleStartExcerptMediaRepair()
+    case 'GET_EXCERPT_MEDIA_REPAIR_PROGRESS':
+      return handleGetExcerptMediaRepairProgress()
+    case 'CANCEL_EXCERPT_MEDIA_REPAIR':
+      return handleCancelExcerptMediaRepair()
+    case 'GET_MEMORY_MEDIA_USAGE':
+      return handleGetMemoryMediaUsage()
+    case 'CLEAR_PAGE_PREVIEW_CACHE':
+      return handleClearPagePreviewCache()
     case 'LIST_MEMORY_ITEMS':
       return handleListMemoryItems(message.payload)
     case 'LIST_AUTO_EXTRACT_INDEX':

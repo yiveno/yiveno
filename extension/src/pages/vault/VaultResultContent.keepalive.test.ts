@@ -33,6 +33,30 @@ vi.mock('@/infrastructure/i18n/t', () => ({
   t: (key: string) => key
 }))
 
+vi.mock('@/infrastructure/messaging/background-client', () => ({
+  getExcerptMediaRepairInventory: vi.fn(async () => ({
+    ok: true as const,
+    excerptCount: 0,
+    imageCount: 0,
+    fromCache: true,
+    vaultRevision: 0
+  })),
+  getExcerptMediaRepairProgress: vi.fn(async () => ({
+    ok: true as const,
+    jobId: null,
+    status: 'idle' as const,
+    total: 0,
+    completed: 0,
+    failed: 0,
+    remaining: 0,
+    failureBuckets: [],
+    goneCount: 0,
+    authRequiredCount: 0
+  })),
+  startExcerptMediaRepair: vi.fn(),
+  cancelExcerptMediaRepair: vi.fn()
+}))
+
 function stubIndex(): BookmarkVaultIndex {
   return {
     version: 2,

@@ -2635,6 +2635,66 @@
   "error_excerpt_media_ref_not_retryable": {
     "message": "This image can’t be retried right now"
   },
+  "error_excerpt_media_repair_busy": {
+    "message": "Image repair is already running"
+  },
+  "vault_excerpt_media_repair_prompt": {
+    "message": "$1 excerpts still have images that aren’t saved on this device ($2 images). Tap once to fetch them one by one."
+  },
+  "vault_excerpt_media_repair_action": {
+    "message": "Save images on this device"
+  },
+  "vault_excerpt_media_repair_progress": {
+    "message": "Saved $1 · failed $2 · left $3"
+  },
+  "vault_excerpt_media_repair_progress_aria": {
+    "message": "Progress saving excerpt images on this device"
+  },
+  "vault_excerpt_media_repair_cancel": {
+    "message": "Cancel"
+  },
+  "vault_excerpt_media_repair_summary": {
+    "message": "Saved $1 images · $2 failed."
+  },
+  "vault_excerpt_media_repair_summary_gone": {
+    "message": "$1 expired on the remote host."
+  },
+  "vault_excerpt_media_repair_summary_auth": {
+    "message": "$1 need a signed-in session on the source site."
+  },
+  "settings_data_group_media": {
+    "message": "On-device images"
+  },
+  "settings_media_usage_label": {
+    "message": "Excerpt image storage"
+  },
+  "settings_media_usage_detail": {
+    "message": "$1 MB used · $2 images · soft warning at $3 MB"
+  },
+  "settings_media_usage_meter_aria": {
+    "message": "On-device excerpt image storage versus the 500 MB soft warning line"
+  },
+  "settings_media_soft_quota_warn": {
+    "message": "You’re past the 500 MB soft warning line. New images can still be saved; free space by deleting excerpts you no longer need."
+  },
+  "settings_media_clear_previews": {
+    "message": "Clear page preview cache"
+  },
+  "settings_media_clear_previews_hint": {
+    "message": "Removes rebuildable page screenshots only. Excerpt images stay until you delete those excerpts."
+  },
+  "settings_media_clear_previews_action": {
+    "message": "Clear previews"
+  },
+  "settings_media_clear_previews_done": {
+    "message": "Cleared $1 page previews"
+  },
+  "settings_media_clear_previews_failed": {
+    "message": "Couldn’t clear page previews"
+  },
+  "settings_privacy_export_media_note": {
+    "message": "Backup JSON does not include image binaries. After restore, use Vault’s one-tap image repair (or later cloud sync) to bring images back."
+  },
   "detail_title": {
     "message": "Excerpt detail"
   },

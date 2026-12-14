@@ -2632,6 +2632,66 @@
   "error_excerpt_media_ref_not_retryable": {
     "message": "这张图现在不能重试"
   },
+  "error_excerpt_media_repair_busy": {
+    "message": "图片修复已在进行中"
+  },
+  "vault_excerpt_media_repair_prompt": {
+    "message": "有 $1 条摘录的图片还没存进本机（共 $2 张）。点一下会逐张抓取。"
+  },
+  "vault_excerpt_media_repair_action": {
+    "message": "存到本机"
+  },
+  "vault_excerpt_media_repair_progress": {
+    "message": "已完成 $1 · 失败 $2 · 剩余 $3"
+  },
+  "vault_excerpt_media_repair_progress_aria": {
+    "message": "摘录图片存本机进度"
+  },
+  "vault_excerpt_media_repair_cancel": {
+    "message": "取消"
+  },
+  "vault_excerpt_media_repair_summary": {
+    "message": "已存 $1 张 · 失败 $2 张。"
+  },
+  "vault_excerpt_media_repair_summary_gone": {
+    "message": "其中 $1 张远程已过期。"
+  },
+  "vault_excerpt_media_repair_summary_auth": {
+    "message": "其中 $1 张需要你在来源站登录后才能抓。"
+  },
+  "settings_data_group_media": {
+    "message": "本机图片"
+  },
+  "settings_media_usage_label": {
+    "message": "摘录图片占用"
+  },
+  "settings_media_usage_detail": {
+    "message": "已用 $1 MB · $2 张图 · 软警告线 $3 MB"
+  },
+  "settings_media_usage_meter_aria": {
+    "message": "本机摘录图片相对 500 MB 软警告线的用量"
+  },
+  "settings_media_soft_quota_warn": {
+    "message": "已超过 500 MB 软警告线。仍可继续保存图片；要腾地方请逐条删掉不再需要的摘录。"
+  },
+  "settings_media_clear_previews": {
+    "message": "清理页面预览缓存"
+  },
+  "settings_media_clear_previews_hint": {
+    "message": "只清可重建的页面截图。摘录图片不会删；要清图请逐条删摘录。"
+  },
+  "settings_media_clear_previews_action": {
+    "message": "清理预览"
+  },
+  "settings_media_clear_previews_done": {
+    "message": "已清理 $1 条页面预览"
+  },
+  "settings_media_clear_previews_failed": {
+    "message": "清理页面预览失败"
+  },
+  "settings_privacy_export_media_note": {
+    "message": "备份 JSON 不含图片二进制。恢复后请在 Vault 用一键修复（或之后的云同步）把图再抓回来。"
+  },
   "detail_title": {
     "message": "摘录详情"
   },

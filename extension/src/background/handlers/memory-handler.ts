@@ -31,11 +31,20 @@ import {
   parseRecordRecallDismissPayload,
   parseRecordRecallSettlePayload,
   parseExportDetailExportPayload,
+  parseGetExcerptMediaRepairInventoryPayload,
   parseRetryExcerptMediaRefPayload,
   parseUpdateMemoryNotePayload
 } from '@/core/messaging/memory-messages'
 import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
+import {
+  cancelExcerptMediaRepair,
+  clearPagePreviewCacheForCurrentOwner,
+  getExcerptMediaRepairInventory,
+  getExcerptMediaRepairProgress,
+  getMemoryMediaUsage,
+  startExcerptMediaRepair
+} from '@/application/memory/excerpt-media-repair-service'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
@@ -663,6 +672,105 @@ export async function handleRetryExcerptMediaRef(
     return { ok: true, requeued: true }
   } catch (error) {
     flowFail('Memory', '重试摘录媒体', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 存量摘录媒体盘点（只读、无网络）。 */
+export async function handleGetExcerptMediaRepairInventory(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '存量媒体盘点')
+  try {
+    const input = parseGetExcerptMediaRepairInventoryPayload(payload)
+    const result = await getExcerptMediaRepairInventory({
+      ...optionalProp('forceRefresh', input.forceRefresh)
+    })
+    flowOk('Memory', '存量媒体盘点', startedAt, result)
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Memory', '存量媒体盘点', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 启动存量一键修复。 */
+export async function handleStartExcerptMediaRepair(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '存量媒体一键修复')
+  try {
+    const result = await startExcerptMediaRepair()
+    if (!result.started && result.reason === 'already_running') {
+      flowOk('Memory', '存量媒体一键修复', startedAt, {
+        ok: false,
+        errorCode: 'EXCERPT_MEDIA_REPAIR_BUSY'
+      })
+      return toErrorResponse('EXCERPT_MEDIA_REPAIR_BUSY')
+    }
+    flowOk('Memory', '存量媒体一键修复', startedAt, result)
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Memory', '存量媒体一键修复', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 一键修复进度。 */
+export async function handleGetExcerptMediaRepairProgress(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '存量媒体修复进度')
+  try {
+    const result = await getExcerptMediaRepairProgress()
+    flowOk('Memory', '存量媒体修复进度', startedAt, {
+      status: result.status,
+      remaining: result.remaining,
+      completed: result.completed,
+      failed: result.failed
+    })
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Memory', '存量媒体修复进度', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 取消一键修复。 */
+export async function handleCancelExcerptMediaRepair(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '取消存量媒体修复')
+  try {
+    const result = await cancelExcerptMediaRepair()
+    flowOk('Memory', '取消存量媒体修复', startedAt, result)
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Memory', '取消存量媒体修复', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 本机媒体用量。 */
+export async function handleGetMemoryMediaUsage(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '读媒体用量')
+  try {
+    const result = await getMemoryMediaUsage()
+    flowOk('Memory', '读媒体用量', startedAt, {
+      totalBytes: result.totalBytes,
+      blobCount: result.blobCount,
+      overSoftQuota: result.overSoftQuota
+    })
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Memory', '读媒体用量', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
+  }
+}
+
+/** 清理 page preview 可重建缓存。 */
+export async function handleClearPagePreviewCache(): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '清理 page preview')
+  try {
+    const result = await clearPagePreviewCacheForCurrentOwner()
+    flowOk('Memory', '清理 page preview', startedAt, result)
+    return { ok: true, ...result }
+  } catch (error) {
+    flowFail('Memory', '清理 page preview', startedAt, error)
     return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

@@ -71,7 +71,9 @@ import {
   setMcpReadOnly,
   runIncrementalMemorySync,
   updateUserSettings,
-  importLocalMemory
+  importLocalMemory,
+  getMemoryMediaUsage,
+  clearPagePreviewCache
 } from '@/infrastructure/messaging/background-client'
 import { normalizePreferredName, PREFERRED_NAME_MAX_LENGTH } from '@/core/identity/preferred-name'
 import { assembleCurrentOwnerLocalMemoryBackup } from '@/application/capture/assemble-local-memory-export'
@@ -370,6 +372,13 @@ export function useSettingsPage() {
   const dataWorking = ref(false)
   const dataError = ref('')
   const exportWorking = ref(false)
+  /** 本机摘录媒体用量（data_management）。 */
+  const mediaUsageTotalBytes = ref<number | null>(null)
+  const mediaUsageBlobCount = ref<number | null>(null)
+  const mediaUsageSoftQuotaBytes = ref<number | null>(null)
+  const mediaUsageOverSoftQuota = ref(false)
+  const mediaUsageState = ref<SettingsLoadState>('loading')
+  const mediaUsageClearWorking = ref(false)
   /** Chrome 书签导入状态（capture 区状态行 / 轮询）。 */
   const chromeBookmarkImportState = ref<ChromeBookmarkImportState | null>(null)
   const chromeBookmarkImportQueryFailed = ref(false)
@@ -550,6 +559,9 @@ export function useSettingsPage() {
         void refreshBehaviorImportStatus()
       } else {
         stopBehaviorImportPolling()
+      }
+      if (section === 'data_management') {
+        void loadMemoryMediaUsage()
       }
     },
     { immediate: true }
@@ -2278,6 +2290,49 @@ export function useSettingsPage() {
     }
   }
 
+  /** 读本机摘录媒体用量（blob meta）。 */
+  async function loadMemoryMediaUsage(): Promise<void> {
+    mediaUsageState.value = 'loading'
+    try {
+      const response = await getMemoryMediaUsage()
+      if (!response.ok) {
+        mediaUsageState.value = 'error'
+        return
+      }
+      mediaUsageTotalBytes.value = response.totalBytes
+      mediaUsageBlobCount.value = response.blobCount
+      mediaUsageSoftQuotaBytes.value = response.softQuotaBytes
+      mediaUsageOverSoftQuota.value = response.overSoftQuota
+      mediaUsageState.value = 'ready'
+    } catch (error) {
+      mediaUsageState.value = 'error'
+      logger.warn('Settings', '读媒体用量失败', {
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  /** 清理可重建 page preview（不清用户摘录图）。 */
+  async function handleClearPagePreviewCache(): Promise<void> {
+    if (mediaUsageClearWorking.value || dataWorking.value) {
+      return
+    }
+    mediaUsageClearWorking.value = true
+    try {
+      const response = await clearPagePreviewCache()
+      if (!response.ok) {
+        showToastError(t('settings_media_clear_previews_failed'))
+        return
+      }
+      showToastSuccess(t('settings_media_clear_previews_done', [String(response.cleared)]))
+      void loadMemoryMediaUsage()
+    } catch {
+      showToastError(t('settings_media_clear_previews_failed'))
+    } finally {
+      mediaUsageClearWorking.value = false
+    }
+  }
+
   /** 触发本地 Backup 恢复文件选择。 */
   function handlePickRestoreBackupFile(): void {
     if (restoreWorking.value || dataWorking.value || exportWorking.value) {
@@ -2792,6 +2847,14 @@ export function useSettingsPage() {
     executePrivacySyncEnable,
     exportWorking,
     restoreWorking,
+    mediaUsageTotalBytes,
+    mediaUsageBlobCount,
+    mediaUsageSoftQuotaBytes,
+    mediaUsageOverSoftQuota,
+    mediaUsageState,
+    mediaUsageClearWorking,
+    loadMemoryMediaUsage,
+    handleClearPagePreviewCache,
     handleAiFeaturesToggle,
     handleContentExtractToggle,
     handleLinkStatusSweepToggle,

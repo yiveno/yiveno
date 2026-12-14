@@ -81,6 +81,18 @@ import type {
   CaptureRegionPreviewResponse,
   CaptureTextExcerptMessage,
   RetryExcerptMediaRefMessage,
+  GetExcerptMediaRepairInventoryMessage,
+  StartExcerptMediaRepairMessage,
+  GetExcerptMediaRepairProgressMessage,
+  CancelExcerptMediaRepairMessage,
+  GetMemoryMediaUsageMessage,
+  ClearPagePreviewCacheMessage,
+  GetExcerptMediaRepairInventorySuccessResponse,
+  StartExcerptMediaRepairSuccessResponse,
+  GetExcerptMediaRepairProgressSuccessResponse,
+  CancelExcerptMediaRepairSuccessResponse,
+  GetMemoryMediaUsageSuccessResponse,
+  ClearPagePreviewCacheSuccessResponse,
   CaptureEchoOpenClickedMessage,
   CaptureEchoOpenClickedResponse,
   CaptureEchoShownMessage,
@@ -89,7 +101,8 @@ import type {
   ResolveCaptureEchoSuccessResponse,
   SelectionFindClickedMessage,
   SelectionFindClickedResponse,
-  MemoryBackgroundResponse
+  MemoryBackgroundResponse,
+  MemoryItemErrorResponse
 } from '@/core/messaging/memory-messages'
 import type {
   GeneratePortraitClustersMessage,
@@ -334,6 +347,73 @@ export async function retryExcerptMediaRef(
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 存量摘录媒体盘点（只读、无网络）。 */
+export async function getExcerptMediaRepairInventory(
+  payload?: GetExcerptMediaRepairInventoryMessage['payload']
+): Promise<GetExcerptMediaRepairInventorySuccessResponse | MemoryItemErrorResponse> {
+  const message: GetExcerptMediaRepairInventoryMessage = {
+    scope: 'background',
+    type: 'GET_EXCERPT_MEDIA_REPAIR_INVENTORY',
+    ...(payload ? { payload } : {})
+  }
+  return sendBackgroundMessage(message)
+}
+
+/** 启动存量摘录媒体一键修复。 */
+export async function startExcerptMediaRepair(): Promise<
+  StartExcerptMediaRepairSuccessResponse | MemoryItemErrorResponse
+> {
+  const message: StartExcerptMediaRepairMessage = {
+    scope: 'background',
+    type: 'START_EXCERPT_MEDIA_REPAIR'
+  }
+  return sendBackgroundMessage(message)
+}
+
+/** 查询一键修复进度。 */
+export async function getExcerptMediaRepairProgress(): Promise<
+  GetExcerptMediaRepairProgressSuccessResponse | MemoryItemErrorResponse
+> {
+  const message: GetExcerptMediaRepairProgressMessage = {
+    scope: 'background',
+    type: 'GET_EXCERPT_MEDIA_REPAIR_PROGRESS'
+  }
+  return sendBackgroundMessage(message)
+}
+
+/** 取消一键修复。 */
+export async function cancelExcerptMediaRepair(): Promise<
+  CancelExcerptMediaRepairSuccessResponse | MemoryItemErrorResponse
+> {
+  const message: CancelExcerptMediaRepairMessage = {
+    scope: 'background',
+    type: 'CANCEL_EXCERPT_MEDIA_REPAIR'
+  }
+  return sendBackgroundMessage(message)
+}
+
+/** 本机媒体用量。 */
+export async function getMemoryMediaUsage(): Promise<
+  GetMemoryMediaUsageSuccessResponse | MemoryItemErrorResponse
+> {
+  const message: GetMemoryMediaUsageMessage = {
+    scope: 'background',
+    type: 'GET_MEMORY_MEDIA_USAGE'
+  }
+  return sendBackgroundMessage(message)
+}
+
+/** 清理可重建 page preview 缓存。 */
+export async function clearPagePreviewCache(): Promise<
+  ClearPagePreviewCacheSuccessResponse | MemoryItemErrorResponse
+> {
+  const message: ClearPagePreviewCacheMessage = {
+    scope: 'background',
+    type: 'CLEAR_PAGE_PREVIEW_CACHE'
+  }
+  return sendBackgroundMessage(message)
 }
 
 /** 软删 MemoryItem（摘录 / 书签；书签仅删 Yiveno 记忆，不动 Chrome）。 */

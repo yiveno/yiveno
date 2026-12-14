@@ -163,7 +163,8 @@ export const MemoryErrorCodeSchema = z.enum([
   'DETAIL_EXPORT_OPERATION_FAILED', // detail export 导出失败
   'PAGE_PREVIEW_NOT_FOUND', // 无本机预览截图（走骨架 fallback）
   'EXCERPT_MEDIA_REF_NOT_FOUND', // 媒体 ref 不存在
-  'EXCERPT_MEDIA_REF_NOT_RETRYABLE' // 非 failed / 非 http 手动保存，不可重试
+  'EXCERPT_MEDIA_REF_NOT_RETRYABLE', // 非 failed / 非 http 手动保存，不可重试
+  'EXCERPT_MEDIA_REPAIR_BUSY' // 存量一键修复作业进行中，拒绝重复入队
 ])
 
 export type MemoryErrorCode = z.infer<typeof MemoryErrorCodeSchema>
@@ -187,6 +188,43 @@ export type RetryExcerptMediaRefMessage = {
   scope: BackgroundMessageScope
   type: 'RETRY_EXCERPT_MEDIA_REF'
   payload: z.infer<typeof retryExcerptMediaRefPayloadSchema>
+}
+
+/** 存量摘录媒体盘点（只读、无网络）。 */
+export type GetExcerptMediaRepairInventoryMessage = {
+  scope: BackgroundMessageScope
+  type: 'GET_EXCERPT_MEDIA_REPAIR_INVENTORY'
+  payload?: { forceRefresh?: boolean }
+}
+
+/** 启动存量摘录媒体一键修复。 */
+export type StartExcerptMediaRepairMessage = {
+  scope: BackgroundMessageScope
+  type: 'START_EXCERPT_MEDIA_REPAIR'
+}
+
+/** 查询一键修复进度。 */
+export type GetExcerptMediaRepairProgressMessage = {
+  scope: BackgroundMessageScope
+  type: 'GET_EXCERPT_MEDIA_REPAIR_PROGRESS'
+}
+
+/** 取消一键修复（删未开始 pending）。 */
+export type CancelExcerptMediaRepairMessage = {
+  scope: BackgroundMessageScope
+  type: 'CANCEL_EXCERPT_MEDIA_REPAIR'
+}
+
+/** 本机媒体用量（blob meta）。 */
+export type GetMemoryMediaUsageMessage = {
+  scope: BackgroundMessageScope
+  type: 'GET_MEMORY_MEDIA_USAGE'
+}
+
+/** 清理可重建 page preview 缓存。 */
+export type ClearPagePreviewCacheMessage = {
+  scope: BackgroundMessageScope
+  type: 'CLEAR_PAGE_PREVIEW_CACHE'
 }
 
 /** 列出当前用户的 MemoryItem（UI 出口剥 embedding 三字段）。 */
@@ -328,6 +366,12 @@ export type MemoryBackgroundMessage =
   | CaptureTextExcerptMessage
   | CaptureManualTextExcerptMessage
   | RetryExcerptMediaRefMessage
+  | GetExcerptMediaRepairInventoryMessage
+  | StartExcerptMediaRepairMessage
+  | GetExcerptMediaRepairProgressMessage
+  | CancelExcerptMediaRepairMessage
+  | GetMemoryMediaUsageMessage
+  | ClearPagePreviewCacheMessage
   | CaptureRegionPreviewMessage
   | ResolveCaptureEchoMessage
   | CaptureEchoShownMessage
@@ -459,6 +503,62 @@ export type RetryExcerptMediaRefSuccessResponse = {
   requeued: true
 }
 
+export type GetExcerptMediaRepairInventorySuccessResponse = {
+  ok: true
+  excerptCount: number
+  imageCount: number
+  fromCache: boolean
+  vaultRevision: number
+}
+
+export type StartExcerptMediaRepairSuccessResponse = {
+  ok: true
+  started: boolean
+  reason?: 'already_running' | 'nothing_to_repair'
+  jobId: string | null
+  enqueuedCount: number
+  excerptCount: number
+  imageCount: number
+}
+
+export type ExcerptMediaRepairFailureBucketDto = {
+  failureCode: string
+  count: number
+}
+
+export type GetExcerptMediaRepairProgressSuccessResponse = {
+  ok: true
+  jobId: string | null
+  status: 'idle' | 'running' | 'cancelled' | 'completed'
+  total: number
+  completed: number
+  failed: number
+  remaining: number
+  failureBuckets: ExcerptMediaRepairFailureBucketDto[]
+  goneCount: number
+  authRequiredCount: number
+}
+
+export type CancelExcerptMediaRepairSuccessResponse = {
+  ok: true
+  cancelled: boolean
+  deletedPending: number
+}
+
+export type GetMemoryMediaUsageSuccessResponse = {
+  ok: true
+  totalBytes: number
+  blobCount: number
+  softQuotaBytes: number
+  softQuotaWarnedAt: string | null
+  overSoftQuota: boolean
+}
+
+export type ClearPagePreviewCacheSuccessResponse = {
+  ok: true
+  cleared: number
+}
+
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
@@ -472,6 +572,12 @@ export type MemoryBackgroundResponse =
   | CaptureEchoOpenClickedResponse
   | SelectionFindClickedResponse
   | RetryExcerptMediaRefSuccessResponse
+  | GetExcerptMediaRepairInventorySuccessResponse
+  | StartExcerptMediaRepairSuccessResponse
+  | GetExcerptMediaRepairProgressSuccessResponse
+  | CancelExcerptMediaRepairSuccessResponse
+  | GetMemoryMediaUsageSuccessResponse
+  | ClearPagePreviewCacheSuccessResponse
   | MemoryItemErrorResponse
 
 export function parseCaptureTextExcerptPayload(value: unknown) {
@@ -484,6 +590,16 @@ export function parseCaptureManualTextExcerptPayload(value: unknown) {
 
 export function parseRetryExcerptMediaRefPayload(value: unknown) {
   return retryExcerptMediaRefPayloadSchema.parse(value)
+}
+
+const getExcerptMediaRepairInventoryPayloadSchema = z
+  .object({
+    forceRefresh: z.boolean().optional()
+  })
+  .optional()
+
+export function parseGetExcerptMediaRepairInventoryPayload(value: unknown) {
+  return getExcerptMediaRepairInventoryPayloadSchema.parse(value) ?? {}
 }
 
 export function parseListMemoryItemsPayload(value: unknown) {

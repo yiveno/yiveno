@@ -22,6 +22,7 @@ import AppSkeleton from '@/infrastructure/ui/AppSkeleton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import BookmarkVaultTree from '@/pages/vault/BookmarkVaultTree.vue'
 import ExcerptVaultList from '@/pages/vault/ExcerptVaultList.vue'
+import VaultExcerptMediaRepairBar from '@/pages/vault/VaultExcerptMediaRepairBar.vue'
 import type { AutoExtractIndexEntry } from '@/pages/vault/vault-auto-extract-index'
 import type { ExcerptVaultListRow } from '@/pages/vault/vault-excerpt-list-rows'
 import {
@@ -288,6 +289,8 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
     </template>
 
     <template v-else-if="result.kind === 'flat'">
+      <!-- 存量媒体修复：平铺摘录区；定高由组件内槽位保证 -->
+      <VaultExcerptMediaRepairBar />
       <AppEmptyState
         v-if="result.showSearchNoResults"
         icon="search_x"

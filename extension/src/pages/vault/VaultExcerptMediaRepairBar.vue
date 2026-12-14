@@ -1,0 +1,335 @@
+<script setup lang="ts">
+/**
+ * Vault 摘录区：存量 https 图一键修复条。
+ * 定高槽位——有/无内容同几何，禁推挤列表；计数为 0 时槽空（无可见文案）。
+ */
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+
+import { t } from '@/infrastructure/i18n/t'
+import {
+  cancelExcerptMediaRepair,
+  getExcerptMediaRepairInventory,
+  getExcerptMediaRepairProgress,
+  startExcerptMediaRepair
+} from '@/infrastructure/messaging/background-client'
+import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
+import AppButton from '@/infrastructure/ui/AppButton.vue'
+import AppLinearProgress from '@/infrastructure/ui/AppLinearProgress.vue'
+import { logger } from '@/infrastructure/logging/logger'
+
+defineOptions({ name: 'VaultExcerptMediaRepairBar' })
+
+const POLL_MS = 2_000 as const
+
+type Phase = 'idle' | 'running' | 'summary'
+
+const excerptCount = ref(0)
+const imageCount = ref(0)
+const phase = ref<Phase>('idle')
+const busy = ref(false)
+const completed = ref(0)
+const failed = ref(0)
+const remaining = ref(0)
+const total = ref(0)
+const goneCount = ref(0)
+const authRequiredCount = ref(0)
+const failureSummary = ref('')
+
+let pollTimer: ReturnType<typeof setInterval> | null = null
+
+const showContent = computed(
+  () => excerptCount.value > 0 || phase.value === 'running' || phase.value === 'summary'
+)
+
+/** AppLinearProgress 确定态 value 为 0–1。 */
+const progressValue = computed(() => {
+  if (total.value <= 0) {
+    return undefined
+  }
+  const done = completed.value + failed.value
+  return Math.min(1, done / total.value)
+})
+
+async function refreshInventory(forceRefresh = false): Promise<void> {
+  try {
+    const res = await getExcerptMediaRepairInventory(
+      forceRefresh ? { forceRefresh: true } : undefined
+    )
+    if (!res.ok) {
+      return
+    }
+    excerptCount.value = res.excerptCount
+    imageCount.value = res.imageCount
+  } catch (error) {
+    logger.warn('Memory', 'Vault 存量媒体盘点失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+async function refreshProgress(): Promise<void> {
+  try {
+    const res = await getExcerptMediaRepairProgress()
+    if (!res.ok) {
+      return
+    }
+    completed.value = res.completed
+    failed.value = res.failed
+    remaining.value = res.remaining
+    total.value = res.total
+    goneCount.value = res.goneCount
+    authRequiredCount.value = res.authRequiredCount
+
+    if (res.status === 'running') {
+      phase.value = 'running'
+      return
+    }
+    if (res.status === 'completed' || res.status === 'cancelled') {
+      stopPoll()
+      busy.value = false
+      phase.value = 'summary'
+      const parts: string[] = [
+        t('vault_excerpt_media_repair_summary', [String(res.completed), String(res.failed)])
+      ]
+      if (res.goneCount > 0) {
+        parts.push(t('vault_excerpt_media_repair_summary_gone', [String(res.goneCount)]))
+      }
+      if (res.authRequiredCount > 0) {
+        parts.push(t('vault_excerpt_media_repair_summary_auth', [String(res.authRequiredCount)]))
+      }
+      failureSummary.value = parts.join(' ')
+      await refreshInventory(true)
+      return
+    }
+    if (res.status === 'idle' && phase.value === 'running') {
+      stopPoll()
+      busy.value = false
+      phase.value = 'idle'
+      await refreshInventory(true)
+    }
+  } catch (error) {
+    logger.warn('Memory', 'Vault 存量媒体修复进度失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+function startPoll(): void {
+  stopPoll()
+  pollTimer = setInterval(() => {
+    void refreshProgress()
+  }, POLL_MS)
+}
+
+function stopPoll(): void {
+  if (pollTimer != null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function handleRepairClick(): Promise<void> {
+  if (busy.value || phase.value === 'running') {
+    return
+  }
+  busy.value = true
+  failureSummary.value = ''
+  try {
+    const res = await startExcerptMediaRepair()
+    if (!res.ok) {
+      busy.value = false
+      return
+    }
+    if (!res.started) {
+      busy.value = false
+      await refreshInventory(true)
+      return
+    }
+    phase.value = 'running'
+    total.value = res.imageCount
+    completed.value = 0
+    failed.value = 0
+    remaining.value = res.enqueuedCount
+    startPoll()
+    await refreshProgress()
+  } catch (error) {
+    busy.value = false
+    logger.warn('Memory', 'Vault 启动存量媒体修复失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+async function handleCancelClick(): Promise<void> {
+  try {
+    await cancelExcerptMediaRepair()
+    await refreshProgress()
+    await refreshInventory(true)
+  } catch (error) {
+    logger.warn('Memory', 'Vault 取消存量媒体修复失败', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+function handleDismissSummary(): void {
+  phase.value = 'idle'
+  failureSummary.value = ''
+}
+
+function handleVaultRevisionChanged(
+  changes: { [key: string]: chrome.storage.StorageChange },
+  areaName: string
+): void {
+  if (areaName !== 'local') {
+    return
+  }
+  if (!(MEMORY_VAULT_REVISION_LOCAL_KEY in changes)) {
+    return
+  }
+  if (phase.value === 'running') {
+    return
+  }
+  void refreshInventory(true)
+}
+
+onMounted(() => {
+  void (async () => {
+    await refreshInventory()
+    const progress = await getExcerptMediaRepairProgress()
+    if (progress.ok && progress.status === 'running') {
+      phase.value = 'running'
+      busy.value = true
+      startPoll()
+      await refreshProgress()
+    }
+  })()
+  // 单测 / 无扩展宿主时可能无 chrome；勿抛错拖垮 Vault 保活测试
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener(handleVaultRevisionChanged)
+  }
+})
+
+onUnmounted(() => {
+  stopPoll()
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.removeListener(handleVaultRevisionChanged)
+  }
+})
+
+watch(showContent, () => {
+  // 槽位几何由 CSS 定高；此 watch 仅保证响应式依赖被读取
+})
+</script>
+
+<template>
+  <div
+    v-if="showContent"
+    class="vault-excerpt-media-repair-slot"
+    data-testid="vault-excerpt-media-repair-slot"
+    :data-phase="phase"
+  >
+    <div
+      v-if="phase === 'idle'"
+      class="vault-excerpt-media-repair"
+      role="status"
+      data-testid="vault-excerpt-media-repair-idle"
+    >
+      <p class="vault-excerpt-media-repair__copy">
+        {{ t('vault_excerpt_media_repair_prompt', [String(excerptCount), String(imageCount)]) }}
+      </p>
+      <AppButton
+        type="button"
+        variant="tonal"
+        data-testid="vault-excerpt-media-repair-start"
+        :disabled="busy"
+        :title="t('vault_excerpt_media_repair_action')"
+        @click="handleRepairClick"
+      >
+        {{ t('vault_excerpt_media_repair_action') }}
+      </AppButton>
+    </div>
+
+    <div
+      v-else-if="phase === 'running'"
+      class="vault-excerpt-media-repair"
+      role="status"
+      data-testid="vault-excerpt-media-repair-running"
+    >
+      <p class="vault-excerpt-media-repair__copy">
+        {{
+          t('vault_excerpt_media_repair_progress', [
+            String(completed),
+            String(failed),
+            String(remaining)
+          ])
+        }}
+      </p>
+      <AppLinearProgress
+        class="vault-excerpt-media-repair__bar"
+        :value="progressValue"
+        :indeterminate="progressValue === undefined"
+        indeterminate-reason="vault-excerpt-media-repair"
+        :aria-label="t('vault_excerpt_media_repair_progress_aria')"
+      />
+      <AppButton
+        type="button"
+        variant="outlined"
+        data-testid="vault-excerpt-media-repair-cancel"
+        :title="t('vault_excerpt_media_repair_cancel')"
+        @click="handleCancelClick"
+      >
+        {{ t('vault_excerpt_media_repair_cancel') }}
+      </AppButton>
+    </div>
+
+    <div
+      v-else-if="phase === 'summary'"
+      class="vault-excerpt-media-repair"
+      role="status"
+      data-testid="vault-excerpt-media-repair-summary"
+    >
+      <p class="vault-excerpt-media-repair__copy">{{ failureSummary }}</p>
+      <AppButton
+        type="button"
+        variant="text"
+        data-testid="vault-excerpt-media-repair-dismiss"
+        :title="t('common_close')"
+        @click="handleDismissSummary"
+      >
+        {{ t('common_close') }}
+      </AppButton>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* 定高槽：有/无内容同几何，禁异步插入下推列表 */
+.vault-excerpt-media-repair-slot {
+  display: grid;
+  flex-shrink: 0;
+  align-content: start;
+  min-height: calc(
+    (var(--text-meta) * var(--leading-snug) * 2) + var(--space-xs) + 32px + var(--space-sm)
+  );
+  margin-bottom: var(--space-sm);
+}
+
+.vault-excerpt-media-repair {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+
+.vault-excerpt-media-repair__copy {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.vault-excerpt-media-repair__bar {
+  width: 100%;
+  max-width: 20rem;
+}
+</style>
