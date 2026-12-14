@@ -69,16 +69,17 @@ type RecallFramingFacts = {
 
 ### Phase A — 规则 Framing（必选 · 无 LLM 也能全绿）
 
-| 项         | 路径                                        | 说明                                                                              |
-| ---------- | ------------------------------------------- | --------------------------------------------------------------------------------- |
-| Facts 构建 | `core/recall/build-recall-framing-facts.ts` | 纯函数 + Zod                                                                      |
-| 静态渲染   | `core/recall/render-recall-framing.ts`      | 注入 `t()`；P1–P6 模板 key                                                        |
-| 接线       | `hybrid-recall-backend.ts`                  | post-process 挂 `recallFraming`                                                   |
-| 类型       | `recall-result.ts`                          | `recallFraming?: { source: 'rules' \| 'llm'; text: string; facts: ... }`          |
-| UI         | `SidePanel.vue`                             | `top_pick` / `need_a_clue` 用 `recallFraming.text` 替代纯 `formatRankedReplyText` |
-| i18n       | `_locales/en` + `message-keys`              | `framing_*` 块模板（禁止写死 UI 句）                                              |
-| 单测       | `build-recall-framing-facts.test.ts`        | 分桶 / 路径 / 优先级裁剪                                                          |
-| 降级       | 无 LLM 时 **仍输出完整 P1–P4**              | 满足「凡有列表必说明原因」                                                        |
+| 项         | 路径                                        | 说明                                                                                                                                        |
+| ---------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facts 构建 | `core/recall/build-recall-framing-facts.ts` | 纯函数 + Zod                                                                                                                                |
+| 静态渲染   | `core/recall/render-recall-framing.ts`      | 注入 `t()`；P1–P6 模板 key                                                                                                                  |
+| 接线       | `hybrid-recall-backend.ts`                  | post-process 挂 `recallFraming`                                                                                                             |
+| 类型       | `recall-result.ts`                          | `recallFraming?: { source: 'rules' \| 'llm'; text: string; facts: ... }`                                                                    |
+| UI         | `SidePanel.vue` + `resolveListReplyText`    | `source=llm` 正文优先；规则模板仅无 LLM 正文时降级；有卡 `omitCounts` 去尾部 P6                                                             |
+| i18n       | `_locales/en` + `message-keys`              | `framing_*` 块模板（禁止写死 UI 句）                                                                                                        |
+| 单测       | `build-recall-framing-facts.test.ts` 等     | 分桶 / 路径 / 优先级裁剪；llm vs rules 呈现；弱档 P2 路径 + P4 证据参数化                                                                   |
+| 降级       | 无 LLM 时 **仍输出完整 P1–P4**              | 满足「凡有列表必说明原因」                                                                                                                  |
+| 弱档规则   | `render-recall-framing.ts`                  | P2=实际 `retrievalPath`；P4=contentTerms/objectTypes/time 参数化，无证据才 `framing_p4_weak`；禁止 P2/P4 叠两句「可能相关」、禁止置信百分比 |
 
 **退出标准：** `video` 宽邻域手测可见 P1+P2+P3+P6；`need_a_clue` 可见 P4+P5 静态句。
 

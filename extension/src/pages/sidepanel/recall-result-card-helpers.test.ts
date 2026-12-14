@@ -87,6 +87,20 @@ describe('resolveListReplyText', () => {
     shownOffset: 0
   }
 
+  const weakFacts: RecallFramingCandidateFacts = {
+    ...candidateFacts,
+    stance: 'weak_candidates',
+    understood: {
+      objectTypes: [],
+      contentTerms: ['deploy'],
+      behaviorHints: [],
+      noteHint: false
+    }
+  }
+
+  const llmWeakBody =
+    'These look loosely tied to deploy in what you saved — nothing strong enough to pin yet.'
+
   beforeEach(() => {
     setUiLocaleCatalogForTests('en', {
       framing_list_sep: { message: ', ' },
@@ -94,11 +108,22 @@ describe('resolveListReplyText', () => {
         message: 'Looking for $1 in your vault.',
         placeholders: { types: { content: '$1' } }
       },
+      framing_p1_terms: {
+        message: 'Terms like $1.',
+        placeholders: { terms: { content: '$1' } }
+      },
       framing_object_page: { message: 'page' },
       framing_p2_literal: { message: genericP2 },
       framing_p4_evidence_type: {
         message: 'Matched the $1 kind you named.',
         placeholders: { type: { content: '$1' } }
+      },
+      framing_p4_evidence_terms: {
+        message: 'Matched wording like “$1”.',
+        placeholders: { terms: { content: '$1' } }
+      },
+      framing_p4_weak: {
+        message: 'These might be related — nothing here is strong enough to pin down yet.'
       },
       framing_p6_all: {
         message: '$1 related items:',
@@ -106,6 +131,10 @@ describe('resolveListReplyText', () => {
       },
       popup_reply_ranked_all: {
         message: '$total$ related items:',
+        placeholders: { total: { content: '$1' } }
+      },
+      popup_reply_ranked_weak_all: {
+        message: '$total$ weak matches:',
         placeholders: { total: { content: '$1' } }
       }
     })
@@ -135,6 +164,59 @@ describe('resolveListReplyText', () => {
     expect(text).toContain('42')
     expect(text).not.toBe(`${genericP2} ${evidenceP4}`)
     expect(text).toContain(behaviorBaseline)
+  })
+
+  it('source=llm：弱档优先保留 LLM 正文，不从 facts 重渲规则模板', () => {
+    const result: RecallResult = {
+      outcome: 'need_a_clue',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 3,
+      clue: 'that deploy note',
+      recallFraming: {
+        source: 'llm',
+        text: `${llmWeakBody} 3 related items:`,
+        facts: weakFacts
+      }
+    }
+
+    const { text } = resolveListReplyText(result, 3, 3, 'fallback', {
+      omitUnderstood: true,
+      omitCounts: true
+    })
+
+    expect(text).toContain(llmWeakBody)
+    expect(text).not.toContain(genericP2)
+    expect(text).not.toContain('Matched wording like')
+    expect(text).not.toMatch(/\d+%/)
+    expect(text).not.toMatch(/good place to start/i)
+    // omitCounts：去掉后端拼上的 P6
+    expect(text).not.toContain('3 related items:')
+  })
+
+  it('source=rules：无 LLM 正文时仍从 facts 规则降级渲染', () => {
+    const result: RecallResult = {
+      outcome: 'need_a_clue',
+      topPick: null,
+      alsoPossible: [],
+      totalRankedCount: 3,
+      clue: 'that deploy note',
+      recallFraming: {
+        source: 'rules',
+        text: 'rules-baseline-should-yield-to-facts-rerender',
+        facts: weakFacts
+      }
+    }
+
+    const { text } = resolveListReplyText(result, 3, 3, 'fallback', {
+      omitUnderstood: true,
+      omitCounts: true
+    })
+
+    expect(text).toContain(genericP2)
+    expect(text).toContain('Matched wording like “deploy”')
+    expect(text).not.toContain('rules-baseline-should-yield-to-facts-rerender')
+    expect(text).not.toMatch(/\d+%/)
   })
 
   it('非行为 top_pick：仍从 facts 渲染（回归）', () => {

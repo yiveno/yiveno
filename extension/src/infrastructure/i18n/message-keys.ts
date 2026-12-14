@@ -989,7 +989,6 @@ export const MESSAGE_KEYS = [
   'framing_p2_literal',
   'framing_p2_memory_note',
   'framing_p2_mixed',
-  'framing_p2_weak_possible',
   'framing_p3_prefix',
   'framing_p4_confident',
   'framing_p4_weak',

@@ -3318,9 +3318,6 @@
   "framing_p2_mixed": {
     "message": "类型与措辞共同形成了这份列表。"
   },
-  "framing_p2_weak_possible": {
-    "message": "这些可能相关——还没有足够把握定下来。"
-  },
   "framing_p3_prefix": {
     "message": "主要是：$1。",
     "placeholders": {

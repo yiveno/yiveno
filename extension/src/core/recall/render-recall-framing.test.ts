@@ -17,7 +17,6 @@ const translate = (key: string, subs?: string | string[]) => {
     framing_time_last_week: 'last week',
     framing_time_a_while_ago: 'a while ago',
     framing_p2_constraint: 'These match the kind you pointed at.',
-    framing_p2_weak_possible: 'These might be related — nothing is pinned yet.',
     framing_p2_literal: 'Ranked by the wording in what you saved.',
     framing_p2_hybrid: 'Wording and related meaning shaped this list.',
     framing_p2_memory_note: 'A restated note of what you saved shaped this list.',
@@ -28,6 +27,7 @@ const translate = (key: string, subs?: string | string[]) => {
     framing_p4_evidence_time: 'Matched the time you named ($1).',
     framing_p6_partial: '$1 related · showing $2–$3:',
     framing_object_video: 'video',
+    framing_object_song: 'song',
     popup_reply_miss_missing_topic:
       "I don't know what to look for yet. What's this about? Tell me a topic or a name, and I'll look for it.",
     popup_followup_miss_constrained_empty_with_guess:
@@ -151,14 +151,16 @@ describe('renderRecallFraming', () => {
 
     const text = renderRecallFraming(facts, translate, { omitUnderstood: true })
     expect(text).not.toContain('Looking for')
-    // 弱候选：不宣称「按类型对上了」，改可能相关口径
-    expect(text).toContain('These might be related — nothing is pinned yet.')
+    // 弱候选 P2 报实际路径；P4 参数化类型证据（不再与 P2 叠两句「可能相关」）
+    expect(text).toContain('These match the kind you pointed at.')
+    expect(text).toContain('Matched the video kind you named.')
     expect(text).not.toContain('good place to start')
     expect(text).not.toContain('不错的起点')
+    expect(text).not.toMatch(/\d+%/)
     expect(text).toContain('12 related')
   })
 
-  it('弱候选 framing 无过度宣称词（找到 / 不错的起点）', () => {
+  it('弱候选 framing：P2 路径 + P4 证据参数化，无重复弱档套话 / 无过度宣称', () => {
     const facts: RecallFramingCandidateFacts = {
       kind: 'candidates',
       understood: {
@@ -174,10 +176,37 @@ describe('renderRecallFraming', () => {
       isWideNeighborhood: false
     }
     const text = renderRecallFraming(facts, translate)
-    expect(text).toMatch(/might be related/i)
+    expect(text).toContain('Ranked by the wording in what you saved.')
+    expect(text).toContain('Matched wording like “mood”')
+    // 有 contentTerms 时不再另叠 framing_p4_weak
+    expect(text).not.toMatch(/nothing here is strong enough/i)
     expect(text).not.toMatch(/good place to start/i)
     expect(text).not.toMatch(/found in/i)
+    expect(text).not.toMatch(/\d+%/)
     expect(text).not.toContain('framing_p4_confident')
+  })
+
+  it('弱候选无槽位证据时仅 P4 用弱档句，P2 仍报路径', () => {
+    const facts: RecallFramingCandidateFacts = {
+      kind: 'candidates',
+      understood: {
+        objectTypes: [],
+        contentTerms: [],
+        behaviorHints: [],
+        noteHint: false
+      },
+      retrievalPath: 'hybrid',
+      buckets: [],
+      stance: 'weak_candidates',
+      counts: { total: 2, shown: 2 },
+      isWideNeighborhood: false
+    }
+    const text = renderRecallFraming(facts, translate, { omitUnderstood: true })
+    expect(text).toContain('Wording and related meaning shaped this list.')
+    expect(text).toContain(
+      'These might be related — nothing here is strong enough to pin down yet.'
+    )
+    expect(text.match(/might be related/gi)?.length ?? 0).toBe(1)
   })
 
   it('强邻域立场句由命中词证据生成，不写死不错的起点', () => {

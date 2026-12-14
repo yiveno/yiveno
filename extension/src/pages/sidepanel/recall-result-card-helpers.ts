@@ -4,7 +4,7 @@
  */
 
 import type { RecallMatch, RecallResult } from '@/core/recall/recall-result'
-import { renderRecallFraming } from '@/core/recall/render-recall-framing'
+import { renderRecallFraming, renderRecallFramingCounts } from '@/core/recall/render-recall-framing'
 import type { RecallFramingFacts } from '@/core/recall/recall-framing-facts'
 import {
   formatRecallUnderstandingEchoChips,
@@ -62,6 +62,41 @@ export function resolveUnderstandingEchoChips(
   return chips.length > 0 ? chips : undefined
 }
 
+/**
+ * 有卡 omitCounts 时去掉后端拼在 LLM 正文末尾的 P6，避免与卡前计数重复。
+ * 匹配失败则原样返回（不臆造截断）。
+ */
+function stripTrailingFramingCounts(
+  text: string,
+  facts: RecallFramingFacts,
+  total: number,
+  visibleCount: number
+): string {
+  if (facts.kind !== 'candidates') {
+    return text
+  }
+  const candidates = [
+    renderRecallFramingCounts(facts, t),
+    renderRecallFramingCounts(
+      {
+        ...facts,
+        counts: { total, shown: Math.min(visibleCount, total) }
+      },
+      t
+    )
+  ]
+  for (const part of candidates) {
+    const trimmed = part.trim()
+    if (!trimmed) {
+      continue
+    }
+    if (text.endsWith(trimmed)) {
+      return text.slice(0, text.length - trimmed.length).trimEnd()
+    }
+  }
+  return text
+}
+
 /** 列表级 Framing 文案；有理解回声时省略 P1 / 「主要依据」；有卡时省略 P6（卡前计数承接）。 */
 export function resolveListReplyText(
   result: RecallResult,
@@ -79,9 +114,20 @@ export function resolveListReplyText(
     result.behaviorPreference && result.recallFraming?.text.trim()
       ? result.recallFraming.text.trim()
       : ''
+  // 在线 LLM 润色：source=llm 的正文优先；规则模板仅无 LLM 正文时降级（勿用 facts 静默盖掉）。
+  const rawLlmFramingText =
+    result.recallFraming?.source === 'llm' && result.recallFraming.text.trim()
+      ? result.recallFraming.text.trim()
+      : ''
+  const llmFramingText =
+    rawLlmFramingText && omitCounts && facts
+      ? stripTrailingFramingCounts(rawLlmFramingText, facts, total, visibleCount)
+      : rawLlmFramingText
   let text: string
   if (behaviorFramingText) {
     text = behaviorFramingText
+  } else if (llmFramingText) {
+    text = llmFramingText
   } else if (facts) {
     text = renderFramingWithShownCount(facts, total, visibleCount, {
       omitUnderstood,

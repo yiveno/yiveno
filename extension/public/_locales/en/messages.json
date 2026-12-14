@@ -3321,9 +3321,6 @@
   "framing_p2_mixed": {
     "message": "Type and wording both shaped this list."
   },
-  "framing_p2_weak_possible": {
-    "message": "These might be related — nothing is pinned yet."
-  },
   "framing_p3_prefix": {
     "message": "Mostly: $1.",
     "placeholders": {

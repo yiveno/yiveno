@@ -78,15 +78,8 @@ function renderUnderstood(understood: RecallFramingUnderstood, translate: Transl
   return segments.join(' ')
 }
 
-function renderRetrievalPath(
-  path: RecallFramingRetrievalPath,
-  stance: 'confident_neighborhood' | 'weak_candidates',
-  translate: TranslateFn
-): string {
-  // 弱候选：不宣称「按措辞排好了 / 在摘录中找到」；改可能相关口径
-  if (stance === 'weak_candidates') {
-    return translate('framing_p2_weak_possible')
-  }
+function renderRetrievalPath(path: RecallFramingRetrievalPath, translate: TranslateFn): string {
+  // P2 始终报实际匹配来源（检索路径）；弱档把握度交给 P4，勿在此再套「可能相关」以免与 P4 重复。
   const keyByPath: Record<RecallFramingRetrievalPath, string> = {
     literal: 'framing_p2_literal',
     constraint_neighborhood: 'framing_p2_constraint',
@@ -113,19 +106,16 @@ function renderBuckets(buckets: RecallFramingBucket[], translate: TranslateFn): 
 }
 
 /**
- * 立场句：由真实理解证据参数化；无证据不编造「不错的起点」等过度宣称。
- * - 弱候选 → 可能相关
- * - 强邻域 + 命中词 / 类型 / 时间 → 对应证据句
- * - 强邻域但无槽位证据 → 省略立场句（不写死模板冒充理解）
+ * 立场句：由真实理解证据参数化；禁止置信百分比；无证据不编造「不错的起点」。
+ * - 有 contentTerms / objectTypes / timeLabel → 对应证据句（强弱档同一参数化）
+ * - 弱候选且无槽位证据 → framing_p4_weak（可能相关、不够钉死）
+ * - 强邻域且无槽位证据 → 省略立场句
  */
 function renderStance(
   stance: 'confident_neighborhood' | 'weak_candidates',
   understood: RecallFramingUnderstood,
   translate: TranslateFn
 ): string {
-  if (stance === 'weak_candidates') {
-    return translate('framing_p4_weak')
-  }
   if (understood.contentTerms.length > 0) {
     const terms = understood.contentTerms.slice(0, 3).join(translate('framing_list_sep'))
     return translate('framing_p4_evidence_terms', [terms])
@@ -140,6 +130,9 @@ function renderStance(
     const timeKey = TIME_LABEL_MESSAGE_KEYS[understood.timeLabel]
     const timePhrase = timeKey ? translate(timeKey) : understood.timeLabel.split('_').join(' ')
     return translate('framing_p4_evidence_time', [timePhrase])
+  }
+  if (stance === 'weak_candidates') {
+    return translate('framing_p4_weak')
   }
   return ''
 }
@@ -218,7 +211,7 @@ export function renderRecallFramingRulesBody(
 
   const parts: string[] = [
     ...(includeUnderstood ? [renderUnderstood(facts.understood, translate)] : []),
-    renderRetrievalPath(facts.retrievalPath, facts.stance, translate),
+    renderRetrievalPath(facts.retrievalPath, translate),
     renderBuckets(facts.buckets, translate),
     renderStance(facts.stance, facts.understood, translate)
   ]
