@@ -90,6 +90,39 @@ const selectedIndex = computed(() =>
   )
 )
 
+/** 按 groupLabel 切开的导航组（全局 index 供键盘 / 指示层对齐）。 */
+type SectionTabGroup = {
+  label?: string
+  entries: Array<{ item: AppSectionTabItem; index: number }>
+}
+
+const tabGroups = computed((): SectionTabGroup[] => {
+  const groups: SectionTabGroup[] = []
+  for (let index = 0; index < props.items.length; index++) {
+    const item = props.items[index]!
+    if (item.groupLabel || groups.length === 0) {
+      groups.push({
+        ...(item.groupLabel ? { label: item.groupLabel } : {}),
+        entries: [{ item, index }]
+      })
+    } else {
+      groups[groups.length - 1]!.entries.push({ item, index })
+    }
+  }
+  return groups
+})
+
+/**
+ * Settings 左栏 plain + 竖排 + 有分组标题 → Material outlined 描边容器。
+ * card / 横排保持扁平行（Vault 等不受影响）。
+ */
+const showOutlinedGroups = computed(
+  () =>
+    props.appearance === 'plain' &&
+    tabOrientation.value === 'vertical' &&
+    props.items.some(item => Boolean(item.groupLabel))
+)
+
 /** 按选中 tab 几何写指示框（相对 tablist 根；仅 transform/宽高，零重排）。 */
 function syncIndicator(): void {
   const root = rootRef.value
@@ -237,38 +270,75 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
       :style="indicatorStyle"
       aria-hidden="true"
     />
-    <!-- display:contents 包装：避开 vue2/vue3 v-for key 规则互斥，布局仍由子节点参与 grid -->
-    <div v-for="(item, index) in items" :key="item.id" class="app-section-tabs__item">
-      <!-- 竖排才渲染分组标题；横排（窄屏 / top）跳过，避免占位干扰横滚 -->
+    <!-- Settings plain 竖排：描边分组容器；label 嵌上边框 -->
+    <template v-if="showOutlinedGroups">
       <div
-        v-if="item.groupLabel && tabOrientation === 'vertical'"
-        class="app-section-tabs__group-label"
-        aria-hidden="true"
+        v-for="(group, groupIndex) in tabGroups"
+        :key="group.label ?? `group-${groupIndex}`"
+        class="app-section-tabs__group"
       >
-        {{ item.groupLabel }}
+        <div v-if="group.label" class="app-section-tabs__group-label" aria-hidden="true">
+          {{ group.label }}
+        </div>
+        <button
+          v-for="{ item, index } in group.entries"
+          :id="tabButtonId(item.id)"
+          :key="item.id"
+          :ref="el => setTabButtonRef(el, index)"
+          type="button"
+          role="tab"
+          class="app-section-tabs__tab"
+          :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
+          :aria-selected="modelValue === item.id"
+          :aria-controls="panelId"
+          :tabindex="modelValue === item.id ? 0 : -1"
+          @click="selectTab(item.id)"
+          @keydown="onTabKeyDown($event, index)"
+        >
+          <AppIcon
+            v-if="item.icon"
+            class="app-section-tabs__icon"
+            :name="item.icon"
+            :size="iconSizePx"
+          />
+          <span class="app-section-tabs__label">{{ item.label }}</span>
+        </button>
       </div>
-      <button
-        :id="tabButtonId(item.id)"
-        :ref="el => setTabButtonRef(el, index)"
-        type="button"
-        role="tab"
-        class="app-section-tabs__tab"
-        :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
-        :aria-selected="modelValue === item.id"
-        :aria-controls="panelId"
-        :tabindex="modelValue === item.id ? 0 : -1"
-        @click="selectTab(item.id)"
-        @keydown="onTabKeyDown($event, index)"
-      >
-        <AppIcon
-          v-if="item.icon"
-          class="app-section-tabs__icon"
-          :name="item.icon"
-          :size="iconSizePx"
-        />
-        <span class="app-section-tabs__label">{{ item.label }}</span>
-      </button>
-    </div>
+    </template>
+    <!-- card / 横排：扁平行；display:contents 包装避开 v-for key 互斥 -->
+    <template v-else>
+      <div v-for="(item, index) in items" :key="item.id" class="app-section-tabs__item">
+        <!-- 竖排才渲染分组标题；横排（窄屏 / top）跳过，避免占位干扰横滚 -->
+        <div
+          v-if="item.groupLabel && tabOrientation === 'vertical'"
+          class="app-section-tabs__group-label"
+          aria-hidden="true"
+        >
+          {{ item.groupLabel }}
+        </div>
+        <button
+          :id="tabButtonId(item.id)"
+          :ref="el => setTabButtonRef(el, index)"
+          type="button"
+          role="tab"
+          class="app-section-tabs__tab"
+          :class="{ 'app-section-tabs__tab--active': modelValue === item.id }"
+          :aria-selected="modelValue === item.id"
+          :aria-controls="panelId"
+          :tabindex="modelValue === item.id ? 0 : -1"
+          @click="selectTab(item.id)"
+          @keydown="onTabKeyDown($event, index)"
+        >
+          <AppIcon
+            v-if="item.icon"
+            class="app-section-tabs__icon"
+            :name="item.icon"
+            :size="iconSizePx"
+          />
+          <span class="app-section-tabs__label">{{ item.label }}</span>
+        </button>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -292,11 +362,30 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   background: var(--surface-raised);
 }
 
-/* 纯导航列：无边框无底色（Settings 左栏）；水平仍贴齐对齐轴 */
+/* 纯导航列：无整轨卡片壳（Settings 左栏）；组间用描边容器分区 */
 .app-section-tabs--plain {
-  padding: 0;
+  /* 组间间距 > 组内行距（组内 gap=2xs） */
+  gap: var(--space-sm);
+  padding: var(--space-2xs) 0 0;
   border: none;
   border-radius: 0;
+  background: transparent;
+}
+
+/*
+ * Settings 左栏描边分组（Material outlined label）：
+ * 1px 最淡边框 + 圆角比输入框（--radius）大一档（--radius-lg）；
+ * 标题绝对定位压上边框，背景取页面底色 --surface（深浅同构）。
+ */
+.app-section-tabs--plain .app-section-tabs__group {
+  position: relative;
+  display: grid;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-sm) 0 var(--space-2xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: transparent;
 }
 
@@ -339,17 +428,25 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
 }
 
 /*
- * Settings 左栏 plain：压缩组距以一屏装下 13 项（§6.3）；
- * 仍用 medium + muted 与子项 body/semibold 拉开总类 vs 子类；宽 176 不变。
+ * Settings 左栏 plain：label 嵌上边框（省独立行高）；
+ * 字阶仍 caption / medium / muted；左右呼吸 padding 遮断边框线。
+ * 文字左缘 ≈ 图标左缘：left = space-sm − 呼吸 pad。
  */
 .app-section-tabs--plain .app-section-tabs__group-label {
-  margin: var(--space-sm) 0 var(--space-2xs);
+  position: absolute;
+  top: 0;
+  left: calc(var(--space-sm) - var(--space-2xs));
+  z-index: 1;
+  margin: 0;
+  padding: 0 var(--space-2xs);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.06em;
   color: var(--on-surface-muted);
+  background: var(--surface);
+  transform: translateY(-50%);
 }
 
-/* contents 包装后 :first-child 相对 wrapper；改用首项选择器 */
+/* contents 包装后 :first-child 相对 wrapper；改用首项选择器（card 扁平行） */
 .app-section-tabs__item:first-child .app-section-tabs__group-label {
   margin-top: 0;
 }
@@ -364,6 +461,15 @@ function onTabKeyDown(event: KeyboardEvent, index: number): void {
   border-radius: var(--radius-sm);
   background: var(--surface-accent-soft);
   pointer-events: none;
+}
+
+/*
+ * Settings plain：去掉 accent-soft 整行填充胶囊，防与描边组双层容器；
+ * 弱浅底仍强于 hover（surface-chrome），左缘竖条保留。
+ */
+.app-section-tabs--plain .app-section-tabs__indicator {
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
 }
 
 .app-section-tabs__indicator::before {

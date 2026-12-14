@@ -65,6 +65,43 @@ describe('AppSectionTabs 样式契约（F3）', () => {
     )
     expect(source).toMatch(/prefers-reduced-motion:\s*reduce/)
   })
+
+  it('Settings plain：描边分组容器 + 上边框嵌 label（Material outlined）', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    expect(source).toContain('app-section-tabs__group')
+    expect(source).toMatch(
+      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group\s*\{[\s\S]*?border:\s*1px\s+solid\s+var\(--border\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group\s*\{[\s\S]*?border-radius:\s*var\(--radius-lg\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group-label\s*\{[\s\S]*?position:\s*absolute/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group-label\s*\{[\s\S]*?background:\s*var\(--surface\)/
+    )
+    expect(source).toMatch(
+      /\.app-section-tabs--plain[\s\S]*?\.app-section-tabs__group-label\s*\{[\s\S]*?transform:\s*translateY\(-50%\)/
+    )
+  })
+
+  it('Settings plain：选中态无整行填充胶囊（弱浅底 + 左缘竖条；tab 自身无填充）', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AppSectionTabs.vue'), 'utf8')
+    // plain 指示层禁用 accent-soft 整行胶囊，改弱浅底
+    expect(source).toMatch(
+      /\.app-section-tabs--plain\s+\.app-section-tabs__indicator\s*\{[\s\S]*?background:\s*(?!var\(--surface-accent-soft\))/
+    )
+    expect(source).not.toMatch(
+      /\.app-section-tabs--plain\s+\.app-section-tabs__indicator\s*\{[^}]*background:\s*var\(--surface-accent-soft\)/
+    )
+    // tab 选中自身仍透明，禁止挂整行填充胶囊
+    expect(source).toMatch(/\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*transparent/)
+    expect(source).not.toMatch(
+      /\.app-section-tabs__tab--active\s*\{[\s\S]*?background:\s*var\(--surface-accent-soft\)/
+    )
+    expect(source).toMatch(/\.app-section-tabs__indicator::before\s*\{/)
+  })
 })
 
 type MountResult = {
@@ -230,6 +267,36 @@ function mountGroupedTabs(layout: 'side' | 'top' | 'responsive'): {
   return { mount: { app, root }, selected }
 }
 
+function mountPlainGroupedTabs(layout: 'side' | 'top' | 'responsive'): {
+  mount: MountResult
+  selected: { value: string }
+} {
+  const selected = { value: 'account' }
+  const root = document.createElement('div')
+  document.body.appendChild(root)
+  const rootProps = {
+    items: [
+      { id: 'account', label: 'Account', groupLabel: 'Account group' },
+      { id: 'plan_usage', label: 'Usage' },
+      { id: 'capture', label: 'Capture', groupLabel: 'App group' },
+      { id: 'privacy', label: 'Privacy', groupLabel: 'Data group' }
+    ],
+    modelValue: selected.value,
+    ariaLabel: 'Sections',
+    panelId: 'panel',
+    idPrefix: 'plain-grouped',
+    layout,
+    appearance: 'plain' as const,
+    'onUpdate:modelValue': (id: string) => {
+      selected.value = id
+      rootProps.modelValue = id
+    }
+  }
+  const app = createApp(AppSectionTabs, rootProps)
+  app.mount(root)
+  return { mount: { app, root }, selected }
+}
+
 describe('AppSectionTabs 分组标题', () => {
   const mounts: MountResult[] = []
   let mediaStub: ReturnType<typeof stubMatchMedia> | null = null
@@ -266,6 +333,23 @@ describe('AppSectionTabs 分组标题', () => {
       'grouped-tab-plan_usage',
       'grouped-tab-capture'
     ])
+  })
+
+  it('plain 竖排：三组描边容器包住组内 tab；label 在组内', async () => {
+    mediaStub = stubMatchMedia(false)
+    const { mount } = mountPlainGroupedTabs('side')
+    mounts.push(mount)
+    await nextTick()
+
+    const groups = [...mount.root.querySelectorAll('.app-section-tabs__group')]
+    expect(groups).toHaveLength(3)
+    expect(
+      groups.map(g => g.querySelector('.app-section-tabs__group-label')?.textContent?.trim())
+    ).toEqual(['Account group', 'App group', 'Data group'])
+    expect(groups[0]?.querySelectorAll('[role="tab"]')).toHaveLength(2)
+    expect(groups[1]?.querySelectorAll('[role="tab"]')).toHaveLength(1)
+    expect(groups[2]?.querySelectorAll('[role="tab"]')).toHaveLength(1)
+    expect(mount.root.querySelectorAll('[role="tab"]')).toHaveLength(4)
   })
 
   it('窄屏横排不渲染分组标题', async () => {
