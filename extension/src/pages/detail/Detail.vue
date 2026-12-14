@@ -509,12 +509,6 @@ onMounted(() => {
             <div class="detail-value-slot detail-value-slot--note" />
           </section>
 
-          <!-- 与 ready 痕迹定高槽同几何，禁 loading→ready 主按钮跳位 -->
-          <p
-            class="detail-bookmark-open-trace detail-bookmark-open-trace--slot"
-            aria-hidden="true"
-          />
-
           <div class="detail-actions">
             <div class="detail-actions-primary">
               <AppButton type="button" variant="filled" disabled>
@@ -715,6 +709,12 @@ onMounted(() => {
               bookmark.payload.domain
             }}</span>
             <span v-if="bookmarkSavedAtLabel" class="detail-time">{{ bookmarkSavedAtLabel }}</span>
+            <span
+              v-if="bookmarkOpenTraceLabel"
+              class="detail-bookmark-open-trace"
+              :title="bookmarkOpenTraceLabel"
+              >{{ bookmarkOpenTraceLabel }}</span
+            >
           </div>
         </div>
 
@@ -767,14 +767,6 @@ onMounted(() => {
           <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
           <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
         </section>
-
-        <!-- 定高槽：有痕迹只填充；无痕迹不增行推挤 actions（与骨架同几何） -->
-        <p
-          class="detail-bookmark-open-trace detail-bookmark-open-trace--slot"
-          :data-ready="bookmarkOpenTraceLabel ? 'true' : 'false'"
-        >
-          <span v-if="bookmarkOpenTraceLabel">{{ bookmarkOpenTraceLabel }}</span>
-        </p>
 
         <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
 
@@ -1351,15 +1343,13 @@ onMounted(() => {
   color: var(--on-surface-muted);
 }
 
+/* 行为痕迹：进 detail-meta 同行；无痕迹不多占高；过长单行 ellipsis */
 .detail-bookmark-open-trace {
-  margin: 0;
-  font-size: var(--text-meta);
-  line-height: var(--leading-relaxed);
-  color: var(--on-surface-muted);
-}
-
-/* 定高槽：loading / ready 同几何；无文案仍占一行，禁主按钮跳位 */
-.detail-bookmark-open-trace--slot {
-  min-height: calc(var(--text-meta) * var(--leading-relaxed));
+  flex: 1 1 6rem;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

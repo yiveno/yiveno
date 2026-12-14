@@ -53,18 +53,18 @@ describe('Detail 书签 ready 契约', () => {
     expect(vue).toMatch(/detailSkeletonKind === 'bookmark'[\s\S]*?AppIconButton[\s\S]*?disabled/)
   })
 
-  it('行为痕迹定高槽：骨架与 ready 同几何；非 v-if 条件卸载', () => {
-    // 骨架：附注与 actions 之间有 open-trace 槽
+  it('行为痕迹进 detail-meta；无独立槽行、无 --slot', () => {
+    expect(vue).not.toContain('detail-bookmark-open-trace--slot')
+    // ready：痕迹在 detail-meta 内与类型/域名/时间同行
     expect(vue).toMatch(
-      /detailSkeletonKind === 'bookmark'[\s\S]*?detail-note[\s\S]*?detail-bookmark-open-trace--slot[\s\S]*?detail-actions/
+      /viewState === 'ready' && bookmark[\s\S]*?class="detail-meta"[\s\S]*?v-if="bookmarkOpenTraceLabel"[\s\S]*?detail-bookmark-open-trace/
     )
-    // ready：定高槽恒在（内容填充），禁 v-if="bookmarkOpenTraceLabel" 整行卸载
-    expect(vue).toMatch(
-      /viewState === 'ready' && bookmark[\s\S]*?detail-bookmark-open-trace--slot[\s\S]*?detail-actions/
-    )
-    expect(vue).not.toMatch(/v-if="bookmarkOpenTraceLabel"\s+class="detail-bookmark-open-trace"/)
-    expect(vue).toMatch(
-      /\.detail-bookmark-open-trace--slot\s*\{[\s\S]*?min-height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\)/
-    )
+    // 骨架块（止于下一 article）：无痕迹槽；附注后直接 actions
+    const skeletonBlock = vue.match(
+      /detailSkeletonKind === 'bookmark'[\s\S]*?(?=<article v-else)/
+    )?.[0]
+    expect(skeletonBlock).toBeTruthy()
+    expect(skeletonBlock).not.toContain('detail-bookmark-open-trace')
+    expect(skeletonBlock).toMatch(/detail-note[\s\S]*?<\/section>\s*<div class="detail-actions"/)
   })
 })
