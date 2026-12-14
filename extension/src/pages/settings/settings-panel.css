@@ -162,13 +162,19 @@ button.settings-privacy-banner__link {
 .settings-group.app-outlined-group {
   gap: 0;
   padding-top: var(--space-sm);
+
+  /* 抬升底挂组框：圆角裁切本底，四边不断；卡透明勿再盖直角 */
+  background: var(--surface-raised);
 }
 
 .settings-group.app-outlined-group > .settings-group__card {
-  /* 去外框防与组框三层同强；抬升底保留；行分隔仍用 --border */
+  /*
+   * 去外框防三层同强；底色交给组框；
+   * overflow 仍 hidden 裁行内圆角，但无 opaque 直角底盖组框。
+   */
   border: none;
   border-radius: 0;
-  background: var(--surface-raised);
+  background: transparent;
 }
 
 .settings-group.app-outlined-group:has(> .settings-group__card--danger) {
@@ -960,7 +966,7 @@ button.settings-privacy-banner__link {
 .settings-language-fieldset.app-outlined-group > .settings-group__card {
   border: none;
   border-radius: 0;
-  background: var(--surface-raised);
+  background: transparent;
 }
 
 .settings-link-row {

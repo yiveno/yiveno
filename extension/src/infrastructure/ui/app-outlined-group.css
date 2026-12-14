@@ -1,14 +1,17 @@
 /**
  * Material outlined 分组容器（Settings 左栏导航组 / 右栏内容分区同源）。
  * 组框 = 最淡 --border；label 嵌上边框，背景 --surface（深浅同构）。
+ *
+ * 字阶：容器标题 ≥ 组内行 label（--text-body）；本档用 --text-title + semibold，
+ * 靠 muted 色与位置区分，禁止父级字号小于子级。
  */
 
 :root {
   /* 组间距 > 组内行距（--space-2xs）；容纳相邻嵌边 label 半高 */
   --app-outlined-group-gap: var(--space-md);
 
-  /* 嵌边 label 半高顶距，防 sticky / overflow 裁切 */
-  --app-outlined-group-label-overhang: calc(var(--text-caption) * var(--leading-snug) / 2);
+  /* 嵌边 label 半高顶距，防 sticky / overflow 裁切（随 title 档） */
+  --app-outlined-group-label-overhang: calc(var(--text-title) * var(--leading-tight) / 2);
 }
 
 .app-outlined-group {
@@ -17,12 +20,19 @@
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+
+  /*
+   * 默认透明（左栏导航组透出页面 --surface）。
+   * 右栏有抬升内容时由 .settings-group.app-outlined-group 挂 raised：
+   * 底色挂组框 → border-radius 裁切本元素背景，四角完整；
+   * 内层卡须透明，禁直角 opaque 底盖掉圆角边。
+   */
   background: transparent;
 }
 
 /**
  * 嵌上边框 label：左右呼吸 padding 遮断边框线；
- * 背景取页面底色 token（勿写死色）。
+ * 遮断底取页面底色 --surface（勿用 raised，否则嵌边看不见）。
  */
 .app-outlined-group__label {
   position: absolute;
@@ -31,9 +41,9 @@
   z-index: 1;
   margin: 0;
   padding: 0 var(--space-2xs);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--leading-snug);
+  font-size: var(--text-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-tight);
   letter-spacing: 0.02em;
   color: var(--on-surface-muted);
   background: var(--surface);

@@ -96,4 +96,35 @@ describe('Settings 描边分组契约（三修）', () => {
     expect(combined).not.toMatch(/class="settings-group__label"/)
     expect(combined).not.toMatch(/class="settings-language-legend"/)
   })
+
+  it('底部圆角：右栏抬升底挂组框；卡透明不盖直角', () => {
+    const panelCss = readSettings('settings-panel.css')
+    expect(panelCss).toMatch(
+      /\.settings-group\.app-outlined-group\s*\{[\s\S]*?background:\s*var\(--surface-raised\)/
+    )
+    expect(panelCss).toMatch(
+      /\.settings-group\.app-outlined-group\s*>\s*\.settings-group__card\s*\{[\s\S]*?background:\s*transparent/
+    )
+    expect(panelCss).toMatch(
+      /\.settings-group\.app-outlined-group\s*>\s*\.settings-group__card\s*\{[\s\S]*?border-radius:\s*0/
+    )
+  })
+
+  it('字阶单调：分组标题 --text-title ≥ 行 label --text-body；禁 caption 父级', () => {
+    const shared = readUi('app-outlined-group.css')
+    const panelCss = readSettings('settings-panel.css')
+
+    expect(shared).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-title\)/
+    )
+    expect(shared).toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?font-weight:\s*var\(--font-weight-semibold\)/
+    )
+    expect(shared).not.toMatch(
+      /\.app-outlined-group__label\s*\{[\s\S]*?font-size:\s*var\(--text-caption\)/
+    )
+    expect(panelCss).toMatch(
+      /\.settings-field-row__label\s*\{[\s\S]*?font-size:\s*var\(--text-body\)/
+    )
+  })
 })
