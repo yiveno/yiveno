@@ -52,8 +52,13 @@ function mountConfirmModal(options: {
   return { app, root, onClose, onConfirm }
 }
 
-function findConfirmButton(root: HTMLElement): HTMLButtonElement {
-  const buttons = [...root.querySelectorAll('button')]
+/** AppModal Teleport → body；在 document 上找弹层节点。 */
+function modalRoot(): HTMLElement {
+  return document.body
+}
+
+function findConfirmButton(): HTMLButtonElement {
+  const buttons = [...modalRoot().querySelectorAll('button')]
   const confirm = buttons.find(button => button.textContent?.trim() === 'Confirm')
   expect(confirm).toBeTruthy()
   return confirm as HTMLButtonElement
@@ -74,7 +79,7 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    const confirm = findConfirmButton(m.root)
+    const confirm = findConfirmButton()
     expect(confirm.disabled).toBe(true)
     confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(m.onConfirm).not.toHaveBeenCalled()
@@ -85,7 +90,7 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    const confirm = findConfirmButton(m.root)
+    const confirm = findConfirmButton()
     expect(confirm.disabled).toBe(false)
     confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(m.onConfirm).toHaveBeenCalledTimes(1)
@@ -99,8 +104,8 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    expect(m.root.textContent).toContain('Body copy')
-    expect(m.root.querySelector('.slot-probe')?.textContent).toBe('Consent slot')
+    expect(modalRoot().textContent).toContain('Body copy')
+    expect(modalRoot().querySelector('.slot-probe')?.textContent).toBe('Consent slot')
   })
 
   it('仅 body 时 aria-describedby 指向可见正文', async () => {
@@ -108,10 +113,10 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    const dialog = m.root.querySelector('[role="dialog"]')
+    const dialog = modalRoot().querySelector('[role="dialog"]')
     const describedBy = dialog?.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
-    const body = m.root.querySelector('.app-confirm-modal__body')
+    const body = modalRoot().querySelector('.app-confirm-modal__body')
     expect(body?.id).toBe(describedBy)
     expect(body?.textContent).toBe('Delete everything permanently.')
   })
@@ -124,7 +129,7 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    const buttons = [...m.root.querySelectorAll('button')]
+    const buttons = [...modalRoot().querySelectorAll('button')]
     const cancel = buttons.find(button => button.textContent?.trim() === 'Cancel')
     const confirm = buttons.find(button => button.textContent?.trim() === 'Confirm')
     expect(cancel?.className).toContain('app-button--outlined')
@@ -138,7 +143,7 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     mounts.push(m)
     await nextTick()
 
-    const buttons = [...m.root.querySelectorAll('.app-modal__actions button')]
+    const buttons = [...modalRoot().querySelectorAll('.app-modal__actions button')]
     expect(buttons).toHaveLength(2)
     expect(buttons[0]?.textContent?.trim()).toBe('Cancel')
     expect(buttons[1]?.textContent?.trim()).toBe('Confirm')
@@ -155,7 +160,7 @@ describe('AppConfirmModal confirmDisabled / slot', () => {
     await nextTick()
     await nextTick()
 
-    const cancel = [...m.root.querySelectorAll('button')].find(
+    const cancel = [...modalRoot().querySelectorAll('button')].find(
       button => button.textContent?.trim() === 'Cancel'
     )
     expect(cancel).toBeTruthy()

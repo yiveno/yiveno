@@ -41,21 +41,26 @@ function mountModal(): MountResult {
   return { app, root, onClose, onSaved }
 }
 
-function findSaveButton(root: HTMLElement): HTMLButtonElement {
-  const buttons = [...root.querySelectorAll('button')]
+/** AppModal Teleport → body。 */
+function modalRoot(): HTMLElement {
+  return document.body
+}
+
+function findSaveButton(): HTMLButtonElement {
+  const buttons = [...modalRoot().querySelectorAll('button')]
   const save = buttons.find(button => button.textContent?.trim() === 'manual_excerpt_save')
   expect(save).toBeTruthy()
   return save as HTMLButtonElement
 }
 
-function findBody(root: HTMLElement): HTMLTextAreaElement {
-  const area = root.querySelector('textarea')
+function findBody(): HTMLTextAreaElement {
+  const area = modalRoot().querySelector('textarea')
   expect(area).toBeTruthy()
   return area as HTMLTextAreaElement
 }
 
-function findSource(root: HTMLElement): HTMLInputElement {
-  const input = root.querySelector('.manual-excerpt-source-input input.app-input__control')
+function findSource(): HTMLInputElement {
+  const input = modalRoot().querySelector('.manual-excerpt-source-input input.app-input__control')
   expect(input).toBeTruthy()
   return input as HTMLInputElement
 }
@@ -78,7 +83,7 @@ describe('ManualExcerptCaptureModal', () => {
     const m = mountModal()
     mounts.push(m)
     await nextTick()
-    expect(findSaveButton(m.root).disabled).toBe(true)
+    expect(findSaveButton().disabled).toBe(true)
   })
 
   it('duplicate：不关表单、保留草稿、显示 duplicate 文案', async () => {
@@ -91,23 +96,23 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    const body = findBody(m.root)
+    const body = findBody()
     body.value = 'same text'
     body.dispatchEvent(new Event('input', { bubbles: true }))
-    findSource(m.root).value = 'meeting'
-    findSource(m.root).dispatchEvent(new Event('input', { bubbles: true }))
+    findSource().value = 'meeting'
+    findSource().dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
 
-    findSaveButton(m.root).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await nextTick()
 
     expect(m.onSaved).not.toHaveBeenCalled()
     expect(m.onClose).not.toHaveBeenCalled()
-    expect(findBody(m.root).value).toBe('same text')
-    expect(findSource(m.root).value).toBe('meeting')
-    expect(m.root.textContent).toContain('manual_excerpt_duplicate')
+    expect(findBody().value).toBe('same text')
+    expect(findSource().value).toBe('meeting')
+    expect(modalRoot().textContent).toContain('manual_excerpt_duplicate')
   })
 
   it('失败：不关表单、保留草稿、显示失败文案', async () => {
@@ -119,20 +124,20 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    const body = findBody(m.root)
+    const body = findBody()
     body.value = 'keep me'
     body.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
 
-    findSaveButton(m.root).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await nextTick()
 
     expect(m.onSaved).not.toHaveBeenCalled()
     expect(m.onClose).not.toHaveBeenCalled()
-    expect(findBody(m.root).value).toBe('keep me')
-    expect(m.root.textContent).toContain('manual_excerpt_failed')
+    expect(findBody().value).toBe('keep me')
+    expect(modalRoot().textContent).toContain('manual_excerpt_failed')
   })
 
   it('成功非 duplicate：emit saved 并关闭', async () => {
@@ -145,12 +150,12 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    const body = findBody(m.root)
+    const body = findBody()
     body.value = 'fresh text'
     body.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
 
-    findSaveButton(m.root).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    findSaveButton().dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
     await Promise.resolve()
     await nextTick()
@@ -164,17 +169,17 @@ describe('ManualExcerptCaptureModal', () => {
     mounts.push(m)
     await nextTick()
 
-    const body = findBody(m.root)
+    const body = findBody()
     body.value = 'keep draft'
     body.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
 
-    const backdrop = m.root.querySelector('.app-modal-backdrop')
+    const backdrop = modalRoot().querySelector('.app-modal-backdrop')
     expect(backdrop).toBeTruthy()
     backdrop!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
 
     expect(m.onClose).not.toHaveBeenCalled()
-    expect(findBody(m.root).value).toBe('keep draft')
+    expect(findBody().value).toBe('keep draft')
   })
 })

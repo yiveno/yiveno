@@ -907,17 +907,6 @@ function toggleExpiredUnderstanding(): void {
         <AppOutlinedGroupLabel>{{
           t('settings_personalization_block_notes')
         }}</AppOutlinedGroupLabel>
-        <AppButton
-          type="button"
-          class="settings-personalization-import-btn"
-          variant="text"
-          :disabled="loadState !== 'ready'"
-          :title="t('settings_personalization_import_open')"
-          :aria-label="t('settings_personalization_import_open')"
-          @click="openImportModal"
-        >
-          {{ t('settings_personalization_import_open') }}
-        </AppButton>
         <!-- 包裹层仅相对定位：无卡片边框/内边距；边框只在 AppTextarea -->
         <div class="settings-personalization-notes-wrap">
           <!-- 首帧直出文本域同几何；仅一个「我的偏好」标题；loading 仅禁用 -->
@@ -964,34 +953,48 @@ function toggleExpiredUnderstanding(): void {
           >
             {{ t('settings_personalization_err_preference_text_too_long') }}
           </p>
-          <!-- 流内定高底栏：有文案只填充，禁 absolute 溢出压下节标题 -->
-          <div class="settings-personalization-status-row" aria-live="polite">
-            <template v-if="showPreferenceStatusChrome">
-              <p
-                v-if="preferenceSaveStatusLabel"
-                class="settings-field-row__hint settings-personalization-status"
-                :class="{
-                  'settings-personalization-status--error': saveStatus === 'error'
-                }"
-              >
-                <template v-if="saveStatus === 'saving'">{{
-                  t('settings_personalization_save_status_saving')
-                }}</template>
-                <template v-else-if="saveStatus === 'saved'">{{
-                  t('settings_personalization_save_status_saved')
-                }}</template>
-                <template v-else-if="saveStatus === 'error'">
-                  {{ t('settings_personalization_save_status_error') }}
-                  <AppButton type="button" variant="text" @click="persistDraft">{{
-                    t('action_retry')
-                  }}</AppButton>
-                </template>
-                <template v-else-if="saveStatus === 'dirty'">{{
-                  t('settings_personalization_save_status_dirty')
-                }}</template>
-              </p>
-              <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
-            </template>
+          <!-- 底栏同行：左状态自适应，右导入钮定宽 -->
+          <div class="settings-personalization-footer-row">
+            <div class="settings-personalization-status-row" aria-live="polite">
+              <template v-if="showPreferenceStatusChrome">
+                <p
+                  v-if="preferenceSaveStatusLabel"
+                  class="settings-field-row__hint settings-personalization-status"
+                  :class="{
+                    'settings-personalization-status--error': saveStatus === 'error'
+                  }"
+                >
+                  <template v-if="saveStatus === 'saving'">{{
+                    t('settings_personalization_save_status_saving')
+                  }}</template>
+                  <template v-else-if="saveStatus === 'saved'">{{
+                    t('settings_personalization_save_status_saved')
+                  }}</template>
+                  <template v-else-if="saveStatus === 'error'">
+                    {{ t('settings_personalization_save_status_error') }}
+                    <AppButton type="button" variant="text" @click="persistDraft">{{
+                      t('action_retry')
+                    }}</AppButton>
+                  </template>
+                  <template v-else-if="saveStatus === 'dirty'">{{
+                    t('settings_personalization_save_status_dirty')
+                  }}</template>
+                </p>
+                <p v-if="sourceMetaLine" class="settings-field-row__hint">{{ sourceMetaLine }}</p>
+              </template>
+            </div>
+            <AppButton
+              type="button"
+              class="settings-personalization-import-btn"
+              variant="outlined"
+              :disabled="loadState !== 'ready'"
+              :title="t('settings_personalization_import_open')"
+              :aria-label="t('settings_personalization_import_open')"
+              @click="openImportModal"
+            >
+              <AppIcon name="download" size="18px" />
+              <span>{{ t('settings_personalization_import_open') }}</span>
+            </AppButton>
           </div>
         </div>
       </section>
@@ -1236,7 +1239,7 @@ function toggleExpiredUnderstanding(): void {
       @confirm="confirmSensitiveExport"
     />
 
-    <!-- 从其他 AI 导入（Gemini 形态：圆角浅灰 prompt 框 + 框内复制胶囊；无底部取消；右上角 X） -->
+    <!-- 从AI导入（Gemini 形态：圆角浅灰 prompt 框 + 框内复制胶囊；无底部取消；右上角 X） -->
     <AppModal
       :open="importModalOpen"
       :title="t('settings_personalization_import_modal_title')"
@@ -1315,17 +1318,8 @@ function toggleExpiredUnderstanding(): void {
   margin-bottom: var(--space-md);
 }
 
-/* 偏好组：导入钮钉在描边框右上，避开嵌边 label */
 .settings-personalization-notes-group {
   padding-top: var(--space-md);
-}
-
-.settings-personalization-import-btn {
-  position: absolute;
-  top: 0;
-  right: var(--space-2xs);
-  z-index: 1;
-  transform: translateY(-50%);
 }
 
 /**
@@ -1405,16 +1399,32 @@ function toggleExpiredUnderstanding(): void {
   }
 }
 
-/* 流内定高底栏：空/有文案同高，不压下方「了解」标题 */
+/* 文本域下底栏：左状态自适应剩余宽，右导入钮（download + 短文案） */
+.settings-personalization-footer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin-top: var(--space-2xs);
+}
+
+/* 流内定高：空/有文案同高，不压下方「了解」标题 */
 .settings-personalization-status-row {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  flex: 1 1 0;
+  justify-content: flex-start;
   align-items: center;
   gap: var(--space-2xs);
   box-sizing: border-box;
+  min-width: 0;
   min-height: calc(var(--text-caption) * var(--leading-snug));
-  margin-top: var(--space-2xs);
+}
+
+/* 右端：左 download + 短文案；不挤占左侧状态行 */
+.settings-personalization-import-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .settings-personalization-status {

@@ -194,23 +194,6 @@ button.settings-privacy-banner__link {
   border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
 }
 
-/* 卸载前提示：标题/说明常驻，状态行占位防跳 */
-.settings-uninstall-caution {
-  display: grid;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-}
-
-.settings-uninstall-caution__status {
-  min-height: calc(var(--text-meta) * var(--leading-relaxed) * 2);
-  margin: 0;
-}
-
-/** 仅有动作按钮时挂载；禁恒在 min-height 空底栏 */
-.settings-uninstall-caution__actions {
-  margin: 0;
-}
-
 /** sync 开关外包：承接 disabled 态 Pro 提示 title（按钮自身常不触发悬停） */
 .settings-sync-switch-wrap {
   display: inline-flex;

@@ -4696,10 +4696,10 @@
     "message": "Something went wrong."
   },
   "settings_personalization_import_open": {
-    "message": "Import from another AI"
+    "message": "Import from AI"
   },
   "settings_personalization_import_modal_title": {
-    "message": "Import from another AI"
+    "message": "Import from AI"
   },
   "settings_personalization_import_modal_desc": {
     "message": "Copy the export instruction, send it to an AI you already use, then paste the reply into your preference note. Understanding chips are extracted automatically after it saves."

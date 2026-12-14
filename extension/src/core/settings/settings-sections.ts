@@ -2,7 +2,7 @@
 export type SettingsSectionId =
   | 'account' // 账户：资料 / 登录 / 退出 / 删除账户
   | 'plan_usage' // 使用情况：套餐 / 配额 / 金库资产
-  | 'sync' // 同步：云同步开关 / 立即同步 / 卸载前提示
+  | 'sync' // 同步：云同步开关 / 立即同步
   | 'capture' // 保存与导入：划词浮层 / 书签灌库
   | 'shortcuts' // 快捷键：展示绑定；改键跳转 Chrome 原生页
   | 'ai' // AI：开关与模型说明

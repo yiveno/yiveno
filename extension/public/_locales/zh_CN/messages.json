@@ -4696,10 +4696,10 @@
     "message": "出了点问题。"
   },
   "settings_personalization_import_open": {
-    "message": "从其他 AI 导入"
+    "message": "从AI导入"
   },
   "settings_personalization_import_modal_title": {
-    "message": "从其他 AI 导入"
+    "message": "从AI导入"
   },
   "settings_personalization_import_modal_desc": {
     "message": "复制导出指令，发给常用 AI，再把回复贴回偏好正文。保存成功后会自动提炼了解芯片。"

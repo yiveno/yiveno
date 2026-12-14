@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
  * Yiveno Modal Dialog：遮罩 + 卡片 + 标题/内容/操作区；内置 Esc、焦点陷阱。
+ * Teleport → body；竖向固定顶偏移（可视区内），不按整页高度垂直居中。
  * 可选右上角关闭 X（showCloseButton；默认关，不改变既有弹窗）。
  */
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
@@ -155,49 +156,60 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 点遮罩默认不关（须 closeOnBackdrop）；内容区点击不关；Esc / 可选 X / 操作按钮不变 -->
-  <div v-if="open" class="app-modal-backdrop" @click.self="handleBackdropClick">
-    <div
-      ref="panelRef"
-      class="app-modal"
-      :class="`app-modal--${size}`"
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="titleId"
-      :aria-describedby="ariaDescribedBy"
-      tabindex="-1"
-    >
-      <div class="app-modal__header">
-        <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>
-        <AppIconButton
-          v-if="showCloseButton"
-          type="button"
-          class="app-modal__close"
-          :disabled="loading"
-          :title="t('common_close')"
-          :aria-label="t('common_close')"
-          @click="requestClose"
+  <!--
+    Teleport 到 body：避开 Settings 等滚动祖先 / transform 包含块，
+    保证 fixed 相对视口。竖向用固定顶偏移，禁按整页高度垂直居中。
+  -->
+  <Teleport to="body">
+    <!-- 点遮罩默认不关（须 closeOnBackdrop）；内容区点击不关；Esc / 可选 X / 操作按钮不变 -->
+    <div v-if="open" class="app-modal-backdrop" @click.self="handleBackdropClick">
+      <div
+        ref="panelRef"
+        class="app-modal"
+        :class="`app-modal--${size}`"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="titleId"
+        :aria-describedby="ariaDescribedBy"
+        tabindex="-1"
+      >
+        <div class="app-modal__header">
+          <h2 :id="titleId" class="app-modal__title">{{ title }}</h2>
+          <AppIconButton
+            v-if="showCloseButton"
+            type="button"
+            class="app-modal__close"
+            :disabled="loading"
+            :title="t('common_close')"
+            :aria-label="t('common_close')"
+            @click="requestClose"
+          >
+            <AppIcon name="close" />
+          </AppIconButton>
+        </div>
+        <p v-if="description" :id="descriptionId" class="app-modal__description">
+          {{ description }}
+        </p>
+
+        <div class="app-modal__body">
+          <slot />
+        </div>
+
+        <div v-if="$slots.error" class="app-modal__error" role="alert">
+          <slot name="error" />
+        </div>
+
+        <AppButtonGroup
+          v-if="$slots.actions"
+          class="app-modal__actions"
+          justify="end"
+          align="center"
         >
-          <AppIcon name="close" />
-        </AppIconButton>
+          <slot name="actions" />
+        </AppButtonGroup>
       </div>
-      <p v-if="description" :id="descriptionId" class="app-modal__description">
-        {{ description }}
-      </p>
-
-      <div class="app-modal__body">
-        <slot />
-      </div>
-
-      <div v-if="$slots.error" class="app-modal__error" role="alert">
-        <slot name="error" />
-      </div>
-
-      <AppButtonGroup v-if="$slots.actions" class="app-modal__actions" justify="end" align="center">
-        <slot name="actions" />
-      </AppButtonGroup>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -206,9 +218,12 @@ onUnmounted(() => {
   inset: 0;
   z-index: 40;
   display: grid;
-  place-items: center;
-  padding: var(--space-lg);
+  place-items: start center;
+
+  /* 顶：固定偏移（≥ xl）；左右底：lg。禁按长页面垂直居中 */
+  padding: max(var(--space-xl), 12vh) var(--space-lg) var(--space-lg);
   background: var(--overlay-scrim);
+  overflow: auto;
 }
 
 .app-modal {

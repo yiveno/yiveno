@@ -97,7 +97,6 @@ vi.mock('@/infrastructure/browser/website-page', () => ({
 }))
 
 import {
-  resolveUninstallSyncCaution,
   shouldShowAccountSyncFacts,
   shouldShowAccountSyncProHint,
   useSettingsPage
@@ -407,57 +406,7 @@ describe('账号与同步分区首帧门禁', () => {
     expect(harness.api.syncStatusKnown.value).toBe(true)
   })
 
-  it('卸载提示：未知态 / 警告态 / 已同步 / 分流态', async () => {
-    expect(
-      resolveUninstallSyncCaution({
-        syncStatusKnown: false,
-        signedIn: true,
-        syncEnabled: true,
-        pendingPushCount: 0,
-        localSyncableCount: 0
-      })
-    ).toBe('unknown')
-
-    expect(
-      resolveUninstallSyncCaution({
-        syncStatusKnown: true,
-        signedIn: true,
-        syncEnabled: true,
-        pendingPushCount: 2,
-        localSyncableCount: 5
-      })
-    ).toBe('pending_push')
-
-    expect(
-      resolveUninstallSyncCaution({
-        syncStatusKnown: true,
-        signedIn: true,
-        syncEnabled: true,
-        pendingPushCount: 0,
-        localSyncableCount: 5
-      })
-    ).toBe('all_synced')
-
-    expect(
-      resolveUninstallSyncCaution({
-        syncStatusKnown: true,
-        signedIn: false,
-        syncEnabled: false,
-        pendingPushCount: 0,
-        localSyncableCount: 4
-      })
-    ).toBe('local_only_risk')
-
-    expect(
-      resolveUninstallSyncCaution({
-        syncStatusKnown: true,
-        signedIn: true,
-        syncEnabled: false,
-        pendingPushCount: 0,
-        localSyncableCount: 0
-      })
-    ).toBe('local_only_ok')
-
+  it('同步状态拉取：写入 pendingPushCount / localSyncableCount', async () => {
     fetchAuthStateMock.mockResolvedValue(okAuthState({ syncPrefs: { enabled: true } }))
     fetchSyncStatusMock.mockResolvedValue(
       okSyncStatus({ syncEnabled: true, pendingPushCount: 2, localSyncableCount: 5 })
@@ -472,6 +421,5 @@ describe('账号与同步分区首帧门禁', () => {
     await harness.api.loadSyncContext()
     expect(harness.api.pendingPushCount.value).toBe(2)
     expect(harness.api.localSyncableCount.value).toBe(5)
-    expect(harness.api.uninstallSyncCautionKind.value).toBe('pending_push')
   })
 })

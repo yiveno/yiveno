@@ -77,7 +77,6 @@ function basePage(overrides: Record<string, unknown> = {}) {
     syncLastPulledAt: refOf(null),
     pendingPushCount: refOf(0),
     localSyncableCount: refOf(0),
-    uninstallSyncCautionKind: refOf('unknown'),
     syncProgressSlot: refOf(null),
     savingSync: refOf(false),
     signingOut: refOf(false),

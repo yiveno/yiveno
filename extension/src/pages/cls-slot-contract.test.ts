@@ -175,14 +175,12 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     )
   })
 
-  it('DEF-07：无动作不渲染 uninstall actions 空槽；sync Pro 提示走开关 tooltip', () => {
+  it('DEF-07：同步区无卸载提示卡；Pro 提示走开关 tooltip', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
     const css = readSrc('settings/settings-panel.css')
-    // 动作槽条件挂载，禁恒在 min-height 空底栏
-    expect(vue).toMatch(
-      /v-if="[^"]*(syncStatusState|uninstallSyncCautionKind)[^"]*"[\s\S]*?settings-uninstall-caution__actions/
-    )
-    expect(css).not.toMatch(/\.settings-uninstall-caution__actions\s*\{[^}]*min-height:\s*2\.5rem/)
+    expect(vue).not.toMatch(/settings-uninstall-caution/)
+    expect(vue).not.toMatch(/settings_uninstall_caution_/)
+    expect(css).not.toMatch(/\.settings-uninstall-caution/)
     // Pro 提示迁到开关外包 title；禁再挂卡内第二行状态条
     expect(vue).not.toMatch(/settings-sync-status-line/)
     expect(css).not.toMatch(/\.settings-sync-status-line\s*\{/)
@@ -216,6 +214,15 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     // ④ 状态行流内定高，非 absolute 溢出
     expect(vue).not.toMatch(/\.settings-personalization-status-row\s*\{[^}]*position:\s*absolute/)
     expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?min-height:\s*calc\(/)
+    // ⑤ 底栏同行：左状态 flex:1；右导入 = download 图标 + 短文案 outlined
+    expect(vue).toMatch(
+      /settings-personalization-footer-row[\s\S]*?settings-personalization-status-row[\s\S]*?settings-personalization-import-btn/
+    )
+    expect(vue).toMatch(
+      /class="settings-personalization-import-btn"[\s\S]*?variant="outlined"[\s\S]*?AppIcon name="download"[\s\S]*?settings_personalization_import_open/
+    )
+    expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?flex:\s*1\s+1\s+0/)
+    expect(vue).toMatch(/\.settings-personalization-import-btn\s*\{[\s\S]*?flex:\s*0\s+0\s+auto/)
   })
 })
 
