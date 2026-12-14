@@ -3,6 +3,7 @@
  */
 
 import type { CaptureEntry } from '@/core/memory/capture-entry-model'
+import { hasParseableHttpMarkdownImage } from '@/core/excerpt-format/extract-markdown-images'
 
 /** ATX 标题：行首 1–6 个井号后必须有空格。 */
 const RE_ATX_HEADING = /^#{1,6} /m
@@ -20,8 +21,9 @@ const RE_BOLD_PAIR = /\*\*[^*\n]+\*\*/
 const RE_MD_LINK = /\[[^\]]*]\([^)]+\)/
 
 /**
- * 保守检测：命中 ≥2 类信号，或围栏/表格任一强信号 → true。
+ * 保守检测：命中 ≥2 类信号，或围栏/表格/可解析 http(s) 图片任一强信号 → true。
  * `region_capture` 恒否（框选 OCR/纯文本，不当 Markdown）。
+ * 单普通链接仍须凑满两类，不因单链接放宽。
  */
 export function detectMarkdown(text: string, captureEntry?: CaptureEntry): boolean {
   if (captureEntry === 'region_capture') {
@@ -33,7 +35,8 @@ export function detectMarkdown(text: string, captureEntry?: CaptureEntry): boole
 
   const hasFence = RE_FENCE.test(text)
   const hasTable = RE_TABLE_SEP.test(text)
-  if (hasFence || hasTable) {
+  // 可解析 http(s) 图片与围栏/表格同属强信号（单图摘录进排版视图）
+  if (hasFence || hasTable || hasParseableHttpMarkdownImage(text)) {
     return true
   }
 

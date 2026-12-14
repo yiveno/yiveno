@@ -6,6 +6,7 @@
  *
  * **禁止** import Recall 侧模块（keyword-filter / weights / orchestrate / parse / recall-result）。
  */
+import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { resolveMemoryItemSavedAtMs } from '@/core/memory/memory-item-saved-at'
 
@@ -109,8 +110,11 @@ export function collectKeywordSearchableFields(item: MemoryItem): KeywordConform
     push('pageTitle', clues.title)
     push('pageTitle', item.payload.pageTitle)
     push('pageTitle', item.payload.sourceLabel)
-    push('textExcerpt', clues.textExcerpt)
-    push('textExcerpt', item.payload.selectedText)
+    push(
+      'textExcerpt',
+      clues.textExcerpt ? replaceMarkdownImagesWithAlt(clues.textExcerpt) : clues.textExcerpt
+    )
+    push('textExcerpt', replaceMarkdownImagesWithAlt(item.payload.selectedText))
     push('url', item.payload.sourceUrl)
     push('url', clues.sourceUrl)
     push('domain', item.payload.domain)

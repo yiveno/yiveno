@@ -32,6 +32,19 @@ describe('normalizeManualTextExcerpt', () => {
     expect(deriveManualExcerptTitle('short title')).toBe('short title')
   })
 
+  it('首行图片语法 → 用 alt；绝不写图片语法原文', () => {
+    expect(deriveManualExcerptTitle('![cats diagram](https://cdn.example.com/a.png)\nmore')).toBe(
+      'cats diagram'
+    )
+    expect(deriveManualExcerptTitle('![](https://cdn.example.com/a.png)\nSecond line title')).toBe(
+      'Second line title'
+    )
+    const onlyEmptyAlt = deriveManualExcerptTitle('![](https://cdn.example.com/a.png)')
+    expect(onlyEmptyAlt).toBe('')
+    expect(onlyEmptyAlt).not.toContain('![')
+    expect(onlyEmptyAlt).not.toContain('cdn.example.com')
+  })
+
   it('http(s) 来源 → sourceUrl + domain；永不伪造非 http(s)', () => {
     const url = normalizeManualTextExcerpt({
       text: 'body',

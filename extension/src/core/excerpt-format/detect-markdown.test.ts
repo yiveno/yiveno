@@ -62,4 +62,18 @@ describe('detectMarkdown', () => {
   it('行首单个数字不得触发', () => {
     expect(detectMarkdown('1 alone on a line\nstill plain prose')).toBe(false)
   })
+
+  it('单张可解析 http(s) 图片 → 真', () => {
+    expect(detectMarkdown('![diagram](https://cdn.example.com/a.png)')).toBe(true)
+  })
+
+  it('单个普通链接仍为假（不放宽到单链接触发）', () => {
+    expect(detectMarkdown('See [docs](https://example.com/path) for more.')).toBe(false)
+  })
+
+  it('region_capture 含图仍恒否', () => {
+    expect(detectMarkdown('![diagram](https://cdn.example.com/a.png)', 'region_capture')).toBe(
+      false
+    )
+  })
 })

@@ -1,3 +1,4 @@
+import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { isShellBookmarkTitle, weakAnchorScorePenalty } from '@/core/memory/corpus-quality-gate'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
@@ -439,7 +440,10 @@ export function collectFilterIndexFields(item: MemoryItem): FilterIndexField[] {
     fields.push({ field, text: trimmed })
   }
 
-  push('textExcerpt', clues.textExcerpt)
+  push(
+    'textExcerpt',
+    clues.textExcerpt ? replaceMarkdownImagesWithAlt(clues.textExcerpt) : clues.textExcerpt
+  )
   push('summary', clues.summary)
   push('domain', clues.domain)
   push('url', clues.sourceUrl)
@@ -475,7 +479,8 @@ export function collectFilterIndexFields(item: MemoryItem): FilterIndexField[] {
       push('pageTitle', item.payload.pageTitle)
       push('sourceLabel', item.payload.sourceLabel)
     }
-    push('textExcerpt', item.payload.selectedText)
+    // 摘录正文投影去图片地址，避免长签名 URL 占满倒排/关键词配额
+    push('textExcerpt', replaceMarkdownImagesWithAlt(item.payload.selectedText))
     push('url', item.payload.sourceUrl)
     push('domain', item.payload.domain)
     // 前后文合并为单一弱字段，避免 Before+After 双计压过正文

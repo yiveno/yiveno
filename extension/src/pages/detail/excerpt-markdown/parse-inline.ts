@@ -2,6 +2,7 @@
  * 内联 Markdown 解析（优先级：行内代码 > 图片/链接 > 粗体 > 斜体/删除线；反斜杠转义）。
  */
 
+import { parseMarkdownLinkDestination } from '@/core/excerpt-format/extract-markdown-images'
 import type { MdInline } from '@/pages/detail/excerpt-markdown/types'
 
 const SAFE_PROTO = /^(https?:|mailto:)/i
@@ -207,6 +208,10 @@ function findClosing(input: string, from: number, marker: string): number {
   return -1
 }
 
+/**
+ * 解析 `[label](dest "title")` / 图片同形；title 不进 href。
+ * 尖括号地址与三种 title 定界与 extract-markdown-images 对齐。
+ */
 function matchLinkLike(
   input: string,
   startBracket: number
@@ -238,26 +243,9 @@ function matchLinkLike(
   if (input[i] !== '(') {
     return null
   }
-  const hrefStart = i + 1
-  let j = hrefStart
-  let paren = 1
-  while (j < input.length && paren > 0) {
-    if (input[j] === '\\' && j + 1 < input.length) {
-      j += 2
-      continue
-    }
-    if (input[j] === '(') {
-      paren += 1
-    } else if (input[j] === ')') {
-      paren -= 1
-    }
-    if (paren > 0) {
-      j += 1
-    }
-  }
-  if (paren !== 0 || input[j] !== ')') {
+  const dest = parseMarkdownLinkDestination(input, i)
+  if (!dest) {
     return null
   }
-  const href = input.slice(hrefStart, j)
-  return { label, href, end: j + 1 }
+  return { label, href: dest.href, end: dest.closeParenIndex + 1 }
 }

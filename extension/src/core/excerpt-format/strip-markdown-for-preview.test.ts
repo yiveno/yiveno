@@ -27,6 +27,15 @@ describe('stripMarkdownForPreview', () => {
     // 契约：调用方在判否时不得调用 strip；若误调也不应破坏内文可读性以外的「逐字」预期由调用方保证
     // 本测锁定「判否样本应原样保留」——预览 helper 路径用 previewExcerptText
   })
+
+  it('含括号地址的图片不截断 alt', () => {
+    const src = 'Preview ![cat (sleeping)](https://cdn.example.com/a(1).png?sig=x(y)) end'
+    expect(detectMarkdown(src)).toBe(true)
+    const stripped = stripMarkdownForPreview(src)
+    expect(stripped).toContain('cat (sleeping)')
+    expect(stripped).not.toContain('cdn.example.com')
+    expect(stripped).not.toContain('sig=')
+  })
 })
 
 describe('previewExcerptText', () => {

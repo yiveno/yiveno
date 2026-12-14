@@ -5,6 +5,7 @@
 
 import { optionalProp } from '@/core/common/optional-props'
 import { TEXT_EXCERPT_SELECTED_TEXT_MAX_LENGTH } from '@/core/capture/text-excerpt-selection'
+import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
 import { extractDomainFromUrl } from '@/core/memory/payload'
 
 /** 手动录入派生标题上限（clues.title）。 */
@@ -59,15 +60,19 @@ export function truncateManualExcerptTitle(
   return `${text.slice(0, Math.max(1, maxLength - 1))}…`
 }
 
-/** 取首个非空行，trim 后截断 80 字（超长带省略号）。 */
+/**
+ * 取首个有效标题行：图片语法先投影为 alt；空 alt 行跳过。
+ * 绝不把图片语法原文写入标题；全图无 alt 无正文 → 空串（由调用方走既有空标题兜底）。
+ */
 export function deriveManualExcerptTitle(selectedText: string): string {
-  for (const line of selectedText.split(/\r?\n/)) {
+  const projected = replaceMarkdownImagesWithAlt(selectedText)
+  for (const line of projected.split(/\r?\n/)) {
     const trimmed = line.trim()
     if (trimmed) {
       return truncateManualExcerptTitle(trimmed)
     }
   }
-  return truncateManualExcerptTitle(selectedText)
+  return ''
 }
 
 /**

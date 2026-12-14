@@ -76,6 +76,20 @@ describe('ExcerptMarkdownView · 远程图片渲染', () => {
     expect(mediaLink?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
   })
 
+  it('带 title 与尖括号地址：img href 为真实地址，title 不进 href', async () => {
+    const { root } = mountView('![diagram](<https://cdn.example.com/a.png> "caption title")')
+    await nextTick()
+
+    const img = root.querySelector<HTMLImageElement>('img.ex-md-remote-img__img')
+    expect(img).toBeTruthy()
+    expect(img!.getAttribute('src')).toBe('https://cdn.example.com/a.png')
+    expect(img!.getAttribute('alt')).toBe('diagram')
+    const mediaLink = root.querySelector<HTMLAnchorElement>('a.ex-md-remote-img__media-link')
+    expect(mediaLink?.getAttribute('href')).toBe('https://cdn.example.com/a.png')
+    expect(mediaLink?.getAttribute('href')).not.toContain('caption')
+    expect(root.innerHTML).not.toContain('caption title')
+  })
+
   it('独立图片 error 后回退占位：加载失败状态 / alt / 主机 / 动作齐全', async () => {
     const { root } = mountView('![diagram of cats](https://cdn.example.com/a.png)')
     await nextTick()

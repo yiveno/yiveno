@@ -3,6 +3,7 @@
  * 截断控制长度，避免烧配额与超模型窗口。
  */
 
+import { replaceMarkdownImagesWithAlt } from '@/core/excerpt-format/extract-markdown-images'
 import type { MemoryItem } from '@/core/memory/memory-item'
 
 const MAX_TITLE = 200
@@ -19,8 +20,17 @@ function clip(value: string | undefined, max: number): string {
   return trimmed.length <= max ? trimmed : trimmed.slice(0, max)
 }
 
+/** 摘录正文投影：去图片地址留 alt，避免长签名 URL 饿死 embedding 窗口。 */
+function clipExcerptBody(value: string | undefined, max: number): string {
+  if (!value) {
+    return ''
+  }
+  return clip(replaceMarkdownImagesWithAlt(value), max)
+}
+
 /**
  * 从 MemoryItem 拼可嵌入文本：标题 / 摘录 / 附注 / keywords。
+ * 摘录侧对 Markdown 图片去噪（不改存储 selectedText）。
  */
 export function buildEmbeddingTextFromMemoryItem(item: MemoryItem): string {
   const title =
@@ -29,8 +39,8 @@ export function buildEmbeddingTextFromMemoryItem(item: MemoryItem): string {
       : clip(item.clues.title ?? item.payload.pageTitle, MAX_TITLE)
   const excerpt =
     item.type === 'text_excerpt'
-      ? clip(item.clues.textExcerpt ?? item.payload.selectedText, MAX_EXCERPT)
-      : clip(item.clues.textExcerpt ?? item.clues.summary, MAX_EXCERPT)
+      ? clipExcerptBody(item.clues.textExcerpt ?? item.payload.selectedText, MAX_EXCERPT)
+      : clipExcerptBody(item.clues.textExcerpt ?? item.clues.summary, MAX_EXCERPT)
   const note = clip(item.clues.note, MAX_NOTE)
   const keywords = clip(item.clues.keywords.join(' '), MAX_KEYWORDS)
 
