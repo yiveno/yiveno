@@ -166,6 +166,14 @@ function handleBookmarkTitleLinkClick(): void {
   })
 }
 
+/** 中键（button===1）与 click 同记账；右键不记不拦。 */
+function handleBookmarkTitleLinkAuxclick(event: MouseEvent): void {
+  if (event.button !== 1) {
+    return
+  }
+  handleBookmarkTitleLinkClick()
+}
+
 function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
   if (props.row.kind !== 'bookmark' || !props.row.url) {
     return
@@ -336,6 +344,7 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
             tabindex="-1"
             :aria-label="bookmarkTitleLinkAriaLabel"
             @click="handleBookmarkTitleLinkClick"
+            @auxclick="handleBookmarkTitleLinkAuxclick"
           >
             <VaultHighlightText :text="bookmarkTitleDisplay" :terms="highlightTerms" />
           </a>

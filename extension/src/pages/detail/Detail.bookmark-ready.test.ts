@@ -52,4 +52,19 @@ describe('Detail 书签 ready 契约', () => {
     )
     expect(vue).toMatch(/detailSkeletonKind === 'bookmark'[\s\S]*?AppIconButton[\s\S]*?disabled/)
   })
+
+  it('行为痕迹定高槽：骨架与 ready 同几何；非 v-if 条件卸载', () => {
+    // 骨架：附注与 actions 之间有 open-trace 槽
+    expect(vue).toMatch(
+      /detailSkeletonKind === 'bookmark'[\s\S]*?detail-note[\s\S]*?detail-bookmark-open-trace--slot[\s\S]*?detail-actions/
+    )
+    // ready：定高槽恒在（内容填充），禁 v-if="bookmarkOpenTraceLabel" 整行卸载
+    expect(vue).toMatch(
+      /viewState === 'ready' && bookmark[\s\S]*?detail-bookmark-open-trace--slot[\s\S]*?detail-actions/
+    )
+    expect(vue).not.toMatch(/v-if="bookmarkOpenTraceLabel"\s+class="detail-bookmark-open-trace"/)
+    expect(vue).toMatch(
+      /\.detail-bookmark-open-trace--slot\s*\{[\s\S]*?min-height:\s*calc\(\s*var\(--text-meta\)\s*\*\s*var\(--leading-relaxed\)\)/
+    )
+  })
 })

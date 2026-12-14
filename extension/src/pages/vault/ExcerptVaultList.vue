@@ -342,6 +342,14 @@ function handleBookmarkTitleLinkClick(row: ExcerptVaultListRow): void {
   })
 }
 
+/** 中键（button===1）与 click 同记账；右键不记不拦。 */
+function handleBookmarkTitleLinkAuxclick(event: MouseEvent, row: ExcerptVaultListRow): void {
+  if (event.button !== 1) {
+    return
+  }
+  handleBookmarkTitleLinkClick(row)
+}
+
 function bookmarkTitleLinkAriaLabel(row: ExcerptVaultListRow): string {
   return t('vault_bookmark_title_open_aria', [row.title || row.sourceUrl || ''])
 }
@@ -468,6 +476,7 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
                   rel="noopener noreferrer"
                   :aria-label="bookmarkTitleLinkAriaLabel(row)"
                   @click="handleBookmarkTitleLinkClick(row)"
+                  @auxclick="handleBookmarkTitleLinkAuxclick($event, row)"
                 >
                   <VaultHighlightText :text="row.title || row.sourceUrl" :terms="highlightTerms" />
                 </a>

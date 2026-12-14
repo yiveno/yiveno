@@ -45,4 +45,15 @@ describe('Vault 书签标题链接与主激活', () => {
       /!payload\.navigate[\s\S]*?recordMemoryOpen|payload\.navigate === false[\s\S]*?recordMemoryOpen/
     )
   })
+
+  it('标题链 auxclick：树行与平铺均有；只认中键 button===1', () => {
+    expect(treeRow).toMatch(/@auxclick="handleBookmarkTitleLinkAuxclick"/)
+    expect(treeRow).toMatch(
+      /function handleBookmarkTitleLinkAuxclick[\s\S]*?event\.button !== 1[\s\S]*?handleBookmarkTitleLinkClick/
+    )
+    expect(flatList).toMatch(/@auxclick="handleBookmarkTitleLinkAuxclick\(\$event, row\)"/)
+    expect(flatList).toMatch(
+      /function handleBookmarkTitleLinkAuxclick[\s\S]*?event\.button !== 1[\s\S]*?handleBookmarkTitleLinkClick/
+    )
+  })
 })
