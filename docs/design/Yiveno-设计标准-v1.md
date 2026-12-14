@@ -1,4 +1,6 @@
-# Yiveno 设计标准 v1.62
+| v1.64 | 2026-12-14 | **CLS 批 5 应修（DEF-01/02/10/11/16/17/18/20/23/27）：** 身份芯片图标槽同宽；Settings 错误定高 + 布尔本机快照 + 空库门控；Side Panel 入口合法容器/悬停同构/冷启动状态区；Vault 横幅槽 + 加载更多间距；Detail pageTitle 单行；Review 多节骨架 + 框选空文本定高；§5.6.1 同步 |
+
+# Yiveno 设计标准 v1.64
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -299,15 +301,15 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 扩展密集 UI 字号 / 字重 / 行高以本表语义档为准；token 见 §3.3 与 `brand.css`。  
 **禁止**为消 lint 警告而从历史写死像素反推一串字号别名；type scale 须先在本节写明语义档再接线（本表即权威语义档）。
 
-| 语义档  | 字号 | 字重 | 行高 | 角色与用例                                                        |
-| ------- | ---- | ---- | ---- | ----------------------------------------------------------------- |
-| display | 28px | 600  | 1.3  | 页级 h1（设置、Vault 等整页标题）                                 |
-| title   | 20px | 600  | 1.3  | 分区 h2（面板内一级标题）                                         |
-| heading | 14px | 600  | 1.4  | 卡片内容标题（toggle / 命令 / 操作行 / 孤儿 / 语言选项 / banner） |
-| label   | 14px | 500  | 1.4  | 可交互标签（按钮、链接行标题、折叠摘要、未选中 tab）              |
-| meta    | 13px | 400  | 1.5  | 分区说明、状态行、错误行、同步统计                                |
-| caption | 12px | 400  | 1.4  | 提示、次级说明、统计行、状态条行                                  |
-| eyebrow | 12px | 600  | 1.4  | 分组标签（muted，字距 +0.02em）                                   |
+| 语义档  | 字号 | 字重 | 行高 | 角色与用例                                                                          |
+| ------- | ---- | ---- | ---- | ----------------------------------------------------------------------------------- |
+| display | 28px | 600  | 1.3  | 页级 h1（设置、Vault 等整页标题）                                                   |
+| title   | 20px | 600  | 1.3  | 分区 h2（面板内一级标题）                                                           |
+| heading | 14px | 600  | 1.4  | 卡片内容标题（toggle / 命令行标题 / banner 等）                                     |
+| label   | 14px | 500  | 1.4  | 可交互/字段标签（Settings `settings-field-row__label`、按钮、折叠摘要、未选中 tab） |
+| meta    | 13px | 400  | 1.5  | 分区说明、状态行、错误行、同步统计                                                  |
+| caption | 12px | 400  | 1.4  | 提示、次级说明、统计行、状态条行                                                    |
+| eyebrow | 12px | 600  | 1.4  | 分组标签（Settings `.settings-group__label` / subsection；muted，字距 +0.02em）     |
 
 **阶梯关系：** 28 → 20 → 14 约 1.4x 一档；14 → 13 → 12 为正文/说明的细档；同一字号内用字重分角色（600 内容 / 500 交互 / 400 正文）。扩展 UI 最大字重 600（见 `DESIGN.md` 范围），700 不进 token。行高收敛为 1.3 / 1.4 / 1.5 三档（`--leading-tight` / `--leading-snug` / `--leading-relaxed`）。
 
@@ -397,31 +399,31 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 凡用户可见、值来自异步的字段/签/计数，须对照规则 2 / 5 / 8。本表 = 盘点；**已处置**可机械回归，**backlog** 不阻塞本批身份胶囊。
 
-| 面                                  | 异步位             | 处置                                                                                                                                                                                                                                 |
-| ----------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 页头身份胶囊档位字                  | 鉴权 / 订阅        | **已合规**：pending 同几何 `__slot`；`unknown` 空槽无档位文案；禁止 unknown→trial；**批 2** tabular + en/zh_CN sizer 定宽（Trial/Free/Pro/试用）                                                                                     |
-| Settings 账户栏登录区 / 称呼 / 套餐 | 鉴权 / 称呼 / 订阅 | **已合规（DEF-03/04）**：本机快照首帧定拓扑（signed_out 挂登录行 / signed_in 不挂）；登录行 min-height 对齐 caption×relaxed；称呼/名/邮箱首帧定版；骨架线 rem 定宽；ready 无值显缺省符 `—`（禁永驻骨架）；套餐 chip `pending` 槽     |
-| Settings 账户栏节头标题 + 退出      | 鉴权（退出钮）     | **已合规**：节头 `min-height` + `__action-slot` 恒在；按钮到达只填充；`scrollbar-gutter: stable` 防滚动条横移                                                                                                                        |
-| Settings 套餐行档位名 / CTA         | 同上               | **已合规**：档位 pending 槽；hint 区两行定高；CTA 右侧 `min-height: 40px` 槽恒在（pending 空槽不猜档）                                                                                                                               |
-| Settings 用量限额 / 金库计数        | hosted 配额、库存  | **已合规（DEF-06）**：配额 pending 进 `.settings-quota-meter` 同结构（条+主文案同行+副文案槽）；空重置行整行不挂载；金库计数 `value-slot`；失败字段级重试                                                                            |
-| Settings 账户设备 / 注销卡          | 鉴权拓扑           | **已合规（DEF-05）**：本机快照定 signed_in 拓扑；`.settings-devices-body` 各态同最低几何；骨架线 `--short` 已定义                                                                                                                    |
-| Settings 同步卡 / 卸载提示动作      | 订阅 / sync 状态   | **已合规（DEF-07）**：卡内固定第二行 `.settings-sync-status-line`；无动作不渲染 uninstall actions 空槽                                                                                                                               |
-| Settings 快捷键列表                 | commands           | **已合规（DEF-08）**：静态 7 行首帧渲染；异步只填键位；未绑定走缺省占位同几何                                                                                                                                                        |
-| Settings Capture / 外观开关         | 偏好               | **已合规**：loading 禁用开关，静态标签首帧定版                                                                                                                                                                                       |
-| Settings 偏好 canonical / 了解卡    | 文本 / 笔记数      | **已合规（DEF-09）**：节头单列（副标题不进动作列）；textarea 固定 120px + `resize:vertical`（禁异步撑高）；了解卡定高 + 笔记数 null 骨架槽；状态行流内定高底栏                                                                       |
-| Vault 列表行                        | 资产列表           | **已合规（DEF-19）**：骨架 `margin: 0` 与就绪滚动区顶距一致；树骨架 stride=`行高+间距`（夹文件夹 40 / 书签卡 79），隔行掺书签卡几何；平铺仍 71+gap；静默刷新不闪骨架                                                                 |
-| Vault 工具栏计数                    | N                  | **已合规**：§5.5 ready 恒占位；loading/error 同高 `--slot`；面板 `scrollbar-gutter: stable`                                                                                                                                          |
-| Detail 字段                         | 条目               | **已合规（DEF-21/22）**：URL `type=bookmark\|excerpt` 分流骨架壳（禁等 IDB）；附注头 `min-height: 40px` + loading 禁用编辑钮；附注槽对齐缺省行高；摘录壳镜像工具条                                                                   |
-| Side Panel 横幅栈 / 离线提示        | 条件横幅           | **已合规（空槽清理）**：0 横幅不挂载栈；有横幅按含 CTA 实高（62px）+ cap 2 上限内滚；「更多」/ 离线 composer hint **仅有内容时挂载**（禁恒在空槽）；**无**结果导出入口/导出条；问候单行 36.4px；vault `unknown` 同几何占位不猜欢迎语 |
-| Review 节内容                       | 每日回顾           | **已合规**：同高槽 + 读屏 `review_loading` 视觉隐藏                                                                                                                                                                                  |
-| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规（DEF-24/25）**：书签本机快照定授权拓扑（禁 loading 猜未授权大卡）；CTA 槽与 actions 同 `margin-top`；摘录 loading 镜像 Passage 字号/导语/选文卡/按钮；样句槽补齐 oral-row 框体；失败诚实区；无 sync 建议卡（ADR-031）       |
-| 划词 saved-echo / region thumb      | 回响 / 预览图      | **已合规（DEF-26）**：`.saved-echo` 状态专属——无回响 `is-slot-empty`→`display:none` 零占高（禁恒在 min-height / visibility 空行盒）；有回响按内容高。region thumb 仍固定 16:9 aspect 盒                                              |
-| 结果卡悬停预览媒体                  | 图                 | **已合规**：`data-media-state=loading` 同槽                                                                                                                                                                                          |
-| 官网顶栏 AuthNav                    | 头像 + 名          | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                                                                                                                                                                       |
-| 页头头像图形                        | 登录头像           | **backlog**：未就绪仍 `account_circle`（22px 同槽，不猜档位字）；可选同槽占位条                                                                                                                                                      |
-| 页头鉴权失败                        | 胶囊               | **backlog**：失败停猜（空档位），无字段级重试（随 storage 再刷）；不本批加 header 错误条                                                                                                                                             |
-| 官网 Account 套餐面板               | 计划 / 设备        | **backlog**：核 `account__plan-panel--loading` 是否仍有档位猜测                                                                                                                                                                      |
-| Side Panel 邻域卡                   | Recall 结果        | **不本批**：会话路径；已有内容刷新走 §6.2.11                                                                                                                                                                                         |
+| 面                                  | 异步位             | 处置                                                                                                                                                                                                                             |
+| ----------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 页头身份胶囊档位字                  | 鉴权 / 订阅        | **已合规（DEF-01）**：pending 同几何 `__slot`；`unknown` 空槽无档位文案；禁止 unknown→trial；tabular + en/zh_CN sizer；**图标槽 14px 恒在** + `min-width: 4.25rem` 锁三态同宽（禁 ready 突插 icon 横跳）                         |
+| Settings 账户栏登录区 / 称呼 / 套餐 | 鉴权 / 称呼 / 订阅 | **已合规（DEF-03/04）**：本机快照首帧定拓扑（signed_out 挂登录行 / signed_in 不挂）；登录行 min-height 对齐 caption×relaxed；称呼/名/邮箱首帧定版；骨架线 rem 定宽；ready 无值显缺省符 `—`（禁永驻骨架）；套餐 chip `pending` 槽 |
+| Settings 账户栏节头标题 + 退出      | 鉴权（退出钮）     | **已合规**：节头 `min-height` + `__action-slot` 恒在；按钮到达只填充；`scrollbar-gutter: stable` 防滚动条横移                                                                                                                    |
+| Settings 套餐行档位名 / CTA         | 同上               | **已合规**：档位 pending 槽；hint 区两行定高；CTA 右侧 `min-height: 40px` 槽恒在（pending 空槽不猜档）                                                                                                                           |
+| Settings 用量限额 / 金库计数        | hosted 配额、库存  | **已合规（DEF-06）**：配额 pending 进 `.settings-quota-meter` 同结构（条+主文案同行+副文案槽）；空重置行整行不挂载；金库计数 `value-slot`；失败字段级重试                                                                        |
+| Settings 账户设备 / 注销卡          | 鉴权拓扑           | **已合规（DEF-05）**：本机快照定 signed_in 拓扑；`.settings-devices-body` 各态同最低几何；骨架线 `--short` 已定义                                                                                                                |
+| Settings 同步卡 / 卸载提示动作      | 订阅 / sync 状态   | **已合规（DEF-07/11）**：卡内固定第二行 `.settings-sync-status-line`；无动作不渲染 uninstall actions 空槽；清库空提示门控 `syncStatusKnown`（禁初值 0 猜空库）                                                                   |
+| Settings 快捷键列表                 | commands           | **已合规（DEF-08）**：静态 7 行首帧渲染；异步只填键位；未绑定走缺省占位同几何                                                                                                                                                    |
+| Settings Capture / 外观开关         | 偏好               | **已合规（DEF-02/10）**：分区顶错误流内定高槽（禁异步插入推挤；无 `v-if=true`）；布尔开关本机快照首帧定拓扑（禁硬编码默认导致提示段/折叠块跳动）；loading 禁用开关，静态标签首帧定版                                             |
+| Settings 偏好 canonical / 了解卡    | 文本 / 笔记数      | **已合规（DEF-09）**：节头单列（副标题不进动作列）；textarea 固定 120px + `resize:vertical`（禁异步撑高）；了解卡定高 + 笔记数 null 骨架槽；状态行流内定高底栏                                                                   |
+| Vault 列表行                        | 资产列表           | **已合规（DEF-19/20）**：骨架 `margin: 0` 与就绪滚动区顶距一致；树骨架 stride=`行高+间距`；导入横幅槽定高（禁异步插入下推）；加载更多骨架间距与真实列表一致（无额外 margin-top）；平铺仍 71+gap；静默刷新不闪骨架                |
+| Vault 工具栏计数                    | N                  | **已合规**：§5.5 ready 恒占位；loading/error 同高 `--slot`；面板 `scrollbar-gutter: stable`                                                                                                                                      |
+| Detail 字段                         | 条目               | **已合规（DEF-21/22/23）**：URL `type` 分流骨架；附注头 40px；**pageTitle 独立单行 ellipsis** + 类型/来源/域名/时间/提炼第二行；loading 同 `detail-meta-stack` 结构                                                              |
+| Side Panel 横幅栈 / 离线提示        | 条件横幅           | **已合规（空槽清理 / DEF-16/17/18）**：0 横幅不挂载；review 入口 `div` 定高 32px；悬停预览同构 aspect 截图槽（ready 只填 img）；冷启动门禁进度条下固定两行状态区；问候单行；vault `unknown` 同几何占位                           |
+| Review 节内容                       | 每日回顾           | **已合规（DEF-27）**：loading 镜像今日/分组/精选多节；同高槽 + 读屏 `review_loading` 视觉隐藏；框选空文本行定高（`visibility` 隐藏，禁 display:none 塌缩）                                                                       |
+| Getting Started 摘录 / 书签 / 试听  | 库存与 CTA         | **已合规（DEF-24/25）**：书签本机快照定授权拓扑（禁 loading 猜未授权大卡）；CTA 槽与 actions 同 `margin-top`；摘录 loading 镜像 Passage 字号/导语/选文卡/按钮；样句槽补齐 oral-row 框体；失败诚实区；无 sync 建议卡（ADR-031）   |
+| 划词 saved-echo / region thumb      | 回响 / 预览图      | **已合规（DEF-26）**：`.saved-echo` 状态专属——无回响 `is-slot-empty`→`display:none` 零占高（禁恒在 min-height / visibility 空行盒）；有回响按内容高。region thumb 仍固定 16:9 aspect 盒                                          |
+| 结果卡悬停预览媒体                  | 图                 | **已合规（DEF-17）**：固定 `aspect-ratio: 16/9` 截图槽 + meta 同构；ready 只填 img（`data-shot-ready`）；禁 loading 文字卡 ↔ ready 裸图整卡换脸                                                                                  |
+| 官网顶栏 AuthNav                    | 头像 + 名          | **已合规**：定宽 skel，避免 Sign in ↔ 头像跳变                                                                                                                                                                                   |
+| 页头头像图形                        | 登录头像           | **backlog**：未就绪仍 `account_circle`（22px 同槽，不猜档位字）；可选同槽占位条                                                                                                                                                  |
+| 页头鉴权失败                        | 胶囊               | **backlog**：失败停猜（空档位），无字段级重试（随 storage 再刷）；不本批加 header 错误条                                                                                                                                         |
+| 官网 Account 套餐面板               | 计划 / 设备        | **backlog**：核 `account__plan-panel--loading` 是否仍有档位猜测                                                                                                                                                                  |
+| Side Panel 邻域卡                   | Recall 结果        | **不本批**：会话路径；已有内容刷新走 §6.2.11                                                                                                                                                                                     |
 
 **反例（骨架）：** Settings「使用情况」栏整页套与最终版式不镜像的通用列表/卡片骨架；把静态标题与说明也骨架化；数据到达后整页换成真版式导致重排移位。**= 违规，须改。**
 
@@ -872,11 +874,11 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 #### 6.3.0 跨页页头两行与左栏对齐轴（Normative · 批骨架）
 
-| 项                 | 口径                                                                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **页头两行**       | 整页壳（Vault / Settings / Detail / Review）页名区 = **主标题 `h1` + 副标题**上下折行；**禁止**主副同行用圆点 `·`（或其它分隔符）拼成一行。                                                          |
-| **对齐轴（双栏）** | 左导航**胶囊（tab 按钮）左缘**与**页标题左缘**同竖线；设置分组标题**文字左缘**与菜单**图标左缘**同竖线。实现：`AppSectionTabs` 轨道水平 padding `0`；tab / group-label 水平内边距同为 `--space-sm`。 |
-| **可机械判定**     | 契约测试锁：Vault 无 `vault-title-sep` / 同行圆点；`AppSectionTabs` plain/card 水平 padding `0`；group-label 与 tab 水平 padding 同 token；Settings 左栏 `position: sticky`。                        |
+| 项                 | 口径                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **页头两行**       | 整页壳（Vault / Settings / Detail / Review）页名区 = **主标题 `h1` + 副标题**上下折行；**禁止**主副同行用圆点 `·`（或其它分隔符）拼成一行。                                                                                                                                                                                        |
+| **对齐轴（双栏）** | 左导航**胶囊（tab 按钮）左缘**与**页标题左缘**同竖线；**左栏**分组标题文字左缘与菜单**图标左缘**同竖线（`AppSectionTabs` 轨道水平 padding `0`；tab / group-label 水平内边距同为 `--space-sm`）。**内容区** `.settings-group__label` 左缘与分区 h2 / 卡片外缘同竖线（`padding-inline: 0`；**禁止**再缩进到卡内字段 `--space-md`）。 |
+| **可机械判定**     | 契约测试锁：Vault 无 `vault-title-sep` / 同行圆点；`AppSectionTabs` plain/card 水平 padding `0`；group-label 与 tab 水平 padding 同 token；Settings 左栏 `position: sticky`。                                                                                                                                                      |
 
 #### 6.3.1 整页双栏壳（Vault / Settings）
 

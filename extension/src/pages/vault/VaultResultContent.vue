@@ -327,7 +327,13 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
       class="vault-bookmark-tree-host"
       data-testid="vault-bookmark-tree-host"
     >
-      <template v-if="result.kind === 'tree' && result.importSurface.type === 'content'">
+      <!-- DEF-20：导入横幅位定高——有/无横幅同槽，禁异步插入下推整树 -->
+      <div
+        v-if="result.kind === 'tree' && result.importSurface.type === 'content'"
+        class="vault-import-banner-slot"
+        data-testid="vault-import-banner-slot"
+        :data-banner-kind="result.importSurface.banner.kind"
+      >
         <div
           v-if="result.importSurface.banner.kind === 'progress'"
           class="vault-import-banner"
@@ -367,7 +373,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
             }}
           </AppButton>
         </div>
-      </template>
+      </div>
       <!-- 书签树只读：永不进编辑勾选 -->
       <BookmarkVaultTree
         v-if="keepTreeMounted && treeKeepaliveIndex"
@@ -562,11 +568,19 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
   color: var(--on-surface-muted);
 }
 
+/* DEF-20：树内容态横幅槽恒定高（detail+bar+底距），禁 none→progress 异步插入下推 */
+.vault-import-banner-slot {
+  display: grid;
+  flex-shrink: 0;
+  align-content: start;
+  min-height: calc((var(--text-meta) * var(--leading-snug)) + var(--space-xs) + 8px);
+  margin-bottom: var(--space-sm);
+}
+
 .vault-import-banner {
   display: grid;
   flex-shrink: 0;
   gap: var(--space-xs);
-  margin-bottom: var(--space-sm);
   justify-items: start;
 }
 

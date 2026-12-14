@@ -433,8 +433,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -442,85 +449,80 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
+      </div>
 
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_capture_group_save')">
-            <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
-            <div class="settings-group__card">
-              <AppFieldRow
-                :label="t('settings_toggle_selection_toolbar')"
-                :hint="t('settings_toggle_selection_toolbar_hint')"
-              >
-                <template #value>
-                  <SelectionToolbarActionsEditor
-                    :actions="selectionToolbarActions"
-                    :disabled="selectionToolbarActionsDisabled"
-                    @toggle="handleSelectionToolbarActionToggle"
-                    @reorder="handleSelectionToolbarActionsReorder"
-                  />
-                </template>
-              </AppFieldRow>
-            </div>
-          </section>
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_capture_group_save')">
+          <h3 class="settings-group__label">{{ t('settings_capture_group_save') }}</h3>
+          <div class="settings-group__card">
+            <AppFieldRow
+              :label="t('settings_toggle_selection_toolbar')"
+              :hint="t('settings_toggle_selection_toolbar_hint')"
+            >
+              <template #value>
+                <SelectionToolbarActionsEditor
+                  :actions="selectionToolbarActions"
+                  :disabled="selectionToolbarActionsDisabled"
+                  @toggle="handleSelectionToolbarActionToggle"
+                  @reorder="handleSelectionToolbarActionsReorder"
+                />
+              </template>
+            </AppFieldRow>
+          </div>
+        </section>
 
-          <section
-            class="settings-group"
-            :aria-label="t('settings_capture_group_chrome_bookmarks')"
-          >
-            <h3 class="settings-group__label">
-              {{ t('settings_capture_group_chrome_bookmarks') }}
-            </h3>
-            <div class="settings-group__card">
-              <AppFieldRow
-                :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC"
-                :label="t('settings_toggle_chrome_bookmark_sync')"
-                :hint="t('settings_chrome_bookmark_sync_intro')"
-              >
-                <template v-if="chromeBookmarkSyncEnabled" #extra-hint>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_chrome_bookmark_sync_off_note') }}
-                  </p>
-                </template>
-                <template #value>
-                  <AppSwitch
-                    :aria-label="t('settings_toggle_chrome_bookmark_sync')"
-                    :model-value="chromeBookmarkSyncEnabled"
-                    :busy="savingChromeBookmarkSync"
-                    :disabled="settingsState !== 'ready'"
-                    @update:model-value="handleChromeBookmarkSyncToggle"
-                  />
-                </template>
-              </AppFieldRow>
-              <p
-                v-if="chromeBookmarkImportStatusKind !== 'none'"
-                :class="[
-                  chromeBookmarkImportStatusKind === 'query_failed' ||
-                  chromeBookmarkImportStatusKind === 'failed'
-                    ? 'settings-error'
-                    : 'settings-section-copy',
-                  'settings-group__status'
-                ]"
-                :role="
-                  chromeBookmarkImportStatusKind === 'query_failed' ||
-                  chromeBookmarkImportStatusKind === 'failed'
-                    ? 'alert'
-                    : 'status'
-                "
-              >
-                {{ chromeBookmarkImportStatusCopy }}
-              </p>
-              <AppLinearProgress
-                v-if="chromeBookmarkImportProgressValue !== null"
-                class="settings-long-running-progress"
-                :value="chromeBookmarkImportProgressValue ?? undefined"
-                :aria-label="chromeBookmarkImportStatusCopy"
-              />
-            </div>
-          </section>
-        </div>
-      </template>
+        <section class="settings-group" :aria-label="t('settings_capture_group_chrome_bookmarks')">
+          <h3 class="settings-group__label">
+            {{ t('settings_capture_group_chrome_bookmarks') }}
+          </h3>
+          <div class="settings-group__card">
+            <AppFieldRow
+              :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC"
+              :label="t('settings_toggle_chrome_bookmark_sync')"
+              :hint="t('settings_chrome_bookmark_sync_intro')"
+            >
+              <template v-if="chromeBookmarkSyncEnabled" #extra-hint>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_chrome_bookmark_sync_off_note') }}
+                </p>
+              </template>
+              <template #value>
+                <AppSwitch
+                  :aria-label="t('settings_toggle_chrome_bookmark_sync')"
+                  :model-value="chromeBookmarkSyncEnabled"
+                  :busy="savingChromeBookmarkSync"
+                  :disabled="settingsState !== 'ready'"
+                  @update:model-value="handleChromeBookmarkSyncToggle"
+                />
+              </template>
+            </AppFieldRow>
+            <p
+              v-if="chromeBookmarkImportStatusKind !== 'none'"
+              :class="[
+                chromeBookmarkImportStatusKind === 'query_failed' ||
+                chromeBookmarkImportStatusKind === 'failed'
+                  ? 'settings-error'
+                  : 'settings-section-copy',
+                'settings-group__status'
+              ]"
+              :role="
+                chromeBookmarkImportStatusKind === 'query_failed' ||
+                chromeBookmarkImportStatusKind === 'failed'
+                  ? 'alert'
+                  : 'status'
+              "
+            >
+              {{ chromeBookmarkImportStatusCopy }}
+            </p>
+            <AppLinearProgress
+              v-if="chromeBookmarkImportProgressValue !== null"
+              class="settings-long-running-progress"
+              :value="chromeBookmarkImportProgressValue ?? undefined"
+              :aria-label="chromeBookmarkImportStatusCopy"
+            />
+          </div>
+        </section>
+      </div>
       <p v-if="settingsState === 'ready' && settingsError" class="settings-error" role="alert">
         {{ settingsError }}
       </p>
@@ -546,71 +548,67 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_tab_shortcuts')">
-            <div class="settings-group__card">
-              <ul class="settings-command-list">
-                <li v-for="row in commandRows" :key="row.name" class="settings-command-row">
-                  <div class="settings-command-meta">
-                    <p class="settings-command-title">{{ row.title }}</p>
-                    <p v-if="row.unbound" class="settings-command-hint">
-                      {{ t('settings_command_unbound_hint') }}
-                    </p>
-                    <p
-                      v-if="
-                        row.name === 'save_selection' || row.name === 'save_selection_with_note'
-                      "
-                      class="settings-command-hint"
-                    >
-                      {{ t('settings_command_selection_hint') }}
-                    </p>
-                  </div>
-                  <p
-                    class="settings-command-shortcut"
-                    :class="{ 'settings-command-shortcut--unbound': row.unbound }"
-                  >
-                    {{ row.shortcutLabel }}
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_tab_shortcuts')">
+          <div class="settings-group__card">
+            <ul class="settings-command-list">
+              <li v-for="row in commandRows" :key="row.name" class="settings-command-row">
+                <div class="settings-command-meta">
+                  <p class="settings-command-title">{{ row.title }}</p>
+                  <p v-if="row.unbound" class="settings-command-hint">
+                    {{ t('settings_command_unbound_hint') }}
                   </p>
-                </li>
-              </ul>
-
-              <AppFieldRow
-                :label="t('settings_voice_recall_open_title')"
-                :hint="t('settings_voice_recall_open_hint')"
-              >
-                <template #extra-hint>
-                  <p class="settings-field-row__hint">{{ t('settings_voice_recall_privacy') }}</p>
-                </template>
-                <template #value>
-                  <AppSwitch
-                    :aria-label="t('settings_voice_recall_open_title')"
-                    :model-value="voiceRecallOpenEnabled"
-                    :busy="savingVoiceRecallOpen"
-                    :disabled="settingsState !== 'ready'"
-                    @update:model-value="handleVoiceRecallOpenToggle"
-                  />
-                </template>
-              </AppFieldRow>
-
-              <AppFieldRow :label="t('settings_open_shortcuts')">
-                <template #value>
-                  <AppButton
-                    type="button"
-                    :busy="openingShortcuts"
-                    :busy-label="t('settings_opening_shortcuts')"
-                    :title="t('settings_open_shortcuts')"
-                    variant="outlined"
-                    @click="handleOpenShortcutsPage"
+                  <p
+                    v-if="row.name === 'save_selection' || row.name === 'save_selection_with_note'"
+                    class="settings-command-hint"
                   >
-                    {{ t('settings_open_shortcuts_action') }}
-                  </AppButton>
-                </template>
-              </AppFieldRow>
-            </div>
-          </section>
-        </div>
-      </template>
+                    {{ t('settings_command_selection_hint') }}
+                  </p>
+                </div>
+                <p
+                  class="settings-command-shortcut"
+                  :class="{ 'settings-command-shortcut--unbound': row.unbound }"
+                >
+                  {{ row.shortcutLabel }}
+                </p>
+              </li>
+            </ul>
+
+            <AppFieldRow
+              :label="t('settings_voice_recall_open_title')"
+              :hint="t('settings_voice_recall_open_hint')"
+            >
+              <template #extra-hint>
+                <p class="settings-field-row__hint">{{ t('settings_voice_recall_privacy') }}</p>
+              </template>
+              <template #value>
+                <AppSwitch
+                  :aria-label="t('settings_voice_recall_open_title')"
+                  :model-value="voiceRecallOpenEnabled"
+                  :busy="savingVoiceRecallOpen"
+                  :disabled="settingsState !== 'ready'"
+                  @update:model-value="handleVoiceRecallOpenToggle"
+                />
+              </template>
+            </AppFieldRow>
+
+            <AppFieldRow :label="t('settings_open_shortcuts')">
+              <template #value>
+                <AppButton
+                  type="button"
+                  :busy="openingShortcuts"
+                  :busy-label="t('settings_opening_shortcuts')"
+                  :title="t('settings_open_shortcuts')"
+                  variant="outlined"
+                  @click="handleOpenShortcutsPage"
+                >
+                  {{ t('settings_open_shortcuts_action') }}
+                </AppButton>
+              </template>
+            </AppFieldRow>
+          </div>
+        </section>
+      </div>
       <p v-if="openShortcutsError" class="settings-error" role="alert">
         {{ openShortcutsError }}
       </p>
@@ -655,292 +653,290 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <!--
+      <div class="settings-card-stack">
+        <!--
             登录 CTA 槽（仅 signed_out 挂 DOM；拓扑由本机快照首帧定）：
             · signed_in：不渲染
             · signed_out：登录提示 + 登录按钮；名/邮箱/套餐仍在下方详细信息区
           -->
-          <div
-            v-if="authStateKnown && !signedIn"
-            class="settings-sign-in-row"
-            data-testid="settings-sign-in-slot"
-            data-account-auth="signed_out"
+        <div
+          v-if="authStateKnown && !signedIn"
+          class="settings-sign-in-row"
+          data-testid="settings-sign-in-slot"
+          data-account-auth="signed_out"
+        >
+          <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
+          <AppButton
+            type="button"
+            variant="tonal"
+            :busy="signingIn"
+            :busy-label="t('settings_account_signing_in')"
+            @click="handleSignIn"
           >
-            <p class="settings-section-copy">{{ t('settings_account_sign_in_hint') }}</p>
-            <AppButton
-              type="button"
-              variant="tonal"
-              :busy="signingIn"
-              :busy-label="t('settings_account_signing_in')"
-              @click="handleSignIn"
-            >
-              {{ t('nav_sign_in') }}
-            </AppButton>
-          </div>
-
-          <section class="settings-group" :aria-label="t('settings_account_details_heading')">
-            <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
-            <div class="settings-group__card">
-              <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
-              <AppFieldRow :label="t('settings_account_preferred_name')">
-                <template #value>
-                  <!-- pending 骨架进与 ready/editing 同 40px 容器，禁裸线矮于终态 -->
-                  <div
-                    v-if="accountSectionState !== 'ready'"
-                    class="settings-preferred-name-value"
-                    aria-hidden="true"
-                  >
-                    <span class="settings-value-slot__line settings-value-slot__line--mid" />
-                  </div>
-                  <div
-                    v-else-if="preferredNameEditing"
-                    class="settings-preferred-name-value settings-preferred-name-value--editing"
-                  >
-                    <AppInput
-                      :ref="bindPreferredNameInput"
-                      class="settings-preferred-name-input"
-                      :model-value="preferredNameDraft"
-                      :aria-label="t('settings_account_preferred_name')"
-                      :placeholder="t('settings_account_preferred_name_placeholder')"
-                      :maxlength="PREFERRED_NAME_MAX_LENGTH"
-                      :disabled="savingPreferredName"
-                      :invalid="Boolean(preferredNameError)"
-                      :error="preferredNameError || ''"
-                      @update:model-value="onPreferredNameDraftInput"
-                      @blur="onPreferredNameBlur"
-                      @keydown="onPreferredNameKeydown"
-                    />
-                  </div>
-                  <div v-else class="settings-preferred-name-value">
-                    <span
-                      class="settings-preferred-name-text"
-                      :class="{
-                        'settings-preferred-name-text--empty': !preferredName
-                      }"
-                    >
-                      {{ preferredName || t('settings_account_preferred_name_placeholder') }}
-                    </span>
-                    <AppIconButton
-                      v-if="preferredNameEditable"
-                      type="button"
-                      :title="t('settings_account_preferred_name_edit')"
-                      :aria-label="t('settings_account_preferred_name_edit')"
-                      :disabled="savingPreferredName"
-                      @click="startEditPreferredName"
-                    >
-                      <AppIcon name="edit_note" size="18px" />
-                    </AppIconButton>
-                  </div>
-                </template>
-              </AppFieldRow>
-
-              <AppFieldRow :label="t('settings_account_name')">
-                <template #value>
-                  <template v-if="accountSectionState !== 'ready'">
-                    <span
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
-                  </template>
-                  <template v-else-if="signedIn && accountDisplayName">{{
-                    accountDisplayName
-                  }}</template>
-                  <span v-else class="settings-value-empty" aria-hidden="true">—</span>
-                </template>
-              </AppFieldRow>
-
-              <AppFieldRow :label="t('settings_account_email')">
-                <template #value>
-                  <template v-if="accountSectionState !== 'ready'">
-                    <span
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
-                  </template>
-                  <template v-else-if="signedIn && accountEmail">{{ accountEmail }}</template>
-                  <span v-else class="settings-value-empty" aria-hidden="true">—</span>
-                </template>
-              </AppFieldRow>
-
-              <AppFieldRow
-                variant="nav"
-                :label="t('settings_account_plan')"
-                :hint="t('settings_account_plan_hint')"
-                :title="t('settings_tab_plan_usage')"
-                :aria-label="planTierNavAria"
-                @click="openSettingsSection('plan_usage')"
-              >
-                <template #value>
-                  <span
-                    class="settings-plan-tier-label"
-                    :aria-busy="planTierPending ? 'true' : undefined"
-                  >
-                    <!-- 始终用 chip 几何：pending 槽 → 确认后只填档位，禁空胶囊跳变 -->
-                    <AppAccountIdentityChip
-                      :state="identityState"
-                      :pending="planTierPending"
-                      variant="pill"
-                    />
-                  </span>
-                </template>
-              </AppFieldRow>
-            </div>
-          </section>
-
-          <section
-            v-if="signedIn"
-            :id="SETTINGS_HASH_ACCOUNT_DEVICES"
-            class="settings-group"
-            :aria-label="t('settings_account_devices_heading')"
-          >
-            <h3 class="settings-group__label">{{ t('settings_account_devices_heading') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-devices-body">
-                <template v-if="accountDevicesState === 'error'">
-                  <div class="settings-field-retry" role="alert">
-                    <p class="settings-error">
-                      {{ accountDevicesError || t('settings_account_devices_load_failed') }}
-                    </p>
-                    <AppButton type="button" variant="outlined" @click="loadAccountDevices">
-                      {{ t('action_retry') }}
-                    </AppButton>
-                  </div>
-                </template>
-                <template v-else-if="accountDevicesState === 'loading'">
-                  <div class="settings-field-row" aria-hidden="true">
-                    <div class="settings-field-row__copy">
-                      <span class="settings-value-slot__line settings-value-slot__line--mid" />
-                      <span class="settings-value-slot__line settings-value-slot__line--short" />
-                    </div>
-                  </div>
-                </template>
-                <template v-else-if="accountDevices.length === 0">
-                  <p class="settings-section-copy">{{ t('settings_account_devices_empty') }}</p>
-                </template>
-                <template v-else>
-                  <div
-                    v-for="device in accountDevices"
-                    :key="device.deviceId"
-                    class="settings-field-row settings-device-row"
-                  >
-                    <div class="settings-field-row__copy">
-                      <template v-if="accountDeviceRenameId === device.deviceId">
-                        <AppInput
-                          v-model="accountDeviceRenameDraft"
-                          :aria-label="t('settings_account_devices_rename')"
-                          :maxlength="64"
-                          :invalid="Boolean(accountDeviceRenameError)"
-                          :error="accountDeviceRenameError || ''"
-                        />
-                        <AppButtonGroup class="settings-device-row__actions">
-                          <AppButton
-                            type="button"
-                            variant="filled"
-                            :busy="accountDevicesBusyId === device.deviceId"
-                            :busy-label="t('settings_account_devices_rename_save')"
-                            @click="saveRenameAccountDevice"
-                          >
-                            {{ t('settings_account_devices_rename_save') }}
-                          </AppButton>
-                          <AppButton
-                            type="button"
-                            variant="text"
-                            :disabled="accountDevicesBusyId === device.deviceId"
-                            @click="cancelRenameAccountDevice"
-                          >
-                            {{ t('settings_account_devices_rename_cancel') }}
-                          </AppButton>
-                        </AppButtonGroup>
-                      </template>
-                      <template v-else>
-                        <p class="settings-field-row__label">
-                          {{ device.name }}
-                          <span v-if="device.isCurrent" class="settings-device-row__badge">
-                            {{ t('settings_account_devices_current') }}
-                          </span>
-                        </p>
-                        <p class="settings-field-row__hint">
-                          {{
-                            [
-                              device.platform,
-                              device.browserVersion,
-                              `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')
-                          }}
-                        </p>
-                        <AppButtonGroup class="settings-device-row__actions">
-                          <AppButton
-                            type="button"
-                            variant="text"
-                            :disabled="Boolean(accountDevicesBusyId)"
-                            :title="t('settings_account_devices_rename')"
-                            @click="startRenameAccountDevice(device)"
-                          >
-                            {{ t('settings_account_devices_rename') }}
-                          </AppButton>
-                          <AppButton
-                            v-if="!device.isCurrent"
-                            type="button"
-                            variant="text"
-                            tone="danger"
-                            :busy="accountDevicesBusyId === device.deviceId"
-                            :busy-label="t('settings_account_devices_revoke')"
-                            :title="t('settings_account_devices_revoke')"
-                            @click="openRevokeDeviceDialog(device)"
-                          >
-                            {{ t('settings_account_devices_revoke') }}
-                          </AppButton>
-                        </AppButtonGroup>
-                      </template>
-                    </div>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </section>
-
-          <p
-            v-if="websiteAccountMismatch"
-            class="settings-status-strip__line settings-status-strip__line--mismatch"
-            role="status"
-          >
-            {{ t('settings_account_website_mismatch') }}
-          </p>
-
-          <section
-            v-if="signedIn"
-            class="settings-group"
-            :aria-label="t('settings_privacy_delete_account')"
-          >
-            <div class="settings-group__card settings-group__card--danger">
-              <AppFieldRow
-                tone="danger"
-                :label="t('settings_privacy_delete_account')"
-                :hint="t('settings_privacy_delete_account_hint')"
-              >
-                <template #value>
-                  <AppButton
-                    type="button"
-                    tone="danger"
-                    :busy="dataWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="dataWorking || signingOut || savingSync"
-                    :title="t('settings_privacy_delete_account')"
-                    variant="outlined"
-                    @click="openDeleteAccountDialog"
-                  >
-                    {{ t('settings_privacy_delete_account_action') }}
-                  </AppButton>
-                </template>
-              </AppFieldRow>
-            </div>
-          </section>
+            {{ t('nav_sign_in') }}
+          </AppButton>
         </div>
-      </template>
+
+        <section class="settings-group" :aria-label="t('settings_account_details_heading')">
+          <h3 class="settings-group__label">{{ t('settings_account_details_heading') }}</h3>
+          <div class="settings-group__card">
+            <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
+            <AppFieldRow :label="t('settings_account_preferred_name')">
+              <template #value>
+                <!-- pending 骨架进与 ready/editing 同 40px 容器，禁裸线矮于终态 -->
+                <div
+                  v-if="accountSectionState !== 'ready'"
+                  class="settings-preferred-name-value"
+                  aria-hidden="true"
+                >
+                  <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                </div>
+                <div
+                  v-else-if="preferredNameEditing"
+                  class="settings-preferred-name-value settings-preferred-name-value--editing"
+                >
+                  <AppInput
+                    :ref="bindPreferredNameInput"
+                    class="settings-preferred-name-input"
+                    :model-value="preferredNameDraft"
+                    :aria-label="t('settings_account_preferred_name')"
+                    :placeholder="t('settings_account_preferred_name_placeholder')"
+                    :maxlength="PREFERRED_NAME_MAX_LENGTH"
+                    :disabled="savingPreferredName"
+                    :invalid="Boolean(preferredNameError)"
+                    :error="preferredNameError || ''"
+                    @update:model-value="onPreferredNameDraftInput"
+                    @blur="onPreferredNameBlur"
+                    @keydown="onPreferredNameKeydown"
+                  />
+                </div>
+                <div v-else class="settings-preferred-name-value">
+                  <span
+                    class="settings-preferred-name-text"
+                    :class="{
+                      'settings-preferred-name-text--empty': !preferredName
+                    }"
+                  >
+                    {{ preferredName || t('settings_account_preferred_name_placeholder') }}
+                  </span>
+                  <AppIconButton
+                    v-if="preferredNameEditable"
+                    type="button"
+                    :title="t('settings_account_preferred_name_edit')"
+                    :aria-label="t('settings_account_preferred_name_edit')"
+                    :disabled="savingPreferredName"
+                    @click="startEditPreferredName"
+                  >
+                    <AppIcon name="edit_note" size="18px" />
+                  </AppIconButton>
+                </div>
+              </template>
+            </AppFieldRow>
+
+            <AppFieldRow :label="t('settings_account_name')">
+              <template #value>
+                <template v-if="accountSectionState !== 'ready'">
+                  <span
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </template>
+                <template v-else-if="signedIn && accountDisplayName">{{
+                  accountDisplayName
+                }}</template>
+                <span v-else class="settings-value-empty" aria-hidden="true">—</span>
+              </template>
+            </AppFieldRow>
+
+            <AppFieldRow :label="t('settings_account_email')">
+              <template #value>
+                <template v-if="accountSectionState !== 'ready'">
+                  <span
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </template>
+                <template v-else-if="signedIn && accountEmail">{{ accountEmail }}</template>
+                <span v-else class="settings-value-empty" aria-hidden="true">—</span>
+              </template>
+            </AppFieldRow>
+
+            <AppFieldRow
+              variant="nav"
+              :label="t('settings_account_plan')"
+              :hint="t('settings_account_plan_hint')"
+              :title="t('settings_tab_plan_usage')"
+              :aria-label="planTierNavAria"
+              @click="openSettingsSection('plan_usage')"
+            >
+              <template #value>
+                <span
+                  class="settings-plan-tier-label"
+                  :aria-busy="planTierPending ? 'true' : undefined"
+                >
+                  <!-- 始终用 chip 几何：pending 槽 → 确认后只填档位，禁空胶囊跳变 -->
+                  <AppAccountIdentityChip
+                    :state="identityState"
+                    :pending="planTierPending"
+                    variant="pill"
+                  />
+                </span>
+              </template>
+            </AppFieldRow>
+          </div>
+        </section>
+
+        <section
+          v-if="signedIn"
+          :id="SETTINGS_HASH_ACCOUNT_DEVICES"
+          class="settings-group"
+          :aria-label="t('settings_account_devices_heading')"
+        >
+          <h3 class="settings-group__label">{{ t('settings_account_devices_heading') }}</h3>
+          <div class="settings-group__card">
+            <div class="settings-devices-body">
+              <template v-if="accountDevicesState === 'error'">
+                <div class="settings-field-retry" role="alert">
+                  <p class="settings-error">
+                    {{ accountDevicesError || t('settings_account_devices_load_failed') }}
+                  </p>
+                  <AppButton type="button" variant="outlined" @click="loadAccountDevices">
+                    {{ t('action_retry') }}
+                  </AppButton>
+                </div>
+              </template>
+              <template v-else-if="accountDevicesState === 'loading'">
+                <div class="settings-field-row" aria-hidden="true">
+                  <div class="settings-field-row__copy">
+                    <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                    <span class="settings-value-slot__line settings-value-slot__line--short" />
+                  </div>
+                </div>
+              </template>
+              <template v-else-if="accountDevices.length === 0">
+                <p class="settings-section-copy">{{ t('settings_account_devices_empty') }}</p>
+              </template>
+              <template v-else>
+                <div
+                  v-for="device in accountDevices"
+                  :key="device.deviceId"
+                  class="settings-field-row settings-device-row"
+                >
+                  <div class="settings-field-row__copy">
+                    <template v-if="accountDeviceRenameId === device.deviceId">
+                      <AppInput
+                        v-model="accountDeviceRenameDraft"
+                        :aria-label="t('settings_account_devices_rename')"
+                        :maxlength="64"
+                        :invalid="Boolean(accountDeviceRenameError)"
+                        :error="accountDeviceRenameError || ''"
+                      />
+                      <AppButtonGroup class="settings-device-row__actions">
+                        <AppButton
+                          type="button"
+                          variant="filled"
+                          :busy="accountDevicesBusyId === device.deviceId"
+                          :busy-label="t('settings_account_devices_rename_save')"
+                          @click="saveRenameAccountDevice"
+                        >
+                          {{ t('settings_account_devices_rename_save') }}
+                        </AppButton>
+                        <AppButton
+                          type="button"
+                          variant="text"
+                          :disabled="accountDevicesBusyId === device.deviceId"
+                          @click="cancelRenameAccountDevice"
+                        >
+                          {{ t('settings_account_devices_rename_cancel') }}
+                        </AppButton>
+                      </AppButtonGroup>
+                    </template>
+                    <template v-else>
+                      <p class="settings-field-row__label">
+                        {{ device.name }}
+                        <span v-if="device.isCurrent" class="settings-device-row__badge">
+                          {{ t('settings_account_devices_current') }}
+                        </span>
+                      </p>
+                      <p class="settings-field-row__hint">
+                        {{
+                          [
+                            device.platform,
+                            device.browserVersion,
+                            `${t('settings_account_devices_last_seen')} ${formatLocalizedDateTime(device.lastSeenAt)}`
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        }}
+                      </p>
+                      <AppButtonGroup class="settings-device-row__actions">
+                        <AppButton
+                          type="button"
+                          variant="text"
+                          :disabled="Boolean(accountDevicesBusyId)"
+                          :title="t('settings_account_devices_rename')"
+                          @click="startRenameAccountDevice(device)"
+                        >
+                          {{ t('settings_account_devices_rename') }}
+                        </AppButton>
+                        <AppButton
+                          v-if="!device.isCurrent"
+                          type="button"
+                          variant="text"
+                          tone="danger"
+                          :busy="accountDevicesBusyId === device.deviceId"
+                          :busy-label="t('settings_account_devices_revoke')"
+                          :title="t('settings_account_devices_revoke')"
+                          @click="openRevokeDeviceDialog(device)"
+                        >
+                          {{ t('settings_account_devices_revoke') }}
+                        </AppButton>
+                      </AppButtonGroup>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </section>
+
+        <p
+          v-if="websiteAccountMismatch"
+          class="settings-status-strip__line settings-status-strip__line--mismatch"
+          role="status"
+        >
+          {{ t('settings_account_website_mismatch') }}
+        </p>
+
+        <section
+          v-if="signedIn"
+          class="settings-group"
+          :aria-label="t('settings_privacy_delete_account')"
+        >
+          <div class="settings-group__card settings-group__card--danger">
+            <AppFieldRow
+              tone="danger"
+              :label="t('settings_privacy_delete_account')"
+              :hint="t('settings_privacy_delete_account_hint')"
+            >
+              <template #value>
+                <AppButton
+                  type="button"
+                  tone="danger"
+                  :busy="dataWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="dataWorking || signingOut || savingSync"
+                  :title="t('settings_privacy_delete_account')"
+                  variant="outlined"
+                  @click="openDeleteAccountDialog"
+                >
+                  {{ t('settings_privacy_delete_account_action') }}
+                </AppButton>
+              </template>
+            </AppFieldRow>
+          </div>
+        </section>
+      </div>
     </div>
   </template>
 
@@ -961,121 +957,234 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_usage_current_plan')">
-            <h3 class="settings-group__label">{{ t('settings_usage_current_plan') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p
-                    class="settings-field-row__label settings-plan-tier-label"
-                    :aria-busy="planTierPending ? 'true' : undefined"
-                  >
-                    <span
-                      v-if="planTierPending"
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
-                    <template v-else>{{ planTierLabel }}</template>
-                  </p>
-                  <!-- hint 区定高两行：pending/单行/双行只填充，不增删推挤 CTA -->
-                  <div class="settings-plan-hint-slot" data-testid="settings-plan-hint-slot">
-                    <template v-if="!planTierPending && (!signedIn || identityState === 'unknown')">
-                      <p class="settings-field-row__hint">
-                        {{ t('settings_account_sign_in_hint') }}
-                      </p>
-                    </template>
-                    <template v-else-if="identityState === 'pro'">
-                      <p class="settings-field-row__hint">{{ proPlanPriceLabel }}</p>
-                      <p v-if="subscriptionPeriodEndLabel" class="settings-field-row__hint">
-                        {{
-                          subscriptionSnapshot?.cancelAtPeriodEnd
-                            ? t('settings_usage_plan_ends', [subscriptionPeriodEndLabel])
-                            : t('settings_usage_plan_renews', [subscriptionPeriodEndLabel])
-                        }}
-                      </p>
-                    </template>
-                    <template v-else-if="identityState === 'free'">
-                      <p class="settings-field-row__hint">
-                        {{ t('settings_usage_plan_free_price') }}
-                      </p>
-                      <p class="settings-field-row__hint">
-                        {{ t('settings_usage_plan_pro_price_hint') }}
-                      </p>
-                    </template>
-                    <template v-else-if="identityState === 'trial'">
-                      <p class="settings-field-row__hint">
-                        {{
-                          signedIn
-                            ? t('settings_trial_account_hint')
-                            : t('settings_trial_install_hint')
-                        }}
-                      </p>
-                    </template>
-                  </div>
-                </div>
-                <!-- CTA 右侧 40px 槽恒在；pending 不猜档位、不挂幽灵钮文案 -->
-                <div
-                  class="settings-field-row__value settings-plan-cta-slot"
-                  data-testid="settings-plan-cta-slot"
-                  :aria-hidden="planTierPending ? 'true' : undefined"
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_usage_current_plan')">
+          <h3 class="settings-group__label">{{ t('settings_usage_current_plan') }}</h3>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p
+                  class="settings-field-row__label settings-plan-tier-label"
+                  :aria-busy="planTierPending ? 'true' : undefined"
                 >
-                  <AppButton
-                    v-if="!planTierPending && identityState === 'pro'"
-                    type="button"
-                    variant="outlined"
-                    :title="t('settings_usage_manage_plan')"
-                    :busy="managePlanBusy"
-                    :busy-label="t('settings_usage_manage_plan_opening')"
-                    @click="openManagePlanPortal"
-                  >
-                    {{ t('settings_usage_manage_plan') }}
-                  </AppButton>
-                  <AppButton
-                    v-else-if="
-                      !planTierPending &&
-                      (identityState === 'free' || (!signedIn && identityState !== 'trial'))
-                    "
-                    type="button"
-                    variant="outlined"
-                    :title="t('settings_usage_view_plans')"
-                    :href="pricingUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{ t('settings_usage_view_plans') }}
-                  </AppButton>
-                  <AppButton
-                    v-else-if="!planTierPending && identityState === 'trial'"
-                    type="button"
-                    variant="filled"
-                    :title="t('nav_sign_in')"
-                    @click="handleSignIn"
-                  >
-                    {{ t('nav_sign_in') }}
-                  </AppButton>
+                  <span
+                    v-if="planTierPending"
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                  <template v-else>{{ planTierLabel }}</template>
+                </p>
+                <!-- hint 区定高两行：pending/单行/双行只填充，不增删推挤 CTA -->
+                <div class="settings-plan-hint-slot" data-testid="settings-plan-hint-slot">
+                  <template v-if="!planTierPending && (!signedIn || identityState === 'unknown')">
+                    <p class="settings-field-row__hint">
+                      {{ t('settings_account_sign_in_hint') }}
+                    </p>
+                  </template>
+                  <template v-else-if="identityState === 'pro'">
+                    <p class="settings-field-row__hint">{{ proPlanPriceLabel }}</p>
+                    <p v-if="subscriptionPeriodEndLabel" class="settings-field-row__hint">
+                      {{
+                        subscriptionSnapshot?.cancelAtPeriodEnd
+                          ? t('settings_usage_plan_ends', [subscriptionPeriodEndLabel])
+                          : t('settings_usage_plan_renews', [subscriptionPeriodEndLabel])
+                      }}
+                    </p>
+                  </template>
+                  <template v-else-if="identityState === 'free'">
+                    <p class="settings-field-row__hint">
+                      {{ t('settings_usage_plan_free_price') }}
+                    </p>
+                    <p class="settings-field-row__hint">
+                      {{ t('settings_usage_plan_pro_price_hint') }}
+                    </p>
+                  </template>
+                  <template v-else-if="identityState === 'trial'">
+                    <p class="settings-field-row__hint">
+                      {{
+                        signedIn
+                          ? t('settings_trial_account_hint')
+                          : t('settings_trial_install_hint')
+                      }}
+                    </p>
+                  </template>
                 </div>
               </div>
-              <div v-if="managePlanError" class="settings-field-retry" role="alert">
-                <p class="settings-error">{{ managePlanError }}</p>
-                <AppButton type="button" variant="outlined" @click="openManagePlanPortal">
-                  {{ t('action_retry') }}
+              <!-- CTA 右侧 40px 槽恒在；pending 不猜档位、不挂幽灵钮文案 -->
+              <div
+                class="settings-field-row__value settings-plan-cta-slot"
+                data-testid="settings-plan-cta-slot"
+                :aria-hidden="planTierPending ? 'true' : undefined"
+              >
+                <AppButton
+                  v-if="!planTierPending && identityState === 'pro'"
+                  type="button"
+                  variant="outlined"
+                  :title="t('settings_usage_manage_plan')"
+                  :busy="managePlanBusy"
+                  :busy-label="t('settings_usage_manage_plan_opening')"
+                  @click="openManagePlanPortal"
+                >
+                  {{ t('settings_usage_manage_plan') }}
+                </AppButton>
+                <AppButton
+                  v-else-if="
+                    !planTierPending &&
+                    (identityState === 'free' || (!signedIn && identityState !== 'trial'))
+                  "
+                  type="button"
+                  variant="outlined"
+                  :title="t('settings_usage_view_plans')"
+                  :href="pricingUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ t('settings_usage_view_plans') }}
+                </AppButton>
+                <AppButton
+                  v-else-if="!planTierPending && identityState === 'trial'"
+                  type="button"
+                  variant="filled"
+                  :title="t('nav_sign_in')"
+                  @click="handleSignIn"
+                >
+                  {{ t('nav_sign_in') }}
                 </AppButton>
               </div>
             </div>
-          </section>
+            <div v-if="managePlanError" class="settings-field-retry" role="alert">
+              <p class="settings-error">{{ managePlanError }}</p>
+              <AppButton type="button" variant="outlined" @click="openManagePlanPortal">
+                {{ t('action_retry') }}
+              </AppButton>
+            </div>
+          </div>
+        </section>
 
-          <section class="settings-group" :aria-label="t('settings_usage_limits')">
-            <h3 class="settings-group__label">{{ t('settings_usage_limits') }}</h3>
-            <div class="settings-group__card">
-              <p class="settings-quota-meter__scope">
-                {{ t('settings_usage_quota_scope') }}
-              </p>
+        <section class="settings-group" :aria-label="t('settings_usage_limits')">
+          <h3 class="settings-group__label">{{ t('settings_usage_limits') }}</h3>
+          <div class="settings-group__card">
+            <p class="settings-quota-meter__scope">
+              {{ t('settings_usage_quota_scope') }}
+            </p>
 
-              <!-- 身份未定：配额进 meter 同结构（条+主文案同行 + 副文案槽） -->
-              <template v-if="!authStateKnown">
-                <div class="settings-quota-meter" aria-hidden="true" data-quota-auth="pending">
+            <!-- 身份未定：配额进 meter 同结构（条+主文案同行 + 副文案槽） -->
+            <template v-if="!authStateKnown">
+              <div class="settings-quota-meter" aria-hidden="true" data-quota-auth="pending">
+                <div class="settings-quota-meter__row">
+                  <span class="settings-value-slot__bar settings-quota-meter__bar" />
+                  <div class="settings-quota-meter__stats">
+                    <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                  </div>
+                </div>
+                <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+              </div>
+            </template>
+
+            <template v-else-if="!signedIn && identityState === 'trial'">
+              <div class="settings-quota-meter" role="status">
+                <template v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null">
+                  <div class="settings-quota-meter__row">
+                    <AppLinearProgress
+                      class="settings-quota-meter__bar"
+                      :value="trialQuotaMeter.ratio"
+                      :aria-label="t('settings_quota_meter_label')"
+                      :aria-value-text="trialQuotaAriaValueText"
+                      :tone="trialQuotaMeter.tone"
+                      spectrum="battery"
+                    />
+                    <div class="settings-quota-meter__stats">
+                      <p class="settings-quota-meter__primary">
+                        {{ trialQuotaText
+                        }}<template v-if="trialQuotaRemainingPctLabel !== null">
+                          · {{ trialQuotaRemainingPctLabel }}</template
+                        >
+                      </p>
+                    </div>
+                  </div>
+                  <p
+                    v-if="trialQuotaMeter.exhaustedBy === 'trial'"
+                    class="settings-quota-meter__alert"
+                  >
+                    {{ t('settings_quota_exhausted_trial') }}
+                  </p>
+                </template>
+                <div v-else aria-hidden="true">
+                  <div class="settings-quota-meter__row">
+                    <span class="settings-value-slot__bar settings-quota-meter__bar" />
+                    <div class="settings-quota-meter__stats">
+                      <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="settings-field-row">
+                <div class="settings-field-row__copy">
+                  <p
+                    v-if="trialEmbedRemaining !== null && trialEmbedLimit !== null"
+                    class="settings-field-row__hint"
+                  >
+                    {{
+                      t('settings_trial_quota_embed', [
+                        String(trialEmbedRemaining),
+                        String(trialEmbedLimit)
+                      ])
+                    }}
+                  </p>
+                  <span
+                    v-else
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+            </template>
+
+            <template v-else-if="signedIn">
+              <div class="settings-quota-meter" role="status">
+                <template
+                  v-if="accountQuotaMeter && hostedQuotaUsed !== null && hostedQuotaLimit !== null"
+                >
+                  <div class="settings-quota-meter__row">
+                    <AppLinearProgress
+                      class="settings-quota-meter__bar"
+                      :value="accountQuotaMeter.ratio"
+                      :aria-label="t('settings_quota_meter_label')"
+                      :aria-value-text="accountQuotaAriaValueText"
+                      :tone="accountQuotaMeter.tone"
+                      spectrum="battery"
+                    />
+                    <div class="settings-quota-meter__stats">
+                      <p class="settings-quota-meter__primary">
+                        {{ accountQuotaMonthText
+                        }}<template v-if="accountQuotaRemainingPctLabel !== null">
+                          · {{ accountQuotaRemainingPctLabel }}</template
+                        >
+                      </p>
+                    </div>
+                  </div>
+                  <p class="settings-quota-meter__secondary">
+                    {{
+                      t('settings_quota_meter_today', [
+                        String(hostedQuotaDailyUsed ?? 0),
+                        String(hostedQuotaDailyLimit ?? 0)
+                      ])
+                    }}
+                  </p>
+                  <p
+                    v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
+                    class="settings-quota-meter__alert"
+                  >
+                    {{ t('settings_quota_exhausted_month') }}
+                  </p>
+                  <p
+                    v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
+                    class="settings-quota-meter__alert"
+                  >
+                    {{ t('settings_quota_exhausted_today') }}
+                  </p>
+                </template>
+                <div v-else aria-hidden="true">
                   <div class="settings-quota-meter__row">
                     <span class="settings-value-slot__bar settings-quota-meter__bar" />
                     <div class="settings-quota-meter__stats">
@@ -1084,236 +1193,117 @@ const syncLastPulledAtLabel = computed(() => {
                   </div>
                   <span class="settings-value-slot__line settings-value-slot__line--narrow" />
                 </div>
-              </template>
-
-              <template v-else-if="!signedIn && identityState === 'trial'">
-                <div class="settings-quota-meter" role="status">
-                  <template
-                    v-if="trialQuotaMeter && trialLlmUsed !== null && trialLlmLimit !== null"
-                  >
-                    <div class="settings-quota-meter__row">
-                      <AppLinearProgress
-                        class="settings-quota-meter__bar"
-                        :value="trialQuotaMeter.ratio"
-                        :aria-label="t('settings_quota_meter_label')"
-                        :aria-value-text="trialQuotaAriaValueText"
-                        :tone="trialQuotaMeter.tone"
-                        spectrum="battery"
-                      />
-                      <div class="settings-quota-meter__stats">
-                        <p class="settings-quota-meter__primary">
-                          {{ trialQuotaText
-                          }}<template v-if="trialQuotaRemainingPctLabel !== null">
-                            · {{ trialQuotaRemainingPctLabel }}</template
-                          >
-                        </p>
-                      </div>
-                    </div>
-                    <p
-                      v-if="trialQuotaMeter.exhaustedBy === 'trial'"
-                      class="settings-quota-meter__alert"
-                    >
-                      {{ t('settings_quota_exhausted_trial') }}
-                    </p>
-                  </template>
-                  <div v-else aria-hidden="true">
-                    <div class="settings-quota-meter__row">
-                      <span class="settings-value-slot__bar settings-quota-meter__bar" />
-                      <div class="settings-quota-meter__stats">
-                        <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p
-                      v-if="trialEmbedRemaining !== null && trialEmbedLimit !== null"
-                      class="settings-field-row__hint"
-                    >
-                      {{
-                        t('settings_trial_quota_embed', [
-                          String(trialEmbedRemaining),
-                          String(trialEmbedLimit)
-                        ])
-                      }}
-                    </p>
-                    <span
-                      v-else
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-              </template>
-
-              <template v-else-if="signedIn">
-                <div class="settings-quota-meter" role="status">
-                  <template
-                    v-if="
-                      accountQuotaMeter && hostedQuotaUsed !== null && hostedQuotaLimit !== null
-                    "
-                  >
-                    <div class="settings-quota-meter__row">
-                      <AppLinearProgress
-                        class="settings-quota-meter__bar"
-                        :value="accountQuotaMeter.ratio"
-                        :aria-label="t('settings_quota_meter_label')"
-                        :aria-value-text="accountQuotaAriaValueText"
-                        :tone="accountQuotaMeter.tone"
-                        spectrum="battery"
-                      />
-                      <div class="settings-quota-meter__stats">
-                        <p class="settings-quota-meter__primary">
-                          {{ accountQuotaMonthText
-                          }}<template v-if="accountQuotaRemainingPctLabel !== null">
-                            · {{ accountQuotaRemainingPctLabel }}</template
-                          >
-                        </p>
-                      </div>
-                    </div>
-                    <p class="settings-quota-meter__secondary">
-                      {{
-                        t('settings_quota_meter_today', [
-                          String(hostedQuotaDailyUsed ?? 0),
-                          String(hostedQuotaDailyLimit ?? 0)
-                        ])
-                      }}
-                    </p>
-                    <p
-                      v-if="accountQuotaMeter.exhaustedBy === 'monthly'"
-                      class="settings-quota-meter__alert"
-                    >
-                      {{ t('settings_quota_exhausted_month') }}
-                    </p>
-                    <p
-                      v-else-if="accountQuotaMeter.exhaustedBy === 'daily'"
-                      class="settings-quota-meter__alert"
-                    >
-                      {{ t('settings_quota_exhausted_today') }}
-                    </p>
-                  </template>
-                  <div v-else aria-hidden="true">
-                    <div class="settings-quota-meter__row">
-                      <span class="settings-value-slot__bar settings-quota-meter__bar" />
-                      <div class="settings-quota-meter__stats">
-                        <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                      </div>
-                    </div>
-                    <span class="settings-value-slot__line settings-value-slot__line--narrow" />
-                  </div>
-                </div>
-                <div
-                  v-if="quotaResetsAtLabel || hostedQuotaState === 'loading'"
-                  class="settings-field-row settings-field-row--quota-reset"
-                >
-                  <div class="settings-field-row__copy">
-                    <p v-if="quotaResetsAtLabel" class="settings-field-row__label">
-                      {{ t('settings_usage_quota_resets', [quotaResetsAtLabel]) }}
-                    </p>
-                    <span
-                      v-else
-                      class="settings-value-slot__line settings-value-slot__line--mid"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-              </template>
-
-              <template v-else>
-                <p class="settings-quota-meter__scope">{{ t('settings_ai_quota_sign_in') }}</p>
-              </template>
-
-              <div v-if="hostedQuotaError" class="settings-field-retry" role="alert">
-                <p class="settings-error">{{ hostedQuotaError }}</p>
-                <AppButton type="button" variant="outlined" @click="loadHostedQuota">
-                  {{ t('action_retry') }}
-                </AppButton>
               </div>
-            </div>
-          </section>
-
-          <section class="settings-group" :aria-label="t('settings_usage_vault')">
-            <h3 class="settings-group__label">{{ t('settings_usage_vault') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
+              <div
+                v-if="quotaResetsAtLabel || hostedQuotaState === 'loading'"
+                class="settings-field-row settings-field-row--quota-reset"
+              >
                 <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_usage_vault_bookmarks') }}
+                  <p v-if="quotaResetsAtLabel" class="settings-field-row__label">
+                    {{ t('settings_usage_quota_resets', [quotaResetsAtLabel]) }}
                   </p>
-                </div>
-                <p class="settings-field-row__value">
-                  <template v-if="bookmarkInventoryCount !== null">{{
-                    bookmarkInventoryCount
-                  }}</template>
-                  <span v-else class="settings-value-slot__num" aria-hidden="true" />
-                </p>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_usage_vault_excerpts') }}
-                  </p>
-                </div>
-                <p class="settings-field-row__value">
-                  <template v-if="excerptInventoryCount !== null">{{
-                    excerptInventoryCount
-                  }}</template>
-                  <span v-else class="settings-value-slot__num" aria-hidden="true" />
-                </p>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_usage_vault_cloud') }}</p>
-                </div>
-                <p class="settings-field-row__value">
-                  <template v-if="syncStatusKnown">{{ syncRemoteCount }}</template>
-                  <span v-else class="settings-value-slot__num" aria-hidden="true" />
-                </p>
-              </div>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_usage_vault_last_sync') }}
-                  </p>
-                </div>
-                <p class="settings-field-row__value">
-                  <template v-if="syncStatusKnown">
-                    <template v-if="syncEnabled && syncLastPulledAtLabel">{{
-                      syncLastPulledAtLabel
-                    }}</template>
-                    <template v-else>{{ t('settings_usage_vault_sync_off') }}</template>
-                  </template>
                   <span
                     v-else
                     class="settings-value-slot__line settings-value-slot__line--mid"
                     aria-hidden="true"
                   />
+                </div>
+              </div>
+            </template>
+
+            <template v-else>
+              <p class="settings-quota-meter__scope">{{ t('settings_ai_quota_sign_in') }}</p>
+            </template>
+
+            <div v-if="hostedQuotaError" class="settings-field-retry" role="alert">
+              <p class="settings-error">{{ hostedQuotaError }}</p>
+              <AppButton type="button" variant="outlined" @click="loadHostedQuota">
+                {{ t('action_retry') }}
+              </AppButton>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-group" :aria-label="t('settings_usage_vault')">
+          <h3 class="settings-group__label">{{ t('settings_usage_vault') }}</h3>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_usage_vault_bookmarks') }}
                 </p>
               </div>
-              <div
-                v-if="vaultInventoryError || syncStatusError"
-                class="settings-field-retry"
-                role="alert"
-              >
-                <p class="settings-error">{{ vaultInventoryError || syncStatusError }}</p>
-                <AppButton
-                  type="button"
-                  variant="outlined"
-                  @click="
-                    () => {
-                      if (vaultInventoryError) void loadVaultInventoryCounts()
-                      if (syncStatusError) void refreshSyncStatus()
-                    }
-                  "
-                >
-                  {{ t('action_retry') }}
-                </AppButton>
-              </div>
+              <p class="settings-field-row__value">
+                <template v-if="bookmarkInventoryCount !== null">{{
+                  bookmarkInventoryCount
+                }}</template>
+                <span v-else class="settings-value-slot__num" aria-hidden="true" />
+              </p>
             </div>
-          </section>
-        </div>
-      </template>
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_usage_vault_excerpts') }}
+                </p>
+              </div>
+              <p class="settings-field-row__value">
+                <template v-if="excerptInventoryCount !== null">{{
+                  excerptInventoryCount
+                }}</template>
+                <span v-else class="settings-value-slot__num" aria-hidden="true" />
+              </p>
+            </div>
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_usage_vault_cloud') }}</p>
+              </div>
+              <p class="settings-field-row__value">
+                <template v-if="syncStatusKnown">{{ syncRemoteCount }}</template>
+                <span v-else class="settings-value-slot__num" aria-hidden="true" />
+              </p>
+            </div>
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_usage_vault_last_sync') }}
+                </p>
+              </div>
+              <p class="settings-field-row__value">
+                <template v-if="syncStatusKnown">
+                  <template v-if="syncEnabled && syncLastPulledAtLabel">{{
+                    syncLastPulledAtLabel
+                  }}</template>
+                  <template v-else>{{ t('settings_usage_vault_sync_off') }}</template>
+                </template>
+                <span
+                  v-else
+                  class="settings-value-slot__line settings-value-slot__line--mid"
+                  aria-hidden="true"
+                />
+              </p>
+            </div>
+            <div
+              v-if="vaultInventoryError || syncStatusError"
+              class="settings-field-retry"
+              role="alert"
+            >
+              <p class="settings-error">{{ vaultInventoryError || syncStatusError }}</p>
+              <AppButton
+                type="button"
+                variant="outlined"
+                @click="
+                  () => {
+                    if (vaultInventoryError) void loadVaultInventoryCounts()
+                    if (syncStatusError) void refreshSyncStatus()
+                  }
+                "
+              >
+                {{ t('action_retry') }}
+              </AppButton>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </template>
 
@@ -1334,154 +1324,148 @@ const syncLastPulledAtLabel = computed(() => {
         </div>
       </template>
 
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_tab_sync')">
-            <div class="settings-group__card">
-              <div class="settings-toggle">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{ t('settings_sync_toggle') }}</span>
-                </div>
-                <AppSwitch
-                  :aria-label="t('settings_sync_toggle')"
-                  :model-value="syncEnabled"
-                  :busy="savingSync"
-                  :disabled="!signedIn || !subscriptionIsPro"
-                  @update:model-value="handleSyncToggle"
-                />
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_tab_sync')">
+          <div class="settings-group__card">
+            <div class="settings-toggle">
+              <div class="settings-toggle-copy">
+                <span class="settings-toggle-title">{{ t('settings_sync_toggle') }}</span>
               </div>
-              <AppLinearProgress
-                v-if="syncProgressSlot === 'saving'"
-                class="settings-long-running-progress"
-                indeterminate
-                indeterminate-reason="settings-sync-saving"
-                :aria-label="t('settings_sync_working')"
+              <AppSwitch
+                :aria-label="t('settings_sync_toggle')"
+                :model-value="syncEnabled"
+                :busy="savingSync"
+                :disabled="!signedIn || !subscriptionIsPro"
+                @update:model-value="handleSyncToggle"
               />
-              <!-- 卡内固定第二行：缺省符 / Pro 提示只填充，禁整块异步插入 -->
-              <p class="settings-sync-status-line" role="status">
-                <template v-if="showAccountSyncProHint">
-                  {{ t('settings_sync_pro_required_hint') }}
-                  <a
-                    class="settings-privacy-banner__link"
-                    :href="pricingUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{ t('settings_legal_link_pricing') }}
-                  </a>
-                </template>
-                <template v-else>—</template>
-              </p>
             </div>
-          </section>
-
-          <div v-if="signedIn && syncEnabled" class="settings-actions">
-            <AppButton
-              type="button"
-              :busy="runningIncrementalSync"
-              :busy-label="t('settings_sync_now_working')"
-              :disabled="savingSync || signingOut"
-              :title="t('settings_sync_now')"
-              variant="outlined"
-              @click="handleRunIncrementalSync"
-            >
-              {{ t('settings_sync_now') }}
-            </AppButton>
             <AppLinearProgress
-              v-if="syncProgressSlot === 'incremental'"
-              class="settings-long-running-progress settings-long-running-progress--inline"
+              v-if="syncProgressSlot === 'saving'"
+              class="settings-long-running-progress"
               indeterminate
-              indeterminate-reason="settings-sync-incremental"
-              :aria-label="t('settings_sync_now_working')"
+              indeterminate-reason="settings-sync-saving"
+              :aria-label="t('settings_sync_working')"
             />
+            <!-- 卡内固定第二行：缺省符 / Pro 提示只填充，禁整块异步插入 -->
+            <p class="settings-sync-status-line" role="status">
+              <template v-if="showAccountSyncProHint">
+                {{ t('settings_sync_pro_required_hint') }}
+                <a
+                  class="settings-privacy-banner__link"
+                  :href="pricingUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ t('settings_legal_link_pricing') }}
+                </a>
+              </template>
+              <template v-else>—</template>
+            </p>
           </div>
+        </section>
 
-          <section class="settings-group" :aria-label="t('settings_uninstall_caution_title')">
-            <div
-              class="settings-group__card"
-              :class="{
-                'settings-group__card--danger':
-                  syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'
-              }"
-            >
-              <div class="settings-uninstall-caution">
-                <div class="settings-toggle-copy">
-                  <span class="settings-toggle-title">{{
-                    t('settings_uninstall_caution_title')
+        <div v-if="signedIn && syncEnabled" class="settings-actions">
+          <AppButton
+            type="button"
+            :busy="runningIncrementalSync"
+            :busy-label="t('settings_sync_now_working')"
+            :disabled="savingSync || signingOut"
+            :title="t('settings_sync_now')"
+            variant="outlined"
+            @click="handleRunIncrementalSync"
+          >
+            {{ t('settings_sync_now') }}
+          </AppButton>
+          <AppLinearProgress
+            v-if="syncProgressSlot === 'incremental'"
+            class="settings-long-running-progress settings-long-running-progress--inline"
+            indeterminate
+            indeterminate-reason="settings-sync-incremental"
+            :aria-label="t('settings_sync_now_working')"
+          />
+        </div>
+
+        <section class="settings-group" :aria-label="t('settings_uninstall_caution_title')">
+          <div
+            class="settings-group__card"
+            :class="{
+              'settings-group__card--danger':
+                syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'
+            }"
+          >
+            <div class="settings-uninstall-caution">
+              <div class="settings-toggle-copy">
+                <span class="settings-toggle-title">{{
+                  t('settings_uninstall_caution_title')
+                }}</span>
+                <span class="settings-toggle-hint">{{ t('settings_uninstall_caution_body') }}</span>
+              </div>
+              <p
+                class="settings-section-copy settings-uninstall-caution__status"
+                role="status"
+                :data-caution-kind="uninstallSyncCautionKind"
+              >
+                <template v-if="syncStatusState === 'error'">
+                  {{ syncStatusError || t('settings_error_sync_status') }}
+                </template>
+                <template v-else-if="uninstallSyncCautionKind === 'unknown'">
+                  <span class="settings-visually-hidden">{{
+                    t('settings_uninstall_caution_checking')
                   }}</span>
-                  <span class="settings-toggle-hint">{{
-                    t('settings_uninstall_caution_body')
-                  }}</span>
-                </div>
-                <p
-                  class="settings-section-copy settings-uninstall-caution__status"
-                  role="status"
-                  :data-caution-kind="uninstallSyncCautionKind"
+                </template>
+                <template v-else-if="uninstallSyncCautionKind === 'pending_push'">
+                  {{ t('settings_uninstall_caution_pending', [String(pendingPushCount)]) }}
+                </template>
+                <template v-else-if="uninstallSyncCautionKind === 'all_synced'">
+                  {{ t('settings_uninstall_caution_synced') }}
+                </template>
+                <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
+                  {{ t('settings_uninstall_caution_local_only', [String(localSyncableCount)]) }}
+                </template>
+                <template v-else>
+                  {{ t('settings_uninstall_caution_local_ok') }}
+                </template>
+              </p>
+              <div
+                v-if="syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'"
+                class="settings-uninstall-caution__actions settings-actions"
+              >
+                <AppButton
+                  v-if="syncStatusState === 'error'"
+                  type="button"
+                  variant="outlined"
+                  @click="refreshSyncStatus"
                 >
-                  <template v-if="syncStatusState === 'error'">
-                    {{ syncStatusError || t('settings_error_sync_status') }}
-                  </template>
-                  <template v-else-if="uninstallSyncCautionKind === 'unknown'">
-                    <span class="settings-visually-hidden">{{
-                      t('settings_uninstall_caution_checking')
-                    }}</span>
-                  </template>
-                  <template v-else-if="uninstallSyncCautionKind === 'pending_push'">
-                    {{ t('settings_uninstall_caution_pending', [String(pendingPushCount)]) }}
-                  </template>
-                  <template v-else-if="uninstallSyncCautionKind === 'all_synced'">
-                    {{ t('settings_uninstall_caution_synced') }}
-                  </template>
-                  <template v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
-                    {{ t('settings_uninstall_caution_local_only', [String(localSyncableCount)]) }}
-                  </template>
-                  <template v-else>
-                    {{ t('settings_uninstall_caution_local_ok') }}
-                  </template>
-                </p>
-                <div
-                  v-if="
-                    syncStatusState === 'error' || uninstallSyncCautionKind === 'local_only_risk'
-                  "
-                  class="settings-uninstall-caution__actions settings-actions"
-                >
+                  {{ t('action_retry') }}
+                </AppButton>
+                <AppButtonGroup v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
                   <AppButton
-                    v-if="syncStatusState === 'error'"
                     type="button"
+                    :busy="exportWorking"
+                    :busy-label="t('settings_privacy_working')"
+                    :disabled="restoreWorking || dataWorking || signingOut"
+                    :title="t('settings_privacy_export')"
                     variant="outlined"
-                    @click="refreshSyncStatus"
+                    @click="handleExportLocalMemory"
                   >
-                    {{ t('action_retry') }}
+                    {{ t('settings_privacy_export_action') }}
                   </AppButton>
-                  <AppButtonGroup v-else-if="uninstallSyncCautionKind === 'local_only_risk'">
-                    <AppButton
-                      type="button"
-                      :busy="exportWorking"
-                      :busy-label="t('settings_privacy_working')"
-                      :disabled="restoreWorking || dataWorking || signingOut"
-                      :title="t('settings_privacy_export')"
-                      variant="outlined"
-                      @click="handleExportLocalMemory"
-                    >
-                      {{ t('settings_privacy_export_action') }}
-                    </AppButton>
-                    <AppButton
-                      v-if="authStateKnown && !signedIn"
-                      type="button"
-                      variant="tonal"
-                      :busy="signingIn"
-                      :busy-label="t('settings_account_signing_in')"
-                      @click="handleSignIn"
-                    >
-                      {{ t('nav_sign_in') }}
-                    </AppButton>
-                  </AppButtonGroup>
-                </div>
+                  <AppButton
+                    v-if="authStateKnown && !signedIn"
+                    type="button"
+                    variant="tonal"
+                    :busy="signingIn"
+                    :busy-label="t('settings_account_signing_in')"
+                    @click="handleSignIn"
+                  >
+                    {{ t('nav_sign_in') }}
+                  </AppButton>
+                </AppButtonGroup>
               </div>
             </div>
-          </section>
-        </div>
-      </template>
+          </div>
+        </section>
+      </div>
     </div>
   </template>
 
@@ -1493,8 +1477,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -1502,105 +1493,103 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_tab_ai')">
-            <div class="settings-group__card">
-              <AppFieldRow :label="t('settings_ai_toggle')" :hint="t('settings_ai_toggle_hint')">
-                <template #value>
-                  <AppSwitch
-                    :model-value="aiFeaturesEnabled"
-                    :busy="savingAiFeatures"
-                    :disabled="settingsState !== 'ready'"
-                    :aria-label="t('settings_ai_toggle')"
-                    @update:model-value="handleAiFeaturesToggle"
+      </div>
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_tab_ai')">
+          <div class="settings-group__card">
+            <AppFieldRow :label="t('settings_ai_toggle')" :hint="t('settings_ai_toggle_hint')">
+              <template #value>
+                <AppSwitch
+                  :model-value="aiFeaturesEnabled"
+                  :busy="savingAiFeatures"
+                  :disabled="settingsState !== 'ready'"
+                  :aria-label="t('settings_ai_toggle')"
+                  @update:model-value="handleAiFeaturesToggle"
+                />
+              </template>
+            </AppFieldRow>
+
+            <AppFieldRow
+              :label="t('settings_content_extract_toggle')"
+              :hint="t('settings_content_extract_toggle_hint')"
+            >
+              <template #extra-hint>
+                <p v-if="!aiFeaturesEnabled" class="settings-field-row__hint" role="status">
+                  {{ t('settings_content_extract_ai_required_hint') }}
+                </p>
+                <p
+                  v-if="contentExtractBeyondScanCapVisible"
+                  class="settings-field-row__hint"
+                  role="status"
+                >
+                  {{ t('settings_content_extract_beyond_scan_cap_status') }}
+                </p>
+              </template>
+              <template #value>
+                <AppSwitch
+                  :model-value="contentExtractEnabled"
+                  :busy="savingContentExtract"
+                  :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
+                  :aria-label="t('settings_content_extract_toggle')"
+                  @update:model-value="handleContentExtractToggle"
+                />
+              </template>
+            </AppFieldRow>
+
+            <AppFieldRow
+              :label="t('settings_link_sweep_toggle')"
+              :hint="t('settings_link_sweep_toggle_hint')"
+            >
+              <template #value>
+                <AppSwitch
+                  :model-value="linkStatusSweepEnabled"
+                  :busy="savingLinkStatusSweep"
+                  :disabled="settingsState !== 'ready'"
+                  :aria-label="t('settings_link_sweep_toggle')"
+                  @update:model-value="handleLinkStatusSweepToggle"
+                />
+              </template>
+            </AppFieldRow>
+
+            <details class="settings-details">
+              <summary class="settings-details__summary">
+                <span class="settings-details__summary-label">
+                  {{ t('settings_ai_details_summary') }}
+                </span>
+                <span class="settings-details__chevrons" aria-hidden="true">
+                  <AppIcon
+                    class="settings-details__chevron settings-details__chevron--down"
+                    name="expand_more"
+                    size="18px"
                   />
-                </template>
-              </AppFieldRow>
-
-              <AppFieldRow
-                :label="t('settings_content_extract_toggle')"
-                :hint="t('settings_content_extract_toggle_hint')"
-              >
-                <template #extra-hint>
-                  <p v-if="!aiFeaturesEnabled" class="settings-field-row__hint" role="status">
-                    {{ t('settings_content_extract_ai_required_hint') }}
-                  </p>
-                  <p
-                    v-if="contentExtractBeyondScanCapVisible"
-                    class="settings-field-row__hint"
-                    role="status"
-                  >
-                    {{ t('settings_content_extract_beyond_scan_cap_status') }}
-                  </p>
-                </template>
-                <template #value>
-                  <AppSwitch
-                    :model-value="contentExtractEnabled"
-                    :busy="savingContentExtract"
-                    :disabled="!aiFeaturesEnabled || savingAiFeatures || settingsState !== 'ready'"
-                    :aria-label="t('settings_content_extract_toggle')"
-                    @update:model-value="handleContentExtractToggle"
+                  <AppIcon
+                    class="settings-details__chevron settings-details__chevron--up"
+                    name="chevron_up"
+                    size="18px"
                   />
-                </template>
-              </AppFieldRow>
+                </span>
+              </summary>
+              <p class="settings-details__lead">{{ t('settings_ai_model_note') }}</p>
+              <ul class="settings-details__list">
+                <li>{{ t('settings_ai_bullet_clue') }}</li>
+                <li>{{ t('settings_ai_bullet_enrichment') }}</li>
+                <li>{{ t('settings_ai_bullet_boundary') }}</li>
+              </ul>
+            </details>
+          </div>
+        </section>
 
-              <AppFieldRow
-                :label="t('settings_link_sweep_toggle')"
-                :hint="t('settings_link_sweep_toggle_hint')"
-              >
-                <template #value>
-                  <AppSwitch
-                    :model-value="linkStatusSweepEnabled"
-                    :busy="savingLinkStatusSweep"
-                    :disabled="settingsState !== 'ready'"
-                    :aria-label="t('settings_link_sweep_toggle')"
-                    @update:model-value="handleLinkStatusSweepToggle"
-                  />
-                </template>
-              </AppFieldRow>
+        <!-- 配额摘要改为跳转使用情况栏（数字只在 plan_usage 展示） -->
+        <AppFieldRow
+          variant="nav"
+          :label="t('settings_ai_quota_link')"
+          :title="t('settings_ai_quota_link')"
+          :aria-label="t('settings_ai_quota_link')"
+          @click="openSettingsSection('plan_usage')"
+        />
 
-              <details class="settings-details">
-                <summary class="settings-details__summary">
-                  <span class="settings-details__summary-label">
-                    {{ t('settings_ai_details_summary') }}
-                  </span>
-                  <span class="settings-details__chevrons" aria-hidden="true">
-                    <AppIcon
-                      class="settings-details__chevron settings-details__chevron--down"
-                      name="expand_more"
-                      size="18px"
-                    />
-                    <AppIcon
-                      class="settings-details__chevron settings-details__chevron--up"
-                      name="chevron_up"
-                      size="18px"
-                    />
-                  </span>
-                </summary>
-                <p class="settings-details__lead">{{ t('settings_ai_model_note') }}</p>
-                <ul class="settings-details__list">
-                  <li>{{ t('settings_ai_bullet_clue') }}</li>
-                  <li>{{ t('settings_ai_bullet_enrichment') }}</li>
-                  <li>{{ t('settings_ai_bullet_boundary') }}</li>
-                </ul>
-              </details>
-            </div>
-          </section>
-
-          <!-- 配额摘要改为跳转使用情况栏（数字只在 plan_usage 展示） -->
-          <AppFieldRow
-            variant="nav"
-            :label="t('settings_ai_quota_link')"
-            :title="t('settings_ai_quota_link')"
-            :aria-label="t('settings_ai_quota_link')"
-            @click="openSettingsSection('plan_usage')"
-          />
-
-          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-        </div>
-      </template>
+        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+      </div>
     </div>
   </template>
 
@@ -1623,8 +1612,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -1632,386 +1628,380 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <!-- 隐私说明卡置顶；完整披露正文在官网 /privacy -->
-          <aside class="settings-privacy-banner" aria-labelledby="settings-privacy-banner-title">
-            <AppIcon class="settings-privacy-banner__icon" name="shield_user" size="28px" />
-            <div class="settings-privacy-banner__copy">
-              <p id="settings-privacy-banner-title" class="settings-privacy-banner__title">
-                {{ t('settings_privacy_banner_title') }}
-              </p>
-              <a
-                class="settings-privacy-banner__link"
-                :href="privacyPolicyUrl"
-                :title="t('settings_privacy_open_policy')"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ t('settings_privacy_banner_learn_more') }}
-              </a>
-            </div>
-          </aside>
+      </div>
+      <div class="settings-card-stack">
+        <!-- 隐私说明卡置顶；完整披露正文在官网 /privacy -->
+        <aside class="settings-privacy-banner" aria-labelledby="settings-privacy-banner-title">
+          <AppIcon class="settings-privacy-banner__icon" name="shield_user" size="28px" />
+          <div class="settings-privacy-banner__copy">
+            <p id="settings-privacy-banner-title" class="settings-privacy-banner__title">
+              {{ t('settings_privacy_banner_title') }}
+            </p>
+            <a
+              class="settings-privacy-banner__link"
+              :href="privacyPolicyUrl"
+              :title="t('settings_privacy_open_policy')"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ t('settings_privacy_banner_learn_more') }}
+            </a>
+          </div>
+        </aside>
 
-          <section class="settings-group" :aria-label="t('settings_mcp_toggle')">
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_mcp_toggle') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_mcp_toggle_hint') }}</p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppSwitch
-                    :model-value="mcpReadOnlyEnabled"
-                    :busy="savingMcpReadOnly"
-                    :disabled="settingsState !== 'ready'"
-                    :aria-label="t('settings_mcp_toggle')"
-                    @update:model-value="handleMcpReadOnlyToggle"
-                  />
-                </div>
+        <section class="settings-group" :aria-label="t('settings_mcp_toggle')">
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_mcp_toggle') }}</p>
+                <p class="settings-field-row__hint">{{ t('settings_mcp_toggle_hint') }}</p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppSwitch
+                  :model-value="mcpReadOnlyEnabled"
+                  :busy="savingMcpReadOnly"
+                  :disabled="settingsState !== 'ready'"
+                  :aria-label="t('settings_mcp_toggle')"
+                  @update:model-value="handleMcpReadOnlyToggle"
+                />
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
 
-          <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
-            <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
-            <div class="settings-group__card">
+        <section class="settings-group" :aria-label="t('settings_data_group_adaptation')">
+          <h3 class="settings-group__label">{{ t('settings_data_group_adaptation') }}</h3>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_data_outcome_soft_adjust_toggle') }}
+                </p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_data_outcome_soft_adjust_hint') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppSwitch
+                  :model-value="recallOutcomePairSoftAdjustEnabled"
+                  :busy="savingRecallOutcomeSoftAdjust"
+                  :disabled="dataWorking || settingsState !== 'ready'"
+                  :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
+                  @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
+                />
+              </div>
+            </div>
+
+            <!-- 暗线·本地学习（ADR-027） -->
+            <div class="settings-dual-thread-block">
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
                   <p class="settings-field-row__label">
-                    {{ t('settings_data_outcome_soft_adjust_toggle') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_data_outcome_soft_adjust_hint') }}
+                    {{ t('settings_dual_thread_local_learning_toggle') }}
                   </p>
                 </div>
                 <div class="settings-field-row__value">
                   <AppSwitch
-                    :model-value="recallOutcomePairSoftAdjustEnabled"
-                    :busy="savingRecallOutcomeSoftAdjust"
+                    :model-value="dualThreadLocalLearningEnabled"
+                    :busy="savingDualThreadLocalLearning"
                     :disabled="dataWorking || settingsState !== 'ready'"
-                    :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
-                    @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
+                    :aria-label="t('settings_dual_thread_local_learning_toggle')"
+                    @update:model-value="handleDualThreadLocalLearningToggle"
                   />
                 </div>
               </div>
-
-              <!-- 暗线·本地学习（ADR-027） -->
-              <div class="settings-dual-thread-block">
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_dual_thread_local_learning_toggle') }}
-                    </p>
-                  </div>
-                  <div class="settings-field-row__value">
-                    <AppSwitch
-                      :model-value="dualThreadLocalLearningEnabled"
-                      :busy="savingDualThreadLocalLearning"
-                      :disabled="dataWorking || settingsState !== 'ready'"
-                      :aria-label="t('settings_dual_thread_local_learning_toggle')"
-                      @update:model-value="handleDualThreadLocalLearningToggle"
+              <ul
+                class="settings-dual-thread-intro"
+                :aria-label="t('settings_dual_thread_local_learning_toggle')"
+              >
+                <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
+                <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
+                <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
+                <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
+              </ul>
+              <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
+                <summary class="settings-details__summary">
+                  <span class="settings-details__summary-label">
+                    {{ t('settings_dual_thread_learning_heading') }}
+                  </span>
+                  <span class="settings-details__chevrons" aria-hidden="true">
+                    <AppIcon
+                      class="settings-details__chevron settings-details__chevron--down"
+                      name="expand_more"
+                      size="18px"
                     />
-                  </div>
-                </div>
-                <ul
-                  class="settings-dual-thread-intro"
-                  :aria-label="t('settings_dual_thread_local_learning_toggle')"
-                >
-                  <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
-                  <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
-                  <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
-                  <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
-                </ul>
-                <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
-                  <summary class="settings-details__summary">
-                    <span class="settings-details__summary-label">
-                      {{ t('settings_dual_thread_learning_heading') }}
-                    </span>
-                    <span class="settings-details__chevrons" aria-hidden="true">
-                      <AppIcon
-                        class="settings-details__chevron settings-details__chevron--down"
-                        name="expand_more"
-                        size="18px"
-                      />
-                      <AppIcon
-                        class="settings-details__chevron settings-details__chevron--up"
-                        name="chevron_up"
-                        size="18px"
-                      />
-                    </span>
-                  </summary>
-                  <div class="settings-dual-thread-learning" aria-live="polite">
-                    <template v-if="dualThreadLearningLoading">
-                      <p class="settings-visually-hidden" role="status">
-                        {{ t('settings_privacy_working') }}
-                      </p>
-                      <div class="settings-dual-thread-learning__busy" aria-hidden="true">
-                        <span class="settings-value-slot__line settings-value-slot__line--wide" />
-                      </div>
-                    </template>
-                    <div
-                      v-else-if="dualThreadLearningError"
-                      class="settings-field-retry"
-                      role="alert"
-                    >
-                      <p class="settings-error">{{ dualThreadLearningError }}</p>
-                      <AppButton
-                        type="button"
-                        variant="outlined"
-                        @click="loadDualThreadLearningStatus"
-                      >
-                        {{ t('action_retry') }}
-                      </AppButton>
+                    <AppIcon
+                      class="settings-details__chevron settings-details__chevron--up"
+                      name="chevron_up"
+                      size="18px"
+                    />
+                  </span>
+                </summary>
+                <div class="settings-dual-thread-learning" aria-live="polite">
+                  <template v-if="dualThreadLearningLoading">
+                    <p class="settings-visually-hidden" role="status">
+                      {{ t('settings_privacy_working') }}
+                    </p>
+                    <div class="settings-dual-thread-learning__busy" aria-hidden="true">
+                      <span class="settings-value-slot__line settings-value-slot__line--wide" />
                     </div>
-                    <template v-else-if="dualThreadLearningSketch">
-                      <p class="settings-field-row__hint">
-                        {{
-                          t('settings_dual_thread_learning_event_count', [
-                            String(dualThreadLearningSketch.telemetryEventCount)
-                          ])
-                        }}
-                      </p>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_outcomes') }}
-                      </p>
-                      <ul class="settings-dual-thread-counts">
-                        <li
-                          v-for="(count, key) in dualThreadLearningSketch.resultOutcomeCounts"
-                          :key="`outcome-${key}`"
-                        >
-                          {{ resolveDualThreadLearningLabel('outcome', String(key), t) }}:
-                          {{ count }}
-                        </li>
-                      </ul>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_confirms') }}
-                      </p>
-                      <ul class="settings-dual-thread-counts">
-                        <li
-                          v-for="(count, key) in dualThreadLearningSketch.confirmLabelCounts"
-                          :key="`confirm-${key}`"
-                        >
-                          {{ resolveDualThreadLearningLabel('confirm', String(key), t) }}:
-                          {{ count }}
-                        </li>
-                      </ul>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_timing') }}
-                      </p>
-                      <ul class="settings-dual-thread-counts">
-                        <li>
-                          {{
-                            t('settings_dual_thread_learning_timing_samples', [
-                              String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
-                            ])
-                          }}
-                        </li>
-                        <li>
-                          {{
-                            t('settings_dual_thread_learning_timing_typical', [
-                              formatDualThreadLearningTimingMs(
-                                dualThreadLearningSketch.timingTotalMs?.p50
-                              )
-                            ])
-                          }}
-                        </li>
-                        <li>
-                          {{
-                            t('settings_dual_thread_learning_timing_most', [
-                              formatDualThreadLearningTimingMs(
-                                dualThreadLearningSketch.timingTotalMs?.p90
-                              )
-                            ])
-                          }}
-                        </li>
-                      </ul>
-                      <p class="settings-dual-thread-learning__label">
-                        {{ t('settings_dual_thread_learning_failures') }}
-                      </p>
-                      <p v-if="!dualThreadLearningHasAttributions" class="settings-field-row__hint">
-                        {{ t('settings_dual_thread_learning_no_attributions') }}
-                      </p>
-                      <ul v-else class="settings-dual-thread-counts">
-                        <li
-                          v-for="(count, key) in dualThreadLearningSketch.failureStageCounts"
-                          :key="`fail-${key}`"
-                        >
-                          {{ resolveDualThreadLearningLabel('stage', String(key), t) }}:
-                          {{ count }}
-                        </li>
-                      </ul>
-                    </template>
-                  </div>
-                </details>
-              </div>
-
-              <!-- 暗线·贡献匿名汇总（ADR-027） -->
-              <div class="settings-dual-thread-block">
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_dual_thread_contribute_toggle') }}
-                    </p>
-                  </div>
-                  <div class="settings-field-row__value">
-                    <AppSwitch
-                      :model-value="dualThreadContributeAggregatesEnabled"
-                      :busy="savingDualThreadContribute"
-                      :disabled="dualThreadContributeDisabled"
-                      :aria-label="t('settings_dual_thread_contribute_toggle')"
-                      @update:model-value="handleDualThreadContributeToggle"
-                    />
-                  </div>
-                </div>
-                <ul
-                  class="settings-dual-thread-intro"
-                  :aria-label="t('settings_dual_thread_contribute_toggle')"
-                >
-                  <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
-                  <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
-                  <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
-                  <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
-                </ul>
-                <p
-                  v-if="dualThreadContributeGateText"
-                  class="settings-field-row__hint"
-                  role="status"
-                >
-                  {{ dualThreadContributeGateText }}
-                </p>
-                <p v-else class="settings-field-row__hint" role="status">
-                  {{ dualThreadLastContributionText }}
-                </p>
-                <div class="settings-field-row">
-                  <div class="settings-field-row__copy">
-                    <p class="settings-field-row__label">
-                      {{ t('settings_dual_thread_delete_contributed') }}
-                    </p>
-                  </div>
-                  <div class="settings-field-row__value">
+                  </template>
+                  <div
+                    v-else-if="dualThreadLearningError"
+                    class="settings-field-retry"
+                    role="alert"
+                  >
+                    <p class="settings-error">{{ dualThreadLearningError }}</p>
                     <AppButton
                       type="button"
-                      :busy="dualThreadDeleteWorking"
-                      :busy-label="t('settings_privacy_working')"
-                      :disabled="
-                        !signedIn || dataWorking || signingOut || settingsState !== 'ready'
-                      "
-                      :title="t('settings_dual_thread_delete_contributed')"
                       variant="outlined"
-                      @click="handleDeleteDualThreadContributedSketches"
+                      @click="loadDualThreadLearningStatus"
                     >
-                      {{ t('settings_dual_thread_delete_contributed_action') }}
+                      {{ t('action_retry') }}
                     </AppButton>
                   </div>
+                  <template v-else-if="dualThreadLearningSketch">
+                    <p class="settings-field-row__hint">
+                      {{
+                        t('settings_dual_thread_learning_event_count', [
+                          String(dualThreadLearningSketch.telemetryEventCount)
+                        ])
+                      }}
+                    </p>
+                    <p class="settings-dual-thread-learning__label">
+                      {{ t('settings_dual_thread_learning_outcomes') }}
+                    </p>
+                    <ul class="settings-dual-thread-counts">
+                      <li
+                        v-for="(count, key) in dualThreadLearningSketch.resultOutcomeCounts"
+                        :key="`outcome-${key}`"
+                      >
+                        {{ resolveDualThreadLearningLabel('outcome', String(key), t) }}:
+                        {{ count }}
+                      </li>
+                    </ul>
+                    <p class="settings-dual-thread-learning__label">
+                      {{ t('settings_dual_thread_learning_confirms') }}
+                    </p>
+                    <ul class="settings-dual-thread-counts">
+                      <li
+                        v-for="(count, key) in dualThreadLearningSketch.confirmLabelCounts"
+                        :key="`confirm-${key}`"
+                      >
+                        {{ resolveDualThreadLearningLabel('confirm', String(key), t) }}:
+                        {{ count }}
+                      </li>
+                    </ul>
+                    <p class="settings-dual-thread-learning__label">
+                      {{ t('settings_dual_thread_learning_timing') }}
+                    </p>
+                    <ul class="settings-dual-thread-counts">
+                      <li>
+                        {{
+                          t('settings_dual_thread_learning_timing_samples', [
+                            String(dualThreadLearningSketch.timingTotalMs?.n ?? 0)
+                          ])
+                        }}
+                      </li>
+                      <li>
+                        {{
+                          t('settings_dual_thread_learning_timing_typical', [
+                            formatDualThreadLearningTimingMs(
+                              dualThreadLearningSketch.timingTotalMs?.p50
+                            )
+                          ])
+                        }}
+                      </li>
+                      <li>
+                        {{
+                          t('settings_dual_thread_learning_timing_most', [
+                            formatDualThreadLearningTimingMs(
+                              dualThreadLearningSketch.timingTotalMs?.p90
+                            )
+                          ])
+                        }}
+                      </li>
+                    </ul>
+                    <p class="settings-dual-thread-learning__label">
+                      {{ t('settings_dual_thread_learning_failures') }}
+                    </p>
+                    <p v-if="!dualThreadLearningHasAttributions" class="settings-field-row__hint">
+                      {{ t('settings_dual_thread_learning_no_attributions') }}
+                    </p>
+                    <ul v-else class="settings-dual-thread-counts">
+                      <li
+                        v-for="(count, key) in dualThreadLearningSketch.failureStageCounts"
+                        :key="`fail-${key}`"
+                      >
+                        {{ resolveDualThreadLearningLabel('stage', String(key), t) }}:
+                        {{ count }}
+                      </li>
+                    </ul>
+                  </template>
                 </div>
-                <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
-                  {{ dualThreadDeleteError }}
-                </p>
-              </div>
+              </details>
+            </div>
 
+            <!-- 暗线·贡献匿名汇总（ADR-027） -->
+            <div class="settings-dual-thread-block">
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
                   <p class="settings-field-row__label">
-                    {{ t('settings_data_clear_recall_adaptation') }}
-                  </p>
-                  <p v-if="syncLocalCount === 0" class="settings-field-row__hint">
-                    {{ t('settings_data_clear_disabled_vault_empty') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppButton
-                    type="button"
-                    data-testid="settings-clear-recall-adaptation"
-                    :busy="dataWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      syncLocalCount === 0 ||
-                      dataWorking ||
-                      exportWorking ||
-                      restoreWorking ||
-                      signingOut
-                    "
-                    :title="
-                      syncLocalCount === 0
-                        ? t('settings_data_clear_disabled_vault_empty')
-                        : t('settings_data_clear_recall_adaptation')
-                    "
-                    variant="outlined"
-                    @click="handleClearLocalRecallAdaptation"
-                  >
-                    {{ t('settings_data_clear_recall_adaptation_action') }}
-                  </AppButton>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="settings-group" :aria-label="t('settings_behavior_group_label')">
-            <h3 class="settings-group__label">{{ t('settings_behavior_group_label') }}</h3>
-            <div class="settings-group__card">
-              <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_behavior_toggle_title') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_behavior_toggle_hint') }}
-                  </p>
-                  <p v-if="behaviorImportStatusCopy" class="settings-field-row__hint" role="status">
-                    {{ behaviorImportStatusCopy }}
+                    {{ t('settings_dual_thread_contribute_toggle') }}
                   </p>
                 </div>
                 <div class="settings-field-row__value">
                   <AppSwitch
-                    :aria-label="t('settings_behavior_toggle_title')"
-                    :model-value="behaviorHistoryEnabled"
-                    :busy="savingBehaviorHistory"
-                    :disabled="settingsState !== 'ready'"
-                    @update:model-value="handleBehaviorHistoryToggle"
+                    :model-value="dualThreadContributeAggregatesEnabled"
+                    :busy="savingDualThreadContribute"
+                    :disabled="dualThreadContributeDisabled"
+                    :aria-label="t('settings_dual_thread_contribute_toggle')"
+                    @update:model-value="handleDualThreadContributeToggle"
                   />
                 </div>
               </div>
-              <AppLinearProgress
-                v-if="showBehaviorImportProgress"
-                class="settings-long-running-progress"
-                indeterminate
-                indeterminate-reason="settings-behavior-import-working"
-                :aria-label="
-                  behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
-                "
-              />
+              <ul
+                class="settings-dual-thread-intro"
+                :aria-label="t('settings_dual_thread_contribute_toggle')"
+              >
+                <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
+                <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
+                <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
+                <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
+              </ul>
+              <p v-if="dualThreadContributeGateText" class="settings-field-row__hint" role="status">
+                {{ dualThreadContributeGateText }}
+              </p>
+              <p v-else class="settings-field-row__hint" role="status">
+                {{ dualThreadLastContributionText }}
+              </p>
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
                   <p class="settings-field-row__label">
-                    {{ t('settings_behavior_clear_title') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_behavior_clear_hint') }}
-                  </p>
-                  <p v-if="behaviorClearDone" class="settings-field-row__hint" role="status">
-                    {{ t('settings_behavior_clear_done') }}
+                    {{ t('settings_dual_thread_delete_contributed') }}
                   </p>
                 </div>
                 <div class="settings-field-row__value">
                   <AppButton
                     type="button"
-                    variant="tonal"
-                    :busy="behaviorClearBusy"
+                    :busy="dualThreadDeleteWorking"
                     :busy-label="t('settings_privacy_working')"
-                    @click="handleClearBehaviorHistory"
+                    :disabled="!signedIn || dataWorking || signingOut || settingsState !== 'ready'"
+                    :title="t('settings_dual_thread_delete_contributed')"
+                    variant="outlined"
+                    @click="handleDeleteDualThreadContributedSketches"
                   >
-                    {{ t('settings_behavior_clear_action') }}
+                    {{ t('settings_dual_thread_delete_contributed_action') }}
                   </AppButton>
                 </div>
               </div>
+              <p v-if="dualThreadDeleteError" class="settings-error" role="alert">
+                {{ dualThreadDeleteError }}
+              </p>
             </div>
-          </section>
-        </div>
-      </template>
+
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_data_clear_recall_adaptation') }}
+                </p>
+                <!-- DEF-11：空库判定门控 syncStatusKnown；禁初值 0 猜空库 -->
+                <p v-if="syncStatusKnown && syncLocalCount === 0" class="settings-field-row__hint">
+                  {{ t('settings_data_clear_disabled_vault_empty') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  data-testid="settings-clear-recall-adaptation"
+                  :busy="dataWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="
+                    !syncStatusKnown ||
+                    syncLocalCount === 0 ||
+                    dataWorking ||
+                    exportWorking ||
+                    restoreWorking ||
+                    signingOut
+                  "
+                  :title="
+                    syncStatusKnown && syncLocalCount === 0
+                      ? t('settings_data_clear_disabled_vault_empty')
+                      : t('settings_data_clear_recall_adaptation')
+                  "
+                  variant="outlined"
+                  @click="handleClearLocalRecallAdaptation"
+                >
+                  {{ t('settings_data_clear_recall_adaptation_action') }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-group" :aria-label="t('settings_behavior_group_label')">
+          <h3 class="settings-group__label">{{ t('settings_behavior_group_label') }}</h3>
+          <div class="settings-group__card">
+            <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_behavior_toggle_title') }}
+                </p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_behavior_toggle_hint') }}
+                </p>
+                <p v-if="behaviorImportStatusCopy" class="settings-field-row__hint" role="status">
+                  {{ behaviorImportStatusCopy }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppSwitch
+                  :aria-label="t('settings_behavior_toggle_title')"
+                  :model-value="behaviorHistoryEnabled"
+                  :busy="savingBehaviorHistory"
+                  :disabled="settingsState !== 'ready'"
+                  @update:model-value="handleBehaviorHistoryToggle"
+                />
+              </div>
+            </div>
+            <AppLinearProgress
+              v-if="showBehaviorImportProgress"
+              class="settings-long-running-progress"
+              indeterminate
+              indeterminate-reason="settings-behavior-import-working"
+              :aria-label="
+                behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
+              "
+            />
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_behavior_clear_title') }}
+                </p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_behavior_clear_hint') }}
+                </p>
+                <p v-if="behaviorClearDone" class="settings-field-row__hint" role="status">
+                  {{ t('settings_behavior_clear_done') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  variant="tonal"
+                  :busy="behaviorClearBusy"
+                  :busy-label="t('settings_privacy_working')"
+                  @click="handleClearBehaviorHistory"
+                >
+                  {{ t('settings_behavior_clear_action') }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </template>
 
@@ -2023,8 +2013,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -2032,122 +2029,122 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_data_group_backup')">
-            <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_privacy_export') }}</p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppButton
-                    type="button"
-                    :busy="exportWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="restoreWorking || dataWorking || signingOut"
-                    :title="t('settings_privacy_export')"
-                    variant="outlined"
-                    @click="handleExportLocalMemory"
-                  >
-                    {{ t('settings_privacy_export_action') }}
-                  </AppButton>
-                </div>
+      </div>
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_data_group_backup')">
+          <h3 class="settings-group__label">{{ t('settings_data_group_backup') }}</h3>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_privacy_export') }}</p>
               </div>
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_privacy_restore') }}</p>
-                </div>
-                <div class="settings-field-row__value">
-                  <input
-                    :ref="bindRestoreFileInput"
-                    type="file"
-                    class="settings-file-input"
-                    accept=".json,application/json"
-                    tabindex="-1"
-                    aria-hidden="true"
-                    :aria-label="t('settings_privacy_restore')"
-                    @change="handleRestoreBackupFileSelected"
-                  />
-                  <AppButton
-                    type="button"
-                    :busy="restoreWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="exportWorking || dataWorking || signingOut"
-                    :title="t('settings_privacy_restore')"
-                    variant="outlined"
-                    @click="handlePickRestoreBackupFile"
-                  >
-                    {{ t('settings_privacy_restore_action') }}
-                  </AppButton>
-                </div>
+              <div class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  :busy="exportWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="restoreWorking || dataWorking || signingOut"
+                  :title="t('settings_privacy_export')"
+                  variant="outlined"
+                  @click="handleExportLocalMemory"
+                >
+                  {{ t('settings_privacy_export_action') }}
+                </AppButton>
               </div>
             </div>
-          </section>
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_privacy_restore') }}</p>
+              </div>
+              <div class="settings-field-row__value">
+                <input
+                  :ref="bindRestoreFileInput"
+                  type="file"
+                  class="settings-file-input"
+                  accept=".json,application/json"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  :aria-label="t('settings_privacy_restore')"
+                  @change="handleRestoreBackupFileSelected"
+                />
+                <AppButton
+                  type="button"
+                  :busy="restoreWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="exportWorking || dataWorking || signingOut"
+                  :title="t('settings_privacy_restore')"
+                  variant="outlined"
+                  @click="handlePickRestoreBackupFile"
+                >
+                  {{ t('settings_privacy_restore_action') }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
+        </section>
 
-          <section class="settings-group" :aria-label="t('settings_data_group_remove')">
-            <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
-            <div class="settings-group__card settings-group__card--danger">
-              <div class="settings-field-row settings-field-row--danger">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_data_clear_local') }}</p>
-                  <p v-if="syncLocalCount === 0" class="settings-field-row__hint">
-                    {{ t('settings_data_clear_disabled_vault_empty') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppButton
-                    type="button"
-                    data-testid="settings-clear-local-memory"
-                    :busy="dataWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="
-                      syncLocalCount === 0 ||
-                      dataWorking ||
-                      exportWorking ||
-                      restoreWorking ||
-                      signingOut
-                    "
-                    :title="
-                      syncLocalCount === 0
-                        ? t('settings_data_clear_disabled_vault_empty')
-                        : t('settings_data_clear_local')
-                    "
-                    variant="outlined"
-                    tone="danger"
-                    @click="handleClearLocalMemory"
-                  >
-                    {{ t('settings_data_clear_local_action') }}
-                  </AppButton>
-                </div>
+        <section class="settings-group" :aria-label="t('settings_data_group_remove')">
+          <h3 class="settings-group__label">{{ t('settings_data_group_remove') }}</h3>
+          <div class="settings-group__card settings-group__card--danger">
+            <div class="settings-field-row settings-field-row--danger">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_data_clear_local') }}</p>
+                <!-- DEF-11：空库判定门控 syncStatusKnown -->
+                <p v-if="syncStatusKnown && syncLocalCount === 0" class="settings-field-row__hint">
+                  {{ t('settings_data_clear_disabled_vault_empty') }}
+                </p>
               </div>
-              <div v-if="signedIn" class="settings-field-row settings-field-row--danger">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_privacy_delete_cloud') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppButton
-                    type="button"
-                    :busy="dataWorking"
-                    :busy-label="t('settings_privacy_working')"
-                    :disabled="dataWorking || signingOut || savingSync"
-                    :title="t('settings_privacy_delete_cloud')"
-                    variant="outlined"
-                    tone="danger"
-                    @click="handleDeleteCloudMemory"
-                  >
-                    {{ t('settings_privacy_delete_cloud_action') }}
-                  </AppButton>
-                </div>
+              <div class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  data-testid="settings-clear-local-memory"
+                  :busy="dataWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="
+                    !syncStatusKnown ||
+                    syncLocalCount === 0 ||
+                    dataWorking ||
+                    exportWorking ||
+                    restoreWorking ||
+                    signingOut
+                  "
+                  :title="
+                    syncStatusKnown && syncLocalCount === 0
+                      ? t('settings_data_clear_disabled_vault_empty')
+                      : t('settings_data_clear_local')
+                  "
+                  variant="outlined"
+                  tone="danger"
+                  @click="handleClearLocalMemory"
+                >
+                  {{ t('settings_data_clear_local_action') }}
+                </AppButton>
               </div>
             </div>
-          </section>
-        </div>
-      </template>
+            <div v-if="signedIn" class="settings-field-row settings-field-row--danger">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_privacy_delete_cloud') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  :busy="dataWorking"
+                  :busy-label="t('settings_privacy_working')"
+                  :disabled="dataWorking || signingOut || savingSync"
+                  :title="t('settings_privacy_delete_cloud')"
+                  variant="outlined"
+                  tone="danger"
+                  @click="handleDeleteCloudMemory"
+                >
+                  {{ t('settings_privacy_delete_cloud_action') }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </template>
 
@@ -2248,8 +2245,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -2257,63 +2261,61 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group">
-            <div class="settings-group__card">
-              <div class="settings-field-row settings-field-row--color-mode">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">{{ t('settings_color_mode_label') }}</p>
-                  <p class="settings-field-row__hint">{{ t('settings_color_mode_hint') }}</p>
-                </div>
-                <SettingsColorModePicker
-                  :model-value="colorModePreference"
-                  :disabled="savingColorMode || settingsState !== 'ready'"
-                  :group-label="t('settings_color_mode_legend')"
-                  :system-label="t('settings_color_mode_system')"
-                  :light-label="t('settings_color_mode_light')"
-                  :dark-label="t('settings_color_mode_dark')"
-                  @update:model-value="handleColorModePreferenceChange"
-                />
+      </div>
+      <div class="settings-card-stack">
+        <section class="settings-group">
+          <div class="settings-group__card">
+            <div class="settings-field-row settings-field-row--color-mode">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">{{ t('settings_color_mode_label') }}</p>
+                <p class="settings-field-row__hint">{{ t('settings_color_mode_hint') }}</p>
               </div>
-              <div class="settings-field-row settings-field-row--accent">
-                <div class="settings-field-row__copy">
-                  <p id="settings-accent-field-label" class="settings-field-row__label">
-                    {{ t('settings_accent_label') }}
-                  </p>
-                  <p class="settings-field-row__hint">{{ t('settings_accent_hint') }}</p>
-                </div>
-                <SettingsAccentPicker
-                  :model-value="accentPreference"
-                  :disabled="savingAccent || settingsState !== 'ready'"
-                  :group-label="t('settings_accent_legend')"
-                  labelled-by="settings-accent-field-label"
-                  :labels="{
-                    sage: t('settings_accent_sage'),
-                    blue: t('settings_accent_blue'),
-                    amber: t('settings_accent_amber'),
-                    rose: t('settings_accent_rose'),
-                    violet: t('settings_accent_violet'),
-                    graphite: t('settings_accent_graphite'),
-                    teal: t('settings_accent_teal'),
-                    terracotta: t('settings_accent_terracotta')
-                  }"
-                  @update:model-value="handleAccentPreferenceChange"
-                />
-              </div>
+              <SettingsColorModePicker
+                :model-value="colorModePreference"
+                :disabled="savingColorMode || settingsState !== 'ready'"
+                :group-label="t('settings_color_mode_legend')"
+                :system-label="t('settings_color_mode_system')"
+                :light-label="t('settings_color_mode_light')"
+                :dark-label="t('settings_color_mode_dark')"
+                @update:model-value="handleColorModePreferenceChange"
+              />
             </div>
-          </section>
+            <div class="settings-field-row settings-field-row--accent">
+              <div class="settings-field-row__copy">
+                <p id="settings-accent-field-label" class="settings-field-row__label">
+                  {{ t('settings_accent_label') }}
+                </p>
+                <p class="settings-field-row__hint">{{ t('settings_accent_hint') }}</p>
+              </div>
+              <SettingsAccentPicker
+                :model-value="accentPreference"
+                :disabled="savingAccent || settingsState !== 'ready'"
+                :group-label="t('settings_accent_legend')"
+                labelled-by="settings-accent-field-label"
+                :labels="{
+                  sage: t('settings_accent_sage'),
+                  blue: t('settings_accent_blue'),
+                  amber: t('settings_accent_amber'),
+                  rose: t('settings_accent_rose'),
+                  violet: t('settings_accent_violet'),
+                  graphite: t('settings_accent_graphite'),
+                  teal: t('settings_accent_teal'),
+                  terracotta: t('settings_accent_terracotta')
+                }"
+                @update:model-value="handleAccentPreferenceChange"
+              />
+            </div>
+          </div>
+        </section>
 
-          <p v-if="savingColorMode" class="settings-visually-hidden" role="status">
-            {{ t('settings_color_mode_saving') }}
-          </p>
-          <p v-if="savingAccent" class="settings-visually-hidden" role="status">
-            {{ t('settings_accent_saving') }}
-          </p>
-          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-        </div>
-      </template>
+        <p v-if="savingColorMode" class="settings-visually-hidden" role="status">
+          {{ t('settings_color_mode_saving') }}
+        </p>
+        <p v-if="savingAccent" class="settings-visually-hidden" role="status">
+          {{ t('settings_accent_saving') }}
+        </p>
+        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+      </div>
     </div>
   </template>
 
@@ -2325,8 +2327,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -2334,77 +2343,75 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <section class="settings-group" :aria-label="t('settings_reminders_group_capture_echo')">
-            <h3 class="settings-group__label">{{ t('settings_reminders_group_capture_echo') }}</h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_toggle_capture_echo') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_toggle_capture_echo_hint') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppSwitch
-                    :aria-label="t('settings_toggle_capture_echo')"
-                    :model-value="captureEchoEnabled"
-                    :busy="savingCaptureEcho"
-                    :disabled="settingsState !== 'ready'"
-                    @update:model-value="handleCaptureEchoToggle"
-                  />
-                </div>
+      </div>
+      <div class="settings-card-stack">
+        <section class="settings-group" :aria-label="t('settings_reminders_group_capture_echo')">
+          <h3 class="settings-group__label">{{ t('settings_reminders_group_capture_echo') }}</h3>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_toggle_capture_echo') }}
+                </p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_toggle_capture_echo_hint') }}
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppSwitch
+                  :aria-label="t('settings_toggle_capture_echo')"
+                  :model-value="captureEchoEnabled"
+                  :busy="savingCaptureEcho"
+                  :disabled="settingsState !== 'ready'"
+                  @update:model-value="handleCaptureEchoToggle"
+                />
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section
-            class="settings-group"
-            :aria-label="t('settings_reminders_group_voice_notification')"
-          >
-            <h3 class="settings-group__label">
-              {{ t('settings_reminders_group_voice_notification') }}
-            </h3>
-            <div class="settings-group__card">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_toggle_voice_result_notification') }}
-                  </p>
-                  <p class="settings-field-row__hint">
-                    {{ t('settings_toggle_voice_result_notification_hint') }}
-                  </p>
-                  <p v-if="!voiceRecallOpenEnabled" class="settings-field-row__hint" role="status">
-                    {{ t('settings_toggle_voice_result_notification_disabled_reason') }}
-                    <button
-                      type="button"
-                      class="settings-privacy-banner__link"
-                      @click="openSettingsSection('shortcuts')"
-                    >
-                      {{ t('settings_toggle_voice_result_notification_goto_shortcuts') }}
-                    </button>
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
-                  <AppSwitch
-                    :aria-label="t('settings_toggle_voice_result_notification')"
-                    :model-value="voiceResultNotificationEnabled"
-                    :busy="savingVoiceResultNotification"
-                    :disabled="settingsState !== 'ready' || !voiceRecallOpenEnabled"
-                    @update:model-value="handleVoiceResultNotificationToggle"
-                  />
-                </div>
+        <section
+          class="settings-group"
+          :aria-label="t('settings_reminders_group_voice_notification')"
+        >
+          <h3 class="settings-group__label">
+            {{ t('settings_reminders_group_voice_notification') }}
+          </h3>
+          <div class="settings-group__card">
+            <div class="settings-field-row">
+              <div class="settings-field-row__copy">
+                <p class="settings-field-row__label">
+                  {{ t('settings_toggle_voice_result_notification') }}
+                </p>
+                <p class="settings-field-row__hint">
+                  {{ t('settings_toggle_voice_result_notification_hint') }}
+                </p>
+                <p v-if="!voiceRecallOpenEnabled" class="settings-field-row__hint" role="status">
+                  {{ t('settings_toggle_voice_result_notification_disabled_reason') }}
+                  <button
+                    type="button"
+                    class="settings-privacy-banner__link"
+                    @click="openSettingsSection('shortcuts')"
+                  >
+                    {{ t('settings_toggle_voice_result_notification_goto_shortcuts') }}
+                  </button>
+                </p>
+              </div>
+              <div class="settings-field-row__value">
+                <AppSwitch
+                  :aria-label="t('settings_toggle_voice_result_notification')"
+                  :model-value="voiceResultNotificationEnabled"
+                  :busy="savingVoiceResultNotification"
+                  :disabled="settingsState !== 'ready' || !voiceRecallOpenEnabled"
+                  @update:model-value="handleVoiceResultNotificationToggle"
+                />
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-        </div>
-      </template>
+        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+      </div>
     </div>
   </template>
 
@@ -2416,8 +2423,15 @@ const syncLastPulledAtLabel = computed(() => {
         </h2>
       </div>
 
-      <template v-if="settingsState === 'error'">
-        <div class="settings-card-stack">
+      <div
+        class="settings-section-error-slot"
+        data-testid="settings-section-error-slot"
+        aria-live="polite"
+      >
+        <div
+          v-if="settingsState === 'error'"
+          class="settings-card-stack settings-section-error-slot__body"
+        >
           <p class="settings-error" role="alert">
             {{ settingsError }}
           </p>
@@ -2425,42 +2439,40 @@ const syncLastPulledAtLabel = computed(() => {
             {{ t('action_retry') }}
           </AppButton>
         </div>
-      </template>
-      <template v-if="true">
-        <div class="settings-card-stack">
-          <fieldset
-            class="settings-language-fieldset"
-            :disabled="savingUiLocale || settingsState !== 'ready'"
-          >
-            <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
+      </div>
+      <div class="settings-card-stack">
+        <fieldset
+          class="settings-language-fieldset"
+          :disabled="savingUiLocale || settingsState !== 'ready'"
+        >
+          <legend class="settings-language-legend">{{ t('settings_language_legend') }}</legend>
 
-            <div class="settings-group__card">
-              <AppRadioGroup
-                class="settings-language-radio-group"
-                name="yiveno-ui-locale"
-                :model-value="uiLocalePreference"
-                :disabled="savingUiLocale || settingsState !== 'ready'"
-                :aria-label="t('settings_language_legend')"
-                :options="[
-                  {
-                    value: 'system',
-                    label: t('settings_language_system'),
-                    description: t('settings_language_system_hint')
-                  },
-                  { value: 'en', label: t('settings_language_en') },
-                  { value: 'zh_CN', label: t('settings_language_zh_CN') }
-                ]"
-                @update:model-value="onUiLocaleRadioChange"
-              />
-            </div>
-          </fieldset>
+          <div class="settings-group__card">
+            <AppRadioGroup
+              class="settings-language-radio-group"
+              name="yiveno-ui-locale"
+              :model-value="uiLocalePreference"
+              :disabled="savingUiLocale || settingsState !== 'ready'"
+              :aria-label="t('settings_language_legend')"
+              :options="[
+                {
+                  value: 'system',
+                  label: t('settings_language_system'),
+                  description: t('settings_language_system_hint')
+                },
+                { value: 'en', label: t('settings_language_en') },
+                { value: 'zh_CN', label: t('settings_language_zh_CN') }
+              ]"
+              @update:model-value="onUiLocaleRadioChange"
+            />
+          </div>
+        </fieldset>
 
-          <p v-if="savingUiLocale" class="settings-visually-hidden" role="status">
-            {{ t('settings_language_saving') }}
-          </p>
-          <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
-        </div>
-      </template>
+        <p v-if="savingUiLocale" class="settings-visually-hidden" role="status">
+          {{ t('settings_language_saving') }}
+        </p>
+        <p v-if="settingsError" class="settings-error" role="alert">{{ settingsError }}</p>
+      </div>
     </div>
   </template>
 </template>

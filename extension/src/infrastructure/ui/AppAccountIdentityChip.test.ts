@@ -120,7 +120,7 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(true)
   })
 
-  it('unknown：无图标、aria-hidden、无 aria-label、无渐变签类', async () => {
+  it('unknown：无图标、aria-hidden、无 aria-label、无渐变签类；图标槽仍占位', async () => {
     const m = mountChip({ state: 'unknown' })
     mounts.push(m)
     await nextTick()
@@ -131,6 +131,8 @@ describe('AppAccountIdentityChip 身份签图标与读屏', () => {
     expect(chip!.getAttribute('aria-label')).toBeNull()
     expect(chip!.getAttribute('role')).toBeNull()
     expect(chip!.querySelector('svg.app-icon')).toBeNull()
+    // DEF-01：槽恒在，禁 ready 突插 icon 横跳
+    expect(chip!.querySelector('.app-account-identity-chip__icon-slot')).toBeTruthy()
     expect(chip!.textContent?.trim()).toBe('')
     expect(chip!.classList.contains('app-account-identity-chip--pro')).toBe(false)
   })

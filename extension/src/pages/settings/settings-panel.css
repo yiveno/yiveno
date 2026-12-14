@@ -573,6 +573,16 @@ button.settings-privacy-banner__link {
   margin-bottom: 0;
 }
 
+/* DEF-02：分区顶错误流内定高区——有无错误同几何，禁异步插入推挤全分区 */
+.settings-section-error-slot {
+  display: grid;
+  min-height: calc((var(--text-meta) * var(--leading-snug)) + var(--space-sm) + 40px);
+}
+
+.settings-section-error-slot__body {
+  align-self: start;
+}
+
 .settings-error {
   margin: var(--space-sm) 0 0;
   font-size: var(--text-meta);

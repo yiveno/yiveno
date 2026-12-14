@@ -156,7 +156,6 @@ const progressValue = computed((): number | null => {
       <p class="cold-start-gate__eyebrow">{{ t('cold_start_eyebrow') }}</p>
       <h1 class="cold-start-gate__title">{{ t(stageTitleKey) }}</h1>
       <p class="cold-start-gate__body">{{ t(stageBodyKey) }}</p>
-      <p v-if="detailLine" class="cold-start-gate__detail">{{ detailLine }}</p>
       <AppLinearProgress
         v-if="progressValue !== null"
         class="cold-start-gate__bar"
@@ -170,6 +169,50 @@ const progressValue = computed((): number | null => {
         indeterminate-reason="cold-start-count-unknown"
         :aria-label="t('cold_start_progress_aria')"
       />
+      <!--
+        DEF-18：进度条下固定两行状态区——counts / hint / 错误 / 重试在区内切换，
+        禁 v-if 增删导致面板高增减居中抖动。
+      -->
+      <div class="cold-start-gate__status" data-testid="cold-start-gate-status">
+        <p class="cold-start-gate__detail" :data-empty="detailLine ? 'false' : 'true'">
+          {{ detailLine || '\u00a0' }}
+        </p>
+        <div class="cold-start-gate__status-row">
+          <p
+            v-if="cloudFailureCopyKey"
+            class="cold-start-gate__cloud-status cold-start-gate__cloud-status--failed"
+            role="status"
+          >
+            {{ t(cloudFailureCopyKey) }}
+          </p>
+          <p v-else-if="readFailed" class="cold-start-gate__error" role="alert">
+            {{ t('cold_start_gate_read_failed') }}
+          </p>
+          <span v-else class="cold-start-gate__status-spacer" aria-hidden="true" />
+          <div class="cold-start-gate__actions">
+            <AppButton
+              v-if="readFailed"
+              type="button"
+              variant="tonal"
+              :title="t('cold_start_gate_retry')"
+              :aria-label="t('cold_start_gate_retry')"
+              @click="emit('retry')"
+            >
+              {{ t('cold_start_gate_retry') }}
+            </AppButton>
+            <AppButton
+              v-else-if="stalled"
+              type="button"
+              variant="text"
+              :title="t('cold_start_gate_skip')"
+              :aria-label="t('cold_start_gate_skip')"
+              @click="emit('skip')"
+            >
+              {{ t('cold_start_gate_skip') }}
+            </AppButton>
+          </div>
+        </div>
+      </div>
       <ol
         v-if="importStepState !== 'hidden' || showRulesStep || showAiStep"
         class="cold-start-gate__steps"
@@ -206,38 +249,6 @@ const progressValue = computed((): number | null => {
           {{ t('cold_start_step_ai') }}
         </li>
       </ol>
-      <p
-        v-if="cloudFailureCopyKey"
-        class="cold-start-gate__cloud-status cold-start-gate__cloud-status--failed"
-        role="status"
-      >
-        {{ t(cloudFailureCopyKey) }}
-      </p>
-      <p v-if="readFailed" class="cold-start-gate__error" role="alert">
-        {{ t('cold_start_gate_read_failed') }}
-      </p>
-      <div v-if="readFailed || stalled" class="cold-start-gate__actions">
-        <AppButton
-          v-if="readFailed"
-          type="button"
-          variant="tonal"
-          :title="t('cold_start_gate_retry')"
-          :aria-label="t('cold_start_gate_retry')"
-          @click="emit('retry')"
-        >
-          {{ t('cold_start_gate_retry') }}
-        </AppButton>
-        <AppButton
-          v-else-if="stalled"
-          type="button"
-          variant="text"
-          :title="t('cold_start_gate_skip')"
-          :aria-label="t('cold_start_gate_skip')"
-          @click="emit('skip')"
-        >
-          {{ t('cold_start_gate_skip') }}
-        </AppButton>
-      </div>
     </div>
   </div>
 </template>
@@ -293,14 +304,41 @@ const progressValue = computed((): number | null => {
 }
 
 .cold-start-gate__detail {
+  min-height: calc(var(--text-meta) * var(--leading-snug));
   margin: 0;
   font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
+  line-height: var(--leading-snug);
   color: var(--on-surface);
+}
+
+.cold-start-gate__detail[data-empty='true'] {
+  color: transparent;
 }
 
 .cold-start-gate__bar {
   margin-top: var(--space-2xs);
+}
+
+/* DEF-18：进度条下固定两行状态区（detail + 错误/动作） */
+.cold-start-gate__status {
+  display: grid;
+  gap: var(--space-2xs);
+  min-height: calc((var(--text-meta) * var(--leading-snug)) + var(--space-2xs) + 40px);
+}
+
+.cold-start-gate__status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 40px;
+}
+
+.cold-start-gate__status-spacer {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--text-body) * var(--leading-snug));
 }
 
 .cold-start-gate__steps {
@@ -329,7 +367,9 @@ const progressValue = computed((): number | null => {
 }
 
 .cold-start-gate__cloud-status {
-  margin: var(--space-2xs) 0 0;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: var(--text-meta);
   line-height: var(--leading-snug);
   color: var(--on-surface-muted);
@@ -340,7 +380,9 @@ const progressValue = computed((): number | null => {
 }
 
 .cold-start-gate__error {
-  margin: var(--space-2xs) 0 0;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: var(--text-body);
   line-height: var(--leading-snug);
   color: var(--danger);
@@ -349,7 +391,9 @@ const progressValue = computed((): number | null => {
 .cold-start-gate__actions {
   display: flex;
   flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
   gap: var(--space-2xs);
-  margin-top: var(--space-2xs);
+  min-height: 40px;
 }
 </style>

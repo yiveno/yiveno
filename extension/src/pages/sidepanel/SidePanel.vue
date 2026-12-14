@@ -2064,7 +2064,8 @@ onUnmounted(() => {
         @navigate-error="handleNavigateError"
         @new-find="startNewFindSession"
       />
-      <p class="recall-review-entry">
+      <!-- DEF-16：合法容器（禁 p 包 div）；入口行定高，Portrait 异步挂载不推挤 -->
+      <div class="recall-review-entry">
         <AppButton
           type="button"
           variant="text"
@@ -2085,7 +2086,7 @@ onUnmounted(() => {
           :create-assistant-turn="createAssistantTurn"
           :show-toast-error="showToastError"
         />
-      </p>
+      </div>
 
       <!--
         横幅栈（容器原则）：0 横幅不挂载、不占高；有横幅按实高渲染，同屏 cap=2，
@@ -2791,7 +2792,9 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-2xs);
-  min-height: 0;
+
+  /* DEF-16：入口行定高（对齐 text 钮 32px），Portrait 异步挂载不推标题下内容 */
+  min-height: 32px;
   margin: 0;
 }
 

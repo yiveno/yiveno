@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 结果卡悬停预览浮层：有图显示截图；无图骨架 + favicon/标题/摘录/域名/时间/命中线索。
+ * 结果卡悬停预览浮层：与 Vault 悬浮卡同构——固定 aspect-ratio 截图槽 + meta；
+ * ready 只填 img，不整卡换 DOM（DEF-17）。
  * 不访问目标站；仅读本机 GET_PAGE_PREVIEW。
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
@@ -193,7 +194,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- AUD-14：与 Vault 悬浮卡对齐 — aside + note + aria-hidden（非模态 dialog） -->
+  <!-- AUD-14 / DEF-17：与 Vault 悬浮卡同构 — aside + 固定截图槽 + meta；ready 只填 img -->
   <aside
     v-if="visible && placement"
     class="recall-card-hover-preview"
@@ -203,16 +204,17 @@ onUnmounted(() => {
     :style="previewStyle"
     @pointerdown.stop
   >
-    <div v-if="loadState === 'ready' && objectUrl" class="recall-card-hover-preview__shot">
-      <img :src="objectUrl" alt="" decoding="async" />
-    </div>
-    <div v-else class="recall-card-hover-preview__fallback">
-      <!-- loading / missing：同几何静态槽（禁自建 shimmer；§5.6） -->
+    <div class="recall-card-hover-preview__body">
       <div
-        class="recall-card-hover-preview__media"
-        :data-media-state="loadState === 'loading' ? 'loading' : 'missing'"
+        class="recall-card-hover-preview__shot"
+        :data-shot-ready="loadState === 'ready' && objectUrl ? 'true' : 'false'"
+        :data-media-state="
+          loadState === 'loading' ? 'loading' : loadState === 'ready' ? 'ready' : 'missing'
+        "
         aria-hidden="true"
-      />
+      >
+        <img v-if="loadState === 'ready' && objectUrl" :src="objectUrl" alt="" decoding="async" />
+      </div>
       <div class="recall-card-hover-preview__meta">
         <div class="recall-card-hover-preview__title-row">
           <img
@@ -260,25 +262,31 @@ onUnmounted(() => {
   box-shadow: var(--shadow-ink-sm);
 }
 
-.recall-card-hover-preview__shot img {
-  display: block;
-  width: 100%;
-  height: auto;
-  vertical-align: top;
-}
-
-.recall-card-hover-preview__fallback {
+.recall-card-hover-preview__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm, 8px);
   padding: var(--space-sm, 8px);
 }
 
-.recall-card-hover-preview__media {
+/* DEF-17：固定 aspect 截图槽（对齐 Vault 16/9）；ready 只填 img 不换 DOM */
+.recall-card-hover-preview__shot {
+  aspect-ratio: 16 / 9;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  max-height: 160px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm, 6px);
   background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-2));
+  overflow: hidden;
+}
+
+.recall-card-hover-preview__shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface-chrome);
+  vertical-align: top;
 }
 
 .recall-card-hover-preview__meta {

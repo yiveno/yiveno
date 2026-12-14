@@ -116,7 +116,13 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
     :aria-hidden="isUnresolved || isEmbedded ? true : undefined"
     :aria-busy="showLoadingSlot ? 'true' : undefined"
   >
-    <AppIcon v-if="iconName && !isEmbedded" :name="iconName" :size="14" />
+    <!--
+      DEF-01：图标槽恒在（14px），pending/unknown 不可见占位；ready 填真实 icon。
+      禁 ready 突插 icon 导致 56↔60px 横跳。
+    -->
+    <span v-if="!isEmbedded" class="app-account-identity-chip__icon-slot" aria-hidden="true">
+      <AppIcon v-if="iconName" :name="iconName" :size="14" />
+    </span>
     <!--
       pending / settle 同宽：共用 sizer 栈定宽；pending 叠加载条，settle 叠档位文案。
     -->
@@ -151,7 +157,9 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   align-items: center;
   gap: var(--space-2xs);
   box-sizing: border-box;
-  min-width: 3.5rem;
+
+  /* DEF-01：锁三态同宽（icon 槽 + 最长档位字 + padding） */
+  min-width: 4.25rem;
   height: 22px;
   padding: 0 var(--space-xs);
   border-radius: var(--radius-full);
@@ -162,6 +170,16 @@ const showProPaint = computed(() => props.state === 'pro' && !props.pending && !
   white-space: nowrap;
   color: var(--on-surface-muted);
   background: color-mix(in srgb, var(--on-surface-muted) 12%, transparent);
+}
+
+/* DEF-01：14×14 图标占位恒在；无 icon 时仍占几何 */
+.app-account-identity-chip__icon-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 14px;
+  height: 14px;
 }
 
 /* 页头贴边页签（遗留）：定宽定高对齐图标行；内侧（左）圆角，靠边（右）方角 */

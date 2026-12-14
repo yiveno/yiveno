@@ -293,3 +293,100 @@ describe('CLS 槽 · Vault/Detail/GS DEF-19/21/22/24/25', () => {
     )
   })
 })
+
+describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
+  it('DEF-01：身份芯片图标槽恒在 + 三态同宽锁', () => {
+    const vue = readSrc('../infrastructure/ui/AppAccountIdentityChip.vue')
+    expect(vue).toMatch(/app-account-identity-chip__icon-slot/)
+    expect(vue).toMatch(/\.app-account-identity-chip__icon-slot\s*\{[^}]*width:\s*14px/)
+    expect(vue).toMatch(/\.app-account-identity-chip\s*\{[\s\S]*?min-width:\s*4\.25rem/)
+  })
+
+  it('DEF-02：分区顶错误流内定高；无 template v-if=true', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    const css = readSrc('settings/settings-panel.css')
+    expect(vue).not.toContain('v-if="true"')
+    expect(vue).toContain('data-testid="settings-section-error-slot"')
+    expect(css).toMatch(/\.settings-section-error-slot\s*\{[\s\S]*?min-height:\s*calc\(/)
+  })
+
+  it('DEF-10：设置布尔走本机快照首帧定拓扑', () => {
+    const page = readSrc('settings/use-settings-page.ts')
+    expect(page).toMatch(/hydrateSettingsTogglesFromLocalSnapshot/)
+    expect(page).toMatch(/getUserSettings/)
+    expect(page).toMatch(/void hydrateSettingsTogglesFromLocalSnapshot\(\)/)
+  })
+
+  it('DEF-11：空库提示门控 syncStatusKnown', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    expect(vue).toMatch(/syncStatusKnown && syncLocalCount === 0/)
+    expect(vue).not.toMatch(/v-if="syncLocalCount === 0"/)
+  })
+
+  it('DEF-16：review 入口合法容器 + 定高；印象摘要预留行高', () => {
+    const panel = readSrc('sidepanel/SidePanel.vue')
+    const conv = readSrc('sidepanel/components/RecallConversation.vue')
+    expect(panel).toMatch(/<div class="recall-review-entry">/)
+    expect(panel).not.toMatch(/<p class="recall-review-entry">/)
+    expect(panel).toMatch(/\.recall-review-entry\s*\{[\s\S]*?min-height:\s*32px/)
+    expect(conv).toMatch(
+      /\.portrait-summary__summary\s*\{[\s\S]*?min-height:\s*calc\(\s*var\(--text-body\)/
+    )
+  })
+
+  it('DEF-17：悬停预览同构截图槽；ready 只填 img', () => {
+    const vue = readSrc('sidepanel/RecallCardHoverPreview.vue')
+    expect(vue).toMatch(/recall-card-hover-preview__shot/)
+    expect(vue).toMatch(/aspect-ratio:\s*16\s*\/\s*9/)
+    expect(vue).toMatch(/data-shot-ready/)
+    // 禁 ready 整卡换脸：不得 v-if ready 独占 aside 子树卸载 meta
+    expect(vue).not.toMatch(
+      /v-if="loadState === 'ready' && objectUrl"[\s\S]{0,80}class="recall-card-hover-preview__shot"/
+    )
+    expect(vue).toMatch(
+      /class="recall-card-hover-preview__shot"[\s\S]*?<img v-if="loadState === 'ready' && objectUrl"/
+    )
+  })
+
+  it('DEF-18：冷启动门禁进度条下固定两行状态区', () => {
+    const vue = readSrc('sidepanel/components/ColdStartGate.vue')
+    expect(vue).toContain('data-testid="cold-start-gate-status"')
+    expect(vue).toMatch(/\.cold-start-gate__status\s*\{[\s\S]*?min-height:\s*calc\(/)
+    // detail 恒在（空串占位），禁 v-if="detailLine" 增删推挤
+    expect(vue).not.toMatch(/v-if="detailLine"/)
+  })
+
+  it('DEF-20：导入横幅槽定高；加载更多骨架间距无额外 margin-top', () => {
+    const vault = readSrc('vault/VaultResultContent.vue')
+    const list = readSrc('vault/ExcerptVaultList.vue')
+    expect(vault).toContain('data-testid="vault-import-banner-slot"')
+    expect(vault).toMatch(/\.vault-import-banner-slot\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(list).toMatch(/\.excerpt-vault-load-more-skel\s*\{[^}]*margin:\s*0/)
+    expect(list).not.toMatch(/\.excerpt-vault-load-more-skel\s*\{[^}]*margin:\s*var\(--space-sm\)/)
+  })
+
+  it('DEF-23：Detail pageTitle 独立单行 + meta 第二行；loading 同结构', () => {
+    const vue = readSrc('detail/Detail.vue')
+    expect(vue).toMatch(/detail-meta-stack/)
+    expect(vue).toMatch(/detail-page-row/)
+    expect(vue).toMatch(
+      /viewState === 'loading'[\s\S]*?detail-meta-stack[\s\S]*?detail-page-row[\s\S]*?detail-meta/
+    )
+    expect(vue).toMatch(
+      /viewState === 'ready' && excerpt[\s\S]*?detail-meta-stack[\s\S]*?detail-page-row/
+    )
+    expect(vue).toMatch(/\.detail-page-row\s*\{[\s\S]*?min-height:\s*calc\(/)
+  })
+
+  it('DEF-27：Review loading 镜像多节；框选空文本定高', () => {
+    const review = readSrc('review/ReviewPage.vue')
+    const css = readSrc('../content/selection-toolbar/selection-toolbar-component.css')
+    expect(review).toMatch(
+      /loadState === 'loading'[\s\S]*?review_section_today_title[\s\S]*?review_section_groups_title[\s\S]*?review_section_featured_title/
+    )
+    expect(css).toMatch(/\.region-confirm-empty\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(css).toMatch(
+      /\.region-confirm-empty\.is-hidden\s*\{[\s\S]*?display:\s*block\s*!important/
+    )
+  })
+})

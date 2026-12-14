@@ -140,7 +140,12 @@ describe('RecallCardHoverPreview 查图 URL', () => {
     expect(getPagePreviewMock).toHaveBeenCalledTimes(1)
     expect(getPagePreviewMock).toHaveBeenCalledWith({ url: sourceUrl })
     expect(mounted.root.querySelector('.recall-card-hover-preview__shot img')).not.toBeNull()
-    expect(mounted.root.querySelector('.recall-card-hover-preview__fallback')).toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__meta')).not.toBeNull()
+    expect(
+      mounted.root
+        .querySelector('.recall-card-hover-preview__shot')
+        ?.getAttribute('data-shot-ready')
+    ).toBe('true')
   })
 
   it('书签卡：无 sourceUrl → 仍以 card.url 调用', async () => {
@@ -162,7 +167,7 @@ describe('RecallCardHoverPreview 查图 URL', () => {
     expect(mounted.root.querySelector('.recall-card-hover-preview__shot img')).not.toBeNull()
   })
 
-  it('摘录卡无 sourceUrl（仅 detail URL）→ fallback，不抛错、不发 getPagePreview', async () => {
+  it('摘录卡无 sourceUrl（仅 detail URL）→ missing 同构槽，不抛错、不发 getPagePreview', async () => {
     const mounted = mountPreview({
       card: baseCard({
         id: 'ex-no-src',
@@ -176,11 +181,17 @@ describe('RecallCardHoverPreview 查图 URL', () => {
 
     await expect(showPreview(mounted.state)).resolves.toBeUndefined()
     expect(getPagePreviewMock).not.toHaveBeenCalled()
-    expect(mounted.root.querySelector('.recall-card-hover-preview__fallback')).not.toBeNull()
-    expect(mounted.root.querySelector('.recall-card-hover-preview__shot')).toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__shot')).not.toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__shot img')).toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__meta')).not.toBeNull()
+    expect(
+      mounted.root
+        .querySelector('.recall-card-hover-preview__shot')
+        ?.getAttribute('data-shot-ready')
+    ).toBe('false')
   })
 
-  it('getPagePreview 返回 PAGE_PREVIEW_NOT_FOUND → fallback', async () => {
+  it('getPagePreview 返回 PAGE_PREVIEW_NOT_FOUND → missing 同构槽', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined)
     getPagePreviewMock.mockResolvedValue({
@@ -202,8 +213,14 @@ describe('RecallCardHoverPreview 查图 URL', () => {
     await showPreview(mounted.state)
 
     expect(getPagePreviewMock).toHaveBeenCalledWith({ url: 'https://example.com/miss' })
-    expect(mounted.root.querySelector('.recall-card-hover-preview__fallback')).not.toBeNull()
-    expect(mounted.root.querySelector('.recall-card-hover-preview__shot')).toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__shot')).not.toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__shot img')).toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__meta')).not.toBeNull()
+    expect(
+      mounted.root
+        .querySelector('.recall-card-hover-preview__shot')
+        ?.getAttribute('data-shot-ready')
+    ).toBe('false')
     // ok=false → warn 单参字符串，含 cardId/url（勿把对象当第二参）
     expect(warnSpy).toHaveBeenCalledTimes(1)
     expect(warnSpy.mock.calls[0]).toHaveLength(1)
@@ -235,7 +252,9 @@ describe('RecallCardHoverPreview 查图 URL', () => {
 
     await showPreview(mounted.state)
 
-    expect(mounted.root.querySelector('.recall-card-hover-preview__fallback')).not.toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__shot')).not.toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__shot img')).toBeNull()
+    expect(mounted.root.querySelector('.recall-card-hover-preview__meta')).not.toBeNull()
     expect(debugSpy).toHaveBeenCalledTimes(1)
     expect(debugSpy.mock.calls[0]).toHaveLength(1)
     expect(String(debugSpy.mock.calls[0]?.[0])).toContain('cardId=ex-empty-diag')
@@ -333,8 +352,13 @@ describe('RecallCardHoverPreview 查图 URL', () => {
     })
     mounts.push(mountedEmpty)
     await showPreview(mountedEmpty.state)
-    expect(mountedEmpty.root.querySelector('.recall-card-hover-preview__fallback')).not.toBeNull()
-    expect(mountedEmpty.root.querySelector('.recall-card-hover-preview__shot')).toBeNull()
+    expect(mountedEmpty.root.querySelector('.recall-card-hover-preview__shot')).not.toBeNull()
+    expect(mountedEmpty.root.querySelector('.recall-card-hover-preview__shot img')).toBeNull()
+    expect(
+      mountedEmpty.root
+        .querySelector('.recall-card-hover-preview__shot')
+        ?.getAttribute('data-shot-ready')
+    ).toBe('false')
 
     getPagePreviewMock.mockResolvedValueOnce({
       ok: true,
@@ -354,8 +378,13 @@ describe('RecallCardHoverPreview 查图 URL', () => {
     })
     mounts.push(mountedBad)
     await showPreview(mountedBad.state)
-    expect(mountedBad.root.querySelector('.recall-card-hover-preview__fallback')).not.toBeNull()
-    expect(mountedBad.root.querySelector('.recall-card-hover-preview__shot')).toBeNull()
+    expect(mountedBad.root.querySelector('.recall-card-hover-preview__shot')).not.toBeNull()
+    expect(mountedBad.root.querySelector('.recall-card-hover-preview__shot img')).toBeNull()
+    expect(
+      mountedBad.root
+        .querySelector('.recall-card-hover-preview__shot')
+        ?.getAttribute('data-shot-ready')
+    ).toBe('false')
   })
 
   it('AUD-14：语义为 aside[role=note][aria-hidden]，非 dialog', async () => {

@@ -333,7 +333,9 @@
   outline-offset: 1px;
 }
 
+/* DEF-27：空文本提示行定高占位；隐藏用 opacity 禁 display:none 增高/塌缩 */
 .region-confirm-empty {
+  min-height: calc(11px * 1.3);
   margin: 0;
   font:
     500 11px/1.3 ui-sans-serif,
@@ -347,6 +349,13 @@
 
 .is-hidden {
   display: none !important;
+}
+
+/* 空文本行：覆盖通用 is-hidden，保持定高（须写在通用规则之后；用 opacity 勿 visibility，免误伤 saved-echo 契约扫描） */
+.region-confirm-empty.is-hidden {
+  display: block !important;
+  opacity: 0;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -201,13 +201,25 @@ onMounted(() => {
       <p class="review-subtitle">{{ t('review_subtitle') }}</p>
     </header>
 
-    <!-- R1：节标题首帧定版；内容同高槽（不做固定 2 节镜像骨架） -->
+    <!-- DEF-27：loading 镜像 ready 多节结构（今日/分组/精选），禁单节→多节推标题 -->
     <template v-if="loadState === 'loading'">
       <p class="review-visually-hidden" role="status">{{ t('review_loading') }}</p>
       <div class="review-body review-pending" aria-hidden="true">
+        <section class="review-section" aria-labelledby="review-today-heading-pending">
+          <h2 id="review-today-heading-pending" class="review-section-title">
+            {{ t('review_section_today_title') }}
+          </h2>
+          <div class="review-content-slot" />
+        </section>
         <section class="review-section" aria-labelledby="review-groups-heading-pending">
           <h2 id="review-groups-heading-pending" class="review-section-title">
             {{ t('review_section_groups_title') }}
+          </h2>
+          <div class="review-content-slot" />
+        </section>
+        <section class="review-section" aria-labelledby="review-featured-heading-pending">
+          <h2 id="review-featured-heading-pending" class="review-section-title">
+            {{ t('review_section_featured_title') }}
           </h2>
           <div class="review-content-slot" />
         </section>

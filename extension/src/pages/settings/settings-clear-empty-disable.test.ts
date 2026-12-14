@@ -19,12 +19,12 @@ describe('Settings 库空禁用清理钮（UIUX-15）', () => {
 
   it('禁用时附 settings_data_clear_disabled_vault_empty 可见原因', () => {
     expect(panelsSource).toContain("t('settings_data_clear_disabled_vault_empty')")
-    // 字段行：库空时 hint 展示禁用原因（不再用 SettingsActionRow subtitle）
+    // 字段行：库空时 hint 展示禁用原因（DEF-11：须门控 syncStatusKnown，禁初值 0 猜空）
     expect(panelsSource).toMatch(
-      /v-if="syncLocalCount === 0"[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-local-memory/
+      /v-if="syncStatusKnown && syncLocalCount === 0"[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-local-memory/
     )
     expect(panelsSource).toMatch(
-      /v-if="syncLocalCount === 0"[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-recall-adaptation/
+      /v-if="syncStatusKnown && syncLocalCount === 0"[\s\S]*?settings_data_clear_disabled_vault_empty[\s\S]*?settings-clear-recall-adaptation/
     )
   })
 })

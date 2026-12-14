@@ -605,12 +605,13 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   clip-path: inset(50%);
 }
 
+/* DEF-20：加载更多骨架间距与真实列表一致（padding-bottom gap，禁额外 margin-top） */
 .excerpt-vault-load-more-skel {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: var(--space-xs);
-  margin: var(--space-sm) 0 0;
+  gap: 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -621,7 +622,9 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
   justify-content: center;
   gap: var(--space-xs);
   box-sizing: border-box;
+  margin: 0;
   padding: var(--space-sm);
+  padding-bottom: calc(var(--space-sm) + var(--vault-list-row-gap, var(--space-xs)));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);

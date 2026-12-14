@@ -93,6 +93,7 @@ import { getDeviceSession } from '@/infrastructure/identity/device-session-servi
 import { getSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
+import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
 import {
   formatAccountDevicesError,
@@ -2627,8 +2628,44 @@ export function useSettingsPage() {
     }
   }
 
+  /**
+   * DEF-10：本机快照首帧定布尔拓扑（开关/折叠/提示段）。
+   * 拓扑可定、不冒充远端；loadUserSettings 不一致时明确更正。
+   * 禁止硬编码默认布尔导致提示段/折叠块异步插入推挤。
+   */
+  async function hydrateSettingsTogglesFromLocalSnapshot(): Promise<void> {
+    try {
+      const settings = await getUserSettings()
+      selectionToolbarActions.value = sanitizeSelectionToolbarActions(
+        settings.selectionToolbarActions ?? DEFAULT_SELECTION_TOOLBAR_ACTIONS
+      ).actions
+      selectionToolbarEnabled.value = deriveSelectionToolbarEnabled(selectionToolbarActions.value)
+      voiceRecallOpenEnabled.value = settings.voiceRecallOpenEnabled
+      captureEchoEnabled.value = settings.captureEchoEnabled
+      voiceResultNotificationEnabled.value = settings.voiceResultNotificationEnabled
+      chromeBookmarkSyncEnabled.value = settings.chromeBookmarkSyncEnabled
+      aiFeaturesEnabled.value = settings.aiFeaturesEnabled
+      contentExtractEnabled.value = settings.contentExtractEnabled
+      linkStatusSweepEnabled.value = settings.linkStatusSweepEnabled
+      mcpReadOnlyEnabled.value = settings.mcpReadOnlyEnabled
+      recallOutcomePairSoftAdjustEnabled.value = settings.recallOutcomePairSoftAdjustEnabled
+      dualThreadLocalLearningEnabled.value = settings.dualThreadLocalLearningEnabled
+      dualThreadContributeAggregatesEnabled.value = settings.dualThreadContributeAggregatesEnabled
+      behaviorHistoryEnabled.value = settings.behaviorHistoryEnabled
+      logger.info('Settings', '设置布尔拓扑已本机定版', {
+        chromeBookmarkSyncEnabled: chromeBookmarkSyncEnabled.value,
+        aiFeaturesEnabled: aiFeaturesEnabled.value,
+        dualThreadLocalLearningEnabled: dualThreadLocalLearningEnabled.value
+      })
+    } catch (error) {
+      // 快照失败不挡主路径；仍等 loadUserSettings
+      logger.warn('Settings', '设置布尔拓扑本机快照失败（保持默认）', { error })
+    }
+  }
+
   // 挂载前尽早读本机快照，缩短账户/同步拓扑空窗
   void hydrateAuthTopologyFromLocalSnapshot()
+  void hydrateSettingsTogglesFromLocalSnapshot()
 
   onMounted(() => {
     void loadCommands()

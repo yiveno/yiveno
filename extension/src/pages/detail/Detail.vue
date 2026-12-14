@@ -423,10 +423,15 @@ onMounted(() => {
           class="detail-article detail-pending detail-pending--bookmark"
           aria-hidden="true"
         >
-          <div class="detail-meta">
-            <span class="detail-type">{{ t('type_label_bookmark') }}</span>
-            <span class="detail-value-slot detail-value-slot--page" />
-            <span class="detail-value-slot detail-value-slot--domain" />
+          <!-- DEF-23：loading 镜像 ready——pageTitle 单行 + 元信息第二行 -->
+          <div class="detail-meta-stack">
+            <div class="detail-page-row">
+              <span class="detail-value-slot detail-value-slot--page" />
+            </div>
+            <div class="detail-meta">
+              <span class="detail-type">{{ t('type_label_bookmark') }}</span>
+              <span class="detail-value-slot detail-value-slot--domain" />
+            </div>
           </div>
           <div class="detail-actions">
             <div class="detail-actions-primary">
@@ -438,11 +443,17 @@ onMounted(() => {
           </div>
         </article>
         <article v-else class="detail-article detail-pending" aria-hidden="true">
-          <div class="detail-meta">
-            <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-            <span class="detail-value-slot detail-value-slot--page" />
-            <span class="detail-value-slot detail-value-slot--domain" />
-            <span class="detail-value-slot detail-value-slot--time" />
+          <!-- DEF-23：loading 镜像 ready——pageTitle 单行 + 元信息第二行 -->
+          <div class="detail-meta-stack">
+            <div class="detail-page-row">
+              <span class="detail-value-slot detail-value-slot--page" />
+            </div>
+            <div class="detail-meta">
+              <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
+              <span class="detail-value-slot detail-value-slot--extract" />
+              <span class="detail-value-slot detail-value-slot--domain" />
+              <span class="detail-value-slot detail-value-slot--time" />
+            </div>
           </div>
 
           <!-- loading 壳镜像 ready 工具条行（模式组 + 复制），禁 ready 增行推挤正文 -->
@@ -623,45 +634,46 @@ onMounted(() => {
       </AppEmptyState>
 
       <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
-        <div class="detail-meta">
-          <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
-          <span
-            v-if="reserveExtractedBadgeSlot"
-            class="detail-extracted-badge-slot"
-            :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
-          >
-            <button
-              v-if="showExtractedBadge"
-              type="button"
-              class="detail-extracted-badge"
-              :title="t('vault_extracted_badge')"
-              :aria-label="t('vault_extracted_badge')"
-              @click="openExtractDetail"
+        <!-- DEF-23：pageTitle 独立单行 ellipsis；类型/来源/域名/时间/提炼固定第二行 -->
+        <div class="detail-meta-stack">
+          <div class="detail-page-row">
+            <span class="detail-page" :title="excerpt.payload.pageTitle.trim() || undefined">
+              {{ excerpt.payload.pageTitle.trim() || '\u00a0' }}
+            </span>
+          </div>
+          <div class="detail-meta">
+            <span class="detail-type">{{ t('detail_type_excerpt') }}</span>
+            <span
+              v-if="reserveExtractedBadgeSlot"
+              class="detail-extracted-badge-slot"
+              :data-badge-ready="showExtractedBadge ? 'true' : 'false'"
             >
-              {{ t('vault_extracted_badge') }}
-            </button>
-          </span>
-          <span
-            v-if="excerpt.payload.pageTitle.trim()"
-            class="detail-page"
-            :title="excerpt.payload.pageTitle"
-          >
-            {{ excerpt.payload.pageTitle }}
-          </span>
-          <span
-            v-if="excerptSource?.sourceLabel"
-            class="detail-source-label"
-            :title="excerptSource.sourceLabel"
-          >
-            {{ excerptSource.sourceLabel }}
-          </span>
-          <span v-else-if="showManualSourceMeta" class="detail-source-manual">
-            {{ t('manual_excerpt_source_manual') }}
-          </span>
-          <span v-if="excerpt.payload.domain" class="detail-domain">{{
-            excerpt.payload.domain
-          }}</span>
-          <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
+              <button
+                v-if="showExtractedBadge"
+                type="button"
+                class="detail-extracted-badge"
+                :title="t('vault_extracted_badge')"
+                :aria-label="t('vault_extracted_badge')"
+                @click="openExtractDetail"
+              >
+                {{ t('vault_extracted_badge') }}
+              </button>
+            </span>
+            <span
+              v-if="excerptSource?.sourceLabel"
+              class="detail-source-label"
+              :title="excerptSource.sourceLabel"
+            >
+              {{ excerptSource.sourceLabel }}
+            </span>
+            <span v-else-if="showManualSourceMeta" class="detail-source-manual">
+              {{ t('manual_excerpt_source_manual') }}
+            </span>
+            <span v-if="excerpt.payload.domain" class="detail-domain">{{
+              excerpt.payload.domain
+            }}</span>
+            <span v-if="createdAtLabel" class="detail-time">{{ createdAtLabel }}</span>
+          </div>
         </div>
 
         <p v-if="excerpt.payload.contextBefore" class="detail-context">
@@ -941,10 +953,23 @@ onMounted(() => {
   background: var(--surface-card);
 }
 
+/* DEF-23：标题行 + 元信息行分栈；标题单行定高禁折行跳 */
+.detail-meta-stack {
+  display: grid;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.detail-page-row {
+  min-width: 0;
+  min-height: calc(var(--text-caption) * var(--leading-snug));
+}
+
 .detail-meta {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs) var(--space-sm);
+  min-height: calc(var(--text-caption) * var(--leading-snug));
   font-size: var(--text-caption);
   color: var(--on-surface-muted);
 }
@@ -988,10 +1013,20 @@ onMounted(() => {
 .detail-page,
 .detail-source-label,
 .detail-source-manual {
+  display: block;
   max-width: 100%;
+  font-size: var(--text-caption);
+  line-height: var(--leading-snug);
   white-space: nowrap;
+  color: var(--on-surface-muted);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.detail-value-slot--extract {
+  display: inline-block;
+  min-width: 4.5rem;
+  min-height: 1.25em;
 }
 
 .detail-context {

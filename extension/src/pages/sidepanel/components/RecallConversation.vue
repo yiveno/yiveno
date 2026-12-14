@@ -1512,6 +1512,11 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
   color: var(--on-surface);
 }
 
+/* DEF-16：印象回答/叙事异步替换不改容器几何——预留约 3 行 */
+.portrait-summary__summary {
+  min-height: calc(var(--text-body) * var(--leading-snug) * 3);
+}
+
 .portrait-summary__group-title {
   margin: 0 0 var(--space-2xs);
   font-size: var(--text-caption);
