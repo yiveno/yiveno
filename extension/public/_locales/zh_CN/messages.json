@@ -1063,7 +1063,7 @@
     }
   },
   "popup_reply_after_dismiss": {
-    "message": "好，换个角度。补上站点、一句原文，或你写过的话。"
+    "message": "好，那些先排除。你还记得它哪一点？"
   },
   "popup_followup_miss_constrained_empty": {
     "message": "金库里没有同时符合该时间和类型的条目。如果日期可能不对，换个时间再试。"
@@ -4870,5 +4870,14 @@
   },
   "settings_chrome_bookmark_sync_progress_unknown": {
     "message": "正在跟随书签…"
+  },
+  "popup_reply_miss_consecutive": {
+    "message": "还是没对上。要不要换个新查找？"
+  },
+  "popup_miss_exit_start_new_find": {
+    "message": "换个新查找"
+  },
+  "popup_reply_after_dismiss_with_hint": {
+    "message": "好，那些先排除。试试加上「$1」。"
   }
 }

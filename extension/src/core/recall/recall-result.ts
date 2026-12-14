@@ -142,6 +142,11 @@ export interface RecallResult {
   conditions?: ScoredCondition[]
   /** 合并后的有效原文（高亮 / 调试）；单轮时约等于 clue。 */
   effectiveClue?: string
+  /**
+   * 本轮判定主题明显切换：UI 应重置 priorUserUtterances 为本轮句，
+   * 避免旧线索继续拼进下一轮 effectiveRaw。
+   */
+  threadTopicSwitched?: boolean
   /** 仅 outcome=no_match 时有意义。 */
   emptyKind?: RecallEmptyKind
   /** intent=chitchat 时的自然回复（LLM 生成）；其余缺省。UI 直接渲染，不走文案 key。 */

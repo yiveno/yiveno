@@ -107,7 +107,9 @@ import {
 } from '@/core/recall/l0-pre-router/route-l0-pre-router'
 import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
 import { selectClueProcessingDisposition } from '@/core/recall/understand/select-clue-processing-disposition'
+import { applyBroadThemeBrowseNormalization } from '@/core/recall/broad-theme-browse'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
+import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
 import {
   retrievalContentTerms,
   filterMatchesByContentTermCorroboration,
@@ -148,6 +150,7 @@ function attachDialogMeta(
     effectiveClue: string
     clue: string
     conditions?: ScoredCondition[]
+    topicSwitched?: boolean
   }
 ): RecallResult {
   return {
@@ -155,7 +158,8 @@ function attachDialogMeta(
     clue: meta.clue,
     parsed: meta.parsed,
     effectiveClue: meta.effectiveClue,
-    ...(meta.conditions && meta.conditions.length > 0 ? { conditions: meta.conditions } : {})
+    ...(meta.conditions && meta.conditions.length > 0 ? { conditions: meta.conditions } : {}),
+    ...(meta.topicSwitched ? { threadTopicSwitched: true } : {})
   }
 }
 
@@ -1391,8 +1395,9 @@ export class HybridRecallBackend implements RecallBackend {
       understood.parsed.intent === 'chitchat' ||
       understood.parsed.intent === 'question' ||
       understood.parsed.intent === 'instruction'
-    // MCP：非召回直接 no_match，不生成对话回复
-    if (isMcpEntry && isNonRecallIntent && !bypassNonRecallGateForBehaviorFollowUp) {
+    // 非召回：永不 merge / 不回写 accumulated（有无 reply 都短路；缺 reply 用 canned）
+    // MCP：不生成对话回复、不扣二次配额
+    if (isNonRecallIntent && !bypassNonRecallGateForBehaviorFollowUp) {
       const pipelineTiming: RecallPipelineTiming = {
         understandMs,
         candidateLoadMs: 0,
@@ -1400,10 +1405,32 @@ export class HybridRecallBackend implements RecallBackend {
         totalMs: Date.now() - pipelineStartedAt,
         understandSource: understood.source
       }
-      trace('info', 'Recall：MCP 非召回短路（无对话回复）', {
+      if (isMcpEntry) {
+        trace('info', 'Recall：MCP 非召回短路（无对话回复）', {
+          clue: normalizedClue,
+          intent: understood.parsed.intent ?? null,
+          understandSource: understood.source
+        })
+        return {
+          outcome: 'no_match',
+          topPick: null,
+          alsoPossible: [],
+          totalRankedCount: 0,
+          clue: normalizedClue,
+          emptyKind: 'chitchat',
+          pipelineTiming,
+          ...pickUnderstandAttributionFields(understood),
+          visibleProgressStages: [...visibleProgressStages]
+        }
+      }
+      const reply =
+        understood.parsed.assistantReply?.trim() ||
+        buildNonRecallCannedFallback(normalizedClue, understood.parsed.intent)
+      trace('info', 'Recall：非召回意图短路（不进 accumulated）', {
         clue: normalizedClue,
         intent: understood.parsed.intent ?? null,
-        understandSource: understood.source
+        understandSource: understood.source,
+        usedCanned: !understood.parsed.assistantReply?.trim()
       })
       return {
         outcome: 'no_match',
@@ -1412,35 +1439,7 @@ export class HybridRecallBackend implements RecallBackend {
         totalRankedCount: 0,
         clue: normalizedClue,
         emptyKind: 'chitchat',
-        pipelineTiming,
-        ...pickUnderstandAttributionFields(understood),
-        visibleProgressStages: [...visibleProgressStages]
-      }
-    }
-    if (
-      isNonRecallIntent &&
-      understood.parsed.assistantReply?.trim() &&
-      !bypassNonRecallGateForBehaviorFollowUp
-    ) {
-      const pipelineTiming: RecallPipelineTiming = {
-        understandMs,
-        candidateLoadMs: 0,
-        retrieveMs: 0,
-        totalMs: Date.now() - pipelineStartedAt,
-        understandSource: understood.source
-      }
-      trace('info', 'Recall：非召回意图短路', {
-        clue: normalizedClue,
-        understandSource: understood.source
-      })
-      return {
-        outcome: 'no_match',
-        topPick: null,
-        alsoPossible: [],
-        totalRankedCount: 0,
-        clue: normalizedClue,
-        emptyKind: 'chitchat',
-        assistantReply: understood.parsed.assistantReply.trim(),
+        assistantReply: reply,
         pipelineTiming,
         ...pickUnderstandAttributionFields(understood),
         visibleProgressStages: [...visibleProgressStages]
@@ -1500,7 +1499,8 @@ export class HybridRecallBackend implements RecallBackend {
           parsed: merge.merged,
           effectiveClue: merge.effectiveRaw,
           clue: normalizedClue,
-          conditions: sessionConditions
+          conditions: sessionConditions,
+          ...(merge.topicSwitched ? { topicSwitched: true } : {})
         })
         const withFraming = attachBehaviorPreferenceFraming(withMeta)
         if (!shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())) {
@@ -1565,7 +1565,17 @@ export class HybridRecallBackend implements RecallBackend {
       }
     }
     // 主路径仅同步回填 topic 词法；不再联网 topic embed（topicLookup 仍接受注入 embedding）
-    const merged = withRecallTopic(retrievalMerged)
+    // 宽主题浏览：类型-only / 「关于 X 的东西」→ 抬主题词、清 typeAnchor（硬门代码不变）
+    const topicFilled = withRecallTopic(retrievalMerged)
+    const merged = applyBroadThemeBrowseNormalization(topicFilled, normalizedClue)
+    if (merged !== topicFilled) {
+      trace('info', 'Hybrid Recall：宽主题浏览规范化', {
+        clue: normalizedClue,
+        contentTerms: merged.contentTerms,
+        objectTypes: merged.objectTypes ?? [],
+        typeAnchor: merged.typeAnchor ?? null
+      })
+    }
 
     // H-topic 主题必填（ADR-014 · D1-B 退化弱 Topic，2026-10-06 裁决）：
     // - 完全无锚点（既无 C/G，也无强约束）→ `missing_topic`，未进检索
@@ -1879,7 +1889,8 @@ export class HybridRecallBackend implements RecallBackend {
       clue: normalizedClue,
       parsed: restorePreferenceOperatorForDialog(effectiveParsedForFraming),
       effectiveClue: merge.effectiveRaw,
-      conditions: sessionConditions
+      conditions: sessionConditions,
+      ...(merge.topicSwitched ? { topicSwitched: true } : {})
     })
 
     // Dreaming Phase 4：命题级命中计数（设计稿 §9.2；记在自有 store，不得复用 settledCount）。

@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildEffectiveRecallRaw,
+  decayContentTermsByTurn,
   excludeDismissedMemoryItems,
+  isClearTopicSwitch,
   mergeDialogUtterances,
   mergeParsedRecallClues,
   mergeRecallDialogTurn,
   rollbackLastDialogUtterance,
   unionUniqueStrings
 } from '@/core/recall/merge-recall-dialog-turn'
+import type { ScoredCondition } from '@/core/recall/condition-credibility'
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 
 const NOW_MS = Date.parse('2026-08-05T12:00:00.000Z')
@@ -155,5 +158,60 @@ describe('mergeDialogUtterances / rollbackLastDialogUtterance', () => {
     expect(rolled.accumulated?.timeRange).toBeUndefined()
     expect(rolled.accumulated?.objectTypes).toContain('poem')
     expect(rolled.dismissedIds).toEqual(['11111111-1111-4111-8111-111111111101'])
+  })
+})
+
+describe('isClearTopicSwitch / decayContentTermsByTurn', () => {
+  it('主题明显切换：不并入旧 contentTerms，effectiveRaw 只用本轮', () => {
+    const turn1 = parseRecallClue('poem about Li Bai', { nowMs: NOW_MS })
+    const turn2 = parseRecallClue('deploy checklist kubernetes', { nowMs: NOW_MS })
+    expect(isClearTopicSwitch(turn1, turn2)).toBe(true)
+    const result = mergeRecallDialogTurn({
+      accumulated: turn1,
+      currentParsed: turn2,
+      priorUserUtterances: ['poem about Li Bai'],
+      currentUtterance: 'deploy checklist docs'
+    })
+    expect(result.topicSwitched).toBe(true)
+    expect(result.effectiveRaw).toBe('deploy checklist docs')
+    expect(result.merged.contentTerms.map(t => t.toLowerCase())).not.toEqual(
+      expect.arrayContaining(['li', 'bai'])
+    )
+  })
+
+  it('短补充 yesterday 不当主题切换', () => {
+    const turn1 = parseRecallClue('poem about Li Bai', { nowMs: NOW_MS })
+    const turn2 = parseRecallClue('yesterday', { nowMs: NOW_MS })
+    expect(isClearTopicSwitch(turn1, turn2)).toBe(false)
+  })
+
+  it('久未再提的正词按轮次衰减退出检索 contentTerms', () => {
+    const conditions: ScoredCondition[] = [
+      {
+        slot: 'contentTerm',
+        value: 'stale',
+        credibility: 0.5,
+        source: 'statement',
+        certainty: 'neutral',
+        lastMentionedTurn: 0,
+        effectiveAtMs: NOW_MS,
+        active: true
+      },
+      {
+        slot: 'contentTerm',
+        value: 'fresh',
+        credibility: 0.5,
+        source: 'statement',
+        certainty: 'neutral',
+        lastMentionedTurn: 4,
+        effectiveAtMs: NOW_MS,
+        active: true
+      }
+    ]
+    // currentTurn=4 → stale 距今 4 轮 → relevance 0.5 边界仍保留；再远才裁
+    expect(decayContentTermsByTurn(['stale', 'fresh'], conditions, 4)).toEqual(
+      expect.arrayContaining(['fresh'])
+    )
+    expect(decayContentTermsByTurn(['stale', 'fresh'], conditions, 6)).toEqual(['fresh'])
   })
 })

@@ -232,12 +232,19 @@ export function useRecallOutcomeSession(
       return { text: input.assistantReply.trim() }
     }
     if (input.emptyKind === 'constrained_none') {
-      // 仅类型硬门空：按类型归因 + 出口（换个类型 / 看全部收藏）
+      // 仅类型硬门空：按类型归因 + 可点出口（换个类型 / 看全部收藏）
       if (input.typeAnchor && !input.hasTimeConstraint && !input.hasRelatedGuess) {
         const typeLabel = t(`framing_object_${input.typeAnchor}`)
         const body = t('popup_followup_miss_type_empty', [typeLabel])
-        const exits = `${t('popup_followup_miss_type_empty_exit_change_type')} · ${t('popup_followup_miss_type_empty_exit_browse_all')}`
-        return { text: `${body} ${exits}` }
+        const changeType = t('popup_followup_miss_type_empty_exit_change_type')
+        const browseAll = t('popup_followup_miss_type_empty_exit_browse_all')
+        const segments: RecallShellTextSegment[] = [
+          { kind: 'text', text: `${body} ` },
+          { kind: 'clear_type_retry', text: changeType },
+          { kind: 'text', text: ' · ' },
+          { kind: 'open_vault', text: browseAll }
+        ]
+        return { text: joinMissSegments(segments), textSegments: segments }
       }
       return {
         text: input.hasRelatedGuess
@@ -246,7 +253,7 @@ export function useRecallOutcomeSession(
       }
     }
     if (input.emptyKind === 'low_relevance_abstain') {
-      // 词面擦边但主题对不上；软引导句，无可点芯片
+      // 词面擦边但主题对不上；软引导句（标准 UI 文案可固定）
       return { text: t('popup_reply_miss_low_relevance_abstain') }
     }
     if (input.emptyKind === 'missing_topic') {

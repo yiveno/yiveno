@@ -737,13 +737,15 @@ NA 分立：`a while ago` / `some time ago` → 数周；`a while back` → `few
   → 无 completer：规则 parseRecallClue（mode=lexical 降级垫片；§0.1.4）
   → 倒排 posting：`buildPostingLookupClueFromParsed`（contentTerms ∪ 闭集 objectType canonical）→ 候选入池
   → 精排：`buildFilterClueFromParsed`（contentTerms；无内容时回退类型词面）→ keyword Filter；**timeConfidence=high 则硬过滤；low 则软排不硬空**
-  → **类型硬门（`typeAnchor`）**：线索点名语义类型时，候选须过类型证据后才交付；属性词仅软排。硬门后空集 → 诚实 `no_match`（`constrained_none`），文案按类型归因（如「库里没有相关的歌曲」）并带换类型 / 看全部收藏出口。无 `typeAnchor` 行为不变。`typeAnchor` 与 MemoryItem.type（资产 kind）分计；与 `objectTypes` 同源闭集。
+  → **类型硬门（`typeAnchor`）**：线索点名语义类型时，候选须过类型证据后才交付；属性词仅软排。硬门后空集 → 诚实 `no_match`（`constrained_none`），文案按类型归因（如「库里没有相关的歌曲」）并带**可点**出口：换类型（清类型锚再找）/ 看全部收藏（开金库）。无 `typeAnchor` 行为不变。`typeAnchor` 与 MemoryItem.type（资产 kind）分计；与 `objectTypes` 同源闭集。
     - **始终硬门：** `song` / `poem` / `code` / `command` / `password` / `article`
       - 软加分：tags / 词面（与其它类型同规）
       - 硬门额外：无冲突媒体 tag 的摘录/书签可作文章载体（防新闻书签无词面被整池切空）；**禁止**把载体规则用于软加分（否则全摘录齐加分压扁排序）
     - **条件硬门：** `video` 仅当线索含 video/movie/film/视频等强表面（裸 `clip` 不硬切，避免误杀摘录）
     - **仅软排：** `quote` / `page` / `bookmark`（`excerpt`→quote、弱 page 等易与资产词面混淆）
+    - **宽主题浏览（Normative · 2026-12-14 · 意外输入批 2C）：** 单主题 / 「关于 X 的东西」类宽包装（无时间硬窗、无排除、无多内容细节）→ 主题词抬进 `contentTerms`、**本路径不挂 `typeAnchor`**（硬门实现不变；精确类型线索仍硬切）。交付相关/最近邻域 + 候选承载收窄；库内确无该主题才诚实弃答。
   → Hybrid（有向量则 RRF；交付前同样过类型硬门，空集不降级关键词绕过）
+  → **多轮防污染（Normative · 2026-12-14 · 批 2C）：** 细化轮先过 L0 / 意图；`chitchat` / `question` / `instruction` **不**写入 `accumulated` / `priorUserUtterances`（缺 reply 用 canned）。召回细化词按条件 `lastMentionedTurn` 衰减；主题明显切换时不强行并入旧线索（`threadTopicSwitched` → UI 重置 prior）。连续两轮真实无命中 → 主动问是否换个新查找并给可点 New find 出口。
 ```
 
 - **网关：** 只答「要不要花资源」（硬噪音）；禁止用 LLM 判噪音。
@@ -1542,7 +1544,9 @@ schema：`extension/src/core/messaging/*`、`chrome-bookmark-import-state.ts`。
 | 云端      | `GET /api/mcp/tools` · `POST /api/mcp/tools/call`                                                  | Bearer + KV 开关 + **Pro**；召回为云端关键词扫描（非 Hybrid） |
 | Cursor 等 | 可选包 `@yiveno/mcp`（stdio）转发到 Worker；环境变量 `YIVENO_API_BASE_URL` + `YIVENO_ACCESS_TOKEN` | 同上                                                          |
 
-1. Settings 打开只读 MCP；用文档公布的工具/schema 发起 **scope 内** clue（例：`deployment checklist`）。
+**云端分词（Normative · 2026-12-14 · 批 2C）：** 拉丁 + 中文/非 ASCII；停用词过滤；命中须全词（拉丁）或过半 token + 强证据门槛（标题/附注/keywords）；**禁止** `score > 0` 即返回无关摘录。纯中文线索可命中，不再因仅拉丁 tokenize 而 404。本机 MCP 非召回不扣配额（已落地，勿回归）。
+
+1. Settings 打开只读 MCP；用文档公布的工具/schema 发起 **scope 内** clue（例：`deployment checklist` / `部署清单`）。
 2. 响应须为 **detail export 形态**（带来源条目列表），**不得**返回全库 dump 或可写操作。
 3. 撤销/关闭 MCP 后，同 clue 须失败（本机 `MCP_DISABLED` / 云端 `mcp_disabled`），且 Settings/隐私可说明 scope。
 
@@ -2083,11 +2087,12 @@ Chrome API / 选区
 2. 「都不是这些」：否定**本轮排序池全量**（含未展开的候选，非仅可见切片）；写 `RECORD_RECALL_DISMISS` + 会话 `dismissedIds` 并集；**保留** `accumulated`；本会话 Filter **硬排除** dismissedIds。**禁止**伪造用户气泡「都不是」；随后助手轮以系统轻提示行说明已排除全部 N 条，再请补线索。
    2a. **快速反馈区布局（Normative · 2026-10-29）：** 有白名单芯片和/或可点「都不是这些」时，二者落在结果列表下**同一反馈条**（可 wrap）。顺序：芯片在前 →「都不是这些」在**末尾**。**同区异形：** 芯片 = pill；「都不是这些」= 弱化文字钮，**禁止**做成同款 pill（避免读成又一条收窄 clue）。无芯片时否定控件仍可单独出现在该条。
    2b. **`no_match` 细化芯片（Normative · 2026-11-10）：** 有 `relatedGuess` 且非 `missing_topic` / `rejected_noise` / `chitchat` / `vault_empty` 时，可从猜卡 title/excerpt/note/subtitle 抽 1–2 个拉丁词作「加上「X」」芯片（value = 原线索 + 空格 + 词）；抽不出（含中文-only）则 **fail-open 不挂芯片**；**禁止**编无 grounded 来源的方向。
+   2c. **失败出口分流（Normative · 2026-12-14 · 批 2C）：** 按 `emptyKind` 分流——类型硬门空 → 可点「换类型 / 看全部收藏」深链；弱匹配「都不是」后 → **基于已排除候选**的细化引导与 grounded 芯片（**禁止**写死「补站点/一句原文」问卷）；线索太泛 / 宽主题 → 候选承载收窄；`low_relevance_abstain` → 软引导句。标准 UI 文案可固定；动态上下文禁写死为用户定版（危机与身份例外）。
 3. ~~**缩短再试**~~（**已废 · 2026-08-21**）：`no_match` 诚实终局后**不得**再提示「缩短线索再试」——会与「没有对上」矛盾，暗示检索仍可救。用户若要换说法，自行在 composer 续打或点 New find。
 4. 会话态：找东西主壳（Side Panel）**组件内**持有；**关闭 Side Panel 即丢弃**（P0 不持久化）。**新会话**亦丢弃并清空气泡。
 5. **禁止**缺槽规则问卷（`buildRecallFollowUpPlan` 类时间/类型填表已废除）。有候选时的追问由 LLM NLG（失败则静态「不够确定」文案、**无**固定芯片银行）；合并后 `parsed` 仍只服务检索，不驱动问卷。
 6. **禁止**用自动话题检测 / 打开结果 / `no_match` **静默**清线程代替「新会话」（避免误清 refine；成败不做会话边界裁判）。允许上表 **软岔路口确认条**（用户点选后才清或续）。
-7. **「都不是这些」之后：** 保留线程约束；**不得**再挂 site/quote/note/type 等固定追问芯片银行；composer 用中性 placeholder，由用户自由续打。
+7. **「都不是这些」之后：** 保留线程约束；**不得**再挂 site/quote/note/type 等固定追问芯片银行；composer 用中性 placeholder；可挂 grounded 细化芯片（2c），由用户自由续打。
 8. **会话标题（Normative · 2026-08-26；宽度自适应 · 2026-09-08；顶栏左侧 · 2026-10-29；可见 URL 缩短 · 2026-11-02；身份签跟导航同行 · 2026-12-03）：** 有 `priorUserUtterances` / `accumulated` 时在 **`AppPageHeader` 左侧**展示本场找**标题**（首轮用户句优先，否则 `contentTerms`）；Side Panel **不**再叠 logo/品名。标题是**会话名标签**（类 ChatGPT 会话名），不是过程说明；**禁止**前缀 `Narrowing:`；P0 **禁止** LLM 开放摘要造题（日后可选润色须 fold/字面门禁）。**分面：** 字面权威（完整 http(s) 等）保留在会话/a11y；**用户可见**顶栏 / placeholder 点名 / 续找 status / 软岔路口文案经 `formatCluePlainForUserDisplay` 把 URL 缩成 host/path（**不要**做成芯片）。布局 **CSS ellipsis** 仍随壳宽；**禁止**为布局固定字符数硬截标题字面；病态超长可另设安全上限。旁路 **New find** = 顶栏导航**图标**（`title`/`aria-label`；**无**可见文案；无会话时禁用）。**禁止**仅用 ✕ 表示开新找。有标题时 Narrow/Neutral placeholder **须点名标题**（en _About “…”_ / zh「围绕「…」」），避免听起来像全新搜索框。**账号身份签**（§2.5.1）与导航图标同工具行；有标题换行时签不得脱离 icon 行改跟标题同行。
 9. **会话区滚动与一键跳转（Normative · 2026-11-02 · 体验 · 已接线 · 批 V5 去圈）：** composer **浮在会话滚动区底**（四周留白；半透明毛玻璃；**扁平无抬升投影**，靠边框分区；内容可滚到壳下隐约透出；文档/`#app` 仍不滚）。内容可滚且未同时贴顶贴底时，浮底上方中央浮出**同一枚**去圈图标钮（ChatGPT 式；常态只显 icon）：箭头基态朝下＝**一键到底**，贴底后旋转 180° 朝上＝**一键置顶**（仅 icon + 随朝向切换的 `title`/`aria-label`；**无**可见文案；en _Scroll to top_ / _Scroll to bottom_）。未贴底（含读到中间）优先朝下；仅贴底时朝上；不可滚时隐藏。点「到底」恢复黏底跟随新消息；点「置顶」暂停黏底。箭头方向态允许 `rotate` 过渡；**禁止** hover/focus/active 几何变换；`prefers-reduced-motion` 下取消旋转过渡（可瞬间切朝向）。**禁止**做成第二条工具条或改召回算法。
 
@@ -2882,6 +2887,7 @@ RecallOutcomeEvent {
 | 2026-12-10     | **偏好与了解交互改版：** 每 owner 一段 canonical 常驻文本域（防抖+失焦保存）；从其他 AI 导入降为弹窗快捷入口（追加/替换）；多段幂等合并；解析器接受无列表标记行；重新提炼了解（新增/已存在标示）；导出 MD/JSON 走 canonical；旧「取消原文 / 三步向导主流程」语义删除                                                                                                          |
 | 2026-12-11     | **身份胶囊加载占位（§2.5.1）：** 未 settle 同几何槽、废除 unknown→trial；Settings 套餐行同口径；设计标准 §5.6 规则 8 + §5.6.1 枚举                                                                                                                                                                                                                                            |
 | 2026-12-11     | **用户五条建议批：** 悬停预览等宽盖邻项；Vault 类型 paint（去 leading icon）；编辑入口 `square_pen`；查找外框单层描边；身份胶囊全页顶栏统一；设计标准 v1.47 / §2.5.1                                                                                                                                                                                                          |
+| 2026-12-14     | **意外输入批 2C：** 多轮防污染（非召回不进 accumulated；细化词衰减；主题切换；连续无命中换新查找）；失败出口可点深链；宽主题浏览清 typeAnchor；云端 MCP CJK 分词 + 强证据门槛；§7.0 / §5.10.5 同步                                                                                                                                                                            |
 | 2026-12-11     | **侧边面板修正批（§2.5.1）：** 页头身份胶囊（头像+档位合并、对称 gutter、禁贴边出血）；设计标准 §6.2.12                                                                                                                                                                                                                                                                       |
 | 2026-12-10     | **偏好导入 AI 门禁 + 登录残留仅偏好桶（Slice 1 尾）：** AI 路 statementTexts 同模板 gated；无芯片默认不 keep；`ai_fallback` 诚实区分配额；残留源桶含仅 `preferences`/`portraitFacts` owner；Export/Import 可往返恢复                                                                                                                                                          |
 | 2026-12-09     | **Pro 身份渐变标识克制版（§2.5.1）：** confirmed Pro 头像静态渐变环 + 签浅渐变底深色字（`--pro-gradient` / `--pro-gradient-soft` / `--pro-on-soft`）；unknown/trial/Free 无装饰；状态信息中性同权重不变；设计标准 §6.2.12                                                                                                                                                     |

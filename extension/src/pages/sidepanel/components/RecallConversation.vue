@@ -92,6 +92,12 @@ const emit = defineEmits<{
   openAiSettings: []
   /** miss 降级：Settings 账户与同步 */
   openAccountSettings: []
+  /** 类型空：看全部收藏 → 金库 */
+  openVault: []
+  /** 连续无命中：换个新查找 */
+  startNewFind: []
+  /** 类型空：去掉类型锚再找 */
+  clearTypeRetry: []
   /** 试用额度用尽：请求登录 */
   requestSignIn: []
   /** 失败轮重试：用原线索再召回（不重复用户气泡） */
@@ -762,6 +768,39 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                 >
                   {{ segment.text }}
                 </button>
+                <button
+                  v-else-if="segment.kind === 'open_vault'"
+                  :key="`vault-${segmentIndex}`"
+                  type="button"
+                  class="assistant-turn-inline-link"
+                  :title="segment.text"
+                  :aria-label="segment.text"
+                  @click="emit('openVault')"
+                >
+                  {{ segment.text }}
+                </button>
+                <button
+                  v-else-if="segment.kind === 'start_new_find'"
+                  :key="`newfind-${segmentIndex}`"
+                  type="button"
+                  class="assistant-turn-inline-link"
+                  :title="segment.text"
+                  :aria-label="segment.text"
+                  @click="emit('startNewFind')"
+                >
+                  {{ segment.text }}
+                </button>
+                <button
+                  v-else-if="segment.kind === 'clear_type_retry'"
+                  :key="`cleartype-${segmentIndex}`"
+                  type="button"
+                  class="assistant-turn-inline-link"
+                  :title="segment.text"
+                  :aria-label="segment.text"
+                  @click="emit('clearTypeRetry')"
+                >
+                  {{ segment.text }}
+                </button>
                 <span v-else :key="`text-${segmentIndex}`">{{ segment.text }}</span>
               </template>
             </template>
@@ -1005,6 +1044,39 @@ function visibleCapNoteLabel(turn: AssistantTurn): string | null {
                   :title="segment.text"
                   :aria-label="segment.text"
                   @click="emit('openAccountSettings')"
+                >
+                  {{ segment.text }}
+                </button>
+                <button
+                  v-else-if="segment.kind === 'open_vault'"
+                  :key="`after-vault-${segmentIndex}`"
+                  type="button"
+                  class="assistant-turn-inline-link"
+                  :title="segment.text"
+                  :aria-label="segment.text"
+                  @click="emit('openVault')"
+                >
+                  {{ segment.text }}
+                </button>
+                <button
+                  v-else-if="segment.kind === 'start_new_find'"
+                  :key="`after-newfind-${segmentIndex}`"
+                  type="button"
+                  class="assistant-turn-inline-link"
+                  :title="segment.text"
+                  :aria-label="segment.text"
+                  @click="emit('startNewFind')"
+                >
+                  {{ segment.text }}
+                </button>
+                <button
+                  v-else-if="segment.kind === 'clear_type_retry'"
+                  :key="`after-cleartype-${segmentIndex}`"
+                  type="button"
+                  class="assistant-turn-inline-link"
+                  :title="segment.text"
+                  :aria-label="segment.text"
+                  @click="emit('clearTypeRetry')"
                 >
                   {{ segment.text }}
                 </button>

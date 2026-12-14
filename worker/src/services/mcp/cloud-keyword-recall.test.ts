@@ -4,8 +4,10 @@ import * as memoryItems from '../../data-access/memory-items'
 import type { MemoryItem } from '../../schemas/memory-item'
 import type { Env } from '../../types/env'
 import {
+  meetsMcpHitThreshold,
   recallCloudKeywordEvidence,
   renderMcpDetailExportMarkdown,
+  scoreMcpItem,
   tokenizeMcpClue,
   type McpCloudDetailExport
 } from './cloud-keyword-recall'
@@ -18,18 +20,75 @@ describe('tokenizeMcpClue', () => {
     expect(tokenizeMcpClue('Deploy Checklist deploy')).toEqual(['deploy', 'checklist'])
   })
 
-  test('忽略过短片段', () => {
-    expect(tokenizeMcpClue('a to i')).toEqual(['to'])
+  test('忽略过短片段与停用词', () => {
+    expect(tokenizeMcpClue('a to i')).toEqual([])
+    expect(tokenizeMcpClue('the about stuff')).toEqual([])
   })
 
   test('标点与连字符当作分隔', () => {
     expect(tokenizeMcpClue('foo-bar, baz!')).toEqual(['foo', 'bar', 'baz'])
   })
 
-  test('纯中文无线丁 token → 空数组（已知缺陷：本批不修 tokenize）', () => {
-    // 特征化：分词仅保留 [a-z0-9]{2,}；纯中文线索会得到 []，云端 MCP 因而无命中。
-    expect(tokenizeMcpClue('部署清单')).toEqual([])
-    expect(tokenizeMcpClue('找那篇关于部署的文章')).toEqual([])
+  test('纯中文线索保留主题 token（过滤「关于/东西」等停用）', () => {
+    const tokens = tokenizeMcpClue('部署清单')
+    expect(tokens).toContain('部署清单')
+    expect(tokens.some(t => t.includes('部署'))).toBe(true)
+
+    const wrapped = tokenizeMcpClue('找那篇关于部署的文章')
+    expect(wrapped.some(t => t.includes('部署'))).toBe(true)
+    expect(wrapped).not.toContain('关于')
+    expect(wrapped).not.toContain('东西')
+  })
+})
+
+describe('meetsMcpHitThreshold / scoreMcpItem', () => {
+  const base: MemoryItem = {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+    ownerId: OWNER_ID,
+    sourceLocalProfileId: PROFILE_ID,
+    type: 'text_excerpt',
+    createdAt: '2026-08-01T00:00:00.000Z',
+    updatedAt: '2026-08-05T00:00:00.000Z',
+    clues: {
+      keywords: ['deploy'],
+      tags: [],
+      entities: [],
+      summary: '',
+      openCount: 0,
+      settledCount: 0,
+      dismissCount: 0,
+      title: 'Deploy guide'
+    },
+    payload: {
+      selectedText: 'Unrelated body mentioning checklist once',
+      pageTitle: 'Deploy guide'
+    }
+  }
+
+  test('拉丁单 token 须强证据（标题/keywords）', () => {
+    const strong = scoreMcpItem(base, ['deploy'])
+    expect(meetsMcpHitThreshold(strong, 1)).toBe(true)
+
+    const weakOnly: MemoryItem = {
+      ...base,
+      clues: { ...base.clues, keywords: [], title: 'Other' },
+      payload: { selectedText: 'random deploy noise in body', pageTitle: 'Other' }
+    }
+    const weak = scoreMcpItem(weakOnly, ['deploy'])
+    // 正文命中但无强字段 → 单 token 不交付
+    expect(weak.hitCount).toBeGreaterThan(0)
+    expect(meetsMcpHitThreshold(weak, 1)).toBe(false)
+  })
+
+  test('中文主题 token 可命中', () => {
+    const zh: MemoryItem = {
+      ...base,
+      clues: { ...base.clues, keywords: ['部署'], title: '部署清单' },
+      payload: { selectedText: '部署清单第一步', pageTitle: '部署清单' }
+    }
+    const tokens = tokenizeMcpClue('部署清单')
+    const scored = scoreMcpItem(zh, tokens)
+    expect(meetsMcpHitThreshold(scored, tokens.length)).toBe(true)
   })
 })
 
@@ -113,7 +172,8 @@ describe('recallCloudKeywordEvidence', () => {
         summary: 'A manual excerpt',
         openCount: 0,
         settledCount: 0,
-        dismissCount: 0
+        dismissCount: 0,
+        title: 'Untitled note'
       },
       payload: {
         selectedText: 'Manual excerpt without source',
@@ -134,6 +194,39 @@ describe('recallCloudKeywordEvidence', () => {
         expect(item.selectedText).toBe('Manual excerpt without source')
         expect(item.pageTitle).toBe('Untitled note')
       }
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('纯中文线索命中中文标题 → 返回 pack（不再 404）', async () => {
+    const zhRow: MemoryItem = {
+      id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+      ownerId: OWNER_ID,
+      sourceLocalProfileId: PROFILE_ID,
+      type: 'text_excerpt',
+      createdAt: '2026-08-01T00:00:00.000Z',
+      updatedAt: '2026-08-05T00:00:00.000Z',
+      clues: {
+        keywords: ['部署'],
+        tags: [],
+        entities: [],
+        summary: '',
+        openCount: 0,
+        settledCount: 0,
+        dismissCount: 0,
+        title: '部署清单'
+      },
+      payload: {
+        selectedText: '部署清单第一步',
+        pageTitle: '部署清单'
+      }
+    }
+    const spy = spyOn(memoryItems, 'pullMemoryItems').mockResolvedValue([zhRow])
+    try {
+      const pack = await recallCloudKeywordEvidence({} as Env, OWNER_ID, '部署清单', 3)
+      expect(pack).not.toBeNull()
+      expect(pack!.items[0]?.id).toBe('dddddddd-dddd-4ddd-8ddd-ddddddddddd1')
     } finally {
       spy.mockRestore()
     }

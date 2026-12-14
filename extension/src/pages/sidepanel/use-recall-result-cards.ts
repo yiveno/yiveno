@@ -11,6 +11,7 @@ import {
   applyUserConfirmToConditions,
   applyUserRefuteToConditions
 } from '@/core/recall/condition-credibility'
+import { extractMissNarrowExamples } from '@/core/recall/extract-composer-narrow-examples'
 import { resolveNextRecallVisibleCount } from '@/core/recall/recall-result-visible-count'
 import type { RecallDialogState } from '@/core/recall/merge-recall-dialog-turn'
 import type { RecallOutcomeSessionState } from '@/core/recall/recall-outcome-session'
@@ -223,15 +224,57 @@ export function useRecallResultCards(
       return turn
     })
 
+    // 基于已排除候选抽细化词（禁止写死站点/原文问卷）
+    const dismissCards = [
+      ...(lastAssistant.primaryCard ? [lastAssistant.primaryCard] : []),
+      ...(lastAssistant.candidateCards ?? [])
+    ]
+    const dismissHints: string[] = []
+    for (const card of dismissCards) {
+      if (dismissHints.length >= 2) {
+        break
+      }
+      const words = extractMissNarrowExamples({
+        guessCard: {
+          title: card.title,
+          subtitle: card.subtitle,
+          ...(card.excerpt ? { excerpt: card.excerpt } : {}),
+          ...(card.note ? { note: card.note } : {})
+        },
+        clueText: outcomeSession.value.effectiveClue || ''
+      })
+      for (const word of words) {
+        if (dismissHints.length >= 2) {
+          break
+        }
+        if (!dismissHints.some(h => h.toLowerCase() === word.toLowerCase())) {
+          dismissHints.push(word)
+        }
+      }
+    }
+    const dismissText =
+      dismissHints.length > 0
+        ? t('popup_reply_after_dismiss_with_hint', dismissHints[0]!)
+        : t('popup_reply_after_dismiss')
+    const dismissSuggestions =
+      dismissHints.length > 0
+        ? dismissHints.map((word, index) => ({
+            id: `dismiss-narrow-${index}`,
+            label: t('popup_miss_narrow_chip', word),
+            value: word
+          }))
+        : undefined
+
     conversationTurns.value.push({
       id: nextTurnId(),
       role: 'assistant',
       tone: 'miss',
-      text: t('popup_reply_after_dismiss'),
+      text: dismissText,
       systemNote: t('popup_dismiss_note_all', String(ids.length)),
       contextStatus: threadFindTitleDisplay.value
         ? t('popup_session_status_continuing_threaded', threadFindTitleDisplay.value)
         : t('popup_session_status_continuing'),
+      ...(dismissSuggestions ? { suggestions: dismissSuggestions } : {}),
       allowDismiss: false
     })
 

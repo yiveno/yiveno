@@ -729,16 +729,14 @@ describe('只读 MCP 成功路径', () => {
     )
   })
 
-  test('纯中文线索 → 404 mcp_no_match（已知缺陷：tokenize 仅保留拉丁 token，本批不修）', async () => {
-    // 特征化现状：tokenizeMcpClue 用 [^a-z0-9]+ 分词，纯中文无 token → 永远无命中。
-    // 库内即便有匹配中文关键词的条目，当前云端 MCP 也会 404。禁止在本批修 tokenize。
+  test('纯中文线索命中中文标题 → 200（CJK 分词 + 强证据门槛）', async () => {
     const { env, deviceToken } = await seedAuthedEnv({
       memoryRows: [
         memoryRow({
           id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
           type: 'text_excerpt',
           keywords: ['部署'],
-          selectedText: '部署清单',
+          selectedText: '部署清单第一步',
           pageTitle: '部署清单'
         })
       ]
@@ -759,9 +757,11 @@ describe('只读 MCP 成功路径', () => {
       },
       env
     )
-    expect(response.status).toBe(404)
-    const body = (await response.json()) as { error: string }
-    expect(body.error).toBe('mcp_no_match')
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      data: { pack: { items: Array<{ id: string }> } }
+    }
+    expect(body.data.pack.items[0]?.id).toBe('dddddddd-dddd-4ddd-8ddd-ddddddddddd1')
   })
 
   test('PUT /api/account/mcp 写 KV 1/0；非法 body → 400', async () => {

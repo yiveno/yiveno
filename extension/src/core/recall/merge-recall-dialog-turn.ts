@@ -3,7 +3,11 @@
  * 本轮理解结果 refine accumulated；短补充（如 yesterday）不得冲掉 prior content。
  */
 
-import { mergeSessionConditions, type ScoredCondition } from '@/core/recall/condition-credibility'
+import {
+  mergeSessionConditions,
+  relevanceForTurnsSinceMentioned,
+  type ScoredCondition
+} from '@/core/recall/condition-credibility'
 import {
   normalizeExcludeContentTerms,
   reconcilePositiveAndExcludeTerms
@@ -18,6 +22,84 @@ import {
   type RecallBehaviorHint,
   type RecallObjectType
 } from '@/core/recall/parse-recall-clue-types'
+
+/** 主题明显切换：本轮实质内容词与 prior 无重叠时，不强行并入旧线索。 */
+export function isClearTopicSwitch(
+  accumulated: ParsedRecallClue,
+  current: ParsedRecallClue
+): boolean {
+  const currentTerms = current.contentTerms
+    .map(term => normalizeRecallText(term))
+    .filter((term): term is string => Boolean(term))
+  if (currentTerms.length < 2 && !(current.objectTypes && current.objectTypes.length > 0)) {
+    // 短补充（yesterday / 单字 refine）不当切换
+    return false
+  }
+  if (currentTerms.length === 0) {
+    return false
+  }
+  const prior = new Set(
+    accumulated.contentTerms
+      .map(term => normalizeRecallText(term))
+      .filter((term): term is string => Boolean(term))
+  )
+  if (prior.size === 0) {
+    return false
+  }
+  return !currentTerms.some(term => prior.has(term))
+}
+
+/**
+ * 按条件 lastMentionedTurn 衰减检索用 contentTerms。
+ * 超过 3 轮未再提的词 relevance&lt;0.5 → 从检索正词拿掉（条件仍保留供 boost）。
+ * 若裁完为空 → 保留本轮/最近提及词，避免误空。
+ */
+export function decayContentTermsByTurn(
+  contentTerms: readonly string[],
+  conditions: readonly ScoredCondition[],
+  currentTurn: number
+): string[] {
+  if (contentTerms.length === 0) {
+    return []
+  }
+  const mentionByTerm = new Map<string, number>()
+  for (const row of conditions) {
+    if (row.slot !== 'contentTerm' || row.active === false) {
+      continue
+    }
+    const key = normalizeRecallText(row.value)
+    if (!key) {
+      continue
+    }
+    const prev = mentionByTerm.get(key)
+    mentionByTerm.set(
+      key,
+      prev === undefined ? row.lastMentionedTurn : Math.max(prev, row.lastMentionedTurn)
+    )
+  }
+
+  const kept: string[] = []
+  const recentFallback: string[] = []
+  for (const term of contentTerms) {
+    const key = normalizeRecallText(term)
+    if (!key) {
+      continue
+    }
+    const last = mentionByTerm.get(key)
+    const turnsSince = last === undefined ? 0 : Math.max(0, currentTurn - last)
+    const relevance = relevanceForTurnsSinceMentioned(turnsSince)
+    if (relevance >= 0.5) {
+      kept.push(term)
+    }
+    if (last === undefined || last === currentTurn || turnsSince <= 1) {
+      recentFallback.push(term)
+    }
+  }
+  if (kept.length > 0) {
+    return kept
+  }
+  return recentFallback.length > 0 ? recentFallback : [...contentTerms]
+}
 
 /** 合并模式：首轮 / 澄清补充。 */
 export type RecallDialogMergeMode =
@@ -68,6 +150,8 @@ export type MergeRecallDialogTurnResult = {
   effectiveRaw: string
   /** 合并后的 A 层会话条件 */
   conditions: ScoredCondition[]
+  /** 主题明显切换：UI 应丢掉旧 prior 句 */
+  topicSwitched?: boolean
 }
 
 const MAX_PRIOR_UTTERANCES_IN_RAW = 5
@@ -148,9 +232,12 @@ export function mergeParsedRecallClues(
     turnExcludeNormalized.filter(term => priorPositiveNormalized.has(term))
   )
 
-  const contentTermsMerged = unionUniqueStrings(
-    accumulated.contentTerms,
-    current.contentTerms
+  // 主题明显切换：本轮内容词替换 prior，不强行并入旧线索
+  const topicSwitch = isClearTopicSwitch(accumulated, current)
+  const contentTermsMerged = (
+    topicSwitch
+      ? [...current.contentTerms]
+      : unionUniqueStrings(accumulated.contentTerms, current.contentTerms)
   ).filter(term => {
     const normalized = normalizeRecallText(term)
     return !normalized || !dropPositiveForTurnExclude.has(normalized)
@@ -238,17 +325,50 @@ export function mergeRecallDialogTurn(
   const currentUtterance = input.currentUtterance.trim()
   const effectiveRaw = buildEffectiveRecallRaw(input.priorUserUtterances, currentUtterance)
   const mergeMode: RecallDialogMergeMode = input.accumulated ? 'refine' : 'initial'
-  const merged = mergeParsedRecallClues(input.accumulated, input.currentParsed, effectiveRaw)
+  const topicSwitch =
+    Boolean(input.accumulated) && isClearTopicSwitch(input.accumulated!, input.currentParsed)
+  // 主题切换：有效原文只用本轮，避免旧句永久污染 filter / embed
+  const rawForMerge = topicSwitch ? currentUtterance : effectiveRaw
+  const mergedBase = mergeParsedRecallClues(
+    topicSwitch ? null : input.accumulated,
+    input.currentParsed,
+    rawForMerge
+  )
   const turnIndex = input.priorUserUtterances.length
   const nowMs = input.nowMs ?? Date.now()
+  // 主题切换：条件从本轮重算，不继承旧槽
   const conditions = mergeSessionConditions({
-    existing: input.priorConditions ?? [],
+    existing: topicSwitch ? [] : (input.priorConditions ?? []),
     incomingParsed: input.currentParsed,
-    turnIndex,
+    turnIndex: topicSwitch ? 0 : turnIndex,
     nowMs
   })
+  // 细化词按轮次衰减：久未再提的正词退出检索 contentTerms（条件 boost 仍可弱加分）
+  const decayTurn = topicSwitch ? 0 : turnIndex
+  const decayedTerms = decayContentTermsByTurn(mergedBase.contentTerms, conditions, decayTurn)
+  const merged =
+    decayedTerms.length === mergedBase.contentTerms.length &&
+    decayedTerms.every((term, index) => term === mergedBase.contentTerms[index])
+      ? mergedBase
+      : ParsedRecallClueSchema.parse({
+          ...mergedBase,
+          contentTerms: decayedTerms,
+          confidence: resolveRecallClueConfidence({
+            hasTime: Boolean(mergedBase.timeRange),
+            hasObject: Boolean(mergedBase.objectTypes && mergedBase.objectTypes.length > 0),
+            hasBehavior: Boolean(mergedBase.behaviorHints && mergedBase.behaviorHints.length > 0),
+            hasNote: mergedBase.noteHint === true,
+            hasContent: decayedTerms.length > 0
+          })
+        })
 
-  return { merged, mergeMode, effectiveRaw, conditions }
+  return {
+    merged,
+    mergeMode,
+    effectiveRaw: topicSwitch ? currentUtterance : effectiveRaw,
+    conditions,
+    ...(topicSwitch ? { topicSwitched: true as const } : {})
+  }
 }
 
 /** 从候选列表硬排除本会话已否定的 id。 */

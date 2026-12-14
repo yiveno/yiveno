@@ -1063,7 +1063,7 @@
     }
   },
   "popup_reply_after_dismiss": {
-    "message": "Okay, let's try a different angle. Add the site, a quote, or something you wrote."
+    "message": "Okay — those are out. What still sticks with you from what you meant?"
   },
   "popup_followup_miss_constrained_empty": {
     "message": "Nothing in your vault matches that time and type. If the day might be wrong, try another time."
@@ -4870,5 +4870,14 @@
   },
   "settings_chrome_bookmark_sync_progress_unknown": {
     "message": "Following bookmarks…"
+  },
+  "popup_reply_miss_consecutive": {
+    "message": "Still nothing close. Want to start a new find instead?"
+  },
+  "popup_miss_exit_start_new_find": {
+    "message": "Start a new find"
+  },
+  "popup_reply_after_dismiss_with_hint": {
+    "message": "Okay — those are out. Try adding “$1”."
   }
 }

@@ -247,6 +247,45 @@ describe('resolveMissAssistantCopy · vault_empty', () => {
   })
 })
 
+describe('resolveMissAssistantCopy · constrained_none 类型空深链', () => {
+  beforeEach(() => {
+    setUiLocaleCatalogForTests('en', {
+      framing_object_song: { message: 'songs' },
+      popup_followup_miss_type_empty: { message: 'Nothing related to that $1 in your vault.' },
+      popup_followup_miss_type_empty_exit_change_type: { message: 'Try another type' },
+      popup_followup_miss_type_empty_exit_browse_all: { message: 'Browse everything you saved' },
+      popup_followup_miss_constrained_empty: {
+        message: 'Nothing in your vault matches that time and type.'
+      }
+    })
+  })
+
+  it('仅类型硬门空 → 可点换类型 / 看全部收藏深链', () => {
+    const { resolveMissAssistantCopy } = useRecallOutcomeSession({
+      bookmarkFuel: ref('sync_off'),
+      bookmarkCount: ref(null),
+      unsyncedBookmarkCount: ref(null),
+      recallTelemetry: {
+        recordUserConfirmed: vi.fn()
+      } as never,
+      onCompleteNewFindSession: vi.fn()
+    })
+
+    const copy = resolveMissAssistantCopy({
+      emptyKind: 'constrained_none',
+      hasRelatedGuess: false,
+      vault: 'ready',
+      clue: 'a song',
+      typeAnchor: 'song',
+      hasTimeConstraint: false
+    })
+
+    expect(copy.text).toContain('songs')
+    expect(copy.textSegments?.some(s => s.kind === 'clear_type_retry')).toBe(true)
+    expect(copy.textSegments?.some(s => s.kind === 'open_vault')).toBe(true)
+  })
+})
+
 describe('resolveMissAssistantCopy · low_relevance_abstain', () => {
   const ABSTAIN =
     'A few saves share some of those words, but none match the topic you mean. Try naming what it was about — a title, a site, or the main idea.'

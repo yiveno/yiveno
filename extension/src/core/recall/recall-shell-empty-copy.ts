@@ -27,7 +27,7 @@ export type RecallShellBookmarkFuel =
   | 'importing' // 已开且同步首次全量进行中
   | 'sync_on_empty' // 已开但库仍空
 
-/** 空态正文片段：可内嵌「打开 Settings 书签同步 / 帮助区」等链接。 */
+/** 空态正文片段：可内嵌「打开 Settings 书签同步 / 帮助区 / 金库 / 新找」等链接。 */
 export type RecallShellTextSegment =
   | { kind: 'text'; text: string }
   | { kind: 'open_bookmark_sync_settings'; text: string }
@@ -35,6 +35,9 @@ export type RecallShellTextSegment =
   | { kind: 'open_ai_settings'; text: string }
   | { kind: 'open_account_settings'; text: string }
   | { kind: 'open_help_settings'; text: string }
+  | { kind: 'open_vault'; text: string } // 看全部收藏 → 金库
+  | { kind: 'start_new_find'; text: string } // 换个新查找 → New find
+  | { kind: 'clear_type_retry'; text: string } // 换个类型 → 去掉类型锚再找
 
 export interface RecallShellEmptyCopy {
   title: string

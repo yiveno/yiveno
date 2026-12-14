@@ -83,7 +83,10 @@ import {
 } from '@/infrastructure/storage/voice-recall-handoff-storage'
 import { pickVoiceRecallOpenCandidate } from '@/core/recall/pick-voice-recall-open-candidate'
 import type { RecallResult } from '@/core/recall/recall-result'
-import { openExtensionReviewPage } from '@/infrastructure/browser/extension-pages'
+import {
+  openExtensionReviewPage,
+  openExtensionVaultPage
+} from '@/infrastructure/browser/extension-pages'
 import {
   downloadLocalMemoryBackup,
   localMemoryBackupFilename
@@ -352,6 +355,8 @@ const dialogState = ref<RecallDialogState>({
   dismissedIds: [],
   conditions: []
 })
+/** 连续真实召回无命中轮次（闲聊/危机不计）；≥2 提示换新查找。 */
+const consecutiveRecallMissCount = ref(0)
 
 /** handleCompleteNewFindSession 定义前占位；定义后改写，供出口条回调。 */
 let completeNewFindSessionFn: (reason: string) => void | Promise<void> = () => {}
@@ -703,6 +708,7 @@ async function completeNewFindSession(reason: string): Promise<void> {
     dismissedIds: [],
     conditions: []
   }
+  consecutiveRecallMissCount.value = 0
   resetOutcomeSession()
   recallTelemetry.clearActiveTask()
   conversationTurns.value = []
@@ -1265,9 +1271,14 @@ async function runRecall(
       return
     }
 
-    // 成功且有合并 parsed 时推进会话（噪音拒绝无 parsed，不污染 prior）
+    // 成功且有合并 parsed 时推进会话（噪音拒绝 / 非召回无 parsed，不污染 prior）
     // markRaw：避免 topic.embedding（Float32Array）被 deep reactive，跟进轮次才能 sendMessage
-    if (response.result.parsed) {
+    const nonRecallEmptyKind =
+      response.result.emptyKind === 'chitchat' ||
+      response.result.emptyKind === 'rejected_noise' ||
+      response.result.emptyKind === 'crisis_support' ||
+      response.result.emptyKind === 'portrait_inspect'
+    if (response.result.parsed && !nonRecallEmptyKind) {
       // exhausted：保留计数，下一句「换一个」重复到顶文案（不循环回头）；其它行为空态仍清零
       // 已展示位数 = 本轮起点 + 本轮实际展示张数（下一批从其后接着，不按 +1 滑窗）
       const behaviorShownThisRound =
@@ -1281,8 +1292,12 @@ async function runRecall(
               response.result.emptyKind === 'behavior_topic_unsupported'
             ? 0
             : (dialogState.value.behaviorShownCount ?? 0)
+      // 主题切换：prior 只留本轮句，避免旧线索继续拼进下一轮
+      const nextPriors = response.result.threadTopicSwitched
+        ? [trimmed]
+        : [...priorUserUtterances, trimmed].slice(-5)
       dialogState.value = {
-        priorUserUtterances: [...priorUserUtterances, trimmed].slice(-5),
+        priorUserUtterances: nextPriors,
         accumulated: markAccumulatedForDialogState(response.result.parsed),
         dismissedIds,
         conditions: response.result.conditions ?? [],
@@ -1315,6 +1330,7 @@ async function runRecall(
         : {}
 
     if (response.result.outcome === 'top_pick' || response.result.outcome === 'need_a_clue') {
+      consecutiveRecallMissCount.value = 0
       outcomeSession.value = {
         ...outcomeSession.value,
         effectiveClue: highlightClue,
@@ -1327,9 +1343,10 @@ async function runRecall(
       response.result.emptyKind === 'chitchat' ||
       response.result.emptyKind === 'crisis_support' ||
       response.result.emptyKind === 'portrait_inspect' ||
-      response.result.emptyKind === 'vault_empty'
+      response.result.emptyKind === 'vault_empty' ||
+      response.result.emptyKind === 'rejected_noise'
     ) {
-      // 闲聊 / 危机 / 画像 / 空库门禁：不是一次没找到的 recall，不计入 no_match 结算
+      // 闲聊 / 危机 / 画像 / 空库 / 噪音：不是一次没找到的 recall，不计入连续无命中
       outcomeSession.value = {
         ...outcomeSession.value,
         effectiveClue: highlightClue,
@@ -1337,6 +1354,7 @@ async function runRecall(
         dismissedPending: false
       }
     } else {
+      consecutiveRecallMissCount.value += 1
       outcomeSession.value = {
         ...outcomeSession.value,
         effectiveClue: highlightClue,
@@ -1513,11 +1531,15 @@ async function runRecall(
       const understandingEcho = resolveUnderstandingEchoChips(response.result.parsed)
       const omitUnderstood = Boolean(understandingEcho)
       const missFacts = response.result.recallFraming?.facts
-      // 空库燃料文案含「导入」深链时优先，避免 Framing 盖掉可点链接
-      const emptyFuelSegments = missFallback.textSegments
-      const preferEmptyFuelCopy = Boolean(emptyFuelSegments)
+      // 可点深链（空库燃料 / 类型空出口等）优先，避免 Framing 盖掉
+      const missActionSegments = missFallback.textSegments
+      const preferSegmentCopy = Boolean(missActionSegments)
       // rules_fallback 空结果：优先用「简化理解后仍无邻域」正文，避免 Framing/默认 miss 盖掉诚实归因
-      const missReply = preferEmptyFuelCopy
+      let missReply: {
+        text: string
+        textSegments?: typeof missActionSegments
+        recallFramingFacts?: NonNullable<typeof missFacts>
+      } = preferSegmentCopy
         ? missFallback
         : usedRulesFallback
           ? missFallback
@@ -1532,6 +1554,23 @@ async function runRecall(
                   recallFramingFacts: response.result.recallFraming.facts
                 }
               : missFallback
+      // 连续两轮真实无命中：主动问是否换新查找 + 可点出口
+      if (consecutiveRecallMissCount.value >= 2) {
+        const newFindLabel = t('popup_miss_exit_start_new_find')
+        const consecutiveBody = t('popup_reply_miss_consecutive')
+        const segments = [
+          ...(missReply.textSegments ?? [{ kind: 'text' as const, text: `${missReply.text} ` }]),
+          { kind: 'text' as const, text: ` ${consecutiveBody} ` },
+          { kind: 'start_new_find' as const, text: newFindLabel }
+        ]
+        missReply = {
+          text: segments.map(s => s.text).join(''),
+          textSegments: segments,
+          ...('recallFramingFacts' in missReply && missReply.recallFramingFacts !== undefined
+            ? { recallFramingFacts: missReply.recallFramingFacts }
+            : {})
+        }
+      }
       const relatedGuessCard = relatedGuess
         ? toMatchCard(relatedGuess, highlightClue, { rank: 0 })
         : null
@@ -1565,7 +1604,7 @@ async function runRecall(
           id: nextTurnId(),
           tone: 'miss',
           text: missReply.text,
-          ...(emptyFuelSegments && preferEmptyFuelCopy ? { textSegments: emptyFuelSegments } : {}),
+          ...(missReply.textSegments ? { textSegments: missReply.textSegments } : {}),
           ...contextStatusFields,
           ...deeperReadingTipFields,
           ...trialSignInFields,
@@ -1700,6 +1739,39 @@ async function openDailyReview(): Promise<void> {
   } finally {
     dailyReviewBusy.value = false
   }
+}
+
+/** 类型空出口：看全部收藏 → 金库 */
+async function handleOpenVaultFromMiss(): Promise<void> {
+  try {
+    await openExtensionVaultPage()
+  } catch {
+    handleNavigateError(t('error_open_vault'))
+  }
+}
+
+/** 类型空出口：去掉类型锚，用剩余内容词再找 */
+function handleClearTypeRetry(): void {
+  const acc = dialogState.value.accumulated
+  const terms = (acc?.contentTerms ?? []).filter(Boolean)
+  const nextClue =
+    terms.length > 0
+      ? terms.join(' ')
+      : (outcomeSession.value.effectiveClue || lastSentClue.value || '').trim()
+  if (!nextClue) {
+    return
+  }
+  if (acc) {
+    const { typeAnchor: _dropAnchor, objectTypes: _dropTypes, ...rest } = acc
+    dialogState.value = {
+      ...dialogState.value,
+      accumulated: markAccumulatedForDialogState({
+        ...rest,
+        contentTerms: terms.length > 0 ? terms : acc.contentTerms
+      })
+    }
+  }
+  autoSubmitPrefillClue(nextClue)
 }
 
 async function handleSendTurn(
@@ -2409,6 +2481,9 @@ onUnmounted(() => {
           @open-behavior-import-settings="handleOpenBehaviorImportSettings"
           @open-ai-settings="handleOpenAiSettings"
           @open-account-settings="handleOpenAccountSettings"
+          @open-vault="handleOpenVaultFromMiss"
+          @start-new-find="startNewFindSession"
+          @clear-type-retry="handleClearTypeRetry"
           @request-sign-in="handleRequestSignInFromRecall"
           @retry-turn="handleRetryTurn"
         />
