@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  createBookmarkMemoryItem,
+  createTextExcerptMemoryItem
+} from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { VAULT_SYNTHETIC_BOOKMARK_OWNER_ID } from '@/core/memory/vault-asset-union'
 import {
   buildExcerptVaultListRows,
   collectBookmarkExportableMemoryIds
@@ -50,6 +55,43 @@ describe('vault-excerpt-list-rows', () => {
       { kind: 'bookmark' }
     ])
     expect(ids).toEqual(['a'])
+  })
+
+  it('平铺 href：入库书签 → detail type=bookmark；合成 → 原 URL；摘录 → detail type=excerpt', () => {
+    const stored = createBookmarkMemoryItem({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      now: () => '2026-07-22T06:00:00.000Z',
+      payload: { title: 'Stored', url: 'https://example.com/stored' }
+    })
+    const synthetic = createBookmarkMemoryItem({
+      ownerId: VAULT_SYNTHETIC_BOOKMARK_OWNER_ID,
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      now: () => '2026-07-22T06:00:00.000Z',
+      payload: { title: 'Chrome only', url: 'https://example.com/chrome-only' }
+    })
+    const excerpt = createTextExcerptMemoryItem({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      sourceLocalProfileId: '22222222-2222-4222-8222-222222222222',
+      now: () => '2026-07-22T06:00:00.000Z',
+      payload: {
+        selectedText: 'hello',
+        sourceUrl: 'https://example.com/ex',
+        pageTitle: 'Ex'
+      }
+    })
+    const [storedRow, syntheticRow, excerptRow] = buildExcerptVaultListRows([
+      stored,
+      synthetic,
+      excerpt
+    ])
+    expect(storedRow?.href).toContain('type=bookmark')
+    expect(storedRow?.href).toContain(stored.id)
+    expect(storedRow?.sourceUrl).toBe('https://example.com/stored')
+    expect(syntheticRow?.href).toBe('https://example.com/chrome-only')
+    expect(syntheticRow?.chromeOnly).toBe(true)
+    expect(excerptRow?.href).toContain('type=excerpt')
+    expect(excerptRow?.href).toContain(excerpt.id)
   })
 
   it('手动无来源：无 sourceUrl/domain；有 sourceLabel 写入行', () => {

@@ -7,7 +7,11 @@ import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
 
-import type { MemoryItem, TextExcerptMemoryItem } from '@/core/memory/memory-item'
+import type {
+  BookmarkMemoryItem,
+  MemoryItem,
+  TextExcerptMemoryItem
+} from '@/core/memory/memory-item'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
 import { getUILanguage, t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
@@ -25,6 +29,7 @@ import AppToastHost from '@/infrastructure/ui/AppToastHost.vue'
 import { useAppToast } from '@/infrastructure/ui/use-app-toast'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { detectMarkdown } from '@/core/excerpt-format/detect-markdown'
+import { buildDetailBookmarkOpenTraceLabel } from '@/pages/detail/detail-bookmark-open-trace'
 import { readDetailSkeletonKindFromLocation } from '@/pages/detail/detail-skeleton-kind'
 import {
   resolveDetailSubtitleKey,
@@ -69,6 +74,11 @@ const excerpt = computed((): TextExcerptMemoryItem | null => {
   return current?.type === 'text_excerpt' ? current : null
 })
 
+const bookmark = computed((): BookmarkMemoryItem | null => {
+  const current = item.value
+  return current?.type === 'bookmark' ? current : null
+})
+
 const autoExtractEntry = ref<AutoExtractIndexEntry | null>(null)
 
 const showExtractedBadge = computed(() => {
@@ -92,7 +102,8 @@ const reserveExtractedBadgeSlot = computed(() => {
   })
 })
 
-const noteText = computed(() => excerpt.value?.clues.note?.trim() || '')
+/** 附注：摘录与书签共用当前 item 的 clues.note。 */
+const noteText = computed(() => item.value?.clues.note?.trim() || '')
 
 /** 正文是否按 Markdown 排版（显示层；不改 selectedText）。 */
 const excerptLooksMarkdown = computed(() => {
@@ -131,11 +142,8 @@ const showOpenSource = computed(() => {
   return Boolean(url && isOpenableExternalSourceUrl(url))
 })
 
-const createdAtLabel = computed(() => {
-  const raw = excerpt.value?.createdAt
-  if (!raw) {
-    return ''
-  }
+/** 详情时间展示口径（摘录 createdAt / 书签收藏时间 / 最近打开共用）。 */
+function formatDetailDateTime(raw: string): string {
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) {
     return raw
@@ -146,6 +154,38 @@ const createdAtLabel = computed(() => {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
+  })
+}
+
+const createdAtLabel = computed(() => {
+  const raw = excerpt.value?.createdAt
+  if (!raw) {
+    return ''
+  }
+  return formatDetailDateTime(raw)
+})
+
+/** 书签收藏时间：payload.chromeCreatedAt 优先，否则 createdAt。 */
+const bookmarkSavedAtLabel = computed(() => {
+  const current = bookmark.value
+  if (!current) {
+    return ''
+  }
+  const raw = current.payload.chromeCreatedAt?.trim() || current.createdAt
+  return formatDetailDateTime(raw)
+})
+
+/** 书签行为痕迹：openCount>0 或 lastOpenedAt 才显示。 */
+const bookmarkOpenTraceLabel = computed(() => {
+  const current = bookmark.value
+  if (!current) {
+    return null
+  }
+  return buildDetailBookmarkOpenTraceLabel({
+    openCount: current.clues.openCount ?? 0,
+    lastOpenedAt: current.clues.lastOpenedAt,
+    formatOpenedAt: formatDetailDateTime,
+    t
   })
 })
 
@@ -189,13 +229,18 @@ async function loadDetail() {
     }
 
     item.value = response.item
-    if (response.item.type === 'text_excerpt') {
+    if (response.item.type === 'bookmark') {
+      // 进书签详情本身不记 openCount；点「打开书签」才记
+      viewState.value = 'ready'
+      autoExtractEntry.value = null
+    } else if (response.item.type === 'text_excerpt') {
       viewState.value = 'ready'
       void refreshDetailAutoExtractBadge(response.item)
       void recordMemoryOpen({ id: response.item.id }).catch(() => {
         // 忽略：打开记录失败不影响详情展示
       })
     } else {
+      // 未知类型才 wrong_type
       viewState.value = 'wrong_type'
       autoExtractEntry.value = null
     }
@@ -342,7 +387,7 @@ onBeforeUnmount(() => {
 })
 
 async function saveNote(): Promise<void> {
-  const current = excerpt.value
+  const current = item.value
   if (!current || noteSaving.value) {
     return
   }
@@ -371,6 +416,18 @@ async function saveNote(): Promise<void> {
   } finally {
     noteSaving.value = false
   }
+}
+
+/** 书签详情：先记 openCount，再开原页新标签。 */
+function openBookmarkOriginal(): void {
+  const current = bookmark.value
+  if (!current) {
+    return
+  }
+  void recordMemoryOpen({ id: current.id }).catch(() => {
+    // 忽略：打开记录失败不影响导航
+  })
+  window.open(current.payload.url, '_blank', 'noopener,noreferrer')
 }
 
 onMounted(() => {
@@ -417,13 +474,13 @@ onMounted(() => {
 
       <template v-if="viewState === 'loading'">
         <p class="detail-visually-hidden" role="status">{{ t('detail_loading') }}</p>
-        <!-- DEF-22：type=bookmark 不挂摘录工具栏/正文（ready 为 wrong_type 空态）；摘录壳镜像 ready -->
+        <!-- DEF-22：type=bookmark 不挂摘录工具栏/正文；骨架镜像书签 ready 几何 -->
         <article
           v-if="detailSkeletonKind === 'bookmark'"
           class="detail-article detail-pending detail-pending--bookmark"
           aria-hidden="true"
         >
-          <!-- DEF-23：loading 镜像 ready——pageTitle 单行 + 元信息第二行 -->
+          <!-- DEF-23：loading 镜像 ready——标题单行 + 元信息第二行 -->
           <div class="detail-meta-stack">
             <div class="detail-page-row">
               <span class="detail-value-slot detail-value-slot--page" />
@@ -431,12 +488,31 @@ onMounted(() => {
             <div class="detail-meta">
               <span class="detail-type">{{ t('type_label_bookmark') }}</span>
               <span class="detail-value-slot detail-value-slot--domain" />
+              <span class="detail-value-slot detail-value-slot--time" />
             </div>
           </div>
+
+          <p class="detail-bookmark-index-only">{{ t('detail_bookmark_index_only') }}</p>
+
+          <section class="detail-note" :aria-label="t('detail_note_label')">
+            <div class="detail-note-head">
+              <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+              <AppIconButton
+                type="button"
+                disabled
+                :title="t('detail_note_add_aria')"
+                :aria-label="t('detail_note_add_aria')"
+              >
+                <AppIcon name="edit_note" size="20px" />
+              </AppIconButton>
+            </div>
+            <div class="detail-value-slot detail-value-slot--note" />
+          </section>
+
           <div class="detail-actions">
             <div class="detail-actions-primary">
-              <AppButton type="button" variant="outlined" disabled>
-                <AppIcon name="open_in_new" size="16px" />
+              <AppButton type="button" variant="filled" disabled>
+                <AppIcon name="open_in_new" size="18px" />
                 {{ t('detail_open_bookmark') }}
               </AppButton>
             </div>
@@ -615,23 +691,97 @@ onMounted(() => {
 
       <AppEmptyState
         v-else-if="viewState === 'wrong_type' && item"
-        icon="bookmark"
+        icon="circle_alert"
         :title="t('detail_wrong_type_title')"
         :description="t('detail_wrong_type_body')"
-      >
-        <template v-if="item.type === 'bookmark'" #action>
-          <AppButton
-            :href="item.payload.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            :title="t('detail_open_bookmark')"
-            variant="outlined"
-          >
-            <AppIcon name="open_in_new" size="16px" />
-            {{ t('detail_open_bookmark') }}
-          </AppButton>
-        </template>
-      </AppEmptyState>
+      />
+
+      <article v-else-if="viewState === 'ready' && bookmark" class="detail-article">
+        <div class="detail-meta-stack">
+          <div class="detail-page-row">
+            <span class="detail-page" :title="bookmark.payload.title.trim() || undefined">
+              {{ bookmark.payload.title.trim() || '\u00a0' }}
+            </span>
+          </div>
+          <div class="detail-meta">
+            <span class="detail-type">{{ t('type_label_bookmark') }}</span>
+            <span v-if="bookmark.payload.domain" class="detail-domain">{{
+              bookmark.payload.domain
+            }}</span>
+            <span v-if="bookmarkSavedAtLabel" class="detail-time">{{ bookmarkSavedAtLabel }}</span>
+          </div>
+        </div>
+
+        <p class="detail-bookmark-index-only">{{ t('detail_bookmark_index_only') }}</p>
+
+        <section class="detail-note" :aria-label="t('detail_note_label')">
+          <div class="detail-note-head">
+            <h2 class="detail-note-label">{{ t('detail_note_label') }}</h2>
+            <AppIconButton
+              v-if="!noteEditing"
+              type="button"
+              :title="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
+              :aria-label="noteText ? t('detail_note_edit_aria') : t('detail_note_add_aria')"
+              @click="startNoteEdit($event)"
+            >
+              <AppIcon name="edit_note" size="20px" />
+            </AppIconButton>
+          </div>
+
+          <template v-if="noteEditing">
+            <AppTextarea
+              :id="NOTE_TEXTAREA_ID"
+              v-model="noteDraft"
+              :maxlength="NOTE_MAX_LENGTH"
+              :placeholder="t('selection_toolbar_note_placeholder')"
+              :disabled="noteSaving"
+              :aria-label="t('detail_note_label')"
+            />
+            <p v-if="noteError" class="detail-inline-error" role="alert">{{ noteError }}</p>
+            <AppButtonGroup class="detail-note-actions" justify="end">
+              <AppButton
+                type="button"
+                variant="outlined"
+                :disabled="noteSaving"
+                @click="cancelNoteEdit"
+              >
+                {{ t('common_cancel') }}
+              </AppButton>
+              <AppButton
+                type="button"
+                variant="filled"
+                :busy="noteSaving"
+                :busy-label="t('selection_toolbar_note_saving')"
+                @click="saveNote"
+              >
+                {{ t('selection_toolbar_note_save') }}
+              </AppButton>
+            </AppButtonGroup>
+          </template>
+          <p v-else-if="noteText" class="detail-note-body">{{ noteText }}</p>
+          <p v-else class="detail-note-empty">{{ t('detail_note_empty') }}</p>
+        </section>
+
+        <p v-if="bookmarkOpenTraceLabel" class="detail-bookmark-open-trace">
+          {{ bookmarkOpenTraceLabel }}
+        </p>
+
+        <p v-if="errorMessage" class="detail-inline-error" role="alert">{{ errorMessage }}</p>
+
+        <div class="detail-actions">
+          <div class="detail-actions-primary">
+            <AppButton
+              type="button"
+              :title="t('detail_open_bookmark')"
+              variant="filled"
+              @click="openBookmarkOriginal"
+            >
+              <AppIcon name="open_in_new" size="18px" />
+              {{ t('detail_open_bookmark') }}
+            </AppButton>
+          </div>
+        </div>
+      </article>
 
       <article v-else-if="viewState === 'ready' && excerpt" class="detail-article">
         <!-- DEF-23：pageTitle 独立单行 ellipsis；类型/来源/域名/时间/提炼固定第二行 -->
@@ -1182,5 +1332,19 @@ onMounted(() => {
 }
 
 .detail-delete {
+}
+
+.detail-bookmark-index-only {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
+}
+
+.detail-bookmark-open-trace {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-relaxed);
+  color: var(--on-surface-muted);
 }
 </style>

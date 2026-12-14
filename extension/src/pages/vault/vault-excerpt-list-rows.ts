@@ -3,10 +3,10 @@ import type { MemoryItem } from '@/core/memory/memory-item'
 import type { SupportedMemoryItemType } from '@/core/memory/memory-item-type'
 import { isVaultSyntheticBookmarkItem } from '@/core/memory/vault-asset-union'
 import { resolveTextExcerptSource } from '@/core/memory/text-excerpt-source'
-import { getMemoryItemOpenHref } from '@/core/recall/memory-open-href'
 import { getMemoryItemDisplay } from '@/core/recall/recall-result'
 import { formatVaultSavedAt } from '@/infrastructure/i18n/format-vault-saved-at'
 import { t } from '@/infrastructure/i18n/t'
+import { resolveVaultExcerptListRowHref } from '@/pages/vault/vault-bookmark-detail-href'
 
 /** 金库资产流虚拟行（摘录 / 书签平铺；展示字段预计算）。 */
 export interface ExcerptVaultListRow {
@@ -73,7 +73,8 @@ export function buildExcerptVaultListRows(items: readonly MemoryItem[]): Excerpt
       subtitle: display.subtitle,
       excerpt: display.excerpt ?? null,
       note: item.clues.note?.trim() || null,
-      href: getMemoryItemOpenHref(item, { detailPageUrl }),
+      // Vault 平铺专用：入库书签进详情；Recall 仍走 getMemoryItemOpenHref
+      href: resolveVaultExcerptListRowHref(item, detailPageUrl),
       savedAt,
       savedAtLabel: formatVaultSavedAt(savedAt),
       updatedAt: item.updatedAt,

@@ -2516,6 +2516,15 @@
   "vault_bookmark_unsynced": {
     "message": "Not in memory"
   },
+  "vault_bookmark_title_open_aria": {
+    "message": "Open original page: $1",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Retention notes"
+      }
+    }
+  },
   "vault_folder_unnamed": {
     "message": "Unnamed folder"
   },
@@ -2719,13 +2728,34 @@
     "message": "Retry"
   },
   "detail_wrong_type_title": {
-    "message": "This is a bookmark, not an excerpt"
+    "message": "This item can’t be shown here"
   },
   "detail_wrong_type_body": {
-    "message": "Bookmarks open the original page. Use the link below to go there."
+    "message": "This memory type isn’t supported on this page. Open it again from your vault."
   },
   "detail_open_bookmark": {
     "message": "Open bookmark"
+  },
+  "detail_bookmark_index_only": {
+    "message": "Only index info is saved here—the original page content isn’t stored."
+  },
+  "detail_bookmark_open_count": {
+    "message": "Opened $1 times",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "detail_bookmark_last_opened": {
+    "message": "Last opened $1",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Jun 1, 2026"
+      }
+    }
   },
   "detail_type_excerpt": {
     "message": "Text excerpt"

@@ -2513,6 +2513,15 @@
   "vault_bookmark_unsynced": {
     "message": "未进入记忆"
   },
+  "vault_bookmark_title_open_aria": {
+    "message": "打开原网页：$1",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "留存笔记"
+      }
+    }
+  },
   "vault_folder_unnamed": {
     "message": "未命名文件夹"
   },
@@ -2716,13 +2725,34 @@
     "message": "重试"
   },
   "detail_wrong_type_title": {
-    "message": "这是书签，不是摘录"
+    "message": "这里打不开这类条目"
   },
   "detail_wrong_type_body": {
-    "message": "书签会打开原页面。用下方链接前往。"
+    "message": "这个页面还不支持这类记忆。请从金库再打开一次。"
   },
   "detail_open_bookmark": {
     "message": "打开书签"
+  },
+  "detail_bookmark_index_only": {
+    "message": "这里只存了索引信息，原页内容没有存进来。"
+  },
+  "detail_bookmark_open_count": {
+    "message": "打开过 $1 次",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "detail_bookmark_last_opened": {
+    "message": "最近打开 $1",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "2026年6月1日"
+      }
+    }
   },
   "detail_type_excerpt": {
     "message": "文本摘录"

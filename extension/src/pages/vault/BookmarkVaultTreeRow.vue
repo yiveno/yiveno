@@ -12,6 +12,10 @@ import AppVaultItemFavicon from '@/infrastructure/ui/AppVaultItemFavicon.vue'
 import VaultHighlightText from '@/infrastructure/ui/VaultHighlightText.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import { resolveBookmarkActivateAction } from '@/pages/vault/bookmark-vault-activate'
+import {
+  buildVaultBookmarkDetailHref,
+  resolveVaultBookmarkCardActivate
+} from '@/pages/vault/vault-bookmark-detail-href'
 import { buildVaultCardActivateAriaLabel } from '@/pages/vault/vault-card-activate-aria-label'
 import type { VaultHoverDetailFields } from '@/pages/vault/vault-item-hover-detail'
 
@@ -121,6 +125,14 @@ const bookmarkActivateAriaLabel = computed(() => {
   })
 })
 
+/** 标题链接 aria：动态含标题。 */
+const bookmarkTitleLinkAriaLabel = computed(() => {
+  if (props.row.kind !== 'bookmark') {
+    return ''
+  }
+  return t('vault_bookmark_title_open_aria', [bookmarkTitleDisplay.value || props.row.url || ''])
+})
+
 function handleToggleFolder() {
   if (props.row.kind !== 'folder') {
     return
@@ -136,6 +148,22 @@ function openExtractDetail(event: Event): void {
     return
   }
   window.open(href, '_blank', 'noopener,noreferrer')
+}
+
+/** 标题链点击：只记 openCount，不触发卡主激活（原生 a 开原页）。 */
+function handleBookmarkTitleLinkClick(): void {
+  if (props.row.kind !== 'bookmark' || !props.row.url) {
+    return
+  }
+  const memoryItemId = props.row.memoryItemId
+  if (!memoryItemId) {
+    return
+  }
+  emit('openBookmark', {
+    url: props.row.url,
+    navigate: false,
+    memoryItemId
+  })
 }
 
 function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
@@ -165,10 +193,21 @@ function handleBookmarkActivate(event: MouseEvent | KeyboardEvent) {
   }
 
   event.preventDefault()
+  const target = resolveVaultBookmarkCardActivate({
+    memoryItemId,
+    url: props.row.url
+  })
+  if (target.kind === 'detail') {
+    const detailHref = buildVaultBookmarkDetailHref(
+      chrome.runtime.getURL('detail.html'),
+      target.memoryItemId
+    )
+    window.open(detailHref, '_blank', 'noopener,noreferrer')
+    return
+  }
   emit('openBookmark', {
-    url: props.row.url,
-    navigate: true,
-    ...(memoryItemId ? { memoryItemId } : {})
+    url: target.url,
+    navigate: true
   })
 }
 
@@ -289,9 +328,17 @@ function onBookmarkTreeKeydown(event: KeyboardEvent): void {
       </template>
       <template #title>
         <span class="lib-item-title-with-flag">
-          <span class="lib-item-title lib-item-title--single-line">
+          <a
+            class="lib-item-title lib-item-title--single-line lib-item-title--link"
+            :href="row.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            tabindex="-1"
+            :aria-label="bookmarkTitleLinkAriaLabel"
+            @click="handleBookmarkTitleLinkClick"
+          >
             <VaultHighlightText :text="bookmarkTitleDisplay" :terms="highlightTerms" />
-          </span>
+          </a>
           <span v-if="showUnsyncedFlags && !row.memoryItemId" class="lib-item-flag">{{
             t('vault_bookmark_unsynced')
           }}</span>

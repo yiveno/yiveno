@@ -100,6 +100,10 @@ import {
   type AutoExtractIndexEntry
 } from '@/pages/vault/vault-auto-extract-index'
 import {
+  buildVaultBookmarkDetailHref,
+  resolveVaultBookmarkCardActivate
+} from '@/pages/vault/vault-bookmark-detail-href'
+import {
   buildExcerptVaultListRows,
   collectBookmarkExportableMemoryIds,
   type ExcerptVaultListRow
@@ -692,7 +696,13 @@ function handleToggleDetailExportSelection(id: string): void {
 
 function handleVaultRowActivate(
   event: MouseEvent | KeyboardEvent,
-  row: { id: string; href: string; kind?: string; chromeOnly?: boolean }
+  row: {
+    id: string
+    href: string
+    kind?: string
+    chromeOnly?: boolean
+    sourceUrl?: string
+  }
 ): void {
   if (detailExportMode.value) {
     event.preventDefault()
@@ -703,6 +713,23 @@ function handleVaultRowActivate(
     return
   }
   event.preventDefault()
+  // 入库书签 → 详情（不记 open）；合成 chromeOnly → 直开原 URL；摘录 → href 详情
+  if (row.kind === 'bookmark') {
+    const target = resolveVaultBookmarkCardActivate({
+      memoryItemId: row.chromeOnly === true ? undefined : row.id,
+      url: row.sourceUrl || row.href
+    })
+    if (target.kind === 'detail') {
+      window.open(
+        buildVaultBookmarkDetailHref(chrome.runtime.getURL('detail.html'), target.memoryItemId),
+        '_blank',
+        'noopener,noreferrer'
+      )
+      return
+    }
+    window.open(target.url, '_blank', 'noopener,noreferrer')
+    return
+  }
   window.open(row.href, '_blank', 'noopener,noreferrer')
 }
 
@@ -1448,20 +1475,26 @@ async function confirmDeleteMemoryItem() {
   }
 }
 
-/** 金库打开书签：有 id 则写回行为；navigate 时再开链接。 */
+/**
+ * 金库书签打开收口：
+ * - navigate false（标题链）：只记 openCount
+ * - navigate true（合成书签卡主激活）：直开原 URL，不记
+ * 入库书签卡主激活在树行/平铺行本地开详情，不经本函数记账。
+ */
 function handleOpenBookmark(payload: {
   url: string
   navigate: boolean
   memoryItemId?: string
 }): void {
-  if (payload.memoryItemId) {
-    void recordMemoryOpen({ id: payload.memoryItemId }).catch(() => {
-      // 忽略：打开记录失败不影响导航
-    })
+  if (payload.navigate === false) {
+    if (payload.memoryItemId) {
+      void recordMemoryOpen({ id: payload.memoryItemId }).catch(() => {
+        // 忽略：打开记录失败不影响导航
+      })
+    }
+    return
   }
-  if (payload.navigate) {
-    window.open(payload.url, '_blank', 'noopener,noreferrer')
-  }
+  window.open(payload.url, '_blank', 'noopener,noreferrer')
 }
 
 watch(

@@ -319,6 +319,7 @@ const treeBookmarkSkeletonHeightPx = BOOKMARK_VAULT_ROW_HEIGHT + BOOKMARK_VAULT_
           :list-aria-label="listAriaLabel"
           :highlight-terms="highlightTerms"
           @activate="(event, row) => emit('activate', event, row)"
+          @open-bookmark="payload => emit('openBookmark', payload)"
           @load-more="emit('loadMore')"
         />
       </div>

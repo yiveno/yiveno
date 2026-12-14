@@ -57,6 +57,27 @@
   text-overflow: ellipsis;
 }
 
+/*
+ * 书签标题链：content 层 pointer-events none，链接单独 auto（与 badge 同模式）。
+ * 链接色常驻；hover 下划线；不改卡片骨架。
+ */
+a.lib-item-title--link {
+  text-decoration: none;
+  color: var(--accent);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+a.lib-item-title--link:hover {
+  text-decoration: underline;
+}
+
+a.lib-item-title--link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  text-decoration: underline;
+}
+
 .lib-item-subtitle {
   min-width: 0;
   margin: 0;

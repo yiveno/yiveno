@@ -79,6 +79,14 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   activate: [event: MouseEvent | KeyboardEvent, row: ExcerptVaultListRow]
+  /** 平铺书签标题链：只记 openCount（原生 a 已开原页） */
+  openBookmark: [
+    payload: {
+      url: string
+      navigate: boolean
+      memoryItemId?: string
+    }
+  ]
   loadMore: []
 }>()
 
@@ -322,6 +330,22 @@ function openExtractDetail(event: Event, href: string): void {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
+/** 平铺书签标题链：入库项记 openCount；chromeOnly 只开链不记账。 */
+function handleBookmarkTitleLinkClick(row: ExcerptVaultListRow): void {
+  if (row.kind !== 'bookmark' || !row.sourceUrl || row.chromeOnly) {
+    return
+  }
+  emit('openBookmark', {
+    url: row.sourceUrl,
+    navigate: false,
+    memoryItemId: row.id
+  })
+}
+
+function bookmarkTitleLinkAriaLabel(row: ExcerptVaultListRow): string {
+  return t('vault_bookmark_title_open_aria', [row.title || row.sourceUrl || ''])
+}
+
 /**
  * 卡片可访问名（AUD-05）：摘要≤80 + 来源页名 + 保存时间，总长≤120；
  * 混排时前置类型标签（aria-label 覆盖子节点，不能靠 visually-hidden）。
@@ -436,7 +460,18 @@ function isManualSourcePlaceholder(row: ExcerptVaultListRow): boolean {
           >
             <template #title>
               <span class="lib-item-title-with-flag">
-                <p v-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
+                <a
+                  v-if="row.kind === 'bookmark' && row.sourceUrl"
+                  class="lib-item-title lib-item-title--link"
+                  :href="row.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :aria-label="bookmarkTitleLinkAriaLabel(row)"
+                  @click="handleBookmarkTitleLinkClick(row)"
+                >
+                  <VaultHighlightText :text="row.title || row.sourceUrl" :terms="highlightTerms" />
+                </a>
+                <p v-else-if="row.kind === 'bookmark' && row.title" class="lib-item-title">
                   <VaultHighlightText :text="row.title" :terms="highlightTerms" />
                 </p>
                 <p v-else-if="row.excerpt" class="lib-item-body">
