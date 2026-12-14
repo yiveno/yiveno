@@ -1484,7 +1484,10 @@ export class MemoryItemRepository {
   /**
    * GET_SYNC_STATUS：单事务单游标聚合 total / syncable / pendingPush / bookmarkNote。
    * 轻量字段检查（不全行 Zod）；syncable / bookmarkNote 默认不含软删。
-   * pendingPush：云同步面摘录相对水位**严格大于**才计；待推软删墓碑计入（与 selectMemoryItemsToPush 的 ≥ 水位重推分工）。
+   * pendingPush：
+   * - 活跃云同步面摘录：无水位全计；有水位则 **严格大于** 才计
+   * - 软删墓碑：仅水位存在且 updatedAt 严格大于水位时计（从未同步的空库不被墓碑拦截）
+   * 与 selectMemoryItemsToPush 的 ≥ 水位重推分工。
    */
   async aggregateOwnerSyncCounts(
     ownerId: string,
@@ -1529,9 +1532,13 @@ export class MemoryItemRepository {
                 syncable += 1
               }
             }
-            // 待推：含软删墓碑；水位边界条目不算 pending（由 push 侧 ≥ 水位幂等重推）
             if (isCloudSyncableMemoryItem(light)) {
-              if (!lastPushedAt || light.updatedAt > lastPushedAt) {
+              if (light.deletedAt != null) {
+                // 软删墓碑：无水位不计（空库退出不被拦）
+                if (lastPushedAt && light.updatedAt > lastPushedAt) {
+                  pendingPush += 1
+                }
+              } else if (!lastPushedAt || light.updatedAt > lastPushedAt) {
                 pendingPush += 1
               }
             }

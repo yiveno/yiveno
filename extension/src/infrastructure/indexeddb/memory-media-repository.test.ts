@@ -473,6 +473,50 @@ describe('memory media · v15', () => {
     expect(healed.blobCount).toBe(1)
   })
 
+  it('recountMeta：blobCount=0 时 delete meta 行而非 put 空行', async () => {
+    await initializeMemoryDatabase()
+    await indexedDBManager.withTransaction(MEMORY_MEDIA_META_STORE, 'readwrite', async tx => {
+      await requestToPromise(
+        tx.objectStore(MEMORY_MEDIA_META_STORE).put({
+          ownerId,
+          totalBytes: 0,
+          blobCount: 0,
+          updatedAt: NOW,
+          softQuotaWarnedAt: null
+        })
+      )
+    })
+    expect((await memoryMediaRepository.countByOwner(ownerId)).meta).toBe(1)
+    const recounted = await memoryMediaRepository.recountMeta(ownerId)
+    expect(recounted.blobCount).toBe(0)
+    expect(await memoryMediaRepository.getMeta(ownerId)).toBeNull()
+    expect((await memoryMediaRepository.countByOwner(ownerId)).meta).toBe(0)
+  })
+
+  it('countDistinctReadySha256ForItems：跨桶同 sha 计 1；零引用 blob 不计', async () => {
+    await initializeMemoryDatabase()
+    await memoryMediaRepository.putBlobWithRefsAtomic({
+      blob: makeBlob(ownerId, SHA_SHARED, 20),
+      refs: [makeRef({ owner: ownerId, itemId: ITEM_A, refKey: 'a', sha256: SHA_SHARED })]
+    })
+    await memoryMediaRepository.putBlobWithRefsAtomic({
+      blob: makeBlob(otherOwnerId, SHA_SHARED, 20),
+      refs: [makeRef({ owner: otherOwnerId, itemId: ITEM_B, refKey: 'b', sha256: SHA_SHARED })]
+    })
+    // 零引用孤儿 blob（同 owner 另一 sha）不计
+    await indexedDBManager.withTransaction(MEMORY_MEDIA_BLOB_STORE, 'readwrite', async tx => {
+      await requestToPromise(
+        tx.objectStore(MEMORY_MEDIA_BLOB_STORE).put(makeBlob(ownerId, SHA_OTHER, 8))
+      )
+    })
+
+    const count = await memoryMediaRepository.countDistinctReadySha256ForItems([
+      { ownerId, id: ITEM_A },
+      { ownerId: otherOwnerId, id: ITEM_B }
+    ])
+    expect(count).toBe(1)
+  })
+
   it('孤儿 owner 媒体桶：无条目时整桶清掉', async () => {
     await initializeMemoryDatabase()
     await memoryMediaRepository.putBlobWithRefsAtomic({

@@ -43,26 +43,11 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
   }))
 }))
 
-type MediaMetaStub = {
-  ownerId: string
-  totalBytes: number
-  blobCount: number
-  updatedAt: string
-  softQuotaWarnedAt: string | null
-}
-
-const { countByOwnerMock, getMetaMock, recountMetaMock } = vi.hoisted(() => {
-  const emptyMeta: MediaMetaStub = {
-    ownerId: '11111111-1111-4111-8111-111111111111',
-    totalBytes: 0,
-    blobCount: 0,
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    softQuotaWarnedAt: null
-  }
+const { countByOwnerMock, countDistinctReadySha256Mock, listAllByOwnerIdMock } = vi.hoisted(() => {
   return {
     countByOwnerMock: vi.fn(async (_ownerId: string): Promise<number> => 0),
-    getMetaMock: vi.fn(async (_ownerId: string): Promise<MediaMetaStub | null> => null),
-    recountMetaMock: vi.fn(async (_ownerId: string): Promise<MediaMetaStub> => emptyMeta)
+    countDistinctReadySha256Mock: vi.fn(async (_items: unknown[]): Promise<number> => 0),
+    listAllByOwnerIdMock: vi.fn(async (_ownerId: string): Promise<unknown[]> => [])
   }
 })
 
@@ -75,8 +60,7 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    getMeta: getMetaMock,
-    recountMeta: recountMetaMock
+    countDistinctReadySha256ForItems: countDistinctReadySha256Mock
   }
 }))
 
@@ -98,7 +82,8 @@ vi.mock('@/infrastructure/identity/auth-session-service', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
-    aggregateOwnerSyncCounts: aggregateOwnerSyncCountsMock
+    aggregateOwnerSyncCounts: aggregateOwnerSyncCountsMock,
+    listAllByOwnerId: listAllByOwnerIdMock
   }
 }))
 
@@ -178,7 +163,7 @@ function bookmark(id: string, ownerId: string, updatedAt: string): MemoryItem {
   }
 }
 
-/** 按 list 结果驱动聚合游标口径（pending 为 > 水位；含待推软删；syncable 不含软删）。 */
+/** 按 list 结果驱动聚合游标口径（活跃 > 水位 / 无水位全计；软删仅水位存在时计）。 */
 function wireOwnerListMocks(
   listImpl: (ownerId: string) => MemoryItem[] | Promise<MemoryItem[]>
 ): void {
@@ -187,10 +172,13 @@ function wireOwnerListMocks(
       const all = await listImpl(ownerId)
       const active = all.filter(item => item.deletedAt == null)
       const syncable = active.filter(item => item.type === 'text_excerpt')
-      const pendingCandidates = all.filter(item => item.type === 'text_excerpt')
-      const pendingPush = options.lastPushedAt
-        ? pendingCandidates.filter(item => item.updatedAt > options.lastPushedAt!).length
-        : pendingCandidates.length
+      const pendingPush = all.filter(item => {
+        if (item.type !== 'text_excerpt') return false
+        if (item.deletedAt != null) {
+          return Boolean(options.lastPushedAt) && item.updatedAt > options.lastPushedAt!
+        }
+        return !options.lastPushedAt || item.updatedAt > options.lastPushedAt
+      }).length
       const bookmarkNote = active.filter(
         item =>
           item.type === 'bookmark' &&
@@ -200,6 +188,10 @@ function wireOwnerListMocks(
       return { total: active.length, syncable: syncable.length, pendingPush, bookmarkNote }
     }
   )
+  listAllByOwnerIdMock.mockImplementation(async (ownerId: string) => {
+    const all = await listImpl(ownerId)
+    return all.filter(item => item.deletedAt == null)
+  })
 }
 
 describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
@@ -271,7 +263,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.localSyncableCount).toBe(3)
   })
 
-  it('待推软删墓碑计入 pendingPush；syncable 不含软删', async () => {
+  it('有水位时待推软删墓碑计入 pendingPush；syncable 不含软删', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(ownerId => {
       if (ownerId === accountId) {
@@ -295,13 +287,19 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     })
   })
 
-  it('无水位时 pending 计全部 syncable', async () => {
+  it('无水位时软删墓碑不计 pending；活跃摘录仍全计', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     getSyncPrefsMock.mockResolvedValue({ enabled: false })
     wireOwnerListMocks(ownerId => {
       if (ownerId === accountId) {
+        const soft = excerpt(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          accountId,
+          '2026-03-01T00:00:00.000Z'
+        )
         return [
-          excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId, '2026-03-01T00:00:00.000Z')
+          excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId, '2026-03-01T00:00:00.000Z'),
+          { ...soft, deletedAt: '2026-03-01T00:00:00.000Z' }
         ]
       }
       return []
@@ -312,6 +310,28 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     if (!result.ok) return
     expect(result.pendingPushCount).toBe(1)
     expect(aggregateOwnerSyncCountsMock).toHaveBeenCalledWith(accountId, {})
+  })
+
+  it('无水位且仅软删墓碑：pending=0（空库退出不被拦）', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    getSyncPrefsMock.mockResolvedValue({ enabled: false })
+    wireOwnerListMocks(ownerId => {
+      if (ownerId === accountId) {
+        const soft = excerpt(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          accountId,
+          '2026-03-01T00:00:00.000Z'
+        )
+        return [{ ...soft, deletedAt: '2026-03-01T00:00:00.000Z' }]
+      }
+      return []
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.pendingPushCount).toBe(0)
+    expect(result.localSyncableCount).toBe(0)
   })
 
   it('localProfile 桶摘录计入 localSyncableCount 不计入 pendingPushCount', async () => {
@@ -381,24 +401,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     countByOwnerMock.mockImplementation(async (ownerId: string) =>
       ownerId === accountId ? 1 : ownerId === localProfileId ? 1 : 0
     )
-    getMetaMock.mockImplementation(async (ownerId: string) =>
-      ownerId === accountId
-        ? {
-            ownerId,
-            totalBytes: 10,
-            blobCount: 2,
-            updatedAt: '2026-01-01T00:00:00.000Z',
-            softQuotaWarnedAt: null
-          }
-        : null
-    )
-    recountMetaMock.mockResolvedValue({
-      ownerId: localProfileId,
-      totalBytes: 5,
-      blobCount: 1,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      softQuotaWarnedAt: null
-    })
+    countDistinctReadySha256Mock.mockResolvedValue(3)
     fetchRemoteSyncStatusMock.mockRejectedValue(new Error('remote down'))
 
     const result = await handleGetSyncStatus()
@@ -412,24 +415,19 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.readyImageCount).toBe(3)
   })
 
-  it('亲写偏好与 ready 图两桶合计；同 owner 不重复', async () => {
+  it('亲写偏好两桶合计；ready 图走只读 distinct 计数', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(() => [])
     countByOwnerMock.mockResolvedValue(1)
-    getMetaMock.mockResolvedValue({
-      ownerId: accountId,
-      totalBytes: 1,
-      blobCount: 5,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      softQuotaWarnedAt: null
-    })
+    countDistinctReadySha256Mock.mockResolvedValue(4)
 
     const result = await handleGetSyncStatus()
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.localOnlyPreferenceCount).toBe(2)
-    expect(result.readyImageCount).toBe(10)
+    expect(result.readyImageCount).toBe(4)
     expect(countByOwnerMock).toHaveBeenCalledTimes(2)
-    expect(getMetaMock).toHaveBeenCalledTimes(2)
+    expect(countDistinctReadySha256Mock).toHaveBeenCalledOnce()
+    expect(listAllByOwnerIdMock).toHaveBeenCalled()
   })
 })

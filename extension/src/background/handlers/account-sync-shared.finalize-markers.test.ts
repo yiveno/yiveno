@@ -11,6 +11,7 @@ const {
   getSignOutRemapMarkerMock,
   getSyncPrefsMock,
   patchSyncPrefsMock,
+  resetSyncPrefsToDefaultMock,
   updateUserSettingsMock,
   syncListenersMock,
   resetChromeBookmarkImportMock,
@@ -22,6 +23,7 @@ const {
   getSignOutRemapMarkerMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
+  resetSyncPrefsToDefaultMock: vi.fn(async () => ({ enabled: false })),
   updateUserSettingsMock: vi.fn(),
   syncListenersMock: vi.fn(),
   resetChromeBookmarkImportMock: vi.fn(),
@@ -38,7 +40,7 @@ vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
   patchSyncPrefs: patchSyncPrefsMock,
-  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
 }))
 
 vi.mock('@/infrastructure/settings/user-settings-service', () => ({
@@ -94,10 +96,12 @@ describe('finalizeDeviceLocalVaultPurge 身份标记（F-04）', () => {
     clearAllResidualProvenanceMock.mockResolvedValue(undefined)
   })
 
-  it('整机 finalize 清 remap_marker 与 residual_provenance', async () => {
+  it('整机 finalize 清 remap_marker / residual_provenance / 同步水位', async () => {
     await finalizeDeviceLocalVaultPurge()
     expect(clearSignOutRemapMarkerMock).toHaveBeenCalledOnce()
     expect(clearAllResidualProvenanceMock).toHaveBeenCalledOnce()
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
 
   it('回迁写 marker 路径不经 finalize：标记仍可写入', async () => {

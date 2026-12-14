@@ -21,7 +21,7 @@ import {
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
 import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
-import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import { removeChromeStorageLocal } from '@/infrastructure/storage/chrome-storage-local'
 import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
@@ -111,7 +111,8 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
     await clearDeviceSession()
     await clearAccountBinding()
     await clearSubscriptionSnapshot()
-    await patchSyncPrefs({ enabled: false })
+    // 物理清水位，避免匿名清退后新绑定沿用残留 lastPushedAt
+    await resetSyncPrefsToDefault()
     await ensureMemoryCloudSyncAlarm(false)
     await clearAuthValidationTimestamp()
 

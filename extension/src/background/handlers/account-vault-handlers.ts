@@ -29,7 +29,7 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
-import { patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import {
   getSubscriptionSnapshot,
   refreshSubscriptionSnapshot
@@ -173,7 +173,8 @@ export async function handleDeleteCloudMemory(): Promise<DeleteCloudMemoryRespon
     }
 
     const result = await deleteRemoteCloudMemory(token.accessToken)
-    await patchSyncPrefs({ enabled: false })
+    // 物理清水位：本机存量摘录相对「从未推过」全计 pending，避免假 all_synced
+    await resetSyncPrefsToDefault()
     await ensureMemoryCloudSyncAlarm(false)
 
     flowOk('Privacy', 'DELETE_CLOUD_MEMORY', startedAt, result)

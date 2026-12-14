@@ -137,6 +137,17 @@ async function recountMediaMetaInTx(
     }
     request.onerror = () => reject(request.error ?? new Error('媒体 meta 重算游标失败'))
   })
+  // 零 blob：删 meta 行，勿 put 空行（避免空库假孤儿）
+  if (blobCount === 0) {
+    await requestToPromise(metaStore.delete(ownerId))
+    return {
+      ownerId,
+      totalBytes: 0,
+      blobCount: 0,
+      updatedAt: nowIso,
+      softQuotaWarnedAt: null
+    }
+  }
   let softQuotaWarnedAt = previous?.softQuotaWarnedAt ?? null
   if (totalBytes > MEMORY_MEDIA_SOFT_QUOTA_BYTES && softQuotaWarnedAt == null) {
     softQuotaWarnedAt = nowIso
@@ -248,6 +259,37 @@ export class MemoryMediaRepository {
           ownerId,
           memoryItemId
         )
+      }
+    )
+  }
+
+  /**
+   * 只读：活摘录条目上 ready refs 的 distinct sha256（跨条目/跨桶同图计 1）。
+   * 零引用 blob 与调用方未传入的软删摘录不计；与退出 zip assetCount 同口径。
+   * 不写 meta、不自愈。
+   */
+  async countDistinctReadySha256ForItems(
+    items: ReadonlyArray<{ ownerId: string; id: string }>
+  ): Promise<number> {
+    if (items.length === 0) {
+      return 0
+    }
+    await this.ensureReady()
+    const shas = new Set<string>()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readonly',
+      async transaction => {
+        const refStore = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        for (const item of items) {
+          const refs = await listRefsByItemInTx(refStore, item.ownerId, item.id)
+          for (const ref of refs) {
+            if (ref.status === 'ready' && ref.blobSha256) {
+              shas.add(ref.blobSha256)
+            }
+          }
+        }
+        return shas.size
       }
     )
   }

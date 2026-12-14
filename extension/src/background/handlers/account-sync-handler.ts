@@ -823,25 +823,29 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       : [profile.localProfileId]
     const mediaOwnerIdsForCount = preferenceOwnerIdsForCount
 
-    const [orphanSummary, preferenceOwnerIds, preferenceCounts, readyImageCounts] =
+    const [orphanSummary, preferenceOwnerIds, preferenceCounts, readyImageCount] =
       await Promise.all([
         summarizeOrphanOwnerBuckets(),
         userPreferencesRepository.listDistinctOwnerIds(),
         Promise.all(
           preferenceOwnerIdsForCount.map(ownerId => userPreferencesRepository.countByOwner(ownerId))
         ),
-        Promise.all(
-          mediaOwnerIdsForCount.map(async ownerId => {
-            let meta = await memoryMediaRepository.getMeta(ownerId)
-            if (!meta) {
-              meta = await memoryMediaRepository.recountMeta(ownerId)
-            }
-            return meta.blobCount
-          })
-        )
+        // 只读：两桶活摘录 ready refs distinct sha256；不写 meta / 不 recount
+        (async () => {
+          const liveExcerpts = (
+            await Promise.all(
+              mediaOwnerIdsForCount.map(async ownerId => {
+                const items = await memoryItemRepository.listAllByOwnerId(ownerId)
+                return items.filter(item => item.type === 'text_excerpt')
+              })
+            )
+          ).flat()
+          return memoryMediaRepository.countDistinctReadySha256ForItems(
+            liveExcerpts.map(item => ({ ownerId: item.ownerId, id: item.id }))
+          )
+        })()
       ])
     const localOnlyPreferenceCount = preferenceCounts.reduce((sum, n) => sum + n, 0)
-    const readyImageCount = readyImageCounts.reduce((sum, n) => sum + n, 0)
 
     // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改五类退出计数构成）
     const keptOwnerIds = new Set<string>([profile.localProfileId])
@@ -1306,6 +1310,9 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
 
     const remoteItems = filterCloudSyncableMemoryItems(remoteParsed)
 
+    // toPush 为空且无旧水位时，水位取本快照（load 前），不取 push 后墙钟
+    const localLoadStartedAt = new Date().toISOString()
+
     // 本机：有 push 水位则 by_owner_updated 增量；无水位全量。再补齐远程命中但未入增量窗的本机行。
     const localBefore = await loadLocalItemsForIncrementalSync({
       accountId: binding.accountId,
@@ -1345,7 +1352,7 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
             )
             return maxPushed > now ? now : maxPushed
           })()
-        : (syncPrefs.lastPushedAt ?? now)
+        : (syncPrefs.lastPushedAt ?? localLoadStartedAt)
 
     await patchSyncPrefs({
       lastPulledAt: nextPulledAt,

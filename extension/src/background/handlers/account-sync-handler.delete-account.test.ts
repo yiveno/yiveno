@@ -8,6 +8,7 @@ const {
   purgeOwnerLocalDataMock,
   getDeviceSessionMock,
   deleteRemoteAccountMock,
+  deleteRemoteCloudMemoryMock,
   clearPrivacyPrefsMock,
   ensureMemoryCloudSyncAlarmMock,
   clearSubscriptionSnapshotMock,
@@ -21,6 +22,7 @@ const {
   purgeOwnerLocalDataMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
   deleteRemoteAccountMock: vi.fn(),
+  deleteRemoteCloudMemoryMock: vi.fn(),
   clearPrivacyPrefsMock: vi.fn(),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
   clearSubscriptionSnapshotMock: vi.fn(),
@@ -95,7 +97,7 @@ vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
 
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   deleteRemoteAccount: deleteRemoteAccountMock,
-  deleteRemoteCloudMemory: vi.fn(),
+  deleteRemoteCloudMemory: deleteRemoteCloudMemoryMock,
   fetchRemoteSyncStatus: vi.fn(),
   pullRemoteMemoryItems: vi.fn(),
   pushRemoteMemoryItems: vi.fn(),
@@ -131,9 +133,44 @@ vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
   invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
 }))
 
-import { handleDeleteAccount } from '@/background/handlers/account-sync-handler'
+import {
+  handleDeleteAccount,
+  handleDeleteCloudMemory
+} from '@/background/handlers/account-sync-handler'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
+
+describe('handleDeleteCloudMemory', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 't'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
+      userId: accountId,
+      createdAt: '2026-08-01T00:00:00.000Z'
+    })
+    deleteRemoteCloudMemoryMock.mockResolvedValue({ deletedItems: 2, deletedBackups: 1 })
+    ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
+    resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
+  })
+
+  it('成功后 resetSyncPrefsToDefault（物理清水位）', async () => {
+    const result = await handleDeleteCloudMemory()
+    expect(result).toEqual({ ok: true, deletedItems: 2, deletedBackups: 1 })
+    expect(deleteRemoteCloudMemoryMock).toHaveBeenCalledWith('ydt_' + 't'.repeat(64))
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
+  })
+
+  it('未登录 → SYNC_NOT_AUTHENTICATED', async () => {
+    getDeviceSessionMock.mockResolvedValue(null)
+    const result = await handleDeleteCloudMemory()
+    expect(result).toEqual({ ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' })
+    expect(deleteRemoteCloudMemoryMock).not.toHaveBeenCalled()
+    expect(resetSyncPrefsToDefaultMock).not.toHaveBeenCalled()
+  })
+})
 
 describe('handleDeleteAccount', () => {
   beforeEach(() => {

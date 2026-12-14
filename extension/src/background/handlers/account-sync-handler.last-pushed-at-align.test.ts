@@ -94,14 +94,7 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    getMeta: vi.fn(async () => null),
-    recountMeta: vi.fn(async () => ({
-      ownerId: '11111111-1111-4111-8111-111111111111',
-      totalBytes: 0,
-      blobCount: 0,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      softQuotaWarnedAt: null
-    }))
+    countDistinctReadySha256ForItems: vi.fn(async () => 0)
   }
 }))
 
@@ -261,16 +254,19 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
       return { ...syncPrefsState }
     })
     listAllByOwnerIdMock.mockResolvedValue([])
-    // GET_SYNC_STATUS：pending 严格大于水位；含软删待推
+    // GET_SYNC_STATUS：活跃 > 水位 / 无水位全计；软删仅水位存在时计
     aggregateOwnerSyncCountsMock.mockImplementation(
       async (ownerId: string, options: { lastPushedAt?: string } = {}) => {
         const all = (await listAllByOwnerIdMock(ownerId)) as MemoryItem[]
         const active = all.filter(item => item.deletedAt == null)
         const syncable = active.filter(item => item.type === 'text_excerpt')
-        const pendingCandidates = all.filter(item => item.type === 'text_excerpt')
-        const pendingPush = options.lastPushedAt
-          ? pendingCandidates.filter(item => item.updatedAt > options.lastPushedAt!).length
-          : pendingCandidates.length
+        const pendingPush = all.filter(item => {
+          if (item.type !== 'text_excerpt') return false
+          if (item.deletedAt != null) {
+            return Boolean(options.lastPushedAt) && item.updatedAt > options.lastPushedAt!
+          }
+          return !options.lastPushedAt || item.updatedAt > options.lastPushedAt
+        }).length
         const bookmarkNote = active.filter(
           item =>
             item.type === 'bookmark' &&

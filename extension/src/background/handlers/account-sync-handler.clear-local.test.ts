@@ -6,6 +6,7 @@ const {
   purgeDeviceLocalVaultMock,
   getSyncPrefsMock,
   patchSyncPrefsMock,
+  resetSyncPrefsToDefaultMock,
   ensureMemoryCloudSyncAlarmMock,
   updateUserSettingsMock,
   syncListenersMock,
@@ -20,6 +21,7 @@ const {
   purgeDeviceLocalVaultMock: vi.fn(),
   getSyncPrefsMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
+  resetSyncPrefsToDefaultMock: vi.fn(async () => ({ enabled: false })),
   ensureMemoryCloudSyncAlarmMock: vi.fn(),
   updateUserSettingsMock: vi.fn(),
   syncListenersMock: vi.fn(),
@@ -49,7 +51,7 @@ vi.mock('@/application/identity/purge-owner-local-data', () => ({
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: getSyncPrefsMock,
   patchSyncPrefs: patchSyncPrefsMock,
-  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
 }))
 
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
@@ -151,6 +153,7 @@ describe('handleClearLocalMemory', () => {
     expect(resetChromeBookmarkImportAfterLocalClearMock).toHaveBeenCalledOnce()
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(clearChromeBookmarkDeleteTombstonesMock).toHaveBeenCalledOnce()
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
     expect(patchSyncPrefsMock).not.toHaveBeenCalled()
   })
 
@@ -166,9 +169,8 @@ describe('handleClearLocalMemory', () => {
     expect(purgeDeviceLocalVaultMock).not.toHaveBeenCalled()
   })
 
-  it('同步开着时一并关闭同步', async () => {
+  it('同步开着时一并关闭同步并物理清水位', async () => {
     getSyncPrefsMock.mockResolvedValue({ enabled: true })
-    patchSyncPrefsMock.mockResolvedValue({ enabled: false })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
 
     const response = await handleClearLocalMemory()
@@ -176,7 +178,8 @@ describe('handleClearLocalMemory', () => {
     if (response.ok) {
       expect(response.syncDisabled).toBe(true)
     }
-    expect(patchSyncPrefsMock).toHaveBeenCalledWith({ enabled: false })
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalled()
     expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
   })
 })

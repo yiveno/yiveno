@@ -176,5 +176,27 @@ describe('listByOwnerUpdatedAfter · 增量与全量等价', () => {
     )
     expect(afterSoft.syncable).toBe(2)
     expect(afterSoft.pendingPush).toBe(1)
+
+    // 无水位：软删墓碑不计；活跃摘录仍全计
+    const noWatermark = await memoryItemRepository.aggregateOwnerSyncCounts(
+      localProfile.localProfileId
+    )
+    expect(noWatermark.pendingPush).toBe(2)
+  })
+
+  it('aggregateOwnerSyncCounts：无水位且仅软删墓碑 → pending=0', async () => {
+    const { item } = await memoryItemRepository.createTextExcerpt({
+      payload: {
+        selectedText: 'solo',
+        sourceUrl: 'https://example.com/solo',
+        pageTitle: 'solo',
+        domain: 'example.com'
+      },
+      now: () => '2026-03-01T00:00:00.000Z'
+    })
+    await memoryItemRepository.softDelete(item.id)
+    const agg = await memoryItemRepository.aggregateOwnerSyncCounts(localProfile.localProfileId)
+    expect(agg.syncable).toBe(0)
+    expect(agg.pendingPush).toBe(0)
   })
 })

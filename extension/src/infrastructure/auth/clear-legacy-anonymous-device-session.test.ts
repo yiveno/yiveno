@@ -40,8 +40,12 @@ vi.mock('@/infrastructure/auth/device-register-api-client', () => ({
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
   clearSubscriptionSnapshot: vi.fn(async () => undefined)
 }))
+const { resetSyncPrefsToDefaultMock } = vi.hoisted(() => ({
+  resetSyncPrefsToDefaultMock: vi.fn(async () => ({ enabled: false }))
+}))
+
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
-  patchSyncPrefs: vi.fn(async () => ({}))
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
 }))
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
   ensureMemoryCloudSyncAlarm: vi.fn(async () => undefined)
@@ -121,6 +125,7 @@ describe('clearLegacyAnonymousDeviceSessionIfNeeded', () => {
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
     expect(revokeOwnDeviceTokenMock).toHaveBeenCalledWith('ydt_anon')
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
   })
 })
 

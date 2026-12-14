@@ -100,6 +100,8 @@ describe('applyIncomingDeviceSession', () => {
       boundAt: expect.any(String)
     })
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
+    // 首次绑定（prevBinding=null）亦重置水位
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
   })
 
   it('换账号且有旧 binding：写入 provenance 并重置 sync 水位', async () => {
@@ -121,7 +123,23 @@ describe('applyIncomingDeviceSession', () => {
     expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
   })
 
-  it('同账号覆盖：不写 binding', async () => {
+  it('同账号传入 bindAccountId：仍重置水位', async () => {
+    getAccountBindingMock.mockResolvedValue({
+      accountId: session.userId,
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+
+    await applyIncomingDeviceSession({
+      deviceSession: session,
+      bindAccountId: session.userId
+    })
+
+    expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
+    expect(setAccountBindingMock).toHaveBeenCalledOnce()
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+  })
+
+  it('同账号省略 bindAccountId（token 刷新）：保留水位', async () => {
     await applyIncomingDeviceSession({ deviceSession: session })
     expect(setDeviceSessionMock).toHaveBeenCalledWith(session)
     expect(clearLegacyAuthSessionMock).toHaveBeenCalled()

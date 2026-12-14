@@ -160,12 +160,10 @@ export async function finalizeDeviceLocalVaultPurge(): Promise<{ syncDisabled: b
   await clearChromeBookmarkDeleteTombstones()
 
   const syncPrefs = await getSyncPrefs()
-  let syncDisabled = false
-  if (syncPrefs.enabled) {
-    await patchSyncPrefs({ enabled: false })
-    await ensureMemoryCloudSyncAlarm(false)
-    syncDisabled = true
-  }
+  const syncDisabled = syncPrefs.enabled
+  // 物理清水位（含 lastPushedAt / lastPulledAt），避免清本机后旧水位假 all_synced
+  await resetSyncPrefsToDefault()
+  await ensureMemoryCloudSyncAlarm(false)
 
   // 整机 purge / clear_local：清身份残留键；keep_local 回迁写 marker 不经此路径
   await clearSignOutRemapMarker()

@@ -88,10 +88,13 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
       }>
       const active = all.filter(item => item.deletedAt == null)
       const syncable = active.filter(item => item.type === 'text_excerpt')
-      const pendingCandidates = all.filter(item => item.type === 'text_excerpt')
-      const pendingPush = options.lastPushedAt
-        ? pendingCandidates.filter(item => item.updatedAt > options.lastPushedAt!).length
-        : pendingCandidates.length
+      const pendingPush = all.filter(item => {
+        if (item.type !== 'text_excerpt') return false
+        if (item.deletedAt != null) {
+          return Boolean(options.lastPushedAt) && item.updatedAt > options.lastPushedAt!
+        }
+        return !options.lastPushedAt || item.updatedAt > options.lastPushedAt
+      }).length
       const bookmarkNote = active.filter(
         item =>
           item.type === 'bookmark' &&
@@ -123,14 +126,7 @@ vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
 
 vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
   memoryMediaRepository: {
-    getMeta: vi.fn(async () => null),
-    recountMeta: vi.fn(async () => ({
-      ownerId: '11111111-1111-4111-8111-111111111111',
-      totalBytes: 0,
-      blobCount: 0,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      softQuotaWarnedAt: null
-    }))
+    countDistinctReadySha256ForItems: vi.fn(async () => 0)
   }
 }))
 
@@ -270,6 +266,32 @@ describe('增量同步后 pendingPush 归零（F-01）', () => {
     expect(status.ok).toBe(true)
     if (status.ok) {
       expect(status.pendingPushCount).toBe(1)
+    }
+  })
+
+  it('toPush 为空且无旧水位：nextPushedAt 取 load 前快照而非 push 后墙钟', async () => {
+    syncPrefsState.current = { enabled: true }
+    listAllByOwnerIdMock.mockResolvedValue([])
+    listByOwnerUpdatedAfterMock.mockResolvedValue([])
+    pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
+
+    const isoCalls: string[] = []
+    const spy = vi.spyOn(Date.prototype, 'toISOString').mockImplementation(function () {
+      const next = isoCalls.length === 0 ? '2026-06-01T10:00:00.000Z' : '2026-06-01T10:00:05.000Z'
+      isoCalls.push(next)
+      return next
+    })
+
+    try {
+      const sync = await handleIncrementalMemorySync()
+      expect(sync.ok).toBe(true)
+      if (sync.ok) {
+        expect(sync.lastPushedAt).toBe('2026-06-01T10:00:00.000Z')
+      }
+      expect(syncPrefsState.current.lastPushedAt).toBe('2026-06-01T10:00:00.000Z')
+      expect(isoCalls.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      spy.mockRestore()
     }
   })
 })
