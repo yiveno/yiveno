@@ -26,6 +26,7 @@
 | `tte-summarize-telemetry.mjs`        | `tte:summarize`                              | 研究工具                                       |
 | `dev-green-check.mjs`                | `dev:check`                                  | 本地绿检                                       |
 | `reranker-2b0`（eval 目录）          | `reranker:2b0:*`                             | 研究工具（非 CI；Workers AI reranker 探针）    |
+| `llm-adjudicate-2b1`（eval 目录）    | `llm-adjudicate:2b1`                         | 研究工具（非 CI；条件 LLM 裁决离线探针）       |
 
 ---
 
@@ -287,6 +288,21 @@ bun run reranker:2b0:calibrate
 ```
 
 **代码位置：** `extension/tests/eval/reranker-2b0/`（见该目录 README）。结论文档：`docs/audits/2026-12-意外输入批2B-0-reranker探针与校准.md`。
+
+### `llm-adjudicate:2b1`（意外输入批 2B-1）
+
+**作用：** 同一校准包上条件 LLM（DeepSeek flash）listwise 主题裁决离线验真。**非 CI / 非生产路径**；不碰冻结集。
+
+**运行：**
+
+```bash
+# 冒烟
+LLM_ADJ_2B1_LIMIT=5 bun run llm-adjudicate:2b1
+# 全量 200
+bun run llm-adjudicate:2b1
+```
+
+**代码位置：** `extension/tests/eval/llm-adjudicate-2b1/`。结论文档：`docs/audits/2026-12-意外输入批2B-1-条件LLM裁决离线探针.md`。
 
 ---
 

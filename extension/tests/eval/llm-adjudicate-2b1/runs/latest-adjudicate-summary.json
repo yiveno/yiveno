@@ -1,0 +1,135 @@
+{
+  "kind": "llm-adjudicate-2b1-summary",
+  "startedAt": "2026-12-14T12:59:03.579Z",
+  "finishedAt": "2026-12-14T13:00:31.953Z",
+  "model": "deepseek-flash",
+  "serialMode": "B",
+  "topK": 5,
+  "setCount": 200,
+  "limit": null,
+  "frozenSetsUntouched": ["validation-2026-12-07-v2", "E3-holdout"],
+  "usage": {
+    "networkCalls": 200,
+    "promptTokens": 151491,
+    "completionTokens": 68141,
+    "totalTokens": 219632,
+    "costUsdEstimate": 0.040288,
+    "priceNote": "approx deepseek chat public rates; flash may be lower"
+  },
+  "metrics": {
+    "n": 200,
+    "usable": 199,
+    "degradedCount": 1,
+    "hardNegAbstainRate": 0.9813084112149533,
+    "hardNegTotal": 107,
+    "hardNegUnrelated": 105,
+    "exactKillRate": 0,
+    "exactTotal": 51,
+    "exactKill": 0,
+    "retainByBand": {
+      "vague": {
+        "total": 49,
+        "retained": 44,
+        "rate": 0.8979591836734694
+      },
+      "false_memory": {
+        "total": 48,
+        "retained": 47,
+        "rate": 0.9791666666666666
+      },
+      "semi_vague": {
+        "total": 51,
+        "retained": 51,
+        "rate": 1
+      },
+      "exact": {
+        "total": 51,
+        "retained": 51,
+        "rate": 1
+      }
+    },
+    "vagueRetain": 0.8979591836734694,
+    "fmRetain": 0.9791666666666666,
+    "nonePrecision": 0,
+    "noneFalseRateOnGoldInTop": 0.02512562814070352,
+    "nonePred": 5,
+    "latency": {
+      "p50": 1890,
+      "p95": 3877,
+      "mean": 2142.809045226131
+    },
+    "gateCheck": {
+      "exactKill": true,
+      "hardNegAbstain": true,
+      "vagueRetain": false,
+      "fmRetain": false
+    },
+    "allPass": false,
+    "gates": {
+      "exactKillMax": 0.01,
+      "hardNegAbstainMin": 0.65,
+      "vagueFmRetainMin": 0.98
+    }
+  },
+  "triggerSim": {
+    "triggerRate": 0.785,
+    "triggerCount": 157,
+    "total": 200,
+    "triggeredLatency": {
+      "p50": 1950,
+      "p95": 4628,
+      "mean": 2243.503184713376
+    },
+    "alwaysOnGates": {
+      "exactKill": true,
+      "hardNegAbstain": true,
+      "vagueRetain": false,
+      "fmRetain": false
+    },
+    "conditionalGates": {
+      "exactKill": true,
+      "hardNegAbstain": true,
+      "vagueRetain": false,
+      "fmRetain": false
+    },
+    "alwaysOn": {
+      "hardNegAbstainRate": 0.9813084112149533,
+      "exactKillRate": 0,
+      "vagueRetain": 0.8979591836734694,
+      "fmRetain": 0.9791666666666666,
+      "noneFalseRateOnGoldInTop": 0.02512562814070352
+    },
+    "conditional": {
+      "hardNegAbstainRate": 0.7570093457943925,
+      "exactKillRate": 0,
+      "vagueRetain": 0.8979591836734694,
+      "fmRetain": 0.9791666666666666,
+      "noneFalseRateOnGoldInTop": 0.02512562814070352
+    },
+    "recommended": {
+      "trigger": "band ∈ {semi_vague,vague,false_memory} OR top1 lexicalOverlap < 3（无强词面命中）",
+      "timeoutMs": 2500,
+      "onTimeout": "fail-open 回原序 + rerankStatus=llm_adjudicate_timeout 诚实归因",
+      "onSchemaFail": "fail-open 回原序 + rerankStatus=llm_adjudicate_degraded",
+      "emptyKind": "low_relevance_abstain（独立 emptyKind，不复用 constrained_none）"
+    }
+  },
+  "decisionHint": "retune_prompt_or_k_and_reprobe",
+  "fixtureMeta": {
+    "kind": "reranker-2b0-calibration-pack",
+    "seed": 42,
+    "acceptanceGates": {
+      "exactKillMax": 0.01,
+      "deltaPosFalseAbsMaxPp": 2,
+      "deltaRAt5MinPp": -1,
+      "fmRescueDropMaxPp": 2,
+      "hardNegAbstainMin": 0.65
+    },
+    "distributionGap": [
+      "合成模板扩写，非真实个人库词频 / 长度分布",
+      "硬负例刻意词面重合+意图错位，真实负例更多样且更弱词面",
+      "跨语种正例按主题对齐人工配对，非平行语料",
+      "vague / false_memory 线索为规则改写，非真人标注"
+    ]
+  }
+}

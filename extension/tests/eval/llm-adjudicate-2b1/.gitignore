@@ -1,0 +1,4 @@
+runs/latest-adjudicate.json
+runs/adjudicate-*.json
+!runs/latest-adjudicate-summary.json
+!runs/latest-adjudicate-slim.json
