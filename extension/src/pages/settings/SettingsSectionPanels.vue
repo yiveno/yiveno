@@ -874,8 +874,12 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                       </p>
                     </template>
                   </div>
-                  <AppButtonGroup class="settings-device-row__actions" justify="end" :wrap="false">
-                    <template v-if="accountDeviceRenameId === device.deviceId">
+                  <template v-if="accountDeviceRenameId === device.deviceId">
+                    <AppButtonGroup
+                      class="settings-device-row__actions"
+                      justify="end"
+                      :wrap="false"
+                    >
                       <AppButton
                         type="button"
                         variant="filled"
@@ -893,8 +897,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                       >
                         {{ t('settings_account_devices_rename_cancel') }}
                       </AppButton>
-                    </template>
-                    <template v-else>
+                    </AppButtonGroup>
+                  </template>
+                  <template v-else>
+                    <AppButtonGroup
+                      class="settings-device-row__actions"
+                      justify="end"
+                      :wrap="false"
+                    >
                       <AppIconButton
                         type="button"
                         :disabled="Boolean(accountDevicesBusyId)"
@@ -915,8 +925,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                       >
                         <AppIcon name="delete" size="18px" />
                       </AppIconButton>
-                    </template>
-                  </AppButtonGroup>
+                    </AppButtonGroup>
+                  </template>
                 </div>
               </template>
             </div>

@@ -1184,15 +1184,15 @@ button.settings-privacy-banner__link {
 
 .settings-device-row__name-text {
   min-width: 0;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .settings-device-row__meta {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .settings-device-row__actions {
