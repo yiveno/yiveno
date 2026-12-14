@@ -75,7 +75,8 @@ describe('MemoryItemService LLM enrichment 调度', () => {
     })
     vi.mocked(memoryItemRepository.createTextExcerpt).mockResolvedValue({
       item: item as never,
-      duplicate: false
+      duplicate: false,
+      mediaRefCount: 0
     })
     const service = new MemoryItemService(memoryItemRepository)
     await service.captureTextExcerpt({

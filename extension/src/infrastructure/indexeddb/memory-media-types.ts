@@ -23,13 +23,38 @@ export const MemoryMediaRefStatusSchema = z.enum([
 
 /** 落库编码形态闭集。 */
 export const MemoryMediaEncodedKindSchema = z.enum([
-  'original', // 原文未转码
+  'original', // 原文未转码（仅容器剥 EXIF）
   'webp', // WebP
   'jpeg', // JPEG
   'png', // PNG
   'gif', // GIF
   'avif' // AVIF
 ])
+
+export type MemoryMediaEncodedKind = z.infer<typeof MemoryMediaEncodedKindSchema>
+
+/**
+ * 媒体失败码闭集（诚实归因；禁止静默丢失）。
+ * `blocked_unsafe` 状态亦写本枚举；`failed` 可重试项主要用 network_retryable / auth_required 等。
+ */
+export const MemoryMediaFailureCodeSchema = z.enum([
+  'too_many_images', // 单摘录超过入队上限
+  'http_not_auto_fetched', // http 不自动抓存
+  'unsupported_protocol', // 非 http/https
+  'private_host', // loopback / 私网 / link-local / .local
+  'size_exceeded', // 下载流超 15MB
+  'auth_required', // 401 / 403
+  'gone', // 404 / 410
+  'network_retryable', // 5xx / 网络错误 / 超时（短重试后停）
+  'unsupported_type', // SVG / HTML / 文本 / 非图魔数
+  'dimension_exceeded', // 容器尺寸超限（未进解码器）
+  'encoded_too_large', // 重编码后仍超 2MB
+  'quota_exceeded', // IDB 配额写失败（清 page preview 重试仍失败）
+  'redirect_limit', // 重定向超 5 跳或目标非法
+  'decode_failed' // 解码 / 转码失败
+])
+
+export type MemoryMediaFailureCode = z.infer<typeof MemoryMediaFailureCodeSchema>
 
 /** sha256 hex（小写 64）。 */
 export const MemoryMediaSha256Schema = z
@@ -95,7 +120,9 @@ export const MemoryMediaRefRecordSchema = z.object({
   status: MemoryMediaRefStatusSchema,
   /** ready 时必填；其余可空 */
   blobSha256: MemoryMediaSha256Schema.nullable(),
-  failureCode: z.string().nullable(),
+  failureCode: MemoryMediaFailureCodeSchema.nullable(),
+  /** 超 2MB 动图只存首帧时为 true；Batch 4 UI 明示 */
+  firstFrameOnly: z.boolean(),
   attemptCount: z.number().int().nonnegative(),
   lastAttemptAt: z.string().datetime().nullable(),
   nextRetryAt: z.string().datetime().nullable(),
@@ -110,10 +137,45 @@ export const MemoryMediaMetaRowSchema = z.object({
   ownerId: z.string().uuid(),
   totalBytes: z.number().int().nonnegative(),
   blobCount: z.number().int().nonnegative(),
-  updatedAt: z.string().datetime()
+  updatedAt: z.string().datetime(),
+  /**
+   * 软警告：totalBytes 曾超过 500MB 时写入 ISO 时刻（Batch 5 展示）。
+   * 不挡抓取。
+   */
+  softQuotaWarnedAt: z.string().datetime().nullable()
 })
 
 export type MemoryMediaMetaRow = z.infer<typeof MemoryMediaMetaRowSchema>
 
 /** 孤儿清扫单次上限（防长事务）。 */
 export const MEMORY_MEDIA_ORPHAN_SWEEP_LIMIT = 200 as const
+
+/** 单摘录入队图片上限。 */
+export const MEMORY_MEDIA_MAX_IMAGES_PER_EXCERPT = 20 as const
+
+/** 下载流硬上限（字节）。 */
+export const MEMORY_MEDIA_FETCH_MAX_BYTES = 15 * 1024 * 1024
+
+/** 落库编码后硬上限（字节）。 */
+export const MEMORY_MEDIA_ENCODED_MAX_BYTES = 2 * 1024 * 1024
+
+/** 软配额警告阈值（字节）；超限只记警告不挡抓。 */
+export const MEMORY_MEDIA_SOFT_QUOTA_BYTES = 500 * 1024 * 1024
+
+/** 容器宽/高单边上限（进解码器前拒绝）。 */
+export const MEMORY_MEDIA_MAX_DIMENSION = 16384 as const
+
+/** 容器像素上限（宽×高）。 */
+export const MEMORY_MEDIA_MAX_PIXELS = 33_554_432 as const
+
+/** 缩略图长边上限。 */
+export const MEMORY_MEDIA_THUMB_MAX_EDGE = 320 as const
+
+/** 抓取并发。 */
+export const MEMORY_MEDIA_FETCH_CONCURRENCY = 2 as const
+
+/** 单请求超时（毫秒）。 */
+export const MEMORY_MEDIA_FETCH_TIMEOUT_MS = 15_000 as const
+
+/** 可重试失败短重试次数（含首次后的额外次数）。 */
+export const MEMORY_MEDIA_RETRY_MAX_EXTRA = 2 as const

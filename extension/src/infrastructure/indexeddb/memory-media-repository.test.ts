@@ -147,6 +147,7 @@ function makeRef(input: {
     status: input.status ?? (input.sha256 ? 'ready' : 'pending'),
     blobSha256: input.sha256,
     failureCode: null,
+    firstFrameOnly: false,
     attemptCount: 0,
     lastAttemptAt: null,
     nextRetryAt: null,

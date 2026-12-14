@@ -2626,6 +2626,12 @@
   "error_page_preview_not_found": {
     "message": "还没有这页的预览图"
   },
+  "error_excerpt_media_ref_not_found": {
+    "message": "库里没有这张图"
+  },
+  "error_excerpt_media_ref_not_retryable": {
+    "message": "这张图现在不能重试"
+  },
   "detail_title": {
     "message": "摘录详情"
   },

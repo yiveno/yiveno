@@ -11,6 +11,7 @@ import { registerCommandListeners } from '@/background/listeners/commands'
 import { registerContextMenuListeners } from '@/background/listeners/context-menu'
 import { registerChromeBookmarkRepairAlarmListener } from '@/background/listeners/chrome-bookmark-repair-alarm'
 import { registerDreamingAlarmListener } from '@/background/listeners/dreaming-alarm'
+import { registerExcerptMediaFetchAlarmListener } from '@/background/listeners/excerpt-media-fetch-alarm'
 import { registerLinkStatusSweepAlarmListener } from '@/background/listeners/link-status-sweep-alarm'
 import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/memory-cloud-sync-alarm'
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
@@ -82,6 +83,7 @@ async function bootstrapEssential(settings: UserSettings): Promise<{
   registerChromeBookmarkRepairAlarmListener()
   registerDreamingAlarmListener()
   registerLinkStatusSweepAlarmListener()
+  registerExcerptMediaFetchAlarmListener()
   onSubscriptionChanged(handleSubscriptionChanged)
 
   return { localProfileId: profile.localProfileId, ownerId }

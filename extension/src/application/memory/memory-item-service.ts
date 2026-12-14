@@ -68,19 +68,46 @@ export class MemoryItemService {
    * 重复且本次带附注、已存条目无附注 → 补写附注；已存已有附注则保留原附注。
    */
   async captureTextExcerpt(
-    input: CreateTextExcerptInput
-  ): Promise<{ item: MemoryItem; duplicate: boolean }> {
-    const created = await this.repository.createTextExcerpt(input)
+    input: CreateTextExcerptInput,
+    options?: {
+      /** 手动摘录：同事务入队 Markdown 图片 refs，并踢 SW 抓取队列（不等待抓取） */
+      enqueueExcerptMedia?: boolean
+    }
+  ): Promise<{ item: MemoryItem; duplicate: boolean; mediaRefCount: number }> {
+    const created = options?.enqueueExcerptMedia
+      ? await this.repository.createTextExcerpt(input, {
+          buildMediaRefs: async item => {
+            if (item.type !== 'text_excerpt') {
+              return []
+            }
+            const { buildExcerptMediaPendingRefs } =
+              await import('@/application/memory/build-excerpt-media-pending-refs')
+            return buildExcerptMediaPendingRefs({
+              ownerId: item.ownerId,
+              memoryItemId: item.id,
+              selectedText: item.payload.selectedText
+            })
+          }
+        })
+      : await this.repository.createTextExcerpt(input)
     if (created.duplicate) {
       const note = input.clues?.note?.trim()
       if (note && !created.item.clues.note?.trim()) {
         const updated = await this.repository.updateNote(created.item.id, note)
-        return { item: updated ?? created.item, duplicate: true }
+        return {
+          item: updated ?? created.item,
+          duplicate: true,
+          mediaRefCount: 0
+        }
       }
-      return created
+      return { item: created.item, duplicate: true, mediaRefCount: 0 }
     }
     scheduleAsyncMemoryLlmEnrichment(created.item.id)
     scheduleAsyncMemoryEmbedding(created.item.id)
+    if (options?.enqueueExcerptMedia && created.mediaRefCount > 0) {
+      const { kickExcerptMediaQueue } = await import('@/application/memory/excerpt-media-queue')
+      kickExcerptMediaQueue()
+    }
     return created
   }
 

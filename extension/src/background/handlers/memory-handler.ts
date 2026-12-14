@@ -31,8 +31,11 @@ import {
   parseRecordRecallDismissPayload,
   parseRecordRecallSettlePayload,
   parseExportDetailExportPayload,
+  parseRetryExcerptMediaRefPayload,
   parseUpdateMemoryNotePayload
 } from '@/core/messaging/memory-messages'
+import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
+import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
 import { flashActionBadge } from '@/infrastructure/browser/action-badge'
 import { normalizeManualTextExcerpt } from '@/core/capture/manual-text-excerpt'
 import { isSavablePageUrl } from '@/infrastructure/browser/active-tab-reader'
@@ -94,19 +97,22 @@ export async function handleCaptureManualTextExcerpt(
       return toErrorResponse('MEMORY_OPERATION_FAILED', 'empty_text')
     }
 
-    const { item, duplicate } = await memoryItemService.captureTextExcerpt({
-      payload: {
-        selectedText: normalized.selectedText,
-        pageTitle: normalized.pageTitle,
-        ...optionalProp('sourceUrl', normalized.sourceUrl),
-        ...optionalProp('domain', normalized.domain),
-        ...optionalProp('sourceLabel', normalized.sourceLabel)
+    const { item, duplicate, mediaRefCount } = await memoryItemService.captureTextExcerpt(
+      {
+        payload: {
+          selectedText: normalized.selectedText,
+          pageTitle: normalized.pageTitle,
+          ...optionalProp('sourceUrl', normalized.sourceUrl),
+          ...optionalProp('domain', normalized.domain),
+          ...optionalProp('sourceLabel', normalized.sourceLabel)
+        },
+        clues: {
+          title: normalized.title
+        },
+        captureEntry: 'manual'
       },
-      clues: {
-        title: normalized.title
-      },
-      captureEntry: 'manual'
-    })
+      { enqueueExcerptMedia: true }
+    )
 
     if (!duplicate) {
       void flashActionBadge('success')
@@ -123,6 +129,7 @@ export async function handleCaptureManualTextExcerpt(
       entry: 'manual',
       textPreview: previewText(normalized.selectedText),
       duplicate,
+      mediaRefCount,
       hasSourceUrl: Boolean(normalized.sourceUrl),
       hasSourceLabel: Boolean(normalized.sourceLabel)
     })
@@ -610,5 +617,45 @@ export async function handleExportDetailExport(
     }
     flowFail('Memory', '导出 detail export', startedAt, error)
     return toErrorResponse('DETAIL_EXPORT_OPERATION_FAILED', error)
+  }
+}
+
+/** 手动重试单张摘录媒体图（failed → pending → 踢队列；不等待抓取）。 */
+export async function handleRetryExcerptMediaRef(
+  payload: unknown
+): Promise<MemoryBackgroundResponse> {
+  const startedAt = flowStart('Memory', '重试摘录媒体')
+  try {
+    const input = parseRetryExcerptMediaRefPayload(payload)
+    const existing = await memoryMediaRepository.getRef(input.refId)
+    if (!existing) {
+      flowOk('Memory', '重试摘录媒体', startedAt, {
+        ok: false,
+        errorCode: 'EXCERPT_MEDIA_REF_NOT_FOUND'
+      })
+      return toErrorResponse('EXCERPT_MEDIA_REF_NOT_FOUND')
+    }
+    if (existing.status !== 'failed') {
+      flowOk('Memory', '重试摘录媒体', startedAt, {
+        ok: false,
+        errorCode: 'EXCERPT_MEDIA_REF_NOT_RETRYABLE',
+        status: existing.status
+      })
+      return toErrorResponse('EXCERPT_MEDIA_REF_NOT_RETRYABLE')
+    }
+    const requeued = await memoryMediaRepository.requeueFailedRef(input.refId)
+    if (!requeued) {
+      flowOk('Memory', '重试摘录媒体', startedAt, {
+        ok: false,
+        errorCode: 'EXCERPT_MEDIA_REF_NOT_RETRYABLE'
+      })
+      return toErrorResponse('EXCERPT_MEDIA_REF_NOT_RETRYABLE')
+    }
+    kickExcerptMediaQueue()
+    flowOk('Memory', '重试摘录媒体', startedAt, { refId: input.refId, requeued: true })
+    return { ok: true, requeued: true }
+  } catch (error) {
+    flowFail('Memory', '重试摘录媒体', startedAt, error)
+    return toErrorResponse('MEMORY_OPERATION_FAILED', error)
   }
 }

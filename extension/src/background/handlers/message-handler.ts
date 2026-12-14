@@ -81,6 +81,7 @@ import {
 import { handleSelectionFindClicked } from '@/background/handlers/selection-find-handler'
 import {
   handleCaptureManualTextExcerpt,
+  handleRetryExcerptMediaRef,
   handleCaptureRegionPreview,
   handleCaptureTextExcerpt,
   handleDeleteMemoryItem,
@@ -249,6 +250,8 @@ async function dispatchBackgroundMessage(
       return handleCaptureTextExcerpt(mergeCapturePreviewTabContext(message.payload, sender))
     case 'CAPTURE_MANUAL_TEXT_EXCERPT':
       return handleCaptureManualTextExcerpt(message.payload)
+    case 'RETRY_EXCERPT_MEDIA_REF':
+      return handleRetryExcerptMediaRef(message.payload)
     case 'LIST_MEMORY_ITEMS':
       return handleListMemoryItems(message.payload)
     case 'LIST_AUTO_EXTRACT_INDEX':

@@ -1,0 +1,172 @@
+/**
+ * 测试用合成图片字节（无第三方依赖）。
+ */
+
+/** 最小合法 PNG（1×1 不透明红）— IHDR + IDAT + IEND。 */
+export function makeTinyPngBytes(): Uint8Array {
+  // 预计算好的 1×1 PNG
+  return Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+    0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
+    0x00, 0x00, 0x03, 0x00, 0x01, 0x00, 0x05, 0xfe, 0xd4, 0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
+  ])
+}
+
+/** SVG 字节（伪装 .png 后缀场景用）。 */
+export function makeSvgBytes(): Uint8Array {
+  return new TextEncoder().encode(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+  )
+}
+
+/** HTML 登录页。 */
+export function makeHtmlLoginBytes(): Uint8Array {
+  return new TextEncoder().encode(
+    '<!DOCTYPE html><html><head><title>Login</title></head><body>Sign in</body></html>'
+  )
+}
+
+/**
+ * 合成带 EXIF Orientation=6 的 JPEG（含假 GPS / 相机字符串，便于断言剥离）。
+ * SOF0 声明 2×4；APP1 含 Exif 与 Orientation。
+ */
+export function makeJpegWithExifOrientation6(): Uint8Array {
+  // SOI
+  const soi = [0xff, 0xd8]
+  // APP1 Exif（手工 TIFF IFD0：Orientation=6）；夹带 "GPS" / "Canon" 字面便于断言
+  const exifBody = buildMinimalExifOrientation(6)
+  const app1Payload = new Uint8Array(6 + exifBody.length)
+  app1Payload.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 0) // Exif\0\0
+  app1Payload.set(exifBody, 6)
+  // 在 APP1 后塞注释段含 GPS/Canon（剥 COM + APP1 后应消失）
+  const comText = new TextEncoder().encode('GPS Canon CameraModel')
+  const com = new Uint8Array(4 + comText.length)
+  com[0] = 0xff
+  com[1] = 0xfe
+  com[2] = ((comText.length + 2) >> 8) & 0xff
+  com[3] = (comText.length + 2) & 0xff
+  com.set(comText, 4)
+
+  const app1Len = app1Payload.length + 2
+  const app1 = new Uint8Array(2 + app1Len)
+  app1[0] = 0xff
+  app1[1] = 0xe1
+  app1[2] = (app1Len >> 8) & 0xff
+  app1[3] = app1Len & 0xff
+  app1.set(app1Payload, 4)
+
+  // SOF0: precision 8, height 4, width 2, 3 components
+  const sof = [
+    0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x04, 0x00, 0x02, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01,
+    0x03, 0x11, 0x01
+  ]
+  // 最小 DHT + SOS + 熵 + EOI（解码器可能仍失败；容器解析与剥 EXIF 足够）
+  const dht = [
+    0xff, 0xc4, 0x00, 0x14, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+  ]
+  const sos = [0xff, 0xda, 0x00, 0x0c, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3f, 0x00]
+  const entropy = [0x00, 0x00, 0x00, 0x00]
+  const eoi = [0xff, 0xd9]
+
+  const parts = [soi, [...app1], [...com], sof, dht, sos, entropy, eoi]
+  let total = 0
+  for (const p of parts) {
+    total += p.length
+  }
+  const out = new Uint8Array(total)
+  let o = 0
+  for (const p of parts) {
+    out.set(p, o)
+    o += p.length
+  }
+  return out
+}
+
+function buildMinimalExifOrientation(orientation: number): Uint8Array {
+  // Little-endian TIFF
+  const buf = new Uint8Array(128)
+  // II
+  buf[0] = 0x49
+  buf[1] = 0x49
+  buf[2] = 0x2a
+  buf[3] = 0x00
+  // IFD0 offset = 8
+  buf[4] = 0x08
+  buf[5] = 0x00
+  buf[6] = 0x00
+  buf[7] = 0x00
+  // entry count = 1
+  buf[8] = 0x01
+  buf[9] = 0x00
+  // tag Orientation 0x0112
+  buf[10] = 0x12
+  buf[11] = 0x01
+  // type SHORT = 3
+  buf[12] = 0x03
+  buf[13] = 0x00
+  // count = 1
+  buf[14] = 0x01
+  buf[15] = 0x00
+  buf[16] = 0x00
+  buf[17] = 0x00
+  // value
+  buf[18] = orientation & 0xff
+  buf[19] = 0x00
+  buf[20] = 0x00
+  buf[21] = 0x00
+  // next IFD = 0
+  buf[22] = 0x00
+  buf[23] = 0x00
+  buf[24] = 0x00
+  buf[25] = 0x00
+  // 尾部塞 GPS 字面量（剥元数据后应消失）
+  const marker = new TextEncoder().encode('GPSLatitude CanonEOS')
+  buf.set(marker, 26)
+  return buf
+}
+
+/** 伪造超大尺寸 PNG IHDR（20000×20000），不带真实像素。 */
+export function makeBomberPngHeader(width = 20000, height = 20000): Uint8Array {
+  const out = new Uint8Array(33)
+  out.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
+  // IHDR len=13
+  out[8] = 0
+  out[9] = 0
+  out[10] = 0
+  out[11] = 13
+  out.set([0x49, 0x48, 0x44, 0x52], 12)
+  out[16] = (width >>> 24) & 0xff
+  out[17] = (width >>> 16) & 0xff
+  out[18] = (width >>> 8) & 0xff
+  out[19] = width & 0xff
+  out[20] = (height >>> 24) & 0xff
+  out[21] = (height >>> 16) & 0xff
+  out[22] = (height >>> 8) & 0xff
+  out[23] = height & 0xff
+  out[24] = 8 // bit depth
+  out[25] = 2 // color type RGB
+  out[26] = 0
+  out[27] = 0
+  out[28] = 0
+  // CRC 随意
+  out[29] = 0
+  out[30] = 0
+  out[31] = 0
+  out[32] = 0
+  return out
+}
+
+/** 含 alpha 的 1×1 PNG（color type 6）。 */
+export function makeTinyPngWithAlphaBytes(): Uint8Array {
+  // 标准 1×1 RGBA PNG
+  return Uint8Array.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+    0x42, 0x60, 0x82
+  ])
+}

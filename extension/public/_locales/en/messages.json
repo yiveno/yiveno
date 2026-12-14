@@ -2629,6 +2629,12 @@
   "error_page_preview_not_found": {
     "message": "No saved preview for this page yet"
   },
+  "error_excerpt_media_ref_not_found": {
+    "message": "That image isn’t in your vault"
+  },
+  "error_excerpt_media_ref_not_retryable": {
+    "message": "This image can’t be retried right now"
+  },
   "detail_title": {
     "message": "Excerpt detail"
   },

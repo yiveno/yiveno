@@ -91,6 +91,12 @@ const deleteMemoryItemPayloadSchema = z.object({
   id: z.uuid()
 })
 
+/** 手动重试单张摘录媒体图（failed → pending → 踢队列）。 */
+const retryExcerptMediaRefPayloadSchema = z.object({
+  /** refs 表主键 ``ownerId\0memoryItemId\0refKey`` */
+  refId: z.string().min(1)
+})
+
 const updateMemoryNotePayloadSchema = z.object({
   id: z.uuid(),
   /** 空字符串表示清除附注。 */
@@ -155,7 +161,9 @@ export const MemoryErrorCodeSchema = z.enum([
   'DETAIL_EXPORT_INVALID_COUNT', // detail export 至少 1 条
   'DETAIL_EXPORT_ITEM_NOT_FOUND', // 所选条目不存在或已删
   'DETAIL_EXPORT_OPERATION_FAILED', // detail export 导出失败
-  'PAGE_PREVIEW_NOT_FOUND' // 无本机预览截图（走骨架 fallback）
+  'PAGE_PREVIEW_NOT_FOUND', // 无本机预览截图（走骨架 fallback）
+  'EXCERPT_MEDIA_REF_NOT_FOUND', // 媒体 ref 不存在
+  'EXCERPT_MEDIA_REF_NOT_RETRYABLE' // 非 failed 状态，不可手动重试
 ])
 
 export type MemoryErrorCode = z.infer<typeof MemoryErrorCodeSchema>
@@ -172,6 +180,13 @@ export type CaptureManualTextExcerptMessage = {
   scope: BackgroundMessageScope
   type: 'CAPTURE_MANUAL_TEXT_EXCERPT'
   payload: z.infer<typeof captureManualTextExcerptPayloadSchema>
+}
+
+/** 手动重试单张摘录媒体图。 */
+export type RetryExcerptMediaRefMessage = {
+  scope: BackgroundMessageScope
+  type: 'RETRY_EXCERPT_MEDIA_REF'
+  payload: z.infer<typeof retryExcerptMediaRefPayloadSchema>
 }
 
 /** 列出当前用户的 MemoryItem（UI 出口剥 embedding 三字段）。 */
@@ -312,6 +327,7 @@ export type SelectionFindClickedMessage = {
 export type MemoryBackgroundMessage =
   | CaptureTextExcerptMessage
   | CaptureManualTextExcerptMessage
+  | RetryExcerptMediaRefMessage
   | CaptureRegionPreviewMessage
   | ResolveCaptureEchoMessage
   | CaptureEchoShownMessage
@@ -438,6 +454,11 @@ export type SelectionFindClickedResponse = {
   ok: true
 }
 
+export type RetryExcerptMediaRefSuccessResponse = {
+  ok: true
+  requeued: true
+}
+
 export type MemoryBackgroundResponse =
   | MemoryItemSuccessResponse
   | MemoryItemListSuccessResponse
@@ -450,6 +471,7 @@ export type MemoryBackgroundResponse =
   | CaptureEchoShownResponse
   | CaptureEchoOpenClickedResponse
   | SelectionFindClickedResponse
+  | RetryExcerptMediaRefSuccessResponse
   | MemoryItemErrorResponse
 
 export function parseCaptureTextExcerptPayload(value: unknown) {
@@ -458,6 +480,10 @@ export function parseCaptureTextExcerptPayload(value: unknown) {
 
 export function parseCaptureManualTextExcerptPayload(value: unknown) {
   return captureManualTextExcerptPayloadSchema.parse(value)
+}
+
+export function parseRetryExcerptMediaRefPayload(value: unknown) {
+  return retryExcerptMediaRefPayloadSchema.parse(value)
 }
 
 export function parseListMemoryItemsPayload(value: unknown) {

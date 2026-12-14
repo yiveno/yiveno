@@ -17,6 +17,7 @@ import { registerCommandListeners } from '@/background/listeners/commands'
 import { registerChromeBookmarkRepairAlarmListener } from '@/background/listeners/chrome-bookmark-repair-alarm'
 import { registerDreamingAlarmListener } from '@/background/listeners/dreaming-alarm'
 import { registerBehaviorHistoryRefreshAlarmListener } from '@/background/listeners/behavior-history-refresh-alarm'
+import { registerExcerptMediaFetchAlarmListener } from '@/background/listeners/excerpt-media-fetch-alarm'
 import { registerLinkStatusSweepAlarmListener } from '@/background/listeners/link-status-sweep-alarm'
 import { registerMemoryCloudSyncAlarmListener } from '@/background/listeners/memory-cloud-sync-alarm'
 import { registerOmniboxListeners } from '@/background/listeners/omnibox'
@@ -59,6 +60,7 @@ registerChromeBookmarkRepairAlarmListener()
 registerDreamingAlarmListener()
 registerLinkStatusSweepAlarmListener()
 registerBehaviorHistoryRefreshAlarmListener()
+registerExcerptMediaFetchAlarmListener()
 
 // SW 冷启动：尽早配置图标开 Side Panel，不等待 DB/bootstrap（chrome-extensions Rule 2）
 void ensureSidePanelOpensOnActionClick().catch(error => {

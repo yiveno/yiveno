@@ -16,12 +16,14 @@ import { initializeMemoryDatabase } from '@/infrastructure/indexeddb/memory-db'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import {
   MEMORY_MEDIA_ORPHAN_SWEEP_LIMIT,
+  MEMORY_MEDIA_SOFT_QUOTA_BYTES,
   MemoryMediaBlobMetaSchema,
   MemoryMediaMetaRowSchema,
   MemoryMediaRefRecordSchema,
   buildMemoryMediaBlobId,
   buildMemoryMediaRefId,
   type MemoryMediaBlobRecord,
+  type MemoryMediaFailureCode,
   type MemoryMediaMetaRow,
   type MemoryMediaRefRecord
 } from '@/infrastructure/indexeddb/memory-media-types'
@@ -77,22 +79,44 @@ function parseBlobRecord(raw: unknown): MemoryMediaBlobRecord | null {
 }
 
 function parseRefRecord(raw: unknown): MemoryMediaRefRecord | null {
-  const parsed = MemoryMediaRefRecordSchema.safeParse(raw)
-  return parsed.success ? parsed.data : null
+  return parseRefRecordLenient(raw)
 }
 
 function parseMetaRow(raw: unknown): MemoryMediaMetaRow | null {
-  const parsed = MemoryMediaMetaRowSchema.safeParse(raw)
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const row = raw as Record<string, unknown>
+  // 存量 Batch 2 行可能缺 softQuotaWarnedAt
+  const parsed = MemoryMediaMetaRowSchema.safeParse({
+    ...row,
+    softQuotaWarnedAt: row.softQuotaWarnedAt === undefined ? null : row.softQuotaWarnedAt
+  })
   return parsed.success ? parsed.data : null
 }
 
-/** 游标重算 owner 媒体 meta（totalBytes + blobCount）。 */
+function parseRefRecordLenient(raw: unknown): MemoryMediaRefRecord | null {
+  if (!raw || typeof raw !== 'object') {
+    return null
+  }
+  const row = raw as Record<string, unknown>
+  // 存量 Batch 2 行可能缺 firstFrameOnly
+  const parsed = MemoryMediaRefRecordSchema.safeParse({
+    ...row,
+    firstFrameOnly: row.firstFrameOnly === undefined ? false : row.firstFrameOnly,
+    failureCode: row.failureCode === undefined || row.failureCode === null ? null : row.failureCode
+  })
+  return parsed.success ? parsed.data : null
+}
+
+/** 游标重算 owner 媒体 meta（totalBytes + blobCount）；保留 softQuotaWarnedAt。 */
 async function recountMediaMetaInTx(
   blobStore: IDBObjectStore,
   metaStore: IDBObjectStore,
   ownerId: string,
   nowIso: string
 ): Promise<MemoryMediaMetaRow> {
+  const previous = parseMetaRow(await requestToPromise(metaStore.get(ownerId)))
   const index = blobStore.index(MEMORY_MEDIA_BLOB_INDEX_BY_OWNER)
   let totalBytes = 0
   let blobCount = 0
@@ -113,11 +137,16 @@ async function recountMediaMetaInTx(
     }
     request.onerror = () => reject(request.error ?? new Error('媒体 meta 重算游标失败'))
   })
+  let softQuotaWarnedAt = previous?.softQuotaWarnedAt ?? null
+  if (totalBytes > MEMORY_MEDIA_SOFT_QUOTA_BYTES && softQuotaWarnedAt == null) {
+    softQuotaWarnedAt = nowIso
+  }
   const row: MemoryMediaMetaRow = {
     ownerId,
     totalBytes,
     blobCount,
-    updatedAt: nowIso
+    updatedAt: nowIso,
+    softQuotaWarnedAt
   }
   await requestToPromise(metaStore.put(row))
   return row
@@ -150,12 +179,17 @@ async function adjustMetaAfterBlobDelete(
     await requestToPromise(metaStore.delete(ownerId))
     return
   }
+  let softQuotaWarnedAt = meta.softQuotaWarnedAt
+  if (nextBytes > MEMORY_MEDIA_SOFT_QUOTA_BYTES && softQuotaWarnedAt == null) {
+    softQuotaWarnedAt = nowIso
+  }
   await requestToPromise(
     metaStore.put({
       ownerId,
       totalBytes: nextBytes,
       blobCount: nextCount,
-      updatedAt: nowIso
+      updatedAt: nowIso,
+      softQuotaWarnedAt
     } satisfies MemoryMediaMetaRow)
   )
 }
@@ -320,12 +354,17 @@ export class MemoryMediaRepository {
         await recountMediaMetaInTx(blobStore, metaStore, toStore.ownerId, nowIso)
         return
       }
+      let softQuotaWarnedAt = meta.softQuotaWarnedAt
+      if (nextBytes > MEMORY_MEDIA_SOFT_QUOTA_BYTES && softQuotaWarnedAt == null) {
+        softQuotaWarnedAt = nowIso
+      }
       await requestToPromise(
         metaStore.put({
           ownerId: toStore.ownerId,
           totalBytes: nextBytes,
           blobCount: nextCount,
-          updatedAt: nowIso
+          updatedAt: nowIso,
+          softQuotaWarnedAt
         } satisfies MemoryMediaMetaRow)
       )
     })
@@ -769,6 +808,325 @@ export class MemoryMediaRepository {
         meta: meta ? 1 : 0
       }
     })
+  }
+
+  /** 按主键读单条 ref。 */
+  async getRef(refId: string): Promise<MemoryMediaRefRecord | null> {
+    await this.ensureReady()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readonly',
+      async transaction => {
+        return parseRefRecord(
+          await requestToPromise(transaction.objectStore(MEMORY_MEDIA_REF_STORE).get(refId))
+        )
+      }
+    )
+  }
+
+  /** 覆盖写单条 ref（状态机更新）。 */
+  async putRef(ref: MemoryMediaRefRecord): Promise<void> {
+    await this.ensureReady()
+    const parsed = MemoryMediaRefRecordSchema.parse({
+      ...ref,
+      id: buildMemoryMediaRefId(ref.ownerId, ref.memoryItemId, ref.refKey)
+    })
+    await indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        await requestToPromise(transaction.objectStore(MEMORY_MEDIA_REF_STORE).put(parsed))
+      }
+    )
+  }
+
+  /**
+   * SW 重启：把卡住的 fetching 重置回 pending（幂等）。
+   * `staleBeforeIso`：lastAttemptAt 早于此刻（或缺省）视为 stale。
+   */
+  async resetStaleFetchingToPending(staleBeforeIso: string): Promise<number> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        let reset = 0
+        await new Promise<void>((resolve, reject) => {
+          const request = store.openCursor()
+          request.onsuccess = () => {
+            const cursor = request.result
+            if (!cursor) {
+              resolve()
+              return
+            }
+            const ref = parseRefRecord(cursor.value)
+            if (
+              ref &&
+              ref.status === 'fetching' &&
+              (ref.lastAttemptAt == null || ref.lastAttemptAt <= staleBeforeIso)
+            ) {
+              const next: MemoryMediaRefRecord = {
+                ...ref,
+                status: 'pending',
+                updatedAt: nowIso
+              }
+              cursor.update(next)
+              reset += 1
+            }
+            cursor.continue()
+          }
+          request.onerror = () => reject(request.error ?? new Error('重置 stale fetching 失败'))
+        })
+        return reset
+      }
+    )
+  }
+
+  /**
+   * 认领最多 `limit` 条可跑 pending（nextRetryAt 空或已到期）→ fetching。
+   * 队列幂等：同 ref 不会被并发双认领（单事务内改状态）。
+   */
+  async claimPendingRefs(limit: number): Promise<MemoryMediaRefRecord[]> {
+    if (limit <= 0) {
+      return []
+    }
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const claimed: MemoryMediaRefRecord[] = []
+        await new Promise<void>((resolve, reject) => {
+          const request = store.openCursor()
+          request.onsuccess = () => {
+            const cursor = request.result
+            if (!cursor || claimed.length >= limit) {
+              resolve()
+              return
+            }
+            const ref = parseRefRecord(cursor.value)
+            const due =
+              ref != null &&
+              ref.status === 'pending' &&
+              (ref.nextRetryAt == null || ref.nextRetryAt <= nowIso)
+            if (due && ref) {
+              const next: MemoryMediaRefRecord = {
+                ...ref,
+                status: 'fetching',
+                attemptCount: ref.attemptCount + 1,
+                lastAttemptAt: nowIso,
+                updatedAt: nowIso
+              }
+              cursor.update(next)
+              claimed.push(next)
+            }
+            cursor.continue()
+          }
+          request.onerror = () => reject(request.error ?? new Error('认领 pending 媒体失败'))
+        })
+        return claimed
+      }
+    )
+  }
+
+  /**
+   * 原子落库且复查摘录未软删：已删/缺失则丢弃字节、删除本 ref，不写 blob。
+   * 返回 committed=false 表示竞态丢弃。
+   */
+  async putBlobWithRefsIfItemAlive(input: {
+    blob: MemoryMediaBlobRecord
+    refs: readonly MemoryMediaRefRecord[]
+    /** 条目 store 名；由调用方注入常量避免循环依赖时也可测 */
+    memoryItemStoreName: string
+  }): Promise<{ committed: boolean; reason?: 'item_missing_or_deleted' }> {
+    await this.ensureReady()
+    const blobId = buildMemoryMediaBlobId(input.blob.ownerId, input.blob.sha256)
+    const blobMeta = MemoryMediaBlobMetaSchema.parse({
+      ...input.blob,
+      id: blobId
+    })
+    if (!isArrayBuffer(input.blob.bytes)) {
+      throw new Error('媒体 blob.bytes 无效')
+    }
+    if (input.blob.thumbBytes != null && !isArrayBuffer(input.blob.thumbBytes)) {
+      throw new Error('媒体 blob.thumbBytes 无效')
+    }
+    const toStore: MemoryMediaBlobRecord = {
+      ...blobMeta,
+      bytes: input.blob.bytes,
+      thumbBytes: input.blob.thumbBytes
+    }
+    const refs: MemoryMediaRefRecord[] = []
+    for (const ref of input.refs) {
+      const parsed = MemoryMediaRefRecordSchema.safeParse({
+        ...ref,
+        id: buildMemoryMediaRefId(ref.ownerId, ref.memoryItemId, ref.refKey),
+        ownerId: toStore.ownerId,
+        blobSha256: toStore.sha256,
+        status: 'ready',
+        failureCode: null
+      })
+      if (!parsed.success) {
+        throw new Error(`媒体 ref schema 失败: ${parsed.error.issues[0]?.message ?? 'unknown'}`)
+      }
+      refs.push(parsed.data)
+    }
+
+    return indexedDBManager.withTransaction(
+      [...MEDIA_TX_STORES, input.memoryItemStoreName],
+      'readwrite',
+      async transaction => {
+        const itemStore = transaction.objectStore(input.memoryItemStoreName)
+        for (const ref of refs) {
+          const rawItem = await requestToPromise(itemStore.get(ref.memoryItemId))
+          const deletedAt =
+            rawItem && typeof rawItem === 'object' && 'deletedAt' in rawItem
+              ? (rawItem as { deletedAt: unknown }).deletedAt
+              : undefined
+          if (!rawItem || deletedAt != null) {
+            // 丢弃字节；清掉这些 ref，避免 fetching 卡住
+            for (const doomed of refs) {
+              await requestToPromise(
+                transaction.objectStore(MEMORY_MEDIA_REF_STORE).delete(doomed.id)
+              )
+            }
+            return { committed: false as const, reason: 'item_missing_or_deleted' as const }
+          }
+        }
+
+        const blobStore = transaction.objectStore(MEMORY_MEDIA_BLOB_STORE)
+        const refStore = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const metaStore = transaction.objectStore(MEMORY_MEDIA_META_STORE)
+
+        const previous = parseBlobRecord(await requestToPromise(blobStore.get(toStore.id)))
+        const previousBytes = previous?.byteSize ?? 0
+        await requestToPromise(blobStore.put(toStore))
+
+        for (const ref of refs) {
+          await requestToPromise(refStore.put(ref))
+        }
+
+        const nowIso = toStore.lastAccessedAt
+        const metaRaw = await requestToPromise(metaStore.get(toStore.ownerId))
+        const meta = parseMetaRow(metaRaw)
+        if (!meta) {
+          await recountMediaMetaInTx(blobStore, metaStore, toStore.ownerId, nowIso)
+          return { committed: true as const }
+        }
+        const nextBytes = meta.totalBytes - previousBytes + toStore.byteSize
+        const nextCount = previous ? meta.blobCount : meta.blobCount + 1
+        if (nextBytes < 0 || nextCount < 0) {
+          await recountMediaMetaInTx(blobStore, metaStore, toStore.ownerId, nowIso)
+          return { committed: true as const }
+        }
+        let softQuotaWarnedAt = meta.softQuotaWarnedAt
+        if (nextBytes > MEMORY_MEDIA_SOFT_QUOTA_BYTES && softQuotaWarnedAt == null) {
+          softQuotaWarnedAt = nowIso
+        }
+        await requestToPromise(
+          metaStore.put({
+            ownerId: toStore.ownerId,
+            totalBytes: nextBytes,
+            blobCount: nextCount,
+            updatedAt: nowIso,
+            softQuotaWarnedAt
+          } satisfies MemoryMediaMetaRow)
+        )
+        return { committed: true as const }
+      }
+    )
+  }
+
+  /** 标记失败（含 nextRetryAt / failureCode）。 */
+  async markRefFailed(input: {
+    refId: string
+    failureCode: MemoryMediaFailureCode
+    nextRetryAt: string | null
+    firstFrameOnly?: boolean
+  }): Promise<void> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    await indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const existing = parseRefRecord(await requestToPromise(store.get(input.refId)))
+        if (!existing) {
+          return
+        }
+        const next: MemoryMediaRefRecord = {
+          ...existing,
+          status: 'failed',
+          failureCode: input.failureCode,
+          nextRetryAt: input.nextRetryAt,
+          firstFrameOnly: input.firstFrameOnly ?? existing.firstFrameOnly,
+          updatedAt: nowIso
+        }
+        await requestToPromise(store.put(next))
+      }
+    )
+  }
+
+  /** 标记 blocked_unsafe（不重试）。 */
+  async markRefBlocked(input: {
+    refId: string
+    failureCode: MemoryMediaFailureCode
+  }): Promise<void> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    await indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const existing = parseRefRecord(await requestToPromise(store.get(input.refId)))
+        if (!existing) {
+          return
+        }
+        const next: MemoryMediaRefRecord = {
+          ...existing,
+          status: 'blocked_unsafe',
+          failureCode: input.failureCode,
+          nextRetryAt: null,
+          updatedAt: nowIso
+        }
+        await requestToPromise(store.put(next))
+      }
+    )
+  }
+
+  /**
+   * 手动重试：failed → pending（清 nextRetryAt）；仅 failed 可转。
+   * 返回是否已入队。
+   */
+  async requeueFailedRef(refId: string): Promise<boolean> {
+    await this.ensureReady()
+    const nowIso = new Date().toISOString()
+    return indexedDBManager.withTransaction(
+      MEMORY_MEDIA_REF_STORE,
+      'readwrite',
+      async transaction => {
+        const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+        const existing = parseRefRecord(await requestToPromise(store.get(refId)))
+        if (!existing || existing.status !== 'failed') {
+          return false
+        }
+        const next: MemoryMediaRefRecord = {
+          ...existing,
+          status: 'pending',
+          failureCode: null,
+          nextRetryAt: null,
+          updatedAt: nowIso
+        }
+        await requestToPromise(store.put(next))
+        return true
+      }
+    )
   }
 }
 

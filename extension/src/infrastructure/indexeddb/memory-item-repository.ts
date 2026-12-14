@@ -27,8 +27,14 @@ import {
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_DEDUPE_SOURCE,
   MEMORY_ITEM_INDEX_BY_OWNER_TYPE_UPDATED,
   MEMORY_ITEM_INDEX_BY_OWNER_UPDATED,
-  MEMORY_ITEM_STORE
+  MEMORY_ITEM_STORE,
+  MEMORY_MEDIA_REF_STORE
 } from '@/infrastructure/indexeddb/constants'
+import type { MemoryMediaRefRecord } from '@/infrastructure/indexeddb/memory-media-types'
+import {
+  MemoryMediaRefRecordSchema,
+  buildMemoryMediaRefId
+} from '@/infrastructure/indexeddb/memory-media-types'
 import {
   MEMORY_OWNER_TYPE_LEGACY_SCAN_CAP,
   MEMORY_OWNER_TYPE_SCAN_PAGE_SIZE
@@ -259,8 +265,15 @@ export class MemoryItemRepository {
    * 查找走 `by_owner_type_dedupe_source` 收窄候选；禁止写锁内扫全类型。
    */
   async createTextExcerpt(
-    input: CreateTextExcerptInput
-  ): Promise<{ item: MemoryItem; duplicate: boolean }> {
+    input: CreateTextExcerptInput,
+    options?: {
+      /**
+       * 在得知落库条目后构建媒体 refs（与 put **同一事务**）。
+       * 去重命中不调用。由 application 注入，避免 infrastructure→application 依赖。
+       */
+      buildMediaRefs?: (item: MemoryItem) => Promise<readonly MemoryMediaRefRecord[]>
+    }
+  ): Promise<{ item: MemoryItem; duplicate: boolean; mediaRefCount: number }> {
     const candidate = await this.buildTextExcerptItem(input)
     if (candidate.type !== 'text_excerpt') {
       throw new Error('createTextExcerpt 期望 text_excerpt')
@@ -270,12 +283,21 @@ export class MemoryItemRepository {
     const sourceIdentity = getTextExcerptSourceIdentity(candidate.payload)
     const toPersist = normalizeMemoryItemForPersist(candidate)
 
+    const mediaRefs: readonly MemoryMediaRefRecord[] = options?.buildMediaRefs
+      ? await options.buildMediaRefs(toPersist)
+      : []
+
     await this.ensureReady()
     await this.ensureExcerptDedupeSourceKeysBackfilled(candidate.ownerId)
 
-    // 同一 readwrite 事务内先查后写，防并发重复保存竞态
+    const storeNames =
+      mediaRefs.length > 0
+        ? ([MEMORY_ITEM_STORE, MEMORY_MEDIA_REF_STORE] as const)
+        : ([MEMORY_ITEM_STORE] as const)
+
+    // 同一 readwrite 事务内先查后写，防并发重复保存竞态；媒体 refs 同事务
     const found = await indexedDBManager.withTransaction(
-      MEMORY_ITEM_STORE,
+      [...storeNames],
       'readwrite',
       async transaction => {
         const store = transaction.objectStore(MEMORY_ITEM_STORE)
@@ -301,22 +323,48 @@ export class MemoryItemRepository {
 
         if (existing) {
           // 命中：不 put、不写倒排、不写 duplicate-group（落库时已写过）
-          return { item: existing, duplicate: true as const }
+          return { item: existing, duplicate: true as const, mediaRefCount: 0 }
         }
 
         // 未命中：事务内落库；token diff / dreaming 在事务外走 put 同款副作用
         await requestToPromise(store.put(toPersist))
-        return { item: toPersist, duplicate: false as const }
+
+        let mediaRefCount = 0
+        if (mediaRefs.length > 0) {
+          const refStore = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
+          for (const ref of mediaRefs) {
+            const patched = {
+              ...ref,
+              ownerId: toPersist.ownerId,
+              memoryItemId: toPersist.id,
+              id: buildMemoryMediaRefId(toPersist.ownerId, toPersist.id, ref.refKey)
+            }
+            const parsed = MemoryMediaRefRecordSchema.safeParse(patched)
+            if (!parsed.success) {
+              logger.warn('Memory', '摘录媒体 ref schema 失败，跳过', {
+                issues: parsed.error.issues.slice(0, 3)
+              })
+              continue
+            }
+            await requestToPromise(refStore.put(parsed.data))
+            mediaRefCount += 1
+          }
+        }
+        return { item: toPersist, duplicate: false as const, mediaRefCount }
       }
     )
 
     if (found.duplicate) {
-      return { item: found.item, duplicate: true }
+      return { item: found.item, duplicate: true, mediaRefCount: 0 }
     }
 
     // 复用 put 的 token-diff + dreaming-link 副作用（新建路径；无 previous）
     await this.applyPutSideEffects(found.item, null)
-    return { item: found.item, duplicate: false }
+    return {
+      item: found.item,
+      duplicate: false,
+      mediaRefCount: found.mediaRefCount
+    }
   }
 
   /**

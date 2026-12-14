@@ -70,7 +70,9 @@ const MEMORY_ERROR_KEYS = {
   DETAIL_EXPORT_INVALID_COUNT: 'error_detail_export_invalid_count',
   DETAIL_EXPORT_ITEM_NOT_FOUND: 'error_detail_export_item_not_found',
   DETAIL_EXPORT_OPERATION_FAILED: 'error_detail_export_operation_failed',
-  PAGE_PREVIEW_NOT_FOUND: 'error_page_preview_not_found'
+  PAGE_PREVIEW_NOT_FOUND: 'error_page_preview_not_found',
+  EXCERPT_MEDIA_REF_NOT_FOUND: 'error_excerpt_media_ref_not_found',
+  EXCERPT_MEDIA_REF_NOT_RETRYABLE: 'error_excerpt_media_ref_not_retryable'
 } as const satisfies Record<MemoryErrorCode, MessageKey>
 
 export function isContentScriptMemoryErrorCode(code: string): code is MemoryErrorCode {

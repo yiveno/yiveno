@@ -750,6 +750,8 @@ export const MESSAGE_KEYS = [
   'error_detail_export_item_not_found',
   'error_detail_export_operation_failed',
   'error_page_preview_not_found',
+  'error_excerpt_media_ref_not_found',
+  'error_excerpt_media_ref_not_retryable',
   'detail_title',
   'detail_subtitle',
   'detail_subtitle_manual',

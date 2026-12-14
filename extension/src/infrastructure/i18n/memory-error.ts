@@ -12,7 +12,9 @@ const MEMORY_ERROR_MESSAGE_KEYS: Record<MemoryErrorCode, MessageKey> = {
   DETAIL_EXPORT_ITEM_NOT_FOUND: 'error_detail_export_item_not_found',
   DETAIL_EXPORT_OPERATION_FAILED: 'error_detail_export_operation_failed',
   /** 悬停预览无截图：UI 走骨架，一般不 toast */
-  PAGE_PREVIEW_NOT_FOUND: 'error_page_preview_not_found'
+  PAGE_PREVIEW_NOT_FOUND: 'error_page_preview_not_found',
+  EXCERPT_MEDIA_REF_NOT_FOUND: 'error_excerpt_media_ref_not_found',
+  EXCERPT_MEDIA_REF_NOT_RETRYABLE: 'error_excerpt_media_ref_not_retryable'
 }
 
 /** 将 Memory errorCode 转为用户可见文案。 */
