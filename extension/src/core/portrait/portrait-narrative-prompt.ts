@@ -139,7 +139,12 @@ export function buildPortraitNarrativeMessages(
     'Write one short paragraph summarizing what you know about the user from these points only.'
   ].join('\n')
   if (options?.correctionReasons && options.correctionReasons.length > 0) {
-    user += `\n\n上次输出未通过审核：${options.correctionReasons.join('；')}，请修正后重新输出`
+    // 纠正指令跟目标 locale，避免英文叙事路径硬编码中文纠错句
+    const correction =
+      points.locale === 'zh_CN'
+        ? `\n\n上次输出未通过审核：${options.correctionReasons.join('；')}，请修正后重新输出`
+        : `\n\nPrevious output failed validation: ${options.correctionReasons.join('; ')}. Fix and rewrite.`
+    user += correction
   }
   return [
     { role: 'system', content: system },

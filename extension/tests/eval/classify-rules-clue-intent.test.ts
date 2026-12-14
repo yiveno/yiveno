@@ -148,9 +148,14 @@ describe('classifyRulesClueIntent', () => {
   })
 
   it('回复语言跟随线索语言', () => {
-    const zh = judge('法国首都是哪？')
+    // 调用方须传入已决议的 replyLanguage（唯一决策点在 hybrid；本测直接传参）
+    const zhParsed = parseRecallClue('法国首都是哪？', { nowMs: PARSE_GOLD_NOW_MS })
+    const zh = classifyRulesClueIntent('法国首都是哪？', zhParsed, 'zh')
     expect(zh?.assistantReply).toContain('理解服务现在连不上')
-    const en = judge("what's the capital of Japan?")
+    const enParsed = parseRecallClue("what's the capital of Japan?", {
+      nowMs: PARSE_GOLD_NOW_MS
+    })
+    const en = classifyRulesClueIntent("what's the capital of Japan?", enParsed, 'en')
     expect(en?.assistantReply).toContain('understanding service')
   })
 

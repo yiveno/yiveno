@@ -184,6 +184,7 @@ describe('nlg-gate-metrics 五处接入', () => {
   it('chitchat 语言不匹配 → rejected:language_mismatch（单次 call + canned）', async () => {
     await parseRecallClueWithLlm('今天天气不错', {
       useCache: false,
+      replyLanguage: 'zh',
       complete: async () =>
         JSON.stringify({
           timeLabel: null,

@@ -707,6 +707,7 @@ async function completeNewFindSession(reason: string): Promise<void> {
     accumulated: null,
     dismissedIds: [],
     conditions: []
+    // activeReplyLanguage 故意省略 = 清零
   }
   consecutiveRecallMissCount.value = 0
   resetOutcomeSession()
@@ -1228,6 +1229,9 @@ async function runRecall(
                   ...(dismissedIds.length > 0 ? { dismissedIds } : {}),
                   ...(priorConditions.length > 0 ? { conditions: priorConditions } : {}),
                   ...(behaviorShownCount > 0 ? { behaviorShownCount } : {}),
+                  ...(dialogState.value.activeReplyLanguage
+                    ? { activeReplyLanguage: dialogState.value.activeReplyLanguage }
+                    : {}),
                   ...(hasPageContext
                     ? {
                         pageContextMode: activePageContextMode,
@@ -1296,12 +1300,22 @@ async function runRecall(
       const nextPriors = response.result.threadTopicSwitched
         ? [trimmed]
         : [...priorUserUtterances, trimmed].slice(-5)
+      const nextReplyLang = response.result.threadTopicSwitched
+        ? (response.result.replyLanguageSticky ?? undefined)
+        : (response.result.replyLanguageSticky ?? dialogState.value.activeReplyLanguage)
       dialogState.value = {
         priorUserUtterances: nextPriors,
         accumulated: markAccumulatedForDialogState(response.result.parsed),
         dismissedIds,
         conditions: response.result.conditions ?? [],
-        ...(nextBehaviorShownCount > 0 ? { behaviorShownCount: nextBehaviorShownCount } : {})
+        ...(nextBehaviorShownCount > 0 ? { behaviorShownCount: nextBehaviorShownCount } : {}),
+        ...(nextReplyLang ? { activeReplyLanguage: nextReplyLang } : {})
+      }
+    } else if (response.result.replyLanguageSticky) {
+      // 非召回 / 危机等未写 accumulated：仍钉会话语言
+      dialogState.value = {
+        ...dialogState.value,
+        activeReplyLanguage: response.result.replyLanguageSticky
       }
     }
 
@@ -1497,10 +1511,17 @@ async function runRecall(
           allowDismiss: false
         })
       )
+      const portraitReplyLocale =
+        response.result.replyLanguageSticky === 'zh'
+          ? ('zh_CN' as const)
+          : response.result.replyLanguageSticky === 'en'
+            ? ('en' as const)
+            : undefined
       portraitPanelRef.value?.schedulePortraitClusterThenNarrative(
         turnId,
         portraitSummary,
-        portraitView
+        portraitView,
+        portraitReplyLocale
       )
     } else {
       const relatedGuess = response.result.relatedGuess ?? null

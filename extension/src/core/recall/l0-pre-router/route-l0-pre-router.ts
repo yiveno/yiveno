@@ -6,6 +6,7 @@
  * - 禁止为开放问题新增 canned 文案或扩词表兜底。
  * - 未命中闭集的输入一律放行 L1，由模型生成回复。
  * - 危机优先于一切其它 L0 类与交互条。
+ * - 文案语言跟回复语言决策（非 UI locale）。
  */
 
 import type { RecallEmptyKind, RecallResult } from '@/core/recall/recall-result'
@@ -24,6 +25,7 @@ import { detectGreetingInput } from '@/core/recall/l0-pre-router/detect-greeting
 import { detectIdentityInput } from '@/core/recall/l0-pre-router/detect-identity-input'
 import { clueHasRecallIntent } from '@/core/recall/l0-pre-router/l0-recall-intent-guard'
 import type { TranslateFn } from '@/core/i18n/translate'
+import type { ReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
 
 /** L0 命中种类。 */
 export type L0PreRouterKind =
@@ -40,16 +42,30 @@ export type L0PreRouterHit = {
   actionExit?: L0ActionExit
 }
 
+export type RouteL0PreRouterOptions = {
+  /** 已决议回复语言（危机不定可为 bilingual）。 */
+  replyLanguage: ReplyLanguage
+  /**
+   * 单语 translate；bilingual 危机卡忽略此函数。
+   * 非危机路径必须提供。
+   */
+  translate: TranslateFn
+}
+
 /**
  * 若 clue 命中 L0 闭集则返回命中；否则 null（继续主路径）。
  * 零配额、零检索、零 LLM。危机优先；带检索意图的混合句不拦截寒暄/身份/操作。
  */
-export function routeL0PreRouter(rawClue: string, translate: TranslateFn): L0PreRouterHit | null {
+export function routeL0PreRouter(
+  rawClue: string,
+  options: RouteL0PreRouterOptions
+): L0PreRouterHit | null {
+  const { replyLanguage, translate } = options
   if (detectCrisisInput(rawClue)) {
     return {
       kind: 'crisis_support',
       emptyKind: 'crisis_support',
-      assistantReply: buildCrisisSupportReply(translate)
+      assistantReply: buildCrisisSupportReply(translate, replyLanguage)
     }
   }
 

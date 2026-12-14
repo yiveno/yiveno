@@ -22,6 +22,7 @@
 import { hashPromptSystemMaterial } from '@/core/ai/prompt-system-hash'
 import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-parse-prompt'
 import type { LlmParsedClueProposal } from '@/core/recall/understand/llm-parsed-clue-proposal'
+import type { StickyReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
 
 /** 默认 TTL：5 分钟。短到跨会话必失效，长到能覆盖连续 Enter + 多轮对话。 */
 export const LLM_PARSE_CACHE_TTL_MS = 5 * 60 * 1000
@@ -76,14 +77,18 @@ export function clearLlmParsePromptVersionMemo(): void {
 
 /**
  * 拼缓存键。空 clue → null。
- * 格式：`{promptVersion}:{normalizedClue}`。
+ * 格式：`{promptVersion}:{replyLanguage}:{normalizedClue}`（含目标语言防串语）。
  */
-export function buildLlmParseCacheKey(rawClue: string, promptVersion: string): string | null {
+export function buildLlmParseCacheKey(
+  rawClue: string,
+  promptVersion: string,
+  replyLanguage: StickyReplyLanguage = 'en'
+): string | null {
   const normalized = rawClue.trim().toLowerCase()
   if (!normalized) {
     return null
   }
-  return `${promptVersion}:${normalized}`
+  return `${promptVersion}:${replyLanguage}:${normalized}`
 }
 
 type CacheLookupOptions = {
@@ -92,6 +97,8 @@ type CacheLookupOptions = {
   maxEntries?: number
   /** 覆盖默认 parse system 版本（单测注入）。 */
   promptVersion?: string
+  /** 目标回复语言（缓存键段；防串语）。 */
+  replyLanguage?: StickyReplyLanguage
 }
 
 type CacheWriteOptions = {
@@ -100,6 +107,8 @@ type CacheWriteOptions = {
   model?: string
   /** 覆盖默认 parse system 版本（单测注入）。 */
   promptVersion?: string
+  /** 目标回复语言（缓存键段；防串语）。 */
+  replyLanguage?: StickyReplyLanguage
 }
 
 /**
@@ -111,7 +120,8 @@ export function getCachedLlmParse(
   options: CacheLookupOptions = {}
 ): LlmParsedClueProposal | null {
   const promptVersion = options.promptVersion ?? getLlmParsePromptVersion()
-  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion)
+  const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
+  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion, replyLanguage)
   if (!cacheKey) {
     return null
   }
@@ -163,7 +173,8 @@ export function setCachedLlmParse(
   options: CacheWriteOptions = {}
 ): void {
   const promptVersion = options.promptVersion ?? getLlmParsePromptVersion()
-  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion)
+  const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
+  const cacheKey = buildLlmParseCacheKey(rawClue, promptVersion, replyLanguage)
   if (!cacheKey) {
     return
   }

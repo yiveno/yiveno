@@ -81,6 +81,15 @@ let catalog: LocaleCatalog | null = null
 /** 目录所属 locale（与 catalog 成对；切换语言时用于丢弃过期加载结果）。 */
 let catalogLocale: UiLocaleId | null = null
 
+/**
+ * 双语 catalog 常驻缓存（回复语言决策用）。
+ * 与 effectiveLocale / catalog 解耦：加载对面语言不改 UI 生效 locale。
+ */
+const replyLocaleCatalogs: Partial<Record<UiLocaleId, LocaleCatalog>> = {}
+
+/** 按 locale 合并中的 reply catalog 加载。 */
+const replyCatalogLoadInFlight = new Map<UiLocaleId, Promise<void>>()
+
 /** 并发 init 合并；在途期间若新请求需要 loadCatalog，结束后补跑。 */
 let initInFlight: Promise<UiLocaleId> | null = null
 /** 在途 init 是否已承诺加载目录。 */
@@ -280,6 +289,7 @@ async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
     if (cached && cached.keyCount === fetchedCount) {
       catalog = cached.catalog
       catalogLocale = locale
+      replyLocaleCatalogs[locale] = cached.catalog
       logger.info('i18n', '文案目录命中 session 缓存', { locale, keyCount: fetchedCount })
       return
     }
@@ -292,6 +302,7 @@ async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
     }
     catalog = next
     catalogLocale = locale
+    replyLocaleCatalogs[locale] = next
     await persistCatalogToSession(locale, next)
   } catch (error) {
     if (effectiveLocale !== locale) {
@@ -302,6 +313,7 @@ async function applyCatalogForLocale(locale: UiLocaleId): Promise<void> {
     if (cached) {
       catalog = cached.catalog
       catalogLocale = locale
+      replyLocaleCatalogs[locale] = cached.catalog
       logger.warn('i18n', 'fetch 失败，回落 session 目录', {
         locale,
         keyCount: cached.keyCount
@@ -365,11 +377,120 @@ export function setUiLocaleCatalogForTests(
   effectiveLocale = locale
   catalog = nextCatalog
   catalogLocale = nextCatalog == null ? null : locale
+  if (nextCatalog == null) {
+    delete replyLocaleCatalogs[locale]
+  } else {
+    replyLocaleCatalogs[locale] = nextCatalog
+  }
   initInFlight = null
   initInFlightLoadsCatalog = false
   initNeedsCatalogRerun = false
   catalogLoadInFlight = null
   catalogLoadInFlightLocale = null
+  replyCatalogLoadInFlight.clear()
+}
+
+/**
+ * 测试用：只注入 reply 目录，不改 effectiveLocale。
+ * 生产路径勿调用。
+ */
+export function setReplyLocaleCatalogForTests(
+  locale: UiLocaleId,
+  nextCatalog: LocaleCatalog | null
+): void {
+  if (nextCatalog == null) {
+    delete replyLocaleCatalogs[locale]
+  } else {
+    replyLocaleCatalogs[locale] = nextCatalog
+  }
+}
+
+/**
+ * 懒加载指定 locale 文案目录到常驻缓存（不改 UI effectiveLocale）。
+ * 网页 CS 上下文跳过（与 UI catalog 同策略）。
+ */
+export async function ensureReplyLocaleCatalog(locale: UiLocaleId): Promise<void> {
+  if (isWebPageContentScriptContext()) {
+    return
+  }
+  if (replyLocaleCatalogs[locale]) {
+    return
+  }
+  // 若 UI 已加载同 locale，直接复用
+  if (catalog != null && catalogLocale === locale) {
+    replyLocaleCatalogs[locale] = catalog
+    return
+  }
+  const existing = replyCatalogLoadInFlight.get(locale)
+  if (existing) {
+    await existing
+    return
+  }
+  const flight = (async () => {
+    try {
+      const next = await loadLocaleCatalog(locale)
+      replyLocaleCatalogs[locale] = next
+      logger.info('i18n', '回复语言目录已常驻', {
+        locale,
+        keyCount: catalogKeyCount(next)
+      })
+    } catch (error) {
+      const cached = await tryRestoreCatalogFromSession(locale)
+      if (cached) {
+        replyLocaleCatalogs[locale] = cached.catalog
+        logger.warn('i18n', '回复语言目录 fetch 失败，回落 session', {
+          locale,
+          keyCount: cached.keyCount
+        })
+        return
+      }
+      logger.warn('i18n', '回复语言目录加载失败', {
+        locale,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  })().finally(() => {
+    replyCatalogLoadInFlight.delete(locale)
+  })
+  replyCatalogLoadInFlight.set(locale, flight)
+  await flight
+}
+
+/** 预热 en + zh_CN 双语常驻目录（不干扰 UI effectiveLocale）。 */
+export async function ensureReplyLocaleCatalogs(): Promise<void> {
+  await Promise.all([ensureReplyLocaleCatalog('en'), ensureReplyLocaleCatalog('zh_CN')])
+}
+
+/**
+ * 按指定 locale 取 translate（同步；目录未加载时回退 chrome.i18n 仅当与浏览器语言一致时可用）。
+ * 生产路径应先 {@link ensureReplyLocaleCatalog}。
+ */
+export function getTranslatorForLocale(locale: UiLocaleId): TranslateFn {
+  return (key, substitutions) => {
+    const entry = replyLocaleCatalogs[locale]?.[key]
+    if (entry?.message) {
+      return formatChromeI18nMessage(entry.message, substitutions, entry.placeholders)
+    }
+    // UI 已加载同 locale 时复用
+    if (catalog != null && catalogLocale === locale) {
+      const uiEntry = catalog[key]
+      if (uiEntry?.message) {
+        return formatChromeI18nMessage(uiEntry.message, substitutions, uiEntry.placeholders)
+      }
+    }
+    // 仅当目标即当前 UI locale 时才回退 chrome.i18n（否则会串语）
+    if (locale === effectiveLocale) {
+      const message =
+        substitutions === undefined
+          ? chrome.i18n.getMessage(key)
+          : chrome.i18n.getMessage(key, substitutions)
+      if (message) {
+        return message
+      }
+    }
+    logger.warn('i18n', `缺少文案 key（reply locale）: ${key}`, { locale })
+    return key
+  }
 }
 
 /**

@@ -25,6 +25,8 @@ export type BuildLlmFramingPromptInput = {
   behaviorPreference?: BehaviorPreferenceRankingMeta
   /** 测试可注入固定 nonce */
   untrustedDataNonce?: string
+  /** 目标回复语言（user 消息；保 system 静态） */
+  replyLanguage?: 'en' | 'zh'
 }
 
 /** 系统提示：Framing 润色边界。 */
@@ -37,11 +39,11 @@ export function buildLlmFramingSystemPrompt(): string {
     '{ "reply": string, "chips": [ { "label": string, "value": string } ] }',
     '',
     'Rules:',
-    '- Rewrite the provided framingFacts into 1–2 short sentences in the SAME language as userClue.',
+    '- Rewrite the provided framingFacts into 1–2 short sentences in the Target reply language named in the user message. Quoted original titles may stay verbatim (no translation labels).',
     '- Must cover: restate what we understood, plus ONE honest clarification or confirmation if ambiguity is present.',
     '- Optional (write only when framingFacts clearly support; otherwise omit): why these candidates appear, cluster shape, confidence stance.',
     '- Use ONLY facts in framingFacts / rulesBaseline / weakCandidateTitles. Never invent titles, URLs, sites, or memory items.',
-    '- timeLabel in framingFacts is an internal slug (e.g. few_months_ago). Never show snake_case to the user; say natural English (a few months ago, last week, …). Prefer the wording already in rulesBaseline.',
+    '- timeLabel in framingFacts is an internal slug (e.g. few_months_ago). Never show snake_case to the user; render the time in the Target reply language (use the wording already in rulesBaseline when it matches that language).',
     '- Do NOT include match counts or "showing 1–5" — the app appends counts separately.',
     '- No preference profiling beyond the visit facts provided; no questionnaire; no markdown; no extra keys.',
     '- When behaviorPreference is present: name the top domain and ground the reply in visitCount + lastVisitTime only (never invent scores). most_frequent = total visits; favorite = visits with recent weight; recent_frequent = recently frequent. Never say "past 90 days" — counts accumulate across re-imports.',
@@ -62,7 +64,13 @@ export function buildLlmFramingUserPrompt(input: BuildLlmFramingPromptInput): st
     },
     input.untrustedDataNonce
   )
+  const replyLanguage = input.replyLanguage ?? 'en'
+  const replyLanguageLine =
+    replyLanguage === 'zh'
+      ? 'Target reply language: Simplified Chinese (zh).'
+      : 'Target reply language: American English (en).'
   return [
+    replyLanguageLine,
     `userClue: ${input.clue}`,
     `outcome: ${input.outcome}`,
     `rulesBaseline: ${input.rulesBaseline}`,

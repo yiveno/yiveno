@@ -4,8 +4,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BehaviorStatsRecord } from '@/infrastructure/indexeddb/behavior-stats-types'
-import { setUiLocaleCatalogForTests } from '@/infrastructure/i18n/t'
+import { setReplyLocaleCatalogForTests, setUiLocaleCatalogForTests } from '@/infrastructure/i18n/t'
 import enMessages from '../../../../public/_locales/en/messages.json'
+import zhMessages from '../../../../public/_locales/zh_CN/messages.json'
 
 const OWNER_ID = '11111111-1111-4111-8111-111111111111'
 const NOW = Date.UTC(2026, 10, 24, 12, 0, 0)
@@ -172,7 +173,9 @@ function proceedUnderstand(parsed: ParsedRecallClue) {
 describe('HybridRecallBackend · 行为偏好空跟进 Gate A+ 豁免', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // 双语常驻：中文线索会取 zh_CN 回复目录，不得只注入 en
     setUiLocaleCatalogForTests('en', enMessages as never)
+    setReplyLocaleCatalogForTests('zh_CN', zhMessages as never)
     readBrowserOnlineMock.mockReturnValue(true)
     getClueLlmCompleterMock.mockReturnValue(null)
     getClueLlmCompleterDetailedMock.mockReturnValue(null)
@@ -188,6 +191,7 @@ describe('HybridRecallBackend · 行为偏好空跟进 Gate A+ 豁免', () => {
 
   afterEach(() => {
     setUiLocaleCatalogForTests('en', null)
+    setReplyLocaleCatalogForTests('zh_CN', null)
   })
 
   it('instruction + 显式跟进闭集 + accumulated 有算子 → 不短路，进行为分支', async () => {
@@ -403,6 +407,7 @@ describe('HybridRecallBackend · F5 累积算子让位文档池', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setUiLocaleCatalogForTests('en', enMessages as never)
+    setReplyLocaleCatalogForTests('zh_CN', zhMessages as never)
     readBrowserOnlineMock.mockReturnValue(true)
     getClueLlmCompleterMock.mockReturnValue(null)
     getClueLlmCompleterDetailedMock.mockReturnValue(null)
@@ -418,6 +423,7 @@ describe('HybridRecallBackend · F5 累积算子让位文档池', () => {
 
   afterEach(() => {
     setUiLocaleCatalogForTests('en', null)
+    setReplyLocaleCatalogForTests('zh_CN', null)
   })
 
   it('本轮新算子 → 行为分支开火', async () => {

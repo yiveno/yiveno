@@ -40,6 +40,8 @@ export type CompleteConditionalLlmAdjudicateInput = {
   untrustedDataNonce?: string
   /** 测试可覆盖超时。 */
   timeoutMs?: number
+  /** 目标回复语言（reason 跟决策语言） */
+  replyLanguage?: 'en' | 'zh'
 }
 
 export type CompleteConditionalLlmAdjudicateMeta = {
@@ -130,7 +132,8 @@ export async function completeConditionalLlmAdjudicate(
     candidates: pool,
     ...(input.untrustedDataNonce !== undefined
       ? { untrustedDataNonce: input.untrustedDataNonce }
-      : {})
+      : {}),
+    ...(input.replyLanguage ? { replyLanguage: input.replyLanguage } : {})
   })
 
   const timeoutMs = input.timeoutMs ?? LLM_ADJUDICATE_TIMEOUT_MS

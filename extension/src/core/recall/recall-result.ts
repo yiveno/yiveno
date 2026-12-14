@@ -243,6 +243,11 @@ export interface RecallResult {
    * 仅 llm_adjudicate_ok 时可能出现。
    */
   adjudicationEvidenceReason?: string
+  /**
+   * 本轮对话气泡回复语言决策的可钉结果（en|zh）。
+   * bilingual 危机卡不钉；UI 写入 activeReplyLanguage。
+   */
+  replyLanguageSticky?: 'en' | 'zh'
 }
 
 /** UI 展示用的 MemoryItem 摘要（可见面；非存储契约）。 */

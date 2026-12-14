@@ -124,6 +124,11 @@ export type RecallDialogState = {
    * 会话内；不入 IndexedDB。
    */
   behaviorShownCount?: number
+  /**
+   * 活跃查找会话已钉回复语言（en|zh）。
+   * topic switch / New find / 关 Panel 清零；不入 IndexedDB。
+   */
+  activeReplyLanguage?: 'en' | 'zh'
 }
 
 export type MergeRecallDialogTurnInput = {

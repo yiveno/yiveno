@@ -15,6 +15,8 @@ import type { LlmChatCompleteOptions } from '@/core/recall/understand/ai-chat-ta
 import type { LlmChatDetailedResult } from '@/core/recall/understand/llm-chat-usage'
 import type { LlmParsedClueProposal } from '@/core/recall/understand/llm-parsed-clue-proposal'
 import { recordNlgGateOutcome } from '@/core/recall/understand/nlg-gate-metrics'
+import type { StickyReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
+import { stripQuotedSpansForLanguageGate } from '@/core/recall/understand/resolve-reply-language'
 
 /** 非召回意图：走 Gate A+ 短路，不进检索。 */
 function isNonRecallIntent(
@@ -27,12 +29,12 @@ const CJK_CHAR = /[\u3400-\u9fff]/
 const DELETE_CLUE = /删|删除|delete|remove|清空/i
 const DELETE_BOUNDARY = /不会删|不删|做不了|never delete|cannot delete|can't delete/i
 
-/** 文本是否含 CJK 字符。 */
+/** 文本是否含 CJK 字符（剥引号后粗检用）。 */
 export function textHasCjk(text: string): boolean {
   return CJK_CHAR.test(text)
 }
 
-/** 按 CJK 字符占比判主语言（>0.3 → 中文为主）。 */
+/** 按 CJK 字符占比判主语言（>0.3 → 中文为主；长度门用）。 */
 export function isCjkPrimary(text: string): boolean {
   const trimmed = text.trim()
   if (!trimmed) {
@@ -45,10 +47,14 @@ export function isCjkPrimary(text: string): boolean {
 export type ChitchatReplyGateReason = 'too_long' | 'language_mismatch' | 'missing_delete_boundary'
 
 /**
- * 非召回回复门禁：长度 / 语言粗检 / 删除边界。
+ * 非召回回复门禁：长度 / 按目标语言粗检（先剥引号原文）/ 删除边界。
  * 失败返回 reason；通过返回 null。
  */
-export function gateChitchatReply(clue: string, reply: string): ChitchatReplyGateReason | null {
+export function gateChitchatReply(
+  clue: string,
+  reply: string,
+  targetLanguage: StickyReplyLanguage = 'en'
+): ChitchatReplyGateReason | null {
   const trimmed = reply.trim()
   if (!trimmed) {
     return null
@@ -65,12 +71,13 @@ export function gateChitchatReply(clue: string, reply: string): ChitchatReplyGat
     }
   }
 
-  const clueHasCjk = textHasCjk(clue)
-  const replyHasCjk = textHasCjk(trimmed)
-  if (clueHasCjk && !replyHasCjk) {
+  // 剥引号原文后再比语言，避免引用中文标题误杀英文回复（反之亦然）
+  const replyForLang = stripQuotedSpansForLanguageGate(trimmed)
+  const replyHasCjk = textHasCjk(replyForLang)
+  if (targetLanguage === 'zh' && !replyHasCjk) {
     return 'language_mismatch'
   }
-  if (!clueHasCjk && replyHasCjk) {
+  if (targetLanguage === 'en' && replyHasCjk) {
     return 'language_mismatch'
   }
 
@@ -111,6 +118,10 @@ export interface ParseRecallClueWithLlmOptions {
    * MCP 等入口：非召回不需要对话回复（仍一次 structured call；不写 assistantReply）。
    */
   skipNonRecallReply?: boolean
+  /**
+   * 目标回复语言（放 user 消息保 system 静态；缓存键含此段防串语）。
+   */
+  replyLanguage?: StickyReplyLanguage
 }
 
 /** 从提议取非召回回复候选（新字段优先，兼容旧 assistantReply）。 */
@@ -132,26 +143,28 @@ function resolveNonRecallReply(args: {
   proposal: LlmParsedClueProposal
   skipReply: boolean
   trace: ClueFlowTrace
+  replyLanguage: StickyReplyLanguage
 }): string | undefined {
   if (args.skipReply || args.proposal.crisis_flag) {
     return undefined
   }
   const candidate = pickNonRecallReplyCandidate(args.proposal)
   if (candidate) {
-    const gateReason = gateChitchatReply(args.clue, candidate)
+    const gateReason = gateChitchatReply(args.clue, candidate, args.replyLanguage)
     if (gateReason == null) {
       recordNlgGateOutcome('chitchat', 'accepted')
       return candidate
     }
     args.trace('warn', 'LLM 非召回回复：门禁拒收，走 canned', {
       reason: gateReason,
-      textLength: candidate.length
+      textLength: candidate.length,
+      replyLanguage: args.replyLanguage
     })
     recordNlgGateOutcome('chitchat', `rejected:${gateReason}`)
   } else {
     args.trace('warn', 'LLM 非召回回复：空字段，走 canned', {})
   }
-  return buildNonRecallCannedFallback(args.clue, args.intent)
+  return buildNonRecallCannedFallback(args.clue, args.intent, args.replyLanguage)
 }
 
 /**
@@ -167,7 +180,8 @@ export async function parseRecallClueWithLlm(
   const trace = options.trace ?? noopClueFlowTrace
   const useCache = options.useCache !== false
   const skipNonRecallReply = options.skipNonRecallReply === true
-  const messages = buildLlmParseClueMessages(clue)
+  const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
+  const messages = buildLlmParseClueMessages(clue, { replyLanguage })
 
   const applyNonRecallReply = (proposal: LlmParsedClueProposal): LlmParsedClueProposal => {
     if (!isNonRecallIntent(proposal.intent) || proposal.crisis_flag) {
@@ -182,7 +196,8 @@ export async function parseRecallClueWithLlm(
       intent: proposal.intent,
       proposal,
       skipReply: skipNonRecallReply,
-      trace
+      trace,
+      replyLanguage
     })
     return {
       ...proposal,
@@ -193,10 +208,11 @@ export async function parseRecallClueWithLlm(
 
   // 1) cache 命中：跳过解析 LLM；非召回直接用缓存回复，不再二次调用
   if (useCache) {
-    const cached = getCachedLlmParse(clue, { nowMs })
+    const cached = getCachedLlmParse(clue, { nowMs, replyLanguage })
     if (cached) {
       trace('info', 'LLM 解析：cache 命中，跳过 completer', {
         clue,
+        replyLanguage,
         contentTerms: cached.contentTerms
       })
       const withReply = applyNonRecallReply(cached)
@@ -252,6 +268,7 @@ export async function parseRecallClueWithLlm(
   if (useCache) {
     setCachedLlmParse(clue, proposal, {
       nowMs: Date.now(),
+      replyLanguage,
       ...(model !== undefined ? { model } : {})
     })
   }

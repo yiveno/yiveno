@@ -178,8 +178,12 @@ export function validatePortraitNarrative(
     reasons.push('internal_terms')
   }
 
-  // 语言粗检：locale 与回复语言须一致
-  const replyHasCjk = CJK_CHAR.test(trimmed)
+  // 语言粗检：先剥引号原文，避免引用中文标题误杀英文叙事（反之亦然）
+  const forLang = trimmed
+    .replace(/「[^」]*」|『[^』]*』|"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const replyHasCjk = CJK_CHAR.test(forLang)
   if (locale === 'zh_CN' && !replyHasCjk) {
     reasons.push('language_mismatch')
   }

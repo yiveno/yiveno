@@ -1003,7 +1003,7 @@
     "message": "也可以在 findahelpline.com 找到当地的求助渠道。"
   },
   "popup_reply_crisis_emergency": {
-    "message": "如果情况紧急，请拨打 911。"
+    "message": "如果情况紧急，请拨打当地急救电话（中国大陆 110/120；美国或加拿大 911）。"
   },
   "popup_reply_crisis_continue_find": {
     "message": "如果你还想找收藏里的东西，告诉我你记得的线索，我可以帮你找。"

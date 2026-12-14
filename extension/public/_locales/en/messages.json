@@ -1003,7 +1003,7 @@
     "message": "You can also find local help at findahelpline.com."
   },
   "popup_reply_crisis_emergency": {
-    "message": "If this is an emergency, please call 911."
+    "message": "If this is an emergency, please call your local emergency number (911 in the US/Canada)."
   },
   "popup_reply_crisis_continue_find": {
     "message": "If you'd still like to look for something you saved, tell me what you remember and I'll try to find it."

@@ -39,7 +39,11 @@ export function buildPortraitClusterSystemPrompt(): string {
  */
 export function buildPortraitClusterMessages(
   values: readonly string[],
-  options?: { correctionReasons?: string[] }
+  options?: {
+    correctionReasons?: string[]
+    /** 纠正指令语言；缺省 en（对话路径传入决策 locale） */
+    locale?: 'en' | 'zh_CN'
+  }
 ): PortraitClusterChatMessage[] {
   const system = buildPortraitClusterSystemPrompt()
   let user = [
@@ -49,7 +53,13 @@ export function buildPortraitClusterMessages(
     'Cluster them into higher-level preference groups. Return JSON only.'
   ].join('\n')
   if (options?.correctionReasons && options.correctionReasons.length > 0) {
-    user += `\n\n上次输出未通过校验：${options.correctionReasons.join('；')}，请修正后重新输出纯 JSON`
+    // 纠正指令跟目标 locale（英文路径不得硬编码中文纠错句）
+    const locale = options.locale ?? 'en'
+    const correction =
+      locale === 'zh_CN'
+        ? `\n\n上次输出未通过校验：${options.correctionReasons.join('；')}，请修正后重新输出纯 JSON`
+        : `\n\nPrevious output failed validation: ${options.correctionReasons.join('; ')}. Fix and output pure JSON only.`
+    user += correction
   }
   return [
     { role: 'system', content: system },

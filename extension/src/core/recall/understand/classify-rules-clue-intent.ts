@@ -24,6 +24,7 @@ import {
   NON_RECALL_QUESTION_SURFACES
 } from '@/core/recall/non-recall-clue-surfaces'
 import type { ParsedRecallClue } from '@/core/recall/parse-recall-clue-types'
+import type { StickyReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
 
 /** 规则路径可产出的非召回意图（不含 recall）。 */
 export type RulesClueIntent = 'chitchat' | 'question' | 'instruction'
@@ -42,7 +43,7 @@ export interface RulesClueIntentResult {
     | 'chinese_delete' // 中文删除词面
 }
 
-/** 中文降级回复（硬状态提示；跟随线索语言，非 UI locale）。 */
+/** 中文降级回复（硬状态提示；跟随回复语言决策）。 */
 const RULES_DEGRADED_REPLY_ZH =
   '理解服务现在连不上，这句我处理不了——等恢复后你再说一次就行；想找什么存过的东西，也可以直接告诉我。'
 
@@ -50,12 +51,8 @@ const RULES_DEGRADED_REPLY_ZH =
 const RULES_DEGRADED_REPLY_EN =
   "I can't reach the understanding service right now, so I couldn't process that — try again once it's back, or just tell me what you'd like to find."
 
-function hasCjk(clue: string): boolean {
-  return /[\u3400-\u9fff]/.test(clue)
-}
-
-function degradedReplyForClue(clue: string): string {
-  return hasCjk(clue) ? RULES_DEGRADED_REPLY_ZH : RULES_DEGRADED_REPLY_EN
+function degradedReplyForLanguage(language: StickyReplyLanguage): string {
+  return language === 'zh' ? RULES_DEGRADED_REPLY_ZH : RULES_DEGRADED_REPLY_EN
 }
 
 function objectTypesEmpty(parsed: ParsedRecallClue): boolean {
@@ -66,13 +63,15 @@ function objectTypesEmpty(parsed: ParsedRecallClue): boolean {
  * 规则路径最小意图判断。
  * @param clue 调用方保证已 trim 的原始线索
  * @param parsed `parseRecallClue` 的真实结果（守卫依赖真实槽位）
+ * @param replyLanguage 已决议回复语言（默认 en；由唯一决策点传入）
  * @returns 非召回结果；`null` = 走召回
  */
 export function classifyRulesClueIntent(
   clue: string,
-  parsed: ParsedRecallClue
+  parsed: ParsedRecallClue,
+  replyLanguage: StickyReplyLanguage = 'en'
 ): RulesClueIntentResult | null {
-  const reply = degradedReplyForClue(clue)
+  const reply = degradedReplyForLanguage(replyLanguage)
 
   // 1) 问号 + 无对象类型 → question
   if ((clue.endsWith('?') || clue.endsWith('？')) && objectTypesEmpty(parsed)) {

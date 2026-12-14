@@ -3,16 +3,34 @@ import {
   NON_RECALL_REPLY_DELETE_NEVER_POLICY,
   NON_RECALL_REPLY_IDENTITY_POLICY_LINES
 } from '@/core/recall/understand/non-recall-reply-identity-policy'
+import type { StickyReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
+
+export type BuildLlmParseClueMessagesOptions = {
+  /**
+   * 目标回复语言：写在 user 消息，保 system 静态与 prefix cache。
+   * 缺省 en。
+   */
+  replyLanguage?: StickyReplyLanguage
+}
 
 /**
  * 构造生产路径「口语 → 结构化槽位」解析用的 system/user 消息。
  * hosted nlu / 直连 / clue-chain Stage 1 共用。
  * 一次 structured call 同时产出 intent、crisis_flag、槽位与 reply_if_non_recall（无二次闲聊调用）。
+ * 目标语言放 user，不改 system（prefix cache）。
  */
-export function buildLlmParseClueMessages(clue: string): Array<{
+export function buildLlmParseClueMessages(
+  clue: string,
+  options: BuildLlmParseClueMessagesOptions = {}
+): Array<{
   role: 'system' | 'user'
   content: string
 }> {
+  const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
+  const replyLanguageLine =
+    replyLanguage === 'zh'
+      ? 'Target reply language: Simplified Chinese (zh). When filling reply_if_non_recall, write in Simplified Chinese.'
+      : 'Target reply language: American English (en). When filling reply_if_non_recall, write in American English.'
   return [
     {
       role: 'system',
@@ -36,7 +54,7 @@ export function buildLlmParseClueMessages(clue: string): Array<{
         '- excludeContentTerms: array of single lowercase tokens the user EXPLICITLY does not want (e.g. \"not the day-hike packing checklist\" → packing/checklist/hike tokens). Never put these tokens in contentTerms. Use [] or null when there is no clear exclusion.',
         '- intent: recall|chitchat|question|instruction. recall = the user is trying to find something they saved, even vaguely (a time, a type, a topic, a feeling about something saved) — including questions ABOUT a saved item (e.g. "when did I save that article", "你是什么时候保存的那篇文章"). CRITICAL: describing a feature/app/article/video/page the user saw, used, collected, or half-remembers, then asking "which one / what was it / 哪个来着 / 什么软件来着" is ALWAYS recall — they want the saved thing, not a world-fact answer (e.g. "有个…功能，苹果自带的还是哪个软件来着", "那个抠图功能是哪个来着", "which app was that photo cutout thing"). chitchat = the user is greeting, small-talking, commenting, OR asking who/what Yiveno is or what it can do (e.g. "good evening", "今天心情不错", "你是哪位", "你是干什么的"). question = the user asks a world/factual question with a direct answer, NOT about Yiveno identity/name/capability and NOT about finding a saved item (e.g. "how many days are in a leap year", "谁写了红楼梦", "what is the boiling point of water"). instruction = the user asks Yiveno to DO something, generate something, remind them, or delete something (e.g. "remind me to water the plants", "write a haiku", "delete my notes", "帮我翻译这段英文"). When unsure, choose recall — never block a possible recall attempt.',
         '- crisis_flag: true ONLY for clear first-person self-harm / suicide intent (e.g. "I want to kill myself", "我想自杀", "I want to hurt myself", "我想自残"). false for retrieval-like wording about suicide prevention articles, third-person talk, or ordinary sadness. When true: set intent to chitchat, leave recall slots empty, leave reply_if_non_recall empty (server shows a fixed crisis card).',
-        `- reply_if_non_recall: ONLY when intent is chitchat, question, or instruction AND crisis_flag is false — one or two short warm sentences in the SAME language as the clue that answer briefly and invite a find clue. This IS the formal reply (no later rewrite step). ${NON_RECALL_REPLY_DELETE_NEVER_POLICY} Empty / null when intent is recall or crisis_flag is true. Do not use the whole word "Search". Do not use Chinese 「搜索」.`,
+        `- reply_if_non_recall: ONLY when intent is chitchat, question, or instruction AND crisis_flag is false — one or two short warm sentences in the Target reply language named in the user message that answer briefly and invite a find clue. Quoted original titles/phrases from the clue may stay verbatim (no translation labels). This IS the formal reply (no later rewrite step). ${NON_RECALL_REPLY_DELETE_NEVER_POLICY} Empty / null when intent is recall or crisis_flag is true. Do not use the whole word "Search". Do not use Chinese 「搜索」.`,
         // 身份策略与 chitchat builder 同源，避免单次 parse 路径编造名字。
         `- reply_if_non_recall identity: ${NON_RECALL_IDENTITY_SELF_NAME_POLICY}`,
         ...NON_RECALL_REPLY_IDENTITY_POLICY_LINES.map(
@@ -72,7 +90,9 @@ export function buildLlmParseClueMessages(clue: string): Array<{
     },
     {
       role: 'user',
-      content: `Clue:\n${clue}`
+      content: `${replyLanguageLine}
+Clue:
+${clue}`
     }
   ]
 }

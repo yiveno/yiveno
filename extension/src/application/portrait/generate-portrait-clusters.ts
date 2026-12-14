@@ -105,12 +105,13 @@ async function resolveCompleter(
 async function completeOnce(
   complete: LlmChatCompleter,
   values: readonly string[],
+  locale: 'en' | 'zh_CN',
   correctionReasons?: string[]
 ): Promise<string | null> {
-  const messages = buildPortraitClusterMessages(
-    values,
-    correctionReasons ? { correctionReasons } : undefined
-  )
+  const messages = buildPortraitClusterMessages(values, {
+    locale,
+    ...(correctionReasons ? { correctionReasons } : {})
+  })
   try {
     const raw = await complete(messages, { taskKind: 'portrait_cluster' })
     const text = raw.trim()
@@ -150,7 +151,7 @@ export async function generatePortraitClusters(
   }
 
   const values = items.map(item => item.value)
-  const first = await completeOnce(complete, values)
+  const first = await completeOnce(complete, values, input.locale)
   if (!first) {
     return { clusters: fallback, source: 'cooccurrence', signature }
   }
@@ -167,7 +168,7 @@ export async function generatePortraitClusters(
     reasons: firstCheck.reasons
   })
 
-  const second = await completeOnce(complete, values, firstCheck.reasons)
+  const second = await completeOnce(complete, values, input.locale, firstCheck.reasons)
   if (!second) {
     return { clusters: fallback, source: 'cooccurrence', signature }
   }

@@ -101,12 +101,17 @@ import {
 } from '@/core/recall/orchestrate-keyword-recall'
 import { isExplicitBehaviorFollowUpClue } from '@/core/recall/behavior-follow-up-lexicon'
 import { buildCrisisSupportReply } from '@/core/recall/l0-pre-router/build-crisis-support-reply'
+import { detectCrisisInput } from '@/core/recall/l0-pre-router/detect-crisis-input'
 import {
   buildL0PreRouterRecallResult,
   routeL0PreRouter
 } from '@/core/recall/l0-pre-router/route-l0-pre-router'
 import { classifyRulesClueIntent } from '@/core/recall/understand/classify-rules-clue-intent'
 import { selectClueProcessingDisposition } from '@/core/recall/understand/select-clue-processing-disposition'
+import {
+  resolveReplyLanguage,
+  type StickyReplyLanguage
+} from '@/core/recall/understand/resolve-reply-language'
 import { applyBroadThemeBrowseNormalization } from '@/core/recall/broad-theme-browse'
 import { hasRecallTopicAnchor, withRecallTopic } from '@/core/recall/recall-topic'
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
@@ -141,7 +146,13 @@ import {
 } from '@/infrastructure/ai/embed-quota-circuit-breaker'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
-import { t } from '@/infrastructure/i18n/t'
+import {
+  ensureReplyLocaleCatalogs,
+  getEffectiveUiLocale,
+  getTranslatorForLocale,
+  t
+} from '@/infrastructure/i18n/t'
+import type { TranslateFn } from '@/core/i18n/translate'
 
 function attachDialogMeta(
   result: RecallResult,
@@ -223,7 +234,7 @@ function pickUnderstandAttributionFields(
  * 列表级邻域说明（规则模板；Phase A）。
  * 裁决超时/降级：追加诚实归因，禁止强档宣称；成功时可用证据理由（不暴露分数）。
  */
-function attachRecallFraming(result: RecallResult): RecallResult {
+function attachRecallFraming(result: RecallResult, translate: TranslateFn = t): RecallResult {
   // 裁决弃答：无候选 framing；文案由 miss 层 emptyKind 消费
   if (result.emptyKind === 'low_relevance_abstain') {
     return result
@@ -243,7 +254,7 @@ function attachRecallFraming(result: RecallResult): RecallResult {
   if (!facts) {
     return result
   }
-  let text = renderRecallFraming(facts, t).trim()
+  let text = renderRecallFraming(facts, translate).trim()
   if (!text) {
     return result
   }
@@ -252,7 +263,7 @@ function attachRecallFraming(result: RecallResult): RecallResult {
     result.rerankStatus === 'llm_adjudicate_timeout' ||
     result.rerankStatus === 'llm_adjudicate_degraded'
   ) {
-    const honesty = t('framing_adjudicate_unavailable').trim()
+    const honesty = translate('framing_adjudicate_unavailable').trim()
     if (honesty) {
       text = `${text} ${honesty}`.trim()
     }
@@ -265,7 +276,7 @@ function attachRecallFraming(result: RecallResult): RecallResult {
     text = `${text} ${result.adjudicationEvidenceReason.trim()}`.trim()
   } else if (result.rerankStatus === 'llm_adjudicate_ok' && result.outcome === 'need_a_clue') {
     // weak_only：软引导句（不可点芯片）
-    const soft = t('framing_adjudicate_soft_rewrite').trim()
+    const soft = translate('framing_adjudicate_soft_rewrite').trim()
     if (soft) {
       text = `${text} ${soft}`.trim()
     }
@@ -284,11 +295,17 @@ function attachRecallFraming(result: RecallResult): RecallResult {
 /**
  * 行为偏好路径 framing：规则基线含次数/时间依据；facts 仍走候选形态以便 LLM 润色。
  */
-function attachBehaviorPreferenceFraming(result: RecallResult): RecallResult {
+function attachBehaviorPreferenceFraming(
+  result: RecallResult,
+  translate: TranslateFn = t
+): RecallResult {
   if (!result.behaviorPreference) {
     return result
   }
-  const baseline = renderBehaviorPreferenceRulesBaseline(result.behaviorPreference, t).trim()
+  const baseline = renderBehaviorPreferenceRulesBaseline(
+    result.behaviorPreference,
+    translate
+  ).trim()
   const facts = buildRecallFramingFacts(result, { shownCount: RECALL_RESULT_PAGE_SIZE })
   if (!baseline && !facts) {
     return result
@@ -311,7 +328,7 @@ function attachBehaviorPreferenceFraming(result: RecallResult): RecallResult {
     ...result,
     recallFraming: {
       source: 'rules',
-      text: baseline || renderRecallFraming(facts, t).trim(),
+      text: baseline || renderRecallFraming(facts, translate).trim(),
       facts
     }
   }
@@ -618,6 +635,8 @@ async function attachRecallFramingLlmPolish(
     clue: string
     parsed: ParsedRecallClue
     trace: ReturnType<typeof createRecallFlowTrace>
+    replyLanguage: StickyReplyLanguage
+    translate: TranslateFn
   }
 ): Promise<RecallResult> {
   if (!shouldPolishFramingWithLlm(result) || !result.recallFraming) {
@@ -626,9 +645,9 @@ async function attachRecallFramingLlmPolish(
 
   const facts = result.recallFraming.facts
   const rulesBaseline = result.behaviorPreference
-    ? renderBehaviorPreferenceRulesBaseline(result.behaviorPreference, t) ||
-      renderRecallFramingRulesBody(facts, t)
-    : renderRecallFramingRulesBody(facts, t)
+    ? renderBehaviorPreferenceRulesBaseline(result.behaviorPreference, input.translate) ||
+      renderRecallFramingRulesBody(facts, input.translate)
+    : renderRecallFramingRulesBody(facts, input.translate)
 
   try {
     const mapped = await completeRecallFramingNlgWithLlm({
@@ -641,7 +660,8 @@ async function attachRecallFramingLlmPolish(
       ...(result.behaviorPreference ? { behaviorPreference: result.behaviorPreference } : {}),
       complete: input.complete,
       ...(input.completeDetailed ? { completeDetailed: input.completeDetailed } : {}),
-      trace: input.trace
+      trace: input.trace,
+      replyLanguage: input.replyLanguage
     })
 
     // 行为偏好：抛光必须点名 top1 域名；否则丢弃润色，保留规则基线（含次数/时间依据）
@@ -659,7 +679,8 @@ async function attachRecallFramingLlmPolish(
       }
     }
 
-    const countsPart = facts.kind === 'candidates' ? renderRecallFramingCounts(facts, t) : ''
+    const countsPart =
+      facts.kind === 'candidates' ? renderRecallFramingCounts(facts, input.translate) : ''
     const text = joinRecallFramingSentences(countsPart ? [mapped.text, countsPart] : [mapped.text])
 
     // P0：邻域过窄 / 无切割力 → 不挂 LLM 芯片（气泡润色仍保留）
@@ -1208,16 +1229,41 @@ export class HybridRecallBackend implements RecallBackend {
       currentTabDomain: currentTabDomain ?? null
     })
 
+    // 回复语言唯一决策：预热双语 catalog（不改 UI effectiveLocale）
+    await ensureReplyLocaleCatalogs()
+    const uiLocale = getEffectiveUiLocale()
+    const sessionLanguage = context?.activeReplyLanguage ?? null
+    const isCrisisClue = detectCrisisInput(normalizedClue)
+    const replyDecision = resolveReplyLanguage({
+      clue: normalizedClue,
+      isCrisis: isCrisisClue,
+      sessionLanguage,
+      uiLocale
+    })
+    const stickyReply: StickyReplyLanguage = replyDecision.stickyLanguage ?? 'en'
+    const replyTranslate =
+      replyDecision.catalogLocale != null
+        ? getTranslatorForLocale(replyDecision.catalogLocale)
+        : getTranslatorForLocale('en')
+    const withReplyLang = <T extends RecallResult>(result: T): T =>
+      replyDecision.stickyLanguage
+        ? { ...result, replyLanguageSticky: replyDecision.stickyLanguage }
+        : result
+
     // L0 pre-router：危机等确定性短路（空库门禁 / ThreadPivot / LLM 之前；零配额）
-    const l0Hit = routeL0PreRouter(normalizedClue, t)
+    const l0Hit = routeL0PreRouter(normalizedClue, {
+      replyLanguage: replyDecision.language,
+      translate: replyTranslate
+    })
     if (l0Hit) {
       const totalMs = Date.now() - pipelineStartedAt
       trace('info', 'Recall：L0 pre-router 短路', {
         kind: l0Hit.kind,
         clue: normalizedClue,
+        replyLanguage: replyDecision.language,
         totalMs
       })
-      return buildL0PreRouterRecallResult(normalizedClue, l0Hit, { totalMs })
+      return withReplyLang(buildL0PreRouterRecallResult(normalizedClue, l0Hit, { totalMs }))
     }
 
     // 空库门禁：在 understanding / 匿名会话 / LLM 之前；噪音与规则可识别非召回意图不拦截。
@@ -1228,7 +1274,8 @@ export class HybridRecallBackend implements RecallBackend {
       const bypassEmptyGateForRulesNonRecall =
         !isOmniboxEntry &&
         !bypassEmptyGateForPreferenceSession &&
-        classifyRulesClueIntent(normalizedClue, parseRecallClue(normalizedClue)) !== null
+        classifyRulesClueIntent(normalizedClue, parseRecallClue(normalizedClue), stickyReply) !==
+          null
       if (!bypassEmptyGateForPreferenceSession && !bypassEmptyGateForRulesNonRecall) {
         let vaultHasAny: boolean | null = null
         try {
@@ -1302,6 +1349,7 @@ export class HybridRecallBackend implements RecallBackend {
       ...(completeDetailed ? { completeDetailed } : {}),
       ...(isOmniboxEntry ? { forceMode: 'lexical' as const, skipRulesIntent: true } : {}),
       ...(isMcpEntry ? { skipNonRecallReply: true } : {}),
+      replyLanguage: stickyReply,
       trace
     })
     const understandMs = Date.now() - understandStartedAt
@@ -1314,15 +1362,30 @@ export class HybridRecallBackend implements RecallBackend {
         understandSource: understood.source,
         totalMs
       })
-      return buildL0PreRouterRecallResult(
-        normalizedClue,
-        {
-          kind: 'crisis_support',
-          emptyKind: 'crisis_support',
-          assistantReply: buildCrisisSupportReply(t)
-        },
-        { totalMs }
-      )
+      const crisisDecision = resolveReplyLanguage({
+        clue: normalizedClue,
+        isCrisis: true,
+        sessionLanguage,
+        uiLocale
+      })
+      const crisisTranslate =
+        crisisDecision.catalogLocale != null
+          ? getTranslatorForLocale(crisisDecision.catalogLocale)
+          : getTranslatorForLocale('en')
+      return {
+        ...buildL0PreRouterRecallResult(
+          normalizedClue,
+          {
+            kind: 'crisis_support',
+            emptyKind: 'crisis_support',
+            assistantReply: buildCrisisSupportReply(crisisTranslate, crisisDecision.language)
+          },
+          { totalMs }
+        ),
+        ...(crisisDecision.stickyLanguage
+          ? { replyLanguageSticky: crisisDecision.stickyLanguage }
+          : {})
+      }
     }
 
     if (understood.disposition === 'reject_noise') {
@@ -1425,14 +1488,14 @@ export class HybridRecallBackend implements RecallBackend {
       }
       const reply =
         understood.parsed.assistantReply?.trim() ||
-        buildNonRecallCannedFallback(normalizedClue, understood.parsed.intent)
+        buildNonRecallCannedFallback(normalizedClue, understood.parsed.intent, stickyReply)
       trace('info', 'Recall：非召回意图短路（不进 accumulated）', {
         clue: normalizedClue,
         intent: understood.parsed.intent ?? null,
         understandSource: understood.source,
         usedCanned: !understood.parsed.assistantReply?.trim()
       })
-      return {
+      return withReplyLang({
         outcome: 'no_match',
         topPick: null,
         alsoPossible: [],
@@ -1443,7 +1506,7 @@ export class HybridRecallBackend implements RecallBackend {
         pipelineTiming,
         ...pickUnderstandAttributionFields(understood),
         visibleProgressStages: [...visibleProgressStages]
-      }
+      })
     }
 
     const merge = mergeRecallDialogTurn({
@@ -1502,7 +1565,7 @@ export class HybridRecallBackend implements RecallBackend {
           conditions: sessionConditions,
           ...(merge.topicSwitched ? { topicSwitched: true } : {})
         })
-        const withFraming = attachBehaviorPreferenceFraming(withMeta)
+        const withFraming = attachBehaviorPreferenceFraming(withMeta, replyTranslate)
         if (!shouldOmitClueLlmCompleterWhenBrowserOffline(readBrowserOnline())) {
           await ensureClueLlmCompleterReady()
         }
@@ -1525,7 +1588,9 @@ export class HybridRecallBackend implements RecallBackend {
                   : {}),
                 clue: normalizedClue,
                 parsed: merge.merged,
-                trace
+                trace,
+                replyLanguage: stickyReply,
+                translate: replyTranslate
               })
             : withFraming
         trace('info', 'Hybrid Recall：行为偏好路径结束', {
@@ -1536,12 +1601,12 @@ export class HybridRecallBackend implements RecallBackend {
               withFramingLlm.behaviorPreference.shownOffset
             ]?.domain
         })
-        return {
+        return withReplyLang({
           ...withFramingLlm,
           pipelineTiming,
           ...pickUnderstandAttributionFields(understood),
           visibleProgressStages: [...visibleProgressStages]
-        }
+        })
       }
     }
 
@@ -1869,7 +1934,8 @@ export class HybridRecallBackend implements RecallBackend {
         complete: adjudicateComplete,
         online: readBrowserOnline(),
         skip: usedConstraintNeighborhood,
-        trace
+        trace,
+        replyLanguage: stickyReply
       })
       result = adjudicated.result
       if (adjudicated.meta.triggered) {
@@ -1939,7 +2005,7 @@ export class HybridRecallBackend implements RecallBackend {
 
     // narrow 与 framing LLM 输入互不依赖（narrow 看芯片/邻域宽；framing 看 facts）→ 并行
     // 已知权衡：并行可能同轮双计 hosted LLM 配额（竞态）；不改计数实现，记为已知取舍。
-    const withFramingRules = attachRecallFraming(enriched)
+    const withFramingRules = attachRecallFraming(enriched, replyTranslate)
     const narrowPromise = attachComposerNarrowExamplesIfNeeded(enriched, {
       clue: normalizedClue,
       parsed: effectiveParsedForFraming,
@@ -1952,7 +2018,9 @@ export class HybridRecallBackend implements RecallBackend {
           ...(completeDetailed ? { completeDetailed } : {}),
           clue: normalizedClue,
           parsed: effectiveParsedForFraming,
-          trace
+          trace,
+          replyLanguage: stickyReply,
+          translate: replyTranslate
         })
       : Promise.resolve(withFramingRules)
     const [withNarrowExamples, withFramingLlm] = await Promise.all([
@@ -2003,11 +2071,11 @@ export class HybridRecallBackend implements RecallBackend {
       framingSource: withFollowUp.recallFraming?.source ?? null
     })
 
-    return {
+    return withReplyLang({
       ...withFollowUp,
       pipelineTiming,
       ...pickUnderstandAttributionFields(understood),
       visibleProgressStages: [...visibleProgressStages]
-    }
+    })
   }
 }

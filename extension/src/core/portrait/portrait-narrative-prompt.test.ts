@@ -65,6 +65,18 @@ describe('portrait-narrative-prompt', () => {
       correctionReasons: ['too_long', 'markdown']
     })
     expect(corrected[1]?.content).toContain('上次输出未通过审核：too_long；markdown')
+
+    const enPoints = buildPortraitNarrativeContentPoints({
+      locale: 'en',
+      groups: [{ key: 'verified', values: ['a'], total: 1 }],
+      pendingValues: [],
+      contestedValues: []
+    })
+    const enCorrected = buildPortraitNarrativeMessages(enPoints, {
+      correctionReasons: ['too_long', 'markdown']
+    })
+    expect(enCorrected[1]?.content).toContain('Previous output failed validation')
+    expect(enCorrected[1]?.content).not.toContain('上次输出未通过审核')
   })
 
   it('代表项截断至多 5', () => {

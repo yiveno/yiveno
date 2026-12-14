@@ -21,6 +21,7 @@ import {
   type LlmChatCompleter,
   type LlmChatCompleterDetailed
 } from '@/core/recall/understand/parse-recall-clue-with-llm'
+import type { StickyReplyLanguage } from '@/core/recall/understand/resolve-reply-language'
 import {
   selectClueProcessingDisposition,
   type ClueProcessingDisposition,
@@ -116,18 +117,23 @@ export interface UnderstandRecallClueOptions {
    * MCP 等入口：非召回不生成对话回复（仍 ≤1 次 structured call）。
    */
   skipNonRecallReply?: boolean
+  /**
+   * 目标回复语言（唯一决策点已决议；传给 LLM user 消息 / 规则降级 canned / 缓存键）。
+   */
+  replyLanguage?: StickyReplyLanguage
 }
 
 /** 规则解析后补非召回 intent + 降级回复；skip 时原样返回。 */
 function applyRulesIntent(
   raw: string,
   parsed: ParsedRecallClue,
-  skip: boolean
+  skip: boolean,
+  replyLanguage: StickyReplyLanguage
 ): { parsed: ParsedRecallClue; rulesIntent: string | null; rulesIntentSignal: string | null } {
   if (skip) {
     return { parsed, rulesIntent: null, rulesIntentSignal: null }
   }
-  const judged = classifyRulesClueIntent(raw, parsed)
+  const judged = classifyRulesClueIntent(raw, parsed, replyLanguage)
   if (!judged) {
     return { parsed, rulesIntent: null, rulesIntentSignal: null }
   }
@@ -208,6 +214,7 @@ export async function understandRecallClue(
   })
 
   const skipRulesIntent = options.skipRulesIntent === true
+  const replyLanguage: StickyReplyLanguage = options.replyLanguage ?? 'en'
 
   // 无 completer，或强制/判定为 lexical（如纯 URL）→ 规则
   if (!options.complete || mode === 'lexical') {
@@ -216,7 +223,8 @@ export async function understandRecallClue(
     const { parsed, rulesIntent, rulesIntentSignal } = applyRulesIntent(
       raw,
       rawParsed,
-      skipRulesIntent
+      skipRulesIntent,
+      replyLanguage
     )
     const filterClue = buildFilterClueFromParsed(parsed)
     trace('info', '理解层：走规则', {
@@ -245,6 +253,7 @@ export async function understandRecallClue(
       complete: options.complete,
       ...(options.completeDetailed ? { completeDetailed: options.completeDetailed } : {}),
       ...(options.skipNonRecallReply ? { skipNonRecallReply: true } : {}),
+      replyLanguage,
       trace
     })
     const filterClue = buildFilterClueFromParsed(parsed)
@@ -267,7 +276,8 @@ export async function understandRecallClue(
     const { parsed, rulesIntent, rulesIntentSignal } = applyRulesIntent(
       raw,
       rawParsed,
-      skipRulesIntent
+      skipRulesIntent,
+      replyLanguage
     )
     const filterClue = buildFilterClueFromParsed(parsed)
     const understandErrorKind = resolveClueLlmFailureKindFromError(error)

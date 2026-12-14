@@ -67,7 +67,11 @@ export const recallDialogContextSchema = z.object({
    * 来源范围（默认 all）。
    * text_excerpt / bookmark 在候选加载后按 MemoryItem.type 硬筛。
    */
-  sourceScope: z.enum(RECALL_SOURCE_SCOPES).optional()
+  sourceScope: z.enum(RECALL_SOURCE_SCOPES).optional(),
+  /**
+   * 活跃查找会话已钉回复语言（ambiguous 继承；topic switch / New find / 关 Panel 清零）。
+   */
+  activeReplyLanguage: z.enum(['en', 'zh']).optional()
 })
 
 export type RecallDialogContext = z.infer<typeof recallDialogContextSchema>

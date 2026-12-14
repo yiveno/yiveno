@@ -37,6 +37,8 @@ export type CompleteRecallFramingNlgInput = {
   /** Q7：带 usage 的补全；有则记 prompt/completion token 到 trace。 */
   completeDetailed?: LlmChatCompleterDetailed
   trace?: ClueFlowTrace
+  /** 目标回复语言（写入 framing user 消息） */
+  replyLanguage?: 'en' | 'zh'
 }
 
 /**
@@ -55,7 +57,8 @@ export async function completeRecallFramingNlgWithLlm(
     ...(input.weakCandidateTitles !== undefined
       ? { weakCandidateTitles: input.weakCandidateTitles }
       : {}),
-    ...(input.behaviorPreference ? { behaviorPreference: input.behaviorPreference } : {})
+    ...(input.behaviorPreference ? { behaviorPreference: input.behaviorPreference } : {}),
+    ...(input.replyLanguage ? { replyLanguage: input.replyLanguage } : {})
   }
   const messages = buildLlmFramingMessages(promptInput)
 

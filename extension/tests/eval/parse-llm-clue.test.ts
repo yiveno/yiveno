@@ -436,7 +436,11 @@ describe('parseRecallClueWithLlm · verse 主词典（mock）', () => {
       }
       return reply
     }
-    const parsed = await parseRecallClueWithLlm('法国首都是哪？', { complete, useCache: false })
+    const parsed = await parseRecallClueWithLlm('法国首都是哪？', {
+      complete,
+      useCache: false,
+      replyLanguage: 'zh'
+    })
     expect(parsed.intent).toBe('question')
     expect(parsed.assistantReply).toContain('巴黎')
   })
@@ -462,7 +466,8 @@ describe('parseRecallClueWithLlm · verse 主词典（mock）', () => {
     }
     const parsed = await parseRecallClueWithLlm('提醒我下午三点打电话', {
       complete,
-      useCache: false
+      useCache: false,
+      replyLanguage: 'zh'
     })
     expect(parsed.intent).toBe('instruction')
     expect(parsed.assistantReply).toContain('做不了')
@@ -487,7 +492,11 @@ describe('parseRecallClueWithLlm · verse 主词典（mock）', () => {
       }
       return reply
     }
-    const parsed = await parseRecallClueWithLlm('把书签全删了', { complete, useCache: false })
+    const parsed = await parseRecallClueWithLlm('把书签全删了', {
+      complete,
+      useCache: false,
+      replyLanguage: 'zh'
+    })
     expect(parsed.intent).toBe('instruction')
     expect(parsed.assistantReply).toContain('不会删')
   })
@@ -526,7 +535,10 @@ describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B�
       return chitchatProposalJson(reply)
     }
 
-    const parsed = await parseRecallClueWithLlm('今天天气不错', { complete })
+    const parsed = await parseRecallClueWithLlm('今天天气不错', {
+      complete,
+      replyLanguage: 'zh'
+    })
     expect(calls).toHaveLength(1)
     expect(calls[0]?.options).toEqual({ taskKind: 'nlu' })
     expect(parsed.intent).toBe('chitchat')
@@ -549,7 +561,8 @@ describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B�
         reply_if_non_recall: cachedReply,
         assistantReply: cachedReply,
         confidence: 'low'
-      })
+      }),
+      { replyLanguage: 'zh' }
     )
 
     let callCount = 0
@@ -558,7 +571,7 @@ describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B�
       return chitchatProposalJson('不应走到这里')
     }
 
-    const parsed = await parseRecallClueWithLlm(clue, { complete })
+    const parsed = await parseRecallClueWithLlm(clue, { complete, replyLanguage: 'zh' })
     expect(callCount).toBe(0)
     expect(parsed.assistantReply).toBe(cachedReply)
   })
@@ -570,7 +583,8 @@ describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B�
         calls += 1
         return chitchatProposalJson('啊'.repeat(161))
       },
-      useCache: false
+      useCache: false,
+      replyLanguage: 'zh'
     })
     expect(calls).toBe(1)
     expect(parsed.intent).toBe('chitchat')
@@ -611,12 +625,17 @@ describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B�
       return chitchatProposalJson('想找存过的什么吗？')
     }
 
-    await parseRecallClueWithLlm('今天天气不错', { complete, useCache: false })
+    await parseRecallClueWithLlm('今天天气不错', {
+      complete,
+      useCache: false,
+      replyLanguage: 'zh'
+    })
     const system = parseMessages.find(m => m.role === 'system')?.content ?? ''
     const user = parseMessages.find(m => m.role === 'user')?.content ?? ''
     expect(system).toContain('reply_if_non_recall')
     expect(system).toContain('crisis_flag')
-    expect(user).toBe('Clue:\n今天天气不错')
+    expect(user).toContain('Target reply language: Simplified Chinese (zh).')
+    expect(user).toContain('Clue:\n今天天气不错')
   })
 
   it('legacy 指纹 builder：system 含身份 Yiveno / 奇忆 / finds things', () => {
@@ -649,7 +668,8 @@ describe('parseRecallClueWithLlm · 单次 structured 非召回回复（批 1B�
 
     const parsed = await parseRecallClueWithLlm('你是谁呀这是什么', {
       complete,
-      useCache: false
+      useCache: false,
+      replyLanguage: 'zh'
     })
     expect(calls).toHaveLength(1)
     expect(parsed.intent).toBe('chitchat')

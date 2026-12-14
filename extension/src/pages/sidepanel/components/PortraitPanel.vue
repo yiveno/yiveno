@@ -126,10 +126,12 @@ async function openPortraitSummary(): Promise<void> {
 function schedulePortraitClusterThenNarrative(
   turnId: string,
   summary: PortraitSummary,
-  initialView: PortraitSummaryViewModel
+  initialView: PortraitSummaryViewModel,
+  /** 对话路径：跟回复语言决策；缺省 UI locale（入口按钮） */
+  replyLocale?: UiLocaleId
 ): void {
   const { clusterItems } = collectPendingItemsFromPortraitSummary(summary)
-  const locale = getEffectiveUiLocale()
+  const locale = replyLocale ?? getEffectiveUiLocale()
   const requestSignature = initialView.factSignature
   void (async () => {
     let view = initialView

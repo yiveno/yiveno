@@ -127,7 +127,8 @@ describe('llm-parse-cache', () => {
   })
 
   it('buildLlmParseCacheKey：含版本段；空 clue → null', () => {
-    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234')).toBe('abcd1234:hello')
+    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234')).toBe('abcd1234:en:hello')
+    expect(buildLlmParseCacheKey('  Hello ', 'abcd1234', 'zh')).toBe('abcd1234:zh:hello')
     expect(buildLlmParseCacheKey('   ', 'abcd1234')).toBeNull()
   })
 
