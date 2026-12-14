@@ -177,7 +177,9 @@ describe('login-migration', () => {
       remappedMemoryNotesMeta: 0,
       remappedMemoryNoteEmbeddings: 0,
       clearedDreamingDuplicateGroups: 0,
-      clearedMemoryLinkStatus: 0
+      clearedMemoryLinkStatus: 0,
+      remappedMediaRefs: 0,
+      remappedMediaBlobs: 0
     })
     bumpMemoryVaultRevisionMock.mockResolvedValue(undefined)
     replaceOwnerItemsMock.mockResolvedValue(0)
@@ -377,7 +379,9 @@ describe('login-migration', () => {
       remappedMemoryNotesMeta: 0,
       remappedMemoryNoteEmbeddings: 0,
       clearedDreamingDuplicateGroups: 0,
-      clearedMemoryLinkStatus: 0
+      clearedMemoryLinkStatus: 0,
+      remappedMediaRefs: 0,
+      remappedMediaBlobs: 0
     })
 
     await expect(importLoginMigration(accountId)).resolves.toEqual({

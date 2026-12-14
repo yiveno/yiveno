@@ -44,6 +44,7 @@ import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-previ
 import { normalizePagePreviewUrlKey } from '@/infrastructure/indexeddb/page-preview-types'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { indexedDBManager, requestToPromise } from '@/infrastructure/indexeddb/manager'
 import { logger } from '@/infrastructure/logging/logger'
 import { readChromeBookmarkDeleteTombstoneIds } from '@/infrastructure/storage/chrome-bookmark-delete-tombstone-storage'
@@ -968,6 +969,8 @@ export class MemoryItemRepository {
     }
 
     await this.put(deleted)
+    // 软删即释放媒体（共享 blob 引用计数归零才物理删）
+    await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, [id])
     return deleted
   }
 
@@ -1577,6 +1580,9 @@ export class MemoryItemRepository {
       await regionPreviewRepository.deleteByMemoryItemId(id)
     }
 
+    // 媒体旁路：按条目释放 refs；共享 blob 零引用才物理删
+    await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, removedIds)
+
     await dreamingDuplicateGroupRepository.removeSourceIds(ownerId, removedSet)
 
     // 页预览按 URL：仅当无剩余条目仍占用同一 urlKey 时删除
@@ -1681,6 +1687,7 @@ export class MemoryItemRepository {
     const ownerId = await getCurrentOwnerId()
     let deleted = 0
 
+    const deletedIds: string[] = []
     for (const id of uniqueIds) {
       const existing = await this.getById(id, ownerId, { includeDeleted: true })
       if (!existing || existing.ownerId !== ownerId) {
@@ -1692,6 +1699,7 @@ export class MemoryItemRepository {
         await requestToPromise(store.delete(id))
       })
       deleted += 1
+      deletedIds.push(id)
       if (previousTokens.length > 0) {
         const applied = await keywordIndexRepository.applyItemTokenDiff({
           ownerId,
@@ -1703,6 +1711,10 @@ export class MemoryItemRepository {
           await keywordIndexRepository.markDirty(ownerId)
         }
       }
+    }
+
+    if (deletedIds.length > 0) {
+      await memoryMediaRepository.releaseMediaForMemoryItems(ownerId, deletedIds)
     }
 
     return deleted

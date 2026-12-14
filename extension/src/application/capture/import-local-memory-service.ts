@@ -26,6 +26,7 @@ import { syncPortraitContestedFromPreferenceDenials } from '@/application/prefer
 import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache'
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
@@ -143,6 +144,11 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
       await memoryItemRepository.putMany(itemsToPut)
       for (const item of itemsToPut) {
         localById.set(item.id, item)
+      }
+      // 导入软删版本：释放本机媒体（新导入未缓存摘录不写 refs、不静默回填）
+      const softDeletedIds = itemsToPut.filter(item => item.deletedAt != null).map(item => item.id)
+      if (softDeletedIds.length > 0) {
+        await memoryMediaRepository.releaseMediaForMemoryItems(currentOwnerId, softDeletedIds)
       }
     }
 

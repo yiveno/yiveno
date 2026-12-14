@@ -9,7 +9,8 @@ const {
   countByOwnerMock,
   putMetaMock,
   invalidateBookmarkSyncAlignmentCacheMock,
-  bumpMemoryVaultRevisionMock
+  bumpMemoryVaultRevisionMock,
+  releaseMediaForMemoryItemsMock
 } = vi.hoisted(() => ({
   getCurrentOwnerIdMock: vi.fn(),
   listAllByOwnerIdMock: vi.fn(),
@@ -19,7 +20,8 @@ const {
   countByOwnerMock: vi.fn(),
   putMetaMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
-  bumpMemoryVaultRevisionMock: vi.fn()
+  bumpMemoryVaultRevisionMock: vi.fn(),
+  releaseMediaForMemoryItemsMock: vi.fn(async () => ({ releasedRefs: 0, deletedBlobs: 0 }))
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -30,6 +32,12 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     listAllByOwnerId: listAllByOwnerIdMock,
     putMany: putManyMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    releaseMediaForMemoryItems: releaseMediaForMemoryItemsMock
   }
 }))
 
@@ -211,6 +219,7 @@ describe('importLocalMemoryBackup', () => {
     expect(result.skippedNotes).toBe(1)
     expect(putNoteRecordMock).toHaveBeenCalledTimes(1)
     expect(putNoteRecordMock.mock.calls[0]?.[0].sourceMemoryItemId).toBe(ITEM_ID)
+    expect(releaseMediaForMemoryItemsMock).toHaveBeenCalledWith(OWNER, [ITEM_ID])
   })
 
   it('本地较新条目跳过；平局备份胜', async () => {

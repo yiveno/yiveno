@@ -65,7 +65,9 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedMemoryNotesMeta: 0,
       remappedMemoryNoteEmbeddings: 0,
       clearedDreamingDuplicateGroups: 0,
-      clearedMemoryLinkStatus: 0
+      clearedMemoryLinkStatus: 0,
+      remappedMediaRefs: 0,
+      remappedMediaBlobs: 0
     })
   })
 
@@ -99,7 +101,9 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedMemoryNotesMeta: 0,
       remappedMemoryNoteEmbeddings: 0,
       clearedDreamingDuplicateGroups: 0,
-      clearedMemoryLinkStatus: 0
+      clearedMemoryLinkStatus: 0,
+      remappedMediaRefs: 0,
+      remappedMediaBlobs: 0
     })
 
     await expect(clearAccountVaultOnSignOut(accountId)).resolves.toEqual({
@@ -122,7 +126,9 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedMemoryNotesMeta: 0,
       remappedMemoryNoteEmbeddings: 0,
       clearedDreamingDuplicateGroups: 0,
-      clearedMemoryLinkStatus: 0
+      clearedMemoryLinkStatus: 0,
+      remappedMediaRefs: 0,
+      remappedMediaBlobs: 0
     })
     listAllByOwnerIdMock.mockResolvedValue([
       { id: 'e1', type: 'text_excerpt' },
@@ -156,7 +162,9 @@ describe('remapAccountVaultToLocalProfile / clearAccountVaultOnSignOut', () => {
       remappedMemoryNotesMeta: 0,
       remappedMemoryNoteEmbeddings: 0,
       clearedDreamingDuplicateGroups: 0,
-      clearedMemoryLinkStatus: 0
+      clearedMemoryLinkStatus: 0,
+      remappedMediaRefs: 0,
+      remappedMediaBlobs: 0
     })
     listAllByOwnerIdMock.mockResolvedValue([])
     await expect(

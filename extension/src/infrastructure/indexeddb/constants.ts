@@ -2,6 +2,8 @@
 export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
 
 /**
+ * v15：摘录媒体旁路三表 `memory_media_blobs` / `memory_item_media_refs` / `memory_media_meta`
+ * （本地-only；不进 MemoryItem payload / 云同步；Backup 不含；升级只建表不扫 `memory_items`）。
  * v14：画像了解墓碑 `portrait_tombstones`（本地-only；Backup v2 可选含；旧 chrome.storage 抑制迁入）。
  * v13：亲写偏好 `user_preferences`（本地-only；不上云；Backup v2 可选含）。
  * v12：预览 LRU 聚合 meta + LRU 复合索引；摘录去重 `dedupeSourceKey` 索引 + meta。
@@ -12,7 +14,7 @@ export const MEMORY_DATABASE_NAME = 'YivenoMemoryDB' as const
  * v7：命题向量派生表 `memory_note_embeddings`（可重算缓存；不进 Backup；恢复后重建）。
  * v6：死链巡检派生表 `memory_link_status`（可重算；不进 Backup）。
  */
-export const MEMORY_DATABASE_VERSION = 14 as const
+export const MEMORY_DATABASE_VERSION = 15 as const
 
 export const MEMORY_ITEM_STORE = 'memory_items' as const
 
@@ -98,6 +100,42 @@ export const USER_PREFERENCES_INDEX_BY_OWNER = 'by_owner' as const
  * keyPath = id（= memoryItemId）。
  */
 export const MEMORY_REGION_PREVIEW_STORE = 'memory_region_previews' as const
+
+/**
+ * 摘录媒体二进制（独立旁路；本地-only；不上云；不进 Backup / MemoryItem）。
+ * keyPath = id（`${ownerId}\0${sha256}`）。
+ */
+export const MEMORY_MEDIA_BLOB_STORE = 'memory_media_blobs' as const
+
+/**
+ * 摘录 → 媒体引用（独立旁路；引用计数真相 = 本表 by_owner_blob 索引计数）。
+ * keyPath = id（`${ownerId}\0${memoryItemId}\0${refKey}`）。
+ */
+export const MEMORY_MEDIA_REF_STORE = 'memory_item_media_refs' as const
+
+/**
+ * 摘录媒体每 owner 一条：totalBytes / blobCount（可自愈重算）。
+ * keyPath = ownerId。
+ */
+export const MEMORY_MEDIA_META_STORE = 'memory_media_meta' as const
+
+/** ownerId，按归属枚举媒体 blob。 */
+export const MEMORY_MEDIA_BLOB_INDEX_BY_OWNER = 'by_owner' as const
+
+/** ownerId + lastAccessedAt，按最近访问淘汰 / 扫描。 */
+export const MEMORY_MEDIA_BLOB_INDEX_BY_OWNER_LAST_ACCESSED = 'by_owner_last_accessed' as const
+
+/** ownerId，按归属枚举媒体 refs。 */
+export const MEMORY_MEDIA_REF_INDEX_BY_OWNER = 'by_owner' as const
+
+/** ownerId + memoryItemId，按条目枚举 refs。 */
+export const MEMORY_MEDIA_REF_INDEX_BY_OWNER_ITEM = 'by_owner_item' as const
+
+/** ownerId + blobSha256，引用计数唯一真相。 */
+export const MEMORY_MEDIA_REF_INDEX_BY_OWNER_BLOB = 'by_owner_blob' as const
+
+/** ownerId + status + updatedAt，按状态排队（抓图 / 重试）。 */
+export const MEMORY_MEDIA_REF_INDEX_BY_OWNER_STATUS_UPDATED = 'by_owner_status_updated' as const
 
 /** ownerId，按归属枚举画像事实。 */
 export const PORTRAIT_FACTS_INDEX_BY_OWNER = 'by_owner' as const

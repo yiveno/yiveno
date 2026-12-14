@@ -14,6 +14,14 @@ const backfillPropositionEmbeddingsTickMock = vi.hoisted(() =>
   }))
 )
 const sweepOrphanMemoryNotesMock = vi.hoisted(() => vi.fn(async () => ({ removed: 0 })))
+const sweepOrphanMemoryMediaMock = vi.hoisted(() =>
+  vi.fn(async () => ({
+    deletedRefs: 0,
+    deletedBlobs: 0,
+    purgedOwnerBuckets: 0,
+    hitLimit: false
+  }))
+)
 const compilePortraitFactsTickMock = vi.hoisted(() =>
   vi.fn(async () => ({ ok: true, ownerId: null, written: 0, stats: null }))
 )
@@ -35,6 +43,10 @@ vi.mock('@/application/dreaming/schedule-proposition-embeddings', () => ({
 
 vi.mock('@/application/dreaming/sweep-orphan-memory-notes', () => ({
   sweepOrphanMemoryNotes: sweepOrphanMemoryNotesMock
+}))
+
+vi.mock('@/application/dreaming/sweep-orphan-memory-media', () => ({
+  sweepOrphanMemoryMedia: sweepOrphanMemoryMediaMock
 }))
 
 vi.mock('@/application/portrait/compile-portrait-facts', () => ({
@@ -108,6 +120,7 @@ describe('dreaming-alarm listener', () => {
       expect(ensureBackgroundBootstrappedMock).toHaveBeenCalled()
       expect(compileMemoryNotesTickMock).toHaveBeenCalled()
       expect(sweepOrphanMemoryNotesMock).toHaveBeenCalled()
+      expect(sweepOrphanMemoryMediaMock).toHaveBeenCalled()
     })
   })
 
@@ -129,12 +142,15 @@ describe('dreaming-alarm listener', () => {
       expect(backfillPropositionEmbeddingsTickMock).toHaveBeenCalledTimes(1)
       expect(compilePortraitFactsTickMock).toHaveBeenCalledTimes(1)
       expect(sweepOrphanMemoryNotesMock).toHaveBeenCalledTimes(1)
+      expect(sweepOrphanMemoryMediaMock).toHaveBeenCalledTimes(1)
     })
-    // 顺序：编译 → 回填 → 孤儿扫
+    // 顺序：编译 → 回填 → 命题孤儿扫 → 媒体孤儿扫
     const compileOrder = compileMemoryNotesTickMock.mock.invocationCallOrder[0]!
     const backfillOrder = backfillPropositionEmbeddingsTickMock.mock.invocationCallOrder[0]!
     const orphanOrder = sweepOrphanMemoryNotesMock.mock.invocationCallOrder[0]!
+    const mediaOrphanOrder = sweepOrphanMemoryMediaMock.mock.invocationCallOrder[0]!
     expect(compileOrder).toBeLessThan(backfillOrder)
     expect(backfillOrder).toBeLessThan(orphanOrder)
+    expect(orphanOrder).toBeLessThan(mediaOrphanOrder)
   })
 })

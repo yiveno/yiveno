@@ -63,7 +63,9 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
     remappedMemoryNotesMeta: 0,
     remappedMemoryNoteEmbeddings: 0,
     clearedDreamingDuplicateGroups: 0,
-    clearedMemoryLinkStatus: 0
+    clearedMemoryLinkStatus: 0,
+    remappedMediaRefs: 0,
+    remappedMediaBlobs: 0
   }))
 }))
 

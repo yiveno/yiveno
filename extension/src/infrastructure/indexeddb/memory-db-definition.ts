@@ -37,12 +37,21 @@ import {
   MEMORY_REGION_PREVIEW_STORE,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER,
   MEMORY_REGION_PREVIEW_INDEX_BY_OWNER_CAPTURED,
-  MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED
+  MEMORY_REGION_PREVIEW_INDEX_BY_CAPTURED,
+  MEMORY_MEDIA_BLOB_STORE,
+  MEMORY_MEDIA_BLOB_INDEX_BY_OWNER,
+  MEMORY_MEDIA_BLOB_INDEX_BY_OWNER_LAST_ACCESSED,
+  MEMORY_MEDIA_REF_STORE,
+  MEMORY_MEDIA_REF_INDEX_BY_OWNER,
+  MEMORY_MEDIA_REF_INDEX_BY_OWNER_ITEM,
+  MEMORY_MEDIA_REF_INDEX_BY_OWNER_BLOB,
+  MEMORY_MEDIA_REF_INDEX_BY_OWNER_STATUS_UPDATED,
+  MEMORY_MEDIA_META_STORE
 } from '@/infrastructure/indexeddb/constants'
 import type { IndexedDBDefinition } from '@/infrastructure/indexeddb/manager'
 
 /**
- * 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引；v13 亲写偏好；v14 画像墓碑。
+ * 创建或升级 memory_items 表与索引；v4 倒排；v5 dreaming；v6 死链；v7 命题向量；v8 页预览；v9 行为统计；v10 画像事实；v11 框选裁剪；v12 LRU meta/索引 + 摘录去重索引；v13 亲写偏好；v14 画像墓碑；v15 摘录媒体三表。
  * @param newVersion 目标版本（缺省 = 无穷：兼容旧单测只传 oldVersion；生产由 manager 传入 event.newVersion）
  */
 export function upgradeMemoryDatabase(
@@ -247,6 +256,41 @@ export function upgradeMemoryDatabase(
         keyPath: 'id'
       })
       tombStore.createIndex(PORTRAIT_TOMBSTONES_INDEX_BY_OWNER, 'ownerId', { unique: false })
+    }
+  }
+
+  // v15：摘录媒体旁路三表（本地-only；build-only + contains guard；绝不扫 memory_items）。
+  if (oldVersion < 15 && newVersion >= 15) {
+    if (!database.objectStoreNames.contains(MEMORY_MEDIA_BLOB_STORE)) {
+      const blobStore = database.createObjectStore(MEMORY_MEDIA_BLOB_STORE, {
+        keyPath: 'id'
+      })
+      blobStore.createIndex(MEMORY_MEDIA_BLOB_INDEX_BY_OWNER, 'ownerId', { unique: false })
+      blobStore.createIndex(
+        MEMORY_MEDIA_BLOB_INDEX_BY_OWNER_LAST_ACCESSED,
+        ['ownerId', 'lastAccessedAt'],
+        { unique: false }
+      )
+    }
+    if (!database.objectStoreNames.contains(MEMORY_MEDIA_REF_STORE)) {
+      const refStore = database.createObjectStore(MEMORY_MEDIA_REF_STORE, {
+        keyPath: 'id'
+      })
+      refStore.createIndex(MEMORY_MEDIA_REF_INDEX_BY_OWNER, 'ownerId', { unique: false })
+      refStore.createIndex(MEMORY_MEDIA_REF_INDEX_BY_OWNER_ITEM, ['ownerId', 'memoryItemId'], {
+        unique: false
+      })
+      refStore.createIndex(MEMORY_MEDIA_REF_INDEX_BY_OWNER_BLOB, ['ownerId', 'blobSha256'], {
+        unique: false
+      })
+      refStore.createIndex(
+        MEMORY_MEDIA_REF_INDEX_BY_OWNER_STATUS_UPDATED,
+        ['ownerId', 'status', 'updatedAt'],
+        { unique: false }
+      )
+    }
+    if (!database.objectStoreNames.contains(MEMORY_MEDIA_META_STORE)) {
+      database.createObjectStore(MEMORY_MEDIA_META_STORE, { keyPath: 'ownerId' })
     }
   }
 }

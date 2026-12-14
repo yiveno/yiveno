@@ -11,6 +11,7 @@ import {
   maybeCatchUpCompileOnStartup
 } from '@/application/dreaming/compile-memory-notes'
 import { backfillPropositionEmbeddingsTick } from '@/application/dreaming/schedule-proposition-embeddings'
+import { sweepOrphanMemoryMedia } from '@/application/dreaming/sweep-orphan-memory-media'
 import { sweepOrphanMemoryNotes } from '@/application/dreaming/sweep-orphan-memory-notes'
 import { compilePortraitFactsTick } from '@/application/portrait/compile-portrait-facts'
 import { DREAMING_ALARM_NAME, ensureDreamingAlarm } from '@/infrastructure/sync/dreaming-alarm'
@@ -45,6 +46,15 @@ async function handleDreamingAlarmTick(): Promise<void> {
   }
   const orphans = await sweepOrphanMemoryNotes()
   logger.info('Dreaming', '定时 tick · 孤儿扫', orphans)
+  // 媒体孤儿扫：软删/缺失 refs、零引用 blobs、孤儿 owner 桶；fail-open 不阻断
+  try {
+    const mediaOrphans = await sweepOrphanMemoryMedia()
+    logger.info('Dreaming', '定时 tick · 媒体孤儿扫', mediaOrphans)
+  } catch (error) {
+    logger.warn('Dreaming', '定时 tick · 媒体孤儿扫失败（fail-open）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
 }
 
 /** 注册 alarms.onAlarm；启动时挂上每日周期闹钟。 */

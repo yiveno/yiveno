@@ -11,6 +11,7 @@ import { memoryLinkStatusRepository } from '@/infrastructure/indexeddb/memory-li
 import { memoryNoteEmbeddingRepository } from '@/infrastructure/indexeddb/memory-note-embedding-repository'
 import { memoryNotesMetaRepository } from '@/infrastructure/indexeddb/memory-notes-meta-repository'
 import { memoryNotesRepository } from '@/infrastructure/indexeddb/memory-notes-repository'
+import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-repository'
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
@@ -47,6 +48,10 @@ export type RemapOwnerBucketResult = {
   clearedDreamingDuplicateGroups: number
   /** 旧桶 link_status 清除行数（仅全量） */
   clearedMemoryLinkStatus: number
+  /** 媒体 refs 改写行数（仅全量；书签-only 路径媒体随摘录留给 purge） */
+  remappedMediaRefs: number
+  /** 媒体 blobs 改写行数（仅全量） */
+  remappedMediaBlobs: number
 }
 
 function emptyResult(): RemapOwnerBucketResult {
@@ -60,7 +65,9 @@ function emptyResult(): RemapOwnerBucketResult {
     remappedMemoryNotesMeta: 0,
     remappedMemoryNoteEmbeddings: 0,
     clearedDreamingDuplicateGroups: 0,
-    clearedMemoryLinkStatus: 0
+    clearedMemoryLinkStatus: 0,
+    remappedMediaRefs: 0,
+    remappedMediaBlobs: 0
   }
 }
 
@@ -137,6 +144,8 @@ export async function remapOwnerBucket(
     await portraitTombstonesRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedPagePreviews = await pagePreviewRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedBehaviorStats = await behaviorStatsRepository.remapOwnerId(fromOwnerId, toOwnerId)
+    // 媒体旁路：全量迁 refs/blobs/meta；同 hash 合并去重。书签-only 不走此分支（媒体随摘录 purge）
+    const remappedMedia = await memoryMediaRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
     const remappedMemoryNotes = await memoryNotesRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedMemoryNotesMeta = await memoryNotesMetaRepository.remapOwnerId(
@@ -163,7 +172,9 @@ export async function remapOwnerBucket(
       remappedMemoryNotesMeta,
       remappedMemoryNoteEmbeddings,
       clearedDreamingDuplicateGroups,
-      clearedMemoryLinkStatus
+      clearedMemoryLinkStatus,
+      remappedMediaRefs: remappedMedia.remappedRefs,
+      remappedMediaBlobs: remappedMedia.remappedBlobs
     }
     flowOk('Identity', 'remapOwnerBucket', startedAt, {
       ...result,
