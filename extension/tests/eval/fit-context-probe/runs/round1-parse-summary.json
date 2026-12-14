@@ -1,0 +1,35 @@
+{
+  "kind": "fit-context-parse-probe",
+  "model": "deepseek-flash",
+  "startedAt": "2026-12-14T18:20:48.938Z",
+  "finishedAt": "2026-12-14T18:21:09.396Z",
+  "networkCalls": 50,
+  "promptTokens": 26663,
+  "completionTokens": 13409,
+  "totalTokens": 40072,
+  "costUsdEstimate": 0.007487340000000001,
+  "pack": {
+    "kind": "situational-fit-pack",
+    "version": 1,
+    "path": "fixtures/situational-fit-pack.json"
+  },
+  "metrics": {
+    "n": 50,
+    "usable": 48,
+    "degradedCount": 2,
+    "situational": {
+      "n": 38,
+      "timeLabelNotMisboundRate": 1,
+      "objectTypeHitRate": 0.868421052631579,
+      "moodNotInContentTermsRate": 0.8157894736842105,
+      "fitContextNonEmptyRate": 1,
+      "softAvoidPresentOrFitRate": 1
+    },
+    "exact": {
+      "n": 10,
+      "fitEmptyOrPresentCount": 10,
+      "fitEmptyRate": 1
+    }
+  },
+  "repoRootHint": "/Users/cqw/Documents/github/yiveno"
+}

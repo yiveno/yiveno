@@ -1,13 +1,13 @@
 {
   "kind": "fit-context-parse-probe",
   "model": "deepseek-flash",
-  "startedAt": "2026-12-14T18:20:48.938Z",
-  "finishedAt": "2026-12-14T18:21:09.396Z",
+  "startedAt": "2026-12-14T18:30:03.987Z",
+  "finishedAt": "2026-12-14T18:30:20.075Z",
   "networkCalls": 50,
-  "promptTokens": 26663,
-  "completionTokens": 13409,
-  "totalTokens": 40072,
-  "costUsdEstimate": 0.007487340000000001,
+  "promptTokens": 50535,
+  "completionTokens": 9767,
+  "totalTokens": 60302,
+  "costUsdEstimate": 0.009809660000000001,
   "pack": {
     "kind": "situational-fit-pack",
     "version": 1,
@@ -15,20 +15,32 @@
   },
   "metrics": {
     "n": 50,
-    "usable": 48,
-    "degradedCount": 2,
+    "usable": 49,
+    "degradedCount": 1,
     "situational": {
-      "n": 38,
+      "n": 39,
       "timeLabelNotMisboundRate": 1,
-      "objectTypeHitRate": 0.868421052631579,
-      "moodNotInContentTermsRate": 0.8157894736842105,
+      "objectTypeHitRate": 1,
+      "moodNotInContentTermsRate": 1,
       "fitContextNonEmptyRate": 1,
       "softAvoidPresentOrFitRate": 1
     },
     "exact": {
       "n": 10,
-      "fitEmptyOrPresentCount": 10,
       "fitEmptyRate": 1
+    },
+    "gateCheck": {
+      "timeLabelNotMisbound": true,
+      "objectType": true,
+      "moodIsolation": true,
+      "exactFitEmpty": true
+    },
+    "allPass": true,
+    "gates": {
+      "objectTypeMin": 0.95,
+      "moodIsolationMin": 0.95,
+      "timeMustBe1": true,
+      "exactFitEmptyMustBe1": true
     }
   },
   "repoRootHint": "/Users/cqw/Documents/github/yiveno"

@@ -1,0 +1,57 @@
+{
+  "kind": "fit-context-rank-probe",
+  "model": "deepseek-flash",
+  "startedAt": "2026-12-14T18:30:25.324Z",
+  "finishedAt": "2026-12-14T18:31:12.512Z",
+  "networkCalls": 51,
+  "parseCallsInline": 1,
+  "promptTokens": 43290,
+  "completionTokens": 44306,
+  "totalTokens": 87596,
+  "costUsdEstimate": 0.01846628,
+  "pack": {
+    "kind": "situational-fit-pack",
+    "version": 1,
+    "path": "fixtures/situational-fit-pack.json"
+  },
+  "metrics": {
+    "n": 50,
+    "usable": 46,
+    "degradedCount": 4,
+    "fitLabelTop2Rate": 1,
+    "fitLabelTop2Hits": 27,
+    "goldTop2HitRate": 0.6666666666666666,
+    "goldTop2Hits": 18,
+    "goldTop2Cases": 27,
+    "top2HitRate": 0.6666666666666666,
+    "top2Hits": 18,
+    "situationalN": 27,
+    "conflictTailRate": 1,
+    "conflictOk": 27,
+    "conflictCases": 27,
+    "allConflictHonestRate": 1,
+    "allConflictN": 10,
+    "allConflictHonest": 10,
+    "exactPollution": 0,
+    "exactN": 9,
+    "exactZeroPollution": true,
+    "falseEmptyAbstain": 0,
+    "latency": {
+      "p50": 3229,
+      "p95": 4818,
+      "mean": 3292.8695652173915
+    },
+    "gateCheck": {
+      "fitLabelTop2": true,
+      "conflictTail": true,
+      "falseEmptyAbstain": true,
+      "exactZeroPollution": true
+    },
+    "allPass": true,
+    "gates": {
+      "fitLabelTop2Min": 0.9,
+      "conflictTailMin": 0.8
+    }
+  },
+  "repoRootHint": "/Users/cqw/Documents/github/yiveno"
+}

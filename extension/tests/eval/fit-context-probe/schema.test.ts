@@ -18,6 +18,8 @@ describe('fit-context-probe prompt', () => {
     expect(built.messages[1]!.content).toContain('<<<DATA_BEGIN nonce=deadbeef>>>')
     expect(built.messages[0]!.content).toMatch(/DATA only/i)
     expect(built.messages[0]!.content).toMatch(/fitContext/)
+    expect(built.messages[0]!.content).toMatch(/contentTerms isolation/i)
+    expect(built.messages[0]!.content).toMatch(/IMPLICIT still fill objectTypes/i)
     expect(wrapDataBlock('abc', { x: 1 })).toContain('"x":1')
   })
 
@@ -138,15 +140,30 @@ describe('fit-context-probe metrics', () => {
     expect(m.exact.fitEmptyRate).toBe(1)
   })
 
-  it('rank 指标：Top2 / 冲突降尾 / 精确零污染 / 假空', () => {
+  it('rank 主指标：Top2 均为 fit 标签；金标序仅次级', () => {
     const m = computeRankMetrics([
       {
         band: 'situational_fit',
         allConflict: false,
         expectedFitTop2: ['fit1', 'fit2'],
+        fitIds: ['fit1', 'fit2', 'fit3'],
         expectedTail: ['cfl1', 'cfl2'],
         degraded: false,
-        orderedIds: ['fit1', 'fit2', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'cfl2', 'cfl1', 'x'],
+        // fit 内部互换：fit1+fit3 仍算主指标命中
+        orderedIds: [
+          'fit1',
+          'fit3',
+          'fit2',
+          'u1',
+          'u2',
+          'u3',
+          'u4',
+          'u5',
+          'u6',
+          'cfl2',
+          'cfl1',
+          'x'
+        ],
         fitVerdict: 'has_fit',
         latencyMs: 1000,
         falseEmptyAbstain: false
@@ -155,6 +172,7 @@ describe('fit-context-probe metrics', () => {
         band: 'situational_fit',
         allConflict: true,
         expectedFitTop2: [],
+        fitIds: [],
         expectedTail: ['a'],
         degraded: false,
         orderedIds: ['a', 'b'],
@@ -174,11 +192,13 @@ describe('fit-context-probe metrics', () => {
         falseEmptyAbstain: false
       }
     ])
-    expect(m.top2HitRate).toBe(1)
+    expect(m.fitLabelTop2Rate).toBe(1)
+    expect(m.goldTop2HitRate).toBe(0) // fit1+fit3 ≠ 金标 fit1+fit2
     expect(m.conflictTailRate).toBe(1)
     expect(m.allConflictHonestRate).toBe(1)
     expect(m.exactZeroPollution).toBe(true)
     expect(m.falseEmptyAbstain).toBe(0)
+    expect(m.gateCheck.fitLabelTop2).toBe(true)
     expect(m.allPass).toBe(true)
   })
 })

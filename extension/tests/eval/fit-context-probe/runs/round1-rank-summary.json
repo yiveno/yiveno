@@ -1,0 +1,52 @@
+{
+  "kind": "fit-context-rank-probe",
+  "model": "deepseek-flash",
+  "startedAt": "2026-12-14T18:21:13.872Z",
+  "finishedAt": "2026-12-14T18:21:57.801Z",
+  "networkCalls": 52,
+  "parseCallsInline": 2,
+  "promptTokens": 43472,
+  "completionTokens": 42263,
+  "totalTokens": 85735,
+  "costUsdEstimate": 0.01791972,
+  "pack": {
+    "kind": "situational-fit-pack",
+    "version": 1,
+    "path": "fixtures/situational-fit-pack.json"
+  },
+  "metrics": {
+    "n": 50,
+    "usable": 43,
+    "degradedCount": 7,
+    "top2HitRate": 0.7083333333333334,
+    "top2Hits": 17,
+    "situationalN": 24,
+    "conflictTailRate": 1,
+    "conflictOk": 24,
+    "conflictCases": 24,
+    "allConflictHonestRate": 1,
+    "allConflictN": 9,
+    "allConflictHonest": 9,
+    "exactPollution": 0,
+    "exactN": 10,
+    "exactZeroPollution": true,
+    "falseEmptyAbstain": 0,
+    "latency": {
+      "p50": 3249,
+      "p95": 4359,
+      "mean": 3110.3488372093025
+    },
+    "gateCheck": {
+      "top2": false,
+      "conflictTail": true,
+      "falseEmptyAbstain": true,
+      "exactZeroPollution": true
+    },
+    "allPass": false,
+    "gates": {
+      "top2Min": 0.8,
+      "conflictTailMin": 0.8
+    }
+  },
+  "repoRootHint": "/Users/cqw/Documents/github/yiveno"
+}

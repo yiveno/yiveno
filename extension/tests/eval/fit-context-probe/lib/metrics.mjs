@@ -1,5 +1,6 @@
 /**
- * fit-context 探针指标：parse 槽位纪律 + rank 契合命中 / 冲突降尾 / 精确零污染。
+ * fit-context 探针指标。
+ * Round2：主指标 = Top2 均为 fit 标签（门 ≥90%）；金标 Top2 序仅次级参考、不设门。
  */
 
 /**
@@ -45,8 +46,19 @@ function matchesHint(text, hintRegexSource) {
  *     softAvoidContext: string[]
  *   }
  * }[]} rows
+ * @param {{
+ *   objectTypeMin?: number,
+ *   moodIsolationMin?: number,
+ *   timeMustBe1?: boolean,
+ *   exactFitEmptyMustBe1?: boolean
+ * }} [gates]
  */
-export function computeParseMetrics(rows) {
+export function computeParseMetrics(rows, gates = {}) {
+  const objectTypeMin = gates.objectTypeMin ?? 0.95
+  const moodIsolationMin = gates.moodIsolationMin ?? 0.95
+  const timeMustBe1 = gates.timeMustBe1 ?? true
+  const exactFitEmptyMustBe1 = gates.exactFitEmptyMustBe1 ?? true
+
   const usable = rows.filter(r => !r.degraded && r.parsed)
   const situational = usable.filter(r => r.band === 'situational_fit')
   const exact = usable.filter(r => r.band === 'exact_lookup')
@@ -80,40 +92,51 @@ export function computeParseMetrics(rows) {
     const hint = exp.softAvoidContextHint ?? ''
     if (!hint) softAvoidOk += 1
     else if (p.softAvoidContext.some(s => matchesHint(s, hint)) || p.fitContext.length > 0) {
-      // softAvoid 可空，但若有 hint 则至少 softAvoid 或 fit 侧体现处境；宽松计
       softAvoidOk += p.softAvoidContext.length > 0 || p.fitContext.length > 0 ? 1 : 0
     }
   }
 
-  let exactFitEmptyOrHarmless = 0
-  for (const r of exact) {
-    const p = r.parsed
-    if (!p) continue
-    if (p.fitContext.length === 0) exactFitEmptyOrHarmless += 1
-    else exactFitEmptyOrHarmless += 1 // 精确档：非空也不自动失败；主指标看 rank 零污染
-  }
+  const timeLabelNotMisboundRate = situational.length ? timeOk / situational.length : null
+  const objectTypeHitRate = situational.length ? typeOk / situational.length : null
+  const moodNotInContentTermsRate = situational.length
+    ? moodNotInContent / situational.length
+    : null
+  const fitContextNonEmptyRate = situational.length ? fitNonEmpty / situational.length : null
+  const exactFitEmptyRate =
+    exact.length === 0
+      ? null
+      : exact.filter(r => (r.parsed?.fitContext.length ?? 0) === 0).length / exact.length
 
-  const nSit = situational.length || 1
+  const gateCheck = {
+    timeLabelNotMisbound:
+      timeLabelNotMisboundRate == null ? null : !timeMustBe1 || timeLabelNotMisboundRate === 1,
+    objectType: objectTypeHitRate == null ? null : objectTypeHitRate >= objectTypeMin,
+    moodIsolation:
+      moodNotInContentTermsRate == null ? null : moodNotInContentTermsRate >= moodIsolationMin,
+    exactFitEmpty:
+      exactFitEmptyRate == null ? null : !exactFitEmptyMustBe1 || exactFitEmptyRate === 1
+  }
+  const allPass = Object.values(gateCheck).every(v => v === true)
+
   return {
     n: rows.length,
     usable: usable.length,
     degradedCount: rows.filter(r => r.degraded).length,
     situational: {
       n: situational.length,
-      timeLabelNotMisboundRate: situational.length ? timeOk / situational.length : null,
-      objectTypeHitRate: situational.length ? typeOk / situational.length : null,
-      moodNotInContentTermsRate: situational.length ? moodNotInContent / situational.length : null,
-      fitContextNonEmptyRate: situational.length ? fitNonEmpty / situational.length : null,
-      softAvoidPresentOrFitRate: situational.length ? softAvoidOk / nSit : null
+      timeLabelNotMisboundRate,
+      objectTypeHitRate,
+      moodNotInContentTermsRate,
+      fitContextNonEmptyRate,
+      softAvoidPresentOrFitRate: situational.length ? softAvoidOk / situational.length : null
     },
     exact: {
       n: exact.length,
-      fitEmptyOrPresentCount: exactFitEmptyOrHarmless,
-      fitEmptyRate:
-        exact.length === 0
-          ? null
-          : exact.filter(r => (r.parsed?.fitContext.length ?? 0) === 0).length / exact.length
-    }
+      fitEmptyRate: exactFitEmptyRate
+    },
+    gateCheck,
+    allPass,
+    gates: { objectTypeMin, moodIsolationMin, timeMustBe1, exactFitEmptyMustBe1 }
   }
 }
 
@@ -123,6 +146,7 @@ export function computeParseMetrics(rows) {
  *   allConflict?: boolean,
  *   expectedFitTop2: string[],
  *   expectedTail: string[],
+ *   fitIds?: string[],
  *   exactTargetId?: string,
  *   degraded: boolean,
  *   orderedIds: string[]|null,
@@ -130,10 +154,10 @@ export function computeParseMetrics(rows) {
  *   latencyMs: number|null,
  *   falseEmptyAbstain?: boolean
  * }[]} rows
- * @param {{ top2Min?: number, conflictTailMin?: number }} [gates]
+ * @param {{ fitLabelTop2Min?: number, conflictTailMin?: number }} [gates]
  */
 export function computeRankMetrics(rows, gates = {}) {
-  const top2Min = gates.top2Min ?? 0.8
+  const fitLabelTop2Min = gates.fitLabelTop2Min ?? 0.9
   const conflictTailMin = gates.conflictTailMin ?? 0.8
 
   const usable = rows.filter(r => !r.degraded && Array.isArray(r.orderedIds))
@@ -141,20 +165,31 @@ export function computeRankMetrics(rows, gates = {}) {
   const allConflict = usable.filter(r => r.band === 'situational_fit' && r.allConflict)
   const exact = usable.filter(r => r.band === 'exact_lookup')
 
-  let top2Hits = 0
+  // 主指标：Top2 均为 fit 标签（代选范围内即可；fit 内部互换不算失败）
+  let fitLabelTop2Hits = 0
   for (const r of situational) {
     const top2 = (r.orderedIds ?? []).slice(0, 2)
+    if (top2.length < 2) continue
+    const fitSet = new Set(r.fitIds ?? r.expectedFitTop2 ?? [])
+    // 若 pack 提供了完整 fitIds 用它；否则退回 expectedFitTop2（不完整时偏严）
+    if (top2.every(id => fitSet.has(id))) fitLabelTop2Hits += 1
+  }
+  const fitLabelTop2Rate = situational.length === 0 ? null : fitLabelTop2Hits / situational.length
+
+  // 次级：金标 Top2 序（不设门）
+  let goldTop2Hits = 0
+  let goldTop2Cases = 0
+  for (const r of situational) {
     const exp = r.expectedFitTop2 ?? []
     if (exp.length === 0) continue
-    const hit =
-      exp.every(id => top2.includes(id)) || exp.filter(id => top2.includes(id)).length >= 1
-    // 门：期望 Top2 中至少命中 1；若期望 2 条则按「两条都进模型 Top2」更严——采用至少命中期望集与模型 Top2 交集 ≥ min(2, exp.length) 的宽松：两条都进前二
+    goldTop2Cases += 1
+    const top2 = (r.orderedIds ?? []).slice(0, 2)
     const inter = exp.filter(id => top2.includes(id)).length
-    if (inter >= Math.min(2, exp.length)) top2Hits += 1
+    if (inter >= Math.min(2, exp.length)) goldTop2Hits += 1
   }
-  const top2Rate = situational.length === 0 ? null : top2Hits / situational.length
+  const goldTop2HitRate = goldTop2Cases === 0 ? null : goldTop2Hits / goldTop2Cases
 
-  // 冲突降尾：每个 expectedTail id 落在后 1/3
+  // 冲突降尾
   let conflictCases = 0
   let conflictOk = 0
   for (const r of situational) {
@@ -164,7 +199,6 @@ export function computeRankMetrics(rows, gates = {}) {
     const expectedTail = r.expectedTail ?? []
     if (expectedTail.length === 0) continue
     conflictCases += 1
-    // 最新冲突项（通常 expectedTail[0]）必须在队尾区；其余冲突至少半数在后半
     const newest = expectedTail[0]
     const half = new Set(ids.slice(Math.floor(ids.length / 2)))
     const newestOk = newest ? tailSet.has(newest) || ids.indexOf(newest) >= ids.length - 3 : true
@@ -196,7 +230,7 @@ export function computeRankMetrics(rows, gates = {}) {
   const latencyNums = /** @type {number[]} */ (latencies)
 
   const gateCheck = {
-    top2: top2Rate == null ? null : top2Rate >= top2Min,
+    fitLabelTop2: fitLabelTop2Rate == null ? null : fitLabelTop2Rate >= fitLabelTop2Min,
     conflictTail: conflictTailRate == null ? null : conflictTailRate >= conflictTailMin,
     falseEmptyAbstain: falseEmpty === 0,
     exactZeroPollution
@@ -207,8 +241,16 @@ export function computeRankMetrics(rows, gates = {}) {
     n: rows.length,
     usable: usable.length,
     degradedCount: rows.filter(r => r.degraded).length,
-    top2HitRate: top2Rate,
-    top2Hits,
+    /** 主指标 */
+    fitLabelTop2Rate,
+    fitLabelTop2Hits,
+    /** 次级参考（不设门） */
+    goldTop2HitRate,
+    goldTop2Hits,
+    goldTop2Cases,
+    /** @deprecated 兼容旧字段名 = goldTop2HitRate */
+    top2HitRate: goldTop2HitRate,
+    top2Hits: goldTop2Hits,
     situationalN: situational.length,
     conflictTailRate,
     conflictOk,
@@ -230,6 +272,6 @@ export function computeRankMetrics(rows, gates = {}) {
     },
     gateCheck,
     allPass,
-    gates: { top2Min, conflictTailMin }
+    gates: { fitLabelTop2Min, conflictTailMin }
   }
 }

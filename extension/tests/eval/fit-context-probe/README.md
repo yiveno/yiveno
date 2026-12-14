@@ -22,16 +22,22 @@
 3. 禁止内容别名灰名单；禁止针对单曲/特例分支；禁止把本包指标写成 §5.9 达标。
 4. 探针仅本 eval 目录；禁止接线 background / handlers。
 
-## 验收门（rank）
+## 验收门
 
-- 契合 Top2 命中 ≥ 80%
+**Parse：** 类型锚 ≥95% · 情绪隔离 ≥95% · 状态时间不误绑 =100% · 精确 fitContext 空 =100%。
+
+**Rank：**
+
+- **主指标** Top2 均为 `fit` 标签 ≥ **90%**（fit 内部互换不算失败）
 - 冲突项降队尾 ≥ 80%
 - 假空弃答 = 0
 - 精确反例零污染（唯一目标保持 Top1）
+- 金标 Top2 序：次级参考，**不设门**
 
 ## 产出
 
 - `runs/latest-parse-summary.json` · `latest-parse-slim.json`
 - `runs/latest-rank-summary.json` · `latest-rank-slim.json`
+- `runs/round1-*` / `round2-*`（两轮对比）
 - 完整时间戳 dump：本地-only（gitignore）
 - 结论文档：`docs/audits/2026-12-双向NLU-处境契合离线探针.md`

@@ -148,12 +148,18 @@ async function main() {
       objectTypes,
       candidates: c.candidates
     })
-    const call = await completeJson(built.messages, { timeoutMs: TIMEOUT_MS, maxTokens: 1200 })
+    // Round2：略抬 maxTokens，减轻 12 候选 + evidence 的 json_truncated
+    const call = await completeJson(built.messages, { timeoutMs: TIMEOUT_MS, maxTokens: 1600 })
     networkCalls += 1
     if (typeof call.promptTokens === 'number') promptTokens += call.promptTokens
     if (typeof call.completionTokens === 'number') completionTokens += call.completionTokens
 
     const expectedIds = c.candidates.map(/** @param {{ id: string }} x */ x => x.id)
+    const fitIds = Array.isArray(c.fitIds)
+      ? c.fitIds
+      : (c.candidates || [])
+          .filter(/** @param {{ label?: string }} x */ x => x.label === 'fit')
+          .map(/** @param {{ id: string }} x */ x => x.id)
     /** @type {any} */
     const row = {
       id: c.id,
@@ -163,6 +169,7 @@ async function main() {
       allConflict: Boolean(c.allConflict),
       expectedFitTop2: c.expectedFitTop2 ?? [],
       expectedTail: c.expectedTail ?? [],
+      fitIds,
       exactTargetId: c.exactTargetId ?? null,
       fitContext,
       softAvoidContext,

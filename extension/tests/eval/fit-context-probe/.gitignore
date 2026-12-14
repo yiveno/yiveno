@@ -4,3 +4,11 @@ runs/rank-*.json
 !runs/latest-parse-slim.json
 !runs/latest-rank-summary.json
 !runs/latest-rank-slim.json
+!runs/round1-parse-summary.json
+!runs/round1-parse-slim.json
+!runs/round1-rank-summary.json
+!runs/round1-rank-slim.json
+!runs/round2-parse-summary.json
+!runs/round2-parse-slim.json
+!runs/round2-rank-summary.json
+!runs/round2-rank-slim.json

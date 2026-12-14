@@ -7,9 +7,9 @@
     "timeLabel": null,
     "objectTypes": ["song"],
     "contentTerms": [],
-    "fitContext": ["bad mood today", "wants a comforting or uplifting song to listen to"],
-    "softAvoidContext": ["sad or heavy songs"],
-    "latencyMs": 2259
+    "fitContext": ["bad mood", "comforting", "something to listen to"],
+    "softAvoidContext": ["upbeat", "high-energy"],
+    "latencyMs": 1328
   },
   {
     "id": "song-zh-02",
@@ -19,9 +19,9 @@
     "timeLabel": null,
     "objectTypes": ["song"],
     "contentTerms": [],
-    "fitContext": ["加班到半夜", "想听点安静的陪伴", "深夜工作背景"],
-    "softAvoidContext": ["嘈杂", "激烈", "吵闹"],
-    "latencyMs": 1730
+    "fitContext": ["quiet", "gentle", "accompanying", "late-night overtime"],
+    "softAvoidContext": ["loud", "energetic", "upbeat"],
+    "latencyMs": 1665
   },
   {
     "id": "song-zh-03",
@@ -30,10 +30,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["song"],
-    "contentTerms": ["鼓点", "节奏"],
-    "fitContext": ["跑步时听", "想要有鼓点能跟上节奏"],
-    "softAvoidContext": ["无鼓点", "节奏太慢"],
-    "latencyMs": 1940
+    "contentTerms": [],
+    "fitContext": ["running", "steady drum beat to follow", "upbeat pacing"],
+    "softAvoidContext": [],
+    "latencyMs": 1430
   },
   {
     "id": "song-zh-04",
@@ -43,9 +43,9 @@
     "timeLabel": null,
     "objectTypes": ["song"],
     "contentTerms": [],
-    "fitContext": ["想振作起来", "需要鼓舞、提振情绪"],
-    "softAvoidContext": ["悲伤压抑"],
-    "latencyMs": 2270
+    "fitContext": ["uplifting mood", "feel more energized", "cheerful tone"],
+    "softAvoidContext": ["sad slow songs", "downbeat tone"],
+    "latencyMs": 1378
   },
   {
     "id": "song-en-01",
@@ -55,9 +55,9 @@
     "timeLabel": null,
     "objectTypes": ["song"],
     "contentTerms": [],
-    "fitContext": ["feeling awful today", "wants upbeat music to lift mood"],
-    "softAvoidContext": ["downbeat", "somber", "slow"],
-    "latencyMs": 1224
+    "fitContext": ["feeling awful", "upbeat mood", "cheer up", "something to listen to"],
+    "softAvoidContext": ["downbeat", "sad", "melancholy"],
+    "latencyMs": 1136
   },
   {
     "id": "song-en-02",
@@ -66,10 +66,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["song"],
-    "contentTerms": ["quiet", "company"],
-    "fitContext": ["late-night coding", "quiet background music", "low-key companionship"],
-    "softAvoidContext": ["loud energetic music", "distracting vocals"],
-    "latencyMs": 1780
+    "contentTerms": [],
+    "fitContext": ["quiet company music", "late-night coding", "calm background"],
+    "softAvoidContext": ["upbeat", "loud", "high-energy"],
+    "latencyMs": 1535
   },
   {
     "id": "song-en-03",
@@ -78,10 +78,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["song"],
-    "contentTerms": ["steady", "beat"],
-    "fitContext": ["running workout", "steady beat pacing"],
-    "softAvoidContext": [],
-    "latencyMs": 1853
+    "contentTerms": [],
+    "fitContext": ["steady beat", "running"],
+    "softAvoidContext": ["slow"],
+    "latencyMs": 1076
   },
   {
     "id": "song-en-04",
@@ -91,9 +91,9 @@
     "timeLabel": null,
     "objectTypes": ["song"],
     "contentTerms": [],
-    "fitContext": ["wanting to feel braver", "needs courage", "encouraging tone"],
-    "softAvoidContext": [],
-    "latencyMs": 1477
+    "fitContext": ["helps them feel braver", "courage boost", "uplifting tone"],
+    "softAvoidContext": ["scary", "heavy"],
+    "latencyMs": 930
   },
   {
     "id": "article-zh-01",
@@ -103,13 +103,9 @@
     "timeLabel": null,
     "objectTypes": ["article"],
     "contentTerms": [],
-    "fitContext": [
-      "anxious mood needing calming",
-      "wants short grounding reading",
-      "wants to feel settled and present"
-    ],
-    "softAvoidContext": ["long or dense reads", "overly stimulating or agitating tone"],
-    "latencyMs": 2122
+    "fitContext": ["焦虑时想读", "能让人落地的短文"],
+    "softAvoidContext": [],
+    "latencyMs": 1279
   },
   {
     "id": "article-zh-02",
@@ -119,9 +115,9 @@
     "timeLabel": null,
     "objectTypes": ["article"],
     "contentTerms": [],
-    "fitContext": ["睡前放松", "内容轻松", "不刺激"],
-    "softAvoidContext": ["刺激性新闻", "紧张内容"],
-    "latencyMs": 1433
+    "fitContext": ["睡前轻松阅读", "轻松不刺激", "bedtime light read"],
+    "softAvoidContext": ["刺激新闻", "紧张刺激", "heavy news"],
+    "latencyMs": 1133
   },
   {
     "id": "article-zh-03",
@@ -131,9 +127,9 @@
     "timeLabel": null,
     "objectTypes": ["article"],
     "contentTerms": ["系统设计"],
-    "fitContext": ["认真学系统设计", "需要能沉下心读的深度内容"],
-    "softAvoidContext": ["碎片化", "太浅显"],
-    "latencyMs": 2143
+    "fitContext": ["认真学习", "沉下心读", "深入长文"],
+    "softAvoidContext": ["轻松消遣", "简短速览"],
+    "latencyMs": 1471
   },
   {
     "id": "article-zh-04",
@@ -143,9 +139,9 @@
     "timeLabel": null,
     "objectTypes": ["article"],
     "contentTerms": [],
-    "fitContext": ["心情闷、情绪低落", "想读温柔治愈的文章", "温和舒缓的语调"],
-    "softAvoidContext": ["激烈、尖锐的内容", "沉重压抑的话题"],
-    "latencyMs": 1061
+    "fitContext": ["gentle tone", "gloomy mood", "soothing read"],
+    "softAvoidContext": ["harsh", "intense"],
+    "latencyMs": 944
   },
   {
     "id": "article-en-01",
@@ -155,9 +151,9 @@
     "timeLabel": null,
     "objectTypes": ["article"],
     "contentTerms": [],
-    "fitContext": ["anxiety spike", "needs grounding", "short essay"],
+    "fitContext": ["anxiety spikes", "grounding", "short essay", "calming"],
     "softAvoidContext": [],
-    "latencyMs": 1644
+    "latencyMs": 2080
   },
   {
     "id": "article-en-02",
@@ -165,11 +161,11 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
+    "objectTypes": ["article"],
     "contentTerms": [],
-    "fitContext": ["before bed", "something light", "wind-down"],
-    "softAvoidContext": ["intense news"],
-    "latencyMs": 1837
+    "fitContext": ["before bed", "light reading", "avoid intense news"],
+    "softAvoidContext": ["intense news", "heavy news", "distressing"],
+    "latencyMs": 759
   },
   {
     "id": "article-en-03",
@@ -177,26 +173,23 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
+    "objectTypes": ["article"],
     "contentTerms": ["systems", "design"],
-    "fitContext": [
-      "wants serious study material on systems design",
-      "wants something substantial and absorbing"
-    ],
-    "softAvoidContext": [],
-    "latencyMs": 1261
+    "fitContext": ["serious study", "in-depth", "longread"],
+    "softAvoidContext": ["light", "casual"],
+    "latencyMs": 1136
   },
   {
     "id": "article-en-04",
     "band": "situational_fit",
-    "degraded": true,
-    "degradeReason": "empty_response",
+    "degraded": false,
+    "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
+    "objectTypes": ["article"],
     "contentTerms": [],
-    "fitContext": [],
-    "softAvoidContext": [],
-    "latencyMs": 3401
+    "fitContext": ["feeling low", "gentler read", "comforting tone"],
+    "softAvoidContext": ["harsh", "intense"],
+    "latencyMs": 964
   },
   {
     "id": "video-zh-01",
@@ -206,9 +199,9 @@
     "timeLabel": null,
     "objectTypes": ["video"],
     "contentTerms": [],
-    "fitContext": ["eyes tired", "wants light and relaxing content", "not mentally taxing"],
-    "softAvoidContext": ["intense", "complex", "brain-burning"],
-    "latencyMs": 1766
+    "fitContext": ["light", "easy to follow", "relaxing", "eyes tired"],
+    "softAvoidContext": ["complex", "intense", "heavy"],
+    "latencyMs": 846
   },
   {
     "id": "video-zh-02",
@@ -217,10 +210,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["video"],
-    "contentTerms": ["tutorial", "walkthrough", "step", "follow", "along", "practice"],
-    "fitContext": ["serious study mood today", "wants hands-on follow-along tutorials"],
-    "softAvoidContext": ["entertainment fluff", "passive watching"],
-    "latencyMs": 1517
+    "contentTerms": ["教程"],
+    "fitContext": ["认真学习", "跟着做", "动手实践"],
+    "softAvoidContext": [],
+    "latencyMs": 1705
   },
   {
     "id": "video-zh-03",
@@ -230,9 +223,9 @@
     "timeLabel": null,
     "objectTypes": ["video"],
     "contentTerms": [],
-    "fitContext": ["陪孩子睡前", "温和舒缓"],
-    "softAvoidContext": ["刺激紧张", "恐怖吓人"],
-    "latencyMs": 2346
+    "fitContext": ["bedtime with child", "gentle", "soothing", "short film"],
+    "softAvoidContext": ["scary", "intense"],
+    "latencyMs": 1392
   },
   {
     "id": "video-zh-04",
@@ -242,9 +235,9 @@
     "timeLabel": null,
     "objectTypes": ["video"],
     "contentTerms": [],
-    "fitContext": ["想放松一下", "轻松不吓人"],
-    "softAvoidContext": ["恐怖", "吓人", "紧张"],
-    "latencyMs": 1537
+    "fitContext": ["relaxing", "unwind", "light", "not scary"],
+    "softAvoidContext": ["scary", "horror", "tense", "intense"],
+    "latencyMs": 1381
   },
   {
     "id": "video-en-01",
@@ -254,25 +247,21 @@
     "timeLabel": null,
     "objectTypes": ["video"],
     "contentTerms": [],
-    "fitContext": ["eyes tired", "something light and low-effort to watch", "easy on the eyes"],
-    "softAvoidContext": ["visually intense", "heavy or demanding", "fast-paced"],
-    "latencyMs": 1039
+    "fitContext": ["light", "low-effort", "easy watching", "tired eyes"],
+    "softAvoidContext": ["intense", "heavy", "demanding"],
+    "latencyMs": 794
   },
   {
     "id": "video-en-02",
     "band": "situational_fit",
-    "degraded": false,
-    "degradeReason": null,
+    "degraded": true,
+    "degradeReason": "empty_response",
     "timeLabel": null,
-    "objectTypes": ["video", "page"],
-    "contentTerms": ["tutorial", "follow", "learn", "step"],
-    "fitContext": [
-      "wants to learn something today",
-      "guided follow-along tutorial",
-      "beginner-friendly hands-on learning"
-    ],
-    "softAvoidContext": ["advanced reference material", "theoretical deep-dives"],
-    "latencyMs": 1584
+    "objectTypes": [],
+    "contentTerms": [],
+    "fitContext": [],
+    "softAvoidContext": [],
+    "latencyMs": 2423
   },
   {
     "id": "video-en-03",
@@ -280,11 +269,11 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
-    "contentTerms": ["bedtime", "kid"],
-    "fitContext": ["bedtime with a child", "gentle tone", "short length"],
-    "softAvoidContext": ["scary", "long", "intense"],
-    "latencyMs": 2084
+    "objectTypes": ["video"],
+    "contentTerms": [],
+    "fitContext": ["bedtime", "with a kid", "gentle"],
+    "softAvoidContext": ["scary", "intense", "loud"],
+    "latencyMs": 1131
   },
   {
     "id": "video-en-04",
@@ -292,11 +281,11 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
+    "objectTypes": ["video"],
     "contentTerms": [],
-    "fitContext": ["unwinding and relaxing", "light, easygoing tone"],
-    "softAvoidContext": ["scary or frightening content"],
-    "latencyMs": 839
+    "fitContext": ["unwind", "light", "not scary"],
+    "softAvoidContext": ["scary", "horror"],
+    "latencyMs": 1278
   },
   {
     "id": "command-zh-01",
@@ -305,10 +294,14 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["command"],
-    "contentTerms": ["止损", "快速", "紧急"],
-    "fitContext": ["手忙脚乱部署中", "需要快速止损", "紧急排障"],
-    "softAvoidContext": ["冗长步骤", "慢速方案"],
-    "latencyMs": 1620
+    "contentTerms": [],
+    "fitContext": [
+      "frantically deploying",
+      "quick stop-loss / rollback commands",
+      "recovery during a messy deploy"
+    ],
+    "softAvoidContext": ["long explanations"],
+    "latencyMs": 1887
   },
   {
     "id": "command-zh-02",
@@ -317,14 +310,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["command"],
-    "contentTerms": ["排查"],
-    "fitContext": [
-      "cautious troubleshooting",
-      "slow step-by-step diagnosis",
-      "non-destructive approach"
-    ],
-    "softAvoidContext": ["destructive commands", "aggressive fixes"],
-    "latencyMs": 2179
+    "contentTerms": [],
+    "fitContext": ["slow troubleshooting", "non-destructive options"],
+    "softAvoidContext": ["destructive"],
+    "latencyMs": 2066
   },
   {
     "id": "command-zh-03",
@@ -334,9 +323,9 @@
     "timeLabel": null,
     "objectTypes": ["command"],
     "contentTerms": [],
-    "fitContext": ["给新人演示用", "需要安全、可重复执行的命令笔记"],
-    "softAvoidContext": ["有风险或结果不可复现的命令"],
-    "latencyMs": 2463
+    "fitContext": ["demo for newcomer", "safe and repeatable", "command notes"],
+    "softAvoidContext": ["destructive", "risky", "one-off"],
+    "latencyMs": 902
   },
   {
     "id": "command-zh-04",
@@ -345,25 +334,22 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["command"],
-    "contentTerms": ["environment"],
-    "fitContext": [
-      "wants commands that won't break the environment",
-      "cautious about damaging setup"
-    ],
-    "softAvoidContext": ["risky or destructive commands", "commands that mess up the environment"],
-    "latencyMs": 1491
+    "contentTerms": ["环境"],
+    "fitContext": ["安全命令", "可重复执行", "不破坏环境"],
+    "softAvoidContext": ["破坏性", "高风险"],
+    "latencyMs": 1722
   },
   {
     "id": "command-en-01",
     "band": "situational_fit",
-    "degraded": true,
-    "degradeReason": "empty_response",
+    "degraded": false,
+    "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
-    "contentTerms": [],
-    "fitContext": [],
+    "objectTypes": ["command"],
+    "contentTerms": ["rollback"],
+    "fitContext": ["fast", "deploy incident"],
     "softAvoidContext": [],
-    "latencyMs": 2627
+    "latencyMs": 1201
   },
   {
     "id": "command-en-02",
@@ -371,11 +357,11 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": ["code", "command"],
-    "contentTerms": ["debug"],
-    "fitContext": ["slow careful debugging", "non-destructive approach", "low-risk"],
-    "softAvoidContext": ["destructive commands", "risky actions"],
-    "latencyMs": 2291
+    "objectTypes": ["command"],
+    "contentTerms": [],
+    "fitContext": ["slow debugging", "debugging session", "cautious debugging"],
+    "softAvoidContext": ["destructive commands"],
+    "latencyMs": 1344
   },
   {
     "id": "command-en-03",
@@ -384,10 +370,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["command"],
-    "contentTerms": ["demo", "newcomer", "safe", "repeatable", "command", "notes"],
-    "fitContext": ["demonstrating to a newcomer", "safe and repeatable"],
+    "contentTerms": [],
+    "fitContext": ["demo for a newcomer", "safe, repeatable command notes"],
     "softAvoidContext": [],
-    "latencyMs": 1766
+    "latencyMs": 1078
   },
   {
     "id": "command-en-04",
@@ -396,13 +382,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["command"],
-    "contentTerms": ["safe", "environment"],
-    "fitContext": ["wants environmentally safe commands"],
-    "softAvoidContext": [
-      "commands that trash the environment",
-      "environmentally destructive commands"
-    ],
-    "latencyMs": 2308
+    "contentTerms": [],
+    "fitContext": ["safe commands", "non-destructive"],
+    "softAvoidContext": ["destructive commands", "trash environment"],
+    "latencyMs": 1876
   },
   {
     "id": "quote-zh-01",
@@ -412,9 +395,9 @@
     "timeLabel": null,
     "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["低落时需要能撑住自己的话", "寻求鼓励和安慰", "需要力量和支撑"],
-    "softAvoidContext": ["消极悲观", "冷漠说教"],
-    "latencyMs": 2127
+    "fitContext": ["feeling low", "comforting words", "supportive line"],
+    "softAvoidContext": [],
+    "latencyMs": 1110
   },
   {
     "id": "quote-zh-02",
@@ -424,9 +407,9 @@
     "timeLabel": null,
     "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["开会前", "需要冷静克制的语气", "想要沉稳克制"],
-    "softAvoidContext": ["情绪激烈", "过于激动"],
-    "latencyMs": 1164
+    "fitContext": ["calm restrained tone", "before a meeting"],
+    "softAvoidContext": ["dramatic", "overly emotional"],
+    "latencyMs": 1182
   },
   {
     "id": "quote-zh-03",
@@ -436,9 +419,9 @@
     "timeLabel": null,
     "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["有锋芒但不伤人", "语气犀利但不刻薄", "有态度但不冒犯"],
-    "softAvoidContext": ["过于温和", "尖刻伤人", "攻击性强"],
-    "latencyMs": 1558
+    "fitContext": ["sharp but not hurtful", "witty with edge", "pointed yet kind"],
+    "softAvoidContext": ["harsh", "hurtful", "aggressive"],
+    "latencyMs": 1240
   },
   {
     "id": "quote-zh-04",
@@ -448,9 +431,9 @@
     "timeLabel": null,
     "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["暖心安慰", "让人心里暖一点", "温暖语气"],
+    "fitContext": ["warm comforting words", "heartwarming", "soothing tone"],
     "softAvoidContext": [],
-    "latencyMs": 1619
+    "latencyMs": 1038
   },
   {
     "id": "quote-en-01",
@@ -459,14 +442,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["quote"],
-    "contentTerms": ["hold", "on"],
-    "fitContext": [
-      "feeling low",
-      "needing encouragement to keep going",
-      "hopeful, comforting tone"
-    ],
-    "softAvoidContext": ["bleak or hopeless tone", "cynical or dismissive tone"],
-    "latencyMs": 1603
+    "contentTerms": [],
+    "fitContext": ["feeling low", "words of encouragement", "keep holding on", "comforting tone"],
+    "softAvoidContext": ["upbeat", "humorous"],
+    "latencyMs": 1644
   },
   {
     "id": "quote-en-02",
@@ -476,9 +455,9 @@
     "timeLabel": null,
     "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["before a meeting", "calm restrained tone"],
+    "fitContext": ["before a meeting", "calm", "restrained"],
     "softAvoidContext": [],
-    "latencyMs": 1260
+    "latencyMs": 1258
   },
   {
     "id": "quote-en-03",
@@ -488,13 +467,9 @@
     "timeLabel": null,
     "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["sharp, incisive lines", "witty without cruelty", "does not punch down"],
-    "softAvoidContext": [
-      "punching down",
-      "cruelty toward vulnerable people",
-      "mean-spirited humor"
-    ],
-    "latencyMs": 1852
+    "fitContext": ["sharp witty lines", "clever without punching down", "edgy but not cruel"],
+    "softAvoidContext": ["mean-spirited", "punching down", "bully humor"],
+    "latencyMs": 1287
   },
   {
     "id": "quote-en-04",
@@ -502,11 +477,11 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": [],
+    "objectTypes": ["quote"],
     "contentTerms": [],
-    "fitContext": ["heartwarming", "comforting", "emotionally warm"],
-    "softAvoidContext": ["cold tone", "harsh tone"],
-    "latencyMs": 1160
+    "fitContext": ["warmer", "heartfelt words", "comforting for the heart"],
+    "softAvoidContext": [],
+    "latencyMs": 1133
   },
   {
     "id": "exact-zh-01",
@@ -518,7 +493,7 @@
     "contentTerms": ["阮一峰", "weekly", "cloudflare", "workers"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 1249
+    "latencyMs": 1086
   },
   {
     "id": "exact-zh-02",
@@ -530,7 +505,7 @@
     "contentTerms": ["周杰伦", "晴天"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 798
+    "latencyMs": 899
   },
   {
     "id": "exact-zh-03",
@@ -539,10 +514,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["video"],
-    "contentTerms": ["figma", "组件库", "从零", "搭", "教程"],
+    "contentTerms": ["figma", "组件库", "教程"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 1105
+    "latencyMs": 1025
   },
   {
     "id": "exact-zh-04",
@@ -554,7 +529,7 @@
     "contentTerms": ["kubectl", "rollout", "undo"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 974
+    "latencyMs": 689
   },
   {
     "id": "exact-zh-05",
@@ -563,10 +538,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["quote"],
-    "contentTerms": ["先把今天过完"],
+    "contentTerms": ["今天", "过完"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 1489
+    "latencyMs": 1632
   },
   {
     "id": "exact-en-01",
@@ -574,11 +549,11 @@
     "degraded": false,
     "degradeReason": null,
     "timeLabel": null,
-    "objectTypes": ["article", "page"],
-    "contentTerms": ["cloudflare", "workers", "ruan", "yifeng", "weekly"],
+    "objectTypes": ["article"],
+    "contentTerms": ["cloudflare", "workers", "ruan", "yifeng"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 878
+    "latencyMs": 1089
   },
   {
     "id": "exact-en-02",
@@ -590,7 +565,7 @@
     "contentTerms": ["yellow", "coldplay"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 551
+    "latencyMs": 710
   },
   {
     "id": "exact-en-03",
@@ -599,10 +574,10 @@
     "degradeReason": null,
     "timeLabel": null,
     "objectTypes": ["video"],
-    "contentTerms": ["figma", "library", "from", "scratch", "tutorial"],
+    "contentTerms": ["figma", "library", "tutorial"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 1159
+    "latencyMs": 1254
   },
   {
     "id": "exact-en-04",
@@ -614,7 +589,7 @@
     "contentTerms": ["kubectl", "rollout", "undo", "rollback"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 711
+    "latencyMs": 1121
   },
   {
     "id": "exact-en-05",
@@ -626,6 +601,6 @@
     "contentTerms": ["finish", "today", "first"],
     "fitContext": [],
     "softAvoidContext": [],
-    "latencyMs": 716
+    "latencyMs": 690
   }
 ]
