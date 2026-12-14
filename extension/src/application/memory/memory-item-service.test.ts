@@ -8,6 +8,14 @@ vi.mock('@/application/memory/schedule-async-memory-embedding', () => ({
   scheduleAsyncMemoryEmbedding: vi.fn()
 }))
 
+vi.mock('@/application/memory/build-excerpt-media-pending-refs', () => ({
+  buildExcerptMediaPendingRefs: vi.fn()
+}))
+
+vi.mock('@/application/memory/excerpt-media-queue', () => ({
+  kickExcerptMediaQueue: vi.fn()
+}))
+
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
   memoryItemRepository: {
     createBookmark: vi.fn(),
@@ -19,7 +27,8 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     hasAnyActiveByOwner: vi.fn(),
     listAutoExtractExcerpts: vi.fn(),
     countActiveByOwner: vi.fn(),
-    getManyByIds: vi.fn()
+    getManyByIds: vi.fn(),
+    updateNote: vi.fn()
   }
 }))
 
@@ -30,6 +39,8 @@ vi.mock('@/infrastructure/indexeddb/keyword-index-repository', () => ({
   }
 }))
 
+import { buildExcerptMediaPendingRefs } from '@/application/memory/build-excerpt-media-pending-refs'
+import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
 import { MemoryItemService } from '@/application/memory/memory-item-service'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
@@ -44,6 +55,133 @@ import {
 import { parseRecallClue } from '@/core/recall/parse-recall-clue'
 import { keywordIndexRepository } from '@/infrastructure/indexeddb/keyword-index-repository'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+
+describe('MemoryItemService captureTextExcerpt · enqueueExcerptMedia', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const excerptInput = {
+    ownerId: 'o',
+    sourceLocalProfileId: 'p',
+    payload: {
+      selectedText: 'plain text only excerpt body here',
+      pageTitle: 'Manual page',
+      sourceUrl: 'https://example.com/manual'
+    },
+    captureEntry: 'manual' as const
+  }
+
+  function stubCreateTextExcerptInvokingBuildMediaRefs() {
+    vi.mocked(memoryItemRepository.createTextExcerpt).mockImplementation(async (input, options) => {
+      const item = createTextExcerptMemoryItem({
+        ownerId: 'o',
+        sourceLocalProfileId: 'p',
+        payload: input.payload,
+        ...(input.clues ? { clues: input.clues } : {}),
+        ...(input.captureEntry ? { captureEntry: input.captureEntry } : {})
+      })
+      let mediaRefCount = 0
+      if (options?.buildMediaRefs) {
+        const refs = await options.buildMediaRefs(item)
+        mediaRefCount = refs.length
+      }
+      return { item, duplicate: false, mediaRefCount }
+    })
+  }
+
+  it('手动无图摘录保存成功且 mediaRefCount 为零、不 kick 队列', async () => {
+    stubCreateTextExcerptInvokingBuildMediaRefs()
+    vi.mocked(buildExcerptMediaPendingRefs).mockResolvedValue([])
+    const service = new MemoryItemService(memoryItemRepository)
+
+    const result = await service.captureTextExcerpt(excerptInput, {
+      enqueueExcerptMedia: true
+    })
+
+    expect(result.duplicate).toBe(false)
+    expect(result.mediaRefCount).toBe(0)
+    expect(result.item.type).toBe('text_excerpt')
+    expect(buildExcerptMediaPendingRefs).toHaveBeenCalledOnce()
+    expect(kickExcerptMediaQueue).not.toHaveBeenCalled()
+    expect(scheduleAsyncMemoryLlmEnrichment).toHaveBeenCalledWith(result.item.id)
+  })
+
+  it('手动带图摘录保存成功、同事务 build refs 并 kick 队列', async () => {
+    stubCreateTextExcerptInvokingBuildMediaRefs()
+    vi.mocked(buildExcerptMediaPendingRefs).mockResolvedValue([
+      { id: 'ref-1' } as never,
+      { id: 'ref-2' } as never
+    ])
+    const service = new MemoryItemService(memoryItemRepository)
+
+    const result = await service.captureTextExcerpt(
+      {
+        ...excerptInput,
+        payload: {
+          ...excerptInput.payload,
+          selectedText: 'see ![a](https://cdn.example.com/a.png) image'
+        }
+      },
+      { enqueueExcerptMedia: true }
+    )
+
+    expect(result.mediaRefCount).toBe(2)
+    expect(kickExcerptMediaQueue).toHaveBeenCalledOnce()
+    expect(memoryItemRepository.createTextExcerpt).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ buildMediaRefs: expect.any(Function) })
+    )
+  })
+
+  it('重复摘录不重复 kick', async () => {
+    const item = createTextExcerptMemoryItem({
+      ownerId: 'o',
+      sourceLocalProfileId: 'p',
+      payload: excerptInput.payload
+    })
+    vi.mocked(memoryItemRepository.createTextExcerpt).mockResolvedValue({
+      item,
+      duplicate: true,
+      mediaRefCount: 0
+    })
+    const service = new MemoryItemService(memoryItemRepository)
+
+    const result = await service.captureTextExcerpt(excerptInput, {
+      enqueueExcerptMedia: true
+    })
+
+    expect(result.duplicate).toBe(true)
+    expect(kickExcerptMediaQueue).not.toHaveBeenCalled()
+    expect(scheduleAsyncMemoryLlmEnrichment).not.toHaveBeenCalled()
+  })
+
+  it('kick 同步抛错仍返回已保存条目', async () => {
+    stubCreateTextExcerptInvokingBuildMediaRefs()
+    vi.mocked(buildExcerptMediaPendingRefs).mockResolvedValue([{ id: 'ref-1' } as never])
+    vi.mocked(kickExcerptMediaQueue).mockImplementation(() => {
+      throw new Error('kick boom')
+    })
+    const service = new MemoryItemService(memoryItemRepository)
+
+    await expect(
+      service.captureTextExcerpt(
+        {
+          ...excerptInput,
+          payload: {
+            ...excerptInput.payload,
+            selectedText: '![x](https://cdn.example.com/x.png)'
+          }
+        },
+        { enqueueExcerptMedia: true }
+      )
+    ).resolves.toMatchObject({
+      duplicate: false,
+      mediaRefCount: 1
+    })
+    expect(kickExcerptMediaQueue).toHaveBeenCalledOnce()
+  })
+})
 
 describe('MemoryItemService LLM enrichment 调度', () => {
   afterEach(() => {

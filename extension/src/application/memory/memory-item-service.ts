@@ -3,6 +3,8 @@
  * Background 通过此层访问持久化，UI 通过 sendMessage 间接调用。
  */
 
+import { buildExcerptMediaPendingRefs } from '@/application/memory/build-excerpt-media-pending-refs'
+import { kickExcerptMediaQueue } from '@/application/memory/excerpt-media-queue'
 import { scheduleAsyncMemoryEmbedding } from '@/application/memory/schedule-async-memory-embedding'
 import { scheduleAsyncMemoryLlmEnrichment } from '@/application/memory/schedule-async-memory-llm-enrichment'
 import {
@@ -80,8 +82,7 @@ export class MemoryItemService {
             if (item.type !== 'text_excerpt') {
               return []
             }
-            const { buildExcerptMediaPendingRefs } =
-              await import('@/application/memory/build-excerpt-media-pending-refs')
+            // MV3 SW 禁止动态 import；须静态导入（与 memory-handler / repair 同边界）
             return buildExcerptMediaPendingRefs({
               ownerId: item.ownerId,
               memoryItemId: item.id,
@@ -104,9 +105,17 @@ export class MemoryItemService {
     }
     scheduleAsyncMemoryLlmEnrichment(created.item.id)
     scheduleAsyncMemoryEmbedding(created.item.id)
+    // 摘录已落库：kick 失败不得把保存报失败；pending refs 由 alarm / 下次唤醒续跑
     if (options?.enqueueExcerptMedia && created.mediaRefCount > 0) {
-      const { kickExcerptMediaQueue } = await import('@/application/memory/excerpt-media-queue')
-      kickExcerptMediaQueue()
+      try {
+        kickExcerptMediaQueue()
+      } catch (error) {
+        logger.warn('Memory', '摘录媒体队列启动失败（条目已保存，将由闹钟续跑）', {
+          memoryItemId: created.item.id,
+          mediaRefCount: created.mediaRefCount,
+          error: error instanceof Error ? error.message : String(error)
+        })
+      }
     }
     return created
   }
