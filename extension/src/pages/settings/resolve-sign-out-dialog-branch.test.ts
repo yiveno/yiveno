@@ -7,13 +7,15 @@ import {
 } from '@/pages/settings/resolve-sign-out-dialog-branch'
 
 describe('resolveSignOutLocalOnlyCount', () => {
-  it('合计 localProfile 摘录与书签附注', () => {
+  it('合计 localProfile 摘录、书签附注、亲写偏好与 ready 图', () => {
     expect(
       resolveSignOutLocalOnlyCount({
         localProfileSyncableCount: 3,
-        bookmarkNoteCount: 2
+        bookmarkNoteCount: 2,
+        localOnlyPreferenceCount: 1,
+        readyImageCount: 4
       })
-    ).toBe(5)
+    ).toBe(10)
   })
 })
 
@@ -24,6 +26,8 @@ describe('resolveSignOutExportWarnCount', () => {
         pendingPushCount: 4,
         localProfileSyncableCount: 1,
         bookmarkNoteCount: 2,
+        localOnlyPreferenceCount: 0,
+        readyImageCount: 0,
         accountPendingPreservableBySync: false
       })
     ).toBe(7)
@@ -41,7 +45,9 @@ describe('resolveSignOutDialogBranch', () => {
     pendingPushCount: 0,
     localProfileSyncableCount: 0,
     localSyncableCount: 0,
-    bookmarkNoteCount: 0
+    bookmarkNoteCount: 0,
+    localOnlyPreferenceCount: 0,
+    readyImageCount: 0
   }
 
   it('加载中且未知 → loading', () => {
@@ -64,7 +70,7 @@ describe('resolveSignOutDialogBranch', () => {
     ).toEqual({ kind: 'status_unknown' })
   })
 
-  it('全部已同步（含空库）', () => {
+  it('五类全零 → all_synced（含空库）', () => {
     expect(
       resolveSignOutDialogBranch({
         ...base,
@@ -111,6 +117,38 @@ describe('resolveSignOutDialogBranch', () => {
         bookmarkNoteCount: 2
       })
     ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 2 })
+  })
+
+  it('仅亲写偏好非零 → 导出分支', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        canSync: true,
+        localOnlyPreferenceCount: 1,
+        localSyncableCount: 0
+      })
+    ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 1 })
+  })
+
+  it('仅 ready 图片非零 → 导出分支', () => {
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        canSync: true,
+        readyImageCount: 3,
+        localSyncableCount: 2
+      })
+    ).toEqual({ kind: 'unsynced_cannot_sync', unsyncedCount: 3 })
+  })
+
+  it('仅画像事实非零不在五类内 → 仍可 all_synced', () => {
+    // 画像事实不计 localOnly；分支输入无 portrait 字段
+    expect(
+      resolveSignOutDialogBranch({
+        ...base,
+        localSyncableCount: 2
+      })
+    ).toEqual({ kind: 'all_synced', localSyncableCount: 2 })
   })
 
   it('localProfile 有摘录且账号 pending=0 → 不进 all_synced', () => {

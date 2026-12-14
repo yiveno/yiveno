@@ -247,8 +247,10 @@ describe('assembleSignOutPreservationZip', () => {
 
     const manifest = JSON.parse(
       new TextDecoder().decode(entries.find(e => e.path === 'manifest.json')!.bytes)
-    ) as { bookmarkNoteCount: number; assetCount: number }
+    ) as { bookmarkNoteCount: number; preferenceCount: number; assetCount: number }
     expect(manifest.bookmarkNoteCount).toBe(1)
+    // 与 GET_SYNC_STATUS.localOnlyPreferenceCount / readyImageCount 同口径（两桶亲写偏好 + ready blob）
+    expect(manifest.preferenceCount).toBe(2)
     expect(manifest.assetCount).toBe(1)
   })
 

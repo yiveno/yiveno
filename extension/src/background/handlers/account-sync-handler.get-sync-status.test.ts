@@ -43,9 +43,40 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
   }))
 }))
 
+type MediaMetaStub = {
+  ownerId: string
+  totalBytes: number
+  blobCount: number
+  updatedAt: string
+  softQuotaWarnedAt: string | null
+}
+
+const { countByOwnerMock, getMetaMock, recountMetaMock } = vi.hoisted(() => {
+  const emptyMeta: MediaMetaStub = {
+    ownerId: '11111111-1111-4111-8111-111111111111',
+    totalBytes: 0,
+    blobCount: 0,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    softQuotaWarnedAt: null
+  }
+  return {
+    countByOwnerMock: vi.fn(async (_ownerId: string): Promise<number> => 0),
+    getMetaMock: vi.fn(async (_ownerId: string): Promise<MediaMetaStub | null> => null),
+    recountMetaMock: vi.fn(async (_ownerId: string): Promise<MediaMetaStub> => emptyMeta)
+  }
+})
+
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
-    listDistinctOwnerIds: vi.fn(async () => [])
+    listDistinctOwnerIds: vi.fn(async () => []),
+    countByOwner: countByOwnerMock
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    getMeta: getMetaMock,
+    recountMeta: recountMetaMock
   }
 }))
 
@@ -328,7 +359,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.localProfileSyncableCount).toBe(1)
   })
 
-  it('远端状态失败仍返回本机三分计数并标记 remoteStatusUnknown', async () => {
+  it('远端状态失败仍返回本机五类计数（含偏好/图）并标记 remoteStatusUnknown', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(ownerId => {
       if (ownerId === accountId) {
@@ -347,6 +378,27 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       }
       return []
     })
+    countByOwnerMock.mockImplementation(async (ownerId: string) =>
+      ownerId === accountId ? 1 : ownerId === localProfileId ? 1 : 0
+    )
+    getMetaMock.mockImplementation(async (ownerId: string) =>
+      ownerId === accountId
+        ? {
+            ownerId,
+            totalBytes: 10,
+            blobCount: 2,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+            softQuotaWarnedAt: null
+          }
+        : null
+    )
+    recountMetaMock.mockResolvedValue({
+      ownerId: localProfileId,
+      totalBytes: 5,
+      blobCount: 1,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      softQuotaWarnedAt: null
+    })
     fetchRemoteSyncStatusMock.mockRejectedValue(new Error('remote down'))
 
     const result = await handleGetSyncStatus()
@@ -356,5 +408,28 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.pendingPushCount).toBe(1)
     expect(result.localProfileSyncableCount).toBe(1)
     expect(result.localSyncableCount).toBe(2)
+    expect(result.localOnlyPreferenceCount).toBe(2)
+    expect(result.readyImageCount).toBe(3)
+  })
+
+  it('亲写偏好与 ready 图两桶合计；同 owner 不重复', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [])
+    countByOwnerMock.mockResolvedValue(1)
+    getMetaMock.mockResolvedValue({
+      ownerId: accountId,
+      totalBytes: 1,
+      blobCount: 5,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      softQuotaWarnedAt: null
+    })
+
+    const result = await handleGetSyncStatus()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.localOnlyPreferenceCount).toBe(2)
+    expect(result.readyImageCount).toBe(10)
+    expect(countByOwnerMock).toHaveBeenCalledTimes(2)
+    expect(getMetaMock).toHaveBeenCalledTimes(2)
   })
 })

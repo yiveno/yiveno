@@ -160,6 +160,8 @@ function okSyncStatus(overrides?: Record<string, unknown>) {
     localSyncableCount: 2,
     localProfileSyncableCount: 0,
     bookmarkNoteCount: 0,
+    localOnlyPreferenceCount: 0,
+    readyImageCount: 0,
     hasClearableLocalResidue: false,
     lastPulledAt: null,
     privacyNoticeAcked: true,
@@ -460,6 +462,68 @@ describe('退出弹窗三分支', () => {
 
     expect(authSignOutMock).not.toHaveBeenCalled()
     expect(harness.api.signedIn.value).toBe(true)
+    expect(harness.api.signOutError.value).toBe('settings_sign_out_sync_failed')
+  })
+
+  it('仅亲写偏好非零 → 导出分支', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingPushCount: 0,
+        localSyncableCount: 0,
+        localOnlyPreferenceCount: 1
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_cannot_sync',
+      unsyncedCount: 1
+    })
+  })
+
+  it('仅 ready 图片非零 → 导出分支', async () => {
+    fetchSyncStatusMock.mockResolvedValue(
+      okSyncStatus({
+        pendingPushCount: 0,
+        localSyncableCount: 0,
+        readyImageCount: 2
+      })
+    )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+
+    expect(harness.api.signOutDialogBranch.value).toEqual({
+      kind: 'unsynced_cannot_sync',
+      unsyncedCount: 2
+    })
+  })
+
+  it('同步后复查偏好或图片非零不清空', async () => {
+    fetchSyncStatusMock
+      .mockResolvedValueOnce(okSyncStatus({ pendingPushCount: 1 }))
+      .mockResolvedValueOnce(
+        okSyncStatus({
+          pendingPushCount: 0,
+          localOnlyPreferenceCount: 1,
+          readyImageCount: 0
+        })
+      )
+    fetchSubscriptionStatusMock.mockResolvedValue({ ok: true, snapshot: { isPro: true } })
+    runIncrementalMemorySyncMock.mockResolvedValue({ ok: true })
+
+    harness = mountPage()
+    harness.api.signedIn.value = true
+    await harness.api.openSignOutDialog()
+    await harness.api.runSignOutSyncThenClear()
+
+    expect(authSignOutMock).not.toHaveBeenCalled()
     expect(harness.api.signOutError.value).toBe('settings_sign_out_sync_failed')
   })
 

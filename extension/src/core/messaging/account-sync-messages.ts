@@ -351,7 +351,17 @@ export type GetSyncStatusResponse =
        */
       bookmarkNoteCount: number
       /**
-       * 远端同步状态未知（token / 远端探测失败）；本机三分计数仍有效。
+       * 账号桶 + localProfile 桶亲写偏好段数（不上云；系统默认/派生芯片不计）。
+       * 同 owner 不重复；孤儿桶不计。
+       */
+      localOnlyPreferenceCount: number
+      /**
+       * 账号桶 + localProfile 桶 ready 图片 distinct blob 数（不上云）。
+       * 同 owner 不重复；孤儿桶不计。
+       */
+      readyImageCount: number
+      /**
+       * 远端同步状态未知（token / 远端探测失败）；本机五类计数仍有效。
        * 缺省 / false = 远端已取到或未登录无需远端。
        */
       remoteStatusUnknown?: boolean

@@ -87,7 +87,21 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
 
 vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
   userPreferencesRepository: {
-    listDistinctOwnerIds: vi.fn(async () => [])
+    listDistinctOwnerIds: vi.fn(async () => []),
+    countByOwner: vi.fn(async () => 0)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    getMeta: vi.fn(async () => null),
+    recountMeta: vi.fn(async () => ({
+      ownerId: '11111111-1111-4111-8111-111111111111',
+      totalBytes: 0,
+      blobCount: 0,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      softQuotaWarnedAt: null
+    }))
   }
 }))
 

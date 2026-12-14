@@ -442,8 +442,12 @@ export function useSettingsPage() {
 
   /** 本机带亲写附注的书签数（GET_SYNC_STATUS.bookmarkNoteCount） */
   const bookmarkNoteCount = ref(0)
+  /** 亲写偏好段数（GET_SYNC_STATUS.localOnlyPreferenceCount） */
+  const localOnlyPreferenceCount = ref(0)
+  /** ready 图片 distinct blob 数（GET_SYNC_STATUS.readyImageCount） */
+  const readyImageCount = ref(0)
 
-  /** 退出弹窗当前分支（三分计数；未知态不按已同步） */
+  /** 退出弹窗当前分支（五类计数；未知态不按已同步） */
   const signOutDialogBranch = computed<SignOutDialogBranch>(() =>
     resolveSignOutDialogBranch({
       syncStatusKnown: syncStatusKnown.value,
@@ -455,7 +459,9 @@ export function useSettingsPage() {
       pendingPushCount: pendingPushCount.value,
       localProfileSyncableCount: localProfileSyncableCount.value,
       localSyncableCount: localSyncableCount.value,
-      bookmarkNoteCount: bookmarkNoteCount.value
+      bookmarkNoteCount: bookmarkNoteCount.value,
+      localOnlyPreferenceCount: localOnlyPreferenceCount.value,
+      readyImageCount: readyImageCount.value
     })
   )
 
@@ -1631,6 +1637,8 @@ export function useSettingsPage() {
       localSyncableCount.value = response.localSyncableCount ?? 0
       localProfileSyncableCount.value = response.localProfileSyncableCount ?? 0
       bookmarkNoteCount.value = response.bookmarkNoteCount ?? 0
+      localOnlyPreferenceCount.value = response.localOnlyPreferenceCount ?? 0
+      readyImageCount.value = response.readyImageCount ?? 0
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       syncLastPulledAt.value = response.lastPulledAt ?? null
       privacyNoticeAcked.value = response.privacyNoticeAcked
@@ -2555,6 +2563,8 @@ export function useSettingsPage() {
     localSyncableCount.value = 0
     localProfileSyncableCount.value = 0
     bookmarkNoteCount.value = 0
+    localOnlyPreferenceCount.value = 0
+    readyImageCount.value = 0
     hasClearableLocalResidue.value = false
     subscriptionIsPro.value = false
     subscriptionSnapshot.value = null
@@ -2684,7 +2694,7 @@ export function useSettingsPage() {
     await flushSyncThenClearForSignOut()
   }
 
-  /** 已开同步（或刚开启）后：增量同步 → 复查三类计数全零 → clear。 */
+  /** 已开同步（或刚开启）后：增量同步 → 复查五类计数全零 → clear。 */
   async function flushSyncThenClearForSignOut(): Promise<void> {
     if (signingOut.value || signOutDialogBusy.value) {
       return
@@ -2708,7 +2718,9 @@ export function useSettingsPage() {
       const stillUnpreserved =
         pendingPushCount.value > 0 ||
         localProfileSyncableCount.value > 0 ||
-        bookmarkNoteCount.value > 0
+        bookmarkNoteCount.value > 0 ||
+        localOnlyPreferenceCount.value > 0 ||
+        readyImageCount.value > 0
       if (stillUnpreserved) {
         signOutError.value = t('settings_sign_out_sync_failed')
         return
@@ -3238,6 +3250,8 @@ export function useSettingsPage() {
     localSyncableCount,
     localProfileSyncableCount,
     bookmarkNoteCount,
+    localOnlyPreferenceCount,
+    readyImageCount,
     termsOfServiceUrl,
     t
   }

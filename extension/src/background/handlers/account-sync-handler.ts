@@ -74,6 +74,7 @@ import {
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import { memoryMediaRepository } from '@/infrastructure/indexeddb/memory-media-repository'
 import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -814,11 +815,35 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     const bookmarkNoteCount =
       accountAgg.bookmarkNote + (sameOwnerAsLocal ? 0 : localProfileAgg.bookmarkNote)
 
-    // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改三分计数）
-    const [orphanSummary, preferenceOwnerIds] = await Promise.all([
-      summarizeOrphanOwnerBuckets(),
-      userPreferencesRepository.listDistinctOwnerIds()
-    ])
+    // 亲写偏好 / ready 图：仅账号 + localProfile；孤儿不计；远端失败仍返回
+    const preferenceOwnerIdsForCount = binding
+      ? sameOwnerAsLocal
+        ? [binding.accountId]
+        : [binding.accountId, profile.localProfileId]
+      : [profile.localProfileId]
+    const mediaOwnerIdsForCount = preferenceOwnerIdsForCount
+
+    const [orphanSummary, preferenceOwnerIds, preferenceCounts, readyImageCounts] =
+      await Promise.all([
+        summarizeOrphanOwnerBuckets(),
+        userPreferencesRepository.listDistinctOwnerIds(),
+        Promise.all(
+          preferenceOwnerIdsForCount.map(ownerId => userPreferencesRepository.countByOwner(ownerId))
+        ),
+        Promise.all(
+          mediaOwnerIdsForCount.map(async ownerId => {
+            let meta = await memoryMediaRepository.getMeta(ownerId)
+            if (!meta) {
+              meta = await memoryMediaRepository.recountMeta(ownerId)
+            }
+            return meta.blobCount
+          })
+        )
+      ])
+    const localOnlyPreferenceCount = preferenceCounts.reduce((sum, n) => sum + n, 0)
+    const readyImageCount = readyImageCounts.reduce((sum, n) => sum + n, 0)
+
+    // 清设备：活跃条目为 0 时，偏好 / 孤儿桶残留仍可清（不改五类退出计数构成）
     const keptOwnerIds = new Set<string>([profile.localProfileId])
     if (binding) {
       keptOwnerIds.add(binding.accountId)
@@ -836,6 +861,8 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
       localSyncableCount,
       localProfileSyncableCount,
       bookmarkNoteCount,
+      localOnlyPreferenceCount,
+      readyImageCount,
       hasClearableLocalResidue,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
       ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
@@ -848,7 +875,9 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount
+        bookmarkNoteCount,
+        localOnlyPreferenceCount,
+        readyImageCount
       })
       return {
         ok: true,
@@ -861,7 +890,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
 
     const token = await requireAccessToken()
     if (!token) {
-      // 远端未知：仍返回本机三分计数，不整包失败
+      // 远端未知：仍返回本机五类计数，不整包失败
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: true,
         remoteStatusUnknown: true,
@@ -869,7 +898,9 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount
+        bookmarkNoteCount,
+        localOnlyPreferenceCount,
+        readyImageCount
       })
       return {
         ok: true,
@@ -892,7 +923,9 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         pendingPushCount,
         localSyncableCount,
         localProfileSyncableCount,
-        bookmarkNoteCount
+        bookmarkNoteCount,
+        localOnlyPreferenceCount,
+        readyImageCount
       })
 
       return {
@@ -904,7 +937,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         accountOwnerCount
       }
     } catch (remoteError) {
-      // 远端探测失败：本机计数仍可用
+      // 远端探测失败：本机计数（含亲写偏好 / ready 图）仍可用
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: true,
         remoteStatusUnknown: true,
@@ -913,6 +946,8 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         localSyncableCount,
         localProfileSyncableCount,
         bookmarkNoteCount,
+        localOnlyPreferenceCount,
+        readyImageCount,
         remoteError: remoteError instanceof Error ? remoteError.message : String(remoteError)
       })
       return {
