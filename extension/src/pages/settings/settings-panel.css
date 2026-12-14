@@ -211,16 +211,11 @@ button.settings-privacy-banner__link {
   margin: 0;
 }
 
-/** sync 卡内固定第二行：pending/缺省/Pro 提示只换文案，不整块插入推挤 */
-.settings-sync-status-line {
-  box-sizing: border-box;
-  min-height: calc(var(--text-caption) * var(--leading-snug));
-  margin: 0;
-  padding: 0 var(--space-md) var(--space-sm);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--leading-snug);
-  color: var(--on-surface-muted);
+/** sync 开关外包：承接 disabled 态 Pro 提示 title（按钮自身常不触发悬停） */
+.settings-sync-switch-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
 }
 
 .settings-group__card .settings-toggle {

@@ -1724,8 +1724,11 @@
   "settings_privacy_sync_confirm": {
     "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts as needed. Bookmarks stay local from this browser."
   },
-  "settings_privacy_sync_consent_label": {
-    "message": "I have read and agree to the privacy policy"
+  "settings_privacy_sync_consent_before": {
+    "message": "I have read and agree to "
+  },
+  "settings_privacy_sync_consent_link": {
+    "message": "the privacy policy"
   },
   "settings_privacy_open_policy": {
     "message": "Read full privacy policy"

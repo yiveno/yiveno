@@ -21,8 +21,6 @@ const {
   confirmDeleteAccount,
   confirmDialogAction,
   confirmDialogBody,
-  confirmDialogBodyLinkHref,
-  confirmDialogBodyLinkLabel,
   confirmDialogConfirmDisabled,
   confirmDialogError,
   confirmDialogLoading,
@@ -35,6 +33,7 @@ const {
   confirmRevokeAccountDevice,
   closeRevokeDeviceDialog,
   dismissSignOutExportSaveConfirm,
+  privacyPolicyUrl,
   privacySyncConsentChecked,
   dataError,
   dataWorking,
@@ -300,8 +299,6 @@ const signOutButtonsDisabled = computed(
     :open="confirmDialogOpen"
     :title="confirmDialogTitle"
     :body="confirmDialogBody"
-    :body-link-href="confirmDialogBodyLinkHref"
-    :body-link-label="confirmDialogBodyLinkLabel"
     :cancel-label="t('common_cancel')"
     :confirm-label="confirmDialogTitle"
     :confirm-loading-label="t('settings_privacy_working')"
@@ -318,7 +315,16 @@ const signOutButtonsDisabled = computed(
       class="settings-privacy-sync-consent"
       :disabled="confirmDialogLoading"
     >
-      {{ t('settings_privacy_sync_consent_label') }}
+      {{ t('settings_privacy_sync_consent_before')
+      }}<a
+        class="settings-privacy-sync-consent__link"
+        :href="privacyPolicyUrl"
+        :title="t('settings_privacy_open_policy')"
+        target="_blank"
+        rel="noopener noreferrer"
+        @click.stop
+        >{{ t('settings_privacy_sync_consent_link') }}</a
+      >
     </AppCheckbox>
   </AppConfirmModal>
 </template>
@@ -327,6 +333,27 @@ const signOutButtonsDisabled = computed(
 .settings-privacy-sync-consent {
   display: flex;
   margin: var(--space-sm) 0 0;
+}
+
+.settings-privacy-sync-consent__link {
+  text-decoration: none;
+  color: var(--accent);
+}
+
+.settings-privacy-sync-consent__link:hover,
+.settings-privacy-sync-consent__link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.settings-privacy-sync-consent__link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-privacy-sync-consent__link:hover {
+  color: var(--accent-hover);
 }
 
 .settings-sign-out-progress {

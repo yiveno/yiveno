@@ -175,7 +175,7 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     )
   })
 
-  it('DEF-07：无动作不渲染 uninstall actions 空槽；sync 卡内固定第二行', () => {
+  it('DEF-07：无动作不渲染 uninstall actions 空槽；sync Pro 提示走开关 tooltip', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
     const css = readSrc('settings/settings-panel.css')
     // 动作槽条件挂载，禁恒在 min-height 空底栏
@@ -183,12 +183,12 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
       /v-if="[^"]*(syncStatusState|uninstallSyncCautionKind)[^"]*"[\s\S]*?settings-uninstall-caution__actions/
     )
     expect(css).not.toMatch(/\.settings-uninstall-caution__actions\s*\{[^}]*min-height:\s*2\.5rem/)
-    // sync 卡内第二行常驻；Pro 文案仅行内填充（禁整行 v-if 挂载）
-    expect(vue).toMatch(/<p class="settings-sync-status-line"/)
-    expect(vue).not.toMatch(
-      /v-if="showAccountSyncProHint"[\s\S]{0,120}class="settings-(?:status|sync-status-line)/
+    // Pro 提示迁到开关外包 title；禁再挂卡内第二行状态条
+    expect(vue).not.toMatch(/settings-sync-status-line/)
+    expect(css).not.toMatch(/\.settings-sync-status-line\s*\{/)
+    expect(vue).toMatch(
+      /settings-sync-switch-wrap[\s\S]{0,240}showAccountSyncProHint[\s\S]{0,120}settings_sync_pro_required_hint/
     )
-    expect(css).toMatch(/\.settings-sync-status-line\s*\{[\s\S]*?min-height:\s*calc\(/)
   })
 
   it('DEF-08：快捷键静态行首帧；异步只填键位', () => {

@@ -1395,13 +1395,23 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               <div class="settings-toggle-copy">
                 <span class="settings-toggle-title">{{ t('settings_sync_toggle') }}</span>
               </div>
-              <AppSwitch
-                :aria-label="t('settings_sync_toggle')"
-                :model-value="syncEnabled"
-                :busy="savingSync"
-                :disabled="!signedIn || !subscriptionIsPro"
-                @update:model-value="handleSyncToggle"
-              />
+              <!-- disabled 时按钮自身 title 常不触发悬停，包一层承载 Pro 提示 tooltip -->
+              <span
+                class="settings-sync-switch-wrap"
+                :title="showAccountSyncProHint ? t('settings_sync_pro_required_hint') : undefined"
+              >
+                <AppSwitch
+                  :aria-label="
+                    showAccountSyncProHint
+                      ? `${t('settings_sync_toggle')}. ${t('settings_sync_pro_required_hint')}`
+                      : t('settings_sync_toggle')
+                  "
+                  :model-value="syncEnabled"
+                  :busy="savingSync"
+                  :disabled="!signedIn || !subscriptionIsPro"
+                  @update:model-value="handleSyncToggle"
+                />
+              </span>
             </div>
             <AppLinearProgress
               v-if="syncProgressSlot === 'saving'"
@@ -1410,21 +1420,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               indeterminate-reason="settings-sync-saving"
               :aria-label="t('settings_sync_working')"
             />
-            <!-- 卡内固定第二行：缺省符 / Pro 提示只填充，禁整块异步插入 -->
-            <p class="settings-sync-status-line" role="status">
-              <template v-if="showAccountSyncProHint">
-                {{ t('settings_sync_pro_required_hint') }}
-                <a
-                  class="settings-privacy-banner__link"
-                  :href="pricingUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {{ t('settings_legal_link_pricing') }}
-                </a>
-              </template>
-              <template v-else>—</template>
-            </p>
           </div>
         </section>
 

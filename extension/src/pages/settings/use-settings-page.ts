@@ -749,14 +749,6 @@ export function useSettingsPage() {
     }
   }
 
-  /** 隐私同步确认弹窗：正文下隐私政策外链。 */
-  const confirmDialogBodyLinkHref = computed(() =>
-    confirmDialogAction.value === 'privacy_sync' ? privacyPolicyUrl : undefined
-  )
-  const confirmDialogBodyLinkLabel = computed(() =>
-    confirmDialogAction.value === 'privacy_sync' ? t('settings_legal_link_privacy') : undefined
-  )
-
   async function loadCommands(options?: { quiet?: boolean }) {
     const quiet = options?.quiet === true
     if (!quiet) {
@@ -3061,8 +3053,6 @@ export function useSettingsPage() {
     confirmDeleteAccount,
     confirmDialogAction,
     confirmDialogBody,
-    confirmDialogBodyLinkHref,
-    confirmDialogBodyLinkLabel,
     confirmDialogConfirmDisabled,
     confirmDialogError,
     confirmDialogLoading,
