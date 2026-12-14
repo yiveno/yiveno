@@ -21,6 +21,8 @@ export const MemoryMediaRefStatusSchema = z.enum([
   'blocked_unsafe' // 协议/安全拦截，不重试
 ])
 
+export type MemoryMediaRefStatus = z.infer<typeof MemoryMediaRefStatusSchema>
+
 /** 落库编码形态闭集。 */
 export const MemoryMediaEncodedKindSchema = z.enum([
   'original', // 原文未转码（仅容器剥 EXIF）

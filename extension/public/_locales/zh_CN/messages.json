@@ -2755,6 +2755,63 @@
   "detail_excerpt_untitled_image": {
     "message": "未命名图片"
   },
+  "detail_excerpt_media_saving": {
+    "message": "正在保存本机副本…"
+  },
+  "detail_excerpt_media_saved": {
+    "message": "已保存在本机"
+  },
+  "detail_excerpt_media_first_frame_only": {
+    "message": "已保存首帧"
+  },
+  "detail_excerpt_media_retry": {
+    "message": "再试一次"
+  },
+  "detail_excerpt_media_manual_save": {
+    "message": "手动保存本机副本"
+  },
+  "detail_excerpt_media_fail_auth": {
+    "message": "需要登录态才能抓取这张图"
+  },
+  "detail_excerpt_media_fail_gone": {
+    "message": "原图已失效"
+  },
+  "detail_excerpt_media_fail_http": {
+    "message": "http 图片不会自动保存"
+  },
+  "detail_excerpt_media_fail_unsupported_type": {
+    "message": "不支持的图片类型"
+  },
+  "detail_excerpt_media_fail_quota": {
+    "message": "本机空间不足，无法保存副本"
+  },
+  "detail_excerpt_media_fail_network": {
+    "message": "暂时连不上这张图，可以再试"
+  },
+  "detail_excerpt_media_fail_size": {
+    "message": "图片太大，无法保存"
+  },
+  "detail_excerpt_media_fail_dimension": {
+    "message": "图片尺寸过大，无法保存"
+  },
+  "detail_excerpt_media_fail_encoded_too_large": {
+    "message": "压缩后仍过大，无法保存"
+  },
+  "detail_excerpt_media_fail_protocol": {
+    "message": "这个图片地址无法保存"
+  },
+  "detail_excerpt_media_fail_private_host": {
+    "message": "不保存局域网内的图片"
+  },
+  "detail_excerpt_media_fail_redirect": {
+    "message": "抓取时跳转次数过多"
+  },
+  "detail_excerpt_media_fail_decode": {
+    "message": "无法解码这张图"
+  },
+  "detail_excerpt_media_fail_too_many": {
+    "message": "这篇摘录图片太多，超出保存上限"
+  },
   "error_memory_not_found": {
     "message": "找不到这条记忆。可能已删除。"
   },

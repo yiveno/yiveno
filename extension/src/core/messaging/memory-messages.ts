@@ -163,7 +163,7 @@ export const MemoryErrorCodeSchema = z.enum([
   'DETAIL_EXPORT_OPERATION_FAILED', // detail export 导出失败
   'PAGE_PREVIEW_NOT_FOUND', // 无本机预览截图（走骨架 fallback）
   'EXCERPT_MEDIA_REF_NOT_FOUND', // 媒体 ref 不存在
-  'EXCERPT_MEDIA_REF_NOT_RETRYABLE' // 非 failed 状态，不可手动重试
+  'EXCERPT_MEDIA_REF_NOT_RETRYABLE' // 非 failed / 非 http 手动保存，不可重试
 ])
 
 export type MemoryErrorCode = z.infer<typeof MemoryErrorCodeSchema>

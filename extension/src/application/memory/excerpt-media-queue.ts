@@ -97,7 +97,14 @@ async function drainExcerptMediaQueue(options?: { fetchImpl?: typeof fetch }): P
     await Promise.all(
       batch.map(async ref => {
         try {
-          const result = await processExcerptMediaRef(ref, options)
+          // http 仅能经用户手动 requeue 进入 pending；认领后放行抓取
+          let allowHttp = false
+          try {
+            allowHttp = new URL(ref.sourceUrl).protocol === 'http:'
+          } catch {
+            allowHttp = false
+          }
+          const result = await processExcerptMediaRef(ref, { ...options, allowHttp })
           if (result.outcome === 'failed') {
             const latest = await memoryMediaRepository.getRef(ref.id)
             if (latest?.nextRetryAt) {

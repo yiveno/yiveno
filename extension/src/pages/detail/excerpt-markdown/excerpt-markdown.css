@@ -179,6 +179,12 @@
   background: transparent;
 }
 
+.ex-md-remote-img__frame--locked {
+  height: auto;
+  min-height: 0;
+  max-height: 360px;
+}
+
 .ex-md-remote-img__img {
   display: block;
   width: 100%;
@@ -186,6 +192,22 @@
   height: auto;
   max-height: 360px;
   object-fit: contain;
+}
+
+.ex-md-remote-img__status {
+  margin: 0;
+  font-size: var(--text-meta);
+  color: var(--on-surface-muted);
+}
+
+.ex-md-remote-img__badge {
+  font-size: var(--text-meta);
+  color: var(--on-surface-muted);
+}
+
+.ex-md-remote-img__badge--inline {
+  margin-left: 0.35em;
+  white-space: nowrap;
 }
 
 .ex-md-remote-img__caption {
@@ -352,6 +374,34 @@
   border-radius: 2px;
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.ex-md-img-ph__btn {
+  margin: 0;
+  padding: 0;
+  border: none;
+  font: inherit;
+  font-size: var(--text-meta);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ex-md-img-ph__btn:hover {
+  color: var(--accent-hover);
+}
+
+.ex-md-img-ph__btn:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ex-md-img-ph__btn:disabled {
+  filter: var(--disabled-filter);
+  cursor: not-allowed;
 }
 
 .ex-md-img-ph--inline {

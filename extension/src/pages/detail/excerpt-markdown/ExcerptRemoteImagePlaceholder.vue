@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { MemoryMediaFailureCode } from '@/application/memory/load-excerpt-media-display'
 import { t } from '@/infrastructure/i18n/t'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
+import { excerptMediaFailureMessageKey } from '@/pages/detail/excerpt-markdown/excerpt-media-failure-copy'
 import type { MdRemoteImagePlaceholder } from '@/pages/detail/excerpt-markdown/types'
 
 defineOptions({ name: 'ExcerptRemoteImagePlaceholder' })
@@ -12,20 +14,42 @@ const props = withDefaults(
     node: MdRemoteImagePlaceholder
     /** block=独立占位；inline=与正文同段的紧凑占位 */
     layout: 'block' | 'inline'
-    /** not_saved=不安全协议等未渲染；load_failed=img 加载失败 */
-    reason?: 'not_saved' | 'load_failed'
+    /** not_saved=不安全协议等未渲染；load_failed=img 加载失败；media_failure=本机 ref 失败分类 */
+    reason?: 'not_saved' | 'load_failed' | 'media_failure'
+    failureCode?: MemoryMediaFailureCode | null
+    refId?: string | null
+    canRetry?: boolean
+    canManualSave?: boolean
+    actionPending?: boolean
   }>(),
-  { reason: 'not_saved' }
+  {
+    reason: 'not_saved',
+    failureCode: null,
+    refId: null,
+    canRetry: false,
+    canManualSave: false,
+    actionPending: false
+  }
 )
 
-const statusLabel = computed(() =>
-  props.reason === 'load_failed'
-    ? t('detail_excerpt_image_load_failed')
-    : t('detail_excerpt_image_not_saved')
-)
+const emit = defineEmits<{
+  retry: []
+}>()
+
+const statusLabel = computed(() => {
+  if (props.reason === 'media_failure') {
+    return t(excerptMediaFailureMessageKey(props.failureCode))
+  }
+  if (props.reason === 'load_failed') {
+    return t('detail_excerpt_image_load_failed')
+  }
+  return t('detail_excerpt_image_not_saved')
+})
 const untitledLabel = computed(() => t('detail_excerpt_untitled_image'))
 const viewImageLabel = computed(() => t('detail_excerpt_view_original_image'))
 const openSourceLabel = computed(() => t('detail_excerpt_open_image_source'))
+const retryLabel = computed(() => t('detail_excerpt_media_retry'))
+const manualSaveLabel = computed(() => t('detail_excerpt_media_manual_save'))
 
 const displayAlt = computed(() => {
   const alt = props.node.alt.trim()
@@ -44,6 +68,13 @@ const hostLabel = computed(() => props.node.domain.trim())
 
 /** 行内紧凑：优先原图，其次来源（不安全图 + 安全来源时须可点） */
 const inlineActionHref = computed(() => props.node.imageHref || props.node.sourceHref)
+
+function onActionClick(): void {
+  if (props.actionPending) {
+    return
+  }
+  emit('retry')
+}
 </script>
 
 <template>
@@ -54,7 +85,7 @@ const inlineActionHref = computed(() => props.node.imageHref || props.node.sourc
   >
     <AppIcon name="image" size="14px" />
     <a
-      v-if="inlineActionHref"
+      v-if="inlineActionHref && !canRetry && !canManualSave"
       class="ex-md-img-ph__status-link"
       :href="inlineActionHref"
       target="_blank"
@@ -66,6 +97,24 @@ const inlineActionHref = computed(() => props.node.imageHref || props.node.sourc
     <span v-else class="ex-md-img-ph__status" role="img" :aria-label="accessibleName">
       {{ statusLabel }}
     </span>
+    <button
+      v-if="canManualSave"
+      type="button"
+      class="ex-md-img-ph__btn"
+      :disabled="actionPending"
+      @click="onActionClick"
+    >
+      {{ manualSaveLabel }}
+    </button>
+    <button
+      v-else-if="canRetry"
+      type="button"
+      class="ex-md-img-ph__btn"
+      :disabled="actionPending"
+      @click="onActionClick"
+    >
+      {{ retryLabel }}
+    </button>
   </span>
 
   <figure v-else class="ex-md-img-ph ex-md-img-ph--block">
@@ -80,7 +129,28 @@ const inlineActionHref = computed(() => props.node.imageHref || props.node.sourc
       <p class="ex-md-img-ph__alt">{{ displayAlt }}</p>
       <p v-if="hostLabel" class="ex-md-img-ph__host">{{ hostLabel }}</p>
     </div>
-    <div v-if="node.imageHref || node.sourceHref" class="ex-md-img-ph__actions">
+    <div
+      v-if="node.imageHref || node.sourceHref || canRetry || canManualSave"
+      class="ex-md-img-ph__actions"
+    >
+      <button
+        v-if="canManualSave"
+        type="button"
+        class="ex-md-img-ph__btn"
+        :disabled="actionPending"
+        @click="onActionClick"
+      >
+        {{ manualSaveLabel }}
+      </button>
+      <button
+        v-else-if="canRetry"
+        type="button"
+        class="ex-md-img-ph__btn"
+        :disabled="actionPending"
+        @click="onActionClick"
+      >
+        {{ retryLabel }}
+      </button>
       <a
         v-if="node.imageHref"
         class="ex-md-img-ph__action"

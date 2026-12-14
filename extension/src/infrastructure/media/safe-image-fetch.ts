@@ -94,7 +94,7 @@ async function readBodyCapped(
 }
 
 /**
- * 跟随重定向手动校验每一跳（最多 5）；拒绝私网 / 非 https。
+ * 跟随重定向手动校验每一跳（最多 5）；拒绝私网；默认拒 http（`allowHttp` 才放行）。
  * `fetchImpl` 可注入（测试）。
  */
 export async function safeFetchImageBytes(
@@ -103,13 +103,17 @@ export async function safeFetchImageBytes(
     timeoutMs?: number
     fetchImpl?: typeof fetch
     maxBytes?: number
+    /** 用户点按手动保存 http 图时为 true */
+    allowHttp?: boolean
   }
 ): Promise<SafeImageFetchResult> {
   const timeoutMs = options?.timeoutMs ?? MEMORY_MEDIA_FETCH_TIMEOUT_MS
   const maxBytes = options?.maxBytes ?? MEMORY_MEDIA_FETCH_MAX_BYTES
   const fetchImpl = options?.fetchImpl ?? fetch
+  const allowHttp = options?.allowHttp === true
+  const blockOpts = { allowHttp }
 
-  const block = mediaFetchUrlBlockReason(startUrl)
+  const block = mediaFetchUrlBlockReason(startUrl, blockOpts)
   if (block) {
     return { ok: false, failureCode: block }
   }
@@ -120,7 +124,7 @@ export async function safeFetchImageBytes(
   try {
     let url = startUrl
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-      const hopBlock = mediaFetchUrlBlockReason(url)
+      const hopBlock = mediaFetchUrlBlockReason(url, blockOpts)
       if (hopBlock) {
         return { ok: false, failureCode: hopBlock }
       }

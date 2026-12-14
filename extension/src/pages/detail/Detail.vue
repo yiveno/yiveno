@@ -721,6 +721,8 @@ onMounted(() => {
           <ExcerptMarkdownView
             v-else-if="excerptLooksMarkdown"
             :source="excerpt.payload.selectedText"
+            :owner-id="excerpt.ownerId"
+            :memory-item-id="excerpt.id"
           />
           <ExcerptPlainView v-else :source="excerpt.payload.selectedText" />
         </div>

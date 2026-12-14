@@ -143,19 +143,38 @@ async function persistArtifact(
   }
 }
 
+function sourceUrlIsHttp(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 /** 处理已 claim 为 fetching 的单条 ref。 */
 export async function processExcerptMediaRef(
   ref: MemoryMediaRefRecord,
   options?: {
     fetchImpl?: typeof fetch
+    /**
+     * 用户点按手动保存 http 图时由队列传入。
+     * 未显式允许时 http 仍拒（不自动抓存）。
+     */
+    allowHttp?: boolean
   }
 ): Promise<ProcessExcerptMediaRefResult> {
   if (ref.status !== 'fetching' && ref.status !== 'pending') {
     return { outcome: 'skipped', refId: ref.id, reason: `status_${ref.status}` }
   }
 
+  const allowHttp = options?.allowHttp === true
+  if (sourceUrlIsHttp(ref.sourceUrl) && !allowHttp) {
+    return settleFailure(ref, 'http_not_auto_fetched')
+  }
+
   const fetched = await safeFetchImageBytes(ref.sourceUrl, {
-    ...optionalFetch(options?.fetchImpl)
+    ...optionalFetch(options?.fetchImpl),
+    allowHttp
   })
   if (!fetched.ok) {
     return settleFailure(ref, fetched.failureCode)

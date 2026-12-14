@@ -80,6 +80,7 @@ import type {
   CaptureRegionPreviewMessage,
   CaptureRegionPreviewResponse,
   CaptureTextExcerptMessage,
+  RetryExcerptMediaRefMessage,
   CaptureEchoOpenClickedMessage,
   CaptureEchoOpenClickedResponse,
   CaptureEchoShownMessage,
@@ -318,6 +319,18 @@ export async function getMemoryItem(
   const message: GetMemoryItemMessage = {
     scope: 'background',
     type: 'GET_MEMORY_ITEM',
+    payload
+  }
+  return sendBackgroundMessage<MemoryBackgroundResponse>(message)
+}
+
+/** 手动重试摘录媒体 / 点按保存 http 图（不等待抓取）。 */
+export async function retryExcerptMediaRef(
+  payload: RetryExcerptMediaRefMessage['payload']
+): Promise<MemoryBackgroundResponse> {
+  const message: RetryExcerptMediaRefMessage = {
+    scope: 'background',
+    type: 'RETRY_EXCERPT_MEDIA_REF',
     payload
   }
   return sendBackgroundMessage<MemoryBackgroundResponse>(message)

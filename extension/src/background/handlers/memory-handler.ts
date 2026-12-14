@@ -620,7 +620,10 @@ export async function handleExportDetailExport(
   }
 }
 
-/** 手动重试单张摘录媒体图（failed → pending → 踢队列；不等待抓取）。 */
+/**
+ * 手动重试 / 手动保存 http 图：
+ * failed → pending；blocked_unsafe+http_not_auto_fetched → pending；踢队列；不等待抓取。
+ */
 export async function handleRetryExcerptMediaRef(
   payload: unknown
 ): Promise<MemoryBackgroundResponse> {
@@ -635,11 +638,15 @@ export async function handleRetryExcerptMediaRef(
       })
       return toErrorResponse('EXCERPT_MEDIA_REF_NOT_FOUND')
     }
-    if (existing.status !== 'failed') {
+    const canRetry =
+      existing.status === 'failed' ||
+      (existing.status === 'blocked_unsafe' && existing.failureCode === 'http_not_auto_fetched')
+    if (!canRetry) {
       flowOk('Memory', '重试摘录媒体', startedAt, {
         ok: false,
         errorCode: 'EXCERPT_MEDIA_REF_NOT_RETRYABLE',
-        status: existing.status
+        status: existing.status,
+        failureCode: existing.failureCode
       })
       return toErrorResponse('EXCERPT_MEDIA_REF_NOT_RETRYABLE')
     }

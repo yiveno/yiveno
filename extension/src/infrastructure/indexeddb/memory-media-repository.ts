@@ -1101,7 +1101,9 @@ export class MemoryMediaRepository {
   }
 
   /**
-   * 手动重试：failed → pending（清 nextRetryAt）；仅 failed 可转。
+   * 手动重试 / 手动保存 http：
+   * - `failed` → pending
+   * - `blocked_unsafe` + `http_not_auto_fetched` → pending（点按才抓）
    * 返回是否已入队。
    */
   async requeueFailedRef(refId: string): Promise<boolean> {
@@ -1113,7 +1115,13 @@ export class MemoryMediaRepository {
       async transaction => {
         const store = transaction.objectStore(MEMORY_MEDIA_REF_STORE)
         const existing = parseRefRecord(await requestToPromise(store.get(refId)))
-        if (!existing || existing.status !== 'failed') {
+        if (!existing) {
+          return false
+        }
+        const retryFailed = existing.status === 'failed'
+        const manualHttp =
+          existing.status === 'blocked_unsafe' && existing.failureCode === 'http_not_auto_fetched'
+        if (!retryFailed && !manualHttp) {
           return false
         }
         const next: MemoryMediaRefRecord = {

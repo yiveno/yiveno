@@ -11,11 +11,22 @@ describe('safeFetchImageBytes', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
-  it('http 在抓取层也拒绝', async () => {
+  it('http 在抓取层默认拒绝', async () => {
     const fetchImpl = vi.fn()
     const result = await safeFetchImageBytes('http://cdn.example.com/a.png', { fetchImpl })
     expect(result).toEqual({ ok: false, failureCode: 'unsupported_protocol' })
     expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('allowHttp 时放行 http 并抓取', async () => {
+    const bytes = Uint8Array.from(makeTinyPngBytes())
+    const fetchImpl = vi.fn(async () => new Response(new Blob([bytes]), { status: 200 }))
+    const result = await safeFetchImageBytes('http://cdn.example.com/a.png', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      allowHttp: true
+    })
+    expect(result.ok).toBe(true)
+    expect(fetchImpl).toHaveBeenCalled()
   })
 
   it('流式累计超 15MB → size_exceeded', async () => {

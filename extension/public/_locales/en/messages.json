@@ -2758,6 +2758,63 @@
   "detail_excerpt_untitled_image": {
     "message": "Untitled image"
   },
+  "detail_excerpt_media_saving": {
+    "message": "Saving a local copy…"
+  },
+  "detail_excerpt_media_saved": {
+    "message": "Saved on this device"
+  },
+  "detail_excerpt_media_first_frame_only": {
+    "message": "Saved first frame only"
+  },
+  "detail_excerpt_media_retry": {
+    "message": "Try again"
+  },
+  "detail_excerpt_media_manual_save": {
+    "message": "Save local copy"
+  },
+  "detail_excerpt_media_fail_auth": {
+    "message": "Needs a signed-in session to fetch this image"
+  },
+  "detail_excerpt_media_fail_gone": {
+    "message": "Original image is gone"
+  },
+  "detail_excerpt_media_fail_http": {
+    "message": "HTTP images aren’t saved automatically"
+  },
+  "detail_excerpt_media_fail_unsupported_type": {
+    "message": "This image type isn’t supported"
+  },
+  "detail_excerpt_media_fail_quota": {
+    "message": "Not enough storage for a local copy"
+  },
+  "detail_excerpt_media_fail_network": {
+    "message": "Couldn’t reach the image. Try again."
+  },
+  "detail_excerpt_media_fail_size": {
+    "message": "Image is too large to save"
+  },
+  "detail_excerpt_media_fail_dimension": {
+    "message": "Image dimensions are too large to save"
+  },
+  "detail_excerpt_media_fail_encoded_too_large": {
+    "message": "Couldn’t shrink this image enough to save"
+  },
+  "detail_excerpt_media_fail_protocol": {
+    "message": "This image address can’t be saved"
+  },
+  "detail_excerpt_media_fail_private_host": {
+    "message": "Local network images aren’t saved"
+  },
+  "detail_excerpt_media_fail_redirect": {
+    "message": "Too many redirects while fetching the image"
+  },
+  "detail_excerpt_media_fail_decode": {
+    "message": "Couldn’t decode this image"
+  },
+  "detail_excerpt_media_fail_too_many": {
+    "message": "Too many images in this excerpt to save"
+  },
   "error_memory_not_found": {
     "message": "This memory was not found. It may have been deleted."
   },

@@ -136,11 +136,13 @@ export function isForbiddenMediaFetchHost(hostname: string): boolean {
 }
 
 /**
- * 抓取目标 URL 是否允许（仅 https；主机非私网）。
+ * 抓取目标 URL 是否允许（默认仅 https；主机非私网）。
+ * `allowHttp: true` 时放行 http（仅用户手动保存路径；自动入队仍不写 pending）。
  * 返回 null 表示允许；否则为 failureCode。
  */
 export function mediaFetchUrlBlockReason(
-  url: string
+  url: string,
+  options?: { allowHttp?: boolean }
 ): 'unsupported_protocol' | 'private_host' | null {
   let parsed: URL
   try {
@@ -148,7 +150,12 @@ export function mediaFetchUrlBlockReason(
   } catch {
     return 'unsupported_protocol'
   }
-  if (parsed.protocol !== 'https:') {
+  const allowHttp = options?.allowHttp === true
+  if (parsed.protocol === 'https:') {
+    // ok
+  } else if (allowHttp && parsed.protocol === 'http:') {
+    // 用户点按手动保存
+  } else {
     return 'unsupported_protocol'
   }
   if (isForbiddenMediaFetchHost(parsed.hostname)) {
