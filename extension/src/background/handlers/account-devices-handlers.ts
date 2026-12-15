@@ -15,6 +15,7 @@ import {
   revokeAccountDeviceRemote,
   type AccountDeviceRow
 } from '@/infrastructure/identity/account-devices-api-client'
+import { maybeEnqueueFormalSession401Remap } from '@/infrastructure/auth/formal-session-401-remap'
 import { createBillingPortalSession } from '@/infrastructure/identity/billing-portal-api-client'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
@@ -94,6 +95,8 @@ export async function handleListAccountDevices(): Promise<ListAccountDevicesResp
       currentDeviceId: gate.currentDeviceId
     }
   } catch (error) {
+    // 401 → 既有 device_invalid 串行回迁；网络不确定不清登录
+    await maybeEnqueueFormalSession401Remap(error)
     flowFail('Account', 'LIST_ACCOUNT_DEVICES', startedAt, error)
     return { ok: false, ...mapDeviceFailure(error) }
   }

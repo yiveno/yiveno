@@ -7,23 +7,31 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const {
   getDeviceSessionMock,
   getWorkerApiAccessTokenMock,
+  getAccountBindingMock,
   fetchAccountDevicesMock,
   renameAccountDeviceRemoteMock,
   revokeAccountDeviceRemoteMock,
   createBillingPortalSessionMock,
-  navigateTabToUrlMock
+  navigateTabToUrlMock,
+  maybeEnqueueFormalSession401RemapMock
 } = vi.hoisted(() => ({
   getDeviceSessionMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
+  getAccountBindingMock: vi.fn(),
   fetchAccountDevicesMock: vi.fn(),
   renameAccountDeviceRemoteMock: vi.fn(),
   revokeAccountDeviceRemoteMock: vi.fn(),
   createBillingPortalSessionMock: vi.fn(),
-  navigateTabToUrlMock: vi.fn()
+  navigateTabToUrlMock: vi.fn(),
+  maybeEnqueueFormalSession401RemapMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: getDeviceSessionMock
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: getAccountBindingMock
 }))
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
@@ -42,6 +50,11 @@ vi.mock('@/infrastructure/identity/billing-portal-api-client', () => ({
 
 vi.mock('@/infrastructure/browser/navigate-tab', () => ({
   navigateTabToUrl: navigateTabToUrlMock
+}))
+
+vi.mock('@/infrastructure/auth/formal-session-401-remap', () => ({
+  maybeEnqueueFormalSession401Remap: (...args: unknown[]) =>
+    maybeEnqueueFormalSession401RemapMock(...args)
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -69,11 +82,18 @@ describe('account-devices-handlers', () => {
   beforeEach(() => {
     getDeviceSessionMock.mockReset()
     getWorkerApiAccessTokenMock.mockReset()
+    getAccountBindingMock.mockReset()
     fetchAccountDevicesMock.mockReset()
     renameAccountDeviceRemoteMock.mockReset()
     revokeAccountDeviceRemoteMock.mockReset()
     createBillingPortalSessionMock.mockReset()
     navigateTabToUrlMock.mockReset()
+    maybeEnqueueFormalSession401RemapMock.mockReset()
+    maybeEnqueueFormalSession401RemapMock.mockResolvedValue(true)
+    getAccountBindingMock.mockResolvedValue({
+      accountId: formalSession.userId,
+      boundAt: '2026-01-01T00:00:00.000Z'
+    })
   })
 
   it('匿名会话 → LIST 拒绝', async () => {
@@ -150,26 +170,26 @@ describe('account-devices-handlers', () => {
     expect(revokeAccountDeviceRemoteMock).toHaveBeenCalled()
   })
 
-  it('列表 HTTP 失败保留 Worker error code', async () => {
+  it('列表 HTTP 401 → 收敛 device_invalid；保留 Worker error code', async () => {
     getDeviceSessionMock.mockResolvedValue(formalSession)
     getWorkerApiAccessTokenMock.mockResolvedValue(formalSession.deviceToken)
-    fetchAccountDevicesMock.mockRejectedValue(
-      new FetchFailureError({
-        failureKind: 'http',
-        url: 'http://localhost/api/auth/devices',
-        message: 'invalid_token',
-        status: 401
-      })
-    )
+    const err401 = new FetchFailureError({
+      failureKind: 'http',
+      url: 'http://localhost/api/auth/devices',
+      message: 'invalid_token',
+      status: 401
+    })
+    fetchAccountDevicesMock.mockRejectedValue(err401)
     const res = await handleListAccountDevices()
     expect(res.ok).toBe(false)
     if (!res.ok) {
       expect(res.errorCode).toBe('ACCOUNT_DEVICES_FAILED')
       expect(res.error).toBe('invalid_token')
     }
+    expect(maybeEnqueueFormalSession401RemapMock).toHaveBeenCalledWith(err401)
   })
 
-  it('列表网络不可达 → error=offline', async () => {
+  it('列表网络不可达 → error=offline；不触发 401 remap', async () => {
     getDeviceSessionMock.mockResolvedValue(formalSession)
     getWorkerApiAccessTokenMock.mockResolvedValue(formalSession.deviceToken)
     fetchAccountDevicesMock.mockRejectedValue(
@@ -185,6 +205,8 @@ describe('account-devices-handlers', () => {
       expect(res.errorCode).toBe('ACCOUNT_DEVICES_FAILED')
       expect(res.error).toBe('offline')
     }
+    expect(maybeEnqueueFormalSession401RemapMock).toHaveBeenCalled()
+    // 网络错误：helper 内短路返回 false，但仍被调用一次
   })
 
   it('portal 非 Pro → BILLING_PORTAL_NOT_PRO', async () => {

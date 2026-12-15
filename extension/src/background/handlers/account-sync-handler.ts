@@ -42,6 +42,7 @@ import {
 } from '@/infrastructure/auth/session-epoch-guard'
 import { shouldRevalidateAuthSession } from '@/infrastructure/auth/auth-validation-timestamp'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
+import { maybeEnqueueFormalSession401Remap } from '@/infrastructure/auth/formal-session-401-remap'
 import { resolveAccountContext } from '@/infrastructure/data-service/account-context-service'
 import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
 import {
@@ -911,9 +912,12 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
   }
 }
 
-/** GET_SYNC_STATUS */
-export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
-  const startedAt = flowStart('MemorySync', 'GET_SYNC_STATUS')
+/** GET_SYNC_STATUS；`includeRemote: false` 跳过云端 status（本机零网络）。 */
+export async function handleGetSyncStatus(options?: {
+  includeRemote?: boolean
+}): Promise<GetSyncStatusResponse> {
+  const includeRemote = options?.includeRemote !== false
+  const startedAt = flowStart('MemorySync', 'GET_SYNC_STATUS', { includeRemote })
   try {
     const [binding, syncPrefs, profile, privacyPrefs] = await Promise.all([
       getAccountBinding(),
@@ -1016,6 +1020,7 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
     if (!binding) {
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: false,
+        includeRemote,
         localCount,
         pendingPushCount,
         localSyncableCount,
@@ -1030,6 +1035,31 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         remoteCount: 0,
         latestRemoteUpdatedAt: null,
         ...localFields
+      }
+    }
+
+    // Settings 本机计数路径：跳过云端，调用方保留既有 remoteCount
+    if (!includeRemote) {
+      flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
+        signedIn: true,
+        includeRemote: false,
+        remoteSkipped: true,
+        localCount,
+        pendingPushCount,
+        localSyncableCount,
+        localProfileSyncableCount,
+        bookmarkNoteCount,
+        localOnlyPreferenceCount,
+        readyImageCount
+      })
+      return {
+        ok: true,
+        signedIn: true,
+        remoteCount: 0,
+        latestRemoteUpdatedAt: null,
+        remoteSkipped: true,
+        ...localFields,
+        accountOwnerCount
       }
     }
 
@@ -1082,6 +1112,8 @@ export async function handleGetSyncStatus(): Promise<GetSyncStatusResponse> {
         accountOwnerCount
       }
     } catch (remoteError) {
+      // 远端 401：收敛到既有 device_invalid 协调者；不清登录于网络不确定
+      await maybeEnqueueFormalSession401Remap(remoteError)
       // 远端探测失败：本机计数（含亲写偏好 / ready 图）仍可用
       flowOk('MemorySync', 'GET_SYNC_STATUS', startedAt, {
         signedIn: true,

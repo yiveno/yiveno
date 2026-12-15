@@ -835,11 +835,14 @@ export async function authSignOut(
   })
 }
 
-/** 读取本机/云端同步状态。 */
-export async function fetchSyncStatus(): Promise<GetSyncStatusResponse> {
+/** 读取本机/云端同步状态。`includeRemote: false` 仅本机计数零网络。 */
+export async function fetchSyncStatus(options?: {
+  includeRemote?: boolean
+}): Promise<GetSyncStatusResponse> {
   return sendBackgroundMessage<GetSyncStatusResponse>({
     scope: 'background',
-    type: 'GET_SYNC_STATUS'
+    type: 'GET_SYNC_STATUS',
+    ...(options?.includeRemote === false ? { payload: { includeRemote: false } } : {})
   })
 }
 

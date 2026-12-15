@@ -171,6 +171,14 @@ import {
   shouldRefreshSyncContextOnVisibility,
   shouldSkipVisibilitySyncRetry
 } from '@/pages/settings/settings-visibility-refresh'
+import {
+  sectionNeedsAccountDevices,
+  sectionNeedsAuthContext,
+  sectionNeedsCommands
+} from '@/pages/settings/settings-section-load-gate'
+import { planSettingsSectionDataLoad } from '@/pages/settings/settings-section-data-plan'
+import { resolveSyncRemoteApply } from '@/pages/settings/settings-sync-status-apply'
+import { MEMORY_VAULT_REVISION_LOCAL_KEY } from '@/infrastructure/storage/memory-vault-revision-key'
 
 /** 账号区 Pro 提示：订阅快照已知且已登录非 Pro 才渲染（避免默认 Free 闪现）。 */
 export function shouldShowAccountSyncProHint(input: {
@@ -211,6 +219,9 @@ export function useSettingsPage() {
   const awaitingShortcutsReturn = ref(false)
   /** 已外跳官网（登录 / 定价 / portal），待回焦刷新鉴权与订阅。 */
   const awaitingWebsiteReturn = ref(false)
+  /** 最近一次 sync.remote_status 成功拉取的墙钟；缺省视为过期。 */
+  let lastRemoteSyncFetchedAtMs: number | null = null
+
   /** 最近一次 loadSyncContext 成功 settle 的墙钟；缺省视为过期。 */
   let lastAuthContextFetchedAtMs: number | null = null
   /** 最近一次可见性触发全量刷新尝试的墙钟（冷却用）。 */
@@ -621,29 +632,36 @@ export function useSettingsPage() {
       settingsError.value = ''
       syncActiveSectionToUrl(section)
       hasCompletedInitialSectionSync.value = true
-      if (section === 'ai' || section === 'plan_usage') {
+      const plan = planSettingsSectionDataLoad({
+        section,
+        remoteFetchedAtMs: lastRemoteSyncFetchedAtMs
+      })
+      // 账户相关三栏：鉴权 settle + 门控并行面；切走后不再后台刷隐藏面
+      if (plan.authContext) {
+        void loadSyncContext()
+      } else if (plan.syncLocalCounts) {
+        void refreshSyncStatus({ includeRemote: false })
+      }
+      // AI 栏只要配额（不在 authContext 三栏内）
+      if (plan.hostedQuota && !plan.authContext) {
         void loadHostedQuota()
       }
-      if (section === 'plan_usage') {
-        void loadVaultInventoryCounts()
-        void refreshSyncStatus()
-      }
-      if (section === 'account' || section === 'sync') {
-        void refreshSyncStatus()
-      }
-      if (section === 'capture') {
+      if (plan.chromeBookmarkImport) {
         void loadChromeBookmarkImportStatus()
       } else {
         stopBookmarkImportPolling()
       }
-      if (section === 'privacy') {
+      if (plan.privacyLearning) {
         void loadDualThreadLearningStatus()
         void refreshBehaviorImportStatus()
       } else {
         stopBehaviorImportPolling()
       }
-      if (section === 'data_management') {
+      if (plan.memoryMediaUsage) {
         void loadMemoryMediaUsage()
+      }
+      if (plan.commands) {
+        void loadCommands()
       }
     },
     { immediate: true }
@@ -1748,15 +1766,30 @@ export function useSettingsPage() {
     }
   }
 
-  async function refreshSyncStatus() {
+  /**
+   * 刷新同步状态。本机计数始终更新；远端仅 includeRemote 时写入并刷新 TTL。
+   * `includeRemote` 缺省按当前分区 + 远端新鲜窗门控。
+   */
+  async function refreshSyncStatus(options?: { includeRemote?: boolean; forceRemote?: boolean }) {
     const seq = ++syncStatusReadSeq
     const syncEpochAtStart = syncEnabledWriteEpoch
+    const plan = planSettingsSectionDataLoad({
+      section: activeSection.value,
+      remoteFetchedAtMs: lastRemoteSyncFetchedAtMs,
+      forceSyncRemote: options?.forceRemote === true
+    })
+    const includeRemote =
+      options?.includeRemote === true
+        ? true
+        : options?.includeRemote === false
+          ? false
+          : plan.syncRemoteStatus
     syncStatusError.value = ''
     if (syncStatusState.value !== 'ready') {
       syncStatusState.value = 'loading'
     }
     try {
-      const response = await fetchSyncStatus()
+      const response = await fetchSyncStatus(includeRemote ? undefined : { includeRemote: false })
       if (seq !== syncStatusReadSeq) {
         return
       }
@@ -1774,7 +1807,6 @@ export function useSettingsPage() {
       syncLocalCount.value = response.localCount
       syncAccountOwnerCount.value = response.accountOwnerCount
       syncLocalProfileOwnerCount.value = response.localProfileOwnerCount
-      syncRemoteCount.value = response.remoteCount
       pendingPushCount.value = response.pendingPushCount ?? 0
       localSyncableCount.value = response.localSyncableCount ?? 0
       localProfileSyncableCount.value = response.localProfileSyncableCount ?? 0
@@ -1783,6 +1815,19 @@ export function useSettingsPage() {
       readyImageCount.value = response.readyImageCount ?? 0
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
       privacyNoticeAcked.value = response.privacyNoticeAcked
+      // 远端：跳过本轮则保留旧值；超 maxStale 则未知不猜；网络不确定不清登录
+      const remoteApply = resolveSyncRemoteApply({
+        remoteCount: response.remoteCount,
+        lastRemoteFetchedAtMs: lastRemoteSyncFetchedAtMs,
+        ...(response.remoteSkipped === true ? { remoteSkipped: true } : {}),
+        ...(response.remoteStatusUnknown === true ? { remoteStatusUnknown: true } : {})
+      })
+      if (remoteApply.nextRemoteCount !== null) {
+        syncRemoteCount.value = remoteApply.nextRemoteCount
+      }
+      if (remoteApply.nextFetchedAtMs !== undefined) {
+        lastRemoteSyncFetchedAtMs = remoteApply.nextFetchedAtMs
+      }
       syncStatusKnown.value = true
       syncStatusState.value = 'ready'
       void loadSyncRuntime()
@@ -1798,16 +1843,27 @@ export function useSettingsPage() {
 
   /**
    * 拉取账号区上下文。auth settle 后即 ready（不等远端）；
-   * sync / subscription / hostedQuota / vaultInventory 并行独立填充。
+   * sync / subscription / hostedQuota / vaultInventory / devices 按当前分区门控并行。
    * 仅首轮 fetchAuthState 失败置 error。非首轮失败不回退状态。
    * auth 序号与 refreshSyncStatus 解耦，避免并行 refresh 误杀本轮 settle。
    * @param options.forceSubscription 外跳返回时强制刷新订阅快照（透传 loadSubscriptionStatus）
+   * @param options.forceAuthContext 会话变更 / 外跳返回：即使当前非账户三栏也 settle 鉴权
    */
-  async function loadSyncContext(options?: { forceSubscription?: boolean }) {
+  async function loadSyncContext(options?: {
+    forceSubscription?: boolean
+    forceAuthContext?: boolean
+  }) {
     const seq = ++authContextReadSeq
     const syncEpochAtStart = syncEnabledWriteEpoch
     const isFirstRound = accountSectionState.value !== 'ready'
     const forceSubscription = options?.forceSubscription === true
+    // 本函数被调用 = 显式 settle 鉴权；并行远端面仍按当前分区门控（devices 仅 account）
+    const plan = planSettingsSectionDataLoad({
+      section: activeSection.value,
+      remoteFetchedAtMs: lastRemoteSyncFetchedAtMs,
+      forceAuthContext: true,
+      forceSyncRemote: forceSubscription || options?.forceAuthContext === true
+    })
     try {
       const response = await fetchAuthState()
       if (seq !== authContextReadSeq) {
@@ -1840,7 +1896,10 @@ export function useSettingsPage() {
       // 称呼跟账号：登录态拉远端；未登录清空（本机旧值不覆盖账号）
       if (response.signedIn) {
         preferredName.value = response.preferredName?.trim() ?? preferredName.value
-        void loadPreferredName()
+        // 称呼仅账户区需要远端补齐；其它栏用 auth 包内缓存即可
+        if (activeSection.value === 'account') {
+          void loadPreferredName()
+        }
       } else {
         preferredName.value = ''
       }
@@ -1852,22 +1911,38 @@ export function useSettingsPage() {
       }
       lastAuthContextFetchedAtMs = Date.now()
 
-      const parallelTasks: Array<Promise<void>> = [
-        refreshSyncStatus(),
-        loadSubscriptionStatus(forceSubscription),
-        // 本机金库计数：不等远端配额
-        loadVaultInventoryCounts()
-      ]
+      const parallelTasks: Array<Promise<void>> = []
+      if (plan.syncLocalCounts || plan.syncRemoteStatus) {
+        parallelTasks.push(
+          refreshSyncStatus({
+            includeRemote: plan.syncRemoteStatus,
+            forceRemote: forceSubscription
+          })
+        )
+      }
+      if (plan.subscription) {
+        parallelTasks.push(loadSubscriptionStatus(forceSubscription))
+      }
+      if (plan.vaultInventory) {
+        parallelTasks.push(loadVaultInventoryCounts())
+      }
       if (response.signedIn) {
         parallelTasks.push(refreshLoginMigrationGate())
-        parallelTasks.push(loadHostedQuota())
-        parallelTasks.push(loadAccountDevices())
+        if (plan.hostedQuota) {
+          parallelTasks.push(loadHostedQuota())
+        }
+        if (plan.accountDevices) {
+          parallelTasks.push(loadAccountDevices())
+        }
       } else {
-        // 未登录：有试用令牌则拉试用额度；否则引导登录
-        parallelTasks.push(loadHostedQuota())
-        accountDevices.value = []
-        accountDevicesState.value = 'ready'
-        accountDevicesError.value = ''
+        if (plan.hostedQuota) {
+          parallelTasks.push(loadHostedQuota())
+        }
+        if (plan.accountDevices) {
+          accountDevices.value = []
+          accountDevicesState.value = 'ready'
+          accountDevicesError.value = ''
+        }
       }
       await Promise.all(parallelTasks)
     } catch {
@@ -1881,8 +1956,14 @@ export function useSettingsPage() {
     }
   }
 
-  /** 拉取正式账号设备列表（字段级失败可重试；失败文案按 detail 诚实归因）。 */
+  /**
+   * 拉取正式账号设备列表（仅 account section；字段级失败可重试）。
+   * 401 由 SW 收敛到 device_invalid；页面只展示错误、不自造清理。
+   */
   async function loadAccountDevices(): Promise<void> {
+    if (!sectionNeedsAccountDevices(activeSection.value)) {
+      return
+    }
     if (accountDevicesState.value !== 'ready') {
       accountDevicesState.value = 'loading'
     }
@@ -1892,11 +1973,13 @@ export function useSettingsPage() {
       if (!response.ok) {
         accountDevicesState.value = 'error'
         accountDevicesError.value = formatAccountDevicesError(response)
+        // 正式会话 401：SW 已入队 device_invalid；会话 storage 变更再 settle，此处不清登录态
         return
       }
       accountDevices.value = response.devices
       accountDevicesState.value = 'ready'
     } catch {
+      // 网络不确定：不清登录态
       accountDevicesState.value = 'error'
       accountDevicesError.value = formatAccountDevicesError({
         errorCode: 'ACCOUNT_DEVICES_FAILED',
@@ -2160,11 +2243,15 @@ export function useSettingsPage() {
       AUTH_REVALIDATE_MIN_INTERVAL_MS
     )
     const awaitingReturn = awaitingWebsiteReturn.value
-    const shouldRefresh = shouldRefreshSyncContextOnVisibility({
-      documentVisible: document.visibilityState === 'visible',
-      awaitingWebsiteReturn: awaitingReturn,
-      authOrSubscriptionStale: authStale || subscriptionStale
-    })
+    // 普通切标签：仅当前账户相关分区且过期才刷；外跳返回强制
+    const sectionAllows = awaitingReturn || sectionNeedsAuthContext(activeSection.value)
+    const shouldRefresh =
+      sectionAllows &&
+      shouldRefreshSyncContextOnVisibility({
+        documentVisible: document.visibilityState === 'visible',
+        awaitingWebsiteReturn: awaitingReturn,
+        authOrSubscriptionStale: authStale || subscriptionStale
+      })
     if (!shouldRefresh) {
       return
     }
@@ -2180,7 +2267,10 @@ export function useSettingsPage() {
     awaitingWebsiteReturn.value = false
     lastVisibilitySyncAttemptAtMs = Date.now()
     // 外跳返回：forceSubscription 透传；不再外加 then 二次 loadSubscriptionStatus
-    void loadSyncContext({ forceSubscription })
+    void loadSyncContext({
+      forceSubscription,
+      forceAuthContext: forceSubscription || sectionNeedsAuthContext(activeSection.value)
+    })
   }
 
   function handleDocumentVisibilityChange() {
@@ -3216,6 +3306,10 @@ export function useSettingsPage() {
         subscriptionKnown.value = true
         subscriptionState.value = 'ready'
       }
+      // 本机拓扑已定 → 壳 ready，避免未进账户栏时一直 loading 挡档位
+      if (authStateKnown.value && accountSectionState.value === 'loading') {
+        accountSectionState.value = 'ready'
+      }
     } catch {
       // 快照失败不挡主路径；仍等 loadSyncContext 更正
     }
@@ -3260,14 +3354,35 @@ export function useSettingsPage() {
   void hydrateAuthTopologyFromLocalSnapshot()
   void hydrateSettingsTogglesFromLocalSnapshot()
 
+  /** vault revision 变更 → 本机 sync 计数本地失效重读（零网络）。 */
+  function onVaultRevisionStorageChanged(
+    changes: Record<string, chrome.storage.StorageChange>,
+    areaName: string
+  ): void {
+    if (areaName !== 'local' || !(MEMORY_VAULT_REVISION_LOCAL_KEY in changes)) {
+      return
+    }
+    const plan = planSettingsSectionDataLoad({
+      section: activeSection.value,
+      remoteFetchedAtMs: lastRemoteSyncFetchedAtMs
+    })
+    if (!plan.syncLocalCounts) {
+      return
+    }
+    void refreshSyncStatus({ includeRemote: false })
+  }
+
   onMounted(() => {
-    void loadCommands()
+    // 全局本机设置；分区远端由 activeSection watch（immediate）门控
     void loadUserSettings()
-    void loadSyncContext()
-    // 官网 handoff / 扩展内登出：立即刷新 signedIn、同步与配额，不依赖切回前台
+    if (sectionNeedsCommands(activeSection.value)) {
+      void loadCommands()
+    }
+    // 官网 handoff / 扩展内登出：先本机水合；账户相关分区才 settle 远端
     stopWatchAuthSession = watchAuthSessionStorage(() => {
       clearUnderstandingLayoutHint()
-      void loadSyncContext()
+      void hydrateAuthTopologyFromLocalSnapshot()
+      void loadSyncContext({ forceAuthContext: true })
     })
     stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
       // 仅刷新官网/扩展登录态不一致横幅；被动接通已退役，不再扇出 GET_AUTH_STATE
@@ -3277,6 +3392,7 @@ export function useSettingsPage() {
       void loadSyncRuntime()
     })
     void loadSyncRuntime()
+    chrome.storage.onChanged.addListener(onVaultRevisionStorageChanged)
     window.addEventListener('popstate', handlePopState)
     window.addEventListener('hashchange', handleHashChange)
     document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
@@ -3293,6 +3409,7 @@ export function useSettingsPage() {
     stopWatchWebsiteAuthUi = null
     stopWatchSyncRuntime?.()
     stopWatchSyncRuntime = null
+    chrome.storage.onChanged.removeListener(onVaultRevisionStorageChanged)
     if (syncRuntimeStaleTimer != null) {
       clearTimeout(syncRuntimeStaleTimer)
       syncRuntimeStaleTimer = null

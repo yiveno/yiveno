@@ -211,7 +211,9 @@ async function dispatchBackgroundMessage(
     case 'REFRESH_AUTH_PROFILE':
       return handleRefreshAuthProfile()
     case 'GET_SYNC_STATUS':
-      return handleGetSyncStatus()
+      return handleGetSyncStatus(
+        message.payload?.includeRemote === false ? { includeRemote: false } : undefined
+      )
     case 'GET_LOGIN_MIGRATION_STATUS':
       return handleGetLoginMigrationStatus()
     case 'RESOLVE_LOGIN_MIGRATION':

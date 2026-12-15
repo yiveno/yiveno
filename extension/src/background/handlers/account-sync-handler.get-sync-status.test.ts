@@ -415,6 +415,21 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
     expect(result.readyImageCount).toBe(3)
   })
 
+  it('includeRemote:false → 零网络远端；remoteSkipped；不调 fetchRemoteSyncStatus', async () => {
+    getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
+    wireOwnerListMocks(() => [
+      excerpt('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountId, '2026-03-01T00:00:00.000Z')
+    ])
+    fetchRemoteSyncStatusMock.mockClear()
+
+    const result = await handleGetSyncStatus({ includeRemote: false })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.remoteSkipped).toBe(true)
+    expect(result.localCount).toBeGreaterThanOrEqual(0)
+    expect(fetchRemoteSyncStatusMock).not.toHaveBeenCalled()
+  })
+
   it('亲写偏好两桶合计；ready 图走只读 distinct 计数', async () => {
     getAccountBindingMock.mockResolvedValue({ accountId, boundAt: '2026-01-01T00:00:00.000Z' })
     wireOwnerListMocks(() => [])

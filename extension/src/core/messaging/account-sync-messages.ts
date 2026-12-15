@@ -305,6 +305,13 @@ export type RefreshAuthProfileResponse =
 export type GetSyncStatusMessage = {
   scope: BackgroundMessageScope
   type: 'GET_SYNC_STATUS'
+  /**
+   * 可选：Settings 本机/远端拆分。
+   * `includeRemote: false` → 只聚合本机计数，零网络；缺省 true 兼容旧调用。
+   */
+  payload?: {
+    includeRemote?: boolean // 是否拉云端 status；false=本机零网络
+  }
 }
 
 export type GetSyncStatusResponse =
@@ -365,6 +372,10 @@ export type GetSyncStatusResponse =
        * 缺省 / false = 远端已取到或未登录无需远端。
        */
       remoteStatusUnknown?: boolean
+      /**
+       * 本轮刻意跳过远端（includeRemote=false）；调用方保留既有 remoteCount，勿当 unknown。
+       */
+      remoteSkipped?: boolean
     }
   | {
       ok: false
