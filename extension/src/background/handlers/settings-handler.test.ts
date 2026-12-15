@@ -66,7 +66,8 @@ vi.mock('@/application/behavior/import-behavior-history-service', () => ({
 }))
 
 vi.mock('@/infrastructure/data-service/hosted-quota-service', () => ({
-  resolveHostedQuota: (...args: unknown[]) => resolveHostedQuotaMock(...args)
+  resolveHostedQuota: (...args: unknown[]) => resolveHostedQuotaMock(...args),
+  toHostedQuotaClientSnapshot: (data: unknown) => data
 }))
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
