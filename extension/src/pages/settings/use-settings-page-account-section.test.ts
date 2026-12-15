@@ -13,6 +13,7 @@ const fetchChromeBookmarkImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
+const listAccountDevicesMock = vi.hoisted(() => vi.fn())
 const showToastErrorMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
@@ -35,8 +36,8 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   fetchSubscriptionStatus: (...args: unknown[]) => fetchSubscriptionStatusMock(...args),
   fetchSyncStatus: (...args: unknown[]) => fetchSyncStatusMock(...args),
   fetchUserSettings: (...args: unknown[]) => fetchUserSettingsMock(...args),
-  listMemoryItems: vi.fn(),
-  listAccountDevices: vi.fn(async () => ({ ok: true, devices: [], currentDeviceId: null })),
+  listMemoryItems: vi.fn(async () => ({ ok: true, items: [] })),
+  listAccountDevices: (...args: unknown[]) => listAccountDevicesMock(...args),
   renameAccountDevice: vi.fn(),
   revokeAccountDevice: vi.fn(),
   createBillingPortalSession: vi.fn(),
@@ -154,12 +155,18 @@ describe('账号与同步分区首帧门禁', () => {
     fetchBehaviorHistoryImportStatusMock.mockReset()
     fetchLoginMigrationStatusMock.mockReset()
     fetchAiHostedQuotaMock.mockReset()
+    listAccountDevicesMock.mockReset()
     showToastErrorMock.mockReset()
 
     fetchUserSettingsMock.mockResolvedValue({ ok: false })
     fetchExtensionCommandsMock.mockResolvedValue({ ok: false })
     fetchChromeBookmarkImportStatusMock.mockResolvedValue({ ok: false })
     fetchBehaviorHistoryImportStatusMock.mockResolvedValue({ ok: false })
+    listAccountDevicesMock.mockResolvedValue({
+      ok: true,
+      devices: [],
+      currentDeviceId: null
+    })
     fetchLoginMigrationStatusMock.mockResolvedValue({
       ok: true,
       pending: false,
@@ -421,5 +428,83 @@ describe('账号与同步分区首帧门禁', () => {
     await harness.api.loadSyncContext()
     expect(harness.api.pendingPushCount.value).toBe(2)
     expect(harness.api.localSyncableCount.value).toBe(5)
+  })
+
+  it('auth 在飞时 refreshSyncStatus 不得丢弃 auth settle（账户区须 ready + 启设备拉取）', async () => {
+    let resolveAuth: (value: unknown) => void = () => undefined
+    fetchAuthStateMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveAuth = resolve
+      })
+    )
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus())
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: false, fetchedAt: Date.now(), source: 'cache' }
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
+    listAccountDevicesMock.mockResolvedValue({
+      ok: true,
+      devices: [{ id: 'dev-1', name: 'Mac', current: true }],
+      currentDeviceId: 'dev-1'
+    })
+
+    harness = mountPage()
+    expect(harness.api.accountSectionState.value).toBe('loading')
+
+    const pending = harness.api.loadSyncContext()
+    // 模拟 section watcher / 并行 refresh：auth 未回时递增 sync 序号
+    await harness.api.refreshSyncStatus()
+
+    resolveAuth(
+      okAuthState({
+        email: 'race@example.com',
+        displayName: 'Race User'
+      })
+    )
+    await pending
+
+    expect(harness.api.accountSectionState.value).toBe('ready')
+    expect(harness.api.accountEmail.value).toBe('race@example.com')
+    expect(harness.api.accountDisplayName.value).toBe('Race User')
+    expect(listAccountDevicesMock).toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(harness!.api.accountDevicesState.value).toBe('ready')
+    })
+  })
+
+  it('晚到 sync status 响应不得覆盖用户刚切换的 syncEnabled', async () => {
+    fetchAuthStateMock.mockResolvedValue(okAuthState({ syncPrefs: { enabled: false } }))
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ syncEnabled: false }))
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: true, fetchedAt: Date.now(), source: 'cache' }
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
+
+    harness = mountPage()
+    await harness.api.loadSyncContext()
+    expect(harness.api.syncEnabled.value).toBe(false)
+
+    let resolveStale: (value: unknown) => void = () => undefined
+    fetchSyncStatusMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveStale = resolve
+      })
+    )
+    const staleRefresh = harness.api.refreshSyncStatus()
+
+    // 用户刚切换；随后一次较新的 refresh 推进序号
+    harness.api.syncEnabled.value = true
+    fetchSyncStatusMock.mockResolvedValueOnce(okSyncStatus({ syncEnabled: true }))
+    await harness.api.refreshSyncStatus()
+    expect(harness.api.syncEnabled.value).toBe(true)
+
+    resolveStale(okSyncStatus({ syncEnabled: false, localCount: 99 }))
+    await staleRefresh
+
+    expect(harness.api.syncEnabled.value).toBe(true)
+    // 晚到整段丢弃：不得用 stale 计数覆盖
+    expect(harness.api.syncLocalCount.value).not.toBe(99)
   })
 })

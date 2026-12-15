@@ -385,8 +385,16 @@ export function useSettingsPage() {
   const privacyNoticeAcked = ref(false)
   /** privacy_sync 弹窗打开时捕获的开关值，作确认失败回滚基准（不以确认瞬间为准）。 */
   const privacySyncEnablePrevious = ref(false)
-  /** refreshSyncStatus / loadSyncContext 单调序号；晚到响应不得覆盖 syncEnabled。 */
-  let syncEnabledReadSeq = 0
+  /**
+   * sync status 拉取序号：仅 refreshSyncStatus 递增。
+   * 晚到 status 不得覆盖较新一轮或用户刚切换的 syncEnabled。
+   */
+  let syncStatusReadSeq = 0
+  /**
+   * auth 上下文序号：仅 loadSyncContext 递增。
+   * 与 syncStatusReadSeq 解耦，避免 section watcher 的 refreshSyncStatus 误杀 auth settle。
+   */
+  let authContextReadSeq = 0
   const dataWorking = ref(false)
   const dataError = ref('')
   const exportWorking = ref(false)
@@ -1696,14 +1704,14 @@ export function useSettingsPage() {
   }
 
   async function refreshSyncStatus() {
-    const seq = ++syncEnabledReadSeq
+    const seq = ++syncStatusReadSeq
     syncStatusError.value = ''
     if (syncStatusState.value !== 'ready') {
       syncStatusState.value = 'loading'
     }
     try {
       const response = await fetchSyncStatus()
-      if (seq !== syncEnabledReadSeq) {
+      if (seq !== syncStatusReadSeq) {
         return
       }
       if (!response.ok) {
@@ -1733,7 +1741,7 @@ export function useSettingsPage() {
       syncStatusState.value = 'ready'
       void loadSyncRuntime()
     } catch {
-      if (seq !== syncEnabledReadSeq) {
+      if (seq !== syncStatusReadSeq) {
         return
       }
       syncStatusError.value = t('settings_error_sync_status')
@@ -1746,13 +1754,14 @@ export function useSettingsPage() {
    * 拉取账号区上下文。auth settle 后即 ready（不等远端）；
    * sync / subscription / hostedQuota / vaultInventory 并行独立填充。
    * 仅首轮 fetchAuthState 失败置 error。非首轮失败不回退状态。
+   * auth 序号与 refreshSyncStatus 解耦，避免并行 refresh 误杀本轮 settle。
    */
   async function loadSyncContext() {
-    const seq = ++syncEnabledReadSeq
+    const seq = ++authContextReadSeq
     const isFirstRound = accountSectionState.value !== 'ready'
     try {
       const response = await fetchAuthState()
-      if (seq !== syncEnabledReadSeq) {
+      if (seq !== authContextReadSeq) {
         return
       }
       if (!response.ok) {
@@ -1807,7 +1816,7 @@ export function useSettingsPage() {
       }
       await Promise.all(parallelTasks)
     } catch {
-      if (seq !== syncEnabledReadSeq) {
+      if (seq !== authContextReadSeq) {
         return
       }
       showToastError(t('settings_error_auth_state'))
