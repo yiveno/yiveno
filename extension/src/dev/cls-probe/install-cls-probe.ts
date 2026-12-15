@@ -4,6 +4,8 @@
  */
 
 import { appendClsProbeEntry, type ClsProbeEntry } from '@/dev/cls-probe/cls-probe-aggregate'
+import { formatClsProbeWarnLine } from '@/dev/cls-probe/cls-probe-format'
+import { resolveClsProbePageId } from '@/dev/cls-probe/cls-probe-page-id'
 import { describeClsSourceNode } from '@/dev/cls-probe/cls-probe-selector'
 import { readClsProbeState, writeClsProbeState } from '@/dev/cls-probe/cls-probe-store'
 import { logger } from '@/infrastructure/logging/logger'
@@ -18,18 +20,29 @@ let installed = false
 let observer: PerformanceObserver | null = null
 /** 串行写 storage，避免并发丢条目 */
 let writeChain: Promise<void> = Promise.resolve()
+/** 本页文档实例 id（累计 warn 按文档隔离） */
+let documentId = ''
+
+function createDocumentId(): string {
+  const origin =
+    typeof performance !== 'undefined' && typeof performance.timeOrigin === 'number'
+      ? performance.timeOrigin
+      : Date.now()
+  const suffix = Math.random().toString(36).slice(2, 10)
+  return `doc:${origin}:${suffix}`
+}
 
 function resolvePageId(): string {
   try {
     const path = typeof location !== 'undefined' ? location.pathname : ''
-    const file = path.split('/').filter(Boolean).pop() ?? path
-    return file || 'unknown'
+    const search = typeof location !== 'undefined' ? location.search : ''
+    return resolveClsProbePageId(path, search)
   } catch {
     return 'unknown'
   }
 }
 
-function entryFromShift(shift: LayoutShiftLike, page: string): ClsProbeEntry {
+function entryFromShift(shift: LayoutShiftLike, page: string, docId: string): ClsProbeEntry {
   const sources: string[] = []
   for (const src of shift.sources ?? []) {
     const sel = describeClsSourceNode(src.node)
@@ -43,7 +56,8 @@ function entryFromShift(shift: LayoutShiftLike, page: string): ClsProbeEntry {
     recordedAt: Date.now(),
     hadRecentInput: shift.hadRecentInput,
     sources,
-    page
+    page,
+    documentId: docId
   }
 }
 
@@ -60,22 +74,24 @@ function enqueuePersist(entry: ClsProbeEntry): void {
         hadRecentInput: entry.hadRecentInput,
         sources: entry.sources,
         page: entry.page,
+        documentId: entry.documentId,
         cumulativeScore: state.cumulativeScore
       })
 
+      const formatInput = {
+        value: entry.value,
+        cumulative: state.cumulativeScore,
+        page: entry.page,
+        sources: entry.sources,
+        hadRecentInput: entry.hadRecentInput,
+        startTime: entry.startTime
+      }
+
       if (warns.includes('single')) {
-        console.warn('[yiveno][cls-probe] 单条 layout-shift > 0.01', {
-          value: entry.value,
-          page: entry.page,
-          sources: entry.sources,
-          hadRecentInput: entry.hadRecentInput
-        })
+        console.warn(formatClsProbeWarnLine('single', formatInput))
       }
       if (warns.includes('cumulative')) {
-        console.warn('[yiveno][cls-probe] 累计 CLS > 0.05', {
-          cumulativeScore: state.cumulativeScore,
-          page: entry.page
-        })
+        console.warn(formatClsProbeWarnLine('cumulative', formatInput))
       }
     })
     .catch(error => {
@@ -98,6 +114,7 @@ export function installClsProbe(): void {
   }
 
   installed = true
+  documentId = createDocumentId()
   const page = resolvePageId()
 
   try {
@@ -107,14 +124,15 @@ export function installClsProbe(): void {
         if (typeof shift.value !== 'number' || typeof shift.hadRecentInput !== 'boolean') {
           continue
         }
-        enqueuePersist(entryFromShift(shift, page))
+        enqueuePersist(entryFromShift(shift, page, documentId))
       }
     })
     observer.observe({ type: 'layout-shift', buffered: true })
-    logger.info('DevProbe', 'CLS 探针已挂载', { page })
+    logger.info('DevProbe', 'CLS 探针已挂载', { page, documentId })
   } catch (error) {
     installed = false
     observer = null
+    documentId = ''
     logger.warn('DevProbe', 'CLS 探针挂载失败', { error })
   }
 }

@@ -41,20 +41,28 @@ const clsProbeStateSchema = {
       ) {
         continue
       }
+      const documentId =
+        typeof e.documentId === 'string' && e.documentId.length > 0 ? e.documentId : undefined
       entries.push({
         value: e.value,
         startTime: e.startTime,
         recordedAt: e.recordedAt,
         hadRecentInput: e.hadRecentInput,
         page: e.page,
-        sources: e.sources.filter((s): s is string => typeof s === 'string')
+        sources: e.sources.filter((s): s is string => typeof s === 'string'),
+        ...(documentId != null ? { documentId } : {})
       })
     }
+    const cumulativeDocumentId =
+      typeof bag.cumulativeDocumentId === 'string' && bag.cumulativeDocumentId.length > 0
+        ? bag.cumulativeDocumentId
+        : undefined
     return {
       success: true,
       data: {
         entries,
-        cumulativeScore: bag.cumulativeScore
+        cumulativeScore: bag.cumulativeScore,
+        ...(cumulativeDocumentId != null ? { cumulativeDocumentId } : {})
       }
     }
   }

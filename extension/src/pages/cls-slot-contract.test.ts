@@ -251,6 +251,22 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     )
     expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?flex:\s*1\s+1\s+0/)
     expect(vue).toMatch(/\.settings-personalization-import-btn\s*\{[\s\S]*?flex:\s*0\s+0\s+auto/)
+    // ⑥ 了解异步区：布局提示骨架 / 无提示门控；固定行在异步区之下（禁 facts 到达后无预留插入）
+    expect(vue).toMatch(/readUnderstandingLayoutHint\s*\(/)
+    expect(vue).toMatch(/understandingShellReady/)
+    expect(vue).toMatch(/showUnderstandingSkeleton/)
+    expect(vue).toMatch(/settings-personalization-understanding-skeleton-row/)
+    expect(vue).toMatch(/aria-hidden="true"/)
+    expect(vue).toMatch(
+      /settings-personalization-understanding-async[\s\S]*?settings-personalization-understanding-fixed/
+    )
+    expect(vue).toMatch(/v-if="understandingShellReady"/)
+    // 禁止回退为仅整卡 min-height 锁三行冒充异步行预留
+    expect(vue).not.toMatch(
+      /\.settings-personalization-card--understanding\s*\{[\s\S]*?min-height:\s*calc\(\s*3\s*\*/
+    )
+    // 真机复测（阿黄）：探针清零后直达刷新 personalization、再从其它 section 切入；
+    // settings 文档计分 CLS < 0.01 且无 nav-row source > 0.01；probe-console 自身偏移单记。
   })
 })
 

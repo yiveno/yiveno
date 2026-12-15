@@ -74,6 +74,12 @@ import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import AppOutlinedGroupLabel from '@/infrastructure/ui/AppOutlinedGroupLabel.vue'
 import AppTextarea from '@/infrastructure/ui/AppTextarea.vue'
+import {
+  buildUnderstandingLayoutHint,
+  readUnderstandingLayoutHint,
+  writeUnderstandingLayoutHint,
+  type UnderstandingLayoutHint
+} from '@/pages/settings/personalization-understanding-layout-hint'
 
 defineOptions({ name: 'SettingsPersonalizationPanel' })
 
@@ -97,6 +103,11 @@ const preference = ref<UserPreferenceRecord | null>(null)
 const facts = ref<PortraitFactRecord[]>([])
 /** null = 未 settle；禁 loading 猜 0 */
 const noteCount = ref<number | null>(null)
+/**
+ * 了解卡异步区布局提示（同步 sessionStorage）。
+ * 有提示 → 首帧骨架同几何；无提示 → 门控到 ready，禁无预留插入。
+ */
+const layoutHint = ref<UnderstandingLayoutHint | null>(readUnderstandingLayoutHint())
 
 const draftText = ref('')
 const autosave = ref<PreferenceAutosaveSnapshot>({
@@ -217,6 +228,15 @@ const aiActionIcon = computed((): AppIconName =>
   aiActionBusy.value ? 'loader_circle' : 'sparkles'
 )
 
+/** 写入 facts + 刷新布局提示（reload / 删除 / 清空 / 导入后路径） */
+function applyUnderstandingFacts(nextFacts: PortraitFactRecord[], nextNoteCount: number): void {
+  facts.value = nextFacts
+  noteCount.value = nextNoteCount
+  const hint = buildUnderstandingLayoutHint(nextFacts)
+  layoutHint.value = hint
+  writeUnderstandingLayoutHint(hint)
+}
+
 async function reload(): Promise<void> {
   loadState.value = 'loading'
   noteCount.value = null
@@ -230,8 +250,7 @@ async function reload(): Promise<void> {
       return
     }
     preference.value = prefRes.preferences[0] ?? null
-    facts.value = factRes.facts
-    noteCount.value = factRes.noteCount
+    applyUnderstandingFacts(factRes.facts, factRes.noteCount)
     suppressDraftWatch = true
     draftText.value = preference.value?.text ?? ''
     autosave.value = {
@@ -361,8 +380,7 @@ async function persistDraft(): Promise<void> {
     // 正文保存已跑否定 contested 同步：刷新了解清单（不等提炼/整页 reload）
     const factRes = await listPortraitUnderstanding()
     if (factRes.ok) {
-      facts.value = factRes.facts
-      noteCount.value = factRes.noteCount
+      applyUnderstandingFacts(factRes.facts, factRes.noteCount)
     }
     if (done.shouldResave) {
       scheduleAutosave()
@@ -445,8 +463,7 @@ async function runAutoExtract(text: string): Promise<void> {
       showToastSuccess(props.t('settings_personalization_auto_extract_added', [String(added)]))
       const factRes = await listPortraitUnderstanding()
       if (factRes.ok) {
-        facts.value = factRes.facts
-        noteCount.value = factRes.noteCount
+        applyUnderstandingFacts(factRes.facts, factRes.noteCount)
       }
     }
   } catch (error) {
@@ -871,6 +888,38 @@ const showUnderstandingEmpty = computed(
     unconfirmedInferredCount.value === 0
 )
 
+/**
+ * 了解 + 导出壳：ready / 有同步布局提示 / 本轮仍持有 facts（reload 中）才挂。
+ * 无提示的首帧不挂固定行，避免 facts 到达后无预留插入顶移。
+ */
+const understandingShellReady = computed(
+  () => loadState.value === 'ready' || layoutHint.value != null || facts.value.length > 0
+)
+
+/**
+ * 首帧骨架：loading 且尚无 facts 正文、但有布局提示。
+ * 不展示计数文案，只占 AppFieldRow 同几何。
+ */
+const showUnderstandingSkeleton = computed(
+  () => loadState.value === 'loading' && layoutHint.value != null && facts.value.length === 0
+)
+
+const understandingSkeletonConfirmedCount = computed(() =>
+  showUnderstandingSkeleton.value ? (layoutHint.value?.confirmedCount ?? 0) : 0
+)
+
+const understandingSkeletonShowEmpty = computed(
+  () => showUnderstandingSkeleton.value && Boolean(layoutHint.value?.showEmptyHint)
+)
+
+const understandingSkeletonShowUnconfirmed = computed(
+  () => showUnderstandingSkeleton.value && Boolean(layoutHint.value?.hasUnconfirmedRow)
+)
+
+const understandingSkeletonShowExpired = computed(
+  () => showUnderstandingSkeleton.value && Boolean(layoutHint.value?.hasExpiredRow)
+)
+
 function toggleUnconfirmedInferred(): void {
   unconfirmedInferredExpanded.value = !unconfirmedInferredExpanded.value
 }
@@ -999,234 +1048,314 @@ function toggleExpiredUnderstanding(): void {
         </div>
       </section>
 
-      <!-- Yiveno 对我的了解 -->
-      <section
-        class="settings-group app-outlined-group"
-        :aria-label="t('settings_personalization_block_understanding')"
-      >
-        <AppOutlinedGroupLabel>{{
-          t('settings_personalization_block_understanding')
-        }}</AppOutlinedGroupLabel>
-        <div
-          class="settings-group__card settings-personalization-card settings-personalization-card--understanding"
+      <!--
+        了解 + 导出：无布局提示的首帧门控到 ready；
+        有提示则首帧骨架占异步区，固定行（命题/学习/习惯/清除）与导出不顶移。
+      -->
+      <template v-if="understandingShellReady">
+        <!-- Yiveno 对我的了解 -->
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_personalization_block_understanding')"
         >
-          <template v-if="showUnderstandingEmpty">
-            <p class="settings-field-row__hint settings-field-row__hint--block">
-              {{ t('settings_personalization_understanding_empty') }}
-            </p>
-          </template>
-          <AppFieldRow
-            v-for="fact in confirmedFacts"
-            :key="fact.id"
-            :label="fact.value"
-            :hint="factTrustHint(fact)"
+          <AppOutlinedGroupLabel>{{
+            t('settings_personalization_block_understanding')
+          }}</AppOutlinedGroupLabel>
+          <div
+            class="settings-group__card settings-personalization-card settings-personalization-card--understanding"
           >
-            <template #value>
-              <AppIconButton
-                type="button"
-                tone="danger"
-                :title="t('settings_personalization_delete_fact')"
-                :aria-label="t('settings_personalization_delete_fact')"
-                @click="handleDeleteFact(fact.id)"
-              >
-                <AppIcon name="delete" />
-              </AppIconButton>
-            </template>
-          </AppFieldRow>
+            <!-- 异步区：骨架或 ready 内容；固定行在下方，loading→ready 不移位 -->
+            <div
+              class="settings-personalization-understanding-async"
+              data-testid="personalization-understanding-async"
+            >
+              <template v-if="showUnderstandingSkeleton">
+                <p
+                  v-if="understandingSkeletonShowEmpty"
+                  class="settings-field-row__hint settings-field-row__hint--block settings-personalization-understanding-skeleton-empty"
+                  aria-hidden="true"
+                >
+                  <span class="settings-value-slot__line settings-value-slot__line--wide" />
+                </p>
+                <div
+                  v-for="idx in understandingSkeletonConfirmedCount"
+                  :key="`understanding-skel-confirmed-${idx}`"
+                  class="settings-field-row settings-personalization-understanding-skeleton-row"
+                  aria-hidden="true"
+                >
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                    </p>
+                    <p class="settings-field-row__hint">
+                      <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                    </p>
+                  </div>
+                  <div class="settings-field-row__value" aria-hidden="true">
+                    <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                  </div>
+                </div>
+                <div
+                  v-if="understandingSkeletonShowUnconfirmed"
+                  class="settings-field-row settings-field-row--nav-row settings-personalization-understanding-skeleton-row"
+                  aria-hidden="true"
+                >
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                    </p>
+                    <p class="settings-field-row__hint">
+                      <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                    </p>
+                  </div>
+                  <span class="settings-field-row__trail" aria-hidden="true">
+                    <AppIcon name="chevron_right" size="18px" />
+                  </span>
+                </div>
+                <div
+                  v-if="understandingSkeletonShowExpired"
+                  class="settings-field-row settings-field-row--nav-row settings-personalization-understanding-skeleton-row"
+                  aria-hidden="true"
+                >
+                  <div class="settings-field-row__copy">
+                    <p class="settings-field-row__label">
+                      <span class="settings-value-slot__line settings-value-slot__line--mid" />
+                    </p>
+                    <p class="settings-field-row__hint">
+                      <span class="settings-value-slot__line settings-value-slot__line--narrow" />
+                    </p>
+                  </div>
+                  <span class="settings-field-row__trail" aria-hidden="true">
+                    <AppIcon name="chevron_right" size="18px" />
+                  </span>
+                </div>
+              </template>
+              <template v-else>
+                <template v-if="showUnderstandingEmpty">
+                  <p class="settings-field-row__hint settings-field-row__hint--block">
+                    {{ t('settings_personalization_understanding_empty') }}
+                  </p>
+                </template>
+                <AppFieldRow
+                  v-for="fact in confirmedFacts"
+                  :key="fact.id"
+                  :label="fact.value"
+                  :hint="factTrustHint(fact)"
+                >
+                  <template #value>
+                    <AppIconButton
+                      type="button"
+                      tone="danger"
+                      :title="t('settings_personalization_delete_fact')"
+                      :aria-label="t('settings_personalization_delete_fact')"
+                      @click="handleDeleteFact(fact.id)"
+                    >
+                      <AppIcon name="delete" />
+                    </AppIconButton>
+                  </template>
+                </AppFieldRow>
 
-          <AppFieldRow
-            v-if="unconfirmedInferredCount > 0"
-            variant="nav"
-            :label="
-              t('settings_personalization_unconfirmed_inferred_count', [
-                String(unconfirmedInferredCount)
-              ])
-            "
-            :hint="
-              unconfirmedInferredExpanded
-                ? t('settings_personalization_unconfirmed_inferred_collapse')
-                : t('settings_personalization_unconfirmed_inferred_expand')
-            "
-            :aria-label="
-              t('settings_personalization_unconfirmed_inferred_count', [
-                String(unconfirmedInferredCount)
-              ])
-            "
-            @click="toggleUnconfirmedInferred"
-          />
-          <AppFieldRow
-            v-for="fact in unconfirmedInferredExpanded ? unconfirmedInferredFacts : []"
-            :key="fact.id"
-            :label="fact.value"
-            :hint="factTrustHint(fact)"
-          >
-            <template #value>
-              <AppIconButton
-                type="button"
-                tone="danger"
-                :title="t('settings_personalization_delete_fact')"
-                :aria-label="t('settings_personalization_delete_fact')"
-                @click="handleDeleteFact(fact.id)"
-              >
-                <AppIcon name="delete" />
-              </AppIconButton>
-            </template>
-          </AppFieldRow>
+                <AppFieldRow
+                  v-if="unconfirmedInferredCount > 0"
+                  variant="nav"
+                  :label="
+                    t('settings_personalization_unconfirmed_inferred_count', [
+                      String(unconfirmedInferredCount)
+                    ])
+                  "
+                  :hint="
+                    unconfirmedInferredExpanded
+                      ? t('settings_personalization_unconfirmed_inferred_collapse')
+                      : t('settings_personalization_unconfirmed_inferred_expand')
+                  "
+                  :aria-label="
+                    t('settings_personalization_unconfirmed_inferred_count', [
+                      String(unconfirmedInferredCount)
+                    ])
+                  "
+                  @click="toggleUnconfirmedInferred"
+                />
+                <AppFieldRow
+                  v-for="fact in unconfirmedInferredExpanded ? unconfirmedInferredFacts : []"
+                  :key="fact.id"
+                  :label="fact.value"
+                  :hint="factTrustHint(fact)"
+                >
+                  <template #value>
+                    <AppIconButton
+                      type="button"
+                      tone="danger"
+                      :title="t('settings_personalization_delete_fact')"
+                      :aria-label="t('settings_personalization_delete_fact')"
+                      @click="handleDeleteFact(fact.id)"
+                    >
+                      <AppIcon name="delete" />
+                    </AppIconButton>
+                  </template>
+                </AppFieldRow>
 
-          <AppFieldRow
-            v-if="expiredUnderstandingCount > 0"
-            variant="nav"
-            :label="
-              t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
-            "
-            :hint="
-              expiredUnderstandingExpanded
-                ? t('settings_personalization_expired_collapse')
-                : t('settings_personalization_expired_expand')
-            "
-            :aria-label="
-              t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
-            "
-            @click="toggleExpiredUnderstanding"
-          />
-          <AppFieldRow
-            v-for="fact in expiredUnderstandingExpanded ? expiredUnderstandingFacts : []"
-            :key="`expired:${fact.id}`"
-            :label="fact.value"
-            :hint="factTrustHint(fact)"
-          >
-            <template #value>
-              <AppIconButton
-                type="button"
-                tone="danger"
-                :title="t('settings_personalization_delete_fact')"
-                :aria-label="t('settings_personalization_delete_fact')"
-                @click="handleDeleteFact(fact.id)"
-              >
-                <AppIcon name="delete" />
-              </AppIconButton>
-            </template>
-          </AppFieldRow>
+                <AppFieldRow
+                  v-if="expiredUnderstandingCount > 0"
+                  variant="nav"
+                  :label="
+                    t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
+                  "
+                  :hint="
+                    expiredUnderstandingExpanded
+                      ? t('settings_personalization_expired_collapse')
+                      : t('settings_personalization_expired_expand')
+                  "
+                  :aria-label="
+                    t('settings_personalization_expired_count', [String(expiredUnderstandingCount)])
+                  "
+                  @click="toggleExpiredUnderstanding"
+                />
+                <AppFieldRow
+                  v-for="fact in expiredUnderstandingExpanded ? expiredUnderstandingFacts : []"
+                  :key="`expired:${fact.id}`"
+                  :label="fact.value"
+                  :hint="factTrustHint(fact)"
+                >
+                  <template #value>
+                    <AppIconButton
+                      type="button"
+                      tone="danger"
+                      :title="t('settings_personalization_delete_fact')"
+                      :aria-label="t('settings_personalization_delete_fact')"
+                      @click="handleDeleteFact(fact.id)"
+                    >
+                      <AppIcon name="delete" />
+                    </AppIconButton>
+                  </template>
+                </AppFieldRow>
+              </template>
+            </div>
 
-          <AppFieldRow
-            variant="nav"
-            :label="t('settings_personalization_notes_count')"
-            :aria-label="t('settings_personalization_notes_count')"
-            @click="openDailyReview"
-          >
-            <template #hint>
-              <span
-                v-if="noteCount === null"
-                class="settings-value-slot__line settings-value-slot__line--narrow"
-                aria-hidden="true"
+            <div
+              class="settings-personalization-understanding-fixed"
+              data-testid="personalization-understanding-fixed"
+            >
+              <AppFieldRow
+                variant="nav"
+                :label="t('settings_personalization_notes_count')"
+                :aria-label="t('settings_personalization_notes_count')"
+                @click="openDailyReview"
+              >
+                <template #hint>
+                  <span
+                    v-if="noteCount === null"
+                    class="settings-value-slot__line settings-value-slot__line--narrow"
+                    aria-hidden="true"
+                  />
+                  <template v-else>{{
+                    t('settings_personalization_notes_count_value', [String(noteCount)])
+                  }}</template>
+                </template>
+              </AppFieldRow>
+
+              <AppFieldRow
+                variant="nav"
+                :label="t('settings_personalization_learning_mirror')"
+                :hint="
+                  dualThreadLocalLearningEnabled == null
+                    ? t('settings_personalization_learning_unknown')
+                    : dualThreadLocalLearningEnabled
+                      ? t('settings_personalization_learning_on')
+                      : t('settings_personalization_learning_off')
+                "
+                :aria-label="t('settings_personalization_learning_mirror')"
+                @click="openPrivacyLearning"
               />
-              <template v-else>{{
-                t('settings_personalization_notes_count_value', [String(noteCount)])
-              }}</template>
-            </template>
-          </AppFieldRow>
 
-          <AppFieldRow
-            variant="nav"
-            :label="t('settings_personalization_learning_mirror')"
-            :hint="
-              dualThreadLocalLearningEnabled == null
-                ? t('settings_personalization_learning_unknown')
-                : dualThreadLocalLearningEnabled
-                  ? t('settings_personalization_learning_on')
-                  : t('settings_personalization_learning_off')
-            "
-            :aria-label="t('settings_personalization_learning_mirror')"
-            @click="openPrivacyLearning"
-          />
+              <AppFieldRow
+                variant="nav"
+                :label="t('settings_personalization_behavior_mirror')"
+                :hint="
+                  behaviorHistoryEnabled == null
+                    ? t('settings_personalization_behavior_unknown')
+                    : behaviorHistoryEnabled
+                      ? t('settings_personalization_behavior_on')
+                      : t('settings_personalization_behavior_off')
+                "
+                :aria-label="t('settings_personalization_behavior_mirror')"
+                @click="openPrivacyLearning"
+              />
 
-          <AppFieldRow
-            variant="nav"
-            :label="t('settings_personalization_behavior_mirror')"
-            :hint="
-              behaviorHistoryEnabled == null
-                ? t('settings_personalization_behavior_unknown')
-                : behaviorHistoryEnabled
-                  ? t('settings_personalization_behavior_on')
-                  : t('settings_personalization_behavior_off')
-            "
-            :aria-label="t('settings_personalization_behavior_mirror')"
-            @click="openPrivacyLearning"
-          />
-
-          <AppFieldRow
-            tone="danger"
-            :label="t('settings_personalization_clear_all')"
-            :hint="t('settings_personalization_clear_all_hint')"
-          >
-            <template #value>
-              <AppButton
-                v-if="!clearAllConfirm"
-                type="button"
-                variant="outlined"
-                @click="clearAllConfirm = true"
+              <AppFieldRow
+                tone="danger"
+                :label="t('settings_personalization_clear_all')"
+                :hint="t('settings_personalization_clear_all_hint')"
               >
-                {{ t('settings_personalization_clear_all_btn') }}
-              </AppButton>
-              <AppButtonGroup v-else justify="end">
-                <AppButton type="button" variant="text" @click="clearAllConfirm = false">
-                  {{ t('common_cancel') }}
+                <template #value>
+                  <AppButton
+                    v-if="!clearAllConfirm"
+                    type="button"
+                    variant="outlined"
+                    @click="clearAllConfirm = true"
+                  >
+                    {{ t('settings_personalization_clear_all_btn') }}
+                  </AppButton>
+                  <AppButtonGroup v-else justify="end">
+                    <AppButton type="button" variant="text" @click="clearAllConfirm = false">
+                      {{ t('common_cancel') }}
+                    </AppButton>
+                    <AppButton
+                      type="button"
+                      variant="filled"
+                      :busy="clearAllBusy"
+                      @click="handleClearAll"
+                    >
+                      {{ t('settings_personalization_clear_all_confirm') }}
+                    </AppButton>
+                  </AppButtonGroup>
+                </template>
+              </AppFieldRow>
+            </div>
+          </div>
+        </section>
+
+        <!-- 导出 -->
+        <section
+          class="settings-group app-outlined-group"
+          :aria-label="t('settings_personalization_block_export')"
+        >
+          <AppOutlinedGroupLabel>{{
+            t('settings_personalization_block_export')
+          }}</AppOutlinedGroupLabel>
+          <div class="settings-group__card settings-personalization-card">
+            <p class="settings-field-row__hint settings-field-row__hint--block">
+              {{ t('settings_personalization_export_v2_hint') }}
+            </p>
+            <AppFieldRow>
+              <template #label>
+                <AppCheckbox v-model="exportIncludeBehavior">
+                  {{ t('settings_personalization_export_behavior') }}
+                </AppCheckbox>
+              </template>
+            </AppFieldRow>
+            <div class="settings-field-row">
+              <AppButtonGroup justify="end" class="settings-field-row__value">
+                <AppButton
+                  type="button"
+                  variant="outlined"
+                  :busy="exportBusy"
+                  @click="handleExport('md')"
+                >
+                  {{ t('settings_personalization_export_md') }}
                 </AppButton>
                 <AppButton
                   type="button"
-                  variant="filled"
-                  :busy="clearAllBusy"
-                  @click="handleClearAll"
+                  variant="outlined"
+                  :busy="exportBusy"
+                  @click="handleExport('json')"
                 >
-                  {{ t('settings_personalization_clear_all_confirm') }}
+                  {{ t('settings_personalization_export_json') }}
                 </AppButton>
               </AppButtonGroup>
-            </template>
-          </AppFieldRow>
-        </div>
-      </section>
-
-      <!-- 导出 -->
-      <section
-        class="settings-group app-outlined-group"
-        :aria-label="t('settings_personalization_block_export')"
-      >
-        <AppOutlinedGroupLabel>{{
-          t('settings_personalization_block_export')
-        }}</AppOutlinedGroupLabel>
-        <div class="settings-group__card settings-personalization-card">
-          <p class="settings-field-row__hint settings-field-row__hint--block">
-            {{ t('settings_personalization_export_v2_hint') }}
-          </p>
-          <AppFieldRow>
-            <template #label>
-              <AppCheckbox v-model="exportIncludeBehavior">
-                {{ t('settings_personalization_export_behavior') }}
-              </AppCheckbox>
-            </template>
-          </AppFieldRow>
-          <div class="settings-field-row">
-            <AppButtonGroup justify="end" class="settings-field-row__value">
-              <AppButton
-                type="button"
-                variant="outlined"
-                :busy="exportBusy"
-                @click="handleExport('md')"
-              >
-                {{ t('settings_personalization_export_md') }}
-              </AppButton>
-              <AppButton
-                type="button"
-                variant="outlined"
-                :busy="exportBusy"
-                @click="handleExport('json')"
-              >
-                {{ t('settings_personalization_export_json') }}
-              </AppButton>
-            </AppButtonGroup>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </template>
     </div>
 
     <AppConfirmModal
@@ -1331,17 +1460,23 @@ function toggleExpiredUnderstanding(): void {
 }
 
 /**
- * 了解卡：首帧起至少锁三行导航几何（笔记数 / 学习镜 / 行为镜），
- * 数值位骨架填充；禁 loading 猜笔记数 0 再突插。
+ * 了解卡：异步区（骨架/facts）在上，固定行（命题/学习/习惯/清除）在下。
+ * 禁止仅靠整卡 min-height 冒充异步行预留；无提示时门控到 ready。
  */
-.settings-personalization-card--understanding {
-  min-height: calc(
-    3 *
-      (
-        (var(--space-sm) * 2) + (var(--text-body) * var(--leading-snug)) + var(--space-2xs) +
-          (var(--text-caption) * var(--leading-snug))
-      )
-  );
+.settings-personalization-understanding-async {
+  display: block;
+}
+
+.settings-personalization-understanding-fixed {
+  display: block;
+}
+
+.settings-personalization-understanding-skeleton-row {
+  pointer-events: none;
+}
+
+.settings-personalization-understanding-skeleton-empty {
+  min-height: calc((var(--space-sm) * 2) + (var(--text-caption) * var(--leading-snug)));
 }
 
 /**

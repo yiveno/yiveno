@@ -12,11 +12,18 @@ export type ClsProbeConsoleEntry = {
   hadRecentInput: boolean
   sources: string[]
   page: string
+  /** 文档实例；旧条目可缺省 */
+  documentId?: string
 }
 
 export type ClsProbeConsoleState = {
+  /** 会话历史（可跨文档） */
   entries: ClsProbeConsoleEntry[]
+  /**
+   * 最近一次写入文档的计分累计（与扩展页 console warn 同口径；非跨文档全局和）。
+   */
   cumulativeScore: number
+  cumulativeDocumentId?: string
 }
 
 function emptyState(): ClsProbeConsoleState {
@@ -47,16 +54,27 @@ function parseState(raw: unknown): ClsProbeConsoleState {
     ) {
       continue
     }
+    const documentId =
+      typeof e.documentId === 'string' && e.documentId.length > 0 ? e.documentId : undefined
     entries.push({
       value: e.value,
       startTime: e.startTime,
       recordedAt: e.recordedAt,
       hadRecentInput: e.hadRecentInput,
       page: e.page,
-      sources: e.sources.filter((s): s is string => typeof s === 'string')
+      sources: e.sources.filter((s): s is string => typeof s === 'string'),
+      ...(documentId != null ? { documentId } : {})
     })
   }
-  return { entries, cumulativeScore: bag.cumulativeScore }
+  const cumulativeDocumentId =
+    typeof bag.cumulativeDocumentId === 'string' && bag.cumulativeDocumentId.length > 0
+      ? bag.cumulativeDocumentId
+      : undefined
+  return {
+    entries,
+    cumulativeScore: bag.cumulativeScore,
+    ...(cumulativeDocumentId != null ? { cumulativeDocumentId } : {})
+  }
 }
 
 /** 读取会话累计；无 chrome.storage 时返回空态 */

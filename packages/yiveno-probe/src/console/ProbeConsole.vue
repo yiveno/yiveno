@@ -1471,14 +1471,19 @@ onUnmounted(() => {
       <h2 id="pc-cls">CLS 探针（DEV）</h2>
       <p class="pc-hint">
         扩展页（Vault / Settings / Side Panel / Detail / Review / GS）加载时挂
-        PerformanceObserver(layout-shift)。累计分仅计
-        <code>hadRecentInput === false</code>（§5.7）。单条 &gt;0.01 或累计 &gt;0.05 会在页控制台
-        warn。生产包不含本探针。
+        PerformanceObserver(layout-shift)。计分仅
+        <code>hadRecentInput === false</code>（§5.7）。下方列表 =
+        会话历史（可跨文档）；上方「文档计分累计」= 最近一次写入文档的 warn 口径（同
+        documentId），与跨文档条目数勿混读。单条 &gt;0.01 或单文档累计跨过 0.05（只 warn
+        一次）会在页控制台打单行字符串 warn。生产包不含本探针。
       </p>
       <p class="pc-estimate">
-        累计 CLS（计分）
+        文档计分累计（warn 口径）
         <strong>{{ formatClsValue(clsProbeState.cumulativeScore) }}</strong>
-        · 计分条 {{ clsProbeScoredCount }} / 全量 {{ clsProbeState.entries.length }}
+        <template v-if="clsProbeState.cumulativeDocumentId">
+          · doc {{ clsProbeState.cumulativeDocumentId }}
+        </template>
+        · 会话计分条 {{ clsProbeScoredCount }} / 会话全量 {{ clsProbeState.entries.length }}
       </p>
       <div class="pc-actions">
         <button type="button" class="pc-btn" :disabled="clsProbeBusy" @click="refreshClsProbe">
