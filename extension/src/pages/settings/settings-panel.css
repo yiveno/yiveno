@@ -201,6 +201,45 @@ button.settings-privacy-banner__link {
   align-items: center;
 }
 
+/** 同步状态行：固定行高；左文案右纯图标；切换只换内容不改几何 */
+.settings-sync-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  box-sizing: border-box;
+  min-height: 40px;
+}
+
+.settings-sync-status-row__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-snug);
+  color: var(--on-surface-muted);
+}
+
+.settings-sync-status-row__refresh--spinning {
+  cursor: default;
+}
+
+.settings-sync-status-row__refresh--spinning :deep(svg) {
+  animation: settings-sync-refresh-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-sync-status-row__refresh--spinning :deep(svg) {
+    animation: none;
+  }
+}
+
+@keyframes settings-sync-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .settings-group__card .settings-toggle {
   border: none;
   border-radius: 0;

@@ -76,6 +76,17 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
 }))
 
+vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
+  getSyncRuntime: vi.fn(async () => ({ state: 'idle' as const })),
+  patchSyncRuntime: vi.fn(async (patch: Record<string, unknown>) => ({
+    state: 'idle' as const,
+    ...patch
+  })),
+  setSyncRuntime: vi.fn(),
+  resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
+  watchSyncRuntimeStorage: vi.fn(() => () => undefined)
+}))
+
 vi.mock('@/application/identity/orphan-owner-buckets', () => ({
   summarizeOrphanOwnerBuckets: vi.fn(async () => ({
     orphanBucketCount: 0,
@@ -286,6 +297,8 @@ describe('对齐后 lastPushedAt 推进（卸载警告假阳性）', () => {
     putManyMock.mockResolvedValue(undefined)
     purgeOwnerLocalDataMock.mockResolvedValue({ clearedItemCount: 0 })
     ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
+    pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
+    pullRemoteMemoryItemsMock.mockResolvedValue([])
   })
 
   it('replace-with-remote 拉回后 GET_SYNC_STATUS.pendingPushCount 为 0', async () => {

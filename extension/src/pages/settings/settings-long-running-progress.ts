@@ -23,19 +23,3 @@ export function shouldShowBehaviorImportProgress(
 ): boolean {
   return busy || status === 'running'
 }
-
-/** 云同步进度槽位：savingSync 优先于立即同步，同一时刻只一处。 */
-export type SyncProgressSlot = 'saving' | 'incremental' | null
-
-export function resolveSyncProgressSlot(
-  savingSync: boolean,
-  runningIncrementalSync: boolean
-): SyncProgressSlot {
-  if (savingSync) {
-    return 'saving'
-  }
-  if (runningIncrementalSync) {
-    return 'incremental'
-  }
-  return null
-}

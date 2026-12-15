@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import type { ChromeBookmarkImportStatusView } from '@/pages/settings/chrome-bookmark-import-status-copy'
 import {
   resolveChromeBookmarkImportProgressValue,
-  resolveSyncProgressSlot,
   shouldShowBehaviorImportProgress
 } from '@/pages/settings/settings-long-running-progress'
 
@@ -54,14 +53,5 @@ describe('shouldShowBehaviorImportProgress（G3）', () => {
     expect(shouldShowBehaviorImportProgress(true, 'running')).toBe(true)
     expect(shouldShowBehaviorImportProgress(false, 'completed')).toBe(false)
     expect(shouldShowBehaviorImportProgress(false, null)).toBe(false)
-  })
-})
-
-describe('resolveSyncProgressSlot（G5）', () => {
-  it('savingSync 优先；否则 incremental；都无则 null', () => {
-    expect(resolveSyncProgressSlot(true, true)).toBe('saving')
-    expect(resolveSyncProgressSlot(true, false)).toBe('saving')
-    expect(resolveSyncProgressSlot(false, true)).toBe('incremental')
-    expect(resolveSyncProgressSlot(false, false)).toBeNull()
   })
 })

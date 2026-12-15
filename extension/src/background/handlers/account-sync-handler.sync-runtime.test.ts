@@ -1,0 +1,341 @@
+/**
+ * 开启序列 runtime 写入：对齐+增量成功 / 增量失败保开 / 对齐失败回滚；
+ * 增量成功/失败写 runtime；对齐提交前异常回滚；增量成功但 status 读失败保开。
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  getAccountBindingMock,
+  getOrCreateLocalProfileMock,
+  getSyncPrefsMock,
+  patchSyncPrefsMock,
+  getPrivacyPrefsMock,
+  isProActiveFromSnapshotMock,
+  listAllByOwnerIdMock,
+  listByOwnerUpdatedAfterMock,
+  aggregateOwnerSyncCountsMock,
+  replaceOwnerItemsMock,
+  putManyMock,
+  pullRemoteMemoryItemsMock,
+  pushRemoteMemoryItemsMock,
+  fetchRemoteSyncStatusMock,
+  replaceRemoteWithLocalItemsMock,
+  ensureMemoryCloudSyncAlarmMock,
+  patchSyncRuntimeMock,
+  requireAccessTokenMock
+} = vi.hoisted(() => ({
+  getAccountBindingMock: vi.fn(),
+  getOrCreateLocalProfileMock: vi.fn(),
+  getSyncPrefsMock: vi.fn(),
+  patchSyncPrefsMock: vi.fn(),
+  getPrivacyPrefsMock: vi.fn(),
+  isProActiveFromSnapshotMock: vi.fn(),
+  listAllByOwnerIdMock: vi.fn(),
+  listByOwnerUpdatedAfterMock: vi.fn(),
+  aggregateOwnerSyncCountsMock: vi.fn(),
+  replaceOwnerItemsMock: vi.fn(),
+  putManyMock: vi.fn(),
+  pullRemoteMemoryItemsMock: vi.fn(),
+  pushRemoteMemoryItemsMock: vi.fn(),
+  fetchRemoteSyncStatusMock: vi.fn(),
+  replaceRemoteWithLocalItemsMock: vi.fn(),
+  ensureMemoryCloudSyncAlarmMock: vi.fn(),
+  patchSyncRuntimeMock: vi.fn(),
+  requireAccessTokenMock: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  clearAccountBinding: vi.fn(),
+  getAccountBinding: getAccountBindingMock,
+  getOrCreateLocalProfile: getOrCreateLocalProfileMock,
+  setAccountBinding: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  getSyncPrefs: getSyncPrefsMock,
+  patchSyncPrefs: patchSyncPrefsMock,
+  resetSyncPrefsToDefault: vi.fn(async () => ({ enabled: false }))
+}))
+
+vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
+  getSyncRuntime: vi.fn(async () => ({ state: 'idle' as const })),
+  patchSyncRuntime: patchSyncRuntimeMock,
+  setSyncRuntime: vi.fn(),
+  resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
+  watchSyncRuntimeStorage: vi.fn(() => () => undefined)
+}))
+
+vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
+  getPrivacyPrefs: getPrivacyPrefsMock
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  clearSubscriptionSnapshot: vi.fn(),
+  isProActiveFromSnapshot: isProActiveFromSnapshotMock,
+  refreshSubscriptionSnapshot: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: vi.fn(async () => ({
+    deviceToken: 'ydt_' + 'a'.repeat(64),
+    deviceId: '33333333-3333-4333-8333-333333333333',
+    userId: '22222222-2222-4222-8222-222222222222',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  })),
+  clearDeviceSession: vi.fn(),
+  setDeviceSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
+  memoryItemRepository: {
+    remapOwnerId: vi.fn(async () => 0),
+    listAllByOwnerId: listAllByOwnerIdMock,
+    listByOwnerUpdatedAfter: listByOwnerUpdatedAfterMock,
+    aggregateOwnerSyncCounts: aggregateOwnerSyncCountsMock,
+    replaceOwnerItems: replaceOwnerItemsMock,
+    putMany: putManyMock,
+    getById: vi.fn(async () => null)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/user-preferences-repository', () => ({
+  userPreferencesRepository: {
+    listDistinctOwnerIds: vi.fn(async () => []),
+    countByOwner: vi.fn(async () => 0)
+  }
+}))
+
+vi.mock('@/infrastructure/indexeddb/memory-media-repository', () => ({
+  memoryMediaRepository: {
+    countDistinctReadySha256ForItems: vi.fn(async () => 0)
+  }
+}))
+
+vi.mock('@/application/identity/orphan-owner-buckets', () => ({
+  summarizeOrphanOwnerBuckets: vi.fn(async () => ({
+    orphanBucketCount: 0,
+    orphanActiveCount: 0,
+    orphanTotalCount: 0,
+    orphanOwnerIds: []
+  }))
+}))
+
+vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
+  remapOwnerBucket: vi.fn(async () => ({
+    remappedItems: 0,
+    remappedRegionPreviews: 0,
+    remappedPortraitFacts: 0,
+    remappedPagePreviews: 0,
+    remappedBehaviorStats: 0,
+    remappedMemoryNotes: 0,
+    remappedMemoryNotesMeta: 0,
+    remappedMemoryNoteEmbeddings: 0,
+    clearedDreamingDuplicateGroups: 0,
+    clearedMemoryLinkStatus: 0,
+    remappedMediaRefs: 0,
+    remappedMediaBlobs: 0
+  }))
+}))
+
+vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
+  fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
+  pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
+  pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
+  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
+}))
+
+vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
+  ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
+}))
+
+vi.mock('@/infrastructure/browser/browser-online', () => ({
+  readBrowserOnline: () => true
+}))
+
+vi.mock('@/infrastructure/logging/flow-log', () => ({
+  flowStart: () => 0,
+  flowOk: vi.fn(),
+  flowFail: vi.fn()
+}))
+
+vi.mock('@/background/handlers/account-sync-shared', async () => {
+  const actual = await vi.importActual<typeof import('@/background/handlers/account-sync-shared')>(
+    '@/background/handlers/account-sync-shared'
+  )
+  return {
+    ...actual,
+    requireAccessToken: requireAccessTokenMock,
+    parseCloudItems: actual.parseCloudItems
+  }
+})
+
+import {
+  handleIncrementalMemorySync,
+  handleSetSyncEnabled
+} from '@/background/handlers/account-sync-handler'
+
+const accountId = '22222222-2222-4222-8222-222222222222'
+const localProfileId = '11111111-1111-4111-8111-111111111111'
+
+describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
+  let syncPrefsState: {
+    enabled: boolean
+    lastPulledAt?: string
+    lastPushedAt?: string
+  }
+  let runtimeWrites: Array<Record<string, unknown>>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('chrome', { runtime: { id: 'ext-sync-runtime' } })
+    syncPrefsState = { enabled: false }
+    runtimeWrites = []
+
+    getAccountBindingMock.mockResolvedValue({
+      accountId,
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+    getOrCreateLocalProfileMock.mockResolvedValue({
+      localProfileId,
+      createdAt: '2026-08-01T00:00:00.000Z',
+      schemaVersion: 1
+    })
+    requireAccessTokenMock.mockResolvedValue({ accessToken: 'at' })
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 4 })
+    isProActiveFromSnapshotMock.mockResolvedValue(true)
+    getSyncPrefsMock.mockImplementation(async () => ({ ...syncPrefsState }))
+    patchSyncPrefsMock.mockImplementation(async patch => {
+      syncPrefsState = { ...syncPrefsState, ...patch }
+      return { ...syncPrefsState }
+    })
+    patchSyncRuntimeMock.mockImplementation(async (patch: Record<string, unknown>) => {
+      runtimeWrites.push({ ...patch })
+      return { state: 'idle', ...patch }
+    })
+    listAllByOwnerIdMock.mockResolvedValue([])
+    listByOwnerUpdatedAfterMock.mockResolvedValue([])
+    aggregateOwnerSyncCountsMock.mockResolvedValue({
+      total: 0,
+      syncable: 0,
+      pendingPush: 0,
+      bookmarkNote: 0
+    })
+    replaceOwnerItemsMock.mockResolvedValue(0)
+    putManyMock.mockResolvedValue(undefined)
+    pullRemoteMemoryItemsMock.mockResolvedValue([])
+    pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
+    fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0, latestUpdatedAt: null })
+    replaceRemoteWithLocalItemsMock.mockResolvedValue({ written: 0, backupId: 'b1' })
+    ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
+  })
+
+  it('增量成功：写 running → idle+lastCompletedAt', async () => {
+    syncPrefsState = { enabled: true }
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(runtimeWrites[0]).toMatchObject({ state: 'running' })
+    expect(runtimeWrites.at(-1)).toMatchObject({ state: 'idle' })
+    expect(typeof runtimeWrites.at(-1)?.lastCompletedAt).toBe('string')
+  })
+
+  it('增量失败：写 error+lastErrorCode，保留开关', async () => {
+    syncPrefsState = { enabled: true }
+    pullRemoteMemoryItemsMock.mockRejectedValue(new Error('boom'))
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(false)
+    expect(runtimeWrites.at(-1)).toMatchObject({
+      state: 'error',
+      lastErrorCode: expect.any(String)
+    })
+    expect(syncPrefsState.enabled).toBe(true)
+  })
+
+  it('开启：对齐+增量皆成功 → SET ok；末态 idle', async () => {
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(true)
+    expect(syncPrefsState.enabled).toBe(true)
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(true)
+    expect(runtimeWrites.some(w => w.state === 'running')).toBe(true)
+    expect(runtimeWrites.at(-1)).toMatchObject({ state: 'idle' })
+  })
+
+  it('开启：对齐后增量失败 → 保开、SET ok、runtime error', async () => {
+    pullRemoteMemoryItemsMock.mockRejectedValue(new Error('inc_fail'))
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(true)
+    expect(syncPrefsState.enabled).toBe(true)
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(true)
+    expect(runtimeWrites.at(-1)).toMatchObject({ state: 'error' })
+  })
+
+  it('开启：对齐提交前失败 → failOpen 回滚 enabled=false', async () => {
+    // 本机有、云端空 → replace-with-local；推送失败须在对齐提交前 failOpen
+    listAllByOwnerIdMock.mockResolvedValue([
+      {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        ownerId: accountId,
+        sourceLocalProfileId: accountId,
+        type: 'text_excerpt',
+        payload: {
+          selectedText: 'x',
+          sourceUrl: 'https://example.com/p',
+          pageTitle: 't',
+          domain: 'example.com'
+        },
+        clues: {
+          note: '',
+          keywords: [],
+          entities: [],
+          tags: [],
+          openCount: 0,
+          settledCount: 0,
+          dismissCount: 0
+        },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-02-01T00:00:00.000Z',
+        deletedAt: null
+      }
+    ])
+    aggregateOwnerSyncCountsMock.mockResolvedValue({
+      total: 1,
+      syncable: 1,
+      pendingPush: 1,
+      bookmarkNote: 0
+    })
+    fetchRemoteSyncStatusMock.mockResolvedValue({ remoteCount: 0, latestUpdatedAt: null })
+    replaceRemoteWithLocalItemsMock.mockRejectedValue(new Error('align_push_failed'))
+
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(false)
+    expect(syncPrefsState.enabled).toBe(false)
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
+    expect(runtimeWrites.at(-1)).toMatchObject({ state: 'error' })
+  })
+
+  it('开启：增量成功但随后 status 读失败 → 保开且保留完成时间', async () => {
+    // GET_SYNC_STATUS 远端探测失败仍 ok（remoteStatusUnknown）；
+    // 用 aggregate 在收口读抛错，模拟「增量已成功、status 整包失败」
+    let aggCalls = 0
+    aggregateOwnerSyncCountsMock.mockImplementation(async () => {
+      aggCalls += 1
+      // 对齐前 status 两次桶聚合 + 增量后收口再聚合
+      if (aggCalls > 4) {
+        throw new Error('status_after_ok')
+      }
+      return { total: 0, syncable: 0, pendingPush: 0, bookmarkNote: 0 }
+    })
+    const result = await handleSetSyncEnabled(true)
+    expect(result.ok).toBe(true)
+    expect(syncPrefsState.enabled).toBe(true)
+    const idleWrite = [...runtimeWrites].reverse().find(w => w.state === 'idle')
+    expect(idleWrite).toMatchObject({ state: 'idle' })
+    expect(typeof idleWrite?.lastCompletedAt).toBe('string')
+    // 不得在成功后把 runtime 改写成 error
+    const idleIndex = runtimeWrites.findIndex(
+      w =>
+        w === idleWrite || (w.state === 'idle' && w.lastCompletedAt === idleWrite?.lastCompletedAt)
+    )
+    const afterIdle = runtimeWrites.slice(idleIndex + 1)
+    expect(afterIdle.some(w => w.state === 'error')).toBe(false)
+  })
+})

@@ -136,7 +136,6 @@ const {
   handleOpenShortcutsPage,
   handlePickRestoreBackupFile,
   handleRestoreBackupFileSelected,
-  handleRunIncrementalSync,
   handleSelectionToolbarActionToggle,
   handleSelectionToolbarActionsReorder,
   handleVoiceRecallOpenToggle,
@@ -182,7 +181,6 @@ const {
   privacyPolicyUrl,
   restoreWorking,
   supportUrl,
-  runningIncrementalSync,
   savingAiFeatures,
   savingContentExtract,
   savingLinkStatusSweep,
@@ -196,7 +194,10 @@ const {
   behaviorClearDone,
   behaviorImportStatusCopy,
   showBehaviorImportProgress,
-  syncProgressSlot,
+  syncStatusView,
+  syncIconSpinning,
+  syncRuntimeKnown,
+  handleSyncStatusRefreshClick,
   savingMcpReadOnly,
   savingRecallOutcomeSoftAdjust,
   savingDualThreadLocalLearning,
@@ -226,7 +227,7 @@ const {
   subscriptionState,
   subscriptionSnapshot,
   syncEnabled,
-  syncLastPulledAt,
+  syncLastCompletedAtLabel,
   syncLocalCount,
   syncRemoteCount,
   syncStatusKnown,
@@ -440,14 +441,24 @@ const planTierNavAria = computed(() => {
   return t('settings_tab_plan_usage')
 })
 
-/** 上次同步：本地时区人类可读；无记录时由模板走 sync_off 占位。 */
-const syncLastPulledAtLabel = computed(() => {
-  const raw = syncLastPulledAt.value
-  if (!raw) {
-    return null
+/** 状态行文案：四态 + 空槽。 */
+const syncStatusText = computed(() => {
+  const view = syncStatusView.value
+  switch (view.kind) {
+    case 'running':
+      return t('settings_sync_now_working')
+    case 'error':
+      return t('settings_sync_status_failed')
+    case 'last': {
+      const time = view.lastCompletedAt ? formatLocalizedDateTime(view.lastCompletedAt) : ''
+      return time ? t('settings_sync_last_pulled', [time]) : t('settings_sync_never')
+    }
+    case 'never':
+      return t('settings_sync_never')
+    case 'empty':
+    default:
+      return ''
   }
-  const label = formatLocalizedDateTime(raw)
-  return label || null
 })
 
 /** 设备行副文案：平台 · 浏览器 · 最近活跃（空段过滤）。 */
@@ -1330,12 +1341,20 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </p>
               </div>
               <p class="settings-field-row__value">
-                <template v-if="syncStatusKnown">
-                  <template v-if="syncEnabled && syncLastPulledAtLabel">{{
-                    syncLastPulledAtLabel
+                <template v-if="!syncEnabled">
+                  <template v-if="syncStatusKnown">{{
+                    t('settings_usage_vault_sync_off')
                   }}</template>
-                  <template v-else>{{ t('settings_usage_vault_sync_off') }}</template>
+                  <span
+                    v-else
+                    class="settings-value-slot__line settings-value-slot__line--mid"
+                    aria-hidden="true"
+                  />
                 </template>
+                <template v-else-if="syncLastCompletedAtLabel">{{
+                  syncLastCompletedAtLabel
+                }}</template>
+                <template v-else-if="syncRuntimeKnown">{{ t('settings_sync_never') }}</template>
                 <span
                   v-else
                   class="settings-value-slot__line settings-value-slot__line--mid"
@@ -1410,36 +1429,33 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 />
               </span>
             </div>
-            <AppLinearProgress
-              v-if="syncProgressSlot === 'saving'"
-              class="settings-long-running-progress"
-              indeterminate
-              indeterminate-reason="settings-sync-saving"
-              :aria-label="t('settings_sync_working')"
-            />
+            <div
+              v-if="signedIn && syncEnabled"
+              class="settings-group__status settings-sync-status-row"
+              data-testid="settings-sync-status-row"
+            >
+              <p class="settings-sync-status-row__text">
+                <template v-if="syncStatusText">{{ syncStatusText }}</template>
+                <span
+                  v-else
+                  class="settings-value-slot__line settings-value-slot__line--mid"
+                  aria-hidden="true"
+                />
+              </p>
+              <AppIconButton
+                type="button"
+                class="settings-sync-status-row__refresh"
+                :class="{ 'settings-sync-status-row__refresh--spinning': syncIconSpinning }"
+                :title="t('settings_sync_now')"
+                :aria-label="t('settings_sync_now')"
+                :aria-disabled="syncIconSpinning ? 'true' : undefined"
+                @click="handleSyncStatusRefreshClick"
+              >
+                <AppIcon name="refresh" size="18px" />
+              </AppIconButton>
+            </div>
           </div>
         </section>
-
-        <div v-if="signedIn && syncEnabled" class="settings-actions">
-          <AppButton
-            type="button"
-            :busy="runningIncrementalSync"
-            :busy-label="t('settings_sync_now_working')"
-            :disabled="savingSync || signingOut"
-            :title="t('settings_sync_now')"
-            variant="outlined"
-            @click="handleRunIncrementalSync"
-          >
-            {{ t('settings_sync_now') }}
-          </AppButton>
-          <AppLinearProgress
-            v-if="syncProgressSlot === 'incremental'"
-            class="settings-long-running-progress settings-long-running-progress--inline"
-            indeterminate
-            indeterminate-reason="settings-sync-incremental"
-            :aria-label="t('settings_sync_now_working')"
-          />
-        </div>
       </div>
     </div>
   </template>

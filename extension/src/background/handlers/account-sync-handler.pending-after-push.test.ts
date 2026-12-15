@@ -63,6 +63,17 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   }
 }))
 
+vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
+  getSyncRuntime: vi.fn(async () => ({ state: 'idle' as const })),
+  patchSyncRuntime: vi.fn(async (patch: Record<string, unknown>) => ({
+    state: 'idle' as const,
+    ...patch
+  })),
+  setSyncRuntime: vi.fn(),
+  resetSyncRuntimeToDefault: vi.fn(async () => ({ state: 'idle' as const })),
+  watchSyncRuntimeStorage: vi.fn(() => () => undefined)
+}))
+
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
   getPrivacyPrefs: getPrivacyPrefsMock
 }))
@@ -275,9 +286,15 @@ describe('增量同步后 pendingPush 归零（F-01）', () => {
     listByOwnerUpdatedAfterMock.mockResolvedValue([])
     pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
 
+    // 包装层写 running 会先耗一次 toISOString；load 前快照须仍是「第二拍」墙钟
     const isoCalls: string[] = []
     const spy = vi.spyOn(Date.prototype, 'toISOString').mockImplementation(function () {
-      const next = isoCalls.length === 0 ? '2026-06-01T10:00:00.000Z' : '2026-06-01T10:00:05.000Z'
+      const next =
+        isoCalls.length === 0
+          ? '2026-06-01T09:59:59.000Z'
+          : isoCalls.length === 1
+            ? '2026-06-01T10:00:00.000Z'
+            : '2026-06-01T10:00:05.000Z'
       isoCalls.push(next)
       return next
     })

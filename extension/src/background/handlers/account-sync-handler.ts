@@ -66,6 +66,7 @@ import {
   patchSyncPrefs,
   resetSyncPrefsToDefault
 } from '@/infrastructure/identity/sync-prefs-service'
+import { patchSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
 import {
   clearSubscriptionSnapshot,
   isProActiveFromSnapshot,
@@ -1008,6 +1009,8 @@ export async function handleSetMcpReadOnly(enabled: boolean): Promise<SetMcpRead
 /** SET_SYNC_ENABLED */
 export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEnabledResponse> {
   const startedAt = flowStart('MemorySync', 'SET_SYNC_ENABLED', { enabled })
+  /** 对齐已提交后：增量失败也保开；catch 不得再 failOpen。 */
+  let alignmentCommitted = false
   try {
     const binding = await getAccountBinding()
     if (!binding) {
@@ -1030,6 +1033,7 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
     const syncPrefs = await patchSyncPrefs({ enabled })
 
     if (!enabled) {
+      // 关闭路径不写 runtime
       await ensureMemoryCloudSyncAlarm(false)
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, { enabled: false })
       return {
@@ -1040,13 +1044,20 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
       }
     }
 
-    // 开启同步：空侧自动对齐；两边都有 → 按 id 并集（updatedAt 较新胜）写回两侧
-    // 对齐失败则关回同步，避免「开关已开、云端已被半写」的假成功态
+    // 开启：对齐 + 紧跟增量共用同一 running 周期（中间不写 idle）
+    await patchSyncRuntime({
+      state: 'running',
+      startedAt: new Date().toISOString()
+    })
+
+    // 对齐提交前失败 → failOpen：关回开关、清 alarm、runtime error
     const failOpen = async (
       errorCode: AccountSyncErrorCode,
       error?: string
     ): Promise<SetSyncEnabledResponse> => {
       await patchSyncPrefs({ enabled: false })
+      await ensureMemoryCloudSyncAlarm(false)
+      await patchSyncRuntime({ state: 'error', lastErrorCode: errorCode })
       return {
         ok: false,
         errorCode,
@@ -1075,18 +1086,45 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
         return failOpen(merged.errorCode, merged.error)
       }
     }
+    // 两边皆空：跳过对齐，仍跑增量（零条目周期）写 lastCompletedAt
 
-    const status = await handleGetSyncStatus()
-    if (!status.ok) {
-      await ensureMemoryCloudSyncAlarm(true)
+    // 对齐已提交（或无需对齐）：挂 alarm，随后增量失败不得回滚开关
+    alignmentCommitted = true
+    await ensureMemoryCloudSyncAlarm(true)
+
+    // 紧跟增量；runtime 由包装层收口（成功 idle+lastCompletedAt / 失败 error）
+    const incremental = await handleIncrementalMemorySync()
+    if (!incremental.ok) {
+      // 保开：对齐已完成；失败经 runtime 状态行呈现；SET_SYNC_ENABLED 仍 ok
+      flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
+        enabled: true,
+        incrementalFailed: true,
+        incrementalErrorCode: incremental.errorCode
+      })
+      const statusAfterFail = await handleGetSyncStatus()
       return {
-        ok: false,
-        errorCode: status.errorCode,
-        ...(status.error ? { error: status.error } : {})
+        ok: true,
+        syncPrefs: await getSyncPrefs(),
+        localCount: statusAfterFail.ok ? statusAfterFail.localCount : 0,
+        remoteCount: statusAfterFail.ok ? statusAfterFail.remoteCount : 0
       }
     }
 
-    await ensureMemoryCloudSyncAlarm(true)
+    const status = await handleGetSyncStatus()
+    if (!status.ok) {
+      // 增量已成功：保留 runtime idle+lastCompletedAt；计数 unknown，开关保持开
+      flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
+        enabled: true,
+        statusReadFailed: true,
+        statusErrorCode: status.errorCode
+      })
+      return {
+        ok: true,
+        syncPrefs: await getSyncPrefs(),
+        localCount: 0,
+        remoteCount: 0
+      }
+    }
 
     flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
       enabled,
@@ -1102,6 +1140,35 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
     }
   } catch (error) {
     flowFail('MemorySync', 'SET_SYNC_ENABLED', startedAt, error)
+    if (enabled && alignmentCommitted) {
+      // 对齐后异常：保开，runtime 标错；SET_SYNC_ENABLED 按开启成功返回
+      try {
+        await patchSyncRuntime({
+          state: 'error',
+          lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
+        })
+      } catch (runtimeError) {
+        logger.warn('MemorySync', '对齐后异常写 runtime 失败', runtimeError)
+      }
+      return {
+        ok: true,
+        syncPrefs: await getSyncPrefs(),
+        localCount: 0,
+        remoteCount: 0
+      }
+    }
+    if (enabled && !alignmentCommitted) {
+      try {
+        await patchSyncPrefs({ enabled: false })
+        await ensureMemoryCloudSyncAlarm(false)
+        await patchSyncRuntime({
+          state: 'error',
+          lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
+        })
+      } catch (rollbackError) {
+        logger.warn('MemorySync', '对齐前提交失败回滚异常', rollbackError)
+      }
+    }
     return {
       ok: false,
       errorCode: 'SYNC_PREFS_UPDATE_FAILED',
@@ -1240,14 +1307,55 @@ async function loadLocalItemsForIncrementalSync(input: {
 
 /**
  * 增量云同步：pull(since) → LWW 写入本机 → push 水位后变更。
- * 定时闹钟与设置「立即同步」共用；不走整侧 replace。
+ * 定时闹钟与设置「立即同步」/开启对齐后首轮共用；不走整侧 replace。
+ * 运行态只在本包装层写：开跑 running；成功 idle+lastCompletedAt；失败 error（保留完成时间）。
+ * inFlight 复用同一 Promise 时不重复写 running。
  */
 export async function handleIncrementalMemorySync(): Promise<RunIncrementalMemorySyncResponse> {
   if (incrementalSyncInFlight) {
     return incrementalSyncInFlight
   }
 
-  incrementalSyncInFlight = runIncrementalMemorySync().finally(() => {
+  incrementalSyncInFlight = (async () => {
+    await patchSyncRuntime({
+      state: 'running',
+      startedAt: new Date().toISOString()
+    })
+    try {
+      const result = await runIncrementalMemorySync()
+      if (result.ok) {
+        await patchSyncRuntime(
+          {
+            state: 'idle',
+            lastCompletedAt: new Date().toISOString()
+          },
+          { clearLastErrorCode: true, clearStartedAt: true }
+        )
+      } else {
+        await patchSyncRuntime(
+          {
+            state: 'error',
+            lastErrorCode: result.errorCode
+          },
+          { clearStartedAt: true }
+        )
+      }
+      return result
+    } catch (error) {
+      try {
+        await patchSyncRuntime(
+          {
+            state: 'error',
+            lastErrorCode: 'SYNC_INCREMENTAL_FAILED'
+          },
+          { clearStartedAt: true }
+        )
+      } catch (runtimeError) {
+        logger.warn('MemorySync', '增量异常写 runtime 失败', runtimeError)
+      }
+      throw error
+    }
+  })().finally(() => {
     incrementalSyncInFlight = null
   })
   return incrementalSyncInFlight

@@ -2115,9 +2115,6 @@
   "settings_sync_toggle": {
     "message": "将记忆同步到云端"
   },
-  "settings_sync_working": {
-    "message": "正在更新同步…"
-  },
   "settings_sync_now": {
     "message": "立即同步"
   },
@@ -2142,6 +2139,12 @@
         "content": "$1"
       }
     }
+  },
+  "settings_sync_status_failed": {
+    "message": "同步失败，点击图标重试"
+  },
+  "settings_sync_never": {
+    "message": "尚未同步"
   },
   "settings_error_sync_incremental": {
     "message": "增量同步失败"

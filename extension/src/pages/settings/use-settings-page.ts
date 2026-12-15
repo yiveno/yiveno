@@ -100,6 +100,17 @@ import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-st
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
+import {
+  getSyncRuntime,
+  watchSyncRuntimeStorage
+} from '@/infrastructure/identity/sync-runtime-service'
+import type { SyncRuntime } from '@/core/identity/sync-runtime'
+import {
+  isSyncIconSpinning,
+  isSyncRuntimeRunningFresh,
+  resolveSyncStatusView
+} from '@/core/identity/sync-status-view'
+import { formatLocalizedDateTime } from '@/infrastructure/i18n/format-vault-saved-at'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
 import { useLoginMigrationDialog } from '@/pages/shared/use-login-migration-dialog'
@@ -116,7 +127,6 @@ import { resolveBehaviorHistoryStatusView } from '@/pages/settings/behavior-hist
 import { resolveChromeBookmarkImportStatusView } from '@/pages/settings/chrome-bookmark-import-status-copy'
 import {
   resolveChromeBookmarkImportProgressValue,
-  resolveSyncProgressSlot,
   shouldShowBehaviorImportProgress
 } from '@/pages/settings/settings-long-running-progress'
 import {
@@ -361,7 +371,9 @@ export function useSettingsPage() {
   const localProfileSyncableCount = ref(0)
   const savingSync = ref(false)
   const runningIncrementalSync = ref(false)
-  const syncLastPulledAt = ref<string | null>(null)
+  /** 同步运行态（完成时间 / 进行中 / 失败）；与水位 lastPulledAt 分离。 */
+  const syncRuntime = ref<SyncRuntime | null>(null)
+  const syncRuntimeKnown = ref(false)
   const privacyNoticeAcked = ref(false)
   const dataWorking = ref(false)
   const dataError = ref('')
@@ -1080,10 +1092,34 @@ export function useSettingsPage() {
     )
   )
 
-  /** 云同步进度槽：savingSync 优先，与立即同步不同时叠同一条。 */
-  const syncProgressSlot = computed(() =>
-    resolveSyncProgressSlot(savingSync.value, runningIncrementalSync.value)
+  /** 状态行旋转：runtime running / 本地开启中 / 手动增量——任一为真。 */
+  const syncIconSpinning = computed(() =>
+    isSyncIconSpinning({
+      runtimeRunningFresh: isSyncRuntimeRunningFresh(syncRuntime.value, Date.now()),
+      enabling: savingSync.value && syncEnabled.value,
+      runningIncrementalSync: runningIncrementalSync.value
+    })
   )
+
+  /** 状态行文案四态（含本地 spinning 优先）。 */
+  const syncStatusView = computed(() =>
+    resolveSyncStatusView({
+      runtimeKnown: syncRuntimeKnown.value,
+      runtime: syncRuntime.value,
+      nowMs: Date.now(),
+      localSpinning: syncIconSpinning.value
+    })
+  )
+
+  /** 使用情况金库「上次同步」：与状态行同一 lastCompletedAt。 */
+  const syncLastCompletedAtLabel = computed(() => {
+    const raw = syncRuntime.value?.lastCompletedAt
+    if (!raw) {
+      return null
+    }
+    const label = formatLocalizedDateTime(raw)
+    return label || null
+  })
 
   /**
    * 浏览习惯开关。
@@ -1640,10 +1676,10 @@ export function useSettingsPage() {
       localOnlyPreferenceCount.value = response.localOnlyPreferenceCount ?? 0
       readyImageCount.value = response.readyImageCount ?? 0
       hasClearableLocalResidue.value = response.hasClearableLocalResidue === true
-      syncLastPulledAt.value = response.lastPulledAt ?? null
       privacyNoticeAcked.value = response.privacyNoticeAcked
       syncStatusKnown.value = true
       syncStatusState.value = 'ready'
+      void loadSyncRuntime()
     } catch {
       syncStatusError.value = t('settings_error_sync_status')
       syncStatusState.value = 'error'
@@ -2007,25 +2043,33 @@ export function useSettingsPage() {
       showToastError(t('settings_error_sync_pro_required'))
       return
     }
+    if (savingSync.value) {
+      return
+    }
 
+    // 隐私未确认：不乐观翻转，先弹窗；确认后 executePrivacySyncEnable 再翻
+    if (nextValue && !privacyNoticeAcked.value) {
+      pendingSyncEnable.value = nextValue
+      confirmDialogError.value = ''
+      privacySyncConsentChecked.value = false
+      confirmDialogAction.value = 'privacy_sync'
+      return
+    }
+
+    const previous = syncEnabled.value
+    syncEnabled.value = nextValue
     savingSync.value = true
     try {
-      if (nextValue && !privacyNoticeAcked.value) {
-        pendingSyncEnable.value = nextValue
-        confirmDialogError.value = ''
-        privacySyncConsentChecked.value = false
-        confirmDialogAction.value = 'privacy_sync'
-        return
-      }
-
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
+        syncEnabled.value = previous
         showToastError(tAccountSyncError(response.errorCode))
         return
       }
       syncEnabled.value = response.syncPrefs.enabled
       await refreshSyncStatus()
     } catch {
+      syncEnabled.value = previous
       showToastError(t('settings_error_sync_prefs'))
     } finally {
       savingSync.value = false
@@ -2206,6 +2250,7 @@ export function useSettingsPage() {
     const continueSignOut = pendingSignOutAfterSyncEnable.value
 
     savingSync.value = true
+    const previous = syncEnabled.value
     try {
       const ack = await ackPrivacyNotice()
       if (!ack.ok) {
@@ -2214,8 +2259,11 @@ export function useSettingsPage() {
       }
       privacyNoticeAcked.value = true
 
+      // 确认后才乐观翻转并执行开启
+      syncEnabled.value = nextValue
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
+        syncEnabled.value = previous
         confirmDialogError.value = tAccountSyncError(response.errorCode)
         return false
       }
@@ -2228,6 +2276,7 @@ export function useSettingsPage() {
       }
       return true
     } catch {
+      syncEnabled.value = previous
       confirmDialogError.value = t('settings_error_sync_prefs')
       return false
     } finally {
@@ -2516,6 +2565,7 @@ export function useSettingsPage() {
             ? `${tAccountSyncError(response.errorCode)}（${response.error}）`
             : tAccountSyncError(response.errorCode)
         )
+        void loadSyncRuntime()
         return
       }
       showToastSuccess(
@@ -2528,8 +2578,27 @@ export function useSettingsPage() {
           ? t('settings_error_sync_incremental')
           : t('settings_error_sync_incremental_offline')
       )
+      void loadSyncRuntime()
     } finally {
       runningIncrementalSync.value = false
+    }
+  }
+
+  /** 状态行 refresh icon：running 时无操作；否则等价立即同步。 */
+  function handleSyncStatusRefreshClick() {
+    if (syncIconSpinning.value) {
+      return
+    }
+    void handleRunIncrementalSync()
+  }
+
+  /** 读 sync_runtime；首读失败不猜测值（known 保持 false）。 */
+  async function loadSyncRuntime(): Promise<void> {
+    try {
+      syncRuntime.value = await getSyncRuntime()
+      syncRuntimeKnown.value = true
+    } catch {
+      // 未知态：文字位留空槽
     }
   }
 
@@ -2566,6 +2635,8 @@ export function useSettingsPage() {
     localOnlyPreferenceCount.value = 0
     readyImageCount.value = 0
     hasClearableLocalResidue.value = false
+    syncRuntime.value = { state: 'idle' }
+    syncRuntimeKnown.value = true
     subscriptionIsPro.value = false
     subscriptionSnapshot.value = null
     subscriptionKnown.value = true
@@ -2825,6 +2896,7 @@ export function useSettingsPage() {
   /** 取消登录态 / 官网 UI 桥 storage 订阅。 */
   let stopWatchAuthSession: (() => void) | null = null
   let stopWatchWebsiteAuthUi: (() => void) | null = null
+  let stopWatchSyncRuntime: (() => void) | null = null
 
   /**
    * 深链 hash：
@@ -2961,6 +3033,10 @@ export function useSettingsPage() {
       // 官网登录态变化时触发 SW 被动接通检查，结果经 watchAuthSessionStorage 回流刷新
       void fetchAuthState().catch(() => undefined)
     })
+    stopWatchSyncRuntime = watchSyncRuntimeStorage(() => {
+      void loadSyncRuntime()
+    })
+    void loadSyncRuntime()
     window.addEventListener('popstate', handlePopState)
     window.addEventListener('hashchange', handleHashChange)
     document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
@@ -2975,6 +3051,8 @@ export function useSettingsPage() {
     stopWatchAuthSession = null
     stopWatchWebsiteAuthUi?.()
     stopWatchWebsiteAuthUi = null
+    stopWatchSyncRuntime?.()
+    stopWatchSyncRuntime = null
     stopBookmarkImportPolling()
     stopBehaviorImportPolling()
     if (behaviorClearDoneTimer !== null) {
@@ -3179,7 +3257,11 @@ export function useSettingsPage() {
     behaviorClearDone,
     behaviorImportStatusCopy,
     showBehaviorImportProgress,
-    syncProgressSlot,
+    syncStatusView,
+    syncIconSpinning,
+    syncRuntimeKnown,
+    syncLastCompletedAtLabel,
+    handleSyncStatusRefreshClick,
     savingMcpReadOnly,
     savingRecallOutcomeSoftAdjust,
     savingDualThreadLocalLearning,
@@ -3241,7 +3323,6 @@ export function useSettingsPage() {
     syncAccountOwnerCount,
     syncActiveSectionToUrl,
     syncEnabled,
-    syncLastPulledAt,
     syncLocalCount,
     syncLocalProfileOwnerCount,
     syncRemoteCount,

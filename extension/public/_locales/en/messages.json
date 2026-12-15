@@ -2118,9 +2118,6 @@
   "settings_sync_toggle": {
     "message": "Sync memories to the cloud"
   },
-  "settings_sync_working": {
-    "message": "Updating sync…"
-  },
   "settings_sync_now": {
     "message": "Sync now"
   },
@@ -2145,6 +2142,12 @@
         "content": "$1"
       }
     }
+  },
+  "settings_sync_status_failed": {
+    "message": "Sync failed. Click the icon to retry."
+  },
+  "settings_sync_never": {
+    "message": "Not synced yet"
   },
   "settings_error_sync_incremental": {
     "message": "Incremental sync failed"

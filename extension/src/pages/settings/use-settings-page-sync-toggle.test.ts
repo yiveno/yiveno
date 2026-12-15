@@ -1,0 +1,282 @@
+/**
+ * 同步开关乐观翻转：立即翻转；失败回滚；隐私未确认不翻转。
+ */
+import { effectScope, type EffectScope } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const fetchAuthStateMock = vi.hoisted(() => vi.fn())
+const fetchSyncStatusMock = vi.hoisted(() => vi.fn())
+const fetchSubscriptionStatusMock = vi.hoisted(() => vi.fn())
+const fetchUserSettingsMock = vi.hoisted(() => vi.fn())
+const fetchExtensionCommandsMock = vi.hoisted(() => vi.fn())
+const fetchChromeBookmarkImportStatusMock = vi.hoisted(() => vi.fn())
+const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
+const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
+const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
+const setSyncEnabledMock = vi.hoisted(() => vi.fn())
+const showToastErrorMock = vi.hoisted(() => vi.fn())
+const getSyncRuntimeMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/infrastructure/messaging/background-client', () => ({
+  ackPrivacyNotice: vi.fn(),
+  authSignIn: vi.fn(),
+  authSignOut: vi.fn(),
+  clearLocalMemory: vi.fn(),
+  clearLocalRecallAdaptation: vi.fn(),
+  deleteAccount: vi.fn(),
+  deleteCloudMemory: vi.fn(),
+  clearBehaviorHistoryMessage: vi.fn(),
+  ensureChromeBookmarksImportedMessage: vi.fn(),
+  fetchBehaviorHistoryImportStatus: (...args: unknown[]) =>
+    fetchBehaviorHistoryImportStatusMock(...args),
+  importBehaviorHistoryMessage: vi.fn(),
+  fetchAuthState: (...args: unknown[]) => fetchAuthStateMock(...args),
+  fetchChromeBookmarkImportStatus: (...args: unknown[]) =>
+    fetchChromeBookmarkImportStatusMock(...args),
+  fetchExtensionCommands: (...args: unknown[]) => fetchExtensionCommandsMock(...args),
+  fetchSubscriptionStatus: (...args: unknown[]) => fetchSubscriptionStatusMock(...args),
+  fetchSyncStatus: (...args: unknown[]) => fetchSyncStatusMock(...args),
+  fetchUserSettings: (...args: unknown[]) => fetchUserSettingsMock(...args),
+  listMemoryItems: vi.fn(),
+  listAccountDevices: vi.fn(async () => ({ ok: true, devices: [], currentDeviceId: null })),
+  renameAccountDevice: vi.fn(),
+  revokeAccountDevice: vi.fn(),
+  createBillingPortalSession: vi.fn(),
+  openChromeShortcutsPage: vi.fn(),
+  fetchAiHostedQuota: (...args: unknown[]) => fetchAiHostedQuotaMock(...args),
+  fetchDualThreadLearningStatus: vi.fn(async () => ({ ok: false })),
+  deleteDualThreadContributedSketches: vi.fn(),
+  setSyncEnabled: (...args: unknown[]) => setSyncEnabledMock(...args),
+  setMcpReadOnly: vi.fn(),
+  runIncrementalMemorySync: vi.fn(),
+  updateUserSettings: vi.fn(),
+  importLocalMemory: vi.fn(),
+  fetchLoginMigrationStatus: (...args: unknown[]) => fetchLoginMigrationStatusMock(...args),
+  resolveLoginMigration: vi.fn()
+}))
+
+vi.mock('@/infrastructure/i18n/t', () => ({
+  t: (key: string, substitutions?: string[]) =>
+    substitutions?.length ? `${key}:${substitutions.join(',')}` : key
+}))
+
+vi.mock('@/infrastructure/i18n/background-error', () => ({
+  formatAccountDevicesError: (input: { errorCode: string; error?: string }) =>
+    input.error ? `${input.errorCode}:${input.error}` : input.errorCode,
+  tAccountSyncError: (code: string) => code,
+  tChromeBookmarkImportError: (code: string) => code,
+  tCommandsError: (code: string) => code,
+  tImportError: (code: string) => code,
+  tLocalMemoryImportError: (code: string) => code,
+  tSettingsError: (code: string) => code
+}))
+
+vi.mock('@/infrastructure/ui/use-app-toast', () => ({
+  useAppToast: () => ({
+    success: vi.fn(),
+    error: showToastErrorMock
+  })
+}))
+
+vi.mock('@/infrastructure/auth/watch-auth-session-storage', () => ({
+  watchAuthSessionStorage: () => () => {}
+}))
+
+vi.mock('@/infrastructure/auth/watch-website-auth-ui-storage', () => ({
+  watchWebsiteAuthUiStorage: () => () => {}
+}))
+
+vi.mock('@/infrastructure/auth/website-auth-ui-storage', () => ({
+  readWebsiteAuthUiState: vi.fn(async () => null)
+}))
+
+vi.mock('@/infrastructure/browser/browser-online', () => ({
+  readBrowserOnline: () => true
+}))
+
+vi.mock('@/infrastructure/browser/website-page', () => ({
+  getWebsiteBaseUrl: () => 'https://yiveno.com'
+}))
+
+vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
+  getSyncRuntime: (...args: unknown[]) => getSyncRuntimeMock(...args),
+  patchSyncRuntime: vi.fn(),
+  setSyncRuntime: vi.fn(),
+  resetSyncRuntimeToDefault: vi.fn(),
+  watchSyncRuntimeStorage: () => () => {}
+}))
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  getSyncPrefs: vi.fn(async () => ({ enabled: false }))
+}))
+
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: vi.fn(async () => ({
+    deviceToken: 'ydt_' + 'a'.repeat(64),
+    deviceId: '33333333-3333-4333-8333-333333333333',
+    userId: '22222222-2222-4222-8222-222222222222',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    email: 'a@example.com',
+    displayName: 'A'
+  })),
+  clearDeviceSession: vi.fn(),
+  setDeviceSession: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/trial-token-session-service', () => ({
+  getTrialTokenSession: vi.fn(async () => null)
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  getSubscriptionSnapshot: vi.fn(async () => ({
+    isPro: true,
+    fetchedAt: new Date().toISOString(),
+    tier: 'pro'
+  }))
+}))
+
+vi.mock('@/infrastructure/settings/user-settings-service', () => ({
+  getUserSettings: vi.fn(async () => ({
+    selectionToolbarActions: [],
+    voiceRecallOpenEnabled: false,
+    captureEchoEnabled: false,
+    voiceResultNotificationEnabled: false,
+    chromeBookmarkSyncEnabled: false,
+    aiFeaturesEnabled: true,
+    contentExtractEnabled: true,
+    linkStatusSweepEnabled: false
+  }))
+}))
+
+import { useSettingsPage } from '@/pages/settings/use-settings-page'
+
+type Harness = {
+  api: ReturnType<typeof useSettingsPage>
+  scope: EffectScope
+}
+
+function mountPage(): Harness {
+  const scope = effectScope()
+  const api = scope.run(() => useSettingsPage())!
+  return { api, scope }
+}
+
+describe('handleSyncToggle 乐观翻转', () => {
+  let harness: Harness | null = null
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('chrome', {
+      runtime: { id: 'ext-sync-toggle' },
+      storage: { onChanged: { addListener: vi.fn(), removeListener: vi.fn() } }
+    })
+    getSyncRuntimeMock.mockResolvedValue({ state: 'idle' })
+    fetchAuthStateMock.mockResolvedValue({
+      ok: true,
+      signedIn: true,
+      email: 'a@example.com',
+      displayName: 'A',
+      syncPrefs: { enabled: false },
+      binding: { accountId: '22222222-2222-4222-8222-222222222222' },
+      hasInstallTrialToken: false
+    })
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: false,
+      localCount: 0,
+      accountOwnerCount: 0,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      pendingPushCount: 0,
+      localSyncableCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+    })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      isPro: true,
+      snapshot: { isPro: true, fetchedAt: new Date().toISOString(), tier: 'pro' }
+    })
+    fetchUserSettingsMock.mockResolvedValue({ ok: true, settings: {} })
+    fetchExtensionCommandsMock.mockResolvedValue({ ok: true, commands: [] })
+    fetchChromeBookmarkImportStatusMock.mockResolvedValue({ ok: true, state: null })
+    fetchBehaviorHistoryImportStatusMock.mockResolvedValue({ ok: true, state: null })
+    fetchLoginMigrationStatusMock.mockResolvedValue({ ok: true, needsMigration: false })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: true })
+  })
+
+  afterEach(() => {
+    harness?.scope.stop()
+    harness = null
+  })
+
+  it('失败回滚到翻转前；成功保持开', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = true
+    api.syncEnabled.value = false
+
+    let resolveEnable: (value: unknown) => void = () => undefined
+    setSyncEnabledMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveEnable = resolve
+      })
+    )
+
+    const pending = api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(true)
+    expect(api.savingSync.value).toBe(true)
+    expect(api.syncIconSpinning.value).toBe(true)
+
+    resolveEnable({ ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED' })
+    await pending
+    expect(api.syncEnabled.value).toBe(false)
+    expect(showToastErrorMock).toHaveBeenCalled()
+    expect(api.savingSync.value).toBe(false)
+
+    setSyncEnabledMock.mockResolvedValue({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
+    })
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: true,
+      localCount: 0,
+      accountOwnerCount: 0,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      pendingPushCount: 0,
+      localSyncableCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+    })
+    await api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(true)
+  })
+
+  it('隐私未确认：不翻转，只开弹窗', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = false
+    api.syncEnabled.value = false
+
+    await api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(false)
+    expect(setSyncEnabledMock).not.toHaveBeenCalled()
+    expect(api.confirmDialogAction.value).toBe('privacy_sync')
+  })
+})
