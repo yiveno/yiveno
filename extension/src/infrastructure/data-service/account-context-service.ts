@@ -618,6 +618,8 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
   backgroundRefreshScheduled: boolean
 }> {
   const authRevalidate = options?.authRevalidate === true
+  // 入口代际：catch 回落前须判失效，禁止把 B 的信封交给 A 的旧调用方
+  const epochAtStart = getSessionEpoch()
   try {
     // authRevalidate 不进 paramKey：与订阅读共享 single-flight
     const result = await getAccountContextCoordinator().get({
@@ -641,6 +643,26 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
       backgroundRefreshScheduled: result.backgroundRefreshScheduled
     }
   } catch (error) {
+    // 非软失败：回落之前显式重抛（换号 / force 契约 / 401 / 403 anonymous）
+    if (!isSessionEpochCurrent(epochAtStart)) {
+      throw error
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    if (
+      message === 'session_generation_invalidated' ||
+      message === 'invalid_force_fresh_reason' ||
+      message === 'force_reason_not_allowed' ||
+      message.startsWith('unregistered_data_resource:')
+    ) {
+      throw error
+    }
+    if (
+      error instanceof AccountContextHttpError &&
+      (error.status === 401 || (error.status === 403 && error.code === 'anonymous_not_allowed'))
+    ) {
+      throw error
+    }
+
     // AUTH 路径：网络不确定抛错，不清登录、不回落旧信封冒充 valid
     if (authRevalidate) {
       throw error
@@ -674,17 +696,15 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
         }
       }
     }
-    // 普通软失败：匹配才回落
-    if (!(error instanceof AccountContextHttpError && error.status === 401)) {
-      const binding = await getAccountBinding()
-      const existing = await tryFallbackLocalContextEnvelope(binding?.accountId ?? null)
-      if (existing) {
-        return {
-          data: existing.data,
-          networked: false,
-          envelope: existing,
-          backgroundRefreshScheduled: false
-        }
+    // 普通软失败：匹配才回落（401 已在上方重抛）
+    const binding = await getAccountBinding()
+    const existing = await tryFallbackLocalContextEnvelope(binding?.accountId ?? null)
+    if (existing) {
+      return {
+        data: existing.data,
+        networked: false,
+        envelope: existing,
+        backgroundRefreshScheduled: false
       }
     }
     throw error

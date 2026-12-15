@@ -315,6 +315,80 @@ describe('account-context-service', () => {
     )
   })
 
+  it('本地已有合法新鲜信封时 force 缺 reason / 非法 reason 仍 reject 不回落', async () => {
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const before = storage.get('yiveno.data.account.context') as {
+      data: AccountContextData
+      fetchedAtMs: number
+    }
+    expect(before.data.preferredName).toBe('奇文')
+    fetchAccountContextMock.mockClear()
+
+    await expect(resolveAccountContext({ force: true })).rejects.toThrow(
+      /invalid_force_fresh_reason/
+    )
+    await expect(
+      resolveAccountContext({
+        force: true,
+        forceReason: 'not_a_real_force_reason' as never
+      })
+    ).rejects.toThrow(/invalid_force_fresh_reason/)
+    expect(fetchAccountContextMock).not.toHaveBeenCalled()
+    // 不得把本地信封冒充 force 成功返回
+    const after = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    expect(after.fetchedAtMs).toBe(before.fetchedAtMs)
+  })
+
+  it('换号 A→B 且 B 已有本地信封时，A 在途必须 reject 不得返回 B 信封', async () => {
+    const accountB = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    storage.set(
+      'yiveno.data.account.context',
+      makeCacheEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: accountB,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now(),
+        data: okContext({
+          identity: { valid: true, userId: accountB },
+          preferredName: '账号B'
+        })
+      })
+    )
+    let resolveFetch!: (v: AccountContextData) => void
+    fetchAccountContextMock.mockImplementation(
+      () =>
+        new Promise<AccountContextData>(resolve => {
+          resolveFetch = resolve
+        })
+    )
+    const pendingA = resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    await vi.waitFor(() => expect(fetchAccountContextMock).toHaveBeenCalled())
+    bumpSessionEpoch('account_switch')
+    getAccountBindingMock.mockResolvedValue({
+      accountId: accountB,
+      boundAt: '2026-01-02T00:00:00.000Z'
+    })
+    resolveFetch(okContext({ preferredName: '账号A远端' }))
+    await expect(pendingA).rejects.toThrow(/session_generation_invalidated/)
+  })
+
+  it('403 anonymous_not_allowed 不回落旧信封', async () => {
+    fetchAccountContextMock.mockResolvedValueOnce(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    expect(
+      (storage.get('yiveno.data.account.context') as { data: AccountContextData }).data
+        .preferredName
+    ).toBe('奇文')
+
+    fetchAccountContextMock.mockRejectedValueOnce(
+      new AccountContextHttpError(403, 'anonymous_not_allowed')
+    )
+    await expect(
+      resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    ).rejects.toMatchObject({ status: 403, code: 'anonymous_not_allowed' })
+  })
+
   it('退避窗内普通路径沿用本地；authRevalidate 抛错', async () => {
     fetchAccountContextMock.mockResolvedValue(okContext())
     await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })

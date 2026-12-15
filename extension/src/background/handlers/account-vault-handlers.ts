@@ -36,6 +36,7 @@ import { createFreeSubscriptionSnapshot } from '@/core/identity/subscription-sna
 import { parseForceFreshReason } from '@/core/data-service/force-fresh-reason'
 import { resolveAccountContext } from '@/infrastructure/data-service/account-context-service'
 import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
+import { getSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   ackCurrentPrivacyNotice,
@@ -466,6 +467,33 @@ export async function handleGetSubscriptionStatus(payload?: {
       ...(forceReason ? { forceReason } : {}),
       hasVisibleSubscriber: true
     })
+    // 订阅字段失败：禁止用 context 信封时间 / Date.now() 冒充新鲜；只认持久化订阅 fetchedAt
+    if (resolved.data.subscriptionError) {
+      const persisted = await getSubscriptionSnapshot()
+      if (!persisted) {
+        flowFail('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
+          error: resolved.data.subscriptionError
+        })
+        return {
+          ok: false,
+          errorCode: 'SUBSCRIPTION_STATUS_FAILED',
+          error: resolved.data.subscriptionError
+        }
+      }
+      const urls = buildSubscriptionUrls(binding?.accountId ?? null)
+      flowOk('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
+        isPro: persisted.isPro,
+        tier: persisted.tier,
+        networked: resolved.networked,
+        subscriptionError: resolved.data.subscriptionError
+      })
+      return {
+        ok: true,
+        snapshot: persisted,
+        upgradeUrl: urls.upgradeUrl,
+        manageUrl: urls.manageUrl
+      }
+    }
     const sub = resolved.data.subscription
     const snapshot = sub
       ? {
@@ -478,17 +506,6 @@ export async function handleGetSubscriptionStatus(payload?: {
           planId: sub.planId ?? null
         }
       : createFreeSubscriptionSnapshot()
-    // 订阅字段未知且曾失败：不把已确认身份打成 Free 展示给门禁——仍返回快照结构但带 error
-    if (sub === null && resolved.data.subscriptionError) {
-      flowFail('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
-        error: resolved.data.subscriptionError
-      })
-      return {
-        ok: false,
-        errorCode: 'SUBSCRIPTION_STATUS_FAILED',
-        error: resolved.data.subscriptionError
-      }
-    }
     const urls = buildSubscriptionUrls(binding?.accountId ?? null)
     flowOk('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
       isPro: snapshot.isPro,
