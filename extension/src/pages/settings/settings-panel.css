@@ -1096,7 +1096,7 @@ button.settings-privacy-banner__link {
       (var(--text-caption) * var(--leading-snug))
   );
   margin: 0;
-  padding: 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   border: none;
   text-align: left;
   text-decoration: none;
