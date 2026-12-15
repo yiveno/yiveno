@@ -199,14 +199,15 @@ export function useResource<T = unknown>(
       hydrated.value = true
       return
     }
+    const seq = storageChangeSeq
     try {
       const scopeKey = await resolvePageScopeKeyFromLocal()
-      if (unmounted) {
+      if (unmounted || seq !== storageChangeSeq) {
         return
       }
       knownScopeKey = scopeKey
       const bag = await chrome.storage.local.get(storageKey)
-      if (unmounted) {
+      if (unmounted || seq !== storageChangeSeq) {
         return
       }
       const interpreted = interpretPageSnapshotEnvelope<T>({
@@ -216,6 +217,9 @@ export function useResource<T = unknown>(
         apiEnv: getDataServiceApiEnv(),
         nowMs: wallNowMs()
       })
+      if (unmounted || seq !== storageChangeSeq) {
+        return
+      }
       const { shouldBackgroundRefresh } = applyInterpretResult(
         interpreted,
         data,
@@ -231,7 +235,7 @@ export function useResource<T = unknown>(
         if (!(await mayBackgroundRefresh(resourceKey, scopeKey, entry.scope))) {
           return
         }
-        if (unmounted) {
+        if (unmounted || seq !== storageChangeSeq) {
           return
         }
         void refresh({ force: false })
@@ -241,7 +245,7 @@ export function useResource<T = unknown>(
         resourceKey,
         error: error instanceof Error ? error.message : String(error)
       })
-      if (!unmounted) {
+      if (!unmounted && seq === storageChangeSeq) {
         freshness.value = 'unknown'
         hydrated.value = true
       }
@@ -348,17 +352,18 @@ export function useResource<T = unknown>(
     if (!active || !hydrated.value) {
       return
     }
+    const seq = storageChangeSeq
     void (async () => {
       if (!entry || !storageKey) {
         return
       }
       const scopeKey = await resolvePageScopeKeyFromLocal()
-      if (unmounted) {
+      if (unmounted || seq !== storageChangeSeq) {
         return
       }
       knownScopeKey = scopeKey
       const bag = await chrome.storage.local.get(storageKey)
-      if (unmounted) {
+      if (unmounted || seq !== storageChangeSeq) {
         return
       }
       const interpreted = interpretPageSnapshotEnvelope<T>({
@@ -368,6 +373,9 @@ export function useResource<T = unknown>(
         apiEnv: getDataServiceApiEnv(),
         nowMs: wallNowMs()
       })
+      if (unmounted || seq !== storageChangeSeq) {
+        return
+      }
       const { shouldBackgroundRefresh } = applyInterpretResult(
         interpreted,
         data,
@@ -380,7 +388,7 @@ export function useResource<T = unknown>(
       if (!(await mayBackgroundRefresh(resourceKey, scopeKey, entry.scope))) {
         return
       }
-      if (unmounted || !isActive.value) {
+      if (unmounted || seq !== storageChangeSeq || !isActive.value) {
         return
       }
       void refresh({ force: false })

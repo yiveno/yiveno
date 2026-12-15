@@ -9,6 +9,7 @@ const getAccountBindingMock = vi.hoisted(() => vi.fn())
 const getDeviceSessionMock = vi.hoisted(() => vi.fn())
 const setDeviceSessionMock = vi.hoisted(() => vi.fn())
 const storage = vi.hoisted(() => new Map<string, unknown>())
+const sessionStorage = vi.hoisted(() => new Map<string, unknown>())
 
 vi.mock('@/infrastructure/data-service/account-context-api-client', async () => {
   const actual = await vi.importActual<
@@ -73,9 +74,23 @@ vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
 }))
 
 vi.mock('@/infrastructure/storage/chrome-storage-session', () => ({
-  readChromeStorageSession: vi.fn(async () => null),
-  writeChromeStorageSession: vi.fn(async () => undefined),
-  removeChromeStorageSession: vi.fn(async () => undefined)
+  readChromeStorageSession: async (
+    key: string,
+    schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } }
+  ) => {
+    const raw = sessionStorage.get(key)
+    if (raw === undefined) return null
+    const parsed = schema.safeParse(raw)
+    return parsed.success ? parsed.data : null
+  },
+  writeChromeStorageSession: async (key: string, value: unknown) => {
+    sessionStorage.set(key, value)
+  },
+  removeChromeStorageSession: async (key: string | string[]) => {
+    for (const k of Array.isArray(key) ? key : [key]) {
+      sessionStorage.delete(k)
+    }
+  }
 }))
 
 import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
@@ -83,6 +98,7 @@ import { makeCacheEnvelope } from '@/core/data-service/cache-envelope'
 import type { AccountContextData } from '@/core/data-service/account-context'
 import { SUBSCRIPTION_SNAPSHOT_STORAGE_KEY } from '@/core/identity/subscription-snapshot'
 import {
+  ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY,
   migrateLegacyAccountSnapshotsOnce,
   resetAccountContextCoordinatorForTests,
   resetLegacyAccountSnapshotMigrationForTests,
@@ -114,6 +130,7 @@ function okContext(overrides?: Partial<AccountContextData>): AccountContextData 
 describe('account-context-service', () => {
   beforeEach(() => {
     storage.clear()
+    sessionStorage.clear()
     resetSessionEpochForTests()
     resetAccountContextCoordinatorForTests()
     fetchAccountContextMock.mockReset()
@@ -298,6 +315,31 @@ describe('account-context-service', () => {
     )
   })
 
+  it('退避窗内普通路径沿用本地；authRevalidate 抛错', async () => {
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    // 超过 maxStale → 协调核必走 fetchRemote → 撞退避
+    envelope.fetchedAtMs = Date.now() - 8 * 24 * 60 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    sessionStorage.set(ACCOUNT_CONTEXT_BACKOFF_STORAGE_KEY, {
+      consecutiveFailures: 1,
+      nextRetryAtMs: Date.now() + 60_000,
+      reason: 'network'
+    })
+    resetAccountContextCoordinatorForTests()
+    fetchAccountContextMock.mockClear()
+
+    const soft = await resolveAccountContext({ hasVisibleSubscriber: false })
+    expect(soft.networked).toBe(false)
+    expect(fetchAccountContextMock).not.toHaveBeenCalled()
+
+    await expect(
+      resolveAccountContext({ authRevalidate: true, hasVisibleSubscriber: false })
+    ).rejects.toThrow(/account_context_backoff/)
+    expect(fetchAccountContextMock).not.toHaveBeenCalled()
+  })
+
   it('无 legacySub 迁移不产生 fresh 信封', async () => {
     resetLegacyAccountSnapshotMigrationForTests()
     storage.clear()
@@ -310,11 +352,64 @@ describe('account-context-service', () => {
     })
     await migrateLegacyAccountSnapshotsOnce()
     expect(storage.get('yiveno.data.account.context')).toBeUndefined()
+    expect(storage.get('yiveno.data.account.subscription')).toBeUndefined()
 
     fetchAccountContextMock.mockResolvedValue(okContext())
     const resolved = await resolveAccountContext()
     expect(resolved.networked).toBe(true)
     expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('5 分钟内 legacySub 只迁订阅：resolve 须走网络而非 fresh', async () => {
+    resetLegacyAccountSnapshotMigrationForTests()
+    storage.clear()
+    const recentMs = Date.now() - 60_000
+    storage.set(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, {
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date(recentMs).toISOString(),
+      planId: 'pro_monthly'
+    })
+    await migrateLegacyAccountSnapshotsOnce()
+    expect(storage.get('yiveno.data.account.context')).toBeUndefined()
+    const subEnv = storage.get('yiveno.data.account.subscription') as {
+      fetchedAtMs: number
+      data: { isPro: boolean }
+    }
+    expect(subEnv.data.isPro).toBe(true)
+    expect(subEnv.fetchedAtMs).toBe(recentMs)
+
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    const resolved = await resolveAccountContext()
+    expect(resolved.networked).toBe(true)
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('单侧缺失不迁入当前 scopeKey', async () => {
+    resetLegacyAccountSnapshotMigrationForTests()
+    storage.clear()
+    storage.set(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY, {
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString(),
+      planId: 'pro_monthly'
+    })
+    getAccountBindingMock.mockResolvedValue(null)
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      userId: accountId,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    })
+    await migrateLegacyAccountSnapshotsOnce()
+    expect(storage.get('yiveno.data.account.subscription')).toBeUndefined()
+    expect(storage.get('yiveno.data.account.context')).toBeUndefined()
   })
 
   it('假空串称呼不占位：无 preferredName 属性不写称呼信封', async () => {

@@ -592,6 +592,56 @@ describe('isProActiveFromSnapshot · staleness', () => {
     const staleFetchedAt = new Date(
       Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000
     ).toISOString()
+    const freshEnd = futureEnd()
+    const freshSnap = {
+      isPro: true,
+      tier: 'pro' as const,
+      status: 'active' as const,
+      currentPeriodEnd: freshEnd,
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString(),
+      planId: 'pro_monthly' as const
+    }
+    getSubscriptionSnapshotMock
+      .mockResolvedValueOnce({
+        isPro: true,
+        tier: 'pro',
+        status: 'active',
+        currentPeriodEnd: freshEnd,
+        cancelAtPeriodEnd: false,
+        fetchedAt: staleFetchedAt
+      })
+      // resolve 后只认持久化订阅快照自身的 fetchedAt
+      .mockResolvedValueOnce(freshSnap)
+    resolveAccountContextMock.mockResolvedValue({
+      data: {
+        identity: { valid: true, userId: 'acct-1' },
+        subscription: {
+          isPro: true,
+          tier: 'pro',
+          status: 'active',
+          currentPeriodEnd: freshEnd,
+          cancelAtPeriodEnd: false,
+          planId: 'pro_monthly'
+        },
+        subscriptionError: null,
+        preferredName: '',
+        preferredNameError: null
+      },
+      networked: true,
+      envelope: { fetchedAtMs: Date.now() }
+    })
+
+    await expect(isProActiveFromSnapshot()).resolves.toBe(true)
+    expect(resolveAccountContextMock).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, forceReason: 'sensitive_gate_check' })
+    )
+  })
+
+  it('快照超 7 天 + 订阅字段失败 → 保守 false（不认 context fetchedAt）', async () => {
+    const staleFetchedAt = new Date(
+      Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000
+    ).toISOString()
     getSubscriptionSnapshotMock.mockResolvedValue({
       isPro: true,
       tier: 'pro',
@@ -611,18 +661,16 @@ describe('isProActiveFromSnapshot · staleness', () => {
           cancelAtPeriodEnd: false,
           planId: 'pro_monthly'
         },
-        subscriptionError: null,
+        subscriptionError: 'subscription_status_failed',
         preferredName: '',
         preferredNameError: null
       },
       networked: true,
+      // 即便 context envelope 很新，字段失败也不得放行
       envelope: { fetchedAtMs: Date.now() }
     })
 
-    await expect(isProActiveFromSnapshot()).resolves.toBe(true)
-    expect(resolveAccountContextMock).toHaveBeenCalledWith(
-      expect.objectContaining({ force: true, forceReason: 'sensitive_gate_check' })
-    )
+    await expect(isProActiveFromSnapshot()).resolves.toBe(false)
   })
 
   it('快照超 7 天 + context 刷新失败 → 保守 Free', async () => {
@@ -642,14 +690,24 @@ describe('isProActiveFromSnapshot · staleness', () => {
   })
 
   it('无 fetchedAt 的旧快照 → 按未知处理（不崩，强制 context 刷新）', async () => {
-    getSubscriptionSnapshotMock.mockResolvedValue({
-      isPro: true,
-      tier: 'pro',
-      status: 'active',
-      currentPeriodEnd: futureEnd(),
-      cancelAtPeriodEnd: false,
-      fetchedAt: undefined
-    } as never)
+    getSubscriptionSnapshotMock
+      .mockResolvedValueOnce({
+        isPro: true,
+        tier: 'pro',
+        status: 'active',
+        currentPeriodEnd: futureEnd(),
+        cancelAtPeriodEnd: false,
+        fetchedAt: undefined
+      } as never)
+      .mockResolvedValueOnce({
+        isPro: false,
+        tier: 'free',
+        status: 'inactive',
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        fetchedAt: new Date().toISOString(),
+        planId: null
+      })
     resolveAccountContextMock.mockResolvedValue({
       data: {
         identity: { valid: true, userId: 'acct-1' },

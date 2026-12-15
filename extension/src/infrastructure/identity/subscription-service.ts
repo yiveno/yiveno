@@ -107,23 +107,23 @@ export async function isProActiveFromSnapshot(): Promise<boolean> {
         forceReason: 'sensitive_gate_check',
         hasVisibleSubscriber: false
       })
-      const sub = resolved.data.subscription
-      if (!sub) {
+      // 订阅字段失败 → 不冒充新鲜 Pro
+      if (resolved.data.subscriptionError != null) {
         return false
       }
-      snapshot = {
-        isPro: sub.isPro,
-        tier: sub.tier,
-        status: sub.status,
-        currentPeriodEnd: sub.currentPeriodEnd,
-        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-        fetchedAt: new Date(resolved.envelope.fetchedAtMs).toISOString(),
-        planId: sub.planId ?? null
+      if (!resolved.data.subscription) {
+        return false
       }
+      // 只认持久化订阅快照自身的 fetchedAt，禁止用 context envelope 的 fetchedAtMs 冒充
+      const persisted = await getSubscriptionSnapshot()
+      if (!persisted) {
+        return false
+      }
+      snapshot = persisted
     } catch {
       return false
     }
-    // 网络失败路径会沿用旧快照；仍不新鲜则按未知 → Free
+    // 字段失败保留旧订阅时 fetchedAt 仍旧 → 不新鲜则保守 Free
     if (!isSubscriptionSnapshotFresh(snapshot)) {
       return false
     }

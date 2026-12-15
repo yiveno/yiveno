@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const fetchMock = vi.fn()
 globalThis.fetch = fetchMock as unknown as typeof fetch
 
+const scheduleHostedQuotaActionBackfillMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/infrastructure/data-service/schedule-hosted-quota-backfill', () => ({
+  scheduleHostedQuotaActionBackfill: (...args: unknown[]) =>
+    scheduleHostedQuotaActionBackfillMock(...args)
+}))
+
 import {
   clearEmbedCacheForTests,
   requestWorkerEmbeddings,
@@ -37,6 +44,7 @@ describe('requestWorkerEmbeddings · 缓存行为（A2）', () => {
   beforeEach(() => {
     clearEmbedCacheForTests()
     fetchMock.mockReset()
+    scheduleHostedQuotaActionBackfillMock.mockReset()
   })
 
   afterEach(() => {
@@ -142,6 +150,40 @@ describe('requestWorkerEmbeddings · 缓存行为（A2）', () => {
     })
   })
 
+  it('正式账号 embed 429：顶层 used/limit 零 hosted 配额回填', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: 'quota_exceeded',
+          tier: 'free',
+          used: 100,
+          limit: 100,
+          remaining: 0
+        }),
+        { status: 429, headers: { 'content-type': 'application/json' } }
+      )
+    )
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toBeInstanceOf(WorkerApiError)
+    expect(scheduleHostedQuotaActionBackfillMock).not.toHaveBeenCalled()
+  })
+
+  it('试用 embed 429：tier=trial 才回填', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: 'quota_exceeded',
+          tier: 'trial',
+          used: 30,
+          limit: 30,
+          remaining: 0
+        }),
+        { status: 429, headers: { 'content-type': 'application/json' } }
+      )
+    )
+    await expect(requestWorkerEmbeddings(TOKEN, [TEXT])).rejects.toBeInstanceOf(WorkerApiError)
+    expect(scheduleHostedQuotaActionBackfillMock).toHaveBeenCalledTimes(1)
+  })
+
   it('不同 token 隔离缓存：tokenA 的命中不污染 tokenB', async () => {
     fetchMock.mockResolvedValueOnce(okResponse([VECTOR]))
     await requestWorkerEmbeddings(TOKEN, [TEXT])
@@ -187,6 +229,7 @@ describe('requestWorkerEmbeddings · 瞬时失败日志级别', () => {
   beforeEach(() => {
     clearEmbedCacheForTests()
     fetchMock.mockReset()
+    scheduleHostedQuotaActionBackfillMock.mockReset()
   })
 
   afterEach(() => {

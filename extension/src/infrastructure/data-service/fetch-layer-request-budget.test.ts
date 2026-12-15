@@ -206,6 +206,47 @@ describe('fetch 层请求预算 · context + quota', () => {
     expect(countFetch('/api/ai/hosted/quota')).toBe(1)
   })
 
+  it('authRevalidate 与普通 resolve 过期并发：fetch 等于 1', async () => {
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    expect(countFetch('/api/account/context')).toBe(1)
+
+    // 超过 maxStale → 两路都必须联网；不得因 authRevalidate 拆成两次
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = Date.now() - 8 * 24 * 60 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    resetAccountContextCoordinatorForTests()
+
+    let releaseFetch!: () => void
+    const gate = new Promise<void>(resolve => {
+      releaseFetch = resolve
+    })
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>
+    const originalImpl = fetchMock.getMockImplementation() as
+      ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | undefined
+    if (!originalImpl) {
+      throw new Error('fetch mock implementation missing')
+    }
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.includes('/api/account/context')) {
+        await gate
+      }
+      return originalImpl(input, init)
+    })
+
+    const authPath = resolveAccountContext({
+      authRevalidate: true,
+      hasVisibleSubscriber: false
+    })
+    const normalPath = resolveAccountContext({ hasVisibleSubscriber: true })
+    // 初始 1 + 共享在途 1；两路不得拆成两次
+    await vi.waitFor(() => expect(countFetch('/api/account/context')).toBe(2))
+    releaseFetch()
+    await Promise.all([authPath, normalPath])
+    expect(countFetch('/api/account/context')).toBe(2)
+  })
+
   it('页面侧预算对齐：热读 0；删除不拉；隐藏切可见未过期 0、过期 1', async () => {
     // header 首帧热快照
     storage.set(

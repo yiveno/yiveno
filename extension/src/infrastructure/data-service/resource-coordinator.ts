@@ -17,10 +17,8 @@ import { getDataServiceApiEnv } from '@/infrastructure/data-service/api-env'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type CoordinatorFetchParams = {
-  /** 可选查询参数指纹（如 reconcile） */
+  /** 可选查询参数指纹（如 reconcile；影响 HTTP 时保留隔离） */
   reconcile?: boolean
-  /** AUTH 路径：网络不确定不回落旧信封 */
-  authRevalidate?: boolean
 }
 
 export type CoordinatorGetOptions = {
@@ -59,11 +57,8 @@ type Fetcher<T> = (input: {
 type Reader<T> = () => Promise<CacheEnvelope<T> | null>
 
 function paramKeyOf(params?: CoordinatorFetchParams): string {
-  const parts = [
-    params?.reconcile ? 'reconcile=1' : 'reconcile=0',
-    params?.authRevalidate ? 'auth=1' : 'auth=0'
-  ]
-  return parts.join('&')
+  // authRevalidate 不进指纹：AUTH / SUB / PREFERRED_NAME 共享同一 single-flight
+  return params?.reconcile ? 'reconcile=1' : 'reconcile=0'
 }
 
 /**

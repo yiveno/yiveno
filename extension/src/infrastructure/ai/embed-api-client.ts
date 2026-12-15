@@ -66,20 +66,30 @@ function isEmbedApiEnvelope(body: unknown): body is EmbedApiEnvelope {
 }
 
 /**
- * 是否调度 hosted LLM 配额回填。
- * - 顶层含完整 `quota` 对象（试用成功路径），或
- * - 429 且顶层 `tier === 'trial'`
- * 正式账号 embed 的 `data.quota`（日配额）不触发。
+ * 200 成功路径：仅顶层存在完整 hosted quota 且 tier=trial、monthKey 为字符串时回填。
+ * 正式账号 embed 的顶层 used/limit 或 data.quota 日配额不触发。
  */
-function shouldScheduleHostedQuotaBackfillFromEmbed(body: unknown): boolean {
+function shouldBackfillHostedQuotaOnEmbedOk(body: unknown): boolean {
   if (typeof body !== 'object' || body === null) {
     return false
   }
   const record = body as Record<string, unknown>
-  if (typeof record.quota === 'object' && record.quota !== null) {
-    return true
+  const quota = record.quota
+  if (typeof quota !== 'object' || quota === null) {
+    return false
   }
-  return record.tier === 'trial'
+  const q = quota as Record<string, unknown>
+  return q.tier === 'trial' && typeof q.monthKey === 'string'
+}
+
+/**
+ * 429 路径：仅顶层 tier=trial 时回填；正式账号顶层 used/limit 不触发。
+ */
+function shouldBackfillHostedQuotaOnEmbed429(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) {
+    return false
+  }
+  return (body as Record<string, unknown>).tier === 'trial'
 }
 
 /** A2：缓存 TTL（5min）。超出后视同失效。 */
@@ -242,8 +252,8 @@ export async function requestWorkerEmbeddings(
       body = null
     }
     if (!response.ok) {
-      // 仅 429 且顶层 tier=trial 时校准 hosted LLM 配额；正式账号 embed 不触发回填
-      if (response.status === 429 && shouldScheduleHostedQuotaBackfillFromEmbed(body)) {
+      // 429 仅 trial 回填；正式账号顶层 used/limit 不触发
+      if (response.status === 429 && shouldBackfillHostedQuotaOnEmbed429(body)) {
         scheduleHostedQuotaActionBackfill(body, epochAtStart)
       }
       throw parseWorkerErrorResponse(response, body, url)
@@ -251,8 +261,8 @@ export async function requestWorkerEmbeddings(
     if (!isEmbedApiEnvelope(body)) {
       throw invalidResponseFetchFailure(url, response.status, 'invalid_embed_response')
     }
-    // 仅顶层含完整 hosted quota 对象时回填（试用路径）；正式账号 data.quota 为 embed 日配额，不触发
-    if (shouldScheduleHostedQuotaBackfillFromEmbed(body)) {
+    // 200：仅顶层完整 trial quota（含 monthKey）回填
+    if (shouldBackfillHostedQuotaOnEmbedOk(body)) {
       scheduleHostedQuotaActionBackfill(body, epochAtStart)
     }
 

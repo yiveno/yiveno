@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import {
   AccountContextDataSchema,
+  AccountContextSubscriptionSchema,
   PreferredNameSnapshotSchema,
   type AccountContextData,
   type AccountContextSubscription,
@@ -121,8 +122,8 @@ async function writeContextBackoff(
 
 /**
  * 一次性：旧订阅快照 / device_session.preferredName → 新信封。
- * 仅在存在真实旧数据时迁入对应派生键；无 legacySub 时不得合成 account.context。
- * 残缺迁移信封 fetchedAtMs 置 0 永不命中 fresh。
+ * 仅当 binding 与 device 均存在且 accountId === userId 时迁移；
+ * 只迁入 account.subscription（及称呼派生键），不得合成残缺 account.context。
  */
 export async function migrateLegacyAccountSnapshotsOnce(): Promise<void> {
   if (legacyMigrationDone) {
@@ -137,8 +138,11 @@ export async function migrateLegacyAccountSnapshotsOnce(): Promise<void> {
     const apiEnv = getDataServiceApiEnv()
     const binding = await getAccountBinding()
     const device = await getDeviceSession()
-    // binding.accountId 与 device.userId 必须一致，否则跳过迁移
-    if (binding && device && binding.accountId !== device.userId) {
+    // 单侧缺失 / 双空 / 账号不一致 → 整段跳过，不写入当前 scope
+    if (!binding || !device) {
+      return
+    }
+    if (binding.accountId !== device.userId) {
       logger.warn('DataService', '旧快照迁移跳过：binding 与 device 账号不一致', {
         bindingAccountId: binding.accountId,
         deviceUserId: device.userId
@@ -148,67 +152,48 @@ export async function migrateLegacyAccountSnapshotsOnce(): Promise<void> {
     if (!isSessionEpochCurrent(epochAtStart)) {
       return
     }
-    const scopeKey = binding?.accountId ?? 'signed_out'
-    const existingContext = await readMatchingLocalEnvelope({
-      resourceKey: 'account.context',
-      dataSchema: AccountContextDataSchema,
+    const scopeKey = binding.accountId
+    const existingSub = await readMatchingLocalEnvelope({
+      resourceKey: 'account.subscription',
+      dataSchema: AccountContextSubscriptionSchema,
       scopeKey,
       apiEnv
     })
 
-    if (!existingContext) {
+    if (!existingSub) {
       const legacySub = await readChromeStorageLocal(
         SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
         SubscriptionSnapshotSchema
       )
-      // 无 legacySub → 不得合成 account.context 信封
       if (legacySub) {
         const parsedFetched = Date.parse(legacySub.fetchedAt)
-        // 残缺 / 非法 fetchedAt → 0，永不命中 fresh
         const safeFetchedAt = Number.isFinite(parsedFetched) ? parsedFetched : 0
-        const data: AccountContextData = {
-          identity: {
-            valid: Boolean(device),
-            ...(device?.userId ? { userId: device.userId } : {})
-          },
-          subscription: {
-            isPro: legacySub.isPro,
-            tier: legacySub.tier,
-            status: legacySub.status,
-            currentPeriodEnd: legacySub.currentPeriodEnd,
-            cancelAtPeriodEnd: legacySub.cancelAtPeriodEnd,
-            planId: legacySub.planId ?? null
-          },
-          subscriptionError: null,
-          preferredName: null,
-          preferredNameError: 'legacy_missing'
+        const subscription = {
+          isPro: legacySub.isPro,
+          tier: legacySub.tier,
+          status: legacySub.status,
+          currentPeriodEnd: legacySub.currentPeriodEnd,
+          cancelAtPeriodEnd: legacySub.cancelAtPeriodEnd,
+          planId: legacySub.planId ?? null
         }
         if (!isSessionEpochCurrent(epochAtStart)) {
           return
         }
-        await writeCacheEnvelope(
-          makeCacheEnvelope({
-            resourceKey: 'account.context',
-            scopeKey,
-            apiEnv,
-            fetchedAtMs: safeFetchedAt,
-            data
-          })
-        )
+        // 只迁订阅派生键；禁止合成 preferredNameError=legacy_missing 的残缺 context
         await writeCacheEnvelope(
           makeCacheEnvelope({
             resourceKey: 'account.subscription',
             scopeKey,
             apiEnv,
             fetchedAtMs: safeFetchedAt,
-            data: data.subscription!
+            data: subscription
           })
         )
       }
     }
 
     // 称呼：仅在 device 确含 preferredName 属性时迁移，禁止假空串占位
-    if (device && Object.prototype.hasOwnProperty.call(device, 'preferredName')) {
+    if (Object.prototype.hasOwnProperty.call(device, 'preferredName')) {
       if (!isSessionEpochCurrent(epochAtStart)) {
         return
       }
@@ -444,19 +429,16 @@ async function readLocalContextEnvelope(): Promise<CacheEnvelope<AccountContextD
   })
 }
 
-/** 处理 401 错误。 */
+/** 处理 401 错误：信封清理延后到 remap 队列复核仍是失效旧号之后。 */
 async function handleContext401(
   error: AccountContextHttpError,
   epochAtStart: number
 ): Promise<never> {
-  // 清账号信封
-  await clearAllAccountDataEnvelopes()
-  await removeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)
   const device = await getDeviceSession()
   const binding = await getAccountBinding()
   if (device && binding && isSessionEpochCurrent(epochAtStart)) {
     try {
-      // 串行队列 + token 复核；与 handoff 不交错；await 避免调用方二次入队竞态
+      // 串行队列内复核 token/binding；确认仍是旧号后才清信封（含兼容键）
       await enqueueDeviceInvalidRemap({
         deviceSession: device,
         accountId: binding.accountId,
@@ -467,39 +449,36 @@ async function handleContext401(
         error: remapError instanceof Error ? remapError.message : String(remapError)
       })
     }
+  } else {
+    // 无会话可复核：直接清残信封，避免脏缓存
+    await clearAllAccountDataEnvelopes()
+    await removeChromeStorageLocal(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY)
   }
   throw error
 }
 
-/** 拉取并持久化上下文信封。 */
+/**
+ * 拉取并持久化上下文信封（共享底层；不按 authRevalidate 分支）。
+ * 软失败一律抛错，由 resolveAccountContext 外层按调用方决定回落或再抛。
+ */
 async function fetchAndPersist(input: {
   force: boolean
   forceReason: ForceFreshReason | null
-  params: { reconcile?: boolean; authRevalidate?: boolean }
+  params: { reconcile?: boolean }
   epochAtStart: number
 }): Promise<CacheEnvelope<AccountContextData>> {
   void input.force
   void input.forceReason
-  const authRevalidate = input.params.authRevalidate === true
   const sessionCtx = await captureAccountSessionContext()
   if (!isSessionEpochCurrent(input.epochAtStart)) {
     throw new Error('session_generation_invalidated')
   }
 
-  // session 退避：连续 500/断网不每次三连
+  // session 退避：连续 500/断网不每次三连；抛给外层按调用方回落或再抛
   if (!input.force) {
     const backoff = await readContextBackoff()
     if (backoff && Date.now() < backoff.nextRetryAtMs) {
-      const existing = await readLocalContextEnvelope()
-      if (existing && !authRevalidate) {
-        logger.info('DataService', 'account.context 退避窗内沿用本地信封', {
-          nextRetryAtMs: backoff.nextRetryAtMs
-        })
-        return existing
-      }
-      if (authRevalidate) {
-        throw new AccountContextHttpError(503, 'account_context_backoff')
-      }
+      throw new AccountContextHttpError(503, 'account_context_backoff')
     }
   }
 
@@ -538,11 +517,7 @@ async function fetchAndPersist(input: {
       throw new AccountContextHttpError(401, 'identity_invalid')
     }
     await clearAccountContextBackoff()
-    const envelope = await persistContextEnvelopes(remote, sessionCtx, previous)
-    if (authRevalidate) {
-      await markAuthValidatedNow()
-    }
-    return envelope
+    return persistContextEnvelopes(remote, sessionCtx, previous)
   } catch (error) {
     if (error instanceof AccountContextHttpError && error.status === 401) {
       await handleContext401(error, input.epochAtStart)
@@ -588,28 +563,7 @@ async function fetchAndPersist(input: {
       })
     }
 
-    // AUTH 路径：网络不确定抛错，不清登录
-    if (authRevalidate) {
-      throw error
-    }
-
-    // 普通路径：异 scope/apiEnv 不得返还；匹配才回落
-    const existing = await readLocalContextEnvelope()
-    if (existing) {
-      const entry = getDataResourceCatalogEntry('account.context')
-      const freshness = classifyCacheEnvelope(existing, {
-        resourceKey: 'account.context',
-        scopeKey: sessionCtx.accountId ?? 'signed_out',
-        apiEnv: getDataServiceApiEnv(),
-        ...(entry ? { schemaVersion: entry.schemaVersion } : {})
-      })
-      if (freshness !== 'miss' && freshness !== 'expired') {
-        logger.warn('DataService', '拉取失败，沿用本地信封', {
-          fetchedAtMs: existing.fetchedAtMs
-        })
-        return existing
-      }
-    }
+    // 软失败抛给外层：authRevalidate 再抛；普通路径回落本地
     throw error
   }
 }
@@ -630,6 +584,32 @@ function getAccountContextCoordinator(): ResourceCoordinator<AccountContextData>
   return accountContextCoordinator
 }
 
+/**
+ * 尝试回落匹配的本地信封（普通路径软失败用；authRevalidate 不得走此分支）。
+ */
+async function tryFallbackLocalContextEnvelope(
+  accountId: string | null
+): Promise<CacheEnvelope<AccountContextData> | null> {
+  const existing = await readLocalContextEnvelope()
+  if (!existing) {
+    return null
+  }
+  const entry = getDataResourceCatalogEntry('account.context')
+  const freshness = classifyCacheEnvelope(existing, {
+    resourceKey: 'account.context',
+    scopeKey: accountId ?? 'signed_out',
+    apiEnv: getDataServiceApiEnv(),
+    ...(entry ? { schemaVersion: entry.schemaVersion } : {})
+  })
+  if (freshness === 'miss' || freshness === 'expired') {
+    return null
+  }
+  logger.warn('DataService', '拉取失败，沿用本地信封', {
+    fetchedAtMs: existing.fetchedAtMs
+  })
+  return existing
+}
+
 /** 统一读取 / 刷新账号上下文（过期合并为一次网络）。 */
 export async function resolveAccountContext(options?: AccountContextResolveOptions): Promise<{
   data: AccountContextData
@@ -637,22 +617,77 @@ export async function resolveAccountContext(options?: AccountContextResolveOptio
   envelope: CacheEnvelope<AccountContextData>
   backgroundRefreshScheduled: boolean
 }> {
-  const result = await getAccountContextCoordinator().get({
-    ...(options?.force ? { force: true as const } : {}),
-    ...(options?.forceReason ? { forceReason: options.forceReason } : {}),
-    params: {
-      reconcile: options?.reconcile === true,
-      ...(options?.authRevalidate ? { authRevalidate: true } : {})
-    },
-    ...(options?.hasVisibleSubscriber !== undefined
-      ? { hasVisibleSubscriber: options.hasVisibleSubscriber }
-      : {})
-  })
-  return {
-    data: result.envelope.data,
-    networked: result.networked,
-    envelope: result.envelope,
-    backgroundRefreshScheduled: result.backgroundRefreshScheduled
+  const authRevalidate = options?.authRevalidate === true
+  try {
+    // authRevalidate 不进 paramKey：与订阅读共享 single-flight
+    const result = await getAccountContextCoordinator().get({
+      ...(options?.force ? { force: true as const } : {}),
+      ...(options?.forceReason ? { forceReason: options.forceReason } : {}),
+      params: {
+        reconcile: options?.reconcile === true
+      },
+      ...(options?.hasVisibleSubscriber !== undefined
+        ? { hasVisibleSubscriber: options.hasVisibleSubscriber }
+        : {})
+    })
+    // AUTH 路径：成功联网刷新后打校验时间戳（共享 fetch 不负责此语义）
+    if (authRevalidate && result.networked) {
+      await markAuthValidatedNow()
+    }
+    return {
+      data: result.envelope.data,
+      networked: result.networked,
+      envelope: result.envelope,
+      backgroundRefreshScheduled: result.backgroundRefreshScheduled
+    }
+  } catch (error) {
+    // AUTH 路径：网络不确定抛错，不清登录、不回落旧信封冒充 valid
+    if (authRevalidate) {
+      throw error
+    }
+    // 退避窗：匹配 scope 的本地信封即可沿用（含 expired；与旧语义对齐）
+    if (
+      error instanceof AccountContextHttpError &&
+      error.status === 503 &&
+      error.code === 'account_context_backoff'
+    ) {
+      const binding = await getAccountBinding()
+      const existing = await readLocalContextEnvelope()
+      if (existing) {
+        const entry = getDataResourceCatalogEntry('account.context')
+        const freshness = classifyCacheEnvelope(existing, {
+          resourceKey: 'account.context',
+          scopeKey: binding?.accountId ?? 'signed_out',
+          apiEnv: getDataServiceApiEnv(),
+          ...(entry ? { schemaVersion: entry.schemaVersion } : {})
+        })
+        if (freshness !== 'miss') {
+          logger.info('DataService', 'account.context 退避窗内沿用本地信封', {
+            nextRetryAtMs: Date.now()
+          })
+          return {
+            data: existing.data,
+            networked: false,
+            envelope: existing,
+            backgroundRefreshScheduled: false
+          }
+        }
+      }
+    }
+    // 普通软失败：匹配才回落
+    if (!(error instanceof AccountContextHttpError && error.status === 401)) {
+      const binding = await getAccountBinding()
+      const existing = await tryFallbackLocalContextEnvelope(binding?.accountId ?? null)
+      if (existing) {
+        return {
+          data: existing.data,
+          networked: false,
+          envelope: existing,
+          backgroundRefreshScheduled: false
+        }
+      }
+    }
+    throw error
   }
 }
 

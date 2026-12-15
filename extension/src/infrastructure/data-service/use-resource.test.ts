@@ -313,28 +313,55 @@ describe('useResource', () => {
     expect(fetchSubscriptionStatusMock).not.toHaveBeenCalled()
   })
 
-  it('写后删乱序：较旧写不复活已删快照', async () => {
+  it('写后删乱序：await 期间删除后旧写不得复活', async () => {
     setSignedIn()
+    localStorageBag.set(CONTEXT_KEY, contextEnvelope(Date.now()))
     const m = mountResource('account.context', { active: true })
     mounts.push(m)
     await flush()
     fetchSubscriptionStatusMock.mockClear()
+    expect(m.api.data.value).not.toBeNull()
 
-    // 先到删除
-    emitStorageChange({
-      [CONTEXT_KEY]: { oldValue: contextEnvelope(Date.now()), newValue: undefined }
+    // 受控 deferred：卡住写事件的 scope 读，再派发删除
+    let releaseHold!: () => void
+    const hold = new Promise<void>(resolve => {
+      releaseHold = resolve
     })
-    // 后到较旧写（模拟乱序）
-    emitStorageChange({
-      [CONTEXT_KEY]: { oldValue: undefined, newValue: contextEnvelope(Date.now()) }
+    let holdNextGet = false
+    const getMock = chrome.storage.local.get as ReturnType<typeof vi.fn>
+    const previousGet = getMock.getMockImplementation() as
+      ((keys: string | string[]) => Promise<Record<string, unknown>>) | undefined
+    if (!previousGet) {
+      throw new Error('chrome.storage.local.get mock missing')
+    }
+    getMock.mockImplementation(async (keys: string | string[]) => {
+      if (holdNextGet) {
+        holdNextGet = false
+        await hold
+      }
+      return previousGet(keys)
     })
-    await flush()
-    // 单调序号：后到的写应生效；再删应压过
+
+    holdNextGet = true
+    const writeEnvelope = contextEnvelope(Date.now())
     emitStorageChange({
-      [CONTEXT_KEY]: { oldValue: contextEnvelope(Date.now()), newValue: undefined }
+      [CONTEXT_KEY]: { oldValue: undefined, newValue: writeEnvelope }
     })
-    await flush()
+    // 让写 handler 进入 await
+    await Promise.resolve()
+    await Promise.resolve()
+
+    emitStorageChange({
+      [CONTEXT_KEY]: { oldValue: writeEnvelope, newValue: undefined }
+    })
     expect(m.api.data.value).toBeNull()
+    expect(m.api.freshness.value).toBe('unknown')
+
+    releaseHold()
+    await flush()
+    // 删除后旧写完成不得复活
+    expect(m.api.data.value).toBeNull()
+    expect(m.api.freshness.value).toBe('unknown')
     expect(fetchSubscriptionStatusMock).not.toHaveBeenCalled()
   })
 
