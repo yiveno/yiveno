@@ -9,7 +9,6 @@
 import type { Env } from '../types/env'
 import type { AIHostedCompleteRequest } from '../types/ai'
 import { okJson, errorJson } from '../utils/response'
-import { resolveHostedModel } from '../config/ai-hosted'
 import { resolveHostedMaxTokensForTask, resolveHostedModelForTask } from '../config/ai-task-kind'
 import { isAiChatProviderConfigured } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
@@ -18,6 +17,11 @@ import {
   getHostedQuotaSnapshot,
   peekHostedQuota
 } from '../services/ai/usage-quota'
+import {
+  resolveHostedQuotaModelName,
+  toHostedQuotaPublicSummary,
+  toTrialHostedQuotaPublicSummary
+} from '../services/ai/hosted-quota-response'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
   commitTrialHostedQuota,
@@ -62,21 +66,24 @@ export async function handleHostedQuota(
     const snapshot = trialHostedSnapshotFromRecord(env, trial.trialRecord)
     const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
     return okJson(
-      {
-        model: resolveHostedModel(env),
-        tier: snapshot.tier,
-        used: snapshot.used,
-        limit: snapshot.limit,
-        remaining: snapshot.remaining,
-        dailyUsed: snapshot.dailyUsed,
-        dailyLimit: snapshot.dailyLimit,
-        dailyRemaining: snapshot.dailyRemaining,
-        monthKey: snapshot.monthKey,
-        resetsAt: snapshot.resetsAt,
-        embedUsed: embed.used,
-        embedLimit: embed.limit,
-        embedRemaining: embed.remaining
-      },
+      toTrialHostedQuotaPublicSummary({
+        model: resolveHostedQuotaModelName(env),
+        llm: {
+          tier: 'trial',
+          used: snapshot.used,
+          limit: snapshot.limit,
+          remaining: snapshot.remaining,
+          dailyUsed: snapshot.dailyUsed,
+          dailyLimit: snapshot.dailyLimit,
+          dailyRemaining: snapshot.dailyRemaining,
+          resetsAt: snapshot.resetsAt
+        },
+        embed: {
+          used: embed.used,
+          limit: embed.limit,
+          remaining: embed.remaining
+        }
+      }),
       origin
     )
   }
@@ -84,21 +91,7 @@ export async function handleHostedQuota(
   const isPro = await isActiveProUser(env, userId)
   const snapshot = await getHostedQuotaSnapshot(env, userId, { isPro })
 
-  return okJson(
-    {
-      model: resolveHostedModel(env),
-      tier: snapshot.tier,
-      used: snapshot.used,
-      limit: snapshot.limit,
-      remaining: snapshot.remaining,
-      dailyUsed: snapshot.dailyUsed,
-      dailyLimit: snapshot.dailyLimit,
-      dailyRemaining: snapshot.dailyRemaining,
-      monthKey: snapshot.monthKey,
-      resetsAt: snapshot.resetsAt
-    },
-    origin
-  )
+  return okJson(toHostedQuotaPublicSummary(snapshot, resolveHostedQuotaModelName(env)), origin)
 }
 
 /** 过滤后 messages 摘要（绝不记内容）。 */
@@ -243,9 +236,9 @@ export async function handleHostedComplete(
         used: quotaPeek.snapshot.used,
         limit: quotaPeek.snapshot.limit
       })
-      return errorJson(
-        {
-          error: 'quota_exceeded',
+      const exceeded = toTrialHostedQuotaPublicSummary({
+        model: resolveHostedQuotaModelName(env),
+        llm: {
           tier: 'trial',
           used: quotaPeek.snapshot.used,
           limit: quotaPeek.snapshot.limit,
@@ -254,6 +247,12 @@ export async function handleHostedComplete(
           dailyLimit: quotaPeek.snapshot.dailyLimit,
           dailyRemaining: quotaPeek.snapshot.dailyRemaining,
           resetsAt: null
+        }
+      })
+      return errorJson(
+        {
+          error: 'quota_exceeded',
+          ...exceeded
         },
         429,
         origin
@@ -284,6 +283,7 @@ export async function handleHostedComplete(
       })
 
       const snapshot = await commitTrialHostedQuota(env, trial.trialToken, trial.trialRecord)
+      const embed = trialEmbedSnapshotFromRecord(env, trial.trialRecord)
 
       logInfo('hosted_complete_ok', {
         installId: trial.trialRecord.installId,
@@ -307,16 +307,24 @@ export async function handleHostedComplete(
           tokensUsed: result.tokensUsed,
           promptTokens: result.promptTokens,
           completionTokens: result.completionTokens,
-          quota: {
-            tier: snapshot.tier,
-            used: snapshot.used,
-            limit: snapshot.limit,
-            remaining: snapshot.remaining,
-            dailyUsed: snapshot.dailyUsed,
-            dailyLimit: snapshot.dailyLimit,
-            dailyRemaining: snapshot.dailyRemaining,
-            resetsAt: snapshot.resetsAt
-          }
+          quota: toTrialHostedQuotaPublicSummary({
+            model: result.model,
+            llm: {
+              tier: 'trial',
+              used: snapshot.used,
+              limit: snapshot.limit,
+              remaining: snapshot.remaining,
+              dailyUsed: snapshot.dailyUsed,
+              dailyLimit: snapshot.dailyLimit,
+              dailyRemaining: snapshot.dailyRemaining,
+              resetsAt: snapshot.resetsAt
+            },
+            embed: {
+              used: embed.used,
+              limit: embed.limit,
+              remaining: embed.remaining
+            }
+          })
         },
         origin
       )
@@ -356,14 +364,7 @@ export async function handleHostedComplete(
     return errorJson(
       {
         error: quotaPeek.reason ?? 'quota_exceeded',
-        tier: quotaPeek.snapshot.tier,
-        used: quotaPeek.snapshot.used,
-        limit: quotaPeek.snapshot.limit,
-        remaining: quotaPeek.snapshot.remaining,
-        dailyUsed: quotaPeek.snapshot.dailyUsed,
-        dailyLimit: quotaPeek.snapshot.dailyLimit,
-        dailyRemaining: quotaPeek.snapshot.dailyRemaining,
-        resetsAt: quotaPeek.snapshot.resetsAt
+        ...toHostedQuotaPublicSummary(quotaPeek.snapshot, resolveHostedQuotaModelName(env))
       },
       429,
       origin
@@ -419,16 +420,7 @@ export async function handleHostedComplete(
         tokensUsed: result.tokensUsed,
         promptTokens: result.promptTokens,
         completionTokens: result.completionTokens,
-        quota: {
-          tier: snapshot.tier,
-          used: snapshot.used,
-          limit: snapshot.limit,
-          remaining: snapshot.remaining,
-          dailyUsed: snapshot.dailyUsed,
-          dailyLimit: snapshot.dailyLimit,
-          dailyRemaining: snapshot.dailyRemaining,
-          resetsAt: snapshot.resetsAt
-        }
+        quota: toHostedQuotaPublicSummary(snapshot, result.model)
       },
       origin
     )

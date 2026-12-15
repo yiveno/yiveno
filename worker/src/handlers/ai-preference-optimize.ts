@@ -13,6 +13,10 @@ import { resolveHostedModel } from '../config/ai-hosted'
 import { isAiChatProviderConfigured } from '../services/ai/ai-chat-provider'
 import { resolveAiChatCompleter } from '../services/ai/ai-chat-router'
 import { commitHostedQuota, peekHostedQuota } from '../services/ai/usage-quota'
+import {
+  resolveHostedQuotaModelName,
+  toHostedQuotaPublicSummary
+} from '../services/ai/hosted-quota-response'
 import { isActiveProUser } from '../services/ai/require-pro-user'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
@@ -117,7 +121,8 @@ export async function handlePreferenceOptimize(
     return errorJson(
       {
         error: quotaPeek.reason,
-        deferred: true
+        deferred: true,
+        ...toHostedQuotaPublicSummary(quotaPeek.snapshot, resolveHostedQuotaModelName(env))
       },
       429,
       origin
@@ -171,8 +176,9 @@ export async function handlePreferenceOptimize(
       return errorJson({ error: 'schema_failed' }, 502, origin)
     }
 
+    let committed = quotaPeek.snapshot
     try {
-      await commitHostedQuota(env, userId, quotaPeek.snapshot, quotaOpts)
+      committed = await commitHostedQuota(env, userId, quotaPeek.snapshot, quotaOpts)
     } catch (error) {
       logError(error, { path: '/api/ai/preference/optimize', userId, stage: 'quota_commit' })
       return errorJson({ error: 'quota_commit_failed' }, 502, origin)
@@ -185,7 +191,14 @@ export async function handlePreferenceOptimize(
       outputLength: proposalParsed.data.optimizedText.length,
       maxTokens
     })
-    return okJson({ proposal: proposalParsed.data, model: completion.model }, origin)
+    return okJson(
+      {
+        proposal: proposalParsed.data,
+        model: completion.model,
+        quota: toHostedQuotaPublicSummary(committed, completion.model)
+      },
+      origin
+    )
   } catch (error) {
     logError(error, { path: '/api/ai/preference/optimize', userId, model, stage: 'provider' })
     return errorJson({ error: 'provider_failed' }, 502, origin)

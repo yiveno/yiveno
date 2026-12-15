@@ -9,6 +9,8 @@ import {
   resolvePreferenceOptimizeMaxTokens
 } from '@/core/preferences/preference-optimize-limit'
 import { USER_PREFERENCE_TEXT_MAX } from '@/core/preferences/user-preference'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
@@ -72,6 +74,7 @@ export async function requestPreferenceOptimize(input: {
 
   const url = `${resolveApiBaseUrl()}/api/ai/preference/optimize`
   const maxTokens = input.maxTokens ?? resolvePreferenceOptimizeMaxTokens(input.text.length)
+  const epochAtStart = getSessionEpoch()
   logger.info('Preferences', '偏好改写开始', {
     textLength: input.text.length,
     locale: input.locale,
@@ -111,7 +114,7 @@ export async function requestPreferenceOptimize(input: {
     if (errorCode === 'input_too_long') {
       return { ok: false, errorCode: 'input_too_long' }
     }
-    // 429 / 配额类 → 统一 quota 归因面
+    // 429 / 配额类 → 统一 quota 归因面；耗尽态立即校准信封
     if (
       response.status === 429 ||
       errorCode.includes('quota') ||
@@ -119,6 +122,9 @@ export async function requestPreferenceOptimize(input: {
       errorCode === 'monthly_limit' ||
       errorCode === 'lifetime_limit'
     ) {
+      if (response.status === 429) {
+        scheduleHostedQuotaActionBackfill(raw, epochAtStart)
+      }
       return { ok: false, errorCode: 'quota_exceeded' }
     }
     if (errorCode === 'provider_failed' || errorCode === 'ai_provider_not_configured') {
@@ -135,5 +141,6 @@ export async function requestPreferenceOptimize(input: {
     logger.warn('Preferences', '偏好改写响应 schema 失败')
     return { ok: false, errorCode: 'schema_failed' }
   }
+  scheduleHostedQuotaActionBackfill(raw, epochAtStart)
   return { ok: true, optimizedText: parsed.data.proposal.optimizedText }
 }

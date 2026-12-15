@@ -10,8 +10,11 @@ import { isActiveProUser } from '../services/ai/require-pro-user'
 import {
   commitTrialEmbedQuota,
   peekTrialEmbedQuota,
+  trialHostedSnapshotFromRecord,
   type TrialTokenRecord
 } from '../services/auth/trial-token-kv'
+import { toTrialHostedQuotaPublicSummary } from '../services/ai/hosted-quota-response'
+import { resolveHostedModel } from '../config/ai-hosted'
 import { okJson, errorJson } from '../utils/response'
 import { info as logInfo, logError } from '../utils/logger'
 
@@ -310,17 +313,31 @@ export async function handleEmbed(
         limit: trialPeek.snapshot.limit,
         tier: 'trial'
       })
+      const llm = trialHostedSnapshotFromRecord(env, trial.trialRecord)
+      const hostedQuota = toTrialHostedQuotaPublicSummary({
+        model: resolveHostedModel(env),
+        llm: {
+          tier: 'trial',
+          used: llm.used,
+          limit: llm.limit,
+          remaining: llm.remaining,
+          dailyUsed: llm.dailyUsed,
+          dailyLimit: llm.dailyLimit,
+          dailyRemaining: llm.dailyRemaining,
+          resetsAt: llm.resetsAt
+        },
+        embed: {
+          used: trialPeek.snapshot.used,
+          limit: trialPeek.snapshot.limit,
+          remaining: trialPeek.snapshot.remaining
+        }
+      })
       return errorJson(
         {
           error: 'quota_exceeded',
-          tier: 'trial',
-          used: trialPeek.snapshot.used,
-          limit: trialPeek.snapshot.limit,
-          remaining: trialPeek.snapshot.remaining,
-          dailyUsed: trialPeek.snapshot.used,
-          dailyLimit: trialPeek.snapshot.limit,
-          dailyRemaining: trialPeek.snapshot.remaining,
-          quota: { used: trialPeek.snapshot.used, limit: trialPeek.snapshot.limit }
+          ...hostedQuota,
+          // 旧客户端：嵌套 embed 用量
+          quota: hostedQuota
         },
         429,
         origin
@@ -363,6 +380,25 @@ export async function handleEmbed(
       }
 
       const quota = await commitTrialEmbedQuota(env, trial.trialToken, trial.trialRecord)
+      const llm = trialHostedSnapshotFromRecord(env, trial.trialRecord)
+      const hostedQuota = toTrialHostedQuotaPublicSummary({
+        model: resolveHostedModel(env),
+        llm: {
+          tier: 'trial',
+          used: llm.used,
+          limit: llm.limit,
+          remaining: llm.remaining,
+          dailyUsed: llm.dailyUsed,
+          dailyLimit: llm.dailyLimit,
+          dailyRemaining: llm.dailyRemaining,
+          resetsAt: llm.resetsAt
+        },
+        embed: {
+          used: quota.used,
+          limit: quota.limit,
+          remaining: quota.remaining
+        }
+      })
 
       logInfo('embed_ok', {
         installId: trial.trialRecord.installId,
@@ -386,7 +422,9 @@ export async function handleEmbed(
               remaining: quota.remaining,
               tier: 'trial' as const
             }
-          }
+          },
+          // 与 GET /hosted/quota 字段对齐，供扩展信封原地校准
+          quota: hostedQuota
         },
         origin
       )

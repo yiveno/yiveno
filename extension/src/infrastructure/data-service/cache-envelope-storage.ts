@@ -58,6 +58,7 @@ export async function clearAllAccountDataEnvelopes(): Promise<void> {
   await removeChromeStorageLocal([
     'yiveno.data.account.context',
     'yiveno.data.account.subscription',
-    'yiveno.data.account.preferred_name'
+    'yiveno.data.account.preferred_name',
+    'yiveno.data.ai.hosted_quota'
   ])
 }

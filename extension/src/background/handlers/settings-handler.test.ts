@@ -9,7 +9,7 @@ const {
   ensureLinkStatusSweepAlarmMock,
   ensureBehaviorHistoryRefreshAlarmMock,
   cancelBehaviorHistoryImportMock,
-  fetchHostedQuotaMock,
+  resolveHostedQuotaMock,
   getWorkerApiAccessTokenMock,
   readBrowserOnlineMock,
   clearBookmarkImportDecisionMock,
@@ -24,7 +24,7 @@ const {
   ensureLinkStatusSweepAlarmMock: vi.fn(async () => undefined),
   ensureBehaviorHistoryRefreshAlarmMock: vi.fn(async () => undefined),
   cancelBehaviorHistoryImportMock: vi.fn(async () => null),
-  fetchHostedQuotaMock: vi.fn(),
+  resolveHostedQuotaMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
   readBrowserOnlineMock: vi.fn(() => true),
   clearBookmarkImportDecisionMock: vi.fn(async () => undefined),
@@ -65,8 +65,8 @@ vi.mock('@/application/behavior/import-behavior-history-service', () => ({
   cancelBehaviorHistoryImport: cancelBehaviorHistoryImportMock
 }))
 
-vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
-  fetchHostedQuota: fetchHostedQuotaMock
+vi.mock('@/infrastructure/data-service/hosted-quota-service', () => ({
+  resolveHostedQuota: (...args: unknown[]) => resolveHostedQuotaMock(...args)
 }))
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
@@ -366,21 +366,26 @@ describe('settings-handler', () => {
       getWorkerApiAccessTokenMock.mockResolvedValue(null)
       const response = await handleGetAiHostedQuota()
       expect(response).toEqual({ ok: false, errorCode: 'AI_HOSTED_QUOTA_AUTH_REQUIRED' })
-      expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
+      expect(resolveHostedQuotaMock).not.toHaveBeenCalled()
     })
 
     it('成功 → ok 与 quota', async () => {
       getWorkerApiAccessTokenMock.mockResolvedValue('tok')
-      fetchHostedQuotaMock.mockResolvedValue(hostedQuotaSnapshot)
+      resolveHostedQuotaMock.mockResolvedValue({
+        data: hostedQuotaSnapshot,
+        networked: true,
+        backgroundRefreshScheduled: false,
+        envelope: { data: hostedQuotaSnapshot }
+      })
       const response = await handleGetAiHostedQuota()
       expect(response).toEqual({ ok: true, quota: hostedQuotaSnapshot })
-      expect(fetchHostedQuotaMock).toHaveBeenCalledWith('tok')
+      expect(resolveHostedQuotaMock).toHaveBeenCalledOnce()
     })
 
     it('client 拒绝且在线 → AI_HOSTED_QUOTA_FAILED', async () => {
       getWorkerApiAccessTokenMock.mockResolvedValue('tok')
       readBrowserOnlineMock.mockReturnValue(true)
-      fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
+      resolveHostedQuotaMock.mockRejectedValue(new Error('network_error'))
       const response = await handleGetAiHostedQuota()
       expect(response).toEqual({
         ok: false,
@@ -392,7 +397,7 @@ describe('settings-handler', () => {
     it('client 拒绝且离线 → AI_HOSTED_QUOTA_OFFLINE', async () => {
       getWorkerApiAccessTokenMock.mockResolvedValue('tok')
       readBrowserOnlineMock.mockReturnValue(false)
-      fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
+      resolveHostedQuotaMock.mockRejectedValue(new Error('network_error'))
       const response = await handleGetAiHostedQuota()
       expect(response).toEqual({
         ok: false,

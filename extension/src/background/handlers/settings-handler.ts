@@ -14,7 +14,10 @@ import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/lis
 import { cancelBehaviorHistoryImport } from '@/application/behavior/import-behavior-history-service'
 import { ensureBehaviorHistoryRefreshAlarm } from '@/infrastructure/sync/behavior-history-refresh-alarm'
 import { ensureLinkStatusSweepAlarm } from '@/infrastructure/sync/link-status-sweep-alarm'
-import { fetchHostedQuota } from '@/infrastructure/ai/hosted-quota-api-client'
+import {
+  resolveHostedQuota,
+  toHostedQuotaClientSnapshot
+} from '@/infrastructure/data-service/hosted-quota-service'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import {
@@ -208,7 +211,7 @@ export async function handleUpdateUserSettings(
   }
 }
 
-/** 读取托管 Clue LLM 月/日配额（须登录）。 */
+/** 读取托管 Clue LLM 月/日配额（须登录；经 ai.hosted_quota 协调核）。 */
 export async function handleGetAiHostedQuota(): Promise<GetAiHostedQuotaResponse> {
   const startedAt = flowStart('Settings', '读取托管配额')
   try {
@@ -217,16 +220,22 @@ export async function handleGetAiHostedQuota(): Promise<GetAiHostedQuotaResponse
       flowOk('Settings', '读取托管配额', startedAt, { reason: 'not_signed_in' })
       return { ok: false, errorCode: 'AI_HOSTED_QUOTA_AUTH_REQUIRED' }
     }
-    const quota = await fetchHostedQuota(accessToken)
+    const resolved = await resolveHostedQuota()
+    const quota = toHostedQuotaClientSnapshot(resolved.data)
     flowOk('Settings', '读取托管配额', startedAt, {
       tier: quota.tier,
       used: quota.used,
-      limit: quota.limit
+      limit: quota.limit,
+      networked: resolved.networked
     })
     return { ok: true, quota }
   } catch (error) {
-    // client 已记录分类失败（含 url / failureKind），此处不重复记行
+    // client / 协调核已记分类失败；此处映射 UI 错误码，不猜 0
     const debug = toErrorPayload(error)
+    const message = error instanceof Error ? error.message : String(error)
+    if (message === 'hosted_quota_auth_required') {
+      return { ok: false, errorCode: 'AI_HOSTED_QUOTA_AUTH_REQUIRED' }
+    }
     const errorCode = readBrowserOnline() ? 'AI_HOSTED_QUOTA_FAILED' : 'AI_HOSTED_QUOTA_OFFLINE'
     return {
       ok: false,

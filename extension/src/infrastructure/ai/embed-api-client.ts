@@ -9,8 +9,10 @@
  * - 不缓存失败；超时剔除避免雪崩。
  */
 
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { isTransientEmbedError } from '@/infrastructure/ai/embed-transient-circuit-breaker'
 import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
 import {
   classifyFetchFailure,
   FetchFailureError,
@@ -202,6 +204,7 @@ export async function requestWorkerEmbeddings(
     cacheHit: cacheHitCount,
     fetchCount: missTexts.length
   })
+  const epochAtStart = getSessionEpoch()
   const url = `${getApiBaseUrl()}/api/ai/embed`
   try {
     const response = await fetch(url, {
@@ -222,11 +225,16 @@ export async function requestWorkerEmbeddings(
       body = null
     }
     if (!response.ok) {
+      // 试用 embed 耗尽等：完整 hostedQuota 摘要才校准；字段不全保留旧快照
+      if (response.status === 429) {
+        scheduleHostedQuotaActionBackfill(body, epochAtStart)
+      }
       throw parseWorkerErrorResponse(response, body, url)
     }
     if (!isEmbedApiEnvelope(body)) {
       throw invalidResponseFetchFailure(url, response.status, 'invalid_embed_response')
     }
+    scheduleHostedQuotaActionBackfill(body, epochAtStart)
 
     // A2：写入缓存 + 按原顺序填回结果
     const merged: number[][] = cachedVectors.map(v => v ?? [])

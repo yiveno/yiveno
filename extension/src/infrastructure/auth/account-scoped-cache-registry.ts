@@ -54,7 +54,8 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
     storageKeys: [
       'yiveno.data.account.context',
       'yiveno.data.account.subscription',
-      'yiveno.data.account.preferred_name'
+      'yiveno.data.account.preferred_name',
+      'yiveno.data.ai.hosted_quota'
     ],
     clear: () => clearAccountContextCaches()
   },

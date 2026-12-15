@@ -201,6 +201,7 @@ describe('account-scoped-cache-registry', () => {
         'yiveno.data.account.context',
         'yiveno.data.account.subscription',
         'yiveno.data.account.preferred_name',
+        'yiveno.data.ai.hosted_quota',
         'yiveno:hosted_quota_backoff',
         'yiveno.embedQuotaBreaker',
         'yiveno.embedTransientBreaker',

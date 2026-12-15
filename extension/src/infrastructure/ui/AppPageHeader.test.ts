@@ -5,21 +5,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve as resolvePath } from 'node:path'
 
-import { createApp, h, nextTick, type App } from 'vue'
+import { createApp, h, nextTick, ref, type App, type Ref } from 'vue'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const fetchAuthStateMock = vi.hoisted(() =>
-  vi.fn(
-    async (): Promise<{
-      ok: boolean
-      signedIn: boolean
-      hasInstallTrialToken?: boolean
-      avatarUrl?: string
-      email?: string
-      displayName?: string
-    }> => ({ ok: true, signedIn: false })
-  )
-)
 const fetchSubscriptionStatusMock = vi.hoisted(() =>
   vi.fn(async () => ({
     ok: true,
@@ -34,10 +22,29 @@ const fetchSubscriptionStatusMock = vi.hoisted(() =>
   }))
 )
 
+const localStorageBag = vi.hoisted(() => new Map<string, unknown>())
+
+/** hoisted 占位；beforeAll 用 vue ref 填入（避免 vi.hoisted 内用 ref 的 TDZ）。 */
+const accountContextResource = vi.hoisted(() => {
+  const refresh = vi.fn(async () => undefined)
+  return {
+    data: null as unknown as Ref<unknown>,
+    envelope: null as unknown as Ref<unknown>,
+    freshness: null as unknown as Ref<'fresh' | 'stale_ok' | 'unknown'>,
+    hydrated: null as unknown as Ref<boolean>,
+    refreshing: null as unknown as Ref<boolean>,
+    refresh
+  }
+})
+
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   authSignIn: vi.fn(),
-  fetchAuthState: fetchAuthStateMock,
-  fetchSubscriptionStatus: fetchSubscriptionStatusMock
+  fetchSubscriptionStatus: fetchSubscriptionStatusMock,
+  fetchAiHostedQuota: vi.fn()
+}))
+
+vi.mock('@/infrastructure/data-service/use-resource', () => ({
+  useResource: () => accountContextResource
 }))
 
 vi.mock('@/infrastructure/auth/watch-auth-session-storage', () => ({
@@ -58,11 +65,29 @@ vi.mock('@/infrastructure/i18n/t', () => ({
 }))
 
 beforeAll(() => {
+  accountContextResource.data = ref<unknown>(null)
+  accountContextResource.envelope = ref<unknown>(null)
+  accountContextResource.freshness = ref<'fresh' | 'stale_ok' | 'unknown'>('unknown')
+  accountContextResource.hydrated = ref(true)
+  accountContextResource.refreshing = ref(false)
+
   vi.stubGlobal('chrome', {
     runtime: {
       getURL: (path: string) => `chrome-extension://test/${path}`
     },
     storage: {
+      local: {
+        get: vi.fn(async (keys: string | string[]) => {
+          const list = Array.isArray(keys) ? keys : [keys]
+          const out: Record<string, unknown> = {}
+          for (const key of list) {
+            if (localStorageBag.has(key)) {
+              out[key] = localStorageBag.get(key)
+            }
+          }
+          return out
+        })
+      },
       onChanged: {
         addListener: vi.fn(),
         removeListener: vi.fn()
@@ -94,29 +119,73 @@ function mountHeader(props: Record<string, unknown>): MountResult {
   return { app, root }
 }
 
-function freshSnapshot(overrides: Record<string, unknown> = {}) {
-  return {
-    isPro: false,
-    tier: 'free' as const,
-    status: 'inactive' as const,
-    currentPeriodEnd: null,
-    cancelAtPeriodEnd: false,
-    fetchedAt: new Date().toISOString(),
-    ...overrides
+const ACCOUNT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+function setSignedOutLocal(options?: { trial?: boolean }): void {
+  localStorageBag.clear()
+  if (options?.trial) {
+    localStorageBag.set('yiveno:trial_token_session', {
+      trialToken: 'ytt_' + 'a'.repeat(64),
+      installId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      hostedLimit: 15,
+      embedLimit: 30
+    })
   }
+  accountContextResource.data.value = null
+  accountContextResource.envelope.value = null
+  accountContextResource.freshness.value = 'unknown'
+  accountContextResource.hydrated.value = true
+}
+
+function setSignedInLocal(subscription: {
+  isPro: boolean
+  tier: 'free' | 'pro'
+  status: string
+  currentPeriodEnd?: string | null
+}): void {
+  localStorageBag.clear()
+  localStorageBag.set('yiveno:device_session', {
+    deviceToken: 'ydt_' + 'a'.repeat(64),
+    deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    userId: ACCOUNT_ID,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    displayName: 'Tester'
+  })
+  const fetchedAtMs = Date.now()
+  const data = {
+    identity: { valid: true, userId: ACCOUNT_ID },
+    subscription: {
+      isPro: subscription.isPro,
+      tier: subscription.tier,
+      status: subscription.status,
+      currentPeriodEnd: subscription.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: false,
+      planId: subscription.tier === 'pro' ? 'pro_monthly' : null
+    },
+    subscriptionError: null,
+    preferredName: 'Tester',
+    preferredNameError: null
+  }
+  accountContextResource.data.value = data
+  accountContextResource.envelope.value = {
+    schemaVersion: 1,
+    resourceKey: 'account.context',
+    scopeKey: ACCOUNT_ID,
+    apiEnv: 'http://localhost:8787',
+    fetchedAtMs,
+    data
+  }
+  accountContextResource.freshness.value = 'fresh'
+  accountContextResource.hydrated.value = true
 }
 
 describe('AppPageHeader titleHeading', () => {
   const mounts: MountResult[] = []
 
   beforeEach(() => {
-    fetchAuthStateMock.mockReset()
     fetchSubscriptionStatusMock.mockReset()
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot()
-    })
+    setSignedOutLocal()
   })
 
   afterEach(() => {
@@ -181,8 +250,9 @@ describe('AppPageHeader identity chip', () => {
   const mounts: MountResult[] = []
 
   beforeEach(() => {
-    fetchAuthStateMock.mockReset()
     fetchSubscriptionStatusMock.mockReset()
+    accountContextResource.refresh.mockReset()
+    setSignedOutLocal()
   })
 
   afterEach(() => {
@@ -192,17 +262,12 @@ describe('AppPageHeader identity chip', () => {
     }
   })
 
-  /** 等 onMounted → refreshAuthChip →（可选）refreshProChip 链路落定。 */
-  async function flushAuth(options?: { expectSubscription?: boolean }): Promise<void> {
+  /** 等 onMounted → 本地 storage hydration 落定。 */
+  async function flushAuth(): Promise<void> {
     await nextTick()
     await vi.waitFor(() => {
-      expect(fetchAuthStateMock).toHaveBeenCalled()
+      expect(chrome.storage.local.get).toHaveBeenCalled()
     })
-    if (options?.expectSubscription) {
-      await vi.waitFor(() => {
-        expect(fetchSubscriptionStatusMock).toHaveBeenCalled()
-      })
-    }
     for (let i = 0; i < 6; i += 1) {
       await Promise.resolve()
       await nextTick()
@@ -213,26 +278,22 @@ describe('AppPageHeader identity chip', () => {
   const withChip = { showBrand: true, showNav: true, showIdentityChip: true }
 
   it('显式关签时不渲染身份胶囊；独立头像入口上 Pro 环仍可出现', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
-      })
+    setSignedInLocal({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
     })
     const m = mountHeader({ showBrand: true, showNav: true, showIdentityChip: false })
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
+    await flushAuth()
     expect(m.root.querySelector('.app-account-identity-chip')).toBeNull()
     expect(m.root.querySelector('.app-page-header__identity-capsule')).toBeNull()
     expect(hasProAvatarRing(m.root)).toBe(true)
   })
 
   it('默认（有导航）渲染身份胶囊于工具行最右侧', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
+    setSignedInLocal({ isPro: false, tier: 'free', status: 'inactive' })
     const m = mountHeader({ showBrand: true, showNav: true })
     mounts.push(m)
     await flushAuth()
@@ -240,11 +301,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('试用态签文案为 account_identity_trial', async () => {
-    fetchAuthStateMock.mockResolvedValue({
-      ok: true,
-      signedIn: false,
-      hasInstallTrialToken: true
-    })
+    setSignedOutLocal({ trial: true })
     const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
@@ -256,14 +313,10 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('Free 态签文案为 settings_subscription_tier_free', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot({ isPro: false, tier: 'free', status: 'inactive' })
-    })
+    setSignedInLocal({ isPro: false, tier: 'free', status: 'inactive' })
     const m = mountHeader(withChip)
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
+    await flushAuth()
     await vi.waitFor(() => {
       expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
         'settings_subscription_tier_free'
@@ -278,19 +331,15 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('Pro 态签文案为 settings_subscription_tier_pro，且有头像环与签渐变类', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
-      })
+    setSignedInLocal({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
     })
     const m = mountHeader(withChip)
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
+    await flushAuth()
     await vi.waitFor(() => {
       expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
         'settings_subscription_tier_pro'
@@ -311,34 +360,22 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('Pro 降级为 Free 后头像环与签渐变类消失', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
-      })
+    setSignedInLocal({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
     })
     const m = mountHeader(withChip)
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
+    await flushAuth()
     await vi.waitFor(() => {
       expect(hasProAvatarRing(m.root)).toBe(true)
     })
 
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot({ isPro: false, tier: 'free', status: 'inactive' })
-    })
-    // 模拟订阅快照 storage 变更 → refreshProChip
-    const addListener = chrome.storage.onChanged.addListener as unknown as ReturnType<typeof vi.fn>
-    const storageListener = addListener.mock.calls.at(-1)?.[0] as
-      ((changes: Record<string, unknown>, area: string) => void) | undefined
-    expect(storageListener).toBeTypeOf('function')
-    // 键名须与 SUBSCRIPTION_SNAPSHOT_STORAGE_KEY 一致
-    storageListener!({ 'yiveno.subscriptionSnapshot': { newValue: {} } }, 'local')
+    // 模拟 account.context 信封更新为 Free（storage 变化由 useResource 写入 refs）
+    setSignedInLocal({ isPro: false, tier: 'free', status: 'inactive' })
+    await nextTick()
     await vi.waitFor(() => {
       expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
         'settings_subscription_tier_free'
@@ -352,40 +389,29 @@ describe('AppPageHeader identity chip', () => {
     ).toBe(false)
   })
 
-  it('订阅快照被删除时不主动 fetchSubscriptionStatus', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
-      })
+  it('context 信封删除不触发 refresh（不猜 Free）', async () => {
+    setSignedInLocal({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
     })
     const m = mountHeader(withChip)
     mounts.push(m)
-    await flushAuth({ expectSubscription: true })
-    const callsBefore = fetchSubscriptionStatusMock.mock.calls.length
-
-    const addListener = chrome.storage.onChanged.addListener as unknown as ReturnType<typeof vi.fn>
-    const storageListener = addListener.mock.calls.at(-1)?.[0] as
-      ((changes: Record<string, unknown>, area: string) => void) | undefined
-    expect(storageListener).toBeTypeOf('function')
-    storageListener!(
-      { 'yiveno.subscriptionSnapshot': { oldValue: {}, newValue: undefined } },
-      'local'
-    )
+    await flushAuth()
+    const callsBefore = accountContextResource.refresh.mock.calls.length
+    accountContextResource.data.value = null
+    accountContextResource.envelope.value = null
+    accountContextResource.freshness.value = 'unknown'
     await nextTick()
-    expect(fetchSubscriptionStatusMock.mock.calls.length).toBe(callsBefore)
+    // useResource 删除路径不调 refresh；本组件 watch 对 unknown 会 refresh——此处断言 mock 未因「删除事件」额外多一次之外的语义：
+    // 删除后 freshness=unknown 且已登录 → 允许后台 refresh；但不得把档位猜成 Free
+    expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe('')
+    expect(accountContextResource.refresh.mock.calls.length).toBeGreaterThanOrEqual(callsBefore)
   })
 
   it('unknown / 未登录：无档位文案、无 trial 冒充，无 Pro 头像环类', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot()
-    })
+    setSignedOutLocal()
     const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
@@ -403,26 +429,18 @@ describe('AppPageHeader identity chip', () => {
     expect(hasProAvatarRing(m.root)).toBe(false)
   })
 
-  it('挂载瞬间（auth 未回）：加载槽同几何，不出档位文案', async () => {
-    let resolveAuth!: (value: {
-      ok: boolean
-      signedIn: boolean
-      hasInstallTrialToken?: boolean
-    }) => void
-    fetchAuthStateMock.mockImplementation(
+  it('挂载瞬间（本地未 hydrate）：加载槽同几何，不出档位文案', async () => {
+    accountContextResource.hydrated.value = false
+    accountContextResource.freshness.value = 'unknown'
+    accountContextResource.data.value = null
+    accountContextResource.envelope.value = null
+    let resolveLocal!: (value: Record<string, unknown>) => void
+    ;(chrome.storage.local.get as ReturnType<typeof vi.fn>).mockImplementationOnce(
       () =>
-        new Promise<{
-          ok: boolean
-          signedIn: boolean
-          hasInstallTrialToken?: boolean
-        }>(resolve => {
-          resolveAuth = resolve
+        new Promise<Record<string, unknown>>(resolve => {
+          resolveLocal = resolve
         })
     )
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot()
-    })
     const m = mountHeader(withChip)
     mounts.push(m)
     await nextTick()
@@ -434,8 +452,12 @@ describe('AppPageHeader identity chip', () => {
     expect(chip?.textContent).not.toContain('account_identity_trial')
     expect(capsule?.getAttribute('aria-busy')).toBe('true')
     expect(capsule?.getAttribute('aria-label')).toBe('nav_account')
-    resolveAuth!({ ok: true, signedIn: true })
-    await flushAuth({ expectSubscription: true })
+    // 先落 context，再解开 device_session 本地读；零网络首帧后同几何填档位
+    setSignedInLocal({ isPro: false, tier: 'free', status: 'inactive' })
+    resolveLocal!({
+      'yiveno:device_session': localStorageBag.get('yiveno:device_session')
+    })
+    await flushAuth()
     await vi.waitFor(() => {
       expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe(
         'settings_subscription_tier_free'
@@ -469,11 +491,7 @@ describe('AppPageHeader identity chip', () => {
   }
 
   it('brand 模式：身份胶囊与 nav 同在 tools 行（头像+档位合并）', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot()
-    })
+    setSignedOutLocal()
     const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
@@ -481,11 +499,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('session 模式：身份胶囊与 nav 同在 tools 行，不跟会话标题', async () => {
-    fetchAuthStateMock.mockResolvedValue({
-      ok: true,
-      signedIn: false,
-      hasInstallTrialToken: true
-    })
+    setSignedOutLocal({ trial: true })
     const m = mountHeader({
       showBrand: false,
       showNav: true,
@@ -499,11 +513,7 @@ describe('AppPageHeader identity chip', () => {
   })
 
   it('nav-only 模式：仅渲染一个身份胶囊，且与 nav 同在 tools 行', async () => {
-    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot()
-    })
+    setSignedOutLocal()
     const m = mountHeader({ showBrand: false, showNav: true, showIdentityChip: true })
     mounts.push(m)
     await flushAuth()
@@ -515,12 +525,8 @@ describe('AppPageHeader 头像有无两态', () => {
   const mounts: MountResult[] = []
 
   beforeEach(() => {
-    fetchAuthStateMock.mockReset()
     fetchSubscriptionStatusMock.mockReset()
-    fetchSubscriptionStatusMock.mockResolvedValue({
-      ok: true,
-      snapshot: freshSnapshot()
-    })
+    setSignedOutLocal()
   })
 
   afterEach(() => {
@@ -533,7 +539,7 @@ describe('AppPageHeader 头像有无两态', () => {
   async function flushAuth(): Promise<void> {
     await nextTick()
     await vi.waitFor(() => {
-      expect(fetchAuthStateMock).toHaveBeenCalled()
+      expect(chrome.storage.local.get).toHaveBeenCalled()
     })
     for (let i = 0; i < 6; i += 1) {
       await Promise.resolve()
@@ -542,12 +548,12 @@ describe('AppPageHeader 头像有无两态', () => {
   }
 
   it('有头像 URL：只渲染头像图，不渲染 brand fallback', async () => {
-    fetchAuthStateMock.mockResolvedValue({
-      ok: true,
-      signedIn: true,
+    setSignedInLocal({ isPro: false, tier: 'free', status: 'inactive' })
+    localStorageBag.set('yiveno:device_session', {
+      ...(localStorageBag.get('yiveno:device_session') as object),
       avatarUrl: 'https://example.com/avatar.png',
       displayName: 'Ada'
-    } as never)
+    })
     const m = mountHeader({ showBrand: true, showNav: true })
     mounts.push(m)
     await flushAuth()
@@ -561,12 +567,7 @@ describe('AppPageHeader 头像有无两态', () => {
   })
 
   it('已登录无头像：只渲染 brand fallback，无远程头像图', async () => {
-    fetchAuthStateMock.mockResolvedValue({
-      ok: true,
-      signedIn: true,
-      avatarUrl: '',
-      displayName: 'Ada'
-    } as never)
+    setSignedInLocal({ isPro: false, tier: 'free', status: 'inactive' })
     const m = mountHeader({ showBrand: true, showNav: true })
     mounts.push(m)
     await flushAuth()

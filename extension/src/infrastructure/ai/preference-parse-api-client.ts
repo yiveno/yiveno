@@ -5,6 +5,8 @@
 import { z } from 'zod'
 
 import { PreferenceAiParseProposalSchema } from '@/core/preferences/parse-preference-import'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
@@ -40,6 +42,7 @@ export async function requestPreferenceAiParse(input: {
   }
 
   const url = `${resolveApiBaseUrl()}/api/ai/preference/parse`
+  const epochAtStart = getSessionEpoch()
   logger.info('Preferences', '偏好 AI 解析开始', {
     textLength: input.text.length,
     locale: input.locale
@@ -74,6 +77,9 @@ export async function requestPreferenceAiParse(input: {
       status: response.status,
       errorCode
     })
+    if (response.status === 429) {
+      scheduleHostedQuotaActionBackfill(raw, epochAtStart)
+    }
     return { ok: false, errorCode }
   }
 
@@ -82,5 +88,6 @@ export async function requestPreferenceAiParse(input: {
     logger.warn('Preferences', '偏好 AI 解析响应 schema 失败')
     return { ok: false, errorCode: 'schema_failed' }
   }
+  scheduleHostedQuotaActionBackfill(raw, epochAtStart)
   return { ok: true, proposal: parsed.data.proposal }
 }

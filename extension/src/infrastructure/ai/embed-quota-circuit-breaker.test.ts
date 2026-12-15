@@ -4,12 +4,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSessionEpoch } from '@/core/identity/session-epoch'
 
-const { fetchHostedQuotaMock } = vi.hoisted(() => ({
-  fetchHostedQuotaMock: vi.fn()
+const { resolveHostedQuotaMock } = vi.hoisted(() => ({
+  resolveHostedQuotaMock: vi.fn()
 }))
 
-vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
-  fetchHostedQuota: fetchHostedQuotaMock
+vi.mock('@/infrastructure/data-service/hosted-quota-service', () => ({
+  resolveHostedQuota: (...args: unknown[]) => resolveHostedQuotaMock(...args),
+  toHostedQuotaClientSnapshot: (data: unknown) => data
 }))
 
 import {
@@ -86,7 +87,7 @@ describe('embed-quota-circuit-breaker', () => {
   beforeEach(async () => {
     vi.stubGlobal('chrome', createChromeStorageMock())
     resetEmbedQuotaCircuitBreakerForTests()
-    fetchHostedQuotaMock.mockReset()
+    resolveHostedQuotaMock.mockReset()
     // 等 fire-and-forget remove 落定
     await Promise.resolve()
   })
@@ -162,7 +163,7 @@ describe('embed-quota-circuit-breaker', () => {
       nowMs: now
     })
     expect(decision).toEqual({ allow: false, reason: 'circuit_open' })
-    expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
+    expect(resolveHostedQuotaMock).not.toHaveBeenCalled()
   })
 
   it('gate：Omnibox 不联网预查', async () => {
@@ -171,11 +172,11 @@ describe('embed-quota-circuit-breaker', () => {
       allowNetworkPrecheck: false
     })
     expect(decision).toEqual({ allow: true })
-    expect(fetchHostedQuotaMock).not.toHaveBeenCalled()
+    expect(resolveHostedQuotaMock).not.toHaveBeenCalled()
   })
 
   it('gate：embedRemaining=0 → trip + precheck_zero', async () => {
-    fetchHostedQuotaMock.mockResolvedValue(hostedQuota({ embedRemaining: 0 }))
+    resolveHostedQuotaMock.mockResolvedValue({ data: hostedQuota({ embedRemaining: 0 }) })
     const decision = await gateWorkerEmbedRequest({
       accessToken: TOKEN_A,
       allowNetworkPrecheck: true
@@ -185,7 +186,7 @@ describe('embed-quota-circuit-breaker', () => {
   })
 
   it('gate：embedRemaining 未定义（Free）→ fail-open', async () => {
-    fetchHostedQuotaMock.mockResolvedValue(hostedQuota({ tier: 'free' }))
+    resolveHostedQuotaMock.mockResolvedValue({ data: hostedQuota({ tier: 'free' }) })
     const decision = await gateWorkerEmbedRequest({
       accessToken: TOKEN_A,
       allowNetworkPrecheck: true
@@ -195,7 +196,7 @@ describe('embed-quota-circuit-breaker', () => {
   })
 
   it('gate：配额请求失败 → fail-open', async () => {
-    fetchHostedQuotaMock.mockRejectedValue(new Error('network_error'))
+    resolveHostedQuotaMock.mockRejectedValue(new Error('network_error'))
     const decision = await gateWorkerEmbedRequest({
       accessToken: TOKEN_A,
       allowNetworkPrecheck: true
@@ -204,7 +205,7 @@ describe('embed-quota-circuit-breaker', () => {
   })
 
   it('gate：同一 token 快照 5 分钟内只请求一次', async () => {
-    fetchHostedQuotaMock.mockResolvedValue(hostedQuota({ embedRemaining: 5 }))
+    resolveHostedQuotaMock.mockResolvedValue({ data: hostedQuota({ embedRemaining: 5 }) })
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
     await gateWorkerEmbedRequest({
       accessToken: TOKEN_A,
@@ -216,6 +217,6 @@ describe('embed-quota-circuit-breaker', () => {
       allowNetworkPrecheck: true,
       nowMs: now + 60_000
     })
-    expect(fetchHostedQuotaMock).toHaveBeenCalledTimes(1)
+    expect(resolveHostedQuotaMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -1653,6 +1653,55 @@ export function useSettingsPage() {
    * 开头不清空既有数字/文案：仅成功回包替换；失败保留旧值并字段级报错（试用不再静默）。
    * 未登录但有试用令牌时仍可读配额；无任何 Bearer → 引导登录。
    */
+  async function applyHostedQuotaSnapshot(quota: {
+    tier: string
+    used: number
+    limit: number
+    remaining: number
+    dailyUsed: number
+    dailyLimit: number
+    resetsAt?: string | null
+    embedRemaining?: number
+    embedLimit?: number
+  }): Promise<void> {
+    if (quota.tier === 'anonymous' || quota.tier === 'trial') {
+      trialLlmUsed.value = quota.used
+      trialLlmRemaining.value = quota.remaining
+      trialLlmLimit.value = quota.limit
+      hostedQuotaDailyUsed.value = quota.dailyUsed
+      hostedQuotaDailyLimit.value = quota.dailyLimit
+      hostedQuotaResetsAt.value = null
+      if (typeof quota.embedRemaining === 'number' && typeof quota.embedLimit === 'number') {
+        trialEmbedRemaining.value = quota.embedRemaining
+        trialEmbedLimit.value = quota.embedLimit
+      }
+      hostedQuotaText.value = t('settings_ai_quota_summary', [
+        t('settings_trial_account_title'),
+        String(quota.used),
+        String(quota.limit),
+        String(quota.dailyUsed),
+        String(quota.dailyLimit)
+      ])
+      hostedQuotaState.value = 'ready'
+      return
+    }
+    hostedQuotaUsed.value = quota.used
+    hostedQuotaLimit.value = quota.limit
+    hostedQuotaDailyUsed.value = quota.dailyUsed
+    hostedQuotaDailyLimit.value = quota.dailyLimit
+    hostedQuotaResetsAt.value = typeof quota.resetsAt === 'string' ? quota.resetsAt : null
+    hostedQuotaText.value = t('settings_ai_quota_summary', [
+      quota.tier === 'pro'
+        ? t('settings_subscription_tier_pro')
+        : t('settings_subscription_tier_free'),
+      String(quota.used),
+      String(quota.limit),
+      String(quota.dailyUsed),
+      String(quota.dailyLimit)
+    ])
+    hostedQuotaState.value = 'ready'
+  }
+
   async function loadHostedQuota(): Promise<void> {
     hostedQuotaError.value = ''
     if (!signedIn.value && !hasInstallTrialToken.value) {
@@ -1666,6 +1715,7 @@ export function useSettingsPage() {
       hostedQuotaState.value = 'loading'
     }
     try {
+      // 经 SW 协调核：热快照零网络；动作回填后不再单独多拉
       const response = await fetchAiHostedQuota()
       if (!response.ok) {
         if (!signedIn.value && response.errorCode === 'AI_HOSTED_QUOTA_AUTH_REQUIRED') {
@@ -1679,47 +1729,7 @@ export function useSettingsPage() {
         hostedQuotaState.value = 'error'
         return
       }
-      if (response.quota.tier === 'anonymous' || response.quota.tier === 'trial') {
-        trialLlmUsed.value = response.quota.used
-        trialLlmRemaining.value = response.quota.remaining
-        trialLlmLimit.value = response.quota.limit
-        hostedQuotaDailyUsed.value = response.quota.dailyUsed
-        hostedQuotaDailyLimit.value = response.quota.dailyLimit
-        hostedQuotaResetsAt.value = null
-        if (
-          typeof response.quota.embedRemaining === 'number' &&
-          typeof response.quota.embedLimit === 'number'
-        ) {
-          trialEmbedRemaining.value = response.quota.embedRemaining
-          trialEmbedLimit.value = response.quota.embedLimit
-        }
-        // AI 分区摘要：试用档（匿名账号或安装令牌）
-        hostedQuotaText.value = t('settings_ai_quota_summary', [
-          t('settings_trial_account_title'),
-          String(response.quota.used),
-          String(response.quota.limit),
-          String(response.quota.dailyUsed),
-          String(response.quota.dailyLimit)
-        ])
-        hostedQuotaState.value = 'ready'
-        return
-      }
-      hostedQuotaUsed.value = response.quota.used
-      hostedQuotaLimit.value = response.quota.limit
-      hostedQuotaDailyUsed.value = response.quota.dailyUsed
-      hostedQuotaDailyLimit.value = response.quota.dailyLimit
-      hostedQuotaResetsAt.value =
-        typeof response.quota.resetsAt === 'string' ? response.quota.resetsAt : null
-      hostedQuotaText.value = t('settings_ai_quota_summary', [
-        response.quota.tier === 'pro'
-          ? t('settings_subscription_tier_pro')
-          : t('settings_subscription_tier_free'),
-        String(response.quota.used),
-        String(response.quota.limit),
-        String(response.quota.dailyUsed),
-        String(response.quota.dailyLimit)
-      ])
-      hostedQuotaState.value = 'ready'
+      await applyHostedQuotaSnapshot(response.quota)
     } catch {
       hostedQuotaError.value = readBrowserOnline()
         ? t('settings_ai_quota_failed')

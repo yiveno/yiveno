@@ -9,10 +9,11 @@
 
 import { z } from 'zod'
 
+import { type HostedQuotaSnapshot } from '@/infrastructure/ai/hosted-quota-api-client'
 import {
-  fetchHostedQuota,
-  type HostedQuotaSnapshot
-} from '@/infrastructure/ai/hosted-quota-api-client'
+  resolveHostedQuota,
+  toHostedQuotaClientSnapshot
+} from '@/infrastructure/data-service/hosted-quota-service'
 import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-epoch'
 import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { formatFlowError } from '@/infrastructure/logging/flow-log'
@@ -271,13 +272,16 @@ export async function gateWorkerEmbedRequest(input: {
     snapshot = quotaSnapshotCache.snapshot
   } else {
     try {
-      snapshot = await fetchHostedQuota(input.accessToken)
+      // 经 ai.hosted_quota 协调核：热快照零网络、过期合并、epoch 隔离
+      const resolved = await resolveHostedQuota({ hasVisibleSubscriber: false })
       if (shouldDiscardStaleEpochWrite('embed_quota_snapshot_cache', epochAtStart)) {
         return { allow: true }
       }
+      const nextSnapshot = toHostedQuotaClientSnapshot(resolved.data)
+      snapshot = nextSnapshot
       quotaSnapshotCache = {
         tokenFingerprint,
-        snapshot,
+        snapshot: nextSnapshot,
         fetchedAtMs: nowMs
       }
     } catch (error) {
@@ -287,6 +291,10 @@ export async function gateWorkerEmbedRequest(input: {
       })
       return { allow: true }
     }
+  }
+
+  if (!snapshot) {
+    return { allow: true }
   }
 
   // Free/Pro：embedRemaining 未定义 → fail-open

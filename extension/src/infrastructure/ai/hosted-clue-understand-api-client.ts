@@ -19,6 +19,8 @@ import type {
   LlmChatCompleterDetailed
 } from '@/core/recall/understand/parse-recall-clue-with-llm'
 import type { LlmChatCompleteOptions } from '@/core/recall/understand/ai-chat-task-kind'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { scheduleHostedQuotaActionBackfill } from '@/infrastructure/data-service/schedule-hosted-quota-backfill'
 import { logger } from '@/infrastructure/logging/logger'
 
 export interface HostedCompleteApiResponse {
@@ -86,6 +88,7 @@ async function requestHostedCompleteDetailed(
 
   const taskKind = options.taskKind
   const maxTokens = resolveClientMaxTokensForTask(taskKind)
+  const epochAtStart = getSessionEpoch()
   logger.info('ClueLlm', '托管请求开始', {
     url,
     taskKind,
@@ -160,6 +163,10 @@ async function requestHostedCompleteDetailed(
       outcome: response.status === 429 ? 'quota' : 'http_error',
       failureKind: kind
     })
+    // 配额耗尽：信封立即校准；未扣配额的其它失败不回填假值
+    if (response.status === 429) {
+      scheduleHostedQuotaActionBackfill(payload, epochAtStart)
+    }
     const quota =
       kind === 'quota_monthly' || kind === 'quota_daily' || kind === 'anonymous_quota_exhausted'
         ? readQuotaSnapshot(payload)
@@ -173,6 +180,8 @@ async function requestHostedCompleteDetailed(
       }
     )
   }
+  // 成功已扣：顺路校准；字段不全时服务保留旧快照
+  scheduleHostedQuotaActionBackfill(payload, epochAtStart)
   const text = payload.text?.trim()
   if (!text) {
     logger.warn('ClueLlm', '托管响应无 text', {

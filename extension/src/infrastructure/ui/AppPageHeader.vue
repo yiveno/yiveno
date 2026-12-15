@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
+import type { AccountContextData } from '@/core/data-service/account-context'
+import { DEVICE_SESSION_STORAGE_KEY, DeviceSessionSchema } from '@/core/identity/device-session'
 import {
-  isSubscriptionSnapshotFresh,
-  SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
-  type SubscriptionSnapshot
-} from '@/core/identity/subscription-snapshot'
+  TRIAL_TOKEN_SESSION_STORAGE_KEY,
+  TrialTokenSessionSchema
+} from '@/core/identity/trial-token-session'
+import type { SubscriptionSnapshot } from '@/core/identity/subscription-snapshot'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { openExtensionVaultPage } from '@/infrastructure/browser/extension-pages'
 import { openExtensionOptionsPage } from '@/infrastructure/browser/extension-pages'
 import { openExtensionAccountSettings } from '@/infrastructure/browser/website-page'
+import { useResource } from '@/infrastructure/data-service/use-resource'
 import { t } from '@/infrastructure/i18n/t'
-import {
-  authSignIn,
-  fetchAuthState,
-  fetchSubscriptionStatus
-} from '@/infrastructure/messaging/background-client'
+import { authSignIn } from '@/infrastructure/messaging/background-client'
 import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
@@ -81,12 +80,10 @@ const emit = defineEmits<{
 }>()
 
 const signedIn = ref(false)
-/** 是否已成功读过鉴权态；未成功前不向 resolver 猜 signedIn。 */
+/** 本地 device/trial 已读完；未完成前不向 resolver 猜 signedIn。 */
 const authKnown = ref(false)
-/** 首轮鉴权请求已结束（成功或失败）；失败不得把 authKnown 置 true。 */
-const authFetchSettled = ref(false)
-/** 已登录后首轮订阅拉取已结束（成功或失败）。 */
-const subscriptionFetchSettled = ref(false)
+/** 首帧本地身份读已结束（成功或失败）；失败不得把 authKnown 置 true。 */
+const authHydrated = ref(false)
 /** 安装级试用令牌（无账号） */
 const hasInstallTrialToken = ref(false)
 const avatarUrl = ref('')
@@ -94,8 +91,27 @@ const accountLabel = ref('')
 const accountBusy = ref(false)
 /** 头像图加载失败时回退图标，避免裂图。 */
 const avatarBroken = ref(false)
-/** 本机订阅快照（可为空；不新鲜时最多强制再拉一次）。 */
-const subscriptionSnapshot = ref<SubscriptionSnapshot | null>(null)
+
+/** account.context：首帧只读 storage；后台经 SW 协调核刷新。 */
+const accountContext = useResource<AccountContextData>('account.context')
+
+/** 由 context 信封派生订阅快照；无信封 / 字段未知 → null（不猜 Free）。 */
+const subscriptionSnapshot = computed((): SubscriptionSnapshot | null => {
+  const envelope = accountContext.envelope.value
+  const sub = envelope?.data.subscription
+  if (!envelope || !sub) {
+    return null
+  }
+  return {
+    isPro: sub.isPro,
+    tier: sub.tier,
+    status: sub.status,
+    currentPeriodEnd: sub.currentPeriodEnd,
+    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    fetchedAt: new Date(envelope.fetchedAtMs).toISOString(),
+    planId: sub.planId ?? null
+  }
+})
 
 const showVault = computed(() => props.current !== 'vault')
 const showSettings = computed(() => props.current !== 'settings')
@@ -125,17 +141,17 @@ const identityState = computed(() =>
 )
 
 /**
- * 档位尚未可展示：首轮鉴权未结束，或已登录且订阅未 settle。
- * pending 用同几何槽，禁止用 trial/Free/Pro 文案冒充。
+ * 档位尚未可展示：本地身份未 hydrate，或已登录但 context 仍 unknown（超 maxStale / miss）。
+ * pending 用同几何槽，禁止用 trial/Free/Pro 文案冒充；不猜 Free。
  */
 const identityPending = computed(() => {
-  if (!authFetchSettled.value) {
+  if (!authHydrated.value || !accountContext.hydrated.value) {
     return true
   }
   if (!authKnown.value || signedIn.value !== true) {
     return false
   }
-  return !subscriptionFetchSettled.value
+  return accountContext.freshness.value === 'unknown' || subscriptionSnapshot.value === null
 })
 
 /** 扩展包内 logo：浅色保持主标；深色切 mono-dark（跟随系统，零布局偏移）。 */
@@ -163,55 +179,36 @@ const accountTitle = computed(() => {
   return parts.join(' · ')
 })
 
-async function refreshProChip(): Promise<void> {
+/**
+ * 首帧只读 chrome.storage.local（零网络、零 IPC 等待）。
+ * device_session → 头像/登录；trial → 试用签；Pro 来自 account.context 信封。
+ */
+async function hydrateIdentityFromLocalStorage(): Promise<void> {
   try {
-    const response = await fetchSubscriptionStatus()
-    if (!response.ok) {
-      return
-    }
-    let snapshot = response.snapshot
-    if (!isSubscriptionSnapshotFresh(snapshot)) {
-      try {
-        const refreshed = await fetchSubscriptionStatus({ refresh: true })
-        if (refreshed.ok) {
-          snapshot = refreshed.snapshot
-        }
-      } catch {
-        // 强制刷新失败：保留本次已读到的既有快照，不猜
-      }
-    }
-    subscriptionSnapshot.value = snapshot
-  } catch {
-    // 读失败保留既有快照，不猜测
-  } finally {
-    subscriptionFetchSettled.value = true
-  }
-}
-
-async function refreshAuthChip() {
-  try {
-    const response = await fetchAuthState()
-    // 读失败勿当未登录：否则 absorb/IDB 瞬时错误会把已登录头像打成访客图标
-    if (!response.ok) {
-      return
-    }
+    const bag = await chrome.storage.local.get([
+      DEVICE_SESSION_STORAGE_KEY,
+      TRIAL_TOKEN_SESSION_STORAGE_KEY
+    ])
+    const deviceParsed = DeviceSessionSchema.safeParse(bag[DEVICE_SESSION_STORAGE_KEY])
+    const trialParsed = TrialTokenSessionSchema.safeParse(bag[TRIAL_TOKEN_SESSION_STORAGE_KEY])
     authKnown.value = true
-    signedIn.value = response.signedIn
-    hasInstallTrialToken.value = response.hasInstallTrialToken === true
-    avatarUrl.value = response.avatarUrl?.trim() ?? ''
-    accountLabel.value = response.displayName?.trim() || response.email?.trim() || ''
-    avatarBroken.value = false
-
-    if (!response.signedIn) {
-      return
+    if (deviceParsed.success) {
+      signedIn.value = true
+      avatarUrl.value = deviceParsed.data.avatarUrl?.trim() ?? ''
+      accountLabel.value =
+        deviceParsed.data.displayName?.trim() || deviceParsed.data.email?.trim() || ''
+      avatarBroken.value = false
+      hasInstallTrialToken.value = false
+    } else {
+      signedIn.value = false
+      avatarUrl.value = ''
+      accountLabel.value = ''
+      hasInstallTrialToken.value = trialParsed.success
     }
-
-    // 无头像：用品牌标 fallback（本机 device 会话已带 avatarUrl）；不强拉 REFRESH_AUTH_PROFILE
-    void refreshProChip()
   } catch {
-    // 抛错保留既有状态，不猜测未登录
+    // 读失败保留既有状态，不猜测未登录；不置 authKnown
   } finally {
-    authFetchSettled.value = true
+    authHydrated.value = true
   }
 }
 
@@ -275,41 +272,33 @@ function handleNewFind() {
   emit('newFind')
 }
 
-function handleSubscriptionStorageChanged(
-  changes: Record<string, chrome.storage.StorageChange>,
-  areaName: string
-): void {
-  if (areaName !== 'local' || !(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY in changes)) {
-    return
-  }
-  const change = changes[SUBSCRIPTION_SNAPSHOT_STORAGE_KEY]
-  // 快照被删除（换号清缓存）或当前未登录：不主动 fetch，避免写回全新 Free
-  if (!change || change.newValue === undefined || signedIn.value !== true) {
-    if (change && change.newValue === undefined) {
-      subscriptionSnapshot.value = null
-      subscriptionFetchSettled.value = true
-    }
-    return
-  }
-  void refreshProChip()
-}
-
-/** 取消登录态 / 订阅快照订阅。 */
+/** 取消登录态订阅。 */
 let stopWatchAuthSession: (() => void) | null = null
 
 onMounted(() => {
-  void refreshAuthChip()
+  void hydrateIdentityFromLocalStorage()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
-    void refreshAuthChip()
+    void hydrateIdentityFromLocalStorage()
   })
-  chrome.storage.onChanged.addListener(handleSubscriptionStorageChanged)
 })
 
 onUnmounted(() => {
   stopWatchAuthSession?.()
   stopWatchAuthSession = null
-  chrome.storage.onChanged.removeListener(handleSubscriptionStorageChanged)
 })
+
+// 已登录且 context 仍 unknown：后台刷新；未登录不 fetch（既有门禁）
+watch(
+  [signedIn, () => accountContext.hydrated.value, () => accountContext.freshness.value],
+  ([isSignedIn, ctxHydrated, freshness]) => {
+    if (!isSignedIn || !ctxHydrated) {
+      return
+    }
+    if (freshness === 'unknown' || freshness === 'stale_ok') {
+      void accountContext.refresh({ force: freshness === 'unknown' })
+    }
+  }
+)
 </script>
 
 <template>

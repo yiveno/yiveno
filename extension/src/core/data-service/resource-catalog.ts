@@ -55,6 +55,7 @@ export type DataResourceKey =
   | 'account.context' // 账号上下文合并包
   | 'account.subscription' // 订阅投影
   | 'account.preferred_name' // 称呼
+  | 'ai.hosted_quota' // 托管 LLM（+试用 embed）配额快照
 
 export type DataResourceCatalogEntry = {
   /** 稳定资源键 */
@@ -91,7 +92,9 @@ export type DataResourceCatalogEntry = {
   allowedForceReasons: readonly ForceFreshReason[]
 }
 
+const THREE_MIN_MS = 3 * 60 * 1000
 const FIVE_MIN_MS = 5 * 60 * 1000
+const THIRTY_MIN_MS = 30 * 60 * 1000
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 
 const DEFAULT_ACCOUNT_BUDGET: ResourceRequestBudget = {
@@ -170,6 +173,34 @@ export const DATA_RESOURCE_CATALOG: readonly DataResourceCatalogEntry[] = [
     failurePolicies: ['keep_local_on_field_error', 'network_uncertain_keep_session'],
     requestBudget: DEFAULT_ACCOUNT_BUDGET,
     workerPath: null,
+    allowedForceReasons: ACCOUNT_FORCE_REASONS
+  },
+  {
+    resourceKey: 'ai.hosted_quota',
+    scope: 'account',
+    authority: 'worker',
+    kind: 'snapshot',
+    freshTtlMs: THREE_MIN_MS,
+    maxStaleMs: THIRTY_MIN_MS,
+    costClass: 'cheap_get',
+    privacyClass: 'account_private',
+    schemaVersion: 1,
+    storageKey: 'yiveno.data.ai.hosted_quota',
+    invalidateEvents: [
+      'sign_out',
+      'account_switch',
+      'device_invalid',
+      'ai_quota_action_backfill',
+      'user_explicit_retry'
+    ],
+    clearOnSignOut: true,
+    failurePolicies: [
+      'keep_local_on_field_error',
+      'whole_401_invalidates',
+      'network_uncertain_keep_session'
+    ],
+    requestBudget: DEFAULT_ACCOUNT_BUDGET,
+    workerPath: '/api/ai/hosted/quota',
     allowedForceReasons: ACCOUNT_FORCE_REASONS
   }
 ] as const

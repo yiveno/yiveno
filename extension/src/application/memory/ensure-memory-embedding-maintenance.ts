@@ -11,7 +11,7 @@ import {
   enqueueMissingMemoryEmbeddings,
   type MemoryEmbedBackfillResult
 } from '@/application/memory/schedule-async-memory-embedding'
-import { fetchHostedQuota } from '@/infrastructure/ai/hosted-quota-api-client'
+import { resolveHostedQuota } from '@/infrastructure/data-service/hosted-quota-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -67,7 +67,8 @@ export async function runSilentMemoryEmbeddingMaintenance(
       const accessToken = await getWorkerApiAccessToken()
       if (accessToken) {
         try {
-          const quota = await fetchHostedQuota(accessToken)
+          const resolved = await resolveHostedQuota({ hasVisibleSubscriber: false })
+          const quota = resolved.data
           if (typeof quota.embedRemaining === 'number' && Number.isFinite(quota.embedRemaining)) {
             embedBudget = Math.max(0, Math.floor(quota.embedRemaining))
           }

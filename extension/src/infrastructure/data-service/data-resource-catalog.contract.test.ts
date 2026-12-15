@@ -37,27 +37,42 @@ function listTsFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe('data-resource-catalog 契约', () => {
-  it('本批登记 account.context / subscription / preferred_name', () => {
+  it('本批登记 account.context / subscription / preferred_name / ai.hosted_quota', () => {
     const keys = DATA_RESOURCE_CATALOG.map(e => e.resourceKey).sort()
     expect(keys).toEqual(
-      ['account.context', 'account.preferred_name', 'account.subscription'].sort()
+      [
+        'account.context',
+        'account.preferred_name',
+        'account.subscription',
+        'ai.hosted_quota'
+      ].sort()
     )
     expect(DATA_RESOURCE_STORAGE_KEYS).toEqual(
       expect.arrayContaining([
         'yiveno.data.account.context',
         'yiveno.data.account.subscription',
-        'yiveno.data.account.preferred_name'
+        'yiveno.data.account.preferred_name',
+        'yiveno.data.ai.hosted_quota'
       ])
     )
-    // 类型与清理/读入口保持可引用（Batch 1B hydration 前 knip 护栏）
     const identity: AccountContextIdentity = { valid: true }
     expect(identity.valid).toBe(true)
     expect(typeof clearCacheEnvelope).toBe('function')
     expect(typeof readPageSnapshotEnvelope).toBe('function')
+    const quota = DATA_RESOURCE_CATALOG.find(e => e.resourceKey === 'ai.hosted_quota')
+    expect(quota?.freshTtlMs).toBe(3 * 60 * 1000)
+    expect(quota?.maxStaleMs).toBe(30 * 60 * 1000)
+    expect(quota?.requestBudget).toEqual({
+      hotSnapshotRefresh: 0,
+      staleRefreshMax: 1,
+      hiddenOrTabSwitchFresh: 0
+    })
   })
 
-  it('带 Worker 路径的登记项仅 account.context', () => {
-    expect(listCatalogWorkerPaths()).toEqual(['/api/account/context'])
+  it('带 Worker 路径的登记项含 account.context 与 ai.hosted_quota', () => {
+    expect([...listCatalogWorkerPaths()].sort()).toEqual(
+      ['/api/account/context', '/api/ai/hosted/quota'].sort()
+    )
   })
 
   it('force reason 闭集成员均可解析', () => {

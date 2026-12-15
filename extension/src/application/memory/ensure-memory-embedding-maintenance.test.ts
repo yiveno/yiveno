@@ -15,18 +15,22 @@ vi.mock('@/application/memory/schedule-async-memory-embedding', () => ({
   EMBEDDING_BACKFILL_BATCH_LIMIT: 40
 }))
 
-vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
-  fetchHostedQuota: vi.fn(async () => ({
-    model: 'm',
-    tier: 'anonymous',
-    used: 0,
-    limit: 15,
-    remaining: 15,
-    dailyUsed: 0,
-    dailyLimit: 15,
-    dailyRemaining: 15,
-    monthKey: 'lifetime',
-    embedRemaining: 30
+vi.mock('@/infrastructure/data-service/hosted-quota-service', () => ({
+  resolveHostedQuota: vi.fn(async () => ({
+    data: {
+      model: 'm',
+      tier: 'anonymous',
+      used: 0,
+      limit: 15,
+      remaining: 15,
+      dailyUsed: 0,
+      dailyLimit: 15,
+      dailyRemaining: 15,
+      monthKey: 'lifetime',
+      embedRemaining: 30
+    },
+    networked: false,
+    backgroundRefreshScheduled: false
   }))
 }))
 
