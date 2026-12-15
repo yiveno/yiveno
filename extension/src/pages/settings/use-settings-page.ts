@@ -395,6 +395,15 @@ export function useSettingsPage() {
    * 与 syncStatusReadSeq 解耦，避免 section watcher 的 refreshSyncStatus 误杀 auth settle。
    */
   let authContextReadSeq = 0
+  /**
+   * syncEnabled 写入 epoch：用户切换同步时递增。
+   * loadSyncContext / refreshSyncStatus 启动时捕获；写回前 epoch 已变则只跳过 syncEnabled。
+   */
+  let syncEnabledWriteEpoch = 0
+
+  function bumpSyncEnabledWriteEpoch(): void {
+    syncEnabledWriteEpoch += 1
+  }
   const dataWorking = ref(false)
   const dataError = ref('')
   const exportWorking = ref(false)
@@ -1705,6 +1714,7 @@ export function useSettingsPage() {
 
   async function refreshSyncStatus() {
     const seq = ++syncStatusReadSeq
+    const syncEpochAtStart = syncEnabledWriteEpoch
     syncStatusError.value = ''
     if (syncStatusState.value !== 'ready') {
       syncStatusState.value = 'loading'
@@ -1721,8 +1731,8 @@ export function useSettingsPage() {
         showToastError(message)
         return
       }
-      // savingSync 期间不覆盖乐观开关；其它计数字段仍可更新
-      if (!savingSync.value) {
+      // savingSync / 用户刚切换 epoch 变了：只跳过 syncEnabled；计数字段照常
+      if (!savingSync.value && syncEpochAtStart === syncEnabledWriteEpoch) {
         syncEnabled.value = response.syncEnabled
       }
       syncLocalCount.value = response.localCount
@@ -1758,6 +1768,7 @@ export function useSettingsPage() {
    */
   async function loadSyncContext() {
     const seq = ++authContextReadSeq
+    const syncEpochAtStart = syncEnabledWriteEpoch
     const isFirstRound = accountSectionState.value !== 'ready'
     try {
       const response = await fetchAuthState()
@@ -1780,7 +1791,8 @@ export function useSettingsPage() {
       accountDisplayName.value = response.displayName?.trim() ?? ''
       hasInstallTrialToken.value = response.hasInstallTrialToken === true
       accountId.value = nextAccountId
-      if (!savingSync.value) {
+      // savingSync / 用户刚切换：只跳过 syncEnabled；auth 字段与 ready 照常 settle
+      if (!savingSync.value && syncEpochAtStart === syncEnabledWriteEpoch) {
         syncEnabled.value = response.syncPrefs.enabled
       }
       // 称呼跟账号：登录态拉远端；未登录清空（本机旧值不覆盖账号）
@@ -2131,11 +2143,13 @@ export function useSettingsPage() {
     }
 
     const previous = syncEnabled.value
+    bumpSyncEnabledWriteEpoch()
     syncEnabled.value = nextValue
     savingSync.value = true
     try {
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
+        bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
         showToastError(tAccountSyncError(response.errorCode))
         return
@@ -2340,9 +2354,11 @@ export function useSettingsPage() {
       privacyNoticeAcked.value = true
 
       // 确认后才乐观翻转并执行开启
+      bumpSyncEnabledWriteEpoch()
       syncEnabled.value = nextValue
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
+        bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
         confirmDialogError.value = tAccountSyncError(response.errorCode)
         return false
@@ -2359,6 +2375,7 @@ export function useSettingsPage() {
       try {
         await refreshSyncStatus()
       } catch {
+        bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
       }
       confirmDialogError.value = t('settings_error_sync_prefs')

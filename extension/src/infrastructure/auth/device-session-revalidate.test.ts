@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
   markAuthValidatedNow: vi.fn(async () => undefined),
@@ -11,7 +11,10 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
-import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
+import {
+  DEVICE_SESSION_PROBE_TIMEOUT_MS,
+  revalidateDeviceSession
+} from '@/infrastructure/auth/device-session-revalidate'
 
 const session = {
   deviceToken: 'ydt_' + 't'.repeat(64),
@@ -24,6 +27,11 @@ describe('revalidateDeviceSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('401 → invalid', async () => {
@@ -63,5 +71,35 @@ describe('revalidateDeviceSession', () => {
     )
     const result = await revalidateDeviceSession(session, { force: true })
     expect(result).toEqual({ status: 'valid', session })
+  })
+
+  it('fetch 永不返回 → 超时 uncertain（保留登录态）', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          const signal = init?.signal
+          if (!signal) {
+            return
+          }
+          const onAbort = () => {
+            const err = new Error('The operation was aborted')
+            err.name = 'AbortError'
+            reject(err)
+          }
+          if (signal.aborted) {
+            onAbort()
+            return
+          }
+          signal.addEventListener('abort', onAbort, { once: true })
+        })
+      })
+    )
+
+    const pending = revalidateDeviceSession(session, { force: true })
+    await vi.advanceTimersByTimeAsync(DEVICE_SESSION_PROBE_TIMEOUT_MS)
+    const result = await pending
+    expect(result).toEqual({ status: 'uncertain', reason: 'device_probe_timeout' })
   })
 })

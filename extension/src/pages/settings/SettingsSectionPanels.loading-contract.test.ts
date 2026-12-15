@@ -531,6 +531,80 @@ describe('SettingsSectionPanels 加载占位契约', () => {
     expect(root.textContent).toContain('settings_account_email')
   })
 
+  it('account loading + 快照值：称呼/用户名/邮箱直出，无骨架；编辑钮隐藏', async () => {
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn: refOf(true),
+      authStateKnown: refOf(true),
+      accountSectionState: refOf<LoadState>('loading'),
+      preferredName: refOf('快照称呼'),
+      accountDisplayName: refOf('快照用户'),
+      accountEmail: refOf('snap@example.com'),
+      preferredNameEditable: refOf(true),
+      identityState: refOf('pro'),
+      subscriptionKnown: refOf(true),
+      subscriptionState: refOf<LoadState>('ready')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-preferred-name-skeleton"]')).toBeNull()
+    expect(root.querySelector('[data-testid="settings-account-name-skeleton"]')).toBeNull()
+    expect(root.querySelector('[data-testid="settings-account-email-skeleton"]')).toBeNull()
+    expect(root.textContent).toContain('快照称呼')
+    expect(root.textContent).toContain('快照用户')
+    expect(root.textContent).toContain('snap@example.com')
+    expect(root.querySelector('[aria-label="settings_account_preferred_name_edit"]')).toBeNull()
+    // subscriptionKnown → 套餐非 pending
+    const planChip = root.querySelector('.app-account-identity-chip')
+    expect(planChip?.classList.contains('app-account-identity-chip--pending')).toBe(false)
+  })
+
+  it('account loading + 无快照：称呼/用户名/邮箱仍骨架', async () => {
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn: refOf(true),
+      authStateKnown: refOf(true),
+      accountSectionState: refOf<LoadState>('loading'),
+      preferredName: refOf(''),
+      accountDisplayName: refOf(''),
+      accountEmail: refOf(''),
+      preferredNameEditable: refOf(true),
+      identityState: refOf('unknown'),
+      subscriptionKnown: refOf(false),
+      subscriptionState: refOf<LoadState>('loading')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-preferred-name-skeleton"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-account-name-skeleton"]')).toBeTruthy()
+    expect(root.querySelector('[data-testid="settings-account-email-skeleton"]')).toBeTruthy()
+  })
+
+  it('account ready 空值：显示缺省符，不猜测', async () => {
+    const page = basePage({
+      activeSection: refOf('account'),
+      signedIn: refOf(true),
+      authStateKnown: refOf(true),
+      accountSectionState: refOf<LoadState>('ready'),
+      preferredName: refOf(''),
+      accountDisplayName: refOf(''),
+      accountEmail: refOf(''),
+      preferredNameEditable: refOf(true),
+      identityState: refOf('free'),
+      subscriptionKnown: refOf(true),
+      subscriptionState: refOf<LoadState>('ready')
+    })
+    const root = mountWithPage(page)
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="settings-preferred-name-skeleton"]')).toBeNull()
+    expect(root.textContent).toContain('settings_account_preferred_name_placeholder')
+    expect(root.querySelectorAll('.settings-value-empty').length).toBeGreaterThanOrEqual(2)
+    expect(root.querySelector('[aria-label="settings_account_preferred_name_edit"]')).toBeTruthy()
+  })
+
   it('plan_usage pending：分组标题静态文案在 DOM，无 AppSkeleton', async () => {
     const page = basePage()
     const root = mountWithPage(page)

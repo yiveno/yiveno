@@ -95,10 +95,12 @@ describe('CLS 槽 · 账户详细信息行高定版', () => {
     expect(css).toMatch(
       /\.settings-value-slot__line\s*\{[^}]*height:\s*calc\(var\(--text-body\)\s*\*\s*var\(--leading-snug\)\)/
     )
-    // 称呼 pending 骨架进与 ready 同 40px 容器
+    // 称呼：无快照才骨架（showPreferredNameSkeleton）；有快照 loading 直出
     expect(vue).toMatch(
-      /accountSectionState !== 'ready'[\s\S]*?settings-preferred-name-value[\s\S]*?settings-value-slot__line/
+      /showPreferredNameSkeleton[\s\S]*?settings-preferred-name-value[\s\S]*?settings-value-slot__line/
     )
+    expect(vue).toMatch(/showAccountSnapshotField/)
+    expect(vue).toMatch(/showPreferredNameEdit/)
   })
 })
 

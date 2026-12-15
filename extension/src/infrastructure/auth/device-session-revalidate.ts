@@ -1,6 +1,6 @@
 /**
  * 设备会话存活校验：轻量 GET /api/account/subscription（deviceAuth）。
- * 401 → invalid；其它错误 → uncertain（不断登录）。无 refresh、无租约。
+ * 401 → invalid；其它错误 / 超时 → uncertain（不断登录）。无 refresh、无租约。
  */
 
 import type { DeviceSession } from '@/core/identity/device-session'
@@ -23,6 +23,9 @@ export type DeviceRevalidateResult =
   | { status: 'invalid'; reason: string }
   | { status: 'uncertain'; reason: string }
 
+/** probe fetch 超时上限（ms）；超时判 uncertain，保留登录态 */
+export const DEVICE_SESSION_PROBE_TIMEOUT_MS = 3000
+
 /** 扩展实际调用的 Worker 基址（Connect probe 回传官网，避免跨环境签令牌）。 */
 export function getExtensionApiBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_API_BASE_URL?.trim()
@@ -34,6 +37,14 @@ let deviceRevalidateInflight: {
   promise: Promise<DeviceRevalidateResult>
 } | null = null
 
+function isAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+  const name = 'name' in error ? String((error as { name?: unknown }).name) : ''
+  return name === 'AbortError' || name === 'TimeoutError'
+}
+
 /** 轻量探测 device token 是否仍被当前 API 基址接受（401 → invalid）。 */
 export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   kind: 'alive' | 'invalid' | 'uncertain'
@@ -42,13 +53,18 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
   url?: string
 }> {
   const url = sanitizeUrlForLog(`${getExtensionApiBaseUrl()}/api/account/subscription`)
+  const controller = new AbortController()
+  const timer = setTimeout(() => {
+    controller.abort()
+  }, DEVICE_SESSION_PROBE_TIMEOUT_MS)
   try {
     const response = await fetch(url, {
       method: 'GET',
       headers: {
         authorization: `Bearer ${deviceToken}`,
         'content-type': 'application/json'
-      }
+      },
+      signal: controller.signal
     })
     if (response.status === 401) {
       return { kind: 'invalid', reason: 'device_token_unauthorized', failureKind: 'http', url }
@@ -81,6 +97,14 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
     }
     return { kind: 'alive', reason: 'ok' }
   } catch (error) {
+    if (isAbortError(error) || controller.signal.aborted) {
+      return {
+        kind: 'uncertain',
+        reason: 'device_probe_timeout',
+        failureKind: 'timeout',
+        url
+      }
+    }
     const classified = classifyFetchFailure(error, url)
     return {
       kind: 'uncertain',
@@ -88,6 +112,8 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
       failureKind: classified.failureKind,
       url: classified.url
     }
+  } finally {
+    clearTimeout(timer)
   }
 }
 

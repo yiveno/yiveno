@@ -420,18 +420,46 @@ const planTierLabel = computed(() => {
 })
 
 /**
- * 套餐行仍在飞：鉴权未 settle，或已登录非匿名且订阅未 settle。
- * 与页头身份胶囊 pending 同口径。
+ * 套餐行仍在飞：subscriptionKnown 时直出档位（含本机快照）；
+ * 未知才 pending。禁止仅因 accountSectionState loading 盖住已有档位。
  */
 const planTierPending = computed(() => {
-  if (accountSectionState.value === 'loading' || !authStateKnown.value) {
+  if (subscriptionKnown.value) {
+    return false
+  }
+  if (!authStateKnown.value || accountSectionState.value === 'loading') {
     return true
   }
-  if (signedIn.value && !subscriptionKnown.value && subscriptionState.value === 'loading') {
+  if (signedIn.value && subscriptionState.value === 'loading') {
     return true
   }
   return false
 })
+
+/**
+ * 账户字段：loading 但本机快照已有非空值 → 直出；无快照/未知 → 骨架。
+ * ready 后空值走缺省符，禁止猜测。
+ */
+function showAccountSnapshotField(value: string): boolean {
+  return authStateKnown.value && signedIn.value && value.trim().length > 0
+}
+
+const showPreferredNameSkeleton = computed(
+  () => accountSectionState.value !== 'ready' && !showAccountSnapshotField(preferredName.value)
+)
+
+const showAccountDisplayNameSkeleton = computed(
+  () => accountSectionState.value !== 'ready' && !showAccountSnapshotField(accountDisplayName.value)
+)
+
+const showAccountEmailSkeleton = computed(
+  () => accountSectionState.value !== 'ready' && !showAccountSnapshotField(accountEmail.value)
+)
+
+/** 称呼编辑：ready 前禁用/隐藏，防对旧快照值编辑 */
+const showPreferredNameEdit = computed(
+  () => preferredNameEditable.value && accountSectionState.value === 'ready'
+)
 
 /** 套餐跳转读屏：有档位才带档位名；pending/unknown 只用分区名。 */
 const planTierNavAria = computed(() => {
@@ -728,16 +756,17 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <!-- 称呼：账号资料；行内编辑；与 displayName 解耦、无兜底 -->
             <AppFieldRow :label="t('settings_account_preferred_name')">
               <template #value>
-                <!-- pending 骨架进与 ready/editing 同 40px 容器，禁裸线矮于终态 -->
+                <!-- 无快照：骨架；有快照：loading 直出；ready 后可编辑 -->
                 <div
-                  v-if="accountSectionState !== 'ready'"
+                  v-if="showPreferredNameSkeleton"
                   class="settings-preferred-name-value"
                   aria-hidden="true"
+                  data-testid="settings-preferred-name-skeleton"
                 >
                   <span class="settings-value-slot__line settings-value-slot__line--mid" />
                 </div>
                 <div
-                  v-else-if="preferredNameEditing"
+                  v-else-if="preferredNameEditing && accountSectionState === 'ready'"
                   class="settings-preferred-name-value settings-preferred-name-value--editing"
                 >
                   <AppInput
@@ -755,7 +784,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     @keydown="onPreferredNameKeydown"
                   />
                 </div>
-                <div v-else class="settings-preferred-name-value">
+                <div
+                  v-else
+                  class="settings-preferred-name-value"
+                  data-testid="settings-preferred-name-value"
+                >
                   <span
                     class="settings-preferred-name-text"
                     :class="{
@@ -765,7 +798,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     {{ preferredName || t('settings_account_preferred_name_placeholder') }}
                   </span>
                   <AppIconButton
-                    v-if="preferredNameEditable"
+                    v-if="showPreferredNameEdit"
                     type="button"
                     :title="t('settings_account_preferred_name_edit')"
                     :aria-label="t('settings_account_preferred_name_edit')"
@@ -780,10 +813,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
             <AppFieldRow :label="t('settings_account_name')">
               <template #value>
-                <template v-if="accountSectionState !== 'ready'">
+                <template v-if="showAccountDisplayNameSkeleton">
                   <span
                     class="settings-value-slot__line settings-value-slot__line--mid"
                     aria-hidden="true"
+                    data-testid="settings-account-name-skeleton"
                   />
                 </template>
                 <template v-else-if="signedIn && accountDisplayName">{{
@@ -795,10 +829,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
             <AppFieldRow :label="t('settings_account_email')">
               <template #value>
-                <template v-if="accountSectionState !== 'ready'">
+                <template v-if="showAccountEmailSkeleton">
                   <span
                     class="settings-value-slot__line settings-value-slot__line--mid"
                     aria-hidden="true"
+                    data-testid="settings-account-email-skeleton"
                   />
                 </template>
                 <template v-else-if="signedIn && accountEmail">{{ accountEmail }}</template>

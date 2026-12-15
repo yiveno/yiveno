@@ -14,6 +14,7 @@ const fetchBehaviorHistoryImportStatusMock = vi.hoisted(() => vi.fn())
 const fetchLoginMigrationStatusMock = vi.hoisted(() => vi.fn())
 const fetchAiHostedQuotaMock = vi.hoisted(() => vi.fn())
 const listAccountDevicesMock = vi.hoisted(() => vi.fn())
+const setSyncEnabledMock = vi.hoisted(() => vi.fn())
 const showToastErrorMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/messaging/background-client', () => ({
@@ -45,7 +46,7 @@ vi.mock('@/infrastructure/messaging/background-client', () => ({
   fetchAiHostedQuota: (...args: unknown[]) => fetchAiHostedQuotaMock(...args),
   fetchDualThreadLearningStatus: vi.fn(async () => ({ ok: false })),
   deleteDualThreadContributedSketches: vi.fn(),
-  setSyncEnabled: vi.fn(),
+  setSyncEnabled: (...args: unknown[]) => setSyncEnabledMock(...args),
   setMcpReadOnly: vi.fn(),
   runIncrementalMemorySync: vi.fn(),
   updateUserSettings: vi.fn(),
@@ -156,6 +157,7 @@ describe('账号与同步分区首帧门禁', () => {
     fetchLoginMigrationStatusMock.mockReset()
     fetchAiHostedQuotaMock.mockReset()
     listAccountDevicesMock.mockReset()
+    setSyncEnabledMock.mockReset()
     showToastErrorMock.mockReset()
 
     fetchUserSettingsMock.mockResolvedValue({ ok: false })
@@ -166,6 +168,12 @@ describe('账号与同步分区首帧门禁', () => {
       ok: true,
       devices: [],
       currentDeviceId: null
+    })
+    setSyncEnabledMock.mockResolvedValue({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
     })
     fetchLoginMigrationStatusMock.mockResolvedValue({
       ok: true,
@@ -506,5 +514,53 @@ describe('账号与同步分区首帧门禁', () => {
     expect(harness.api.syncEnabled.value).toBe(true)
     // 晚到整段丢弃：不得用 stale 计数覆盖
     expect(harness.api.syncLocalCount.value).not.toBe(99)
+  })
+
+  it('auth 在飞时用户切换并保存完成，晚到旧 syncPrefs 不得覆盖 syncEnabled', async () => {
+    let resolveAuth: (value: unknown) => void = () => undefined
+    fetchAuthStateMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveAuth = resolve
+      })
+    )
+    fetchSyncStatusMock.mockResolvedValue(okSyncStatus({ syncEnabled: true }))
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: { isPro: true, fetchedAt: Date.now(), source: 'cache' }
+    })
+    fetchAiHostedQuotaMock.mockResolvedValue({ ok: false })
+
+    harness = mountPage()
+    const pending = harness.api.loadSyncContext()
+
+    // 先用本机态假装已登录 Pro，才能走 toggle
+    harness.api.signedIn.value = true
+    harness.api.subscriptionIsPro.value = true
+    harness.api.privacyNoticeAcked.value = true
+    harness.api.syncEnabled.value = false
+
+    setSyncEnabledMock.mockResolvedValue({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
+    })
+    await harness.api.handleSyncToggle(true)
+    expect(harness.api.syncEnabled.value).toBe(true)
+    expect(harness.api.savingSync.value).toBe(false)
+
+    // 晚到 auth：旧 syncPrefs.enabled=false；account 仍须 ready
+    resolveAuth(
+      okAuthState({
+        email: 'epoch@example.com',
+        displayName: 'Epoch',
+        syncPrefs: { enabled: false }
+      })
+    )
+    await pending
+
+    expect(harness.api.accountSectionState.value).toBe('ready')
+    expect(harness.api.accountEmail.value).toBe('epoch@example.com')
+    expect(harness.api.syncEnabled.value).toBe(true)
   })
 })
