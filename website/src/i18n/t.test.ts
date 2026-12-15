@@ -23,8 +23,17 @@ describe('website i18n', () => {
   test('pricing / login connect_done / legal 壳键中英齐全', () => {
     const keys = [
       'pricing.title',
+      'pricing.current_plan',
+      'pricing.free.cta',
+      'pricing.free.current_status',
+      'pricing.free.included_in_pro',
       'pricing.pro.subscribe',
+      'pricing.pro.sign_in_subscribe',
+      'pricing.pro.confirming',
+      'pricing.pro.until_free',
       'pricing.pro.manage_in_extension',
+      'pricing.plan.unknown',
+      'pricing.plan.retry',
       'pricing.checkout.pending',
       'pricing.checkout.failed',
       'pricing.checkout.dismiss',

@@ -165,7 +165,10 @@ export const en = {
   'pricing.free.f2': 'Find closest fits on your device',
   'pricing.free.f3': 'Local vault, notes, export',
   'pricing.free.f4': 'Sign in: a little cloud clue help each month',
-  'pricing.free.cta': 'Sign in',
+  'pricing.current_plan': 'Current plan',
+  'pricing.free.cta': 'Sign in to use Free',
+  'pricing.free.current_status': 'You are on Free',
+  'pricing.free.included_in_pro': 'Included with Pro',
   'pricing.pro.tier': 'Pro',
   'pricing.pro.desc':
     'Same find quality as Free, plus sync across devices and a higher limit for cloud help with your clues.',
@@ -175,9 +178,13 @@ export const en = {
   'pricing.pro.f4': 'Higher daily limit for smarter matching in the cloud',
   'pricing.pro.manage_in_extension':
     'Manage your subscription in the extension: Settings → Account.',
-  'pricing.pro.subscribe': 'Subscribe',
-  'pricing.pro.sign_in_subscribe': 'Sign in to subscribe',
+  'pricing.pro.subscribe': 'Upgrade to Pro',
+  'pricing.pro.sign_in_subscribe': 'Sign in to upgrade to Pro',
   'pricing.pro.opening': 'Opening…',
+  'pricing.pro.confirming': 'Confirming your subscription…',
+  'pricing.pro.until_free': 'Pro until {date}, then Free.',
+  'pricing.plan.unknown': 'We could not confirm your plan yet',
+  'pricing.plan.retry': 'Check again',
   'pricing.checkout.pending':
     'Checking your checkout. If you paid, Pro usually shows within a few seconds — refresh if the plan below still says Free.',
   'pricing.checkout.failed': "Payment didn't go through. You can try Subscribe again.",

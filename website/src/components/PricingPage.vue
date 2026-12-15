@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { billingCycleAriaPressed } from '../billing/billing-cycle-pressed'
+import {
+  buildPricingNextPath,
+  resolvePricingPlanState,
+  sanitizePricingCycle,
+  type PricingAuthPhase,
+  type PricingBillingCycle,
+  type PricingCheckoutHint,
+  type PricingSubscriptionResult
+} from '../billing/pricing-plan-state'
 import { getPaidTiers, type Tier } from '../billing/tiers'
 import { isCnMarketHost } from '../geo/resolve-geo-domain-redirect'
-import { t } from '../i18n/t'
+import { getWebsiteEffectiveUiLocale } from '../i18n/locale'
+import { t, tFormat } from '../i18n/t'
 import { buildLoginHref } from '../services/auth-return'
 import { createCheckoutSession, verifyCheckoutSubscription } from '../services/billing'
 import {
@@ -17,23 +27,23 @@ import { writeNavIsProCacheOnVerified } from '../services/nav-pro-badge-cache'
 
 defineOptions({ name: 'PricingPage' })
 
-type BillingCycle = 'month' | 'year'
-/** 结账回跳提示：禁止把 URL success 当授 Pro */
-type CheckoutReturnHint = 'pending' | 'failed'
-
 const proTier = ref<Tier | null>(getPaidTiers()[0] ?? null)
-const cycle = ref<BillingCycle>('month')
+const cycle = ref<PricingBillingCycle>('month')
 const checkoutBusy = ref(false)
 const checkoutError = ref('')
-const checkoutReturnHint = ref<CheckoutReturnHint | null>(null)
+const checkoutReturnHint = ref<PricingCheckoutHint>(null)
 const customerUserId = ref<string | null>(null)
 const accessToken = ref<string | null>(null)
 const isPro = ref(false)
+const cancelAtPeriodEnd = ref(false)
+const currentPeriodEnd = ref<string | null>(null)
 /**
  * session +（已登录时）订阅对账 settle 前未知；禁止先显登录态 CTA 再换 Pro。
  * 未 settle：CTA 用同尺寸禁用占位。
  */
 const authSettled = ref(false)
+/** session 读取或订阅拉取失败：不得当 Free */
+const loadFailed = ref(false)
 /** 大陆市场域名：展示换汇旁注（仍只标 USD 锚点） */
 const showFxNote = ref(false)
 let checkoutPollTimer: ReturnType<typeof setTimeout> | null = null
@@ -49,6 +59,48 @@ const proFeatures = computed(() => [
   t('pricing.pro.f4')
 ])
 
+const authPhase = computed<PricingAuthPhase>(() => {
+  if (!authSettled.value) return 'unknown'
+  if (loadFailed.value) return 'error'
+  if (!customerUserId.value) return 'signed_out'
+  return 'signed_in'
+})
+
+const subscriptionResult = computed<PricingSubscriptionResult>(() => {
+  if (!authSettled.value) return { status: 'pending' }
+  if (loadFailed.value && customerUserId.value) return { status: 'error' }
+  if (!customerUserId.value) return { status: 'pending' }
+  return {
+    status: 'ok',
+    isPro: isPro.value,
+    cancelAtPeriodEnd: cancelAtPeriodEnd.value,
+    currentPeriodEnd: currentPeriodEnd.value
+  }
+})
+
+const planState = computed(() =>
+  resolvePricingPlanState({
+    authPhase: authPhase.value,
+    subscription: subscriptionResult.value,
+    checkoutHint: checkoutReturnHint.value
+  })
+)
+
+const proUntilFreeText = computed(() => {
+  const iso = planState.value.proUntilFreeIso
+  if (!iso) return ''
+  const locale = getWebsiteEffectiveUiLocale()
+  const formatted = new Intl.DateTimeFormat(locale === 'zh_CN' ? 'zh-CN' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  }).format(new Date(iso))
+  return tFormat('pricing.pro.until_free', { date: formatted })
+})
+
+/** Free 登录链：纯 href（不在模板里调 buildLoginHref，避免重复写 sessionStorage） */
+const freeSignInHref = computed(() => `/login?next=${encodeURIComponent('/pricing')}`)
+
 function proDisplayTotal(): string {
   const usd = proTier.value?.displayUsd[cycle.value]
   return usd ? `$${usd}` : '—'
@@ -58,13 +110,28 @@ function currentPlanId(): 'pro_monthly' | 'pro_annual' | null {
   return proTier.value ? proTier.value.planId[cycle.value] : null
 }
 
+function applySubscriptionOk(result: {
+  isPro: boolean
+  subscription: {
+    cancelAtPeriodEnd?: boolean
+    currentPeriodEnd?: string
+  }
+}): void {
+  isPro.value = result.isPro
+  cancelAtPeriodEnd.value = result.subscription.cancelAtPeriodEnd === true
+  currentPeriodEnd.value =
+    typeof result.subscription.currentPeriodEnd === 'string'
+      ? result.subscription.currentPeriodEnd
+      : null
+  writeNavIsProCacheOnVerified(result.isPro)
+}
+
 /** 对账后刷新 isPro；失败时保持原值且不写 nav 假 Free。 */
 async function refreshProFlag(): Promise<boolean> {
   if (!accessToken.value) return false
   const result = await loadUserSubscription(accessToken.value)
   if (result.status === 'ok') {
-    isPro.value = result.isPro
-    writeNavIsProCacheOnVerified(result.isPro)
+    applySubscriptionOk(result)
     return result.isPro
   }
   console.warn('[Pricing] subscription load failed', result.errorCode)
@@ -73,12 +140,21 @@ async function refreshProFlag(): Promise<boolean> {
 
 /**
  * 未登录不得开 checkout：否则缺 yiveno_user_id → 孤立付款。
- * 已登录先对账：有效 Pro 改走 Portal，不再跳 Dodo checkout。
+ * 已登录先对账：有效 Pro 不再开新 checkout。
+ * unknown / error / confirming 不得开 checkout。
  */
 async function subscribePro(): Promise<void> {
+  if (
+    planState.value.proCta.kind !== 'subscribe' &&
+    planState.value.proCta.kind !== 'sign_in_subscribe'
+  ) {
+    console.warn('[Pricing] 当前 CTA 不允许 checkout', planState.value.proCta.kind)
+    return
+  }
+
   if (!customerUserId.value || !accessToken.value) {
-    console.warn('[Pricing] Subscribe 需先登录，跳转 /login')
-    window.location.assign(buildLoginHref('/pricing', 'subscribe'))
+    console.warn('[Pricing] Subscribe 需先登录，跳转 /login（保留 cycle）')
+    window.location.assign(buildLoginHref(buildPricingNextPath(cycle.value), 'subscribe'))
     return
   }
 
@@ -116,21 +192,30 @@ async function subscribePro(): Promise<void> {
   }
 }
 
-/** 登录回跳带 intent=subscribe 时自动续开 checkout，并清掉 query 避免刷新重复弹 */
-async function resumeSubscribeIntentIfNeeded(): Promise<void> {
+/** 消费 intent + cycle query，避免刷新重复开 checkout / 重复恢复。 */
+function consumeSubscribeIntentQuery(): boolean {
   const params = new URLSearchParams(window.location.search)
-  if (params.get('intent') !== 'subscribe') return
+  const hasIntent = params.get('intent') === 'subscribe'
+  if (!hasIntent) return false
   params.delete('intent')
+  params.delete('cycle')
   const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`
   window.history.replaceState({}, '', clean)
+  return true
+}
+
+/** 登录回跳带 intent=subscribe 时自动续开 checkout（先恢复 cycle）。 */
+async function resumeSubscribeIntentIfNeeded(): Promise<void> {
+  const hadIntent = consumeSubscribeIntentQuery()
+  if (!hadIntent) return
 
   if (!customerUserId.value) {
     console.warn('[Pricing] intent=subscribe 但无 session，再送登录')
-    window.location.assign(buildLoginHref('/pricing', 'subscribe'))
+    window.location.assign(buildLoginHref(buildPricingNextPath(cycle.value), 'subscribe'))
     return
   }
-  if (isPro.value) {
-    console.warn('[Pricing] 已是 Pro，跳过自动 checkout')
+  if (isPro.value || loadFailed.value) {
+    console.warn('[Pricing] 已是 Pro 或套餐未知，跳过自动 checkout')
     return
   }
   console.warn('[Pricing] 登录回跳，自动打开 checkout')
@@ -171,6 +256,7 @@ function consumeCheckoutReturnParams(): {
   ]) {
     clean.searchParams.delete(key)
   }
+  // 保留 cycle / intent 给后续恢复逻辑
   window.history.replaceState({}, '', clean.pathname + clean.search)
   return { fromCheckout: true, dodoStatus, subscriptionId }
 }
@@ -189,13 +275,26 @@ function dismissCheckoutReturnHint(): void {
   checkoutReturnHint.value = null
 }
 
-onMounted(async () => {
-  showFxNote.value = isCnMarketHost(window.location.hostname)
-  captureExtensionConnectParamsFromUrl()
-  const { fromCheckout, dodoStatus, subscriptionId } = consumeCheckoutReturnParams()
-  if (fromCheckout) {
-    checkoutReturnHint.value = isFailedCheckoutStatus(dodoStatus) ? 'failed' : 'pending'
-  }
+/** 从 URL 恢复月/年展示选择（非法回落 month）。 */
+function restoreCycleFromUrl(): void {
+  const params = new URLSearchParams(window.location.search)
+  if (!params.has('cycle')) return
+  cycle.value = sanitizePricingCycle(params.get('cycle'))
+}
+
+/**
+ * 加载 session + 订阅；失败标 loadFailed，禁止当 Free。
+ * 可重试（error CTA）。
+ */
+async function loadAccountPlanState(options?: {
+  fromCheckout?: boolean
+  dodoStatus?: string | null
+  subscriptionId?: string | null
+}): Promise<void> {
+  const fromCheckout = options?.fromCheckout === true
+  const dodoStatus = options?.dodoStatus ?? null
+  const subscriptionId = options?.subscriptionId ?? null
+  loadFailed.value = false
 
   try {
     const supabase = await getSupabase()
@@ -205,9 +304,11 @@ onMounted(async () => {
 
     if (!data.session?.user && fromCheckout) {
       const next = new URLSearchParams()
+      next.set('cycle', cycle.value)
       next.set('checkout', 'return')
       if (isFailedCheckoutStatus(dodoStatus)) next.set('status', 'failed')
       if (subscriptionId) next.set('subscription_id', subscriptionId)
+      // 结账回跳未登录：保留 cycle，登录后再回定价核对
       window.location.replace(buildLoginHref(`/pricing?${next.toString()}`))
       return
     }
@@ -222,19 +323,25 @@ onMounted(async () => {
       }
       const result = await loadUserSubscription(data.session.access_token)
       if (result.status === 'ok') {
-        isPro.value = result.isPro
-        writeNavIsProCacheOnVerified(result.isPro)
+        applySubscriptionOk(result)
         if (result.isPro && checkoutReturnHint.value === 'pending') {
           checkoutReturnHint.value = null
         }
+      } else {
+        console.warn('[Pricing] subscription load failed', result.errorCode)
+        loadFailed.value = true
       }
-      if (fromCheckout && !isPro.value && checkoutReturnHint.value === 'pending') {
+      if (
+        fromCheckout &&
+        !isPro.value &&
+        checkoutReturnHint.value === 'pending' &&
+        !loadFailed.value
+      ) {
         checkoutPollTimer = setTimeout(() => {
           checkoutPollTimer = null
           void loadUserSubscription(data.session!.access_token).then(again => {
             if (again.status === 'ok' && again.isPro && checkoutReturnHint.value === 'pending') {
-              isPro.value = true
-              writeNavIsProCacheOnVerified(true)
+              applySubscriptionOk(again)
               checkoutReturnHint.value = null
             }
           })
@@ -242,11 +349,31 @@ onMounted(async () => {
       }
     }
   } catch (err) {
-    console.warn('[Pricing] session load skipped', err)
+    console.warn('[Pricing] session load failed', err)
+    loadFailed.value = true
+    customerUserId.value = null
+    accessToken.value = null
   } finally {
-    // 无论对账成败：customerUserId / isPro 已定稿，一次切到真实 CTA
     authSettled.value = true
   }
+}
+
+async function retryLoadAccountPlan(): Promise<void> {
+  authSettled.value = false
+  checkoutError.value = ''
+  await loadAccountPlanState()
+}
+
+onMounted(async () => {
+  showFxNote.value = isCnMarketHost(window.location.hostname)
+  restoreCycleFromUrl()
+  captureExtensionConnectParamsFromUrl()
+  const { fromCheckout, dodoStatus, subscriptionId } = consumeCheckoutReturnParams()
+  if (fromCheckout) {
+    checkoutReturnHint.value = isFailedCheckoutStatus(dodoStatus) ? 'failed' : 'pending'
+  }
+
+  await loadAccountPlanState({ fromCheckout, dodoStatus, subscriptionId })
 
   // 结账回跳顺带 Connect：有 pending 扩展 id 则原地正向接通（不挡定价 CTA）
   const pendingExt = getPendingExtensionId()
@@ -306,8 +433,30 @@ onUnmounted(() => {
     </p>
 
     <div class="plans">
-      <section class="plan" aria-labelledby="plan-free">
-        <p id="plan-free" class="plan__tier">{{ t('pricing.free.tier') }}</p>
+      <section
+        class="plan"
+        :class="{ 'plan--current': planState.currentPlan === 'free' }"
+        aria-labelledby="plan-free"
+        :aria-current="planState.currentPlan === 'free' ? true : undefined"
+      >
+        <div class="plan__head">
+          <p id="plan-free" class="plan__tier">{{ t('pricing.free.tier') }}</p>
+          <div class="plan__badge-slot">
+            <span v-if="planState.currentPlan === 'free'" class="plan__badge plan__badge--free">
+              <svg
+                class="plan__badge-check"
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path fill="currentColor" d="M6.4 11.6 2.8 8l1.2-1.2 2.4 2.4 5.2-5.2L12.8 5.2z" />
+              </svg>
+              {{ t('pricing.current_plan') }}
+            </span>
+          </div>
+        </div>
         <p class="plan__price">$0</p>
         <p class="plan__desc">{{ t('pricing.free.desc') }}</p>
         <ul class="plan__features">
@@ -317,12 +466,59 @@ onUnmounted(() => {
           <li>{{ t('pricing.free.f4') }}</li>
         </ul>
         <div class="plan__cta">
-          <a class="ui-btn ui-btn--block" href="/login">{{ t('pricing.free.cta') }}</a>
+          <button
+            v-if="planState.freeCta.kind === 'skeleton'"
+            class="ui-btn ui-btn--block plan__cta-skel"
+            type="button"
+            disabled
+            aria-busy="true"
+            :aria-label="t('pricing.free.cta')"
+          >
+            <span class="plan__cta-skel-bar" aria-hidden="true" />
+          </button>
+          <a
+            v-else-if="planState.freeCta.kind === 'sign_in'"
+            class="ui-btn ui-btn--block"
+            :href="freeSignInHref"
+          >
+            {{ t('pricing.free.cta') }}
+          </a>
+          <p v-else-if="planState.freeCta.kind === 'current_status'" class="plan__status-line">
+            {{ t('pricing.free.current_status') }}
+          </p>
+          <p v-else-if="planState.freeCta.kind === 'included_in_pro'" class="plan__status-line">
+            {{ t('pricing.free.included_in_pro') }}
+          </p>
+          <p v-else-if="planState.freeCta.kind === 'plan_unknown'" class="plan__status-line">
+            {{ t('pricing.plan.unknown') }}
+          </p>
         </div>
       </section>
 
-      <section class="plan plan--pro" aria-labelledby="plan-pro">
-        <p id="plan-pro" class="plan__tier">{{ t('pricing.pro.tier') }}</p>
+      <section
+        class="plan plan--pro"
+        :class="{ 'plan--current': planState.currentPlan === 'pro' }"
+        aria-labelledby="plan-pro"
+        :aria-current="planState.currentPlan === 'pro' ? true : undefined"
+      >
+        <div class="plan__head">
+          <p id="plan-pro" class="plan__tier">{{ t('pricing.pro.tier') }}</p>
+          <div class="plan__badge-slot">
+            <span v-if="planState.currentPlan === 'pro'" class="plan__badge plan__badge--pro">
+              <svg
+                class="plan__badge-check"
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path fill="currentColor" d="M6.4 11.6 2.8 8l1.2-1.2 2.4 2.4 5.2-5.2L12.8 5.2z" />
+              </svg>
+              {{ t('pricing.current_plan') }}
+            </span>
+          </div>
+        </div>
         <p class="plan__price">
           {{ proDisplayTotal() }}<span class="plan__interval">{{ intervalLabel }}</span>
         </p>
@@ -330,10 +526,10 @@ onUnmounted(() => {
         <ul class="plan__features">
           <li v-for="feature in proFeatures" :key="feature">{{ feature }}</li>
         </ul>
+        <p v-if="proUntilFreeText" class="plan__until-free">{{ proUntilFreeText }}</p>
         <div class="plan__cta">
-          <!-- auth 未 settle：同尺寸禁用占位，避免先登录态再换 Pro -->
           <button
-            v-if="!authSettled"
+            v-if="planState.proCta.kind === 'skeleton'"
             class="ui-btn ui-btn--primary ui-btn--block plan__cta-skel"
             type="button"
             disabled
@@ -342,9 +538,29 @@ onUnmounted(() => {
           >
             <span class="plan__cta-skel-bar" aria-hidden="true" />
           </button>
-          <p v-else-if="isPro" class="plan__manage-note">
+          <p
+            v-else-if="planState.proCta.kind === 'manage_note'"
+            class="plan__manage-note plan__status-line"
+          >
             {{ t('pricing.pro.manage_in_extension') }}
           </p>
+          <button
+            v-else-if="planState.proCta.kind === 'confirming'"
+            class="ui-btn ui-btn--primary ui-btn--block"
+            type="button"
+            disabled
+            aria-busy="true"
+          >
+            {{ t('pricing.pro.confirming') }}
+          </button>
+          <button
+            v-else-if="planState.proCta.kind === 'retry'"
+            class="ui-btn ui-btn--primary ui-btn--block"
+            type="button"
+            @click="retryLoadAccountPlan"
+          >
+            {{ t('pricing.plan.retry') }}
+          </button>
           <button
             v-else
             class="ui-btn ui-btn--primary ui-btn--block"
@@ -355,9 +571,9 @@ onUnmounted(() => {
             {{
               checkoutBusy
                 ? t('pricing.pro.opening')
-                : customerUserId
-                  ? t('pricing.pro.subscribe')
-                  : t('pricing.pro.sign_in_subscribe')
+                : planState.proCta.kind === 'sign_in_subscribe'
+                  ? t('pricing.pro.sign_in_subscribe')
+                  : t('pricing.pro.subscribe')
             }}
           </button>
         </div>
@@ -369,14 +585,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.plan__manage-note {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: 1.45;
-  color: var(--muted);
-  text-align: center;
-}
-
 .pricing-page__hero {
   text-align: center;
   margin-bottom: clamp(var(--space-xl), 5vw, var(--space-2xl));
@@ -430,6 +638,7 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   background: var(--paper-dim);
   text-align: left;
+  box-shadow: inset 0 0 0 0 transparent;
 }
 
 .plan--pro {
@@ -438,8 +647,26 @@ onUnmounted(() => {
   color: var(--on-ink);
 }
 
+/* 当前套餐：淡内描边为辅；文字标记为主信号 */
+.plan--current:not(.plan--pro) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sage) 55%, transparent);
+}
+
+.plan--pro.plan--current {
+  box-shadow: inset 0 0 0 1px rgb(220 232 222 / 45%);
+}
+
+.plan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 1.75rem;
+  margin-bottom: var(--space-md);
+}
+
 .plan__tier {
-  margin: 0 0 var(--space-md);
+  margin: 0;
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.1em;
@@ -449,6 +676,45 @@ onUnmounted(() => {
 
 .plan--pro .plan__tier {
   color: rgb(196 224 210 / 70%);
+}
+
+/* 标记槽固定高度：无标记时不塌陷 */
+.plan__badge-slot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 1.5rem;
+  min-width: 5.5rem;
+}
+
+.plan__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: 2px var(--space-xs);
+  border-radius: var(--radius-full);
+  font-size: var(--text-meta);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.plan__badge-check {
+  flex-shrink: 0;
+}
+
+/* Free 卡：浅鼠尾草底 + 深绿字 */
+.plan__badge--free {
+  background: color-mix(in srgb, var(--sage) 22%, var(--paper));
+  color: var(--sage-dark, #1f4d3a);
+}
+
+/* Pro 卡：米白底 + 深绿字 */
+.plan__badge--pro {
+  background: color-mix(in srgb, var(--paper) 92%, white);
+  color: var(--sage-dark, #1f4d3a);
 }
 
 .plan__price {
@@ -510,8 +776,44 @@ onUnmounted(() => {
   color: rgb(196 224 210 / 85%);
 }
 
+.plan__until-free {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-meta);
+  font-weight: 300;
+  line-height: var(--leading-relaxed);
+  color: rgb(220 232 222 / 88%);
+}
+
 .plan__cta {
   margin-top: auto;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.plan__cta > * {
+  width: 100%;
+}
+
+/* 状态行与按钮同高居中，避免两卡 CTA 基线漂移 */
+.plan__status-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  font-size: var(--text-body);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--muted);
+  box-sizing: border-box;
+}
+
+/* sage 底上的管理说明：提高对比，清晰可读 */
+.plan--pro .plan__manage-note,
+.plan--pro .plan__status-line {
+  color: rgb(232 242 234 / 92%);
 }
 
 .plan__cta-skel {
@@ -522,6 +824,7 @@ onUnmounted(() => {
   display: block;
   width: 42%;
   height: 12px;
+  margin: 0 auto;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, currentcolor 28%, transparent);
   opacity: 0.75;
