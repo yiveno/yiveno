@@ -12,6 +12,9 @@ export const AUTH_LAST_REFRESHED_AT_KEY = 'yiveno:auth_last_refreshed_at' as con
 /** 两次完整校验最小间隔。 */
 export const AUTH_REVALIDATE_MIN_INTERVAL_MS = 5 * 60 * 1000
 
+/** 允许的时钟超前抖动；超过则强制再校验。 */
+export const AUTH_CLOCK_SKEW_TOLERANCE_MS = 60_000
+
 /** 清除校验时间戳（handoff / 退出后强制下次校验）。 */
 export async function clearAuthValidationTimestamp(): Promise<void> {
   await chrome.storage.session.remove([AUTH_LAST_VALIDATED_AT_KEY, AUTH_LAST_REFRESHED_AT_KEY])
@@ -29,5 +32,10 @@ export async function shouldRevalidateAuthSession(): Promise<boolean> {
   if (typeof last !== 'number' || !Number.isFinite(last)) {
     return true
   }
-  return Date.now() - last >= AUTH_REVALIDATE_MIN_INTERVAL_MS
+  const now = Date.now()
+  // 未来时间戳超过抖动容限 → 强制再校验（不把节流窗拉长）
+  if (last - now > AUTH_CLOCK_SKEW_TOLERANCE_MS) {
+    return true
+  }
+  return now - last >= AUTH_REVALIDATE_MIN_INTERVAL_MS
 }

@@ -32,8 +32,9 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getAccountBinding: getAccountBindingMock
 }))
 
-const { resetSyncPrefsToDefaultMock } = vi.hoisted(() => ({
-  resetSyncPrefsToDefaultMock: vi.fn()
+const { resetSyncPrefsToDefaultMock, clearSubscriptionSnapshotMock } = vi.hoisted(() => ({
+  resetSyncPrefsToDefaultMock: vi.fn(),
+  clearSubscriptionSnapshotMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
@@ -42,6 +43,10 @@ vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  clearSubscriptionSnapshot: clearSubscriptionSnapshotMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -72,9 +77,10 @@ describe('applyIncomingDeviceSession', () => {
     markAuthValidatedNowMock.mockResolvedValue(undefined)
     recordResidualProvenanceMock.mockResolvedValue(undefined)
     resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
+    clearSubscriptionSnapshotMock.mockResolvedValue(undefined)
   })
 
-  it('换账号：按序 setDevice → clearAuth → setBinding → markValidated', async () => {
+  it('换账号：按序 setDevice → clearAuth → setBinding → clearSub → resetSync → markValidated', async () => {
     const order: string[] = []
     setDeviceSessionMock.mockImplementation(async () => {
       order.push('setDevice')
@@ -85,6 +91,13 @@ describe('applyIncomingDeviceSession', () => {
     setAccountBindingMock.mockImplementation(async () => {
       order.push('setBinding')
     })
+    clearSubscriptionSnapshotMock.mockImplementation(async () => {
+      order.push('clearSub')
+    })
+    resetSyncPrefsToDefaultMock.mockImplementation(async () => {
+      order.push('resetSync')
+      return { enabled: false }
+    })
     markAuthValidatedNowMock.mockImplementation(async () => {
       order.push('markValidated')
     })
@@ -94,14 +107,22 @@ describe('applyIncomingDeviceSession', () => {
       bindAccountId: session.userId
     })
 
-    expect(order).toEqual(['setDevice', 'clearAuth', 'setBinding', 'markValidated'])
+    expect(order).toEqual([
+      'setDevice',
+      'clearAuth',
+      'setBinding',
+      'clearSub',
+      'resetSync',
+      'markValidated'
+    ])
     expect(setAccountBindingMock).toHaveBeenCalledWith({
       accountId: session.userId,
       boundAt: expect.any(String)
     })
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
-    // 首次绑定（prevBinding=null）亦重置水位
+    // 首次绑定（prevBinding=null）亦重置水位 + 清订阅快照
     expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
   })
 
   it('换账号且有旧 binding：写入 provenance 并重置 sync 水位', async () => {
@@ -121,9 +142,10 @@ describe('applyIncomingDeviceSession', () => {
 
     expect(recordResidualProvenanceMock).toHaveBeenCalledWith(prevAccountId, 'account')
     expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
   })
 
-  it('同账号传入 bindAccountId：仍重置水位', async () => {
+  it('同账号传入 bindAccountId：仍重置水位并清订阅快照', async () => {
     getAccountBindingMock.mockResolvedValue({
       accountId: session.userId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -137,9 +159,10 @@ describe('applyIncomingDeviceSession', () => {
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
     expect(setAccountBindingMock).toHaveBeenCalledOnce()
     expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
   })
 
-  it('同账号省略 bindAccountId（token 刷新）：保留水位', async () => {
+  it('同账号省略 bindAccountId（token 刷新）：保留水位与订阅快照', async () => {
     await applyIncomingDeviceSession({ deviceSession: session })
     expect(setDeviceSessionMock).toHaveBeenCalledWith(session)
     expect(clearLegacyAuthSessionMock).toHaveBeenCalled()
@@ -147,5 +170,6 @@ describe('applyIncomingDeviceSession', () => {
     expect(markAuthValidatedNowMock).toHaveBeenCalled()
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
     expect(resetSyncPrefsToDefaultMock).not.toHaveBeenCalled()
+    expect(clearSubscriptionSnapshotMock).not.toHaveBeenCalled()
   })
 })

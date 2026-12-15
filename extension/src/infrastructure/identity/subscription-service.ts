@@ -132,32 +132,47 @@ export async function enforceSyncRequiresPro(): Promise<void> {
  * 未登录 → 写 Free；网络失败 → 保留旧快照（若有），否则抛错（不写 Free）。
  * 订阅变更通过事件机制通知 Background 层（避免 infrastructure → application 跨层）。
  * 软新鲜窗内非 force → 零网络；并发（含 force）合并为同一在途请求。
+ * 非 force 在途时 force 加入会置 forceRequested，软窗判断后不得短路。
  */
-let refreshSubscriptionInflight: Promise<SubscriptionSnapshot> | null = null
+type SubscriptionRefreshInflight = {
+  promise: Promise<SubscriptionSnapshot>
+  forceRequested: boolean
+}
+
+let refreshSubscriptionInflight: SubscriptionRefreshInflight | null = null
 
 export async function refreshSubscriptionSnapshot(options?: {
   force?: boolean
 }): Promise<SubscriptionSnapshot> {
-  // force 也加入在途 single-flight，不得另起并行拉取
   if (refreshSubscriptionInflight) {
-    return refreshSubscriptionInflight
+    if (options?.force) {
+      refreshSubscriptionInflight.forceRequested = true
+    }
+    return refreshSubscriptionInflight.promise
+  }
+
+  const state: SubscriptionRefreshInflight = {
+    forceRequested: Boolean(options?.force),
+    promise: null as unknown as Promise<SubscriptionSnapshot>
   }
 
   // 先占位在途，再做软窗判断，避免 await 间隙双开网络
   const run = (async () => {
-    if (!options?.force) {
+    if (!state.forceRequested) {
       const existing = await getSubscriptionSnapshot()
-      if (existing && isSubscriptionSnapshotSoftFresh(existing)) {
+      // await 后复检：并发 force 可能已置位 → 不得软窗短路
+      if (!state.forceRequested && existing && isSubscriptionSnapshotSoftFresh(existing)) {
         return existing
       }
     }
-    return doRefreshSubscriptionSnapshot(options)
+    return doRefreshSubscriptionSnapshot({ force: state.forceRequested })
   })().finally(() => {
-    if (refreshSubscriptionInflight === run) {
+    if (refreshSubscriptionInflight === state) {
       refreshSubscriptionInflight = null
     }
   })
-  refreshSubscriptionInflight = run
+  state.promise = run
+  refreshSubscriptionInflight = state
   return run
 }
 

@@ -225,6 +225,61 @@ describe('refreshSubscriptionSnapshot', () => {
     expect(b.isPro).toBe(true)
     expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
   })
+
+  it('软窗内非 force 在途时 force 并发加入 → 仍发一次网络并返回新快照', async () => {
+    const softFresh = {
+      isPro: false,
+      tier: 'free' as const,
+      status: 'inactive' as const,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString()
+    }
+    let resolveSoftRead!: (value: typeof softFresh) => void
+    // 默认返回 softFresh；首次（软窗判断）挂起，等 force 置位后再放行
+    getSubscriptionSnapshotMock.mockResolvedValue(softFresh)
+    getSubscriptionSnapshotMock.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveSoftRead = resolve
+        })
+    )
+
+    fetchRemoteSubscriptionStatusMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+
+    const first = refreshSubscriptionSnapshot()
+    await vi.waitFor(() => {
+      expect(typeof resolveSoftRead).toBe('function')
+    })
+    const forced = refreshSubscriptionSnapshot({ force: true })
+    resolveSoftRead(softFresh)
+
+    const [a, b] = await Promise.all([first, forced])
+    expect(a.isPro).toBe(true)
+    expect(b.isPro).toBe(true)
+    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+  })
+
+  it('清快照后非 force 再读 → 发网络（模拟登录绑定后）', async () => {
+    getSubscriptionSnapshotMock.mockResolvedValue(null)
+    fetchRemoteSubscriptionStatusMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+
+    const snapshot = await refreshSubscriptionSnapshot()
+    expect(snapshot.isPro).toBe(true)
+    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+  })
 })
 
 describe('isSubscriptionSnapshotSoftFresh', () => {

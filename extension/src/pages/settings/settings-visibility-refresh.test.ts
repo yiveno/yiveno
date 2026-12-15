@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  VISIBILITY_SYNC_RETRY_COOLDOWN_MS,
   isSoftFreshWindowExpired,
   shouldRefreshExtensionCommandsOnVisibility,
-  shouldRefreshSyncContextOnVisibility
+  shouldRefreshSyncContextOnVisibility,
+  shouldSkipVisibilitySyncRetry
 } from '@/pages/settings/settings-visibility-refresh'
 
 describe('settings-visibility-refresh', () => {
@@ -71,5 +73,43 @@ describe('settings-visibility-refresh', () => {
     expect(isSoftFreshWindowExpired(undefined, 5 * 60_000, now)).toBe(true)
     expect(isSoftFreshWindowExpired(now - 5 * 60_000, 5 * 60_000, now)).toBe(true)
     expect(isSoftFreshWindowExpired(now - 5 * 60_000 + 1, 5 * 60_000, now)).toBe(false)
+  })
+
+  it('isSoftFreshWindowExpired：未来超 60s → 过期；60s 内抖动仍新鲜', () => {
+    const now = Date.parse('2026-12-15T12:00:00.000Z')
+    expect(isSoftFreshWindowExpired(now + 60_001, 5 * 60_000, now)).toBe(true)
+    expect(isSoftFreshWindowExpired(now + 30_000, 5 * 60_000, now)).toBe(false)
+  })
+
+  it('shouldSkipVisibilitySyncRetry：冷却中跳过；外跳返回不受限', () => {
+    const now = Date.parse('2026-12-15T12:00:00.000Z')
+    expect(
+      shouldSkipVisibilitySyncRetry({
+        awaitingWebsiteReturn: false,
+        lastAttemptAtMs: now - 1_000,
+        nowMs: now
+      })
+    ).toBe(true)
+    expect(
+      shouldSkipVisibilitySyncRetry({
+        awaitingWebsiteReturn: true,
+        lastAttemptAtMs: now - 1_000,
+        nowMs: now
+      })
+    ).toBe(false)
+    expect(
+      shouldSkipVisibilitySyncRetry({
+        awaitingWebsiteReturn: false,
+        lastAttemptAtMs: now - VISIBILITY_SYNC_RETRY_COOLDOWN_MS,
+        nowMs: now
+      })
+    ).toBe(false)
+    expect(
+      shouldSkipVisibilitySyncRetry({
+        awaitingWebsiteReturn: false,
+        lastAttemptAtMs: null,
+        nowMs: now
+      })
+    ).toBe(false)
   })
 })

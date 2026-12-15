@@ -200,7 +200,8 @@ describe('deviceAuth', () => {
       deviceId: 'd',
       email: null,
       expiresAt: Date.now() - 1,
-      lastSeenWrittenAt: Date.now()
+      lastSeenWrittenAt: Date.now(),
+      touchInFlight: false
     })
     expect((await app.request('/t', { headers }, env)).status).toBe(401)
     expect(DEVICE_AUTH_CACHE_TTL_MS).toBeGreaterThanOrEqual(30_000)
@@ -244,6 +245,74 @@ describe('deviceAuth', () => {
     expect((await app.request('/t', { headers }, env)).status).toBe(200)
     expect((await app.request('/t', { headers }, env)).status).toBe(200)
     expect(kv.getGetCount()).toBe(getsAfterWarm)
+  })
+
+  test('跨节流边界并发鉴权 → 只 touch 一次且 waitUntil 被调用', async () => {
+    const kv = createKvMock()
+    const env = createEnv(kv)
+    const issued = await issueDeviceToken(env, { userId: 'u-touch-once' })
+    expect(issued.ok).toBe(true)
+    if (!issued.ok) return
+
+    const waitUntilCalls: Promise<unknown>[] = []
+    const executionCtx = {
+      waitUntil: (p: Promise<unknown>) => {
+        waitUntilCalls.push(p)
+      },
+      passThroughOnException: () => undefined,
+      props: {}
+    } as ExecutionContext
+
+    const app = new Hono<{ Bindings: Env }>()
+    app.get('/t', deviceAuth(), c => c.json({ ok: true }))
+    const req = () =>
+      app.fetch(
+        new Request('http://localhost/t', {
+          headers: { authorization: `Bearer ${issued.deviceToken}` }
+        }),
+        env,
+        executionCtx
+      )
+
+    // 冷路径灌缓存（同步 touch 会写 lastSeen）
+    expect((await req()).status).toBe(200)
+    const getsAfterWarm = kv.getGetCount()
+    const putsAfterWarm = kv.getPutCount()
+
+    // 人为把 lastSeen 推到节流窗外
+    const cache = new Map()
+    setDeviceAuthCacheForTests(cache)
+    cache.set(issued.deviceToken, {
+      userId: 'u-touch-once',
+      deviceId: 'd',
+      email: null,
+      expiresAt: Date.now() + DEVICE_AUTH_CACHE_TTL_MS,
+      lastSeenWrittenAt: Date.now() - DEVICE_LAST_SEEN_THROTTLE_MS - 1,
+      touchInFlight: false
+    })
+
+    const [a, b] = await Promise.all([req(), req()])
+    expect(a.status).toBe(200)
+    expect(b.status).toBe(200)
+    expect(waitUntilCalls.length).toBe(1)
+    await Promise.all(waitUntilCalls)
+
+    // 一次 getDeviceTokenRecord + 后续 put token / index
+    expect(kv.getGetCount()).toBeGreaterThan(getsAfterWarm)
+    expect(kv.getPutCount()).toBeGreaterThan(putsAfterWarm)
+
+    // 失败后可重试：模拟 touch 失败回退 touchInFlight
+    cache.set(issued.deviceToken, {
+      userId: 'u-touch-once',
+      deviceId: 'd',
+      email: null,
+      expiresAt: Date.now() + DEVICE_AUTH_CACHE_TTL_MS,
+      lastSeenWrittenAt: Date.now() - DEVICE_LAST_SEEN_THROTTLE_MS - 1,
+      touchInFlight: false
+    })
+    const beforeRetryWaits = waitUntilCalls.length
+    expect((await req()).status).toBe(200)
+    expect(waitUntilCalls.length).toBe(beforeRetryWaits + 1)
   })
 })
 

@@ -34,6 +34,8 @@ type DeviceAuthCacheEntry = {
   expiresAt: number
   /** 上次成功写 lastSeenAt 的墙钟 */
   lastSeenWrittenAt: number
+  /** 异步 touch 在途，防跨节流边界并发重复 KV 读/写 */
+  touchInFlight: boolean
 }
 
 /** 可注入的缓存（测试用）；生产用模块级 Map */
@@ -126,16 +128,17 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       c.set('supabaseUserId', cached.userId)
       c.set('supabaseAccessToken', '')
       c.set('supabaseUserEmail', cached.email)
-      // lastSeen 节流窗内跳过 KV：鉴权已放行；撤销感知仍受 CACHE_TTL（≤45s）约束
-      if (now - cached.lastSeenWrittenAt >= DEVICE_LAST_SEEN_THROTTLE_MS) {
-        void getDeviceTokenRecord(c.env, token)
-          .then(record => {
+      // lastSeen 节流窗内跳过 KV；跨边界时 touchInFlight 防并发重复
+      if (now - cached.lastSeenWrittenAt >= DEVICE_LAST_SEEN_THROTTLE_MS && !cached.touchInFlight) {
+        cached.touchInFlight = true
+        const touchTask = getDeviceTokenRecord(c.env, token)
+          .then(async record => {
             if (record && !record.revokedAt) {
               if (deviceTokenRecordIsLegacyAnonymous(record)) {
                 activeCache.delete(token)
                 return
               }
-              void maybeTouchLastSeen(c.env, token, record, cached, now)
+              await maybeTouchLastSeen(c.env, token, record, cached, now)
             } else if (record?.revokedAt) {
               activeCache.delete(token)
             }
@@ -143,6 +146,14 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
           .catch(() => {
             // KV 瞬断：跳过 touch，不扰动鉴权成功路径
           })
+          .finally(() => {
+            cached.touchInFlight = false
+          })
+        try {
+          c.executionCtx.waitUntil(touchTask)
+        } catch {
+          void touchTask
+        }
       }
       return await next()
     }
@@ -192,7 +203,8 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       deviceId: record.deviceId,
       email,
       expiresAt: now + DEVICE_AUTH_CACHE_TTL_MS,
-      lastSeenWrittenAt: 0
+      lastSeenWrittenAt: 0,
+      touchInFlight: false
     }
     const lastSeenMs = Date.parse(record.lastSeenAt)
     if (Number.isFinite(lastSeenMs)) {

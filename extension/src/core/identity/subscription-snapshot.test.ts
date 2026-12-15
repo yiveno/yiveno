@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { SubscriptionSnapshotSchema } from '@/core/identity/subscription-snapshot'
+import {
+  CLOCK_SKEW_TOLERANCE_MS,
+  SubscriptionSnapshotSchema,
+  isSubscriptionSnapshotFresh,
+  isSubscriptionSnapshotSoftFresh
+} from '@/core/identity/subscription-snapshot'
 
 const base = {
   isPro: true,
@@ -75,5 +80,21 @@ describe('SubscriptionSnapshotSchema', () => {
       planId: 'enterprise_yearly'
     })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('fetchedAt 时钟抖动', () => {
+  const nowMs = Date.parse('2026-12-15T12:00:00.000Z')
+
+  it('未来超过 60s → 软窗与硬上限均不新鲜', () => {
+    const future = new Date(nowMs + CLOCK_SKEW_TOLERANCE_MS + 1).toISOString()
+    expect(isSubscriptionSnapshotSoftFresh({ fetchedAt: future }, nowMs)).toBe(false)
+    expect(isSubscriptionSnapshotFresh({ fetchedAt: future }, nowMs)).toBe(false)
+  })
+
+  it('未来 60s 内抖动 → 仍判新鲜', () => {
+    const jitter = new Date(nowMs + CLOCK_SKEW_TOLERANCE_MS - 1).toISOString()
+    expect(isSubscriptionSnapshotSoftFresh({ fetchedAt: jitter }, nowMs)).toBe(true)
+    expect(isSubscriptionSnapshotFresh({ fetchedAt: jitter }, nowMs)).toBe(true)
   })
 })

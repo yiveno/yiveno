@@ -15,7 +15,10 @@ import { isFakeProviderSubscriptionId } from '../billing/subscription-id'
  * 仅读投影判定是否 Pro（不调 Dodo、不写投影）。
  * 供 GET subscription 被动展示；敏感门禁仍走 isActiveProUser。
  */
-export function isProFromSubscriptionProjection(subscription: Subscription | null): boolean {
+export function isProFromSubscriptionProjection(
+  subscription: Subscription | null,
+  nowMs = Date.now()
+): boolean {
   if (!subscription || subscription.tier !== 'pro' || subscription.status !== 'active') {
     return false
   }
@@ -23,6 +26,14 @@ export function isProFromSubscriptionProjection(subscription: Subscription | nul
     return false
   }
   if (isFakeProviderSubscriptionId(subscription.provider_subscription_id)) {
+    return false
+  }
+  const endRaw = subscription.current_period_end
+  if (endRaw == null || (typeof endRaw === 'string' && !endRaw.trim())) {
+    return false
+  }
+  const endMs = Date.parse(String(endRaw))
+  if (!Number.isFinite(endMs) || endMs <= nowMs) {
     return false
   }
   return true

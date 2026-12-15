@@ -159,7 +159,8 @@ import { isSubscriptionSnapshotSoftFresh } from '@/core/identity/subscription-sn
 import {
   isSoftFreshWindowExpired,
   shouldRefreshExtensionCommandsOnVisibility,
-  shouldRefreshSyncContextOnVisibility
+  shouldRefreshSyncContextOnVisibility,
+  shouldSkipVisibilitySyncRetry
 } from '@/pages/settings/settings-visibility-refresh'
 
 /** 账号区 Pro 提示：订阅快照已知且已登录非 Pro 才渲染（避免默认 Free 闪现）。 */
@@ -203,6 +204,8 @@ export function useSettingsPage() {
   const awaitingWebsiteReturn = ref(false)
   /** 最近一次 loadSyncContext 成功 settle 的墙钟；缺省视为过期。 */
   let lastAuthContextFetchedAtMs: number | null = null
+  /** 最近一次可见性触发全量刷新尝试的墙钟（冷却用）。 */
+  let lastVisibilitySyncAttemptAtMs: number | null = null
 
   /** 标记外跳官网意图（定价链 / 登录 / portal）。 */
   function markAwaitingWebsiteReturn(): void {
@@ -1779,11 +1782,13 @@ export function useSettingsPage() {
    * sync / subscription / hostedQuota / vaultInventory 并行独立填充。
    * 仅首轮 fetchAuthState 失败置 error。非首轮失败不回退状态。
    * auth 序号与 refreshSyncStatus 解耦，避免并行 refresh 误杀本轮 settle。
+   * @param options.forceSubscription 外跳返回时强制刷新订阅快照（透传 loadSubscriptionStatus）
    */
-  async function loadSyncContext() {
+  async function loadSyncContext(options?: { forceSubscription?: boolean }) {
     const seq = ++authContextReadSeq
     const syncEpochAtStart = syncEnabledWriteEpoch
     const isFirstRound = accountSectionState.value !== 'ready'
+    const forceSubscription = options?.forceSubscription === true
     try {
       const response = await fetchAuthState()
       if (seq !== authContextReadSeq) {
@@ -1826,7 +1831,7 @@ export function useSettingsPage() {
 
       const parallelTasks: Array<Promise<void>> = [
         refreshSyncStatus(),
-        loadSubscriptionStatus(),
+        loadSubscriptionStatus(forceSubscription),
         // 本机金库计数：不等远端配额
         loadVaultInventoryCounts()
       ]
@@ -2126,18 +2131,28 @@ export function useSettingsPage() {
       lastAuthContextFetchedAtMs,
       AUTH_REVALIDATE_MIN_INTERVAL_MS
     )
+    const awaitingReturn = awaitingWebsiteReturn.value
     const shouldRefresh = shouldRefreshSyncContextOnVisibility({
       documentVisible: document.visibilityState === 'visible',
-      awaitingWebsiteReturn: awaitingWebsiteReturn.value,
+      awaitingWebsiteReturn: awaitingReturn,
       authOrSubscriptionStale: authStale || subscriptionStale
     })
     if (!shouldRefresh) {
       return
     }
-    const forceSubscription = awaitingWebsiteReturn.value
+    if (
+      shouldSkipVisibilitySyncRetry({
+        awaitingWebsiteReturn: awaitingReturn,
+        lastAttemptAtMs: lastVisibilitySyncAttemptAtMs
+      })
+    ) {
+      return
+    }
+    const forceSubscription = awaitingReturn
     awaitingWebsiteReturn.value = false
-    // 外跳返回：强制刷新订阅；仅软窗过期：普通刷新（仍受 SW 软 TTL / single-flight）
-    void loadSyncContext().then(() => loadSubscriptionStatus(forceSubscription))
+    lastVisibilitySyncAttemptAtMs = Date.now()
+    // 外跳返回：forceSubscription 透传；不再外加 then 二次 loadSubscriptionStatus
+    void loadSyncContext({ forceSubscription })
   }
 
   function handleDocumentVisibilityChange() {

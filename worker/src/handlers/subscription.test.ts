@@ -5,6 +5,7 @@ import {
   handleGetSubscriptionStatus,
   parseSubscriptionReconcileQuery
 } from './subscription'
+import { isProFromSubscriptionProjection } from '../services/ai/require-pro-user'
 import type { Subscription } from '@yiveno/types'
 
 const baseSub: Subscription = {
@@ -12,7 +13,8 @@ const baseSub: Subscription = {
   status: 'active',
   tier: 'pro',
   current_period_start: '2026-08-01T00:00:00.000Z',
-  current_period_end: '2026-09-01T00:00:00.000Z',
+  // 须晚于测试墙钟，否则投影判定判非 Pro
+  current_period_end: '2027-09-01T00:00:00.000Z',
   cancel_at_period_end: false,
   verification_status: 'verified',
   last_verified_at: new Date().toISOString(),
@@ -148,5 +150,40 @@ describe('handleGetSubscriptionStatus', () => {
     const result = await handleGetSubscriptionStatus(envStub, baseSub.user_id)
     expect(result.isPro).toBe(false)
     expect(reconcileSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('isProFromSubscriptionProjection · current_period_end', () => {
+  const nowMs = Date.parse('2026-12-15T12:00:00.000Z')
+
+  test('未到期 active Pro → true', () => {
+    expect(isProFromSubscriptionProjection(baseSub, nowMs)).toBe(true)
+  })
+
+  test('已到期 → false', () => {
+    expect(
+      isProFromSubscriptionProjection(
+        { ...baseSub, current_period_end: '2026-12-01T00:00:00.000Z' },
+        nowMs
+      )
+    ).toBe(false)
+  })
+
+  test('为空 → false', () => {
+    expect(
+      isProFromSubscriptionProjection(
+        { ...baseSub, current_period_end: null as unknown as string },
+        nowMs
+      )
+    ).toBe(false)
+    expect(isProFromSubscriptionProjection({ ...baseSub, current_period_end: '' }, nowMs)).toBe(
+      false
+    )
+  })
+
+  test('非法时间 → false', () => {
+    expect(
+      isProFromSubscriptionProjection({ ...baseSub, current_period_end: 'not-a-date' }, nowMs)
+    ).toBe(false)
   })
 })

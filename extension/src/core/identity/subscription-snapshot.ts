@@ -74,6 +74,9 @@ export const SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
  */
 export const SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS = 5 * 60 * 1000
 
+/** 允许的时钟超前抖动；超过则视为未来时间戳 → 不新鲜。 */
+export const CLOCK_SKEW_TOLERANCE_MS = 60_000
+
 function readFetchedAtMs(snapshot: { fetchedAt?: string | null }): number | null {
   const raw = snapshot.fetchedAt
   if (typeof raw !== 'string' || !raw.trim()) {
@@ -84,8 +87,19 @@ function readFetchedAtMs(snapshot: { fetchedAt?: string | null }): number | null
 }
 
 /**
+ * 负 age（fetchedAt 在未来）超过抖动容限 → 不可信。
+ */
+export function isFetchedAtWithinClockSkew(
+  fetchedMs: number,
+  nowMs = Date.now(),
+  skewMs = CLOCK_SKEW_TOLERANCE_MS
+): boolean {
+  return fetchedMs - nowMs <= skewMs
+}
+
+/**
  * 快照是否仍在硬可信龄内（看 `fetchedAt`）。
- * 缺字段 / 非法日期 → 不新鲜（勿崩）。
+ * 缺字段 / 非法日期 / 未来超容限 → 不新鲜（勿崩）。
  */
 export function isSubscriptionSnapshotFresh(
   snapshot: { fetchedAt?: string | null },
@@ -95,12 +109,15 @@ export function isSubscriptionSnapshotFresh(
   if (fetchedMs == null) {
     return false
   }
+  if (!isFetchedAtWithinClockSkew(fetchedMs, nowMs)) {
+    return false
+  }
   return nowMs - fetchedMs <= SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS
 }
 
 /**
  * 快照是否仍在软新鲜窗内（5 分钟）。
- * 缺字段 / 非法日期 → 不新鲜。
+ * 缺字段 / 非法日期 / 未来超容限 → 不新鲜。
  */
 export function isSubscriptionSnapshotSoftFresh(
   snapshot: { fetchedAt?: string | null },
@@ -108,6 +125,9 @@ export function isSubscriptionSnapshotSoftFresh(
 ): boolean {
   const fetchedMs = readFetchedAtMs(snapshot)
   if (fetchedMs == null) {
+    return false
+  }
+  if (!isFetchedAtWithinClockSkew(fetchedMs, nowMs)) {
     return false
   }
   return nowMs - fetchedMs <= SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS

@@ -12,11 +12,13 @@ import {
   setAccountBinding
 } from '@/infrastructure/identity/local-profile-service'
 import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
+import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import type { DeviceSession } from '@/core/identity/device-session'
 
 /**
- * ① setDeviceSession → ② 清 legacy auth_session 键 → ③（可选）setAccountBinding → ④ markAuthValidatedNow
+ * ① setDeviceSession → ② 清 legacy auth_session 键 → ③（可选）setAccountBinding
+ * → ④ 清订阅快照（仅 bind）→ ⑤ 重置 sync 水位（仅 bind）→ ⑥ markAuthValidatedNow
  */
 export async function applyIncomingDeviceSession(input: {
   deviceSession: DeviceSession
@@ -37,7 +39,9 @@ export async function applyIncomingDeviceSession(input: {
       accountId: input.bindAccountId,
       boundAt: new Date().toISOString()
     })
-    // 传入 bindAccountId 即重置水位（含首次绑定 / 换号）；同账号省略本参时保留
+    // 首次绑定 / 换号：清旧订阅快照，避免 Free/他号串污染登录态
+    await clearSubscriptionSnapshot()
+    // 传入 bindAccountId 即重置水位；同账号省略本参时保留
     await resetSyncPrefsToDefault()
   }
   await markAuthValidatedNow()

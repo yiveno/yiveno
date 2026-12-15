@@ -30,10 +30,7 @@ import {
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
 import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
-import {
-  getSubscriptionSnapshot,
-  refreshSubscriptionSnapshot
-} from '@/infrastructure/identity/subscription-service'
+import { refreshSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   ackCurrentPrivacyNotice,
@@ -378,8 +375,8 @@ function buildSubscriptionUrls(accountId: string | null): {
 }
 
 /**
- * GET_SUBSCRIPTION_STATUS — 读本机订阅快照。
- * 软新鲜窗内零网络；过期或 refresh 时经 single-flight 拉 Worker（不对账）。
+ * GET_SUBSCRIPTION_STATUS — 委托 refreshSubscriptionSnapshot。
+ * 软新鲜窗 / force / single-flight 均由订阅服务处理；不对账。
  */
 export async function handleGetSubscriptionStatus(payload?: {
   refresh?: boolean
@@ -389,15 +386,9 @@ export async function handleGetSubscriptionStatus(payload?: {
   })
   try {
     const binding = await getAccountBinding()
-    let snapshot = await getSubscriptionSnapshot()
-    if (!snapshot) {
-      snapshot = await refreshSubscriptionSnapshot({ force: Boolean(payload?.refresh) })
-    } else if (payload?.refresh) {
-      snapshot = await refreshSubscriptionSnapshot({ force: true })
-    } else {
-      // 软窗过期 → 普通刷新（仍受 soft TTL / single-flight 约束）
-      snapshot = await refreshSubscriptionSnapshot()
-    }
+    const snapshot = await refreshSubscriptionSnapshot({
+      force: Boolean(payload?.refresh)
+    })
     const urls = buildSubscriptionUrls(binding?.accountId ?? null)
     flowOk('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
       isPro: snapshot.isPro,
