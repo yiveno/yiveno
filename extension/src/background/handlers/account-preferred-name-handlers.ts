@@ -12,6 +12,10 @@ import {
   updateAccountPreferredName
 } from '@/infrastructure/identity/account-profile-api-client'
 import {
+  captureAccountSessionContext,
+  shouldDiscardStaleSessionWrite
+} from '@/infrastructure/auth/session-epoch-guard'
+import {
   getDeviceSession,
   setDeviceSession
 } from '@/infrastructure/identity/device-session-service'
@@ -44,13 +48,23 @@ async function requireDeviceAccess(): Promise<
   return { ok: true, accessToken }
 }
 
-/** 把称呼写入本机 device session 缓存（跨会话问候用）。 */
-async function cachePreferredNameOnDevice(preferredName: string): Promise<void> {
+/**
+ * 把称呼写入本机 device session 缓存（跨会话问候用）。
+ * @returns 是否已写入；会话代际失效时 false（丢弃）。
+ */
+async function cachePreferredNameOnDevice(
+  preferredName: string,
+  sessionCtx: Awaited<ReturnType<typeof captureAccountSessionContext>>
+): Promise<boolean> {
+  if (await shouldDiscardStaleSessionWrite('preferred_name_cache', sessionCtx)) {
+    return false
+  }
   const device = await getDeviceSession()
-  if (!device) return
+  if (!device) return false
   const next = preferredName.trim()
   const { preferredName: _ignored, ...rest } = device
   await setDeviceSession(next ? { ...rest, preferredName: next } : rest)
+  return true
 }
 
 /** GET_PREFERRED_NAME — 优先拉远端；失败可回落本机缓存。 */
@@ -62,9 +76,10 @@ export async function handleGetPreferredName(): Promise<GetPreferredNameResponse
       flowFail('Account', 'GET_PREFERRED_NAME', startedAt, { errorCode: gate.errorCode })
       return { ok: false, errorCode: gate.errorCode }
     }
+    const sessionCtx = await captureAccountSessionContext()
     try {
       const preferredName = await fetchAccountPreferredName(gate.accessToken)
-      await cachePreferredNameOnDevice(preferredName)
+      await cachePreferredNameOnDevice(preferredName, sessionCtx)
       flowOk('Account', 'GET_PREFERRED_NAME', startedAt, {
         empty: preferredName.length === 0,
         source: 'remote'
@@ -97,8 +112,9 @@ export async function handleUpdatePreferredName(payload: {
       flowFail('Account', 'UPDATE_PREFERRED_NAME', startedAt, { errorCode: gate.errorCode })
       return { ok: false, errorCode: gate.errorCode }
     }
+    const sessionCtx = await captureAccountSessionContext()
     const preferredName = await updateAccountPreferredName(gate.accessToken, payload.preferredName)
-    await cachePreferredNameOnDevice(preferredName)
+    await cachePreferredNameOnDevice(preferredName, sessionCtx)
     flowOk('Account', 'UPDATE_PREFERRED_NAME', startedAt, {
       empty: preferredName.length === 0,
       length: preferredName.length

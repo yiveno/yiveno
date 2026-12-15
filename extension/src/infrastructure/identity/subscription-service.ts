@@ -18,6 +18,10 @@ import { fetchRemoteSubscriptionStatus } from '@/infrastructure/identity/subscri
 import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
+  captureAccountSessionContext,
+  shouldDiscardStaleSessionWrite
+} from '@/infrastructure/auth/session-epoch-guard'
+import {
   readChromeStorageLocal,
   removeChromeStorageLocal,
   writeChromeStorageLocal
@@ -180,10 +184,15 @@ async function doRefreshSubscriptionSnapshot(options?: {
   force?: boolean
 }): Promise<SubscriptionSnapshot> {
   const startedAt = flowStart('Subscription', '刷新订阅快照')
+  const sessionCtx = await captureAccountSessionContext()
   const binding = await getAccountBinding()
   const accessToken = await getWorkerApiAccessToken()
   if (!binding || !accessToken) {
     const free = createFreeSubscriptionSnapshot()
+    if (await shouldDiscardStaleSessionWrite('subscription_snapshot', sessionCtx)) {
+      const existing = await getSubscriptionSnapshot()
+      return existing ?? free
+    }
     await setSubscriptionSnapshot(free)
     await enforceSyncRequiresPro()
     flowOk('Subscription', '刷新订阅快照', startedAt, { reason: 'signed_out', isPro: false })
@@ -197,6 +206,10 @@ async function doRefreshSubscriptionSnapshot(options?: {
     const snapshot: SubscriptionSnapshot = {
       ...remote,
       fetchedAt: new Date().toISOString()
+    }
+    if (await shouldDiscardStaleSessionWrite('subscription_snapshot', sessionCtx)) {
+      const existing = await getSubscriptionSnapshot()
+      return existing ?? snapshot
     }
     await setSubscriptionSnapshot(snapshot)
     await enforceSyncRequiresPro()

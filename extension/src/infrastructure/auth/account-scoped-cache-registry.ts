@@ -1,0 +1,142 @@
+/**
+ * 账号级缓存清理注册表。
+ * 退出 / 换号 / device invalid / 删号共用；设备级与全局级不登记。
+ * 新增账号级缓存必须在此登记，否则契约测试拦截。
+ *
+ * storageKeys 用字面量（与各模块 STORAGE_KEY 常量对齐），避免测试 mock 掉
+ * 常量导出后本模块初始化失败。
+ */
+
+import { clearLlmParseCache } from '@/core/recall/understand/llm-parse-cache'
+import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
+import { clearHostedQuotaBackoff } from '@/infrastructure/ai/hosted-quota-api-client'
+import { clearEmbedQuotaBreaker } from '@/infrastructure/ai/embed-quota-circuit-breaker'
+import { clearEmbedTransientBreaker } from '@/infrastructure/ai/embed-transient-circuit-breaker'
+import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache-state'
+import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
+import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
+import { clearPortraitClusterCache } from '@/infrastructure/storage/portrait-cluster-cache-storage'
+import { clearPortraitNarrativeCache } from '@/infrastructure/storage/portrait-narrative-cache-storage'
+import { logger } from '@/infrastructure/logging/logger'
+
+export type AccountScopedCacheClearer = {
+  /** 稳定 id（日志 / 失败汇总） */
+  id: string
+  /** 关联的 storage key（内存-only 可空数组）；契约测试用 */
+  storageKeys: readonly string[]
+  /** 清理函数；抛错不阻断其余项 */
+  clear: () => void | Promise<void>
+}
+
+/**
+ * 账号级 storage / 内存缓存闭集。
+ * 新增账号级 key → 必须追加本表 + clearer；见契约测试。
+ */
+export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[] = [
+  {
+    id: 'subscriptionSnapshot',
+    storageKeys: ['yiveno.subscriptionSnapshot'],
+    clear: () => clearSubscriptionSnapshot()
+  },
+  {
+    id: 'authValidationTimestamp',
+    storageKeys: ['yiveno:auth_last_validated_at', 'yiveno:auth_last_refreshed_at'],
+    clear: () => clearAuthValidationTimestamp()
+  },
+  {
+    id: 'syncPrefsAndRuntime',
+    storageKeys: ['yiveno:sync_prefs', 'yiveno:sync_runtime'],
+    clear: () => resetSyncPrefsToDefault()
+  },
+  {
+    id: 'hostedQuotaBackoff',
+    storageKeys: ['yiveno:hosted_quota_backoff'],
+    clear: () => clearHostedQuotaBackoff()
+  },
+  {
+    id: 'llmParseCache',
+    storageKeys: [],
+    clear: () => {
+      clearLlmParseCache()
+    }
+  },
+  {
+    id: 'embedQuotaBreaker',
+    storageKeys: ['yiveno.embedQuotaBreaker'],
+    clear: () => {
+      clearEmbedQuotaBreaker('account_session_cleared')
+    }
+  },
+  {
+    id: 'embedTransientBreaker',
+    storageKeys: ['yiveno.embedTransientBreaker'],
+    clear: () => {
+      clearEmbedTransientBreaker('account_session_cleared')
+    }
+  },
+  {
+    id: 'bookmarkSyncAlignmentCache',
+    storageKeys: [],
+    clear: () => {
+      invalidateBookmarkSyncAlignmentCache()
+    }
+  },
+  {
+    id: 'portraitClusterCache',
+    storageKeys: ['yiveno.portraitClusterCache'],
+    clear: () => clearPortraitClusterCache()
+  },
+  {
+    id: 'portraitNarrativeCache',
+    storageKeys: ['yiveno.portraitNarrativeCache'],
+    clear: () => clearPortraitNarrativeCache()
+  }
+]
+
+/** 注册表全部 storage key 扁平列表（契约 / 诊断）。 */
+export function listAccountScopedStorageKeys(): readonly string[] {
+  const keys: string[] = []
+  for (const entry of ACCOUNT_SCOPED_CACHE_CLEARERS) {
+    for (const key of entry.storageKeys) {
+      keys.push(key)
+    }
+  }
+  return keys
+}
+
+export type ClearAccountScopedCachesResult = {
+  /** 成功清理的 id */
+  cleared: string[]
+  /** 抛错的 id */
+  failed: string[]
+}
+
+/**
+ * 执行注册表全部清理。单项失败不阻断其余；汇总失败项。
+ */
+export async function clearAllAccountScopedCaches(
+  reason: string
+): Promise<ClearAccountScopedCachesResult> {
+  const cleared: string[] = []
+  const failed: string[] = []
+  for (const entry of ACCOUNT_SCOPED_CACHE_CLEARERS) {
+    try {
+      await entry.clear()
+      cleared.push(entry.id)
+    } catch (error) {
+      failed.push(entry.id)
+      logger.warn('Auth', '账号级缓存清理单项失败（继续其余）', {
+        reason,
+        id: entry.id,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+  logger.info('Auth', '账号级缓存清理完成', {
+    reason,
+    clearedCount: cleared.length,
+    failedCount: failed.length,
+    failed
+  })
+  return { cleared, failed }
+}

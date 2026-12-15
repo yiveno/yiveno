@@ -8,7 +8,8 @@ import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookm
 import { syncChromeBookmarkSyncListenersWithSyncSetting } from '@/background/listeners/chrome-bookmark-sync'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { MemoryItemSchema, type MemoryItem } from '@/core/memory/memory-item'
-import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
+import { bumpSessionEpoch } from '@/core/identity/session-epoch'
+import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import { revokeOwnDeviceToken } from '@/infrastructure/auth/device-register-api-client'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
@@ -26,7 +27,6 @@ import {
   clearAllResidualProvenance,
   clearSignOutRemapMarker
 } from '@/infrastructure/identity/residual-provenance-service'
-import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { clearRecallTelemetryEvents } from '@/infrastructure/analytics/recall-telemetry-store'
 import { clearRecallOutcomePairs } from '@/infrastructure/storage/recall-outcome-pairs-storage'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -73,8 +73,11 @@ export function parseCloudItems(rawItems: MemoryItem[]): MemoryItem[] {
   return items
 }
 
-/** 清本机会话绑定、订阅快照与同步闹钟（退出 / 删账号共用）。 */
+/** 清本机会话绑定、账号级缓存与同步闹钟（退出 / 删账号共用）。 */
 export async function finishSignOutSession(): Promise<void> {
+  // 递增必须在清会话之前，使旧在途写回失效
+  bumpSessionEpoch('sign_out')
+
   const deviceBeforeClear = await getDeviceSession()
 
   if (deviceBeforeClear?.deviceToken) {
@@ -99,11 +102,9 @@ export async function finishSignOutSession(): Promise<void> {
   await clearDeviceSession()
   await clearLegacyAuthSessionIfNeeded()
   await clearAccountBinding()
-  await clearSubscriptionSnapshot()
-  // 整对象重置：物理去掉水位，避免下次登录假 pending
-  await resetSyncPrefsToDefault()
+  // 订阅快照 / syncPrefs 水位 / auth 校验戳 / embed·quota·llm 等统一走注册表
+  await clearAllAccountScopedCaches('sign_out')
   await ensureMemoryCloudSyncAlarm(false)
-  await clearAuthValidationTimestamp()
 }
 
 /**

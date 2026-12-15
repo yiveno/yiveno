@@ -13,6 +13,8 @@ import {
   fetchHostedQuota,
   type HostedQuotaSnapshot
 } from '@/infrastructure/ai/hosted-quota-api-client'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { formatFlowError } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -137,9 +139,10 @@ export async function isEmbedQuotaBreakerOpen(nowMs = Date.now()): Promise<boole
 
 /**
  * trip：仅 quota 错误或预查明确剩余 0 时调用。
- * 同步写镜像；异步写 storage。
+ * 同步写镜像；异步写 storage（写前校验会话代际，换号/退出后丢弃）。
  */
 export function tripEmbedQuotaBreaker(accessToken: string, nowMs = Date.now()): void {
+  const epochAtStart = getSessionEpoch()
   const state: EmbedQuotaBreakerState = {
     trippedAtMs: nowMs,
     trippedTokenFingerprint: embedTokenFingerprint(accessToken),
@@ -151,9 +154,15 @@ export function tripEmbedQuotaBreaker(accessToken: string, nowMs = Date.now()): 
     trippedTokenFingerprint: state.trippedTokenFingerprint,
     pausedUntilMs: state.pausedUntilMs
   })
-  void writeChromeStorageLocal(EMBED_QUOTA_BREAKER_STORAGE_KEY, state).catch(error => {
-    logger.warn('Embed', 'embed 熔断态写入 storage 失败', {
-      error: error instanceof Error ? error.message : String(error)
+  // queueMicrotask：让 trip() 返回后调用方可同步 bump，再校验代际
+  queueMicrotask(() => {
+    if (shouldDiscardStaleEpochWrite('embed_quota_breaker', epochAtStart)) {
+      return
+    }
+    void writeChromeStorageLocal(EMBED_QUOTA_BREAKER_STORAGE_KEY, state).catch(error => {
+      logger.warn('Embed', 'embed 熔断态写入 storage 失败', {
+        error: error instanceof Error ? error.message : String(error)
+      })
     })
   })
 }

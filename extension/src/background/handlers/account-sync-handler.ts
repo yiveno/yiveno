@@ -37,7 +37,8 @@ import type {
 } from '@/core/messaging/account-sync-messages'
 import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
-import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
+import { bumpSessionEpoch, onSessionEpochBump } from '@/core/identity/session-epoch'
+import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import {
@@ -60,11 +61,7 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
-import {
-  getSyncPrefs,
-  patchSyncPrefs,
-  resetSyncPrefsToDefault
-} from '@/infrastructure/identity/sync-prefs-service'
+import { getSyncPrefs, patchSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import { patchSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
 import {
   clearSubscriptionSnapshot,
@@ -117,6 +114,11 @@ import {
 let memorySyncLifecycleTail: Promise<unknown> = Promise.resolve()
 /** 代际：每次 setEnabled 递增；换绑/关闭后旧增量不得回写 runtime/水位。 */
 let memorySyncEnableEpoch = 0
+
+// 会话代际变化（绑定/换号/退出等）同步作废在途增量写回，复用既有 generation 守卫
+onSessionEpochBump(() => {
+  memorySyncEnableEpoch += 1
+})
 
 function enqueueMemorySyncLifecycle<T>(task: () => Promise<T>): Promise<T> {
   const run = memorySyncLifecycleTail.then(task, task)
@@ -655,12 +657,12 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
         } catch (error) {
           logger.warn('Auth', '写回迁提示失败', error)
         }
+        // 递增须在清会话之前；账号级缓存走统一注册表
+        bumpSessionEpoch('device_invalid')
         await clearDeviceSession()
         await clearAccountBinding()
-        await clearSubscriptionSnapshot()
-        await resetSyncPrefsToDefault()
+        await clearAllAccountScopedCaches('device_invalid')
         await ensureMemoryCloudSyncAlarm(false)
-        await clearAuthValidationTimestamp()
         flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
           signedIn: false,
           reason: 'device_revalidate_invalid',
@@ -1569,6 +1571,22 @@ async function runIncrementalMemorySync(generation: {
       const prev = localById.get(item.id)
       return !prev || prev.updatedAt !== item.updatedAt || prev.deletedAt !== item.deletedAt
     })
+    // IDB / 水位写回前复查代际/绑定：换号或退出后旧结果不得落盘
+    if (
+      !(await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
+    ) {
+      logger.info('MemorySync', '增量写回前代际失效，丢弃', {
+        resource: 'incremental_sync_idb_and_prefs',
+        accountIdAtStart: generation.accountIdAtStart,
+        epochAtStart: generation.epochAtStart
+      })
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: 'generation_invalidated'
+      }
+    }
+
     if (changedLocally.length > 0) {
       await memoryItemRepository.putMany(changedLocally)
     }
@@ -1596,11 +1614,12 @@ async function runIncrementalMemorySync(generation: {
           })()
         : (syncPrefs.lastPushedAt ?? localLoadStartedAt)
 
-    // 水位回写前复查代际/绑定：账号切换后旧结果不得落盘
+    // push 网络后再检一次，避免 await 间隙换号仍推进水位
     if (
       !(await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
     ) {
       logger.info('MemorySync', '增量水位回写前代际失效，丢弃', {
+        resource: 'incremental_sync_prefs',
         accountIdAtStart: generation.accountIdAtStart,
         epochAtStart: generation.epochAtStart
       })

@@ -1,6 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { resetSessionEpochForTests } from '@/core/identity/session-epoch'
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: vi.fn(async () => ({
+    accountId: 'acct-1',
+    boundAt: '2026-01-01T00:00:00.000Z'
+  }))
+}))
+
+vi.mock('@/infrastructure/logging/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+}))
 
 import {
   fetchHostedQuota,
@@ -23,6 +35,10 @@ const quotaOkBody = {
   dailyRemaining: 19,
   monthKey: '2026-11'
 }
+
+beforeEach(() => {
+  resetSessionEpochForTests()
+})
 
 describe('isHostedQuotaSnapshot', () => {
   const freeBase = {

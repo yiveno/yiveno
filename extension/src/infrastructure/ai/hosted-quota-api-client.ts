@@ -6,6 +6,10 @@
 import { z } from 'zod'
 
 import { parseWorkerErrorResponse, WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import {
+  captureAccountSessionContext,
+  shouldDiscardStaleSessionWrite
+} from '@/infrastructure/auth/session-epoch-guard'
 import { classifyFetchFailureKind } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import {
@@ -17,7 +21,8 @@ import {
 /** 托管配额 GET 超时（毫秒）。 */
 export const HOSTED_QUOTA_FETCH_TIMEOUT_MS = 10_000
 
-const HOSTED_QUOTA_BACKOFF_STORAGE_KEY = 'yiveno:hosted_quota_backoff'
+/** 托管配额 network/timeout 退避（session；账号级，退登须清）。 */
+export const HOSTED_QUOTA_BACKOFF_STORAGE_KEY = 'yiveno:hosted_quota_backoff'
 const BACKOFF_BASE_MS = 30_000
 const BACKOFF_CAP_MS = 300_000
 
@@ -146,7 +151,8 @@ async function writeBackoffState(state: HostedQuotaBackoffState): Promise<void> 
   }
 }
 
-async function clearBackoffState(): Promise<void> {
+/** 清托管配额退避（内存 + session）；账号会话清理注册表调用。 */
+export async function clearHostedQuotaBackoff(): Promise<void> {
   memoryBackoff = null
   if (!isChromeSessionStorageAvailable()) {
     return
@@ -160,7 +166,7 @@ async function clearBackoffState(): Promise<void> {
 
 /** 单测用：清内存与 session 退避键。 */
 export async function resetHostedQuotaBackoffForTests(): Promise<void> {
-  await clearBackoffState()
+  await clearHostedQuotaBackoff()
 }
 
 function flowFailData(
@@ -254,6 +260,7 @@ export function isHostedQuotaSnapshot(body: unknown): body is HostedQuotaSnapsho
  */
 export async function fetchHostedQuota(accessToken: string): Promise<HostedQuotaSnapshot> {
   const url = `${getApiBaseUrl()}/api/ai/hosted/quota`
+  const sessionCtx = await captureAccountSessionContext()
 
   const existingBackoff = await readBackoffState()
   if (
@@ -273,8 +280,10 @@ export async function fetchHostedQuota(accessToken: string): Promise<HostedQuota
       signal: AbortSignal.timeout(HOSTED_QUOTA_FETCH_TIMEOUT_MS)
     })
 
-    // 收到任何 HTTP 响应（成功 / http 失败 / invalid_response）→ 清退避
-    await clearBackoffState()
+    // 收到任何 HTTP 响应（成功 / http 失败 / invalid_response）→ 清退避（会话仍有效时）
+    if (!(await shouldDiscardStaleSessionWrite('hosted_quota_backoff_clear', sessionCtx))) {
+      await clearHostedQuotaBackoff()
+    }
 
     const body: unknown = await response.json().catch(() => null)
     if (!response.ok) {
@@ -327,17 +336,19 @@ export async function fetchHostedQuota(accessToken: string): Promise<HostedQuota
       error instanceof HostedQuotaFetchError ? error : classifyHostedQuotaFailure(error, url)
 
     if (classified.failureKind === 'network' || classified.failureKind === 'timeout') {
-      const previous = await readBackoffState()
-      const consecutiveFailures =
-        previous && previous.url === url ? previous.consecutiveFailures + 1 : 1
-      await writeBackoffState({
-        url,
-        failureKind: classified.failureKind,
-        message: classified.message,
-        detail: classified.detail,
-        consecutiveFailures,
-        nextRetryAtMs: Date.now() + computeHostedQuotaBackoffMs(consecutiveFailures)
-      })
+      if (!(await shouldDiscardStaleSessionWrite('hosted_quota_backoff', sessionCtx))) {
+        const previous = await readBackoffState()
+        const consecutiveFailures =
+          previous && previous.url === url ? previous.consecutiveFailures + 1 : 1
+        await writeBackoffState({
+          url,
+          failureKind: classified.failureKind,
+          message: classified.message,
+          detail: classified.detail,
+          consecutiveFailures,
+          nextRetryAtMs: Date.now() + computeHostedQuotaBackoffMs(consecutiveFailures)
+        })
+      }
     }
     // aborted / unknown：不写不清退避状态
 

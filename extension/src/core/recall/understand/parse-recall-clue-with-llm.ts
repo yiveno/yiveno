@@ -2,6 +2,7 @@ import { buildLlmParseClueMessages } from '@/core/recall/understand/build-llm-pa
 import { buildNonRecallCannedFallback } from '@/core/recall/understand/build-non-recall-canned-fallback'
 import { type ClueFlowTrace, noopClueFlowTrace } from '@/core/recall/understand/clue-flow-trace'
 import { parseJsonObjectFromLlmText } from '@/core/recall/understand/extract-llm-json'
+import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-epoch'
 import { getCachedLlmParse, setCachedLlmParse } from '@/core/recall/understand/llm-parse-cache'
 import { LlmParsedClueProposalSchema } from '@/core/recall/understand/llm-parsed-clue-proposal'
 import { mapLlmProposalToParsedClue } from '@/core/recall/understand/map-llm-proposal-to-parsed'
@@ -220,6 +221,9 @@ export async function parseRecallClueWithLlm(
     }
   }
 
+  // 异步 LLM 开始前捕获代际；写 cache 前校验，换号/退出后丢弃
+  const sessionEpochAtStart = getSessionEpoch()
+
   trace('info', 'LLM 解析：已构造 messages', {
     messageCount: messages.length,
     systemChars: messages[0]?.content.length ?? 0,
@@ -266,11 +270,18 @@ export async function parseRecallClueWithLlm(
   const proposal = applyNonRecallReply(proposalRaw)
 
   if (useCache) {
-    setCachedLlmParse(clue, proposal, {
-      nowMs: Date.now(),
-      replyLanguage,
-      ...(model !== undefined ? { model } : {})
-    })
+    if (isSessionEpochCurrent(sessionEpochAtStart)) {
+      setCachedLlmParse(clue, proposal, {
+        nowMs: Date.now(),
+        replyLanguage,
+        ...(model !== undefined ? { model } : {})
+      })
+    } else {
+      trace('info', 'LLM 解析：会话代际失效，丢弃 cache 写回', {
+        capturedEpoch: sessionEpochAtStart,
+        resource: 'llm_parse_cache'
+      })
+    }
   }
   trace('info', 'LLM 解析：Zod 提议通过', {
     timeLabel: proposal.timeLabel ?? null,

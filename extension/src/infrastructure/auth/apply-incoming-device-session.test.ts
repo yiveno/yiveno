@@ -7,7 +7,9 @@ const {
   setAccountBindingMock,
   getAccountBindingMock,
   markAuthValidatedNowMock,
-  recordResidualProvenanceMock
+  recordResidualProvenanceMock,
+  clearAllAccountScopedCachesMock,
+  bumpSessionEpochMock
 } = vi.hoisted(() => ({
   setDeviceSessionMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
@@ -15,7 +17,9 @@ const {
   setAccountBindingMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
   markAuthValidatedNowMock: vi.fn(),
-  recordResidualProvenanceMock: vi.fn()
+  recordResidualProvenanceMock: vi.fn(),
+  clearAllAccountScopedCachesMock: vi.fn(),
+  bumpSessionEpochMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
@@ -32,21 +36,16 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getAccountBinding: getAccountBindingMock
 }))
 
-const { resetSyncPrefsToDefaultMock, clearSubscriptionSnapshotMock } = vi.hoisted(() => ({
-  resetSyncPrefsToDefaultMock: vi.fn(),
-  clearSubscriptionSnapshotMock: vi.fn()
-}))
-
 vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
   recordResidualProvenance: recordResidualProvenanceMock
 }))
 
-vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
-  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
+vi.mock('@/infrastructure/auth/account-scoped-cache-registry', () => ({
+  clearAllAccountScopedCaches: clearAllAccountScopedCachesMock
 }))
 
-vi.mock('@/infrastructure/identity/subscription-service', () => ({
-  clearSubscriptionSnapshot: clearSubscriptionSnapshotMock
+vi.mock('@/core/identity/session-epoch', () => ({
+  bumpSessionEpoch: bumpSessionEpochMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -76,12 +75,20 @@ describe('applyIncomingDeviceSession', () => {
     getAccountBindingMock.mockResolvedValue(null)
     markAuthValidatedNowMock.mockResolvedValue(undefined)
     recordResidualProvenanceMock.mockResolvedValue(undefined)
-    resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
-    clearSubscriptionSnapshotMock.mockResolvedValue(undefined)
+    clearAllAccountScopedCachesMock.mockResolvedValue({ cleared: [], failed: [] })
+    bumpSessionEpochMock.mockReturnValue(1)
   })
 
-  it('换账号：按序 setDevice → clearAuth → setBinding → clearSub → resetSync → markValidated', async () => {
+  it('首次绑定：bump → clearCaches → setDevice → clearAuth → setBinding → markValidated', async () => {
     const order: string[] = []
+    bumpSessionEpochMock.mockImplementation(() => {
+      order.push('bump')
+      return 1
+    })
+    clearAllAccountScopedCachesMock.mockImplementation(async () => {
+      order.push('clearCaches')
+      return { cleared: [], failed: [] }
+    })
     setDeviceSessionMock.mockImplementation(async () => {
       order.push('setDevice')
     })
@@ -90,13 +97,6 @@ describe('applyIncomingDeviceSession', () => {
     })
     setAccountBindingMock.mockImplementation(async () => {
       order.push('setBinding')
-    })
-    clearSubscriptionSnapshotMock.mockImplementation(async () => {
-      order.push('clearSub')
-    })
-    resetSyncPrefsToDefaultMock.mockImplementation(async () => {
-      order.push('resetSync')
-      return { enabled: false }
     })
     markAuthValidatedNowMock.mockImplementation(async () => {
       order.push('markValidated')
@@ -108,24 +108,23 @@ describe('applyIncomingDeviceSession', () => {
     })
 
     expect(order).toEqual([
+      'bump',
+      'clearCaches',
       'setDevice',
       'clearAuth',
       'setBinding',
-      'clearSub',
-      'resetSync',
       'markValidated'
     ])
+    expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_bind')
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('account_bind')
     expect(setAccountBindingMock).toHaveBeenCalledWith({
       accountId: session.userId,
       boundAt: expect.any(String)
     })
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
-    // 首次绑定（prevBinding=null）亦重置水位 + 清订阅快照
-    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
-    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
   })
 
-  it('换账号且有旧 binding：写入 provenance 并重置 sync 水位', async () => {
+  it('换账号且有旧 binding：bump(account_switch) + provenance', async () => {
     getAccountBindingMock.mockResolvedValue({
       accountId: prevAccountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -140,12 +139,12 @@ describe('applyIncomingDeviceSession', () => {
       bindAccountId: session.userId
     })
 
+    expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_switch')
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('account_switch')
     expect(recordResidualProvenanceMock).toHaveBeenCalledWith(prevAccountId, 'account')
-    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
-    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
   })
 
-  it('同账号传入 bindAccountId：仍重置水位并清订阅快照', async () => {
+  it('同账号传入 bindAccountId：仍 bump + 清注册表（重绑）', async () => {
     getAccountBindingMock.mockResolvedValue({
       accountId: session.userId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -156,20 +155,20 @@ describe('applyIncomingDeviceSession', () => {
       bindAccountId: session.userId
     })
 
+    expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_bind')
+    expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('account_bind')
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
     expect(setAccountBindingMock).toHaveBeenCalledOnce()
-    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
-    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
   })
 
-  it('同账号省略 bindAccountId（token 刷新）：保留水位与订阅快照', async () => {
+  it('同账号省略 bindAccountId（token 刷新）：不 bump、不清注册表', async () => {
     await applyIncomingDeviceSession({ deviceSession: session })
     expect(setDeviceSessionMock).toHaveBeenCalledWith(session)
     expect(clearLegacyAuthSessionMock).toHaveBeenCalled()
     expect(setAccountBindingMock).not.toHaveBeenCalled()
     expect(markAuthValidatedNowMock).toHaveBeenCalled()
+    expect(bumpSessionEpochMock).not.toHaveBeenCalled()
+    expect(clearAllAccountScopedCachesMock).not.toHaveBeenCalled()
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
-    expect(resetSyncPrefsToDefaultMock).not.toHaveBeenCalled()
-    expect(clearSubscriptionSnapshotMock).not.toHaveBeenCalled()
   })
 })

@@ -9,7 +9,9 @@
 
 import { z } from 'zod'
 
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { logger } from '@/infrastructure/logging/logger'
 import {
@@ -177,9 +179,16 @@ export function tripEmbedTransientBreaker(
   } else {
     logger.info('Embed', 'embed 瞬时熔断已开启', tripPayload)
   }
-  void writeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY, state).catch(error => {
-    logger.warn('Embed', 'embed 瞬时熔断态写入 storage 失败', {
-      error: error instanceof Error ? error.message : String(error)
+  const epochAtStart = getSessionEpoch()
+  // queueMicrotask：让 trip() 返回后调用方可同步 bump，再校验代际
+  queueMicrotask(() => {
+    if (shouldDiscardStaleEpochWrite('embed_transient_breaker', epochAtStart)) {
+      return
+    }
+    void writeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY, state).catch(error => {
+      logger.warn('Embed', 'embed 瞬时熔断态写入 storage 失败', {
+        error: error instanceof Error ? error.message : String(error)
+      })
     })
   })
   return state

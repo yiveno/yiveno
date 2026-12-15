@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  clearSubscriptionSnapshotMock,
+  clearAuthValidationTimestampMock,
+  resetSyncPrefsToDefaultMock,
+  clearHostedQuotaBackoffMock,
+  clearLlmParseCacheMock,
+  clearEmbedQuotaBreakerMock,
+  clearEmbedTransientBreakerMock,
+  invalidateBookmarkSyncAlignmentCacheMock,
+  clearPortraitClusterCacheMock,
+  clearPortraitNarrativeCacheMock
+} = vi.hoisted(() => ({
+  clearSubscriptionSnapshotMock: vi.fn(),
+  clearAuthValidationTimestampMock: vi.fn(),
+  resetSyncPrefsToDefaultMock: vi.fn(),
+  clearHostedQuotaBackoffMock: vi.fn(),
+  clearLlmParseCacheMock: vi.fn(),
+  clearEmbedQuotaBreakerMock: vi.fn(),
+  clearEmbedTransientBreakerMock: vi.fn(),
+  invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
+  clearPortraitClusterCacheMock: vi.fn(),
+  clearPortraitNarrativeCacheMock: vi.fn()
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  clearSubscriptionSnapshot: clearSubscriptionSnapshotMock
+}))
+
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  clearAuthValidationTimestamp: clearAuthValidationTimestampMock,
+  AUTH_LAST_VALIDATED_AT_KEY: 'yiveno:auth_last_validated_at',
+  AUTH_LAST_REFRESHED_AT_KEY: 'yiveno:auth_last_refreshed_at'
+}))
+
+vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
+  resetSyncPrefsToDefault: resetSyncPrefsToDefaultMock
+}))
+
+vi.mock('@/infrastructure/ai/hosted-quota-api-client', () => ({
+  clearHostedQuotaBackoff: clearHostedQuotaBackoffMock,
+  HOSTED_QUOTA_BACKOFF_STORAGE_KEY: 'yiveno:hosted_quota_backoff'
+}))
+
+vi.mock('@/core/recall/understand/llm-parse-cache', () => ({
+  clearLlmParseCache: clearLlmParseCacheMock
+}))
+
+vi.mock('@/infrastructure/ai/embed-quota-circuit-breaker', () => ({
+  clearEmbedQuotaBreaker: clearEmbedQuotaBreakerMock,
+  EMBED_QUOTA_BREAKER_STORAGE_KEY: 'yiveno.embedQuotaBreaker'
+}))
+
+vi.mock('@/infrastructure/ai/embed-transient-circuit-breaker', () => ({
+  clearEmbedTransientBreaker: clearEmbedTransientBreakerMock,
+  EMBED_TRANSIENT_BREAKER_STORAGE_KEY: 'yiveno.embedTransientBreaker'
+}))
+
+vi.mock('@/application/memory/bookmark-sync-alignment-cache-state', () => ({
+  invalidateBookmarkSyncAlignmentCache: invalidateBookmarkSyncAlignmentCacheMock
+}))
+
+vi.mock('@/infrastructure/storage/portrait-cluster-cache-storage', () => ({
+  clearPortraitClusterCache: clearPortraitClusterCacheMock,
+  PORTRAIT_CLUSTER_CACHE_STORAGE_KEY: 'yiveno.portraitClusterCache'
+}))
+
+vi.mock('@/infrastructure/storage/portrait-narrative-cache-storage', () => ({
+  clearPortraitNarrativeCache: clearPortraitNarrativeCacheMock,
+  PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY: 'yiveno.portraitNarrativeCache'
+}))
+
+vi.mock('@/infrastructure/logging/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+}))
+
+import {
+  ACCOUNT_SCOPED_CACHE_CLEARERS,
+  clearAllAccountScopedCaches,
+  listAccountScopedStorageKeys
+} from '@/infrastructure/auth/account-scoped-cache-registry'
+
+describe('account-scoped-cache-registry', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    clearSubscriptionSnapshotMock.mockResolvedValue(undefined)
+    clearAuthValidationTimestampMock.mockResolvedValue(undefined)
+    resetSyncPrefsToDefaultMock.mockResolvedValue({ enabled: false })
+    clearHostedQuotaBackoffMock.mockResolvedValue(undefined)
+    clearPortraitClusterCacheMock.mockResolvedValue(undefined)
+    clearPortraitNarrativeCacheMock.mockResolvedValue(undefined)
+  })
+
+  it('注册表覆盖审计点名项与 storage key', () => {
+    const ids = ACCOUNT_SCOPED_CACHE_CLEARERS.map(e => e.id)
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'subscriptionSnapshot',
+        'authValidationTimestamp',
+        'syncPrefsAndRuntime',
+        'hostedQuotaBackoff',
+        'llmParseCache',
+        'embedQuotaBreaker',
+        'embedTransientBreaker',
+        'bookmarkSyncAlignmentCache',
+        'portraitClusterCache',
+        'portraitNarrativeCache'
+      ])
+    )
+    const keys = listAccountScopedStorageKeys()
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'yiveno.subscriptionSnapshot',
+        'yiveno:hosted_quota_backoff',
+        'yiveno.embedQuotaBreaker',
+        'yiveno.embedTransientBreaker',
+        'yiveno:sync_prefs',
+        'yiveno:sync_runtime'
+      ])
+    )
+  })
+
+  it('clearAll 执行全部 clearer', async () => {
+    const result = await clearAllAccountScopedCaches('sign_out')
+    expect(result.failed).toEqual([])
+    expect(result.cleared).toHaveLength(ACCOUNT_SCOPED_CACHE_CLEARERS.length)
+    expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
+    expect(clearAuthValidationTimestampMock).toHaveBeenCalledOnce()
+    expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
+    expect(clearHostedQuotaBackoffMock).toHaveBeenCalledOnce()
+    expect(clearLlmParseCacheMock).toHaveBeenCalledOnce()
+    expect(clearEmbedQuotaBreakerMock).toHaveBeenCalledWith('account_session_cleared')
+    expect(clearEmbedTransientBreakerMock).toHaveBeenCalledWith('account_session_cleared')
+    expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
+    expect(clearPortraitClusterCacheMock).toHaveBeenCalledOnce()
+    expect(clearPortraitNarrativeCacheMock).toHaveBeenCalledOnce()
+  })
+
+  it('单项清理抛错不阻断其余项', async () => {
+    clearSubscriptionSnapshotMock.mockRejectedValue(new Error('boom'))
+    const result = await clearAllAccountScopedCaches('account_switch')
+    expect(result.failed).toEqual(['subscriptionSnapshot'])
+    expect(result.cleared.length).toBe(ACCOUNT_SCOPED_CACHE_CLEARERS.length - 1)
+    expect(clearHostedQuotaBackoffMock).toHaveBeenCalledOnce()
+    expect(clearLlmParseCacheMock).toHaveBeenCalledOnce()
+  })
+})

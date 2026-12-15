@@ -57,6 +57,7 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
+import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import {
   enforceSyncRequiresPro,
   isProActiveFromSnapshot,
@@ -129,6 +130,7 @@ describe('enforceSyncRequiresPro', () => {
 describe('refreshSubscriptionSnapshot', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetSessionEpochForTests()
     getAccountBindingMock.mockResolvedValue({ accountId: 'acct-1' })
     getWorkerApiAccessTokenMock.mockResolvedValue('token')
     getSyncPrefsMock.mockResolvedValue({ enabled: true })
@@ -279,6 +281,83 @@ describe('refreshSubscriptionSnapshot', () => {
     const snapshot = await refreshSubscriptionSnapshot()
     expect(snapshot.isPro).toBe(true)
     expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+  })
+
+  it('在途换号后旧结果不写新账号快照、不 emit', async () => {
+    const emitSpy = vi.fn()
+    const { onSubscriptionChanged } = await import('@/infrastructure/identity/subscription-service')
+    const unsub = onSubscriptionChanged(emitSpy)
+
+    let resolveRemote!: (value: {
+      isPro: boolean
+      tier: 'pro'
+      status: 'active'
+      currentPeriodEnd: string
+      cancelAtPeriodEnd: boolean
+    }) => void
+    fetchRemoteSubscriptionStatusMock.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveRemote = resolve
+        })
+    )
+    getSubscriptionSnapshotMock.mockResolvedValue(null)
+
+    const pending = refreshSubscriptionSnapshot({ force: true })
+    await vi.waitFor(() => {
+      expect(typeof resolveRemote).toBe('function')
+    })
+
+    bumpSessionEpoch('account_switch')
+    getAccountBindingMock.mockResolvedValue({ accountId: 'acct-2' })
+
+    resolveRemote({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+    await pending
+    expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
+    expect(emitSpy).not.toHaveBeenCalled()
+    unsub()
+  })
+
+  it('退出后旧结果不复活快照', async () => {
+    let resolveRemote!: (value: {
+      isPro: boolean
+      tier: 'pro'
+      status: 'active'
+      currentPeriodEnd: string
+      cancelAtPeriodEnd: boolean
+    }) => void
+    fetchRemoteSubscriptionStatusMock.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveRemote = resolve
+        })
+    )
+    getSubscriptionSnapshotMock.mockResolvedValue(null)
+
+    const pending = refreshSubscriptionSnapshot({ force: true })
+    await vi.waitFor(() => {
+      expect(typeof resolveRemote).toBe('function')
+    })
+
+    bumpSessionEpoch('sign_out')
+    getAccountBindingMock.mockResolvedValue(null)
+    getWorkerApiAccessTokenMock.mockResolvedValue(null)
+
+    resolveRemote({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+    await pending
+    expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
   })
 })
 

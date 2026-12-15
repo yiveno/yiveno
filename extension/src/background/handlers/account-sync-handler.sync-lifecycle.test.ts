@@ -171,6 +171,7 @@ vi.mock('@/background/handlers/account-sync-shared', async () => {
   }
 })
 
+import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import {
   handleIncrementalMemorySync,
   handleSetSyncEnabled,
@@ -205,6 +206,7 @@ describe('同步生命周期串行化与守卫', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    resetSessionEpochForTests()
     resetMemorySyncLifecycleForTests()
     vi.stubGlobal('chrome', { runtime: { id: 'ext-sync-lifecycle' } })
     syncPrefsState = { enabled: false }
@@ -349,6 +351,38 @@ describe('同步生命周期串行化与守卫', () => {
     expect(runtimeWrites.some(w => w.state === 'error')).toBe(false)
     expect(patchSyncPrefsMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ lastPulledAt: expect.any(String) })
+    )
+  })
+
+  it('session epoch bump（退出）后旧增量不写 IDB / 水位', async () => {
+    syncPrefsState = { enabled: true }
+    pullRemoteMemoryItemsMock.mockImplementation(async () => {
+      // 镜像 memorySyncEnableEpoch（模块加载时 onSessionEpochBump）
+      bumpSessionEpoch('sign_out')
+      return []
+    })
+
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(false)
+    expect(result).toMatchObject({ error: 'generation_invalidated' })
+    expect(putManyMock).not.toHaveBeenCalled()
+    expect(patchSyncPrefsMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ lastPulledAt: expect.any(String) })
+    )
+  })
+
+  it('同账号不 bump session epoch：在途增量仍可推进水位', async () => {
+    syncPrefsState = { enabled: true, lastPulledAt: '2026-01-01T00:00:00.000Z' }
+    pullRemoteMemoryItemsMock.mockResolvedValue([])
+    pushRemoteMemoryItemsMock.mockResolvedValue({ written: 0 })
+
+    const result = await handleIncrementalMemorySync()
+    expect(result.ok).toBe(true)
+    expect(patchSyncPrefsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lastPulledAt: expect.any(String),
+        lastPushedAt: expect.any(String)
+      })
     )
   })
 })
