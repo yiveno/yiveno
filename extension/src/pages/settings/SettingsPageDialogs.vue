@@ -6,6 +6,13 @@ import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppConfirmModal from '@/infrastructure/ui/AppConfirmModal.vue'
 import AppModal from '@/infrastructure/ui/AppModal.vue'
 import LoginMigrationDialog from '@/pages/shared/LoginMigrationDialog.vue'
+import {
+  resolveSignOutExportComposition,
+  resolveSignOutExportCompositionFooterKind,
+  shouldShowSignOutExportComposition,
+  type SignOutExportCompositionCategory,
+  type SignOutExportCompositionFooterKind
+} from '@/pages/settings/resolve-sign-out-dialog-branch'
 import type { SettingsPageController } from '@/pages/settings/use-settings-page'
 
 defineOptions({ name: 'SettingsPageDialogs' })
@@ -15,6 +22,7 @@ const signOutDescribedById = useId()
 
 const {
   accountEmail,
+  bookmarkNoteCount,
   closeConfirmDialog,
   closeDeleteAccountDialog,
   closeSignOutDialog,
@@ -43,6 +51,8 @@ const {
   accountDevicesBusyId,
   dismissDeleteAfterExport,
   exportWorking,
+  localOnlyPreferenceCount,
+  localProfileSyncableCount,
   loginMigrationAction,
   loginMigrationBookmarkCount,
   loginMigrationDeleteAfterExportOpen,
@@ -51,6 +61,8 @@ const {
   loginMigrationLoading,
   loginMigrationOpen,
   loginMigrationRecommendedAction,
+  pendingPushCount,
+  readyImageCount,
   runConfirmDialog,
   runLoginMigrationDelete,
   runLoginMigrationExport,
@@ -77,6 +89,46 @@ function signOutCountCopy(kind: 'can_sync' | 'cannot_sync', count: number): stri
   return t(key, [String(count)])
 }
 
+/** 构成类别 → i18n 键干（再拼 one/other） */
+const COMPOSITION_CATEGORY_KEY: Record<SignOutExportCompositionCategory, string> = {
+  unsynced_excerpts: 'settings_sign_out_export_composition_unsynced_excerpts',
+  bookmark_notes: 'settings_sign_out_export_composition_bookmark_notes',
+  written_preferences: 'settings_sign_out_export_composition_written_preferences',
+  saved_images: 'settings_sign_out_export_composition_saved_images'
+}
+
+/** 构成尾句种类 → i18n key */
+const COMPOSITION_FOOTER_KEY: Record<
+  SignOutExportCompositionFooterKind,
+  | 'settings_sign_out_export_composition_footer_non_excerpt'
+  | 'settings_sign_out_export_composition_footer_excerpts_only'
+  | 'settings_sign_out_export_composition_footer_mixed'
+> = {
+  non_excerpt_only: 'settings_sign_out_export_composition_footer_non_excerpt',
+  excerpts_only: 'settings_sign_out_export_composition_footer_excerpts_only',
+  mixed: 'settings_sign_out_export_composition_footer_mixed'
+}
+
+/** 按当前文档语言拼明细片段连接符（中文顿号 / 英文逗号） */
+function compositionJoiner(): string {
+  return document.documentElement.lang.toLowerCase().startsWith('zh') ? '、' : ', '
+}
+
+/** 单类别构成片段：真实计数 + 用户语言类别名 */
+function compositionPartCopy(category: SignOutExportCompositionCategory, count: number): string {
+  const plural = new Intl.PluralRules('en').select(count) === 'one' ? 'one' : 'other'
+  const key = `${COMPOSITION_CATEGORY_KEY[category]}_${plural}` as
+    | 'settings_sign_out_export_composition_unsynced_excerpts_one'
+    | 'settings_sign_out_export_composition_unsynced_excerpts_other'
+    | 'settings_sign_out_export_composition_bookmark_notes_one'
+    | 'settings_sign_out_export_composition_bookmark_notes_other'
+    | 'settings_sign_out_export_composition_written_preferences_one'
+    | 'settings_sign_out_export_composition_written_preferences_other'
+    | 'settings_sign_out_export_composition_saved_images_one'
+    | 'settings_sign_out_export_composition_saved_images_other'
+  return t(key, [String(count)])
+}
+
 const signOutBodyCopy = computed(() => {
   if (signOutExportAwaitingSaveConfirm.value) {
     return t('settings_sign_out_confirm_saved_body')
@@ -97,6 +149,38 @@ const signOutBodyCopy = computed(() => {
     return signOutCountCopy('can_sync', branch.unsyncedCount)
   }
   return signOutCountCopy('cannot_sync', branch.unsyncedCount)
+})
+
+/**
+ * 仅导出分支（unsynced_cannot_sync）展示构成明细；同步 / 已同步 / 其它分支零高度。
+ * 明细由真实五类计数动态生成，严禁固定模板冒充构成。
+ */
+const signOutExportCompositionCopy = computed(() => {
+  if (signOutExportAwaitingSaveConfirm.value) {
+    return ''
+  }
+  if (!shouldShowSignOutExportComposition(signOutDialogBranch.value)) {
+    return ''
+  }
+  const parts = resolveSignOutExportComposition({
+    pendingPushCount: pendingPushCount.value,
+    localProfileSyncableCount: localProfileSyncableCount.value,
+    bookmarkNoteCount: bookmarkNoteCount.value,
+    localOnlyPreferenceCount: localOnlyPreferenceCount.value,
+    readyImageCount: readyImageCount.value
+  })
+  if (parts.length === 0) {
+    return ''
+  }
+  const footerKind = resolveSignOutExportCompositionFooterKind(parts)
+  if (!footerKind) {
+    return ''
+  }
+  const details = parts
+    .map(part => compositionPartCopy(part.category, part.count))
+    .join(compositionJoiner())
+  const footer = t(COMPOSITION_FOOTER_KEY[footerKind])
+  return t('settings_sign_out_export_composition', [details, footer])
 })
 
 const signOutButtonsDisabled = computed(
@@ -136,6 +220,12 @@ const signOutButtonsDisabled = computed(
     <div :id="signOutDescribedById" class="settings-dialog-copy">
       <p v-if="accountEmail" class="settings-section-copy">{{ accountEmail }}</p>
       <p class="settings-section-copy">{{ signOutBodyCopy }}</p>
+      <p
+        v-if="signOutExportCompositionCopy"
+        class="settings-section-copy settings-sign-out-export-composition"
+      >
+        {{ signOutExportCompositionCopy }}
+      </p>
       <p v-if="signOutProgressLabel" class="settings-section-copy settings-sign-out-progress">
         {{ signOutProgressLabel }}
       </p>
@@ -357,6 +447,11 @@ const signOutButtonsDisabled = computed(
 }
 
 .settings-sign-out-progress {
+  opacity: 0.85;
+}
+
+/* 导出分支构成明细：略弱于主警告，无明细时整段不渲染（零高度） */
+.settings-sign-out-export-composition {
   opacity: 0.85;
 }
 </style>

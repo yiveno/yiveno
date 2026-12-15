@@ -87,6 +87,90 @@ export function resolveSignOutExportWarnCount(input: {
   return localOnly + accountPending
 }
 
+/** 导出分支构成明细的用户可见类别（固定顺序；仅非零入列） */
+export type SignOutExportCompositionCategory =
+  | 'unsynced_excerpts' // 未同步的摘录 = 账号待同步 + localProfile 可同步摘录
+  | 'bookmark_notes' // 书签附注
+  | 'written_preferences' // 亲写偏好
+  | 'saved_images' // 已保存的图片
+
+export type SignOutExportCompositionPart = {
+  category: SignOutExportCompositionCategory
+  count: number
+}
+
+/**
+ * 导出分支警告下的构成明细：只列非零类别，顺序固定。
+ * 未同步的摘录 = pendingPushCount + localProfileSyncableCount。
+ * 明细之和须等于 `resolveSignOutExportWarnCount(..., accountPendingPreservableBySync: false)`。
+ */
+export function resolveSignOutExportComposition(input: {
+  pendingPushCount: number
+  localProfileSyncableCount: number
+  bookmarkNoteCount: number
+  localOnlyPreferenceCount: number
+  readyImageCount: number
+}): SignOutExportCompositionPart[] {
+  const parts: SignOutExportCompositionPart[] = []
+  const unsyncedExcerpts =
+    Math.max(0, input.pendingPushCount) + Math.max(0, input.localProfileSyncableCount)
+  if (unsyncedExcerpts > 0) {
+    parts.push({ category: 'unsynced_excerpts', count: unsyncedExcerpts })
+  }
+  const bookmarkNotes = Math.max(0, input.bookmarkNoteCount)
+  if (bookmarkNotes > 0) {
+    parts.push({ category: 'bookmark_notes', count: bookmarkNotes })
+  }
+  const writtenPreferences = Math.max(0, input.localOnlyPreferenceCount)
+  if (writtenPreferences > 0) {
+    parts.push({ category: 'written_preferences', count: writtenPreferences })
+  }
+  const savedImages = Math.max(0, input.readyImageCount)
+  if (savedImages > 0) {
+    parts.push({ category: 'saved_images', count: savedImages })
+  }
+  return parts
+}
+
+/** 构成明细计数之和（与导出警告总数对账用）。 */
+export function sumSignOutExportComposition(parts: SignOutExportCompositionPart[]): number {
+  return parts.reduce((sum, part) => sum + part.count, 0)
+}
+
+/**
+ * 是否在退出弹窗渲染构成明细行。
+ * 仅导出分支；同步后退出 / 已同步 / 其它状态不占位。
+ */
+export function shouldShowSignOutExportComposition(branch: SignOutDialogBranch): boolean {
+  return branch.kind === 'unsynced_cannot_sync'
+}
+
+/**
+ * 构成明细尾句三选一（按是否含未同步摘录 / 是否仅有摘录）。
+ * 弹窗只渲染对应 i18n；空构成不选尾句。
+ */
+export type SignOutExportCompositionFooterKind =
+  | 'non_excerpt_only' // 无未同步摘录：云同步只同步摘录，这些只在本机
+  | 'excerpts_only' // 只有未同步摘录：还没有云端副本
+  | 'mixed' // 摘录 + 附注/偏好/图片：摘录无副本；其余只在本机
+
+export function resolveSignOutExportCompositionFooterKind(
+  parts: SignOutExportCompositionPart[]
+): SignOutExportCompositionFooterKind | null {
+  if (parts.length === 0) {
+    return null
+  }
+  const hasUnsyncedExcerpts = parts.some(part => part.category === 'unsynced_excerpts')
+  const hasNonExcerpt = parts.some(part => part.category !== 'unsynced_excerpts')
+  if (!hasUnsyncedExcerpts) {
+    return 'non_excerpt_only'
+  }
+  if (!hasNonExcerpt) {
+    return 'excerpts_only'
+  }
+  return 'mixed'
+}
+
 /** 由五类计数映射退出弹窗唯一可见分支。 */
 export function resolveSignOutDialogBranch(
   input: ResolveSignOutDialogBranchInput

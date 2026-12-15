@@ -4861,6 +4861,90 @@
       }
     }
   },
+  "settings_sign_out_export_composition": {
+    "message": "Including: $DETAILS$. $FOOTER$",
+    "placeholders": {
+      "DETAILS": {
+        "content": "$1"
+      },
+      "FOOTER": {
+        "content": "$2"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_footer_non_excerpt": {
+    "message": "Cloud sync currently covers excerpts only, so these live on this device alone."
+  },
+  "settings_sign_out_export_composition_footer_excerpts_only": {
+    "message": "These excerpts have no cloud copy yet and live on this device alone."
+  },
+  "settings_sign_out_export_composition_footer_mixed": {
+    "message": "The unsynced excerpts have no cloud copy yet; cloud sync currently covers excerpts only, so the rest lives on this device alone."
+  },
+  "settings_sign_out_export_composition_unsynced_excerpts_one": {
+    "message": "$COUNT$ unsynced excerpt",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_unsynced_excerpts_other": {
+    "message": "$COUNT$ unsynced excerpts",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_bookmark_notes_one": {
+    "message": "$COUNT$ bookmark note",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_bookmark_notes_other": {
+    "message": "$COUNT$ bookmark notes",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_written_preferences_one": {
+    "message": "$COUNT$ preference you wrote",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_written_preferences_other": {
+    "message": "$COUNT$ preferences you wrote",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_saved_images_one": {
+    "message": "$COUNT$ saved image",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings_sign_out_export_composition_saved_images_other": {
+    "message": "$COUNT$ saved images",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
   "settings_sign_out_status_unknown": {
     "message": "We couldn’t confirm sync status. Signing out will clear data on this device. Cancel if you need to check first."
   },

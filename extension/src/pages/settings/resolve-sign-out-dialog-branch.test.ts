@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import {
   resolveSignOutDialogBranch,
+  resolveSignOutExportComposition,
+  resolveSignOutExportCompositionFooterKind,
   resolveSignOutExportWarnCount,
-  resolveSignOutLocalOnlyCount
+  resolveSignOutLocalOnlyCount,
+  shouldShowSignOutExportComposition,
+  sumSignOutExportComposition
 } from '@/pages/settings/resolve-sign-out-dialog-branch'
 
 describe('resolveSignOutLocalOnlyCount', () => {
@@ -31,6 +35,118 @@ describe('resolveSignOutExportWarnCount', () => {
         accountPendingPreservableBySync: false
       })
     ).toBe(7)
+  })
+})
+
+describe('resolveSignOutExportComposition', () => {
+  it('单类别：仅书签附注', () => {
+    expect(
+      resolveSignOutExportComposition({
+        pendingPushCount: 0,
+        localProfileSyncableCount: 0,
+        bookmarkNoteCount: 2,
+        localOnlyPreferenceCount: 0,
+        readyImageCount: 0
+      })
+    ).toEqual([{ category: 'bookmark_notes', count: 2 }])
+  })
+
+  it('多类别：固定顺序且跳过零值', () => {
+    expect(
+      resolveSignOutExportComposition({
+        pendingPushCount: 0,
+        localProfileSyncableCount: 1,
+        bookmarkNoteCount: 0,
+        localOnlyPreferenceCount: 3,
+        readyImageCount: 2
+      })
+    ).toEqual([
+      { category: 'unsynced_excerpts', count: 1 },
+      { category: 'written_preferences', count: 3 },
+      { category: 'saved_images', count: 2 }
+    ])
+  })
+
+  it('含账号待同步：未同步的摘录 = pending + localProfile', () => {
+    expect(
+      resolveSignOutExportComposition({
+        pendingPushCount: 5,
+        localProfileSyncableCount: 2,
+        bookmarkNoteCount: 1,
+        localOnlyPreferenceCount: 0,
+        readyImageCount: 0
+      })
+    ).toEqual([
+      { category: 'unsynced_excerpts', count: 7 },
+      { category: 'bookmark_notes', count: 1 }
+    ])
+  })
+
+  it('明细之和等于导出警告总数', () => {
+    const input = {
+      pendingPushCount: 4,
+      localProfileSyncableCount: 1,
+      bookmarkNoteCount: 2,
+      localOnlyPreferenceCount: 3,
+      readyImageCount: 5
+    }
+    const parts = resolveSignOutExportComposition(input)
+    const warn = resolveSignOutExportWarnCount({
+      ...input,
+      accountPendingPreservableBySync: false
+    })
+    expect(sumSignOutExportComposition(parts)).toBe(warn)
+    expect(warn).toBe(15)
+  })
+
+  it('同步分支与已同步分支不展示构成明细行', () => {
+    expect(
+      shouldShowSignOutExportComposition({ kind: 'unsynced_can_sync', unsyncedCount: 3 })
+    ).toBe(false)
+    expect(shouldShowSignOutExportComposition({ kind: 'all_synced', localSyncableCount: 5 })).toBe(
+      false
+    )
+    expect(
+      shouldShowSignOutExportComposition({ kind: 'unsynced_cannot_sync', unsyncedCount: 2 })
+    ).toBe(true)
+  })
+})
+
+describe('resolveSignOutExportCompositionFooterKind', () => {
+  it('无未同步摘录 → non_excerpt_only', () => {
+    const parts = resolveSignOutExportComposition({
+      pendingPushCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 2,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 0
+    })
+    expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('non_excerpt_only')
+    expect(sumSignOutExportComposition(parts)).toBe(2)
+  })
+
+  it('只有未同步摘录 → excerpts_only', () => {
+    const parts = resolveSignOutExportComposition({
+      pendingPushCount: 3,
+      localProfileSyncableCount: 1,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 0
+    })
+    expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('excerpts_only')
+    expect(sumSignOutExportComposition(parts)).toBe(4)
+  })
+
+  it('未同步摘录与附注/偏好/图片混合 → mixed', () => {
+    const parts = resolveSignOutExportComposition({
+      pendingPushCount: 2,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 1,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 3
+    })
+    expect(resolveSignOutExportCompositionFooterKind(parts)).toBe('mixed')
+    expect(sumSignOutExportComposition(parts)).toBe(6)
   })
 })
 
