@@ -309,12 +309,17 @@ describe('CLS 槽 · 批5 应修 DEF-01/02/10/11/16/17/18/20/23/27', () => {
     expect(vue).toMatch(/\.app-account-identity-chip\s*\{[\s\S]*?min-width:\s*4\.25rem/)
   })
 
-  it('DEF-02：分区顶错误流内定高；无 template v-if=true', () => {
+  it('DEF-02：分区顶错误槽无错误零高；保留 aria-live；无 template v-if=true', () => {
     const vue = readSrc('settings/SettingsSectionPanels.vue')
     const css = readSrc('settings/settings-panel.css')
     expect(vue).not.toContain('v-if="true"')
     expect(vue).toContain('data-testid="settings-section-error-slot"')
-    expect(css).toMatch(/\.settings-section-error-slot\s*\{[\s\S]*?min-height:\s*calc\(/)
+    expect(vue).toMatch(
+      /settings-section-error-slot[\s\S]*?aria-live="polite"|aria-live="polite"[\s\S]*?settings-section-error-slot/
+    )
+    // 无错误时槽高度为零：禁止 calc 恒占；须显式 min-height: 0
+    expect(css).not.toMatch(/\.settings-section-error-slot\s*\{[^}]*min-height:\s*calc\(/)
+    expect(css).toMatch(/\.settings-section-error-slot\s*\{[^}]*min-height:\s*0/)
   })
 
   it('DEF-10：设置布尔走本机快照首帧定拓扑', () => {
