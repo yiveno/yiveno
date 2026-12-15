@@ -23,6 +23,8 @@ import { getClueLlmCompleter } from '@/application/recall/clue-llm-completer-reg
 import { createHostedClueUnderstandApiCompleter } from '@/infrastructure/ai/hosted-clue-understand-api-client'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import {
   readPortraitClusterCache,
   writePortraitClusterCache
@@ -150,6 +152,7 @@ export async function generatePortraitClusters(
     return { clusters: fallback, source: 'cooccurrence', signature }
   }
 
+  const epochAtStart = getSessionEpoch()
   const values = items.map(item => item.value)
   const first = await completeOnce(complete, values, input.locale)
   if (!first) {
@@ -158,7 +161,9 @@ export async function generatePortraitClusters(
 
   const firstCheck = validatePortraitClusters(first, values)
   if (firstCheck.ok) {
-    await writePortraitClusterCache(signature, input.locale, firstCheck.clusters)
+    if (!shouldDiscardStaleEpochWrite('portrait_cluster_cache', epochAtStart)) {
+      await writePortraitClusterCache(signature, input.locale, firstCheck.clusters)
+    }
     recordNlgGateOutcome('portrait_cluster', 'accepted')
     return { clusters: firstCheck.clusters, source: 'llm', signature }
   }
@@ -174,7 +179,9 @@ export async function generatePortraitClusters(
   }
   const secondCheck = validatePortraitClusters(second, values)
   if (secondCheck.ok) {
-    await writePortraitClusterCache(signature, input.locale, secondCheck.clusters)
+    if (!shouldDiscardStaleEpochWrite('portrait_cluster_cache', epochAtStart)) {
+      await writePortraitClusterCache(signature, input.locale, secondCheck.clusters)
+    }
     recordNlgGateOutcome('portrait_cluster', 'accepted')
     return { clusters: secondCheck.clusters, source: 'llm', signature }
   }

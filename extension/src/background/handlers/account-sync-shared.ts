@@ -73,10 +73,22 @@ export function parseCloudItems(rawItems: MemoryItem[]): MemoryItem[] {
   return items
 }
 
+export type FinishSignOutSessionOptions = {
+  /**
+   * 调用方已在清库 / remap 前 bump 过时传 true，避免 finish 再 bump 误杀新会话。
+   * 默认 false：无前置 bump 的路径（如无 binding 早退）仍在此递增。
+   */
+  epochAlreadyBumped?: boolean
+}
+
 /** 清本机会话绑定、账号级缓存与同步闹钟（退出 / 删账号共用）。 */
-export async function finishSignOutSession(): Promise<void> {
-  // 递增必须在清会话之前，使旧在途写回失效
-  bumpSessionEpoch('sign_out')
+export async function finishSignOutSession(
+  options: FinishSignOutSessionOptions = {}
+): Promise<void> {
+  if (!options.epochAlreadyBumped) {
+    // 递增必须在清会话之前，使旧在途写回失效
+    bumpSessionEpoch('sign_out')
+  }
 
   const deviceBeforeClear = await getDeviceSession()
 

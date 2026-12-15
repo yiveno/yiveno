@@ -33,6 +33,8 @@ import {
   setCachedDomainEnrichmentProfile,
   setCachedEnrichmentReuse
 } from '@/application/memory/memory-duplicate-reuse-cache'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import {
   clearColdStartEnrichmentBatchRemainder,
   pauseColdStartEnrichmentBatchForQuota,
@@ -190,7 +192,10 @@ function isEnrichmentQuotaPauseActive(): boolean {
   return true
 }
 
-function tripEnrichmentQuotaCircuit(): void {
+function tripEnrichmentQuotaCircuit(epochAtStart: number): void {
+  if (shouldDiscardStaleEpochWrite('enrichment_quota_circuit', epochAtStart)) {
+    return
+  }
   quotaPaused = true
   quotaPausedUtcDay = utcDayKey()
   clearAsyncMemoryLlmEnrichmentQueue('quota_exceeded')
@@ -216,6 +221,15 @@ export function clearAsyncMemoryLlmEnrichmentQueue(reason = 'manual'): void {
     reason,
     generation: queueGeneration
   })
+}
+
+/**
+ * 账号会话清理：清空队列并解除配额熔断，避免旧账号熔断污染新账号。
+ */
+export function clearAsyncMemoryLlmEnrichmentAccountState(reason: string): void {
+  quotaPaused = false
+  quotaPausedUtcDay = null
+  clearAsyncMemoryLlmEnrichmentQueue(reason)
 }
 
 /** 手动恢复入队（设置里重新打开 AI、或清 KV 后）；跨日 / 新 Capture 入队也会自动恢复。 */
@@ -272,6 +286,7 @@ export async function runAsyncMemoryLlmEnrichment(
     type: item.type
   })
 
+  const epochAtStart = getSessionEpoch()
   const reuseKey = getEnrichmentReuseKey(item)
   if (reuseKey) {
     const cached = getCachedEnrichmentReuse(reuseKey)
@@ -309,7 +324,7 @@ export async function runAsyncMemoryLlmEnrichment(
     })
 
     if (result.path === 'quota_exceeded') {
-      tripEnrichmentQuotaCircuit()
+      tripEnrichmentQuotaCircuit(epochAtStart)
       return 'failed'
     }
 

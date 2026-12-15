@@ -9,6 +9,9 @@ import {
   LEGACY_ANONYMOUS_CAPTCHA_STATE_STORAGE_KEY,
   LEGACY_PENDING_ANON_SESSION_STORAGE_KEY
 } from '@/core/identity/turnstile-captcha-state'
+import { bumpSessionEpoch } from '@/core/identity/session-epoch'
+import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
+import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import { revokeOwnDeviceToken } from '@/infrastructure/auth/device-register-api-client'
 import { probeDeviceSessionAlive } from '@/infrastructure/auth/device-session-revalidate'
 import {
@@ -20,11 +23,8 @@ import {
   getAccountBinding,
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
-import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
-import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import { removeChromeStorageLocal } from '@/infrastructure/storage/chrome-storage-local'
-import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
@@ -47,8 +47,13 @@ export async function clearLegacyAnonymousStorageKeys(): Promise<void> {
 /**
  * 若本机 device token 被 Worker 以 `anonymous_not_allowed` 拒绝 →
  * best-effort 撤 token → remap 桶回 localProfile → 清会话与 binding。
+ * 与 handoff 共用串行队列；probe/remap 后复核会话未被真实 handoff 覆盖。
  */
 export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<ClearLegacyAnonymousDeviceSessionResult> {
+  return enqueueAccountSessionMutation(() => clearLegacyAnonymousDeviceSessionUnlocked())
+}
+
+async function clearLegacyAnonymousDeviceSessionUnlocked(): Promise<ClearLegacyAnonymousDeviceSessionResult> {
   const startedAt = flowStart('Auth', 'clearLegacyAnonymousDeviceSession')
   try {
     await clearLegacyAnonymousStorageKeys()
@@ -62,7 +67,10 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
       return { cleared: false, remapped: false }
     }
 
-    const probe = await probeDeviceSessionAlive(device.deviceToken)
+    const anonToken = device.deviceToken
+    const anonUserId = device.userId
+
+    const probe = await probeDeviceSessionAlive(anonToken)
     if (probe.kind !== 'invalid' || probe.reason !== 'anonymous_not_allowed') {
       flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
         cleared: false,
@@ -71,11 +79,23 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
       return { cleared: false, remapped: false }
     }
 
+    // probe 后复核：真实 handoff 已覆盖则放弃匿名清理
+    const afterProbe = await getDeviceSession()
+    if (!afterProbe || afterProbe.deviceToken !== anonToken) {
+      flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
+        cleared: false,
+        reason: 'session_replaced_after_probe'
+      })
+      return { cleared: false, remapped: false }
+    }
+
     const binding = await getAccountBinding()
-    const anonUserId = device.userId
+
+    // 确认仍是同一匿名 token 后先 bump，再清注册表
+    bumpSessionEpoch('legacy_anonymous_clear')
 
     // best-effort 撤服务端 device token；失败不挡本机清理
-    void revokeOwnDeviceToken(device.deviceToken).catch(error => {
+    void revokeOwnDeviceToken(anonToken).catch(error => {
       logger.warn('Auth', '清匿名会话时 revoke-self 失败（继续本机清理）', error)
     })
 
@@ -88,7 +108,6 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
         logger.warn('Auth', '匿名桶 remap 回 localProfile 失败（仍清会话）', error)
       }
     } else if (binding?.accountId) {
-      // binding 与 device 不一致：仍尝试把 binding 桶迁回 local，避免孤儿
       try {
         await remapAccountVaultToLocalProfile(binding.accountId)
         remapped = true
@@ -96,7 +115,6 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
         logger.warn('Auth', '不一致 binding 桶 remap 失败（仍清会话）', error)
       }
     } else {
-      // 无 binding：按 device.userId 桶尝试 remap（历史匿名 ensure 可能只迁了 owner）
       const profile = await getOrCreateLocalProfile()
       if (anonUserId !== profile.localProfileId) {
         try {
@@ -108,13 +126,21 @@ export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<Clear
       }
     }
 
+    // remap 后再复核：handoff 已落地则不得清新会话
+    const afterRemap = await getDeviceSession()
+    if (!afterRemap || afterRemap.deviceToken !== anonToken) {
+      flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
+        cleared: false,
+        reason: 'session_replaced_after_remap',
+        remapped
+      })
+      return { cleared: false, remapped }
+    }
+
     await clearDeviceSession()
     await clearAccountBinding()
-    await clearSubscriptionSnapshot()
-    // 物理清水位，避免匿名清退后新绑定沿用残留 lastPushedAt
-    await resetSyncPrefsToDefault()
+    await clearAllAccountScopedCaches('legacy_anonymous_clear')
     await ensureMemoryCloudSyncAlarm(false)
-    await clearAuthValidationTimestamp()
 
     flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
       cleared: true,

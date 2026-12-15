@@ -270,7 +270,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     writeSignOutRemapNoticeMock.mockResolvedValue(undefined)
   })
 
-  it('device 会话 401 invalid + 正式 → 全量回迁，不走 uninstall revoke', async () => {
+  it('device 会话 401 invalid + 正式 → 全量回迁，并清本地卸载票', async () => {
     const device = {
       deviceToken: 'ydt_' + 'd'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',
@@ -296,7 +296,8 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(writeSignOutRemapNoticeMock).toHaveBeenCalledWith(true)
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
-    expect(clearExtensionUninstallRevokeMock).not.toHaveBeenCalled()
+    // 0B.2：invalid 清理含卸载票；revokeRemote false（不打远端）
+    expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
   })
 
   it('device 会话 401 invalid + 残留匿名标记 → 回迁本地档并清会话（C2）', async () => {
@@ -319,7 +320,7 @@ describe('handleGetAuthState · refresh 作废', () => {
     expect(writeSignOutRemapNoticeMock).toHaveBeenCalled()
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
-    expect(clearExtensionUninstallRevokeMock).not.toHaveBeenCalled()
+    expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
   })
 
   it('device 会话 uncertain → 保留登录态', async () => {

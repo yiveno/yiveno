@@ -22,6 +22,8 @@ import { getClueLlmCompleter } from '@/application/recall/clue-llm-completer-reg
 import { createHostedClueUnderstandApiCompleter } from '@/infrastructure/ai/hosted-clue-understand-api-client'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { getUserSettings } from '@/infrastructure/settings/user-settings-service'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import {
   readPortraitNarrativeCache,
   writePortraitNarrativeCache
@@ -161,6 +163,7 @@ export async function generatePortraitNarrative(
     return { text: fallback, source: 'deterministic' }
   }
 
+  const epochAtStart = getSessionEpoch()
   const points = contentPointsFromPortraitView(view, locale)
   const first = await completeOnce(complete, points)
   if (!first) {
@@ -170,7 +173,7 @@ export async function generatePortraitNarrative(
 
   const firstCheck = validatePortraitNarrative(first, points, locale)
   if (firstCheck.ok) {
-    if (signature) {
+    if (signature && !shouldDiscardStaleEpochWrite('portrait_narrative_cache', epochAtStart)) {
       await writePortraitNarrativeCache(signature, locale, first)
     }
     recordNlgGateOutcome('portrait_narrative', 'accepted')
@@ -190,7 +193,7 @@ export async function generatePortraitNarrative(
   }
   const secondCheck = validatePortraitNarrative(second, points, locale)
   if (secondCheck.ok) {
-    if (signature) {
+    if (signature && !shouldDiscardStaleEpochWrite('portrait_narrative_cache', epochAtStart)) {
       await writePortraitNarrativeCache(signature, locale, second)
     }
     recordNlgGateOutcome('portrait_narrative', 'accepted')

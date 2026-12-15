@@ -12,6 +12,7 @@ import {
   type ExternalAuthHandoffResponse
 } from '@/core/identity/external-auth-handoff'
 import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
+import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
 import { deviceSessionFromRegisterData } from '@/infrastructure/auth/device-register-api-client'
 import { getOrCreateExtensionInstallId } from '@/infrastructure/auth/extension-install-id'
 import { registerExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
@@ -40,6 +41,13 @@ async function ensureBootstrapReady(): Promise<void> {
  * 不同账号：拒绝覆盖（官网侧亦会 STATUS_PROBE 拦下）。
  */
 export async function applyExternalAuthDeviceHandoff(
+  message: unknown
+): Promise<ExternalAuthHandoffResponse> {
+  // 与退出 / device_invalid 共用串行队列：后到等待先到完成后再按最新状态判定
+  return enqueueAccountSessionMutation(() => applyExternalAuthDeviceHandoffUnlocked(message))
+}
+
+async function applyExternalAuthDeviceHandoffUnlocked(
   message: unknown
 ): Promise<ExternalAuthHandoffResponse> {
   const startedAt = flowStart('Auth', '官网 device handoff')

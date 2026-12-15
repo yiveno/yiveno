@@ -7,16 +7,26 @@
  * 常量导出后本模块初始化失败。
  */
 
+import { clearAsyncMemoryEmbeddingAccountState } from '@/application/memory/schedule-async-memory-embedding'
+import { clearAsyncMemoryLlmEnrichmentAccountState } from '@/application/memory/schedule-async-memory-llm-enrichment'
+import { clearMemoryDuplicateReuseCaches } from '@/application/memory/memory-duplicate-reuse-cache'
+import { invalidateBookmarkVaultTreeCache } from '@/application/memory/bookmark-vault-tree-cache'
+import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache-state'
+import { clearClueUrlVaultTitleCache } from '@/infrastructure/memory/clue-url-vault-title-cache'
 import { clearLlmParseCache } from '@/core/recall/understand/llm-parse-cache'
 import { clearAuthValidationTimestamp } from '@/infrastructure/auth/auth-validation-timestamp'
 import { clearHostedQuotaBackoff } from '@/infrastructure/ai/hosted-quota-api-client'
+import { clearEmbedCache } from '@/infrastructure/ai/embed-api-client'
 import { clearEmbedQuotaBreaker } from '@/infrastructure/ai/embed-quota-circuit-breaker'
 import { clearEmbedTransientBreaker } from '@/infrastructure/ai/embed-transient-circuit-breaker'
-import { invalidateBookmarkSyncAlignmentCache } from '@/application/memory/bookmark-sync-alignment-cache-state'
 import { clearSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
 import { clearPortraitClusterCache } from '@/infrastructure/storage/portrait-cluster-cache-storage'
 import { clearPortraitNarrativeCache } from '@/infrastructure/storage/portrait-narrative-cache-storage'
+import { clearGsClueSamplesCache } from '@/infrastructure/storage/gs-clue-samples-storage'
+import { clearContentExtractOwnerScanStatus } from '@/infrastructure/storage/content-extract-owner-scan-status-storage'
+import { clearExcerptMediaRepairInventoryCache } from '@/infrastructure/storage/excerpt-media-repair-inventory-cache'
+import { clearExcerptMediaRepairJob } from '@/infrastructure/storage/excerpt-media-repair-job-storage'
 import { logger } from '@/infrastructure/logging/logger'
 
 export type AccountScopedCacheClearer = {
@@ -88,6 +98,68 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
     id: 'portraitNarrativeCache',
     storageKeys: ['yiveno.portraitNarrativeCache'],
     clear: () => clearPortraitNarrativeCache()
+  },
+  {
+    id: 'memoryDuplicateReuseCache',
+    storageKeys: [],
+    clear: () => {
+      clearMemoryDuplicateReuseCaches()
+    }
+  },
+  {
+    id: 'asyncMemoryLlmEnrichment',
+    storageKeys: [],
+    clear: () => {
+      clearAsyncMemoryLlmEnrichmentAccountState('account_session_cleared')
+    }
+  },
+  {
+    id: 'asyncMemoryEmbedding',
+    storageKeys: [],
+    clear: () => {
+      clearAsyncMemoryEmbeddingAccountState('account_session_cleared')
+    }
+  },
+  {
+    id: 'bookmarkVaultTreeCache',
+    storageKeys: [],
+    clear: () => {
+      invalidateBookmarkVaultTreeCache()
+    }
+  },
+  {
+    id: 'vaultTitleCache',
+    storageKeys: [],
+    clear: () => {
+      clearClueUrlVaultTitleCache()
+    }
+  },
+  {
+    id: 'embedCacheByToken',
+    storageKeys: [],
+    clear: () => {
+      clearEmbedCache()
+    }
+  },
+  {
+    id: 'gsClueSamples',
+    storageKeys: ['yiveno.gsClueSamples.v1'],
+    clear: () => clearGsClueSamplesCache()
+  },
+  {
+    id: 'contentExtractOwnerScanStatus',
+    storageKeys: ['yiveno.contentExtractOwnerScanStatus'],
+    clear: () => clearContentExtractOwnerScanStatus()
+  },
+  {
+    id: 'excerptMediaRepairInventory',
+    storageKeys: ['yiveno.excerptMediaRepairInventoryCache'],
+    clear: () => clearExcerptMediaRepairInventoryCache()
+  },
+  {
+    id: 'excerptMediaRepairJob',
+    storageKeys: ['yiveno.excerptMediaRepairJob'],
+    clear: () => clearExcerptMediaRepairJob()
   }
 ]
 

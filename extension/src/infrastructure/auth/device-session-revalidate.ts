@@ -5,10 +5,12 @@
 
 import type { DeviceSession } from '@/core/identity/device-session'
 import { maskDeviceTokenForLog } from '@/core/identity/device-session'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import {
   markAuthValidatedNow,
   shouldRevalidateAuthSession
 } from '@/infrastructure/auth/auth-validation-timestamp'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import {
   classifyFetchFailure,
   type FetchFailureKind,
@@ -119,9 +121,12 @@ export async function probeDeviceSessionAlive(deviceToken: string): Promise<{
 
 async function runRevalidateDeviceSession(session: DeviceSession): Promise<DeviceRevalidateResult> {
   const startedAt = flowStart('Auth', 'revalidate device session')
+  const epochAtStart = getSessionEpoch()
   const probe = await probeDeviceSessionAlive(session.deviceToken)
   if (probe.kind === 'alive') {
-    await markAuthValidatedNow()
+    if (!shouldDiscardStaleEpochWrite('mark_auth_validated', epochAtStart)) {
+      await markAuthValidatedNow()
+    }
     flowOk('Auth', 'revalidate device session', startedAt, {
       userId: session.userId,
       deviceId: session.deviceId,
@@ -130,7 +135,9 @@ async function runRevalidateDeviceSession(session: DeviceSession): Promise<Devic
     return { status: 'valid', session }
   }
   if (probe.kind === 'invalid') {
-    await markAuthValidatedNow()
+    if (!shouldDiscardStaleEpochWrite('mark_auth_validated_invalid', epochAtStart)) {
+      await markAuthValidatedNow()
+    }
     flowFail('Auth', 'revalidate device session', startedAt, new Error(probe.reason), {
       outcome: 'invalid',
       deviceId: session.deviceId,

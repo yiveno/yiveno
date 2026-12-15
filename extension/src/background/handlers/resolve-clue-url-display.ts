@@ -6,6 +6,11 @@
 
 import { getCurrentOwnerId } from '@/infrastructure/identity/local-profile-service'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
+import {
+  clearClueUrlVaultTitleCache,
+  getClueUrlVaultTitleCache,
+  setClueUrlVaultTitleCache
+} from '@/infrastructure/memory/clue-url-vault-title-cache'
 import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 import { clueUrlLookupKey } from '@/core/recall/clue-url-display'
@@ -17,14 +22,14 @@ import {
   type ResolveClueUrlDisplayResponse
 } from '@/core/messaging/recall-messages'
 
-/** ownerId → URL lookupKey → title */
-let vaultTitleCache: Map<string, string> | null = null
-let vaultTitleCacheOwnerId: string | null = null
+/** 清空 SW 级库标题缓存（退出 / 换号 / 测试）。 */
+export function clearClueUrlDisplayVaultCache(): void {
+  clearClueUrlVaultTitleCache()
+}
 
-/** 测试用：清空 SW 级库标题缓存。 */
+/** @deprecated 用 clearClueUrlDisplayVaultCache。 */
 export function clearClueUrlDisplayVaultCacheForTests(): void {
-  vaultTitleCache = null
-  vaultTitleCacheOwnerId = null
+  clearClueUrlDisplayVaultCache()
 }
 
 function titleFromMemoryItem(item: MemoryItem): string | null {
@@ -59,8 +64,9 @@ function urlFromMemoryItem(item: MemoryItem): string | null {
 
 async function ensureVaultTitleCache(): Promise<Map<string, string>> {
   const ownerId = await getCurrentOwnerId()
-  if (vaultTitleCache && vaultTitleCacheOwnerId === ownerId) {
-    return vaultTitleCache
+  const cached = getClueUrlVaultTitleCache(ownerId)
+  if (cached) {
+    return cached
   }
 
   const items = await memoryItemRepository.listAllByOwnerId(ownerId, { includeDeleted: false })
@@ -77,8 +83,7 @@ async function ensureVaultTitleCache(): Promise<Map<string, string>> {
       map.set(key, title)
     }
   }
-  vaultTitleCache = map
-  vaultTitleCacheOwnerId = ownerId
+  setClueUrlVaultTitleCache(ownerId, map)
   logger.info('Recall', 'URL 芯片库标题缓存已建', { ownerId, size: map.size })
   return map
 }

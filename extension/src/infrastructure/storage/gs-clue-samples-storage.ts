@@ -6,10 +6,12 @@ import { z } from 'zod'
 
 import {
   readChromeStorageSession,
+  removeChromeStorageSession,
   writeChromeStorageSession
 } from '@/infrastructure/storage/chrome-storage-session'
 
-const GS_CLUE_SAMPLES_SESSION_KEY = 'yiveno.gsClueSamples.v1'
+/** chrome.storage.session：Getting Started 示意 clue 缓存。 */
+export const GS_CLUE_SAMPLES_SESSION_KEY = 'yiveno.gsClueSamples.v1'
 
 const CachedSchema = z.object({
   cacheKey: z.string().min(1),
@@ -42,4 +44,9 @@ export async function readGsClueSamplesCache(
 
 export async function writeGsClueSamplesCache(entry: GsClueSamplesCacheEntry): Promise<void> {
   await writeChromeStorageSession(GS_CLUE_SAMPLES_SESSION_KEY, entry)
+}
+
+/** 退出 / 换号：清 session 示意 clue 缓存。 */
+export async function clearGsClueSamplesCache(): Promise<void> {
+  await removeChromeStorageSession(GS_CLUE_SAMPLES_SESSION_KEY)
 }

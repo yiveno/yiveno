@@ -118,3 +118,19 @@ export function writeUnderstandingLayoutHint(
     // sessionStorage 满/禁用：静默；下次无提示则门控
   }
 }
+
+/** 退登 / 换号：清了解卡布局提示（页内 sessionStorage，非 chrome.storage）。 */
+export function clearUnderstandingLayoutHint(
+  storage: Pick<Storage, 'removeItem'> | null = typeof sessionStorage !== 'undefined'
+    ? sessionStorage
+    : null
+): void {
+  if (!storage) {
+    return
+  }
+  try {
+    storage.removeItem(UNDERSTANDING_LAYOUT_HINT_KEY)
+  } catch {
+    // 忽略
+  }
+}

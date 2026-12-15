@@ -20,6 +20,7 @@ import type { TurnstileCaptchaFailureReason } from '@/core/identity/turnstile-ca
 import { TURNSTILE_CAPTCHA_STATE_STORAGE_KEY } from '@/core/identity/turnstile-captcha-state'
 import { isWebsiteAccountMismatch } from '@/core/identity/website-account-mismatch'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
+import { clearClueUrlChipTitleCache } from '@/pages/sidepanel/composer/enrich-clue-url-chips'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
@@ -2042,6 +2043,8 @@ onMounted(() => {
     }
   })()
   stopWatchAuthSession = watchAuthSessionStorage(() => {
+    // 换号 / 退登：清 URL 芯片会话标题缓存，避免旧账号标题串到新会话
+    clearClueUrlChipTitleCache()
     void loadGreetingIdentity()
   })
   stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {

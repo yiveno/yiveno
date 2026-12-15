@@ -24,6 +24,7 @@ import type {
   AckPrivacyNoticeResponse
 } from '@/core/messaging/account-sync-messages'
 
+import { bumpSessionEpoch } from '@/core/identity/session-epoch'
 import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
 import {
   getAccountBinding,
@@ -201,6 +202,9 @@ export async function handleDeleteAccount(): Promise<DeleteAccountResponse> {
 
     const remote = await deleteRemoteAccount(token.accessToken)
 
+    // 清库前 bump，使旧在途写回失效；finish 不再二次 bump
+    bumpSessionEpoch('delete_account')
+
     const { clearedItemCount: clearedLocalCount } = await purgeOwnerLocalData(binding.accountId, {
       clearGlobalPrivacyCaches: true
     })
@@ -211,7 +215,7 @@ export async function handleDeleteAccount(): Promise<DeleteAccountResponse> {
     })
 
     await clearPrivacyPrefs()
-    await finishSignOutSession()
+    await finishSignOutSession({ epochAlreadyBumped: true })
     // 注销账号：本浏览器官网会话也应清掉（与普通「只退扩展」解耦不同）
     try {
       await openWebsiteLogoutFromExtension()

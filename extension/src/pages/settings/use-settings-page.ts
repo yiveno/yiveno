@@ -95,6 +95,7 @@ import type { BehaviorHistoryImportState } from '@/core/behavior/behavior-histor
 import type { ChromeBookmarkImportState } from '@/core/memory/chrome-bookmark-import-state'
 import type { ImportErrorCode } from '@/core/messaging/import-messages'
 import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
+import { clearUnderstandingLayoutHint } from '@/pages/settings/personalization-understanding-layout-hint'
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
@@ -1803,6 +1804,10 @@ export function useSettingsPage() {
       }
 
       const nextAccountId = response.binding?.accountId?.trim() || null
+      // 退登 / 换号：清了解卡布局提示，避免旧账号骨架串到新会话
+      if (accountId.value !== nextAccountId || (!response.signedIn && signedIn.value)) {
+        clearUnderstandingLayoutHint()
+      }
 
       authStateKnown.value = true
       signedIn.value = response.signedIn
@@ -3176,6 +3181,7 @@ export function useSettingsPage() {
     void loadSyncContext()
     // 官网 handoff / 扩展内登出：立即刷新 signedIn、同步与配额，不依赖切回前台
     stopWatchAuthSession = watchAuthSessionStorage(() => {
+      clearUnderstandingLayoutHint()
       void loadSyncContext()
     })
     stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {

@@ -130,9 +130,17 @@ function setCachedEmbedding(
   })
 }
 
-/** A2：测试用：清空缓存。 */
-export function clearEmbedCacheForTests(): void {
+/**
+ * 清空按 token 分区的 embed 内存缓存。
+ * 退出 / 换号走账号级注册表；测试可直接调用。
+ */
+export function clearEmbedCache(): void {
   embedCacheByToken.clear()
+}
+
+/** @deprecated 用 clearEmbedCache；保留别名避免测试大面积改名。 */
+export function clearEmbedCacheForTests(): void {
+  clearEmbedCache()
 }
 
 /** 后台路径瞬时失败日志降级选项（交互路径勿开）。 */

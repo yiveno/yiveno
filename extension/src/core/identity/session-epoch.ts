@@ -1,7 +1,9 @@
 /**
  * Session Epoch：Service Worker 内存单调代际。
- * 首次绑定 / 换号 / 退出 / device invalid / 删号 / apiEnv 变化时递增；
- * 同账号 token 覆盖不递增。SW 重启从 0 起（旧在途 Promise 已消亡，无需持久化）。
+ * 首次绑定 / 换号 / 退出 / device invalid / 删号时递增；
+ * 同账号 token 覆盖不递增。
+ * apiEnv：无运行时切换入口；Worker / 扩展 API 基址为构建期注入。
+ * SW 重启时代际从 0 起（旧在途 Promise 已随 SW 消亡，无需持久化指纹）。
  */
 
 /** 捕获的会话上下文（异步开始时记下，写回前校验）。 */

@@ -19,6 +19,7 @@ import { buildEmbeddingTextFromMemoryItem } from '@/core/memory/build-embedding-
 import { getEmbedReuseKey } from '@/core/memory/derive-memory-duplicate-key'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import {
   requestWorkerEmbeddings,
   WORKER_EMBEDDING_MODEL
@@ -110,6 +111,15 @@ export function clearAsyncMemoryEmbeddingQueue(reason = 'manual'): void {
 }
 
 /**
+ * 账号会话清理：清空队列并解除 auth/配额暂停，避免旧账号状态污染新账号。
+ */
+export function clearAsyncMemoryEmbeddingAccountState(reason: string): void {
+  authPaused = false
+  quotaPaused = false
+  clearAsyncMemoryEmbeddingQueue(reason)
+}
+
+/**
  * 恢复因 auth 失败暂停的入队。
  * Worker 配额熔断仅在 token 指纹相对 trip 时变化时清除（同身份 / 开 AI ≠ 换身份）。
  */
@@ -181,7 +191,8 @@ async function freeQuotaByDroppingSyncBookmarks(
 
 async function putEmbeddingWithQuotaRetry(
   repository: MemoryItemRepository,
-  nextItem: MemoryItem
+  nextItem: MemoryItem,
+  epochAtStart: number
 ): Promise<{ ok: true } | { ok: false; quota: boolean }> {
   try {
     await repository.putEnrichmentClues(nextItem)
@@ -193,8 +204,10 @@ async function putEmbeddingWithQuotaRetry(
     markIndexedDbWriteQuotaExhausted('memory_embed_put')
     const dropped = await freeQuotaByDroppingSyncBookmarks(repository)
     if (dropped === 0) {
-      quotaPaused = true
-      clearAsyncMemoryEmbeddingQueue('quota_exceeded')
+      if (!shouldDiscardStaleEpochWrite('embedding_idb_quota_pause', epochAtStart)) {
+        quotaPaused = true
+        clearAsyncMemoryEmbeddingQueue('quota_exceeded')
+      }
       return { ok: false, quota: true }
     }
     try {
@@ -202,8 +215,10 @@ async function putEmbeddingWithQuotaRetry(
       return { ok: true }
     } catch (retryError) {
       if (isIndexedDbQuotaExceededError(retryError)) {
-        quotaPaused = true
-        clearAsyncMemoryEmbeddingQueue('quota_exceeded')
+        if (!shouldDiscardStaleEpochWrite('embedding_idb_quota_pause', epochAtStart)) {
+          quotaPaused = true
+          clearAsyncMemoryEmbeddingQueue('quota_exceeded')
+        }
         return { ok: false, quota: true }
       }
       throw retryError
@@ -297,7 +312,8 @@ export async function runAsyncMemoryEmbedding(
           embeddingDim: vectorSource.embeddingDim || vectorSource.embedding.length
         }
       }
-      const putResult = await putEmbeddingWithQuotaRetry(repository, nextItem)
+      const reuseEpochAtStart = getSessionEpoch()
+      const putResult = await putEmbeddingWithQuotaRetry(repository, nextItem, reuseEpochAtStart)
       if (!putResult.ok) {
         logger.warn('MemoryEmbed', '复用 embed 写回失败：IndexedDB 配额耗尽', { itemId })
         return 'quota'
@@ -344,7 +360,7 @@ export async function runAsyncMemoryEmbedding(
       }
       // 不改 updatedAt：embedding ≠ 用户内容变更
     }
-    const putResult = await putEmbeddingWithQuotaRetry(repository, nextItem)
+    const putResult = await putEmbeddingWithQuotaRetry(repository, nextItem, embedEpochAtStart)
     if (!putResult.ok) {
       logger.warn('MemoryEmbed', '异步 embed 写回失败：IndexedDB 配额耗尽', { itemId })
       return 'quota'
@@ -366,8 +382,10 @@ export async function runAsyncMemoryEmbedding(
     return 'written'
   } catch (error) {
     if (isAuthEmbedError(error)) {
-      authPaused = true
-      clearAsyncMemoryEmbeddingQueue('invalid_token')
+      if (!shouldDiscardStaleEpochWrite('embedding_auth_pause', embedEpochAtStart)) {
+        authPaused = true
+        clearAsyncMemoryEmbeddingQueue('invalid_token')
+      }
       logger.warn('MemoryEmbed', '异步 embed 因 auth 失败熔断并清空队列', {
         itemId,
         error: error instanceof Error ? error.message : String(error)
@@ -376,7 +394,9 @@ export async function runAsyncMemoryEmbedding(
     }
     if (isWorkerQuotaEmbedError(error)) {
       tripEmbedQuotaBreakerFromError(accessToken, error, embedEpochAtStart)
-      clearAsyncMemoryEmbeddingQueue('worker_quota_exceeded')
+      if (!shouldDiscardStaleEpochWrite('embedding_worker_quota_clear', embedEpochAtStart)) {
+        clearAsyncMemoryEmbeddingQueue('worker_quota_exceeded')
+      }
       logger.warn('MemoryEmbed', '异步 embed 因 Worker 配额耗尽熔断并清空队列', {
         itemId,
         error: error instanceof Error ? error.message : String(error)
@@ -385,7 +405,9 @@ export async function runAsyncMemoryEmbedding(
     }
     if (isTransientEmbedError(error)) {
       const tripped = tripEmbedTransientBreakerFromError(error, embedEpochAtStart)
-      clearAsyncMemoryEmbeddingQueue('transient_embed_failed')
+      if (!shouldDiscardStaleEpochWrite('embedding_transient_clear', embedEpochAtStart)) {
+        clearAsyncMemoryEmbeddingQueue('transient_embed_failed')
+      }
       const transientPayload = {
         itemId,
         error: error instanceof Error ? error.message : String(error)
@@ -492,7 +514,7 @@ export async function putEmbeddingWithQuotaRetryForTests(
   repository: MemoryItemRepository,
   nextItem: MemoryItem
 ): Promise<{ ok: true } | { ok: false; quota: boolean }> {
-  return putEmbeddingWithQuotaRetry(repository, nextItem)
+  return putEmbeddingWithQuotaRetry(repository, nextItem, getSessionEpoch())
 }
 
 /**

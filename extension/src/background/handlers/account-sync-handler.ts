@@ -110,6 +110,8 @@ import {
   parseCloudItems,
   requireAccessToken
 } from '@/background/handlers/account-sync-shared'
+import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
+import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 
 /**
  * SET_SYNC_ENABLED 与增量共用串行队列（mutex / promise chain）。
@@ -139,6 +141,12 @@ export function resetMemorySyncLifecycleForTests(): void {
   memorySyncEnableEpoch = 0
 }
 
+/** 增量 / 对齐写回前的代际捕获。 */
+type MemorySyncGeneration = {
+  accountIdAtStart: string
+  epochAtStart: number
+}
+
 /** 增量结果回写前：绑定账号未变且代际仍有效（await 后再复检代际）。 */
 async function isMemorySyncGenerationValid(
   accountIdAtStart: string,
@@ -152,6 +160,25 @@ async function isMemorySyncGenerationValid(
     return false
   }
   return Boolean(binding && binding.accountId === accountIdAtStart)
+}
+
+/**
+ * 写回前守卫：失效则 info 日志并返回 true（调用方应中止，不得写 IDB/水位/runtime/alarm）。
+ */
+async function shouldDiscardStaleMemorySyncWrite(
+  resource: string,
+  generation: MemorySyncGeneration
+): Promise<boolean> {
+  if (await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart)) {
+    return false
+  }
+  logger.info('MemorySync', '同步代际/绑定已失效，丢弃写回', {
+    resource,
+    accountIdAtStart: generation.accountIdAtStart,
+    epochAtStart: generation.epochAtStart,
+    currentEpoch: memorySyncEnableEpoch
+  })
+  return true
 }
 
 async function readSyncPrefsSafe(
@@ -540,8 +567,16 @@ export type AuthSignOutOptions = {
 
 /**
  * 结束登录态：按 mode 处理账号桶后清 session / binding，并关闭同步开关。
+ * 与 handoff / device_invalid 共用会话变更串行队列，避免并发双退。
  */
 export async function handleAuthSignOut(
+  mode: AuthSignOutMode,
+  options: AuthSignOutOptions = {}
+): Promise<AuthSignOutResponse> {
+  return enqueueAccountSessionMutation(() => handleAuthSignOutUnlocked(mode, options))
+}
+
+async function handleAuthSignOutUnlocked(
   mode: AuthSignOutMode,
   options: AuthSignOutOptions = {}
 ): Promise<AuthSignOutResponse> {
@@ -550,6 +585,7 @@ export async function handleAuthSignOut(
   try {
     const binding = await getAccountBinding()
     if (!binding) {
+      // 无 binding：finish 内 bump（可能已无会话；仍清残留缓存）
       await finishSignOutSession()
       flowOk('Auth', 'AUTH_SIGN_OUT', startedAt, {
         mode,
@@ -588,18 +624,22 @@ export async function handleAuthSignOut(
           ...(error instanceof Error ? { error: error.message } : {})
         }
       }
+      // flush 通过后、remap 前 bump，拦截在途写回；finish 不再二次 bump
+      bumpSessionEpoch('sign_out')
       {
         const cleared = await clearAccountVaultOnSignOut(binding.accountId, remapOptions)
         clearedCount = cleared.clearedCount
         releasedToLocalCount = cleared.remappedBookmarks + cleared.remappedExcerpts
       }
     } else if (mode === 'keep_local') {
+      bumpSessionEpoch('sign_out')
       {
         const cleared = await clearAccountVaultOnSignOut(binding.accountId, remapOptions)
         clearedCount = cleared.clearedCount
         releasedToLocalCount = cleared.remappedBookmarks + cleared.remappedExcerpts
       }
     } else if (mode === 'clear_local') {
+      bumpSessionEpoch('sign_out')
       // 用户主动退出：整机清账号桶 + localProfile + 孤儿桶，再断 session
       const purged = await purgeDeviceLocalVault()
       const finalized = await finalizeDeviceLocalVaultPurge()
@@ -607,7 +647,7 @@ export async function handleAuthSignOut(
       void finalized
     }
 
-    await finishSignOutSession()
+    await finishSignOutSession({ epochAlreadyBumped: true })
     flowOk('Auth', 'AUTH_SIGN_OUT', startedAt, {
       mode,
       clearedCount,
@@ -646,42 +686,68 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       const revalidated = await revalidateDeviceSession(deviceSession)
       authRevalidateStatus = revalidated.status
       if (revalidated.status === 'invalid') {
-        const displacedAccountId = binding.accountId
-        let flushOk = false
-        try {
-          await flushAccountExcerptsToCloud(displacedAccountId)
-          flushOk = true
-        } catch (error) {
-          logger.warn('Auth', 'device invalid 退登前 flush 失败（仍全量回迁）', error)
-        }
-        try {
-          await remapAccountVaultToLocalProfile(displacedAccountId)
-        } catch (error) {
-          logger.warn('Auth', 'device invalid 退登回迁账号桶失败', error)
-        }
-        try {
-          await writeSignOutRemapNotice(flushOk)
-        } catch (error) {
-          logger.warn('Auth', '写回迁提示失败', error)
-        }
-        // 递增须在清会话之前；账号级缓存走统一注册表
-        bumpSessionEpoch('device_invalid')
-        await clearDeviceSession()
-        await clearAccountBinding()
-        await clearAllAccountScopedCaches('device_invalid')
-        await ensureMemoryCloudSyncAlarm(false)
-        flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
-          signedIn: false,
-          reason: 'device_revalidate_invalid',
-          detail: revalidated.reason,
-          flushOk,
-          remappedVault: true
+        // 与 handoff / 退出串行，避免清理与新会话交错
+        const cleanup = await enqueueAccountSessionMutation(async () => {
+          // revalidate 返回后重读：同账号重连或换号已替换 token 则放弃清理
+          const latestDevice = await getDeviceSession()
+          if (
+            !latestDevice ||
+            latestDevice.deviceToken !== deviceSession.deviceToken ||
+            latestDevice.userId !== deviceSession.userId
+          ) {
+            logger.info('Auth', 'device invalid 清理放弃：会话已被替换', {
+              hadDevice: Boolean(latestDevice),
+              sameToken: latestDevice?.deviceToken === deviceSession.deviceToken
+            })
+            return { aborted: true as const }
+          }
+          const displacedAccountId = binding.accountId
+          let flushOk = false
+          try {
+            await flushAccountExcerptsToCloud(displacedAccountId)
+            flushOk = true
+          } catch (error) {
+            logger.warn('Auth', 'device invalid 退登前 flush 失败（仍全量回迁）', error)
+          }
+          // flush 后再 bump：flush 不依赖 epoch；bump 拦截 remap 起的在途写回
+          bumpSessionEpoch('device_invalid')
+          try {
+            await remapAccountVaultToLocalProfile(displacedAccountId)
+          } catch (error) {
+            logger.warn('Auth', 'device invalid 退登回迁账号桶失败', error)
+          }
+          try {
+            await writeSignOutRemapNotice(flushOk)
+          } catch (error) {
+            logger.warn('Auth', '写回迁提示失败', error)
+          }
+          try {
+            await clearExtensionUninstallRevoke({ revokeRemote: false })
+          } catch (error) {
+            logger.warn('Auth', 'device invalid 清卸载票失败', error)
+          }
+          await clearDeviceSession()
+          await clearAccountBinding()
+          await clearAllAccountScopedCaches('device_invalid')
+          await ensureMemoryCloudSyncAlarm(false)
+          return { aborted: false as const, flushOk, detail: revalidated.reason }
         })
-        return {
-          ok: true,
-          signedIn: false,
-          binding: null,
-          syncPrefs: await getSyncPrefs()
+        if (cleanup.aborted) {
+          // 会话已换新：继续走下方正常 signedIn 路径
+        } else {
+          flowOk('Auth', 'GET_AUTH_STATE', startedAt, {
+            signedIn: false,
+            reason: 'device_revalidate_invalid',
+            detail: cleanup.detail,
+            flushOk: cleanup.flushOk,
+            remappedVault: true
+          })
+          return {
+            ok: true,
+            signedIn: false,
+            binding: null,
+            syncPrefs: await getSyncPrefs()
+          }
         }
       }
     }
@@ -1101,12 +1167,15 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
   let incrementalSucceeded = false
   // 每次 setEnabled 递增代际，作废进行中旧增量的回写资格
   memorySyncEnableEpoch += 1
+  const epochAtStart = memorySyncEnableEpoch
+  let generation: MemorySyncGeneration | null = null
 
   try {
     const binding = await getAccountBinding()
     if (!binding) {
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
+    generation = { accountIdAtStart: binding.accountId, epochAtStart }
 
     // 开同步须有效 Pro（Normative：同步 = Pro + 登录 + 开关）
     if (enabled) {
@@ -1123,13 +1192,25 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
 
     if (!enabled) {
       // 关闭：先持久化 enabled=false；alarm 清失败则回滚，避免 SW 关 UI 开
+      if (await shouldDiscardStaleMemorySyncWrite('set_enabled_off_prefs', generation)) {
+        return { ok: false, errorCode: 'SYNC_PREFS_UPDATE_FAILED', error: 'generation_invalidated' }
+      }
       const syncPrefs = await patchSyncPrefs({ enabled: false })
       try {
+        if (await shouldDiscardStaleMemorySyncWrite('set_enabled_off_alarm', generation)) {
+          return {
+            ok: false,
+            errorCode: 'SYNC_PREFS_UPDATE_FAILED',
+            error: 'generation_invalidated'
+          }
+        }
         await ensureMemoryCloudSyncAlarm(false)
       } catch (alarmError) {
         logger.warn('MemorySync', '关闭同步清 alarm 失败，回滚 enabled', alarmError)
         try {
-          await patchSyncPrefs({ enabled: true })
+          if (!(await shouldDiscardStaleMemorySyncWrite('set_enabled_off_rollback', generation))) {
+            await patchSyncPrefs({ enabled: true })
+          }
         } catch (rollbackError) {
           logger.warn('MemorySync', '关闭同步回滚 enabled 失败', rollbackError)
         }
@@ -1150,17 +1231,23 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
 
     // 开启：对齐 + 紧跟增量共用同一 running 周期（中间不写 idle）
     // 对齐提交前不写 enabled=true（SW 被杀时保持 false、alarm 不挂）
+    if (await shouldDiscardStaleMemorySyncWrite('set_enabled_runtime_start', generation)) {
+      return { ok: false, errorCode: 'SYNC_PREFS_UPDATE_FAILED', error: 'generation_invalidated' }
+    }
     await patchSyncRuntime({
       state: 'running',
       startedAt: new Date().toISOString()
     })
     runtimeStarted = true
 
-    // 对齐提交前失败 → failOpen：关回开关、清 alarm、runtime error
+    // 对齐提交前失败 → failOpen：关回开关、清 alarm、runtime error（代际失效则不回滚新账号）
     const failOpen = async (
       errorCode: AccountSyncErrorCode,
       error?: string
     ): Promise<SetSyncEnabledResponse> => {
+      if (await shouldDiscardStaleMemorySyncWrite('set_enabled_fail_open', generation!)) {
+        return { ok: false, errorCode, error: error ?? 'generation_invalidated' }
+      }
       await patchSyncPrefs({ enabled: false })
       await ensureMemoryCloudSyncAlarm(false)
       await patchSyncRuntime({ state: 'error', lastErrorCode: errorCode }, { clearStartedAt: true })
@@ -1181,26 +1268,32 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     }
 
     if (statusBefore.localCount > 0 && statusBefore.remoteCount === 0) {
-      const replaced = await handleSyncReplaceWithLocal()
+      const replaced = await handleSyncReplaceWithLocal(generation)
       if (!replaced.ok) {
         return failOpen(replaced.errorCode, replaced.error)
       }
     } else if (statusBefore.localCount === 0 && statusBefore.remoteCount > 0) {
-      const replaced = await handleSyncReplaceWithRemote()
+      const replaced = await handleSyncReplaceWithRemote(generation)
       if (!replaced.ok) {
         return failOpen(replaced.errorCode, replaced.error)
       }
     } else if (statusBefore.localCount > 0 && statusBefore.remoteCount > 0) {
-      const merged = await handleSyncMergeLocalAndRemote()
+      const merged = await handleSyncMergeLocalAndRemote(generation)
       if (!merged.ok) {
         return failOpen(merged.errorCode, merged.error)
       }
     } else {
       // 两边皆空：确认后显式提交 enabled=true（对齐函数未跑，无末尾 patch）
+      if (await shouldDiscardStaleMemorySyncWrite('set_enabled_empty_both_prefs', generation)) {
+        return { ok: false, errorCode: 'SYNC_PREFS_UPDATE_FAILED', error: 'generation_invalidated' }
+      }
       await patchSyncPrefs({ enabled: true })
     }
 
     // 先挂 alarm，成功后再置 alignmentCommitted；alarm 失败不得保开无 alarm
+    if (await shouldDiscardStaleMemorySyncWrite('set_enabled_alarm_on', generation)) {
+      return { ok: false, errorCode: 'SYNC_PREFS_UPDATE_FAILED', error: 'generation_invalidated' }
+    }
     await ensureMemoryCloudSyncAlarm(true)
     alignmentCommitted = true
 
@@ -1262,13 +1355,18 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     }
     if (enabled && alignmentCommitted) {
       try {
-        await patchSyncRuntime(
-          {
-            state: 'error',
-            lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
-          },
-          { clearStartedAt: true }
-        )
+        if (
+          generation &&
+          !(await shouldDiscardStaleMemorySyncWrite('set_enabled_catch_after_align', generation))
+        ) {
+          await patchSyncRuntime(
+            {
+              state: 'error',
+              lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
+            },
+            { clearStartedAt: true }
+          )
+        }
       } catch (runtimeError) {
         logger.warn('MemorySync', '对齐后异常写 runtime 失败', runtimeError)
       }
@@ -1281,15 +1379,20 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
     }
     if (enabled && !alignmentCommitted && runtimeStarted) {
       try {
-        await patchSyncPrefs({ enabled: false })
-        await ensureMemoryCloudSyncAlarm(false)
-        await patchSyncRuntime(
-          {
-            state: 'error',
-            lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
-          },
-          { clearStartedAt: true }
-        )
+        if (
+          generation &&
+          !(await shouldDiscardStaleMemorySyncWrite('set_enabled_catch_rollback', generation))
+        ) {
+          await patchSyncPrefs({ enabled: false })
+          await ensureMemoryCloudSyncAlarm(false)
+          await patchSyncRuntime(
+            {
+              state: 'error',
+              lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
+            },
+            { clearStartedAt: true }
+          )
+        }
       } catch (rollbackError) {
         logger.warn('MemorySync', '对齐前提交失败回滚异常', rollbackError)
       }
@@ -1308,7 +1411,9 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
  * 同 id：updatedAt 较新胜；相等保留云端。孤儿桶不动。
  * 先写云端再写本机；pull 空但 status 有数则中止，防止 454→5。
  */
-export async function handleSyncMergeLocalAndRemote(): Promise<
+export async function handleSyncMergeLocalAndRemote(
+  generation?: MemorySyncGeneration
+): Promise<
   | { ok: true; mergedCount: number; backupId: string }
   | { ok: false; errorCode: AccountSyncErrorCode; error?: string }
 > {
@@ -1321,6 +1426,13 @@ export async function handleSyncMergeLocalAndRemote(): Promise<
     ])
     if (!binding || !token) {
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+    }
+    const gen: MemorySyncGeneration = generation ?? {
+      accountIdAtStart: binding.accountId,
+      epochAtStart: memorySyncEnableEpoch
+    }
+    if (binding.accountId !== gen.accountIdAtStart) {
+      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
     }
 
     const remoteStatus = await fetchRemoteSyncStatus(token.accessToken)
@@ -1362,7 +1474,13 @@ export async function handleSyncMergeLocalAndRemote(): Promise<
     const result = await replaceRemoteWithLocalItems(token.accessToken, outbound, {
       allowDestructiveShrink: true
     })
+    if (await shouldDiscardStaleMemorySyncWrite('sync_merge_idb', gen)) {
+      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+    }
     await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
+    if (await shouldDiscardStaleMemorySyncWrite('sync_merge_prefs', gen)) {
+      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+    }
     const now = new Date().toISOString()
     await patchSyncPrefs({
       enabled: true,
@@ -1714,7 +1832,9 @@ async function runIncrementalMemorySync(generation: {
 }
 
 /** 本机盖云对齐（仅 SET_SYNC_ENABLED 内部；策略 A：本机空库且云端有数时拒绝，防误清空云） */
-export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocalResponse> {
+export async function handleSyncReplaceWithLocal(
+  generation?: MemorySyncGeneration
+): Promise<SyncReplaceWithLocalResponse> {
   const startedAt = flowStart('MemorySync', 'SYNC_REPLACE_WITH_LOCAL')
   try {
     const [binding, profile, token] = await Promise.all([
@@ -1724,6 +1844,13 @@ export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocal
     ])
     if (!binding || !token) {
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+    }
+    const gen: MemorySyncGeneration = generation ?? {
+      accountIdAtStart: binding.accountId,
+      epochAtStart: memorySyncEnableEpoch
+    }
+    if (binding.accountId !== gen.accountIdAtStart) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }
     }
 
     await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
@@ -1744,6 +1871,13 @@ export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocal
         )
         return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_EMPTY' }
       }
+      if (await shouldDiscardStaleMemorySyncWrite('sync_replace_local_empty_prefs', gen)) {
+        return {
+          ok: false,
+          errorCode: 'SYNC_REPLACE_LOCAL_FAILED',
+          error: 'generation_invalidated'
+        }
+      }
       await patchSyncPrefs({ enabled: true })
       flowOk('MemorySync', 'SYNC_REPLACE_WITH_LOCAL', startedAt, {
         written: 0,
@@ -1756,6 +1890,9 @@ export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocal
     const result = await replaceRemoteWithLocalItems(token.accessToken, outbound, {
       allowDestructiveShrink: true
     })
+    if (await shouldDiscardStaleMemorySyncWrite('sync_replace_local_prefs', gen)) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }
+    }
     await patchSyncPrefs({
       enabled: true,
       lastPushedAt: new Date().toISOString()
@@ -1775,7 +1912,9 @@ export async function handleSyncReplaceWithLocal(): Promise<SyncReplaceWithLocal
 }
 
 /** 云盖本机对齐（仅 SET_SYNC_ENABLED 内部；策略 B） */
-export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemoteResponse> {
+export async function handleSyncReplaceWithRemote(
+  generation?: MemorySyncGeneration
+): Promise<SyncReplaceWithRemoteResponse> {
   const startedAt = flowStart('MemorySync', 'SYNC_REPLACE_WITH_REMOTE')
   try {
     const [binding, profile, token] = await Promise.all([
@@ -1785,6 +1924,13 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
     ])
     if (!binding || !token) {
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+    }
+    const gen: MemorySyncGeneration = generation ?? {
+      accountIdAtStart: binding.accountId,
+      epochAtStart: memorySyncEnableEpoch
+    }
+    if (binding.accountId !== gen.accountIdAtStart) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
     }
 
     const localRemap = await remapLocalProfileToAccountIfNoPendingExcerpts(
@@ -1834,10 +1980,20 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
       profile.localProfileId !== binding.accountId &&
       (localRemap.remapped || localRemap.activeExcerptCount === 0)
     ) {
+      if (await shouldDiscardStaleMemorySyncWrite('sync_replace_remote_purge', gen)) {
+        return {
+          ok: false,
+          errorCode: 'SYNC_REPLACE_REMOTE_FAILED',
+          error: 'generation_invalidated'
+        }
+      }
       // 本地档已 remap 或无 pending 摘录：整桶销毁残留派生（非同步合并面）
       await purgeOwnerLocalData(profile.localProfileId, {
         clearGlobalPrivacyCaches: false
       })
+    }
+    if (await shouldDiscardStaleMemorySyncWrite('sync_replace_remote_idb', gen)) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
     }
     // 条目替换；裁剪图 / 页预览 / 画像事实保留，仅联动清被移除条目派生
     const written = await memoryItemRepository.replaceOwnerItems(binding.accountId, merged)
@@ -1859,6 +2015,9 @@ export async function handleSyncReplaceWithRemote(): Promise<SyncReplaceWithRemo
       return !remote || item.updatedAt > remote.updatedAt
     })
     const lastPushedAt = pendingOutbound.length === 0 ? now : undefined
+    if (await shouldDiscardStaleMemorySyncWrite('sync_replace_remote_prefs', gen)) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
+    }
     await patchSyncPrefs({
       enabled: true,
       lastPulledAt,

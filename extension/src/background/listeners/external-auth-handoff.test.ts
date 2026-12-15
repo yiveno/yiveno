@@ -31,6 +31,7 @@ import {
   registerExternalAuthHandoffListener,
   resetExternalAuthHandoffListenerForTests
 } from '@/background/listeners/external-auth-handoff'
+import { resetAccountSessionMutationQueueForTests } from '@/infrastructure/auth/account-session-mutation-queue'
 import { scheduleSilentMemoryEmbeddingMaintenance } from '@/application/memory/ensure-memory-embedding-maintenance'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import { ACCOUNT_BINDING_STORAGE_KEY } from '@/core/identity/local-profile'
@@ -100,6 +101,7 @@ function createChromeStorageMock(initial: StorageMap = {}) {
 describe('external auth handoff（device）', () => {
   beforeEach(() => {
     resetExternalAuthHandoffListenerForTests()
+    resetAccountSessionMutationQueueForTests()
     ensureBackgroundBootstrappedMock.mockClear()
     vi.mocked(scheduleSilentMemoryEmbeddingMaintenance).mockClear()
     probeDeviceSessionAliveMock.mockReset()
@@ -135,7 +137,11 @@ describe('external auth handoff（device）', () => {
       payload: { deviceToken: 'short', userId: 'not-uuid' }
     })
     expect(result).toEqual({ ok: false, error: 'invalid_handoff_payload' })
-    expect(chrome.storage.local.set).not.toHaveBeenCalled()
+    // flowFail 可能写 warn 环；不得写会话核心键
+    const setCalls = vi.mocked(chrome.storage.local.set).mock.calls
+    const flattened = Object.assign({}, ...setCalls.map(call => call[0] as StorageMap))
+    expect(flattened[DEVICE_SESSION_STORAGE_KEY]).toBeUndefined()
+    expect(flattened[ACCOUNT_BINDING_STORAGE_KEY]).toBeUndefined()
   })
 
   it('同账号重复 Connect：覆盖 token，不重写 binding，不调度 embedding', async () => {

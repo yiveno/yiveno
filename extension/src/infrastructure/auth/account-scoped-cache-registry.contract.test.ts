@@ -1,79 +1,256 @@
 /**
- * 账号级缓存注册表契约：已知账号级 storage key 必须出现在注册表，
- * 且字面量与各模块 STORAGE_KEY 常量一致。新增账号级 key → 先登记，否则本测红。
+ * 账号级缓存注册表契约：静态扫描 extension/src 生产源码，
+ * 发现的 yiveno 键字面量必须归入四集合之一；未归类即红。
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { SUBSCRIPTION_SNAPSHOT_STORAGE_KEY } from '@/core/identity/subscription-snapshot'
-import { SYNC_PREFS_STORAGE_KEY } from '@/core/identity/sync-prefs'
-import { SYNC_RUNTIME_STORAGE_KEY } from '@/core/identity/sync-runtime'
-import {
-  AUTH_LAST_REFRESHED_AT_KEY,
-  AUTH_LAST_VALIDATED_AT_KEY
-} from '@/infrastructure/auth/auth-validation-timestamp'
-import { HOSTED_QUOTA_BACKOFF_STORAGE_KEY } from '@/infrastructure/ai/hosted-quota-api-client'
-import { EMBED_QUOTA_BREAKER_STORAGE_KEY } from '@/infrastructure/ai/embed-quota-circuit-breaker'
-import { EMBED_TRANSIENT_BREAKER_STORAGE_KEY } from '@/infrastructure/ai/embed-transient-circuit-breaker'
-import { PORTRAIT_CLUSTER_CACHE_STORAGE_KEY } from '@/infrastructure/storage/portrait-cluster-cache-storage'
-import { PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY } from '@/infrastructure/storage/portrait-narrative-cache-storage'
-import {
-  ACCOUNT_SCOPED_CACHE_CLEARERS,
-  listAccountScopedStorageKeys
-} from '@/infrastructure/auth/account-scoped-cache-registry'
+import { listAccountScopedStorageKeys } from '@/infrastructure/auth/account-scoped-cache-registry'
 
-/** 模块常量 → 必须在注册表（遗漏即红）。 */
-const REQUIRED_FROM_MODULE_CONSTANTS = [
-  SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
-  AUTH_LAST_VALIDATED_AT_KEY,
-  AUTH_LAST_REFRESHED_AT_KEY,
-  SYNC_PREFS_STORAGE_KEY,
-  SYNC_RUNTIME_STORAGE_KEY,
-  HOSTED_QUOTA_BACKOFF_STORAGE_KEY,
-  EMBED_QUOTA_BREAKER_STORAGE_KEY,
-  EMBED_TRANSIENT_BREAKER_STORAGE_KEY,
-  PORTRAIT_CLUSTER_CACHE_STORAGE_KEY,
-  PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY
-] as const
+const SRC_ROOT = join(import.meta.dirname, '../..')
 
-/** 设备级 / 全局级 — 不得误入注册表。 */
-const FORBIDDEN_DEVICE_OR_GLOBAL_KEYS = [
-  'yiveno:extension_install_id',
-  'yiveno:trial_token_session',
-  'yiveno.userSettings',
-  'yiveno:local_profile',
-  'yiveno.installOnboardingDone',
-  'yiveno.colorModePreference',
-  'yiveno.accentPreference'
-] as const
+/** 会话核心：device / binding / legacy auth（退出与 handoff 单独写，不进账号缓存注册表）。 */
+const SESSION_CORE_KEYS = new Set([
+  'yiveno:device_session',
+  'yiveno:account_binding',
+  'yiveno:auth_session'
+])
 
-describe('account-scoped-cache-registry contract', () => {
-  it('模块 STORAGE_KEY 常量均已登记', () => {
-    const registered = new Set(listAccountScopedStorageKeys())
-    for (const key of REQUIRED_FROM_MODULE_CONSTANTS) {
-      expect(registered.has(key), `未登记账号级 key: ${key}`).toBe(true)
+/**
+ * 设备级：跟安装/本机设备走，换号保留。
+ * 逐项理由，禁止通配符放行。
+ */
+const DEVICE_SCOPED_KEYS: Readonly<Record<string, string>> = {
+  'yiveno:extension_install_id': '安装级设备指纹，跨账号保留',
+  'yiveno:trial_token_session': '安装级试用令牌，未登录云 AI',
+  'yiveno:local_profile': '本机档 localProfileId，回迁目标',
+  'yiveno:uninstall_revoke_token': '卸载票；退出路径单独清，非账号缓存注册表',
+  'yiveno:turnstile_captcha_state': '本机 Turnstile 失败态，跟设备',
+  'yiveno:anon_exchange_401_backoff': '遗留匿名交换退避；启动清 legacy 键',
+  'yiveno:anonymous_captcha_state': '遗留匿名 captcha；启动清 legacy 键',
+  'yiveno:pending_anon_session': '遗留匿名 pending；启动清 legacy 键',
+  'yiveno.userSettings': '本机用户设置（AI/书签开关等），非账号桶',
+  'yiveno.installOnboardingDone': '安装级 onboarding 完成标记',
+  'yiveno.colorModePreference': '本机外观偏好',
+  'yiveno.accentPreference': '本机强调色偏好',
+  'yiveno.voiceMicGranted': '本机麦克风授权记忆',
+  'yiveno.firstRecallOpenDone': '本机首次开 Recall 标记',
+  'yiveno.firstDataEncouragementShown': '本机首次鼓励条',
+  'yiveno.websiteConnectBannerDismissed': '本机横幅关闭记忆',
+  'yiveno.coldStartPostReleaseBannerDismissedReadyAt': '本机冷启动条关闭',
+  'yiveno.uiLocaleCatalog.v2': '本机 locale catalog 缓存',
+  'yiveno.dev.warnErrorLogRing.v1': '本机开发者 warn 环（非账号）'
+}
+
+/**
+ * 全局 / 设备共享运行态：alarm 名、DOM 事件、域名、跨会话 tab id、导入进度等。
+ * 逐项理由。
+ */
+const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
+  'yiveno.com': '官网域名字面量，非 storage key',
+  'yiveno.cn': '官网域名字面量，非 storage key',
+  'yiveno:accent-changed': '页内 CustomEvent 名',
+  'yiveno:color-scheme-changed': '页内 CustomEvent 名',
+  'yiveno.memory_cloud_sync': 'chrome.alarms 名',
+  'yiveno.dreaming': 'chrome.alarms 名',
+  'yiveno.link_status_sweep': 'chrome.alarms 名',
+  'yiveno.excerpt-media-fetch': 'chrome.alarms 名',
+  'yiveno.chrome_bookmark_repair': 'chrome.alarms 名',
+  'yiveno.gettingStartedTabId': '扩展页 tab 跟踪（设备级 UI）',
+  'yiveno.settingsTabId': '扩展页 tab 跟踪',
+  'yiveno.vaultTabId': '扩展页 tab 跟踪',
+  'yiveno.libraryTabId': '扩展页 tab 跟踪',
+  'yiveno.reviewTabId': '扩展页 tab 跟踪',
+  'yiveno.websiteAccountAuthTabId': '官网登录 tab 跟踪',
+  'yiveno:passive_connect_tab': '被动接通 tab（已退役路径残留键）',
+  'yiveno:passive_website_connect_attempt': '被动接通 attempt（残留）',
+  'yiveno:website_auth_ui': '官网↔扩展 UI 桥展示态',
+  'yiveno.popupRecallPrefill': '会话预填（session；关 Panel 丢）',
+  'yiveno.recallPrefill': '会话预填',
+  'yiveno.voiceRecallHandoff': '语音 handoff session',
+  'yiveno.captureEchoCooldown': '在场回响冷却（本机）',
+  'yiveno.coldStartEnrichmentBatch': '冷启动 enrichment 批进度（本机）',
+  'yiveno.coldStartPipeline': '冷启动管道态（本机）',
+  'yiveno.dualThreadSketchUpload': '双线程 sketch 上传态（本机）',
+  'yiveno.excerptCaptureCount': '本机摘录计数展示',
+  'yiveno.memoryEnrichmentBackfill': 'enrichment 回填游标（本机）',
+  'yiveno.memoryLibraryRevision': '库修订信号（本机）',
+  'yiveno.memoryVaultRevision': '库修订信号（本机）',
+  'yiveno.portraitInferenceSuppressions': '画像抑制规则（本机偏好）',
+  'yiveno.recallOutcomePairs': 'Recall 适应缓冲（本机；清库路径另清）',
+  'yiveno.recallTelemetry': 'TTE 环缓冲（本机）',
+  'yiveno:nlgGateMetrics': 'NLG 门禁计数（本机诊断）',
+  'yiveno:privacy_prefs': '隐私确认偏好（本机；删号路径另清）',
+  'yiveno:residual_provenance': '身份残留 provenance（本机）',
+  'yiveno:sign_out_remap_notice': '退出回迁提示（一次性 UI）',
+  'yiveno:signout_remap_marker': '回迁 marker（本机）',
+  'yiveno:behavior_history_import': '浏览习惯导入进度（本机）',
+  'yiveno:bookmark_import_decision': '书签导入决策（本机）',
+  'yiveno:chrome_bookmark_import': '书签导入进度（本机）',
+  'yiveno:chrome_bookmark_repair_state': '书签修复态（本机）',
+  'yiveno:chrome_bookmark_sync_pending': '书签同步 pending（本机）',
+  'yiveno:chrome_bookmark_tombstones': '书签 tombstone（本机；ADR-023）'
+}
+
+/**
+ * 页面 sessionStorage 账号态（UI 清，不进 SW 注册表 storageKeys）。
+ */
+const PAGE_ACCOUNT_SCOPED_KEYS: Readonly<Record<string, string>> = {
+  'yiveno.settings.personalization.understandingLayout.v1':
+    'Settings 了解卡布局提示；退登/换号由页内 clearUnderstandingLayoutHint'
+}
+
+const KEY_LITERAL_RE = /['"](yiveno[.:][a-zA-Z0-9_.:-]+)['"]/g
+
+function shouldSkipSourcePath(relPath: string): boolean {
+  if (relPath.includes(`${join('dev')}${join('/')}`) || relPath.includes('/dev/')) {
+    return true
+  }
+  if (/\.(test|spec)\.(ts|tsx|vue|js|mjs)$/.test(relPath)) {
+    return true
+  }
+  if (
+    relPath.includes('__tests__') ||
+    relPath.includes('/fixtures/') ||
+    relPath.includes('/fixture/')
+  ) {
+    return true
+  }
+  if (relPath.includes('/mocks/')) {
+    return true
+  }
+  return false
+}
+
+function walkProductionSourceFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const name of readdirSync(dir)) {
+    const abs = join(dir, name)
+    const st = statSync(abs)
+    if (st.isDirectory()) {
+      out.push(...walkProductionSourceFiles(abs))
+      continue
+    }
+    if (!/\.(ts|tsx|vue|js|mjs)$/.test(name)) {
+      continue
+    }
+    const rel = relative(SRC_ROOT, abs)
+    if (shouldSkipSourcePath(rel)) {
+      continue
+    }
+    out.push(abs)
+  }
+  return out
+}
+
+function collectYivenoKeyLiteralsFromSource(source: string): Set<string> {
+  const keys = new Set<string>()
+  for (const match of source.matchAll(KEY_LITERAL_RE)) {
+    const key = match[1]
+    if (key) {
+      keys.add(key)
+    }
+  }
+  // 直接 chrome.storage.local/session 调用中的字面量键（含数组项）
+  const storageCallRe =
+    /chrome\.storage\.(local|session)\.(get|set|remove)\(\s*(\[[^\]]*\]|['"][^'"]+['"]|\{[^}]*\})/g
+  for (const match of source.matchAll(storageCallRe)) {
+    const arg = match[3] ?? ''
+    for (const inner of arg.matchAll(KEY_LITERAL_RE)) {
+      const key = inner[1]
+      if (key) {
+        keys.add(key)
+      }
+    }
+  }
+  return keys
+}
+
+function classifyKey(key: string): 'account' | 'device' | 'global' | 'session_core' | null {
+  const accountKeys = new Set([
+    ...listAccountScopedStorageKeys(),
+    ...Object.keys(PAGE_ACCOUNT_SCOPED_KEYS)
+  ])
+  if (accountKeys.has(key)) {
+    return 'account'
+  }
+  if (SESSION_CORE_KEYS.has(key)) {
+    return 'session_core'
+  }
+  if (key in DEVICE_SCOPED_KEYS) {
+    return 'device'
+  }
+  if (key in GLOBAL_OR_NON_ACCOUNT_KEYS) {
+    return 'global'
+  }
+  return null
+}
+
+describe('account-scoped-cache-registry contract · 真扫描', () => {
+  it('生产源码 yiveno 键字面量均已归类到四集合之一', () => {
+    const files = walkProductionSourceFiles(SRC_ROOT)
+    const discovered = new Set<string>()
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8')
+      for (const key of collectYivenoKeyLiteralsFromSource(source)) {
+        discovered.add(key)
+      }
+    }
+
+    expect(discovered.size).toBeGreaterThan(20)
+
+    const unclassified: string[] = []
+    for (const key of [...discovered].sort()) {
+      if (!classifyKey(key)) {
+        unclassified.push(key)
+      }
+    }
+    expect(unclassified, `未归类键：${unclassified.join(', ')}`).toEqual([])
+  })
+
+  it('负例：样本中出现未归类账号级 key 时红灯，归类后绿灯', () => {
+    const sampleUnclassified = `
+      const BAD = 'yiveno.tempUnclassifiedAccountCache.v1'
+      await chrome.storage.session.set({ [BAD]: 1 })
+    `
+    const keys = collectYivenoKeyLiteralsFromSource(sampleUnclassified)
+    expect(keys.has('yiveno.tempUnclassifiedAccountCache.v1')).toBe(true)
+    expect(classifyKey('yiveno.tempUnclassifiedAccountCache.v1')).toBeNull()
+
+    const sampleClassified = `
+      const OK = 'yiveno.subscriptionSnapshot'
+    `
+    const okKeys = collectYivenoKeyLiteralsFromSource(sampleClassified)
+    expect(classifyKey([...okKeys][0]!)).toBe('account')
+  })
+
+  it('设备级与全局级白名单每项有归类理由（非空）', () => {
+    for (const [key, reason] of Object.entries(DEVICE_SCOPED_KEYS)) {
+      expect(reason.trim().length, key).toBeGreaterThan(0)
+    }
+    for (const [key, reason] of Object.entries(GLOBAL_OR_NON_ACCOUNT_KEYS)) {
+      expect(reason.trim().length, key).toBeGreaterThan(0)
+    }
+    for (const [key, reason] of Object.entries(PAGE_ACCOUNT_SCOPED_KEYS)) {
+      expect(reason.trim().length, key).toBeGreaterThan(0)
     }
   })
 
-  it('设备级 / 全局级 key 不得出现在注册表', () => {
-    const registered = new Set(listAccountScopedStorageKeys())
-    for (const key of FORBIDDEN_DEVICE_OR_GLOBAL_KEYS) {
-      expect(registered.has(key), `误登记非账号级 key: ${key}`).toBe(false)
-    }
-  })
-
-  it('注册表源文件含 llmParseCache 内存项（无 storage key）', () => {
-    const llm = ACCOUNT_SCOPED_CACHE_CLEARERS.find(e => e.id === 'llmParseCache')
-    expect(llm).toBeDefined()
-    expect(llm!.storageKeys).toEqual([])
-  })
-
-  it('注册表源文件仍导出 clearAllAccountScopedCaches', () => {
+  it('注册表仍导出 clearAll 且含本批扩面 id', () => {
     const abs = join(import.meta.dirname, 'account-scoped-cache-registry.ts')
     const source = readFileSync(abs, 'utf8')
     expect(source).toContain('export async function clearAllAccountScopedCaches')
-    expect(source).toContain('ACCOUNT_SCOPED_CACHE_CLEARERS')
+    expect(source).toContain("id: 'memoryDuplicateReuseCache'")
+    expect(source).toContain("id: 'asyncMemoryLlmEnrichment'")
+    expect(source).toContain("id: 'asyncMemoryEmbedding'")
+    expect(source).toContain("id: 'bookmarkVaultTreeCache'")
+    expect(source).toContain("id: 'vaultTitleCache'")
+    expect(source).toContain("id: 'embedCacheByToken'")
+    expect(source).toContain("id: 'gsClueSamples'")
+    expect(source).toContain("id: 'contentExtractOwnerScanStatus'")
+    expect(source).toContain("id: 'excerptMediaRepairInventory'")
+    expect(source).toContain("id: 'excerptMediaRepairJob'")
   })
 })

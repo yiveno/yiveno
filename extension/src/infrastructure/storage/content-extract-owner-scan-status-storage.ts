@@ -97,3 +97,16 @@ export async function readContentExtractOwnerScanStatus(): Promise<ContentExtrac
     return null
   }
 }
+
+/** 退出 / 换号：清跨窗扫描状态。 */
+export async function clearContentExtractOwnerScanStatus(): Promise<void> {
+  const session = getSessionStorage()
+  if (!session) {
+    return
+  }
+  try {
+    await session.remove(CONTENT_EXTRACT_OWNER_SCAN_STATUS_SESSION_KEY)
+  } catch {
+    // session 不可用时跳过
+  }
+}

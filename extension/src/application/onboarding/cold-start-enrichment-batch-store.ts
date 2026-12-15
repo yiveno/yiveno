@@ -82,36 +82,49 @@ export async function settleColdStartEnrichmentBatchItem(
 
 /** 日配额熔断：进度停住，剩余任务不再计入。 */
 export async function pauseColdStartEnrichmentBatchForQuota(): Promise<void> {
-  const current = await readColdStartEnrichmentBatch()
-  if (!current || current.status !== 'running') {
-    return
+  try {
+    const current = await readColdStartEnrichmentBatch()
+    if (!current || current.status !== 'running') {
+      return
+    }
+    await writeBatch({
+      ...current,
+      status: 'paused_quota',
+      updatedAt: new Date().toISOString()
+    })
+    logger.warn('ColdStart', 'enrichment 批次因配额暂停', {
+      batchId: current.batchId,
+      settled: current.settled,
+      total: current.total
+    })
+  } catch (error) {
+    logger.warn('ColdStart', '暂停 enrichment 批次失败（忽略）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
   }
-  await writeBatch({
-    ...current,
-    status: 'paused_quota',
-    updatedAt: new Date().toISOString()
-  })
-  logger.warn('ColdStart', 'enrichment 批次因配额暂停', {
-    batchId: current.batchId,
-    settled: current.settled,
-    total: current.total
-  })
 }
 
 /** 非配额清队列：剩余记入 settled，状态 cleared。 */
 export async function clearColdStartEnrichmentBatchRemainder(): Promise<void> {
-  const current = await readColdStartEnrichmentBatch()
-  if (!current || current.status !== 'running') {
-    return
+  try {
+    const current = await readColdStartEnrichmentBatch()
+    if (!current || current.status !== 'running') {
+      return
+    }
+    await writeBatch({
+      ...current,
+      settled: current.total,
+      status: 'cleared',
+      updatedAt: new Date().toISOString()
+    })
+    logger.info('ColdStart', 'enrichment 批次因清队列结束', {
+      batchId: current.batchId,
+      total: current.total
+    })
+  } catch (error) {
+    // 账号清理 / 无 chrome 环境：best-effort，不阻断注册表其余项
+    logger.warn('ColdStart', '清 enrichment 批次失败（忽略）', {
+      error: error instanceof Error ? error.message : String(error)
+    })
   }
-  await writeBatch({
-    ...current,
-    settled: current.total,
-    status: 'cleared',
-    updatedAt: new Date().toISOString()
-  })
-  logger.info('ColdStart', 'enrichment 批次因清队列结束', {
-    batchId: current.batchId,
-    total: current.total
-  })
 }

@@ -10,7 +10,17 @@ const {
   clearEmbedTransientBreakerMock,
   invalidateBookmarkSyncAlignmentCacheMock,
   clearPortraitClusterCacheMock,
-  clearPortraitNarrativeCacheMock
+  clearPortraitNarrativeCacheMock,
+  clearMemoryDuplicateReuseCachesMock,
+  clearAsyncMemoryLlmEnrichmentAccountStateMock,
+  clearAsyncMemoryEmbeddingAccountStateMock,
+  invalidateBookmarkVaultTreeCacheMock,
+  clearClueUrlVaultTitleCacheMock,
+  clearEmbedCacheMock,
+  clearGsClueSamplesCacheMock,
+  clearContentExtractOwnerScanStatusMock,
+  clearExcerptMediaRepairInventoryCacheMock,
+  clearExcerptMediaRepairJobMock
 } = vi.hoisted(() => ({
   clearSubscriptionSnapshotMock: vi.fn(),
   clearAuthValidationTimestampMock: vi.fn(),
@@ -21,7 +31,17 @@ const {
   clearEmbedTransientBreakerMock: vi.fn(),
   invalidateBookmarkSyncAlignmentCacheMock: vi.fn(),
   clearPortraitClusterCacheMock: vi.fn(),
-  clearPortraitNarrativeCacheMock: vi.fn()
+  clearPortraitNarrativeCacheMock: vi.fn(),
+  clearMemoryDuplicateReuseCachesMock: vi.fn(),
+  clearAsyncMemoryLlmEnrichmentAccountStateMock: vi.fn(),
+  clearAsyncMemoryEmbeddingAccountStateMock: vi.fn(),
+  invalidateBookmarkVaultTreeCacheMock: vi.fn(),
+  clearClueUrlVaultTitleCacheMock: vi.fn(),
+  clearEmbedCacheMock: vi.fn(),
+  clearGsClueSamplesCacheMock: vi.fn(),
+  clearContentExtractOwnerScanStatusMock: vi.fn(),
+  clearExcerptMediaRepairInventoryCacheMock: vi.fn(),
+  clearExcerptMediaRepairJobMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -71,6 +91,50 @@ vi.mock('@/infrastructure/storage/portrait-narrative-cache-storage', () => ({
   PORTRAIT_NARRATIVE_CACHE_STORAGE_KEY: 'yiveno.portraitNarrativeCache'
 }))
 
+vi.mock('@/application/memory/memory-duplicate-reuse-cache', () => ({
+  clearMemoryDuplicateReuseCaches: clearMemoryDuplicateReuseCachesMock
+}))
+
+vi.mock('@/application/memory/schedule-async-memory-llm-enrichment', () => ({
+  clearAsyncMemoryLlmEnrichmentAccountState: clearAsyncMemoryLlmEnrichmentAccountStateMock
+}))
+
+vi.mock('@/application/memory/schedule-async-memory-embedding', () => ({
+  clearAsyncMemoryEmbeddingAccountState: clearAsyncMemoryEmbeddingAccountStateMock
+}))
+
+vi.mock('@/application/memory/bookmark-vault-tree-cache', () => ({
+  invalidateBookmarkVaultTreeCache: invalidateBookmarkVaultTreeCacheMock
+}))
+
+vi.mock('@/infrastructure/memory/clue-url-vault-title-cache', () => ({
+  clearClueUrlVaultTitleCache: clearClueUrlVaultTitleCacheMock
+}))
+
+vi.mock('@/infrastructure/ai/embed-api-client', () => ({
+  clearEmbedCache: clearEmbedCacheMock
+}))
+
+vi.mock('@/infrastructure/storage/gs-clue-samples-storage', () => ({
+  clearGsClueSamplesCache: clearGsClueSamplesCacheMock,
+  GS_CLUE_SAMPLES_SESSION_KEY: 'yiveno.gsClueSamples.v1'
+}))
+
+vi.mock('@/infrastructure/storage/content-extract-owner-scan-status-storage', () => ({
+  clearContentExtractOwnerScanStatus: clearContentExtractOwnerScanStatusMock,
+  CONTENT_EXTRACT_OWNER_SCAN_STATUS_SESSION_KEY: 'yiveno.contentExtractOwnerScanStatus'
+}))
+
+vi.mock('@/infrastructure/storage/excerpt-media-repair-inventory-cache', () => ({
+  clearExcerptMediaRepairInventoryCache: clearExcerptMediaRepairInventoryCacheMock,
+  EXCERPT_MEDIA_REPAIR_INVENTORY_CACHE_KEY: 'yiveno.excerptMediaRepairInventoryCache'
+}))
+
+vi.mock('@/infrastructure/storage/excerpt-media-repair-job-storage', () => ({
+  clearExcerptMediaRepairJob: clearExcerptMediaRepairJobMock,
+  EXCERPT_MEDIA_REPAIR_JOB_KEY: 'yiveno.excerptMediaRepairJob'
+}))
+
 vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
@@ -90,6 +154,10 @@ describe('account-scoped-cache-registry', () => {
     clearHostedQuotaBackoffMock.mockResolvedValue(undefined)
     clearPortraitClusterCacheMock.mockResolvedValue(undefined)
     clearPortraitNarrativeCacheMock.mockResolvedValue(undefined)
+    clearGsClueSamplesCacheMock.mockResolvedValue(undefined)
+    clearContentExtractOwnerScanStatusMock.mockResolvedValue(undefined)
+    clearExcerptMediaRepairInventoryCacheMock.mockResolvedValue(undefined)
+    clearExcerptMediaRepairJobMock.mockResolvedValue(undefined)
   })
 
   it('注册表覆盖审计点名项与 storage key', () => {
@@ -105,7 +173,17 @@ describe('account-scoped-cache-registry', () => {
         'embedTransientBreaker',
         'bookmarkSyncAlignmentCache',
         'portraitClusterCache',
-        'portraitNarrativeCache'
+        'portraitNarrativeCache',
+        'memoryDuplicateReuseCache',
+        'asyncMemoryLlmEnrichment',
+        'asyncMemoryEmbedding',
+        'bookmarkVaultTreeCache',
+        'vaultTitleCache',
+        'embedCacheByToken',
+        'gsClueSamples',
+        'contentExtractOwnerScanStatus',
+        'excerptMediaRepairInventory',
+        'excerptMediaRepairJob'
       ])
     )
     const keys = listAccountScopedStorageKeys()
@@ -116,7 +194,11 @@ describe('account-scoped-cache-registry', () => {
         'yiveno.embedQuotaBreaker',
         'yiveno.embedTransientBreaker',
         'yiveno:sync_prefs',
-        'yiveno:sync_runtime'
+        'yiveno:sync_runtime',
+        'yiveno.gsClueSamples.v1',
+        'yiveno.contentExtractOwnerScanStatus',
+        'yiveno.excerptMediaRepairInventoryCache',
+        'yiveno.excerptMediaRepairJob'
       ])
     )
   })
@@ -135,6 +217,20 @@ describe('account-scoped-cache-registry', () => {
     expect(invalidateBookmarkSyncAlignmentCacheMock).toHaveBeenCalledOnce()
     expect(clearPortraitClusterCacheMock).toHaveBeenCalledOnce()
     expect(clearPortraitNarrativeCacheMock).toHaveBeenCalledOnce()
+    expect(clearMemoryDuplicateReuseCachesMock).toHaveBeenCalledOnce()
+    expect(clearAsyncMemoryLlmEnrichmentAccountStateMock).toHaveBeenCalledWith(
+      'account_session_cleared'
+    )
+    expect(clearAsyncMemoryEmbeddingAccountStateMock).toHaveBeenCalledWith(
+      'account_session_cleared'
+    )
+    expect(invalidateBookmarkVaultTreeCacheMock).toHaveBeenCalledOnce()
+    expect(clearClueUrlVaultTitleCacheMock).toHaveBeenCalledOnce()
+    expect(clearEmbedCacheMock).toHaveBeenCalledOnce()
+    expect(clearGsClueSamplesCacheMock).toHaveBeenCalledOnce()
+    expect(clearContentExtractOwnerScanStatusMock).toHaveBeenCalledOnce()
+    expect(clearExcerptMediaRepairInventoryCacheMock).toHaveBeenCalledOnce()
+    expect(clearExcerptMediaRepairJobMock).toHaveBeenCalledOnce()
   })
 
   it('单项清理抛错不阻断其余项', async () => {
@@ -144,5 +240,6 @@ describe('account-scoped-cache-registry', () => {
     expect(result.cleared.length).toBe(ACCOUNT_SCOPED_CACHE_CLEARERS.length - 1)
     expect(clearHostedQuotaBackoffMock).toHaveBeenCalledOnce()
     expect(clearLlmParseCacheMock).toHaveBeenCalledOnce()
+    expect(clearEmbedCacheMock).toHaveBeenCalledOnce()
   })
 })
