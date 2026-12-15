@@ -14,6 +14,7 @@ import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-ses
 import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import { revokeOwnDeviceToken } from '@/infrastructure/auth/device-register-api-client'
 import { probeDeviceSessionAlive } from '@/infrastructure/auth/device-session-revalidate'
+import { clearExtensionUninstallRevoke } from '@/infrastructure/auth/extension-uninstall-url'
 import {
   clearDeviceSession,
   getDeviceSession
@@ -47,44 +48,49 @@ export async function clearLegacyAnonymousStorageKeys(): Promise<void> {
 /**
  * 若本机 device token 被 Worker 以 `anonymous_not_allowed` 拒绝 →
  * best-effort 撤 token → remap 桶回 localProfile → 清会话与 binding。
- * 与 handoff 共用串行队列；probe/remap 后复核会话未被真实 handoff 覆盖。
+ * probe 在串行队列外执行，避免网络阻塞 handoff；确认需清理后才入队，入队后重核同一匿名 token。
  */
 export async function clearLegacyAnonymousDeviceSessionIfNeeded(): Promise<ClearLegacyAnonymousDeviceSessionResult> {
-  return enqueueAccountSessionMutation(() => clearLegacyAnonymousDeviceSessionUnlocked())
+  await clearLegacyAnonymousStorageKeys()
+
+  const device = await getDeviceSession()
+  if (!device) {
+    return { cleared: false, remapped: false }
+  }
+
+  const anonToken = device.deviceToken
+  const anonUserId = device.userId
+
+  // 网络 probe 在队列外：登录 handoff 不被阻塞
+  const probe = await probeDeviceSessionAlive(anonToken)
+  if (probe.kind !== 'invalid' || probe.reason !== 'anonymous_not_allowed') {
+    return { cleared: false, remapped: false }
+  }
+
+  // probe 后若 token 已变（例如登录落地）→ 放弃，不入队
+  const afterProbe = await getDeviceSession()
+  if (!afterProbe || afterProbe.deviceToken !== anonToken) {
+    return { cleared: false, remapped: false }
+  }
+
+  return enqueueAccountSessionMutation(() =>
+    clearLegacyAnonymousDeviceSessionUnlocked({ anonToken, anonUserId })
+  )
 }
 
-async function clearLegacyAnonymousDeviceSessionUnlocked(): Promise<ClearLegacyAnonymousDeviceSessionResult> {
+async function clearLegacyAnonymousDeviceSessionUnlocked(input: {
+  anonToken: string
+  anonUserId: string
+}): Promise<ClearLegacyAnonymousDeviceSessionResult> {
+  const { anonToken, anonUserId } = input
   const startedAt = flowStart('Auth', 'clearLegacyAnonymousDeviceSession')
   try {
-    await clearLegacyAnonymousStorageKeys()
-
-    const device = await getDeviceSession()
-    if (!device) {
+    // 入队后重核仍是同一匿名 token 再执行清理
+    const current = await getDeviceSession()
+    if (!current || current.deviceToken !== anonToken) {
       flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
         cleared: false,
-        reason: 'no_device'
-      })
-      return { cleared: false, remapped: false }
-    }
-
-    const anonToken = device.deviceToken
-    const anonUserId = device.userId
-
-    const probe = await probeDeviceSessionAlive(anonToken)
-    if (probe.kind !== 'invalid' || probe.reason !== 'anonymous_not_allowed') {
-      flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
-        cleared: false,
-        reason: probe.kind === 'invalid' ? 'invalid_other' : probe.kind
-      })
-      return { cleared: false, remapped: false }
-    }
-
-    // probe 后复核：真实 handoff 已覆盖则放弃匿名清理
-    const afterProbe = await getDeviceSession()
-    if (!afterProbe || afterProbe.deviceToken !== anonToken) {
-      flowOk('Auth', 'clearLegacyAnonymousDeviceSession', startedAt, {
-        cleared: false,
-        reason: 'session_replaced_after_probe'
+        reason: 'session_replaced_after_enqueue'
       })
       return { cleared: false, remapped: false }
     }
@@ -135,6 +141,12 @@ async function clearLegacyAnonymousDeviceSessionUnlocked(): Promise<ClearLegacyA
         remapped
       })
       return { cleared: false, remapped }
+    }
+
+    try {
+      await clearExtensionUninstallRevoke({ revokeRemote: false })
+    } catch (error) {
+      logger.warn('Auth', '清匿名会话时清卸载票失败（仍清会话）', error)
     }
 
     await clearDeviceSession()

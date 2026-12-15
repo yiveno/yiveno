@@ -12,7 +12,11 @@ import {
   isSubscriptionSnapshotSoftFresh,
   type SubscriptionSnapshot
 } from '@/core/identity/subscription-snapshot'
-import { getSessionEpoch, onSessionEpochBump } from '@/core/identity/session-epoch'
+import {
+  getSessionEpoch,
+  isSessionEpochCurrent,
+  onSessionEpochBump
+} from '@/core/identity/session-epoch'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { fetchRemoteSubscriptionStatus } from '@/infrastructure/identity/subscription-api-client'
@@ -158,13 +162,22 @@ onSessionEpochBump(() => {
 let staleDiscardRecovering = false
 
 /**
- * 守卫丢弃后：返回当前会话现存快照；无则触发当前代际刷新；仍无则抛错（不猜 Free）。
+ * 守卫丢弃后：仅在 epoch 仍稳定且快照归属当前账号时返回现存快照；
+ * post_write 失效不得读回刚写入的旧快照。
  */
-async function resolveAfterStaleDiscard(reason: string): Promise<SubscriptionSnapshot> {
-  const existing = await getSubscriptionSnapshot()
-  if (existing) {
-    logger.info('Subscription', '代际失效丢弃后返回现存快照', { reason })
-    return existing
+async function resolveAfterStaleDiscard(
+  reason: string,
+  options?: { allowExistingSnapshot?: boolean }
+): Promise<SubscriptionSnapshot> {
+  const allowExisting = options?.allowExistingSnapshot !== false
+  if (allowExisting) {
+    const existing = await getSubscriptionSnapshot()
+    const binding = await getAccountBinding()
+    // 快照无账号标签时：仅当仍有绑定且 epoch 已在调用方复检时才可能放行；此处保守：有绑定才返回
+    if (existing && binding) {
+      logger.info('Subscription', '代际失效丢弃后返回现存快照', { reason })
+      return existing
+    }
   }
   const binding = await getAccountBinding()
   const accessToken = await getWorkerApiAccessToken()
@@ -206,8 +219,19 @@ export async function refreshSubscriptionSnapshot(options?: {
     if (!state.forceRequested) {
       const existing = await getSubscriptionSnapshot()
       // await 后复检：并发 force 可能已置位 → 不得软窗短路
-      if (!state.forceRequested && existing && isSubscriptionSnapshotSoftFresh(existing)) {
+      // 绑定清理窗口内代际已变 → 不返回旧快照
+      if (
+        !state.forceRequested &&
+        existing &&
+        isSubscriptionSnapshotSoftFresh(existing) &&
+        isSessionEpochCurrent(state.epoch)
+      ) {
         return existing
+      }
+      if (!isSessionEpochCurrent(state.epoch)) {
+        return resolveAfterStaleDiscard('soft_fresh_epoch_invalidated', {
+          allowExistingSnapshot: false
+        })
       }
     }
     return doRefreshSubscriptionSnapshot({ force: state.forceRequested })
@@ -235,7 +259,8 @@ async function doRefreshSubscriptionSnapshot(options?: {
     }
     await setSubscriptionSnapshot(free)
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot_post_write', sessionCtx)) {
-      return resolveAfterStaleDiscard('signed_out_post_write')
+      // post_write 失效：禁止读回刚写入的旧快照
+      return resolveAfterStaleDiscard('signed_out_post_write', { allowExistingSnapshot: false })
     }
     await enforceSyncRequiresPro()
     flowOk('Subscription', '刷新订阅快照', startedAt, { reason: 'signed_out', isPro: false })
@@ -250,12 +275,12 @@ async function doRefreshSubscriptionSnapshot(options?: {
       fetchedAt: new Date().toISOString()
     }
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot', sessionCtx)) {
-      return resolveAfterStaleDiscard('remote_path')
+      return resolveAfterStaleDiscard('remote_path', { allowExistingSnapshot: false })
     }
     await setSubscriptionSnapshot(snapshot)
-    // 写后二次复检：失效时不关新账号同步、不发旧事件
+    // 写后二次复检：失效时不关新账号同步、不发旧事件、不读回刚写旧快照
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot_post_write', sessionCtx)) {
-      return resolveAfterStaleDiscard('remote_post_write')
+      return resolveAfterStaleDiscard('remote_post_write', { allowExistingSnapshot: false })
     }
     await enforceSyncRequiresPro()
     flowOk('Subscription', '刷新订阅快照', startedAt, {

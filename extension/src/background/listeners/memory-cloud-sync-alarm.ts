@@ -36,6 +36,13 @@ export function registerMemoryCloudSyncAlarmListener(): void {
       .then(() => handleIncrementalMemorySync())
       .then(result => {
         if (!result.ok) {
+          // 代际失效属预期竞态（换号/退登），对用户静默；降级 info 避免误报错误页
+          if (result.error === 'generation_invalidated') {
+            logger.info('MemorySync', '定时增量同步代际已失效，静默中止', {
+              errorCode: result.errorCode
+            })
+            return
+          }
           logger.warn('MemorySync', '定时增量同步未成功', {
             errorCode: result.errorCode,
             ...(result.error ? { error: result.error } : {})

@@ -11,6 +11,7 @@ const {
   removeChromeStorageLocalMock,
   probeDeviceSessionAliveMock,
   clearAllAccountScopedCachesMock,
+  clearExtensionUninstallRevokeMock,
   bumpSessionEpochMock
 } = vi.hoisted(() => ({
   getDeviceSessionMock: vi.fn(),
@@ -23,6 +24,7 @@ const {
   removeChromeStorageLocalMock: vi.fn(),
   probeDeviceSessionAliveMock: vi.fn(),
   clearAllAccountScopedCachesMock: vi.fn(),
+  clearExtensionUninstallRevokeMock: vi.fn(),
   bumpSessionEpochMock: vi.fn()
 }))
 
@@ -44,6 +46,9 @@ vi.mock('@/infrastructure/auth/device-register-api-client', () => ({
 vi.mock('@/infrastructure/auth/account-scoped-cache-registry', () => ({
   clearAllAccountScopedCaches: clearAllAccountScopedCachesMock
 }))
+vi.mock('@/infrastructure/auth/extension-uninstall-url', () => ({
+  clearExtensionUninstallRevoke: clearExtensionUninstallRevokeMock
+}))
 vi.mock('@/core/identity/session-epoch', () => ({
   bumpSessionEpoch: bumpSessionEpochMock
 }))
@@ -63,12 +68,27 @@ import {
 } from '@/infrastructure/auth/clear-legacy-anonymous-device-session'
 import { resetAccountSessionMutationQueueForTests } from '@/infrastructure/auth/account-session-mutation-queue'
 
+function defer<T>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (error?: unknown) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (error?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 describe('clearLegacyAnonymousDeviceSessionIfNeeded', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetAccountSessionMutationQueueForTests()
     bumpSessionEpochMock.mockReturnValue(1)
     clearAllAccountScopedCachesMock.mockResolvedValue({ cleared: [], failed: [] })
+    clearExtensionUninstallRevokeMock.mockResolvedValue(false)
     getOrCreateLocalProfileMock.mockResolvedValue({
       localProfileId: 'local-1',
       createdAt: '2026-01-01T00:00:00.000Z'
@@ -124,10 +144,39 @@ describe('clearLegacyAnonymousDeviceSessionIfNeeded', () => {
     expect(result).toEqual({ cleared: true, remapped: true })
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('legacy_anonymous_clear')
     expect(remapAccountVaultToLocalProfileMock).toHaveBeenCalledWith('anon-user')
+    expect(clearExtensionUninstallRevokeMock).toHaveBeenCalledWith({ revokeRemote: false })
     expect(clearDeviceSessionMock).toHaveBeenCalled()
     expect(clearAccountBindingMock).toHaveBeenCalled()
     expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('legacy_anonymous_clear')
     expect(revokeOwnDeviceTokenMock).toHaveBeenCalledWith('ydt_anon')
+  })
+
+  it('probe 期间登录落地（token 已变）→ 不入队清理', async () => {
+    const probe = defer<{ kind: 'invalid'; reason: string }>()
+    getDeviceSessionMock
+      .mockResolvedValueOnce({
+        deviceToken: 'ydt_anon',
+        deviceId: 'd-anon',
+        userId: 'anon-user',
+        createdAt: '2026-01-01T00:00:00.000Z'
+      })
+      // probe 完成后读会话：已被登录替换
+      .mockResolvedValue({
+        deviceToken: 'ydt_real',
+        deviceId: 'd-real',
+        userId: 'real-user',
+        createdAt: '2026-01-02T00:00:00.000Z'
+      })
+    probeDeviceSessionAliveMock.mockReturnValueOnce(probe.promise)
+
+    const pending = clearLegacyAnonymousDeviceSessionIfNeeded()
+    // probe 在途时不应占用会话队列（登录可并行）
+    await vi.waitFor(() => expect(probeDeviceSessionAliveMock).toHaveBeenCalled())
+    probe.resolve({ kind: 'invalid', reason: 'anonymous_not_allowed' })
+    const result = await pending
+    expect(result).toEqual({ cleared: false, remapped: false })
+    expect(bumpSessionEpochMock).not.toHaveBeenCalled()
+    expect(clearDeviceSessionMock).not.toHaveBeenCalled()
   })
 
   it('清理期间真实 handoff 替换 token → 不清新会话', async () => {

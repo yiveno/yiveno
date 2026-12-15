@@ -2103,6 +2103,11 @@ export function useSettingsPage() {
     try {
       const response = await fetchSubscriptionStatus(forceRefresh ? { refresh: true } : undefined)
       if (!response.ok) {
+        // 代际失效：静默对齐最新快照，不弹错、不猜 Free
+        if (response.error === 'session_generation_invalidated') {
+          void loadSyncContext()
+          return
+        }
         subscriptionState.value = 'error'
         showToastError(tAccountSyncError(response.errorCode))
         return
@@ -2198,6 +2203,12 @@ export function useSettingsPage() {
     try {
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
+        // 代际失效：静默对齐最新态，不弹错、不回滚乐观开关
+        if (response.error === 'generation_invalidated') {
+          void loadSyncContext()
+          void loadSyncRuntime()
+          return
+        }
         bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
         showToastError(tAccountSyncError(response.errorCode))
@@ -2407,6 +2418,11 @@ export function useSettingsPage() {
       syncEnabled.value = nextValue
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
+        if (response.error === 'generation_invalidated') {
+          void loadSyncContext()
+          void loadSyncRuntime()
+          return true
+        }
         bumpSyncEnabledWriteEpoch()
         syncEnabled.value = previous
         confirmDialogError.value = tAccountSyncError(response.errorCode)
@@ -2710,6 +2726,12 @@ export function useSettingsPage() {
     try {
       const response = await runIncrementalMemorySync()
       if (!response.ok) {
+        // 代际失效：静默重拉上下文，不把裸错误码拼进 Toast
+        if (response.error === 'generation_invalidated') {
+          void loadSyncContext()
+          void loadSyncRuntime()
+          return
+        }
         showToastError(
           response.error
             ? `${tAccountSyncError(response.errorCode)}（${response.error}）`
@@ -2900,6 +2922,11 @@ export function useSettingsPage() {
       try {
         const enabled = await setSyncEnabled(true)
         if (!enabled.ok) {
+          if (enabled.error === 'generation_invalidated') {
+            void loadSyncContext()
+            void loadSyncRuntime()
+            return
+          }
           signOutError.value = tAccountSyncError(enabled.errorCode)
           return
         }
@@ -2927,6 +2954,11 @@ export function useSettingsPage() {
     try {
       const response = await runIncrementalMemorySync()
       if (!response.ok) {
+        if (response.error === 'generation_invalidated') {
+          void loadSyncContext()
+          void loadSyncRuntime()
+          return
+        }
         signOutError.value = tAccountSyncError(response.errorCode)
         return
       }

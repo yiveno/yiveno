@@ -957,6 +957,8 @@ export async function fuseHybridMatches(input: {
   effectiveParsed: ParsedRecallClue
   timeSoftReopen: boolean
 } | null> {
+  // 代际须在读 accessToken 之前捕获
+  const hybridEmbedEpochAtStart = getSessionEpoch()
   const accessToken = await getWorkerApiAccessToken()
   if (!accessToken) {
     input.trace('info', 'Hybrid：无登录态，跳过向量融合')
@@ -1016,7 +1018,6 @@ export async function fuseHybridMatches(input: {
       })
       return null
     }
-    const embedEpochAtStart = getSessionEpoch()
     try {
       const embed = await requestWorkerEmbeddings(accessToken, [input.clueEmbeddingText])
       const vector = embed.embeddings[0]
@@ -1025,7 +1026,7 @@ export async function fuseHybridMatches(input: {
       }
       queryVector = vector
     } catch (error) {
-      tripEmbedQuotaBreakerFromError(accessToken, error, embedEpochAtStart)
+      tripEmbedQuotaBreakerFromError(accessToken, error, hybridEmbedEpochAtStart)
       input.trace('info', 'Hybrid：clue embed 失败，降级关键词', {
         error: error instanceof Error ? error.message : String(error)
       })
@@ -1699,6 +1700,7 @@ export class HybridRecallBackend implements RecallBackend {
         return cached
       }
       const attempt = (async (): Promise<number[] | null> => {
+        const embedEpochAtStart = getSessionEpoch()
         const bearer = await getWorkerApiAccessToken()
         if (!bearer) {
           return null
@@ -1714,7 +1716,6 @@ export class HybridRecallBackend implements RecallBackend {
           })
           return null
         }
-        const embedEpochAtStart = getSessionEpoch()
         try {
           const embed = await requestWorkerEmbeddings(bearer, [text])
           const vector = embed.embeddings[0]

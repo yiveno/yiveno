@@ -9,7 +9,8 @@ const {
   recordResidualProvenanceMock,
   clearAllAccountScopedCachesMock,
   bumpSessionEpochMock,
-  writeChromeStorageLocalEntriesMock
+  writeChromeStorageLocalEntriesMock,
+  ensureMemoryCloudSyncAlarmMock
 } = vi.hoisted(() => ({
   setDeviceSessionMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
@@ -19,7 +20,8 @@ const {
   recordResidualProvenanceMock: vi.fn(),
   clearAllAccountScopedCachesMock: vi.fn(),
   bumpSessionEpochMock: vi.fn(),
-  writeChromeStorageLocalEntriesMock: vi.fn()
+  writeChromeStorageLocalEntriesMock: vi.fn(),
+  ensureMemoryCloudSyncAlarmMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
@@ -56,6 +58,10 @@ vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
   writeChromeStorageLocalEntries: writeChromeStorageLocalEntriesMock
 }))
 
+vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
+  ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
+}))
+
 import { applyIncomingDeviceSession } from './apply-incoming-device-session'
 
 const session = {
@@ -79,10 +85,11 @@ describe('applyIncomingDeviceSession', () => {
     recordResidualProvenanceMock.mockResolvedValue(undefined)
     clearAllAccountScopedCachesMock.mockResolvedValue({ cleared: [], failed: [] })
     writeChromeStorageLocalEntriesMock.mockResolvedValue(undefined)
+    ensureMemoryCloudSyncAlarmMock.mockResolvedValue(undefined)
     bumpSessionEpochMock.mockReturnValue(1)
   })
 
-  it('首次绑定：bump → 同批写会话两键 → clearAuth → clearCaches → markValidated → post_clear bump', async () => {
+  it('首次绑定：bump → 同批写会话两键 → clearAuth → clearCaches → 关闹钟 → markValidated → post_clear bump', async () => {
     const order: string[] = []
     bumpSessionEpochMock.mockImplementation((reason: string) => {
       order.push(`bump:${reason}`)
@@ -98,6 +105,9 @@ describe('applyIncomingDeviceSession', () => {
       order.push('clearCaches')
       return { cleared: [], failed: [] }
     })
+    ensureMemoryCloudSyncAlarmMock.mockImplementation(async () => {
+      order.push('clearAlarm')
+    })
     markAuthValidatedNowMock.mockImplementation(async () => {
       order.push('markValidated')
     })
@@ -112,9 +122,11 @@ describe('applyIncomingDeviceSession', () => {
       'writeSessionPair',
       'clearAuth',
       'clearCaches',
+      'clearAlarm',
       'markValidated',
       'bump:account_bind_post_clear'
     ])
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
     expect(writeChromeStorageLocalEntriesMock).toHaveBeenCalledWith(
       expect.objectContaining({
         'yiveno:device_session': expect.objectContaining({ userId: session.userId }),
@@ -125,7 +137,7 @@ describe('applyIncomingDeviceSession', () => {
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
   })
 
-  it('换账号且有旧 binding：bump(account_switch) + provenance + post_clear', async () => {
+  it('换账号且有旧 binding：bump(account_switch) + provenance + 关闹钟 + post_clear', async () => {
     getAccountBindingMock.mockResolvedValue({
       accountId: prevAccountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -143,6 +155,7 @@ describe('applyIncomingDeviceSession', () => {
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_switch')
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_switch_post_clear')
     expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('account_switch')
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
     expect(recordResidualProvenanceMock).toHaveBeenCalledWith(prevAccountId, 'account')
   })
 
@@ -160,10 +173,11 @@ describe('applyIncomingDeviceSession', () => {
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_bind')
     expect(bumpSessionEpochMock).toHaveBeenCalledWith('account_bind_post_clear')
     expect(clearAllAccountScopedCachesMock).toHaveBeenCalledWith('account_bind')
+    expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
   })
 
-  it('同账号省略 bindAccountId（token 刷新）：不 bump、不清注册表', async () => {
+  it('同账号省略 bindAccountId（token 刷新）：不 bump、不清注册表、不关闹钟', async () => {
     await applyIncomingDeviceSession({ deviceSession: session })
     expect(setDeviceSessionMock).toHaveBeenCalledWith(session)
     expect(clearLegacyAuthSessionMock).toHaveBeenCalled()
@@ -171,6 +185,7 @@ describe('applyIncomingDeviceSession', () => {
     expect(markAuthValidatedNowMock).toHaveBeenCalled()
     expect(bumpSessionEpochMock).not.toHaveBeenCalled()
     expect(clearAllAccountScopedCachesMock).not.toHaveBeenCalled()
+    expect(ensureMemoryCloudSyncAlarmMock).not.toHaveBeenCalled()
     expect(recordResidualProvenanceMock).not.toHaveBeenCalled()
   })
 })

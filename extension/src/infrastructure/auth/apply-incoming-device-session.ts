@@ -18,6 +18,7 @@ import { setDeviceSession } from '@/infrastructure/identity/device-session-servi
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
 import { writeChromeStorageLocalEntries } from '@/infrastructure/storage/chrome-storage-local'
+import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 
 /**
  * 首次绑定 / 换号：
@@ -59,12 +60,15 @@ export async function applyIncomingDeviceSession(input: {
     await clearLegacyAuthSessionIfNeeded()
     // 注册表不含 device_session / account_binding；authValidationTimestamp 清旧后由 mark 重写
     await clearAllAccountScopedCaches(reason)
+    // 换号 / 首次绑定：关掉旧账号同步闹钟，避免残留周期推送
+    await ensureMemoryCloudSyncAlarm(false)
     await markAuthValidatedNow()
     // 脏读防护：清理完成后仍可能有页面抢读启动；再 bump 使过渡期读必然失效
     bumpSessionEpoch(`${reason}_post_clear`)
     return
   }
 
+  // 同账号 token 覆盖：不 bump、不关闹钟
   await setDeviceSession(input.deviceSession)
   await clearLegacyAuthSessionIfNeeded()
   await markAuthValidatedNow()

@@ -63,6 +63,20 @@ import {
   isProActiveFromSnapshot,
   refreshSubscriptionSnapshot
 } from '@/infrastructure/identity/subscription-service'
+
+function defer<T>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (error?: unknown) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (error?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
 import {
   SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS,
   SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS,
@@ -181,6 +195,72 @@ describe('refreshSubscriptionSnapshot', () => {
     const snapshot = await refreshSubscriptionSnapshot()
     expect(snapshot).toEqual(existing)
     expect(fetchRemoteSubscriptionStatusMock).not.toHaveBeenCalled()
+  })
+
+  it('软窗 await 后 epoch 失效 → 不返回旧快照，抛 session_generation_invalidated', async () => {
+    const existing = {
+      isPro: true,
+      tier: 'pro' as const,
+      status: 'active' as const,
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString()
+    }
+    const snap = defer<typeof existing>()
+    getSubscriptionSnapshotMock.mockReturnValueOnce(snap.promise)
+    getAccountBindingMock.mockResolvedValue(null)
+    getWorkerApiAccessTokenMock.mockResolvedValue(null)
+
+    const pending = refreshSubscriptionSnapshot()
+    await vi.waitFor(() => expect(getSubscriptionSnapshotMock).toHaveBeenCalled())
+    bumpSessionEpoch('account_bind_post_clear')
+    snap.resolve(existing)
+    await expect(pending).rejects.toMatchObject({
+      code: 'session_generation_invalidated'
+    })
+    expect(fetchRemoteSubscriptionStatusMock).not.toHaveBeenCalled()
+  })
+
+  it('post_write 代际失效 → 不读回刚写入的旧快照', async () => {
+    getSubscriptionSnapshotMock.mockResolvedValue(null)
+    getAccountBindingMock.mockResolvedValue({
+      accountId: '22222222-2222-4222-8222-222222222222',
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+    getWorkerApiAccessTokenMock.mockResolvedValue('ydt_' + 'a'.repeat(64))
+    const remote = defer<{
+      isPro: boolean
+      tier: 'pro'
+      status: 'active'
+      currentPeriodEnd: string
+      cancelAtPeriodEnd: boolean
+    }>()
+    fetchRemoteSubscriptionStatusMock.mockReturnValueOnce(remote.promise)
+
+    const pending = refreshSubscriptionSnapshot({ force: true })
+    await vi.waitFor(() => expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalled())
+    bumpSessionEpoch('sign_out')
+    // 退登后无会话：不得读回旧 Pro；须抛 session_generation_invalidated
+    getAccountBindingMock.mockResolvedValue(null)
+    getWorkerApiAccessTokenMock.mockResolvedValue(null)
+    getSubscriptionSnapshotMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString()
+    })
+    remote.resolve({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+    await expect(pending).rejects.toMatchObject({
+      code: 'session_generation_invalidated'
+    })
   })
 
   it('过期并发只发一次；force 加入在途 single-flight', async () => {

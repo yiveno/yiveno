@@ -113,6 +113,10 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
+vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
+  ensureMemoryCloudSyncAlarm: vi.fn(async () => undefined)
+}))
+
 import { applyIncomingDeviceSession } from './apply-incoming-device-session'
 import { clearAllAccountScopedCaches } from './account-scoped-cache-registry'
 

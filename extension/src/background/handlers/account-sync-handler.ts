@@ -41,6 +41,7 @@ import { bumpSessionEpoch, onSessionEpochBump } from '@/core/identity/session-ep
 import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import {
   captureAccountSessionContext,
+  shouldDiscardStaleEpochWrite,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
 import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
@@ -880,6 +881,17 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
             ...(device.preferredName ? { preferredName: device.preferredName } : {})
           }
         }
+        // await getDeviceSession 后、setDeviceSession 前：同步 epoch 紧邻写操作
+        if (shouldDiscardStaleEpochWrite('refresh_auth_profile_pre_write', sessionCtx.epoch)) {
+          flowOk('Auth', 'REFRESH_AUTH_PROFILE', startedAt, { discarded: true, reason: 'epoch' })
+          return {
+            ok: true,
+            ...(device.email ? { email: device.email } : {}),
+            ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
+            ...(device.displayName ? { displayName: device.displayName } : {}),
+            ...(device.preferredName ? { preferredName: device.preferredName } : {})
+          }
+        }
         // 只更新 preferredName，绝不整包写回网络返回前捕获的旧 device 对象
         const { preferredName: _ignored, ...rest } = latest
         await setDeviceSession(
@@ -1436,6 +1448,9 @@ export async function handleSyncMergeLocalAndRemote(
     }
 
     const remoteStatus = await fetchRemoteSyncStatus(token.accessToken)
+    if (await shouldDiscardStaleMemorySyncWrite('sync_merge_remap', gen)) {
+      return { ok: false, errorCode: 'SYNC_MERGE_FAILED', error: 'generation_invalidated' }
+    }
     await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
     const localItems = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
@@ -1690,6 +1705,18 @@ async function runIncrementalMemorySync(generation: {
       }
     }
 
+    if (
+      await shouldDiscardStaleMemorySyncWrite('sync_incremental_remap', {
+        accountIdAtStart: generation.accountIdAtStart,
+        epochAtStart: generation.epochAtStart
+      })
+    ) {
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: 'generation_invalidated'
+      }
+    }
     await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
 
     const since = syncPrefs.lastPulledAt
@@ -1853,6 +1880,9 @@ export async function handleSyncReplaceWithLocal(
       return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }
     }
 
+    if (await shouldDiscardStaleMemorySyncWrite('sync_replace_local_remap', gen)) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_LOCAL_FAILED', error: 'generation_invalidated' }
+    }
     await remapLocalProfileToAccountIfNoPendingExcerpts(profile.localProfileId, binding.accountId)
     const items = await memoryItemRepository.listAllByOwnerId(binding.accountId, {
       includeDeleted: true
@@ -1933,6 +1963,9 @@ export async function handleSyncReplaceWithRemote(
       return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
     }
 
+    if (await shouldDiscardStaleMemorySyncWrite('sync_replace_remote_remap', gen)) {
+      return { ok: false, errorCode: 'SYNC_REPLACE_REMOTE_FAILED', error: 'generation_invalidated' }
+    }
     const localRemap = await remapLocalProfileToAccountIfNoPendingExcerpts(
       profile.localProfileId,
       binding.accountId

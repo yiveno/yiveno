@@ -41,7 +41,10 @@ const DEVICE_SCOPED_KEYS: Readonly<Record<string, string>> = {
   'yiveno.websiteConnectBannerDismissed': '本机横幅关闭记忆',
   'yiveno.coldStartPostReleaseBannerDismissedReadyAt': '本机冷启动条关闭',
   'yiveno.uiLocaleCatalog.v2': '本机 locale catalog 缓存',
-  'yiveno.dev.warnErrorLogRing.v1': '本机开发者 warn 环（非账号）'
+  'yiveno.dev.warnErrorLogRing.v1': '本机开发者 warn 环（非账号）',
+  // 非 yiveno 前缀：Vault / Library 书签树展开态（chrome.storage.session）
+  vault_bookmark_tree_expanded_v1: '设备级 UI：本机会话书签树展开文件夹；跟浏览器会话不跟账号桶',
+  library_bookmark_tree_expanded_v1: '设备级 UI 遗留键（Vault 改名前）；迁移后删除，跟设备会话'
 }
 
 /**
@@ -70,7 +73,7 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno.popupRecallPrefill': '会话预填（session；关 Panel 丢）',
   'yiveno.recallPrefill': '会话预填',
   'yiveno.voiceRecallHandoff': '语音 handoff session',
-  'yiveno.captureEchoCooldown': '在场回响冷却（本机）',
+  'yiveno.captureEchoCooldown': '本机体验痕迹：在场回响冷却时间戳；换号保留（本批不改清理语义）',
   'yiveno.coldStartEnrichmentBatch': '冷启动 enrichment 批进度（本机）',
   'yiveno.coldStartPipeline': '冷启动管道态（本机）',
   'yiveno.dualThreadSketchUpload': '双线程 sketch 上传态（本机）',
@@ -79,8 +82,8 @@ const GLOBAL_OR_NON_ACCOUNT_KEYS: Readonly<Record<string, string>> = {
   'yiveno.memoryLibraryRevision': '库修订信号（本机）',
   'yiveno.memoryVaultRevision': '库修订信号（本机）',
   'yiveno.portraitInferenceSuppressions': '画像抑制规则（本机偏好）',
-  'yiveno.recallOutcomePairs': 'Recall 适应缓冲（本机；清库路径另清）',
-  'yiveno.recallTelemetry': 'TTE 环缓冲（本机）',
+  'yiveno.recallOutcomePairs': '本机体验痕迹：Recall 适应缓冲对；清库路径另清（本批不改清理语义）',
+  'yiveno.recallTelemetry': '本机体验痕迹：TTE 环缓冲；跟设备诊断（本批不改清理语义）',
   'yiveno:nlgGateMetrics': 'NLG 门禁计数（本机诊断）',
   'yiveno:privacy_prefs': '隐私确认偏好（本机；删号路径另清）',
   'yiveno:residual_provenance': '身份残留 provenance（本机）',
@@ -102,7 +105,15 @@ const PAGE_ACCOUNT_SCOPED_KEYS: Readonly<Record<string, string>> = {
     'Settings 了解卡布局提示；退登/换号由页内 clearUnderstandingLayoutHint'
 }
 
+/** yiveno 前缀键（主扫描）。 */
 const KEY_LITERAL_RE = /['"](yiveno[.:][a-zA-Z0-9_.:-]+)['"]/g
+
+/**
+ * 非 yiveno 前缀的 chrome.storage session/local 键常量。
+ * 仅匹配 *STORAGE_KEY / *SESSION_KEY 导出，避免误扫普通 `_KEY`（如 type/section）。
+ */
+const NON_YIVENO_STORAGE_KEY_RE =
+  /(?:STORAGE_KEY|SESSION_KEY)\s*=\s*['"]([a-z][a-zA-Z0-9_.:-]{2,})['"]/g
 
 function shouldSkipSourcePath(relPath: string): boolean {
   if (relPath.includes(`${join('dev')}${join('/')}`) || relPath.includes('/dev/')) {
@@ -164,6 +175,20 @@ function collectYivenoKeyLiteralsFromSource(source: string): Set<string> {
         keys.add(key)
       }
     }
+    // 非 yiveno 前缀字面量：仅收 vault_/library_ 书签树展开键族，避免误扫
+    for (const inner of arg.matchAll(/['"]((?:vault|library)_[a-zA-Z0-9_.:-]{2,})['"]/g)) {
+      const key = inner[1]
+      if (key) {
+        keys.add(key)
+      }
+    }
+  }
+  // 导出常量名 *STORAGE_KEY / *SESSION_KEY = '…'
+  for (const match of source.matchAll(NON_YIVENO_STORAGE_KEY_RE)) {
+    const key = match[1]
+    if (key && !key.startsWith('yiveno')) {
+      keys.add(key)
+    }
   }
   return keys
 }
@@ -189,7 +214,7 @@ function classifyKey(key: string): 'account' | 'device' | 'global' | 'session_co
 }
 
 describe('account-scoped-cache-registry contract · 真扫描', () => {
-  it('生产源码 yiveno 键字面量均已归类到四集合之一', () => {
+  it('生产源码 yiveno 与非 yiveno storage 键字面量均已归类到四集合之一', () => {
     const files = walkProductionSourceFiles(SRC_ROOT)
     const discovered = new Set<string>()
     for (const file of files) {

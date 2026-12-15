@@ -109,9 +109,7 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
   {
     id: 'asyncMemoryLlmEnrichment',
     storageKeys: [],
-    clear: () => {
-      clearAsyncMemoryLlmEnrichmentAccountState('account_session_cleared')
-    }
+    clear: () => clearAsyncMemoryLlmEnrichmentAccountState('account_session_cleared')
   },
   {
     id: 'asyncMemoryEmbedding',

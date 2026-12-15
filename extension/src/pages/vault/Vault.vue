@@ -55,6 +55,7 @@ import {
   type VaultResultView
 } from '@/pages/vault/vault-result-view'
 import { parseChromeBookmarkTreeChangedMessage } from '@/core/messaging/ui-messages'
+import { watchAuthSessionStorage } from '@/infrastructure/auth/watch-auth-session-storage'
 import { tChromeBookmarkImportError, tImportError } from '@/infrastructure/i18n/background-error'
 import { t } from '@/infrastructure/i18n/t'
 import { tMemoryError } from '@/infrastructure/i18n/memory-error'
@@ -1552,14 +1553,28 @@ watch(debouncedQuery, (query, previousQuery) => {
   void loadFlatAssetList()
 })
 
+/** 会话变化时取消订阅（换号不得保留旧账号列表内存）。 */
+let stopWatchAuthSession: (() => void) | null = null
+
 onMounted(() => {
   chrome.runtime.onMessage.addListener(handleUiPushMessage)
   chrome.storage.onChanged.addListener(handleVaultRevisionStorageChanged)
   document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
   document.addEventListener('keydown', handleVaultDocumentKeydown)
+  stopWatchAuthSession = watchAuthSessionStorage(() => {
+    // 失效旧账号内存视图后重拉；视觉与文案不变
+    items.value = []
+    listRows.value = []
+    listTotal.value = 0
+    autoExtractIndex.value = new Map()
+    bookmarkIndex.value = null
+    void loadPanel()
+  })
 })
 
 onUnmounted(() => {
+  stopWatchAuthSession?.()
+  stopWatchAuthSession = null
   chrome.runtime.onMessage.removeListener(handleUiPushMessage)
   chrome.storage.onChanged.removeListener(handleVaultRevisionStorageChanged)
   document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)

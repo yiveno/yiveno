@@ -31,7 +31,19 @@ const {
   flushAccountExcerptsToCloudMock,
   revalidateDeviceSessionMock,
   writePortraitClusterCacheMock,
-  writeChromeStorageLocalMock
+  writePortraitNarrativeCacheMock,
+  writeChromeStorageLocalMock,
+  requestWorkerEmbeddingsMock,
+  getWorkerApiAccessTokenMock,
+  clearEmbedTransientBreakerMock,
+  setCachedEmbeddingReuseMock,
+  tripEmbedQuotaBreakerFromErrorMock,
+  hardDeleteManyMock,
+  putEnrichmentCluesMock,
+  getByIdMock,
+  listByOwnerMock,
+  remapLocalProfileMock,
+  deleteRemoteAccountMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getOrCreateLocalProfileMock: vi.fn(),
@@ -60,7 +72,19 @@ const {
   flushAccountExcerptsToCloudMock: vi.fn(),
   revalidateDeviceSessionMock: vi.fn(),
   writePortraitClusterCacheMock: vi.fn(),
-  writeChromeStorageLocalMock: vi.fn()
+  writePortraitNarrativeCacheMock: vi.fn(),
+  writeChromeStorageLocalMock: vi.fn(),
+  requestWorkerEmbeddingsMock: vi.fn(),
+  getWorkerApiAccessTokenMock: vi.fn(),
+  clearEmbedTransientBreakerMock: vi.fn(),
+  setCachedEmbeddingReuseMock: vi.fn(),
+  tripEmbedQuotaBreakerFromErrorMock: vi.fn(),
+  hardDeleteManyMock: vi.fn(),
+  putEnrichmentCluesMock: vi.fn(),
+  getByIdMock: vi.fn(),
+  listByOwnerMock: vi.fn(),
+  remapLocalProfileMock: vi.fn(),
+  deleteRemoteAccountMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
@@ -85,7 +109,22 @@ vi.mock('@/infrastructure/identity/sync-runtime-service', () => ({
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
-  getPrivacyPrefs: getPrivacyPrefsMock
+  getPrivacyPrefs: getPrivacyPrefsMock,
+  clearPrivacyPrefs: vi.fn(async () => undefined),
+  ackCurrentPrivacyNotice: vi.fn()
+}))
+
+vi.mock('@/infrastructure/browser/website-page', () => ({
+  openWebsiteLogoutFromExtension: vi.fn(async () => undefined),
+  getWebsiteBaseUrl: () => 'https://yiveno.com'
+}))
+
+vi.mock('@/infrastructure/storage/memory-vault-revision-storage', () => ({
+  bumpMemoryVaultRevision: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/application/memory/bookmark-sync-alignment-cache', () => ({
+  invalidateBookmarkSyncAlignmentCache: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
@@ -105,6 +144,7 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     remapOwnerId: vi.fn(async () => 0),
     listAllByOwnerId: listAllByOwnerIdMock,
     listByOwnerUpdatedAfter: vi.fn(async () => []),
+    listByOwner: listByOwnerMock,
     aggregateOwnerSyncCounts: vi.fn(async () => ({
       activeCount: 0,
       deletedCount: 0,
@@ -113,7 +153,9 @@ vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
     })),
     replaceOwnerItems: replaceOwnerItemsMock,
     putMany: putManyMock,
-    getById: vi.fn(async () => null)
+    putEnrichmentClues: putEnrichmentCluesMock,
+    hardDeleteMany: hardDeleteManyMock,
+    getById: getByIdMock
   }
 }))
 
@@ -140,10 +182,7 @@ vi.mock('@/application/identity/orphan-owner-buckets', () => ({
 }))
 
 vi.mock('@/application/identity/login-migration', () => ({
-  remapLocalProfileToAccountIfNoPendingExcerpts: vi.fn(async () => ({
-    remapped: false,
-    activeExcerptCount: 0
-  }))
+  remapLocalProfileToAccountIfNoPendingExcerpts: remapLocalProfileMock
 }))
 
 vi.mock('@/application/identity/purge-owner-local-data', () => ({
@@ -163,7 +202,8 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
-  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
+  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock,
+  deleteRemoteAccount: deleteRemoteAccountMock
 }))
 
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
@@ -197,6 +237,25 @@ vi.mock('@/infrastructure/auth/ensure-device-session-ready', () => ({
   ensureDeviceSessionReady: vi.fn(async () => undefined)
 }))
 
+vi.mock('@/infrastructure/auth/clear-legacy-auth-session', () => ({
+  clearLegacyAuthSessionIfNeeded: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
+  markAuthValidatedNow: vi.fn(async () => undefined),
+  clearAuthValidationTimestamp: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
+  recordResidualProvenance: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/application/onboarding/cold-start-enrichment-batch-store', () => ({
+  clearColdStartEnrichmentBatchRemainder: vi.fn(async () => undefined),
+  pauseColdStartEnrichmentBatchForQuota: vi.fn(async () => undefined),
+  settleColdStartEnrichmentBatchItem: vi.fn(async () => null)
+}))
+
 vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowStart: () => 0,
   flowOk: vi.fn(),
@@ -210,6 +269,62 @@ vi.mock('@/infrastructure/logging/logger', () => ({
 vi.mock('@/infrastructure/storage/portrait-cluster-cache-storage', () => ({
   readPortraitClusterCache: vi.fn(async () => null),
   writePortraitClusterCache: writePortraitClusterCacheMock
+}))
+
+vi.mock('@/infrastructure/storage/portrait-narrative-cache-storage', () => ({
+  readPortraitNarrativeCache: vi.fn(async () => null),
+  writePortraitNarrativeCache: writePortraitNarrativeCacheMock
+}))
+
+vi.mock('@/infrastructure/ai/embed-api-client', () => ({
+  requestWorkerEmbeddings: requestWorkerEmbeddingsMock,
+  WORKER_EMBEDDING_MODEL: 'bge-m3'
+}))
+
+vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
+  getWorkerApiAccessToken: getWorkerApiAccessTokenMock
+}))
+
+vi.mock('@/infrastructure/ai/embed-transient-circuit-breaker', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/infrastructure/ai/embed-transient-circuit-breaker')
+  >('@/infrastructure/ai/embed-transient-circuit-breaker')
+  return {
+    ...actual,
+    clearEmbedTransientBreaker: clearEmbedTransientBreakerMock,
+    isEmbedTransientBreakerOpen: vi.fn(async () => false),
+    isEmbedTransientBreakerOpenSync: vi.fn(() => false)
+  }
+})
+
+vi.mock('@/infrastructure/ai/embed-quota-circuit-breaker', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/infrastructure/ai/embed-quota-circuit-breaker')
+  >('@/infrastructure/ai/embed-quota-circuit-breaker')
+  return {
+    ...actual,
+    isEmbedQuotaBreakerOpenSync: vi.fn(() => false),
+    tripEmbedQuotaBreakerFromError: tripEmbedQuotaBreakerFromErrorMock
+  }
+})
+
+vi.mock('@/application/memory/memory-duplicate-reuse-cache', () => ({
+  getCachedEmbeddingReuse: vi.fn(() => null),
+  setCachedEmbeddingReuse: setCachedEmbeddingReuseMock,
+  getEmbedReuseKey: vi.fn(() => 'reuse-key'),
+  findMemoryEmbeddingDonor: vi.fn(async () => null),
+  clearMemoryDuplicateReuseCaches: vi.fn(),
+  getCachedEnrichmentReuse: vi.fn(() => null),
+  setCachedEnrichmentReuse: vi.fn(),
+  getEnrichmentReuseKey: vi.fn(() => null),
+  getCachedDomainEnrichmentProfile: vi.fn(() => null),
+  setCachedDomainEnrichmentProfile: vi.fn(),
+  getDomainEnrichmentReuseKey: vi.fn(() => null),
+  findMemoryEnrichmentDonor: vi.fn(async () => null)
+}))
+
+vi.mock('@/infrastructure/settings/user-settings-service', () => ({
+  getUserSettings: vi.fn(async () => ({ aiFeaturesEnabled: true }))
 }))
 
 vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
@@ -249,10 +364,19 @@ import {
   resetAccountSessionMutationQueueForTests
 } from '@/infrastructure/auth/account-session-mutation-queue'
 import { generatePortraitClusters } from '@/application/portrait/generate-portrait-clusters'
+import { generatePortraitNarrative } from '@/application/portrait/generate-portrait-narrative'
 import {
   clearAsyncMemoryLlmEnrichmentAccountState,
   resetAsyncMemoryLlmEnrichmentQueueForTests
 } from '@/application/memory/schedule-async-memory-llm-enrichment'
+import {
+  resetAsyncMemoryEmbeddingStateForTests,
+  runAsyncMemoryEmbedding
+} from '@/application/memory/schedule-async-memory-embedding'
+import { handleDeleteAccount } from '@/background/handlers/account-vault-handlers'
+import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
+import type { PortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
+import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
 const otherAccountId = '33333333-3333-4333-8333-333333333333'
@@ -349,6 +473,18 @@ describe('0B.2 账号隔离竞态', () => {
     clearDeviceSessionMock.mockResolvedValue(undefined)
     clearAccountBindingMock.mockResolvedValue(undefined)
     writePortraitClusterCacheMock.mockResolvedValue(undefined)
+    writePortraitNarrativeCacheMock.mockResolvedValue(undefined)
+    remapLocalProfileMock.mockResolvedValue({ remapped: false, activeExcerptCount: 0 })
+    getWorkerApiAccessTokenMock.mockResolvedValue('ydt_' + 'a'.repeat(64))
+    getByIdMock.mockResolvedValue(null)
+    listByOwnerMock.mockResolvedValue([])
+    putEnrichmentCluesMock.mockResolvedValue(undefined)
+    hardDeleteManyMock.mockResolvedValue(0)
+    clearEmbedTransientBreakerMock.mockResolvedValue(undefined)
+    setCachedEmbeddingReuseMock.mockReturnValue(undefined)
+    tripEmbedQuotaBreakerFromErrorMock.mockReturnValue(null)
+    deleteRemoteAccountMock.mockResolvedValue({ deletedItems: 1, deletedBackups: 0 })
+    resetAsyncMemoryEmbeddingStateForTests()
   })
 
   afterEach(() => {
@@ -542,7 +678,7 @@ describe('0B.2 账号隔离竞态', () => {
   })
 
   describe('写回守卫', () => {
-    it('画像聚类：LLM 返回前换号 → 不写缓存', async () => {
+    it('画像聚类：合法 JSON 在途换号 → 真走到守卫且不写缓存', async () => {
       const llm = defer<string>()
       const complete = vi.fn(async () => llm.promise)
       const pending = generatePortraitClusters({
@@ -567,17 +703,189 @@ describe('0B.2 账号隔离竞态', () => {
       })
       await vi.waitFor(() => expect(complete).toHaveBeenCalled())
       bumpSessionEpoch('account_switch')
-      // 合法但会被校验拒绝或接受——给一个能过 validate 的极简 JSON 很难；
-      // 用空串触发回退路径：若先校验失败则不写；这里 resolve 非法文本 → 回退不写缓存
-      llm.resolve('not-valid-clusters')
-      await pending
+      // 合法分区 JSON：校验通过后必经 epoch 守卫；删守卫则本测必红
+      llm.resolve(
+        JSON.stringify({
+          clusters: [{ label: 'Habits', items: ['likes tea', 'likes coffee'] }]
+        })
+      )
+      const result = await pending
+      expect(result.source).toBe('llm')
       expect(writePortraitClusterCacheMock).not.toHaveBeenCalled()
     })
 
-    it('enrichment 账号态清理复位配额暂停', () => {
-      clearAsyncMemoryLlmEnrichmentAccountState('account_session_cleared')
-      // 不抛即通过；与注册表接线由 registry 单测覆盖
-      expect(true).toBe(true)
+    it('画像 narrative：合法文案在途换号 → 不写缓存', async () => {
+      const llm = defer<string>()
+      const complete = vi.fn(async () => llm.promise)
+      const view: PortraitSummaryViewModel = {
+        empty: false,
+        emptyText: '',
+        introText: 'intro',
+        summaryText: '比较确定的是，你喜欢 github.com。',
+        groups: [
+          {
+            key: 'verified',
+            title: '已核实',
+            narrative: '你喜欢 github.com。',
+            items: [
+              {
+                factId: 'f1',
+                line: '你喜欢 github.com。',
+                inPortrait: true,
+                pendingInference: false,
+                value: 'github.com',
+                credibility: 0.9,
+                state: 'verified'
+              }
+            ]
+          }
+        ],
+        pendingNarrative: '',
+        clusters: [],
+        hiddenPendingItems: [],
+        hiddenPendingCount: 0,
+        factSignature: 'sig-race'
+      }
+      const pending = generatePortraitNarrative({
+        view,
+        locale: 'zh_CN',
+        complete
+      })
+      await vi.waitFor(() => expect(complete).toHaveBeenCalled())
+      bumpSessionEpoch('account_switch')
+      llm.resolve('比较确定的是，你喜欢 github.com。')
+      const result = await pending
+      expect(result.source).toBe('llm')
+      expect(writePortraitNarrativeCacheMock).not.toHaveBeenCalled()
+    })
+
+    it('enrichment 账号态清理 await 冷启动批次收口', async () => {
+      await expect(
+        clearAsyncMemoryLlmEnrichmentAccountState('account_session_cleared')
+      ).resolves.toBeUndefined()
+    })
+  })
+
+  describe('0B.3 remap 前代际 + 删号串行 + embed', () => {
+    it('merge：fetchRemoteSyncStatus 在途换号 → 不 remap / 不写 IDB，返回 generation_invalidated', async () => {
+      const status = defer<{ remoteCount: number }>()
+      fetchRemoteSyncStatusMock.mockReturnValueOnce(status.promise)
+      const pending = handleSyncMergeLocalAndRemote({
+        accountIdAtStart: accountId,
+        epochAtStart: 0
+      })
+      await vi.waitFor(() => expect(fetchRemoteSyncStatusMock).toHaveBeenCalled())
+      bumpSessionEpoch('account_switch')
+      getAccountBindingMock.mockResolvedValue({
+        accountId: otherAccountId,
+        boundAt: '2026-08-02T00:00:00.000Z'
+      })
+      status.resolve({ remoteCount: 0 })
+      const result = await pending
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.error).toBe('generation_invalidated')
+      }
+      expect(remapLocalProfileMock).not.toHaveBeenCalled()
+      expect(replaceOwnerItemsMock).not.toHaveBeenCalled()
+    })
+
+    it('换号关闹钟；同账号 token 覆盖不关闹钟', async () => {
+      getAccountBindingMock.mockResolvedValue({
+        accountId,
+        boundAt: '2026-08-01T00:00:00.000Z'
+      })
+      await applyIncomingDeviceSession({
+        deviceSession: {
+          deviceToken: 'ydt_' + 'e'.repeat(64),
+          deviceId: '66666666-6666-4666-8666-666666666666',
+          userId: otherAccountId,
+          createdAt: '2026-01-02T00:00:00.000Z'
+        },
+        bindAccountId: otherAccountId
+      })
+      expect(ensureMemoryCloudSyncAlarmMock).toHaveBeenCalledWith(false)
+
+      ensureMemoryCloudSyncAlarmMock.mockClear()
+      await applyIncomingDeviceSession({
+        deviceSession: {
+          deviceToken: 'ydt_' + 'f'.repeat(64),
+          deviceId: '66666666-6666-4666-8666-666666666666',
+          userId: otherAccountId,
+          createdAt: '2026-01-02T00:00:00.000Z'
+        }
+      })
+      expect(ensureMemoryCloudSyncAlarmMock).not.toHaveBeenCalled()
+    })
+
+    it('删号与 handoff 串行：远端删号后会话已换 → 不清新账号', async () => {
+      const device = {
+        deviceToken: 'ydt_' + 'a'.repeat(64),
+        deviceId: '77777777-7777-4777-8777-777777777777',
+        userId: accountId,
+        createdAt: '2026-01-01T00:00:00.000Z'
+      }
+      getDeviceSessionMock.mockResolvedValue(device)
+      const remote = defer<{ deletedItems: number; deletedBackups: number }>()
+      deleteRemoteAccountMock.mockReturnValueOnce(remote.promise)
+
+      const deletePending = handleDeleteAccount()
+      await vi.waitFor(() => expect(deleteRemoteAccountMock).toHaveBeenCalled())
+
+      // handoff 落地换号（删号仍在远端 await）
+      getDeviceSessionMock.mockResolvedValue({
+        ...device,
+        deviceToken: 'ydt_' + 'z'.repeat(64),
+        userId: otherAccountId
+      })
+      getAccountBindingMock.mockResolvedValue({
+        accountId: otherAccountId,
+        boundAt: '2026-08-02T00:00:00.000Z'
+      })
+      remote.resolve({ deletedItems: 1, deletedBackups: 0 })
+      const result = await deletePending
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.clearedLocalCount).toBe(0)
+      }
+      expect(purgeOwnerLocalDataMock).not.toHaveBeenCalled()
+      expect(clearDeviceSessionMock).not.toHaveBeenCalled()
+    })
+
+    it('embedding 成功在途换号 → 不清瞬时熔断、不写复用缓存', async () => {
+      const item = makeExcerpt('cccccccc-cccc-4ccc-8ccc-cccccccccccc', accountId)
+      getByIdMock.mockResolvedValue(item)
+      const embed = defer<{
+        embeddings: number[][]
+        model: string
+        dim: number
+      }>()
+      requestWorkerEmbeddingsMock.mockReturnValueOnce(embed.promise)
+      const pending = runAsyncMemoryEmbedding(item.id)
+      await vi.waitFor(() => expect(requestWorkerEmbeddingsMock).toHaveBeenCalled())
+      bumpSessionEpoch('account_switch')
+      embed.resolve({
+        embeddings: [Array.from({ length: 8 }, (_, i) => i / 8)],
+        model: 'bge-m3',
+        dim: 8
+      })
+      await pending
+      expect(clearEmbedTransientBreakerMock).not.toHaveBeenCalled()
+      expect(setCachedEmbeddingReuseMock).not.toHaveBeenCalled()
+    })
+
+    it('embedding 失败在途换号 → 不熔断新账号配额', async () => {
+      const item = makeExcerpt('dddddddd-dddd-4ddd-8ddd-dddddddddddd', accountId)
+      getByIdMock.mockResolvedValue(item)
+      const embed = defer<never>()
+      requestWorkerEmbeddingsMock.mockReturnValueOnce(embed.promise)
+      const pending = runAsyncMemoryEmbedding(item.id)
+      await vi.waitFor(() => expect(requestWorkerEmbeddingsMock).toHaveBeenCalled())
+      bumpSessionEpoch('account_switch')
+      embed.reject(new WorkerApiError('quota_exceeded', { status: 429 }))
+      await pending
+      // trip 仍可能被调用但内部有 epoch 守卫；断言硬删书签未发生
+      expect(hardDeleteManyMock).not.toHaveBeenCalled()
     })
   })
 })

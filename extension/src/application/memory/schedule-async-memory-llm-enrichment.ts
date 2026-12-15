@@ -111,8 +111,15 @@ async function resolveDomainEnrichmentProfile(
   return { profile: null, domainKey }
 }
 
-function rememberDomainProfileFromItem(item: MemoryItem, domainKey: string | null): void {
+function rememberDomainProfileFromItem(
+  item: MemoryItem,
+  domainKey: string | null,
+  epochAtStart: number
+): void {
   if (!domainKey) {
+    return
+  }
+  if (shouldDiscardStaleEpochWrite('enrichment_domain_profile_cache', epochAtStart)) {
     return
   }
   const profile = extractDomainEnrichmentProfile(item)
@@ -160,12 +167,15 @@ async function applyReusedEnrichmentFields(
     clues: nextClues
   }
   await repository.putEnrichmentClues(nextItem)
-  setCachedEnrichmentReuse(reuseKey, {
-    tags: merged.tags,
-    keywords: merged.keywords,
-    entities: merged.entities
-  })
-  rememberDomainProfileFromItem(nextItem, getDomainEnrichmentReuseKey(nextItem))
+  const reuseEpochAtStart = getSessionEpoch()
+  if (!shouldDiscardStaleEpochWrite('enrichment_reuse_cache', reuseEpochAtStart)) {
+    setCachedEnrichmentReuse(reuseKey, {
+      tags: merged.tags,
+      keywords: merged.keywords,
+      entities: merged.entities
+    })
+  }
+  rememberDomainProfileFromItem(nextItem, getDomainEnrichmentReuseKey(nextItem), reuseEpochAtStart)
   logger.info('MemoryEnrichment', '复用 enrichment 已写回（跳过 LLM）', {
     itemId: item.id,
     reuseKey,
@@ -225,11 +235,13 @@ export function clearAsyncMemoryLlmEnrichmentQueue(reason = 'manual'): void {
 
 /**
  * 账号会话清理：清空队列并解除配额熔断，避免旧账号熔断污染新账号。
+ * 额外 await 冷启动批次收口，纳入注册表清理等待（队列内 void 清不够）。
  */
-export function clearAsyncMemoryLlmEnrichmentAccountState(reason: string): void {
+export async function clearAsyncMemoryLlmEnrichmentAccountState(reason: string): Promise<void> {
   quotaPaused = false
   quotaPausedUtcDay = null
   clearAsyncMemoryLlmEnrichmentQueue(reason)
+  await clearColdStartEnrichmentBatchRemainder()
 }
 
 /** 手动恢复入队（设置里重新打开 AI、或清 KV 后）；跨日 / 新 Capture 入队也会自动恢复。 */
@@ -360,14 +372,18 @@ export async function runAsyncMemoryLlmEnrichment(
     }
     await repository.putEnrichmentClues(nextItem)
 
-    if (reuseKey && result.path === 'rule_plus_llm') {
+    if (
+      reuseKey &&
+      result.path === 'rule_plus_llm' &&
+      !shouldDiscardStaleEpochWrite('enrichment_reuse_cache', epochAtStart)
+    ) {
       setCachedEnrichmentReuse(reuseKey, {
         tags: nextClues.tags ?? [],
         keywords: nextClues.keywords ?? [],
         entities: nextClues.entities ?? []
       })
     }
-    rememberDomainProfileFromItem(nextItem, domainKey)
+    rememberDomainProfileFromItem(nextItem, domainKey, epochAtStart)
 
     logger.info('MemoryEnrichment', '异步 LLM enrichment 已写回', {
       itemId,

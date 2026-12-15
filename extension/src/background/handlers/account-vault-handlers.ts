@@ -26,6 +26,7 @@ import type {
 
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
 import { stripMemoryItemsEmbeddingsForUi } from '@/core/memory/strip-memory-item-embeddings-for-ui'
+import { enqueueAccountSessionMutation } from '@/infrastructure/auth/account-session-mutation-queue'
 import {
   getAccountBinding,
   getOrCreateLocalProfile
@@ -54,6 +55,7 @@ import {
   deleteRemoteAccount,
   deleteRemoteCloudMemory
 } from '@/infrastructure/messaging/memory-sync-api-client'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { ensureMemoryCloudSyncAlarm } from '@/infrastructure/sync/memory-cloud-sync-alarm'
 import {
   clearLocalRecallAdaptationBuffers,
@@ -190,22 +192,83 @@ export async function handleDeleteCloudMemory(): Promise<DeleteCloudMemoryRespon
 /**
  * DELETE_ACCOUNT — 注销 Auth + 清云端 Memory；清本机 accountId 桶；退登。
  * 不动 localProfileId；订阅/支付由服务端按政策保留。
+ * 与 handoff / 退出 / device_invalid 共用串行队列；入队后按最新会话复核 token。
  */
 export async function handleDeleteAccount(): Promise<DeleteAccountResponse> {
+  const binding = await getAccountBinding()
+  const token = await requireAccessToken()
+  const device = await getDeviceSession()
+  if (!binding || !token || !device) {
+    return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+  }
+  if (device.userId !== binding.accountId || token.userId !== binding.accountId) {
+    return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+  }
+  const captured = {
+    accountId: binding.accountId,
+    accessToken: token.accessToken,
+    deviceToken: device.deviceToken,
+    userId: device.userId
+  }
+  return enqueueAccountSessionMutation(() => handleDeleteAccountUnlocked(captured))
+}
+
+async function handleDeleteAccountUnlocked(captured: {
+  accountId: string
+  accessToken: string
+  deviceToken: string
+  userId: string
+}): Promise<DeleteAccountResponse> {
   const startedAt = flowStart('Privacy', 'DELETE_ACCOUNT')
   try {
-    const binding = await getAccountBinding()
-    const token = await requireAccessToken()
-    if (!binding || !token) {
+    // 入队后复核：等待期间若 handoff 已换号，不得删错账号
+    const latestBeforeRemote = await getDeviceSession()
+    const bindingBeforeRemote = await getAccountBinding()
+    if (
+      !latestBeforeRemote ||
+      latestBeforeRemote.deviceToken !== captured.deviceToken ||
+      latestBeforeRemote.userId !== captured.userId ||
+      bindingBeforeRemote?.accountId !== captured.accountId
+    ) {
+      logger.info('Privacy', '删号放弃：入队后会话已变', {
+        hadDevice: Boolean(latestBeforeRemote),
+        sameToken: latestBeforeRemote?.deviceToken === captured.deviceToken
+      })
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
 
-    const remote = await deleteRemoteAccount(token.accessToken)
+    const remote = await deleteRemoteAccount(captured.accessToken)
+
+    // 远端删号后再次复核：并发 handoff 落地则只放弃本机清理，不清新会话
+    const latestAfterRemote = await getDeviceSession()
+    const bindingAfterRemote = await getAccountBinding()
+    if (
+      !latestAfterRemote ||
+      latestAfterRemote.deviceToken !== captured.deviceToken ||
+      latestAfterRemote.userId !== captured.userId ||
+      bindingAfterRemote?.accountId !== captured.accountId
+    ) {
+      logger.info('Privacy', '删号本机清理放弃：远端完成后会话已变', {
+        hadDevice: Boolean(latestAfterRemote),
+        sameToken: latestAfterRemote?.deviceToken === captured.deviceToken
+      })
+      flowOk('Privacy', 'DELETE_ACCOUNT', startedAt, {
+        ...remote,
+        clearedLocalCount: 0,
+        localCleanupAborted: true
+      })
+      return {
+        ok: true,
+        deletedItems: remote.deletedItems,
+        deletedBackups: remote.deletedBackups,
+        clearedLocalCount: 0
+      }
+    }
 
     // 清库前 bump，使旧在途写回失效；finish 不再二次 bump
     bumpSessionEpoch('delete_account')
 
-    const { clearedItemCount: clearedLocalCount } = await purgeOwnerLocalData(binding.accountId, {
+    const { clearedItemCount: clearedLocalCount } = await purgeOwnerLocalData(captured.accountId, {
       clearGlobalPrivacyCaches: true
     })
     // 清掉账号桶后对齐表失效（与 CLEAR_LOCAL_MEMORY 同款）

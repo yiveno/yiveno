@@ -14,6 +14,7 @@ import {
 } from '@/core/identity/ui-bridge-messages'
 import {
   captureAccountSessionContext,
+  shouldDiscardStaleEpochWrite,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
 import { resolveTurnstileTokenFromUiBridge } from '@/infrastructure/auth/turnstile-token-provider'
@@ -109,7 +110,8 @@ async function applyWebsiteProfileChanged(payload: {
     })
     return
   }
-  if (await shouldDiscardStaleSessionWrite('ui_bridge_profile_pre_write', sessionCtx)) {
+  // 紧邻写操作：同步 epoch 校验（避免 await 间隙换号）
+  if (shouldDiscardStaleEpochWrite('ui_bridge_profile_pre_write', sessionCtx.epoch)) {
     return
   }
   await setDeviceSession({

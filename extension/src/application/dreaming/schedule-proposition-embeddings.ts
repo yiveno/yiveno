@@ -7,6 +7,7 @@
  */
 
 import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { buildPropositionEmbeddingText } from '@/core/dreaming/build-proposition-embedding-text'
 import {
   DREAMING_PROPOSITION_EMBED_BACKFILL_BATCH_LIMIT,
@@ -163,7 +164,9 @@ export async function embedPropositionsForWrittenNotes(input: {
         })
         written += 1
       }
-      void clearEmbedTransientBreaker('proposition_embed_success')
+      if (!shouldDiscardStaleEpochWrite('proposition_clear_transient', embedEpochAtStart)) {
+        void clearEmbedTransientBreaker('proposition_embed_success')
+      }
     } catch (error) {
       const tripped = tripEmbedTransientBreakerFromError(error, embedEpochAtStart)
       if (tripped) {
