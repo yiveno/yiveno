@@ -21,10 +21,15 @@ import { deviceAuthOrTrialAuth } from './device-or-trial-auth'
 function createKvMock(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial))
   let putCount = 0
+  let getCount = 0
   return {
     store,
     getPutCount: () => putCount,
-    get: async (key: string) => store.get(key) ?? null,
+    getGetCount: () => getCount,
+    get: async (key: string) => {
+      getCount += 1
+      return store.get(key) ?? null
+    },
     put: async (key: string, value: string) => {
       putCount += 1
       store.set(key, value)
@@ -218,6 +223,27 @@ describe('deviceAuth', () => {
     await app.request('/t', { headers }, env)
     expect(kv.getPutCount()).toBe(putsAfterIssue)
     expect(DEVICE_LAST_SEEN_THROTTLE_MS).toBe(5 * 60_000)
+  })
+
+  test('缓存命中且 lastSeen 节流窗内 → 不读 KV', async () => {
+    const kv = createKvMock()
+    const env = createEnv(kv)
+    const issued = await issueDeviceToken(env, { userId: 'u-kv-skip' })
+    expect(issued.ok).toBe(true)
+    if (!issued.ok) return
+
+    const app = new Hono<{ Bindings: Env }>()
+    app.get('/t', deviceAuth(), c => c.json({ ok: true }))
+    const headers = { authorization: `Bearer ${issued.deviceToken}` }
+
+    // 冷路径：灌满内存缓存
+    expect((await app.request('/t', { headers }, env)).status).toBe(200)
+    const getsAfterWarm = kv.getGetCount()
+
+    // 节流窗内再鉴权：应零 KV get
+    expect((await app.request('/t', { headers }, env)).status).toBe(200)
+    expect((await app.request('/t', { headers }, env)).status).toBe(200)
+    expect(kv.getGetCount()).toBe(getsAfterWarm)
   })
 })
 

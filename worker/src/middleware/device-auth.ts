@@ -126,19 +126,24 @@ export function deviceAuth(): MiddlewareHandler<DeviceAuthEnv> {
       c.set('supabaseUserId', cached.userId)
       c.set('supabaseAccessToken', '')
       c.set('supabaseUserEmail', cached.email)
-      void getDeviceTokenRecord(c.env, token)
-        .then(record => {
-          if (record && !record.revokedAt) {
-            if (deviceTokenRecordIsLegacyAnonymous(record)) {
+      // lastSeen 节流窗内跳过 KV：鉴权已放行；撤销感知仍受 CACHE_TTL（≤45s）约束
+      if (now - cached.lastSeenWrittenAt >= DEVICE_LAST_SEEN_THROTTLE_MS) {
+        void getDeviceTokenRecord(c.env, token)
+          .then(record => {
+            if (record && !record.revokedAt) {
+              if (deviceTokenRecordIsLegacyAnonymous(record)) {
+                activeCache.delete(token)
+                return
+              }
+              void maybeTouchLastSeen(c.env, token, record, cached, now)
+            } else if (record?.revokedAt) {
               activeCache.delete(token)
-              return
             }
-            void maybeTouchLastSeen(c.env, token, record, cached, now)
-          }
-        })
-        .catch(() => {
-          // KV 瞬断：跳过 touch，不扰动鉴权成功路径
-        })
+          })
+          .catch(() => {
+            // KV 瞬断：跳过 touch，不扰动鉴权成功路径
+          })
+      }
       return await next()
     }
 

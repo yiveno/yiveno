@@ -37,9 +37,7 @@ const fetchSubscriptionStatusMock = vi.hoisted(() =>
 vi.mock('@/infrastructure/messaging/background-client', () => ({
   authSignIn: vi.fn(),
   fetchAuthState: fetchAuthStateMock,
-  fetchSubscriptionStatus: fetchSubscriptionStatusMock,
-  // 无头像时会 await；须返回可解构对象，避免抛错打断后续 refreshProChip
-  refreshAuthProfile: vi.fn(async () => ({ ok: false }))
+  fetchSubscriptionStatus: fetchSubscriptionStatusMock
 }))
 
 vi.mock('@/infrastructure/auth/watch-auth-session-storage', () => ({
@@ -551,8 +549,15 @@ describe('AppPageHeader 头像有无两态', () => {
     expect(
       m.root.querySelector('.app-page-header__avatar:not(.app-page-header__avatar--brand)')
     ).toBeNull()
+    // Batch 0A：无头像不强拉 REFRESH_AUTH_PROFILE（client 已删；源码契约见下）
+    expect(headerSourceHasNoRefreshAuthProfilePull()).toBe(true)
   })
 })
+
+function headerSourceHasNoRefreshAuthProfilePull(): boolean {
+  const headerSource = readFileSync(resolvePath(import.meta.dirname, 'AppPageHeader.vue'), 'utf8')
+  return !headerSource.includes('refreshAuthProfile')
+}
 
 /** 避免测试源码字面量命中已删除的 Pro 环 class（验收 grep 零命中）。 */
 function hasProAvatarRing(root: HTMLElement): boolean {

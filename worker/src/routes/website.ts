@@ -7,7 +7,10 @@
 
 import { Hono } from 'hono'
 import type { Env } from '../types/env'
-import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
+import {
+  getSubscriptionStatusOrThrow,
+  parseSubscriptionReconcileQuery
+} from '../handlers/subscription'
 import { handleWebsiteUninstallFeedback } from '../handlers/website-uninstall-feedback'
 import { supabaseAuth } from '../middleware/supabase-auth'
 import { error as logErrorMessage, toLogError } from '../utils/logger'
@@ -43,11 +46,15 @@ websiteRouter.post('/uninstall-feedback', c => {
   return handleWebsiteUninstallFeedback(c.req.raw, c.env, { scheduleEmail })
 })
 
-/** GET /api/website/subscription — 当前登录用户订阅状态（强制对账） */
+/**
+ * GET /api/website/subscription — 当前登录用户订阅状态。
+ * 默认只读投影；仅 `?reconcile=1` 才实时对账。
+ */
 websiteRouter.get('/subscription', supabaseAuth(), async c => {
   const userId = c.get('supabaseUserId')
+  const reconcile = parseSubscriptionReconcileQuery(c.req.query('reconcile'))
   try {
-    const data = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile: true })
+    const data = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile })
     const tier = normalizeWebsiteSubscriptionTier(data.tier)
 
     if (!data.isPro) {

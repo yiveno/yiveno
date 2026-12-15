@@ -18,7 +18,6 @@ import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
 import { selectMemoryItemsToPush } from '@/core/memory/select-memory-items-to-push'
 import { requestTrialTokenForCloudNeed } from '@/application/auth/request-trial-token-for-cloud'
-import { refreshPreferredNameCacheQuietly } from '@/background/handlers/account-preferred-name-handlers'
 import type {
   AccountSyncErrorCode,
   AuthConnectWebsiteResponse,
@@ -69,8 +68,7 @@ import {
 import { patchSyncRuntime } from '@/infrastructure/identity/sync-runtime-service'
 import {
   clearSubscriptionSnapshot,
-  isProActiveFromSnapshot,
-  refreshSubscriptionSnapshot
+  isProActiveFromSnapshot
 } from '@/infrastructure/identity/subscription-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
@@ -635,7 +633,8 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     let authRevalidateStatus: 'skipped' | 'valid' | 'invalid' | 'uncertain' | 'none' = 'none'
 
     if (binding && deviceSession) {
-      const revalidated = await revalidateDeviceSession(deviceSession, { force: true })
+      // 恢复 5 分钟 revalidate 节流；显式生命周期（登录/接通/退出/撤销）另走 force 路径
+      const revalidated = await revalidateDeviceSession(deviceSession)
       authRevalidateStatus = revalidated.status
       if (revalidated.status === 'invalid') {
         const displacedAccountId = binding.accountId
@@ -682,11 +681,8 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     const latestDevice = await getDeviceSession()
     const hasCredential = Boolean(latestDevice)
 
-    if (stillBound && hasCredential) {
-      if (authRevalidateStatus === 'valid' || authRevalidateStatus === 'skipped') {
-        void refreshSubscriptionSnapshot().catch(() => undefined)
-      }
-    } else if (!stillBound || !hasCredential) {
+    // 被动 GET_AUTH_STATE 不再扇出订阅刷新；消费者走 GET_SUBSCRIPTION_STATUS / 本机快照
+    if (!stillBound || !hasCredential) {
       await clearSubscriptionSnapshot()
     }
 
@@ -726,11 +722,9 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
       turnstileCaptchaFailureReason,
       turnstileCaptchaRetryAt,
       trialTokenPending,
-      credential: latestDevice ? 'device' : 'none'
+      credential: latestDevice ? 'device' : 'none',
+      authRevalidateStatus
     })
-    if (latestDevice) {
-      void refreshPreferredNameCacheQuietly()
-    }
     return {
       ok: true,
       signedIn,

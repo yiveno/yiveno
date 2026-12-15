@@ -16,7 +16,7 @@ Dodo → POST /api/webhooks/dodo（Standard Webhooks 验签）
     →（仅首次授 Pro / applied）异步产品欢迎信
 ```
 
-Refresh / 账户页 / Cron 用 `DODO_PAYMENTS_API_KEY` 拉 `GET /subscriptions/{id}` 对账。扩展不嵌 Dodo checkout：升级 → `/pricing`（Worker 创建 Checkout Session 后跳转 hosted 页；`return_url` → `/account?checkout=return`），管理 → `/account` → Customer Portal。Dodo 在回跳 URL 追加 `status` / `subscription_id`（如 `succeeded` / `active` / `failed`）；账户页仅作 UI 分流（失败提示 / 核对中），**绝不把 URL 参数本身当授 Pro 依据**。回跳若带 `subscription_id`，账户页调 `POST /api/billing/checkout/verify`：Worker 用 Dodo API 拉订阅，校验 `metadata.yiveno_user_id` = 当前用户且状态 active 后按 `dodo_verify` 投影（补 localhost / 收不到 webhook 的缺口；幂等）。生产仍以 webhook 为主路径。支付成功确认归 Dodo；产品欢迎信归 Yiveno（§A.3）。
+对账入口：结账复核 `checkout/verify`、Webhook 投影、Worker Cron、敏感门禁（如 checkout-session 开单前）、以及显式 `GET …/subscription?reconcile=1`。**被动展示读**（扩展 / 官网订阅读）**默认只读投影、不调 Dodo**。对账用 `DODO_PAYMENTS_API_KEY` 拉 `GET /subscriptions/{id}`。扩展不嵌 Dodo checkout：升级 → `/pricing`（Worker 创建 Checkout Session 后跳转 hosted 页；`return_url` → `/account?checkout=return`），管理 → `/account` → Customer Portal。Dodo 在回跳 URL 追加 `status` / `subscription_id`（如 `succeeded` / `active` / `failed`）；账户页仅作 UI 分流（失败提示 / 核对中），**绝不把 URL 参数本身当授 Pro 依据**。回跳若带 `subscription_id`，账户页调 `POST /api/billing/checkout/verify`：Worker 用 Dodo API 拉订阅，校验 `metadata.yiveno_user_id` = 当前用户且状态 active 后按 `dodo_verify` 投影（补 localhost / 收不到 webhook 的缺口；幂等）。生产仍以 webhook 为主路径。支付成功确认归 Dodo；产品欢迎信归 Yiveno（§A.3）。
 
 ## 结账币种（Adaptive Currency · Normative）
 

@@ -2,6 +2,8 @@
  * Pro 用户校验（§A.3.2：投影 + 新鲜度 + 对账）
  */
 
+import type { Subscription } from '@yiveno/types'
+
 import { getUserSubscription } from '../../data-access/supabase'
 import type { Env } from '../../types/env'
 import { warn } from '../../utils/logger'
@@ -10,19 +12,28 @@ import { reconcileUserSubscription } from '../billing/reconcile'
 import { isFakeProviderSubscriptionId } from '../billing/subscription-id'
 
 /**
+ * 仅读投影判定是否 Pro（不调 Dodo、不写投影）。
+ * 供 GET subscription 被动展示；敏感门禁仍走 isActiveProUser。
+ */
+export function isProFromSubscriptionProjection(subscription: Subscription | null): boolean {
+  if (!subscription || subscription.tier !== 'pro' || subscription.status !== 'active') {
+    return false
+  }
+  if (subscription.verification_status === 'mismatch') {
+    return false
+  }
+  if (isFakeProviderSubscriptionId(subscription.provider_subscription_id)) {
+    return false
+  }
+  return true
+}
+
+/**
  * 判断用户是否为有效 Pro 订阅（同步 / hosted LLM / embed 门禁）。
  */
 export async function isActiveProUser(env: Env, userId: string): Promise<boolean> {
   const subscription = await getUserSubscription(env, userId)
-  if (!subscription || subscription.tier !== 'pro' || subscription.status !== 'active') {
-    return false
-  }
-
-  if (subscription.verification_status === 'mismatch') {
-    return false
-  }
-
-  if (isFakeProviderSubscriptionId(subscription.provider_subscription_id)) {
+  if (!subscription || !isProFromSubscriptionProjection(subscription)) {
     return false
   }
 

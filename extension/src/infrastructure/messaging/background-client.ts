@@ -24,7 +24,6 @@ import type {
   GetPreferredNameResponse,
   UpdatePreferredNameResponse,
   CreateBillingPortalSessionResponse,
-  RefreshAuthProfileResponse,
   AckPrivacyNoticeResponse,
   RunIncrementalMemorySyncResponse,
   SetSyncEnabledResponse,
@@ -785,14 +784,6 @@ export async function ensureTrialTokenBackground(): Promise<
   return sendBackgroundMessage({
     scope: 'background',
     type: 'ENSURE_TRIAL_TOKEN_BACKGROUND'
-  })
-}
-
-/** 从 Supabase 刷新头像 / 展示名到本机 session。 */
-export async function refreshAuthProfile(): Promise<RefreshAuthProfileResponse> {
-  return sendBackgroundMessage<RefreshAuthProfileResponse>({
-    scope: 'background',
-    type: 'REFRESH_AUTH_PROFILE'
   })
 }
 

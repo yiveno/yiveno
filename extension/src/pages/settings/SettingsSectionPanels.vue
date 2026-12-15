@@ -89,6 +89,7 @@ const {
   managePlanBusy,
   managePlanError,
   openManagePlanPortal,
+  markAwaitingWebsiteReturn,
   activeSection,
   openSettingsSection,
   bookmarkInventoryCount,
@@ -1133,6 +1134,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :href="pricingUrl"
                   target="_blank"
                   rel="noopener noreferrer"
+                  @click="markAwaitingWebsiteReturn"
                 >
                   {{ t('settings_usage_view_plans') }}
                   <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
@@ -2315,6 +2317,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :aria-label="t('settings_legal_link_pricing')"
               target="_blank"
               rel="noopener noreferrer"
+              @click="markAwaitingWebsiteReturn"
             >
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_legal_link_pricing') }}</p>

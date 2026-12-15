@@ -1,10 +1,10 @@
 /**
- * GET /api/subscription — 扩展用 Supabase Bearer 查询当前用户是否 Pro。
- * 默认强制与 Dodo 对账（§A.3.2 Refresh）。
+ * GET /api/subscription — 扩展用 device/Supabase Bearer 查询当前用户是否 Pro。
+ * 默认只读投影（零 Dodo）；仅显式 reconcile=1 才实时对账并写投影。
  */
 
 import { getUserSubscription } from '../data-access/supabase'
-import { isActiveProUser } from '../services/ai/require-pro-user'
+import { isActiveProUser, isProFromSubscriptionProjection } from '../services/ai/require-pro-user'
 import { resolveBillingPlanIdFromProductId, type BillingPlanId } from '../services/billing/plans'
 import { reconcileUserSubscription } from '../services/billing/reconcile'
 import type { Env } from '../types/env'
@@ -51,15 +51,23 @@ export function toSubscriptionStatusPayload(
 }
 
 /**
+ * 查询参数是否显式要求对账。
+ * 仅 `reconcile=1` 为真；缺失 / 0 / false / 其它非法值一律不对账。
+ */
+export function parseSubscriptionReconcileQuery(raw: string | null | undefined): boolean {
+  return raw === '1'
+}
+
+/**
  * 查询当前用户订阅快照。
- * @param reconcile 默认 true：Refresh / 账户页须对账
+ * @param reconcile 默认 false：只读投影；true 时先 Dodo 对账再读投影
  */
 export async function handleGetSubscriptionStatus(
   env: Env,
   userId: string,
   options?: { reconcile?: boolean }
 ): Promise<SubscriptionStatusPayload> {
-  const shouldReconcile = options?.reconcile !== false
+  const shouldReconcile = options?.reconcile === true
 
   if (shouldReconcile) {
     const outcome = await reconcileUserSubscription(env, userId)
@@ -69,10 +77,13 @@ export async function handleGetSubscriptionStatus(
       reason: outcome.reason,
       apiFailed: outcome.apiFailed
     })
+    const subscription = await getUserSubscription(env, userId)
+    const isPro = await isActiveProUser(env, userId)
+    return toSubscriptionStatusPayload(env, subscription, isPro)
   }
 
   const subscription = await getUserSubscription(env, userId)
-  const isPro = await isActiveProUser(env, userId)
+  const isPro = isProFromSubscriptionProjection(subscription)
   return toSubscriptionStatusPayload(env, subscription, isPro)
 }
 

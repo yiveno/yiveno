@@ -2048,9 +2048,8 @@ onMounted(() => {
     if (document.visibilityState !== 'visible') {
       return
     }
+    // 仅刷新官网 UI 派生横幅；被动接通已退役，不再扇出 GET_AUTH_STATE
     void refreshWebsiteUiDerivedBanners()
-    // 官网登录态变化时触发 SW 被动接通检查，结果经 watchAuthSessionStorage 回流刷新
-    void fetchAuthState().catch(() => undefined)
   })
   document.addEventListener('visibilitychange', handleSidePanelVisibilityChange)
   stopGettingStartedTabOpen = subscribeGettingStartedTabOpen(() => {

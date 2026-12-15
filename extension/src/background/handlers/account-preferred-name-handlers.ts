@@ -53,25 +53,6 @@ async function cachePreferredNameOnDevice(preferredName: string): Promise<void> 
   await setDeviceSession(next ? { ...rest, preferredName: next } : rest)
 }
 
-/**
- * 登录后拉远端称呼写入本机缓存。
- * 失败只 warn；不挡主路径。本机旧 userSettings.preferredName **不**上传覆盖账号。
- */
-export async function refreshPreferredNameCacheQuietly(): Promise<void> {
-  const startedAt = flowStart('Account', '静默刷新称呼缓存')
-  try {
-    const gate = await requireDeviceAccess()
-    if (!gate.ok) return
-    const preferredName = await fetchAccountPreferredName(gate.accessToken)
-    await cachePreferredNameOnDevice(preferredName)
-    flowOk('Account', '静默刷新称呼缓存', startedAt, {
-      empty: preferredName.length === 0
-    })
-  } catch (error) {
-    flowFail('Account', '静默刷新称呼缓存', startedAt, error)
-  }
-}
-
 /** GET_PREFERRED_NAME — 优先拉远端；失败可回落本机缓存。 */
 export async function handleGetPreferredName(): Promise<GetPreferredNameResponse> {
   const startedAt = flowStart('Account', 'GET_PREFERRED_NAME')

@@ -378,7 +378,8 @@ function buildSubscriptionUrls(accountId: string | null): {
 }
 
 /**
- * GET_SUBSCRIPTION_STATUS — 读本机订阅快照；无缓存或 refresh 时拉 Worker。
+ * GET_SUBSCRIPTION_STATUS — 读本机订阅快照。
+ * 软新鲜窗内零网络；过期或 refresh 时经 single-flight 拉 Worker（不对账）。
  */
 export async function handleGetSubscriptionStatus(payload?: {
   refresh?: boolean
@@ -389,8 +390,13 @@ export async function handleGetSubscriptionStatus(payload?: {
   try {
     const binding = await getAccountBinding()
     let snapshot = await getSubscriptionSnapshot()
-    if (!snapshot || payload?.refresh) {
+    if (!snapshot) {
       snapshot = await refreshSubscriptionSnapshot({ force: Boolean(payload?.refresh) })
+    } else if (payload?.refresh) {
+      snapshot = await refreshSubscriptionSnapshot({ force: true })
+    } else {
+      // 软窗过期 → 普通刷新（仍受 soft TTL / single-flight 约束）
+      snapshot = await refreshSubscriptionSnapshot()
     }
     const urls = buildSubscriptionUrls(binding?.accountId ?? null)
     flowOk('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {

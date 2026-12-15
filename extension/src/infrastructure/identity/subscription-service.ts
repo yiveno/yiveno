@@ -9,6 +9,7 @@ import {
   SubscriptionSnapshotSchema,
   createFreeSubscriptionSnapshot,
   isSubscriptionSnapshotFresh,
+  isSubscriptionSnapshotSoftFresh,
   type SubscriptionSnapshot
 } from '@/core/identity/subscription-snapshot'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
@@ -130,18 +131,28 @@ export async function enforceSyncRequiresPro(): Promise<void> {
  * 从 Worker 刷新订阅快照。
  * 未登录 → 写 Free；网络失败 → 保留旧快照（若有），否则抛错（不写 Free）。
  * 订阅变更通过事件机制通知 Background 层（避免 infrastructure → application 跨层）。
- * 并发调用合并为一次网络请求。
+ * 软新鲜窗内非 force → 零网络；并发（含 force）合并为同一在途请求。
  */
 let refreshSubscriptionInflight: Promise<SubscriptionSnapshot> | null = null
 
 export async function refreshSubscriptionSnapshot(options?: {
   force?: boolean
 }): Promise<SubscriptionSnapshot> {
-  if (refreshSubscriptionInflight && !options?.force) {
+  // force 也加入在途 single-flight，不得另起并行拉取
+  if (refreshSubscriptionInflight) {
     return refreshSubscriptionInflight
   }
 
-  const run = doRefreshSubscriptionSnapshot(options).finally(() => {
+  // 先占位在途，再做软窗判断，避免 await 间隙双开网络
+  const run = (async () => {
+    if (!options?.force) {
+      const existing = await getSubscriptionSnapshot()
+      if (existing && isSubscriptionSnapshotSoftFresh(existing)) {
+        return existing
+      }
+    }
+    return doRefreshSubscriptionSnapshot(options)
+  })().finally(() => {
     if (refreshSubscriptionInflight === run) {
       refreshSubscriptionInflight = null
     }

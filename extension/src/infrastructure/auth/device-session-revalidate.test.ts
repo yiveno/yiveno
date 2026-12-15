@@ -11,6 +11,7 @@ vi.mock('@/infrastructure/logging/flow-log', () => ({
   flowFail: vi.fn()
 }))
 
+import { shouldRevalidateAuthSession } from '@/infrastructure/auth/auth-validation-timestamp'
 import {
   DEVICE_SESSION_PROBE_TIMEOUT_MS,
   revalidateDeviceSession
@@ -71,6 +72,28 @@ describe('revalidateDeviceSession', () => {
     )
     const result = await revalidateDeviceSession(session, { force: true })
     expect(result).toEqual({ status: 'valid', session })
+  })
+
+  it('节流窗内非 force → skipped，零网络', async () => {
+    vi.mocked(shouldRevalidateAuthSession).mockResolvedValueOnce(false)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await revalidateDeviceSession(session)
+    expect(result).toEqual({ status: 'skipped' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('节流窗外非 force → 探活一次', async () => {
+    vi.mocked(shouldRevalidateAuthSession).mockResolvedValueOnce(true)
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true })
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await revalidateDeviceSession(session)
+    expect(result).toEqual({ status: 'valid', session })
+    expect(fetchMock).toHaveBeenCalledOnce()
   })
 
   it('fetch 永不返回 → 超时 uncertain（保留登录态）', async () => {

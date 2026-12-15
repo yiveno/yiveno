@@ -193,6 +193,7 @@ function basePage(overrides: Record<string, unknown> = {}) {
     saveRenameAccountDevice: vi.fn(),
     openRevokeDeviceDialog: vi.fn(),
     openManagePlanPortal: vi.fn(),
+    markAwaitingWebsiteReturn: vi.fn(),
     handleSignIn: vi.fn(),
     handleSyncToggle: vi.fn(),
     handleRunIncrementalSync: vi.fn(),

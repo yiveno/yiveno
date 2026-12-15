@@ -15,8 +15,7 @@ import { t } from '@/infrastructure/i18n/t'
 import {
   authSignIn,
   fetchAuthState,
-  fetchSubscriptionStatus,
-  refreshAuthProfile
+  fetchSubscriptionStatus
 } from '@/infrastructure/messaging/background-client'
 import AppAccountIdentityChip from '@/infrastructure/ui/AppAccountIdentityChip.vue'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
@@ -207,17 +206,7 @@ async function refreshAuthChip() {
       return
     }
 
-    // 已登录但本地无头像：补拉一次 getUser（旧 session / refresh 冲掉后的自愈）
-    if (!avatarUrl.value) {
-      const refreshed = await refreshAuthProfile()
-      if (refreshed.ok && refreshed.avatarUrl?.trim()) {
-        avatarUrl.value = refreshed.avatarUrl.trim()
-        accountLabel.value =
-          refreshed.displayName?.trim() || refreshed.email?.trim() || accountLabel.value
-        avatarBroken.value = false
-      }
-    }
-
+    // 无头像：用品牌标 fallback（本机 device 会话已带 avatarUrl）；不强拉 REFRESH_AUTH_PROFILE
     void refreshProChip()
   } catch {
     // 抛错保留既有状态，不猜测未登录

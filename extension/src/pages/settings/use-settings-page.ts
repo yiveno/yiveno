@@ -154,7 +154,10 @@ import {
   resolveSettingsHistoryWriteMode,
   writeSettingsSectionToHistory
 } from '@/pages/settings/settings-page-url-sync'
+import { AUTH_REVALIDATE_MIN_INTERVAL_MS } from '@/infrastructure/auth/auth-validation-timestamp'
+import { isSubscriptionSnapshotSoftFresh } from '@/core/identity/subscription-snapshot'
 import {
+  isSoftFreshWindowExpired,
   shouldRefreshExtensionCommandsOnVisibility,
   shouldRefreshSyncContextOnVisibility
 } from '@/pages/settings/settings-visibility-refresh'
@@ -196,6 +199,15 @@ export function useSettingsPage() {
   const openShortcutsError = ref('')
   /** 已打开原生快捷键页，待用户返回后静默刷新绑定。 */
   const awaitingShortcutsReturn = ref(false)
+  /** 已外跳官网（登录 / 定价 / portal），待回焦刷新鉴权与订阅。 */
+  const awaitingWebsiteReturn = ref(false)
+  /** 最近一次 loadSyncContext 成功 settle 的墙钟；缺省视为过期。 */
+  let lastAuthContextFetchedAtMs: number | null = null
+
+  /** 标记外跳官网意图（定价链 / 登录 / portal）。 */
+  function markAwaitingWebsiteReturn(): void {
+    awaitingWebsiteReturn.value = true
+  }
 
   /** 划选浮层是否出现（派生自动作表；UI 只读展示用）。 */
   const selectionToolbarEnabled = ref(true)
@@ -767,7 +779,9 @@ export function useSettingsPage() {
       const response = await authSignIn()
       if (!response.ok) {
         showToastError(t('settings_error_auth_sign_in'))
+        return
       }
+      markAwaitingWebsiteReturn()
     } catch {
       showToastError(t('settings_error_auth_sign_in'))
     } finally {
@@ -1808,6 +1822,7 @@ export function useSettingsPage() {
       if (isFirstRound) {
         accountSectionState.value = 'ready'
       }
+      lastAuthContextFetchedAtMs = Date.now()
 
       const parallelTasks: Array<Promise<void>> = [
         refreshSyncStatus(),
@@ -2062,6 +2077,7 @@ export function useSettingsPage() {
         managePlanError.value = tAccountSyncError(response.errorCode)
         return
       }
+      markAwaitingWebsiteReturn()
     } catch {
       managePlanError.value = t('settings_usage_manage_plan_failed')
     } finally {
@@ -2104,11 +2120,24 @@ export function useSettingsPage() {
 
   /** 从其它标签（如官网登录）返回时刷新同步相关登录态。 */
   function refreshSyncContextOnVisible() {
-    if (!shouldRefreshSyncContextOnVisibility(document.visibilityState === 'visible')) {
+    const snapshot = subscriptionSnapshot.value
+    const subscriptionStale = !snapshot || !isSubscriptionSnapshotSoftFresh(snapshot)
+    const authStale = isSoftFreshWindowExpired(
+      lastAuthContextFetchedAtMs,
+      AUTH_REVALIDATE_MIN_INTERVAL_MS
+    )
+    const shouldRefresh = shouldRefreshSyncContextOnVisibility({
+      documentVisible: document.visibilityState === 'visible',
+      awaitingWebsiteReturn: awaitingWebsiteReturn.value,
+      authOrSubscriptionStale: authStale || subscriptionStale
+    })
+    if (!shouldRefresh) {
       return
     }
-    // 从官网定价返回时强制刷新订阅快照
-    void loadSyncContext().then(() => loadSubscriptionStatus(true))
+    const forceSubscription = awaitingWebsiteReturn.value
+    awaitingWebsiteReturn.value = false
+    // 外跳返回：强制刷新订阅；仅软窗过期：普通刷新（仍受 SW 软 TTL / single-flight）
+    void loadSyncContext().then(() => loadSubscriptionStatus(forceSubscription))
   }
 
   function handleDocumentVisibilityChange() {
@@ -3135,9 +3164,8 @@ export function useSettingsPage() {
       void loadSyncContext()
     })
     stopWatchWebsiteAuthUi = watchWebsiteAuthUiStorage(() => {
+      // 仅刷新官网/扩展登录态不一致横幅；被动接通已退役，不再扇出 GET_AUTH_STATE
       void refreshWebsiteAuthMismatch()
-      // 官网登录态变化时触发 SW 被动接通检查，结果经 watchAuthSessionStorage 回流刷新
-      void fetchAuthState().catch(() => undefined)
     })
     stopWatchSyncRuntime = watchSyncRuntimeStorage(() => {
       void loadSyncRuntime()
@@ -3223,6 +3251,7 @@ export function useSettingsPage() {
     contentExtractEnabled,
     contentExtractBeyondScanCapVisible,
     awaitingShortcutsReturn,
+    markAwaitingWebsiteReturn,
     chromeBookmarkImportStatusCopy,
     chromeBookmarkImportStatusKind,
     chromeBookmarkImportProgressValue,

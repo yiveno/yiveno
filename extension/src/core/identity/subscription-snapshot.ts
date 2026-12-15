@@ -69,22 +69,48 @@ export const SUBSCRIPTION_SNAPSHOT_STORAGE_KEY = 'yiveno.subscriptionSnapshot'
 export const SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
- * 快照是否仍新鲜（看 `fetchedAt`）。
+ * 订阅快照软新鲜窗：窗内被动读零网络；超过后允许单飞刷新。
+ * 与硬可信上限（7 天）分计。
+ */
+export const SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS = 5 * 60 * 1000
+
+function readFetchedAtMs(snapshot: { fetchedAt?: string | null }): number | null {
+  const raw = snapshot.fetchedAt
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return null
+  }
+  const fetchedMs = Date.parse(raw)
+  return Number.isNaN(fetchedMs) ? null : fetchedMs
+}
+
+/**
+ * 快照是否仍在硬可信龄内（看 `fetchedAt`）。
  * 缺字段 / 非法日期 → 不新鲜（勿崩）。
  */
 export function isSubscriptionSnapshotFresh(
   snapshot: { fetchedAt?: string | null },
   nowMs = Date.now()
 ): boolean {
-  const raw = snapshot.fetchedAt
-  if (typeof raw !== 'string' || !raw.trim()) {
-    return false
-  }
-  const fetchedMs = Date.parse(raw)
-  if (Number.isNaN(fetchedMs)) {
+  const fetchedMs = readFetchedAtMs(snapshot)
+  if (fetchedMs == null) {
     return false
   }
   return nowMs - fetchedMs <= SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS
+}
+
+/**
+ * 快照是否仍在软新鲜窗内（5 分钟）。
+ * 缺字段 / 非法日期 → 不新鲜。
+ */
+export function isSubscriptionSnapshotSoftFresh(
+  snapshot: { fetchedAt?: string | null },
+  nowMs = Date.now()
+): boolean {
+  const fetchedMs = readFetchedAtMs(snapshot)
+  if (fetchedMs == null) {
+    return false
+  }
+  return nowMs - fetchedMs <= SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS
 }
 
 /** 刷新订阅快照失败（已登录但 Worker 不可用等）。 */

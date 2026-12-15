@@ -163,10 +163,12 @@ vi.mock('@/infrastructure/identity/residual-provenance-service', () => ({
   recordResidualProvenance: vi.fn(async () => undefined)
 }))
 
+const refreshSubscriptionSnapshotMock = vi.hoisted(() => vi.fn(async () => undefined))
+
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
   clearSubscriptionSnapshot: clearSubscriptionSnapshotMock,
   getSubscriptionSnapshot: vi.fn(),
-  refreshSubscriptionSnapshot: vi.fn(async () => undefined)
+  refreshSubscriptionSnapshot: refreshSubscriptionSnapshotMock
 }))
 
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
@@ -483,5 +485,30 @@ describe('handleGetAuthState · refresh 作废', () => {
 
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(broadcastRequestExtensionConnectMock).not.toHaveBeenCalled()
+  })
+
+  it('Batch 0A：不硬编码 force；成功后不扇出订阅与称呼刷新', async () => {
+    const device = {
+      deviceToken: 'ydt_' + 'b'.repeat(64),
+      deviceId: '33333333-3333-4333-8333-333333333333',
+      userId: accountId,
+      preferredName: 'Ada',
+      createdAt: '2026-11-20T08:00:00.000Z'
+    }
+    getDeviceSessionMock.mockResolvedValue(device)
+    ensureDeviceSessionReadyMock.mockResolvedValue({ device, note: 'already_device' })
+    revalidateDeviceSessionMock.mockResolvedValue({
+      status: 'valid',
+      session: device
+    })
+
+    const result = await handleGetAuthState()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.signedIn).toBe(true)
+    expect(revalidateDeviceSessionMock).toHaveBeenCalledWith(device)
+    expect(revalidateDeviceSessionMock.mock.calls[0]?.[1]).toBeUndefined()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(refreshSubscriptionSnapshotMock).not.toHaveBeenCalled()
   })
 })

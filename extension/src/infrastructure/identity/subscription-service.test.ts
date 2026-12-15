@@ -64,9 +64,11 @@ import {
 } from '@/infrastructure/identity/subscription-service'
 import {
   SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS,
+  SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS,
   SUBSCRIPTION_SNAPSHOT_STORAGE_KEY,
   SubscriptionRefreshError,
-  isSubscriptionSnapshotFresh
+  isSubscriptionSnapshotFresh,
+  isSubscriptionSnapshotSoftFresh
 } from '@/core/identity/subscription-snapshot'
 
 describe('enforceSyncRequiresPro', () => {
@@ -142,7 +144,8 @@ describe('refreshSubscriptionSnapshot', () => {
       status: 'active' as const,
       currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
       cancelAtPeriodEnd: false,
-      fetchedAt: new Date().toISOString()
+      // 过软窗，避免软新鲜短路
+      fetchedAt: new Date(Date.now() - SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS - 1000).toISOString()
     }
     getSubscriptionSnapshotMock.mockResolvedValue(existing)
     fetchRemoteSubscriptionStatusMock.mockRejectedValue(new Error('missing_authorization'))
@@ -160,6 +163,77 @@ describe('refreshSubscriptionSnapshot', () => {
       SubscriptionRefreshError
     )
     expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
+  })
+
+  it('软新鲜窗内非 force → 零网络', async () => {
+    const existing = {
+      isPro: true,
+      tier: 'pro' as const,
+      status: 'active' as const,
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date().toISOString()
+    }
+    getSubscriptionSnapshotMock.mockResolvedValue(existing)
+
+    const snapshot = await refreshSubscriptionSnapshot()
+    expect(snapshot).toEqual(existing)
+    expect(fetchRemoteSubscriptionStatusMock).not.toHaveBeenCalled()
+  })
+
+  it('过期并发只发一次；force 加入在途 single-flight', async () => {
+    const stale = {
+      isPro: false,
+      tier: 'free' as const,
+      status: 'inactive' as const,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      fetchedAt: new Date(Date.now() - SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS - 1000).toISOString()
+    }
+    getSubscriptionSnapshotMock.mockResolvedValue(stale)
+
+    let resolveRemote!: (value: {
+      isPro: boolean
+      tier: 'pro'
+      status: 'active'
+      currentPeriodEnd: string
+      cancelAtPeriodEnd: boolean
+    }) => void
+    fetchRemoteSubscriptionStatusMock.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveRemote = resolve
+        })
+    )
+
+    const first = refreshSubscriptionSnapshot()
+    const forced = refreshSubscriptionSnapshot({ force: true })
+    // 软窗判断会 await 读快照；冲刷微任务后再断言网络
+    await vi.waitFor(() => {
+      expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+    })
+
+    resolveRemote({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+    const [a, b] = await Promise.all([first, forced])
+    expect(a.isPro).toBe(true)
+    expect(b.isPro).toBe(true)
+    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+  })
+})
+
+describe('isSubscriptionSnapshotSoftFresh', () => {
+  it('5 分钟内新鲜；刚过边界不新鲜', () => {
+    const nowMs = Date.parse('2026-12-15T12:00:00.000Z')
+    const freshIso = new Date(nowMs - SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS + 1000).toISOString()
+    const staleIso = new Date(nowMs - SUBSCRIPTION_SNAPSHOT_SOFT_FRESH_MS - 1000).toISOString()
+    expect(isSubscriptionSnapshotSoftFresh({ fetchedAt: freshIso }, nowMs)).toBe(true)
+    expect(isSubscriptionSnapshotSoftFresh({ fetchedAt: staleIso }, nowMs)).toBe(false)
   })
 })
 

@@ -1,6 +1,10 @@
 import { describe, expect, test, jest, afterEach } from 'bun:test'
 
-import { toSubscriptionStatusPayload, handleGetSubscriptionStatus } from './subscription'
+import {
+  toSubscriptionStatusPayload,
+  handleGetSubscriptionStatus,
+  parseSubscriptionReconcileQuery
+} from './subscription'
 import type { Subscription } from '@yiveno/types'
 
 const baseSub: Subscription = {
@@ -21,6 +25,19 @@ const envStub = {
   DODO_PRODUCT_ID_FOUNDING_MONTHLY: 'pdt_founding_m',
   DODO_PRODUCT_ID_FOUNDING_ANNUAL: 'pdt_founding_y'
 } as never
+
+describe('parseSubscriptionReconcileQuery', () => {
+  test('仅 reconcile=1 为真', () => {
+    expect(parseSubscriptionReconcileQuery('1')).toBe(true)
+    expect(parseSubscriptionReconcileQuery(undefined)).toBe(false)
+    expect(parseSubscriptionReconcileQuery(null)).toBe(false)
+    expect(parseSubscriptionReconcileQuery('')).toBe(false)
+    expect(parseSubscriptionReconcileQuery('0')).toBe(false)
+    expect(parseSubscriptionReconcileQuery('false')).toBe(false)
+    expect(parseSubscriptionReconcileQuery('true')).toBe(false)
+    expect(parseSubscriptionReconcileQuery('yes')).toBe(false)
+  })
+})
 
 describe('toSubscriptionStatusPayload', () => {
   test('无订阅 → free 且 planId null', () => {
@@ -74,11 +91,35 @@ describe('handleGetSubscriptionStatus', () => {
     jest.restoreAllMocks()
   })
 
-  test('默认强制对账后聚合门禁', async () => {
+  test('默认只读投影：不对账、不走敏感门禁对账', async () => {
     const reconcile = await import('../services/billing/reconcile')
     const supabase = await import('../data-access/supabase')
     const requirePro = await import('../services/ai/require-pro-user')
-    jest.spyOn(reconcile, 'reconcileUserSubscription').mockResolvedValue({
+    const reconcileSpy = jest.spyOn(reconcile, 'reconcileUserSubscription').mockResolvedValue({
+      isPro: true,
+      apiFailed: false,
+      subscription: baseSub,
+      reason: 'alive'
+    })
+    const isActiveSpy = jest.spyOn(requirePro, 'isActiveProUser').mockResolvedValue(true)
+    jest.spyOn(supabase, 'getUserSubscription').mockResolvedValue({
+      ...baseSub,
+      provider_price_id: 'pdt_monthly'
+    })
+
+    const result = await handleGetSubscriptionStatus(envStub, baseSub.user_id)
+    expect(result.isPro).toBe(true)
+    expect(result.tier).toBe('pro')
+    expect(result.planId).toBe('pro_monthly')
+    expect(reconcileSpy).not.toHaveBeenCalled()
+    expect(isActiveSpy).not.toHaveBeenCalled()
+  })
+
+  test('reconcile:true 才对账后再聚合门禁', async () => {
+    const reconcile = await import('../services/billing/reconcile')
+    const supabase = await import('../data-access/supabase')
+    const requirePro = await import('../services/ai/require-pro-user')
+    const reconcileSpy = jest.spyOn(reconcile, 'reconcileUserSubscription').mockResolvedValue({
       isPro: true,
       apiFailed: false,
       subscription: baseSub,
@@ -87,8 +128,25 @@ describe('handleGetSubscriptionStatus', () => {
     jest.spyOn(supabase, 'getUserSubscription').mockResolvedValue(baseSub)
     jest.spyOn(requirePro, 'isActiveProUser').mockResolvedValue(true)
 
-    const result = await handleGetSubscriptionStatus({} as never, baseSub.user_id)
+    const result = await handleGetSubscriptionStatus(envStub, baseSub.user_id, {
+      reconcile: true
+    })
     expect(result.isPro).toBe(true)
     expect(result.tier).toBe('pro')
+    expect(reconcileSpy).toHaveBeenCalledTimes(1)
+  })
+
+  test('投影 mismatch → 被动读 isPro false 且不对账', async () => {
+    const reconcile = await import('../services/billing/reconcile')
+    const supabase = await import('../data-access/supabase')
+    const reconcileSpy = jest.spyOn(reconcile, 'reconcileUserSubscription')
+    jest.spyOn(supabase, 'getUserSubscription').mockResolvedValue({
+      ...baseSub,
+      verification_status: 'mismatch'
+    })
+
+    const result = await handleGetSubscriptionStatus(envStub, baseSub.user_id)
+    expect(result.isPro).toBe(false)
+    expect(reconcileSpy).not.toHaveBeenCalled()
   })
 })

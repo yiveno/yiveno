@@ -7,7 +7,10 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { deleteAccountForOwner } from '../data-access/account-delete'
-import { getSubscriptionStatusOrThrow } from '../handlers/subscription'
+import {
+  getSubscriptionStatusOrThrow,
+  parseSubscriptionReconcileQuery
+} from '../handlers/subscription'
 import { deviceAuth } from '../middleware/device-auth'
 import { rejectIfAnonymous } from '../middleware/reject-if-anonymous'
 import { putMcpReadOnlyEnabled } from '../services/mcp/mcp-preference-kv'
@@ -28,12 +31,19 @@ export const accountRouter = new Hono<AccountVars>()
 /**
  * GET /api/account/subscription
  * 扩展主路径：当前用户是否 Pro（双栈 Bearer）。
+ * 默认只读投影；仅 `?reconcile=1` 才实时对账。
  */
 accountRouter.get('/subscription', deviceAuth(), async c => {
   const userId = c.get('supabaseUserId')
+  const reconcile = parseSubscriptionReconcileQuery(c.req.query('reconcile'))
   try {
-    const data = await getSubscriptionStatusOrThrow(c.env, userId)
-    info('[Account] 查询订阅', { userId, isPro: data.isPro, tier: data.tier })
+    const data = await getSubscriptionStatusOrThrow(c.env, userId, { reconcile })
+    info('[Account] 查询订阅', {
+      userId,
+      isPro: data.isPro,
+      tier: data.tier,
+      reconcile
+    })
     return c.json({ success: true, data })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
