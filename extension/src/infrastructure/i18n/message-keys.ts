@@ -578,7 +578,6 @@ export const MESSAGE_KEYS = [
   'settings_chrome_bookmark_sync_off_note',
   'settings_toggle_chrome_bookmark_sync',
   'settings_commands_loading',
-  'settings_open_shortcuts',
   'settings_open_shortcuts_action',
   'settings_command_unbound_hint',
   'settings_command_selection_hint',

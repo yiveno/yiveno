@@ -110,6 +110,13 @@
   justify-self: start;
 }
 
+/** 外跳链：文案后小尺寸 open_in_new；与 button 内联变体分计 */
+a.settings-privacy-banner__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
 /** 内联跳转：button 复用链接气质时清掉原生按钮壳 */
 button.settings-privacy-banner__link {
   display: inline;
@@ -119,6 +126,19 @@ button.settings-privacy-banner__link {
   background: transparent;
   cursor: pointer;
   font: inherit;
+}
+
+/**
+ * 快捷键区外跳钮行：仅右对齐按钮，无左栏 label 空槽；
+ * 行高贴 AppButton，不继承 field-row 双行 min-height。
+ */
+.settings-shortcuts-open-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--border);
 }
 
 .settings-privacy-banner__link:hover,

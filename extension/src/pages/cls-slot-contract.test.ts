@@ -199,6 +199,16 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     )
   })
 
+  it('快捷键外跳行：无重复 label 空槽；文案后 open_in_new', () => {
+    const vue = readSrc('settings/SettingsSectionPanels.vue')
+    const css = readSrc('settings/settings-panel.css')
+    expect(vue).not.toMatch(/AppFieldRow[^>]*settings_open_shortcuts/)
+    expect(vue).toMatch(
+      /settings-shortcuts-open-row[\s\S]*?settings_open_shortcuts_action[\s\S]*?AppIcon name="open_in_new"/
+    )
+    expect(css).toMatch(/\.settings-shortcuts-open-row\s*\{[\s\S]*?justify-content:\s*flex-end/)
+  })
+
   it('DEF-09：personalization 单列节头、固定 textarea、笔记数禁猜 0、状态行流内', () => {
     const vue = readSrc('settings/SettingsPersonalizationPanel.vue')
     // ① 副标题在节头闭合之后单列堆叠（不进双列动作列）

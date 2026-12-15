@@ -1903,9 +1903,6 @@
   "settings_commands_loading": {
     "message": "Loading shortcuts…"
   },
-  "settings_open_shortcuts": {
-    "message": "Change shortcuts in your browser"
-  },
   "settings_opening_shortcuts": {
     "message": "Opening…"
   },

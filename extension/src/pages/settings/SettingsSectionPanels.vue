@@ -647,20 +647,20 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               </template>
             </AppFieldRow>
 
-            <AppFieldRow :label="t('settings_open_shortcuts')">
-              <template #value>
-                <AppButton
-                  type="button"
-                  :busy="openingShortcuts"
-                  :busy-label="t('settings_opening_shortcuts')"
-                  :title="t('settings_open_shortcuts')"
-                  variant="outlined"
-                  @click="handleOpenShortcutsPage"
-                >
-                  {{ t('settings_open_shortcuts_action') }}
-                </AppButton>
-              </template>
-            </AppFieldRow>
+            <!-- 无左栏 label：与按钮文案重复；右对齐外跳钮，不留空槽 -->
+            <div class="settings-shortcuts-open-row">
+              <AppButton
+                type="button"
+                :busy="openingShortcuts"
+                :busy-label="t('settings_opening_shortcuts')"
+                :title="t('settings_open_shortcuts_action')"
+                variant="outlined"
+                @click="handleOpenShortcutsPage"
+              >
+                {{ t('settings_open_shortcuts_action') }}
+                <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
+              </AppButton>
+            </div>
           </div>
         </section>
       </div>
@@ -1098,6 +1098,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   @click="openManagePlanPortal"
                 >
                   {{ t('settings_usage_manage_plan') }}
+                  <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
                 </AppButton>
                 <AppButton
                   v-else-if="
@@ -1112,6 +1113,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   rel="noopener noreferrer"
                 >
                   {{ t('settings_usage_view_plans') }}
+                  <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
                 </AppButton>
                 <AppButton
                   v-else-if="!planTierPending && identityState === 'trial'"
@@ -1636,6 +1638,7 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               rel="noopener noreferrer"
             >
               {{ t('settings_privacy_banner_learn_more') }}
+              <AppIcon name="open_in_new" size="14px" aria-hidden="true" />
             </a>
           </div>
         </aside>
