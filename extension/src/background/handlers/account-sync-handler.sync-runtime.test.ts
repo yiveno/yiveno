@@ -171,7 +171,8 @@ vi.mock('@/background/handlers/account-sync-shared', async () => {
 
 import {
   handleIncrementalMemorySync,
-  handleSetSyncEnabled
+  handleSetSyncEnabled,
+  resetMemorySyncLifecycleForTests
 } from '@/background/handlers/account-sync-handler'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
@@ -187,6 +188,7 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    resetMemorySyncLifecycleForTests()
     vi.stubGlobal('chrome', { runtime: { id: 'ext-sync-runtime' } })
     syncPrefsState = { enabled: false }
     runtimeWrites = []

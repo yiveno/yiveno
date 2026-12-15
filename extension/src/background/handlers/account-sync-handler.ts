@@ -112,8 +112,51 @@ import {
   requireAccessToken
 } from '@/background/handlers/account-sync-shared'
 
-/** 增量同步互斥，避免闹钟与手动触发并发写。 */
-let incrementalSyncInFlight: Promise<RunIncrementalMemorySyncResponse> | null = null
+/**
+ * SET_SYNC_ENABLED 与增量共用串行队列（mutex / promise chain）。
+ * setEnabled 内部调增量走无锁版本，避免同队列死锁。
+ */
+let memorySyncLifecycleTail: Promise<unknown> = Promise.resolve()
+/** 代际：每次 setEnabled 递增；换绑/关闭后旧增量不得回写 runtime/水位。 */
+let memorySyncEnableEpoch = 0
+
+function enqueueMemorySyncLifecycle<T>(task: () => Promise<T>): Promise<T> {
+  const run = memorySyncLifecycleTail.then(task, task)
+  memorySyncLifecycleTail = run.then(
+    () => undefined,
+    () => undefined
+  )
+  return run
+}
+
+/** 测试用：重置串行队列与代际（勿用于生产路径）。 */
+export function resetMemorySyncLifecycleForTests(): void {
+  memorySyncLifecycleTail = Promise.resolve()
+  memorySyncEnableEpoch = 0
+}
+
+/** 增量结果回写前：绑定账号未变且代际仍有效。 */
+async function isMemorySyncGenerationValid(
+  accountIdAtStart: string,
+  epochAtStart: number
+): Promise<boolean> {
+  if (epochAtStart !== memorySyncEnableEpoch) {
+    return false
+  }
+  const binding = await getAccountBinding()
+  return Boolean(binding && binding.accountId === accountIdAtStart)
+}
+
+async function readSyncPrefsSafe(
+  fallbackEnabled: boolean
+): Promise<Awaited<ReturnType<typeof getSyncPrefs>>> {
+  try {
+    return await getSyncPrefs()
+  } catch (error) {
+    logger.warn('MemorySync', '读 syncPrefs 失败（兜底）', error)
+    return { enabled: fallbackEnabled }
+  }
+}
 
 /**
  * Worker pull 诚实归因：超压力点 / 分页条数不一致 → 专用 errorCode；其余走 fallback。
@@ -1006,11 +1049,27 @@ export async function handleSetMcpReadOnly(enabled: boolean): Promise<SetMcpRead
   }
 }
 
-/** SET_SYNC_ENABLED */
-export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEnabledResponse> {
+/** SET_SYNC_ENABLED：入队串行；与增量共用生命周期队列。 */
+export function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEnabledResponse> {
+  return enqueueMemorySyncLifecycle(() => handleSetSyncEnabledUnlocked(enabled))
+}
+
+/**
+ * SET_SYNC_ENABLED 无锁实现（已在串行队列内）。
+ * 开启：对齐提交前不写 enabled=true；提交点=对齐末尾 patch / 两边皆空显式 patch；
+ * 再挂 alarm，再跑增量（无锁版）。关闭：写 enabled=false 后清 alarm。
+ */
+async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEnabledResponse> {
   const startedAt = flowStart('MemorySync', 'SET_SYNC_ENABLED', { enabled })
-  /** 对齐已提交后：增量失败也保开；catch 不得再 failOpen。 */
+  /** 对齐已提交且 alarm 已挂：增量失败也保开；catch 不得再 failOpen。 */
   let alignmentCommitted = false
+  /** 已写 running：门禁阶段抛错不得污染 runtime。 */
+  let runtimeStarted = false
+  /** 增量已成功写 idle：后续抛错不得覆写 error。 */
+  let incrementalSucceeded = false
+  // 每次 setEnabled 递增代际，作废进行中旧增量的回写资格
+  memorySyncEnableEpoch += 1
+
   try {
     const binding = await getAccountBinding()
     if (!binding) {
@@ -1030,11 +1089,24 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
       }
     }
 
-    const syncPrefs = await patchSyncPrefs({ enabled })
-
     if (!enabled) {
-      // 关闭路径不写 runtime
-      await ensureMemoryCloudSyncAlarm(false)
+      // 关闭：先持久化 enabled=false；alarm 清失败则回滚，避免 SW 关 UI 开
+      const syncPrefs = await patchSyncPrefs({ enabled: false })
+      try {
+        await ensureMemoryCloudSyncAlarm(false)
+      } catch (alarmError) {
+        logger.warn('MemorySync', '关闭同步清 alarm 失败，回滚 enabled', alarmError)
+        try {
+          await patchSyncPrefs({ enabled: true })
+        } catch (rollbackError) {
+          logger.warn('MemorySync', '关闭同步回滚 enabled 失败', rollbackError)
+        }
+        return {
+          ok: false,
+          errorCode: 'SYNC_PREFS_UPDATE_FAILED',
+          ...(alarmError instanceof Error ? { error: alarmError.message } : {})
+        }
+      }
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, { enabled: false })
       return {
         ok: true,
@@ -1045,10 +1117,12 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
     }
 
     // 开启：对齐 + 紧跟增量共用同一 running 周期（中间不写 idle）
+    // 对齐提交前不写 enabled=true（SW 被杀时保持 false、alarm 不挂）
     await patchSyncRuntime({
       state: 'running',
       startedAt: new Date().toISOString()
     })
+    runtimeStarted = true
 
     // 对齐提交前失败 → failOpen：关回开关、清 alarm、runtime error
     const failOpen = async (
@@ -1057,7 +1131,7 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
     ): Promise<SetSyncEnabledResponse> => {
       await patchSyncPrefs({ enabled: false })
       await ensureMemoryCloudSyncAlarm(false)
-      await patchSyncRuntime({ state: 'error', lastErrorCode: errorCode })
+      await patchSyncRuntime({ state: 'error', lastErrorCode: errorCode }, { clearStartedAt: true })
       return {
         ok: false,
         errorCode,
@@ -1068,6 +1142,10 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
     const statusBefore = await handleGetSyncStatus()
     if (!statusBefore.ok) {
       return failOpen(statusBefore.errorCode, statusBefore.error)
+    }
+    // 远端未知不得误判两边皆空或本机盖云
+    if (statusBefore.remoteStatusUnknown) {
+      return failOpen('SYNC_STATUS_FAILED', 'remote_status_unknown')
     }
 
     if (statusBefore.localCount > 0 && statusBefore.remoteCount === 0) {
@@ -1085,17 +1163,18 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
       if (!merged.ok) {
         return failOpen(merged.errorCode, merged.error)
       }
+    } else {
+      // 两边皆空：确认后显式提交 enabled=true（对齐函数未跑，无末尾 patch）
+      await patchSyncPrefs({ enabled: true })
     }
-    // 两边皆空：跳过对齐，仍跑增量（零条目周期）写 lastCompletedAt
 
-    // 对齐已提交（或无需对齐）：挂 alarm，随后增量失败不得回滚开关
-    alignmentCommitted = true
+    // 先挂 alarm，成功后再置 alignmentCommitted；alarm 失败不得保开无 alarm
     await ensureMemoryCloudSyncAlarm(true)
+    alignmentCommitted = true
 
-    // 紧跟增量；runtime 由包装层收口（成功 idle+lastCompletedAt / 失败 error）
-    const incremental = await handleIncrementalMemorySync()
+    // 紧跟增量（无锁）；runtime 由包装层收口
+    const incremental = await handleIncrementalMemorySyncUnlocked()
     if (!incremental.ok) {
-      // 保开：对齐已完成；失败经 runtime 状态行呈现；SET_SYNC_ENABLED 仍 ok
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
         enabled: true,
         incrementalFailed: true,
@@ -1104,15 +1183,15 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
       const statusAfterFail = await handleGetSyncStatus()
       return {
         ok: true,
-        syncPrefs: await getSyncPrefs(),
+        syncPrefs: await readSyncPrefsSafe(true),
         localCount: statusAfterFail.ok ? statusAfterFail.localCount : 0,
         remoteCount: statusAfterFail.ok ? statusAfterFail.remoteCount : 0
       }
     }
+    incrementalSucceeded = true
 
     const status = await handleGetSyncStatus()
     if (!status.ok) {
-      // 增量已成功：保留 runtime idle+lastCompletedAt；计数 unknown，开关保持开
       flowOk('MemorySync', 'SET_SYNC_ENABLED', startedAt, {
         enabled: true,
         statusReadFailed: true,
@@ -1120,7 +1199,7 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
       })
       return {
         ok: true,
-        syncPrefs: await getSyncPrefs(),
+        syncPrefs: await readSyncPrefsSafe(true),
         localCount: 0,
         remoteCount: 0
       }
@@ -1134,41 +1213,56 @@ export async function handleSetSyncEnabled(enabled: boolean): Promise<SetSyncEna
 
     return {
       ok: true,
-      syncPrefs: await getSyncPrefs(),
+      syncPrefs: await readSyncPrefsSafe(true),
       localCount: status.localCount,
       remoteCount: status.remoteCount
     }
   } catch (error) {
     flowFail('MemorySync', 'SET_SYNC_ENABLED', startedAt, error)
+    if (incrementalSucceeded) {
+      // 增量已成功：保留 idle+lastCompletedAt；不得覆写 error
+      return {
+        ok: true,
+        syncPrefs: await readSyncPrefsSafe(true),
+        localCount: 0,
+        remoteCount: 0
+      }
+    }
     if (enabled && alignmentCommitted) {
-      // 对齐后异常：保开，runtime 标错；SET_SYNC_ENABLED 按开启成功返回
       try {
-        await patchSyncRuntime({
-          state: 'error',
-          lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
-        })
+        await patchSyncRuntime(
+          {
+            state: 'error',
+            lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
+          },
+          { clearStartedAt: true }
+        )
       } catch (runtimeError) {
         logger.warn('MemorySync', '对齐后异常写 runtime 失败', runtimeError)
       }
       return {
         ok: true,
-        syncPrefs: await getSyncPrefs(),
+        syncPrefs: await readSyncPrefsSafe(true),
         localCount: 0,
         remoteCount: 0
       }
     }
-    if (enabled && !alignmentCommitted) {
+    if (enabled && !alignmentCommitted && runtimeStarted) {
       try {
         await patchSyncPrefs({ enabled: false })
         await ensureMemoryCloudSyncAlarm(false)
-        await patchSyncRuntime({
-          state: 'error',
-          lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
-        })
+        await patchSyncRuntime(
+          {
+            state: 'error',
+            lastErrorCode: 'SYNC_PREFS_UPDATE_FAILED'
+          },
+          { clearStartedAt: true }
+        )
       } catch (rollbackError) {
         logger.warn('MemorySync', '对齐前提交失败回滚异常', rollbackError)
       }
     }
+    // 门禁读阶段（binding/Pro/privacy）抛错且尚未写 running：不污染 runtime
     return {
       ok: false,
       errorCode: 'SYNC_PREFS_UPDATE_FAILED',
@@ -1306,42 +1400,77 @@ async function loadLocalItemsForIncrementalSync(input: {
 }
 
 /**
- * 增量云同步：pull(since) → LWW 写入本机 → push 水位后变更。
- * 定时闹钟与设置「立即同步」/开启对齐后首轮共用；不走整侧 replace。
- * 运行态只在本包装层写：开跑 running；成功 idle+lastCompletedAt；失败 error（保留完成时间）。
- * inFlight 复用同一 Promise 时不重复写 running。
+ * 增量云同步入口：入队串行（与 setEnabled 共用队列）。
+ * 定时闹钟 / 手动「立即同步」/ 开启对齐后首轮均经此入口。
  */
-export async function handleIncrementalMemorySync(): Promise<RunIncrementalMemorySyncResponse> {
-  if (incrementalSyncInFlight) {
-    return incrementalSyncInFlight
+export function handleIncrementalMemorySync(): Promise<RunIncrementalMemorySyncResponse> {
+  return enqueueMemorySyncLifecycle(() => handleIncrementalMemorySyncUnlocked())
+}
+
+/**
+ * 增量无锁包装：写 running 前先查 binding + enabled；
+ * 落盘 runtime/水位前复查代际与绑定未变。
+ */
+async function handleIncrementalMemorySyncUnlocked(): Promise<RunIncrementalMemorySyncResponse> {
+  const bindingAtStart = await getAccountBinding()
+  if (!bindingAtStart) {
+    return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+  }
+  const prefsAtStart = await getSyncPrefs()
+  if (!prefsAtStart.enabled) {
+    // 关同步并发的 alarm：直接失败码，不写 runtime
+    return {
+      ok: false,
+      errorCode: 'SYNC_INCREMENTAL_FAILED',
+      error: 'sync_disabled'
+    }
   }
 
-  incrementalSyncInFlight = (async () => {
-    await patchSyncRuntime({
-      state: 'running',
-      startedAt: new Date().toISOString()
+  const accountIdAtStart = bindingAtStart.accountId
+  const epochAtStart = memorySyncEnableEpoch
+
+  await patchSyncRuntime({
+    state: 'running',
+    startedAt: new Date().toISOString()
+  })
+
+  try {
+    const result = await runIncrementalMemorySync({
+      accountIdAtStart,
+      epochAtStart
     })
-    try {
-      const result = await runIncrementalMemorySync()
-      if (result.ok) {
-        await patchSyncRuntime(
-          {
-            state: 'idle',
-            lastCompletedAt: new Date().toISOString()
-          },
-          { clearLastErrorCode: true, clearStartedAt: true }
-        )
-      } else {
-        await patchSyncRuntime(
-          {
-            state: 'error',
-            lastErrorCode: result.errorCode
-          },
-          { clearStartedAt: true }
-        )
+    if (!(await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart))) {
+      logger.info('MemorySync', '增量代际/绑定已失效，丢弃 runtime 回写', {
+        accountIdAtStart,
+        epochAtStart,
+        currentEpoch: memorySyncEnableEpoch
+      })
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: 'generation_invalidated'
       }
-      return result
-    } catch (error) {
+    }
+    if (result.ok) {
+      await patchSyncRuntime(
+        {
+          state: 'idle',
+          lastCompletedAt: new Date().toISOString()
+        },
+        { clearLastErrorCode: true, clearStartedAt: true }
+      )
+    } else {
+      await patchSyncRuntime(
+        {
+          state: 'error',
+          lastErrorCode: result.errorCode
+        },
+        { clearStartedAt: true }
+      )
+    }
+    return result
+  } catch (error) {
+    if (await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart)) {
       try {
         await patchSyncRuntime(
           {
@@ -1353,15 +1482,15 @@ export async function handleIncrementalMemorySync(): Promise<RunIncrementalMemor
       } catch (runtimeError) {
         logger.warn('MemorySync', '增量异常写 runtime 失败', runtimeError)
       }
-      throw error
     }
-  })().finally(() => {
-    incrementalSyncInFlight = null
-  })
-  return incrementalSyncInFlight
+    throw error
+  }
 }
 
-async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncResponse> {
+async function runIncrementalMemorySync(generation: {
+  accountIdAtStart: string
+  epochAtStart: number
+}): Promise<RunIncrementalMemorySyncResponse> {
   const startedAt = flowStart('MemorySync', 'INCREMENTAL_SYNC')
   try {
     if (!readBrowserOnline()) {
@@ -1384,6 +1513,17 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
         ok: false,
         errorCode: 'SYNC_INCREMENTAL_FAILED',
         error: 'sync_disabled'
+      }
+    }
+    if (binding.accountId !== generation.accountIdAtStart) {
+      flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
+        skipped: true,
+        reason: 'account_switched'
+      })
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: 'generation_invalidated'
       }
     }
 
@@ -1461,6 +1601,21 @@ async function runIncrementalMemorySync(): Promise<RunIncrementalMemorySyncRespo
             return maxPushed > now ? now : maxPushed
           })()
         : (syncPrefs.lastPushedAt ?? localLoadStartedAt)
+
+    // 水位回写前复查代际/绑定：账号切换后旧结果不得落盘
+    if (
+      !(await isMemorySyncGenerationValid(generation.accountIdAtStart, generation.epochAtStart))
+    ) {
+      logger.info('MemorySync', '增量水位回写前代际失效，丢弃', {
+        accountIdAtStart: generation.accountIdAtStart,
+        epochAtStart: generation.epochAtStart
+      })
+      return {
+        ok: false,
+        errorCode: 'SYNC_INCREMENTAL_FAILED',
+        error: 'generation_invalidated'
+      }
+    }
 
     await patchSyncPrefs({
       lastPulledAt: nextPulledAt,

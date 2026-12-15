@@ -244,12 +244,12 @@ button.settings-privacy-banner__link {
   cursor: default;
 }
 
-.settings-sync-status-row__refresh--spinning :deep(svg) {
+.settings-sync-status-row__refresh--spinning svg {
   animation: settings-sync-refresh-spin 1s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-sync-status-row__refresh--spinning :deep(svg) {
+  .settings-sync-status-row__refresh--spinning svg {
     animation: none;
   }
 }

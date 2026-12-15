@@ -110,6 +110,10 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
   getSyncPrefs: vi.fn(async () => ({ enabled: false }))
 }))
 
+vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
+  getPrivacyPrefs: vi.fn(async () => ({ noticeAckedVersion: 4 }))
+}))
+
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: vi.fn(async () => ({
     deviceToken: 'ydt_' + 'a'.repeat(64),
@@ -278,5 +282,96 @@ describe('handleSyncToggle 乐观翻转', () => {
     expect(api.syncEnabled.value).toBe(false)
     expect(setSyncEnabledMock).not.toHaveBeenCalled()
     expect(api.confirmDialogAction.value).toBe('privacy_sync')
+  })
+
+  it('晚到 status 响应不得覆盖 savingSync 期间的开关', async () => {
+    harness = mountPage()
+    const { api } = harness
+    await api.loadSyncContext()
+    api.subscriptionIsPro.value = true
+    api.privacyNoticeAcked.value = true
+    api.syncEnabled.value = false
+
+    let resolveStatus: (value: unknown) => void = () => undefined
+    fetchSyncStatusMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveStatus = resolve
+      })
+    )
+
+    const refreshPending = api.refreshSyncStatus()
+
+    let resolveEnable: (value: unknown) => void = () => undefined
+    setSyncEnabledMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveEnable = resolve
+      })
+    )
+    const togglePending = api.handleSyncToggle(true)
+    expect(api.syncEnabled.value).toBe(true)
+    expect(api.savingSync.value).toBe(true)
+
+    resolveStatus({
+      ok: true,
+      syncEnabled: false,
+      localCount: 0,
+      accountOwnerCount: 0,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      pendingPushCount: 0,
+      localSyncableCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+    })
+    await refreshPending
+    expect(api.syncEnabled.value).toBe(true)
+
+    resolveEnable({
+      ok: true,
+      syncPrefs: { enabled: true },
+      localCount: 0,
+      remoteCount: 0
+    })
+    fetchSyncStatusMock.mockResolvedValue({
+      ok: true,
+      syncEnabled: true,
+      localCount: 0,
+      accountOwnerCount: 0,
+      localProfileOwnerCount: 0,
+      remoteCount: 0,
+      pendingPushCount: 0,
+      localSyncableCount: 0,
+      localProfileSyncableCount: 0,
+      bookmarkNoteCount: 0,
+      localOnlyPreferenceCount: 0,
+      readyImageCount: 0,
+      hasClearableLocalResidue: false,
+      privacyNoticeAcked: true
+    })
+    await togglePending
+    expect(api.syncEnabled.value).toBe(true)
+  })
+
+  it('stale running 到点后 icon 停转（页内自愈）', async () => {
+    vi.useFakeTimers()
+    try {
+      harness = mountPage()
+      const { api } = harness
+      await api.loadSyncContext()
+
+      const startedAt = new Date(Date.now() - 5 * 60 * 1000 + 1000).toISOString()
+      api.syncRuntime.value = { state: 'running', startedAt }
+      api.syncRuntimeKnown.value = true
+      expect(api.syncIconSpinning.value).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(api.syncIconSpinning.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
