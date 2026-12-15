@@ -1251,9 +1251,6 @@
   "settings_account_plan": {
     "message": "Plan"
   },
-  "settings_account_plan_hint": {
-    "message": "See plan details and usage"
-  },
   "settings_account_plan_nav_aria": {
     "message": "$PLAN$. View usage",
     "placeholders": {
@@ -1423,7 +1420,8 @@
     "message": "Show related saved items after save"
   },
   "settings_toggle_capture_echo_hint": {
-    "message": "Saving may surface one related older item (7-day cooldown); off stops the popup."
+    "message": "Saving may surface one related older item; off stops the popup.",
+    "description": "UI string"
   },
   "settings_reminders_group_voice_notification": {
     "message": "Voice result alerts"
@@ -1432,7 +1430,8 @@
     "message": "System notifications for voice results"
   },
   "settings_toggle_voice_result_notification_hint": {
-    "message": "When off, system notifications stay silent; the in-page banner can still appear."
+    "message": "When off, system notifications stay silent.",
+    "description": "UI string"
   },
   "settings_toggle_voice_result_notification_disabled_reason": {
     "message": "Unavailable while the voice shortcut is off."
@@ -1445,9 +1444,6 @@
   },
   "settings_color_mode_label": {
     "message": "Color mode"
-  },
-  "settings_color_mode_hint": {
-    "message": "Match your system look, or keep light or dark fixed."
   },
   "settings_color_mode_system": {
     "message": "System"
@@ -1466,9 +1462,6 @@
   },
   "settings_accent_label": {
     "message": "Accent"
-  },
-  "settings_accent_hint": {
-    "message": "Used for highlights and selected controls."
   },
   "settings_accent_sage": {
     "message": "Sage"
@@ -1502,9 +1495,6 @@
   },
   "settings_language_system": {
     "message": "Match browser"
-  },
-  "settings_language_system_hint": {
-    "message": "Follows your browser language (Chinese browsers default to Simplified Chinese)."
   },
   "settings_language_en": {
     "message": "English"
@@ -1562,37 +1552,14 @@
     "message": "Fine-tune ranking from your confirmations"
   },
   "settings_data_outcome_soft_adjust_hint": {
-    "message": "Results you confirm rank higher next time; results you dismiss rank lower."
+    "message": "Confirmed results rank higher next time; dismissed ones rank lower.",
+    "description": "UI string"
   },
   "settings_dual_thread_local_learning_toggle": {
     "message": "Learn locally"
   },
-  "settings_dual_thread_local_learning_intro_1": {
-    "message": "Recording already happens: Yiveno already keeps a local log of your finding sessions (found or not, how long it took) — a 500-event rolling buffer, stored only on this device, never uploaded. This switch controls analysis, not recording."
-  },
-  "settings_dual_thread_local_learning_intro_2": {
-    "message": "When on: Yiveno analyzes those records on this device and shows you the summary — what was found, where it got stuck, how long it took."
-  },
-  "settings_dual_thread_local_learning_intro_3": {
-    "message": "Nothing leaves: the analysis runs entirely on this device."
-  },
-  "settings_dual_thread_local_learning_intro_4": {
-    "message": "Current limit: the summary is for display and research notes only; it does not yet change retrieval behavior. Turning it off stops the analysis; the local log is unaffected."
-  },
   "settings_dual_thread_contribute_toggle": {
     "message": "Contribute anonymous summaries"
-  },
-  "settings_dual_thread_contribute_intro_1": {
-    "message": "What is shared: only aggregated counts (how often things were found, failure-stage distribution, timing percentiles). No clue text, item content, titles, or links."
-  },
-  "settings_dual_thread_contribute_intro_2": {
-    "message": "Who receives it: only Yiveno's research endpoint, for studying human memory and retrieval. Never sold, never shared with third parties."
-  },
-  "settings_dual_thread_contribute_intro_3": {
-    "message": "Frequency: at most once a day; turning it off stops future uploads."
-  },
-  "settings_dual_thread_contribute_intro_4": {
-    "message": "Already shared: turning it off stops new uploads only. Use \"Delete contributed summaries\" below to remove what was already sent."
   },
   "settings_dual_thread_need_local_learning": {
     "message": "Turn on local learning first."
@@ -1716,7 +1683,8 @@
     "message": "Read-only MCP (beta)"
   },
   "settings_mcp_toggle_hint": {
-    "message": "External AI assistants can only read and look up items in your vault. They cannot change or delete anything."
+    "message": "External AI assistants can only read your vault—never change or delete.",
+    "description": "UI string"
   },
   "settings_mcp_remote_sync_failed": {
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
@@ -1797,7 +1765,8 @@
     "message": "Delete account"
   },
   "settings_privacy_delete_account_hint": {
-    "message": "Closes account and deletes cloud and local memories for this identity."
+    "message": "Closes this account and deletes cloud and local memories for this identity.",
+    "description": "UI string"
   },
   "settings_privacy_delete_account_action": {
     "message": "Delete"
@@ -1841,13 +1810,15 @@
     "message": "Enable AI assistance"
   },
   "settings_ai_toggle_hint": {
-    "message": "When off, Yiveno stops calling AI to understand clues and enrich content. Clue understanding falls back to local rules."
+    "message": "When off, clue understanding falls back to local rules—no cloud AI calls.",
+    "description": "UI string"
   },
   "settings_content_extract_toggle": {
     "message": "Summarize saved pages"
   },
   "settings_content_extract_toggle_hint": {
-    "message": "When you open a saved page, its text is sent to a cloud AI for a summary, saved as an excerpt. Turn off anytime; existing summaries stay."
+    "message": "Opening a saved page sends its text to cloud AI for a summary.",
+    "description": "UI string"
   },
   "settings_content_extract_ai_required_hint": {
     "message": "Turn on AI features first."
@@ -1862,7 +1833,8 @@
     "message": "Check saved links weekly"
   },
   "settings_link_sweep_toggle_hint": {
-    "message": "Checks saved links weekly. Dead links are only down-ranked, never deleted."
+    "message": "Dead links are only down-ranked—never deleted.",
+    "description": "UI string"
   },
   "settings_ai_model_note": {
     "message": "How requests are routed:"
@@ -1881,9 +1853,6 @@
   },
   "settings_toggle_selection_toolbar": {
     "message": "Selection menu"
-  },
-  "settings_toggle_selection_toolbar_hint": {
-    "message": "When you select text on a page, these actions can appear. Click a tag to show or hide it. Drag to reorder. Turn all off to close the menu."
   },
   "settings_selection_toolbar_actions_aria": {
     "message": "Selection menu actions"
@@ -1907,7 +1876,8 @@
     "message": "Opening…"
   },
   "settings_account_sign_in_hint": {
-    "message": "Not signed in. Sign in to manage sync and cloud memories."
+    "message": "Not signed in. Sign in to manage sync and cloud memories.",
+    "description": "UI string"
   },
   "account_identity_aria_free": {
     "message": "Free account; cloud sync is not included"
@@ -2643,7 +2613,8 @@
     "message": "Clear page preview cache"
   },
   "settings_media_clear_previews_hint": {
-    "message": "Removes rebuildable page screenshots only. Excerpt images stay until you delete those excerpts."
+    "message": "Removes rebuildable page screenshots only. Excerpt images stay until you delete those excerpts.",
+    "description": "UI string"
   },
   "settings_media_clear_previews_action": {
     "message": "Clear previews"
@@ -2655,7 +2626,8 @@
     "message": "Couldn’t clear page previews"
   },
   "settings_privacy_export_media_note": {
-    "message": "Backup JSON does not include image binaries. After restore, use Vault’s one-tap image repair (or later cloud sync) to bring images back."
+    "message": "Backup JSON does not include image binaries—repair images in Vault after restore.",
+    "description": "UI string"
   },
   "detail_title": {
     "message": "Excerpt detail"
@@ -3650,10 +3622,8 @@
     "message": "Opening…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "Turn on to bring all existing Chrome bookmarks into the vault on this device and keep following new ones. Bookmarks stay on this device and are never uploaded."
-  },
-  "settings_chrome_bookmark_sync_off_note": {
-    "message": "Turn off to keep bookmarks already in the vault and stop following Chrome changes."
+    "message": "Existing and new bookmarks enter the local vault on this device—local only, never uploaded.",
+    "description": "UI string"
   },
   "settings_toggle_chrome_bookmark_sync": {
     "message": "Follow Chrome bookmarks"
@@ -3969,7 +3939,8 @@
     "message": "Use my browsing habits"
   },
   "settings_behavior_toggle_hint": {
-    "message": "When this is on, I read URLs, visit counts, and timestamps from your Chrome history for the last 90 days. It stays on this device and helps me answer questions like “which site do I visit most?” and judge your preferences more accurately. You can turn it off or clear it anytime."
+    "message": "Reads Chrome history on this device only—never uploaded. Turn off or clear anytime.",
+    "description": "UI string"
   },
   "settings_behavior_off_status": {
     "message": "Off. Your browsing history isn’t read."
@@ -4014,7 +3985,8 @@
     "message": "Clear browsing activity data"
   },
   "settings_behavior_clear_hint": {
-    "message": "Removes local visit stats for this account on this device. Doesn’t change Chrome history."
+    "message": "Removes local visit stats for this account on this device. Doesn’t change Chrome history.",
+    "description": "UI string"
   },
   "settings_behavior_clear_action": {
     "message": "Clear activity data"
@@ -4435,7 +4407,8 @@
     "message": "Voice shortcut"
   },
   "settings_voice_recall_open_hint": {
-    "message": "Browser transcription; confident matches open automatically. Audio isn't sent to Yiveno."
+    "message": "Audio stays in the browser—never sent to Yiveno.",
+    "description": "UI string"
   },
   "common_cancel": {
     "message": "Cancel"
@@ -4519,7 +4492,8 @@
     "message": "Personalization"
   },
   "settings_personalization_intro": {
-    "message": "Write what matters to you, optionally bring in a summary from another AI, and review what Yiveno has learned on this device. This does not change how find works yet."
+    "message": "Does not change how find works yet—local notes and understanding only.",
+    "description": "UI string"
   },
   "settings_personalization_behavior_mirror": {
     "message": "Browsing habits"
@@ -4639,7 +4613,8 @@
     "message": "Clear all understanding"
   },
   "settings_personalization_clear_all_hint": {
-    "message": "Removes portrait facts on this device only. Your preference note and suppression rules stay."
+    "message": "Removes portrait facts on this device only. Preference note and suppression rules stay.",
+    "description": "UI string"
   },
   "settings_personalization_clear_all_confirm": {
     "message": "Yes, clear understanding"
@@ -4651,7 +4626,8 @@
     "message": "Export"
   },
   "settings_personalization_export_v2_hint": {
-    "message": "Markdown has your own words, four trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials—re-import the same JSON via Backup restore. Browsing habits stay out unless you check the box (domains only). Sensitive notes ask before download."
+    "message": "Sensitive notes ask before download. Browsing habits stay out unless you check the box.",
+    "description": "UI string"
   },
   "settings_personalization_export_behavior": {
     "message": "Include browsing habit domain summaries (no full URLs)"
@@ -5009,5 +4985,69 @@
   },
   "settings_data_clear_device_confirm_signed_in": {
     "message": "This permanently deletes excerpts, images, bookmark index, preferences, and behavior data stored by Yiveno on this device, and signs you out so sync can’t refill it. Cloud copies (if any) and Chrome bookmarks stay. Unsynced data cannot be restored. Continue?"
+  },
+  "app_info_tip_more": {
+    "message": "More information",
+    "description": "AppInfoTip icon aria-label"
+  },
+  "settings_chrome_bookmark_sync_tip": {
+    "message": "When on, all current bookmarks are imported, then new ones follow automatically. When off, bookmarks already in the vault stay; Chrome changes are no longer followed.",
+    "description": "UI string"
+  },
+  "settings_toggle_selection_toolbar_tip": {
+    "message": "Click a tag to show or hide it. Drag to reorder. Turn all off to close the menu.",
+    "description": "UI string"
+  },
+  "settings_voice_recall_open_tip": {
+    "message": "The browser transcribes speech. High-confidence matches can open automatically.",
+    "description": "UI string"
+  },
+  "settings_content_extract_toggle_tip": {
+    "message": "Turn off anytime; summaries already saved stay. Requires AI assistance on.",
+    "description": "UI string"
+  },
+  "settings_link_sweep_toggle_tip": {
+    "message": "Runs about once a week on saved links.",
+    "description": "UI string"
+  },
+  "settings_dual_thread_local_learning_hint": {
+    "message": "Analysis stays on this device; the find log is local-only and never uploaded.",
+    "description": "UI string"
+  },
+  "settings_dual_thread_local_learning_tip": {
+    "message": "Yiveno already keeps a local find-session log (rolling 500). This switch turns on-device analysis for display only—it does not change retrieval yet. Turning off stops analysis; the log stays.",
+    "description": "UI string"
+  },
+  "settings_dual_thread_contribute_hint": {
+    "message": "Only aggregated counts go to Yiveno research—never clue text, titles, or links.",
+    "description": "UI string"
+  },
+  "settings_dual_thread_contribute_tip": {
+    "message": "At most once a day. Turning off stops new uploads; use “Delete contributed summaries” to remove what was already sent. Never sold or shared with third parties.",
+    "description": "UI string"
+  },
+  "settings_behavior_toggle_tip": {
+    "message": "Uses URLs, visit counts, and timestamps from about the last 90 days to answer habit questions and sharpen preference judgment.",
+    "description": "UI string"
+  },
+  "settings_toggle_capture_echo_tip": {
+    "message": "Same item waits about 7 days before it can surface again.",
+    "description": "UI string"
+  },
+  "settings_toggle_voice_result_notification_tip": {
+    "message": "The in-page banner can still appear when voice results are on.",
+    "description": "UI string"
+  },
+  "settings_language_system_tip": {
+    "message": "Follows your browser language (Chinese browsers default to Simplified Chinese).",
+    "description": "UI string"
+  },
+  "settings_personalization_intro_tip": {
+    "message": "Write what matters, optionally import a summary from another AI, and review what Yiveno has learned on this device.",
+    "description": "UI string"
+  },
+  "settings_personalization_export_v2_tip": {
+    "message": "Markdown has your words, trust tiers with source dates, and a no-longer-current section. JSON keeps dual dates, tombstones, and denials—re-import via Backup restore. Checked browsing habits export domains only.",
+    "description": "UI string"
   }
 }

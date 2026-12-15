@@ -67,6 +67,7 @@ import AppButton from '@/infrastructure/ui/AppButton.vue'
 import AppButtonGroup from '@/infrastructure/ui/AppButtonGroup.vue'
 import AppCheckbox from '@/infrastructure/ui/AppCheckbox.vue'
 import AppFieldRow from '@/infrastructure/ui/AppFieldRow.vue'
+import AppInfoTip from '@/infrastructure/ui/AppInfoTip.vue'
 import AppIcon from '@/infrastructure/ui/icons/AppIcon.vue'
 import type { AppIconName } from '@/infrastructure/ui/icons/icon-paths'
 import AppIconButton from '@/infrastructure/ui/AppIconButton.vue'
@@ -937,7 +938,11 @@ function toggleExpiredUnderstanding(): void {
       </h2>
     </div>
     <p class="settings-section-copy settings-personalization-intro">
-      {{ t('settings_personalization_intro') }}
+      <span>{{ t('settings_personalization_intro') }}</span>
+      <AppInfoTip
+        :text="t('settings_personalization_intro_tip')"
+        :ariaLabel="t('app_info_tip_more')"
+      />
     </p>
 
     <div v-if="loadState === 'error'" class="settings-card-stack">
@@ -1323,8 +1328,14 @@ function toggleExpiredUnderstanding(): void {
             t('settings_personalization_block_export')
           }}</AppOutlinedGroupLabel>
           <div class="settings-group__card settings-personalization-card">
-            <p class="settings-field-row__hint settings-field-row__hint--block">
-              {{ t('settings_personalization_export_v2_hint') }}
+            <p
+              class="settings-field-row__hint settings-field-row__hint--block settings-personalization-export-lead"
+            >
+              <span>{{ t('settings_personalization_export_v2_hint') }}</span>
+              <AppInfoTip
+                :text="t('settings_personalization_export_v2_tip')"
+                :ariaLabel="t('app_info_tip_more')"
+              />
             </p>
             <AppFieldRow>
               <template #label>
@@ -1444,7 +1455,18 @@ function toggleExpiredUnderstanding(): void {
 
 <style scoped>
 .settings-personalization-intro {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
   margin-bottom: var(--space-md);
+}
+
+.settings-personalization-export-lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
 }
 
 .settings-personalization-notes-group {

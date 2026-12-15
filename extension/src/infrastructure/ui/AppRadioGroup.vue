@@ -6,12 +6,18 @@
  */
 import { computed, nextTick, ref, useId } from 'vue'
 
+import AppInfoTip from '@/infrastructure/ui/AppInfoTip.vue'
+
 export type AppRadioOption = {
   value: string
   label: string
   disabled?: boolean
-  /** 选项说明（可选） */
+  /** A 档可见说明（可选） */
   description?: string
+  /** B 档机制说明（label 后 info tip） */
+  infoTip?: string
+  /** info tip aria-label；有 infoTip 时必填 */
+  infoTipAriaLabel?: string
 }
 
 defineOptions({ name: 'AppRadioGroup' })
@@ -138,7 +144,14 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
         <span class="app-radio__dot-inner" />
       </span>
       <span class="app-radio__copy">
-        <span class="app-radio__label">{{ option.label }}</span>
+        <span class="app-radio__label-row">
+          <span class="app-radio__label">{{ option.label }}</span>
+          <AppInfoTip
+            v-if="option.infoTip && option.infoTipAriaLabel"
+            :text="option.infoTip"
+            :ariaLabel="option.infoTipAriaLabel"
+          />
+        </span>
         <span v-if="option.description" class="app-radio__description">{{
           option.description
         }}</span>
@@ -230,6 +243,13 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   gap: var(--space-2xs);
   min-width: 0;
   padding-top: 2px;
+}
+
+.app-radio__label-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
 }
 
 .app-radio__label {

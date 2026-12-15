@@ -538,7 +538,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
           <div class="settings-group__card">
             <AppFieldRow
               :label="t('settings_toggle_selection_toolbar')"
-              :hint="t('settings_toggle_selection_toolbar_hint')"
+              :info-tip="t('settings_toggle_selection_toolbar_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
             >
               <template #value>
                 <SelectionToolbarActionsEditor
@@ -564,12 +565,9 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
               :id="SETTINGS_HASH_CHROME_BOOKMARK_SYNC"
               :label="t('settings_toggle_chrome_bookmark_sync')"
               :hint="t('settings_chrome_bookmark_sync_intro')"
+              :info-tip="t('settings_chrome_bookmark_sync_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
             >
-              <template v-if="chromeBookmarkSyncEnabled" #extra-hint>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_chrome_bookmark_sync_off_note') }}
-                </p>
-              </template>
               <template #value>
                 <AppSwitch
                   :aria-label="t('settings_toggle_chrome_bookmark_sync')"
@@ -652,6 +650,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <AppFieldRow
               :label="t('settings_voice_recall_open_title')"
               :hint="t('settings_voice_recall_open_hint')"
+              :info-tip="t('settings_voice_recall_open_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
             >
               <template #value>
                 <AppSwitch
@@ -845,7 +845,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <AppFieldRow
               variant="nav"
               :label="t('settings_account_plan')"
-              :hint="t('settings_account_plan_hint')"
               :title="t('settings_tab_plan_usage')"
               :aria-label="planTierNavAria"
               @click="openSettingsSection('plan_usage')"
@@ -1529,6 +1528,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <AppFieldRow
               :label="t('settings_content_extract_toggle')"
               :hint="t('settings_content_extract_toggle_hint')"
+              :info-tip="t('settings_content_extract_toggle_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
             >
               <template #extra-hint>
                 <p v-if="!aiFeaturesEnabled" class="settings-field-row__hint" role="status">
@@ -1556,6 +1557,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <AppFieldRow
               :label="t('settings_link_sweep_toggle')"
               :hint="t('settings_link_sweep_toggle_hint')"
+              :info-tip="t('settings_link_sweep_toggle_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
             >
               <template #value>
                 <AppSwitch
@@ -1669,12 +1672,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
         <section class="settings-group" :aria-label="t('settings_mcp_toggle')">
           <div class="settings-group__card">
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">{{ t('settings_mcp_toggle') }}</p>
-                <p class="settings-field-row__hint">{{ t('settings_mcp_toggle_hint') }}</p>
-              </div>
-              <div class="settings-field-row__value">
+            <AppFieldRow :label="t('settings_mcp_toggle')" :hint="t('settings_mcp_toggle_hint')">
+              <template #value>
                 <AppSwitch
                   :model-value="mcpReadOnlyEnabled"
                   :busy="savingMcpReadOnly"
@@ -1682,8 +1681,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :aria-label="t('settings_mcp_toggle')"
                   @update:model-value="handleMcpReadOnlyToggle"
                 />
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
           </div>
         </section>
 
@@ -1695,16 +1694,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         >
           <AppOutlinedGroupLabel>{{ t('settings_data_group_adaptation') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">
-                  {{ t('settings_data_outcome_soft_adjust_toggle') }}
-                </p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_data_outcome_soft_adjust_hint') }}
-                </p>
-              </div>
-              <div class="settings-field-row__value">
+            <AppFieldRow
+              :label="t('settings_data_outcome_soft_adjust_toggle')"
+              :hint="t('settings_data_outcome_soft_adjust_hint')"
+            >
+              <template #value>
                 <AppSwitch
                   :model-value="recallOutcomePairSoftAdjustEnabled"
                   :busy="savingRecallOutcomeSoftAdjust"
@@ -1712,18 +1706,18 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :aria-label="t('settings_data_outcome_soft_adjust_toggle')"
                   @update:model-value="handleRecallOutcomePairSoftAdjustToggle"
                 />
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
 
             <!-- 暗线·本地学习（ADR-027） -->
             <div class="settings-dual-thread-block">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_dual_thread_local_learning_toggle') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow
+                :label="t('settings_dual_thread_local_learning_toggle')"
+                :hint="t('settings_dual_thread_local_learning_hint')"
+                :info-tip="t('settings_dual_thread_local_learning_tip')"
+                :info-tip-aria-label="t('app_info_tip_more')"
+              >
+                <template #value>
                   <AppSwitch
                     :model-value="dualThreadLocalLearningEnabled"
                     :busy="savingDualThreadLocalLearning"
@@ -1731,17 +1725,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :aria-label="t('settings_dual_thread_local_learning_toggle')"
                     @update:model-value="handleDualThreadLocalLearningToggle"
                   />
-                </div>
-              </div>
-              <ul
-                class="settings-dual-thread-intro"
-                :aria-label="t('settings_dual_thread_local_learning_toggle')"
-              >
-                <li>{{ t('settings_dual_thread_local_learning_intro_1') }}</li>
-                <li>{{ t('settings_dual_thread_local_learning_intro_2') }}</li>
-                <li>{{ t('settings_dual_thread_local_learning_intro_3') }}</li>
-                <li>{{ t('settings_dual_thread_local_learning_intro_4') }}</li>
-              </ul>
+                </template>
+              </AppFieldRow>
               <details v-if="dualThreadLocalLearningEnabled" class="settings-details">
                 <summary class="settings-details__summary">
                   <span class="settings-details__summary-label">
@@ -1867,13 +1852,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
 
             <!-- 暗线·贡献匿名汇总（ADR-027） -->
             <div class="settings-dual-thread-block">
-              <div class="settings-field-row">
-                <div class="settings-field-row__copy">
-                  <p class="settings-field-row__label">
-                    {{ t('settings_dual_thread_contribute_toggle') }}
-                  </p>
-                </div>
-                <div class="settings-field-row__value">
+              <AppFieldRow
+                :label="t('settings_dual_thread_contribute_toggle')"
+                :hint="t('settings_dual_thread_contribute_hint')"
+                :info-tip="t('settings_dual_thread_contribute_tip')"
+                :info-tip-aria-label="t('app_info_tip_more')"
+              >
+                <template #value>
                   <AppSwitch
                     :model-value="dualThreadContributeAggregatesEnabled"
                     :busy="savingDualThreadContribute"
@@ -1881,23 +1866,20 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     :aria-label="t('settings_dual_thread_contribute_toggle')"
                     @update:model-value="handleDualThreadContributeToggle"
                   />
-                </div>
-              </div>
-              <ul
-                class="settings-dual-thread-intro"
-                :aria-label="t('settings_dual_thread_contribute_toggle')"
-              >
-                <li>{{ t('settings_dual_thread_contribute_intro_1') }}</li>
-                <li>{{ t('settings_dual_thread_contribute_intro_2') }}</li>
-                <li>{{ t('settings_dual_thread_contribute_intro_3') }}</li>
-                <li>{{ t('settings_dual_thread_contribute_intro_4') }}</li>
-              </ul>
-              <p v-if="dualThreadContributeGateText" class="settings-field-row__hint" role="status">
-                {{ dualThreadContributeGateText }}
-              </p>
-              <p v-else class="settings-field-row__hint" role="status">
-                {{ dualThreadLastContributionText }}
-              </p>
+                </template>
+                <template #extra-hint>
+                  <p
+                    v-if="dualThreadContributeGateText"
+                    class="settings-field-row__hint"
+                    role="status"
+                  >
+                    {{ dualThreadContributeGateText }}
+                  </p>
+                  <p v-else class="settings-field-row__hint" role="status">
+                    {{ dualThreadLastContributionText }}
+                  </p>
+                </template>
+              </AppFieldRow>
               <div class="settings-field-row">
                 <div class="settings-field-row__copy">
                   <p class="settings-field-row__label">
@@ -1968,19 +1950,19 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         >
           <AppOutlinedGroupLabel>{{ t('settings_behavior_group_label') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
-            <div :id="SETTINGS_HASH_BEHAVIOR_IMPORT" class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">
-                  {{ t('settings_behavior_toggle_title') }}
-                </p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_behavior_toggle_hint') }}
-                </p>
+            <AppFieldRow
+              :id="SETTINGS_HASH_BEHAVIOR_IMPORT"
+              :label="t('settings_behavior_toggle_title')"
+              :hint="t('settings_behavior_toggle_hint')"
+              :info-tip="t('settings_behavior_toggle_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
+            >
+              <template #extra-hint>
                 <p v-if="behaviorImportStatusCopy" class="settings-field-row__hint" role="status">
                   {{ behaviorImportStatusCopy }}
                 </p>
-              </div>
-              <div class="settings-field-row__value">
+              </template>
+              <template #value>
                 <AppSwitch
                   :aria-label="t('settings_behavior_toggle_title')"
                   :model-value="behaviorHistoryEnabled"
@@ -1988,8 +1970,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :disabled="settingsState !== 'ready'"
                   @update:model-value="handleBehaviorHistoryToggle"
                 />
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
             <AppLinearProgress
               v-if="showBehaviorImportProgress"
               class="settings-long-running-progress"
@@ -1999,19 +1981,16 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 behaviorImportStatusCopy || t('settings_behavior_import_progress', ['0'])
               "
             />
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">
-                  {{ t('settings_behavior_clear_title') }}
-                </p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_behavior_clear_hint') }}
-                </p>
+            <AppFieldRow
+              :label="t('settings_behavior_clear_title')"
+              :hint="t('settings_behavior_clear_hint')"
+            >
+              <template #extra-hint>
                 <p v-if="behaviorClearDone" class="settings-field-row__hint" role="status">
                   {{ t('settings_behavior_clear_done') }}
                 </p>
-              </div>
-              <div class="settings-field-row__value">
+              </template>
+              <template #value>
                 <AppButton
                   type="button"
                   variant="tonal"
@@ -2021,8 +2000,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 >
                   {{ t('settings_behavior_clear_action') }}
                 </AppButton>
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
           </div>
         </section>
       </div>
@@ -2110,14 +2089,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 </div>
               </div>
             </div>
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">{{ t('settings_media_clear_previews') }}</p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_media_clear_previews_hint') }}
-                </p>
-              </div>
-              <div class="settings-field-row__value">
+            <AppFieldRow
+              :label="t('settings_media_clear_previews')"
+              :hint="t('settings_media_clear_previews_hint')"
+            >
+              <template #value>
                 <AppButton
                   type="button"
                   data-testid="settings-clear-page-previews"
@@ -2132,8 +2108,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 >
                   {{ t('settings_media_clear_previews_action') }}
                 </AppButton>
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
           </div>
         </section>
 
@@ -2143,14 +2119,11 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
         >
           <AppOutlinedGroupLabel>{{ t('settings_data_group_backup') }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">{{ t('settings_privacy_export') }}</p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_privacy_export_media_note') }}
-                </p>
-              </div>
-              <div class="settings-field-row__value">
+            <AppFieldRow
+              :label="t('settings_privacy_export')"
+              :hint="t('settings_privacy_export_media_note')"
+            >
+              <template #value>
                 <AppButton
                   type="button"
                   :busy="exportWorking"
@@ -2162,8 +2135,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 >
                   {{ t('settings_privacy_export_action') }}
                 </AppButton>
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
             <div class="settings-field-row">
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_privacy_restore') }}</p>
@@ -2387,7 +2360,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             <div class="settings-field-row settings-field-row--color-mode">
               <div class="settings-field-row__copy">
                 <p class="settings-field-row__label">{{ t('settings_color_mode_label') }}</p>
-                <p class="settings-field-row__hint">{{ t('settings_color_mode_hint') }}</p>
               </div>
               <SettingsColorModePicker
                 :model-value="colorModePreference"
@@ -2404,7 +2376,6 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <p id="settings-accent-field-label" class="settings-field-row__label">
                   {{ t('settings_accent_label') }}
                 </p>
-                <p class="settings-field-row__hint">{{ t('settings_accent_hint') }}</p>
               </div>
               <SettingsAccentPicker
                 :model-value="accentPreference"
@@ -2472,16 +2443,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             t('settings_reminders_group_capture_echo')
           }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">
-                  {{ t('settings_toggle_capture_echo') }}
-                </p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_toggle_capture_echo_hint') }}
-                </p>
-              </div>
-              <div class="settings-field-row__value">
+            <AppFieldRow
+              :label="t('settings_toggle_capture_echo')"
+              :hint="t('settings_toggle_capture_echo_hint')"
+              :info-tip="t('settings_toggle_capture_echo_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
+            >
+              <template #value>
                 <AppSwitch
                   :aria-label="t('settings_toggle_capture_echo')"
                   :model-value="captureEchoEnabled"
@@ -2489,8 +2457,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :disabled="settingsState !== 'ready'"
                   @update:model-value="handleCaptureEchoToggle"
                 />
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
           </div>
         </section>
 
@@ -2502,14 +2470,13 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
             t('settings_reminders_group_voice_notification')
           }}</AppOutlinedGroupLabel>
           <div class="settings-group__card">
-            <div class="settings-field-row">
-              <div class="settings-field-row__copy">
-                <p class="settings-field-row__label">
-                  {{ t('settings_toggle_voice_result_notification') }}
-                </p>
-                <p class="settings-field-row__hint">
-                  {{ t('settings_toggle_voice_result_notification_hint') }}
-                </p>
+            <AppFieldRow
+              :label="t('settings_toggle_voice_result_notification')"
+              :hint="t('settings_toggle_voice_result_notification_hint')"
+              :info-tip="t('settings_toggle_voice_result_notification_tip')"
+              :info-tip-aria-label="t('app_info_tip_more')"
+            >
+              <template #extra-hint>
                 <p v-if="!voiceRecallOpenEnabled" class="settings-field-row__hint" role="status">
                   {{ t('settings_toggle_voice_result_notification_disabled_reason') }}
                   <button
@@ -2520,8 +2487,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                     {{ t('settings_toggle_voice_result_notification_goto_shortcuts') }}
                   </button>
                 </p>
-              </div>
-              <div class="settings-field-row__value">
+              </template>
+              <template #value>
                 <AppSwitch
                   :aria-label="t('settings_toggle_voice_result_notification')"
                   :model-value="voiceResultNotificationEnabled"
@@ -2529,8 +2496,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                   :disabled="settingsState !== 'ready' || !voiceRecallOpenEnabled"
                   @update:model-value="handleVoiceResultNotificationToggle"
                 />
-              </div>
-            </div>
+              </template>
+            </AppFieldRow>
           </div>
         </section>
 
@@ -2584,7 +2551,8 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 {
                   value: 'system',
                   label: t('settings_language_system'),
-                  description: t('settings_language_system_hint')
+                  infoTip: t('settings_language_system_tip'),
+                  infoTipAriaLabel: t('app_info_tip_more')
                 },
                 { value: 'en', label: t('settings_language_en') },
                 { value: 'zh_CN', label: t('settings_language_zh_CN') }

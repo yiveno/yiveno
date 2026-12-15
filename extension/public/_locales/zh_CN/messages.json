@@ -1251,9 +1251,6 @@
   "settings_account_plan": {
     "message": "套餐"
   },
-  "settings_account_plan_hint": {
-    "message": "查看套餐与用量"
-  },
   "settings_account_plan_nav_aria": {
     "message": "$PLAN$，查看使用情况",
     "placeholders": {
@@ -1423,7 +1420,8 @@
     "message": "保存后提示相关旧存"
   },
   "settings_toggle_capture_echo_hint": {
-    "message": "保存后可能浮现一条相关旧存（同条 7 天冷却）；关掉则不再浮现。"
+    "message": "保存后可能浮现一条相关旧存；关掉则不再浮现。",
+    "description": "UI string"
   },
   "settings_reminders_group_voice_notification": {
     "message": "语音结果提醒"
@@ -1432,7 +1430,8 @@
     "message": "语音结果的系统通知"
   },
   "settings_toggle_voice_result_notification_hint": {
-    "message": "关掉后不再发系统通知；页内横幅仍可出现。"
+    "message": "关掉后不再发系统通知。",
+    "description": "UI string"
   },
   "settings_toggle_voice_result_notification_disabled_reason": {
     "message": "快捷键栏的语音总开关未开启时，本项不可用。"
@@ -1445,9 +1444,6 @@
   },
   "settings_color_mode_label": {
     "message": "颜色模式"
-  },
-  "settings_color_mode_hint": {
-    "message": "可跟随系统，或固定为浅色 / 深色。"
   },
   "settings_color_mode_system": {
     "message": "跟随系统"
@@ -1466,9 +1462,6 @@
   },
   "settings_accent_label": {
     "message": "强调色"
-  },
-  "settings_accent_hint": {
-    "message": "用在高亮和选中控件上。"
   },
   "settings_accent_sage": {
     "message": "鼠尾草"
@@ -1559,37 +1552,14 @@
     "message": "按你的确认记录微调排序"
   },
   "settings_data_outcome_soft_adjust_hint": {
-    "message": "你确认过的结果，下次排得更靠前；否认过的排得更靠后。"
+    "message": "确认过的下次更靠前；否认过的更靠后。",
+    "description": "UI string"
   },
   "settings_dual_thread_local_learning_toggle": {
     "message": "本地学习"
   },
-  "settings_dual_thread_local_learning_intro_1": {
-    "message": "记录一直都在：Yiveno 本来就在本机记录找东西的过程（找没找到、用了多久），500 条滚动，只存本机，从不上传。这个开关管的是分析，不是记录。"
-  },
-  "settings_dual_thread_local_learning_intro_2": {
-    "message": "开了之后：Yiveno 会在本机分析这些记录，汇总成“找没找到、哪一步卡住、用了多久”，在下方展示给你看。"
-  },
-  "settings_dual_thread_local_learning_intro_3": {
-    "message": "不上传：分析全在本机完成，什么都不离开你的浏览器。"
-  },
-  "settings_dual_thread_local_learning_intro_4": {
-    "message": "当前边界：汇总只用于展示与研究记录，暂不自动调整检索行为；关了就停止分析，记录本身不受影响。"
-  },
   "settings_dual_thread_contribute_toggle": {
     "message": "贡献匿名汇总"
-  },
-  "settings_dual_thread_contribute_intro_1": {
-    "message": "分享什么：只分享汇总后的计数（找没找到的次数、失败环节分布、耗时分位），不含你的线索原文、条目内容、标题、链接。"
-  },
-  "settings_dual_thread_contribute_intro_2": {
-    "message": "给谁：只发给 Yiveno 的研究接收端，用于研究人类记忆与提取机制；不出售，不给第三方。"
-  },
-  "settings_dual_thread_contribute_intro_3": {
-    "message": "频率：每天最多一次；关了就不再发。"
-  },
-  "settings_dual_thread_contribute_intro_4": {
-    "message": "已分享的：关开关只停新上传，已发出的汇总还在服务器上；用下方“删除已贡献的汇总”可以全部删除。"
   },
   "settings_dual_thread_need_local_learning": {
     "message": "请先开启本地学习，才能贡献汇总。"
@@ -1713,7 +1683,8 @@
     "message": "只读 MCP（beta）"
   },
   "settings_mcp_toggle_hint": {
-    "message": "外部 AI 助手只能读取、查阅你的金库，不能修改或删除任何内容。"
+    "message": "外部 AI 助手只能读金库，不能改或删。",
+    "description": "UI string"
   },
   "settings_mcp_remote_sync_failed": {
     "message": "无法将 MCP 开关同步到云端。本机设置已保存——联网后再试。"
@@ -1794,7 +1765,8 @@
     "message": "删除账号"
   },
   "settings_privacy_delete_account_hint": {
-    "message": "关闭账号，并删除此身份下的云端与本机记忆。"
+    "message": "关闭账号，并删除此身份下的云端与本机记忆。",
+    "description": "UI string"
   },
   "settings_privacy_delete_account_action": {
     "message": "删除"
@@ -1838,13 +1810,15 @@
     "message": "启用 AI 辅助"
   },
   "settings_ai_toggle_hint": {
-    "message": "关闭后不再调用 AI 理解线索与丰富内容；线索理解改回本地规则。"
+    "message": "关闭后线索理解改回本地规则，不再调用云端 AI。",
+    "description": "UI string"
   },
   "settings_content_extract_toggle": {
     "message": "提炼已保存页面"
   },
   "settings_content_extract_toggle_hint": {
-    "message": "打开已保存的页面时，正文会发送到云端 AI 提炼摘要并存为摘录。随时可关，已提炼的内容会保留。"
+    "message": "打开已存页面时，正文会发到云端 AI 提炼摘要。",
+    "description": "UI string"
   },
   "settings_content_extract_ai_required_hint": {
     "message": "须先开启 AI 功能。"
@@ -1859,7 +1833,8 @@
     "message": "每周检查已存链接"
   },
   "settings_link_sweep_toggle_hint": {
-    "message": "每周检查一次已存链接；失效链接只降权、不删除。"
+    "message": "失效链接只降权、不删除。",
+    "description": "UI string"
   },
   "settings_ai_model_note": {
     "message": "请求如何路由："
@@ -1878,9 +1853,6 @@
   },
   "settings_toggle_selection_toolbar": {
     "message": "划选菜单"
-  },
-  "settings_toggle_selection_toolbar_hint": {
-    "message": "选中网页文字时可弹出这些动作。点标签开或关；拖拽改顺序。全取消即关闭菜单。"
   },
   "settings_selection_toolbar_actions_aria": {
     "message": "划选菜单动作"
@@ -1904,7 +1876,8 @@
     "message": "正在打开…"
   },
   "settings_account_sign_in_hint": {
-    "message": "未登录。登录后可管理同步与云端记忆。"
+    "message": "未登录。登录后可管理同步与云端记忆。",
+    "description": "UI string"
   },
   "account_identity_aria_free": {
     "message": "Free 账号，云同步未开通"
@@ -2640,7 +2613,8 @@
     "message": "清理页面预览缓存"
   },
   "settings_media_clear_previews_hint": {
-    "message": "只清可重建的页面截图。摘录图片不会删；要清图请逐条删摘录。"
+    "message": "只清可重建的页面截图。摘录图片不会删；要清图请逐条删摘录。",
+    "description": "UI string"
   },
   "settings_media_clear_previews_action": {
     "message": "清理预览"
@@ -2652,7 +2626,8 @@
     "message": "清理页面预览失败"
   },
   "settings_privacy_export_media_note": {
-    "message": "备份 JSON 不含图片二进制。恢复后请在 Vault 用一键修复（或之后的云同步）把图再抓回来。"
+    "message": "备份 JSON 不含图片二进制；恢复后请在金库修复图片。",
+    "description": "UI string"
   },
   "detail_title": {
     "message": "摘录详情"
@@ -3634,9 +3609,6 @@
   "command_shortcut_unset": {
     "message": "未设置"
   },
-  "settings_language_system_hint": {
-    "message": "跟随浏览器语言（中文浏览器默认简体中文）。"
-  },
   "getting_started_consent_detail_what": {
     "message": "Yiveno 会读取你的 Chrome 书签（标题、网址、文件夹）进入这台设备上的本机库，之后新增的也会跟着进来。"
   },
@@ -3650,10 +3622,8 @@
     "message": "正在打开…"
   },
   "settings_chrome_bookmark_sync_intro": {
-    "message": "开启后，现有 Chrome 书签会全部进入这台设备上的本机库，之后新增的也会跟着进来。书签只存在这台设备上，不上传。"
-  },
-  "settings_chrome_bookmark_sync_off_note": {
-    "message": "关闭后，已入库的书签会保留，但不再跟随 Chrome 的变更。"
+    "message": "现有和新增书签进入本机库，只存本机、不上传。",
+    "description": "UI string"
   },
   "settings_toggle_chrome_bookmark_sync": {
     "message": "跟随 Chrome 书签"
@@ -3969,7 +3939,8 @@
     "message": "参考浏览习惯"
   },
   "settings_behavior_toggle_hint": {
-    "message": "开启后，我会读取 Chrome 过去 90 天浏览记录里的网址、访问次数和时间戳，只存在这台设备上，用来更准地回答「我最常看哪个网站」这类问题，也让画像里的偏好判断更有依据。随时可以关掉或清除。"
+    "message": "只在本机读 Chrome 浏览记录，不上传。随时可关或清除。",
+    "description": "UI string"
   },
   "settings_behavior_off_status": {
     "message": "已关闭，不会读取浏览记录。"
@@ -4014,7 +3985,8 @@
     "message": "清除行为数据"
   },
   "settings_behavior_clear_hint": {
-    "message": "只删本机这个账号下的访问统计，不会改 Chrome 浏览记录。"
+    "message": "只删本机这个账号下的访问统计，不会改 Chrome 浏览记录。",
+    "description": "UI string"
   },
   "settings_behavior_clear_action": {
     "message": "清除行为数据"
@@ -4435,7 +4407,8 @@
     "message": "语音快捷键"
   },
   "settings_voice_recall_open_hint": {
-    "message": "由浏览器转写，高置信时直接打开；音频不发给 Yiveno。"
+    "message": "音频留在浏览器，不发给 Yiveno。",
+    "description": "UI string"
   },
   "common_cancel": {
     "message": "取消"
@@ -4519,7 +4492,8 @@
     "message": "偏好与了解"
   },
   "settings_personalization_intro": {
-    "message": "写下对你重要的事，需要时从其他 AI 导入一份摘要，并查看本机 Yiveno 了解到的内容。目前还不会改变找东西的结果。"
+    "message": "目前还不会改变找东西的结果；只留本机偏好与了解。",
+    "description": "UI string"
   },
   "settings_personalization_behavior_mirror": {
     "message": "浏览习惯"
@@ -4639,7 +4613,8 @@
     "message": "清除全部了解"
   },
   "settings_personalization_clear_all_hint": {
-    "message": "只清除本机了解清单。偏好原文与抑制规则保留。"
+    "message": "只清除本机了解清单。偏好原文与抑制规则保留。",
+    "description": "UI string"
   },
   "settings_personalization_clear_all_confirm": {
     "message": "确认清除了解"
@@ -4651,7 +4626,8 @@
     "message": "导出"
   },
   "settings_personalization_export_v2_hint": {
-    "message": "Markdown 含亲写原文、了解四档与来源日期、已失效分区。JSON 含双时间、墓碑和否定证据，可经数据管理 Backup 恢复回导入。浏览习惯默认不导出，勾选后只含域名汇总。敏感条目会先问你再下载。"
+    "message": "敏感条目会先问再下载。浏览习惯默认不导出，勾选后才带上。",
+    "description": "UI string"
   },
   "settings_personalization_export_behavior": {
     "message": "包含浏览习惯的域名汇总（不含完整网址）"
@@ -5009,5 +4985,69 @@
   },
   "settings_data_clear_device_confirm_signed_in": {
     "message": "将永久删除本机由 Yiveno 保存的摘录、图片、书签索引、偏好与行为数据，并同时退出登录以免同步回灌。云端副本（如有）与 Chrome 书签本体不动。未同步内容无法恢复。继续？"
+  },
+  "app_info_tip_more": {
+    "message": "更多说明",
+    "description": "AppInfoTip icon aria-label"
+  },
+  "settings_chrome_bookmark_sync_tip": {
+    "message": "开启后现有书签全部入库，之后新增自动跟随。关闭后已入库书签保留，不再跟随 Chrome 变更。",
+    "description": "UI string"
+  },
+  "settings_toggle_selection_toolbar_tip": {
+    "message": "点标签开或关；拖拽改顺序。全取消即关闭菜单。",
+    "description": "UI string"
+  },
+  "settings_voice_recall_open_tip": {
+    "message": "由浏览器转写；高置信匹配时可直接打开。",
+    "description": "UI string"
+  },
+  "settings_content_extract_toggle_tip": {
+    "message": "随时可关；已提炼的摘要会保留。须先开启 AI 功能。",
+    "description": "UI string"
+  },
+  "settings_link_sweep_toggle_tip": {
+    "message": "大约每周检查一次已存链接。",
+    "description": "UI string"
+  },
+  "settings_dual_thread_local_learning_hint": {
+    "message": "分析只在本机；找东西记录只存本机、从不上传。",
+    "description": "UI string"
+  },
+  "settings_dual_thread_local_learning_tip": {
+    "message": "本机本来就有找东西过程记录（500 条滚动）。此开关打开本机分析并展示汇总，暂不改检索。关掉只停分析，记录保留。",
+    "description": "UI string"
+  },
+  "settings_dual_thread_contribute_hint": {
+    "message": "只把汇总计数发给 Yiveno 研究端，不含线索原文、标题、链接。",
+    "description": "UI string"
+  },
+  "settings_dual_thread_contribute_tip": {
+    "message": "每天最多一次。关掉只停新上传；已发出的用「删除已贡献的汇总」清掉。不出售、不给第三方。",
+    "description": "UI string"
+  },
+  "settings_behavior_toggle_tip": {
+    "message": "用大约过去 90 天的网址、访问次数与时间戳，回答习惯类问题并加强偏好判断。",
+    "description": "UI string"
+  },
+  "settings_toggle_capture_echo_tip": {
+    "message": "同一条大约 7 天冷却后才可能再浮现。",
+    "description": "UI string"
+  },
+  "settings_toggle_voice_result_notification_tip": {
+    "message": "页内横幅在语音结果开启时仍可出现。",
+    "description": "UI string"
+  },
+  "settings_language_system_tip": {
+    "message": "跟随浏览器语言（中文浏览器默认简体中文）。",
+    "description": "UI string"
+  },
+  "settings_personalization_intro_tip": {
+    "message": "写下对你重要的事，需要时可从其他 AI 导入摘要，并查看本机了解到的内容。",
+    "description": "UI string"
+  },
+  "settings_personalization_export_v2_tip": {
+    "message": "Markdown 含亲写原文、了解分档与来源日期、已失效分区。JSON 含双时间、墓碑和否定证据，可经数据管理 Backup 恢复。勾选浏览习惯时只导出域名汇总。",
+    "description": "UI string"
   }
 }

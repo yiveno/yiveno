@@ -14,6 +14,8 @@ type MountResult = {
 function mountRow(options: {
   label?: string
   hint?: string
+  infoTip?: string
+  infoTipAriaLabel?: string
   variant?: 'default' | 'nav'
   tone?: 'default' | 'danger'
   valueText?: string
@@ -24,6 +26,8 @@ function mountRow(options: {
   const props: {
     label: string
     hint?: string
+    infoTip?: string
+    infoTipAriaLabel?: string
     variant: 'default' | 'nav'
     tone: 'default' | 'danger'
     ariaLabel?: string
@@ -35,6 +39,12 @@ function mountRow(options: {
   }
   if (options.hint !== undefined) {
     props.hint = options.hint
+  }
+  if (options.infoTip !== undefined) {
+    props.infoTip = options.infoTip
+  }
+  if (options.infoTipAriaLabel !== undefined) {
+    props.infoTipAriaLabel = options.infoTipAriaLabel
   }
   if (options.variant === 'nav') {
     props.ariaLabel = options.label ?? 'Title'
@@ -116,5 +126,20 @@ describe('AppFieldRow 行为', () => {
     mounts.push(m)
     await nextTick()
     expect(m.root.querySelector('.settings-field-row--danger')).toBeTruthy()
+  })
+
+  it('infoTip 在 label 后挂 AppInfoTip，hint 仍可见', async () => {
+    const m = mountRow({
+      label: 'Follow bookmarks',
+      hint: 'Local only, never uploaded.',
+      infoTip: 'When on, import then follow. When off, keep imported.',
+      infoTipAriaLabel: 'More information'
+    })
+    mounts.push(m)
+    await nextTick()
+    expect(m.root.querySelector('.settings-field-row__hint')!.textContent).toContain('Local only')
+    const tip = m.root.querySelector('.app-info-tip__trigger') as HTMLButtonElement
+    expect(tip).toBeTruthy()
+    expect(tip.getAttribute('aria-label')).toBe('More information')
   })
 })

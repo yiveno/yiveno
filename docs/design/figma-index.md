@@ -65,6 +65,7 @@ downstream:
 | `AppAnimatedNumber`                                                                                                                                                      | `…/AppAnimatedNumber.vue`                                          |
 | `AppPageHeader`                                                                                                                                                          | `…/AppPageHeader.vue`                                              |
 | `AppHoverTip`                                                                                                                                                            | `…/AppHoverTip.vue`                                                |
+| `AppInfoTip`                                                                                                                                                             | `…/AppInfoTip.vue`（label 旁 B 档机制说明）                        |
 | `AppMenuButton`                                                                                                                                                          | `…/AppMenuButton.vue`                                              |
 | 未移植（仍以代码为准）：`AppToastHost`（宿主壳）、`AppVaultItemFavicon`、全量 `AppIcon` 闭集。`DetailExportBar` / `DetailExportBarDock` 已随 Side Panel 只找不导出下线。 |
 

@@ -1,4 +1,4 @@
-# Yiveno 设计标准 v1.72
+# Yiveno 设计标准 v1.73
 
 | 项                      | 内容                                                                                                                                                                   |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -976,7 +976,8 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | **AppRadioGroup**（批 **2B** 已落地）      | 原生 radio 同 `name` + 自绘圆点；方向键切换并同步 focus；禁业务手写 `role=radio`（ColorMode 卡面归 3A）                                                                                                              | 未选                          | —                                                                 | —                                                      | 组/项 disabled → `--disabled-filter`                                     | —                                   | dot focus-ring            | checked                       |
 | **AppSelect**（**暂缓** · 批 **2B** 裁决） | **暂缓理由：** 现行下拉消费方为 `AppMenuButton`（命令菜单）与 `SettingsAccentPicker`（色点 listbox），**无**表单「选一个值」语义的真实消费方；待出现再建模，与菜单分责                                               | 无值占位                      | —                                                                 | 字段错误                                               | disabled → `--disabled-filter`                                           | —                                   | focus-ring                | 展开/选中项                   |
 | **AppMenuButton**                          | 触发器圆角 `--radius`（批 **2C**）；`filled` / `tonal` / `outlined` / `text`；菜单项 `--radius-sm`；面板 `--radius`                                                                                                  | 无项不挂                      | —                                                                 | —                                                      | disabled → `--disabled-filter`（对齐 AppButton；**取代**中性 chrome）    | **点击 / 键盘**展开（禁悬停预展开） | 键盘箭头/Esc              | `aria-expanded`               |
-| **AppFieldRow**（批 **2B** 已落地）        | 左 copy（标题+说明）/ 右 value；`variant=nav` **整行** button 热区 + 可选右侧 value + `chevron_right`；类名兼容 `settings-field-row*`                                                                                | 无控件值                      | 数值位占位                                                        | 行内错误文案                                           | 控件 disabled                                                            | nav：整行 hover                     | nav：整行 focus-ring      | —                             |
+| **AppFieldRow**（批 **2B** 已落地）        | 左 copy（标题+说明）/ 右 value；可选 `infoTip`→label 后 `AppInfoTip`（§7.1 B 档）；`variant=nav` **整行** button 热区 + 可选右侧 value + `chevron_right`；类名兼容 `settings-field-row*`                             | 无控件值                      | 数值位占位                                                        | 行内错误文案                                           | 控件 disabled                                                            | nav：整行 hover                     | nav：整行 focus-ring      | —                             |
+| **AppInfoTip**（v1.73）                    | Lucide `info` 14px；常态 muted / hover·focus accent；无圆底；Teleport overlay tooltip；hover 短延迟 + focus + 点击切换；Esc 关；`aria-describedby`                                                                   | 无 `text` 不挂                | —                                                                 | —                                                      | —                                                                        | 显 tip                              | 显 tip                    | 点击钉住                      |
 | **AppVaultItemCard / RecallResultCard**    | Vault：行高 71、圆角 `--radius-lg`、边 `--border`；Recall：底 `--surface-white`/`card`、同 hover chrome                                                                                                              | 列表空走 `AppEmptyState`      | 镜像骨架 / 刷新遮罩（§6.2.5/11）                                  | —                                                      | Vault 多选时行操作隐藏；Recall 无多选                                    | 列表卡 attention / 结果卡 chrome    | 键盘选中 accent 描边      | Top Pick wash；Vault 多选角标 |
 | **AppModal / AppConfirmModal**             | 遮罩 `--overlay-scrim`；Teleport→`body`；顶偏移固定定位（禁整页垂直居中）；面板 `--surface-card`、圆角 `--radius-lg`；sm 420 / md 520；`closeOnBackdrop` 默认 false；`showCloseButton` 默认 false（opt-in 右上角 X） | —                             | `loading` 禁关（含 X）                                            | `#error` `role=alert`                                  | —                                                                        | —                                   | 焦点陷阱；危险初焦取消    | —                             |
 | **AppToast**                               | raised 底、圆角 `--radius-lg`、图标 18、关钮 40×40、`pointer-events: auto`；Host **不**重复 `aria-live`                                                                                                              | —                             | —                                                                 | tone=error → `role=alert`                              | —                                                                        | pointerenter 停表（批 **2C**）      | focusin 停表（批 **2C**） | —                             |
@@ -1039,6 +1040,30 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 | Closest matches — you pick             | 99% confidence / 神谕单答   |
 | Save first. Organize later — or never. | 自动整理一切                |
 | Your memories are yours.               | 企业级安全徽章墙（无依据）  |
+
+### 7.1 控件说明三档（Normative · v1.73）
+
+**目标：** 页面简洁与机制细节共存。适用范围 = Settings / Getting Started / Side Panel / Vault / Detail 等处**控件 label 下的静态说明小字**（开关行、字段行、分组说明）。**不**覆盖：动态状态/错误、空状态、弹窗后果文案、定价页、onboarding 主叙事、按钮自身 tooltip。
+
+**判定顺序（先到先得）：**
+
+1. **A 必须可见** — 影响决策的后果：隐私/数据去向、不可逆、开关开或关会发生什么、付费/配额后果。压缩为**一行**可见小字（窄宽自然换行可接受，不写两句以上）。**禁止**把 A 档藏进 tooltip。
+2. **B 进 tooltip** — 机制细节：如何工作、频率、边界、例外。label 后挂 **info icon**，由 `AppInfoTip` 承载；**不**与 A 档可见小字重复。
+3. **C 直接删** — 标题已说清、与相邻文案重复、或无信息量的提醒。删文案并清死 i18n 键。
+
+拿不准 A/B → **按 A**（后果可见优先）。
+
+**AppInfoTip / info icon（Normative）：**
+
+| 项   | 要求                                                                                                                             |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 组件 | 共享原语 `AppInfoTip`（`infrastructure/ui/`）；禁止各页自造气泡                                                                  |
+| 位置 | **紧跟 label 后**（`AppFieldRow` / `AppRadioGroup` option 等）                                                                   |
+| 图标 | Lucide `info`；小尺寸（约 14px）；常态 muted，hover/focus → accent；**无圆形底**（对齐 icon 去圆标准）；不与开关等主控件抢注意力 |
+| 可达 | 三路：hover（短延迟防误触）· 键盘 focus · 点击切换；**Esc** 关闭；`aria-describedby` 关联；icon 有 `aria-label`                  |
+| 浮层 | 纯文本、限宽换行；视口边缘自动翻转不溢出；**overlay**（Teleport/fixed），出现/消失不引起布局偏移                                 |
+
+同一行可同时有 A 可见小字与 B tooltip；info icon 仍在 label 后。
 
 **预留翻牌句（未启用 · 后手 · ADR-012）：** _Why should things just be things?_ ——视发展再定；不得升为当前官网/物料主句，直至产品文档明确启用。可以 ≠ 必须。
 
@@ -1109,6 +1134,7 @@ Yiveno 追求**长期维护与品牌特色**，不以「标准组件库快速上
 
 | 版本   | 日期       | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.73  | 2026-12-16 | **控件说明三档：** 新增 §7.1（A 可见后果 / B `AppInfoTip` 机制 / C 删除）；判定顺序；info icon + tooltip 可达与 overlay 规范；A 档不得藏进 tooltip                                                                                                                                                                                                                                                                                                       |
 | v1.72  | 2026-12-15 | **外跳示意：** 新增 §6.2.13；扩展离开本面开 `chrome://` / 官网信息计费 / Dodo portal 须 `open_in_new`（文后）或整行 `arrow_up_right`；豁免内容主打开、扩展互跳、句中内联、登录主 CTA、隐式打开、错误重试等                                                                                                                                                                                                                                               |
 | v1.71  | 2026-12-15 | **错误/失败提示不预留恒高槽：** §5.6 规则 5 补句；Settings 分区顶 `.settings-section-error-slot` 无错误零高、有错误按内容顶开（`aria-live` 保留）；§5.6.1 DEF-02 + CLS 契约同步                                                                                                                                                                                                                                                                          |
 | v1.70  | 2026-12-15 | **Settings 同步卡 Pro 提示：** 去掉卡内第二行 `.settings-sync-status-line`；已登录非 Pro 时提示改挂开关外包 `title`（兼 `aria-label`）；§5.6.1 DEF-07 + CLS 契约同步                                                                                                                                                                                                                                                                                     |
