@@ -20,9 +20,10 @@ export async function getDeviceSession(): Promise<DeviceSession | null> {
   return readChromeStorageLocal(DEVICE_SESSION_STORAGE_KEY, DeviceSessionSchema)
 }
 
-/** 写入设备会话。 */
+/** 写入设备会话（剥离 preferredName：称呼走独立信封）。 */
 export async function setDeviceSession(session: DeviceSession): Promise<void> {
-  const parsed = DeviceSessionSchema.parse(session)
+  const { preferredName: _ignored, ...rest } = session
+  const parsed = DeviceSessionSchema.parse(rest)
   await writeChromeStorageLocal(DEVICE_SESSION_STORAGE_KEY, parsed)
 }
 

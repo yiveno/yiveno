@@ -17,8 +17,8 @@ export const DeviceSessionSchema = z.object({
   avatarUrl: z.url().optional(),
   displayName: z.string().optional(),
   /**
-   * 账号称呼缓存（profiles.preferred_name）。
-   * 权威在云端；本机仅缓存供问候 / 设置首帧；空=无称呼。
+   * @deprecated Batch 1A：称呼已迁 `yiveno.data.account.preferred_name` 信封。
+   * 读路径兼容旧落盘；写路径须剥离，device_session 只保留凭证字段。
    */
   preferredName: z.string().optional(),
   /** 本机写入该会话的时间（ISO） */

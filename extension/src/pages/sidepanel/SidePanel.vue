@@ -62,7 +62,6 @@ import {
 } from '@/infrastructure/messaging/background-client'
 import { DEVICE_SESSION_STORAGE_KEY } from '@/core/identity/device-session'
 import { normalizePreferredName } from '@/core/identity/preferred-name'
-import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import {
   clearSignOutRemapNotice,
   readSignOutRemapNotice,
@@ -227,13 +226,14 @@ const lastSentClue = ref('')
 /** 本地称呼（preferredName）；空则问候仅时段，禁止用账号名/用户名兜底。 */
 const preferredName = ref('')
 /**
- * 本机 device_session 称呼快照 → 首帧定态（拓扑可定）；
+ * 本机称呼信封 → 首帧定态（拓扑可定；零网络）；
  * 与远端不一致时由 loadPreferredName 明确更正，禁止空串冒充「未设置」。
  */
 async function hydratePreferredNameFromLocalSnapshot(): Promise<void> {
   try {
-    const session = await getDeviceSession()
-    preferredName.value = normalizePreferredName(session?.preferredName ?? '')
+    const { getPreferredNameSnapshot } =
+      await import('@/infrastructure/data-service/account-context-service')
+    preferredName.value = normalizePreferredName(await getPreferredNameSnapshot())
   } catch {
     // 忽略：快照失败不挡主路径；后续 loadPreferredName 更正
   }

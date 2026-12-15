@@ -93,7 +93,28 @@ export async function isProActiveFromSnapshot(): Promise<boolean> {
 
   if (!isSubscriptionSnapshotFresh(snapshot)) {
     try {
-      snapshot = await refreshSubscriptionSnapshot({ force: true })
+      // 敏感门禁：不认 maxStale 旧值；经 account.context 强制刷新（闭集 reason）
+      // 动态 import：避免与 account-context-service 顶层循环依赖（infrastructure，非 SW 禁动态 import 面）
+      const { resolveAccountContext } =
+        await import('@/infrastructure/data-service/account-context-service')
+      const resolved = await resolveAccountContext({
+        force: true,
+        forceReason: 'sensitive_gate_check',
+        hasVisibleSubscriber: false
+      })
+      const sub = resolved.data.subscription
+      if (!sub) {
+        return false
+      }
+      snapshot = {
+        isPro: sub.isPro,
+        tier: sub.tier,
+        status: sub.status,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+        fetchedAt: new Date(resolved.envelope.fetchedAtMs).toISOString(),
+        planId: sub.planId ?? null
+      }
     } catch {
       return false
     }
@@ -255,7 +276,8 @@ async function doRefreshSubscriptionSnapshot(options?: {
   if (!binding || !accessToken) {
     const free = createFreeSubscriptionSnapshot()
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot', sessionCtx)) {
-      return resolveAfterStaleDiscard('signed_out_path')
+      // 未登录路径写前失效：禁止读回旧 Pro / 旧账号快照
+      return resolveAfterStaleDiscard('signed_out_path', { allowExistingSnapshot: false })
     }
     await setSubscriptionSnapshot(free)
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot_post_write', sessionCtx)) {
@@ -293,7 +315,8 @@ async function doRefreshSubscriptionSnapshot(options?: {
   } catch (error) {
     flowFail('Subscription', '刷新订阅快照', startedAt, error)
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot_error', sessionCtx)) {
-      return resolveAfterStaleDiscard('error_path')
+      // 错误回落路径失效：禁止读回旧账号快照冒充当前代际
+      return resolveAfterStaleDiscard('error_path', { allowExistingSnapshot: false })
     }
     const existing = await getSubscriptionSnapshot()
     if (existing) {

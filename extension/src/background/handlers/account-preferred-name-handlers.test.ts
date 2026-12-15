@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getDeviceSessionMock = vi.hoisted(() => vi.fn())
-const setDeviceSessionMock = vi.hoisted(() => vi.fn())
 const getWorkerApiAccessTokenMock = vi.hoisted(() => vi.fn())
-const fetchAccountPreferredNameMock = vi.hoisted(() => vi.fn())
 const updateAccountPreferredNameMock = vi.hoisted(() => vi.fn())
 const getAccountBindingMock = vi.hoisted(() => vi.fn())
+const resolveAccountContextMock = vi.hoisted(() => vi.fn())
+const getPreferredNameSnapshotMock = vi.hoisted(() => vi.fn())
+const setPreferredNameSnapshotMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: getDeviceSessionMock,
-  setDeviceSession: setDeviceSessionMock
+  setDeviceSession: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
@@ -17,12 +18,18 @@ vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
 }))
 
 vi.mock('@/infrastructure/identity/account-profile-api-client', () => ({
-  fetchAccountPreferredName: fetchAccountPreferredNameMock,
+  fetchAccountPreferredName: vi.fn(),
   updateAccountPreferredName: updateAccountPreferredNameMock
 }))
 
 vi.mock('@/infrastructure/identity/local-profile-service', () => ({
   getAccountBinding: getAccountBindingMock
+}))
+
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  resolveAccountContext: (...args: unknown[]) => resolveAccountContextMock(...args),
+  getPreferredNameSnapshot: (...args: unknown[]) => getPreferredNameSnapshotMock(...args),
+  setPreferredNameSnapshot: (...args: unknown[]) => setPreferredNameSnapshotMock(...args)
 }))
 
 vi.mock('@/infrastructure/logging/logger', () => ({
@@ -46,12 +53,14 @@ describe('account-preferred-name-handlers', () => {
   beforeEach(() => {
     resetSessionEpochForTests()
     getDeviceSessionMock.mockReset()
-    setDeviceSessionMock.mockReset()
     getWorkerApiAccessTokenMock.mockReset()
-    fetchAccountPreferredNameMock.mockReset()
     updateAccountPreferredNameMock.mockReset()
     getAccountBindingMock.mockReset()
-    setDeviceSessionMock.mockResolvedValue(undefined)
+    resolveAccountContextMock.mockReset()
+    getPreferredNameSnapshotMock.mockReset()
+    setPreferredNameSnapshotMock.mockReset()
+    setPreferredNameSnapshotMock.mockResolvedValue(undefined)
+    getPreferredNameSnapshotMock.mockResolvedValue('')
     getAccountBindingMock.mockResolvedValue({
       accountId: device.userId,
       boundAt: '2026-12-01T00:00:00.000Z'
@@ -66,22 +75,30 @@ describe('account-preferred-name-handlers', () => {
     })
   })
 
-  it('GET 远端往返并写缓存', async () => {
+  it('GET 经 context 协调核返回称呼', async () => {
     getDeviceSessionMock.mockResolvedValue(device)
     getWorkerApiAccessTokenMock.mockResolvedValue('ydt_token')
-    fetchAccountPreferredNameMock.mockResolvedValue('Qiwen')
+    resolveAccountContextMock.mockResolvedValue({
+      data: {
+        identity: { valid: true, userId: device.userId },
+        subscription: null,
+        subscriptionError: null,
+        preferredName: 'Qiwen',
+        preferredNameError: null
+      },
+      networked: true,
+      envelope: { fetchedAtMs: Date.now() }
+    })
 
     await expect(handleGetPreferredName()).resolves.toEqual({
       ok: true,
       preferredName: 'Qiwen'
     })
-    expect(setDeviceSessionMock).toHaveBeenCalledWith(
-      expect.objectContaining({ preferredName: 'Qiwen' })
-    )
+    expect(resolveAccountContextMock).toHaveBeenCalled()
   })
 
-  it('UPDATE 失败不写缓存；成功写回', async () => {
-    getDeviceSessionMock.mockResolvedValue({ ...device, preferredName: 'Old' })
+  it('UPDATE 失败不写缓存；成功写回信封', async () => {
+    getDeviceSessionMock.mockResolvedValue(device)
     getWorkerApiAccessTokenMock.mockResolvedValue('ydt_token')
     updateAccountPreferredNameMock.mockRejectedValueOnce(new Error('network'))
 
@@ -90,18 +107,18 @@ describe('account-preferred-name-handlers', () => {
       errorCode: 'PREFERRED_NAME_UPDATE_FAILED',
       error: 'network'
     })
-    expect(setDeviceSessionMock).not.toHaveBeenCalled()
+    expect(setPreferredNameSnapshotMock).not.toHaveBeenCalled()
 
     updateAccountPreferredNameMock.mockResolvedValueOnce('New')
     await expect(handleUpdatePreferredName({ preferredName: 'New' })).resolves.toEqual({
       ok: true,
       preferredName: 'New'
     })
-    expect(setDeviceSessionMock).toHaveBeenCalled()
+    expect(setPreferredNameSnapshotMock).toHaveBeenCalledWith('New')
   })
 
   it('空白清空称呼', async () => {
-    getDeviceSessionMock.mockResolvedValue({ ...device, preferredName: 'Old' })
+    getDeviceSessionMock.mockResolvedValue(device)
     getWorkerApiAccessTokenMock.mockResolvedValue('ydt_token')
     updateAccountPreferredNameMock.mockResolvedValue('')
 
@@ -109,33 +126,28 @@ describe('account-preferred-name-handlers', () => {
       ok: true,
       preferredName: ''
     })
-    expect(setDeviceSessionMock).toHaveBeenCalledWith(
-      expect.not.objectContaining({ preferredName: expect.anything() })
-    )
+    expect(setPreferredNameSnapshotMock).toHaveBeenCalledWith('')
   })
 
-  it('在途换号后丢弃 preferredName 写回', async () => {
+  it('在途换号后代际失效 → 回落本机信封、不抛给 UI', async () => {
     getDeviceSessionMock.mockResolvedValue(device)
     getWorkerApiAccessTokenMock.mockResolvedValue('ydt_token')
-    let resolveRemote!: (name: string) => void
-    fetchAccountPreferredNameMock.mockImplementation(
+    let rejectRemote!: (error: Error) => void
+    resolveAccountContextMock.mockImplementation(
       () =>
-        new Promise(resolve => {
-          resolveRemote = resolve
+        new Promise((_resolve, reject) => {
+          rejectRemote = reject
         })
     )
+    getPreferredNameSnapshotMock.mockResolvedValue('CachedName')
 
-    const pending = handleGetPreferredName()
+    const pending = handleGetPreferredName({ refresh: true })
     await vi.waitFor(() => {
-      expect(typeof resolveRemote).toBe('function')
+      expect(typeof rejectRemote).toBe('function')
     })
     bumpSessionEpoch('account_switch')
-    getAccountBindingMock.mockResolvedValue({
-      accountId: '33333333-3333-4333-8333-333333333333',
-      boundAt: '2026-12-15T00:00:00.000Z'
-    })
-    resolveRemote('StaleName')
-    await expect(pending).resolves.toEqual({ ok: true, preferredName: 'StaleName' })
-    expect(setDeviceSessionMock).not.toHaveBeenCalled()
+    rejectRemote(new Error('session_generation_invalidated'))
+    await expect(pending).resolves.toEqual({ ok: true, preferredName: 'CachedName' })
+    expect(setPreferredNameSnapshotMock).not.toHaveBeenCalled()
   })
 })

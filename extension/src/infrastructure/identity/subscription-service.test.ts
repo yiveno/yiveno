@@ -8,7 +8,8 @@ const {
   writeChromeStorageLocalMock,
   getWorkerApiAccessTokenMock,
   getAccountBindingMock,
-  fetchRemoteSubscriptionStatusMock
+  fetchRemoteSubscriptionStatusMock,
+  resolveAccountContextMock
 } = vi.hoisted(() => ({
   getSyncPrefsMock: vi.fn(),
   patchSyncPrefsMock: vi.fn(),
@@ -17,7 +18,8 @@ const {
   writeChromeStorageLocalMock: vi.fn(),
   getWorkerApiAccessTokenMock: vi.fn(),
   getAccountBindingMock: vi.fn(),
-  fetchRemoteSubscriptionStatusMock: vi.fn()
+  fetchRemoteSubscriptionStatusMock: vi.fn(),
+  resolveAccountContextMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
@@ -45,6 +47,10 @@ vi.mock('@/infrastructure/identity/local-profile-service', () => ({
 
 vi.mock('@/infrastructure/identity/subscription-api-client', () => ({
   fetchRemoteSubscriptionStatus: fetchRemoteSubscriptionStatusMock
+}))
+
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  resolveAccountContext: (...args: unknown[]) => resolveAccountContextMock(...args)
 }))
 
 vi.mock('@/infrastructure/logging/flow-log', () => ({
@@ -582,42 +588,44 @@ describe('isProActiveFromSnapshot · staleness', () => {
     expect(fetchRemoteSubscriptionStatusMock).not.toHaveBeenCalled()
   })
 
-  it('快照超 7 天 + 刷新成功 → 用新快照', async () => {
+  it('快照超 7 天 + context 刷新成功 → 用新快照', async () => {
     const staleFetchedAt = new Date(
       Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000
     ).toISOString()
-    getSubscriptionSnapshotMock
-      .mockResolvedValueOnce({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: futureEnd(),
-        cancelAtPeriodEnd: false,
-        fetchedAt: staleFetchedAt
-      })
-      // refresh 成功写库后 enforceSyncRequiresPro 再读
-      .mockResolvedValue({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: futureEnd(),
-        cancelAtPeriodEnd: false,
-        fetchedAt: new Date().toISOString()
-      })
-    fetchRemoteSubscriptionStatusMock.mockResolvedValue({
+    getSubscriptionSnapshotMock.mockResolvedValue({
       isPro: true,
       tier: 'pro',
       status: 'active',
       currentPeriodEnd: futureEnd(),
-      cancelAtPeriodEnd: false
+      cancelAtPeriodEnd: false,
+      fetchedAt: staleFetchedAt
+    })
+    resolveAccountContextMock.mockResolvedValue({
+      data: {
+        identity: { valid: true, userId: 'acct-1' },
+        subscription: {
+          isPro: true,
+          tier: 'pro',
+          status: 'active',
+          currentPeriodEnd: futureEnd(),
+          cancelAtPeriodEnd: false,
+          planId: 'pro_monthly'
+        },
+        subscriptionError: null,
+        preferredName: '',
+        preferredNameError: null
+      },
+      networked: true,
+      envelope: { fetchedAtMs: Date.now() }
     })
 
     await expect(isProActiveFromSnapshot()).resolves.toBe(true)
-    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
-    expect(writeChromeStorageLocalMock).toHaveBeenCalled()
+    expect(resolveAccountContextMock).toHaveBeenCalledWith(
+      expect.objectContaining({ force: true, forceReason: 'sensitive_gate_check' })
+    )
   })
 
-  it('快照超 7 天 + 刷新失败沿用旧快照 → 保守 Free', async () => {
+  it('快照超 7 天 + context 刷新失败 → 保守 Free', async () => {
     const stale = {
       isPro: true,
       tier: 'pro' as const,
@@ -627,39 +635,41 @@ describe('isProActiveFromSnapshot · staleness', () => {
       fetchedAt: new Date(Date.now() - SUBSCRIPTION_SNAPSHOT_MAX_AGE_MS - 60_000).toISOString()
     }
     getSubscriptionSnapshotMock.mockResolvedValue(stale)
-    fetchRemoteSubscriptionStatusMock.mockRejectedValue(new Error('network'))
+    resolveAccountContextMock.mockRejectedValue(new Error('network'))
 
     await expect(isProActiveFromSnapshot()).resolves.toBe(false)
-    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+    expect(resolveAccountContextMock).toHaveBeenCalledOnce()
   })
 
-  it('无 fetchedAt 的旧快照 → 按未知处理（不崩，强制刷新）', async () => {
-    getSubscriptionSnapshotMock
-      .mockResolvedValueOnce({
-        isPro: true,
-        tier: 'pro',
-        status: 'active',
-        currentPeriodEnd: futureEnd(),
-        cancelAtPeriodEnd: false,
-        fetchedAt: undefined
-      } as never)
-      .mockResolvedValue({
-        isPro: false,
-        tier: 'free',
-        status: 'inactive',
-        currentPeriodEnd: null,
-        cancelAtPeriodEnd: false,
-        fetchedAt: new Date().toISOString()
-      })
-    fetchRemoteSubscriptionStatusMock.mockResolvedValue({
-      isPro: false,
-      tier: 'free',
-      status: 'inactive',
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false
+  it('无 fetchedAt 的旧快照 → 按未知处理（不崩，强制 context 刷新）', async () => {
+    getSubscriptionSnapshotMock.mockResolvedValue({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: futureEnd(),
+      cancelAtPeriodEnd: false,
+      fetchedAt: undefined
+    } as never)
+    resolveAccountContextMock.mockResolvedValue({
+      data: {
+        identity: { valid: true, userId: 'acct-1' },
+        subscription: {
+          isPro: false,
+          tier: 'free',
+          status: 'inactive',
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+          planId: null
+        },
+        subscriptionError: null,
+        preferredName: '',
+        preferredNameError: null
+      },
+      networked: true,
+      envelope: { fetchedAtMs: Date.now() }
     })
 
     await expect(isProActiveFromSnapshot()).resolves.toBe(false)
-    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
+    expect(resolveAccountContextMock).toHaveBeenCalledOnce()
   })
 })

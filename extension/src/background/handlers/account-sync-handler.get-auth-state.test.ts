@@ -171,6 +171,12 @@ vi.mock('@/infrastructure/identity/subscription-service', () => ({
   refreshSubscriptionSnapshot: refreshSubscriptionSnapshotMock
 }))
 
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  getPreferredNameSnapshot: vi.fn(async () => ''),
+  setPreferredNameSnapshot: vi.fn(async () => undefined),
+  clearAccountContextCaches: vi.fn(async () => undefined)
+}))
+
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
   ensureMemoryCloudSyncAlarm: ensureMemoryCloudSyncAlarmMock
 }))

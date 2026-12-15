@@ -203,7 +203,9 @@ async function dispatchBackgroundMessage(
     case 'CREATE_BILLING_PORTAL_SESSION':
       return handleCreateBillingPortalSession()
     case 'GET_PREFERRED_NAME':
-      return handleGetPreferredName()
+      return handleGetPreferredName(
+        (message as { payload?: { refresh?: boolean; forceReason?: string } }).payload
+      )
     case 'UPDATE_PREFERRED_NAME':
       return handleUpdatePreferredName(message.payload)
     case 'REFRESH_AUTH_PROFILE':

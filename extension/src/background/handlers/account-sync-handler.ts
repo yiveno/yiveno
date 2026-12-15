@@ -57,8 +57,7 @@ import { writeSignOutRemapNotice } from '@/infrastructure/storage/sign-out-remap
 import { fetchAccountPreferredName } from '@/infrastructure/identity/account-profile-api-client'
 import {
   clearDeviceSession,
-  getDeviceSession,
-  setDeviceSession
+  getDeviceSession
 } from '@/infrastructure/identity/device-session-service'
 import { getTrialTokenSession } from '@/infrastructure/identity/trial-token-session-service'
 import {
@@ -72,6 +71,10 @@ import {
   clearSubscriptionSnapshot,
   isProActiveFromSnapshot
 } from '@/infrastructure/identity/subscription-service'
+import {
+  getPreferredNameSnapshot,
+  setPreferredNameSnapshot
+} from '@/infrastructure/data-service/account-context-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
 import { hasAckedCurrentPrivacyNotice } from '@/core/identity/privacy-prefs'
 import { memoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -770,7 +773,12 @@ export async function handleGetAuthState(): Promise<GetAuthStateResponse> {
     const profileEmail = latestDevice?.email
     const profileAvatar = latestDevice?.avatarUrl
     const profileName = latestDevice?.displayName
-    const cachedPreferredName = latestDevice?.preferredName?.trim() ?? ''
+    let cachedPreferredName = ''
+    try {
+      cachedPreferredName = (await getPreferredNameSnapshot()).trim()
+    } catch (error) {
+      logger.warn('Auth', 'GET_AUTH_STATE 读称呼信封失败（不挡身份）', error)
+    }
     const captchaRetry = !signedIn && (await isTurnstileCaptchaRetryNeeded())
     const trialSession = await getTrialTokenSession()
     const hasInstallTrialToken = Boolean(trialSession?.trialToken)
@@ -853,10 +861,21 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
 
-    let preferredName = device.preferredName?.trim() ?? ''
+    let preferredName = ''
+    try {
+      preferredName = (await getPreferredNameSnapshot()).trim()
+    } catch {
+      preferredName = ''
+    }
     try {
       preferredName = await fetchAccountPreferredName(device.deviceToken)
-      if (preferredName !== (device.preferredName ?? '')) {
+      let cached = ''
+      try {
+        cached = (await getPreferredNameSnapshot()).trim()
+      } catch {
+        cached = ''
+      }
+      if (preferredName !== cached) {
         if (await shouldDiscardStaleSessionWrite('refresh_auth_profile', sessionCtx)) {
           flowOk('Auth', 'REFRESH_AUTH_PROFILE', startedAt, { discarded: true })
           return {
@@ -864,7 +883,7 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
             ...(device.email ? { email: device.email } : {}),
             ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
             ...(device.displayName ? { displayName: device.displayName } : {}),
-            ...(device.preferredName ? { preferredName: device.preferredName } : {})
+            ...(cached ? { preferredName: cached } : {})
           }
         }
         const latest = await getDeviceSession()
@@ -878,10 +897,9 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
             ...(device.email ? { email: device.email } : {}),
             ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
             ...(device.displayName ? { displayName: device.displayName } : {}),
-            ...(device.preferredName ? { preferredName: device.preferredName } : {})
+            ...(cached ? { preferredName: cached } : {})
           }
         }
-        // await getDeviceSession 后、setDeviceSession 前：同步 epoch 紧邻写操作
         if (shouldDiscardStaleEpochWrite('refresh_auth_profile_pre_write', sessionCtx.epoch)) {
           flowOk('Auth', 'REFRESH_AUTH_PROFILE', startedAt, { discarded: true, reason: 'epoch' })
           return {
@@ -889,14 +907,11 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
             ...(device.email ? { email: device.email } : {}),
             ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
             ...(device.displayName ? { displayName: device.displayName } : {}),
-            ...(device.preferredName ? { preferredName: device.preferredName } : {})
+            ...(cached ? { preferredName: cached } : {})
           }
         }
-        // 只更新 preferredName，绝不整包写回网络返回前捕获的旧 device 对象
-        const { preferredName: _ignored, ...rest } = latest
-        await setDeviceSession(
-          preferredName.trim() ? { ...rest, preferredName: preferredName.trim() } : rest
-        )
+        // 称呼写入独立信封，不回写 device_session
+        await setPreferredNameSnapshot(preferredName)
       }
     } catch (error) {
       logger.warn('Auth', 'REFRESH_AUTH_PROFILE 拉称呼失败（仍返回本机资料）', error)

@@ -2419,6 +2419,8 @@ export function useSettingsPage() {
       const response = await setSyncEnabled(nextValue)
       if (!response.ok) {
         if (response.error === 'generation_invalidated') {
+          // 代际失效：静默中止，清退出续跑标记，避免旧同意链误触发退登
+          pendingSignOutAfterSyncEnable.value = false
           void loadSyncContext()
           void loadSyncRuntime()
           return true
@@ -3142,7 +3144,9 @@ export function useSettingsPage() {
         if (displayName) {
           accountDisplayName.value = displayName
         }
-        preferredName.value = normalizePreferredName(deviceSession.preferredName ?? '')
+        const { getPreferredNameSnapshot } =
+          await import('@/infrastructure/data-service/account-context-service')
+        preferredName.value = normalizePreferredName(await getPreferredNameSnapshot())
         hasInstallTrialToken.value = false
       } else {
         signedIn.value = false

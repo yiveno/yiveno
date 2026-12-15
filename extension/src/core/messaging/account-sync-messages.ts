@@ -597,6 +597,14 @@ export type GetSubscriptionStatusMessage = {
   payload?: {
     /** true 时强制打 Worker；默认先读缓存，无缓存再拉。 */
     refresh?: boolean
+    /** force 原因（闭集）；缺省且 refresh 时按 user_explicit_retry */
+    forceReason?:
+      | 'user_explicit_retry'
+      | 'post_checkout_return'
+      | 'billing_portal_return'
+      | 'sensitive_gate_check'
+      | 'auth_401_recovery'
+      | 'mutation_reconcile'
   }
 }
 
@@ -687,10 +695,20 @@ export type RevokeAccountDeviceResponse =
       error?: string
     }
 
-/** 拉取账号称呼（远端优先，失败回落本机缓存）。 */
+/** 拉取账号称呼（经 account.context；热快照零网络）。 */
 export type GetPreferredNameMessage = {
   scope: BackgroundMessageScope
   type: 'GET_PREFERRED_NAME'
+  payload?: {
+    refresh?: boolean
+    forceReason?:
+      | 'user_explicit_retry'
+      | 'post_checkout_return'
+      | 'billing_portal_return'
+      | 'sensitive_gate_check'
+      | 'auth_401_recovery'
+      | 'mutation_reconcile'
+  }
 }
 
 export type GetPreferredNameResponse =

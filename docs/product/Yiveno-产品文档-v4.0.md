@@ -1881,7 +1881,7 @@ Omnibox **全字符匹配快跳轨**专用 must（与 Side Panel `recall-eval` �
 
 **全额退款 webhook：** Dodo `refund.succeeded` payload 常无 `subscription_id`；Worker 经 `payment_id` → `payment_records` / `GET /payments/{id}` 反查后 expire，并尽力立即取消 Dodo 订阅。详见 `docs/billing.md`。
 
-**实时性：** Webhook 为开通/收回主路径（秒级）；结账回跳带 `subscription_id` 时 `checkout/verify` 经 Dodo API 补投影（dev / 收不到 webhook 场景；生产仍以 webhook 为主）。**被动展示读**（`GET /api/account/subscription`、`GET /api/website/subscription`）**默认只读投影、零 Dodo 对账、零投影写**；仅显式 `?reconcile=1`、结账复核、敏感门禁、或 Worker Cron 才实时对账。扩展本地订阅快照另有 5 分钟软新鲜窗（窗内零网络）与 7 天硬可信上限。Worker Cron 小时级扫过期 `last_verified_at` 的 active 行兜底。投影写入前校验 `user_id` 属于当前 Supabase 项目。产品欢迎信见 §A.3（DirectMail）；发信不得阻塞或失败投影。
+**实时性：** Webhook 为开通/收回主路径（秒级）；结账回跳带 `subscription_id` 时 `checkout/verify` 经 Dodo API 补投影（dev / 收不到 webhook 场景；生产仍以 webhook 为主）。**被动展示读**（`GET /api/account/context`、`GET /api/account/subscription`、`GET /api/website/subscription`）**默认只读投影、零 Dodo 对账、零投影写**；仅显式 `?reconcile=1`、结账复核、敏感门禁、或 Worker Cron 才实时对账。扩展账号上下文（身份有效性 + 订阅投影 + preferredName）经 `GET /api/account/context` 合并拉取：过期刷新至多一次；热快照（Vault / Side Panel / Settings）零网络；字段级部分失败保留本机对应字段，不得把已确认身份打成未登录或 Free。本地快照另有 5 分钟软新鲜窗与 7 天展示 maxStale（敏感门禁不认 7 天旧值）。Worker Cron 小时级扫过期 `last_verified_at` 的 active 行兜底。投影写入前校验 `user_id` 属于当前 Supabase 项目。产品欢迎信见 §A.3（DirectMail）；发信不得阻塞或失败投影。
 
 **运维：** 禁止生产 `admin_grant` 无审计长期 Pro；开发自测须短 `period_end` + 可识别 source。细节与 env 见 `docs/ENVIRONMENT.md`。
 

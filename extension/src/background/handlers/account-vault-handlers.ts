@@ -32,7 +32,10 @@ import {
   getOrCreateLocalProfile
 } from '@/infrastructure/identity/local-profile-service'
 import { resetSyncPrefsToDefault } from '@/infrastructure/identity/sync-prefs-service'
-import { refreshSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
+import { createFreeSubscriptionSnapshot } from '@/core/identity/subscription-snapshot'
+import { parseForceFreshReason } from '@/core/data-service/force-fresh-reason'
+import { resolveAccountContext } from '@/infrastructure/data-service/account-context-service'
+import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
 import { bumpMemoryVaultRevision } from '@/infrastructure/storage/memory-vault-revision-storage'
 import {
   ackCurrentPrivacyNotice,
@@ -442,24 +445,55 @@ function buildSubscriptionUrls(accountId: string | null): {
 }
 
 /**
- * GET_SUBSCRIPTION_STATUS — 委托 refreshSubscriptionSnapshot。
- * 软新鲜窗 / force / single-flight 均由订阅服务处理；不对账。
+ * GET_SUBSCRIPTION_STATUS — 收编到 account.context 协调核。
+ * 软新鲜窗 / force / single-flight 合并；被动不对账。
  */
 export async function handleGetSubscriptionStatus(payload?: {
   refresh?: boolean
+  forceReason?: string
 }): Promise<GetSubscriptionStatusResponse> {
   const startedAt = flowStart('Subscription', 'GET_SUBSCRIPTION_STATUS', {
     refresh: Boolean(payload?.refresh)
   })
   try {
     const binding = await getAccountBinding()
-    const snapshot = await refreshSubscriptionSnapshot({
-      force: Boolean(payload?.refresh)
+    const force = Boolean(payload?.refresh)
+    const forceReason = force
+      ? (parseForceFreshReason(payload?.forceReason) ?? 'user_explicit_retry')
+      : undefined
+    const resolved = await resolveAccountContext({
+      force,
+      ...(forceReason ? { forceReason } : {}),
+      hasVisibleSubscriber: true
     })
+    const sub = resolved.data.subscription
+    const snapshot = sub
+      ? {
+          isPro: sub.isPro,
+          tier: sub.tier,
+          status: sub.status,
+          currentPeriodEnd: sub.currentPeriodEnd,
+          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          fetchedAt: new Date(resolved.envelope.fetchedAtMs).toISOString(),
+          planId: sub.planId ?? null
+        }
+      : createFreeSubscriptionSnapshot()
+    // 订阅字段未知且曾失败：不把已确认身份打成 Free 展示给门禁——仍返回快照结构但带 error
+    if (sub === null && resolved.data.subscriptionError) {
+      flowFail('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
+        error: resolved.data.subscriptionError
+      })
+      return {
+        ok: false,
+        errorCode: 'SUBSCRIPTION_STATUS_FAILED',
+        error: resolved.data.subscriptionError
+      }
+    }
     const urls = buildSubscriptionUrls(binding?.accountId ?? null)
     flowOk('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, {
       isPro: snapshot.isPro,
-      tier: snapshot.tier
+      tier: snapshot.tier,
+      networked: resolved.networked
     })
     return {
       ok: true,
@@ -469,6 +503,13 @@ export async function handleGetSubscriptionStatus(payload?: {
     }
   } catch (error) {
     flowFail('Subscription', 'GET_SUBSCRIPTION_STATUS', startedAt, error)
+    if (error instanceof AccountContextHttpError && error.status === 401) {
+      return {
+        ok: false,
+        errorCode: 'SUBSCRIPTION_STATUS_FAILED',
+        error: 'session_generation_invalidated'
+      }
+    }
     return {
       ok: false,
       errorCode: 'SUBSCRIPTION_STATUS_FAILED',

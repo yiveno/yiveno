@@ -37,7 +37,6 @@ const {
   getWorkerApiAccessTokenMock,
   clearEmbedTransientBreakerMock,
   setCachedEmbeddingReuseMock,
-  tripEmbedQuotaBreakerFromErrorMock,
   hardDeleteManyMock,
   putEnrichmentCluesMock,
   getByIdMock,
@@ -78,7 +77,6 @@ const {
   getWorkerApiAccessTokenMock: vi.fn(),
   clearEmbedTransientBreakerMock: vi.fn(),
   setCachedEmbeddingReuseMock: vi.fn(),
-  tripEmbedQuotaBreakerFromErrorMock: vi.fn(),
   hardDeleteManyMock: vi.fn(),
   putEnrichmentCluesMock: vi.fn(),
   getByIdMock: vi.fn(),
@@ -297,16 +295,7 @@ vi.mock('@/infrastructure/ai/embed-transient-circuit-breaker', async () => {
   }
 })
 
-vi.mock('@/infrastructure/ai/embed-quota-circuit-breaker', async () => {
-  const actual = await vi.importActual<
-    typeof import('@/infrastructure/ai/embed-quota-circuit-breaker')
-  >('@/infrastructure/ai/embed-quota-circuit-breaker')
-  return {
-    ...actual,
-    isEmbedQuotaBreakerOpenSync: vi.fn(() => false),
-    tripEmbedQuotaBreakerFromError: tripEmbedQuotaBreakerFromErrorMock
-  }
-})
+// 不 mock tripEmbedQuotaBreakerFromError：假绿用例须走真实 epoch 守卫
 
 vi.mock('@/application/memory/memory-duplicate-reuse-cache', () => ({
   getCachedEmbeddingReuse: vi.fn(() => null),
@@ -373,6 +362,10 @@ import {
   resetAsyncMemoryEmbeddingStateForTests,
   runAsyncMemoryEmbedding
 } from '@/application/memory/schedule-async-memory-embedding'
+import {
+  isEmbedQuotaBreakerOpenSync,
+  resetEmbedQuotaCircuitBreakerForTests
+} from '@/infrastructure/ai/embed-quota-circuit-breaker'
 import { handleDeleteAccount } from '@/background/handlers/account-vault-handlers'
 import { applyIncomingDeviceSession } from '@/infrastructure/auth/apply-incoming-device-session'
 import type { PortraitSummaryViewModel } from '@/core/portrait/render-portrait-summary'
@@ -482,8 +475,8 @@ describe('0B.2 账号隔离竞态', () => {
     hardDeleteManyMock.mockResolvedValue(0)
     clearEmbedTransientBreakerMock.mockResolvedValue(undefined)
     setCachedEmbeddingReuseMock.mockReturnValue(undefined)
-    tripEmbedQuotaBreakerFromErrorMock.mockReturnValue(null)
     deleteRemoteAccountMock.mockResolvedValue({ deletedItems: 1, deletedBackups: 0 })
+    resetEmbedQuotaCircuitBreakerForTests()
     resetAsyncMemoryEmbeddingStateForTests()
   })
 
@@ -884,7 +877,8 @@ describe('0B.2 账号隔离竞态', () => {
       bumpSessionEpoch('account_switch')
       embed.reject(new WorkerApiError('quota_exceeded', { status: 429 }))
       await pending
-      // trip 仍可能被调用但内部有 epoch 守卫；断言硬删书签未发生
+      // 真实 tripEmbedQuotaBreakerFromError + 旧 epoch → 熔断器不得开启
+      expect(isEmbedQuotaBreakerOpenSync()).toBe(false)
       expect(hardDeleteManyMock).not.toHaveBeenCalled()
     })
   })

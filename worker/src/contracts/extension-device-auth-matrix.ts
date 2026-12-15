@@ -94,6 +94,19 @@ export interface ExtensionWorkerApiDynamicTemplate {
 export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[] = Object.freeze([
   {
     method: 'GET',
+    path: '/api/account/context',
+    routePathLiteral: '/context',
+    routeFile: 'routes/account.ts',
+    middlewareLiteral: 'deviceAuth',
+    middlewareMount: 'per_route',
+    routerVar: 'accountRouter',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
+    extensionPathLiterals: ['/api/account/context'],
+    note: '账号上下文合并读；被动零 Dodo；C2 拒匿名 device'
+  },
+  {
+    method: 'GET',
     path: '/api/account/subscription',
     routePathLiteral: '/subscription',
     routeFile: 'routes/account.ts',

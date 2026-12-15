@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { deleteAccountForOwner } from '../data-access/account-delete'
+import { buildAccountContextPayload } from '../handlers/account-context'
 import {
   getSubscriptionStatusOrThrow,
   parseSubscriptionReconcileQuery
@@ -27,6 +28,25 @@ type AccountVars = {
 }
 
 export const accountRouter = new Hono<AccountVars>()
+
+/**
+ * GET /api/account/context
+ * 合并身份有效性、订阅投影、preferredName。
+ * device token 鉴权；被动读零 Dodo / 零投影写；仅 `?reconcile=1` 才对账。
+ * 身份由 deviceAuth 把关（失败 → 401）；字段级部分失败见 handler。
+ */
+accountRouter.get('/context', deviceAuth(), async c => {
+  const userId = c.get('supabaseUserId')
+  const reconcile = parseSubscriptionReconcileQuery(c.req.query('reconcile'))
+  try {
+    const data = await buildAccountContextPayload(c.env, userId, { reconcile })
+    return c.json({ success: true, data })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    logErrorMessage('[Account] context 异常', { detail: msg, userId })
+    return c.json({ error: 'account_context_failed' }, 500)
+  }
+})
 
 /**
  * GET /api/account/subscription

@@ -1,0 +1,281 @@
+/**
+ * account.context 协调核：请求合并、字段级部分失败、信封 miss、换号丢弃。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const fetchAccountContextMock = vi.hoisted(() => vi.fn())
+const getWorkerApiAccessTokenMock = vi.hoisted(() => vi.fn())
+const getAccountBindingMock = vi.hoisted(() => vi.fn())
+const getDeviceSessionMock = vi.hoisted(() => vi.fn())
+const setDeviceSessionMock = vi.hoisted(() => vi.fn())
+const storage = vi.hoisted(() => new Map<string, unknown>())
+
+vi.mock('@/infrastructure/data-service/account-context-api-client', async () => {
+  const actual = await vi.importActual<
+    typeof import('@/infrastructure/data-service/account-context-api-client')
+  >('@/infrastructure/data-service/account-context-api-client')
+  return {
+    ...actual,
+    fetchAccountContext: (...args: unknown[]) => fetchAccountContextMock(...args)
+  }
+})
+
+vi.mock('@/infrastructure/identity/worker-api-access-token', () => ({
+  getWorkerApiAccessToken: () => getWorkerApiAccessTokenMock()
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: () => getAccountBindingMock()
+}))
+
+vi.mock('@/infrastructure/identity/device-session-service', () => ({
+  getDeviceSession: () => getDeviceSessionMock(),
+  setDeviceSession: (...args: unknown[]) => setDeviceSessionMock(...args)
+}))
+
+vi.mock('@/infrastructure/storage/chrome-storage-local', () => ({
+  readChromeStorageLocal: async (
+    key: string,
+    schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } }
+  ) => {
+    const raw = storage.get(key)
+    if (raw === undefined) return null
+    const parsed = schema.safeParse(raw)
+    return parsed.success ? parsed.data : null
+  },
+  writeChromeStorageLocal: async (key: string, value: unknown) => {
+    storage.set(key, value)
+  },
+  removeChromeStorageLocal: async (key: string | string[]) => {
+    for (const k of Array.isArray(key) ? key : [key]) {
+      storage.delete(k)
+    }
+  },
+  writeChromeStorageLocalEntries: async (entries: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(entries)) {
+      storage.set(k, v)
+    }
+  }
+}))
+
+vi.mock('@/infrastructure/identity/subscription-service', () => ({
+  enforceSyncRequiresPro: vi.fn(async () => undefined)
+}))
+
+import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
+import { makeCacheEnvelope } from '@/core/data-service/cache-envelope'
+import type { AccountContextData } from '@/core/data-service/account-context'
+import {
+  resetAccountContextCoordinatorForTests,
+  resolveAccountContext
+} from '@/infrastructure/data-service/account-context-service'
+import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
+import { interpretPageSnapshotEnvelope } from '@/infrastructure/data-service/page-snapshot-reader'
+
+const accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+function okContext(overrides?: Partial<AccountContextData>): AccountContextData {
+  return {
+    identity: { valid: true, userId: accountId },
+    subscription: {
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      planId: 'pro_monthly'
+    },
+    subscriptionError: null,
+    preferredName: '奇文',
+    preferredNameError: null,
+    ...overrides
+  }
+}
+
+describe('account-context-service', () => {
+  beforeEach(() => {
+    storage.clear()
+    resetSessionEpochForTests()
+    resetAccountContextCoordinatorForTests()
+    fetchAccountContextMock.mockReset()
+    getWorkerApiAccessTokenMock.mockReset()
+    getAccountBindingMock.mockReset()
+    getDeviceSessionMock.mockReset()
+    setDeviceSessionMock.mockReset()
+    getWorkerApiAccessTokenMock.mockResolvedValue('ydt_' + 'a'.repeat(64))
+    getAccountBindingMock.mockResolvedValue({
+      accountId,
+      boundAt: '2026-01-01T00:00:00.000Z'
+    })
+    getDeviceSessionMock.mockResolvedValue({
+      deviceToken: 'ydt_' + 'a'.repeat(64),
+      deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      userId: accountId,
+      createdAt: '2026-01-01T00:00:00.000Z'
+    })
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8787')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('热快照刷新零网络；过期刷新合并为 1 次 context', async () => {
+    fetchAccountContextMock.mockResolvedValue(okContext())
+    const first = await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    expect(first.networked).toBe(true)
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+
+    const hotA = resolveAccountContext()
+    const hotB = resolveAccountContext()
+    const hotC = resolveAccountContext()
+    const [a, b, c] = await Promise.all([hotA, hotB, hotC])
+    expect(a.networked).toBe(false)
+    expect(b.networked).toBe(false)
+    expect(c.networked).toBe(false)
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+
+    // 拨到过期：改信封 fetchedAt
+    const staleMs = Date.now() - 6 * 60 * 1000
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = staleMs
+    storage.set('yiveno.data.account.context', envelope)
+
+    const soft = await resolveAccountContext({ hasVisibleSubscriber: true })
+    expect(soft.networked).toBe(false)
+    expect(soft.backgroundRefreshScheduled).toBe(true)
+    // SWR 后台 force：再至多 1 次 context
+    await vi.waitFor(() => expect(fetchAccountContextMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('force 并发合并为 1', async () => {
+    let resolveFetch!: (v: AccountContextData) => void
+    fetchAccountContextMock.mockImplementation(
+      () =>
+        new Promise<AccountContextData>(resolve => {
+          resolveFetch = resolve
+        })
+    )
+    const p1 = resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    const p2 = resolveAccountContext({ force: true, forceReason: 'post_checkout_return' })
+    await vi.waitFor(() => expect(fetchAccountContextMock).toHaveBeenCalledTimes(1))
+    resolveFetch(okContext())
+    await Promise.all([p1, p2])
+    expect(fetchAccountContextMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('订阅字段失败保留本地 Pro 与身份', async () => {
+    fetchAccountContextMock.mockResolvedValueOnce(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+
+    fetchAccountContextMock.mockResolvedValueOnce(
+      okContext({
+        subscription: null,
+        subscriptionError: 'subscription_status_failed',
+        preferredName: '奇文'
+      })
+    )
+    const resolved = await resolveAccountContext({
+      force: true,
+      forceReason: 'user_explicit_retry'
+    })
+    expect(resolved.data.identity.valid).toBe(true)
+    expect(resolved.data.subscription?.isPro).toBe(true)
+    expect(resolved.data.subscriptionError).toBe('subscription_status_failed')
+    expect(resolved.data.preferredName).toBe('奇文')
+  })
+
+  it('称呼字段失败保留本地称呼', async () => {
+    fetchAccountContextMock.mockResolvedValueOnce(okContext())
+    await resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+
+    fetchAccountContextMock.mockResolvedValueOnce(
+      okContext({
+        preferredName: null,
+        preferredNameError: 'profile_read_failed'
+      })
+    )
+    const resolved = await resolveAccountContext({
+      force: true,
+      forceReason: 'user_explicit_retry'
+    })
+    expect(resolved.data.preferredName).toBe('奇文')
+    expect(resolved.data.preferredNameError).toBe('profile_read_failed')
+    expect(resolved.data.identity.valid).toBe(true)
+  })
+
+  it('身份 401 整包抛错', async () => {
+    fetchAccountContextMock.mockRejectedValueOnce(
+      new AccountContextHttpError(401, 'device_token_invalid')
+    )
+    await expect(
+      resolveAccountContext({ force: true, forceReason: 'auth_401_recovery' })
+    ).rejects.toBeInstanceOf(AccountContextHttpError)
+  })
+
+  it('换号在途不写回旧账号 Pro 数据', async () => {
+    // 先清迁移哨兵带来的信封，避免与本断言混淆
+    storage.delete('yiveno.data.account.context')
+    let resolveFetch!: (v: AccountContextData) => void
+    fetchAccountContextMock.mockImplementation(
+      () =>
+        new Promise<AccountContextData>(resolve => {
+          resolveFetch = resolve
+        })
+    )
+    const pending = resolveAccountContext({ force: true, forceReason: 'user_explicit_retry' })
+    await vi.waitFor(() => expect(fetchAccountContextMock).toHaveBeenCalled())
+    bumpSessionEpoch('account_switch')
+    getAccountBindingMock.mockResolvedValue({
+      accountId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      boundAt: '2026-01-02T00:00:00.000Z'
+    })
+    resolveFetch(okContext())
+    await expect(pending).rejects.toThrow(/session_generation_invalidated/)
+    const stored = storage.get('yiveno.data.account.context') as
+      { data?: { subscription?: { isPro?: boolean }; preferredName?: string } } | undefined
+    // 不得落盘本次远程 Pro / 称呼
+    expect(stored?.data?.subscription?.isPro).not.toBe(true)
+    expect(stored?.data?.preferredName).not.toBe('奇文')
+  })
+
+  it('信封 scope/apiEnv/schema 不匹配均为 miss', () => {
+    const envelope = makeCacheEnvelope({
+      resourceKey: 'account.context',
+      scopeKey: accountId,
+      apiEnv: 'http://localhost:8787',
+      fetchedAtMs: Date.now(),
+      data: okContext()
+    })
+    expect(
+      interpretPageSnapshotEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: 'other',
+        raw: envelope,
+        apiEnv: 'http://localhost:8787'
+      }).status
+    ).toBe('unknown')
+    expect(
+      interpretPageSnapshotEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: accountId,
+        raw: envelope,
+        apiEnv: 'https://api.other'
+      }).status
+    ).toBe('unknown')
+    expect(
+      interpretPageSnapshotEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: accountId,
+        raw: { ...envelope, schemaVersion: 99 },
+        apiEnv: 'http://localhost:8787'
+      }).status
+    ).toBe('unknown')
+  })
+
+  it('force 缺 reason 抛错', async () => {
+    await expect(resolveAccountContext({ force: true })).rejects.toThrow(
+      /invalid_force_fresh_reason/
+    )
+  })
+})

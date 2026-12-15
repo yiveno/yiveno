@@ -4,12 +4,16 @@ const {
   getAccountBindingMock,
   getDeviceSessionMock,
   setDeviceSessionMock,
-  fetchAccountPreferredNameMock
+  fetchAccountPreferredNameMock,
+  getPreferredNameSnapshotMock,
+  setPreferredNameSnapshotMock
 } = vi.hoisted(() => ({
   getAccountBindingMock: vi.fn(),
   getDeviceSessionMock: vi.fn(),
   setDeviceSessionMock: vi.fn(),
-  fetchAccountPreferredNameMock: vi.fn()
+  fetchAccountPreferredNameMock: vi.fn(),
+  getPreferredNameSnapshotMock: vi.fn(),
+  setPreferredNameSnapshotMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
@@ -32,6 +36,11 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 
 vi.mock('@/infrastructure/identity/account-profile-api-client', () => ({
   fetchAccountPreferredName: fetchAccountPreferredNameMock
+}))
+
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  getPreferredNameSnapshot: (...args: unknown[]) => getPreferredNameSnapshotMock(...args),
+  setPreferredNameSnapshot: (...args: unknown[]) => setPreferredNameSnapshotMock(...args)
 }))
 
 vi.mock('@/infrastructure/indexeddb/memory-item-repository', () => ({
@@ -90,7 +99,6 @@ const device = {
   email: 'old@example.com',
   avatarUrl: 'https://example.com/a.png',
   displayName: '奇文',
-  preferredName: '旧称',
   createdAt: '2026-08-01T00:00:00.000Z'
 }
 
@@ -103,6 +111,8 @@ describe('handleRefreshAuthProfile', () => {
       boundAt: '2026-08-01T00:00:00.000Z'
     })
     getDeviceSessionMock.mockResolvedValue(device)
+    getPreferredNameSnapshotMock.mockResolvedValue('旧称')
+    setPreferredNameSnapshotMock.mockResolvedValue(undefined)
     fetchAccountPreferredNameMock.mockResolvedValue('新称')
   })
 
@@ -115,7 +125,7 @@ describe('handleRefreshAuthProfile', () => {
     }
   })
 
-  it('有 device：返回本机资料并刷新称呼', async () => {
+  it('有 device：返回本机资料并刷新称呼到独立信封', async () => {
     const result = await handleRefreshAuthProfile()
     expect(result).toEqual({
       ok: true,
@@ -124,9 +134,8 @@ describe('handleRefreshAuthProfile', () => {
       displayName: '奇文',
       preferredName: '新称'
     })
-    expect(setDeviceSessionMock).toHaveBeenCalledWith(
-      expect.objectContaining({ preferredName: '新称' })
-    )
+    expect(setPreferredNameSnapshotMock).toHaveBeenCalledWith('新称')
+    expect(setDeviceSessionMock).not.toHaveBeenCalled()
   })
 
   it('拉称呼失败仍返回本机资料', async () => {
@@ -139,10 +148,10 @@ describe('handleRefreshAuthProfile', () => {
       displayName: '奇文',
       preferredName: '旧称'
     })
-    expect(setDeviceSessionMock).not.toHaveBeenCalled()
+    expect(setPreferredNameSnapshotMock).not.toHaveBeenCalled()
   })
 
-  it('在途换号后不整包写回旧 device、不串称呼', async () => {
+  it('在途换号后不写称呼信封', async () => {
     let resolveRemote!: (name: string) => void
     fetchAccountPreferredNameMock.mockImplementation(
       () =>
@@ -162,12 +171,11 @@ describe('handleRefreshAuthProfile', () => {
     })
     getDeviceSessionMock.mockResolvedValue({
       ...device,
-      userId: otherAccountId,
-      preferredName: '新账号称呼'
+      userId: otherAccountId
     })
     resolveRemote('旧账号过期称呼')
     const result = await pending
     expect(result.ok).toBe(true)
-    expect(setDeviceSessionMock).not.toHaveBeenCalled()
+    expect(setPreferredNameSnapshotMock).not.toHaveBeenCalled()
   })
 })

@@ -20,7 +20,8 @@ const {
   clearGsClueSamplesCacheMock,
   clearContentExtractOwnerScanStatusMock,
   clearExcerptMediaRepairInventoryCacheMock,
-  clearExcerptMediaRepairJobMock
+  clearExcerptMediaRepairJobMock,
+  clearAccountContextCachesMock
 } = vi.hoisted(() => ({
   clearSubscriptionSnapshotMock: vi.fn(),
   clearAuthValidationTimestampMock: vi.fn(),
@@ -41,11 +42,16 @@ const {
   clearGsClueSamplesCacheMock: vi.fn(),
   clearContentExtractOwnerScanStatusMock: vi.fn(),
   clearExcerptMediaRepairInventoryCacheMock: vi.fn(),
-  clearExcerptMediaRepairJobMock: vi.fn()
+  clearExcerptMediaRepairJobMock: vi.fn(),
+  clearAccountContextCachesMock: vi.fn()
 }))
 
 vi.mock('@/infrastructure/identity/subscription-service', () => ({
   clearSubscriptionSnapshot: clearSubscriptionSnapshotMock
+}))
+
+vi.mock('@/infrastructure/data-service/account-context-service', () => ({
+  clearAccountContextCaches: clearAccountContextCachesMock
 }))
 
 vi.mock('@/infrastructure/auth/auth-validation-timestamp', () => ({
@@ -158,6 +164,7 @@ describe('account-scoped-cache-registry', () => {
     clearContentExtractOwnerScanStatusMock.mockResolvedValue(undefined)
     clearExcerptMediaRepairInventoryCacheMock.mockResolvedValue(undefined)
     clearExcerptMediaRepairJobMock.mockResolvedValue(undefined)
+    clearAccountContextCachesMock.mockResolvedValue(undefined)
   })
 
   it('注册表覆盖审计点名项与 storage key', () => {
@@ -165,6 +172,7 @@ describe('account-scoped-cache-registry', () => {
     expect(ids).toEqual(
       expect.arrayContaining([
         'subscriptionSnapshot',
+        'accountDataEnvelopes',
         'authValidationTimestamp',
         'syncPrefsAndRuntime',
         'hostedQuotaBackoff',
@@ -190,6 +198,9 @@ describe('account-scoped-cache-registry', () => {
     expect(keys).toEqual(
       expect.arrayContaining([
         'yiveno.subscriptionSnapshot',
+        'yiveno.data.account.context',
+        'yiveno.data.account.subscription',
+        'yiveno.data.account.preferred_name',
         'yiveno:hosted_quota_backoff',
         'yiveno.embedQuotaBreaker',
         'yiveno.embedTransientBreaker',
@@ -208,6 +219,7 @@ describe('account-scoped-cache-registry', () => {
     expect(result.failed).toEqual([])
     expect(result.cleared).toHaveLength(ACCOUNT_SCOPED_CACHE_CLEARERS.length)
     expect(clearSubscriptionSnapshotMock).toHaveBeenCalledOnce()
+    expect(clearAccountContextCachesMock).toHaveBeenCalledOnce()
     expect(clearAuthValidationTimestampMock).toHaveBeenCalledOnce()
     expect(resetSyncPrefsToDefaultMock).toHaveBeenCalledOnce()
     expect(clearHostedQuotaBackoffMock).toHaveBeenCalledOnce()

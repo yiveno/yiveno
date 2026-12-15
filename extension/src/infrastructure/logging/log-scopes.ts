@@ -25,6 +25,7 @@ export const LOG_SCOPES = [
   'Commands', // 快捷键命令注册与分发
   'ContextMenu', // 右键选区菜单
   'Data', // 本机数据清除等用户数据操作
+  'DataService', // 公共数据内核：catalog / 信封 / 协调核
   'DetailExport', // Memory detail export 导出
   'DevMemory', // DEV：Memory 调试（如回溯 savedAt）
   'DevProbe', // DEV：召回探针种库 / 清理 / 盘点

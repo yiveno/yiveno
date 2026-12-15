@@ -90,10 +90,11 @@ function baseExistingFromItem(item: MemoryItem): ExistingMemoryClueFields {
   }
 }
 
-/** 解析域名基座：会话 cache → IDB 同 host donor。 */
+/** 解析域名基座：会话 cache → IDB 同 host donor。写缓存前校验 epoch。 */
 async function resolveDomainEnrichmentProfile(
   item: MemoryItem,
-  repository: MemoryItemRepository
+  repository: MemoryItemRepository,
+  epochAtStart: number
 ): Promise<{ profile: DomainEnrichmentProfile | null; domainKey: string | null }> {
   const domainKey = getDomainEnrichmentReuseKey(item)
   if (!domainKey) {
@@ -105,7 +106,9 @@ async function resolveDomainEnrichmentProfile(
   }
   const fromDonor = await findMemoryDomainEnrichmentProfile(item, repository)
   if (fromDonor) {
-    setCachedDomainEnrichmentProfile(domainKey, fromDonor)
+    if (!shouldDiscardStaleEpochWrite('enrichment_domain_profile_cache', epochAtStart)) {
+      setCachedDomainEnrichmentProfile(domainKey, fromDonor)
+    }
     return { profile: fromDonor, domainKey }
   }
   return { profile: null, domainKey }
@@ -133,7 +136,8 @@ async function applyReusedEnrichmentFields(
   repository: MemoryItemRepository,
   reusedFields: { tags: string[]; keywords: string[]; entities: string[] },
   reuseKey: string,
-  reuseSource: 'cache' | 'donor'
+  reuseSource: 'cache' | 'donor',
+  epochAtStart: number
 ): Promise<'written' | 'unchanged'> {
   const source = enrichInputFromMemoryItem(item)
   const rule = enrichMemoryClues(source)
@@ -167,15 +171,15 @@ async function applyReusedEnrichmentFields(
     clues: nextClues
   }
   await repository.putEnrichmentClues(nextItem)
-  const reuseEpochAtStart = getSessionEpoch()
-  if (!shouldDiscardStaleEpochWrite('enrichment_reuse_cache', reuseEpochAtStart)) {
+  // 使用任务启动时 epoch，禁止写后就地捕获导致守卫恒真
+  if (!shouldDiscardStaleEpochWrite('enrichment_reuse_cache', epochAtStart)) {
     setCachedEnrichmentReuse(reuseKey, {
       tags: merged.tags,
       keywords: merged.keywords,
       entities: merged.entities
     })
   }
-  rememberDomainProfileFromItem(nextItem, getDomainEnrichmentReuseKey(nextItem), reuseEpochAtStart)
+  rememberDomainProfileFromItem(nextItem, getDomainEnrichmentReuseKey(nextItem), epochAtStart)
   logger.info('MemoryEnrichment', '复用 enrichment 已写回（跳过 LLM）', {
     itemId: item.id,
     reuseKey,
@@ -303,19 +307,27 @@ export async function runAsyncMemoryLlmEnrichment(
   if (reuseKey) {
     const cached = getCachedEnrichmentReuse(reuseKey)
     if (cached) {
-      return applyReusedEnrichmentFields(item, repository, cached, reuseKey, 'cache')
+      return applyReusedEnrichmentFields(item, repository, cached, reuseKey, 'cache', epochAtStart)
     }
 
     const donor = await findMemoryEnrichmentDonor(item, repository)
     const donorFields = donor ? extractReusableEnrichmentFields(donor) : null
     if (donorFields) {
-      return applyReusedEnrichmentFields(item, repository, donorFields, reuseKey, 'donor')
+      return applyReusedEnrichmentFields(
+        item,
+        repository,
+        donorFields,
+        reuseKey,
+        'donor',
+        epochAtStart
+      )
     }
   }
 
   const { profile: domainProfile, domainKey } = await resolveDomainEnrichmentProfile(
     item,
-    repository
+    repository,
+    epochAtStart
   )
   const existing = mergeDomainProfileIntoExisting(baseExistingFromItem(item), domainProfile)
   if (domainProfile) {

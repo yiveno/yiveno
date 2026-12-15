@@ -1,5 +1,5 @@
 /**
- * 账号称呼：读缓存 / 拉远端 / 更新并写回 device session。
+ * 账号称呼：读缓存 / 经 account.context 拉远端 / 更新并写回独立信封。
  */
 
 import type {
@@ -7,19 +7,20 @@ import type {
   UpdatePreferredNameResponse
 } from '@/core/messaging/account-sync-messages'
 import { normalizePreferredName } from '@/core/identity/preferred-name'
-import {
-  fetchAccountPreferredName,
-  updateAccountPreferredName
-} from '@/infrastructure/identity/account-profile-api-client'
+import { parseForceFreshReason } from '@/core/data-service/force-fresh-reason'
+import { updateAccountPreferredName } from '@/infrastructure/identity/account-profile-api-client'
 import {
   captureAccountSessionContext,
   shouldDiscardStaleSessionWrite
 } from '@/infrastructure/auth/session-epoch-guard'
-import {
-  getDeviceSession,
-  setDeviceSession
-} from '@/infrastructure/identity/device-session-service'
+import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
+import {
+  getPreferredNameSnapshot,
+  resolveAccountContext,
+  setPreferredNameSnapshot
+} from '@/infrastructure/data-service/account-context-service'
+import { AccountContextHttpError } from '@/infrastructure/data-service/account-context-api-client'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
@@ -33,7 +34,7 @@ function mapFailure(error: unknown): { errorCode: 'PREFERRED_NAME_UPDATE_FAILED'
   }
 }
 
-/** 有 device session 即可（含匿名试用）；无会话 → 未登录。 */
+/** 有 device session 即可；无会话 → 未登录。 */
 async function requireDeviceAccess(): Promise<
   { ok: true; accessToken: string } | { ok: false; errorCode: 'PREFERRED_NAME_NOT_SIGNED_IN' }
 > {
@@ -49,10 +50,10 @@ async function requireDeviceAccess(): Promise<
 }
 
 /**
- * 把称呼写入本机 device session 缓存（跨会话问候用）。
- * @returns 是否已写入；会话代际失效或 userId 不一致时 false（丢弃）。
+ * 写称呼信封（跨会话问候用）。
+ * @returns 是否已写入；会话代际失效时 false。
  */
-async function cachePreferredNameOnDevice(
+async function cachePreferredName(
   preferredName: string,
   sessionCtx: Awaited<ReturnType<typeof captureAccountSessionContext>>
 ): Promise<boolean> {
@@ -61,42 +62,62 @@ async function cachePreferredNameOnDevice(
   }
   const device = await getDeviceSession()
   if (!device) return false
-  // 写前核对 device.userId 与捕获 accountId 一致
   if (sessionCtx.accountId !== null && device.userId !== sessionCtx.accountId) {
     return false
   }
-  // 读完前置状态后再做最终同步 epoch 校验，紧接写
   if (await shouldDiscardStaleSessionWrite('preferred_name_cache_pre_write', sessionCtx)) {
     return false
   }
-  const next = preferredName.trim()
-  const { preferredName: _ignored, ...rest } = device
-  await setDeviceSession(next ? { ...rest, preferredName: next } : rest)
+  await setPreferredNameSnapshot(preferredName)
   return true
 }
 
-/** GET_PREFERRED_NAME — 优先拉远端；失败可回落本机缓存。 */
-export async function handleGetPreferredName(): Promise<GetPreferredNameResponse> {
+/** GET_PREFERRED_NAME — 经 account.context 协调核；热快照零网络。 */
+export async function handleGetPreferredName(payload?: {
+  refresh?: boolean
+  forceReason?: string
+}): Promise<GetPreferredNameResponse> {
   const startedAt = flowStart('Account', 'GET_PREFERRED_NAME')
   try {
-    // 读 accessToken 之前先捕获 sessionCtx
-    const sessionCtx = await captureAccountSessionContext()
     const gate = await requireDeviceAccess()
     if (!gate.ok) {
       flowFail('Account', 'GET_PREFERRED_NAME', startedAt, { errorCode: gate.errorCode })
       return { ok: false, errorCode: gate.errorCode }
     }
+    const force = Boolean(payload?.refresh)
+    const forceReason = force
+      ? (parseForceFreshReason(payload?.forceReason) ?? 'user_explicit_retry')
+      : undefined
     try {
-      const preferredName = await fetchAccountPreferredName(gate.accessToken)
-      await cachePreferredNameOnDevice(preferredName, sessionCtx)
+      const resolved = await resolveAccountContext({
+        force,
+        ...(forceReason ? { forceReason } : {}),
+        hasVisibleSubscriber: true
+      })
+      if (resolved.data.preferredName === null && resolved.data.preferredNameError) {
+        // 字段失败：回落本机信封，不得把已确认身份打掉
+        const cached = await getPreferredNameSnapshot()
+        flowOk('Account', 'GET_PREFERRED_NAME', startedAt, {
+          empty: cached.length === 0,
+          source: 'cache_field_error',
+          fieldError: resolved.data.preferredNameError,
+          networked: resolved.networked
+        })
+        return { ok: true, preferredName: cached }
+      }
+      const preferredName = normalizePreferredName(resolved.data.preferredName ?? '')
       flowOk('Account', 'GET_PREFERRED_NAME', startedAt, {
         empty: preferredName.length === 0,
-        source: 'remote'
+        source: resolved.networked ? 'remote' : 'cache',
+        networked: resolved.networked
       })
       return { ok: true, preferredName }
     } catch (remoteError) {
-      const cached = (await getDeviceSession())?.preferredName
-      const preferredName = normalizePreferredName(cached ?? '')
+      if (remoteError instanceof AccountContextHttpError && remoteError.status === 401) {
+        flowFail('Account', 'GET_PREFERRED_NAME', startedAt, remoteError)
+        return { ok: false, errorCode: 'PREFERRED_NAME_NOT_SIGNED_IN' }
+      }
+      const preferredName = await getPreferredNameSnapshot()
       flowOk('Account', 'GET_PREFERRED_NAME', startedAt, {
         empty: preferredName.length === 0,
         source: 'cache',
@@ -123,7 +144,7 @@ export async function handleUpdatePreferredName(payload: {
       return { ok: false, errorCode: gate.errorCode }
     }
     const preferredName = await updateAccountPreferredName(gate.accessToken, payload.preferredName)
-    await cachePreferredNameOnDevice(preferredName, sessionCtx)
+    await cachePreferredName(preferredName, sessionCtx)
     flowOk('Account', 'UPDATE_PREFERRED_NAME', startedAt, {
       empty: preferredName.length === 0,
       length: preferredName.length
