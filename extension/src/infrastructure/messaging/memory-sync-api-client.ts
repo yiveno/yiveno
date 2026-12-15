@@ -336,7 +336,7 @@ export async function deleteRemoteAccount(accessToken: string): Promise<CloudDel
 
 /**
  * 拉取云端 asset（偏好 + 书签附注）。
- * 本批仅能力位；禁止在同步生命周期调用（批 B/C 接线）。
+ * 批 B：偏好同步生命周期已接线；附注消费属批 C。
  */
 export async function pullRemoteSyncAssets(
   accessToken: string,
@@ -365,7 +365,7 @@ export async function pullRemoteSyncAssets(
 
 /**
  * 推送云端 asset（偏好 + 书签附注）。
- * 本批仅能力位；禁止在同步生命周期调用（批 B/C 接线）。
+ * 批 B：偏好 push 已接线（调用面不得带 bookmarkNotes）；附注属批 C。
  */
 export async function pushRemoteSyncAssets(
   accessToken: string,

@@ -235,6 +235,7 @@ const {
   syncStatusError,
   refreshSyncStatus,
   hasClearableLocalResidue,
+  assetPreferenceMergeBlocked,
   t,
   termsOfServiceUrl
 } = page
@@ -1479,6 +1480,14 @@ function formatAccountDeviceMeta(device: AccountDeviceListItem): string {
                 <AppIcon name="refresh" size="18px" />
               </AppIconButton>
             </div>
+            <p
+              v-if="signedIn && syncEnabled && assetPreferenceMergeBlocked"
+              class="settings-error"
+              role="status"
+              data-testid="settings-sync-asset-preference-merge-blocked"
+            >
+              {{ t('settings_sync_asset_preference_merge_blocked') }}
+            </p>
           </div>
         </section>
       </div>

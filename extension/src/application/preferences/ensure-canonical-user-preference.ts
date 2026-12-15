@@ -4,6 +4,7 @@
  * 合并超上限 → 抛错且不改库（禁止 slice 静默丢弃）。
  */
 
+import { mergePreferenceTextParts } from '@/core/preferences/merge-preference-text'
 import {
   USER_PREFERENCE_TEXT_MAX,
   type UserPreferenceRecord
@@ -16,8 +17,9 @@ import { flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
 
 /**
- * 按 createdAt 升序空行拼接；保留最近一次导入来源签。
- * 0 段 → null；1 段 → 原样（幂等）；多段 → 合并写回并删其余。
+ * 按 createdAt 升序空行拼接（去完全包含）；保留最近一次导入来源签。
+ * 0 段 → null；1 段 → 原样（幂等）；多段 → 合并写回并删其余（硬删，非墓碑）。
+ * 只看存活行；墓碑不参与合并。
  */
 export async function ensureCanonicalUserPreference(
   ownerId: string
@@ -37,15 +39,12 @@ export async function ensureCanonicalUserPreference(
   const ascending = [...rows].sort((a, b) =>
     a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0
   )
-  const mergedText = ascending
-    .map(r => r.text.trim())
-    .filter(Boolean)
-    .join('\n\n')
-
-  if (mergedText.length > USER_PREFERENCE_TEXT_MAX) {
+  let mergedText: string
+  try {
+    mergedText = mergePreferenceTextParts(ascending.map(r => r.text))
+  } catch {
     logger.warn('Preferences', '多段合并超上限，拒绝截断、不改库', {
       ownerId,
-      beforeLen: mergedText.length,
       max: USER_PREFERENCE_TEXT_MAX
     })
     flowOk('Preferences', 'ensureCanonicalUserPreference', startedAt, {
@@ -78,8 +77,9 @@ export async function ensureCanonicalUserPreference(
   }
 
   await userPreferencesRepository.put(canonical)
+  // 多余段硬删（合并收敛，非用户显式删除，不写墓碑）
   for (const row of ascending.slice(1)) {
-    await userPreferencesRepository.deleteById(ownerId, row.id)
+    await userPreferencesRepository.hardDeleteById(row.id)
   }
   logger.info('Preferences', '已合并多段亲写为 canonical', {
     ownerId,

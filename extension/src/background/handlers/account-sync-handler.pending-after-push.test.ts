@@ -3,6 +3,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { PRIVACY_NOTICE_VERSION } from '@/core/identity/privacy-prefs'
+
 const {
   getAccountBindingMock,
   getOrCreateLocalProfileMock,
@@ -121,7 +123,17 @@ vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
-  replaceRemoteWithLocalItems: vi.fn()
+  replaceRemoteWithLocalItems: vi.fn(),
+  pullRemoteSyncAssets: vi.fn(async () => ({ preference: null, bookmarkNotes: [] })),
+  pushRemoteSyncAssets: vi.fn(async () => ({
+    written: { writtenPreferences: 0, writtenBookmarkNotes: 0 }
+  }))
+}))
+
+vi.mock('@/application/sync/preference-asset-sync', () => ({
+  alignPreferenceAssets: vi.fn(async () => ({ ok: true })),
+  runIncrementalPreferenceAssetSync: vi.fn(async () => ({ ok: true })),
+  hasAssetPrivacyAck: vi.fn(async () => true)
 }))
 
 vi.mock('@/application/identity/orphan-owner-buckets', () => ({
@@ -209,7 +221,7 @@ describe('增量同步后 pendingPush 归零（F-01）', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       schemaVersion: 1
     })
-    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 4 })
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: PRIVACY_NOTICE_VERSION })
     getDeviceSessionMock.mockResolvedValue({
       deviceToken: 'ydt_' + 'a'.repeat(64),
       deviceId: '33333333-3333-4333-8333-333333333333',

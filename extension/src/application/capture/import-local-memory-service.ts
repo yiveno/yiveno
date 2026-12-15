@@ -235,6 +235,10 @@ async function runImport(input: { content: string }): Promise<LocalMemoryImportR
         if (!prefParsed.success) {
           continue
         }
+        // 导入不得复活墓碑（导出亦不带墓碑；防御脏备份）
+        if (prefParsed.data.deletedAt != null) {
+          continue
+        }
         const local = await userPreferencesRepository.getById(prefParsed.data.id)
         if (local != null && local.updatedAt > prefParsed.data.updatedAt) {
           continue

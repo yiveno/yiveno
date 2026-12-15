@@ -3,6 +3,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { PRIVACY_NOTICE_VERSION } from '@/core/identity/privacy-prefs'
+
 const {
   getAccountBindingMock,
   getOrCreateLocalProfileMock,
@@ -203,7 +205,7 @@ describe('handleGetSyncStatus · pendingPushCount / localSyncableCount', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       schemaVersion: 1
     })
-    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 4 })
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: PRIVACY_NOTICE_VERSION })
     getSyncPrefsMock.mockResolvedValue({
       enabled: false,
       lastPushedAt: '2026-02-01T12:00:00.000Z'

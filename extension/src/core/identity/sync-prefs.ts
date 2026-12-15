@@ -14,7 +14,12 @@ export const SyncPrefsSchema = z.object({
    * resetSyncPrefsToDefault 整对象替换为默认 → 物理移除（与 lastPushedAt 同纪律）。
    */
   assetLastPulledAt: z.string().datetime().optional(),
-  assetLastPushedAt: z.string().datetime().optional()
+  assetLastPushedAt: z.string().datetime().optional(),
+  /**
+   * 亲写偏好首次对齐并集超 20000：阻断 asset 水位推进（I1）。
+   * 摘录同步照跑；用户改短后下一轮自动重试并清除本标志。
+   */
+  assetPreferenceMergeBlocked: z.boolean().optional()
 })
 
 export type SyncPrefs = z.infer<typeof SyncPrefsSchema>

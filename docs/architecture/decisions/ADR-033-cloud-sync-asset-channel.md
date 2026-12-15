@@ -1,11 +1,11 @@
 ---
 created: 2026-12-16T06:20:00+08:00
-updated: 2026-12-16T06:20:00+08:00
+updated: 2026-12-16T07:20:00+08:00
 author: agent:cursor
 scope: docs/architecture/decisions
 status: 已接受
 upstream: 用户定版（云同步覆盖面批 A · 协议与云端）；ADR-017
-downstream: supabase migrations（user_preferences / bookmark_notes）；Worker /api/memory/sync/assets/*；扩展 SyncPrefs asset 水位；批 B/C/D 消费
+downstream: supabase migrations（user_preferences / bookmark_notes）；Worker /api/memory/sync/assets/*；扩展 SyncPrefs asset 水位；批 B 偏好同步已接线；批 C/D 消费
 ---
 
 # ADR-033: 云同步 asset 通道（亲写偏好 + 书签附注层）
@@ -40,7 +40,7 @@ downstream: supabase migrations（user_preferences / bookmark_notes）；Worker 
    Free 用户 asset 同步与 Pro 同门禁（`requireProForSync`）；`GET /status` 与 `delete-all` 仍仅需登录。
 
 6. **隐私 ack**  
-   隐私说明 ack **只卡 asset 通道**（批 B 落地）；本 ADR 只钉语义，不实现。
+   隐私说明 ack **只卡 asset 通道**（批 B 已落地：`hasAckedCurrentPrivacyNotice` 在 asset pull/push 入口；未 ack 时 asset 零上行零拉取，摘录通道照跑）。`PRIVACY_NOTICE_VERSION` 随偏好上云披露递增（批 B → 5）。
 
 7. **计数口径**  
    用户面计数改「未同步」口径由批 D 落地。本批 `status.assets` 字段语义为**云端存在数**（未软删行数）；字段缺失或 `null` = 未知/不可用，**禁止**当 0。
@@ -58,9 +58,10 @@ downstream: supabase migrations（user_preferences / bookmark_notes）；Worker 
 
 **必须：**
 
-- Supabase：`user_preferences` / `bookmark_notes` 两表 + RLS + `(owner_id, updated_at DESC)` 索引；owner → `auth.users` CASCADE。
-- Worker：`POST /api/memory/sync/assets/pull`、`POST /api/memory/sync/assets/push`；`GET /status` 扩展可选 `assets`（失败隔离为 `null`）。
-- 扩展：`SyncPrefs` 增加 `assetLastPushedAt` / `assetLastPulledAt`；api client 暴露 pull/push 能力位（批 B/C 才接线消费）。
+- Supabase：`user_preferences` / `bookmark_notes` 两表 + RLS（`(select auth.uid())` + `TO authenticated`）+ 存活行非空 CHECK + `(owner_id, updated_at DESC)` 索引；owner → `auth.users` CASCADE。
+- **生产部署时序（P1）：** 必须先执行 migration `20261216060000_create_sync_asset_tables`，再部署含 asset 端点 / delete-all·delete-account 覆盖两表的 Worker；否则生产缺表会导致 delete-all / delete-account **500**。
+- Worker：`POST /api/memory/sync/assets/pull`、`POST /api/memory/sync/assets/push`；`GET /status` 扩展可选 `assets`（失败隔离为 `null`）；`latestAssetUpdatedAt` 经 ISO 归一后 `Date.parse` 取最大。
+- 扩展：`SyncPrefs` 含 `assetLastPushedAt` / `assetLastPulledAt`；批 B 已接线亲写偏好对齐四象限 + 增量 LWW + asset 隐私 ack gate；附注消费属批 C。
 - 附注服务端 schema 上限放宽至 20000（存量超限可原样上云一次）；客户端新写 cap 5000 由批 C 执行。
 
 **禁止：**
@@ -68,7 +69,7 @@ downstream: supabase migrations（user_preferences / bookmark_notes）；Worker 
 - 把偏好 / 附注塞进 `memory_items` 或 `memory_sync_backups`。
 - replace / restore 读写 asset 两表。
 - 服务端在无真实计数时把 `assets` 填 0；消费方把缺失/`null` 当 0。
-- 本 ADR 范围内提前落地批 B/C/D 的同步逻辑、计数消费、隐私 ack、退出分支。
+- 未执行 production migration 就部署依赖两表的 Worker 删除路径。
 
 ## 拒绝的替代
 

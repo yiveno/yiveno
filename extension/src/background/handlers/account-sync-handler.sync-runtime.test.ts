@@ -133,15 +133,27 @@ vi.mock('@/application/identity/owner-bucket-migration-service', () => ({
     clearedDreamingDuplicateGroups: 0,
     clearedMemoryLinkStatus: 0,
     remappedMediaRefs: 0,
-    remappedMediaBlobs: 0
+    remappedMediaBlobs: 0,
+    remappedUserPreferences: 0
   }))
+}))
+
+/** 本批 asset 对齐/增量：生命周期单测不测偏好通道，桩为成功 */
+vi.mock('@/application/sync/preference-asset-sync', () => ({
+  alignPreferenceAssets: vi.fn(async () => ({ ok: true })),
+  runIncrementalPreferenceAssetSync: vi.fn(async () => ({ ok: true })),
+  hasAssetPrivacyAck: vi.fn(async () => true)
 }))
 
 vi.mock('@/infrastructure/messaging/memory-sync-api-client', () => ({
   fetchRemoteSyncStatus: fetchRemoteSyncStatusMock,
   pullRemoteMemoryItems: pullRemoteMemoryItemsMock,
   pushRemoteMemoryItems: pushRemoteMemoryItemsMock,
-  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock
+  replaceRemoteWithLocalItems: replaceRemoteWithLocalItemsMock,
+  pullRemoteSyncAssets: vi.fn(async () => ({ preference: null, bookmarkNotes: [] })),
+  pushRemoteSyncAssets: vi.fn(async () => ({
+    written: { writtenPreferences: 0, writtenBookmarkNotes: 0 }
+  }))
 }))
 
 vi.mock('@/infrastructure/sync/memory-cloud-sync-alarm', () => ({
@@ -169,6 +181,7 @@ vi.mock('@/background/handlers/account-sync-shared', async () => {
   }
 })
 
+import { PRIVACY_NOTICE_VERSION } from '@/core/identity/privacy-prefs'
 import {
   handleIncrementalMemorySync,
   handleSetSyncEnabled,
@@ -203,7 +216,7 @@ describe('SET_SYNC_ENABLED / 增量 sync_runtime 写入', () => {
       schemaVersion: 1
     })
     requireAccessTokenMock.mockResolvedValue({ accessToken: 'at' })
-    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: 4 })
+    getPrivacyPrefsMock.mockResolvedValue({ noticeAckedVersion: PRIVACY_NOTICE_VERSION })
     isProActiveFromSnapshotMock.mockResolvedValue(true)
     getSyncPrefsMock.mockImplementation(async () => ({ ...syncPrefsState }))
     patchSyncPrefsMock.mockImplementation(async patch => {

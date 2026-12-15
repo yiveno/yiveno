@@ -70,6 +70,7 @@ function createAssetMockClient(state: MockState) {
       let deleting = false
       let from = 0
       let to = 0
+      let ranged = false
       let isNullDeleted = false
       let orderAscUpdated = false
 
@@ -101,6 +102,7 @@ function createAssetMockClient(state: MockState) {
         range(f: number, t: number) {
           from = f
           to = t
+          ranged = true
           return builder
         },
         async maybeSingle() {
@@ -198,8 +200,9 @@ function createAssetMockClient(state: MockState) {
               }
               return a.url_key < b.url_key ? 1 : -1
             })
+            // maybeSingle（无 range）→ 单行；pull 分页（有 range）→ 数组
             resolve({
-              data: sorted.slice(from, to + 1),
+              data: ranged ? sorted.slice(from, to + 1) : (sorted[0] ?? null),
               count: null,
               error: null
             })
@@ -346,6 +349,25 @@ describe('getSyncAssetStatus', () => {
       createAssetMockClient(state) as never
     )
     await expect(getSyncAssetStatus(env, OWNER)).rejects.toThrow('asset_status_failed')
+  })
+
+  test('latestAssetUpdatedAt 经 ISO 归一后取 Date.parse 最大值（禁字典序）', async () => {
+    // pref: Z 且三位毫秒；note: +00:00 且无毫秒但墙钟更晚——字典序可能误判，Date.parse 应对
+    const prefAt = '2026-12-16T12:00:00.000Z'
+    const noteAtRaw = '2026-12-16T12:00:01+00:00'
+    const state: MockState = {
+      preferences: [makePref({ updated_at: prefAt })],
+      notes: [makeNote(1, { updated_at: noteAtRaw })],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+    const status = await getSyncAssetStatus(env, OWNER)
+    expect(status.latestAssetUpdatedAt).toBe(new Date(noteAtRaw).toISOString())
+    expect(Date.parse(status.latestAssetUpdatedAt!)).toBeGreaterThan(Date.parse(prefAt))
   })
 })
 

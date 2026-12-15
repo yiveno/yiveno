@@ -990,6 +990,7 @@ export const MESSAGE_KEYS = [
   'settings_privacy_sync_consent_before',
   'settings_privacy_sync_consent_link',
   'settings_privacy_working',
+  'settings_sync_asset_preference_merge_blocked',
   'settings_quota_exhausted_month',
   'settings_quota_exhausted_today',
   'settings_quota_exhausted_trial',

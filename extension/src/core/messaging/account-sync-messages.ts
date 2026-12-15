@@ -376,6 +376,11 @@ export type GetSyncStatusResponse =
        * 本轮刻意跳过远端（includeRemote=false）；调用方保留既有 remoteCount，勿当 unknown。
        */
       remoteSkipped?: boolean
+      /**
+       * 亲写偏好首次对齐并集超 20000：asset 水位未推进（I1）；摘录同步照跑。
+       * 非计数口径；批 B 明示面用。
+       */
+      assetPreferenceMergeBlocked?: boolean
     }
   | {
       ok: false

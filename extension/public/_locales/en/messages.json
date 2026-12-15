@@ -1690,7 +1690,10 @@
     "message": "Couldn't sync the MCP switch to the cloud. Local setting still saved—try again when you're online."
   },
   "settings_privacy_sync_confirm": {
-    "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts as needed. Bookmarks stay local from this browser."
+    "message": "Turning on cloud sync aligns excerpts on this device with your Yiveno cloud account, uploading local excerpts and your written preferences as needed. Bookmark notes and full bookmark URLs (including query strings) will upload when note sync ships; bookmark entries themselves stay local from this browser."
+  },
+  "settings_sync_asset_preference_merge_blocked": {
+    "message": "Your written preferences on this device and in the cloud are both long and can’t be merged yet (over 20,000 characters). Excerpt sync still works. Shorten either copy, then sync again."
   },
   "settings_privacy_sync_consent_before": {
     "message": "I have read and agree to "

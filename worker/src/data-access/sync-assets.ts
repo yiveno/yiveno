@@ -327,20 +327,22 @@ export async function getSyncAssetStatus(env: Env, ownerId: string): Promise<Syn
     throw new Error('asset_status_failed')
   }
 
-  const prefAt =
-    prefLatest && typeof (prefLatest as { updated_at?: unknown }).updated_at === 'string'
-      ? (prefLatest as { updated_at: string }).updated_at
-      : null
-  const noteAt =
-    noteLatest && typeof (noteLatest as { updated_at?: unknown }).updated_at === 'string'
-      ? (noteLatest as { updated_at: string }).updated_at
-      : null
-
+  // 经 toIsoDateTime 归一后再比 Date.parse，禁止原始 TIMESTAMPTZ 字符串字典序
+  let latestMs = Number.NEGATIVE_INFINITY
   let latestAssetUpdatedAt: string | null = null
-  if (prefAt && noteAt) {
-    latestAssetUpdatedAt = prefAt >= noteAt ? prefAt : noteAt
-  } else {
-    latestAssetUpdatedAt = prefAt ?? noteAt
+  for (const raw of [prefLatest, noteLatest]) {
+    const at =
+      raw && typeof (raw as { updated_at?: unknown }).updated_at === 'string'
+        ? (raw as { updated_at: string }).updated_at
+        : null
+    if (at == null) continue
+    const iso = toIsoDateTime(at)
+    const ms = Date.parse(iso)
+    if (Number.isNaN(ms)) continue
+    if (ms >= latestMs) {
+      latestMs = ms
+      latestAssetUpdatedAt = iso
+    }
   }
 
   return {

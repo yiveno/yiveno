@@ -165,6 +165,135 @@ describe('POST /api/memory/sync/assets/push', () => {
     expect(upsertSpy).not.toHaveBeenCalled()
   })
 
+  test('混合批：合法 preference + 跨 owner 附注 → owner_mismatch 整批拒绝零写入', async () => {
+    const { env, token } = await seedAuthed(true)
+    const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
+      writtenPreferences: 1,
+      writtenBookmarkNotes: 1
+    })
+    const app = createApp()
+    const res = await app.request(
+      '/api/memory/sync/assets/push',
+      {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({
+          preference: alivePref,
+          bookmarkNotes: [
+            {
+              ownerId: OTHER_ID,
+              urlKey: 'https://example.com/x',
+              url: 'https://example.com/x',
+              note: 'cross-owner',
+              createdAt: NOW,
+              updatedAt: NOW
+            }
+          ]
+        })
+      },
+      env
+    )
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as { error: string }).error).toBe('owner_mismatch')
+    expect(upsertSpy).not.toHaveBeenCalled()
+  })
+
+  test('空批 → 400 invalid_payload', async () => {
+    const { env, token } = await seedAuthed(true)
+    const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
+      writtenPreferences: 0,
+      writtenBookmarkNotes: 0
+    })
+    const app = createApp()
+    const res = await app.request(
+      '/api/memory/sync/assets/push',
+      {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({})
+      },
+      env
+    )
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: string }).error).toBe('invalid_payload')
+    expect(upsertSpy).not.toHaveBeenCalled()
+  })
+
+  test('bookmarkNotes 超 2000 → 400 invalid_payload', async () => {
+    const { env, token } = await seedAuthed(true)
+    const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
+      writtenPreferences: 0,
+      writtenBookmarkNotes: 0
+    })
+    const notes = Array.from({ length: 2001 }, (_, i) => ({
+      ownerId: USER_ID,
+      urlKey: `https://example.com/${i}`,
+      url: `https://example.com/${i}`,
+      note: `n${i}`,
+      createdAt: NOW,
+      updatedAt: NOW
+    }))
+    const app = createApp()
+    const res = await app.request(
+      '/api/memory/sync/assets/push',
+      {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({ bookmarkNotes: notes })
+      },
+      env
+    )
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: string }).error).toBe('invalid_payload')
+    expect(upsertSpy).not.toHaveBeenCalled()
+  })
+
+  test('存活行 text/note 为 null → 400 invalid_payload', async () => {
+    const { env, token } = await seedAuthed(true)
+    const upsertSpy = spyOn(syncAssets, 'upsertSyncAssets').mockResolvedValue({
+      writtenPreferences: 0,
+      writtenBookmarkNotes: 0
+    })
+    const app = createApp()
+    const prefRes = await app.request(
+      '/api/memory/sync/assets/push',
+      {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({
+          preference: { ...alivePref, text: null }
+        })
+      },
+      env
+    )
+    expect(prefRes.status).toBe(400)
+    expect(((await prefRes.json()) as { error: string }).error).toBe('invalid_payload')
+
+    const noteRes = await app.request(
+      '/api/memory/sync/assets/push',
+      {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({
+          bookmarkNotes: [
+            {
+              ownerId: USER_ID,
+              urlKey: 'https://example.com/a',
+              url: 'https://example.com/a',
+              note: null,
+              createdAt: NOW,
+              updatedAt: NOW
+            }
+          ]
+        })
+      },
+      env
+    )
+    expect(noteRes.status).toBe(400)
+    expect(((await noteRes.json()) as { error: string }).error).toBe('invalid_payload')
+    expect(upsertSpy).not.toHaveBeenCalled()
+  })
+
   test('墓碑行 push 后 pull 原样往返', async () => {
     const { env, token } = await seedAuthed(true)
     let storedPref: typeof tombstonePref | null = null

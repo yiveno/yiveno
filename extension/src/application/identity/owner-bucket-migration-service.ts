@@ -16,6 +16,7 @@ import { pagePreviewRepository } from '@/infrastructure/indexeddb/page-preview-r
 import { portraitFactsRepository } from '@/infrastructure/indexeddb/portrait-facts-repository'
 import { portraitTombstonesRepository } from '@/infrastructure/indexeddb/portrait-tombstones-repository'
 import { regionPreviewRepository } from '@/infrastructure/indexeddb/region-preview-repository'
+import { userPreferencesRepository } from '@/infrastructure/indexeddb/user-preferences-repository'
 import { flowFail, flowOk, flowStart } from '@/infrastructure/logging/flow-log'
 
 export type RemapOwnerBucketOptions = {
@@ -52,6 +53,8 @@ export type RemapOwnerBucketResult = {
   remappedMediaRefs: number
   /** 媒体 blobs 改写行数（仅全量） */
   remappedMediaBlobs: number
+  /** 亲写偏好改写行数（仅全量；含墓碑随迁） */
+  remappedUserPreferences: number
 }
 
 function emptyResult(): RemapOwnerBucketResult {
@@ -67,7 +70,8 @@ function emptyResult(): RemapOwnerBucketResult {
     clearedDreamingDuplicateGroups: 0,
     clearedMemoryLinkStatus: 0,
     remappedMediaRefs: 0,
-    remappedMediaBlobs: 0
+    remappedMediaBlobs: 0,
+    remappedUserPreferences: 0
   }
 }
 
@@ -135,7 +139,7 @@ export async function remapOwnerBucket(
       return result
     }
 
-    // 与 Batch 3 四表同序，再接 L3 / 可重建清扫
+    // 与 Batch 3 四表同序，再接亲写偏好 + L3 / 可重建清扫
     const remappedRegionPreviews = await regionPreviewRepository.remapOwnerId(
       fromOwnerId,
       toOwnerId
@@ -144,6 +148,11 @@ export async function remapOwnerBucket(
     await portraitTombstonesRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedPagePreviews = await pagePreviewRepository.remapOwnerId(fromOwnerId, toOwnerId)
     const remappedBehaviorStats = await behaviorStatsRepository.remapOwnerId(fromOwnerId, toOwnerId)
+    // 亲写偏好：须在同步前迁桶，否则登录 remap 后偏好滞留 localProfile
+    const remappedUserPreferences = await userPreferencesRepository.remapOwnerId(
+      fromOwnerId,
+      toOwnerId
+    )
     // 媒体旁路：全量迁 refs/blobs/meta；同 hash 合并去重。书签-only 不走此分支（媒体随摘录 purge）
     const remappedMedia = await memoryMediaRepository.remapOwnerId(fromOwnerId, toOwnerId)
 
@@ -174,7 +183,8 @@ export async function remapOwnerBucket(
       clearedDreamingDuplicateGroups,
       clearedMemoryLinkStatus,
       remappedMediaRefs: remappedMedia.remappedRefs,
-      remappedMediaBlobs: remappedMedia.remappedBlobs
+      remappedMediaBlobs: remappedMedia.remappedBlobs,
+      remappedUserPreferences
     }
     flowOk('Identity', 'remapOwnerBucket', startedAt, {
       ...result,

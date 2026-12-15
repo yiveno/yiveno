@@ -10,6 +10,10 @@ import { remapLocalProfileToAccountIfNoPendingExcerpts } from '@/application/ide
 import { summarizeOrphanOwnerBuckets } from '@/application/identity/orphan-owner-buckets'
 import { purgeOwnerLocalData } from '@/application/identity/purge-owner-local-data'
 import { purgeDeviceLocalVault } from '@/application/identity/purge-device-local-vault'
+import {
+  alignPreferenceAssets,
+  runIncrementalPreferenceAssetSync
+} from '@/application/sync/preference-asset-sync'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import { filterCloudSyncableMemoryItems } from '@/core/memory/memory-item-type'
 import { mergeMemoryItemsByUpdatedAt } from '@/core/memory/merge-memory-items-by-updated-at'
@@ -1014,7 +1018,10 @@ export async function handleGetSyncStatus(options?: {
       readyImageCount,
       hasClearableLocalResidue,
       ...(syncPrefs.lastPulledAt ? { lastPulledAt: syncPrefs.lastPulledAt } : {}),
-      ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {})
+      ...(syncPrefs.lastPushedAt ? { lastPushedAt: syncPrefs.lastPushedAt } : {}),
+      ...(syncPrefs.assetPreferenceMergeBlocked === true
+        ? { assetPreferenceMergeBlocked: true as const }
+        : {})
     } as const
 
     if (!binding) {
@@ -1319,6 +1326,21 @@ async function handleSetSyncEnabledUnlocked(enabled: boolean): Promise<SetSyncEn
         return { ok: false, errorCode: 'SYNC_PREFS_UPDATE_FAILED', error: 'generation_invalidated' }
       }
       await patchSyncPrefs({ enabled: true })
+    }
+
+    // 摘录对齐之后：亲写偏好 asset 四象限（失败不回滚摘录/开关；超限阻断仅记状态）
+    const assetToken = await requireAccessToken()
+    if (assetToken) {
+      const assetAlign = await alignPreferenceAssets({
+        accessToken: assetToken.accessToken,
+        ownerId: binding.accountId
+      })
+      if (!assetAlign.ok) {
+        logger.warn('MemorySync', 'SET_SYNC_ENABLED 后 asset 对齐未完成（摘录已提交）', {
+          errorCode: assetAlign.errorCode,
+          error: assetAlign.error ?? null
+        })
+      }
     }
 
     // 先挂 alarm，成功后再置 alignmentCommitted；alarm 失败不得保开无 alarm
@@ -1848,6 +1870,18 @@ async function runIncrementalMemorySync(generation: {
       lastPushedAt: nextPushedAt
     })
 
+    // 摘录增量成功后串行跑偏好 asset；失败不拖垮摘录结果（状态分开记）
+    const assetResult = await runIncrementalPreferenceAssetSync({
+      accessToken: token.accessToken,
+      ownerId: binding.accountId
+    })
+    if (!assetResult.ok) {
+      logger.warn('MemorySync', '增量 asset 未完成（摘录增量已成功）', {
+        errorCode: assetResult.errorCode,
+        error: assetResult.error ?? null
+      })
+    }
+
     flowOk('MemorySync', 'INCREMENTAL_SYNC', startedAt, {
       pulled: remoteItems.length,
       changedLocally: changedLocally.length,
@@ -1856,7 +1890,9 @@ async function runIncrementalMemorySync(generation: {
       incrementalWorkingSetSize: merged.length,
       since: since ?? null,
       lastPulledAt: nextPulledAt,
-      lastPushedAt: nextPushedAt
+      lastPushedAt: nextPushedAt,
+      assetOk: assetResult.ok,
+      assetSkipped: assetResult.ok ? (assetResult.skipped ?? false) : false
     })
 
     return {

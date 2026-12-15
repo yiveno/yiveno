@@ -111,7 +111,10 @@ vi.mock('@/infrastructure/identity/sync-prefs-service', () => ({
 }))
 
 vi.mock('@/infrastructure/identity/privacy-prefs-service', () => ({
-  getPrivacyPrefs: vi.fn(async () => ({ noticeAckedVersion: 4 }))
+  getPrivacyPrefs: vi.fn(async () => {
+    const { PRIVACY_NOTICE_VERSION } = await import('@/core/identity/privacy-prefs')
+    return { noticeAckedVersion: PRIVACY_NOTICE_VERSION }
+  })
 }))
 
 vi.mock('@/infrastructure/identity/device-session-service', () => ({

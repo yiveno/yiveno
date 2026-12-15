@@ -1,6 +1,7 @@
 /**
- * 亲写偏好说明（user_preferences）：本机-only，按 owner 分桶。
+ * 亲写偏好说明（user_preferences）：按 owner 分桶。
  * 原文永不进 Recall 排序 / 回响 / 线索理解 prompt。
+ * 云同步（ADR-033）：可选 deletedAt 墓碑；存活 text 非空、墓碑 text 可空。
  */
 
 import { z } from 'zod'
@@ -26,27 +27,42 @@ export const UserPreferenceSourceSchema = z.enum([
 
 export type UserPreferenceSource = z.infer<typeof UserPreferenceSourceSchema>
 
-/** 亲写偏好段行。 */
-export const UserPreferenceRecordSchema = z.object({
-  /** 主键（uuid） */
-  id: z.string().uuid(),
-  /** 账号归属 */
-  ownerId: z.string().uuid(),
-  /** 段种类（本批仅 statement） */
-  kind: z.literal('statement'),
-  /** 原文（逐字） */
-  text: z.string().min(1).max(USER_PREFERENCE_TEXT_MAX),
-  /** 写入来源 */
-  source: UserPreferenceSourceSchema,
-  /** 来源签（如 ChatGPT / Claude；可空） */
-  sourceLabel: z.string().min(1).max(80).optional(),
-  /** 创建时间 ISO */
-  createdAt: z.string().datetime(),
-  /** 最近更新 ISO */
-  updatedAt: z.string().datetime()
-})
+/** 亲写偏好段行（含可选墓碑）。 */
+export const UserPreferenceRecordSchema = z
+  .object({
+    /** 主键（uuid） */
+    id: z.string().uuid(),
+    /** 账号归属 */
+    ownerId: z.string().uuid(),
+    /** 段种类（本批仅 statement） */
+    kind: z.literal('statement'),
+    /** 原文；存活须非空，墓碑可空 */
+    text: z.string().max(USER_PREFERENCE_TEXT_MAX),
+    /** 写入来源 */
+    source: UserPreferenceSourceSchema,
+    /** 来源签（如 ChatGPT / Claude；可空） */
+    sourceLabel: z.string().min(1).max(80).optional(),
+    /** 创建时间 ISO */
+    createdAt: z.string().datetime(),
+    /** 最近更新 ISO */
+    updatedAt: z.string().datetime(),
+    /** 软删墓碑时间；非空 = 已删（同步 LWW 仍可见） */
+    deletedAt: z.string().datetime().optional()
+  })
+  .refine(
+    row => {
+      if (row.deletedAt != null) return true
+      return row.text.trim().length > 0
+    },
+    { message: 'preference_text_required_when_alive', path: ['text'] }
+  )
 
 export type UserPreferenceRecord = z.infer<typeof UserPreferenceRecordSchema>
+
+/** 是否为墓碑行。 */
+export function isUserPreferenceTombstone(row: UserPreferenceRecord): boolean {
+  return row.deletedAt != null
+}
 
 /** 超限错误码（UI 诚实提示；禁止静默截断）。 */
 export type UserPreferenceLimitErrorCode =
