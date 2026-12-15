@@ -22,6 +22,7 @@ export const APP_ICON_NAMES = [
   'chevron_right',
   'chevron_up',
   'circle_alert',
+  'clipboard_paste',
   'cloud',
   'content_copy',
   'contrast',
@@ -96,6 +97,7 @@ export const APP_ICON_LUCIDE_SOURCE: Record<AppIconName, string> = {
   chevron_right: 'ChevronRight',
   chevron_up: 'ChevronUp',
   circle_alert: 'CircleAlert',
+  clipboard_paste: 'ClipboardPaste',
   cloud: 'Cloud',
   content_copy: 'Copy',
   contrast: 'Contrast',
@@ -240,6 +242,14 @@ export const APP_ICON_NODES: Record<AppIconName, readonly AppIconNode[]> = {
     ['circle', { cx: '12', cy: '12', r: '10' }],
     ['line', { x1: '12', x2: '12', y1: '8', y2: '12' }],
     ['line', { x1: '12', x2: '12.01', y1: '16', y2: '16' }]
+  ] as const,
+  // Lucide ClipboardPaste：从 AI 粘贴导入等
+  clipboard_paste: [
+    ['path', { d: 'M12 14h8' }],
+    ['path', { d: 'M16 4h2a2 2 0 0 1 2 2v2.37' }],
+    ['path', { d: 'm17 17 3-3-3-3' }],
+    ['path', { d: 'M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37' }],
+    ['rect', { x: '8', y: '2', width: '8', height: '4', rx: '1' }]
   ] as const,
   cloud: [['path', { d: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9' }]] as const,
   content_copy: [

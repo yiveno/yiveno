@@ -992,7 +992,7 @@ function toggleExpiredUnderstanding(): void {
               :aria-label="t('settings_personalization_import_open')"
               @click="openImportModal"
             >
-              <AppIcon name="download" size="18px" />
+              <AppIcon name="clipboard_paste" size="18px" />
               <span>{{ t('settings_personalization_import_open') }}</span>
             </AppButton>
           </div>
@@ -1399,13 +1399,13 @@ function toggleExpiredUnderstanding(): void {
   }
 }
 
-/* 文本域下底栏：左状态自适应剩余宽，右导入钮（download + 短文案） */
+/* 文本域下底栏：左状态自适应剩余宽，右导入钮（clipboard_paste + 短文案） */
 .settings-personalization-footer-row {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   min-width: 0;
-  margin-top: var(--space-2xs);
+  margin-top: var(--space-xs);
 }
 
 /* 流内定高：空/有文案同高，不压下方「了解」标题 */
@@ -1421,7 +1421,7 @@ function toggleExpiredUnderstanding(): void {
   min-height: calc(var(--text-caption) * var(--leading-snug));
 }
 
-/* 右端：左 download + 短文案；不挤占左侧状态行 */
+/* 右端：左 clipboard_paste + 短文案；不挤占左侧状态行 */
 .settings-personalization-import-btn {
   flex: 0 0 auto;
   white-space: nowrap;

@@ -214,12 +214,12 @@ describe('CLS 槽 · Settings DEF-03~09', () => {
     // ④ 状态行流内定高，非 absolute 溢出
     expect(vue).not.toMatch(/\.settings-personalization-status-row\s*\{[^}]*position:\s*absolute/)
     expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?min-height:\s*calc\(/)
-    // ⑤ 底栏同行：左状态 flex:1；右导入 = download 图标 + 短文案 outlined
+    // ⑤ 底栏同行：左状态 flex:1；右导入 = clipboard_paste 图标 + 短文案 outlined
     expect(vue).toMatch(
       /settings-personalization-footer-row[\s\S]*?settings-personalization-status-row[\s\S]*?settings-personalization-import-btn/
     )
     expect(vue).toMatch(
-      /class="settings-personalization-import-btn"[\s\S]*?variant="outlined"[\s\S]*?AppIcon name="download"[\s\S]*?settings_personalization_import_open/
+      /class="settings-personalization-import-btn"[\s\S]*?variant="outlined"[\s\S]*?AppIcon name="clipboard_paste"[\s\S]*?settings_personalization_import_open/
     )
     expect(vue).toMatch(/\.settings-personalization-status-row\s*\{[\s\S]*?flex:\s*1\s+1\s+0/)
     expect(vue).toMatch(/\.settings-personalization-import-btn\s*\{[\s\S]*?flex:\s*0\s+0\s+auto/)
