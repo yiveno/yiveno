@@ -5,6 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createSupabaseClient } from '../data-access/supabase'
+import { deleteAllSyncAssetsForOwner } from './sync-assets'
 import { MEMORY_SYNC_PAGE_SIZE, MemoryItemSchema, type MemoryItem } from '../schemas/memory-item'
 import type { Env } from '../types/env'
 import { error as logErrorMessage, info } from '../utils/logger'
@@ -588,13 +589,19 @@ export async function restoreMemoryItemsFromLatestBackup(
 }
 
 /**
- * 删除该账号云端全部 Memory 与 sync 备份（隐私 P0）。
+ * 删除该账号云端全部 Memory、sync 备份与 asset 两表（隐私 P0 · ADR-033 I1）。
  * 不可恢复（备份一并删除）；本机 IndexedDB 由扩展侧决定是否保留。
+ * 任一步失败抛错，禁止假成功。
  */
 export async function deleteAllCloudMemoryForOwner(
   env: Env,
   ownerId: string
-): Promise<{ deletedItems: number; deletedBackups: number }> {
+): Promise<{
+  deletedItems: number
+  deletedBackups: number
+  deletedPreferences: number
+  deletedBookmarkNotes: number
+}> {
   const supabase = requireClient(env)
 
   const { count: itemCount, error: countError } = await supabase
@@ -647,8 +654,22 @@ export async function deleteAllCloudMemoryForOwner(
     throw new Error('memory_delete_failed')
   }
 
+  // asset 两表（偏好 + 书签附注）；与 memory 同函数保证 delete-all / delete-account 不漏
+  const assets = await deleteAllSyncAssetsForOwner(env, ownerId)
+
   const deletedItems = itemCount ?? 0
   const deletedBackups = backupCount ?? 0
-  info('[MemorySync] 已删除云端记忆', { ownerId, deletedItems, deletedBackups })
-  return { deletedItems, deletedBackups }
+  info('[MemorySync] 已删除云端记忆', {
+    ownerId,
+    deletedItems,
+    deletedBackups,
+    deletedPreferences: assets.deletedPreferences,
+    deletedBookmarkNotes: assets.deletedBookmarkNotes
+  })
+  return {
+    deletedItems,
+    deletedBackups,
+    deletedPreferences: assets.deletedPreferences,
+    deletedBookmarkNotes: assets.deletedBookmarkNotes
+  }
 }

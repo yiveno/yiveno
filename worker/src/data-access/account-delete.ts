@@ -12,12 +12,14 @@ import { error as logErrorMessage, info } from '../utils/logger'
 export type DeleteAccountResult = {
   deletedItems: number
   deletedBackups: number
+  deletedPreferences: number
+  deletedBookmarkNotes: number
   deletedDualThreadSketches: number
 }
 
 /**
- * 删除该用户云端 Memory/backups / 暗线草图，并注销 Auth 用户。
- * memory_items / backups / dual_thread_sketches 对 auth.users 为 CASCADE；仍先显式删除以便返回计数。
+ * 删除该用户云端 Memory/backups / asset（偏好+附注）/ 暗线草图，并注销 Auth 用户。
+ * 各表对 auth.users 为 CASCADE；仍先显式删除以便返回计数（ADR-033 I1）。
  */
 export async function deleteAccountForOwner(
   env: Env,
@@ -48,6 +50,8 @@ export async function deleteAccountForOwner(
     userId,
     deletedItems: memory.deletedItems,
     deletedBackups: memory.deletedBackups,
+    deletedPreferences: memory.deletedPreferences,
+    deletedBookmarkNotes: memory.deletedBookmarkNotes,
     deletedDualThreadSketches: sketches.deletedCount
   })
   return {

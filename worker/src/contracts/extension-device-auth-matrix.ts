@@ -232,6 +232,30 @@ export const EXTENSION_DEVICE_AUTH_MATRIX: readonly ExtensionDeviceAuthEndpoint[
   },
   {
     method: 'POST',
+    path: '/api/memory/sync/assets/pull',
+    routePathLiteral: '/assets/pull',
+    routeFile: 'routes/memory-sync.ts',
+    middlewareLiteral: 'deviceAuth',
+    middlewareMount: 'router_use_all',
+    routerVar: 'memorySyncRouter',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
+    note: 'asset pull（偏好+附注）；Pro 另层门禁 · ADR-033'
+  },
+  {
+    method: 'POST',
+    path: '/api/memory/sync/assets/push',
+    routePathLiteral: '/assets/push',
+    routeFile: 'routes/memory-sync.ts',
+    middlewareLiteral: 'deviceAuth',
+    middlewareMount: 'router_use_all',
+    routerVar: 'memorySyncRouter',
+    allowedTokens: ['device'],
+    anonymous: 'forbid_403',
+    note: 'asset push（偏好+附注）；Pro 另层门禁 · ADR-033'
+  },
+  {
+    method: 'POST',
     path: '/api/ai/hosted/complete',
     routePathLiteral: '/hosted/complete',
     routeFile: 'routes/ai.ts',
@@ -466,7 +490,9 @@ export const EXTENSION_WORKER_API_DYNAMIC_TEMPLATES: readonly ExtensionWorkerApi
         '/api/memory/sync/pull',
         '/api/memory/sync/push',
         '/api/memory/sync/replace',
-        '/api/memory/sync/delete-all'
+        '/api/memory/sync/delete-all',
+        '/api/memory/sync/assets/pull',
+        '/api/memory/sync/assets/push'
       ]),
       note: 'URL=`${base}/api/memory/sync${path}`；契约测解析 memorySyncFetch 第一实参'
     },

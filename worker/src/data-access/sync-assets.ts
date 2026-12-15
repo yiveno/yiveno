@@ -1,0 +1,410 @@
+/**
+ * 云同步 asset 通道仓储（ADR-033）。
+ * 服务端盲 upsert（与 upsertMemoryItems 对齐）；LWW 由扩展客户端 pull 后合并再 push。
+ * 已知风险：旧设备未 pull 直接 push 可盖新值——靠客户端纪律防，本模块不做 updated_at 条件更新。
+ */
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+import { createSupabaseClient } from '../data-access/supabase'
+import { MEMORY_SYNC_BATCH_MAX, MEMORY_SYNC_PAGE_SIZE } from '../schemas/memory-item'
+import type { BookmarkNoteAsset, UserPreferenceAsset } from '../schemas/sync-asset'
+import type { Env } from '../types/env'
+import { error as logErrorMessage, info } from '../utils/logger'
+
+/** 亲写偏好 DB 行。 */
+export interface UserPreferenceRow {
+  owner_id: string
+  id: string
+  text: string | null
+  source: string
+  source_label: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+/** 书签附注 DB 行。 */
+export interface BookmarkNoteRow {
+  owner_id: string
+  url_key: string
+  url: string
+  note: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+/**
+ * status.assets 真实计数（云端存在数 = 未软删行数）。
+ * 空表返回 0 是事实计数，不是 pending；查询失败由路由层标 null（未知）。
+ */
+export type SyncAssetStatus = {
+  preferenceCount: number
+  bookmarkNoteCount: number
+  latestAssetUpdatedAt: string | null
+}
+
+function requireClient(env: Env): SupabaseClient {
+  const client = createSupabaseClient(env)
+  if (!client) {
+    throw new Error('supabase_not_configured')
+  }
+  return client
+}
+
+function toIsoDateTime(value: string): string {
+  const ms = Date.parse(value)
+  if (Number.isNaN(ms)) {
+    throw new Error(`invalid_datetime:${value}`)
+  }
+  return new Date(ms).toISOString()
+}
+
+export function preferenceToRow(item: UserPreferenceAsset): UserPreferenceRow {
+  return {
+    owner_id: item.ownerId,
+    id: item.id,
+    text: item.text,
+    source: item.source,
+    source_label: item.sourceLabel ?? null,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt,
+    deleted_at: item.deletedAt ?? null
+  }
+}
+
+export function rowToPreference(row: UserPreferenceRow): UserPreferenceAsset {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    text: row.text,
+    source: row.source,
+    ...(row.source_label != null && row.source_label !== ''
+      ? { sourceLabel: row.source_label }
+      : {}),
+    createdAt: toIsoDateTime(row.created_at),
+    updatedAt: toIsoDateTime(row.updated_at),
+    ...(row.deleted_at != null ? { deletedAt: toIsoDateTime(row.deleted_at) } : {})
+  }
+}
+
+export function noteToRow(item: BookmarkNoteAsset): BookmarkNoteRow {
+  return {
+    owner_id: item.ownerId,
+    url_key: item.urlKey,
+    url: item.url,
+    note: item.note,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt,
+    deleted_at: item.deletedAt ?? null
+  }
+}
+
+export function rowToNote(row: BookmarkNoteRow): BookmarkNoteAsset {
+  return {
+    ownerId: row.owner_id,
+    urlKey: row.url_key,
+    url: row.url,
+    note: row.note,
+    createdAt: toIsoDateTime(row.created_at),
+    updatedAt: toIsoDateTime(row.updated_at),
+    ...(row.deleted_at != null ? { deletedAt: toIsoDateTime(row.deleted_at) } : {})
+  }
+}
+
+/**
+ * 拉取 asset。
+ * 偏好：恒返回当前行（含墓碑）或 null——单例全量比对自愈，不受 since 过滤。
+ * 附注：updated_at 严格大于 since（含墓碑）；稳定序 updated_at desc + url_key desc；超 limit 显式抛错不截断。
+ */
+export async function pullSyncAssets(
+  env: Env,
+  ownerId: string,
+  limit: number,
+  options: { since?: string } = {}
+): Promise<{ preference: UserPreferenceAsset | null; bookmarkNotes: BookmarkNoteAsset[] }> {
+  const supabase = requireClient(env)
+
+  const { data: prefRow, error: prefError } = await supabase
+    .from('user_preferences')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .maybeSingle()
+
+  if (prefError) {
+    logErrorMessage('[SyncAsset] pull 偏好失败', { detail: prefError.message, ownerId })
+    throw new Error('asset_pull_failed')
+  }
+
+  let preference: UserPreferenceAsset | null = null
+  if (prefRow) {
+    preference = rowToPreference(prefRow as UserPreferenceRow)
+  }
+
+  let countQuery = supabase
+    .from('bookmark_notes')
+    .select('url_key', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+  if (options.since) {
+    countQuery = countQuery.gt('updated_at', options.since)
+  }
+  const { count: matchedCount, error: countError } = await countQuery
+  if (countError) {
+    logErrorMessage('[SyncAsset] pull 附注计数失败', { detail: countError.message, ownerId })
+    throw new Error('asset_pull_failed')
+  }
+
+  const total = matchedCount ?? 0
+  if (total > limit) {
+    info('[SyncAsset] pull 附注超上限', { ownerId, matchedCount: total, limit })
+    throw new Error('asset_pull_limit_exceeded')
+  }
+
+  if (total === 0) {
+    return { preference, bookmarkNotes: [] }
+  }
+
+  const rows: BookmarkNoteRow[] = []
+  for (let from = 0; from < total; from += MEMORY_SYNC_PAGE_SIZE) {
+    const to = Math.min(from + MEMORY_SYNC_PAGE_SIZE, total) - 1
+    let pageQuery = supabase
+      .from('bookmark_notes')
+      .select('*')
+      .eq('owner_id', ownerId)
+      .order('updated_at', { ascending: false })
+      .order('url_key', { ascending: false })
+      .range(from, to)
+    if (options.since) {
+      pageQuery = pageQuery.gt('updated_at', options.since)
+    }
+    const { data, error } = await pageQuery
+    if (error) {
+      logErrorMessage('[SyncAsset] pull 附注分页失败', {
+        detail: error.message,
+        ownerId,
+        from,
+        to
+      })
+      throw new Error('asset_pull_failed')
+    }
+    rows.push(...((data as BookmarkNoteRow[] | null) ?? []))
+  }
+
+  if (rows.length !== total) {
+    logErrorMessage('[SyncAsset] pull 附注条数与 count 不一致', {
+      ownerId,
+      expected: total,
+      actual: rows.length
+    })
+    throw new Error('asset_pull_count_mismatch')
+  }
+
+  return {
+    preference,
+    bookmarkNotes: rows.map(rowToNote)
+  }
+}
+
+/**
+ * 盲 upsert asset（不做 updated_at 比较；与 upsertMemoryItems 对齐）。
+ * 偏好 onConflict owner_id；附注 onConflict owner_id,url_key。
+ */
+export async function upsertSyncAssets(
+  env: Env,
+  input: {
+    preference?: UserPreferenceAsset | null
+    bookmarkNotes?: BookmarkNoteAsset[]
+  },
+  options: { batchSize?: number } = {}
+): Promise<{ writtenPreferences: number; writtenBookmarkNotes: number }> {
+  const supabase = requireClient(env)
+  // 批大小与 MEMORY_UPSERT_BATCH_SIZE（memory-items）同值；不直 import 以免循环依赖
+  const batchSize =
+    typeof options.batchSize === 'number' && options.batchSize > 0
+      ? options.batchSize
+      : MEMORY_SYNC_BATCH_MAX
+
+  let writtenPreferences = 0
+  if (input.preference) {
+    const row = preferenceToRow(input.preference)
+    const { error } = await supabase
+      .from('user_preferences')
+      .upsert(row, { onConflict: 'owner_id' })
+    if (error) {
+      logErrorMessage('[SyncAsset] upsert 偏好失败', { detail: error.message })
+      throw new Error('asset_upsert_failed')
+    }
+    writtenPreferences = 1
+  }
+
+  const notes = input.bookmarkNotes ?? []
+  let writtenBookmarkNotes = 0
+  for (let i = 0; i < notes.length; i += batchSize) {
+    const slice = notes.slice(i, i + batchSize).map(noteToRow)
+    const { error } = await supabase
+      .from('bookmark_notes')
+      .upsert(slice, { onConflict: 'owner_id,url_key' })
+    if (error) {
+      logErrorMessage('[SyncAsset] upsert 附注失败', {
+        detail: error.message,
+        count: slice.length,
+        offset: i
+      })
+      throw new Error('asset_upsert_failed')
+    }
+    writtenBookmarkNotes += slice.length
+  }
+
+  info('[SyncAsset] upsert 成功', { writtenPreferences, writtenBookmarkNotes })
+  return { writtenPreferences, writtenBookmarkNotes }
+}
+
+/**
+ * asset 云端存在数（未软删）与最新 updated_at。
+ * 空表 → 计数 0（事实）；查询失败抛错，由路由标 assets=null（未知，禁止填 0）。
+ */
+export async function getSyncAssetStatus(env: Env, ownerId: string): Promise<SyncAssetStatus> {
+  const supabase = requireClient(env)
+
+  const { count: preferenceCount, error: prefCountError } = await supabase
+    .from('user_preferences')
+    .select('owner_id', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+    .is('deleted_at', null)
+
+  if (prefCountError) {
+    logErrorMessage('[SyncAsset] status 偏好计数失败', {
+      detail: prefCountError.message,
+      ownerId
+    })
+    throw new Error('asset_status_failed')
+  }
+
+  const { count: bookmarkNoteCount, error: noteCountError } = await supabase
+    .from('bookmark_notes')
+    .select('url_key', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+    .is('deleted_at', null)
+
+  if (noteCountError) {
+    logErrorMessage('[SyncAsset] status 附注计数失败', {
+      detail: noteCountError.message,
+      ownerId
+    })
+    throw new Error('asset_status_failed')
+  }
+
+  const { data: prefLatest, error: prefLatestError } = await supabase
+    .from('user_preferences')
+    .select('updated_at')
+    .eq('owner_id', ownerId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (prefLatestError) {
+    logErrorMessage('[SyncAsset] status 偏好 latest 失败', {
+      detail: prefLatestError.message,
+      ownerId
+    })
+    throw new Error('asset_status_failed')
+  }
+
+  const { data: noteLatest, error: noteLatestError } = await supabase
+    .from('bookmark_notes')
+    .select('updated_at')
+    .eq('owner_id', ownerId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (noteLatestError) {
+    logErrorMessage('[SyncAsset] status 附注 latest 失败', {
+      detail: noteLatestError.message,
+      ownerId
+    })
+    throw new Error('asset_status_failed')
+  }
+
+  const prefAt =
+    prefLatest && typeof (prefLatest as { updated_at?: unknown }).updated_at === 'string'
+      ? (prefLatest as { updated_at: string }).updated_at
+      : null
+  const noteAt =
+    noteLatest && typeof (noteLatest as { updated_at?: unknown }).updated_at === 'string'
+      ? (noteLatest as { updated_at: string }).updated_at
+      : null
+
+  let latestAssetUpdatedAt: string | null = null
+  if (prefAt && noteAt) {
+    latestAssetUpdatedAt = prefAt >= noteAt ? prefAt : noteAt
+  } else {
+    latestAssetUpdatedAt = prefAt ?? noteAt
+  }
+
+  return {
+    preferenceCount: preferenceCount ?? 0,
+    bookmarkNoteCount: bookmarkNoteCount ?? 0,
+    latestAssetUpdatedAt
+  }
+}
+
+/**
+ * 显式删除该 owner 全部 asset 行（含墓碑）；先计数后删除；任一步失败抛错。
+ */
+export async function deleteAllSyncAssetsForOwner(
+  env: Env,
+  ownerId: string
+): Promise<{ deletedPreferences: number; deletedBookmarkNotes: number }> {
+  const supabase = requireClient(env)
+
+  const { count: preferenceCount, error: prefCountError } = await supabase
+    .from('user_preferences')
+    .select('owner_id', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+
+  if (prefCountError) {
+    logErrorMessage('[SyncAsset] 删偏好前计数失败', {
+      detail: prefCountError.message,
+      ownerId
+    })
+    throw new Error('memory_delete_failed')
+  }
+
+  const { count: noteCount, error: noteCountError } = await supabase
+    .from('bookmark_notes')
+    .select('url_key', { count: 'exact', head: true })
+    .eq('owner_id', ownerId)
+
+  if (noteCountError) {
+    logErrorMessage('[SyncAsset] 删附注前计数失败', {
+      detail: noteCountError.message,
+      ownerId
+    })
+    throw new Error('memory_delete_failed')
+  }
+
+  const { error: deletePrefError } = await supabase
+    .from('user_preferences')
+    .delete()
+    .eq('owner_id', ownerId)
+  if (deletePrefError) {
+    logErrorMessage('[SyncAsset] 删偏好失败', { detail: deletePrefError.message, ownerId })
+    throw new Error('memory_delete_failed')
+  }
+
+  const { error: deleteNotesError } = await supabase
+    .from('bookmark_notes')
+    .delete()
+    .eq('owner_id', ownerId)
+  if (deleteNotesError) {
+    logErrorMessage('[SyncAsset] 删附注失败', { detail: deleteNotesError.message, ownerId })
+    throw new Error('memory_delete_failed')
+  }
+
+  const deletedPreferences = preferenceCount ?? 0
+  const deletedBookmarkNotes = noteCount ?? 0
+  info('[SyncAsset] 已删除云端 asset', { ownerId, deletedPreferences, deletedBookmarkNotes })
+  return { deletedPreferences, deletedBookmarkNotes }
+}

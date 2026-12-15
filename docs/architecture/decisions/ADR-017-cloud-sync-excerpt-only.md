@@ -21,6 +21,7 @@
 2. **`bookmark` MemoryItem 不上云、不因云同步写入本机。**  
    各设备书签壳仅来自**该机** Chrome 灌库；换机靠该机再授权灌库，**不**经 Yiveno 云合并书签林。
 3. **书签上的 `clues.note`（附注）：** 当前随 bookmark 条目存本机；本 ADR **不**单独上云。若日后要跨设备附注，须另开「按 URL（或稳定键）附着的附注层」方案，**禁止**借整棵书签 Memory 上云偷渡。
+   > **修订注记（2026-12-16）：** 附注层方案已立项落地中，见 [ADR-033](./ADR-033-cloud-sync-asset-channel.md)（独立 asset 通道；本条第 2 条书签 MemoryItem 不上云仍有效）。
 4. **遗留云端 bookmark 行：** 出站 replace / 合并盖云时允许按新范围缩量（可 `allowDestructiveShrink`），摘除云端历史 bookmark；本机既有书签**不**因本策略被删。增量 pull **忽略**远程 `bookmark`。
 5. **Backup 整库导出**仍含当前 owner 全部类型（含书签）——本机主权导出 ≠ 云同步范围。
 

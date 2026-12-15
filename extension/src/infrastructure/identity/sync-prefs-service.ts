@@ -31,7 +31,8 @@ export async function patchSyncPrefs(patch: Partial<SyncPrefs>): Promise<SyncPre
 }
 
 /**
- * 重置为默认同步偏好（enabled=false；物理移除 lastPushedAt / lastPulledAt）。
+ * 重置为默认同步偏好（enabled=false；物理移除 lastPushedAt / lastPulledAt /
+ * assetLastPushedAt / assetLastPulledAt）。
  * 退出 / 删账号 / handoff 换绑账号时用，避免旧水位残留导致假 pending。
  * 同批镜像清 yiveno:sync_runtime（完成时间 / 错误态），避免换绑后假「上次同步」。
  */

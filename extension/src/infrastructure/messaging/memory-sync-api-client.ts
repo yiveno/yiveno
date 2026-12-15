@@ -43,9 +43,64 @@ export function stripLocalOnlyClueFieldsForCloud(item: MemoryItem): MemoryItem {
   }
 }
 
-interface SyncStatusData {
+/**
+ * status.assets：云端存在数（未软删行数），不是 pending。
+ * 缺失（旧 Worker）或显式 null = 未知/不可用；消费方禁止当 0（ADR-033 I2）。
+ */
+export type SyncAssetsStatusData = {
+  preferenceCount: number
+  bookmarkNoteCount: number
+  latestAssetUpdatedAt: string | null
+}
+
+export interface SyncStatusData {
   remoteCount: number
   latestUpdatedAt: string | null
+  /** 可选；缺失或 null = 未知，禁止当 0 */
+  assets?: SyncAssetsStatusData | null
+}
+
+/** 云端亲写偏好 asset 行（与 Worker schema 对齐；批 B 才消费）。 */
+export type UserPreferenceAssetPayload = {
+  id: string
+  ownerId: string
+  text: string | null
+  source: string
+  sourceLabel?: string
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string | null
+}
+
+/** 云端书签附注 asset 行（与 Worker schema 对齐；批 C 才消费）。 */
+export type BookmarkNoteAssetPayload = {
+  ownerId: string
+  urlKey: string
+  url: string
+  note: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string | null
+}
+
+export type SyncAssetsPullData = {
+  preference: UserPreferenceAssetPayload | null
+  bookmarkNotes: BookmarkNoteAssetPayload[]
+}
+
+export type SyncAssetsPushResult = {
+  written: {
+    writtenPreferences: number
+    writtenBookmarkNotes: number
+  }
+}
+
+/** delete-all / delete-account 响应；新字段可选以兼容旧 Worker。 */
+export type CloudDeleteCounts = {
+  deletedItems: number
+  deletedBackups: number
+  deletedPreferences?: number
+  deletedBookmarkNotes?: number
 }
 
 interface ApiSuccess<T> {
@@ -200,20 +255,19 @@ export async function replaceRemoteWithLocalItems(
   }
 }
 
-export async function deleteRemoteCloudMemory(
-  accessToken: string
-): Promise<{ deletedItems: number; deletedBackups: number }> {
+export async function deleteRemoteCloudMemory(accessToken: string): Promise<CloudDeleteCounts> {
   const startedAt = flowStart('MemorySync', 'delete-all 云端')
   try {
-    const data = await memorySyncFetch<{ deletedItems: number; deletedBackups: number }>(
-      '/delete-all',
-      accessToken,
-      {
-        method: 'POST',
-        body: '{}'
-      }
-    )
-    flowOk('MemorySync', 'delete-all 云端', startedAt, data)
+    const data = await memorySyncFetch<CloudDeleteCounts>('/delete-all', accessToken, {
+      method: 'POST',
+      body: '{}'
+    })
+    flowOk('MemorySync', 'delete-all 云端', startedAt, {
+      deletedItems: data.deletedItems,
+      deletedBackups: data.deletedBackups,
+      deletedPreferences: data.deletedPreferences ?? null,
+      deletedBookmarkNotes: data.deletedBookmarkNotes ?? null
+    })
     return data
   } catch (error) {
     flowFail('MemorySync', 'delete-all 云端', startedAt, error)
@@ -222,12 +276,10 @@ export async function deleteRemoteCloudMemory(
 }
 
 /**
- * 删除账号：Worker 清云端 Memory 并注销 Auth。
+ * 删除账号：Worker 清云端 Memory/asset 并注销 Auth。
  * 响应 shape 与 memory sync 一致（success + data）。
  */
-export async function deleteRemoteAccount(
-  accessToken: string
-): Promise<{ deletedItems: number; deletedBackups: number }> {
+export async function deleteRemoteAccount(accessToken: string): Promise<CloudDeleteCounts> {
   const startedAt = flowStart('Account', 'delete 账号')
   const url = `${getApiBaseUrl()}/api/account/delete`
   try {
@@ -268,11 +320,83 @@ export async function deleteRemoteAccount(
       throw invalidResponseFetchFailure(url, response.status, 'invalid_account_delete_response')
     }
 
-    const data = (body as ApiSuccess<{ deletedItems: number; deletedBackups: number }>).data
-    flowOk('Account', 'delete 账号', startedAt, data)
+    const data = (body as ApiSuccess<CloudDeleteCounts>).data
+    flowOk('Account', 'delete 账号', startedAt, {
+      deletedItems: data.deletedItems,
+      deletedBackups: data.deletedBackups,
+      deletedPreferences: data.deletedPreferences ?? null,
+      deletedBookmarkNotes: data.deletedBookmarkNotes ?? null
+    })
     return data
   } catch (error) {
     flowFail('Account', 'delete 账号', startedAt, error)
+    throw error
+  }
+}
+
+/**
+ * 拉取云端 asset（偏好 + 书签附注）。
+ * 本批仅能力位；禁止在同步生命周期调用（批 B/C 接线）。
+ */
+export async function pullRemoteSyncAssets(
+  accessToken: string,
+  options: { since?: string } = {}
+): Promise<SyncAssetsPullData> {
+  const startedAt = flowStart('MemorySync', 'pull 云端 asset', {
+    since: options.since ?? null
+  })
+  try {
+    const data = await memorySyncFetch<SyncAssetsPullData>('/assets/pull', accessToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(options.since ? { since: options.since } : {})
+      })
+    })
+    flowOk('MemorySync', 'pull 云端 asset', startedAt, {
+      hasPreference: data.preference != null,
+      bookmarkNoteCount: data.bookmarkNotes.length
+    })
+    return data
+  } catch (error) {
+    flowFail('MemorySync', 'pull 云端 asset', startedAt, error)
+    throw error
+  }
+}
+
+/**
+ * 推送云端 asset（偏好 + 书签附注）。
+ * 本批仅能力位；禁止在同步生命周期调用（批 B/C 接线）。
+ */
+export async function pushRemoteSyncAssets(
+  accessToken: string,
+  payload: {
+    preference?: UserPreferenceAssetPayload
+    bookmarkNotes?: BookmarkNoteAssetPayload[]
+  }
+): Promise<SyncAssetsPushResult> {
+  const startedAt = flowStart('MemorySync', 'push 云端 asset', {
+    hasPreference: payload.preference != null,
+    bookmarkNoteCount: payload.bookmarkNotes?.length ?? 0
+  })
+  try {
+    const data = await memorySyncFetch<{
+      written: SyncAssetsPushResult['written']
+    }>('/assets/push', accessToken, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(payload.preference ? { preference: payload.preference } : {}),
+        ...(payload.bookmarkNotes && payload.bookmarkNotes.length > 0
+          ? { bookmarkNotes: payload.bookmarkNotes }
+          : {})
+      })
+    })
+    flowOk('MemorySync', 'push 云端 asset', startedAt, {
+      writtenPreferences: data.written.writtenPreferences,
+      writtenBookmarkNotes: data.written.writtenBookmarkNotes
+    })
+    return { written: data.written }
+  } catch (error) {
+    flowFail('MemorySync', 'push 云端 asset', startedAt, error)
     throw error
   }
 }

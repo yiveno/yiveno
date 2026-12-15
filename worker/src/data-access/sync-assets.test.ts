@@ -1,0 +1,369 @@
+/**
+ * sync-assets data-access：pull 超限、delete 覆盖、status 计数、盲 upsert。
+ */
+
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
+
+import * as supabaseMod from './supabase'
+import {
+  deleteAllSyncAssetsForOwner,
+  getSyncAssetStatus,
+  pullSyncAssets,
+  upsertSyncAssets,
+  type BookmarkNoteRow,
+  type UserPreferenceRow
+} from './sync-assets'
+import type { Env } from '../types/env'
+
+const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const OTHER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+const PREF_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const NOW = '2026-12-16T00:00:00.000Z'
+const OLDER = '2026-12-15T00:00:00.000Z'
+
+function makePref(overrides: Partial<UserPreferenceRow> = {}): UserPreferenceRow {
+  return {
+    owner_id: OWNER,
+    id: PREF_ID,
+    text: 'prefer short',
+    source: 'manual',
+    source_label: null,
+    created_at: NOW,
+    updated_at: NOW,
+    deleted_at: null,
+    ...overrides
+  }
+}
+
+function makeNote(index: number, overrides: Partial<BookmarkNoteRow> = {}): BookmarkNoteRow {
+  const updatedAt = new Date(Date.UTC(2026, 11, 16, 0, 0, index)).toISOString()
+  return {
+    owner_id: OWNER,
+    url_key: `https://example.com/${index}`,
+    url: `https://example.com/${index}`,
+    note: `note-${index}`,
+    created_at: updatedAt,
+    updated_at: updatedAt,
+    deleted_at: null,
+    ...overrides
+  }
+}
+
+type MockState = {
+  preferences: UserPreferenceRow[]
+  notes: BookmarkNoteRow[]
+  upsertPrefCalls: number
+  upsertNoteCalls: number
+  tableCalls: string[]
+  failPrefCount?: boolean
+  failNoteCount?: boolean
+}
+
+function createAssetMockClient(state: MockState) {
+  return {
+    from(table: string) {
+      state.tableCalls.push(table)
+      let eqOwner: string | null = null
+      let since: string | undefined
+      let head = false
+      let wantCount = false
+      let deleting = false
+      let from = 0
+      let to = 0
+      let isNullDeleted = false
+      let orderAscUpdated = false
+
+      const builder = {
+        select(_cols: string, opts?: { count?: string; head?: boolean }) {
+          if (opts?.count === 'exact') wantCount = true
+          if (opts?.head === true) head = true
+          return builder
+        },
+        eq(col: string, val: string) {
+          if (col === 'owner_id') eqOwner = val
+          return builder
+        },
+        gt(col: string, val: string) {
+          if (col === 'updated_at') since = val
+          return builder
+        },
+        is(col: string, val: null) {
+          if (col === 'deleted_at' && val === null) isNullDeleted = true
+          return builder
+        },
+        order(col: string, opts?: { ascending?: boolean }) {
+          if (col === 'updated_at') orderAscUpdated = opts?.ascending === true
+          return builder
+        },
+        limit(_n: number) {
+          return builder
+        },
+        range(f: number, t: number) {
+          from = f
+          to = t
+          return builder
+        },
+        async maybeSingle() {
+          return await new Promise<{
+            data: unknown
+            count: number | null
+            error: { message: string } | null
+          }>(resolve => {
+            builder.then(resolve)
+          })
+        },
+        upsert(rows: unknown) {
+          if (table === 'user_preferences') {
+            state.upsertPrefCalls += 1
+            const row = (Array.isArray(rows) ? rows[0] : rows) as UserPreferenceRow
+            const idx = state.preferences.findIndex(r => r.owner_id === row.owner_id)
+            if (idx >= 0) state.preferences[idx] = row
+            else state.preferences.push(row)
+            return Promise.resolve({ error: null })
+          }
+          if (table === 'bookmark_notes') {
+            state.upsertNoteCalls += 1
+            const list = (Array.isArray(rows) ? rows : [rows]) as BookmarkNoteRow[]
+            for (const row of list) {
+              const idx = state.notes.findIndex(
+                r => r.owner_id === row.owner_id && r.url_key === row.url_key
+              )
+              if (idx >= 0) state.notes[idx] = row
+              else state.notes.push(row)
+            }
+            return Promise.resolve({ error: null })
+          }
+          return Promise.resolve({ error: { message: 'unexpected_table' } })
+        },
+        delete() {
+          deleting = true
+          return builder
+        },
+        then(
+          resolve: (value: {
+            data: unknown
+            count: number | null
+            error: { message: string } | null
+          }) => void
+        ) {
+          if (table === 'user_preferences') {
+            if (state.failPrefCount && head && wantCount) {
+              resolve({ data: null, count: null, error: { message: 'pref_count_fail' } })
+              return
+            }
+            let rows = state.preferences.filter(r => !eqOwner || r.owner_id === eqOwner)
+            if (isNullDeleted) rows = rows.filter(r => r.deleted_at == null)
+            if (deleting) {
+              state.preferences = state.preferences.filter(r => r.owner_id !== eqOwner)
+              resolve({ data: null, count: null, error: null })
+              return
+            }
+            if (head && wantCount) {
+              resolve({ data: null, count: rows.length, error: null })
+              return
+            }
+            const sorted = [...rows].sort((a, b) =>
+              orderAscUpdated
+                ? a.updated_at < b.updated_at
+                  ? -1
+                  : 1
+                : a.updated_at < b.updated_at
+                  ? 1
+                  : -1
+            )
+            resolve({ data: sorted[0] ?? null, count: null, error: null })
+            return
+          }
+
+          if (table === 'bookmark_notes') {
+            if (state.failNoteCount && head && wantCount) {
+              resolve({ data: null, count: null, error: { message: 'note_count_fail' } })
+              return
+            }
+            let rows = state.notes.filter(r => !eqOwner || r.owner_id === eqOwner)
+            if (since) rows = rows.filter(r => r.updated_at > since!)
+            if (isNullDeleted) rows = rows.filter(r => r.deleted_at == null)
+            if (deleting) {
+              state.notes = state.notes.filter(r => r.owner_id !== eqOwner)
+              resolve({ data: null, count: null, error: null })
+              return
+            }
+            if (head && wantCount) {
+              resolve({ data: null, count: rows.length, error: null })
+              return
+            }
+            const sorted = [...rows].sort((a, b) => {
+              if (a.updated_at !== b.updated_at) {
+                return a.updated_at < b.updated_at ? 1 : -1
+              }
+              return a.url_key < b.url_key ? 1 : -1
+            })
+            resolve({
+              data: sorted.slice(from, to + 1),
+              count: null,
+              error: null
+            })
+            return
+          }
+
+          resolve({ data: null, count: null, error: { message: `unknown_table:${table}` } })
+        }
+      }
+      return builder
+    }
+  }
+}
+
+const env = {} as Env
+
+afterEach(() => {
+  mock.restore()
+})
+
+describe('pullSyncAssets', () => {
+  beforeEach(() => {
+    // 各用例自行 spy
+  })
+
+  test('偏好不受 since 过滤；附注按 since 过滤；墓碑往返', async () => {
+    const tombstonePref = makePref({ text: null, deleted_at: NOW, updated_at: OLDER })
+    const tombstoneNote = makeNote(1, {
+      note: null,
+      deleted_at: NOW,
+      updated_at: NOW
+    })
+    const oldNote = makeNote(0, { updated_at: OLDER })
+    const state: MockState = {
+      preferences: [tombstonePref],
+      notes: [oldNote, tombstoneNote],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+
+    const result = await pullSyncAssets(env, OWNER, 20000, { since: OLDER })
+    expect(result.preference).toMatchObject({
+      id: PREF_ID,
+      text: null,
+      deletedAt: NOW
+    })
+    expect(result.bookmarkNotes).toHaveLength(1)
+    expect(result.bookmarkNotes[0]).toMatchObject({
+      urlKey: 'https://example.com/1',
+      note: null,
+      deletedAt: NOW
+    })
+  })
+
+  test('附注超上限 → asset_pull_limit_exceeded 不截断', async () => {
+    const state: MockState = {
+      preferences: [],
+      notes: [makeNote(1), makeNote(2), makeNote(3)],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+
+    await expect(pullSyncAssets(env, OWNER, 2)).rejects.toThrow('asset_pull_limit_exceeded')
+  })
+})
+
+describe('upsertSyncAssets', () => {
+  test('盲 upsert 偏好与附注', async () => {
+    const state: MockState = {
+      preferences: [],
+      notes: [],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+
+    const written = await upsertSyncAssets(env, {
+      preference: {
+        id: PREF_ID,
+        ownerId: OWNER,
+        text: 'hello',
+        source: 'manual',
+        createdAt: NOW,
+        updatedAt: NOW
+      },
+      bookmarkNotes: [
+        {
+          ownerId: OWNER,
+          urlKey: 'https://example.com/1',
+          url: 'https://example.com/1',
+          note: 'n1',
+          createdAt: NOW,
+          updatedAt: NOW
+        }
+      ]
+    })
+    expect(written).toEqual({ writtenPreferences: 1, writtenBookmarkNotes: 1 })
+    expect(state.upsertPrefCalls).toBe(1)
+    expect(state.upsertNoteCalls).toBe(1)
+  })
+})
+
+describe('getSyncAssetStatus', () => {
+  test('空表返回真实 0', async () => {
+    const state: MockState = {
+      preferences: [],
+      notes: [],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+    const status = await getSyncAssetStatus(env, OWNER)
+    expect(status).toEqual({
+      preferenceCount: 0,
+      bookmarkNoteCount: 0,
+      latestAssetUpdatedAt: null
+    })
+  })
+
+  test('查询失败抛 asset_status_failed', async () => {
+    const state: MockState = {
+      preferences: [],
+      notes: [],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: [],
+      failPrefCount: true
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+    await expect(getSyncAssetStatus(env, OWNER)).rejects.toThrow('asset_status_failed')
+  })
+})
+
+describe('deleteAllSyncAssetsForOwner', () => {
+  test('覆盖两表并返回计数', async () => {
+    const state: MockState = {
+      preferences: [makePref(), makePref({ owner_id: OTHER })],
+      notes: [makeNote(1), makeNote(2), makeNote(3, { owner_id: OTHER })],
+      upsertPrefCalls: 0,
+      upsertNoteCalls: 0,
+      tableCalls: []
+    }
+    spyOn(supabaseMod, 'createSupabaseClient').mockReturnValue(
+      createAssetMockClient(state) as never
+    )
+    const result = await deleteAllSyncAssetsForOwner(env, OWNER)
+    expect(result).toEqual({ deletedPreferences: 1, deletedBookmarkNotes: 2 })
+    expect(state.preferences.every(r => r.owner_id !== OWNER)).toBe(true)
+    expect(state.notes.every(r => r.owner_id !== OWNER)).toBe(true)
+  })
+})
