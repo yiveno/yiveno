@@ -5,20 +5,29 @@
  */
 
 import { bumpSessionEpoch } from '@/core/identity/session-epoch'
-import type { DeviceSession } from '@/core/identity/device-session'
+import {
+  DEVICE_SESSION_STORAGE_KEY,
+  DeviceSessionSchema,
+  type DeviceSession
+} from '@/core/identity/device-session'
+import { ACCOUNT_BINDING_STORAGE_KEY, AccountBindingSchema } from '@/core/identity/local-profile'
 import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
 import { markAuthValidatedNow } from '@/infrastructure/auth/auth-validation-timestamp'
 import { clearLegacyAuthSessionIfNeeded } from '@/infrastructure/auth/clear-legacy-auth-session'
 import { setDeviceSession } from '@/infrastructure/identity/device-session-service'
-import {
-  getAccountBinding,
-  setAccountBinding
-} from '@/infrastructure/identity/local-profile-service'
+import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { recordResidualProvenance } from '@/infrastructure/identity/residual-provenance-service'
+import { writeChromeStorageLocalEntries } from '@/infrastructure/storage/chrome-storage-local'
 
 /**
- * 首次绑定 / 换号：① bump epoch → ② 账号级缓存注册表清理 → ③ setDeviceSession
- * → ④ 清 legacy → ⑤ setAccountBinding → ⑥ markAuthValidatedNow
+ * 首次绑定 / 换号：
+ * ① bump epoch（旧在途作废）
+ * ② 同批写入 device_session + account_binding
+ * ③ 清 legacy auth
+ * ④ 账号级缓存注册表清理（不含刚写入的会话两键；auth validation 在清后重写）
+ * ⑤ markAuthValidatedNow
+ * ⑥ 再 bump 一次：作废清理窗口内页面抢读启动的订阅读 / GET_AUTH_STATE
+ *
  * 同账号 token 覆盖：不 bump、不清注册表，只写 device + markValidated。
  */
 export async function applyIncomingDeviceSession(input: {
@@ -29,21 +38,34 @@ export async function applyIncomingDeviceSession(input: {
   if (input.bindAccountId) {
     const prevBinding = await getAccountBinding()
     const isSwitch = Boolean(prevBinding) && prevBinding!.accountId !== input.bindAccountId
+    const reason = isSwitch ? 'account_switch' : 'account_bind'
     // 递增必须在新会话写入 / 清理之前，使旧在途写回失效
-    bumpSessionEpoch(isSwitch ? 'account_switch' : 'account_bind')
-    await clearAllAccountScopedCaches(isSwitch ? 'account_switch' : 'account_bind')
+    bumpSessionEpoch(reason)
+
     if (prevBinding && prevBinding.accountId !== input.bindAccountId) {
       await recordResidualProvenance(prevBinding.accountId, 'account')
     }
+
+    const device = DeviceSessionSchema.parse(input.deviceSession)
+    const binding = AccountBindingSchema.parse({
+      accountId: input.bindAccountId,
+      boundAt: new Date().toISOString()
+    })
+    // 同批落盘：避免「有 device 无 binding」窗口被页面订阅读写成全新 Free
+    await writeChromeStorageLocalEntries({
+      [DEVICE_SESSION_STORAGE_KEY]: device,
+      [ACCOUNT_BINDING_STORAGE_KEY]: binding
+    })
+    await clearLegacyAuthSessionIfNeeded()
+    // 注册表不含 device_session / account_binding；authValidationTimestamp 清旧后由 mark 重写
+    await clearAllAccountScopedCaches(reason)
+    await markAuthValidatedNow()
+    // 脏读防护：清理完成后仍可能有页面抢读启动；再 bump 使过渡期读必然失效
+    bumpSessionEpoch(`${reason}_post_clear`)
+    return
   }
 
   await setDeviceSession(input.deviceSession)
   await clearLegacyAuthSessionIfNeeded()
-  if (input.bindAccountId) {
-    await setAccountBinding({
-      accountId: input.bindAccountId,
-      boundAt: new Date().toISOString()
-    })
-  }
   await markAuthValidatedNow()
 }

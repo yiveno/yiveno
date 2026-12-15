@@ -352,6 +352,34 @@ describe('AppPageHeader identity chip', () => {
     ).toBe(false)
   })
 
+  it('订阅快照被删除时不主动 fetchSubscriptionStatus', async () => {
+    fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: true })
+    fetchSubscriptionStatusMock.mockResolvedValue({
+      ok: true,
+      snapshot: freshSnapshot({
+        isPro: true,
+        tier: 'pro',
+        status: 'active',
+        currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString()
+      })
+    })
+    const m = mountHeader(withChip)
+    mounts.push(m)
+    await flushAuth({ expectSubscription: true })
+    const callsBefore = fetchSubscriptionStatusMock.mock.calls.length
+
+    const addListener = chrome.storage.onChanged.addListener as unknown as ReturnType<typeof vi.fn>
+    const storageListener = addListener.mock.calls.at(-1)?.[0] as
+      ((changes: Record<string, unknown>, area: string) => void) | undefined
+    expect(storageListener).toBeTypeOf('function')
+    storageListener!(
+      { 'yiveno.subscriptionSnapshot': { oldValue: {}, newValue: undefined } },
+      'local'
+    )
+    await nextTick()
+    expect(fetchSubscriptionStatusMock.mock.calls.length).toBe(callsBefore)
+  })
+
   it('unknown / 未登录：无档位文案、无 trial 冒充，无 Pro 头像环类', async () => {
     fetchAuthStateMock.mockResolvedValue({ ok: true, signedIn: false })
     fetchSubscriptionStatusMock.mockResolvedValue({

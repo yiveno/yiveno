@@ -334,6 +334,31 @@ describe('同步生命周期串行化与守卫', () => {
     expect(runtimeWrites).toHaveLength(0)
   })
 
+  it('读 binding 间隙 bump → 不写 running', async () => {
+    syncPrefsState = { enabled: true }
+    let resolveBinding!: (value: { accountId: string; boundAt: string }) => void
+    getAccountBindingMock.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveBinding = resolve
+        })
+    )
+
+    const pending = handleIncrementalMemorySync()
+    await vi.waitFor(() => {
+      expect(typeof resolveBinding).toBe('function')
+    })
+    bumpSessionEpoch('account_switch')
+    resolveBinding({
+      accountId: accountId,
+      boundAt: '2026-08-01T00:00:00.000Z'
+    })
+    const result = await pending
+    expect(result.ok).toBe(false)
+    expect(result).toMatchObject({ error: 'generation_invalidated' })
+    expect(runtimeWrites).toHaveLength(0)
+  })
+
   it('账号切换后旧增量不回写 runtime', async () => {
     syncPrefsState = { enabled: true }
     pullRemoteMemoryItemsMock.mockImplementation(async () => {

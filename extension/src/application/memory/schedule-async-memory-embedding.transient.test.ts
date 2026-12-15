@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import type { MemoryItem } from '@/core/memory/memory-item'
 import type { MemoryItemRepository } from '@/infrastructure/indexeddb/memory-item-repository'
@@ -225,7 +226,7 @@ describe('后台 embed 瞬时失败熔断', () => {
   it('暂停中 run 与 enqueue 零请求', async () => {
     const a = excerptMissing('a')
     wireRepo([a])
-    tripEmbedTransientBreaker('timeout')
+    tripEmbedTransientBreaker('timeout', getSessionEpoch())
     requestWorkerEmbeddingsMock.mockResolvedValue({
       model: '@cf/baai/bge-m3',
       dim: 4,
@@ -305,8 +306,8 @@ describe('后台 embed 瞬时失败熔断', () => {
     resetEmbedTransientCircuitBreakerForTests()
     // 预升到 failureCount=2，再让一次失败升到第 3 档
     const t0 = Date.UTC(2026, 11, 11, 5, 0, 0)
-    tripEmbedTransientBreaker('timeout', t0)
-    tripEmbedTransientBreaker('timeout', t0 + 1)
+    tripEmbedTransientBreaker('timeout', getSessionEpoch(), t0)
+    tripEmbedTransientBreaker('timeout', getSessionEpoch(), t0 + 1)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(t0 + 1 + 30 * 60_000)
 

@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const getAccountBindingMock = vi.hoisted(() => vi.fn())
+
 vi.mock('@/infrastructure/identity/device-session-service', () => ({
   getDeviceSession: vi.fn(async () => null),
   setDeviceSession: vi.fn(async () => undefined)
+}))
+
+vi.mock('@/infrastructure/identity/local-profile-service', () => ({
+  getAccountBinding: getAccountBindingMock
 }))
 
 import {
@@ -16,6 +22,7 @@ import {
   WEBSITE_AUTH_UI_SESSION_KEY,
   wrapUiBridgeMessage
 } from '@/core/identity/ui-bridge-messages'
+import { resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import {
   getDeviceSession,
   setDeviceSession
@@ -118,6 +125,9 @@ function findAuthChangedPayload(postMessage: ReturnType<typeof vi.fn>) {
 describe('ui bridge listener', () => {
   beforeEach(() => {
     resetUiBridgeListenerForTests()
+    resetSessionEpochForTests()
+    getAccountBindingMock.mockReset()
+    getAccountBindingMock.mockResolvedValue(null)
     vi.mocked(getDeviceSession).mockReset()
     vi.mocked(setDeviceSession).mockReset()
     vi.mocked(getDeviceSession).mockResolvedValue(null)
@@ -298,6 +308,10 @@ describe('ui bridge listener', () => {
       avatarUrl: 'https://example.com/old.png',
       createdAt: '2026-03-01T00:00:00.000Z'
     }
+    getAccountBindingMock.mockResolvedValue({
+      accountId: session.userId,
+      boundAt: '2026-03-01T00:00:00.000Z'
+    })
     vi.mocked(getDeviceSession).mockResolvedValue(session)
     await applyUiBridgeEnvelopeForTests(
       wrapUiBridgeMessage({

@@ -77,9 +77,11 @@ vi.mock('@/infrastructure/logging/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
+import { bumpSessionEpoch, resetSessionEpochForTests } from '@/core/identity/session-epoch'
 import { handleRefreshAuthProfile } from '@/background/handlers/account-sync-handler'
 
 const accountId = '22222222-2222-4222-8222-222222222222'
+const otherAccountId = '44444444-4444-4444-8444-444444444444'
 
 const device = {
   deviceToken: 'ydt_' + 't'.repeat(64),
@@ -95,6 +97,7 @@ const device = {
 describe('handleRefreshAuthProfile', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetSessionEpochForTests()
     getAccountBindingMock.mockResolvedValue({
       accountId,
       boundAt: '2026-08-01T00:00:00.000Z'
@@ -136,6 +139,35 @@ describe('handleRefreshAuthProfile', () => {
       displayName: '奇文',
       preferredName: '旧称'
     })
+    expect(setDeviceSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('在途换号后不整包写回旧 device、不串称呼', async () => {
+    let resolveRemote!: (name: string) => void
+    fetchAccountPreferredNameMock.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveRemote = resolve
+        })
+    )
+
+    const pending = handleRefreshAuthProfile()
+    await vi.waitFor(() => {
+      expect(typeof resolveRemote).toBe('function')
+    })
+    bumpSessionEpoch('account_switch')
+    getAccountBindingMock.mockResolvedValue({
+      accountId: otherAccountId,
+      boundAt: '2026-12-15T00:00:00.000Z'
+    })
+    getDeviceSessionMock.mockResolvedValue({
+      ...device,
+      userId: otherAccountId,
+      preferredName: '新账号称呼'
+    })
+    resolveRemote('旧账号过期称呼')
+    const result = await pending
+    expect(result.ok).toBe(true)
     expect(setDeviceSessionMock).not.toHaveBeenCalled()
   })
 })

@@ -13,7 +13,7 @@ import {
   fetchHostedQuota,
   type HostedQuotaSnapshot
 } from '@/infrastructure/ai/hosted-quota-api-client'
-import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-epoch'
 import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { formatFlowError } from '@/infrastructure/logging/flow-log'
 import { logger } from '@/infrastructure/logging/logger'
@@ -49,6 +49,8 @@ export type EmbedQuotaGateDecision =
 let mirror: EmbedQuotaBreakerState | null = null
 let mirrorLoaded = false
 let mirrorLoadPromise: Promise<void> | null = null
+/** 清理 / 新 load 递增，使在途 loadMirror 结果失效。 */
+let mirrorLoadGeneration = 0
 
 /** 配额快照内存缓存（按 token 指纹隔离）。 */
 let quotaSnapshotCache: {
@@ -92,10 +94,16 @@ function isOpenFromState(state: EmbedQuotaBreakerState | null, nowMs: number): b
 }
 
 async function loadMirrorFromStorage(): Promise<void> {
+  const epochAtStart = getSessionEpoch()
+  const generationAtStart = mirrorLoadGeneration
   const stored = await readChromeStorageLocal(
     EMBED_QUOTA_BREAKER_STORAGE_KEY,
     EmbedQuotaBreakerStateSchema
   )
+  // 代际已变或清理/新 load 已置位 → 丢弃，不得复活旧熔断态
+  if (!isSessionEpochCurrent(epochAtStart) || generationAtStart !== mirrorLoadGeneration) {
+    return
+  }
   mirror = stored
   mirrorLoaded = true
 }
@@ -110,6 +118,9 @@ function ensureMirrorLoaded(): Promise<void> {
         logger.warn('Embed', 'embed 熔断态从 storage 加载失败（视为闭合）', {
           error: error instanceof Error ? error.message : String(error)
         })
+        if (mirrorLoaded) {
+          return
+        }
         mirror = null
         mirrorLoaded = true
       })
@@ -139,10 +150,16 @@ export async function isEmbedQuotaBreakerOpen(nowMs = Date.now()): Promise<boole
 
 /**
  * trip：仅 quota 错误或预查明确剩余 0 时调用。
- * 同步写镜像；异步写 storage（写前校验会话代际，换号/退出后丢弃）。
+ * `epochAtStart` 须在发起对应网络请求前捕获并透传；写前同步校验，失效直接丢弃。
  */
-export function tripEmbedQuotaBreaker(accessToken: string, nowMs = Date.now()): void {
-  const epochAtStart = getSessionEpoch()
+export function tripEmbedQuotaBreaker(
+  accessToken: string,
+  epochAtStart: number,
+  nowMs = Date.now()
+): void {
+  if (shouldDiscardStaleEpochWrite('embed_quota_breaker', epochAtStart)) {
+    return
+  }
   const state: EmbedQuotaBreakerState = {
     trippedAtMs: nowMs,
     trippedTokenFingerprint: embedTokenFingerprint(accessToken),
@@ -154,46 +171,45 @@ export function tripEmbedQuotaBreaker(accessToken: string, nowMs = Date.now()): 
     trippedTokenFingerprint: state.trippedTokenFingerprint,
     pausedUntilMs: state.pausedUntilMs
   })
-  // queueMicrotask：让 trip() 返回后调用方可同步 bump，再校验代际
-  queueMicrotask(() => {
-    if (shouldDiscardStaleEpochWrite('embed_quota_breaker', epochAtStart)) {
-      return
-    }
-    void writeChromeStorageLocal(EMBED_QUOTA_BREAKER_STORAGE_KEY, state).catch(error => {
-      logger.warn('Embed', 'embed 熔断态写入 storage 失败', {
-        error: error instanceof Error ? error.message : String(error)
-      })
+  if (shouldDiscardStaleEpochWrite('embed_quota_breaker_pre_storage', epochAtStart)) {
+    mirror = null
+    return
+  }
+  void writeChromeStorageLocal(EMBED_QUOTA_BREAKER_STORAGE_KEY, state).catch(error => {
+    logger.warn('Embed', 'embed 熔断态写入 storage 失败', {
+      error: error instanceof Error ? error.message : String(error)
     })
   })
 }
 
 /** 若 error 为配额类则 trip；返回是否已 trip。 */
-export function tripEmbedQuotaBreakerFromError(accessToken: string, error: unknown): boolean {
+export function tripEmbedQuotaBreakerFromError(
+  accessToken: string,
+  error: unknown,
+  epochAtStart: number
+): boolean {
   if (!isWorkerQuotaEmbedError(error)) {
     return false
   }
-  tripEmbedQuotaBreaker(accessToken)
+  tripEmbedQuotaBreaker(accessToken, epochAtStart)
   return true
 }
 
 /**
  * 清除熔断（持久态 + 镜像）。
  * 合法路径：(a) 维护预查 remaining > 0；(b) auth 身份变化。
+ * 返回 Promise：注册表须 await storage 删除完成。
  */
-export function clearEmbedQuotaBreaker(reason: string): void {
+export async function clearEmbedQuotaBreaker(reason: string): Promise<void> {
   const hadTrip = mirror !== null
+  mirrorLoadGeneration += 1
   mirror = null
   mirrorLoaded = true
   quotaSnapshotCache = null
   if (hadTrip) {
     logger.info('Embed', 'embed 配额熔断已清除', { reason })
   }
-  // 无论镜像是否已种子化，都删 storage（覆盖「加载前维护预查清除」）
-  void removeChromeStorageLocal(EMBED_QUOTA_BREAKER_STORAGE_KEY).catch(error => {
-    logger.warn('Embed', 'embed 熔断态删除 storage 失败', {
-      error: error instanceof Error ? error.message : String(error)
-    })
-  })
+  await removeChromeStorageLocal(EMBED_QUOTA_BREAKER_STORAGE_KEY)
 }
 
 /**
@@ -214,7 +230,7 @@ export async function clearEmbedQuotaBreakerIfIdentityChanged(
   if (fp === mirror.trippedTokenFingerprint) {
     return false
   }
-  clearEmbedQuotaBreaker('auth_identity_changed')
+  await clearEmbedQuotaBreaker('auth_identity_changed')
   return true
 }
 
@@ -246,6 +262,7 @@ export async function gateWorkerEmbedRequest(input: {
   invalidateQuotaSnapshotIfTokenChanged(tokenFingerprint)
 
   let snapshot: HostedQuotaSnapshot | null = null
+  const epochAtStart = getSessionEpoch()
   if (
     quotaSnapshotCache &&
     quotaSnapshotCache.tokenFingerprint === tokenFingerprint &&
@@ -255,6 +272,9 @@ export async function gateWorkerEmbedRequest(input: {
   } else {
     try {
       snapshot = await fetchHostedQuota(input.accessToken)
+      if (shouldDiscardStaleEpochWrite('embed_quota_snapshot_cache', epochAtStart)) {
+        return { allow: true }
+      }
       quotaSnapshotCache = {
         tokenFingerprint,
         snapshot,
@@ -275,7 +295,7 @@ export async function gateWorkerEmbedRequest(input: {
   }
 
   if (snapshot.embedRemaining <= 0) {
-    tripEmbedQuotaBreaker(input.accessToken, nowMs)
+    tripEmbedQuotaBreaker(input.accessToken, epochAtStart, nowMs)
     return { allow: false, reason: 'precheck_zero' }
   }
 
@@ -284,6 +304,7 @@ export async function gateWorkerEmbedRequest(input: {
 
 /** 测试用：重置镜像、缓存与 storage。 */
 export function resetEmbedQuotaCircuitBreakerForTests(): void {
+  mirrorLoadGeneration += 1
   mirror = null
   mirrorLoaded = true
   mirrorLoadPromise = null
@@ -293,6 +314,7 @@ export function resetEmbedQuotaCircuitBreakerForTests(): void {
 
 /** 测试用：模拟 SW 重启——清空镜像后从 storage 重新种子化。 */
 export async function reloadEmbedQuotaCircuitBreakerFromStorageForTests(): Promise<void> {
+  mirrorLoadGeneration += 1
   mirror = null
   mirrorLoaded = false
   mirrorLoadPromise = null

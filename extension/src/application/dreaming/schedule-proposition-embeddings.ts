@@ -6,6 +6,7 @@
  * - 回填按日桶 pacing；失败 fail-open
  */
 
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { buildPropositionEmbeddingText } from '@/core/dreaming/build-proposition-embedding-text'
 import {
   DREAMING_PROPOSITION_EMBED_BACKFILL_BATCH_LIMIT,
@@ -124,6 +125,7 @@ export async function embedPropositionsForWrittenNotes(input: {
       skipped += batch.length
       continue
     }
+    const embedEpochAtStart = getSessionEpoch()
     try {
       const result = await requestWorkerEmbeddings(
         input.accessToken,
@@ -161,9 +163,9 @@ export async function embedPropositionsForWrittenNotes(input: {
         })
         written += 1
       }
-      clearEmbedTransientBreaker('proposition_embed_success')
+      void clearEmbedTransientBreaker('proposition_embed_success')
     } catch (error) {
-      const tripped = tripEmbedTransientBreakerFromError(error)
+      const tripped = tripEmbedTransientBreakerFromError(error, embedEpochAtStart)
       if (tripped) {
         const remainingAfterBatch = pending.length - offset - batch.length
         const transientPayload = {
@@ -180,7 +182,7 @@ export async function embedPropositionsForWrittenNotes(input: {
         skipped += batch.length + remainingAfterBatch
         break
       }
-      tripEmbedQuotaBreakerFromError(input.accessToken, error)
+      tripEmbedQuotaBreakerFromError(input.accessToken, error, embedEpochAtStart)
       logger.warn('Dreaming', '命题向量生产失败，fail-open', {
         batchSize: batch.length,
         error: error instanceof Error ? error.message : String(error)

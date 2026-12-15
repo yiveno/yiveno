@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 
-import { getSessionEpoch } from '@/core/identity/session-epoch'
+import { getSessionEpoch, isSessionEpochCurrent } from '@/core/identity/session-epoch'
 import { WorkerApiError } from '@/infrastructure/ai/worker-api-error'
 import { shouldDiscardStaleEpochWrite } from '@/infrastructure/auth/session-epoch-guard'
 import { FetchFailureError } from '@/infrastructure/logging/fetch-failure'
@@ -48,6 +48,8 @@ export type EmbedTransientBreakerState = z.infer<typeof EmbedTransientBreakerSta
 let mirror: EmbedTransientBreakerState | null = null
 let mirrorLoaded = false
 let mirrorLoadPromise: Promise<void> | null = null
+/** 清理 / 新 load 递增，使在途 loadMirror 结果失效。 */
+let mirrorLoadGeneration = 0
 
 /**
  * 仅三类瞬时失败为真：按类型与字段判定，不做 message 嗅探。
@@ -103,10 +105,15 @@ function isOpenFromState(state: EmbedTransientBreakerState | null, nowMs: number
 }
 
 async function loadMirrorFromStorage(): Promise<void> {
+  const epochAtStart = getSessionEpoch()
+  const generationAtStart = mirrorLoadGeneration
   const stored = await readChromeStorageLocal(
     EMBED_TRANSIENT_BREAKER_STORAGE_KEY,
     EmbedTransientBreakerStateSchema
   )
+  if (!isSessionEpochCurrent(epochAtStart) || generationAtStart !== mirrorLoadGeneration) {
+    return
+  }
   mirror = stored
   mirrorLoaded = true
 }
@@ -121,6 +128,9 @@ function ensureMirrorLoaded(): Promise<void> {
         logger.warn('Embed', 'embed 瞬时熔断态从 storage 加载失败（视为闭合）', {
           error: error instanceof Error ? error.message : String(error)
         })
+        if (mirrorLoaded) {
+          return
+        }
         mirror = null
         mirrorLoaded = true
       })
@@ -150,14 +160,16 @@ export async function isEmbedTransientBreakerOpen(nowMs = Date.now()): Promise<b
 
 /**
  * trip：写入镜像 + storage。
- * - 无历史或距上次 trip >6h → failureCount=1
- * - 否则 failureCount+1，暂停档 15/30/60 封顶
- * - 日志：failureCount≥3 才 warn（进错误页）；1/2 次 info
+ * `epochAtStart` 须在发起对应网络请求前捕获并透传；写前同步校验，失效直接丢弃。
  */
 export function tripEmbedTransientBreaker(
   reason: EmbedTransientReason,
+  epochAtStart: number,
   nowMs = Date.now()
-): EmbedTransientBreakerState {
+): EmbedTransientBreakerState | null {
+  if (shouldDiscardStaleEpochWrite('embed_transient_breaker', epochAtStart)) {
+    return null
+  }
   const prior = mirror
   const resetStreak = !prior || nowMs - prior.trippedAtMs > FAILURE_STREAK_RESET_MS
   const failureCount = resetStreak ? 1 : prior.failureCount + 1
@@ -179,50 +191,46 @@ export function tripEmbedTransientBreaker(
   } else {
     logger.info('Embed', 'embed 瞬时熔断已开启', tripPayload)
   }
-  const epochAtStart = getSessionEpoch()
-  // queueMicrotask：让 trip() 返回后调用方可同步 bump，再校验代际
-  queueMicrotask(() => {
-    if (shouldDiscardStaleEpochWrite('embed_transient_breaker', epochAtStart)) {
-      return
-    }
-    void writeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY, state).catch(error => {
-      logger.warn('Embed', 'embed 瞬时熔断态写入 storage 失败', {
-        error: error instanceof Error ? error.message : String(error)
-      })
+  if (shouldDiscardStaleEpochWrite('embed_transient_breaker_pre_storage', epochAtStart)) {
+    mirror = null
+    return null
+  }
+  void writeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY, state).catch(error => {
+    logger.warn('Embed', 'embed 瞬时熔断态写入 storage 失败', {
+      error: error instanceof Error ? error.message : String(error)
     })
   })
   return state
 }
 
-/** 若 error 为瞬时类则 trip；返回 trip 后 state，非瞬时返回 null。 */
+/** 若 error 为瞬时类则 trip；返回 trip 后 state，非瞬时或代际失效返回 null。 */
 export function tripEmbedTransientBreakerFromError(
   error: unknown,
+  epochAtStart: number,
   nowMs = Date.now()
 ): EmbedTransientBreakerState | null {
   const reason = classifyTransientEmbedReason(error)
   if (!reason) {
     return null
   }
-  return tripEmbedTransientBreaker(reason, nowMs)
+  return tripEmbedTransientBreaker(reason, epochAtStart, nowMs)
 }
 
-/** 清除熔断（持久态 + 镜像）；后台 embed 成功时调用。 */
-export function clearEmbedTransientBreaker(reason: string): void {
+/** 清除熔断（持久态 + 镜像）；后台 embed 成功时调用。返回 Promise 供注册表 await。 */
+export async function clearEmbedTransientBreaker(reason: string): Promise<void> {
   const hadTrip = mirror !== null
+  mirrorLoadGeneration += 1
   mirror = null
   mirrorLoaded = true
   if (hadTrip) {
     logger.info('Embed', 'embed 瞬时熔断已清除', { reason })
   }
-  void removeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY).catch(error => {
-    logger.warn('Embed', 'embed 瞬时熔断态删除 storage 失败', {
-      error: error instanceof Error ? error.message : String(error)
-    })
-  })
+  await removeChromeStorageLocal(EMBED_TRANSIENT_BREAKER_STORAGE_KEY)
 }
 
 /** 测试用：重置镜像与 storage。 */
 export function resetEmbedTransientCircuitBreakerForTests(): void {
+  mirrorLoadGeneration += 1
   mirror = null
   mirrorLoaded = true
   mirrorLoadPromise = null
@@ -231,6 +239,7 @@ export function resetEmbedTransientCircuitBreakerForTests(): void {
 
 /** 测试用：模拟 SW 重启——清空镜像后从 storage 重新种子化。 */
 export async function reloadEmbedTransientCircuitBreakerFromStorageForTests(): Promise<void> {
+  mirrorLoadGeneration += 1
   mirror = null
   mirrorLoaded = false
   mirrorLoadPromise = null

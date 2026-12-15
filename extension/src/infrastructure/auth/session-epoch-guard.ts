@@ -12,21 +12,35 @@ import {
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { logger } from '@/infrastructure/logging/logger'
 
-/** 捕获当前 binding + epoch（异步路径入口调用）。 */
+/**
+ * 捕获当前 binding + epoch。
+ * 先同步记下 epoch，再 await binding；返回前复检 epoch。
+ * 若 await 间隙 bump：返回必然失效的上下文（旧 epoch + 读到的 accountId），
+ * 不得拼出「旧 accountId + 新 epoch」。
+ */
 export async function captureAccountSessionContext(): Promise<SessionEpochContext> {
+  const epochAtStart = getSessionEpoch()
   const binding = await getAccountBinding()
-  return captureSessionEpochContext(binding?.accountId ?? null)
+  const accountId = binding?.accountId ?? null
+  if (!isSessionEpochCurrent(epochAtStart)) {
+    // 代际已变：保留捕获时的 epoch，使后续 isCurrent 必然失败
+    return { epoch: epochAtStart, accountId }
+  }
+  return captureSessionEpochContext(accountId)
 }
 
 /**
  * 校验上下文是否仍为当前会话。
- * epoch 变或 accountId 与当前 binding 不一致 → 失效。
+ * await binding 后再同步复检 epoch；两次都通过才放行。
  */
 export async function isAccountSessionContextCurrent(ctx: SessionEpochContext): Promise<boolean> {
   if (!isSessionEpochCurrent(ctx.epoch)) {
     return false
   }
   const binding = await getAccountBinding()
+  if (!isSessionEpochCurrent(ctx.epoch)) {
+    return false
+  }
   const currentId = binding?.accountId ?? null
   return currentId === ctx.accountId
 }

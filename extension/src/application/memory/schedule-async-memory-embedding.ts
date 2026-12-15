@@ -18,6 +18,7 @@ import {
 import { buildEmbeddingTextFromMemoryItem } from '@/core/memory/build-embedding-text'
 import { getEmbedReuseKey } from '@/core/memory/derive-memory-duplicate-key'
 import type { MemoryItem } from '@/core/memory/memory-item'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import {
   requestWorkerEmbeddings,
   WORKER_EMBEDDING_MODEL
@@ -131,7 +132,7 @@ export async function resumeAsyncMemoryEmbeddingAfterAuth(
  * 签名保留；内部清持久态 + 内存镜像。
  */
 export function clearWorkerQuotaEmbedPause(reason: string): void {
-  clearEmbedQuotaBreaker(reason)
+  void clearEmbedQuotaBreaker(reason)
   logger.info('MemoryEmbed', '异步 embed 已清除 Worker 配额熔断', { reason })
 }
 
@@ -320,6 +321,7 @@ export async function runAsyncMemoryEmbedding(
 
   logger.info('MemoryEmbed', '异步 embed 开始', { itemId, type: item.type })
 
+  const embedEpochAtStart = getSessionEpoch()
   try {
     const result = await requestWorkerEmbeddings(
       accessToken,
@@ -348,7 +350,7 @@ export async function runAsyncMemoryEmbedding(
       return 'quota'
     }
 
-    clearEmbedTransientBreaker('memory_embed_success')
+    void clearEmbedTransientBreaker('memory_embed_success')
     logger.info('MemoryEmbed', '异步 embed 已写回', {
       itemId,
       dim: vector.length,
@@ -373,7 +375,7 @@ export async function runAsyncMemoryEmbedding(
       return 'failed'
     }
     if (isWorkerQuotaEmbedError(error)) {
-      tripEmbedQuotaBreakerFromError(accessToken, error)
+      tripEmbedQuotaBreakerFromError(accessToken, error, embedEpochAtStart)
       clearAsyncMemoryEmbeddingQueue('worker_quota_exceeded')
       logger.warn('MemoryEmbed', '异步 embed 因 Worker 配额耗尽熔断并清空队列', {
         itemId,
@@ -382,7 +384,7 @@ export async function runAsyncMemoryEmbedding(
       return 'worker_quota'
     }
     if (isTransientEmbedError(error)) {
-      const tripped = tripEmbedTransientBreakerFromError(error)
+      const tripped = tripEmbedTransientBreakerFromError(error, embedEpochAtStart)
       clearAsyncMemoryEmbeddingQueue('transient_embed_failed')
       const transientPayload = {
         itemId,

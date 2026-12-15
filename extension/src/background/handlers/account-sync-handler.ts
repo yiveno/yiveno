@@ -39,6 +39,10 @@ import { readBrowserOnline } from '@/infrastructure/browser/browser-online'
 import { putMcpReadOnlyRemote } from '@/infrastructure/mcp/mcp-api-client'
 import { bumpSessionEpoch, onSessionEpochBump } from '@/core/identity/session-epoch'
 import { clearAllAccountScopedCaches } from '@/infrastructure/auth/account-scoped-cache-registry'
+import {
+  captureAccountSessionContext,
+  shouldDiscardStaleSessionWrite
+} from '@/infrastructure/auth/session-epoch-guard'
 import { revalidateDeviceSession } from '@/infrastructure/auth/device-session-revalidate'
 import { ensureDeviceSessionReady } from '@/infrastructure/auth/ensure-device-session-ready'
 import {
@@ -135,7 +139,7 @@ export function resetMemorySyncLifecycleForTests(): void {
   memorySyncEnableEpoch = 0
 }
 
-/** 增量结果回写前：绑定账号未变且代际仍有效。 */
+/** 增量结果回写前：绑定账号未变且代际仍有效（await 后再复检代际）。 */
 async function isMemorySyncGenerationValid(
   accountIdAtStart: string,
   epochAtStart: number
@@ -144,6 +148,9 @@ async function isMemorySyncGenerationValid(
     return false
   }
   const binding = await getAccountBinding()
+  if (epochAtStart !== memorySyncEnableEpoch) {
+    return false
+  }
   return Boolean(binding && binding.accountId === accountIdAtStart)
 }
 
@@ -765,13 +772,17 @@ export function handleEnsureTrialTokenBackground(): EnsureTrialTokenBackgroundRe
 
 /**
  * REFRESH_AUTH_PROFILE — 用 Worker 称呼 + 本机 device 会话字段自愈。
- * 批 D：不再调 GoTrue getUser。
+ * UI 已不再调用；保留消息入口供调试 / 显式自愈。写回前 epoch + userId 核对，只改 preferredName。
  */
 export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResponse> {
   const startedAt = flowStart('Auth', 'REFRESH_AUTH_PROFILE')
   try {
+    const sessionCtx = await captureAccountSessionContext()
     const [binding, device] = await Promise.all([getAccountBinding(), getDeviceSession()])
     if (!binding || !device?.deviceToken) {
+      return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
+    }
+    if (sessionCtx.accountId !== binding.accountId || sessionCtx.accountId !== device.userId) {
       return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
     }
 
@@ -779,10 +790,35 @@ export async function handleRefreshAuthProfile(): Promise<RefreshAuthProfileResp
     try {
       preferredName = await fetchAccountPreferredName(device.deviceToken)
       if (preferredName !== (device.preferredName ?? '')) {
-        await setDeviceSession({
-          ...device,
-          ...(preferredName ? { preferredName } : { preferredName: undefined })
-        })
+        if (await shouldDiscardStaleSessionWrite('refresh_auth_profile', sessionCtx)) {
+          flowOk('Auth', 'REFRESH_AUTH_PROFILE', startedAt, { discarded: true })
+          return {
+            ok: true,
+            ...(device.email ? { email: device.email } : {}),
+            ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
+            ...(device.displayName ? { displayName: device.displayName } : {}),
+            ...(device.preferredName ? { preferredName: device.preferredName } : {})
+          }
+        }
+        const latest = await getDeviceSession()
+        if (!latest || latest.userId !== sessionCtx.accountId) {
+          flowOk('Auth', 'REFRESH_AUTH_PROFILE', startedAt, {
+            discarded: true,
+            reason: 'user_mismatch'
+          })
+          return {
+            ok: true,
+            ...(device.email ? { email: device.email } : {}),
+            ...(device.avatarUrl ? { avatarUrl: device.avatarUrl } : {}),
+            ...(device.displayName ? { displayName: device.displayName } : {}),
+            ...(device.preferredName ? { preferredName: device.preferredName } : {})
+          }
+        }
+        // 只更新 preferredName，绝不整包写回网络返回前捕获的旧 device 对象
+        const { preferredName: _ignored, ...rest } = latest
+        await setDeviceSession(
+          preferredName.trim() ? { ...rest, preferredName: preferredName.trim() } : rest
+        )
       }
     } catch (error) {
       logger.warn('Auth', 'REFRESH_AUTH_PROFILE 拉称呼失败（仍返回本机资料）', error)
@@ -1404,10 +1440,11 @@ export function handleIncrementalMemorySync(): Promise<RunIncrementalMemorySyncR
 }
 
 /**
- * 增量无锁包装：写 running 前先查 binding + enabled；
+ * 增量无锁包装：读 binding 前先捕获代际；写 running 前复检代际有效；
  * 落盘 runtime/水位前复查代际与绑定未变。
  */
 async function handleIncrementalMemorySyncUnlocked(): Promise<RunIncrementalMemorySyncResponse> {
+  const epochAtStart = memorySyncEnableEpoch
   const bindingAtStart = await getAccountBinding()
   if (!bindingAtStart) {
     return { ok: false, errorCode: 'SYNC_NOT_AUTHENTICATED' }
@@ -1423,7 +1460,19 @@ async function handleIncrementalMemorySyncUnlocked(): Promise<RunIncrementalMemo
   }
 
   const accountIdAtStart = bindingAtStart.accountId
-  const epochAtStart = memorySyncEnableEpoch
+  // 写 running 前复检：await 间隙换号/关同步不得把旧代际标成 running
+  if (!(await isMemorySyncGenerationValid(accountIdAtStart, epochAtStart))) {
+    logger.info('MemorySync', '增量启动前代际/绑定已失效，不写 running', {
+      accountIdAtStart,
+      epochAtStart,
+      currentEpoch: memorySyncEnableEpoch
+    })
+    return {
+      ok: false,
+      errorCode: 'SYNC_INCREMENTAL_FAILED',
+      error: 'generation_invalidated'
+    }
+  }
 
   await patchSyncRuntime({
     state: 'running',

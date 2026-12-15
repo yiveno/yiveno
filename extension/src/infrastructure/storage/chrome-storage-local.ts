@@ -49,6 +49,15 @@ export async function writeChromeStorageLocal<T extends Record<string, unknown>>
   await chrome.storage.local.set({ [key]: value })
 }
 
+/**
+ * 同批写入多个 chrome.storage.local 键（单次 `set`，避免键间可见窗口）。
+ */
+export async function writeChromeStorageLocalEntries(
+  entries: Record<string, Record<string, unknown>>
+): Promise<void> {
+  await chrome.storage.local.set(entries)
+}
+
 /** 删除 chrome.storage.local 中的键。 */
 export async function removeChromeStorageLocal(key: string | string[]): Promise<void> {
   await chrome.storage.local.remove(key)

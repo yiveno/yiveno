@@ -45,6 +45,7 @@ import {
 import { renderBehaviorPreferenceRulesBaseline } from '@/core/behavior/render-behavior-preference-framing'
 import { buildRecallFramingFacts } from '@/core/recall/build-recall-framing-facts'
 import { RECALL_RESULT_PAGE_SIZE } from '@/core/recall/build-recall-result'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 import { buildClueEmbeddingText } from '@/core/recall/build-clue-embedding-text'
 import {
   buildRecallResult,
@@ -1015,6 +1016,7 @@ export async function fuseHybridMatches(input: {
       })
       return null
     }
+    const embedEpochAtStart = getSessionEpoch()
     try {
       const embed = await requestWorkerEmbeddings(accessToken, [input.clueEmbeddingText])
       const vector = embed.embeddings[0]
@@ -1023,7 +1025,7 @@ export async function fuseHybridMatches(input: {
       }
       queryVector = vector
     } catch (error) {
-      tripEmbedQuotaBreakerFromError(accessToken, error)
+      tripEmbedQuotaBreakerFromError(accessToken, error, embedEpochAtStart)
       input.trace('info', 'Hybrid：clue embed 失败，降级关键词', {
         error: error instanceof Error ? error.message : String(error)
       })
@@ -1712,12 +1714,13 @@ export class HybridRecallBackend implements RecallBackend {
           })
           return null
         }
+        const embedEpochAtStart = getSessionEpoch()
         try {
           const embed = await requestWorkerEmbeddings(bearer, [text])
           const vector = embed.embeddings[0]
           return vector?.length ? vector : null
         } catch (error) {
-          tripEmbedQuotaBreakerFromError(bearer, error)
+          tripEmbedQuotaBreakerFromError(bearer, error, embedEpochAtStart)
           trace('info', 'embed 失败（本轮同文本不再重试）', {
             site,
             error: error instanceof Error ? error.message : String(error)

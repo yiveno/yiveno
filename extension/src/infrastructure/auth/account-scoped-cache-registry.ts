@@ -46,7 +46,9 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
   {
     id: 'syncPrefsAndRuntime',
     storageKeys: ['yiveno:sync_prefs', 'yiveno:sync_runtime'],
-    clear: () => resetSyncPrefsToDefault()
+    clear: async () => {
+      await resetSyncPrefsToDefault()
+    }
   },
   {
     id: 'hostedQuotaBackoff',
@@ -63,16 +65,12 @@ export const ACCOUNT_SCOPED_CACHE_CLEARERS: readonly AccountScopedCacheClearer[]
   {
     id: 'embedQuotaBreaker',
     storageKeys: ['yiveno.embedQuotaBreaker'],
-    clear: () => {
-      clearEmbedQuotaBreaker('account_session_cleared')
-    }
+    clear: () => clearEmbedQuotaBreaker('account_session_cleared')
   },
   {
     id: 'embedTransientBreaker',
     storageKeys: ['yiveno.embedTransientBreaker'],
-    clear: () => {
-      clearEmbedTransientBreaker('account_session_cleared')
-    }
+    clear: () => clearEmbedTransientBreaker('account_session_cleared')
   },
   {
     id: 'bookmarkSyncAlignmentCache',

@@ -12,6 +12,10 @@ import {
   type UiBridgeEnvelope,
   type UiBridgeInnerMessage
 } from '@/core/identity/ui-bridge-messages'
+import {
+  captureAccountSessionContext,
+  shouldDiscardStaleSessionWrite
+} from '@/infrastructure/auth/session-epoch-guard'
 import { resolveTurnstileTokenFromUiBridge } from '@/infrastructure/auth/turnstile-token-provider'
 import { writeWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import {
@@ -83,6 +87,7 @@ async function applyWebsiteProfileChanged(payload: {
   displayName?: string | undefined
   avatarUrl?: string | undefined
 }): Promise<void> {
+  const sessionCtx = await captureAccountSessionContext()
   const device = await getDeviceSession()
   if (!device || device.userId !== payload.userId) {
     logger.info('Auth', 'UI 桥：资料变更与扩展账号不一致，忽略', {
@@ -91,8 +96,24 @@ async function applyWebsiteProfileChanged(payload: {
     })
     return
   }
+  if (await shouldDiscardStaleSessionWrite('ui_bridge_profile', sessionCtx)) {
+    return
+  }
+  // 间隙换号 / 退登：重读并核对 userId
+  const latest = await getDeviceSession()
+  if (!latest || latest.userId !== payload.userId || latest.userId !== sessionCtx.accountId) {
+    logger.info('Auth', 'UI 桥：写前会话已变，丢弃资料变更', {
+      payloadUserId: payload.userId,
+      localUserId: latest?.userId ?? null,
+      capturedAccountId: sessionCtx.accountId
+    })
+    return
+  }
+  if (await shouldDiscardStaleSessionWrite('ui_bridge_profile_pre_write', sessionCtx)) {
+    return
+  }
   await setDeviceSession({
-    ...device,
+    ...latest,
     ...(payload.displayName !== undefined ? { displayName: payload.displayName } : {}),
     ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {})
   })

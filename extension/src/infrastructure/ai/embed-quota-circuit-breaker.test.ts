@@ -2,6 +2,7 @@
  * embed 配额熔断器：持久化 / 预查 fail-open / 身份变化 / 非 quota 不 trip。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 
 const { fetchHostedQuotaMock } = vi.hoisted(() => ({
   fetchHostedQuotaMock: vi.fn()
@@ -92,7 +93,7 @@ describe('embed-quota-circuit-breaker', () => {
 
   it('trip 后同步拒绝；写入 storage', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
-    tripEmbedQuotaBreaker(TOKEN_A, now)
+    tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     expect(isEmbedQuotaBreakerOpenSync(now)).toBe(true)
     expect(await isEmbedQuotaBreakerOpen(now)).toBe(true)
 
@@ -108,7 +109,7 @@ describe('embed-quota-circuit-breaker', () => {
 
   it('SW 重启模拟：reload 后仍拒绝', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
-    tripEmbedQuotaBreaker(TOKEN_A, now)
+    tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     await Promise.resolve()
 
     await reloadEmbedQuotaCircuitBreakerFromStorageForTests()
@@ -117,7 +118,7 @@ describe('embed-quota-circuit-breaker', () => {
 
   it('UTC 午夜过期后放行并惰性清理', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
-    tripEmbedQuotaBreaker(TOKEN_A, now)
+    tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     const afterMidnight = nextUtcMidnightMs(now)
     expect(await isEmbedQuotaBreakerOpen(afterMidnight)).toBe(false)
     expect(isEmbedQuotaBreakerOpenSync(afterMidnight)).toBe(false)
@@ -125,7 +126,7 @@ describe('embed-quota-circuit-breaker', () => {
 
   it('同身份不清；换身份清', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
-    tripEmbedQuotaBreaker(TOKEN_A, now)
+    tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     expect(await clearEmbedQuotaBreakerIfIdentityChanged(TOKEN_A)).toBe(false)
     expect(await isEmbedQuotaBreakerOpen(now)).toBe(true)
 
@@ -135,16 +136,17 @@ describe('embed-quota-circuit-breaker', () => {
 
   it('维护 clear 清持久态', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
-    tripEmbedQuotaBreaker(TOKEN_A, now)
+    tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     await Promise.resolve()
-    clearEmbedQuotaBreaker('hosted_quota_remaining')
-    await Promise.resolve()
+    await clearEmbedQuotaBreaker('hosted_quota_remaining')
     expect(await isEmbedQuotaBreakerOpen(now)).toBe(false)
     expect(chrome.storage.local.remove).toHaveBeenCalledWith(EMBED_QUOTA_BREAKER_STORAGE_KEY)
   })
 
   it('非 quota 错误不 trip', () => {
-    expect(tripEmbedQuotaBreakerFromError(TOKEN_A, new Error('network_error'))).toBe(false)
+    expect(
+      tripEmbedQuotaBreakerFromError(TOKEN_A, new Error('network_error'), getSessionEpoch())
+    ).toBe(false)
     expect(isEmbedQuotaBreakerOpenSync()).toBe(false)
     expect(isWorkerQuotaEmbedError(new Error('quota_exceeded'))).toBe(true)
     expect(isWorkerQuotaEmbedError(new Error('http_429'))).toBe(true)
@@ -153,7 +155,7 @@ describe('embed-quota-circuit-breaker', () => {
 
   it('gate：熔断开 → circuit_open，不调配额', async () => {
     const now = Date.UTC(2026, 10, 24, 12, 0, 0)
-    tripEmbedQuotaBreaker(TOKEN_A, now)
+    tripEmbedQuotaBreaker(TOKEN_A, getSessionEpoch(), now)
     const decision = await gateWorkerEmbedRequest({
       accessToken: TOKEN_A,
       allowNetworkPrecheck: true,

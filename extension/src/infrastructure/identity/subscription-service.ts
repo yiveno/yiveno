@@ -12,6 +12,7 @@ import {
   isSubscriptionSnapshotSoftFresh,
   type SubscriptionSnapshot
 } from '@/core/identity/subscription-snapshot'
+import { getSessionEpoch, onSessionEpochBump } from '@/core/identity/session-epoch'
 import { getAccountBinding } from '@/infrastructure/identity/local-profile-service'
 import { getWorkerApiAccessToken } from '@/infrastructure/identity/worker-api-access-token'
 import { fetchRemoteSubscriptionStatus } from '@/infrastructure/identity/subscription-api-client'
@@ -137,26 +138,66 @@ export async function enforceSyncRequiresPro(): Promise<void> {
  * 订阅变更通过事件机制通知 Background 层（避免 infrastructure → application 跨层）。
  * 软新鲜窗内非 force → 零网络；并发（含 force）合并为同一在途请求。
  * 非 force 在途时 force 加入会置 forceRequested，软窗判断后不得短路。
+ * single-flight 绑定捕获 epoch：换号后不 join 旧 Promise。
  */
 type SubscriptionRefreshInflight = {
   promise: Promise<SubscriptionSnapshot>
   forceRequested: boolean
+  /** 启动时捕获的会话代际 */
+  epoch: number
 }
 
 let refreshSubscriptionInflight: SubscriptionRefreshInflight | null = null
 
+// 代际递增时作废旧 inflight 引用，避免新账号 join 旧 Promise
+onSessionEpochBump(() => {
+  refreshSubscriptionInflight = null
+})
+
+/** 丢弃后恢复刷新互斥：最多一层，防止代际连跳时无限递归。 */
+let staleDiscardRecovering = false
+
+/**
+ * 守卫丢弃后：返回当前会话现存快照；无则触发当前代际刷新；仍无则抛错（不猜 Free）。
+ */
+async function resolveAfterStaleDiscard(reason: string): Promise<SubscriptionSnapshot> {
+  const existing = await getSubscriptionSnapshot()
+  if (existing) {
+    logger.info('Subscription', '代际失效丢弃后返回现存快照', { reason })
+    return existing
+  }
+  const binding = await getAccountBinding()
+  const accessToken = await getWorkerApiAccessToken()
+  if (binding && accessToken && !staleDiscardRecovering) {
+    logger.info('Subscription', '代际失效丢弃后触发当前代际刷新', { reason })
+    staleDiscardRecovering = true
+    try {
+      return await refreshSubscriptionSnapshot({ force: true })
+    } finally {
+      staleDiscardRecovering = false
+    }
+  }
+  throw new SubscriptionRefreshError('session_generation_invalidated')
+}
+
 export async function refreshSubscriptionSnapshot(options?: {
   force?: boolean
 }): Promise<SubscriptionSnapshot> {
+  const currentEpoch = getSessionEpoch()
   if (refreshSubscriptionInflight) {
-    if (options?.force) {
-      refreshSubscriptionInflight.forceRequested = true
+    if (refreshSubscriptionInflight.epoch === currentEpoch) {
+      if (options?.force) {
+        refreshSubscriptionInflight.forceRequested = true
+      }
+      return refreshSubscriptionInflight.promise
     }
-    return refreshSubscriptionInflight.promise
+    // 旧代际 inflight：不 join，为新代际另起 single-flight
+    refreshSubscriptionInflight = null
   }
 
   const state: SubscriptionRefreshInflight = {
     forceRequested: Boolean(options?.force),
+    epoch: currentEpoch,
     promise: null as unknown as Promise<SubscriptionSnapshot>
   }
 
@@ -190,13 +231,14 @@ async function doRefreshSubscriptionSnapshot(options?: {
   if (!binding || !accessToken) {
     const free = createFreeSubscriptionSnapshot()
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot', sessionCtx)) {
-      const existing = await getSubscriptionSnapshot()
-      return existing ?? free
+      return resolveAfterStaleDiscard('signed_out_path')
     }
     await setSubscriptionSnapshot(free)
+    if (await shouldDiscardStaleSessionWrite('subscription_snapshot_post_write', sessionCtx)) {
+      return resolveAfterStaleDiscard('signed_out_post_write')
+    }
     await enforceSyncRequiresPro()
     flowOk('Subscription', '刷新订阅快照', startedAt, { reason: 'signed_out', isPro: false })
-    // 通过事件通知 Background 层（由其调用 refreshClueLlmCompleterFromDevConfig）
     emitSubscriptionChanged({ snapshot: free, reason: 'signed_out' })
     return free
   }
@@ -208,21 +250,26 @@ async function doRefreshSubscriptionSnapshot(options?: {
       fetchedAt: new Date().toISOString()
     }
     if (await shouldDiscardStaleSessionWrite('subscription_snapshot', sessionCtx)) {
-      const existing = await getSubscriptionSnapshot()
-      return existing ?? snapshot
+      return resolveAfterStaleDiscard('remote_path')
     }
     await setSubscriptionSnapshot(snapshot)
+    // 写后二次复检：失效时不关新账号同步、不发旧事件
+    if (await shouldDiscardStaleSessionWrite('subscription_snapshot_post_write', sessionCtx)) {
+      return resolveAfterStaleDiscard('remote_post_write')
+    }
     await enforceSyncRequiresPro()
     flowOk('Subscription', '刷新订阅快照', startedAt, {
       isPro: snapshot.isPro,
       tier: snapshot.tier,
       force: Boolean(options?.force)
     })
-    // 通过事件通知 Background 层（由其调用 refreshClueLlmCompleterFromDevConfig）
     emitSubscriptionChanged({ snapshot, reason: options?.force ? 'forced' : 'refreshed' })
     return snapshot
   } catch (error) {
     flowFail('Subscription', '刷新订阅快照', startedAt, error)
+    if (await shouldDiscardStaleSessionWrite('subscription_snapshot_error', sessionCtx)) {
+      return resolveAfterStaleDiscard('error_path')
+    }
     const existing = await getSubscriptionSnapshot()
     if (existing) {
       logger.warn('Subscription', '拉取失败，沿用本地快照', {

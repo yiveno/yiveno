@@ -282,6 +282,15 @@ function handleSubscriptionStorageChanged(
   if (areaName !== 'local' || !(SUBSCRIPTION_SNAPSHOT_STORAGE_KEY in changes)) {
     return
   }
+  const change = changes[SUBSCRIPTION_SNAPSHOT_STORAGE_KEY]
+  // 快照被删除（换号清缓存）或当前未登录：不主动 fetch，避免写回全新 Free
+  if (!change || change.newValue === undefined || signedIn.value !== true) {
+    if (change && change.newValue === undefined) {
+      subscriptionSnapshot.value = null
+      subscriptionFetchSettled.value = true
+    }
+    return
+  }
   void refreshProChip()
 }
 

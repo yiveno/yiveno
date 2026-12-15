@@ -257,7 +257,11 @@ describe('schedule-proposition-embeddings', () => {
       notes: [makeNoteInput(0, 'Proposition text about travel costs.')]
     })
     expect(tripEmbedQuotaBreakerFromErrorMock).toHaveBeenCalledTimes(1)
-    expect(tripEmbedQuotaBreakerFromErrorMock).toHaveBeenCalledWith('tok', quotaError)
+    expect(tripEmbedQuotaBreakerFromErrorMock).toHaveBeenCalledWith(
+      'tok',
+      quotaError,
+      expect.any(Number)
+    )
     expect(result.written).toBe(0)
     expect(result.skipped).toBe(1)
   })
@@ -307,7 +311,10 @@ describe('schedule-proposition-embeddings', () => {
     expect(requestWorkerEmbeddingsMock.mock.calls[0]![3]).toEqual({
       logTransientFailureAsInfo: true
     })
-    expect(tripEmbedTransientBreakerFromErrorMock).toHaveBeenCalledWith(transientError)
+    expect(tripEmbedTransientBreakerFromErrorMock).toHaveBeenCalledWith(
+      transientError,
+      expect.any(Number)
+    )
     expect(result.written).toBe(0)
     expect(result.skipped).toBe(10)
     expect(

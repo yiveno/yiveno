@@ -283,48 +283,137 @@ describe('refreshSubscriptionSnapshot', () => {
     expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledOnce()
   })
 
-  it('在途换号后旧结果不写新账号快照、不 emit', async () => {
-    const emitSpy = vi.fn()
-    const { onSubscriptionChanged } = await import('@/infrastructure/identity/subscription-service')
-    const unsub = onSubscriptionChanged(emitSpy)
-
-    let resolveRemote!: (value: {
+  it('账号 A 刷新在途时换号到 B：B 不 join A，另发 B 请求', async () => {
+    let resolveA!: (value: {
       isPro: boolean
       tier: 'pro'
       status: 'active'
       currentPeriodEnd: string
       cancelAtPeriodEnd: boolean
     }) => void
+    let resolveB!: (value: {
+      isPro: boolean
+      tier: 'free'
+      status: 'inactive'
+      currentPeriodEnd: null
+      cancelAtPeriodEnd: boolean
+    }) => void
+    let calls = 0
     fetchRemoteSubscriptionStatusMock.mockImplementation(
       () =>
         new Promise(resolve => {
-          resolveRemote = resolve
+          calls += 1
+          if (calls === 1) resolveA = resolve
+          else resolveB = resolve
         })
     )
     getSubscriptionSnapshotMock.mockResolvedValue(null)
 
-    const pending = refreshSubscriptionSnapshot({ force: true })
+    const pendingA = refreshSubscriptionSnapshot({ force: true })
     await vi.waitFor(() => {
-      expect(typeof resolveRemote).toBe('function')
+      expect(typeof resolveA).toBe('function')
     })
 
     bumpSessionEpoch('account_switch')
     getAccountBindingMock.mockResolvedValue({ accountId: 'acct-2' })
 
-    resolveRemote({
+    const pendingB = refreshSubscriptionSnapshot({ force: true })
+    await vi.waitFor(() => {
+      expect(typeof resolveB).toBe('function')
+    })
+    expect(fetchRemoteSubscriptionStatusMock).toHaveBeenCalledTimes(2)
+
+    resolveA({
       isPro: true,
       tier: 'pro',
       status: 'active',
       currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
       cancelAtPeriodEnd: false
     })
-    await pending
-    expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
-    expect(emitSpy).not.toHaveBeenCalled()
+    // A 丢弃后可能恢复刷新；放行 B 的结果
+    resolveB({
+      isPro: false,
+      tier: 'free',
+      status: 'inactive',
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false
+    })
+
+    const b = await pendingB
+    expect(b.isPro).toBe(false)
+    // A 不得把 Pro 快照交给 B 的调用方
+    const a = await pendingA
+    expect(a.isPro).toBe(false)
+  })
+
+  it('在途换号后旧结果不写新账号快照、不 emit；丢弃后为新代际恢复刷新', async () => {
+    const emitSpy = vi.fn()
+    const { onSubscriptionChanged } = await import('@/infrastructure/identity/subscription-service')
+    const unsub = onSubscriptionChanged(emitSpy)
+
+    let resolveRemoteA!: (value: {
+      isPro: boolean
+      tier: 'pro'
+      status: 'active'
+      currentPeriodEnd: string
+      cancelAtPeriodEnd: boolean
+    }) => void
+    let resolveRemoteB!: (value: {
+      isPro: boolean
+      tier: 'pro'
+      status: 'active'
+      currentPeriodEnd: string
+      cancelAtPeriodEnd: boolean
+    }) => void
+    let remoteCalls = 0
+    fetchRemoteSubscriptionStatusMock.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          remoteCalls += 1
+          if (remoteCalls === 1) {
+            resolveRemoteA = resolve
+          } else {
+            resolveRemoteB = resolve
+          }
+        })
+    )
+    getSubscriptionSnapshotMock.mockResolvedValue(null)
+
+    const pending = refreshSubscriptionSnapshot({ force: true })
+    await vi.waitFor(() => {
+      expect(typeof resolveRemoteA).toBe('function')
+    })
+
+    bumpSessionEpoch('account_switch')
+    getAccountBindingMock.mockResolvedValue({ accountId: 'acct-2' })
+
+    resolveRemoteA({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+    // 丢弃 A 后触发 B 代际恢复刷新
+    await vi.waitFor(() => {
+      expect(typeof resolveRemoteB).toBe('function')
+    })
+    resolveRemoteB({
+      isPro: true,
+      tier: 'pro',
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
+      cancelAtPeriodEnd: false
+    })
+    const result = await pending
+    expect(result.isPro).toBe(true)
+    // 仅 B 的写回；A 的远程结果不得落盘
+    expect(writeChromeStorageLocalMock).toHaveBeenCalledTimes(1)
+    expect(emitSpy).toHaveBeenCalledTimes(1)
     unsub()
   })
 
-  it('退出后旧结果不复活快照', async () => {
+  it('退出后旧结果不复活快照；无现存快照则抛明确未知', async () => {
     let resolveRemote!: (value: {
       isPro: boolean
       tier: 'pro'
@@ -356,7 +445,7 @@ describe('refreshSubscriptionSnapshot', () => {
       currentPeriodEnd: new Date(Date.now() + 86400000).toISOString(),
       cancelAtPeriodEnd: false
     })
-    await pending
+    await expect(pending).rejects.toBeInstanceOf(SubscriptionRefreshError)
     expect(writeChromeStorageLocalMock).not.toHaveBeenCalled()
   })
 })

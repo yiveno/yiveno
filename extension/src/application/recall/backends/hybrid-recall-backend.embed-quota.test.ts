@@ -2,6 +2,7 @@
  * Recall embed 熔断 / 预查：fuseHybridMatches（L718）+ Topic（L994）+ 语义命题（L1062）+ Omnibox。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSessionEpoch } from '@/core/identity/session-epoch'
 
 import { createTextExcerptMemoryItem } from '@/core/memory/create-memory-item'
 import {
@@ -221,7 +222,7 @@ describe('HybridRecallBackend · embed 配额熔断', () => {
   })
 
   it('熔断开：fuseHybridMatches 不调 requestWorkerEmbeddings', async () => {
-    tripEmbedQuotaBreaker(TOKEN)
+    tripEmbedQuotaBreaker(TOKEN, getSessionEpoch())
     const item = excerptWithEmbedding(
       '11111111-1111-4111-8111-111111111111',
       'manifest v3 service worker'
@@ -280,7 +281,7 @@ describe('HybridRecallBackend · embed 配额熔断', () => {
   })
 
   it('熔断开：Side Panel 三处均不调 requestWorkerEmbeddings（仍返回关键词结果）', async () => {
-    tripEmbedQuotaBreaker(TOKEN)
+    tripEmbedQuotaBreaker(TOKEN, getSessionEpoch())
     const backend = new HybridRecallBackend()
     const result = await backend.recallWithClue('manifest v3 service worker', {
       entry: 'sidepanel'
