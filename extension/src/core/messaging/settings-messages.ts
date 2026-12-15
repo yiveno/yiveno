@@ -69,10 +69,22 @@ export type UpdateUserSettingsResponse =
       error?: string
     }
 
-/** 读取托管 Clue LLM 配额（须登录）。 */
+/** 读取托管 Clue LLM 配额（登录或安装级试用令牌）。 */
 export type GetAiHostedQuotaMessage = {
   scope: BackgroundMessageScope
   type: 'GET_AI_HOSTED_QUOTA'
+  payload?: {
+    /** true 时强制打 Worker；默认走协调核热窗。 */
+    refresh?: boolean
+    /** force 原因（闭集）；缺省且 refresh 时按 user_explicit_retry */
+    forceReason?:
+      | 'user_explicit_retry'
+      | 'post_checkout_return'
+      | 'billing_portal_return'
+      | 'sensitive_gate_check'
+      | 'auth_401_recovery'
+      | 'mutation_reconcile'
+  }
 }
 
 export type GetAiHostedQuotaResponse =

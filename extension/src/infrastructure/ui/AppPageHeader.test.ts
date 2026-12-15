@@ -389,7 +389,7 @@ describe('AppPageHeader identity chip', () => {
     ).toBe(false)
   })
 
-  it('context 信封删除不触发 refresh（不猜 Free）', async () => {
+  it('context 信封删除不触发 refresh（严格零调用；不猜 Free）', async () => {
     setSignedInLocal({
       isPro: true,
       tier: 'pro',
@@ -399,15 +399,18 @@ describe('AppPageHeader identity chip', () => {
     const m = mountHeader(withChip)
     mounts.push(m)
     await flushAuth()
-    const callsBefore = accountContextResource.refresh.mock.calls.length
+    accountContextResource.refresh.mockClear()
     accountContextResource.data.value = null
     accountContextResource.envelope.value = null
     accountContextResource.freshness.value = 'unknown'
     await nextTick()
-    // useResource 删除路径不调 refresh；本组件 watch 对 unknown 会 refresh——此处断言 mock 未因「删除事件」额外多一次之外的语义：
-    // 删除后 freshness=unknown 且已登录 → 允许后台 refresh；但不得把档位猜成 Free
+    for (let i = 0; i < 4; i += 1) {
+      await Promise.resolve()
+      await nextTick()
+    }
+    // header 已无 freshness→force watch；删除后同几何未知态、零 refresh
     expect(m.root.querySelector('.app-account-identity-chip')?.textContent?.trim()).toBe('')
-    expect(accountContextResource.refresh.mock.calls.length).toBeGreaterThanOrEqual(callsBefore)
+    expect(accountContextResource.refresh).not.toHaveBeenCalled()
   })
 
   it('unknown / 未登录：无档位文案、无 trial 冒充，无 Pro 头像环类', async () => {

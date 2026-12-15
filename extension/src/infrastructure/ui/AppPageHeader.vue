@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { resolveAccountIdentityState } from '@/core/identity/account-identity-state'
 import type { AccountContextData } from '@/core/data-service/account-context'
@@ -287,18 +287,7 @@ onUnmounted(() => {
   stopWatchAuthSession = null
 })
 
-// 已登录且 context 仍 unknown：后台刷新；未登录不 fetch（既有门禁）
-watch(
-  [signedIn, () => accountContext.hydrated.value, () => accountContext.freshness.value],
-  ([isSignedIn, ctxHydrated, freshness]) => {
-    if (!isSignedIn || !ctxHydrated) {
-      return
-    }
-    if (freshness === 'unknown' || freshness === 'stale_ok') {
-      void accountContext.refresh({ force: freshness === 'unknown' })
-    }
-  }
-)
+// 刷新统一归 useResource（挂载 / 切 active）；退登·换号·清缓存删除信封时零请求、同几何未知态
 </script>
 
 <template>

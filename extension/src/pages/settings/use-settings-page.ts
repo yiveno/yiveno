@@ -99,8 +99,16 @@ import { clearUnderstandingLayoutHint } from '@/pages/settings/personalization-u
 import { watchWebsiteAuthUiStorage } from '@/infrastructure/auth/watch-website-auth-ui-storage'
 import { readWebsiteAuthUiState } from '@/infrastructure/auth/website-auth-ui-storage'
 import { getDeviceSession } from '@/infrastructure/identity/device-session-service'
-import { getSubscriptionSnapshot } from '@/infrastructure/identity/subscription-service'
 import { getPrivacyPrefs } from '@/infrastructure/identity/privacy-prefs-service'
+import type {
+  AccountContextData,
+  AccountContextSubscription,
+  PreferredNameSnapshot
+} from '@/core/data-service/account-context'
+import {
+  readPageSnapshotEnvelope,
+  resolvePageScopeKeyFromLocal
+} from '@/infrastructure/data-service/page-snapshot-reader'
 import { getSyncPrefs } from '@/infrastructure/identity/sync-prefs-service'
 import {
   getSyncRuntime,
@@ -3132,14 +3140,14 @@ export function useSettingsPage() {
    */
   async function hydrateAuthTopologyFromLocalSnapshot(): Promise<void> {
     try {
-      const [deviceSession, trialSession, syncPrefs, subscription, privacyPrefs] =
-        await Promise.all([
-          getDeviceSession(),
-          getTrialTokenSession(),
-          getSyncPrefs(),
-          getSubscriptionSnapshot(),
-          getPrivacyPrefs()
-        ])
+      const [deviceSession, trialSession, syncPrefs, privacyPrefs] = await Promise.all([
+        getDeviceSession(),
+        getTrialTokenSession(),
+        getSyncPrefs(),
+        getPrivacyPrefs()
+      ])
+      // 纯只读 page-snapshot；禁止 import account-context-service（会触发迁移写）
+      const scopeKey = await resolvePageScopeKeyFromLocal()
 
       if (deviceSession) {
         signedIn.value = true
@@ -3154,9 +3162,25 @@ export function useSettingsPage() {
         if (displayName) {
           accountDisplayName.value = displayName
         }
-        const { getPreferredNameSnapshot } =
-          await import('@/infrastructure/data-service/account-context-service')
-        preferredName.value = normalizePreferredName(await getPreferredNameSnapshot())
+        const preferredRead = await readPageSnapshotEnvelope<PreferredNameSnapshot>({
+          resourceKey: 'account.preferred_name',
+          scopeKey
+        })
+        if (preferredRead.status !== 'unknown') {
+          preferredName.value = normalizePreferredName(preferredRead.envelope.data.preferredName)
+        } else {
+          const contextRead = await readPageSnapshotEnvelope<AccountContextData>({
+            resourceKey: 'account.context',
+            scopeKey
+          })
+          if (
+            contextRead.status !== 'unknown' &&
+            contextRead.envelope.data.preferredName !== null &&
+            contextRead.envelope.data.preferredName !== undefined
+          ) {
+            preferredName.value = normalizePreferredName(contextRead.envelope.data.preferredName)
+          }
+        }
         hasInstallTrialToken.value = false
       } else {
         signedIn.value = false
@@ -3171,9 +3195,24 @@ export function useSettingsPage() {
       syncEnabled.value = syncPrefs.enabled
       // 隐私确认从本机快照水合，首读返回前不误弹隐私窗
       privacyNoticeAcked.value = hasAckedCurrentPrivacyNotice(privacyPrefs)
-      if (subscription && isSubscriptionSnapshotFresh(subscription)) {
-        subscriptionSnapshot.value = subscription
-        subscriptionIsPro.value = subscription.isPro
+      // 订阅首帧：scoped 信封；不再直读无 scope 校验的兼容键
+      const subscriptionRead = await readPageSnapshotEnvelope<AccountContextSubscription>({
+        resourceKey: 'account.subscription',
+        scopeKey
+      })
+      if (subscriptionRead.status === 'fresh' || subscriptionRead.status === 'stale_ok') {
+        const sub = subscriptionRead.envelope.data
+        const snapshot = {
+          isPro: sub.isPro,
+          tier: sub.tier,
+          status: sub.status,
+          currentPeriodEnd: sub.currentPeriodEnd,
+          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          fetchedAt: new Date(subscriptionRead.envelope.fetchedAtMs).toISOString(),
+          planId: sub.planId ?? null
+        }
+        subscriptionSnapshot.value = snapshot
+        subscriptionIsPro.value = snapshot.isPro
         subscriptionKnown.value = true
         subscriptionState.value = 'ready'
       }

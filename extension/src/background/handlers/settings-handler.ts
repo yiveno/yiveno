@@ -211,8 +211,17 @@ export async function handleUpdateUserSettings(
   }
 }
 
-/** 读取托管 Clue LLM 月/日配额（须登录；经 ai.hosted_quota 协调核）。 */
-export async function handleGetAiHostedQuota(): Promise<GetAiHostedQuotaResponse> {
+/** 读取托管 Clue LLM 月/日配额（登录或试用令牌；经 ai.hosted_quota 协调核）。 */
+export async function handleGetAiHostedQuota(payload?: {
+  refresh?: boolean
+  forceReason?:
+    | 'user_explicit_retry'
+    | 'post_checkout_return'
+    | 'billing_portal_return'
+    | 'sensitive_gate_check'
+    | 'auth_401_recovery'
+    | 'mutation_reconcile'
+}): Promise<GetAiHostedQuotaResponse> {
   const startedAt = flowStart('Settings', '读取托管配额')
   try {
     const accessToken = await getWorkerApiAccessToken()
@@ -220,7 +229,15 @@ export async function handleGetAiHostedQuota(): Promise<GetAiHostedQuotaResponse
       flowOk('Settings', '读取托管配额', startedAt, { reason: 'not_signed_in' })
       return { ok: false, errorCode: 'AI_HOSTED_QUOTA_AUTH_REQUIRED' }
     }
-    const resolved = await resolveHostedQuota()
+    const force = Boolean(payload?.refresh)
+    const resolved = await resolveHostedQuota(
+      force
+        ? {
+            force: true,
+            forceReason: payload?.forceReason ?? 'user_explicit_retry'
+          }
+        : undefined
+    )
     const quota = toHostedQuotaClientSnapshot(resolved.data)
     flowOk('Settings', '读取托管配额', startedAt, {
       tier: quota.tier,

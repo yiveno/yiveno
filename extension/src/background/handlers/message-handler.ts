@@ -369,7 +369,7 @@ async function dispatchBackgroundMessage(
     case 'UPDATE_USER_SETTINGS':
       return handleUpdateUserSettings(message.payload)
     case 'GET_AI_HOSTED_QUOTA':
-      return handleGetAiHostedQuota()
+      return handleGetAiHostedQuota(message.payload)
     case 'GET_DUAL_THREAD_LEARNING_STATUS':
       return handleGetDualThreadLearningStatus()
     case 'DELETE_DUAL_THREAD_CONTRIBUTED_SKETCHES':

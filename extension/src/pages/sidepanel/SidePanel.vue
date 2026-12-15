@@ -231,9 +231,29 @@ const preferredName = ref('')
  */
 async function hydratePreferredNameFromLocalSnapshot(): Promise<void> {
   try {
-    const { getPreferredNameSnapshot } =
-      await import('@/infrastructure/data-service/account-context-service')
-    preferredName.value = normalizePreferredName(await getPreferredNameSnapshot())
+    // 动态 import：纯只读 page-snapshot；禁止 account-context-service（迁移写）；避首帧 Zod
+    const { readPageSnapshotEnvelope, resolvePageScopeKeyFromLocal } =
+      await import('@/infrastructure/data-service/page-snapshot-reader')
+    const scopeKey = await resolvePageScopeKeyFromLocal()
+    const preferredRead = await readPageSnapshotEnvelope<{ preferredName: string }>({
+      resourceKey: 'account.preferred_name',
+      scopeKey
+    })
+    if (preferredRead.status !== 'unknown') {
+      preferredName.value = normalizePreferredName(preferredRead.envelope.data.preferredName)
+      return
+    }
+    const contextRead = await readPageSnapshotEnvelope<{ preferredName: string | null }>({
+      resourceKey: 'account.context',
+      scopeKey
+    })
+    if (
+      contextRead.status !== 'unknown' &&
+      contextRead.envelope.data.preferredName !== null &&
+      contextRead.envelope.data.preferredName !== undefined
+    ) {
+      preferredName.value = normalizePreferredName(contextRead.envelope.data.preferredName)
+    }
   } catch {
     // 忽略：快照失败不挡主路径；后续 loadPreferredName 更正
   }

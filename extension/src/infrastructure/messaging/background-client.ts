@@ -742,11 +742,28 @@ export async function fetchUserSettings(): Promise<GetUserSettingsResponse> {
   })
 }
 
-/** 读取托管 Clue LLM 配额（须登录）。 */
-export async function fetchAiHostedQuota(): Promise<GetAiHostedQuotaResponse> {
+/** 读取托管 Clue LLM 配额（登录或安装级试用令牌；可选 force）。 */
+export async function fetchAiHostedQuota(options?: {
+  refresh?: boolean
+  forceReason?:
+    | 'user_explicit_retry'
+    | 'post_checkout_return'
+    | 'billing_portal_return'
+    | 'sensitive_gate_check'
+    | 'auth_401_recovery'
+    | 'mutation_reconcile'
+}): Promise<GetAiHostedQuotaResponse> {
   return sendBackgroundMessage<GetAiHostedQuotaResponse>({
     scope: 'background',
-    type: 'GET_AI_HOSTED_QUOTA'
+    type: 'GET_AI_HOSTED_QUOTA',
+    ...(options?.refresh || options?.forceReason
+      ? {
+          payload: {
+            ...(options.refresh ? { refresh: true } : {}),
+            ...(options.forceReason ? { forceReason: options.forceReason } : {})
+          }
+        }
+      : {})
   })
 }
 
@@ -946,11 +963,25 @@ export async function fetchDailyReview(): Promise<GetDailyReviewResponse> {
 /** 读取本机订阅快照（可选强制刷新）。 */
 export async function fetchSubscriptionStatus(options?: {
   refresh?: boolean
+  forceReason?:
+    | 'user_explicit_retry'
+    | 'post_checkout_return'
+    | 'billing_portal_return'
+    | 'sensitive_gate_check'
+    | 'auth_401_recovery'
+    | 'mutation_reconcile'
 }): Promise<GetSubscriptionStatusResponse> {
   return sendBackgroundMessage<GetSubscriptionStatusResponse>({
     scope: 'background',
     type: 'GET_SUBSCRIPTION_STATUS',
-    ...(options?.refresh ? { payload: { refresh: true } } : {})
+    ...(options?.refresh || options?.forceReason
+      ? {
+          payload: {
+            ...(options.refresh ? { refresh: true } : {}),
+            ...(options.forceReason ? { forceReason: options.forceReason } : {})
+          }
+        }
+      : {})
   })
 }
 

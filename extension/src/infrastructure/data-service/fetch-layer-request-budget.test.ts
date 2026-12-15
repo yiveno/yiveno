@@ -205,4 +205,75 @@ describe('fetch 层请求预算 · context + quota', () => {
     await Promise.all([resolveHostedQuota(), resolveHostedQuota()])
     expect(countFetch('/api/ai/hosted/quota')).toBe(1)
   })
+
+  it('页面侧预算对齐：热读 0；删除不拉；隐藏切可见未过期 0、过期 1', async () => {
+    // header 首帧热快照
+    storage.set(
+      'yiveno.data.account.context',
+      makeCacheEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: accountId,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now(),
+        data: {
+          identity: { valid: true, userId: accountId },
+          subscription: {
+            isPro: false,
+            tier: 'free',
+            status: 'inactive',
+            currentPeriodEnd: null,
+            cancelAtPeriodEnd: false,
+            planId: null
+          },
+          subscriptionError: null,
+          preferredName: '',
+          preferredNameError: null
+        }
+      })
+    )
+    await resolveAccountContext({ hasVisibleSubscriber: true })
+    expect(countFetch('/api/account/context')).toBe(0)
+
+    // 删除信封后协调核再读 = miss → 会拉；页面侧删除路径禁止调协调核（见 use-resource 单测）
+    // 此处断言：无显式 get 时删除本身零网络
+    storage.delete('yiveno.data.account.context')
+    expect(countFetch('/api/account/context')).toBe(0)
+
+    // 隐藏切可见：未过期热窗
+    storage.set(
+      'yiveno.data.account.context',
+      makeCacheEnvelope({
+        resourceKey: 'account.context',
+        scopeKey: accountId,
+        apiEnv: 'http://localhost:8787',
+        fetchedAtMs: Date.now(),
+        data: {
+          identity: { valid: true, userId: accountId },
+          subscription: {
+            isPro: false,
+            tier: 'free',
+            status: 'inactive',
+            currentPeriodEnd: null,
+            cancelAtPeriodEnd: false,
+            planId: null
+          },
+          subscriptionError: null,
+          preferredName: '',
+          preferredNameError: null
+        }
+      })
+    )
+    resetAccountContextCoordinatorForTests()
+    await resolveAccountContext({ hasVisibleSubscriber: false })
+    await resolveAccountContext({ hasVisibleSubscriber: true })
+    expect(countFetch('/api/account/context')).toBe(0)
+
+    // 过期后可见刷新至多 1
+    const envelope = storage.get('yiveno.data.account.context') as { fetchedAtMs: number }
+    envelope.fetchedAtMs = Date.now() - 6 * 60 * 1000
+    storage.set('yiveno.data.account.context', envelope)
+    resetAccountContextCoordinatorForTests()
+    await resolveAccountContext({ hasVisibleSubscriber: true })
+    await vi.waitFor(() => expect(countFetch('/api/account/context')).toBe(1))
+  })
 })
